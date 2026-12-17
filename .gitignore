@@ -17,3 +17,4 @@ __pycache__/
 *.sog
 *.gpkg
 *.tif
+/node_modules/
