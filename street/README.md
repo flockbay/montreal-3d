@@ -22,7 +22,7 @@ The production project is peich/rue-drolet. Deploy only the contents of out/ and
 
 ## Villeray district
 
-The [district viewer](https://rue-drolet.vercel.app/villeray.html#overview) uses five generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets and the public catalogue. The last complete staging area on the mini is runs/district/mobile/publish. Keep all three when deploying. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
+The [district viewer](https://rue-drolet.vercel.app/villeray.html#overview) uses five generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets and the public catalogue. The last complete staging area on the mini is runs/district/lod/publish. Keep all three when deploying. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
 
 
 The search accepts business names, for example [Huis Clos](https://rue-drolet.vercel.app/villeray.html?q=huis+clos). A link with `?shop=<key>` selects an exact survey record. Each storefront card distinguishes estimated designs from signs drawn with a photographic reference. The city survey describes past occupancy. The viewer does not confirm that a business is still open.
@@ -36,7 +36,29 @@ export NODE_PATH="$(npm root -g)"
 export CHROMIUM="$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell"
 results="../runs/district/mobile/$(date +%s)"
 mkdir -p "$results"
-METAL=1 MAX_RETAINED_MIB=100 node district-benchmark.cjs http://127.0.0.1:3169 "$results" 48 >"$results/metrics.jsonl"
+METAL=1 node district-benchmark.cjs http://127.0.0.1:3169 "$results" 48 >"$results/metrics.jsonl"
 ```
 
-Each 390 × 844 viewport starts in a fresh browser context. The script saves the initial view and measures alternating zoom steps after six warmup frames. The first draw can be a shadow pass. Memory covers the V8 heap and backing stores after forced garbage collection. GPU memory, Safari behaviour and performance on physical phones require separate measurement. The optional 100 MiB cap catches retained building arrays on this setup.
+Each 390 × 844 viewport starts in a fresh browser context. The script saves the initial view and measures alternating zoom steps after six warmup frames. The first draw can be a shadow pass. Memory covers the V8 heap and backing stores after forced garbage collection. GPU memory, Safari behaviour and performance on physical phones require separate measurement. MAX_RETAINED_MIB sets an optional cap across all four cases. The residential case now waits for both surveyed rows to load. The 390 px run on the mini measured 102 MiB at a test home and 70–71 MiB elsewhere.
+
+## Street detail in the district
+
+[7413 rue Drolet](https://rue-drolet.vercel.app/villeray.html?q=7413+drolet&view=street) opens at walking height. [7460 Drolet](https://rue-drolet.vercel.app/villeray.html?q=7460+drolet&view=street&source=city) opens facing the even side. Switching between Frontage and City 360° preserves the camera. Only the comparison row changes. The roof confidence layer shows municipal shells.
+
+### Adding a reconstructed street
+
+The mini runs `node frontage.mjs` before each Next build. It scans one directory per segment in `../runs/frontage-surveys`. Set FRONTAGE_SURVEYS to use another complete registry. A checkout without that registry needs the packed files listed in app/villeray/captures.json. The static export needs the separate public catalogue copied at staging time.
+
+The input is a completed reconstruction. Camera calibration, fitting and Blender export still happen upstream. A raw Frontage recording stays private. Segment 1120075 uses local links to these inputs.
+
+| File | Contents |
+| --- | --- |
+| plan.json | Frontage plan from ios/App/Drolet.json. Integer segment, EPSG 2950 origin, unit street axis and spans with start, end, front, side and address. |
+| frontage.json | Entrances export with datum in metres and section samples. Columns 0 and 5 give station and ground elevation. |
+| forward.glb | Entrances export for side +1. Local X follows the survey and negative Z points towards houses. Named House, Joinery, Roof, Balcony, Stair and garden pieces carry the detail. |
+| reverse.glb | Opposite-side Blender export for side -1 with one mesh node per civic range. Negative X follows the survey. Packing rotates the row and applies the grade. |
+| reverse-city.glb | Optional municipal reconstruction in the same coordinates. The comparison label comes from address parity. |
+
+At least one side must have an export. A matching -city.glb adds an alternative on that side. Review the adaptation credits in public/district-sources.txt before publishing any further source imagery or models. The lookup projects a probe four metres behind each planned front. Unmatched spans, gaps, overlapping claims and shared roofs extending beyond the survey by more than two metres stop the build. Review irregular lots before expanding coverage. Drolet is the only real survey tested so far.
+
+The viewer keeps at most two survey rows active. It starts loading within 102 m of the modelled row and 34 m laterally from the street axis. Exit thresholds are 130 m and 48 m. Each row replaces its municipal shells and generated entrance details once decoded. Cancelling or leaving releases the geometry. Address queries, picking and collision still use the district records. Use `node frontage-walk.cjs http://127.0.0.1:3169` with the Playwright environment above to exercise a served export.
