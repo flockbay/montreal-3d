@@ -618,6 +618,7 @@ function branchTree(
   z: number,
   h: number,
   seed: number,
+  levels: number,
 ) {
   const origin = new T.Vector3(x, y - 0.1, z),
     up = new T.Vector3(0, 1, 0);
@@ -645,7 +646,7 @@ function branchTree(
     batch.colors.push(new T.Color(depth > 2 ? "#554337" : "#564b3f"));
     const end = start.clone().add(delta);
     if (depth === 0) {
-      const r = leafRadius(h, end.y - y);
+      const r = leafRadius(h, end.y - y) * (levels === 3 ? 1.18 : 1);
       if (r > 0)
         leaves.add(
           end.x,
@@ -671,13 +672,14 @@ function branchTree(
       );
     }
   }
-  branch(origin, seed, 0, h * 0.35, h * 0.017, 4);
+  branch(origin, seed, 0, h * (levels === 3 ? 0.38 : 0.35), h * 0.017, levels);
 }
 export function gardens(
   data: District,
   rows: Capture[],
   elevations?: Elevations,
 ) {
+  const tileSize = 96;
   const nearby = elevations?.size
     ? nearWalls(elevations.keys(), 15)
     : undefined;
@@ -701,7 +703,7 @@ export function gardens(
     const key = row
       ? "survey:" + row.roofs[0]
       : local
-        ? "branch:" + Math.floor(x / 64) + " " + Math.floor(z / 64)
+        ? "branch:" + Math.floor(x / tileSize) + " " + Math.floor(z / tileSize)
         : Math.floor(x / 420) + " " + Math.floor(z / 420);
     if (row || local) {
       if (!surveyed.has(key))
@@ -714,6 +716,7 @@ export function gardens(
         z,
         h,
         i,
+        local ? 3 : 4,
       );
     }
     if (!tiles.has(key))
@@ -750,13 +753,13 @@ export function gardens(
         const [x, z] = key
           .slice(7)
           .split(" ")
-          .map((k) => Number(k) * 64 + 32);
+          .map((k) => (Number(k) + 0.5) * tileSize);
         const treeTile = new T.LOD();
         treeTile.position.set(x, height(data.heights, x, z), z);
         for (const layer of [group, detail])
           layer.position.copy(treeTile.position).negate();
         treeTile.addLevel(detail, 0);
-        treeTile.addLevel(group, 150, 0.1);
+        treeTile.addLevel(group, 119, 0.1);
         result.add(treeTile);
         continue;
       }
