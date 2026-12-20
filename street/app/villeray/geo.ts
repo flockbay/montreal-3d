@@ -1,3 +1,4 @@
+import type { Shop } from "./shops";
 import type { Pole, Route } from "./curb";
 export type Point = [number, number];
 export type Face = {
@@ -45,6 +46,7 @@ export type District = {
   boundary: Point[][];
 };
 export type Place = {
+  shop?: Shop;
   pole?: Pole;
   route?: Route;
   name: string;

@@ -1,0 +1,84 @@
+import type { Roof, Point, Place } from "./geo";
+export type Store = {
+  key: string;
+  name: string;
+  address: string;
+  category: string;
+  kind: string;
+  style: string;
+  previous: boolean;
+  food: boolean;
+  fallback: boolean;
+  a: Point;
+  b: Point;
+  faceA: Point;
+  faceB: Point;
+  roof: number;
+  setback: number;
+  photoDate?: string;
+  reference?: string;
+};
+export type Shop = Store & { edge: string };
+export type ShopPlace = Place & { shop: Shop; roof: Roof };
+export function frontKey(a: Point, b: Point) {
+  return [a, b].join("/");
+}
+export function shopPlaces(stores: Store[], roofs: Roof[]): ShopPlace[] {
+  const ids = new Map(roofs.map((r) => [r.id, r]));
+  return stores.map((s) => {
+    const roof = ids.get(s.roof);
+    if (!roof) throw Error("Missing roof for " + s.address);
+    const x = (s.a[0] + s.b[0]) / 2,
+      z = (s.a[1] + s.b[1]) / 2;
+    const face = {
+      a: s.a,
+      b: s.b,
+      year: roof.year,
+      floors: roof.stories,
+      use: "commercial",
+      address: s.address,
+      setback: s.setback,
+    };
+    return {
+      x,
+      z,
+      face,
+      roof,
+      shop: { ...s, edge: frontKey(s.faceA, s.faceB) },
+      name: s.name + " · " + s.address,
+    };
+  });
+}
+export function attachFronts(stores: Store[], roofs: Roof[]) {
+  const ids = new Map(roofs.map((r) => [r.id, r]));
+  for (const s of stores) {
+    if (!s.fallback) continue;
+    const b = ids.get(s.roof);
+    if (
+      !b ||
+      !b.faces.length ||
+      b.faces.some((f) => frontKey(f.a, f.b) === frontKey(s.faceA, s.faceB))
+    )
+      continue;
+    b.faces.push({
+      a: s.faceA,
+      b: s.faceB,
+      address: s.address,
+      year: b.year,
+      floors: b.stories,
+      use: "commercial",
+      setback: s.setback,
+      projected: true,
+    });
+  }
+}
+export function signTarget({ a, b, style }: Store, aspect: number): Point {
+  const t = style === "vertical" && aspect < 1 ? 0.9 : 0.5;
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+export function display(kind: string) {
+  if (kind === "D") return "dining";
+  if (kind === "G" || kind === "F") return "blinds";
+  if (kind === "A" || kind === "B" || kind === "C") return "shelves";
+  return "clear";
+}

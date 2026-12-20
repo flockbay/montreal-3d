@@ -95,6 +95,7 @@ export default function Viewer() {
   const [bikes, ride] = useState(false),
     [parking, park] = useState(true),
     [markings, mark] = useState(true);
+  const [retail, shops] = useState(true);
   const [confidence, paint] = useState(false),
     [green, trees] = useState(true);
   useEffect(() => {
@@ -138,6 +139,10 @@ export default function Viewer() {
     write("");
   };
   const jump = (p: Place) => {
+    if (p.shop && !retail) {
+      shops(true);
+      scene?.toggleShops(true);
+    }
     scene?.go(p);
     walk(false);
     show("");
@@ -154,10 +159,13 @@ export default function Viewer() {
     show("");
     pick(null);
   };
-  const route = selection?.route,
+  const shop = selection?.shop,
+    route = selection?.route,
     roof = selection?.roof,
     face = selection?.face;
-  const results = query.trim() ? search(scene?.rows ?? [], query) : stops;
+  const results = query.trim()
+    ? search(scene?.rows ?? [], query)
+    : [...stops, ...(scene?.samples ?? [])];
   return (
     <div
       className={s.map}
@@ -217,8 +225,8 @@ export default function Viewer() {
           {panel === "search" ? (
             <>
               <input
-                aria-label="Street address or park"
-                placeholder="Address or park"
+                aria-label="Business, street address or park"
+                placeholder="Business, address or park"
                 autoFocus
                 value={query}
                 onChange={(e) => write(e.target.value)}
@@ -228,10 +236,17 @@ export default function Viewer() {
               />
               <small>{query ? "Matches" : "Places to explore"}</small>
               {results.map((p, i) => (
-                <button className={s.result} key={i} onClick={() => jump(p)}>
-                  {p.name}
-                  <Icon id="arrow" />
-                </button>
+                <div key={i}>
+                  {!query && i === stops.length && (
+                    <small className={s.samples}>
+                      Storefronts with photo references
+                    </small>
+                  )}
+                  <button className={s.result} key={i} onClick={() => jump(p)}>
+                    {p.name}
+                    <Icon id="arrow" />
+                  </button>
+                </div>
               ))}
               {!results.length && (
                 <p>Try just the street name or civic number.</p>
@@ -240,6 +255,28 @@ export default function Viewer() {
           ) : panel === "layers" ? (
             <>
               <h2>Map layers</h2>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={retail}
+                  onChange={() => {
+                    shops(!retail);
+                    scene?.toggleShops(!retail);
+                  }}
+                />
+                Storefront signs · {scene?.shopCount}
+              </label>
+              {retail && (
+                <button
+                  className={s.nearest}
+                  onClick={() => {
+                    scene?.nearestShop();
+                    walk(false);
+                  }}
+                >
+                  Nearest storefront <Icon id="arrow" />
+                </button>
+              )}
               <label>
                 <input
                   type="checkbox"
@@ -451,7 +488,65 @@ export default function Viewer() {
           </div>
         </div>
       )}
-      {roof && selection && (
+      {selection && shop && (
+        <div className={`${s.card} ${s.storefront}`}>
+          <button
+            className={s.close}
+            aria-label="Dismiss storefront"
+            onClick={() => pick(null)}
+          >
+            <Icon id="close" />
+          </button>
+          <small>
+            {shop.photoDate ? "Photo reference" : "Estimated design"}
+          </small>
+          <h2>{shop.name}</h2>
+          <strong>{shop.address}</strong>
+          <details key={shop.key}>
+            <summary>How we modelled this sign</summary>
+            <p>
+              {shop.photoDate
+                ? "Sign shape and colours estimated from a photograph."
+                : "Name from the 2025 commercial survey. Colours, lettering and placement are illustrative."}{" "}
+              {shop.food && "Name also matched the food register."}
+            </p>
+            <p className={s.credits}>
+              {shop.photoDate && (
+                <>
+                  {shop.reference ? (
+                    <a target="_blank" rel="noreferrer" href={shop.reference}>
+                      Reference · {shop.photoDate} ↗
+                    </a>
+                  ) : (
+                    <>Drolet capture · private</>
+                  )}
+                  <br />
+                </>
+              )}
+              <a
+                target="_blank"
+                rel="noreferrer"
+                href="https://donnees.montreal.ca/fr/dataset/locaux-commerciaux"
+              >
+                Montréal survey ↗
+              </a>{" "}
+              · Occupancy may have changed.
+            </p>
+          </details>
+          <div className={s.actions}>
+            <button
+              onClick={() => {
+                jump(selection);
+                pick(null);
+              }}
+            >
+              Focus
+            </button>
+            <button onClick={() => pick(null)}>Back to map</button>
+          </div>
+        </div>
+      )}
+      {roof && selection && !shop && (
         <div className={s.card}>
           <button
             className={s.close}

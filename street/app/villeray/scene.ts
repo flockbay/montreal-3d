@@ -1,3 +1,11 @@
+import {
+  signTarget,
+  attachFronts,
+  shopPlaces,
+  frontKey,
+  type Store,
+} from "./shops";
+import { storefronts } from "./storefront";
 import { network, signs, pickPole } from "./streetFurniture";
 import {
   pickRoute,
@@ -30,10 +38,11 @@ export async function start(
   position: (x: number, z: number, angle: number) => void,
   signal: AbortSignal,
 ) {
-  const [file, texture, streetFile] = await Promise.all([
+  const [file, texture, streetFile, shopFile] = await Promise.all([
     fetch("/district/district.bin", { signal }),
     new T.TextureLoader().loadAsync("/district/ground.webp"),
     fetch("/district/streets.bin", { signal }),
+    fetch("/district/shops.bin", { signal }),
   ]);
   if (!file.ok) throw Error("Missing map");
   const data: District = JSON.parse(
@@ -47,7 +56,20 @@ export async function start(
     ),
   );
   signal.throwIfAborted();
-  const rows = places(data);
+  const stores: Store[] = JSON.parse(
+    new TextDecoder().decode(
+      gunzipSync(new Uint8Array(await shopFile.arrayBuffer())),
+    ),
+  );
+  signal.throwIfAborted();
+  attachFronts(stores, data.buildings);
+  const shops = shopPlaces(stores, data.buildings);
+  const edges = new Set(shops.map((r) => r.shop.edge));
+  for (const r of shops)
+    if (r.shop.style === "raised") edges.add(frontKey(r.shop.faceB, r.shop.b));
+  const rows = [...shops, ...places(data)];
+  let fronts: T.Group | undefined,
+    retail = true;
   const world = new T.Scene(),
     sky = new T.Color("#c7e1e9");
   world.background = sky;
@@ -135,6 +157,17 @@ export async function start(
         }
       poles = undefined;
     }
+    if (fronts) {
+      world.remove(fronts);
+      fronts.traverse((m) => {
+        if (m instanceof T.Mesh) {
+          m.geometry.dispose();
+          m.material.map?.dispose();
+          m.material.dispose();
+        }
+      });
+      fronts = undefined;
+    }
     world.remove(close);
     close.geometry.dispose();
     close.material.dispose();
@@ -174,7 +207,11 @@ export async function start(
       r = walking ? 0 : orbit.getDistance();
     if (r < 165 && Math.hypot(t.x - center[0], t.z - center[1]) > 32) {
       discard();
-      close = details(data, t.x, t.z);
+      close = details(data, t.x, t.z, retail ? edges : new Set());
+      if (retail) {
+        fronts = storefronts(data, shops, t.x, t.z);
+        world.add(fronts);
+      }
       close.castShadow = true;
       close.receiveShadow = true;
       poles = signs(streets.poles, y, t.x, t.z);
@@ -186,6 +223,7 @@ export async function start(
       render.shadowMap.needsUpdate = true;
     }
     if (close) close.visible = r < 165;
+    if (fronts) fronts.visible = r < 165;
     if (poles) poles.visible = showSigns && r < 165;
     bikeRoutes.visible = paths.bikes && r >= 115;
     bikeRoutes.material.linewidth = r > 1800 ? 2.8 : 4.5;
@@ -252,6 +290,34 @@ export async function start(
     if (f) {
       const [x, z] = atStreet(f.a, f.b, 0),
         [u, v] = atStreet(f.a, f.b, 1);
+      if (row.shop) {
+        const w = Math.hypot(f.a[0] - f.b[0], f.a[1] - f.b[1]);
+        orbit.minDistance = 4;
+        const range =
+          row.shop.style === "projecting"
+            ? 6.6
+            : Math.min(
+                16,
+                Math.max(
+                  8.5,
+                  (w * 1.19) / Math.max(0.65, Math.min(1, camera.aspect)),
+                ),
+              );
+        const [sx, sz] = signTarget(row.shop, camera.aspect);
+        orbitAt(
+          sx,
+          sz,
+          range,
+          Math.atan2(u - x, v - z) +
+            (row.shop.style === "projecting" ? -0.72 : 0.08),
+          1.41,
+        );
+        orbit.target.y = y(sx, sz) + 2.07;
+        camera.position.y = orbit.target.y + 1.0;
+        orbit.update();
+        select(row);
+        return;
+      }
       orbitAt(
         x,
         z,
@@ -411,6 +477,13 @@ export async function start(
           return;
         }
       }
+      if (fronts?.visible) {
+        const shopHit = ray.intersectObject(fronts, true)[0];
+        if (shopHit && shopHit.distance <= (hit?.distance ?? Infinity) + 0.07) {
+          select(shopHit.object.parent?.userData.place);
+          return;
+        }
+      }
       if (paths.bikes) {
         const result = pickRoute([p.x, p.y], streets.routes, ([x, z]) => {
           const pos = new T.Vector3(x, y(x, z) + 0.16, z).project(camera);
@@ -477,7 +550,9 @@ export async function start(
   const route = streets.routes.find(
     (r) => r.id === Number(params.get("route")),
   );
-  if (route) {
+  const destination = shops.find((s) => s.shop.key === params.get("shop"));
+  if (destination) go(destination);
+  else if (route) {
     paths.bikes = true;
     const [x, z] = routeCenter(route);
     go({ name: route.name, x, z, route });
@@ -508,6 +583,22 @@ export async function start(
     walk,
     overview,
     stats: data.stats,
+    samples: shops.filter((s) => s.shop.style !== "inferred"),
+    shopCount: shops.length,
+    nearestShop: () => {
+      const { x, z } = target();
+      const nearest = shops
+        .slice()
+        .sort(
+          (a, b) => Math.hypot(x - a.x, z - a.z) - Math.hypot(x - b.x, z - b.z),
+        )[0];
+      if (nearest) go(nearest);
+    },
+    toggleShops: (on: boolean) => {
+      retail = on;
+      center = [Infinity, Infinity];
+      refresh();
+    },
     bikeView: paths.bikes,
     date: streets.date,
     crossingCount: streets.crossings.length,

@@ -39,3 +39,14 @@ Installed on-street parking records grouped by pole and ordered by POSITION_POP.
 https://www1.journaldemontreal.com/2015/06/stationnement.pdf#page=160
 
 Crosswalk strokes extracted from the 2018 Québec orthophotography cited above and reviewed at 93 intersections. Marks can be incomplete, missed, moved or repainted.
+
+Storefronts
+Ville de Montréal, CC BY 4.0. Commercial space surveys (2024 and 2025) and food establishments (December 2026 extract).
+https://donnees.montreal.ca/fr/dataset/locaux-commerciaux
+https://donnees.montreal.ca/fr/dataset/etablissements-alimentaires
+
+We matched public names and addresses to modelled street fronts. A sign represents a possible location and appearance. Tenants can change. The model uses original drawings and lettering. Five designs use photographic observations, including a private capture on Drolet. No reference photos are included.
+https://www.lacourtepointemtl.com/
+https://miseajour.studio/berto
+https://commons.wikimedia.org/wiki/File:1_Huit_Clos_Villeray_Montr%C3%A9al_111.jpg
+https://commons.wikimedia.org/wiki/File:Daou_Restaurant_Villeray_Montr%C3%A9al_6780.jpg

@@ -1,3 +1,4 @@
+import { frontKey } from "./shops";
 import * as T from "three";
 import {
   aerialUV,
@@ -393,7 +394,12 @@ export function gardens(data: District) {
   result.add(benches.render(new T.BoxGeometry()));
   return result;
 }
-export function details(data: District, x: number, z: number) {
+export function details(
+  data: District,
+  x: number,
+  z: number,
+  occupied: Set<string>,
+) {
   const pieces = new Instances();
   for (const b of data.buildings) {
     if (Math.hypot(x - b.center[0], z - b.center[1]) > 320) continue;
@@ -435,7 +441,8 @@ export function details(data: District, x: number, z: number) {
       const count = Math.max(1, Math.round(w / 2.55)),
         bay = w / count;
       const door = ((k % 2 === 0 ? 0 : count - 1) + 0.5) * bay - w / 2;
-      const shop = f.use === "commercial",
+      const storefront = occupied.has(frontKey(f.a, f.b));
+      const shop = storefront || f.use === "commercial",
         stone = "#cfbe9f";
       box(0, h - 0.2, 0.14, w, 0.24, 0.35, trim);
       box(0, h - 0.42, 0.12, w, 0.1, 0.25, iron);
@@ -459,7 +466,7 @@ export function details(data: District, x: number, z: number) {
         k % 4 !== 0 &&
         floor < 3.9;
       const finish = k % 2 ? "#4b4542" : iron;
-      for (let j = 0; j < n; j++) {
+      for (let j = storefront ? 1 : 0; j < n; j++) {
         for (let i = 0; i < count; i++) {
           const u = (i + 0.5) * bay - w / 2,
             y = j * floor;
