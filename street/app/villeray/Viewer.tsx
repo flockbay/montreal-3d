@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { search, type Place } from "./geo";
 import type { Scene } from "./scene";
+import { drawSign, arrow, type Plate } from "./curb";
 import s from "./map.module.css";
 
 const icons = {
@@ -35,6 +36,47 @@ function Icon({ id }: { id: keyof typeof icons }) {
     </svg>
   );
 }
+function Panel({ plate }: { plate: Plate }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = ref.current?.getContext("2d");
+    if (ctx) drawSign(ctx, plate);
+  }, [plate]);
+  return (
+    <div className={s.plate}>
+      <canvas ref={ref} width={192} height={288} aria-hidden />
+      <div>
+        <small>
+          {plate.code} {arrow(plate.arrow)}
+        </small>
+        <div lang="fr">
+          {plate.text
+            .replace(/^\\P\s*/, "Stationnement interdit · ")
+            .replace(/^\\A\s*/, "Arrêt interdit · ")}
+        </div>
+      </div>
+    </div>
+  );
+}
+function BikeKey() {
+  return (
+    <div className={s.bikeKey}>
+      <i />
+      Track or path
+      <i />
+      Painted
+      <i />
+      Shared
+    </div>
+  );
+}
+const descriptions: Record<string, string> = {
+  protected: "On-street cycle track",
+  painted: "Painted bike lane",
+  offroad: "Off-road path",
+  shared: "Shared street",
+  velorue: "Vélorue",
+};
 const stops: Place[] = [
   { name: "Rue Drolet", x: 155, z: 633, scale: 175 },
   { name: "Parc Jarry", x: -563, z: 1039, scale: 650 },
@@ -50,6 +92,9 @@ export default function Viewer() {
   const [selection, pick] = useState<Place | null>(null),
     [walking, walk] = useState(false),
     [error, fail] = useState(false);
+  const [bikes, ride] = useState(false),
+    [parking, park] = useState(true),
+    [markings, mark] = useState(true);
   const [confidence, paint] = useState(false),
     [green, trees] = useState(true);
   useEffect(() => {
@@ -74,7 +119,10 @@ export default function Viewer() {
         ),
       )
       .then((api) => {
-        if (!controller.signal.aborted) set(api);
+        if (!controller.signal.aborted) {
+          set(api);
+          ride(api.bikeView);
+        }
       })
       .catch((e) => {
         if (!controller.signal.aborted) {
@@ -106,7 +154,8 @@ export default function Viewer() {
     show("");
     pick(null);
   };
-  const roof = selection?.roof,
+  const route = selection?.route,
+    roof = selection?.roof,
     face = selection?.face;
   const results = query.trim() ? search(scene?.rows ?? [], query) : stops;
   return (
@@ -194,6 +243,61 @@ export default function Viewer() {
               <label>
                 <input
                   type="checkbox"
+                  checked={bikes}
+                  onChange={() => {
+                    ride(!bikes);
+                    scene?.toggleBikes(!bikes);
+                  }}
+                />
+                Bike network · 26.8 km
+              </label>
+              {bikes && (
+                <>
+                  <BikeKey />
+                  <p className={s.credits}>
+                    Includes seasonal routes. Lane positions are approximate.
+                  </p>
+                </>
+              )}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={parking}
+                  onChange={() => {
+                    park(!parking);
+                    scene?.toggleSigns(!parking);
+                  }}
+                />
+                Parking signs
+              </label>
+              {parking && (
+                <button
+                  className={s.nearest}
+                  onClick={() => {
+                    scene?.nearest();
+                    walk(false);
+                  }}
+                >
+                  Read nearest pole <Icon id="arrow" />
+                </button>
+              )}
+              {!!scene?.crossingCount && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={markings}
+                    onChange={() => {
+                      mark(!markings);
+                      scene?.toggleMarkings(!markings);
+                    }}
+                  />
+                  Crosswalks · 2018 aerial sample
+                </label>
+              )}
+              <hr className={s.divider} />
+              <label>
+                <input
+                  type="checkbox"
                   checked={green}
                   onChange={() => {
                     trees(!green);
@@ -260,6 +364,93 @@ export default function Viewer() {
           )}
         </div>
       )}
+      {route && selection && (
+        <div className={s.card}>
+          <button
+            className={s.close}
+            aria-label="Dismiss route"
+            onClick={() => pick(null)}
+          >
+            <Icon id="close" />
+          </button>
+          <small>Bike network · {Math.round(route.length)} m</small>
+          <h2>{route.name}</h2>
+          <strong>{route.kinds.map((k) => descriptions[k]).join(" / ")}</strong>
+          <p>
+            {route.season === "seasonal"
+              ? "Seasonal route"
+              : "Four-season network"}
+            {route.separator && " · " + route.separator}
+          </p>
+          <p className={s.credits}>
+            Approximate alignment. The city maps many routes along the street
+            centre. This layer does not show live conditions.
+          </p>
+          <div className={s.actions}>
+            <button
+              onClick={() => {
+                jump(selection);
+                pick(null);
+              }}
+            >
+              Focus
+            </button>
+            <button onClick={() => pick(null)}>Back to map</button>
+          </div>
+        </div>
+      )}
+      {selection?.pole && (
+        <div className={s.card}>
+          <button
+            className={s.close}
+            aria-label="Dismiss signs"
+            onClick={() => pick(null)}
+          >
+            <Icon id="close" />
+          </button>
+          <small>City inventory · Pole {selection.pole.id}</small>
+          <h2>Parking signs</h2>
+          {selection.pole.signs.map((plate) => (
+            <Panel key={plate.id} plate={plate} />
+          ))}
+          <details className={s.inventory}>
+            <summary>Original municipal records</summary>
+            {selection.pole.signs.map((plate) => (
+              <div key={plate.id}>
+                <small>
+                  Panel {plate.id} · Arrow {plate.arrow}
+                </small>
+                <div lang="fr">{plate.text}</div>
+              </div>
+            ))}
+            <a
+              href="https://donnees.montreal.ca/fr/dataset/stationnement-sur-rue-signalisation-courant"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Montréal · {scene?.date} UTC ↗
+            </a>
+          </details>
+          <p className={s.credits}>
+            Municipal descriptions and arrows. Plate design and position are
+            approximate.{" "}
+            {selection.pole.signs.some((p) => p.text.includes("S3R")) &&
+              "The resident permit number is missing. "}
+            Check the posted signs before parking.
+          </p>
+          <div className={s.actions}>
+            <button
+              onClick={() => {
+                jump(selection);
+                pick(null);
+              }}
+            >
+              Focus
+            </button>
+            <button onClick={() => pick(null)}>Back to map</button>
+          </div>
+        </div>
+      )}
       {roof && selection && (
         <div className={s.card}>
           <button
@@ -296,7 +487,14 @@ export default function Viewer() {
             are inferred.
           </p>
           <div className={s.actions}>
-            <button onClick={() => jump(selection)}>Focus</button>
+            <button
+              onClick={() => {
+                jump(selection);
+                pick(null);
+              }}
+            >
+              Focus
+            </button>
             <button
               onClick={() => {
                 if (walking) {
@@ -370,7 +568,13 @@ export default function Viewer() {
           ),
         )}
       </div>
-      {confidence && (
+      {bikes && !selection && !panel && (
+        <div className={s.legend}>
+          <small>Bike network · approximate</small>
+          <BikeKey />
+        </div>
+      )}
+      {confidence && !bikes && (
         <div className={s.legend}>
           <small>Roof confidence</small>
           <div className={s.key}>

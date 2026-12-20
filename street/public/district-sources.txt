@@ -27,3 +27,15 @@ https://mrnf.gouv.qc.ca/repertoire-geographique/imagerie-orthorectifiee/
 https://creativecommons.org/licenses/by/4.0/
 
 Adaptations include selection, reprojection, resampling, shading, mesh generation, parcel association, roof colour sampling and estimation of building heights. A parcel can contain several buildings. An outline can span several addresses. The model uses roof edges to estimate frontage and distance to sidewalks. Some addresses use an inward parcel sample projected onto the roof edge. Ground-level architecture, gardens, stairs and tree crowns are schematic. This historical model has no surveying or legal authority.
+
+Street layers, Ville de Montréal, CC BY 4.0. Downloaded 19 December 2026 (Montréal time).
+https://donnees.montreal.ca/fr/dataset/pistes-cyclables
+https://donnees.montreal.ca/fr/dataset/geobase
+https://donnees.montreal.ca/fr/dataset/stationnement-sur-rue-signalisation-courant
+
+Cycling geometry clipped to Villeray, duplicate lines combined, some routes shifted for display using mapped street edges. Positions and widths are estimates. Four-season classification does not report live maintenance.
+
+Installed on-street parking records grouped by pole and ordered by POSITION_POP. Symbols and line breaks are reconstructed from municipal descriptions and FLECHE_PAN. The sign locations are mapped. Orientations, spacing and heights are estimates. The register can differ from what is posted. Read the physical signs before parking. Arrow interpretation follows the municipal reference table in the parking report, page 160.
+https://www1.journaldemontreal.com/2015/06/stationnement.pdf#page=160
+
+Crosswalk strokes extracted from the 2018 Québec orthophotography cited above and reviewed at 93 intersections. Marks can be incomplete, missed, moved or repainted.

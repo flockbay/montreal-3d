@@ -1,3 +1,4 @@
+import type { Pole, Route } from "./curb";
 export type Point = [number, number];
 export type Face = {
   projected?: boolean;
@@ -44,6 +45,8 @@ export type District = {
   boundary: Point[][];
 };
 export type Place = {
+  pole?: Pole;
+  route?: Route;
   name: string;
   x: number;
   z: number;

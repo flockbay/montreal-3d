@@ -1,7 +1,12 @@
+import { bikeColors, type Streets } from "./curb";
 import * as T from "three";
 import type { District, Point } from "./geo";
 
-export function pavement(data: District, material: T.MeshLambertMaterial) {
+export function pavement(
+  data: District,
+  material: T.MeshLambertMaterial,
+  streets: Streets,
+) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 2048;
   const ctx = canvas.getContext("2d")!;
@@ -52,6 +57,8 @@ export function pavement(data: District, material: T.MeshLambertMaterial) {
       );
   };
   return {
+    bikes: false,
+    markings: true,
     update(x: number, z: number) {
       center.set(x, z);
       ctx.setTransform(12.8, 0, 0, 12.8, 1024 - x * 12.8, 1024 - z * 12.8);
@@ -67,6 +74,37 @@ export function pavement(data: District, material: T.MeshLambertMaterial) {
           if (curb) ctx.stroke(path);
           ctx.fill(path, "evenodd");
         }
+      }
+      ctx.save();
+      if (this.bikes) {
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        for (const r of streets.routes) {
+          const points = r.displayPoints ?? r.points;
+          ctx.beginPath();
+          ctx.moveTo(...points[0]);
+          for (const point of points.slice(1)) ctx.lineTo(...point);
+          ctx.strokeStyle = bikeColors[r.kind];
+          ctx.lineWidth = 1.08;
+          ctx.globalAlpha = 0.72;
+          ctx.setLineDash(
+            r.kind === "shared" || r.kind === "velorue" ? [2, 2] : [],
+          );
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      if (this.markings) {
+        ctx.strokeStyle = "#f5f3df";
+        for (const m of streets.crossings)
+          for (const [u, v, a, b, width] of m.lines) {
+            if (Math.abs(x - u) > 100 || Math.abs(z - v) > 100) continue;
+            ctx.lineWidth = width;
+            ctx.beginPath();
+            ctx.moveTo(u, v);
+            ctx.lineTo(a, b);
+            ctx.stroke();
+          }
       }
       texture.needsUpdate = true;
     },

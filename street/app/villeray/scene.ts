@@ -1,3 +1,11 @@
+import { network, signs, pickPole } from "./streetFurniture";
+import {
+  pickRoute,
+  routeCenter,
+  nearestPole,
+  type Streets,
+  type Pole,
+} from "./curb";
 import { pavement } from "./pavement";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -22,14 +30,20 @@ export async function start(
   position: (x: number, z: number, angle: number) => void,
   signal: AbortSignal,
 ) {
-  const [file, texture] = await Promise.all([
+  const [file, texture, streetFile] = await Promise.all([
     fetch("/district/district.bin", { signal }),
     new T.TextureLoader().loadAsync("/district/ground.webp"),
+    fetch("/district/streets.bin", { signal }),
   ]);
   if (!file.ok) throw Error("Missing map");
   const data: District = JSON.parse(
     new TextDecoder().decode(
       gunzipSync(new Uint8Array(await file.arrayBuffer())),
+    ),
+  );
+  const streets: Streets = JSON.parse(
+    new TextDecoder().decode(
+      gunzipSync(new Uint8Array(await streetFile.arrayBuffer())),
     ),
   );
   signal.throwIfAborted();
@@ -63,7 +77,7 @@ export async function start(
   const surface = terrain(data, texture),
     blocks = buildings(data, texture),
     trees = gardens(data);
-  const paths = pavement(data, surface.material);
+  const paths = pavement(data, surface.material, streets);
   world.add(surface, blocks, trees, sun, ambient, sun.target);
   world.traverse((o) => {
     if (o instanceof T.Mesh) {
@@ -86,6 +100,12 @@ export async function start(
     forward = 0;
   const keys = new Set<string>();
   const y = (x: number, z: number) => height(data.heights, x, z);
+  const params = new URLSearchParams(location.search);
+  paths.bikes = params.get("bikes") === "1";
+  const bikeRoutes = network(streets.routes, y);
+  world.add(bikeRoutes);
+  let poles: T.Group | undefined,
+    showSigns = true;
   const hits = data.buildings.map((b) => {
     let r = 0;
     for (const a of b.rings[0])
@@ -104,6 +124,17 @@ export async function start(
     center: Point = [Infinity, Infinity];
   function discard() {
     if (!close) return;
+    if (poles) {
+      world.remove(poles);
+      for (const m of poles.children)
+        if (m instanceof T.Mesh) {
+          m.geometry.dispose();
+          m.material.map?.dispose();
+          m.material.dispose();
+          if (m instanceof T.InstancedMesh) m.dispose();
+        }
+      poles = undefined;
+    }
     world.remove(close);
     close.geometry.dispose();
     close.material.dispose();
@@ -146,7 +177,8 @@ export async function start(
       close = details(data, t.x, t.z);
       close.castShadow = true;
       close.receiveShadow = true;
-      world.add(close);
+      poles = signs(streets.poles, y, t.x, t.z);
+      world.add(close, poles);
       center = [t.x, t.z];
       paths.update(t.x, t.z);
       sun.target.position.copy(t);
@@ -154,6 +186,10 @@ export async function start(
       render.shadowMap.needsUpdate = true;
     }
     if (close) close.visible = r < 165;
+    if (poles) poles.visible = showSigns && r < 165;
+    bikeRoutes.visible = paths.bikes && r >= 115;
+    bikeRoutes.material.linewidth = r > 1800 ? 2.8 : 4.5;
+    bikeRoutes.material.depthTest = r < 430;
     if (sun.castShadow !== r < 165) {
       sun.castShadow = r < 165;
       render.shadowMap.needsUpdate = true;
@@ -191,7 +227,27 @@ export async function start(
       (a, b) => distance(a, x, z) - distance(b, x, z),
     )[0];
   }
+  function inspect(p: Pole) {
+    select({ x: p.x, z: p.z, name: "Pole " + p.id, pole: p });
+  }
+  function focusPole(p: Pole) {
+    orbit.minDistance = 4;
+    orbitAt(p.x, p.z, 6.7, Math.atan2(p.normal[0], p.normal[1]), 1.46);
+    orbit.target.y = y(p.x, p.z) + 2.32;
+    camera.position.y = orbit.target.y + 0.38;
+    orbit.update();
+    inspect(p);
+  }
   function go(row: Place) {
+    if (row.route) {
+      orbitAt(row.x, row.z, 83, -0.74, 0.65);
+      select(row);
+      return;
+    }
+    if (row.pole) {
+      focusPole(row.pole);
+      return;
+    }
     const f = row.face;
     if (f) {
       const [x, z] = atStreet(f.a, f.b, 0),
@@ -341,6 +397,34 @@ export async function start(
         camera,
       );
       const hit = ray.intersectObject(blocks, true)[0];
+      if (poles?.visible) {
+        const pole = pickPole(
+          ray,
+          poles,
+          camera,
+          canvas.clientWidth,
+          canvas.clientHeight,
+          hit?.distance ?? Infinity,
+        );
+        if (pole) {
+          inspect(pole);
+          return;
+        }
+      }
+      if (paths.bikes) {
+        const result = pickRoute([p.x, p.y], streets.routes, ([x, z]) => {
+          const pos = new T.Vector3(x, y(x, z) + 0.16, z).project(camera);
+          if (pos.z < 0 || pos.z > 1) return;
+          return [
+            ((pos.x + 1) * canvas.clientWidth) / 2,
+            ((1 - pos.y) * canvas.clientHeight) / 2,
+          ];
+        });
+        if (result) {
+          select(result);
+          return;
+        }
+      }
       if (!hit || hit.faceIndex == null) {
         select(null);
         return;
@@ -384,7 +468,23 @@ export async function start(
   resize();
   const query = new URLSearchParams(location.search).get("q");
   const result = query ? search(rows, query)[0] : undefined;
-  if (result) go(result);
+  const specific = streets.poles.find(
+    (p) => p.id === Number(params.get("pole")),
+  );
+  const crossing = streets.crossings.find(
+    (m) => String(m.id) === params.get("crossing"),
+  );
+  const route = streets.routes.find(
+    (r) => r.id === Number(params.get("route")),
+  );
+  if (route) {
+    paths.bikes = true;
+    const [x, z] = routeCenter(route);
+    go({ name: route.name, x, z, route });
+  } else if (specific) focusPole(specific);
+  else if (crossing)
+    orbitAt(crossing.lines[0][0], crossing.lines[0][1], 44, -0.45, 0.51);
+  else if (result) go(result);
   else if (location.hash === "#overview") overview();
   else orbitAt(165, 638, 141, -0.7, 0.97);
   signal.addEventListener("abort", () => {
@@ -408,6 +508,28 @@ export async function start(
     walk,
     overview,
     stats: data.stats,
+    bikeView: paths.bikes,
+    date: streets.date,
+    crossingCount: streets.crossings.length,
+    toggleBikes: (on: boolean) => {
+      paths.bikes = on;
+      if (close) paths.update(...center);
+      refresh();
+    },
+    toggleSigns: (on: boolean) => {
+      showSigns = on;
+      render.shadowMap.needsUpdate = true;
+      refresh();
+    },
+    toggleMarkings: (on: boolean) => {
+      paths.markings = on;
+      if (close) paths.update(...center);
+      refresh();
+    },
+    nearest: () => {
+      const p = nearestPole(streets.poles, target().x, target().z);
+      if (p) focusPole(p);
+    },
     move: (d: number) => {
       forward = d;
       refresh();
