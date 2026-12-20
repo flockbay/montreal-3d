@@ -5,6 +5,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 lib="$root/runs/pano-full"
 work="$root/runs/blocks"
 if [[ "${1:-}" == "--check" ]]; then work="$work-check"; shift; fi
+if [[ "${1:-}" == "--audit" ]]; then work="$work-audit"; shift; fi
 if [[ "${1:-}" == "--dense" ]]; then
     work="$work-dense"
     mkdir -p "$work/images"

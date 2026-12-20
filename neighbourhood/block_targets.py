@@ -123,17 +123,39 @@ def dense(rows, reserved, root=ROOT):
     ]
 
 
+def audit(rows, reserved, root=ROOT):
+    """Allocate up to 40 unused frontal photos after the layout policy is frozen."""
+    from neighbourhood.coverage_selection import choose
+
+    excluded = {k for r in rows + reserved for k in r["candidate_ids"]}
+    fronts = json.loads(
+        (root / "runs/coverage-plan/district/candidates.json").read_bytes()
+    )
+    candidates = {r["address"]: set(r["frontal_ids"]) - excluded for r in fronts}
+    groups = [candidates[r["address"]] for r in rows if candidates[r["address"]]]
+    chosen = set(choose(groups, set())[:40])
+    return [
+        {**r, "candidate_ids": sorted(chosen.intersection(candidates[r["address"]]))}
+        for r in rows
+    ]
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--check", action="store_true")
     group.add_argument("--dense", action="store_true")
+    group.add_argument("--audit", action="store_true")
     args = parser.parse_args()
     dest = ROOT / ("runs/blocks-check" if args.check else "runs/blocks")
     rows = targets(check=args.check)
-    if args.dense:
-        rows = dense(rows, targets(check=True))
+    if args.dense or args.audit:
+        reserved = targets(check=True)
+        rows = dense(rows, reserved)
         dest = ROOT / "runs/blocks-dense"
+    if args.audit:
+        rows = audit(rows, reserved)
+        dest = ROOT / "runs/blocks-audit"
     dest.mkdir(exist_ok=True)
     (dest / "targets.json").write_text(
         json.dumps(rows, ensure_ascii=False, indent=2) + "\n"

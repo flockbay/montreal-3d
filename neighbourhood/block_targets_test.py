@@ -41,3 +41,14 @@ class BatchTests(unittest.TestCase):
                 for a, b in zip(sparse, more, strict=True)
             )
         )
+
+    def test_independent_audit_after_selection(self):
+        initial = blocks.targets()
+        check = blocks.targets(check=True)
+        dense = blocks.dense(initial, check)
+        final = blocks.audit(dense, check)
+        excluded = {k for r in dense + check for k in r["candidate_ids"]}
+        ids = {k for r in final for k in r["candidate_ids"]}
+        self.assertFalse(ids & excluded)
+        self.assertLessEqual(len(ids), 40)
+        self.assertGreater(sum(bool(r["candidate_ids"]) for r in final), 140)
