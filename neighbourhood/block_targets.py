@@ -70,23 +70,14 @@ def targets(root=ROOT, *, check=False):
     return sorted(result, key=lambda r: (STREETS.index(r["street"]), r["address"]))
 
 
-def dense(rows, reserved, root=ROOT):
-    """Allocate an equal second image budget, favouring front-on winter views."""
+def weighted_views(rows, candidates, photos):
     from neighbourhood.coverage_plan import MTM
 
-    inputs = root / "runs/coverage-plan/district"
-    data = {
-        row["address"]: row
-        for row in json.loads((inputs / "candidates.json").read_bytes())
-    }
-    photos = json.loads((inputs / "panoramas.json").read_bytes())
-    excluded = {key for r in reserved for key in r["candidate_ids"]}
-    chosen = {key for r in rows for key in r["candidate_ids"]}
     weights = {}
-    for i, r in enumerate(rows):
+    for i, (r, keys) in enumerate(zip(rows, candidates, strict=True)):
         (x, z), (u, v) = r["a"], r["b"]
         width = math.hypot(u - x, v - z)
-        for key in set(data[r["address"]]["frontal_ids"]) - excluded - chosen:
+        for key in keys:
             p = photos[key]
             e, n = MTM.transform(p["lon"], p["lat"])
             dx = e - 295300 - (x + u) / 2
@@ -101,8 +92,27 @@ def dense(rows, reserved, root=ROOT):
                 3,
                 4,
             )
-            quality = cosine**5 * min(1, d / 8, 18 / d) * (1 if leafless else 0.6)
+            quality = (
+                max(0, cosine) ** 5 * min(1, d / 8, 18 / d) * (1 if leafless else 0.6)
+            )
             weights.setdefault(key, {})[i] = quality
+    return weights
+
+
+def dense(rows, reserved, root=ROOT):
+    """Allocate an equal second image budget, favouring front-on winter views."""
+    inputs = root / "runs/coverage-plan/district"
+    data = {
+        row["address"]: row
+        for row in json.loads((inputs / "candidates.json").read_bytes())
+    }
+    photos = json.loads((inputs / "panoramas.json").read_bytes())
+    excluded = {key for r in reserved for key in r["candidate_ids"]}
+    chosen = {key for r in rows for key in r["candidate_ids"]}
+    candidates = [
+        set(data[r["address"]]["frontal_ids"]) - excluded - chosen for r in rows
+    ]
+    weights = weighted_views(rows, candidates, photos)
     totals = [0.3] * len(rows)
     for _ in range(min(len(chosen), len(weights))):
         key = max(
