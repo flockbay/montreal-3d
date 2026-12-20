@@ -61,3 +61,19 @@ export CLASSPATH="$work/classes:$PWD/runs/pano-full/josm.jar:$PWD/runs/pano-full
 javac -d "$work/classes" neighbourhood/coverage_tiles.java
 java -Djava.awt.headless=true -Djosm.home="$work/josm" -Xmx512m CoverageTiles "$work/tiles"
 ```
+
+## How many photos should we retrieve first?
+
+Start with 1,232 additional images (about 2.87 GB). The [selection script](coverage_selection.py) reuses the 43 archived Drolet panoramas. It picks the photo that serves the most remaining frontages, preferring a view within 60° of the wall normal wherever one exists. A further 688 images give all 5,786 eligible fronts two stations at least four metres apart along the wall. Combined, those 1,920 additional photos would take about 4.48 GB at the Drolet average.
+
+Run with the Python environment above. Both commands use metadata and the stored Drolet index. They write ordered lists of IDs under `runs/coverage-plan/district/` and download no images.
+
+```sh
+"$python" -m neighbourhood.coverage_selection
+"$python" -m neighbourhood.coverage_selection --blind
+"$python" -m unittest neighbourhood.coverage_selection_test
+```
+
+The blind test ignores the archive during selection. It chose 13 of Drolet’s 43 photos. All 57 model sections retained at least one ranked candidate, but only **36 of the 43** sections with a photo passing the [building visibility check](panorama.md) kept one. Six misses had just one passing view. The seventh was a corner on De Castelnau. At a test home the one passing view survived. This test measures photo selection on Drolet. It cannot tell us which door or window we can see elsewhere.
+
+Use the short list for a first look. Where crops fail the visibility check, try more candidate IDs from the same frontage. Keep that second round separate when reporting download costs. The greedy selection gives a reproducible budget, without a guarantee of minimum size.
