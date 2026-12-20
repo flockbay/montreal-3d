@@ -269,3 +269,32 @@ test(
     );
   },
 );
+
+test(
+  "registered windows flank the matched doors and preserve the staircase",
+  {
+    skip: !existsSync(
+      new URL("../runs/assemblies/windows/hashes.json", import.meta.url),
+    ),
+  },
+  () => {
+    const houses = study(true, true, false, true);
+    const house = houses.find(
+      (r) => r.name === "7353–7357 avenue De Chateaubriand",
+    );
+    const [, before, after] = house.models;
+    const order = (m, upper) =>
+      m.panels
+        .filter((p) => p.kind !== "balcony" && p.y > 4 === upper)
+        .sort((a, b) => b.u - a.u)
+        .map((p) => p.kind);
+    assert.deepEqual(order(after, true), ["window", "door", "door", "window"]);
+    assert.deepEqual(order(after, false), ["window", "door", "window"]);
+    assert.deepEqual(before.flight, after.flight);
+    assert.deepEqual(
+      before.panels.filter((p) => p.kind !== "window"),
+      after.panels.filter((p) => p.kind !== "window"),
+    );
+    assert.equal(order(before, true).length, 5);
+  },
+);

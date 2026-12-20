@@ -170,7 +170,12 @@ function variant(layout, source, face, roof, shop) {
   };
 }
 
-export function study(rails = false, landings = false, pairs = false) {
+export function study(
+  rails = false,
+  landings = false,
+  pairs = false,
+  windows = false,
+) {
   const { buildings } = district("district"),
     shops = district("shops");
   attachFronts(shops, buildings);
@@ -182,11 +187,13 @@ export function study(rails = false, landings = false, pairs = false) {
   const captures = json("app/villeray/captures.json");
   const surveyed = new Set(captures.flatMap((c) => c.roofs));
   const hashes = json(work + "study-hashes.json");
-  const keys = landings
-    ? ["trial", pairs ? "independent" : "rails", "landings"]
-    : rails
-      ? ["trial", "model", "rails"]
-      : ["trial", "threshold-restricted", "model"];
+  const keys = windows
+    ? ["trial", "landings", "windows"]
+    : landings
+      ? ["trial", pairs ? "independent" : "rails", "landings"]
+      : rails
+        ? ["trial", "model", "rails"]
+        : ["trial", "threshold-restricted", "model"];
   if (rails) {
     const studyHashes = json(work + "rails/hashes.json");
     if (studyHashes.baseline !== hashes.model)
@@ -200,11 +207,17 @@ export function study(rails = false, landings = false, pairs = false) {
     hashes.landings = manifest.model;
     hashes.independent = manifest.independent;
   }
+  if (windows) {
+    const manifest = json(work + "windows/hashes.json");
+    if (manifest.baseline !== hashes.landings)
+      throw Error("Landing baseline changed");
+    hashes.windows = manifest.model;
+  }
   const variants = keys.map((key) => {
     const path =
       key === "independent"
         ? work + "landings/independent.json"
-        : key === "rails" || key === "landings"
+        : key === "rails" || key === "landings" || key === "windows"
           ? work + key + "/model.json"
           : key === "model"
             ? work + "study-model.json"
@@ -245,10 +258,16 @@ if (
   pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
   const pairs = process.argv.includes("--pairs");
-  const landings = pairs || process.argv.includes("--landings");
+  const windows = process.argv.includes("--windows");
+  const landings = windows || pairs || process.argv.includes("--landings");
   const rails = landings || process.argv.includes("--rails");
-  const rows = study(rails, landings, pairs);
-  if (pairs) {
+  const rows = study(rails, landings, pairs, windows);
+  if (windows) {
+    writeFileSync(
+      file(work + "windows/index.html"),
+      page(rows, true, true, true),
+    );
+  } else if (pairs) {
     const matched = rows.filter((row) => row.models[2].shared?.independent);
     if (!matched.length) throw Error("No matching pairs");
     writeFileSync(
@@ -290,15 +309,19 @@ export function fitDistance(house, aspect, angle, tilt) {
   return distance;
 }
 
-export function page(rows, rails = false, landings = false) {
+export function page(rows, rails = false, landings = false, windows = false) {
   const photos = json(
-    work + (landings ? "landings/" : rails ? "rails/" : "") + "photos.json",
+    work +
+      (windows ? "windows/" : landings ? "landings/" : rails ? "rails/" : "") +
+      "photos.json",
   );
   const selected = rows
     .filter((r) => Object.hasOwn(photos, r.name))
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((r) => ({ ...r, ...photos[r.name] }));
-  if (rails) {
+  if (windows)
+    selected.sort((a, b) => b.summary.duplicates - a.summary.duplicates);
+  else if (rails) {
     const priority = (r) =>
       r.summary.status === "added" ? (r.summary.marked ? 0 : 1) : 2;
     selected.sort((a, b) => priority(a) - priority(b));

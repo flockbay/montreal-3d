@@ -12,5 +12,7 @@ node street/entrance-study.mjs --rails
 "$python" -m neighbourhood.block_landings
 node street/entrance-study.mjs --landings
 node street/entrance-study.mjs --pairs
-"$python" -m unittest neighbourhood.block_railings_test neighbourhood.block_landings_test
+"$python" -m neighbourhood.block_windows
+node street/entrance-study.mjs --windows
+"$python" -m unittest neighbourhood.block_railings_test neighbourhood.block_landings_test neighbourhood.block_windows_test
 node --test street/entrance-study.test.mjs

@@ -8,6 +8,7 @@ The goal is a walkable Montréal with as little repeat filming as possible. Vill
 - [x] [Revisit the seven missed stairs](neighbourhood/block_assembly.md#follow-up-on-the-seven-missed-staircases). All seven sides matched. The fits beat shifted rails on 13 of 16 views. Two more stair proposals need visual confirmation.
 - [x] [Group upper doors by landing](neighbourhood/block_assembly.md#shared-landings). All eight buildings have a proposed landing and seven have a proposed stair. Six stair directions match visible evidence. One remains unverified.
 - [x] [Check paired upper doors against the municipal photos](neighbourhood/block_assembly.md#paired-doors). Only the pair at 7353–7357 met the matching criteria in the eight landing cases.
+- [x] [Check for shifted copies of windows](neighbourhood/block_assembly.md#duplicate-windows). The local study removed six candidate duplicates across four façades, including three at 7353–7357 De Chateaubriand.
 - [ ] Check the missing upper stair at 7391–7395 De Chateaubriand, the rail mismatch at 7430–7434 Saint-Denis and the narrow landing at 7466–7470. Verify doors independently of the stair score.
 - [ ] Review 7419–7423 Saint-Denis for the weak railing fit and 7365–7369 De Chateaubriand for duplicate ground steps.
 - [ ] Extend the 47-façade door audit to skipped buildings. Resolve the 43 unverified door predictions separately from the four at marked windows. Check the height of each threshold above its landing and measure stair foot position.

@@ -380,7 +380,11 @@
         svg.style.display = "none";
         if (!rails) return;
         $("#angle").textContent =
-          ((photo.fit ?? !angleIndex) ? "Fit photo" : "Check photo") +
+          (photo.shifted
+            ? "Shifted photo"
+            : (photo.fit ?? !angleIndex)
+              ? "Fit photo"
+              : "Check photo") +
           " · " +
           (angleIndex + 1) +
           " / " +
@@ -538,7 +542,23 @@
                 : "No supported upper stair. The model keeps the local layout.",
         ][mode];
         const pair = house.models[2].shared;
-        if (pair?.independent && house.models[1].shared && mode) {
+        if (house.summary?.duplicates && mode) {
+          $("#label").textContent =
+            mode === 1 ? "Before alignment check" : "After alignment check";
+          const count = (kind) =>
+            m.panels.filter((p) => p.kind === kind).length;
+          const total = house.summary.duplicates;
+          $("#note").textContent =
+            count("window") +
+            " windows · " +
+            count("door") +
+            " doors" +
+            (mode === 2
+              ? " · " +
+                total +
+                (total === 1 ? " duplicate removed" : " duplicates removed")
+              : "");
+        } else if (pair?.independent && house.models[1].shared && mode) {
           $("#label").textContent =
             mode === 1 ? "Separate estimates" : "Matched frames · estimate";
           const heights = (mode === 1 ? pair.independent : pair.doors).map(
