@@ -59,6 +59,24 @@ def detect(entry):
     ), desc
 
 
+def correspondences(first, second):
+    if first is None or second is None:
+        return None
+    xy1, desc1 = first
+    xy2, desc2 = second
+    matches = cv.BFMatcher().knnMatch(desc1, desc2, k=2)
+    filtered = [
+        (p.queryIdx, p.trainIdx) for p, q in matches if p.distance < 0.77 * q.distance
+    ]
+    if len(filtered) < 6:
+        return None
+    i, j = np.array(filtered).T
+    keep = consensus(xy1[i], xy2[j])
+    if not keep.any():
+        return None
+    return np.stack([xy1[i[keep]], xy2[j[keep]]], axis=1)
+
+
 def links(crops):
     groups = defaultdict(list)
     for row in crops:
@@ -70,23 +88,9 @@ def links(crops):
             continue
         features = {row["id"]: detect(row) for row in rows}
         for a, b in combinations(features, 2):
-            if features[a] is None or features[b] is None:
+            pts = correspondences(features[a], features[b])
+            if pts is None:
                 continue
-            xy1, desc1 = features[a]
-            xy2, desc2 = features[b]
-            matches = cv.BFMatcher().knnMatch(desc1, desc2, k=2)
-            filtered = [
-                (p.queryIdx, p.trainIdx)
-                for p, q in matches
-                if p.distance < 0.77 * q.distance
-            ]
-            if len(filtered) < 6:
-                continue
-            i, j = np.array(filtered).T
-            keep = consensus(xy1[i], xy2[j])
-            if not keep.any():
-                continue
-            pts = np.stack([xy1[i[keep]], xy2[j[keep]]], axis=1)
             results.append(
                 {"address": address, "ids": [a, b], "points": np.round(pts, 4).tolist()}
             )
