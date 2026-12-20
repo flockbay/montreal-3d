@@ -298,3 +298,48 @@ test(
     assert.equal(order(before, true).length, 5);
   },
 );
+
+test(
+  "reviewed entry sits on one measured platform and leaves upper doors alone",
+  { skip: !hasStudy },
+  () => {
+    const name = "7365–7369 avenue De Chateaubriand";
+    const edits = { [name]: { centers: [0.48, 0.63], top: 1.23, width: 0.94 } };
+    const [original, fitted] = [undefined, edits].map(
+      (spec) =>
+        study(true, true, false, true, spec).find((row) => row.name === name)
+          .models[2],
+    );
+    const low = (p) => p.kind === "door" && p.y - p.h / 2 < 2.12;
+    const doors = fitted.panels.filter(low);
+    assert.equal(doors.length, 2);
+    assert.ok(
+      doors.every(
+        (p) => p.porch === false && Math.abs(p.y - p.h / 2 - 1.23) < 1e-6,
+      ),
+    );
+    const upper = (m) => m.panels.filter((p) => p.y - p.h / 2 >= 2.12);
+    assert.deepEqual(upper(fitted), upper(original));
+  },
+);
+
+test(
+  "a raised ground window cannot cover the reviewed doorway",
+  { skip: !hasStudy },
+  () => {
+    const name = "7347–7351 avenue De Chateaubriand";
+    const edits = { [name]: { centers: [0.61], top: 1.32, width: 0.94 } };
+    const { panels } = study(true, true, false, true, edits).find(
+      (row) => row.name === name,
+    ).models[2];
+    const door = panels.find((p) => p.porch === false);
+    assert.ok(
+      !panels.some(
+        (p) =>
+          p.kind === "window" &&
+          Math.abs(door.u - p.u) < (door.w + p.w) / 2 &&
+          Math.abs(door.y - p.y) < (door.h + p.h) / 2,
+      ),
+    );
+  },
+);

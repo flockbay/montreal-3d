@@ -389,6 +389,14 @@
           (angleIndex + 1) +
           " / " +
           house.photos.length;
+        if (house.grade) {
+          $("#overlay").textContent = trace ? "Hide steps" : "Show steps";
+          $("#angle").textContent =
+            "Municipal photo · " +
+            (angleIndex + 1) +
+            " / " +
+            house.photos.length;
+        }
         $("#other").disabled = house.photos.length < 2;
         $("#overlay").hidden = !photo.outline.length || mode !== 2;
         $("#overlay").setAttribute("aria-pressed", String(trace));
@@ -494,6 +502,18 @@
           button.textContent = ["Original", "First review", "Porch review"][i];
         });
       }
+      const grades = !!data[0].grade;
+      let closeUp = grades;
+      if (grades) {
+        document.title = "Montréal 3D · Terrain and steps";
+        const options = document.querySelectorAll("#switch button");
+        options[0].textContent = "Flat ground";
+        options[1].hidden = true;
+        options[2].textContent = "Terrain fit";
+        $("#overlay").textContent = "Show steps";
+        $("#reset").textContent = "Full façade";
+        $("#source").style.background = "#d6d6cd";
+      }
       const vec = (...p) => new T.Vector3(...p);
       function build() {
         if (model) {
@@ -515,7 +535,10 @@
         $("#count").textContent =
           "Entrance study   ·   " + (index + 1) + " / " + data.length;
         showPhoto(house);
-        if (house.inspection) {
+        if (grades) {
+          $("#label").textContent = mode ? "Terrain fit" : "Flat ground";
+          $("#note").textContent = house.inspection;
+        } else if (house.inspection) {
           $("#label").textContent = [
             "Original geometry",
             "First review",
@@ -524,13 +547,17 @@
           $("#note").textContent = house.inspection;
         } else {
           $("#label").textContent = landings
-            ? ["Municipal layout", "Previous model", "Shared landing · estimate"][
-                mode
-              ]
+            ? [
+                "Municipal layout",
+                "Previous model",
+                "Shared landing · estimate",
+              ][mode]
             : rails
-              ? ["Municipal layout", "First stair fit", "Multi-view railing fit"][
-                  mode
-                ]
+              ? [
+                  "Municipal layout",
+                  "First stair fit",
+                  "Multi-view railing fit",
+                ][mode]
               : [
                   "Municipal layout",
                   "Local door and landing fit",
@@ -649,11 +676,29 @@
           roughness: 0.96,
         });
         wall.position.set(0, h / 2, -1.9);
-        block(0, -0.11, 0, 140, 0.2, 140, "#c2c4bc");
+        const datum = m.terrain?.street ?? 0;
+        const sidewalk = m.terrain?.walk ?? 4.49;
+        block(
+          0,
+          Math.min(datum, m.porch?.grade ?? 0) - 0.115,
+          0,
+          140,
+          0.2,
+          140,
+          "#c2c4bc",
+        );
         block(0, 0.11, 0.02, w, 0.22, 0.14, "#968a79");
         block(0, h + 0.04, -1.85, w + 0.1, 0.08, 4.16, "#585957");
         for (let i = -4; i <= 4; i++)
-          block(i * 1.4, -0.045, 5.35, 1.385, 0.09, 1.72, "#cdc9bd");
+          block(
+            i * 1.4,
+            datum - 0.045,
+            sidewalk + 0.86,
+            1.385,
+            0.09,
+            1.72,
+            "#cdc9bd",
+          );
         for (const p of m.panels) {
           if (p.kind === "balcony") continue;
           const x = -p.u;
@@ -801,14 +846,22 @@
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h, false);
-        const r = fitDistance(data[index], camera.aspect, angle, tilt) / zoom;
-        const center = data[index].height * 0.48;
+        const house = data[index],
+          porch = house.models[2].porch;
+        const r =
+          (closeUp
+            ? Math.max(9.2, Math.min(14, house.width * 1.8) / camera.aspect)
+            : fitDistance(house, camera.aspect, angle, tilt)) / zoom;
+        const center = closeUp ? 1.75 : house.height * 0.48;
+        const shift =
+          closeUp && porch ? (porch.entry - house.width / 2) * 0.8 : 0;
+        const focus = closeUp ? 1.42 : 0.75;
         camera.position.set(
-          r * Math.sin(angle) * Math.cos(tilt),
+          shift + r * Math.sin(angle) * Math.cos(tilt),
           center + r * Math.sin(tilt),
-          0.75 + r * Math.cos(angle) * Math.cos(tilt),
+          focus + r * Math.cos(angle) * Math.cos(tilt),
         );
-        camera.lookAt(0, center, 0.75);
+        camera.lookAt(shift, center, focus);
         renderer.render(scene, camera);
       }
       function go(d) {
@@ -826,6 +879,10 @@
           }),
       );
       $("#reset").onclick = () => {
+        if (grades) {
+          closeUp = !closeUp;
+          $("#reset").textContent = closeUp ? "Full façade" : "Entrance";
+        }
         angle = -0.29;
         tilt = 0.09;
         zoom = 1;

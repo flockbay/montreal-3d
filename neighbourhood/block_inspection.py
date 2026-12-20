@@ -6,6 +6,7 @@ width, depth. Colours are brick, window trim, door and iron.
 """
 
 import math
+from functools import partial
 from pathlib import Path
 
 from neighbourhood.block_visual import rails, read
@@ -32,6 +33,33 @@ def compare(photo, render, ref, mesh):
     if "unclear" in (photo, render):
         return "unclear"
     return "false alarm" if photo != render else "match"
+
+
+def railing(box, x, b, d, w, across=True, iron=None):
+    for y in (0.12, 0.99):
+        box(x, b + y, d, w if across else 0.045, 0.047, 0.045 if across else w, iron)
+    n = max(1, round(w / 0.136))
+    for i in range(n + 1):
+        a = w * (i / n - 0.5)
+        box(
+            x + (a if across else 0),
+            b + 0.54,
+            d + (0 if across else a),
+            0.023,
+            0.91,
+            0.023,
+            iron,
+        )
+
+
+def add_platform(model, width, plan):
+    def box(x, y, z, w, h, d, color, slope=0):
+        model["boxes"].append([width / 2 - x, y, z, w, h, d, color, slope])
+
+    iron = plan["porch"].get("iron", model.get("iron") or "#303134")
+    model["porch"] = ground_platform(
+        width, plan, box, partial(railing, box, iron=iron), iron
+    )
 
 
 def ground_platform(width, plan, box, rail, iron):
@@ -64,14 +92,15 @@ def ground_platform(width, plan, box, rail, iron):
     mid = (left + right) / 2
     box(mid, rise - 0.072, depth / 2, span, 0.144, depth, surface)
     box(mid, rise - 0.154, depth - 0.051, span, 0.054, 0.086, iron)
+    grade = spec.get("grade", 0)
     if spec.get("skirt"):
-        height = rise - 0.16
+        height = rise - grade - 0.16
         rows = round(height / 0.13)
         cols = round(span / 0.13)
         for j in range(rows):
             box(
                 mid,
-                (j + 0.5) * height / rows,
+                grade + (j + 0.5) * height / rows,
                 depth - 0.045,
                 span,
                 0.04,
@@ -81,7 +110,7 @@ def ground_platform(width, plan, box, rail, iron):
         for j in range(cols):
             box(
                 left + (j + 0.5) * span / cols,
-                height / 2,
+                grade + height / 2,
                 depth - 0.055,
                 0.04,
                 height,
@@ -90,30 +119,40 @@ def ground_platform(width, plan, box, rail, iron):
             )
     guards = []
     for a, b in [(left, start), (end, right)]:
-        if b - a > 0.09:
+        if b - a > 0.09 and spec.get("guards", True):
             rail((a + b) / 2, rise, depth, b - a, iron=iron)
             guards.append([a, b])
-    for x in (left + 0.027, right - 0.027):
+    for x in (left + 0.027, right - 0.027) if spec.get("guards", True) else ():
         rail(x, rise, depth / 2, depth, False, iron=iron)
-        box(x, (rise + 0.99) / 2, depth - 0.035, 0.057, rise + 0.99, 0.059, iron)
+        box(
+            x,
+            (rise + grade + 0.99) / 2,
+            depth - 0.035,
+            0.057,
+            rise - grade + 0.99,
+            0.059,
+            iron,
+        )
 
-    n = max(2, round(rise / 0.175))
-    drop = rise / n
-    tread = 0.278
+    n = spec.get("steps", max(2, round(rise / 0.175)))
+    drop = (rise - grade) / n
+    tread = spec.get("tread", 0.278)
+    if n < 2 or drop <= 0:
+        raise ValueError("Invalid entrance rise")
     run = (n - 1) * tread
     slope = -math.atan2(drop, tread)
-    length = math.hypot(run, rise - drop)
+    length = math.hypot(run, rise - grade - drop)
     for j in range(1, n):
         z = depth + tread * (j - 0.5)
         top = rise - j * drop
-        h = top if finish == "concrete" else 0.067
+        h = top - grade if finish == "concrete" else 0.067
         box(center, top - h / 2, z, opening, h, tread + 0.012, surface)
         box(center, top - 0.017, z + tread / 2, opening, 0.033, 0.034, surface)
-    for x in (start + 0.023, end - 0.023):
+    for x in (start + 0.023, end - 0.023) if spec.get("guards", True) else ():
         for offset, thickness in [(-0.112, 0.142), (0.99, 0.049)]:
             box(
                 x,
-                (rise + drop) / 2 + offset,
+                (rise + grade + drop) / 2 + offset,
                 depth + run / 2,
                 0.05,
                 thickness,
@@ -140,6 +179,10 @@ def ground_platform(width, plan, box, rail, iron):
         "entry": center,
         "opening": opening,
         "height": rise,
+        "steps": n,
+        "riser": drop,
+        "toe": depth + run,
+        "grade": grade,
         "guards": guards,
     }
 
@@ -275,23 +318,7 @@ def build(width, plan):
             for pos in [0.297, 0.582]:
                 window(pos * width, floor + 0.45, 0.86, 2.01)
 
-    def rail(x, b, d, w, across=True, iron=iron):
-        for y in (0.12, 0.99):
-            box(
-                x, b + y, d, w if across else 0.045, 0.047, 0.045 if across else w, iron
-            )
-        n = max(1, round(w / 0.136))
-        for i in range(n + 1):
-            a = w * (i / n - 0.5)
-            box(
-                x + (a if across else 0),
-                b + 0.54,
-                d + (0 if across else a),
-                0.023,
-                0.91,
-                0.023,
-                iron,
-            )
+    rail = partial(railing, box, iron=iron)
 
     if style == "wood":
         window(0.79 * width, 0.27, 0.87, 0.59)

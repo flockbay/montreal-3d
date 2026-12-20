@@ -82,7 +82,7 @@ export function groupPorches(panels) {
   return copy;
 }
 
-function variant(layout, source, face, roof, shop) {
+function variant(layout, source, face, roof, shop, entrance) {
   const { flight: params, steps, shape } = source;
   const width = Math.hypot(face.b[0] - face.a[0], face.b[1] - face.a[1]),
     height = roof.pitch?.eave ?? roof.h;
@@ -92,7 +92,29 @@ function variant(layout, source, face, roof, shop) {
   const visible = layout.openings.filter(
     (p) => !shop || p.y - p.h / 2 >= front - 0.1,
   );
-  const panels = source.shared ? groupPorches(visible) : visible;
+  let panels = source.shared ? groupPorches(visible) : visible;
+  if (entrance) {
+    if (shop) throw Error("Storefront access requires separate review");
+    const doors = entrance.centers.map((x) => ({
+      kind: "door",
+      u: width * (0.5 - x),
+      w: entrance.width,
+      h: 2.24,
+      y: entrance.top + 1.12,
+      porch: false,
+    }));
+    panels = panels
+      .filter((p) => {
+        if (p.kind !== "window")
+          return p.kind !== "door" || p.y - p.h / 2 >= 2.12;
+        return !doors.some(
+          (d) =>
+            Math.abs(d.u - p.u) < (d.w + p.w) / 2 &&
+            Math.abs(d.y - p.y) < (d.h + p.h) / 2,
+        );
+      })
+      .concat(doors);
+  }
   const flight = steps ?? (params ? flightMesh(params) : null);
   let joint = false;
   if (params) {
@@ -175,6 +197,7 @@ export function study(
   landings = false,
   pairs = false,
   windows = false,
+  entrances = {},
 ) {
   const { buildings } = district("district"),
     shops = district("shops");
@@ -238,8 +261,15 @@ export function study(
       if (!entry) continue;
       const shop =
         edges.has(frontKey(face.a, face.b)) || face.use === "commercial";
-      const models = variants.map(({ layout, input }) =>
-        variant(layout.get(face), input.get(face.address), face, roof, shop),
+      const models = variants.map(({ layout, input }, index) =>
+        variant(
+          layout.get(face),
+          input.get(face.address),
+          face,
+          roof,
+          shop,
+          index === 2 ? entrances[face.address] : undefined,
+        ),
       );
       result.push({
         name: face.address,

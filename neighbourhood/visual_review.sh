@@ -8,6 +8,13 @@ export NODE_PATH="$(npm root -g)"
 export HF_HUB_OFFLINE=1
 python=runs/align-dec19/env/bin/python
 street=${1:---inspection}
+if [ "$street" = "--terrain" ] || [ "$street" = "--terrain-street" ]; then
+  export PYTHONPATH="$PWD/runs/lidar/lib:$PYTHONPATH"
+  if [ "$street" = "--terrain-street" ]; then
+    exec "$python" -um neighbourhood.block_terrain --street
+  fi
+  exec "$python" -um neighbourhood.block_terrain
+fi
 if [ -z "${CHROMIUM:-}" ]; then
   CHROMIUM=$(node -p 'require("playwright").chromium.executablePath()')
   if [ ! -x "$CHROMIUM" ]; then

@@ -10,6 +10,16 @@ Inspect each floor separately. Check the ground-floor slab under the windows, fo
 
 Run `sh neighbourhood/visual_review.sh` to rebuild the ten reviewed façades and test both files in Downloads. Keep `Montreal3D-Inspection.html` and `Montreal3D-Inspection-Orbit.html` together. The first review uses the frozen Codex solids in `runs/assemblies/visual/porches/layout*.json`. Keep these with the pilot inputs. Porch review renders the current layouts. Switch to **Ground floor** to compare close-ups, then inspect the second angle and orbit the model. Crops can drift when camera locations or wall depths are uncertain.
 
+## Terrain and entrance study
+
+After the pilot, inspection and street inputs are available, run `sh neighbourhood/visual_review.sh --terrain` for the ten buildings or `sh neighbourhood/visual_review.sh --terrain-street` for both reports and the address register. The private HTML files and CSV go to Downloads. Run `node street/terrain-check.mjs` with the same browser environment as the inspection check to exercise both galleries. The public viewer has no dependency on these files.
+
+The 2015 municipal survey in `runs/lidar/drolet.las` supplies local ground differences. The code takes the median of classified ground returns near the foot of the stairs and the estimated sidewalk. Each sample needs at least three points and a median absolute deviation below 12 cm. The sidewalk position comes from the setback and a clearance estimate. The sample can include garden soil or pavement. A fitted path is a local slope, not a surveyed surface under the deck.
+
+For each address, read the photographs directly. In `block_rises.json` and the marks in `block_path_review.json`, record the rise count, first camera index, landing row, ground row, second camera index, landing row, ground row and a note. Rows start 2.45 m above the façade origin in a rectified crop scaled to 440 pixels wide. Camera order follows the dense views then the check views in the input file. Leave the count unresolved when the ground contact is hidden. The first view gives the height after perspective correction. Depth comes from the porch layout, with a 27.8 cm tread assumption. The second view measures the absolute error in the projected vertical span. Both angles informed the count, so this comparison measures agreement with the review, not independent accuracy. **Show steps** draws the deck edge, each tread and the ground contact.
+
+Only one of nine edge detector counts matched the direct pilot readings. The detector can propose a count but cannot authorize a change. The street run checks the remaining 48 addresses and includes the five pilot addresses on De Chateaubriand in its register. Additional fits require a reviewed straight approach, ground support, a second-view error of at most ten pixels and an improvement wherever a baseline exists. The CSV distinguishes missing review or unsupported approach types (`review`), insufficient ground evidence (`ground`) and failed image checks (`disagreement`). Preserve the original model for each of these.
+
 ## Historical benchmark
 
 The following results describe the retired local reviewer. Its model files were removed on 20 December 2026. The comparison below remains a record of the experiment.
