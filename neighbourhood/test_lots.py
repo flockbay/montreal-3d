@@ -24,11 +24,13 @@ class LotTests(unittest.TestCase):
 
     def test_french_street_forms(self):
         self.assertEqual(
-            street_name(dict(GENERIQUE="rue", LIEN="de l'", SPECIFIQUE="Église", ORIENTATION="X")),
+            street_name(
+                {"GENERIQUE": "rue", "LIEN": "de l'", "SPECIFIQUE": "Église", "ORIENTATION": "X"}
+            ),
             "rue de l'Église",
         )
         self.assertEqual(
-            street_name(dict(GENERIQUE="rue", LIEN=None, SPECIFIQUE="Jarry", ORIENTATION="E")),
+            street_name({"GENERIQUE": "rue", "LIEN": None, "SPECIFIQUE": "Jarry", "ORIENTATION": "E"}),
             "rue Jarry Est",
         )
 
@@ -67,7 +69,7 @@ class LotTests(unittest.TestCase):
     def test_municipal_roofs(self):
         roofs = self.roofs
         points = {r["address"]: r for samples in roofs.values() for r in samples}
-        outside = dict(address="1 rue Example", street="rue Example", x=0, y=0)
+        outside = {"address": "1 rue Example", "street": "rue Example", "x": 0, "y": 0}
         self.assertEqual(roof_units([outside], MAP, self.parcels), {})
         self.assertGreater(len(roofs), 2200)
         self.assertGreater(sum(r["year"] is not None for r in points.values()), 8000)

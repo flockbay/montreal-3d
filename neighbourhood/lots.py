@@ -8,6 +8,7 @@ feature IDs and EPSG:2950 coordinates. Frontage endpoints face a sidewalk to
 their left. Setback measures from the roof edge to the mapped sidewalk.
 """
 
+import itertools
 import json
 import re
 import subprocess
@@ -89,7 +90,16 @@ def sources(gpkg, folder):
                 download = archive.with_suffix(".part")
                 subprocess.run([*CURL, ASSESSMENT_URL, "-o", download], check=True)
                 download.replace(archive)
-        columns = "CIVIQUE_DE CIVIQUE_FI NOM_RUE ETAGE_HORS NOMBRE_LOG ANNEE_CONS CODE_UTILI CATEGORIE_".split()
+        columns = [
+            "CIVIQUE_DE",
+            "CIVIQUE_FI",
+            "NOM_RUE",
+            "ETAGE_HORS",
+            "NOMBRE_LOG",
+            "ANNEE_CONS",
+            "CODE_UTILI",
+            "CATEGORIE_",
+        ]
         units = gp.read_file(archive, bbox=bounds, columns=columns).to_crs(2950)
         temp = folder / "units.gpkg"
         units.to_file(temp, driver="GPKG", layer="assessments")
@@ -120,12 +130,12 @@ def address_points(source, gpkg):
         record = points[i]
         street = street_name(record)
         result.append(
-            dict(
-                address=civic(record["ADDR_DE"], record["ADDR_A"], street),
-                street=street,
-                x=round(float(x[i]), 2),
-                y=round(float(y[i]), 2),
-            )
+            {
+                "address": civic(record["ADDR_DE"], record["ADDR_A"], street),
+                "street": street,
+                "x": round(float(x[i]), 2),
+                "y": round(float(y[i]), 2),
+            }
         )
     return result
 
@@ -166,14 +176,14 @@ def attributes(rows):
     floors = {int(row.ETAGE_HORS) for row in rows if row.ETAGE_HORS > 0}
     units = sum(int(row.NOMBRE_LOG) for row in rows if row.NOMBRE_LOG > 0)
     kinds = {use(int(row.CODE_UTILI)) for row in rows} - {"other"}
-    return dict(
-        year=years.pop() if len(years) == 1 else None,
-        floors=floors.pop() if not condo and len(floors) == 1 else None,
-        units=units or None,
-        use=kinds.pop() if len(kinds) == 1 else "other",
-        condo=condo,
-        matched=bool(rows),
-    )
+    return {
+        "year": years.pop() if len(years) == 1 else None,
+        "floors": floors.pop() if not condo and len(floors) == 1 else None,
+        "units": units or None,
+        "use": kinds.pop() if len(kinds) == 1 else "other",
+        "condo": condo,
+        "matched": bool(rows),
+    }
 
 
 def roof_units(addresses, gpkg, parcels):
@@ -211,7 +221,7 @@ def clipped_edges(buildings, lots):
     for fid, shape in buildings.geometry.items():
         ring = sh.orient_polygons(shape.simplify(0.14), exterior_cw=True).exterior
         xy = np.asarray(ring.coords)
-        points.extend(zip(xy[:-1], xy[1:]))
+        points.extend(itertools.pairwise(xy))
         ids.extend([fid] * (len(xy) - 1))
     edges = sh.linestrings(points)
     i, j = lots.sindex.query(edges, predicate="intersects")
@@ -310,23 +320,23 @@ def coverage(addresses, roofs, fronts, gpkg):
     units = [row for records in roofs.values() for row in records]
     served = {(r["address"], r["x"], r["y"]) for segments in fronts.values() for r in segments}
     missing = Counter(r["street"] for r in addresses if (r["address"], r["x"], r["y"]) not in served)
-    return dict(
-        civic_points=len(addresses),
-        addressed_points=len(units),
-        assessment_matches=sum(r["matched"] for r in units),
-        year_known=sum(r["year"] is not None for r in units),
-        floors_known=sum(r["floors"] is not None for r in units),
-        dwelling_count_known=sum(r["units"] is not None for r in units),
-        total_roofs=len(areas),
-        addressed_roofs=len(roofs),
-        addressed_roof_area_fraction=round(
+    return {
+        "civic_points": len(addresses),
+        "addressed_points": len(units),
+        "assessment_matches": sum(r["matched"] for r in units),
+        "year_known": sum(r["year"] is not None for r in units),
+        "floors_known": sum(r["floors"] is not None for r in units),
+        "dwelling_count_known": sum(r["units"] is not None for r in units),
+        "total_roofs": len(areas),
+        "addressed_roofs": len(roofs),
+        "addressed_roof_area_fraction": round(
             float(areas.loc[list(map(int, roofs))].sum() / areas.sum()), 5
         ),
-        roofs_with_front=len(fronts),
-        segments=sum(map(len, fronts.values())),
-        points_with_front=len(served),
-        missing_front_by_street=dict(missing.most_common()),
-    )
+        "roofs_with_front": len(fronts),
+        "segments": sum(map(len, fronts.values())),
+        "points_with_front": len(served),
+        "missing_front_by_street": dict(missing.most_common()),
+    }
 
 
 if __name__ == "__main__":
