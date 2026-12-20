@@ -486,6 +486,14 @@
         zoom = 1,
         angle = -0.29,
         tilt = 0.09;
+      if (data[0].inspection) {
+        document.title = "Montréal 3D · Façade comparison";
+        const start = Number(location.hash.slice(1));
+        if (Number.isInteger(start) && data[start]) index = start;
+        document.querySelectorAll("#switch button").forEach((button, i) => {
+          button.textContent = ["Original", "Qwen + rules", "Reviewed"][i];
+        });
+      }
       const vec = (...p) => new T.Vector3(...p);
       function build() {
         if (model) {
@@ -507,65 +515,74 @@
         $("#count").textContent =
           "Entrance study   ·   " + (index + 1) + " / " + data.length;
         showPhoto(house);
-        $("#label").textContent = landings
-          ? ["Municipal layout", "Previous model", "Shared landing · estimate"][
-              mode
-            ]
-          : rails
-            ? ["Municipal layout", "First stair fit", "Multi-view railing fit"][
+        if (house.inspection) {
+          $("#label").textContent = [
+            "Original geometry",
+            "Automatic fit",
+            "Photo-guided study",
+          ][mode];
+          $("#note").textContent = house.inspection;
+        } else {
+          $("#label").textContent = landings
+            ? ["Municipal layout", "Previous model", "Shared landing · estimate"][
                 mode
               ]
-            : [
-                "Municipal layout",
-                "Local door and landing fit",
-                "Drolet reference dimensions",
-              ][mode];
-        $("#note").textContent = [
-          "Openings estimated from municipal panoramas.",
-          landings
-            ? "Entrance layout before grouping doors by landing."
             : rails
-              ? m.flight
-                ? "Previously accepted curved stair."
-                : "The first fit left this entrance without an upper stair."
-              : "Door heights and landings fitted to local photo edges.",
-          landings
-            ? landingNote(house.summary)
-            : rails
-              ? assessment(house, m)
-              : m.flight
-                ? "Estimated curved stair · " +
-                  (m.flight.length - 1) +
-                  " rises to a " +
-                  m.flight[0][0][1].toFixed(2) +
-                  " m landing."
-                : "No supported upper stair. The model keeps the local layout.",
-        ][mode];
-        const pair = house.models[2].shared;
-        if (house.summary?.duplicates && mode) {
-          $("#label").textContent =
-            mode === 1 ? "Before alignment check" : "After alignment check";
-          const count = (kind) =>
-            m.panels.filter((p) => p.kind === kind).length;
-          const total = house.summary.duplicates;
-          $("#note").textContent =
-            count("window") +
-            " windows · " +
-            count("door") +
-            " doors" +
-            (mode === 2
-              ? " · " +
-                total +
-                (total === 1 ? " duplicate removed" : " duplicates removed")
-              : "");
-        } else if (pair?.independent && house.models[1].shared && mode) {
-          $("#label").textContent =
-            mode === 1 ? "Separate estimates" : "Matched frames · estimate";
-          const heights = (mode === 1 ? pair.independent : pair.doors).map(
-            (p) => (p.h * h).toFixed(2),
-          );
-          $("#note").textContent =
-            "Door heights · " + heights.join(" m and ") + " m";
+              ? ["Municipal layout", "First stair fit", "Multi-view railing fit"][
+                  mode
+                ]
+              : [
+                  "Municipal layout",
+                  "Local door and landing fit",
+                  "Drolet reference dimensions",
+                ][mode];
+          $("#note").textContent = [
+            "Openings estimated from municipal panoramas.",
+            landings
+              ? "Entrance layout before grouping doors by landing."
+              : rails
+                ? m.flight
+                  ? "Previously accepted curved stair."
+                  : "The first fit left this entrance without an upper stair."
+                : "Door heights and landings fitted to local photo edges.",
+            landings
+              ? landingNote(house.summary)
+              : rails
+                ? assessment(house, m)
+                : m.flight
+                  ? "Estimated curved stair · " +
+                    (m.flight.length - 1) +
+                    " rises to a " +
+                    m.flight[0][0][1].toFixed(2) +
+                    " m landing."
+                  : "No supported upper stair. The model keeps the local layout.",
+          ][mode];
+          const pair = house.models[2].shared;
+          if (house.summary?.duplicates && mode) {
+            $("#label").textContent =
+              mode === 1 ? "Before alignment check" : "After alignment check";
+            const count = (kind) =>
+              m.panels.filter((p) => p.kind === kind).length;
+            const total = house.summary.duplicates;
+            $("#note").textContent =
+              count("window") +
+              " windows · " +
+              count("door") +
+              " doors" +
+              (mode === 2
+                ? " · " +
+                  total +
+                  (total === 1 ? " duplicate removed" : " duplicates removed")
+                : "");
+          } else if (pair?.independent && house.models[1].shared && mode) {
+            $("#label").textContent =
+              mode === 1 ? "Separate estimates" : "Matched frames · estimate";
+            const heights = (mode === 1 ? pair.independent : pair.doors).map(
+              (p) => (p.h * h).toFixed(2),
+            );
+            $("#note").textContent =
+              "Door heights · " + heights.join(" m and ") + " m";
+          }
         }
         document
           .querySelectorAll("#switch button")
@@ -608,7 +625,7 @@
             color,
           ]);
         }
-        const base = house.color || "#bb805a";
+        const base = m.brick || house.color || "#bb805a";
         const surface = document.createElement("canvas");
         surface.width = surface.height = 1024;
         const ctx = surface.getContext("2d");

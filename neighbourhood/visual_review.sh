@@ -18,6 +18,10 @@ if [ -z "${CHROMIUM:-}" ]; then
   test -x "$CHROMIUM" || { echo "Set CHROMIUM to the test browser executable" >&2; exit 1; }
   export CHROMIUM
 fi
+if [ "$street" = "--inspection" ]; then
+  "$python" -um neighbourhood.block_inspection_report
+  exec node street/inspection-check.mjs
+fi
 if [ ! -f runs/assemblies/windows/hashes.json ]; then
   sh neighbourhood/stair_study.sh
 fi

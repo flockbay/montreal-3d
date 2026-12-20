@@ -37,3 +37,11 @@ The 43 scorable street façades averaged 52.7 before and 47.1 after. After inspe
 
 
 In the order-swapped test the model picked the first position 14 times out of 16. Six comparisons were inconclusive. The model preferred the earlier render twice, at 7353–7357 and 7466–7470. No edit had a stable preference for the revised render. Keep that vote advisory. The colour metric alone cannot establish architectural improvement.
+
+## Ten-building comparison with Codex
+
+Run `sh neighbourhood/visual_review.sh --inspection` after the pilot on the mini. It reuses the private photos, original models and Qwen predictions, regenerates the proposed geometry, fits brick colours, and checks all ten addresses in Chromium. Keep both Montréal 3D Inspection HTML files together in Downloads. They include adapted municipal images. The public viewer does not load them.
+
+The initial readings in `block_inspection.json` follow the field order in `block_visual.FIELDS`. The cross-view column uses a question mark for missing evidence. Only windows to the left of the first upper doors and the number of those doors are scored. The mesh key counts opening centres between 4 and 7 metres above grade on these buildings. One wide opening can have two leaves. A correct discrepancy requires exact counts in both images. The photo key is the same reviewer's interpretation of other views. The reviewer had earlier context on some cases. This is an exploratory comparison.
+
+The layouts in `block_layouts.json` are estimates made by Codex from the photographed elevations. The kit builds repeated windows, grouped entrances, balconies, curved stairs and trim from those estimates. The geometry and colour fitting can be replayed. Choosing layouts on unseen buildings still needs a reviewer. The fourth camera checks the result and was used in earlier experiments. On these ten addresses the mean opening overlap fell from 21.5% with the automatic fit to 18.2% with the photo-guided layouts. Keep those models separate from production. Test counting on unseen addresses with independent labels before changing the street pipeline.

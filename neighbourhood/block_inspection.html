@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Montréal 3D · Ten façades</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: auto;
+        background: #f6f5ef;
+        color: #20342e;
+        max-width: 1500px;
+        padding: 20px 4vw 50px;
+        font: 16px/1.4 system-ui;
+      }
+      header,
+      nav,
+      .bar,
+      .control {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      header {
+        border-bottom: 1px solid #c2c5bb;
+        padding-bottom: 15px;
+      }
+      header b {
+        font-size: 22px;
+        letter-spacing: -1px;
+      }
+      small,
+      figcaption,
+      th {
+        font-size: 12px;
+        text-transform: uppercase;
+        font-weight: 650;
+        letter-spacing: 1.2px;
+      }
+      select,
+      button,
+      .link {
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 1px solid #b5bbb2;
+        border-radius: 7px;
+        min-height: 43px;
+        padding: 8px 14px;
+        cursor: pointer;
+      }
+      button:hover,
+      .link:hover,
+      button[aria-pressed="true"],
+      .link {
+        background: #164c3b;
+        color: white;
+        border-color: #164c3b;
+      }
+      a {
+        color: inherit;
+      }
+      .link {
+        text-decoration: none;
+        text-align: center;
+      }
+      select {
+        font-weight: 600;
+        min-width: 0;
+        max-width: 100%;
+        flex: 1;
+      }
+      nav {
+        margin: 20px 0 16px;
+      }
+      .bar {
+        margin-bottom: 14px;
+      }
+      .control {
+        gap: 4px;
+      }
+      .control button {
+        font-size: 14px;
+      }
+      #frames {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+      }
+      figcaption {
+        padding: 0 0 7px;
+      }
+      img {
+        width: 100%;
+        height: clamp(280px, 26vw, 450px);
+        background: #e2e3db;
+        display: block;
+        object-fit: contain;
+        border-radius: 5px;
+      }
+      p {
+        margin: 9px 0;
+      }
+      article {
+        margin: 17px 0 20px;
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        gap: 30px;
+      }
+      article p {
+        font-size: 18px;
+        line-height: 1.45;
+        margin: 0;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        align-content: center;
+      }
+      .metrics b {
+        font-size: 19px;
+        font-variant-numeric: tabular-nums;
+      }
+      .metrics span {
+        font-size: 13px;
+        display: block;
+        color: #50635c;
+      }
+      strong {
+        color: #136149;
+      }
+      details {
+        padding: 14px 0;
+        border-top: 1px solid #c2c5bb;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 650;
+      }
+      table {
+        width: 100%;
+        text-align: left;
+        border-collapse: collapse;
+        margin: 14px 0;
+      }
+      td,
+      th {
+        padding: 8px 5px;
+        border-bottom: 1px solid #dedfd7;
+        font-variant-numeric: tabular-nums;
+      }
+      footer {
+        font-size: 13px;
+        margin-top: 18px;
+      }
+      @media (max-width: 860px) {
+        #frames {
+          grid-template-columns: 1fr 1fr;
+        }
+        article {
+          display: block;
+        }
+        .metrics {
+          margin-top: 16px;
+        }
+        img {
+          height: clamp(180px, 53vw, 360px);
+        }
+        body {
+          padding: 12px 13px 30px;
+          font-size: 14px;
+        }
+        small,
+        figcaption,
+        th {
+          font-size: 10px;
+          letter-spacing: 0.55px;
+        }
+        nav,
+        .bar {
+          gap: 5px;
+          margin: 10px 0;
+        }
+        nav {
+          flex-wrap: wrap;
+        }
+        select {
+          flex-basis: 100%;
+          order: -1;
+        }
+        nav button {
+          flex: 1;
+        }
+        button,
+        .link,
+        select {
+          padding: 6px 9px;
+        }
+        .link {
+          flex: 2;
+        }
+        .control button {
+          font-size: 12px;
+        }
+        #frames {
+          gap: 9px;
+        }
+        figure:nth-child(4) {
+          grid-area: 1/2;
+        }
+        article p {
+          font-size: 16px;
+        }
+        td,
+        th {
+          padding: 7px 2px;
+        }
+        .metrics b {
+          font-size: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>Montréal 3D</b
+      ><small>Private study · <span id="progress"></span></small>
+    </header>
+    <nav>
+      <button aria-label="Previous façade" id="prev">←</button>
+      <select id="address" aria-label="Choose façade"></select>
+      <button aria-label="Next façade" id="next">→</button>
+      <a id="orbit" class="link" target="_blank" rel="noopener"
+        >Explore in 3D ↗</a
+      >
+    </nav>
+    <div class="bar">
+      <div class="control">
+        <button id="fit">Main photo</button
+        ><button id="held">Reserved angle</button>
+      </div>
+      <a id="source" target="_blank" rel="noopener">Source ↗</a>
+    </div>
+    <div id="frames"></div>
+    <article>
+      <p id="note"></p>
+      <div class="metrics" id="stats"></div>
+    </article>
+    <details open>
+      <summary>What each reviewer saw</summary>
+      <p>
+        Each cell reads from photo to original render. Counts refer to openings
+        on the first balcony level. A wide opening with two leaves counts as one
+        door.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th>Qwen</th>
+            <th>Codex</th>
+            <th>Check</th>
+          </tr>
+        </thead>
+        <tbody id="findings"></tbody>
+      </table>
+      <p id="explain"></p>
+    </details>
+    <details>
+      <summary>How the ten façades scored</summary>
+      <table>
+        <thead>
+          <tr>
+            <th>Count checks</th>
+            <th>Qwen</th>
+            <th>Codex</th>
+          </tr>
+        </thead>
+        <tbody id="scores"></tbody>
+      </table>
+      <p>
+        Qwen3-VL 4B and Codex saw the same main photo and original render. Codex
+        had prior context on some examples and also interpreted the extra photos
+        used for the reference. The photo scores measure agreement with that
+        reading. The original 3D geometry supplies the render counts. Only the
+        two count fields are scored. A detection requires both counts to be
+        right where photo and model disagree. A dash means the item was unclear
+        or inapplicable.
+      </p>
+      <p>
+        The automatic version combines Qwen with geometry checks and material
+        fitting. Codex chose the revised layouts from photographs. A shared kit
+        generates the solids and fits brick colour using two views and a third
+        check. The fourth camera was kept out of this fit. It appeared in
+        earlier trials. No Frontage capture was needed.
+      </p>
+      <p>
+        Scores below use the reserved cameras, averaged by building. Lower pixel
+        error is better. Higher overlap with machine-estimated door and window
+        masks is better. Neither measure accounts reliably for obstructed views,
+        sunlight or imperfect alignment.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Mean</th>
+            <th>Original</th>
+            <th>Automatic</th>
+            <th>Reviewed</th>
+          </tr>
+        </thead>
+        <tbody id="means"></tbody>
+      </table>
+    </details>
+    <footer>
+      Ville de Montréal · Mapillary · Cropped, rectified photographs ·
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+    </footer>
+    <script>
+      const {rows,tally}=/*data*/;
+      const $=id=>document.getElementById(id);
+      const labels=["City photo","Original 3D","Qwen + rules","Codex review"];
+      const keys=["upperLeftWindows","upperDoors","doorHeight","stair","awning","doorColor","balcony"];
+      const names=["Windows left","Upper doors","Door tops","Stair","Awning","Door finish","Balcony"];
+      function line(parent,items){
+       const row=$(parent).insertRow();
+       items.forEach(item=>row.insertCell().textContent=item);
+      }
+      let index=0,view=0;
+      rows.forEach((r,i)=>$("address").add(new Option(r.name,i)));
+      function show(i,v){
+       index=(i+rows.length)%rows.length;view=v;
+       const r=rows[index];
+       $("address").value=index;
+       $("progress").textContent=(index+1)+" / "+rows.length;
+       $("orbit").href="Montreal3D-Inspection-Orbit.html#"+index;
+       $("fit").setAttribute("aria-pressed",String(!v));
+       $("held").setAttribute("aria-pressed",String(!!v));
+       $("source").href="https://www.mapillary.com/app/?pKey="+r.cameras[v]+"&focus=photo";
+       $("frames").replaceChildren(...r.views[v].map((src,j)=>{
+       const f=document.createElement("figure"), caption=document.createElement("figcaption"), img=new Image();
+       caption.textContent=labels[j];img.src=src;img.alt=labels[j]+" · "+r.name;f.append(caption,img);return f;
+       }));
+       $("note").textContent=r.note;
+       $("stats").replaceChildren();
+       for(const [key,label,format] of [["error","Pixel error · lower is better",x=>x.toFixed(1)],["overlap","Opening overlap · higher is better",x=>Math.round(x*100)+"%"]]){
+       const div=document.createElement("div"), b=document.createElement("b"),s=document.createElement("span");
+       b.textContent=r[key].slice(1).map(x=>x==null?"n/a":format(x)).join(" → ");
+       s.textContent=label;div.append(b,s);$("stats").append(div);
+       }
+       const note=document.createElement("small");note.style.gridColumn="1 / -1";note.textContent="Reserved angle · automatic → reviewed";$("stats").prepend(note);
+       $("findings").replaceChildren();
+       keys.forEach((k,j)=>line("findings",[names[j],...r.votes.map(q=>[q.photo[k],q.render[k]].join(" → ")),j<2?[r.ref[j],r.mesh[j]].map(x=>x==="?"?"–":x).join(" → "):"–"]));
+       $("explain").textContent="First impression before checking the other angles. "+r.initial;
+      }
+      for(const [label,field] of [["Photo vs. extra views","photo"],["Render vs. geometry","render"]]) line("scores",[label,...tally.map(t=>t[field].join(" / "))]);
+      for(const [label,field] of [["Exact discrepancies","hit"],["Missed discrepancies","miss"],["False alarms","false alarm"]]) line("scores",[label,...tally.map(t=>t.changes[field]||0)]);
+      for(const [label,key] of [["Pixel error","error"],["Overlap","overlap"]]){
+       const valid=rows.filter(r=>!r[key].includes(null));
+       line("means",[label,...[0,1,2].map(i=>{const avg=valid.reduce((s,r)=>s+r[key][i],0)/valid.length;return key==="error"?avg.toFixed(1):(avg*100).toFixed(1)+"%"})]);
+      }
+      $("address").onchange=e=>show(+e.target.value,view);
+      $("prev").onclick=()=>show(index-1,view);
+      $("next").onclick=()=>show(index+1,view);
+      $("fit").onclick=()=>show(index,0);
+      $("held").onclick=()=>show(index,1);
+      document.onkeydown=e=>{if(e.target.tagName==="SELECT")return;if(e.key==="ArrowRight")show(index+1,view);if(e.key==="ArrowLeft")show(index-1,view)};
+      show(0,0);
+    </script>
+  </body>
+</html>

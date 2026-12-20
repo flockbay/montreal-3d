@@ -1,0 +1,62 @@
+{
+  "7353–7357 avenue De Chateaubriand": {
+    "photo": "1 2 equal left yes light yes",
+    "render": "2 2 unequal left no dark yes",
+    "notes": "One upper window each side, light repeated panelled doors beneath transoms, narrow glass, black stairs and a shallow awning. Lower door is white with tall divided glass.",
+    "crossview": "1 2 equal left yes light yes"
+  },
+  "7391–7395 avenue De Chateaubriand": {
+    "photo": "1 2 equal right yes dark yes",
+    "render": "1 2 unclear absent no dark yes",
+    "notes": "Missing right stair, spurious second balcony, two ground windows flanking one entrance with sidelights. Two ground stair runs in model.",
+    "crossview": "1 2 equal right yes dark yes"
+  },
+  "7394–7396 avenue De Chateaubriand": {
+    "photo": "1 1 unclear left yes light yes",
+    "render": "3 1 unclear left no dark yes",
+    "notes": "Overlapping windows upstairs and down. One door per floor, cream iron, basement window, awning and post on right.",
+    "crossview": "1 1 ? left yes light yes"
+  },
+  "7403–7405 avenue De Chateaubriand": {
+    "photo": "1 1 unclear left yes light yes",
+    "render": "1 2 equal left no light yes",
+    "notes": "Upper leaf partly hidden, cream privacy screen and cover, black stair, two single windows flanking landing, warm red brick and light lintels.",
+    "crossview": "1 1 ? left yes light yes"
+  },
+  "7458–7460 avenue De Chateaubriand": {
+    "photo": "unclear 0 unclear absent no unclear no",
+    "render": "unclear 0 unclear absent no unclear no",
+    "notes": "No upper access. Four dark divided windows, white solid entrance far right with very small vertical glass and a tapered black hood.",
+    "crossview": "? 0 ? absent no ? no"
+  },
+  "7403–7409 rue Saint-Denis": {
+    "photo": "1 3 equal right no dark yes",
+    "render": "2 3 unequal right no dark yes",
+    "notes": "Three aligned middle entrances with transoms. Floor above is a full balcony. Extra windows on left, pale stone base and dark frames.",
+    "crossview": "1 3 equal right no dark yes"
+  },
+  "7411–7417 rue Saint-Denis": {
+    "photo": "1 3 equal right no light yes",
+    "render": "2 3 unequal right no light yes",
+    "notes": "Two ground doors on one continuous porch, three middle doors, upper balcony reads as one slab. Multiple extra street doors and steps, extra left window.",
+    "crossview": "1 3 equal right no light yes"
+  },
+  "7430–7434 rue Saint-Denis": {
+    "photo": "1 2 unclear left no light yes",
+    "render": "2 2 unclear left no dark yes",
+    "notes": "Tree hides center. Two levels of decks. Single centered lower entrance, light casings. Model moves steps right and adds a door.",
+    "crossview": "1 ? ? left no light yes"
+  },
+  "7466–7470 rue Saint-Denis": {
+    "photo": "0 3 equal right no light yes",
+    "render": "1 1 unclear right no dark yes",
+    "notes": "Three glazed doors under the upper deck, sweeping right stair. Model misses upper deck, two openings and the pale doors. Ground entrance has two leaves.",
+    "crossview": "? ? ? right no light yes"
+  },
+  "7472–7476 rue Saint-Denis": {
+    "photo": "0 3 equal left no light yes",
+    "render": "2 3 unequal left no dark yes",
+    "notes": "Wide stacked slab balconies, three middle entrances, centered lower double door with one run. Extra ground door and step, upper deck too small.",
+    "crossview": "? 3 ? left no light yes"
+  }
+}
