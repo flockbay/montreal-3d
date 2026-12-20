@@ -7,6 +7,7 @@ The goal is a walkable Montréal with as little repeat filming as possible. Vill
 - [x] [Test Drolet dimensions on De Chateaubriand](neighbourhood/block_assembly.md). Freeze both municipal inputs, fit connected upper doors, landings and stairs, check viewer geometry and compare with fixed dimensions. Four left-side flights passed. Both methods found them.
 - [x] [Revisit the seven missed stairs](neighbourhood/block_assembly.md#follow-up-on-the-seven-missed-staircases). All seven sides matched. The fits beat shifted rails on 13 of 16 views. Two more stair proposals need visual confirmation.
 - [x] [Group upper doors by landing](neighbourhood/block_assembly.md#shared-landings). All eight buildings have a proposed landing and seven have a proposed stair. Six stair directions match visible evidence. One remains unverified.
+- [x] [Check paired upper doors against the municipal photos](neighbourhood/block_assembly.md#paired-doors). Only the pair at 7353–7357 met the matching criteria in the eight landing cases.
 - [ ] Check the missing upper stair at 7391–7395 De Chateaubriand, the rail mismatch at 7430–7434 Saint-Denis and the narrow landing at 7466–7470. Verify doors independently of the stair score.
 - [ ] Review 7419–7423 Saint-Denis for the weak railing fit and 7365–7369 De Chateaubriand for duplicate ground steps.
 - [ ] Extend the 47-façade door audit to skipped buildings. Resolve the 43 unverified door predictions separately from the four at marked windows. Check the height of each threshold above its landing and measure stair foot position.
@@ -24,6 +25,8 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 
 ## Capture and scale
 
+- [x] [Replay Drolet with fewer frames and one pass](neighbourhood/capture_budget.md). Across scored 31.5% mean opening overlap and both passes scored 31.8%.
+- [ ] Check the frozen estimates at 7352–7366 De Chateaubriand with one across walk. Test alignment and use separate frames to validate door counts and heights.
 - [ ] Prepare a second guided Frontage route on De Chateaubriand. The [iPhone app](ios/README.md) currently guides full walks on Drolet. Short video samples already work elsewhere. Compare the gain from targeted clips, one full pass and up to four passes on the same block.
 - [ ] Grow the [component catalogue](row/CATALOGUE.md) where mistakes recur. Start with shared entrances, curved iron stairs and recessed balconies. Track which streets each example helped.
 - [ ] Check panorama alignment and visibility before processing a whole street. Try the [smaller photo budget](neighbourhood/block_trial.md) first. Revisit Berri where trees or camera drift hide the façades.
