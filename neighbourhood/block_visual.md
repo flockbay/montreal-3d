@@ -52,6 +52,16 @@ The check camera contributes upper-wall information only during registration. I 
 
 On 20 December 2026, 51 of 53 façades linked two or more fitting cameras. Of those, 32 had a check camera with sufficient support and 26 allowed a redundant link check. The median wall discrepancy on those 26 went from 27.32 px to 0.95 px. Seventeen straight flights had a starting model. Eight had sufficient evidence for a comparison and two remained candidates after visual review. The model at 7400 still falls short of the right edge of the steps and its fitted tread spacing reaches the lower search bound. No geometry from this trial is published.
 
+## Window, door and balcony depth
+
+Run `sh neighbourhood/visual_review.sh --planes-pilot` for 7400 and 7465–7467, then `sh neighbourhood/visual_review.sh --planes` for De Chateaubriand. Both read the street calibration cache and the private Access, Occlusion and Calibration HTML files in Downloads. Keep the generated Montreal3D-Planes HTML and CSV files private. Use `node street/planes-check.mjs` to check every available mode in the street gallery.
+
+Depth is measured from the municipal wall. Negative values sit inside the wall. The search compares patches on opening frames and balcony edges across registered views. Neighbouring doors can share a recess. The renderer gives paired doors matching dimensions when the narrower one is at least 78% as wide as the other. That is an assumption about the design. The search repeats with each secondary fitting image removed while keeping the reference and wall registration fixed.
+
+**Checked** requires a stable fit, support from at least three other fitting views and a gain over both the original depth and the wall in a separate image. That image contributed to wall registration. A gain measures photo agreement and cannot establish physical accuracy. **Trial** adds provisional changes. The CSV also records unchanged parts and addresses without separate geometry. The visual exclusions in `block_plane_review.json` refer to specific cameras and panel indices. Review them again if the input geometry changes.
+
+On 20 December 2026 the street pass covered 53 addresses and 414 parts. The gallery shows the 33 addresses with a proposed change. After visual review, 14 windows, eight doors and one balcony passed at 12 addresses. Another 62 parts remained provisional and 329 kept their existing depth. The 7400 window passed at 15 cm inside the wall. Neither the paired recess nor the balcony at 7465–7467 passed. At 7469–7471 the balcony projects 1.85 m in the checked model, but its footprint still falls short of the photographed span. The pass only estimates depth for existing geometry. It cannot supply a missing staircase or correct an opening count.
+
 ## Historical benchmark
 
 The following results describe the retired local reviewer. Its model files were removed on 20 December 2026. The comparison below remains a record of the experiment.

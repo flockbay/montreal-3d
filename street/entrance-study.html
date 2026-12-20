@@ -535,10 +535,10 @@
         );
       }
       let index = rails ? 0 : 1,
-        mode = 2,
+        mode = data[0].planes ? 1 : 2,
         model,
         zoom = 1,
-        angle = -0.29,
+        angle = data[0].planes ? -0.55 : -0.29,
         tilt = 0.09;
       if (data[0].inspection) {
         document.title = "Montréal 3D · Façade comparison";
@@ -607,13 +607,25 @@
           $("#switch").hidden = !data[index].changed;
           if (!data[index].changed) mode = 2;
         }
+        if (data[index].planes) {
+          const info = data[index].planes;
+          const buttons = document.querySelectorAll("#switch button");
+          buttons[1].hidden = !info.checked;
+          buttons[2].hidden = !info.trial;
+          buttons[1].textContent = "Checked";
+          buttons[2].textContent = "Trial";
+          if (buttons[mode].hidden) mode = info.checked ? 1 : 2;
+        }
         const house = data[index],
           { name, width: w, height: h } = house,
           m = house.models[house.calibration && mode === 1 ? 0 : mode];
         $("#address").textContent = name;
         if (access) $("#jump").value = String(index);
         $("#count").textContent =
-          "Entrance study   ·   " + (index + 1) + " / " + data.length;
+          (house.planes ? "Façade depth · " : "Entrance study   ·   ") +
+          (index + 1) +
+          " / " +
+          data.length;
         showPhoto(house);
         if (grades) {
           $("#label").textContent = access
@@ -624,6 +636,14 @@
               ? "Terrain fit"
               : "Flat ground";
           $("#note").textContent = house.inspection;
+          if (house.planes) {
+            $("#note").textContent = house.planes.notes[mode];
+            $("#label").textContent = [
+              "Previous model",
+              "Photo check passed",
+              "Includes unconfirmed estimates",
+            ][mode];
+          }
           if (house.calibration) {
             $("#label").textContent = [
               "Previous model",
@@ -779,13 +799,16 @@
           const wall = solid(shape, { map: brick, roughness: 0.96 });
           wall.position.set((left + right - w) / 2, (low + high) / 2, -1.9);
         }
+        if (m.wallCells) for (const cell of m.wallCells) masonry(...cell);
         let start = 0;
         for (const cut of m.recesses ?? []) {
           const l = cut.x - cut.width / 2,
             right = l + cut.width;
-          masonry(start, l, 0, h);
-          masonry(l, right, cut.top, h);
-          masonry(l, right, 0, cut.bottom);
+          if (!m.wallCells) {
+            masonry(start, l, 0, h);
+            masonry(l, right, cut.top, h);
+            masonry(l, right, 0, cut.bottom);
+          }
           block(
             cut.x - w / 2,
             (cut.top + cut.bottom) / 2,
@@ -797,7 +820,7 @@
           );
           start = right;
         }
-        masonry(start, w, 0, h);
+        if (!m.wallCells) masonry(start, w, 0, h);
         for (const [a, b, size, color] of m.rods ?? [])
           rod(
             [a[0] - w / 2, a[1], a[2]],
@@ -831,12 +854,13 @@
           );
         for (const p of m.panels) {
           if (p.kind === "balcony") continue;
-          const x = -p.u;
+          const x = -p.u,
+            offset = (p.plane ?? 0.13) - 0.13;
           if (p.kind === "door") {
             block(
               x,
               p.y,
-              0.064,
+              0.064 + offset,
               p.w,
               p.h,
               0.105,
@@ -845,18 +869,18 @@
             block(
               x,
               p.y + 0.13 * p.h,
-              0.127,
+              0.127 + offset,
               p.w * 0.65,
               p.h * 0.47,
               0.024,
               "#30464b",
             );
           } else {
-            block(x, p.y, 0.07, p.w, p.h, 0.12, "#3d5255");
+            block(x, p.y, 0.07 + offset, p.w, p.h, 0.12, "#3d5255");
             block(
               x,
               p.y + p.h * 0.22,
-              0.133,
+              0.133 + offset,
               p.w * 0.96,
               p.h * 0.5,
               0.005,
@@ -986,23 +1010,38 @@
         renderer.setSize(w, h, false);
         const house = data[index],
           porch = house.models[2].porch;
-        const r =
-          (closeUp
-            ? Math.max(
-                house.upper ? 14.6 : 9.2,
-                Math.min(14, house.width * 1.8) / camera.aspect,
-              )
-            : fitDistance(house, camera.aspect, angle, tilt)) / zoom;
-        const center = closeUp
-          ? house.upper
-            ? 3.15
-            : 1.75
-          : house.height * 0.48;
-        const shift =
-          closeUp && porch && !house.upper
+        const focusBox = closeUp && house.planes?.focus;
+        const r = focusBox
+          ? Math.max(
+              6,
+              (focusBox[3] + 1.65) * 2,
+              ((focusBox[2] + 1.6) * 2) / camera.aspect,
+            ) / zoom
+          : (closeUp
+              ? Math.max(
+                  house.upper ? 14.6 : 9.2,
+                  Math.min(14, house.width * 1.8) / camera.aspect,
+                )
+              : fitDistance(house, camera.aspect, angle, tilt)) / zoom;
+        const center = focusBox
+          ? focusBox[1]
+          : closeUp
+            ? house.upper
+              ? 3.15
+              : 1.75
+            : house.height * 0.48;
+        const shift = focusBox
+          ? focusBox[0]
+          : closeUp && porch && !house.upper
             ? (porch.entry - house.width / 2) * (access ? 0.25 : 0.8)
             : 0;
-        const focus = closeUp ? (house.models[2].garage ? 2.25 : 1.42) : 0.75;
+        const focus = focusBox?.length
+          ? 0.35
+          : closeUp
+            ? house.models[2].garage
+              ? 2.25
+              : 1.42
+            : 0.75;
         camera.position.set(
           shift + r * Math.sin(angle) * Math.cos(tilt),
           center + r * Math.sin(tilt),
@@ -1014,6 +1053,7 @@
       function go(d) {
         angleIndex = 0;
         index = (index + d + data.length) % data.length;
+        if (data[index].planes) mode = data[index].planes.checked ? 1 : 2;
         build();
       }
       $("#prev").onclick = () => go(-1);
@@ -1028,9 +1068,13 @@
       $("#reset").onclick = () => {
         if (grades) {
           closeUp = !closeUp;
-          $("#reset").textContent = closeUp ? "Full façade" : "Entrance";
+          $("#reset").textContent = closeUp
+            ? "Full façade"
+            : data[index].planes
+              ? "Details"
+              : "Entrance";
         }
-        angle = -0.29;
+        angle = data[index].planes ? -0.55 : -0.29;
         tilt = 0.09;
         zoom = 1;
         draw();
