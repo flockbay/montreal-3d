@@ -6,7 +6,9 @@ The goal is a walkable Montréal with as little repeat filming as possible. Vill
 
 - [x] [Test Drolet dimensions on De Chateaubriand](neighbourhood/block_assembly.md). Freeze both municipal inputs, fit connected upper doors, landings and stairs, check viewer geometry and compare with fixed dimensions. Four left-side flights passed. Both methods found them.
 - [x] [Revisit the seven missed stairs](neighbourhood/block_assembly.md#follow-up-on-the-seven-missed-staircases). All seven sides matched. The fits beat shifted rails on 13 of 16 views. Two more stair proposals need visual confirmation.
-- [ ] Resolve competing openings by grouping doors that share a landing. Seven of eight cases remained undecided. Review 7419–7423 Saint-Denis for the weak railing fit and 7365–7369 De Chateaubriand for duplicate ground steps.
+- [x] [Group upper doors by landing](neighbourhood/block_assembly.md#shared-landings). All eight buildings have a proposed landing and seven have a proposed stair. Six stair directions match visible evidence. One remains unverified.
+- [ ] Check the missing upper stair at 7391–7395 De Chateaubriand, the rail mismatch at 7430–7434 Saint-Denis and the narrow landing at 7466–7470. Verify doors independently of the stair score.
+- [ ] Review 7419–7423 Saint-Denis for the weak railing fit and 7365–7369 De Chateaubriand for duplicate ground steps.
 - [ ] Extend the 47-façade door audit to skipped buildings. Resolve the 43 unverified door predictions separately from the four at marked windows. Check the height of each threshold above its landing and measure stair foot position.
 - [ ] Reserve an independent set of buildings before tuning. The three examples below are development cases. For a final comparison, freeze the predictions before looking at phone footage. Keep any footage used to improve a model separate from the views used to score it.
 

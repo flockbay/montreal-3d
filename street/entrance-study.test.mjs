@@ -162,3 +162,87 @@ test(
     }
   },
 );
+const hasLandings = existsSync(
+  new URL("../runs/assemblies/landings/model.json", import.meta.url),
+);
+test(
+  "shared entrances keep all their thresholds and untouched street geometry",
+  { skip: !hasLandings },
+  () => {
+    const rows = study(true, true);
+    const original = study(true);
+    const changed = rows.filter((r) => r.models[2].shared);
+    assert.equal(changed.length, 8);
+    assert.ok(changed.some((r) => r.models[2].shared.doors.length >= 2));
+    for (const [i, r] of rows.entries()) {
+      const m = r.models[2];
+      assert.deepEqual(r.models[1], original[i].models[2]);
+      if (!m.shared) {
+        assert.deepEqual(m, r.models[1]);
+        continue;
+      }
+      const [mid, height, size, depth] = m.shared.deck;
+      const doors = m.panels.filter(
+        (p) =>
+          p.kind === "door" &&
+          Math.abs(p.y - p.h / 2 - height) < 0.001 &&
+          Math.abs(r.width / 2 - p.u - mid) + p.w / 2 < size / 2,
+      );
+      assert.equal(doors.length, m.shared.doors.length, r.name);
+      const decks = m.panels.filter(
+        (p) => p.kind === "balcony" && Math.abs(p.y - p.h / 2 - height) < 0.001,
+      );
+      assert.equal(decks.length, 1);
+      assert.equal(decks[0].depth, depth);
+      assert.equal(m.joint, !!m.flight);
+    }
+  },
+);
+test(
+  "landing comparison distinguishes landing checks and rail checks",
+  { skip: !hasLandings },
+  async () => {
+    const { page } = await import("./entrance-study.mjs");
+    const markup = page(study(true, true), true, true);
+    for (const name of [
+      "Shared landing",
+      "Landing checks",
+      "Rail checks",
+      "Stair unresolved",
+    ])
+      assert.ok(markup.includes(name), name);
+  },
+);
+test("near-level adjacent entrances share one ground stair, separated doors stay independent", async () => {
+  const { groupPorches } = await import("./entrance-study.mjs");
+  const a = { kind: "door", u: -0.54, w: 0.92, y: 2, h: 2 };
+  const b = { ...a, u: 0.54, y: 2.04 };
+  const grouped = groupPorches([a, b]);
+  const boxes = [];
+  furnish(
+    (...b) => boxes.push(b),
+    grouped,
+    8,
+    8,
+    4,
+    5,
+    () => 0,
+  );
+  const top = boxes.filter(
+    ([, y, , w, h, d]) => Math.abs(h - 0.122) < 0.001 && d > 0.55 && y > 0.8,
+  );
+  assert.equal(top.length, 1);
+  assert.ok(top[0][3] > 2);
+  assert.ok(
+    Math.abs(
+      grouped[0].y - grouped[0].h / 2 - grouped[1].y + grouped[1].h / 2,
+    ) < 0.001,
+  );
+  assert.equal(a.y, 2);
+  for (const other of [
+    { ...b, y: 2.6 },
+    { ...b, u: 2.1 },
+  ]) {
+    assert.deepEqual(groupPorches([a, other]), [a, other]);
+  }
+});

@@ -12,7 +12,11 @@ type Box = (
 ) => void;
 export function furnish(
   box: Box,
-  panels: (Panel & { depth?: number; accessSide?: number })[],
+  panels: (Panel & {
+    depth?: number;
+    accessSide?: number;
+    porch?: false | { center: number; span: number };
+  })[],
   width: number,
   height: number,
   setback: number,
@@ -55,7 +59,9 @@ export function furnish(
   }
   const balconies = panels.filter((p) => p.kind === "balcony");
   const doors = panels.filter((p) => p.kind === "door");
-  for (const { kind, u, y, w, h, depth: measuredDepth, accessSide } of panels) {
+  for (const panel of panels) {
+    const { kind, y, w, h, depth: measuredDepth, accessSide, porch } = panel;
+    let u = panel.u;
     const sill = y - h / 2,
       head = y + h / 2;
     if (kind === "balcony") {
@@ -160,14 +166,17 @@ export function furnish(
           railing(u, sill, 0.3, w + 0.12, 0.97);
         continue;
       }
-      if (storefrontHeight > 0 || setback < 0.42) continue;
-      // Keep adjacent flights separate even when two doors share a jamb.
-      const clear = doors
-        .filter((o) => o.u !== u && o.y - o.h / 2 < 2.12)
-        .map((o) => Math.abs(o.u - u) - 0.04);
+      if (storefrontHeight > 0 || setback < 0.42 || porch === false) continue;
+      // Keep adjacent flights separate unless the thresholds share a porch.
+      if (porch) u = porch.center;
+      const clear = porch
+        ? []
+        : doors
+            .filter((o) => o.u !== u && o.y - o.h / 2 < 2.12)
+            .map((o) => Math.abs(o.u - u) - 0.04);
       const span = Math.min(
         width - 2 * Math.abs(u),
-        Math.max(1.18, w + 0.32),
+        porch?.span ?? Math.max(1.18, w + 0.32),
         ...clear,
       );
       if (span < 0.35) continue;

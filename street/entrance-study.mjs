@@ -40,6 +40,48 @@ export function flightMesh(params) {
   });
 }
 
+export function groupPorches(panels) {
+  const copy = panels.map((p) => ({ ...p }));
+  const groups = [];
+  const sill = (p) => p.y - p.h / 2;
+  const ground = copy
+    .filter((p) => p.kind === "door" && sill(p) < 2.12)
+    .sort((a, b) => a.u - b.u);
+  for (const p of ground) {
+    const group = groups.at(-1),
+      prev = group?.at(-1);
+    if (
+      prev &&
+      p.u - prev.u - (prev.w + p.w) / 2 <= 0.38 &&
+      group.every((q) => Math.abs(sill(p) - sill(q)) <= 0.15)
+    )
+      group.push(p);
+    else groups.push([p]);
+  }
+  for (const group of groups) {
+    if (group.length < 2) continue;
+    const left = group[0].u - group[0].w / 2,
+      right = group.at(-1).u + group.at(-1).w / 2;
+    const level = group.reduce((sum, p) => sum + sill(p), 0) / group.length;
+    const center = (left + right) / 2;
+    const clearance = ground
+      .filter((q) => !group.includes(q))
+      .map((q) => Math.abs(q.u - center) - q.w / 2);
+    const span = Math.min(
+      right - left + 0.32,
+      ...clearance.map((x) => 2 * x - 0.12),
+    );
+    if (span < right - left) continue;
+    for (const p of group) {
+      const head = p.y + p.h / 2;
+      p.y = (head + level) / 2;
+      p.h = head - level;
+      p.porch = p === group[0] ? { center, span } : false;
+    }
+  }
+  return copy;
+}
+
 function variant(layout, source, face, roof, shop) {
   const { flight: params, steps, shape } = source;
   const width = Math.hypot(face.b[0] - face.a[0], face.b[1] - face.a[1]),
@@ -47,9 +89,10 @@ function variant(layout, source, face, roof, shop) {
   const front = shop
     ? Math.min(4.05, Math.max(2.74, height / roof.stories))
     : 0;
-  const panels = layout.openings.filter(
+  const visible = layout.openings.filter(
     (p) => !shop || p.y - p.h / 2 >= front - 0.1,
   );
+  const panels = source.shared ? groupPorches(visible) : visible;
   const flight = steps ?? (params ? flightMesh(params) : null);
   let joint = false;
   if (params) {
@@ -71,6 +114,24 @@ function variant(layout, source, face, roof, shop) {
     if (!door) throw Error("Missing door at " + face.address);
     deck.accessSide = -side;
     deck.depth = depth * 2;
+  }
+  if (source.shared) {
+    const [mid, h, size, depth] = source.shared.deck;
+    const deck = panels.find(
+      (p) =>
+        p.kind === "balcony" &&
+        Math.abs(p.y - p.h / 2 - h) < 0.001 &&
+        Math.abs(width / 2 - p.u - mid) < 0.001,
+    );
+    const doors = panels.filter(
+      (p) =>
+        p.kind === "door" &&
+        Math.abs(p.y - p.h / 2 - h) < 0.001 &&
+        Math.abs(width / 2 - p.u - mid) + p.w / 2 < size / 2,
+    );
+    if (!deck || doors.length !== source.shared.doors.length)
+      throw Error("Detached threshold at " + face.address);
+    deck.depth = depth;
   }
   const boxes = [];
   furnish(
@@ -98,6 +159,7 @@ function variant(layout, source, face, roof, shop) {
     if (!joint) throw Error("Detached flight " + face.address);
   }
   return {
+    shared: source.shared,
     panels,
     boxes,
     flight,
@@ -108,7 +170,7 @@ function variant(layout, source, face, roof, shop) {
   };
 }
 
-export function study(rails = false) {
+export function study(rails = false, landings = false) {
   const { buildings } = district("district"),
     shops = district("shops");
   attachFronts(shops, buildings);
@@ -120,19 +182,27 @@ export function study(rails = false) {
   const captures = json("app/villeray/captures.json");
   const surveyed = new Set(captures.flatMap((c) => c.roofs));
   const hashes = json(work + "study-hashes.json");
-  const keys = rails
-    ? ["trial", "model", "rails"]
-    : ["trial", "threshold-restricted", "model"];
+  const keys = landings
+    ? ["trial", "rails", "landings"]
+    : rails
+      ? ["trial", "model", "rails"]
+      : ["trial", "threshold-restricted", "model"];
   if (rails) {
     const studyHashes = json(work + "rails/hashes.json");
     if (studyHashes.baseline !== hashes.model)
       throw Error("Study baseline changed");
     hashes.rails = studyHashes.model;
   }
+  if (landings) {
+    const manifest = json(work + "landings/hashes.json");
+    if (manifest.baseline !== hashes.rails)
+      throw Error("Stair baseline changed");
+    hashes.landings = manifest.model;
+  }
   const variants = keys.map((key) => {
     const path =
-      key === "rails"
-        ? work + "rails/model.json"
+      key === "rails" || key === "landings"
+        ? work + key + "/model.json"
         : key === "model"
           ? work + "study-model.json"
           : "../runs/blocks/" + key + ".json";
@@ -171,9 +241,10 @@ if (
   process.argv[1] &&
   pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
-  const rails = process.argv.includes("--rails");
-  const rows = study(rails);
-  const out = work + (rails ? "rails/" : "");
+  const landings = process.argv.includes("--landings");
+  const rails = landings || process.argv.includes("--rails");
+  const rows = study(rails, landings);
+  const out = work + (landings ? "landings/" : rails ? "rails/" : "");
   const report = rows.map(({ name, width, height, models, shop }) => ({
     name,
     width,
@@ -183,7 +254,7 @@ if (
   }));
   writeFileSync(file(out + "rendered.json"), JSON.stringify(report));
   if (!process.argv.includes("--measure"))
-    writeFileSync(file(out + "index.html"), page(rows, rails));
+    writeFileSync(file(out + "index.html"), page(rows, rails, landings));
 }
 
 export function fitDistance(house, aspect, angle, tilt) {
@@ -206,8 +277,10 @@ export function fitDistance(house, aspect, angle, tilt) {
   return distance;
 }
 
-export function page(rows, rails = false) {
-  const photos = json(work + (rails ? "rails/" : "") + "photos.json");
+export function page(rows, rails = false, landings = false) {
+  const photos = json(
+    work + (landings ? "landings/" : rails ? "rails/" : "") + "photos.json",
+  );
   const selected = rows
     .filter((r) => Object.hasOwn(photos, r.name))
     .sort((a, b) => a.name.localeCompare(b.name))

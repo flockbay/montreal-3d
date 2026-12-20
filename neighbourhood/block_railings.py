@@ -15,14 +15,14 @@ PAD, TOP, PPM = 3.5, 6.5, 56
 OUT = base.OUT / "rails"
 
 
-def wide(group, target, key):
+def wide(group, target, key, top=TOP):
     folder = base.ROOT / f"runs/blocks-{group}/images"
     meta = base.read(folder / (key + ".json"))
     pose, heading = project.camera(meta)
     a, b = np.array([target["a"], target["b"]])
     w = np.linalg.norm(a - b)
     x = (np.arange(round((w + 2 * PAD) * PPM)) / PPM - PAD) / w
-    y = TOP - np.arange(round(TOP * PPM))[:, None] / PPM
+    y = top - np.arange(round(top * PPM))[:, None] / PPM
     u, v = project.project(b + (a - b) * x[:, None], y, pose, heading)
     uv = project.source_uv(
         np.broadcast_to(u, v.shape).astype("f"),
@@ -227,7 +227,11 @@ def landings(wall, case, views):
 
 def fit(wall, case, views, wide_views):
     decks, slab = landings(wall, case, views)
-    candidates = choices(decks, wall["width"], wall["setback"], case["flight"][3])
+    return fit_decks(wall, decks, slab, case["flight"][3], wide_views)
+
+
+def fit_decks(wall, decks, slab, span, wide_views, bonus=None):
+    candidates = choices(decks, wall["width"], wall["setback"], span)
     winners = []
     for kind, rows in candidates.items():
         params = rows[:, 1:]
@@ -235,6 +239,8 @@ def fit(wall, case, views, wide_views):
         strength = np.sort(score, axis=1)[:, -3:].mean(1)
         quality = slab[rows[:, 0].astype(int)].mean(1)
         rank = 0.60 * strength + 0.40 * score.mean(1) + 0.12 * quality
+        if bonus is not None:
+            rank += bonus[rows[:, 0].astype(int)]
         for side in [-1, 1]:
             subset = np.flatnonzero(params[:, 0] == side)
             if not len(subset):

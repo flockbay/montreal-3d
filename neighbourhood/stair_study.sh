@@ -9,5 +9,7 @@ python=runs/align-dec19/env/bin/python
 "$python" -m neighbourhood.block_railings --review
 "$python" -m neighbourhood.block_railings --compete
 node street/entrance-study.mjs --rails
-"$python" -m unittest neighbourhood.block_railings_test
+"$python" -m neighbourhood.block_landings
+node street/entrance-study.mjs --landings
+"$python" -m unittest neighbourhood.block_railings_test neighbourhood.block_landings_test
 node --test street/entrance-study.test.mjs

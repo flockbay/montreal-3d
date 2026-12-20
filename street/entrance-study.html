@@ -351,6 +351,7 @@
       sun.shadow.bias = -0.00013;
       scene.add(new T.HemisphereLight(0xf0f8ff, 0xfcebd6, 1.67), sun);
       const rails = !!data[0].photos;
+      const landings = !!data[0].summary?.slab;
       let angleIndex = 0,
         trace = false;
       if (rails) {
@@ -379,7 +380,7 @@
         svg.style.display = "none";
         if (!rails) return;
         $("#angle").textContent =
-          (angleIndex ? "Check photo" : "Fit photo") +
+          ((photo.fit ?? !angleIndex) ? "Fit photo" : "Check photo") +
           " · " +
           (angleIndex + 1) +
           " / " +
@@ -408,11 +409,36 @@
           );
           line.setAttribute("clip-path", "url(#crop)");
           line.setAttribute("points", points.flat().join(" "));
-          line.setAttribute("stroke", i % 2 ? "#ffce62" : "#58ffdf");
+          const slab = photo.doorCount
+            ? photo.outline.length - photo.doorCount - 1
+            : Infinity;
+          line.setAttribute(
+            "stroke",
+            i > slab ? "#73ff9e" : i === slab ? "#ffe05b" : "#52eeff",
+          );
           line.setAttribute("stroke-width", "3");
           line.setAttribute("fill", "none");
           svg.append(line);
         }
+      }
+      function landingNote(r) {
+        const tally = (check) =>
+          Object.values(check).filter((x) => x > 0).length +
+          "/" +
+          Object.keys(check).length;
+        if (r.status === "unresolved")
+          return "Insufficient evidence for a shared landing.";
+        const note =
+          r.doors +
+          (r.doors === 1 ? " door" : " doors") +
+          " · " +
+          (r.side ? r.side + " stair" : "Stair unresolved");
+        return (
+          note +
+          " · Landing checks " +
+          tally(r.slab) +
+          (r.side ? " · Rail checks " + tally(r.rails) : "")
+        );
       }
       function assessment(house, m) {
         const r = house.summary;
@@ -477,37 +503,48 @@
         $("#count").textContent =
           "Entrance study   ·   " + (index + 1) + " / " + data.length;
         showPhoto(house);
-        $("#label").textContent = rails
-          ? ["Municipal layout", "First stair fit", "Multi-view railing fit"][
+        $("#label").textContent = landings
+          ? ["Municipal layout", "Previous model", "Shared landing · estimate"][
               mode
             ]
-          : [
-              "Municipal layout",
-              "Local door and landing fit",
-              "Drolet reference dimensions",
-            ][mode];
+          : rails
+            ? ["Municipal layout", "First stair fit", "Multi-view railing fit"][
+                mode
+              ]
+            : [
+                "Municipal layout",
+                "Local door and landing fit",
+                "Drolet reference dimensions",
+              ][mode];
         $("#note").textContent = [
           "Openings estimated from municipal panoramas.",
-          rails
-            ? m.flight
-              ? "Previously accepted curved stair."
-              : "The first fit left this entrance without an upper stair."
-            : "Door heights and landings fitted to local photo edges.",
-          rails
-            ? assessment(house, m)
-            : m.flight
-              ? "Estimated curved stair · " +
-                (m.flight.length - 1) +
-                " rises to a " +
-                m.flight[0][0][1].toFixed(2) +
-                " m landing."
-              : "No supported upper stair. The model keeps the local layout.",
+          landings
+            ? "Entrance layout before grouping doors by landing."
+            : rails
+              ? m.flight
+                ? "Previously accepted curved stair."
+                : "The first fit left this entrance without an upper stair."
+              : "Door heights and landings fitted to local photo edges.",
+          landings
+            ? landingNote(house.summary)
+            : rails
+              ? assessment(house, m)
+              : m.flight
+                ? "Estimated curved stair · " +
+                  (m.flight.length - 1) +
+                  " rises to a " +
+                  m.flight[0][0][1].toFixed(2) +
+                  " m landing."
+                : "No supported upper stair. The model keeps the local layout.",
         ][mode];
         document
           .querySelectorAll("#switch button")
           .forEach((b, i) =>
             b.setAttribute("aria-pressed", String(i === mode)),
           );
+        if (landings)
+          $("#note").title =
+            "Checks count separate camera views where the fit beats the average of copies shifted 60 cm up and down.";
         const objects = [];
         function solid(geometry, material) {
           const obj = new T.Mesh(

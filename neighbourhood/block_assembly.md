@@ -72,3 +72,26 @@ All seven sides match the earlier visual review. These were development cases. A
 We separately froze proposals on the eight buildings with several possible entrance locations and reviewed shuffled check photos before reading the predictions. The [review labels](block_railings_marks.json) cover seven readable directions and one uncertain direction. The fitter chose the left side at 7394–7396 De Chateaubriand, consistent with the photo. It deferred seven buildings, including two with no feasible proposal. These results stay in `competition.json` outside the 17-building viewer. The 167 fronts without a qualifying opening and one with insufficient space or views still need a different search.
 
 Next, estimate the landing independently from its edge and posts. Group adjacent upper doors served by that landing before selecting a stair. Test whether this resolves ties at 7353–7357 De Chateaubriand and 7403–7409 Saint-Denis. Save a different block for the next independent check.
+
+## Shared landings
+
+The 20 December 2026 follow-up used the eight façades with competing openings as development cases. We had seen these photos during the preceding trial. The checks use other camera IDs from the same survey. We still need an independent street to estimate how often this works elsewhere.
+
+Run `neighbourhood/stair_study.sh` on the mini using the cached municipal study and Drolet references described above. Open `runs/assemblies/landings/index.html`. **Before** shows the previous 3D layout. The earlier separate competition produced one proposal at 7394–7396, which had stayed outside that layout. **Trace** projects upper openings in green, the landing edge in yellow and the stair edges in cyan. The first two photos come from the fit. **Next photo** also cycles through check views.
+
+The model searches for horizontal slab edges and posts across several depths. It then looks for door frames that reach the platform. It allows up to three adjacent openings and estimates which share a threshold. It tries a 20 cm extension at either end of the landing when another opening lies just outside it. This made no difference to the predicted counts here. A separate rendering rule allows nearby low doors within 15 cm of the same level to share steps. Ground door identities still come from the preceding study.
+
+| Address | Upper doors estimated | Stair side in the photo | Slab checks | Rail checks |
+| --- | ---: | --- | ---: | ---: |
+| 7353–7357 De Chateaubriand | 2 | Left | 3/3 | 3/3 |
+| 7391–7395 De Chateaubriand | 2 | Right, omitted by the fitter | 2/2 | No flight |
+| 7394–7396 De Chateaubriand | 1 | Left | 1/1 | 1/1 |
+| 7403–7409 Saint-Denis | 3 | Right | 3/3 | 3/3 |
+| 7411–7417 Saint-Denis | 3 | Unclear, model suggests right | 1/1 | 0/1 |
+| 7430–7434 Saint-Denis | 2 | Left | 3/3 | 0/3 |
+| 7466–7470 Saint-Denis | 1 | Right | 2/2 | 2/2 |
+| 7472–7476 Saint-Denis | 3 | Left | 2/2 | 1/2 |
+
+A check passes when the projected edges score above the average for copies shifted 60 cm up and down. This only tests vertical agreement. The slab passed 17 of 17 checks and the rails passed 10 of 15. The check totals count façade views, which may include a shared camera across adjacent properties. Neither score verifies individual door counts. The fit at 7466–7470 appears to miss additional upper openings. Some ground doors and stair runs at 7411–7417 also look duplicated.
+
+The batch keeps the other 185 models unchanged. Compare `runs/assemblies/landings/evaluation.json` with `runs/assemblies/rails/competition.json` for the per-address decisions. All photos, trace coordinates and generated scenes stay local.
