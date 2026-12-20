@@ -115,6 +115,11 @@ function variant(layout, source, face, roof, shop, entrance) {
           0.5 - p.u / width > entrance.landing[0] - 0.05
         )
           return false;
+        if (entrance.entranceBand && (p.kind === "balcony" || p.kind === "door")) {
+          const [left, right, ceiling] = entrance.entranceBand;
+          const x = 0.5 - p.u / width;
+          if (x >= left && x <= right && p.y - p.h / 2 < ceiling) return false;
+        }
         if (entrance.garage) {
           const [x, span, ceiling] = entrance.garage;
           if (

@@ -30,6 +30,16 @@ The street scan compares gradients from three cameras with the four examples. Si
 
 The December 2026 run screened 53 façades. The private comparison includes four pilot examples, four further reviewed entrances, three automatically fitted garage approaches and ten earlier straight stair fits. The other 32 retain their previous geometry. These figures describe coverage on one block. They do not measure performance on unseen streets.
 
+## Neighbouring panoramas and occlusion
+
+After the access study, run `sh neighbourhood/visual_review.sh --occlusion` on the mini. The script reads the 32 deferred addresses, local spherical cameras and cached visibility masks. It writes the private `Montreal3D-Occlusion.html` and CSV in Downloads. Run `node street/occlusion-check.mjs` in the same browser environment. The viewer starts at 7490–7498. Use **Next photo** to reach the check view and **Show lines** to compare predicted tread edges with it. Two examples mark a split between cameras in yellow. The line separates real crops captured from different positions. The fit uses the original images independently.
+
+I reviewed the projected crops and recorded the visible features in `block_occlusion.json`. Each mark contains the camera index, horizontal landing centre, landing row and foot row. Null means hidden. The 660-pixel wall projection uses a 2.45 m reference height for marks and a 4.30 m top for display. Camera IDs tie those measurements to the source photos. The script aligns wall features, fits the landing to the marked rays, checks the approach against the setback and samples the LiDAR ground profile. Door widths, materials, platform edges, rise counts and the 278 mm tread spacing are estimates. Additional building mask coverage measures the fraction of the crop newly labelled as building. Misalignment and parallax affect it.
+
+The trial screened 236 crops from 48 panoramas, including 140 additional views across 31 addresses. Each address had a separate check camera. Twelve entrances had enough marks for an attempted fit. Reusing the same annotations with only the three original views yielded six provisional fits. Including neighbours added 7426–7432 and 7465–7467 and exposed conflicting landing positions at 7447–7451. This comparison shares visual judgments between runs. It measures the effect of the added rays, not independent detection accuracy.
+
+Of seven previews, only 7490–7498 clearly agreed with the check photo. At 7400 and 7465–7467 the projected stairs landed too far left. Four check views were obstructed, blurred or clipped. The other 25 entrances retain their geometry. No candidate changes the public viewer. The next calibration test should estimate the wall and landing depth separately using fixed features in at least two well-separated views, then reproject onto another unused camera.
+
 ## Historical benchmark
 
 The following results describe the retired local reviewer. Its model files were removed on 20 December 2026. The comparison below remains a record of the experiment.

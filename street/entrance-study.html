@@ -138,6 +138,19 @@
         height: 100%;
         max-height: none;
       }
+      @media (min-width: 831px) {
+        #stage .label {
+          background: #faf9f3e8;
+          border-radius: 4px;
+          padding: 6px 8px;
+        }
+      }
+      #credit2 {
+        left: 103px;
+      }
+      #switch[hidden] {
+        display: none;
+      }
       #source.wide #credit {
         left: 12px;
       }
@@ -309,6 +322,9 @@
         <a class="action" target="_blank" rel="noopener" id="credit"
           >Source ↗</a
         >
+        <a class="action" target="_blank" rel="noopener" id="credit2" hidden
+          >2 ↗</a
+        >
       </article>
       <article id="stage">
         <canvas></canvas>
@@ -389,6 +405,15 @@
           "https://www.mapillary.com/app/?pKey=" +
           photo.camera +
           "&focus=photo";
+        if (house.occlusion) {
+          $("#credit2").hidden = !photo.second;
+          $("#credit").textContent = photo.second ? "Source 1 ↗" : "Source ↗";
+          if (photo.second)
+            $("#credit2").href =
+              "https://www.mapillary.com/app/?pKey=" +
+              photo.second +
+              "&focus=photo";
+        }
         const svg = $("#trace");
         svg.style.display = "none";
         if (!rails) return;
@@ -411,7 +436,8 @@
               ? "Hide steps"
               : "Show steps";
           $("#angle").textContent =
-            (photo.audit ? "Fourth view · " : "Municipal photo · ") +
+            (photo.label ?? (photo.audit ? "Fourth view" : "Municipal photo")) +
+            " · " +
             (angleIndex + 1) +
             " / " +
             house.photos.length;
@@ -527,7 +553,18 @@
         const select = document.createElement("select");
         select.id = "jump";
         select.setAttribute("aria-label", "Choose entrance");
-        data.forEach((h, i) => select.add(new Option(h.name, String(i))));
+        if (data[0].occlusion) {
+          for (const changed of [true, false]) {
+            const group = document.createElement("optgroup");
+            group.label = changed ? "Provisional stair fits" : "Unchanged";
+            data.forEach((h, i) => {
+              if (h.changed === changed)
+                group.append(new Option(h.name, String(i)));
+            });
+            select.append(group);
+          }
+        } else
+          data.forEach((h, i) => select.add(new Option(h.name, String(i))));
         $("#address").hidden = true;
         $("#address").after(select);
         select.onchange = () => go(Number(select.value) - index);
@@ -559,6 +596,10 @@
         }
         model = new T.Group();
         scene.add(model);
+        if (data[index].occlusion) {
+          $("#switch").hidden = !data[index].changed;
+          if (!data[index].changed) mode = 2;
+        }
         const house = data[index],
           { name, width: w, height: h } = house,
           m = house.models[mode];
@@ -576,6 +617,8 @@
               ? "Terrain fit"
               : "Flat ground";
           $("#note").textContent = house.inspection;
+          if (house.occlusion && !house.changed)
+            $("#label").textContent = "Unchanged · " + house.access;
         } else if (house.inspection) {
           $("#label").textContent = [
             "Original geometry",
@@ -776,7 +819,15 @@
           if (p.kind === "balcony") continue;
           const x = -p.u;
           if (p.kind === "door") {
-            block(x, p.y, 0.064, p.w, p.h, 0.105, m.door || "#553f32");
+            block(
+              x,
+              p.y,
+              0.064,
+              p.w,
+              p.h,
+              0.105,
+              p.finish || m.door || "#553f32",
+            );
             block(
               x,
               p.y + 0.13 * p.h,
