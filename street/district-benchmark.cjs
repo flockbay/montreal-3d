@@ -114,6 +114,10 @@ async function run() {
       await page.waitForFunction(
         () => document.querySelector("canvas")?.width > 390,
       );
+      if (name === "residential") {
+        await page.getByRole("button", { name: "Dismiss building" }).click();
+        await page.locator('[data-capture="ready"]').waitFor();
+      }
       await page.screenshot({ path: join(dir, name + ".png") });
       const row = await page.evaluate(orbit, n);
       assert.deepEqual(errors, []);

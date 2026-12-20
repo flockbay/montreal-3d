@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { search, type Place } from "./geo";
+import type { SurveyStatus } from "./survey";
 import type { Scene } from "./scene";
 import { drawSign, arrow, type Plate } from "./curb";
 import s from "./map.module.css";
@@ -78,7 +79,7 @@ const descriptions: Record<string, string> = {
   velorue: "Vélorue",
 };
 const stops: Place[] = [
-  { name: "Rue Drolet", x: 155, z: 633, scale: 175 },
+  { name: "Rue Drolet", x: 116, z: 634, scale: 52 },
   { name: "Parc Jarry", x: -563, z: 1039, scale: 650 },
   { name: "Parc Villeray", x: 28, z: -307, scale: 345 },
   { name: "Nicolas-Tillemont", x: 742, z: -1117, scale: 250 },
@@ -86,6 +87,7 @@ const stops: Place[] = [
 export default function Viewer() {
   const canvas = useRef<HTMLCanvasElement>(null),
     marker = useRef<HTMLDivElement>(null);
+  const [survey, report] = useState<SurveyStatus>(null);
   const [scene, set] = useState<Scene>(),
     [panel, show] = useState(""),
     [query, write] = useState("");
@@ -117,11 +119,13 @@ export default function Viewer() {
               });
           },
           controller.signal,
+          report,
         ),
       )
       .then((api) => {
         if (!controller.signal.aborted) {
           set(api);
+          walk(api.startedWalking);
           ride(api.bikeView);
         }
       })
@@ -213,6 +217,47 @@ export default function Viewer() {
           <Icon id="info" />
         </button>
       </div>
+      {survey && !panel && !selection && (
+        <div className={s.survey} data-capture={survey.stage}>
+          {survey.stage === "error" ? (
+            <button onClick={() => scene?.source(survey.city)}>
+              Detail unavailable · Retry
+            </button>
+          ) : (
+            <>
+              {survey.compare && (
+                <button
+                  aria-label={survey.compare.label}
+                  onClick={() => {
+                    scene?.faceRow(survey.compare!);
+                    walk(true);
+                  }}
+                >
+                  {survey.compare.label}
+                  <Icon id="arrow" />
+                </button>
+              )}
+              <button
+                aria-pressed={!survey.city || !survey.compare}
+                onClick={() => scene?.source(false)}
+              >
+                Frontage
+              </button>
+              {survey.compare && (
+                <button
+                  aria-pressed={survey.city}
+                  onClick={() => scene?.source(true)}
+                >
+                  City 360°
+                </button>
+              )}
+              {survey.stage === "loading" && (
+                <span role="status">Loading detail…</span>
+              )}
+            </>
+          )}
+        </div>
+      )}
       {panel && (
         <div className={s.card}>
           <button
@@ -376,16 +421,30 @@ export default function Viewer() {
                 photographs and laser surveys.
               </p>
               <p>
-                Roofs can span several homes. Windows, balconies, doors and wall
-                colours are illustrative. Tree crowns are approximate. Parc
-                Jarry paths and pond follow the 2017–2022 base map. Most
-                furniture records date to 2013. Shapes and orientations are
-                estimates.
+                Roofs can span several homes. Outside captured streets, windows,
+                balconies, doors and wall colours are illustrative. Tree crowns
+                are approximate. Parc Jarry paths and pond follow the 2017–2022
+                base map. Most furniture records date to 2013. Shapes and
+                orientations are estimates.
               </p>
               <p>
                 Drag to orbit, pinch or scroll to zoom. Pan with two fingers or
                 right drag. Select a building for details. In Walk, drag to look
                 around and hold the arrows or use WASD to move.
+              </p>
+              <p>
+                Zoom in on Drolet for the Frontage reconstruction. Choose Even
+                side to face the comparison row. Switch between Frontage and
+                City 360° to compare the same view. Both models include inferred
+                details.
+              </p>
+              <p>
+                City 360° uses Ville de Montréal panoramas on Mapillary, adapted
+                under{" "}
+                <a href="https://creativecommons.org/licenses/by-sa/4.0/">
+                  CC BY-SA 4.0
+                </a>
+                . See the <a href="/district-sources.txt">image credits</a>.
               </p>
               <a href="/">Walk the filmed block of Rue Drolet ↗</a>
               <p className={s.credits}>
@@ -580,8 +639,10 @@ export default function Viewer() {
             {roof.confidence[0].toUpperCase() + roof.confidence.slice(1)} height
             confidence.{" "}
             {roof.addresses.length > 1 ? "Shared roof outline. " : ""}
-            {face?.projected ? "Estimated parcel match. " : ""}Façade details
-            are inferred.
+            {face?.projected ? "Estimated parcel match. " : ""}
+            {scene?.captured(roof.id)
+              ? "Frontage detail available up close. Some features are estimates."
+              : "Façade details are inferred."}
           </p>
           <div className={s.actions}>
             <button

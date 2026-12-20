@@ -1,3 +1,4 @@
+import { treeRow, type Capture } from "./frontage";
 import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
 import * as T from "three";
@@ -159,7 +160,11 @@ export const confidence = {
   medium: "#ddb04c",
   high: "#298675",
 };
-export function buildings(data: District, aerial: T.Texture) {
+export function buildings(
+  data: District,
+  aerial: T.Texture,
+  captured: Set<number>,
+) {
   const chunks = new Map<string, Batch[]>();
   const windows = tile();
   const tops = new T.MeshLambertMaterial({
@@ -204,7 +209,9 @@ export function buildings(data: District, aerial: T.Texture) {
   };
   data.buildings.forEach((b, i) => {
     const [x, z] = b.center,
-      key = Math.floor(x / 250) + " " + Math.floor(z / 250);
+      key = captured.has(b.id)
+        ? "survey:" + b.id
+        : Math.floor(x / 250) + " " + Math.floor(z / 250);
     if (!chunks.has(key))
       chunks.set(key, [new Batch(), new Batch(), new Batch()]);
     const [roofs, shell, street] = chunks.get(key)!;
@@ -275,11 +282,13 @@ export function buildings(data: District, aerial: T.Texture) {
     }
   });
   const group = new T.Group();
-  for (const batches of chunks.values())
+  for (const [key, batches] of chunks)
     batches.forEach((batch, i) => {
       if (!batch.owners.length) return;
       const mesh = batch.mesh(i === 2 ? fronts : i === 0 ? tops : walls);
       if (i === 0) mesh.userData.roof = true;
+      if (key.startsWith("survey:"))
+        mesh.userData.surveyRoof = Number(key.slice(7));
       group.add(mesh);
     });
   // Shader callbacks can retain this scope after the GPU buffers have been built.
@@ -428,9 +437,59 @@ function parkFurniture(data: District) {
   }
   return parts.render(new T.BoxGeometry());
 }
-export function gardens(data: District) {
+// Leafless branches keep sight lines through the foreground at walking distance.
+function branchTree(
+  batch: Instances,
+  x: number,
+  y: number,
+  z: number,
+  h: number,
+  seed: number,
+) {
+  const origin = new T.Vector3(x, y - 0.1, z),
+    up = new T.Vector3(0, 1, 0);
+  function branch(
+    start: T.Vector3,
+    angle: number,
+    tilt: number,
+    length: number,
+    width: number,
+    depth: number,
+  ) {
+    const delta = new T.Vector3().setFromSphericalCoords(length, tilt, angle);
+    const middle = start.clone().addScaledVector(delta, 0.5);
+    const turn = new T.Quaternion().setFromUnitVectors(
+      up,
+      delta.clone().normalize(),
+    );
+    batch.matrix.push(
+      new T.Matrix4().compose(
+        middle,
+        turn,
+        new T.Vector3(width, length * 1.05, width),
+      ),
+    );
+    batch.colors.push(new T.Color(depth > 2 ? "#554337" : "#564b3f"));
+    if (depth === 0) return;
+    const end = start.clone().add(delta);
+    for (let k = 0; k < 3; k++) {
+      const a = angle + 2.39996 * k + 0.43 * depth + seed;
+      branch(
+        end,
+        a,
+        k === 0 ? tilt * 0.62 : 0.45 + tilt * 0.63 + 0.17 * Math.sin(a),
+        length * (k === 0 ? 0.72 : 0.57),
+        width * (k === 0 ? 0.72 : 0.46),
+        depth - 1,
+      );
+    }
+  }
+  branch(origin, seed, 0, h * 0.35, h * 0.017, 4);
+}
+export function gardens(data: District, rows: Capture[]) {
   const result = new T.Group(),
     tiles = new Map<string, Instances[]>();
+  const surveyed = new Map<string, Instances>();
   const greens = [
     "#799247",
     "#657f42",
@@ -443,7 +502,14 @@ export function gardens(data: District) {
     "#4c764d",
   ];
   data.trees.forEach(([x, z, h, pine], i) => {
-    const key = Math.floor(x / 420) + " " + Math.floor(z / 420);
+    const row = pine ? undefined : treeRow(rows, x, z);
+    const key = row
+      ? "survey:" + row.roofs[0]
+      : Math.floor(x / 420) + " " + Math.floor(z / 420);
+    if (row) {
+      if (!surveyed.has(key)) surveyed.set(key, new Instances());
+      branchTree(surveyed.get(key)!, x, height(data.heights, x, z), z, h, i);
+    }
     if (!tiles.has(key))
       tiles.set(key, [new Instances(), new Instances(), new Instances()]);
     const [trunks, trees, firs] = tiles.get(key)!;
@@ -467,8 +533,21 @@ export function gardens(data: District) {
   const cylinder = new T.CylinderGeometry(0.62, 1, 1, 5),
     ball = new T.IcosahedronGeometry(1, 0),
     cone = new T.ConeGeometry(1, 1, 7);
-  for (const [a, b, c] of tiles.values())
-    result.add(a.render(cylinder), b.render(ball), c.render(cone));
+  for (const [key, [a, b, c]] of tiles) {
+    const group = new T.Group();
+    group.add(a.render(cylinder), b.render(ball), c.render(cone));
+    result.add(group);
+    const branches = surveyed.get(key);
+    if (branches) {
+      const detail = branches.render(cylinder);
+      detail.visible = false;
+      detail.userData.detail = true;
+      group.userData.surveyRoof = detail.userData.surveyRoof = Number(
+        key.slice(7),
+      );
+      result.add(detail);
+    }
+  }
   result.add(parkFurniture(data));
   return result;
 }
@@ -477,9 +556,11 @@ export function details(
   x: number,
   z: number,
   occupied: Set<string>,
+  hidden: Set<number>,
 ) {
   const pieces = new Instances();
   for (const b of data.buildings) {
+    if (hidden.has(b.id)) continue;
     if (Math.hypot(x - b.center[0], z - b.center[1]) > 320) continue;
     const base = height(data.heights, ...b.center);
     for (const f of facades(b)) {

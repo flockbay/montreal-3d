@@ -1,3 +1,17 @@
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { gunzipSync } from "node:zlib";
+import { parse, prepare, packPart, ground } from "./pack.mjs";
+
 import assert from "node:assert/strict";
 import { point, local } from "./app/villeray/frontage.ts";
 import { inside } from "./app/villeray/geo.ts";
@@ -41,20 +55,6 @@ export function register(plan, buildings) {
   });
 }
 
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { gunzipSync } from "node:zlib";
-import { parse, prepare, packPart, ground } from "./pack.mjs";
-
 function read(path) {
   return JSON.parse(readFileSync(path));
 }
@@ -94,7 +94,13 @@ async function buildRow(path, row, spans, grade, work) {
     };
   });
   await prepare(doc, bin, 512);
-  return packPart(doc, bin, nodes, "survey", "public/blocks", work);
+  return packPart(doc, bin, nodes, "survey", "public/blocks", work, [
+    "-vtf",
+    "-si",
+    "0.40",
+    "-se",
+    "0.0003",
+  ]);
 }
 
 async function compile(root, work) {
@@ -115,17 +121,25 @@ async function compile(root, work) {
         grade.length > 1 &&
         grade.every(([x, h]) => Number.isFinite(x + h)),
     );
-    for (const row of register(plan, buildings)) {
+    const spans = plan.spans.filter((s) =>
+      existsSync(join(dir, (s.side === 1 ? "forward" : "reverse") + ".glb")),
+    );
+    assert(spans.length, "No complete street model found in " + entry.name);
+    for (const row of register({ ...plan, spans }, buildings)) {
       const side = row.side === 1 ? "forward" : "reverse";
       const path = join(dir, side + ".glb");
-      if (!existsSync(path)) continue;
+
       for (const roof of row.roofs) {
         assert(!claimed.has(roof), "Overlapping surveys for roof " + roof);
         claimed.add(roof);
       }
       const capture = {
         ...row,
-        base: datum - 50,
+        label:
+          parseInt(spans.find((s) => s.side === row.side).address, 10) % 2
+            ? "Odd side"
+            : "Even side",
+        base: +(datum - 50).toFixed(4),
         frontage: await buildRow(path, row, plan.spans, grade, work),
       };
       const city = join(dir, side + "-city.glb");
@@ -147,7 +161,24 @@ async function compile(root, work) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const work = mkdtempSync(join(tmpdir(), "survey-"));
   try {
-    await compile(process.argv[2], work);
+    const root =
+      process.argv[2] ||
+      process.env.FRONTAGE_SURVEYS ||
+      "../runs/frontage-surveys";
+    if (existsSync(root)) await compile(root, work);
+    else {
+      assert(
+        !process.argv[2] && !process.env.FRONTAGE_SURVEYS,
+        "Missing survey registry",
+      );
+      for (const row of read("app/villeray/captures.json")) {
+        for (const file of [row.frontage, row.city].filter(Boolean))
+          assert(
+            existsSync(join("public/blocks", file)),
+            "Missing packed row " + file,
+          );
+      }
+    }
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

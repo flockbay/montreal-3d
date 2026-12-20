@@ -96,7 +96,7 @@ export async function prepare(doc, bin, limitPixels = 768) {
     }
   }
 }
-export function packPart(doc, bin, nodes, name, out, work) {
+export function packPart(doc, bin, nodes, name, out, work, options = ["-vtf"]) {
   const input = join(work, "slice.glb"),
     output = join(work, "block.glb");
   writeGLB(input, prune(doc, nodes), bin);
@@ -113,7 +113,7 @@ export function packPart(doc, bin, nodes, name, out, work) {
       "-vp",
       "16",
       "-kn",
-      "-vtf",
+      ...options,
     ],
     { stdio: "inherit" },
   );

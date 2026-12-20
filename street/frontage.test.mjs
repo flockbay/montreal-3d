@@ -84,3 +84,40 @@ test("published rows are independently loadable and contain no cameras or linked
   }
   assert.equal(captured.filter((c) => c.city).length, 1);
 });
+test("street trees on the sidewalk use the corresponding captured row", async () => {
+  const { treeRow } = await import("./app/villeray/frontage.ts");
+  const list = rows();
+  assert.equal(treeRow(list, 99.4, 621.2), list[0]);
+  assert.equal(treeRow(list, 102, 634.5), list[1]);
+  assert.equal(treeRow(list, 88.2, 609), undefined);
+});
+test("the parallel street at Berto stays on district geometry", () => {
+  const all = rows();
+  assert.deepEqual(nearby(all, 269, 761, 7, new Set(all)), []);
+});
+test("paired survey data fits a 27 MiB decoded mesh budget per block", () => {
+  const rows = JSON.parse(readFileSync("app/villeray/captures.json")).filter(
+    (c) => c.segment === plan.segment,
+  );
+  const decoded = (file) => {
+    const b = gunzipSync(readFileSync("public/blocks/" + file));
+    const doc = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
+    return doc.buffers
+      .filter((b) => b.extensions?.EXT_meshopt_compression?.fallback)
+      .reduce((s, b) => s + b.byteLength, 0);
+  };
+  const size = rows.reduce(
+    (s, r) => s + Math.max(decoded(r.frontage), r.city ? decoded(r.city) : 0),
+    0,
+  );
+  assert.ok(size > 0 && size < 27 * 1024 * 1024, String(size));
+});
+test("the survey compiler runs before static builds and labels actual address parity", () => {
+  const pkg = JSON.parse(readFileSync("package.json"));
+  assert.equal(pkg.scripts.prebuild, "node frontage.mjs");
+  const all = JSON.parse(readFileSync("app/villeray/captures.json"));
+  assert.equal(
+    all.find((r) => r.segment === plan.segment && r.city).label,
+    "Even side",
+  );
+});

@@ -16,8 +16,9 @@
       50,
       670
     ],
-    "base": 9.600000000000001,
-    "frontage": "survey-aebfb24931f7.bin"
+    "label": "Odd side",
+    "base": 9.6,
+    "frontage": "survey-e56f6d29e53c.bin"
   },
   {
     "segment": 1120075,
@@ -35,7 +36,8 @@
     "roofs": [
       44
     ],
-    "base": 9.600000000000001,
+    "label": "Even side",
+    "base": 9.6,
     "frontage": "survey-1fbdbe1e9e46.bin",
     "city": "survey-107b0b23698f.bin"
   }

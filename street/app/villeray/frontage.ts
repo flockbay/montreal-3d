@@ -1,12 +1,5 @@
 import type { Point } from "./geo";
 
-type Span = { start: number; end: number; front: number; side: number };
-export type Survey = {
-  segment: number;
-  origin: Point;
-  axis: Point;
-  spans: Span[];
-};
 export type Frame = { segment: number; origin: Point; axis: Point };
 export type Row = Frame & {
   side: number;
@@ -14,7 +7,12 @@ export type Row = Frame & {
   end: number;
   roofs: number[];
 };
-export type Capture = Row & { base: number; frontage: string; city?: string };
+export type Capture = Row & {
+  label: string;
+  base: number;
+  frontage: string;
+  city?: string;
+};
 
 export function point(row: Frame, along: number, across: number): Point {
   const [x, z] = row.origin,
@@ -42,10 +40,23 @@ export function nearby<T extends Row>(
         v + row.side * 12,
         range,
       );
-      return { row, d };
+      return { row, d, offset: Math.abs(v) };
     })
-    .filter(({ row, d }) => d < (active.has(row) ? 130 : 102))
+    .filter(
+      ({ row, d, offset }) =>
+        offset < (active.has(row) ? 48 : 34) &&
+        d < (active.has(row) ? 130 : 102),
+    )
     .sort((a, b) => a.d - b.d)
     .slice(0, 2)
     .map((r) => r.row);
+}
+
+export function treeRow<T extends Row>(rows: T[], x: number, z: number) {
+  return rows.find((row) => {
+    const [u, v] = local(row, x, z);
+    return (
+      u >= row.start && u <= row.end && v * row.side < 0 && Math.abs(v) < 8
+    );
+  });
 }

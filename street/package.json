@@ -2,6 +2,7 @@
   "name": "rue-drolet",
   "private": true,
   "scripts": {
+    "prebuild": "node frontage.mjs",
     "build": "next build",
     "test": "node --test *.test.mjs"
   },

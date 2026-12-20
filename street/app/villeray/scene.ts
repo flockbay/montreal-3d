@@ -1,4 +1,12 @@
 import {
+  rows as captures,
+  surveys,
+  surveyRow,
+  capturedRoofs,
+  type SurveyStatus,
+} from "./survey";
+import { point, local, type Capture } from "./frontage";
+import {
   signTarget,
   attachFronts,
   shopPlaces,
@@ -37,6 +45,7 @@ export async function start(
   select: (p: Place | null) => void,
   position: (x: number, z: number, angle: number) => void,
   signal: AbortSignal,
+  report: (s: SurveyStatus) => void,
 ) {
   const [file, texture, streetFile, shopFile] = await Promise.all([
     fetch("/district/district.bin", { signal }),
@@ -97,8 +106,8 @@ export async function start(
   sun.shadow.bias = -0.00018;
   const ambient = new T.HemisphereLight("#fcffff", "#ffe4d1", 1.46);
   const surface = terrain(data, texture),
-    blocks = buildings(data, texture),
-    trees = gardens(data);
+    blocks = buildings(data, texture, capturedRoofs),
+    trees = gardens(data, captures);
   const paths = pavement(data, surface.material, streets);
   world.add(surface.group, blocks, trees, sun, ambient, sun.target);
   world.traverse((o) => {
@@ -179,6 +188,18 @@ export async function start(
     dirty = true;
     if (!frame) frame = requestAnimationFrame(draw);
   }
+  const survey = surveys(
+    world,
+    blocks,
+    trees,
+    signal,
+    () => {
+      render.shadowMap.needsUpdate = true;
+      refresh();
+    },
+    report,
+  );
+  let confidence = false;
   function draw(time: number) {
     frame = 0;
     const dt = Math.min(0.075, (time - last) / 1000);
@@ -206,9 +227,17 @@ export async function start(
     }
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
+    if (survey.update(t.x, t.z, confidence ? Infinity : r))
+      center = [Infinity, Infinity];
     if (r < 165 && Math.hypot(t.x - center[0], t.z - center[1]) > 32) {
       discard();
-      close = details(data, t.x, t.z, retail ? edges : new Set());
+      close = details(
+        data,
+        t.x,
+        t.z,
+        retail ? edges : new Set(),
+        survey.hidden,
+      );
       if (retail) {
         fronts = storefronts(data, shops, t.x, t.z);
         world.add(fronts);
@@ -337,6 +366,16 @@ export async function start(
       orbitAt(px, pz, 65, yaw, 1);
       return;
     }
+    if (place?.roof && !place.shop && !confidence) {
+      const capture = surveyRow(place.roof.id);
+      if (capture) {
+        const p = place.face
+          ? atStreet(place.face.a, place.face.b, 0)
+          : [place.x, place.z];
+        focusSurvey(capture, local(capture, p[0], p[1])[0]);
+        return;
+      }
+    }
     let x = px,
       z = pz;
     const b =
@@ -386,6 +425,22 @@ export async function start(
     walking = true;
     orbit.enabled = false;
     camera.position.set(x, y(x, z) + 1.67, z);
+    select(null);
+    refresh();
+  }
+  function focusSurvey(row: Capture, station: number) {
+    const [x, z] = point(
+      row,
+      Math.max(row.start + 3, Math.min(row.end - 3, station)),
+      row.side * 1.8,
+    );
+    walking = true;
+    orbit.enabled = false;
+    keys.clear();
+    forward = 0;
+    yaw = Math.atan2(-row.axis[1] * row.side, row.axis[0] * row.side);
+    pitch = 0.225;
+    camera.position.set(x, y(x, z) + 1.76, z);
     select(null);
     refresh();
   }
@@ -565,8 +620,12 @@ export async function start(
   } else if (specific) focusPole(specific);
   else if (crossing)
     orbitAt(crossing.lines[0][0], crossing.lines[0][1], 44, -0.45, 0.51);
-  else if (result) go(result);
-  else if (location.hash === "#overview") overview();
+  else if (result) {
+    go(result);
+    if (params.get("view") === "street" && result.roof) {
+      walk(result);
+    }
+  } else if (location.hash === "#overview") overview();
   else orbitAt(165, 638, 141, -0.7, 0.97);
   signal.addEventListener("abort", () => {
     cancelAnimationFrame(frame);
@@ -588,6 +647,13 @@ export async function start(
     go,
     walk,
     overview,
+    startedWalking: walking,
+    source: survey.source,
+    captured: (id: number) => capturedRoofs.has(id),
+    faceRow: (row: Capture) => {
+      const t = target();
+      focusSurvey(row, local(row, t.x, t.z)[0]);
+    },
     stats: data.stats,
     samples: shops.filter((s) => s.shop.style !== "inferred"),
     shopCount: shops.length,
@@ -640,6 +706,7 @@ export async function start(
       refresh();
     },
     confidence: (on: boolean) => {
+      confidence = on;
       paint(blocks, data, on);
       refresh();
     },
