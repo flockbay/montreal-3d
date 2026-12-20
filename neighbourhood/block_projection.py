@@ -96,7 +96,7 @@ def vertical_rotation(normals, lengths):
     return np.column_stack([right, down, np.cross(right, down)]).astype("f")
 
 
-def gravity(image):
+def line_planes(image):
     # Perspective cube faces allow straight line detection across the pano seam.
     y, x = np.mgrid[-1:1:512j, -1:1:512j].astype("f")
     detector = cv.createLineSegmentDetector()
@@ -125,7 +125,11 @@ def gravity(image):
         sizes.extend(lengths[keep])
     if len(sizes) < 25:
         raise ValueError("Insufficient edges to estimate camera tilt")
-    return vertical_rotation(np.array(planes), np.array(sizes))
+    return np.array(planes), np.array(sizes)
+
+
+def gravity(image):
+    return vertical_rotation(*line_planes(image))
 
 
 def camera(meta):
@@ -227,11 +231,14 @@ def segment(work, rows, refine):
     return frames
 
 
-def run(work, refine):
+def run(work, refine, shifts=None, name=None, candidates=None):
     rows = json.loads((work / "targets.json").read_bytes())
     result = []
     frames = segment(work, rows, refine)
-    name = "refined" if refine else "calibrated"
+    if candidates is not None:
+        for row, ids in zip(rows, candidates, strict=True):
+            row["candidate_ids"] = ids
+    name = name or ("refined" if refine else "calibrated")
     for meta in frames:
         key = meta["id"]
         tilt = meta["tilt"]
@@ -240,6 +247,10 @@ def run(work, refine):
             work / ("level-visibility" if leveled else "visibility") / (key + ".npy")
         )
         pose, heading = camera(meta)
+        if shifts is not None and key in shifts:
+            dx, dy, dz, theta = shifts[key]
+            pose = np.array(pose) + [dx, dy, dz]
+            heading += np.degrees(theta)
         image = cv.imread(str(work / "images" / (key + ".jpg")))
         field = np.load(fieldpath)
         for i, row in enumerate(rows):
@@ -258,9 +269,9 @@ def run(work, refine):
                     result.append({"id": key, **entry})
     result.sort(key=lambda x: (x["address"], -x["score"]))
     print(len(result), "crops", len({x["address"] for x in result}), "addresses")
-    temp = work / "crops.tmp"
+    temp = work / (name + ".tmp")
     temp.write_text(json.dumps(result, indent=2, ensure_ascii=False))
-    temp.replace(work / ("refined.json" if refine else "crops.json"))
+    temp.replace(work / (name + ".json" if refine else "crops.json"))
 
 
 if __name__ == "__main__":
