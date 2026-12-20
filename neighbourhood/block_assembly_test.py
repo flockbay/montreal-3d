@@ -145,3 +145,20 @@ class Clearance(unittest.TestCase):
     def test_stair_rise_and_width_stay_finite(self):
         self.assertTrue(a.accept([0.31, 0.37, 0.05, 0.01, 0.42], [0, 0.1, 0, 0, 0.03]))
         self.assertFalse(a.accept([0.4, 0.31, 0.22], [0.38, 0.35, 0.22]))
+
+
+class GroundAccess(unittest.TestCase):
+    def test_low_rail_without_a_door_has_no_separate_landing(self):
+        p = {"kind": "window", "x": 0.42, "w": 0.16, "y": 0.2, "h": 0.15}
+        stray = {"kind": "balcony", "x": 0.75, "w": 0.2, "y": 0.7, "h": 0.1}
+        model = a.apply(
+            {"openings": [p, stray]},
+            {
+                "status": "accepted",
+                "box": p,
+                "deck": [4, 4, 3, 1.5],
+                "flight": [1, 5.5, 4, 1, 1, 0.2, 0.75, 4],
+            },
+            {"width": 8, "height": 8},
+        )
+        self.assertNotIn(stray, model["openings"])

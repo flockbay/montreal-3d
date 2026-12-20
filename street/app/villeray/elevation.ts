@@ -12,7 +12,7 @@ type Box = (
 ) => void;
 export function furnish(
   box: Box,
-  panels: Panel[],
+  panels: (Panel & { depth?: number; accessSide?: number })[],
   width: number,
   height: number,
   setback: number,
@@ -55,12 +55,12 @@ export function furnish(
   }
   const balconies = panels.filter((p) => p.kind === "balcony");
   const doors = panels.filter((p) => p.kind === "door");
-  for (const { kind, u, y, w, h } of panels) {
+  for (const { kind, u, y, w, h, depth: measuredDepth, accessSide } of panels) {
     const sill = y - h / 2,
       head = y + h / 2;
     if (kind === "balcony") {
       if (setback < 0.5) continue;
-      const depth = Math.min(1.42, setback - 0.08);
+      const depth = Math.min(measuredDepth ?? 1.42, setback - 0.08);
       const access = doors.find(
         (p) =>
           Math.abs(p.u - u) < w * 0.5 && Math.abs(p.y - p.h / 2 - sill) < 0.7,
@@ -80,6 +80,7 @@ export function furnish(
       const railH = Math.min(1.15, Math.max(0.85, h));
       railing(u, floor, depth - 0.065, w, railH);
       for (const side of [-1, 1]) {
+        if (side === accessSide) continue;
         const end = u + (side * w) / 2;
         for (const dh of [0.12, railH])
           box(end, floor + dh, depth / 2, 0.05, 0.045, depth - 0.13, iron);

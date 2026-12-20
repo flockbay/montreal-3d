@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Montréal 3D · Entrances on De Chateaubriand</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #1a302d;
+        background: #f9f8f3;
+        font:
+          15px -apple-system,
+          BlinkMacSystemFont,
+          Arial,
+          sans-serif;
+      }
+      body {
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      button {
+        font: inherit;
+        font-weight: 550;
+        color: inherit;
+        border: 0;
+        background: none;
+        border-radius: 7px;
+        padding: 10px 14px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #e3e6dc;
+      }
+      button:focus-visible {
+        outline: solid 2px #ae5529;
+      }
+      header,
+      nav,
+      footer,
+      section {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        padding: 16px 3vw;
+        border-bottom: 1px solid #0001;
+      }
+      h1 {
+        font: bold 23px Georgia;
+        margin: 0;
+        letter-spacing: -0.7px;
+      }
+      h1 span {
+        color: #ba582c;
+      }
+      small,
+      footer {
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      #address {
+        font-weight: 600;
+        text-align: center;
+        min-width: 245px;
+      }
+      nav button {
+        border: 1px solid #b7c3b8;
+        font-size: 20px;
+        line-height: 1;
+      }
+      #count {
+        font-variant-numeric: tabular-nums;
+        color: #55675f;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 38% 62%;
+        flex: 1;
+        min-height: 0;
+      }
+      article {
+        display: grid;
+        place-items: center;
+        position: relative;
+        min-height: 0;
+        overflow: hidden;
+      }
+      #source {
+        background: #e5e2d9;
+      }
+      img {
+        position: absolute;
+        width: 89%;
+        max-height: 76%;
+        object-fit: contain;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        inset: 0;
+        touch-action: none;
+        cursor: grab;
+      }
+      .label {
+        position: absolute;
+        top: 18px;
+        left: 20px;
+        font-weight: 650;
+        letter-spacing: 1.3px;
+        font-size: 11px;
+        text-transform: uppercase;
+        pointer-events: none;
+      }
+      .action {
+        position: absolute;
+        bottom: 14px;
+        font-size: 12px;
+        background: #f9f8f3e8;
+        color: #263e35;
+        padding: 7px 10px;
+        border-radius: 6px;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 2px;
+      }
+      #reset {
+        right: 16px;
+      }
+      section {
+        padding: 14px 3vw 10px;
+      }
+      #note {
+        max-width: 45%;
+        font-size: 14px;
+        line-height: 1.4;
+      }
+      #switch {
+        background: #e9ebe5;
+        border-radius: 10px;
+        display: flex;
+        padding: 4px;
+      }
+      button[aria-pressed="true"] {
+        background: #173f37;
+        color: white;
+      }
+      footer {
+        padding: 4px 3vw 13px;
+        color: #5d6c65;
+      }
+      @media (max-width: 830px) {
+        header {
+          padding: 9px 12px;
+          flex-wrap: wrap;
+          gap: 7px;
+        }
+        h1 {
+          font-size: 18px;
+        }
+        nav {
+          order: 3;
+          width: 100%;
+          gap: 4px;
+        }
+        button {
+          padding: 8px 10px;
+        }
+        #address {
+          min-width: 0;
+          font-size: 14px;
+        }
+        main {
+          display: flex;
+          flex-direction: column;
+        }
+        #source {
+          flex: 0 1 32%;
+          min-height: 0;
+        }
+        #stage {
+          flex: 1;
+        }
+        img {
+          max-height: 100%;
+          height: 100%;
+          width: 100%;
+        }
+        .label {
+          font-size: 9px;
+          top: 9px;
+          left: 9px;
+          background: #faf9f3da;
+          border-radius: 3px;
+          padding: 4px;
+        }
+        .action {
+          bottom: 7px;
+          font-size: 10px;
+        }
+        #credit {
+          left: 7px;
+        }
+        #reset {
+          right: 7px;
+        }
+        section {
+          padding: 9px;
+          gap: 8px;
+          flex-direction: column-reverse;
+        }
+        #note {
+          max-width: 100%;
+          font-size: 12px;
+        }
+        #switch {
+          width: 100%;
+        }
+        #switch button {
+          flex: 1;
+          white-space: nowrap;
+          font-size: 13px;
+          padding: 9px 3px;
+        }
+        footer {
+          font-size: 10px;
+          padding: 1px 10px 8px;
+        }
+        footer span:last-child {
+          display: none;
+        }
+      }
+    </style>
+    <script type="importmap">
+      /*imports*/
+    </script>
+  </head>
+  <body>
+    <header>
+      <h1>Montréal <span>3D</span></h1>
+      <nav>
+        <button id="prev" aria-label="Previous address">←</button>
+        <div id="address"></div>
+        <button id="next" aria-label="Next address">→</button>
+      </nav>
+      <small id="count"></small>
+    </header>
+    <main>
+      <article id="source">
+        <img alt="Rectified municipal photograph" />
+        <div class="label">City photo</div>
+        <a class="action" target="_blank" rel="noopener" id="credit"
+          >Source ↗</a
+        >
+      </article>
+      <article id="stage">
+        <canvas></canvas>
+        <div class="label" id="label">Entrance study</div>
+        <button id="reset" class="action">Reset view</button>
+      </article>
+    </main>
+    <section>
+      <div id="note" role="status"></div>
+      <div id="switch">
+        <button>City 360°</button><button>Local fit</button
+        ><button>Drolet fit</button>
+      </div>
+    </section>
+    <footer>
+      <span
+        >Ville de Montréal · Mapillary · Photo crops and adaptations ·
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/"
+          >CC BY-SA 4.0</a
+        ></span
+      ><span>Drag to orbit · Scroll to zoom · Arrow keys to browse</span>
+    </footer>
+    <script type="module">
+      import * as T from "three";
+      const data = ENTRANCE_ROWS;
+      const $ = (s) => document.querySelector(s);
+      const renderer = new T.WebGLRenderer({
+        canvas: $("canvas"),
+        antialias: true,
+        preserveDrawingBuffer: true,
+      });
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = T.PCFShadowMap;
+      const scene = new T.Scene(),
+        camera = new T.PerspectiveCamera(31, 1, 0.1, 110);
+      scene.background = new T.Color(0xd8e3e1);
+      scene.fog = new T.Fog(0xd8e3e1, 30, 68);
+      const sun = new T.DirectionalLight(0xffecd2, 2.25);
+      sun.position.set(-6, 12, 8);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      Object.assign(sun.shadow.camera, {
+        left: -9,
+        right: 9,
+        bottom: -9,
+        top: 9,
+        near: 0.1,
+        far: 42,
+      });
+      sun.shadow.normalBias = 0.009;
+      sun.shadow.bias = -0.00013;
+      scene.add(new T.HemisphereLight(0xf0f8ff, 0xfcebd6, 1.67), sun);
+      let index = 1,
+        mode = 2,
+        model,
+        zoom = 1,
+        angle = -0.29,
+        tilt = 0.09;
+      const vec = (...p) => new T.Vector3(...p);
+      function build() {
+        if (model) {
+          model.traverse((m) => {
+            if (m.geometry) m.geometry.dispose();
+            if (m.material) {
+              m.material.map?.dispose();
+              m.material.dispose();
+            }
+          });
+          scene.remove(model);
+        }
+        model = new T.Group();
+        scene.add(model);
+        const house = data[index],
+          { name, width: w, height: h } = house,
+          m = house.models[mode];
+        $("#address").textContent = name;
+        $("#count").textContent =
+          "Entrance study   ·   " + (index + 1) + " / " + data.length;
+        $("img").src = house.image;
+        $("#credit").href =
+          "https://www.mapillary.com/app/?pKey=" +
+          house.camera +
+          "&focus=photo";
+        $("#label").textContent = [
+          "Municipal layout",
+          "Local door and landing fit",
+          "Drolet reference dimensions",
+        ][mode];
+        $("#note").textContent = [
+          "Openings estimated from municipal panoramas.",
+          "Door heights and landings fitted to local photo edges.",
+          m.flight
+            ? "Estimated curved stair · " +
+              (m.flight.length - 1) +
+              " rises to a " +
+              m.flight[0][0][1].toFixed(2) +
+              " m landing."
+            : "No supported upper stair. The model keeps the local layout.",
+        ][mode];
+        document
+          .querySelectorAll("#switch button")
+          .forEach((b, i) =>
+            b.setAttribute("aria-pressed", String(i === mode)),
+          );
+        const objects = [];
+        function solid(geometry, material) {
+          const obj = new T.Mesh(
+            geometry,
+            new T.MeshStandardMaterial(material),
+          );
+          obj.castShadow = obj.receiveShadow = true;
+          model.add(obj);
+          return obj;
+        }
+        function block(x, y, z, a, b, c, color, slope = 0) {
+          const rot = new T.Quaternion().setFromAxisAngle(vec(1, 0, 0), slope);
+          objects.push([
+            new T.Matrix4().compose(vec(x, y, z), rot, vec(a, b, c)),
+            color,
+          ]);
+        }
+        function rod(a, b, diameter, color) {
+          const p = vec(...a),
+            q = vec(...b),
+            axis = q.clone().sub(p);
+          objects.push([
+            new T.Matrix4().compose(
+              p.lerp(q, 0.5),
+              new T.Quaternion().setFromUnitVectors(
+                vec(0, 1, 0),
+                axis.clone().normalize(),
+              ),
+              vec(diameter, axis.length(), diameter),
+            ),
+            color,
+          ]);
+        }
+        const base = house.color || "#bb805a";
+        const surface = document.createElement("canvas");
+        surface.width = surface.height = 1024;
+        const ctx = surface.getContext("2d");
+        ctx.fillStyle = "#a69887";
+        ctx.fillRect(0, 0, 1024, 1024);
+        let state = 1547;
+        const random = () =>
+          (state = (state * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 128; i++)
+          for (let j = -1; j < 46; j++) {
+            ctx.fillStyle = new T.Color(base)
+              .multiplyScalar(0.84 + random() * 0.68)
+              .getStyle();
+            ctx.fillRect((1024 / 46) * (j + (i % 2) / 2), 8 * i, 21.35, 7.2);
+          }
+        const brick = new T.CanvasTexture(surface);
+        brick.colorSpace = T.SRGBColorSpace;
+        brick.anisotropy = 8;
+        const wall = solid(new T.BoxGeometry(w, h, 3.8), {
+          map: brick,
+          roughness: 0.96,
+        });
+        wall.position.set(0, h / 2, -1.9);
+        block(0, -0.11, 0, 140, 0.2, 140, "#c2c4bc");
+        block(0, 0.11, 0.02, w, 0.22, 0.14, "#968a79");
+        block(0, h + 0.04, -1.85, w + 0.1, 0.08, 4.16, "#585957");
+        for (let i = -4; i <= 4; i++)
+          block(i * 1.4, -0.045, 5.35, 1.385, 0.09, 1.72, "#cdc9bd");
+        for (const p of m.panels) {
+          if (p.kind === "balcony") continue;
+          const x = -p.u;
+          if (p.kind === "door") {
+            block(x, p.y, 0.064, p.w, p.h, 0.105, m.door || "#553f32");
+            block(
+              x,
+              p.y + 0.13 * p.h,
+              0.127,
+              p.w * 0.65,
+              p.h * 0.47,
+              0.024,
+              "#30464b",
+            );
+          } else {
+            block(x, p.y, 0.07, p.w, p.h, 0.12, "#3d5255");
+            block(
+              x,
+              p.y + p.h * 0.22,
+              0.133,
+              p.w * 0.96,
+              p.h * 0.5,
+              0.005,
+              "#667d82",
+            );
+          }
+        }
+        for (const [u, y, v, a, b, c, t, s] of m.boxes)
+          block(-u, y, v, a, b, c, t, -(s || 0));
+        if (m.flight) {
+          const iron = m.iron || "#292f30",
+            run = m.flight.map((pair) =>
+              pair.map(([x, y, z]) => [x - w / 2, y, z]),
+            );
+          const lift = ([x, y, z], v) => [x, y + v, z];
+          for (let i = 1; i < run.length; i++) {
+            const a = run[i - 1],
+              b = run[i],
+              top = b[0][1] + (a[0][1] - b[0][1]) * 0.52;
+            const pts = [a[0], a[1], b[1], b[0]];
+            const contour = new T.Shape(
+              pts.map(([x, , z]) => new T.Vector2(x, -z)),
+            );
+            const board = solid(
+              new T.ExtrudeGeometry(contour, {
+                depth: 0.048,
+                bevelEnabled: false,
+              }),
+              { color: "#58544d" },
+            );
+            board.rotation.x = -Math.PI / 2;
+            board.position.y = top - 0.048;
+            for (let k = 0; k < 2; k++) {
+              const p = a[k],
+                q = b[k];
+              for (const [dy, diam] of [
+                [-0.075, 0.107],
+                [0.14, 0.029],
+                [0.98, 0.051],
+              ])
+                rod(lift(p, dy), lift(q, dy), diam, iron);
+              for (const t of [0, 0.5]) {
+                const foot = p.map((v, j) => v + t * (q[j] - v));
+                rod(
+                  lift(foot, -0.09),
+                  lift(foot, 0.98),
+                  t === 0 ? 0.032 : 0.021,
+                  iron,
+                );
+              }
+              if (i === run.length - 1) rod(q, lift(q, 0.98), 0.052, iron);
+            }
+          }
+          const [outer, inner] = run[0];
+          for (const foot of [outer, inner])
+            rod(lift(foot, -0.08), lift(foot, 0.99), 0.052, iron);
+          const deck = m.panels.find((p) => p.accessSide);
+          for (const x of [
+            -deck.u - deck.w / 2 + 0.055,
+            -deck.u + deck.w / 2 - 0.055,
+          ])
+            block(
+              x,
+              outer[1] / 2,
+              deck.depth - 0.09,
+              0.085,
+              outer[1] - 0.13,
+              0.085,
+              iron,
+            );
+        }
+        const mesh = new T.InstancedMesh(
+          new T.BoxGeometry(),
+          new T.MeshStandardMaterial({ roughness: 0.78 }),
+          objects.length,
+        );
+        objects.forEach(([matrix, color], i) => {
+          mesh.setMatrixAt(i, matrix);
+          mesh.setColorAt(i, new T.Color(color));
+        });
+        mesh.castShadow = mesh.receiveShadow = true;
+        model.add(mesh);
+        draw();
+      }
+      function draw() {
+        const { clientWidth: w, clientHeight: h } = $("#stage");
+        if (!w || !h) return;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+        const r =
+          (Math.max(
+            data[index].height + 1.4,
+            (data[index].width + 1.8) / camera.aspect,
+          ) *
+            1.9 +
+            1) /
+          zoom;
+        const center = data[index].height * 0.48;
+        camera.position.set(
+          r * Math.sin(angle) * Math.cos(tilt),
+          center + r * Math.sin(tilt),
+          0.75 + r * Math.cos(angle) * Math.cos(tilt),
+        );
+        camera.lookAt(0, center, 0.75);
+        renderer.render(scene, camera);
+      }
+      function go(d) {
+        index = (index + d + data.length) % data.length;
+        build();
+      }
+      $("#prev").onclick = () => go(-1);
+      $("#next").onclick = () => go(1);
+      document.querySelectorAll("#switch button").forEach(
+        (b, i) =>
+          (b.onclick = () => {
+            mode = i;
+            build();
+          }),
+      );
+      $("#reset").onclick = () => {
+        angle = -0.29;
+        tilt = 0.09;
+        zoom = 1;
+        draw();
+      };
+      window.onkeydown = (e) => {
+        if (e.key === "ArrowLeft") go(-1);
+        if (e.key === "ArrowRight") go(1);
+      };
+      const canvas = $("canvas"),
+        pointers = new Map(),
+        clamp = T.MathUtils.clamp;
+      canvas.onpointerdown = (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, e);
+      };
+      canvas.onpointerup = canvas.onpointercancel = (e) =>
+        pointers.delete(e.pointerId);
+      canvas.onpointermove = (e) => {
+        const p = pointers.get(e.pointerId);
+        if (!p) return;
+        if (pointers.size === 1) {
+          angle = clamp(angle - (e.clientX - p.clientX) * 0.007, -1.24, 1.24);
+          tilt = clamp(tilt + (e.clientY - p.clientY) * 0.006, -0.15, 1);
+        } else {
+          const other = [...pointers.values()].find((a) => a !== p);
+          const dist = (a) =>
+            Math.hypot(a.clientX - other.clientX, a.clientY - other.clientY);
+          zoom = clamp((zoom * dist(e)) / Math.max(dist(p), 1), 0.7, 2.8);
+        }
+        pointers.set(e.pointerId, e);
+        draw();
+      };
+      canvas.onwheel = (e) => {
+        e.preventDefault();
+        zoom = clamp(zoom * Math.exp(-e.deltaY * 0.001), 0.7, 2.8);
+        draw();
+      };
+      new ResizeObserver(draw).observe($("#stage"));
+      build();
+    </script>
+  </body>
+</html>

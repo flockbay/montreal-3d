@@ -2,12 +2,11 @@
 
 The goal is a walkable Montréal with as little repeat filming as possible. Villeray is the pilot. Keep the main viewer stable while we compare experiments in the [four-street study](https://montreal-3d-study.vercel.app/).
 
-## Next experiment · Can Drolet help us reconstruct entrances on another street?
+## Entrance reconstruction
 
-- [ ] Freeze the municipal estimates for the 193 study frontages. Keep the local door and landing experiment as a separate comparison. Record which parts of the final 3D model survive the viewer’s geometry checks.
-- [ ] Use the [paired Drolet examples](neighbourhood/pairing.md) to recognize entrance arrangements. Label the evidence behind each example, especially where someone filled in a missing feature by hand. A similar house can suggest a second door. Its position must come from the target building.
-- [ ] Test the door, landing and stair together. Look for the top of the stair, the edge of the landing and the door frame in separate views. Check alignment against nearby brickwork and windows. If the views disagree, keep the existing layout and record what a short clip could resolve.
-- [ ] Compare three versions on the same buildings. Use the municipal baseline, the local geometry experiment alone, and that experiment with Drolet examples. Count missed and invented doors separately. Measure opening positions, height above the landing, stair direction and whether the stair reaches the landing. Report blocked views separately.
+- [x] [Test Drolet dimensions on De Chateaubriand](neighbourhood/block_assembly.md). Freeze both municipal inputs, fit connected upper doors, landings and stairs, check viewer geometry and compare with fixed dimensions. Four left-side flights passed. Both methods found them.
+- [ ] Investigate seven missed flights. Test straight and turning stairs against each other and compare left and right railing evidence across cameras. Three right-side candidates had the right direction but failed the evidence checks.
+- [ ] Extend the 47-façade door audit to skipped buildings. Resolve the 43 unverified door predictions separately from the four at marked windows. Check the height of each threshold above its landing and measure stair foot position.
 - [ ] Reserve an independent set of buildings before tuning. The three examples below are development cases. For a final comparison, freeze the predictions before looking at phone footage. Keep any footage used to improve a model separate from the views used to score it.
 
 ### Three useful cases on avenue De Chateaubriand

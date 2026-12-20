@@ -431,18 +431,9 @@ def apply(row, case, wall):
     for p in row["openings"]:
         if p == case["box"]:
             p = {**p, "kind": "door", "h": bottom - p["y"]}
-        if (
-            p["kind"] == "balcony"
-            and (1 - p["y"] - p["h"]) * h < 2.12
-            and any(
-                o["kind"] == "door"
-                and (1 - o["y"] - o["h"]) * h < 2.12
-                and abs((p["x"] + p["w"] / 2 - o["x"] - o["w"] / 2) * w)
-                < (p["w"] * w + max(1.18, o["w"] * w + 0.32)) / 2
-                for o in row["openings"]
-            )
-        ):
-            # The ground stair already has a platform. A second rail would block access.
+        # Ground doors already have platforms. A second low railing can
+        # block the entry or create a projecting platform under a window.
+        if p["kind"] == "balcony" and (1 - p["y"] - p["h"]) * h < 2.12:
             continue
         if (
             p["kind"] == "balcony"
