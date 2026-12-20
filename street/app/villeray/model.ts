@@ -420,9 +420,9 @@ export function buildings(
               high,
               high,
               new T.Color(fill),
-              1,
-              1,
               i,
+              1,
+              1,
             );
           }
         }
