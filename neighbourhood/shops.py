@@ -181,6 +181,7 @@ def compile_shops():
     skips = Counter()
     groups = defaultdict(list)
     records = []
+    conflicts = []
     for r in current:
         addr = r["ADRESSE"]
         name = " ".join(r["NOM_ETAB"].split())
@@ -218,6 +219,16 @@ def compile_shops():
             name = "Berto"
         corroborated = any(similar(name, s) for s in status)
         if status and not corroborated and r["ID_USAGE1"] in {"A", "D"}:
+            conflicts.append(
+                {
+                    "key": r["ID"].strip("{}"),
+                    "address": addr,
+                    "name": name,
+                    "operators": sorted(set(status)),
+                    "point": r["point"],
+                    "roof": b["id"],
+                }
+            )
             skips["food listing differs"] += 1
             continue
         row = {
@@ -311,6 +322,7 @@ def compile_shops():
         "vacant": skips["vacant"],
         "excluded": dict(skips),
         "stores": records,
+        "conflicts": conflicts,
     }
 
 
