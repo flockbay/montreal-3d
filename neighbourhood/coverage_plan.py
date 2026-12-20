@@ -22,12 +22,16 @@ RADIUS = 30
 MTM = Transformer.from_crs(4326, 2950, always_xy=True)
 
 
-def project(uv):
-    """Convert XYZ tile fractions to the district's east/south metre frame."""
+def geographic(uv):
     u, v = uv.T
     lon = (X + u) * 360 / SCALE - 180
     lat = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * (Y + v) / SCALE))))
-    e, n = MTM.transform(lon, lat)
+    return lon, lat
+
+
+def project(uv):
+    """Convert XYZ tile fractions to the district's east/south metre frame."""
+    e, n = MTM.transform(*geographic(uv))
     return np.column_stack((e - 295300, 5045000 - n))
 
 

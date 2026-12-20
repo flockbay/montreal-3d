@@ -1,6 +1,8 @@
 # Planning municipal panorama storage for Villeray
 
-The mini holds one [Mapillary coverage tile](../row/panorama_index.py), XYZ 14/4841/5858. Its overlap with the [Villeray pilot boundary](../data/README.md) covers 2.578 of 5.674 km² (45.4%). The tile has 12,997 distinct points tagged as panoramas by VdM. Of these, 10,794 fall inside Villeray, with 6,167 dated 2023, 3,400 dated 2024 and 1,227 dated 2025. The date comes from each capture. No additional imagery was requested.
+For neighbourhood totals, use the [seven-tile district audit](coverage_district.md). This page records the initial single-tile study.
+
+The pilot used one [Mapillary coverage tile](../row/panorama_index.py), XYZ 14/4841/5858. Its overlap with the [Villeray pilot boundary](../data/README.md) covers 2.578 of 5.674 km² (45.4%). The tile has 12,997 distinct points tagged as panoramas by VdM. Of these, 10,794 fall inside Villeray, with 6,167 dated 2023, 3,400 dated 2024 and 1,227 dated 2025. The date comes from each capture. No additional imagery was requested.
 
 ## What the map can tell us
 

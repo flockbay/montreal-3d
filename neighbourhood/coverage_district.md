@@ -1,0 +1,63 @@
+# Montréal 3D · Villeray panorama coverage
+
+The 20 December 2026 audit found **6,063 of 9,428 mapped frontages (64.3%)** with at least one plausible viewing position in the Ville de Montréal panorama metadata. Seven Mapillary tiles cover the full pilot and the edges of every 30 m search circle. The closest tile mosaic edge lies 223 m beyond the pilot boundary. This run fetched six metadata tiles, 9.0 MB combined, and no photographs.
+
+| Result | Frontages |
+| --- | ---: |
+| At least one plausible viewpoint | 6,063 |
+| Nearby point, all sightlines rejected | 45 |
+| No VdM panorama point within 30 m | 3,320 |
+| Missing metadata for part of the search area | 0 |
+
+Of the 6,063 candidates, 5,786 have two positions separated by at least four metres along the wall axis. At 5,942 addresses at least one position lies within 60° of the wall normal. An oblique view can be the most useful one, as the [Drolet pilot](coverage_plan.md) showed.
+
+## Interpretation
+
+A frontage is one roof ID and civic range, represented by its longest mapped edge. The count includes 401 projected fronts with less certain locations. We retained 322 of those and 5,741 of the other 9,027. A candidate must lie within 30 m of the edge midpoint and at least 3 m in front of the wall. The line to that midpoint must miss other roof polygons. A shared roof can hide neighbouring walls. The geometry also misses cars and foliage.
+
+The 3,365 rows marked `uncovered` have no candidate under this rule. Other imagery, longer sightlines or different capture dates could change that result. A candidate is a lead to inspect. Metadata alone cannot confirm that the photograph can be downloaded, that the mapped position is accurate, or that a particular door is visible.
+
+The tile layer has 24,190 unique VdM panorama points inside the [Villeray boundary](../data/README.md). The capture years are 2023 (14,879), 2024 (5,920) and 2025 (3,391). The catalogue also retains 619 points outside the boundary within search range of a frontage. Of these, 597 passed the geometry test. We use Mapillary image IDs as strings. Overlapping copies share one record, with priority given to the tile interior. The seven snapshots yielded no duplicate IDs.
+
+## Storage estimates
+
+The candidate list contains 119,159 links to 20,314 distinct photos. All 43 Drolet pilot IDs occur in that set. At the mean size of the [43 archived JPEGs](panorama.md), 100,298,133 bytes in total, the three storage options differ by about 10 GB.
+
+| JPEG selection | Unique IDs | Estimated GB |
+| --- | ---: | ---: |
+| Plausible candidates, including those across the boundary | 20,314 | 47.38 |
+| All points inside Villeray | 24,190 | 56.42 |
+| All points inside plus every nearby outside point | 24,809 | 57.87 |
+
+The first and second sets overlap. They should not be added. These decimal GB estimates exclude derived files and backups. Capture resolution, season and compression may vary away from Drolet. The existing 43 originals reduce the estimated additional candidate download to 47.28 GB. The seven metadata files themselves total 10,912,494 bytes.
+
+## Replay
+
+Run from the repository root on the mini. The default audit uses stored metadata only. It leaves the original [single-tile report](coverage_plan.md) in place.
+
+```sh
+export PYTHONPATH="$PWD/runs/pano-full/tools/lib/python3.12/site-packages:$PWD/runs/entries/pysun:$PWD/runs/city-only/lib"
+python=runs/align-dec19/env/bin/python
+"$python" -m neighbourhood.coverage_district
+"$python" -m unittest neighbourhood.coverage_plan_test neighbourhood.coverage_district_test
+```
+
+Outputs are private under `runs/coverage-plan/district/`. The nine repository-relative paths in `sources.txt` are sufficient to reproduce the report with the same code and Python environment. Restore those files into a fresh directory and run `"$python" -m neighbourhood.coverage_district --root "$restored"` to compare results. The regression tests also read the original pilot outputs.
+
+- `summary.json` records per-tile SHA-256 checksums, counts and storage estimates.
+- `candidates.json` preserves the roof ID, civic text and sorted IDs for nearby, plausible and frontal views. If a search circle touches an absent tile, the row carries `status: unknown` and lists those tiles. Partial links remain provisional and do not count toward coverage.
+- `panoramas.json` maps each image ID to tile-derived latitude and longitude, capture time in Unix milliseconds, sequence ID, tile and district membership. The published map should keep [source and licence credits](../street/public/district-sources.txt).
+
+## Metadata acquisition
+
+Prefer the archived snapshots for reproducibility. The [JOSM Mapillary plugin](https://github.com/JOSM/Mapillary) supplied the [original centre tile](../row/DroletImages.java) and [six surrounding coverage tiles](coverage_tiles.java). The optional command below uses the installed plugin and loads only absent surrounding tiles in sequence. It stops on failure. If a tile is unavailable, run the offline audit to report the affected fronts as unknown.
+
+```sh
+umask 077
+export PATH="/opt/homebrew/opt/openjdk@21/bin:$PATH"
+work="$PWD/runs/coverage-plan"
+mkdir -p "$work/classes" "$work/josm"
+export CLASSPATH="$work/classes:$PWD/runs/pano-full/josm.jar:$PWD/runs/pano-full/Mapillary.jar"
+javac -d "$work/classes" neighbourhood/coverage_tiles.java
+java -Djava.awt.headless=true -Djosm.home="$work/josm" -Xmx512m CoverageTiles "$work/tiles"
+```
