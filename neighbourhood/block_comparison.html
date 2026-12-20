@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Montréal 3D · Façade review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f5ef;color:#183e36;font:15px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{max-width:1420px;margin:auto;padding:0 4% 20px}
+header,nav,.row,footer,.tabs,.nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{border-bottom:1px solid #ccd5ca;padding:18px 0}strong{font: bold 25px Georgia,serif;letter-spacing:-1px}strong b{color:#b94321}
+label,figcaption,small{font-size:11px;letter-spacing:1.1px;text-transform:uppercase;font-weight:650}
+button,select{cursor:pointer;font:inherit;color:inherit;padding:9px 13px;border:1px solid #b9c7bd;border-radius:7px;background:transparent;min-width:0}
+button:hover,select:hover{border-color:#204339}
+button[aria-pressed=true]{background:#143f36;color:white}
+button:disabled{opacity:.45;cursor:default}
+nav{padding:20px 0 15px}
+.nav{gap:7px}#addr{font-size:18px;font-weight:600;letter-spacing:-.4px;flex:auto}
+#prev,#next{font-size:20px;line-height:24px}
+.tabs{gap:4px;font-size:13px}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+figure{margin:0}figcaption{display:flex;justify-content:space-between;align-items:center;padding:7px 1px}
+img{display:block;width:100%;height:min(37vw,51vh);object-fit:contain;background:#e4e4db;border-radius:5px}
+a{color:inherit;text-underline-offset:3px}
+.row{font-size:13px;padding:13px 0;border-bottom:1px solid #c9cfc4}
+.row b{margin-left:4px}
+section{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;margin:15px 0}
+h2{font-size:16px;margin:0 0 4px}p{margin:0 0 5px;line-height:1.4}
+section p,footer,details{font-size:13px}
+summary{cursor:pointer;font-weight:600}details{max-width:820px}details p{margin-top:6px}
+footer{border-top:1px solid #c9cfc4;margin-top:16px;padding:10px 0}
+#mobile{display:none}
+@media(max-width:850px){
+ header{padding:11px 0}strong{font-size:22px}header span{display:none}header select{max-width:48%;font-size:13px}
+ nav{flex-wrap:wrap;gap:9px;padding:12px 0 4px}.nav{width:100%;min-width:0}#addr{width:40%;font-size:12px;padding:11px 4px}
+ #mobile{display:flex}nav>.tabs{font-size:12px;gap:1px}nav>.tabs button{padding:8px 7px}
+ #grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ img{height:57vw;max-height:48vh}
+ #grid[data-mode="1"] figure:last-child,#grid[data-mode="2"] figure:nth-child(2){display:none}
+ figcaption{font-size:10px;letter-spacing:.8px}
+ .row,footer{align-items:start;flex-direction:column;gap:2px;font-size:12px;padding:9px 0}
+ section{display:block;margin:12px 0}section article{margin:0 0 10px}
+ h2{font-size:14px}section p{font-size:13px}
+}
+</style>
+<main>
+<header><strong>Montréal <b>3D</b></strong><span>Façade review</span><select id="scope" aria-label="Building set"></select></header>
+<nav>
+<div class="nav"><button id="prev" aria-label="Previous building">←</button><select id="addr" aria-label="Address"></select><button id="next" aria-label="Next building">→</button></div>
+<div class="tabs"><button id="fit">Fit photo</button><button id="audit">Reserved photo</button></div>
+<div class="tabs" id="mobile"><button id="old">Before</button><button id="revised">After</button></div>
+</nav>
+<div id="grid" data-mode="2">
+<figure><figcaption>Photo <a id="source" target="_blank" rel="noopener">Source ↗</a></figcaption><img id="photo" alt="Municipal photograph"></figure>
+<figure><figcaption>Before</figcaption><img id="before" alt="Baseline 3D render"></figure>
+<figure><figcaption>After</figcaption><img id="after" alt="Reviewed 3D render"></figure>
+</div>
+<div class="row"><div id="pos"></div><div id="total"></div></div>
+<section>
+<article><h2>Visual review</h2><p id="readout"></p></article>
+<article><h2>Accepted edits</h2><p id="changes"></p></article>
+<article><h2>Reserved camera</h2><p id="score"></p></article>
+</section>
+<details><summary>How to read this comparison</summary>
+<p>Each photo is a rectified crop from a city panorama. Both renders use that camera position. The local vision model compared the fit photo and the earlier render. Its flags are hypotheses. The wall and door checks use segmentation and model dimensions.</p>
+<p>An edit needs support from two fitting views and a separate check photo. The reserved photo has no vote. If fewer than 80 opening pixels are visible on its 128 × 128 mask, we withhold the colour verdict. Its colour error is the mean absolute difference per visible RGB channel on a scale of 0 to 255. Lower is closer. Lighting, camera alignment and missing details all affect it. A closer colour match can still have the wrong number of windows. For edited pilot buildings, the AI also saw the reserved photo with both renders twice in opposite orders. A preference requires agreement on both passes. The model frequently chose the first position, so treat this vote with caution.</p>
+<p>Before uses a historical model so the review can revisit known errors. After includes accepted proposals. Unchanged results may still contain mistakes.</p>
+</details>
+<footer><span>Ville de Montréal · Mapillary · Photo crops · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></span><span>Private study · Montréal 3D</span></footer>
+</main>
+<script>
+const {rows,street}=/*evidence*/;
+const $=id=>document.getElementById(id), option=(title,value)=>new Option(title,value);
+const labels={upperLeftWindows:"Left windows",upperDoors:"Upper doors",doorHeight:"Door heights",doorColor:"Door finish",balcony:"Balcony",stair:"Stair side",awning:"Awning",wall:"Brick colour",canopy:"Canopy",door:"Door finish",layout:"Opening layout",windowOnWall:"Possible window on solid wall",unevenHeads:"Uneven door tops",stairCheck:"Check missing stair"};
+let list,index=0,view="fit",mode=2;
+function pressed(id,yes){$(id).setAttribute("aria-pressed",String(yes))}
+function show(){
+ const r=list[index];
+ if(!r.audit)view="fit";
+ $("addr").value=index;
+ $("audit").disabled=!r.audit;
+ pressed("fit",view==="fit");pressed("audit",view==="audit");
+ pressed("old",mode===1);pressed("revised",mode===2);$("grid").dataset.mode=mode;
+ ["photo","before","after"].forEach((id,i)=>$(id).src=r[view][i]);
+ $("source").href="https://www.mapillary.com/app/?pKey="+r[view][3]+"&focus=photo";
+ $("pos").textContent="Building "+(index+1)+" of "+list.length;
+ $("readout").textContent=r.flags.map(k=>r.findings[k]?labels[k]+" ("+r.findings[k].join(" in photo, ")+" in render)":labels[k]).join(" · ")||"No clear mismatch flagged.";
+ if(r.warning)$("readout").textContent+=" · Check balcony doors ("+r.warning+")";
+ $("changes").textContent=r.edits.map(k=>labels[k]).join(" · ")||"Model kept unchanged.";
+ const e=r.error;
+ $("score").textContent=e&&!e.includes(null)?"Colour error "+e.map(x=>x.toFixed(1)).join(" → ")+(e[0]===e[1]?" · unchanged":e[0]>e[1]?" · closer":" · worse")+"." :"Too little visible opening evidence to score.";
+ if(!e && r.raw && !r.raw.includes(null))$("score").textContent+=" Raw error "+r.raw.map(x=>x.toFixed(1)).join(" → ")+" (excluded).";
+ if(r.vote)$("score").textContent+=" Blind AI comparison · "+r.vote+".";
+}
+function select(){
+ list=$("scope").value==="pilot"?rows.slice(0,10):rows.filter(r=>r.name.endsWith(" "+street)).sort((a,b)=>a.name.localeCompare(b.name));
+ $("addr").replaceChildren(...list.map((r,i)=>option(r.name,i)));
+ const scored=list.filter(r=>r.error&&!r.error.includes(null));
+ $("total").textContent=list.filter(r=>r.edits.length).length+" edited · "+scored.length+" with reserved views · "+scored.filter(r=>r.error[1]>r.error[0]).length+" worse on colour";
+ index=0;show();
+}
+$("scope").add(option("10-building pilot","pilot"));
+if(street)$("scope").add(option(street.replace(/^(avenue|rue) /,""),"street"));
+$("scope").onchange=select;
+$("addr").onchange=e=>{index=Number(e.target.value);show()};
+$("prev").onclick=()=>{index=(index+list.length-1)%list.length;show()};
+$("next").onclick=()=>{index=(index+1)%list.length;show()};
+$("fit").onclick=()=>{view="fit";show()};$("audit").onclick=()=>{view="audit";show()};
+$("old").onclick=()=>{mode=1;show()};$("revised").onclick=()=>{mode=2;show()};
+select();
+</script></html>

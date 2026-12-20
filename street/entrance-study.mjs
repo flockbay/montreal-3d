@@ -326,6 +326,10 @@ export function page(rows, rails = false, landings = false, windows = false) {
       r.summary.status === "added" ? (r.summary.marked ? 0 : 1) : 2;
     selected.sort((a, b) => priority(a) - priority(b));
   }
+  return bundle(selected);
+}
+
+export function bundle(selected) {
   const core = readFileSync(
     file("node_modules/three/build/three.core.min.js"),
   ).toString("base64");

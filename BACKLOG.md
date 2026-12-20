@@ -2,6 +2,12 @@
 
 The goal is a walkable Montréal with as little repeat filming as possible. Villeray is the pilot. Keep the main viewer stable while we compare experiments in the [four-street study](https://montreal-3d-study.vercel.app/).
 
+## Automated visual review
+
+- [x] [Replay 10 difficult cases and review the mapped stretch of avenue De Chateaubriand](neighbourhood/block_visual.md). Keep the comparison private. The 53 street façades include five pilot buildings.
+- [ ] Find clearer validation photos for the ten excluded façades, including the truck at 7453–7457 De Chateaubriand before adopting any street-wide changes.
+- [ ] Verify the stair and opening flags against a separate sample of labelled photos. Prioritize stair trajectories and paired openings before extending the automatic edits.
+
 ## Entrance reconstruction
 
 - [x] [Test Drolet dimensions on De Chateaubriand](neighbourhood/block_assembly.md). Freeze both municipal inputs, fit connected upper doors, landings and stairs, check viewer geometry and compare with fixed dimensions. Four left-side flights passed. Both methods found them.
