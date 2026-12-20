@@ -70,13 +70,71 @@ def targets(root=ROOT, *, check=False):
     return sorted(result, key=lambda r: (STREETS.index(r["street"]), r["address"]))
 
 
+def dense(rows, reserved, root=ROOT):
+    """Allocate an equal second image budget, favouring front-on winter views."""
+    from neighbourhood.coverage_plan import MTM
+
+    inputs = root / "runs/coverage-plan/district"
+    data = {
+        row["address"]: row
+        for row in json.loads((inputs / "candidates.json").read_bytes())
+    }
+    photos = json.loads((inputs / "panoramas.json").read_bytes())
+    excluded = {key for r in reserved for key in r["candidate_ids"]}
+    chosen = {key for r in rows for key in r["candidate_ids"]}
+    weights = {}
+    for i, r in enumerate(rows):
+        (x, z), (u, v) = r["a"], r["b"]
+        width = math.hypot(u - x, v - z)
+        for key in set(data[r["address"]]["frontal_ids"]) - excluded - chosen:
+            p = photos[key]
+            e, n = MTM.transform(p["lon"], p["lat"])
+            dx = e - 295300 - (x + u) / 2
+            dz = 5045000 - n - (z + v) / 2
+            d = math.hypot(dx, dz)
+            cosine = (dx * (v - z) - dz * (u - x)) / (width * d)
+            leafless = datetime.fromtimestamp(p["captured_ms"] / 1000, UTC).month in (
+                11,
+                12,
+                1,
+                2,
+                3,
+                4,
+            )
+            quality = cosine**5 * min(1, d / 8, 18 / d) * (1 if leafless else 0.6)
+            weights.setdefault(key, {})[i] = quality
+    totals = [0.3] * len(rows)
+    for _ in range(min(len(chosen), len(weights))):
+        key = max(
+            weights,
+            key=lambda k: (sum(w / totals[i] for i, w in weights[k].items()), k),
+        )
+        chosen.add(key)
+        for i, w in weights.pop(key).items():
+            totals[i] += w
+    return [
+        {
+            **r,
+            "candidate_ids": sorted(
+                chosen.intersection(data[r["address"]]["candidate_ids"])
+            ),
+        }
+        for r in rows
+    ]
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--check", action="store_true")
+    group.add_argument("--dense", action="store_true")
     args = parser.parse_args()
     dest = ROOT / ("runs/blocks-check" if args.check else "runs/blocks")
-    dest.mkdir(exist_ok=True)
     rows = targets(check=args.check)
+    if args.dense:
+        rows = dense(rows, targets(check=True))
+        dest = ROOT / "runs/blocks-dense"
+    dest.mkdir(exist_ok=True)
     (dest / "targets.json").write_text(
         json.dumps(rows, ensure_ascii=False, indent=2) + "\n"
     )

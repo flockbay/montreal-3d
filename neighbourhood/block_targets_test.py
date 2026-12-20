@@ -23,3 +23,21 @@ class BatchTests(unittest.TestCase):
             & {k for r in base for k in r["candidate_ids"]}
         )
         self.assertGreater(sum(bool(r["candidate_ids"]) for r in rows), 170)
+
+    def test_second_pass_keeps_the_check_images_out(self):
+        sparse = blocks.targets()
+        reserved = blocks.targets(check=True)
+        more = blocks.dense(sparse, reserved)
+
+        def ids(rows):
+            return {k for r in rows for k in r["candidate_ids"]}
+
+        self.assertFalse(ids(more) & ids(reserved))
+        self.assertTrue(ids(sparse) < ids(more))
+        self.assertLessEqual(len(ids(more) - ids(sparse)), len(ids(sparse)))
+        self.assertTrue(
+            all(
+                set(a["candidate_ids"]) <= set(b["candidate_ids"])
+                for a, b in zip(sparse, more, strict=True)
+            )
+        )

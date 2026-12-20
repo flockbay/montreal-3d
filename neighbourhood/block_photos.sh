@@ -5,6 +5,14 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 lib="$root/runs/pano-full"
 work="$root/runs/blocks"
 if [[ "${1:-}" == "--check" ]]; then work="$work-check"; shift; fi
+if [[ "${1:-}" == "--dense" ]]; then
+    work="$work-dense"
+    mkdir -p "$work/images"
+    for image in "$root"/runs/blocks/images/*.{jpg,json}; do
+        [[ -f "$work/images/${image##*/}" ]] || ln "$image" "$work/images/"
+    done
+    shift
+fi
 export PATH="/opt/homebrew/opt/openjdk@21/bin:$PATH"
 export CLASSPATH=".:$lib/josm.jar:$lib/Mapillary.jar"
 cd "$work"
