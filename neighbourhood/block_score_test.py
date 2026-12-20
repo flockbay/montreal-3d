@@ -22,3 +22,19 @@ class TrialMetrics(unittest.TestCase):
         denser["details"][0]["test"] = ["unrelated"]
         with self.assertRaises(ValueError):
             block_score.compare(initial, denser, release)
+
+    def test_panel_measurements_use_the_actual_viewer_fallback(self):
+        folder = Path("runs/blocks")
+        sparse, panels, projected = [
+            json.loads((folder / name).read_bytes())
+            for name in (
+                "audit-sparse/feature-comparison.json",
+                "audit-panels/feature-comparison.json",
+                "panels.json",
+            )
+        ]
+        summary = block_score.by_street(sparse, panels, projected)
+        self.assertEqual(summary["all"]["paired"], 133)
+        self.assertEqual(summary["all"]["kept"]["wins"], 102)
+        self.assertEqual(summary["all"]["kept"]["losses"], 24)
+        self.assertEqual(summary["rue Berri"]["grid"], summary["rue Berri"]["kept"])
