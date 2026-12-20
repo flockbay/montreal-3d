@@ -277,6 +277,33 @@ def models():
     return result
 
 
+def approach(m, p):
+    """Identify a standalone kit flight between its platform and the final paving slab."""
+    if "porch" in p or m.get("flight") or m.get("shared"):
+        return None
+    start = None
+    for i, b in enumerate(m["boxes"]):
+        if start is None:
+            if (
+                abs(b[0] - p["u"]) < 0.001
+                and b[4] == 0.122
+                and abs(b[1] + 0.061 - p["y"] + p["h"] / 2) < 0.001
+            ):
+                start = i
+        elif b[6] == "#aaa89d" and abs(b[0] - p["u"]) < 0.001:
+            end = i + 1
+            while (
+                end < len(m["boxes"])
+                and m["boxes"][end][6] == "#aaa89d"
+                and abs(m["boxes"][end][0] - p["u"]) < 0.001
+            ):
+                end += 1
+            return start, end
+        elif abs(b[0] - p["u"]) > m["boxes"][start][3] / 2 + 0.01:
+            break
+    return None
+
+
 def slab(model, p):
     return next(
         (

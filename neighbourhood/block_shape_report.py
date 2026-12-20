@@ -138,33 +138,6 @@ def resize_deck(m, p, new, depth):
     m["boxes"][start:end] = boxes
 
 
-def approach(m, p):
-    """Identify a standalone kit flight between its platform and the final paving slab."""
-    if "porch" in p or m.get("flight") or m.get("shared"):
-        return None
-    start = None
-    for i, b in enumerate(m["boxes"]):
-        if start is None:
-            if (
-                abs(b[0] - p["u"]) < 0.001
-                and b[4] == 0.122
-                and abs(b[1] + 0.061 - p["y"] + p["h"] / 2) < 0.001
-            ):
-                start = i
-        elif b[6] == "#aaa89d" and abs(b[0] - p["u"]) < 0.001:
-            end = i + 1
-            while (
-                end < len(m["boxes"])
-                and m["boxes"][end][6] == "#aaa89d"
-                and abs(m["boxes"][end][0] - p["u"]) < 0.001
-            ):
-                end += 1
-            return start, end
-        elif abs(b[0] - p["u"]) > m["boxes"][start][3] / 2 + 0.01:
-            break
-    return None
-
-
 def reference(model, depths, width):
     base = deepcopy(model)
     for p in base["panels"]:
@@ -276,7 +249,7 @@ def search(job, model, depths, reg):
             if abs(guess[3] - old[3]) > 0.32:
                 continue
             if old[2] < 2.12:
-                run = approach(model, p)
+                run = planes.approach(model, p)
                 if run:
                     row["run"] = run
                 elif abs(sum(guess[:2] - old[:2])) > 0.16:
@@ -465,6 +438,9 @@ def run(pilot=False, reuse=False):
     houses.sort(
         key=lambda a: (not a["planes"]["pilot"], not a["planes"]["checked"], a["name"])
     )
+    from neighbourhood.block_entry_height import apply
+
+    apply(houses, jobs, dest / ("Montreal3D-Rises" + ("-Pilot" if pilot else "")))
     report.gallery(houses, dest / (name + ".html"))
     keys = ["width", "height", "centre from left", "centre above base", "depth"]
     with (dest / (name + ".csv")).open("w", encoding="utf-8-sig", newline="") as fp:

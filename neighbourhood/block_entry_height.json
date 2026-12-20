@@ -1,0 +1,18 @@
+{
+  "7359": {"angles":[0,2,3],"depth":1.32},
+  "7407": {"angles":[0,2,1],"depth":1.46},
+  "7416": {"angles":[0,1,2],"depth":0.98},
+  "7425": {"angles":[0,1,2],"depth":1.48,"count":5,"entry":4.95,"opening":1.29,"bounds":[0.31,0.78],"finish":"grey","iron":"#e1ded2","note":"Four exposed treads lead to the landing. The fence obscures the path."},
+  "7447": {"angles":[0,1,2],"depth":1.2},
+  "7469": {
+    "shared":true,"angles":[3,1,2],"opening":1.05,"bounds":[0.024,0.748],"finish":"concrete","iron":"#3c3934",
+    "rail":{
+      "869395278700198":[623,234,594,266],
+      "8799316703426410":[899,218,948,249],
+      "2951994478288243":[990,211,1071,242]
+    },
+    "note":"A single right-hand approach serves both doors. Shrubs hide the bottom. Count estimated from the sloping rail."
+  },
+  "7493": {"angles":[2,0,1],"depth":1.15,"count":1,"entry":1.79,"opening":1.08,"bounds":[0.105,0.427],"finish":"concrete","iron":"#eeeae2","note":"A shallow pad meets the white door. One rise is an estimate because the gate hides the edge."},
+  "7497": {"angles":[2,1,0],"depth":1.7}
+}

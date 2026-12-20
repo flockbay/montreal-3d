@@ -74,6 +74,16 @@ On 20 December 2026 the scan covered 414 parts at 53 addresses. For 199 proposal
 
 The gallery has 40 comparisons. Thirteen windows and two balconies at ten addresses passed. Another 109 parts remain provisional and 290 kept their previous geometry. Review exclusions in `block_shape_review.json` are tied to camera IDs and panel indices. Revisit them if the input layout changes. At 7469–7471, the balcony trial spans 5.32 m. Separate camera subsets put its right end at 5.65 and 5.95 m from the left edge of the wall. The model still contains extra upper windows. This fit cannot add, remove or reclassify openings.
 
+## Checking ground-floor height
+
+Run `sh neighbourhood/visual_review.sh --shape --reuse` after a street shape fit. It rebuilds the private Shape gallery and writes `Montreal3D-Rises.html` and its CSV in Downloads. The Rises gallery compares the same façade before and after adjusting the approach. The Shape gallery uses the same entrance correction in every mode. **Generic steps** means the kit estimated the number of rises from the door sill above the model origin. **Estimated entry** means the photo review supplied a separate stair count or a handrail estimate.
+
+A doorway's height in the wall coordinate system includes an unknown ground offset. Dividing that height by 17.5 cm can invent steps. The entrance pass keeps the sill in place and sets the ground at the foot of the stairs from the number of rises and an assumed height per rise. LiDAR supplies the difference between that ground and the sidewalk when enough points are available. At 7447 and 7497 the path slope is unknown and the preview assumes a flat path.
+
+Five counts come from `block_occlusion.json`. At 7425 I counted four treads before the landing. At 7493 I estimated one rise to the shallow pad. At 7469–7471 I marked both ends of the handrail slope in three panoramas. The marks in `block_entry_height.json` use a 100 px/m wall projection starting 3 m left of the wall and 3.9 m above the origin. The fitted run of 68 cm suggests two treads and a third rise to a shared landing. The preview assumes 15 cm per rise here and 17.5 cm elsewhere. Shrubs obscure the bottom. Neither the count nor the height is a survey measurement.
+
+Of 15 addresses with generic ground approaches, eight have reviewed replacements. Four of the remaining seven appear in the 40-address Shape gallery. The other three have no proposed façade changes. The ground slab at 7359 now belongs to the entrance, leaving 108 provisional façade changes. The public map and historical comparisons are unchanged.
+
 ## Historical benchmark
 
 The following results describe the retired local reviewer. Its model files were removed on 20 December 2026. The comparison below remains a record of the experiment.

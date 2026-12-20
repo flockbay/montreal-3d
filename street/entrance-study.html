@@ -645,6 +645,12 @@
               "Includes unconfirmed estimates",
             ][mode];
           }
+          if (house.entryNotes) {
+            $("#note").textContent = house.entryNotes[mode ? 1 : 0];
+            $("#label").textContent = mode ? "Photo estimate" : "Generic steps";
+          }
+          if (house.entryLabel)
+            $("#label").textContent += " · " + house.entryLabel;
           if (house.calibration) {
             $("#label").textContent = [
               "Previous model",
