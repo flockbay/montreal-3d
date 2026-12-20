@@ -433,11 +433,12 @@ export default function Viewer() {
                 orientations are estimates.
               </p>
               <p>
-                Drag to pan. Scroll, pinch or double-tap to zoom. Right-drag or
-                Shift-drag to tilt and rotate, or twist with two fingers. Tap
-                the compass to face north. Select a building for details. In
-                Walk, drag to look around and hold the arrows or use WASD to
-                move.
+                Drag to pan. Scroll, pinch or double-tap to zoom. Slide two
+                fingers up to tilt or down for a bird’s-eye view. Twist to
+                rotate. With a mouse, right-drag or Shift-drag to tilt and
+                rotate. Tap the compass to face north. Select a building for
+                details. In Walk, drag to look around and hold the arrows or use
+                WASD to move.
               </p>
               <p>
                 Zoom in on Drolet for the Frontage reconstruction. Choose Even

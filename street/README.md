@@ -22,7 +22,7 @@ The production project is peich/rue-drolet. Deploy only the contents of out/ and
 
 ## Villeray district
 
-The [district viewer](https://rue-drolet.vercel.app/villeray.html#overview) uses five generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets and the public catalogue. The last complete staging area on the mini is runs/district/navigation/publish. Keep all three when deploying. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
+The [district viewer](https://rue-drolet.vercel.app/villeray.html#overview) uses five generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets and the public catalogue. The last complete staging area on the mini is runs/district/tilt/publish. Keep all three when deploying. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
 
 
 The search accepts business names, for example [Huis Clos](https://rue-drolet.vercel.app/villeray.html?q=huis+clos). A link with `?shop=<key>` selects an exact survey record. Each storefront card distinguishes estimated designs from signs drawn with a photographic reference. The city survey describes past occupancy. The viewer does not confirm that a business is still open.
@@ -65,7 +65,7 @@ The viewer loads a registry of up to two rows before the first draw and keeps th
 
 Larger registries stream up to two nearby rows. Loading starts within 102 m of the modelled row and 34 m laterally from the street axis. Exit thresholds are 130 m and 48 m. Leaving releases the geometry. Test the transition on a second real block before scaling up.
 
-Drag to pan, pinch or scroll to zoom around a point, and twist or right-drag to rotate. The compass resets north. Run `node map-walk.cjs http://127.0.0.1:3169` and `node frontage-walk.cjs http://127.0.0.1:3169` with the Playwright environment above to exercise a served export.
+Drag to pan, pinch or scroll to zoom around a point, and twist or right-drag to rotate. Slide two fingers up to tilt toward the horizon or down to return to an overhead view. The compass resets north. Run `node map-walk.cjs http://127.0.0.1:3169` and `node frontage-walk.cjs http://127.0.0.1:3169` with the Playwright environment above to exercise a served export.
 
 ### Drolet entrance fit
 

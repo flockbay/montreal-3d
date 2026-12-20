@@ -85,10 +85,70 @@ async function run() {
     await pause();
     await page.getByRole("button", { name: "Whole neighbourhood" }).click();
     await pause();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await pause();
+    const overhead = page.getByRole("button", { name: "Tilt to 3D" });
+    const oblique = page.getByRole("button", { name: "View from above" });
+    if (await oblique.isVisible()) await oblique.click();
+    await overhead.waitFor();
+    const focus = await position(),
+      distance = await range();
+    const swipe = async (start, dy) => {
+      await send("touchStart", [
+        [107, start],
+        [257, start + 16],
+      ]);
+      // One finger may cross the movement threshold before the other.
+      await send("touchMove", [
+        [107, start + 9 * Math.sign(dy)],
+        [257, start + 16],
+      ]);
+      await page.waitForTimeout(80);
+      for (let i = 1; i <= 6; i++) {
+        const y = start + (i * dy) / 6;
+        await send("touchMove", [
+          [107 + i, y],
+          [257 - i, y + 16 + i],
+        ]);
+      }
+      await send("touchEnd", []);
+      await pause();
+    };
+    await swipe(480, -120);
+    assert.ok(await oblique.isVisible(), "two fingers up should tilt the map");
+    assert.deepEqual(
+      await position(),
+      focus,
+      "tilt should preserve the center and compass",
+    );
+    assert.equal(await range(), distance);
+    await swipe(350, 170);
+    assert.ok(
+      await overhead.isVisible(),
+      "two fingers down should return to overhead",
+    );
+    assert.deepEqual(await position(), focus);
+    assert.equal(await range(), distance);
+    await send("touchStart", [
+      [110, 400],
+      [270, 400],
+    ]);
+    await send("touchMove", [
+      [110, 353],
+      [270, 447],
+    ]);
+    await send("touchEnd", []);
+    await pause();
+    assert.notEqual(
+      (await position())[2],
+      focus[2],
+      "twist still rotates after tilting",
+    );
+    assert.ok(await overhead.isVisible());
     assert.equal(surveys.length, 2);
     assert.deepEqual(errors, []);
     console.log(
-      "Mouse and touch pan, pinch, wheel, double-click, rotation, north reset and resident rows passed",
+      "Mouse and touch pan, two-finger tilt, twist, pinch, wheel, double-click, rotation, north reset and resident rows passed",
     );
   } finally {
     await browser.close();

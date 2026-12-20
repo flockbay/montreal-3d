@@ -50,6 +50,20 @@ export function zoomScale(delta: number, mode: number) {
   );
 }
 
+type Pair = [Point, Point];
+
+function measure([a, b]: Pair) {
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1];
+  return {
+    midpoint: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as Point,
+    dx,
+    dy,
+    distance: Math.max(8, Math.hypot(dx, dy)),
+    angle: Math.atan2(dy, dx),
+  };
+}
+
 export function gestures(
   canvas: HTMLCanvasElement,
   camera: PerspectiveCamera,
@@ -68,11 +82,56 @@ export function gestures(
   let wheel = 0,
     anchor = center,
     frame = 0;
+  let pair: Pair | undefined, mode: "tilt" | "transform" | undefined;
+  let touchFrame = 0;
+  function resetPair() {
+    cancelAnimationFrame(touchFrame);
+    touchFrame = 0;
+    mode = undefined;
+    pair =
+      points.size === 2 ? (Array.from(points.values()) as Pair) : undefined;
+  }
+
+  // A browser reports each finger separately. Compare both positions once per frame.
+  function movePair() {
+    touchFrame = 0;
+    if (!pair || !enabled()) return;
+    const next = Array.from(points.values()) as Pair;
+    const a = measure(pair),
+      b = measure(next);
+    const dx = b.midpoint[0] - a.midpoint[0],
+      dy = b.midpoint[1] - a.midpoint[1];
+    if (!mode) {
+      // Wait for a clear shared motion or a change in finger separation.
+      const difference = Math.hypot(b.dx - a.dx, b.dy - a.dy);
+      if (Math.max(Math.hypot(dx, dy), difference / 2) < 7) return;
+      mode =
+        Math.abs(dy) > Math.max(Math.abs(dx), difference * 0.8)
+          ? "tilt"
+          : "transform";
+    }
+    if (mode === "tilt") {
+      transformMap(camera, target, center, center, 1, 0, -dy * 0.006);
+    } else {
+      transformMap(
+        camera,
+        target,
+        ndc(a.midpoint),
+        ndc(b.midpoint),
+        a.distance / b.distance,
+        b.angle - a.angle,
+        0,
+      );
+    }
+    pair = next;
+    update();
+  }
   function cancel() {
     cancelAnimationFrame(frame);
     frame = 0;
     wheel = 0;
     points.clear();
+    resetPair();
   }
   function step() {
     frame = 0;
@@ -107,6 +166,7 @@ export function gestures(
       if (!enabled()) return;
       if (points.size === 0) cancel();
       points.set(e.pointerId, [e.clientX, e.clientY]);
+      resetPair();
       canvas.setPointerCapture(e.pointerId);
     },
     options,
@@ -119,24 +179,8 @@ export function gestures(
       const p: Point = [e.clientX, e.clientY];
       points.set(e.pointerId, p);
       if (points.size === 2) {
-        const other = Array.from(points.entries()).find(
-          ([id]) => id !== e.pointerId,
-        )![1];
-        const midpoint = (a: Point) =>
-          ndc([(a[0] + other[0]) / 2, (a[1] + other[1]) / 2]);
-        const dist = (a: Point) =>
-          Math.max(8, Math.hypot(a[0] - other[0], a[1] - other[1]));
-        const angle = (a: Point) =>
-          Math.atan2(a[1] - other[1], a[0] - other[0]);
-        transformMap(
-          camera,
-          target,
-          midpoint(prev),
-          midpoint(p),
-          dist(prev) / dist(p),
-          angle(p) - angle(prev),
-          0,
-        );
+        if (!touchFrame) touchFrame = requestAnimationFrame(movePair);
+        return;
       } else if (points.size === 1) {
         if (e.buttons === 2 || e.shiftKey || e.ctrlKey)
           transformMap(
@@ -159,7 +203,19 @@ export function gestures(
     "pointercancel",
     "lostpointercapture",
   ] as const)
-    canvas.addEventListener(type, (e) => points.delete(e.pointerId), options);
+    canvas.addEventListener(
+      type,
+      (e) => {
+        if (!points.has(e.pointerId)) return;
+        if (touchFrame && type === "pointerup") {
+          cancelAnimationFrame(touchFrame);
+          movePair();
+        }
+        points.delete(e.pointerId);
+        resetPair();
+      },
+      options,
+    );
   signal.addEventListener("abort", cancel);
   return { cancel, zoom, doubleTap: (p: Point) => zoom(0.5, ndc(p)) };
 }
