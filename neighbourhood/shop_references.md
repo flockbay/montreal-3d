@@ -33,3 +33,22 @@ The [sign detail](https://images.squarespace-cdn.com/content/v1/66c4e492ad8b531a
 The [corner photo](https://commons.wikimedia.org/wiki/File:SAQ_en_temps_de_pand%C3%A9mie_01.jpg) and [side view](https://commons.wikimedia.org/wiki/File:SAQ_en_temps_de_pand%C3%A9mie_02.jpg) from 25 May 2020 show white **SAQ** serif capitals centred on burgundy rectangles on both street faces, plus a square projecting sign. The photographs show the sign style but do not resolve the civic-number discrepancy.
 
 Use these observations for original lettering and simple geometry. The model contains no photographs from these pages.
+
+## Verifying names on one sidewalk
+
+Run `python -m neighbourhood.field_route` with the district interpreter and cached commercial surveys. The private report in `runs/district/field/signs.json` lists 68 records where names differed. Of these, 28 share a word of at least four letters after common terms are removed. An overlap such as Ferlucci may reflect translation. A mismatch can come from a legal name, a second business at the address, a spelling error or a change of operator. Only direct evidence can resolve the sign.
+
+The script groups survey points by street and civic number parity. It ranks sequences up to 250 m by the number with no shared word, then by total count and shorter span. Distance sums straight segments between survey points. The actual walking distance depends on access and the sidewalk. The 15 non-overlapping suggestions cover 44 records. No names from this list enter the public model.
+
+The first check covers about 191 m on the even side of rue Saint-Hubert. Record what you see before comparing with either registry.
+
+| Street number | Range in Frontage |
+| --- | --- |
+| 7586 | 7582–7586 |
+| 7592 | 7592–7596 |
+| 7700 | 7700–7708 |
+| 7724 | 7722–7724 |
+
+In Frontage 2.3 build 6, choose **Video** and **Storefront sign**. Face the building straight on to look up the address. Check the exact street number. For shared ranges, type the number you saw. Step sideways before recording, then keep the sign centred as you walk by. Aim for one short clip at each storefront. If a sign is gone, record that separately and leave the old name out. Avoid filming through windows. Keep original clips private.
+
+For a second check, reserve 7150, 7184, 7240 and 7354 on the same street. Compare the visible text, position on the wall and mounting style with predictions made before reviewing those clips.
