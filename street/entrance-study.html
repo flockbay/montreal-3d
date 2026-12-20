@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Montréal 3D · Entrances on De Chateaubriand</title>
+    <title>Montréal 3D · Exterior staircases</title>
     <style>
       * {
         box-sizing: border-box;
@@ -100,6 +100,39 @@
         width: 89%;
         max-height: 76%;
         object-fit: contain;
+      }
+      #trace {
+        position: absolute;
+        pointer-events: none;
+      }
+      #source .controls {
+        display: flex;
+        gap: 6px;
+        position: absolute;
+        bottom: 14px;
+        right: 12px;
+      }
+      #source .controls .action {
+        position: static;
+      }
+      #source .controls .action[aria-pressed="true"] {
+        color: white;
+        background: #173f37;
+      }
+      #source.wide img,
+      #trace {
+        width: 100%;
+        height: 100%;
+        max-height: none;
+      }
+      #source.wide #credit {
+        left: 12px;
+      }
+      @media (max-width: 830px) {
+        #source .controls {
+          bottom: 7px;
+          right: 7px;
+        }
       }
       canvas {
         display: block;
@@ -257,7 +290,9 @@
     <main>
       <article id="source">
         <img alt="Rectified municipal photograph" />
-        <div class="label">City photo</div>
+        <svg id="trace" hidden></svg>
+        <div class="label" id="angle">City photo</div>
+        <div class="controls"></div>
         <a class="action" target="_blank" rel="noopener" id="credit"
           >Source ↗</a
         >
@@ -285,6 +320,7 @@
     </footer>
     <script type="module">
       import * as T from "three";
+      /*framing*/
       const data = ENTRANCE_ROWS;
       const $ = (s) => document.querySelector(s);
       const renderer = new T.WebGLRenderer({
@@ -314,7 +350,107 @@
       sun.shadow.normalBias = 0.009;
       sun.shadow.bias = -0.00013;
       scene.add(new T.HemisphereLight(0xf0f8ff, 0xfcebd6, 1.67), sun);
-      let index = 1,
+      const rails = !!data[0].photos;
+      let angleIndex = 0,
+        trace = false;
+      if (rails) {
+        $("#switch").innerHTML =
+          "<button>City 360°</button><button>Before</button><button>After</button>";
+        $("#source").classList.add("wide");
+        $(".controls").innerHTML =
+          '<button class="action" id="overlay">Trace</button><button class="action" id="other">Next photo</button>';
+        $("#other").onclick = () => {
+          angleIndex = (angleIndex + 1) % data[index].photos.length;
+          showPhoto(data[index]);
+        };
+        $("#overlay").onclick = () => {
+          trace = !trace;
+          showPhoto(data[index]);
+        };
+      }
+      function showPhoto(house) {
+        const photo = rails ? house.photos[angleIndex] : house;
+        $("img").src = photo.image;
+        $("#credit").href =
+          "https://www.mapillary.com/app/?pKey=" +
+          photo.camera +
+          "&focus=photo";
+        const svg = $("#trace");
+        svg.style.display = "none";
+        if (!rails) return;
+        $("#angle").textContent =
+          (angleIndex ? "Check photo" : "Fit photo") +
+          " · " +
+          (angleIndex + 1) +
+          " / " +
+          house.photos.length;
+        $("#other").disabled = house.photos.length < 2;
+        $("#overlay").hidden = !photo.outline.length || mode !== 2;
+        $("#overlay").setAttribute("aria-pressed", String(trace));
+        if (!trace || mode !== 2 || !photo.outline.length) return;
+        svg.style.display = "block";
+        svg.setAttribute(
+          "viewBox",
+          [0, 0, photo.width, photo.height].join(" "),
+        );
+        svg.replaceChildren();
+        const clip = document.createElementNS(svg.namespaceURI, "clipPath");
+        clip.id = "crop";
+        const rect = document.createElementNS(svg.namespaceURI, "rect");
+        rect.setAttribute("width", photo.width);
+        rect.setAttribute("height", photo.height);
+        clip.append(rect);
+        svg.append(clip);
+        for (const [i, points] of photo.outline.entries()) {
+          const line = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "polyline",
+          );
+          line.setAttribute("clip-path", "url(#crop)");
+          line.setAttribute("points", points.flat().join(" "));
+          line.setAttribute("stroke", i % 2 ? "#ffce62" : "#58ffdf");
+          line.setAttribute("stroke-width", "3");
+          line.setAttribute("fill", "none");
+          svg.append(line);
+        }
+      }
+      function assessment(house, m) {
+        const r = house.summary;
+        if (!m.flight)
+          return r.marked === "absent"
+            ? "No exterior stair in the reference."
+            : "Insufficient evidence for an upper stair.";
+        const kind = {
+          curve: "Curved",
+          landing: "Quarter landing",
+          straight: "Straight",
+        }[m.shape];
+        const checks = Object.values({ ...r.check, ...r.audit });
+        const wins = checks.filter((c) => c.delta > 0).length;
+        const reason =
+          r.status === "accepted"
+            ? "Kept from first fit"
+            : !r.marked
+              ? "Side unverified"
+              : wins <= checks.length / 2
+                ? "Weak fit"
+                : checks.every((c) => c.delta < 0.02)
+                  ? "Small margin"
+                  : "Estimated";
+        return (
+          kind +
+          " · " +
+          r.side +
+          " · " +
+          reason +
+          " · " +
+          wins +
+          "/" +
+          checks.length +
+          " views beat shifted rails"
+        );
+      }
+      let index = rails ? 0 : 1,
         mode = 2,
         model,
         zoom = 1,
@@ -340,26 +476,32 @@
         $("#address").textContent = name;
         $("#count").textContent =
           "Entrance study   ·   " + (index + 1) + " / " + data.length;
-        $("img").src = house.image;
-        $("#credit").href =
-          "https://www.mapillary.com/app/?pKey=" +
-          house.camera +
-          "&focus=photo";
-        $("#label").textContent = [
-          "Municipal layout",
-          "Local door and landing fit",
-          "Drolet reference dimensions",
-        ][mode];
+        showPhoto(house);
+        $("#label").textContent = rails
+          ? ["Municipal layout", "First stair fit", "Multi-view railing fit"][
+              mode
+            ]
+          : [
+              "Municipal layout",
+              "Local door and landing fit",
+              "Drolet reference dimensions",
+            ][mode];
         $("#note").textContent = [
           "Openings estimated from municipal panoramas.",
-          "Door heights and landings fitted to local photo edges.",
-          m.flight
-            ? "Estimated curved stair · " +
-              (m.flight.length - 1) +
-              " rises to a " +
-              m.flight[0][0][1].toFixed(2) +
-              " m landing."
-            : "No supported upper stair. The model keeps the local layout.",
+          rails
+            ? m.flight
+              ? "Previously accepted curved stair."
+              : "The first fit left this entrance without an upper stair."
+            : "Door heights and landings fitted to local photo edges.",
+          rails
+            ? assessment(house, m)
+            : m.flight
+              ? "Estimated curved stair · " +
+                (m.flight.length - 1) +
+                " rises to a " +
+                m.flight[0][0][1].toFixed(2) +
+                " m landing."
+              : "No supported upper stair. The model keeps the local layout.",
         ][mode];
         document
           .querySelectorAll("#switch button")
@@ -467,6 +609,43 @@
             const a = run[i - 1],
               b = run[i],
               top = b[0][1] + (a[0][1] - b[0][1]) * 0.52;
+            if (a[0][1] === b[0][1]) {
+              const p = a[0],
+                q = b[0],
+                corner = [q[0], top, p[2]];
+              block(
+                (p[0] + q[0]) / 2,
+                top - 0.055,
+                (p[2] + q[2]) / 2,
+                Math.abs(q[0] - p[0]),
+                0.11,
+                Math.abs(q[2] - p[2]),
+                "#58544d",
+              );
+              block(
+                corner[0],
+                (top - 0.1) / 2,
+                corner[2],
+                0.08,
+                top - 0.1,
+                0.08,
+                iron,
+              );
+              for (const end of [p, q]) {
+                for (const dy of [0.14, 0.98])
+                  rod(
+                    lift(end, dy),
+                    lift(corner, dy),
+                    dy > 0.5 ? 0.051 : 0.029,
+                    iron,
+                  );
+                for (let j = 0; j < 8; j++) {
+                  const foot = corner.map((v, k) => v + ((end[k] - v) * j) / 8);
+                  rod(foot, lift(foot, 0.98), j === 0 ? 0.05 : 0.024, iron);
+                }
+              }
+              continue;
+            }
             const pts = [a[0], a[1], b[1], b[0]];
             const contour = new T.Shape(
               pts.map(([x, , z]) => new T.Vector2(x, -z)),
@@ -538,14 +717,7 @@
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h, false);
-        const r =
-          (Math.max(
-            data[index].height + 1.4,
-            (data[index].width + 1.8) / camera.aspect,
-          ) *
-            1.9 +
-            1) /
-          zoom;
+        const r = fitDistance(data[index], camera.aspect, angle, tilt) / zoom;
         const center = data[index].height * 0.48;
         camera.position.set(
           r * Math.sin(angle) * Math.cos(tilt),
@@ -556,6 +728,7 @@
         renderer.render(scene, camera);
       }
       function go(d) {
+        angleIndex = 0;
         index = (index + d + data.length) % data.length;
         build();
       }

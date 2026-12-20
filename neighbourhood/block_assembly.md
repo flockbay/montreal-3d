@@ -44,3 +44,31 @@ npm --prefix street test
 ```
 
 In `runs/assemblies`, open `index.html` for the photo and three model variants. The fixed-dimension control appears only in `evaluation.json`. The `study-*` files record input hashes, fitted models, selection decisions and reference evidence. Keep crops and local outputs out of git.
+
+## Follow-up on the seven missed staircases
+
+Run `neighbourhood/stair_study.sh` after freezing the first entrance study. It runs the pilot, scans the full set, checks other camera positions, tests eight competing entrances separately and rebuilds the comparison. Open `runs/assemblies/rails/index.html`. The first seven addresses are the misses. Select **Before** and **After** at the same camera angle. **Trace** draws the predicted upper and lower edges over the photo. **Next photo** cycles through additional views.
+
+The wider crops include 3.5 m beyond each wall edge. Short diagonal segments vote for either slope after local contrast adjustment. We project the stringers and handrails separately, including changes of apparent slope around a bend. The search compares straight runs, curves and turns with a flat landing. It checks how well the slab, stair edges and door openings agree. A nearby upper door seen in multiple views takes priority over a proposed door at a window. A landing must cover adjacent supported doors. A small overlap can trim a window jamb by up to 20 cm including clearance.
+
+### Results on 20 December 2026
+
+We kept the four previously accepted stairs. The full run used the frozen screening decisions for 193 fronts. It fitted the 13 unresolved stair candidates again. Nine passed, including two whose sides remain unverified at 7379–7383 and 7465–7469 Saint-Denis. Both marked absences stayed empty. Of the nine additions, six use curves and three use flat intermediate landings. None of the straight runs won.
+
+| Original miss | Estimated shape and side | Views favouring the fit |
+| --- | --- | --- |
+| 7365–7369 De Chateaubriand | Curved left | 4/4 |
+| 7367–7371 Saint-Denis | Curved right | 2/2 |
+| 7373–7377 Saint-Denis | Left with landing | 1/2 |
+| 7407–7413 De Chateaubriand | Left with landing | 2/2 |
+| 7419–7423 Saint-Denis | Curved right | 0/1 |
+| 7436–7440 Saint-Denis | Curved right | 3/3 |
+| 7450–7458 Henri-Julien | Curved left | 1/2 |
+
+All seven sides match the earlier visual review. These were development cases. A win means a projected railing scored higher than the mean score of copies displaced 60 cm up and down. The 16 check views use camera IDs excluded from this fit within the same survey. Several differences are tiny. Exact heights, turns, step counts and lower entrances remain estimates. The trace can reveal a mismatch even on a winning view.
+
+### Competing openings
+
+We separately froze proposals on the eight buildings with several possible entrance locations and reviewed shuffled check photos before reading the predictions. The [review labels](block_railings_marks.json) cover seven readable directions and one uncertain direction. The fitter chose the left side at 7394–7396 De Chateaubriand, consistent with the photo. It deferred seven buildings, including two with no feasible proposal. These results stay in `competition.json` outside the 17-building viewer. The 167 fronts without a qualifying opening and one with insufficient space or views still need a different search.
+
+Next, estimate the landing independently from its edge and posts. Group adjacent upper doors served by that landing before selecting a stair. Test whether this resolves ties at 7353–7357 De Chateaubriand and 7403–7409 Saint-Denis. Save a different block for the next independent check.

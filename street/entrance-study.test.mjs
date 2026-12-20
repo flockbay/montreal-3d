@@ -85,3 +85,80 @@ test(
     assert.ok(!markup.includes("runs/blocks"));
   },
 );
+
+const rails = existsSync(
+  new URL("../runs/assemblies/rails/photos.json", import.meta.url),
+);
+test(
+  "whole-block stairs touch the slab, preserve the previous four and exclude marked absences",
+  { skip: !rails },
+  () => {
+    const rows = study(true);
+    assert.equal(rows.length, 193);
+    const added = rows.filter((r) => r.models[2].flight && !r.models[1].flight);
+    assert.ok(added.some((r) => r.models[2].shape === "landing"));
+    assert.ok(added.some((r) => r.models[2].shape === "curve"));
+    assert.equal(rows.filter((r) => r.models[1].flight).length, 4);
+    for (const { models, width } of rows) {
+      const m = models[2];
+      if (models[1].flight) assert.deepEqual(models[1].flight, m.flight);
+      if (!m.flight) continue;
+      assert.equal(m.joint, true);
+      assert.ok(
+        m.flight
+          .flat()
+          .every(([x, y, z]) => x >= 0 && x <= width && y >= 0 && z >= 0),
+      );
+      const deck = m.panels.find((p) => p.accessSide);
+      assert.ok(deck);
+      assert.ok(
+        m.panels.some(
+          (p) =>
+            p.kind === "door" &&
+            Math.abs(p.y - p.h / 2 - m.flight[0][0][1]) < 0.001 &&
+            Math.abs(deck.u - p.u) + p.w / 2 < deck.w / 2,
+        ),
+      );
+    }
+  },
+);
+test(
+  "rail study shows the photographed side, before and after, with a separate overlay",
+  { skip: !rails },
+  async () => {
+    const { page } = await import("./entrance-study.mjs");
+    const markup = page(study(true), true);
+    for (const name of ["Before", "After", "Next photo", "Trace"])
+      assert.ok(markup.includes(name), name);
+    assert.ok(!markup.includes("runs/blocks"));
+  },
+);
+
+test(
+  "default framing keeps stair feet inside the mobile viewport",
+  { skip: rails === false },
+  async () => {
+    const { fitDistance } = await import("./entrance-study.mjs");
+    for (const r of study(true)) {
+      const m = r.models[2];
+      if (!m.flight) continue;
+      for (const aspect of [0.86, 1.61]) {
+        const d = fitDistance(r, aspect, -0.29, 0.09);
+        for (const [x, y, z] of m.flight.at(-1)) {
+          const horizontal =
+            (x - r.width / 2) * Math.sin(-0.29) + (z - 0.75) * Math.cos(-0.29);
+          const front =
+            horizontal * Math.cos(0.09) +
+            (y - r.height * 0.48) * Math.sin(0.09);
+          const vertical =
+            (y - r.height * 0.48) * Math.cos(0.09) -
+            horizontal * Math.sin(0.09);
+          assert.ok(
+            Math.abs(vertical) <
+              0.97 * (d - front) * Math.tan((31 * Math.PI) / 360),
+          );
+        }
+      }
+    }
+  },
+);

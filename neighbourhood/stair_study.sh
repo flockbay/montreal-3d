@@ -1,0 +1,13 @@
+#!/bin/sh
+# Rebuild from a frozen municipal entrance study on the mini.
+set -eu
+cd "$(dirname "$0")/.."
+export PYTHONPATH="$PWD/runs/pano-full/tools/lib/python3.12/site-packages:$PWD/runs/entries/pysun:$PWD/runs/city-only/lib:$PWD/runs/layers/packages:$PWD"
+python=runs/align-dec19/env/bin/python
+"$python" -m neighbourhood.block_railings --pilot
+"$python" -m neighbourhood.block_railings
+"$python" -m neighbourhood.block_railings --review
+"$python" -m neighbourhood.block_railings --compete
+node street/entrance-study.mjs --rails
+"$python" -m unittest neighbourhood.block_railings_test
+node --test street/entrance-study.test.mjs

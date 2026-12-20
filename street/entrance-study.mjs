@@ -40,7 +40,8 @@ export function flightMesh(params) {
   });
 }
 
-function variant(layout, params, face, roof, shop) {
+function variant(layout, source, face, roof, shop) {
+  const { flight: params, steps, shape } = source;
   const width = Math.hypot(face.b[0] - face.a[0], face.b[1] - face.a[1]),
     height = roof.pitch?.eave ?? roof.h;
   const front = shop
@@ -49,7 +50,7 @@ function variant(layout, params, face, roof, shop) {
   const panels = layout.openings.filter(
     (p) => !shop || p.y - p.h / 2 >= front - 0.1,
   );
-  const flight = params ? flightMesh(params) : null;
+  const flight = steps ?? (params ? flightMesh(params) : null);
   let joint = false;
   if (params) {
     const [side, start, rise, , , , depth] = params;
@@ -100,13 +101,14 @@ function variant(layout, params, face, roof, shop) {
     panels,
     boxes,
     flight,
+    shape: shape ?? (flight ? "curve" : null),
     joint,
     door: layout.doorColor,
     iron: layout.ironColor,
   };
 }
 
-export function study() {
+export function study(rails = false) {
   const { buildings } = district("district"),
     shops = district("shops");
   attachFronts(shops, buildings);
@@ -118,11 +120,22 @@ export function study() {
   const captures = json("app/villeray/captures.json");
   const surveyed = new Set(captures.flatMap((c) => c.roofs));
   const hashes = json(work + "study-hashes.json");
-  const variants = ["trial", "threshold-restricted", "model"].map((key) => {
+  const keys = rails
+    ? ["trial", "model", "rails"]
+    : ["trial", "threshold-restricted", "model"];
+  if (rails) {
+    const studyHashes = json(work + "rails/hashes.json");
+    if (studyHashes.baseline !== hashes.model)
+      throw Error("Study baseline changed");
+    hashes.rails = studyHashes.model;
+  }
+  const variants = keys.map((key) => {
     const path =
-      key === "model"
-        ? work + "study-model.json"
-        : "../runs/blocks/" + key + ".json";
+      key === "rails"
+        ? work + "rails/model.json"
+        : key === "model"
+          ? work + "study-model.json"
+          : "../runs/blocks/" + key + ".json";
     const raw = readFileSync(file(path));
     if (createHash("sha256").update(raw).digest("hex") !== hashes[key])
       throw Error("Stale inputs " + key);
@@ -140,13 +153,7 @@ export function study() {
       const shop =
         edges.has(frontKey(face.a, face.b)) || face.use === "commercial";
       const models = variants.map(({ layout, input }) =>
-        variant(
-          layout.get(face),
-          input.get(face.address).flight,
-          face,
-          roof,
-          shop,
-        ),
+        variant(layout.get(face), input.get(face.address), face, roof, shop),
       );
       result.push({
         name: face.address,
@@ -164,7 +171,9 @@ if (
   process.argv[1] &&
   pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
-  const rows = study();
+  const rails = process.argv.includes("--rails");
+  const rows = study(rails);
+  const out = work + (rails ? "rails/" : "");
   const report = rows.map(({ name, width, height, models, shop }) => ({
     name,
     width,
@@ -172,17 +181,42 @@ if (
     shop,
     models: models.map(({ panels, joint }) => ({ panels, joint })),
   }));
-  writeFileSync(file(work + "rendered.json"), JSON.stringify(report));
+  writeFileSync(file(out + "rendered.json"), JSON.stringify(report));
   if (!process.argv.includes("--measure"))
-    writeFileSync(file(work + "index.html"), page(rows));
+    writeFileSync(file(out + "index.html"), page(rows, rails));
 }
 
-export function page(rows) {
-  const photos = json(work + "photos.json");
+export function fitDistance(house, aspect, angle, tilt) {
+  const { height: h, width: w, models } = house;
+  let distance = Math.max(h + 1.4, (w + 1.8) / aspect) * 1.9 + 1;
+  const slope = Math.tan((31 * Math.PI) / 360) * 0.9;
+  for (const [x, y, z] of models[2].flight?.flat() ?? []) {
+    const side = (x - w / 2) * Math.cos(angle) - (z - 0.75) * Math.sin(angle);
+    const front = (x - w / 2) * Math.sin(angle) + (z - 0.75) * Math.cos(angle);
+    for (const dy of [-0.14, 1.04]) {
+      const up = y + dy - h * 0.48;
+      const depth = front * Math.cos(tilt) + up * Math.sin(tilt);
+      const vertical = up * Math.cos(tilt) - front * Math.sin(tilt);
+      distance = Math.max(
+        distance,
+        depth + Math.max(Math.abs(side) / aspect, Math.abs(vertical)) / slope,
+      );
+    }
+  }
+  return distance;
+}
+
+export function page(rows, rails = false) {
+  const photos = json(work + (rails ? "rails/" : "") + "photos.json");
   const selected = rows
     .filter((r) => Object.hasOwn(photos, r.name))
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((r) => ({ ...r, ...photos[r.name] }));
+  if (rails) {
+    const priority = (r) =>
+      r.summary.status === "added" ? (r.summary.marked ? 0 : 1) : 2;
+    selected.sort((a, b) => priority(a) - priority(b));
+  }
   const core = readFileSync(
     file("node_modules/three/build/three.core.min.js"),
   ).toString("base64");
@@ -202,6 +236,7 @@ export function page(rows) {
         readFileSync(file("node_modules/three/LICENSE"), "utf8") +
         "\n-->",
     )
+    .replace("/*framing*/", fitDistance.toString())
     .replace("/*imports*/", JSON.stringify({ imports: bundled }))
     .replace(
       "ENTRANCE_ROWS",
