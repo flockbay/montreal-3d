@@ -1,6 +1,7 @@
 """Allocate panorama downloads by viewing angle, distance and season before decoding any images."""
 
 import argparse
+import heapq
 import json
 import math
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 from neighbourhood.block_targets import ROOT, weighted_views
 
 
-def allocate(rows):
+def allocate(rows, limit=None):
     photos = json.loads(
         (ROOT / "runs/coverage-plan/district/panoramas.json").read_bytes()
     )
@@ -18,15 +19,24 @@ def allocate(rows):
     order = []
 
     # A first viewpoint matters more than an extra angle on a neighbouring wall.
-    def gain(k):
+    def priority(k):
         return (
-            sum(totals[i] == 0 for i in values[k]),
-            sum(math.log1p(w / (totals[i] + 0.2)) for i, w in values[k].items()),
+            -sum(totals[i] == 0 for i in values[k]),
+            -sum(math.log1p(w / (totals[i] + 0.2)) for i, w in values[k].items()),
+            -int(k),
             k,
         )
 
-    while values:
-        key = max(values, key=gain)
+    # Scores only decrease. Refresh a stale upper bound when it reaches the front.
+    queue = [priority(k) for k in values]
+    heapq.heapify(queue)
+    while queue and (limit is None or len(order) < limit):
+        previous = heapq.heappop(queue)
+        key = previous[-1]
+        current = priority(key)
+        if current != previous:
+            heapq.heappush(queue, current)
+            continue
         for i, w in values.pop(key).items():
             totals[i] += max(w, 1e-6)
         order.append(key)
