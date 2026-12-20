@@ -1,0 +1,498 @@
+"""Compile an illustrated elevation into metric geometry in the municipal wall frame."""
+
+import itertools
+import json
+import math
+from pathlib import Path
+
+
+def plans():
+    return json.loads(Path(__file__).with_suffix(".json").read_text())
+
+
+def project(x, y, z, pose, shift):
+    a, b, d = pose
+    return (
+        x + shift[0] + (x - 200 - a * 100) * z / (d - z),
+        y + shift[1] + (y - 860 + b * 100) * z / (d - z),
+    )
+
+
+def fit_deck(corners):
+    from scipy.optimize import least_squares
+
+    def residual(p):
+        l, r, y, z = p
+        errors = []
+        for v in corners:
+            prediction = [
+                u for x in [l, r] for u in project(x, y, z, v["pose"], v["shift"])
+            ]
+            errors.extend(a - b for a, b in zip(prediction, v["pixels"], strict=True))
+        return errors
+
+    left, top, right, _ = corners[0]["pixels"]
+    return least_squares(
+        residual,
+        [left, right, top, 1],
+        bounds=([-1000, -1000, -1000, 0], [2000, 2000, 2000, 5]),
+    ).x
+
+
+def rectangle(p, width):
+    x = 200 + 50 * width - 100 * p["u"]
+    y = 860 - 100 * p["y"]
+    return x - 50 * p["w"], y - 50 * p["h"], x + 50 * p["w"], y + 50 * p["h"]
+
+
+def cells(plan):
+    l, t, r, b = plan["wall"]
+    holes = [o[1:] for o in plan["openings"]]
+    for a, h, c, s in holes:
+        if not (l <= a < c <= r and t <= h < s <= b):
+            raise ValueError((a, h, c, s))
+    xs = sorted({l, r} | {x for hole in holes for x in hole[::2]})
+    for x, u in itertools.pairwise(xs):
+        top = t
+        for y, v in sorted((y, v) for a, y, c, v in holes if a <= x and c >= u):
+            if y < top:
+                raise ValueError("Overlapping openings")
+            if y > top:
+                yield [
+                    (x - 200) / 100,
+                    (u - 200) / 100,
+                    (860 - y) / 100,
+                    (860 - top) / 100,
+                ]
+            top = v
+        if b > top:
+            yield [(x - 200) / 100, (u - 200) / 100, (860 - b) / 100, (860 - top) / 100]
+
+
+def flight(spec):
+    """Sample a stair centreline at equal horizontal intervals, from top to foot."""
+    import numpy as np
+    from scipy.interpolate import PchipInterpolator
+
+    count, span, route = spec
+    x, y, z = np.array(route, dtype=float).T
+    d = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(z)))]
+    if count < 2 or span <= 0 or y[-1] <= y[0] or min(np.diff(d)) <= 0:
+        raise ValueError("Invalid stair")
+    points = np.linspace(0, d[-1], count + 1)
+    xx = PchipInterpolator(d, x)(points)
+    zz = PchipInterpolator(d, z)(points)
+    angle = np.arctan2(np.gradient(zz), np.gradient(xx))
+    yy = np.linspace(y[0], y[-1], count + 1)
+    return [
+        [
+            [
+                (a - 200 + side * math.sin(theta) * span / 2) / 100,
+                (860 - b) / 100,
+                (c - side * math.cos(theta) * span / 2) / 100,
+            ]
+            for side in [-1, 1]
+        ]
+        for a, b, c, theta in zip(xx, yy, zz, angle, strict=True)
+    ]
+
+
+def construct(plan, width):
+    l, t, r, g = plan["wall"]
+    trim, stone, iron = (plan[k] for k in ("trim", "stone", "iron"))
+    boxes, rods, panels, treads = [], [], [], []
+
+    def box(x, y, z, w, h, d, color):
+        boxes.append(
+            [
+                width / 2 - (x - 200) / 100,
+                (860 - y) / 100,
+                z / 100,
+                w / 100,
+                h / 100,
+                d / 100,
+                color,
+            ]
+        )
+
+    def point(p):
+        return [(p[0] - 200) / 100, (860 - p[1]) / 100, p[2] / 100]
+
+    def rod(a, b, size=1.7, color=iron):
+        rods.append([point(a), point(b), size / 100, color])
+
+    def rail(a, b, height, color=iron, scroll=False):
+        n = max(1, round(math.dist(a, b) / 13))
+
+        def at(f, h):
+            x, y, z = [u + (v - u) * f for u, v in zip(a, b)]
+            return x, y - h, z
+
+        for h in [10, height]:
+            rod(at(0, h), at(1, h), 3.6 if h == height else 2, color)
+        for j in range(n + 1):
+            rod(
+                at(j / n, 0 if j in (0, n) else 10),
+                at(j / n, height),
+                3.6 if j in (0, n) else 1.25,
+                color,
+            )
+        if scroll:
+            for j in range(2, n - 1, 5):
+                for sign in [-1, 1]:
+                    last = at(j / n, height / 2)
+                    for k in range(1, 24):
+                        theta = k * 0.36
+                        radius = 19 - 0.72 * k
+                        pt = at(
+                            (j + sign * math.sin(theta) * radius / 13) / n,
+                            height / 2 + sign * (19 - radius * math.cos(theta)),
+                        )
+                        rod(last, pt, 1.25, color)
+                        last = pt
+
+    def opening(kind, a, b, c, d):
+        x, y, w, h = (a + c) / 2, (b + d) / 2, c - a, d - b
+        if kind not in (
+            "sash",
+            "pair",
+            "triple",
+            "wide",
+            "quad",
+            "picture",
+            "stair",
+            "slider",
+            "garage",
+            "twin",
+            "panel",
+            "glazed",
+            "solid",
+            "wood",
+            "double",
+            "dark",
+            "light",
+            "red",
+            "side",
+            "small",
+            "split",
+        ):
+            raise ValueError(kind)
+        door = kind in (
+            "twin",
+            "panel",
+            "glazed",
+            "solid",
+            "wood",
+            "double",
+            "dark",
+            "slider",
+            "light",
+            "red",
+            "side",
+            "small",
+            "split",
+        )
+        panels.append(
+            {
+                "kind": "garage" if kind == "garage" else "door" if door else "window",
+                "u": width / 2 - (x - 200) / 100,
+                "y": (860 - y) / 100,
+                "w": w / 100,
+                "h": h / 100,
+            }
+        )
+        if kind == "garage":
+            box(x, y, -12, w, h, 12, plan.get("garage", "#282426"))
+            for i in range(1, 6):
+                box(x, b + h * i / 6, -5, w, 3, 4, "#352f29")
+            return
+        frame = plan.get("door", trim) if door else trim
+        if kind in ("dark", "split"):
+            frame = "#292522"
+        if kind == "light":
+            frame = "#d9d4c2"
+        glass = plan.get("glass", "#505359")
+        box(x, y, -12, w, h, 6, "#252322")
+        box(x, y, -7, w - 2, h - 2, 5, frame)
+        if kind in ("slider", "stair", "side"):
+            cols = 2
+            for i in range(cols):
+                box(
+                    x + (i - 0.5) * (w - 6) / cols,
+                    y,
+                    -2,
+                    (w - 6) / cols - 5,
+                    h - 14,
+                    3,
+                    glass,
+                )
+            if kind == "stair":
+                for j in range(1, 6):
+                    box(x, b + j * h / 6, 0, w, 5, 4, frame)
+            if kind == "side":
+                box(x + w * 0.225, d - 40, 0, w * 0.45, 80, 6, frame)
+            return
+        if plan.get("lintel", True):
+            box(x, b - 15, 2, w + 41, 29, 10, stone)
+            if not plan.get("plainLintel"):
+                box(x, b - 33, 2, w * 0.49, 8, 11, stone)
+            box(x, b + 1, 2, w + 41, 3, 11, "#706354")
+        if plan.get("belt") and not door:
+            box(x, b - 8, 2, w + 21, 16, 12, stone)
+        if not door:
+            n = {"pair": 2, "triple": 3, "wide": 3, "quad": 4}.get(kind, 1)
+            for j in range(n):
+                col = x + (j - (n - 1) / 2) * (w - 10) / n
+                span = (w - 10) / n - 5
+                box(col, y, -4, span, h - 14, 2, glass)
+                box(col, b + h * 0.27, -2.7, span, h * 0.48 - 7, 1, "#626366")
+                for i in range(1, 10):
+                    box(
+                        col - span * 0.5 + i * span / 10,
+                        y,
+                        -2,
+                        1,
+                        h - 17,
+                        0.5,
+                        "#656363",
+                    )
+                if kind not in ("picture", "pair"):
+                    box(col, y, -1, span, 4, 4, trim)
+            if kind == "triple":
+                box(x, b + 38, 0, w, 6, 8, trim)
+            box(x, d + 5, 5, w + 23, 10, 21, stone)
+            box(x, d - 2, 0, w + 3, 4, 15, trim)
+            return
+        transom = kind in ("panel", "twin", "double") or h > 236
+        if transom:
+            box(x, b + 17, -4, w - 12, 23, 3, "#383638")
+        top = b + (39 if transom else 6)
+        wood = kind in ("wood", "dark")
+        leaf = plan.get("leaf", "#654133" if wood else frame)
+        if kind == "red":
+            leaf = "#84292c"
+        if kind == "light":
+            leaf = frame
+        if kind == "split":
+            box(x + w * 0.30, (top + d) / 2, 0, w * 0.32, d - top, 5, glass)
+            box(x - w * 0.16, (top + d) / 2, 0, w * 0.52, d - top - 15, 4, glass)
+            for i in range(1, 5):
+                box(x - w * 0.16, top + i * (d - top) / 5, 3, w * 0.56, 4, 4, frame)
+            return
+        box(x, (top + d) / 2, -3, w - 13, d - top, 3, leaf)
+        for j in [-1, 1]:
+            box(x + j * (w / 2 - 4), y, -1, 6, h - 3, 6, frame)
+        for j in [-1, 0, 1]:
+            for yy, hh in [(d - 59, 88), (top + 22, 23)]:
+                box(
+                    x + j * w * 0.225,
+                    yy,
+                    -1,
+                    w * 0.19,
+                    hh,
+                    2,
+                    "#897c69" if wood else "#b0a796",
+                )
+                box(x + j * w * 0.225, yy, 0, w * 0.19 - 4, hh - 6, 2, leaf)
+        if kind == "small":
+            box(x, top + 42, 1, w * 0.52, 38, 5, "#403e3c")
+        elif kind == "panel":
+            box(x, top + 68, 0, w * 0.28, 52, 4, "#241f20")
+        elif kind in ("twin", "double"):
+            for f in [-1, 1]:
+                box(x + f * w * 0.19, top + 55, 0, w * 0.20, 81, 4, "#424042")
+        elif kind == "red":
+            box(x, top + 35, 0, w * 0.68, 46, 4, "#655654")
+            if d > 550:
+                box(x, d - 70, 0, w * 0.68, 104, 4, "#625553")
+        elif kind != "solid":
+            box(x, top + 63, 0, w * 0.61, 101, 4, "#383b3b")
+        box(a + 13, d - 91, 3, 5, 19, 6, "#745835")
+        box(a + 13, d - 91, 7, 6, 6, 6, "#ad9461")
+        if d > 550:
+            box(c + 34 if a - 50 < l else a - 34, d - 131, 6, 30, 19, 12, "#443d37")
+
+    wall = list(cells(plan))
+    box((l + r) / 2, t - 3, -40, r - l + 5, 7, 96, plan.get("cap", "#b7b4a7"))
+    box((l + r) / 2, g - 18, 1, r - l, 36, 4, "#928373")
+    box((l + r) / 2, g + 4, 226, r - l, 8, 450, "#797452")
+    for x in plan.get("diamonds", []):
+        for j in range(-9, 10):
+            box(x, t + 46 + j * 2, 2, 38 - 4 * abs(j), 2, 7, stone)
+    if plan.get("cornice"):
+        for j in [9, 22, 62]:
+            box((l + r) / 2, t + j, 5, r - l, 8, 17, stone)
+        for x in range(l + 8, r - 5, 22):
+            box(x, t + 34, 5, 11, 18, 13, stone)
+    if plan.get("quoins"):
+        for y in range(t + 50, g, 52):
+            for x in [l + 16, r - 16]:
+                box(x, y, 2, 32, 13, 6, stone)
+    if plan.get("arch"):
+        for x in range(-140, 141, 5):
+            rise = 48 * (1 - (x / 141) ** 2)
+            box((l + r) / 2 + x, t - rise / 2, 0, 5, rise, 24, plan["brick"])
+            box((l + r) / 2 + x, t - rise, -1, 6, 10, 29, plan["cap"])
+    for o in plan["openings"]:
+        opening(*o)
+    for x, y, w, h, z, d, color in plan.get("details", []):
+        box(x, y, z, w, h, d, color)
+    for a, b, y, depth, style in plan.get("decks", []):
+        z = depth * 100
+        low = style == "low"
+        color = plan.get("fascia", trim) if not low else plan.get("base", "#aba292")
+        if style == "awning":
+            color = plan["awning"]
+        thick = 32 if style == "scroll" else 18
+        box((a + b) / 2, y + thick / 2, z / 2, b - a, thick, z, color)
+        box((a + b) / 2, y + 3, z, b - a + 10, 7, 10, color)
+        if style == "scroll":
+            for i in range(a, b, 21):
+                box(i, y + thick / 2, z, 2, thick, 4, trim)
+            box((a + b) / 2, y + thick, z, b - a + 4, 5, 7, trim)
+        if style in ("canopy", "awning", "roof"):
+            if style == "awning":
+                for j in range(a, b, 12):
+                    box(j, y + 12, z, 12, 24, 8, color if (j - a) % 24 else "#9f998b")
+            if style == "roof":
+                for j in range(14):
+                    box(
+                        (a + b) / 2,
+                        y - j * 6,
+                        z / 2 - j * 2,
+                        b - a - j * 6,
+                        7,
+                        z - j * 4,
+                        plan["cap"],
+                    )
+            if plan.get("pillars"):
+                for x in [a + 24, b - 24]:
+                    rod(
+                        (x, y, z - 12),
+                        (x, plan.get("pillarEnd", g), z - 12),
+                        plan["pillars"],
+                        plan.get("pillarColor", trim),
+                    )
+            continue
+        height = 64 if low else 87
+        access = plan.get("access") if style == "access" else None
+        for x in [a + 4, b - 4]:
+            if low and plan.get("railFree"):
+                continue
+            if access == "left" and x == a + 4:
+                continue
+            rail((x, y, 3), (x, y, z - 3), height)
+        if style == "pad":
+            continue
+        if not low:
+            guard = plan.get("guard", iron)
+            if isinstance(access, list):
+                for start, end in [(a + 4, access[0]), (access[1], b - 4)]:
+                    if end - start > 3:
+                        rail((start, y, z - 3), (end, y, z - 3), height, guard)
+            else:
+                rail(
+                    (a + 4, y, z - 3),
+                    (b - 4, y, z - 3),
+                    height,
+                    guard,
+                    style == "scroll",
+                )
+            if plan.get("posts", True):
+                for x in (
+                    [a + 4, (a + b) / 2, b - 4] if style == "scroll" else [a + 4, b - 4]
+                ):
+                    end = next(
+                        (v[2] for v in plan["decks"] if v[2] > y and v[0] <= x <= v[1]),
+                        g,
+                    )
+                    for f in [-1, 1]:
+                        rod((x + f * 8, y + thick, z - 7), (x + f * 8, end, z - 7), 3)
+                rod((b, y + thick, 8), (b, g, 8), 7, trim)
+            continue
+        x, w, n = plan["entry"]
+        if not a <= x - w / 2 < x + w / 2 <= b or g <= y or n < 1:
+            raise ValueError("Invalid approach")
+        for start, end in [(a + 4, x - w / 2), (x + w / 2, b - 4)]:
+            if plan.get("railFree"):
+                continue
+            segments = [(start, end)]
+            if "flight" in plan:
+                _, span, route = plan["flight"]
+                foot, level, depth = route[-1]
+                if level == y and abs(depth - z) < 1:
+                    segments = [
+                        (start, min(end, foot - span / 2)),
+                        (max(start, foot + span / 2), end),
+                    ]
+            for left, right in segments:
+                if right - left > 2:
+                    rail((left, y, z), (right, y, z), height)
+        if not plan.get("open"):
+            box((a + b) / 2, (g + y) / 2, z / 2 - 3, b - a - 5, g - y, z - 7, color)
+        if plan.get("ramp"):
+            head = y + 14
+            run = 478 - z
+            box(
+                x,
+                (head + g) / 2 + 5,
+                z + run / 2,
+                w,
+                10,
+                math.hypot(run, g - head),
+                color,
+            )
+            boxes[-1].append(-math.atan2(g - head, run))
+            for side in [x - w / 2, x + w / 2]:
+                if plan.get("open"):
+                    rod((side, y + 6, z), (side, g, z + 32 * (n - 1)), 8, iron)
+                rail((side, head, z), (side, g, 478), height, plan["handrail"])
+            continue
+        for i in range(1, n):
+            drop = (g - y) * i / n
+            treads.append(len(boxes))
+            if plan.get("open"):
+                box(x, y + drop + 3, z + 32 * (i - 0.5), w, 6, 32, "#645749")
+            else:
+                box(
+                    x,
+                    (y + drop + g) / 2,
+                    z + 32 * (i - 0.5),
+                    w,
+                    g - y - drop,
+                    32,
+                    color,
+                )
+            box(x, y + drop + 2, z + 32 * i, w + 4, 4, 6, "#c7bcaa")
+        if n > 1:
+            for side in [x - w / 2, x + w / 2]:
+                if plan.get("open"):
+                    rod((side, y + 6, z), (side, g, z + 32 * (n - 1)), 8, iron)
+                rail(
+                    (side, y, z),
+                    (side, g - (g - y) / n, z + 32 * (n - 1)),
+                    height,
+                    plan.get("handrail", trim),
+                )
+        box(
+            x,
+            g + 1,
+            (z + 32 * (n - 1) + 480) / 2,
+            w + 20,
+            3,
+            480 - z - 32 * (n - 1),
+            "#b3ac9c",
+        )
+    return {
+        "ashlar": plan.get("ashlar", False),
+        "flight": flight(plan["flight"]) if "flight" in plan else None,
+        "iron": iron,
+        "brick": plan["brick"],
+        "wallCells": wall,
+        "boxes": boxes,
+        "rods": rods,
+        "panels": panels,
+        "treads": treads,
+        "drawn": True,
+        "terrain": {"street": (860 - g) / 100},
+    }

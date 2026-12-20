@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Montréal 3D · Architectural study</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #f5f4ee;
+        color: #203731;
+        margin: 0 auto;
+        padding: 32px 3.6%;
+        max-width: 1850px;
+        font: 15px/1.46 system-ui;
+      }
+      header,
+      nav,
+      section,
+      footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header {
+        border-bottom: 1px solid #c4cdc4;
+        padding-bottom: 18px;
+      }
+      strong,
+      small,
+      label {
+        font-size: 12px;
+        font-weight: 640;
+        letter-spacing: 0.075em;
+        text-transform: uppercase;
+      }
+      small,
+      footer {
+        color: #516561;
+      }
+      h1 {
+        margin: 0;
+        font:
+          500 clamp(25px, 2.4vw, 44px)/1.15 Georgia,
+          serif;
+        letter-spacing: -0.025em;
+      }
+      nav {
+        margin: 25px 0 15px;
+      }
+      button,
+      select {
+        font: inherit;
+        background: transparent;
+        border: 1px solid #a9b6ad;
+        color: inherit;
+        border-radius: 6px;
+        padding: 9px 13px;
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        background: #e6e9e1;
+      }
+      button[aria-pressed="true"] {
+        color: white;
+        background: #214b40;
+        border-color: #214b40;
+      }
+      div {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 13px;
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+      }
+      canvas,
+      img {
+        display: block;
+        width: 100%;
+        border-radius: 5px;
+        background: #dee5e2;
+      }
+      .view {
+        position: relative;
+      }
+      .ghost {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0.48;
+      }
+      .ghost[hidden] {
+        display: none;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .alignment {
+        gap: 14px;
+      }
+      canvas {
+        cursor: grab;
+        touch-action: none;
+      }
+      figcaption {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 9px 0;
+        gap: 8px;
+        font-weight: 630;
+      }
+      figcaption span {
+        color: #526961;
+        font-size: 13px;
+        font-weight: 430;
+      }
+      section {
+        border-top: 1px solid #c4cdc4;
+        margin-top: 12px;
+        padding: 16px 0;
+        align-items: baseline;
+      }
+      p {
+        max-width: 75ch;
+        margin: 0;
+      }
+      footer {
+        font-size: 12px;
+        margin-top: 12px;
+      }
+      details {
+        font-size: 14px;
+        background: #e8ebe3;
+        border-radius: 6px;
+        padding: 10px 14px;
+        margin: 4px 0 18px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 550;
+      }
+      details p {
+        margin: 10px 0;
+      }
+      a {
+        color: inherit;
+      }
+      #tabs {
+        display: none;
+      }
+      @media (max-width: 880px) {
+        body {
+          padding: 18px 4%;
+        }
+        header {
+          padding-bottom: 12px;
+        }
+        nav {
+          margin: 16px 0 12px;
+        }
+        main {
+          display: block;
+        }
+        #tabs {
+          display: flex;
+          margin-bottom: 10px;
+        }
+        #tabs button {
+          flex: 1;
+        }
+        button,
+        select {
+          padding: 9px;
+          font-size: 14px;
+        }
+        figure:not(.active) {
+          display: none;
+        }
+        section {
+          margin-top: 8px;
+          padding: 12px 0;
+        }
+        label {
+          display: none;
+        }
+        .alignment {
+          width: 100%;
+          justify-content: space-between;
+        }
+        section p {
+          order: 2;
+        }
+        figcaption span {
+          font-size: 12px;
+        }
+      }
+    </style>
+    <script type="importmap">
+      /*imports*/
+    </script>
+  </head>
+  <body>
+    <header>
+      <strong>Montréal 3D &nbsp; / &nbsp; Façade study</strong>
+      <div>
+        <small id="count"></small
+        ><button id="prev" aria-label="Previous address">←</button
+        ><select id="jump" aria-label="Building"></select
+        ><button id="next" aria-label="Next address">→</button>
+      </div>
+    </header>
+    <nav>
+      <h1></h1>
+      <div>
+        <label for="angle">Camera</label
+        ><select id="angle" aria-label="Camera"></select
+        ><button id="reset">Reset view</button>
+      </div>
+    </nav>
+    <div id="tabs">
+      <button>Photo</button><button>Previous</button><button>Architect</button>
+    </div>
+    <main>
+      <figure>
+        <img alt="Rectified municipal photograph" />
+        <figcaption>Municipal photo<span id="source"></span></figcaption>
+      </figure>
+      <figure>
+        <div class="view">
+          <canvas></canvas><img class="ghost" alt="" hidden />
+        </div>
+        <figcaption>Previous model<span id="before"></span></figcaption>
+      </figure>
+      <figure class="active">
+        <div class="view">
+          <canvas></canvas><img class="ghost" alt="" hidden />
+        </div>
+        <figcaption>AI architect<span id="after"></span></figcaption>
+      </figure>
+    </main>
+    <section>
+      <p id="note"></p>
+      <div class="alignment">
+        <small id="mode"></small
+        ><button id="overlay" aria-pressed="false">Overlay photo</button>
+      </div>
+    </section>
+    <details>
+      <summary id="evidence"></summary>
+      <p>
+        We sample the two vertical edges of each door and window and look for
+        nearby vertical contrast in the check photo. Placement, shadows and
+        obstructions affect the result. An extra window can score well against a
+        railing. This measure cannot verify the number of openings.
+      </p>
+      <p id="audit"></p>
+      <p>
+        The previous model comes from the earlier joint fit study. Both use the
+        same camera and lighting. I drew each new front from municipal
+        photographs. Code built the 3D parts. Compare the order of the openings
+        and the run of the stairs first.
+      </p>
+    </details>
+    <footer>
+      <span
+        >Drag either model to orbit. Scroll to zoom. Choose a camera to return
+        to the photograph.</span
+      >
+      <span
+        >Ville de Montréal · Mapillary · Rectified crops ·
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/"
+          >CC BY-SA 4.0</a
+        ></span
+      >
+    </footer>
+    <script type="module">
+      import * as T from "three";
+      const data = ENTRANCE_ROWS;
+      const $ = (s) => document.querySelector(s),
+        all = (s) => [...document.querySelectorAll(s)];
+      const vec = (...a) => new T.Vector3(...a);
+      const renderer = new T.WebGLRenderer({
+        antialias: true,
+        preserveDrawingBuffer: true,
+      });
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = T.PCFShadowMap;
+      const camera = new T.PerspectiveCamera(34, 1, 0.1, 110);
+      function sceneFor(house, m) {
+        const { width: w, height: h } = house,
+          model = new T.Group(),
+          scene = new T.Scene();
+        scene.background = new T.Color(0xdbe4e4);
+        const sun = new T.DirectionalLight(0xffedd9, 1.78);
+        sun.position.set(-6, 13, 8);
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(1536, 1536);
+        Object.assign(sun.shadow.camera, {
+          left: -10,
+          right: 10,
+          top: 12,
+          bottom: -8,
+          near: 0.1,
+          far: 45,
+        });
+        sun.shadow.normalBias = 0.009;
+        sun.shadow.bias = -0.00013;
+        scene.add(model, new T.HemisphereLight(0xf0f8ff, 0xfcebd6, 1.85), sun);
+        /*geometry*/
+        return scene;
+      }
+      let house,
+        scenes = [],
+        yaw = 0,
+        pitch = 0,
+        zoom = 1,
+        orbit = false;
+      function overlay() {
+        const visible =
+          !orbit && $("#overlay").getAttribute("aria-pressed") === "true";
+        for (const img of all(".ghost")) img.hidden = !visible;
+        $("#overlay").disabled = orbit;
+      }
+      $("#overlay").onclick = (e) => {
+        const btn = e.currentTarget;
+        btn.setAttribute(
+          "aria-pressed",
+          String(btn.getAttribute("aria-pressed") !== "true"),
+        );
+        overlay();
+      };
+      function draw() {
+        overlay();
+        const v = house.views[$("#angle").selectedIndex],
+          [u, y, d] = v.pose,
+          [dx, dy] = v.shift;
+        const [x0, y0, w, h] = house.crop;
+        camera.aspect = w / h;
+        if (!orbit) {
+          camera.position.set(u - house.width / 2, y, d);
+          camera.rotation.set(0, 0, 0);
+          const k = camera.near / d / 100,
+            left = x0 - 200 - dx - u * 100,
+            top = 860 - y0 + dy - y * 100;
+          camera.projectionMatrix.makePerspective(
+            left * k,
+            (left + w) * k,
+            top * k,
+            (top - h) * k,
+            camera.near,
+            camera.far,
+          );
+          camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+        } else {
+          camera.updateProjectionMatrix();
+          const r = h / 55 / zoom,
+            cy = (860 - y0 - h / 2) / 100,
+            cx = (x0 + w / 2 - 200) / 100 - house.width / 2;
+          camera.position.set(
+            cx + r * Math.sin(yaw) * Math.cos(pitch),
+            cy + r * Math.sin(pitch),
+            r * Math.cos(yaw) * Math.cos(pitch) + 0.65,
+          );
+          camera.lookAt(cx, cy, 0.65);
+        }
+        $("#mode").textContent = orbit ? "Free orbit" : "Registered camera";
+        all("canvas").forEach((c, i) => {
+          renderer.render(scenes[i], camera);
+          c.getContext("2d").drawImage(
+            renderer.domElement,
+            0,
+            0,
+            c.width,
+            c.height,
+          );
+        });
+      }
+      function align() {
+        const v = house.views[$("#angle").selectedIndex];
+        for (const image of all("img")) image.src = v.photo;
+        $("#source").textContent = v.label;
+        orbit = false;
+        yaw = 0;
+        pitch = 0.06;
+        zoom = 1;
+        draw();
+      }
+      function stats(m) {
+        const count = (kind) => m.panels.filter((p) => p.kind === kind).length;
+        const noun = (k) => count(k) + " " + k + (count(k) === 1 ? "" : "s");
+        return noun("window") + " · " + noun("door");
+      }
+      function load(i) {
+        for (const s of scenes)
+          s.traverse((m) => {
+            m.geometry?.dispose();
+            m.material?.map?.dispose();
+            m.material?.dispose();
+            m.shadow?.dispose();
+          });
+        i = (i + data.length) % data.length;
+        $("#jump").selectedIndex = i;
+        house = data[i];
+        $("h1").textContent = house.name;
+        $("#count").textContent = i + 1 + " / " + data.length;
+        $("#note").textContent = house.note;
+        const percent = (n) => (100 * n).toFixed(1) + "%";
+        $("#evidence").textContent = house.score
+          ? "Check angle · Vertical edge agreement · " +
+            percent(house.score[0]) +
+            " previous / " +
+            percent(house.score[1]) +
+            " architect"
+          : "No registered check angle · About this study";
+        $("#audit").textContent = house.score
+          ? "The check photograph was registered earlier. It provides a second look at alignment. A blind test would need fresh photographs."
+          : "This address is excluded from the edge comparison.";
+
+        $("#angle").replaceChildren(
+          ...house.views.map((v) => new Option(v.label)),
+        );
+        $("#before").textContent = stats(house.models[0]);
+        $("#after").textContent = stats(house.models[1]);
+        const [, , w, h] = house.crop;
+        renderer.setSize(w, h, false);
+        for (const c of all("canvas")) {
+          c.width = w;
+          c.height = h;
+        }
+        scenes = house.models.map((m) => sceneFor(house, m));
+        align();
+      }
+      $("#jump").replaceChildren(
+        ...data.map((v) => new Option(v.name.split(" ")[0])),
+      );
+      $("#jump").onchange = (e) => load(e.target.selectedIndex);
+      $("#angle").onchange = $("#reset").onclick = align;
+      $("#prev").onclick = () => load($("#jump").selectedIndex - 1);
+      $("#next").onclick = () => load($("#jump").selectedIndex + 1);
+      onkeydown = (e) => {
+        if (e.target.tagName === "SELECT") return;
+        if (e.key === "ArrowRight") $("#next").click();
+        if (e.key === "ArrowLeft") $("#prev").click();
+      };
+      all("#tabs button").forEach(
+        (btn, i) =>
+          (btn.onclick = () => {
+            all("figure").forEach((f, j) =>
+              f.classList.toggle("active", i === j),
+            );
+            all("#tabs button").forEach((b, j) =>
+              b.setAttribute("aria-pressed", String(i === j)),
+            );
+          }),
+      );
+      all("#tabs button")[2].click();
+      for (const c of all("canvas")) {
+        let drag;
+        c.onpointerdown = (e) => {
+          c.setPointerCapture(e.pointerId);
+          drag = [e.clientX, e.clientY, yaw, pitch];
+        };
+        c.onlostpointercapture = () => (drag = null);
+        c.onpointermove = (e) => {
+          if (!drag) return;
+          orbit = true;
+          yaw = Math.max(
+            -1.2,
+            Math.min(1.2, drag[2] + (drag[0] - e.clientX) * 0.009),
+          );
+          pitch = Math.max(
+            -0.18,
+            Math.min(0.9, drag[3] + (e.clientY - drag[1]) * 0.008),
+          );
+          draw();
+        };
+        c.onwheel = (e) => {
+          e.preventDefault();
+          orbit = true;
+          zoom = Math.max(
+            0.65,
+            Math.min(3, zoom * Math.exp(-e.deltaY * 0.001)),
+          );
+          draw();
+        };
+      }
+      load(0);
+    </script>
+  </body>
+</html>

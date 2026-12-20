@@ -369,3 +369,16 @@ test(
     );
   },
 );
+
+test("architect study embeds both models and the shared offline renderer", async () => {
+  const { bundle } = await import("./entrance-study.mjs");
+  const markup = bundle(
+    [{ name: "7469", models: [{}, {}] }],
+    "architect-study.html",
+  );
+  assert.ok(markup.includes("makePerspective"));
+  assert.ok(markup.includes('id="overlay"'));
+  assert.ok(markup.includes("new T.InstancedMesh"));
+  assert.ok(markup.includes("three.js authors"));
+  assert.ok(!markup.includes("ENTRANCE_ROWS"));
+});

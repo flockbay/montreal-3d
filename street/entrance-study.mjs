@@ -383,7 +383,7 @@ export function page(rows, rails = false, landings = false, windows = false) {
   return bundle(selected);
 }
 
-export function bundle(selected) {
+export function bundle(selected, template = "entrance-study.html") {
   const core = readFileSync(
     file("node_modules/three/build/three.core.min.js"),
   ).toString("base64");
@@ -396,7 +396,8 @@ export function bundle(selected) {
       "data:text/javascript;base64," + Buffer.from(module).toString("base64"),
     threecore: "data:text/javascript;base64," + core,
   };
-  return readFileSync(file("entrance-study.html"), "utf8")
+  return readFileSync(file(template), "utf8")
+    .replace("/*geometry*/", readFileSync(file("study-geometry.js"), "utf8"))
     .replace(
       "<head>",
       "<head>\n<!--\n" +

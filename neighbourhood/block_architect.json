@@ -1,0 +1,457 @@
+{
+  "7469": {
+    "views": [0, 3, 1],
+    "wall": [158, 30, 981, 802],
+    "brick": "#5e3c32",
+    "trim": "#e7ddc7",
+    "stone": "#9f917b",
+    "iron": "#282321",
+    "diamonds": [333, 811],
+    "openings": [
+      ["twin", 205, 178, 297, 448],
+      ["sash", 382, 181, 485, 354],
+      ["sash", 760, 182, 863, 357],
+      ["panel", 205, 505, 297, 755],
+      ["sash", 382, 510, 485, 687],
+      ["panel", 570, 505, 662, 755],
+      ["sash", 760, 513, 863, 689]
+    ],
+    "decks": [
+      [185, 743, 448, 2.02, "scroll"],
+      [183, 743, 755, 1.87, "low"]
+    ],
+    "entry": [618, 102, 3],
+    "note": "Two matching panel doors share a low landing. The balcony projects about 2 m in the photo frame. Shrubs hide the last step, so three rises remain an estimate.",
+    "corners": [
+      {
+        "pose": [7.545715758694849, 2.4, 16.595791646659862],
+        "shift": [0.0, 0.0],
+        "pixels": [78, 422, 717, 430]
+      },
+      {
+        "pose": [-5.009481738815172, 2.4, 17.046278001388984],
+        "shift": [60.24838521765565, -8.988714361641907],
+        "pixels": [311, 411, 943, 419]
+      },
+      {
+        "pose": [10.524350250382858, 2.4, 16.431763417223106],
+        "shift": [-14.552117667997942, 2.3344476618827286],
+        "pixels": [19, 424, 656, 429]
+      }
+    ],
+    "details": [
+      [817, 744, 82, 18, 4, 12, "#aca595"],
+      [449, 426, 32, 43, 169, 28, "#64818b"],
+      [604, 436, 35, 21, 179, 27, "#aaa79a"],
+      [692, 436, 31, 19, 167, 29, "#988879"]
+    ]
+  },
+  "7397": {
+    "views": [0, 1, 3],
+    "wall": [175, 40, 952, 815],
+    "crop": [-80, -40, 1235, 990],
+    "brick": "#ac8659",
+    "trim": "#2d2925",
+    "stone": "#926943",
+    "iron": "#363432",
+    "lintel": false,
+    "posts": true,
+    "openings": [
+      ["pair", 318, 182, 405, 372],
+      ["split", 475, 182, 622, 428],
+      ["pair", 745, 182, 838, 372],
+      ["pair", 318, 505, 405, 692],
+      ["split", 500, 505, 648, 765],
+      ["pair", 715, 505, 820, 692]
+    ],
+    "decks": [
+      [398, 708, 160, 1.7, "awning"],
+      [395, 698, 428, 1.58, "access"],
+      [380, 680, 765, 1.25, "low"]
+    ],
+    "note": "The reverse angle reveals the striped awning and the pale balcony rail behind the tree. The dark glazed entrance appears to have a sidelight. The stair turn is approximate.",
+    "access": "left",
+    "guard": "#dedbca",
+    "cornice": true,
+    "cap": "#423831",
+    "fascia": "#ada08a",
+    "entry": [570, 140, 3],
+    "flight": [
+      17,
+      115,
+      [
+        [395, 428, 85],
+        [309, 522, 85],
+        [267, 615, 155],
+        [278, 815, 324]
+      ]
+    ],
+    "awning": "#e9e0ca",
+    "pillars": 4
+  },
+  "7400": {
+    "views": [0, 1, 3],
+    "wall": [195, -108, 925, 885],
+    "crop": [5, -188, 1150, 1138],
+    "brick": "#b6b5ad",
+    "trim": "#2b2828",
+    "stone": "#706660",
+    "iron": "#231d1e",
+    "lintel": false,
+    "posts": false,
+    "openings": [
+      ["pair", 305, -25, 478, 80],
+      ["slider", 630, -25, 795, 138],
+      ["pair", 305, 228, 478, 338],
+      ["slider", 630, 228, 795, 413],
+      ["pair", 305, 485, 478, 598],
+      ["wide", 625, 488, 735, 660],
+      ["side", 760, 488, 890, 692],
+      ["garage", 255, 722, 498, 885],
+      ["solid", 515, 722, 588, 885]
+    ],
+    "decks": [
+      [230, 900, -68, 1.03, "canopy"],
+      [605, 898, 138, 1.29, "plain"],
+      [605, 898, 413, 1.29, "plain"],
+      [602, 912, 692, 1.03, "low"],
+      [225, 590, 705, 0.72, "canopy"]
+    ],
+    "note": "Three floors over a garage. Wide black frames sit on the left. The two right balconies have sliding doors. The shrub hides part of the entry rail. The driveway slope is omitted.",
+    "door": "#e7e2d8",
+    "cap": "#413838",
+    "fascia": "#6c6560",
+    "handrail": "#19171a",
+    "details": [[405, 681, 360, 51, 35, 67, "#302b29"]],
+    "entry": [808, 202, 8]
+  },
+  "7406": {
+    "views": [0, 2, 3],
+    "wall": [188, 110, 918, 842],
+    "crop": [5, 30, 1150, 920],
+    "brick": "#654033",
+    "trim": "#bbb3a3",
+    "stone": "#846856",
+    "iron": "#231f20",
+    "lintel": false,
+    "posts": false,
+    "openings": [
+      ["sash", 312, 315, 400, 468],
+      ["dark", 515, 315, 600, 525],
+      ["sash", 715, 315, 805, 468],
+      ["sash", 312, 595, 400, 755],
+      ["dark", 515, 595, 600, 805],
+      ["sash", 715, 595, 805, 755]
+    ],
+    "decks": [
+      [408, 660, 192, 1.46, "canopy"],
+      [408, 655, 525, 1.44, "plain"],
+      [410, 655, 805, 1.45, "low"]
+    ],
+    "note": "The other angle exposes the two windows behind the tree. A narrow canopy shelters the central balcony. The bins hide most of the low threshold.",
+    "cap": "#393531",
+    "pillars": 6,
+    "leaf": "#19191b",
+    "details": [[550, 148, 684, 62, 15, 36, "#373334"]],
+    "entry": [532, 120, 2],
+    "pillarColor": "#211e1b",
+    "handrail": "#262322"
+  },
+  "7407": {
+    "views": [0, 2, 3],
+    "wall": [210, -18, 988, 820],
+    "crop": [5, -133, 1150, 1083],
+    "brick": "#583d33",
+    "trim": "#e3ddd0",
+    "stone": "#a29681",
+    "iron": "#282522",
+    "lintel": false,
+    "posts": false,
+    "openings": [
+      ["triple", 275, 142, 428, 315],
+      ["red", 552, 162, 645, 365],
+      ["triple", 762, 142, 918, 315],
+      ["triple", 308, 465, 440, 635],
+      ["red", 552, 485, 645, 702],
+      ["triple", 762, 465, 918, 635],
+      ["pair", 308, 738, 395, 790],
+      ["pair", 810, 738, 898, 790]
+    ],
+    "decks": [
+      [410, 782, 32, 1.7, "roof"],
+      [435, 750, 365, 1.52, "access"],
+      [435, 750, 702, 1.46, "low"]
+    ],
+    "note": "Red doors line up behind two pale columns. The dark staircase turns out to the left, separate from the short front steps. Small foundation windows are included.",
+    "access": "left",
+    "pillars": 24,
+    "cap": "#664d43",
+    "open": true,
+    "fascia": "#ede4d4",
+    "entry": [598, 170, 4],
+    "flight": [
+      17,
+      115,
+      [
+        [435, 365, 90],
+        [318, 472, 90],
+        [290, 548, 141],
+        [292, 820, 355]
+      ]
+    ],
+    "handrail": "#4b4640"
+  },
+  "7415": {
+    "views": [0, 1, 3],
+    "wall": [208, -18, 978, 805],
+    "crop": [5, -98, 1150, 1048],
+    "brick": "#9b8a78",
+    "trim": "#82735d",
+    "stone": "#84725f",
+    "iron": "#bbb09a",
+    "lintel": false,
+    "posts": true,
+    "openings": [
+      ["sash", 375, 185, 460, 358],
+      ["glazed", 575, 182, 665, 410],
+      ["sash", 750, 185, 832, 358],
+      ["sash", 375, 498, 460, 665],
+      ["dark", 575, 498, 665, 748],
+      ["sash", 750, 498, 832, 665]
+    ],
+    "decks": [
+      [568, 872, 410, 1.56, "access"],
+      [568, 872, 748, 1.34, "low"]
+    ],
+    "note": "A stone front with a pale stair climbing across the left window. The car masks the lower approach, shown with a short flight near the left end. The stone courses and the upper landing depth are approximate.",
+    "access": "left",
+    "cornice": true,
+    "fascia": "#bfb297",
+    "handrail": "#bfb297",
+    "details": [[590, -40, 305, 40, 12, 27, "#704837"]],
+    "entry": [628, 115, 3],
+    "flight": [
+      18,
+      115,
+      [
+        [568, 410, 90],
+        [315, 668, 90],
+        [268, 722, 122],
+        [268, 805, 204]
+      ]
+    ],
+    "ashlar": true,
+    "leaf": "#3a3029",
+    "cap": "#484137"
+  },
+  "7425": {
+    "views": [0, 1, 2],
+    "wall": [230, -385, 1040, 815],
+    "crop": [5, -465, 1150, 1415],
+    "brick": "#bf977f",
+    "trim": "#ece5d6",
+    "stone": "#c6bba2",
+    "iron": "#dfdfd2",
+    "lintel": false,
+    "posts": true,
+    "openings": [
+      ["sash", 368, -222, 478, -28],
+      ["light", 590, -222, 688, -12],
+      ["sash", 798, -222, 908, -28],
+      ["small", 262, 112, 365, 355],
+      ["sash", 400, 112, 510, 298],
+      ["small", 590, 112, 688, 355],
+      ["sash", 798, 112, 908, 298],
+      ["sash", 368, 448, 478, 625],
+      ["panel", 572, 448, 710, 705],
+      ["sash", 798, 448, 908, 625]
+    ],
+    "decks": [
+      [522, 852, -12, 1.17, "plain"],
+      [258, 418, 355, 1.25, "access"],
+      [418, 852, 355, 1.35, "plain"],
+      [520, 858, 705, 1.19, "low"]
+    ],
+    "note": "The long white stair serves a separate door on the left. The other three landings stack toward the right. A cedar hides the lower right window in the main view. No registered check camera was available.",
+    "access": [258, 378],
+    "open": true,
+    "fascia": "#71888a",
+    "entry": [715, 130, 5],
+    "flight": [
+      18,
+      110,
+      [
+        [318, 355, 125],
+        [318, 550, 249],
+        [318, 815, 466]
+      ]
+    ]
+  },
+  "7443": {
+    "views": [0, 1, 2],
+    "wall": [175, -62, 988, 815],
+    "crop": [5, -142, 1150, 1092],
+    "brick": "#9d754d",
+    "trim": "#d5cbbc",
+    "stone": "#b9a78b",
+    "iron": "#302722",
+    "lintel": true,
+    "posts": false,
+    "openings": [
+      ["sash", 310, 148, 400, 345],
+      ["twin", 522, 148, 618, 392],
+      ["sash", 745, 148, 848, 345],
+      ["sash", 310, 492, 400, 690],
+      ["twin", 522, 492, 618, 752],
+      ["sash", 745, 492, 848, 690]
+    ],
+    "decks": [
+      [448, 682, 130, 1.54, "canopy"],
+      [452, 678, 392, 1.47, "access"],
+      [512, 628, 752, 0.58, "low"]
+    ],
+    "note": "Two narrow glazed doors sit one above the other. The pale balcony sits over the entrance without a full-width ground porch. The tree hides the foot of the black stair.",
+    "access": "left",
+    "guard": "#d9d5c5",
+    "pillars": 4,
+    "cap": "#675d4d",
+    "entry": [570, 112, 3],
+    "flight": [
+      17,
+      108,
+      [
+        [452, 392, 82],
+        [295, 550, 82],
+        [265, 610, 130],
+        [274, 815, 286]
+      ]
+    ],
+    "pillarEnd": 392,
+    "railFree": true,
+    "plainLintel": true
+  },
+  "7465": {
+    "views": [0, 1, 3],
+    "wall": [232, 72, 922, 830],
+    "crop": [5, -40, 1150, 990],
+    "brick": "#774134",
+    "trim": "#2a2422",
+    "stone": "#a49079",
+    "iron": "#292323",
+    "lintel": false,
+    "posts": false,
+    "openings": [
+      ["pair", 285, 162, 410, 322],
+      ["dark", 472, 172, 550, 350],
+      ["dark", 595, 172, 672, 350],
+      ["pair", 738, 162, 858, 322],
+      ["pair", 285, 432, 410, 585],
+      ["picture", 472, 432, 550, 578],
+      ["dark", 595, 432, 672, 628],
+      ["pair", 738, 432, 858, 585],
+      ["pair", 285, 695, 410, 788],
+      ["picture", 472, 695, 550, 815],
+      ["pair", 738, 695, 858, 788]
+    ],
+    "decks": [
+      [445, 716, 350, 1.38, "access"],
+      [445, 716, 628, 1.35, "low"]
+    ],
+    "note": "The two upper doors have equal widths. The iron stair curves between two landings above the right-hand flight. The car obscures the basement centre, shown here as glazing.",
+    "access": [600, 716],
+    "arch": true,
+    "cap": "#30292a",
+    "open": true,
+    "handrail": "#262222",
+    "fascia": "#2b2425",
+    "leaf": "#292320",
+    "entry": [655, 115, 9],
+    "flight": [
+      15,
+      105,
+      [
+        [658, 350, 138],
+        [655, 408, 203],
+        [617, 454, 234],
+        [556, 513, 231],
+        [509, 568, 192],
+        [504, 628, 135]
+      ]
+    ],
+    "glass": "#737173",
+    "belt": true
+  },
+  "7481": {
+    "views": [0, 2, 3],
+    "wall": [192, -212, 972, 902],
+    "crop": [5, -292, 1150, 1242],
+    "brick": "#bfa57c",
+    "trim": "#716356",
+    "stone": "#877864",
+    "iron": "#705034",
+    "lintel": false,
+    "posts": false,
+    "openings": [
+      ["pair", 272, -120, 420, -8],
+      ["stair", 488, -120, 635, 430],
+      ["pair", 680, -120, 798, 0],
+      ["wood", 802, -120, 888, 65],
+      ["pair", 272, 158, 420, 270],
+      ["pair", 680, 158, 798, 275],
+      ["wood", 802, 158, 888, 352],
+      ["pair", 272, 432, 420, 545],
+      ["pair", 680, 432, 798, 550],
+      ["wood", 802, 432, 888, 642],
+      ["side", 480, 550, 638, 778],
+      ["pair", 208, 698, 445, 825],
+      ["garage", 675, 698, 892, 902]
+    ],
+    "decks": [
+      [662, 900, 65, 1.13, "plain"],
+      [662, 900, 352, 1.13, "plain"],
+      [662, 900, 642, 1.13, "plain"],
+      [470, 652, 510, 0.62, "canopy"],
+      [480, 638, 778, 0.76, "low"]
+    ],
+    "note": "Three balconies flank a tall glazed stairwell. Its panes count as one opening. The sloped walk appears to end at a single threshold. The grade is approximate.",
+    "garage": "#743f2e",
+    "door": "#713b2b",
+    "cap": "#88654a",
+    "fascia": "#8c765a",
+    "entry": [558, 152, 1],
+    "glass": "#5c5f5c",
+    "handrail": "#443831",
+    "ramp": true,
+    "railFree": true
+  },
+  "7493": {
+    "views": [0, 1, 2],
+    "wall": [205, 95, 1022, 795],
+    "crop": [5, 15, 1150, 935],
+    "brick": "#633d31",
+    "trim": "#e4dfd3",
+    "stone": "#a29681",
+    "iron": "#dedacf",
+    "lintel": true,
+    "posts": false,
+    "openings": [
+      ["sash", 318, 240, 418, 398],
+      ["light", 558, 240, 652, 462],
+      ["sash", 822, 240, 920, 398],
+      ["small", 312, 538, 408, 765],
+      ["sash", 590, 538, 688, 702],
+      ["sash", 822, 538, 920, 702]
+    ],
+    "decks": [
+      [458, 825, 462, 1.16, "plain"],
+      [302, 442, 765, 0.86, "low"]
+    ],
+    "note": "The entrance sits at the far left. The middle opening downstairs is a window. The balcony above it has no visible exterior stair. One rise is an estimate behind the gate.",
+    "quoins": true,
+    "cap": "#464542",
+    "fascia": "#958577",
+    "entry": [370, 120, 1],
+    "railFree": true,
+    "plainLintel": true
+  }
+}
