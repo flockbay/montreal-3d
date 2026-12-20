@@ -58,7 +58,7 @@ export function select(nodes, id, even, samples) {
   }
   return picked;
 }
-function parse(buf) {
+export function parse(buf) {
   const n = buf.readUInt32LE(12);
   return [JSON.parse(buf.subarray(20, n + 20)), buf.subarray(28 + n)];
 }
@@ -75,13 +75,16 @@ function writeGLB(file, doc, bin) {
   writeFileSync(file, prefix);
   writeFileSync(file, bin, { flag: "a" });
 }
-async function prepare(doc, bin) {
+export async function prepare(doc, bin, limitPixels = 768) {
   for (const image of doc.images || []) {
     assert(publicTexture(image.name), image.name);
     const view = doc.bufferViews[image.bufferView];
     const at = view.byteOffset || 0;
     const bytes = bin.subarray(at, at + view.byteLength);
-    const limit = image.name.startsWith("masonry") ? 768 : 384;
+    const limit = Math.min(
+      limitPixels,
+      image.name.startsWith("masonry") ? 768 : 384,
+    );
     const packed = await sharp(bytes)
       .resize(limit, limit, { fit: "inside", withoutEnlargement: true })
       .jpeg({ quality: 83, mozjpeg: true })
@@ -92,6 +95,50 @@ async function prepare(doc, bin) {
       image.mimeType = "image/jpeg";
     }
   }
+}
+export function packPart(doc, bin, nodes, name, out, work) {
+  const input = join(work, "slice.glb"),
+    output = join(work, "block.glb");
+  writeGLB(input, prune(doc, nodes), bin);
+  execFileSync(
+    "node_modules/.bin/gltfpack",
+    [
+      "-i",
+      input,
+      "-o",
+      output,
+      "-cc",
+      "-ce",
+      "ext",
+      "-vp",
+      "16",
+      "-kn",
+      "-vtf",
+    ],
+    { stdio: "inherit" },
+  );
+  const bytes = readFileSync(output);
+  const [data] = parse(bytes);
+  assert(
+    data.meshes.length &&
+      data.extensionsRequired.includes("EXT_meshopt_compression"),
+  );
+  for (const i of data.images || []) assert(!i.uri);
+  assert(
+    !/xavier|\.ts\.net|\.jpg|\.heic|private\/|op:\/\//i.test(
+      JSON.stringify(data),
+    ),
+  );
+  const file =
+    name +
+    "-" +
+    createHash("sha256").update(bytes).digest("hex").slice(0, 12) +
+    ".bin";
+  const zipped = gzipSync(bytes, { level: 7 });
+  writeFileSync(join(out, file), zipped);
+
+  console.log(name, nodes.length, data.images?.length || 0, zipped.length);
+  return file;
 }
 async function build(src, out, work) {
   const { datum, section } = JSON.parse(
@@ -111,47 +158,7 @@ async function build(src, out, work) {
       const nodes = select(doc.nodes, id, even, grade);
       assert(nodes.length);
       const name = typeof id === "number" ? (even ? "even" : "odd") + id : id;
-      const input = join(work, "slice.glb"),
-        output = join(work, "block.glb");
-      writeGLB(input, prune(doc, nodes), bin);
-      execFileSync(
-        "node_modules/.bin/gltfpack",
-        [
-          "-i",
-          input,
-          "-o",
-          output,
-          "-cc",
-          "-ce",
-          "ext",
-          "-vp",
-          "16",
-          "-kn",
-          "-vtf",
-        ],
-        { stdio: "inherit" },
-      );
-      const bytes = readFileSync(output);
-      const [data] = parse(bytes);
-      assert(
-        data.meshes.length &&
-          data.extensionsRequired.includes("EXT_meshopt_compression"),
-      );
-      for (const i of data.images || []) assert(!i.uri);
-      assert(
-        !/xavier|\.ts\.net|\.jpg|\.heic|private\/|op:\/\//i.test(
-          JSON.stringify(data),
-        ),
-      );
-      const file =
-        name +
-        "-" +
-        createHash("sha256").update(bytes).digest("hex").slice(0, 12) +
-        ".bin";
-      const zipped = gzipSync(bytes, { level: 7 });
-      writeFileSync(join(out, file), zipped);
-      files[name] = file;
-      console.log(name, nodes.length, data.images?.length || 0, zipped.length);
+      files[name] = packPart(doc, bin, nodes, name, out, work);
     }
   }
   writeFileSync("app/route-data.json", JSON.stringify({ grade, files, hours }));
