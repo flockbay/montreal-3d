@@ -1,0 +1,143 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import test from "node:test";
+
+import {
+  observations,
+  streetEye,
+  mainFace,
+} from "./app/villeray/observations.ts";
+import { inside } from "./app/villeray/geo.ts";
+
+const data = JSON.parse(
+  gunzipSync(readFileSync("public/district/district.bin")),
+);
+const name = "7431–7433 avenue Henri-Julien";
+const roof = data.buildings.find((b) => b.addresses.includes(name));
+const face = mainFace(roof, name);
+const w = Math.hypot(face.a[0] - face.b[0], face.a[1] - face.b[1]);
+const sample = {
+  address: name,
+  color: "#ae6453",
+  confidence: 0.7,
+  openings: [
+    { kind: "window", x: 0.1, y: 0.15, w: 0.21, h: 0.2 },
+    { kind: "window", x: 0.55, y: 0.15, w: 0.21, h: 0.2 },
+    { kind: "door", x: 0.1, y: 0.65, w: 0.17, h: 0.29 },
+    { kind: "door", x: 0.33, y: 0.65, w: 0.17, h: 0.29 },
+  ],
+};
+test("municipal image applies once to the projected wall fragment and skips surveyed roofs", () => {
+  const matches = observations(data.buildings, new Set(), [sample]);
+  assert.equal(matches.size, 1);
+  assert.ok(matches.has(face));
+  assert.equal(
+    w,
+    Math.max(
+      ...roof.faces
+        .filter((f) => f.address === name)
+        .map((f) => Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1])),
+    ),
+  );
+  assert.equal(
+    observations(data.buildings, new Set([roof.id]), [sample]).size,
+    0,
+  );
+  assert.equal(
+    observations(data.buildings, new Set(), [{ ...sample, address: "unknown" }])
+      .size,
+    0,
+  );
+});
+test("left in a photo maps towards B, lower pixels map towards the ground and adjacent doors stay separate", () => {
+  const m = observations([roof], new Set(), [sample]).get(face);
+  assert.equal(m.color, sample.color);
+  const windows = m.openings.filter((p) => p.kind === "window");
+  assert.equal(windows.length, 2);
+  const left = windows.find((p) => p.u > 0);
+  assert.ok(Math.abs(left.u - w * (0.5 - 0.1 - 0.21 / 2)) < 1e-5);
+  assert.ok(Math.abs(left.y - roof.h * (1 - 0.15 - 0.2 / 2)) < 1e-5);
+  assert.ok(Math.abs(left.w - w * 0.21) < 1e-5);
+  assert.equal(m.openings.filter((p) => p.kind === "door").length, 2);
+});
+test("reject invalid evidence and use a procedural fallback for colour-only walls", () => {
+  const invalid = {
+    ...sample,
+    color: null,
+    openings: [
+      { ...sample.openings[0], x: 1 },
+      { ...sample.openings[1], w: NaN },
+    ],
+  };
+  assert.equal(observations([roof], new Set(), [invalid]).size, 0);
+  const color = observations([roof], new Set(), [
+    { ...sample, openings: [] },
+  ]).get(face);
+  assert.equal(color.color, sample.color);
+  assert.equal(color.openings.length, 0);
+});
+test("street camera sees the wall centre from outside, including an obstructed first position", () => {
+  const outside = (x, z) =>
+    !data.buildings.some((b) => inside([x, z], b.rings));
+  const eye = streetEye(face, roof.h, 0.46, data.trees, [], outside);
+  assert.ok(outside(eye.x, eye.z));
+  assert.ok(eye.range > 7 && eye.range < 16);
+  const dx = eye.x - (face.a[0] + face.b[0]) / 2,
+    dz = eye.z - (face.a[1] + face.b[1]) / 2;
+  assert.ok(dx * (face.b[1] - face.a[1]) - dz * (face.b[0] - face.a[0]) > 0);
+  assert.equal(eye.yaw, Math.atan2(dx, dz));
+  const second = streetEye(
+    face,
+    roof.h,
+    1.7,
+    [],
+    [],
+    (x, z) => outside(x, z) && Math.hypot(x - eye.x, z - eye.z) > 3,
+  );
+  assert.ok(Math.hypot(second.x - eye.x, second.z - eye.z) > 3);
+});
+test("trim, handles, landings and rails register to detected centres and stay within the setback", async () => {
+  const { furnish } = await import("./app/villeray/elevation.ts");
+  const pieces = [];
+  const entrance = { kind: "door", u: 2, y: 1.6, w: 1, h: 2.2 };
+  const terrace = { kind: "balcony", u: 1, y: 4.5, w: 3.8, h: 1.2 };
+  const glass = { kind: "window", u: -1.7, y: 4.9, w: 1.6, h: 1.4 };
+  furnish(
+    (...args) => pieces.push(args),
+    [entrance, terrace, glass],
+    7,
+    7.2,
+    3.2,
+    17,
+    () => 0.1,
+  );
+  assert.ok(
+    pieces.some(
+      ([u, y, v, w, h]) =>
+        u === glass.u && y < glass.y - 0.6 && w > glass.w && h < 0.22,
+    ),
+  );
+  assert.ok(
+    pieces.some(
+      ([u, y, v, w, h]) =>
+        u === terrace.u && v > 0.5 && w >= terrace.w && h < 0.3,
+    ),
+  );
+  assert.ok(
+    pieces.some(
+      ([u, y, v, w, h]) =>
+        u === entrance.u && v > 0.45 && w >= entrance.w && h < 0.4,
+    ),
+  );
+  assert.ok(
+    pieces.every(
+      ([u, y, v, w, h, d]) =>
+        [u, y, v, w, h, d].every(Number.isFinite) &&
+        w > 0 &&
+        h > 0 &&
+        d > 0 &&
+        v + d / 2 <= 3.21,
+    ),
+  );
+});

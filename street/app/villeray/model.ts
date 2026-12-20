@@ -1,3 +1,5 @@
+import { furnish } from "./elevation";
+import type { Elevations } from "./observations";
 import { leafRadius, treeRow, type Capture } from "./frontage";
 import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
@@ -166,13 +168,75 @@ export const confidence = {
   medium: "#ddb04c",
   high: "#298675",
 };
+function masonry() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#e4e1d9";
+  ctx.fillRect(0, 0, c.width, c.height);
+  for (let y = 0; y < 16; y++)
+    for (let x = -1; x < 8; x++) {
+      const left = x * 64 + (y % 2) * 32,
+        top = y * 32;
+      const value = 204 + (seed(x + " " + y) % 51);
+      ctx.fillStyle = "rgb(" + value + "," + value + "," + value + ")";
+      ctx.fillRect(left, top, 61, 29);
+      ctx.fillStyle = "rgba(0,0,0,.16)";
+      ctx.fillRect(left, top + 27, 61, 3);
+      ctx.fillRect(left + 60, top, 2, 30);
+    }
+  const map = new T.CanvasTexture(c);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.anisotropy = 4;
+  map.colorSpace = T.SRGBColorSpace;
+  return new T.MeshLambertMaterial({
+    map,
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+}
+
+function glazing() {
+  const material = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  material.onBeforeCompile = (shader) => {
+    // Interpolate the horizon in world space as the viewer passes each pane.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `
+       vec3 eye=normalize(vViewPosition);
+       vec3 reflection=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
+       float horizon=smoothstep(-.03,.33,reflection.y);
+       vec3 outside=mix(vec3(.056,.065,.061),vec3(.58,.76,.84),horizon);
+       float fresnel=pow(1.-clamp(dot(eye,normal),0.,1.),5.);
+       outgoingLight=mix(outgoingLight,outside,.29+.55*fresnel);
+       #include <opaque_fragment>
+    `,
+    );
+  };
+  return material;
+}
+
 export function buildings(
   data: District,
   aerial: T.Texture,
   captured: Set<number>,
+  elevations?: Elevations,
 ) {
   const chunks = new Map<string, Batch[]>();
   const windows = tile();
+  const comparison = new Map<
+    string,
+    {
+      original: Batch;
+      tinted: Batch;
+      brick: Batch;
+      windows: Batch;
+      doors: Batch;
+    }
+  >();
   const tops = new T.MeshLambertMaterial({
     map: aerial,
     vertexColors: true,
@@ -274,7 +338,72 @@ export function buildings(
         f.use === "public" || f.use === "industrial"
           ? "#d7cbb9"
           : brick[(t + (f.year || 0)) % brick.length];
-      street.wall(
+      const elevation = elevations?.get(f);
+      let facade = street;
+      if (elevation) {
+        if (!comparison.has(key))
+          comparison.set(key, {
+            original: new Batch(),
+            tinted: new Batch(),
+            brick: new Batch(),
+            windows: new Batch(),
+            doors: new Batch(),
+          });
+        const alt = comparison.get(key)!;
+        facade = alt.original;
+        const tint = new T.Color(elevation.color ?? col);
+        if (!elevation.openings.some((p) => p.kind !== "balcony")) {
+          alt.tinted.wall(
+            a,
+            d,
+            y - 0.12,
+            y + h - 0.15,
+            y + h - 0.15,
+            tint,
+            i,
+            Math.max(1, Math.round(width / 2.55)),
+            storeys(b, f),
+          );
+        } else {
+          alt.brick.wall(
+            a,
+            d,
+            y - 0.16,
+            y + h,
+            y + h,
+            tint.multiplyScalar(1.34),
+            i,
+            width / 1.68,
+            (h + 0.16) / 1.2,
+          );
+          const dx = (d[0] - a[0]) / width,
+            dz = (d[1] - a[1]) / width;
+          const at = (u: number): Point => [
+            offset[0] + dx * u + dz * 0.063,
+            offset[1] + dz * u - dx * 0.063,
+          ];
+          for (const p of elevation.openings) {
+            if (p.kind === "balcony") continue;
+            const door = p.kind === "door",
+              high = y + p.y + p.h / 2;
+            const fill = door
+              ? ["#594235", "#36413c", "#6d352d", "#3d474b"][t % 4]
+              : ["#67838d", "#4f6b72", "#a4acaa", "#45616e"][
+                  (t + Math.round((p.u + width) * 10)) % 4
+                ];
+            (door ? alt.doors : alt.windows).wall(
+              at(p.u - p.w / 2),
+              at(p.u + p.w / 2),
+              y + p.y - p.h / 2,
+              high,
+              high,
+              new T.Color(fill),
+              i,
+            );
+          }
+        }
+      }
+      facade.wall(
         a,
         d,
         y - 0.12,
@@ -297,6 +426,25 @@ export function buildings(
         mesh.userData.surveyRoof = Number(key.slice(7));
       group.add(mesh);
     });
+  if (comparison.size) {
+    const clay = masonry(),
+      glass = glazing();
+    for (const row of comparison.values()) {
+      for (const [batch, material] of [
+        [row.original, fronts],
+        [row.tinted, fronts],
+        [row.brick, clay],
+        [row.windows, glass],
+        [row.doors, walls],
+      ] as const) {
+        if (!batch.owners.length) continue;
+        const mesh = batch.mesh(material);
+        mesh.userData.municipal = batch !== row.original;
+        group.add(mesh);
+      }
+    }
+    comparison.clear();
+  }
   // Shader callbacks can retain this scope after the GPU buffers have been built.
   chunks.clear();
   return group;
@@ -587,6 +735,7 @@ export function details(
   z: number,
   occupied: Set<string>,
   hidden: Set<number>,
+  elevations?: Elevations,
 ) {
   const pieces = new Instances();
   for (const b of data.buildings) {
@@ -633,15 +782,20 @@ export function details(
       const storefront = occupied.has(frontKey(f.a, f.b));
       const shop = storefront || f.use === "commercial",
         stone = "#cfbe9f";
-      box(0, h - 0.2, 0.14, w, 0.24, 0.35, trim);
-      box(0, h - 0.42, 0.12, w, 0.1, 0.25, iron);
-      box(0, -0.25, 0.13, w, 1.1, 0.28, stone);
       const ground = (u: number, v: number) =>
         height(
           data.heights,
           cx + (u * dx + v * dz) / w,
           cz + (u * dz - v * dx) / w,
         ) - base;
+      const elevation = elevations?.get(f);
+      if (elevation?.openings.some((p) => p.kind !== "balcony")) {
+        furnish(box, elevation.openings, w, h, f.setback, k, ground);
+        continue;
+      }
+      box(0, h - 0.2, 0.14, w, 0.24, 0.35, trim);
+      box(0, h - 0.42, 0.12, w, 0.1, 0.25, iron);
+      box(0, -0.25, 0.13, w, 1.1, 0.28, stone);
       const approach = ground(door, 1.2);
       const pad = shop || f.setback < 1.5 ? 0.08 : 0.48;
       const landing = pad + Math.max(-0.33, Math.min(0.33, approach));
@@ -673,7 +827,7 @@ export function details(
               bay * 0.74,
               floor * 0.94,
               0.04,
-              brick[(k + (f.year || 0)) % brick.length],
+              elevation?.color ?? brick[(k + (f.year || 0)) % brick.length],
             );
             box(u, y + step + doorH / 2, 0.16, 1.36, doorH + 0.16, 0.17, trim);
             box(

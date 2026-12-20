@@ -41,12 +41,20 @@ import {
   type Roof,
 } from "./geo";
 import { terrain, buildings, gardens, details, paint } from "./model";
+import {
+  mainFace,
+  observations,
+  streetEye,
+  type Observation,
+} from "./observations";
 export async function start(
   canvas: HTMLCanvasElement,
   select: (p: Place | null) => void,
   position: (x: number, z: number, angle: number, flat: boolean) => void,
   signal: AbortSignal,
   report: (s: SurveyStatus) => void,
+  records: Observation[] = [],
+  municipalOn = true,
 ) {
   const [file, texture, streetFile, shopFile] = await Promise.all([
     fetch("/district/district.bin", { signal }),
@@ -107,8 +115,16 @@ export async function start(
   sun.shadow.bias = -0.00018;
   const ambient = new T.HemisphereLight("#fcffff", "#ffe4d1", 1.46);
   const surface = terrain(data, texture),
-    blocks = buildings(data, texture, capturedRoofs),
+    elevations = observations(data.buildings, capturedRoofs, records),
+    blocks = buildings(data, texture, capturedRoofs, elevations),
     trees = gardens(data, captures);
+  function showMunicipal(on: boolean) {
+    municipalOn = on;
+    for (const m of blocks.children)
+      if (m.userData.municipal !== undefined)
+        m.visible = m.userData.municipal === on;
+  }
+  showMunicipal(municipalOn);
   const paths = pavement(data, surface.material, streets);
   world.add(surface.group, blocks, trees, sun, ambient, sun.target);
   world.traverse((o) => {
@@ -258,6 +274,7 @@ export async function start(
         t.z,
         retail ? edges : new Set(),
         survey.hidden,
+        municipalOn ? elevations : undefined,
       );
       if (retail) {
         fronts = storefronts(data, shops, t.x, t.z);
@@ -472,6 +489,37 @@ export async function start(
     camera.position.set(x, y(x, z) + 1.76, z);
     select(null);
     refresh();
+  }
+  function inspectFront(row: Place) {
+    const roof = row.roof;
+    if (!roof) return false;
+    const f = mainFace(roof, row.name) ?? row.face;
+    if (!f) return false;
+    const eye = streetEye(
+      f,
+      roof.h,
+      camera.aspect,
+      data.trees,
+      streets.poles,
+      outside,
+    );
+    if (!eye) return false;
+    navigation.cancel();
+    walking = true;
+    orbit.enabled = false;
+    keys.clear();
+    forward = 0;
+    const base = y(...roof.center),
+      level = y(eye.x, eye.z) + 1.7;
+    yaw = eye.yaw;
+    pitch =
+      (Math.atan2(base + roof.h - level, eye.range) +
+        Math.atan2(base - level, eye.range)) /
+      2;
+    camera.position.set(eye.x, level, eye.z);
+    select(null);
+    refresh();
+    return true;
   }
   function overview() {
     orbitAt(
@@ -696,6 +744,12 @@ export async function start(
     walk,
     overview,
     startedWalking: walking,
+    inspect: inspectFront,
+    municipal: (on: boolean) => {
+      showMunicipal(on);
+      center = [Infinity, Infinity];
+      refresh();
+    },
     source: survey.source,
     captured: (id: number) => capturedRoofs.has(id),
     faceRow: (row: Capture) => {
