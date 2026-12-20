@@ -20,6 +20,16 @@ For each address, read the photographs directly. In `block_rises.json` and the m
 
 Only one of nine edge detector counts matched the direct pilot readings. The detector can propose a count but cannot authorize a change. The street run checks the remaining 48 addresses and includes the five pilot addresses on De Chateaubriand in its register. Additional fits require a reviewed straight approach, ground support, a second-view error of at most ten pixels and an improvement wherever a baseline exists. The CSV distinguishes missing review or unsupported approach types (`review`), insufficient ground evidence (`ground`) and failed image checks (`disagreement`). Preserve the original model for each of these.
 
+## Lateral stairs, garage approaches, recessed doors and low steps
+
+On the mini, run `sh neighbourhood/visual_review.sh --access-pilot` for one example of each family or `sh neighbourhood/visual_review.sh --access` for the surveyed stretch of avenue De Chateaubriand. The street command also rebuilds the terrain comparisons. Open `Montreal3D-Access.html` in Downloads and use the address menu, **Before**, **Rebuilt** and **Show lines**. The CSV records a decision for every address. Run `node street/access-check.mjs` in the inspection browser environment to exercise the combined report. Keep every export private.
+
+In `block_access.json`, a door has a horizontal centre in pixels, a width in metres and a threshold row in pixels. The reference image is 660 pixels wide and starts 2.45 m above the wall origin. Span endpoints are fractions of façade width. Upper stair previews extend the photograph to 7 m without changing the reference coordinates. The fourth view is excluded from screening and shown for visual review. Traffic, trees and shadows can make it inconclusive.
+
+The street scan compares gradients from three cameras with the four examples. Similarity alone often confuses railings with window frames. A diagonal must recur in two views before the script flags a lateral flight. The ground scan looks for a lower driveway and a higher entrance that meet at sidewalk level. The first trial found four such pairs, including two with the garage on the left. Three additional approaches used the reference proportions, the measured garage side and a sill edge from the photos. Door recess depth, thresholds obscured by cars, stair counts and railing dimensions remain estimates. The remaining families require direct photo review before building geometry.
+
+The December 2026 run screened 53 façades. The private comparison includes four pilot examples, four further reviewed entrances, three automatically fitted garage approaches and ten earlier straight stair fits. The other 32 retain their previous geometry. These figures describe coverage on one block. They do not measure performance on unseen streets.
+
 ## Historical benchmark
 
 The following results describe the retired local reviewer. Its model files were removed on 20 December 2026. The comparison below remains a record of the experiment.

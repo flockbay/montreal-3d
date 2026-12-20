@@ -11,6 +11,7 @@ import cv2 as cv
 import numpy as np
 
 from neighbourhood.block_grade import (
+    TOP,
     WORK,
     cases,
     entrance,
@@ -27,9 +28,9 @@ from neighbourhood.block_inspection import add_platform, detailed, plans
 from neighbourhood.block_visual import OUT, ROOT, STREET, rails, read
 
 
-def photo(v, h, deck):
-    im = extended(v, h["width"])
-    cut = im[: round(3.86 * 660 / h["width"])]
+def photo(v, h, deck, top=TOP):
+    im = extended(v, h["width"], top=top)
+    cut = im[: round((top + 1.41) * 660 / h["width"])]
     image = cv.imencode(".jpg", cut, [1, 91])[1]
     return {
         "camera": v["id"],
@@ -97,7 +98,7 @@ def trial(c, i, points, face, marks):
     return history, house_row(h, views, models, note, measured=bool(marks[0]))
 
 
-def house_row(h, views, models, note, measured=True):
+def house_row(h, views, models, note, measured=True, top=TOP):
     return {
         "name": h["name"],
         "width": h["width"],
@@ -106,7 +107,7 @@ def house_row(h, views, models, note, measured=True):
         "inspection": note,
         "grade": True,
         "photos": [
-            photo(v, h, models[1]["porch"] if measured else None) for v in views
+            photo(v, h, models[1]["porch"] if measured else None, top) for v in views
         ],
         "models": [models[0], {}, models[1]],
     }
@@ -183,6 +184,22 @@ def proposal(c, face, points, review):
     return result, (h, [views[marks[1]], views[marks[4]]], plan)
 
 
+def shells(edits):
+    script = """import {study} from "./street/entrance-study.mjs";
+import {readFileSync} from "node:fs";
+const edits=JSON.parse(readFileSync(0,"utf8"));
+console.log(JSON.stringify(Object.fromEntries(study(true,true,false,true,edits).filter(h=>edits[h.name]).map(h=>[h.name,h.models[2]]))))"""
+    models = json.loads(
+        subprocess.check_output(
+            ["node", "--input-type=module", "-e", script],
+            cwd=ROOT,
+            input=json.dumps(edits),
+            text=True,
+        )
+    )
+    return models
+
+
 def surveyed(items, faces, cloud, history, houses):
     import csv
 
@@ -213,18 +230,7 @@ def surveyed(items, faces, cloud, history, houses):
         }
         for name, (_, _, plan) in jobs.items()
     }
-    script = """import {study} from "./street/entrance-study.mjs";
-import {readFileSync} from "node:fs";
-const edits=JSON.parse(readFileSync(0,"utf8"));
-console.log(JSON.stringify(Object.fromEntries(study(true,true,false,true,edits).filter(h=>edits[h.name]).map(h=>[h.name,h.models[2]]))))"""
-    models = json.loads(
-        subprocess.check_output(
-            ["node", "--input-type=module", "-e", script],
-            cwd=ROOT,
-            input=json.dumps(edits),
-            text=True,
-        )
-    )
+    models = shells(edits)
     for name, (h, views, plan) in jobs.items():
         m = models[name]
         r = records[name]
@@ -272,6 +278,7 @@ console.log(JSON.stringify(Object.fromEntries(study(true,true,false,true,edits).
         [gallery_rows[k] for k in sorted(gallery_rows)],
         output / "Montreal3D-Terrain-Street.html",
     )
+    return gallery_rows
 
 
 def run(street):
@@ -304,7 +311,7 @@ def run(street):
     gallery(houses, Path.home() / "Downloads/Montreal3D-Terrain.html")
 
     if street:
-        surveyed(items[10:], faces, cloud, history, houses)
+        return surveyed(items[10:], faces, cloud, history, houses)
 
 
 if __name__ == "__main__":

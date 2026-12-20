@@ -70,6 +70,19 @@
         text-align: center;
         min-width: 245px;
       }
+      #jump {
+        background: transparent;
+        font: inherit;
+        font-weight: 600;
+        font-size: 14px;
+        color: inherit;
+        min-width: 0;
+        max-width: 100%;
+        text-align: center;
+        border: 0;
+        padding-block: 6px;
+        cursor: pointer;
+      }
       nav button {
         border: 1px solid #b7c3b8;
         font-size: 20px;
@@ -390,9 +403,15 @@
           " / " +
           house.photos.length;
         if (house.grade) {
-          $("#overlay").textContent = trace ? "Hide steps" : "Show steps";
+          $("#overlay").textContent = house.access
+            ? trace
+              ? "Hide lines"
+              : "Show lines"
+            : trace
+              ? "Hide steps"
+              : "Show steps";
           $("#angle").textContent =
-            "Municipal photo · " +
+            (photo.audit ? "Fourth view · " : "Municipal photo · ") +
             (angleIndex + 1) +
             " / " +
             house.photos.length;
@@ -503,13 +522,25 @@
         });
       }
       const grades = !!data[0].grade;
+      const access = !!data[0].access;
+      if (access) {
+        const select = document.createElement("select");
+        select.id = "jump";
+        select.setAttribute("aria-label", "Choose entrance");
+        data.forEach((h, i) => select.add(new Option(h.name, String(i))));
+        $("#address").hidden = true;
+        $("#address").after(select);
+        select.onchange = () => go(Number(select.value) - index);
+      }
       let closeUp = grades;
       if (grades) {
-        document.title = "Montréal 3D · Terrain and steps";
+        document.title = access
+          ? "Montréal 3D · De Chateaubriand"
+          : "Montréal 3D · Terrain and steps";
         const options = document.querySelectorAll("#switch button");
-        options[0].textContent = "Flat ground";
+        options[0].textContent = access ? "Before" : "Flat ground";
         options[1].hidden = true;
-        options[2].textContent = "Terrain fit";
+        options[2].textContent = access ? "Rebuilt" : "Terrain fit";
         $("#overlay").textContent = "Show steps";
         $("#reset").textContent = "Full façade";
         $("#source").style.background = "#d6d6cd";
@@ -532,11 +563,18 @@
           { name, width: w, height: h } = house,
           m = house.models[mode];
         $("#address").textContent = name;
+        if (access) $("#jump").value = String(index);
         $("#count").textContent =
           "Entrance study   ·   " + (index + 1) + " / " + data.length;
         showPhoto(house);
         if (grades) {
-          $("#label").textContent = mode ? "Terrain fit" : "Flat ground";
+          $("#label").textContent = access
+            ? mode
+              ? house.access
+              : "Before"
+            : mode
+              ? "Terrain fit"
+              : "Flat ground";
           $("#note").textContent = house.inspection;
         } else if (house.inspection) {
           $("#label").textContent = [
@@ -671,23 +709,58 @@
         const brick = new T.CanvasTexture(surface);
         brick.colorSpace = T.SRGBColorSpace;
         brick.anisotropy = 8;
-        const wall = solid(new T.BoxGeometry(w, h, 3.8), {
-          map: brick,
-          roughness: 0.96,
-        });
-        wall.position.set(0, h / 2, -1.9);
+        function masonry(left, right, low, high) {
+          if (high <= low || right <= left) return;
+          const shape = new T.BoxGeometry(right - left, high - low, 3.8);
+          const uv = shape.attributes.uv;
+          for (let i = 0; i < uv.count; i++)
+            uv.setXY(
+              i,
+              (left + uv.getX(i) * (right - left)) / w,
+              (low + uv.getY(i) * (high - low)) / h,
+            );
+          const wall = solid(shape, { map: brick, roughness: 0.96 });
+          wall.position.set((left + right - w) / 2, (low + high) / 2, -1.9);
+        }
+        let start = 0;
+        for (const cut of m.recesses ?? []) {
+          const l = cut.x - cut.width / 2,
+            right = l + cut.width;
+          masonry(start, l, 0, h);
+          masonry(l, right, cut.top, h);
+          masonry(l, right, 0, cut.bottom);
+          block(
+            cut.x - w / 2,
+            (cut.top + cut.bottom) / 2,
+            cut.back - 0.08,
+            cut.width,
+            cut.top - cut.bottom,
+            0.16,
+            "#443d37",
+          );
+          start = right;
+        }
+        masonry(start, w, 0, h);
+        for (const [a, b, size, color] of m.rods ?? [])
+          rod(
+            [a[0] - w / 2, a[1], a[2]],
+            [b[0] - w / 2, b[1], b[2]],
+            size,
+            color,
+          );
         const datum = m.terrain?.street ?? 0;
         const sidewalk = m.terrain?.walk ?? 4.49;
         block(
           0,
-          Math.min(datum, m.porch?.grade ?? 0) - 0.115,
+          Math.min(datum, m.porch?.grade ?? 0, m.garage?.base ?? Infinity) -
+            0.115,
           0,
           140,
           0.2,
           140,
           "#c2c4bc",
         );
-        block(0, 0.11, 0.02, w, 0.22, 0.14, "#968a79");
+        if (!m.garage) block(0, 0.11, 0.02, w, 0.22, 0.14, "#968a79");
         block(0, h + 0.04, -1.85, w + 0.1, 0.08, 4.16, "#585957");
         for (let i = -4; i <= 4; i++)
           block(
@@ -850,12 +923,21 @@
           porch = house.models[2].porch;
         const r =
           (closeUp
-            ? Math.max(9.2, Math.min(14, house.width * 1.8) / camera.aspect)
+            ? Math.max(
+                house.upper ? 14.6 : 9.2,
+                Math.min(14, house.width * 1.8) / camera.aspect,
+              )
             : fitDistance(house, camera.aspect, angle, tilt)) / zoom;
-        const center = closeUp ? 1.75 : house.height * 0.48;
+        const center = closeUp
+          ? house.upper
+            ? 3.15
+            : 1.75
+          : house.height * 0.48;
         const shift =
-          closeUp && porch ? (porch.entry - house.width / 2) * 0.8 : 0;
-        const focus = closeUp ? 1.42 : 0.75;
+          closeUp && porch && !house.upper
+            ? (porch.entry - house.width / 2) * (access ? 0.25 : 0.8)
+            : 0;
+        const focus = closeUp ? (house.models[2].garage ? 2.25 : 1.42) : 0.75;
         camera.position.set(
           shift + r * Math.sin(angle) * Math.cos(tilt),
           center + r * Math.sin(tilt),
@@ -889,6 +971,7 @@
         draw();
       };
       window.onkeydown = (e) => {
+        if (e.target.id === "jump") return;
         if (e.key === "ArrowLeft") go(-1);
         if (e.key === "ArrowRight") go(1);
       };

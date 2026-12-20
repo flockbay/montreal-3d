@@ -95,25 +95,44 @@ function variant(layout, source, face, roof, shop, entrance) {
   let panels = source.shared ? groupPorches(visible) : visible;
   if (entrance) {
     if (shop) throw Error("Storefront access requires separate review");
-    const doors = entrance.centers.map((x) => ({
+    const bays =
+      entrance.bays ??
+      entrance.centers.map((x) => [x, entrance.width, entrance.top]);
+    const doors = bays.map(([x, size, top]) => ({
       kind: "door",
       u: width * (0.5 - x),
-      w: entrance.width,
+      w: size,
       h: 2.24,
-      y: entrance.top + 1.12,
+      y: top + 1.12,
       porch: false,
     }));
     panels = panels
       .filter((p) => {
-        if (p.kind !== "window")
-          return p.kind !== "door" || p.y - p.h / 2 >= 2.12;
+        if (
+          entrance.landing &&
+          p.kind === "balcony" &&
+          0.5 - p.u / width < entrance.landing[1] + 0.05 &&
+          0.5 - p.u / width > entrance.landing[0] - 0.05
+        )
+          return false;
+        if (entrance.garage) {
+          const [x, span, ceiling] = entrance.garage;
+          if (
+            Math.abs(width / 2 - p.u - x) < (span + p.w) / 2 &&
+            p.y - p.h / 2 < ceiling
+          )
+            return false;
+        }
+        if (p.kind === "door" && p.y - p.h / 2 < 2.12) return false;
+        if (p.kind !== "window" && !(entrance.landing && p.kind === "door"))
+          return true;
         return !doors.some(
           (d) =>
             Math.abs(d.u - p.u) < (d.w + p.w) / 2 &&
             Math.abs(d.y - p.y) < (d.h + p.h) / 2,
         );
       })
-      .concat(doors);
+      .concat(entrance.bays ? [] : doors);
   }
   const flight = steps ?? (params ? flightMesh(params) : null);
   let joint = false;

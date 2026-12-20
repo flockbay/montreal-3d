@@ -343,3 +343,29 @@ test(
     );
   },
 );
+
+test(
+  "a recessed pair uses the cutout doors without extra flat front panels",
+  { skip: !hasStudy },
+  () => {
+    const name = "7462–7468 avenue De Chateaubriand";
+    const edits = {
+      [name]: {
+        bays: [
+          [0.42, 1.15, 1.08],
+          [0.88, 1.02, 0.93],
+        ],
+      },
+    };
+    const { panels } = study(true, true, false, true, edits).find(
+      (h) => h.name === name,
+    ).models[2];
+    assert.ok(!panels.some((p) => p.kind === "door" && p.y - p.h / 2 < 2.12));
+    assert.ok(
+      !panels.some(
+        (p) =>
+          p.kind === "window" && Math.abs(p.u - 0.08 * 7.62) < 0.6 && p.y < 3.6,
+      ),
+    );
+  },
+);

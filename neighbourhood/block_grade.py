@@ -74,7 +74,7 @@ def elevation(projected, z, cy, distance):
     return projected + (cy - projected) * z / distance
 
 
-def extended(view, width, pixels=660):
+def extended(view, width, pixels=660, top=TOP):
     work = (ROOT / view["file"]).parents[2]
     dst = (
         WORK
@@ -83,6 +83,8 @@ def extended(view, width, pixels=660):
         / Path(view["file"]).parent.name
         / Path(view["file"]).name
     )
+    if top != TOP or pixels != 660:
+        dst = dst.with_name(f"{pixels}-{top}-" + dst.name)
     if dst.exists():
         return cv.imread(str(dst))
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -96,7 +98,7 @@ def extended(view, width, pixels=660):
     a, b = np.array(row["a"]), np.array(row["b"])
     coords = b + (a - b) * (np.arange(pixels) + 0.5)[:, None] / pixels
     yy = (
-        TOP - (np.arange(round((TOP - BOTTOM) * pixels / width)) + 0.5) * width / pixels
+        top - (np.arange(round((top - BOTTOM) * pixels / width)) + 0.5) * width / pixels
     )
     u, v = projection.project(coords, yy[:, None], pose, heading)
     uv = projection.source_uv(
@@ -315,9 +317,53 @@ def terrain(model, width, profile):
             ]
         )
 
-    strip(0, width, 0, toe, ground, ground, "#8b8b73")
-    strip(0, path - half, toe, walk, ground, street, "#839063")
-    strip(path + half, width, toe, walk, ground, street, "#839063")
+    garage = model.get("garage")
+    if garage:
+        x = garage["center"]
+        size = garage["width"]
+        a, b = x - size / 2, x + size / 2
+        strip(a, b, 0, walk, garage["base"], street, "#94918d")
+        strip(0, a, 0, toe, ground, ground, "#8b8b73")
+        strip(b, width, 0, toe, ground, ground, "#8b8b73")
+        half = deck["opening"] / 2
+        edge = b if x < path else a
+        for i in range(48):
+            dz = walk / 48
+            z = (i + 0.5) * dz
+            top = ground + (street - ground) * max(0, (z - toe) / (walk - toe))
+            base = garage["base"] + (street - garage["base"]) * z / walk
+            model["boxes"].append(
+                [
+                    width / 2 - edge,
+                    (top + base) / 2,
+                    z,
+                    0.08,
+                    top - base + 0.04,
+                    dz + 0.001,
+                    "#b2a893",
+                    0,
+                ]
+            )
+    else:
+        strip(0, width, 0, toe, ground, ground, "#8b8b73")
+    strip(
+        b if garage and x < path else 0,
+        path - half,
+        toe,
+        walk,
+        ground,
+        street,
+        "#839063",
+    )
+    strip(
+        path + half,
+        a if garage and x > path else width,
+        toe,
+        walk,
+        ground,
+        street,
+        "#839063",
+    )
     strip(path - half, path + half, toe, walk, ground, street, "#bfb7a8")
     if model.get("flight"):
         run = model["flight"]
