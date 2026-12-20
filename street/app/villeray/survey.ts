@@ -2,7 +2,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import registry from "./captures.json";
-import { nearby, type Capture } from "./frontage";
+import { resident, nearby, type Capture } from "./frontage";
 
 export const rows = registry as Capture[];
 export const capturedRoofs = new Set(rows.flatMap((r) => r.roofs));
@@ -103,8 +103,12 @@ export function surveys(
     pending.get(row)?.abort();
     pending.delete(row);
   }
+  async function prime() {
+    if (rows.length <= 2) await Promise.all(rows.map(load));
+  }
   function update(x: number, z: number, range: number) {
-    const next = nearby(rows, x, z, range, new Set(wanted));
+    const near = nearby(rows, x, z, range, new Set(wanted));
+    const next = resident(rows, near);
     for (const row of wanted)
       if (!next.includes(row)) {
         cancel(row);
@@ -124,8 +128,11 @@ export function surveys(
     let changed = false;
     for (const row of rows)
       for (const id of row.roofs) {
-        if (hidden.has(id) === active.has(row)) continue;
-        if (active.has(row)) hidden.add(id);
+        const visible = active.has(row) && Number.isFinite(range);
+        const current = active.get(row);
+        if (current) current.model.visible = visible;
+        if (hidden.has(id) === visible) continue;
+        if (visible) hidden.add(id);
         else hidden.delete(id);
         changed = true;
       }
@@ -134,13 +141,13 @@ export function surveys(
         if (m.userData.surveyRoof !== undefined)
           m.visible =
             hidden.has(m.userData.surveyRoof) === Boolean(m.userData.detail);
-    const compare = wanted.find((r) => r.city);
+    const compare = near.find((r) => r.city);
     const stage = wanted.some((r) => failed.has(fileFor(r)))
       ? "error"
       : pending.size
         ? "loading"
         : "ready";
-    if (!wanted.length) {
+    if (!near.length) {
       if (previous) notify((previous = null));
     } else if (
       previous?.stage !== stage ||
@@ -155,6 +162,7 @@ export function surveys(
     active.forEach((_, r) => remove(r));
   });
   return {
+    prime,
     hidden,
     update,
     source(city: boolean) {

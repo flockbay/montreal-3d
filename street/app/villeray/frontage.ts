@@ -60,3 +60,8 @@ export function treeRow<T extends Row>(rows: T[], x: number, z: number) {
     );
   });
 }
+
+// A block fits in two rows. Larger registries stream their nearest rows.
+export function resident<T>(rows: T[], visible: T[]) {
+  return rows.length <= 2 ? rows : visible;
+}

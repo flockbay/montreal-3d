@@ -1,4 +1,4 @@
-// Check real model delivery, unload, and camera-preserving source changes.
+// Check real model delivery, residency, and camera-preserving source changes.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const captures = require("./app/villeray/captures.json");
@@ -30,9 +30,11 @@ async function run() {
       page.locator('[data-capture="ready"]').waitFor({ timeout: 15000 });
     await page.goto(base + "/villeray.html#overview");
     await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
-    assert.deepEqual(assets, []);
+    assert.equal(assets.length,2);
+    const initial=assets.slice();
     await button("Drolet").click();
     await ready();
+    assert.deepEqual(assets,initial);
     assert.ok(assets.includes(model.frontage));
     assert.ok(!assets.includes(model.city));
     const camera = () =>

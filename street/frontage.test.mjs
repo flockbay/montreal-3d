@@ -121,3 +121,9 @@ test("the survey compiler runs before static builds and labels actual address pa
     "Even side",
   );
 });
+test("a single surveyed block stays detailed even from overview", async () => {
+  const { resident } = await import("./app/villeray/frontage.ts");
+  const pair = rows();
+  assert.deepEqual(resident(pair, []), pair);
+  assert.deepEqual(resident([...pair, ...pair], pair), pair);
+});

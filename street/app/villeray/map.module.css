@@ -452,3 +452,10 @@
     font-size: 13px;
   }
 }
+
+.zoom .tilt {
+  font-weight: 700;
+  font-size: 14px;
+  border-bottom: 1px solid #173e372b;
+  border-radius: 0;
+}

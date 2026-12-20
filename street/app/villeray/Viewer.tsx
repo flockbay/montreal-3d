@@ -87,6 +87,8 @@ const stops: Place[] = [
 export default function Viewer() {
   const canvas = useRef<HTMLCanvasElement>(null),
     marker = useRef<HTMLDivElement>(null);
+  const compass = useRef<SVGSVGElement>(null);
+  const [flat, setFlat] = useState(false);
   const [survey, report] = useState<SurveyStatus>(null);
   const [scene, set] = useState<Scene>(),
     [panel, show] = useState(""),
@@ -110,7 +112,10 @@ export default function Viewer() {
             show("");
             pick(p);
           },
-          (x, z, a) => {
+          (x, z, a, flat) => {
+            if (compass.current)
+              compass.current.style.transform = "rotate(" + a + "rad)";
+            setFlat(flat);
             if (marker.current)
               Object.assign(marker.current.style, {
                 left: 50 + x / 40.96 + "%",
@@ -428,9 +433,11 @@ export default function Viewer() {
                 orientations are estimates.
               </p>
               <p>
-                Drag to orbit, pinch or scroll to zoom. Pan with two fingers or
-                right drag. Select a building for details. In Walk, drag to look
-                around and hold the arrows or use WASD to move.
+                Drag to pan. Scroll, pinch or double-tap to zoom. Right-drag or
+                Shift-drag to tilt and rotate, or twist with two fingers. Tap
+                the compass to face north. Select a building for details. In
+                Walk, drag to look around and hold the arrows or use WASD to
+                move.
               </p>
               <p>
                 Zoom in on Drolet for the Frontage reconstruction. Choose Even
@@ -701,7 +708,34 @@ export default function Viewer() {
         </button>
       </div>
       <div className={s.zoom}>
-        {(walking ? [1, -1] : [0.68, 1.48]).map((d, i) =>
+        {!walking && (
+          <>
+            <button
+              aria-label="Reset north"
+              title="Reset north"
+              onClick={() => scene?.resetNorth()}
+            >
+              <svg
+                ref={compass}
+                width="26"
+                height="30"
+                viewBox="0 0 26 30"
+                aria-hidden
+              >
+                <path fill="#bc4628" d="M13 1L20 18 13 15 6 18Z" />
+                <path fill="#65827a" d="M13 29L6 18 13 15 20 18Z" />
+              </svg>
+            </button>
+            <button
+              aria-label={flat ? "Tilt to 3D" : "View from above"}
+              className={s.tilt}
+              onClick={() => scene?.toggleTilt()}
+            >
+              {flat ? "3D" : "2D"}
+            </button>
+          </>
+        )}
+        {(walking ? [1, -1] : [0.5, 2]).map((d, i) =>
           walking ? (
             <button
               key={"w" + i}

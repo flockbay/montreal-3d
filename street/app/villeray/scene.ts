@@ -1,3 +1,4 @@
+import { gestures } from "./navigation";
 import {
   rows as captures,
   surveys,
@@ -43,7 +44,7 @@ import { terrain, buildings, gardens, details, paint } from "./model";
 export async function start(
   canvas: HTMLCanvasElement,
   select: (p: Place | null) => void,
-  position: (x: number, z: number, angle: number) => void,
+  position: (x: number, z: number, angle: number, flat: boolean) => void,
   signal: AbortSignal,
   report: (s: SurveyStatus) => void,
 ) {
@@ -117,11 +118,11 @@ export async function start(
     }
   });
   const orbit = new OrbitControls(camera, canvas);
-  orbit.screenSpacePanning = false;
-  orbit.minDistance = 13;
+  orbit.disconnect();
+  orbit.minDistance = 4;
   orbit.maxDistance = 12500;
   orbit.maxPolarAngle = Math.PI * 0.477;
-  orbit.zoomToCursor = true;
+
   let walking = false,
     yaw = 0,
     pitch = 0,
@@ -184,7 +185,9 @@ export async function start(
     close.dispose();
     close = undefined;
   }
+  let ready = false;
   function refresh() {
+    if (!ready || signal.aborted) return;
     dirty = true;
     if (!frame) frame = requestAnimationFrame(draw);
   }
@@ -198,6 +201,24 @@ export async function start(
       refresh();
     },
     report,
+  );
+  const navigation = gestures(
+    canvas,
+    camera,
+    orbit.target,
+    () => !walking,
+    () => {
+      const t = orbit.target;
+      const x = T.MathUtils.clamp(t.x, -2010, 2010),
+        z = T.MathUtils.clamp(t.z, -1750, 1750);
+      const h = y(x, z) + Math.min(4, orbit.getDistance() * 0.08);
+      camera.position.add(new T.Vector3(x - t.x, h - t.y, z - t.z));
+      t.set(x, h, z);
+      orbit.update();
+      camera.updateMatrixWorld();
+      refresh();
+    },
+    signal,
   );
   let confidence = false;
   function draw(time: number) {
@@ -270,7 +291,13 @@ export async function start(
     camera.updateProjectionMatrix();
     if (dirty) {
       render.render(world, camera);
-      position(t.x, t.z, walking ? yaw : orbit.getAzimuthalAngle());
+      canvas.dataset.range = r.toFixed(2);
+      position(
+        t.x,
+        t.z,
+        walking ? yaw : orbit.getAzimuthalAngle(),
+        !walking && orbit.getPolarAngle() < 0.05,
+      );
       dirty = false;
     }
   }
@@ -281,6 +308,7 @@ export async function start(
     angle = -0.38,
     tilt = 0.75,
   ) {
+    navigation.cancel();
     walking = false;
     orbit.enabled = true;
     keys.clear();
@@ -422,6 +450,7 @@ export async function start(
           }
         }
     }
+    navigation.cancel();
     walking = true;
     orbit.enabled = false;
     camera.position.set(x, y(x, z) + 1.67, z);
@@ -434,6 +463,7 @@ export async function start(
       Math.max(row.start + 3, Math.min(row.end - 3, station)),
       row.side * 1.8,
     );
+    navigation.cancel();
     walking = true;
     orbit.enabled = false;
     keys.clear();
@@ -463,6 +493,7 @@ export async function start(
   window.addEventListener("resize", resize, options);
   orbit.addEventListener("change", refresh);
   const ray = new T.Raycaster();
+  let tapped: { x: number; y: number; time: number } | undefined;
   let down:
     { x: number; y: number; dx: number; dy: number; id: number } | undefined;
   canvas.addEventListener(
@@ -516,6 +547,20 @@ export async function start(
         Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6
       )
         return;
+      if (!walking) {
+        const time = performance.now();
+        if (
+          tapped &&
+          time - tapped.time < 340 &&
+          Math.hypot(p.x - tapped.x, p.y - tapped.y) < 22
+        ) {
+          tapped = undefined;
+          select(null);
+          navigation.doubleTap([p.x, p.y]);
+          return;
+        }
+        tapped = { x: p.x, y: p.y, time };
+      }
       ray.setFromCamera(
         new T.Vector2(
           (p.x / canvas.clientWidth) * 2 - 1,
@@ -642,6 +687,10 @@ export async function start(
     });
     render.dispose();
   });
+  await survey.prime();
+  signal.throwIfAborted();
+  ready = true;
+  draw(performance.now());
   return {
     rows,
     go,
@@ -697,14 +746,23 @@ export async function start(
       forward = d;
       refresh();
     },
-    zoom: (factor: number) => {
-      camera.position
-        .sub(orbit.target)
-        .multiplyScalar(factor)
-        .add(orbit.target);
-      orbit.update();
-      refresh();
-    },
+    zoom: (factor: number) => navigation.zoom(factor),
+    resetNorth: () =>
+      orbitAt(
+        orbit.target.x,
+        orbit.target.z,
+        orbit.getDistance(),
+        0,
+        orbit.getPolarAngle(),
+      ),
+    toggleTilt: () =>
+      orbitAt(
+        orbit.target.x,
+        orbit.target.z,
+        orbit.getDistance(),
+        orbit.getAzimuthalAngle(),
+        orbit.getPolarAngle() < 0.05 ? 0.88 : 0.001,
+      ),
     confidence: (on: boolean) => {
       confidence = on;
       paint(blocks, data, on);
