@@ -3,6 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { search, type Place } from "./geo";
 import type { SurveyStatus } from "./survey";
 import type { Scene } from "./scene";
+import {
+  loadTrial,
+  trialStops,
+  trialIndex,
+  trialLink,
+  type Trial,
+} from "./trial";
 import { drawSign, arrow, type Plate } from "./curb";
 import s from "./map.module.css";
 
@@ -88,6 +95,13 @@ export default function Viewer() {
   const canvas = useRef<HTMLCanvasElement>(null),
     marker = useRef<HTMLDivElement>(null);
   const compass = useRef<SVGSVGElement>(null);
+  const [tour, setTour] = useState<{
+    trial: Trial;
+    places: Place[];
+    index: number;
+    city: boolean;
+  }>();
+  const [review, reviewing] = useState(false);
   const [flat, setFlat] = useState(false);
   const [survey, report] = useState<SurveyStatus>(null);
   const [scene, set] = useState<Scene>(),
@@ -104,9 +118,11 @@ export default function Viewer() {
     [green, trees] = useState(true);
   useEffect(() => {
     const controller = new AbortController();
-    import("./scene")
-      .then(({ start }) =>
-        start(
+    const params = new URLSearchParams(location.search);
+    const city = params.get("model") !== "base";
+    Promise.all([import("./scene"), loadTrial(controller.signal)])
+      .then(async ([{ start }, trial]) => {
+        const api = await start(
           canvas.current!,
           (p) => {
             show("");
@@ -125,12 +141,20 @@ export default function Viewer() {
           },
           controller.signal,
           report,
-        ),
-      )
-      .then((api) => {
+          trial?.observations,
+          city,
+        );
+        if (trial && !controller.signal.aborted) {
+          const places = trialStops(api.rows, trial.examples);
+          const index = trialIndex(params, places.length);
+          if (!places.length || !api.inspect(places[index]))
+            throw Error("No comparison stop");
+          setTour({ trial, places, index, city });
+          reviewing(true);
+        }
         if (!controller.signal.aborted) {
           set(api);
-          walk(api.startedWalking);
+          walk(!!trial || api.startedWalking);
           ride(api.bikeView);
         }
       })
@@ -147,7 +171,33 @@ export default function Viewer() {
     pick(null);
     write("");
   };
+  const compare = (city: boolean, step?: number) => {
+    if (!scene || !tour) return;
+    const index =
+      (tour.index + (step ?? 0) + tour.places.length) % tour.places.length;
+    if (confidence) {
+      scene.confidence(false);
+      paint(false);
+    }
+    scene.municipal(city);
+    if (step !== undefined) {
+      scene.inspect(tour.places[index]);
+      reviewing(true);
+      walk(true);
+      pick(null);
+      show("");
+    }
+    setTour({ ...tour, index, city });
+    history.replaceState(
+      history.state,
+      "",
+      trialLink(location.href, index, city),
+    );
+  };
+  const current = tour?.places[tour.index];
+  const imageId = current && tour?.trial.sources[current.name];
   const jump = (p: Place) => {
+    reviewing(false);
     if (p.shop && !retail) {
       shops(true);
       scene?.toggleShops(true);
@@ -222,7 +272,33 @@ export default function Viewer() {
           <Icon id="info" />
         </button>
       </div>
-      {survey && !panel && !selection && (
+      {tour && current && review && !panel && !selection && (
+        <div className={s.review} aria-label="Façade comparison">
+          <button
+            aria-label="Previous façade"
+            onClick={() => compare(tour.city, -1)}
+          >
+            <Icon id="arrow" />
+          </button>
+          <button
+            className={s.stop}
+            title="Recenter on this façade"
+            onClick={() => compare(tour.city, 0)}
+          >
+            <small>
+              Study {tour.index + 1} / {tour.places.length}
+            </small>
+            <b aria-live="polite">{current.name}</b>
+          </button>
+          <button
+            aria-label="Next façade"
+            onClick={() => compare(tour.city, 1)}
+          >
+            <Icon id="arrow" />
+          </button>
+        </div>
+      )}
+      {survey && !review && !panel && !selection && (
         <div className={s.survey} data-capture={survey.stage}>
           {survey.stage === "error" ? (
             <button onClick={() => scene?.source(survey.city)}>
@@ -305,6 +381,24 @@ export default function Viewer() {
           ) : panel === "layers" ? (
             <>
               <h2>Map layers</h2>
+              {tour && (
+                <>
+                  <button
+                    className={s.nearest}
+                    onClick={() => compare(tour.city, 0)}
+                  >
+                    Resume façade study <Icon id="arrow" />
+                  </button>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={tour.city}
+                      onChange={() => compare(!tour.city)}
+                    />
+                    City 360° façades
+                  </label>
+                </>
+              )}
               <label>
                 <input
                   type="checkbox"
@@ -400,6 +494,7 @@ export default function Viewer() {
                   onChange={() => {
                     paint(!confidence);
                     scene?.confidence(!confidence);
+                    if (!confidence) reviewing(false);
                   }}
                 />
                 Roof height confidence
@@ -420,6 +515,14 @@ export default function Viewer() {
           ) : (
             <>
               <h2>About this model</h2>
+              {tour && (
+                <p>
+                  The four-street study estimates openings and wall colours from
+                  Ville de Montréal panoramas on Mapillary. Switch models to
+                  compare the same camera angle. Tap the address to return to
+                  it. Foliage and parked cars can hide entrances.
+                </p>
+              )}
               <p>
                 Our Villeray pilot covers 5.67 km², with 4,128 roof outlines and
                 15,011 trees. Terrain, roof colours and heights come from public
@@ -664,6 +767,7 @@ export default function Viewer() {
             <button
               onClick={() => {
                 if (walking) {
+                  reviewing(false);
                   scene?.go(selection);
                   scene?.walk(selection);
                   pick(null);
@@ -695,18 +799,51 @@ export default function Viewer() {
         <b>↑ N</b>
       </div>
       <div className={s.nav}>
-        <button onClick={wide} aria-label="Whole neighbourhood">
-          <Icon id="map" />
-          Overview
-        </button>
-        <button onClick={() => jump(stops[0])}>
-          <Icon id="home" />
-          Drolet
-        </button>
-        <button onClick={changeMode} className={s.primary}>
-          <Icon id={walking ? "up" : "walk"} />
-          {walking ? "Fly" : "Walk"}
-        </button>
+        {tour && review ? (
+          <>
+            <button aria-pressed={!tour.city} onClick={() => compare(false)}>
+              Base model
+            </button>
+            <button aria-pressed={tour.city} onClick={() => compare(true)}>
+              City 360°
+            </button>
+            {imageId && (
+              <a
+                className={s.photo}
+                target="_blank"
+                rel="noreferrer"
+                href={
+                  "https://www.mapillary.com/app/?pKey=" +
+                  imageId +
+                  "&focus=photo"
+                }
+              >
+                Photo ↗
+              </a>
+            )}
+            <button
+              aria-label="Exit façade study"
+              onClick={() => reviewing(false)}
+            >
+              <Icon id="close" />
+            </button>
+          </>
+        ) : (
+          <>
+            <button onClick={wide} aria-label="Whole neighbourhood">
+              <Icon id="map" />
+              Overview
+            </button>
+            <button onClick={() => jump(stops[0])}>
+              <Icon id="home" />
+              Drolet
+            </button>
+            <button onClick={changeMode} className={s.primary}>
+              <Icon id={walking ? "up" : "walk"} />
+              {walking ? "Fly" : "Walk"}
+            </button>
+          </>
+        )}
       </div>
       <div className={s.zoom}>
         {!walking && (

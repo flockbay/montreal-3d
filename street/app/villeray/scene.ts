@@ -1,3 +1,4 @@
+import { skyDome } from "./daylight";
 import { gestures } from "./navigation";
 import {
   rows as captures,
@@ -133,6 +134,9 @@ export async function start(
       o.receiveShadow = true;
     }
   });
+  const lightDirection = new T.Vector3(-75, 120, 65);
+  const dome = records.length ? skyDome(sky, lightDirection) : null;
+  if (dome) world.add(dome);
   const orbit = new OrbitControls(camera, canvas);
   orbit.disconnect();
   orbit.minDistance = 4;
@@ -287,7 +291,7 @@ export async function start(
       center = [t.x, t.z];
       paths.update(t.x, t.z);
       sun.target.position.copy(t);
-      sun.position.copy(t).add(new T.Vector3(-75, 120, 65));
+      sun.position.copy(t).add(lightDirection);
       render.shadowMap.needsUpdate = true;
     }
     if (close) close.visible = r < 165;
@@ -307,6 +311,10 @@ export async function start(
     camera.far = Math.max(800, r * 2.3 + 850);
     camera.updateProjectionMatrix();
     if (dirty) {
+      if (dome) {
+        dome.visible = r < 165;
+        dome.position.copy(camera.position);
+      }
       render.render(world, camera);
       canvas.dataset.range = r.toFixed(2);
       position(

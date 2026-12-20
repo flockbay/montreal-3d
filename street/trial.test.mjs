@@ -1,0 +1,34 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { trialLink, trialIndex, trialStops } from "./app/villeray/trial.ts";
+const targets = JSON.parse(
+  readFileSync(new URL("../runs/blocks/targets.json", import.meta.url)),
+);
+const examples = targets.filter((_, i) => i % 25 === 0).map((t) => t.address);
+test("route follows curated stops and skips missing walls and businesses", () => {
+  const rows = targets.map((t) => ({
+    name: t.address,
+    face: t,
+    roof: { id: t.roof },
+    x: 0,
+    z: 0,
+  }));
+  const stops = trialStops(
+    [{ name: examples[0], shop: {} }, ...rows],
+    [...examples, "no match"],
+  );
+  assert.deepEqual(
+    stops.map((s) => s.name),
+    examples,
+  );
+  assert.ok(stops.every((s) => s.roof && s.face && !s.shop));
+});
+test("comparison routes keep the model and address in shared links", () => {
+  const url = trialLink("https://example.com/villeray.html?trial=1", 3, false);
+  assert.equal(trialIndex(url.searchParams, 4), 3);
+  assert.equal(url.searchParams.get("model"), "base");
+  assert.equal(trialIndex(new URLSearchParams("trial=9"), 4), 0);
+  assert.equal(trialIndex(new URLSearchParams("trial=1.4"), 4), 0);
+  assert.equal(trialLink(url.href, 0, true).searchParams.has("model"), false);
+});
