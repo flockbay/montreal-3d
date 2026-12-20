@@ -1,5 +1,5 @@
 import { furnish } from "./elevation";
-import { storeys, type Elevations } from "./observations";
+import { nearWalls, storeys, type Elevations } from "./observations";
 import { leafRadius, treeRow, type Capture } from "./frontage";
 import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
@@ -170,21 +170,28 @@ export const confidence = {
 };
 function masonry() {
   const c = document.createElement("canvas");
-  c.width = c.height = 512;
+  c.width = c.height = 768;
   const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#e4e1d9";
+  // One running-bond tile spans about five metres in each direction.
+  let state = 73;
+  const noise = () => (state = (state * 16807) % 2147483647) / 2147483647;
+  ctx.fillStyle = "#f8f6ee";
   ctx.fillRect(0, 0, c.width, c.height);
-  for (let y = 0; y < 16; y++)
-    for (let x = -1; x < 8; x++) {
-      const left = x * 64 + (y % 2) * 32,
-        top = y * 32;
-      const value = 204 + (seed(x + " " + y) % 51);
-      ctx.fillStyle = "rgb(" + value + "," + value + "," + value + ")";
-      ctx.fillRect(left, top, 61, 29);
-      ctx.fillStyle = "rgba(0,0,0,.16)";
-      ctx.fillRect(left, top + 27, 61, 3);
-      ctx.fillRect(left + 60, top, 2, 30);
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 24; x++) {
+      const top = y * 12,
+        left = x * 32 + (y % 2) * 16;
+      const tone = Math.round(218 + noise() * 23);
+      for (const u of left > 736 ? [left, left - 768] : [left]) {
+        ctx.fillStyle = "rgb(" + tone + "," + tone + "," + tone + ")";
+        ctx.fillRect(u, top, 30.6, 10.7);
+        ctx.fillStyle = "rgba(0,0,0,.1)";
+        ctx.fillRect(u, top + 9.7, 30.6, 1);
+        for (let i = 0; i < 5; i++)
+          ctx.fillRect(u + noise() * 27, top + noise() * 8.6, 3, 1);
+      }
     }
+  }
   const map = new T.CanvasTexture(c);
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.anisotropy = 4;
@@ -203,18 +210,33 @@ function glazing() {
   });
   material.onBeforeCompile = (shader) => {
     // Interpolate the horizon in world space as the viewer passes each pane.
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <opaque_fragment>",
-      `
+    shader.vertexShader =
+      "varying vec2 pane;\n" +
+      shader.vertexShader.replace(
+        "#include <uv_vertex>",
+        "#include <uv_vertex>\npane=uv;",
+      );
+    shader.fragmentShader =
+      "varying vec2 pane;\n" +
+      shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
        vec3 eye=normalize(vViewPosition);
        vec3 reflection=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
-       float horizon=smoothstep(-.03,.33,reflection.y);
-       vec3 outside=mix(vec3(.056,.065,.061),vec3(.58,.76,.84),horizon);
+       float horizon=.22+.045*sin(reflection.x*21.+reflection.z*18.);
+       float sky=smoothstep(horizon-.07,horizon+.08,reflection.y);
+       vec3 street=mix(vec3(.032,.045,.04),vec3(.084,.10,.127),pane.y);
+       vec3 outside=mix(street,vec3(.48,.66,.76),sky);
        float fresnel=pow(1.-clamp(dot(eye,normal),0.,1.),5.);
-       outgoingLight=mix(outgoingLight,outside,.29+.55*fresnel);
+       float edge = min(pane.x,1.-pane.x);
+       float shade=smoothstep(0.,.05,min(edge,1.-pane.y));
+       float roll = smoothstep(.71,.74,pane.y);
+       float slat = .95+.05*sin(pane.y*138.);
+       vec3 inside=mix(outgoingLight*.61,outgoingLight*1.5*slat,roll*.54);
+       outgoingLight=mix(inside,outside,.27+.54*fresnel)*(.52+.48*shade);
        #include <opaque_fragment>
     `,
-    );
+      );
   };
   return material;
 }
@@ -373,8 +395,8 @@ export function buildings(
             y + h,
             tint.multiplyScalar(1.34),
             i,
-            width / 1.68,
-            (h + 0.16) / 1.2,
+            width / 5.04,
+            (h + 0.16) / 4.8,
           );
           const dx = (d[0] - a[0]) / width,
             dz = (d[1] - a[1]) / width;
@@ -398,6 +420,8 @@ export function buildings(
               high,
               high,
               new T.Color(fill),
+              1,
+              1,
               i,
             );
           }
@@ -649,7 +673,14 @@ function branchTree(
   }
   branch(origin, seed, 0, h * 0.35, h * 0.017, 4);
 }
-export function gardens(data: District, rows: Capture[]) {
+export function gardens(
+  data: District,
+  rows: Capture[],
+  elevations?: Elevations,
+) {
+  const nearby = elevations?.size
+    ? nearWalls(elevations.keys(), 15)
+    : undefined;
   const result = new T.Group(),
     tiles = new Map<string, Instances[]>();
   const surveyed = new Map<string, [Instances, Instances]>();
@@ -666,10 +697,13 @@ export function gardens(data: District, rows: Capture[]) {
   ];
   data.trees.forEach(([x, z, h, pine], i) => {
     const row = pine ? undefined : treeRow(rows, x, z);
+    const local = !pine && !row && nearby?.(x, z);
     const key = row
       ? "survey:" + row.roofs[0]
-      : Math.floor(x / 420) + " " + Math.floor(z / 420);
-    if (row) {
+      : local
+        ? "branch:" + Math.floor(x / 64) + " " + Math.floor(z / 64)
+        : Math.floor(x / 420) + " " + Math.floor(z / 420);
+    if (row || local) {
       if (!surveyed.has(key))
         surveyed.set(key, [new Instances(), new Instances()]);
       branchTree(
@@ -708,11 +742,24 @@ export function gardens(data: District, rows: Capture[]) {
   for (const [key, [a, b, c]] of tiles) {
     const group = new T.Group();
     group.add(a.render(cylinder), b.render(ball), c.render(cone));
-    result.add(group);
     const branches = surveyed.get(key);
     if (branches) {
       const detail = new T.Group();
       detail.add(branches[0].render(cylinder), branches[1].render(ball));
+      if (key.startsWith("branch:")) {
+        const [x, z] = key
+          .slice(7)
+          .split(" ")
+          .map((k) => Number(k) * 64 + 32);
+        const treeTile = new T.LOD();
+        treeTile.position.set(x, height(data.heights, x, z), z);
+        for (const layer of [group, detail])
+          layer.position.copy(treeTile.position).negate();
+        treeTile.addLevel(detail, 0);
+        treeTile.addLevel(group, 150, 0.1);
+        result.add(treeTile);
+        continue;
+      }
       detail.visible = false;
       detail.userData.detail = true;
       group.userData.surveyRoof = detail.userData.surveyRoof = Number(
@@ -720,6 +767,7 @@ export function gardens(data: District, rows: Capture[]) {
       );
       result.add(detail);
     }
+    result.add(group);
   }
   result.add(parkFurniture(data));
   return result;

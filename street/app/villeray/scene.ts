@@ -117,7 +117,7 @@ export async function start(
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, capturedRoofs, records),
     blocks = buildings(data, texture, capturedRoofs, elevations),
-    trees = gardens(data, captures);
+    trees = gardens(data, captures, elevations);
   function showMunicipal(on: boolean) {
     municipalOn = on;
     for (const m of blocks.children)

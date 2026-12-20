@@ -224,3 +224,38 @@ export function streetEye(
   }
   return best;
 }
+
+// Bucket wall segments by the area their tree canopies could overlap.
+export function nearWalls(faces: Iterable<Face>, radius: number) {
+  const tiles = new Map<string, Face[]>();
+  const cell = (x: number) => Math.floor(x / (radius * 2));
+  for (const face of faces) {
+    const { a, b } = face;
+    for (
+      let i = cell(Math.min(a[0], b[0]) - radius);
+      i <= cell(Math.max(a[0], b[0]) + radius);
+      i++
+    )
+      for (
+        let j = cell(Math.min(a[1], b[1]) - radius);
+        j <= cell(Math.max(a[1], b[1]) + radius);
+        j++
+      ) {
+        const key = i + " " + j;
+        if (!tiles.has(key)) tiles.set(key, []);
+        tiles.get(key)!.push(face);
+      }
+  }
+  return (x: number, z: number) =>
+    tiles.get(cell(x) + " " + cell(z))?.some(({ a, b }) => {
+      const dx = b[0] - a[0],
+        dz = b[1] - a[1];
+      const u = x - a[0],
+        v = z - a[1];
+      const along = Math.min(
+        1,
+        Math.max(0, (u * dx + v * dz) / (dx * dx + dz * dz)),
+      );
+      return Math.hypot(u - dx * along, v - dz * along) <= radius;
+    }) ?? false;
+}

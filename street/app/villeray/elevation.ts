@@ -59,7 +59,15 @@ export function furnish(
         (p) =>
           Math.abs(p.u - u) < w * 0.5 && Math.abs(p.y - p.h / 2 - sill) < 0.7,
       );
-      const floor = access ? access.y - access.h / 2 : sill;
+      const glazing = panels.filter(
+        (p) =>
+          p.kind === "window" &&
+          Math.abs(p.u - u) < (p.w + w) / 2 &&
+          Math.abs(p.y - p.h / 2 - sill) < 0.8,
+      );
+      const floor = access
+        ? access.y - access.h / 2
+        : Math.min(sill, ...glazing.map((p) => p.y - p.h / 2 - 0.46));
       box(u, floor - 0.083, depth / 2, w, 0.165, depth, stone);
       box(u, floor - 0.115, depth, w, 0.07, 0.045, iron);
       const railH = Math.min(1.15, Math.max(0.85, h));

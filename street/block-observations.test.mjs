@@ -181,3 +181,32 @@ test("apply extracted casing colour only to the measured trim", async () => {
     !boxes.some(([, , , width, , , c]) => width === w && c === trimColor),
   );
 });
+test("tree detail follows measured wall segments including the ends", async () => {
+  const { nearWalls } = await import("./app/villeray/observations.ts");
+  const inReach = nearWalls([{ a: [-16, -40], b: [-16, 40] }], 15);
+  assert.equal(inReach(-1, 30), true);
+  assert.equal(inReach(-1, 41), false);
+  assert.equal(inReach(-16, 55), true);
+  assert.equal(inReach(-16, 55.01), false);
+  assert.equal(nearWalls([], 15)(0, 0), false);
+});
+test("a balcony slab stays below a window sill with no adjacent access door", async () => {
+  const { furnish } = await import("./app/villeray/elevation.ts");
+  const glass = { kind: "window", u: 0, y: 4.9, w: 1.6, h: 1.4 };
+  const rail = { kind: "balcony", u: 0, y: 5, w: 1.8, h: 1 };
+  const boxes = [];
+  furnish(
+    (...p) => boxes.push(p),
+    [glass, rail],
+    7,
+    7.2,
+    2.4,
+    14,
+    () => 0,
+  );
+  const slab = boxes.find(
+    ([, , v, , h, d]) => v > 0.4 && d > 1 && h > 0.1 && h < 0.2,
+  );
+  assert.ok(slab);
+  assert.ok(slab[1] + slab[4] / 2 < glass.y - glass.h / 2 - 0.18);
+});
