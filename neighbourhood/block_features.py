@@ -25,6 +25,7 @@ Colour errors compare unlit RGB swatches with exposure-compensated held-out
 samples on a 0 to 255 scale. Both sets share segmentation and exposure models.
 These checks measure cross-view consistency, not surveyed physical accuracy.
 
+A shared colour control uses one median RGB swatch across all fitted walls.
 The baseline approximates the window grid and palette in street/app/villeray/
 model.ts. Comparison excludes 3D trim, inferred panels, lighting and storefront
 overlays from both methods. The benchmark runs before viewer postprocessing.
@@ -357,6 +358,7 @@ def compare(models, checks, tiles=None):
     reserved = {v["key"] for views in checks.values() for v in views}
     if seen & reserved:
         raise ValueError("One or more test images appeared among fit panoramas")
+    shared = swatch([list(bytes.fromhex(m["color"][1:])) for m in models if m["color"]])
     details = []
     kinds = ("door", "window", "balcony")
     for model in models:
@@ -377,6 +379,9 @@ def compare(models, checks, tiles=None):
                 if baseline and error is not None
                 else None,
                 "color_mae": error,
+                "shared_color_mae": color_mae(shared, test["color"])
+                if error is not None
+                else None,
                 "repeats": {k: repeat_counts(model, test, k) for k in kinds},
             }
         )
@@ -404,6 +409,8 @@ def compare(models, checks, tiles=None):
         "tile_overlap": summary("tile_overlap"),
         "tile_color_mae": summary("tile_color_mae"),
         "color_mae": summary("color_mae"),
+        "shared_color": shared,
+        "shared_color_mae": summary("shared_color_mae"),
         "repeats": counts,
         "details": details,
     }

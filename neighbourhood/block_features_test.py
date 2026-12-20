@@ -146,3 +146,13 @@ class Features(unittest.TestCase):
         self.assertEqual(report["tile_overlap"]["count"], report["overlap"]["count"])
         self.assertEqual(report["tile_overlap"]["median"], 0)
         self.assertGreater(report["tile_color_mae"]["median"], 99)
+
+    def test_one_shared_color_is_fit_only(self):
+        self.place()
+        models = [
+            {"address": str(i), "color": color, "views": [str(i)], "openings": []}
+            for i, color in enumerate(["#000000", "#888888", "#ffffff"])
+        ]
+        report = bf.compare(models, {"0": [self.view("test")]})
+        self.assertEqual(report["shared_color"], "#888888")
+        self.assertEqual(report["shared_color_mae"], {"count": 1, "median": 47.67})
