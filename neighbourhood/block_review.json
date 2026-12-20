@@ -1,0 +1,46 @@
+{
+  "trial": "c9c6d866db2db93ae47b40403067b70f6265d305d7702089af3d3ed7daae1ff0",
+  "credits": "22982a442e01a7e48d7c2a6d15d0ce4aa2cbd6061d9e59ef5a7a98016b58f442",
+  "views": [
+    {
+      "address": "7406–7408 avenue De Chateaubriand",
+      "id": "1071998101316543",
+      "sha256": "635a20f8a449049448eebae6b9a1ddaa1a6def1f7b663a83af050fcb43bfc31a"
+    },
+    {
+      "address": "7376–7382 rue Saint-Denis",
+      "id": "7830567910379032",
+      "sha256": "b4339e78c2fdc7fa3dc9f0b608f6be976040113c375062137b0ab481bf76b3ca"
+    },
+    {
+      "address": "7355–7357 avenue Henri-Julien",
+      "id": "1069241115204804",
+      "sha256": "ee52b9aeb277e30a51fdbc2523d32d7cc77afe93a83910bcd4329ec783036ae7"
+    },
+    {
+      "address": "7426–7432 avenue De Chateaubriand",
+      "id": "3945677692311982",
+      "sha256": "b6d0e506f946d9083bdffac649472843a04c21bb8fff02bfd2521ff0ac54ba49"
+    },
+    {
+      "address": "7306–7310 rue Saint-Denis",
+      "id": "2366889300313629",
+      "sha256": "2155034eaca517a614007933a166ff014405a83c99dfb08ca6e2f2b97ef9717f"
+    },
+    {
+      "address": "7416–7424 avenue Henri-Julien",
+      "id": "1206638770416403",
+      "sha256": "7a1b07ea68208190333ac952bd478ae40d90eb47134c0df998c7ac4f2c57b32d"
+    },
+    {
+      "address": "7497–7499 rue Saint-Denis",
+      "id": "497242593271185",
+      "sha256": "ce4ae4919e50ffe5e2f1cda8f46f1be9784650368c13ca9ddadeb553168cc4d3"
+    },
+    {
+      "address": "7331–7333 rue Berri",
+      "id": "1061706052080330",
+      "sha256": "27c237d2481b4c9706034c6a31c24f8f1d4f4d031627a1472bc83e087ee89eba"
+    }
+  ]
+}
