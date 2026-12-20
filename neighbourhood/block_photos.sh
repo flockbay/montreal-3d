@@ -4,6 +4,8 @@ umask 077
 root=$(cd "$(dirname "$0")/.." && pwd)
 lib="$root/runs/pano-full"
 work="$root/runs/blocks"
+if [[ "${1:-}" == "--older" ]]; then work="$work-older"; shift; fi
+if [[ "${1:-}" == "--newer" ]]; then work="$work-newer"; shift; fi
 if [[ "${1:-}" == "--check" ]]; then work="$work-check"; shift; fi
 if [[ "${1:-}" == "--audit" ]]; then work="$work-audit"; shift; fi
 if [[ "${1:-}" == "--dense" ]]; then

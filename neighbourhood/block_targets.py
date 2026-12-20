@@ -16,7 +16,7 @@ STREETS = [
 ]
 
 
-def targets(root=ROOT, *, check=False):
+def targets(root=ROOT, *, check=False, streets=STREETS):
     inputs = root / "runs/coverage-plan/district"
     selection = json.loads((inputs / "selection.json").read_bytes())
     chosen = set(selection["first"] + selection["additional"])
@@ -29,7 +29,7 @@ def targets(root=ROOT, *, check=False):
     for row in json.loads((inputs / "candidates.json").read_bytes()):
         address = row["address"]
         number, street = address.split(" ", 1)
-        if street not in STREETS or not re.match("7[34]\\d\\d", number):
+        if street not in streets or not re.match("7[34]\\d\\d", number):
             continue
         if check:
             holdout.append(row)
@@ -67,7 +67,7 @@ def targets(root=ROOT, *, check=False):
         extra = set(choose(groups, set()))
         for source, r in zip(holdout, result, strict=True):
             r["candidate_ids"] = sorted(extra.intersection(source["candidate_ids"]))
-    return sorted(result, key=lambda r: (STREETS.index(r["street"]), r["address"]))
+    return sorted(result, key=lambda r: (streets.index(r["street"]), r["address"]))
 
 
 def weighted_views(rows, candidates, photos):
