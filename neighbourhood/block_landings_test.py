@@ -145,3 +145,58 @@ class SharedLanding(unittest.TestCase):
             lines[1][0][0], (3.2 + landing.rails.PAD) * landing.rails.PPM, places=1
         )
         self.assertNotEqual(lines[0][0][1], lines[1][0][1])
+
+
+class PairedDoors(unittest.TestCase):
+    def setUp(self):
+        self.wall = {"width": 8, "height": 8}
+        self.pair = [
+            {"x": 0.32, "w": 0.11, "y": 0.26, "h": 0.24, "kind": "door"},
+            {"x": 0.46, "w": 0.108, "y": 0.23, "h": 0.27, "kind": "door"},
+        ]
+
+    def views(self, tops, count=3):
+        import cv2 as cv
+
+        result = {}
+        for i in range(count):
+            im = np.full((800, 800), 70, np.uint8)
+            for p, top in zip(self.pair, tops, strict=True):
+                x = round(p["x"] * 800)
+                cv.rectangle(
+                    im,
+                    (x, 400 - round(top * 100)),
+                    (x + 86, 400),
+                    110 if i else 180,
+                    -1,
+                )
+            cv.line(im, (256, 208), (342, 208), 20, 3)
+            cv.line(im, (200, 135), (500, 135), 255, 4)
+            result[i] = ((i, 2, 10), base.field(im, np.ones_like(im)), [])
+        return result
+
+    def test_common_frame_beats_panel_shadow_and_overhead_canopy(self):
+        fit = landing.match_pair(self.wall, self.views([2.2, 2.2]), self.pair)
+        a, b = fit
+        self.assertEqual((a["w"], a["y"], a["h"]), (b["w"], b["y"], b["h"]))
+        self.assertAlmostEqual(a["h"] * 8, 2.2, delta=0.05)
+        for old, p in zip(self.pair, fit, strict=True):
+            self.assertAlmostEqual(old["x"] + old["w"] / 2, p["x"] + p["w"] / 2)
+            self.assertAlmostEqual(p["y"] + p["h"], 0.5)
+        self.assertEqual(self.pair[0]["h"], 0.24)
+
+    def test_conflicting_frames_and_weak_evidence_keep_dimensions(self):
+        for v in [self.views([2.01, 2.29]), self.views([2.2, 2.2], 1), {}]:
+            self.assertEqual(landing.match_pair(self.wall, v, self.pair), self.pair)
+
+    def test_unrelated_doors_are_not_twins(self):
+        views = self.views([2.2, 2.2])
+        a, b = self.pair
+        for group in [
+            [a],
+            [a, b, dict(b, x=0.63)],
+            [a, dict(b, w=0.15)],
+            [a, dict(b, x=0.7)],
+            [a, dict(b, y=0.21)],
+        ]:
+            self.assertEqual(landing.match_pair(self.wall, views, group), group)

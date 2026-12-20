@@ -170,7 +170,7 @@ function variant(layout, source, face, roof, shop) {
   };
 }
 
-export function study(rails = false, landings = false) {
+export function study(rails = false, landings = false, pairs = false) {
   const { buildings } = district("district"),
     shops = district("shops");
   attachFronts(shops, buildings);
@@ -183,7 +183,7 @@ export function study(rails = false, landings = false) {
   const surveyed = new Set(captures.flatMap((c) => c.roofs));
   const hashes = json(work + "study-hashes.json");
   const keys = landings
-    ? ["trial", "rails", "landings"]
+    ? ["trial", pairs ? "independent" : "rails", "landings"]
     : rails
       ? ["trial", "model", "rails"]
       : ["trial", "threshold-restricted", "model"];
@@ -198,14 +198,17 @@ export function study(rails = false, landings = false) {
     if (manifest.baseline !== hashes.rails)
       throw Error("Stair baseline changed");
     hashes.landings = manifest.model;
+    hashes.independent = manifest.independent;
   }
   const variants = keys.map((key) => {
     const path =
-      key === "rails" || key === "landings"
-        ? work + key + "/model.json"
-        : key === "model"
-          ? work + "study-model.json"
-          : "../runs/blocks/" + key + ".json";
+      key === "independent"
+        ? work + "landings/independent.json"
+        : key === "rails" || key === "landings"
+          ? work + key + "/model.json"
+          : key === "model"
+            ? work + "study-model.json"
+            : "../runs/blocks/" + key + ".json";
     const raw = readFileSync(file(path));
     if (createHash("sha256").update(raw).digest("hex") !== hashes[key])
       throw Error("Stale inputs " + key);
@@ -241,20 +244,30 @@ if (
   process.argv[1] &&
   pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
-  const landings = process.argv.includes("--landings");
+  const pairs = process.argv.includes("--pairs");
+  const landings = pairs || process.argv.includes("--landings");
   const rails = landings || process.argv.includes("--rails");
-  const rows = study(rails, landings);
-  const out = work + (landings ? "landings/" : rails ? "rails/" : "");
-  const report = rows.map(({ name, width, height, models, shop }) => ({
-    name,
-    width,
-    height,
-    shop,
-    models: models.map(({ panels, joint }) => ({ panels, joint })),
-  }));
-  writeFileSync(file(out + "rendered.json"), JSON.stringify(report));
-  if (!process.argv.includes("--measure"))
-    writeFileSync(file(out + "index.html"), page(rows, rails, landings));
+  const rows = study(rails, landings, pairs);
+  if (pairs) {
+    const matched = rows.filter((row) => row.models[2].shared?.independent);
+    if (!matched.length) throw Error("No matching pairs");
+    writeFileSync(
+      file(work + "landings/pairs.html"),
+      page(matched, true, true),
+    );
+  } else {
+    const out = work + (landings ? "landings/" : rails ? "rails/" : "");
+    const report = rows.map(({ name, width, height, models, shop }) => ({
+      name,
+      width,
+      height,
+      shop,
+      models: models.map(({ panels, joint }) => ({ panels, joint })),
+    }));
+    writeFileSync(file(out + "rendered.json"), JSON.stringify(report));
+    if (!process.argv.includes("--measure"))
+      writeFileSync(file(out + "index.html"), page(rows, rails, landings));
+  }
 }
 
 export function fitDistance(house, aspect, angle, tilt) {

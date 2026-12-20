@@ -214,17 +214,74 @@ def infer(wall, views, wide_views, openings, span):
     return opts
 
 
-def connect(row, option, wall, attach):
+def header_profiles(wall, views, doors, heights):
+    floor = (1 - doors[0]["y"] - doors[0]["h"]) * wall["height"]
+    profiles = []
+    for door in doors:
+        x = wall["width"] * (
+            door["x"] + np.linspace(0.06, 0.94, 41)[None, :] * door["w"]
+        )
+        profiles.append(plane(wall, views, x, floor + heights[:, None], 0, 2).mean(1))
+    return np.stack(profiles)
+
+
+def match_pair(wall, views, doors):
+    """Fit a repeated door leaf only when two views support both headers."""
+    if len(doors) != 2 or len(views) < 2:
+        return doors
+    a, b = doors
+    w, h = wall["width"], wall["height"]
+    gap = (b["x"] - a["x"] - a["w"]) * w
+    if not (
+        0.059 <= gap <= 0.38
+        and abs(a["y"] + a["h"] - b["y"] - b["h"]) < 0.001
+        and abs(a["w"] - b["w"]) * w <= 0.10
+        and abs(a["h"] - b["h"]) * h <= 0.32
+    ):
+        return doors
+    # The canopy and transom can have much stronger edges than the leaf.
+    heights = np.arange(1.86, 2.351, 0.02)
+    scores = header_profiles(wall, views, doors, heights)
+    joint = scores.min(0)
+    peaks = scores.max(1)
+    relative = scores / np.maximum(0.01, peaks[:, None, :])
+    support = (joint >= 0.20) & (relative.min(0) >= 0.38) & (relative.max(0) >= 0.85)
+    best = np.argmax(np.where(support.sum(1) >= 2, joint.mean(1), -1))
+    top = heights[best]
+    level = a["y"] + a["h"]
+    if (
+        support[best].sum() < 2
+        or top > level * h
+        or any(abs(p["h"] * h - top) > 0.32 for p in doors)
+    ):
+        return doors
+    width = (a["w"] + b["w"]) / 2
+    return [
+        dict(
+            p,
+            x=p["x"] + (p["w"] - width) / 2,
+            w=width,
+            h=float(top / h),
+            y=float(level - top / h),
+        )
+        for p in doors
+    ]
+
+
+def connect(row, option, wall, attach, views=None):
     doors = option["doors"]
     changed = separate(doors, wall["width"])
     if not changed:
         raise ValueError("Overlapping thresholds")
     level = 1 - option["deck"][1] / wall["height"]
-    adjusted = [dict(p, kind="door", h=level - p["y"]) for p in changed]
+    independent = [dict(p, kind="door", h=level - p["y"]) for p in changed]
+    adjusted = match_pair(wall, views or {}, independent)
     revised = [adjusted[doors.index(p)] if p in doors else p for p in row["openings"]]
     case = dict(option, status="accepted", box=adjusted[0], doors=adjusted)
     result = rails.connect(dict(row, openings=revised), case, wall)
     result["shared"] = {"deck": option["deck"], "doors": adjusted}
+    if independent != adjusted:
+        result["shared"]["independent"] = independent
     if attach:
         result["shape"] = option["kind"]
         result["steps"] = rails.mesh(option["kind"], option["flight"])
@@ -252,8 +309,10 @@ def freeze():
     refs = base.references()
     rails.independent([rows, rails.photo_rows("check"), rails.photo_rows("audit")])
     results = []
+    independent = []
     details = {}
     for row in source["observations"]:
+        control = row
         n = row["address"]
         if cases[n]["status"] == "ambiguous bays":
             wall = walls[n]
@@ -272,7 +331,12 @@ def freeze():
             if options:
                 attach = decide(options)
                 if attach or np.count_nonzero(np.array(options[0]["slab"]) > 0.35) >= 3:
-                    row = connect(row, options[0], wall, attach)
+                    row = connect(row, options[0], wall, attach, views)
+                    control = (
+                        connect(control, options[0], wall, attach)
+                        if "independent" in row["shared"]
+                        else row
+                    )
                     status = "flight" if attach else "deck"
             details[n] = {
                 "status": status,
@@ -281,8 +345,12 @@ def freeze():
             }
             print(n, status, len(row.get("shared", {}).get("doors", [])), flush=True)
         results.append(row)
+        independent.append(control)
     hashes = {
         "model": rails.save(OUT / "model.json", dict(source, observations=results)),
+        "independent": rails.save(
+            OUT / "independent.json", dict(source, observations=independent)
+        ),
         "cases": rails.save(OUT / "cases.json", details),
         "baseline": base.read(rails.OUT / "hashes.json")["model"],
     }
@@ -306,6 +374,20 @@ def outlines(row, camera, wall):
             line([x, x, right, right, x], [floor, top, top, floor, floor], 0.0)
         )
     return result
+
+
+def header_check(wall, views, shared):
+    def mean_edges(doors):
+        heights = np.array([p["h"] * wall["height"] for p in doors])
+        scores = header_profiles(wall, views, doors, heights)
+        return scores[[0, 1], [0, 1]].mean(0)
+
+    before = mean_edges(shared["independent"])
+    after = mean_edges(shared["doors"])
+    return {
+        k: [round(float(a), 4), round(float(b), 4)]
+        for k, a, b in zip(views, before, after, strict=True)
+    }
 
 
 def review():
@@ -344,6 +426,10 @@ def review():
             else:
                 views = rails.contrast(wall, [r for r in raw if r["address"] == n], 0.5)
                 keys = list(views)
+                if views and shared and "independent" in shared:
+                    report[n].setdefault("headers", {}).update(
+                        header_check(wall, views, shared)
+                    )
                 if shared:
                     report[n]["slab"].update(
                         zip(keys, slab_check(wall, shared["deck"], views), strict=True)

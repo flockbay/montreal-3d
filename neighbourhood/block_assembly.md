@@ -95,3 +95,11 @@ The model searches for horizontal slab edges and posts across several depths. It
 A check passes when the projected edges score above the average for copies shifted 60 cm up and down. This only tests vertical agreement. The slab passed 17 of 17 checks and the rails passed 10 of 15. The check totals count façade views, which may include a shared camera across adjacent properties. Neither score verifies individual door counts. The fit at 7466–7470 appears to miss additional upper openings. Some ground doors and stair runs at 7411–7417 also look duplicated.
 
 The batch keeps the other 185 models unchanged. Compare `runs/assemblies/landings/evaluation.json` with `runs/assemblies/rails/competition.json` for the per-address decisions. All photos, trace coordinates and generated scenes stay local.
+
+## Paired doors
+
+At 7353–7357 De Chateaubriand the two upper doors share a threshold. The separate estimates placed the left head 23 cm below the right. The [Drolet detail loop](../row/detail_loop.py) preserved an existing common head and threshold. Here we estimate the common head from the municipal views.
+
+The fit considers exactly two doors on a shared landing, up to 38 cm apart with estimated widths within 10 cm. It looks for horizontal edges across both leaves between 1.86 and 2.34 m above the landing. At least two cameras must support the same height. A strong frame on one side can help a partly shaded neighbour. The average width preserves both centres and the gap. The search range excludes some tall doors and a strong shared decorative line could still fool it.
+
+Run `neighbourhood/stair_study.sh` to build `runs/assemblies/landings/pairs.html`. Before and After keep the stair, landing and viewing angle fixed. Only 7353–7357 changed among the eight landing cases. Both doors now measure about 0.87 × 2.22 m in the model. The average horizontal edge response at the two predicted heads rose from 0.315 to 0.506 and 0.259 to 0.389 in the two check photos. The third view was dark and fell from 0.012 to 0.006. These scores measure image contrast. The actual leaf dimensions, colour and glazing remain unverified.

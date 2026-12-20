@@ -246,3 +246,26 @@ test("near-level adjacent entrances share one ground stair, separated doors stay
     assert.deepEqual(groupPorches([a, other]), [a, other]);
   }
 });
+
+test(
+  "paired door study isolates the fit at a fixed landing",
+  { skip: !hasLandings },
+  () => {
+    const houses = study(true, true, true);
+    const house = houses.find((r) =>
+      r.name.startsWith("7353–7357 avenue De Chateaubriand"),
+    );
+    const [, before, after] = house.models;
+    assert.deepEqual(before.flight, after.flight);
+    const top = (m) => m.panels.filter((p) => p.kind === "door" && p.y > 4);
+    const [a, b] = top(before),
+      [c, d] = top(after);
+    assert.ok(Math.abs(a.h - b.h) > 0.2);
+    assert.ok(Math.abs(c.h - d.h) < 1e-6 && Math.abs(c.w - d.w) < 1e-6);
+    assert.ok(Math.abs(c.y - d.y) < 1e-6 && Math.abs(c.h - 2.2) < 0.06);
+    assert.deepEqual(
+      houses.filter((r) => r.models[2].shared?.independent).map((r) => r.name),
+      [house.name],
+    );
+  },
+);

@@ -537,6 +537,16 @@
                   " m landing."
                 : "No supported upper stair. The model keeps the local layout.",
         ][mode];
+        const pair = house.models[2].shared;
+        if (pair?.independent && house.models[1].shared && mode) {
+          $("#label").textContent =
+            mode === 1 ? "Separate estimates" : "Matched frames · estimate";
+          const heights = (mode === 1 ? pair.independent : pair.doors).map(
+            (p) => (p.h * h).toFixed(2),
+          );
+          $("#note").textContent =
+            "Door heights · " + heights.join(" m and ") + " m";
+        }
         document
           .querySelectorAll("#switch button")
           .forEach((b, i) =>
