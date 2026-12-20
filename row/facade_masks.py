@@ -39,6 +39,11 @@ def fuse(openings, facade, street):
     ) + np.stack([cover * 0] * 5 + [cover])
 
 
+def upright(image):
+    """Compensate for the phone rotation inside photo_depth.prepare."""
+    return prepare(cv.rotate(image, cv.ROTATE_90_COUNTERCLOCKWISE))
+
+
 def generate(work, weights):
     import torch
     from transformers import SegformerForSemanticSegmentation
@@ -73,10 +78,7 @@ def generate(work, weights):
     with torch.inference_mode():
         for start in range(0, len(items), 4):
             batch = items[start : start + 4]
-            photos = [
-                prepare(cv.rotate(cv.imread(str(p)), cv.ROTATE_90_COUNTERCLOCKWISE))
-                for _, p in batch
-            ]
+            photos = [upright(cv.imread(str(p))) for _, p in batch]
             x = torch.from_numpy(np.stack(photos)).to(device)
             outputs = [
                 m(pixel_values=x).logits.softmax(1).cpu().numpy() for m in models
