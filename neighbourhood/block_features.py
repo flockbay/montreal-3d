@@ -231,7 +231,97 @@ def masks(work, rows):
             )[:, :, ::-1]
 
 
-def analyze(targets, rows, work):
+def repeat_counts(a, b, kind):
+    """One-to-one repeated detections of the same type at 25% rectangle IoU."""
+
+    def coords(row):
+        return [
+            np.array([o[k] for k in "xywh"])
+            for o in row["openings"]
+            if o["kind"] == kind
+        ]
+
+    first, second = coords(a), coords(b)
+    pairs = []
+    for i, x in enumerate(first):
+        for j, y in enumerate(second):
+            area = x[2] * x[3]
+            area2 = y[2] * y[3]
+            hit = affinity(x, y) * min(area, area2)
+            ratio = hit / (area + area2 - hit)
+            if ratio >= 0.25:
+                pairs.append((ratio, i, j))
+    used = set()
+    matched = set()
+    for _, i, j in sorted(pairs, reverse=True):
+        if i not in used and j not in matched:
+            used.add(i)
+            matched.add(j)
+    return {"fit": len(first), "test": len(second), "matched": len(matched)}
+
+
+def compare(models, checks):
+    """Compare independent panorama groups. Every address has equal weight."""
+    seen = {key for model in models for key in model["views"]}
+    reserved = {v["key"] for views in checks.values() for v in views}
+    if seen & reserved:
+        raise ValueError("One or more test images appeared among fit panoramas")
+    details = []
+    kinds = ("door", "window", "balcony")
+    for model in models:
+        address = model["address"]
+        views = checks.get(address, [])
+        if not views or not model["views"]:
+            continue
+        test = combine(views)
+        scores = [score for v in views if (score := iou(model, v)) is not None]
+        colors = [
+            np.array(list(bytes.fromhex(c[1:])), dtype=int)
+            for c in (model["color"], test["color"])
+            if c
+        ]
+        error = (
+            round(float(np.abs(colors[0] - colors[1]).mean()), 2)
+            if len(colors) == 2
+            else None
+        )
+        details.append(
+            {
+                "address": address,
+                "test": test["views"],
+                "overlap": round(float(np.median(scores)), 4) if scores else None,
+                "color_mae": error,
+                "repeats": {k: repeat_counts(model, test, k) for k in kinds},
+            }
+        )
+
+    def summary(key):
+        values = [r[key] for r in details if r[key] is not None]
+        return {
+            "count": len(values),
+            "median": round(float(np.median(values)), 4) if values else None,
+        }
+
+    counts = {}
+    for kind in kinds:
+        stats = [r["repeats"][kind] for r in details]
+        counts[kind] = {k: sum(s[k] for s in stats) for k in ("fit", "test", "matched")}
+        counts[kind]["addresses"] = sum(s["matched"] > 0 for s in stats)
+        counts[kind]["median_per_address"] = (
+            float(np.median([s["matched"] for s in stats])) if stats else None
+        )
+    return {
+        "addresses": len(details),
+        "fit_panoramas": len(seen),
+        "test_panoramas": len(reserved),
+        "overlap": summary("overlap"),
+        "color_mae": summary("color_mae"),
+        "repeats": counts,
+        "details": details,
+    }
+
+
+def analyze(targets, rows, work, reserved=None):
     by_address = defaultdict(list)
     for row in rows:
         by_address[row["address"]].append(row)
@@ -256,6 +346,8 @@ def analyze(targets, rows, work):
             )
             if view["visible"] > 0.14:
                 views.append(view)
+        if reserved is not None:
+            reserved[address] = views
         result = combine(views)
         results.append({"address": address, **result})
         if len(views) >= 3:
@@ -276,10 +368,17 @@ def analyze(targets, rows, work):
     return results, checks
 
 
-def run(work):
+def run(work, reference):
     targets = json.loads((work / "targets.json").read_text())
     rows = json.loads((work / "crops.json").read_text())
-    results, checks = analyze(targets, rows, work)
+    reserved = {} if reference else None
+    results, checks = analyze(targets, rows, work, reserved)
+    if reference:
+        comparison = compare(json.loads(reference.read_text()), reserved)
+        (work / "feature-comparison.json").write_text(
+            json.dumps(comparison, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+        )
+        print({k: v for k, v in comparison.items() if k != "details"})
     for name, data in [("features.json", results), ("feature-checks.json", checks)]:
         path = work / name
         tmp = path.with_suffix(".tmp")
@@ -306,4 +405,8 @@ def run(work):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work", type=Path, default=ROOT / "runs/blocks")
-    run(parser.parse_args().work)
+    parser.add_argument(
+        "--compare", type=Path, help="Features fit using separate municipal panoramas"
+    )
+    args = parser.parse_args()
+    run(args.work, args.compare)

@@ -112,3 +112,17 @@ class Features(unittest.TestCase):
         self.assertEqual(bf.combine([self.view()])["trimColor"], "#ebe4da")
         self.labels[:64] = 2
         self.assertIsNone(bf.combine([self.view()])["trimColor"])
+
+    def test_independent_images_only(self):
+        self.place()
+        model = {"address": "example", **bf.combine([self.view("train")])}
+        with self.assertRaises(ValueError):
+            bf.compare([model], {"another": [self.view("train")]})
+        report = bf.compare(
+            [model], {"example": [self.view("reserved"), self.view("other")]}
+        )
+        self.assertEqual(report["overlap"]["count"], 1)
+        self.assertGreater(report["overlap"]["median"], 0.95)
+        self.assertEqual(report["color_mae"]["median"], 0)
+        self.assertEqual(report["repeats"]["door"]["matched"], 1)
+        self.assertEqual(report["repeats"]["window"]["matched"], 1)
