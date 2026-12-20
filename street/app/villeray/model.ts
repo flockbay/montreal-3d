@@ -1,3 +1,4 @@
+import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
 import * as T from "three";
 import {
@@ -145,18 +146,13 @@ function top(batch: Batch, b: Roof, owner: number, ground: number) {
   }
 }
 export function terrain(data: District, texture: T.Texture) {
-  const geometry = new T.PlaneGeometry(4096, 3584, 512, 448);
-  geometry.rotateX(-Math.PI / 2);
-  const pos = geometry.getAttribute("position");
-  data.heights.forEach((h, i) => pos.setY(i, h / 100));
-  geometry.computeVertexNormals();
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 8;
-  const land = new T.Mesh(
-    geometry,
-    new T.MeshLambertMaterial({ map: texture }),
-  );
-  return land;
+  const material = new T.MeshLambertMaterial({ map: texture });
+  const group = new T.Group();
+  for (const tile of terrainTiles(data.heights))
+    group.add(new T.Mesh(tile, material));
+  return { group, material };
 }
 export const confidence = {
   low: "#cf593c",
@@ -286,6 +282,8 @@ export function buildings(data: District, aerial: T.Texture) {
       if (i === 0) mesh.userData.roof = true;
       group.add(mesh);
     });
+  // Shader callbacks can retain this scope after the GPU buffers have been built.
+  chunks.clear();
   return group;
 }
 function storeys(b: Roof, f: Face) {

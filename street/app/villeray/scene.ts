@@ -100,10 +100,10 @@ export async function start(
     blocks = buildings(data, texture),
     trees = gardens(data);
   const paths = pavement(data, surface.material, streets);
-  world.add(surface, blocks, trees, sun, ambient, sun.target);
+  world.add(surface.group, blocks, trees, sun, ambient, sun.target);
   world.traverse((o) => {
     if (o instanceof T.Mesh) {
-      o.castShadow = o !== surface;
+      o.castShadow = o.parent !== surface.group;
       o.receiveShadow = true;
     }
   });
