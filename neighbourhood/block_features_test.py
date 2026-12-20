@@ -126,3 +126,23 @@ class Features(unittest.TestCase):
         self.assertEqual(report["color_mae"]["median"], 0)
         self.assertEqual(report["repeats"]["door"]["matched"], 1)
         self.assertEqual(report["repeats"]["window"]["matched"], 1)
+
+    def test_approximate_base_viewer(self):
+        target = json.loads(Path("runs/blocks/targets.json").read_text())[6]
+        generic = bf.tile(target, {"stories": 2})
+        self.assertEqual(generic["color"], "#865c49")
+        self.assertEqual(len(generic["openings"]), 2)
+        self.assertAlmostEqual(generic["openings"][0]["w"], 112 / 192)
+        self.assertAlmostEqual(generic["openings"][0]["x"], 40 / 192)
+
+    def test_tile_scores_use_same_addresses(self):
+        self.place()
+        model = {"address": "example", **bf.combine([self.view("train")])}
+        report = bf.compare(
+            [model],
+            {"example": [self.view("reserved")]},
+            {"example": {"color": "#ffffff", "openings": []}},
+        )
+        self.assertEqual(report["tile_overlap"]["count"], report["overlap"]["count"])
+        self.assertEqual(report["tile_overlap"]["median"], 0)
+        self.assertGreater(report["tile_color_mae"]["median"], 99)

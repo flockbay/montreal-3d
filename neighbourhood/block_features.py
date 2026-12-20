@@ -1,4 +1,34 @@
-"""Infer wall samples and openings from rectified municipal panoramas."""
+"""Infer wall samples and openings from rectified municipal panoramas.
+
+Run from the Montréal 3D checkout after block_projection has written crops.json,
+the wall JPEGs and semantic visibility PNGs for each input set.
+
+    export PYTHONPATH="$PWD/runs/layers/packages" HF_HUB_OFFLINE=1
+    python=runs/align-dec19/env/bin/python
+    "$python" -m neighbourhood.block_features
+    "$python" -m neighbourhood.block_features --work runs/blocks-check --compare runs/blocks/features.json
+    "$python" -m unittest neighbourhood.block_features_test
+
+features.json uses normalised rectangles from the top left of the wall as
+seen from the street. Support counts separate images. Confidence summarises
+visibility and repeat detections. The score is not a calibrated probability.
+
+feature-checks.json reserves the second-ranked usable image at each address
+with at least three views to compare one versus several fit views. Production
+features use all views of that address. For an independent test, --compare
+requires disjoint panorama IDs across both sets. feature-comparison.json
+compares the supplied fitted rectangles with visible door/window mask pixels
+on each test crop containing at least 80 such pixels. Each address gets one
+vote via the median per-view IoU. Empty predictions count as zero on visible
+test openings. Repeats match same-class detections one-to-one at 25% box IoU.
+Colour errors compare unlit RGB swatches with exposure-compensated held-out
+samples on a 0 to 255 scale. Both sets share segmentation and exposure models.
+These checks measure cross-view consistency, not surveyed physical accuracy.
+
+The baseline approximates the window grid and palette in street/app/villeray/
+model.ts. Comparison excludes 3D trim, inferred panels, lighting and storefront
+overlays from both methods. The benchmark runs before viewer postprocessing.
+"""
 
 import argparse
 import json
@@ -260,7 +290,68 @@ def repeat_counts(a, b, kind):
     return {"fit": len(first), "test": len(second), "matched": len(matched)}
 
 
-def compare(models, checks):
+def tile(target, roof):
+    """Approximate model.ts repeating window tile and unlit wall tint.
+
+    The white casing spans x=40..152, y=29..154 of a 192 px canvas.
+    Street-level landing offsets and 3D fixtures are outside this approximation.
+    """
+    palette = [
+        "#976b55",
+        "#865c49",
+        "#a17157",
+        "#81503f",
+        "#a59f95",
+        "#916355",
+        "#885541",
+        "#c9ad83",
+        "#b6b1a8",
+        "#c9b798",
+    ]
+    seed = 1
+    for char in target["address"]:
+        seed = (seed * 31 + ord(char)) % 104729
+    color = (
+        "#d7cbb9"
+        if target["use"] in ("public", "industrial")
+        else palette[(seed + (target["year"] or 0)) % len(palette)]
+    )
+    width = math.dist(target["a"], target["b"])
+    height = (roof.get("pitch") or {}).get("eave", target["h"])
+    n = target["floors"] or roof["stories"]
+    if not n or not 2.15 < height / n < 5.4:
+        n = max(1, int(height / 3.2 + 0.5))
+    count = max(1, int(width / 2.55 + 0.5))
+    pitch = (height - 0.03) / n
+    return {
+        "color": color,
+        "openings": [
+            {
+                "kind": "window",
+                "x": (i + 40 / 192) / count,
+                "y": (0.15 + (j + 29 / 192) * pitch) / height,
+                "w": (112 / 192) / count,
+                "h": (125 / 192) * pitch / height,
+            }
+            for i in range(count)
+            for j in range(n)
+        ],
+    }
+
+
+def overlap(model, views):
+    scores = [score for v in views if (score := iou(model, v)) is not None]
+    return round(float(np.median(scores)), 4) if scores else None
+
+
+def color_mae(left, right):
+    if not left or not right:
+        return None
+    a, b = (np.array(list(bytes.fromhex(c[1:])), dtype=int) for c in (left, right))
+    return round(float(np.abs(a - b).mean()), 2)
+
+
+def compare(models, checks, tiles=None):
     """Compare independent panorama groups. Every address has equal weight."""
     seen = {key for model in models for key in model["views"]}
     reserved = {v["key"] for views in checks.values() for v in views}
@@ -274,22 +365,17 @@ def compare(models, checks):
         if not views or not model["views"]:
             continue
         test = combine(views)
-        scores = [score for v in views if (score := iou(model, v)) is not None]
-        colors = [
-            np.array(list(bytes.fromhex(c[1:])), dtype=int)
-            for c in (model["color"], test["color"])
-            if c
-        ]
-        error = (
-            round(float(np.abs(colors[0] - colors[1]).mean()), 2)
-            if len(colors) == 2
-            else None
-        )
+        baseline = tiles[address] if tiles else None
+        error = color_mae(model["color"], test["color"])
         details.append(
             {
                 "address": address,
                 "test": test["views"],
-                "overlap": round(float(np.median(scores)), 4) if scores else None,
+                "overlap": overlap(model, views),
+                "tile_overlap": overlap(baseline, views) if baseline else None,
+                "tile_color_mae": color_mae(baseline["color"], test["color"])
+                if baseline and error is not None
+                else None,
                 "color_mae": error,
                 "repeats": {k: repeat_counts(model, test, k) for k in kinds},
             }
@@ -315,6 +401,8 @@ def compare(models, checks):
         "fit_panoramas": len(seen),
         "test_panoramas": len(reserved),
         "overlap": summary("overlap"),
+        "tile_overlap": summary("tile_overlap"),
+        "tile_color_mae": summary("tile_color_mae"),
         "color_mae": summary("color_mae"),
         "repeats": counts,
         "details": details,
@@ -374,7 +462,12 @@ def run(work, reference):
     reserved = {} if reference else None
     results, checks = analyze(targets, rows, work, reserved)
     if reference:
-        comparison = compare(json.loads(reference.read_text()), reserved)
+        district = json.loads(
+            (ROOT / "runs/district/public/district.json").read_bytes()
+        )
+        roofs = {r["id"]: r for r in district["buildings"]}
+        tiles = {row["address"]: tile(row, roofs[row["roof"]]) for row in targets}
+        comparison = compare(json.loads(reference.read_text()), reserved, tiles)
         (work / "feature-comparison.json").write_text(
             json.dumps(comparison, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
         )
