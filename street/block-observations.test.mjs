@@ -210,3 +210,37 @@ test("a balcony slab stays below a window sill with no adjacent access door", as
   assert.ok(slab);
   assert.ok(slab[1] + slab[4] / 2 < glass.y - glass.h / 2 - 0.18);
 });
+test("elevated ground entrance seats thin treads on inclined strings with an open landing and two continuous rails", async () => {
+  const { furnish } = await import("./app/villeray/elevation.ts");
+  const pieces = [];
+  const door = { kind: "door", u: 0.7, y: 2.9, w: 1.16, h: 2 };
+  furnish(
+    (...p) => pieces.push(p),
+    [door],
+    7,
+    7.2,
+    4.8,
+    24,
+    () => 0,
+  );
+  const diagonal = pieces.filter((p) => Number.isFinite(p[7]) && p[7] !== 0);
+  assert.equal(diagonal.length, 4);
+  const rails = diagonal.filter((p) => p[1] > 1.5);
+  assert.equal(rails.length, 2);
+  for (const r of rails) {
+    assert.ok(Math.abs(r[0] - door.u) > 0.49);
+    assert.ok(r[7] < 0);
+    assert.ok(r[2] + (Math.cos(r[7]) * r[5]) / 2 <= 4.8);
+  }
+  const treads = pieces.filter(
+    ([u, y, v, w, h, d]) =>
+      u === door.u &&
+      v > 0.8 &&
+      w >= 1.05 &&
+      h <= 0.1 &&
+      d >= 0.25 &&
+      d <= 0.42,
+  );
+  assert.ok(treads.length >= 9);
+  assert.ok(pieces.every(([, y, v, w, h]) => v <= 0.3 || w < 0.24 || h < 0.25));
+});

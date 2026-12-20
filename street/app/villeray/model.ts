@@ -500,11 +500,11 @@ class Instances {
     d: number,
     color: string,
     angle = 0,
+    slope = 0,
   ) {
-    const mat = new T.Matrix4()
-      .makeRotationY(angle)
-      .scale(new T.Vector3(w, h, d))
-      .setPosition(x, y, z);
+    const mat = new T.Matrix4().makeRotationY(angle);
+    if (slope) mat.multiply(new T.Matrix4().makeRotationX(slope));
+    mat.scale(new T.Vector3(w, h, d)).setPosition(x, y, z);
     this.matrix.push(mat);
     this.colors.push(new T.Color(color));
   }
@@ -805,6 +805,7 @@ export function details(
         h: number,
         d: number,
         c: string,
+        slope = 0,
       ) => {
         pieces.add(
           cx + (u * dx + v * dz) / w,
@@ -815,6 +816,7 @@ export function details(
           d,
           c,
           angle,
+          slope,
         );
       };
       const n = storeys(b, f),

@@ -8,6 +8,7 @@ type Box = (
   h: number,
   d: number,
   color: string,
+  slope?: number,
 ) => void;
 export function furnish(
   box: Box,
@@ -141,7 +142,7 @@ export function furnish(
         );
       }
       box(u, sill - 0.05, 0.15, w + 0.16, 0.1, 0.23, stone);
-      if (sill > 1.55) {
+      if (sill > Math.min(2.12, height * 0.315)) {
         if (
           !balconies.some(
             (b) =>
@@ -153,26 +154,106 @@ export function furnish(
         continue;
       }
       if (setback < 0.42) continue;
-      const span = Math.min(width - 2 * Math.abs(u), w + 0.44),
-        level = ground(u, Math.min(1.6, setback)),
-        rise = Math.max(0, sill - level),
-        n = Math.max(1, Math.round(rise / 0.174)),
-        depth = Math.min(0.87 + 0.31 * (n - 1), setback),
-        tread = Math.min(0.31, depth / (n + 1)),
-        top = depth - (n - 1) * tread;
-      for (let j = 0; j < n; j++) {
-        const v = j === 0 ? top / 2 : top + (j - 0.5) * tread;
-        const high = sill - (rise * j) / n,
-          low = Math.min(high - 0.08, ground(u, v) - 0.15);
+      // Keep adjacent flights separate even when two doors share a jamb.
+      const clear = doors
+        .filter((o) => o.u !== u && o.y - o.h / 2 < 2.12)
+        .map((o) => Math.abs(o.u - u) - 0.04);
+      const span = Math.min(
+        width - 2 * Math.abs(u),
+        Math.max(1.18, w + 0.32),
+        ...clear,
+      );
+      if (span < 0.35) continue;
+      const end = ground(u, Math.min(setback, 1 + sill * 1.6)),
+        rise = Math.max(0, sill - end),
+        n = Math.max(1, Math.round(rise / 0.175)),
+        depth = Math.min(setback, 0.93 + 0.295 * (n - 1)),
+        platform = Math.max(
+          Math.min(0.93, depth * 0.33),
+          depth - (n - 1) * 0.31,
+        ),
+        tread = n === 1 ? 0 : (depth - platform) / (n - 1),
+        step = rise / n,
+        board =
+          seed % 3 === 0 ? "#967455" : seed % 3 === 1 ? "#68594e" : "#ada597";
+      box(u, sill - 0.061, platform / 2, span, 0.122, platform, board);
+      box(u, sill - 0.127, platform - 0.035, span, 0.067, 0.065, iron);
+      const outer = platform + (n - 1) * tread;
+      for (let j = 1; j < n; j++) {
+        const top = sill - step * j,
+          at = platform + (j - 0.5) * tread;
+        box(u, top - 0.037, at, span, 0.074, tread + 0.018, board);
         box(
           u,
-          (high + low) / 2,
-          v,
+          top - 0.012,
+          at + tread * 0.5,
           span,
-          high - low,
-          j === 0 ? top : tread,
-          stone,
+          0.025,
+          0.036,
+          seed % 2 ? "#918271" : "#c5b495",
         );
+      }
+      for (const sign of [-1, 1]) {
+        const side = u + sign * (span / 2 - 0.056);
+        const support = ground(side, platform) - 0.12;
+        if (sill > support)
+          box(
+            side,
+            (sill + support) / 2,
+            platform - 0.05,
+            0.084,
+            sill - support,
+            0.084,
+            iron,
+          );
+        if (n < 2) continue;
+        const slope = -Math.atan2(step, tread),
+          run = outer - platform,
+          line = Math.hypot(run, (n - 1) * step),
+          center = sill - ((n - 1) * step) / 2;
+        box(
+          side,
+          center - 0.16,
+          platform + run / 2,
+          0.075,
+          0.145,
+          line,
+          iron,
+          slope,
+        );
+        if (rise < 0.34) continue;
+        const rail = 0.91;
+        box(
+          side,
+          center + rail,
+          platform + run / 2,
+          0.057,
+          0.053,
+          line,
+          iron,
+          slope,
+        );
+        box(side, sill + rail, platform / 2, 0.057, 0.053, platform, iron);
+        for (const post of [0.16, platform, outer]) {
+          const y = sill + rail - (post === outer ? (n - 1) * step : 0);
+          box(side, y - rail / 2, post, 0.053, rail, 0.053, iron);
+          box(side, y + 0.033, post, 0.083, 0.065, 0.083, iron);
+        }
+        const count = Math.max(2, Math.ceil(run / 0.15));
+        for (let j = 1; j < count; j++) {
+          const y = sill - (step * (n - 1) * j) / count;
+          box(
+            side,
+            y + rail / 2 - 0.06,
+            platform + (run * j) / count,
+            0.024,
+            rail + 0.12,
+            0.024,
+            iron,
+          );
+        }
+        for (let v = 0.31; v < platform - 0.07; v += 0.15)
+          box(side, sill + rail / 2, v, 0.024, rail, 0.024, iron);
       }
       const length = setback - depth;
       if (length > 0.1) {
