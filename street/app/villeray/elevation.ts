@@ -17,8 +17,9 @@ export function furnish(
   setback: number,
   seed: number,
   ground: (u: number, v: number) => number,
+  trimColor?: string | null,
 ) {
-  const trim = seed % 4 === 1 ? "#393b3a" : "#ece6d8",
+  const trim = trimColor ?? (seed % 4 === 1 ? "#393b3a" : "#ece6d8"),
     iron = seed % 6 === 3 ? "#e1d9c7" : "#242a2a",
     stone = seed % 3 === 1 ? "#aba293" : "#cabfa8";
   const railing = (u: number, y: number, v: number, w: number, h: number) => {

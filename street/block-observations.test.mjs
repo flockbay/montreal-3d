@@ -141,3 +141,43 @@ test("trim, handles, landings and rails register to detected centres and stay wi
     ),
   );
 });
+test("a missing storey borrows the next row without moving observed doors", () => {
+  const partial = observations([roof], new Set(), [
+    { ...sample, openings: sample.openings.slice(2) },
+  ]).get(face);
+  const inferred = partial.openings.filter((p) => p.inferred);
+  const observed = partial.openings.filter((p) => !p.inferred);
+  assert.equal(inferred.length, 2);
+  assert.equal(observed.length, 2);
+  for (const [i, p] of inferred.entries()) {
+    assert.equal(p.kind, "window");
+    assert.equal(p.u, observed[i].u);
+    assert.ok(p.y - p.h / 2 > roof.h / 2);
+    assert.ok(p.y + p.h / 2 < roof.h);
+  }
+  const full = observations([roof], new Set(), [sample]).get(face);
+  assert.equal(full.openings.filter((p) => p.inferred).length, 0);
+});
+test("apply extracted casing colour only to the measured trim", async () => {
+  const { furnish } = await import("./app/villeray/elevation.ts");
+  const trimColor = "#f0c551";
+  const row = observations([roof], new Set(), [{ ...sample, trimColor }]).get(
+    face,
+  );
+  assert.equal(row.trimColor, trimColor);
+  const boxes = [];
+  furnish(
+    (...args) => boxes.push(args),
+    row.openings,
+    w,
+    roof.h,
+    face.setback,
+    3,
+    () => 0,
+    row.trimColor,
+  );
+  assert.ok(boxes.some(([, , , , h, , c]) => h > 1 && c === trimColor));
+  assert.ok(
+    !boxes.some(([, , , width, , , c]) => width === w && c === trimColor),
+  );
+});

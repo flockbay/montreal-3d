@@ -14,13 +14,18 @@ export type Observation = {
   address: string;
   color: string | null;
   confidence: number;
+  trimColor?: string | null;
   openings: Opening[];
 };
 
-export type Panel = Omit<Opening, "x" | "support"> & { u: number };
+export type Panel = Omit<Opening, "x" | "support"> & {
+  u: number;
+  inferred?: boolean;
+};
 export type Elevation = {
   color: string | null;
   openings: Panel[];
+  trimColor: string | null;
 };
 export type Elevations = Map<Face, Elevation>;
 
@@ -79,6 +84,59 @@ function panels(shapes: Opening[], w: number, h: number) {
   return result;
 }
 
+export function storeys(b: Roof, f: Face) {
+  const h = b.pitch?.eave ?? b.h;
+  const n = f.floors || b.stories;
+  return h / n > 2.15 && h / n < 5.4 ? n : Math.max(1, Math.round(h / 3.2));
+}
+
+function fillEmptyStoreys(shapes: Panel[], h: number, n: number) {
+  const measured = shapes.filter((p) => p.kind !== "balcony");
+  if (!measured.length || n < 2 || n > 5) return;
+  const pitch = h / n;
+  const levels = Array.from({ length: n }, (_, i) =>
+    measured.filter((p) => Math.floor(p.y / pitch) === i),
+  );
+  for (let i = 0; i < n; i++) {
+    if (levels[i].length) continue;
+    const closest = levels
+      .map((row, j) => ({ row, distance: Math.abs(i - j) }))
+      .filter((v) => v.row.length)
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (!closest) continue;
+    const edge = closest.row.reduce((best, p) =>
+      Math.abs(p.u) > Math.abs(best.u) ? p : best,
+    );
+    for (const bay of closest.row) {
+      const entry = i === 0 && bay === edge && bay.w >= 0.68;
+      const tall = entry
+        ? Math.min(2.14, pitch * 0.76)
+        : Math.min(bay.h, 1.76, pitch * 0.58);
+      const panel: Panel = {
+        kind: entry ? "door" : "window",
+        u: bay.u,
+        y: entry ? Math.min(0.38, pitch * 0.1) + tall / 2 : (i + 0.51) * pitch,
+        h: tall,
+        w: entry ? Math.min(bay.w, 1.15) : bay.w,
+        inferred: true,
+      };
+      if (
+        !shapes.some(
+          (p) =>
+            p.kind !== "balcony" &&
+            Math.abs(p.y - panel.y) < (p.h + panel.h) / 2 + 0.23 &&
+            Math.abs(p.u - panel.u) < (p.w + panel.w) / 2 + 0.13,
+        )
+      )
+        shapes.push(panel);
+    }
+  }
+}
+
+function swatch(value?: string | null) {
+  return value && /^#[0-9a-f]{6}$/i.test(value) ? value : null;
+}
+
 export function observations(
   buildings: Roof[],
   captured: Set<number>,
@@ -93,14 +151,19 @@ export function observations(
       const row = index.get(face.address);
       if (!row || !(row.confidence > 0) || mainFace(roof, row.address) !== face)
         continue;
-      const color =
-        row.color && /^#[0-9a-f]{6}$/i.test(row.color) ? row.color : null;
+      const color = swatch(row.color);
       const openings = panels(
         row.openings,
         width(face),
         roof.pitch?.eave ?? roof.h,
       );
-      if (color || openings.length) result.set(face, { color, openings });
+      fillEmptyStoreys(
+        openings,
+        roof.pitch?.eave ?? roof.h,
+        storeys(roof, face),
+      );
+      if (color || openings.length)
+        result.set(face, { color, openings, trimColor: swatch(row.trimColor) });
     }
   }
   return result;

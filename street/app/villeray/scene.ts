@@ -745,6 +745,14 @@ export async function start(
     overview,
     startedWalking: walking,
     inspect: inspectFront,
+    inferred: (row: Place) => {
+      const wall = (row.roof && mainFace(row.roof, row.name)) ?? row.face;
+      return (
+        (wall &&
+          elevations.get(wall)?.openings.filter((p) => p.inferred).length) ??
+        0
+      );
+    },
     municipal: (on: boolean) => {
       showMunicipal(on);
       center = [Infinity, Infinity];

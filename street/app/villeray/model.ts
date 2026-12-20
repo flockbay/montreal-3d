@@ -1,5 +1,5 @@
 import { furnish } from "./elevation";
-import type { Elevations } from "./observations";
+import { storeys, type Elevations } from "./observations";
 import { leafRadius, treeRow, type Capture } from "./frontage";
 import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
@@ -449,11 +449,6 @@ export function buildings(
   chunks.clear();
   return group;
 }
-function storeys(b: Roof, f: Face) {
-  const h = b.pitch?.eave ?? b.h;
-  const n = f.floors || b.stories;
-  return h / n > 2.15 && h / n < 5.4 ? n : Math.max(1, Math.round(h / 3.2));
-}
 export function paint(group: T.Group, data: District, show: boolean) {
   const colors = data.buildings.map((b) =>
     show ? new T.Color(confidence[b.confidence]) : roofColor(b),
@@ -790,7 +785,16 @@ export function details(
         ) - base;
       const elevation = elevations?.get(f);
       if (elevation?.openings.some((p) => p.kind !== "balcony")) {
-        furnish(box, elevation.openings, w, h, f.setback, k, ground);
+        furnish(
+          box,
+          elevation.openings,
+          w,
+          h,
+          f.setback,
+          k,
+          ground,
+          elevation.trimColor,
+        );
         continue;
       }
       box(0, h - 0.2, 0.14, w, 0.24, 0.35, trim);
