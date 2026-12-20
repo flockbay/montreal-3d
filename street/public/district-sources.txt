@@ -1,0 +1,29 @@
+Villeray 3D | Sources and adaptations
+
+Ville de Montréal, CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Villeray sociological boundary (2014)
+https://donnees.montreal.ca/fr/dataset/quartiers-sociologiques
+Roof outlines and elevation marks (2016). Aerial photography credited to Communauté métropolitaine de Montréal.
+https://donnees.montreal.ca/fr/dataset/batiment-2d
+Terrain, surface and canopy elevation models (2015)
+https://donnees.montreal.ca/fr/dataset/modele-numerique-de-terrain-mnt
+https://donnees.montreal.ca/fr/dataset/modele-numerique-de-surface-mns
+https://donnees.montreal.ca/fr/dataset/modele-numerique-de-canopee-mnc
+Roads, intersections and sidewalks
+https://donnees.montreal.ca/fr/dataset/voirie-chaussee-intersection
+https://donnees.montreal.ca/fr/dataset/voirie-trottoir-ilot
+Parks, park furniture and public trees
+https://donnees.montreal.ca/fr/dataset/grands-parcs-parcs-d-arrondissements-et-espaces-publics
+https://donnees.montreal.ca/fr/dataset/mobilierurbaingp
+https://donnees.montreal.ca/fr/dataset/arbres
+Civic points and real estate assessment units
+https://donnees.montreal.ca/fr/dataset/adresses-ponctuelles
+https://donnees.montreal.ca/fr/dataset/unites-evaluation-fonciere
+
+Orthophotography © Gouvernement du Québec, 2018, MOS_18_31H12_SE_20CM_F08, CC BY 4.0
+https://mrnf.gouv.qc.ca/repertoire-geographique/imagerie-orthorectifiee/
+https://creativecommons.org/licenses/by/4.0/
+
+Adaptations include selection, reprojection, resampling, shading, mesh generation, parcel association, roof colour sampling and estimation of building heights. A parcel can contain several buildings. An outline can span several addresses. The model uses roof edges to estimate frontage and distance to sidewalks. Some addresses use an inward parcel sample projected onto the roof edge. Ground-level architecture, gardens, stairs and tree crowns are schematic. This historical model has no surveying or legal authority.

@@ -1,0 +1,635 @@
+import * as T from "three";
+import {
+  aerialUV,
+  rear,
+  atStreet,
+  facades,
+  height,
+  pathHeight,
+  roofY,
+  type District,
+  type Face,
+  type Point,
+  type Roof,
+} from "./geo";
+const brick = [
+  "#a86d59",
+  "#935848",
+  "#b37763",
+  "#844638",
+  "#a59f95",
+  "#916355",
+  "#9e5643",
+  "#c9ad83",
+  "#b6b1a8",
+  "#c9b798",
+];
+function seed(s: string) {
+  let n = 1;
+  for (const c of s) n = (n * 31 + c.charCodeAt(0)) % 104729;
+  return n;
+}
+function tile() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 192;
+  const c = canvas.getContext("2d")!;
+  c.fillStyle = "#d9cabb";
+  c.fillRect(0, 0, 192, 192);
+  for (let j = 0; j < 32; j++)
+    for (let i = -1; i < 12; i++) {
+      const k = 222 + ((i * 29 + j * 13) % 30);
+      c.fillStyle = "rgb(" + k + "," + k + "," + k + ")";
+      c.fillRect(i * 16 + (j % 2) * 8, j * 6, 15, 5);
+    }
+  c.fillStyle = "#978672";
+  c.fillRect(37, 33, 120, 128);
+  c.fillStyle = "#fff8ed";
+  c.fillRect(40, 29, 112, 125);
+  c.fillStyle = "#263940";
+  c.fillRect(45, 34, 102, 113);
+  const g = c.createLinearGradient(0, 34, 0, 147);
+  g.addColorStop(0, "#abcbd9");
+  g.addColorStop(0.43, "#819ca4");
+  g.addColorStop(0.44, "#465d60");
+  g.addColorStop(1, "#232934");
+  c.fillStyle = g;
+  c.fillRect(49, 38, 94, 105);
+  c.fillStyle = "#faf9e7";
+  c.fillRect(94, 36, 4, 109);
+  c.fillRect(48, 69, 96, 4);
+  c.fillRect(32, 150, 128, 7);
+  c.fillRect(34, 19, 124, 9);
+  const tex = new T.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+class Batch {
+  vertices: number[] = [];
+  colors: number[] = [];
+  uv: number[] = [];
+  owners: number[] = [];
+  vertex([x, z]: Point, y: number, c: T.Color, u = 0, v = 0) {
+    this.vertices.push(x, y, z);
+    this.colors.push(c.r, c.g, c.b);
+    this.uv.push(u, v);
+  }
+  wall(
+    a: Point,
+    b: Point,
+    y0: number,
+    y1: number,
+    y2: number,
+    c: T.Color,
+    owner: number,
+    u = 0,
+    v = 0,
+  ) {
+    const dark = c.clone().multiplyScalar(0.56);
+    this.vertex(a, y0, dark);
+    this.vertex(a, y1, c, 0, v);
+    this.vertex(b, y2, c, u, v);
+    this.vertex(a, y0, dark);
+    this.vertex(b, y2, c, u, v);
+    this.vertex(b, y0, dark, u, 0);
+    this.owners.push(owner, owner);
+  }
+  mesh(material: T.Material) {
+    const g = new T.BufferGeometry();
+    for (const [key, array, n] of [
+      ["position", this.vertices, 3],
+      ["color", this.colors, 3],
+      ["uv", this.uv, 2],
+    ] as const)
+      g.setAttribute(key, new T.Float32BufferAttribute(array, n));
+    g.computeVertexNormals();
+    const mesh = new T.Mesh(g, material);
+    mesh.userData.owners = this.owners;
+    return mesh;
+  }
+}
+function split(b: Roof, a: Point, d: Point): Point[] {
+  const p = b.pitch;
+  if (!p) return [a];
+  const offset = ([x, z]: Point) =>
+    (x - p.center[0]) * p.axis[0] + (z - p.center[1]) * p.axis[1];
+  const s = offset(a),
+    e = offset(d);
+  if (s * e >= 0) return [a];
+  const t = s / (s - e);
+  return [a, [a[0] + (d[0] - a[0]) * t, a[1] + (d[1] - a[1]) * t]];
+}
+function top(batch: Batch, b: Roof, owner: number, ground: number) {
+  const rings = b.rings.map((r) => r.map(([x, z]) => new T.Vector2(x, z)));
+  const triangles = T.ShapeUtils.triangulateShape(rings[0], rings.slice(1));
+  const points = rings.flat().map((p) => p.toArray() as Point);
+  const color = new T.Color(b.color).lerp(new T.Color("#d2c4ae"), 0.17);
+  function emit(a: Point, c: Point, d: Point) {
+    for (const pt of [a, d, c])
+      batch.vertex(pt, ground + roofY(b, pt), color, ...aerialUV(pt));
+    batch.owners.push(owner);
+  }
+  for (const tri of triangles) {
+    const pts = tri.map((i) => points[i]);
+    if (!b.pitch) {
+      emit(pts[0], pts[1], pts[2]);
+      continue;
+    }
+    const poly = pts.flatMap((a, i) => split(b, a, pts[(i + 1) % 3]));
+    const pivot = poly.findIndex((p) => !pts.includes(p));
+    if (pivot >= 0) poly.push(...poly.splice(0, pivot));
+    for (let i = 2; i < poly.length; i++) emit(poly[0], poly[i - 1], poly[i]);
+  }
+}
+export function terrain(data: District, texture: T.Texture) {
+  const geometry = new T.PlaneGeometry(4096, 3584, 512, 448);
+  geometry.rotateX(-Math.PI / 2);
+  const pos = geometry.getAttribute("position");
+  data.heights.forEach((h, i) => pos.setY(i, h / 100));
+  geometry.computeVertexNormals();
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.anisotropy = 8;
+  const land = new T.Mesh(
+    geometry,
+    new T.MeshLambertMaterial({ map: texture }),
+  );
+  return land;
+}
+export const confidence = {
+  low: "#cf593c",
+  medium: "#ddb04c",
+  high: "#298675",
+};
+export function buildings(data: District, aerial: T.Texture) {
+  const chunks = new Map<string, Batch[]>();
+  const windows = tile();
+  const tops = new T.MeshLambertMaterial({
+    map: aerial,
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  const relief = { value: 1 };
+  tops.userData.relief = relief;
+  tops.onBeforeCompile = (shader) => {
+    shader.uniforms.relief = relief;
+    shader.fragmentShader =
+      "uniform float relief;\n" +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
+   vec3 surface=texture2D(map,vMapUv).rgb;
+   vec3 local=texture2D(map,vMapUv,2.6).rgb;
+   float contrast=dot(surface-local,vec3(.3,.6,.1));
+   diffuseColor.rgb *= 1.+relief*clamp(contrast*3.5,-.38,.35);
+   `,
+      );
+  };
+  const walls = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  const fronts = new T.MeshLambertMaterial({
+    vertexColors: true,
+    map: windows,
+    side: T.DoubleSide,
+  });
+  fronts.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `
+ vec2 bay=fract(vMapUv);
+ float opening=step(.20,bay.x)*step(bay.x,.80)*step(.18,bay.y)*step(bay.y,.86);
+ diffuseColor.rgb *= mix(vColor.rgb,vec3(.95),opening);
+ `,
+    );
+  };
+  data.buildings.forEach((b, i) => {
+    const [x, z] = b.center,
+      key = Math.floor(x / 250) + " " + Math.floor(z / 250);
+    if (!chunks.has(key))
+      chunks.set(key, [new Batch(), new Batch(), new Batch()]);
+    const [roofs, shell, street] = chunks.get(key)!;
+    const y = height(data.heights, x, z);
+    top(roofs, b, i, y);
+    const color = new T.Color(
+      b.use === "residential" ? brick[i % brick.length] : "#bfad98",
+    );
+    const faces = facades(b);
+    for (const ring of b.rings) {
+      const edge = b.pitch
+        ? ring.flatMap((a, j) => split(b, a, ring[(j + 1) % ring.length]))
+        : ring;
+      edge.forEach((a, j) => {
+        const d = edge[(j + 1) % edge.length];
+        if (b.use === "residential" && !b.pitch && rear(a, d, faces)) {
+          street.wall(
+            a,
+            d,
+            y - 0.6,
+            y + b.h,
+            y + b.h,
+            color,
+            i,
+            Math.max(1, Math.round(Math.hypot(d[0] - a[0], d[1] - a[1]) / 3.3)),
+            b.stories,
+          );
+          return;
+        }
+        shell.wall(
+          a,
+          d,
+          Math.min(y, height(data.heights, ...a), height(data.heights, ...d)) -
+            0.55,
+          y + roofY(b, a),
+          y + roofY(b, d),
+          color,
+          i,
+        );
+      });
+    }
+    for (const f of facades(b)) {
+      const t = seed(f.address || String(b.id));
+      const offset = atStreet(f.a, f.b, 0.07);
+      const shift = (p: Point): Point => [
+        p[0] + offset[0] - (f.a[0] + f.b[0]) / 2,
+        p[1] + offset[1] - (f.a[1] + f.b[1]) / 2,
+      ];
+      const a = shift(f.a),
+        d = shift(f.b);
+      const width = Math.hypot(d[0] - a[0], d[1] - a[1]);
+      const h = b.pitch?.eave ?? b.h;
+      const col =
+        f.use === "public" || f.use === "industrial"
+          ? "#d7cbb9"
+          : brick[(t + (f.year || 0)) % brick.length];
+      street.wall(
+        a,
+        d,
+        y - 0.12,
+        y + h - 0.15,
+        y + h - 0.15,
+        new T.Color(col),
+        i,
+        Math.max(1, Math.round(width / 2.55)),
+        storeys(b, f),
+      );
+    }
+  });
+  const group = new T.Group();
+  for (const batches of chunks.values())
+    batches.forEach((batch, i) => {
+      if (!batch.owners.length) return;
+      const mesh = batch.mesh(i === 2 ? fronts : i === 0 ? tops : walls);
+      if (i === 0) mesh.userData.roof = true;
+      group.add(mesh);
+    });
+  return group;
+}
+function storeys(b: Roof, f: Face) {
+  const h = b.pitch?.eave ?? b.h;
+  const n = f.floors || b.stories;
+  return h / n > 2.15 && h / n < 5.4 ? n : Math.max(1, Math.round(h / 3.2));
+}
+export function paint(group: T.Group, data: District, show: boolean) {
+  const colors = data.buildings.map((b) =>
+    show
+      ? new T.Color(confidence[b.confidence])
+      : new T.Color(b.color).lerp(new T.Color("#d2c4ae"), 0.17),
+  );
+  for (const m of group.children)
+    if (m instanceof T.Mesh && m.userData.roof) {
+      m.material.userData.relief.value = show ? 0 : 1;
+      const attr = m.geometry.attributes.color;
+      m.userData.owners.forEach((id: number, i: number) => {
+        const c = colors[id];
+        for (let j = i * 3; j < i * 3 + 3; j++) attr.setXYZ(j, c.r, c.g, c.b);
+      });
+      attr.needsUpdate = true;
+    }
+}
+class Instances {
+  matrix: T.Matrix4[] = [];
+  colors: T.Color[] = [];
+  add(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: string,
+    angle = 0,
+  ) {
+    const mat = new T.Matrix4()
+      .makeRotationY(angle)
+      .scale(new T.Vector3(w, h, d))
+      .setPosition(x, y, z);
+    this.matrix.push(mat);
+    this.colors.push(new T.Color(color));
+  }
+  render(g: T.BufferGeometry) {
+    const m = new T.InstancedMesh(
+      g,
+      new T.MeshLambertMaterial(),
+      this.matrix.length,
+    );
+    this.matrix.forEach((v, i) => {
+      m.setMatrixAt(i, v);
+      m.setColorAt(i, this.colors[i]);
+    });
+    return m;
+  }
+}
+export function gardens(data: District) {
+  const result = new T.Group(),
+    tiles = new Map<string, Instances[]>();
+  const greens = [
+    "#799247",
+    "#657f42",
+    "#82994b",
+    "#62814c",
+    "#416a4c",
+    "#557448",
+    "#97a954",
+    "#72874d",
+    "#4c764d",
+  ];
+  data.trees.forEach(([x, z, h, pine], i) => {
+    const key = Math.floor(x / 420) + " " + Math.floor(z / 420);
+    if (!tiles.has(key))
+      tiles.set(key, [new Instances(), new Instances(), new Instances()]);
+    const [trunks, trees, firs] = tiles.get(key)!;
+    const y = height(data.heights, x, z),
+      r = h * (0.24 + (i % 11) * 0.009);
+    trunks.add(x, y + h * 0.3, z, h * 0.019, h * 0.63, h * 0.019, "#685344");
+    if (pine)
+      firs.add(x, y + h * 0.62, z, r * 0.8, h * 0.85, r * 0.8, "#365e49");
+    else
+      trees.add(
+        x,
+        y + h * 0.7,
+        z,
+        r,
+        h * 0.34,
+        r * 0.92,
+        greens[(i * 127) % greens.length],
+        i,
+      );
+  });
+  const cylinder = new T.CylinderGeometry(0.62, 1, 1, 5),
+    ball = new T.IcosahedronGeometry(1, 0),
+    cone = new T.ConeGeometry(1, 1, 7);
+  for (const [a, b, c] of tiles.values())
+    result.add(a.render(cylinder), b.render(ball), c.render(cone));
+  const benches = new Instances();
+  for (const [x, z] of data.benches) {
+    const y = height(data.heights, x, z);
+    benches.add(x, y + 0.43, z, 1.66, 0.14, 0.48, "#986745");
+    benches.add(x, y + 0.68, z - 0.23, 1.66, 0.46, 0.085, "#976746");
+    for (const side of [-0.62, 0.62])
+      benches.add(x + side, y + 0.2, z, 0.12, 0.4, 0.41, "#404947");
+  }
+  result.add(benches.render(new T.BoxGeometry()));
+  return result;
+}
+export function details(data: District, x: number, z: number) {
+  const pieces = new Instances();
+  for (const b of data.buildings) {
+    if (Math.hypot(x - b.center[0], z - b.center[1]) > 320) continue;
+    const base = height(data.heights, ...b.center);
+    for (const f of facades(b)) {
+      const [cx, cz] = atStreet(f.a, f.b, 0);
+      if (Math.hypot(x - cx, z - cz) > 100) continue;
+      const dx = f.b[0] - f.a[0],
+        dz = f.b[1] - f.a[1],
+        w = Math.hypot(dx, dz);
+      if (w < 2.1) continue;
+      const angle = -Math.atan2(dz, dx),
+        k = seed(f.address || String(b.id));
+      const box = (
+        u: number,
+        y: number,
+        v: number,
+        width: number,
+        h: number,
+        d: number,
+        c: string,
+      ) => {
+        pieces.add(
+          cx + (u * dx + v * dz) / w,
+          base + y,
+          cz + (u * dz - v * dx) / w,
+          width,
+          h,
+          d,
+          c,
+          angle,
+        );
+      };
+      const n = storeys(b, f),
+        h = b.pitch?.eave ?? b.h,
+        floor = h / n;
+      const trim = k % 3 === 0 ? "#43362f" : "#f5e6c9",
+        iron = k % 4 === 1 ? "#ece2d1" : "#273032";
+      const count = Math.max(1, Math.round(w / 2.55)),
+        bay = w / count;
+      const door = ((k % 2 === 0 ? 0 : count - 1) + 0.5) * bay - w / 2;
+      const shop = f.use === "commercial",
+        stone = "#cfbe9f";
+      box(0, h - 0.2, 0.14, w, 0.24, 0.35, trim);
+      box(0, h - 0.42, 0.12, w, 0.1, 0.25, iron);
+      box(0, -0.25, 0.13, w, 1.1, 0.28, stone);
+      const ground = (u: number, v: number) =>
+        height(
+          data.heights,
+          cx + (u * dx + v * dz) / w,
+          cz + (u * dz - v * dx) / w,
+        ) - base;
+      const approach = ground(door, 1.2);
+      const pad = shop || f.setback < 1.5 ? 0.08 : 0.48;
+      const landing = pad + Math.max(-0.33, Math.min(0.33, approach));
+      const stairCenter = door - Math.sign(door) * 1.64;
+      const hasStairs =
+        !shop &&
+        f.setback >= 4.6 &&
+        w >= 5.5 &&
+        n >= 2 &&
+        n <= 4 &&
+        k % 4 !== 0 &&
+        floor < 3.9;
+      const finish = k % 2 ? "#4b4542" : iron;
+      for (let j = 0; j < n; j++) {
+        for (let i = 0; i < count; i++) {
+          const u = (i + 0.5) * bay - w / 2,
+            y = j * floor;
+          if (
+            Math.abs(door - u) < 0.01 &&
+            (!j ||
+              (!shop && n <= 4 && f.setback >= 1.65 && w > 4 && k % 4 !== 0))
+          ) {
+            const step = j ? 0 : landing;
+            const doorH = Math.min(2.22, floor * 0.87 - step);
+            box(
+              u,
+              y + floor * 0.49,
+              0.085,
+              bay * 0.74,
+              floor * 0.94,
+              0.04,
+              brick[(k + (f.year || 0)) % brick.length],
+            );
+            box(u, y + step + doorH / 2, 0.16, 1.36, doorH + 0.16, 0.17, trim);
+            box(
+              u,
+              y + step + doorH / 2,
+              0.24,
+              1.07,
+              doorH,
+              0.055,
+              ["#524437", "#325446", "#882f24", "#3f555e", "#e6dcc3"][k % 5],
+            );
+            if (k % 3)
+              box(
+                u,
+                y + step + doorH * 0.71,
+                0.28,
+                0.76,
+                doorH * 0.4,
+                0.06,
+                "#364c56",
+              );
+            box(u + 0.39, y + step + 0.93, 0.32, 0.08, 0.14, 0.075, "#ac8c51");
+            if (j) {
+              const span = Math.min(
+                  w - 0.25,
+                  hasStairs ? 3.65 : 2.9 + 0.55 * (k % 4),
+                ),
+                mid = (Math.sign(door) * (w - span)) / 2;
+              box(mid, y - 0.04, 0.7, span, 0.15, 1.36, stone);
+              const gap = hasStairs && j === 1;
+              for (const dy of [0.12, 1.02]) {
+                if (!gap) box(mid, y + dy, 1.35, span, 0.055, 0.062, iron);
+                else
+                  for (const sign of [-1, 1]) {
+                    const edge = mid + (sign * span) / 2,
+                      stop = stairCenter + sign * 0.52;
+                    if ((edge - stop) * sign > 0)
+                      box(
+                        (edge + stop) / 2,
+                        y + dy,
+                        1.35,
+                        Math.abs(edge - stop),
+                        0.055,
+                        0.062,
+                        iron,
+                      );
+                  }
+              }
+              for (let q = -span / 2; q <= span / 2; q += 0.18)
+                if (!gap || Math.abs(mid + q - stairCenter) > 0.53)
+                  box(mid + q, y + 0.55, 1.35, 0.028, 0.92, 0.028, iron);
+              for (const end of [mid - span / 2, mid + span / 2]) {
+                box(end, y + 1.02, 0.73, 0.05, 0.055, 1.28, iron);
+                box(end, y + 0.51, 1.34, 0.062, 1.02, 0.062, iron);
+              }
+            } else if (pad > 0.1) {
+              for (let s = 0; s < 3; s++) {
+                const top = pathHeight(landing, approach, s / 3),
+                  bottom = Math.min(-0.15, approach - 0.3);
+                box(
+                  u,
+                  (top + bottom) / 2,
+                  0.65 + s * 0.34,
+                  1.65,
+                  top - bottom,
+                  0.75,
+                  stone,
+                );
+              }
+            } else if (shop) {
+              box(
+                0,
+                floor * 0.81,
+                0.69,
+                w,
+                0.13,
+                1.4,
+                k % 2 ? "#466854" : "#b54131",
+              );
+            }
+          } else {
+            box(
+              u,
+              y + floor * 0.19 - 0.1,
+              0.13,
+              bay * 0.69,
+              0.135,
+              0.27,
+              stone,
+            );
+            box(u, y + floor * 0.87 - 0.11, 0.11, bay * 0.7, 0.18, 0.24, trim);
+          }
+        }
+      }
+      if (pad > 0.1 && f.setback > 1.7) {
+        const length = f.setback - 1.2;
+        const slabs = Math.ceil(length / 0.6);
+        for (let s = 0; s < slabs; s++) {
+          const v = 1.2 + (length * (s + 0.5)) / slabs;
+          box(
+            door,
+            ground(door, v) - 0.08,
+            v,
+            1.48,
+            0.24,
+            length / slabs + 0.01,
+            "#b7b3a9",
+          );
+        }
+        if (hasStairs) {
+          const run = Math.min(f.setback - 1.6, 4.45),
+            end = ground(stairCenter, 1.35 + run);
+          const steps = Math.max(5, Math.round((floor - end) / 0.19));
+          const tread = run / steps;
+          for (let j = 0; j < steps; j++) {
+            const u = stairCenter,
+              v = 1.35 + (j + 0.5) * tread,
+              top = pathHeight(floor, end, j / steps);
+            box(u, top - 0.055, v, 1.15, 0.11, tread + 0.015, finish);
+            for (const side of [-0.53, 0.53]) {
+              box(u + side, top + 0.45, v, 0.033, 0.9, 0.033, iron);
+              box(u + side, top + 0.9, v, 0.055, 0.055, tread + 0.02, iron);
+              box(u + side, top - 0.11, v, 0.085, 0.24, tread + 0.02, finish);
+            }
+          }
+        }
+        for (const off of [-0.69, 0.69])
+          for (let s = 0; s < 3; s++) {
+            box(
+              door + off,
+              landing + 0.425 - s * 0.16,
+              0.55 + s * 0.38,
+              0.06,
+              0.85,
+              0.06,
+              iron,
+            );
+            box(
+              door + off,
+              landing + 0.95 - s * 0.16,
+              0.55 + s * 0.38,
+              0.055,
+              0.06,
+              0.44,
+              iron,
+            );
+          }
+      }
+      if (!b.pitch) box(0, h + 0.09, -0.08, w, 0.18, 0.28, "#b0a799");
+      if (!b.pitch && w > 4 && k % 3 !== 0)
+        box(0, h + 0.23, -3, 1.25, 0.46, 0.93, "#948f7e");
+    }
+  }
+  return pieces.render(new T.BoxGeometry());
+}

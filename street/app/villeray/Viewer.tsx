@@ -1,0 +1,400 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { search, type Place } from "./geo";
+import type { Scene } from "./scene";
+import s from "./map.module.css";
+
+const icons = {
+  search: "M21 21l-5-5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0",
+  layers: "m2 8 10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5",
+  map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
+  walk: "M15 4a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 1 1 3.2 0 M5 13l2-4 5-2 3 5 4 1 M12 7l-2 7 5 3 1 5 M10 14l-2 5-4 3",
+  home: "M3 10l9-7 9 7 M5 9v12h14V9 M10 21v-7h4v7",
+  plus: "M5 12h14 M12 5v14",
+  minus: "M5 12h14",
+  close: "M6 6l12 12M6 18 18 6",
+  up: "M5 15l7-7 7 7",
+  down: "M5 9l7 7 7-7",
+  arrow: "M4 12h16 M14 6l6 6-6 6",
+  info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 11v6 M12 7v.5",
+};
+function Icon({ id }: { id: keyof typeof icons }) {
+  return (
+    <svg
+      width="21"
+      height="21"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={icons[id]} />
+    </svg>
+  );
+}
+const stops: Place[] = [
+  { name: "Rue Drolet", x: 155, z: 633, scale: 175 },
+  { name: "Parc Jarry", x: -563, z: 1039, scale: 650 },
+  { name: "Parc Villeray", x: 28, z: -307, scale: 345 },
+  { name: "Nicolas-Tillemont", x: 742, z: -1117, scale: 250 },
+];
+export default function Viewer() {
+  const canvas = useRef<HTMLCanvasElement>(null),
+    marker = useRef<HTMLDivElement>(null);
+  const [scene, set] = useState<Scene>(),
+    [panel, show] = useState(""),
+    [query, write] = useState("");
+  const [selection, pick] = useState<Place | null>(null),
+    [walking, walk] = useState(false),
+    [error, fail] = useState(false);
+  const [confidence, paint] = useState(false),
+    [green, trees] = useState(true);
+  useEffect(() => {
+    const controller = new AbortController();
+    import("./scene")
+      .then(({ start }) =>
+        start(
+          canvas.current!,
+          (p) => {
+            show("");
+            pick(p);
+          },
+          (x, z, a) => {
+            if (marker.current)
+              Object.assign(marker.current.style, {
+                left: 50 + x / 40.96 + "%",
+                top: 50 + z / 35.84 + "%",
+                transform: "translate(-50%,-50%) rotate(" + -a + "rad)",
+              });
+          },
+          controller.signal,
+        ),
+      )
+      .then((api) => {
+        if (!controller.signal.aborted) set(api);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) {
+          console.error(e);
+          fail(true);
+        }
+      });
+    return () => controller.abort();
+  }, []);
+  const toggle = (name: string) => {
+    show(panel === name ? "" : name);
+    pick(null);
+    write("");
+  };
+  const jump = (p: Place) => {
+    scene?.go(p);
+    walk(false);
+    show("");
+    write("");
+  };
+  const wide = () => {
+    scene?.overview();
+    walk(false);
+    show("");
+  };
+  const changeMode = () => {
+    scene?.walk(selection);
+    walk(!walking);
+    show("");
+    pick(null);
+  };
+  const roof = selection?.roof,
+    face = selection?.face;
+  const results = query.trim() ? search(scene?.rows ?? [], query) : stops;
+  return (
+    <div
+      className={s.map}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          show("");
+          pick(null);
+        }
+      }}
+    >
+      <canvas ref={canvas} aria-label="Villeray 3D map" />
+      <div className={s.brand}>
+        <svg width="39" height="36" viewBox="0 0 39 36" aria-hidden>
+          <path
+            fill="#b95330"
+            d="M1 15 17 5v8L1 23zm20-5 10-6 7 4-17 11zM1 26l16-10v9L1 35zm20-4 17-11v9L21 31z"
+          />
+        </svg>
+        <div>
+          <h1>Villeray</h1>
+          <small>Montréal · 3D</small>
+        </div>
+      </div>
+      <div className={s.tools}>
+        <button
+          aria-label="Search addresses"
+          aria-expanded={panel === "search"}
+          onClick={() => toggle("search")}
+        >
+          <Icon id="search" />
+          <span>Search</span>
+        </button>
+        <button
+          aria-label="Map layers"
+          aria-expanded={panel === "layers"}
+          onClick={() => toggle("layers")}
+        >
+          <Icon id="layers" />
+        </button>
+        <button
+          aria-label="About the model"
+          aria-expanded={panel === "about"}
+          onClick={() => toggle("about")}
+        >
+          <Icon id="info" />
+        </button>
+      </div>
+      {panel && (
+        <div className={s.card}>
+          <button
+            className={s.close}
+            aria-label="Close"
+            onClick={() => show("")}
+          >
+            <Icon id="close" />
+          </button>
+          {panel === "search" ? (
+            <>
+              <input
+                aria-label="Street address or park"
+                placeholder="Address or park"
+                autoFocus
+                value={query}
+                onChange={(e) => write(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && results[0]) jump(results[0]);
+                }}
+              />
+              <small>{query ? "Matches" : "Places to explore"}</small>
+              {results.map((p, i) => (
+                <button className={s.result} key={i} onClick={() => jump(p)}>
+                  {p.name}
+                  <Icon id="arrow" />
+                </button>
+              ))}
+              {!results.length && (
+                <p>Try just the street name or civic number.</p>
+              )}
+            </>
+          ) : panel === "layers" ? (
+            <>
+              <h2>Map layers</h2>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={green}
+                  onChange={() => {
+                    trees(!green);
+                    scene?.canopy(!green);
+                  }}
+                />
+                Public trees and benches
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={confidence}
+                  onChange={() => {
+                    paint(!confidence);
+                    scene?.confidence(!confidence);
+                  }}
+                />
+                Roof height confidence
+              </label>
+              <div className={s.key}>
+                <i />
+                High
+                <i />
+                Medium
+                <i />
+                Low
+              </div>
+              <p>
+                Low confidence often means several homes share one roof outline
+                or too few height samples were available.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2>About this model</h2>
+              <p>
+                5.67 km² of Villeray, with 4,128 roof outlines and 15,011 trees.
+                Terrain, roof colours and heights come from public maps, aerial
+                photographs and laser surveys.
+              </p>
+              <p>
+                Roofs can span several homes. Windows, balconies, doors and wall
+                colours are illustrative. Tree crowns and furniture are
+                approximate. Some buildings have changed since the surveys.
+              </p>
+              <p>
+                Drag to orbit, pinch or scroll to zoom. Pan with two fingers or
+                right drag. Select a building for details. In Walk, drag to look
+                around and hold the arrows or use WASD to move.
+              </p>
+              <a href="/">Walk the filmed block of Rue Drolet ↗</a>
+              <p className={s.credits}>
+                Adapted from Ville de Montréal, CMM and © Gouvernement du
+                Québec, 2018 imagery.{" "}
+                <a
+                  href="/district-sources.txt"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Sources &amp; licences
+                </a>
+              </p>
+            </>
+          )}
+        </div>
+      )}
+      {roof && selection && (
+        <div className={s.card}>
+          <button
+            className={s.close}
+            aria-label="Dismiss building"
+            onClick={() => pick(null)}
+          >
+            <Icon id="close" />
+          </button>
+          <small>
+            {face?.use || roof.use} ·{" "}
+            {face?.year || roof.year || "year unknown"}
+          </small>
+          <h2>{selection.name}</h2>
+          <div className={s.figures}>
+            <div>
+              <strong>{(roof.pitch?.ridge ?? roof.h).toFixed(1)} m</strong>Roof
+              height
+            </div>
+            {face && (
+              <div>
+                <strong>
+                  {face.setback ? face.setback.toFixed(1) + " m" : "Overlap"}
+                </strong>
+                Roof to sidewalk
+              </div>
+            )}
+          </div>
+          <p>
+            {roof.confidence[0].toUpperCase() + roof.confidence.slice(1)} height
+            confidence.{" "}
+            {roof.addresses.length > 1 ? "Shared roof outline. " : ""}
+            {face?.projected ? "Estimated parcel match. " : ""}Façade details
+            are inferred.
+          </p>
+          <div className={s.actions}>
+            <button onClick={() => jump(selection)}>Focus</button>
+            <button
+              onClick={() => {
+                if (walking) {
+                  scene?.go(selection);
+                  scene?.walk(selection);
+                  pick(null);
+                } else changeMode();
+              }}
+            >
+              <Icon id="walk" />
+              Street view
+            </button>
+          </div>
+        </div>
+      )}
+      <div className={s.locator}>
+        <button
+          aria-label="Jump on neighbourhood map"
+          onClick={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            jump({
+              name: "Map",
+              x: 4096 * ((e.clientX - box.left) / box.width - 0.5),
+              z: 3584 * ((e.clientY - box.top) / box.height - 0.5),
+              scale: 205,
+            });
+          }}
+        >
+          <div ref={marker} />
+        </button>
+        <small>Villeray</small>
+        <b>↑ N</b>
+      </div>
+      <div className={s.nav}>
+        <button onClick={wide} aria-label="Whole neighbourhood">
+          <Icon id="map" />
+          Overview
+        </button>
+        <button onClick={() => jump(stops[0])}>
+          <Icon id="home" />
+          Drolet
+        </button>
+        <button onClick={changeMode} className={s.primary}>
+          <Icon id={walking ? "up" : "walk"} />
+          {walking ? "Fly" : "Walk"}
+        </button>
+      </div>
+      <div className={s.zoom}>
+        {(walking ? [1, -1] : [0.68, 1.48]).map((d, i) =>
+          walking ? (
+            <button
+              key={"w" + i}
+              aria-label={i ? "Back" : "Forward"}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                scene?.move(d);
+              }}
+              onLostPointerCapture={() => scene?.move(0)}
+              onPointerCancel={() => scene?.move(0)}
+            >
+              <Icon id={i ? "down" : "up"} />
+            </button>
+          ) : (
+            <button
+              key={i}
+              aria-label={i ? "Zoom out" : "Zoom in"}
+              onClick={() => scene?.zoom(d)}
+            >
+              <Icon id={i ? "minus" : "plus"} />
+            </button>
+          ),
+        )}
+      </div>
+      {confidence && (
+        <div className={s.legend}>
+          <small>Roof confidence</small>
+          <div className={s.key}>
+            <i />
+            High
+            <i />
+            Medium
+            <i />
+            Low
+          </div>
+        </div>
+      )}
+      {!scene && (
+        <div className={s.loading} role="status">
+          {error ? (
+            <>
+              3D view unavailable.
+              <button onClick={() => location.reload()}>Retry</button>
+            </>
+          ) : (
+            "Building Villeray…"
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

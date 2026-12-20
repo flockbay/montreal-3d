@@ -1,0 +1,434 @@
+import { pavement } from "./pavement";
+import * as T from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { gunzipSync } from "three/addons/libs/fflate.module.js";
+import {
+  atStreet,
+  distance,
+  facades,
+  height,
+  inside,
+  places,
+  search,
+  type District,
+  type Place,
+  type Point,
+  type Roof,
+} from "./geo";
+import { terrain, buildings, gardens, details, paint } from "./model";
+export async function start(
+  canvas: HTMLCanvasElement,
+  select: (p: Place | null) => void,
+  position: (x: number, z: number, angle: number) => void,
+  signal: AbortSignal,
+) {
+  const [file, texture] = await Promise.all([
+    fetch("/district/district.bin", { signal }),
+    new T.TextureLoader().loadAsync("/district/ground.webp"),
+  ]);
+  if (!file.ok) throw Error("Missing map");
+  const data: District = JSON.parse(
+    new TextDecoder().decode(
+      gunzipSync(new Uint8Array(await file.arrayBuffer())),
+    ),
+  );
+  signal.throwIfAborted();
+  const rows = places(data);
+  const world = new T.Scene(),
+    sky = new T.Color("#c7e1e9");
+  world.background = sky;
+  const fog = new T.Fog(sky, 80, 680);
+  world.fog = fog;
+  const render = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  render.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+  const camera = new T.PerspectiveCamera(48, 1, 0.2, 9500);
+  const sun = new T.DirectionalLight("#fff1da", 2.03);
+  render.shadowMap.enabled = true;
+  render.shadowMap.type = T.PCFShadowMap;
+  render.shadowMap.autoUpdate = false;
+  sun.position.set(-4, 7, 3);
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, {
+    top: 68,
+    bottom: -68,
+    left: -68,
+    right: 68,
+    near: 2,
+    far: 330,
+  });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = 0.075;
+  sun.shadow.bias = -0.00018;
+  const ambient = new T.HemisphereLight("#fcffff", "#ffe4d1", 1.46);
+  const surface = terrain(data, texture),
+    blocks = buildings(data, texture),
+    trees = gardens(data);
+  const paths = pavement(data, surface.material);
+  world.add(surface, blocks, trees, sun, ambient, sun.target);
+  world.traverse((o) => {
+    if (o instanceof T.Mesh) {
+      o.castShadow = o !== surface;
+      o.receiveShadow = true;
+    }
+  });
+  const orbit = new OrbitControls(camera, canvas);
+  orbit.screenSpacePanning = false;
+  orbit.minDistance = 13;
+  orbit.maxDistance = 12500;
+  orbit.maxPolarAngle = Math.PI * 0.477;
+  orbit.zoomToCursor = true;
+  let walking = false,
+    yaw = 0,
+    pitch = 0,
+    dirty = true,
+    last = 0,
+    frame = 0,
+    forward = 0;
+  const keys = new Set<string>();
+  const y = (x: number, z: number) => height(data.heights, x, z);
+  const hits = data.buildings.map((b) => {
+    let r = 0;
+    for (const a of b.rings[0])
+      r = Math.max(r, Math.hypot(a[0] - b.center[0], a[1] - b.center[1]));
+    return { b, r };
+  });
+  const outside = (x: number, z: number) =>
+    !hits.some(
+      ({ b, r }) =>
+        Math.abs(b.center[0] - x) <= r &&
+        Math.abs(b.center[1] - z) <= r &&
+        inside([x, z], b.rings),
+    );
+  const target = () => (walking ? camera.position : orbit.target);
+  let close: ReturnType<typeof details> | undefined,
+    center: Point = [Infinity, Infinity];
+  function discard() {
+    if (!close) return;
+    world.remove(close);
+    close.geometry.dispose();
+    close.material.dispose();
+    close.dispose();
+    close = undefined;
+  }
+  function refresh() {
+    dirty = true;
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+  function draw(time: number) {
+    frame = 0;
+    const dt = Math.min(0.075, (time - last) / 1000);
+    last = time;
+    if (walking) {
+      const key = (s: string) => Number(keys.has(s));
+      const travel =
+        (forward + key("w") + key("arrowup") - key("s") - key("arrowdown")) *
+        dt *
+        4.4;
+      const side = (key("d") - key("a")) * dt * 4.4;
+      yaw += dt * 1.5 * (key("arrowleft") - key("arrowright"));
+      const p = camera.position;
+      const x = p.x - travel * Math.sin(yaw) + side * Math.cos(yaw),
+        z = p.z - travel * Math.cos(yaw) - side * Math.sin(yaw);
+      if (
+        (travel || side) &&
+        Math.abs(x) < 2047 &&
+        Math.abs(z) < 1791 &&
+        outside(x, z)
+      )
+        p.set(x, y(x, z) + 1.67, z);
+      camera.rotation.set(pitch, yaw, 0, "YXZ");
+      if (forward || keys.size) refresh();
+    }
+    const t = target(),
+      r = walking ? 0 : orbit.getDistance();
+    if (r < 165 && Math.hypot(t.x - center[0], t.z - center[1]) > 32) {
+      discard();
+      close = details(data, t.x, t.z);
+      close.castShadow = true;
+      close.receiveShadow = true;
+      world.add(close);
+      center = [t.x, t.z];
+      paths.update(t.x, t.z);
+      sun.target.position.copy(t);
+      sun.position.copy(t).add(new T.Vector3(-75, 120, 65));
+      render.shadowMap.needsUpdate = true;
+    }
+    if (close) close.visible = r < 165;
+    if (sun.castShadow !== r < 165) {
+      sun.castShadow = r < 165;
+      render.shadowMap.needsUpdate = true;
+    }
+    camera.fov = walking ? (camera.aspect < 0.8 ? 94 : 71) : 48;
+    fog.near = r * 0.75 + 90;
+    fog.far = r * 2 + 560;
+    camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
+    camera.far = Math.max(800, r * 2.3 + 850);
+    camera.updateProjectionMatrix();
+    if (dirty) {
+      render.render(world, camera);
+      position(t.x, t.z, walking ? yaw : orbit.getAzimuthalAngle());
+      dirty = false;
+    }
+  }
+  function orbitAt(
+    x: number,
+    z: number,
+    r: number,
+    angle = -0.38,
+    tilt = 0.75,
+  ) {
+    walking = false;
+    orbit.enabled = true;
+    keys.clear();
+    forward = 0;
+    orbit.target.set(x, y(x, z) + Math.min(4, r * 0.08), z);
+    camera.position.setFromSphericalCoords(r, tilt, angle).add(orbit.target);
+    orbit.update();
+    refresh();
+  }
+  function nearest(roof: Roof, x: number, z: number) {
+    return facades(roof).sort(
+      (a, b) => distance(a, x, z) - distance(b, x, z),
+    )[0];
+  }
+  function go(row: Place) {
+    const f = row.face;
+    if (f) {
+      const [x, z] = atStreet(f.a, f.b, 0),
+        [u, v] = atStreet(f.a, f.b, 1);
+      orbitAt(
+        x,
+        z,
+        Math.max(26, (row.roof?.h ?? 8) * 2.7),
+        Math.atan2(u - x, v - z),
+        1.02,
+      );
+    } else orbitAt(row.x, row.z, row.scale ?? 55);
+    select(row.roof ? row : null);
+  }
+  function walk(place?: Place | null) {
+    const t = target(),
+      px = t.x,
+      pz = t.z;
+    if (walking) {
+      orbitAt(px, pz, 65, yaw, 1);
+      return;
+    }
+    let x = px,
+      z = pz;
+    const b =
+      place?.roof ||
+      hits.find(
+        ({ b, r }) =>
+          Math.hypot(px - b.center[0], pz - b.center[1]) < r &&
+          inside([px, pz], b.rings),
+      )?.b;
+    let f = place?.face ?? (b && nearest(b, x, z));
+    if (!place && !f) {
+      const faces = hits
+        .filter(
+          ({ b, r }) => Math.hypot(b.center[0] - x, b.center[1] - z) < r + 14,
+        )
+        .flatMap(({ b }) => facades(b));
+      const best = faces.sort(
+        (a, b) => distance(a, x, z) - distance(b, x, z),
+      )[0];
+      if (best && distance(best, x, z) < 12) f = best;
+    }
+    yaw = orbit.getAzimuthalAngle();
+    pitch = 0.08;
+    if (f) {
+      const [a, c] = atStreet(f.a, f.b, 0);
+      [x, z] = atStreet(f.a, f.b, f.setback + 1);
+      yaw = Math.atan2(x - a, z - c) + (place?.face ? 0.19 : 1.09);
+      pitch = place?.face ? 0.29 : 0.04;
+    }
+    if (!outside(x, z)) {
+      outer: for (let r = 1; r < 90; r++)
+        for (let a = 0; a < 6.28; a += 0.32) {
+          const u = x + r * Math.cos(a),
+            v = z + r * Math.sin(a);
+          if (outside(u, v)) {
+            x = u;
+            z = v;
+            break outer;
+          }
+        }
+    }
+    walking = true;
+    orbit.enabled = false;
+    camera.position.set(x, y(x, z) + 1.67, z);
+    select(null);
+    refresh();
+  }
+  function overview() {
+    orbitAt(
+      -30,
+      0,
+      Math.max(3820, Math.min(12500, 4380 / camera.aspect)),
+      0,
+      0.025,
+    );
+    select(null);
+  }
+  const resize = () => {
+    camera.aspect = canvas.clientWidth / canvas.clientHeight;
+    render.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    refresh();
+  };
+  const options = { signal };
+  window.addEventListener("resize", resize, options);
+  orbit.addEventListener("change", refresh);
+  const ray = new T.Raycaster();
+  let down:
+    { x: number; y: number; dx: number; dy: number; id: number } | undefined;
+  canvas.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (down || e.button !== 0) {
+        down = undefined;
+        return;
+      }
+      down = {
+        x: e.clientX,
+        y: e.clientY,
+        dx: e.clientX,
+        dy: e.clientY,
+        id: e.pointerId,
+      };
+      if (walking) canvas.setPointerCapture(e.pointerId);
+    },
+    options,
+  );
+  canvas.addEventListener(
+    "pointermove",
+    (e) => {
+      if (!walking || down?.id !== e.pointerId) return;
+      yaw -= (e.clientX - down.dx) * 0.005;
+      pitch = T.MathUtils.clamp(
+        pitch - (e.clientY - down.dy) * 0.005,
+        -1.25,
+        1.25,
+      );
+      down.dx = e.clientX;
+      down.dy = e.clientY;
+      refresh();
+    },
+    options,
+  );
+  canvas.addEventListener(
+    "pointercancel",
+    () => {
+      down = undefined;
+    },
+    options,
+  );
+  canvas.addEventListener(
+    "pointerup",
+    (e) => {
+      const p = down;
+      down = undefined;
+      if (
+        p?.id !== e.pointerId ||
+        Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6
+      )
+        return;
+      ray.setFromCamera(
+        new T.Vector2(
+          (p.x / canvas.clientWidth) * 2 - 1,
+          1 - (p.y / canvas.clientHeight) * 2,
+        ),
+        camera,
+      );
+      const hit = ray.intersectObject(blocks, true)[0];
+      if (!hit || hit.faceIndex == null) {
+        select(null);
+        return;
+      }
+      const roof = data.buildings[hit.object.userData.owners[hit.faceIndex]],
+        { x, z } = hit.point;
+      const face = nearest(roof, x, z);
+      const name = face?.address || roof.addresses[0] || "Roof " + roof.id;
+      select({ x, z, name, face, roof });
+    },
+    options,
+  );
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (
+        !walking ||
+        e.target instanceof HTMLInputElement ||
+        e.metaKey ||
+        e.ctrlKey
+      )
+        return;
+      keys.add(e.key.toLowerCase());
+      refresh();
+    },
+    options,
+  );
+  window.addEventListener(
+    "keyup",
+    (e) => keys.delete(e.key.toLowerCase()),
+    options,
+  );
+  window.addEventListener(
+    "blur",
+    () => {
+      keys.clear();
+      forward = 0;
+    },
+    options,
+  );
+  resize();
+  const query = new URLSearchParams(location.search).get("q");
+  const result = query ? search(rows, query)[0] : undefined;
+  if (result) go(result);
+  else if (location.hash === "#overview") overview();
+  else orbitAt(165, 638, 141, -0.7, 0.97);
+  signal.addEventListener("abort", () => {
+    cancelAnimationFrame(frame);
+    orbit.dispose();
+    texture.dispose();
+    paths.dispose();
+    world.traverse((m) => {
+      if (m instanceof T.Mesh) {
+        m.geometry.dispose();
+        m.material.map?.dispose();
+        m.material.dispose();
+        if (m instanceof T.InstancedMesh) m.dispose();
+      }
+    });
+    render.dispose();
+  });
+  return {
+    rows,
+    go,
+    walk,
+    overview,
+    stats: data.stats,
+    move: (d: number) => {
+      forward = d;
+      refresh();
+    },
+    zoom: (factor: number) => {
+      camera.position
+        .sub(orbit.target)
+        .multiplyScalar(factor)
+        .add(orbit.target);
+      orbit.update();
+      refresh();
+    },
+    confidence: (on: boolean) => {
+      paint(blocks, data, on);
+      refresh();
+    },
+    canopy: (on: boolean) => {
+      trees.visible = on;
+      render.shadowMap.needsUpdate = true;
+      refresh();
+    },
+  };
+}
+export type Scene = Awaited<ReturnType<typeof start>>;

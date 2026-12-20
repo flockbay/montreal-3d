@@ -1,109 +1,269 @@
 """Compile the Villeray neighbourhood in local metres with north along negative Z."""
-import gzip,json,sqlite3,math,sys
-from pathlib import Path
-from functools import lru_cache
+
+import gzip
+import json
+import math
+import sqlite3
 from collections import Counter
+from functools import lru_cache
+from pathlib import Path
+
 import numpy as np
-import cv2 as cv
 import rasterio
-from scipy.ndimage import distance_transform_edt
 import shapely as sh
+from scipy.ndimage import distance_transform_edt
 from shapely.affinity import affine_transform
 
-ROOT=Path(__file__).resolve().parents[1]
-WORK=ROOT/'runs/district'
-OUT=WORK/'public'
-E,N=295300,5045000
-W,H=4096,3584
-def local(e,n):return (e-E,N-n)
-def pixel(x,z):return x+W//2,z+H//2
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT / "runs/district"
+OUT = WORK / "public"
+E, N = 295300, 5045000
+W, H = 4096, 3584
+
+
+def local(e, n):
+    return (e - E, N - n)
+
+
+def pixel(x, z):
+    return x + W // 2, z + H // 2
+
 
 @lru_cache(None)
-def layer(name,*columns):
- with sqlite3.connect(f"file:{ROOT/'data/Villeray.gpkg'}?mode=ro",uri=True) as db:
-  def unpack(blob):
-   offset=8+[0,32,48,48,64][(blob[3]>>1)&7]
-   return sh.from_wkb(blob[offset:])
-  return [(unpack(b),*values) for b,*values in db.execute("select geom,fid"+''.join(','+col for col in columns)+" from "+name)]
+def layer(name, *columns):
+    with sqlite3.connect(f"file:{ROOT / 'data/Villeray.gpkg'}?mode=ro", uri=True) as db:
+
+        def unpack(blob):
+            offset = 8 + [0, 32, 48, 48, 64][(blob[3] >> 1) & 7]
+            return sh.from_wkb(blob[offset:])
+
+        return [
+            (unpack(b), *values)
+            for b, *values in db.execute(
+                "select geom,fid"
+                + "".join("," + col for col in columns)
+                + " from "
+                + name
+            )
+        ]
+
 
 def loops(g):
- g=sh.orient_polygons(affine_transform(g.simplify(.14),[1,0,0,-1,-E,N]))
- return [[[round(a,2),round(b,2)] for a,b in ring.coords[:-1]] for ring in [g.exterior,*g.interiors]]
+    g = sh.orient_polygons(affine_transform(g.simplify(0.14), [1, 0, 0, -1, -E, N]))
+    return [
+        [[round(a, 2), round(b, 2)] for a, b in ring.coords[:-1]]
+        for ring in [g.exterior, *g.interiors]
+    ]
 
-def setback(a,b,sidewalks):
- dx,dz=b[0]-a[0],b[1]-a[1]
- length=math.hypot(dx,dz)
- if length<2.25:return -1
- x,z=(a[0]+b[0])/2,(a[1]+b[1])/2
- ray=sh.LineString([(x,z),(x+dz/length*14,z-dx/length*14)])
- hits=sidewalks.query(ray,predicate='intersects')
- if len(hits)==0:return -1
- point=sh.Point(x,z)
- return round(min(point.distance(sidewalks.geometries[j].intersection(ray)) for j in hits),1)
 
-def raster(file,step):
- with rasterio.open(ROOT/'data'/file) as f:
-  a=f.read(1)
-  px=np.clip(((np.arange(-W//2,W//2+1,step)+E-f.bounds.left)/f.res[0]).astype(int),0,f.width-1)
-  pz=np.clip(((np.arange(-H//2,H//2+1,step)+f.bounds.top-N)/f.res[1]).astype(int),0,f.height-1)
-  block=a[np.ix_(pz,px)].astype('f')
-  bad=(block==f.nodata)|~np.isfinite(block)
-  if bad.any():
-   nearest=distance_transform_edt(bad,return_distances=False,return_indices=True)
-   block[bad]=block[tuple(nearest[:,bad])]
-  return block
+def setback(a, b, sidewalks):
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dz)
+    if length < 2.25:
+        return -1
+    x, z = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+    ray = sh.LineString([(x, z), (x + dz / length * 14, z - dx / length * 14)])
+    hits = sidewalks.query(ray, predicate="intersects")
+    if len(hits) == 0:
+        return -1
+    point = sh.Point(x, z)
+    return round(
+        min(point.distance(sidewalks.geometries[j].intersection(ray)) for j in hits), 1
+    )
+
+
+def raster(file, step):
+    with rasterio.open(ROOT / "data" / file) as f:
+        a = f.read(1)
+        px = np.clip(
+            (
+                (np.arange(-W // 2, W // 2 + 1, step) + E - f.bounds.left) / f.res[0]
+            ).astype(int),
+            0,
+            f.width - 1,
+        )
+        pz = np.clip(
+            (
+                (np.arange(-H // 2, H // 2 + 1, step) + f.bounds.top - N) / f.res[1]
+            ).astype(int),
+            0,
+            f.height - 1,
+        )
+        block = a[np.ix_(pz, px)].astype("f")
+        bad = (block == f.nodata) | ~np.isfinite(block)
+        if bad.any():
+            nearest = distance_transform_edt(
+                bad, return_distances=False, return_indices=True
+            )
+            block[bad] = block[tuple(nearest[:, bad])]
+        return block
+
+
+def canopy_at(coords):
+    from rasterio.warp import transform
+
+    with rasterio.open(ROOT / "data/canopy.tif") as f:
+        east, north = transform("EPSG:2950", f.crs, *zip(*coords))
+        rows, cols = rasterio.transform.rowcol(f.transform, east, north)
+        inside = (rows >= 0) & (cols >= 0) & (rows < f.height) & (cols < f.width)
+        values = np.full(len(coords), f.nodata, dtype="f")
+        values[inside] = f.read(1)[rows[inside], cols[inside]]
+        return values
+
 
 def build():
- OUT.mkdir(exist_ok=True,parents=True)
- boundary=layer('boundary')[0][0]
- ground=raster('ground.tif',8)
- canopy=raster('canopy.tif',2)
- def y(x,z):
-  a,b=pixel(x,z)
-  return float(ground[round(b/8),round(a/8)])
- sidewalks=sh.STRtree([affine_transform(g,[1,0,0,-1,-E,N]) for g,_,kind in layer('sidewalks','CATEGORIET') if kind=='Trottoir'])
- elevation=WORK/'elevation/roofs.json'
- lots=WORK/'lots/roofs.json'
- heights=json.loads(elevation.read_text()) if elevation.exists() else {}
- units=json.loads(lots.read_text()) if lots.exists() else {}
- fronts=json.loads((WORK/'lots/fronts.json').read_text())
- pitches=json.loads((WORK/'elevation/pitched.json').read_text())
- buildings=[]
- for g,i,estimate in layer('roofs','height_m'):
-  shape=loops(g)
-  sides=shape[0]
-  x,z=local(g.centroid.x,g.centroid.y)
-  front=[setback(a,b,sidewalks) for a,b in zip(sides,sides[1:]+sides[:1])]
-  props=heights.get(str(i),{})
-  addresses=units.get(str(i),[])
-  kind=Counter(r['use'] for r in addresses).most_common(1)
-  year=[r['year'] for r in addresses if r.get('year')]
-  floors=[r['floors'] for r in addresses if r.get('floors')]
-  h=props.get('height') or estimate or (3.1 if g.area<45 else 6.8)
-  stories=int(np.median(floors)) if floors else 0
-  if not 0<stories<30 or not 2<h/stories<5.4:stories=max(1,round(h/3.3))
-  buildings.append(dict(id=i,center=[round(x,1),round(z,1)],rings=shape,front=front,h=round(float(h),2),stories=stories,color=props.get('color','#a49a85'),year=int(np.median(year)) if year else 0,use=kind[0][0] if kind else 'other',confidence=props.get('confidence','medium' if estimate else 'low'),addresses=list(dict.fromkeys(r['address'] for r in addresses if r.get('address')))))
-  entry=buildings[-1]
-  entry['source']=props.get('source','estimate')
-  entry['reason']=props.get('reason','')
-  sites={r['address']:[round(k,2) for k in local(r['x'],r['y'])] for r in addresses}
-  entry['sites']=[sites[key] for key in entry['addresses']]
-  entry['faces']=[dict(a=[round(k,3) for k in local(*r['a'])],b=[round(k,3) for k in local(*r['b'])],address=r['address'],use=r['use'],year=r['year'] or 0,floors=r['floors'] or 0,setback=r['setback']) for r in fronts.get(str(i),[])]
-  if str(i) in pitches:entry['pitch']=pitches[str(i)]
- trees=[]
- for point,i,diam,species in layer('trees','DHP','Essence_fr'):
-  x,z=local(point.x,point.y);a,b=pixel(x,z)
-  sample=float(canopy[round(b/2),round(a/2)])-y(x,z)
-  dur=2.8+min((diam or 14)*.26,14)
-  height=dur if sample<2 or sample>24 else .62*sample+.38*dur
-  trees.append([round(x,1),round(z,1),round(height,1),int(any(q in (species or '').lower() for q in ['pin ','sapin','épinette','thuya']))])
- benches=[list(map(lambda x:round(x,1),local(p.x,p.y))) for p,i,k,active in layer('park_furniture','Element','Actif') if k=='BNC' and active=='O']
- parks=[[name,*[round(v,1) for v in local(g.centroid.x,g.centroid.y)],round(g.area)] for g,i,name in layer('parks','Nom') if name]
- stats=dict(roofs=len(buildings),trees=len(trees),area=round(boundary.area/1e6,3),heights=len(heights),lots=len(units),fronts=sum(any(a>=0 for a in r['front']) for r in buildings),benches=len(benches),parks=len(layer('parks')),roads=len(layer('roads')),sidewalks=len(layer('sidewalks')),crossings=len(layer('intersections')))
- record=dict(buildings=buildings,heights=np.round((ground.ravel()-50)*100).astype(int).tolist(),trees=trees,benches=benches,parks=parks,stats=stats,boundary=[loops(g)[0] for g in boundary.geoms])
- raw=json.dumps(record,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode()
- (OUT/'district.json').write_bytes(raw)
- (OUT/'district.bin').write_bytes(gzip.compress(raw,6,mtime=0))
- print(stats)
+    OUT.mkdir(exist_ok=True, parents=True)
+    boundary = layer("boundary")[0][0]
+    ground = raster("ground.tif", 8)
+    tree_data = layer("trees", "DHP", "Essence_fr")
+    canopy = canopy_at([(p.x, p.y) for p, *_ in tree_data])
 
-if __name__=='__main__':build()
+    def y(x, z):
+        a, b = pixel(x, z)
+        return float(ground[round(b / 8), round(a / 8)])
+
+    sidewalks = sh.STRtree(
+        [
+            affine_transform(g, [1, 0, 0, -1, -E, N])
+            for g, _, kind in layer("sidewalks", "CATEGORIET")
+            if kind == "Trottoir"
+        ]
+    )
+    elevation = WORK / "elevation/roofs.json"
+    lots = WORK / "lots/roofs.json"
+    heights = json.loads(elevation.read_text()) if elevation.exists() else {}
+    units = json.loads(lots.read_text()) if lots.exists() else {}
+    fronts = json.loads((WORK / "lots/fronts.json").read_text())
+    for fid, proposals in json.loads(
+        (WORK / "strip/district.json").read_text()
+    ).items():
+        fronts.setdefault(fid, []).extend(dict(f, projected=True) for f in proposals)
+    pitches = json.loads((WORK / "elevation/pitched.json").read_text())
+    buildings = []
+    for g, i, estimate in layer("roofs", "height_m"):
+        shape = loops(g)
+        sides = shape[0]
+        x, z = local(g.centroid.x, g.centroid.y)
+        front = [setback(a, b, sidewalks) for a, b in zip(sides, sides[1:] + sides[:1])]
+        props = heights.get(str(i), {})
+        addresses = units.get(str(i), [])
+        kind = Counter(r["use"] for r in addresses).most_common(1)
+        year = [r["year"] for r in addresses if r.get("year")]
+        floors = [r["floors"] for r in addresses if r.get("floors")]
+        h = props.get("height") or estimate or (3.1 if g.area < 45 else 6.8)
+        stories = int(np.median(floors)) if floors else 0
+        if not 0 < stories < 30 or not 2 < h / stories < 5.4:
+            stories = max(1, round(h / 3.3))
+        buildings.append(
+            {
+                "id": i,
+                "center": [round(x, 1), round(z, 1)],
+                "rings": shape,
+                "front": front,
+                "h": round(float(h), 2),
+                "stories": stories,
+                "color": props.get("color", "#a49a85"),
+                "year": int(np.median(year)) if year else 0,
+                "use": kind[0][0] if kind else "other",
+                "confidence": props.get("confidence", "medium" if estimate else "low"),
+                "addresses": list(
+                    dict.fromkeys(r["address"] for r in addresses if r.get("address"))
+                ),
+            }
+        )
+        entry = buildings[-1]
+        entry["source"] = props.get("source", "estimate")
+        entry["reason"] = props.get("reason", "")
+        sites = {
+            r["address"]: [round(k, 2) for k in local(r["x"], r["y"])]
+            for r in addresses
+        }
+        entry["sites"] = [sites[key] for key in entry["addresses"]]
+        entry["faces"] = [
+            {
+                "a": [round(k, 3) for k in local(*r["a"])],
+                "b": [round(k, 3) for k in local(*r["b"])],
+                "address": r["address"],
+                "use": r["use"],
+                "year": r["year"] or 0,
+                "floors": r["floors"] or 0,
+                "setback": r["setback"],
+                "projected": r.get("projected", False),
+            }
+            for r in fronts.get(str(i), [])
+        ]
+        if str(i) in pitches:
+            entry["pitch"] = pitches[str(i)]
+    trees = []
+    for top, (point, i, diam, species) in zip(canopy, tree_data):
+        x, z = local(point.x, point.y)
+        _a, _b = pixel(x, z)
+        sample = float(top) - y(x, z)
+        dur = 2.8 + min((diam or 14) * 0.26, 14)
+        height = dur if sample < 2 or sample > 24 else 0.62 * sample + 0.38 * dur
+        trees.append(
+            [
+                round(x, 1),
+                round(z, 1),
+                round(height, 1),
+                int(
+                    any(
+                        q in (species or "").lower()
+                        for q in ["pin ", "sapin", "épinette", "thuya"]
+                    )
+                ),
+            ]
+        )
+    benches = [
+        [round(x, 1) for x in local(p.x, p.y)]
+        for p, i, k, active in layer("park_furniture", "Element", "Actif")
+        if k == "BNC" and active == "O"
+    ]
+    parks = [
+        [name, *[round(v, 1) for v in local(g.centroid.x, g.centroid.y)], round(g.area)]
+        for g, i, name in layer("parks", "Nom")
+        if name
+    ]
+    stats = {
+        "roofs": len(buildings),
+        "trees": len(trees),
+        "area": round(boundary.area / 1e6, 3),
+        "heights": len(heights),
+        "lots": len(units),
+        "fronts": sum(any(a >= 0 for a in r["front"]) for r in buildings),
+        "benches": len(benches),
+        "parks": len(layer("parks")),
+        "roads": len(layer("roads")),
+        "sidewalks": len(layer("sidewalks")),
+        "crossings": len(layer("intersections")),
+    }
+    record = {
+        "buildings": buildings,
+        "heights": np.round((ground.ravel() - 50) * 100).astype(int).tolist(),
+        "trees": trees,
+        "benches": benches,
+        "parks": parks,
+        "stats": stats,
+        "boundary": [loops(g)[0] for g in boundary.geoms],
+    }
+    for key, table in [
+        ("road", "roads"),
+        ("walk", "sidewalks"),
+        ("junction", "intersections"),
+    ]:
+        record[key] = [
+            loops(g)
+            for feature, _ in layer(table)
+            for g in sh.get_parts(feature)
+            if g.area > 0.3
+        ]
+    raw = json.dumps(
+        record, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+    ).encode()
+    (OUT / "district.json").write_bytes(raw)
+    (OUT / "district.bin").write_bytes(gzip.compress(raw, 6, mtime=0))
+    print(stats)
+
+
+if __name__ == "__main__":
+    build()
