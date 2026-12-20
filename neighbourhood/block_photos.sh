@@ -4,6 +4,7 @@ umask 077
 root=$(cd "$(dirname "$0")/.." && pwd)
 lib="$root/runs/pano-full"
 work="$root/runs/blocks"
+if [[ "${1:-}" == "--check" ]]; then work="$work-check"; shift; fi
 export PATH="/opt/homebrew/opt/openjdk@21/bin:$PATH"
 export CLASSPATH=".:$lib/josm.jar:$lib/Mapillary.jar"
 cd "$work"
