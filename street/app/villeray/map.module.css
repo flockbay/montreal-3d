@@ -491,15 +491,41 @@
   background: var(--ink);
   color: var(--paper);
 }
-.photo {
-  color: var(--clay);
-  font-size: 14px;
+.reference {
+  left: 24px;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  padding: 6px 6px 0;
+  display: grid;
+  justify-items: center;
+}
+.reference img {
+  object-fit: contain;
+  max-width: min(26vw, 335px);
+  max-height: min(52dvh, 390px);
+  border-radius: 12px;
+}
+.reference a {
+  color: var(--ink);
+  padding: 10px 4px;
+  font-size: 12px;
   font-weight: 600;
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 9px;
   text-decoration: none;
+}
+.reference + .locator {
+  display: none;
+}
+@media (max-width: 880px) {
+  .reference {
+    left: 12px;
+    bottom: max(86px, calc(70px + env(safe-area-inset-bottom)));
+  }
+  .reference img {
+    max-width: 43vw;
+    max-height: min(24dvh, 210px);
+  }
+  .reference a {
+    font-size: 11px;
+  }
 }
 @media (max-width: 880px) {
   .review {
@@ -510,8 +536,7 @@
   .stop b {
     font-size: 13px;
   }
-  .nav button[aria-pressed],
-  .photo {
+  .nav button[aria-pressed] {
     padding: 0 7px;
     font-size: 13px;
   }

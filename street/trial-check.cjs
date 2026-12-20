@@ -60,6 +60,30 @@ async function check(browser, base, out, mobile) {
         await button("City 360°").getAttribute("aria-pressed"),
         "true",
       );
+      const reference = button("Photo");
+      assert.equal(await reference.count(), 1);
+      await reference.click();
+      const photo = page.getByRole("img", {
+        name: "Municipal view of " + examples[i],
+      });
+      await photo.waitFor({ timeout: 3500 });
+      await photo.evaluate((img) => img.decode());
+      assert.equal(
+        new URL(await photo.getAttribute("src"), base).pathname,
+        "/district/views/" + (i + 1) + ".webp",
+      );
+      const frame = await photo.boundingBox();
+      assert.ok(
+        frame &&
+          frame.x >= 0 &&
+          frame.y >= 0 &&
+          frame.x + frame.width <= viewport.width &&
+          frame.y + frame.height <= viewport.height,
+      );
+      if (!i)
+        await page.screenshot({ path: join(out, prefix + "-reference.png") });
+      await reference.click();
+      await photo.waitFor({ state: "hidden" });
       const city = await capture(page, out, prefix + "-" + (i + 1) + "-city");
       await button("Base model").click();
       assert.equal(new URL(page.url()).searchParams.get("model"), "base");

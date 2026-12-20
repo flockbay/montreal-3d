@@ -103,6 +103,7 @@ export default function Viewer() {
     city: boolean;
   }>();
   const [review, reviewing] = useState(false);
+  const [photo, setPhoto] = useState(false);
   const [flat, setFlat] = useState(false);
   const [survey, report] = useState<SurveyStatus>(null);
   const [scene, set] = useState<Scene>(),
@@ -234,6 +235,7 @@ export default function Viewer() {
       className={s.map}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
+          setPhoto(false);
           show("");
           pick(null);
         }
@@ -791,6 +793,24 @@ export default function Viewer() {
           </div>
         </div>
       )}
+      {tour && review && photo && imageId && !panel && !selection && (
+        <div className={s.reference}>
+          <img
+            key={imageId}
+            src={"/district/views/" + (tour.index + 1) + ".webp"}
+            alt={"Municipal view of " + current?.name}
+          />
+          <a
+            target="_blank"
+            rel="noreferrer"
+            href={
+              "https://www.mapillary.com/app/?pKey=" + imageId + "&focus=photo"
+            }
+          >
+            Montréal · Mapillary ↗
+          </a>
+        </div>
+      )}
       <div className={s.locator}>
         <button
           aria-label="Jump on neighbourhood map"
@@ -819,18 +839,16 @@ export default function Viewer() {
               City 360°
             </button>
             {imageId && (
-              <a
-                className={s.photo}
-                target="_blank"
-                rel="noreferrer"
-                href={
-                  "https://www.mapillary.com/app/?pKey=" +
-                  imageId +
-                  "&focus=photo"
-                }
+              <button
+                aria-pressed={photo}
+                onClick={() => {
+                  show("");
+                  pick(null);
+                  setPhoto(!photo);
+                }}
               >
-                Photo ↗
-              </a>
+                Photo
+              </button>
             )}
             <button
               aria-label="Exit façade study"
