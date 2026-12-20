@@ -8,6 +8,13 @@ export NODE_PATH="$(npm root -g)"
 export HF_HUB_OFFLINE=1
 python=runs/align-dec19/env/bin/python
 street=${1:---inspection}
+if [ "$street" = "--calibration" ] || [ "$street" = "--calibration-pilot" ]; then
+  export PYTHONPATH="$PWD/runs/lidar/lib:$PYTHONPATH"
+  if [ "$street" = "--calibration-pilot" ]; then
+    exec "$python" -um neighbourhood.block_calibration_report --pilot
+  fi
+  exec "$python" -um neighbourhood.block_calibration_report
+fi
 if [ "$street" = "--occlusion" ]; then
   export PYTHONPATH="$PWD/runs/lidar/lib:$PYTHONPATH"
   exec "$python" -um neighbourhood.block_occlusion

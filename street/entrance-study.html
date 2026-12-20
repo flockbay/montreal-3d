@@ -382,7 +382,7 @@
       const rails = !!data[0].photos;
       const landings = !!data[0].summary?.slab;
       let angleIndex = 0,
-        trace = false;
+        trace = !!data[0].calibration;
       if (rails) {
         $("#switch").innerHTML =
           "<button>City 360°</button><button>Before</button><button>After</button>";
@@ -443,9 +443,10 @@
             house.photos.length;
         }
         $("#other").disabled = house.photos.length < 2;
-        $("#overlay").hidden = !photo.outline.length || mode !== 2;
+        const outline = photo.stages ? photo.stages[mode] : photo.outline;
+        $("#overlay").hidden = !outline.length || (!photo.stages && mode !== 2);
         $("#overlay").setAttribute("aria-pressed", String(trace));
-        if (!trace || mode !== 2 || !photo.outline.length) return;
+        if (!trace || $("#overlay").hidden) return;
         svg.style.display = "block";
         svg.setAttribute(
           "viewBox",
@@ -459,7 +460,7 @@
         rect.setAttribute("height", photo.height);
         clip.append(rect);
         svg.append(clip);
-        for (const [i, points] of photo.outline.entries()) {
+        for (const [i, points] of outline.entries()) {
           const line = document.createElementNS(
             "http://www.w3.org/2000/svg",
             "polyline",
@@ -467,7 +468,7 @@
           line.setAttribute("clip-path", "url(#crop)");
           line.setAttribute("points", points.flat().join(" "));
           const slab = photo.doorCount
-            ? photo.outline.length - photo.doorCount - 1
+            ? outline.length - photo.doorCount - 1
             : Infinity;
           line.setAttribute(
             "stroke",
@@ -578,6 +579,12 @@
         options[0].textContent = access ? "Before" : "Flat ground";
         options[1].hidden = true;
         options[2].textContent = access ? "Rebuilt" : "Terrain fit";
+        if (data[0].calibration) {
+          options.forEach((button, i) => {
+            button.hidden = false;
+            button.textContent = ["Before", "Camera", "Camera + depth"][i];
+          });
+        }
         $("#overlay").textContent = "Show steps";
         $("#reset").textContent = "Full façade";
         $("#source").style.background = "#d6d6cd";
@@ -602,7 +609,7 @@
         }
         const house = data[index],
           { name, width: w, height: h } = house,
-          m = house.models[mode];
+          m = house.models[house.calibration && mode === 1 ? 0 : mode];
         $("#address").textContent = name;
         if (access) $("#jump").value = String(index);
         $("#count").textContent =
@@ -617,6 +624,13 @@
               ? "Terrain fit"
               : "Flat ground";
           $("#note").textContent = house.inspection;
+          if (house.calibration) {
+            $("#label").textContent = [
+              "Previous model",
+              "Previous model · camera aligned",
+              "Depth trial · " + house.access,
+            ][mode];
+          }
           if (house.occlusion && !house.changed)
             $("#label").textContent = "Unchanged · " + house.access;
         } else if (house.inspection) {
