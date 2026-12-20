@@ -194,8 +194,8 @@ export default function Viewer() {
           />
         </svg>
         <div>
-          <h1>Villeray</h1>
-          <small>Montréal · 3D</small>
+          <h1>Montréal 3D</h1>
+          <small>Villeray</small>
         </div>
       </div>
       <div className={s.tools}>
@@ -421,9 +421,9 @@ export default function Viewer() {
             <>
               <h2>About this model</h2>
               <p>
-                5.67 km² of Villeray, with 4,128 roof outlines and 15,011 trees.
-                Terrain, roof colours and heights come from public maps, aerial
-                photographs and laser surveys.
+                Our Villeray pilot covers 5.67 km², with 4,128 roof outlines and
+                15,011 trees. Terrain, roof colours and heights come from public
+                maps, aerial photographs and laser surveys.
               </p>
               <p>
                 Roofs can span several homes. Outside captured streets, windows,

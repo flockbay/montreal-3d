@@ -20,6 +20,12 @@ async function run() {
     await page.goto(base + "/villeray.html#overview");
     const canvas = page.locator('canvas[aria-label="Villeray 3D map"]');
     await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
+    assert.equal(await page.title(), "Montréal 3D · Villeray");
+    assert.equal(
+      await page.getByRole("heading", { level: 1 }).textContent(),
+      "Montréal 3D",
+    );
+    await page.getByText("Villeray", { exact: true }).first().waitFor();
     const marker = page.locator('[aria-label="Jump on neighbourhood map"] div');
     const position = () =>
       marker.evaluate((e) => [

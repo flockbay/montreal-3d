@@ -81,7 +81,7 @@ export default function Page() {
     try {
       if (navigator.share)
         await navigator.share({
-          title: "Rue Drolet · Villeray",
+          title: "Montréal 3D · Rue Drolet",
           url: String(url),
         });
       else {

@@ -1,6 +1,6 @@
 import Viewer from "./Viewer";
 export const metadata = {
-  title: "Villeray · Montréal in 3D",
+  title: "Montréal 3D · Villeray",
   description:
     "Explore the terrain, trees and architecture of Villeray with open municipal data.",
 };
