@@ -5,3 +5,4 @@ public/blocks/
 next-env.d.ts
 *.tsbuildinfo
 .vercel/
+public/district/
