@@ -19,3 +19,7 @@ The packer writes a hashed manifest in app/route-data.json. The generated blocks
 ## Publish
 
 The production project is peich/rue-drolet. Deploy only the contents of out/ and vercel.json together from an isolated staging directory linked to that project. The local link is in runs/public-walk/release under the repository root. Keep the capture folders, original photographs, review pages, private URLs and environment files outside the deployment. Compare the live blocks against the manifest and check the walk on desktop and mobile after deployment.
+
+## Villeray district
+
+The [district viewer](https://rue-drolet.vercel.app/villeray.html#overview) uses three generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets and the public catalogue. The last complete staging area on the mini is runs/district/publish. Keep all three when deploying. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
