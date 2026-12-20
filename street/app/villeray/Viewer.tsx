@@ -377,8 +377,10 @@ export default function Viewer() {
               </p>
               <p>
                 Roofs can span several homes. Windows, balconies, doors and wall
-                colours are illustrative. Tree crowns and furniture are
-                approximate. Some buildings have changed since the surveys.
+                colours are illustrative. Tree crowns are approximate. Parc
+                Jarry paths and pond follow the 2017–2022 base map. Most
+                furniture records date to 2013. Shapes and orientations are
+                estimates.
               </p>
               <p>
                 Drag to orbit, pinch or scroll to zoom. Pan with two fingers or

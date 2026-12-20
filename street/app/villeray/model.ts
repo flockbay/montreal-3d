@@ -2,6 +2,7 @@ import { frontKey } from "./shops";
 import * as T from "three";
 import {
   aerialUV,
+  parkOffset,
   rear,
   atStreet,
   facades,
@@ -342,6 +343,93 @@ class Instances {
     return m;
   }
 }
+function parkFurniture(data: District) {
+  const parts = new Instances(),
+    wood = "#a3734b",
+    metal = "#354644",
+    enamel = "#315f52";
+  const { items } = data.jarry;
+  for (const kind of ["BNC", "TPN", "FAB", "SUV", "POU"] as const) {
+    for (const site of items[kind]) {
+      const [x, z, angle] = site,
+        y = height(data.heights, x, z);
+      function box(
+        u: number,
+        h: number,
+        v: number,
+        w: number,
+        t: number,
+        d: number,
+        color: string,
+      ) {
+        const [a, b] = parkOffset(site, u, v);
+        parts.add(a, y + h, b, w, t, d, color, angle);
+      }
+      switch (kind) {
+        case "BNC":
+          for (const v of [-0.16, 0, 0.16])
+            box(0, 0.44, v, 1.72, 0.065, 0.144, wood);
+          for (const h of [0.6, 0.76, 0.92])
+            box(0, h, -0.22, 1.72, 0.14, 0.06, wood);
+          for (const side of [-0.65, 0.65]) {
+            box(side, 0.19, 0, 0.075, 0.45, 0.4, metal);
+            box(side, 0.67, -0.255, 0.065, 0.55, 0.06, metal);
+          }
+          break;
+        case "TPN": {
+          // A few groups share a small survey footprint.
+          const scale = items.TPN.some(
+            (p) => p !== site && Math.hypot(p[0] - x, p[1] - z) < 2.4,
+          )
+            ? 0.52
+            : 1;
+          for (const v of [-0.24, 0, 0.24])
+            box(0, 0.76, v * scale, 1.8 * scale, 0.065, 0.225 * scale, wood);
+          for (const side of [-1, 1]) {
+            box(
+              0,
+              0.45,
+              side * 0.64 * scale,
+              1.8 * scale,
+              0.065,
+              0.3 * scale,
+              wood,
+            );
+            box(side * 0.59 * scale, 0.38, 0, 0.08, 0.09, 1.48 * scale, metal);
+            for (const v of [-0.26, 0.26])
+              box(
+                side * 0.59 * scale,
+                0.35,
+                v * scale,
+                0.08,
+                0.76,
+                0.08,
+                metal,
+              );
+          }
+          break;
+        }
+        case "FAB":
+          box(0, 0.44, 0, 0.24, 0.94, 0.24, enamel);
+          box(0, 0.92, 0.06, 0.38, 0.1, 0.48, "#b7c1c0");
+          box(0, 1.01, -0.08, 0.08, 0.1, 0.13, metal);
+          break;
+        case "POU":
+          box(0, 0.39, 0, 0.48, 0.83, 0.48, enamel);
+          box(0, 0.84, 0, 0.53, 0.07, 0.53, metal);
+          box(0, 0.88, 0, 0.34, 0.02, 0.23, "#192722");
+          break;
+        case "SUV":
+          for (const u of [-0.8, -0.4, 0, 0.4, 0.8]) {
+            for (const v of [-0.29, 0.29])
+              box(u, 0.36, v, 0.05, 0.79, 0.05, metal);
+            box(u, 0.76, 0, 0.05, 0.05, 0.63, metal);
+          }
+      }
+    }
+  }
+  return parts.render(new T.BoxGeometry());
+}
 export function gardens(data: District) {
   const result = new T.Group(),
     tiles = new Map<string, Instances[]>();
@@ -383,15 +471,7 @@ export function gardens(data: District) {
     cone = new T.ConeGeometry(1, 1, 7);
   for (const [a, b, c] of tiles.values())
     result.add(a.render(cylinder), b.render(ball), c.render(cone));
-  const benches = new Instances();
-  for (const [x, z] of data.benches) {
-    const y = height(data.heights, x, z);
-    benches.add(x, y + 0.43, z, 1.66, 0.14, 0.48, "#986745");
-    benches.add(x, y + 0.68, z - 0.23, 1.66, 0.46, 0.085, "#976746");
-    for (const side of [-0.62, 0.62])
-      benches.add(x + side, y + 0.2, z, 0.12, 0.4, 0.41, "#404947");
-  }
-  result.add(benches.render(new T.BoxGeometry()));
+  result.add(parkFurniture(data));
   return result;
 }
 export function details(

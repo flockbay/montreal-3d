@@ -39,7 +39,14 @@ export type District = {
   junction: Point[][][];
   buildings: Roof[];
   trees: [number, number, number, number][];
-  benches: Point[];
+  jarry: {
+    pond: Point[][];
+    paths: Point[][];
+    items: Record<
+      "BNC" | "TPN" | "FAB" | "SUV" | "POU",
+      [number, number, number][]
+    >;
+  };
   parks: [string, number, number, number][];
   heights: number[];
   stats: Record<string, number>;
@@ -68,6 +75,20 @@ export function height(a: number[], x: number, z: number) {
     100
   );
 }
+export function ringBounds(rings: Point[][]): [number, number, number, number] {
+  let x0 = Infinity,
+    z0 = Infinity,
+    x1 = -Infinity,
+    z1 = -Infinity;
+  for (const ring of rings)
+    for (const [x, z] of ring) {
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      z0 = Math.min(z0, z);
+      z1 = Math.max(z1, z);
+    }
+  return [x0, z0, x1, z1];
+}
 export function inside([x, z]: Point, rings: Point[][]) {
   let hit = false;
   for (const ring of rings) {
@@ -79,6 +100,15 @@ export function inside([x, z]: Point, rings: Point[][]) {
     }
   }
   return hit;
+}
+export function parkOffset(
+  [x, z, angle]: [number, number, number],
+  u: number,
+  v: number,
+): Point {
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  return [x + c * u + s * v, z - s * u + c * v];
 }
 export function atStreet([x, z]: Point, [u, v]: Point, d: number): Point {
   const r = d / Math.hypot(u - x, v - z);
@@ -170,6 +200,11 @@ export function places(data: District): Place[] {
       z,
       scale: Math.sqrt(area) * 1.35,
     }));
+  if (data.jarry)
+    rows.push(
+      { name: "Étang du parc Jarry", x: -252, z: 1041, scale: 240 },
+      { name: "Pique-nique au parc Jarry", x: -255, z: 1019, scale: 33 },
+    );
   for (const roof of data.buildings) {
     const faces = facades(roof);
     roof.addresses.forEach((name, i) => {

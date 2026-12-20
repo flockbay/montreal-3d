@@ -135,6 +135,7 @@ export async function start(
     return { b, r };
   });
   const outside = (x: number, z: number) =>
+    !inside([x, z], data.jarry.pond) &&
     !hits.some(
       ({ b, r }) =>
         Math.abs(b.center[0] - x) <= r &&
@@ -366,11 +367,16 @@ export async function start(
       pitch = place?.face ? 0.29 : 0.04;
     }
     if (!outside(x, z)) {
+      const atPond = inside([x, z], data.jarry.pond);
       outer: for (let r = 1; r < 90; r++)
         for (let a = 0; a < 6.28; a += 0.32) {
           const u = x + r * Math.cos(a),
             v = z + r * Math.sin(a);
           if (outside(u, v)) {
+            if (atPond) {
+              yaw = Math.atan2(u - x, v - z);
+              pitch = -0.09;
+            }
             x = u;
             z = v;
             break outer;

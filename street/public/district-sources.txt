@@ -14,6 +14,8 @@ https://donnees.montreal.ca/fr/dataset/modele-numerique-de-canopee-mnc
 Roads, intersections and sidewalks
 https://donnees.montreal.ca/fr/dataset/voirie-chaussee-intersection
 https://donnees.montreal.ca/fr/dataset/voirie-trottoir-ilot
+Parc Jarry paths and shoreline from the 2017–2022 base map, sheets 31H12-010-0630, 0631 and 0730. Path entrances are inferred. Furniture locations come from a mainly 2013 inventory. Shapes and orientations are estimates.
+https://donnees.montreal.ca/fr/dataset/cartographie-de-base
 Parks, park furniture and public trees
 https://donnees.montreal.ca/fr/dataset/grands-parcs-parcs-d-arrondissements-et-espaces-publics
 https://donnees.montreal.ca/fr/dataset/mobilierurbaingp
