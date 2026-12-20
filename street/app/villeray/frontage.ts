@@ -65,3 +65,42 @@ export function treeRow<T extends Row>(rows: T[], x: number, z: number) {
 export function resident<T>(rows: T[], visible: T[]) {
   return rows.length <= 2 ? rows : visible;
 }
+
+export function leafRadius(height: number, aboveGround: number) {
+  if (aboveGround < Math.max(3.3, 0.64 * height)) return 0;
+  return Math.min(1.45, height * 0.069);
+}
+
+// Sightline from the opposite lane to the facade, in metres along the street.
+export function viewStation(
+  row: Row,
+  target: number,
+  trees: [number, number, number, number][],
+  poles: { x: number; z: number }[] = [],
+) {
+  const obstacles: [number, number, number][] = [];
+  function consider(x: number, z: number, clearance: number) {
+    const [u, v] = local(row, x, z);
+    const depth = -v * row.side;
+    if (depth > 3 && depth < 9 && Math.abs(u - target) < 7)
+      obstacles.push([u - target, (12 - depth) / 13.8, clearance]);
+  }
+  for (const [x, z] of trees) consider(x, z, 1.8);
+  for (const { x, z } of poles) consider(x, z, 0.95);
+  let best = 0,
+    score = -Infinity;
+  for (const offset of [0, -0.7, 0.7, -1.4, 1.4, -2.1, 2.1, -2.8, 2.8]) {
+    if (target + offset < row.start + 3 || target + offset > row.end - 3)
+      continue;
+    const clearance = Math.min(
+      1,
+      ...obstacles.map(([u, t, r]) => Math.abs(u - offset * t) / r),
+    );
+    const value = clearance - 0.06 * Math.abs(offset);
+    if (value > score) {
+      best = offset;
+      score = value;
+    }
+  }
+  return target + best;
+}

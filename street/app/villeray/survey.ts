@@ -59,7 +59,7 @@ export function surveys(
     pending.set(row, request);
     try {
       const response = await fetch("/blocks/" + file, {
-        signal: request.signal,
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
       });
       if (!response.ok || !response.body) throw Error("Survey unavailable");
       const raw = await new Response(
@@ -107,7 +107,13 @@ export function surveys(
     if (rows.length <= 2) await Promise.all(rows.map(load));
   }
   function update(x: number, z: number, range: number) {
-    const near = nearby(rows, x, z, range, new Set(wanted));
+    const near = nearby(
+      rows,
+      x,
+      z,
+      range,
+      previous ? new Set(wanted) : new Set(),
+    );
     const next = resident(rows, near);
     for (const row of wanted)
       if (!next.includes(row)) {

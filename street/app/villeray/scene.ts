@@ -6,7 +6,7 @@ import {
   capturedRoofs,
   type SurveyStatus,
 } from "./survey";
-import { point, local, type Capture } from "./frontage";
+import { point, local, viewStation, type Capture } from "./frontage";
 import {
   signTarget,
   attachFronts,
@@ -458,17 +458,16 @@ export async function start(
     refresh();
   }
   function focusSurvey(row: Capture, station: number) {
-    const [x, z] = point(
-      row,
-      Math.max(row.start + 3, Math.min(row.end - 3, station)),
-      row.side * 1.8,
-    );
+    const center = Math.max(row.start + 3, Math.min(row.end - 3, station));
+    const eye = viewStation(row, center, data.trees, streets.poles);
+    const [x, z] = point(row, eye, row.side * 1.8);
+    const [aimX, aimZ] = point(row, center, -row.side * 12);
     navigation.cancel();
     walking = true;
     orbit.enabled = false;
     keys.clear();
     forward = 0;
-    yaw = Math.atan2(-row.axis[1] * row.side, row.axis[0] * row.side);
+    yaw = Math.atan2(x - aimX, z - aimZ);
     pitch = 0.225;
     camera.position.set(x, y(x, z) + 1.76, z);
     select(null);

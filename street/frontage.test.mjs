@@ -127,3 +127,25 @@ test("a single surveyed block stays detailed even from overview", async () => {
   assert.deepEqual(resident(pair, []), pair);
   assert.deepEqual(resident([...pair, ...pair], pair), pair);
 });
+test("branch crowns stay at the tips and keep the lower trunk open", async () => {
+  const { leafRadius } = await import("./app/villeray/frontage.ts");
+  assert.equal(leafRadius(4, 1), 0);
+  assert.equal(leafRadius(8, 4), 0);
+  assert.ok(leafRadius(6, 5) > 0.25);
+  assert.ok(leafRadius(18, 15) < 1.8);
+});
+test("street view chooses a clear approach without moving the target building", async () => {
+  const { viewStation, point } = await import("./app/villeray/frontage.ts");
+  const [row] = rows();
+  assert.equal(viewStation(row, 20, []), 20);
+  const straight = point(row, 20, -5);
+  const shifted = viewStation(row, 20, [[...straight, 6, 0]]);
+  assert.ok(Math.abs(shifted - 20) >= 1.5);
+  assert.ok(Math.abs(shifted - 20) <= 3);
+});
+test("street approach avoids lining up a parking sign with the entrance", async () => {
+  const { viewStation } = await import("./app/villeray/frontage.ts");
+  const [row] = rows();
+  const [x, z] = point(row, 20, -4);
+  assert.ok(Math.abs(viewStation(row, 20, [], [{ x, z }]) - 20) > 1);
+});

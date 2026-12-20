@@ -1,4 +1,4 @@
-import { treeRow, type Capture } from "./frontage";
+import { leafRadius, treeRow, type Capture } from "./frontage";
 import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
 import * as T from "three";
@@ -17,13 +17,13 @@ import {
   type Roof,
 } from "./geo";
 const brick = [
-  "#a86d59",
-  "#935848",
-  "#b37763",
-  "#844638",
+  "#976b55",
+  "#865c49",
+  "#a17157",
+  "#81503f",
   "#a59f95",
   "#916355",
-  "#9e5643",
+  "#885541",
   "#c9ad83",
   "#b6b1a8",
   "#c9b798",
@@ -124,11 +124,17 @@ function split(b: Roof, a: Point, d: Point): Point[] {
   const t = s / (s - e);
   return [a, [a[0] + (d[0] - a[0]) * t, a[1] + (d[1] - a[1]) * t]];
 }
+function roofColor(b: Roof) {
+  return new T.Color(b.color).lerp(
+    new T.Color(b.pitch ? "#948678" : "#4e4d4a"),
+    0.22,
+  );
+}
 function top(batch: Batch, b: Roof, owner: number, ground: number) {
   const rings = b.rings.map((r) => r.map(([x, z]) => new T.Vector2(x, z)));
   const triangles = T.ShapeUtils.triangulateShape(rings[0], rings.slice(1));
   const points = rings.flat().map((p) => p.toArray() as Point);
-  const color = new T.Color(b.color).lerp(new T.Color("#d2c4ae"), 0.17);
+  const color = roofColor(b);
   function emit(a: Point, c: Point, d: Point) {
     for (const pt of [a, d, c])
       batch.vertex(pt, ground + roofY(b, pt), color, ...aerialUV(pt));
@@ -302,9 +308,7 @@ function storeys(b: Roof, f: Face) {
 }
 export function paint(group: T.Group, data: District, show: boolean) {
   const colors = data.buildings.map((b) =>
-    show
-      ? new T.Color(confidence[b.confidence])
-      : new T.Color(b.color).lerp(new T.Color("#d2c4ae"), 0.17),
+    show ? new T.Color(confidence[b.confidence]) : roofColor(b),
   );
   for (const m of group.children)
     if (m instanceof T.Mesh && m.userData.roof) {
@@ -440,6 +444,8 @@ function parkFurniture(data: District) {
 // Leafless branches keep sight lines through the foreground at walking distance.
 function branchTree(
   batch: Instances,
+  leaves: Instances,
+  greens: string[],
   x: number,
   y: number,
   z: number,
@@ -470,8 +476,22 @@ function branchTree(
       ),
     );
     batch.colors.push(new T.Color(depth > 2 ? "#554337" : "#564b3f"));
-    if (depth === 0) return;
     const end = start.clone().add(delta);
+    if (depth === 0) {
+      const r = leafRadius(h, end.y - y);
+      if (r > 0)
+        leaves.add(
+          end.x,
+          end.y,
+          end.z,
+          r,
+          r * 0.82,
+          r * 0.95,
+          greens[Math.floor(Math.abs(angle * 27 + seed)) % greens.length],
+          angle,
+        );
+      return;
+    }
     for (let k = 0; k < 3; k++) {
       const a = angle + 2.39996 * k + 0.43 * depth + seed;
       branch(
@@ -489,7 +509,7 @@ function branchTree(
 export function gardens(data: District, rows: Capture[]) {
   const result = new T.Group(),
     tiles = new Map<string, Instances[]>();
-  const surveyed = new Map<string, Instances>();
+  const surveyed = new Map<string, [Instances, Instances]>();
   const greens = [
     "#799247",
     "#657f42",
@@ -507,8 +527,17 @@ export function gardens(data: District, rows: Capture[]) {
       ? "survey:" + row.roofs[0]
       : Math.floor(x / 420) + " " + Math.floor(z / 420);
     if (row) {
-      if (!surveyed.has(key)) surveyed.set(key, new Instances());
-      branchTree(surveyed.get(key)!, x, height(data.heights, x, z), z, h, i);
+      if (!surveyed.has(key))
+        surveyed.set(key, [new Instances(), new Instances()]);
+      branchTree(
+        ...surveyed.get(key)!,
+        greens,
+        x,
+        height(data.heights, x, z),
+        z,
+        h,
+        i,
+      );
     }
     if (!tiles.has(key))
       tiles.set(key, [new Instances(), new Instances(), new Instances()]);
@@ -539,7 +568,8 @@ export function gardens(data: District, rows: Capture[]) {
     result.add(group);
     const branches = surveyed.get(key);
     if (branches) {
-      const detail = branches.render(cylinder);
+      const detail = new T.Group();
+      detail.add(branches[0].render(cylinder), branches[1].render(ball));
       detail.visible = false;
       detail.userData.detail = true;
       group.userData.surveyRoof = detail.userData.surveyRoof = Number(
