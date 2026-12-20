@@ -308,7 +308,7 @@ def compare_split():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("split", choices=["dense", "check", "compare"])
+    parser.add_argument("split", choices=["dense", "check", "audit", "compare"])
     args = parser.parse_args()
     if args.split == "compare":
         compare_split()

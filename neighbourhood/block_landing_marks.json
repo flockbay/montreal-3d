@@ -1,0 +1,10 @@
+[
+  {"address": "7406–7410 rue Saint-Denis", "camera": "1340200380275832", "point": null},
+  {"address": "7406–7410 rue Saint-Denis", "camera": "1079020750525449", "point": null},
+  {"address": "7410–7412 avenue De Chateaubriand", "camera": "2797607760420050", "point": [0.5975, 0.4625]},
+  {"address": "7410–7412 avenue De Chateaubriand", "camera": "1249189463076628", "point": [0.3825, 0.485]},
+  {"address": "7415–7417 avenue De Chateaubriand", "camera": "2797607760420050", "point": null},
+  {"address": "7415–7417 avenue De Chateaubriand", "camera": "1249189463076628", "point": [0.4375, 0.4125]},
+  {"address": "7473–7475 avenue De Chateaubriand", "camera": "1811280386364942", "point": [0.325, 0.45]},
+  {"address": "7473–7475 avenue De Chateaubriand", "camera": "2951994478288243", "point": [0.4475, 0.445]}
+]
