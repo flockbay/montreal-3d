@@ -24,7 +24,7 @@ def mask(geoms, dx=0, dz=0):
     return out
 
 
-def bake():
+def bake(destination=OUT, paths=None, pond=None):
     with rasterio.open(WORK / "elevation/aerial.tif") as src:
         photo = src.read(
             out_shape=(3, round(src.height * 0.4), round(src.width * 0.4)),
@@ -50,6 +50,12 @@ def bake():
     boundary = mask(g for g, _ in layer("boundary"))
     blend(boundary, [165, 169, 122], 0.20)
     blend(mask(g for g, _ in layer("parks")), [134, 164, 95], 0.23)
+    if paths is not None:
+        blend(mask([paths]), [195, 184, 158], 0.76)
+    if pond is not None:
+        shore = mask([pond])
+        blend(shore, [86, 151, 150], 0.90)
+        blend(cv.erode(shore, np.ones((6, 6), np.uint8)), [33, 110, 127], 0.61)
     buildings = [g for g, _ in layer("roofs")]
     roof = mask(buildings)
     blend(cv.dilate(roof, np.ones((3, 3), np.uint8)), [158, 157, 130], 0.60)
@@ -98,7 +104,9 @@ def bake():
         ("plan", cv.resize(plan, (800, 700), interpolation=cv.INTER_AREA)),
     ]:
         assert cv.imwrite(
-            str(OUT / (file + ".webp")), img[:, :, ::-1], [cv.IMWRITE_WEBP_QUALITY, 85]
+            str(destination / (file + ".webp")),
+            img[:, :, ::-1],
+            [cv.IMWRITE_WEBP_QUALITY, 85],
         )
 
 
