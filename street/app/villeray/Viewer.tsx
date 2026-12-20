@@ -4,6 +4,7 @@ import { search, type Place } from "./geo";
 import type { SurveyStatus } from "./survey";
 import type { Scene } from "./scene";
 import {
+  evidenceLabel,
   loadTrial,
   trialStops,
   trialIndex,
@@ -195,6 +196,9 @@ export default function Viewer() {
     );
   };
   const current = tour?.places[tour.index];
+  const observed = tour?.trial.observations.find(
+    (row) => row.address === current?.name,
+  )?.openings.length;
   const imageId = current && tour?.trial.sources[current.name];
   const jump = (p: Place) => {
     reviewing(false);
@@ -286,7 +290,12 @@ export default function Viewer() {
             onClick={() => compare(tour.city, 0)}
           >
             <small>
-              Study {tour.index + 1} / {tour.places.length}
+              {tour.index + 1} / {tour.places.length} ·{" "}
+              {evidenceLabel(
+                tour.city,
+                !!observed,
+                scene?.inferred(current) ?? 0,
+              )}
             </small>
             <b aria-live="polite">{current.name}</b>
           </button>
@@ -520,7 +529,9 @@ export default function Viewer() {
                   The four-street study estimates openings and wall colours from
                   Ville de Montréal panoramas on Mapillary. Switch models to
                   compare the same camera angle. Tap the address to return to
-                  it. Foliage and parked cars can hide entrances.
+                  it. Foliage and parked cars can hide entrances. Mixed layouts
+                  fill gaps with inferred openings. Colour only keeps the
+                  standard layout.
                 </p>
               )}
               <p>

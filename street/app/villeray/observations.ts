@@ -15,6 +15,8 @@ export type Observation = {
   color: string | null;
   confidence: number;
   trimColor?: string | null;
+  ironColor?: string | null;
+  doorColor?: string | null;
   openings: Opening[];
 };
 
@@ -26,6 +28,8 @@ export type Elevation = {
   color: string | null;
   openings: Panel[];
   trimColor: string | null;
+  doorColor: string | null;
+  ironColor: string | null;
 };
 export type Elevations = Map<Face, Elevation>;
 
@@ -163,7 +167,13 @@ export function observations(
         storeys(roof, face),
       );
       if (color || openings.length)
-        result.set(face, { color, openings, trimColor: swatch(row.trimColor) });
+        result.set(face, {
+          color,
+          openings,
+          trimColor: swatch(row.trimColor),
+          ironColor: swatch(row.ironColor),
+          doorColor: swatch(row.doorColor),
+        });
     }
   }
   return result;

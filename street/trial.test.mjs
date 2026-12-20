@@ -32,3 +32,10 @@ test("comparison routes keep the model and address in shared links", () => {
   assert.equal(trialIndex(new URLSearchParams("trial=1.4"), 4), 0);
   assert.equal(trialLink(url.href, 0, true).searchParams.has("model"), false);
 });
+test("the study labels what the image actually supports", async () => {
+  const { evidenceLabel } = await import("./app/villeray/trial.ts");
+  assert.equal(evidenceLabel(false, true, 2), "Base model");
+  assert.equal(evidenceLabel(true, false, 0), "Colour only");
+  assert.equal(evidenceLabel(true, true, 2), "Mixed layout");
+  assert.equal(evidenceLabel(true, true, 0), "Photo layout");
+});

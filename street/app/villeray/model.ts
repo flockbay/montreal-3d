@@ -409,7 +409,8 @@ export function buildings(
             const door = p.kind === "door",
               high = y + p.y + p.h / 2;
             const fill = door
-              ? ["#594235", "#36413c", "#6d352d", "#3d474b"][t % 4]
+              ? (elevation.doorColor ??
+                ["#594235", "#36413c", "#6d352d", "#3d474b"][t % 4])
               : ["#67838d", "#4f6b72", "#a4acaa", "#45616e"][
                   (t + Math.round((p.u + width) * 10)) % 4
                 ];
@@ -847,6 +848,7 @@ export function details(
           k,
           ground,
           elevation.trimColor,
+          elevation.ironColor,
         );
         continue;
       }

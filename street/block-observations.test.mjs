@@ -244,3 +244,30 @@ test("elevated ground entrance seats thin treads on inclined strings with an ope
   assert.ok(treads.length >= 9);
   assert.ok(pieces.every(([, y, v, w, h]) => v <= 0.3 || w < 0.24 || h < 0.25));
 });
+
+test("door and railing swatches never recolor a neighbour", async () => {
+  const { furnish } = await import("./app/villeray/elevation.ts");
+  const m = observations([roof], new Set(), [
+    { ...sample, doorColor: "#734321", ironColor: "#667788" },
+  ]).get(face);
+  assert.equal(m.doorColor, "#734321");
+  assert.equal(m.ironColor, "#667788");
+  const boxes = [];
+  furnish(
+    (...b) => boxes.push(b),
+    [...m.openings, { kind: "balcony", u: 0, y: 4, w: 2, h: 1 }],
+    w,
+    roof.h,
+    3,
+    1,
+    () => 0,
+    null,
+    m.ironColor,
+  );
+  assert.ok(boxes.some((b) => b[6] === m.ironColor));
+  const plain = observations([roof], new Set(), [
+    { ...sample, doorColor: "file://local" },
+  ]).get(face);
+  assert.equal(plain.doorColor, null);
+  assert.equal(plain.ironColor, null);
+});

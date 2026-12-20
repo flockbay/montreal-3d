@@ -31,3 +31,13 @@ export async function loadTrial(
   if (!result.ok) throw Error("Trial dataset unavailable");
   return result.json();
 }
+
+export function evidenceLabel(
+  city: boolean,
+  observed: boolean,
+  inferred: number,
+) {
+  if (!city) return "Base model";
+  if (!observed) return "Colour only";
+  return inferred ? "Mixed layout" : "Photo layout";
+}
