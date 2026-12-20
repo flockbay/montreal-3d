@@ -87,7 +87,7 @@ function panels(shapes: Opening[], w: number, h: number) {
   }
   // A line at a cornice or on a blank wall can look like an iron railing.
   // Check the photographed openings before filling any unseen storeys.
-  return result.filter((p) => {
+  const visible = result.filter((p) => {
     if (p.kind !== "balcony") return true;
     const slab = p.y - p.h / 2;
     if (slab + Math.max(0.85, p.h) > h - 0.35) return false;
@@ -101,6 +101,39 @@ function panels(shapes: Opening[], w: number, h: number) {
       );
     });
   });
+  // The segmentation can split a continuous rail where an upper door meets its slab.
+  for (const door of visible.filter((p) => p.kind === "door")) {
+    const sill = door.y - door.h / 2;
+    if (sill < 2.12) continue;
+    const rails = visible.filter(
+      (p) => p.kind === "balcony" && Math.abs(p.y - p.h / 2 - sill) < 0.65,
+    );
+    if (rails.some((p) => Math.abs(p.u - door.u) < p.w / 2)) continue;
+    const sides = rails
+      .filter((p) => Math.abs(p.u - door.u) - (p.w + door.w) / 2 <= 0.32)
+      .sort((a, b) => a.u - b.u);
+    if (sides.length !== 2) continue;
+    const [left, right] = sides;
+    if (
+      left.u >= door.u ||
+      right.u <= door.u ||
+      Math.abs(left.y - left.h / 2 - (right.y - right.h / 2)) > 0.35
+    )
+      continue;
+    const start = left.u - left.w / 2,
+      end = right.u + right.w / 2;
+    const railHeight = (left.h + right.h) / 2;
+    visible.splice(visible.indexOf(right), 1);
+    visible[visible.indexOf(left)] = {
+      kind: "balcony",
+      u: (start + end) / 2,
+      w: end - start,
+      y: sill + railHeight / 2,
+      h: railHeight,
+      inferred: true,
+    };
+  }
+  return visible;
 }
 
 export function storeys(b: Roof, f: Face) {

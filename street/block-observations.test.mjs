@@ -313,3 +313,28 @@ test("a retail ground floor receives no domestic landing, posts, stairs or low p
   assert.ok(pieces.every(([, y, , , h]) => y - h / 2 > 3.6));
   assert.ok(pieces.some(([u]) => u === upper.u));
 });
+test("an upper doorway can interrupt a single balcony detection, separate doorways stay separate", () => {
+  const rail = { kind: "balcony", x: 0.08, w: 0.3, y: 0.39, h: 0.11 };
+  const panels = (access) =>
+    observations([roof], new Set(), [
+      {
+        ...sample,
+        openings: [
+          rail,
+          { ...rail, x: 0.62 },
+          ...access,
+          { kind: "window", x: 0.15, w: 0.16, y: 0.24, h: 0.2 },
+          { kind: "window", x: 0.7, w: 0.16, y: 0.24, h: 0.2 },
+        ],
+      },
+    ])
+      .get(face)
+      .openings.filter((p) => p.kind === "balcony");
+  const upper = { kind: "door", x: 0.39, w: 0.22, y: 0.22, h: 0.28 };
+  assert.equal(panels([]).length, 2);
+  assert.equal(panels([{ ...upper, y: 0.63 }]).length, 2);
+  const joined = panels([upper]);
+  assert.equal(joined.length, 1);
+  assert.ok(Math.abs(joined[0].w - 0.84 * w) < 1e-5);
+  assert.equal(joined[0].inferred, true);
+});
