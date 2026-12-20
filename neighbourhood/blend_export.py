@@ -1,11 +1,12 @@
 """Run with Blender in background mode and pass the output path after --."""
 
+import json
+import sys
 from collections import defaultdict
 from functools import lru_cache
-import json
-from math import cos, sin, tau, radians
+from math import cos, radians, sin, tau
 from pathlib import Path
-import sys
+
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -203,12 +204,14 @@ def trees(data):
         material("Leaves " + color, color)
         for color in ("#688847", "#628448", "#899a56", "#4f733f", "#6f924b", "#3f6852")
     ]
-    for key, points in sorted(tiles.items()):
+
+    def canopy(key, points):
         vertices = []
         faces = []
         shades = []
 
-        def ring(count, z, radius, theta=0):
+        def ring(origin, count, z, radius, theta=0):
+            x, y, base = origin
             start = len(vertices)
             for j in range(count):
                 a = theta + tau * j / count
@@ -222,12 +225,17 @@ def trees(data):
 
         for i, x, y, h, evergreen in points:
             base = height(data["heights"], x, -y)
+            origin = (x, y, base)
             radius = h * (0.24 + 0.009 * (i % 11))
             leaf = 6 if evergreen else 1 + i % 5
-            join(ring(5, -0.35, 0.025 * h), ring(5, h * 0.46, 0.016 * h), 0)
-            lower = ring(7, h * 0.25, radius * (0.72 if evergreen else 0.54), i)
-            middle = ring(7, h * (0.38 if evergreen else 0.58), radius, i)
-            upper = ring(7, h * 0.86, radius * (0.22 if evergreen else 0.7), i)
+            join(
+                ring(origin, 5, -0.35, 0.025 * h),
+                ring(origin, 5, h * 0.46, 0.016 * h),
+                0,
+            )
+            lower = ring(origin, 7, h * 0.25, radius * (0.72 if evergreen else 0.54), i)
+            middle = ring(origin, 7, h * (0.38 if evergreen else 0.58), radius, i)
+            upper = ring(origin, 7, h * 0.86, radius * (0.22 if evergreen else 0.7), i)
             join(lower, middle, leaf)
             join(middle, upper, leaf)
             faces.append(tuple(reversed(lower)))
@@ -239,6 +247,9 @@ def trees(data):
                 shades.append(leaf)
         obj = object_mesh(group, f"Canopy {key}", vertices, faces, materials, shades)
         obj["trees"] = len(points)
+
+    for key, points in sorted(tiles.items()):
+        canopy(key, points)
 
 
 def presentation(scene):
@@ -308,9 +319,9 @@ def presentation(scene):
             region.view_perspective = "ORTHO"
 
 
-def build(dest):
+def build(dest, source=SOURCE / "district.json"):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    data = json.loads((SOURCE / "district.json").read_text())
+    data = json.loads(source.read_text())
     terrain(data["heights"])
     print("Terrain packed", flush=True)
     group = collection("Buildings")
@@ -327,4 +338,4 @@ def build(dest):
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[sys.argv.index("--") + 1]))
+    build(*map(Path, sys.argv[sys.argv.index("--") + 1 :]))
