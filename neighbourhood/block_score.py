@@ -43,6 +43,43 @@ def compare(sparse, dense, release):
     return report
 
 
+def streets(report):
+    groups = {}
+    for row in report["details"]:
+        street = row["address"].split(" ", 1)[1]
+        groups.setdefault(street, []).append(row)
+    return {"all": report["details"], **groups}
+
+
+def visits(report):
+    """Summarise matching windows and doors without counting hidden walls as errors."""
+    out = {}
+    for street, rows in streets(report).items():
+        pairs = [
+            r
+            for r in rows
+            if r["overlap"] is not None and r["tile_overlap"] is not None
+        ]
+
+        def midpoint(key, items):
+            scores = [r[key] for r in items if r[key] is not None]
+            return round(median(scores), 5) if scores else None
+
+        out[street] = {
+            "camera_count": len({k for r in rows for k in r["test"]}),
+            "count": len(pairs),
+            "grid": midpoint("tile_overlap", pairs),
+            "overlap": midpoint("overlap", pairs),
+            "wins": sum(r["overlap"] > r["tile_overlap"] for r in pairs),
+            "losses": sum(r["overlap"] < r["tile_overlap"] for r in pairs),
+            "door_predictions": sum(r["repeats"]["door"]["fit"] for r in rows),
+            "doors_repeated": sum(r["repeats"]["door"]["matched"] for r in rows),
+            "color_error": midpoint("color_mae", rows),
+            "shared_color_error": midpoint("shared_color_mae", rows),
+        }
+    return out
+
+
 def by_street(sparse, panels, projected):
     """Use the procedural tile when no opening survives the viewer filters."""
     release = {
@@ -50,12 +87,8 @@ def by_street(sparse, panels, projected):
             r for r in projected if any(p["kind"] != "balcony" for p in r["openings"])
         ]
     }
-    groups = {}
-    for row in panels["details"]:
-        street = row["address"].split(" ", 1)[1]
-        groups.setdefault(street, []).append(row)
     report = {}
-    for name, rows in [("all", panels["details"]), *groups.items()]:
+    for name, rows in streets(panels).items():
         try:
             result = compare(sparse, {"details": rows}, release)
         except NoCommonViews:

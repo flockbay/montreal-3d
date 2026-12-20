@@ -38,3 +38,15 @@ class TrialMetrics(unittest.TestCase):
         self.assertEqual(summary["all"]["kept"]["wins"], 102)
         self.assertEqual(summary["all"]["kept"]["losses"], 24)
         self.assertEqual(summary["rue Berri"]["grid"], summary["rue Berri"]["kept"])
+
+    def test_separate_street_predictions_and_check_cameras(self):
+        folder = Path("runs/blocks-audit")
+        metrics = json.loads((folder / "feature-comparison.json").read_bytes())
+        groups = block_score.visits(metrics)
+        self.assertEqual(groups["all"]["count"], 133)
+        self.assertEqual(groups["all"]["wins"], 107)
+        self.assertEqual(groups["all"]["camera_count"], 24)
+        self.assertEqual(groups["all"]["doors_repeated"], 20)
+        self.assertEqual(groups["all"]["color_error"], 4.33)
+        self.assertEqual(groups["rue Berri"]["count"], 5)
+        self.assertEqual(sum(v["count"] for k, v in groups.items() if k != "all"), 133)
