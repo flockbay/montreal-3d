@@ -22,7 +22,7 @@ The production project is peich/rue-drolet. Deploy only the contents of out/ and
 
 ## Villeray district
 
-The [district viewer](https://rue-drolet.vercel.app/villeray.html#overview) uses five generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets and the public catalogue. The last complete staging area on the mini is runs/district/lod/publish. Keep all three when deploying. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
+The [district viewer](https://rue-drolet.vercel.app/villeray.html#overview) uses five generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets and the public catalogue. The last complete staging area on the mini is runs/district/navigation/publish. Keep all three when deploying. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
 
 
 The search accepts business names, for example [Huis Clos](https://rue-drolet.vercel.app/villeray.html?q=huis+clos). A link with `?shop=<key>` selects an exact survey record. Each storefront card distinguishes estimated designs from signs drawn with a photographic reference. The city survey describes past occupancy. The viewer does not confirm that a business is still open.
@@ -39,7 +39,7 @@ mkdir -p "$results"
 METAL=1 node district-benchmark.cjs http://127.0.0.1:3169 "$results" 48 >"$results/metrics.jsonl"
 ```
 
-Each 390 × 844 viewport starts in a fresh browser context. The script saves the initial view and measures alternating zoom steps after six warmup frames. The first draw can be a shadow pass. Memory covers the V8 heap and backing stores after forced garbage collection. GPU memory, Safari behaviour and performance on physical phones require separate measurement. MAX_RETAINED_MIB sets an optional cap across all four cases. The residential case now waits for both surveyed rows to load. The 390 px run on the mini measured 102 MiB at a test home and 70–71 MiB elsewhere.
+Each 390 × 844 viewport starts in a fresh browser context. The script saves the initial view and measures alternating zoom steps after six warmup frames. The first draw can be a shadow pass. Memory covers the V8 heap and backing stores after forced garbage collection. GPU memory, Safari behaviour and performance on physical phones require separate measurement. MAX_RETAINED_MIB sets an optional cap across all four cases. On the mini, the 390 px run with both surveyed rows loaded measured 103 MiB at a test home and 105 MiB in the overview.
 
 ## Street detail in the district
 
@@ -61,4 +61,22 @@ The input is a completed reconstruction. Camera calibration, fitting and Blender
 
 At least one side must have an export. A matching -city.glb adds an alternative on that side. Review the adaptation credits in public/district-sources.txt before publishing any further source imagery or models. The lookup projects a probe four metres behind each planned front. Unmatched spans, gaps, overlapping claims and shared roofs extending beyond the survey by more than two metres stop the build. Review irregular lots before expanding coverage. Drolet is the only real survey tested so far.
 
-The viewer keeps at most two survey rows active. It starts loading within 102 m of the modelled row and 34 m laterally from the street axis. Exit thresholds are 130 m and 48 m. Each row replaces its municipal shells and generated entrance details once decoded. Cancelling or leaving releases the geometry. Address queries, picking and collision still use the district records. Use `node frontage-walk.cjs http://127.0.0.1:3169` with the Playwright environment above to exercise a served export.
+The viewer loads a registry of up to two rows before the first draw and keeps them active across zoom levels. Each row replaces its municipal shells and generated entrance details once decoded. The roof confidence view and failed loads retain municipal coverage. Address queries, picking and collision still use district records.
+
+Larger registries stream up to two nearby rows. Loading starts within 102 m of the modelled row and 34 m laterally from the street axis. Exit thresholds are 130 m and 48 m. Leaving releases the geometry. Test the transition on a second real block before scaling up.
+
+Drag to pan, pinch or scroll to zoom around a point, and twist or right-drag to rotate. The compass resets north. Run `node map-walk.cjs http://127.0.0.1:3169` and `node frontage-walk.cjs http://127.0.0.1:3169` with the Playwright environment above to exercise a served export.
+
+### Drolet entrance fit
+
+From the repo root, use the local survey Python environment with NumPy and Shapely. The fit reads runs/opposite, runs/lidar and the district and plan JSON files. The registry links the two Blender exports to reverse-city.glb and reverse.glb. Keep the input data and working files private.
+
+```sh
+fit=runs/district/navigation/fit
+python row/porch.py "$fit"
+for model in city phone; do
+  blender -b --factory-startup -t 3 --python-exit-code 1 -P row/opposite_mesh.py -- "$fit/$model.json" "$fit/$model.glb"
+done
+```
+
+After the web build, stage only the blocks named in app/route-data.json and app/villeray/captures.json. Earlier survey binaries can remain in the export directory.
