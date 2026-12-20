@@ -849,6 +849,7 @@ export function details(
           ground,
           elevation.trimColor,
           elevation.ironColor,
+          shop ? Math.min(4.05, Math.max(2.74, h / b.stories)) : 0,
         );
         continue;
       }

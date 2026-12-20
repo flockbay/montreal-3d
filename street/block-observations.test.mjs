@@ -271,3 +271,45 @@ test("door and railing swatches never recolor a neighbour", async () => {
   assert.equal(plain.doorColor, null);
   assert.equal(plain.ironColor, null);
 });
+test("balconies require an observed opening at their level and clearance from the roof cap", () => {
+  const panels = (...openings) =>
+    observations([roof], new Set(), [{ ...sample, openings }]).get(face)
+      .openings;
+  const ledge = { kind: "balcony", x: 0.02, w: 0.38, y: 0.3, h: 0.1 };
+  const sameBay = sample.openings[0],
+    otherBay = sample.openings[1],
+    door = sample.openings[2];
+  const count = (...rows) =>
+    panels(...rows).filter((p) => p.kind === "balcony").length;
+  assert.equal(count(ledge, otherBay), 0);
+  assert.equal(count(ledge, door), 0);
+  assert.equal(count(ledge, { ...sameBay, y: 0.55 }), 0);
+  assert.equal(count(ledge, sameBay), 1);
+  assert.equal(count(ledge, { ...sameBay, x: 0.25, w: 0.32 }), 0);
+  assert.equal(
+    count({ ...ledge, y: 0.01, h: 0.09 }, { ...sameBay, y: 0.01, h: 0.08 }),
+    0,
+  );
+});
+test("a retail ground floor receives no domestic landing, posts, stairs or low platform", async () => {
+  const { furnish } = await import("./app/villeray/elevation.ts");
+  const pieces = [];
+  const door = { kind: "door", u: -0.8, y: 2.06, w: 1, h: 2.12 };
+  const upper = { kind: "window", u: 0.8, y: 5.16, w: 1.3, h: 1.72 };
+  const low = { kind: "balcony", u: 0.2, y: 1.5, w: 2, h: 0.9 };
+  furnish(
+    (...args) => pieces.push(args),
+    [door, low, upper],
+    7,
+    7.2,
+    3.9,
+    11,
+    () => 0,
+    null,
+    null,
+    3.6,
+  );
+  assert.ok(pieces.length > 0);
+  assert.ok(pieces.every(([, y, , , h]) => y - h / 2 > 3.6));
+  assert.ok(pieces.some(([u]) => u === upper.u));
+});

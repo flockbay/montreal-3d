@@ -85,7 +85,22 @@ function panels(shapes: Opening[], w: number, h: number) {
       continue;
     result.push(rect);
   }
-  return result;
+  // A line at a cornice or on a blank wall can look like an iron railing.
+  // Check the photographed openings before filling any unseen storeys.
+  return result.filter((p) => {
+    if (p.kind !== "balcony") return true;
+    const slab = p.y - p.h / 2;
+    if (slab + Math.max(0.85, p.h) > h - 0.35) return false;
+    return result.some((o) => {
+      if (o.kind === "balcony") return false;
+      const sill = o.y - o.h / 2;
+      return (
+        Math.abs(p.u - o.u) <= p.w / 2 &&
+        Math.abs(sill - slab) < 0.8 &&
+        (o.kind === "door" || sill >= slab - 0.35)
+      );
+    });
+  });
 }
 
 export function storeys(b: Roof, f: Face) {

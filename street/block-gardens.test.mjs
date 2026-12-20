@@ -4,7 +4,8 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
 import * as T from "three";
-import { nearWalls } from "./app/villeray/observations.ts";
+import { frontKey } from "./app/villeray/shops.ts";
+import { observations, nearWalls } from "./app/villeray/observations.ts";
 
 // Node's TypeScript loader needs the extensions omitted by the web bundler.
 const root = new URL("./app/villeray/", import.meta.url).href;
@@ -19,7 +20,7 @@ const hooks = registerHooks({
     return next(path, context);
   },
 });
-const { gardens } = await import("./app/villeray/model.ts");
+const { gardens, details } = await import("./app/villeray/model.ts");
 hooks.deregister();
 
 test("district tree detail follows camera distance within the four-street instance budget", () => {
@@ -69,4 +70,36 @@ test("district tree detail follows camera distance within the four-street instan
     bytes > 0 && bytes <= 1024 * 1024,
     bytes + " branch and leaf bytes",
   );
+});
+test("a registered storefront overrides the underlying residential entrance on Saint-Denis", () => {
+  const read = (name) =>
+    JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
+  const { buildings, heights } = read("district");
+  const address = "7497–7499 rue Saint-Denis";
+  const b = buildings.find((b) => b.faces.some((f) => f.address === address));
+  const f = b.faces.find((f) => f.address === address);
+  assert.equal(f.use, "residential");
+  const owned = read("shops").map((s) => frontKey(s.faceA, s.faceB));
+  assert.ok(owned.includes(frontKey(f.a, f.b)));
+  const model = { buildings: [{ ...b, faces: [f] }], heights };
+  const elevation = observations(model.buildings, new Set(), [
+    {
+      address,
+      color: null,
+      confidence: 0.7,
+      openings: [{ kind: "door", x: 0.75, y: 0.665, w: 0.19, h: 0.24 }],
+    },
+  ]);
+  function countInclinedPieces(keys) {
+    const mesh = details(model, ...f.a, new Set(keys), new Set(), elevation);
+    const transform = new T.Matrix4();
+    let rails = 0;
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, transform);
+      if (transform.elements[9] !== 0) rails++;
+    }
+    return rails;
+  }
+  assert.ok(countInclinedPieces([]) > 0);
+  assert.equal(countInclinedPieces(owned), 0);
 });

@@ -20,7 +20,11 @@ export function furnish(
   ground: (u: number, v: number) => number,
   trimColor?: string | null,
   ironColor?: string | null,
+  storefrontHeight = 0,
 ) {
+  // The storefront already supplies its own door, glazing and signboard.
+  if (storefrontHeight > 0)
+    panels = panels.filter((p) => p.y - p.h / 2 >= storefrontHeight - 0.1);
   const trim = trimColor ?? (seed % 4 === 1 ? "#393b3a" : "#ece6d8"),
     iron = ironColor ?? (seed % 6 === 3 ? "#e1d9c7" : "#242a2a"),
     stone = seed % 3 === 1 ? "#aba293" : "#cabfa8";
@@ -70,6 +74,7 @@ export function furnish(
       const floor = access
         ? access.y - access.h / 2
         : Math.min(sill, ...glazing.map((p) => p.y - p.h / 2 - 0.46));
+      if (storefrontHeight > 0 && floor < storefrontHeight + 0.16) continue;
       box(u, floor - 0.083, depth / 2, w, 0.165, depth, stone);
       box(u, floor - 0.115, depth, w, 0.07, 0.045, iron);
       const railH = Math.min(1.15, Math.max(0.85, h));
@@ -154,7 +159,7 @@ export function furnish(
           railing(u, sill, 0.3, w + 0.12, 0.97);
         continue;
       }
-      if (setback < 0.42) continue;
+      if (storefrontHeight > 0 || setback < 0.42) continue;
       // Keep adjacent flights separate even when two doors share a jamb.
       const clear = doors
         .filter((o) => o.u !== u && o.y - o.h / 2 < 2.12)
