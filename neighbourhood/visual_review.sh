@@ -7,7 +7,7 @@ export PYTHONPATH="$PWD/runs/pano-full/tools/lib/python3.12/site-packages:$PWD/r
 export NODE_PATH="$(npm root -g)"
 export HF_HUB_OFFLINE=1
 python=runs/align-dec19/env/bin/python
-street=${1:-"avenue De Chateaubriand"}
+street=${1:---inspection}
 if [ -z "${CHROMIUM:-}" ]; then
   CHROMIUM=$(node -p 'require("playwright").chromium.executablePath()')
   if [ ! -x "$CHROMIUM" ]; then
@@ -22,12 +22,7 @@ if [ "$street" = "--inspection" ]; then
   "$python" -um neighbourhood.block_inspection_report
   exec node street/inspection-check.mjs
 fi
-if [ ! -f runs/assemblies/windows/hashes.json ]; then
-  sh neighbourhood/stair_study.sh
+if [ "$street" = "--pilot" ]; then
+  exec "$python" -um neighbourhood.block_visual
 fi
-"$python" -um neighbourhood.block_visual
-"$python" -um neighbourhood.block_feedback pilot
-"$python" -um neighbourhood.block_feedback pilot --judge
-"$python" -um neighbourhood.block_visual --street "$street"
-"$python" -um neighbourhood.block_feedback "$street"
-"$python" -m neighbourhood.block_comparison "$HOME/Downloads/Montreal3D-Facade-Review.html" --street "$street"
+exec "$python" -um neighbourhood.block_visual --street "$street"

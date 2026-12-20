@@ -13,7 +13,15 @@
     "side": -1,
     "palette": ["923d39", "eee9da", "ece5d4", "292627"],
     "style": "lattice",
-    "note": "Both angles show one window on either side. The two upper doors share a head and sill. Each has three narrow lights. The earlier rules already corrected the count and height."
+    "note": "Both angles show one window on either side. The two upper doors share a head and sill. Each has three narrow lights. The earlier rules already corrected the count and height.",
+    "porch": {
+      "bounds": [0.12, 0.95],
+      "entry": 0.552,
+      "opening": 1.13,
+      "depth": 1.47,
+      "finish": "brown",
+      "note": "The iron railing runs below both windows. Hedges hide the ends of the platform and most lower treads."
+    }
   },
   "7391–7395 avenue De Chateaubriand": {
     "floors": [1.07, 4.2],
@@ -29,7 +37,15 @@
     "side": 1,
     "palette": ["b48a5b", "2b2623", "352725", "392925"],
     "style": "sides",
-    "note": "The left ground opening has a sill. One set of steps serves a central door with sidelights. The stair climbs on the right. A tree hides its lower turn."
+    "note": "The left ground opening has a sill. One set of steps serves a central door with sidelights. The stair climbs on the right. A tree hides its lower turn.",
+    "porch": {
+      "bounds": [0.065, 0.956],
+      "entry": 0.558,
+      "opening": 1.34,
+      "depth": 1.5,
+      "finish": "grey",
+      "note": "The front rail and slab continue under both windows. The car hides the lower steps."
+    }
   },
   "7394–7396 avenue De Chateaubriand": {
     "floors": [1.04, 4.07],
@@ -45,7 +61,15 @@
     "side": -1,
     "palette": ["887869", "d6d3c7", "e4ddc7", "d3c9b2"],
     "style": "wood",
-    "note": "The reverse view shows a single upper door, one window on each side and cream rails. A wood entrance and narrow side panes sit below it."
+    "note": "The reverse view shows a single upper door, one window on each side and cream rails. A wood entrance and narrow side panes sit below it.",
+    "porch": {
+      "bounds": [0.266, 0.704],
+      "entry": 0.493,
+      "opening": 1.22,
+      "depth": 1.54,
+      "finish": "cream",
+      "note": "Cream rails flank the steps and turn across the raised porch. The basement window stays clear on the right."
+    }
   },
   "7403–7405 avenue De Chateaubriand": {
     "floors": [1.32, 4.38],
@@ -61,7 +85,15 @@
     "side": -1,
     "palette": ["944933", "e9e5d8", "e6e2d5", "262421"],
     "style": "screen",
-    "note": "One opening upstairs. I read the two rendered leaves as two doors. The side view shows a single transom and a cream privacy screen along the railing."
+    "note": "One opening upstairs. I read the two rendered leaves as two doors. The side view shows a single transom and a cream privacy screen along the railing.",
+    "porch": {
+      "bounds": [0.315, 0.687],
+      "entry": 0.498,
+      "opening": 1.23,
+      "depth": 1.36,
+      "finish": "concrete",
+      "note": "Short rails meet the outer posts beneath the upper balcony. The tree obscures the left end."
+    }
   },
   "7458–7460 avenue De Chateaubriand": {
     "floors": [0.74, 3.64],
@@ -74,7 +106,15 @@
     "side": 0,
     "palette": ["754e3b", "1f2021", "e5e2dc", "252322"],
     "style": "hood",
-    "note": "The upper floor has no balcony. Four divided windows and a small, dark hood over a pale door distinguish this frontage."
+    "note": "The upper floor has no balcony. Four divided windows and a small, dark hood over a pale door distinguish this frontage.",
+    "porch": {
+      "bounds": [0.748, 0.948],
+      "entry": 0.848,
+      "opening": 1.38,
+      "depth": 0.88,
+      "finish": "concrete",
+      "note": "The steps and small landing sit directly under the door hood. There is no clear sign of a wider deck."
+    }
   },
   "7403–7409 rue Saint-Denis": {
     "floors": [1.05, 4.5, 7.87],
@@ -92,7 +132,15 @@
     "side": 1,
     "palette": ["895239", "e3dfd0", "242326", "28292b"],
     "style": "stone",
-    "note": "The canopy-like shadow comes from the floor above. Three middle doors sit behind a single railing, with two entrances and a stone base below."
+    "note": "The canopy-like shadow comes from the floor above. Three middle doors sit behind a single railing, with two entrances and a stone base below.",
+    "porch": {
+      "bounds": [0.357, 0.808],
+      "entry": 0.56,
+      "opening": 1.64,
+      "depth": 1.67,
+      "finish": "grey",
+      "note": "One platform serves both entrances. A railing returns along each side of the stair opening."
+    }
   },
   "7411–7417 rue Saint-Denis": {
     "floors": [1.16, 4.41, 7.85],
@@ -110,7 +158,15 @@
     "side": 1,
     "palette": ["825539", "e4dfcf", "c5c5b7", "262522"],
     "style": "stone",
-    "note": "The ground floor has two doors on one shared porch. The old render added three more door openings. The upper balcony runs across the middle of the wall."
+    "note": "The ground floor has two doors on one shared porch. The old render added three more door openings. The upper balcony runs across the middle of the wall.",
+    "porch": {
+      "bounds": [0.263, 0.759],
+      "entry": 0.521,
+      "opening": 2.28,
+      "depth": 1.68,
+      "finish": "white",
+      "note": "The light fascia runs between the outer posts. Both doors open onto one wide platform. A car hides the lower stairs."
+    }
   },
   "7430–7434 rue Saint-Denis": {
     "floors": [1.28, 4.33, 7.65],
@@ -128,7 +184,15 @@
     "side": -1,
     "palette": ["92654f", "d9d8ca", "e1dbcc", "2a2926"],
     "style": "arch",
-    "note": "The second angle reveals a central pale door between glazed bays. The tree hides their sills, so I left the middle door count unscored. The left stair and ground entry are partly obscured."
+    "note": "The second angle reveals a central pale door between glazed bays. The tree hides their sills, so I left the middle door count unscored. The left stair and ground entry are partly obscured.",
+    "porch": {
+      "bounds": [0.184, 0.728],
+      "entry": 0.452,
+      "opening": 1.34,
+      "depth": 1.42,
+      "finish": "dark",
+      "note": "The railing continues beyond the stair on the right. The tree hides the opposite edge, so its position is approximate."
+    }
   },
   "7466–7470 rue Saint-Denis": {
     "floors": [0.98, 4.16, 7.61],
@@ -146,7 +210,17 @@
     "side": 1,
     "palette": ["623e31", "e0d9c6", "e4dece", "797878"],
     "style": "keys",
-    "note": "The crop cuts through the left bay. I initially counted three middle doors. Only two are clear enough to model here. The upper slab and curved stair are visible."
+    "note": "The crop cuts through the left bay. I initially counted three middle doors. Only two are clear enough to model here. The upper slab and curved stair are visible.",
+    "porch": {
+      "bounds": [0.005, 0.601],
+      "entry": 0.194,
+      "iron": "#272527",
+      "skirt": "#8e8175",
+      "opening": 1.19,
+      "depth": 1.48,
+      "finish": "grey",
+      "note": "The platform extends right of the steps. The street crop cuts off its left edge. The stair position is approximate."
+    }
   },
   "7472–7476 rue Saint-Denis": {
     "floors": [1.07, 4.23, 7.65],
@@ -164,6 +238,14 @@
     "side": -1,
     "palette": ["694538", "e1ded0", "e0dcd2", "e3ded1"],
     "style": "keys",
-    "note": "The angled photo reveals a narrow window on the left that I missed. Three middle openings share a balcony. A single flight serves double doors below."
+    "note": "The angled photo reveals a narrow window on the left that I missed. Three middle openings share a balcony. A single flight serves double doors below.",
+    "porch": {
+      "bounds": [0.231, 0.904],
+      "entry": 0.566,
+      "opening": 1.37,
+      "depth": 1.5,
+      "finish": "white",
+      "note": "Pale railings continue past the stairs on both sides. Shrubs partly cover the right return."
+    }
   }
 }

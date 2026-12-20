@@ -3,40 +3,16 @@
 import json
 import os
 import subprocess
-from collections import Counter
 from pathlib import Path
 
 from neighbourhood import block_visual as visual
 from neighbourhood.block_comparison import image
 from neighbourhood.block_feedback import delta, photometric
-from neighbourhood.block_inspection import build, count, detailed, plans, score
+from neighbourhood.block_inspection import build, detailed, plans
 from neighbourhood.block_visual import OUT, ROOT, overlap, read, renderer, rgb
 
 folder = OUT / "pilot"
 results = OUT / "inspection"
-
-
-def reviews(name, house, local):
-    labels = read(Path(__file__).with_name("block_inspection.json"))[name]
-    mesh = count(house["before"]["panels"])
-    ref = labels["crossview"].split()[:2]
-    second = {
-        key: dict(zip(visual.FIELDS, labels[key].split(), strict=True))
-        for key in ["photo", "render"]
-    }
-    return {
-        "mesh": mesh,
-        "ref": ref,
-        "initial": labels["notes"],
-        "votes": [
-            {
-                "photo": r["photo"],
-                "render": r["render"],
-                "score": score(r["photo"], r["render"], ref, mesh),
-            }
-            for r in [local, second]
-        ],
-    }
 
 
 def tint(draw, h, m, color, views):
@@ -75,7 +51,7 @@ def report():
         for i, c in enumerate(cases):
             h = c["house"]
             name = h["name"]
-            dst = folder / f"{i:03}"
+            prior = read(OUT / "porches" / f"layout{i}.json")
             p = plans[name]
             model = build(h["width"], p)
             vs = c["views"]
@@ -87,68 +63,50 @@ def report():
             visual.rails.save(
                 results / f"layout{i}.json", {"color": color, "model": model}
             )
-            proposal = read(dst / "proposal.json")
-            metrics = [
-                overlap(h, m, audit) for m in [h["before"], proposal["model"], model]
+            cameras = [fit[0], audit]
+            models = [h["before"], prior["model"], model]
+            metrics = [overlap(h, m, audit) for m in models]
+            images = [
+                draw(h, models[0], cameras),
+                draw(h, detailed(models[1]), cameras, prior["color"]),
+                draw(h, detailed(model), cameras, color),
             ]
-            raw = draw(h, detailed(model), [fit[0], audit], color)
             views = []
-            for j, (v, ab) in enumerate(
-                [
-                    (fit[0], ("before0", "after")),
-                    (audit, ("audit-before", "audit-after")),
-                ]
-            ):
-                dest = results / f"model{i}-{j}.jpg"
-                dest.write_bytes(raw[j])
-                paths = [dst / (s + ".jpg") for s in ab] + [dest]
-                views.append([image(ROOT / v["file"]), *map(image, paths)])
-            errors = [photometric(audit, rgb(path.read_bytes())) for path in paths]
+            for j, v in enumerate(cameras):
+                paths = [ROOT / v["file"]]
+                for k, frames in enumerate(images):
+                    dst = results / f"sample-{i}-{k}-{j}.jpg"
+                    dst.write_bytes(frames[j])
+                    paths.append(dst)
+                views.append(list(map(image, paths)))
+            errors = [photometric(audit, rgb(frames[-1])) for frames in images]
             rows.append(
-                dict(
-                    name=name,
-                    note=p["note"],
-                    views=views,
-                    overlap=metrics,
-                    error=errors,
-                    **reviews(name, h, read(dst / "review.json")),
-                )
+                {
+                    "name": name,
+                    "note": p["note"],
+                    "porch": p["porch"]["note"],
+                    "ground": model["porch"],
+                    "views": views,
+                    "overlap": metrics,
+                    "error": errors,
+                    "height": h["height"],
+                    "width": h["width"],
+                }
             )
             print(name, metrics, errors, flush=True)
     return rows
 
 
-def summary(rows):
-    sums = []
-    for i in range(2):
-        votes = [row["votes"][i]["score"] for row in rows]
-        sums.append(
-            {
-                **{
-                    k: list(map(sum, zip(*(v[k] for v in votes), strict=True)))
-                    for k in ["photo", "render"]
-                },
-                "changes": dict(Counter(x for vote in votes for x in vote["changes"])),
-            }
-        )
-    print(sums)
-    for key in ["overlap", "error"]:
-        good = [r[key] for r in rows if None not in r[key] and None not in r["overlap"]]
-        if good:
-            print(key, len(good), [sum(a) / len(a) for a in zip(*good, strict=True)])
-    return sums
-
-
-def orbit(h, proposal, candidate, photos):
+def orbit(h, prior, candidate, photos):
     return {
         "name": h["name"],
         "width": h["width"],
         "height": h["height"],
-        "inspection": plans[h["name"]]["note"],
+        "inspection": plans[h["name"]]["porch"]["note"],
         "photos": photos,
         "models": [
             dict(h["before"], brick=h["color"]),
-            dict(proposal["model"], brick=proposal["color"] or h["color"]),
+            dict(detailed(prior["model"]), brick=prior["color"]),
             dict(detailed(candidate["model"]), brick=candidate["color"]),
         ],
     }
@@ -166,7 +124,7 @@ def gallery(rows):
         houses.append(
             orbit(
                 case["house"],
-                read(folder / f"{i:03}/proposal.json"),
+                read(OUT / "porches" / f"layout{i}.json"),
                 read(results / f"layout{i}.json"),
                 photos,
             )
@@ -189,9 +147,7 @@ def publish(rows):
     gallery(rows)
     for row, c in zip(rows, read(folder / "inputs.json"), strict=True):
         row["cameras"] = [c["views"][k][0]["id"] for k in ["dense", "audit"]]
-    payload = json.dumps(
-        {"rows": rows, "tally": summary(rows)}, ensure_ascii=False
-    ).replace("<", "\\u003c")
+    payload = json.dumps({"rows": rows}, ensure_ascii=False).replace("<", "\\u003c")
     dest = Path.home() / "Downloads/Montreal3D-Inspection.html"
     dest.write_text(
         Path(__file__)

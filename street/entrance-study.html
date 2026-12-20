@@ -491,7 +491,7 @@
         const start = Number(location.hash.slice(1));
         if (Number.isInteger(start) && data[start]) index = start;
         document.querySelectorAll("#switch button").forEach((button, i) => {
-          button.textContent = ["Original", "Qwen + rules", "Reviewed"][i];
+          button.textContent = ["Original", "First review", "Porch review"][i];
         });
       }
       const vec = (...p) => new T.Vector3(...p);
@@ -518,8 +518,8 @@
         if (house.inspection) {
           $("#label").textContent = [
             "Original geometry",
-            "Automatic fit",
-            "Photo-guided study",
+            "First review",
+            "Ground-floor review",
           ][mode];
           $("#note").textContent = house.inspection;
         } else {

@@ -308,49 +308,6 @@ def preference(first, second):
     )
 
 
-def judge(folder):
-    cases = read(folder / "inputs.json")
-    results = {}
-    report = read(folder / "report.json")
-    with visual.critic(folder) as infer:
-        for i, (c, r) in enumerate(zip(cases, report, strict=True)):
-            if not r["changed"] or not c["views"]["audit"]:
-                continue
-            dst = folder / f"{i:03}"
-            paths = [
-                visual.ROOT / c["views"]["audit"][0]["file"],
-                dst / "audit-before.jpg",
-                dst / "audit-after.jpg",
-            ]
-            images = [
-                cv.resize(cv.imread(str(p)), (384, 384), interpolation=cv.INTER_AREA)
-                for p in paths
-            ]
-            choices = []
-            for j, k in ((1, 2), (2, 1)):
-                strip = cv.hconcat([images[0], images[j], images[k]])
-                body = visual.request([cv.imencode(".jpg", strip)[1].tobytes()])
-                body["messages"][0]["content"][-1]["text"] = (
-                    "Three panels. Left is a street photograph. Middle is 3D model A. Right is 3D model B. Which model matches the real building better? Prioritize opening layout, entrance details, facade and door colour. Ignore vegetation and illumination. Answer tie if unclear."
-                )
-                body["max_tokens"] = 100
-                body["response_format"]["json_schema"]["schema"] = {
-                    "type": "object",
-                    "properties": {
-                        "closer": {"type": "string", "enum": ["A", "B", "tie"]}
-                    },
-                    "required": ["closer"],
-                    "additionalProperties": False,
-                }
-                try:
-                    choices.append(infer(body)["closer"])
-                except ValueError:
-                    choices.append("incomplete")
-            results[r["name"]] = {"votes": choices, "preference": preference(*choices)}
-            rails.save(folder / "judgments.json", results)
-            print(r["name"], results[r["name"]], flush=True)
-
-
 def run(folder):
     cases = read(folder / "inputs.json")
     visual.load_views(cases)
@@ -370,6 +327,5 @@ if __name__ == "__main__":
     os.umask(0o077)
     ap = argparse.ArgumentParser()
     ap.add_argument("folder")
-    ap.add_argument("--judge", action="store_true")
     args = ap.parse_args()
-    (judge if args.judge else run)(visual.OUT / args.folder)
+    run(visual.OUT / args.folder)

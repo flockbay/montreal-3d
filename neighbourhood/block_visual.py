@@ -6,12 +6,7 @@ import hashlib
 import itertools
 import json
 import os
-import secrets
-import socket
 import subprocess
-import tempfile
-import time
-import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -149,7 +144,7 @@ def freeze(folder, street=None):
     if not manifest.exists():
         manifest.write_bytes(raw)
     print(folder.name, len(cases), hashlib.sha256(raw).hexdigest(), flush=True)
-    return cases
+    return read(manifest)
 
 
 @contextmanager
@@ -179,97 +174,40 @@ def renderer():
         yield render
 
 
-@contextmanager
-def critic(folder):
-    weights = ROOT / "runs/row/vision/models"
-    with tempfile.TemporaryDirectory() as tmp, (folder / "vision.log").open("a") as log:
-        key = secrets.token_hex(32)
-        path = Path(tmp) / "key"
-        path.write_text(key)
-        with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
-            port = s.getsockname()[1]
-        cmd = [
-            "llama-server",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(port),
-            "--api-key-file",
-            str(path),
-            "-m",
-            str(next(weights.glob("Qwen3VL-4B*.gguf"))),
-            "--mmproj",
-            str(next(weights.glob("mmproj-Qwen3VL*.gguf"))),
-            "-np",
-            "1",
-            "-c",
-            "6144",
-            "--image-min-tokens",
-            "512",
-            "--image-max-tokens",
-            "1024",
-        ]
-        base = f"http://127.0.0.1:{port}"
-        headers = {"Content-Type": "application/json", "Authorization": "Bearer " + key}
-        with subprocess.Popen(cmd, stdout=log, stderr=log) as server:
-            try:
-                for _ in range(100):
-                    if server.poll() is not None:
-                        raise RuntimeError("Local vision server stopped")
-                    try:
-                        with urllib.request.urlopen(
-                            urllib.request.Request(base + "/health", headers=headers),
-                            timeout=1,
-                        ):
-                            break
-                    except OSError:
-                        time.sleep(0.3)
-                else:
-                    raise TimeoutError("Local model failed to load")
+def ground_crop(image, height):
+    return image[-max(1, round(len(image) * 3.6 / height)) :]
 
-                def infer(body):
-                    req = urllib.request.Request(
-                        base + "/v1/chat/completions",
-                        json.dumps(body).encode(),
-                        headers,
-                    )
-                    with urllib.request.urlopen(req, timeout=150) as response:
-                        reply = json.load(response)["choices"][0]
-                    if reply["finish_reason"] == "length":
-                        raise ValueError("Incomplete assessment")
-                    return json.loads(reply["message"]["content"])
 
-                yield infer
-            finally:
-                server.terminate()
+def review_pair(photo, render):
+    h, w = photo.shape[:2]
+    return cv.hconcat([photo, cv.resize(render, (w, h), interpolation=cv.INTER_AREA)])
 
 
 def inspect(folder, cases):
-    with renderer() as render, critic(folder) as infer:
+    """Prepare private comparison sheets without touching any previous verdicts."""
+    with renderer() as draw:
         for i, c in enumerate(cases):
-            h = c["house"]
-            dst = folder / f"{i:03}"
-            dst.mkdir(exist_ok=True)
-            views = c["views"]["dense"]
-            if not views:
+            house = c["house"]
+            cameras = c["views"]["dense"] + c["views"]["check"]
+            if not cameras:
                 continue
-            frames = render(h, h["before"], views)
-            body = request([(ROOT / views[0]["file"]).read_bytes(), frames[0]])
-            digest = hashlib.sha256(json.dumps(body).encode()).hexdigest()
-            path = dst / "review.json"
-            if path.exists() and read(path)["digest"] == digest:
-                continue
-            for j, b in enumerate(frames):
-                (dst / f"before{j}.jpg").write_bytes(b)
-            try:
-                answer = infer(body)
-            except ValueError:
-                answer = infer(structured(body))
-                answer["difference"] = "Structured retry"
-
-            rails.save(path, dict(digest=digest, **answer))
-            print(i, h["name"], answer["difference"], flush=True)
+            dst = folder / f"{i:03}" / "direct"
+            dst.mkdir(parents=True, exist_ok=True)
+            frames = draw(house, house["before"], cameras)
+            crops = []
+            for j, (frame, cam) in enumerate(zip(frames, cameras, strict=True)):
+                photo = cv.imread(str(ROOT / cam["file"]))
+                render = cv.imdecode(np.frombuffer(frame, np.uint8), cv.IMREAD_COLOR)
+                pair = review_pair(photo, render)
+                if not cv.imwrite(str(dst / f"pair-{j}.jpg"), pair):
+                    raise OSError(dst)
+                crop = ground_crop(pair, house["height"])
+                crops.append(
+                    cv.resize(crop, (1080, round(1080 * len(crop) / crop.shape[1])))
+                )
+            if not cv.imwrite(str(dst / "ground.jpg"), cv.vconcat(crops)):
+                raise OSError(dst)
+            print(house["name"], dst, flush=True)
 
 
 def accept(gains, check, threshold):

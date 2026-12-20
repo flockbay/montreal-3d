@@ -99,7 +99,7 @@ class Inspection(unittest.TestCase):
         }
         row = orbit(
             h,
-            {"color": "#cc9933", "model": {}},
+            {"color": "#cc9933", "model": {"panels": []}},
             {"model": build(7, plans[PILOT[0]]), "color": "#902134"},
             [],
         )

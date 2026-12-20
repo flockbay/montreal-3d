@@ -65,3 +65,20 @@ class Edits(unittest.TestCase):
         self.assertEqual(
             len(body["response_format"]["json_schema"]["schema"]["required"]), 3
         )
+
+
+class DirectReview(unittest.TestCase):
+    def test_ground_crop_preserves_width_and_lowest_steps(self):
+        import numpy as np
+
+        img = np.arange(90 * 100).reshape(90, 100)
+        np.testing.assert_array_equal(visual.ground_crop(img, 9), img[-36:])
+
+    def test_two_images_have_the_same_wall_scale(self):
+        import numpy as np
+
+        photo = np.zeros((100, 80, 3), dtype=np.uint8)
+        render = np.full((50, 40, 3), 200, dtype=np.uint8)
+        pair = visual.review_pair(photo, render)
+        self.assertEqual(pair.shape, (100, 160, 3))
+        self.assertTrue(np.all(pair[:, 80:] == 200))

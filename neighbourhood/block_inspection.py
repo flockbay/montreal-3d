@@ -5,6 +5,7 @@ followed by width and (for windows) height in metres. Deck is centre fraction,
 width, depth. Colours are brick, window trim, door and iron.
 """
 
+import math
 from pathlib import Path
 
 from neighbourhood.block_visual import rails, read
@@ -33,6 +34,116 @@ def compare(photo, render, ref, mesh):
     return "false alarm" if photo != render else "match"
 
 
+def ground_platform(width, plan, box, rail, iron):
+    """The front railing stops at the stair opening, independent of the slab edges."""
+    spec = plan["porch"]
+    left, right = [x * width for x in spec["bounds"]]
+    depth = spec["depth"]
+    rise = plan["floors"][0]
+    center = spec["entry"] * width
+    opening = spec["opening"]
+    start, end = center - opening / 2, center + opening / 2
+    if not 0 <= left <= start < end <= right <= width:
+        raise ValueError("Stairs must meet the platform")
+    doors = plan["doors"][0]
+    if any(
+        x * width - doors[-1] / 2 < left or x * width + doors[-1] / 2 > right
+        for x in doors[:-1]
+    ):
+        raise ValueError("Ground entrance outside platform")
+    finish = spec["finish"]
+    surface = {
+        "brown": "#735744",
+        "cream": "#cbb99e",
+        "grey": "#958d80",
+        "concrete": "#aba59b",
+        "dark": "#594c43",
+        "white": "#ded8c9",
+    }[finish]
+    span = right - left
+    mid = (left + right) / 2
+    box(mid, rise - 0.072, depth / 2, span, 0.144, depth, surface)
+    box(mid, rise - 0.154, depth - 0.051, span, 0.054, 0.086, iron)
+    if spec.get("skirt"):
+        height = rise - 0.16
+        rows = round(height / 0.13)
+        cols = round(span / 0.13)
+        for j in range(rows):
+            box(
+                mid,
+                (j + 0.5) * height / rows,
+                depth - 0.045,
+                span,
+                0.04,
+                0.027,
+                spec["skirt"],
+            )
+        for j in range(cols):
+            box(
+                left + (j + 0.5) * span / cols,
+                height / 2,
+                depth - 0.055,
+                0.04,
+                height,
+                0.027,
+                spec["skirt"],
+            )
+    guards = []
+    for a, b in [(left, start), (end, right)]:
+        if b - a > 0.09:
+            rail((a + b) / 2, rise, depth, b - a, iron=iron)
+            guards.append([a, b])
+    for x in (left + 0.027, right - 0.027):
+        rail(x, rise, depth / 2, depth, False, iron=iron)
+        box(x, (rise + 0.99) / 2, depth - 0.035, 0.057, rise + 0.99, 0.059, iron)
+
+    n = max(2, round(rise / 0.175))
+    drop = rise / n
+    tread = 0.278
+    run = (n - 1) * tread
+    slope = -math.atan2(drop, tread)
+    length = math.hypot(run, rise - drop)
+    for j in range(1, n):
+        z = depth + tread * (j - 0.5)
+        top = rise - j * drop
+        h = top if finish == "concrete" else 0.067
+        box(center, top - h / 2, z, opening, h, tread + 0.012, surface)
+        box(center, top - 0.017, z + tread / 2, opening, 0.033, 0.034, surface)
+    for x in (start + 0.023, end - 0.023):
+        for offset, thickness in [(-0.112, 0.142), (0.99, 0.049)]:
+            box(
+                x,
+                (rise + drop) / 2 + offset,
+                depth + run / 2,
+                0.05,
+                thickness,
+                length,
+                iron,
+                slope,
+            )
+        for j in range(2 * n - 1):
+            post = 0.047 if j in (0, 2 * n - 2) else 0.019
+            box(
+                x,
+                rise - 0.5 * j * drop + 0.46,
+                depth + 0.5 * j * tread,
+                post,
+                1.06,
+                post,
+                iron,
+            )
+    return {
+        "left": left,
+        "right": right,
+        "span": span,
+        "depth": depth,
+        "entry": center,
+        "opening": opening,
+        "height": rise,
+        "guards": guards,
+    }
+
+
 def build(width, plan):
     boxes, panels = [], []
     _, trim, door, iron = ("#" + s for s in plan["palette"])
@@ -41,8 +152,8 @@ def build(width, plan):
     stone = "#cfc2a8"
     dark = "#231f20"
 
-    def box(x, y, z, w, h, d, color):
-        boxes.append([width / 2 - x, y, z, w, h, d, color, 0])
+    def box(x, y, z, w, h, d, color, slope=0):
+        boxes.append([width / 2 - x, y, z, w, h, d, color, slope])
 
     def grid(x, y, w, h, nx, ny, frame, pane, z=0.132):
         box(x, y, z, w, h, 0.025, pane)
@@ -164,7 +275,7 @@ def build(width, plan):
             for pos in [0.297, 0.582]:
                 window(pos * width, floor + 0.45, 0.86, 2.01)
 
-    def rail(x, b, d, w, across=True):
+    def rail(x, b, d, w, across=True, iron=iron):
         for y in (0.12, 0.99):
             box(
                 x, b + y, d, w if across else 0.045, 0.047, 0.045 if across else w, iron
@@ -184,34 +295,9 @@ def build(width, plan):
 
     if style == "wood":
         window(0.79 * width, 0.27, 0.87, 0.59)
-    ground = plan["doors"][0][:-1]
-    center = width * (ground[0] + ground[-1]) / 2
-    span = width * (ground[-1] - ground[0]) + plan["doors"][0][-1] + 0.29
-    span = min(span, 2.04)
-    rise = floors[0]
-    depth = 1.22
-    box(center, rise - 0.084, depth / 2, span, 0.16, depth, stone)
-    if len(ground) > 1:
-        box(center, rise - 0.115, depth / 2, plan["deck"][1], 0.224, depth, stone)
-    steps = round(rise / 0.17)
-    for i in range(steps):
-        y = rise * (1 - i / steps)
-        z = depth + 0.27 * i
-        box(
-            center,
-            y - 0.076,
-            z,
-            span,
-            0.15,
-            0.285,
-            stone if style != "wood" else "#83674d",
-        )
-        for sign in (-1, 1):
-            x = center + sign * (span / 2 - 0.027)
-            box(x, y + 0.42, z, 0.035, 1.16, 0.035, iron)
-            box(x, y + 0.92, z, 0.053, 0.065, 0.28, iron)
-    for sign in (-1, 1):
-        rail(center + sign * (span / 2 - 0.027), rise, depth / 2, depth, False)
+    porch = ground_platform(width, plan, box, rail, plan["porch"].get("iron", iron))
+    center = porch["entry"]
+    rise = porch["height"]
     flight = None
     if side:
         mid, size, d = plan["deck"]
@@ -289,6 +375,7 @@ def build(width, plan):
         "boxes": boxes,
         "panels": panels,
         "flight": flight,
+        "porch": porch,
         "iron": iron,
         "door": door,
     }

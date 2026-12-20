@@ -1,27 +1,18 @@
 # Photo and render review
 
-Run `neighbourhood/visual_review.sh` on the mini. It defaults to the surveyed stretch of avenue De Chateaubriand. The first argument can also be another street from the four-street study, such as `"rue Saint-Denis"`. The offline comparison goes to `~/Downloads/Montreal3D-Facade-Review.html`. It contains photo crops and stays private. The production viewer reads none of these files.
+Codex handles all architectural judgments directly. Keep the photos and comparison files private. The scripts prepare matched views, build the geometry and calculate image differences. They do not run a local vision reviewer.
 
-## What runs
+## Reviewing a façade
 
-1. Freeze the building list, earlier models, existing proposals and camera assignments in `runs/assemblies/visual`. The pilot deliberately includes previously reviewed buildings. The script stops if the frozen inputs change. The original paired-door estimates make it possible to replay a known failure.
-2. Render the actual Three.js study geometry through an off-axis camera with the municipal camera position and wall bounds. The matching photos are rectified. A pair can still drift if the estimated camera position or wall depth is wrong.
-3. Give local Qwen3-VL 4B one photo and one render. The model receives neither the address nor the previous diagnoses. It reports opening counts, paired door heights, stair side, awnings, balconies and door brightness. A truncated response retries with structured fields only. The comparison displays the fields rather than trusting the free text.
-4. Compare projected openings with cached SegFormer predictions on two fit views. Check adjacent door heights directly on the final panel geometry. Only propose the existing alternative layout when a discrepancy warrants it. Test four canopy depths if the model sees a missing canopy on a shared landing. Compare wall and upper-door colours and try up to two bounded material adjustments each. The door material is shared across the façade.
-5. Render again after each proposal. Keep a change only if it improves the relevant measure on both fitting views and another camera. Layout checks use opening overlap and, for unequal doors, horizontal image edges at the proposed door heads. Canopy checks compare horizontal gradients. Material checks compare colour samples on visible regions.
-6. Measure the chosen result on a reserved camera. All selected camera groups are disjoint by panorama ID. Adjacent buildings can share cameras within a group. For each edited pilot building the local vision model also compares the two versions with the reserved photo in both orders. Only agreement counts as a preference.
+Run `sh neighbourhood/visual_review.sh --pilot` on the mini to prepare the ten addresses. For a street, pass its name in quotes, such as `"avenue De Chateaubriand"`. Street batches exclude addresses already in the pilot. In `runs/assemblies/visual/<group>/<number>/direct`, each pair shows the municipal photograph on the left and the original Three.js model on the right. The ground sheet stacks the lowest 3.6 metres from the available angles. The fourth camera stays out of these sheets.
 
-## What to trust
+Inspect each floor separately. Check the ground-floor slab under the windows, follow the front railing to each stair post and distinguish it from garden fencing. Record the porch edges and stair centre as fractions of façade width in `block_layouts.json`. Stair opening and platform depth use metres. Mark hidden ends as estimates in the note. The builder checks that the platform reaches every ground door and that the steps meet the platform without a railing across them.
 
-Colour error is the mean absolute difference in 8-bit RGB values across the visible crop at 128 × 128. Lower is closer, even when the only improvement is brightness. Opening overlap is the intersection over union of model rectangles and the neural opening mask. It does not distinguish windows from doors. The reserved photos were withheld from edit decisions in this run. Some were used in earlier experiments. The pilot measures performance on familiar mistakes and cannot establish accuracy on an unseen street.
+Run `sh neighbourhood/visual_review.sh` to rebuild the ten reviewed façades and test both files in Downloads. Keep `Montreal3D-Inspection.html` and `Montreal3D-Inspection-Orbit.html` together. The first review uses the frozen Codex solids in `runs/assemblies/visual/porches/layout*.json`. Keep these with the pilot inputs. Porch review renders the current layouts. Switch to **Ground floor** to compare close-ups, then inspect the second angle and orbit the model. Crops can drift when camera locations or wall depths are uncertain.
 
-The vision model can miscount or describe details which are absent. The check at 7353–7357 illustrates this. The model saw a light door and a missing awning but counted two windows on the left in both images and called both pairs equal. Wall evidence and the geometry check caught the two missed discrepancies. The accepted layout came from the existing [paired-door](block_assembly.md#paired-doors) and [window](block_assembly.md#duplicate-windows) fits. The 80 cm canopy is an estimate. The lower window count, door height, colour and canopy still need independent physical confirmation.
+## Historical benchmark
 
-Stair and balcony discrepancies are review flags. This pass does not rebuild stair trajectories, repair hidden ironwork or reconstruct decorative masonry. The unresolved upper stair at 7391–7395 and the partly hidden openings at 7466–7470 are useful next checks.
-
-## Replaying the study
-
-The script uses the existing frozen entrance survey, local model weights in `runs/row/vision/models`, the existing Python environment, llama-server, the global Playwright package and a test Chromium executable. It binds the model to loopback using a temporary key. The logs and predictions stay under `runs/assemblies/visual`. Each building has an anonymous review and a proposed scene. The batch report lists accepted changes, rejected trials and reserved-view scores. Pilot judgments are stored separately. The street run omits pilot addresses already covered. The street tab combines the two sets.
+The following results describe the retired local reviewer. Its model files were removed on 20 December 2026. The comparison below remains a record of the experiment.
 
 ## Results on 20 December 2026
 
@@ -40,7 +31,7 @@ In the order-swapped test the model picked the first position 14 times out of 16
 
 ## Ten-building comparison with Codex
 
-Run `sh neighbourhood/visual_review.sh --inspection` after the pilot on the mini. It reuses the private photos, original models and Qwen predictions, regenerates the proposed geometry, fits brick colours, and checks all ten addresses in Chromium. Keep both Montréal 3D Inspection HTML files together in Downloads. They include adapted municipal images. The public viewer does not load them.
+The first comparison used saved local predictions and a second reading by Codex. Production uses neither study viewer.
 
 The initial readings in `block_inspection.json` follow the field order in `block_visual.FIELDS`. The cross-view column uses a question mark for missing evidence. Only windows to the left of the first upper doors and the number of those doors are scored. The mesh key counts opening centres between 4 and 7 metres above grade on these buildings. One wide opening can have two leaves. A correct discrepancy requires exact counts in both images. The photo key is the same reviewer's interpretation of other views. The reviewer had earlier context on some cases. This is an exploratory comparison.
 
