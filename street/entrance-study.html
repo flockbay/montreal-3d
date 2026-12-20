@@ -535,7 +535,7 @@
         );
       }
       let index = rails ? 0 : 1,
-        mode = data[0].planes ? 1 : 2,
+        mode = data[0].planes && !data[0].planes.pilot ? 1 : 2,
         model,
         zoom = 1,
         angle = data[0].planes ? -0.55 : -0.29,
@@ -610,6 +610,7 @@
         if (data[index].planes) {
           const info = data[index].planes;
           const buttons = document.querySelectorAll("#switch button");
+          if (info.shape) buttons[0].textContent = "Depth";
           buttons[1].hidden = !info.checked;
           buttons[2].hidden = !info.trial;
           buttons[1].textContent = "Checked";
@@ -622,7 +623,7 @@
         $("#address").textContent = name;
         if (access) $("#jump").value = String(index);
         $("#count").textContent =
-          (house.planes ? "Façade depth · " : "Entrance study   ·   ") +
+          (house.planes?.shape ? "Joint fit · " : house.planes ? "Façade depth · " : "Entrance study   ·   ") +
           (index + 1) +
           " / " +
           data.length;
@@ -639,7 +640,7 @@
           if (house.planes) {
             $("#note").textContent = house.planes.notes[mode];
             $("#label").textContent = [
-              "Previous model",
+              house.planes.shape ? "Depth only" : "Previous model",
               "Photo check passed",
               "Includes unconfirmed estimates",
             ][mode];
@@ -1053,7 +1054,7 @@
       function go(d) {
         angleIndex = 0;
         index = (index + d + data.length) % data.length;
-        if (data[index].planes) mode = data[index].planes.checked ? 1 : 2;
+        if (data[index].planes) mode = data[index].planes.checked && !data[index].planes.pilot ? 1 : 2;
         build();
       }
       $("#prev").onclick = () => go(-1);

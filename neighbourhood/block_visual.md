@@ -62,6 +62,18 @@ Depth is measured from the municipal wall. Negative values sit inside the wall. 
 
 On 20 December 2026 the street pass covered 53 addresses and 414 parts. The gallery shows the 33 addresses with a proposed change. After visual review, 14 windows, eight doors and one balcony passed at 12 addresses. Another 62 parts remained provisional and 329 kept their existing depth. The 7400 window passed at 15 cm inside the wall. Neither the paired recess nor the balcony at 7465–7467 passed. At 7469–7471 the balcony projects 1.85 m in the checked model, but its footprint still falls short of the photographed span. The pass only estimates depth for existing geometry. It cannot supply a missing staircase or correct an opening count.
 
+## Fitting size, position and depth together
+
+After the depth study, run `sh neighbourhood/visual_review.sh --shape-pilot` for 7469–7471, then `sh neighbourhood/visual_review.sh --shape` for the street. The private HTML and CSV files in Downloads start with `Montreal3D-Shape`. Add `--reuse` to replay the last fit after reviewing candidates. Run `node street/planes-check.mjs --shape` in the inspection browser environment. Keep the comparison files and photo cache on the mini.
+
+**Depth** shows the checked model from the previous study. **Checked** adds changes that agree across two camera subsets and a separate check image, subject to a visual review. **Trial** also shows provisional changes. **Show lines** overlays the outlines of the parts under study. **Next photo** changes the viewing angle for those outlines. Drag the 3D model to see the wall reveals and balcony returns.
+
+The solver searches for jambs and horizontal frame edges at several depths. Each depth gets its own width, height and centre. Paired doors share dimensions and depth. Sills stay on their landings. A freestanding kit stair can move sideways with its door. That translation assumes the two remain centred. For balconies, the solver follows the slab across the photos, looks for vertical seams near both ends and estimates guard height. The renderer limits the guard to 0.85–1.15 m. Connected decks and flights keep their attachment points. The CSV reports centres from the left and bottom of the wall. Balcony height means guard height, and negative depth means an inset.
+
+On 20 December 2026 the scan covered 414 parts at 53 addresses. For 199 proposals, both the original and candidate outlines could be scored in a separate photo. On a 0–1 scale of directional edge strength, 154 gained more than 0.04, four lost more than 0.04 and 41 changed less. These counts precede visual review. Registration and some starting depths already used this camera. The scores describe alignment with image edges. They cannot establish accuracy in metres or distinguish a window from a planter.
+
+The gallery has 40 comparisons. Thirteen windows and two balconies at ten addresses passed. Another 109 parts remain provisional and 290 kept their previous geometry. Review exclusions in `block_shape_review.json` are tied to camera IDs and panel indices. Revisit them if the input layout changes. At 7469–7471, the balcony trial spans 5.32 m. Separate camera subsets put its right end at 5.65 and 5.95 m from the left edge of the wall. The model still contains extra upper windows. This fit cannot add, remove or reclassify openings.
+
 ## Historical benchmark
 
 The following results describe the retired local reviewer. Its model files were removed on 20 December 2026. The comparison below remains a record of the experiment.

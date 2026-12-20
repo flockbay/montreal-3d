@@ -3,6 +3,8 @@ import { pathToFileURL } from "node:url";
 import { homedir } from "node:os";
 import assert from "node:assert/strict";
 const { chromium } = createRequire(import.meta.url)("playwright");
+const shape = process.argv.includes("--shape");
+const study = shape ? "Shape" : "Planes";
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM,
   args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
@@ -12,7 +14,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(
-    pathToFileURL(homedir() + "/Downloads/Montreal3D-Planes.html").href,
+    pathToFileURL(homedir() + "/Downloads/Montreal3D-" + study + ".html").href,
   );
   assert.deepEqual(errors, []);
   const n = await page.locator("#jump option").count();
@@ -22,14 +24,21 @@ try {
     assert.match(await page.textContent("#angle"), /Reference/);
     const controls = page.locator("#switch button:visible");
     const modes = await controls.allTextContents();
-    assert.equal(modes[0], "Before");
+    assert.equal(modes[0], shape ? "Depth" : "Before");
     assert.ok(modes.includes("Checked") || modes.includes("Trial"));
-    if (i === 0) assert.deepEqual(modes, ["Before", "Checked"]);
-    if (i === 1) assert.deepEqual(modes, ["Before", "Trial"]);
+    if (shape && i === 0) {
+      assert.deepEqual(modes, ["Depth", "Checked", "Trial"]);
+      assert.match(await page.textContent("#address"), /7469/);
+      assert.match(await page.textContent("#note"), /Balcony 5.32 m wide/);
+    }
+    if (!shape && i === 0) assert.deepEqual(modes, ["Before", "Checked"]);
+    if (!shape && i === 1) assert.deepEqual(modes, ["Before", "Trial"]);
     await page.click("#overlay");
     const projections = new Set();
     for (const button of await controls.all()) {
       await button.click();
+      if (shape && i === 0 && (await button.textContent()) === "Checked")
+        assert.match(await page.textContent("#note"), /3 windows/);
       const points = await page
         .locator("#trace polyline")
         .evaluateAll((all) =>
