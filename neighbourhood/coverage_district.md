@@ -77,3 +77,18 @@ Run with the Python environment above. Both commands use metadata and the stored
 The blind test ignores the archive during selection. It chose 13 of Drolet’s 43 photos. All 57 model sections retained at least one ranked candidate, but only **36 of the 43** sections with a photo passing the [building visibility check](panorama.md) kept one. Six misses had just one passing view. The seventh was a corner on De Castelnau. At a test home the one passing view survived. This test measures photo selection on Drolet. It cannot tell us which door or window we can see elsewhere.
 
 Use the short list for a first look. Where crops fail the visibility check, try more candidate IDs from the same frontage. Keep that second round separate when reporting download costs. The greedy selection gives a reproducible budget, without a guarantee of minimum size.
+
+## If the goal is to check the model on a different visit
+
+The [four-street trial](block_trial.md) identified a smaller working budget of 80 reconstruction panoramas per 193 mapped fronts. That ratio is a starting point. We have yet to measure how well it works across Villeray.
+
+Run `"$python" -m neighbourhood.block_district` after creating the target lists for the four-street study and the [three additional streets](block_visits.py). This reads metadata only. Each JSON file lists the proposed panorama IDs per wall, split between reconstruction and checks. Existing check photographs remain excluded from reconstruction. The plan leaves the 316 study fronts out and covers the remaining 5,747 fronts that have a candidate. It also leaves out 3,365 fronts without one.
+
+| Selection | Fit views | Fronts with two or more fit views | Additional check views | Fronts with a check from another date and sequence |
+| --- | ---: | ---: | ---: | ---: |
+| Rank all eligible cameras, then check what remains | 2,382 | 4,831 | 513 | 1,805 |
+| Pick a date for each wall before ranking | 2,382 | 4,615 | 641 | 2,286 |
+
+The second plan preserves another 481 cross-date comparisons at the cost of 216 fronts losing a second fit angle on balance. At the mean JPEG size of the 170 study panoramas (2.40 MB), its 2,362 uncached fit views and 641 checks would require about 7.2 GB of transfers, excluding crops and masks. That figure is an estimate. No district-wide download ran.
+
+Prefer the second plan for evaluating a reconstruction method. Check the availability of independent views on the street before accepting the result. Multiple camera positions on a single visit can share the same heading error. Different visits can also disagree because of trees, construction or snow.
