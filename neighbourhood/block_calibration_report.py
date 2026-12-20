@@ -325,12 +325,18 @@ def run(pilot=False, reuse=False):
                 "Tread error before px",
                 "Camera only px",
                 "Camera and depth px",
+                "Successful omission fits",
+                "Foot minimum m",
+                "Foot maximum m",
             ]
         )
         for name, r in sorted(results.items()):
             wall = r["wall"] or {}
             before = r.get("previous") or {}
             after = r.get("proposal") or {}
+            toes = [
+                v["toe"] for v in after.get("omissions", []) if v["toe"] is not None
+            ]
             writer.writerow(
                 [
                     name,
@@ -346,6 +352,9 @@ def run(pilot=False, reuse=False):
                     after.get("toe"),
                     r.get("edgeGain"),
                     *(r.get("errors") or [None] * 3),
+                    len(toes) if after else None,
+                    min(toes, default=None),
+                    max(toes, default=None),
                 ]
             )
     print(len(results), "facades", len(houses), "comparisons")

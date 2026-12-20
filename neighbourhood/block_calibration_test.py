@@ -66,6 +66,8 @@ class Calibration(unittest.TestCase):
             views.append((v, image))
         prior = {**deck, "depth": 1.43, "toe": 2.82, "entry": 3.21}
         result = cal.refine(prior, views, width, 3.2)
+        self.assertEqual(len(result["omissions"]), 3)
+        self.assertTrue(all("toe" in entry for entry in result["omissions"]))
         self.assertAlmostEqual(result["entry"], 3.32, delta=0.075)
         self.assertAlmostEqual(result["depth"], 1.04, delta=0.14)
         self.assertAlmostEqual(result["toe"], 2.24, delta=0.13)

@@ -40,6 +40,18 @@ The trial screened 236 crops from 48 panoramas, including 140 additional views a
 
 Of seven previews, only 7490–7498 clearly agreed with the check photo. At 7400 and 7465–7467 the projected stairs landed too far left. Four check views were obstructed, blurred or clipped. The other 25 entrances retain their geometry. No candidate changes the public viewer. The next calibration test should estimate the wall and landing depth separately using fixed features in at least two well-separated views, then reproject onto another unused camera.
 
+## Joint camera alignment and stair depth
+
+After the occlusion pass, run `sh neighbourhood/visual_review.sh --calibration-pilot` for 7400 and 7465–7467. Run `sh neighbourhood/visual_review.sh --calibration` for the street. Keep the resulting `Montreal3D-Calibration` HTML and CSV files in Downloads private. Use `node street/calibration-check.mjs` in the inspection browser environment to test every comparison. The CSV includes addresses with no suitable staircase. The gallery includes trials that scored worse, so the reader can see why the previous model was kept.
+
+The fit solves horizontal and vertical image shifts per camera for each façade. It uses upper-wall features above 3.25 m, matches overlapping views and fixes the first camera as the reference. The municipal wall plane, scale, camera positions and rotations stay fixed. Adjacent addresses sometimes share a roof ID, so cached crops use the wall endpoints, height and camera ID. For the check camera, at least two links must agree. When a third link exists, the script leaves one out at a time and measures how closely the remaining links predict it.
+
+Select **Before** to see the previous geometry projected without the wall correction. **Camera** applies that correction to the same geometry. **Camera + depth** also fits the landing projection, lateral position and tread spacing. The search rewards repeated horizontal edges within the flight and penalizes edges continuing past its sides. The count and width come from previous reviews. LiDAR supplies the terrain profile. The omission columns repeat the stair search without each fitting image and its lip mark, keeping the wall solution and starting model fixed. The range describes sensitivity to that choice of photo.
+
+The check camera contributes upper-wall information only during registration. I marked visible stair endpoints in its lower image for the two pilots and recorded three blocked checks in `block_calibration.json`. These annotations affect reporting and review decisions only. Errors are mean distances from the projected endpoints to those marks on a 660-pixel-wide crop. The two pilot views were already familiar from the occlusion review. Use a fresh street for a blind test.
+
+On 20 December 2026, 51 of 53 façades linked two or more fitting cameras. Of those, 32 had a check camera with sufficient support and 26 allowed a redundant link check. The median wall discrepancy on those 26 went from 27.32 px to 0.95 px. Seventeen straight flights had a starting model. Eight had sufficient evidence for a comparison and two remained candidates after visual review. The model at 7400 still falls short of the right edge of the steps and its fitted tread spacing reaches the lower search bound. No geometry from this trial is published.
+
 ## Historical benchmark
 
 The following results describe the retired local reviewer. Its model files were removed on 20 December 2026. The comparison below remains a record of the experiment.

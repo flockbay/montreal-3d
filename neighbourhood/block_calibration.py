@@ -316,6 +316,24 @@ def score(bank, deck, width, x, z, tread):
 
 
 def refine(deck, views, width, setback):
+    """Leave out each image and its lip mark, holding the upper-wall solution fixed."""
+    result = fit_flight(deck, views, width, setback)
+    if result is None:
+        return None
+    result["omissions"] = []
+    for i, (camera, _) in enumerate(views):
+        other = fit_flight(deck, views[:i] + views[i + 1 :], width, setback)
+        result["omissions"].append(
+            {
+                "without": camera.get("id", i),
+                "toe": other and other["toe"],
+                "depth": other and other["depth"],
+            }
+        )
+    return result
+
+
+def fit_flight(deck, views, width, setback):
     if len(views) < 2:
         return None
     if np.ptp([(v["pose"][0] - deck["entry"]) / v["pose"][2] for v, _ in views]) < 0.16:
