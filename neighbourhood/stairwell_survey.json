@@ -1,0 +1,198 @@
+{
+  "survey": {
+    "origin": "7416–7420 avenue De Chateaubriand",
+    "grade": [
+      -0.0093,
+      60.0156
+    ],
+    "ridge": 13.79,
+    "wings": [
+      {
+        "start": -0.04,
+        "end": 5.18,
+        "front": 1.16,
+        "height": 10.62,
+        "n": 70,
+        "upperEaveFront": -0.13
+      },
+      {
+        "start": 7.43,
+        "end": 11.15,
+        "front": 1.24,
+        "height": 10.78,
+        "n": 23,
+        "upperEaveFront": 0.71
+      },
+      {
+        "start": 14.9,
+        "end": 18.5,
+        "front": 1.3,
+        "height": 10.82,
+        "n": 21,
+        "upperEaveFront": 0.73
+      },
+      {
+        "start": 20.93,
+        "end": 26.19,
+        "front": 1.34,
+        "height": 10.76,
+        "n": 68,
+        "upperEaveFront": 0.1
+      }
+    ],
+    "flights": [
+      {
+        "start": 4.13,
+        "end": 7.12,
+        "front": 2.99,
+        "height": 3.04,
+        "n": 28
+      },
+      {
+        "start": 11.52,
+        "end": 14.53,
+        "front": 2.95,
+        "height": 3.01,
+        "n": 31
+      },
+      {
+        "start": 19.11,
+        "end": 22.13,
+        "front": 2.75,
+        "height": 3.19,
+        "n": 36
+      }
+    ],
+    "decks": [
+      {
+        "start": 5.73,
+        "end": 7.43,
+        "front": 1.5,
+        "height": 7.55,
+        "n": 29
+      },
+      {
+        "start": 19.2,
+        "end": 20.58,
+        "front": 1.46,
+        "height": 7.75,
+        "n": 18
+      }
+    ],
+    "landing": [
+      {
+        "start": 12.76,
+        "end": 14.82,
+        "front": 1.46,
+        "height": 4.72,
+        "n": 23
+      }
+    ]
+  },
+  "shortlist": {
+    "checked": 6621,
+    "screenedRoofs": 651,
+    "candidates": [
+      {
+        "roof": 234,
+        "address": "7415 boulevard Saint-Laurent",
+        "status": "unverified",
+        "profileMAE": 0.977,
+        "offset": [
+          0.0,
+          0.5
+        ]
+      },
+      {
+        "roof": 422,
+        "address": "7800 rue Garnier",
+        "status": "unverified",
+        "profileMAE": 1.126,
+        "offset": [
+          2.0,
+          0.5
+        ]
+      },
+      {
+        "roof": 25,
+        "address": "7337–7353 rue Saint-Denis",
+        "status": "unverified",
+        "profileMAE": 1.14,
+        "offset": [
+          0.0,
+          0.5
+        ]
+      },
+      {
+        "roof": 481,
+        "address": "7331 rue Saint-André",
+        "status": "unverified",
+        "profileMAE": 1.157,
+        "offset": [
+          1.0,
+          0.5
+        ]
+      },
+      {
+        "roof": 710,
+        "address": "1855–1857 rue Villeray",
+        "status": "unverified",
+        "profileMAE": 1.191,
+        "offset": [
+          2.0,
+          0.5
+        ]
+      },
+      {
+        "roof": 159,
+        "address": "7213–7217 rue Marconi",
+        "status": "unverified",
+        "profileMAE": 1.238,
+        "offset": [
+          -2.0,
+          0.5
+        ]
+      },
+      {
+        "roof": 194,
+        "address": "7255 rue Lajeunesse",
+        "status": "unverified",
+        "profileMAE": 1.244,
+        "offset": [
+          -1.0,
+          0.5
+        ]
+      },
+      {
+        "roof": 461,
+        "address": "7660 avenue Christophe-Colomb",
+        "status": "unverified",
+        "profileMAE": 1.257,
+        "offset": [
+          1.0,
+          0.5
+        ]
+      },
+      {
+        "roof": 1026,
+        "address": "651–653 rue Villeray",
+        "status": "unverified",
+        "profileMAE": 1.282,
+        "offset": [
+          -2.0,
+          0.5
+        ]
+      },
+      {
+        "roof": 81,
+        "address": "8013–8017 rue Saint-Hubert",
+        "status": "unverified",
+        "profileMAE": 1.287,
+        "offset": [
+          1.0,
+          0.5
+        ]
+      }
+    ]
+  }
+}

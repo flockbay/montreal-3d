@@ -1,0 +1,52 @@
+{
+  "7415 boulevard Saint-Laurent": {
+    "status": "different",
+    "photos": ["949635510543028"],
+    "observation": "A folded canopy shelters the glazed entrance. The stairs are inside."
+  },
+  "7800 rue Garnier": {
+    "status": "unseen",
+    "photos": [],
+    "observation": "No frontal view in the local coverage plan."
+  },
+  "7337–7353 rue Saint-Denis": {
+    "status": "different",
+    "photos": ["1822208531935111"],
+    "observation": "Two stacks of balconies project from a flat shop façade."
+  },
+  "7331 rue Saint-André": {
+    "status": "unseen",
+    "photos": [],
+    "observation": "No frontal view in the local coverage plan."
+  },
+  "1855–1857 rue Villeray": {
+    "status": "different",
+    "photos": ["1588845191706500"],
+    "observation": "A short awning sits below a glazed stairwell."
+  },
+  "7213–7217 rue Marconi": {
+    "status": "partial",
+    "photos": ["1063834888544181", "898262692264848"],
+    "observation": "The low entrance recess takes a short straight flight. The upper wall steps back between projecting wings."
+  },
+  "7255 rue Lajeunesse": {
+    "status": "uncertain",
+    "photos": ["431750396250506"],
+    "observation": "The image is blurred. Stacked balconies are visible. The tree obscures the lower wall."
+  },
+  "7660 avenue Christophe-Colomb": {
+    "status": "different",
+    "photos": ["915613280026121"],
+    "observation": "Projecting balconies and a side entrance. No exterior stair in the visible gap."
+  },
+  "651–653 rue Villeray": {
+    "status": "partial",
+    "photos": ["1108960260811960", "549606384146196"],
+    "observation": "The right bay cuts back for two levels under a continuous upper storey. The balcony has a solid angled edge. The stair route is hidden."
+  },
+  "8013–8017 rue Saint-Hubert": {
+    "status": "different",
+    "photos": ["2922878161202722"],
+    "observation": "Small balconies project from a flat stone wall above the entrance."
+  }
+}
