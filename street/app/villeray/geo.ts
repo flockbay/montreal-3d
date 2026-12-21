@@ -1,5 +1,6 @@
 import type { Shop } from "./shops";
 import type { Pole, Route } from "./curb";
+import type { Drawing } from "./facades";
 export type Point = [number, number];
 export type Face = {
   projected?: boolean;
@@ -282,4 +283,74 @@ export function along(p: Point, q: Point, a: Point, b: Point) {
     const off = ((u - p[0]) * z - (v - p[1]) * x) / length;
     return Math.abs(off) < 0.03 && t > -0.03 && t < length + 0.03;
   });
+}
+
+type Hole = [left: number, right: number, bottom: number, top: number];
+
+// Openings that the recesses of the drawn fronts leave in the shell wall from a to b.
+export function shellHoles(
+  a: Point,
+  b: Point,
+  drawings: Iterable<Pick<Drawing, "a" | "b" | "survey" | "insets">>,
+  height: (x: number, z: number) => number,
+): Hole[] {
+  const holes: Hole[] = [];
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  for (const d of drawings) {
+    if (!d.insets?.length) continue;
+    const [p, q] = d.survey ?? [d.a, d.b];
+    if (!along(a, b, p, q) && !along(p, q, a, b)) continue;
+    const x = (d.a[0] + d.b[0]) / 2,
+      z = (d.a[1] + d.b[1]) / 2;
+    const width = Math.hypot(d.a[0] - d.b[0], d.a[1] - d.b[1]);
+    const ground = height(x, z);
+    for (const [l, r, bottom, top] of d.insets) {
+      const [u, v] = [l, r]
+        .map((s) => {
+          const px = x + ((d.a[0] - d.b[0]) / width) * s,
+            pz = z + ((d.a[1] - d.b[1]) / width) * s;
+          return (
+            ((px - a[0]) * (b[0] - a[0]) + (pz - a[1]) * (b[1] - a[1])) / length
+          );
+        })
+        .sort((m, n) => m - n);
+      if (v > 0 && u < length)
+        holes.push([
+          Math.max(0, u),
+          Math.min(length, v),
+          ground + bottom,
+          ground + top,
+        ]);
+    }
+  }
+  return holes;
+}
+
+// The solid parts of a wall that slopes from top y1 to y2, as [from, to, bottom, top, top].
+export function around(
+  length: number,
+  y0: number,
+  y1: number,
+  y2: number,
+  holes: Hole[],
+) {
+  const edges = [0, length, ...holes.flatMap((h) => [h[0], h[1]])].sort(
+    (a, b) => a - b,
+  );
+  const level = (u: number) => y1 + ((y2 - y1) * u) / length;
+  const parts: [number, number, number, number, number][] = [];
+  for (let i = 1; i < edges.length; i++) {
+    const u = edges[i - 1],
+      v = edges[i];
+    if (v - u < 1e-6) continue;
+    let from = y0;
+    for (const [, , bottom, top] of holes
+      .filter((h) => h[0] < v - 1e-6 && h[1] > u + 1e-6)
+      .sort((a, b) => a[2] - b[2])) {
+      if (bottom > from) parts.push([u, v, from, bottom, bottom]);
+      from = Math.max(from, top);
+    }
+    parts.push([u, v, from, level(u), level(v)]);
+  }
+  return parts;
 }

@@ -24,6 +24,8 @@ export type Drawing = {
   iron: string;
   // Left, right, bottom, top, then colour, front and back where a section differs.
   wall: [number, number, number, number, string?, number?, number?][];
+  // Left, right, bottom, top and depth of each recess behind the front wall.
+  insets?: [number, number, number, number, number][];
   boxes: [number, number, number, number, number, number, string, number?][];
   rods: [XYZ, XYZ, number, string][];
   flight: [XYZ, XYZ][];

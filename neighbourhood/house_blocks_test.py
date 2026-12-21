@@ -77,6 +77,36 @@ class HouseBlocksTest(unittest.TestCase):
         for shape in hb.MOTIFS:
             built(motifs=[dict(x=700, y=300, size=40, shape=shape, color="#eeddcc")])
 
+    def test_recess_opens_the_wall_and_sets_its_door_back(self):
+        recess = dict(left=250, right=650, top=350, bottom=610, depth=150, color="#ccbbaa", ceiling="#eeeeee", guard=True, piers=[])
+        door = ["glazed", 300, 400, 390, 610]
+        d = built(openings=[door], insets=[recess])
+        front = [w for w in d["wall"] if len(w) < 6 or w[5] == 0]
+        self.assertAlmostEqual(area(front), 8 * 8 - 4 * 2.6)
+        rear = [w for w in d["wall"] if len(w) > 5 and w[5] == -1.5]
+        self.assertAlmostEqual(area(rear), 4 * 2.6 - 0.9 * 2.1)
+        self.assertEqual({w[4] for w in rear}, {"#ccbbaa"})
+        leaf = [b for b in d["boxes"] if abs(b[0] + 2.55) < 0.1 and b[1] > 2.6 and b[1] < 4.5 and b[4] > 0.5]
+        self.assertTrue(leaf and all(b[2] < -1.3 for b in leaf), leaf)
+        sides = [b for b in d["boxes"] if b[6] == hb.shade("#ccbbaa", 0.94)]
+        self.assertEqual(len(sides), 2)
+        for side in sides:
+            self.assertLess(side[2] - side[5] / 2, -1.5)
+        self.assertEqual(d["insets"], [[-3.5, 0.5, 2.5, 5.1, 1.5]])
+        rails = [r for r in d["rods"] if r[0][0] != r[1][0]]
+        self.assertTrue(rails and all(abs(r[0][2]) < 0.1 for r in rails))
+
+    def test_piers_stand_in_the_front_of_a_recess(self):
+        recess = dict(left=250, right=650, top=350, bottom=610, depth=150, color="#ccbbaa", ceiling="#eeeeee", guard=False, piers=[dict(x=450, width=40)])
+        d = built(openings=[], insets=[recess])
+        front = [w for w in d["wall"] if len(w) < 6 or w[5] == 0]
+        self.assertAlmostEqual(area(front), 8 * 8 - 4 * 2.6 + 0.4 * 2.6)
+
+    def test_course_stops_at_a_recess(self):
+        recess = dict(left=250, right=650, top=350, bottom=610, depth=150, color="#ccbbaa", ceiling="#eeeeee", guard=False, piers=[])
+        d = built(openings=[], insets=[recess], bands=[dict(left=200, right=1000, top=480, bottom=500, color="#fff0dd")])
+        self.assertAlmostEqual(sum(b[3] for b in d["boxes"] if b[6] == "#fff0dd"), 4)
+
     def test_plans_without_new_parts_keep_their_wall_format(self):
         self.assertTrue(all(len(w) == 4 for w in built()["wall"]))
         self.assertEqual(len(list(cells(PLAN))), len(built()["wall"]))

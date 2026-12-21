@@ -289,12 +289,15 @@ def run(root, out, workers=8, only=None):
 
 
 def merged(out):
-    """The measured readings with their blocks."""
+    """The measured readings with their blocks and the parts set into the building."""
     readings = json.loads((out / "readings.json").read_bytes())
     for key, reading in readings.items():
         path = out / "trim" / f"{key}.json"
         if path.exists():
             reading["trim"] = json.loads(path.read_bytes())["trim"]
+        path = out / "insets" / f"{key}.json"
+        if path.exists():
+            reading["insets"] = json.loads(path.read_bytes())["insets"]
     return readings
 
 

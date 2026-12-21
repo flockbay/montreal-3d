@@ -27,6 +27,53 @@ def bay_at(plan, x):
     return next((b for b in plan.get("bays", []) if b["left"] <= x <= b["right"]), None)
 
 
+def inset_at(plan, x, y):
+    """The recess in the wall that holds a mark, if any."""
+    return next(
+        (n for n in plan.get("insets", []) if n["left"] <= x <= n["right"] and n["top"] <= y <= n["bottom"]),
+        None,
+    )
+
+
+def face(plan, x, y):
+    """How far the wall behind a mark stands in front of the main wall, in centimetres."""
+    bay, inset = bay_at(plan, x), inset_at(plan, x, y)
+    return (bay["projection"] if bay else 0) - (inset["depth"] if inset else 0)
+
+
+def holes(plan):
+    """What interrupts the front plane: its own openings, and each recess as one opening."""
+    own = [o for o in plan["openings"] if not inset_at(plan, (o[1] + o[3]) / 2, (o[2] + o[4]) / 2)]
+    return own + [["inset", n["left"], n["top"], n["right"], n["bottom"]] for n in plan.get("insets", [])]
+
+
+def openings_in_metres(plan):
+    """Every recess as [left, right, bottom, top, depth]."""
+    return [
+        [(n["left"] - 200) / 100, (n["right"] - 200) / 100, (860 - n["bottom"]) / 100, (860 - n["top"]) / 100, n["depth"] / 100]
+        for n in plan["insets"]
+    ]
+
+
+def recesses(plan, box, rail):
+    """Line every recess with a back wall, sides, a ceiling and a floor, and close its front."""
+    for n in plan.get("insets", []):
+        l, r, t, b, deep = (n[k] for k in ("left", "right", "top", "bottom", "depth"))
+        if r <= l or b <= t or deep < 30:
+            raise ValueError("Invalid recess")
+        out = face(plan, (l + r) / 2, t - 1)
+        start = -WALL * 100
+        middle, run = out + (start - deep) / 2, deep + start + 12
+        # The lining sits outside the opening, so it never shows from the front.
+        for x in (l - 4, r + 4):
+            box(x, (t + b) / 2, middle, 8, b - t + 16, max(8, run), shade(n["color"], 0.94))
+        box((l + r) / 2, t - 4, middle, r - l, 8, max(8, run), n["ceiling"])
+        box((l + r) / 2, b + 4, out - deep / 2 - 1, r - l, 8, deep, shade(n["ceiling"], 0.78))
+        if n["guard"]:
+            color = plan.get("guard", plan["iron"])
+            rail((l, b, out - 6), (r, b, out - 6), plan.get("railHeight", 95), color, guard=plan.get("guardStyle"))
+
+
 def segments(plan):
     """Split the front into the main wall and its projecting sections, left to right."""
     l, t, r, _ = plan["wall"]
@@ -93,7 +140,7 @@ def wall(plan, cells):
     for a, b, top, bay in segments(plan):
         part = {
             "wall": [a, top, b, plan["wall"][3]],
-            "openings": [o for o in plan["openings"] if a <= (o[1] + o[3]) / 2 < b],
+            "openings": [o for o in holes(plan) if a <= (o[1] + o[3]) / 2 < b],
         }
         for x0, x1, y0, y1 in cells(part):
             rect = (x0 * 100 + 200, 860 - y1 * 100, x1 * 100 + 200, 860 - y0 * 100)
@@ -103,6 +150,17 @@ def wall(plan, cells):
         if bay and top < plan["wall"][1]:
             # The section stands above the roof, so close it behind.
             yield metres((a, top, b, plan["wall"][1]), bay["color"], -0.02, -RISEN)
+    for n in plan.get("insets", []):
+        l, r, t, b = (n[k] for k in ("left", "right", "top", "bottom"))
+        out = face(plan, (l + r) / 2, t - 1) / 100
+        inner = [o for o in plan["openings"] if inset_at(plan, (o[1] + o[3]) / 2, (o[2] + o[4]) / 2) is n]
+        for x0, x1, y0, y1 in cells({"wall": [l, t, r, b], "openings": inner}):
+            rect = (x0 * 100 + 200, 860 - y1 * 100, x1 * 100 + 200, 860 - y0 * 100)
+            yield metres(rect, n["color"], out - n["depth"] / 100, out - n["depth"] / 100 - 0.12)
+        for pier in n["piers"]:
+            a, c = max(l, pier["x"] - pier["width"] / 2), min(r, pier["x"] + pier["width"] / 2)
+            if c - a >= 8:
+                yield metres((a, t, c, b), None, out)
     for rect, front, _ in outline(plan):
         yield metres(rect, None, front / 100)
 
@@ -113,12 +171,12 @@ def clear(plan, left, right, top, bottom, cells):
     left, right, bottom = max(l, left), min(r, right), min(g, bottom)
     if right - left < 1 or bottom - top < 1:
         return
-    holes = [
+    gaps = [
         [o[0], max(left, o[1]), max(top, o[2]), min(right, o[3]), min(bottom, o[4])]
-        for o in plan["openings"]
+        for o in holes(plan)
         if o[1] < right and o[3] > left and o[2] < bottom and o[4] > top
     ]
-    for x0, x1, y0, y1 in cells({"wall": [left, top, right, bottom], "openings": holes}):
+    for x0, x1, y0, y1 in cells({"wall": [left, top, right, bottom], "openings": gaps}):
         yield x0 * 100 + 200, 860 - y1 * 100, x1 * 100 + 200, 860 - y0 * 100
 
 
@@ -127,7 +185,7 @@ def facings(plan, box, cells):
 
     def slab(rect, z, depth, color):
         x0, y0, x1, y1 = rect
-        lift = (bay_at(plan, (x0 + x1) / 2) or {"projection": 0})["projection"]
+        lift = face(plan, (x0 + x1) / 2, (y0 + y1) / 2)
         box((x0 + x1) / 2, (y0 + y1) / 2, z + lift, x1 - x0, y1 - y0, depth, color)
 
     for zone in plan.get("zones", []):
@@ -177,7 +235,7 @@ def heads(plan, box):
         if kind in ("garage", "shop") or b > plan.get("lintelFloor", 860) or b - t < 80:
             continue
         x, w = (l + r) / 2, r - l
-        lift = (bay_at(plan, x) or {"projection": 0})["projection"]
+        lift = face(plan, x, (t + b) / 2)
 
         def stone(u, y, width, height, depth=9):
             box(u, y, 2 + lift, width, height, depth, color)
@@ -255,7 +313,7 @@ def surrounds(plan, box):
     for s in plan.get("surrounds", []):
         l, t, r, b = s["box"]
         w = s["width"]
-        lift = (bay_at(plan, (l + r) / 2) or {"projection": 0})["projection"]
+        lift = face(plan, (l + r) / 2, (t + b) / 2)
         for u in (l - w / 2, r + w / 2):
             box(u, (t + b) / 2, 5 + lift, w, b - t, 14, s["color"])
         box((l + r) / 2, t - w / 2, 6 + lift, r - l + 2 * w, w, 16, s["color"])
@@ -268,7 +326,7 @@ def surrounds(plan, box):
 def storefront(plan, part, rect, box):
     """Display windows on a low sill, a door, a transom row and a sign band."""
     l, t, r, b = rect
-    lift = (bay_at(plan, (l + r) / 2) or {"projection": 0})["projection"]
+    lift = face(plan, (l + r) / 2, (t + b) / 2)
     frame, sill = part["frame"], min(b - 10, max(t + 60, part["sill"]))
     glass = "#59646a"
 
@@ -312,6 +370,7 @@ def storefront(plan, part, rect, box):
     piece(l, t, r, t + 5, -2, 8, frame)
     if part["sign"]:
         top, bottom, color = part["sign"]
+        lift = face(plan, (l + r) / 2, (top + bottom) / 2)
         piece(l - 8, top, r + 8, bottom, 7, 14, color)
         piece(l + (r - l) * 0.2, top + (bottom - top) * 0.32, r - (r - l) * 0.2, bottom - (bottom - top) * 0.32, 14.5, 1.5, shade(color, 2.4) if sum(int(color[i : i + 2], 16) for i in (1, 3, 5)) < 380 else shade(color, 0.35))
 
@@ -348,8 +407,9 @@ def guard(style, a, b, height, color, outward, box, rod, rail):
     return True
 
 
-def add(plan, box, rod, cells):
+def add(plan, box, rod, rail, lining, cells):
     """Draw every optional part the plan asks for."""
+    recesses(plan, lining, rail)
     facings(plan, box, cells)
     heads(plan, box)
     surrounds(plan, box)

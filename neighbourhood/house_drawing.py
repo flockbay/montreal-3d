@@ -4,9 +4,9 @@ from statistics import median
 
 import numpy as np
 
-from neighbourhood import house_trim
+from neighbourhood import house_inset, house_trim
 from neighbourhood.block_architect import cells
-from neighbourhood.house_blocks import bay_at, segments
+from neighbourhood.house_blocks import face, holes, segments
 from neighbourhood.house_views import ABOVE, BELOW, MARGIN
 
 KINDS = {
@@ -235,13 +235,13 @@ def dress(plan, finish, height):
         top = max(t + 60, height(edge))
         if top > bottom - 8:
             continue
-        holes = [
+        gaps = [
             [o[0], o[1], max(top, o[2]), o[3], min(bottom, o[4])]
-            for o in plan["openings"]
+            for o in holes(plan)
             if o[4] > top + 1 and o[2] < bottom - 1
         ]
         for start, end, _, bay in segments(plan):
-            own = [o for o in holes if start <= (o[1] + o[3]) / 2 < end]
+            own = [o for o in gaps if start <= (o[1] + o[3]) / 2 < end]
             lift = bay["projection"] if bay else 0
             for x0, x1, y0, y1 in cells({"wall": [start, top, end, bottom], "openings": own}):
                 w, h = (x1 - x0) * 100, (y1 - y0) * 100
@@ -253,14 +253,13 @@ def dress(plan, finish, height):
         drop = 45 if bottom is None else min(150, max(20, height(bottom) - t))
         plan["eaves"] = []
         for start, end, edge, _ in segments(plan):
-            own = [o[2] for o in plan["openings"] if start <= (o[1] + o[3]) / 2 < end]
+            own = [o[2] for o in holes(plan) if start <= (o[1] + o[3]) / 2 < end]
             fall = max(15, min(drop, min(own, default=b) - edge - 5))
             plan["eaves"].append([start, end, edge, 35, fall, finish["roof_edge_color"]])
     if plan["lintel"]:
-        for kind, a, h, c, _ in plan["openings"]:
+        for kind, a, h, c, b in plan["openings"]:
             if kind in ("slider", "side"):
-                bay = bay_at(plan, (a + c) / 2)
-                lift = bay["projection"] if bay else 0
+                lift = face(plan, (a + c) / 2, (h + b) / 2)
                 details.append([(a + c) / 2, h - 15, c - a + 41, 29, 2 + lift, 10, plan["stone"]])
 
 
@@ -383,6 +382,19 @@ def draw(house, reading, level=None):
         if ground:
             plans[name].setdefault("patios", []).append(deck)
 
+    outside = [s for s in reading["upper_stairs"] if not house_inset.indoors(s, reading.get("insets", []))]
+    for name, plan in plans.items():
+        found = [
+            n for n in reading.get("insets", []) if owner(house, frame, frame.x((n["left"] + n["right"]) / 2)) == name
+        ]
+        stairs = [height(s["level"]) for s in outside[:1]]
+        house_inset.fit(plan, found, lambda px, n=name: local(n, frame.x(px)), height, eye_at(name), stairs, fitted)
+        if plan.get("insets"):
+            kept = [id(o) for o in plan["openings"]]
+            lost = [k for k, o in placed.items() if where[k] == name and id(o) not in kept]
+            dropped += lost
+            placed = {k: o for k, o in placed.items() if k not in lost}
+
     for s in reading["entrance_steps"]:
         o = placed.get(s["door"])
         if o is None or s["risers"] < 1 or o[4] > 852:
@@ -427,7 +439,7 @@ def draw(house, reading, level=None):
         )
         dress(plan, finish, height)
 
-    for s in reading["upper_stairs"][:1]:
+    for s in outside[:1]:
         level = height(s["level"])
         landings = [
             (abs(d[2] - level), name, d)

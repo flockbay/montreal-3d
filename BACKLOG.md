@@ -7,7 +7,9 @@ The goal is a walkable Montréal with as little repeat filming as possible. Vill
 - [x] [Read whole houses from large photos and measured boxes](LEARNINGS.md#house-reader).
 - [x] Lower driveways so that sunken garages keep their height, and show De Lorimier, Casgrain and Papineau from the house reader in the viewer.
 - [x] [Survey 158 random buildings for missing building blocks and add the most useful ones](LEARNINGS.md#missing-blocks).
-- [ ] Open the viewer's solid shell behind the wall so that balconies and entrances can sit inside the building.
+- [x] [Set balconies and entrances into the building](LEARNINGS.md#recesses), with a matching opening in the viewer's solid shell.
+- [ ] Draw the stairs and side doors inside a passage. Handle recesses on side streets and at cut corners.
+- [ ] Keep the viewer's generic shop front off a drawn building. It collides with 8125–8127 Saint-Laurent, which stays out of the release for that reason.
 - [ ] Add the remaining blocks: pitched roofs on small houses, bay windows with angled sides, stairs that turn on a landing, lattice under porches, fences and yard walls, corner buildings, turrets.
 - [ ] Repeat the block survey outside Villeray before reconstructing another borough.
 - [ ] Read the blocks on De Chateaubriand. Its hand-checked drawings predate them.

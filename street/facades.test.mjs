@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { along, atStreet, height, places, inside } from "./app/villeray/geo.ts";
+import { along, around, shellHoles, atStreet, height, places, inside } from "./app/villeray/geo.ts";
 import {
   bindDrawings,
   frontageFrame,
@@ -384,6 +384,21 @@ test("a recessed garage descends from both sidewalk corners without lowering the
     scene.getObjectByName("approaches").geometry.attributes.position.array,
     base.getObjectByName("approaches").geometry.attributes.position.array,
   );
+});
+
+test("a recess opens the solid wall behind its own part of the front", () => {
+  const d = {
+    a: [10, 0],
+    b: [0, 0],
+    insets: [[-3, 1, 3, 5.5, 1.5]],
+  };
+  // The shared shell wall runs the other way and past both ends of the front.
+  const holes = shellHoles([-5, 0], [15, 0], [d], () => 20);
+  assert.deepEqual(holes, [[7, 11, 23, 25.5]]);
+  const parts = around(20, 19, 28, 28, holes);
+  const area = parts.reduce((s, [u, v, b, l]) => s + (v - u) * (l - b), 0);
+  assert.ok(Math.abs(area - (20 * 9 - 4 * 2.5)) < 1e-9);
+  assert.deepEqual(shellHoles([-5, 3], [15, 3], [d], () => 20), []);
 });
 
 test("a section wall counts as covered only along the same rear wall", () => {

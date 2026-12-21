@@ -30,6 +30,8 @@ import {
   type Point,
   type Roof,
   along,
+  around,
+  shellHoles,
 } from "./geo";
 const brick = [
   "#976b55",
@@ -362,6 +364,32 @@ export function buildings(
     const color = new T.Color(
       b.use === "residential" ? brick[i % brick.length] : "#bfad98",
     );
+    const drawn = b.faces.flatMap((f) => drawings.get(f) ?? []);
+    // A recess in a drawn front needs the same opening in the solid building behind it.
+    const pierced = (
+      batch: Batch,
+      a: Point,
+      d: Point,
+      y0: number,
+      y1: number,
+      y2: number,
+      tint: T.Color,
+    ) => {
+      const holes = shellHoles(
+        a,
+        d,
+        drawn,
+        (x, z) => pavementHeight(data.heights, x, z) + sidewalkRise,
+      );
+      const length = Math.hypot(d[0] - a[0], d[1] - a[1]);
+      const at = (u: number): Point => [
+        a[0] + ((d[0] - a[0]) * u) / length,
+        a[1] + ((d[1] - a[1]) * u) / length,
+      ];
+      if (!holes.length) return batch.wall(a, d, y0, y1, y2, tint, i);
+      for (const [u, v, from, left, right] of around(length, y0, y1, y2, holes))
+        batch.wall(at(u), at(v), from, left, right, tint, i);
+    };
     const faces = facades(b);
     const windowed: [Point, Point][] = [];
     // Behind homes of unequal height the shared rear wall stops at the lowest roof.
@@ -392,7 +420,8 @@ export function buildings(
           );
           return;
         }
-        shell.wall(
+        pierced(
+          shell,
           a,
           d,
           Math.min(y, height(data.heights, ...a), height(data.heights, ...d)) -
@@ -400,7 +429,6 @@ export function buildings(
           y + roofY(b, a),
           y + roofY(b, d),
           color,
-          i,
         );
       });
     }
@@ -456,7 +484,7 @@ export function buildings(
                       height(data.heights, ...point),
                       height(data.heights, ...next),
                     ) - 0.55;
-                alt.upperWalls.wall(point, next, bottom, level, level, tint, i);
+                pierced(alt.upperWalls, point, next, bottom, level, level, tint);
               });
           };
           section(fit.upper, high, new T.Color(fit.brick));

@@ -37,7 +37,7 @@ def drawing(f, name, width, m):
             continue
         x = width / 2 - u
         # Compress deep shop recesses into the facing in front of the solid shell.
-        if i and z - depth / 2 < -0.15:
+        if i and z - depth / 2 < -0.15 and i not in m.get("deep", ()):
 
             def recess(v):
                 return v if v >= -0.15 else -0.15 - 0.04 * (1 - math.exp(v + 0.15))
@@ -68,6 +68,16 @@ def drawing(f, name, width, m):
         "rods": [[point(a), point(b), size, color] for a, b, size, color in m["rods"]],
         "boxes": boxes,
         **approach,
+        **(
+            {
+                "insets": [
+                    [round((l - middle) * scale, 4), round((r - middle) * scale, 4), round(b - grade, 4), round(t - grade, 4), d]
+                    for l, r, b, t, d in m["insets"]
+                ]
+            }
+            if m.get("insets")
+            else {}
+        ),
     }
 
 

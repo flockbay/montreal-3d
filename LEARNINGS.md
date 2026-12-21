@@ -4,6 +4,15 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="recesses"></a>
+## 2026-12-21 | Can balconies and entrances sit inside the building?
+
+**Method.** A drawing can now hold recesses, each with its own back wall, sides, ceiling, floor, piers and railing ([house_blocks.py](neighbourhood/house_blocks.py)). The viewer cuts the same opening in the solid municipal shell. A separate reading, [house_inset](neighbourhood/house_inset.md), compares the left and right views and reports a recess only where an inner wall shows. Windows and doors photographed at the back are moved and enlarged by the camera distance, so a door keeps its real size.
+
+**Result.** On the 61 homes of De Lorimier, Casgrain and Papineau it reported four recesses at three addresses. Three are drawn, at 7357–7359 and 7330–7332 Casgrain. The fourth, a corner shop entrance, was too narrow after making room for a window. We then ran six survey buildings chosen because a reviewer had noted a recess. It found the balconies at 7151–7157 Saint-Dominique, 7169–7171 Christophe-Colomb and 370–372 Crémazie Est, and the entrance at 8125–8127 Saint-Laurent. It reported none at 1615 Jarry Est and 2015 Bélanger, where the survey had noted a set-back entrance.
+
+**Limits.** These buildings were chosen for their recesses, so this does not measure how many a random street would miss. Recesses are drawn at most 2.5 m deep. A stair inside a passage is left out.
+
 <a id="missing-blocks"></a>
 ## 2026-12-21 | Which building blocks are missing?
 
@@ -16,7 +25,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 | Wall in more than one material | 47 | Yes, as flat zones |
 | Posts carrying a balcony roof | 41 | Yes |
 | Pillars on the parapet | 38 | Yes |
-| Recessed entrance | 31 | Shallow surround only |
+| Recessed entrance | 31 | [Yes](#recesses) |
 | Contrasting brick or stone course | 30 | Yes |
 | Canopy over a door | 30 | Yes |
 | Brick pattern | 29 | Diamonds, squares and crosses only |
@@ -28,7 +37,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 | Glass block | 13 | Yes |
 | Curved brick window head | 13 | Yes |
 | Pitched roof | 12 | No |
-| Recessed balcony | 10 | No |
+| Recessed balcony | 10 | [Yes](#recesses) |
 | Deep eaves | 9 | Yes |
 | Ribbon window | 7 | Yes |
 | Curved parapet | 6 | Yes |
@@ -38,8 +47,6 @@ A missing storefront, balcony roof or projecting section changed the look of a b
 **Method.** [house_blocks.py](neighbourhood/house_blocks.py) holds the pieces. A second reading, [house_trim](neighbourhood/house_trim.md), looks at the same photos and lists which pieces a measured house uses. It cannot change the door, window and stair counts of the first reading. It ran on the 61 houses of De Lorimier, Casgrain and Papineau.
 
 **What we learned.** The kit already had gables, awnings, canopies and quoins that the first reading never asked for. A piece only helps once the reader's instructions name it. On 14 random survey buildings the drawings with the new pieces looked closer to the photos than those without. That comparison was visual, by the author of the pieces, and has no held-out score.
-
-**Next.** Recessed balconies need an opening in the municipal shell, so they are a viewer change as well as a block.
 
 ## 2026-12-21 | What can the reviewed street teach us?
 

@@ -103,10 +103,13 @@ def construct(plan, width):
     l, t, r, g = plan["wall"]
     trim, stone, iron = (plan[k] for k in ("trim", "stone", "iron"))
     boxes, rods, panels, treads = [], [], [], []
+    deep = []
     shops = iter(plan.get("shops", []))
     front = 0
 
     def box(x, y, z, w, h, d, color):
+        if plan.get("insets") and z + front < -13 and house_blocks.inset_at(plan, x, y):
+            deep.append(len(boxes))
         boxes.append(
             [
                 width / 2 - (x - 200) / 100,
@@ -119,6 +122,11 @@ def construct(plan, width):
             ]
         )
         return boxes[-1]
+
+    def lining(*part):
+        """A piece behind the front wall that keeps its true depth."""
+        deep.append(len(boxes))
+        return box(*part)
 
     def point(p):
         return [(p[0] - 200) / 100, (860 - p[1]) / 100, p[2] / 100]
@@ -383,13 +391,13 @@ def construct(plan, width):
         if d > 550 and plan.get("mailboxes", True):
             box(c + 34 if a - 50 < l else a - 34, d - 131, 6, 30, 19, 12, "#443d37")
 
-    special = any(k in plan for k in ("bays", "roofline", "zones"))
+    special = any(k in plan for k in ("bays", "roofline", "zones", "insets"))
     wall = list(house_blocks.wall(plan, cells) if special else cells(plan))
     box((l + r) / 2, t - 3, -40, r - l + 5, 7, 96, plan.get("cap", "#b7b4a7"))
     # Cut the foundation facing around thresholds that meet the pavement.
     spans = []
     start = l
-    for a, b in sorted((a, b) for _, a, _, b, sill in plan["openings"] if sill > g - 36):
+    for a, b in sorted((a, b) for _, a, _, b, sill in house_blocks.holes(plan) if sill > g - 36):
         if start < a:
             spans.append((start, a))
         start = max(start, b)
@@ -474,13 +482,12 @@ def construct(plan, width):
             if end > start:
                 rail((start, g, depth), (end, g, depth), height, color)
     for o in plan["openings"]:
-        bay = house_blocks.bay_at(plan, (o[1] + o[3]) / 2)
-        front = bay["projection"] if bay else 0
+        front = house_blocks.face(plan, (o[1] + o[3]) / 2, (o[2] + o[4]) / 2)
         if o[0] == "shop":
             front = 0
         opening(*o)
         front = 0
-    house_blocks.add(plan, box, rod, cells)
+    house_blocks.add(plan, box, rod, rail, lining, cells)
     for x, y, w, h, z, d, color in plan.get("details", []):
         box(x, y, z, w, h, d, color)
     approaches = iter(plan.get("approaches", []))
@@ -749,4 +756,5 @@ def construct(plan, width):
         "drawn": True,
         "terrain": {"street": (860 - g) / 100},
         **({"roof": (860 - t) / 100} if special else {}),
+        **({"deep": deep, "insets": house_blocks.openings_in_metres(plan)} if plan.get("insets") else {}),
     }
