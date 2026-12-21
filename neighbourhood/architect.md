@@ -78,3 +78,26 @@ Identify the outline in a front view and check the projection from an oblique vi
 - A `decks` entry with style `roof` sets the left and right edges and eave y in centimetres, then the projection in metres and the style. The drawing's `roofProfile` sets rise, inset on each side and front setback in centimetres, plus colour and the number of horizontal courses. The courses approximate a tapered canopy.
 
 At 7358–7362 the upper gables span 216 and 212 cm, each with a 74 cm rise. The same part over the porch spans 316 cm and rises 58 cm. At 7437–7439 the entrance gable spans 288 cm and rises 247 cm. These are drawing estimates from photographs. Keep dimensions inferred from a single view provisional.
+
+## Connected stairwells at 7416–7440 De Chateaubriand
+
+The three entrances share four brick wings along 26.2 metres of street. Drawing each address separately duplicated the middle wings. The district outline combines nine address ranges, so its height estimate does not describe this group. [The municipal survey](stairwell_survey.json) gives parapet heights of 10.62–10.82 m. The higher roof reaches about 13.8 m. The aerial photo supports the roof shape but has a horizontal offset of roughly two metres. LiDAR cannot see the walls beneath the overhangs.
+
+[The assembly](stairwell.py) uses three sets of dimensions, two upper balconies and opposite stair directions. I marked five pairs of features in six working crops from five municipal panoramas. A fit to the horizontal shifts estimates the shared rear wall at 1.64 m behind the brick. The fit assumes the cameras are about 11.9 m from the front plane. Part selection, window layout and some dimensions still require interpretation. The underground entrances, glazing, straight approaches and tread counts remain estimates. The viewer models a façade and the visible roofline, with a shallow volume behind the walls.
+
+### Independent camera check
+
+Commit `13bb256` freezes the assembly and previous drawings before opening the three additional panoramas. [The check observations](stairwell_checks.json) contain camera translations based on the brick parapets and marks in half-size crops. I marked each upper door at the centre of the top edge and the two ends of the outer stair beam where visible. A pole at 7416 hid two points. The same reviewer drew and marked the views. These photographs show familiar buildings. The comparison tests the combined effect of shared placement and geometry.
+
+| Visible features | Points | Mean distance, individual | Mean distance, connected |
+|---|---:|---:|---:|
+| Upper door tops | 5 | 34.8 px | 14.7 px |
+| Outer flight ends | 5 | 45.3 px | 17.8 px |
+
+The crops measure 670 × 750 pixels. At 7434 the mirrored stair sits inside the brick return. At 7426 the ground stairs still appear too far forward. At 7416 the bottom of the winding stair misses the marked point by about 31 pixels. No adjustment to the model used these observations.
+
+Run `python -m neighbourhood.stairwell_report --test` in the block study environment with the original camera inventory and the three private panoramas under `runs/assemblies/architect/stairwell/images`. The self-contained comparison in Downloads includes the source crops. Keep it private. Use **Check** to see the reserved view, **Full frontage** to orbit the entire run, and **Parts catalogue** to compare the same component across addresses.
+
+### Finding related entrances
+
+[The district search](stairwell_survey.py) screened 6,621 other façades and retained 651 distinct roof candidates. [Photo checks](stairwell_survey_reviews.json) on eight of the first ten found two related recesses, five different forms and one uncertain case. Two lacked suitable views. At 7213–7217 Marconi and 651–653 Villeray the recess is worth testing independently of the winding stair. No exact match was established. Keep this shortlist out of automatic placement.

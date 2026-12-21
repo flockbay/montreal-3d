@@ -1,0 +1,20 @@
+{
+  "7416": {
+    "shift": [-112,32],
+    "doors": [null,[296,391]],
+    "beam": [null,[385,614]],
+    "visibility": "A utility pole covers the upper turn and left doorway. The lower end is in shadow."
+  },
+  "7426": {
+    "shift": [-110,29],
+    "doors": [[189,386],[273,386]],
+    "beam": [[168,467],[357,608]],
+    "visibility": "The left brick edge partly hides the left door. The railing crosses both doors."
+  },
+  "7434": {
+    "shift": [-40,-12],
+    "doors": [[271,373],[338,375]],
+    "beam": [[371,461],[186,594]],
+    "visibility": "Glare and the central post obscure parts of both doors. The right-hand turn is visible."
+  }
+}

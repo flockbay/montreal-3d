@@ -44,6 +44,51 @@ def previous(k):
     return m
 
 
+CHECKS = report.read(Path(__file__).with_name("stairwell_checks.json"))
+SHIFTS.update({s.TEST[k]: v["shift"] for k, v in CHECKS.items()})
+
+
+def compare(k, pose):
+    """Distances to visible marks on 670 by 750 reserved crops."""
+    idx = list(s.TEST).index(k)
+    old = previous(k)
+    current = s.build()
+    base = s.SOURCES[k]
+    x0 = {"7416": 0, "7426": 7.43, "7434": 18.50}[k]
+    plan = base["first"] | base["changes"]
+    doors = [
+        [x0 + ((a + c) / 2 - plan["wall"][0]) / 100, (860 - y) / 100, 0]
+        for _, a, y, c, _ in plan["openings"]
+        if 190 <= y <= 220
+    ]
+    if len(doors) != 2:
+        raise ValueError(k)
+
+    def outer(run):
+        return [sorted(run[j])[int((idx == 2) ^ (j == -1))] for j in [0, -1]]
+
+    def pixel(pt):
+        x, y, z = pt
+        u, v = arch.project(200 + x * 100, 860 - y * 100, z, pose, SHIFTS[s.TEST[k]])
+        return np.array([(u - 200 - CROPS[k] * 100) / 2, (v + 540) / 2])
+
+    def measure(tag, first, second):
+        return [
+            [round(float(np.linalg.norm(pixel(p) - mark)), 1) for p in [a, b]]
+            for a, b, mark in zip(first, second, CHECKS[k][tag], strict=True)
+            if mark is not None
+        ]
+
+    return {
+        "doors": measure("doors", doors, current["landmarks"][idx]),
+        "beam": measure(
+            "beam",
+            outer(old["flight"]),
+            outer(current["stairwellFlights"][idx]["flight"]),
+        ),
+    }
+
+
 def markup():
     return (report.ROOT / "street/stairwell-materials.js").read_text()
 
@@ -165,6 +210,24 @@ def gallery(test=False):
                 ],
             }
         )
+        if test:
+            result = compare(k, views[-1]["pose"])
+            print(k, result)
+            rows[-1]["review"] = [
+                ["Check photo", "Reserved camera", CHECKS[k]["visibility"]]
+            ]
+            for tag, title in [
+                ("doors", "Upper door tops"),
+                ("beam", "Outer stair ends"),
+            ]:
+                a, b = np.mean(result[tag], axis=0)
+                rows[-1]["review"].append(
+                    [
+                        title,
+                        f"{a:.1f} to {b:.1f} px",
+                        f"Mean distance to {len(result[tag])} visible {'mark' if len(result[tag]) == 1 else 'marks'} in the 670 × 750 check photo. Lower is closer.",
+                    ]
+                )
     target = (
         Path.home() / "Downloads/Montreal3D-Stairwells.html"
         if test
@@ -182,7 +245,7 @@ def gallery(test=False):
     page = page.replace("left: -10,", "left: -22,").replace("right: 10,", "right: 22,")
     page = re.sub(
         '(<details id="features".*?<p>).*?</p>',
-        r"\1The camera is aligned to the outer brick walls. Select Parts catalogue to inspect individual pieces and compare addresses.</p>",
+        r"\1The model was frozen before I marked the check photos. Both versions use the same camera, aligned on the outer brick walls. Step counts and hidden doorways remain estimates.</p>",
         page,
         count=1,
         flags=re.DOTALL,

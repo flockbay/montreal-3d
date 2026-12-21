@@ -83,3 +83,11 @@ class ComparisonTest(unittest.TestCase):
                 )
             )
         self.assertEqual(len(m["landmarks"]), 3)
+
+    def test_check_photo_landmarks(self):
+        from neighbourhood.stairwell_report import compare
+
+        x = compare("7416", [4, 2.4, 12])
+        self.assertEqual(len(x["beam"]), 1)
+        self.assertEqual(len(x["doors"]), 1)
+        self.assertEqual(len(x["doors"][0]), 2)
