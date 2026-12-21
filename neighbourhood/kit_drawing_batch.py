@@ -33,10 +33,56 @@ def proposals(folder, source):
     return output
 
 
-if __name__ == "__main__":
+def evaluate(rows, reference):
+    """Compare a frozen prediction to the reviewed drawing, including abstentions."""
+    from neighbourhood.kit_trial import match
+
+    if set(rows) != set(reference):
+        raise ValueError("Unexpected address selection")
+    scores = {}
+    for k, row in rows.items():
+        reviewed = reference[k]
+        if (
+            row["working"] != reviewed["working"][:2]
+            or row["width"] != reviewed["width"]
+        ):
+            raise ValueError("Mismatched camera pair or wall width")
+        truth = reviewed["first"] | reviewed["changes"]
+        scores[k] = match(truth["openings"], (row["plan"] or {}).get("openings", []))
+    return scores
+
+
+def compare():
+    from neighbourhood import block_avenue
+
+    rows = json.loads(SNAPSHOT.read_text())
+    scores = evaluate(rows, block_avenue.frozen())
+    totals = {
+        name: {key: sum(row[name][key] for row in scores.values()) for key in counts}
+        for name, counts in next(iter(scores.values())).items()
+    }
+    print(json.dumps(totals, indent=2))
+
+
+def run():
     folder = ROOT / "avenue"
     source = json.loads((folder / "source.json").read_text())
     out = ROOT / "drawing" / "fits.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     output = proposals(folder, source)
     out.write_text(json.dumps(output, allow_nan=False, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    import argparse
+
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument(
+        "--compare",
+        action="store_true",
+        help="Score the frozen block against expert drawings",
+    )
+    if args.parse_args().compare:
+        compare()
+    else:
+        run()

@@ -37,6 +37,16 @@ def wall(rectangles):
     return result
 
 
+def drawing(key):
+    entry = json.loads((AVENUE / "source.json").read_text())[key]
+    pair = [
+        v | {"image": cv.imread(str(AVENUE / f"{key}-{i}.jpg"))}
+        for i, v in enumerate(entry["views"])
+    ]
+    plan = kit_drawing.draw(entry["width"], pair, entry["height"])
+    return entry["width"], pair, plan
+
+
 class FacadeDrawingTest(unittest.TestCase):
     def test_blank_or_unregistered(self):
         self.assertIsNone(kit_drawing.draw(8, wall([]), 7))
@@ -70,13 +80,8 @@ class FacadeDrawingTest(unittest.TestCase):
         (AVENUE / "7477-0.jpg").exists(), "Private paired images on the mini"
     )
     def test_working_pair(self):
-        entry = json.loads((AVENUE / "source.json").read_text())["7477"]
-        pair = [
-            v | {"image": cv.imread(str(AVENUE / f"7477-{i}.jpg"))}
-            for i, v in enumerate(entry["views"])
-        ]
-        plan = kit_drawing.draw(entry["width"], pair, entry["height"])
-        model = block_architect.construct(plan, entry["width"])
+        width, _, plan = drawing("7477")
+        model = block_architect.construct(plan, width)
         self.assertTrue(model["wallCells"])
         self.assertIn("stair", [r[0] for r in plan["openings"]])
         self.assertGreaterEqual(len(model["panels"]), 5)
@@ -90,24 +95,14 @@ class FacadeDrawingTest(unittest.TestCase):
 
         for key in ("7477", "7489", "7375"):
             with self.subTest(key=key):
-                entry = json.loads((AVENUE / "source.json").read_text())[key]
-                pair = [
-                    v | {"image": cv.imread(str(AVENUE / f"{key}-{i}.jpg"))}
-                    for i, v in enumerate(entry["views"])
-                ]
-                plan = kit_drawing.draw(entry["width"], pair, entry["height"])
-                self.assertTrue(fit(plan, entry["width"], pair))
+                width, pair, plan = drawing(key)
+                self.assertTrue(fit(plan, width, pair))
 
     @unittest.skipUnless(
         (AVENUE / "7431-0.jpg").exists(), "Private paired images on the mini"
     )
     def test_projecting_deck_and_door_seeds(self):
-        entry = json.loads((AVENUE / "source.json").read_text())["7431"]
-        pair = [
-            v | {"image": cv.imread(str(AVENUE / f"7431-{i}.jpg"))}
-            for i, v in enumerate(entry["views"])
-        ]
-        plan = kit_drawing.draw(entry["width"], pair, entry["height"])
+        _, _, plan = drawing("7431")
         self.assertGreaterEqual(len(plan["decks"]), 1)
         for left, right, y, _, _ in plan["decks"]:
             self.assertTrue(
@@ -122,12 +117,7 @@ class FacadeDrawingTest(unittest.TestCase):
         (AVENUE / "7347-0.jpg").exists(), "Private paired images on the mini"
     )
     def test_windows_above_walls_are_not_balcony_doors(self):
-        entry = json.loads((AVENUE / "source.json").read_text())["7347"]
-        pair = [
-            v | {"image": cv.imread(str(AVENUE / f"7347-{i}.jpg"))}
-            for i, v in enumerate(entry["views"])
-        ]
-        plan = kit_drawing.draw(entry["width"], pair, entry["height"])
+        _, _, plan = drawing("7347")
         self.assertTrue(
             all(
                 kind not in ("panel", "side")
@@ -140,12 +130,7 @@ class FacadeDrawingTest(unittest.TestCase):
         (AVENUE / "7437-0.jpg").exists(), "Private paired images on the mini"
     )
     def test_separate_windows_without_lobby(self):
-        entry = json.loads((AVENUE / "source.json").read_text())["7437"]
-        pair = [
-            v | {"image": cv.imread(str(AVENUE / f"7437-{i}.jpg"))}
-            for i, v in enumerate(entry["views"])
-        ]
-        plan = kit_drawing.draw(entry["width"], pair, entry["height"])
+        _, _, plan = drawing("7437")
         self.assertNotIn("stair", [o[0] for o in plan["openings"]])
 
     def test_nonfinite_and_unusable_metadata(self):
@@ -169,3 +154,14 @@ class FacadeDrawingTest(unittest.TestCase):
         bad = entry | {"views": [*entry["views"], entry["views"][0]]}
         with self.assertRaises(ValueError):
             proposals(AVENUE, {"7477": bad})
+
+    def test_reference_camera_identity(self):
+        from neighbourhood import block_avenue, kit_drawing_batch
+
+        rows = json.loads(kit_drawing_batch.SNAPSHOT.read_text())
+        reference = block_avenue.frozen()
+        scores = kit_drawing_batch.evaluate(rows, reference)
+        self.assertEqual(len(scores), len(reference))
+        rows["7477"]["working"][0] = reference["7477"]["reserved"]
+        with self.assertRaisesRegex(ValueError, "camera"):
+            kit_drawing_batch.evaluate(rows, reference)
