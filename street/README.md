@@ -26,7 +26,7 @@ The production project is peich/rue-drolet. Deploy only the contents of out/ and
 
 ## Villeray district
 
-The [district viewer](https://montreal3d.vercel.app/#overview) uses six generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all 13 files in public/greenery and the public catalogue. The complete staging area on the mini is runs/district/forecourts/publish. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
+The [district viewer](https://montreal3d.vercel.app/#overview) uses six generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all 13 files in public/greenery and the public catalogue. The complete staging area on the mini is runs/chateau/publish. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
 
 [Look along Drolet](https://montreal3d.vercel.app/?q=7413+drolet&view=street&look=along) to inspect the asphalt and sidewalk materials shared by both viewers. The district uses municipal sidewalk outlines and estimates a 10.5 cm rise above the terrain. The cracks and slab joints are illustrative. Run `node paving-walk.cjs https://montreal3d.vercel.app` to check texture loading, road contrast, crossing paint and the mobile walk.
 
@@ -73,11 +73,11 @@ runs/align-dec19/env/bin/python -m neighbourhood.forest
 
 Run `node forest-walk.cjs https://montreal3d.vercel.app` from street with the browser settings below. Check the two tree cards and [Parc Jarry](https://montreal3d.vercel.app/?q=pique+nique+jarry) after publication.
 
-## Saint-Denis and Henri-Julien
+## Municipal façade tour
 
-[Tour the 46 drafts](https://montreal3d.vercel.app/?facades=39) or choose **Search** and **Explore 46 façades**. The arrows visit each address. **Base model** and **City 360°** keep the camera fixed. Closing the tour leaves you in the street with the reconstructed façades visible. Some entrances, floors and stairs are missing. The two joined fronts share a simplified roof outline in both views.
+[Tour De Chateaubriand](https://montreal3d.vercel.app/?facades=47) or choose **Search** and **Explore 99 façades**. The first 46 stops cover Saint-Denis and Henri-Julien. The last 53 cover both sides of the De Chateaubriand study. The arrows visit each address. **Base model** and **City 360°** keep the camera fixed. Closing the tour leaves you in the street with the reconstructed façades visible. Some entrances, floors and stairs are missing. The two joined fronts share a simplified roof outline in both views.
 
-From the repository root, use the Python environment in [the transfer notes](../neighbourhood/transfer.md). Run `python -m neighbourhood.kit_triplex_trial --select` to reproduce the selected drawings and `python -m neighbourhood.kit_public` to write `street/public/district/facades.bin` and update the credits. Run both before rebuilding. The exporter verifies the signatures and includes geometry and colours only. It centres each wall on its mapped span and compresses deep recesses to clear the municipal shell. The renderer fits the entry paths to terrain. Keep the local review photos and survey notes outside staging.
+From the repository root, use the Python environment in [the transfer notes](../neighbourhood/transfer.md). Run `python -m neighbourhood.kit_triplex_trial --select` to reproduce the selected drawings and `python -m neighbourhood.kit_public` to write `street/public/district/facades.bin` and update the credits. Then run the [avenue export and release](../neighbourhood/avenue.md) to include all 99 stops before rebuilding. The exporter verifies the signatures and includes geometry and colours only. It centres each wall on its mapped span and compresses deep recesses to clear the municipal shell. The renderer fits the entry paths to terrain. Keep the local review photos and survey notes outside staging.
 
 Run `node facade-walk.cjs https://montreal3d.vercel.app` from street with the browser environment below to verify the route. Preserve all six district files and the catalogue when staging. The eight-stop photo study has its own deployment.
 

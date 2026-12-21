@@ -1,10 +1,10 @@
 # Montréal 3D project map
 
-**Next milestone.** Walk both sides of the studied stretch of avenue De Chateaubriand in the regular viewer. Account for all 53 façades, including the ones we keep simple. Make it possible to repeat the same build on a street we have never studied, with no filming by default.
+**First round shipped.** [Walk the 53 De Chateaubriand fronts](https://montreal3d.vercel.app/?facades=47) and see the [results and limits](neighbourhood/avenue.md). The inventory below records the starting point. Next, check sidewalk conflicts on the even side and test the same method on an unfamiliar block.
 
 This is a proposed order of work. The [backlog](BACKLOG.md) tracks specific experiments. The [viewer guide](street/README.md) covers builds and releases.
 
-## What a visitor sees today
+## Baseline before the first round
 
 At source revision `761edc7`, the [scene](street/app/villeray/scene.ts) can draw the same street in several ways. The route a façade takes determines which improvements reach it.
 
