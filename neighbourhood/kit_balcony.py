@@ -14,6 +14,7 @@ DOORS = {
     "light",
     "dark",
     "double",
+    "sidelights",
     "panel",
     "wood",
     "solid",

@@ -171,6 +171,7 @@ def construct(plan, width):
             "solid",
             "wood",
             "double",
+            "sidelights",
             "dark",
             "light",
             "red",
@@ -186,6 +187,7 @@ def construct(plan, width):
             "solid",
             "wood",
             "double",
+            "sidelights",
             "dark",
             "slider",
             "light",
@@ -281,6 +283,28 @@ def construct(plan, width):
                 box(x, b + 5, 0, w, 10, 5, frame)
             box(x, d + 5, 5, w + 23, 10, 21, stone)
             box(x, d - 2, 0, w + 3, 4, 15, trim)
+            return
+        if kind == "sidelights":
+            part = plan["sidelights"]
+            pitch = part["pitch"]
+            pane = part["pane"]
+            leaf = 2 * pitch - pane - 14
+            if not (
+                0 < part["glass"] < leaf
+                and pane > 0
+                and 2 * pitch + pane < w
+                and h > 110
+            ):
+                raise ValueError("Invalid sidelight dimensions")
+            glass = plan.get("doorGlass", "#383b3b")
+            box(x, b + 18, -2, w - 12, 24, 4, glass)
+            box(x, b + 36, 0, w, 6, 6, frame)
+            for s in (-1, 1):
+                box(x + s * pitch, y, 0, pane, h - 88, 5, glass)
+                box(x + s * leaf / 2, y + 18, 1, 4, h - 36, 6, stone)
+            box(x, y, 0, part["glass"], h - 88, 5, glass)
+            box(x - leaf / 2 + 8, d - 91, 4, 5, 19, 6, "#745835")
+            box(x - leaf / 2 + 8, d - 91, 8, 6, 6, 6, "#ad9461")
             return
         transom = kind in ("panel", "twin", "double") or h > 236
         if transom:
