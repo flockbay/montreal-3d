@@ -1,5 +1,25 @@
 {
   "framework": null,
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "m" }],
+      "destination": "https://montreal3d.vercel.app/walk.html",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "side" }],
+      "destination": "https://montreal3d.vercel.app/walk.html",
+      "permanent": false
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "rue-drolet.vercel.app" }],
+      "destination": "https://montreal3d.vercel.app/:path*",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

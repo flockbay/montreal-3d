@@ -32,7 +32,8 @@ async function run() {
     await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
     assert.equal(assets.length,2);
     const initial=assets.slice();
-    await button("Drolet").click();
+    await button("Search addresses").click();
+    await button("Filmed block").click();
     await ready();
     assert.deepEqual(assets,initial);
     assert.ok(assets.includes(model.frontage));

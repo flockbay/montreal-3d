@@ -136,7 +136,7 @@ export function start(
     const now = ["road", face + i];
     if (now.some((k) => failed.has(k)))
       message("A street section didn’t load. Please reload.");
-    else if (!now.every((k) => loaded.has(k))) message("Loading Rue Drolet…");
+    else if (!now.every((k) => loaded.has(k))) message("Loading street walk…");
     else {
       message("");
       started = true;

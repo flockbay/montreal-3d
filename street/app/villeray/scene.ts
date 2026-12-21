@@ -791,7 +791,7 @@ export async function start(
       }
     }
   } else if (location.hash === "#overview") overview();
-  else orbitAt(165, 638, 141, -0.7, 0.97);
+  else orbitAt(165, 530, 365, -0.7, 0.91);
   signal.addEventListener("abort", () => {
     cancelAnimationFrame(frame);
     orbit.dispose();

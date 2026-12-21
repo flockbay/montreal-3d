@@ -51,7 +51,7 @@ async function run() {
         marked++;
     assert.ok(marked > 2500, "Crosswalk paint missing");
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(base + "/", { waitUntil: "networkidle" });
+    await page.goto(base + "/walk.html", { waitUntil: "networkidle" });
     await page.mouse.move(184, 486);
     await page.mouse.down();
     await page.mouse.move(72, 353);

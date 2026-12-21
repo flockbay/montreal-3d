@@ -87,7 +87,8 @@ async function run() {
     await send("touchEnd", []);
     await pause();
     assert.ok((await range()) < before * 0.7);
-    await page.getByRole("button", { name: "Drolet", exact: true }).click();
+    await page.getByRole("button", { name: "Search addresses" }).click();
+    await page.getByRole("button", { name: "Filmed block", exact: true }).click();
     await pause();
     await page.getByRole("button", { name: "Whole neighbourhood" }).click();
     await pause();

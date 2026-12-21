@@ -87,7 +87,7 @@ const descriptions: Record<string, string> = {
   velorue: "Vélorue",
 };
 const stops: Place[] = [
-  { name: "Rue Drolet", x: 116, z: 634, scale: 52 },
+  { name: "Filmed block", x: 116, z: 634, scale: 52 },
   { name: "Parc Jarry", x: -563, z: 1039, scale: 650 },
   { name: "Parc Villeray", x: 28, z: -307, scale: 345 },
   { name: "Nicolas-Tillemont", x: 742, z: -1117, scale: 250 },
@@ -397,7 +397,7 @@ export default function Viewer() {
                     </small>
                   )}
                   <button className={s.result} key={i} onClick={() => jump(p)}>
-                    {p.name}
+                    {!query.trim() && p.shop ? p.shop.name : p.name}
                     <Icon id="arrow" />
                   </button>
                 </div>
@@ -583,10 +583,9 @@ export default function Viewer() {
                 WASD to move.
               </p>
               <p>
-                Zoom in on Drolet for the Frontage reconstruction. Choose Even
-                side to face the comparison row. Switch between Frontage and
-                City 360° to compare the same view. Both models include inferred
-                details.
+                Choose Filmed block in Search to see a street reconstructed
+                from iPhone footage. Tap Even side to compare Frontage with
+                City 360° from the same angle. Both models include estimates.
               </p>
               <p>
                 City 360° uses Ville de Montréal panoramas on Mapillary, adapted
@@ -596,7 +595,7 @@ export default function Viewer() {
                 </a>
                 . See the <a href="/district-sources.txt">image credits</a>.
               </p>
-              <a href="/">Walk the filmed block of Rue Drolet ↗</a>
+              <a href="/walk.html">Take a guided street walk ↗</a>
               <p className={s.credits}>
                 Adapted from Ville de Montréal, CMM and © Gouvernement du
                 Québec, 2018 imagery.{" "}
@@ -729,7 +728,7 @@ export default function Viewer() {
                       Reference · {shop.photoDate} ↗
                     </a>
                   ) : (
-                    <>Drolet capture · private</>
+                    <>Private photograph</>
                   )}
                   <br />
                 </>
@@ -912,10 +911,12 @@ export default function Viewer() {
               <Icon id="map" />
               Overview
             </button>
-            <button onClick={() => jump(stops[0])}>
-              <Icon id="home" />
-              Drolet
-            </button>
+            {tour && (
+              <button onClick={() => compare(tour.city, 0)}>
+                <Icon id="home" />
+                Façades
+              </button>
+            )}
             <button onClick={changeMode} className={s.primary}>
               <Icon id={walking ? "up" : "walk"} />
               {walking ? "Fly" : "Walk"}

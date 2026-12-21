@@ -1,8 +1,8 @@
 import "./style.css";
 export const metadata = {
-  title: "Montréal 3D · Rue Drolet",
+  title: "Montréal 3D",
   description:
-    "Walk a Montréal block between Faillon and De Castelnau. Explore both sides of Rue Drolet in 3D.",
+    "Explore Montréal in 3D, starting in Villeray. Fly over the neighbourhood or walk its streets.",
   robots: { index: false, follow: false },
 };
 export const viewport = { viewportFit: "cover" };

@@ -47,13 +47,13 @@ Ville de Montréal, CC BY 4.0. Commercial space surveys (2024 and 2025) and food
 https://donnees.montreal.ca/fr/dataset/locaux-commerciaux
 https://donnees.montreal.ca/fr/dataset/etablissements-alimentaires
 
-We matched public names and addresses to modelled street fronts. A sign represents a possible location and appearance. Tenants can change. The model uses original drawings and lettering. Five designs use photographic observations, including a private capture on Drolet. No reference photos are included.
+We matched public names and addresses to modelled street fronts. A sign represents a possible location and appearance. Tenants can change. The model uses original drawings and lettering. Five designs use photographic observations, including a private photograph. No reference photos are included.
 https://www.lacourtepointemtl.com/
 https://miseajour.studio/berto
 https://commons.wikimedia.org/wiki/File:1_Huit_Clos_Villeray_Montr%C3%A9al_111.jpg
 https://commons.wikimedia.org/wiki/File:Daou_Restaurant_Villeray_Montr%C3%A9al_6780.jpg
 
-Rue Drolet · Faillon to De Castelnau
+Street reconstructions
 Frontage uses privately surveyed building models. The viewer serves geometry and selected materials. It does not serve the raw recordings.
 City 360° is a separate reconstruction of the even side. Ville de Montréal (VdM) on Mapillary, CC BY-SA 4.0. The projected and segmented panoramas informed estimated openings and colours. The City 360° adaptation is available under the same licence. No panorama files are included.
 https://creativecommons.org/licenses/by-sa/4.0/
