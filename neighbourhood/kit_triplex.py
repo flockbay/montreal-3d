@@ -241,7 +241,7 @@ def sidepanes(views, center, base):
     return {k: round(float(np.median([v[k] for v in hits]))) for k in hits[0]}
 
 
-def draw(width, views, roof):
+def draw(width, views, roof, *, colonnade=False):
     from neighbourhood import kit_drawing, kit_landing, kit_sidelights, kit_turn
 
     if (
@@ -277,8 +277,16 @@ def draw(width, views, roof):
     if roof is None or not 50 <= heads[0] - roof <= 260:
         return None, "uncertain roof"
     wall = [c - radius, roof, c + radius, 860]
-    slabs = kit_landing.fit(views, wall, heads[:2])
-    decks = joint(views, slabs)
+    if colonnade:
+        from neighbourhood import kit_colonnade
+
+        hit = kit_colonnade.fit(views, c, heads)
+        if not hit:
+            return None, "unconfirmed square columns or slabs"
+        decks, columns = hit
+    else:
+        slabs = kit_landing.fit(views, wall, heads[:2])
+        decks = joint(views, slabs)
     if (
         not decks
         or decks[0][0] > c - p - 32
@@ -349,6 +357,8 @@ def draw(width, views, roof):
         )
         if part:
             plan = kit_sidelights.apply(plan, part)
+    if colonnade:
+        return plan | {"columns": columns}, None
     normal = frontal(views, c)
     ranking = kit_turn.rank(decks[1], normal) if len(normal) >= 2 else []
     if (

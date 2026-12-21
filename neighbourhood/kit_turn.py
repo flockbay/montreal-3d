@@ -48,7 +48,7 @@ def advances(points):
     return along.min() > 0.04
 
 
-def templates(deck, wall=None):
+def templates(deck, wall=None, curb=None):
     for side, run, reach in product(
         ["left", "right", "front"],
         [128, 158, 188, 218, 248, 278, 308],
@@ -57,6 +57,10 @@ def templates(deck, wall=None):
         for grade in [758, 778, 798, 818, 838, 858]:
             n = round((grade - deck[2]) / 18)
             model = flight(deck, side, run, reach, grade, n)
+            if curb and (
+                abs(grade - curb["level"]) > 17 or model[2][-1][2] > curb["toe"]
+            ):
+                continue
             if wall and not wall[0] - 12 <= model[2][-1][0] <= wall[2] + 12:
                 continue
             length = sum(
@@ -135,9 +139,9 @@ def rate(points, view, features):
     )
 
 
-def rank(deck, views, wall=None):
+def rank(deck, views, wall=None, curb=None):
     groups = {}
-    for item in templates(deck, wall):
+    for item in templates(deck, wall, curb):
         groups.setdefault(item[1][0], []).append(item)
     fields = [field(v) for v in views]
     best = {}
