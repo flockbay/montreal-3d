@@ -71,7 +71,7 @@ def sidewalk_depth(row, walks, x):
 
 
 def stair_exit(row, walks):
-    """Allow both the final tread direction and a direct walk to the pavement midpoint."""
+    """Keep turning room at the foot. Reserve a diagonal only when the exit is unknown."""
     previous, foot = row["flight"][-2:]
     dx, dz = [sum(p[i] - q[i] for p, q in zip(foot, previous)) / 2 for i in (0, 2)]
     length = math.hypot(dx, dz)
@@ -86,7 +86,19 @@ def stair_exit(row, walks):
         if math.isfinite(depth) and depth > max(p[2] for p in foot):
             for x, _, _ in foot:
                 exit_points.append(point(row, [x, 0, depth]))
-            exit_points.extend(point(row, [x, 0, depth]) for x in (-0.55, 0.55))
+            # A paving strip starting on the final tread already locates the exit.
+            direct = False
+            for index in (
+                [row["path"], *row.get("paths", [])] if "path" in row else []
+            ):
+                x, _, z, w, _, run, *_ = row["boxes"][index]
+                if abs(z - run / 2 - min(p[2] for p in foot)) < 0.02 and all(
+                    abs(p[0] - x) <= w / 2 + 0.01 for p in foot
+                ):
+                    direct = True
+                    break
+            if not direct:
+                exit_points.extend(point(row, [x, 0, depth]) for x in (-0.55, 0.55))
     return sh.MultiPoint(exit_points).convex_hull
 
 
@@ -259,7 +271,15 @@ def gardens(rows, records, district):
             a, b = [(u * width, 0, depth) for u in (-0.5, 0.5)]
             line = sh.LineString([point(row, a), point(row, b)])
             clear = line.difference(paths.buffer(0.09))
-            if "bounds" in spec:
+            if "bounds" not in spec or any(
+                not 0 <= l < r <= 1 for l, r in spec["bounds"]
+            ):
+                raise ValueError(
+                    f"Missing or invalid garden panel limits at {row['name']}"
+                )
+            if not spec["bounds"]:
+                clear = sh.LineString()
+            else:
                 from shapely.ops import substring
 
                 spans = [
@@ -289,7 +309,15 @@ def gardens(rows, records, district):
                     reach = min(spec.get("returns", 0), depth - 2.5)
                     if reach < 0.3:
                         continue
-                    for offset in (lo, hi):
+                    for side, offset in zip(("left", "right"), (lo, hi)):
+                        edges = spec.get("returnEdges", ())
+                        at_boundary = (
+                            abs(offset - (0 if side == "left" else width)) < 0.03
+                        )
+                        if side not in edges and not (
+                            at_boundary and side + "Boundary" in edges
+                        ):
+                            continue
                         x = a[0] + offset
                         end = [x, 0, depth]
                         side = sh.LineString(
@@ -306,7 +334,7 @@ def gardens(rows, records, district):
                                 0,
                                 reach,
                                 spec["fence"],
-                                row["iron"],
+                                spec.get("paint", row["iron"]),
                                 base,
                                 ground,
                                 (0, -1),

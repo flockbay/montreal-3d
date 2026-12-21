@@ -1,5 +1,11 @@
 {
+  "7473": {
+    "garden": {"beds": [], "fence": 0.65, "paint": "#282621", "bounds": [[0.14, 0.45], [0.60, 1]], "returns": 1.95, "returnEdges": ["rightBoundary"]},
+    "gardenViews": ["8799316703426410", "1811280386364942", "1227697558447247", "867775238825798"],
+    "evidence": "Low black panels flank the front walk. The right panel turns along the boundary beside the neighbouring stairs. Keep the walk and the exterior stair exit open."
+  },
   "7469": {
+    "gardenViews": ["867775238825798", "2761307914073920", "1811280386364942"],
     "return": {
       "neighbour": "7465",
       "landmarkOffset": 1,
@@ -13,8 +19,8 @@
     },
     "divider": 322,
     "approach": {"source":"867775238825798","rails":false,"width":126,"risers":2},
-    "garden": {"fence": 0.81, "returns": 1.42, "rows": 3, "beds": [[0, 1, 1.13]]},
-    "evidence": "The upper lintel centres on either side separate when viewed from the right. Marks in cm from the 820 px crop of [-150,-40,2100,1040]. A transverse rail splits the lower deck. A second panorama shows a separate left walk, at least one tread and no white handrails. The exact rise count remains uncertain. A dark fence and shrubs border the sidewalk."
+    "garden": {"fence": 0.71, "bounds": [[0.64, 1]], "rows": 3, "beds": [[0, 1, 1.13]]},
+    "evidence": "The upper lintel centres on either side separate when viewed from the right. Marks in cm from the 820 px crop of [-150,-40,2100,1040]. A transverse rail splits the lower deck. A second panorama shows a separate left walk, at least one tread and no white handrails. The exact rise count remains uncertain. The middle rail is on the landing. The planting between the walks is open at the sidewalk. A low fence borders the right bed."
   },
   "7465": {
     "changes": {"wall": [232, -12, 922, 798]},

@@ -165,13 +165,18 @@ class AvenueRelease(unittest.TestCase):
             d["name"][:4]: d for d in self.previous if "De Chateaubriand" in d["name"]
         }
         self.assertGreaterEqual(len(rows["7469"]["hedges"]), 16)
-        self.assertGreaterEqual(
+        self.assertEqual(
             sum(
                 a[2] > 3 and abs(a[2] - b[2]) > 0.6 and a[0] == b[0]
                 for a, b, *_ in rows["7469"]["rods"]
             ),
-            4,
+            0,
         )
+        from neighbourhood.avenue_access import fence_runs
+
+        runs = list(fence_runs(rows["7469"]))
+        self.assertEqual(len(runs), 1)
+        self.assertGreater(min(runs[0][2][0], runs[0][3][0]), 0)
         middle = rows["7358"]
         self.assertAlmostEqual(
             math.dist(middle["survey"][0], middle["a"]), 0.33, delta=0.1

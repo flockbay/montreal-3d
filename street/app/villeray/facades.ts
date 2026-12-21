@@ -141,6 +141,7 @@ function approach(
   height: Height,
   positions: number[],
   colors: number[],
+  walks: Array<(x: number, z: number) => boolean>,
 ) {
   const [x, y, z, w, h, depth, color] = box;
   const start = z - depth / 2;
@@ -161,6 +162,19 @@ function approach(
     far.push(contact);
     edges.push([end, contact.y - frame.elements[13]]);
   }
+  // The three sidewalk contacts define the same sloping edge as the mesh.
+  const [ux, , uz, , , , , , vx, , vz, , ox, , oz] = frame.elements;
+  walks.push((a, b) => {
+    const u = (a - ox) * ux + (b - oz) * uz - x;
+    if (Math.abs(u) > w / 2 + 0.32) return false;
+    const v = (a - ox) * vx + (b - oz) * vz;
+    const end = T.MathUtils.lerp(
+      edges[1][0],
+      edges[u < 0 ? 0 : 2][0],
+      Math.min(1, (2 * Math.abs(u)) / w),
+    );
+    return v >= start - 0.32 && v <= end + 0.32;
+  });
   const paint = new T.Color(color);
   function quad(a: T.Vector3, b: T.Vector3, c: T.Vector3, d: T.Vector3) {
     for (const p of [a, b, c, a, c, d]) {
@@ -200,6 +214,7 @@ export function facadeMeshes(
     tiles.get(key)!.push(d);
   }
   const solid = new T.MeshLambertMaterial();
+  const walks: Array<(x: number, z: number) => boolean> = [];
   const paths = new T.MeshLambertMaterial({ vertexColors: true });
   const unit = new T.BoxGeometry();
   const up = new T.Vector3(0, 1, 0);
@@ -251,7 +266,15 @@ export function facadeMeshes(
           continue;
         }
         // Keep the top flush with the foot of the stair and slope towards the sidewalk.
-        fitRail = approach(b, frame, streets, height, pathVertices, pathColors);
+        fitRail = approach(
+          b,
+          frame,
+          streets,
+          height,
+          pathVertices,
+          pathColors,
+          walks,
+        );
       }
       function rod(a: XYZ, b: XYZ, size: number, color: string) {
         const p = new T.Vector3(...a),
@@ -342,5 +365,7 @@ export function facadeMeshes(
       group.add(new T.Mesh(g, treadMaterial));
     }
   }
-  return group;
+  return Object.assign(group, {
+    canPlant: (x: number, z: number) => !walks.some((inside) => inside(x, z)),
+  });
 }

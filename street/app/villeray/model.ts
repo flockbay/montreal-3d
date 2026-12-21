@@ -696,6 +696,7 @@ export function gardens(
   forest: Forest,
   bark?: T.Texture,
   hedges: [number, number, number][] = [],
+  canPlant?: (x: number, z: number) => boolean,
 ) {
   const tileSize = 154;
   class Cluster extends Instances {
@@ -770,6 +771,7 @@ export function gardens(
       const u = ((j + 0.5) / n - 0.5) * w,
         a = x + Math.cos(angle) * u,
         b = z + Math.sin(angle) * u;
+      if (canPlant && !canPlant(a, b)) continue;
       const h = 0.31 + (i % 7) * 0.068 + 0.08 * Math.cos(j * 3 + i),
         y = height(data.heights, a, b);
       t.beds.add(a, y - h * 0.47, b, 0.32, h * 1.52, 0.34, hues[i % 5], i + j);

@@ -321,3 +321,24 @@ test("a divided landing has two terrain-following walks and retains its survey m
     );
   }
 });
+
+test("district planting yields to the separate paved routes of a surveyed frontage", () => {
+  const d = drawings.find(
+    (r) => r.name.startsWith("7473") && r.name.includes("Chateaubriand"),
+  );
+  const scene = facadeMeshes([d], () => 0, undefined, district);
+  const forest = JSON.parse(
+    gunzipSync(readFileSync("public/greenery/forest.bin")),
+  );
+  const [x, z] = forest.beds.find(
+    ([a, b]) => Math.hypot(a - 295.36, b - 308.76) < 0.01,
+  );
+  assert.equal(scene.canPlant(x, z), false);
+  const garden = new Vector3(-1.5, 0, 3.8).applyMatrix4(frontageFrame(d, 0));
+  assert.equal(scene.canPlant(garden.x, garden.z), true);
+  for (const i of [d.path, ...d.paths]) {
+    const [u, , v] = d.boxes[i];
+    const pt = new Vector3(u, 0, v).applyMatrix4(frontageFrame(d, 0));
+    assert.equal(scene.canPlant(pt.x, pt.z), false);
+  }
+});

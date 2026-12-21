@@ -144,7 +144,9 @@ class GardenSurvey(unittest.TestCase):
 
         old = street(CACHE / "before.bin")
         new = street(PUBLIC / "district/facades.bin")
-        self.assertEqual(new["7469"], old["7469"])
+        self.assertEqual(street(CACHE.parent / "yards/before.bin")["7469"], old["7469"])
+        self.assertEqual(new["7469"]["boxes"], old["7469"]["boxes"])
+        self.assertLess(len(new["7469"]["rods"]), len(old["7469"]["rods"]))
         self.assertGreater(len(new["7437"]["rods"]), len(old["7437"]["rods"]))
         self.assertGreater(len(new["7364"]["boxes"]), len(old["7364"]["boxes"]))
         credits = (PUBLIC / "district-sources.txt").read_text()

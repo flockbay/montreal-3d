@@ -186,18 +186,19 @@ export async function start(
       elevations,
       drawings,
       paths.snow,
-    ),
-    trees = gardens(
-      data,
-      forest,
-      bark,
-      fitted.flatMap((d) => d.hedges ?? []),
     );
   const architecture = facadeMeshes(
     fitted,
     (x, z) => pavementHeight(data.heights, x, z) + sidewalkRise,
     fitted.length ? brickFacing() : undefined,
     data,
+  );
+  const trees = gardens(
+    data,
+    forest,
+    bark,
+    fitted.flatMap((d) => d.hedges ?? []),
+    architecture.canPlant,
   );
   function showMunicipal(on: boolean) {
     municipalOn = on;

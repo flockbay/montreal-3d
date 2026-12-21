@@ -333,6 +333,8 @@ def export():
             plan["note"] = detail["evidence"]
         if "garden" in detail:
             info["garden"] = detail["garden"]
+            if ids := detail.get("gardenViews"):
+                info["sources"] = sorted(set(info["sources"]) | set(ids))
         matches = faces[name]
         (roof_id,) = {f["roof"] for f in matches}
         roof = roofs[roof_id]

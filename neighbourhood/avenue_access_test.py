@@ -157,6 +157,26 @@ class EntranceTest(unittest.TestCase):
             for a, b, *_ in row["rods"]
             if a[2] > 3 and abs(a[2] - b[2]) > 0.6 and a[0] == b[0]
         ]
+        self.assertEqual(sides, [])
+        self.assertTrue(all(a[0] > 0 for _, _, a, b, *_ in access.fence_runs(row)))
+
+        # Exercise clearance for an enclosure with returns on both sides of each bed.
+        records["7469"]["garden"].pop("bounds")
+        records["7469"]["garden"]["returns"] = 1.42
+        with self.assertRaisesRegex(ValueError, "panel limits"):
+            access.gardens([row], records, district)
+        records["7469"]["garden"]["bounds"] = [[0, 1]]
+        access.gardens([row], records, district)
+        self.assertFalse(
+            any(a[2] > 3 and abs(a[2] - b[2]) > 0.6 for a, b, *_ in row["rods"])
+        )
+        records["7469"]["garden"]["returnEdges"] = ["left", "right"]
+        access.gardens([row], records, district)
+        sides = [
+            (a, b)
+            for a, b, *_ in row["rods"]
+            if a[2] > 3 and abs(a[2] - b[2]) > 0.6 and a[0] == b[0]
+        ]
         self.assertGreaterEqual(len(sides), 4)
         for a, b in sides:
             line = sh.LineString([access.point(row, a), access.point(row, b)])
