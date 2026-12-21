@@ -156,3 +156,12 @@ class AvenueExportTest(unittest.TestCase):
             self.records["7444"]["evidence"]["thresholds"], "includes inferred steps"
         )
         self.assertIn("compressed", self.records["7426"]["evidence"]["depth"])
+
+    def test_pairs_leave_ground_approach_clear(self):
+        for k, side in [("7341", -1), ("7347", 1)]:
+            row = self.by_number[k]
+            x, _, _, w, *_ = row["boxes"][row["path"]]
+            for pair in row["flight"]:
+                for u, y, _ in pair:
+                    if y < 2:
+                        self.assertGreater((u - x) * side - w / 2, 0.15, k)

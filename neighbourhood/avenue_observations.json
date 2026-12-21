@@ -69,6 +69,8 @@
   },
   "7347": {
     "turn": -1,
+    "changes": {"entry": [646, 148, 5]},
+    "choice": "paired turns",
     "evidence": "The left flight curves back to the glazed porch. The two lower runs separate."
   },
   "7359": {

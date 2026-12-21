@@ -69,13 +69,26 @@ def studies():
             plan = row["first"]
         choice = "revised" if verdict == "revised" or parts else "first"
         detail = OBSERVATIONS.get(k, {})
+        if "changes" in detail:
+            plan = plan | detail["changes"]
+            choice = detail["choice"]
         if direction := detail.get("turn"):
             # The two working views show independent descents. They start
             # parallel at the shared wall, then turn towards their own gardens.
             count, width, route = plan["flight"]
             x, y, z = route[0]
             grade = plan["wall"][-1]
+            # Reserve half the flight, the lower approach and clearances for rails.
+            door, approach_width, _ = plan["entry"]
+            turn = min(
+                194, direction * (door - x) - approach_width / 2 - width / 2 - 14
+            )
+            if turn < 90:
+                raise ValueError(f"Insufficient space for paired turns at {k}")
             fence = list(plan["fence"])
+            fence[2 if direction < 0 else 3] = door - direction * (
+                approach_width / 2 + 10
+            )
             fence[3 if direction < 0 else 2] = plan["wall"][2 if direction < 0 else 0]
             plan = plan | {
                 "flight": [
@@ -85,16 +98,13 @@ def studies():
                         [x, y, z],
                         [x, y + 130, z + 116],
                         [x + direction * 21, y + 196, z + 174],
-                        [x + direction * 68, y + 252, z + 222],
-                        [x + direction * 194, grade, z + 288],
+                        [x + direction * min(68, turn * 0.35), y + 252, z + 222],
+                        [x + direction * turn, grade, z + 288],
                     ],
                 ],
                 "fence": fence,
             }
             choice = "paired turns"
-        if "changes" in detail:
-            plan = plan | detail["changes"]
-            choice = detail["choice"]
         yield (
             jobs[k][2]["address"],
             plan,
