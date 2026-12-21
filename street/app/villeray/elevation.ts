@@ -25,6 +25,7 @@ export function furnish(
   trimColor?: string | null,
   ironColor?: string | null,
   storefrontHeight = 0,
+  access?: (u: number, width: number, start: number) => void,
 ) {
   // The storefront already supplies its own door, glazing and signboard.
   if (storefrontHeight > 0)
@@ -272,7 +273,8 @@ export function furnish(
           box(side, sill + rail / 2, v, 0.024, rail, 0.024, iron);
       }
       const length = setback - depth;
-      if (length > 0.1) {
+      if (length > 0.1 && access) access(u, span, depth - 0.06);
+      else if (length > 0.1) {
         const slabs = Math.ceil(length / 0.75),
           run = length / slabs;
         for (let j = 0; j < slabs; j++) {

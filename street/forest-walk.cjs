@@ -41,7 +41,18 @@ async function run() {
     await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
     assert.match(await page.locator("body").innerText(), /Planted 2020/);
     assert.doesNotMatch(await page.locator("body").innerText(), /2015 canopy/);
-    assert.equal(names.size, 4);
+    const tiles = require("./app/villeray/ground-materials.json");
+    assert.deepEqual(
+      names,
+      new Set([
+        "bark.webp",
+        "lawn.webp",
+        "cover.webp",
+        "forest.bin",
+        "yards.bin",
+        ...tiles.map(({ name }) => name + ".webp"),
+      ]),
+    );
     assert.deepEqual(errors, []);
     console.log(
       "Tree taps, map layers, canopy sources and tree planting dates passed",

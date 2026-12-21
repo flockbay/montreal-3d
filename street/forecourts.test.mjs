@@ -1,0 +1,134 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import sharp from "sharp";
+import { forecourtGeometry, pavementHeight } from "./app/villeray/slabs.ts";
+
+test("district ground covers entrances and follows every terrain triangle", () => {
+  const d = JSON.parse(
+    gunzipSync(readFileSync("public/district/district.bin")),
+  );
+  const yards = JSON.parse(
+    gunzipSync(readFileSync("public/greenery/yards.bin")),
+  );
+  assert.ok(yards.length > 9500);
+  const g = forecourtGeometry(yards, d.heights, 0, 0, Infinity);
+  const { position: v, normal: n, finish: f } = g.attributes;
+  assert.ok(v.count > 60000);
+  const ids = new Set();
+  for (let i = 0; i < v.count; i += 3) {
+    if (n.getY(i) < 0.1) continue;
+    const avg = (k) =>
+      (v.array[i * 3 + k] + v.array[i * 3 + 3 + k] + v.array[i * 3 + 6 + k]) /
+      3;
+    const y = avg(1) - pavementHeight(d.heights, avg(0), avg(2));
+    assert.ok(y > 0.014 && y < 0.106, "surface must meet grade " + y);
+    ids.add(f.getX(i));
+  }
+  assert.equal(ids.size, 9);
+});
+test("repeating ground scans fit the mobile budget", async () => {
+  let total = 0;
+  for (const name of [
+    "aggregate",
+    "slab",
+    "gravel",
+    "pavers",
+    "brick",
+    "mulch",
+    "stone",
+    "blocks",
+  ]) {
+    const file = readFileSync("public/greenery/" + name + ".webp");
+    total += file.length;
+    const { width, height } = await sharp(file).metadata();
+    assert.equal(width, height);
+    assert.ok(width >= 512);
+  }
+  assert.ok(total < 1200000);
+});
+test("door paths follow grade up to the sidewalk, stay in the yard and avoid gaps", () => {
+  const yard = [
+    8,
+    0,
+    0,
+    0,
+    5,
+    [
+      [
+        [-3, 0],
+        [3, 0],
+        [3, -5],
+        [-3, -4],
+      ],
+    ],
+  ];
+  const heights = Array(513 * 449).fill(0);
+  heights[224 * 513 + 256] = 47;
+  const g = forecourtGeometry([yard], heights, 0, 0, 100, [
+    { x: 0, z: 0, u: 2.8, width: 1.6, start: 1.25 },
+  ]);
+  const { finish, position: p } = g.attributes;
+  const ys = [];
+  for (let i = 0; i < p.count; i++)
+    if (finish.getX(i) === 9) {
+      const x = p.getX(i),
+        z = p.getZ(i);
+      assert.ok(x <= 3.001 && x >= 1.999 && z <= -1.249 && z >= -4.501 - x / 6);
+      ys.push(p.getY(i) - pavementHeight(heights, x, z));
+    }
+  assert.ok(ys.length > 3);
+  assert.ok(Math.abs(Math.max(...ys) - 0.112) < 0.001);
+});
+test("entrance links put the eye on the sidewalk facing the setback", async () => {
+  const { entranceView, inside } = await import("./app/villeray/geo.ts");
+  const d = JSON.parse(
+    gunzipSync(readFileSync("public/district/district.bin")),
+  );
+  const faces = d.buildings
+    .flatMap((b) => b.faces)
+    .filter((f) =>
+      ["7479–7483 rue Drolet", "7473–7477 rue Drolet"].includes(f.address),
+    );
+  assert.equal(faces.length, 2);
+  for (const f of faces) {
+    const { eye, target } = entranceView(f);
+    assert.ok(d.walk.some((r) => inside(eye, r)));
+    assert.ok(!d.walk.some((r) => inside(target, r)));
+  }
+});
+test("buildings without parcel cuts keep paths to mapped sidewalks", async () => {
+  const { facades, atStreet } = await import("./app/villeray/geo.ts");
+  const d = JSON.parse(
+    gunzipSync(readFileSync("public/district/district.bin")),
+  );
+  const yards = JSON.parse(
+    gunzipSync(readFileSync("public/greenery/yards.bin")),
+  );
+  const centers = d.buildings
+    .filter((b) => !b.faces.length)
+    .flatMap(facades)
+    .filter((f) => f.setback > 1.7)
+    .map((f) => atStreet(f.a, f.b, 0));
+  const covered = centers.filter(([cx, cz]) =>
+    yards.some(
+      ([, , x, z]) => Math.abs(x - cx) < 0.012 && Math.abs(cz - z) < 0.012,
+    ),
+  );
+  assert.ok(
+    covered.length > centers.length * 0.8,
+    covered.length + " of " + centers.length,
+  );
+});
+test("each material has a source, scale, tint and relief", () => {
+  const tiles = JSON.parse(readFileSync("app/villeray/ground-materials.json"));
+  assert.equal(tiles.length, 8);
+  const credits = readFileSync("public/licenses.txt", "utf8");
+  for (const { source, name, metres, tint, relief } of tiles) {
+    assert.ok(credits.includes("https://polyhaven.com/a/" + source + "\n"));
+    assert.equal(tint.length, 3);
+    assert.ok(metres > 1 && metres < 4 && relief > 0 && relief < 0.03);
+    assert.ok(readFileSync("public/greenery/" + name + ".webp").length > 0);
+  }
+});

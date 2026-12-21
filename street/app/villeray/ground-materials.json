@@ -1,0 +1,66 @@
+[
+  {
+    "name": "aggregate",
+    "source": "tarred_gravel",
+    "metres": 2.2,
+    "mean": 0.238,
+    "tint": [0.217, 0.211, 0.206],
+    "relief": 0.009
+  },
+  {
+    "name": "slab",
+    "source": "concrete_pavement_02",
+    "metres": 1.8,
+    "mean": 0.486,
+    "tint": [0.402, 0.373, 0.338],
+    "relief": 0.006
+  },
+  {
+    "name": "gravel",
+    "source": "gravel_floor",
+    "metres": 2.25,
+    "mean": 0.53,
+    "tint": [0.343, 0.302, 0.244],
+    "relief": 0.017
+  },
+  {
+    "name": "pavers",
+    "source": "concrete_pavers_02",
+    "metres": 2,
+    "mean": 0.38,
+    "tint": [0.298, 0.268, 0.232],
+    "relief": 0.009
+  },
+  {
+    "name": "brick",
+    "source": "red_brick_pavers",
+    "metres": 1.8,
+    "mean": 0.29,
+    "tint": [0.354, 0.148, 0.087],
+    "relief": 0.009
+  },
+  {
+    "name": "mulch",
+    "source": "wood_chip_path",
+    "metres": 2.1,
+    "mean": 0.38,
+    "tint": [0.165, 0.087, 0.041],
+    "relief": 0.019
+  },
+  {
+    "name": "stone",
+    "source": "grey_stone_path",
+    "metres": 1.8,
+    "mean": 0.34,
+    "tint": [0.277, 0.266, 0.245],
+    "relief": 0.017
+  },
+  {
+    "name": "blocks",
+    "source": "concrete_pavers",
+    "metres": 1.92,
+    "mean": 0.375,
+    "tint": [0.337, 0.311, 0.274],
+    "relief": 0.012
+  }
+]

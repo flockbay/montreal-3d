@@ -46,13 +46,7 @@ test("packed entrance paving meets the terrain along the full survey", async () 
     );
   }
   scene.traverse((o) => {
-    if (
-      !o.isMesh ||
-      o.material.name !== "concrete" ||
-      !o.parent.children.some((c) => c.material?.name === "cement") ||
-      o.parent.children.length !== 3
-    )
-      return;
+    if (!o.isMesh || o.material.name !== "Approach") return;
     const pos = o.geometry.attributes.position,
       idx = o.geometry.index,
       at = (i) =>

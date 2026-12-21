@@ -33,6 +33,7 @@ export function surveys(
   blocks: T.Group,
   trees: T.Group,
   snow: T.IUniform<number>,
+  surfaceApproach: (mesh: T.Mesh) => void,
   signal: AbortSignal,
   refresh: () => void,
   notify: (s: SurveyStatus) => void,
@@ -74,10 +75,12 @@ export function surveys(
       }
       model.position.set(row.origin[0], row.base, row.origin[1]);
       model.rotation.y = -Math.atan2(row.axis[1], row.axis[0]);
+      model.updateMatrixWorld(true);
       model.traverse((o) => {
         if (!(o instanceof T.Mesh)) return;
         o.castShadow = o.receiveShadow = true;
         const m: T.MeshStandardMaterial = o.material;
+        if (m.name === "Approach") surfaceApproach(o);
         if (/^(roof|Masonry|cement|zinc|stone)$/.test(m.name)) {
           m.onBeforeCompile = (shader) => {
             shader.uniforms.snow = snow;

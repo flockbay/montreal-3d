@@ -12,6 +12,7 @@ import {
   crownGeometry,
   type Forest,
 } from "./forest";
+import { type Approach, pavementHeight, sidewalkRise } from "./slabs";
 import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
 import * as T from "three";
@@ -851,6 +852,7 @@ export function details(
   drawings?: Drawings,
 ) {
   const pieces = new Instances();
+  const approaches: Approach[] = [];
   for (const b of data.buildings) {
     if (hidden.has(b.id)) continue;
     if (Math.hypot(x - b.center[0], z - b.center[1]) > 320) continue;
@@ -898,12 +900,16 @@ export function details(
       const storefront = occupied.has(frontKey(f.a, f.b));
       const shop = storefront || f.use === "commercial",
         stone = "#cfbe9f";
+      const access = (u: number, width: number, start: number) =>
+        approaches.push({ x: cx, z: cz, u, width, start });
       const ground = (u: number, v: number) =>
-        height(
+        sidewalkRise +
+        pavementHeight(
           data.heights,
           cx + (u * dx + v * dz) / w,
           cz + (u * dz - v * dx) / w,
-        ) - base;
+        ) -
+        base;
       const elevation = elevations?.get(f);
       if (elevation?.openings.some((p) => p.kind !== "balcony")) {
         furnish(
@@ -917,6 +923,7 @@ export function details(
           elevation.trimColor,
           elevation.ironColor,
           shop ? Math.min(4.05, Math.max(2.74, h / b.stories)) : 0,
+          access,
         );
         continue;
       }
@@ -1050,20 +1057,7 @@ export function details(
         }
       }
       if (pad > 0.1 && f.setback > 1.7) {
-        const length = f.setback - 1.2;
-        const slabs = Math.ceil(length / 0.6);
-        for (let s = 0; s < slabs; s++) {
-          const v = 1.2 + (length * (s + 0.5)) / slabs;
-          box(
-            door,
-            ground(door, v) - 0.08,
-            v,
-            1.48,
-            0.24,
-            length / slabs + 0.01,
-            "#b7b3a9",
-          );
-        }
+        access(door, 1.48, 1.17);
         if (hasStairs) {
           const run = Math.min(f.setback - 1.6, 4.45),
             end = ground(stairCenter, 1.35 + run);
@@ -1108,5 +1102,5 @@ export function details(
         box(0, h + 0.23, -3, 1.25, 0.46, 0.93, "#948f7e");
     }
   }
-  return pieces.render(new T.BoxGeometry());
+  return Object.assign(pieces.render(new T.BoxGeometry()), { approaches });
 }

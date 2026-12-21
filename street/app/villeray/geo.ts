@@ -255,3 +255,20 @@ export function rear(a: Point, b: Point, faces: Face[]) {
     );
   });
 }
+
+export function entranceView({ a, b, setback }: Face) {
+  const dx = b[0] - a[0],
+    dz = b[1] - a[1],
+    w = Math.hypot(dx, dz);
+  function offset(d: number, u: number): Point {
+    const [x, z] = atStreet(a, b, d);
+    return [x + (u * dx) / w, z + (u * dz) / w];
+  }
+  return {
+    eye: offset(setback + 1.1, Math.min(3, w * 0.42)),
+    target: offset(
+      Math.min(0.85, setback * 0.4),
+      -Math.min(2.45, w * 0.35) * Math.min(1, 2.3 / Math.max(1, setback)),
+    ),
+  };
+}

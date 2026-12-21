@@ -26,12 +26,14 @@ import {
   type Streets,
   type Pole,
 } from "./curb";
+import { pavementHeight, sidewalkRise } from "./slabs";
 import { pavement } from "./pavement";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { gunzipSync } from "three/addons/libs/fflate.module.js";
 import {
   atStreet,
+  entranceView,
   distance,
   facades,
   height,
@@ -67,18 +69,27 @@ export async function start(
   records: Observation[] = [],
   municipalOn = true,
 ) {
-  const [file, texture, streetFile, shopFile, forestFile, bark, drawingFile] =
-    await Promise.all([
-      fetch("/district/district.bin", { signal }),
-      new T.TextureLoader().loadAsync("/district/ground.webp"),
-      fetch("/district/streets.bin", { signal }),
-      fetch("/district/shops.bin", { signal }),
-      fetch("/greenery/forest.bin", { signal }),
-      new T.TextureLoader().loadAsync("/greenery/bark.webp"),
-      records.length
-        ? undefined
-        : fetch("/district/facades.bin", { signal }).catch(() => undefined),
-    ]);
+  const [
+    file,
+    texture,
+    streetFile,
+    shopFile,
+    forestFile,
+    bark,
+    yardFile,
+    drawingFile,
+  ] = await Promise.all([
+    fetch("/district/district.bin", { signal }),
+    new T.TextureLoader().loadAsync("/district/ground.webp"),
+    fetch("/district/streets.bin", { signal }),
+    fetch("/district/shops.bin", { signal }),
+    fetch("/greenery/forest.bin", { signal }),
+    new T.TextureLoader().loadAsync("/greenery/bark.webp"),
+    fetch("/greenery/yards.bin", { signal }),
+    records.length
+      ? undefined
+      : fetch("/district/facades.bin", { signal }).catch(() => undefined),
+  ]);
   if (!file.ok) throw Error("Missing map");
   const data: District = JSON.parse(
     new TextDecoder().decode(
@@ -157,9 +168,14 @@ export async function start(
   sun.shadow.normalBias = 0.075;
   sun.shadow.bias = -0.00018;
   const ambient = new T.HemisphereLight("#fcffff", "#ffe4d1", 1.46);
+  const yards = JSON.parse(
+    new TextDecoder().decode(
+      gunzipSync(new Uint8Array(await yardFile.arrayBuffer())),
+    ),
+  );
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, capturedRoofs, records),
-    paths = pavement(data, surface.material, streets, refresh),
+    paths = pavement(data, surface.material, streets, yards, refresh),
     blocks = buildings(
       data,
       texture,
@@ -171,7 +187,7 @@ export async function start(
     trees = gardens(data, forest, bark);
   const architecture = facadeMeshes(
     fitted,
-    (x, z) => height(data.heights, x, z),
+    (x, z) => pavementHeight(data.heights, x, z) + sidewalkRise,
     fitted.length ? brickFacing() : undefined,
   );
   function showMunicipal(on: boolean) {
@@ -181,7 +197,7 @@ export async function start(
         m.visible = m.userData.municipal === on;
   }
   showMunicipal(municipalOn);
-  world.add(paths.sidewalk);
+  world.add(paths.sidewalk, paths.courts);
   world.add(
     surface.group,
     blocks,
@@ -326,6 +342,7 @@ export async function start(
     blocks,
     trees,
     paths.snow,
+    paths.surfaceApproach,
     signal,
     () => {
       render.shadowMap.needsUpdate = true;
@@ -401,13 +418,13 @@ export async function start(
       poles = signs(streets.poles, y, t.x, t.z);
       world.add(close, poles);
       center = [t.x, t.z];
-      paths.update(t.x, t.z);
+      paths.update(t.x, t.z, close.approaches);
       sun.target.position.copy(t);
       sun.position.copy(t).add(lightDirection);
       render.shadowMap.needsUpdate = true;
     }
     architecture.visible = municipalOn && r < 500;
-    paths.sidewalk.visible = r < 165;
+    paths.courts.visible = paths.sidewalk.visible = r < 165;
     paths.grass.mesh.visible = trees.visible && !paths.snow.value && r < 54;
     if (paths.grass.mesh.visible) paths.grass.center(t.x, t.z);
     if (close) close.visible = r < 165;
@@ -889,6 +906,16 @@ export async function start(
       if (row && params.get("look") === "along") {
         yaw = alongStreet(row);
         pitch = -0.235;
+      } else if (walking && result.face && params.get("look") === "entrance") {
+        const {
+          eye: [x, z],
+          target: [u, v],
+        } = entranceView(result.face);
+        if (outside(x, z)) {
+          camera.position.set(x, pavementHeight(data.heights, x, z) + 1.72, z);
+          yaw = Math.atan2(x - u, z - v);
+          pitch = -0.19;
+        }
       }
     }
   } else if (location.hash === "#overview") overview();

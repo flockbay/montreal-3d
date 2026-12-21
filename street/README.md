@@ -26,11 +26,32 @@ The production project is peich/rue-drolet. Deploy only the contents of out/ and
 
 ## Villeray district
 
-The [district viewer](https://montreal3d.vercel.app/#overview) uses six generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all four files in public/greenery and the public catalogue. The complete staging area on the mini is runs/district/seasons/publish. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
+The [district viewer](https://montreal3d.vercel.app/#overview) uses six generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all 13 files in public/greenery and the public catalogue. The complete staging area on the mini is runs/district/forecourts/publish. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
 
 [Look along Drolet](https://montreal3d.vercel.app/?q=7413+drolet&view=street&look=along) to inspect the asphalt and sidewalk materials shared by both viewers. The district uses municipal sidewalk outlines and estimates a 10.5 cm rise above the terrain. The cracks and slab joints are illustrative. Run `node paving-walk.cjs https://montreal3d.vercel.app` to check texture loading, road contrast, crossing paint and the mobile walk.
 
 The search accepts business names, for example [Huis Clos](https://montreal3d.vercel.app/?q=huis+clos). A link with `?shop=<key>` selects an exact survey record. Each storefront card distinguishes estimated designs from signs drawn with a photographic reference. The city survey describes past occupancy. The viewer does not confirm that a business is still open.
+
+## Entrances and ground materials
+
+[View the corner from the sidewalk](https://montreal3d.vercel.app/?q=7479+drolet&view=street&look=entrance) or [look into the next garden](https://montreal3d.vercel.app/?q=7413+drolet&view=street&look=entrance). The entrance link aims across the setback for addresses with a mapped façade.
+
+The district uses the municipal sidewalk and estimates the wall from the roof edge. The modeller clips the ground between them against streets, sidewalks and neighbouring buildings. It uses the colours in Québec’s 2018 aerial photography to suggest vegetation and paving. On the filmed block, seven frontage segments also have a consistent signal from at least two municipal panorama masks. Shadows, cars and trees obscure many yards. The exact material and joint pattern are estimates. Where the evidence is ambiguous the address selects a stable variation. The 12,234 patches in `greenery/yards.bin` include split polygons and fronts without civic numbers.
+
+The viewer clips each procedural entrance path to the yard and splits triangles along the terrain grid. During packing, `frontage.mjs` seats the surveyed foundations, paving, plants and fences against that grid. The vertical correction fades out above the entrance so upper floors stay level. The public map and standalone guided walk have separate geometry.
+
+From the repository root on the mini, the compiler needs the aerial raster, district, frontages and saved camera poses and masks. Keep these inputs private.
+
+```sh
+export PYTHONPATH="$PWD/runs/city-only/lib:$PWD/runs/entries/pysun:$PWD/runs/layers/packages"
+runs/align-dec19/env/bin/python -m unittest neighbourhood.test_forecourts
+runs/align-dec19/env/bin/python -m neighbourhood.forecourts
+cd street
+npm run build
+node --test forecourts.test.mjs survey-ground.test.mjs
+```
+
+Each entry in `app/villeray/ground-materials.json` records a Poly Haven source ID, tile width in metres, colour calibration and relief. The renderer uses the order for finish IDs, with lawn and approach slabs at 8 and 9. To regenerate the WebP files, run `node ground-scans.mjs ../runs/district/forecourts` from `street`. The local folder holds the 1K diffuse JPEGs named by source ID. Credits are in `public/licenses.txt`.
 
 ## Trees and gardens
 

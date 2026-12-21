@@ -1,3 +1,5 @@
+import { surfaceApproach, yardMaterials } from "./forecourts";
+import { forecourtGeometry, type Approach, type Yard } from "./slabs";
 import { meadow } from "./forest";
 import { pavingScans, surfaceShader } from "../paving";
 import { pavementHeight, sidewalkGeometry, treeBeds } from "./slabs";
@@ -9,6 +11,7 @@ export function pavement(
   data: District,
   material: T.MeshLambertMaterial,
   streets: Streets,
+  yards: Yard[],
   refresh: () => void,
 ) {
   const canvas = document.createElement("canvas");
@@ -50,6 +53,12 @@ export function pavement(
   const sidewalk = new T.Mesh(new T.BufferGeometry(), concrete);
   const snow = { value: 0 };
   const grassTint = { value: new T.Color() };
+  const yard = yardMaterials(scans, lawn, cover, snow, grassTint, refresh);
+  const courts = new T.Mesh(
+    new T.BufferGeometry(),
+    new T.MeshLambertMaterial({ side: T.DoubleSide }),
+  );
+  yard.apply(courts.material, false);
   const coverage = `
     vec2 uvLocal=(groundPoint-origin)*vec2(1.,-1.)/160.+.5;
     vec4 path=texture2D(upClose,uvLocal);
@@ -67,6 +76,9 @@ export function pavement(
   }
   concrete.onBeforeCompile = (shader) => {
     localLayer(shader);
+    shader.uniforms.mulch = { value: yard.mulch };
+    shader.fragmentShader =
+      "uniform sampler2D mulch;\n" + shader.fragmentShader;
     surfaceShader(
       shader,
       scans,
@@ -74,8 +86,10 @@ export function pavement(
       ${coverage}
       diffuseColor.rgb=concreteColor(groundPoint,slab.x,slab.y,relief);
       if(path.r>path.g*1.8 && path.r<.3 && slab.y<.5) {
+        float chips=textureTone(mulch,groundPoint/2.1,.5);
         float soil=texture2D(aggregate,groundPoint*.75).r;
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.104,.067,.036)*(.3+soil*1.25),edge);
+        relief=chips*.018;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.104,.067,.036)*clamp(.32+soil*1.25+chips*2.95,.19,2.5),edge);
       } else if(chroma>.14 || path.r>.85) diffuseColor.rgb=mix(diffuseColor.rgb,path.rgb,path.a*edge);
       float dusting=clamp(.17+slab.y*.43+textureTone(aggregate,groundPoint*.6,.5)*.9,.06,.84);
       if(path.r>path.g*1.8 && path.r<.3 && slab.y<.5)
@@ -150,12 +164,25 @@ export function pavement(
   };
   return {
     sidewalk,
+    courts,
+    surfaceApproach: (mesh: T.Mesh) => surfaceApproach(mesh, yards, yard),
     grass,
     snow,
     grassTint,
     bikes: false,
     markings: true,
-    update(x: number, z: number) {
+    update(x: number, z: number, approaches?: Approach[]) {
+      if (approaches) {
+        courts.geometry.dispose();
+        courts.geometry = forecourtGeometry(
+          yards,
+          data.heights,
+          x,
+          z,
+          110,
+          approaches,
+        );
+      }
       if (center.x !== x || center.y !== z) {
         sidewalk.geometry.dispose();
         sidewalk.geometry = sidewalkGeometry(data.walk, data.heights, x, z);
@@ -250,6 +277,7 @@ export function pavement(
     },
     dispose() {
       texture.dispose();
+      yard.dispose();
       lawn.dispose();
       cover.dispose();
       for (const scan of Object.values(scans)) scan.value.dispose();

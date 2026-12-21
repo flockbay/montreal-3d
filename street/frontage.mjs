@@ -94,6 +94,12 @@ function seatSurvey(doc, bin, nodes, row, grade, heights, base) {
     }
     assert(!node.rotation && !node.scale);
     for (const prim of doc.meshes[node.mesh].primitives) {
+      if (
+        node.name === "Paths and iron fences" &&
+        doc.materials[prim.material].name === "concrete"
+      ) {
+        prim.material = doc.materials.push({ name: "Approach" }) - 1;
+      }
       const id = prim.attributes.POSITION;
       if (seen.has(id)) continue;
       seen.add(id);
