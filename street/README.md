@@ -26,7 +26,7 @@ The production project is peich/rue-drolet. Deploy only the contents of out/ and
 
 ## Villeray district
 
-The [district viewer](https://montreal3d.vercel.app/#overview) uses six generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all 13 files in public/greenery and the public catalogue. The complete staging area on the mini is runs/chateau/landmarks/release. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
+The [district viewer](https://montreal3d.vercel.app/#overview) uses six generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all 13 files in public/greenery and the public catalogue. The complete staging area on the mini is runs/chateau/gardens/release. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
 
 [Look along Drolet](https://montreal3d.vercel.app/?q=7413+drolet&view=street&look=along) to inspect the asphalt and sidewalk materials shared by both viewers. The district uses municipal sidewalk outlines and estimates a 10.5 cm rise above the terrain. The cracks and slab joints are illustrative. Run `node paving-walk.cjs https://montreal3d.vercel.app` to check texture loading, road contrast, crossing paint and the mobile walk.
 
