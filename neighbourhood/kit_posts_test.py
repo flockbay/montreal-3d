@@ -92,3 +92,66 @@ class TrialTest(unittest.TestCase):
                     self.assertIn(o[4], [upper[2], lower[2]])
                 if o[0] == "double":
                     self.assertEqual(o[4], ground[2])
+
+    def test_score_uses_check_camera_only_and_skips_hidden_marks(self):
+        from neighbourhood import kit_gallery_check as check
+
+        deck = [400, 800, 92, 2, "plain"]
+        test = {
+            "pose": [-2, 2.4, 17],
+            "id": "check",
+            "shift": [0, 0],
+            "registered": True,
+        }
+        x, y = arch.project(400, 92, 2, test["pose"], test["shift"])
+        marks = {"id": "check", "corners": [[x / 2, (y + 400) / 2], None, None, None]}
+        scores = check.errors([deck, deck], test, marks)
+        self.assertEqual(len(scores), 1)
+        self.assertGreater(scores[0][0], 1)
+        self.assertAlmostEqual(scores[0][1], 0)
+        self.assertFalse(
+            check.errors([deck, deck], test | {"registered": False}, marks)
+        )
+        with self.assertRaises(ValueError):
+            check.errors([deck, deck], test | {"id": "other"}, marks)
+
+    def test_scores_include_failed_registrations_and_both_methods(self):
+        from neighbourhood import kit_gallery_check as check
+
+        scores = list(check.evaluate())
+        self.assertEqual(len(scores), 6)
+        self.assertEqual(sum(bool(v["registered"]) for _, v, _ in scores), 5)
+        self.assertEqual(sum(len(r["posts"]) for _, _, r in scores), 12)
+        self.assertEqual(sum(len(r["marked"]) for _, _, r in scores), 14)
+
+    def test_constant_depth_control_keeps_landings_and_openings(self):
+        from neighbourhood import kit
+        from neighbourhood import kit_gallery_check as check
+        from neighbourhood import kit_gallery_trial as trial
+
+        rows, results = trial.replay()
+        for k, r in results.items():
+            if not r["plan"]:
+                continue
+            source = r["plan"]
+            signature = kit.signature(source)
+            fixed = check.control(k, rows[k], r)
+            self.assertEqual(kit.signature(source), signature)
+            self.assertEqual(fixed["openings"], source["openings"])
+            for before, after in zip(fixed["decks"], source["decks"], strict=True):
+                self.assertEqual(before[:3], after[:3])
+                self.assertEqual(before[3], 1.35)
+
+    def test_comparison_keeps_both_model_choices_and_camera(self):
+        from neighbourhood import kit_crosscheck
+
+        page = kit_crosscheck.method_picker(
+            "</header></style>house = data[i];load(0);",
+            "Control",
+            "Fixed depth",
+            "Drawing",
+        )
+        self.assertIn("row.baseline", page)
+        self.assertIn("Fixed depth", page)
+        self.assertIn("Drawing", page)
+        self.assertIn("selectedIndex = angle", page)

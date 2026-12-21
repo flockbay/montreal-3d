@@ -80,3 +80,22 @@ The [balcony front detector](kit_fascia.py) searches horizontal paint bands in t
 Run `"$q" -m neighbourhood.kit_fascia_review` for `~/Downloads/Montreal3D-BalconyDepth.html`. I inspected all five renders and checked desktop and 390 px layouts. The revised models combine automatic openings and balcony estimates with estimated stair routes, step counts and colours. Ground depth follows the landing and the separate-door variant assumes equal storey spacing. The triangular parapet at 7300 and roof ornament at 7406 are still missing. No production changes.
 
 Priorities for the next checks are a fresh depth test on 175, 177, 178, 185, 186 and 187, discriminating railings from door jambs at 183, and fitting roof silhouettes like 137. Compare held-out corners even when the projection is worse. The private scratch files `portal_check.py`, `landing.py` and `testband.py` reproduce the exploratory checks. The first two have seen reserved cameras or manual labels and must stay outside training.
+
+## Fresh Saint-Denis depth check, 23:43 EST
+
+Commit `b66e5ac` froze six addresses and five renderable layouts before I viewed the two reserved panoramas, 1051924012928859 and 532212779555969. The [post detector](kit_posts.py) triangulates pairs of vertical edges that continue below the upper gallery and the lower landing. It looks for a horizontal edge that stops near each post on two levels, rejects competing depths and estimates one shared depth. I specified the opening pattern, spacing, materials, stairs and step counts from the two working photos. The component size and projection are automatic in four cases. None of the six was used to fit the detector with a check photo.
+
+I reviewed the six comparisons and marked visible [check corners](kit_gallery_checks.json) before computing the scores. Five addresses registered. At three, the detector produced a measurable result. Across 12 visible corners the mean distance from the marked points dropped from 59.0 to 21.6 pixels in the full rectified crop. The comparison uses the same horizontal positions and heights, changing only depth from 1.35 m. This is an image-space check across two panoramas shared by three buildings. The sample is small and these are selected three-storey façades with visible balconies.
+
+| Saint-Denis | Post fit | Mean projection error | What remains |
+| --- | --- | --- | --- |
+| 7447–7451 | Ambiguous | No automatic score | Paired manual corner marks supported a 2.04 m landing. The two visible left corners averaged 5.1 px with the marked model. |
+| 7453–7457 | 2.20 m | 69.9 to 17.2 px | The stairs and lower door differ. Paired marks gave 3.3 px. |
+| 7454–7458 | 1.73 m | Unscored | The check did not register. A tree hides the middle doors. |
+| 7477–7481 | 2.01 m | 50.4 to 12.1 px | A three-pane ground window is missing. Paired marks gave 4.2 px. |
+| 7478–7484 | Width rejected | No automatic score | The mapped frontage is only 4.11 m. Paired marks gave 1.69 m depth and 4.2 px error. I withheld the building pending a parcel check. |
+| 7483–7487 | 2.00 m | 56.7 to 35.3 px | The left corners miss by 67.6 and 63.6 px. Their predicted location in the first working crop was only 8 px from the edge. The right corners miss by 5.0 and 5.1 px. |
+
+Run `"$q" -m neighbourhood.kit_gallery_check` to reconstruct the five comparisons in `~/Downloads/Montreal3D-Saint-Denis.html`. I checked desktop, 390 px, Fixed depth, Fitted and Overlay photo. The private page starts at 7453. Stair shapes, threshold heights, coatings and obscured doors remain estimates. The alternative models are local only.
+
+The two panoramas are now open, including 189. For subsequent unseen checks reserve only 008, 010, 017, 019, 021, 142, 144, 147 and 159 from the 45. Next investigate 186 using neighbouring frontage geometry, add an edge-visibility flag for 187, and test curved parapet and pediment fitting on the remaining streets. Where another check is impossible, report the exercise as development. Keep all frozen predictions intact.

@@ -246,13 +246,21 @@ def gallery(check=False):
         flags=re.DOTALL,
         count=1,
     )
+    target.write_text(
+        method_picker(page, "Automatic drawing", "Openings only", "With parts")
+    )
+
+
+def method_picker(page, title, alternate, primary):
+    from html import escape
+
     page = page.replace(
         "</header>",
-        """</header>
-    <div id="methods" role="group" aria-label="Automatic drawing method">
-      <small>Automatic drawing</small>
-      <button id="plain" aria-pressed="false">Openings only</button>
-      <button id="fitted" aria-pressed="true">With parts</button>
+        f"""</header>
+    <div id="methods" role="group" aria-label="{escape(title)} method">
+      <small>{escape(title)}</small>
+      <button id="plain" aria-pressed="false">{escape(alternate)}</button>
+      <button id="fitted" aria-pressed="true">{escape(primary)}</button>
     </div>""",
     ).replace(
         "</style>",
@@ -286,7 +294,7 @@ def gallery(check=False):
     }
     load(0);""",
     )
-    target.write_text(page)
+    return page
 
 
 if __name__ == "__main__":
