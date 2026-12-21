@@ -77,9 +77,9 @@ def bands(view, center, level):
     return sorted(out, key=lambda a: -a[3])[:24]
 
 
-def candidates(views, center, level):
+def candidates(views, center, level, max_offset=52, min_support=0):
     for a, b in product(*(bands(v, center, level) for v in views)):
-        if abs(a[2] - b[2]) > 45:
+        if abs(a[2] - b[2]) > 45 or min(a[3], b[3]) < min_support:
             continue
         pair = [stereo(views, [[p[i], p[2]] for p in (a, b)]) for i in (0, 1)]
         if not all(pair):
@@ -98,7 +98,7 @@ def candidates(views, center, level):
         y = points[:, :, 1].mean()
         if (
             abs(y - level) > 78
-            or abs((l + r) / 2 - center) > 52
+            or abs((l + r) / 2 - center) > max_offset
             or not 275 < r - l < 635
         ):
             continue
@@ -123,3 +123,28 @@ def find(views, center, levels):
             continue
         choices.append((s + t - drift / 100 - abs(a[3] - b[3]), [a, b]))
     return max(choices, default=(0, []))[1]
+
+
+def ledge(views, wall, doorway, side):
+    """A single projecting gallery can extend past the doors away from a lateral stair."""
+    if (
+        side not in ("left", "right")
+        or len(views) != 2
+        or views[0]["id"] == views[1]["id"]
+        or not all(v["registered"] and v["pose"][2] > 6 for v in views)
+    ):
+        return
+    l, _, r, _ = wall
+    a, b, y = doorway
+    options = []
+    for merit, deck in candidates(
+        views, (a + b) / 2, y, max_offset=170, min_support=0.62
+    ):
+        left, right, h, _, _ = deck
+        if not (l <= left <= a < b <= right <= r) or abs(h - y) > 36:
+            continue
+        clearance = left - l if side == "left" else r - right
+        if clearance < 80:
+            continue
+        options.append((merit, deck))
+    return max(options, default=(0, None))[1]
