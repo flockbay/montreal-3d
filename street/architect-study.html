@@ -95,6 +95,21 @@
       .view {
         position: relative;
       }
+      .marks {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        filter: drop-shadow(0 1px 2px #001e25);
+        fill: none;
+        stroke: #7affeb;
+        stroke-width: 5;
+      }
+      .marks circle {
+        stroke: #ffe568;
+        stroke-width: 7;
+      }
       .ghost {
         position: absolute;
         inset: 0;
@@ -109,7 +124,8 @@
         cursor: default;
       }
       .alignment {
-        gap: 14px;
+        gap: 12px;
+        flex-wrap: wrap;
       }
       canvas {
         cursor: grab;
@@ -251,6 +267,7 @@
         <label for="angle">Camera</label
         ><select id="angle" aria-label="Camera"></select
         ><button id="reset">Reset view</button>
+        <button id="marks" aria-pressed="false" hidden>Marks</button>
       </div>
     </nav>
     <div id="tabs">
@@ -258,7 +275,7 @@
     </div>
     <main>
       <figure>
-        <img alt="Rectified municipal photograph" />
+        <div class="view"><img alt="Rectified municipal photograph" /></div>
         <figcaption>Municipal photo<span id="source"></span></figcaption>
       </figure>
       <figure>
@@ -361,13 +378,43 @@
         pitch = 0,
         zoom = 1,
         orbit = false;
+      function reviewMarks() {
+        for (const svg of all(".marks")) svg.remove();
+        const view = house.views[$("#angle").selectedIndex];
+        const btn = $("#marks");
+        btn.hidden = !house.views.some((v) => v.marks);
+        btn.disabled = orbit || !view.marks;
+        if (btn.disabled || btn.getAttribute("aria-pressed") !== "true") return;
+        const [, , w, h] = house.crop;
+        function element(type, props) {
+          const el = document.createElementNS("http://www.w3.org/2000/svg", type);
+          for (const [key, value] of Object.entries(props))
+            el.setAttribute(key, value);
+          return el;
+        }
+        const svg = element("svg", {
+          class: "marks",
+          viewBox: `0 0 ${w} ${h}`,
+          "aria-hidden": true,
+        });
+        for (const [x, y, width, height, partial] of view.marks.boxes) {
+          const box = element("rect", { x, y, width, height });
+          if (partial) box.setAttribute("stroke-dasharray", "16 13");
+          svg.append(box);
+        }
+        for (const [cx, cy] of view.marks.points)
+          svg.append(element("circle", { cx, cy, r: 16 }));
+        for (const container of all(".view"))
+          container.append(svg.cloneNode(true));
+      }
       function overlay() {
+        reviewMarks();
         const visible =
           !orbit && $("#overlay").getAttribute("aria-pressed") === "true";
         for (const img of all(".ghost")) img.hidden = !visible;
         $("#overlay").disabled = orbit;
       }
-      $("#overlay").onclick = (e) => {
+      $("#marks").onclick = $("#overlay").onclick = (e) => {
         const btn = e.currentTarget;
         btn.setAttribute(
           "aria-pressed",
