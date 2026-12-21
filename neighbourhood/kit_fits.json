@@ -1,0 +1,1141 @@
+{
+  "7300": {
+    "source": "1e1353b76d867bbb9321c3bda41b5c3d43656bd8f3c2415b586cd565e97562a8",
+    "parts": {},
+    "model": "9a9ded770792f0866b09328afa467481abdda6f83b810d0192e57d3f39b5e013",
+    "reason": "No component supported by both views"
+  },
+  "7316": {
+    "source": "6f222b7f8a887bfa0bae0a615f90d2768d25093b6b4de691b957e065cc350bb0",
+    "parts": {},
+    "model": "7877eb3764c4627a24451a1b8293a24148930cd3a668b22bf8e62e3ef82bb27c",
+    "reason": "Missing camera alignment"
+  },
+  "7330": {
+    "source": "52582e00774e8d29ec7ffb86a21fa009a6ea8ba32989455efc20b038377097b7",
+    "parts": {},
+    "model": "d4f8d9757424720385f88619216cff812be2fb28429de905a3e40a63dec5e4f8",
+    "reason": "No component supported by both views"
+  },
+  "7331": {
+    "source": "f8d336244958004c310b10a0387b908e75e6abc2072e118aaa3bb6cebb00d185",
+    "parts": {
+      "balcony": {
+        "name": "Projecting balcony",
+        "description": "The two photographs support an upper deck in front of the wall. The exposed slab edge and railing constrain its projection.",
+        "parameters": {
+          "Span": "3.94 m",
+          "Projection": "1.40 m",
+          "Floor height": "8.40 m",
+          "Guard": "1.08 m",
+          "Fitted decks": "1"
+        },
+        "bounds": [
+          -1.5988854059204678,
+          7.930000000000001,
+          -0.21,
+          2.7411145940795327,
+          9.93,
+          1.65
+        ],
+        "confidence": 0.63,
+        "decks": [
+          {
+            "x": [
+              412,
+              806
+            ],
+            "posts": 1.96,
+            "z": 1.4,
+            "dy": 12,
+            "height": 108,
+            "score": 1.848,
+            "base": 1.559,
+            "edge": 0.66,
+            "rail": 0.354,
+            "corr": 0.032,
+            "index": 0,
+            "before": [
+              408,
+              792,
+              8,
+              1.51,
+              "plain"
+            ],
+            "after": [
+              412,
+              806,
+              20,
+              1.4,
+              "plain"
+            ],
+            "confidence": 0.63
+          }
+        ]
+      }
+    },
+    "model": "8465d4f4d0a2c80fc9497281a3399f02f30df00c388e759a678dfc41394308ff",
+    "reason": null
+  },
+  "7341": {
+    "source": "be2530a17d72e28541a843053d2ff0bfb5195bc5ef83b2bbb4006747f6969da6",
+    "parts": {},
+    "model": "49f52b2e7df33f53b57f90960e1f01ec1c08652262dddf6bb91549ca6cc1ba51",
+    "reason": "No component supported by both views"
+  },
+  "7342": {
+    "source": "839af04ec48be09dc01e3e8322e0236a5a5711f1a8460a81d7295c5a36e08763",
+    "parts": {},
+    "model": "eb1261012bf33e572419b3ba8404b7b23cc1159f1c394871a8af58cec73c1fa8",
+    "reason": "No component supported by both views"
+  },
+  "7347": {
+    "source": "b908bae24118dba68702ffec01ec1a302b19471798031e6ea492ab940222d670",
+    "parts": {
+      "balcony": {
+        "name": "Projecting balcony",
+        "description": "The two photographs support an upper deck in front of the wall. The exposed slab edge and railing constrain its projection.",
+        "parameters": {
+          "Span": "4.18 m",
+          "Projection": "1.40 m",
+          "Floor height": "8.44 m",
+          "Guard": "1.02 m",
+          "Fitted decks": "1"
+        },
+        "bounds": [
+          -0.7499648620427084,
+          7.97,
+          -0.21,
+          3.8300351379572914,
+          9.969999999999999,
+          1.65
+        ],
+        "confidence": 0.702,
+        "decks": [
+          {
+            "x": [
+              526,
+              944
+            ],
+            "posts": 1.76,
+            "z": 1.4,
+            "dy": 4,
+            "height": 102,
+            "score": 1.983,
+            "base": 1.54,
+            "edge": 0.864,
+            "rail": 0.425,
+            "corr": -0.067,
+            "index": 0,
+            "before": [
+              500,
+              944,
+              12,
+              1.57,
+              "plain"
+            ],
+            "after": [
+              526,
+              944,
+              16,
+              1.4,
+              "plain"
+            ],
+            "confidence": 0.702
+          }
+        ]
+      }
+    },
+    "model": "459995b14a058dde37094c5377f57bbb1a5d0eaa54132c7f6b1b26d707281b16",
+    "reason": null
+  },
+  "7352": {
+    "source": "891fd7bf24ee4fbdb14a527d087aa14d11a0de46c466ef737738763a0f9c3a68",
+    "parts": {},
+    "model": "071117acea23f80f75a49c86d2e99f2689ecd73ebc35fa407af13019ff14e664",
+    "reason": "No component supported by both views"
+  },
+  "7353": {
+    "source": "9f33257506a3a6607fed0a32a88f508c75d21c02a85f7aac843a5fe93ace5af9",
+    "parts": {},
+    "model": "bf5b75770fefcb56d6415f641ce90b69b686606e3c573574ee732559a36ad5c0",
+    "reason": "No component supported by both views"
+  },
+  "7358": {
+    "source": "6487ab40e6e92237d01c0973992bc9fe220cd04cbbf4f29229c8851456c418e4",
+    "parts": {},
+    "model": "b62ad97d39eb86e2ecff8f5f7b3188f88af677080a1e957f8ce89396314726a2",
+    "reason": "No component supported by both views"
+  },
+  "7359": {
+    "source": "efb6b9c62f920bc2ad67e51aada6cdb504cb6d7b5125d8268d12d5fe31fd4120",
+    "parts": {},
+    "model": "6b8cbdfb5ed5acd5ef161466babb8bc929c03b6dd30a8424204f9f6ffc1c9d86",
+    "reason": "No component supported by both views"
+  },
+  "7364": {
+    "source": "c53e6a77bfa5273ca3ae9f8b978f22dc8619ee8269a495e34a15121735bb30d0",
+    "parts": {},
+    "model": "364b26f933569196451e8a70c44b0cf7a64e146bb3b69b8deb834c15c61e374c",
+    "reason": "No component supported by both views"
+  },
+  "7365": {
+    "source": "0bb64ae0eb03c3918141c3f4f0123cf5ef275623c487f0d66e1e65533405cffa",
+    "parts": {},
+    "model": "900261f525076138faa7f2bb02963880d841a1eca03b5f457edbc914b0bc8514",
+    "reason": "No component supported by both views"
+  },
+  "7375": {
+    "source": "a0bd19d0ef655078556813f43d6f60683d9f6a18e89a98c687554c4729ce32e7",
+    "parts": {
+      "balcony": {
+        "name": "Projecting balcony",
+        "description": "The two photographs support an upper deck in front of the wall. The exposed slab edge and railing constrain its projection.",
+        "parameters": {
+          "Span": "3.16 m",
+          "Projection": "1.32 m",
+          "Floor height": "4.96 m",
+          "Guard": "1.08 m",
+          "Fitted decks": "4"
+        },
+        "bounds": [
+          2.098076059497573,
+          4.49,
+          -0.21,
+          5.658076059497573,
+          6.49,
+          1.57
+        ],
+        "confidence": 0.775,
+        "decks": [
+          {
+            "x": [
+              546,
+              862
+            ],
+            "posts": 1.87,
+            "z": 0.8,
+            "dy": -4,
+            "height": 108,
+            "score": 2.189,
+            "base": 1.68,
+            "edge": 0.93,
+            "rail": 0.463,
+            "corr": 0.192,
+            "index": 0,
+            "before": [
+              548,
+              852,
+              86,
+              1.3,
+              "plain"
+            ],
+            "after": [
+              546,
+              862,
+              82,
+              0.8,
+              "plain"
+            ],
+            "confidence": 0.749
+          },
+          {
+            "x": [
+              542,
+              858
+            ],
+            "posts": 2.19,
+            "z": 0.8,
+            "dy": 0,
+            "height": 108,
+            "score": 2.825,
+            "base": 2.673,
+            "edge": 1.427,
+            "rail": 0.534,
+            "corr": -0.057,
+            "index": 2,
+            "before": [
+              548,
+              852,
+              362,
+              1.3,
+              "plain"
+            ],
+            "after": [
+              542,
+              858,
+              362,
+              0.8,
+              "plain"
+            ],
+            "confidence": 0.687
+          },
+          {
+            "x": [
+              1102,
+              1426
+            ],
+            "posts": 1.28,
+            "z": 1.32,
+            "dy": 4,
+            "height": 106,
+            "score": 1.897,
+            "base": 1.373,
+            "edge": 0.975,
+            "rail": 0.441,
+            "corr": 0.033,
+            "index": 1,
+            "before": [
+              1124,
+              1428,
+              86,
+              1.3,
+              "plain"
+            ],
+            "after": [
+              1102,
+              1426,
+              90,
+              1.32,
+              "plain"
+            ],
+            "confidence": 0.723
+          },
+          {
+            "x": [
+              1112,
+              1428
+            ],
+            "posts": 1.52,
+            "z": 1.32,
+            "dy": 2,
+            "height": 108,
+            "score": 2.382,
+            "base": 1.861,
+            "edge": 1.246,
+            "rail": 0.528,
+            "corr": 0.195,
+            "index": 3,
+            "before": [
+              1124,
+              1428,
+              362,
+              1.3,
+              "plain"
+            ],
+            "after": [
+              1112,
+              1428,
+              364,
+              1.32,
+              "plain"
+            ],
+            "confidence": 0.775
+          }
+        ]
+      },
+      "enclosed": {
+        "accent": false,
+        "prior": [
+          [
+            964,
+            -120,
+            6
+          ],
+          [
+            964,
+            -36,
+            6
+          ],
+          [
+            964,
+            44,
+            6
+          ],
+          [
+            964,
+            128,
+            6
+          ],
+          [
+            964,
+            212,
+            6
+          ],
+          [
+            964,
+            304,
+            6
+          ],
+          [
+            964,
+            408,
+            6
+          ]
+        ],
+        "name": "Enclosed stairwell",
+        "description": "Glazing above the lobby. Two photographs constrain the centre bar and crossbars. The stair behind the glass is hidden.",
+        "parameters": {
+          "Bay width": "1.68 m",
+          "Glazing height": "5.31 m",
+          "Pane grid": "2 \u00d7 6",
+          "Landing band": "33 cm"
+        },
+        "bounds": [
+          -0.02192394050242541,
+          4.48,
+          -0.12,
+          1.6580760594975752,
+          9.88,
+          0.14
+        ],
+        "confidence": 0.81,
+        "rect": [
+          880,
+          -128,
+          1048,
+          412
+        ],
+        "rows": [
+          -124,
+          -45,
+          42,
+          127,
+          215,
+          248,
+          328,
+          407
+        ],
+        "centre": 966,
+        "colors": [
+          [
+            "#5d6267",
+            "#5c6066"
+          ],
+          [
+            "#505358",
+            "#53565c"
+          ],
+          [
+            "#4b4d52",
+            "#4c4e52"
+          ],
+          [
+            "#51555a",
+            "#4b4e52"
+          ],
+          [
+            "#676969",
+            "#585a5b"
+          ],
+          [
+            "#434549",
+            "#494c50"
+          ],
+          [
+            "#404247",
+            "#3e3f43"
+          ]
+        ]
+      }
+    },
+    "model": "45e77ff698c659e29e5e7ebef00bf1b3bb3be4c21d4144fddf4d192890a37513",
+    "reason": null
+  },
+  "7380": {
+    "source": "97862ea83c815db4fc50e15580e484a8e8e76dff97c979f3523920cf348a2bd9",
+    "parts": {},
+    "model": "ddd4e92c024cda4eac725efce6b0c9d43b74284ac8a65ded1215996c5d587777",
+    "reason": "Missing camera alignment"
+  },
+  "7391": {
+    "source": "fad150073eee63c91a64ecd78a6ca752b9e26fad6b2b53c754f25a9b49cb215c",
+    "parts": {},
+    "model": "1cc68d99852c730b566c8bbac8fe03f3933514ae5a48c997a835548cc2b9be9f",
+    "reason": "No component supported by both views"
+  },
+  "7394": {
+    "source": "9ef12ad300ee12811bdb9969e54b45b01e814231c6c1975a4e7f0fe7569e7884",
+    "parts": {},
+    "model": "e1d94b27e4497f11ea5954c3054343cc14501acfd1e57a23afeed1415e0b3285",
+    "reason": "No component supported by both views"
+  },
+  "7403": {
+    "source": "830872fa90317e7b2112af44bf9727c609370477eec0e3f179d7222f18a42927",
+    "parts": {},
+    "model": "18ccd922a8fcb387a8e39aced82cc571acc9a7505b0883fb81da82c4d614e145",
+    "reason": "No component supported by both views"
+  },
+  "7410": {
+    "source": "ceca7e6d6af62617a08fd3197b2f20192039ee4faf6681643547f47413d16786",
+    "parts": {
+      "mansard": {
+        "name": "Mansard roof",
+        "description": "A steep shingled front meets a shallow upper plane. The side and rear roof shapes remain unconfirmed.",
+        "confidence": 0.79,
+        "parameters": {
+          "Front pitch": "69\u00b0",
+          "Upper pitch": "9\u00b0",
+          "Front drop": "1.82 m",
+          "Horizontal run": "0.70 m",
+          "Roof span": "6.24 m"
+        },
+        "bounds": [
+          -3.386695554406617,
+          5.789,
+          -0.984,
+          2.853304445593383,
+          7.973999999999999,
+          0.5665758157389635
+        ],
+        "before": [
+          [
+            2.813304445593383,
+            7.64,
+            0
+          ],
+          [
+            2.813304445593383,
+            5.8,
+            0.92
+          ]
+        ],
+        "after": [
+          [
+            2.853304445593383,
+            7.834,
+            -0.234
+          ],
+          [
+            2.853304445593383,
+            6.0089999999999995,
+            0.46657581573896356
+          ]
+        ],
+        "break": -0.234,
+        "height": 7.834,
+        "upper": 0.156,
+        "fall": 2.605,
+        "drop": 1.825,
+        "returns": 29
+      }
+    },
+    "model": "0625a760e683584541ebe0d5692a14d23af5b9b8d1aac5394b57d9a21282a703",
+    "reason": null
+  },
+  "7416": {
+    "source": "9f9205549e6797f0e6e235b98e98a84f8b761be35ef7d84dbb2a37853d163c66",
+    "parts": {},
+    "model": "5f50722ac8bc0db2a29f2af92cbbb4b2b54931e76ccfe77dcec1e08a29f3053a",
+    "reason": "No component supported by both views"
+  },
+  "7419": {
+    "source": "0cde56c20ebd714f0dba0464288e439be61f4e9fae338c29c7cacf597926f05f",
+    "parts": {},
+    "model": "bd82283dd31133c00b8afa14bac991befa231c51f32552e67726706bc7f1e47d",
+    "reason": "No component supported by both views"
+  },
+  "7426": {
+    "source": "3f48e51a0ccf4966795ce358d4e24cefba05c73faebd5fb3805bc3538f293e07",
+    "parts": {},
+    "model": "548f6274ca6ad877d0ef73f66318f5b9e5063e50330e670cf30d1550ab85addf",
+    "reason": "No component supported by both views"
+  },
+  "7431": {
+    "source": "20ded6d95b0c6beb0046b4e788899fc43e813c2ab0b7d23b4e232e340982431e",
+    "parts": {
+      "balcony": {
+        "name": "Projecting balcony",
+        "description": "The two photographs support an upper deck in front of the wall. The exposed slab edge and railing constrain its projection.",
+        "parameters": {
+          "Span": "2.28 m",
+          "Projection": "1.32 m",
+          "Floor height": "7.57 m",
+          "Guard": "0.94 m",
+          "Fitted decks": "2"
+        },
+        "bounds": [
+          -2.766210288100913,
+          7.1000000000000005,
+          -0.21,
+          -0.08621028810091252,
+          9.1,
+          1.57
+        ],
+        "confidence": 0.807,
+        "decks": [
+          {
+            "x": [
+              262,
+              490
+            ],
+            "posts": 2.96,
+            "z": 1.32,
+            "dy": 8,
+            "height": 94,
+            "score": 2.833,
+            "base": 2.359,
+            "edge": 1.036,
+            "rail": 0.542,
+            "corr": 0.039,
+            "index": 0,
+            "before": [
+              244,
+              504,
+              95,
+              1.07,
+              "plain"
+            ],
+            "after": [
+              262,
+              490,
+              103,
+              1.32,
+              "plain"
+            ],
+            "confidence": 0.807
+          },
+          {
+            "x": [
+              270,
+              492
+            ],
+            "posts": 2.9,
+            "z": 1.32,
+            "dy": 6,
+            "height": 84,
+            "score": 3.128,
+            "base": 2.894,
+            "edge": 1.291,
+            "rail": 0.639,
+            "corr": 0.038,
+            "index": 1,
+            "before": [
+              244,
+              504,
+              367,
+              1.07,
+              "plain"
+            ],
+            "after": [
+              270,
+              492,
+              373,
+              1.32,
+              "plain"
+            ],
+            "confidence": 0.751
+          }
+        ]
+      }
+    },
+    "model": "73af0a559f8dd08d9e1bb5aaf2054910d403f01129e2d4d50b8c9e90906ea3f9",
+    "reason": null
+  },
+  "7434": {
+    "source": "941e91de7a382299f1a73908ec5c0c46a273da774e32febcbb1b47450821ba4c",
+    "parts": {},
+    "model": "c2400ee6137a2421218d435f5f08e5b4746a7d996d3f2b0f0895ae2c9a6077db",
+    "reason": "No component supported by both views"
+  },
+  "7437": {
+    "source": "0df6fdfb0d02aaf5355137ec68f626212b9382339678b1c84be2b36ab84ffcdf",
+    "parts": {},
+    "model": "9c7d9ba02971e977031f8c5c184470f347d9a09cd4b5889294e829653c404a0a",
+    "reason": "No component supported by both views"
+  },
+  "7444": {
+    "source": "4e4c481caf274f6a7ed22e467bf83efb6589ebc70330c9f34013fe5a046ff5b1",
+    "parts": {},
+    "model": "1da7f0383554c68d2b78fede16846697f2eded1dd7ddcc22212d7aa5efb790e8",
+    "reason": "No component supported by both views"
+  },
+  "7447": {
+    "source": "3b6a96383be8d7b5af3389bd7229fe82da7ad28b4c9d2e747cec2353aafa98bc",
+    "parts": {},
+    "model": "c9fbc01886b644f3ba08b6da0ef59020dc950e55249466be7c0890edff0e934d",
+    "reason": "No component supported by both views"
+  },
+  "7453": {
+    "source": "7e0659216693114e7f58d4a5882dc006d8ec459b447d20d954438eb6559f7403",
+    "parts": {},
+    "model": "d4e0e97d6968ff18dfc1a14f686325d98ac34be0fd4a99736b91bcb4cf63f28c",
+    "reason": "No component supported by both views"
+  },
+  "7458": {
+    "source": "65af091c82e17152a84c71593e845a0ee90e109e20383d08842199c32f24f827",
+    "parts": {},
+    "model": "706160578bbe81baa13d5deb30da4d93d038609a8dd079ba353ea062b737322c",
+    "reason": "No component supported by both views"
+  },
+  "7459": {
+    "source": "8bf824905e3bc508f996d4341d96648ea38954c91e7645a7b6f6b061eba405d7",
+    "parts": {},
+    "model": "4f09ca64aa7dbd649fe21ea5692d1fc798cc8e0ca00d808ae41d6e8baf56e8c5",
+    "reason": "Insufficient angle separation"
+  },
+  "7462": {
+    "source": "0f363eafbec0ae566f70891a8d5887b903550e81913fe15a2734f89242f53699",
+    "parts": {},
+    "model": "f2048e7d84ae0f6dbab7ec9e0529471f8f6c0009af55c0fed8d999d6df0014ad",
+    "reason": "No component supported by both views"
+  },
+  "7470": {
+    "source": "985bdfe73eed21fbb10e1bedbfd897217fcc615df01e4061bc1a671cdfec2454",
+    "parts": {},
+    "model": "02178fecafe222e8768a166fd2785385a7d34778e6a5a47c949f2412aa3d90ea",
+    "reason": "No component supported by both views"
+  },
+  "7472": {
+    "source": "cd5efb549749ce4982d712c2fa74c28b054e12b0cab41ce088860deb37861b12",
+    "parts": {},
+    "model": "03e45f5eb8761dc3540cdd2bd1c2e61b1e9ce263a35bf0fc8cb8d08ba866052c",
+    "reason": "No component supported by both views"
+  },
+  "7473": {
+    "source": "a322bf32d415c8ac00f6c2c2799cfe74d1342874d576ac37b19db863e3dfd383",
+    "parts": {},
+    "model": "a4ba4442e27b7b8b23bdac2e909527d734060a10f030c133246c668e9545544b",
+    "reason": "No component supported by both views"
+  },
+  "7476": {
+    "source": "ad345da3792d172a8bfa41219998be4f04b011499abd0e765560b71c3ee76017",
+    "parts": {},
+    "model": "05bda5d68639d76fab3ecd8c6da7dede8a673d4de82228da803cf6bced7cdfb6",
+    "reason": "No component supported by both views"
+  },
+  "7477": {
+    "source": "e82ed2308889bdcfdb0d5926ccd87614afe51cae895bfe91361d871647adfae5",
+    "parts": {
+      "enclosed": {
+        "accent": true,
+        "prior": [
+          [
+            586,
+            -112,
+            1
+          ],
+          [
+            586,
+            -24,
+            1
+          ],
+          [
+            586,
+            68,
+            1
+          ],
+          [
+            586,
+            156,
+            1
+          ],
+          [
+            586,
+            248,
+            1
+          ],
+          [
+            586,
+            336,
+            1
+          ]
+        ],
+        "name": "Enclosed stairwell",
+        "description": "Glazing above the lobby. Two photographs constrain the centre bar and crossbars. The stair behind the glass is hidden.",
+        "parameters": {
+          "Bay width": "1.48 m",
+          "Glazing height": "5.41 m",
+          "Pane grid": "2 \u00d7 6",
+          "Landing band": "38 cm"
+        },
+        "bounds": [
+          -0.005613899700330549,
+          4.32,
+          -0.12,
+          1.474386100299669,
+          9.76,
+          0.14
+        ],
+        "confidence": 1.0,
+        "rect": [
+          512,
+          -116,
+          660,
+          428
+        ],
+        "rows": [
+          -110,
+          -28,
+          58,
+          144,
+          228,
+          266,
+          349,
+          431
+        ],
+        "centre": 588,
+        "colors": [
+          [
+            "#505257",
+            "#5b6169"
+          ],
+          [
+            "#5c5f60",
+            "#5d646a"
+          ],
+          [
+            "#5d5f60",
+            "#5b6369"
+          ],
+          [
+            "#5a5c5c",
+            "#555b5f"
+          ],
+          [
+            "#6f7276",
+            "#646969"
+          ],
+          [
+            "#595a5b",
+            "#4c4f51"
+          ],
+          [
+            "#545756",
+            "#404445"
+          ]
+        ]
+      }
+    },
+    "model": "ad6023193d35c83c6b1555f394147e022f3196fe91bf2053d5c3128861831269",
+    "reason": null
+  },
+  "7480": {
+    "source": "88e00bb0e36657d526135afab0db632e65884b1c3648e043fc1f4d77c5eea9fb",
+    "parts": {},
+    "model": "85c2c21deeaea9efa48905c4ebd34e9c563167dbba35d8fd832562580d04c87f",
+    "reason": "No component supported by both views"
+  },
+  "7485": {
+    "source": "6a78e8d12091de84180944e37f2528b4f1aab0916f235e343c8117a0a8852bad",
+    "parts": {
+      "balcony": {
+        "name": "Projecting balcony",
+        "description": "The two photographs support an upper deck in front of the wall. The exposed slab edge and railing constrain its projection.",
+        "parameters": {
+          "Span": "2.50 m",
+          "Projection": "1.04 m",
+          "Floor height": "7.65 m",
+          "Guard": "1.08 m",
+          "Fitted decks": "1"
+        },
+        "bounds": [
+          -2.7731977419756104,
+          7.180000000000001,
+          -0.21,
+          0.12680225802438977,
+          9.18,
+          1.29
+        ],
+        "confidence": 0.881,
+        "decks": [
+          {
+            "x": [
+              258,
+              508
+            ],
+            "posts": 1.68,
+            "z": 1.04,
+            "dy": 4,
+            "height": 108,
+            "score": 2.619,
+            "base": 1.882,
+            "edge": 1.334,
+            "rail": 0.636,
+            "corr": 0.179,
+            "index": 0,
+            "before": [
+              260,
+              508,
+              91,
+              1.16,
+              "plain"
+            ],
+            "after": [
+              258,
+              508,
+              95,
+              1.04,
+              "plain"
+            ],
+            "confidence": 0.881
+          }
+        ]
+      }
+    },
+    "model": "43bd106600c245a90ad2d0a8176cf800a32483cce1c36016bbc0c958ee627f8a",
+    "reason": null
+  },
+  "7486": {
+    "source": "7a24e4c0f7a0f8d3e159c5309efe97c69531663036e9cb738e264b5d3fd91398",
+    "parts": {},
+    "model": "9f18466671e56f86b352af5dfadb0eb7d8242c06a5453944067a1589532df837",
+    "reason": "No component supported by both views"
+  },
+  "7489": {
+    "source": "66367cf9f88ab81b2f583df73709aeaf7dce5dc19df28ac7a72d0ebe4bba1542",
+    "parts": {
+      "balcony": {
+        "name": "Projecting balcony",
+        "description": "The two photographs support an upper deck in front of the wall. The exposed slab edge and railing constrain its projection.",
+        "parameters": {
+          "Span": "2.42 m",
+          "Projection": "0.80 m",
+          "Floor height": "7.77 m",
+          "Guard": "1.06 m",
+          "Fitted decks": "2"
+        },
+        "bounds": [
+          1.2365769480132631,
+          7.3,
+          -0.21,
+          4.056576948013264,
+          9.299999999999999,
+          1.05
+        ],
+        "confidence": 0.756,
+        "decks": [
+          {
+            "x": [
+              664,
+              906
+            ],
+            "posts": 1.74,
+            "z": 0.8,
+            "dy": -8,
+            "height": 106,
+            "score": 2.019,
+            "base": 1.442,
+            "edge": 0.9,
+            "rail": 0.531,
+            "corr": -0.311,
+            "index": 0,
+            "before": [
+              664,
+              928,
+              91,
+              1.16,
+              "plain"
+            ],
+            "after": [
+              664,
+              906,
+              83,
+              0.8,
+              "plain"
+            ],
+            "confidence": 0.756
+          },
+          {
+            "x": [
+              662,
+              910
+            ],
+            "posts": 2.01,
+            "z": 0.8,
+            "dy": -2,
+            "height": 108,
+            "score": 2.706,
+            "base": 2.482,
+            "edge": 1.088,
+            "rail": 0.759,
+            "corr": 0.544,
+            "index": 1,
+            "before": [
+              664,
+              928,
+              371,
+              1.16,
+              "plain"
+            ],
+            "after": [
+              662,
+              910,
+              369,
+              0.8,
+              "plain"
+            ],
+            "confidence": 0.701
+          }
+        ]
+      },
+      "enclosed": {
+        "accent": true,
+        "prior": [
+          [
+            572,
+            -112,
+            1
+          ],
+          [
+            572,
+            -24,
+            1
+          ],
+          [
+            572,
+            68,
+            1
+          ],
+          [
+            572,
+            156,
+            1
+          ],
+          [
+            572,
+            248,
+            1
+          ],
+          [
+            572,
+            336,
+            1
+          ]
+        ],
+        "name": "Enclosed stairwell",
+        "description": "Glazing above the lobby. Two photographs constrain the centre bar and crossbars. The stair behind the glass is hidden.",
+        "parameters": {
+          "Bay width": "1.52 m",
+          "Glazing height": "5.44 m",
+          "Pane grid": "2 \u00d7 6",
+          "Landing band": "35 cm"
+        },
+        "bounds": [
+          -0.24342305198673664,
+          4.32,
+          -0.12,
+          1.2765769480132638,
+          9.76,
+          0.14
+        ],
+        "confidence": 0.88,
+        "rect": [
+          496,
+          -116,
+          648,
+          428
+        ],
+        "rows": [
+          -125,
+          -40,
+          48,
+          136,
+          222,
+          257,
+          335,
+          419
+        ],
+        "centre": 569,
+        "colors": [
+          [
+            "#4a4d4f",
+            "#4d4e50"
+          ],
+          [
+            "#525355",
+            "#505457"
+          ],
+          [
+            "#484849",
+            "#484849"
+          ],
+          [
+            "#464748",
+            "#434448"
+          ],
+          [
+            "#5d6162",
+            "#5e6367"
+          ],
+          [
+            "#585956",
+            "#484b4e"
+          ],
+          [
+            "#575653",
+            "#50565a"
+          ]
+        ]
+      }
+    },
+    "model": "eb467b2f2cdc1f02f73dad88ae62ff81e7b11387391bcb31d35297306d844b17",
+    "reason": null
+  },
+  "7490": {
+    "source": "c1634f74cb3bf0b2f1989b57acf0aa9a67cf4711a3eb9b3fda12627b56c31598",
+    "parts": {},
+    "model": "637104e40b008dc46deaad9a29515e91c46722c2cde0937291e09ba257a65027",
+    "reason": "No component supported by both views"
+  },
+  "7497": {
+    "source": "95d1a7c0a80e388d5c60e21a5915e341524fa11471c81b99caaa5f096a03aba7",
+    "parts": {
+      "balcony": {
+        "name": "Projecting balcony",
+        "description": "The two photographs support an upper deck in front of the wall. The exposed slab edge and railing constrain its projection.",
+        "parameters": {
+          "Span": "5.24 m",
+          "Projection": "1.48 m",
+          "Floor height": "7.86 m",
+          "Guard": "0.88 m",
+          "Fitted decks": "1"
+        },
+        "bounds": [
+          -3.113371132036111,
+          7.390000000000001,
+          -0.21,
+          2.5266288679638897,
+          9.39,
+          1.73
+        ],
+        "confidence": 0.753,
+        "decks": [
+          {
+            "x": [
+              392,
+              916
+            ],
+            "posts": 2.0,
+            "z": 1.48,
+            "dy": -2,
+            "height": 88,
+            "score": 1.86,
+            "base": 1.244,
+            "edge": 0.723,
+            "rail": 0.301,
+            "corr": -0.112,
+            "index": 1,
+            "before": [
+              372,
+              900,
+              76,
+              1.54,
+              "plain"
+            ],
+            "after": [
+              392,
+              916,
+              74,
+              1.48,
+              "plain"
+            ],
+            "confidence": 0.753
+          }
+        ]
+      }
+    },
+    "model": "1410e0704b1ee92171c5a9596cd78f8a363dce7061ae9109760ef263b873158c",
+    "reason": null
+  }
+}

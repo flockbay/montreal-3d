@@ -98,21 +98,40 @@ def _match(deck, views, features):
     ls, left = endpoint(l, 1)
     rs, right = endpoint(r, -1)
     score = edge + 0.68 * rail + 0.25 * corr + 0.48 * (ls + rs)
-    i = int(np.argmax(score - 0.09 * abs(z - prior)))
-    support = float(score[i])
+    support = score - 0.09 * abs(z - prior)
     baseline = float(max(score[z < 0.4]))
-    return {
-        "x": [int(left[i]), int(right[i])],
-        "posts": round(float(ls[i] + rs[i]), 2),
-        "z": round(float(z[i]), 2),
-        "dy": int(y[iy[i]]),
-        "height": int(np.clip(y[iy[i]] - y[cap[i].argmax()], 84, 108)),
-        "score": round(support, 3),
-        "base": round(baseline, 3),
-        "edge": round(float(edge[i]), 3),
-        "rail": round(float(rail[i]), 3),
-        "corr": round(float(corr[i]), 3),
-    }
+    return support, [
+        {
+            "x": [int(left[i]), int(right[i])],
+            "posts": round(float(ls[i] + rs[i]), 2),
+            "z": round(float(z[i]), 2),
+            "dy": int(y[iy[i]]),
+            "height": int(np.clip(y[iy[i]] - y[cap[i].argmax()], 84, 108)),
+            "score": round(float(score[i]), 3),
+            "base": round(baseline, 3),
+            "edge": round(float(edge[i]), 3),
+            "rail": round(float(rail[i]), 3),
+            "corr": round(float(corr[i]), 3),
+        }
+        for i in range(len(z))
+    ]
+
+
+def _stacks(candidates, views, features):
+    """Pool depth evidence only for geometrically repeated decks.
+
+    A sharp response on one floor can disambiguate a railing hidden on
+    another. Each floor must still pass the local support checks.
+    """
+    groups = {}
+    for idx, deck in candidates:
+        left, right, _, depth, _ = deck
+        groups.setdefault((left, right, depth), []).append((idx, deck))
+    for group in groups.values():
+        sweeps = [_match(deck, views, features) for _, deck in group]
+        best = int(np.argmax(np.mean([score for score, _ in sweeps], axis=0)))
+        for (idx, deck), (_, items) in zip(group, sweeps, strict=True):
+            yield idx, deck, items[best]
 
 
 def fit(plan, width, views):
@@ -136,8 +155,7 @@ def fit(plan, width, views):
         return None
     features = [_features(v) for v in views]
     accepted = []
-    for idx, deck in candidates:
-        result = _match(deck, views, features)
+    for idx, deck, result in _stacks(candidates, views, features):
         margin = result["score"] - result["base"]
         if not (
             0.68 <= result["z"] <= 2.32
@@ -217,7 +235,19 @@ def apply(plan, width, fit):
         l, r, y, z, _ = match["after"]
         plan["decks"][match["index"]] = list(match["after"])
         for detail in plan.get("details", []):
-            x, h, w, _, projection, _, _ = detail
+            x, h, w, height, projection, thickness, _ = detail
+            if (
+                a <= x <= b
+                and height > 170
+                and projection > 50
+                and abs(h - height / 2 - old) < 2
+            ):
+                foot = h + height / 2
+                detail[1] = (foot + y) / 2
+                detail[3] = foot - y
+                detail[0] = min(r - w / 2, max(l + w / 2, x))
+                detail[4] = min(projection, 100 * z - thickness / 2)
+                continue
             if (
                 a <= x <= b
                 and old - 120 < h <= old + 40
