@@ -363,8 +363,20 @@ def construct(plan, width):
 
     wall = list(cells(plan))
     box((l + r) / 2, t - 3, -40, r - l + 5, 7, 96, plan.get("cap", "#b7b4a7"))
-    box((l + r) / 2, g - 18, 1, r - l, 36, 4, "#928373")
+    # Cut the foundation facing around thresholds that meet the pavement.
+    spans = []
+    start = l
+    for a, b in sorted((a, b) for _, a, _, b, sill in plan["openings"] if sill > g - 36):
+        if start < a:
+            spans.append((start, a))
+        start = max(start, b)
+    if start < r:
+        spans.append((start, r))
+    for a, b in spans[:1]:
+        box((a + b) / 2, g - 18, 1, b - a, 36, 4, "#928373")
     box((l + r) / 2, g + 4, 226, r - l, 8, 450, "#797452")
+    for a, b in spans[1:]:
+        box((a + b) / 2, g - 18, 1, b - a, 36, 4, "#928373")
     for x in plan.get("diamonds", []):
         for j in range(-9, 10):
             box(x, t + 46 + j * 2, 2, 38 - 4 * abs(j), 2, 7, stone)

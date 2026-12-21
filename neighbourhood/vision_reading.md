@@ -1,0 +1,12 @@
+# Municipal photograph reading protocol
+
+The AI architect reads each anonymous wall exactly once. Inspect every camera on each numbered row. The larger picture is the highest-ranked view. The two yellow ticks bound the target wall. Use neighbouring walls only for context. The previews lift shadows. Different angles may place the same feature on opposite sides of a tick.
+
+Write one record per row, in order, with a label, material and estimated entry step count, then opening centres as percentages of the target width. Use the most consistent interpretation across visible views. Record uncertainty after a space and a question mark. Include obscured rows. Keep each reading as first submitted. Never look up a building, fit to a reviewed plan, or edit an observation after seeing a render.
+
+- Materials are b brown brick, r red, y buff, s stone, c cream, g grey, x dark brown, o orange and w off-white. A digit estimates the steps. Use 0 for grade, ? for uncertain. Optional flags include w white railings, k dark frames, n no lintels, c cornice, l decorative lintels, p posts and s bending stair.
+- Read from the lowest occupied or garage level upward, separating floors with a slash. On each floor list opening groups from left to right. Use w single window, p pair, t triple, v picture, d glazed door, l light door, k dark door, u wood, a door with sidelight, m double door, g garage, h enclosed stair glazing. Use a dash for an unresolved row. Separate distinct doors. Keep grouped glazing as one opening.
+- Append a colon and a left-right span for a visible upper balcony. Separate multiple spans with commas. Only for a visible flight from the first upper landing toward the street, append a colon and start>end percentages. Never infer that every balcony needs outdoor stairs. Some assemblies cannot be represented in this vocabulary. Note the ambiguity.
+- Example `000 b2p w20d50p82/p20d50p82:20-80:25>5 ? car hides step count` describes a brown duplex with an estimated two steps, two storeys, a balcony and an upper flight.
+
+The code estimates dimensions from these observations. Counts, styles and centres are visual estimates. Step counts and widths are approximate. An unknown stair is left unmodelled. The code uses an estimated wall when no opening is visible. Exclude reserved cameras from ranking, projection corrections and fitting. Evaluate at the original registered viewpoints only after sealing the drawings.
