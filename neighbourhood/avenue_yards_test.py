@@ -175,3 +175,20 @@ class YardTest(unittest.TestCase):
                 row["boxes"][(row.get("paths") or [row["path"]])[-1]][0], item["x"]
             )
             self.assertTrue(all(f"pKey={i}&" in credits for i in item["support"]))
+
+    def test_walks_check_the_actual_rendered_extent(self):
+        from neighbourhood.avenue_yard_review import access_check
+        from neighbourhood.avenue_release import PUBLIC
+        import json, gzip
+
+        with gzip.open(PUBLIC / "district/facades.bin") as f:
+            rows = json.load(f)[46:]
+        with gzip.open(PUBLIC / "district/district.bin") as f:
+            district = json.load(f)
+        audit = access_check(rows, district)
+        self.assertEqual(len(audit), 53)
+        self.assertEqual(len(audit["7469"]), 2)
+        self.assertFalse(any(v["blocked"] for v in audit["7469"]))
+        for k in read(yards.OUT / "connections.json"):
+            self.assertFalse(audit[k][-1]["blocked"])
+            self.assertTrue(audit[k][-1]["reaches"])

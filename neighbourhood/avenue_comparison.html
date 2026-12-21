@@ -27,7 +27,7 @@ p{font-size:14px;max-width:84ch;margin:6px 0;color:#455f58}
 #yard button{min-height:36px;padding:4px 10px}
 @media(max-width:740px){#yard{display:block}#tracks{margin-top:18px}.track{grid-template-columns:115px 1fr}}
 #fit{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center;background:#efefe5;padding:18px;border-radius:10px;margin-top:18px}
-#plan{width:100%;display:block;border-radius:6px}
+#plan:not([hidden]){width:100%;display:block;border-radius:6px}
 #fit h2{font:500 27px Georgia;margin:0 0 10px}
 #fit strong{display:block;margin:8px 0}
 #connection{color:#1b6952;font-weight:600}
@@ -44,7 +44,7 @@ p{font-size:14px;max-width:84ch;margin:6px 0;color:#455f58}
 <p><a target="_blank" id="sheet">All angles</a> · <button id="back">← Camera</button> <span id="camera"></span> <button id="forward">Camera →</button> <button id="reset">Reference</button></p>
 <div id="fit"><canvas id="plan" width="1000" height="530" aria-label="Plan of the automatic yard proposal"></canvas>
 <div><h2>Automatic yard study</h2><small id="dimensions"></small><strong id="matches"></strong><p id="routeList"></p>
-<p>The wall is at the top. White paths lead to the sidewalk. Rust marks show earlier approaches. Green shows planting, dark lines show fences. The plan includes unverified estimates.</p><p id="connection"></p><p id="pilot"></p></div></div>
+<p>The wall is at the top. White paths lead to the sidewalk. Rust marks show earlier approaches. Green shows planting, dark lines show fences. The plan includes unverified estimates.</p><p id="connection"></p><p id="pilot"></p><p id="access"></p><p><a id="checkPhoto" target="_blank">Reserved wall and ground view ↗</a></p></div></div>
 <div id="yard">
 <div><header><strong id="view"></strong><div><button id="left" aria-label="Previous garden photo">←</button> <button id="right" aria-label="Next garden photo">→</button></div></header><img id="strip" alt="View projected at the sidewalk edge"><p id="source"></p></div>
 <div id="tracks"></div>
@@ -62,7 +62,8 @@ let index=0,angle=0;
 let greenery=true, mode=0;
 function plan(y){
  const f=y.fit, c=get("plan"), ctx=c.getContext("2d");
- const w=f.width,d=Math.max(1.25,f.depth);
+ const w=f.width,d=f.depth||1;
+ c.hidden=!f.depth;
  const scale=Math.min(915/w,420/d);
  ctx.resetTransform();
  ctx.fillStyle="#e8e8dc";
@@ -89,18 +90,23 @@ function plan(y){
  get("matches").textContent=f.split?"Split wall, comparison withheld":!f.routes.length?"No confident independent route":matched.length+" of "+f.routes.length+" proposed routes within 50 cm of a prior approach";
  get("dimensions").textContent=w.toFixed(1)+" m wide · "+(f.depth?f.depth.toFixed(1)+" m to sidewalk":"Sidewalk depth unavailable");
  get("routeList").textContent=f.routes.map((r,i)=>"Walk "+(i+1)+" · "+r.width.toFixed(2)+" m wide · "+r.risers+" estimated rise"+(r.risers===1?"":"s")+" · "+(r.match?Math.round(100*r.offset)+" cm from prior centre":"Unmatched")).join("   /   ");
+ const failed=f.access.filter(p=>!p.reaches || p.blocked.length);
+ get("access").style.color=failed.length?"#923e1f":"#255c4c";
+ get("access").textContent=failed.length?failed.map(p=>p.clearance<0?"Stair foot extends "+Math.round(-p.clearance*100)+" cm past the mapped sidewalk edge.":p.blocked.length?"Check "+p.blocked.join(" and "):"Check sidewalk contact").join(" "):f.access.length?"Published walks reach the sidewalk clear of mapped front fences and shrub bases.":"";
+ get("checkPhoto").href=y.checkPhoto;
  get("connection").textContent=y.connection?"Added a "+y.connection.length.toFixed(1)+" m walk from the existing exterior stairs to the sidewalk. "+y.connection.support.length+" views support paving.":"";
 }
 
 function yard(y){
  plan(y);
- get("pilot").textContent=y.preview?"Both thresholds line up in four views. The shared level gives an estimate of two rises on each side. The reviewed drawing has two on the left and three on the right.":"";
+ const pair=y.fit.routes;
+ get("pilot").textContent=pair.length===2 && pair[0].levelViews.length?"Matching panel edges in "+pair[0].levelViews.length+" views suggest a common threshold height. The exact step count is uncertain.":"";
 
  let i=0;
  const tracks=get("tracks");
  tracks.replaceChildren();
  const title=document.createElement("b");
- title.textContent=y.applied?"Garden updated in 3D":"Existing garden geometry retained";
+ title.textContent=y.applied?"Garden from the planting study":"Existing garden geometry retained";
  tracks.append(title);
  const note=document.createElement("p");
  note.textContent="Green bars show raw detections across the width of the lot. "+(y.overlap?"Brown shows the previous model.":"Placement also checks access, visibility and prior review.");

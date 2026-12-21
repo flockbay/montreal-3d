@@ -70,6 +70,7 @@ def comparisons():
         by_resolution = sorted(raw["views"], key=lambda i: -site["views"][i]["ppm"])
         yard = dict(
             fit=fits[k],
+            checkPhoto=uri(WORK / "yards" / f"{k}-{site['check']}.jpg"),
             connection=connections.get(k),
             applied=applied[k]["applied"],
             gate=applied[k]["gate"],

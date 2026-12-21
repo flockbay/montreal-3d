@@ -63,3 +63,8 @@ class Comparison(unittest.TestCase):
         self.assertEqual(len(trial["fit"]["routes"]), 2)
         self.assertTrue(rows["7397"]["yard"]["connection"])
         self.assertNotEqual(rows["7397"]["previous"], rows["7397"]["city"])
+
+    def test_approaches_that_overrun_the_sidewalk_are_flagged(self):
+        rows = {r["name"][:4]: r for r in comparisons()}
+        self.assertLess(rows["7462"]["yard"]["fit"]["access"][0]["clearance"], -0.9)
+        self.assertTrue(rows["7462"]["yard"]["checkPhoto"].endswith(".jpg"))

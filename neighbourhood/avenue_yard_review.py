@@ -90,6 +90,63 @@ def preview(key):
     )
 
 
+def access_check(rows, district):
+    """Test the footprint of every approach that reaches the mapped sidewalk."""
+    import shapely as sh
+    from neighbourhood.avenue_access import point, sidewalk_depth, fence_runs
+
+    def surface(key):
+        return sh.STRtree([sh.Polygon(p[0], p[1:]) for p in district[key]])
+
+    walks, roads = surface("walk"), surface("road")
+    plants = sh.STRtree(
+        [
+            sh.Point(x, z).buffer(0.39)
+            for row in rows
+            for x, z, _ in row.get("hedges", [])
+        ]
+    )
+    fences = sh.STRtree(
+        [
+            sh.LineString([point(row, a), point(row, b)])
+            for row in rows
+            for _, _, a, b, *_ in fence_runs(row)
+        ]
+    )
+    audit = {}
+    for row in rows:
+        checks = audit.setdefault(row["name"][:4], [])
+        if "path" not in row:
+            continue
+        for i in [row["path"], *row.get("paths", [])]:
+            x, _, z, w, _, length, *_ = row["boxes"][i]
+            start = z - length / 2
+            xs = [x - w / 2, x, x + w / 2]
+            ends = [sidewalk_depth(row, walks, u) for u in xs]
+            reaches = all(
+                start < end <= 14 and end < sidewalk_depth(row, roads, u)
+                for u, end in zip(xs, ends)
+            )
+            blocked = []
+            if reaches:
+                pts = [point(row, [u, 0, end]) for u, end in zip(xs, ends)]
+                pts.extend(point(row, [u, 0, start]) for u in reversed(xs))
+                polygon = sh.Polygon(pts)
+                for name, obstacles in [("planting", plants), ("fence", fences)]:
+                    if len(obstacles.query(polygon, predicate="intersects")):
+                        blocked.append(name)
+            checks.append(
+                dict(
+                    reaches=reaches,
+                    blocked=blocked,
+                    width=w,
+                    foot=start,
+                    clearance=round(min(ends) - start, 3) if min(ends) <= 14 else None,
+                )
+            )
+    return audit
+
+
 def compare():
     """Match routes one-to-one before any decisions about what goes in the public model."""
     from neighbourhood.avenue_gardens import CACHE, benchmark
@@ -101,6 +158,15 @@ def compare():
     before = OUT / "before.bin"
     rows = json.loads(gzip.decompress(before.read_bytes()))
     records = read(WORK / "provenance.json")["records"]
+    current = json.loads(
+        gzip.decompress((PUBLIC / "district/facades.bin").read_bytes())
+    )
+    district = json.loads(
+        gzip.decompress((PUBLIC / "district/district.bin").read_bytes())
+    )
+    access = access_check(
+        [r for r in current if r["name"].endswith("avenue De Chateaubriand")], district
+    )
     results = {}
     for k, site in sites.items():
         yard = fits[k]
@@ -153,6 +219,7 @@ def compare():
             for kind, n in [("beds", "beds"), ("fences", "bounds")]
         }
         results[k] = dict(
+            access=access[k],
             previous=previous,
             check=check,
             routes=routes,
