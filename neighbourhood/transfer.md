@@ -402,3 +402,50 @@ All 697 neighbourhood tests passed with REPLAY_CROPS=1 at 06:31 EST. Ruff passed
 The opening grid found the three levels at front-181, but the detector confused the upper rail with the slab at y=-29 cm. Its 396 cm gap to y=367 cm exceeded the allowed spacing. A diagnostic search using kit_columns.profile and strength across the five registered working cameras found two bright square columns near x=405 and 775 cm, depths 1.80 and 1.92 m and widths 24 and 27 cm. A shared front plane near 2.05 m including setback yielded strong long horizontal edges near y=45 and 371 cm, 326 cm apart. Stair candidates ranked too closely to select a flight.
 
 The diagnostic script is runs/assemblies/architect/overnight/column-rays.txt. Run it with the project Python from the repository root with N set to the absolute overnight directory. See front-181-diagnostic.jpg in the same directory. Derive the dimensions from working views and test on other abstentions. Keep this geometry provisional and freeze the prediction before opening the check camera.
+
+### Square posts, crests and camera checks, 06:35 run
+
+Start with `~/Downloads/Montreal3D-Galleries.html`. The 7465–7469 photo under **Fit 2** shows the canopy. **Check 2** shows the projection at a steep angle. At 7454–7458 use **Check 3** for the right flight. **Marks** shows the visible openings and corners in the photos and both drawings. The two JPEG previews are Montreal3D-7465.jpg and Montreal3D-7454.jpg. The atlas now includes the first of these proposals. The second remains in the comparison only. All of these files are private.
+
+I tried the square-column detector on the seven façades with conflicting balcony edges. A bright post must persist over two levels in two sufficiently separated working cameras. The left and right fits must agree on width and depth. A slab edge must cross the space between them in at least three views. The cap and lip offsets are estimates. At 7465–7469 Saint-Denis, five working cameras gave two 4.14 m wide galleries projecting 2.05 m, a 2.04 m low porch, a canopy and a crest. The first detector had picked the top of the railing. Distinguishing it from the slab brought back two floors. Wider crops retained the foot of the left stair. Applying the curb and sidewalk limits before ranking the flight ruled out the high-scoring route through the front yard. The short front stair has five estimated rises. The other six failed the column or slab test. Commit f36a4c2 freezes all seven outcomes.
+
+I tested the four uncertain rooflines separately. Disjoint camera pairs must support the crest, the crest axis must agree with the openings, and tracing both slabs from either starting span must give compatible results. Commit 8a560d2 freezes the four outcomes. One proposal at 7454–7458 Saint-Denis places a right flight and six estimated porch rises. Its upper flight reaches 3.26 m from the façade, 53 cm beyond the mapped inner sidewalk edge. The steps also cross that line and the grade differs by 21 cm. Keep that drawing out of the atlas. At 7350 the roof separation still failed, at 7360 the threshold failed, and at 7379 the crest lacked support. The previous drawings remain available.
+
+| Separate camera observations | 7465–7469 | 7454–7458 |
+| --- | ---: | ---: |
+| Working cameras | 5 | 7 |
+| Check cameras aligned | 2 of 3 | 3 of 3 |
+| Earlier matches | 1 of 12 | 8 of 25 |
+| Fitted matches | 12 of 12 | 21 of 25 |
+| Missed visible openings | 0 | 4 |
+| Unmatched projections | 14 | 15 |
+| Marked corners | 6 | 9 |
+| Mean error at 1.35 m depth | 90.4 px | 61.3 px |
+| Mean error at fitted depth | 11.4 px | 17.1 px |
+
+These counts include repeated observations in different photographs. I marked the openings I could identify. An unmatched projection can be hidden or wrong. The numbers do not verify glass, arched heads, door leaves or tread counts. The two addresses share two audit panoramas, seen in opposite directions. The oblique Check 2 at 7454 informed development. The other two views of that wall were examined after the prediction freeze. Each corner comparison keeps the predicted span and level fixed. One of six corners at 7465 got worse. This is a check of reprojection in rectified image pixels. It does not establish absolute dimensions.
+
+The two working photos alone could not align any of the three check cameras at 7465. Pooling wall-patch matches across the registered working cameras recovered two. For each check, at least three sources must support the same shift. Removing any one source must leave the estimate within 8 px. The balcony corner bands stay masked. I used the registration failures themselves to develop this test, without changing any geometry. On the 13 extra views from the earlier audit, this reproduced all six offsets to within 5 px and recovered 7454. Six remain unregistered. The original scores for the six registered views remain unchanged.
+
+### Per-address LiDAR checks
+
+The district export assigns roof 25 and a single height of 10.48 m to 22 of the 46 atlas addresses. The same municipal roof identifier can span multiple homes. The front of a raised parapet can also sit well above a flat roof. Do not scale every storey to that shared value.
+
+The survey reads class 2 sidewalk and class 6 building returns from the local LAS. Heights are relative to the median ground sample. It took the median of the roof surface 1.2–4 m behind each mapped front, and separately the 90th percentile of high returns within 1.1 m behind to 0.5 m in front. All 46 had a roof sample. Two lacked enough front returns. Of the other 44, the drawn wall height was closer to the high band than the shared envelope in 35. Median absolute differences were 0.50 m for the drawing and 1.18 m for the envelope. This band flags possible errors. A surveyor could measure a different wall height. Cornices, trees, a shifted footprint and an uneven roof can all matter.
+
+At 7465 the roof surface was 11.13 m and the high front band was 12.21 m. The model wall is 12.75 m. The survey found 78 points on a lower patch at 10.42 m extending 2.11 m beyond the mapped line. That agrees fairly closely with the 2.05 m canopy prediction. The laser sees the cover above the balconies. It does not directly measure either balcony underneath.
+
+I inspected the four candidate covers. Photos also show covers at 7477–7481 and 7478–7484. The orange balcony at 7486–7492 appears open. Treat the point cluster there as unresolved. Do not add a canopy from LiDAR alone. The other three are reusable candidates for matching bright columns, full-width fascias and stair routes.
+
+### Current handoff
+
+The 46-address atlas has 24 exterior flights. Only 7465 changed geometry in this run. Twenty drawings fail a basic entrance check. Including height and route warnings, 26 have a flag. The rest remain unverified. I inspected the models at the five addresses where the high band exceeds the drawn wall by over 1.4 m. Prioritize 7489–7491 and 7385–7389 Saint-Denis, where entire entrances disappear. Both have zero recorded storeys and roof returns around 11 m. A working-photo retry at 7385 could not find the repeated window grid. At 7489 the mapped width of 6.10 m also excludes the standard triplex family. Revisit wall boundaries and the number of storeys before asking for filming. At 7459 the missing crest, at 7360 the missing storefront and at 7418 the stair geometry still need attention.
+
+From the repository root, use the Python environment at the top of this note. The fitting commands write scratch results. The viewers read tracked freezes, so rerunning inference cannot silently replace the scored versions.
+
+1. `python -m neighbourhood.kit_colonnade_trial` and `python -m neighbourhood.kit_triplex_crest` refit the two families from working views.
+2. `python -m neighbourhood.kit_colonnade_check` verifies both freezes, aligns the separate cameras and builds the two-address gallery.
+3. `python -m neighbourhood.kit_triplex_trial --select` writes the selected drawings. `python -m neighbourhood.kit_survey` writes per-address measurements to runs/assemblies/architect/overnight/roof-heights.json.
+4. `python -m neighbourhood.kit_atlas` builds the atlas with the current LiDAR measurements. I inspected the gallery, camera overlays and updated atlas at desktop and 390 px. The public viewer and storage are unchanged.
+
+The final replay passed all 721 neighbourhood tests with REPLAY_CROPS=1 at 06:56 EST. Ruff passed on the changed modules. No raw photographs left the mini. The public site still shows its previous geometry.
