@@ -98,3 +98,26 @@ class StreetViews(unittest.TestCase):
         vs[0]["image"][:] = 80
         self.assertTrue(triplex.sidepanes(vs + others, 600, 700))
         self.assertIsNone(triplex.sidepanes(entrance(pair=True), 600, 700))
+
+
+class Crest(unittest.TestCase):
+    def test_both_traces_must_recover_the_same_stack(self):
+        from neighbourhood.kit_posts_test import balconies
+
+        hint = [[358, 829, 71, 1.65, "plain"], [443, 754, 395, 2.0, "plain"]]
+        self.assertFalse(triplex.joint(balconies(), hint))
+        recovered = triplex.retrace(balconies(), hint)
+        self.assertEqual(len(recovered), 2)
+        for l, r, _, z, _ in recovered:
+            self.assertAlmostEqual(l, 400, delta=14)
+            self.assertAlmostEqual(r, 800, delta=14)
+            self.assertAlmostEqual(z, 1.94, delta=0.14)
+        self.assertFalse(triplex.retrace(balconies(missing=True), hint))
+        self.assertFalse(
+            triplex.retrace(balconies(), [hint[0], [640, 880, 395, 1.9, "plain"]])
+        )
+
+    def test_crest_must_agree_with_flanking_windows_and_portals(self):
+        self.assertEqual(triplex.axis(690, 658, 687), 684)
+        self.assertIsNone(triplex.axis(690, 675, 570))
+        self.assertIsNone(triplex.axis(650, 592, 650))

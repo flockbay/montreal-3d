@@ -154,6 +154,29 @@ def joint(views, decks):
     ]
 
 
+def axis(windows, doors, crest):
+    if abs(windows - crest) <= 28 and abs(doors - crest) <= 40:
+        return (crest // 4) * 4
+
+
+def retrace(views, slabs):
+    """Use each slab to seed both levels, then check convergence from both ends."""
+    if len(slabs) != 2 or any(abs(slabs[0][i] - slabs[1][i]) > 100 for i in (0, 1)):
+        return []
+    traces = [
+        joint(views, [[l, r, level, z, "plain"] for _, _, level, _, _ in slabs])
+        for l, r, _, z, _ in slabs
+    ]
+    if not all(traces):
+        return []
+    a, b = [d[0] for d in traces]
+    if abs(a[3] - b[3]) > 0.25 or max(abs(a[i] - b[i]) for i in (0, 1)) > 25:
+        return []
+    left, right = [round((a[i] + b[i]) / 2) for i in (0, 1)]
+    depth = round((a[3] + b[3]) / 2, 2)
+    return [[left, right, h, depth, "plain"] for _, _, h, _, _ in slabs]
+
+
 def portals(grid, v):
     """Locate an upper pair over a triple using the absence of a central top door."""
     c = grid["center"] // 4
@@ -241,7 +264,7 @@ def sidepanes(views, center, base):
     return {k: round(float(np.median([v[k] for v in hits]))) for k in hits[0]}
 
 
-def draw(width, views, roof, *, colonnade=False):
+def draw(width, views, roof, *, colonnade=False, crest=None):
     from neighbourhood import kit_drawing, kit_landing, kit_sidelights, kit_turn
 
     if (
@@ -272,6 +295,11 @@ def draw(width, views, roof, *, colonnade=False):
     if not pair:
         return None, "inconsistent door rhythm"
     c, p = pair
+    if crest:
+        c = axis(grid["center"], c, crest["center"])
+        if c is None:
+            return None, "uncertain centre line"
+        roof = crest["base"]
     heads = grid["heads"]
     radius = round(width * 50)
     if roof is None or not 50 <= heads[0] - roof <= 260:
@@ -286,7 +314,7 @@ def draw(width, views, roof, *, colonnade=False):
         decks, columns = hit
     else:
         slabs = kit_landing.fit(views, wall, heads[:2])
-        decks = joint(views, slabs)
+        decks = retrace(views, slabs) if crest else joint(views, slabs)
     if (
         not decks
         or decks[0][0] > c - p - 32
@@ -357,6 +385,8 @@ def draw(width, views, roof, *, colonnade=False):
         )
         if part:
             plan = kit_sidelights.apply(plan, part)
+    if crest:
+        return plan, None
     if colonnade:
         return plan | {"columns": columns}, None
     normal = frontal(views, c)

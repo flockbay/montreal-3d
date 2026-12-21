@@ -82,9 +82,9 @@ def cover(row, views, plan):
     return plan
 
 
-def assemble(row, views, plan, curb):
-    if not curb or not kit_porch.doors(plan):
-        return None, "no curb or street threshold"
+def approach(row, views, plan, curb):
+    if not kit_porch.doors(plan):
+        return None, "no street threshold"
     deck = plan["decks"][1]
     center = (deck[0] + deck[1]) / 2
     normal = kit_triplex.frontal(views, center)
@@ -103,13 +103,20 @@ def assemble(row, views, plan, curb):
     steps, why = kit_porch.solve(deck, grade, near)
     if not steps:
         return None, why
-    if (
+    if curb and (
         abs(steps["depth"] - deck[3]) > 0.24
         or steps["depth"] * 100 + (steps["rises"] - 1) * steps["going"] > curb["toe"]
     ):
         return None, "threshold or stair depth conflict"
-    draft = kit_porch.attach(plan, route, steps)
-    draft = kit_triplex_finish.finish(draft, views)
+    return kit_triplex_finish.finish(kit_porch.attach(plan, route, steps), views), None
+
+
+def assemble(row, views, plan, curb):
+    if not curb:
+        return None, "no curb"
+    draft, reason = approach(row, views, plan, curb)
+    if not draft:
+        return None, reason
     draft = cover(row, views, draft)
     result = kit_colonnade.attach(draft, plan["columns"])
     if not result or kit_batch.flags(result):
@@ -139,9 +146,8 @@ def predict(k, row, prior, reserved, tree):
     }
 
 
-def replay():
-    rows, prior, reserved = cohort()
-    results = kit_trial.verify(rows, dk.read(SEALED))
+def verify(rows, prior, reserved, source):
+    results = kit_trial.verify(rows, dk.read(source))
     for k, r in results.items():
         kit_multiview.guard(r["used"] + r["failed"], reserved)
         if r["used"] != prior[k]["used"] or r["failed"] != prior[k]["failed"]:
@@ -155,10 +161,13 @@ def replay():
     return rows, results
 
 
-if __name__ == "__main__":
+def replay():
+    return verify(*cohort(), SEALED)
+
+
+def freeze(rows, prior, reserved, predict, dest):
     os.umask(0o077)
     cv.setNumThreads(2)
-    rows, prior, reserved = cohort()
     tree = kit_curb_trial.sidewalk_index()
     results = {}
     for k, row in rows.items():
@@ -167,10 +176,14 @@ if __name__ == "__main__":
         results[k] = r
     kit_triplex_trial.guard(rows, results)
     snapshot(
-        WORK / SEALED.name,
+        WORK / dest.name,
         {
             "source": kit.signature(rows),
             "signature": kit.signature(results),
             "results": results,
         },
     )
+
+
+if __name__ == "__main__":
+    freeze(*cohort(), predict, SEALED)
