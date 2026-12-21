@@ -1,0 +1,128 @@
+header > div:first-of-type {
+  order: 1;
+}
+#studyModes {
+  gap: 0;
+}
+#studyModes button {
+  border-radius: 6px 0 0 6px;
+}
+#studyModes button + button {
+  border-radius: 0 6px 6px 0;
+}
+body:not(.catalogue) :is(#part, #spec, #orbitControls),
+.catalogue :is(h1, #note, details, #after),
+.catalogue #tabs button:nth-child(2),
+.catalogue main figure:nth-child(2) {
+  display: none;
+}
+.catalogue #part {
+  max-width: 100%;
+  font:
+    500 clamp(22px, 2vw, 35px)/1.2 Georgia,
+    serif;
+  padding: 6px 10px;
+  letter-spacing: -0.02em;
+}
+.catalogue main {
+  grid-template-columns: 1fr 1fr minmax(260px, 0.8fr);
+}
+.catalogue :is(.detailPhoto, .view) {
+  overflow: hidden;
+  border-radius: 5px;
+}
+.catalogue img {
+  transform: var(--part-frame);
+}
+#spec {
+  align-self: start;
+  min-width: 0;
+  background: #e8ebe3;
+  border-radius: 5px;
+  padding: clamp(16px, 1.6vw, 26px);
+}
+#spec h2 {
+  margin: 8px 0;
+  font:
+    500 26px/1.12 Georgia,
+    serif;
+  letter-spacing: -0.02em;
+}
+#measures {
+  display: grid;
+  grid-template-columns: minmax(35%, 1fr) auto;
+  overflow-wrap: anywhere;
+  margin: 15px 0;
+  border-bottom: 1px solid #c4cdc4;
+}
+#measures > * {
+  border-top: 1px solid #c4cdc4;
+  padding: 8px 0;
+  margin: 0;
+}
+#measures dd {
+  text-align: right;
+  padding-left: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#examples {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+#examples button {
+  font-size: 14px;
+  padding: 8px;
+}
+.catalogue section {
+  align-items: center;
+}
+@media (max-width: 880px) {
+  #studyModes {
+    order: 2;
+    width: 100%;
+  }
+  #studyModes button {
+    flex: 1;
+  }
+  #spec {
+    font-size: 14px;
+  }
+  #spec h2 {
+    font-size: 22px;
+  }
+  #spec p {
+    margin-top: 5px;
+  }
+  body.catalogue {
+    display: flex;
+    flex-direction: column;
+  }
+  .catalogue header strong {
+    display: none;
+  }
+  .catalogue main {
+    display: contents;
+  }
+  .catalogue footer {
+    order: 2;
+  }
+  .catalogue #spec {
+    order: 1;
+  }
+  .catalogue figure,
+  #spec {
+    width: 100%;
+  }
+  .catalogue section {
+    margin: 0;
+    border: none;
+  }
+  #orbitControls {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #orbitControls button {
+    flex-grow: 1;
+  }
+}
