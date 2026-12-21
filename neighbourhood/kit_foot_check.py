@@ -100,7 +100,7 @@ INSET = """<div id="contact" hidden>
 </g>
 </svg>
 <div><strong>Bottom step · Check photo</strong>
-<p>The white ring marks the bottom step I saw. The orange cross shows the route estimate. The turquoise circle shows the result after checking the treads.</p>
+<p>The white ring marks the bottom step I saw. The orange cross shows the first estimate. The turquoise circle shows the result of this test.</p>
 <b id="verdict"></b></div></div>"""
 
 SHOW = """const box = $("#contact");
@@ -117,22 +117,20 @@ if (house.points) {
   ["mark","route","fit"].forEach((id,index) =>
     $("#"+id).setAttribute("transform","translate("+house.points[index].join(" ")+")"));
   const [before, after] = house.errors;
-  $("#verdict").textContent = before === after ? "Kept the route estimate" :
+  $("#verdict").textContent = before === after ? "Kept the first estimate" :
     Math.abs(before-after).toFixed(1) + " px " + (before>after ? "closer to the mark" : "farther from the mark");
 }
 """
 
 
-def gallery():
-    dest = Path.home() / "Downloads/Montreal3D-StairFeet.html"
-    rows = list(cards())
+def write_comparison(dest, rows, title, before, after, summary):
     rows.sort(key=lambda r: -abs(r["errors"][0] - r["errors"][1]) if r["errors"] else 1)
     dk.report.write_gallery(rows, dest)
     html = dest.read_text().replace('first + " → " + (grade ?? "pending")', "first")
-    html = html.replace('"First pass"', '"Route"').replace('"Revised"', '"Tread test"')
-    html = html.replace('v.name.split(" ")[0]', "v.name").replace(
-        "Façade study", "Bottom steps"
+    html = html.replace('"First pass"', f'"{before}"').replace(
+        '"Revised"', f'"{after}"'
     )
+    html = html.replace('v.name.split(" ")[0]', "v.name").replace("Façade study", title)
     html = html.replace(
         "</style>",
         """#jump{max-width:min(54vw,365px)}
@@ -148,12 +146,23 @@ def gallery():
     )
     html = re.sub(
         '(<details id="features".*?<p>).*?</p>',
-        r"\1Eight of 16 stair positions could be scored in six separate cameras. Mean error fell from 62 to 52 pixels. Two improved, two got worse and four stayed put. I used the same check photos as the route study. These are development results.</p>",
+        r"\g<1>" + summary + "</p>",
         html,
         flags=re.DOTALL,
         count=1,
     )
     dest.write_text(html)
+
+
+def gallery():
+    write_comparison(
+        Path.home() / "Downloads/Montreal3D-StairFeet.html",
+        list(cards()),
+        "Bottom steps",
+        "Route",
+        "Tread test",
+        "Eight of 16 stair positions could be scored in six separate cameras. Mean error fell from 62 to 52 pixels. Two improved, two got worse and four stayed put. I used the same check photos as the route study. These are development results.",
+    )
 
 
 if __name__ == "__main__":

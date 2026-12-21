@@ -239,3 +239,23 @@ The eight visible feet span six separate check cameras. These images and marks w
 Mean projected error fell from 62.0 to 51.6 px, median from 53.4 to 52.4 px. Most of the gain came from the single parallel pair. The second paired case at 7379 did not register in the check camera. Keep this experimental. The example at 7436 still places the bottom of the stair several treads too high and loses part of the ground porch. The projection score alone cannot certify the whole assembly. All 558 neighbourhood tests passed with private cameras enabled.
 
 Next isolate grade from tread matching. Compare ground contact using the working photos of the sidewalk and camera height, check the measurement datum in block_terrain and block_grade, and avoid shrinking the porch merely because the last visible tread sits above an obstruction. Use kit_foot_trial.replay(), kit_turn_trial.cohort() and kit_turn_check.evaluate(). The six reserved addresses from the wider screen remain unopened. The private scratch file foot.py projects working overlays only. No live layers changed.
+
+### Sidewalk elevation, 03:35 EST
+
+I found a datum issue. The street camera height in block_projection.camera is assumed, 2.4 m for these views. The LAS contains surveyed absolute heights. Comparing those two numbers directly would misplace the bottom step. The experiment uses a visible reference in each photo. It intersects the mapped sidewalk with three rays from the façade, projects the outer curb at candidate heights and looks for the same light-to-dark line in both working images. It then uses class 2 ground returns from runs/lidar/drolet.las to measure the rise from the curb to the approach. This tile covers these streets too. When ground directly under the foot is too sparse, the inner sidewalk can stand in within 45 cm of the mapped boundary. The estimate allows one riser (17 cm) of uncertainty. The landing stays fixed and no tread moves sideways or toward the street.
+
+Commit 07df945 froze the decisions and geometry from `"$q" -m neighbourhood.kit_curb_trial`. Five changes on 16 drawings. Eleven holds include two missing routes, two stairs crossing too far onto the sidewalk, two unclear curbs, one missing terrain measurement, one within tolerance, one folded flight and two platform conflicts. The latter prevent a height correction at 7450 Henri-Julien and 7361 Saint-Denis from removing an existing ground porch.
+
+| Check on the same separate cameras | Treads | With curb |
+| --- | ---: | ---: |
+| 7436 Saint-Denis | 66.4 px | 19.5 px |
+| 7366 Saint-Denis | 11.3 px | 17.6 px |
+| 7400 Henri-Julien | 8.1 px | 12.1 px |
+| Mean over eight visible feet, five unchanged | 51.6 px | 47.0 px |
+| Median | 52.4 px | 32.1 px |
+
+The other two changes, 7379 and 7486 Saint-Denis, have no measurable foot on the separate camera. This gain depends on 7436. There the model lowered the base of the tall stair by 49 cm. Six lidar returns just inside the sidewalk and 24 at the curb put the approach 9 cm higher than the curb. The model still estimates five rises to the porch. The fixed mark tests the tall staircase only. I inspected all 16 comparisons and the mobile overlay in `~/Downloads/Montreal3D-CurbHeight.html`, produced by `"$q" -m neighbourhood.kit_curb_check`. No live changes.
+
+Next focus on low porches and ground door thresholds. In the overnight folder run `"$q" "$N/stoops.py"` to see stoops0.jpg and stoops1.jpg, both working cameras only. Peach rectangles are ground doors, peach line is the implied porch edge, blue line the model grade. The code assumes a centred approach. At 7450 Henri-Julien the actual steps are far to the right. At 7361 Saint-Denis the door is on the left of a much wider porch. At 7366 the shop doors stop high above a low concrete entrance. At 7379 the actual deck edge is clearly much lower than the predicted door threshold. Fit the platform lip and a short run of repeated steps in both views. Allow offset, depth and rise to vary independently. Preserve the two working cameras and evaluate frozen 3D positions with separate marks. Use kit_curb_trial.replay(), kit_turn_trial.cohort() and kit_turn_check.evaluate(). The six unused addresses from the screen remain unopened.
+
+All 566 neighbourhood tests passed with REPLAY_CROPS=1 after the curb study.
