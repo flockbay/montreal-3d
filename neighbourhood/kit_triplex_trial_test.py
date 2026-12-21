@@ -47,3 +47,41 @@ class Comparisons(unittest.TestCase):
                 {"used": ["a"], "plan": None}, {"id": "b"}, {"id": "b"}
             )
         )
+
+
+class Selection(unittest.TestCase):
+    def test_keep_ground_access_and_dont_collapse_a_confirmed_pair(self):
+        p = {
+            "wall": [200, -410, 1010, 805],
+            "flight": [20, 100, []],
+            "openings": [["panel", 410, 430, 504, 734], ["panel", 525, 430, 619, 734]],
+            "decks": [],
+        }
+        missing = p | {"flight": None}
+        merged = p | {"openings": [["double", 417, 430, 603, 738]]}
+        self.assertFalse(trial.use(p, missing))
+        self.assertFalse(trial.use(p, merged))
+        self.assertTrue(trial.use(None, p))
+        self.assertFalse(trial.use(p, None))
+
+    def test_strong_two_storey_layout_kept_when_landing_span_is_similar(self):
+        entry = ["panel", 410, 430, 504, 734]
+        p = {
+            "wall": [200, -410, 1010, 805],
+            "flight": [20, 100, []],
+            "openings": [entry],
+            "decks": [[360, 722, 24, 1.5, "plain"], [360, 722, 338, 1.5, "access"]],
+        }
+        self.assertFalse(trial.use(p, p))
+        self.assertTrue(
+            trial.use(
+                p,
+                p
+                | {
+                    "decks": [
+                        [280, 810, 30, 1.45, "plain"],
+                        [280, 810, 345, 1.45, "access"],
+                    ]
+                },
+            )
+        )

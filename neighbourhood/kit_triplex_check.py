@@ -8,6 +8,7 @@ import cv2 as cv
 from neighbourhood import (
     kit,
     kit_axes_check,
+    kit_axes_trial,
     kit_batch_check,
     kit_duplex_check,
     kit_gallery_check,
@@ -31,6 +32,7 @@ def compare(result, view, obs):
 def cards():
     rows, baseline, results = kit_triplex_trial.replay()
     _, _, _, audit = kit_batch_check.evaluate()
+    _, axes = kit_axes_trial.replay()
     marks = dk.read(kit_batch_check.MARKS)
     reserved = {r["reserved"] for r in rows.values()} | kit_batch_check.EXTRA
     examples = []
@@ -48,9 +50,9 @@ def cards():
         if not score:
             continue
         views, _ = kit_multiview.working(k, row, reserved)
-        if [v["id"] for v in views] != fit["used"]:
-            raise ValueError("Changed fitting cameras")
-        plan = fit["plan"]
+        plan = kit_triplex_trial.complete(k, fit, views, axes[k].get("part"))
+        score = compare(fit | {"plan": plan}, view, obs)
+        print("with basement", score, plan["iron"], plan["trim"])
         n = len(obs["openings"])
         deck = plan["decks"][0]
         width = (deck[1] - deck[0]) / 100
@@ -63,7 +65,7 @@ def cards():
             [
                 "Balconies",
                 f"{width:.2f} m wide, {deck[3]:.2f} m deep",
-                f"{len(views)} views supported both balcony edges. The fit assumes the two slabs share one span and projection.",
+                f"I used {len(views)} fitting views. The fit assumes the two slabs share one span and projection.",
             ],
         ]
         if "corners" in obs:
@@ -82,6 +84,13 @@ def cards():
                     f" The narrower batch model missed by {original:.1f} px."
                 )
             print("corners", corners)
+        review.append(
+            [
+                "Street level",
+                "Approximate",
+                "The route comes from the clearest front angles. The door finish and stair count are estimates. Basement windows need a visible head and both sides.",
+            ]
+        )
         crop = [-260, -565, dk.crop(row)[2] + 520, 1700]
         working = [
             {
