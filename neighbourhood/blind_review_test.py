@@ -61,9 +61,19 @@ class BlindReview(unittest.TestCase):
     def test_ambiguous_or_isolated_vote_stays_at_baseline(self):
         from neighbourhood.blind_review import choose
 
-        self.assertEqual(choose([[0.4, 0.3, 0.3], [0.3, 0.8, 0.3]]), 0)
-        self.assertEqual(choose([[0.4, 0.3, 0.3], [0.5, 0.4, 0.5]]), 1)
-        self.assertEqual(choose([[None], [0.8]]), 0)
+        self.assertEqual(
+            choose(
+                [[0.4, 0.3, 0.3], [0.3, 0.8, 0.3]], [[0.4, 0.3, 0.3], [0.3, 0.8, 0.3]]
+            ),
+            0,
+        )
+        self.assertEqual(
+            choose(
+                [[0.4, 0.3, 0.3], [0.5, 0.4, 0.5]], [[0.4, 0.3, 0.3], [0.5, 0.4, 0.5]]
+            ),
+            1,
+        )
+        self.assertEqual(choose([[None], [0.8]], [[None], [0.8]]), 0)
 
     def test_score_includes_top_of_tall_camera_above_mapped_height(self):
         from neighbourhood.blind_review import score
@@ -74,3 +84,10 @@ class BlindReview(unittest.TestCase):
         self.assertEqual(
             score(np.roll(img, 285, axis=0), np.roll(img, 285, axis=0), 6, 7), 1.0
         )
+
+    def test_extra_edges_must_have_photographic_support(self):
+        from neighbourhood.blind_review import choose
+
+        scores = [[0.25, 0.3], [0.4, 0.42]]
+        self.assertEqual(choose(scores, [[0.7, 0.68], [0.43, 0.44]]), 0)
+        self.assertEqual(choose(scores, [[0.7, 0.68], [0.73, 0.72]]), 1)

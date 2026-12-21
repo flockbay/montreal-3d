@@ -50,7 +50,7 @@ def edges(img):
     return cv.Canny(cv.GaussianBlur(gray, (5, 5), 1), 33, 83, L2gradient=True) > 0
 
 
-def score(photo, render, width, height):
+def agreement_scores(photo, render, width, height):
     # Compare both directions, away from the silhouette shared by all guesses.
     scale = 480 / (width + 8)
     w = int(width * scale / 2) - 3
@@ -60,28 +60,41 @@ def score(photo, render, width, height):
     ]
     a, b = edges(photo)[region], edges(render)[region]
     if a.sum() < 32:
-        return None
+        return None, None
     if not b.any():
-        return 0.0
+        return 0.0, 0.0
 
     def agreement(src, dst):
         dist = cv.distanceTransform((~dst).astype("uint8"), cv.DIST_L2, 3)[src]
         return float(np.exp(-0.5 * (dist / 2.5) ** 2).mean())
 
     precision, recall = agreement(b, a), agreement(a, b)
-    return round(2 * precision * recall / max(precision + recall, 1e-9), 5)
+    return round(2 * precision * recall / max(precision + recall, 1e-9), 5), round(
+        precision, 5
+    )
 
 
-def choose(scores):
+def score(photo, render, width, height):
+    return agreement_scores(photo, render, width, height)[0]
+
+
+def choose(scores, support):
     # A change needs a typical gain and more than one independent camera.
     gains = [0.0]
-    for candidate in scores[1:]:
+    for index, candidate in enumerate(scores[1:], 1):
         delta = [
             b - a
             for a, b in zip(scores[0], candidate, strict=True)
             if a is not None and b is not None
         ]
         gain = float(np.median(delta)) if len(delta) >= 2 else 0
+        precision_delta = [
+            b - a
+            for a, b in zip(support[0], support[index], strict=True)
+            if a is not None and b is not None
+        ]
+        if len(precision_delta) < 2 or np.median(precision_delta) < 0:
+            gain = 0
         gains.append(
             gain if gain > 0.005 and sum(x > 0 for x in delta) > len(delta) / 2 else 0
         )
@@ -116,7 +129,7 @@ def photo_score(folder, r, v):
     photo = cv.imread(str(ROOT / v["tall"]))
     if image is None or photo is None or photo.shape != image.shape:
         raise ValueError(name)
-    return score(photo, image, r["width"], r["height"])
+    return agreement_scores(photo, image, r["width"], r["height"])
 
 
 def infer(folder, rows):
@@ -156,12 +169,21 @@ def fit(folder, rows):
             if index < len(cases[r["id"]]):
                 results[r["id"]].append([photo_score(target, r, v) for v in r["views"]])
     selected = {}
-    for k, scores in results.items():
-        best = choose(scores)
+    for k, measurements in results.items():
+        scores = [[x for x, _ in vs] for vs in measurements]
+        support = [[y for _, y in vs] for vs in measurements]
+        best = choose(scores, support)
         selected[k] = {
-            field: v for field, v in plans[k].items() if field != "alternatives"
+            "evidence": plans[k]["evidence"],
+            "proposalNotes": plans[k]["notes"],
+            "proposalConfidence": plans[k]["confidence"],
         }
-        selected[k].update(plan=cases[k][best], choice=best, workingScores=scores)
+        selected[k].update(
+            plan=cases[k][best],
+            choice=best,
+            workingScores=scores,
+            workingSupport=support,
+        )
     save(folder / "selected.json", selected)
     print(
         "Changed",
@@ -193,7 +215,7 @@ def evaluate(folder, rows, reviewed):
         render(target, rows, meshes, True)
         for r in rows:
             metrics[r["id"]][name] = (
-                photo_score(target, r, r["reserved"]) if r["reserved"] else None
+                photo_score(target, r, r["reserved"])[0] if r["reserved"] else None
             )
     if frozen != sha256(selected.read_bytes()).hexdigest():
         raise ValueError("Choices changed during evaluation")
