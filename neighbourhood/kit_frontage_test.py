@@ -81,3 +81,17 @@ class FrontageTest(unittest.TestCase):
             self.assertEqual(r["automatic"]["openings"], r["assembled"]["openings"])
             self.assertEqual(len(r["assembled"]["flight"][2]), 4)
             self.assertEqual(len(r["automatic"]["decks"]), 2)
+
+    def test_check_registration_excludes_hidden_corner(self):
+        from neighbourhood import kit_frontage_check as check
+        from neighbourhood import kit_frontage_trial as trial
+
+        rows, results = trial.replay()
+        key = "wing7486"
+        view = {"id": rows[key]["reserved"], "shift": [0, 0], "registered": False}
+        self.assertIsNone(check.score(key, results[key], view))
+        view.update(registered=True, pose=[1, 2, 8])
+        report = check.score(key, results[key], view)
+        self.assertEqual(len(report["corners"]), 3)
+        self.assertEqual(report["visible"], 3)
+        self.assertEqual(report["total"], 13)
