@@ -222,7 +222,7 @@ def deck_seeds(views, horizontals, openings, l, r):
     layers = []
     y, x = np.indices(horizontals[0].shape, dtype=np.float32)
     for v, horizontal in zip(views, horizontals, strict=True):
-        a, b, d = v["pose"]
+        a, b, d = map(float, v["pose"])
         if d < prior + 1:
             return []
         factor = prior / (d - prior)
