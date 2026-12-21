@@ -48,3 +48,44 @@ class YardTest(unittest.TestCase):
         self.assertEqual(
             yards.align_fences(intervals, beds, [0.4] * 50, 7), [[0.26, 0.8]]
         )
+
+    def test_trial_replaces_approaches_and_keeps_only_shell_context(self):
+        from neighbourhood.avenue_yard_review import trial_plan
+        import copy
+
+        plan = read(yards.WORK / "provenance.json")["records"]["7469"]["plan"]
+        yard = read(yards.OUT / "7469.json")["7469"]
+        variant = copy.deepcopy(plan)
+        variant["decks"] = [v for v in plan["decks"] if v[-1] != "low"]
+        variant["openings"] = [o for o in plan["openings"] if o[0] != "panel"]
+        variant.update(entry=None, approaches=[], unrailedAt=[])
+        a = trial_plan(plan, yard, 7.2)
+        self.assertEqual(a, trial_plan(variant, yard, 7.2))
+        self.assertEqual(
+            [r["risers"] for r in yard["routes"]], [v[2] for v in a["approaches"]]
+        )
+
+    def test_overlapping_plant_detections_are_not_counted_twice(self):
+        self.assertEqual(
+            yards.plantings([[0.3, 0.8, 0.3], [0.1, 0.5, 1]]),
+            [[0.1, 0.5, 1], [0.5, 0.8, 0.3]],
+        )
+
+    def test_matching_door_panels_share_a_threshold(self):
+        s = read(CACHE / "sites.json")["7469"]
+        result = yards.fit("7469", s, read(CACHE / "7469.json"))
+        l, r = result["routes"]
+        self.assertGreaterEqual(len(l["levelViews"]), 2)
+        self.assertEqual(l["levelViews"], r["levelViews"])
+        self.assertEqual(l["rise"], r["rise"])
+        self.assertNotIn(s["check"], l["levelViews"])
+
+    def test_continuous_landing_needs_cross_view_slab_edges(self):
+        s = read(CACHE / "sites.json")["7469"]
+        result = yards.fit("7469", s, read(CACHE / "7469.json"))
+        self.assertGreaterEqual(len(result["slabViews"]), 2)
+        self.assertNotIn(s["check"], result["slabViews"])
+        left, right = result["routes"]
+        self.assertEqual(left["deckEnd"], right["deckStart"])
+        self.assertLess(left["right"], left["deckEnd"])
+        self.assertGreater(right["left"], right["deckStart"])

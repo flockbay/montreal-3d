@@ -218,6 +218,72 @@ def trim(spans, routes, width):
             yield [a, b, *extra]
 
 
+def plantings(beds):
+    edges = sorted({x for a, b, _ in beds for x in (a, b)})
+    result = []
+    for left, right in zip(edges, edges[1:]):
+        height = max((h for a, b, h in beds if a <= left and right <= b), default=0)
+        if not height:
+            continue
+        if result and result[-1][1] == left and result[-1][2] == height:
+            result[-1][1] = right
+        else:
+            result.append([left, right, height])
+    return result
+
+
+def levels(fitted, views):
+    """Look for aligned frame and panel edges above the car occlusion band."""
+    for r in fitted:
+        r.update(rise=17 * r["risers"], levelViews=[])
+    if len(fitted) != 2:
+        return
+    matching = []
+    for camera, (door, edges, _) in views.items():
+        lines = []
+        for route in fitted:
+            x = round(route["center"] * len(door))
+            band = edges[12:131, x - 9 : x + 10].mean(axis=1)
+            peaks = cv.dilate(band[:, None], np.ones((15, 1), "uint8")).ravel()
+            lines.append(np.flatnonzero((peaks == band) & (band > 14)))
+        a, b = lines
+        common = [i for i in a if np.any(abs(b - i) <= 4)]
+        if len(common) >= 3 and common[-1] - common[0] > 44:
+            matching.append(camera)
+    if len(matching) >= 2:
+        count = round(np.mean([r["risers"] for r in fitted]))
+        for route in fitted:
+            route.update(
+                levelViews=matching,
+                independentRisers=route["risers"],
+                rise=17 * count,
+                risers=count,
+            )
+
+
+def landings(routes, views, width):
+    """Join adjacent pads where a horizontal slab edge spans the space between doors."""
+    for r in routes:
+        r.update(deckStart=r["left"], deckEnd=r["right"])
+    if len(routes) != 2 or not routes[0]["levelViews"]:
+        return []
+    l, r = routes
+    if (r["left"] - l["right"]) * width > 3:
+        return []
+    matching = []
+    for camera in l["levelViews"]:
+        _, edges, _ = views[camera]
+        a, b = [round(v * edges.shape[1]) for v in (l["right"], r["left"])]
+        band = edges[161:226, a:b]
+        if band.size and (band > 12).mean(axis=1).max() > 0.72:
+            matching.append(camera)
+    if len(matching) >= 2:
+        # Put the return next to the outer walk, leaving the larger deck inboard.
+        side = l["right"] if l["left"] < 1 - r["right"] else r["left"]
+        l["deckEnd"] = r["deckStart"] = side + np.sign(0.5 - side) * 0.1 / width
+    return matching
+
+
 def fit(k, site, detection):
     views = evidence(site, k)
     if (
@@ -232,8 +298,11 @@ def fit(k, site, detection):
         for b in detection[key]
     ]
     bounds = [[b["start"], b["end"]] for b in detection["fences"]]
+    beds = plantings(beds)
     fitted = routes(width, site["depth"], openings(views), beds, detection["gates"])
+    levels(fitted, views)
     return dict(
+        slabViews=landings(fitted, views, width),
         sources=list(views),
         routes=fitted,
         beds=list(trim(beds, fitted, width)),
