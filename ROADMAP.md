@@ -1,5 +1,16 @@
 # Montréal 3D project map
 
+## Fix the algorithm, then measure transfer
+
+Each surprising building is a test case. Identify the cause, change a reusable rule, regenerate from municipal inputs and compare across the full cohort. Freeze the method before testing another street. Record failures and coverage in the [experiment log](LEARNINGS.md). The [repository instructions](AGENTS.md) apply this rule to future sessions.
+
+| Current project | Deliverable |
+| --- | --- |
+| Independent inputs | Separate source surveys, camera selection and projection from reviewed drawings. |
+| Architectural inference | Infer competing layouts from geometry and multiple photographs without per-address overrides. |
+| Visual evaluation | Render from the working cameras, compare alternatives and score a reserved camera after selection. |
+| Transfer benchmark | Run the same frozen code on an unfamiliar street, including difficult or missing views. |
+
 **First round shipped.** [Walk the 53 De Chateaubriand fronts](https://montreal3d.vercel.app/?facades=47) and see the [results and limits](neighbourhood/avenue.md). The inventory below records the starting point. Next, check sidewalk conflicts on the even side and test the same method on an unfamiliar block.
 
 This is a proposed order of work. The [backlog](BACKLOG.md) tracks specific experiments. The [viewer guide](street/README.md) covers builds and releases.
