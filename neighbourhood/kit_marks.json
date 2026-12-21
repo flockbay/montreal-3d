@@ -1,0 +1,11 @@
+{
+  "7331":{"balcony":[[224,374],[674,374]],"note":"The slab above the two posts is clear. Check how its front corners meet the posts."},
+  "7347":{"balcony":[[362,356],[866,356]],"note":"The slab spans two pairs of posts. Branches cross the upper rail."},
+  "7375":{"balcony":[[486,444],[784,444],[478,746],[784,746],null,null,null,[1382,740]],"enclosed":[null,[962,442],[962,524],[966,726]],"note":"Branches hide most of the right balconies. The horizontal band separates two levels of stairwell glazing."},
+  "7410":{"mansard":[[860,492],[840,650]],"note":"The right return shows the steep face. Only the upper slope is inferred from the laser survey. The far side is unknown."},
+  "7431":{"balcony":[[252,470],[510,470],[254,762],[510,762]],"note":"The tree cuts across the upper guard. Both front edges are visible beneath the railings."},
+  "7477":{"enclosed":[[586,370],[584,456],[582,542],[580,746]],"note":"The vertical glass strip has two columns and a solid horizontal band. The stair behind the glass is hidden."},
+  "7485":{"balcony":[[198,462],[462,462]],"note":"The tree hides the stairwell in the second working view. Only the upper balcony qualified for fitting."},
+  "7489":{"balcony":[[572,460],[840,460],[572,758],[840,758]],"enclosed":[[564,366],[566,454],[566,540],[564,740]],"note":"Two opaque balcony screens overlap the glass strip. The left edge of each screen is near the centre bar."},
+  "7497":{"balcony":[[234,426],[778,426]],"note":"The deep upper canopy shades the balcony. The front lip is visible, with both corners above the lower deck."}
+}

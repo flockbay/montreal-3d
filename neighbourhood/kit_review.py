@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import re
+from html import escape
 from pathlib import Path
 
 import cv2 as cv
@@ -83,6 +84,47 @@ def check_view(k, job, crop):
     }
 
 
+def verdict(errors, registered):
+    if not registered:
+        return "Unscored", "The check camera could not be aligned."
+    if len(errors) < 2:
+        return "Unscored", "Too few visible marks for a comparison."
+    a, b = np.mean(errors, axis=0)
+    return (
+        "Fit closer" if b < a else "Keep drawing",
+        f"{len(errors)} marks on the check photo. Mean error went from {a:.1f} to {b:.1f} px.",
+    )
+
+
+def menu(cards, total):
+    groups = {}
+    for idx, c in enumerate(cards):
+        for part in c["parts"]:
+            groups.setdefault(part["name"], []).append(
+                (part["status"] != "Fit closer", len(c["parts"]), idx)
+            )
+    buttons = []
+    for name, items in groups.items():
+        row = min(items)[-1]
+        buttons.append(
+            f'<button data-row="{row}" data-part="{escape(name)}">{escape(name)} · {len(items)}</button>'
+        )
+    return (
+        f'<div id="families"><small>{total} façades · {len(cards)} proposals · {total - len(cards)} unchanged</small>'
+        + "".join(buttons)
+        + "</div>"
+    )
+
+
+def reviewed(plan, width, parts, decisions):
+    selected = {k: p for k, p in parts.items() if decisions.get(k) == "Fit closer"}
+    return kit.construct(plan, width, selected)
+
+
+def axis_pairs(pairs, axis):
+    return [(a, [b[i] if i == axis else a[i] for i in range(3)]) for a, b in pairs]
+
+
 def rows(check=False):
     sources = avenue.frozen()
     kit.check_cameras(sources, kit.RESERVED)
@@ -92,10 +134,17 @@ def rows(check=False):
     marks = report.read(MARKS) if check and MARKS.exists() else {}
     jobs = {j[2]["address"][:4]: j for j in report.cal.inputs()}
     cards = []
+    checked = {}
     sources_meta = report.read(kit.AVENUE / "source.json")
     for k, fit in fits.items():
         source = sources[k]
         plan, m = rebuild(source, fit)
+        checked[k] = {
+            "model": m,
+            "decisions": {},
+            "reason": fit["reason"],
+            "errors": {},
+        }
         if not fit["parts"]:
             continue
         raw = sources_meta[k]
@@ -115,26 +164,35 @@ def rows(check=False):
             parts.append(
                 {key: p[key] for key in ("name", "description", "parameters", "bounds")}
             )
-            reviews.append(
-                [
-                    p["name"],
-                    " · ".join(list(p["parameters"].values())[:2]),
-                    p["description"],
-                ]
-            )
-            if k in marks and views[-1]["registered"]:
+            errors = []
+            if check and k in marks and views[-1]["registered"]:
                 pairs = kit.family(family).landmarks(plan, width, p)
                 errors = distances(views[-1], width, pairs, marks[k][family])
-                print(k, family, errors)
-                if errors:
-                    a, b = np.mean(errors, axis=0)
-                    reviews.append(
-                        [
-                            "Check photo",
-                            f"{a:.1f} to {b:.1f} px",
-                            f"Mean distance to visible marks on the {p['name'].lower()}. Lower is closer.",
+                checked[k]["errors"][family] = errors
+                if family == "balcony":
+                    for i, label in enumerate(("span", "height", "depth")):
+                        checked[k]["errors"][label] = [
+                            d[1]
+                            for d in distances(
+                                views[-1], width, axis_pairs(pairs, i), marks[k][family]
+                            )
                         ]
-                    )
+                print(k, family, errors)
+            status, result = (
+                verdict(errors, views[-1]["registered"])
+                if check
+                else ("Proposal", "Awaiting camera check.")
+            )
+            checked[k]["decisions"][family] = status
+            parts[-1].update(status=status, result=result)
+            measures = " · ".join(
+                f"{key} {value}" for key, value in list(p["parameters"].items())[:2]
+            )
+            reviews.append([p["name"], status, result, None, measures])
+        if check:
+            checked[k]["model"] = reviewed(
+                plan, width, fit["parts"], checked[k]["decisions"]
+            )
         cards.append(
             {
                 "name": raw["name"],
@@ -151,6 +209,8 @@ def rows(check=False):
                 ),
             }
         )
+    if check:
+        (kit.WORK / "reviewed.json").write_text(json.dumps(checked, allow_nan=False))
     return cards
 
 
@@ -158,7 +218,21 @@ def gallery(check=False):
     cards = rows(check)
     if not cards:
         raise ValueError("No fit qualified")
-    cards.sort(key=lambda c: (-len(c["parts"]), c["name"]))
+    cards.sort(
+        key=lambda c: (
+            -sum(p["status"] == "Fit closer" for p in c["parts"]),
+            len(c["parts"]),
+            c["name"],
+        )
+    )
+    cards.sort(
+        key=lambda c: (
+            not any(
+                p["status"] == "Fit closer" and p["name"] == "Enclosed stairwell"
+                for p in c["parts"]
+            )
+        )
+    )
     dest = (
         Path.home() / "Downloads/Montreal3D-Components.html"
         if check
@@ -187,6 +261,36 @@ def gallery(check=False):
         flags=re.DOTALL,
     )
     page = stairwell_catalogue.enhance(page)
+    page = page.replace("</header>", "</header>" + menu(cards, len(kit.RESERVED)))
+    page = page.replace(
+        "</style>",
+        """
+      #families {display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:14px;}
+      #families small {margin-right:auto;}
+      #families button {font-size:14px; padding:7px 10px;}
+      @media (max-width:880px) {
+        #families small {width:100%;}
+        #families button {flex:1; min-height:44px; padding:4px; font-size:12px; white-space:normal;}
+      }
+      </style>""",
+    )
+    page = page.replace(
+        '$("#partNote").textContent = selectedPart.description;',
+        '$("#partNote").textContent = [selectedPart.status + ". ", selectedPart.result, " ", selectedPart.description].join("");',
+    )
+    page = page.replace(
+        "load(0);",
+        """
+      for (const btn of all("#families button")) {
+        btn.onclick = () => {
+          load(Number(btn.dataset.row));
+          inspectParts(true);
+          picker.value = btn.dataset.part;
+          align();
+        };
+      }
+      load(0);""",
+    )
     dest.write_text(page)
     return dest
 

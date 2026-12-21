@@ -95,3 +95,59 @@ class StackTest(unittest.TestCase):
         self.assertEqual(post[1] - post[3] / 2, 20)
         self.assertEqual(post[1] + post[3] / 2, 748)
         self.assertLessEqual(post[4] + post[5] / 2, 140)
+
+
+class ReviewTest(unittest.TestCase):
+    def test_comparison_requires_registration_and_visible_marks(self):
+        from neighbourhood.kit_review import verdict
+
+        for errors, registered in (([], True), ([[15, 1]], False), ([[15, 1]], True)):
+            self.assertEqual(verdict(errors, registered)[0], "Unscored")
+        self.assertEqual(verdict([[18, 11], [16, 14]], True)[0], "Fit closer")
+        self.assertEqual(verdict([[18, 20], [16, 14]], True)[0], "Keep drawing")
+        self.assertEqual(verdict([[15, 31], [16, 14]], True)[0], "Keep drawing")
+
+    def test_family_index(self):
+        from neighbourhood.kit_review import menu
+
+        cards = [
+            {"parts": [{"name": "Projecting balcony", "status": "Keep drawing"}]},
+            {
+                "parts": [
+                    {"name": "Projecting balcony", "status": "Fit closer"},
+                    {"name": "Mansard roof", "status": "Unscored"},
+                ]
+            },
+        ]
+        html = menu(cards, 5)
+        self.assertIn("5 façades", html)
+        self.assertIn("3 unchanged", html)
+        self.assertIn('data-row="1" data-part="Projecting balcony"', html)
+        self.assertIn('data-row="1" data-part="Mansard roof"', html)
+
+    def test_mixed_result_preserves_unverified_parts(self):
+        from neighbourhood.kit_review import FROZEN, report, reviewed
+
+        row = block_avenue.frozen()["7489"]
+        plan = row["first"] | row["changes"]
+        parts = report.read(FROZEN)["7489"]["parts"]
+        self.assertEqual(
+            reviewed(plan, row["width"], parts, {}),
+            kit.construct(plan, row["width"], {}),
+        )
+        chosen = reviewed(
+            plan,
+            row["width"],
+            parts,
+            {"balcony": "Keep drawing", "enclosed": "Fit closer"},
+        )
+        self.assertEqual(
+            chosen, kit.construct(plan, row["width"], {"enclosed": parts["enclosed"]})
+        )
+
+    def test_isolating_depth_does_not_change_corner_heights(self):
+        from neighbourhood.kit_review import axis_pairs
+
+        pairs = [([0, 1.5, 1.3], [0.3, 1.4, 1.1])]
+        self.assertEqual(axis_pairs(pairs, 2), [([0, 1.5, 1.3], [0, 1.5, 1.1])])
+        self.assertEqual(pairs[0][1], [0.3, 1.4, 1.1])

@@ -101,3 +101,23 @@ Run `python -m neighbourhood.stairwell_report --test` in the block study environ
 ### Finding related entrances
 
 [The district search](stairwell_survey.py) screened 6,621 other façades and retained 651 distinct roof candidates. [Photo checks](stairwell_survey_reviews.json) on eight of the first ten found two related recesses, five different forms and one uncertain case. Two lacked suitable views. At 7213–7217 Marconi and 651–653 Villeray the recess is worth testing independently of the winding stair. No exact match was established. Keep this shortlist out of automatic placement.
+
+### Component fitting on De Chateaubriand
+
+[The selector](kit.py) starts with the 42 reviewed elevations and two registered municipal photographs per address. It can fit several parts on one building. An existing deck and upper door guide the balcony search. A tall glazed bay above an entrance guides the stairwell search. The mansard fitter also requires a municipal LiDAR section. The drawing still supplies openings and wall boundaries. A missed opening can prevent a fit.
+
+In the block study environment, run `python -m neighbourhood.kit` to write proposals to `runs/assemblies/architect/kit/fits.json`. Run `python -m neighbourhood.kit_review` to preview them in the same folder. These commands require the avenue crops, camera inventory and survey files on the mini.
+
+Commit `12904f3` froze the proposals and camera split before the third views were opened. Run `python -m neighbourhood.kit_review --check` to replay that snapshot with the private panoramas under `kit/images`. The catalogue in Downloads shows every proposal, including regressions. The separate `kit/reviewed.json` keeps a part only when the third camera registered and its mean error fell on at least two visible marks. At 7489 this retains the glazed bay and leaves the balcony alone. The check photos now inform that selection. Use fresh views to evaluate the resulting model.
+
+I marked slab corners and stairwell frame intersections in [the check crops](kit_marks.json) before projecting either model. The same reviewer saw the working images. Errors are distances in pixels on 1,360-pixel-high rectified crops. The test measures those landmarks on familiar buildings. It cannot establish the accuracy of hidden stair flights, the rear roof or the kit on other streets.
+
+| Component | Proposed façades | Scored | Closer | Visible marks | Drawing | Fit |
+|---|---:|---:|---:|---:|---:|---:|
+| Projecting balconies | 7 | 6 | 1 | 19 | 23.5 px | 31.5 px |
+| Stairwell glazing | 3 | 3 | 3 | 11 | 12.5 px | 7.7 px |
+| Mansard roof | 1 | 0 | | | | |
+
+Nine façades had proposals. Two had both glazing and balconies. The check cameras at 7331 and 7410 did not align. Of the 33 unchanged drawings, 30 lacked matching evidence, two lacked camera alignment and one had too little separation between views.
+
+Changing balcony depth alone raised mean error to 33.4 px. Moving the lateral edges alone gave 23.4 px and changing height alone gave 22.7 px. At 7489 the stacked decks moved from 1.16 m to 0.80 m deep. Check the front corners against side returns and support posts before letting a railing edge move the slab.
