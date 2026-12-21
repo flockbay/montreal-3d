@@ -117,3 +117,13 @@ class RailTest(unittest.TestCase):
         rows, _, _, results = kit_rail_trial.replay()
         self.assertEqual(len(rows), 7)
         self.assertEqual([k for k, r in results.items() if r], ["front-142"])
+
+    @unittest.skipUnless(os.getenv("REPLAY_CROPS"), "Local check images required")
+    def test_private_comparison_links_two_trials_and_three_stair_variants(self):
+        from neighbourhood import kit_shop_review
+
+        cards = kit_shop_review.cards()
+        self.assertEqual(len(cards), 2)
+        self.assertEqual(sum(c["scores"][-1][0] for c in cards), 14)
+        self.assertEqual(len(cards[1]["landings"]), 3)
+        self.assertLess(cards[1]["landings"][2], cards[1]["landings"][0])
