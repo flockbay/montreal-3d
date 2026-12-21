@@ -8,19 +8,19 @@ import numpy as np
 BANDS = ((15, 266), (548, 635), (895, 1040))
 
 
-def strips(view):
+def strips(view, bands=BANDS):
     """Crop before filtering so pixels in the excluded bands cannot bleed in."""
-    for lo, hi in BANDS:
+    for lo, hi in bands:
         grey = cv.cvtColor(view["image"][lo:hi], cv.COLOR_BGR2GRAY)
         blur = cv.GaussianBlur(grey, (7, 7), 1.8).astype("f")
         half = cv.resize(blur, None, fx=0.5, fy=0.5, interpolation=cv.INTER_AREA)
         yield np.clip(half - cv.GaussianBlur(half, (0, 0), 6), -40, 40)
 
 
-def votes(view, destination, width):
+def votes(view, destination, width, bands=BANDS):
     dx, dy = view["shift"]
     for band, (source, target) in enumerate(
-        zip(strips(view), destination, strict=True)
+        zip(strips(view, bands), destination, strict=True)
     ):
         h, w = source.shape
         for y in range(0, h - 30, 33):
@@ -67,7 +67,7 @@ def mode(matches):
     return {"shift": peak.round(2).tolist(), "votes": len(selected)}
 
 
-def align(views, test, width):
+def align(views, test, width, bands=BANDS):
     if (
         len(views) != 2
         or len({v["id"] for v in [*views, test]}) != 3
@@ -76,8 +76,8 @@ def align(views, test, width):
         or test["image"].shape[0] != 1360
     ):
         raise ValueError("Two registered inputs and a distinct check crop required")
-    destination = list(strips(test))
-    peaks = [mode(list(votes(v, destination, width))) for v in views]
+    destination = list(strips(test, bands))
+    peaks = [mode(list(votes(v, destination, width, bands))) for v in views]
     result = {"sources": peaks, "shift": None}
     if all(peaks):
         a, b = [p["shift"] for p in peaks]

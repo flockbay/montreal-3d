@@ -35,6 +35,13 @@ class RegistrationTest(unittest.TestCase):
                 v["image"][lo:hi] = 0
         self.assertEqual(reg.align(self.views, self.test, 8), report)
 
+    def test_exclude_sky_and_parapet(self):
+        bands = ((525, 740), (755, 940), (940, 1120))
+        report = reg.align(self.views, self.test, 8, bands)
+        self.assertEqual(report["shift"], [110, -8])
+        self.test["image"][:525] = 0
+        self.assertEqual(reg.align(self.views, self.test, 8, bands), report)
+
     def test_require_two_independent_consistent_sources(self):
         self.views[0]["id"] = "check"
         with self.assertRaises(ValueError):

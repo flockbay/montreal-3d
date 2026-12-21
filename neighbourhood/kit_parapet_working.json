@@ -1,0 +1,30 @@
+{
+  "front-008": {
+    "center": 662, "flank": 240, "sash": 110, "pitch": 58,
+    "threshold": 787, "heights": [260, 265, 261], "rises": 3,
+    "route": "left", "offset": -48,
+    "trim": "#e0d9cc", "door": "#443f3b", "brick": "#965441", "stone": "#c6bda7", "rail": "#332f2d",
+    "corners": [[[325,416,573],[176,411,417]]],
+    "openings": [
+      ["sash",377,184,487,379],["glazed",547,184,653,449],["glazed",667,184,775,449],["sash",856,184,970,379],
+      ["sash",418,524,527,726],["glazed",665,524,764,787],["sash",863,524,963,726]
+    ],
+    "grilles": [[428,168],[665,64],[904,168]]
+  },
+  "front-017": {
+    "center": 534, "flank": 288, "sash": 100, "pitch": 109,
+    "threshold": 737, "heights": [232, 228, 228], "rises": 3,
+    "route": "right", "offset": -100,
+    "trim": "#d0c9bb", "door": "#833c32", "brick": "#744939", "stone": "#aea08c", "rail": "#2e2a26",
+    "fascia": "#795842", "medallion": 55,
+    "corners": [[[307,270,465],[188,263,350]],[[305,408,465],[186,401,352]]]
+  },
+  "front-147": {
+    "center": 614, "flank": 298, "sash": 117, "pitch": 113,
+    "threshold": 723, "heights": [244, 243, 241], "rises": 4,
+    "route": "right", "offset": -150, "diamonds": true,
+    "trim": "#534638", "door": "#49372e", "brick": "#684637", "stone": "#c4ad8e", "rail": "#393233",
+    "fascia": "#765541", "arcade": [410,-143,109],
+    "corners": [[[45,253,267],[97,251,310]],[[46,397,267],[98,396,311]]]
+  }
+}
