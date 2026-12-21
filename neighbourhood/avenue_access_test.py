@@ -152,3 +152,14 @@ class EntranceTest(unittest.TestCase):
         ]
         self.assertTrue(rails)
         self.assertFalse(sh.union_all(rails).intersects(paths))
+        sides = [
+            (a, b)
+            for a, b, *_ in row["rods"]
+            if a[2] > 3 and abs(a[2] - b[2]) > 0.6 and a[0] == b[0]
+        ]
+        self.assertGreaterEqual(len(sides), 4)
+        for a, b in sides:
+            line = sh.LineString([access.point(row, a), access.point(row, b)])
+            self.assertFalse(line.intersects(paths))
+            self.assertFalse(len(edge.query(line, predicate="intersects")))
+        self.assertGreaterEqual(len(row["hedges"]), 16)

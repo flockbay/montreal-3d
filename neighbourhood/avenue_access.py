@@ -169,9 +169,10 @@ def fit_flight(row, walks):
     return report
 
 
-def section(row, a, left, right, height, color, base, ground):
+def section(row, a, left, right, height, color, base, ground, direction=(1, 0)):
     def post(t, h):
-        p = [a[0] + left + (right - left) * t, 0, a[2]]
+        distance = left + (right - left) * t
+        p = [a[0] + direction[0] * distance, 0, a[2] + direction[1] * distance]
         p[1] = ground(point(row, p)) - base + h
         return p
 
@@ -261,18 +262,52 @@ def gardens(rows, records, district):
                             row, a, lo, hi, spec["fence"], row["iron"], base, ground
                         )
                     )
+                    reach = min(spec.get("returns", 0), depth - 2.5)
+                    if reach < 0.3:
+                        continue
+                    for offset in (lo, hi):
+                        x = a[0] + offset
+                        end = [x, 0, depth]
+                        side = sh.LineString(
+                            [point(row, end), point(row, [x, 0, depth - reach])]
+                        )
+                        if side.distance(paths) < 0.07 or len(
+                            paving.query(side, predicate="intersects")
+                        ):
+                            continue
+                        row["rods"].extend(
+                            section(
+                                row,
+                                end,
+                                0,
+                                reach,
+                                spec["fence"],
+                                row["iron"],
+                                base,
+                                ground,
+                                (0, -1),
+                            )
+                        )
         plants = []
         for left, right, h in spec["beds"]:
             count = math.floor((right - left) * width / 0.39)
-            for i in range(count):
-                u = width * (left + (right - left) * (i + 0.5) / count - 0.5)
-                depth = sidewalk_depth(row, walks, u) - 0.55 - 0.14 * math.sin(4 * i)
+            for index in range(count * spec.get("rows", 1)):
+                j, i = divmod(index, count)
+                u = width * (
+                    left + (right - left) * (i + 0.5 + 0.33 * (j % 2)) / count - 0.5
+                )
+                depth = (
+                    sidewalk_depth(row, walks, u)
+                    - 0.55
+                    - 0.14 * math.sin(4 * index)
+                    - j * 0.54
+                )
                 if not 1.6 < depth < 10:
                     continue
                 p = sh.Point(point(row, [u, 0, depth]))
                 if p.distance(paths) > 0.41 and not len(
                     paving.query(p.buffer(0.39), predicate="intersects")
                 ):
-                    plants.append([p.x, p.y, h * (1 + 0.21 * math.sin(i * 3.7))])
+                    plants.append([p.x, p.y, h * (1 + 0.21 * math.sin(index * 3.7))])
         if plants:
             row["hedges"] = plants

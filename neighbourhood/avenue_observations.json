@@ -13,7 +13,7 @@
     },
     "divider": 322,
     "approach": {"source":"867775238825798","rails":false,"width":126,"risers":2},
-    "garden": {"fence": 0.81, "beds": [[0, 1, 1.13]]},
+    "garden": {"fence": 0.81, "returns": 1.42, "rows": 3, "beds": [[0, 1, 1.13]]},
     "evidence": "The upper lintel centres on either side separate when viewed from the right. Marks in cm from the 820 px crop of [-150,-40,2100,1040]. A transverse rail splits the lower deck. A second panorama shows a separate left walk, at least one tread and no white handrails. The exact rise count remains uncertain. A dark fence and shrubs border the sidewalk."
   },
   "7465": {
