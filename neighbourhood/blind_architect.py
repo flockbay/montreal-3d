@@ -85,7 +85,7 @@ def gradients(photos, weights):
 
 
 def heads(gx, gy, photo):
-    h, w = gx.shape
+    h = len(gx)
     # Score horizontal lintels supported by persistent jambs immediately below.
     dx = maximum_filter1d(gx, 3, axis=1)
     persistence = cv.blur(dx, (1, 31), anchor=(0, 0))
@@ -120,7 +120,6 @@ def heads(gx, gy, photo):
 
 def openings(gx, gy, head, threshold):
     """Select a non-overlapping set of pairs of jambs along one storey."""
-    h, w = gx.shape
     region = gx[head + 4 : head + 42]
     vertical = np.mean(maximum_filter1d(region, 3, axis=1), axis=0)
     strength = gaussian_filter1d(vertical, 1.1) + 0.35 * np.abs(np.mean(region, axis=0))
@@ -188,18 +187,18 @@ def deck(gy, head):
 def draw(photo, gx, gy, rows, threshold):
     h, w = gx.shape
     roof = min(round(3.6 * P), rows[0] - 27) if rows else round(3.6 * P)
-    plan = dict(
-        wall=[200, 860 - round((h - roof) * 100 / P), 200 + round(w * 100 / P), 860],
-        trim="#dedad0",
-        stone="#bcafa1",
-        iron="#34312d",
-        brick=color(photo[roof:]),
-        plainLintel=True,
-        posts=False,
-        openings=[],
-        decks=[],
-        sashColors=[],
-    )
+    plan = {
+        "wall": [200, 860 - round((h - roof) * 100 / P), 200 + round(w * 100 / P), 860],
+        "trim": "#dedad0",
+        "stone": "#bcafa1",
+        "iron": "#34312d",
+        "brick": color(photo[max(0, roof) :]),
+        "plainLintel": True,
+        "posts": False,
+        "openings": [],
+        "decks": [],
+        "sashColors": [],
+    }
 
     def x(u):
         return 200 + round(u * 100 / P)
@@ -277,19 +276,100 @@ def draw(photo, gx, gy, rows, threshold):
     return plan, scores
 
 
+def stairs(plan, photos, views):
+    """Test possible stair runs by projecting treads into independent cameras."""
+    if len(views) < 2:
+        return
+    h, w = photos[0].shape[:2]
+    for landing in plan["decks"]:
+        left, right, level, depth, kind = landing
+        if kind != "plain" or not 275 <= 860 - level <= 480:
+            continue
+        count = round((860 - level) / 18)
+        # A flight must leave a clear passage to any ground-floor door.
+        low = next((d for d in plan["decks"] if d[-1] == "low"), None)
+        paths = []
+        for x in range(left + 50, right - 48, 14):
+            for shift in range(-360, 361, 45):
+                run = count * 21
+                if abs(shift) > run or not 243 <= x + shift <= 157 + w * 100 / P:
+                    continue
+                if low and low[0] - 25 < x + shift * 0.2 < low[1] + 25:
+                    continue
+                paths.append(
+                    (x, x + shift, round(100 * depth + (run**2 - shift**2) ** 0.5))
+                )
+        if not paths:
+            continue
+        start, end, foot = np.array(paths).T[:, :, None]
+        t = np.linspace(0.06, 0.91, 95)
+        u = (start + (end - start) * t - 200) * P / 100
+        v = (860 - level) * (1 - t) * P / 100
+        z = depth + (foot / 100 - depth) * t
+        results = []
+        for photo, view in zip(photos, views, strict=True):
+            if view["z"] <= 6:
+                continue
+            camera = w / 2 + view["x"] * P
+            scale = view["z"] / (view["z"] - z)
+            xx = np.rint(camera + (u - camera) * scale).astype(int)
+            yy = np.rint(h - view["h"] * P - (v - view["h"] * P) * scale).astype(int)
+            _, dy = gradients([photo], [1])
+            stripe = cv.blur(dy, (22, 1), borderType=cv.BORDER_CONSTANT)
+            line = stripe[yy.clip(0, h - 1), xx.clip(0, w - 1)]
+            line[(xx < 8) | (xx > w - 8) | (yy >= h)] = 0
+            # Require edges throughout the approach, not a single bright slab.
+            results.append(
+                np.minimum(0.58, line.reshape(-1, 19, 5).max(axis=2)).mean(axis=1)
+            )
+        if len(results) < 2:
+            continue
+        best = np.sort(results, axis=0)[-2:]
+        evidence = 0.7 * best[0] + 0.3 * best[1]
+        choice = np.argmax(evidence)
+        score = float(evidence[choice])
+        if score < 0.33:
+            return
+        x, bottom, reach = paths[choice]
+        landing[-1] = "access"
+        plan["access"] = [x - 47, x + 47]
+        plan["flight"] = [
+            count,
+            94,
+            [[x, level, round(depth * 100)], [bottom, 860, reach]],
+        ]
+        return
+
+
 def infer(row):
     photos, weights = photographs(row)
     gx, gy = gradients(photos, weights)
     photo = np.average(photos, weights=weights, axis=0)
     rows = heads(gx, gy, photo)
     plan, scores = draw(photo, gx, gy, rows, 0.475)
+    stairs(plan, photos, row["views"])
     alternatives = [draw(photo, gx, gy, rows, t)[0] for t in (0.62, 0.36)]
-    return dict(
-        plan=plan,
-        alternatives=alternatives,
-        evidence=[v["id"] for v in row["views"]],
-        confidence=round(float(min(0.85, np.mean(scores))), 2) if scores else 0,
-        notes=["Door type and step count estimated."]
-        if scores
-        else ["No persistent openings."],
-    )
+    notes = []
+    if not scores:
+        notes.append("No persistent openings.")
+    elif "entry" not in plan:
+        notes.append("Ground entrance unresolved.")
+    else:
+        notes.append("Door type and step count estimated.")
+    if any(d[-1] != "low" for d in plan["decks"]):
+        notes.append(
+            "Balcony depth estimated. Stair route uncertain."
+            if "flight" in plan
+            else "Balcony depth estimated. Exterior stair unconfirmed."
+        )
+    if (860 - plan["wall"][1]) / 100 > row["height"] + 1:
+        notes.append("Upper openings suggest an additional storey.")
+    if any(len(alt["openings"]) != len(scores) for alt in alternatives):
+        notes.append("Opening count varies with the detection threshold.")
+    return {
+        "plan": plan,
+        "alternatives": alternatives,
+        "evidence": [v["id"] for v in row["views"]],
+        "confidence": round(float(min(0.85, np.mean(scores))), 2) if scores else 0,
+        "notes": notes,
+    }

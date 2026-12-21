@@ -22,8 +22,8 @@ class BlindArchitectTest(unittest.TestCase):
         for i in range(2):
             path = Path(directory) / f"training-{i}.jpg"
             self.assertTrue(cv.imwrite(str(path), image))
-            views.append(dict(id=str(i), tall=str(path), x=i * 3, z=11, h=2))
-        return dict(height=7, width=8, views=views)
+            views.append({"id": str(i), "tall": str(path), "x": i * 3, "z": 11, "h": 2})
+        return {"height": 7, "width": 8, "views": views}
 
     def test_unequal_floors_and_entry(self):
         openings = [
@@ -81,6 +81,27 @@ class BlindArchitectTest(unittest.TestCase):
         panels = block_architect.construct(plan, 8)["panels"]
         self.assertEqual([p["kind"] for p in panels].count("door"), 1)
         self.assertAlmostEqual(panels[3]["y"], 4.9, delta=0.25)
+
+    def test_only_add_flight_for_consistent_tread_evidence(self):
+        views = [{"x": x, "h": 2.4, "z": 16} for x in (-2, 2)]
+        plan = {"decks": [[360, 780, 500, 1.36, "plain"]]}
+        photos = []
+        for view in views:
+            image = np.full((340, 240, 3), 120, np.uint8)
+            for i in range(20):
+                depth = 1.36 + i * 0.2
+                camera = 120 + view["x"] * 30
+                x = round(camera + (63 - camera) * 16 / (16 - depth))
+                y = round(268 + (-36 + i * 5.4) * 16 / (16 - depth))
+                cv.line(image, (x - 13, y), (x + 13, y), (12, 12, 12), 2)
+            photos.append(image)
+        architect.stairs(plan, photos[:1], views[:1])
+        self.assertNotIn("flight", plan)
+        architect.stairs(plan, photos, views)
+        self.assertEqual(plan["decks"][0][-1], "access")
+        self.assertEqual(plan["flight"][2][0][1:], [500, 136])
+        self.assertEqual(plan["flight"][2][-1][1], 860)
+        self.assertAlmostEqual(plan["flight"][2][0][0], 410, delta=20)
 
     def test_blank_wall_is_uncertain(self):
         with tempfile.TemporaryDirectory() as directory:
