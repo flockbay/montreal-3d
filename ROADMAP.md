@@ -11,7 +11,9 @@ Each surprising building is a test case. Identify the cause, change a reusable r
 | Visual evaluation | Render from the working cameras, compare alternatives and score a reserved camera after selection. |
 | Transfer benchmark | Run the same frozen code on an unfamiliar street, including difficult or missing views. |
 
-**First round shipped.** [Walk the 53 De Chateaubriand fronts](https://montreal3d.vercel.app/?facades=47) and see the [results and limits](neighbourhood/avenue.md). The inventory below records the starting point. Next, check sidewalk conflicts on the even side and test the same method on an unfamiliar block.
+**Automatic reconstruction, 21 December 2026.** [The private experiment](LEARNINGS.md#automatic-reconstruction) rebuilt the 53 development frontages and tested 24 unfamiliar ones. Choosing one wall per address discarded 38.2% of the mapped length on Casgrain. Both streets now belong to development. Next, fit all walls of a building together and check whether each camera actually sees its target. Keep another street unseen for evaluation.
+
+**Public baseline.** [Walk the 53 De Chateaubriand fronts](https://montreal3d.vercel.app/?facades=47) and see the [results and limits](neighbourhood/avenue.md). The inventory below records the starting point. The even side still needs a sidewalk conflict check.
 
 This is a proposed order of work. The [backlog](BACKLOG.md) tracks specific experiments. The [viewer guide](street/README.md) covers builds and releases.
 

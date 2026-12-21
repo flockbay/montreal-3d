@@ -2,6 +2,14 @@
 
 The goal is a walkable Montréal with as little repeat filming as possible. Villeray is the pilot. Keep the main viewer stable while we compare experiments in the [four-street study](https://montreal-3d-study.vercel.app/).
 
+## Municipal reconstruction across streets
+
+- [x] [Generate 53 uncorrected frontages, freeze the method, test 24 on Casgrain and inspect all reserved Casgrain views](LEARNINGS.md#automatic-reconstruction).
+- [x] Measure omitted wall length and reproject the additional segments without changing the registered cameras.
+- [ ] Group wall segments at their own depths. Share floor lines where evidence supports them. Assign each opening to one wall and allow a balcony to span several. Count duplicate entries, seams and blank walls.
+- [ ] Detect camera tilt, darkness and blocked views before fitting. Set aside alternate validation cameras by sequence where coverage allows. Report how many can actually resolve the feature.
+- [ ] Compare architectural proposals against independent photo counts for doors, windows, garage thresholds, upper decks and flights. Track false additions and omissions separately. Evaluate on another untouched block before release.
+
 ## Automated visual review
 
 - [x] [Replay 10 difficult cases and review the mapped stretch of avenue De Chateaubriand](neighbourhood/block_visual.md). Keep the comparison private. The 53 street façades include five pilot buildings.
