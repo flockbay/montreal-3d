@@ -56,3 +56,36 @@ class EdgeTest(unittest.TestCase):
             [k for k, r in risks.items() if not r["revised"]],
             ["front-171", "front-183"],
         )
+
+    @unittest.skipUnless(
+        os.environ.get("REPLAY_CROPS"), "Private municipal photos required"
+    )
+    def test_changed_drawings_preserve_other_openings_and_camera_order(self):
+        from neighbourhood import kit_crop_review as review
+
+        cards = review.cards()
+        self.assertEqual(len(cards), 3)
+        self.assertEqual(
+            [c["name"].split("–")[0] for c in cards], ["7483", "7477", "7450"]
+        )
+        for c in cards:
+            self.assertEqual(len(c["views"]), 3)
+            self.assertEqual(len(c["models"]), 2)
+            self.assertEqual(
+                sum(p["kind"] == "door" for p in c["models"][1]["panels"]), 6
+            )
+            self.assertNotEqual(c["models"][0], c["models"][1])
+
+    def test_canopy_and_deck_can_have_separate_colours(self):
+        from neighbourhood import kit, kit_gallery_trial
+
+        rows, results = kit_gallery_trial.replay()
+        key = "front-185"
+        plan = results[key]["plan"] | {"canopyColor": "#267744", "fascia": "#decdaa"}
+        model = kit.construct(plan, rows[key]["width"], {})
+        slabs = [
+            b for b in model["boxes"] if b[5] > 1.90 and b[3] > 3.7 and b[4] == 0.18
+        ]
+        self.assertEqual(
+            [b[6] for b in slabs], ["#decdaa", "#decdaa", plan["base"], "#267744"]
+        )

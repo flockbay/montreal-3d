@@ -443,6 +443,8 @@ def construct(plan, width):
         z = depth * 100
         low = style == "low"
         color = plan.get("fascia", trim) if not low else plan.get("base", "#aba292")
+        if style == "canopy":
+            color = plan.get("canopyColor", color)
         if style == "awning":
             color = plan["awning"]
         if style == "awning" and "awningDrop" in plan:
