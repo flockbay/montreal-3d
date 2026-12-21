@@ -56,6 +56,18 @@ def platform(x0, x1, level, depth, patio=False):
 
 
 class HouseDrawingTest(unittest.TestCase):
+    def test_opening_past_the_end_of_its_wall_moves_instead_of_being_cut(self):
+        kept, dropped = hd.fitted([("a", ["slider", 60, 300, 260, 500])], [100, 0, 600, 860])
+        self.assertEqual((kept[0][1][1:4:2], dropped), ([104, 304], []))
+
+    def test_sunken_garage_keeps_its_floor_below_the_yard(self):
+        garage = opening("g", "garage", "garage", 1, 3.4, -0.6, 1.4)
+        plans, _ = hd.draw(HOUSE, reading(openings=[garage]))
+        (left, right, floor), = plans["f1"]["garageFloors"]
+        self.assertEqual(floor, 60)
+        self.assertEqual(plans["f1"]["openings"][0][4], 860)
+        self.assertEqual((left, right), tuple(plans["f1"]["openings"][0][1:4:2]))
+
     def test_measured_size_reaches_the_drawing(self):
         plans, _ = hd.draw(HOUSE, reading(openings=[opening("a", "window", "window", 1, 1.7, 1, 2.8)]))
         self.assertEqual(plans["f1"]["openings"], [["sash", 300, 580, 370, 760]])

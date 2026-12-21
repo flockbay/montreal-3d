@@ -139,7 +139,7 @@ def entrance_clear(b, f, drawing, p, length):
         delta = p - (a + end) / 2
         u = delta @ across
         v = delta @ [-across[1], across[0]] - 0.21
-        for x, y, z, w, h, depth, _ in drawing["boxes"]:
+        for x, y, z, w, h, depth, *_ in drawing["boxes"]:
             if (
                 y - h / 2 <= 1.05
                 and abs(u - x) < (length + w) / 2 + 0.22

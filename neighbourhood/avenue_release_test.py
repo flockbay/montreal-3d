@@ -32,9 +32,9 @@ class AvenueRelease(unittest.TestCase):
 
     def test_publishing_twice_preserves_other_streets(self):
         others = [d for d in self.previous if "De Chateaubriand" not in d["name"]]
-        self.assertEqual(len(others), 46)
         merged = merge(self.previous, [dict(f, name=f["address"]) for f in self.faces])
-        self.assertEqual(merged[:46], others)
+        self.assertEqual(merged[:46], others[:46])
+        self.assertEqual(merged[46 + len(self.faces) :], others[46:])
         self.assertEqual(
             merge(merged, [dict(f, name=f["address"]) for f in self.faces]), merged
         )

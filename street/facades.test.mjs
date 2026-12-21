@@ -40,8 +40,9 @@ test("each drawing maps once, including paired fragments and shared roofs", () =
     if (matches.length > 1) {
       const faces = [...map].filter(([, drawing]) => drawing === d);
       assert.equal(faces.length, 1);
-      assert.deepEqual(faces[0][0].a, d.a);
-      assert.deepEqual(faces[0][0].b, d.b);
+      const [a, b] = d.survey ?? [d.a, d.b];
+      assert.deepEqual(faces[0][0].a, a);
+      assert.deepEqual(faces[0][0].b, b);
     }
     const m = frontageFrame(d, 2);
     const mid = atStreet(d.a, d.b, 0.21);

@@ -18,6 +18,7 @@ export type Drawing = {
   remaining?: Point[][][];
   paving?: Point[];
   drive?: XYZ;
+  drives?: XYZ[];
   plaque?: [number, number, number, number];
   brick: string;
   iron: string;
@@ -27,6 +28,9 @@ export type Drawing = {
   flight: [XYZ, XYZ][];
 };
 export type Drawings = Map<Face, Drawing>;
+
+export const driveSpecs = (d: Drawing) =>
+  d.drives ?? (d.drive ? [d.drive] : []);
 
 const near = (a: Point, b: Point) =>
   Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.02;
@@ -348,9 +352,9 @@ export function facadeMeshes(
     for (const d of rows) {
       const ground = height((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2);
       const frame = frontageFrame(d, ground);
-      if (d.drive)
+      for (const drive of driveSpecs(d))
         driveway(
-          d.drive,
+          drive,
           frame,
           streets,
           height,

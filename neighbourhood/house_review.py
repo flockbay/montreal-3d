@@ -34,25 +34,36 @@ CORRECT = """
 You already measured this building. Another reader compared your answer with the photos and lists possible errors below. Check each one against the photos yourself. Fix the ones that are right, ignore the ones that are wrong, and leave everything else exactly as it was. Return the complete reading."""
 
 
-def model(root, readings, folder):
-    """Draw every house of a street and photograph it from the reader's own camera positions."""
+def elevations(root, readings):
+    """Draw every house of a street. Returns the plans, the notes and each wall as drawn."""
     rows = json.loads((root / "input.json").read_bytes())
-    plans, notes, meshes, cameras = {}, {}, [], {}
+    plans, notes, shapes = {}, {}, {}
     groups = houses(rows)
     homes = {k: json.loads((root / k / "house.json").read_bytes()) for k in readings}
     level = house_drawing.street_level(homes, readings)
     for key, reading in readings.items():
-        house = homes[key]
-        walls, notes[key] = house_drawing.draw(house, reading, level)
-        shapes = [house_drawing.extended(r, notes[key]["extended"]) for r in groups[key]]
+        walls, notes[key] = house_drawing.draw(homes[key], reading, level)
+        for r in groups[key]:
+            shapes[r["id"]] = house_drawing.extended(r, notes[key]["extended"])
         for left, right, step in joins(groups[key]):
             if step > 0.1:
                 close_return(walls[left], walls[right], 2, step * 100)
             elif step < -0.1:
                 close_return(walls[right], walls[left], 0, -step * 100)
         plans.update(walls)
-        meshes += [compile_mesh(r, walls[r["id"]]) for r in shapes]
-        main = groups[key][0]
+    return plans, notes, shapes
+
+
+def model(root, readings, folder):
+    """Photograph the drawn houses from the reader's own camera positions."""
+    plans, notes, shapes = elevations(root, readings)
+    meshes = [compile_mesh(shapes[key], plan) for key, plan in plans.items()]
+    cameras = {}
+    for key, walls in houses(json.loads((root / "input.json").read_bytes())).items():
+        if key not in readings:
+            continue
+        house = json.loads((root / key / "house.json").read_bytes())
+        main = walls[0]
         cameras[key] = {
             "a": main["a"],
             "b": main["b"],

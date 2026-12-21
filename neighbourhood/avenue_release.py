@@ -87,7 +87,10 @@ def partition(rows, roof):
 
 
 def merge(previous, additions):
-    return [d for d in previous if not d["name"].endswith(AVENUE)] + additions
+    """Replace the avenue's drawings where they stand, so other streets keep their tour stops."""
+    others = [d for d in previous if not d["name"].endswith(AVENUE)]
+    start = next((i for i, d in enumerate(previous) if d["name"].endswith(AVENUE)), len(others))
+    return others[:start] + additions + others[start:]
 
 
 def attribution(text, ids):

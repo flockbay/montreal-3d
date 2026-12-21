@@ -25,6 +25,7 @@ DOORS = {"glazed", "small", "side", "double", "slider"}
 DEPTH = 1.2
 SMALLEST = 22
 YARD = 480
+SUNKEN = 150
 
 
 class Frame:
@@ -171,11 +172,20 @@ def too_small(o):
     return o[3] - o[1] < width or o[4] - o[2] < height
 
 
+def slid(o, left, right):
+    """Move an opening back onto its wall when the whole of it fits there."""
+    if o[3] - o[1] > right - left:
+        return o
+    move = max(0, left - o[1]) - max(0, o[3] - right)
+    return [o[0], o[1] + move, o[2], o[3] + move, o[4]]
+
+
 def fitted(openings, wall):
     """Keep openings inside the wall and apart from each other. Returns what had to go."""
     l, t, r, b = wall
     kept, dropped = [], []
     for name, o in openings:
+        o = slid(o, l + 4, r - 4)
         o = [o[0], max(l + 4, o[1]), max(t + 6, o[2]), min(r - 4, o[3]), min(b, o[4])]
         if too_small(o):
             dropped.append(name)
@@ -289,13 +299,15 @@ def draw(house, reading, level=None):
         levels["sill", o["id"]] = height(o["box"][3])
     heads = snapped({k: v for k, v in levels.items() if k[0] == "head"}, 12)
     feet = snapped({k: v for k, v in levels.items() if k[0] != "head"}, 14)
-    where = {}
+    where, floors = {}, {}
     for o in reading["openings"]:
         l, t, r, b = o["box"]
         name = owner(house, frame, frame.x((l + r) / 2))
         where[o["id"]] = name
         kind = KINDS[o["kind"]]
         foot = min(860, feet["sill", o["id"]])
+        if kind == "garage":
+            floors[o["id"]] = min(SUNKEN, height(b) - 860)
         if kind == "garage" or (kind in DOORS and foot > 845):
             foot = 860
         box = [kind, local(name, frame.x(l)), heads["head", o["id"]], local(name, frame.x(r)), foot]
@@ -306,6 +318,9 @@ def draw(house, reading, level=None):
         kept, lost = fitted(marks[name], plan["wall"])
         dropped += lost
         plan["openings"] = [o for _, o in kept]
+        plan["garageFloors"] = [
+            [o[1], o[3], floors[key]] for key, o in kept if floors.get(key, 0) >= 15
+        ]
         placed.update(dict(kept))
         list(cells(plan))
 
