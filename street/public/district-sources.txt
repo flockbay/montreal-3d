@@ -95,6 +95,13 @@ https://www.mapillary.com/app/?pKey=8765826326790226&focus=photo
 https://www.mapillary.com/app/?pKey=891756609714442&focus=photo
 https://www.mapillary.com/app/?pKey=899510011787816&focus=photo
 
+Road and sidewalk materials · Poly Haven, CC0
+https://polyhaven.com/a/asphalt_04
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/concrete_floor_03
+Cracks, slab joints, curb heights and tree beds are illustrative.
+
+
 Saint-Denis and Henri-Julien · reconstructed façades
 Ville de Montréal (VdM) on Mapillary, CC BY-SA 4.0. We used multiple panoramas to estimate wall colours, openings, balconies and stairs. These façade adaptations are available under the same licence.
 https://creativecommons.org/licenses/by-sa/4.0/

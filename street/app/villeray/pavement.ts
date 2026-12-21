@@ -36,7 +36,6 @@ export function pavement(
   const concrete = new T.MeshLambertMaterial({ side: T.DoubleSide });
   concrete.shadowSide = T.BackSide;
   const sidewalk = new T.Mesh(new T.BufferGeometry(), concrete);
-  sidewalk.receiveShadow = sidewalk.castShadow = true;
   const coverage = `
     vec2 uvLocal=(groundPoint-origin)*vec2(1.,-1.)/160.+.5;
     vec4 path=texture2D(upClose,uvLocal);
@@ -60,7 +59,7 @@ export function pavement(
       diffuseColor.rgb=concreteColor(groundPoint,slab.x,slab.y,relief);
       if(path.r>path.g*1.8 && path.r<.3 && slab.y<.5) {
         float soil=texture2D(aggregate,groundPoint*.75).r;
-        diffuseColor.rgb=mix(diffuseColor.rgb,path.rgb*(.08+soil*1.07),edge);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.104,.067,.036)*(.3+soil*1.25),edge);
       } else if(chroma>.14 || path.r>.85) diffuseColor.rgb=mix(diffuseColor.rgb,path.rgb,path.a*edge);
     `,
     );
@@ -96,7 +95,6 @@ export function pavement(
    float sky=pow(1.-facing,3.);
    rgb=mix(rgb,vec3(.48,.68,.76),.68*sky);
    rgb+=vec3(.028,.048,.05)*wave*blur;
-
  }
  diffuseColor.rgb=rgb;
  `,
@@ -139,6 +137,7 @@ export function pavement(
           if (x0 > x + 81 || x1 < x - 81 || z0 > z + 81 || z1 < z - 81)
             continue;
           if (curb) {
+            ctx.globalCompositeOperation = "source-atop";
             for (const [size, shade] of [
               [0.92, "#626264"],
               [0.43, "#555659"],
@@ -148,6 +147,7 @@ export function pavement(
               ctx.strokeStyle = shade;
               ctx.stroke(path);
             }
+            ctx.globalCompositeOperation = "source-over";
           }
           ctx.fill(path, "evenodd");
         }

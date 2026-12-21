@@ -25,18 +25,22 @@ uniform sampler2D castStone;
 varying vec2 groundPoint;
 varying vec2 slab; varying float altitude;
 
+float textureTone(sampler2D scan,vec2 coords,float mean){
+  if(textureSize(scan,0).x<2)return 0.;
+  return texture2D(scan,coords).r-mean;
+}
 float stoneNoise(vec2 p){
-  return texture2D(aggregate,p*.063).r-.51;
+  return textureTone(aggregate,p*.063,.51);
 }
 vec3 asphaltColor(vec2 p, out float relief) {
   vec2 uv=mat2(.925,-.38,.38,.925)*p;
-  float grain=texture2D(aggregate,uv*.26).r-.51;
+  float grain=textureTone(aggregate,uv*.26,.51);
   float wear=stoneNoise(p);
-  float patches=texture2D(castStone,p*.081).r-.49;
+  float patches=textureTone(castStone,p*.081,.49);
   vec2 warp=vec2(sin(uv.x*1.35+uv.y*.8),cos(uv.y*1.6-uv.x*.7))*.024;
-  float cracked=texture2D(fractured,uv.yx*vec2(.23,.29)+warp).r-.35;
+  float cracked=textureTone(fractured,uv.yx*vec2(.23,.29)+warp,.35);
   float open=smoothstep(-.04,.07,wear-.45*patches);
-  float chips=max(-.12,texture2D(fractured,uv*.64).r-.35);
+  float chips=max(-.12,textureTone(fractured,uv*.64,.35));
   float shade=1.+grain*2.75+wear*1.8+patches*.65+chips*.95+cracked*open*2.25;
   relief=grain*.008+cracked*open*.006+chips*.003;
   return vec3(.133,.14,.151)*clamp(shade,.21,2.);
@@ -44,9 +48,9 @@ vec3 asphaltColor(vec2 p, out float relief) {
 
 vec3 concreteColor(vec2 p,float station,float band,out float relief){
   if(band>.5 && band<1.5)p+=altitude*vec2(.52,.84);
-  float fine=texture2D(castStone,p*.48).r-.49;
-  float dirt=texture2D(aggregate,mat2(.08,-.19,.19,.08)*p).r-.51;
-  float grain=texture2D(castStone,p*.113).r-.49;
+  float fine=textureTone(castStone,p*.48,.49);
+  float dirt=textureTone(aggregate,mat2(.08,-.19,.19,.08)*p,.51);
+  float grain=textureTone(castStone,p*.113,.49);
   float t=station/1.55;
   float tone=fract(sin(mod(floor(t),249.)*7.13)*157.21)-.5;
   float seam=abs(fract(t+.5)-.5)*1.55;
@@ -78,7 +82,6 @@ export function surfaceShader(shader: Shader, scans: Scans, body: string) {
     vec3 streetPosition=(modelMatrix*vec4(position,1.)).xyz;
     groundPoint=streetPosition.xz;
     slab=uv; altitude=streetPosition.y;
-
   `,
     );
   shader.fragmentShader =
