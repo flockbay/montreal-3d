@@ -1,0 +1,54 @@
+import unittest
+
+import cv2 as cv
+import numpy as np
+
+from neighbourhood import kit_register as reg
+
+
+class RegistrationTest(unittest.TestCase):
+    def setUp(self):
+        rng = np.random.default_rng(50)
+        self.wall = cv.GaussianBlur(
+            rng.integers(0, 255, (1360, 1200), np.uint8), (9, 9), 1.8
+        )
+        self.views = [self.view("east", 0, 0), self.view("west", -48, 4)]
+        self.test = self.view("check", 110, -8)
+        self.test["shift"] = [0, 0]
+
+    def view(self, k, x, y):
+        shifted = cv.warpAffine(
+            self.wall, np.float32([[1, 0, x], [0, 1, y]]), (1200, 1360)
+        )
+        return {
+            "id": k,
+            "registered": True,
+            "shift": [x, y],
+            "image": cv.cvtColor(shifted, cv.COLOR_GRAY2BGR),
+        }
+
+    def test_registration_does_not_see_corner_bands(self):
+        report = reg.align(self.views, self.test, 8)
+        self.assertEqual(report["shift"], [110, -8])
+        for v in [*self.views, self.test]:
+            for lo, hi in [(266, 548), (635, 895)]:
+                v["image"][lo:hi] = 0
+        self.assertEqual(reg.align(self.views, self.test, 8), report)
+
+    def test_require_two_independent_consistent_sources(self):
+        self.views[0]["id"] = "check"
+        with self.assertRaises(ValueError):
+            reg.align(self.views, self.test, 8)
+        self.views[0] = self.view("a", 0, 0)
+        self.views[1]["shift"][0] += 80
+        self.assertIsNone(reg.align(self.views, self.test, 8)["shift"])
+        self.views[1]["image"][:] = 0
+        self.assertIsNone(reg.align(self.views, self.test, 8)["shift"])
+
+    def test_repeated_and_concentrated_votes_abstain(self):
+        votes = [(i % 2, x, 72, 4) for i, x in enumerate(range(0, 800, 100))]
+        self.assertIsNone(
+            reg.mode(votes + [(band, x, 152, 4) for band, x, _, _ in votes])
+        )
+        self.assertIsNone(reg.mode([(0, x, u, v) for _, x, u, v in votes]))
+        self.assertIsNone(reg.mode([(t, x / 10, u, v) for t, x, u, v in votes]))
