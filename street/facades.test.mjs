@@ -9,24 +9,36 @@ import {
   facadeMeshes,
   wallRing,
 } from "./app/villeray/facades.ts";
+import { pavementHeight, sidewalkRise } from "./app/villeray/slabs.ts";
 import { streetEye } from "./app/villeray/observations.ts";
-import { Vector3 } from "three";
+import { Matrix4, Vector3 } from "three";
 const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
 const district = asset("district");
 const drawings = asset("facades");
 const map = bindDrawings(district.buildings, drawings, new Set());
+const sample = drawings.filter((d) => /Saint-Denis|Henri-Julien/.test(d.name));
 const roofs = new Set(drawings.map((d) => d.roof));
 test("each drawing maps once, including paired fragments and shared roofs", () => {
-  assert.equal(map.size, 48);
-  assert.equal(new Set(map.values()).size, 46);
+  assert.equal(sample.length, 46);
+  const bound = bindDrawings(district.buildings, sample, new Set());
+  assert.equal(bound.size, 48);
+  assert.equal(new Set(bound.values()).size, 46);
+  assert.equal(new Set(map.values()).size, drawings.length);
   assert.equal(bindDrawings(district.buildings, drawings, roofs).size, 0);
+  const stops = places(district, map);
   for (const d of drawings) {
+    const matches = drawings.filter((other) => other.name === d.name);
     assert.ok(
-      places(district, map).some(
-        (p) => p.name === d.name && map.get(p.face) === d,
-      ),
+      stops.some((p) => p.name === d.name && matches.includes(map.get(p.face))),
+      d.name,
     );
+    if (matches.length > 1) {
+      const faces = [...map].filter(([, drawing]) => drawing === d);
+      assert.equal(faces.length, 1);
+      assert.deepEqual(faces[0][0].a, d.a);
+      assert.deepEqual(faces[0][0].b, d.b);
+    }
     const m = frontageFrame(d, 2);
     const mid = atStreet(d.a, d.b, 0.21);
     const p = new Vector3().applyMatrix4(m);
@@ -67,8 +79,11 @@ test("all stops have a street camera and render finite boxes, rails and curved t
       );
     }
   }
-  const group = facadeMeshes(drawings, (x, z) =>
-    height(district.heights, x, z),
+  const group = facadeMeshes(
+    drawings,
+    (x, z) => height(district.heights, x, z),
+    undefined,
+    district,
   );
   let boxes = 0,
     steps = 0;
@@ -77,29 +92,155 @@ test("all stops have a street camera and render finite boxes, rails and curved t
       boxes += m.count;
       assert.ok(m.instanceMatrix.array.every(Number.isFinite));
     } else {
-      steps += m.geometry.attributes.position.count;
+      if (m.name !== "approaches")
+        steps += m.geometry.attributes.position.count;
       assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));
     }
   }
   assert.ok(boxes > 20000);
   assert.ok(steps > 10000);
 });
-test("approach slabs meet sloped terrain at the sidewalk", async () => {
-  const { Matrix4 } = await import("three");
-  const terrain = (x, z) => height(district.heights, x, z);
+
+function pathVertices(d, terrain, data) {
+  const group = facadeMeshes([d], terrain, undefined, data);
+  const path = group.getObjectByName("approaches");
+  if (!path) return [];
+  const positions = path.geometry.getAttribute("position");
+  return Array.from({ length: positions.count }, (_, i) =>
+    new Vector3().fromBufferAttribute(positions, i),
+  );
+}
+
+test("approach slabs meet sloped terrain at the sidewalk", () => {
+  const terrain = (x, z) =>
+    pavementHeight(district.heights, x, z) + sidewalkRise;
+  const insideWalk = (p) => district.walk.some((r) => inside([p.x, p.z], r));
   let count = 0;
+  const overlaps = [];
   for (const d of drawings) {
-    const i = d.boxes.findIndex((b) => b[6] === "#b3ac9c" && b[4] === 0.03);
-    if (i === -1) continue;
-    const slab = new Matrix4();
-    facadeMeshes([d], terrain).children[0].getMatrixAt(i, slab);
-    const end = new Vector3(0, 0.5, 0.5).applyMatrix4(slab);
-    const rise = end.y - terrain(end.x, end.z);
-    assert.ok(
-      rise > 0 && rise < 0.05,
-      d.name + " has " + rise + " m at the sidewalk",
-    );
-    count++;
+    if (d.path == null) continue;
+    if (sample.includes(d)) count++;
+    const frame = frontageFrame(d, terrain(...atStreet(d.a, d.b, 0)));
+    const [x, y, z, w, h, depth] = d.boxes[d.path];
+    const start = z - depth / 2;
+    const vertices = pathVertices(d, terrain, district);
+    const point = (u, v) => new Vector3(u, y + h / 2, v).applyMatrix4(frame);
+    if (!vertices.length) {
+      assert.ok(insideWalk(point(x, start)), d.name);
+      if (sample.includes(d)) overlaps.push(d.name);
+      continue;
+    }
+    const local = frame.clone().invert();
+    for (const u of [x - w / 2, x, x + w / 2]) {
+      assert.ok(
+        vertices.some((v) => v.distanceTo(point(u, start)) < 0.001),
+        d.name,
+      );
+      const edge = vertices
+        .map((v) => v.clone().applyMatrix4(local))
+        .filter((v) => Math.abs(v.x - u) < 0.001)
+        .sort((a, b) => b.z - a.z || b.y - a.y)[0];
+      assert.ok(edge.z > start, d.name);
+      const end = edge.clone().applyMatrix4(frame);
+      assert.ok(insideWalk(point(u, edge.z + 0.002)), d.name);
+      assert.ok(!insideWalk(point(u, edge.z - 0.002)), d.name);
+      const rise = end.y - terrain(end.x, end.z);
+      assert.ok(
+        rise > 0 && rise < 0.05,
+        d.name + " has " + rise + " m at the sidewalk",
+      );
+    }
   }
   assert.equal(count, 18);
+  assert.deepEqual(overlaps, [
+    "7425–7427 avenue Henri-Julien",
+    "7478–7484 rue Saint-Denis",
+  ]);
+});
+
+const entry = {
+  flight: [],
+  wall: [],
+  rods: [],
+  a: [4, 0],
+  b: [-4, 0],
+  boxes: [[0, 0, 3, 2, 0.03, 4, "#ccbbaa"]],
+  path: 0,
+};
+const walk = [
+  [
+    [-3, 3],
+    [3, 6],
+    [3, 8],
+    [-3, 8],
+  ],
+];
+const slope = (x, z) => x * 0.04 + z * 0.02;
+test("the outer corners follow an oblique sidewalk while the stair edge stays square", () => {
+  const vertices = pathVertices(entry, slope, { walk: [walk], road: [] });
+  for (const x of [-1, 0, 1]) {
+    const z = 4.5 + x / 2;
+    const contact = vertices.find(
+      (p) =>
+        Math.abs(p.x - x) < 0.001 &&
+        Math.abs(p.z - z) < 0.001 &&
+        p.y > slope(x, z),
+    );
+    assert.ok(contact);
+    assert.ok(contact.y - slope(x, z) < 0.02);
+    assert.ok(
+      vertices.some((p) => p.distanceTo(new Vector3(x, 0.015, 1.21)) < 0.001),
+    );
+  }
+});
+test("missing near sidewalks cannot send a path into the road or past the opposite curb", () => {
+  assert.deepEqual(pathVertices(entry, slope, { walk: [], road: [] }), []);
+  const road = [
+    [
+      [-4, 2],
+      [4, 2],
+      [4, 3],
+      [-4, 3],
+    ],
+  ];
+  assert.deepEqual(
+    pathVertices(entry, slope, { walk: [walk], road: [road] }),
+    [],
+  );
+  assert.ok(pathVertices(entry, slope, { walk: [road], road: [] }).length > 0);
+});
+
+test("awning boxes retain their angle, centre and length", () => {
+  const tilt = -Math.PI / 6;
+  const drawing = {
+    ...entry,
+    path: undefined,
+    boxes: [[0, 2, 1, 3, 0.1, 2, "#ccbbaa", tilt]],
+  };
+  const matrix = new Matrix4();
+  facadeMeshes([drawing], () => 0, undefined, district).children[0].getMatrixAt(
+    0,
+    matrix,
+  );
+  const edge = new Vector3(0, 0, 0.5).applyMatrix4(matrix);
+  assert.ok(
+    edge.distanceTo(new Vector3(0, 1.5, 1.21 + Math.cos(tilt))) < 0.001,
+  );
+});
+test("ramp rails move with their own side of the slab", () => {
+  const drawing = {
+    ...entry,
+    boxes: [[0, 0.3, 3, 2, 0.1, 4, "#ccbbaa"]],
+    rods: [[[1, 1.35, 1], [1, 1, 5], 0.04, "#000000"]],
+    rampRails: [0, 1],
+  };
+  const matrix = new Matrix4();
+  facadeMeshes([drawing], slope, undefined, {
+    walk: [walk],
+    road: [],
+  }).children[0].getMatrixAt(0, matrix);
+  const start = new Vector3(0, -0.5, 0).applyMatrix4(matrix);
+  const end = new Vector3(0, 0.5, 0).applyMatrix4(matrix);
+  assert.ok(start.distanceTo(new Vector3(1, 1.35, 1.21)) < 0.001);
+  assert.ok(end.distanceTo(new Vector3(1, 1 + slope(1, 5) + 0.007, 5)) < 0.001);
 });

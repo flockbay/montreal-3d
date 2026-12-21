@@ -1,5 +1,5 @@
 import * as T from "three";
-import type { Face, Roof, Point } from "./geo";
+import type { District, Face, Roof, Point } from "./geo";
 
 type XYZ = [number, number, number];
 export type Drawing = {
@@ -10,10 +10,12 @@ export type Drawing = {
   height: number;
   projection?: XYZ;
   path?: number;
+  rampRails?: [number, number];
+  upper?: Point[][];
   brick: string;
   iron: string;
   wall: [number, number, number, number][];
-  boxes: [number, number, number, number, number, number, string][];
+  boxes: [number, number, number, number, number, number, string, number?][];
   rods: [XYZ, XYZ, number, string][];
   flight: [XYZ, XYZ][];
 };
@@ -93,10 +95,92 @@ export function frontageFrame(d: Drawing, ground: number) {
     .setPosition(origin);
 }
 
+type Streets = Pick<District, "walk" | "road">;
+type Height = (x: number, z: number) => number;
+
+// Project the polygon boundaries into the façade frame. A ray beginning
+// inside the sidewalk has no yard, even if it next hits the opposite curb.
+function firstContact(polygons: Point[][][], frame: T.Matrix4, u: number) {
+  const [ux, , uz, , , , , , vx, , vz, , ox, , oz] = frame.elements;
+  let first = Infinity;
+  for (const rings of polygons) {
+    let inside = false;
+    for (const ring of rings) {
+      let [a, b] = ring[ring.length - 1];
+      let left = (a - ox) * ux + (b - oz) * uz - u;
+      for (const [x, z] of ring) {
+        const right = (x - ox) * ux + (z - oz) * uz - u;
+        if (left > 0 !== right > 0) {
+          const t = left / (left - right);
+          const depth =
+            (a + t * (x - a) - ox) * vx + (b + t * (z - b) - oz) * vz;
+          if (depth < 0) inside = !inside;
+          else first = Math.min(first, depth);
+        }
+        left = right;
+        a = x;
+        b = z;
+      }
+    }
+    if (inside) return 0;
+  }
+  return first;
+}
+
+function approach(
+  box: Drawing["boxes"][number],
+  frame: T.Matrix4,
+  streets: Streets,
+  height: Height,
+  positions: number[],
+  colors: number[],
+) {
+  const [x, y, z, w, h, depth, color] = box;
+  const start = z - depth / 2;
+  const near: T.Vector3[] = [],
+    far: T.Vector3[] = [];
+  const edges: Point[] = [];
+  for (const u of [x - w / 2, x, x + w / 2]) {
+    const end = firstContact(streets.walk, frame, u);
+    // Match the district's 14 m setback search and never cross the road.
+    if (end <= start || end > 14 || end >= firstContact(streets.road, frame, u))
+      return;
+    const contact = new T.Vector3(u, 0, end).applyMatrix4(frame);
+    contact.y = height(contact.x, contact.z) + 0.007;
+    near.push(new T.Vector3(u, y + h / 2, start).applyMatrix4(frame));
+    far.push(contact);
+    edges.push([end, contact.y - frame.elements[13]]);
+  }
+  const paint = new T.Color(color);
+  function quad(a: T.Vector3, b: T.Vector3, c: T.Vector3, d: T.Vector3) {
+    for (const p of [a, b, c, a, c, d]) {
+      positions.push(p.x, p.y, p.z);
+      colors.push(paint.r, paint.g, paint.b);
+    }
+  }
+  function side(a: T.Vector3, b: T.Vector3) {
+    const drop = new T.Vector3(0, -0.22, 0);
+    quad(a, a.clone().add(drop), b.clone().add(drop), b);
+  }
+  for (let j = 0; j < 2; j++) {
+    quad(near[j], far[j], far[j + 1], near[j + 1]);
+    side(far[j], far[j + 1]);
+    side(near[j + 1], near[j]);
+  }
+  side(near[0], far[0]);
+  side(far[2], near[2]);
+  return ([u, v, d]: XYZ): XYZ => {
+    const [end, rise] = edges[u < x ? 0 : 2];
+    const t = (d - start) / depth;
+    return [u, v + rise * t, start + (end - start) * t];
+  };
+}
+
 export function facadeMeshes(
   drawings: Drawing[],
-  height: (x: number, z: number) => number,
-  masonry?: T.Material,
+  height: Height,
+  masonry: T.Material | undefined,
+  streets: Streets,
 ) {
   const group = new T.Group();
   const tiles = new Map<string, Drawing[]>();
@@ -106,6 +190,7 @@ export function facadeMeshes(
     tiles.get(key)!.push(d);
   }
   const solid = new T.MeshLambertMaterial();
+  const paths = new T.MeshLambertMaterial({ vertexColors: true });
   const unit = new T.BoxGeometry();
   const up = new T.Vector3(0, 1, 0);
   const treadMaterial = new T.MeshLambertMaterial({
@@ -116,6 +201,8 @@ export function facadeMeshes(
     const objects: [T.Matrix4, string][] = [];
     const walls: [T.Matrix4, string][] = [];
     const steps: number[] = [];
+    const pathVertices: number[] = [],
+      pathColors: number[] = [];
     for (const d of rows) {
       const ground = height((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2);
       const frame = frontageFrame(d, ground);
@@ -127,11 +214,12 @@ export function facadeMeshes(
         h: number,
         depth: number,
         color: string,
+        tilt = 0,
         wall = false,
       ) {
-        const local = new T.Matrix4()
-          .makeScale(w, h, depth)
-          .setPosition(x, y, z);
+        const local = new T.Matrix4().makeScale(w, h, depth);
+        if (tilt) local.premultiply(new T.Matrix4().makeRotationX(-tilt));
+        local.setPosition(x, y, z);
         (wall ? walls : objects).push([local.premultiply(frame), color]);
       }
       for (const [l, r, b, t] of d.wall)
@@ -143,22 +231,17 @@ export function facadeMeshes(
           t - b,
           0.29,
           d.brick,
+          0,
           true,
         );
+      let fitRail: ReturnType<typeof approach>;
       for (const [i, b] of d.boxes.entries()) {
         if (i !== d.path) {
           box(...b);
           continue;
         }
         // Keep the top flush with the foot of the stair and slope towards the sidewalk.
-        const [x, y, z, w, h, depth, color] = b;
-        const end = new T.Vector3(x, 0, z + depth / 2).applyMatrix4(frame);
-        const from = y + h / 2,
-          to = height(end.x, end.z) - ground + 0.025;
-        const slab = new T.Matrix4().makeScale(w, 0.22, depth);
-        slab.elements[9] = to - from;
-        slab.setPosition(x, (from + to - 0.22) / 2, z);
-        objects.push([slab.premultiply(frame), color]);
+        fitRail = approach(b, frame, streets, height, pathVertices, pathColors);
       }
       function rod(a: XYZ, b: XYZ, size: number, color: string) {
         const p = new T.Vector3(...a),
@@ -173,7 +256,11 @@ export function facadeMeshes(
         );
         objects.push([local.premultiply(frame), color]);
       }
-      for (const r of d.rods) rod(...r);
+      for (const [i, r] of d.rods.entries()) {
+        if (d.rampRails && i >= d.rampRails[0] && i < d.rampRails[1]) {
+          if (fitRail) rod(fitRail(r[0]), fitRail(r[1]), r[2], r[3]);
+        } else rod(...r);
+      }
       const lift = ([x, y, z]: XYZ, h: number): XYZ => [x, y + h, z];
       for (let i = 1; i < d.flight.length; i++) {
         const a = d.flight[i - 1],
@@ -227,6 +314,15 @@ export function facadeMeshes(
           new T.Color(color).multiplyScalar(parts === walls ? 1.25 : 1),
         );
       });
+      group.add(mesh);
+    }
+    if (pathVertices.length) {
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(pathVertices, 3));
+      g.setAttribute("color", new T.Float32BufferAttribute(pathColors, 3));
+      g.computeVertexNormals();
+      const mesh = new T.Mesh(g, paths);
+      mesh.name = "approaches";
       group.add(mesh);
     }
     if (steps.length) {
