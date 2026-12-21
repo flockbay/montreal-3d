@@ -22,20 +22,20 @@ def above_basement(plan):
     return {**plan, "openings": [o for o in plan["openings"] if not foundation(o)]}
 
 
-def counted(plans):
-    """Features of a whole house, summed over its walls."""
+def counted(plans, patios=False):
+    """Features of a whole house, summed over its walls. Ground-floor patios are optional."""
     total = Counter()
     for plan in map(above_basement, plans):
-        for role, v in compare(house_drawing.upper_balconies(plan), None).items():
+        for role, v in compare(plan if patios else house_drawing.upper_balconies(plan), None).items():
             total[role] += v["reference"]
     return {k: total[k] for k in ROLES}
 
 
-def against(observed, houses):
+def against(observed, houses, patios=False):
     table = {r: Counter() for r in ROLES}
     wrong = defaultdict(dict)
     for key, plans in houses.items():
-        found = counted(plans)
+        found = counted(plans, patios)
         for role in ROLES:
             expected = observed.get(key, {}).get(role)
             if expected is None:
@@ -96,8 +96,9 @@ if __name__ == "__main__":
     parser.add_argument("readings", type=Path, nargs="+")
     parser.add_argument("-v", action="store_true")
     args = parser.parse_args()
+    # The reviewed De Chateaubriand drawings list ground-floor patios with the balconies.
     truth = observations(args.street)
     if args.street in "auc":
-        show("previous AI", *against(truth, previous(args.street)), args.v)
+        show("previous AI", *against(truth, previous(args.street), args.street == "a"), args.v)
     for path in args.readings:
-        show(str(path), *against(truth, measured(ROOT / "runs/reader" / args.street, path)), args.v)
+        show(str(path), *against(truth, measured(ROOT / "runs/reader" / args.street, path), args.street == "a"), args.v)

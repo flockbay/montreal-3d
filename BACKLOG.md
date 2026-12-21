@@ -4,6 +4,9 @@ The goal is a walkable Montréal with as little repeat filming as possible. Vill
 
 ## Municipal reconstruction across streets
 
+- [x] [Read whole houses from large photos and measured boxes](LEARNINGS.md#house-reader).
+- [ ] Lower driveways so that sunken garages keep their height. Then add awnings, canopies and enclosed porches.
+- [ ] Show the house-reader streets in the viewer beside the current ones.
 - [x] [Run an AI architect on the two development streets and test a frozen method on Papineau](LEARNINGS.md#architect-transfer). Compare feature counts and masked render preferences.
 - [ ] Revisit uncertain landings with larger crops. Count paired windows, sliding doors and door-plus-window assemblies independently.
 - [ ] Separate ground balcony access from public paths and entrance stairs. Model garage floors below the sidewalk independently of raised entries.

@@ -51,6 +51,35 @@ The [multi-wall experiment](neighbourhood/blind_planes.py) at `3d0e2fa` reprojec
 
 **Next experiment.** Estimate a common floor layout across the connected wall planes and check camera visibility before accepting an edge vote. Compare missing and invented features separately. Both streets now count as development evidence. Register a new street before testing transfer again. [Replay and file locations](neighbourhood/blind_benchmark.md#private-results).
 
+<a id="house-reader"></a>
+## 2026-12-21 | Do larger photos, whole houses and measured boxes help?
+
+**Decision.** Replace the thumbnail reading with the [house reader](neighbourhood/house_reader.md). It measures one building at a time from a front view, a view from each side and, when enough photos align, a composite. Every opening is a pixel box, so sizes come from the photo and not from the kit.
+
+**Most photos had never been downloaded.** De Chateaubriand used 51 of the 280 useful city panoramas, Casgrain 62 of 99. Fetch every frontal ID in the coverage plan before judging a street. On Casgrain the extra angles see around trunks and lamp posts.
+
+**Method.** [Views](neighbourhood/house_views.py) straighten up to 24 panoramas on the main wall, align them and shift them to the median camera. The [drawing step](neighbourhood/house_drawing.py) corrects the lot offset, grows a wall into unmapped gaps, moves marks onto set-back walls and triangulates balcony depth from the sideways shift between views (189 of 254 platforms). A ground-floor balcony door never gets steps. The [review step](neighbourhood/house_review.py) lists errors and the reader corrects them, twice at most.
+
+| Exact counts per building | Previous AI | House reader |
+| --- | ---: | ---: |
+| De Chateaubriand doors | 31/53 | 43/53 |
+| De Chateaubriand windows | 35/53 | 42/53 |
+| De Chateaubriand balconies | 44/53 | 48/53 |
+| Papineau doors | 9/11 | 11/11 |
+| Papineau windows | 5/11 | 11/11 |
+| Papineau upper balconies | 13/13 | 13/13 |
+| De Lorimier doors (unseen) | not run | 13/15 |
+| De Lorimier windows (unseen) | not run | 12/13 |
+| De Lorimier upper balconies (unseen) | not run | 21/21 |
+
+Windows exclude small foundation windows on both sides. Papineau was used to develop the method. De Lorimier 7400-7499 was projected only after revision `1872ebb`. Its counts were made by eye from the reserved photos before opening the readings, by the same assistant that built the method. Eight or more fronts were left unscored per role where a boundary or a tree made the count uncertain.
+
+**What did not matter much.** On 18 De Chateaubriand houses, worked examples changed one window count (15 against 14 exact). Removing the composite cost two balcony counts and nothing else. The correction rounds changed one or two totals. The reviewer's main value was exposing faults in the drawing code: missing stone storeys, wrong roof edges, steps in front of the wrong door.
+
+**Limits.** The older Casgrain counts come from one obstructed photo of one wall and miss stairs that other angles show (7363-7367, 7379-7383), so they cannot score whole houses. Some De Chateaubriand differences are faults in the reviewed drawings (7407-7413 has two upper doors and one below). Garages below the yard are drawn squat. Signs, awnings, canopies, porches and end piers are not drawn. Buildings hidden by summer trees in every photo remain guesses.
+
+**Replay.** Photos, readings, worked examples and counts are private under `runs/reader`. Run `house_views`, `house_reader`, then `house_review` with the [benchmark environment](neighbourhood/blind_benchmark.md#private-results). `house_score` prints the table.
+
 <a id="architect-transfer"></a>
 ## 2026-12-21 | Does a first AI reading transfer?
 
