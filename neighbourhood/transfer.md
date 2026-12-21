@@ -172,3 +172,22 @@ I marked the visible silhouette at half resolution on each check photo. The tabl
 An independent registration excluding balcony edges worked at 7416. Both visible right corners averaged 20.2 px error at a fixed 1.35 m and 6.0 px after triangulating my working marks (1.62 and 1.61 m). The automatic post finder proposed neither slab. The tree hid both left ends. I excluded 7350 from this corner comparison because the camera alignment failed with balcony edges excluded. The 2.24 and 2.25 m depths there are provisional.
 
 Run `"$q" -m neighbourhood.kit_parapet_check` for the private `~/Downloads/Montreal3D-Parapets.html`. I inspected all three drawings, photo overlay, draft toggle and side view on desktop and the controls and model at phone width. Next try the crest centre as an independent symmetry cue for matching flanking window axes across floors. Test it on the two missing automatic elevations at 7360–7364 and 7361–7365 Saint-Denis. Use 008, 017 and 147 only for development now. The six unused checks in the screen are 010, 019, 021, 142, 144 and 159. Two share a camera (019 and 021).
+
+### Repeated windows and balcony posts
+
+Commit `f5318bd` froze the [window grid](kit_axes.py) on the same 57 trials. It takes the crest centre from the two working cameras, searches for three rows of aligned lintels and sills, and checks jambs on both sides. It uses the resulting axes and door thresholds to rank post pairs. It widens cropped views before accepting the balcony. Of 20 three-storey candidates with a crest, 18 produced a partial elevation and nine included two balconies. The other 37 trials lacked a three-storey crest. Keep this as a candidate. It dropped real doors on the joined Saint-Denis wings, where the existing entrance model is stronger.
+
+I inspected four Saint-Denis cases that share one check panorama. The fit used two other cameras per building. This is a development comparison on a selected block. The panorama had already appeared in earlier studies. I marked the [visible openings](kit_axes_checks.json) on the check image by eye. Matching requires the same class and 40% intersection over union. Unmatched predictions include hidden openings. The corner test uses a separate camera alignment that excludes both balcony edge bands.
+
+| Address | Initial matches | Grid matches | Unmatched grid predictions | Corner error at 1.35 m vs fitted |
+| --- | ---: | ---: | ---: | --- |
+| 7360–7364 | No draft | 10/11 | 1 | 21.1 to 4.1 px, four corners |
+| 7361–7365 | No draft | 8/9 | 3 | No masked alignment, withheld |
+| 7355–7359 | 2/9 | 9/9 | 2 | 96.6 to 22.0 px, three corners |
+| 7366–7372 | 3/11 | 9/11 | 4 | 13.4 to 6.8 px, three corners |
+
+The grid found 36 of 40 marked openings, up from 5. It missed four and left ten predictions unconfirmed. The first two addresses explain half of the reference count. The ten scored corners averaged 41.4 px at a fixed depth and 10.3 px with the estimated depths. The worst residual was 49.3 px at the right end of 7355. The depth comparison holds balcony width, position and height fixed. At 7361 I used standard camera registration to check openings only.
+
+Run `"$q" -m neighbourhood.kit_axes_check` to generate `~/Downloads/Montreal3D-WindowGrid.html`. I inspected all four models, the overlay, a side angle and the 390 px layout. The opening grids still omit the clinic entrance at 7360 and the centre door on the middle landing at 7361. The lower shop windows at 7366 need independent sill heights. The ground-level porch and stairs are absent across the study, so the doors at 7361 and 7366 appear to float.
+
+Next try projecting left and right stair paths from the nine fitted landings into both working cameras. Look for diagonal rail and repeated tread evidence starting at the landing and reject neighboring flights. Use `kit_axes_trial.replay()` and `kit_access.connect`. The six untouched check addresses listed above are still available for a different experiment. `runs/assemblies/architect/overnight/axes.py` and `show_edges.py` prepare working-only crops. No held-out labels belong in inference.

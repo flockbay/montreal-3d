@@ -1,0 +1,42 @@
+{
+  "front-149":{
+    "id":"2045262569252300",
+    "openings":[
+      ["sash",105,125,163,210],["glazed",198,136,242,224],["glazed",308,136,350,224],["sash",374,125,430,210],
+      ["sash",105,277,163,362],["glazed",198,285,242,390],["glazed",252,285,295,390],["glazed",308,285,350,390],["sash",374,277,430,362],
+      ["glazed",246,449,304,556],["sash",374,430,430,519]
+    ],
+    "corners":[[126,204],[366,204],[127,378],[365,378]],
+    "note":"The central shop entrance and the left staircase are missing. The lower left window sits behind the stair and tree, so I left it out of the count."
+  },
+  "front-150":{
+    "id":"2045262569252300",
+    "openings":[
+      ["sash",146,119,201,213],["glazed",228,122,275,240],["glazed",345,122,392,240],["sash",418,119,472,213],
+      ["sash",146,282,201,375],["glazed",228,289,275,407],["glazed",285,289,332,407],["glazed",345,289,392,407],
+      ["glazed",269,446,336,570]
+    ],
+    "corners":[[214,206],[438,206],[214,397],null],
+    "note":"The model missed the middle door on the landing. The tree hides several windows and the right edge of the lower balcony. Depth remains provisional."
+  },
+  "front-148":{
+    "id":"2045262569252300",
+    "openings":[
+      ["sash",154,121,211,214],["glazed",236,121,284,238],["glazed",351,121,399,238],
+      ["sash",154,282,211,377],["glazed",236,290,284,420],["glazed",293,290,341,420],["glazed",351,290,399,420],["sash",428,285,484,375],
+      ["sash",154,445,211,537]
+    ],
+    "corners":[[285,216],null,[280,406],[525,406]],
+    "note":"The blue canopy hides the ground entrance. The frame on the right projects short of the balcony edge. I excluded windows behind the branches."
+  },
+  "front-151":{
+    "id":"2045262569252300",
+    "openings":[
+      ["sash",85,151,136,238],["glazed",255,153,299,259],["sash",313,151,366,238],
+      ["sash",82,297,140,387],["glazed",151,299,194,416],["glazed",255,299,299,416],["sash",313,298,371,387],
+      ["sash",81,477,152,549],["panel",169,479,214,576],["panel",234,479,277,576],["sash",298,477,372,549]
+    ],
+    "corners":[null,[354,244],[158,409],[355,409]],
+    "note":"The ground floor has a different rhythm. The repeated grid places the street doors and shop windows too high. A tree obscures part of the landing."
+  }
+}

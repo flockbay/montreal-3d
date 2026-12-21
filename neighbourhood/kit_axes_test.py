@@ -116,3 +116,25 @@ class AxisTests(unittest.TestCase):
             self.assertNotIn("flight", r["grid"])
         self.assertFalse(results["front-161"]["grid"]["decks"])
         self.assertFalse(results["front-008"]["grid"])
+
+    def test_score_only_visible_marks_by_type_after_offset(self):
+        from neighbourhood import kit_axes_check as check
+
+        marked = [["glazed", 220, 145, 268, 268], ["sash", 50, 120, 102, 212]]
+        proposed = [["double", 425, -100, 521, 146], ["panel", 85, -150, 189, 34]]
+        self.assertEqual(check.tally(proposed, marked, [15, -10]), [1, 1, 1])
+        self.assertEqual(check.tally([], marked, [15, -10]), [0, 2, 0])
+
+    def test_registered_grids_and_balcony_masks(self):
+        import os
+
+        if not os.environ.get("REPLAY_CROPS"):
+            self.skipTest("Local municipal imagery required")
+        from neighbourhood import kit_axes_check as check
+
+        cards = check.cards()
+        self.assertEqual(len(cards), 4)
+        self.assertEqual(len({c["views"][0]["id"] for c in cards}), 1)
+        self.assertEqual([len(c["corners"]) for c in cards], [4, 0, 3, 3])
+        for card in cards[:2]:
+            self.assertGreater(card["counts"][1][0], card["counts"][0][0])
