@@ -1,0 +1,54 @@
+{
+  "hj7400": {
+    "form": "Two stacked decks with a dark fascia",
+    "note": "The right stair meets the lower deck. Blur hides the upper left corner in the side view.",
+    "slabs": [[[380,420,792,420],[266,414,686,414]]]
+  },
+  "hj7410": {
+    "form": "White fascia on two offset decks",
+    "note": "The decks sit to the left of a separate window stack. The lower deck meets a winding stair.",
+    "slabs": [[[142,414,528,414],[74,414,464,414]]]
+  },
+  "hj7460": {
+    "form": "Two stacked decks with a moulded edge",
+    "note": "The lower deck carries bicycles. The stair turns on the right.",
+    "slabs": [[[356,22,848,22],[446,18,932,18]],[[362,380,838,380],[446,376,924,376]]]
+  },
+  "hj7355": {
+    "form": "Single deck recessed between side walls",
+    "note": "A short slab projects over two entrances. The lower platforms flank the stairs.",
+    "slabs": [[[376,368,800,368],[444,368,866,368]]]
+  },
+  "sd7436": {
+    "form": "Dark rectangular decks on slender supports",
+    "note": "The left corner posts continue to grade. A bare tree obscures the right stair.",
+    "slabs": [[[350,96,750,96],[318,98,718,98]],[[348,420,756,420],[318,420,718,420]]]
+  },
+  "sd7497": {
+    "form": "Continuous glass block strip",
+    "note": "Translucent blocks sit between two banks of windows above a shop. An interior stair cannot be confirmed.",
+    "blocks": [3,26],
+    "bay": [[564,-162,630,410],[514,-166,578,408]]
+  },
+  "sd7330": {
+    "form": "Wide stacked decks with a deep painted edge",
+    "note": "There is a freestanding support under the upper slab. The stair rises along the right edge.",
+    "slabs": [[[298,24,920,24],[212,38,826,38]],[[300,386,920,386],[212,398,826,398]]]
+  },
+  "be7331": {
+    "form": "Obscured façade",
+    "note": "A truck covers the lower floors in both photographs. The upper guard is visible through foliage. No depth assigned."
+  },
+  "vi1855": {
+    "form": "Full-height stairwell glazing",
+    "note": "Five glazed sections above a white awning. Only the fourth section from the top has a centre mullion. The mapped face covers part of the building.",
+    "bay": [[188,-318,372,476],[212,-320,396,472]],
+    "divisions": [1,1,1,2,1],
+    "crossbars": [[-160,0,156,276],[-164,-4,152,274]]
+  },
+  "sh8013": {
+    "form": "Narrow cantilevered balconies",
+    "note": "Two small metal decks sit above a glass block storefront. Their pale soffits and side returns are visible.",
+    "slabs": [[[520,46,772,46],[420,58,676,58]],[[514,430,768,430],[414,440,670,440]]]
+  }
+}
