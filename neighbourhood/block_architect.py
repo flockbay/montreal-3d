@@ -367,6 +367,25 @@ def construct(plan, width):
             rise = 48 * (1 - (x / 141) ** 2)
             box((l + r) / 2 + x, t - rise / 2, 0, 5, rise, 24, plan["brick"])
             box((l + r) / 2 + x, t - rise, -1, 6, 10, 29, plan["cap"])
+    for left, right, eave, rise, depth, thickness, color in plan.get("gables", []):
+        if left >= right or min(rise, depth, thickness) <= 0:
+            raise ValueError("Invalid gable")
+        mid = (left + right) / 2
+        peak = (mid, eave - rise, depth)
+        for edge in (left, right):
+            rod((edge, eave, depth), peak, thickness, color)
+        count = math.ceil(rise / 5)
+        for j in range(count):
+            height = rise / count
+            box(
+                mid,
+                eave - (j + 0.5) * height,
+                depth / 2,
+                (right - left) * (1 - (j + 0.5) / count),
+                height,
+                depth,
+                plan["brick"],
+            )
     for left, right, top, depth, drop, color in plan.get("eaves", []):
         box(
             (left + right) / 2,
@@ -441,7 +460,32 @@ def construct(plan, width):
             if style == "awning":
                 for j in range(a, b, 12):
                     box(j, y + 12, z, 12, 24, 8, color if (j - a) % 24 else "#9f998b")
-            if style == "roof":
+            if style == "roof" and "roofProfile" in plan:
+                profile = plan["roofProfile"]
+                rise, inset, setback, count = (
+                    profile[k] for k in ("rise", "inset", "setback", "courses")
+                )
+                if not (
+                    rise > 0
+                    and 0 <= 2 * inset < b - a
+                    and 0 <= setback < z
+                    and isinstance(count, int)
+                    and count >= 2
+                ):
+                    raise ValueError("Invalid roof profile")
+                for j in range(count):
+                    f = j / (count - 1)
+                    depth = z - setback * f
+                    box(
+                        (a + b) / 2,
+                        y - rise * (j + 0.5) / count,
+                        depth / 2,
+                        b - a - 2 * inset * f,
+                        rise / count,
+                        depth,
+                        profile["color"],
+                    )
+            elif style == "roof":
                 for j in range(14):
                     box(
                         (a + b) / 2,

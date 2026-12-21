@@ -51,3 +51,11 @@ At 7415, the rail runs all the way across the front. Two views show short steps 
 I used two views to place each upper balcony at 7407, 7415, 7425, 7443 and 7493. The review file stores a third view and the two front corner marks in the uncropped wall frame. A tree hides the left corner at 7443. The report projects each deck into that view and measures the distance to each visible mark. The marks came from 540 px sheets with 2.5 wall units per pixel. Mean error for the nine corners fell from 20.89 to 2.19 px. The largest remaining error was about 7 px at 7425. I saw these photos during review, so this measures fit on familiar views.
 
 For the next block, save one untouched camera per address outside the review gallery before drawing. Record visible features and corner locations before showing the reviewer either render. Keep the photos local and report failures alongside gains.
+
+## Reserved camera test, 42 further fronts
+
+The rest of this study block spans the 7300 and 7400 numbers. Each entry in [the frozen drawings](block_avenue.json) stores a first drawing, a revision, a geometry signature and the working and reserved panorama IDs. I worked from two views of each façade, adding two or three when needed. I compared both renders to the two main working photos and made another pass on nine buildings.
+
+The eleven reserved panoramas came from outside the existing camera inventory. One panorama can supply several crops, including opposite sides of the street. A reserved panorama cannot be a working input anywhere on the block. Some working images were familiar from earlier experiments. The test concerns unseen views of familiar buildings.
+
+Freeze geometry before opening any reserved photo. Record visible features on each test crop before comparing renders. Judge the relative match of the revisions on visible architecture (bay arrangement, entrances, stairs and balconies, then roof and trim). Mark a tie if there is no clear difference and exclude views where too little is visible. Report edge agreement separately on registered crops only. Registration may use the test photo to locate its camera after the drawings are locked. Never feed the resulting shifts into the drawings.
