@@ -16,7 +16,7 @@ def comparisons():
 
     accepted = read(SIGNOFF)
     actual = drawings((PUBLIC / "district/facades.bin").read_bytes())
-    last = WORK / "yards/complete"
+    last = WORK / "fences/final"
     last_keys = read(last / "answer.json")
     gallery = CAPTURE
     fits = read(WORK / "yards/comparison.json")
@@ -75,6 +75,7 @@ def comparisons():
         by_resolution = sorted(raw["views"], key=lambda i: -site["views"][i]["ppm"])
         yard = dict(
             fit=fits[k],
+            reserved=uri(WORK / "audit/check" / f"{k}-{site['check']}.jpg"),
             checkPhoto=uri(WORK / "yards" / f"{k}-{site['check']}.jpg"),
             connection=connections.get(k),
             applied=applied[k]["applied"],

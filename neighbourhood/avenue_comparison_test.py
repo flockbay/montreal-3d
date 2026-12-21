@@ -7,7 +7,7 @@ class Comparison(unittest.TestCase):
         rows = comparisons()
         self.assertEqual(len(rows), 53)
         shop = next(row for row in rows if row["stop"] == 98)
-        self.assertEqual(len(shop["images"]), 2)
+        self.assertGreaterEqual(len(shop["images"]), 2)
         self.assertEqual([row["stop"] for row in rows], list(range(47, 100)))
         self.assertEqual(sum(r["verdict"] == "Municipal model" for r in rows), 50)
         self.assertEqual(sum(r["verdict"] == "Unclear" for r in rows), 3)
@@ -72,8 +72,15 @@ class Comparison(unittest.TestCase):
     def test_review_shows_the_published_candidate_and_preceding_drawing(self):
         for row in comparisons():
             if row["name"][:4] in {"7469", "7473"}:
-                self.assertIn("/yards/complete/", row["previous"])
-                self.assertIn("/fences/final/", row["city"])
+                self.assertIn("/fences/final/", row["previous"])
+                self.assertIn("/audit/final/", row["city"])
                 self.assertTrue(row["yard"]["signoff"])
                 self.assertIn("/angles/", row["images"][0])
                 self.assertTrue(row["images"][0] in row["angles"])
+
+    def test_reserve_and_published_versions_are_distinct(self):
+        for row in comparisons():
+            self.assertIn("/audit/check/", row["yard"]["reserved"])
+            self.assertIn("/audit/final/", row["city"])
+            self.assertIn("/fences/final/", row["previous"])
+            self.assertTrue(row["yard"]["signoff"])

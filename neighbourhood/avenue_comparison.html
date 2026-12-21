@@ -41,7 +41,7 @@ p{font-size:14px;max-width:84ch;margin:6px 0;color:#455f58}
 <figure><figcaption><span id="label">Previous version</span><button id="switch">Base model</button></figcaption><img alt="Comparison façade" id="old"></figure>
 <figure><figcaption><span>Reconstruction</span><button id="plants">Hide greenery</button></figcaption><img alt="Revised façade" id="city"></figure>
 </section>
-<p><a target="_blank" id="sheet">All angles</a> · <button id="back">← Camera</button> <span id="camera"></span> <button id="forward">Camera →</button> <button id="reset">Reference</button></p>
+<p><a target="_blank" id="sheet">All angles</a> · <button id="back">← Camera</button> <span id="camera"></span> <button id="forward">Camera →</button> <button id="reset">Reference</button> <button id="reserve">Reserved photo</button></p>
 <p id="decision"></p>
 <div id="fit"><canvas id="plan" width="1000" height="530" aria-label="Plan of the automatic yard proposal"></canvas>
 <div><h2>Automatic proposal before review</h2><small id="dimensions"></small><strong id="matches"></strong><p id="routeList"></p>
@@ -104,7 +104,7 @@ function yard(y){
  decision.replaceChildren();
  if(y.signoff){
   const title=document.createElement("b");
-  title.textContent="Yard review · ";
+  title.textContent="Visual review · ";
   decision.append(title,y.signoff);
   y.evidence.forEach((src,i)=>{
    const link=document.createElement("a");
@@ -206,6 +206,7 @@ function show(i){
  get("forward").onclick=()=>select(1);
  get("back").onclick=()=>select(-1);
  get("reset").onclick=()=>show(index);
+ get("reserve").onclick=()=>{view=-1;get("camera").textContent="Reserved";get("photo").src=r.yard.reserved};
  get("angle").onclick=()=>{view=-1; get("camera").textContent="";get("photo").src=r.images[angle=(angle+1)%r.images.length]};
  get('address').value=index;
  get('walk').href='https://montreal3d.vercel.app/?facades='+r.stop;
@@ -220,6 +221,6 @@ get('next').onclick=()=>show(index+1);
 
 get('address').onchange=e=>show(Number(e.target.value));
 document.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')show(index-1);if(e.key==='ArrowRight')show(index+1)};
-show(rows.findIndex(r=>r.name.startsWith('7469')));
+show(rows.findIndex(r=>r.name.startsWith('7453')));
 </script>
 </html>
