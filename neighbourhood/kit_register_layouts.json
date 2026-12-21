@@ -1,0 +1,14 @@
+{
+ "front-171":{
+  "center":535,"flank":331,"sash":160,"pitch":120,"top":-394,"threshold":666,
+  "heights":[268,255,250],"rises":6,"route":"left","offset":-32,"rail":"#a2a19a",
+  "brick":"#905941","stone":"#c1aa8e","trim":"#e0dfd6","door":"#e2e0d6","fascia":"#92604b",
+  "leaf":{"pitch":66,"pane":18,"glass":50},"landing":3
+ },
+ "front-183":{
+  "center":550,"flank":283,"sash":109,"pitch":112,"top":-374,"threshold":708,
+  "heights":[269,251,249],"rises":5,"route":"right","offset":-46,"rail":"#e1ded4",
+  "brick":"#805d49","stone":"#ad9887","trim":"#e5e0d9","door":"#eae6dc","fascia":"#b8b2a7",
+  "leaf":{"pitch":63,"pane":19,"glass":51},"landing":1
+ }
+}

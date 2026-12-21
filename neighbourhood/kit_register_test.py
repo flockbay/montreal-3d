@@ -52,3 +52,32 @@ class RegistrationTest(unittest.TestCase):
         )
         self.assertIsNone(reg.mode([(0, x, u, v) for _, x, u, v in votes]))
         self.assertIsNone(reg.mode([(t, x / 10, u, v) for t, x, u, v in votes]))
+
+    def test_local_camera_controls_and_two_missed_entrances(self):
+        import os
+
+        if not os.environ.get("REPLAY_CROPS"):
+            self.skipTest("Private municipal photos required")
+        from neighbourhood import kit_register_check as report
+
+        controls = list(report.audit())
+        overlap = [d for _, _, _, d in controls if d is not None]
+        self.assertEqual(len(controls), 27)
+        self.assertEqual(len(overlap), 14)
+        self.assertLess(max(overlap), 6)
+        self.assertEqual(
+            sum(not known and shift is not None for _, known, shift, _ in controls), 7
+        )
+        self.assertTrue(
+            all(
+                shift is not None
+                for k, _, shift, _ in controls
+                if k in ("front-171", "front-183")
+            )
+        )
+        cards = report.cards()
+        self.assertEqual([len(card["views"]) for card in cards], [6, 7])
+        for card in cards:
+            self.assertEqual(card["views"][0]["label"], "Check")
+            self.assertEqual(len(card["models"]), 2)
+            self.assertNotEqual(card["models"][0], card["baseline"])
