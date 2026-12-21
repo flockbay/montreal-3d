@@ -25,12 +25,13 @@ p{font-size:14px;max-width:84ch;margin:6px 0;color:#455f58}
 <nav><button id="prev">← Previous</button><select aria-label="Address" id="address"></select><button id="next">Next →</button></nav>
 <section>
 <figure><figcaption>Municipal photograph <button id="angle">Other angle</button></figcaption><img alt="Municipal panorama crop" id="photo"></figure>
-<figure><figcaption>Base model</figcaption><img alt="Procedural façade" id="old"></figure>
-<figure><figcaption><span>Reconstruction</span></figcaption><img alt="Revised façade" id="city"></figure>
+<figure><figcaption><span id="label">Previous version</span><button id="switch">Base model</button></figcaption><img alt="Comparison façade" id="old"></figure>
+<figure><figcaption><span>Reconstruction</span><button id="plants">Hide greenery</button></figcaption><img alt="Revised façade" id="city"></figure>
 </section>
 <p><a target="_blank" id="sheet">All angles</a> · <button id="back">← Camera</button> <span id="camera"></span> <button id="forward">Camera →</button> <button id="reset">Reference</button></p>
+<div id="pairs"></div>
 <p id="issues"></p>
-<footer><div><b id="vote"></b><p>The AI reviewer compared the first round in random order. These renders include subsequent corrections. Both 3D views use the same camera with vegetation hidden. The photograph can show a different angle.</p></div><small id="count"></small></footer>
+<footer><div><b id="vote"></b><p>The AI reviewer compared the first round in random order. These renders include subsequent corrections. The previous version shows the last public release. The base model shows the procedural buildings. The photograph can show a different angle.</p></div><small id="count"></small></footer>
 <p>Photos from Ville de Montréal via Mapillary, CC BY-SA 4.0. This file reads local images on the mini.</p>
 </main>
 <script>
@@ -38,9 +39,37 @@ const rows=/* DATA */;
 const get=id=>document.getElementById(id);
 rows.forEach((r,i)=>get('address').add(new Option(r.name,i)));
 let index=0,angle=0;
+let greenery=true, prior=true;
+function render(){
+ const r=rows[index];
+ get("old").src=prior?(greenery?r.prior:r.priorBare):(greenery?r.old:r.oldBare);
+ get("city").src=greenery?r.city:r.bare;
+ get("plants").textContent=greenery?"Hide greenery":"Show greenery";
+ get("label").textContent=prior?"Previous version":"Base model";
+ get("switch").textContent=prior?"Base model":"Previous version";
+}
+get("plants").onclick=()=>{greenery=!greenery;render()};
+get("switch").onclick=()=>{prior=!prior;render()};
 function show(i){
  index=(i+rows.length)%rows.length;
  const r=rows[index]; angle=0;
+ const panel=get("pairs");
+ panel.replaceChildren();
+ function note(text){
+   const p=document.createElement("p");p.textContent=text;panel.append(p);return p;
+ }
+ if(r.recess) note("Moved "+Math.round(100*r.recess)+" cm back from the roof outline. Both neighbours support the shift.");
+ if(!r.pairs.length) note("No contiguous wall pair for this test.");
+ else note("Wall depth in metres · Positive means the right neighbour is closer to the street.");
+ const metres=x=>x==null?"unavailable":(x>0?"+":"")+x.toFixed(2);
+ for(const v of r.pairs){
+   const p=note(v.left+" / "+v.right+" · "+v.candidates+" angles · Roof "+metres(v.mapped)+" · Photos "+metres(v.photo)+" · Check "+metres(v.check)+(v.supported?" · Consistent":" · Unconfirmed"));
+   if(v.example){
+     const link=document.createElement("a");
+     link.href=v.example;link.target="_blank";link.textContent="Matched landmarks ↗";
+     p.append(" · ",link);
+   }
+ }
  get("sheet").href=r.sheet;
  get("sheet").textContent="All "+r.angles.length+" working views";
  let view=-1;
@@ -57,7 +86,7 @@ function show(i){
  get('address').value=index;
  get('walk').href='https://montreal3d.vercel.app/?facades='+r.stop;
  get('angle').hidden=r.images.length<2;
- get('photo').src=r.images[0];get('old').src=r.old;get('city').src=r.city;
+ get('photo').src=r.images[0];render();
  get('vote').textContent='First review · '+r.verdict;
  get('issues').textContent=[...r.flags,...(r.overlap?['upper stair crosses the mapped sidewalk edge']:[])].join(' · ');
  get('count').textContent=(index+1)+' of '+rows.length;

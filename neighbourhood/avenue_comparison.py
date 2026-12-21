@@ -9,7 +9,9 @@ def comparisons():
     first = read(WORK / "answer.json")
     decisions = read(WORK / "review/decisions.json")
     frozen = read(WORK / "review/comparison.json")
-    gallery = WORK / "seams/complete"
+    gallery = WORK / "landmarks/complete"
+    prior = WORK / "landmarks/baseline"
+    previous = read(prior / "answer.json")
     final = read(gallery / "answer.json")
     report = read(WORK / "provenance.json")["records"]
     overlap = read(WORK / "overlaps.json")
@@ -24,6 +26,7 @@ def comparisons():
         == photos.keys()
     ):
         raise ValueError("Incomplete street comparison")
+    scan = read(WORK / "landmarks/results.json")
     result = []
     for k, row in sorted(final.items(), key=lambda item: item[1]["stop"]):
         if row["name"] != first[k]["name"] or any(
@@ -57,13 +60,30 @@ def comparisons():
             dict(
                 name=row["name"],
                 stop=row["stop"],
+                recess=scan["adjustments"].get(k, {}).get("recess"),
+                pairs=[
+                    dict(
+                        v,
+                        example=(
+                            uri(WORK / "landmarks" / v["example"])
+                            if "example" in v
+                            else None
+                        ),
+                    )
+                    for v in scan["pairs"]
+                    if k in (v["left"], v["right"])
+                ],
                 images=images,
                 angles=[
                     uri(WORK / "angles" / f"{k}-{c}.jpg") for c in angles[k]["review"]
                 ],
                 sheet=uri(WORK / "angles" / f"{k}.jpg"),
-                city=view(row["city"]),
-                old=view("AB".replace(row["city"], "")),
+                city=view(row["city"] + "-garden"),
+                bare=view(row["city"]),
+                prior=uri(prior / "compare" / f"{k}-{previous[k]['city']}-garden.png"),
+                priorBare=uri(prior / "compare" / f"{k}-{previous[k]['city']}.png"),
+                old=view("AB".replace(row["city"], "") + "-garden"),
+                oldBare=view("AB".replace(row["city"], "")),
                 verdict=verdict,
                 flags=report[k]["flags"],
                 overlap=bool(overlap.get(row["name"], {}).get("review")),

@@ -21,3 +21,25 @@ class Comparison(unittest.TestCase):
         row = next(r for r in comparisons() if r["name"].startswith("7469"))
         self.assertGreater(len(row["angles"]), 10)
         self.assertTrue(all("2951994478288243" not in uri for uri in row["angles"]))
+
+    def test_garden_and_unobstructed_renders_are_available(self):
+        from pathlib import Path
+        from urllib.parse import urlparse
+
+        row = next(r for r in comparisons() if r["name"].startswith("7469"))
+
+        def load(key):
+            return Path(urlparse(row[key]).path).read_bytes()
+
+        self.assertNotEqual(load("city"), load("bare"))
+        self.assertNotEqual(load("city"), load("prior"))
+
+    def test_measured_wall_links_and_adjustment_are_both_visible(self):
+        rows = {r["name"][:4]: r for r in comparisons()}
+        self.assertEqual(len(rows["7358"]["pairs"]), 2)
+        self.assertEqual(len(rows["7490"]["pairs"]), 0)
+        self.assertTrue(
+            all(e["example"].startswith("file:///") for e in rows["7358"]["pairs"])
+        )
+        self.assertTrue(all(e["supported"] for e in rows["7358"]["pairs"]))
+        self.assertGreater(rows["7358"]["recess"], 0.2)

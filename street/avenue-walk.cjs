@@ -3,7 +3,12 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const { randomInt } = require("node:crypto");
 const { gunzipSync } = require("node:zlib");
-const { mkdirSync, readFileSync, readdirSync, writeFileSync } = require("node:fs");
+const {
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} = require("node:fs");
 const { join } = require("node:path");
 const [base, folder] = process.argv.slice(2);
 const drawings = JSON.parse(
@@ -16,8 +21,12 @@ const first = stops.indexOf(avenue[0]) + 1;
 const answer = {};
 const output = join(folder, "compare");
 mkdirSync(output, { recursive: true });
-assert.equal(readdirSync(output).length, 0, "Choose an empty comparison folder");
-async function capture(browser) {
+assert.equal(
+  readdirSync(output).length,
+  0,
+  "Choose an empty comparison folder",
+);
+async function capture(browser, planted) {
   const page = await browser.newPage({ viewport: { width: 960, height: 840 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -35,15 +44,17 @@ async function capture(browser) {
     );
   await page.goto(base + "/villeray.html?facades=" + first);
   await button("Next façade").waitFor();
-  await button("Map layers").click();
-  await page.getByLabel("Trees, gardens and benches").uncheck();
-  await button("Close").click();
+  if (!planted) {
+    await button("Map layers").click();
+    await page.getByLabel("Trees, gardens and benches").uncheck();
+    await button("Close").click();
+  }
   await page.addStyleTag({
     content: "canvas[aria-label] ~ * {opacity:0 !important}",
   });
   for (const name of avenue) {
     const civic = name.split("–")[0].split(" ")[0];
-    const city = randomInt(2) ? "A" : "B";
+    const city = answer[civic]?.city ?? (randomInt(2) ? "A" : "B");
     const original = city === "A" ? "B" : "A";
     assert.equal(
       await page
@@ -55,7 +66,12 @@ async function capture(browser) {
     await frame();
     const position = await marker.getAttribute("style");
     const save = (key) =>
-      page.screenshot({ path: join(output, civic + "-" + key + ".png") });
+      page.screenshot({
+        path: join(
+          output,
+          civic + "-" + key + (planted ? "-garden.png" : ".png"),
+        ),
+      });
     const after = await save(city);
     await button("Base model").click();
     await frame();
@@ -68,6 +84,7 @@ async function capture(browser) {
   }
   assert.equal(Object.keys(answer).length, avenue.length);
   assert.deepEqual(errors, []);
+  await page.close();
   writeFileSync(join(folder, "answer.json"), JSON.stringify(answer, null, 2));
 }
 (async () => {
@@ -76,7 +93,8 @@ async function capture(browser) {
     args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
   });
   try {
-    await capture(browser);
+    await capture(browser, true);
+    await capture(browser, false);
   } finally {
     await browser.close();
   }
