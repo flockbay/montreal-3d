@@ -129,3 +129,28 @@ class TurnTest(unittest.TestCase):
                 self.assertNotEqual(r["geometry"][0], r["geometry"][1])
             else:
                 self.assertEqual(r["geometry"][0], r["geometry"][1])
+
+    def test_projected_foot_uses_extended_check_crop_and_registered_view(self):
+        from neighbourhood import kit_turn_check as check
+
+        view = {"registered": True, "shift": [0, 0], "pose": [3, 2.4, 15]}
+        self.assertEqual(check.error([500, 620, 300], view, [300, 168]), 0)
+        self.assertIsNone(check.error([500, 620, 300], view, None))
+        self.assertIsNone(
+            check.error([500, 620, 300], view | {"registered": False}, [300, 168])
+        )
+
+    def test_check_camera_misses_and_abstentions(self):
+        import os
+
+        if not os.environ.get("REPLAY_CROPS"):
+            self.skipTest("Private municipal imagery required")
+        from neighbourhood import kit_turn_check as check
+
+        cards = list(check.cards())
+        self.assertEqual(len(cards), 16)
+        self.assertEqual(len({c["camera"] for c in cards}), 11)
+        self.assertEqual(sum(c["errors"] is not None for c in cards), 8)
+        self.assertEqual(sum(c["grades"][1] == "Withheld" for c in cards), 2)
+        for card in cards:
+            self.assertEqual(len(card["views"]), 3 if card["registered"] else 2)

@@ -1,0 +1,122 @@
+{
+  "front-149": {
+    "id": "2045262569252300",
+    "side": "left",
+    "foot": [
+      109,
+      258
+    ],
+    "note": "The tree crosses the upper rail. The model leaves a blank wall where the clinic entrance should be."
+  },
+  "front-150": {
+    "id": "2045262569252300",
+    "side": "left",
+    "foot": [
+      200,
+      267
+    ],
+    "note": "Two flights meet near the sidewalk. The right flight of the pair belongs to this landing. The middle landing door is missing."
+  },
+  "front-166": {
+    "id": "7037354289722691",
+    "side": "front",
+    "foot": [
+      366,
+      261
+    ],
+    "note": "The stair comes out of the front rail and turns across the entrance. The exact bends and the clearance over the lower steps are uncertain."
+  },
+  "wing7478": {
+    "id": "532212779555969",
+    "side": "left",
+    "foot": [
+      173,
+      254
+    ],
+    "note": "The stair has white rails and a longer diagonal run than the generic side approach."
+  },
+  "front-025": {
+    "id": "1231739948081778",
+    "side": "left",
+    "foot": [
+      156,
+      264
+    ],
+    "note": "The street door has side glass. Its opening is wide enough to resemble a double door in the draft."
+  },
+  "front-151": {
+    "id": "2045262569252300",
+    "side": "left",
+    "foot": [
+      187,
+      261
+    ],
+    "note": "The stair turns on the left, beside a tree. The shop doors still sit too high, so I left out the ground porch."
+  },
+  "hj7400": {
+    "id": "1692425704929371",
+    "side": "right",
+    "foot": [
+      498,
+      269
+    ],
+    "note": "The right stair leads to three doors. The construction barrier obscures part of the low stoop."
+  },
+  "sd7436": {
+    "id": "1307965450581522",
+    "side": "right",
+    "foot": [
+      490,
+      267
+    ],
+    "note": "The left flight of the pair leads up to this landing. The red canopy belongs to the neighbouring entrance."
+  },
+  "front-162": {
+    "id": "1340200380275832",
+    "side": "right",
+    "foot": null,
+    "note": "A car and shrubs block the foot of the stair. The two street doors below the landing are missing."
+  },
+  "front-167": {
+    "id": "7037354289722691",
+    "side": "right",
+    "foot": null,
+    "note": "The stair leaves the frame on the right. The bottom step cannot be located in this image."
+  },
+  "wing7486": {
+    "id": "1057766982556212",
+    "side": "right",
+    "foot": null,
+    "note": "A tree hides the lower turn. The real porch has wood columns and a canopy."
+  },
+  "front-179": {
+    "id": "3894606930820798",
+    "side": null,
+    "foot": null,
+    "note": "Foliage hides the stair. I could not verify the approach from this camera."
+  },
+  "front-155": {
+    "id": "579240927784163",
+    "side": "left",
+    "foot": null,
+    "note": "The camera did not register against both working views. The direction is visible, but I excluded the position from scoring."
+  },
+  "front-163": {
+    "id": "1340200380275832",
+    "side": "left",
+    "foot": null,
+    "note": "The white stairs have an intermediate landing. The route type matches only the top section. The camera did not register."
+  },
+  "front-017": {
+    "id": "1334269977733087",
+    "side": "right",
+    "foot": null,
+    "note": "The right flight is visible. Two competing paths had similar support and the fitter withheld both."
+  },
+  "front-148": {
+    "id": "2045262569252300",
+    "side": "right",
+    "foot": null,
+    "note": "The blue canopy and tree confuse the stair detector. The flight is on the right, but the fitter abstained."
+  }
+}

@@ -191,3 +191,28 @@ The grid found 36 of 40 marked openings, up from 5. It missed four and left ten 
 Run `"$q" -m neighbourhood.kit_axes_check` to generate `~/Downloads/Montreal3D-WindowGrid.html`. I inspected all four models, the overlay, a side angle and the 390 px layout. The opening grids still omit the clinic entrance at 7360 and the centre door on the middle landing at 7361. The lower shop windows at 7366 need independent sill heights. The ground-level porch and stairs are absent across the study, so the doors at 7361 and 7366 appear to float.
 
 Next try projecting left and right stair paths from the nine fitted landings into both working cameras. Look for diagonal rail and repeated tread evidence starting at the landing and reject neighboring flights. Use `kit_axes_trial.replay()` and `kit_access.connect`. The six untouched check addresses listed above are still available for a different experiment. `runs/assemblies/architect/overnight/axes.py` and `show_edges.py` prepare working-only crops. No held-out labels belong in inference.
+
+### Fitting exterior stairs from the landing
+
+Commit `3df9d11` froze [stair predictions](kit_turn_fits.json) on the nine landings found by the window grid and seven other two-level drawings. Each has multiple doors meeting the landing. The [fitter](kit_turn.py) compares left, right and forward approaches on two wider working pictures. It scores tread lines, handrails and stringers, limits lateral drift to the building and rejects turns with folded treads. It also added seven tentative low platforms where an existing street door supplied a threshold. The grade, step count, tread width and ground approach are estimates.
+
+It drew 14 of 16 exterior flights. I could read the departure direction in 13 of those check views and all 13 agreed. Foliage covered 7459 Saint-Denis. The detector withheld 7416 Henri-Julien and 7355 Saint-Denis because competing routes scored too close together. Both were right-hand stairs. These examples were selected for their landings. This says little about false stairs on other buildings. The white switchback at 7406 Saint-Denis is an important miss even though it starts on the correct side.
+
+I checked 16 addresses in 11 separate panorama cameras, some previously seen during other experiments. The upper wall registered at 14 addresses. The [check marks](kit_turn_checks.json) only include foot positions when I could see the bottom step and the camera aligned. They are at 40% scale in a crop with its top left at (-250, 200) in drawing coordinates. The distances below use the full-size rectified image. The preset uses the same departure side and estimated grade as the fitted flight.
+
+| Building | Preset foot error | Fitted foot error |
+| --- | ---: | ---: |
+| 7360 Saint-Denis | 90.8 px | 116.6 px |
+| 7361 Saint-Denis | 88.5 px | 77.2 px |
+| 7418 Saint-Denis | 255.0 px | 68.7 px |
+| 7478 Saint-Denis | 94.5 px | 15.8 px |
+| 7450 Henri-Julien | 44.7 px | 38.1 px |
+| 7366 Saint-Denis | 57.3 px | 11.3 px |
+| 7400 Henri-Julien | 31.5 px | 24.6 px |
+| 7436 Saint-Denis | 89.5 px | 143.8 px |
+
+Six of eight improved. Mean error fell from 94.0 to 62.0 px and median from 89.0 to 53.4 px. Treat these as projections, not measurements of physical error. The large miss at 7436 appears to follow the neighbouring stair. At 7360 a truck blocks the bottom half of one working view. Its shop entrance is still missing. At 7366 the shop doors float above the ground. The code withheld a platform because the threshold was too high.
+
+Run `"$q" -m neighbourhood.kit_turn_check` for the private `~/Downloads/Montreal3D-StairRoutes.html`. I inspected all 16 comparisons, the initial drawing toggle and a phone-width overlay. Only working views appear at 7379 and 7406 because camera alignment failed. Development scripts in the overnight directory include `turns.py` for the nine working pairs, `ins_turn.py` for projected tread overlays and `turncheck.py` for checks only.
+
+Next look for the last four to six horizontal tread edges and their endpoints around the projected feet. Test whether direct support in both working views can reject false matches to a neighbouring flight. Use `kit_turn_trial.replay()` and compare with the fixed marks through `kit_turn_check.evaluate()`. The porch and ground entrance still need an independent height fit. The five unused cameras for six addresses in the earlier screen remain unopened.
