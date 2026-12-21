@@ -193,7 +193,7 @@
     dialog img {
       cursor: zoom-out;
     }
-    @media (max-width: 820px) {
+    @media (max-width: 960px) {
       header,
       .line {
         align-items: start;
@@ -204,9 +204,9 @@
         width: 100%;
       }
       nav button {
-        font-size: 14px;
+        font-size: 13px;
         flex-grow: 1;
-        padding: 9px;
+        padding: 8px 4px;
       }
       section {
         width: 100%;
@@ -247,7 +247,8 @@
       <strong>Montréal 3D</strong>
       <nav>
         <button id="train">De Chateaubriand</button
-        ><button id="test">Casgrain</button>
+        ><button id="test">Casgrain</button
+        ><button id="unseen" hidden>Papineau</button>
       </nav>
       <small>Private study · 21 Dec 2026</small>
     </header>
@@ -266,7 +267,10 @@
         <img id="photo" alt="Reserved photograph from Montréal" />
       </figure>
       <figure>
-        <figcaption>Automatic reconstruction <em id="choice"></em></figcaption>
+        <figcaption>
+          <span id="caption">Automatic reconstruction</span>
+          <em id="choice"></em>
+        </figcaption>
         <img id="model" alt="Automatic model from the frozen pipeline" />
       </figure>
       <figure>
@@ -282,7 +286,7 @@
         <p id="read"></p>
       </div>
       <div>
-        <small>How to read this view</small>
+        <small id="context">How to read this view</small>
         <p id="meaning"></p>
       </div>
     </aside>
@@ -302,7 +306,15 @@
   <script>
     const groups = "STUDY_DATA";
     const $ = (id) => document.getElementById(id);
+    const study = groups.length === 3;
+    if (study) {
+      $("unseen").hidden = false;
+      $("caption").textContent = "AI architect";
+      document.title = "Montréal 3D | AI architect";
+    }
     const titles = {
+      prior: "Previous automatic model",
+      unfitted: "Before height fitting",
       plans: "First automatic draft",
       reviewed: "Existing reviewed model",
       planes: "All mapped wall segments",
@@ -316,11 +328,15 @@
       $("address").replaceChildren(
         ...group.map((r, n) => new Option(r.name.split(" ")[0], n)),
       );
-      ["train", "test"].forEach((id, k) =>
+      ["train", "test", "unseen"].forEach((id, k) =>
         $(id).setAttribute("aria-pressed", String(k === s)),
       );
       const options = (
-        s ? ["planes", "plans"] : ["reviewed", "plans", "planes"]
+        study
+          ? ["prior", "reviewed", "unfitted"]
+          : s
+            ? ["planes", "plans"]
+            : ["reviewed", "plans", "planes"]
       ).filter((k) => group[0].renders[k]);
       $("variant").replaceChildren(
         ...options.map((k) => new Option(titles[k], k)),
@@ -349,6 +365,19 @@
       $("read").textContent =
         r.note ||
         "The drawing used municipal geometry and photographs. The photo above was excluded from fitting across the entire street. Some development photos were familiar from earlier studies.";
+      if (study) {
+        $("choice").textContent = r.empty
+          ? "Unresolved"
+          : r.uncertain
+            ? "Partial view"
+            : "First reading";
+        $("label").textContent = r.note
+          ? "Independent photo reading"
+          : "Development sample";
+        $("read").textContent =
+          r.note ||
+          "The earlier reviewed plans are available in the comparison menu. Only municipal images and building measurements informed the AI drawing.";
+      }
       $("views").replaceChildren(
         ...r.views.map((src) => {
           const img = new Image();
@@ -363,6 +392,29 @@
       const r = current(),
         k = $("variant").value;
       $("comparison").src = r.renders[k];
+      if (study) {
+        const verdict = {
+          architect: "AI model preferred",
+          baseline: "Previous model preferred",
+          tie: "Mixed result",
+          unclear: "Insufficient visibility",
+        }[r.vote];
+        $("context").textContent =
+          k === "prior" ? "Masked review · " + verdict : titles[k];
+        const other = r.aiSide === "L" ? "R" : "L";
+        const reason = r.why.replace(/\b[LR]\b/g, (s) =>
+          s === other ? "the previous model" : "the AI model",
+        );
+        $("meaning").textContent =
+          k === "prior"
+            ? reason
+            : k === "reviewed"
+              ? "The reviewed model includes individual corrections. The AI model used one reading of the working cameras."
+              : "The automatic fit changed vertical scale by " +
+                Math.round((r.scale - 1) * 100) +
+                "%. Opening counts are fixed. The foundation trim also clears low entrances.";
+        return;
+      }
       const segments = r.widths.map((w) => w.toFixed(1) + " m").join(" + ");
       $("meaning").textContent =
         k === "planes"
@@ -373,6 +425,7 @@
             ? "The existing model includes address-specific corrections. Its details may also be wrong. The middle model had no access to those corrections."
             : "The middle model kept or changed this draft by comparing edges across working photos. A stronger edge match can still give a wrong window or door count.";
     }
+    $("unseen").onclick = () => start(2);
     $("train").onclick = () => start(0);
     $("test").onclick = () => start(1);
     $("address").onchange = (e) => show(Number(e.target.value));
