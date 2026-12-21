@@ -117,3 +117,23 @@ class PorchTest(unittest.TestCase):
                 self.assertGreaterEqual(min(r["part"]["lines"]), 3)
             else:
                 self.assertEqual(*r["geometry"])
+
+    def test_porch_marks_are_local_to_their_check_crop(self):
+        from neighbourhood import kit_porch_check as check
+
+        obs = {"point": [80, 112], "origin": [362, 600]}
+        self.assertEqual(check.mark(obs), [462, 740])
+        self.assertIsNone(check.mark(obs | {"point": None}))
+
+    def test_porch_scores_include_missing_original_platforms(self):
+        import os
+
+        if not os.environ.get("REPLAY_CROPS"):
+            self.skipTest("Private municipal imagery required")
+        from neighbourhood import kit_porch_check as check
+
+        cards = list(check.cards())
+        self.assertEqual(len(cards), 16)
+        self.assertEqual(sum(c["errors"] is not None for c in cards), 6)
+        self.assertEqual(sum(c["recovered"] for c in cards), 3)
+        self.assertEqual(sum(c["rises"] is not None for c in cards), 3)

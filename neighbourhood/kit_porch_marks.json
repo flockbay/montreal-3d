@@ -1,0 +1,130 @@
+{
+  "front-150": {
+    "id": "2045262569252300",
+    "origin": [
+      296,
+      535
+    ],
+    "point": [
+      289,
+      188
+    ],
+    "width": null,
+    "rises": null,
+    "note": "The approach sits to the right of the door. The tree and car hide the lower steps."
+  },
+  "front-166": {
+    "id": "7037354289722691",
+    "origin": [
+      152,
+      549
+    ],
+    "point": null,
+    "width": null,
+    "rises": null,
+    "note": "The tall flight and the iron fence cross the porch. I could not place both ends of the top step."
+  },
+  "wing7478": {
+    "id": "532212779555969",
+    "origin": [
+      399,
+      546
+    ],
+    "point": [
+      264,
+      165
+    ],
+    "width": null,
+    "rises": null,
+    "note": "A post hides the left rail. The broad stair and its diamond-pattern screen still need work."
+  },
+  "front-025": {
+    "id": "1231739948081778",
+    "origin": [
+      264,
+      538
+    ],
+    "point": [
+      279,
+      155
+    ],
+    "width": 154,
+    "rises": 5,
+    "note": "The door is on the left. I count four intermediate treads between the deck and the path."
+  },
+  "front-151": {
+    "id": "2045262569252300",
+    "origin": [
+      183,
+      539
+    ],
+    "point": null,
+    "width": null,
+    "rises": null,
+    "note": "The shop has a low concrete platform. A pole hides the centre and the drawing puts the doors too high."
+  },
+  "hj7400": {
+    "id": "1692425704929371",
+    "origin": [
+      227,
+      534
+    ],
+    "point": [
+      251,
+      181
+    ],
+    "width": null,
+    "rises": null,
+    "note": "The red construction barrier hides the lower steps."
+  },
+  "sd7436": {
+    "id": "1307965450581522",
+    "origin": [
+      236,
+      535
+    ],
+    "point": [
+      274,
+      173
+    ],
+    "width": 132,
+    "rises": 4,
+    "note": "A thin yellow post crosses the opening. Three intermediate treads sit below the porch."
+  },
+  "front-167": {
+    "id": "7037354289722691",
+    "origin": [
+      664,
+      555
+    ],
+    "point": null,
+    "width": null,
+    "rises": null,
+    "note": "A shrub and two cars hide the path. The platform looks close to ground level."
+  },
+  "wing7486": {
+    "id": "1057766982556212",
+    "origin": [
+      344,
+      539
+    ],
+    "point": [
+      230,
+      174
+    ],
+    "width": 205,
+    "rises": 4,
+    "note": "The two doors share a wide flight. I see three treads below the deck. The timber columns are missing from the drawing."
+  },
+  "front-179": {
+    "id": "3894606930820798",
+    "origin": [
+      524,
+      535
+    ],
+    "point": null,
+    "width": null,
+    "rises": null,
+    "note": "Red foliage hides the entrance. Only the two working angles show the steps clearly."
+  }
+}

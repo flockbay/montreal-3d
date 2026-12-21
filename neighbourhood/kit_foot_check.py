@@ -100,7 +100,7 @@ INSET = """<div id="contact" hidden>
 </g>
 </svg>
 <div><strong>Bottom step · Check photo</strong>
-<p>The white ring marks the bottom step I saw. The orange cross shows the first estimate. The turquoise circle shows the result of this test.</p>
+<p>The white ring marks the bottom step I saw. <span id="initialMarker">The orange cross shows the first estimate. </span> The turquoise circle shows the result of this test.</p>
 <b id="verdict"></b></div></div>"""
 
 SHOW = """const box = $("#contact");
@@ -114,17 +114,28 @@ if (house.points) {
   image.setAttribute("width", width);
   image.setAttribute("height", height);
   image.setAttribute("href",house.views[0].photo);
-  ["mark","route","fit"].forEach((id,index) =>
-    $("#"+id).setAttribute("transform","translate("+house.points[index].join(" ")+")"));
+  ["mark","route","fit"].forEach((id,index) => {
+    const node = $("#"+id);
+    const point = house.points[index];
+    node.style.display = point ? "" : "none";
+    if (point) node.setAttribute("transform","translate("+point.join(" ")+")");
+  });
   const [before, after] = house.errors;
-  $("#verdict").textContent = before === after ? "Kept the first estimate" :
+  $("#initialMarker").hidden = before === null;
+  $("#verdict").textContent = before === null ? "No original platform to compare" : before === after ? "Kept the first estimate" :
     Math.abs(before-after).toFixed(1) + " px " + (before>after ? "closer to the mark" : "farther from the mark");
 }
 """
 
 
-def write_comparison(dest, rows, title, before, after, summary):
-    rows.sort(key=lambda r: -abs(r["errors"][0] - r["errors"][1]) if r["errors"] else 1)
+def write_comparison(dest, rows, title, before, after, summary, feature="bottom step"):
+    rows.sort(
+        key=lambda r: (
+            (-1000 if r["errors"][0] is None else -abs(r["errors"][0] - r["errors"][1]))
+            if r["errors"]
+            else 1
+        )
+    )
     dk.report.write_gallery(rows, dest)
     html = dest.read_text().replace('first + " → " + (grade ?? "pending")', "first")
     html = html.replace('"First pass"', f'"{before}"').replace(
@@ -141,7 +152,10 @@ def write_comparison(dest, rows, title, before, after, summary):
     #contact svg{width:min(100%,374px);aspect-ratio:480/250;background:#293832}
     </style>""",
     )
-    html = html.replace("</section>", "</section>" + INSET, 1).replace(
+    inset = INSET.replace("Bottom step", feature.capitalize()).replace(
+        "bottom step", feature
+    )
+    html = html.replace("</section>", "</section>" + inset, 1).replace(
         "house = data[i];", "house = data[i];" + SHOW
     )
     html = re.sub(

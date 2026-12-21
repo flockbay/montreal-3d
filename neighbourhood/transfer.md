@@ -259,3 +259,26 @@ The other two changes, 7379 and 7486 Saint-Denis, have no measurable foot on the
 Next focus on low porches and ground door thresholds. In the overnight folder run `"$q" "$N/stoops.py"` to see stoops0.jpg and stoops1.jpg, both working cameras only. Peach rectangles are ground doors, peach line is the implied porch edge, blue line the model grade. The code assumes a centred approach. At 7450 Henri-Julien the actual steps are far to the right. At 7361 Saint-Denis the door is on the left of a much wider porch. At 7366 the shop doors stop high above a low concrete entrance. At 7379 the actual deck edge is clearly much lower than the predicted door threshold. Fit the platform lip and a short run of repeated steps in both views. Allow offset, depth and rise to vary independently. Preserve the two working cameras and evaluate frozen 3D positions with separate marks. Use kit_curb_trial.replay(), kit_turn_trial.cohort() and kit_turn_check.evaluate(). The six unused addresses from the screen remain unopened.
 
 All 566 neighbourhood tests passed with REPLAY_CROPS=1 after the curb study.
+
+### Front porch trial, 04:05 EST
+
+Commit 1b293b5 froze 16 trials with `"$q" -m neighbourhood.kit_porch_trial`. The detector projects each tread onto two working views, compares the bright edges with the surrounding wall and favours depths near the balcony slab. It fits the lateral position, one of two widths (132 or 222 cm), depth, three to six rises, rise height and tread spacing. It moves the ground door threshold with the platform. It leaves short concrete shop entrances, steps coming in from the side and ramps unresolved.
+
+Five fits. Two existing platforms changed and three appeared at 7379, 7459 and 7486 Saint-Denis. Eleven abstentions include two missing routes, two missing ground doors, two unresolved tall stairs and five weak sets of treads. I inspected all 16 views in `~/Downloads/Montreal3D-Porches.html` and checked the overlay at phone width. Run `"$q" -m neighbourhood.kit_porch_check` to rebuild it.
+
+I marked the centre of the top step on six separate check photos after freezing. These cameras were also used in other studies. Only three were clear enough to measure width and count rises. Error here refers to the centre of the porch opening, not the bottom of the tall stair.
+
+| Building | Before | Porch test | Rises in test / visible |
+| --- | ---: | ---: | ---: |
+| 7486 Saint-Denis | Missing | 27.9 px | 5 / 4 |
+| 7450 Henri-Julien | 33.7 px | 80.2 px | 5 / 5 |
+| 7436 Saint-Denis | 15.6 px | 21.1 px | 4 / 4 |
+| 7361 Saint-Denis | 44.1 px | 44.1 px | Unclear |
+| 7478 Saint-Denis | 3.6 px | 3.6 px | Unclear |
+| 7400 Henri-Julien | 23.5 px | 23.5 px | Unclear |
+
+At 7486 the predicted gap is 254 pixels against my 256 pixel estimate. The posts and timber cladding are still missing. At 7450 both working cameras look from the left. The stairs correctly moved to the right of the door but overshot the opening. At 7436 the count looks right and the position got slightly worse. Do not automatically replace existing porch positions with these proposals. Only one of three added platforms could be measured. The working views show plausible steps at 7379 but the check camera failed registration. At 7459 leaves obscure the check. In a sensitivity check, removing the depth preference when re-ranking the stored top candidates changed the leading depth by 56 to 104 cm on three of the five fits. Keep depth provisional.
+
+In the overnight scratch directory, porchrun.py overlays the working candidates, porchdepth.py tests the influence of the balcony prior and porchmarks.py prepares the check crops. The last script includes already opened checks only. Next return to transferable initial drawings across streets. The six addresses 010, 019, 021, 142, 144 and 159 from kit_screen still have five unused check cameras. Look only at their working crops first. Preserve complete frozen drawings before evaluating anything on these check views. Use an aggregate with misses, duplicates and abstentions. Keep time in reserve for a consolidated private comparison before morning.
+
+All 575 neighbourhood tests passed with REPLAY_CROPS=1. The porch trial is local only.
