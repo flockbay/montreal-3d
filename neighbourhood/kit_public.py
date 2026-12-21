@@ -15,7 +15,10 @@ CREDIT = "Saint-Denis and Henri-Julien · reconstructed façades"
 
 def geometry(row, d):
     kit_atlas.verify(d)
-    f, m = row["face"], d["model"]
+    return drawing(row["face"], d["name"], d["width"], d["model"])
+
+
+def drawing(f, name, width, m):
     wall = m["wallCells"]
     left, right = min(c[0] for c in wall), max(c[1] for c in wall)
     middle = (left + right) / 2
@@ -29,10 +32,10 @@ def geometry(row, d):
     # The map supplies the yard and terrain. Retain the sill and entry route.
     boxes = []
     approach = {}
-    for i, (u, y, z, w, h, depth, color) in enumerate(m["boxes"]):
+    for i, (u, y, z, w, h, depth, color, *slope) in enumerate(m["boxes"]):
         if i == 2 and depth == 4.5:
             continue
-        x = d["width"] / 2 - u
+        x = width / 2 - u
         # Compress deep shop recesses into the facing in front of the solid shell.
         if i and z - depth / 2 < -0.15:
 
@@ -47,9 +50,9 @@ def geometry(row, d):
             and math.isclose(y, grade - 0.01)
         ):
             approach["path"] = len(boxes)
-        boxes.append([*point((x, y, z)), w * scale, h, depth, color])
+        boxes.append([*point((x, y, z)), w * scale, h, depth, color, *slope])
     return {
-        "name": d["name"],
+        "name": name,
         **{k: f[k] for k in ("roof", "a", "b", "projection") if k in f},
         "height": max(c[3] for c in wall) - grade,
         "wall": [
