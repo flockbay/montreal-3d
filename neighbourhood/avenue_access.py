@@ -302,7 +302,9 @@ def gardens(rows, records, district):
                     - 0.14 * math.sin(4 * index)
                     - j * 0.54
                 )
-                if not 1.6 < depth < 10:
+                if not spec.get("clearance", 1.6) < depth < 10:
+                    continue
+                if any(abs(u - x) < w / 2 + 0.4 for x, w in row.get("paving", [])):
                     continue
                 p = sh.Point(point(row, [u, 0, depth]))
                 if p.distance(paths) > 0.41 and not len(

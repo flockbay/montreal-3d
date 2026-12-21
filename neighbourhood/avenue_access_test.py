@@ -163,3 +163,26 @@ class EntranceTest(unittest.TestCase):
             self.assertFalse(line.intersects(paths))
             self.assertFalse(len(edge.query(line, predicate="intersects")))
         self.assertGreaterEqual(len(row["hedges"]), 16)
+
+    def test_shallow_hedge_leaves_a_gate_and_a_clear_approach(self):
+        rows = json.loads((ROOT / "runs/chateau/avenue.json").read_bytes())
+        record = json.loads(
+            (ROOT / "neighbourhood/avenue_observations.json").read_bytes()
+        )
+        district = json.loads(
+            gzip.decompress((ROOT / "street/public/district/district.bin").read_bytes())
+        )
+        row = next(d for d in rows if d["name"].startswith("7364"))
+        row["paving"] = [[2.67, 1.05]]
+        access.gardens([row], record, district)
+        self.assertGreater(len(row.get("hedges", [])), 6)
+        axis = [
+            (a - b) / math.dist(row["a"], row["b"]) for a, b in zip(row["a"], row["b"])
+        ]
+        for x, z, _ in row["hedges"]:
+            u = sum(
+                (p - (a + b) / 2) * d
+                for p, a, b, d in zip([x, z], row["a"], row["b"], axis)
+            )
+            self.assertGreater(abs(u - 2.67), 0.9)
+            self.assertGreater(abs(u + 2.85), 0.65)

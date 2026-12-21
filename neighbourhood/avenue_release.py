@@ -10,7 +10,13 @@ from pathlib import Path
 import shapely as sh
 
 from neighbourhood.avenue_access import clear_entrances, gardens
-from neighbourhood.avenue_seams import end_returns, fit_returns, footprint, review
+from neighbourhood.avenue_seams import (
+    end_returns,
+    fit_returns,
+    footprint,
+    recess,
+    review,
+)
 
 PUBLIC = Path(__file__).resolve().parents[1] / "street/public"
 WORK = PUBLIC.parents[1] / "runs/chateau"
@@ -125,9 +131,15 @@ def release():
     target = district / "facades.bin"
     credits = PUBLIC / "district-sources.txt"
     report = json.loads((WORK / "provenance.json").read_text())
-    sources = report["sources"]
+    scan = json.loads((WORK / "landmarks/results.json").read_text())
+    adjustments = scan["adjustments"]
+    sources = set(report["sources"])
+    for item in adjustments.values():
+        sources.update(item["sources"])
     text = attribution(credits.read_text(), sources)
     drawings = json.loads((WORK / "avenue.json").read_text())
+    if scan["spans"] != [[d["name"], d["a"], d["b"]] for d in drawings]:
+        raise ValueError("Landmark scan does not match the mapped walls")
     expected = {
         (r["id"], f["address"], tuple(f["a"]), tuple(f["b"]))
         for r in roofs.values()
@@ -162,6 +174,7 @@ def release():
         if aprons:
             d["paving"] = aprons
     fits = fit_returns(drawings, report["records"])
+    recess(drawings, adjustments)
     (WORK / "returns.json").write_text(json.dumps(fits, indent=2))
     for roof_id, rows in groups.items():
         if not roofs[roof_id].get("pitch"):

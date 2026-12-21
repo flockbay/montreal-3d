@@ -159,3 +159,21 @@ class AvenueRelease(unittest.TestCase):
         for d in rows:
             if d["name"].startswith(("7359", "7473")):
                 self.assertEqual(end_returns(d, self.roof, rows)["a"], d["a"])
+
+    def test_published_wall_and_garden_follow_the_survey_and_paths(self):
+        rows = {
+            d["name"][:4]: d for d in self.previous if "De Chateaubriand" in d["name"]
+        }
+        self.assertGreaterEqual(len(rows["7469"]["hedges"]), 16)
+        self.assertGreaterEqual(
+            sum(
+                a[2] > 3 and abs(a[2] - b[2]) > 0.6 and a[0] == b[0]
+                for a, b, *_ in rows["7469"]["rods"]
+            ),
+            4,
+        )
+        middle = rows["7358"]
+        self.assertAlmostEqual(
+            math.dist(middle["survey"][0], middle["a"]), 0.33, delta=0.1
+        )
+        self.assertNotIn("survey", rows["7342"])

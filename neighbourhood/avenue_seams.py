@@ -78,12 +78,26 @@ def fit_returns(rows, records):
     return fits
 
 
+def recess(rows, adjustments):
+    for civic, data in adjustments.items():
+        (row,) = [r for r in rows if r["name"].startswith(civic)]
+        if "survey" in row:
+            raise ValueError("Wall already fitted")
+        row["survey"] = [row["a"], row["b"]]
+        length = math.dist(*row["survey"])
+        dx, dz = [(a - b) * data["recess"] / length for a, b in zip(*row["survey"])]
+        for key in ("a", "b"):
+            x, z = row[key]
+            row[key] = [x + dz, z - dx]
+
+
 def footprint(rows, roof):
     outline = sh.Polygon(roof["rings"][0], roof["rings"][1:])
     for row in rows:
         if "survey" not in row:
             continue
-        a, b = row["a"], row["b"]
+        ends = end_returns(row, roof, rows)
+        a, b = ends["a"], ends["b"]
         length = math.dist(a, b)
         dx, dz = [(u - v) / length for u, v in zip(a, b)]
 
@@ -107,6 +121,14 @@ def footprint(rows, roof):
 
 def end_returns(row, roof, rows):
     """Extend masonry to a nearby collinear roof corner beyond the parcel cut."""
+    if "survey" in row:
+        a, b = row["survey"]
+        shift = [x - y for x, y in zip(row["a"], a)]
+        if math.dist(shift, [x - y for x, y in zip(row["b"], b)]) < 0.001:
+            surveyed = dict(row, a=a, b=b)
+            del surveyed["survey"]
+            tips = end_returns(surveyed, roof, [r for r in rows if r is not row])
+            return {k: [x + y for x, y in zip(tip, shift)] for k, tip in tips.items()}
     wall = sh.LineString([row["a"], row["b"]])
     edge = sh.LineString(roof["rings"][0] + roof["rings"][0][:1])
     ends = {}
@@ -116,7 +138,7 @@ def end_returns(row, roof, rows):
         ends[key] = origin
         for tip in roof["rings"][0]:
             length = math.dist(tip, origin)
-            if not 0.03 < length < 0.65:
+            if not 0.03 < length < 0.72:
                 continue
             p = [origin[0] + length * dx, origin[1] + length * dz]
             if math.dist(p, tip) > 0.012 or not edge.buffer(0.015).covers(

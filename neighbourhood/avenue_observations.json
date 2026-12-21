@@ -21,6 +21,10 @@
     "garden": {"beds": [[0, 0.4, 0.62], [0.76, 1, 0.64]]},
     "evidence": "The black parapet rises above the neighbouring brick top. Rounded shrubs flank the staircase."
   },
+  "7364": {
+    "garden": {"beds": [[0.25, 0.82, 1.69]], "clearance": 0.6},
+    "evidence": "The hedge runs from the timber gate on the left toward the right-hand stairs in camera 1749676039138087. The stairs and the gate opening need separate clearances."
+  },
   "7342": {
     "changes": {
       "wall": [156, 88, 1004, 828],
