@@ -283,6 +283,8 @@ export function buildings(
   const comparison = new Map<
     string,
     {
+      upperWalls: Batch;
+      upperRoofs: Batch;
       original: Batch;
       tinted: Batch;
       brick: Batch;
@@ -340,10 +342,14 @@ export function buildings(
     );
   };
   data.buildings.forEach((b, i) => {
+    const sectioned = b.faces.some((f) => drawings.get(f)?.remaining);
     const [x, z] = b.center,
       key = captured.has(b.id)
         ? "survey:" + b.id
-        : Math.floor(x / 250) + " " + Math.floor(z / 250);
+        : (sectioned ? "split:" : "") +
+          Math.floor(x / 250) +
+          " " +
+          Math.floor(z / 250);
     if (!chunks.has(key))
       chunks.set(key, [new Batch(), new Batch(), new Batch()]);
     const [roofs, shell, street] = chunks.get(key)!;
@@ -408,6 +414,8 @@ export function buildings(
       if (elevation || drawings.has(f)) {
         if (!comparison.has(key))
           comparison.set(key, {
+            upperWalls: new Batch(),
+            upperRoofs: new Batch(),
             original: new Batch(),
             tinted: new Batch(),
             brick: new Batch(),
@@ -416,6 +424,31 @@ export function buildings(
           });
         const alt = comparison.get(key)!;
         facade = alt.original;
+        const fit = drawings.get(f);
+        if (sectioned && fit?.upper && !b.pitch) {
+          // The municipal shell can represent several homes of unequal height.
+          const base =
+            pavementHeight(data.heights, ...atStreet(fit.a, fit.b, 0)) +
+            sidewalkRise;
+          const high = base + fit.height - 0.14;
+          const section = (rings: Point[][], level: number, tint: T.Color) => {
+            top(alt.upperRoofs, { ...b, h: level - y, rings }, i, y);
+            for (const ring of rings)
+              ring.forEach((point, index) => {
+                const next = ring[(index + 1) % ring.length];
+                const bottom =
+                  Math.min(
+                    y,
+                    height(data.heights, ...point),
+                    height(data.heights, ...next),
+                  ) - 0.55;
+                alt.upperWalls.wall(point, next, bottom, level, level, tint, i);
+              });
+          };
+          section(fit.upper, high, new T.Color(fit.brick));
+          for (const rings of fit.remaining ?? [])
+            section(rings, y + b.h, color);
+        }
       }
       if (elevation) {
         const alt = comparison.get(key)!;
@@ -493,6 +526,7 @@ export function buildings(
       if (!batch.owners.length) return;
       const mesh = batch.mesh(i === 2 ? fronts : i === 0 ? tops : walls);
       if (i === 0) mesh.userData.roof = true;
+      if (key.startsWith("split:") && i !== 2) mesh.userData.municipal = false;
       if (key.startsWith("survey:"))
         mesh.userData.surveyRoof = Number(key.slice(7));
       group.add(mesh);
@@ -502,6 +536,8 @@ export function buildings(
       glass = glazing();
     for (const row of comparison.values()) {
       for (const [batch, material] of [
+        [row.upperWalls, walls],
+        [row.upperRoofs, tops],
         [row.original, fronts],
         [row.tinted, fronts],
         [row.brick, clay],
@@ -511,6 +547,7 @@ export function buildings(
         if (!batch.owners.length) continue;
         const mesh = batch.mesh(material);
         mesh.userData.municipal = batch !== row.original;
+        if (batch === row.upperRoofs) mesh.userData.roof = true;
         group.add(mesh);
       }
     }
@@ -858,8 +895,13 @@ export function details(
     if (Math.hypot(x - b.center[0], z - b.center[1]) > 320) continue;
     const base = height(data.heights, ...b.center);
     for (const f of facades(b)) {
-      if (drawings?.has(f)) continue;
       const [cx, cz] = atStreet(f.a, f.b, 0);
+      const drawing = drawings?.get(f);
+      if (drawing) {
+        for (const [u, width] of drawing.paving ?? [])
+          approaches.push({ x: cx, z: cz, u, width, start: 0 });
+        continue;
+      }
       if (Math.hypot(x - cx, z - cz) > 100) continue;
       const dx = f.b[0] - f.a[0],
         dz = f.b[1] - f.a[1],

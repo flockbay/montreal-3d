@@ -18,7 +18,10 @@ export type Store = {
   photoDate?: string;
   reference?: string;
 };
-export type Shop = Store & { edge: string };
+export type Shop = Store & {
+  edge: string;
+  plaque?: [number, number, number, number];
+};
 export type ShopPlace = Place & { shop: Shop; roof: Roof };
 export function frontKey(a: Point, b: Point) {
   return [a, b].join("/");
@@ -81,4 +84,16 @@ export function display(kind: string) {
   if (kind === "G" || kind === "F") return "blinds";
   if (kind === "A" || kind === "B" || kind === "C") return "shelves";
   return "clear";
+}
+
+// Keep observed openings in place when the sign has its own measured bounds.
+export function visibleStores(
+  shops: ShopPlace[],
+  drawings: Pick<import("./facades").Drawing, "a" | "b" | "plaque">[],
+) {
+  const walls = new Map(drawings.map((d) => [frontKey(d.a, d.b), d.plaque]));
+  return shops.map((place) => {
+    const plaque = walls.get(place.shop.edge);
+    return plaque ? { ...place, shop: { ...place.shop, plaque } } : place;
+  });
 }

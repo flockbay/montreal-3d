@@ -614,21 +614,22 @@ export default function Viewer() {
                 maps, aerial photographs and laser surveys.
               </p>
               <p>
-                On Saint-Denis and Henri-Julien, we used city panoramas to draw
-                façades. Tap Search to tour the drafts. Some entrances and
-                stairs are missing or misplaced. Tap the address to recenter the
-                view.
+                We drew façades on De Chateaubriand, Saint-Denis and
+                Henri-Julien from city panoramas. Tap Search to tour the drafts.
+                Some entrances and stairs are missing or misplaced. Tap the
+                address to recenter the view.
               </p>
               <p>
-                Roofs can span several homes. Outside captured streets, windows,
-                balconies, doors and wall colours are illustrative. Tree crowns
-                are approximate. Tap a nearby public tree to see its inventory
-                record. We estimated heights and crown widths using trunk
-                diameters and the 2015 canopy survey where available. Aerial
-                imagery guides the placement of grass and garden beds.
-                Individual garden plants are illustrative. Parc Jarry paths and
-                pond follow the 2017–2022 base map. Most furniture records date
-                to 2013. Shapes and orientations are estimates.
+                Roofs can span several homes. Outside surveyed and reconstructed
+                streets, windows, balconies, doors and wall colours are
+                illustrative. Tree crowns are approximate. Tap a nearby public
+                tree to see its inventory record. We estimated heights and crown
+                widths using trunk diameters and the 2015 canopy survey where
+                available. Aerial imagery guides the placement of grass and
+                garden beds. Individual garden plants are illustrative. Parc
+                Jarry paths and pond follow the 2017–2022 base map. Most
+                furniture records date to 2013. Shapes and orientations are
+                estimates.
               </p>
               <p>
                 Drag to pan. Scroll, pinch or double-tap to zoom. Slide two

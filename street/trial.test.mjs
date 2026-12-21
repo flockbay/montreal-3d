@@ -49,3 +49,21 @@ test("the district drawing tour keeps its address when switching models", () => 
   );
   assert.equal(url.search, "?facades=41&model=base");
 });
+test("a multi-plane front has a single tour stop framing both walls", async () => {
+  const { tourFrames } = await import("./app/villeray/trial.ts");
+  const { gunzipSync } = await import("node:zlib");
+  const district = JSON.parse(
+    gunzipSync(readFileSync("public/district/district.bin")),
+  );
+  const segments = district.buildings
+    .flatMap((r) => r.faces)
+    .filter((f) => f.address === "7359–7363 avenue De Chateaubriand")
+    .map((f, i) => ({ ...f, name: f.address, height: 7 + i }));
+  assert.equal(segments.length, 2);
+  const frames = tourFrames(segments.toReversed());
+  assert.equal(frames.size, 1);
+  const frame = frames.get(segments[0].name);
+  assert.equal(frame.height, 8);
+  assert.deepEqual(frame.a, segments[0].a);
+  assert.deepEqual(frame.b, segments[1].b);
+});

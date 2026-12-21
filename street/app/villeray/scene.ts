@@ -1,3 +1,4 @@
+import { tourFrames } from "./trial";
 import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { skyDome } from "./daylight";
@@ -14,6 +15,7 @@ import {
   signTarget,
   attachFronts,
   shopPlaces,
+  visibleStores,
   frontKey,
   type Store,
 } from "./shops";
@@ -138,7 +140,8 @@ export async function start(
   signal.throwIfAborted();
   const drawings = bindDrawings(data.buildings, faces, capturedRoofs);
   const fitted = [...new Set(drawings.values())];
-  const byName = new Map(fitted.map((d) => [d.name, d]));
+  const byName = tourFrames(faces.filter((d) => fitted.includes(d)));
+  const activeShops = visibleStores(shops, fitted);
   const rows = [...shops, ...places(data, drawings)];
   let fronts: T.Group | undefined,
     retail = true;
@@ -189,6 +192,7 @@ export async function start(
     fitted,
     (x, z) => pavementHeight(data.heights, x, z) + sidewalkRise,
     fitted.length ? brickFacing() : undefined,
+    data,
   );
   function showMunicipal(on: boolean) {
     municipalOn = on;
@@ -410,7 +414,7 @@ export async function start(
         municipalOn ? drawings : undefined,
       );
       if (retail) {
-        fronts = storefronts(data, shops, t.x, t.z);
+        fronts = storefronts(data, municipalOn ? activeShops : shops, t.x, t.z);
         world.add(fronts);
       }
       close.castShadow = true;
@@ -944,7 +948,7 @@ export async function start(
   return {
     setSeason,
     rows,
-    drawings: faces.filter((d) => byName.has(d.name)).map((d) => d.name),
+    drawings: [...byName.keys()],
     go,
     walk,
     overview,

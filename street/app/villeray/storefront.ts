@@ -42,7 +42,21 @@ function panel(s: Shop, width: number, h: number) {
     ctx.fillStyle = color;
     ctx.fillText(line, 512, mid, 939);
   };
-  if (s.style === "plaque") {
+  if (s.plaque) {
+    ctx.fillStyle = "#ece9da";
+    ctx.fillRect(0, 0, 1024, H);
+    const [kind, ...title] = s.name.toLocaleUpperCase("fr-CA").split(" ");
+    text(kind, H * 0.24, H * 0.32, "bold SIZE Arial", "#31595d");
+    text(
+      title.join(" ").split("").join(" "),
+      H * 0.55,
+      H * 0.27,
+      "bold SIZE Arial",
+      "#31595d",
+    );
+    ctx.fillStyle = "#974137";
+    ctx.fillRect(80, H * 0.75, 864, H * 0.1);
+  } else if (s.style === "plaque") {
     ctx.fillStyle = "#b92432";
     ctx.fillRect(0, 0, 1024, H);
     ctx.fillStyle = "#213765";
@@ -249,6 +263,20 @@ export function storefronts(
       depth: number,
       color: string,
     ) => shape(box, paint(color), u, v, d, width, size, depth);
+    if (s.plaque) {
+      const [u, v, width, size] = s.plaque;
+      block(u, v + 0.1, 0.32, width + 0.05, size + 0.05, 0.18, "#443f3b");
+      shape(
+        plane,
+        new T.MeshLambertMaterial({ map: panel(s, width, size) }),
+        u,
+        v + 0.1,
+        0.415,
+        width,
+        size,
+      );
+      continue;
+    }
     const k = seed(s.name);
     const style = k % 4;
     const interior = display(s.kind);

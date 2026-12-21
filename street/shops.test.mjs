@@ -56,3 +56,35 @@ test("restaurants, offices and shops use separate displays", async () => {
   assert.equal(display("A"), "shelves");
   assert.equal(display("H"), "clear");
 });
+
+test("an inferred storefront cannot cover a reconstructed entrance", async () => {
+  const { visibleStores } = await import("./app/villeray/shops.ts");
+  const asset = (key) =>
+    JSON.parse(gunzipSync(readFileSync("public/district/" + key + ".bin")));
+  const shops = shopPlaces(asset("shops"), asset("district").buildings);
+  const fitted = asset("facades");
+  const visible = visibleStores(shops, fitted);
+  const replaced = shops.filter((s) => !visible.includes(s));
+  assert.ok(
+    replaced.some((r) => r.shop.address === "7318 avenue De Chateaubriand"),
+  );
+  assert.ok(replaced.every((r) => r.shop.style === "inferred"));
+  assert.deepEqual(visibleStores(shops, []), shops);
+});
+test("a sign above an observed shop door stays clear of the apartment canopy", async () => {
+  const { visibleStores } = await import("./app/villeray/shops.ts");
+  const asset = (key) =>
+    JSON.parse(gunzipSync(readFileSync("public/district/" + key + ".bin")));
+  const shops = shopPlaces(asset("shops"), asset("district").buildings);
+  const store = visibleStores(shops, asset("facades")).find(
+    (p) => p.shop.address === "7318 avenue De Chateaubriand",
+  );
+  assert.ok(store?.shop.plaque);
+  const [u, y, width, h] = store.shop.plaque;
+  assert.ok(u - width / 2 > 1 && y - h / 2 > 2.7);
+  assert.equal(store.shop.name, "Dépanneur Thilani");
+  assert.equal(
+    shops.find((p) => p.shop.key === store.shop.key).shop.plaque,
+    undefined,
+  );
+});

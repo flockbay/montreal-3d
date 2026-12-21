@@ -1,0 +1,168 @@
+"""Combine municipal drawings with the district, retaining the tour order."""
+
+from collections import defaultdict
+import gzip
+import json
+import math
+import re
+from pathlib import Path
+
+import shapely as sh
+
+from neighbourhood.avenue_access import clear_entrances
+
+PUBLIC = Path(__file__).resolve().parents[1] / "street/public"
+WORK = PUBLIC.parents[1] / "runs/chateau"
+AVENUE = "avenue De Chateaubriand"
+CREDIT = AVENUE + " · reconstructed façades"
+
+
+def upper_floor(face, roof):
+    """Approximate the front portion of a shared roof from the wall span."""
+    a, b = face["a"], face["b"]
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    scale = 10 / math.hypot(dx, dz)
+    strip = sh.Polygon(
+        [
+            a,
+            b,
+            [b[0] - dz * scale, b[1] + dx * scale],
+            [a[0] - dz * scale, a[1] + dx * scale],
+        ]
+    )
+    footprint = sh.Polygon(roof["rings"][0], roof["rings"][1:])
+    wall = sh.LineString([a, b])
+    parts = [
+        p
+        for p in sh.get_parts(strip.intersection(footprint))
+        if p.area > 1 and p.distance(wall) < 0.02
+    ]
+    if not parts:
+        return []
+    floor = max(parts, key=lambda p: p.area)
+    return rings(floor)
+
+
+def rings(poly):
+    return [list(r.coords)[:-1] for r in [poly.exterior, *poly.interiors]]
+
+
+def partition(rows, roof):
+    """Divide a shared shell into front sections and the remaining municipal roof."""
+    remaining = sh.Polygon(roof["rings"][0], roof["rings"][1:])
+    for d in rows:
+        upper = upper_floor(d, roof)
+        if not upper:
+            raise ValueError(f"Wall misses building {d['a']}")
+        section = sh.Polygon(upper[0], upper[1:])
+        parts = sh.get_parts(section.intersection(remaining))
+        portion = max(parts, key=lambda part: part.area)
+        if portion.area < 1:
+            raise ValueError("No space on roof for frontage")
+        d["upper"] = rings(portion)
+        remaining = remaining.difference(portion)
+    rows[0]["remaining"] = [rings(p) for p in sh.get_parts(remaining) if p.area > 1e-6]
+
+
+def merge(previous, additions):
+    return [d for d in previous if not d["name"].endswith(AVENUE)] + additions
+
+
+def attribution(text, ids):
+    if not ids or not all(re.fullmatch("[0-9]+", i) for i in ids):
+        raise ValueError("Expected municipal panorama identifiers")
+    return (
+        text.split(CREDIT)[0].rstrip() + "\n\n" + CREDIT + "\n"
+        "Ville de Montréal (VdM) on Mapillary, CC BY-SA 4.0. We used panoramas "
+        "to estimate walls, openings and entrances. These façade adaptations "
+        "are available under the same licence.\n"
+        "https://creativecommons.org/licenses/by-sa/4.0/\n"
+        + "".join(
+            f"https://www.mapillary.com/app/?pKey={i}&focus=photo\n"
+            for i in sorted(set(ids))
+        )
+    )
+
+
+def driveways(plan, width):
+    # The yard axis points from a to b, opposite the drawing's horizontal axis.
+    l, _, r, _ = plan["wall"]
+    scale = width / (r - l)
+    return [
+        [(l + r - x1 - x2) * 0.5 * scale, (x2 - x1) * scale]
+        for kind, x1, _, x2, _ in plan["openings"]
+        if kind == "garage"
+    ]
+
+
+def paving(record, has_path):
+    plan, width = record["plan"], record["width"]
+    aprons = driveways(plan, width)
+    if not has_path and len(record["spans"]) == 1:
+        l, _, r, _ = plan["wall"]
+        for door in record.get("thresholds", []):
+            u = ((l + r) / 2 - door["x"]) * width / (r - l)
+            aprons.append([u, 1.05])
+    return aprons
+
+
+def release():
+    district = PUBLIC / "district"
+    data = json.loads(gzip.decompress((district / "district.bin").read_bytes()))
+    roofs = {r["id"]: r for r in data["buildings"]}
+    target = district / "facades.bin"
+    credits = PUBLIC / "district-sources.txt"
+    report = json.loads((WORK / "provenance.json").read_text())
+    sources = report["sources"]
+    text = attribution(credits.read_text(), sources)
+    drawings = json.loads((WORK / "avenue.json").read_text())
+    expected = {
+        (r["id"], f["address"], tuple(f["a"]), tuple(f["b"]))
+        for r in roofs.values()
+        for f in r["faces"]
+        if f["address"].endswith(AVENUE) and f["address"][:2] in {"73", "74"}
+    }
+    spans = {(d["roof"], d["name"], tuple(d["a"]), tuple(d["b"])) for d in drawings}
+    if not expected or spans != expected or len(drawings) != len(expected):
+        raise ValueError(f"Unmatched or duplicate frontages: {spans ^ expected}")
+    signs = json.loads(Path(__file__).with_name("avenue_signs.json").read_text())
+    groups = defaultdict(list)
+    for d in drawings:
+        groups[d["roof"]].append(d)
+        record = report["records"][d["name"][:4]]
+        if sign := signs.get(d["name"]):
+            if sign["source"] not in record["sources"]:
+                raise ValueError("Sign lacks a municipal reference")
+            left, _, right, floor = record["plan"]["wall"]
+            x, y, end, bottom = sign["bounds"]
+            scale = record["width"] / (right - left)
+            d["plaque"] = [
+                (x + end - left - right) * scale / 2,
+                (floor - (y + bottom) / 2) / 100,
+                (end - x) * scale,
+                (bottom - y) / 100,
+            ]
+        aprons = paving(record, "path" in d)
+        if aprons:
+            d["paving"] = aprons
+    for roof_id, rows in groups.items():
+        if not roofs[roof_id].get("pitch"):
+            partition(rows, roofs[roof_id])
+    overlaps = clear_entrances(drawings, data)
+    (WORK / "overlaps.json").write_text(json.dumps(overlaps, indent=2))
+    combined = merge(json.loads(gzip.decompress(target.read_bytes())), drawings)
+    payload = json.dumps(combined, allow_nan=False, separators=(",", ":")).encode()
+    target.write_bytes(gzip.compress(payload, mtime=0))
+    credits.write_text(text)
+    print(
+        len(drawings),
+        "spans,",
+        len({d["name"] for d in drawings}),
+        "stops,",
+        len(combined),
+        "drawings in district",
+    )
+
+
+if __name__ == "__main__":
+    release()

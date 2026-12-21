@@ -3,9 +3,13 @@ const { chromium } = require("playwright");
 const { gunzipSync } = require("node:zlib");
 const { readFileSync } = require("node:fs");
 const assert = require("node:assert/strict");
-const drawings = JSON.parse(
-  gunzipSync(readFileSync("public/district/facades.bin")),
-);
+const drawings = [
+  ...new Map(
+    JSON.parse(gunzipSync(readFileSync("public/district/facades.bin"))).map(
+      (d) => [d.name, d],
+    ),
+  ).values(),
+];
 const base = process.argv[2];
 async function tour(browser, width, height) {
   const page = await browser.newPage({

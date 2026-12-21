@@ -13,7 +13,8 @@ export type Drawing = {
   rampRails?: [number, number];
   upper?: Point[][];
   remaining?: Point[][][];
-  driveways?: Point[];
+  paving?: Point[];
+  plaque?: [number, number, number, number];
   brick: string;
   iron: string;
   wall: [number, number, number, number][];

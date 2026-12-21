@@ -44,3 +44,24 @@ export function evidenceLabel(
   if (!observed) return "Colour only";
   return inferred ? "Mixed layout" : "Photo layout";
 }
+
+type Frame = Pick<import("./facades").Drawing, "a" | "b" | "height">;
+
+// One address can span several parallel wall planes with different setbacks.
+export function tourFrames(drawings: (Frame & { name: string })[]) {
+  const frames = new Map<string, Frame>();
+  for (const { name, a, b, height } of drawings) {
+    const frame = frames.get(name);
+    if (!frame) {
+      frames.set(name, { a, b, height });
+      continue;
+    }
+    const dx = frame.b[0] - frame.a[0],
+      dz = frame.b[1] - frame.a[1];
+    const along = ([x, z]: number[]) => x * dx + z * dz;
+    if (along(a) < along(frame.a)) frame.a = a;
+    if (along(b) > along(frame.b)) frame.b = b;
+    frame.height = Math.max(height, frame.height);
+  }
+  return frames;
+}
