@@ -194,19 +194,23 @@ def eligible(plan):
 
 
 def attach(plan, fit):
-    import copy
-
-    from neighbourhood.kit_balcony import DOORS
-
     if not fit:
         return plan
     if not eligible(plan):
         raise ValueError("Unconfirmed landing")
+    return connect(plan, fit, 1)
+
+
+def connect(plan, fit, landing):
+    import copy
+
+    from neighbourhood.kit_balcony import DOORS
+
     result = copy.deepcopy(plan)
     spec = fit["flight"]
     side = fit["side"]
     _, span, route = spec
-    deck = result["decks"][1]
+    deck = result["decks"][landing]
     l, r, h, z, _ = deck
     grade = route[-1][1]
     if route[0][1] != h or grade <= max(o[4] for o in plan["openings"]):
