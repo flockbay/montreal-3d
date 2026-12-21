@@ -39,3 +39,13 @@ test("the study labels what the image actually supports", async () => {
   assert.equal(evidenceLabel(true, true, 2), "Mixed layout");
   assert.equal(evidenceLabel(true, true, 0), "Photo layout");
 });
+test("the district drawing tour keeps its address when switching models", () => {
+  const params = new URLSearchParams("facades=39");
+  assert.equal(trialIndex(params, 46), 38);
+  const url = trialLink(
+    "https://example.com/villeray.html?facades=39",
+    40,
+    false,
+  );
+  assert.equal(url.search, "?facades=41&model=base");
+});

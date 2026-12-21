@@ -41,7 +41,15 @@ import {
   type Point,
   type Roof,
 } from "./geo";
-import { terrain, buildings, gardens, details, paint } from "./model";
+import { bindDrawings, facadeMeshes, type Drawing } from "./facades";
+import {
+  terrain,
+  buildings,
+  gardens,
+  details,
+  paint,
+  brickFacing,
+} from "./model";
 import {
   mainFace,
   observations,
@@ -57,11 +65,14 @@ export async function start(
   records: Observation[] = [],
   municipalOn = true,
 ) {
-  const [file, texture, streetFile, shopFile] = await Promise.all([
+  const [file, texture, streetFile, shopFile, drawingFile] = await Promise.all([
     fetch("/district/district.bin", { signal }),
     new T.TextureLoader().loadAsync("/district/ground.webp"),
     fetch("/district/streets.bin", { signal }),
     fetch("/district/shops.bin", { signal }),
+    records.length
+      ? undefined
+      : fetch("/district/facades.bin", { signal }).catch(() => undefined),
   ]);
   if (!file.ok) throw Error("Missing map");
   const data: District = JSON.parse(
@@ -86,7 +97,23 @@ export async function start(
   const edges = new Set(shops.map((r) => r.shop.edge));
   for (const r of shops)
     if (r.shop.style === "raised") edges.add(frontKey(r.shop.faceB, r.shop.b));
-  const rows = [...shops, ...places(data)];
+  let faces: Drawing[] = [];
+  if (drawingFile?.ok) {
+    try {
+      faces = JSON.parse(
+        new TextDecoder().decode(
+          gunzipSync(new Uint8Array(await drawingFile.arrayBuffer())),
+        ),
+      );
+    } catch {
+      console.warn("Façade detail unavailable");
+    }
+  }
+  signal.throwIfAborted();
+  const drawings = bindDrawings(data.buildings, faces, capturedRoofs);
+  const fitted = [...new Set(drawings.values())];
+  const byName = new Map(fitted.map((d) => [d.name, d]));
+  const rows = [...shops, ...places(data, drawings)];
   let fronts: T.Group | undefined,
     retail = true;
   const world = new T.Scene(),
@@ -117,8 +144,13 @@ export async function start(
   const ambient = new T.HemisphereLight("#fcffff", "#ffe4d1", 1.46);
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, capturedRoofs, records),
-    blocks = buildings(data, texture, capturedRoofs, elevations),
-    trees = gardens(data, captures, elevations);
+    blocks = buildings(data, texture, capturedRoofs, elevations, drawings),
+    trees = gardens(data, captures, elevations, drawings);
+  const architecture = facadeMeshes(
+    fitted,
+    (x, z) => height(data.heights, x, z),
+    fitted.length ? brickFacing() : undefined,
+  );
   function showMunicipal(on: boolean) {
     municipalOn = on;
     for (const m of blocks.children)
@@ -127,7 +159,15 @@ export async function start(
   }
   showMunicipal(municipalOn);
   const paths = pavement(data, surface.material, streets);
-  world.add(surface.group, blocks, trees, sun, ambient, sun.target);
+  world.add(
+    surface.group,
+    blocks,
+    architecture,
+    trees,
+    sun,
+    ambient,
+    sun.target,
+  );
   world.traverse((o) => {
     if (o instanceof T.Mesh) {
       o.castShadow = o.parent !== surface.group;
@@ -279,6 +319,7 @@ export async function start(
         retail ? edges : new Set(),
         survey.hidden,
         municipalOn ? elevations : undefined,
+        municipalOn ? drawings : undefined,
       );
       if (retail) {
         fronts = storefronts(data, shops, t.x, t.z);
@@ -294,6 +335,7 @@ export async function start(
       sun.position.copy(t).add(lightDirection);
       render.shadowMap.needsUpdate = true;
     }
+    architecture.visible = municipalOn && r < 500;
     if (close) close.visible = r < 165;
     if (fronts) fronts.visible = r < 165;
     if (poles) poles.visible = showSigns && r < 165;
@@ -419,6 +461,13 @@ export async function start(
       orbitAt(px, pz, 65, yaw, 1);
       return;
     }
+    if (
+      place?.roof &&
+      !place.shop &&
+      byName.has(place.name) &&
+      inspectFront(place)
+    )
+      return;
     if (place?.roof && !place.shop && !confidence) {
       const capture = surveyRow(place.roof.id);
       if (capture) {
@@ -501,11 +550,14 @@ export async function start(
   function inspectFront(row: Place) {
     const roof = row.roof;
     if (!roof) return false;
-    const f = mainFace(roof, row.name) ?? row.face;
-    if (!f) return false;
+    const face = mainFace(roof, row.name) ?? row.face;
+    if (!face) return false;
+    const fit = byName.get(row.name);
+    const f = fit ? { ...face, a: fit.a, b: fit.b } : face;
+    const h = fit?.height ?? roof.h;
     const eye = streetEye(
       f,
-      roof.h,
+      h,
       camera.aspect,
       data.trees,
       streets.poles,
@@ -517,11 +569,11 @@ export async function start(
     orbit.enabled = false;
     keys.clear();
     forward = 0;
-    const base = y(...roof.center),
+    const base = fit ? y(...atStreet(f.a, f.b, 0)) : y(...roof.center),
       level = y(eye.x, eye.z) + 1.7;
     yaw = eye.yaw;
     pitch =
-      (Math.atan2(base + roof.h - level, eye.range) +
+      (Math.atan2(base + h - level, eye.range) +
         Math.atan2(base - level, eye.range)) /
       2;
     camera.position.set(eye.x, level, eye.z);
@@ -748,6 +800,7 @@ export async function start(
   draw(performance.now());
   return {
     rows,
+    drawings: faces.filter((d) => byName.has(d.name)).map((d) => d.name),
     go,
     walk,
     overview,

@@ -13,11 +13,12 @@ class PublicFacades(unittest.TestCase):
         self.assertEqual(len(self.rows), 46)
         self.assertEqual(len({f["name"] for f in self.rows}), 46)
         self.assertEqual(sum(bool(f["flight"]) for f in self.rows), 24)
+        self.assertEqual(sum("path" in f for f in self.rows), 18)
         self.assertEqual(sum(bool(f.get("projection")) for f in self.rows), 2)
         self.assertGreater(len(self.sources), 10)
         for f in self.rows:
             self.assertEqual(
-                set(f) - {"projection"},
+                set(f) - {"projection", "path"},
                 {
                     "name",
                     "roof",

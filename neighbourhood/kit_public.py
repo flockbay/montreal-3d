@@ -28,6 +28,7 @@ def geometry(row, d):
 
     # The map supplies the yard and terrain. Retain the sill and entry route.
     boxes = []
+    approach = {}
     for i, (u, y, z, w, h, depth, color) in enumerate(m["boxes"]):
         if i == 2 and depth == 4.5:
             continue
@@ -40,6 +41,12 @@ def geometry(row, d):
 
             front, back = recess(z + depth / 2), recess(z - depth / 2)
             z, depth = (front + back) / 2, front - back
+        if (
+            h == 0.03
+            and math.isclose(z + depth / 2, 4.8)
+            and math.isclose(y, grade - 0.01)
+        ):
+            approach["path"] = len(boxes)
         boxes.append([*point((x, y, z)), w * scale, h, depth, color])
     return {
         "name": d["name"],
@@ -54,6 +61,7 @@ def geometry(row, d):
         "flight": [[point(a), point(b)] for a, b in m["flight"] or []],
         "rods": [[point(a), point(b), size, color] for a, b, size, color in m["rods"]],
         "boxes": boxes,
+        **approach,
     }
 
 

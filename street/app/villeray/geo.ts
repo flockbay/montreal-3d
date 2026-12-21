@@ -190,7 +190,10 @@ export function facades(b: Roof): Face[] {
         ],
   );
 }
-export function places(data: District): Place[] {
+export function places(
+  data: District,
+  drawings?: ReadonlyMap<Face, unknown>,
+): Place[] {
   const rows: Place[] = data.parks
     .slice()
     .sort((a, b) => b[3] - a[3])
@@ -211,7 +214,11 @@ export function places(data: District): Place[] {
       const [x, z] = roof.sites?.[i] ?? roof.center;
       const face = faces
         .filter((f) => f.address === name)
-        .sort((f, g) => distance(f, x, z) - distance(g, x, z))[0];
+        .sort(
+          (f, g) =>
+            Number(!!drawings?.has(g)) - Number(!!drawings?.has(f)) ||
+            distance(f, x, z) - distance(g, x, z),
+        )[0];
       rows.push({ name, x, z, roof, face });
     });
   }

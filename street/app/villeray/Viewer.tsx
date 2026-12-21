@@ -97,7 +97,7 @@ export default function Viewer() {
     marker = useRef<HTMLDivElement>(null);
   const compass = useRef<SVGSVGElement>(null);
   const [tour, setTour] = useState<{
-    trial: Trial;
+    trial?: Trial;
     places: Place[];
     index: number;
     city: boolean;
@@ -146,17 +146,20 @@ export default function Viewer() {
           trial?.observations,
           city,
         );
-        if (trial && !controller.signal.aborted) {
-          const places = trialStops(api.rows, trial.examples);
-          const index = trialIndex(params, places.length);
-          if (!places.length || !api.inspect(places[index]))
-            throw Error("No comparison stop");
-          setTour({ trial, places, index, city });
-          reviewing(true);
-        }
         if (!controller.signal.aborted) {
+          const places = trialStops(api.rows, trial?.examples ?? api.drawings);
+          const index = trialIndex(params, places.length);
+          const visiting = !!trial || params.has("facades");
+          if (places.length) {
+            setTour({ trial, places, index, city });
+            if (visiting) {
+              if (!api.inspect(places[index]))
+                throw Error("No comparison stop");
+              reviewing(true);
+            }
+          }
           set(api);
-          walk(!!trial || api.startedWalking);
+          walk((visiting && !!places.length) || api.startedWalking);
           ride(api.bikeView);
         }
       })
@@ -173,10 +176,11 @@ export default function Viewer() {
     pick(null);
     write("");
   };
-  const compare = (city: boolean, step?: number) => {
+  const compare = (city: boolean, step?: number, start?: number) => {
     if (!scene || !tour) return;
     const index =
-      (tour.index + (step ?? 0) + tour.places.length) % tour.places.length;
+      ((start ?? tour.index) + (step ?? 0) + tour.places.length) %
+      tour.places.length;
     if (confidence) {
       scene.confidence(false);
       paint(false);
@@ -193,14 +197,20 @@ export default function Viewer() {
     history.replaceState(
       history.state,
       "",
-      trialLink(location.href, index, city),
+      trialLink(
+        tour.trial
+          ? location.href
+          : location.origin + location.pathname + "?facades=1",
+        index,
+        city,
+      ),
     );
   };
   const current = tour?.places[tour.index];
-  const observed = tour?.trial.observations.find(
+  const observed = tour?.trial?.observations.find(
     (row) => row.address === current?.name,
   )?.openings.length;
-  const imageId = current && tour?.trial.sources[current.name];
+  const imageId = current && tour?.trial?.sources[current.name];
   const jump = (p: Place) => {
     reviewing(false);
     if (p.shop && !retail) {
@@ -293,11 +303,13 @@ export default function Viewer() {
           >
             <small>
               {tour.index + 1} / {tour.places.length} ·{" "}
-              {evidenceLabel(
-                tour.city,
-                !!observed,
-                scene?.inferred(current) ?? 0,
-              )}
+              {!tour.trial && tour.city
+                ? "City 360° · Draft"
+                : evidenceLabel(
+                    tour.city,
+                    !!observed,
+                    scene?.inferred(current) ?? 0,
+                  )}
             </small>
             <b aria-live="polite">{current.name}</b>
           </button>
@@ -371,6 +383,11 @@ export default function Viewer() {
                   if (e.key === "Enter" && results[0]) jump(results[0]);
                 }}
               />
+              {!query && tour && !tour.trial && (
+                <button className={s.nearest} onClick={() => compare(true, 0)}>
+                  Explore {tour.places.length} façades <Icon id="arrow" />
+                </button>
+              )}
               <small>{query ? "Matches" : "Places to explore"}</small>
               {results.map((p, i) => (
                 <div key={i}>
@@ -398,7 +415,10 @@ export default function Viewer() {
                     className={s.nearest}
                     onClick={() => compare(tour.city, 0)}
                   >
-                    Resume façade study <Icon id="arrow" />
+                    {tour.trial
+                      ? "Resume façade study"
+                      : "Explore " + tour.places.length + " façades"}{" "}
+                    <Icon id="arrow" />
                   </button>
                   <label>
                     <input
@@ -526,7 +546,7 @@ export default function Viewer() {
           ) : (
             <>
               <h2>About this model</h2>
-              {tour && (
+              {tour?.trial && (
                 <p>
                   The four-street study estimates openings and wall colours from
                   Ville de Montréal panoramas on Mapillary. Switch models to
@@ -540,6 +560,12 @@ export default function Viewer() {
                 Our Villeray pilot covers 5.67 km², with 4,128 roof outlines and
                 15,011 trees. Terrain, roof colours and heights come from public
                 maps, aerial photographs and laser surveys.
+              </p>
+              <p>
+                On Saint-Denis and Henri-Julien, we used city panoramas to draw
+                façades. Tap Search to tour the drafts. Some entrances and
+                stairs are missing or misplaced. Tap the address to recenter the
+                view.
               </p>
               <p>
                 Roofs can span several homes. Outside captured streets, windows,
@@ -766,8 +792,24 @@ export default function Viewer() {
             {face?.projected ? "Estimated parcel match. " : ""}
             {scene?.captured(roof.id)
               ? "Frontage detail available up close. Some features are estimates."
-              : "Façade details are inferred."}
+              : scene?.drawings.includes(selection.name)
+                ? "Draft from city panoramas. Some entrances and stairs may be missing."
+                : "Façade details are inferred."}
           </p>
+          {tour && !tour.trial && scene?.drawings.includes(selection.name) && (
+            <button
+              className={s.nearest}
+              onClick={() =>
+                compare(
+                  true,
+                  0,
+                  tour.places.findIndex((p) => p.name === selection.name),
+                )
+              }
+            >
+              Compare façade <Icon id="arrow" />
+            </button>
+          )}
           <div className={s.actions}>
             <button
               onClick={() => {
@@ -852,7 +894,14 @@ export default function Viewer() {
             )}
             <button
               aria-label="Exit façade study"
-              onClick={() => reviewing(false)}
+              onClick={() => {
+                reviewing(false);
+                if (!tour.trial) {
+                  scene?.municipal(true);
+                  setTour({ ...tour, city: true });
+                  history.replaceState(history.state, "", location.pathname);
+                }
+              }}
             >
               <Icon id="close" />
             </button>

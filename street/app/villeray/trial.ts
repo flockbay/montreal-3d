@@ -13,12 +13,15 @@ export function trialStops(rows: Place[], addresses: string[]) {
   return addresses.flatMap((name) => byName.get(name) ?? []);
 }
 export function trialIndex(params: URLSearchParams, count: number) {
-  const index = Number(params.get("trial")) - 1;
+  const index = Number(params.get("trial") ?? params.get("facades")) - 1;
   return Number.isInteger(index) && index >= 0 && index < count ? index : 0;
 }
 export function trialLink(href: string, index: number, city: boolean) {
   const url = new URL(href);
-  url.searchParams.set("trial", String(index + 1));
+  url.searchParams.set(
+    url.searchParams.has("facades") ? "facades" : "trial",
+    String(index + 1),
+  );
   if (city) url.searchParams.delete("model");
   else url.searchParams.set("model", "base");
   return url;

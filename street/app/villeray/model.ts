@@ -1,3 +1,4 @@
+import { wallRing, type Drawings } from "./facades";
 import { furnish } from "./elevation";
 import { nearWalls, storeys, type Elevations } from "./observations";
 import { leafRadius, treeRow, type Capture } from "./frontage";
@@ -203,6 +204,23 @@ function masonry() {
   });
 }
 
+export function brickFacing() {
+  const material = masonry();
+  material.vertexColors = false;
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <uv_vertex>",
+      `
+      #include <uv_vertex>
+      vec3 wallPoint=(instanceMatrix*vec4(position,1.)).xyz;
+      vec3 along=normalize(instanceMatrix[0].xyz);
+      vMapUv=vec2(dot(wallPoint,along)/5.04,wallPoint.y/4.8);
+    `,
+    );
+  };
+  return material;
+}
+
 function glazing() {
   const material = new T.MeshLambertMaterial({
     vertexColors: true,
@@ -246,6 +264,7 @@ export function buildings(
   aerial: T.Texture,
   captured: Set<number>,
   elevations?: Elevations,
+  drawings: Drawings = new Map(),
 ) {
   const chunks = new Map<string, Batch[]>();
   const windows = tile();
@@ -308,12 +327,15 @@ export function buildings(
       chunks.set(key, [new Batch(), new Batch(), new Batch()]);
     const [roofs, shell, street] = chunks.get(key)!;
     const y = height(data.heights, x, z);
-    top(roofs, b, i, y);
+    const ring = wallRing(b, drawings);
+    const outline =
+      ring === b.rings[0] ? b : { ...b, rings: [ring, ...b.rings.slice(1)] };
+    top(roofs, outline, i, y);
     const color = new T.Color(
       b.use === "residential" ? brick[i % brick.length] : "#bfad98",
     );
     const faces = facades(b);
-    for (const ring of b.rings) {
+    for (const ring of outline.rings) {
       const edge = b.pitch
         ? ring.flatMap((a, j) => split(b, a, ring[(j + 1) % ring.length]))
         : ring;
@@ -362,7 +384,7 @@ export function buildings(
           : brick[(t + (f.year || 0)) % brick.length];
       const elevation = elevations?.get(f);
       let facade = street;
-      if (elevation) {
+      if (elevation || drawings.has(f)) {
         if (!comparison.has(key))
           comparison.set(key, {
             original: new Batch(),
@@ -373,6 +395,9 @@ export function buildings(
           });
         const alt = comparison.get(key)!;
         facade = alt.original;
+      }
+      if (elevation) {
+        const alt = comparison.get(key)!;
         const tint = new T.Color(elevation.color ?? col);
         if (!elevation.openings.some((p) => p.kind !== "balcony")) {
           alt.tinted.wall(
@@ -679,11 +704,16 @@ export function gardens(
   data: District,
   rows: Capture[],
   elevations?: Elevations,
+  drawings?: Drawings,
 ) {
   const tileSize = 96;
-  const nearby = elevations?.size
-    ? nearWalls(elevations.keys(), 15)
-    : undefined;
+  const nearby =
+    elevations?.size || drawings?.size
+      ? nearWalls(
+          [...(elevations?.keys() ?? []), ...(drawings?.keys() ?? [])],
+          15,
+        )
+      : undefined;
   const result = new T.Group(),
     tiles = new Map<string, Instances[]>();
   const surveyed = new Map<string, [Instances, Instances]>();
@@ -783,6 +813,7 @@ export function details(
   occupied: Set<string>,
   hidden: Set<number>,
   elevations?: Elevations,
+  drawings?: Drawings,
 ) {
   const pieces = new Instances();
   for (const b of data.buildings) {
@@ -790,6 +821,7 @@ export function details(
     if (Math.hypot(x - b.center[0], z - b.center[1]) > 320) continue;
     const base = height(data.heights, ...b.center);
     for (const f of facades(b)) {
+      if (drawings?.has(f)) continue;
       const [cx, cz] = atStreet(f.a, f.b, 0);
       if (Math.hypot(x - cx, z - cz) > 100) continue;
       const dx = f.b[0] - f.a[0],
