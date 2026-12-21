@@ -54,3 +54,12 @@ class Comparison(unittest.TestCase):
         self.assertGreater(pilot["overlap"]["beds"]["iou"], 0.85)
         self.assertTrue(rows["7437"]["yard"]["applied"])
         self.assertNotEqual(rows["7437"]["previous"], rows["7437"]["city"])
+
+    def test_joint_plan_and_site_comparison(self):
+        rows = {r["name"][:4]: r for r in comparisons()}
+        self.assertTrue(all("fit" in r["yard"] for r in rows.values()))
+        trial = rows["7469"]["yard"]
+        self.assertTrue(trial["preview"].endswith("/pilot.png"))
+        self.assertEqual(len(trial["fit"]["routes"]), 2)
+        self.assertTrue(rows["7397"]["yard"]["connection"])
+        self.assertNotEqual(rows["7397"]["previous"], rows["7397"]["city"])

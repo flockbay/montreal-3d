@@ -26,6 +26,12 @@ p{font-size:14px;max-width:84ch;margin:6px 0;color:#455f58}
 .track i{position:absolute;height:100%;border-radius:3px;background:#24745b}.track.reference i{background:#927353}
 #yard button{min-height:36px;padding:4px 10px}
 @media(max-width:740px){#yard{display:block}#tracks{margin-top:18px}.track{grid-template-columns:115px 1fr}}
+#fit{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center;background:#efefe5;padding:18px;border-radius:10px;margin-top:18px}
+#plan{width:100%;display:block;border-radius:6px}
+#fit h2{font:500 27px Georgia;margin:0 0 10px}
+#fit strong{display:block;margin:8px 0}
+#connection{color:#1b6952;font-weight:600}
+@media(max-width:740px){#fit{grid-template-columns:1fr;gap:14px;padding:12px}}
 </style>
 <main>
 <header><div><small>Montréal 3D &nbsp; / &nbsp; Private review</small><h1>Avenue De Chateaubriand</h1></div><a id="walk" target="_blank" rel="noreferrer">Open in 3D ↗</a></header>
@@ -36,13 +42,16 @@ p{font-size:14px;max-width:84ch;margin:6px 0;color:#455f58}
 <figure><figcaption><span>Reconstruction</span><button id="plants">Hide greenery</button></figcaption><img alt="Revised façade" id="city"></figure>
 </section>
 <p><a target="_blank" id="sheet">All angles</a> · <button id="back">← Camera</button> <span id="camera"></span> <button id="forward">Camera →</button> <button id="reset">Reference</button></p>
+<div id="fit"><canvas id="plan" width="1000" height="530" aria-label="Plan of the automatic yard proposal"></canvas>
+<div><h2>Automatic yard study</h2><small id="dimensions"></small><strong id="matches"></strong><p id="routeList"></p>
+<p>The wall is at the top. White paths lead to the sidewalk. Rust marks show earlier approaches. Green shows planting, dark lines show fences. The plan includes unverified estimates.</p><p id="connection"></p><p id="pilot"></p></div></div>
 <div id="yard">
 <div><header><strong id="view"></strong><div><button id="left" aria-label="Previous garden photo">←</button> <button id="right" aria-label="Next garden photo">→</button></div></header><img id="strip" alt="View projected at the sidewalk edge"><p id="source"></p></div>
 <div id="tracks"></div>
 </div>
 <div id="pairs"></div>
 <p id="issues"></p>
-<footer><div><b id="vote"></b><p>The AI reviewer compared the first round in random order. These renders include subsequent corrections. The previous version shows the last public release. The base model shows the procedural buildings. The photograph can show a different angle.</p></div><small id="count"></small></footer>
+<footer><div><b id="vote"></b><p>The AI reviewer compared the first round in random order. These renders include subsequent corrections. The automatic yard uses the existing façade as context. Hiding greenery shows the two public releases. The base model shows the procedural buildings. The photograph can show a different angle.</p></div><small id="count"></small></footer>
 <p>Photos from Ville de Montréal via Mapillary, CC BY-SA 4.0. This file reads local images on the mini.</p>
 </main>
 <script>
@@ -51,7 +60,42 @@ const get=id=>document.getElementById(id);
 rows.forEach((r,i)=>get('address').add(new Option(r.name,i)));
 let index=0,angle=0;
 let greenery=true, mode=0;
+function plan(y){
+ const f=y.fit, c=get("plan"), ctx=c.getContext("2d");
+ const w=f.width,d=Math.max(1.25,f.depth);
+ const scale=Math.min(915/w,420/d);
+ ctx.resetTransform();
+ ctx.fillStyle="#e8e8dc";
+ ctx.fillRect(0,0,c.width,c.height);
+ ctx.translate((c.width-w*scale)/2,(c.height-d*scale)/2);
+ ctx.scale(scale,scale);
+ function rect(x,z,width,depth,paint){
+   ctx.fillStyle=paint;ctx.fillRect(x,z,width,depth);
+ }
+ rect(0,0,w,d,"#ced6b6");
+ rect(0,-.18,w,.18,"#8a5840");
+ rect(0,d,w,.19,"#b7b4a7");
+ for(const [a,b,h] of f.beds)rect(a*w,d-Math.min(1.02,d*.44),(b-a)*w,Math.min(.86,d*.36),h>.5?"#4b7753":"#8ea36a");
+ for(const [a,b] of f.bounds)rect(a*w,d-.11,(b-a)*w,.065,"#162e28");
+ for(const r of f.routes){
+   rect(r.left*w,0,r.width,d,"#fffaf1");
+   rect(r.deckStart*w,0,(r.deckEnd-r.deckStart)*w,r.landing,"#b2ac9f");
+   for(let i=0;i<r.risers;i++)rect(r.left*w,r.landing+i*.28,r.width,.048,"#6b6256");
+   rect(r.center*w-.41,-.18,.82,.18,"#171f1d");
+   if(r.gate)rect(r.right*w-.06,d-.96,.06,.96,"#674730");
+ }
+ for(const p of f.previous)rect(p.center*w-p.width/2,d+.04,p.width,.11,"#b55231");
+ const matched=f.routes.filter(r=>r.match);
+ get("matches").textContent=f.split?"Split wall, comparison withheld":!f.routes.length?"No confident independent route":matched.length+" of "+f.routes.length+" proposed routes within 50 cm of a prior approach";
+ get("dimensions").textContent=w.toFixed(1)+" m wide · "+(f.depth?f.depth.toFixed(1)+" m to sidewalk":"Sidewalk depth unavailable");
+ get("routeList").textContent=f.routes.map((r,i)=>"Walk "+(i+1)+" · "+r.width.toFixed(2)+" m wide · "+r.risers+" estimated rise"+(r.risers===1?"":"s")+" · "+(r.match?Math.round(100*r.offset)+" cm from prior centre":"Unmatched")).join("   /   ");
+ get("connection").textContent=y.connection?"Added a "+y.connection.length.toFixed(1)+" m walk from the existing exterior stairs to the sidewalk. "+y.connection.support.length+" views support paving.":"";
+}
+
 function yard(y){
+ plan(y);
+ get("pilot").textContent=y.preview?"Both thresholds line up in four views. The shared level gives an estimate of two rises on each side. The reviewed drawing has two on the left and three on the right.":"";
+
  let i=0;
  const tracks=get("tracks");
  tracks.replaceChildren();
@@ -59,7 +103,7 @@ function yard(y){
  title.textContent=y.applied?"Garden updated in 3D":"Existing garden geometry retained";
  tracks.append(title);
  const note=document.createElement("p");
- note.textContent="Green shows raw detections across the width of the lot. "+(y.overlap?"Brown shows the previous model.":"Placement also checks access, visibility and prior review.");
+ note.textContent="Green bars show raw detections across the width of the lot. "+(y.overlap?"Brown shows the previous model.":"Placement also checks access, visibility and prior review.");
  tracks.append(note);
  function select(){
   const cur=y.images[i];
@@ -89,17 +133,22 @@ function yard(y){
   const link=document.createElement("a");
   link.textContent="View uncorrected garden render ↗";
   link.href=y.automatic;link.target="_blank";tracks.append(link);
-  const text=document.createElement("p");text.textContent="Overlap compares occupied width. The fence prediction crosses the right entrance, so both reviewed paths stay clear in 3D.";tracks.append(text);
+  const text=document.createElement("p");
+  text.textContent="Fitting paths and fences together raises fence overlap to "+Math.round(y.fit.overlap.fences.iou*100)+"%. Overlap measures occupied frontage against the reviewed drawing.";
+  tracks.append(text);
+  const trial=document.createElement("a");trial.href=y.independent;trial.target="_blank";trial.textContent="See the separate height estimates ↗";tracks.append(trial);
  }
  select();
 }
 function render(){
  const r=rows[index];
- get("old").src=r[(greenery?["previous","old","prior"]:["previousBare","oldBare","priorBare"])[mode]];
- get("city").src=greenery?r.city:r.bare;
+ const trial=r.yard.preview && mode===0 && greenery;
+ get("old").src=trial?r.yard.preview:r[(greenery?["previous","old","prior"]:["previousBare","oldBare","priorBare"])[mode]];
+ get("city").src=trial?r.yard.reviewed:greenery?r.city:r.bare;
  get("plants").textContent=greenery?"Hide greenery":"Show greenery";
- get("label").textContent=["Previous version","Base model","Earlier study"][mode];
- get("switch").textContent=["Base model","Earlier study","Previous version"][mode];
+ get("label").textContent=trial?"Automatic yard":["Previous version","Base model","Earlier study"][mode];
+
+ get("switch").textContent=["Base model","Earlier study",r.yard.preview&&greenery?"Automatic yard":"Previous version"][mode];
 }
 get("plants").onclick=()=>{greenery=!greenery;render()};
 get("switch").onclick=()=>{mode=(mode+1)%3;render()};

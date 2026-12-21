@@ -11,9 +11,11 @@ def comparisons():
     frozen = read(WORK / "review/comparison.json")
     from neighbourhood.avenue_gardens import CACHE, benchmark
 
-    last = WORK / "landmarks/complete"
+    last = CACHE / "complete"
     last_keys = read(last / "answer.json")
-    gallery = CACHE / "complete"
+    gallery = WORK / "yards/complete"
+    fits = read(WORK / "yards/comparison.json")
+    connections = read(WORK / "yards/connections.json")
     detection = read(CACHE / "detections.json")
     sites = read(CACHE / "sites.json")
     applied = read(CACHE / "placed.json")
@@ -67,6 +69,8 @@ def comparisons():
         raw = detection[k]
         by_resolution = sorted(raw["views"], key=lambda i: -site["views"][i]["ppm"])
         yard = dict(
+            fit=fits[k],
+            connection=connections.get(k),
             applied=applied[k]["applied"],
             gate=applied[k]["gate"],
             images=[
@@ -78,6 +82,9 @@ def comparisons():
             **{field: raw[field] for field in ("beds", "ground", "fences", "gates")},
         )
         if k == "7469":
+            yard["preview"] = uri(WORK / "yards/pilot.png")
+            yard["independent"] = uri(WORK / "yards/separate.png")
+            yard["reviewed"] = uri(CACHE / "published.png")
             yard["automatic"] = uri(CACHE / "automatic.png")
             yard["overlap"] = benchmark(k, raw, CACHE / "before.bin")
         result.append(
