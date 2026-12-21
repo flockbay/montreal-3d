@@ -43,3 +43,14 @@ class Comparison(unittest.TestCase):
         )
         self.assertTrue(all(e["supported"] for e in rows["7358"]["pairs"]))
         self.assertGreater(rows["7358"]["recess"], 0.2)
+
+    def test_garden_comparison_separates_raw_runs_and_release(self):
+        rows = {r["name"][:4]: r for r in comparisons()}
+        pilot = rows["7469"]["yard"]
+        self.assertEqual(len(pilot["images"]), 29)
+        self.assertEqual(len(pilot["beds"]), 2)
+        self.assertTrue(pilot["automatic"].endswith("/automatic.png"))
+        self.assertFalse(pilot["applied"])
+        self.assertGreater(pilot["overlap"]["beds"]["iou"], 0.85)
+        self.assertTrue(rows["7437"]["yard"]["applied"])
+        self.assertNotEqual(rows["7437"]["previous"], rows["7437"]["city"])

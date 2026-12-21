@@ -9,7 +9,14 @@ def comparisons():
     first = read(WORK / "answer.json")
     decisions = read(WORK / "review/decisions.json")
     frozen = read(WORK / "review/comparison.json")
-    gallery = WORK / "landmarks/complete"
+    from neighbourhood.avenue_gardens import CACHE, benchmark
+
+    last = WORK / "landmarks/complete"
+    last_keys = read(last / "answer.json")
+    gallery = CACHE / "complete"
+    detection = read(CACHE / "detections.json")
+    sites = read(CACHE / "sites.json")
+    applied = read(CACHE / "placed.json")
     prior = WORK / "landmarks/baseline"
     previous = read(prior / "answer.json")
     final = read(gallery / "answer.json")
@@ -56,9 +63,31 @@ def comparisons():
             # A separate working angle can reveal a sign after the blind review.
             detail = photos[k]["reference"].with_name(f"{k}-1.jpg")
             images.append(uri(detail))
+        site = sites[k]
+        raw = detection[k]
+        by_resolution = sorted(raw["views"], key=lambda i: -site["views"][i]["ppm"])
+        yard = dict(
+            applied=applied[k]["applied"],
+            gate=applied[k]["gate"],
+            images=[
+                dict(
+                    src=uri(CACHE / f"{k}-{i}.jpg"), camera=i, check=i == site["check"]
+                )
+                for i in by_resolution
+            ],
+            **{field: raw[field] for field in ("beds", "ground", "fences", "gates")},
+        )
+        if k == "7469":
+            yard["automatic"] = uri(CACHE / "automatic.png")
+            yard["overlap"] = benchmark(k, raw, CACHE / "before.bin")
         result.append(
             dict(
                 name=row["name"],
+                yard=yard,
+                previous=uri(
+                    last / "compare" / f"{k}-{last_keys[k]['city']}-garden.png"
+                ),
+                previousBare=uri(last / "compare" / f"{k}-{last_keys[k]['city']}.png"),
                 stop=row["stop"],
                 recess=scan["adjustments"].get(k, {}).get("recess"),
                 pairs=[
