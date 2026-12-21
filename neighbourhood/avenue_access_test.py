@@ -20,8 +20,10 @@ class EntranceTest(unittest.TestCase):
         baseline = {row["name"] for row in rows if list(access.fence_runs(row))}
         self.assertEqual(len(baseline), 15)
 
+        walks = sh.STRtree([sh.Polygon(r[0], r[1:]) for r in district["walk"]])
+
         def blocked():
-            paths = sh.union_all(list(access.corridors(rows)))
+            paths = sh.union_all(list(access.corridors(rows, walks)))
             return {
                 row["name"][:4]
                 for row in rows
@@ -93,3 +95,32 @@ class EntranceTest(unittest.TestCase):
                 for p in pair:
                     x = sh.Point(access.point(row, p))
                     self.assertEqual(len(walks.query(x, predicate="intersects")), 0)
+
+    def test_sidewalk_centre_and_tangent_both_reach_the_stair_exit(self):
+        rows = json.loads((ROOT / "runs/chateau/avenue.json").read_bytes())
+        district = json.loads(
+            gzip.decompress((ROOT / "street/public/district/district.bin").read_bytes())
+        )
+        access.clear_entrances(rows, district)
+        row = next(r for r in rows if r["name"].startswith("7443"))
+        route = sh.LineString(
+            [access.point(row, [-2.62, 0, 2.51]), access.point(row, [0, 0, 4.55])]
+        )
+        self.assertTrue(list(access.fence_runs(row)))
+        for _, _, a, b, *_ in access.fence_runs(row):
+            self.assertGreater(
+                sh.LineString([access.point(row, a), access.point(row, b)]).distance(
+                    route
+                ),
+                0.35,
+            )
+        angled = {
+            "a": [2, 0],
+            "b": [-2, 0],
+            "flight": [
+                [[-0.8, 0.2, 1], [0.2, 0.2, 0.6]],
+                [[-0.5, 0, 1.2], [0.5, 0, 0.8]],
+            ],
+        }
+        routes = sh.union_all(list(access.corridors([angled])))
+        self.assertTrue(routes.contains(sh.Point(access.point(angled, [0.75, 0, 1.5]))))

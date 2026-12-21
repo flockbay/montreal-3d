@@ -58,7 +58,39 @@ def strip(row, a, b):
     )
 
 
-def corridors(rows):
+def sidewalk_depth(row, walks, x):
+    ray = sh.LineString([point(row, [x, 0, 0]), point(row, [x, 0, 14])])
+    origin = sh.Point(ray.coords[0])
+    return min(
+        (
+            origin.distance(walks.geometries[k].intersection(ray))
+            for k in walks.query(ray, predicate="intersects")
+        ),
+        default=math.inf,
+    )
+
+
+def stair_exit(row, walks):
+    """Allow both the final tread direction and a direct walk to the pavement midpoint."""
+    previous, foot = row["flight"][-2:]
+    dx, dz = [sum(p[i] - q[i] for p, q in zip(foot, previous)) / 2 for i in (0, 2)]
+    length = math.hypot(dx, dz)
+    exit_points = [point(row, p) for p in foot]
+    if length > 0:
+        # Keep a metre clear for turning at the foot of a lateral flight.
+        exit_points.extend(
+            point(row, [x + dx / length, 0, z + dz / length]) for x, _, z in foot
+        )
+    if walks is not None:
+        depth = sidewalk_depth(row, walks, 0)
+        if math.isfinite(depth) and depth > max(p[2] for p in foot):
+            for x, _, _ in foot:
+                exit_points.append(point(row, [x, 0, depth]))
+            exit_points.extend(point(row, [x, 0, depth]) for x in (-0.55, 0.55))
+    return sh.MultiPoint(exit_points).convex_hull
+
+
+def corridors(rows, walks=None):
     """Use the full path width, the lower stair treads and a clear exit to the street."""
     for row in rows:
         if "path" in row:
@@ -69,6 +101,8 @@ def corridors(rows):
             low = [point(row, p) for pair in flight if pair[0][1] < 1.6 for p in pair]
             yield sh.MultiPoint(low).convex_hull
             yield strip(row, *flight[-1])
+            if len(flight) > 1:
+                yield stair_exit(row, walks)
 
 
 def elevation(heights, x, z):
@@ -98,17 +132,13 @@ def fit_flight(row, walks):
     n = len(flight) - 1
     for i, pair in enumerate(flight):
         for x, _, z in pair:
-            ray = sh.LineString([point(row, [x, 0, 0]), point(row, [x, 0, 14])])
-            for k in walks.query(ray, predicate="intersects"):
-                edge = sh.Point(ray.coords[0]).distance(
-                    walks.geometries[k].intersection(ray)
-                )
-                overlap = max(overlap, z - edge)
-                # Keep a two-centimetre margin for the rails at each stair edge.
-                delta = max(
-                    delta,
-                    (z - edge + 0.02) * n / i if i else (math.inf if z > edge else 0),
-                )
+            edge = sidewalk_depth(row, walks, x)
+            overlap = max(overlap, z - edge)
+            # Keep a two-centimetre margin for the rails at each stair edge.
+            if i:
+                delta = max(delta, (z - edge + 0.02) * n / i)
+            elif z > edge:
+                delta = math.inf
     if not overlap:
         return None
     report = {"overlap": round(overlap, 3), "shift": 0.0}
@@ -166,7 +196,7 @@ def clear_entrances(rows, district):
         if status:
             report[row["name"]] = status
 
-    paths = sh.union_all(list(corridors(rows))).buffer(0.08)
+    paths = sh.union_all(list(corridors(rows, walks))).buffer(0.08)
     paving = sh.STRtree(
         [sh.Polygon(p[0], p[1:]) for p in district["walk"] + district["road"]]
     )
