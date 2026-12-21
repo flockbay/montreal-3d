@@ -69,3 +69,14 @@ class PierTest(unittest.TestCase):
         self.assertFalse(results["front-142"]["wing"])
         self.assertEqual(results["front-144"]["piers"]["support"], 7)
         self.assertTrue(results["front-144"]["wing"])
+
+    @unittest.skipUnless(os.getenv("REPLAY_CROPS"), "Local check views required")
+    def test_development_comparison_exposes_landing_regression(self):
+        from neighbourhood import kit_piers_check
+
+        first, second = kit_piers_check.cards()
+        self.assertEqual(first["counts"], [[2, 7, 3], [9, 0, 0]])
+        self.assertEqual(second["counts"], [[5, 0, 0], [5, 0, 0]])
+        self.assertLess(second["cornerErrors"][0], second["cornerErrors"][1])
+        for c in [first, second]:
+            self.assertLess(c["toneErrors"][1], c["toneErrors"][0])
