@@ -88,3 +88,86 @@ def preview(key):
     target.write_bytes(
         gzip.compress(json.dumps(rows, allow_nan=False).encode(), mtime=0)
     )
+
+
+def compare():
+    """Match routes one-to-one before any decisions about what goes in the public model."""
+    from neighbourhood.avenue_gardens import CACHE, benchmark
+    from neighbourhood.avenue_yards import signals
+    import cv2 as cv
+
+    sites = read(CACHE / "sites.json")
+    fits = read(OUT / "fits.json")
+    before = OUT / "before.bin"
+    rows = json.loads(gzip.decompress(before.read_bytes()))
+    records = read(WORK / "provenance.json")["records"]
+    results = {}
+    for k, site in sites.items():
+        yard = fits[k]
+        record = records[k]
+        width = site["width"]
+        previous = []
+        plan = record["plan"]
+        left, _, right, _ = plan["wall"]
+        for row in rows:
+            if site["split"] or row["name"] != record["name"]:
+                continue
+            for i in ([row["path"], *row.get("paths", [])] if "path" in row else []):
+                x, _, _, w, *_ = row["boxes"][i]
+                previous.append(dict(center=x / width + 0.5, width=w))
+            for door in record.get("thresholds", []):
+                previous.append(
+                    dict(center=(door["x"] - left) / (right - left), width=1.05)
+                )
+        check = site["check"]
+        image = cv.imread(str(OUT / f"{k}-{check}.jpg"))
+        if image is None:
+            raise ValueError(check)
+        jamb = signals(image)[0]
+        proposals = yard["routes"]
+        pairs = sorted(
+            (abs(a["center"] - b["center"]) * width, i, j)
+            for i, a in enumerate(proposals)
+            for j, b in enumerate(previous)
+        )
+        matches = {}
+        used = set()
+        for delta, i, j in pairs:
+            if delta <= 0.5 and i not in matches and j not in used:
+                matches[i] = round(delta, 3)
+                used.add(j)
+        routes = []
+        for i, r in enumerate(proposals):
+            x = round(r["center"] * len(jamb))
+            response = float(jamb[max(0, x - 18) : x + 19].max())
+            routes.append(
+                dict(
+                    r,
+                    match=i in matches,
+                    offset=matches.get(i),
+                    checkFrame=response > 0.35,
+                )
+            )
+        spans = {
+            kind: [dict(start=a, end=b) for a, b, *_ in yard[n]]
+            for kind, n in [("beds", "beds"), ("fences", "bounds")]
+        }
+        results[k] = dict(
+            previous=previous,
+            check=check,
+            routes=routes,
+            overlap=benchmark(k, spans, before),
+            beds=yard["beds"],
+            bounds=yard["bounds"],
+            gates=yard["gates"],
+            depth=site["depth"],
+            width=width,
+            split=site["split"],
+        )
+    return results
+
+
+if __name__ == "__main__":
+    report = compare()
+    (OUT / "comparison.json").write_text(json.dumps(report, indent=2))
+    print(len(report), "stops")

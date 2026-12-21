@@ -182,6 +182,12 @@ def release():
     folder = WORK / "gardens"
     sites = json.loads((folder / "sites.json").read_text())
     detections = json.loads((folder / "detections.json").read_text())
+    from neighbourhood.avenue_yards import connect
+
+    connections = connect(drawings, sites, data)
+    (WORK / "yards/connections.json").write_text(json.dumps(connections, indent=2))
+    for connection in connections.values():
+        sources.update(connection["support"])
     specs = yard_specs(drawings, report["records"], sites, detections)
     placed = gardens(drawings, specs, data)
     for k, spec in specs.items():

@@ -1,6 +1,7 @@
 """Joint frontage proposals from municipal wall and ground projections."""
 
 from collections import defaultdict
+from functools import lru_cache
 import json
 import cv2 as cv
 import numpy as np
@@ -86,6 +87,14 @@ def signals(image):
     )
 
 
+@lru_cache(maxsize=128)
+def obstruction(k, check, camera):
+    from neighbourhood.avenue_gardens import pixels, examples, scores, learn
+
+    keys = tuple(i for i, v in examples().items() if i != k and v[0] != check)
+    return scores(pixels(k, camera), 28, learn(keys))[:4, :, 3].mean(axis=0)
+
+
 def evidence(site, k):
     views = {}
     for camera in site["cameras"]:
@@ -96,6 +105,13 @@ def evidence(site, k):
             raise ValueError(camera)
         reliability = min(1, (site["views"][camera]["ppm"] / 65) ** 1.5)
         door, steps, walk = signals(img)
+        if site["views"][camera]["ppm"] >= 40:
+            occlusion = obstruction(k, site["check"], camera)
+            walk = walk * np.interp(
+                np.linspace(0, 27, len(walk)),
+                np.arange(28),
+                np.clip(1.5 - occlusion * 2, 0, 1),
+            )
         views[camera] = (door * reliability, steps * reliability, walk * reliability)
     return views
 
@@ -179,7 +195,15 @@ def routes(width, depth, doors, beds, gates):
         u = max(half, min(1 - half, u))
         overlap = sum(max(0, min(u + half, b) - max(u - half, a)) for a, b, *_ in beds)
         quality -= 0.28 * overlap / (2 * half)
-        if quality < 0.72 or (not nearby and door["score"] < 0.76):
+        if (
+            not nearby
+            and len(door["views"]) >= 4
+            and door["edge"] >= 0.95
+            and door["walk"] >= 0.55
+        ):
+            # For an open yard a strong frame near the central bay can stand alone.
+            quality += max(0, 0.14 - 0.12 * abs(u - 0.5) * width)
+        if quality < 0.72:
             continue
         n = door["risers"]
         landing = min(1.42, depth - 0.45 - 0.28 * (n - 1))
@@ -352,6 +376,89 @@ def scan(study):
         results[k] = fit(k, s, detections[k])
         print(k, len(results[k]["routes"]), flush=True)
     return results
+
+
+def paving_views(key, site, x, width, start, end):
+    support = []
+    for camera in site["cameras"]:
+        if camera == site["check"]:
+            continue
+        file = OUT / f"{key}-{camera}.jpg"
+        im = cv.imread(str(file))
+        if im is None:
+            raise ValueError(file)
+        cx = im.shape[1] / 2 + x * SCALE
+        radius = width * 0.35 * SCALE
+        # Exclude the sidewalk itself and sample both halves of the connection.
+        patch = im[
+            288 + round((start + 0.21) * SCALE) : 288 + round((end + 0.09) * SCALE),
+            max(0, round(cx - radius)) : round(cx + radius),
+        ]
+        if min(patch.shape[:2]) < 6:
+            continue
+        gray = cv.cvtColor(patch, cv.COLOR_BGR2GRAY).astype("f")
+        saturation = cv.cvtColor(patch, cv.COLOR_BGR2HSV)[:, :, 1]
+        smooth = np.abs(gray - cv.blur(gray, (9, 9))) < 6
+        clear = smooth & (saturation < 53) & (gray > 55) & (gray < 214)
+        if (
+            site["views"][camera]["ppm"] >= 40
+            and min(p.mean() for p in np.array_split(clear, 2)) > 0.65
+        ):
+            position = round(28 * (0.5 + x / site["width"]))
+            occlusion = obstruction(key, site["check"], camera)
+            if occlusion[max(0, position - 3) : position + 3].mean() < 0.5:
+                support.append(camera)
+    return support
+
+
+def connect(rows, sites, district):
+    """Extend front-facing stair feet with corroborated paving to the sidewalk."""
+    import shapely as sh
+    from neighbourhood.avenue_access import sidewalk_depth, point
+
+    walks = sh.STRtree([sh.Polygon(p[0], p[1:]) for p in district["walk"]])
+    roads = sh.STRtree([sh.Polygon(p[0], p[1:]) for p in district["road"]])
+    added = {}
+    for row in rows:
+        k = row["name"][:4]
+        site = sites[k]
+        if not row["flight"] or site["split"] or "rampRails" in row:
+            continue
+        a, b = row["flight"][-1]
+        if max(abs(a[1]), abs(b[1])) > 0.01 or abs(a[2] - b[2]) > 0.2:
+            continue
+        width = abs(a[0] - b[0])
+        x = (a[0] + b[0]) / 2
+        if not 0.75 <= width <= 1.45 or abs(x) + width / 2 > site["width"] / 2:
+            continue
+        occupied = [(-u, w) for u, w in row.get("paving", [])]
+        for i in ([row["path"], *row.get("paths", [])] if "path" in row else []):
+            box = row["boxes"][i]
+            occupied.append((box[0], box[3]))
+        if any(abs(u - x) < (w + width) / 2 + 0.05 for u, w in occupied):
+            continue
+        start = min(a[2], b[2])
+        xs = [x - width / 2, x, x + width / 2]
+        ends = [sidewalk_depth(row, walks, u) for u in xs]
+        end = min(ends)
+        if not 0.36 < end - start < 4 or max(ends) - end > 0.3:
+            continue
+        points = [point(row, [u, 0, z]) for u, t in zip(xs, ends) for z in (start, t)]
+        if len(roads.query(sh.MultiPoint(points).convex_hull, predicate="intersects")):
+            continue
+        support = paving_views(k, site, x, width, start, end)
+        if len(support) < 2:
+            continue
+        index = len(row["boxes"])
+        if "path" in row:
+            row.setdefault("paths", []).append(index)
+        else:
+            row["path"] = index
+        row["boxes"].append(
+            [x, -0.01, (start + end) / 2, width, 0.03, end - start, "#b3ac9c"]
+        )
+        added[k] = dict(support=support, length=end - start, x=x, width=width)
+    return added
 
 
 if __name__ == "__main__":

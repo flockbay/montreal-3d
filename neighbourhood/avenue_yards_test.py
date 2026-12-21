@@ -89,3 +89,89 @@ class YardTest(unittest.TestCase):
         self.assertEqual(left["deckEnd"], right["deckStart"])
         self.assertLess(left["right"], left["deckEnd"])
         self.assertGreater(right["left"], right["deckStart"])
+
+    def test_open_walk_with_corroborated_frame_even_without_a_hedge_gap(self):
+        doors = [
+            dict(u=0.49, score=0.68, walk=0.7, edge=1.1, views=list("abcde"), risers=2)
+        ]
+        self.assertEqual(len(yards.routes(7, 4, doors, [], [])), 1)
+        self.assertFalse(yards.routes(7, 4, doors, [[0.25, 0.65, 1]], []))
+        self.assertFalse(yards.routes(7, 4, [dict(doors[0], walk=0.14)], [], []))
+
+    def test_flight_walks_connect_to_measured_pavement_once(self):
+        from neighbourhood.avenue_yards import connect
+        from neighbourhood.avenue_release import PUBLIC
+        import gzip, json
+
+        with gzip.open(yards.OUT / "before.bin") as f:
+            rows = json.load(f)[46:]
+        with gzip.open(PUBLIC / "district/district.bin") as f:
+            district = json.load(f)
+        sites = read(CACHE / "sites.json")
+
+        def count(row):
+            return int("path" in row) + len(row.get("paths", []))
+
+        before = list(map(count, rows))
+        results = connect(rows, sites, district)
+        self.assertIn("7397", results)
+        self.assertNotIn("7469", results)
+        for n, row in zip(before, rows):
+            key = row["name"][:4]
+            self.assertEqual(count(row), n + int(key in results))
+            if key in results:
+                self.assertGreaterEqual(len(results[key]["support"]), 2)
+                self.assertNotIn(sites[key]["check"], results[key]["support"])
+                idx = (row.get("paths") or [row["path"]])[-1]
+                x, _, z, w, _, length, _ = row["boxes"][idx]
+                self.assertGreater(length, 0.3)
+                self.assertLessEqual(abs(x) + w / 2, sites[key]["width"] / 2 + 0.001)
+        self.assertEqual(connect(rows, sites, district), {})
+
+    def test_truck_sides_do_not_correspond_to_paving(self):
+        from neighbourhood.avenue_yards import paving_views
+
+        site = read(CACHE / "sites.json")["7447"]
+        support = paving_views("7447", site, 2.81, 0.88, 3.46, 5.46)
+        self.assertNotIn("574095205573627", support)
+
+    def test_street_audit_preserves_pilot_and_checks_all_addresses(self):
+        from neighbourhood.avenue_yard_review import compare
+
+        study = read(CACHE / "sites.json")
+        results = read(yards.OUT / "fits.json")
+        self.assertEqual(results["7469"], read(yards.OUT / "7469.json")["7469"])
+        report = compare()
+        self.assertEqual(study.keys(), report.keys())
+        for k, item in report.items():
+            self.assertEqual(
+                set(results[k]["sources"]),
+                set(study[k]["cameras"]) - {study[k]["check"]},
+            )
+            self.assertEqual(item["check"], study[k]["check"])
+            self.assertLessEqual(
+                len([c for c in item["routes"] if c["match"]]), len(item["previous"])
+            )
+        self.assertGreater(report["7469"]["overlap"]["fences"]["iou"], 0.85)
+        self.assertTrue(all(c["match"] for c in report["7469"]["routes"]))
+
+    def test_release_records_and_credits_each_connection(self):
+        import json, gzip
+        from neighbourhood.avenue_release import PUBLIC
+
+        with gzip.open(PUBLIC / "district/facades.bin") as f:
+            rows = json.load(f)
+        audit = read(yards.OUT / "connections.json")
+        self.assertTrue(audit)
+        credits = (PUBLIC / "district-sources.txt").read_text()
+        for k, item in audit.items():
+            row = next(
+                r
+                for r in rows
+                if r["name"].startswith(k)
+                and r["name"].endswith("avenue De Chateaubriand")
+            )
+            self.assertEqual(
+                row["boxes"][(row.get("paths") or [row["path"]])[-1]][0], item["x"]
+            )
+            self.assertTrue(all(f"pKey={i}&" in credits for i in item["support"]))
