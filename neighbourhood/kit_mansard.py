@@ -74,7 +74,7 @@ def profile(points, width):
     return best and best[1]
 
 
-def surveys(faces):
+def local_returns(faces):
     """Read one local LiDAR window across all candidate faces."""
     import laspy
     from scipy.spatial import cKDTree
@@ -82,7 +82,7 @@ def surveys(faces):
     from neighbourhood.block_grade import EAST, LAS, NORTH, local
 
     if not faces or not LAS.exists():
-        return {}
+        return
     bounds = np.array([f[key] for f in faces for key in ("a", "b")])
     low, high = bounds.min(axis=0) - 8, bounds.max(axis=0) + 8
     rows = []
@@ -105,16 +105,21 @@ def surveys(faces):
                     np.column_stack([x[hit], y[hit], np.asarray(pts.z)[hit], c[hit]])
                 )
     if not rows:
-        return {}
+        return
     cloud = np.concatenate(rows)
     index = cKDTree(cloud[:, :2])
-    result = {}
     for f in faces:
         width = math.dist(f["a"], f["b"])
         if width <= 0:
             continue
         near = index.query_ball_point(np.mean([f["a"], f["b"]], axis=0), width / 2 + 7)
-        x, z, y, c = local(cloud[near], f).T
+        yield f, width, local(cloud[near], f)
+
+
+def surveys(faces):
+    result = {}
+    for f, width, points in local_returns(faces):
+        x, z, y, c = points.T
         grade = y[(x > 0) & (x < width) & (z > 1) & (z < 7) & (c == 2)]
         if len(grade) < 4:
             continue
