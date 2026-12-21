@@ -1,44 +1,763 @@
 {
+  "7300": {
+    "decision": "accept",
+    "drawing": "f5889e1715fd15361f74febe5f83b76198ac31fe03f30644057eef9cbd32d2a5",
+    "evidence": [
+      "1053624633224305",
+      "1093495928799252",
+      "1064593005154509"
+    ],
+    "note": "The two balconies, pale base, vertical windows and right garage are visible in the oblique photos. The shop and truck obscure the garage edges.",
+    "renders": {
+      "7300-A-garden.png": "3bb3bb87f9b6688d5501e53e8173ee6e144edf4d18b22ee677a02a6a84158002",
+      "7300-A.png": "9e1cc81d9a09ec0043aeb03b96f7562435c40b5f5bfe063240e59c24f141fc47"
+    }
+  },
+  "7316": {
+    "decision": "accept",
+    "drawing": "122d6e8622c47938a806d81f7c28d7b1fce7ead72e8850c3761e0b67cb29f240",
+    "evidence": [
+      "1075935653723555",
+      "7848032728630665",
+      "1858569611338569"
+    ],
+    "note": "The pale rounded canopy, narrow windows and storefront fit the working views. The canopy uses flat strips and the check photo shows a truck.",
+    "renders": {
+      "7316-A-garden.png": "46fbd3274d12eefae33511d5fc13feba0efa795897d1f7e7a0b7860e82199665",
+      "7316-A.png": "be06101c2a8ed1cedd7610b63b3a65bea83a71bc0d169ab6e40e32b0ad8f39ab"
+    }
+  },
+  "7330": {
+    "decision": "accept",
+    "drawing": "ddfee2c03e007427e6e7062be12d8ee09c0fc5293afc82ec1042458467633071",
+    "evidence": [
+      "7848032728630665",
+      "1082578636587073",
+      "1056362209274416"
+    ],
+    "note": "The low iron fence, paired upper windows and pale balcony match the brick wing. The adjoining white gable falls outside its mapped span.",
+    "renders": {
+      "7330-B-garden.png": "c0f70cd7bd3c4f26fa5830b1ccf4b7721843d526a7af36189f2a7e1b105283ad",
+      "7330-B.png": "79c6d723c429e2df4be6167c180775da0f1825298c3fffe4aa83b724947177c5"
+    }
+  },
+  "7331": {
+    "decision": "accept",
+    "drawing": "173e81f98838d4f27868950107c5bfbf2239bf7834e8ec5437c6666007937753",
+    "evidence": [
+      "1082578636587073",
+      "7848032728630665",
+      "1064593005154509"
+    ],
+    "note": "Two dark fence panels flank the main walk and the upper stair has its own approach. The right fence turns along the boundary, though the gate position is uncertain.",
+    "renders": {
+      "7331-B-garden.png": "90781052621578d8ea2f4353a452237d31d7e7bbeb9ba61bd933afa8eb265ce3",
+      "7331-B.png": "29c898cae413b68c3f16ceb3141f76da78d1ba2dd7d3317f3ff51f903ef03fbc"
+    }
+  },
+  "7341": {
+    "decision": "accept",
+    "drawing": "6ef353eb9ddc1d08f2aa6ff36cf94e8976c51bdea73855009b84f5288459487b",
+    "evidence": [
+      "1083239120113585",
+      "1858569611338569",
+      "7848032728630665"
+    ],
+    "note": "The white fence turns back on the right and clears the stairs on the left. Rectangular glazing approximates the oval door glass.",
+    "renders": {
+      "7341-A-garden.png": "84c56b66f29fe99d4abdda784e29af99adc844639c1e22a5167600e55e0decf7",
+      "7341-A.png": "48857e071fb00b2e536a18354f6fd0b440dbbccc422a96e108c67c67d94fa0b6"
+    }
+  },
+  "7342": {
+    "decision": "accept",
+    "drawing": "d282e68d659130dc22d00ccb232d52c2c58c85585e1d50188e04c932ac3ff4a1",
+    "evidence": [
+      "1064593005154509",
+      "7848032728630665",
+      "2032956990496826"
+    ],
+    "note": "The fence runs below the green porch, leaving the separate left steps open. The tree hides part of the right end.",
+    "renders": {
+      "7342-B-garden.png": "3168e6806e7821816748477685f428c05c88b6d1b32c4bac859b1f6b0d91b4ed",
+      "7342-B.png": "140b3898e85a9775e1af8b27c9d0492cdced35f5b53aeae087f1afdb6fd75c2e"
+    }
+  },
+  "7347": {
+    "decision": "accept",
+    "drawing": "58ec0564a37a05a468664e3b3cfea2c274c4311019cbb63989c0705cb4880d1b",
+    "evidence": [
+      "2032956990496826",
+      "1056362209274416",
+      "1858569611338569"
+    ],
+    "note": "The white transom and framed door now read through the lower porch glazing. Bins obscure the left fence and the landing rails remain simplified.",
+    "renders": {
+      "7347-A-garden.png": "c81cb897421e93facd961f07099a1f6a34c38a03a84d1ce93dd18907039050a6",
+      "7347-A.png": "35855300d4253ffefe47764df1543cbe3d1a639ce8d8a349ba42b6b8411e89a3"
+    }
+  },
+  "7352": {
+    "decision": "accept",
+    "drawing": "d91d6526c6f9379c2043e644ac106a6dc9b3970f8428b26f1c5b81b8df38abfa",
+    "evidence": [
+      "2032956990496826",
+      "1083239120113585",
+      "1749676039138087"
+    ],
+    "note": "The curved stair and arched upper opening match. The short panels frame the central walk. The conifers hide the right ground opening.",
+    "renders": {
+      "7352-A-garden.png": "280b941465b8246d833b3714fc0a86297a7b106db83a528269ce927f383e4982",
+      "7352-A.png": "6f9b9ba459bfe3eeb924d7f49adab2b5cecf4fe519e4f1971f33da625e672fad"
+    }
+  },
+  "7353": {
+    "decision": "accept",
+    "drawing": "da1a046bbe9c301618c35173dd2cc60eb25b8086ca1bb0a97850d755e6c94a92",
+    "evidence": [
+      "1795744744567353",
+      "1083239120113585",
+      "2032956990496826"
+    ],
+    "note": "The matching doors, green canopy and lower clipped shrubs are closer to the photos. The brick vents remain simplified.",
+    "renders": {
+      "7353-A-garden.png": "6db5da9b0021d3d72aae1080fd29eaffb05c498e123acd4557400b1ab1d250bb",
+      "7353-A.png": "d42fd3cf2c5b1549eed6e3dbb0afa6c76f630f09cffcd706707a23e6e08714b8"
+    }
+  },
+  "7358": {
+    "decision": "accept",
+    "drawing": "68a90ac4229938c53e077e78e7e773aa8c53e9a997b28be78120b4bffe531669",
+    "evidence": [
+      "1056362209274416",
+      "1795744744567353",
+      "1672291440388364"
+    ],
+    "note": "Five upper windows and both roof peaks align. The door sits below its own small gable. The porch underside is simplified.",
+    "renders": {
+      "7358-B-garden.png": "11704755110bb880ff42df5c766229cce51e40d0f0bb1f9837ab2ec524f9b9c0",
+      "7358-B.png": "122112ece2de1ed287c0ebef1b2cd78545fe4486d2084e94610c6755147d70db"
+    }
+  },
+  "7359": {
+    "decision": "accept",
+    "drawing": "4bf2445f451e0120c3e844cc3e481f8a677879222f57d16d32529d66028aaad6",
+    "evidence": [
+      "1062529235363405",
+      "862353089391368",
+      "1795744744567353"
+    ],
+    "note": "Low dark fence sections flank the front path and both approaches are clear. The pier proportions remain approximate.",
+    "renders": {
+      "7359-A-garden.png": "fd36438e27dcb7842a4e85ad0bcfc4d3961d3620b2a97462fcd20f039810636b",
+      "7359-A.png": "c74fe9e39a7d7e046f376779f11db99a02b18b34a14b323ae069d64251d46a6f"
+    }
+  },
+  "7364": {
+    "decision": "accept",
+    "drawing": "873c549cd69e9cfaf534952980d491629219d340d85f3291016e8d76ea161895",
+    "evidence": [
+      "1795744744567353",
+      "1749676039138087",
+      "829256809283151"
+    ],
+    "note": "The tall hedge and side gate screen a wide lower window. The planting is thinner than in the photo. The stair extends beyond the mapped sidewalk edge.",
+    "renders": {
+      "7364-A-garden.png": "2016bbf6177bdadd9ca1a5eed7b6f0fc3f561b315a26b34cec65946793a1204c",
+      "7364-A.png": "df7747cdb792bd935966cb7820326efb94915463554bf6fc9c81b4fed008bfe7"
+    }
+  },
+  "7365": {
+    "decision": "accept",
+    "drawing": "0920765a4deb4c76b511bf2b428e700355406e3b4a3ecc70818f991c9f406355",
+    "evidence": [
+      "1062529235363405",
+      "1749676039138087",
+      "1672291440388364"
+    ],
+    "note": "The basement window stack, shallow pitched eaves and lower planting now agree better. The top railing lacks its small diamond ornaments.",
+    "renders": {
+      "7365-B-garden.png": "9264ba068557cfaf998c70ca8d1f5515eff142ed77f1963aa16fcf9d71c36167",
+      "7365-B.png": "f4239705201118882f63205666ef3a00239e316042f7a1c1e4fa4c5c53723c2f"
+    }
+  },
+  "7375": {
+    "decision": "accept",
+    "drawing": "99fd25624e847169f70e54aad45b5c85366ad50b7efbf67e39914774098a50cf",
+    "evidence": [
+      "1067122524877646",
+      "1672291440388364",
+      "1083239120113585"
+    ],
+    "note": "The broad paved apron now reaches the wall below the six balconies. Paving joints and canopy depth remain approximate.",
+    "renders": {
+      "7375-A-garden.png": "f90348838e421a5466f1cdb7529d138ab30b3931eb260fed109e4a785045cd36",
+      "7375-A.png": "6a0f6b8792d18aeba86d70f50b5ced08e109811440215cd7dd34364e4e552e00"
+    }
+  },
+  "7380": {
+    "decision": "accept",
+    "drawing": "15faf4a7e26301f88703846e0073a0efbf54ace69de73f7a122df33924d49770",
+    "evidence": [
+      "1095382432590639",
+      "1067122524877646",
+      "589921276702520",
+      "2797607760420050"
+    ],
+    "note": "The two balcony stacks are distinct. The clipped hedges flank the driveway. The slope into the garage remains approximate.",
+    "renders": {
+      "7380-A-garden.png": "cdc0c1037f79ec6777dd8113ec62e69661cb6d03719481af6d6e43e23efa5f98",
+      "7380-A.png": "a47c0c980d845aed26120dcc7aceed23922c2f0abc9b3a60f633f20dd693137f"
+    }
+  },
+  "7391": {
+    "decision": "accept",
+    "drawing": "f1bd048ecbc4fba1de97f53a868c09c05f2efa2c1a370a7960b04f07c2c68a60",
+    "evidence": [
+      "1042881524300159",
+      "589921276702520",
+      "2797607760420050"
+    ],
+    "note": "The darker canopy, pale balcony edge and entry sidelights match the photos. Gate position is uncertain and the adjacent side wall still reads grey where the photo shows brick.",
+    "renders": {
+      "7391-A-garden.png": "49513fa50cd2c6fb18438976052f2d36730032db4719f44877138042d6fe04c7",
+      "7391-A.png": "542c024aea440f38d283196f0693bc37f66572861a158a9c2e190dae950153d6"
+    }
+  },
+  "7394": {
+    "decision": "accept",
+    "drawing": "eb3e82d09ed0d1219bd243834da07766514a70cb1455464bf02d92e4d5eb6c83",
+    "evidence": [
+      "589921276702520",
+      "1030559662147870",
+      "442554412277567"
+    ],
+    "note": "The small pane is visible in the lower red door. The pale stair turns up the left side. The parked vehicle hides the lower landing in the reserved photo.",
+    "renders": {
+      "7394-A-garden.png": "4b8efeaa3362ba4bff538b534fcabbf65baacb2b83313036aaa3ea45b4d5b267",
+      "7394-A.png": "ba794944fd5a10073b7766611d00e15d0aaa84c3a3385a7a1ce186052159cb84"
+    }
+  },
+  "7397": {
+    "decision": "accept",
+    "drawing": "464d1ece031e1608c4176b88555d9e08b72f9e8d0b8bc143a9f41aa2c882737f",
+    "evidence": [
+      "2797607760420050",
+      "1030559662147870",
+      "1559894621289887"
+    ],
+    "note": "The checked photo confirms the striped awning, offset white balcony, left metal stair and open approach. The lower landing depth is approximate.",
+    "renders": {
+      "7397-B-garden.png": "23ed6a5dae7a242ff53067f7814d6853298316cf5b6befc3bf9cc041a2ee12a8",
+      "7397-B.png": "d4ff8a2a3b3f4b17a31afc91d7f7acfbdd876661cf597f731e88327cdc67fa3a"
+    }
+  },
+  "7400": {
+    "decision": "accept",
+    "drawing": "0195eb073d3a40c98db2b428a03d6e20bed0e201fd20424e29be77c20d71970d",
+    "evidence": [
+      "1042881524300159",
+      "1030559662147870",
+      "519114100937008"
+    ],
+    "note": "The bush sits between the garage and stairs. The dark paired windows stack above the canopy. Foliage is sparser than in the photo.",
+    "renders": {
+      "7400-B-garden.png": "63d711a79f0b8b0ad703f5a112c4c0922f64caf34d750c7a03c82f565de6b7a8",
+      "7400-B.png": "23179bd665744e7f1e57c3d4103d7186f4053b2221771d714e195e0ac83ac78e"
+    }
+  },
+  "7403": {
+    "decision": "accept",
+    "drawing": "f213e526fca056d46ce782d324ae34aa9a999c32f631b73fb30af0c6f52df365",
+    "evidence": [
+      "442554412277567",
+      "1042881524300159",
+      "589921276702520"
+    ],
+    "note": "Low bushes and dark fence panels now flank the main walk, leaving a separate path to the upper stair. The photos do not resolve a gate.",
+    "renders": {
+      "7403-A-garden.png": "cff57b8102f2326982c2bf09f353bb2a15aecb6e0672685785bf7d4de5c02701",
+      "7403-A.png": "df3b19b5e49f0fe330968b6132d1fa43b29b392bbd36ed11b7caebc5b4a460b9"
+    }
+  },
+  "7406": {
+    "decision": "accept",
+    "drawing": "508c5230fa20cd12bb7f1b8b7430f38e7ce6275840328aaef2e70731649da8cb",
+    "evidence": [
+      "1030559662147870",
+      "442554412277567",
+      "2419456784923555"
+    ],
+    "note": "The stacked porches, black door surrounds and narrow canopy match the two floors. The exact length of the low rails is unclear.",
+    "renders": {
+      "7406-B-garden.png": "6f0378861efe95b2efa93ba74af4ab6c3c173a6c48511844800df2fe1e0605b8",
+      "7406-B.png": "3f64e0edd7dd155f5ff66481e7b2c4f480bbf2a96a2d6e30303f04c50e0f2f5b"
+    }
+  },
+  "7407": {
+    "decision": "accept",
+    "drawing": "b51a9a39b5295cc0a576e527b4ca0b869d8d65afc1a39c2080a1d5859eb490f2",
+    "evidence": [
+      "1605442243744375",
+      "442554412277567",
+      "1030559662147870"
+    ],
+    "note": "The roof now continues over the side windows and both red doors and light columns agree with the photos. The roof slope remains approximate.",
+    "renders": {
+      "7407-B-garden.png": "ccb9ce09ab06a4e5ef7e84baf5b116d942527883cfe58f264fde87cf6b0f3a43",
+      "7407-B.png": "f50e709bdc9ab21318fb2f2b0355cb65394910b16885466533e072034c82329b"
+    }
+  },
+  "7410": {
+    "decision": "accept",
+    "drawing": "4d4a38b86513ec5f3f4e9f847bfa96c9e0673a8c94110923ad3878bb272fb4d9",
+    "evidence": [
+      "442554412277567",
+      "1605442243744375",
+      "975094124429784"
+    ],
+    "note": "Cladding stops at the window frames and the narrow bed has dark ironwork. The diagonal stair leaves little space at the corner.",
+    "renders": {
+      "7410-A-garden.png": "1025d883d46904fb6528b35a2d77178d344b0a8779ede5f7e539ab52f20559c7",
+      "7410-A.png": "89c00be83c02d9efbedb12a5739938d1a1ec920d046a2bfcc058e5e677e13486"
+    }
+  },
+  "7415": {
+    "decision": "accept",
+    "drawing": "227ae19ec796b7edd40669225a9fd2587b8af3a8eabe76fe63116950373c321d",
+    "evidence": [
+      "510480195158650",
+      "1071998101316543",
+      "1030559662147870"
+    ],
+    "note": "The paved forecourt and lower side approach match the oblique view. The stone rake and individual blocks are still simplified.",
+    "renders": {
+      "7415-A-garden.png": "04c801a8e8ca586248234169ff7df99917a4fded1b134a9988798c2b8e40caa4",
+      "7415-A.png": "c242d7db6adfe39434a018d75057775967a910cce6a3c8185d9eab610967ef93"
+    }
+  },
+  "7416": {
+    "decision": "accept",
+    "drawing": "a992e61830f3bbe89df2af10cd03367acd7181df96c13675b603eb9ea677643e",
+    "evidence": [
+      "1249189463076628",
+      "510480195158650",
+      "986682606602181"
+    ],
+    "note": "Corner planting, stepped windows and low shrubs under the right brick wing match the visible arrangement. Side windows and the stair curve still need work.",
+    "renders": {
+      "7416-B-garden.png": "d1ff3b24ddfd43c5ed2cd247a275a72d44b7142e0c77f156c959df3fe2eb4941",
+      "7416-B.png": "8a9de470fa1b191d8085610f8e084e270ec121c21c2850161145d29b8b1bf6bc"
+    }
+  },
   "7419": {
     "decision": "accept",
-    "drawing": "90ead735fad5022030ea5b8304dbff3bca0af0d8a90706b18743ce64c313d631",
-    "renders": {
-      "7419-A.png": "da451b7a979cf6163a7b152d6507a5b319a26951ee77bfe0ac716d7d78f971ee",
-      "7419-A-garden.png": "ab90306fb57aa5f5a82d0c115e0ba93428b5184a6f54eeb72400286ba57e6713"
-    },
+    "drawing": "ea61dab424335257adeaa438ede982e4f8565143b32d07f3763acc33d9cb5e41",
     "evidence": [
       "975094124429784",
-      "469193212812989"
+      "469193212812989",
+      "431807416248351"
     ],
-    "note": "The photos show planting on both sides of the main walk. The right bed leaves the stair approach open. Shrub sizes are estimates."
+    "note": "The path meets the dark door directly, with planting on both sides and the stair to the right. Bushes in the photo rise higher against the wall.",
+    "renders": {
+      "7419-B-garden.png": "a1559d89ede8fc2c41c3e7fbbd30bc390d1bb3f13113384440c910ed09c3ab20",
+      "7419-B.png": "ea2e89c3ad05497a551bc1bd17d7833788cf0930b7b44cd26732c49c054ebb8e"
+    }
+  },
+  "7425": {
+    "decision": "accept",
+    "drawing": "349fc9a76c6ab56727fdd7ab8cd62aa10713a86143bb46f6512d67d40bebe2b8",
+    "evidence": [
+      "555819516810895",
+      "986682606602181",
+      "975094124429784",
+      "3945677692311982"
+    ],
+    "note": "The low fence and taller planting now mark the edge of the yard and leave both walks clear. The evergreen is shorter than in the photos.",
+    "renders": {
+      "7425-A-garden.png": "00dcbb489a366eca74ab810ceb04a8234952a48e11ce3382bae295239100a473",
+      "7425-A.png": "b717033fa8a7c539a12586d85a7caf4d2a8517d4892ed85ee3d2ef5e9fa7d6db"
+    }
+  },
+  "7426": {
+    "decision": "accept",
+    "drawing": "61b27d04257d7a10f11a32657f0ff154cc87e1a1e1d9c508d979965cf11f8b17",
+    "evidence": [
+      "986682606602181",
+      "529231170065759",
+      "8793582470692063"
+    ],
+    "note": "The right basement window and low rail are visible, and the curved flights flank pale masonry. The wall joints, recess depth and window finish remain approximate.",
+    "renders": {
+      "7426-A-garden.png": "e411ddef0c1c92b9ca7c6a1ca2ba5cb83ad61a3fb17f54df2fd9b12f5ee3c1dd",
+      "7426-A.png": "3c11ccb2b9d1859a3dc833e09c8b79b8e57cd6838df03811d42361ba285c505e"
+    }
+  },
+  "7431": {
+    "decision": "accept",
+    "drawing": "ac7a6750b87db7c1fcb113396c743ec8119b151ef57c73d29beebfe212747526",
+    "evidence": [
+      "8793582470692063",
+      "529231170065759",
+      "986682606602181",
+      "510480195158650"
+    ],
+    "note": "Three pale balconies and the right entrance align with the views. The dark fence now fronts the left planting, though the stone band still has a simplified texture.",
+    "renders": {
+      "7431-A-garden.png": "1cd7c750adc621c033b65a838b613e59e97df2e6b91784b79b008446aa5d1590",
+      "7431-A.png": "8fb1d6674310b5e2be3b0f38037a116717dc00b59fbeadf2966a9a6e08ec8625"
+    }
+  },
+  "7434": {
+    "decision": "accept",
+    "drawing": "dc5ebf604d322208730db38de6816556f7b72a9971ca35caa0b88b6f55cba43f",
+    "evidence": [
+      "986682606602181",
+      "3945677692311982",
+      "8793582470692063"
+    ],
+    "note": "The single evergreen stands left of the basement door, leaving the opening and steps visible. The curved flight is clear, though the recess is shallower than it appears in the oblique view.",
+    "renders": {
+      "7434-B-garden.png": "336417ce72650db619faf9a65d124f8512a00636f3cc99a80d4e2696fd3cdac2",
+      "7434-B.png": "825df466faec96ee10daa7ff64682de3b9856b5c7494aca246ab69c6005a4463"
+    }
+  },
+  "7437": {
+    "decision": "accept",
+    "drawing": "6198b9163d8e3318c42fd6ef5517e4b92d197219e805aef3a4cdd55837dec37f",
+    "evidence": [
+      "364468303416345",
+      "8793582470692063",
+      "1219513616010043",
+      "986682606602181"
+    ],
+    "note": "The glass-block light, projecting brick jambs and two linked porches match the photos. The actual gate swing remains uncertain.",
+    "renders": {
+      "7437-B-garden.png": "127a525beafa347aef6547e9b908dbed96ef916aadb7e26ee0c5fce7878dc7c9",
+      "7437-B.png": "d18516d054b9e60c558e548ea6b550bc4e95b757800ae940cab1927c417bebfa"
+    }
+  },
+  "7443": {
+    "decision": "accept",
+    "drawing": "c9d24d453644c87025056c40813f1a7569924dac423cd1a343cefd15ee0a3b72",
+    "evidence": [
+      "437994649320947",
+      "8793582470692063",
+      "1219513616010043",
+      "555819516810895"
+    ],
+    "note": "Both low dark panels now follow the sidewalk, with an opening for the door and a separate path to the side stairs. The precise gate dimensions are uncertain.",
+    "renders": {
+      "7443-B-garden.png": "45dfd581c052d908d115b3f3fd9a36704647330567cb14e9794bbcef2c0e1b9d",
+      "7443-B.png": "497e22da3345a6397307cda30b1009b6c2e3348e67a3712b05c9e00da499df64"
+    }
+  },
+  "7444": {
+    "decision": "accept",
+    "drawing": "2e4cd4f3d454443fee75b56c23e0a9e6c72acca58aad627594e4e15e4d448022",
+    "evidence": [
+      "8793582470692063",
+      "437994649320947",
+      "8890164437716021",
+      "1116992803360269"
+    ],
+    "note": "The lower windows, lintel details and open stair are now visible beneath the metal upper storey. The dark passage on the right could conceal a gate. Stair and sidewalk alignment still need checking.",
+    "renders": {
+      "7444-B-garden.png": "35663ac93344d6e703f16defb51460bab46485686c5f1549ce320d1e54b1b9e8",
+      "7444-B.png": "d3e6062dec451e21089e8895ef8c16fa9a7b0efdc81c3b18f4ae7b035a8e7db0"
+    }
+  },
+  "7447": {
+    "decision": "accept",
+    "drawing": "598637c60cb3af5f96409eeccd2110aa6ed15d1e4260b2a4dce7e744f7308b59",
+    "evidence": [
+      "1091883102582756",
+      "437994649320947",
+      "1619127059022139"
+    ],
+    "note": "Two upper leaves, a flat canopy and lower sidelights agree with the photos. The fence sits in front of the planting and both approaches remain clear.",
+    "renders": {
+      "7447-B-garden.png": "52508d8cf2fe78afdb9902797cb7cca9b3ca42a97a40fd3b83c7ba8bec8f83fb",
+      "7447-B.png": "55101ebaebef633ab4eb89607533b07c36cfabdabc39891937ff70461b6856b8"
+    }
+  },
+  "7453": {
+    "decision": "accept",
+    "drawing": "5031fd959038c686b3c7a20336054fceca34132dae4ca2649fa6d044dd77cb1e",
+    "evidence": [
+      "1091883102582756",
+      "8890164437716021",
+      "1101858515281426",
+      "1619127059022139"
+    ],
+    "note": "The left flight stays within its frontage. The low dark panel separates the stair exit from the lower door approach, as seen in views 16 and 19.",
+    "renders": {
+      "7453-A-garden.png": "056527d99890240fe1bd6dfd949930739a22bfd47da2fef2a3f23a33c0d43218",
+      "7453-A.png": "ea85c3fd200e3871e5b7a9d45ab07342ecebeda7de68390c6a3581a959f2649c"
+    }
+  },
+  "7458": {
+    "decision": "accept",
+    "drawing": "db37902134f588061f67407846018f80534e6745a47a8b6d210eb5a8bc20a73a",
+    "evidence": [
+      "1536625896994841",
+      "571180302046199",
+      "1600948554173001"
+    ],
+    "note": "The white door, dark canopy, gridded windows, conduit and slim stair rails agree. The adjacent wall at left is blank in the render, where the photos show more brick and windows.",
+    "renders": {
+      "7458-A-garden.png": "58962f23b706f6dfd200ca447d6ea98eeb22729435451a189c9b4dbecd08b21f",
+      "7458-A.png": "d7b2764aa69422b7b1c1799f288553340516a7c6e20702f7961d107fe088d93b"
+    }
+  },
+  "7459": {
+    "decision": "accept",
+    "drawing": "cbb0b30ede11f7e017eaa8cadfc1a8641ddfde8037e74cdca4bd79908332ccb6",
+    "evidence": [
+      "1978979122554456",
+      "1811280386364942",
+      "1600948554173001",
+      "571180302046199"
+    ],
+    "note": "The brick crest now has a solid rounded silhouette above the arched shadow. Branches obscure the true doorway recess and lower steps.",
+    "renders": {
+      "7459-A-garden.png": "287791632c2b9830b9844c937ee7f37d97113540ba1d088fc2472cd6be7e8ef8",
+      "7459-A.png": "a4027d993900a3131a5ec530b479d0e9809f65510b4560221fbcc19e24305d42"
+    }
+  },
+  "7462": {
+    "decision": "accept",
+    "drawing": "048525c9729896ce991a0bec62b611dd9b8cbb204cdc22203ae3cec95965941a",
+    "evidence": [
+      "1101858515281426",
+      "867775238825798",
+      "1811280386364942"
+    ],
+    "note": "The two large openings have continuous lower panes with divided transoms above. The dark handrail and second entrance on the right are visible. Tread depth is uncertain.",
+    "renders": {
+      "7462-B-garden.png": "7befde8a6e0a5f7d884e0a7c212ccec89e57bd644c11f9d10a60d3f02bf996c9",
+      "7462-B.png": "2a1f7dc032332aa648ab9344888c0376d2275f65d45f0476d2e3a659353636ee"
+    }
+  },
+  "7465": {
+    "decision": "accept",
+    "drawing": "63440d93098b1b63005382dee55f7876d50e7b310ea0fe34545f3fc88fad208e",
+    "evidence": [
+      "1811280386364942",
+      "1600948554173001",
+      "571180302046199",
+      "1101858515281426"
+    ],
+    "note": "The black curved flight, paired upper doors and basement guards match. The taller outer shrubs frame the open walk, though their sizes are estimates.",
+    "renders": {
+      "7465-A-garden.png": "6542d568672d2816e6c389fb5004443d58f7d0919154382bf323f27ad364ec38",
+      "7465-A.png": "c57aeef753f08e48d0a8cbefb43260fe2a06f512268088a0ec3cf32f0ddc81ae"
+    }
   },
   "7469": {
     "decision": "accept",
     "drawing": "5d8f77ce4c693a68dab13a6c5c8eab78b87407a3c56d8197dd2a4d464b0ceaaa",
-    "renders": {
-      "7469-B.png": "c9a05289da6a0490621c0b9ea7bc4df0bfb7522a95fd1d77508842bb7d7d0f52",
-      "7469-B-garden.png": "83db0f4e189876ca50e9af083d8307983f6dd471ae38c2a3033b7de2e7f58252"
-    },
     "evidence": [
+      "1811280386364942",
       "867775238825798",
       "2761307914073920",
-      "1811280386364942"
+      "571180302046199"
     ],
-    "note": "The dark railing sits on the landing. The bed between the two walks is open at the sidewalk. A low fence is visible on the right. Shrubs obscure its ends."
+    "note": "Separate approaches flank the open centre bed. The middle rail sits on the landing and the right fence is partly hidden by planting, leaving its ends uncertain.",
+    "renders": {
+      "7469-A-garden.png": "0727c752d4984d27be6cf6b9660666b4b103fa4654ee868dc49cc616c7e702ad",
+      "7469-A.png": "f05acf1d98d9410ea349e8338c938caeab03d8b05a4b14d9a484d121d14651c1"
+    }
+  },
+  "7470": {
+    "decision": "accept",
+    "drawing": "397a48e673b18c6192d964c6ac48660e3221c5214d4da7a02e8826cfec56476c",
+    "evidence": [
+      "571180302046199",
+      "8799316703426410",
+      "2951994478288243"
+    ],
+    "note": "The timber skirt, projecting canopy, pale entrance and stair descending left agree with the photos. The exposed side of the adjacent building appears too plain.",
+    "renders": {
+      "7470-B-garden.png": "4b212d03cb63c2768a5eeb9a0e91600c2010bf719b366ad939fac98e540b4991",
+      "7470-B.png": "4ee5bb28bfe0cc0ebbca7301ffb7f9764cd54b682cdfd527ccc23de71cd3e7a3"
+    }
+  },
+  "7472": {
+    "decision": "accept",
+    "drawing": "d48352f6035ee2ffe72dac06aef8f9820873d3b7303abee7dbdc9ac322a7294e",
+    "evidence": [
+      "1811280386364942",
+      "1227697558447247",
+      "543053781996008"
+    ],
+    "note": "Both iron panels are visible flanking the main approach, with an open route between them. The slim door light and pale cornice ends match. The left stair still needs a setback check.",
+    "renders": {
+      "7472-A-garden.png": "b3262864200355d67452dfa7e114511ea5fe88fec7a7e13135778df45f9b5050",
+      "7472-A.png": "8f8685c83d3fd07f591b18e2d9b292f962ac8b02f4ea8a707a38d2c7e4fb0e91"
+    }
   },
   "7473": {
     "decision": "accept",
-    "drawing": "f32de32d7cf4d9c204262ca90d280d308fa27195358c3c210f8d304b19af5203",
-    "renders": {
-      "7473-B.png": "3b10c1e9abe31ebb07c5e8ae70e0412f0d82b1464d357c77681d2441828ec34f",
-      "7473-B-garden.png": "a085c86331dc53aeadbb5e8b76ad31261ef6339d6a339aa94cdc5b451beddefe"
-    },
+    "drawing": "1377deaef3d9165e7e10bbec60504a53c5af6c2d89101da06905a71f6273c797",
     "evidence": [
+      "1078642113655381",
+      "1471241674266780",
       "8799316703426410",
-      "1811280386364942",
-      "1227697558447247",
-      "867775238825798"
+      "867775238825798",
+      "2761307914073920"
     ],
-    "note": "Two low dark panels flank the walk. The right fence turns toward the buildings. The stair exit is clear. The photos leave the gate uncertain."
+    "note": "The shallow pitched porch, stepped window heads and two low dark panels match. The photo shows a sharper stair bend than the model.",
+    "renders": {
+      "7473-B-garden.png": "5b4a7003aad19eb95da63e1b52297410e847bd1a958e6cb846b365ac1a16a1df",
+      "7473-B.png": "9da213829b7ef63fb53fbb3a34f36520d321d3091bb2bb47caa695b09d098bf8"
+    }
+  },
+  "7476": {
+    "decision": "accept",
+    "drawing": "464bdc8f92408ec47b4757f6511846fce6f57c03171df8f6051270155d2f3c11",
+    "evidence": [
+      "1227697558447247",
+      "543053781996008",
+      "1078642113655381"
+    ],
+    "note": "Low black panels flank the short steps and leave the right stair approach clear. The mapped setback still places the stair foot on the sidewalk and exposes a pale strip beside the neighbour.",
+    "renders": {
+      "7476-B-garden.png": "8cb4982144c7288062a2220ed85e6c086f5542dd0e991dcd7e431634861783c1",
+      "7476-B.png": "3af44dac9fce1eae0a0ce8f5def2ab808c0dfe3ddf2a025449cee5489b0bd7fb"
+    }
+  },
+  "7477": {
+    "decision": "accept",
+    "drawing": "980713c0f169dcb7eb25e523d04e60c8b513db795a6819bf8a58bf5f6e1ef4ae",
+    "evidence": [
+      "562655602968350",
+      "1238873587262388",
+      "2951994478288243",
+      "1227697558447247"
+    ],
+    "note": "The left balconies and garage now join the neighbouring brickwork without a recess. The narrow railed approach is clear, though the garage slope is approximate.",
+    "renders": {
+      "7477-B-garden.png": "9e5a6992eeaf791a838bcd409ffc03af72c8f38a6a15e5776ba7b11fdb080bdc",
+      "7477-B.png": "9d142c20ec8e88cc1f5228e869d6a6a53d4c09780fb12b8b96bd50e1b0ead649"
+    }
+  },
+  "7480": {
+    "decision": "accept",
+    "drawing": "7dc1d552b456d28b977b83e35e2ff2768eb8ecb2382c18a27024a9fd5e0de61b",
+    "evidence": [
+      "1471241674266780",
+      "543053781996008",
+      "1078642113655381"
+    ],
+    "note": "The narrow upper window and single ground door now sit inside pale trim on the projecting bay. Door finish and the side wall windows facing the driveway remain approximate.",
+    "renders": {
+      "7480-B-garden.png": "f3216a2943756e45fc5823a51f2426554a86713673b79578a1ffb9944c9ea0a9",
+      "7480-B.png": "769089ae833b0a61775fb5b780d15255675b7fed61149ce7ac8bb89b4708eaf2"
+    }
+  },
+  "7481": {
+    "decision": "accept",
+    "drawing": "d02eb9552fb69c9a75b72113c2b7237514814942a4ce8c1fe26dad0e196a2c44",
+    "evidence": [
+      "562655602968350",
+      "1238873587262388",
+      "1471241674266780",
+      "1978979122554456"
+    ],
+    "note": "Continuous brick connects both sides of this stairwell. Brown balconies and a broad basement window agree with the photos, while the roof trim is approximate.",
+    "renders": {
+      "7481-B-garden.png": "be2dd2375ade15b55283b589b2bfe2852d5031408fe41f6ac27e7925d63e3430",
+      "7481-B.png": "c13e46d7f180ef8e09fc688a82e9cb6dbe9c4e41753b0106219a6c882a7bdd7c"
+    }
+  },
+  "7485": {
+    "decision": "accept",
+    "drawing": "b62e0c09f55f68f14d5177fe8178f426445687972e4cdc153e8a4c7e90eaccd9",
+    "evidence": [
+      "559376673221347",
+      "1078642113655381",
+      "1238873587262388",
+      "1471241674266780",
+      "1227697558447247"
+    ],
+    "note": "The right panel borders the ramp and the dark garage sits below the left balcony stack. The evergreen obscures the fence corner.",
+    "renders": {
+      "7485-A-garden.png": "10cc105e937f52a67d967afa96f96f29e09451188b5c0df0b9f4c98c4a30ab22",
+      "7485-A.png": "31e7bdd6b43b360398a35ad32415d4417236a1573e838ab1288bb159a0e3103f"
+    }
+  },
+  "7486": {
+    "decision": "accept",
+    "drawing": "1d0865d16afc5544db8568a18388de20060978652b8f3dbda65488894897825e",
+    "evidence": [
+      "1078642113655381",
+      "559376673221347",
+      "1667749083795273"
+    ],
+    "note": "The left balcony, pale parapet and right awning match the clear views. The balcony balusters are simpler and the narrow space between neighbours still needs checking.",
+    "renders": {
+      "7486-B-garden.png": "903b89c8514329464df9bd4729652b016d9cb46055a9df569ef42823feae0e16",
+      "7486-B.png": "110cdd6e67396ae0c78041fe93e90f05def9ba3903226373a3b7ed0ee2f79006"
+    }
+  },
+  "7489": {
+    "decision": "accept",
+    "drawing": "914dc959cd4ac2b8fff0413ae438eda3c89a665a5754741dbc97a010d9d25dfb",
+    "evidence": [
+      "1062771761765361",
+      "580995301114444",
+      "1078642113655381",
+      "562655602968350"
+    ],
+    "note": "The short left fence aligns with the ramp and the garage is dark below the pale balcony screens. Parked cars obscure some of the driveway.",
+    "renders": {
+      "7489-A-garden.png": "400f6e083f885e750099d0260bbabf6302c9b284cf1b4b0e6d22135c09153da8",
+      "7489-A.png": "8e720c42e250cfdfd17e5c755c80addfdacb8d0868d5caa71021ff9c92e38e7b"
+    }
+  },
+  "7490": {
+    "decision": "accept",
+    "drawing": "11df5c9b01a75bb4e229b0295e19350487f0afd0d6e7c70e7f586e40c6c60e95",
+    "evidence": [
+      "1307400970672376",
+      "580995301114444",
+      "1543288653220588"
+    ],
+    "note": "The two tall panes sit under a shared transom, with the stair and fence opening centred below. The left upper stair reaches farther into the sidewalk than the photographs suggest.",
+    "renders": {
+      "7490-B-garden.png": "0294541906011deee43b041f21db9779b98bf1272998e57dc1e447dbedf24ca3",
+      "7490-B.png": "13ed16803d57a3a8ac67de45f2a7fe238709a8f6b7d9d67d5c3b81a21bf8409f"
+    }
+  },
+  "7493": {
+    "decision": "accept",
+    "drawing": "b21a142f703b240147b0aa410d97dc2955ae938896443ce5704b06c055befc10",
+    "evidence": [
+      "1543288653220588",
+      "1062771761765361",
+      "580995301114444",
+      "559376673221347",
+      "1307400970672376"
+    ],
+    "note": "The white gate now meets the short left panel and the hedge sits behind the long right panel. Shrub heights and the angle of the open gate remain estimates.",
+    "renders": {
+      "7493-B-garden.png": "b5d87e51c6d8c4e98fe1b1e2dfabf4b3d5fa5e62a9e3edfe97357749342274c5",
+      "7493-B.png": "3308a7b1e4d33ea3e7f5638e53c4a6fb4d9651586caf78bd52f384eb1df5d284"
+    }
+  },
+  "7497": {
+    "decision": "accept",
+    "drawing": "3feb16b987767543521d36d5f8501cc07b7fcaa6cdcddb52265e45d076a019b9",
+    "evidence": [
+      "1266029187727457",
+      "1062771761765361",
+      "580995301114444"
+    ],
+    "note": "The paired balcony doors, darker open treads, iron corner fence and planting on both sides now read clearly. The exact fence end near the right stair is uncertain.",
+    "renders": {
+      "7497-A-garden.png": "7f355ccbd7ec1c1833d49e1e4c89cdf35496a2106a9ac4dcb5ed950d45f2c474",
+      "7497-A.png": "a656cadeba51d812cf3231b76d0a5a84156a265056de41a23e98d4f103380d78"
+    }
   }
 }

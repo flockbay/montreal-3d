@@ -90,8 +90,14 @@ class AvenueExportTest(unittest.TestCase):
         wings = 0
         for k, bay in zip(stairwell.TEST, stairwell.BAYS, strict=True):
             d = self.by_number[k]
-            self.assertEqual(d["brick"], stairwell.build()["brick"])
-            self.assertEqual(len(d["flight"]), 17)
+            self.assertEqual(
+                d["brick"], self.by_number[next(iter(stairwell.TEST))]["brick"]
+            )
+            self.assertGreater(len(d["flight"]), 1)
+            for upper, lower in zip(d["flight"], d["flight"][1:]):
+                self.assertTrue(0 < upper[0][1] - lower[0][1] < 0.32)
+                self.assertAlmostEqual(lower[0][1], lower[1][1])
+                self.assertGreater(math.dist(*lower), 0.5)
             start, end = d["flight"][0][0], d["flight"][-1][0]
             self.assertAlmostEqual(start[1], bay["upper"])
             self.assertAlmostEqual(end[1], bay["lower"])

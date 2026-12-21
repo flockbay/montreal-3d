@@ -260,6 +260,8 @@ def gardens(rows, records, district):
         spec = records[row["name"][:4]].get("garden")
         if not spec:
             continue
+        if spec.get("sidePanel") and "path" not in row:
+            spec = dict(spec, bounds=spec["sidePanel"], gates=[])
         width = math.dist(row["a"], row["b"])
         base = ground([(x + y) / 2 for x, y in zip(row["a"], row["b"])])
         count_before = len(row["rods"])
@@ -267,7 +269,7 @@ def gardens(rows, records, district):
             min(sidewalk_depth(row, walks, u * width) for u in (-0.5, 0, 0.5)) - 0.14
         )
         gate = open_gate(row, spec, width, depth, paths, paving, base, ground)
-        if "fence" in spec and 1.5 < depth < 10:
+        if "fence" in spec and (0.5 if spec.get("shallow") else 1.5) < depth < 10:
             a, b = [(u * width, 0, depth) for u in (-0.5, 0.5)]
             line = sh.LineString([point(row, a), point(row, b)])
             clear = line.difference(paths.buffer(0.09))
@@ -365,9 +367,10 @@ def gardens(rows, records, district):
                     plants.append([p.x, p.y, h * (1 + 0.21 * math.sin(index * 3.7))])
         if plants:
             row["hedges"] = plants
-        placed[row["name"][:4]] = dict(
-            plants=len(plants), rods=len(row["rods"]) - count_before, gate=gate
-        )
+        lot = placed.setdefault(row["name"][:4], dict(plants=0, rods=0, gate=None))
+        lot["plants"] += len(plants)
+        lot["rods"] += len(row["rods"]) - count_before
+        lot["gate"] = gate or lot["gate"]
     return placed
 
 
@@ -433,7 +436,7 @@ def yard_specs(rows, records, sites, results):
                         bounds=[[v["start"], v["end"]] for v in rails],
                     )
                     used.extend(rails)
-        for item in proposals("gates"):
+        for item in ([] if "gates" in spec else proposals("gates")):
             if item["kind"] == "iron" and not (
                 "fence" in spec or list(fence_runs(row))
             ):
@@ -467,7 +470,12 @@ def open_gate(row, spec, width, depth, paths, paving, base, ground):
                 < 0.12
             ):
                 continue
-            for offset in [ends[-1] + 0.09, ends[0] - 0.09]:
+            hinges = {"left": ends[0] - 0.09, "right": ends[-1] + 0.09}
+            for offset in (
+                [hinges[gate["hinge"]]]
+                if "hinge" in gate
+                else [hinges["right"], hinges["left"]]
+            ):
                 if part.length > 2 and abs(offset - center) > 1.1:
                     continue
                 if abs(offset) > width / 2 - 0.06:
@@ -518,7 +526,17 @@ def open_gate(row, spec, width, depth, paths, paving, base, ground):
                         )
                 else:
                     row["rods"].extend(
-                        section(row, a, 0, span, 0.81, "#302d29", base, ground, (0, -1))
+                        section(
+                            row,
+                            a,
+                            0,
+                            span,
+                            0.81,
+                            gate.get("paint", "#302d29"),
+                            base,
+                            ground,
+                            (0, -1),
+                        )
                     )
                 return gate["kind"]
     return None

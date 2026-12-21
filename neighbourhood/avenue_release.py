@@ -10,6 +10,8 @@ from pathlib import Path
 
 import shapely as sh
 
+from neighbourhood.avenue_audit import study
+from neighbourhood.avenue_masonry import join
 from neighbourhood.avenue_access import clear_entrances, gardens, yard_specs
 from neighbourhood.avenue_signoff import FOLDER, require_review
 from neighbourhood.avenue_seams import (
@@ -172,6 +174,8 @@ def release(preview=False):
                 (bottom - y) / 100,
             ]
         aprons = paving(record, "path" in d)
+        if study[d["name"][:4]].get("paved"):
+            aprons = [[0, record["width"]]]
         if aprons:
             d["paving"] = aprons
     fits = fit_returns(drawings, report["records"])
@@ -179,6 +183,7 @@ def release(preview=False):
     (WORK / "returns.json").write_text(json.dumps(fits, indent=2))
     for roof_id, rows in groups.items():
         if not roofs[roof_id].get("pitch"):
+            join(rows, roofs[roof_id])
             partition(rows, roofs[roof_id])
     overlaps = clear_entrances(drawings, data)
     folder = WORK / "gardens"
@@ -186,7 +191,12 @@ def release(preview=False):
     detections = json.loads((folder / "detections.json").read_text())
     from neighbourhood.avenue_yards import connect
 
-    connections = connect(drawings, sites, data)
+    connections = connect(
+        drawings,
+        sites,
+        data,
+        {k: v["evidence"] for k, v in study.items() if v.get("direct")},
+    )
     (WORK / "yards/connections.json").write_text(json.dumps(connections, indent=2))
     for connection in connections.values():
         sources.update(connection["support"])
@@ -202,7 +212,8 @@ def release(preview=False):
             )
         )
         features.update(
-            applied=changed, sources=spec["gardenSources"] if changed else []
+            applied=changed,
+            sources=(spec["gardenSources"] or study[k]["evidence"]) if changed else [],
         )
         sources.update(features["sources"])
     text = attribution(credits.read_text(), sources)

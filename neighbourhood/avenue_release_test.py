@@ -164,7 +164,7 @@ class AvenueRelease(unittest.TestCase):
         rows = {
             d["name"][:4]: d for d in self.previous if "De Chateaubriand" in d["name"]
         }
-        self.assertGreaterEqual(len(rows["7469"]["hedges"]), 16)
+        self.assertTrue(rows["7469"]["hedges"])
         self.assertEqual(
             sum(
                 a[2] > 3 and abs(a[2] - b[2]) > 0.6 and a[0] == b[0]

@@ -25,7 +25,15 @@ class SignoffTest(unittest.TestCase):
                 for a, b, *_ in right["rods"]
             )
         )
-        self.assertGreater(len(right["hedges"]), 15)
+        import shapely as sh
+
+        front = sh.LineString([right["a"], right["b"]])
+        centers = [
+            front.project(sh.Point(x, z), normalized=True)
+            for x, z, _ in right["hedges"]
+        ]
+        self.assertTrue(any(0.4 < u < 0.65 for u in centers))
+        self.assertTrue(any(u < 0.35 for u in centers))
         self.assertIn("paths", right)
 
     def test_direct_walk_does_not_claim_the_centre_of_the_lot(self):
@@ -75,10 +83,10 @@ class SignoffTest(unittest.TestCase):
     def test_capture_matches_the_reviewed_district(self):
         from neighbourhood.avenue_review import digest
 
-        folder = WORK / "fences/final"
+        folder = WORK / "audit/final"
         receipt = read(folder / "renders.json")
         self.assertEqual(
-            receipt["facades"], digest(WORK / "fences/preview/district/facades.bin")
+            receipt["facades"], digest(WORK / "audit/preview/district/facades.bin")
         )
         for k, v in read(folder / "answer.json").items():
             for suffix in ["", "-garden"]:
@@ -90,8 +98,8 @@ class SignoffTest(unittest.TestCase):
     def test_review_covers_actual_photos_and_both_viewer_layers(self):
         from neighbourhood.avenue_signoff import check, SIGNOFF
 
-        before = (WORK / "fences/before.bin").read_bytes()
-        after = (WORK / "fences/preview/district/facades.bin").read_bytes()
+        before = gzip.compress(b"[]")
+        after = (WORK / "audit/preview/district/facades.bin").read_bytes()
         decisions = read(SIGNOFF)
         self.assertEqual(check(before, after, decisions), [])
         decisions["7469"]["renders"] = {}

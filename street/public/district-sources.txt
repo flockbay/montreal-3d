@@ -157,6 +157,7 @@ Ville de Montréal (VdM) on Mapillary, CC BY-SA 4.0. We used panoramas to estima
 https://creativecommons.org/licenses/by-sa/4.0/
 https://www.mapillary.com/app/?pKey=1030559662147870&focus=photo
 https://www.mapillary.com/app/?pKey=1042881524300159&focus=photo
+https://www.mapillary.com/app/?pKey=1053624633224305&focus=photo
 https://www.mapillary.com/app/?pKey=1056362209274416&focus=photo
 https://www.mapillary.com/app/?pKey=1060750701933927&focus=photo
 https://www.mapillary.com/app/?pKey=1062529235363405&focus=photo

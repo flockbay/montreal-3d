@@ -15,6 +15,7 @@ from neighbourhood import (
     kit_review,
     stairwell,
 )
+from neighbourhood import avenue_audit
 from neighbourhood import block_architect as arch
 from neighbourhood import block_architect_report as report
 from neighbourhood import block_avenue as avenue
@@ -335,6 +336,7 @@ def export():
             info["garden"] = detail["garden"]
             if ids := detail.get("gardenViews"):
                 info["sources"] = sorted(set(info["sources"]) | set(ids))
+        plan = avenue_audit.adjust(k, plan, info)
         matches = faces[name]
         (roof_id,) = {f["roof"] for f in matches}
         roof = roofs[roof_id]
@@ -346,6 +348,8 @@ def export():
             if k in connected
             else drawings(k, plan, matches, parts, roof)
         )
+        for piece in pieces:
+            avenue_audit.finishes(piece)
         width = sum(span(f) for f in matches)
         l, t, r, g = plan["wall"]
         if k in connected:
@@ -355,6 +359,9 @@ def export():
                     for key in stairwell.TEST
                     for v in [*stairwell.SOURCES[key]["working"], stairwell.TEST[key]]
                 }
+            )
+            info["sources"] = sorted(
+                set(info["sources"]) | set(avenue_audit.study[k]["evidence"])
             )
             info["choice"] = "connected"
             parts = {"shared wings": True}

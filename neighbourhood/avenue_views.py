@@ -99,15 +99,23 @@ def catalogue():
     return records
 
 
+def projections(key, row):
+    for camera in row["review"]:
+        yield camera, OUT / f"{key}-{camera}.jpg"
+    camera = row["check"]
+    yield camera, WORK / "audit/check" / f"{key}-{camera}.jpg"
+
+
 def sheets():
     records = catalogue()
     OUT.mkdir(exist_ok=True)
+    (WORK / "audit/check").mkdir(parents=True, exist_ok=True)
     requests = defaultdict(list)
     for job in report.cal.inputs():
         key = job[2]["address"][:4]
         row = records[key]
-        for camera in row["review"]:
-            requests[camera].append((key, job))
+        for camera, target in projections(key, row):
+            requests[camera].append((target, job))
     files = photos()
     for camera, batch in requests.items():
         src = files[camera]
@@ -116,7 +124,7 @@ def sheets():
         full = cv.imread(str(src.with_suffix(".jpg")))
         if full is None:
             raise ValueError(camera)
-        for key, job in batch:
+        for target, job in batch:
             face = job[2]
             width = math.dist(face["a"], face["b"])
             # Include both adjoining walls and the ground beyond the stoop.
@@ -133,7 +141,7 @@ def sheets():
                     projection.camera_rotation(meta),
                 ),
             )
-            if not cv.imwrite(str(OUT / f"{key}-{camera}.jpg"), image):
+            if not cv.imwrite(str(target), image):
                 raise OSError(camera)
     for key, record in records.items():
         ids = record["review"]

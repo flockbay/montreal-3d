@@ -18,3 +18,16 @@ class AvenueViewsTest(unittest.TestCase):
         self.assertIn("867775238825798", sample["review"])
         self.assertIn("2761307914073920", sample["review"])
         self.assertEqual(records["7300"]["check"], "2304887416539887")
+
+    def test_reserved_views_have_separate_projection_files(self):
+        from neighbourhood.avenue_views import projections, OUT
+        import json
+
+        records = json.loads((OUT / "inventory.json").read_text())
+        for key, row in records.items():
+            files = dict(projections(key, row))
+            self.assertEqual(set(files), {*row["review"], row["check"]})
+            self.assertEqual(files[row["check"]].parent, OUT.parent / "audit/check")
+            for camera in row["review"]:
+                self.assertEqual(files[camera].parent, OUT)
+            self.assertTrue(all(file.is_file() for file in files.values()))

@@ -9,7 +9,7 @@ import json
 from neighbourhood.avenue_review import WORK, digest, read
 
 SIGNOFF = Path(__file__).with_suffix(".json")
-FOLDER = WORK / "fences"
+FOLDER = WORK / "audit"
 CAPTURE = FOLDER / "final"
 
 

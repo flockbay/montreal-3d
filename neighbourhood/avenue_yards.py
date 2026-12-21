@@ -411,7 +411,7 @@ def paving_views(key, site, x, width, start, end):
     return support
 
 
-def connect(rows, sites, district):
+def connect(rows, sites, district, confirmed=None):
     """Extend front-facing stair feet with corroborated paving to the sidewalk."""
     import shapely as sh
     from neighbourhood.avenue_access import sidewalk_depth, point
@@ -422,12 +422,13 @@ def connect(rows, sites, district):
     for row in rows:
         k = row["name"][:4]
         site = sites[k]
-        if not row["flight"] or site["split"] or "rampRails" in row:
+        evidence = (confirmed or {}).get(k)
+        if not row["flight"] or (site["split"] and not evidence) or "rampRails" in row:
             continue
         a, b = row["flight"][-1]
         if max(abs(a[1]), abs(b[1])) > 0.01 or abs(a[2] - b[2]) > 0.2:
             continue
-        width = abs(a[0] - b[0])
+        width = max(0.8 if evidence else 0, abs(a[0] - b[0]))
         x = (a[0] + b[0]) / 2
         if not 0.75 <= width <= 1.45 or abs(x) + width / 2 > site["width"] / 2:
             continue
@@ -446,7 +447,7 @@ def connect(rows, sites, district):
         points = [point(row, [u, 0, z]) for u, t in zip(xs, ends) for z in (start, t)]
         if len(roads.query(sh.MultiPoint(points).convex_hull, predicate="intersects")):
             continue
-        support = paving_views(k, site, x, width, start, end)
+        support = evidence or paving_views(k, site, x, width, start, end)
         if len(support) < 2:
             continue
         index = len(row["boxes"])
