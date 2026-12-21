@@ -1,0 +1,23 @@
+{
+  "front-010": {
+    "id": "1216826292702875",
+    "openings": [
+      ["pair",145,209,254,301],["pair",276,209,386,301],["pair",435,209,530,301],["pair",580,209,693,301],["pair",717,209,821,301],
+      ["wide",235,401,389,509],["pair",581,401,690,509],["pair",713,401,821,509],
+      ["sash",227,538,272,597],["sash",284,538,331,597],["sash",342,538,389,597],["pair",581,538,692,597]
+    ],
+    "uncertain":[["glazed",460,492,508,599],["solid",139,402,212,587],["pair",713,538,820,598]],
+    "note":"The five upper windows and three separate basement sashes are much clearer. The left passage is a solid door in the model. I excluded both entry recesses and the basement window behind the car from the main count."
+  },
+  "front-159": {
+    "id":"1079020750525449",
+    "openings":[
+      ["pair",158,105,213,204],["glazed",263,105,310,208],["pair",384,105,444,204],
+      ["glazed",121,279,168,410],["pair",186,279,241,376],["glazed",264,279,310,406],["pair",384,279,445,376],
+      ["pair",149,450,204,545],["light",239,454,310,574],["pair",384,450,446,545]
+    ],
+    "corners":[[221,206],null,[108,418],null],
+    "foot":[77,646],
+    "note":"A second door at the left shifts the middle window inward. The upper flight to the top balcony is missing. Branches and the lamppost hide both right ends. The curb anchors the stair height, with no local ground return."
+  }
+}
