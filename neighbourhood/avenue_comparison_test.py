@@ -16,3 +16,8 @@ class Comparison(unittest.TestCase):
             self.assertNotEqual(r["old"], r["city"])
             for path in [r["old"], r["city"], *r["images"]]:
                 self.assertTrue(path.startswith("file:///"))
+
+    def test_full_review_links_all_working_angles(self):
+        row = next(r for r in comparisons() if r["name"].startswith("7469"))
+        self.assertGreater(len(row["angles"]), 10)
+        self.assertTrue(all("2951994478288243" not in uri for uri in row["angles"]))

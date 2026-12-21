@@ -9,10 +9,12 @@ def comparisons():
     first = read(WORK / "answer.json")
     decisions = read(WORK / "review/decisions.json")
     frozen = read(WORK / "review/comparison.json")
-    final = read(WORK / "final/answer.json")
+    gallery = WORK / "seams/complete"
+    final = read(gallery / "answer.json")
     report = read(WORK / "provenance.json")["records"]
     overlap = read(WORK / "overlaps.json")
     photos = references()
+    angles = read(WORK / "angles/inventory.json")
     signs = read(Path(__file__).with_name("avenue_signs.json"))
     if (
         not first.keys()
@@ -34,7 +36,7 @@ def comparisons():
             return p.resolve(strict=True).as_uri()
 
         def view(label):
-            return uri(WORK / "final/compare" / f"{k}-{label}.png")
+            return uri(gallery / "compare" / f"{k}-{label}.png")
 
         vote = decisions[k]["choice"]
         verdict = {"tie": "Tie", "hidden": "Unclear"}.get(
@@ -45,6 +47,8 @@ def comparisons():
             for field in ("reference", "alternate")
             if photos[k][field]
         ]
+        if source := report[k].get("approachSource"):
+            images[1:] = [uri(WORK / "angles" / f"{k}-{source}.jpg")]
         if len(images) == 1 and row["name"] in signs:
             # A separate working angle can reveal a sign after the blind review.
             detail = photos[k]["reference"].with_name(f"{k}-1.jpg")
@@ -54,6 +58,10 @@ def comparisons():
                 name=row["name"],
                 stop=row["stop"],
                 images=images,
+                angles=[
+                    uri(WORK / "angles" / f"{k}-{c}.jpg") for c in angles[k]["review"]
+                ],
+                sheet=uri(WORK / "angles" / f"{k}.jpg"),
                 city=view(row["city"]),
                 old=view("AB".replace(row["city"], "")),
                 verdict=verdict,

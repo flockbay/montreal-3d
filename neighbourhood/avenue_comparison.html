@@ -28,6 +28,7 @@ p{font-size:14px;max-width:84ch;margin:6px 0;color:#455f58}
 <figure><figcaption>Base model</figcaption><img alt="Procedural façade" id="old"></figure>
 <figure><figcaption><span>Reconstruction</span></figcaption><img alt="Revised façade" id="city"></figure>
 </section>
+<p><a target="_blank" id="sheet">All angles</a> · <button id="back">← Camera</button> <span id="camera"></span> <button id="forward">Camera →</button> <button id="reset">Reference</button></p>
 <p id="issues"></p>
 <footer><div><b id="vote"></b><p>The AI reviewer compared the first round in random order. These renders include subsequent corrections. Both 3D views use the same camera with vegetation hidden. The photograph can show a different angle.</p></div><small id="count"></small></footer>
 <p>Photos from Ville de Montréal via Mapillary, CC BY-SA 4.0. This file reads local images on the mini.</p>
@@ -40,6 +41,19 @@ let index=0,angle=0;
 function show(i){
  index=(i+rows.length)%rows.length;
  const r=rows[index]; angle=0;
+ get("sheet").href=r.sheet;
+ get("sheet").textContent="All "+r.angles.length+" working views";
+ let view=-1;
+ function select(delta){
+   view=view<0?(delta>0?0:r.angles.length-1):(view+delta+r.angles.length)%r.angles.length;
+   get("photo").src=r.angles[view];
+   get("camera").textContent=(view+1)+" / "+r.angles.length;
+ }
+ get("camera").textContent="";
+ get("forward").onclick=()=>select(1);
+ get("back").onclick=()=>select(-1);
+ get("reset").onclick=()=>show(index);
+ get("angle").onclick=()=>{view=-1; get("camera").textContent="";get("photo").src=r.images[angle=1-angle]};
  get('address').value=index;
  get('walk').href='https://montreal3d.vercel.app/?facades='+r.stop;
  get('angle').hidden=r.images.length<2;
@@ -50,7 +64,7 @@ function show(i){
 }
 get('prev').onclick=()=>show(index-1);
 get('next').onclick=()=>show(index+1);
-get('angle').onclick=()=>get('photo').src=rows[index].images[angle=1-angle];
+
 get('address').onchange=e=>show(Number(e.target.value));
 document.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')show(index-1);if(e.key==='ArrowRight')show(index+1)};
 show(rows.findIndex(r=>r.name.startsWith('7469')));
