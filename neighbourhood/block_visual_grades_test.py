@@ -109,3 +109,20 @@ class ReviewTest(unittest.TestCase):
         self.assertAlmostEqual(
             planter[1] + planter[3] / 2, y - d["railHeight"], delta=3
         )
+
+    def test_full_review_keeps_visible_checks_and_obscured_details_separate(self):
+        reviews = review.records()
+        self.assertEqual(set(arch.plans()), set(reviews))
+        for record in reviews.values():
+            names = [item[0] for item in record["items"]]
+            self.assertEqual(len(names), len(set(names)))
+            self.assertEqual(sum(item[1] != "hidden" for item in record["items"]), 8)
+            review.verdicts(record, record["signature"], False)
+        self.assertEqual(reviews["7415"]["changes"]["entrySide"], "right")
+        self.assertTrue(reviews["7443"]["changes"]["unrailedSteps"])
+
+    def test_projected_lip_uses_camera_shift_and_skips_hidden_corner(self):
+        camera = {"pose": [3, 2.4, 12], "shift": [12, -6]}
+        deck = [400, 700, 420, 2, "plain"]
+        errors = review.corner_errors(deck, camera, [None, [752, 384]])
+        self.assertEqual(errors, [10])

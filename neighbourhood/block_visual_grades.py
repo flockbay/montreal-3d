@@ -52,6 +52,22 @@ def revise(original, record):
     return plan
 
 
+def corner_errors(deck, camera, marks):
+    """Distances to the photographed front corners in the uncropped wall frame."""
+    left, right, top, depth, _ = deck
+    return [
+        float(
+            np.linalg.norm(
+                np.subtract(
+                    arch.project(x, top, depth, camera["pose"], camera["shift"]), mark
+                )
+            )
+        )
+        for x, mark in zip((left, right), marks, strict=True)
+        if mark is not None
+    ]
+
+
 def signature(row):
     """Tie the visual judgments to the exact drawings and source views."""
     evidence = {k: row[k] for k in ("models", "views", "width", "height", "crop")}
@@ -96,10 +112,18 @@ def run(dest, draft=False):
     records_by_key = records()
     plans = arch.plans()
     rows = report.comparisons(dest, keys=records_by_key)
+    distances = []
     for row in rows:
         key = row["name"][:4]
         rec = records_by_key[key]
         plan = revise(plans[key], rec)
+        if check := rec.get("corners"):
+            camera = next(v for v in row["views"] if v["label"] == check["view"])
+            errors = [
+                corner_errors(p["decks"][check["deck"]], camera, check["marks"])
+                for p in (plans[key], plan)
+            ]
+            distances.extend(zip(*errors, strict=True))
         row["models"] = [row["models"][1], arch.construct(plan, row["width"])]
         digest = signature(row)
         print(key, digest)
@@ -109,6 +133,11 @@ def run(dest, draft=False):
             else rec["note"]
         )
         row["grades"], row["review"] = verdicts(rec, digest, draft)
+    if distances:
+        first, last = np.mean(distances, axis=0) / 2.5
+        print(
+            f"{len(distances)} balcony corners on 540 px sheets, mean distance {first:.2f} to {last:.2f} px"
+        )
     report.write_gallery(
         rows, dest / ("Montreal3D-Draft.html" if draft else "Montreal3D-Review.html")
     )

@@ -98,7 +98,7 @@
         "I left the estimate unchanged."
       ]
     ],
-    "signature": "9fe63b5c8732514f32f5969e46b4ced1896cc0276e9ca9c64409172caeab53af"
+    "signature": "58872583f041244222003ba3be2773184f64c377ce1a3ac31d72435638ffb717"
   },
   "7397": {
     "changes": {
@@ -241,6 +241,1289 @@
         "I kept the count provisional."
       ]
     ],
-    "signature": "239467f118d756f1bba8220908a836157185b53a49affa7a8071b004dc401746"
+    "signature": "ce2830a787f8b0837ca639896fb4a66be0102e93f40aace0b6961d97cbce5cbd"
+  },
+  "7400": {
+    "changes": {
+      "brick": "#adaea8",
+      "openings": [
+        ["pair", 305, -25, 478, 80],
+        ["slider", 630, -25, 795, 159],
+        ["pair", 305, 228, 478, 338],
+        ["slider", 630, 228, 795, 413],
+        ["pair", 305, 485, 478, 598],
+        ["picture", 625, 488, 735, 660],
+        ["side", 760, 488, 890, 692],
+        ["garage", 255, 722, 498, 885],
+        ["dark", 508, 722, 588, 885]
+      ],
+      "decks": [
+        [605, 898, 159, 1.29, "plain"],
+        [605, 898, 413, 1.29, "plain"],
+        [602, 912, 692, 1.03, "low"]
+      ],
+      "fascia": "#a19a8e",
+      "details": [
+        [449, 31, 53, 5, 1, 5, "#242122"],
+        [449, 285, 53, 5, 1, 5, "#242122"],
+        [449, 541, 53, 5, 1, 5, "#242122"],
+        [680, 553, 111, 6, 1, 5, "#cfc7b6"],
+        [662, 574, 4, 169, 1, 5, "#cfc7b6"],
+        [696, 574, 4, 169, 1, 5, "#cfc7b6"],
+        [809, 589, 11, 203, 1, 5, "#e7e2d8"],
+        [857, 582, 56, 190, 1, 5, "#5d5c59"],
+        [857, 607, 56, 6, 1, 5, "#ede6d8"],
+        [506, 795, 15, 171, 77, 15, "#ded6c9"],
+        [706, 128, 32, 20, 120, 25, "#88463b"],
+        [391, 867, 275, 38, 4, 7, "#181617"],
+        [548, 867, 81, 38, 4, 8, "#181617"],
+        [739, 589, 16, 199, 5, 14, "#e3dac8"],
+        [892, 589, 16, 199, 5, 14, "#e3dac8"]
+      ],
+      "entry": [810, 185, 8],
+      "panes": {
+        "pair": [2, 1]
+      },
+      "glass": "#60636a",
+      "sashColors": ["#51515a", "#536379", "#63534a", "#494139"],
+      "base": "#80776e",
+      "leaf": "#1e1b1b",
+      "railHeight": 77,
+      "eaves": [
+        [230, 895, -107, 56, 71, "#28252a"],
+        [225, 590, 654, 92, 54, "#27252a"]
+      ],
+      "going": 27,
+      "garage": "#121117"
+    },
+    "note": "The narrow right pane repeats on three floors. The garage and the little door beside it sit under a separate sloped roof.",
+    "items": [
+      [
+        "Floor sequence",
+        "close",
+        "Three occupied levels above the garage.",
+        "close",
+        "The same three rows remain visible above the garage."
+      ],
+      [
+        "Left windows",
+        "miss",
+        "Three equal splits miss the wide pane at left and the divided light at right.",
+        "close",
+        "The narrow right light has a horizontal bar on all three floors."
+      ],
+      [
+        "Right balconies",
+        "partial",
+        "The top platform cuts across the slider too high.",
+        "partial",
+        "Both levels line up better from the front. The upper rail still crosses the left window in the check view."
+      ],
+      [
+        "Roof edge",
+        "miss",
+        "The slab lacks the dark slope above it.",
+        "close",
+        "The narrow dark slope and pale lip now match the front silhouette."
+      ],
+      [
+        "Garage canopy",
+        "miss",
+        "A block fills the space where a shallow roof projects.",
+        "close",
+        "The canopy projects over the pale post and casts a shadow below."
+      ],
+      [
+        "Service door",
+        "miss",
+        "A pale panel stands out in the dark garage opening.",
+        "close",
+        "The small leaf now recedes into the shadow beside the garage."
+      ],
+      [
+        "Entrance glazing",
+        "partial",
+        "The broad white kick panel cuts off the right door glass.",
+        "partial",
+        "The glass reaches lower. The sidelight still looks too wide."
+      ],
+      [
+        "Entry stair",
+        "partial",
+        "The approach takes up too much of the frontage in View 2.",
+        "partial",
+        "The shorter run fits View 2 better. The side wall still looks massive."
+      ],
+      [
+        "Garage floor",
+        "hidden",
+        "The garage recess is in deep shadow.",
+        "hidden",
+        "The floor level remains an estimate."
+      ]
+    ],
+    "signature": "c2e4709bbcbe13ba78f1b3df3de161d17d7aa531980af79a55d44a525cffbacc"
+  },
+  "7406": {
+    "changes": {
+      "brick": "#653e33",
+      "decks": [
+        [408, 660, 236, 1.38, "canopy"],
+        [408, 655, 525, 1.4, "plain"],
+        [410, 655, 805, 1.4, "low"]
+      ],
+      "pillars": 3,
+      "details": [
+        [534, 254, 256, 6, 137, 8, "#746b61"],
+        [534, 268, 248, 7, 136, 9, "#e6ddcd"],
+        [534, 544, 250, 9, 140, 8, "#ddd6c6"],
+        [447, 520, 3, 571, 126, 3, "#262223"],
+        [621, 520, 3, 571, 126, 3, "#262223"],
+        [557, 420, 51, 143, 3, 4, "#62626b"],
+        [557, 700, 51, 143, 3, 4, "#8c8c91"],
+        [557, 298, 72, 21, 2, 4, "#383738"],
+        [557, 578, 72, 21, 2, 4, "#383738"],
+        [557, 311, 85, 10, 2, 6, "#211f1f"],
+        [557, 591, 85, 10, 2, 6, "#211f1f"],
+        [557, 759, 55, 32, 4, 6, "#787b7e"],
+        [557, 483, 54, 32, 4, 6, "#545660"]
+      ],
+      "sashColors": ["#51515a", "#49494c", "#77746f", "#898479"],
+      "sashTrim": "#b2ac9f",
+      "pillarEnd": 805,
+      "fascia": "#cac2b3",
+      "eaves": [[206, 897, 111, 59, 68, "#272428"]],
+      "postHeight": 80
+    },
+    "note": "The tree hides the left bay from the front. View 3 shows the two windows and the thin paired supports at the outer corners.",
+    "items": [
+      [
+        "Bay order",
+        "close",
+        "A narrow door between single windows on each floor.",
+        "close",
+        "Both oblique views confirm the three bays."
+      ],
+      [
+        "Sash proportions",
+        "close",
+        "The side windows share a sill line and a central meeting rail.",
+        "close",
+        "The lower blinds read lighter than the upstairs windows."
+      ],
+      [
+        "Door glass",
+        "miss",
+        "Two black rectangles lose the tall inserts.",
+        "close",
+        "The tall, light inserts stand out inside the narrow dark frames."
+      ],
+      [
+        "Roof edge",
+        "miss",
+        "A flat dark band lacks the pitched lip.",
+        "partial",
+        "The roof slopes out but the pale edge stands out too much."
+      ],
+      [
+        "Porch cover",
+        "partial",
+        "The canopy sits high and has a single flat edge.",
+        "close",
+        "The thinner layers sit above the upper door in View 3."
+      ],
+      [
+        "Porch supports",
+        "partial",
+        "The single posts look heavy beside the railing.",
+        "close",
+        "Two slender uprights now meet each corner."
+      ],
+      [
+        "Balcony",
+        "close",
+        "The platform stops well short of the side windows.",
+        "close",
+        "Both side windows remain clear of the balcony."
+      ],
+      [
+        "Lower landing",
+        "partial",
+        "The lower platform is visible between the bins but its front edge is hard to place.",
+        "partial",
+        "The opening is plausible but its depth is uncertain."
+      ],
+      [
+        "Tread count",
+        "hidden",
+        "Bicycles and bins cover the foot of the approach.",
+        "hidden",
+        "The two rises are provisional."
+      ]
+    ],
+    "signature": "2777491b74a1af84edd0a2146ef951a20c2cecfd85cb25a247d7eb8873f819fa"
+  },
+  "7407": {
+    "changes": {
+      "openings": [
+        ["triple", 275, 142, 428, 315],
+        ["red", 552, 162, 645, 392],
+        ["triple", 762, 142, 918, 315],
+        ["triple", 305, 465, 440, 635],
+        ["red", 552, 485, 645, 708],
+        ["triple", 762, 465, 918, 635],
+        ["pair", 308, 738, 395, 790],
+        ["pair", 810, 738, 898, 790]
+      ],
+      "decks": [
+        [410, 782, 32, 1.7, "roof"],
+        [437, 760, 392, 1.62, "access"],
+        [437, 760, 708, 1.62, "low"]
+      ],
+      "pillars": 23,
+      "entry": [598, 153, 4],
+      "flight": [
+        17,
+        108,
+        [
+          [437, 392, 99],
+          [325, 490, 99],
+          [295, 569, 154],
+          [295, 820, 318]
+        ]
+      ],
+      "panes": {
+        "triple": [1, 2.3, 1]
+      },
+      "sashTrim": "#d9d7ca",
+      "sashColors": [
+        "#868784",
+        "#565959",
+        "#595456",
+        "#514b49",
+        "#393537",
+        "#36302e"
+      ],
+      "pillarEnd": 708,
+      "postHeight": 92,
+      "railHeight": 98,
+      "slender": true,
+      "base": "#c4bbac",
+      "details": [
+        [599, 412, 327, 28, 153, 20, "#d8d1c0"],
+        [599, 294, 302, 5, 162, 6, "#dbd5c7"],
+        [599, 731, 323, 21, 152, 16, "#c7bfad"],
+        [674, 561, 35, 20, 7, 12, "#292729"],
+        [595, 117, 122, 27, 5, 9, "#44322a"],
+        [598, 215, 57, 25, 3, 5, "#787169"],
+        [598, 538, 57, 25, 3, 5, "#756760"],
+        [521, 660, 20, 100, 157, 19, "#d2cbbb"],
+        [675, 660, 20, 100, 157, 19, "#d2cbbb"],
+        [449, 606, 28, 9, 157, 28, "#f0e9d8"],
+        [449, 702, 28, 9, 157, 28, "#f0e9d8"],
+        [521, 606, 28, 9, 157, 28, "#f0e9d8"],
+        [521, 702, 28, 9, 157, 28, "#f0e9d8"],
+        [675, 606, 28, 9, 157, 28, "#f0e9d8"],
+        [675, 702, 28, 9, 157, 28, "#f0e9d8"],
+        [747, 606, 28, 9, 157, 28, "#f0e9d8"],
+        [747, 702, 28, 9, 157, 28, "#f0e9d8"],
+        [459, 778, 19, 84, 109, 21, "#6f6254"],
+        [738, 778, 19, 84, 109, 21, "#6f6254"],
+        [598, 239, 64, 6, 5, 6, "#642626"],
+        [598, 562, 64, 6, 5, 6, "#642626"],
+        [598, 418, 317, 9, 164, 5, "#afa58d"]
+      ],
+      "going": 25,
+      "handrail": "#282628"
+    },
+    "note": "Two views place the front corners about 1.6 m from the wall. The upper slab rests between the columns. Both columns stop on the lower porch.",
+    "items": [
+      [
+        "Opening order",
+        "close",
+        "Stacked red doors, four wide windows and two basement lights.",
+        "close",
+        "Both basement openings remain visible below the side windows."
+      ],
+      [
+        "Window divisions",
+        "miss",
+        "Equal thirds and an extra middle bar cut across the picture panes.",
+        "close",
+        "A broad central pane and narrow side lights sit under one top row."
+      ],
+      [
+        "Door details",
+        "partial",
+        "The red leaves read clearly but the small upper glass and lower screen lack definition.",
+        "partial",
+        "The screen and top lights are visible. The red leaves still lack arched glass."
+      ],
+      [
+        "Upper landing",
+        "partial",
+        "The front lip is high and too thin in View 3.",
+        "close",
+        "The pale fascia lines up with the front edge in View 4."
+      ],
+      [
+        "Column bases",
+        "miss",
+        "Two bright posts run past the floating platform to the ground.",
+        "close",
+        "Both columns now end on the platform. The smaller footings sit back."
+      ],
+      [
+        "Lower rails",
+        "miss",
+        "The short square posts and their caps are missing.",
+        "close",
+        "The short capped posts flank the entrance in all four views."
+      ],
+      [
+        "Exterior stair",
+        "partial",
+        "The lower run projects far to the left in View 3.",
+        "partial",
+        "The shorter flight comes closer to the tree line. The turn is still too abrupt."
+      ],
+      [
+        "Porch roof",
+        "close",
+        "The broad hipped cap extends past both front columns.",
+        "close",
+        "The roof remains wider than the two corner posts."
+      ]
+    ],
+    "corners": {
+      "view": "View 4",
+      "deck": 1,
+      "marks": [
+        [337.5, 367.5],
+        [700.0, 367.5]
+      ]
+    },
+    "signature": "a023ffa4071651ac1b44e18ea7564caf34cd2c98855309c054a66e9e5e79ccb3"
+  },
+  "7415": {
+    "changes": {
+      "brick": "#a49781",
+      "trim": "#aea48e",
+      "iron": "#c2bca8",
+      "posts": false,
+      "openings": [
+        ["sash", 375, 185, 460, 358],
+        ["glazed", 575, 182, 665, 438],
+        ["sash", 750, 185, 832, 358],
+        ["sash", 375, 498, 460, 665],
+        ["dark", 575, 498, 665, 747],
+        ["sash", 750, 498, 832, 665]
+      ],
+      "decks": [
+        [556, 851, 438, 1.48, "access"],
+        [556, 851, 747, 1.47, "low"]
+      ],
+      "details": [
+        [590, -40, 305, 40, 12, 27, "#704837"],
+        [593, -12, 775, 22, 7, 30, "#684532"],
+        [593, 31, 774, 11, 9, 29, "#514133"],
+        [702, 461, 297, 21, 139, 17, "#b9ac96"],
+        [700, 774, 298, 19, 134, 19, "#b8aa96"],
+        [692, 623, 29, 18, 8, 11, "#543d30"],
+        [220, -30, 25, 23, 5, 24, "#764536"],
+        [267, -30, 25, 23, 5, 24, "#764536"],
+        [314, -30, 25, 23, 5, 24, "#764536"],
+        [361, -30, 25, 23, 5, 24, "#764536"],
+        [408, -30, 25, 23, 5, 24, "#764536"],
+        [455, -30, 25, 23, 5, 24, "#764536"],
+        [502, -30, 25, 23, 5, 24, "#764536"],
+        [549, -30, 25, 23, 5, 24, "#764536"],
+        [596, -30, 25, 23, 5, 24, "#764536"],
+        [643, -30, 25, 23, 5, 24, "#764536"],
+        [690, -30, 25, 23, 5, 24, "#764536"],
+        [737, -30, 25, 23, 5, 24, "#764536"],
+        [784, -30, 25, 23, 5, 24, "#764536"],
+        [831, -30, 25, 23, 5, 24, "#764536"],
+        [878, -30, 25, 23, 5, 24, "#764536"],
+        [925, -30, 25, 23, 5, 24, "#764536"],
+        [972, -30, 25, 23, 5, 24, "#764536"],
+        [565, 595, 16, 304, 139, 17, "#ccc3ac"],
+        [842, 595, 16, 304, 139, 17, "#ccc3ac"],
+        [565, 385, 16, 104, 139, 17, "#c7bda3"],
+        [842, 385, 16, 104, 139, 17, "#c7bda3"],
+        [606, 599, 20, 95, 4, 5, "#79726e"],
+        [635, 599, 20, 95, 4, 5, "#79726e"],
+        [620, 199, 72, 21, 5, 6, "#3d3637"],
+        [620, 331, 63, 192, 1, 5, "#626466"],
+        [578, 789, 16, 32, 114, 18, "#77695d"],
+        [834, 789, 16, 32, 114, 18, "#77695d"],
+        [620, 216, 85, 8, 5, 6, "#393031"]
+      ],
+      "entry": [74, 139, 3],
+      "flight": [
+        18,
+        107,
+        [
+          [556, 438, 89],
+          [304, 672, 89],
+          [269, 729, 131],
+          [269, 805, 197]
+        ]
+      ],
+      "entrySide": "right",
+      "open": true,
+      "postHeight": 88,
+      "railHeight": 96,
+      "sashTrim": "#b5a992",
+      "sashColors": ["#414041", "#4f4b47", "#474441", "#524e4b"],
+      "base": "#b7ae9c"
+    },
+    "note": "View 2 shows the short steps just beyond the right post. View 4 shows the uninterrupted front rail. The car hides the bottom of the landing.",
+    "items": [
+      [
+        "Opening order",
+        "close",
+        "Three openings on each floor with the upper door above the lower one.",
+        "close",
+        "The doors still stack left of the porch centre."
+      ],
+      [
+        "Porch access",
+        "miss",
+        "The stairs break a rail that crosses the whole front.",
+        "close",
+        "Short right steps leave the entire front rail intact in View 4."
+      ],
+      [
+        "Lower porch",
+        "partial",
+        "The solid plinth closes the visible shadow gap below the floor.",
+        "close",
+        "Daylight now shows below the front edge of the porch."
+      ],
+      [
+        "Balcony level",
+        "partial",
+        "The lip sits above the door sill in both clear views.",
+        "close",
+        "The upper door reaches the slab and the rail crosses at the right level."
+      ],
+      [
+        "Supports",
+        "miss",
+        "Thin paired rods stand where two substantial posts frame the porch.",
+        "close",
+        "Two full posts connect the two decks at their corners."
+      ],
+      [
+        "Upper flight",
+        "partial",
+        "The diagonal run starts too high and ends in a short turn.",
+        "partial",
+        "The flight reaches the right height, but the bend at the bottom looks angular."
+      ],
+      [
+        "Crown",
+        "partial",
+        "The stepped centre is present but the teeth on each side are missing.",
+        "partial",
+        "The teeth flank the centre. The relief below them is too simple."
+      ],
+      [
+        "Upper door",
+        "partial",
+        "The bright door lacks the dark transom and tall glazed panel.",
+        "partial",
+        "The panel reaches down to the sill, but the transom is too heavy."
+      ],
+      [
+        "Footing",
+        "hidden",
+        "The parked car masks the foot of the porch.",
+        "hidden",
+        "The supports under the platform are approximate."
+      ]
+    ],
+    "corners": {
+      "view": "View 2",
+      "deck": 0,
+      "marks": [
+        [560.0, 417.5],
+        [882.5, 417.5]
+      ]
+    },
+    "signature": "a2b6d2eb0c46e33da0d4e0e08ca91f7effaf81c7ac0c02e9ce8fedf87cd7c262"
+  },
+  "7425": {
+    "changes": {
+      "brick": "#c39d85",
+      "posts": false,
+      "openings": [
+        ["sash", 368, -222, 478, -28],
+        ["light", 590, -222, 688, 50],
+        ["sash", 798, -222, 908, -28],
+        ["solid", 262, 112, 365, 387],
+        ["sash", 400, 112, 510, 298],
+        ["small", 590, 112, 688, 386],
+        ["sash", 798, 112, 908, 298],
+        ["sash", 368, 448, 478, 625],
+        ["solid", 572, 448, 710, 714],
+        ["sash", 798, 448, 908, 625]
+      ],
+      "decks": [
+        [499, 788, 50, 1.83, "plain"],
+        [244, 377, 387, 1.26, "access"],
+        [403, 788, 386, 1.83, "plain"],
+        [449, 796, 714, 1.8, "low"]
+      ],
+      "access": [244, 373],
+      "entry": [681, 123, 5],
+      "flight": [
+        18,
+        104,
+        [
+          [306, 387, 126],
+          [306, 570, 278],
+          [306, 815, 462]
+        ]
+      ],
+      "slender": false,
+      "postHeight": 87,
+      "railHeight": 94,
+      "sashColors": [
+        "#626166",
+        "#8b8983",
+        "#44444a",
+        "#585657",
+        "#413e40",
+        "#474146"
+      ],
+      "sashTrim": "#f0e7d7",
+      "base": "#7e8281",
+      "details": [
+        [509, 382, 7, 664, 173, 7, "#e8e4d9"],
+        [526, 382, 7, 664, 173, 7, "#e8e4d9"],
+        [762, 382, 7, 664, 173, 7, "#e8e4d9"],
+        [779, 382, 7, 664, 173, 7, "#e8e4d9"],
+        [311, 153, 83, 22, 1, 4, "#5f6266"],
+        [312, 192, 51, 16, 2, 5, "#52525a"],
+        [640, -194, 72, 23, 3, 5, "#616261"],
+        [639, 186, 53, 45, 2, 4, "#717077"],
+        [639, 469, 126, 21, 3, 5, "#454346"],
+        [689, 595, 22, 192, 3, 6, "#464341"],
+        [598, 595, 9, 192, 3, 6, "#656162"],
+        [631, 554, 14, 38, 3, 5, "#53514d"],
+        [644, 76, 289, 23, 183, 10, "#819396"],
+        [596, 413, 385, 21, 182, 9, "#85969a"],
+        [641, -70, 61, 156, 4, 5, "#777475"],
+        [632, 402, 18, 11, 173, 7, "#71888a"],
+        [312, 144, 84, 12, 4, 9, "#dddcd1"],
+        [478, 770, 14, 94, 155, 15, "#615548"],
+        [774, 770, 14, 94, 155, 15, "#615548"]
+      ],
+      "going": 26
+    },
+    "note": "The long stair leads to a small landing on the left. A separate short flight reaches the door below. Only three views are registered here.",
+    "items": [
+      [
+        "Levels",
+        "close",
+        "Three levels with the extra entrance on the middle left.",
+        "close",
+        "The three levels and the middle pair of entrances remain distinct."
+      ],
+      [
+        "Stair direction",
+        "close",
+        "The long run climbs straight back along the left edge.",
+        "close",
+        "The long straight run reaches its own landing in View 3."
+      ],
+      [
+        "Lower door",
+        "miss",
+        "A wide blank leaf replaces the sidelight and transom.",
+        "partial",
+        "The sidelight is visible. The dark borders still look heavy."
+      ],
+      [
+        "Middle doors",
+        "partial",
+        "Both leaves have the same black opening despite different glazing.",
+        "partial",
+        "The inserts differ now. The left upper light should be curved."
+      ],
+      [
+        "Upper balcony",
+        "partial",
+        "The front edge crosses the upper door above its sill.",
+        "close",
+        "The deeper slab reaches across the door at the photographed level in View 2."
+      ],
+      [
+        "Middle balcony",
+        "partial",
+        "The fascia is thin and the two left landings touch.",
+        "close",
+        "The blue edge is heavier and stops short of the stair landing."
+      ],
+      [
+        "Vertical supports",
+        "miss",
+        "Extra posts drop below the outer end of the small landing.",
+        "partial",
+        "The tall paired posts line up across levels. Their ornamental bracing is missing."
+      ],
+      [
+        "Lower stair",
+        "partial",
+        "The stair lands too far to the right of the main door.",
+        "partial",
+        "The foot is nearer the main door. The approach still drifts in View 3."
+      ],
+      [
+        "Basement",
+        "hidden",
+        "The long stair and hedge obscure the foundation.",
+        "hidden",
+        "The hedge prevents a reliable count of basement lights."
+      ]
+    ],
+    "corners": {
+      "view": "View 2",
+      "deck": 0,
+      "marks": [
+        [192.5, -2.5],
+        [520.0, -2.5]
+      ]
+    },
+    "signature": "b8aae430dca272f8c0f25da5a0d65c0ad9bc052241e21c94f5f5735b1c3d4488"
+  },
+  "7443": {
+    "changes": {
+      "wall": [175, -62, 988, 793],
+      "brick": "#ac8154",
+      "openings": [
+        ["sash", 310, 148, 400, 345],
+        ["twin", 522, 161, 618, 421],
+        ["sash", 745, 148, 848, 345],
+        ["sash", 310, 495, 400, 690],
+        ["twin", 522, 494, 618, 752],
+        ["sash", 745, 492, 848, 690]
+      ],
+      "decks": [
+        [465, 688, 167, 1.5, "canopy"],
+        [473, 681, 421, 1.47, "access"],
+        [517, 621, 752, 0.56, "low"]
+      ],
+      "guard": "#e4dfcb",
+      "entry": [569, 103, 2],
+      "flight": [
+        17,
+        103,
+        [
+          [473, 421, 81],
+          [307, 564, 81],
+          [281, 626, 118],
+          [278, 793, 251]
+        ]
+      ],
+      "pillarEnd": 421,
+      "sashTrim": "#d4cdbb",
+      "sashColors": ["#393638", "#393537", "#4a4443", "#554f4b"],
+      "unrailedSteps": true,
+      "fence": [399, 79, 521, 623, "#433933"],
+      "base": "#969080",
+      "fascia": "#918b80",
+      "slender": false,
+      "details": [
+        [355.0, 295.75, 6, 98.5, 1, 5, "#d7d1be"],
+        [796.5, 295.75, 6, 98.5, 1, 5, "#d7d1be"],
+        [355.0, 641.25, 6, 97.5, 1, 5, "#d7d1be"],
+        [796.5, 640.5, 6, 99.0, 1, 5, "#d7d1be"],
+        [570, 447, 207, 26, 139, 14, "#766d63"],
+        [570, 181, 219, 6, 148, 7, "#ece2cd"],
+        [570, 152, 222, 6, 148, 6, "#b7b2a6"],
+        [692, 326, 18, 25, 5, 10, "#42392c"],
+        [493, 295, 4, 247, 134, 5, "#e7e2d4"],
+        [647, 295, 4, 247, 134, 5, "#e7e2d4"],
+        [519, 789, 7, 6, 398, 7, "#413734"],
+        [626, 789, 7, 6, 398, 7, "#413734"],
+        [568, 336, 46, 25, 6, 7, "#595354"]
+      ]
+    },
+    "note": "The upper-right window shows the sash pattern best. One large pane sits over two narrow ones. The front fence frames the path to a short, bare stoop.",
+    "items": [
+      [
+        "Opening pattern",
+        "close",
+        "Four single windows flank the centre doors.",
+        "close",
+        "All four windows stay separate from the centre doors."
+      ],
+      [
+        "Window subdivisions",
+        "miss",
+        "The lower halves have no vertical divider.",
+        "close",
+        "The lower lights split below the large panes on both storeys."
+      ],
+      [
+        "Door inserts",
+        "close",
+        "The two slim glazed strips and transom recur upstairs and down.",
+        "close",
+        "The narrow glass strips remain distinct from the transoms."
+      ],
+      [
+        "Stoop",
+        "miss",
+        "Tall handrails flank steps that are bare in the photos.",
+        "close",
+        "A single exposed tread leads up to the small bare pad."
+      ],
+      [
+        "Fence",
+        "miss",
+        "The low dark fence is absent across the garden.",
+        "partial",
+        "The low fence follows the path opening, but the gate and side return are missing."
+      ],
+      [
+        "Porch cover",
+        "partial",
+        "The slab floats high above the transom.",
+        "close",
+        "The layered lip sits just above the door and the paired posts."
+      ],
+      [
+        "Balcony",
+        "partial",
+        "The platform is high and lacks the dark lower edge.",
+        "close",
+        "The dark fascia aligns with the visible right corner in View 2."
+      ],
+      [
+        "Stair turn",
+        "partial",
+        "The lower run projects too far forward beside the tree.",
+        "partial",
+        "The stair clears the fence but the curve still looks too smooth."
+      ]
+    ],
+    "corners": {
+      "view": "View 2",
+      "deck": 1,
+      "marks": [null, [727.5, 392.5]]
+    },
+    "signature": "d571e52de7490105318244c7025221f002496ab0ad6d25998a8a3ce8da897b47"
+  },
+  "7465": {
+    "changes": {
+      "brick": "#804739",
+      "openings": [
+        ["pair", 285, 162, 410, 322],
+        ["dark", 472, 172, 550, 377],
+        ["dark", 595, 172, 673, 377],
+        ["pair", 738, 162, 858, 322],
+        ["pair", 285, 432, 410, 585],
+        ["picture", 472, 432, 550, 578],
+        ["dark", 595, 432, 672, 631],
+        ["pair", 738, 432, 858, 585],
+        ["pair", 285, 695, 410, 788],
+        ["picture", 472, 695, 550, 795],
+        ["pair", 738, 695, 858, 788]
+      ],
+      "decks": [
+        [443, 703, 377, 1.27, "access"],
+        [443, 703, 631, 0.9, "low"]
+      ],
+      "access": [595, 703],
+      "entry": [640, 108, 9],
+      "flight": [
+        15,
+        94,
+        [
+          [649, 377, 127],
+          [648, 419, 175],
+          [612, 462, 207],
+          [555, 510, 219],
+          [508, 572, 189],
+          [497, 631, 90]
+        ]
+      ],
+      "slender": false,
+      "railHeight": 93,
+      "postHeight": 78,
+      "sashColors": [
+        "#5e6061",
+        "#7f817f",
+        "#a39e97",
+        "#76756e",
+        "#a29f96",
+        "#45403d",
+        "#494540",
+        "#45403d"
+      ],
+      "details": [
+        [573, 149, 209, 21, 12, 27, "#311f1d"],
+        [569, 392, 250, 19, 124, 11, "#261f20"],
+        [572, 184, 12, 21, 9, 16, "#473327"],
+        [511, 201, 62, 19, 2, 5, "#838079"],
+        [634, 201, 62, 19, 2, 5, "#838079"],
+        [511, 271, 49, 96, 4, 6, "#6f6a6e"],
+        [634, 271, 49, 96, 4, 6, "#6f6a6e"],
+        [348, 449, 110, 2, 1, 3, "#807c75"],
+        [348, 463, 110, 2, 1, 3, "#807c75"],
+        [348, 477, 110, 2, 1, 3, "#807c75"],
+        [348, 491, 110, 2, 1, 3, "#807c75"],
+        [348, 505, 110, 2, 1, 3, "#807c75"],
+        [348, 519, 110, 2, 1, 3, "#807c75"],
+        [348, 533, 110, 2, 1, 3, "#807c75"],
+        [348, 547, 110, 2, 1, 3, "#807c75"],
+        [348, 561, 110, 2, 1, 3, "#807c75"],
+        [348, 575, 110, 2, 1, 3, "#807c75"],
+        [798, 449, 110, 2, 1, 3, "#807c75"],
+        [798, 463, 110, 2, 1, 3, "#807c75"],
+        [798, 477, 110, 2, 1, 3, "#807c75"],
+        [798, 491, 110, 2, 1, 3, "#807c75"],
+        [798, 505, 110, 2, 1, 3, "#807c75"],
+        [798, 519, 110, 2, 1, 3, "#807c75"],
+        [798, 533, 110, 2, 1, 3, "#807c75"],
+        [798, 547, 110, 2, 1, 3, "#807c75"],
+        [798, 561, 110, 2, 1, 3, "#807c75"],
+        [798, 575, 110, 2, 1, 3, "#807c75"],
+        [293, 745, 3, 84, 4, 6, "#292220"],
+        [310, 745, 3, 84, 4, 6, "#292220"],
+        [327, 745, 3, 84, 4, 6, "#292220"],
+        [344, 745, 3, 84, 4, 6, "#292220"],
+        [361, 745, 3, 84, 4, 6, "#292220"],
+        [378, 745, 3, 84, 4, 6, "#292220"],
+        [395, 745, 3, 84, 4, 6, "#292220"],
+        [746, 745, 3, 84, 4, 6, "#292220"],
+        [763, 745, 3, 84, 4, 6, "#292220"],
+        [780, 745, 3, 84, 4, 6, "#292220"],
+        [797, 745, 3, 84, 4, 6, "#292220"],
+        [814, 745, 3, 84, 4, 6, "#292220"],
+        [831, 745, 3, 84, 4, 6, "#292220"],
+        [848, 745, 3, 84, 4, 6, "#292220"],
+        [450, 722, 7, 151, 81, 7, "#2c2323"],
+        [695, 722, 7, 151, 81, 7, "#2c2323"],
+        [798, 218, 108, 4, 1, 3, "#afaca0"],
+        [798, 228, 108, 4, 1, 3, "#afaca0"],
+        [798, 238, 108, 4, 1, 3, "#afaca0"],
+        [798, 248, 108, 4, 1, 3, "#afaca0"],
+        [798, 258, 108, 4, 1, 3, "#afaca0"],
+        [798, 268, 108, 4, 1, 3, "#afaca0"],
+        [798, 278, 108, 4, 1, 3, "#afaca0"],
+        [798, 288, 108, 4, 1, 3, "#afaca0"],
+        [798, 298, 108, 4, 1, 3, "#afaca0"],
+        [798, 308, 108, 4, 1, 3, "#afaca0"],
+        [570, 649, 255, 20, 88, 14, "#2b2020"],
+        [463, 259, 11, 200, 8, 18, "#5c3429"],
+        [682, 259, 11, 200, 8, 18, "#5c3429"],
+        [347, 718, 108, 3, 5, 6, "#2b2624"],
+        [347, 739, 108, 3, 5, 6, "#2b2624"],
+        [347, 760, 108, 3, 5, 6, "#2b2624"],
+        [798, 718, 108, 3, 5, 6, "#2b2624"],
+        [798, 739, 108, 3, 5, 6, "#2b2624"],
+        [798, 760, 108, 3, 5, 6, "#2b2624"],
+        [444, 695, 11, 202, 6, 18, "#292426"],
+        [706, 695, 11, 202, 6, 18, "#292426"]
+      ],
+      "going": 19,
+      "wall": [232, 72, 922, 798],
+      "glass": "#767679"
+    },
+    "note": "The upper doors share a head and have the same width. View 4 shows how the curved stair crosses over the lower landing. The basement is partly hidden.",
+    "items": [
+      [
+        "Levels and bays",
+        "close",
+        "Paired side windows repeat down to the basement.",
+        "close",
+        "The side openings remain aligned across all three levels."
+      ],
+      [
+        "Upper doors",
+        "partial",
+        "The pair is aligned but almost disappears against the landing.",
+        "partial",
+        "The two leaves match in size. The depth of the common recess remains unclear."
+      ],
+      [
+        "Stair connections",
+        "close",
+        "The upper run reaches the left half of the lower deck and the straight flight leaves on the right.",
+        "close",
+        "The upper and lower runs share a shallower intermediate platform. The lower run ends closer to the house in View 4."
+      ],
+      [
+        "Stair turn",
+        "partial",
+        "The arc bulges well outside the platform in View 4.",
+        "partial",
+        "The bulge is smaller but the inner railing still looks angular."
+      ],
+      [
+        "Upper landing",
+        "partial",
+        "Its edge floats above the photo sill.",
+        "close",
+        "The front lip meets both door sills and sits beneath the rail."
+      ],
+      [
+        "Blinds",
+        "miss",
+        "Uniform grey panes lose the pale bands across three windows.",
+        "partial",
+        "The horizontal bands are visible, but too much vertical texture shows through."
+      ],
+      [
+        "Basement grilles",
+        "miss",
+        "The small barred openings read as plain windows.",
+        "close",
+        "Dark grids cover the low side windows without closing them off."
+      ],
+      [
+        "Crown",
+        "close",
+        "The dark curved cap rises over the central bay.",
+        "close",
+        "The cap spans the pair of doors."
+      ],
+      [
+        "Basement access",
+        "hidden",
+        "A car and the staircase hide the base of the centre opening.",
+        "hidden",
+        "The basement threshold is an estimate."
+      ]
+    ],
+    "signature": "33b76398776acc89af74284f1fcf90bba1d1b21bb81c04e7a2e4b3e3b0cd987d"
+  },
+  "7481": {
+    "changes": {
+      "brick": "#cfab75",
+      "iron": "#745535",
+      "openings": [
+        ["pair", 272, -120, 420, -8],
+        ["stair", 488, -120, 635, 429],
+        ["pair", 680, -120, 798, 0],
+        ["wood", 802, -120, 888, 95],
+        ["pair", 272, 158, 420, 270],
+        ["pair", 680, 158, 798, 275],
+        ["wood", 802, 158, 888, 367],
+        ["pair", 272, 432, 420, 545],
+        ["pair", 680, 432, 798, 550],
+        ["wood", 802, 432, 888, 648],
+        ["side", 480, 550, 638, 778],
+        ["pair", 208, 698, 445, 825],
+        ["garage", 675, 698, 892, 902]
+      ],
+      "decks": [
+        [662, 900, 95, 1.13, "plain"],
+        [662, 900, 367, 1.13, "plain"],
+        [662, 900, 648, 1.13, "plain"],
+        [470, 652, 510, 0.62, "canopy"],
+        [480, 638, 778, 0.76, "low"]
+      ],
+      "cap": "#9b7660",
+      "fascia": "#83725f",
+      "glass": "#687074",
+      "sashColors": [
+        "#646368",
+        "#837c70",
+        "#494645",
+        "#7a756d",
+        "#45403b",
+        "#393434",
+        "#766f60"
+      ],
+      "railHeight": 89,
+      "details": [
+        [560, -158, 149, 67, 1, 5, "#805242"],
+        [560, 470, 150, 71, 1, 5, "#714438"],
+        [561, 151, 6, 548, 1, 4, "#dfd6c2"],
+        [561, 550, 152, 21, 3, 8, "#513529"],
+        [600, 661, 68, 151, 4, 6, "#753b2e"],
+        [600, 757, 68, 34, 4, 6, "#807262"],
+        [537, 674, 8, 183, 34, 72, "#995744"],
+        [580, -185, 787, 19, 69, 102, "#b29b7a"],
+        [582, -204, 785, 11, 98, 8, "#8c694f"],
+        [561, 533, 180, 9, 62, 14, "#cfb38f"],
+        [775, 723, 127, 15, -3, 5, "#473631"],
+        [561, -117, 150, 7, 1, 5, "#d5d0be"],
+        [561, -29, 150, 7, 1, 5, "#d5d0be"],
+        [561, 62, 150, 7, 1, 5, "#d5d0be"],
+        [561, 154, 150, 7, 1, 5, "#d5d0be"],
+        [561, 246, 150, 7, 1, 5, "#d5d0be"],
+        [561, 337, 150, 7, 1, 5, "#d5d0be"],
+        [561, 427, 150, 7, 1, 5, "#d5d0be"],
+        [226, -157, 62, 23, 4, 10, "#cbb28d"],
+        [226, -132, 62, 23, 4, 10, "#b49a78"],
+        [226, -107, 62, 23, 4, 10, "#cbb28d"],
+        [226, -82, 62, 23, 4, 10, "#b49a78"],
+        [226, -57, 62, 23, 4, 10, "#cbb28d"],
+        [226, -32, 62, 23, 4, 10, "#b49a78"],
+        [226, -7, 62, 23, 4, 10, "#cbb28d"],
+        [226, 18, 62, 23, 4, 10, "#b49a78"],
+        [226, 43, 62, 23, 4, 10, "#cbb28d"],
+        [226, 68, 62, 23, 4, 10, "#b49a78"],
+        [226, 93, 62, 23, 4, 10, "#cbb28d"],
+        [226, 118, 62, 23, 4, 10, "#b49a78"],
+        [226, 143, 62, 23, 4, 10, "#cbb28d"],
+        [226, 168, 62, 23, 4, 10, "#b49a78"],
+        [226, 193, 62, 23, 4, 10, "#cbb28d"],
+        [226, 218, 62, 23, 4, 10, "#b49a78"],
+        [226, 243, 62, 23, 4, 10, "#cbb28d"],
+        [226, 268, 62, 23, 4, 10, "#b49a78"],
+        [226, 293, 62, 23, 4, 10, "#cbb28d"],
+        [226, 318, 62, 23, 4, 10, "#b49a78"],
+        [226, 343, 62, 23, 4, 10, "#cbb28d"],
+        [226, 368, 62, 23, 4, 10, "#b49a78"],
+        [226, 393, 62, 23, 4, 10, "#cbb28d"],
+        [226, 418, 62, 23, 4, 10, "#b49a78"],
+        [226, 443, 62, 23, 4, 10, "#cbb28d"],
+        [226, 468, 62, 23, 4, 10, "#b49a78"],
+        [226, 493, 62, 23, 4, 10, "#cbb28d"],
+        [226, 518, 62, 23, 4, 10, "#b49a78"],
+        [226, 543, 62, 23, 4, 10, "#cbb28d"],
+        [226, 568, 62, 23, 4, 10, "#b49a78"],
+        [226, 593, 62, 23, 4, 10, "#cbb28d"],
+        [226, 618, 62, 23, 4, 10, "#b49a78"],
+        [226, 643, 62, 23, 4, 10, "#cbb28d"],
+        [938, -157, 62, 23, 4, 10, "#cbb28d"],
+        [938, -132, 62, 23, 4, 10, "#b49a78"],
+        [938, -107, 62, 23, 4, 10, "#cbb28d"],
+        [938, -82, 62, 23, 4, 10, "#b49a78"],
+        [938, -57, 62, 23, 4, 10, "#cbb28d"],
+        [938, -32, 62, 23, 4, 10, "#b49a78"],
+        [938, -7, 62, 23, 4, 10, "#cbb28d"],
+        [938, 18, 62, 23, 4, 10, "#b49a78"],
+        [938, 43, 62, 23, 4, 10, "#cbb28d"],
+        [938, 68, 62, 23, 4, 10, "#b49a78"],
+        [938, 93, 62, 23, 4, 10, "#cbb28d"],
+        [938, 118, 62, 23, 4, 10, "#b49a78"],
+        [938, 143, 62, 23, 4, 10, "#cbb28d"],
+        [938, 168, 62, 23, 4, 10, "#b49a78"],
+        [938, 193, 62, 23, 4, 10, "#cbb28d"],
+        [938, 218, 62, 23, 4, 10, "#b49a78"],
+        [938, 243, 62, 23, 4, 10, "#cbb28d"],
+        [938, 268, 62, 23, 4, 10, "#b49a78"],
+        [938, 293, 62, 23, 4, 10, "#cbb28d"],
+        [938, 318, 62, 23, 4, 10, "#b49a78"],
+        [938, 343, 62, 23, 4, 10, "#cbb28d"],
+        [938, 368, 62, 23, 4, 10, "#b49a78"],
+        [938, 393, 62, 23, 4, 10, "#cbb28d"],
+        [938, 418, 62, 23, 4, 10, "#b49a78"],
+        [938, 443, 62, 23, 4, 10, "#cbb28d"],
+        [938, 468, 62, 23, 4, 10, "#b49a78"],
+        [938, 493, 62, 23, 4, 10, "#cbb28d"],
+        [938, 518, 62, 23, 4, 10, "#b49a78"],
+        [938, 543, 62, 23, 4, 10, "#cbb28d"],
+        [938, 568, 62, 23, 4, 10, "#b49a78"],
+        [938, 593, 62, 23, 4, 10, "#cbb28d"],
+        [938, 618, 62, 23, 4, 10, "#b49a78"],
+        [938, 643, 62, 23, 4, 10, "#cbb28d"],
+        [784, 112, 240, 8, 110, 10, "#604b39"],
+        [784, 384, 240, 8, 110, 10, "#604b39"],
+        [784, 665, 240, 8, 110, 10, "#604b39"],
+        [346, -64, 7, 110, 2, 5, "#4a3629"],
+        [346, 213, 7, 112, 2, 5, "#4a3629"],
+        [346, 488, 7, 112, 2, 5, "#4a3629"],
+        [739, -64, 7, 110, 2, 5, "#4a3629"],
+        [739, 213, 7, 112, 2, 5, "#4a3629"],
+        [739, 488, 7, 112, 2, 5, "#4a3629"],
+        [560, 509, 157, 11, 5, 9, "#51392e"],
+        [560, 422, 25, 9, 6, 8, "#c5b597"]
+      ]
+    },
+    "note": "The pale window grid runs through the stairwell. The oblique view shows the long approach, but a car hides the change in level by the garage.",
+    "items": [
+      [
+        "Bay sequence",
+        "close",
+        "Left windows, glass stairwell and three right balconies.",
+        "close",
+        "The stairwell still separates the two stacks of openings."
+      ],
+      [
+        "Stairwell frame",
+        "miss",
+        "The pale crossbars vanish against the grey glass.",
+        "close",
+        "Two columns of glazing sit between pale horizontal bars."
+      ],
+      [
+        "Spandrels",
+        "miss",
+        "Brick fills both brown panels above and below the glass.",
+        "close",
+        "Brown panels now close the top and bottom of the glass strip."
+      ],
+      [
+        "Outer masonry",
+        "miss",
+        "The two strips of rough stone are missing.",
+        "partial",
+        "The bands are visible, though the blocks look too regular."
+      ],
+      [
+        "Balcony levels",
+        "partial",
+        "The top two balcony lips cross their doors too high.",
+        "close",
+        "The upper lips sit below the doors in the front and check views."
+      ],
+      [
+        "Entrance",
+        "partial",
+        "The lower leaf looks like half a window instead of a red door.",
+        "partial",
+        "A red leaf is visible but the adjacent glass looks too pale."
+      ],
+      [
+        "Roof line",
+        "partial",
+        "The pale projecting edge is absent.",
+        "close",
+        "The pale overhang continues across the façade above the glass."
+      ],
+      [
+        "Approach",
+        "partial",
+        "The ramp follows the right line but the sidewalk slope is uncertain.",
+        "partial",
+        "The long handrail follows the approach. The ramp grade remains uncertain."
+      ],
+      [
+        "Garage apron",
+        "hidden",
+        "The car covers the lower grade break.",
+        "hidden",
+        "The slope by the garage door remains uncertain."
+      ]
+    ],
+    "signature": "f78754d6749d74e9f5d0d9756002962092b3c5ad54537375689b73e13bb225a2"
+  },
+  "7493": {
+    "changes": {
+      "brick": "#694034",
+      "stone": "#918271",
+      "openings": [
+        ["sash", 318, 240, 418, 398],
+        ["light", 558, 240, 652, 477],
+        ["sash", 822, 240, 920, 398],
+        ["small", 312, 538, 408, 765],
+        ["sash", 590, 538, 688, 702],
+        ["sash", 822, 538, 920, 702]
+      ],
+      "decks": [
+        [450, 789, 477, 1.26, "plain"],
+        [302, 442, 765, 0.86, "low"]
+      ],
+      "fascia": "#bdb7ad",
+      "sashColors": ["#969998", "#686565", "#373230", "#494447"],
+      "sashTrim": "#c7c2b5",
+      "railHeight": 94,
+      "fence": [239, 95, 307, 427, "#f4eedf"],
+      "details": [
+        [614, 108, 818, 10, 9, 22, "#c3c0b7"],
+        [614, 126, 818, 19, 8, 21, "#433837"],
+        [605, 314, 65, 112, 3, 6, "#898888"],
+        [605, 324, 66, 6, 7, 5, "#d7d3cc"],
+        [610, 415, 71, 15, 3, 6, "#ccc5bb"],
+        [353, 612, 53, 5, 6, 4, "#aaa394"],
+        [446, 636, 36, 16, 7, 12, "#977039"],
+        [527, 265, 13, 23, 8, 13, "#aaa38e"],
+        [619, 503, 339, 19, 121, 11, "#aba395"],
+        [457, 427, 11, 98, 122, 13, "#d8d4ce"],
+        [782, 427, 11, 98, 122, 13, "#d8d4ce"],
+        [214, 744, 11, 102, 239, 10, "#eeebdc"],
+        [307, 744, 11, 102, 239, 10, "#eeebdc"],
+        [427, 744, 11, 102, 239, 10, "#eeebdc"],
+        [721, 744, 11, 102, 239, 10, "#eeebdc"],
+        [1015, 744, 11, 102, 239, 10, "#eeebdc"],
+        [605, 362, 65, 44, 3, 5, "#aaa9a1"],
+        [605, 369, 66, 4, 7, 5, "#ddd7c8"]
+      ]
+    },
+    "note": "The entrance sits on the left, offset from the upper door. The white fence has a gate on the same path. Its exact distance from the house is uncertain.",
+    "items": [
+      [
+        "Door locations",
+        "close",
+        "The ground door is left of the balcony door.",
+        "close",
+        "The ground door stays below the left window."
+      ],
+      [
+        "Window count",
+        "close",
+        "Two windows per floor with no opening below the left upper sill except the door.",
+        "close",
+        "The four windows remain in their original bays."
+      ],
+      [
+        "Corner stones",
+        "close",
+        "Pale blocks alternate along both brick corners.",
+        "close",
+        "Both corner strips remain visible."
+      ],
+      [
+        "Upper door",
+        "partial",
+        "The insert reads as a single dark blank.",
+        "partial",
+        "A pale insert now fills the opening. The centre rail still looks too dark."
+      ],
+      [
+        "Window tones",
+        "partial",
+        "The pale blind upstairs and the shaded lower panes look identical.",
+        "close",
+        "The upper-left blind contrasts with the lower pair."
+      ],
+      [
+        "Balcony",
+        "partial",
+        "The shallow slab has thin corners and a dark edge.",
+        "close",
+        "The deeper pale edge and posts line up in View 3."
+      ],
+      [
+        "Garden fence",
+        "miss",
+        "The white fence and gate opening are missing.",
+        "partial",
+        "The gap follows the path. The swinging gate and shrubs are absent."
+      ],
+      [
+        "Roof trim",
+        "miss",
+        "A single dark line replaces the projecting pale band.",
+        "close",
+        "The light strip projects above a darker band."
+      ],
+      [
+        "Threshold",
+        "hidden",
+        "The shrubs and gate cover the exact number of rises.",
+        "hidden",
+        "The single rise remains a guess."
+      ]
+    ],
+    "corners": {
+      "view": "View 3",
+      "deck": 0,
+      "marks": [
+        [482.5, 467.5],
+        [842.5, 467.5]
+      ]
+    },
+    "signature": "c6b12d1fb4319d92565cc39ff8c616e6ac0ea175274978e8cef8825cda6c922a"
   }
 }

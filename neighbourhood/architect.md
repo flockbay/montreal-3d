@@ -41,3 +41,13 @@ Record the first observation, the change and the remaining uncertainty in [the v
 At 7397 the six pairs of marks are tread centres in the uncropped wall frame. The reconstruction uses their horizontal positions and depths to shape the turn. The check of the stair path against those same marks is a fit check. It does not verify the number of steps. At 7469 the railing supports and the wall pipe are separate objects. Window alignment still varies with camera position.
 
 Save the printed signature only after inspecting those renderings. Run `python -m neighbourhood.block_visual_grades` to make Montreal3D-Review.html in Downloads. A changed model, source view or study template requires review again. These are judgments by the author on familiar photographs. Keep a separate blind test for evaluating transfer to new blocks.
+
+## Eleven buildings on avenue De Chateaubriand
+
+I reviewed 43 municipal views, four per building except for three at 7425. Each building has eight visible checks selected from the photographs. The first drawings matched 24 of 88 closely. After revision I counted 60 close matches. The nine buildings added after the pilot account for 18 of 72 before and 48 of 72 after. The checklist focuses on visible problems, so these counts measure progress on those problems only.
+
+At 7415, the rail runs all the way across the front. Two views show short steps on the right. At 7407, the columns end on the lower platform. At 7465, I paired the visible nosings in the reference and View 4 to estimate a shorter straight stair. The first and last marks were about 1.5 m apart horizontally in depth over eight intervals. The resulting 19 cm spacing depends on the camera fit. The outer edge of the upper turn still needs work.
+
+I used two views to place each upper balcony at 7407, 7415, 7425, 7443 and 7493. The review file stores a third view and the two front corner marks in the uncropped wall frame. A tree hides the left corner at 7443. The report projects each deck into that view and measures the distance to each visible mark. The marks came from 540 px sheets with 2.5 wall units per pixel. Mean error for the nine corners fell from 20.89 to 2.19 px. The largest remaining error was about 7 px at 7425. I saw these photos during review, so this measures fit on familiar views.
+
+For the next block, save one untouched camera per address outside the review gallery before drawing. Record visible features and corner locations before showing the reviewer either render. Keep the photos local and report failures alongside gains.
