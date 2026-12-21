@@ -126,3 +126,16 @@ class StorefrontTest(unittest.TestCase):
         self.assertEqual(sum(bool(r["reason"]) for r in fits.values()), 5)
         for r in fits.values():
             self.assertEqual(r["geometry"][0] == r["geometry"][1], r["plan"] is None)
+
+    @unittest.skipUnless(os.getenv("REPLAY_CROPS"), "Requires local photographs")
+    def test_score_all_frozen_storefronts_with_visible_bay_and_window_counts(self):
+        from neighbourhood import kit_storefront_check
+
+        cards = kit_storefront_check.cards()
+        self.assertEqual(len(cards), 2)
+        self.assertEqual(len({c["views"][0]["id"] for c in cards}), 2)
+        for c in cards:
+            self.assertEqual(sum(c["counts"][1][:2]), 5)
+            self.assertNotIn(c["views"][0]["id"], [v["id"] for v in c["views"][1:]])
+        self.assertEqual(sum(cards[1]["individual"][1][:2]), 9)
+        self.assertEqual(len(cards[0]["corners"]), 2)

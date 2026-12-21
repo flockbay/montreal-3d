@@ -130,7 +130,7 @@ def gallery():
     )
 
 
-def write(examples, name, before, after, caption):
+def write(examples, name, before, after, caption, street="Henri-Julien"):
     dest = Path.home() / "Downloads" / (name + ".html")
     dk.report.write_gallery(examples, dest)
     html = dest.read_text().replace('first + " → " + (grade ?? "pending")', "first")
@@ -138,7 +138,7 @@ def write(examples, name, before, after, caption):
         '"Revised"', f'"{after}"'
     )
     html = html.replace('v.name.split(" ")[0]', "v.name").replace(
-        "Façade study", "Henri-Julien"
+        "Façade study", street
     )
     html = html.replace("</style>", " #jump{max-width:min(54vw,365px)} </style>")
     html = re.sub(

@@ -1,0 +1,15 @@
+{
+  "front-142":{
+    "id":"1093813188997551",
+    "openings":[["wide",121,283,213,372],["wide",391,283,484,372],["side",83,443,166,596],["wide",167,443,373,578],["side",445,443,522,570]],
+    "corners":[[396,580],[512,578]],
+    "rises":5,
+    "note":"The two entrances sit at different heights. The raised stair has four treads below the landing, one more than the model. The shop lettering, signs and printed glass are missing."
+  },
+  "front-144":{
+    "id":"1083369462654522",
+    "openings":[["sash",67,219,102,316],["wide",174,209,334,311],["wide",411,205,577,311],["wide",149,426,340,605],["wide",389,425,584,605]],
+    "individual":[["sash",67,219,102,316],["wide",174,209,334,311],["wide",411,205,577,311],["picture",149,426,209,605],["picture",222,426,277,605],["picture",284,426,340,605],["picture",389,425,449,605],["picture",460,425,517,605],["picture",528,425,584,605]],
+    "note":"The narrow left window sits on a recessed wing. The model keeps it on the front wall, misses the recessed entrance below and groups six ground windows into two bays."
+  }
+}
