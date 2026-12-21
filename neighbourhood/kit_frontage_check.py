@@ -12,6 +12,7 @@ from neighbourhood import (
     kit_gallery_check,
     kit_review,
     kit_trial,
+    kit_uprights,
 )
 from neighbourhood import kit_district as dk
 
@@ -57,9 +58,12 @@ def cards():
             raise ValueError("Unregistered check for " + k)
         before, after = [mean(col) for col in zip(*report["corners"], strict=True)]
         generic, automatic = report["generic"], report["automatic"]
+        display = r["assembled"]
+        size = kit_uprights.fit(r["automatic"]["decks"], dk.working(k, row))
+        if size:
+            display = kit_uprights.finish(display, size)
         models = [
-            kit.construct(r[name], w, {})
-            for name in ("generic", "automatic", "assembled")
+            kit.construct(p, w, {}) for p in (r["generic"], r["automatic"], display)
         ]
         views = [
             v | {"photo": kit_review.encode(dk.DIST / f"{k}-{i}.jpg")}
@@ -78,7 +82,12 @@ def cards():
                 "grades": [kit_crosscheck.stats(models[0]), f"{depth:.2f} m balcony"],
                 "note": "The earlier crop stopped at one wing. The white canopy, stair position and finishes come from my review. I had seen this check view before."
                 if k == "wing7478"
-                else "The tree hides much of the entrance. I kept this camera aside until the drawing was frozen. The orange posts and stair direction come from my review.",
+                else "The tree hides much of the entrance. I kept this camera aside until the drawing was frozen. I estimated the stair direction."
+                + (
+                    f" I added the {size} cm square posts after scoring."
+                    if size
+                    else ""
+                ),
                 "review": [
                     [
                         "Street wall",

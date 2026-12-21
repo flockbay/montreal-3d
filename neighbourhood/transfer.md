@@ -99,3 +99,20 @@ I reviewed the six comparisons and marked visible [check corners](kit_gallery_ch
 Run `"$q" -m neighbourhood.kit_gallery_check` to reconstruct the five comparisons in `~/Downloads/Montreal3D-Saint-Denis.html`. I checked desktop, 390 px, Fixed depth, Fitted and Overlay photo. The private page starts at 7453. Stair shapes, threshold heights, coatings and obscured doors remain estimates. The alternative models are local only.
 
 The two panoramas are now open, including 189. For subsequent unseen checks reserve only 008, 010, 017, 019, 021, 142, 144, 147 and 159 from the 45. Next investigate 186 using neighbouring frontage geometry, add an edge-visibility flag for 187, and test curved parapet and pediment fitting on the remaining streets. Where another check is impossible, report the exercise as development. Keep all frozen predictions intact.
+
+## Joined façades, 00:14 EST
+
+At 7478–7484 Saint-Denis the address selector had kept the longer of two wall segments. The municipal roof outline traces both returns around a central projection. The [span test](kit_frontage.py) keeps two collinear wings with the same address on the same roof only when the outline connects them with a forward rectangle. It found 55 candidates among 9,428 distinct local addresses. This is a conservative subset. I found three with enough cached imagery to try. The two on Saint-Denis share roof 391 and one working camera. At 7424–7430 De Gaspé the working cameras failed registration in deep shade and trees. I left 917510886962918 closed.
+
+Commit `7544d70` froze the two drawings, working cameras and 3D assemblies. Both the generic and fitted detector get the complete width. The fitted version requires repeated wide windows on both sides, two levels of balcony posts and stronger vertical frame evidence for the 2/3/2 door arrangement than the alternative on each floor. It assumes regular spacing between levels and transfers the flanking window dimensions to all three storeys. I selected these two examples after seeing the working photos. Stair direction, four rises, roof detail and colours are estimates.
+
+| Saint-Denis | Longest segment to full wall | Generic to fitted, openings | Extra openings | Fixed to fitted corner error |
+| --- | --- | --- | --- | --- |
+| 7478–7484 | 4.11 to 11.13 m | 7 to 13 of 13 | 4 to 0 | 14.4 to 7.2 px across four corners at 1.67 m |
+| 7486–7492 | 3.90 to 11.12 m | 10 to 13 of 13 | 2 to 0 | 41.2 to 13.2 px across three corners at 1.74 m |
+
+Camera 532212779555969 had already been seen for the first address. Only 1057766982556212 was fresh. In that check a tree covers parts of ten openings and the bottom right balcony corner. I left that corner out and flagged the [uncertain rectangles](kit_frontage_checks.json). On the three clearer openings the generic version matched two and the fitted version matched all three. The upper right balcony corner regressed from 16.8 to 17.4 px. These two near twins test a specific layout. The full counts include inferred boundaries and cannot establish accuracy elsewhere.
+
+Run `"$q" -m neighbourhood.kit_frontage_check` for `~/Downloads/Montreal3D-Frontages.html`. I checked both buildings, desktop and 390 px, including the fitted layout. After scoring, the thin black supports on 7486 looked wrong. The [colour test](kit_uprights.py) looks for a continuous ochre stripe in at least three of four projected post locations in the working views. Of six paired examples only 7486 qualified. Its estimated 21 cm square supports and caps appear in With stairs. The scored geometry stays frozen. The side stair still ends too far forward, and the outer trim and low basement openings need work.
+
+The nine untouched addresses from the previous section are still available. Next flag cropped corners at 187 and compare a wider crop or a second working pair there, keeping the original score. Test the automatic stack on dissimilar façades before extending its use. The local scratch scripts `spans.py` and `pick.py` inventory the usable camera IDs. No changes to the public viewer or the city target files.
