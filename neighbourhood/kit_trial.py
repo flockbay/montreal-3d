@@ -87,11 +87,14 @@ def verify(rows, frozen):
 def infer(rows):
     from neighbourhood import (
         kit,
+        kit_bay,
         kit_depth,
         kit_district,
         kit_drawing,
         kit_enclosed,
         kit_mansard,
+        kit_rhythm,
+        kit_stack,
     )
 
     check_rows(rows)
@@ -103,7 +106,25 @@ def infer(rows):
         if row["name"] in profiles:
             views[0]["roofProfile"] = profiles[row["name"]]
         reason = kit.reason(views, width)
-        plan = None if reason else kit_drawing.draw(width, views, row["height"])
+        plan = None if reason else kit_rhythm.fit(width, views, row["height"])
+        mode = "Paired and triple doors" if plan else "Opening detector"
+        bay = None
+        if plan is None and reason is None:
+            plan = kit_drawing.draw(width, views, row["height"])
+            if plan:
+                detected = kit_bay.fit(width, views, row["height"])
+                if detected and kit_stack.insert_bay(plan, detected["opening"]):
+                    bay = detected
+                    mode = (
+                        "Glass blocks"
+                        if bay["material"] == "glass-block"
+                        else "Glazed stairwell"
+                    )
+                elif not plan["decks"]:
+                    decks = kit_stack.fit(width, views)
+                    if decks:
+                        kit_stack.attach(plan, decks)
+                        mode = "Stacked balconies"
         parts = {}
         if plan:
             for family, mod in (
@@ -111,11 +132,17 @@ def infer(rows):
                 ("balcony", kit_depth),
                 ("mansard", kit_mansard),
             ):
+                if (bay and family == "enclosed") or (
+                    mode == "Stacked balconies" and family == "balcony"
+                ):
+                    continue
                 part = mod.fit(plan, width, views)
                 if part:
                     parts[family] = part
         results[key] = {
             "auto": plan,
+            "mode": mode,
+            "bay": bay,
             "parts": parts,
             "reason": reason or (None if plan else "Too little evidence for openings"),
         }
@@ -202,10 +229,12 @@ def build(row, result):
         from neighbourhood.kit_district import decorate_bay
 
         decorate_bay(reference, result["review"], w, result["library"]["bay"])
-    return [
-        kit.construct(result["auto"] or shell, w, result["parts"]),
-        reference,
-    ]
+    auto = kit.construct(result["auto"] or shell, w, result["parts"])
+    if result.get("bay"):
+        from neighbourhood.kit_district import decorate_bay
+
+        decorate_bay(auto, result["auto"], w, result["bay"])
+    return [auto, reference]
 
 
 if __name__ == "__main__":

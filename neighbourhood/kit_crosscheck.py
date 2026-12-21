@@ -12,7 +12,7 @@ from neighbourhood import kit, kit_review, kit_trial
 from neighbourhood import kit_district as dk
 from neighbourhood.kit_probe import WORK
 
-SEALED = Path(__file__).with_name("kit_predictions.json")
+SEALED = Path(__file__).with_name("kit_transfer_fits.json")
 
 
 def counts(results, field):
@@ -121,7 +121,7 @@ def compare(check):
             extras = sum(v["extra"] for v in m.values())
             review.append(
                 [
-                    "Automatic drawing",
+                    r["mode"],
                     f"{n} of {len(reference['openings'])} matched",
                     f"{extras} extra openings. Each match requires the same type and at least 40% overlap with my drawing.",
                 ]
