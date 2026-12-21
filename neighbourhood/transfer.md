@@ -332,3 +332,28 @@ At 7319, the right landing looked worse when I changed from four to five rises t
 Next at 05:35 EST, use the working views for 010 and 159 if useful. The former has five upper windows and separate basement rows. The latter is behind trees. Do not load block_opening_marks.json for drawing. It contains marks for those very targets on the check cameras. Keep 06:05 for consolidating a private morning comparison with headline evidence and limitations and 06:35 for final delivery and retirement.
 
 All 638 neighbourhood tests passed with REPLAY_CROPS=1. Ruff passed on the shop and rail modules. About 40 GiB free.
+
+## Multiple angles on Henri-Julien and Saint-Denis, Dec 21 at 06:02 EST
+
+The last two primary checks in this series now have measurements. Run `"$q" -m neighbourhood.kit_multiview_check` for ~/Downloads/Montreal3D-MultipleAngles.html and `"$q" -m neighbourhood.kit_approach` for ~/Downloads/Montreal3D-StreetLevel.html. Both files are private. I inspected the 3D comparisons on desktop and at 390 px, including a side view of the passage and a second check on Saint-Denis.
+
+The two patterns ran over seven two-storey candidates and the three remaining cases where the original automatic pass made no drawing. Four were outside the width limits, one had only three registrations, one lacked continuous window bands and two lacked evidence for a side door. Those last two already had drawings in the separate paired-door experiment. Both acceptances used supplementary local cameras aligned to the working pair. I committed their geometry in cd2d85f before opening either target's primary check in this experiment. The earlier project has annotations for these addresses. I made separate marks here. Registration uses four broad strips including the balcony edges, which limits how independently we can assess their position.
+
+| Primary check | Working angles | Matches before | Matches after | Missed | Other proposals |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 7389 Henri-Julien | 5 | 8/12 | 12/12 | 0 | 3 |
+| 7391–7395 Saint-Denis | 6 | No draft | 10/10 | 0 | 0 |
+
+One-to-one door or window match at intersection over union of at least 0.40. At 7389 the visible subset includes only windows. I excluded the two entrances and the rightmost basement opening behind a car. The ribbon method uses lintel shadows to distinguish a row of five paired windows from narrow individual sashes. The narrow opening under the diamond still needs a type check. At 7391 a transom beside the middle window signals an additional door. The stair starts at this door. Check 2 shows the shadow of a railing where I initially suspected an upper flight. I cannot establish an exterior connection to the upper balcony.
+
+The 7391 opening count hid a depth error. The first fit of 1.44 m upstairs and 1.68 m below moved the two visible corner errors from 9.5 and 24.4 px at 1.35 m to 7.1 and 35.3 px. At 7361–7365, the other case with slab estimates, three visible ends averaged 19.2 px in the paired-post drawing and 7.3 px with separate planes. That check was already used in the window grid study. The camera needed broad alignment strips and the middle doorway is still missing. This is a development result only.
+
+### Ground-level development checks
+
+I reused both primary checks for diagnosis. At 7389 two fitting views showed the diagonal floor edges at the entrance. They placed the back wall about 1.50 m behind the façade. Neither registered check saw the back and a third angle did not register. The rear leaf is approximate. At 7391 the shared landing height prevents matching a repeating step one riser too low. Fourteen upper edges across six views suggested 18 rises, a 1.12 m return next to the 1.68 m balcony and a 4.25 m foot distance. With the street curb as a grade estimate, the return corner error fell from 35.3 to 19.9 px and the foot from 54.3 to 22.8 px. The curb was visible but local ground returns were insufficient. My first score for the return accidentally used the inner seam. The test caught it and the score now follows the outside edge.
+
+I froze the stair and passage in 49655f8 before inspecting four further check angles on these targets. Three registered. The two extra views of 7391 exposed five balcony ends but hid the foot and the short return. Mean error was 19.9 px at 1.35 m and 17.1 px fitted. Only two of five improved. These views also exposed the absent roof crest. Four of six working camera pairs that could see its full outline favoured an ogee. Their median rise was 1.07 m. The crest in StreetLevel is a development addition. Surface colours, corner stones, glazing and the finial still need work.
+
+For the morning comparison, kit_multiview_check.cards()[0] shows the strongest before and after on Henri-Julien. For Saint-Denis combine its second card's baseline with kit_approach.cards()[1]'s final model and views. Keep the explicit distinction between the first opening check and the later stair and crest changes. Avoid aggregating these selected cases with the earlier ten-building trial. No deployment, raw imagery upload or external model calls.
+
+All 664 neighbourhood tests passed with REPLAY_CROPS=1 at 06:04 EST. Ruff passed on the eight study modules and tests. About 40 GiB free. The next run at 06:05 can assemble the private morning selection from existing comparisons. The last scheduled check before 07:00 Montréal is 06:35.
