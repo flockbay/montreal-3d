@@ -4,6 +4,43 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="missing-blocks"></a>
+## 2026-12-21 | Which building blocks are missing?
+
+**Question.** Which reusable pieces do Villeray buildings need that the kit cannot draw?
+
+**Sample.** 158 buildings drawn at random from the district, viewed in municipal panoramas by four separate reviewers with one shared brief. 96 had a good view, 42 a partial one and 20 were too hidden to judge. Counts are visual judgments from one reviewer per building.
+
+| Piece | Buildings | Now drawn |
+| --- | ---: | --- |
+| Wall in more than one material | 47 | Yes, as flat zones |
+| Posts carrying a balcony roof | 41 | Yes |
+| Pillars on the parapet | 38 | Yes |
+| Recessed entrance | 31 | Shallow surround only |
+| Contrasting brick or stone course | 30 | Yes |
+| Canopy over a door | 30 | Yes |
+| Brick pattern | 29 | Diamonds, squares and crosses only |
+| Flat balcony roof | 28 | Yes |
+| Stepped parapet | 25 | Yes |
+| Storefront | 25 | Yes, without its real sign |
+| Bellied railing | 22 | Yes |
+| Projecting wall section | 20 | Yes, square sides only |
+| Glass block | 13 | Yes |
+| Curved brick window head | 13 | Yes |
+| Pitched roof | 12 | No |
+| Recessed balcony | 10 | No |
+| Deep eaves | 9 | Yes |
+| Ribbon window | 7 | Yes |
+| Curved parapet | 6 | Yes |
+
+A missing storefront, balcony roof or projecting section changed the look of a building most often.
+
+**Method.** [house_blocks.py](neighbourhood/house_blocks.py) holds the pieces. A second reading, [house_trim](neighbourhood/house_trim.md), looks at the same photos and lists which pieces a measured house uses. It cannot change the door, window and stair counts of the first reading. It ran on the 61 houses of De Lorimier, Casgrain and Papineau.
+
+**What we learned.** The kit already had gables, awnings, canopies and quoins that the first reading never asked for. A piece only helps once the reader's instructions name it. On 14 random survey buildings the drawings with the new pieces looked closer to the photos than those without. That comparison was visual, by the author of the pieces, and has no held-out score.
+
+**Next.** Recessed balconies need an opening in the municipal shell, so they are a viewer change as well as a block.
+
 ## 2026-12-21 | What can the reviewed street teach us?
 
 The [reviewed De Chateaubriand pilot](neighbourhood/avenue.md) at revision `47b12c1` covers 53 addresses. It combines municipal geometry and photos with address-specific interpretations, corrections and component choices. Its detail is useful for comparison. Its accuracy cannot predict performance on a new street.

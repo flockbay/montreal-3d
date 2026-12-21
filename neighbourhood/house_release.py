@@ -14,8 +14,12 @@ from neighbourhood.avenue_release import driveways, rings, upper_floor
 from neighbourhood.avenue_seams import end_returns, footprint
 from neighbourhood.blind_review import compile_mesh
 from neighbourhood.house_review import elevations
+from neighbourhood.house_trim import merged
 
 PUBLIC = Path(__file__).resolve().parents[1] / "street/public"
+# Homes reach the back of their lot, so each one keeps its own height to the lane.
+LOT = 26
+WING = 90
 CREDIT = "House reader · reconstructed façades"
 
 
@@ -52,22 +56,33 @@ def sections(rows, roof):
     """Give every front its own height where several share one mapped roof."""
     plain = [{k: v for k, v in d.items() if k != "survey"} for d in rows]
     outline = remaining = footprint([], roof)
-    for d, wall in zip(rows, plain, strict=True):
-        found = upper_floor(end_returns(wall, roof, plain), roof, outline)
+    owned = {}
+    for i, wall in enumerate(plain):
+        found = upper_floor(end_returns(wall, roof, plain), roof, outline, LOT)
         if not found:
             continue
         section = sh.Polygon(found[0], found[1:]).intersection(remaining)
         parts = [p for p in sh.get_parts(section) if p.geom_type == "Polygon" and p.area > 1]
         if not parts:
             continue
-        portion = max(parts, key=lambda p: p.area)
-        d["upper"] = rings(portion)
-        remaining = remaining.difference(portion)
-    first = next((d for d in rows if "upper" in d), None)
-    if first:
-        first["remaining"] = [
-            rings(p) for p in sh.get_parts(remaining) if p.geom_type == "Polygon" and p.area > 1e-6
-        ]
+        owned[i] = max(parts, key=lambda p: p.area)
+        remaining = remaining.difference(owned[i])
+    if not owned:
+        return
+    left = []
+    for piece in sh.get_parts(remaining):
+        if piece.geom_type != "Polygon" or piece.area < 1e-6:
+            continue
+        # Rear wings and slivers belong to the home they lean on. Larger parts face another street.
+        i = max(owned, key=lambda k: piece.buffer(0.02).intersection(owned[k].boundary).length)
+        joined = sh.union_all([piece.buffer(0.005, join_style="mitre"), owned[i]])
+        if piece.area < WING and joined.geom_type == "Polygon":
+            owned[i] = joined
+        else:
+            left.append(rings(piece))
+    for i, portion in owned.items():
+        rows[i]["upper"] = rings(portion)
+    rows[min(owned)]["remaining"] = left
 
 
 def drawings(root, readings):
@@ -129,7 +144,7 @@ def release(streets):
     target, credits = PUBLIC / "district/facades.bin", PUBLIC / "district-sources.txt"
     added, ids, names = [], set(), []
     for root, run in streets:
-        readings = json.loads((run / "readings.json").read_bytes())
+        readings = merged(run)
         added += drawings(root, readings)
         ids |= sources(root, readings)
     groups = defaultdict(list)

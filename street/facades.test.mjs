@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { atStreet, height, places, inside } from "./app/villeray/geo.ts";
+import { along, atStreet, height, places, inside } from "./app/villeray/geo.ts";
 import {
   bindDrawings,
   frontageFrame,
@@ -384,4 +384,10 @@ test("a recessed garage descends from both sidewalk corners without lowering the
     scene.getObjectByName("approaches").geometry.attributes.position.array,
     base.getObjectByName("approaches").geometry.attributes.position.array,
   );
+});
+
+test("a section wall counts as covered only along the same rear wall", () => {
+  assert.ok(along([0, 0], [10, 0], [2, 0.01], [7, 0]));
+  assert.ok(!along([0, 0], [10, 0], [2, 0], [2, 5]));
+  assert.ok(!along([0, 0], [10, 0], [8, 0], [14, 0]));
 });

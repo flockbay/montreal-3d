@@ -29,6 +29,7 @@ import {
   type Face,
   type Point,
   type Roof,
+  along,
 } from "./geo";
 const brick = [
   "#976b55",
@@ -362,6 +363,14 @@ export function buildings(
       b.use === "residential" ? brick[i % brick.length] : "#bfad98",
     );
     const faces = facades(b);
+    const windowed: [Point, Point][] = [];
+    // Behind homes of unequal height the shared rear wall stops at the lowest roof.
+    const back = sectioned
+      ? Math.min(
+          b.h,
+          ...b.faces.flatMap((f) => drawings.get(f)?.height ?? []),
+        )
+      : b.h;
     for (const ring of outline.rings) {
       const edge = b.pitch
         ? ring.flatMap((a, j) => split(b, a, ring[(j + 1) % ring.length]))
@@ -369,12 +378,13 @@ export function buildings(
       edge.forEach((a, j) => {
         const d = edge[(j + 1) % edge.length];
         if (b.use === "residential" && !b.pitch && rear(a, d, faces)) {
+          windowed.push([a, d]);
           street.wall(
             a,
             d,
             y - 0.6,
-            y + b.h,
-            y + b.h,
+            y + back,
+            y + back,
             color,
             i,
             Math.max(1, Math.round(Math.hypot(d[0] - a[0], d[1] - a[1]) / 3.3)),
@@ -436,12 +446,16 @@ export function buildings(
             for (const ring of rings)
               ring.forEach((point, index) => {
                 const next = ring[(index + 1) % ring.length];
-                const bottom =
-                  Math.min(
-                    y,
-                    height(data.heights, ...point),
-                    height(data.heights, ...next),
-                  ) - 0.55;
+                // The windowed rear wall already covers this side up to the roof.
+                const covered = windowed.some(([p, q]) => along(p, q, point, next));
+                if (covered && level <= y + back) return;
+                const bottom = covered
+                  ? y + back
+                  : Math.min(
+                      y,
+                      height(data.heights, ...point),
+                      height(data.heights, ...next),
+                    ) - 0.55;
                 alt.upperWalls.wall(point, next, bottom, level, level, tint, i);
               });
           };

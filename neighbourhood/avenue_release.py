@@ -28,14 +28,14 @@ AVENUE = "avenue De Chateaubriand"
 CREDIT = AVENUE + " · reconstructed façades"
 
 
-def upper_floor(face, roof, outline=None):
+def upper_floor(face, roof, outline=None, depth=10):
     """Approximate the front portion of a shared roof from the wall span."""
     a, b = face["a"], face["b"]
     dx, dz = b[0] - a[0], b[1] - a[1]
     # Rounded survey vertices can leave a millimetre-wide gap along the entire eave.
     length = math.hypot(dx, dz)
     tolerance = 0.02 / length
-    scale = 10 / length
+    scale = depth / length
     strip = sh.Polygon(
         [
             [a[0] + dz * tolerance, a[1] - dx * tolerance],

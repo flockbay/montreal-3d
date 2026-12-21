@@ -22,7 +22,8 @@ export type Drawing = {
   plaque?: [number, number, number, number];
   brick: string;
   iron: string;
-  wall: [number, number, number, number][];
+  // Left, right, bottom, top, then colour, front and back where a section differs.
+  wall: [number, number, number, number, string?, number?, number?][];
   boxes: [number, number, number, number, number, number, string, number?][];
   rods: [XYZ, XYZ, number, string][];
   flight: [XYZ, XYZ][];
@@ -379,15 +380,15 @@ export function facadeMeshes(
         local.setPosition(x, y, z);
         (wall ? walls : objects).push([local.premultiply(frame), color]);
       }
-      for (const [l, r, b, t] of d.wall)
+      for (const [l, r, b, t, tint, front = 0, back = -0.29] of d.wall)
         box(
           (l + r) / 2,
           (b + t) / 2,
-          -0.145,
+          (front + back) / 2,
           r - l,
           t - b,
-          0.29,
-          d.brick,
+          front - back,
+          tint ?? d.brick,
           0,
           true,
         );

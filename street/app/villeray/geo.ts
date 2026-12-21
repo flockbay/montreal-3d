@@ -272,3 +272,14 @@ export function entranceView({ a, b, setback }: Face) {
     ),
   };
 }
+/** Whether the segment ab lies on the longer wall pq. */
+export function along(p: Point, q: Point, a: Point, b: Point) {
+  const x = q[0] - p[0],
+    z = q[1] - p[1],
+    length = Math.hypot(x, z);
+  return [a, b].every(([u, v]) => {
+    const t = ((u - p[0]) * x + (v - p[1]) * z) / length;
+    const off = ((u - p[0]) * z - (v - p[1]) * x) / length;
+    return Math.abs(off) < 0.03 && t > -0.03 && t < length + 0.03;
+  });
+}

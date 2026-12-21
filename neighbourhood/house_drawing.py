@@ -4,7 +4,9 @@ from statistics import median
 
 import numpy as np
 
+from neighbourhood import house_trim
 from neighbourhood.block_architect import cells
+from neighbourhood.house_blocks import bay_at, segments
 from neighbourhood.house_views import ABOVE, BELOW, MARGIN
 
 KINDS = {
@@ -20,6 +22,9 @@ KINDS = {
     "double_door": "double",
     "sliding_door": "slider",
     "garage": "garage",
+    "shop": "shop",
+    "ribbon": "ribbon",
+    "block": "block",
 }
 DOORS = {"glazed", "small", "side", "double", "slider"}
 DEPTH = 1.2
@@ -130,7 +135,7 @@ def depth(corners, views, frame):
 def eyes(house):
     """Camera positions measured from the house's left edge, along the main wall."""
     return {
-        k: {"x_left": v["x"] - house["origin"], "z": v["z"]} for k, v in house["views"].items()
+        k: {"x_left": v["x"] - house["origin"], "z": v["z"], "h": v["h"]} for k, v in house["views"].items()
     }
 
 
@@ -235,25 +240,34 @@ def dress(plan, finish, height):
             for o in plan["openings"]
             if o[4] > top + 1 and o[2] < bottom - 1
         ]
-        for x0, x1, y0, y1 in cells({"wall": [l, top, r, bottom], "openings": holes}):
-            w, h = (x1 - x0) * 100, (y1 - y0) * 100
-            details.append(
-                [200 + (x0 + x1) * 50, 860 - (y0 + y1) * 50, w, h, z, 3, color]
-            )
+        for start, end, _, bay in segments(plan):
+            own = [o for o in holes if start <= (o[1] + o[3]) / 2 < end]
+            lift = bay["projection"] if bay else 0
+            for x0, x1, y0, y1 in cells({"wall": [start, top, end, bottom], "openings": own}):
+                w, h = (x1 - x0) * 100, (y1 - y0) * 100
+                details.append(
+                    [200 + (x0 + x1) * 50, 860 - (y0 + y1) * 50, w, h, z + lift, 3, color]
+                )
     if finish["roof_edge"] == "sloped_band":
         bottom = finish["roof_edge_bottom"]
         drop = 45 if bottom is None else min(150, max(20, height(bottom) - t))
-        heads = min((o[2] for o in plan["openings"]), default=b)
-        drop = max(15, min(drop, heads - t - 5))
-        plan["eaves"] = [[l, r, t, 35, drop, finish["roof_edge_color"]]]
+        plan["eaves"] = []
+        for start, end, edge, _ in segments(plan):
+            own = [o[2] for o in plan["openings"] if start <= (o[1] + o[3]) / 2 < end]
+            fall = max(15, min(drop, min(own, default=b) - edge - 5))
+            plan["eaves"].append([start, end, edge, 35, fall, finish["roof_edge_color"]])
     if plan["lintel"]:
         for kind, a, h, c, _ in plan["openings"]:
             if kind in ("slider", "side"):
-                details.append([(a + c) / 2, h - 15, c - a + 41, 29, 2, 10, plan["stone"]])
+                bay = bay_at(plan, (a + c) / 2)
+                lift = bay["projection"] if bay else 0
+                details.append([(a + c) / 2, h - 15, c - a + 41, 29, 2 + lift, 10, plan["stone"]])
 
 
 def draw(house, reading, level=None):
     """Return a kit plan for every wall and the marks the kit could not hold."""
+    reading = house_trim.prepared(reading)
+    trim = reading.get("trim")
     frame = Frame(house, reading, level)
     walls = [list(w) for w in house["walls"]]
     walls[0][1] -= frame.extended[0]
@@ -293,6 +307,14 @@ def draw(house, reading, level=None):
     def height(px):
         return 860 - round(frame.y(px) * 100)
 
+    def eye_at(name):
+        """The front camera, in metres from the left end of one wall."""
+        eye = eyes(house).get("front")
+        start = next(w[1] for w in house["walls"] if w[0] == name)
+        return eye and {
+            "x": (eye["x_left"] - frame.start) * frame.stretch - start, "z": eye["z"], "h": eye["h"]
+        }
+
     levels = {("deck", i): height(b["level"]) for i, b in enumerate(reading["balconies"])}
     for o in reading["openings"]:
         levels["head", o["id"]] = height(o["box"][1])
@@ -315,14 +337,29 @@ def draw(house, reading, level=None):
     dropped = []
     placed = {}
     for name, plan in plans.items():
-        kept, lost = fitted(marks[name], plan["wall"])
-        dropped += lost
+        l, t, r, b = plan["wall"]
+        sections = [(l, r, t)]
+        if trim and len(plans) == 1:
+            found = house_trim.bays(plan, trim, lambda px: local(name, frame.x(px)), height, marks[name], eye_at(name))
+            if found:
+                plan["bays"] = found
+                sections = [part[:3] for part in segments(plan)]
+        kept = []
+        for start, end, top in sections:
+            inside = [m for m in marks[name] if start <= (m[1][1] + m[1][3]) / 2 < end]
+            if len(sections) == 1:
+                inside = marks[name]
+            fits, lost = fitted(inside, [start, top, end, b])
+            kept += fits
+            dropped += lost
         plan["openings"] = [o for _, o in kept]
         plan["garageFloors"] = [
             [o[1], o[3], floors[key]] for key, o in kept if floors.get(key, 0) >= 15
         ]
         placed.update(dict(kept))
-        list(cells(plan))
+        for start, end, top in sections:
+            own = [o for o in plan["openings"] if start <= (o[1] + o[3]) / 2 < end]
+            list(cells({"wall": [start, top, end, b], "openings": own}))
 
     measured = {}
     for i, b in enumerate(reading["balconies"]):
@@ -419,6 +456,14 @@ def draw(house, reading, level=None):
             90,
             [[start, level, out], [round(middle), (level + 860) // 2, out + 140], [foot, 860, out + 275]],
         ]
+    if trim:
+        for name, plan in plans.items():
+
+            def here(px, n=name):
+                return owner(house, frame, frame.x(px)) == n
+
+            own = {k: o for k, o in placed.items() if where[k] == name}
+            house_trim.fit(plan, house_trim.on_wall(trim, here), lambda px, n=name: local(n, frame.x(px)), height, eye_at(name), own)
     return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.stretch, "extended": growth}
 
 

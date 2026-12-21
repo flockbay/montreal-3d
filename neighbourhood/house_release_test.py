@@ -40,8 +40,19 @@ class HouseReleaseTest(unittest.TestCase):
         roof = {"rings": [[[0, 0], [0, -12], [16, -12], [16, 0]]]}
         hr.sections(rows, roof)
         for row in rows:
-            self.assertAlmostEqual(sh.Polygon(row["upper"][0]).area, 80, 0)
-        self.assertEqual(len(rows[0]["remaining"]), 1)
+            self.assertAlmostEqual(sh.Polygon(row["upper"][0]).area, 96, 0)
+        self.assertEqual(sum(sh.Polygon(p[0]).area > 0.5 for p in rows[0]["remaining"]), 0)
+
+    def test_rear_wing_joins_the_home_it_leans_on(self):
+        rows = [
+            {"a": [8, 0], "b": [0, 0], "height": 8, "wall": []},
+            {"a": [16, 0], "b": [8, 0], "height": 10, "wall": []},
+        ]
+        deep = -hr.LOT - 6
+        roof = {"rings": [[[0, 0], [0, deep], [6, deep], [6, -hr.LOT], [16, -hr.LOT], [16, 0]]]}
+        hr.sections(rows, roof)
+        self.assertEqual(rows[0]["remaining"], [])
+        self.assertAlmostEqual(sh.Polygon(rows[0]["upper"][0]).area, 8 * hr.LOT + 36, 0)
 
     def test_tour_goes_up_one_side_and_back_on_the_other(self):
         names = ["7400 rue A", "7401–7405 rue A", "7410 rue A", "7411 rue A"]

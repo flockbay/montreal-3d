@@ -1,0 +1,86 @@
+import unittest
+
+from neighbourhood import house_blocks as hb
+from neighbourhood.blind_review import compile_mesh
+from neighbourhood.block_architect import cells
+
+ROW = {"id": "f1", "roof": 1, "a": [8.0, 0.0], "b": [0.0, 0.0], "width": 8.0}
+PLAN = {
+    "wall": [200, 60, 1000, 860], "trim": "#ffffff", "iron": "#222222", "stone": "#c8bba6",
+    "brick": "#884433", "door": "#ffffff", "openings": [["sash", 300, 400, 400, 600]], "decks": [],
+    "lintel": False,
+}
+
+
+def built(**parts):
+    return compile_mesh(ROW, {**PLAN, **parts})
+
+
+def area(walls):
+    return sum((r - l) * (t - b) for l, r, b, t, *_ in walls)
+
+
+class HouseBlocksTest(unittest.TestCase):
+    def test_colour_zone_repaints_the_wall_without_covering_openings(self):
+        plain = built()
+        zone = dict(box=[250, 300, 600, 700], material="brick", color="#ddccaa")
+        painted = built(zones=[zone])
+        self.assertAlmostEqual(area(painted["wall"]), area(plain["wall"]))
+        tinted = [w for w in painted["wall"] if w[4] == "#ddccaa"]
+        self.assertAlmostEqual(area(tinted), 3.5 * 4 - 1 * 2)
+
+    def test_projecting_section_carries_its_window_and_own_roof(self):
+        bay = dict(left=250, right=500, top=0, projection=100, color="#995544")
+        d = built(bays=[bay])
+        ahead = [w for w in d["wall"] if len(w) > 5 and w[5] == 1.0]
+        self.assertAlmostEqual(max(w[3] for w in ahead), 8.6)
+        self.assertAlmostEqual(area(ahead), 2.5 * 8.6 - 2)
+        self.assertEqual(d["height"], 8.0)
+        flat = [b[2] for b in built()["boxes"]]
+        self.assertGreater(max(b[2] for b in d["boxes"][5:] if b[1] > 2), max(z for z in flat if z < 2) + 0.5)
+
+    def test_roof_line_shapes_rise_by_the_given_amount(self):
+        for shape in hb.SHAPES:
+            step = dict(left=400, right=800, rise=50, shape=shape)
+            d = built(roofline=dict(steps=[step], piers=[], cap="#dddddd"))
+            peak = max(w[3] for w in d["wall"])
+            self.assertTrue(8.4 < peak <= 8.501, (shape, peak))
+            self.assertEqual(d["height"], 8.0)
+
+    def test_cover_reaches_from_the_wall_to_its_front_edge(self):
+        for kind in hb.COVERS:
+            cover = dict(left=300, right=600, y=200, depth=130, rise=40, kind=kind, color="#eeeeee", postColor="#ffffff", floor=500)
+            d = built(covers=[cover])
+            posts = [r for r in d["rods"] if r[0][0] == r[1][0] and abs(r[0][2] - 1.2) < 1e-6]
+            self.assertEqual(len(posts), 2, kind)
+            self.assertAlmostEqual(abs(posts[0][0][1] - posts[0][1][1]), 3.0)
+
+    def test_course_stops_at_windows(self):
+        d = built(bands=[dict(left=200, right=1000, top=480, bottom=500, color="#fff0dd")])
+        strips = [b for b in d["boxes"] if b[6] == "#fff0dd"]
+        self.assertAlmostEqual(sum(b[3] for b in strips), 7.0)
+
+    def test_shop_front_fills_its_opening(self):
+        shop = dict(pane=150, sill=800, door=[700, 800], recessed=True, frame="#222222", base="#555555", sign=[420, 500, "#1133aa"])
+        d = built(openings=[["shop", 300, 520, 900, 860]], shops=[shop])
+        self.assertTrue(any(b[6] == "#1133aa" for b in d["boxes"]))
+        glass = [b for b in d["boxes"] if b[6] == "#59646a"]
+        self.assertGreaterEqual(len(glass), 4)
+        self.assertTrue(all(-3.01 <= b[0] - b[3] / 2 - 0 and b[0] + b[3] / 2 <= 3.01 for b in glass))
+
+    def test_every_head_guard_and_ornament_compiles(self):
+        deck = ["scroll", "plain"]
+        for style in hb.HEADS:
+            built(heads=dict(style=style, color="#eeddcc"))
+        for style in hb.GUARDS:
+            built(decks=[[500, 800, 500, 1.2, deck[1]]], guardStyle=style)
+        for shape in hb.MOTIFS:
+            built(motifs=[dict(x=700, y=300, size=40, shape=shape, color="#eeddcc")])
+
+    def test_plans_without_new_parts_keep_their_wall_format(self):
+        self.assertTrue(all(len(w) == 4 for w in built()["wall"]))
+        self.assertEqual(len(list(cells(PLAN))), len(built()["wall"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

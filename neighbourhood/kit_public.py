@@ -57,10 +57,10 @@ def drawing(f, name, width, m):
     return {
         "name": name,
         **{k: f[k] for k in ("roof", "a", "b", "projection") if k in f},
-        "height": max(c[3] for c in wall) - grade,
+        "height": m.get("roof", max(c[3] for c in wall)) - grade,
         "wall": [
-            [(l - middle) * scale, (r - middle) * scale, b - grade, t - grade]
-            for l, r, b, t in wall
+            [(l - middle) * scale, (r - middle) * scale, b - grade, t - grade, *finish]
+            for l, r, b, t, *finish in wall
         ],
         "brick": m["brick"],
         "iron": m["iron"],

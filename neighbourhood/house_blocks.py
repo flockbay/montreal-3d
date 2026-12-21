@@ -1,0 +1,362 @@
+"""Reusable façade parts found across Villeray, each set by its own dimensions.
+
+Plans use centimetres: x to the right, y down with the ground at 860, z towards the street.
+A part reads one optional key of the plan and draws through `box` and `rod`.
+"""
+
+import math
+from itertools import pairwise
+
+WALL = 0.29
+RISEN = 1.6
+DARK = "#2b2a28"
+COVERS = ("flat", "sloped", "curved", "gable")
+SHAPES = ("flat", "arch", "peak")
+HEADS = ("flat_stone", "keystone_and_ends", "raised_centre", "brick_arch", "frame")
+GUARDS = ("pickets", "bellied", "solid", "glass")
+MOTIFS = ("diamond", "square", "cross")
+
+
+def shade(color, factor):
+    parts = [int(color[i : i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{max(0, min(255, round(v * factor))):02x}" for v in parts)
+
+
+def bay_at(plan, x):
+    """The projecting section of wall that holds a mark, if any."""
+    return next((b for b in plan.get("bays", []) if b["left"] <= x <= b["right"]), None)
+
+
+def segments(plan):
+    """Split the front into the main wall and its projecting sections, left to right."""
+    l, t, r, _ = plan["wall"]
+    bays = sorted(plan.get("bays", []), key=lambda b: b["left"])
+    edges = [l] + [v for b in bays for v in (b["left"], b["right"])] + [r]
+    if any(b < a for a, b in pairwise(edges)) or any(b["projection"] <= 0 for b in bays):
+        raise ValueError("Invalid projecting section")
+    starts = {b["left"]: b for b in bays}
+    for a, b in pairwise(edges):
+        if b > a:
+            bay = starts.get(a)
+            yield a, b, bay["top"] if bay else t, bay
+
+
+def cut(rect, zones):
+    """Divide a wall rectangle along coloured zones. The last zone listed wins."""
+    pieces = [(rect, None)]
+    for zone in zones:
+        l, t, r, b = zone["box"]
+        result = []
+        for (x0, y0, x1, y1), tint in pieces:
+            a, c, d, e = max(x0, l), max(y0, t), min(x1, r), min(y1, b)
+            if a >= d or c >= e:
+                result.append(((x0, y0, x1, y1), tint))
+                continue
+            for part in ((x0, y0, x1, c), (x0, e, x1, y1), (x0, c, a, e), (d, c, x1, e)):
+                if part[0] < part[2] and part[1] < part[3]:
+                    result.append((part, tint))
+            result.append(((a, c, d, e), zone["color"]))
+        pieces = result
+    return pieces
+
+
+def outline(plan):
+    """Masonry above the roof line: steps, arches, peaks and end piers, as (rect, front, cap)."""
+    line = plan.get("roofline", {})
+    top = plan["wall"][1]
+    for step in line.get("steps", []):
+        l, r, rise, shape = (step[k] for k in ("left", "right", "rise", "shape"))
+        if shape not in SHAPES or r <= l or rise <= 0:
+            raise ValueError("Invalid roof step")
+        count = 1 if shape == "flat" else max(8, math.ceil((r - l) / 8))
+        for i in range(count):
+            u = (2 * i + 1) / count - 1
+            lift = {"flat": 1, "arch": math.sqrt(max(0, 1 - 0.96 * u * u)), "peak": 1 - abs(u)}[shape]
+            a, b = l + (r - l) * i / count, l + (r - l) * (i + 1) / count
+            yield (a, top - max(2, rise * lift), b, top), 0, 3
+    for pier in line.get("piers", []):
+        x, half, rise = pier["x"], pier["width"] / 2, pier["rise"]
+        if half <= 0 or rise <= 0:
+            raise ValueError("Invalid roof pier")
+        yield (x - half, top - rise, x + half, top + 45), 7, 9
+
+
+def wall(plan, cells):
+    """Wall rectangles in metres: [left, right, bottom, top, colour, front, back]."""
+    zones = [z for z in plan.get("zones", []) if z["material"] == "brick"]
+
+    def metres(rect, color, front=0.0, back=-WALL):
+        x0, y0, x1, y1 = rect
+        base = [(x0 - 200) / 100, (x1 - 200) / 100, (860 - y1) / 100, (860 - y0) / 100]
+        return [*base, color or plan["brick"], front, back]
+
+    for a, b, top, bay in segments(plan):
+        part = {
+            "wall": [a, top, b, plan["wall"][3]],
+            "openings": [o for o in plan["openings"] if a <= (o[1] + o[3]) / 2 < b],
+        }
+        for x0, x1, y0, y1 in cells(part):
+            rect = (x0 * 100 + 200, 860 - y1 * 100, x1 * 100 + 200, 860 - y0 * 100)
+            for piece, tint in cut(rect, zones):
+                front = bay["projection"] / 100 if bay else 0.0
+                yield metres(piece, tint or (bay and bay["color"]), front)
+        if bay and top < plan["wall"][1]:
+            # The section stands above the roof, so close it behind.
+            yield metres((a, top, b, plan["wall"][1]), bay["color"], -0.02, -RISEN)
+    for rect, front, _ in outline(plan):
+        yield metres(rect, None, front / 100)
+
+
+def clear(plan, left, right, top, bottom, cells):
+    """Parts of a strip that no opening interrupts."""
+    l, _, r, g = plan["wall"]
+    left, right, bottom = max(l, left), min(r, right), min(g, bottom)
+    if right - left < 1 or bottom - top < 1:
+        return
+    holes = [
+        [o[0], max(left, o[1]), max(top, o[2]), min(right, o[3]), min(bottom, o[4])]
+        for o in plan["openings"]
+        if o[1] < right and o[3] > left and o[2] < bottom and o[4] > top
+    ]
+    for x0, x1, y0, y1 in cells({"wall": [left, top, right, bottom], "openings": holes}):
+        yield x0 * 100 + 200, 860 - y1 * 100, x1 * 100 + 200, 860 - y0 * 100
+
+
+def facings(plan, box, cells):
+    """Stone and panel areas, with joints, and the raised courses and ornaments of a brick wall."""
+
+    def slab(rect, z, depth, color):
+        x0, y0, x1, y1 = rect
+        lift = (bay_at(plan, (x0 + x1) / 2) or {"projection": 0})["projection"]
+        box((x0 + x1) / 2, (y0 + y1) / 2, z + lift, x1 - x0, y1 - y0, depth, color)
+
+    for zone in plan.get("zones", []):
+        if zone["material"] == "brick":
+            continue
+        l, t, r, b = zone["box"]
+        for rect in clear(plan, l, r, t, b, cells):
+            slab(rect, 0.8, 3, zone["color"])
+        joint = shade(zone["color"], 0.8)
+        if zone["material"] == "stone":
+            for y in range(round(t) + 26, round(b) - 8, 26):
+                for rect in clear(plan, l, r, y, y + 1.4, cells):
+                    slab(rect, 1.2, 3, joint)
+        elif zone["material"] == "siding":
+            for y in range(round(t) + 14, round(b) - 4, 14):
+                for rect in clear(plan, l, r, y, y + 1, cells):
+                    slab(rect, 1.2, 3, joint)
+    for band in plan.get("bands", []):
+        for rect in clear(plan, band["left"], band["right"], band["top"], band["bottom"], cells):
+            slab(rect, 1.5, 6, band["color"])
+    for m in plan.get("motifs", []):
+        x, y, size = m["x"], m["y"], m["size"]
+        if m["shape"] not in MOTIFS or size <= 0:
+            raise ValueError("Invalid ornament")
+        if m["shape"] == "diamond":
+            n = 9
+            for i in range(n):
+                w = size * (1 - abs(2 * i - n + 1) / (n + 1))
+                h = size / n
+                slab((x - w / 2, y - size / 2 + i * h, x + w / 2, y - size / 2 + (i + 1) * h), 1.5, 5, m["color"])
+        elif m["shape"] == "cross":
+            for w, h in ((size, size / 3), (size / 3, size)):
+                slab((x - w / 2, y - h / 2, x + w / 2, y + h / 2), 1.5, 5, m["color"])
+        else:
+            slab((x - size / 2, y - size / 2, x + size / 2, y + size / 2), 1.5, 5, m["color"])
+
+
+def heads(plan, box):
+    """Shaped tops of windows and doors, repeated over the whole front."""
+    spec = plan.get("heads")
+    if not spec:
+        return
+    style, color = spec["style"], spec["color"]
+    if style not in HEADS:
+        raise ValueError(style)
+    for kind, l, t, r, b in plan["openings"]:
+        if kind in ("garage", "shop") or b > plan.get("lintelFloor", 860) or b - t < 80:
+            continue
+        x, w = (l + r) / 2, r - l
+        lift = (bay_at(plan, x) or {"projection": 0})["projection"]
+
+        def stone(u, y, width, height, depth=9):
+            box(u, y, 2 + lift, width, height, depth, color)
+
+        if style == "flat_stone":
+            stone(x, t - 12, w + 34, 24)
+        elif style == "keystone_and_ends":
+            stone(x, t - 17, 19, 34, 12)
+            for u in (l - 7, r + 7):
+                stone(u, t - 9, 19, 26)
+        elif style == "raised_centre":
+            stone(x, t - 10, w + 34, 20)
+            stone(x, t - 25, w * 0.42, 11)
+        elif style == "brick_arch":
+            count = max(5, round((w + 16) / 8))
+            rise = min(16, w * 0.13)
+            for i in range(count):
+                u = (2 * i + 1) / count - 1
+                stone(x + u * (w + 16) / 2, t - 10 - rise * (1 - u * u), (w + 16) / count - 1.2, 21, 6)
+        else:
+            stone(x, t - 7, w + 28, 14)
+            for u in (l - 7, r + 7):
+                stone(u, (t + b) / 2, 14, b - t)
+
+
+def covers(plan, box, rod):
+    """Roofs over balconies, doors and shops, and deep eaves, with posts where they have them."""
+    for c in plan.get("covers", []):
+        l, r, y, depth, rise = (c[k] for k in ("left", "right", "y", "depth", "rise"))
+        color, kind, start = c["color"], c["kind"], c.get("start", 0)
+        if kind not in COVERS or r <= l or depth <= 0 or rise < 0:
+            raise ValueError("Invalid cover")
+        x, w = (l + r) / 2, r - l
+        edge = shade(color, 0.82)
+
+        def sheet(z0, h0, z1, h1):
+            """One sloping strip from (z0, height h0) down to (z1, height h1)."""
+            run, drop = z1 - z0, h0 - h1
+            piece = box(x, y - (h0 + h1) / 2, start + (z0 + z1) / 2, w, 4, math.hypot(run, drop) + 1, color)
+            piece.append(-math.atan2(drop, run))
+
+        def sides(profile, steps=8):
+            for i in range(steps):
+                height = max(2, profile((i + 0.5) / steps))
+                for u in (l + 1.5, r - 1.5):
+                    box(u, y - height / 2, start + depth * (i + 0.5) / steps, 3, height, depth / steps + 0.2, edge)
+
+        if kind == "flat" or rise < 8:
+            box(x, y - 9, start + depth / 2, w, 18, depth, color)
+            box(x, y - 17, start + depth / 2, w + 8, 4, depth + 4, edge)
+        elif kind == "sloped":
+            sheet(0, rise, depth, 0)
+            sides(lambda f: rise * (1 - f))
+        elif kind == "curved":
+            turns = [math.pi / 2 * i / 7 for i in range(8)]
+            for a, b in pairwise(turns):
+                sheet(depth * math.sin(a), rise * math.cos(a), depth * math.sin(b), rise * math.cos(b))
+            sides(lambda f: rise * math.sqrt(1 - f * f))
+        else:
+            count = max(4, math.ceil(rise / 7))
+            for i in range(count):
+                f = (i + 0.5) / count
+                box(x, y - rise * f, start + depth / 2, w * (1 - f), rise / count, depth, color)
+                box(x, y - rise * f, start + depth - 1, w * (1 - f) * 0.86, rise / count, 3, c.get("trim", edge))
+        if kind != "flat" and rise >= 8:
+            box(x, y + 4, start + depth - 1, w, 12, 3, edge)
+        floor = c.get("floor")
+        if floor is not None and floor > y + 60:
+            for u in (l + 10, r - 10) if w < 430 else (l + 10, x, r - 10):
+                rod((u, y, start + depth - 10), (u, floor, start + depth - 10), c.get("post", 9), c["postColor"])
+
+
+def surrounds(plan, box):
+    """Stone or painted portals around a door, set back into the wall when recessed."""
+    for s in plan.get("surrounds", []):
+        l, t, r, b = s["box"]
+        w = s["width"]
+        lift = (bay_at(plan, (l + r) / 2) or {"projection": 0})["projection"]
+        for u in (l - w / 2, r + w / 2):
+            box(u, (t + b) / 2, 5 + lift, w, b - t, 14, s["color"])
+        box((l + r) / 2, t - w / 2, 6 + lift, r - l + 2 * w, w, 16, s["color"])
+        if s["recessed"]:
+            for u in (l + 3, r - 3):
+                box(u, (t + b) / 2, 1 + lift, 6, b - t, 12, shade(s["color"], 0.45))
+            box((l + r) / 2, t + 4, 1 + lift, r - l, 8, 12, shade(s["color"], 0.35))
+
+
+def storefront(plan, part, rect, box):
+    """Display windows on a low sill, a door, a transom row and a sign band."""
+    l, t, r, b = rect
+    lift = (bay_at(plan, (l + r) / 2) or {"projection": 0})["projection"]
+    frame, sill = part["frame"], min(b - 10, max(t + 60, part["sill"]))
+    glass = "#59646a"
+
+    def piece(x0, y0, x1, y1, z, depth, color):
+        if x1 - x0 > 0.5 and y1 - y0 > 0.5:
+            box((x0 + x1) / 2, (y0 + y1) / 2, z + lift, x1 - x0, y1 - y0, depth, color)
+
+    piece(l, t, r, b, -12, 6, DARK)
+    door = part["door"]
+    runs = [(l, r)]
+    if door:
+        a, c = max(l, door[0]), min(r, door[1])
+        runs = [(l, a), (c, r)]
+    transom = t + (b - t) * 0.2 if b - t > 250 else t
+    for start, end in runs:
+        if end - start < 25:
+            continue
+        piece(start, sill, end, b, -3, 8, part["base"])
+        count = max(1, round((end - start) / part["pane"]))
+        for i in range(count):
+            x0, x1 = (start + (end - start) * k / count for k in (i, i + 1))
+            piece(x0 + 3, transom + 3, x1 - 3, sill - 3, -6, 2, glass)
+            if transom > t:
+                piece(x0 + 3, t + 3, x1 - 3, transom - 3, -6, 2, shade(glass, 0.85))
+            piece(x0 - 3, t, x0 + 3, sill, -2, 8, frame)
+        piece(end - 3, t, end + 3, sill, -2, 8, frame)
+        piece(start, sill - 4, end, sill + 3, 1, 12, frame)
+        piece(start, transom - 3, end, transom + 3, -2, 8, frame)
+    if door:
+        deep = -9 if part["recessed"] else -3
+        head = max(t, b - 235)
+        piece(a, t, c, head, -6, 2, shade(glass, 0.85))
+        piece(a + 4, head + 6, c - 4, b, deep, 3, glass)
+        for x0, x1 in ((a, a + 7), (c - 7, c)):
+            piece(x0, head, x1, b, deep + 1, 6, frame)
+        piece(a, head, c, head + 7, deep + 1, 6, frame)
+        piece(a, b - 24, c, b, deep + 1, 5, frame)
+        if part["recessed"]:
+            for x0, x1 in ((a - 5, a), (c, c + 5)):
+                piece(x0, t, x1, b, -1, 12, shade(frame, 0.5))
+    piece(l, t, r, t + 5, -2, 8, frame)
+    if part["sign"]:
+        top, bottom, color = part["sign"]
+        piece(l - 8, top, r + 8, bottom, 7, 14, color)
+        piece(l + (r - l) * 0.2, top + (bottom - top) * 0.32, r - (r - l) * 0.2, bottom - (bottom - top) * 0.32, 14.5, 1.5, shade(color, 2.4) if sum(int(color[i : i + 2], 16) for i in (1, 3, 5)) < 380 else shade(color, 0.35))
+
+
+def guard(style, a, b, height, color, outward, box, rod, rail):
+    """A level balcony guard from a to b. Returns False when the plain rail should be drawn."""
+    if style in (None, "pickets"):
+        return False
+    if style not in GUARDS:
+        raise ValueError(style)
+    middle = [(u + v) / 2 for u, v in zip(a, b)]
+    run = math.dist(a, b)
+    across = abs(b[0] - a[0]) > abs(b[2] - a[2])
+    if style == "bellied":
+        count = max(1, round(run / 13))
+        for h, size in ((10, 2), (height, 4)):
+            rod(*[(p[0], p[1] - h, p[2]) for p in (a, b)], size, color)
+        for i in range(count + 1):
+            x, y, z = [u + (v - u) * i / count for u, v in zip(a, b)]
+            curve = [(0, 10), (9, height * 0.32), (4, height * 0.68), (0, height)]
+            if i in (0, count):
+                curve = [(0, 0), (0, height)]
+            points = [
+                (x + (0 if across else outward * out), y - h, z + (out if across else 0))
+                for out, h in curve
+            ]
+            for p, q in pairwise(points):
+                rod(p, q, 4 if i in (0, count) else 1.3, color)
+        return True
+    solid = style == "solid"
+    size = (run, height - 6, 6 if solid else 2) if across else (6 if solid else 2, height - 6, run)
+    box(middle[0], middle[1] - height / 2 - 2, middle[2], *size, color if solid else "#a9bcc0")
+    rod(*[(p[0], p[1] - height, p[2]) for p in (a, b)], 5, color)
+    return True
+
+
+def add(plan, box, rod, cells):
+    """Draw every optional part the plan asks for."""
+    facings(plan, box, cells)
+    heads(plan, box)
+    surrounds(plan, box)
+    covers(plan, box, rod)
+    cap = plan.get("roofline", {}).get("cap", plan.get("cap", "#b7b4a7"))
+    for (x0, y0, x1, _), front, over in outline(plan):
+        box((x0 + x1) / 2, y0 - 2.5, (front - 29) / 2, x1 - x0 + over, 6, 29 + front + 8, cap)
+    for bay in plan.get("bays", []):
+        l, r, top, out = (bay[k] for k in ("left", "right", "top", "projection"))
+        box((l + r) / 2, top - 3, out / 2 - 75, r - l + 8, 7, out + 160, cap)

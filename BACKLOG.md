@@ -5,12 +5,17 @@ The goal is a walkable Montréal with as little repeat filming as possible. Vill
 ## Municipal reconstruction across streets
 
 - [x] [Read whole houses from large photos and measured boxes](LEARNINGS.md#house-reader).
-- [ ] Lower driveways so that sunken garages keep their height. Then add awnings, canopies and enclosed porches.
-- [ ] Show the house-reader streets in the viewer beside the current ones.
+- [x] Lower driveways so that sunken garages keep their height, and show De Lorimier, Casgrain and Papineau from the house reader in the viewer.
+- [x] [Survey 158 random buildings for missing building blocks and add the most useful ones](LEARNINGS.md#missing-blocks).
+- [ ] Open the viewer's solid shell behind the wall so that balconies and entrances can sit inside the building.
+- [ ] Add the remaining blocks: pitched roofs on small houses, bay windows with angled sides, stairs that turn on a landing, lattice under porches, fences and yard walls, corner buildings, turrets.
+- [ ] Repeat the block survey outside Villeray before reconstructing another borough.
+- [ ] Read the blocks on De Chateaubriand. Its hand-checked drawings predate them.
+- [ ] `kit_test` reports "Drawings changed since the split for 7300" in seven tests, on main as well. Find which drawing changed before refreshing the signatures.
 - [x] [Run an AI architect on the two development streets and test a frozen method on Papineau](LEARNINGS.md#architect-transfer). Compare feature counts and masked render preferences.
 - [ ] Revisit uncertain landings with larger crops. Count paired windows, sliding doors and door-plus-window assemblies independently.
 - [ ] Separate ground balcony access from public paths and entrance stairs. Model garage floors below the sidewalk independently of raised entries.
-- [ ] Fit commercial bays and storefront glazing. Check fascia height against the street and assess signs separately.
+- [ ] Check storefronts on a commercial street. Check fascia height against the street and assess signs separately.
 
 
 - [x] [Generate 53 uncorrected frontages, freeze the method, test 24 on Casgrain and inspect all reserved Casgrain views](LEARNINGS.md#automatic-reconstruction).

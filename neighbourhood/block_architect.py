@@ -5,6 +5,8 @@ import json
 import math
 from pathlib import Path
 
+from neighbourhood import house_blocks
+
 
 def plans():
     return json.loads(Path(__file__).with_suffix(".json").read_text())
@@ -101,19 +103,22 @@ def construct(plan, width):
     l, t, r, g = plan["wall"]
     trim, stone, iron = (plan[k] for k in ("trim", "stone", "iron"))
     boxes, rods, panels, treads = [], [], [], []
+    shops = iter(plan.get("shops", []))
+    front = 0
 
     def box(x, y, z, w, h, d, color):
         boxes.append(
             [
                 width / 2 - (x - 200) / 100,
                 (860 - y) / 100,
-                z / 100,
+                (z + front) / 100,
                 w / 100,
                 h / 100,
                 d / 100,
                 color,
             ]
         )
+        return boxes[-1]
 
     def point(p):
         return [(p[0] - 200) / 100, (860 - p[1]) / 100, p[2] / 100]
@@ -121,7 +126,9 @@ def construct(plan, width):
     def rod(a, b, size=1.7, color=iron):
         rods.append([point(a), point(b), size / 100, color])
 
-    def rail(a, b, height, color=iron, scroll=False):
+    def rail(a, b, height, color=iron, scroll=False, guard=None, outward=1):
+        if house_blocks.guard(guard, a, b, height, color, outward, box, rod, rail):
+            return
         n = max(1, round(math.dist(a, b) / 13))
 
         def at(f, h):
@@ -178,6 +185,9 @@ def construct(plan, width):
             "side",
             "small",
             "split",
+            "ribbon",
+            "block",
+            "shop",
         ):
             raise ValueError(kind)
         door = kind in (
@@ -205,6 +215,9 @@ def construct(plan, width):
                 "h": h / 100,
             }
         )
+        if kind == "shop":
+            house_blocks.storefront(plan, next(shops), (a, b, c, d), box)
+            return
         if kind == "garage":
             box(x, y, -12, w, h, 12, plan.get("garage", "#282426"))
             for i in range(1, 6):
@@ -216,6 +229,13 @@ def construct(plan, width):
         if kind == "light":
             frame = "#d9d4c2"
         glass = plan.get("glass", "#505359")
+        if kind == "block":
+            box(x, y, -9, w, h, 8, "#a9b6b4")
+            for i in range(1, max(2, round(w / 20))):
+                box(a + w * i / max(2, round(w / 20)), y, -4, 1.4, h, 3, "#7f8a88")
+            for i in range(1, max(2, round(h / 20))):
+                box(x, b + h * i / max(2, round(h / 20)), -4, w, 1.4, 3, "#7f8a88")
+            return
         if d > 550 and "shade" in plan and c < plan["decks"][0][1]:
             frame = plan["shade"]
         box(x, y, -12, w, h, 6, "#252322")
@@ -248,6 +268,8 @@ def construct(plan, width):
         if not door:
             glass = next(sashes, glass)
             n = {"pair": 2, "triple": 3, "wide": 3, "quad": 4}.get(kind, 1)
+            if kind == "ribbon":
+                n = max(2, round(w / 95))
             widths = plan.get("panes", {}).get(kind, [1] * n)
             start = a + 5
             for j, weight in enumerate(widths):
@@ -268,7 +290,7 @@ def construct(plan, width):
                         0.5,
                         glass if plan.get("sashColors") and d > 550 else "#656363",
                     )
-                if kind not in ("picture", "pair") and kind not in plan.get(
+                if kind not in ("picture", "pair", "ribbon") and kind not in plan.get(
                     "panes", {}
                 ):
                     box(col, y, -1, span, 4, 4, plan.get("sashTrim", trim))
@@ -361,7 +383,8 @@ def construct(plan, width):
         if d > 550 and plan.get("mailboxes", True):
             box(c + 34 if a - 50 < l else a - 34, d - 131, 6, 30, 19, 12, "#443d37")
 
-    wall = list(cells(plan))
+    special = any(k in plan for k in ("bays", "roofline", "zones"))
+    wall = list(house_blocks.wall(plan, cells) if special else cells(plan))
     box((l + r) / 2, t - 3, -40, r - l + 5, 7, 96, plan.get("cap", "#b7b4a7"))
     # Cut the foundation facing around thresholds that meet the pavement.
     spans = []
@@ -423,6 +446,8 @@ def construct(plan, width):
                 plan["brick"],
             )
     for left, right, top, depth, drop, color in plan.get("eaves", []):
+        bay = house_blocks.bay_at(plan, (left + right) / 2)
+        front = bay["projection"] if bay else 0
         box(
             (left + right) / 2,
             top + drop / 2,
@@ -442,13 +467,20 @@ def construct(plan, width):
             7,
             plan.get("fascia", trim),
         )
+    front = 0
     if "fence" in plan:
         depth, height, left, right, color = plan["fence"]
         for start, end in [(l, left), (right, r)]:
             if end > start:
                 rail((start, g, depth), (end, g, depth), height, color)
     for o in plan["openings"]:
+        bay = house_blocks.bay_at(plan, (o[1] + o[3]) / 2)
+        front = bay["projection"] if bay else 0
+        if o[0] == "shop":
+            front = 0
         opening(*o)
+        front = 0
+    house_blocks.add(plan, box, rod, cells)
     for x, y, w, h, z, d, color in plan.get("details", []):
         box(x, y, z, w, h, d, color)
     approaches = iter(plan.get("approaches", []))
@@ -566,6 +598,8 @@ def construct(plan, width):
                     if "supports" in plan and "guard" in plan and not low
                     else iron
                 ),
+                guard=plan.get("guardStyle"),
+                outward=-1 if x == a + 4 else 1,
             )
         if style == "pad":
             continue
@@ -574,7 +608,13 @@ def construct(plan, width):
             if isinstance(access, list):
                 for start, end in [(a + 4, access[0]), (access[1], b - 4)]:
                     if end - start > 3:
-                        rail((start, y, z - 3), (end, y, z - 3), height, guard)
+                        rail(
+                            (start, y, z - 3),
+                            (end, y, z - 3),
+                            height,
+                            guard,
+                            guard=plan.get("guardStyle"),
+                        )
             else:
                 rail(
                     (a + 4, y, z - 3),
@@ -582,6 +622,7 @@ def construct(plan, width):
                     height,
                     guard,
                     style == "scroll",
+                    guard=plan.get("guardStyle"),
                 )
             if "supports" in plan:
                 floor = next(deck[2] for deck in plan["decks"] if deck[4] == "low")
@@ -707,4 +748,5 @@ def construct(plan, width):
         "treads": treads,
         "drawn": True,
         "terrain": {"street": (860 - g) / 100},
+        **({"roof": (860 - t) / 100} if special else {}),
     }
