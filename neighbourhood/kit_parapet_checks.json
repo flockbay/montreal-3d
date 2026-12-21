@@ -1,0 +1,20 @@
+{
+  "front-017": {
+    "id":"1334269977733087",
+    "roof":[[225,180],[258,180],[350,171],[375,171],[400,170],[425,170],[450,170],[478,180],[504,180],[530,180],[555,180]],
+    "corners":[null,[433,227],null,[431,399]],
+    "note":"The step is shallow. Branches cover the left end. The camera sees the two corners on the right and the stair turns down toward the street."
+  },
+  "front-147": {
+    "id":"1129097732262979",
+    "roof":[[176,109],[198,108],[220,99],[242,85],[264,74],[286,68],[308,64],[330,64],[352,64],[374,67],[396,73],[418,84],[440,99],[462,107],[484,108],[506,105]],
+    "corners":[[140,213],[405,212],[138,389],[405,389]],
+    "note":"The arch follows most of the crown. Its shoulders meet the wall too abruptly. I represented the arcade with trim and left its recess unmeasured."
+  },
+  "front-008": {
+    "id":"1511715176656260",
+    "roof":[],
+    "corners":[],
+    "note":"A tree fills the separate photo, so this address has no score. Switch to the second working view to see the two upper doors and the grille pattern."
+  }
+}

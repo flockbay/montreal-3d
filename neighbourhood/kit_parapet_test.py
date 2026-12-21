@@ -82,3 +82,40 @@ class ParapetTest(unittest.TestCase):
             models = trial.models(records[key], rows[key]["width"])
             self.assertEqual(len(models), 3)
             self.assertEqual(len(set(map(kit.signature, models))), 3)
+
+    def test_score_visible_outline_only(self):
+        from neighbourhood import kit_parapet_check as check
+
+        view = {"shift": [30, -2]}
+        part = {
+            "center": 600,
+            "base": -280,
+            "rise": 20,
+            "shape": "step",
+            "spring": 0,
+            "span": 300,
+        }
+        self.assertEqual(
+            check.errors(view, part, -280, [[390, 154], [265, 164]]), [10, 0]
+        )
+        self.assertIsNone(check.errors(view, part, -280, []))
+        self.assertIsNone(check.errors({"shift": None}, part, -280, [[390, 154]]))
+        with self.assertRaises(ValueError):
+            check.errors(view, part, -280, [[390, 355]])
+
+    def test_registered_comparisons(self):
+        import os
+
+        if not os.environ.get("REPLAY_CROPS"):
+            self.skipTest("Local municipal imagery required")
+        from neighbourhood import kit_parapet_check as check
+
+        cards = check.cards()
+        self.assertEqual([len(c["views"]) for c in cards], [3, 3, 2])
+        for card in cards[:2]:
+            self.assertLess(card["error"][1], card["error"][0])
+        self.assertIsNone(cards[-1]["error"])
+        for card in cards[:2]:
+            self.assertNotEqual(card["draftError"], card["error"][0])
+            self.assertEqual(card["grades"][0], f"{card['error'][0]:.1f} px")
+            self.assertGreater(card["draftError"], card["error"][1])

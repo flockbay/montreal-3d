@@ -154,3 +154,21 @@ At 7471 the depth increased from 1.28 to 1.92 m, close to the 2.03 m landing fro
 Run `"$q" -m neighbourhood.kit_register_check` to build `~/Downloads/Montreal3D-CameraPairs.html`. I inspected both buildings at desktop and phone width, switched the automatic baseline and checked a supplementary angle. The models share my reviewed architecture. The marked corner model uses the same openings and stairs as the automatic measurements. The landing at 7471 now has one door with side panes. The stair foot on the right projects too far sideways and the light masonry courses are approximate.
 
 No fresh check camera was consumed. Next test [the fallback](kit_register_check.py) on the remaining nine addresses only after freezing their drawings. Consider a roof silhouette experiment using the untouched examples. The trial script `runs/assemblies/architect/overnight/combo.py` shows pair agreement. The direct corner marks in `kit_consensus_corners.json` are references, not training data.
+
+### Raised parapets across two streets
+
+The [roof fitter](kit_parapet.py) looks 3.1 m above the standard crop. It compares silhouettes in two aligned working photos and tests steps, tiers, gables and curved profiles. It found 21 candidates in 57 trials (55 individual tests and two joined frontages). It attached 19 to automatic drafts. Two on Saint-Denis (front-149 and front-150) had no opening draft to build on. The other 36 gave no reliable shape. This includes flat roofs, a missed pediment at front-137 and a crown obscured by a tree at front-159. Finials, wires and white stone can confuse the detector. The fit estimates the main outline, excluding individual ornaments.
+
+Commit `b0c001d` froze all profiles and three [reviewed drawings](kit_parapet_working.json) before I opened their separate cameras. I selected those three by visible roof shape in the working images. I chose the openings and stairs, traced balcony corners in two working views and estimated materials. The automatic drafts alone placed 6, 5 and 3 openings respectively. My interpretations have 12, 12 and 7. This comparison tests roof geometry. It cannot establish accuracy on the other 18 proposals.
+
+| Building | Visible points | Original draft | Reviewed with flat cap | Fitted outline |
+| --- | ---: | ---: | ---: | ---: |
+| 7416–7424 Henri-Julien | 11 | 17.7 px | 8.8 px | 0.8 px |
+| 7350–7358 Saint-Denis | 16 | 47.6 px | 43.3 px | 8.9 px |
+| 7371–7375 Henri-Julien | 0 | Tree | Unscored | Unscored |
+
+I marked the visible silhouette at half resolution on each check photo. The table gives mean absolute vertical differences in full rectified pixels, using the design line before adding the cap. I aligned the checks on lower wall strips. A difference below one pixel at 7416 is within marking error. The fitted arch at 7350 is too abrupt at the shoulders and the trim only suggests the recessed arcade. The left stair at 7371 extends too far toward the street.
+
+An independent registration excluding balcony edges worked at 7416. Both visible right corners averaged 20.2 px error at a fixed 1.35 m and 6.0 px after triangulating my working marks (1.62 and 1.61 m). The automatic post finder proposed neither slab. The tree hid both left ends. I excluded 7350 from this corner comparison because the camera alignment failed with balcony edges excluded. The 2.24 and 2.25 m depths there are provisional.
+
+Run `"$q" -m neighbourhood.kit_parapet_check` for the private `~/Downloads/Montreal3D-Parapets.html`. I inspected all three drawings, photo overlay, draft toggle and side view on desktop and the controls and model at phone width. Next try the crest centre as an independent symmetry cue for matching flanking window axes across floors. Test it on the two missing automatic elevations at 7360–7364 and 7361–7365 Saint-Denis. Use 008, 017 and 147 only for development now. The six unused checks in the screen are 010, 019, 021, 142, 144 and 159. Two share a camera (019 and 021).
