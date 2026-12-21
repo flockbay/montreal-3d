@@ -11,7 +11,9 @@ Each surprising building is a test case. Identify the cause, change a reusable r
 | Visual evaluation | Render from the working cameras, compare alternatives and score a reserved camera after selection. |
 | Transfer benchmark | Run the same frozen code on an unfamiliar street, including difficult or missing views. |
 
-**Automatic reconstruction, 21 December 2026.** [The private experiment](LEARNINGS.md#automatic-reconstruction) rebuilt the 53 development frontages and tested 24 unfamiliar ones. Choosing one wall per address discarded 38.2% of the mapped length on Casgrain. Both streets now belong to development. Next, fit all walls of a building together and check whether each camera actually sees its target. Keep another street unseen for evaluation.
+**AI architect, 21 December 2026.** [The 91-frontage comparison](LEARNINGS.md#architect-transfer) covers De Chateaubriand, Casgrain and an independent Papineau test. All three are now development streets. AI captured balcony and door counts more often. Geometric agreement still trails the previous automatic method. Next, distinguish a balcony door beside a window from a sliding door and separate private platforms from street entrances. Keep another block unseen.
+
+[The initial transfer study](LEARNINGS.md#automatic-reconstruction) documents why preserving each mapped wall matters. The longest-wall rule omitted 38.2% of mapped segment length on Casgrain.
 
 **Public baseline.** [Walk the 53 De Chateaubriand fronts](https://montreal3d.vercel.app/?facades=47) and see the [results and limits](neighbourhood/avenue.md). The inventory below records the starting point. The even side still needs a sidewalk conflict check.
 

@@ -50,3 +50,40 @@ The longest-wall rule discarded 3.30 of 414.56 m on De Chateaubriand (1 of 53 ad
 The [multi-wall experiment](neighbourhood/blind_planes.py) at `3d0e2fa` reprojected the same cameras at each additional wall depth and ran the same inference and selection. It included 54 segments on De Chateaubriand and 45 on Casgrain. Eight of 21 added Casgrain segments still had no openings. One original Casgrain proposal selection changed when its neighbours appeared in the render. Recovering the walls does not prove their alignment or detail. At 7385–7389 the two mapped planes are roughly 1.7 m apart in setback. Independent fitting leaves one blank and misses the stair.
 
 **Next experiment.** Estimate a common floor layout across the connected wall planes and check camera visibility before accepting an edge vote. Compare missing and invented features separately. Both streets now count as development evidence. Register a new street before testing transfer again. [Replay and file locations](neighbourhood/blind_benchmark.md#private-results).
+
+<a id="architect-transfer"></a>
+## 2026-12-21 | Does a first AI reading transfer?
+
+**Decision.** Use the AI reading to propose the building layout. Keep a separate measurement of geometry and a count of missed parts. The earlier automatic method aligned more image edges on all three streets. Masked reviewers generally preferred the AI drawings. The public viewer still uses the reviewed baseline.
+
+**What the AI did.** ChatGPT inspected 606 working crops across 113 wall sections, including small thumbnails and larger shadow-lifted previews. It recorded a single [structured reading](neighbourhood/vision_reading.md) per anonymous section in this session. The code turns these into openings, landings, roofs and stair routes. No post-render edits, address exceptions, reviewed drawings as inputs or Frontage footage. The same assistant had seen previous development examples, including some reserved photographs in earlier work. Only Papineau tests a new street. A future run still requires a vision pass. Replaying saved readings tests the compiler.
+
+**Four projects.** [Camera ranking](neighbourhood/vision_cameras.py) retains every assigned working view. [Pose correction](neighbourhood/vision_cameras_pose.py) reprojected 22 working crops from three Casgrain cameras using consistent neighbouring orientations. One lacked support. Reserved photos stayed unchanged. A truck still outranked some unobstructed views. [Connected geometry](neighbourhood/vision_geometry.py) fits nearby roof and opening lines and builds masonry returns at measured setbacks. [Architectural drawing](neighbourhood/vision_study.py) and [automatic height fitting](neighbourhood/vision_fit.py) preserve the proposed counts. The foundation facing leaves low thresholds clear. [Independent registration](neighbourhood/vision_holdout.py) and [masked review](neighbourhood/vision_results.py) separate working and evaluation evidence.
+
+The code and reading protocol were frozen at `77fcbfe` before projecting avenue Papineau, 8100–8199. All 28 items in the local freeze list verified after testing. Of 82 municipal panoramas obtained for this band, 61 supplied 84 working crops, 14 were reserved and seven went unused. None of their IDs overlapped the prior 433 cached IDs. These are single-plane façades, often similar apartment blocks, all photographed on the same date. The test favours good coverage. It tells us little about complex setbacks or seasonal changes.
+
+| Address ranges | Working crops | AI preferred | Prior automatic preferred | Mixed | Unclear | Mean edge score, prior → AI |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| De Chateaubriand, 53 | 273 | 50 | 0 | 2 | 1 | 0.412 → 0.397 |
+| Casgrain, 24 | 249 | 15 | 0 | 3 | 6 | 0.224 → 0.193 |
+| Papineau, 14 | 84 | 14 | 0 | 0 | 0 | 0.496 → 0.417 |
+
+Three AI reviewers split the 91 pairs. Each saw a reserved photo and two renderings with randomized left/right placement. Each pair received one vote. Reviewers could infer the method from style, and they share model biases. Preferences do not measure correctness. The comparator is the previous automatic method with all mapped wall segments. The reviewed public model is separate.
+
+**Feature counts.** On De Chateaubriand, exact count agreement with reviewed drawings rose from 8 to 31 frontages for doors, 7 to 20 for window groups and 24 to 44 for upper balconies. Same-role spatial matches rose from 14 to 56 of 160 doors and 47 to 107 of 318 windows. On Casgrain the earlier independent photo counts support 3/4 doors, 3/4 windows and 11/13 upper balconies, versus 1/4, 0/4 and 4/13. Visibility and wall boundaries limit those counts. Six Casgrain wall sections remained without detected openings.
+
+On Papineau another agent counted visible features in reserved photos without seeing either prediction. Each fraction counts frontages with the exact number of that feature. Uncertain counts were excluded by feature.
+
+| Papineau | Previous automatic | AI | Unscorable |
+| --- | ---: | ---: | ---: |
+| Doors | 1/11 | 9/11 | 3 |
+| Window groups | 0/11 | 5/11 | 3 |
+| Upper balconies | 6/13 | 13/13 | 1 |
+| Garages | 5/8 | 6/8 | 6 |
+| Upper exterior flights | 12/14 | 14/14 | 0 |
+
+There were no observed positive upper flights on Papineau. On Casgrain the AI recovered three visible flights but added two unsupported ones. Upper flight scores omit short ground stairs.
+
+**Failure classes to test next.** At three Papineau blocks the AI interpreted six balcony door/window pairs per block as doors alone. That accounts for 18 of 20 missing window groups. Other blocks have real sliding doors with similar silhouettes. Use larger landing crops and test both interpretations. Ground-floor balcony doors also produced false paths to the street. Classify pedestrian entrances, doors to private platforms and below-grade garages before routing steps. Preserve uncertainty when a car shelter hides the driveway. Some nominal walls cut through windows. The commercial sample lacks signs, storefront proportions and roof profiles. Reserve another street for the next independent test.
+
+**Evidence on the mini.** Private `runs/vision/{a,c,u}` hold the De Chateaubriand, Casgrain and Papineau sheets, observations, seals, fitted plans and render receipts. `runs/vision/summary.json` holds the metrics. The gallery is in `~/Downloads/Montreal3D-Architect.html`. Under the [mini environment](neighbourhood/blind_benchmark.md#private-results), regenerate with `"$python" -m neighbourhood.vision_results ~/Downloads/Montreal3D-Architect.html`. The archived readings and votes are private inputs. Keep this material out of public assets.

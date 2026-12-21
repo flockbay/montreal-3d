@@ -4,6 +4,12 @@ The goal is a walkable Montréal with as little repeat filming as possible. Vill
 
 ## Municipal reconstruction across streets
 
+- [x] [Run an AI architect on the two development streets and test a frozen method on Papineau](LEARNINGS.md#architect-transfer). Compare feature counts and masked render preferences.
+- [ ] Revisit uncertain landings with larger crops. Count paired windows, sliding doors and door-plus-window assemblies independently.
+- [ ] Separate ground balcony access from public paths and entrance stairs. Model garage floors below the sidewalk independently of raised entries.
+- [ ] Fit commercial bays and storefront glazing. Check fascia height against the street and assess signs separately.
+
+
 - [x] [Generate 53 uncorrected frontages, freeze the method, test 24 on Casgrain and inspect all reserved Casgrain views](LEARNINGS.md#automatic-reconstruction).
 - [x] Measure omitted wall length and reproject the additional segments without changing the registered cameras.
 - [ ] Group wall segments at their own depths. Share floor lines where evidence supports them. Assign each opening to one wall and allow a balcony to span several. Count duplicate entries, seams and blank walls.
