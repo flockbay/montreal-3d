@@ -234,6 +234,7 @@ export default function Viewer() {
     pick(null);
   };
   const shop = selection?.shop,
+    tree = selection?.tree,
     route = selection?.route,
     roof = selection?.roof,
     face = selection?.face;
@@ -516,8 +517,20 @@ export default function Viewer() {
                     scene?.canopy(!green);
                   }}
                 />
-                Public trees and benches
+                Trees, gardens and benches
               </label>
+              {green && (
+                <button
+                  className={s.nearest}
+                  onClick={() => {
+                    reviewing(false);
+                    scene?.nearestTree();
+                    walk(false);
+                  }}
+                >
+                  Identify nearest tree <Icon id="arrow" />
+                </button>
+              )}
               <label>
                 <input
                   type="checkbox"
@@ -570,9 +583,13 @@ export default function Viewer() {
               <p>
                 Roofs can span several homes. Outside captured streets, windows,
                 balconies, doors and wall colours are illustrative. Tree crowns
-                are approximate. Parc Jarry paths and pond follow the 2017–2022
-                base map. Most furniture records date to 2013. Shapes and
-                orientations are estimates.
+                are approximate. Tap a nearby public tree to see its inventory
+                record. We estimated heights and crown widths using trunk
+                diameters and the 2015 canopy survey where available. Aerial
+                imagery guides the placement of grass and garden beds.
+                Individual garden plants are illustrative. Parc Jarry paths and
+                pond follow the 2017–2022 base map. Most furniture records date
+                to 2013. Shapes and orientations are estimates.
               </p>
               <p>
                 Drag to pan. Scroll, pinch or double-tap to zoom. Slide two
@@ -583,9 +600,9 @@ export default function Viewer() {
                 WASD to move.
               </p>
               <p>
-                Choose Filmed block in Search to see a street reconstructed
-                from iPhone footage. Tap Even side to compare Frontage with
-                City 360° from the same angle. Both models include estimates.
+                Choose Filmed block in Search to see a street reconstructed from
+                iPhone footage. Tap Even side to compare Frontage with City 360°
+                from the same angle. Both models include estimates.
               </p>
               <p>
                 City 360° uses Ville de Montréal panoramas on Mapillary, adapted
@@ -609,6 +626,59 @@ export default function Viewer() {
               </p>
             </>
           )}
+        </div>
+      )}
+      {tree && selection && (
+        <div className={s.card}>
+          <button
+            className={s.close}
+            aria-label="Dismiss tree"
+            onClick={() => pick(null)}
+          >
+            <Icon id="close" />
+          </button>
+          <small>
+            Public tree{tree.year ? " · Surveyed " + tree.year : ""}
+          </small>
+          <h2>{tree.name}</h2>
+          <em>{tree.latin}</em>
+          <p>
+            Recorded trunk diameter <strong>{tree.diameter} cm</strong>
+            {tree.planted ? " · Planted " + tree.planted : ""}
+          </p>
+          <div className={s.figures}>
+            <div>
+              <strong>{tree.height.toFixed(1)} m</strong>Est. height
+            </div>
+            <div>
+              <strong>{(tree.radius * 2).toFixed(1)} m</strong>Est. crown width
+            </div>
+          </div>
+          <p className={s.credits}>
+            From the{" "}
+            <a
+              href="https://donnees.montreal.ca/fr/dataset/arbres"
+              target="_blank"
+              rel="noreferrer"
+            >
+              city inventory
+            </a>
+            .{" "}
+            {tree.canopy
+              ? "Estimates include the 2015 canopy survey."
+              : "Size estimated from the tree type and trunk diameter."}
+          </p>
+          <div className={s.actions}>
+            <button
+              onClick={() => {
+                jump(selection);
+                pick(null);
+              }}
+            >
+              Focus
+            </button>
+            <button onClick={() => pick(null)}>Back to map</button>
+          </div>
         </div>
       )}
       {route && selection && (

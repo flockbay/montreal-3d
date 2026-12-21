@@ -1,5 +1,6 @@
+import { meadow } from "./forest";
 import { pavingScans, surfaceShader } from "../paving";
-import { sidewalkGeometry, treeBeds } from "./slabs";
+import { pavementHeight, sidewalkGeometry, treeBeds } from "./slabs";
 import { bikeColors, type Streets } from "./curb";
 import * as T from "three";
 import { inside, ringBounds, type District, type Point } from "./geo";
@@ -33,6 +34,17 @@ export function pavement(
     park = paths([data.jarry.paths, data.jarry.pond]);
   const outlines = new Map(data.walk.map((rings, i) => [rings, walk[i].path]));
   const scans = pavingScans(refresh);
+  const loader = new T.TextureLoader();
+  const lawn = loader.load("/greenery/lawn.webp", refresh);
+  lawn.wrapS = lawn.wrapT = T.RepeatWrapping;
+  lawn.anisotropy = 4;
+  const cover = loader.load("/greenery/cover.webp", refresh);
+  const grass = meadow(
+    (x, z) => pavementHeight(data.heights, x, z),
+    cover,
+    texture,
+    center,
+  );
   const concrete = new T.MeshLambertMaterial({ side: T.DoubleSide });
   concrete.shadowSide = T.BackSide;
   const sidewalk = new T.Mesh(new T.BufferGeometry(), concrete);
@@ -66,11 +78,14 @@ export function pavement(
   };
   material.onBeforeCompile = (shader) => {
     localLayer(shader);
+    shader.uniforms.lawn = { value: lawn };
+    shader.uniforms.cover = { value: cover };
     shader.uniforms.pondBounds = {
       value: new T.Vector4(...ringBounds(data.jarry.pond)),
     };
     shader.fragmentShader =
-      "uniform vec4 pondBounds;\n" + shader.fragmentShader;
+      "uniform sampler2D lawn;uniform sampler2D cover;uniform vec4 pondBounds;\n" +
+      shader.fragmentShader;
     surfaceShader(
       shader,
       scans,
@@ -80,6 +95,20 @@ export function pavement(
  vec2 plane=groundPoint;
  float blur=1.-smoothstep(.025,.2,fwidth(plane.x)+fwidth(plane.y));
  vec3 rgb=mix(diffuseColor.rgb,path.rgb,path.a*edge*.94);
+ float closeGrass=1.-smoothstep(65.,260.,length(vViewPosition));
+ float bank=step(.008,path.g-path.r)*step(.047,path.r-path.b)*step(.17,path.r);
+ if(closeGrass>0. && (path.a*edge<.99 || bank>.5)){
+   float vegetation=texture2D(cover,vMapUv).r;
+   float fine=textureTone(lawn,plane*.47,.268);
+   float medium=textureTone(lawn,mat2(.103,.068,-.068,.103)*plane,.268);
+   float clumps=textureTone(castStone,plane*.16,.49);
+   float green=smoothstep(.025,.36,vegetation+min(.12,vegetation)*(fine+medium));
+   float shade=clamp(dot(diffuseColor.rgb,vec3(.5,1.8,.4)),.41,1.25);
+   vec3 turf=mix(vec3(.254,.241,.092),vec3(.144,.213,.061),smoothstep(.27,.87,vegetation+clumps+medium*.7));
+   float weight=(green*(1.-edge*path.a)+bank*path.a*edge)*closeGrass;
+   rgb=mix(rgb,turf*(.72+.67*shade)*clamp(1.+fine*1.77+medium*1.23+clumps*1.15,.29,1.87),weight);
+   relief=fine*.011*weight;
+ }
  if(path.a*edge>.01 && chroma<.07 && path.r<.44){
    vec3 asphalt=asphaltColor(plane,relief);
    float gutter=clamp((.142-path.r)*7.,0.,.64);
@@ -102,6 +131,7 @@ export function pavement(
   };
   return {
     sidewalk,
+    grass,
     bikes: false,
     markings: true,
     update(x: number, z: number) {
@@ -199,6 +229,8 @@ export function pavement(
     },
     dispose() {
       texture.dispose();
+      lawn.dispose();
+      cover.dispose();
       for (const scan of Object.values(scans)) scan.value.dispose();
     },
   };

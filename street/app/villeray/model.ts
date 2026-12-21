@@ -1,7 +1,14 @@
 import { wallRing, type Drawings } from "./facades";
 import { furnish } from "./elevation";
-import { nearWalls, storeys, type Elevations } from "./observations";
-import { leafRadius, treeRow, type Capture } from "./frontage";
+import { storeys, type Elevations } from "./observations";
+import {
+  branchTree,
+  profile,
+  trunkScale,
+  foliage,
+  crownGeometry,
+  type Forest,
+} from "./forest";
 import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
 import * as T from "three";
@@ -534,12 +541,11 @@ class Instances {
     this.matrix.push(mat);
     this.colors.push(new T.Color(color));
   }
-  render(g: T.BufferGeometry) {
-    const m = new T.InstancedMesh(
-      g,
-      new T.MeshLambertMaterial(),
-      this.matrix.length,
-    );
+  render(
+    g: T.BufferGeometry,
+    material: T.Material = new T.MeshLambertMaterial(),
+  ) {
+    const m = new T.InstancedMesh(g, material, this.matrix.length);
     this.matrix.forEach((v, i) => {
       m.setMatrixAt(i, v);
       m.setColorAt(i, this.colors[i]);
@@ -634,174 +640,149 @@ function parkFurniture(data: District) {
   }
   return parts.render(new T.BoxGeometry());
 }
-// Leafless branches keep sight lines through the foreground at walking distance.
-function branchTree(
-  batch: Instances,
-  leaves: Instances,
-  greens: string[],
-  x: number,
-  y: number,
-  z: number,
-  h: number,
-  seed: number,
-  levels: number,
-) {
-  const origin = new T.Vector3(x, y - 0.1, z),
-    up = new T.Vector3(0, 1, 0);
-  function branch(
-    start: T.Vector3,
-    angle: number,
-    tilt: number,
-    length: number,
-    width: number,
-    depth: number,
-  ) {
-    const delta = new T.Vector3().setFromSphericalCoords(length, tilt, angle);
-    const middle = start.clone().addScaledVector(delta, 0.5);
-    const turn = new T.Quaternion().setFromUnitVectors(
-      up,
-      delta.clone().normalize(),
-    );
-    batch.matrix.push(
-      new T.Matrix4().compose(
-        middle,
-        turn,
-        new T.Vector3(width, length * 1.05, width),
-      ),
-    );
-    batch.colors.push(new T.Color(depth > 2 ? "#554337" : "#564b3f"));
-    const end = start.clone().add(delta);
-    if (depth === 0) {
-      const r = leafRadius(h, end.y - y) * (levels === 3 ? 1.18 : 1);
-      if (r > 0)
-        leaves.add(
-          end.x,
-          end.y,
-          end.z,
-          r,
-          r * 0.82,
-          r * 0.95,
-          greens[Math.floor(Math.abs(angle * 27 + seed)) % greens.length],
-          angle,
-        );
-      return;
-    }
-    for (let k = 0; k < 3; k++) {
-      const a = angle + 2.39996 * k + 0.43 * depth + seed;
-      branch(
-        end,
-        a,
-        k === 0 ? tilt * 0.62 : 0.45 + tilt * 0.63 + 0.17 * Math.sin(a),
-        length * (k === 0 ? 0.72 : 0.57),
-        width * (k === 0 ? 0.72 : 0.46),
-        depth - 1,
-      );
-    }
-  }
-  branch(origin, seed, 0, h * (levels === 3 ? 0.38 : 0.35), h * 0.017, levels);
-}
 export function gardens(
   data: District,
-  rows: Capture[],
-  elevations?: Elevations,
-  drawings?: Drawings,
+  forest: Forest,
+  bark?: T.Texture,
+  leaf?: T.Texture,
+  needles?: T.Texture,
 ) {
-  const tileSize = 96;
-  const nearby =
-    elevations?.size || drawings?.size
-      ? nearWalls(
-          [...(elevations?.keys() ?? []), ...(drawings?.keys() ?? [])],
-          15,
-        )
-      : undefined;
-  const result = new T.Group(),
-    tiles = new Map<string, Instances[]>();
-  const surveyed = new Map<string, [Instances, Instances]>();
-  const greens = [
-    "#799247",
-    "#657f42",
-    "#82994b",
-    "#62814c",
-    "#416a4c",
-    "#557448",
-    "#97a954",
-    "#72874d",
-    "#4c764d",
-  ];
-  data.trees.forEach(([x, z, h, pine], i) => {
-    const row = pine ? undefined : treeRow(rows, x, z);
-    const local = !pine && !row && nearby?.(x, z);
-    const key = row
-      ? "survey:" + row.roofs[0]
-      : local
-        ? "branch:" + Math.floor(x / tileSize) + " " + Math.floor(z / tileSize)
-        : Math.floor(x / 420) + " " + Math.floor(z / 420);
-    if (row || local) {
-      if (!surveyed.has(key))
-        surveyed.set(key, [new Instances(), new Instances()]);
-      branchTree(
-        ...surveyed.get(key)!,
-        greens,
-        x,
-        height(data.heights, x, z),
-        z,
-        h,
-        i,
-        local ? 3 : 4,
-      );
+  const tileSize = 154;
+  const tiles = new Map<
+    string,
+    {
+      stems: Instances;
+      crowns: Record<"broad" | "airy" | "spire", Instances>;
+      boughs: Instances;
+      pine: Instances;
+      beds: Instances;
+      blossoms: Instances;
     }
+  >();
+  function tile(x: number, z: number) {
+    const key = Math.floor(x / tileSize) + " " + Math.floor(z / tileSize);
     if (!tiles.has(key))
-      tiles.set(key, [new Instances(), new Instances(), new Instances()]);
-    const [trunks, trees, firs] = tiles.get(key)!;
+      tiles.set(key, {
+        stems: new Instances(),
+        crowns: {
+          broad: new Instances(),
+          airy: new Instances(),
+          spire: new Instances(),
+        },
+        boughs: new Instances(),
+        pine: new Instances(),
+        beds: new Instances(),
+        blossoms: new Instances(),
+      });
+    return tiles.get(key)!;
+  }
+  const result = new T.Group();
+  const types = forest.species.map(([latin]) => profile(latin));
+  data.trees.forEach(([x, z], i) => {
+    const [s, dbh, , , h, r] = forest.records[i];
+    const { shape, color } = types[s];
     const y = height(data.heights, x, z),
-      r = h * (0.24 + (i % 11) * 0.009);
-    trunks.add(x, y + h * 0.3, z, h * 0.019, h * 0.63, h * 0.019, "#685344");
-    if (pine)
-      firs.add(x, y + h * 0.62, z, r * 0.8, h * 0.85, r * 0.8, "#365e49");
-    else
-      trees.add(
-        x,
-        y + h * 0.7,
-        z,
-        r,
-        h * 0.34,
-        r * 0.92,
-        greens[(i * 127) % greens.length],
-        i,
-      );
+      angle = i * 2.39996;
+    const t = tile(x, z);
+    const { length, radius } = trunkScale(h, dbh);
+    const trunk = forest.species[s][0].startsWith("Betula")
+      ? "#f2e8d1"
+      : "#ac9280";
+    t.stems.add(x, y + length * 0.5, z, radius, length, radius, trunk, angle);
+    const tint = new T.Color(color).offsetHSL(
+      0.017 * Math.sin(i * 12),
+      0.04 * Math.cos(i * 14),
+      0.046 * Math.cos(i),
+    );
+    t.crowns[shape].add(
+      x,
+      y,
+      z,
+      r,
+      h,
+      r * (0.83 + 0.15 * Math.cos(i)),
+      "#" + tint.getHexString(),
+      angle,
+    );
+    (shape === "spire" ? t.pine : t.boughs).add(x, y, z, r, h, r, trunk, angle);
   });
-  const cylinder = new T.CylinderGeometry(0.62, 1, 1, 5),
-    ball = new T.IcosahedronGeometry(1, 0),
-    cone = new T.ConeGeometry(1, 1, 7);
-  for (const [key, [a, b, c]] of tiles) {
-    const group = new T.Group();
-    group.add(a.render(cylinder), b.render(ball), c.render(cone));
-    const branches = surveyed.get(key);
-    if (branches) {
-      const detail = new T.Group();
-      detail.add(branches[0].render(cylinder), branches[1].render(ball));
-      if (key.startsWith("branch:")) {
-        const [x, z] = key
-          .slice(7)
-          .split(" ")
-          .map((k) => (Number(k) + 0.5) * tileSize);
-        const treeTile = new T.LOD();
-        treeTile.position.set(x, height(data.heights, x, z), z);
-        for (const layer of [group, detail])
-          layer.position.copy(treeTile.position).negate();
-        treeTile.addLevel(detail, 0);
-        treeTile.addLevel(group, 119, 0.1);
-        result.add(treeTile);
-        continue;
-      }
-      detail.visible = false;
-      detail.userData.detail = true;
-      group.userData.surveyRoof = detail.userData.surveyRoof = Number(
-        key.slice(7),
-      );
-      result.add(detail);
+  const hues = ["#6c8731", "#486b36", "#9ca942", "#618f64", "#4e7137"];
+  const flowers = ["#ecd6e3", "#ce6f76", "#f0ae32", "#b19bdf", "#fff8cc"];
+  forest.beds.forEach(([x, z, angle, w], i) => {
+    const t = tile(x, z),
+      n = Math.ceil(w / 0.38);
+    for (let j = 0; j < n; j++) {
+      const u = ((j + 0.5) / n - 0.5) * w,
+        a = x + Math.cos(angle) * u,
+        b = z + Math.sin(angle) * u;
+      const h = 0.31 + (i % 7) * 0.068 + 0.08 * Math.cos(j * 3 + i),
+        y = height(data.heights, a, b);
+      t.beds.add(a, y - h * 0.47, b, 0.32, h * 1.52, 0.34, hues[i % 5], i + j);
+      if (i % 3 === 1)
+        for (let k = 0; k < 6; k++) {
+          const theta = (j * 6 + k) * 2.4;
+          t.blossoms.add(
+            a + 0.18 * Math.cos(theta),
+            y + h * (0.75 + 0.15 * Math.sin(k + i)),
+            b + 0.19 * Math.sin(theta),
+            0.047,
+            0.04,
+            0.045,
+            flowers[(i * 17) % 5],
+            theta,
+          );
+        }
     }
-    result.add(group);
+  });
+  const wood = new T.MeshLambertMaterial({ map: bark ?? null });
+  const canopy = foliage(leaf),
+    fir = foliage(needles);
+  const stem = new T.CylinderGeometry(0.4, 1, 1, 9);
+  const flared = new T.LatheGeometry(
+    [
+      new T.Vector2(1.58, -0.553),
+      new T.Vector2(1.24, -0.488),
+      new T.Vector2(0.964, -0.44),
+      new T.Vector2(0.4, 0.5),
+    ],
+    13,
+  );
+  const twig = branchTree(false),
+    pine = branchTree(true);
+  const bloom = new T.IcosahedronGeometry(1, 0);
+  const petals = new T.MeshLambertMaterial();
+  const shapes = ["broad", "airy", "spire"] as const;
+  const crowns = shapes.map((s) => [
+    crownGeometry(s, true),
+    crownGeometry(s, false),
+  ]);
+  for (const [key, t] of tiles) {
+    const [x, z] = key.split(" ").map((k) => (+k + 0.5) * tileSize);
+    const lod = new T.LOD();
+    lod.position.set(x, height(data.heights, x, z), z);
+    for (const level of [0, 1]) {
+      const layer = new T.Group();
+      layer.position.copy(lod.position).negate();
+      const add = (
+        batch: Instances,
+        geometry: T.BufferGeometry,
+        mat: T.Material,
+      ) => {
+        if (batch.matrix.length) layer.add(batch.render(geometry, mat));
+      };
+      add(t.stems, level === 0 ? flared : stem, wood);
+      if (level === 0) {
+        add(t.boughs, twig, wood);
+        add(t.pine, pine, wood);
+        add(t.beds, crowns[0][0], canopy);
+        add(t.blossoms, bloom, petals);
+      }
+      shapes.forEach((s, j) =>
+        add(t.crowns[s], crowns[j][level], s === "spire" ? fir : canopy),
+      );
+      lod.addLevel(layer, level ? 171 : 0, 0.08);
+    }
+    result.add(lod);
   }
   result.add(parkFurniture(data));
   return result;

@@ -95,6 +95,12 @@ https://www.mapillary.com/app/?pKey=8765826326790226&focus=photo
 https://www.mapillary.com/app/?pKey=891756609714442&focus=photo
 https://www.mapillary.com/app/?pKey=899510011787816&focus=photo
 
+Urban forest and gardens
+The city inventory gives locations, botanical labels and trunk diameters. Some records identify only a genus. Heights and crown widths are estimates. Where planting dates and nearby canopy samples allow, estimates use the 2015 canopy and terrain surveys. The 2018 orthophoto guides lawn cover and garden placement. Shrubs, flowers, tree shapes and foliage are illustrative.
+Grass and bark materials · Poly Haven, CC0
+https://polyhaven.com/a/leafy_grass
+https://polyhaven.com/a/trident_maple_bark
+
 Road and sidewalk materials · Poly Haven, CC0
 https://polyhaven.com/a/asphalt_04
 https://polyhaven.com/a/asphalt_02

@@ -39,10 +39,19 @@ test("district tree detail follows camera distance within the four-street instan
     ([x, z, , pine]) => !pine && inRange(x, z),
   ).length;
   assert.ok(count > 100);
+  const inventory = JSON.parse(
+    gunzipSync(readFileSync("public/greenery/forest.bin")),
+  );
+  const selected = data.trees
+    .map(([x, z, , pine], i) => (!pine && inRange(x, z) ? i : -1))
+    .filter((i) => i >= 0);
   const garden = gardens(
-    data,
-    [],
-    new Map(faces.map((f) => [f, { openings: [], color: null }])),
+    { ...data, trees: selected.map((i) => data.trees[i]) },
+    {
+      ...inventory,
+      records: selected.map((i) => inventory.records[i]),
+      beds: inventory.beds.filter(([x, z]) => inRange(x, z)),
+    },
   );
   garden.updateMatrixWorld(true);
   const camera = new T.PerspectiveCamera();

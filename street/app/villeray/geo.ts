@@ -53,6 +53,7 @@ export type District = {
   boundary: Point[][];
 };
 export type Place = {
+  tree?: ReturnType<typeof import("./forest").treeInfo>;
   shop?: Shop;
   pole?: Pole;
   route?: Route;

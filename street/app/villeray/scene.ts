@@ -1,12 +1,7 @@
+import { spray, treeInfo, pickTree, type Forest } from "./forest";
 import { skyDome } from "./daylight";
 import { gestures } from "./navigation";
-import {
-  rows as captures,
-  surveys,
-  surveyRow,
-  capturedRoofs,
-  type SurveyStatus,
-} from "./survey";
+import { surveys, surveyRow, capturedRoofs, type SurveyStatus } from "./survey";
 import {
   alongStreet,
   point,
@@ -71,21 +66,34 @@ export async function start(
   records: Observation[] = [],
   municipalOn = true,
 ) {
-  const [file, texture, streetFile, shopFile, drawingFile] = await Promise.all([
-    fetch("/district/district.bin", { signal }),
-    new T.TextureLoader().loadAsync("/district/ground.webp"),
-    fetch("/district/streets.bin", { signal }),
-    fetch("/district/shops.bin", { signal }),
-    records.length
-      ? undefined
-      : fetch("/district/facades.bin", { signal }).catch(() => undefined),
-  ]);
+  const [file, texture, streetFile, shopFile, forestFile, bark, drawingFile] =
+    await Promise.all([
+      fetch("/district/district.bin", { signal }),
+      new T.TextureLoader().loadAsync("/district/ground.webp"),
+      fetch("/district/streets.bin", { signal }),
+      fetch("/district/shops.bin", { signal }),
+      fetch("/greenery/forest.bin", { signal }),
+      new T.TextureLoader().loadAsync("/greenery/bark.webp"),
+      records.length
+        ? undefined
+        : fetch("/district/facades.bin", { signal }).catch(() => undefined),
+    ]);
   if (!file.ok) throw Error("Missing map");
   const data: District = JSON.parse(
     new TextDecoder().decode(
       gunzipSync(new Uint8Array(await file.arrayBuffer())),
     ),
   );
+  const forest: Forest = JSON.parse(
+    new TextDecoder().decode(
+      gunzipSync(new Uint8Array(await forestFile.arrayBuffer())),
+    ),
+  );
+  if (forest.records.length !== data.trees.length)
+    throw Error("Tree inventory does not match the map");
+  forest.records.forEach((record, i) => (data.trees[i][2] = record[4]));
+  bark.wrapS = bark.wrapT = T.RepeatWrapping;
+  bark.repeat.set(1, 3);
   const streets: Streets = JSON.parse(
     new TextDecoder().decode(
       gunzipSync(new Uint8Array(await streetFile.arrayBuffer())),
@@ -151,7 +159,7 @@ export async function start(
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, capturedRoofs, records),
     blocks = buildings(data, texture, capturedRoofs, elevations, drawings),
-    trees = gardens(data, captures, elevations, drawings);
+    trees = gardens(data, forest, bark, spray(false), spray(true));
   const architecture = facadeMeshes(
     fitted,
     (x, z) => height(data.heights, x, z),
@@ -181,6 +189,8 @@ export async function start(
       o.receiveShadow = true;
     }
   });
+  world.add(paths.grass.mesh);
+  paths.grass.mesh.receiveShadow = true;
   const lightDirection = new T.Vector3(-75, 120, 65);
   const dome = records.length ? skyDome(sky, lightDirection) : null;
   if (dome) world.add(dome);
@@ -344,6 +354,8 @@ export async function start(
     }
     architecture.visible = municipalOn && r < 500;
     paths.sidewalk.visible = r < 165;
+    paths.grass.mesh.visible = trees.visible && r < 54;
+    if (paths.grass.mesh.visible) paths.grass.center(t.x, t.z);
     if (close) close.visible = r < 165;
     if (fronts) fronts.visible = r < 165;
     if (poles) poles.visible = showSigns && r < 165;
@@ -409,7 +421,22 @@ export async function start(
     orbit.update();
     inspect(p);
   }
+  function publicTree(index: number): Place {
+    const [x, z] = data.trees[index],
+      tree = treeInfo(forest, index);
+    return {
+      x,
+      z,
+      tree,
+      name: tree.name,
+      scale: Math.max(16, tree.height * (camera.aspect < 0.8 ? 2.85 : 2.15)),
+    };
+  }
   function go(row: Place) {
+    if (row.tree) {
+      orbitAt(row.x, row.z, row.scale!, -0.38, 0.24);
+      return;
+    }
     if (row.route) {
       orbitAt(row.x, row.z, 83, -0.74, 0.65);
       select(row);
@@ -705,6 +732,19 @@ export async function start(
           return;
         }
       }
+      if (trees.visible && (walking || orbit.getDistance() < 155)) {
+        const index = pickTree(
+          data.trees,
+          forest,
+          ray.ray,
+          y,
+          hit?.distance ?? Infinity,
+        );
+        if (index !== undefined) {
+          select(publicTree(index));
+          return;
+        }
+      }
       if (paths.bikes) {
         const result = pickRoute([p.x, p.y], streets.routes, ([x, z]) => {
           const pos = new T.Vector3(x, y(x, z) + 0.16, z).project(camera);
@@ -772,7 +812,15 @@ export async function start(
     (r) => r.id === Number(params.get("route")),
   );
   const destination = shops.find((s) => s.shop.key === params.get("shop"));
-  if (destination) go(destination);
+  const locationKey = params.get("tree");
+  const treeIndex = locationKey
+    ? data.trees.findIndex(([x, z]) => x + "," + z === locationKey)
+    : -1;
+  if (treeIndex >= 0) {
+    const tree = publicTree(treeIndex);
+    go(tree);
+    select(tree);
+  } else if (destination) go(destination);
   else if (route) {
     paths.bikes = true;
     const [x, z] = routeCenter(route);
@@ -902,6 +950,21 @@ export async function start(
       confidence = on;
       paint(blocks, data, on);
       refresh();
+    },
+    nearestTree() {
+      const { x, z } = target();
+      let index = 0,
+        distance = Infinity;
+      data.trees.forEach(([u, v], i) => {
+        const d = Math.hypot(u - x, v - z);
+        if (d < distance) {
+          index = i;
+          distance = d;
+        }
+      });
+      const tree = publicTree(index);
+      go(tree);
+      select(tree);
     },
     canopy: (on: boolean) => {
       trees.visible = on;

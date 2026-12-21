@@ -132,10 +132,51 @@ def lawns():
     return cover
 
 
+def entrance_clear(b, f, drawing, p, length):
+    if drawing:
+        a, end = np.array(drawing["a"]), np.array(drawing["b"])
+        across = (a - end) / np.linalg.norm(a - end)
+        delta = p - (a + end) / 2
+        u = delta @ across
+        v = delta @ [-across[1], across[0]] - 0.21
+        for x, y, z, w, h, depth, _ in drawing["boxes"]:
+            if (
+                y - h / 2 <= 1.05
+                and abs(u - x) < (length + w) / 2 + 0.22
+                and abs(v - z) < depth / 2 + 0.48
+            ):
+                return False
+        for start, end in drawing["flight"]:
+            if (
+                min(start[1], end[1]) < 1.6
+                and abs(u - (start[0] + end[0]) / 2) < length / 2 + 0.8
+                and v > min(start[2], end[2]) - 0.42
+            ):
+                return False
+        return True
+    # Match the entrance bay and projected stair run in the procedural façade kit.
+    seed = 1
+    for ch in f["address"] or str(b["id"]):
+        seed = (31 * seed + ord(ch)) % 104729
+    a, end = np.array(f["a"]), np.array(f["b"])
+    w = np.linalg.norm(end - a)
+    bay = w / max(1, int(w / 2.55 + 0.5))
+    offset = (p - (a + end) / 2) @ ((end - a) / w)
+    door = (w - bay) * (0.5 if seed % 2 else -0.5)
+    return abs(offset - door) > length / 2 + 1.0 and (
+        f["setback"] < 4.6
+        or w < 5.5
+        or seed % 4 == 0
+        or abs(offset - (door - np.sign(door) * 1.64)) > length / 2 + 0.77
+    )
+
+
 def beds(cover):
     """Use the green end of a residential frontage, leaving the approach clear."""
     with gzip.open(PUBLIC / "district/district.bin") as src:
         data = json.load(src)
+    with gzip.open(PUBLIC / "district/facades.bin") as src:
+        drawings = {row["name"]: row for row in json.load(src)}
     result = []
     for b in data["buildings"]:
         for f in b["faces"]:
@@ -150,26 +191,28 @@ def beds(cover):
             for sign in [-1, 1]:
                 w = round(min(width * 0.22, 2.7), 2)
                 c = (a + end) / 2 + along * sign * (width * 0.5 - w * 0.5 - 0.35)
-                p = c + front * (f["setback"] - 1.05)
-                x, z = [round(float(n), 2) for n in p]
+                for depth in np.arange(f["setback"] - 0.92, 0.97, -0.56):
+                    p = c + front * depth
+                    x, z = [round(float(n), 2) for n in p]
 
-                def green(dx, dz):
-                    u, v = d.pixel(*(np.array([x, z]) + along * dx + front * dz))
-                    return cover[int(v), int(u)] > 70
+                    def green(dx, dz):
+                        u, v = d.pixel(*(np.array([x, z]) + along * dx + front * dz))
+                        return cover[int(v), int(u)] > 70
 
-                if all(
-                    green(dx, dz)
-                    for dx in (-w * 0.42, 0, w * 0.42)
-                    for dz in (-0.27, 0, 0.27)
-                ):
-                    result.append(
-                        [
-                            x,
-                            z,
-                            round(float(np.arctan2(along[1], along[0])), 3),
-                            float(w),
-                        ]
-                    )
+                    if entrance_clear(b, f, drawings.get(f["address"]), p, w) and all(
+                        green(dx, dz)
+                        for dx in (-w * 0.42, 0, w * 0.42)
+                        for dz in (-0.22, 0, 0.22)
+                    ):
+                        result.append(
+                            [
+                                x,
+                                z,
+                                round(float(np.arctan2(along[1], along[0])), 3),
+                                float(w),
+                            ]
+                        )
+                        break
     return result
 
 
