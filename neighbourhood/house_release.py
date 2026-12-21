@@ -14,6 +14,7 @@ from neighbourhood.avenue_release import driveways, rings, upper_floor
 from neighbourhood.avenue_seams import end_returns, footprint
 from neighbourhood.blind_review import compile_mesh
 from neighbourhood.house_review import elevations
+from neighbourhood.house_roofs import cover
 from neighbourhood.house_trim import merged
 
 PUBLIC = Path(__file__).resolve().parents[1] / "street/public"
@@ -82,6 +83,7 @@ def sections(rows, roof):
             left.append(rings(piece))
     for i, portion in owned.items():
         rows[i]["upper"] = rings(portion)
+        cover(rows[i], portion)
     rows[min(owned)]["remaining"] = left
 
 
@@ -156,6 +158,9 @@ def release(streets):
     for roof, rows in groups.items():
         if not roofs[roof].get("pitch"):
             sections(rows, roofs[roof])
+    for d in added:
+        # A roof the city already measured as pitched keeps its own slopes.
+        d.pop("pitched", None)
     # A hand-checked drawing keeps its place, and earlier releases of these streets are replaced.
     replaced = {d["name"] for d in added}
     current = [

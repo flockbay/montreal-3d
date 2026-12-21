@@ -205,7 +205,7 @@ export async function start(
     data,
     forest,
     bark,
-    fitted.flatMap((d) => d.hedges ?? []),
+    [...fitted.flatMap((d) => d.hedges ?? []), ...architecture.hedges],
     architecture.canPlant,
   );
   function showMunicipal(on: boolean) {

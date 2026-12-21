@@ -295,6 +295,9 @@ def merged(out):
         path = out / "trim" / f"{key}.json"
         if path.exists():
             reading["trim"] = json.loads(path.read_bytes())["trim"]
+        path = out / "site" / f"{key}.json"
+        if path.exists():
+            reading["site"] = json.loads(path.read_bytes())["site"]
         path = out / "insets" / f"{key}.json"
         if path.exists():
             reading["insets"] = json.loads(path.read_bytes())["insets"]

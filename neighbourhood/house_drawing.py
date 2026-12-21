@@ -4,7 +4,7 @@ from statistics import median
 
 import numpy as np
 
-from neighbourhood import house_inset, house_trim
+from neighbourhood import house_inset, house_site, house_trim
 from neighbourhood.block_architect import cells
 from neighbourhood.house_blocks import face, holes, segments
 from neighbourhood.house_views import ABOVE, BELOW, MARGIN
@@ -243,6 +243,8 @@ def dress(plan, finish, height):
         for start, end, _, bay in segments(plan):
             own = [o for o in gaps if start <= (o[1] + o[3]) / 2 < end]
             lift = bay["projection"] if bay else 0
+            if bay and "slant" in bay:
+                continue
             for x0, x1, y0, y1 in cells({"wall": [start, top, end, bottom], "openings": own}):
                 w, h = (x1 - x0) * 100, (y1 - y0) * 100
                 details.append(
@@ -252,7 +254,9 @@ def dress(plan, finish, height):
         bottom = finish["roof_edge_bottom"]
         drop = 45 if bottom is None else min(150, max(20, height(bottom) - t))
         plan["eaves"] = []
-        for start, end, edge, _ in segments(plan):
+        for start, end, edge, bay in segments(plan):
+            if bay and (bay.get("side") or bay.get("spire")):
+                continue
             own = [o[2] for o in holes(plan) if start <= (o[1] + o[3]) / 2 < end]
             fall = max(15, min(drop, min(own, default=b) - edge - 5))
             plan["eaves"].append([start, end, edge, 35, fall, finish["roof_edge_color"]])
@@ -266,7 +270,10 @@ def dress(plan, finish, height):
 def draw(house, reading, level=None):
     """Return a kit plan for every wall and the marks the kit could not hold."""
     reading = house_trim.prepared(reading)
+    site = reading.get("site")
     trim = reading.get("trim")
+    if site and trim:
+        trim = house_site.angled(site, trim)
     frame = Frame(house, reading, level)
     walls = [list(w) for w in house["walls"]]
     walls[0][1] -= frame.extended[0]
@@ -275,6 +282,12 @@ def draw(house, reading, level=None):
     house = {**house, "walls": walls}
     finish = reading["finish"]
     top = float(np.clip(frame.y(reading["edges"]["roof"]), house["height"] * 0.7, house["height"] + ABOVE - 0.2))
+    # A pitched roof is drawn over one plain front. A gable to the street is part of its wall.
+    slope = house_site.roof(site, frame, eyes(house).get("front")) if site and len(walls) == 1 else None
+    if slope:
+        eave, peak = slope
+        gabled = site["roof"]["kind"] == "gable_to_street"
+        top = peak if gabled else eave
     if len({w[0] for w in house["walls"]}) != len(house["walls"]):
         raise ValueError("Repeated wall")
     plans, marks = {}, {}
@@ -314,6 +327,28 @@ def draw(house, reading, level=None):
             "x": (eye["x_left"] - frame.start) * frame.stretch - start, "z": eye["z"], "h": eye["h"]
         }
 
+    if slope:
+        (name, plan), = plans.items()
+        l, _, r, _ = plan["wall"]
+        look = site["roof"]
+        plan["roof"] = dict(
+            kind=look["kind"], rise=round((peak - eave) * 100), overhang=round(min(1, max(0.15, look["overhang_m"])) * 100),
+            color=look["color"], trim=look["trim"],
+        )
+        if gabled:
+            middle = (l + r) / 2 if look["peak_x"] is None else local(name, frame.x(look["peak_x"]))
+            middle = round(min(r - 100, max(l + 100, middle)))
+            plan["roof"]["peak"] = middle
+            plan["gable"] = dict(left=l, right=r, peak=middle, eave=860 - round(eave * 100), top=plan["wall"][1])
+        # The slopes take the place of any roof line read on the parapet.
+        finish = {**finish, "roof_edge": "plain"}
+        plan["cornice"] = False
+        if trim:
+            trim = {
+                **trim, "roofline": {**trim["roofline"], "raised": [], "piers": []},
+                "covers": [c for c in trim["covers"] if c["over"] != "roof_edge"],
+            }
+
     levels = {("deck", i): height(b["level"]) for i, b in enumerate(reading["balconies"])}
     for o in reading["openings"]:
         levels["head", o["id"]] = height(o["box"][1])
@@ -341,6 +376,18 @@ def draw(house, reading, level=None):
         if trim and len(plans) == 1:
             found = house_trim.bays(plan, trim, lambda px: local(name, frame.x(px)), height, marks[name], eye_at(name))
             if found:
+                for bay in found:
+                    middle = (bay["left"] + bay["right"]) / 2
+                    shape = next(
+                        (
+                            a
+                            for a in trim["projecting"]
+                            if "side" in a and local(name, frame.x(a["left"])) < middle < local(name, frame.x(a["right"]))
+                        ),
+                        None,
+                    )
+                    if shape:
+                        bay.update(house_site.side(bay, shape, 100 / frame.scale))
                 plan["bays"] = found
                 sections = [part[:3] for part in segments(plan)]
         kept = []
@@ -395,6 +442,7 @@ def draw(house, reading, level=None):
             dropped += lost
             placed = {k: o for k, o in placed.items() if k not in lost}
 
+    entries = {name: [] for name in plans}
     for s in reading["entrance_steps"]:
         o = placed.get(s["door"])
         if o is None or s["risers"] < 1 or o[4] > 852:
@@ -414,7 +462,9 @@ def draw(house, reading, level=None):
         )
         if shared:
             continue
-        plan["decks"].append([a, b, o[4], 1.05 if s["risers"] >= 3 else 0.7, "low"])
+        aside = site and any(v["door"] == s["door"] and v["leaves"] != "front" for v in site["steps"])
+        plan["decks"].append([a, b, o[4], 1.2 if aside else 1.05 if s["risers"] >= 3 else 0.7, "low"])
+        entries[name].append(s["door"])
         rise = 860 - o[4]
         count = s["risers"] if 12 <= rise / s["risers"] <= 23 else max(1, round(rise / 18))
         plan.setdefault("approaches", []).append(
@@ -437,6 +487,8 @@ def draw(house, reading, level=None):
             for o in plan["openings"]
             for d in under
         )
+        if site:
+            house_site.steps(plan, site, entries[name])
         dress(plan, finish, height)
 
     for s in outside[:1]:
@@ -459,6 +511,10 @@ def draw(house, reading, level=None):
         start = min(landing[1] - 45, max(landing[0] + 45, local(name, frame.x(s["head_x"]))))
         foot = local(name, frame.x(s["foot_x"]))
         landing[4] = "access"
+        turned = s["shape"] == "turning" and turning(landing, start, foot, s["foot_direction"])
+        if turned:
+            plans[name]["access"], plans[name]["landingFlight"] = turned
+            continue
         plans[name]["access"] = [start - 45, start + 45]
         middle = {"straight": (start + foot) / 2, "curved": start + 0.75 * (foot - start)}.get(
             s["shape"], foot
@@ -476,7 +532,41 @@ def draw(house, reading, level=None):
 
             own = {k: o for k, o in placed.items() if where[k] == name}
             house_trim.fit(plan, house_trim.on_wall(trim, here), lambda px, n=name: local(n, frame.x(px)), height, eye_at(name), own)
+    if site:
+        for name, plan in plans.items():
+
+            def on(px, n=name):
+                return owner(house, frame, frame.x(px)) == n
+
+            house_site.fit(plan, site, lambda px, n=name: local(n, frame.x(px)), height, eye_at(name), on)
     return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.stretch, "extended": growth}
+
+
+def turning(landing, start, foot, direction):
+    """A stair of two runs with a square landing between them, or None where it does not fit.
+
+    Returns the open part of the balcony railing and the stair for `landing_flight`.
+    """
+    a, b, level, depth, _ = landing
+    span, count = 90, max(6, round((860 - level) / 18))
+    way = 1 if foot >= (a + b) / 2 else -1
+    if direction == "toward_street":
+        # Along the wall from the end of the balcony, then down to the street.
+        edge, z = (b if way > 0 else a), max(45, depth * 100 - 45)
+        upper = abs(foot - edge) - span / 2
+        if (foot - edge) * way < span or upper < 30:
+            return None
+        rest = count - max(1, round(upper / 25))
+        lower = min(YARD - 40 - z - span / 2, rest * 25)
+        if rest < 2 or lower < rest * 17:
+            return None
+        return ("right" if way > 0 else "left"), [count, span, [[edge, level, z], [foot, level, z], [foot, 860, z + span / 2 + lower]]]
+    # Out from the front of the balcony, then along the house.
+    way = 1 if direction == "right" else -1
+    z = depth * 100 + 75 + span / 2
+    if (foot - start) * way < 150 or z > YARD - 60:
+        return None
+    return [start - 45, start + 45], [count, span, [[start, level, depth * 100], [start, level, z], [foot, 860, z]]]
 
 
 def upper_balconies(plan):

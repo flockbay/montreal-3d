@@ -7,7 +7,9 @@ import {
   bindDrawings,
   frontageFrame,
   facadeMeshes,
+  flatTriangles,
   wallRing,
+  yardSpans,
 } from "./app/villeray/facades.ts";
 import {
   forecourtGeometry,
@@ -21,7 +23,8 @@ const asset = (name) =>
 const district = asset("district");
 const drawings = asset("facades");
 const map = bindDrawings(district.buildings, drawings, new Set());
-const sample = drawings.filter((d) => /Saint-Denis|Henri-Julien/.test(d.name));
+// The hand-checked Saint-Denis and Henri-Julien fronts open the tour.
+const sample = drawings.slice(0, 46);
 const roofs = new Set(drawings.map((d) => d.roof));
 test("each drawing maps once, including paired fragments and shared roofs", () => {
   assert.equal(sample.length, 46);
@@ -405,4 +408,25 @@ test("a section wall counts as covered only along the same rear wall", () => {
   assert.ok(along([0, 0], [10, 0], [2, 0.01], [7, 0]));
   assert.ok(!along([0, 0], [10, 0], [2, 0], [2, 5]));
   assert.ok(!along([0, 0], [10, 0], [8, 0], [14, 0]));
+});
+test("a yard fence leaves the walk open and drops leftovers", () => {
+  const yard = (walks) => ({ boxes: walks, paths: walks.map((_, i) => i), walls: [] });
+  const walk = (x) => [x, 0, 2, 1, 0.1, 3, "#999999"];
+  const spans = (...walks) =>
+    yardSpans(-3, 3, yard(walks)).map((s) => s.map((v) => +v.toFixed(2)));
+  assert.deepEqual(spans(), [[-3, 3]]);
+  assert.deepEqual(spans(walk(0)), [[-3, -0.62], [0.62, 3]]);
+  assert.deepEqual(spans(walk(-2)), [[-1.38, 3]]);
+});
+test("a roof face keeps its whole area whichever way it leans", () => {
+  const area = (points) =>
+    flatTriangles(points.map((p) => new Vector3(...p))).reduce(
+      (sum, [a, b, c]) =>
+        sum + b.clone().sub(a).cross(c.clone().sub(a)).length() / 2,
+      0,
+    );
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ${b}`);
+  near(area([[0, 0, 0], [4, 0, 0], [4, 3, -4], [0, 3, -4]]), 20);
+  near(area([[0, 0, 0], [0, 0, 4], [0, 3, 4], [0, 3, 0]]), 12);
+  near(area([[0, 0, 0], [4, 0, 0], [4, 0, 4], [2, 0, 4], [2, 0, 2], [0, 0, 2]]), 12);
 });

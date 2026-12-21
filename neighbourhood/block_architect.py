@@ -71,6 +71,61 @@ def cells(plan):
             yield [(x - 200) / 100, (u - 200) / 100, (860 - b) / 100, (860 - top) / 100]
 
 
+def landing_flight(spec):
+    """Two straight runs that meet at a square landing, as edges from top to foot.
+
+    `head` is the middle of the top edge, `turn` the middle of the landing and `foot` the
+    middle of the lowest edge. The runs leave the landing at a right angle.
+    """
+    count, span, (head, turn, foot) = spec
+    half = span / 2
+
+    def unit(p, q):
+        size = math.hypot(q[0] - p[0], q[2] - p[2])
+        if size <= half:
+            raise ValueError("Landing too close to the end of the stair")
+        return (q[0] - p[0]) / size, (q[2] - p[2]) / size, size - half
+
+    ux, uz, first = unit(head, turn)
+    vx, vz, second = unit(turn, foot)
+    if abs(ux * vx + uz * vz) > 0.01:
+        raise ValueError("Stair runs must meet at a right angle")
+    upper = max(1, min(count - 1, round(count * first / (first + second))))
+    drop = (foot[1] - head[1]) / count
+
+    def edge(x, z, dx, dz, y):
+        # Side -1 lies to the same hand as in `flight`.
+        return [
+            [(x - 200 + side * dz * half) / 100, (860 - y) / 100, (z - side * dx * half) / 100] for side in (-1, 1)
+        ]
+
+    rows = [
+        edge(head[0] + ux * first * i / upper, head[2] + uz * first * i / upper, ux, uz, head[1] + drop * i)
+        for i in range(upper + 1)
+    ]
+    level = head[1] + drop * upper
+    far = edge(turn[0] + ux * half, turn[2] + uz * half, ux, uz, level)
+    out = edge(turn[0] + vx * half, turn[2] + vz * half, vx, vz, level)
+    # Turn round the inner corner, one side of the landing at a time.
+    near = rows[-1]
+    inner = min((0, 1), key=lambda s: math.dist(near[s], out[s]))
+    corner = [None, None]
+    corner[inner], corner[1 - inner] = near[inner], far[1 - inner]
+    rows += [corner, out]
+    lower = count - upper
+    rows += [
+        edge(
+            turn[0] + vx * (half + second * i / lower),
+            turn[2] + vz * (half + second * i / lower),
+            vx,
+            vz,
+            level + drop * i,
+        )
+        for i in range(1, lower + 1)
+    ]
+    return rows
+
+
 def flight(spec):
     """Sample a stair centreline at equal horizontal intervals, from top to foot."""
     import numpy as np
@@ -104,12 +159,16 @@ def construct(plan, width):
     trim, stone, iron = (plan[k] for k in ("trim", "stone", "iron"))
     boxes, rods, panels, treads = [], [], [], []
     deep = []
+    turn = None
     shops = iter(plan.get("shops", []))
     front = 0
 
     def box(x, y, z, w, h, d, color):
         if plan.get("insets") and z + front < -13 and house_blocks.inset_at(plan, x, y):
             deep.append(len(boxes))
+        if turn:
+            deep.append(len(boxes))
+            x, z = turn.place(x - 200, z)
         boxes.append(
             [
                 width / 2 - (x - 200) / 100,
@@ -119,6 +178,7 @@ def construct(plan, width):
                 h / 100,
                 d / 100,
                 color,
+                *([0, turn.yaw] if turn else []),
             ]
         )
         return boxes[-1]
@@ -391,9 +451,13 @@ def construct(plan, width):
         if d > 550 and plan.get("mailboxes", True):
             box(c + 34 if a - 50 < l else a - 34, d - 131, 6, 30, 19, 12, "#443d37")
 
-    special = any(k in plan for k in ("bays", "roofline", "zones", "insets"))
+    special = any(k in plan for k in ("bays", "roofline", "zones", "insets", "gable"))
     wall = list(house_blocks.wall(plan, cells) if special else cells(plan))
-    box((l + r) / 2, t - 3, -40, r - l + 5, 7, 96, plan.get("cap", "#b7b4a7"))
+    if "gable" in plan:
+        # The slopes of the roof cover this wall, so its cap stays out of sight behind it.
+        box((l + r) / 2, plan["gable"]["eave"] + 5, -60, r - l - 5, 7, 40, plan.get("cap", "#b7b4a7"))
+    else:
+        box((l + r) / 2, t - 3, -40, r - l + 5, 7, 96, plan.get("cap", "#b7b4a7"))
     # Cut the foundation facing around thresholds that meet the pavement.
     spans = []
     start = l
@@ -485,12 +549,45 @@ def construct(plan, width):
         front = house_blocks.face(plan, (o[1] + o[3]) / 2, (o[2] + o[4]) / 2)
         if o[0] == "shop":
             front = 0
+        turn = house_blocks.slant_at(plan, (o[1] + o[3]) / 2)
+        if turn:
+            front = 0
+            o = [o[0], 200 + turn.spread(o[1]), o[2], 200 + turn.spread(o[3]), o[4]]
         opening(*o)
+        turn = None
         front = 0
     house_blocks.add(plan, box, rod, rail, lining, cells)
     for x, y, w, h, z, d, color in plan.get("details", []):
         box(x, y, z, w, h, d, color)
+
+    def base(a, b, y, z, color):
+        """What closes the space under an entrance landing."""
+        if skirt == "solid":
+            box((a + b) / 2, (g + y) / 2, z / 2 - 3, b - a - 5, g - y, z - 7, plan.get("skirt", {}).get("color", color))
+            return
+        if skirt == "lattice":
+            tint = plan["skirt"]["color"]
+            for start, end in (((a + 5, z - 8), (b - 5, z - 8)), ((a + 5, 2), (a + 5, z - 8)), ((b - 5, 2), (b - 5, z - 8))):
+                house_blocks.lattice(start, end, y + 18, g, rod, tint)
+
+    def stringer(run, going):
+        """A masonry wall along one side of the entrance steps, capped with stone."""
+        if not plan.get("cheeks"):
+            return
+        (x0, y0, z0), (x1, y1, z1) = run
+        count = max(1, round(math.hypot(x1 - x0, z1 - z0) / going))
+        for i in range(count):
+            f = (i + 0.5) / count
+            u, v, w = (p + (q - p) * f for p, q in zip(*run))
+            wide = abs(x1 - x0) / count if abs(x1 - x0) > 1 else 22
+            thick = abs(z1 - z0) / count if abs(z1 - z0) > 1 else 22
+            top = v - 34
+            box(u, (top + g) / 2, w, wide, g - top, thick, plan["cheeks"])
+            box(u, top - 3, w, wide + (6 if wide == 22 else 0), 6, thick + (6 if thick == 22 else 0), "#c7bcaa")
+
     approaches = iter(plan.get("approaches", []))
+    leaves = iter(plan.get("stepSides", []))
+    skirt = plan.get("skirt", {}).get("style", "open" if plan.get("open") else "solid")
     for a, b, y, depth, style in plan.get("decks", []):
         z = depth * 100
         low = style == "low"
@@ -589,10 +686,15 @@ def construct(plan, width):
             for j in range(a + 3, b, 9):
                 box(j, y + thick / 2, z, 1.6, thick, 2, "#625746")
         lateral = low and plan.get("entrySide") == "right"
+        aside = next(leaves, "front") if low else "front"
+        if aside not in house_blocks.STEP_SIDES:
+            raise ValueError(aside)
         for x in [a + 4, b - 4]:
             if lateral and x == b - 4:
                 continue
             if low and plan.get("railFree"):
+                continue
+            if (aside == "left" and x == a + 4) or (aside == "right" and x == b - 4):
                 continue
             if (access == "left" and x == a + 4) or (access == "right" and x == b - 4):
                 continue
@@ -666,6 +768,31 @@ def construct(plan, width):
                 treads.append(len(boxes))
                 box(b + going * (i - 0.5), g - rise / 2, x, going, rise, w, color)
             continue
+        if aside != "front":
+            side = -1 if aside == "left" else 1
+            edge, width = (a if side < 0 else b), min(z - 6, 110)
+            middle, foot = z - width / 2, edge + side * going * (n - 1)
+            if g <= y or n < 1 or width < 50:
+                raise ValueError("Invalid side steps")
+            if not plan.get("railFree"):
+                rail((a + 4, y, z - 3), (b - 4, y, z - 3), height)
+            base(a, b, y, z, color)
+            for i in range(1, n):
+                drop = (g - y) * i / n
+                treads.append(len(boxes))
+                u = edge + side * going * (i - 0.5)
+                if skirt == "solid":
+                    box(u, (y + drop + g) / 2, middle, going, g - y - drop, width, color)
+                else:
+                    box(u, y + drop + 3, middle, going, 6, width, "#8b857b")
+                box(edge + side * going * i, y + drop + 2, middle, 6, 4, width + 4, "#c7bcaa")
+            for depth in (z - 3, z - width + 3):
+                run = [(edge, y, depth), (foot, g - (g - y) / n, depth)]
+                stringer(run, going)
+                if n > 1 and not plan.get("unrailedSteps") and not plan.get("cheeks"):
+                    rail(*run, height, plan.get("handrail", trim))
+            box(foot + side * 50, g + 1, (z - width + 480) / 2, 100, 3, 480 - z + width, "#b3ac9c")
+            continue
         if not a <= x - w / 2 < x + w / 2 <= b or g <= y or n < 1:
             raise ValueError("Invalid approach")
         for start, end in [(a + 4, x - w / 2), (x + w / 2, b - 4)]:
@@ -683,8 +810,7 @@ def construct(plan, width):
             for left, right in segments:
                 if right - left > 2:
                     rail((left, y, z), (right, y, z), height)
-        if not plan.get("open"):
-            box((a + b) / 2, (g + y) / 2, z / 2 - 3, b - a - 5, g - y, z - 7, color)
+        base(a, b, y, z, color)
         if plan.get("ramp"):
             head = y + 14
             run = 478 - z
@@ -706,7 +832,7 @@ def construct(plan, width):
         for i in range(1, n):
             drop = (g - y) * i / n
             treads.append(len(boxes))
-            if plan.get("open"):
+            if skirt != "solid":
                 box(x, y + drop + 3, z + going * (i - 0.5), w, 6, going, "#645749")
             else:
                 box(
@@ -719,8 +845,11 @@ def construct(plan, width):
                     color,
                 )
             box(x, y + drop + 2, z + going * i, w + 4, 4, 6, "#c7bcaa")
+        for side in (x - w / 2, x + w / 2):
+            stringer([(side, y, z), (side, g - (g - y) / n, z + going * (n - 1))], going)
         if (
             n > 1
+            and not plan.get("cheeks")
             and not plan.get("unrailedSteps")
             and x not in plan.get("unrailedAt", [])
         ):
@@ -745,7 +874,11 @@ def construct(plan, width):
     return {
         "slender": plan.get("slender", False),
         "ashlar": plan.get("ashlar", False),
-        "flight": flight(plan["flight"]) if "flight" in plan else None,
+        "flight": landing_flight(plan["landingFlight"])
+        if "landingFlight" in plan
+        else flight(plan["flight"])
+        if "flight" in plan
+        else None,
         "iron": iron,
         "brick": plan["brick"],
         "wallCells": wall,
@@ -757,4 +890,5 @@ def construct(plan, width):
         "terrain": {"street": (860 - g) / 100},
         **({"roof": (860 - t) / 100} if special else {}),
         **({"deep": deep, "insets": house_blocks.openings_in_metres(plan)} if plan.get("insets") else {}),
+        **house_blocks.outside(plan, deep),
     }

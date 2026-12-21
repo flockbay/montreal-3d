@@ -20,7 +20,8 @@ def geometry(row, d):
 
 def drawing(f, name, width, m):
     wall = m["wallCells"]
-    left, right = min(c[0] for c in wall), max(c[1] for c in wall)
+    square = [c for c in wall if len(c) < 8]
+    left, right = min(c[0] for c in square), max(c[1] for c in square)
     middle = (left + right) / 2
     scale = math.dist(f["a"], f["b"]) / (right - left)
     grade = m["terrain"]["street"]
@@ -70,6 +71,24 @@ def drawing(f, name, width, m):
         **approach,
         **(
             {
+                "sheets": [[color, [[round(v, 3) for v in point(p)] for p in points]] for color, points in m["sheets"]]
+            }
+            if m.get("sheets")
+            else {}
+        ),
+        **(
+            {
+                "yard": [
+                    [kind, round((l - middle) * scale, 3), round((r - middle) * scale, 3), h, color]
+                    for kind, l, r, h, color in m["yard"]
+                ]
+            }
+            if m.get("yard")
+            else {}
+        ),
+        **({"pitched": pitch(m["pitched"], middle, scale)} if m.get("pitched") else {}),
+        **(
+            {
                 "insets": [
                     [round((l - middle) * scale, 4), round((r - middle) * scale, 4), round(b - grade, 4), round(t - grade, 4), d]
                     for l, r, b, t, d in m["insets"]
@@ -79,6 +98,10 @@ def drawing(f, name, width, m):
             else {}
         ),
     }
+
+
+def pitch(roof, middle, scale):
+    return roof | ({"peak": (roof["peak"] - middle) * scale} if "peak" in roof else {})
 
 
 def export():

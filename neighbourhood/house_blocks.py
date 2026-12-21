@@ -7,12 +7,17 @@ A part reads one optional key of the plan and draws through `box` and `rod`.
 import math
 from itertools import pairwise
 
+from neighbourhood import house_roofs
+
 WALL = 0.29
 RISEN = 1.6
 DARK = "#2b2a28"
 COVERS = ("flat", "sloped", "curved", "gable")
 SHAPES = ("flat", "arch", "peak")
 HEADS = ("flat_stone", "keystone_and_ends", "raised_centre", "brick_arch", "frame")
+STEP_SIDES = ("front", "left", "right")
+SKIRTS = ("solid", "open", "lattice")
+YARDS = ("iron_fence", "picket_fence", "chain_link", "low_wall", "hedge")
 GUARDS = ("pickets", "bellied", "solid", "glass")
 MOTIFS = ("diamond", "square", "cross")
 
@@ -55,6 +60,13 @@ def openings_in_metres(plan):
     ]
 
 
+def front_gaps(plan):
+    """Where flat facings cannot go: openings, recesses and walls that turn away."""
+    turned = slants(plan)
+    own = [o for o in holes(plan) if not any(s.left <= (o[1] + o[3]) / 2 < s.right for s in turned)]
+    return own + [["turned", s.left, -2000, s.right, 860] for s in turned]
+
+
 def recesses(plan, box, rail):
     """Line every recess with a back wall, sides, a ceiling and a floor, and close its front."""
     for n in plan.get("insets", []):
@@ -75,7 +87,10 @@ def recesses(plan, box, rail):
 
 
 def segments(plan):
-    """Split the front into the main wall and its projecting sections, left to right."""
+    """Split the front into the main wall and its projecting sections, left to right.
+
+    A bay with angled sides gives three pieces. Its outer two carry the side in `slant`.
+    """
     l, t, r, _ = plan["wall"]
     bays = sorted(plan.get("bays", []), key=lambda b: b["left"])
     edges = [l] + [v for b in bays for v in (b["left"], b["right"])] + [r]
@@ -85,8 +100,44 @@ def segments(plan):
     for a, b in pairwise(edges):
         if b > a:
             bay = starts.get(a)
-            yield a, b, bay["top"] if bay else t, bay
+            side = bay.get("side", 0) if bay else 0
+            if not side:
+                yield a, b, bay["top"] if bay else t, bay
+                continue
+            if not 0 < 2 * side < b - a:
+                raise ValueError("Invalid angled bay")
+            yield a, a + side, bay["top"], {**bay, "slant": "left"}
+            yield a + side, b - side, bay["top"], bay
+            yield b - side, b, bay["top"], {**bay, "slant": "right"}
 
+
+class Turned:
+    """A wall seen at an angle: maps marks measured along the front onto the slanted face."""
+
+    def __init__(self, left, right, bay):
+        self.left, self.right = left, right
+        out = bay["projection"]
+        self.length = math.hypot(right - left, out)
+        rise = out if bay["slant"] == "left" else -out
+        self.start = (left, 0 if bay["slant"] == "left" else out)
+        self.along = ((right - left) / self.length, rise / self.length)
+        # The outward side of the wall, a quarter turn towards the street.
+        self.out = (-self.along[1], self.along[0])
+        self.yaw = -math.atan2(rise, right - left)
+
+    def spread(self, x):
+        return (x - self.left) * self.length / (self.right - self.left)
+
+    def place(self, along, out):
+        return tuple(self.start[i] + self.along[i] * along + self.out[i] * out for i in (0, 1))
+
+
+def slants(plan):
+    return [Turned(a, b, bay) for a, b, _, bay in segments(plan) if bay and "slant" in bay]
+
+
+def slant_at(plan, x):
+    return next((s for s in slants(plan) if s.left <= x < s.right), None)
 
 def cut(rect, zones):
     """Divide a wall rectangle along coloured zones. The last zone listed wins."""
@@ -138,6 +189,21 @@ def wall(plan, cells):
         return [*base, color or plan["brick"], front, back]
 
     for a, b, top, bay in segments(plan):
+        if bay and "slant" in bay:
+            side = Turned(a, b, bay)
+            own = [
+                [o[0], side.spread(o[1]), o[2], side.spread(o[3]), o[4]]
+                for o in plan["openings"]
+                if a <= (o[1] + o[3]) / 2 < b
+            ]
+            for x0, x1, y0, y1 in cells({"wall": [0, top, side.length, plan["wall"][3]], "openings": own}):
+                # Cells count from the plan's own left edge at 200.
+                x0, x1 = x0 * 100 + 200, x1 * 100 + 200
+                x, z = side.place((x0 + x1) / 2, -WALL * 50)
+                half = (x1 - x0) / 2
+                rect = (x - half, 860 - y1 * 100, x + half, 860 - y0 * 100)
+                yield [*metres(rect, bay["color"], z / 100 + WALL / 2, z / 100 - WALL / 2), side.yaw]
+            continue
         part = {
             "wall": [a, top, b, plan["wall"][3]],
             "openings": [o for o in holes(plan) if a <= (o[1] + o[3]) / 2 < b],
@@ -146,8 +212,9 @@ def wall(plan, cells):
             rect = (x0 * 100 + 200, 860 - y1 * 100, x1 * 100 + 200, 860 - y0 * 100)
             for piece, tint in cut(rect, zones):
                 front = bay["projection"] / 100 if bay else 0.0
-                yield metres(piece, tint or (bay and bay["color"]), front)
-        if bay and top < plan["wall"][1]:
+                for strip in house_roofs.under_gable(piece, plan["gable"]) if "gable" in plan else [piece]:
+                    yield metres(strip, tint or (bay and bay["color"]), front)
+        if bay and not bay.get("side") and top < plan["wall"][1]:
             # The section stands above the roof, so close it behind.
             yield metres((a, top, b, plan["wall"][1]), bay["color"], -0.02, -RISEN)
     for n in plan.get("insets", []):
@@ -173,7 +240,7 @@ def clear(plan, left, right, top, bottom, cells):
         return
     gaps = [
         [o[0], max(left, o[1]), max(top, o[2]), min(right, o[3]), min(bottom, o[4])]
-        for o in holes(plan)
+        for o in front_gaps(plan)
         if o[1] < right and o[3] > left and o[2] < bottom and o[4] > top
     ]
     for x0, x1, y0, y1 in cells({"wall": [left, top, right, bottom], "openings": gaps}):
@@ -235,6 +302,8 @@ def heads(plan, box):
         if kind in ("garage", "shop") or b > plan.get("lintelFloor", 860) or b - t < 80:
             continue
         x, w = (l + r) / 2, r - l
+        if slant_at(plan, x):
+            continue
         lift = face(plan, x, (t + b) / 2)
 
         def stone(u, y, width, height, depth=9):
@@ -407,9 +476,85 @@ def guard(style, a, b, height, color, outward, box, rod, rail):
     return True
 
 
+def lattice(a, b, top, bottom, rod, color, pitch=15):
+    """Crossed slats that fill an upright rectangle between two places on the ground."""
+    run, tall = math.dist(a, b), bottom - top
+    if run < 10 or tall < 10:
+        return
+
+    def at(u, h):
+        return (a[0] + (b[0] - a[0]) * u / run, bottom - h, a[1] + (b[1] - a[1]) * u / run)
+
+    for h in (1, tall - 1):
+        rod(at(0, h), at(run, h), 5, color)
+    for u in (0, run):
+        rod(at(u, 0), at(u, tall), 5, color)
+    for i in range(math.ceil((run + tall) / pitch)):
+        # Each slat starts at the bottom or a side and leaves by the top or the other side.
+        c = i * pitch
+        u0, u1 = max(0, c - tall), min(run, c)
+        if u1 - u0 > 2:
+            rod(at(u0, c - u0), at(u1, c - u1), 1.8, color)
+            rod(at(run - u0, c - u0), at(run - u1, c - u1), 1.8, color)
+
+
+def sheets(plan):
+    """Sloping faces of the roof, bay tops and spires as [colour, points] in plan metres."""
+    faces = []
+    l, _, r, _ = plan["wall"]
+    for bay in plan.get("bays", []):
+        side, spire = bay.get("side", 0), bay.get("spire")
+        if not side and not spire:
+            continue
+        a, b, out = (bay["left"] - 200) / 100, (bay["right"] - 200) / 100, bay["projection"] / 100
+        s, top, back = side / 100, (860 - bay["top"]) / 100, -min(1.5, (b - a) / 2)
+        ring = [(a, back), (a, 0), (a + s, out), (b - s, out), (b, 0), (b, back)]
+        if spire:
+            faces += house_roofs.pointed(ring, top, spire["rise"] / 100, spire["color"])
+        else:
+            faces.append([plan.get("cap", "#b7b4a7"), [[x, top + 0.02, z] for x, z in ring]])
+        if bay["top"] < plan["wall"][1]:
+            low = (860 - plan["wall"][1]) / 100
+            for (x0, z0), (x1, z1) in ((ring[0], ring[1]), (ring[4], ring[5]), (ring[5], ring[0])):
+                faces.append([bay["color"], [[x0, low, z0], [x1, low, z1], [x1, top, z1], [x0, top, z0]]])
+    return faces
+
+
+def outside(plan, deep):
+    """What the viewer places itself: sloping faces, the main roof and the front yard."""
+    result = {"deep": deep} if deep else {}
+    if faces := sheets(plan):
+        result["sheets"] = faces
+    if yard := plan.get("yard"):
+        result["yard"] = [
+            [y["kind"], (y["left"] - 200) / 100, (y["right"] - 200) / 100, y["height"] / 100, y["color"]] for y in yard
+        ]
+    if "gable" in plan:
+        result["roof"] = (860 - plan["gable"]["eave"]) / 100
+    if "roof" in plan:
+        roof = plan["roof"]
+        result["pitched"] = {
+            **{k: roof[k] for k in ("kind", "color", "trim")},
+            "wall": plan["brick"],
+            "rise": roof["rise"] / 100,
+            "overhang": roof["overhang"] / 100,
+            **({"peak": (roof["peak"] - 200) / 100} if "peak" in roof else {}),
+        }
+    return result
+
+
+def chimneys(plan, box):
+    for c in plan.get("chimneys", []):
+        x, w, rise = c["x"], c["width"], c["rise"]
+        base = c["base"]
+        box(x, base - rise / 2, -c["back"], w, rise, min(70, w), c["color"])
+        box(x, base - rise - 4, -c["back"], w + 10, 9, min(70, w) + 10, shade(c["color"], 0.8))
+
+
 def add(plan, box, rod, rail, lining, cells):
     """Draw every optional part the plan asks for."""
     recesses(plan, lining, rail)
+    chimneys(plan, lining)
     facings(plan, box, cells)
     heads(plan, box)
     surrounds(plan, box)
@@ -419,4 +564,6 @@ def add(plan, box, rod, rail, lining, cells):
         box((x0 + x1) / 2, y0 - 2.5, (front - 29) / 2, x1 - x0 + over, 6, 29 + front + 8, cap)
     for bay in plan.get("bays", []):
         l, r, top, out = (bay[k] for k in ("left", "right", "top", "projection"))
+        if bay.get("side"):
+            continue
         box((l + r) / 2, top - 3, out / 2 - 75, r - l + 8, 7, out + 160, cap)

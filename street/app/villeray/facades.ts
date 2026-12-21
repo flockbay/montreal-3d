@@ -2,6 +2,8 @@ import * as T from "three";
 import type { District, Face, Roof, Point } from "./geo";
 
 type XYZ = [number, number, number];
+type YardKind =
+  "iron_fence" | "picket_fence" | "chain_link" | "low_wall" | "hedge";
 export type Drawing = {
   name: string;
   roof: number;
@@ -22,11 +24,27 @@ export type Drawing = {
   plaque?: [number, number, number, number];
   brick: string;
   iron: string;
-  // Left, right, bottom, top, then colour, front and back where a section differs.
-  wall: [number, number, number, number, string?, number?, number?][];
+  // Left, right, bottom, top, then colour, front and back where a section differs,
+  // and the turn of a wall that does not face the street squarely.
+  wall: [number, number, number, number, string?, number?, number?, number?][];
+  // Flat faces at any angle: roof slopes, bay tops and gables.
+  sheets?: [string, XYZ[]][];
+  // Kind, left, right, height and colour of what lines the sidewalk.
+  yard?: [YardKind, number, number, number, string][];
   // Left, right, bottom, top and depth of each recess behind the front wall.
   insets?: [number, number, number, number, number][];
-  boxes: [number, number, number, number, number, number, string, number?][];
+  // Centre, size and colour, then a tilt towards the street and a turn about the vertical.
+  boxes: [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    string,
+    number?,
+    number?,
+  ][];
   rods: [XYZ, XYZ, number, string][];
   flight: [XYZ, XYZ][];
 };
@@ -321,6 +339,134 @@ function driveway(
   quad(ends[0].low, ends[0].high, ends[1].high, ends[1].low, "#726f69");
 }
 
+// Triangles of a flat outline in space, seen along its main axis.
+export function flatTriangles(points: T.Vector3[]) {
+  const normal = new T.Vector3();
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length];
+    normal.x += (p.y - q.y) * (p.z + q.z);
+    normal.y += (p.z - q.z) * (p.x + q.x);
+    normal.z += (p.x - q.x) * (p.y + q.y);
+  });
+  const [x, y, z] = normal.toArray().map(Math.abs);
+  const flat = points.map((p) =>
+    y >= x && y >= z
+      ? new T.Vector2(p.x, p.z)
+      : x >= z
+        ? new T.Vector2(p.y, p.z)
+        : new T.Vector2(p.x, p.y),
+  );
+  return T.ShapeUtils.triangulateShape(flat, []).map((t) =>
+    t.map((i) => points[i]),
+  );
+}
+
+type Rod = (a: XYZ, b: XYZ, size: number, color: string) => void;
+type Box = (
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  depth: number,
+  color: string,
+  tilt?: number,
+  turn?: number,
+) => void;
+
+// Open the front of the yard where a path or a driveway crosses it.
+export function yardSpans(left: number, right: number, d: Drawing) {
+  const gaps: Point[] = [d.path ?? [], d.paths ?? []]
+    .flat()
+    .map((i) => d.boxes[i])
+    .map(([x, , , w]) => [x - w / 2 - 0.12, x + w / 2 + 0.12]);
+  for (const [x, w] of driveSpecs(d))
+    gaps.push([x - w / 2 - 0.2, x + w / 2 + 0.2]);
+  let spans: Point[] = [[left, right]];
+  for (const [l, r] of gaps)
+    spans = spans.flatMap(([a, b]): Point[] =>
+      r <= a || l >= b
+        ? [[a, b]]
+        : [
+            [a, l],
+            [r, b],
+          ],
+    );
+  // A shorter piece reads as a stray object on the lawn.
+  return spans.filter(([a, b]) => b - a > 1);
+}
+
+function yardFront(
+  [kind, left, right, tall, color]: NonNullable<Drawing["yard"]>[number],
+  d: Drawing,
+  frame: T.Matrix4,
+  streets: Streets,
+  height: Height,
+  box: Box,
+  rod: Rod,
+  hedges: XYZ[],
+) {
+  const base = frame.elements[13];
+  for (const [a, b] of yardSpans(left, right, d)) {
+    // It stands on the yard side of the sidewalk and follows both slopes.
+    const ends = [a, b].map((u) => {
+      const out = firstContact(streets.walk, frame, u) - 0.16;
+      const p = new T.Vector3(u, 0, out).applyMatrix4(frame);
+      return [u, height(p.x, p.z) - base, out] as XYZ;
+    });
+    if (ends.some(([, , out]) => !(out > 0.7 && out < 14))) continue;
+    const [p, q] = ends;
+    const at = (t: number, h: number): XYZ => [
+      p[0] + (q[0] - p[0]) * t,
+      p[1] + (q[1] - p[1]) * t + h,
+      p[2] + (q[2] - p[2]) * t,
+    ];
+    const run = Math.hypot(q[0] - p[0], q[2] - p[2]);
+    const turn = -Math.atan2(q[2] - p[2], q[0] - p[0]);
+    if (kind === "hedge") {
+      const n = Math.max(1, Math.round(run / 0.42));
+      for (let i = 0; i <= n; i++) {
+        const v = new T.Vector3(...at(i / n, 0));
+        v.z -= 0.3;
+        v.applyMatrix4(frame);
+        hedges.push([v.x, v.z, tall]);
+      }
+      continue;
+    }
+    if (kind === "low_wall") {
+      const n = Math.max(1, Math.ceil(run / 1.5));
+      for (let i = 0; i < n; i++) {
+        const [x, y, z] = at((i + 0.5) / n, 0);
+        box(x, y + tall / 2 - 0.1, z, run / n, tall + 0.2, 0.2, color, 0, turn);
+        box(x, y + tall + 0.03, z, run / n, 0.06, 0.27, "#c2bbad", 0, turn);
+      }
+      continue;
+    }
+    const posts = Math.max(1, Math.round(run / 2));
+    const white = kind === "picket_fence";
+    for (let i = 0; i <= posts; i++)
+      rod(at(i / posts, -0.1), at(i / posts, tall + 0.05), white ? 0.09 : 0.045, color);
+    for (const h of kind === "chain_link" ? [tall] : [0.12, tall - 0.08])
+      rod(at(0, h), at(1, h), white ? 0.05 : 0.03, color);
+    if (kind === "chain_link") {
+      const n = Math.max(1, Math.round(run / 0.22)),
+        lean = Math.min(1, tall / run);
+      for (let i = 0; i < n; i++) {
+        const t = (i / n) * (1 - lean);
+        rod(at(t, 0.04), at(t + lean, tall), 0.006, color);
+        rod(at(t + lean, 0.04), at(t, tall), 0.006, color);
+      }
+      continue;
+    }
+    const n = Math.max(1, Math.round(run / (white ? 0.14 : 0.12)));
+    for (let i = 1; i < n; i++) {
+      const [x, y, z] = at(i / n, tall / 2);
+      if (white) box(x, y, z, 0.075, tall - 0.04, 0.02, color, 0, turn);
+      else rod(at(i / n, 0.04), at(i / n, tall), 0.016, color);
+    }
+  }
+}
+
 export function facadeMeshes(
   drawings: Drawing[],
   height: Height,
@@ -335,6 +481,7 @@ export function facadeMeshes(
     tiles.get(key)!.push(d);
   }
   const cuts: Cut[] = [];
+  const hedges: XYZ[] = [];
   const solid = new T.MeshLambertMaterial();
   const walks: Array<(x: number, z: number) => boolean> = [];
   const paths = new T.MeshLambertMaterial({ vertexColors: true });
@@ -350,6 +497,8 @@ export function facadeMeshes(
     const steps: number[] = [];
     const drives: number[] = [],
       driveColors: number[] = [];
+    const sheets: number[] = [],
+      sheetColors: number[] = [];
     const pathVertices: number[] = [],
       pathColors: number[] = [];
     for (const d of rows) {
@@ -375,14 +524,16 @@ export function facadeMeshes(
         depth: number,
         color: string,
         tilt = 0,
+        turn = 0,
         wall = false,
       ) {
         const local = new T.Matrix4().makeScale(w, h, depth);
         if (tilt) local.premultiply(new T.Matrix4().makeRotationX(-tilt));
+        if (turn) local.premultiply(new T.Matrix4().makeRotationY(turn));
         local.setPosition(x, y, z);
         (wall ? walls : objects).push([local.premultiply(frame), color]);
       }
-      for (const [l, r, b, t, tint, front = 0, back = -0.29] of d.wall)
+      for (const [l, r, b, t, tint, front = 0, back = -0.29, turn = 0] of d.wall)
         box(
           (l + r) / 2,
           (b + t) / 2,
@@ -392,6 +543,7 @@ export function facadeMeshes(
           front - back,
           tint ?? d.brick,
           0,
+          turn,
           true,
         );
       let fitRail: ReturnType<typeof approach>;
@@ -428,6 +580,18 @@ export function facadeMeshes(
         if (d.rampRails && i >= d.rampRails[0] && i < d.rampRails[1]) {
           if (fitRail) rod(fitRail(r[0]), fitRail(r[1]), r[2], r[3]);
         } else rod(...r);
+      }
+      for (const part of d.yard ?? [])
+        yardFront(part, d, frame, streets, height, box, rod, hedges);
+      for (const [color, points] of d.sheets ?? []) {
+        const paint = new T.Color(color);
+        const outline = points.map((p) => new T.Vector3(...p));
+        for (const triangle of flatTriangles(outline))
+          for (const p of triangle) {
+            const q = p.clone().applyMatrix4(frame);
+            sheets.push(q.x, q.y, q.z);
+            sheetColors.push(paint.r, paint.g, paint.b);
+          }
       }
       const lift = ([x, y, z]: XYZ, h: number): XYZ => [x, y + h, z];
       for (let i = 1; i < d.flight.length; i++) {
@@ -505,6 +669,18 @@ export function facadeMeshes(
       mesh.name = "driveways";
       group.add(mesh);
     }
+    if (sheets.length) {
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(sheets, 3));
+      g.setAttribute("color", new T.Float32BufferAttribute(sheetColors, 3));
+      g.computeVertexNormals();
+      const mesh = new T.Mesh(
+        g,
+        new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+      );
+      mesh.name = "slopes";
+      group.add(mesh);
+    }
     if (steps.length) {
       const g = new T.BufferGeometry();
       g.setAttribute("position", new T.Float32BufferAttribute(steps, 3));
@@ -514,6 +690,7 @@ export function facadeMeshes(
   }
   return Object.assign(group, {
     cuts,
+    hedges,
     canPlant: (x: number, z: number) => !walks.some((inside) => inside(x, z)),
   });
 }

@@ -4,6 +4,17 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="roofs-and-yards"></a>
+## 2026-12-21 | Can the kit draw small houses, towers and front yards?
+
+**Method.** A separate reading, [house_site](neighbourhood/house_site.md), reports the roof shape, angled bays, entrance steps, chimneys and front yard. [house_roofs](neighbourhood/house_roofs.py) builds hip and gable roofs over the municipal footprint. Bay walls can turn away from the street, stairs can turn on a landing, and porches can stand on lattice. The viewer places fences, hedges and low walls along the sidewalk and leaves the entrance path open.
+
+**Result.** We read the 66 released reader buildings again and added ten survey buildings chosen because a reviewer had noted one of these pieces. The bungalow at 2385 Villeray has a hip roof, 7185 Sagard a gable facing the street and 6968 Chabot a corner tower with a pointed roof. Side-by-side pictures against the municipal photos were judged by eye. There is no score.
+
+**What went wrong first.** A ridge stands several metres behind the wall, so its height read straight from the photo came out too low. It is now corrected for an assumed 5 m setback. A tower was drawn twice, once as a raised roof line and once as a tower. Fence pieces under one metre looked like stray objects and are dropped.
+
+**Limits.** The buildings were chosen for these pieces, so this does not measure how often a random street needs them. The ridge setback and roof depth in the preview are assumptions. Corner buildings still show one façade. One house was left out because its bay was read too low and left a hole in the wall.
+
 <a id="recesses"></a>
 ## 2026-12-21 | Can balconies and entrances sit inside the building?
 
@@ -33,10 +44,10 @@ Use this log to decide which results transfer to another street. Keep detailed m
 | Stepped parapet | 25 | Yes |
 | Storefront | 25 | Yes, without its real sign |
 | Bellied railing | 22 | Yes |
-| Projecting wall section | 20 | Yes, square sides only |
+| Projecting wall section | 20 | Yes, square or [angled](#roofs-and-yards) sides |
 | Glass block | 13 | Yes |
 | Curved brick window head | 13 | Yes |
-| Pitched roof | 12 | No |
+| Pitched roof | 12 | [Yes](#roofs-and-yards) |
 | Recessed balcony | 10 | [Yes](#recesses) |
 | Deep eaves | 9 | Yes |
 | Ribbon window | 7 | Yes |

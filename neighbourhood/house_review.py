@@ -7,7 +7,7 @@ from pathlib import Path
 
 import cv2 as cv
 
-from neighbourhood import house_drawing, house_reader
+from neighbourhood import house_drawing, house_reader, house_roofs
 from neighbourhood.blind_review import compile_mesh, photograph, save
 from neighbourhood.house_overlay import draw
 from neighbourhood.house_reader import MODEL, ask, choice, many, photos, picture, text, thing
@@ -58,6 +58,8 @@ def model(root, readings, folder):
     """Photograph the drawn houses from the reader's own camera positions."""
     plans, notes, shapes = elevations(root, readings)
     meshes = [compile_mesh(shapes[key], plan) for key, plan in plans.items()]
+    for mesh in meshes:
+        house_roofs.cover(mesh)
     cameras = {}
     for key, walls in houses(json.loads((root / "input.json").read_bytes())).items():
         if key not in readings:

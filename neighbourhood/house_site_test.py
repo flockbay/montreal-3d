@@ -1,0 +1,107 @@
+import math
+import unittest
+
+from neighbourhood import house_blocks, house_drawing as hd
+from neighbourhood.blind_review import compile_mesh
+from neighbourhood.block_architect import construct, landing_flight
+from neighbourhood.house_drawing_test import HOUSE, opening, platform, px, py, reading
+from neighbourhood.house_trim_test import EMPTY, ROW
+
+FLAT = dict(kind="flat", eave_y=None, peak_y=None, peak_x=None, overhang_m=0.4, color="#665544", trim="#ffffff")
+BARE = dict(roof=FLAT, angled=[], steps=[], chimneys=[], yard=[])
+DOOR = opening("d", "solid_door", "entrance", 3, 3.9, 1, 3.1)
+STEPS = [dict(door="d", risers=6, steps_x=px(3.45), landing_left=px(2), landing_right=px(5))]
+TOLD = dict(door="d", leaves="front", walls=False, wall_color="#999999", under="solid", under_color="#eeeeee")
+
+
+def drawn(site, **parts):
+    plans, _ = hd.draw(HOUSE, reading(site={**BARE, **site}, trim=EMPTY, **parts))
+    return plans["f1"], compile_mesh(ROW, plans["f1"])
+
+
+class HouseSiteTest(unittest.TestCase):
+    def test_street_gable_keeps_the_window_inside_it(self):
+        roof = {**FLAT, "kind": "gable_to_street", "eave_y": py(5), "peak_y": py(8), "peak_x": px(4)}
+        window = opening("w", "window", "window", 3.5, 4.5, 5.2, 6.4, 2)
+        plan, d = drawn(dict(roof=roof), openings=[window])
+        self.assertEqual(len(plan["openings"]), 1)
+        self.assertAlmostEqual(d["height"], 5, 1)
+        area = sum((r - l) * (t - b) for l, r, b, t, *_ in d["wall"])
+        self.assertAlmostEqual(area, 8 * 5 + 8 * 3 / 2 - 1.2, delta=0.4)
+
+    def test_hip_roof_ends_the_wall_at_its_eave(self):
+        plan, d = drawn(dict(roof={**FLAT, "kind": "hip", "eave_y": py(4), "peak_y": py(5.5)}))
+        self.assertAlmostEqual(d["height"], 4, 1)
+        # The ridge stands behind the wall, so it is higher than it looks from 15 m away.
+        self.assertAlmostEqual(d["pitched"]["rise"], 2.4 + 3.1 * 20 / 15 - 4, 1)
+
+    def test_angled_bay_turns_its_side_windows_with_the_wall(self):
+        bay = dict(left=px(2), right=px(5), side=50 * 0.8, top=py(8), projection_m=0.8, spire_top=py(9.4), color="#774433", spire_color="#333333")
+        parts = [opening("m", "window", "window", 3.1, 3.9, 3, 4.5), opening("s", "window", "window", 4.35, 4.75, 3, 4.5)]
+        plan, d = drawn(dict(angled=[bay]), openings=parts)
+        self.assertEqual(len(plan["openings"]), 2)
+        self.assertEqual(len({round(w[7], 2) for w in d["wall"] if len(w) > 7}), 2)
+        turned = [b for b in d["boxes"] if len(b) > 8]
+        self.assertTrue(turned and all(b[8] > 0 for b in turned))
+        self.assertTrue(all(0 < b[2] < 1 for b in turned), [b[2] for b in turned])
+        self.assertGreater(max(y for _, p in d["sheets"] for _, y, _ in p), 9)
+
+    def test_side_steps_leave_the_landing_along_the_wall(self):
+        _, front = drawn(dict(steps=[TOLD]), openings=[DOOR], entrance_steps=STEPS)
+        plan, d = drawn(dict(steps=[{**TOLD, "leaves": "left"}]), openings=[DOOR], entrance_steps=STEPS)
+        self.assertEqual(plan["stepSides"], ["left"])
+        landing = min(x for x in plan["decks"][0][:2])
+        treads = [b for b in construct(plan, 8)["boxes"] if b[6] == "#c7bcaa"]
+        self.assertTrue(treads and all(8 / 2 - b[0] + 4 for b in treads))
+        self.assertLess(min(b[0] - b[3] / 2 for b in d["boxes"] if b[6] == "#c7bcaa"), (landing - 200) / 100 - 4)
+        self.assertNotEqual(front["path"], None)
+        self.assertLess(d["boxes"][d["path"]][0], front["boxes"][front["path"]][0])
+
+    def test_lattice_fills_under_the_landing(self):
+        plan, d = drawn(dict(steps=[{**TOLD, "under": "lattice", "under_color": "#fafafa"}]), openings=[DOOR], entrance_steps=STEPS)
+        self.assertEqual(plan["skirt"]["style"], "lattice")
+        slats = [r for r in d["rods"] if r[3] == "#fafafa"]
+        self.assertGreater(len(slats), 20)
+        self.assertTrue(all(-0.01 <= p[1] <= 1.01 for r in slats for p in r[:2]))
+
+    def test_turning_stair_has_a_level_square_landing(self):
+        for turn, foot in (([500, 500, 100], [500, 860, 300]), ([-100, 500, 100], [-100, 860, 300])):
+            rows = landing_flight([18, 90, [[200, 500, 100], turn, foot]])
+            heights = [r[0][1] for r in rows]
+            self.assertEqual(heights, sorted(heights, reverse=True))
+            self.assertAlmostEqual(heights[-1], 0)
+            flat = [i for i in range(1, len(rows)) if math.isclose(heights[i], heights[i - 1])]
+            self.assertEqual(len(flat), 2)
+            for a, b in rows:
+                self.assertAlmostEqual(math.dist(a, b), 0.9 if abs(a[0] - b[0]) < 1e-6 or abs(a[2] - b[2]) < 1e-6 else 0.9 * 2**0.5, 5)
+
+    def test_turning_stair_replaces_the_curved_one(self):
+        stair = dict(level=py(3), head_x=px(5), foot_x=px(7), shape="turning", foot_direction="toward_street")
+        plan, _ = drawn({}, balconies=[platform(2, 5, 3, 1.2)], upper_stairs=[stair])
+        self.assertIn("landingFlight", plan)
+        self.assertEqual(plan["access"], "right")
+
+    def test_fence_is_moved_from_the_photo_to_the_sidewalk(self):
+        fence = dict(kind="iron_fence", left=px(1), right=px(7), height_m=1.1, from_wall_m=5, color="#222222")
+        plan, d = drawn(dict(yard=[fence]))
+        (part,) = plan["yard"]
+        # Seen from 15 m, something 5 m ahead looks half as large again.
+        self.assertAlmostEqual(part["right"] - part["left"], 400, delta=3)
+        self.assertEqual(d["yard"][0][0], "iron_fence")
+
+    def test_tower_is_not_drawn_twice(self):
+        bay = dict(left=px(2), right=px(5), side=40, top=py(8), projection_m=0.8, spire_top=py(9.4), color="#774433", spire_color="#333333")
+        step = dict(left=px(2.2), right=px(4.8), top=py(9.4), shape="peak")
+        trim = {**EMPTY, "roofline": dict(raised=[step], piers=[], cap="#dddddd")}
+        plans, _ = hd.draw(HOUSE, reading(site={**BARE, "angled": [bay]}, trim=trim))
+        self.assertNotIn("roofline", plans["f1"])
+
+    def test_nothing_changes_for_a_plain_house(self):
+        plan, d = drawn({})
+        self.assertFalse({"roof", "gable", "yard", "chimneys", "skirt", "stepSides"} & plan.keys())
+        self.assertFalse({"sheets", "yard", "pitched"} & d.keys())
+        self.assertEqual(house_blocks.outside(plan, []), {})
+
+
+if __name__ == "__main__":
+    unittest.main()

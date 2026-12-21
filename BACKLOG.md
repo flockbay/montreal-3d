@@ -10,7 +10,10 @@ The goal is a walkable Montréal with as little repeat filming as possible. Vill
 - [x] [Set balconies and entrances into the building](LEARNINGS.md#recesses), with a matching opening in the viewer's solid shell.
 - [ ] Draw the stairs and side doors inside a passage. Handle recesses on side streets and at cut corners.
 - [ ] Keep the viewer's generic shop front off a drawn building. It collides with 8125–8127 Saint-Laurent, which stays out of the release for that reason.
-- [ ] Add the remaining blocks: pitched roofs on small houses, bay windows with angled sides, stairs that turn on a landing, lattice under porches, fences and yard walls, corner buildings, turrets.
+- [x] [Add pitched roofs, angled bays, turning stairs, lattice, fences and yard walls](LEARNINGS.md#roofs-and-yards).
+- [ ] Draw corner buildings: read the side street photos too, then add cut and rounded corners and a second façade.
+- [ ] Add dormers, arcades and enclosed vestibules.
+- [ ] Fix the bay on 2-storey gable houses whose top is read too low (s047, left out of the release).
 - [ ] Repeat the block survey outside Villeray before reconstructing another borough.
 - [ ] Read the blocks on De Chateaubriand. Its hand-checked drawings predate them.
 - [ ] `kit_test` reports "Drawings changed since the split for 7300" in seven tests, on main as well. Find which drawing changed before refreshing the signatures.
