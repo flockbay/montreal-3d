@@ -246,9 +246,13 @@ def construct(plan, width):
         if not door:
             glass = next(sashes, glass)
             n = {"pair": 2, "triple": 3, "wide": 3, "quad": 4}.get(kind, 1)
-            for j in range(n):
-                col = x + (j - (n - 1) / 2) * (w - 10) / n
-                span = (w - 10) / n - 5
+            widths = plan.get("panes", {}).get(kind, [1] * n)
+            start = a + 5
+            for j, weight in enumerate(widths):
+                unit = (w - 10) * weight / sum(widths)
+                col = start + unit / 2
+                start += unit
+                span = unit - 5
                 box(col, y, -4, span, h - 14, 2, glass)
                 if "sashColors" not in plan and not plan.get("transoms"):
                     box(col, b + h * 0.27, -2.7, span, h * 0.48 - 7, 1, "#626366")
@@ -262,7 +266,9 @@ def construct(plan, width):
                         0.5,
                         glass if plan.get("sashColors") and d > 550 else "#656363",
                     )
-                if kind not in ("picture", "pair"):
+                if kind not in ("picture", "pair") and kind not in plan.get(
+                    "panes", {}
+                ):
                     box(col, y, -1, span, 4, 4, plan.get("sashTrim", trim))
             if plan.get("transoms"):
                 box(x, b + 19, 0, w - 10, 28, 4, "#4b4644")
@@ -361,6 +367,31 @@ def construct(plan, width):
             rise = 48 * (1 - (x / 141) ** 2)
             box((l + r) / 2 + x, t - rise / 2, 0, 5, rise, 24, plan["brick"])
             box((l + r) / 2 + x, t - rise, -1, 6, 10, 29, plan["cap"])
+    for left, right, top, depth, drop, color in plan.get("eaves", []):
+        box(
+            (left + right) / 2,
+            top + drop / 2,
+            depth / 2,
+            right - left,
+            6,
+            math.hypot(drop, depth),
+            color,
+        )
+        boxes[-1].append(-math.atan2(drop, depth))
+        box(
+            (left + right) / 2,
+            top + drop + 5,
+            depth,
+            right - left,
+            8,
+            7,
+            plan.get("fascia", trim),
+        )
+    if "fence" in plan:
+        depth, height, left, right, color = plan["fence"]
+        for start, end in [(l, left), (right, r)]:
+            if end > start:
+                rail((start, g, depth), (end, g, depth), height, color)
     for o in plan["openings"]:
         opening(*o)
     for x, y, w, h, z, d, color in plan.get("details", []):
@@ -435,7 +466,10 @@ def construct(plan, width):
         if plan.get("band") and style == "access":
             for j in range(a + 3, b, 9):
                 box(j, y + thick / 2, z, 1.6, thick, 2, "#625746")
+        lateral = low and plan.get("entrySide") == "right"
         for x in [a + 4, b - 4]:
+            if lateral and x == b - 4:
+                continue
             if low and plan.get("railFree"):
                 continue
             if access == "left" and x == a + 4:
@@ -487,6 +521,18 @@ def construct(plan, width):
                 rod((b, y + thick, 8), (b, g, 8), 7, trim)
             continue
         x, w, n = plan["entry"]
+        going = plan.get("going", 32)
+        if going <= 0:
+            raise ValueError("Invalid tread depth")
+        if lateral:
+            if not 0 <= x - w / 2 < x + w / 2 <= z or g <= y or n < 1:
+                raise ValueError("Invalid side approach")
+            rail((a + 4, y, z), (b - 4, y, z), height)
+            for i in range(1, n):
+                rise = (g - y) * (1 - i / n)
+                treads.append(len(boxes))
+                box(b + going * (i - 0.5), g - rise / 2, x, going, rise, w, color)
+            continue
         if not a <= x - w / 2 < x + w / 2 <= b or g <= y or n < 1:
             raise ValueError("Invalid approach")
         for start, end in [(a + 4, x - w / 2), (x + w / 2, b - 4)]:
@@ -521,42 +567,42 @@ def construct(plan, width):
             boxes[-1].append(-math.atan2(g - head, run))
             for side in [x - w / 2, x + w / 2]:
                 if plan.get("open"):
-                    rod((side, y + 6, z), (side, g, z + 32 * (n - 1)), 8, iron)
+                    rod((side, y + 6, z), (side, g, z + going * (n - 1)), 8, iron)
                 rail((side, head, z), (side, g, 478), height, plan["handrail"])
             continue
         for i in range(1, n):
             drop = (g - y) * i / n
             treads.append(len(boxes))
             if plan.get("open"):
-                box(x, y + drop + 3, z + 32 * (i - 0.5), w, 6, 32, "#645749")
+                box(x, y + drop + 3, z + going * (i - 0.5), w, 6, going, "#645749")
             else:
                 box(
                     x,
                     (y + drop + g) / 2,
-                    z + 32 * (i - 0.5),
+                    z + going * (i - 0.5),
                     w,
                     g - y - drop,
-                    32,
+                    going,
                     color,
                 )
-            box(x, y + drop + 2, z + 32 * i, w + 4, 4, 6, "#c7bcaa")
-        if n > 1:
+            box(x, y + drop + 2, z + going * i, w + 4, 4, 6, "#c7bcaa")
+        if n > 1 and not plan.get("unrailedSteps"):
             for side in [x - w / 2, x + w / 2]:
                 if plan.get("open"):
-                    rod((side, y + 6, z), (side, g, z + 32 * (n - 1)), 8, iron)
+                    rod((side, y + 6, z), (side, g, z + going * (n - 1)), 8, iron)
                 rail(
                     (side, y, z),
-                    (side, g - (g - y) / n, z + 32 * (n - 1)),
+                    (side, g - (g - y) / n, z + going * (n - 1)),
                     height,
                     plan.get("handrail", trim),
                 )
         box(
             x,
             g + 1,
-            (z + 32 * (n - 1) + 480) / 2,
+            (z + going * (n - 1) + 480) / 2,
             w + 20,
             3,
-            480 - z - 32 * (n - 1),
+            480 - z - going * (n - 1),
             "#b3ac9c",
         )
     return {

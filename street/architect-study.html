@@ -282,7 +282,7 @@
       </div>
     </section>
     <details id="features" hidden open>
-      <summary>Visual review · Four camera angles</summary>
+      <summary>Visual review</summary>
       <p>
         Close means the visible shape and position agree. Partial means a
         discrepancy remains. Miss means the part is missing or wrong. Hidden
@@ -470,6 +470,8 @@
         $("#edges").hidden = !!house.review;
         $("#features").hidden = !house.review;
         if (house.review) {
+          $("#features summary").textContent =
+            `Visual review · ${house.views.length} camera angles`;
           document.title = "Montréal 3D · Visual review";
           all("#tabs button")[1].textContent = "First pass";
           all("#tabs button")[2].textContent = "Revised";

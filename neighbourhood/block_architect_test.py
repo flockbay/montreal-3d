@@ -125,3 +125,52 @@ class AccessTest(unittest.TestCase):
             if not 0.1 < a[1] - (860 - y) / 100 < 0.97:
                 continue
             self.assertFalse(min(a[0], b[0]) < (x - 200) / 100 < max(a[0], b[0]))
+
+
+class PorchTest(unittest.TestCase):
+    def test_side_steps_leave_the_front_rail_intact(self):
+        p = arch.plans()["7415"]
+        p.update(entrySide="right", entry=[65, 110, 3])
+        m = arch.construct(p, 7.2)
+        t1, t2 = [m["boxes"][i] for i in m["treads"]]
+        self.assertAlmostEqual(t1[0] - t2[0], 0.32)
+        self.assertAlmostEqual(t1[2], 0.65)
+        self.assertAlmostEqual(t1[5], 1.1)
+        rails = [(a, b) for a, b, *_ in m["rods"] if a[2] == b[2] == 1.34]
+        self.assertTrue(any(b[0] - a[0] > 2.9 for a, b in rails))
+        self.assertFalse(
+            any(
+                a[0] == b[0] == 6.68 and a[2] != b[2] and a[1] < 2
+                for a, b, *_ in m["rods"]
+            )
+        )
+
+    def test_broad_centre_light(self):
+        p = arch.plans()["7407"]
+        p.update(panes={"triple": [1, 2, 1]}, glass="#335577")
+        m = arch.construct(p, 7.2)
+        glass = [b[3] for b in m["boxes"] if b[6] == p["glass"]][:3]
+        self.assertAlmostEqual(glass[0], glass[2])
+        self.assertGreater(glass[1], glass[0] * 1.9)
+
+    def test_fence_gap_and_sloping_canopy(self):
+        p = arch.plans()["7400"]
+        p.update(
+            fence=[360, 80, 320, 480, "#335577"],
+            eaves=[[230, 900, -108, 100, 40, "#222222"]],
+        )
+        m = arch.construct(p, 7.2)
+        spans = [
+            (a[0], b[0]) for a, b, _, c in m["rods"] if c == "#335577" and a[0] != b[0]
+        ]
+        self.assertEqual(set(spans), {(-0.05, 1.2), (2.8, 7.25)})
+        self.assertTrue(any(len(b) == 8 and b[-1] < -0.35 for b in m["boxes"]))
+
+    def test_stair_run_and_path_share_a_foot(self):
+        p = arch.plans()["7465"]
+        p["going"] = 26
+        m = arch.construct(p, 7.2)
+        t = m["boxes"][m["treads"][-1]]
+        path = m["boxes"][-1]
+        self.assertAlmostEqual(t[2] + t[5] / 2, 1.35 + 8 * 0.26)
+        self.assertAlmostEqual(t[2] + t[5] / 2, path[2] - path[5] / 2)

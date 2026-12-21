@@ -390,4 +390,6 @@ test("visual comparison includes feature grades apart from the edge diagnostic",
   );
   assert.ok(page.includes('id="features"'));
   assert.ok(page.includes("house.review"));
+  assert.ok(page.includes("house.views.length"));
+  assert.ok(!page.includes("Four camera angles"));
 });
