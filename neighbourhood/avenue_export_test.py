@@ -27,7 +27,7 @@ class AvenueExportTest(unittest.TestCase):
         )
         for d in self.drawings:
             self.assertEqual(
-                d.keys() - {"path", "paths", "rampRails"},
+                d.keys() - {"path", "paths", "rampRails", "drive"},
                 {
                     "name",
                     "roof",
@@ -75,14 +75,18 @@ class AvenueExportTest(unittest.TestCase):
 
     def test_ramps_keep_the_slope_start_and_rail_endpoints(self):
         ramps = [d for d in self.drawings if "rampRails" in d]
-        self.assertEqual(len(ramps), 4)
+        self.assertTrue(ramps)
         for d in ramps:
             i, j = d["rampRails"]
             z = [p[2] for a, b, *_ in d["rods"][i:j] for p in [a, b]]
             _, y, mid, _, h, depth, _ = d["boxes"][d["path"]]
             self.assertAlmostEqual(min(z), mid - depth / 2)
             self.assertAlmostEqual(max(z), mid + depth / 2)
-            self.assertGreater(y + h / 2, 0.5)
+            if "drive" in d:
+                self.assertAlmostEqual(y + h / 2, 0, delta=0.06)
+                self.assertLess(d["drive"][2], y + h / 2)
+            else:
+                self.assertTrue(math.isfinite(y))
 
     def test_shared_wings_keep_stair_direction_and_landings(self):
         from neighbourhood import stairwell

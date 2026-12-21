@@ -15,7 +15,7 @@ from neighbourhood import (
     kit_review,
     stairwell,
 )
-from neighbourhood import avenue_audit
+from neighbourhood import avenue_audit, avenue_grade
 from neighbourhood import block_architect as arch
 from neighbourhood import block_architect_report as report
 from neighbourhood import block_avenue as avenue
@@ -264,12 +264,14 @@ def thresholds(plan):
     left, _, right, grade = plan["wall"]
     blocks = []
     supported = []
-    for _, a, _, b, y in kit_batch.doors(plan):
-        x = (a + b) / 2
+    for door, (_, a, _, b, y) in zip(
+        avenue_grade.access(plan), kit_batch.doors(plan), strict=True
+    ):
+        if door["role"] != "street" or door["deck"]:
+            continue
+        x = door["x"]
         rise = grade - y
-        if not 10 < rise <= 135 or any(
-            l <= x <= r and abs(top - y) < 20 for l, r, top, *_ in plan.get("decks", [])
-        ):
+        if not 10 < rise <= 135:
             continue
         # Keep a drawn run if visible nosings already locate the steps.
         drawn = sorted(
@@ -350,6 +352,7 @@ def export():
         )
         for piece in pieces:
             avenue_audit.finishes(piece)
+            avenue_grade.fit(piece, plan)
         width = sum(span(f) for f in matches)
         l, t, r, g = plan["wall"]
         if k in connected:

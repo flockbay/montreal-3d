@@ -17,6 +17,7 @@ export type Drawing = {
   upper?: Point[][];
   remaining?: Point[][][];
   paving?: Point[];
+  drive?: XYZ;
   plaque?: [number, number, number, number];
   brick: string;
   iron: string;
@@ -200,6 +201,119 @@ function approach(
   };
 }
 
+type Cut = { axis: T.Vector4; span: T.Vector4 };
+
+// The yard and the underlying terrain both cover a driveway below grade.
+// Use its own two sidewalk contacts so the cut stops at an oblique curb.
+export function cutDriveways(
+  material: T.Material,
+  cuts: Cut[],
+  enabled: T.IUniform<boolean>,
+) {
+  if (!cuts.length) return;
+  const compile = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + "/driveways/" + cuts.length;
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer);
+    shader.uniforms.showDrives = enabled;
+    shader.uniforms.driveAxis = { value: cuts.map((c) => c.axis) };
+    shader.uniforms.driveSpan = { value: cuts.map((c) => c.span) };
+    shader.fragmentShader =
+      `
+      uniform bool showDrives;
+      uniform vec4 driveAxis[${cuts.length}], driveSpan[${cuts.length}];
+    ` +
+      shader.fragmentShader.replace(
+        "void main() {",
+        `void main() {
+      if (showDrives) {
+        for (int i=0; i<${cuts.length}; ++i) {
+          vec4 axis=driveAxis[i], bounds=driveSpan[i];
+          vec2 p=groundPoint-axis.xy;
+          float u=dot(p,axis.zw);
+          float v=dot(p,vec2(-axis.w,axis.z));
+          if (abs(u)<bounds.x && v>bounds.y &&
+              v<mix(bounds.z,bounds.w,.5+.5*u/bounds.x)) discard;
+        }
+      }`,
+      );
+  };
+}
+
+function driveway(
+  drive: XYZ,
+  frame: T.Matrix4,
+  streets: Streets,
+  height: Height,
+  cuts: Cut[],
+  walks: Array<(x: number, z: number) => boolean>,
+  vertices: number[],
+  colors: number[],
+) {
+  const [x, width, floor] = drive;
+  const half = width / 2;
+  const edges = [x - half, x + half].map((u) =>
+    firstContact(streets.walk, frame, u),
+  );
+  if (
+    edges.some(
+      (v, i) =>
+        v < 0.6 ||
+        v > 14 ||
+        v >= firstContact(streets.road, frame, i ? x + half : x - half),
+    )
+  )
+    return;
+  const pt = (u: number, v: number, h = 0) =>
+    new T.Vector3(x + u, h, v).applyMatrix4(frame);
+  const origin = pt(0, 0);
+  const [ux, , uz] = frame.elements;
+  cuts.push({
+    axis: new T.Vector4(origin.x, origin.z, ux, uz),
+    span: new T.Vector4(half + 0.026, -0.09, ...edges),
+  });
+  walks.push((a, b) => {
+    const u = (a - origin.x) * ux + (b - origin.z) * uz;
+    const v = (b - origin.z) * ux - (a - origin.x) * uz;
+    return Math.abs(u) < half + 0.24 && v >= 0 && v <= Math.max(...edges);
+  });
+  function quad(
+    a: T.Vector3,
+    b: T.Vector3,
+    c: T.Vector3,
+    d: T.Vector3,
+    tint: string,
+  ) {
+    const color = new T.Color(tint);
+    for (const p of [a, b, c, a, c, d]) {
+      vertices.push(p.x, p.y, p.z);
+      colors.push(color.r, color.g, color.b);
+    }
+  }
+  const far = (u: number, z: number, h = 0) => {
+    const p = pt(u, z);
+    p.y = height(p.x, p.z) + 0.008 + h;
+    return p;
+  };
+  const start = -0.115;
+  const ends = [-half, half].map((u, i) => {
+    const v = edges[i],
+      outer = u + Math.sign(u) * 0.095;
+    const low = pt(u, start, floor + 0.006),
+      high = far(u, v);
+    const a = far(u, start, 0.055),
+      b = far(u, v, 0.015);
+    const c = far(outer, v, 0.015),
+      d = far(outer, start, 0.055);
+    quad(low, high, b, a, "#91877a");
+    quad(a, b, c, d, "#c2b7a3");
+    quad(d, c, far(outer, v, -0.21), far(outer, start, -0.21), "#807870");
+    return { low, high };
+  });
+  quad(ends[0].low, ends[0].high, ends[1].high, ends[1].low, "#726f69");
+}
+
 export function facadeMeshes(
   drawings: Drawing[],
   height: Height,
@@ -213,6 +327,7 @@ export function facadeMeshes(
     if (!tiles.has(key)) tiles.set(key, []);
     tiles.get(key)!.push(d);
   }
+  const cuts: Cut[] = [];
   const solid = new T.MeshLambertMaterial();
   const walks: Array<(x: number, z: number) => boolean> = [];
   const paths = new T.MeshLambertMaterial({ vertexColors: true });
@@ -226,11 +341,24 @@ export function facadeMeshes(
     const objects: [T.Matrix4, string][] = [];
     const walls: [T.Matrix4, string][] = [];
     const steps: number[] = [];
+    const drives: number[] = [],
+      driveColors: number[] = [];
     const pathVertices: number[] = [],
       pathColors: number[] = [];
     for (const d of rows) {
       const ground = height((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2);
       const frame = frontageFrame(d, ground);
+      if (d.drive)
+        driveway(
+          d.drive,
+          frame,
+          streets,
+          height,
+          cuts,
+          walks,
+          drives,
+          driveColors,
+        );
       function box(
         x: number,
         y: number,
@@ -358,6 +486,18 @@ export function facadeMeshes(
       mesh.name = "approaches";
       group.add(mesh);
     }
+    if (drives.length) {
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(drives, 3));
+      g.setAttribute("color", new T.Float32BufferAttribute(driveColors, 3));
+      g.computeVertexNormals();
+      const mesh = new T.Mesh(
+        g,
+        new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+      );
+      mesh.name = "driveways";
+      group.add(mesh);
+    }
     if (steps.length) {
       const g = new T.BufferGeometry();
       g.setAttribute("position", new T.Float32BufferAttribute(steps, 3));
@@ -366,6 +506,7 @@ export function facadeMeshes(
     }
   }
   return Object.assign(group, {
+    cuts,
     canPlant: (x: number, z: number) => !walks.some((inside) => inside(x, z)),
   });
 }

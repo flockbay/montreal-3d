@@ -47,7 +47,12 @@ import {
   type Point,
   type Roof,
 } from "./geo";
-import { bindDrawings, facadeMeshes, type Drawing } from "./facades";
+import {
+  bindDrawings,
+  cutDriveways,
+  facadeMeshes,
+  type Drawing,
+} from "./facades";
 import {
   terrain,
   buildings,
@@ -193,6 +198,9 @@ export async function start(
     fitted.length ? brickFacing() : undefined,
     data,
   );
+  const showDrives = { value: municipalOn };
+  for (const material of [surface.material, paths.courts.material])
+    cutDriveways(material, architecture.cuts, showDrives);
   const trees = gardens(
     data,
     forest,
@@ -434,6 +442,7 @@ export async function start(
       render.shadowMap.needsUpdate = true;
     }
     architecture.visible = municipalOn && r < 500;
+    showDrives.value = architecture.visible;
     if (trees.frontage)
       trees.frontage.visible = architecture.visible && !paths.snow.value;
     paths.courts.visible = paths.sidewalk.visible = r < 165;

@@ -342,3 +342,45 @@ test("district planting yields to the separate paved routes of a surveyed fronta
     assert.equal(scene.canPlant(pt.x, pt.z), false);
   }
 });
+
+test("a recessed garage descends from both sidewalk corners without lowering the entrance", () => {
+  const row = { ...entry, drive: [-1.9, 1.5, -0.85] };
+  const scene = facadeMeshes([row], slope, undefined, {
+    walk: [walk],
+    road: [],
+  });
+  const surface = scene.getObjectByName("driveways");
+  assert.ok(surface);
+  const points = surface.geometry.attributes.position;
+  const vertices = Array.from({ length: points.count }, (_, i) =>
+    new Vector3().fromBufferAttribute(points, i),
+  );
+  for (const x of [-2.65, -1.15]) {
+    const z = 4.5 + x / 2;
+    assert.ok(
+      vertices.some(
+        (p) =>
+          Math.abs(p.x - x) < 0.001 &&
+          Math.abs(p.z - z) < 0.002 &&
+          Math.abs(p.y - slope(x, z)) < 0.02,
+      ),
+    );
+    assert.ok(
+      vertices.some(
+        (p) =>
+          Math.abs(p.x - x) < 0.001 && p.z < 0.3 && Math.abs(p.y + 0.85) < 0.02,
+      ),
+    );
+  }
+  assert.equal(scene.canPlant(-1.9, 2), false);
+  assert.equal(scene.cuts.length, 1);
+  const base = facadeMeshes([entry], slope, undefined, {
+    walk: [walk],
+    road: [],
+  });
+  assert.equal(base.cuts.length, 0);
+  assert.deepEqual(
+    scene.getObjectByName("approaches").geometry.attributes.position.array,
+    base.getObjectByName("approaches").geometry.attributes.position.array,
+  );
+});

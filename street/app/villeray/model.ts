@@ -934,7 +934,7 @@ export function details(
       const [cx, cz] = atStreet(f.a, f.b, 0);
       const drawing = drawings?.get(f);
       if (drawing) {
-        for (const [u, width] of drawing.paving ?? [])
+        for (const [u, width] of drawing.drive ? [] : (drawing.paving ?? []))
           approaches.push({ x: cx, z: cz, u, width, start: 0 });
         continue;
       }
