@@ -64,6 +64,24 @@ class BlindArchitectTest(unittest.TestCase):
             self.assertAlmostEqual(p["y"], y - height / 2, delta=0.3)
             self.assertAlmostEqual(p["w"], width, delta=0.25)
 
+    def test_third_storey_and_balcony_without_exterior_stair(self):
+        with tempfile.TemporaryDirectory() as directory:
+            pairs = [(x, y, 1, 1.5) for x in (-3, 2) for y in (3, 6, 9)]
+            row = self.elevation(directory, pairs + [(-0.5, 6, 1, 2.2)])
+            for view in row["views"]:
+                image = cv.imread(view["tall"])
+                for y in (476 - 113, 476 - 143):
+                    cv.line(image, (192, y), (288, y), (25, 25, 25), 3)
+                self.assertTrue(cv.imwrite(view["tall"], image))
+            plan = architect.infer(row)["plan"]
+        self.assertEqual(len(plan["openings"]), 7)
+        self.assertEqual(len(plan["decks"]), 1)
+        self.assertNotIn("entry", plan)
+        self.assertNotIn("flight", plan)
+        panels = block_architect.construct(plan, 8)["panels"]
+        self.assertEqual([p["kind"] for p in panels].count("door"), 1)
+        self.assertAlmostEqual(panels[3]["y"], 4.9, delta=0.25)
+
     def test_blank_wall_is_uncertain(self):
         with tempfile.TemporaryDirectory() as directory:
             result = architect.infer(self.elevation(directory, []))

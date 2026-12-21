@@ -10,7 +10,7 @@ P = 30
 
 
 def photographs(row):
-    w, h = round(row["width"] * P), round(row["height"] * P)
+    w, h = round(row["width"] * P), round((row["height"] + 3.6) * P)
     views = row["views"]
     photos, weights = [], []
     for view in views:
@@ -34,24 +34,38 @@ def photographs(row):
             )
         )
         weights.append(1 / (1 + (view["x"] / view["z"]) ** 2))
-    reference = np.argmax(weights)
 
-    def edges(image):
-        return cv.Sobel(cv.cvtColor(image, cv.COLOR_BGR2GRAY), cv.CV_32F, 1, 0)
-
-    target = edges(photos[reference])
+    # Find the least obscured frontal view by the agreement of its vertical
+    # edges with other cameras. A truck can fill the nearest projection.
+    edges = [
+        cv.Sobel(cv.cvtColor(photo, cv.COLOR_BGR2GRAY), cv.CV_32F, 1, 0)
+        for photo in photos
+    ]
+    matches = np.zeros((len(photos), len(photos)))
+    shifts = {}
+    for i, target in enumerate(edges):
+        for j in range(i):
+            match = cv.matchTemplate(
+                edges[j], target[36:-20, 16:-16], cv.TM_CCOEFF_NORMED
+            )
+            _, corr, _, (x, y) = cv.minMaxLoc(match)
+            matches[i, j] = matches[j, i] = corr
+            shifts[i, j] = (16 - x, 36 - y)
+            shifts[j, i] = (x - 16, y - 36)
+    details = np.array([np.mean(np.clip(np.abs(e[-200:-40]), 0, 90)) for e in edges])
+    reference = np.argmax(
+        np.power(weights, 1.35) * (0.21 + matches.sum(axis=0)) * (15 + details)
+    )
     for i, photo in enumerate(photos):
         if i == reference:
             continue
-        match = cv.matchTemplate(
-            edges(photo), target[12:-12, 16:-16], cv.TM_CCOEFF_NORMED
-        )
-        _, corr, _, (x, y) = cv.minMaxLoc(match)
-        weights[i] *= min(1, max(0.15, corr * 3))
+        corr = matches[reference, i]
+        weights[i] *= min(1, max(0.08, corr * 3))
         if corr > 0.07:
+            dx, dy = shifts[reference, i]
             photos[i] = cv.warpAffine(
                 photo,
-                np.float32([[1, 0, 16 - x], [0, 1, 12 - y]]),
+                np.float32([[1, 0, dx], [0, 1, dy]]),
                 (w, h),
                 borderMode=cv.BORDER_REPLICATE,
             )
@@ -70,25 +84,36 @@ def gradients(photos, weights):
     return tuple(np.average(v, axis=0, weights=weights) for v in [gx, gy])
 
 
-def heads(gx, gy):
+def heads(gx, gy, photo):
     h, w = gx.shape
     # Score horizontal lintels supported by persistent jambs immediately below.
     dx = maximum_filter1d(gx, 3, axis=1)
     persistence = cv.blur(dx, (1, 31), anchor=(0, 0))
     jambs = np.mean(persistence**2, axis=1)
     bands = gaussian_filter1d(np.mean(gy, axis=1), 1)
-    score = bands + 1.6 * jambs - 0.55 * np.roll(jambs, 36)
-    count = max(1, round((h / P - 0.75) / 3))
-    pitch = np.clip((h - 30) / count, 83, 100)
+    score = bands * 0.74 + 1.8 * jambs - 1.3 * np.roll(jambs, 32)
+    blue, _, red = cv.split(photo)
+    sky = (blue > 142) & (blue > red - 7)
+    count = max(1, round((h / P - 1.8) / 3))
+    pitch = 90
     result = []
     for i in range(count):
-        expected = round(h - 3 * P - i * pitch)
+        expected = round(h - 3.23 * P - i * 94)
         if result:
-            expected = round(0.4 * expected + 0.6 * (result[-1] - pitch))
-        rows = np.arange(max(3, expected - 21), min(h - 55, expected + 22))
+            expected = round(0.7 * expected + 0.3 * (result[-1] - pitch))
+        limit = result[-1] - 75 if result else h - 68
+        rows = np.arange(max(3, expected - 23), min(limit, expected + 24))
         if not len(rows):
             continue
-        pick = rows[np.argmax(score[rows] - 0.075 * ((rows - expected) / 21) ** 2)]
+        pick = rows[np.argmax(score[rows] - 0.095 * ((rows - expected) / 21) ** 2)]
+        if i >= (h / P - 3.6) / 3 - 0.75 and i:
+            pairs = openings(gx, gy, pick, 0.42)
+            if (
+                len(pairs) < 2
+                or jambs[pick] < 0.011
+                or np.mean(sky[expected - 10 : expected + 16]) > 0.42
+            ):
+                continue
         result.append(int(pick))
     return result[::-1]
 
@@ -114,9 +139,13 @@ def openings(gx, gy, head, threshold):
             sill = horizontal[head + 36 : head + 57, left:right].mean(axis=1).max()
             edge = np.sqrt(strength[left] * strength[right])
             points = (
-                edge + 0.45 * (lintel + sill) - 0.095 * abs(span - 37) / 32 - threshold
+                edge
+                + 0.58 * (lintel + sill)
+                - 0.085 * abs(span - 36) / 32
+                - threshold
+                - 0.028 * max(0, 26 - span)
             )
-            k = np.searchsorted(peaks, left - 8, side="right")
+            k = np.searchsorted(peaks, left - 10, side="right")
             total, seq = optimum[k]
             if total + points > best[0]:
                 best = total + points, seq + [(int(left), int(right), float(points))]
@@ -129,14 +158,42 @@ def color(pixels):
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
+def deck(gy, head):
+    """Find a continuous horizontal platform with a parallel handrail."""
+    y0 = head + 57
+    beams = maximum_filter1d(gy, 3, axis=0)
+    profiles = cv.blur(beams, (57, 1), borderType=cv.BORDER_CONSTANT)
+    rail = maximum_filter1d(profiles, 13, axis=0)
+    scores = (
+        profiles[y0 : head + 83]
+        + 0.46 * rail[y0 - 32 : head + 51]
+        - 0.009 * np.abs(np.arange(57, 83)[:, None] - 69)
+    )
+    i, j = np.unravel_index(np.argmax(scores), scores.shape)
+    if scores[i, j] < 0.31 or profiles[y0 + i, j] < 0.18 or rail[y0 + i - 32, j] < 0.12:
+        return None
+    y = int(y0 + i)
+    line = cv.blur(beams[y : y + 1], (17, 1))[0]
+    a, b = int(j), int(j)
+    gate = min(0.26, 0.44 * profiles[y, j])
+    while a > 0 and line[a] > gate:
+        a -= 1
+    while b < len(line) - 1 and line[b] > gate:
+        b += 1
+    if b - a < 50:
+        return None
+    return a, b, min(head + 72, max(head + 61, y + 2))
+
+
 def draw(photo, gx, gy, rows, threshold):
     h, w = gx.shape
+    roof = min(round(3.6 * P), rows[0] - 27) if rows else round(3.6 * P)
     plan = dict(
-        wall=[200, 860 - round(h * 100 / P), 200 + round(w * 100 / P), 860],
+        wall=[200, 860 - round((h - roof) * 100 / P), 200 + round(w * 100 / P), 860],
         trim="#dedad0",
         stone="#bcafa1",
         iron="#34312d",
-        brick=color(photo),
+        brick=color(photo[roof:]),
         plainLintel=True,
         posts=False,
         openings=[],
@@ -156,6 +213,7 @@ def draw(photo, gx, gy, rows, threshold):
         pairs = openings(gx, gy, head, threshold)
         if not pairs:
             continue
+        landing = None if ground else deck(gy, head)
         door_scores = []
         for a, b, _ in pairs:
             base = gx[head + 46 : head + 64]
@@ -164,13 +222,42 @@ def draw(photo, gx, gy, rows, threshold):
                 / 2
             )
             sill = gy[head + 39 : head + 54, a:b].mean(axis=1).max()
-            door_scores.append(jamb - 0.38 * sill - 0.15 * abs(b - a - 30) / 15)
+            door_scores.append(jamb - 0.32 * sill - 0.10 * abs(b - a - 30) / 15)
+        if landing:
+            l, r, level = landing
+            candidates = [
+                i
+                for i, (a, b, _) in enumerate(pairs)
+                if l - 4 <= (a + b) / 2 <= r + 4
+                and 20 <= b - a <= 46
+                and door_scores[i] > -0.065
+            ]
+            if candidates:
+                chosen = max(
+                    candidates,
+                    key=lambda i: (
+                        door_scores[i]
+                        - 0.006 * abs(sum(pairs[i][:2]) / 2 - (l + r) / 2)
+                    ),
+                )
+                a, b, _ = pairs[chosen]
+                l, r = max(0, min(l, a - 7)), min(w, max(r, b + 7))
+                plan["decks"].append([x(l), x(r), y(level), 1.36, "plain"])
+            else:
+                landing = None
         for i, (a, b, points) in enumerate(pairs):
-            door = ground and (i == np.argmax(door_scores) or door_scores[i] > 0.36)
+            door = ground and (
+                (i == np.argmax(door_scores) and door_scores[i] > 0.075)
+                or door_scores[i] > 0.44
+            )
+            if landing and i == chosen:
+                door = True
             bottom = min(head + (67 if door else 46), h - 4)
             if door:
                 kind = "glazed" if b - a < 44 else "side"
-                if "entry" not in plan:
+                if landing:
+                    bottom = level
+                elif "entry" not in plan:
                     center = (x(a) + x(b)) // 2
                     left, right = max(200, x(a) - 49), min(x(w), x(b) + 49)
                     span = min(110, 2 * min(center - left, right - center))
@@ -193,10 +280,10 @@ def draw(photo, gx, gy, rows, threshold):
 def infer(row):
     photos, weights = photographs(row)
     gx, gy = gradients(photos, weights)
-    rows = heads(gx, gy)
     photo = np.average(photos, weights=weights, axis=0)
-    plan, scores = draw(photo, gx, gy, rows, 0.38)
-    alternatives = [draw(photo, gx, gy, rows, t)[0] for t in (0.5, 0.28)]
+    rows = heads(gx, gy, photo)
+    plan, scores = draw(photo, gx, gy, rows, 0.475)
+    alternatives = [draw(photo, gx, gy, rows, t)[0] for t in (0.62, 0.36)]
     return dict(
         plan=plan,
         alternatives=alternatives,
