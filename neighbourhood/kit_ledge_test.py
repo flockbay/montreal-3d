@@ -89,3 +89,14 @@ class LedgeTest(unittest.TestCase):
         self.assertEqual(len(rows), 7)
         self.assertEqual([k for k, f in fits.items() if f], ["front-008"])
         self.assertEqual(sum(bool(r["plan"]) for r in base.values()), 3)
+
+    @unittest.skipUnless(os.getenv("REPLAY_CROPS"), "Local panoramas required")
+    def test_compare_one_visible_corner_without_refitting(self):
+        from neighbourhood import kit_ledge_check
+
+        cards = kit_ledge_check.cards()
+        self.assertEqual(len(cards), 1)
+        card = cards[0]
+        self.assertEqual(card["views"][0]["id"], "1683767242173653")
+        self.assertEqual(len(card["errors"]), 2)
+        self.assertLess(card["errors"][1][1], card["errors"][0][1])

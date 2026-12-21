@@ -118,14 +118,24 @@ def cards():
 
 
 def gallery():
-    dest = Path.home() / "Downloads/Montreal3D-Duplexes.html"
     examples = cards()
     for card in examples:
         print(card["name"], card["counts"], card["failed"])
+    write(
+        examples,
+        "Montreal3D-Duplexes",
+        "Initial draft",
+        "Duplex",
+        "The duplex pattern fit three of seven two-storey buildings. I marked only openings visible in a separate photograph after freezing the drawings. A match needs the same type and at least 40% intersection over union.",
+    )
+
+
+def write(examples, name, before, after, caption):
+    dest = Path.home() / "Downloads" / (name + ".html")
     dk.report.write_gallery(examples, dest)
     html = dest.read_text().replace('first + " → " + (grade ?? "pending")', "first")
-    html = html.replace('"First pass"', '"Initial draft"').replace(
-        '"Revised"', '"Duplex"'
+    html = html.replace('"First pass"', f'"{before}"').replace(
+        '"Revised"', f'"{after}"'
     )
     html = html.replace('v.name.split(" ")[0]', "v.name").replace(
         "Façade study", "Henri-Julien"
@@ -133,7 +143,7 @@ def gallery():
     html = html.replace("</style>", " #jump{max-width:min(54vw,365px)} </style>")
     html = re.sub(
         '(<details id="features".*?<p>).*?</p>',
-        r"\1The duplex pattern fit three of seven two-storey buildings. I marked only openings visible in a separate photograph after freezing the drawings. A match needs the same type and at least 40% intersection over union.</p>",
+        lambda m: m.group(1) + caption + "</p>",
         html,
         flags=re.DOTALL,
         count=1,
