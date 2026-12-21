@@ -59,3 +59,22 @@ The rest of this study block spans the 7300 and 7400 numbers. Each entry in [the
 The eleven reserved panoramas came from outside the existing camera inventory. One panorama can supply several crops, including opposite sides of the street. A reserved panorama cannot be a working input anywhere on the block. Some working images were familiar from earlier experiments. The test concerns unseen views of familiar buildings.
 
 Freeze geometry before opening any reserved photo. Record visible features on each test crop before comparing renders. Judge the relative match of the revisions on visible architecture (bay arrangement, entrances, stairs and balconies, then roof and trim). Mark a tie if there is no clear difference and exclude views where too little is visible. Report edge agreement separately on registered crops only. Registration may use the test photo to locate its camera after the drawings are locked. Never feed the resulting shifts into the drawings.
+
+### What the reserved photos showed
+
+I used 113 working crops from 46 panoramas. I saw two angles for 32 façades, four for one and five for nine. The 42 test crops came from 11 other panoramas. The median distance in angle to the closest working view was 11°. Eight test views were within 5°. A different camera can show much the same thing.
+
+I froze both drawings in commit `827195c`, described each reserved photo and then compared the two renders with it. [The address records](block_avenue_results.json) include the evidence for each decision. I preferred the revision on 27 buildings and the first drawing on three. Eight tied. Vehicles or trees hid too much on four. I made the drawings and judged them, so the reviewer knew which version was which. Leave the drawings frozen for future comparisons.
+
+The three losses point to two specific problems. At 7462 and 7490 the revisions lost visible glazing. At 7476 the stair reached too far right. The share of opening edges close to vertical contrast averaged 52.66% on first drawings and 52.33% on revisions across the 38 registered views. This check gives no evidence of closer window placement. Its exclusions depend on camera registration, while the visual review excludes views based on visibility.
+
+Run `python -m neighbourhood.block_avenue` with the private calibration cache and reserved panoramas in `runs/assemblies/architect/avenue/images`. It checks camera separation, geometry signatures and edge scores, then writes `~/Downloads/Montreal3D-Chateaubriand.html`. The local file embeds the two principal working views and the test crop per building. Keep it private.
+
+## Fitting a reusable roof
+
+Identify the outline in a front view and check the projection from an oblique view. Separate the recurring shape from the dimensions that vary. Test its bounds, slopes and invalid dimensions, then implement it once in [the geometry builder](block_architect.py). Set its dimensions in each drawing, render from both working cameras and inspect the outline against the photos. Freeze before testing. Use a fresh camera for a further independent test after any edits.
+
+- Each `gables` entry holds left and right edges, eave elevation in the drawing (y increases downward), rise, projection, trim thickness and trim colour. Lengths are in centimetres. The span and rise set the pitch. This part builds the triangular front and its trim. The hidden roof behind it remains unknown.
+- A `decks` entry with style `roof` sets the left and right edges and eave y in centimetres, then the projection in metres and the style. The drawing's `roofProfile` sets rise, inset on each side and front setback in centimetres, plus colour and the number of horizontal courses. The courses approximate a tapered canopy.
+
+At 7358–7362 the upper gables span 216 and 212 cm, each with a 74 cm rise. The same part over the porch spans 316 cm and rises 58 cm. At 7437–7439 the entrance gable spans 288 cm and rises 247 cm. These are drawing estimates from photographs. Keep dimensions inferred from a single view provisional.

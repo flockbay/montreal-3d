@@ -1,13 +1,18 @@
 import unittest
+
 from neighbourhood import block_architect as arch
 
 
 class RoofTest(unittest.TestCase):
     def test_hip_extents_and_courses(self):
         plan = arch.plans()["7407"]
-        plan["roofProfile"] = dict(
-            rise=64, inset=34, setback=32, courses=8, color="#324639"
-        )
+        plan["roofProfile"] = {
+            "rise": 64,
+            "inset": 34,
+            "setback": 32,
+            "courses": 8,
+            "color": "#324639",
+        }
         m = arch.construct(plan, 7.6)
         slabs = [b for b in m["boxes"] if b[6] == "#324639"]
         self.assertEqual(len(slabs), 8)
@@ -72,3 +77,50 @@ class GableTest(unittest.TestCase):
             for model in (r["first"], r["first"] | r["changes"]):
                 m = arch.construct(model, r["width"])
                 self.assertTrue(all(min(b[3:6]) > 0 for b in m["boxes"]))
+
+
+class CameraTest(unittest.TestCase):
+    def test_unregistered_views_are_excluded_from_measurement(self):
+        from neighbourhood import block_avenue as av
+
+        self.assertIsNone(av.edge_scores({"views": [{"registered": False}]}))
+
+    def test_reservation_excludes_all_prior_photos(self):
+        from neighbourhood import block_avenue as av
+
+        with self.assertRaises(ValueError):
+            av.check_split({"1": ["a", "b"]}, {"1": "c"}, prior={"a", "b", "c"})
+
+    def test_test_summary_has_all_verdicts(self):
+        from neighbourhood import block_avenue as av
+
+        results = av.results()
+        self.assertEqual(results.keys(), av.frozen().keys())
+        self.assertEqual(
+            av.totals(results), {"first": 3, "revised": 27, "tie": 8, "hidden": 4}
+        )
+        for row in results.values():
+            self.assertTrue(row["why"] and row["observation"])
+
+    def test_gallery_labels_test_views(self):
+        from neighbourhood import block_avenue as av
+
+        row = {
+            "name": "7358–7362 avenue De Chateaubriand",
+            "note": "Study",
+            "views": [{"registered": False, "label": "Test"}],
+            "score": None,
+        }
+        av.annotate(row, av.results()["7358"])
+        self.assertIn("unregistered", row["views"][0]["label"])
+        self.assertIn("Revised", row["note"])
+        self.assertEqual(len(row["grades"]), 2)
+
+    def test_final_review_has_no_pending_labels(self):
+        from neighbourhood import block_avenue as av
+
+        src = (av.Path(__file__).parents[1] / "street/architect-study.html").read_text()
+        page = av.review_page(src, av.totals(av.results()))
+        self.assertNotIn("pending", page)
+        self.assertIn("Approximate camera", page)
+        self.assertIn("27 buildings", page)

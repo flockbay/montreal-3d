@@ -1,0 +1,368 @@
+{
+  "7300": {
+    "observation": "A truck masks the entrance. Two upper windows show above it on the right.",
+    "choice": "hidden",
+    "why": "The extra right bay peeks above the truck. I cannot judge the entrance or garage.",
+    "edges": [
+      0.1521,
+      0.1541
+    ]
+  },
+  "7316": {
+    "observation": "Only the roof edge and two narrow upper windows clear the truck.",
+    "choice": "hidden",
+    "why": "The roof line is visible. The shop is completely blocked.",
+    "edges": null
+  },
+  "7330": {
+    "observation": "Two high windows sit to the right of a lower porch. A red sloping strip caps the wall.",
+    "choice": "revised",
+    "why": "The sloped red edge and additional low window help. The tall wall below the balcony is still too plain.",
+    "edges": [
+      0.9129,
+      0.7608
+    ]
+  },
+  "7331": {
+    "observation": "Two pale posts span two levels. The left stair turns out below its landing.",
+    "choice": "revised",
+    "why": "The dark upper rail and stepped lintels are closer. The lower stair needs a more pronounced turn.",
+    "edges": [
+      0.2072,
+      0.2072
+    ]
+  },
+  "7341": {
+    "observation": "An oval pane marks the lower entrance. White rails wrap around the two landings on the left.",
+    "choice": "revised",
+    "why": "The landing now reaches the left entrance. The two white stairs should curve towards one another.",
+    "edges": [
+      0.5871,
+      0.5871
+    ]
+  },
+  "7342": {
+    "observation": "A conifer covers the middle and right. The left window and a sliver of green roof remain visible.",
+    "choice": "hidden",
+    "why": "The tree hides the porch and the stair connections.",
+    "edges": null
+  },
+  "7347": {
+    "observation": "A glazed ground porch sits directly below the white balcony, alongside the winding stair.",
+    "choice": "revised",
+    "why": "The new horizontal rail across the glazing helps. The stair still misses the tight curve beside the neighbouring flight.",
+    "edges": [
+      0.7548,
+      0.7548
+    ]
+  },
+  "7352": {
+    "observation": "The curved head above the grey doors is visible beside a utility pole.",
+    "choice": "revised",
+    "why": "The arched head is much closer. The pole blocks most of the right window.",
+    "edges": [
+      0.2634,
+      0.2634
+    ]
+  },
+  "7353": {
+    "observation": "The two upper doors sit under a thin dark canopy. Three grille panels line the parapet.",
+    "choice": "tie",
+    "why": "The grille pattern helps but the new stair railing looks too thin. The dark canopy edge is missing in both.",
+    "edges": [
+      0.9078,
+      0.9078
+    ]
+  },
+  "7358": {
+    "observation": "Two upper peaks and a peaked entrance roof surround the small central window.",
+    "choice": "revised",
+    "why": "The three peaks distinguish this building. The roof should still read as metal.",
+    "edges": [
+      0.4194,
+      0.4194
+    ]
+  },
+  "7359": {
+    "observation": "Two upper leaves and dark paired doors below sit behind the tall right pier.",
+    "choice": "revised",
+    "why": "The pair of timber doors and shorter stair match better. The masonry pier needs more depth.",
+    "edges": [
+      0.2036,
+      0.2036
+    ]
+  },
+  "7364": {
+    "observation": "Light stone patches step diagonally across the brick. The lower level is hidden by a hedge.",
+    "choice": "revised",
+    "why": "The pattern of contrasting bricks helps. The stair projects too far in both drawings.",
+    "edges": [
+      0.6505,
+      0.6505
+    ]
+  },
+  "7365": {
+    "observation": "White upper rail, dark left stair and diamonds in the upper door. A second opening sits low on the left.",
+    "choice": "tie",
+    "why": "The near openings are similar in both. Neither captures the lower left opening and the upper door diamonds.",
+    "edges": [
+      0.5968,
+      0.5968
+    ]
+  },
+  "7375": {
+    "observation": "The central glass strip stops above a dark lobby. Pale masonry runs across the base.",
+    "choice": "revised",
+    "why": "The stairwell grid and base band help. The canopy over the lobby is too light.",
+    "edges": [
+      0.3737,
+      0.3737
+    ]
+  },
+  "7380": {
+    "observation": "A long pale screen hangs across the middle balcony. The garage is below it.",
+    "choice": "revised",
+    "why": "The pale balcony panel is closer. The camera alignment failed, so the depth is uncertain.",
+    "edges": null
+  },
+  "7391": {
+    "observation": "Dark central doors have bright inserts. The stair slopes down on the right.",
+    "choice": "tie",
+    "why": "The upper posts help. The revised lower leaf loses the bright detail in the glass.",
+    "edges": [
+      0.53,
+      0.53
+    ]
+  },
+  "7394": {
+    "observation": "A red leaf sits under the pale upper balcony. The stair arcs out on the left.",
+    "choice": "revised",
+    "why": "The curved flight and red entrance match better. The side glass around the lower door is missing.",
+    "edges": [
+      0.4309,
+      0.4309
+    ]
+  },
+  "7403": {
+    "observation": "The ribbed balcony screen and dark awning are visible between single windows.",
+    "choice": "revised",
+    "why": "The screen now follows the balcony lip. It needs a darker top edge.",
+    "edges": [
+      0.8602,
+      0.8602
+    ]
+  },
+  "7410": {
+    "observation": "A tall black roof slope spans the upper level. A long stair descends to the right.",
+    "choice": "revised",
+    "why": "The long straight flight reaches closer to the right corner. The supports still run too close to the doorway.",
+    "edges": [
+      0.4839,
+      0.4839
+    ]
+  },
+  "7416": {
+    "observation": "A stair with a solid outer band curves into a deep shadow between red wings.",
+    "choice": "tie",
+    "why": "The winding stair is closer. A flat patch of stone cannot explain the depth between the wings.",
+    "edges": [
+      0.3462,
+      0.3462
+    ]
+  },
+  "7419": {
+    "observation": "The high balcony is short. The long lower one feeds a straight stair on the right.",
+    "choice": "revised",
+    "why": "The straight run and shorter top slab help. The high centre of the parapet is too plain.",
+    "edges": [
+      0.571,
+      0.571
+    ]
+  },
+  "7426": {
+    "observation": "The central stone wall recedes behind the flanking bays. A curved stair starts above a straight flight.",
+    "choice": "revised",
+    "why": "The central stone bay is recognisable. Both models miss how far the stair turns back into the recess.",
+    "edges": [
+      0.4151,
+      0.4151
+    ]
+  },
+  "7431": {
+    "observation": "Three short white balconies sit above a basement window. The main entrance is far right.",
+    "choice": "tie",
+    "why": "Little separates the two drawings in this view. Both need a rough stone course near the ground.",
+    "edges": [
+      0.7755,
+      0.7755
+    ]
+  },
+  "7434": {
+    "observation": "A small upper rail and a broad stair curve are visible beside the projecting brick wall.",
+    "choice": "revised",
+    "why": "The upper balcony is visible in the test. It should tuck behind the brick wing.",
+    "edges": [
+      0.1201,
+      0.1242
+    ]
+  },
+  "7437": {
+    "observation": "A steep gable frames glass blocks. Two balconies sit to its right.",
+    "choice": "revised",
+    "why": "The gable and glass blocks identify the entrance. The green panel below the right balcony looks too solid.",
+    "edges": [
+      0.3177,
+      0.3177
+    ]
+  },
+  "7444": {
+    "observation": "Pale cladding surrounds five upper windows. A long shared balcony sits over the passage on the right.",
+    "choice": "revised",
+    "why": "The metal cladding now wraps the upper windows. The left entrance detail is uncertain behind the pole.",
+    "edges": [
+      0.3175,
+      0.3175
+    ]
+  },
+  "7447": {
+    "observation": "A small central pediment rises above the canopy. A white stair descends to the right.",
+    "choice": "revised",
+    "why": "The small pediment and pale doors help. The lower windows still have extra crossbars.",
+    "edges": [
+      0.4335,
+      0.4335
+    ]
+  },
+  "7453": {
+    "observation": "Two thin pairs of white posts frame the front doors. The steps face forward below and left above.",
+    "choice": "revised",
+    "why": "The thinner posts and pale leaves are closer. The right sidelight and the upper stair colour need work.",
+    "edges": [
+      0.8387,
+      0.8387
+    ]
+  },
+  "7458": {
+    "observation": "Four gridded windows flank a plain wall. A dark cap sits over the white door at right.",
+    "choice": "revised",
+    "why": "The grilles and narrow dark pane are clearer. The window grids still look heavy.",
+    "edges": [
+      0.2032,
+      0.2032
+    ]
+  },
+  "7459": {
+    "observation": "The evergreen hides the entrance, stair and most of the parapet.",
+    "choice": "hidden",
+    "why": "An evergreen blocks the central arch and balcony. The visible left window cannot decide this comparison.",
+    "edges": null
+  },
+  "7462": {
+    "observation": "The centre door has a reflective panel. Large windows have dark lower panels on either side.",
+    "choice": "first",
+    "why": "The centre door reflects the street. The revision turns it into a solid dark slab and masks part of the wide glass.",
+    "edges": [
+      0.9032,
+      0.9032
+    ]
+  },
+  "7470": {
+    "observation": "A timber rail runs across the entrance and down the left side.",
+    "choice": "revised",
+    "why": "The solid timber screen fits better. The path is hidden behind the shrubs.",
+    "edges": [
+      0.1452,
+      0.1452
+    ]
+  },
+  "7472": {
+    "observation": "A short white balcony, red brick, white trim and black stair down to the left.",
+    "choice": "tie",
+    "why": "The parapet is closer but the first stair has a clearer lower run. The parked car masks its foot.",
+    "edges": [
+      0.8253,
+      0.8253
+    ]
+  },
+  "7473": {
+    "observation": "The white stair changes direction sharply before meeting the garden fence.",
+    "choice": "tie",
+    "why": "Both catch the bend. Neither gives the turn the broad landing visible above the fence.",
+    "edges": [
+      0.7608,
+      0.7608
+    ]
+  },
+  "7476": {
+    "observation": "A solid pale panel sits behind black balcony rails. The stair starts at the right corner.",
+    "choice": "first",
+    "why": "The revised lower stair reaches too far to the right. The first silhouette is closer despite the missing screen bars.",
+    "edges": [
+      0.4645,
+      0.4645
+    ]
+  },
+  "7477": {
+    "observation": "White balconies sit left of a pale window grid above a brown entrance.",
+    "choice": "revised",
+    "why": "The grid and brown lower leaf look closer. The balcony doors should have lighter frames.",
+    "edges": [
+      0.6169,
+      0.621
+    ]
+  },
+  "7480": {
+    "observation": "The left balconies are visible. The adjacent wall blocks the narrow entrance.",
+    "choice": "tie",
+    "why": "Only the left portion is clear. The entrance is behind the adjoining façade in this view.",
+    "edges": [
+      0.4055,
+      0.4055
+    ]
+  },
+  "7485": {
+    "observation": "The left balconies have alternating opaque and open rails. Dark panels frame the stairwell.",
+    "choice": "revised",
+    "why": "The opaque screens help but the revision fills too much of the upper railing.",
+    "edges": [
+      0.5309,
+      0.5376
+    ]
+  },
+  "7486": {
+    "observation": "A rectangular light parapet spans the façade. The second lower door has its own canopy.",
+    "choice": "revised",
+    "why": "The bands of alternating brick and narrow door glass are closer. The parapet needs a cooler tone.",
+    "edges": [
+      0.7811,
+      0.7811
+    ]
+  },
+  "7489": {
+    "observation": "The three balconies sit right of the glass strip. The garage lies below the lowest balcony.",
+    "choice": "revised",
+    "why": "The stairwell grid and the screens help. The tall opening above the garage is still too dark.",
+    "edges": [
+      0.4852,
+      0.4933
+    ]
+  },
+  "7490": {
+    "observation": "Three middle doors, a glazed central entrance and a high flat projecting canopy.",
+    "choice": "first",
+    "why": "The revised entrance has one small insert where the test shows two tall panes. The first door preserves the split.",
+    "edges": [
+      0.7915,
+      0.7915
+    ]
+  },
+  "7497": {
+    "observation": "Two pairs of upper doors share dark projecting slabs over a single entrance.",
+    "choice": "revised",
+    "why": "The second stair and the bright door inserts are closer. The canopy still lacks the thin supports at its edges.",
+    "edges": [
+      0.629,
+      0.629
+    ]
+  }
+}
