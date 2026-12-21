@@ -1,0 +1,95 @@
+import gzip
+import json
+import math
+import unittest
+from pathlib import Path
+
+import shapely as sh
+
+from neighbourhood import avenue_access as access
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class EntranceTest(unittest.TestCase):
+    def test_street_rails_leave_stair_and_entrance_routes_open(self):
+        rows = json.loads((ROOT / "runs/chateau/avenue.json").read_bytes())
+        district = json.loads(
+            gzip.decompress((ROOT / "street/public/district/district.bin").read_bytes())
+        )
+        baseline = {row["name"] for row in rows if list(access.fence_runs(row))}
+        self.assertEqual(len(baseline), 15)
+
+        def blocked():
+            paths = sh.union_all(list(access.corridors(rows)))
+            return {
+                row["name"][:4]
+                for row in rows
+                for _, _, a, b, *_ in access.fence_runs(row)
+                if sh.LineString(
+                    [access.point(row, a), access.point(row, b)]
+                ).intersects(paths)
+            }
+
+        before = blocked()
+        self.assertGreaterEqual(len(before), 12)
+        self.assertIn("7341", before)
+        access.clear_entrances(rows, district)
+        self.assertFalse(blocked())
+        self.assertEqual(sum(bool(list(access.fence_runs(row))) for row in rows), 13)
+
+    def test_fence_cannot_block_a_neighbouring_flight(self):
+        white = "#eee"
+        rods = [
+            [[-2, 0.1, 3], [2, 0.1, 3], 0.02, white],
+            [[-2, 0.7, 3], [2, 0.7, 3], 0.036, white],
+            [[-2, 0, 3], [-2, 0.7, 3], 0.036, white],
+            [[2, 0, 3], [2, 0.7, 3], 0.036, white],
+        ]
+        fence = {"a": [2, 0], "b": [-2, 0], "rods": rods, "flight": []}
+        stairs = {
+            "a": [6, 0],
+            "b": [2, 0],
+            "rods": [],
+            "flight": [
+                [[-2.5, 0.3, 2], [-1.5, 0.3, 2]],
+                [[-2.5, 0, 2.5], [-1.5, 0, 2.5]],
+            ],
+        }
+        heights = [0] * (513 * 449)
+        for i in range(len(heights)):
+            if i % 513 > 256:
+                heights[i] = 32
+        access.clear_entrances(
+            [stairs, fence], {"heights": heights, "walk": [], "road": []}
+        )
+        self.assertLess(max(b[0] for a, b, *_ in fence["rods"]), 1.5)
+        self.assertGreater(max(b[1] for a, b, *_ in fence["rods"]), 0.7)
+
+    def test_flight_fit_keeps_landing_and_stair_width(self):
+        district = json.loads(
+            gzip.decompress((ROOT / "street/public/district/district.bin").read_bytes())
+        )
+        rows = json.loads((ROOT / "runs/chateau/avenue.json").read_bytes())
+        initial = {r["name"][:4]: r["flight"] for r in rows if r["flight"]}
+        result = access.clear_entrances(rows, district)
+        shifted = {
+            r["name"][:4]: r
+            for r in rows
+            if r["flight"] and r["flight"] != initial[r["name"][:4]]
+        }
+        self.assertEqual(set(shifted), {"7410", "7352"})
+        self.assertEqual(len(result), 7)
+        for number, row in shifted.items():
+            original = initial[number]
+            self.assertEqual(row["flight"][0], original[0])
+            self.assertEqual(len(original), len(row["flight"]))
+            for (a, b), (p, q) in zip(original, row["flight"]):
+                self.assertAlmostEqual(math.dist(a, b), math.dist(p, q))
+                self.assertEqual(a[:2], p[:2])
+            self.assertLess(row["flight"][-1][0][2], original[-1][0][2])
+            walks = sh.STRtree([sh.Polygon(r[0], r[1:]) for r in district["walk"]])
+            for pair in row["flight"]:
+                for p in pair:
+                    x = sh.Point(access.point(row, p))
+                    self.assertEqual(len(walks.query(x, predicate="intersects")), 0)
