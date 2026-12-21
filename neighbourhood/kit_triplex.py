@@ -212,6 +212,35 @@ def entrance(center, head, v, h):
     ]
 
 
+def frontal(views, center):
+    """At high obliquity the near stair often leaves the rectified crop."""
+    return [
+        v
+        for v in views
+        if abs(v["pose"][0] - (center - 200) / 100) <= 0.84 * v["pose"][2]
+    ]
+
+
+def sidepanes(views, center, base):
+    from itertools import pairwise
+
+    from neighbourhood import kit_sidelights
+
+    hits = []
+    for a, b in pairwise(views):
+        part = kit_sidelights.fit([a, b], center, base)
+        if part:
+            hits.append(part)
+    if len(hits) < 2:
+        return
+    if any(
+        np.ptp([v[k] for v in hits]) > limit
+        for k, limit in [("center", 23), ("pitch", 12), ("glass", 19)]
+    ):
+        return
+    return {k: round(float(np.median([v[k] for v in hits]))) for k in hits[0]}
+
+
 def draw(width, views, roof):
     from neighbourhood import kit_drawing, kit_landing, kit_sidelights, kit_turn
 
@@ -230,6 +259,16 @@ def draw(width, views, roof):
     if not grid:
         return None, "no repeated window rows"
     pair = portals(grid, v)
+    if not pair:
+        normal = frontal(views, grid["center"])
+        if len(normal) >= 3:
+            visible = np.stack([kit_drawing.edges(view)[1] for view in normal])
+            pair = portals(
+                grid,
+                np.percentile(maximum_filter1d(visible, 3, axis=2), 70, axis=0).astype(
+                    "f"
+                ),
+            )
     if not pair:
         return None, "inconsistent door rhythm"
     c, p = pair
@@ -305,14 +344,18 @@ def draw(width, views, roof):
         "transoms": True,
     }
     if entry and entry[0] == "double":
-        part = kit_sidelights.detect(plan, views[:2], decks)
+        part = sidepanes(views, c, entry[4]) or kit_sidelights.detect(
+            plan, views[:2], decks
+        )
         if part:
             plan = kit_sidelights.apply(plan, part)
-    ranking = kit_turn.rank(decks[1], views, wall)
+    normal = frontal(views, c)
+    ranking = kit_turn.rank(decks[1], normal) if len(normal) >= 2 else []
     if (
         len(ranking) > 1
         and ranking[0]["score"] > max(0.12, ranking[1]["score"] * 1.10)
         and ranking[0]["flight"][2][-1][1] > max(o[-1] for o in openings)
+        and wall[0] - 12 <= ranking[0]["flight"][2][-1][0] <= wall[2] + 12
     ):
         plan = kit_turn.attach(plan, ranking[0])
     return plan, None

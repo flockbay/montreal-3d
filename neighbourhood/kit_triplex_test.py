@@ -77,3 +77,24 @@ class SharedCorners(unittest.TestCase):
     def test_flat_photo_with_no_sill_does_not_invent_door(self):
         blank = np.zeros((340, 320), np.float32)
         self.assertIsNone(triplex.entrance(640, 416, blank, blank))
+
+
+class StreetViews(unittest.TestCase):
+    def test_stair_rank_uses_views_that_see_both_sides_of_the_wall(self):
+        views = [
+            {"id": i, "pose": [x, 2.4, 15]} for i, x in enumerate((-15, -8, 2, 12, 24))
+        ]
+        self.assertEqual([v["id"] for v in triplex.frontal(views, 600)], [1, 2, 3])
+
+    def test_narrow_side_panes_in_complementary_views(self):
+        from copy import deepcopy
+
+        from neighbourhood.kit_sidelights_test import entrance
+
+        vs = entrance()
+        others = deepcopy(vs)
+        for i, v in enumerate(others):
+            v["id"] = "side" + str(i)
+        vs[0]["image"][:] = 80
+        self.assertTrue(triplex.sidepanes(vs + others, 600, 700))
+        self.assertIsNone(triplex.sidepanes(entrance(pair=True), 600, 700))
