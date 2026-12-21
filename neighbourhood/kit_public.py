@@ -1,0 +1,83 @@
+"""Export façade geometry in metres relative to each district street edge."""
+
+import gzip
+import json
+import math
+import re
+
+from neighbourhood import kit_atlas, kit_batch, kit_trial
+from neighbourhood import kit_district as dk
+from neighbourhood.kit_probe import WORK
+
+PUBLIC = dk.ROOT / "street/public"
+CREDIT = "Saint-Denis and Henri-Julien · reconstructed façades"
+
+
+def geometry(row, d):
+    kit_atlas.verify(d)
+    f, m = row["face"], d["model"]
+    wall = m["wallCells"]
+    left, right = min(c[0] for c in wall), max(c[1] for c in wall)
+    middle = (left + right) / 2
+    scale = math.dist(f["a"], f["b"]) / (right - left)
+    grade = m["terrain"]["street"]
+
+    def point(p):
+        x, y, z = p
+        return [(x - middle) * scale, y - grade, z]
+
+    # The map supplies the yard and terrain. Retain the sill and entry route.
+    boxes = []
+    for i, (u, y, z, w, h, depth, color) in enumerate(m["boxes"]):
+        if i == 2 and depth == 4.5:
+            continue
+        x = d["width"] / 2 - u
+        # Compress deep shop recesses into the facing in front of the solid shell.
+        if i and z - depth / 2 < -0.15:
+
+            def recess(v):
+                return v if v >= -0.15 else -0.15 - 0.04 * (1 - math.exp(v + 0.15))
+
+            front, back = recess(z + depth / 2), recess(z - depth / 2)
+            z, depth = (front + back) / 2, front - back
+        boxes.append([*point((x, y, z)), w * scale, h, depth, color])
+    return {
+        "name": d["name"],
+        **{k: f[k] for k in ("roof", "a", "b", "projection") if k in f},
+        "height": max(c[3] for c in wall) - grade,
+        "wall": [
+            [(l - middle) * scale, (r - middle) * scale, b - grade, t - grade]
+            for l, r, b, t in wall
+        ],
+        "brick": m["brick"],
+        "iron": m["iron"],
+        "flight": [[point(a), point(b)] for a, b in m["flight"] or []],
+        "rods": [[point(a), point(b), size, color] for a, b, size, color in m["rods"]],
+        "boxes": boxes,
+    }
+
+
+def export():
+    rows, _, _ = kit_batch.cohort()
+    selected = kit_trial.verify(rows, dk.read(WORK / "selected-drawings.json"))
+    kit_batch.exclude_checks(rows, {k: v["used"] for k, v in selected.items()})
+    sources = sorted({s for d in selected.values() for s in d["used"]})
+    if not all(re.fullmatch(r"[0-9]+", s) for s in sources):
+        raise ValueError("Unexpected source identifier")
+    return [geometry(rows[k], d) for k, d in selected.items()], sources
+
+
+if __name__ == "__main__":
+    drawings, ids = export()
+    encoded = json.dumps(drawings, allow_nan=False, separators=(",", ":")).encode()
+    (PUBLIC / "district/facades.bin").write_bytes(gzip.compress(encoded, mtime=0))
+    credits = PUBLIC / "district-sources.txt"
+    body = credits.read_text().split(CREDIT)[0].rstrip()
+    credits.write_text(
+        body + "\n\n" + CREDIT + "\n"
+        "Ville de Montréal (VdM) on Mapillary, CC BY-SA 4.0. We used multiple "
+        "panoramas to estimate wall colours, openings, balconies and stairs. "
+        "These façade adaptations are available under the same licence.\n"
+        "https://creativecommons.org/licenses/by-sa/4.0/\n"
+        + "".join(f"https://www.mapillary.com/app/?pKey={i}&focus=photo\n" for i in ids)
+    )
