@@ -5,6 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 import cv2 as cv
+
 from neighbourhood import (
     kit,
     kit_access,
@@ -53,9 +54,7 @@ def prefer_grid(initial, grid):
         return True
     if doors(initial) and not doors(grid):
         return False
-    if kit_turn.eligible(initial) and not kit_turn.eligible(grid):
-        return False
-    return True
+    return not (kit_turn.eligible(initial) and not kit_turn.eligible(grid))
 
 
 def flags(plan):

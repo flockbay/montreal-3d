@@ -1,0 +1,54 @@
+{
+  "front-017": {
+    "id":"1206271103933755",
+    "openings":[
+      ["sash",160,148,207,234],["glazed",254,149,298,241],["glazed",361,149,405,241],["sash",446,149,497,235],
+      ["sash",160,299,208,384],["glazed",256,299,301,396],["glazed",309,299,354,396],["glazed",362,299,404,396],["sash",446,299,497,384],
+      ["sash",160,445,208,533],["double",286,446,371,568]
+    ],
+    "corners":[[178,225],[378,225],[177,397],[380,397]],
+    "note":"Two doors above three. The shrubs hide the bottoms of the ground entrance doors. I treated their common surround as one opening. The curving right stair covers much of the lower right window, which I excluded."
+  },
+  "front-166":{
+    "id":"2856504074501729",
+    "openings":[
+      ["sash",214,157,255,242],["glazed",265,157,310,248],["glazed",369,157,413,248],["sash",425,157,465,243],
+      ["sash",215,299,256,388],["glazed",270,299,311,407],["glazed",321,299,362,407],["glazed",372,299,413,407],["sash",425,299,465,388]
+    ],
+    "corners":[null,[391,251],null,[388,409]],
+    "note":"Motion blur makes the edges approximate. A streetlight crosses the right wing. Cars, shadows and the stair hide the lowest row, so I scored only the two upper rows."
+  },
+  "front-167":{
+    "id":"2856504074501729",
+    "openings":[["sash",275,104,330,213],["glazed",387,108,436,219],["glazed",499,107,550,219],["sash",596,108,650,210],["sash",274,278,330,389],["sash",597,278,652,388]],
+    "note":"An oblique view through branches. The three bright strips behind the middle rail may be doors but the frames are too blurred to separate. I left them and the lowest row out."
+  },
+  "front-169":{
+    "id":"2856504074501729",
+    "openings":[
+      ["wide",216,76,302,177],["glazed",344,77,394,193],["glazed",469,77,520,193],["wide",565,77,649,165],
+      ["wide",216,245,300,345],["glazed",343,246,392,361],["glazed",404,246,455,361],["glazed",468,246,518,361],["wide",565,245,650,345],
+      ["wide",216,414,299,514],["light",379,414,468,541],["wide",566,414,649,512],["pair",216,546,299,598]
+    ],
+    "note":"The projecting balcony hides part of the upper right window. The middle landing has three entrances. I counted the ground door with its sidelights as one opening and included the left basement window."
+  },
+  "front-170":{
+    "id":"2856504074501729",
+    "openings":[
+      ["sash",157,153,207,239],["glazed",226,153,268,244],["glazed",327,153,371,244],["sash",392,153,443,239],
+      ["sash",158,300,207,383],["glazed",231,301,271,407],["glazed",283,301,325,407],["glazed",336,301,375,407],["sash",391,300,444,384],
+      ["sash",392,448,442,534]
+    ],
+    "note":"A red box hides the arched street door. I excluded it and the left ground window. A tree crosses the left side. Both upper door transoms remain visible."
+  },
+  "front-171":{
+    "id":"2856504074501729",
+    "openings":[
+      ["pair",169,80,251,181],["glazed",289,80,338,198],["glazed",411,80,459,198],["pair",500,80,581,181],
+      ["pair",169,245,251,345],["glazed",289,246,337,360],["glazed",348,246,397,360],["glazed",410,246,458,360],["pair",500,245,581,345],
+      ["light",326,416,418,543],["pair",500,416,581,513],["pair",500,546,581,595]
+    ],
+    "corners":[[308,166],[530,166],[308,358],[529,358]],
+    "note":"One street door with two side panes. The curved flight hides the left ground window. I counted the right basement window. The balcony corners are visible, but the automatic drawing may have no matching decks."
+  }
+}
