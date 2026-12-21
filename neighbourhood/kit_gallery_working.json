@@ -1,0 +1,244 @@
+{
+  "front-175": {
+    "center": 715,
+    "flank": 356,
+    "sash": 150,
+    "pitch": 122,
+    "top": -415,
+    "threshold": 686,
+    "heights": [
+      285,
+      272,
+      262
+    ],
+    "rises": 5,
+    "route": "left",
+    "trim": "#e0d9c9",
+    "brick": "#8b614b",
+    "door": "#cfbfab",
+    "rail": "#42393a",
+    "stone": "#c7b698",
+    "offset": 0,
+    "corners": [
+      [
+        [
+          245,
+          161,
+          488
+        ],
+        [
+          384,
+          180,
+          622
+        ]
+      ],
+      [
+        [
+          246,
+          360,
+          486
+        ],
+        [
+          385,
+          371,
+          615
+        ]
+      ]
+    ]
+  },
+  "front-177": {
+    "center": 637,
+    "flank": 280,
+    "sash": 112,
+    "pitch": 120,
+    "top": -395,
+    "threshold": 692,
+    "heights": [
+      263,
+      276,
+      250
+    ],
+    "rises": 5,
+    "route": "left",
+    "trim": "#ae774a",
+    "brick": "#87604c",
+    "door": "#d2cac1",
+    "rail": "#433939",
+    "stone": "#c7b698",
+    "offset": 0,
+    "corners": [
+      [
+        [
+          239,
+          169,
+          475
+        ],
+        [
+          129,
+          166,
+          363
+        ]
+      ],
+      [
+        [
+          237,
+          360,
+          475
+        ],
+        [
+          131,
+          358,
+          365
+        ]
+      ]
+    ]
+  },
+  "front-178": {
+    "center": 688,
+    "flank": 289,
+    "sash": 140,
+    "pitch": 114,
+    "top": -340,
+    "threshold": 710,
+    "heights": [
+      218,
+      238,
+      230
+    ],
+    "rises": 5,
+    "route": "right",
+    "trim": "#99948d",
+    "brick": "#724c3f",
+    "door": "#6c4640",
+    "rail": "#8c8983",
+    "stone": "#c7b698",
+    "offset": 0,
+    "corners": [
+      [
+        [
+          224,
+          224,
+          421
+        ],
+        [
+          197,
+          224,
+          398
+        ]
+      ],
+      [
+        [
+          223,
+          396,
+          418
+        ],
+        [
+          196,
+          396,
+          396
+        ]
+      ]
+    ],
+    "arch": true
+  },
+  "front-185": {
+    "center": 581,
+    "flank": 283,
+    "sash": 112,
+    "pitch": 121,
+    "top": -404,
+    "threshold": 698,
+    "heights": [
+      274,
+      252,
+      245
+    ],
+    "rises": 4,
+    "route": "left",
+    "trim": "#ebe8da",
+    "brick": "#8a634c",
+    "door": "#edeee7",
+    "rail": "#e5e5e1",
+    "stone": "#c7b698",
+    "offset": 0,
+    "corners": [
+      [
+        [
+          161,
+          179,
+          395
+        ],
+        [
+          25,
+          180,
+          260
+        ]
+      ],
+      [
+        [
+          162,
+          366,
+          396
+        ],
+        [
+          26,
+          368,
+          260
+        ]
+      ]
+    ],
+    "canopy": "#57887a",
+    "diamonds": true
+  },
+  "front-186": {
+    "corners": [
+      [
+        [
+          276,
+          244,
+          501
+        ],
+        [
+          237,
+          245,
+          460
+        ]
+      ],
+      [
+        [
+          277,
+          408,
+          499
+        ],
+        [
+          237,
+          408,
+          459
+        ]
+      ]
+    ]
+  },
+  "front-187": {
+    "center": 506,
+    "flank": 314,
+    "sash": 114,
+    "pitch": 118,
+    "top": -408,
+    "threshold": 716,
+    "heights": [
+      277,
+      263,
+      253
+    ],
+    "rises": 5,
+    "route": "left",
+    "trim": "#724437",
+    "brick": "#795441",
+    "door": "#d9d5ce",
+    "rail": "#767472",
+    "stone": "#c7b698",
+    "offset": 0,
+    "corners": [],
+    "diamonds": true
+  }
+}
