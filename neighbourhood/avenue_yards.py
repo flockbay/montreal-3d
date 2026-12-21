@@ -1,0 +1,298 @@
+"""Joint frontage proposals from municipal wall and ground projections."""
+
+from collections import defaultdict
+import json
+import cv2 as cv
+import numpy as np
+from neighbourhood.avenue_gardens import CACHE, WORK, read, projection, photos
+
+OUT = WORK / "yards"
+SCALE = 64
+
+
+def planes(site, full, meta):
+    width = site["width"]
+    count = round(width * SCALE)
+    xy = np.linspace(site["b"], site["a"], count)
+    dx, dy = (xy[-1] - xy[0]) / width
+    pose, heading = projection.camera(meta)
+    rot = projection.camera_rotation(meta)
+
+    def crop(xy, z):
+        u, v = projection.project(xy, z, pose, heading)
+        return projection.sample(
+            full,
+            *projection.source_uv(
+                np.broadcast_to(u, v.shape).astype("f"), v.astype("f"), rot
+            ),
+        )
+
+    wall = crop(xy, (256 - np.arange(288))[:, None] / SCALE)
+    d = np.arange(max(1, round((site["depth"] + 0.21) * SCALE))) / SCALE
+    ground = crop(xy[None, :, :] + (d[:, None] * np.array([-dy, dx]))[:, None, :], 0.03)
+    return np.vstack([wall, ground])
+
+
+def extract(study):
+    OUT.mkdir(exist_ok=True)
+    files = photos()
+    jobs = defaultdict(list)
+    for k, site in study.items():
+        for camera in site["cameras"]:
+            dest = OUT / f"{k}-{camera}.jpg"
+            if not dest.exists():
+                jobs[camera].append((site, dest))
+    for camera, jobs_for_view in jobs.items():
+        p = files[camera]
+        meta = read(p)
+        full = cv.imread(str(p.with_suffix(".jpg")))
+        if full is None:
+            raise ValueError(camera)
+        for site, dest in jobs_for_view:
+            if not cv.imwrite(str(dest), planes(site, full, meta)):
+                raise OSError(dest)
+
+
+def signals(image):
+    """Paired vertical jambs, horizontal tread edges and clear paving in metric strips."""
+    gray = cv.cvtColor(image, cv.COLOR_BGR2GRAY).astype("f")
+    wall = cv.GaussianBlur(gray[:288], (5, 5), 1)
+    gradient = np.abs(cv.Sobel(wall, cv.CV_32F, 1, 0, ksize=3) / 8)
+    bands = []
+    for band in np.array_split(gradient[60:192], 4):
+        vertical = cv.dilate(band, np.ones((1, 5), "uint8"))
+        bands.append(np.minimum(vertical / 12, 1).mean(axis=0))
+    stable = np.array(bands)
+    jamb = (stable.mean(axis=0) + stable.min(axis=0)) / 2
+    pairs = np.zeros_like(jamb)
+    for half in range(24, 38, 2):
+        a, b = jamb[: -2 * half], jamb[2 * half :]
+        score = 0.7 * np.minimum(a, b) + 0.3 * np.maximum(a, b)
+        pairs[half:-half] = np.maximum(pairs[half:-half], score)
+    wires = cv.blur(jamb[None, :], (35, 1))[0]
+    door = np.maximum(0, pairs - 0.35 * wires)
+    tread = cv.blur(wall, (38, 1))
+    edges = np.abs(tread[4:] - tread[:-4])
+    ground = image[288:]
+    sat = cv.cvtColor(ground, cv.COLOR_BGR2HSV)[:, :, 1]
+    roughness = np.abs(gray[288:] - cv.blur(gray[288:], (9, 9)))
+    paving = (
+        (sat < 50) & (roughness < 6) & (gray[288:] > 65) & (gray[288:] < 218)
+    ).astype("f")
+    return (
+        cv.GaussianBlur(door[None, :], (15, 1), 3)[0],
+        edges,
+        cv.blur(paving, (32, 1)).mean(axis=0),
+    )
+
+
+def evidence(site, k):
+    views = {}
+    for camera in site["cameras"]:
+        if camera == site["check"]:
+            continue
+        img = cv.imread(str(OUT / f"{k}-{camera}.jpg"))
+        if img is None:
+            raise ValueError(camera)
+        reliability = min(1, (site["views"][camera]["ppm"] / 65) ** 1.5)
+        door, steps, walk = signals(img)
+        views[camera] = (door * reliability, steps * reliability, walk * reliability)
+    return views
+
+
+def openings(views):
+    """Vote across cameras, allowing small horizontal errors in the wall position."""
+    profiles = np.stack([v[0] for v in views.values()])
+    near = cv.dilate(profiles, np.ones((1, 25), "uint8"))
+    confidence = np.sort(0.35 * profiles + 0.65 * near, axis=0)[-4:].mean(axis=0)
+    steps = np.stack([v[1][145:260] for v in views.values()])
+    walk = np.sort(np.stack([v[2] for v in views.values()]), axis=0)[-3:].mean(axis=0)
+    candidates = []
+    for i in range(26, len(confidence) - 26, 4):
+        if confidence[i] < 0.36:
+            continue
+        good = np.flatnonzero(near[:, i] > 0.35)
+        if len(good) < 2:
+            continue
+        # Each nosing advances towards the camera, increasing apparent rise.
+        profile = np.minimum(steps[good, :, i - 6 : i + 7].mean(axis=2) / 28, 1)
+        peaks = cv.dilate(profile, np.ones((1, 7), "uint8"))
+        support = np.sort(peaks, axis=0)[-4:].mean(axis=0)
+        # Repeated horizontal lines with a common pitch, below the door sill.
+        options = []
+        for pitch in range(13, 19):
+            for n in range(1, 5):
+                start = np.arange(max(0, 83 - n * pitch), min(87, 115 - n * pitch))
+                if not len(start):
+                    continue
+                sequence = support[start[:, None] + np.arange(n + 1) * pitch]
+                scores = sequence.mean(axis=1) + 0.35 * sequence.min(axis=1) + 0.018 * n
+                options.append((float(max(scores)), n))
+        edge, count = max(options)
+        score = 0.69 * confidence[i] + 0.18 * edge + 0.13 * walk[i]
+        candidates.append(
+            dict(
+                u=round(i / len(confidence), 4),
+                score=round(float(score), 3),
+                views=[list(views)[j] for j in good],
+                risers=count,
+                edge=round(edge, 2),
+                walk=round(float(walk[i]), 2),
+            )
+        )
+    return candidates
+
+
+def routes(width, depth, doors, beds, gates):
+    if depth < 1.25 or depth > 10:
+        return []
+    gaps = []
+    end = 0
+    for a, b, *_ in sorted(beds) + [[1, 1]]:
+        if 0.78 <= (a - end) * width <= 2.25:
+            gaps.append((end, a))
+        end = max(end, b)
+    candidates = []
+    for door in doors:
+        u = door["u"]
+        nearby = [(a, b) for a, b in gaps if a <= u <= b]
+        gate = next(
+            (
+                g
+                for g in gates
+                if abs((g["start"] + g["end"]) / 2 - u) * width < 0.54
+                and len(g["support"]) >= 2
+            ),
+            None,
+        )
+        if gate:
+            nearby = [(gate["start"], gate["end"])]
+        walk = 1.04
+        quality = door["score"]
+        if nearby:
+            a, b = nearby[0]
+            walk = min(1.35, max(0.85, (b - a) * width - 0.1))
+            quality += 0.19 - 0.32 * abs((a + b) / 2 - u) * width
+        if gate:
+            quality += 0.08
+        half = walk / width / 2
+        u = max(half, min(1 - half, u))
+        overlap = sum(max(0, min(u + half, b) - max(u - half, a)) for a, b, *_ in beds)
+        quality -= 0.28 * overlap / (2 * half)
+        if quality < 0.72 or (not nearby and door["score"] < 0.76):
+            continue
+        n = door["risers"]
+        landing = min(1.42, depth - 0.45 - 0.28 * (n - 1))
+        if landing < 0.7:
+            continue
+        candidates.append(
+            dict(
+                door,
+                center=u,
+                width=walk,
+                left=u - half,
+                right=u + half,
+                landing=landing,
+                gate=gate,
+                quality=round(quality, 3),
+            )
+        )
+    chosen = []
+    for item in sorted(candidates, key=lambda d: -d["quality"]):
+        if all(
+            item["left"] >= r["right"] + 0.18 / width
+            or item["right"] <= r["left"] - 0.18 / width
+            for r in chosen
+        ):
+            chosen.append(item)
+    return sorted(chosen, key=lambda d: d["u"])
+
+
+def trim(spans, routes, width):
+    for a, b, *extra in spans:
+        for route in routes:
+            if a < route["left"] and (min(b, route["left"]) - a) * width >= 0.3:
+                yield [a, min(b, route["left"]), *extra]
+            a = max(a, route["right"])
+        if (b - a) * width >= 0.3:
+            yield [a, b, *extra]
+
+
+def fit(k, site, detection):
+    views = evidence(site, k)
+    if (
+        set(views) != set(detection["views"]) - {site["check"]}
+        or site["check"] in detection["sources"]
+    ):
+        raise ValueError("Mismatched views")
+    width = site["width"]
+    beds = [
+        [b["start"], b["end"], b.get("height", 0.31)]
+        for key in ("beds", "ground")
+        for b in detection[key]
+    ]
+    bounds = [[b["start"], b["end"]] for b in detection["fences"]]
+    fitted = routes(width, site["depth"], openings(views), beds, detection["gates"])
+    return dict(
+        sources=list(views),
+        routes=fitted,
+        beds=list(trim(beds, fitted, width)),
+        bounds=list(
+            trim(
+                align_fences(bounds, beds, detection["profile"][1], width),
+                fitted,
+                width,
+            )
+        ),
+        gates=[r["gate"] for r in fitted if r["gate"]],
+    )
+
+
+def align_fences(intervals, beds, profile, width):
+    """Extend a partially obscured rail to a nearby bed edge with continuous support."""
+
+    def supported(a, b):
+        signal = profile[round(len(profile) * a) : round(len(profile) * b)]
+        return (
+            (b - a) * width < 1
+            and bool(signal)
+            and min(signal) >= 0.30
+            and np.mean(signal) >= 0.35
+        )
+
+    fitted = []
+    for a, b in intervals:
+        for l, r, _ in beds:
+            if l < a < r and supported(l, a):
+                a = l
+            if l < b < r and supported(b, r):
+                b = r
+        if fitted and fitted[-1][1] >= a:
+            fitted[-1][1] = max(fitted[-1][1], b)
+        else:
+            fitted.append([a, b])
+    return fitted
+
+
+def scan(study):
+    cv.setNumThreads(2)
+    extract(study)
+    detections = read(CACHE / "detections.json")
+    results = {}
+    for k, s in study.items():
+        results[k] = fit(k, s, detections[k])
+        print(k, len(results[k]["routes"]), flush=True)
+    return results
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--address")
+    args = parser.parse_args()
+    study = read(CACHE / "sites.json")
+    if args.address:
+        study = {args.address: study[args.address]}
+    result = scan(study)
+    (OUT / f"{args.address or 'fits'}.json").write_text(json.dumps(result, indent=2))
