@@ -42,3 +42,6 @@ class RibbonTests(unittest.TestCase):
         self.assertEqual(kit_ribbon.diamond(light), (29, 30, 9))
         light[20:41, 18:41] = 32
         self.assertIsNone(kit_ribbon.diamond(light))
+
+    def test_no_inset_when_lintel_and_door_head_touch(self):
+        self.assertIsNone(kit_ribbon.diamond(np.zeros((0, 40))))

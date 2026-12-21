@@ -50,7 +50,7 @@ def bays(light, y, depth, left, right):
 
 
 def diamond(light):
-    if np.ptp(light) < 28:
+    if not light.size or np.ptp(light) < 28:
         return
     options = []
     for radius in range(6, 15):
@@ -141,7 +141,7 @@ def draw(width, image, h):
                 openings.append(["glazed", 4 * l, 4 * y - 400, 4 * r, 4 * f - 400])
                 margin = min([min(abs(l - z), abs(r - x)) for x, z in main] + [22])
                 span = min(16, margin - 3)
-                if span > 2:
+                if span > 2 and y > c + 4:
                     ornament = diamond(light[c + 2 : y - 1, l - span : r + span])
                     if ornament:
                         i, j, radius = ornament
