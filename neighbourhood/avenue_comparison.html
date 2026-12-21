@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>De Chateaubriand · Montréal 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f6ee;color:#163e37;font:16px/1.45 system-ui}
+main{max-width:1750px;margin:auto;padding:clamp(16px,3vw,54px)}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #bec8bf;padding-bottom:18px}small{font-size:12px;letter-spacing:1.6px;text-transform:uppercase;font-weight:650}
+h1{font:500 clamp(24px,3vw,54px)/1.06 Georgia;margin:12px 0 0}
+button,select,a{font:inherit;font-weight:550;color:inherit;cursor:pointer}
+button,select{background:#fffcf6;border:1px solid #b0beb6;padding:9px 14px;border-radius:8px;min-height:44px;max-width:100%}
+button:hover{background:#e3ebde}nav{margin:20px 0}select{flex:1}
+section{display:grid;gap:14px;grid-template-columns:repeat(3,1fr)}
+figure{margin:0;min-width:0}figcaption{display:flex;align-items:center;justify-content:space-between;min-height:50px;font-weight:600}figcaption button{font-size:13px;padding:5px 10px;min-height:34px}
+img{width:100%;height:min(50vh,33vw);object-fit:contain;background:#142820;border-radius:8px;display:block}figcaption span{color:#a54225}
+footer{margin-top:24px;padding:18px 0;border-top:1px solid #bec8bf}
+p{font-size:14px;max-width:84ch;margin:6px 0;color:#455f58}
+#issues{color:#924020;margin-top:12px}
+@media(max-width:740px){section{display:block}img{height:auto;max-height:53vh}nav{justify-content:center}select{flex-basis:100%;order:-1;font-size:14px}}
+</style>
+<main>
+<header><div><small>Montréal 3D &nbsp; / &nbsp; Private review</small><h1>Avenue De Chateaubriand</h1></div><a id="walk" target="_blank" rel="noreferrer">Open in 3D ↗</a></header>
+<nav><button id="prev">← Previous</button><select aria-label="Address" id="address"></select><button id="next">Next →</button></nav>
+<section>
+<figure><figcaption>Municipal photograph <button id="angle">Other angle</button></figcaption><img alt="Municipal panorama crop" id="photo"></figure>
+<figure><figcaption>Base model</figcaption><img alt="Procedural façade" id="old"></figure>
+<figure><figcaption><span>Reconstruction</span></figcaption><img alt="Revised façade" id="city"></figure>
+</section>
+<p id="issues"></p>
+<footer><div><b id="vote"></b><p>The AI reviewer compared the first round in random order. These renders include subsequent corrections. Both 3D views use the same camera with vegetation hidden. The photograph can show a different angle.</p></div><small id="count"></small></footer>
+<p>Photos from Ville de Montréal via Mapillary, CC BY-SA 4.0. This file reads local images on the mini.</p>
+</main>
+<script>
+const rows=/* DATA */;
+const get=id=>document.getElementById(id);
+rows.forEach((r,i)=>get('address').add(new Option(r.name,i)));
+let index=0,angle=0;
+function show(i){
+ index=(i+rows.length)%rows.length;
+ const r=rows[index]; angle=0;
+ get('address').value=index;
+ get('walk').href='https://montreal3d.vercel.app/?facades='+r.stop;
+ get('angle').hidden=r.images.length<2;
+ get('photo').src=r.images[0];get('old').src=r.old;get('city').src=r.city;
+ get('vote').textContent='First review · '+r.verdict;
+ get('issues').textContent=[...r.flags,...(r.overlap?['upper stair crosses the mapped sidewalk edge']:[])].join(' · ');
+ get('count').textContent=(index+1)+' of '+rows.length;
+}
+get('prev').onclick=()=>show(index-1);
+get('next').onclick=()=>show(index+1);
+get('angle').onclick=()=>get('photo').src=rows[index].images[angle=1-angle];
+get('address').onchange=e=>show(Number(e.target.value));
+document.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')show(index-1);if(e.key==='ArrowRight')show(index+1)};
+show(rows.findIndex(r=>r.name.startsWith('7469')));
+</script>
+</html>
