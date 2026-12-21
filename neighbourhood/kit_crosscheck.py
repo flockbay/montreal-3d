@@ -81,12 +81,38 @@ def stats(model):
     return f"{doors} doors · {windows} windows"
 
 
+def slab_errors(view, width, slabs, marks):
+    if not view["registered"]:
+        return []
+    decks = [
+        {"before": [*item["deck"][:3], 1.35, "plain"], "after": item["deck"]}
+        for item in slabs
+    ]
+    pairs = kit.family("balcony").landmarks({}, width, {"decks": decks})
+    return kit_review.distances(view, width, pairs, marks)
+
+
+def baseline(row, proposal, opening):
+    if (
+        proposal["review"] != opening["review"]
+        or proposal["library"] != opening["library"]
+    ):
+        raise ValueError("Different reference elevation")
+    return reconstruct(row, opening)[0]
+
+
 def compare(check):
     rows = dk.examples()
     frozen = report.read(SEALED if check else WORK / "proposals.json")
     results = kit_trial.verify(rows, frozen)
     models = {k: reconstruct(rows[k], r) for k, r in results.items()}
+    first = kit_trial.verify(
+        rows, report.read(SEALED.with_name("kit_predictions.json"))
+    )
     scores = {}
+    observations = (
+        report.read(SEALED.with_name("kit_slab_observations.json")) if check else {}
+    )
     cards = []
     for k, r in results.items():
         row = rows[k]
@@ -101,6 +127,7 @@ def compare(check):
             "height": row["height"],
             "crop": dk.crop(row),
             "models": models[k],
+            "baseline": baseline(row, r, first[k]),
             "views": views,
         }
         reference = r["review"]
@@ -119,11 +146,15 @@ def compare(check):
             m = kit_trial.match(reference["openings"], (auto or {}).get("openings", []))
             n = sum(v["correct"] for v in m.values())
             extras = sum(v["extra"] for v in m.values())
+            base = kit_trial.match(
+                reference["openings"], (first[k]["auto"] or {}).get("openings", [])
+            )
+            start = sum(v["correct"] for v in base.values())
             review.append(
                 [
                     r["mode"],
-                    f"{n} of {len(reference['openings'])} matched",
-                    f"{extras} extra openings. Each match requires the same type and at least 40% overlap with my drawing.",
+                    f"{start} → {n} of {len(reference['openings'])} matched",
+                    f"Openings only vs with parts. {extras} extra with parts. Matches require the same type and 40% overlap.",
                 ]
             )
         if check:
@@ -136,7 +167,7 @@ def compare(check):
                 review.append(
                     [
                         "Check photo",
-                        f"{score[0]:.0%} auto · {score[1]:.0%} reviewed",
+                        f"{score[0]:.0%} with parts · {score[1]:.0%} reviewed",
                         "Share of jamb samples near a vertical edge. A railing can also produce a strong edge.",
                     ]
                 )
@@ -148,7 +179,23 @@ def compare(check):
                         "The two working cameras did not agree on its alignment.",
                     ]
                 )
-            scores[k] = {"registered": test["registered"], "jambs": score}
+            corners = slab_errors(
+                test, width, library["slabs"], observations.get(k, [])
+            )
+            scores[k] = {
+                "registered": test["registered"],
+                "jambs": score,
+                "corners": corners,
+            }
+            if corners:
+                before, after = (sum(x) / len(x) for x in zip(*corners, strict=True))
+                review.append(
+                    [
+                        "Balcony corners",
+                        f"{before:.1f} vs {after:.1f} px",
+                        f"Mean error at {len(corners)} visible corners. Fixed 1.35 m depth first, then depth from paired marks. Lower is closer.",
+                    ]
+                )
         cards.append(card)
     print("Automatic opening counts", counts(results, "auto"))
     if check:
@@ -198,6 +245,46 @@ def gallery(check=False):
         page,
         flags=re.DOTALL,
         count=1,
+    )
+    page = page.replace(
+        "</header>",
+        """</header>
+    <div id="methods" role="group" aria-label="Automatic drawing method">
+      <small>Automatic drawing</small>
+      <button id="plain" aria-pressed="false">Openings only</button>
+      <button id="fitted" aria-pressed="true">With parts</button>
+    </div>""",
+    ).replace(
+        "</style>",
+        """#methods{margin-top:14px}
+    #methods small{margin-right:6px}
+    @media(max-width:700px){#methods small{display:none} #methods button{flex:1}}
+    </style>""",
+    )
+    page = page.replace(
+        "house = data[i];",
+        """const row = data[i];
+    const plain = $("#plain").getAttribute("aria-pressed") === "true";
+    house = plain ? {...row,models:[row.baseline,row.models[1]],grades:[stats(row.baseline),row.grades[1]]} : row;""",
+    )
+    page = page.replace(
+        "load(0);",
+        """for(const choice of all("#methods button")){
+      choice.onclick = () => {
+        const angle = $("#angle").selectedIndex;
+        const pose = {orbit,yaw,pitch,zoom};
+        for (const button of all("#methods button")) button.setAttribute("aria-pressed",String(choice===button));
+        load($("#jump").selectedIndex);
+        $("#angle").selectedIndex = angle;
+        align();
+        if (pose.orbit) {
+          ({orbit,yaw,pitch,zoom} = pose);
+          draw();
+        }
+        all("#tabs button")[1].click();
+      };
+    }
+    load(0);""",
     )
     target.write_text(page)
 

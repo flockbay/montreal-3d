@@ -128,3 +128,29 @@ class TrialTest(unittest.TestCase):
         }
         with self.assertRaises(ValueError):
             reconstruct(row, result)
+
+    def test_depth_comparison_preserves_other_dimensions(self):
+        from neighbourhood.kit_crosscheck import slab_errors
+
+        view = {"pose": [0, 2.4, 12], "shift": [0, 0], "registered": True}
+        self.assertEqual(
+            slab_errors(
+                view, 8, [{"deck": [300, 600, 520, 2, "plain"]}], [[320, 900], None]
+            )[0][1],
+            0,
+        )
+        view["registered"] = False
+        self.assertEqual(
+            slab_errors(
+                view, 8, [{"deck": [300, 600, 520, 2, "plain"]}], [[320, 900], None]
+            ),
+            [],
+        )
+
+    def test_preview_pairs_only_compatible_references(self):
+        from neighbourhood.kit_crosscheck import baseline
+
+        row = {"auto": None, "review": None, "parts": {}, "library": {}}
+        control = {"auto": None, "review": {"openings": []}, "parts": {}, "library": {}}
+        with self.assertRaises(ValueError):
+            baseline({}, row, control)
