@@ -2,11 +2,11 @@
 
 import argparse
 import gzip
-from hashlib import sha256
 import json
-from pathlib import Path
 import subprocess
 import time
+from hashlib import sha256
+from pathlib import Path
 
 import cv2 as cv
 import numpy as np
@@ -113,12 +113,12 @@ def render(folder, rows, meshes, held=False):
     cameras = {}
     for r in rows:
         views = ([r["reserved"]] if r["reserved"] else []) if held else r["views"]
-        cameras[r["id"]] = dict(
-            a=r["a"],
-            b=r["b"],
-            width=r["width"],
-            eyes={v["id"]: [v["x"], v["h"], v["z"]] for v in views},
-        )
+        cameras[r["id"]] = {
+            "a": r["a"],
+            "b": r["b"],
+            "width": r["width"],
+            "eyes": {v["id"]: [v["x"], v["h"], v["z"]] for v in views},
+        }
     save(folder / "cameras.json", cameras)
     subprocess.run(["node", str(RENDER), str(folder.resolve()), "--cohort"], check=True)
 
@@ -219,7 +219,7 @@ def evaluate(folder, rows, reviewed):
             )
     if frozen != sha256(selected.read_bytes()).hexdigest():
         raise ValueError("Choices changed during evaluation")
-    save(folder / "scores.json", dict(frozen=frozen, rows=metrics))
+    save(folder / "scores.json", {"frozen": frozen, "rows": metrics})
 
 
 if __name__ == "__main__":

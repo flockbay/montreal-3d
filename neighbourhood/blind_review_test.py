@@ -20,34 +20,36 @@ class BlindReview(unittest.TestCase):
     def test_working_set_excludes_identifiers_and_reserved_camera_on_other_lots(self):
         from neighbourhood.blind_review import working
 
-        row = dict(
-            name="foo",
-            id="first",
-            roof=42,
-            width=8,
-            height=7,
-            views=[dict(id="w")],
-            reserved=dict(id="r"),
-        )
+        row = {
+            "name": "foo",
+            "id": "first",
+            "roof": 42,
+            "width": 8,
+            "height": 7,
+            "views": [{"id": "w"}],
+            "reserved": {"id": "r"},
+        }
         self.assertEqual(set(working([row])["first"]), {"width", "height", "views"})
         with self.assertRaises(ValueError):
-            working([row, dict(row, id="other", views=[dict(id="r")])])
+            working([row, dict(row, id="other", views=[{"id": "r"}])])
 
     def test_real_mesh_and_photo_score(self):
         from neighbourhood.blind_review import compile_mesh, score
 
-        p = dict(
-            wall=[200, 160, 1000, 860],
-            brick="#992233",
-            cap="#664433",
-            iron="#333333",
-            trim="#efefef",
-            stone="#999999",
-            openings=[["sash", 260, 335, 380, 495]],
-            decks=[],
-            details=[],
+        p = {
+            "wall": [200, 160, 1000, 860],
+            "brick": "#992233",
+            "cap": "#664433",
+            "iron": "#333333",
+            "trim": "#efefef",
+            "stone": "#999999",
+            "openings": [["sash", 260, 335, 380, 495]],
+            "decks": [],
+            "details": [],
+        }
+        d = compile_mesh(
+            {"id": "a", "a": [4, 0], "b": [-4, 0], "width": 8, "roof": 1}, p
         )
-        d = compile_mesh(dict(id="a", a=[4, 0], b=[-4, 0], width=8, roof=1), p)
         self.assertGreater(len(d["boxes"]), 1)
         img = np.full((360, 480, 3), 155, np.uint8)
         cv.rectangle(img, (138, 159), (174, 206), (42, 48, 46), -1)
