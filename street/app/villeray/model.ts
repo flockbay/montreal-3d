@@ -810,9 +810,13 @@ export function gardens(
   const bloom = new T.IcosahedronGeometry(1, 0);
   const petals = new T.MeshLambertMaterial();
   const shrubs = crownGeometry("broad", true);
-  const beds = new Instances();
+  const beds = new Instances(),
+    soil = new Instances(),
+    roots = new Instances();
   hedges.forEach(([x, z, h], i) => {
     const y = pavementHeight(data.heights, x, z) + sidewalkRise;
+    soil.add(x, y - 0.031, z, 0.32, 0.068, 0.31, "#493727", i * 2.4);
+    roots.add(x, y + h * 0.2, z, 0.042, h * 0.5, 0.042, "#513c2b");
     beds.add(
       x,
       y - h * 0.42,
@@ -827,7 +831,14 @@ export function gardens(
   const frontage = beds.matrix.length
     ? beds.render(shrubs, leaves("oval"))
     : undefined;
-  if (frontage) result.add(frontage);
+  if (frontage) {
+    const mulch = soil.render(new T.SphereGeometry(1, 10, 6));
+    const stems = roots.render(stem);
+    mulch.name = "soil";
+    stems.name = "stems";
+    frontage.add(mulch, stems);
+    result.add(frontage);
+  }
   const models = new Map<
     string,
     { crown: T.BufferGeometry; arms: T.BufferGeometry }

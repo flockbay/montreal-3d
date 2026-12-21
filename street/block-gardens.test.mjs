@@ -145,3 +145,24 @@ test("winter strips deciduous crowns at both distances, including larch, then re
     summer,
   );
 });
+
+test("each mapped shrub has a planted base and a stem in the same visibility group", () => {
+  const read = (name) =>
+    JSON.parse(gunzipSync(readFileSync("public/" + name + ".bin")));
+  const plants = read("district/facades").flatMap((d) => d.hedges ?? []);
+  const { frontage } = gardens(
+    read("district/district"),
+    read("greenery/forest"),
+    undefined,
+    plants,
+  );
+  assert.ok(plants.length);
+  for (const name of ["soil", "stems"]) {
+    const surface = frontage.getObjectByName(name);
+    assert.equal(surface?.count, plants.length);
+    const m = new T.Matrix4();
+    surface.getMatrixAt(0, m);
+    assert.ok(Math.abs(m.elements[12] - plants[0][0]) < 0.001);
+    assert.ok(Math.abs(m.elements[14] - plants[0][1]) < 0.001);
+  }
+});

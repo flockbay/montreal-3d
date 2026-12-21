@@ -9,7 +9,7 @@ from pathlib import Path
 
 import shapely as sh
 
-from neighbourhood.avenue_access import clear_entrances, gardens
+from neighbourhood.avenue_access import clear_entrances, gardens, yard_specs
 from neighbourhood.avenue_seams import (
     end_returns,
     fit_returns,
@@ -136,7 +136,6 @@ def release():
     sources = set(report["sources"])
     for item in adjustments.values():
         sources.update(item["sources"])
-    text = attribution(credits.read_text(), sources)
     drawings = json.loads((WORK / "avenue.json").read_text())
     if scan["spans"] != [[d["name"], d["a"], d["b"]] for d in drawings]:
         raise ValueError("Landmark scan does not match the mapped walls")
@@ -180,7 +179,26 @@ def release():
         if not roofs[roof_id].get("pitch"):
             partition(rows, roofs[roof_id])
     overlaps = clear_entrances(drawings, data)
-    gardens(drawings, report["records"], data)
+    folder = WORK / "gardens"
+    sites = json.loads((folder / "sites.json").read_text())
+    detections = json.loads((folder / "detections.json").read_text())
+    specs = yard_specs(drawings, report["records"], sites, detections)
+    placed = gardens(drawings, specs, data)
+    for k, spec in specs.items():
+        features = placed.setdefault(k, dict(plants=0, rods=0, gate=None))
+        changed = bool(
+            features["gate"]
+            or (
+                "garden" not in report["records"][k]
+                and (features["plants"] or features["rods"])
+            )
+        )
+        features.update(
+            applied=changed, sources=spec["gardenSources"] if changed else []
+        )
+        sources.update(features["sources"])
+    text = attribution(credits.read_text(), sources)
+    (folder / "placed.json").write_text(json.dumps(placed, indent=2))
     (WORK / "overlaps.json").write_text(json.dumps(overlaps, indent=2))
     combined = merge(json.loads(gzip.decompress(target.read_bytes())), drawings)
     payload = json.dumps(combined, allow_nan=False, separators=(",", ":")).encode()

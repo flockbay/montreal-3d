@@ -231,7 +231,15 @@ def gardens(rows, records, district):
     paving = sh.STRtree(
         [sh.Polygon(p[0], p[1:]) for p in district["walk"] + district["road"]]
     )
-    paths = sh.union_all(list(corridors(rows, walks)))
+    paths = sh.union_all(
+        list(corridors(rows, walks))
+        + [
+            strip(row, [-x - w / 2, 0, 0], [-x + w / 2, 0, 0])
+            for row in rows
+            for x, w in row.get("paving", [])
+        ]
+    )
+    placed = {}
 
     def ground(pt):
         return elevation(district["heights"], *pt)
@@ -242,24 +250,40 @@ def gardens(rows, records, district):
             continue
         width = math.dist(row["a"], row["b"])
         base = ground([(x + y) / 2 for x, y in zip(row["a"], row["b"])])
-        if "fence" in spec:
-            depth = (
-                min(sidewalk_depth(row, walks, u * width) for u in (-0.5, 0, 0.5))
-                - 0.14
-            )
-            if not 1.5 < depth < 10:
-                raise ValueError("Fence needs a visible sidewalk edge")
+        count_before = len(row["rods"])
+        depth = (
+            min(sidewalk_depth(row, walks, u * width) for u in (-0.5, 0, 0.5)) - 0.14
+        )
+        gate = open_gate(row, spec, width, depth, paths, paving, base, ground)
+        if "fence" in spec and 1.5 < depth < 10:
             a, b = [(u * width, 0, depth) for u in (-0.5, 0.5)]
             line = sh.LineString([point(row, a), point(row, b)])
             clear = line.difference(paths.buffer(0.09))
+            if "bounds" in spec:
+                from shapely.ops import substring
+
+                spans = [
+                    substring(line, l, r, normalized=True) for l, r in spec["bounds"]
+                ]
+                clear = clear.intersection(sh.union_all(spans).buffer(0.001))
             for i in paving.query(line, predicate="intersects"):
                 clear = clear.difference(paving.geometries[i])
             for part in sh.get_parts(clear):
                 if part.length > 0.26:
-                    lo, hi = sorted(line.project(sh.Point(p)) for p in part.coords)
+                    lo, hi = sorted(
+                        line.project(sh.Point(p))
+                        for p in (part.coords[0], part.coords[-1])
+                    )
                     row["rods"].extend(
                         section(
-                            row, a, lo, hi, spec["fence"], row["iron"], base, ground
+                            row,
+                            a,
+                            lo,
+                            hi,
+                            spec["fence"],
+                            spec.get("paint", row["iron"]),
+                            base,
+                            ground,
                         )
                     )
                     reach = min(spec.get("returns", 0), depth - 2.5)
@@ -307,9 +331,166 @@ def gardens(rows, records, district):
                 if any(abs(u - x) < w / 2 + 0.4 for x, w in row.get("paving", [])):
                     continue
                 p = sh.Point(point(row, [u, 0, depth]))
-                if p.distance(paths) > 0.41 and not len(
+                if (paths.is_empty or p.distance(paths) > 0.41) and not len(
                     paving.query(p.buffer(0.39), predicate="intersects")
                 ):
                     plants.append([p.x, p.y, h * (1 + 0.21 * math.sin(index * 3.7))])
         if plants:
             row["hedges"] = plants
+        placed[row["name"][:4]] = dict(
+            plants=len(plants), rods=len(row["rods"]) - count_before, gate=gate
+        )
+    return placed
+
+
+def yard_specs(rows, records, sites, results):
+    """Keep measured plantings, admit corroborated proposals, and retain the source IDs."""
+    import json
+    from pathlib import Path
+
+    veto = json.loads(
+        Path(__file__).with_name("avenue_garden_review.json").read_bytes()
+    )
+    output = {}
+    for row in rows:
+        k = row["name"][:4]
+        site = sites[k]
+        result = results[k]
+        if (
+            set(result["views"]) != set(site["cameras"])
+            or site["check"] in result["sources"]
+        ):
+            raise ValueError("Incomplete garden evidence")
+        prior = records[k].get("garden")
+        record = output[k] = dict(records[k], gardenSources=[])
+        if site["split"] or not 1.25 < site["depth"] < 10:
+            continue
+        spec = dict(prior) if prior else {"beds": [], "clearance": 1.1, "rows": 2}
+
+        def proposals(group):
+            for item in result[group]:
+                if group in veto.get(k, {}) or f"{group}:{item['start']}" in veto.get(
+                    k, {}
+                ):
+                    continue
+                if group != "gates":
+                    if len(item["support"]) < 3 or item["check"] < 0.25:
+                        continue
+                    if (item["end"] - item["start"]) * site["width"] < 0.95:
+                        continue
+                yield item
+
+        used = []
+        if not prior:
+            for group in ["beds", "ground"]:
+                for item in proposals(group):
+                    a, b = item["start"], item["end"]
+                    if any(a < r and l < b for l, r, _ in spec["beds"]):
+                        continue
+                    height = item.get("height", 0.31)
+                    if site["depth"] < 2.5 or len(item["support"]) == 3:
+                        height = min(0.63, height)
+                    spec["beds"].append([a, b, height])
+                    used.append(item)
+            if site["depth"] > 2.45 and not list(fence_runs(row)):
+                rails = [
+                    v
+                    for v in proposals("fences")
+                    if (v["end"] - v["start"]) * site["width"] > 1.6
+                ]
+                if rails:
+                    spec.update(
+                        fence=0.79,
+                        paint="#302d29",
+                        bounds=[[v["start"], v["end"]] for v in rails],
+                    )
+                    used.extend(rails)
+        for item in proposals("gates"):
+            if item["kind"] == "iron" and not (
+                "fence" in spec or list(fence_runs(row))
+            ):
+                continue
+            spec["gates"] = [item]
+            used.append(item)
+        if used:
+            record["garden"] = spec
+            record["gardenSources"] = sorted(
+                {camera for item in used for camera in item["support"]}
+            )
+    return output
+
+
+def open_gate(row, spec, width, depth, paths, paving, base, ground):
+    """Swing the leaf into the yard alongside a known walk and clear of paving."""
+    for gate in spec.get("gates", []):
+        center = width * ((gate["start"] + gate["end"]) / 2 - 0.5)
+        if not 1 < depth < 10:
+            continue
+        span = min(1.15, width * (gate["end"] - gate["start"]), depth - 0.16)
+        front = sh.LineString(
+            [point(row, [x, 0, depth]) for x in (-width / 2, width / 2)]
+        )
+        for part in sh.get_parts(front.intersection(paths)):
+            if part.length < 0.65:
+                continue
+            ends = sorted(front.project(sh.Point(p)) - width / 2 for p in part.coords)
+            if (
+                min(ends[-1], center + span / 2) - max(ends[0], center - span / 2)
+                < 0.12
+            ):
+                continue
+            for offset in [ends[-1] + 0.09, ends[0] - 0.09]:
+                if part.length > 2 and abs(offset - center) > 1.1:
+                    continue
+                if abs(offset) > width / 2 - 0.06:
+                    continue
+                a = [offset, 0, depth]
+                swing = (
+                    math.copysign(span * 0.39, offset - sum(ends) / 2)
+                    if gate["kind"] == "panel"
+                    else 0
+                )
+                if abs(offset + swing) > width / 2 - 0.06:
+                    continue
+                reach = math.sqrt(span**2 - swing**2)
+                line = sh.LineString(
+                    [point(row, a), point(row, [offset + swing, 0, depth - reach])]
+                )
+                if line.distance(paths) < 0.055 or len(
+                    paving.query(line.buffer(0.04), predicate="intersects")
+                ):
+                    continue
+                if gate["kind"] == "panel":
+                    count = math.ceil(span / 0.10)
+                    for j in range(count):
+                        z = depth - (j + 0.5) * reach / count
+                        x = offset + (j + 0.5) * swing / count
+                        h = 1.75 + 0.15 * math.sin((j + 0.5) * math.pi / count)
+                        y = ground(point(row, [x, 0, z])) - base
+                        row["boxes"].append(
+                            [
+                                x,
+                                y + 0.06 + h / 2,
+                                z,
+                                0.064,
+                                h,
+                                reach / count - 0.001,
+                                "#795b47",
+                            ]
+                        )
+                    for height in (0.24, 1.45):
+                        y = ground(point(row, a)) - base
+                        row["rods"].append(
+                            [
+                                [offset - 0.038, y + height, depth],
+                                [offset + swing - 0.038, y + height, depth - reach],
+                                0.06,
+                                "#493b2d",
+                            ]
+                        )
+                else:
+                    row["rods"].extend(
+                        section(row, a, 0, span, 0.81, "#302d29", base, ground, (0, -1))
+                    )
+                return gate["kind"]
+    return None

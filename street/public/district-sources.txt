@@ -156,6 +156,7 @@ avenue De Chateaubriand · reconstructed façades
 Ville de Montréal (VdM) on Mapillary, CC BY-SA 4.0. We used panoramas to estimate walls, openings and entrances. These façade adaptations are available under the same licence.
 https://creativecommons.org/licenses/by-sa/4.0/
 https://www.mapillary.com/app/?pKey=1030559662147870&focus=photo
+https://www.mapillary.com/app/?pKey=1042881524300159&focus=photo
 https://www.mapillary.com/app/?pKey=1056362209274416&focus=photo
 https://www.mapillary.com/app/?pKey=1060750701933927&focus=photo
 https://www.mapillary.com/app/?pKey=1062529235363405&focus=photo
@@ -174,6 +175,7 @@ https://www.mapillary.com/app/?pKey=1095382432590639&focus=photo
 https://www.mapillary.com/app/?pKey=1101858515281426&focus=photo
 https://www.mapillary.com/app/?pKey=1116992803360269&focus=photo
 https://www.mapillary.com/app/?pKey=1219513616010043&focus=photo
+https://www.mapillary.com/app/?pKey=1227697558447247&focus=photo
 https://www.mapillary.com/app/?pKey=1238873587262388&focus=photo
 https://www.mapillary.com/app/?pKey=1249189463076628&focus=photo
 https://www.mapillary.com/app/?pKey=1266029187727457&focus=photo
@@ -215,6 +217,9 @@ https://www.mapillary.com/app/?pKey=543053781996008&focus=photo
 https://www.mapillary.com/app/?pKey=555819516810895&focus=photo
 https://www.mapillary.com/app/?pKey=559376673221347&focus=photo
 https://www.mapillary.com/app/?pKey=562655602968350&focus=photo
+https://www.mapillary.com/app/?pKey=571180302046199&focus=photo
+https://www.mapillary.com/app/?pKey=574095205573627&focus=photo
+https://www.mapillary.com/app/?pKey=580995301114444&focus=photo
 https://www.mapillary.com/app/?pKey=589921276702520&focus=photo
 https://www.mapillary.com/app/?pKey=7848032728630665&focus=photo
 https://www.mapillary.com/app/?pKey=829256809283151&focus=photo
@@ -225,4 +230,5 @@ https://www.mapillary.com/app/?pKey=870351328563096&focus=photo
 https://www.mapillary.com/app/?pKey=8793582470692063&focus=photo
 https://www.mapillary.com/app/?pKey=8799316703426410&focus=photo
 https://www.mapillary.com/app/?pKey=8890164437716021&focus=photo
+https://www.mapillary.com/app/?pKey=975094124429784&focus=photo
 https://www.mapillary.com/app/?pKey=986682606602181&focus=photo
