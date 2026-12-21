@@ -40,3 +40,15 @@ class Atlas(unittest.TestCase):
             }
         }
         self.assertIn("route", atlas.cautions(high))
+
+    def test_height_overrun_is_reported_in_built_atlas(self):
+        self.assertIn(
+            "height",
+            atlas.cautions(
+                {
+                    "height": 10.48,
+                    "issues": [],
+                    "plan": {"wall": [203, -437, 965, 838], "openings": []},
+                }
+            ),
+        )

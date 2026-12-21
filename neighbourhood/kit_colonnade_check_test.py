@@ -20,3 +20,11 @@ class Checks(unittest.TestCase):
         self.assertEqual(len(sample["failed"]), 1)
         self.assertEqual(sum(len(c["corners"]) for c in sample["checks"]), 6)
         self.assertEqual(sum(len(c["obs"]["openings"]) for c in sample["checks"]), 12)
+
+    @unittest.skipUnless(os.getenv("REPLAY_CROPS"), "local photographs required")
+    def test_crest_scores_record_earlier_development_view_and_sidewalk_conflicts(self):
+        (sample,) = check.crest_checks()
+        self.assertEqual(len(sample["checks"]), 3)
+        self.assertIn("upper flight", sample["conflicts"])
+        self.assertEqual(sum(len(c["corners"]) for c in sample["checks"]), 9)
+        self.assertEqual(sum(len(c["obs"]["openings"]) for c in sample["checks"]), 25)

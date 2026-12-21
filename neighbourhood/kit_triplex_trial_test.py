@@ -85,3 +85,20 @@ class Selection(unittest.TestCase):
                 },
             )
         )
+
+    def test_unresolved_site_conflict_prevents_automatic_promotion(self):
+        row = {"width": 8}
+        plan = {
+            "wall": [200, -400, 1000, 840],
+            "openings": [["glazed", 545, 445, 665, 742]],
+            "brick": "#886644",
+            "iron": "#353231",
+            "trim": "#ccbbaa",
+            "stone": "#aa9977",
+        }
+        previous = {"plan": None}
+        fit = {"plan": plan, "used": ["w1", "w2"], "conflicts": ["upper flight"]}
+        self.assertIs(trial.choose(row, previous, fit, "triplex"), previous)
+        candidate = trial.choose(row, previous, fit | {"conflicts": []}, "triplex")
+        self.assertEqual(candidate["family"], "triplex")
+        self.assertTrue(candidate["model"]["panels"])

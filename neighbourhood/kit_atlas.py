@@ -36,6 +36,10 @@ def cautions(d):
         concerns.append(
             "The drawing falls well short of the municipal height. Check for missing storeys."
         )
+    if d["height"] and (grade - top) > 120 * d["height"]:
+        concerns.append(
+            f"The wall height is {(grade - top) / 100:.2f} m. The municipal envelope gives {d['height']:.2f} m. Check the scale and grade."
+        )
     if not plan.get("flight") and any(
         o[-1] < grade - 135 for o in kit_batch.doors(plan)
     ):

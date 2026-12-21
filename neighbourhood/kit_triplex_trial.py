@@ -102,11 +102,25 @@ def complete(k, fit, views, roof):
     return plan
 
 
+def choose(row, previous, fit, family):
+    plan = fit["plan"]
+    if fit.get("conflicts") or not use(previous["plan"], plan):
+        return previous
+    return {
+        "family": family,
+        "used": fit["used"],
+        "model": kit.construct(plan, row["width"], {}),
+        "plan": plan,
+    }
+
+
 def select():
     from neighbourhood import (
         kit_access,
         kit_axes_trial,
+        kit_colonnade_trial,
         kit_portal_review,
+        kit_triplex_crest,
         kit_triplex_finish,
     )
 
@@ -130,6 +144,13 @@ def select():
             "model": kit.construct(plan, row["width"], {}),
             "plan": plan,
         }
+    for family, study in [
+        ("square columns", kit_colonnade_trial),
+        ("triplex with crest", kit_triplex_crest),
+    ]:
+        cases, proposals = study.replay()
+        for k, fit in proposals.items():
+            drawings[k] = choose(cases[k], drawings[k], fit, family)
     guard(all_rows, drawings)
     return all_rows, drawings
 

@@ -42,10 +42,21 @@ def register(row, views, cid):
 
 
 def evaluate():
-    rows, results = kit_colonnade_trial.replay()
+    return audit(*kit_colonnade_trial.replay(), MARKS)
+
+
+def crest_checks():
+    from neighbourhood import kit_triplex_crest
+
+    return audit(
+        *kit_triplex_crest.replay(), MARKS.with_name("kit_triplex_crest_checks.json")
+    )
+
+
+def audit(rows, results, observations):
     all_rows, previous = kit_batch.replay()
     reserved = {r["reserved"] for r in all_rows.values()}
-    marks = dk.read(MARKS)
+    marks = dk.read(observations)
     if set(marks) != {k for k, r in results.items() if r["plan"]}:
         raise ValueError("Incomplete survey")
     samples = []
@@ -59,6 +70,7 @@ def evaluate():
             raise ValueError("Changed fitting cameras")
         sample = {
             "row": row,
+            "conflicts": fit.get("conflicts", []),
             "before": previous[k],
             "plan": fit["plan"],
             "checks": [],
@@ -90,11 +102,20 @@ def evaluate():
 
 def cards():
     output = []
-    for sample in evaluate():
+    for sample in evaluate() + crest_checks():
         row = sample["row"]
         plan = sample["plan"]
         checks = sample["checks"]
         crop = [-400, -600, 2000, 1700]
+        conflict = bool(sample["conflicts"])
+        if conflict:
+            note = "Withheld from the atlas. The stair projects into the mapped sidewalk. Check 3 shows the curved flight and the arched windows that the drawing still squares off."
+            access = "The long flight extends 53 cm beyond the mapped sidewalk edge. The front steps also cross it. The estimated grade differs by 21 cm."
+            camera = "Seven working photos. Check 2 informed development. Checks 1 and 3 show the opposite side of the same panoramas used for the square columns."
+        else:
+            note = "The tree hides much of the upper entrance. Switch to Check 2 to see the balcony projection and Fit 2 for the roof. The check cameras did not supply any dimensions."
+            access = "The raised porch is separate from the long left flight. The curb limits the landing position. The rail and door finishes are approximate."
+            camera = "Five working photos. I excluded one unstable alignment. The wall measures 12.75 m in the model and 10.48 m in the municipal envelope."
         photos = []
         for i, record in enumerate(checks, 1):
             v = kit_duplex_check.encode(row, record["view"], crop)
@@ -123,27 +144,27 @@ def cards():
                 ],
                 "views": photos,
                 "grades": [f"{s}/{n} visible matches" for s in (before, after)],
-                "note": "The tree hides much of the upper entrance. Switch to Check 2 to see the balcony projection and Fit 2 for the roof. The check cameras did not supply any dimensions.",
+                "note": note,
                 "review": [
                     [
                         "Visible openings",
                         f"{before} to {after} of {n}",
-                        f"The same opening can appear in both views. I counted {n - after} misses and {unmatched} unmatched predictions across the two photos. Some are hidden.",
+                        f"Counts include repeated views of one opening. I counted {n - after} misses and {unmatched} unmatched predictions across {len(checks)} photos. Some are hidden.",
                     ],
                     [
                         "Balcony corners",
                         f"{fixed:.1f} to {fitted:.1f} px",
-                        f"Mean error on {len(values)} visible corners with depth fixed at 1.35 m and estimated at {depth:.2f} m. The post setback includes an assumed lip.",
+                        f"Mean error on {len(values)} visible corners with depth fixed at 1.35 m and estimated at {depth:.2f} m. The two slabs share a depth.",
                     ],
                     [
                         "Street access",
                         f"{plan['entry'][2]} estimated rises",
-                        "The raised porch is separate from the long left flight. The curb limits the landing position. The rail and door finishes are approximate.",
+                        access,
                     ],
                     [
                         "Camera check",
                         f"{len(checks)} of {len(checks) + len(sample['failed'])} aligned",
-                        "I excluded one unstable alignment. The roof outline comes from two oblique working views. The height still differs from the municipal envelope.",
+                        camera,
                     ],
                 ],
             }
@@ -156,9 +177,9 @@ if __name__ == "__main__":
     cv.setNumThreads(2)
     kit_duplex_check.write(
         cards(),
-        "Montreal3D-Columns",
+        "Montreal3D-Galleries",
         "Batch",
-        "Square columns",
-        "The fitting step used five working photos. I marked visible openings and corners on separate photographs after freezing the geometry. Opening matches require the same type and at least 40% overlap by intersection over union. The other six candidates lacked convincing square posts or slab edges.",
+        "Fitted",
+        "The two proposals come from eleven difficult façades. I marked visible openings and balcony corners in separate photographs. A match requires the same type and at least 40% intersection over union. The marks test placement. They cannot confirm features hidden by branches or parked cars.",
         "Villeray",
     )
