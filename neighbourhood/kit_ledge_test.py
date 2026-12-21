@@ -99,4 +99,5 @@ class LedgeTest(unittest.TestCase):
         card = cards[0]
         self.assertEqual(card["views"][0]["id"], "1683767242173653")
         self.assertEqual(len(card["errors"]), 2)
+        self.assertIn("24 cm", card["note"])
         self.assertLess(card["errors"][1][1], card["errors"][0][1])

@@ -5,15 +5,26 @@ from pathlib import Path
 
 import cv2 as cv
 
-from neighbourhood import kit, kit_duplex_check, kit_gallery_check, kit_ledge
+from neighbourhood import (
+    kit,
+    kit_columns,
+    kit_duplex_check,
+    kit_gallery_check,
+    kit_ledge,
+)
 from neighbourhood import kit_district as dk
 
 
 def cards():
     rows, base, fits = kit_ledge.replay()
+    parts = kit_columns.replay(rows, base, fits)
     output = []
     for k, obs in dk.read(Path(__file__).with_name("kit_ledge_marks.json")).items():
         row, initial, measured = rows[k], base[k]["plan"], fits[k]
+        note = "The balcony extends to the right edge of the brickwork. The tree hides the left corner in the check photo."
+        if parts[k]:
+            measured = kit_columns.attach(measured, parts[k])
+            note += f" The two working views suggest {parts[k]['width']} cm square columns. Select Side to compare them."
         view, _ = kit_duplex_check.align(k, row)
         if not view or view["id"] != obs["id"]:
             raise ValueError("Cannot compare this corner in another camera")
@@ -33,7 +44,7 @@ def cards():
                 ],
                 "grades": [f"{e[1]:.1f} px error" for e in errors],
                 "errors": errors,
-                "note": "The balcony reaches the right edge of the brickwork. Switch to the side camera to see the two white posts. The tree hides the left corner in the check photo.",
+                "note": note,
                 "review": [
                     [
                         "Width",
