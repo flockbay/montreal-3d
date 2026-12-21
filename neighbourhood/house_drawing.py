@@ -5,7 +5,7 @@ from statistics import median
 import numpy as np
 
 from neighbourhood.block_architect import cells
-from neighbourhood.house_views import ABOVE, MARGIN
+from neighbourhood.house_views import ABOVE, BELOW, MARGIN
 
 KINDS = {
     "window": "sash",
@@ -14,13 +14,14 @@ KINDS = {
     "large_window": "picture",
     "shop_window": "picture",
     "stairwell_glass": "stair",
-    "door": "glazed",
+    "glass_door": "glazed",
+    "solid_door": "small",
     "door_with_sidelight": "side",
     "double_door": "double",
     "sliding_door": "slider",
     "garage": "garage",
 }
-DOORS = {"glazed", "side", "double", "slider"}
+DOORS = {"glazed", "small", "side", "double", "slider"}
 DEPTH = 1.2
 SMALLEST = 22
 YARD = 480
@@ -29,11 +30,13 @@ YARD = 480
 class Frame:
     """Metres across the house and above its ground line, corrected for the map's offset."""
 
-    def __init__(self, house, reading):
+    def __init__(self, house, reading, level=None):
         self.house = house
         self.scale = house["scale"]
         edges = reading["edges"]
         self.ground = edges["ground"]
+        if level is not None:
+            self.ground = house["size"][1] - (level + BELOW) * self.scale
         width = house["width"]
         left, right = (None if edges[k] is None else self.raw(edges[k]) for k in ("left", "right"))
         marks = [self.raw(o["box"][i]) for o in reading["openings"] for i in (0, 2)]
@@ -70,6 +73,16 @@ class Frame:
 
     def y(self, px):
         return (self.ground - px) / self.scale
+
+
+def street_level(houses, readings):
+    """Common height of the front yards above the road, so that neighbours stay aligned."""
+    levels = [
+        (houses[k]["size"][1] - r["edges"]["ground"]) / houses[k]["scale"] - BELOW
+        for k, r in readings.items()
+        if not any(o["kind"] == "garage" for o in r["openings"])
+    ]
+    return median(levels) if levels else None
 
 
 def extended(row, sides):
@@ -196,15 +209,26 @@ def dress(plan, finish, height):
     """Add the lower facing, the roof band and the lintels the kit leaves off sliding doors."""
     l, t, r, b = plan["wall"]
     details = plan.setdefault("details", [])
-    if finish["lower_wall"] and finish["lower_wall_top"] is not None:
-        top = max(t + 60, min(b - 40, height(finish["lower_wall_top"])))
+    base = b
+    if finish["foundation"] and finish["foundation_top"] is not None:
+        base = max(t + 60, min(b, height(finish["foundation_top"])))
+        plan["lintelFloor"] = base
+    layers = [(finish["lower_wall"], finish["lower_wall_top"], base, 0.5), (finish["foundation"], finish["foundation_top"], b, 1.2)]
+    for color, edge, bottom, z in layers:
+        if not color or edge is None:
+            continue
+        top = max(t + 60, height(edge))
+        if top > bottom - 8:
+            continue
         holes = [
-            [o[0], o[1], max(top, o[2]), o[3], o[4]] for o in plan["openings"] if o[4] > top + 1
+            [o[0], o[1], max(top, o[2]), o[3], min(bottom, o[4])]
+            for o in plan["openings"]
+            if o[4] > top + 1 and o[2] < bottom - 1
         ]
-        for x0, x1, y0, y1 in cells({"wall": [l, top, r, b], "openings": holes}):
+        for x0, x1, y0, y1 in cells({"wall": [l, top, r, bottom], "openings": holes}):
             w, h = (x1 - x0) * 100, (y1 - y0) * 100
             details.append(
-                [200 + (x0 + x1) * 50, 860 - (y0 + y1) * 50, w, h, 0.5, 3, finish["lower_wall"]]
+                [200 + (x0 + x1) * 50, 860 - (y0 + y1) * 50, w, h, z, 3, color]
             )
     if finish["roof_edge"] == "sloped_band":
         bottom = finish["roof_edge_bottom"]
@@ -218,9 +242,9 @@ def dress(plan, finish, height):
                 details.append([(a + c) / 2, h - 15, c - a + 41, 29, 2, 10, plan["stone"]])
 
 
-def draw(house, reading):
+def draw(house, reading, level=None):
     """Return a kit plan for every wall and the marks the kit could not hold."""
-    frame = Frame(house, reading)
+    frame = Frame(house, reading, level)
     walls = [list(w) for w in house["walls"]]
     walls[0][1] -= frame.extended[0]
     walls[-1][2] += frame.extended[1]

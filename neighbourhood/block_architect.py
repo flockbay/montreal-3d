@@ -238,7 +238,7 @@ def construct(plan, width):
             if kind == "side":
                 box(x + w * 0.225, d - 40, 0, w * 0.45, 80, 6, frame)
             return
-        if plan.get("lintel", True):
+        if plan.get("lintel", True) and d <= plan.get("lintelFloor", g):
             box(x, b - 15, 2, w + 41, 29, 10, stone)
             if not plan.get("plainLintel"):
                 box(x, b - 33, 2, w * 0.49, 8, 11, stone)

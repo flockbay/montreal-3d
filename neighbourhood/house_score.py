@@ -78,11 +78,9 @@ def measured(root, source):
     data = json.loads(source.read_bytes()) if source.is_file() else {
         p.stem: json.loads(p.read_bytes())["reading"] for p in sorted(source.glob("*.json"))
     }
-    houses = {}
-    for key, reading in data.items():
-        house = json.loads((root / key / "house.json").read_bytes())
-        houses[key] = list(house_drawing.draw(house, reading)[0].values())
-    return houses
+    homes = {k: json.loads((root / k / "house.json").read_bytes()) for k in data}
+    level = house_drawing.street_level(homes, data)
+    return {k: list(house_drawing.draw(homes[k], r, level)[0].values()) for k, r in data.items()}
 
 
 def show(label, table, wrong, verbose):

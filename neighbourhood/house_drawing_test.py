@@ -38,7 +38,7 @@ def reading(**changes):
         "entrance_steps": [],
         "upper_stairs": [],
         "finish": dict(
-            wall="#884433", lower_wall=None, lower_wall_top=None, trim="#ffffff",
+            wall="#884433", lower_wall=None, lower_wall_top=None, foundation=None, foundation_top=None, trim="#ffffff",
             railing="#222222", door="#ffffff", stone_lintels=True, garage=None,
             roof_edge="plain", roof_edge_color="#444444", roof_edge_bottom=None, open_steps=False, balcony_posts=False,
         ),
@@ -76,7 +76,7 @@ class HouseDrawingTest(unittest.TestCase):
         r = reading(
             openings=[
                 opening("patio", "sliding_door", "balcony", 1, 2.5, 0.9, 3),
-                opening("main", "door", "entrance", 4, 5, 0.9, 3),
+                opening("main", "glass_door", "entrance", 4, 5, 0.9, 3),
             ],
             balconies=[platform(0.8, 2.8, 0.9, 1.2, patio=True)],
             entrance_steps=[dict(door="main", risers=5, steps_x=None, landing_left=None, landing_right=None)],
@@ -89,7 +89,7 @@ class HouseDrawingTest(unittest.TestCase):
 
     def test_entrance_landing_above_a_garage_is_not_an_upper_balcony(self):
         r = reading(
-            openings=[opening("d", "door", "entrance", 3, 4, 2.5, 4.6)],
+            openings=[opening("d", "glass_door", "entrance", 3, 4, 2.5, 4.6)],
             balconies=[platform(2, 5, 2.5, 1.2)],
             entrance_steps=[dict(door="d", risers=6, steps_x=px(4.4), landing_left=None, landing_right=None)],
         )
@@ -117,21 +117,29 @@ class HouseDrawingTest(unittest.TestCase):
         row = {"id": "f1", "a": [5, 0], "b": [0, 0], "width": 5.0}
         self.assertEqual(hd.extended(row, info["extended"])["a"], [8, 0])
 
+    def test_neighbours_share_the_yard_level(self):
+        sunk = reading(openings=[opening("g", "garage", "garage", 1, 3.5, 0, 2)])
+        sunk["edges"]["ground"] = py(-1)
+        house = {**HOUSE, "size": [650, 515 + 35]}
+        level = hd.street_level({"a": house, "b": house}, {"a": reading(), "b": sunk})
+        self.assertAlmostEqual(level, 0)
+        self.assertEqual(hd.draw(house, sunk, level)[0]["f1"]["wall"][1], 60)
+
     def test_overlapping_marks_are_separated_and_the_door_keeps_its_place(self):
         r = reading(
             openings=[
                 opening("w", "window", "window", 1, 2.1, 4, 5.5, 2),
-                opening("d", "door", "balcony", 2, 2.9, 3.3, 5.5, 2),
+                opening("d", "solid_door", "balcony", 2, 2.9, 3.3, 5.5, 2),
             ]
         )
         plan = hd.draw(HOUSE, r)[0]["f1"]
-        door, window = (next(o for o in plan["openings"] if o[0] == k) for k in ("glazed", "sash"))
+        door, window = (next(o for o in plan["openings"] if o[0] == k) for k in ("small", "sash"))
         self.assertEqual(door[1], 400)
         self.assertLess(window[3], 400)
 
     def test_outside_stair_connects_landing_to_ground(self):
         r = reading(
-            openings=[opening("d", "door", "entrance", 3, 3.9, 3.2, 5.4, 2)],
+            openings=[opening("d", "glass_door", "entrance", 3, 3.9, 3.2, 5.4, 2)],
             balconies=[platform(2, 5, 3.2, 1.2)],
             upper_stairs=[
                 dict(head_x=px(2.2), level=py(3.2), foot_x=px(0.5), shape="curved", foot_direction="left")

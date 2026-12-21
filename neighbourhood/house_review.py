@@ -39,9 +39,11 @@ def model(root, readings, folder):
     rows = json.loads((root / "input.json").read_bytes())
     plans, notes, meshes, cameras = {}, {}, [], {}
     groups = houses(rows)
+    homes = {k: json.loads((root / k / "house.json").read_bytes()) for k in readings}
+    level = house_drawing.street_level(homes, readings)
     for key, reading in readings.items():
-        house = json.loads((root / key / "house.json").read_bytes())
-        walls, notes[key] = house_drawing.draw(house, reading)
+        house = homes[key]
+        walls, notes[key] = house_drawing.draw(house, reading, level)
         shapes = [house_drawing.extended(r, notes[key]["extended"]) for r in groups[key]]
         for left, right, step in joins(groups[key]):
             if step > 0.1:
@@ -73,7 +75,7 @@ def model(root, readings, folder):
 
 def review(root, key, reading, folder):
     front = cv.imread(str(root / key / "front.jpg"))
-    content = photos(root / key, ("front", "left", "right"))
+    content = photos(root / key, ("front", "left", "right", "other1", "other2"))
     content += [text("`marks`, the reading drawn on `front`:"), picture(draw(front, reading))]
     for name in ("front", "left"):
         path = folder / "angles" / f"{key}-{name}.jpg"

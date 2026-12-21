@@ -180,8 +180,23 @@ def likeness(image, target, box):
     return float(np.corrcoef(a, c)[0, 1])
 
 
-def pick(views):
-    """The clearest front view, then the clearest view from each side."""
+def openness(image, box):
+    """Straight building edges per metre of wall, discounted for leaves in the way."""
+    l, t, r, b = box
+    patch = image[t:b, l:r]
+    leaves = np.mean(cv.inRange(cv.cvtColor(patch, cv.COLOR_BGR2HSV), (31, 45, 22), (88, 255, 255)) > 0)
+    lines = cv.createLineSegmentDetector(cv.LSD_REFINE_NONE).detect(cv.cvtColor(patch, cv.COLOR_BGR2GRAY))[0]
+    if lines is None:
+        return 0.0
+    x, y, u, v = lines.reshape(-1, 4).T
+    lengths = np.hypot(x - u, y - v)
+    tilt = np.abs((np.degrees(np.arctan2(y - v, x - u)) + 45) % 90 - 45)
+    total = lengths[(lengths >= 20) & (tilt <= 8)].sum()
+    return float(min(1, total * 12 / patch[..., 0].size) * (1 - leaves))
+
+
+def pick(views, extra=0):
+    """The clearest front view, then the clearest view from each side, then the next clearest."""
     front = max(views, key=lambda v: v["clear"] - 0.25 * abs(v["angle"]))
     chosen = [("front", front)]
     for name, sign in (("left", -1), ("right", 1)):
@@ -194,7 +209,9 @@ def pick(views):
             chosen.append(
                 (name, max(side, key=lambda v: v["clear"] + 0.2 * min(abs(v["angle"]), 0.8)))
             )
-    return chosen
+    taken = [id(v) for _, v in chosen]
+    rest = sorted((v for v in views if id(v) not in taken), key=lambda v: -v["clear"])
+    return chosen + [(f"other{i + 1}", v) for i, v in enumerate(rest[:extra])]
 
 
 def prepare(key, walls, sources, records, held, out):
@@ -235,13 +252,13 @@ def prepare(key, walls, sources, records, held, out):
         round((MARGIN + plan["width"]) * s),
         round((ABOVE + plan["height"]) * s),
     ]
-    pool = aligned if len(aligned) >= 3 else dict(enumerate(images))
+    pool = aligned if len(aligned) >= 5 else {**dict(enumerate(images)), **aligned}
     views = [
         {
             "index": j,
             "id": cameras[j]["id"],
             "angle": cameras[j]["x"] / cameras[j]["z"],
-            "clear": likeness(i, composite, box) if len(aligned) >= 5 else 0,
+            "clear": likeness(i, composite, box) if len(aligned) >= 5 else openness(i, box),
         }
         for j, i in pool.items()
     ]
@@ -257,7 +274,7 @@ def prepare(key, walls, sources, records, held, out):
         "shift": [float(v) / s for v in shift],
         "views": {},
     }
-    for name, v in pick(views):
+    for name, v in pick(views, 0 if len(aligned) >= 5 else 2):
         cv.imwrite(str(folder / f"{name}.jpg"), ticks(pool[v["index"]], box), [1, 88])
         record["views"][name] = {
             **{k: v[k] for k in ("id", "angle", "clear")},

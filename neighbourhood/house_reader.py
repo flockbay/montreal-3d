@@ -12,9 +12,9 @@ import cv2 as cv
 
 HERE = Path(__file__).parent
 MODEL = "claude-opus-5-6"
-VIEWS = ("front", "left", "right", "merged")
+VIEWS = ("front", "left", "right", "other1", "other2", "merged")
 WINDOWS = ("window", "two_pane_window", "three_pane_window", "large_window", "stairwell_glass", "shop_window")
-DOORS = ("door", "door_with_sidelight", "double_door", "sliding_door")
+DOORS = ("glass_door", "solid_door", "door_with_sidelight", "double_door", "sliding_door")
 NUMBER = {"type": "number"}
 MAYBE = {"type": ["number", "null"]}
 
@@ -80,6 +80,8 @@ SCHEMA = thing(
         wall={"type": "string"},
         lower_wall={"type": ["string", "null"]},
         lower_wall_top=MAYBE,
+        foundation={"type": ["string", "null"]},
+        foundation_top=MAYBE,
         trim={"type": "string"},
         railing={"type": "string"},
         door={"type": "string"},
@@ -148,7 +150,7 @@ def resized(reading, factor):
     for s in r["upper_stairs"]:
         for k in ("head_x", "level", "foot_x"):
             s[k] = number(s[k])
-    for k in ("lower_wall_top", "roof_edge_bottom"):
+    for k in ("foundation_top", "lower_wall_top", "roof_edge_bottom"):
         r["finish"][k] = number(r["finish"][k])
     return r
 
