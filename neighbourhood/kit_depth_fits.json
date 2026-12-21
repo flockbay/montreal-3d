@@ -1,0 +1,647 @@
+{
+  "7300": {
+    "source": "1e1353b76d867bbb9321c3bda41b5c3d43656bd8f3c2415b586cd565e97562a8",
+    "parts": {},
+    "model": "9a9ded770792f0866b09328afa467481abdda6f83b810d0192e57d3f39b5e013",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7316": {
+    "source": "6f222b7f8a887bfa0bae0a615f90d2768d25093b6b4de691b957e065cc350bb0",
+    "parts": {},
+    "model": "7877eb3764c4627a24451a1b8293a24148930cd3a668b22bf8e62e3ef82bb27c",
+    "reason": "Missing camera alignment",
+    "diagnostics": []
+  },
+  "7330": {
+    "source": "52582e00774e8d29ec7ffb86a21fa009a6ea8ba32989455efc20b038377097b7",
+    "parts": {},
+    "model": "d4f8d9757424720385f88619216cff812be2fb28429de905a3e40a63dec5e4f8",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7331": {
+    "source": "f8d336244958004c310b10a0387b908e75e6abc2072e118aaa3bb6cebb00d185",
+    "parts": {
+      "balcony": {
+        "name": "Projecting balcony",
+        "description": "The front slab and guard agree in both working images. The search range includes an allowance for camera alignment.",
+        "parameters": {
+          "Span": "3.84 m",
+          "Projection": "1.72 m",
+          "Floor height": "8.52 m",
+          "Depth range": "1.57\u20131.87 m",
+          "Fitted decks": "1"
+        },
+        "bounds": [
+          -1.6388854059204678,
+          8.049999999999999,
+          -0.21,
+          2.601114594079532,
+          10.049999999999999,
+          1.97
+        ],
+        "confidence": 0.63,
+        "decks": [
+          {
+            "index": 0,
+            "before": [
+              408,
+              792,
+              8,
+              1.51,
+              "plain"
+            ],
+            "after": [
+              408,
+              792,
+              8,
+              1.72,
+              "plain"
+            ],
+            "z": 1.72,
+            "height": 87,
+            "confidence": 0.63,
+            "interval": [
+              1.57,
+              1.87
+            ]
+          }
+        ]
+      }
+    },
+    "model": "6bcc57705b760b3d5e69295a4a1a5f213fea26602868e75a1b70c37de42501b7",
+    "reason": null,
+    "diagnostics": [
+      {
+        "prior": 1.51,
+        "peak": 1.72,
+        "selected": 1.72,
+        "reason": null,
+        "interval": [
+          1.57,
+          1.87
+        ],
+        "margin": 0.176,
+        "peaks": [
+          1.76,
+          1.74,
+          1.68
+        ],
+        "drawing": -0.081,
+        "candidate": 0.237,
+        "bands": [
+          0.128,
+          0.178,
+          0.404
+        ],
+        "evidence": 0.407,
+        "indices": [
+          0
+        ],
+        "raw": 1.4,
+        "rawScore": 0.0
+      }
+    ]
+  },
+  "7341": {
+    "source": "be2530a17d72e28541a843053d2ff0bfb5195bc5ef83b2bbb4006747f6969da6",
+    "parts": {},
+    "model": "49f52b2e7df33f53b57f90960e1f01ec1c08652262dddf6bb91549ca6cc1ba51",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7342": {
+    "source": "839af04ec48be09dc01e3e8322e0236a5a5711f1a8460a81d7295c5a36e08763",
+    "parts": {},
+    "model": "eb1261012bf33e572419b3ba8404b7b23cc1159f1c394871a8af58cec73c1fa8",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7347": {
+    "source": "b908bae24118dba68702ffec01ec1a302b19471798031e6ea492ab940222d670",
+    "parts": {},
+    "model": "6a68a130aa5821f602ff9d69a10176af41264647f8a9b0e7d9468de93bf59598",
+    "reason": "No supported depth change",
+    "diagnostics": [
+      {
+        "prior": 1.57,
+        "peak": 1.62,
+        "selected": 1.57,
+        "reason": "No cross-band agreement",
+        "interval": [
+          1.55,
+          1.67
+        ],
+        "margin": 0.142,
+        "peaks": [
+          1.62,
+          1.62,
+          1.94
+        ],
+        "drawing": 0.033,
+        "candidate": 0.177,
+        "bands": [
+          0.133,
+          0.222,
+          0.178
+        ],
+        "evidence": 0.431,
+        "indices": [
+          0
+        ],
+        "raw": 1.4,
+        "rawScore": 0.071
+      }
+    ]
+  },
+  "7352": {
+    "source": "891fd7bf24ee4fbdb14a527d087aa14d11a0de46c466ef737738763a0f9c3a68",
+    "parts": {},
+    "model": "071117acea23f80f75a49c86d2e99f2689ecd73ebc35fa407af13019ff14e664",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7353": {
+    "source": "9f33257506a3a6607fed0a32a88f508c75d21c02a85f7aac843a5fe93ace5af9",
+    "parts": {},
+    "model": "bf5b75770fefcb56d6415f641ce90b69b686606e3c573574ee732559a36ad5c0",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7358": {
+    "source": "6487ab40e6e92237d01c0973992bc9fe220cd04cbbf4f29229c8851456c418e4",
+    "parts": {},
+    "model": "b62ad97d39eb86e2ecff8f5f7b3188f88af677080a1e957f8ce89396314726a2",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7359": {
+    "source": "efb6b9c62f920bc2ad67e51aada6cdb504cb6d7b5125d8268d12d5fe31fd4120",
+    "parts": {},
+    "model": "6b8cbdfb5ed5acd5ef161466babb8bc929c03b6dd30a8424204f9f6ffc1c9d86",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7364": {
+    "source": "c53e6a77bfa5273ca3ae9f8b978f22dc8619ee8269a495e34a15121735bb30d0",
+    "parts": {},
+    "model": "364b26f933569196451e8a70c44b0cf7a64e146bb3b69b8deb834c15c61e374c",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7365": {
+    "source": "0bb64ae0eb03c3918141c3f4f0123cf5ef275623c487f0d66e1e65533405cffa",
+    "parts": {},
+    "model": "900261f525076138faa7f2bb02963880d841a1eca03b5f457edbc914b0bc8514",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7375": {
+    "source": "a0bd19d0ef655078556813f43d6f60683d9f6a18e89a98c687554c4729ce32e7",
+    "parts": {},
+    "model": "a6e476ab402ca885372709d3a45b877c2e05909a757fc6e50c92801d973c64d0",
+    "reason": "No supported depth change",
+    "diagnostics": [
+      {
+        "prior": 1.3,
+        "peak": 1.26,
+        "selected": 1.3,
+        "reason": "No resolved change",
+        "interval": [
+          1.21,
+          1.33
+        ],
+        "margin": 0.079,
+        "peaks": [
+          1.26,
+          1.26
+        ],
+        "drawing": 0.029,
+        "candidate": 0.179,
+        "bands": [
+          0.187,
+          0.171
+        ],
+        "evidence": 0.596,
+        "indices": [
+          0,
+          2
+        ],
+        "raw": 0.8,
+        "rawScore": -0.05
+      },
+      {
+        "prior": 1.3,
+        "peak": 1.28,
+        "selected": 1.3,
+        "reason": "No resolved change",
+        "interval": [
+          1.24,
+          1.34
+        ],
+        "margin": 0.11,
+        "peaks": [
+          1.28,
+          1.3
+        ],
+        "drawing": 0.137,
+        "candidate": 0.148,
+        "bands": [
+          0.188,
+          0.109
+        ],
+        "evidence": 0.607,
+        "indices": [
+          1,
+          3
+        ],
+        "raw": 1.32,
+        "rawScore": 0.05
+      }
+    ]
+  },
+  "7380": {
+    "source": "97862ea83c815db4fc50e15580e484a8e8e76dff97c979f3523920cf348a2bd9",
+    "parts": {},
+    "model": "ddd4e92c024cda4eac725efce6b0c9d43b74284ac8a65ded1215996c5d587777",
+    "reason": "Missing camera alignment",
+    "diagnostics": []
+  },
+  "7391": {
+    "source": "fad150073eee63c91a64ecd78a6ca752b9e26fad6b2b53c754f25a9b49cb215c",
+    "parts": {},
+    "model": "1cc68d99852c730b566c8bbac8fe03f3933514ae5a48c997a835548cc2b9be9f",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7394": {
+    "source": "9ef12ad300ee12811bdb9969e54b45b01e814231c6c1975a4e7f0fe7569e7884",
+    "parts": {},
+    "model": "e1d94b27e4497f11ea5954c3054343cc14501acfd1e57a23afeed1415e0b3285",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7403": {
+    "source": "830872fa90317e7b2112af44bf9727c609370477eec0e3f179d7222f18a42927",
+    "parts": {},
+    "model": "18ccd922a8fcb387a8e39aced82cc571acc9a7505b0883fb81da82c4d614e145",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7410": {
+    "source": "ceca7e6d6af62617a08fd3197b2f20192039ee4faf6681643547f47413d16786",
+    "parts": {},
+    "model": "2b0429d7a3bdc7dd5b156fa12f0572cf1d4e396df0b3dd77bed3299e0b11e80b",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7416": {
+    "source": "9f9205549e6797f0e6e235b98e98a84f8b761be35ef7d84dbb2a37853d163c66",
+    "parts": {},
+    "model": "5f50722ac8bc0db2a29f2af92cbbb4b2b54931e76ccfe77dcec1e08a29f3053a",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7419": {
+    "source": "0cde56c20ebd714f0dba0464288e439be61f4e9fae338c29c7cacf597926f05f",
+    "parts": {},
+    "model": "bd82283dd31133c00b8afa14bac991befa231c51f32552e67726706bc7f1e47d",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7426": {
+    "source": "3f48e51a0ccf4966795ce358d4e24cefba05c73faebd5fb3805bc3538f293e07",
+    "parts": {},
+    "model": "548f6274ca6ad877d0ef73f66318f5b9e5063e50330e670cf30d1550ab85addf",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7431": {
+    "source": "20ded6d95b0c6beb0046b4e788899fc43e813c2ab0b7d23b4e232e340982431e",
+    "parts": {
+      "balcony": {
+        "name": "Projecting balcony",
+        "description": "The front slab and guard agree in both working images. The search range includes an allowance for camera alignment.",
+        "parameters": {
+          "Span": "2.60 m",
+          "Projection": "1.18 m",
+          "Floor height": "7.65 m",
+          "Depth range": "1.12\u20131.26 m",
+          "Fitted decks": "2"
+        },
+        "bounds": [
+          -2.946210288100913,
+          7.180000000000001,
+          -0.21,
+          0.053789711899087156,
+          9.18,
+          1.43
+        ],
+        "confidence": 0.807,
+        "decks": [
+          {
+            "index": 0,
+            "before": [
+              244,
+              504,
+              95,
+              1.07,
+              "plain"
+            ],
+            "after": [
+              244,
+              504,
+              95,
+              1.18,
+              "plain"
+            ],
+            "z": 1.18,
+            "height": 87,
+            "confidence": 0.807,
+            "interval": [
+              1.12,
+              1.26
+            ]
+          },
+          {
+            "index": 1,
+            "before": [
+              244,
+              504,
+              367,
+              1.07,
+              "plain"
+            ],
+            "after": [
+              244,
+              504,
+              367,
+              1.18,
+              "plain"
+            ],
+            "z": 1.18,
+            "height": 87,
+            "confidence": 0.751,
+            "interval": [
+              1.12,
+              1.26
+            ]
+          }
+        ]
+      }
+    },
+    "model": "6b01889462f05557bc1b94187ad9e586b33b6ec8c0f361d4ed5be977f1a25810",
+    "reason": null,
+    "diagnostics": [
+      {
+        "prior": 1.07,
+        "peak": 1.18,
+        "selected": 1.18,
+        "reason": null,
+        "interval": [
+          1.12,
+          1.26
+        ],
+        "margin": 0.092,
+        "peaks": [
+          1.2,
+          1.18
+        ],
+        "drawing": -0.086,
+        "candidate": 0.286,
+        "bands": [
+          0.303,
+          0.268
+        ],
+        "evidence": 0.916,
+        "indices": [
+          0,
+          1
+        ],
+        "raw": 1.32,
+        "rawScore": -0.137
+      }
+    ]
+  },
+  "7434": {
+    "source": "941e91de7a382299f1a73908ec5c0c46a273da774e32febcbb1b47450821ba4c",
+    "parts": {},
+    "model": "c2400ee6137a2421218d435f5f08e5b4746a7d996d3f2b0f0895ae2c9a6077db",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7437": {
+    "source": "0df6fdfb0d02aaf5355137ec68f626212b9382339678b1c84be2b36ab84ffcdf",
+    "parts": {},
+    "model": "9c7d9ba02971e977031f8c5c184470f347d9a09cd4b5889294e829653c404a0a",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7444": {
+    "source": "4e4c481caf274f6a7ed22e467bf83efb6589ebc70330c9f34013fe5a046ff5b1",
+    "parts": {},
+    "model": "1da7f0383554c68d2b78fede16846697f2eded1dd7ddcc22212d7aa5efb790e8",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7447": {
+    "source": "3b6a96383be8d7b5af3389bd7229fe82da7ad28b4c9d2e747cec2353aafa98bc",
+    "parts": {},
+    "model": "c9fbc01886b644f3ba08b6da0ef59020dc950e55249466be7c0890edff0e934d",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7453": {
+    "source": "7e0659216693114e7f58d4a5882dc006d8ec459b447d20d954438eb6559f7403",
+    "parts": {},
+    "model": "d4e0e97d6968ff18dfc1a14f686325d98ac34be0fd4a99736b91bcb4cf63f28c",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7458": {
+    "source": "65af091c82e17152a84c71593e845a0ee90e109e20383d08842199c32f24f827",
+    "parts": {},
+    "model": "706160578bbe81baa13d5deb30da4d93d038609a8dd079ba353ea062b737322c",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7459": {
+    "source": "8bf824905e3bc508f996d4341d96648ea38954c91e7645a7b6f6b061eba405d7",
+    "parts": {},
+    "model": "4f09ca64aa7dbd649fe21ea5692d1fc798cc8e0ca00d808ae41d6e8baf56e8c5",
+    "reason": "Insufficient angle separation",
+    "diagnostics": []
+  },
+  "7462": {
+    "source": "0f363eafbec0ae566f70891a8d5887b903550e81913fe15a2734f89242f53699",
+    "parts": {},
+    "model": "f2048e7d84ae0f6dbab7ec9e0529471f8f6c0009af55c0fed8d999d6df0014ad",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7470": {
+    "source": "985bdfe73eed21fbb10e1bedbfd897217fcc615df01e4061bc1a671cdfec2454",
+    "parts": {},
+    "model": "02178fecafe222e8768a166fd2785385a7d34778e6a5a47c949f2412aa3d90ea",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7472": {
+    "source": "cd5efb549749ce4982d712c2fa74c28b054e12b0cab41ce088860deb37861b12",
+    "parts": {},
+    "model": "03e45f5eb8761dc3540cdd2bd1c2e61b1e9ce263a35bf0fc8cb8d08ba866052c",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7473": {
+    "source": "a322bf32d415c8ac00f6c2c2799cfe74d1342874d576ac37b19db863e3dfd383",
+    "parts": {},
+    "model": "a4ba4442e27b7b8b23bdac2e909527d734060a10f030c133246c668e9545544b",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7476": {
+    "source": "ad345da3792d172a8bfa41219998be4f04b011499abd0e765560b71c3ee76017",
+    "parts": {},
+    "model": "05bda5d68639d76fab3ecd8c6da7dede8a673d4de82228da803cf6bced7cdfb6",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7477": {
+    "source": "e82ed2308889bdcfdb0d5926ccd87614afe51cae895bfe91361d871647adfae5",
+    "parts": {},
+    "model": "93eb794d89db6b67c6f2e6824340fdeab1fa4426298e4038aeb0250a17a779a7",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7480": {
+    "source": "88e00bb0e36657d526135afab0db632e65884b1c3648e043fc1f4d77c5eea9fb",
+    "parts": {},
+    "model": "85c2c21deeaea9efa48905c4ebd34e9c563167dbba35d8fd832562580d04c87f",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7485": {
+    "source": "6a78e8d12091de84180944e37f2528b4f1aab0916f235e343c8117a0a8852bad",
+    "parts": {},
+    "model": "05b1e2a496aedcbadef8648a24845b3c79735c64ecb46e3c298402f328d1fe75",
+    "reason": "No supported depth change",
+    "diagnostics": [
+      {
+        "prior": 1.16,
+        "peak": 1.08,
+        "selected": 1.16,
+        "reason": "Incomplete upper stack",
+        "interval": [
+          0.98,
+          1.42
+        ],
+        "margin": 0.011,
+        "peaks": [
+          1.12,
+          1.32
+        ],
+        "drawing": 0.01,
+        "candidate": 0.036,
+        "bands": [
+          0.006,
+          0.066
+        ],
+        "evidence": 0.67,
+        "indices": [
+          0
+        ],
+        "raw": 1.04,
+        "rawScore": 0.013
+      }
+    ]
+  },
+  "7486": {
+    "source": "7a24e4c0f7a0f8d3e159c5309efe97c69531663036e9cb738e264b5d3fd91398",
+    "parts": {},
+    "model": "9f18466671e56f86b352af5dfadb0eb7d8242c06a5453944067a1589532df837",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7489": {
+    "source": "66367cf9f88ab81b2f583df73709aeaf7dce5dc19df28ac7a72d0ebe4bba1542",
+    "parts": {},
+    "model": "fa174fa3459b439b6b1ad66e3e92cf77ec611277408e2f615b0132558c1f1642",
+    "reason": "No supported depth change",
+    "diagnostics": [
+      {
+        "prior": 1.16,
+        "peak": 1.2,
+        "selected": 1.16,
+        "reason": "Incomplete upper stack",
+        "interval": [
+          1.12,
+          1.26
+        ],
+        "margin": 0.34,
+        "peaks": [
+          1.2,
+          1.2
+        ],
+        "drawing": 0.193,
+        "candidate": 0.342,
+        "bands": [
+          0.592,
+          0.091
+        ],
+        "evidence": 0.713,
+        "indices": [
+          0,
+          1
+        ],
+        "raw": 0.8,
+        "rawScore": 0.121
+      }
+    ]
+  },
+  "7490": {
+    "source": "c1634f74cb3bf0b2f1989b57acf0aa9a67cf4711a3eb9b3fda12627b56c31598",
+    "parts": {},
+    "model": "637104e40b008dc46deaad9a29515e91c46722c2cde0937291e09ba257a65027",
+    "reason": "No verified upper balcony",
+    "diagnostics": []
+  },
+  "7497": {
+    "source": "95d1a7c0a80e388d5c60e21a5915e341524fa11471c81b99caaa5f096a03aba7",
+    "parts": {},
+    "model": "0433fa6cbaea310d1e3cb23749a1037a9b5a6cf243c86772ba2dfbe7eea5c45a",
+    "reason": "No supported depth change",
+    "diagnostics": [
+      {
+        "prior": 1.54,
+        "peak": 1.44,
+        "selected": 1.54,
+        "reason": "Ambiguous disparity",
+        "interval": [
+          1.35,
+          1.85
+        ],
+        "margin": 0.038,
+        "peaks": [
+          1.8,
+          1.44,
+          1.5
+        ],
+        "drawing": -0.025,
+        "candidate": 0.055,
+        "bands": [
+          0.075,
+          0.07,
+          0.021
+        ],
+        "evidence": 0.646,
+        "indices": [
+          1
+        ],
+        "raw": 1.48,
+        "rawScore": 0.025
+      }
+    ]
+  }
+}
