@@ -1,6 +1,10 @@
-# Rue Drolet
+# Montréal 3D
 
-[Public walk](https://rue-drolet.vercel.app) on the Peich Vercel team. A static Next.js export streams both rows from the same origin. A shared URL preserves the position in metres and which side the viewer faces. The site requests no indexing. Anyone can download the public geometry and its material textures.
+[Open the public map](https://montreal3d.vercel.app/) or [take the guided walk](https://montreal3d.vercel.app/walk.html). The map opens in Villeray. Select **Façades** to tour the buildings or **Search** and **Filmed block** to compare reconstructions. The previous host redirects to this domain. Shared links with `m` or `side` open the walk. Run `node city-walk.cjs https://montreal3d.vercel.app` after deployment to test the map, walk and catalogue.
+
+## Guided walk
+
+A static Next.js export streams both rows from the same origin. A shared URL preserves the position in metres and which side the viewer faces. The site requests no indexing. Anyone can download the public geometry and its material textures.
 
 ## Rebuild on the mini
 
@@ -22,19 +26,19 @@ The production project is peich/rue-drolet. Deploy only the contents of out/ and
 
 ## Villeray district
 
-The [district viewer](https://rue-drolet.vercel.app/villeray.html#overview) uses six generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving and the public catalogue. The complete staging area on the mini is runs/district/paving/publish. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
+The [district viewer](https://montreal3d.vercel.app/#overview) uses six generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving and the public catalogue. The complete staging area on the mini is runs/district/city-viewer/publish. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
 
-[Look along Drolet](https://rue-drolet.vercel.app/villeray.html?q=7413+drolet&view=street&look=along) to inspect the asphalt and sidewalk materials shared by both viewers. The district uses municipal sidewalk outlines and estimates a 10.5 cm rise above the terrain. The cracks and slab joints are illustrative. Run `node paving-walk.cjs https://rue-drolet.vercel.app` to check texture loading, road contrast, crossing paint and the mobile walk.
+[Look along Drolet](https://montreal3d.vercel.app/?q=7413+drolet&view=street&look=along) to inspect the asphalt and sidewalk materials shared by both viewers. The district uses municipal sidewalk outlines and estimates a 10.5 cm rise above the terrain. The cracks and slab joints are illustrative. Run `node paving-walk.cjs https://montreal3d.vercel.app` to check texture loading, road contrast, crossing paint and the mobile walk.
 
-The search accepts business names, for example [Huis Clos](https://rue-drolet.vercel.app/villeray.html?q=huis+clos). A link with `?shop=<key>` selects an exact survey record. Each storefront card distinguishes estimated designs from signs drawn with a photographic reference. The city survey describes past occupancy. The viewer does not confirm that a business is still open.
+The search accepts business names, for example [Huis Clos](https://montreal3d.vercel.app/?q=huis+clos). A link with `?shop=<key>` selects an exact survey record. Each storefront card distinguishes estimated designs from signs drawn with a photographic reference. The city survey describes past occupancy. The viewer does not confirm that a business is still open.
 
 ## Saint-Denis and Henri-Julien
 
-[Tour the 46 drafts](https://rue-drolet.vercel.app/villeray.html?facades=39) or choose **Search** and **Explore 46 façades**. The arrows visit each address. **Base model** and **City 360°** keep the camera fixed. Closing the tour leaves you in the street with the reconstructed façades visible. Some entrances, floors and stairs are missing. The two joined fronts share a simplified roof outline in both views.
+[Tour the 46 drafts](https://montreal3d.vercel.app/?facades=39) or choose **Search** and **Explore 46 façades**. The arrows visit each address. **Base model** and **City 360°** keep the camera fixed. Closing the tour leaves you in the street with the reconstructed façades visible. Some entrances, floors and stairs are missing. The two joined fronts share a simplified roof outline in both views.
 
 From the repository root, use the Python environment in [the transfer notes](../neighbourhood/transfer.md). Run `python -m neighbourhood.kit_triplex_trial --select` to reproduce the selected drawings and `python -m neighbourhood.kit_public` to write `street/public/district/facades.bin` and update the credits. Run both before rebuilding. The exporter verifies the signatures and includes geometry and colours only. It centres each wall on its mapped span and compresses deep recesses to clear the municipal shell. The renderer fits the entry paths to terrain. Keep the local review photos and survey notes outside staging.
 
-Run `node facade-walk.cjs https://rue-drolet.vercel.app` from street with the browser environment below to verify the route. Preserve all six district files and the catalogue when staging. The eight-stop photo study has its own deployment.
+Run `node facade-walk.cjs https://montreal3d.vercel.app` from street with the browser environment below to verify the route. Preserve all six district files and the catalogue when staging. The eight-stop photo study has its own deployment.
 
 ## District performance check
 
@@ -52,7 +56,7 @@ Each 390 × 844 viewport starts in a fresh browser context. The script saves the
 
 ## Street detail in the district
 
-[7413 rue Drolet](https://rue-drolet.vercel.app/villeray.html?q=7413+drolet&view=street) opens at walking height. [7460 Drolet](https://rue-drolet.vercel.app/villeray.html?q=7460+drolet&view=street&source=city) opens facing the even side. Switching between Frontage and City 360° preserves the camera. Only the comparison row changes. The roof confidence layer shows municipal shells.
+[7413 rue Drolet](https://montreal3d.vercel.app/?q=7413+drolet&view=street) opens at walking height. [7460 Drolet](https://montreal3d.vercel.app/?q=7460+drolet&view=street&source=city) opens facing the even side. Switching between Frontage and City 360° preserves the camera. Only the comparison row changes. The roof confidence layer shows municipal shells.
 
 ### Adding a reconstructed street
 
