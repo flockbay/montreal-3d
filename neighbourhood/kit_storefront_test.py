@@ -116,3 +116,13 @@ class StorefrontTest(unittest.TestCase):
         self.assertEqual(sum(o[0] == "side" for o in found["front-142"]["openings"]), 2)
         self.assertEqual(found["front-144"]["openings"][0][0], "sash")
         self.assertGreater(found["front-144"]["openings"][-1][-1], 792)
+
+    def test_frozen_seven_drawings_include_five_abstentions(self):
+        from neighbourhood import kit_storefront_trial
+
+        rows, _, fits = kit_storefront_trial.replay()
+        self.assertEqual(len(rows), 7)
+        self.assertEqual(sum(r["plan"] is not None for r in fits.values()), 2)
+        self.assertEqual(sum(bool(r["reason"]) for r in fits.values()), 5)
+        for r in fits.values():
+            self.assertEqual(r["geometry"][0] == r["geometry"][1], r["plan"] is None)
