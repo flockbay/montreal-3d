@@ -27,3 +27,30 @@ class RegistrationTest(unittest.TestCase):
     def test_textureless_pair(self):
         image = np.zeros((400, 400), dtype=np.uint8)
         self.assertIsNone(rescue.align(image, image))
+
+
+class CrossTrackTest(unittest.TestCase):
+    def row(self, ids, shift, side):
+        return {
+            "views": [
+                {"id": ids[0], "pose": [0, 1.65, 12], "shift": [0, 0]},
+                {"id": ids[1], "pose": [10, 1.65, 12], "shift": [shift, 0]},
+            ],
+            "face": {"a": [5 * side, 0], "b": [0, 0]},
+        }
+
+    def test_reversing_wall_direction_preserves_world_offset(self):
+        rows = [self.row("ab", -200, 1), self.row("cd", 1000 / 7, -1)]
+        np.testing.assert_allclose(rescue.offset(rows, {"e", "f"}), [0, 2], atol=1e-6)
+
+    def test_exclude_shared_panoramas_and_count_same_pair_once(self):
+        rows = [
+            self.row("ab", -200, 1),
+            self.row("cd", 1000 / 7, -1),
+            self.row("dc", -200, 1),
+        ]
+        self.assertIsNone(rescue.offset(rows, {"a", "f"}))
+
+    def test_refuse_disagreement(self):
+        rows = [self.row("ab", -200, 1), self.row("cd", -200, -1)]
+        self.assertIsNone(rescue.offset(rows, set()))

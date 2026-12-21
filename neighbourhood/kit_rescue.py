@@ -112,20 +112,76 @@ def select(face, cameras):
     }, None
 
 
-def freeze():
+def offset(rows, exclude):
+    """Infer the common cross-street translation from nearly parallel camera runs."""
+    estimates = {}
+    for r in rows:
+        a, b = r["views"]
+        pair = frozenset([a["id"], b["id"]])
+        if exclude & pair:
+            continue
+        x, _, z = a["pose"]
+        u, _, d = b["pose"]
+        baseline = u - x
+        if abs(z - d) > 0.5 or abs(baseline) < 5:
+            continue
+        ratio = (b["shift"][0] - a["shift"][0]) / (100 * baseline)
+        if abs(ratio) > 0.4:
+            continue
+        # For a parallel baseline B and camera range D, disparity is B*(1-D/true_range).
+        correction = (z + d) * 0.5 * ratio / (1 - ratio)
+        dx, dy = np.subtract(r["face"]["a"], r["face"]["b"])
+        delta = correction * np.array([dy, -dx]) / math.hypot(dx, dy)
+        estimates.setdefault(pair, []).append(delta)
+    if len(estimates) < 2:
+        return None
+    values = np.array([np.median(g, axis=0) for g in estimates.values()])
+    center = np.median(values, axis=0)
+    if np.linalg.norm(values - center, axis=1).max() > 0.55:
+        return None
+    return center
+
+
+def recrop(row, controls):
+    ids = {v["id"] for v in row["views"]}
+    delta = offset(controls, ids)
+    if delta is None:
+        return False
+    face = row["face"].copy()
+    for k in ("a", "b"):
+        face[k] = np.add(face[k], delta).tolist()
+    row.update(
+        face=face,
+        width=math.dist(face["a"], face["b"]),
+        translation=delta.tolist(),
+        views=[dk.camera(face, v["id"]) for v in row["views"]],
+    )
+    return True
+
+
+def freeze(cross_track=False):
+    sealed = (
+        dk.read(Path(__file__).with_name("kit_rescue_fits.json"))
+        if cross_track
+        else None
+    )
+    prefix = "ct" if cross_track else "br"
     cameras = survey("vOlLeCIfGjN7D5XspdK2UZ")
     rows, records = {}, {}
     for key, face, *_ in kit_screen.pool():
         if face["street"] != "rue Berri":
             continue
-        k = "br" + key[-3:]
+        k = prefix + key[-3:]
         row, reason = select(face, cameras)
         record = records[k] = {"name": face["address"], "skip": reason}
         if row is None:
             continue
+        if cross_track and not recrop(row, sealed["rows"].values()):
+            record["skip"] = "No independent camera correction"
+            continue
         dk.save(k, row)
         result = align(*(cv.imread(str(dk.DIST / f"{k}-{j}.jpg"), 0) for j in (0, 1)))
-        if result is None:
+        if result is None or (cross_track and abs(result[0]) > 80):
             record["skip"] = "No dominant displacement"
             continue
         row["tiles"] = result[2]
@@ -149,11 +205,19 @@ def freeze():
         "signature": kit.signature(results),
     }
     kit_trial.verify(rows, frozen)
-    kit_screen.snapshot(WORK / "berri_fits.json", frozen)
+    if cross_track and cameras != sealed["cameras"]:
+        raise ValueError("Changed survey")
+    kit_screen.snapshot(
+        WORK / ("cross_track.json" if cross_track else "berri_fits.json"), frozen
+    )
     print(kit_screen.summary(list(records.values())))
 
 
 if __name__ == "__main__":
     cv.setNumThreads(2)
     os.umask(0o077)
-    freeze()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cross-track", action="store_true")
+    freeze(parser.parse_args().cross_track)
