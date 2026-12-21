@@ -1,0 +1,154 @@
+import unittest
+
+from neighbourhood import house_drawing as hd
+from neighbourhood.block_architect import construct
+
+HOUSE = {
+    "origin": -4.0,
+    "width": 8.0,
+    "height": 8.0,
+    "scale": 50,
+    "walls": [["f1", 0.0, 8.0, 0.0]],
+    "views": {
+        "front": {"x": 0.0, "z": 15.0, "h": 2.4},
+        "left": {"x": -9.0, "z": 15.0, "h": 2.4},
+        "right": {"x": 9.0, "z": 15.0, "h": 2.4},
+    },
+}
+
+
+def px(x):
+    return (x + hd.MARGIN) * 50
+
+
+def py(y):
+    return 515 - y * 50
+
+
+def opening(key, kind, role, x0, x1, y0, y1, floor=1):
+    box = [px(x0), py(y1), px(x1), py(y0)]
+    return dict(id=key, floor=floor, kind=kind, role=role, box=box, seen="clear")
+
+
+def reading(**changes):
+    base = {
+        "edges": {"left": px(0), "right": px(8), "roof": py(8), "ground": py(0)},
+        "openings": [],
+        "balconies": [],
+        "entrance_steps": [],
+        "upper_stairs": [],
+        "finish": dict(
+            wall="#884433", lower_wall=None, lower_wall_top=None, trim="#ffffff",
+            railing="#222222", door="#ffffff", stone_lintels=True, garage=None,
+            roof_edge="plain", roof_edge_color="#444444", roof_edge_bottom=None, open_steps=False, balcony_posts=False,
+        ),
+        "hidden": "",
+    }
+    return {**base, **changes}
+
+
+def platform(x0, x1, level, depth, patio=False):
+    corners = {
+        name: [px(x + (x - eye["x"] - 4) * depth / (15 - depth)) for x in (x0, x1)]
+        for name, eye in HOUSE["views"].items()
+    }
+    return dict(left=px(x0), right=px(x1), level=py(level), raised_patio=patio, front_corners=corners)
+
+
+class HouseDrawingTest(unittest.TestCase):
+    def test_measured_size_reaches_the_drawing(self):
+        plans, _ = hd.draw(HOUSE, reading(openings=[opening("a", "window", "window", 1, 1.7, 1, 2.8)]))
+        self.assertEqual(plans["f1"]["openings"], [["sash", 300, 580, 370, 760]])
+
+    def test_visible_edges_correct_the_map_offset(self):
+        shifted = reading(openings=[opening("a", "window", "window", 2, 3, 1, 2)])
+        shifted["edges"].update(left=px(1), right=px(9))
+        plans, info = hd.draw(HOUSE, shifted)
+        self.assertAlmostEqual(info["shift"], 1)
+        self.assertEqual(plans["f1"]["openings"][0][1], 300)
+
+    def test_balcony_depth_comes_from_the_shift_between_photos(self):
+        for d in (0.9, 1.8):
+            _, info = hd.draw(HOUSE, reading(balconies=[platform(2, 5, 3, d)]))
+            self.assertAlmostEqual(info["depths"][0], d, places=1)
+
+    def test_ground_floor_balcony_door_gets_no_public_steps(self):
+        r = reading(
+            openings=[
+                opening("patio", "sliding_door", "balcony", 1, 2.5, 0.9, 3),
+                opening("main", "door", "entrance", 4, 5, 0.9, 3),
+            ],
+            balconies=[platform(0.8, 2.8, 0.9, 1.2, patio=True)],
+            entrance_steps=[dict(door="main", risers=5, steps_x=None, landing_left=None, landing_right=None)],
+        )
+        plan = hd.draw(HOUSE, r)[0]["f1"]
+        self.assertEqual([a[0] for a in plan["approaches"]], [650])
+        self.assertEqual([d[4] for d in plan["decks"]], ["plain", "low"])
+        self.assertEqual(len(hd.upper_balconies(plan)["decks"]), 1)
+        construct(plan, 8)
+
+    def test_entrance_landing_above_a_garage_is_not_an_upper_balcony(self):
+        r = reading(
+            openings=[opening("d", "door", "entrance", 3, 4, 2.5, 4.6)],
+            balconies=[platform(2, 5, 2.5, 1.2)],
+            entrance_steps=[dict(door="d", risers=6, steps_x=px(4.4), landing_left=None, landing_right=None)],
+        )
+        plan = hd.draw(HOUSE, r)[0]["f1"]
+        self.assertEqual([d[4] for d in plan["decks"]], ["low"])
+        self.assertEqual(plan["approaches"][0][0], 640)
+        # Six risers cannot climb 2.5 m, so the height decides.
+        self.assertEqual(plan["approaches"][0][2], 14)
+
+    def test_stone_ground_floor_leaves_openings_clear(self):
+        r = reading(openings=[opening("a", "window", "window", 1, 2, 1, 2.5)])
+        r["finish"].update(lower_wall="#999999", lower_wall_top=py(3), roof_edge="sloped_band")
+        plan = hd.draw(HOUSE, r)[0]["f1"]
+        area = sum(d[2] * d[3] for d in plan["details"])
+        self.assertAlmostEqual(area / 1e4, 8 * 3 - 1.5, places=1)
+        self.assertEqual(len(plan["eaves"]), 1)
+        construct(plan, 8)
+
+    def test_house_wider_than_its_mapped_wall_grows_into_free_space(self):
+        house = {**HOUSE, "width": 5.0, "walls": [["f1", 0.0, 5.0, 0.0]], "room": [0, 4]}
+        r = reading(openings=[opening("a", "window", "window", 6, 7, 1, 2.5)])
+        plans, info = hd.draw(house, r)
+        self.assertEqual(plans["f1"]["wall"][2], 1000)
+        self.assertEqual(plans["f1"]["openings"][0][1], 800)
+        row = {"id": "f1", "a": [5, 0], "b": [0, 0], "width": 5.0}
+        self.assertEqual(hd.extended(row, info["extended"])["a"], [8, 0])
+
+    def test_overlapping_marks_are_separated_and_the_door_keeps_its_place(self):
+        r = reading(
+            openings=[
+                opening("w", "window", "window", 1, 2.1, 4, 5.5, 2),
+                opening("d", "door", "balcony", 2, 2.9, 3.3, 5.5, 2),
+            ]
+        )
+        plan = hd.draw(HOUSE, r)[0]["f1"]
+        door, window = (next(o for o in plan["openings"] if o[0] == k) for k in ("glazed", "sash"))
+        self.assertEqual(door[1], 400)
+        self.assertLess(window[3], 400)
+
+    def test_outside_stair_connects_landing_to_ground(self):
+        r = reading(
+            openings=[opening("d", "door", "entrance", 3, 3.9, 3.2, 5.4, 2)],
+            balconies=[platform(2, 5, 3.2, 1.2)],
+            upper_stairs=[
+                dict(head_x=px(2.2), level=py(3.2), foot_x=px(0.5), shape="curved", foot_direction="left")
+            ],
+        )
+        plan = hd.draw(HOUSE, r)[0]["f1"]
+        self.assertEqual(plan["decks"][0][4], "access")
+        self.assertEqual(plan["flight"][2][-1][:2], [250, 860])
+        construct(plan, 8)
+
+    def test_set_back_wall_receives_marks_seen_beyond_its_edge(self):
+        house = {**HOUSE, "walls": [["f1", 0.0, 5.0, 0.0], ["f1p1", 5.0, 8.0, -3.0]]}
+        r = reading(openings=[opening("a", "window", "window", 6, 7, 1, 2)])
+        plan = hd.draw(house, r)[0]["f1p1"]
+        # Seen at 6 m from a camera at 4 m, a wall 3 m further back is really at 6.4 m.
+        self.assertEqual(plan["openings"][0][1], 200 + 140)
+
+
+if __name__ == "__main__":
+    unittest.main()

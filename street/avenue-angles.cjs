@@ -80,25 +80,32 @@ async function main() {
           facadeMeshes(rows, height, undefined, { walk, road }),
         );
         const renderer = new T.WebGLRenderer({ antialias: true });
-        renderer.setSize(480, pixels);
         const camera = new T.PerspectiveCamera();
-        window.capture = ({ a, b, width, eyes }) => {
+        window.capture = ({ a, b, width, eyes, window: view }) => {
           const frame = frontageFrame(
             { a, b },
             height((a[0] + b[0]) / 2, (a[1] + b[1]) / 2),
           );
           camera.quaternion.setFromRotationMatrix(frame);
           const scale = (width + 8) / 480;
+          const { left, right, bottom, top, size } = view ?? {
+            left: -240 * scale,
+            right: 240 * scale,
+            bottom: -44 * scale,
+            top: (pixels - 44) * scale,
+            size: [480, pixels],
+          };
+          renderer.setSize(...size);
           const shots = {};
           for (const [id, [x, h, d]] of Object.entries(eyes)) {
             camera.position.set(x, h, d - 0.21).applyMatrix4(frame);
             const near = 0.08,
               s = near / d;
             camera.projectionMatrix.makePerspective(
-              (-240 * scale - x) * s,
-              (240 * scale - x) * s,
-              ((pixels - 44) * scale - h) * s,
-              (-44 * scale - h) * s,
+              (left - x) * s,
+              (right - x) * s,
+              (top - h) * s,
+              (bottom - h) * s,
               near,
               110,
             );

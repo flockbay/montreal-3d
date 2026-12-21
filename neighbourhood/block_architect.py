@@ -358,7 +358,7 @@ def construct(plan, width):
             box(x, top + 63, 0, w * 0.61, 101, 4, "#383b3b")
         box(a + 13, d - 91, 3, 5, 19, 6, "#745835")
         box(a + 13, d - 91, 7, 6, 6, 6, "#ad9461")
-        if d > 550:
+        if d > 550 and plan.get("mailboxes", True):
             box(c + 34 if a - 50 < l else a - 34, d - 131, 6, 30, 19, 12, "#443d37")
 
     wall = list(cells(plan))

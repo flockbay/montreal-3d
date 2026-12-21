@@ -1,0 +1,322 @@
+"""Prepare large views of one whole house: front, both sides, and a tree-reduced composite."""
+
+import argparse
+import json
+import math
+from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import cv2 as cv
+import numpy as np
+
+from neighbourhood import block_projection as projection
+from neighbourhood.blind_inputs import DISTRICT, candidates, inventory
+from neighbourhood.blind_planes import frame
+from neighbourhood.vision_cameras_pose import consensus as tilt_consensus
+
+MARGIN = 2.5
+BELOW = 0.7
+ABOVE = 5
+LIMIT = 24
+
+
+def houses(rows):
+    """Group every mapped wall of an address, longest wall first."""
+    groups = defaultdict(list)
+    for r in rows:
+        groups[r.get("parent") or r["id"]].append(r)
+    return {k: sorted(v, key=lambda r: r["id"] != k) for k, v in groups.items()}
+
+
+def layout(walls):
+    """Place walls along the main wall's axis, in metres from the house's left edge."""
+    main = walls[0]
+    origin, basis = frame(main)
+    across = basis[:, 0]
+    spans = []
+    for r in walls:
+        left, right = ((np.array(p) - origin) @ across for p in (r["b"], r["a"]))
+        # Positive depth projects toward the street.
+        depth = ((np.array(r["a"]) + r["b"]) / 2 - origin) @ basis[:, 1]
+        spans.append([r["id"], float(left), float(right), float(depth)])
+    start = min(s[1] for s in spans)
+    end = max(s[2] for s in spans)
+    return {
+        "origin": start,
+        "width": end - start,
+        "height": max(r["height"] for r in walls),
+        "walls": sorted(
+            ([k, a - start, b - start, d] for k, a, b, d in spans), key=lambda s: s[1] + s[2]
+        ),
+    }
+
+
+def room(walls, faces):
+    """Free metres beside a house before another mapped wall, up to four on each side."""
+    main = walls[0]
+    origin, basis = frame(main)
+    plan = layout(walls)
+    start, end = plan["origin"], plan["origin"] + plan["width"]
+    own = {(tuple(r["a"]), tuple(r["b"])) for r in walls}
+    free = [4.0, 4.0]
+    for f in faces:
+        a, b = np.array(f["a"]), np.array(f["b"])
+        length = math.dist(a, b)
+        if (tuple(f["a"]), tuple(f["b"])) in own or length < 0.5:
+            continue
+        spots = [basis.T @ (p - origin) for p in (b, a)]
+        facing = (spots[1][0] - spots[0][0]) / length
+        if facing < 0.85 or max(abs(p[1]) for p in spots) > 4:
+            continue
+        low, high = spots[0][0], spots[1][0]
+        if (low + high) / 2 < (start + end) / 2:
+            free[0] = min(free[0], max(0, start - high))
+        else:
+            free[1] = min(free[1], max(0, low - end))
+    # The neighbour may need the other half of a gap.
+    return [round(float(v if v == 4 else v / 2), 2) for v in free]
+
+
+def scale(plan):
+    return min(70, 1500 / max(plan["width"] + 2 * MARGIN, plan["height"] + 3))
+
+
+def crop(walls, plan, meta, image):
+    """Straighten the photo on the main wall's plane, so balconies and stairs stay whole."""
+    s = scale(plan)
+    w = round((plan["width"] + 2 * MARGIN) * s)
+    h = round((plan["height"] + BELOW + ABOVE) * s)
+    origin, basis = frame(walls[0])
+    x = plan["origin"] - MARGIN + (np.arange(w) + 0.5) / s
+    points = origin + x[:, None] * basis[:, 0]
+    z = ((h - np.arange(h) - 0.5) / s - BELOW)[:, None]
+    pose, heading = projection.camera(meta)
+    u, v = projection.project(points, z, pose, heading)
+    return projection.sample(
+        image,
+        *projection.source_uv(
+            np.broadcast_to(u, v.shape).astype("f"),
+            v.astype("f"),
+            projection.camera_rotation(meta),
+        ),
+    )
+
+
+def oriented(paths):
+    """Read camera records, borrowing a tilt from the same drive where one is an outlier."""
+    records = {k: json.loads(p.read_bytes()) for k, p in paths.items()}
+    pilots = {k: m for k, m in records.items() if m["model"] == "Pilot Era"}
+    tilts = {k: projection.camera_rotation(m) for k, m in pilots.items()}
+    for key, m in pilots.items():
+        if tilts[key][2, 2] <= 0.95:
+            continue
+        donor = tilt_consensus(
+            {
+                k: (float(n["computed_compass_angle"]), tilts[k])
+                for k, n in pilots.items()
+                if n["sequence"]
+                and n["sequence"] == m["sequence"]
+                and tilts[k][2, 2] < 0.9
+                and abs(int(n["captured_at"]) - int(m["captured_at"])) <= 5000
+            }
+        )
+        if donor:
+            fields = ("computed_rotation", "computed_compass_angle")
+            records[key] = {**m, **{f: pilots[donor][f] for f in fields}}
+    return records
+
+
+def brighten(image):
+    middle = max(np.median(image) / 255, 0.01)
+    gamma = np.clip(math.log(0.42) / math.log(middle), 0.35, 1)
+    return ((image / 255.0) ** gamma * 255).astype("uint8")
+
+
+def features(image):
+    gray = cv.createCLAHE(3, (8, 8)).apply(cv.cvtColor(image, cv.COLOR_BGR2GRAY))
+    return cv.SIFT_create(4000).detectAndCompute(gray, None)
+
+
+def register(reference, other):
+    """Affine move from another view onto the reference, or None without solid support."""
+    (k1, d1), (k2, d2) = reference, other
+    if d1 is None or d2 is None or min(len(d1), len(d2)) < 12:
+        return None
+    pairs = [
+        p[0]
+        for p in cv.BFMatcher().knnMatch(d2, d1, k=2)
+        if len(p) == 2 and p[0].distance < 0.75 * p[1].distance
+    ]
+    if len(pairs) < 12:
+        return None
+    src = np.float32([k2[p.queryIdx].pt for p in pairs])
+    dst = np.float32([k1[p.trainIdx].pt for p in pairs])
+    move, inliers = cv.estimateAffine2D(src, dst, ransacReprojThreshold=5)
+    if move is None or inliers.sum() < 12:
+        return None
+    skew = np.abs(move[:, :2] - np.eye(2))
+    if max(skew[0, 0], skew[1, 1]) > 0.12 or max(skew[0, 1], skew[1, 0]) > 0.08:
+        return None
+    return move
+
+
+def consensus(moves, centre):
+    """Camera positions err independently, so the median view sits closest to the map."""
+    shifts = [m[:, :2] @ centre + m[:, 2] - centre for m in moves]
+    return -np.median(shifts, axis=0)
+
+
+def texture(image):
+    gray = cv.GaussianBlur(cv.cvtColor(image, cv.COLOR_BGR2GRAY), (0, 0), 2)
+    gx, gy = cv.Sobel(gray, cv.CV_32F, 1, 0), cv.Sobel(gray, cv.CV_32F, 0, 1)
+    return np.hypot(gx, gy)
+
+
+def likeness(image, target, box):
+    """How much of the composite's structure is unobstructed in this one photograph."""
+    l, t, r, b = box
+    a, c = texture(image)[t:b, l:r].ravel(), texture(target)[t:b, l:r].ravel()
+    return float(np.corrcoef(a, c)[0, 1])
+
+
+def pick(views):
+    """The clearest front view, then the clearest view from each side."""
+    front = max(views, key=lambda v: v["clear"] - 0.25 * abs(v["angle"]))
+    chosen = [("front", front)]
+    for name, sign in (("left", -1), ("right", 1)):
+        side = [
+            v
+            for v in views
+            if v is not front and sign * (v["angle"] - front["angle"]) > 0.15
+        ]
+        if side:
+            chosen.append(
+                (name, max(side, key=lambda v: v["clear"] + 0.2 * min(abs(v["angle"]), 0.8)))
+            )
+    return chosen
+
+
+def prepare(key, walls, sources, records, held, out):
+    cv.setNumThreads(1)
+    plan = layout(walls)
+    poses = {k: projection.camera(m)[0] for k, m in records.items()}
+    cameras = [c for c in candidates(walls[0], poses) if c["id"] not in held][:LIMIT]
+    if not cameras:
+        raise ValueError(f"No working camera for {key}")
+    images = []
+    for c in cameras:
+        pano = cv.imread(str(sources[c["id"]].with_suffix(".jpg")))
+        images.append(brighten(crop(walls, plan, records[c["id"]], pano)))
+        del pano
+    points = [features(i) for i in images]
+    best = (0, {0: np.eye(2, 3)})
+    for i in range(min(5, len(images))):
+        moves = {i: np.eye(2, 3)}
+        for j in range(len(images)):
+            if j != i and (m := register(points[i], points[j])) is not None:
+                moves[j] = m
+        if len(moves) > len(best[1]):
+            best = (i, moves)
+    _, moves = best
+    h, w = images[0].shape[:2]
+    s = scale(plan)
+    shift = consensus(list(moves.values()), np.array([w, h]) / 2)
+    aligned = {}
+    for j, m in moves.items():
+        m = np.array(m, dtype=float)
+        m[:, 2] += shift
+        aligned[j] = cv.warpAffine(images[j], m, (w, h))
+    stack = np.stack(list(aligned.values()))
+    composite = np.median(stack, 0).astype("uint8")
+    box = [
+        round(MARGIN * s),
+        round(ABOVE * s),
+        round((MARGIN + plan["width"]) * s),
+        round((ABOVE + plan["height"]) * s),
+    ]
+    pool = aligned if len(aligned) >= 3 else dict(enumerate(images))
+    views = [
+        {
+            "index": j,
+            "id": cameras[j]["id"],
+            "angle": cameras[j]["x"] / cameras[j]["z"],
+            "clear": likeness(i, composite, box) if len(aligned) >= 5 else 0,
+        }
+        for j, i in pool.items()
+    ]
+    folder = out / key
+    folder.mkdir(parents=True, exist_ok=True)
+    record = {
+        **plan,
+        "name": walls[0]["name"],
+        "scale": s,
+        "size": [w, h],
+        "candidates": len(cameras),
+        "aligned": len(aligned),
+        "shift": [float(v) / s for v in shift],
+        "views": {},
+    }
+    for name, v in pick(views):
+        cv.imwrite(str(folder / f"{name}.jpg"), ticks(pool[v["index"]], box), [1, 88])
+        record["views"][name] = {
+            **{k: v[k] for k in ("id", "angle", "clear")},
+            **{k: cameras[v["index"]][k] for k in ("x", "z", "h")},
+        }
+    if len(aligned) >= 5:
+        cv.imwrite(str(folder / "merged.jpg"), ticks(composite, box), [1, 88])
+    (folder / "house.json").write_text(json.dumps(record, indent=1, ensure_ascii=False))
+    return key, len(cameras), len(aligned), list(record["views"])
+
+
+def ticks(image, box):
+    result = image.copy()
+    for x in box[::2]:
+        for y in (0, image.shape[0] - 18):
+            cv.line(result, (x, y), (x, y + 18), (0, 235, 255), 3)
+    return result
+
+
+def record_room(rows, out):
+    faces = [f for b in json.loads(DISTRICT.read_bytes())["buildings"] for f in b["faces"]]
+    for key, walls in houses(rows).items():
+        path = out / key / "house.json"
+        if path.exists():
+            x, y = walls[0]["a"]
+            near = [f for f in faces if math.dist(f["a"], (x, y)) < 40]
+            house = json.loads(path.read_bytes())
+            house["room"] = room(walls, near)
+            path.write_text(json.dumps(house, indent=1, ensure_ascii=False))
+
+
+def run(rows, folders, out, only=None):
+    _, paths = inventory(folders)
+    records = oriented(paths)
+    held = {r["reserved"]["id"] for r in rows if r["reserved"]}
+    failures = {}
+    with ProcessPoolExecutor(8) as pool:
+        jobs = {
+            k: pool.submit(prepare, k, walls, paths, records, held, out)
+            for k, walls in houses(rows).items()
+            if not only or k in only
+        }
+        for k, job in jobs.items():
+            try:
+                print(*job.result(), flush=True)
+            except (ValueError, cv.error) as err:
+                failures[k] = str(err)
+                print(k, "failed", err, flush=True)
+    record_room(rows, out)
+    return failures
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--images", type=Path, action="append", required=True)
+    parser.add_argument("--only", nargs="*")
+    args = parser.parse_args()
+    listed = json.loads(args.input.read_bytes())
+    run(listed, args.images, args.out, args.only)
+    (args.out / "input.json").write_text(json.dumps(listed, indent=1, ensure_ascii=False))

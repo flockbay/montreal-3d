@@ -1,0 +1,389 @@
+"""Turn one house reading, in photo pixels, into a metric drawing for each mapped wall."""
+
+from statistics import median
+
+import numpy as np
+
+from neighbourhood.block_architect import cells
+from neighbourhood.house_views import ABOVE, MARGIN
+
+KINDS = {
+    "window": "sash",
+    "two_pane_window": "pair",
+    "three_pane_window": "triple",
+    "large_window": "picture",
+    "shop_window": "picture",
+    "stairwell_glass": "stair",
+    "door": "glazed",
+    "door_with_sidelight": "side",
+    "double_door": "double",
+    "sliding_door": "slider",
+    "garage": "garage",
+}
+DOORS = {"glazed", "side", "double", "slider"}
+DEPTH = 1.2
+SMALLEST = 22
+YARD = 480
+
+
+class Frame:
+    """Metres across the house and above its ground line, corrected for the map's offset."""
+
+    def __init__(self, house, reading):
+        self.house = house
+        self.scale = house["scale"]
+        edges = reading["edges"]
+        self.ground = edges["ground"]
+        width = house["width"]
+        left, right = (None if edges[k] is None else self.raw(edges[k]) for k in ("left", "right"))
+        marks = [self.raw(o["box"][i]) for o in reading["openings"] for i in (0, 2)]
+        if marks:
+            # An end that is out of sight lies beyond the last opening.
+            if left is None and min(marks) < 0.2:
+                left = min(marks) - 0.4
+            if right is None and max(marks) > width - 0.2:
+                right = max(marks) + 0.4
+        self.extended = [0.0, 0.0]
+        self.start, self.stretch = 0.0, 1.0
+        if left is not None and right is not None:
+            # Grow onto unmapped wall beside the house before squeezing it.
+            missing = max(0, right - left - width)
+            room = house.get("room", [0, 0])
+            grown = min(missing, sum(room))
+            if grown > 0.3:
+                share = min(room[0], max(grown - room[1], min(grown, max(0, -left))))
+                self.extended = [round(share, 2), round(grown - share, 2)]
+            total = width + sum(self.extended)
+            if 0.5 < total / (right - left) < 1.25:
+                self.stretch = total / (right - left)
+                self.start = left + self.extended[0] / self.stretch
+        elif left is not None and abs(left) < 1.6:
+            self.start = left
+        elif right is not None and abs(right - width) < 1.6:
+            self.start = right - width
+
+    def raw(self, px):
+        return px / self.scale - MARGIN
+
+    def x(self, px):
+        return (self.raw(px) - self.start) * self.stretch
+
+    def y(self, px):
+        return (self.ground - px) / self.scale
+
+
+def extended(row, sides):
+    """The mapped wall, lengthened along its own line at the left (b) and right (a) ends."""
+    if not any(sides):
+        return row
+    a, b = np.array(row["a"], float), np.array(row["b"], float)
+    along = (a - b) / np.linalg.norm(a - b)
+    left = sides[0] if row["id"] == sides[2] else 0
+    right = sides[1] if row["id"] == sides[3] else 0
+    a, b = a + along * right, b - along * left
+    return {**row, "a": a.tolist(), "b": b.tolist(), "width": row["width"] + left + right}
+
+
+def depth(corners, views, frame):
+    """Triangulate the front of a platform from its sideways shift between photographs."""
+    rows, sides = [], []
+    for side in (0, 1):
+        seen = [
+            (frame.raw(points[side]), views[name])
+            for name, points in corners.items()
+            if points and name in views and len(points) == 2 and points[side] is not None
+        ]
+        # A point d in front of the wall appears at X + (X - camera) * d / (z - d).
+        if len(seen) < 2:
+            continue
+        for p, eye in seen:
+            rows.append([1.0 if side == s else 0.0 for s in (0, 1)] + [eye["x_left"] - p, eye["z"]])
+            sides.append(p)
+    if not rows:
+        return None
+    # The unknown corner X obeys X = p + (camera - p) * d / z, linear in X and d.
+    a = np.array([[r[0], r[1], -r[2] / r[3]] for r in rows])
+    b = np.array(sides)
+    used = [i for i in range(3) if a[:, i].any()]
+    solution, _, rank, _ = np.linalg.lstsq(a[:, used], b, rcond=None)
+    if rank < len(used):
+        return None
+    error = float(np.abs(a[:, used] @ solution - b).max())
+    d = float(solution[-1])
+    return round(d, 2) if 0.4 <= d <= 3 and error < 0.2 else None
+
+
+def eyes(house):
+    """Camera positions measured from the house's left edge, along the main wall."""
+    return {
+        k: {"x_left": v["x"] - house["origin"], "z": v["z"]} for k, v in house["views"].items()
+    }
+
+
+def behind(house, frame, name, x):
+    """Move a mark from the main plane, where it was photographed, to its set-back wall."""
+    setback = next(w[3] for w in house["walls"] if w[0] == name)
+    eye = eyes(house).get("front")
+    if not eye or abs(setback) < 0.15:
+        return x
+    return x + (x - eye["x_left"]) * -setback / eye["z"]
+
+
+def owner(house, frame, x):
+    """The wall whose mapped span holds the mark once its setback is applied."""
+
+    def distance(wall):
+        name, a, b, _ = wall
+        moved = behind(house, frame, name, x)
+        return max(a - moved, moved - b, 0), b - a
+
+    return min(house["walls"], key=distance)[0]
+
+
+def snapped(values, tolerance):
+    """Share one height between openings that nearly line up."""
+    result = {}
+    todo = sorted(values.items(), key=lambda v: v[1])
+    while todo:
+        group = [v for v in todo if v[1] <= todo[0][1] + tolerance]
+        todo = todo[len(group) :]
+        level = round(median(v for _, v in group))
+        result.update({k: level for k, _ in group})
+    return result
+
+
+def too_small(o):
+    """A door cut down to a sliver by the end of the wall is not a door any more."""
+    width, height = (45, 120) if o[0] in DOORS else (SMALLEST, SMALLEST)
+    return o[3] - o[1] < width or o[4] - o[2] < height
+
+
+def fitted(openings, wall):
+    """Keep openings inside the wall and apart from each other. Returns what had to go."""
+    l, t, r, b = wall
+    kept, dropped = [], []
+    for name, o in openings:
+        o = [o[0], max(l + 4, o[1]), max(t + 6, o[2]), min(r - 4, o[3]), min(b, o[4])]
+        if too_small(o):
+            dropped.append(name)
+            continue
+        kept.append((name, o))
+    kept.sort(key=lambda v: (v[1][0] not in DOORS, v[1][1]))
+    placed = []
+    for name, o in kept:
+        for _, p in placed:
+            across = min(o[3], p[3]) - max(o[1], p[1])
+            down = min(o[4], p[4]) - max(o[2], p[2])
+            if across <= -4 or down <= -1:
+                continue
+            if across <= down:
+                if o[1] + o[3] < p[1] + p[3]:
+                    o[3] = p[1] - 5
+                else:
+                    o[1] = p[3] + 5
+            elif o[2] + o[4] < p[2] + p[4]:
+                o[4] = p[2] - 5
+            else:
+                o[2] = p[4] + 5
+        if too_small(o):
+            dropped.append(name)
+        else:
+            placed.append((name, o))
+    return placed, dropped
+
+
+def dress(plan, finish, height):
+    """Add the lower facing, the roof band and the lintels the kit leaves off sliding doors."""
+    l, t, r, b = plan["wall"]
+    details = plan.setdefault("details", [])
+    if finish["lower_wall"] and finish["lower_wall_top"] is not None:
+        top = max(t + 60, min(b - 40, height(finish["lower_wall_top"])))
+        holes = [
+            [o[0], o[1], max(top, o[2]), o[3], o[4]] for o in plan["openings"] if o[4] > top + 1
+        ]
+        for x0, x1, y0, y1 in cells({"wall": [l, top, r, b], "openings": holes}):
+            w, h = (x1 - x0) * 100, (y1 - y0) * 100
+            details.append(
+                [200 + (x0 + x1) * 50, 860 - (y0 + y1) * 50, w, h, 0.5, 3, finish["lower_wall"]]
+            )
+    if finish["roof_edge"] == "sloped_band":
+        bottom = finish["roof_edge_bottom"]
+        drop = 45 if bottom is None else min(150, max(20, height(bottom) - t))
+        heads = min((o[2] for o in plan["openings"]), default=b)
+        drop = max(15, min(drop, heads - t - 5))
+        plan["eaves"] = [[l, r, t, 35, drop, finish["roof_edge_color"]]]
+    if plan["lintel"]:
+        for kind, a, h, c, _ in plan["openings"]:
+            if kind in ("slider", "side"):
+                details.append([(a + c) / 2, h - 15, c - a + 41, 29, 2, 10, plan["stone"]])
+
+
+def draw(house, reading):
+    """Return a kit plan for every wall and the marks the kit could not hold."""
+    frame = Frame(house, reading)
+    walls = [list(w) for w in house["walls"]]
+    walls[0][1] -= frame.extended[0]
+    walls[-1][2] += frame.extended[1]
+    growth = [*frame.extended, walls[0][0], walls[-1][0]] if any(frame.extended) else [0, 0]
+    house = {**house, "walls": walls}
+    finish = reading["finish"]
+    top = float(np.clip(frame.y(reading["edges"]["roof"]), house["height"] * 0.7, house["height"] + ABOVE - 0.2))
+    if len({w[0] for w in house["walls"]}) != len(house["walls"]):
+        raise ValueError("Repeated wall")
+    plans, marks = {}, {}
+    for name, a, b, _ in house["walls"]:
+        plans[name] = {
+            "wall": [200, 860 - round(top * 100), 200 + round((b - a) * 100), 860],
+            "trim": finish["trim"],
+            "iron": finish["railing"],
+            "stone": "#c8bba6",
+            "brick": finish["wall"],
+            "door": finish["door"],
+            "leaf": finish["door"],
+            "openings": [],
+            "decks": [],
+            "posts": finish["balcony_posts"],
+            "plainLintel": True,
+            "lintel": finish["stone_lintels"],
+            "cornice": finish["roof_edge"] == "bracketed_cornice",
+            "garage": finish["garage"] or finish["door"],
+            "mailboxes": False,
+            "handrail": finish["railing"],
+        }
+        marks[name] = []
+
+    def local(name, x):
+        a = next(w[1] for w in house["walls"] if w[0] == name)
+        return round(200 + (behind(house, frame, name, x) - a) * 100)
+
+    def height(px):
+        return 860 - round(frame.y(px) * 100)
+
+    levels = {("deck", i): height(b["level"]) for i, b in enumerate(reading["balconies"])}
+    for o in reading["openings"]:
+        levels["head", o["id"]] = height(o["box"][1])
+        levels["sill", o["id"]] = height(o["box"][3])
+    heads = snapped({k: v for k, v in levels.items() if k[0] == "head"}, 12)
+    feet = snapped({k: v for k, v in levels.items() if k[0] != "head"}, 14)
+    where = {}
+    for o in reading["openings"]:
+        l, t, r, b = o["box"]
+        name = owner(house, frame, frame.x((l + r) / 2))
+        where[o["id"]] = name
+        kind = KINDS[o["kind"]]
+        foot = min(860, feet["sill", o["id"]])
+        if kind == "garage" or (kind in DOORS and foot > 845):
+            foot = 860
+        box = [kind, local(name, frame.x(l)), heads["head", o["id"]], local(name, frame.x(r)), foot]
+        marks[name].append((o["id"], box))
+    dropped = []
+    placed = {}
+    for name, plan in plans.items():
+        kept, lost = fitted(marks[name], plan["wall"])
+        dropped += lost
+        plan["openings"] = [o for _, o in kept]
+        placed.update(dict(kept))
+        list(cells(plan))
+
+    measured = {}
+    for i, b in enumerate(reading["balconies"]):
+        measured[i] = depth(b["front_corners"], eyes(house), frame)
+        name = owner(house, frame, frame.x((b["left"] + b["right"]) / 2))
+        a, c = local(name, frame.x(b["left"])), local(name, frame.x(b["right"]))
+        level = min(858, feet["deck", i])
+        on = [
+            o
+            for o in placed.values()
+            if o[0] in DOORS and abs(o[4] - level) < 30 and a - 20 <= (o[1] + o[3]) / 2 <= c + 20
+        ]
+        ground = b["raised_patio"] or level > 860 - 190
+        entry = [s for s in reading["entrance_steps"] if s["door"] in placed and placed[s["door"]] in on]
+        if entry or c - a < 50:
+            continue
+        for o in on:
+            o[4] = level
+        deck = [a, c, level, measured[i] or DEPTH, "plain"]
+        plans[name]["decks"].append(deck)
+        if ground:
+            plans[name].setdefault("patios", []).append(deck)
+
+    for s in reading["entrance_steps"]:
+        o = placed.get(s["door"])
+        if o is None or s["risers"] < 1 or o[4] > 852:
+            continue
+        name = where[s["door"]]
+        plan = plans[name]
+        a, b = o[1] - 27, o[3] + 27
+        if s["landing_left"] is not None and s["landing_right"] is not None:
+            a = min(a, local(name, frame.x(s["landing_left"])))
+            b = max(b, local(name, frame.x(s["landing_right"])))
+        middle = (o[1] + o[3]) / 2
+        foot = middle if s["steps_x"] is None else local(name, frame.x(s["steps_x"]))
+        a, b = min(a, foot - 45), max(b, foot + 45)
+        shared = next(
+            (d for d in plan["decks"] if d[4] == "low" and abs(d[2] - o[4]) < 12 and d[0] < middle < d[1]),
+            None,
+        )
+        if shared:
+            continue
+        plan["decks"].append([a, b, o[4], 1.05 if s["risers"] >= 3 else 0.7, "low"])
+        rise = 860 - o[4]
+        count = s["risers"] if 12 <= rise / s["risers"] <= 23 else max(1, round(rise / 18))
+        plan.setdefault("approaches", []).append(
+            [foot, min(114, 2 * min(foot - a, b - foot) - 6), count]
+        )
+    risers = [s["risers"] for s in reading["entrance_steps"]]
+    for name, plan in plans.items():
+        # Long runs of steps have to end before the sidewalk.
+        longest = max((a[2] for a in plan.get("approaches", [])), default=0)
+        if longest > 1:
+            plan["going"] = min(28, (YARD - 105 - 20) // (longest - 1))
+        plan["railFree"] = max(risers, default=0) < 2
+        plan["unrailedSteps"] = max(risers, default=0) <= 2
+        # The kit pairs approaches with low landings in order.
+        plan["decks"].sort(key=lambda d: d[4] == "low")
+
+        under = [d for d in plan["decks"] if d[4] == "low"]
+        plan["open"] = finish["open_steps"] or any(
+            o[0] == "garage" and o[1] < d[1] and o[3] > d[0] and d[2] < o[2] + 60
+            for o in plan["openings"]
+            for d in under
+        )
+        dress(plan, finish, height)
+
+    for s in reading["upper_stairs"][:1]:
+        level = height(s["level"])
+        landings = [
+            (abs(d[2] - level), name, d)
+            for name, plan in plans.items()
+            for d in plan["decks"]
+            if d[4] == "plain" and d[2] < 860 - 190
+        ]
+        if not landings:
+            dropped.append("upper stair")
+            continue
+        gap, name, landing = min(landings, key=lambda v: v[0])
+        if gap > 45 or landing[1] - landing[0] < 95:
+            dropped.append("upper stair")
+            continue
+        level = landing[2]
+        out = landing[3] * 100
+        start = min(landing[1] - 45, max(landing[0] + 45, local(name, frame.x(s["head_x"]))))
+        foot = local(name, frame.x(s["foot_x"]))
+        landing[4] = "access"
+        plans[name]["access"] = [start - 45, start + 45]
+        middle = {"straight": (start + foot) / 2, "curved": start + 0.75 * (foot - start)}.get(
+            s["shape"], foot
+        )
+        plans[name]["flight"] = [
+            max(6, round((860 - level) / 18)),
+            90,
+            [[start, level, out], [round(middle), (level + 860) // 2, out + 140], [foot, 860, out + 275]],
+        ]
+    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.stretch, "extended": growth}
+
+
+def upper_balconies(plan):
+    """Drawing without ground-floor patios, which the photo counts leave out."""
+    patios = plan.get("patios", [])
+    return {**plan, "decks": [d for d in plan["decks"] if d not in patios]}

@@ -102,14 +102,6 @@ def choose(scores, support):
 
 
 def render(folder, rows, meshes, held=False):
-    district = folder / "preview/district"
-    district.mkdir(parents=True, exist_ok=True)
-    (district / "facades.bin").write_bytes(
-        gzip.compress(json.dumps(meshes, allow_nan=False).encode(), mtime=0)
-    )
-    streets = district / "district.bin"
-    if not streets.exists():
-        streets.symlink_to(kit_public.PUBLIC / "district/district.bin")
     cameras = {}
     for r in rows:
         views = ([r["reserved"]] if r["reserved"] else []) if held else r["views"]
@@ -119,6 +111,18 @@ def render(folder, rows, meshes, held=False):
             "width": r["width"],
             "eyes": {v["id"]: [v["x"], v["h"], v["z"]] for v in views},
         }
+    photograph(folder, cameras, meshes)
+
+
+def photograph(folder, cameras, meshes):
+    district = folder / "preview/district"
+    district.mkdir(parents=True, exist_ok=True)
+    (district / "facades.bin").write_bytes(
+        gzip.compress(json.dumps(meshes, allow_nan=False).encode(), mtime=0)
+    )
+    streets = district / "district.bin"
+    if not streets.exists():
+        streets.symlink_to(kit_public.PUBLIC / "district/district.bin")
     save(folder / "cameras.json", cameras)
     subprocess.run(["node", str(RENDER), str(folder.resolve()), "--cohort"], check=True)
 
