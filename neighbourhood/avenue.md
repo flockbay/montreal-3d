@@ -4,7 +4,7 @@
 
 ## What the comparison tells us
 
-The 7300 and 7400 blocks contain 53 mapped address ranges on 54 wall segments. The [earlier drawings](architect.md) and the [connected stairwells](avenue_wings.py) use municipal images. The [exporter](avenue_export.py) traces the final set to 67 panorama IDs. It uses existing AI interpretations, some building-specific observations and automatic geometry checks. No Frontage capture of these buildings was used.
+The 7300 and 7400 blocks contain 53 mapped address ranges on 54 wall segments. The [earlier drawings](architect.md) and the [connected stairwells](avenue_wings.py) use municipal images. The [exporter](avenue_export.py) uses 67 panorama IDs. The wall measurements bring the total to 71 credited cameras. It uses existing AI interpretations, some building-specific observations and automatic geometry checks. No Frontage capture of these buildings was used.
 
 One agent recorded cues from 104 municipal crops before it saw 53 randomly ordered pairs from the browser. The reviewer preferred the first municipal reconstruction at 50 addresses. At 7300, 7316 and 7459 the views were too obstructed or the boundaries too unclear to choose. The reviewer saw the same architecture studied by the builders. The two styles are easy to tell apart. This is a preference result on familiar buildings. A separate block on Boyer is reserved for testing transfer.
 
@@ -20,7 +20,21 @@ The [observations](avenue_observations.json) record hand-picked window marks. Th
 
 The [camera index](avenue_views.py) checks 369 local panoramas. It keeps views in front of the wall within 24 m perpendicular distance where the wall spans at least 64 pixels at 8000 px panorama width. The private gallery includes 1,234 candidate crops from 81 cameras, ordered along the street. Some show a truck. These are candidates for visual review, not measurements. At 7469 there are 28 plus the check view. The check is separated per address. The earlier studies already used these images, so a fresh blind evaluation needs a separate camera pool.
 
-The pre-fit checks in `runs/chateau/review-queue.json` flag 25 pairs for gaps, changes of depth or conflicting laser estimates. Inspect the pairs at 7358 and 7364, 7352 and 7358, and 7342 and 7352 next. Their relative wall depths differ from laser estimates by over half a metre. Single-strip estimates can pick up balconies. The checks also flag lower landings with multiple doors for a search for a dividing rail. Dividers, window marks and planting zones still require visual interpretation.
+The pre-fit checks in `runs/chateau/review-queue.json` flag 25 pairs for gaps, changes of depth or conflicting laser estimates. The laser estimates differ from the map by over half a metre at each of the three joins from 7342 to 7364. Single-strip estimates can pick up balconies. The checks also flag lower landings with multiple doors for a search for a dividing rail. Dividers and planting zones still require visual interpretation.
+
+## Automatic wall measurements
+
+The [landmark scanner](avenue_landmarks.py) found 42 pairs of nearly parallel walls under shared roofs at 49 of the 53 stops. At 7375, 7480, 7486 and 7490 no adjoining wall met the distance and angle rules. It projected 1,135 views of these joins from all 81 eligible local panorama cameras. For each pair, it took the union of both camera lists and reserved the check cameras from both addresses.
+
+The scanner matches distinctive details in both directions between camera positions with enough parallax. It intersects their horizontal rays and estimates one relative depth per camera pair. It counts upper wall features separately from lower projections. A stable fit requires at least three votes, four cameras and 60% agreement within 25 cm of the median. Each check matches a reserved camera with another view. These checks share cameras with the fit and can share the same errors.
+
+Of 42 joins, 40 yielded matches and 25 had stable estimates. At the 22 stable joins with at least two check matches, median absolute disagreement with the check fell from 66 cm for the roof outlines to 10 cm for the photographic estimates. The estimates were closer at 18 of 22. Fifteen were within 30 cm. This measures agreement between photo matches. A field survey would be needed to establish absolute accuracy.
+
+The release moves a wall back only if its two neighbours agree within 18 cm on a recess between 18 and 75 cm and each side gains at least 10 cm against its check. It excludes the combined check cameras from both fits. At [7358](https://montreal3d.vercel.app/?facades=94), this moved the whole drawing back 33 cm. The relative depth at the 7352 boundary went from 51 to 84 cm (check 84 cm), and at 7364 from 142 to 175 cm (check 200 cm). The doorway projection remains approximate. A tree blocked the check at 7342. The roof position stays there. At 7469 the automatic estimate put the right wall 1.18 m behind, consistent with the published hand measurement of 0.99 m. The automatic measurement does not use those hand marks.
+
+## Gardens
+
+The garden field in [observations](avenue_observations.json) records the visible planting intervals, height, row count, fence and side lengths. [Placement](avenue_access.py) uses the measured sidewalk, terrain and approach paths. At 7469 there are three staggered rows and side rails flanking the paths. At 7364 the hedge starts beyond the gate opening. The timber gate itself is missing. Garden identification still requires photo review. The release tests check the built garden at 7469 and the clearance tests protect access to both doors.
 
 ## Limits
 
@@ -36,10 +50,11 @@ Keep the existing district inputs, the first 46 public drawings and the cached s
 ```sh
 "$q" -m neighbourhood.avenue_views
 "$q" -m neighbourhood.avenue_export
+"$q" -m neighbourhood.avenue_landmarks
 "$q" -m neighbourhood.avenue_release
-"$q" -m unittest neighbourhood.avenue_export_test neighbourhood.avenue_access_test neighbourhood.avenue_release_test neighbourhood.avenue_review_test neighbourhood.avenue_views_test
+"$q" -m unittest neighbourhood.avenue_export_test neighbourhood.avenue_access_test neighbourhood.avenue_release_test neighbourhood.avenue_review_test neighbourhood.avenue_views_test neighbourhood.avenue_landmarks_test neighbourhood.avenue_comparison_test
 ```
 
-The release reads the wall audit in `runs/district/walls/tile.csv` and replaces just this avenue in the district drawings. Run it after any regeneration of the Saint-Denis and Henri-Julien set. The private files under `runs/chateau/` include `provenance.json`, `overlaps.json`, the original drawings in `original.bin`, the first anonymous pairs in `compare/`, the reviewer decisions in `review/` and the first release in `final/compare/` and the current renders in `seams/complete/compare/`. Preserve those inputs. The anonymous images have separate answer keys in each run. Keep the keys away from the reviewer until decisions are recorded.
+The release reads the wall audit in `runs/district/walls/tile.csv` and replaces just this avenue in the district drawings. Run it after any regeneration of the Saint-Denis and Henri-Julien set. The private files under `runs/chateau/` include `provenance.json`, `overlaps.json`, the original drawings in `original.bin`, the first anonymous pairs in `compare/`, the reviewer decisions in `review/` and the first release in `final/compare/` and the comparison renders in `landmarks/{baseline,complete}/compare/`. Preserve those inputs. The anonymous images have separate answer keys in each run. Keep the keys away from the reviewer until decisions are recorded.
 
-From `street/`, build and serve the static export as described in the [viewer guide](../street/README.md). With its browser environment, run `node avenue-walk.cjs http://127.0.0.1:3182 ../runs/chateau/check-01` using the actual local port and an empty output directory for each run. The test hides the vegetation layer to show the architecture and checks that the camera marker stays fixed. At the root, `"$q" -m neighbourhood.avenue_comparison` rebuilds the private Downloads gallery from `seams/complete` and `angles`. Set the gallery path in `avenue_comparison.py` to the chosen run when updating it. It reads absolute file links on the mini. Keep it out of public staging.
+From `street/`, build and serve the static export as described in the [viewer guide](../street/README.md). With its browser environment, run `node avenue-walk.cjs http://127.0.0.1:3182 ../runs/chateau/check-01` using the actual local port and an empty output directory for each run. The test captures both models with and without greenery and checks that the camera marker stays fixed. At the root, `"$q" -m neighbourhood.avenue_comparison` rebuilds the private Downloads gallery from `landmarks/baseline`, `landmarks/complete`, `landmarks/results.json` and `angles`. Set the gallery path in `avenue_comparison.py` to the chosen run when updating it. It reads absolute file links on the mini. Keep it out of public staging.
