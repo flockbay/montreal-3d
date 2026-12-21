@@ -12,9 +12,17 @@ import {
   type Trial,
 } from "./trial";
 import { drawSign, arrow, type Plate } from "./curb";
+import { seasonalLink, seasons, seasonFrom, type Season } from "./seasons";
 import s from "./map.module.css";
 
 const icons = {
+  summer:
+    "M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
+  spring: "M12 21v-6C4 16 3 10 3 8c6 0 9 3 9 7 0-8 4-11 10-11-.6 6-3.7 9-10 9",
+  autumn: "M5 18C-1 5 14 8 20 3c1 12-4 19-15 15ZM3 21l11-10",
+  winter:
+    "M12 2v20 M3.34 7l17.32 10 M3.34 17 20.66 7 M9 4l3 3 3-3 M9 20l3-3 3 3 M4 11l4-1-1-4 M17 18l-1-4 4-1 M4 13l4 1-1 4 M17 6l-1 4 4 1",
+
   search: "M21 21l-5-5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0",
   layers: "m2 8 10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5",
   map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
@@ -102,6 +110,7 @@ export default function Viewer() {
     index: number;
     city: boolean;
   }>();
+  const [season, setSeason] = useState<Season>("summer");
   const [review, reviewing] = useState(false);
   const [photo, setPhoto] = useState(false);
   const [flat, setFlat] = useState(false);
@@ -121,6 +130,7 @@ export default function Viewer() {
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams(location.search);
+    setSeason(seasonFrom(params.get("season")));
     const city = params.get("model") !== "base";
     Promise.all([import("./scene"), loadTrial(controller.signal)])
       .then(async ([{ start }, trial]) => {
@@ -200,7 +210,10 @@ export default function Viewer() {
       trialLink(
         tour.trial
           ? location.href
-          : location.origin + location.pathname + "?facades=1",
+          : seasonalLink(
+              location.origin + location.pathname + "?facades=1",
+              season,
+            ).href,
         index,
         city,
       ),
@@ -274,6 +287,32 @@ export default function Viewer() {
           <Icon id="search" />
           <span>Search</span>
         </button>
+        <label className={s.season} data-season={season} title="Change season">
+          <Icon id={season} />
+          <span>{season}</span>
+          <Icon id="down" />
+          <select
+            aria-label="Season"
+            disabled={!scene}
+            value={season}
+            onChange={(event) => {
+              const next = seasonFrom(event.currentTarget.value);
+              scene?.setSeason(next);
+              setSeason(next);
+              history.replaceState(
+                history.state,
+                "",
+                seasonalLink(location.href, next),
+              );
+            }}
+          >
+            {seasons.map((key) => (
+              <option key={key} value={key}>
+                {key[0].toUpperCase() + key.slice(1)}
+              </option>
+            ))}
+          </select>
+        </label>
         <button
           aria-label="Map layers"
           aria-expanded={panel === "layers"}
@@ -968,7 +1007,11 @@ export default function Viewer() {
                 if (!tour.trial) {
                   scene?.municipal(true);
                   setTour({ ...tour, city: true });
-                  history.replaceState(history.state, "", location.pathname);
+                  history.replaceState(
+                    history.state,
+                    "",
+                    seasonalLink(location.origin + location.pathname, season),
+                  );
                 }
               }}
             >

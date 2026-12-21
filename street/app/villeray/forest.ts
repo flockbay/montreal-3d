@@ -464,11 +464,11 @@ export function branchTree(tree: BotanicalProfile, near: boolean) {
     const start = new T.Vector3(0, y, 0);
     const point = (theta: number, d: number, up: number) =>
       new T.Vector3(Math.cos(theta) * d, y + up, Math.sin(theta) * d);
-    const rise = pine ? 0.036 + t * 0.29 : 0.127 + t * 0.229;
+    const rise = pine ? 0.036 + t * 0.29 : 0.09 + t * 0.212 + rand() * 0.045;
     const bend = point(
       a,
       spread * (0.27 + rand() * 0.17),
-      rise * (pine ? 0.19 : 0.51),
+      rise * (pine ? 0.19 : 0.25 + rand() * 0.24),
     );
     const radius = (pine ? 0.012 : 0.02) * (1 - 0.47 * t);
     if (!near) {
@@ -480,24 +480,48 @@ export function branchTree(tree: BotanicalProfile, near: boolean) {
       const turn = a + dir * (0.12 + rand() * 0.29);
       const tip = point(
         turn,
-        spread * (0.62 + rand() * 0.21),
-        rise * (0.62 + rand() * 0.24),
+        spread * (0.54 + rand() * 0.15),
+        rise * (0.55 + rand() * 0.16),
       );
       branch(bend, tip, radius * 0.61);
       for (const side of [-1, 1]) {
         const end = point(
           turn + side * (0.09 + rand() * 0.18),
-          spread * (0.8 + rand() * 0.24),
-          rise * (0.84 + rand() * 0.2),
+          spread * (0.72 + rand() * 0.21),
+          rise * (0.77 + rand() * 0.2),
         );
         branch(tip, end, radius * 0.31, 3);
         if (!tree.evergreen) {
           for (const fork of [-1, 1]) {
-            const twig = end.clone().lerp(tip, 0.31);
-            twig.y += rand() * 0.073;
-            twig.x += fork * (0.04 + 0.1 * rand());
-            twig.z += (rand() - 0.5) * 0.24;
-            branch(tip.clone().lerp(end, 0.6), twig, 0.0028, 3);
+            const joint = tip.clone().lerp(end, fork === 1 ? 1 : 0.36);
+            const offset = turn + side * 0.27 + fork * (0.48 + rand() * 0.8);
+            const twig = joint
+              .clone()
+              .add(
+                new T.Vector3(
+                  0.117 * Math.cos(offset),
+                  0.027 + rand() * 0.059,
+                  0.117 * Math.sin(offset),
+                ),
+              );
+            twig.y = Math.min(0.99, twig.y);
+            branch(joint, twig, radius * 0.17, 3);
+            const bud = twig.clone().lerp(joint, 0.46);
+            const d = offset + fork * 1.18;
+            branch(
+              bud,
+              bud
+                .clone()
+                .add(
+                  new T.Vector3(
+                    0.069 * Math.cos(d),
+                    0.036,
+                    0.069 * Math.sin(d),
+                  ),
+                ),
+              radius * 0.09,
+              3,
+            );
           }
         }
       }

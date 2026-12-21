@@ -1,3 +1,4 @@
+import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { skyDome } from "./daylight";
 import { gestures } from "./navigation";
@@ -158,7 +159,15 @@ export async function start(
   const ambient = new T.HemisphereLight("#fcffff", "#ffe4d1", 1.46);
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, capturedRoofs, records),
-    blocks = buildings(data, texture, capturedRoofs, elevations, drawings),
+    paths = pavement(data, surface.material, streets, refresh),
+    blocks = buildings(
+      data,
+      texture,
+      capturedRoofs,
+      elevations,
+      drawings,
+      paths.snow,
+    ),
     trees = gardens(data, forest, bark);
   const architecture = facadeMeshes(
     fitted,
@@ -172,7 +181,6 @@ export async function start(
         m.visible = m.userData.municipal === on;
   }
   showMunicipal(municipalOn);
-  const paths = pavement(data, surface.material, streets, refresh);
   world.add(paths.sidewalk);
   world.add(
     surface.group,
@@ -192,8 +200,8 @@ export async function start(
   world.add(paths.grass.mesh);
   paths.grass.mesh.receiveShadow = true;
   const lightDirection = new T.Vector3(-75, 120, 65);
-  const dome = records.length ? skyDome(sky, lightDirection) : null;
-  if (dome) world.add(dome);
+  const dome = skyDome(sky, lightDirection);
+  world.add(dome);
   const orbit = new OrbitControls(camera, canvas);
   orbit.disconnect();
   orbit.minDistance = 4;
@@ -210,6 +218,51 @@ export async function start(
   const keys = new Set<string>();
   const y = (x: number, z: number) => height(data.heights, x, z);
   const params = new URLSearchParams(location.search);
+  const skyColors = {
+    spring: {
+      horizon: "#d8e7ec",
+      zenith: "#609ece",
+      sun: "#fff5df",
+      height: 99,
+    },
+    summer: {
+      horizon: "#c7e1e9",
+      zenith: "#548fc2",
+      sun: "#fff1da",
+      height: 120,
+    },
+    autumn: {
+      horizon: "#f2ddc4",
+      zenith: "#648ebb",
+      sun: "#ffdfb0",
+      height: 72,
+    },
+    winter: {
+      horizon: "#e3eaf5",
+      zenith: "#86a7c7",
+      sun: "#fff6ed",
+      height: 51,
+    },
+  };
+  function setSeason(season: Season) {
+    const light = skyColors[season];
+    sky.set(light.horizon);
+    fog.color.copy(sky);
+    sun.color.set(light.sun);
+    lightDirection.y = light.height;
+    sun.position.copy(sun.target.position).add(lightDirection);
+    dome.illuminate(light.zenith);
+    ambient.groundColor.set(season === "winter" ? "#d1e1f3" : "#ffe4d1");
+    trees.setSeason(season);
+    paths.snow.value = season === "winter" ? 1 : 0;
+    const turf = paths.grassTint.value;
+    if (season === "autumn") turf.setRGB(1.55, 0.91, 0.72);
+    else if (season === "spring") turf.setRGB(0.96, 1.25, 1.01);
+    else turf.setRGB(1, 1, 1);
+    paths.grass.mesh.material.color.copy(turf);
+    render.shadowMap.needsUpdate = true;
+    refresh();
+  }
   paths.bikes = params.get("bikes") === "1";
   const bikeRoutes = network(streets.routes, y);
   world.add(bikeRoutes);
@@ -272,6 +325,7 @@ export async function start(
     world,
     blocks,
     trees,
+    paths.snow,
     signal,
     () => {
       render.shadowMap.needsUpdate = true;
@@ -354,7 +408,7 @@ export async function start(
     }
     architecture.visible = municipalOn && r < 500;
     paths.sidewalk.visible = r < 165;
-    paths.grass.mesh.visible = trees.visible && r < 54;
+    paths.grass.mesh.visible = trees.visible && !paths.snow.value && r < 54;
     if (paths.grass.mesh.visible) paths.grass.center(t.x, t.z);
     if (close) close.visible = r < 165;
     if (fronts) fronts.visible = r < 165;
@@ -373,10 +427,8 @@ export async function start(
     camera.far = Math.max(800, r * 2.3 + 850);
     camera.updateProjectionMatrix();
     if (dirty) {
-      if (dome) {
-        dome.visible = r < 165;
-        dome.position.copy(camera.position);
-      }
+      dome.visible = r < 165;
+      dome.position.copy(camera.position);
       render.render(world, camera);
       canvas.dataset.range = r.toFixed(2);
       position(
@@ -777,6 +829,7 @@ export async function start(
       if (
         !walking ||
         e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement ||
         e.metaKey ||
         e.ctrlKey
       )
@@ -830,9 +883,9 @@ export async function start(
     orbitAt(crossing.lines[0][0], crossing.lines[0][1], 44, -0.45, 0.51);
   else if (result) {
     go(result);
-    if (params.get("view") === "street" && result.roof) {
+    if (params.get("view") === "street") {
       walk(result);
-      const row = surveyRow(result.roof.id);
+      const row = result.roof && surveyRow(result.roof.id);
       if (row && params.get("look") === "along") {
         yaw = alongStreet(row);
         pitch = -0.235;
@@ -857,9 +910,12 @@ export async function start(
   });
   await survey.prime();
   signal.throwIfAborted();
+  const season = seasonFrom(params.get("season"));
+  if (season !== "summer") setSeason(season);
   ready = true;
   draw(performance.now());
   return {
+    setSeason,
     rows,
     drawings: faces.filter((d) => byName.has(d.name)).map((d) => d.name),
     go,

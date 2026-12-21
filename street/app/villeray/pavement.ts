@@ -48,6 +48,8 @@ export function pavement(
   const concrete = new T.MeshLambertMaterial({ side: T.DoubleSide });
   concrete.shadowSide = T.BackSide;
   const sidewalk = new T.Mesh(new T.BufferGeometry(), concrete);
+  const snow = { value: 0 };
+  const grassTint = { value: new T.Color() };
   const coverage = `
     vec2 uvLocal=(groundPoint-origin)*vec2(1.,-1.)/160.+.5;
     vec4 path=texture2D(upClose,uvLocal);
@@ -56,9 +58,11 @@ export function pavement(
   `;
   function localLayer(shader: Parameters<T.Material["onBeforeCompile"]>[0]) {
     shader.uniforms.upClose = { value: texture };
+    shader.uniforms.snow = snow;
+    shader.uniforms.grassTint = grassTint;
     shader.uniforms.origin = { value: center };
     shader.fragmentShader =
-      "uniform sampler2D upClose;uniform vec2 origin;\n" +
+      "uniform float snow;uniform vec3 grassTint;uniform sampler2D upClose;uniform vec2 origin;\n" +
       shader.fragmentShader;
   }
   concrete.onBeforeCompile = (shader) => {
@@ -73,6 +77,10 @@ export function pavement(
         float soil=texture2D(aggregate,groundPoint*.75).r;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.104,.067,.036)*(.3+soil*1.25),edge);
       } else if(chroma>.14 || path.r>.85) diffuseColor.rgb=mix(diffuseColor.rgb,path.rgb,path.a*edge);
+      float dusting=clamp(.17+slab.y*.43+textureTone(aggregate,groundPoint*.6,.5)*.9,.06,.84);
+      if(path.r>path.g*1.8 && path.r<.3 && slab.y<.5)
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.7,.79),snow*edge*clamp(.75+relief*3.,.4,.92));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.78,.82),snow*dusting*(1.-step(.14,chroma)));
     `,
     );
   };
@@ -106,14 +114,24 @@ export function pavement(
    float shade=clamp(dot(diffuseColor.rgb,vec3(.5,1.8,.4)),.41,1.25);
    vec3 turf=mix(vec3(.254,.241,.092),vec3(.144,.213,.061),smoothstep(.27,.87,vegetation+clumps+medium*.7));
    float weight=(green*(1.-edge*path.a)+bank*path.a*edge)*closeGrass;
-   rgb=mix(rgb,turf*(.72+.67*shade)*clamp(1.+fine*1.77+medium*1.23+clumps*1.15,.29,1.87),weight);
+   rgb=mix(rgb,grassTint*turf*(.72+.67*shade)*clamp(1.+fine*1.77+medium*1.23+clumps*1.15,.29,1.87),weight);
    relief=fine*.011*weight;
  }
  if(path.a*edge>.01 && chroma<.07 && path.r<.44){
    vec3 asphalt=asphaltColor(plane,relief);
    float gutter=clamp((.142-path.r)*7.,0.,.64);
-   rgb=mix(diffuseColor.rgb,asphalt*(1.-gutter),edge*path.a);
+   vec3 road=mix(asphalt*(1.-gutter),vec3(.53,.57,.64),snow*gutter*clamp(.94+textureTone(lawn,plane*.67,.268)*2.4,0.,1.45));
+   rgb=mix(diffuseColor.rgb,road,edge*path.a);
    relief*=edge*path.a;
+ }
+ if(snow>0.){
+   float mask=texture2D(cover,vMapUv).r;
+   float vegetation=max(smoothstep(.04,.35,mask),smoothstep(.012,.11,rgb.g-rgb.r));
+   float shore=step(.106,path.r)*step(.039,path.g-path.r)*step(.0,path.g-path.b);
+   float area=mix(.28+.7*vegetation,.98*max(shore,bank),path.a*edge);
+   float grain=textureTone(lawn,plane*.33,.268);
+   vec3 powder=vec3(.72,.8,.88)*clamp(.95+grain*.48,.76,1.05);
+   rgb=mix(rgb,powder,area);
  }
  // The water layer has blue above green and very little red.
  if(all(greaterThanEqual(plane,pondBounds.xy)) && all(lessThanEqual(plane,pondBounds.zw)) && rgb.b>rgb.g && rgb.g>rgb.r*2.0){
@@ -124,6 +142,7 @@ export function pavement(
    float sky=pow(1.-facing,3.);
    rgb=mix(rgb,vec3(.48,.68,.76),.68*sky);
    rgb+=vec3(.028,.048,.05)*wave*blur;
+   rgb=mix(rgb,vec3(.43,.61,.73)+textureTone(lawn,plane*.07,.268)*.26,snow);
  }
  diffuseColor.rgb=rgb;
  `,
@@ -132,6 +151,8 @@ export function pavement(
   return {
     sidewalk,
     grass,
+    snow,
+    grassTint,
     bikes: false,
     markings: true,
     update(x: number, z: number) {

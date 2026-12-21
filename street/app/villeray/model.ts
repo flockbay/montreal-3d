@@ -275,6 +275,7 @@ export function buildings(
   captured: Set<number>,
   elevations?: Elevations,
   drawings: Drawings = new Map(),
+  snow = { value: 0 },
 ) {
   const chunks = new Map<string, Batch[]>();
   const windows = tile();
@@ -297,17 +298,26 @@ export function buildings(
   tops.userData.relief = relief;
   tops.onBeforeCompile = (shader) => {
     shader.uniforms.relief = relief;
+    shader.uniforms.snow = snow;
     shader.fragmentShader =
-      "uniform float relief;\n" +
-      shader.fragmentShader.replace(
-        "#include <map_fragment>",
-        `
+      "uniform float snow; uniform float relief;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
    vec3 surface=texture2D(map,vMapUv).rgb;
    vec3 local=texture2D(map,vMapUv,2.6).rgb;
    float contrast=dot(surface-local,vec3(.3,.6,.1));
    diffuseColor.rgb *= 1.+relief*clamp(contrast*3.5,-.38,.35);
    `,
-      );
+        )
+        .replace(
+          "#include <color_fragment>",
+          `
+   #include <color_fragment>
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.79,.86)*(1.+contrast*.48),snow*relief*.93);
+   `,
+        );
   };
   const walls = new T.MeshLambertMaterial({
     vertexColors: true,

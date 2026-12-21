@@ -26,7 +26,7 @@ The production project is peich/rue-drolet. Deploy only the contents of out/ and
 
 ## Villeray district
 
-The [district viewer](https://montreal3d.vercel.app/#overview) uses six generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all four files in public/greenery and the public catalogue. The complete staging area on the mini is runs/district/urban-forest/publish. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
+The [district viewer](https://montreal3d.vercel.app/#overview) uses six generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all four files in public/greenery and the public catalogue. The complete staging area on the mini is runs/district/seasons/publish. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
 
 [Look along Drolet](https://montreal3d.vercel.app/?q=7413+drolet&view=street&look=along) to inspect the asphalt and sidewalk materials shared by both viewers. The district uses municipal sidewalk outlines and estimates a 10.5 cm rise above the terrain. The cracks and slab joints are illustrative. Run `node paving-walk.cjs https://montreal3d.vercel.app` to check texture loading, road contrast, crossing paint and the mobile walk.
 
@@ -36,7 +36,11 @@ The search accepts business names, for example [Huis Clos](https://montreal3d.ve
 
 Tap a public tree at close range, or choose **Map layers** and **Identify nearest tree**. Compare a [silver maple](https://montreal3d.vercel.app/?tree=134,636) with a [younger maple](https://montreal3d.vercel.app/?tree=126,633). The link uses the local stem coordinates in metres. A new survey may move a stem.
 
-The inventory lists 15,011 public trees. Botanical names include cultivars and some genus-only records. The city measured trunk diameters at different dates. We estimate height and crown width. For 6,581 trees, nearby 2015 canopy samples inform the estimates. We skip those samples for later plantings. Crowns can overlap in the survey. Three crown shapes share geometry across the map. The 2018 aerial image suggests where vegetation grew. The shrubs and flowers in 3,125 possible planting strips are illustrative.
+The inventory lists 15,011 public trees. Botanical names include cultivars and some genus-only records. The city measured trunk diameters at different dates. We estimate height and crown width. For 6,581 trees, nearby 2015 canopy samples inform the estimates. We skip those samples for later plantings. Crowns can overlap in the survey. The 2018 aerial image suggests where vegetation grew. The shrubs and flowers in 3,125 possible planting strips are illustrative.
+
+The 20 most common species and two named hybrids account for 11,291 trees. We count cultivars with their parent species. The botanical profiles in `app/villeray/forest.ts` describe how the branches spread and which leaves grow on them. The other 3,720 trees use shared shapes. At a distance the renderer simplifies all crowns and keeps each tree’s seasonal colour.
+
+[Start a walk at Parc Jarry in autumn](https://montreal3d.vercel.app/?q=pique+nique+jarry&view=street&season=autumn). Use the season icon beside Search to change the scene without moving the camera. Links accept `season=spring`, `summer` (default), `autumn` or `winter`. The colours, sun angle and snow cover are artistic presets. The separate guided walk has fixed materials. Run `node seasons-walk.cjs https://montreal3d.vercel.app` from the street directory to check all four views and the façade tour.
 
 Rebuild after changing the district or façade geometry. On the mini, run these commands from the repository root before the Next.js build. The compiler checks each position against the public district file before joining records by their order. Keep the inventory and district files together.
 

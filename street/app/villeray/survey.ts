@@ -32,6 +32,7 @@ export function surveys(
   world: T.Scene,
   blocks: T.Group,
   trees: T.Group,
+  snow: T.IUniform<number>,
   signal: AbortSignal,
   refresh: () => void,
   notify: (s: SurveyStatus) => void,
@@ -76,7 +77,20 @@ export function surveys(
       model.traverse((o) => {
         if (!(o instanceof T.Mesh)) return;
         o.castShadow = o.receiveShadow = true;
-        const m = o.material;
+        const m: T.MeshStandardMaterial = o.material;
+        if (/^(roof|Masonry|cement|zinc|stone)$/.test(m.name)) {
+          m.onBeforeCompile = (shader) => {
+            shader.uniforms.snow = snow;
+            shader.fragmentShader =
+              "uniform float snow;\n" +
+              shader.fragmentShader.replace(
+                "#include <normal_fragment_begin>",
+                `#include <normal_fragment_begin>
+              float top=smoothstep(.68,.95,(normal*mat3(viewMatrix)).y);
+              diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.79,.86),snow*top*.93);`,
+              );
+          };
+        }
         if (row.side < 0) m.side = T.FrontSide;
         if (m.map) {
           m.map.anisotropy = 4;
