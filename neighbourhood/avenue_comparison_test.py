@@ -68,3 +68,12 @@ class Comparison(unittest.TestCase):
         rows = {r["name"][:4]: r for r in comparisons()}
         self.assertLess(rows["7462"]["yard"]["fit"]["access"][0]["clearance"], -0.9)
         self.assertTrue(rows["7462"]["yard"]["checkPhoto"].endswith(".jpg"))
+
+    def test_review_shows_the_published_candidate_and_preceding_drawing(self):
+        for row in comparisons():
+            if row["name"][:4] in {"7469", "7473"}:
+                self.assertIn("/yards/complete/", row["previous"])
+                self.assertIn("/fences/final/", row["city"])
+                self.assertTrue(row["yard"]["signoff"])
+                self.assertIn("/angles/", row["images"][0])
+                self.assertTrue(row["images"][0] in row["angles"])

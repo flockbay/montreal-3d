@@ -11,9 +11,14 @@ def comparisons():
     frozen = read(WORK / "review/comparison.json")
     from neighbourhood.avenue_gardens import CACHE, benchmark
 
-    last = CACHE / "complete"
+    from neighbourhood.avenue_signoff import CAPTURE, SIGNOFF, drawings, renders
+    from neighbourhood.avenue_release import PUBLIC
+
+    accepted = read(SIGNOFF)
+    actual = drawings((PUBLIC / "district/facades.bin").read_bytes())
+    last = WORK / "yards/complete"
     last_keys = read(last / "answer.json")
-    gallery = WORK / "yards/complete"
+    gallery = CAPTURE
     fits = read(WORK / "yards/comparison.json")
     connections = read(WORK / "yards/connections.json")
     detection = read(CACHE / "detections.json")
@@ -82,10 +87,26 @@ def comparisons():
             ],
             **{field: raw[field] for field in ("beds", "ground", "fences", "gates")},
         )
+        review = accepted.get(k)
+        if (
+            review
+            and review["decision"] == "accept"
+            and review["drawing"] == actual[k]
+            and review["renders"] == renders(k, final)
+        ):
+            yard["signoff"] = review["note"]
+            yard["evidence"] = [
+                (
+                    uri(WORK / "angles" / f"{k}-{i}.jpg")
+                    if i in angles[k]["review"]
+                    else uri(CACHE / f"{k}-{i}.jpg")
+                )
+                for i in review["evidence"]
+            ]
+            images = list(dict.fromkeys(yard["evidence"] + images))
         if k == "7469":
             yard["preview"] = uri(WORK / "yards/pilot.png")
             yard["independent"] = uri(WORK / "yards/separate.png")
-            yard["reviewed"] = uri(CACHE / "published.png")
             yard["automatic"] = uri(CACHE / "automatic.png")
             yard["overlap"] = benchmark(k, raw, CACHE / "before.bin")
         result.append(

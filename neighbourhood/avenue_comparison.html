@@ -42,8 +42,9 @@ p{font-size:14px;max-width:84ch;margin:6px 0;color:#455f58}
 <figure><figcaption><span>Reconstruction</span><button id="plants">Hide greenery</button></figcaption><img alt="Revised façade" id="city"></figure>
 </section>
 <p><a target="_blank" id="sheet">All angles</a> · <button id="back">← Camera</button> <span id="camera"></span> <button id="forward">Camera →</button> <button id="reset">Reference</button></p>
+<p id="decision"></p>
 <div id="fit"><canvas id="plan" width="1000" height="530" aria-label="Plan of the automatic yard proposal"></canvas>
-<div><h2>Automatic yard study</h2><small id="dimensions"></small><strong id="matches"></strong><p id="routeList"></p>
+<div><h2>Automatic proposal before review</h2><small id="dimensions"></small><strong id="matches"></strong><p id="routeList"></p>
 <p>The wall is at the top. White paths lead to the sidewalk. Rust marks show earlier approaches. Green shows planting, dark lines show fences. The plan includes unverified estimates.</p><p id="connection"></p><p id="pilot"></p><p id="access"></p><p><a id="checkPhoto" target="_blank">Reserved wall and ground view ↗</a></p></div></div>
 <div id="yard">
 <div><header><strong id="view"></strong><div><button id="left" aria-label="Previous garden photo">←</button> <button id="right" aria-label="Next garden photo">→</button></div></header><img id="strip" alt="View projected at the sidewalk edge"><p id="source"></p></div>
@@ -99,6 +100,18 @@ function plan(y){
 
 function yard(y){
  plan(y);
+ const decision=get("decision");
+ decision.replaceChildren();
+ if(y.signoff){
+  const title=document.createElement("b");
+  title.textContent="Yard review · ";
+  decision.append(title,y.signoff);
+  y.evidence.forEach((src,i)=>{
+   const link=document.createElement("a");
+   link.href=src;link.target="_blank";link.textContent="View "+(i+1)+" ↗";
+   decision.append(" · ",link);
+  });
+ }
  const pair=y.fit.routes;
  get("pilot").textContent=pair.length===2 && pair[0].levelViews.length?"Matching panel edges in "+pair[0].levelViews.length+" views suggest a common threshold height. The exact step count is uncertain.":"";
 
@@ -106,7 +119,7 @@ function yard(y){
  const tracks=get("tracks");
  tracks.replaceChildren();
  const title=document.createElement("b");
- title.textContent=y.applied?"Garden from the planting study":"Existing garden geometry retained";
+ title.textContent=y.signoff?"Garden evidence":y.applied?"Garden from the planting study":"Existing garden geometry retained";
  tracks.append(title);
  const note=document.createElement("p");
  note.textContent="Green bars show raw detections across the width of the lot. "+(y.overlap?"Brown shows the previous model.":"Placement also checks access, visibility and prior review.");
@@ -140,7 +153,10 @@ function yard(y){
   link.textContent="View uncorrected garden render ↗";
   link.href=y.automatic;link.target="_blank";tracks.append(link);
   const text=document.createElement("p");
-  text.textContent="Fitting paths and fences together raises fence overlap to "+Math.round(y.fit.overlap.fences.iou*100)+"%. Overlap measures occupied frontage against the reviewed drawing.";
+  text.textContent="The proposal matched "+Math.round(y.fit.overlap.fences.iou*100)+"% of an earlier fence drawing. That drawing incorrectly enclosed the middle bed.";
+  const rejected=document.createElement("a");
+  rejected.href=y.preview;rejected.target="_blank";rejected.textContent="Rejected yard proposal ↗";
+  tracks.append(" · ",rejected);
   tracks.append(text);
   const trial=document.createElement("a");trial.href=y.independent;trial.target="_blank";trial.textContent="See the separate height estimates ↗";tracks.append(trial);
  }
@@ -148,13 +164,12 @@ function yard(y){
 }
 function render(){
  const r=rows[index];
- const trial=r.yard.preview && mode===0 && greenery;
- get("old").src=trial?r.yard.preview:r[(greenery?["previous","old","prior"]:["previousBare","oldBare","priorBare"])[mode]];
- get("city").src=trial?r.yard.reviewed:greenery?r.city:r.bare;
+ get("old").src=r[(greenery?["previous","old","prior"]:["previousBare","oldBare","priorBare"])[mode]];
+ get("city").src=greenery?r.city:r.bare;
  get("plants").textContent=greenery?"Hide greenery":"Show greenery";
- get("label").textContent=trial?"Automatic yard":["Previous version","Base model","Earlier study"][mode];
+ get("label").textContent=["Previous version","Base model","Earlier study"][mode];
 
- get("switch").textContent=["Base model","Earlier study",r.yard.preview&&greenery?"Automatic yard":"Previous version"][mode];
+ get("switch").textContent=["Base model","Earlier study","Previous version"][mode];
 }
 get("plants").onclick=()=>{greenery=!greenery;render()};
 get("switch").onclick=()=>{mode=(mode+1)%3;render()};
@@ -191,7 +206,7 @@ function show(i){
  get("forward").onclick=()=>select(1);
  get("back").onclick=()=>select(-1);
  get("reset").onclick=()=>show(index);
- get("angle").onclick=()=>{view=-1; get("camera").textContent="";get("photo").src=r.images[angle=1-angle]};
+ get("angle").onclick=()=>{view=-1; get("camera").textContent="";get("photo").src=r.images[angle=(angle+1)%r.images.length]};
  get('address').value=index;
  get('walk').href='https://montreal3d.vercel.app/?facades='+r.stop;
  get('angle').hidden=r.images.length<2;

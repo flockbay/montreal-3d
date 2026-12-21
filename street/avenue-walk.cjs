@@ -1,7 +1,7 @@
 // Capture a blind comparison of the procedural and fitted streets in the real viewer.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
-const { randomInt } = require("node:crypto");
+const { createHash, randomInt } = require("node:crypto");
 const { gunzipSync } = require("node:zlib");
 const {
   mkdirSync,
@@ -19,6 +19,8 @@ const avenue = stops.filter((name) => name.endsWith("avenue De Chateaubriand"));
 assert.equal(avenue.length, 53);
 const first = stops.indexOf(avenue[0]) + 1;
 const answer = {};
+const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const receipt = { images: {} };
 const output = join(folder, "compare");
 mkdirSync(output, { recursive: true });
 assert.equal(
@@ -42,8 +44,16 @@ async function capture(browser, planted) {
           requestAnimationFrame(() => requestAnimationFrame(r)),
         ),
     );
+  const geometry = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/district/facades.bin",
+  );
   await page.goto(base + "/villeray.html?facades=" + first);
   await button("Next façade").waitFor();
+  const source = await geometry;
+  assert.ok(source.ok());
+  const fingerprint = digest(await source.body());
+  if (planted) receipt.facades = fingerprint;
+  else assert.equal(fingerprint, receipt.facades);
   if (!planted) {
     await button("Map layers").click();
     await page.getByLabel("Trees, gardens and benches").uncheck();
@@ -73,6 +83,8 @@ async function capture(browser, planted) {
         ),
       });
     const after = await save(city);
+    receipt.images[civic + "-" + city + (planted ? "-garden" : "") + ".png"] =
+      digest(after);
     await button("Base model").click();
     await frame();
     assert.equal(await marker.getAttribute("style"), position);
@@ -95,6 +107,10 @@ async function capture(browser, planted) {
   try {
     await capture(browser, true);
     await capture(browser, false);
+    writeFileSync(
+      join(folder, "renders.json"),
+      JSON.stringify(receipt, null, 2),
+    );
   } finally {
     await browser.close();
   }

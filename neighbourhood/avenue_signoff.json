@@ -1,0 +1,44 @@
+{
+  "7419": {
+    "decision": "accept",
+    "drawing": "90ead735fad5022030ea5b8304dbff3bca0af0d8a90706b18743ce64c313d631",
+    "renders": {
+      "7419-A.png": "da451b7a979cf6163a7b152d6507a5b319a26951ee77bfe0ac716d7d78f971ee",
+      "7419-A-garden.png": "ab90306fb57aa5f5a82d0c115e0ba93428b5184a6f54eeb72400286ba57e6713"
+    },
+    "evidence": [
+      "975094124429784",
+      "469193212812989"
+    ],
+    "note": "The photos show planting on both sides of the main walk. The right bed leaves the stair approach open. Shrub sizes are estimates."
+  },
+  "7469": {
+    "decision": "accept",
+    "drawing": "5d8f77ce4c693a68dab13a6c5c8eab78b87407a3c56d8197dd2a4d464b0ceaaa",
+    "renders": {
+      "7469-B.png": "c9a05289da6a0490621c0b9ea7bc4df0bfb7522a95fd1d77508842bb7d7d0f52",
+      "7469-B-garden.png": "83db0f4e189876ca50e9af083d8307983f6dd471ae38c2a3033b7de2e7f58252"
+    },
+    "evidence": [
+      "867775238825798",
+      "2761307914073920",
+      "1811280386364942"
+    ],
+    "note": "The dark railing sits on the landing. The bed between the two walks is open at the sidewalk. A low fence is visible on the right. Shrubs obscure its ends."
+  },
+  "7473": {
+    "decision": "accept",
+    "drawing": "f32de32d7cf4d9c204262ca90d280d308fa27195358c3c210f8d304b19af5203",
+    "renders": {
+      "7473-B.png": "3b10c1e9abe31ebb07c5e8ae70e0412f0d82b1464d357c77681d2441828ec34f",
+      "7473-B-garden.png": "a085c86331dc53aeadbb5e8b76ad31261ef6339d6a339aa94cdc5b451beddefe"
+    },
+    "evidence": [
+      "8799316703426410",
+      "1811280386364942",
+      "1227697558447247",
+      "867775238825798"
+    ],
+    "note": "Two low dark panels flank the walk. The right fence turns toward the buildings. The stair exit is clear. The photos leave the gate uncertain."
+  }
+}

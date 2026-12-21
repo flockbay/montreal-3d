@@ -50,11 +50,21 @@ The [yard study](avenue_yards.py) projects each eligible panorama onto both the 
 
 The 7469–7471 fit used 28 working cameras. It excluded the check camera, the existing drawing and the address's reviewed corrections. The [comparison](avenue_yard_review.py) adds the existing façade and upper balcony as visual context after the fit. It replaces the ground doors, approaches and low decks for the private render. The first estimates of three left and one right rise disagreed. Matching door details in four views and a horizontal edge in three support a common level. The drawing uses two 17 cm rises per side and assumes a 1.42 m landing. Those dimensions, the divider position and the default handrails are estimates. The previous drawing has two rises on the left and three on the right. The reserved image shows both doors but obscures the ground.
 
-The proposed walk centres differ from the earlier drawing by about 10 and 12 cm. Frontage overlap with the earlier fence rose from 54% to 94%. Planting overlap stayed at 92%. No gate cleared the evidence threshold here. Treat this as a development example because the target was already familiar.
+The proposed walk centres differ from the earlier drawing by about 10 and 12 cm. The automatic fence overlapped 94% of the earlier drawing by intersection over union. That reference incorrectly fenced the middle bed. This score measures agreement with a drawing and says little about accuracy on the ground. Planting overlap stayed at 92%. No gate cleared the evidence threshold here. Treat this as a development example because the target was already familiar.
 
 Across 53 stops the fit produced 17 independent routes at 13 stops, with four potential gates. Seven routes fell within 50 cm of a prior approach in the one-to-one comparison. The other ten need review. The check camera measures local frame edges only. An upright edge can belong to a window, stair or vehicle. Keep the reviewed entrances in the public model.
 
 The release separately tests the ground between each existing exterior stair foot and the mapped sidewalk. It added ten walks, each supported by two or more clear views. Of 51 explicit walks, 44 have space to reach the sidewalk clear of front fence runs and shrub bases. At 7426, 7434, 7444, 7458, 7462, 7476 and 7490 the stair foot extends past the sidewalk edge. Check the wall setback, sidewalk boundaries and stair geometry together before changing the steps. This count excludes garage aprons and generic threshold paving.
+
+## Final yard review
+
+Python fits the parts and writes the district drawings. Three.js builds the public scene from those drawings. This path skips Blender. The scripts project the municipal views and test geometry. The visual decisions happen during a review session. No script starts a model or certifies that a person or model examined the photos.
+
+At 7469–7471, 29 eligible garden views include the reserved camera. The middle railing sits on the raised landing. The garden between the two walks stays open at the sidewalk. At 7473–7475, 32 views include the reserved camera. Dark panels flank the walk. A paved route from the left flight keeps that entrance clear without reserving a diagonal across the lawn. The right panel turns toward the buildings. The panel ends and heights are estimates. We left the possible gate out. The same clearance rule allowed planting beside the stairs at 7419.
+
+[Panel limits](avenue_observations.json) use fractions of the lot width from left to right in the street view. Side runs need explicit edges. Check the landing, front panels, side runs, gates, planting and each way in independently. Use different viewpoints to distinguish a railing behind a shrub from a fence beside the sidewalk. A parked car can hide an opening. Record uncertainty when no camera resolves an edge.
+
+The [release check](avenue_signoff.py) compares the candidate with the current avenue in the local public folder. It checks changed drawings only. Viewer code or neighbouring geometry can affect an unchanged lot, so inspect those areas separately. The first three [decisions](avenue_signoff.json) cover the yards. They leave other details open for review.
 
 ## Limits
 
@@ -75,9 +85,26 @@ export PYTHONPATH="$PWD/runs/chateau/gardens/lib:$PYTHONPATH"
 "$q" -m neighbourhood.avenue_gardens
 "$q" -m neighbourhood.avenue_yards --address 7469
 "$q" -m neighbourhood.avenue_yards
+(cd street && npm run build)
+folder=runs/chateau/fences
+mkdir -p "$folder/preview"
+rsync -a street/out/ "$folder/preview/"
+"$q" -m neighbourhood.avenue_release --preview
+```
+
+Serve only the preview folder on a free loopback port. Preserve any existing `fences/final` under a distinct name before capturing. The browser requires an empty capture folder. With the preview on port 3184, run the following command.
+
+```sh
+(cd street && node avenue-walk.cjs http://127.0.0.1:3184 ../runs/chateau/fences/final)
+```
+
+For every address in `fences/queue.json`, compare the photo strips and full angles with both City 360° screenshots in `fences/final/compare`. Use the letter in `answer.json` to identify the fitted model. If a detail fails, revise the evidence or placement rules, rebuild the preview and repeat the comparison. Record the decision, drawing fingerprint, two image fingerprints from `renders.json`, supporting camera IDs and a note in `avenue_signoff.json`. A missing or stale approval blocks a changed drawing. The release command writes the approved files to the local public folder. Copy the two outputs into the reviewed static build before staging the public viewer. Keep photos and review files private.
+
+```sh
 "$q" -m neighbourhood.avenue_release
 "$q" -m neighbourhood.avenue_yard_review
-"$q" -m unittest neighbourhood.avenue_export_test neighbourhood.avenue_access_test neighbourhood.avenue_release_test neighbourhood.avenue_review_test neighbourhood.avenue_views_test neighbourhood.avenue_landmarks_test neighbourhood.avenue_comparison_test neighbourhood.avenue_gardens_test neighbourhood.avenue_yards_test
+"$q" -m neighbourhood.avenue_comparison
+"$q" -m unittest neighbourhood.avenue_signoff_test neighbourhood.avenue_export_test neighbourhood.avenue_access_test neighbourhood.avenue_release_test neighbourhood.avenue_review_test neighbourhood.avenue_views_test neighbourhood.avenue_landmarks_test neighbourhood.avenue_comparison_test neighbourhood.avenue_gardens_test neighbourhood.avenue_yards_test
 ```
 
 Preserve the private baseline in `runs/chateau/yards/before.bin` and the comparison screenshots in `yards/{separate,pilot}.png` and `gardens/published.png`. The pilot preview writes only to an isolated copy of the static export in `runs/chateau/yards/pilot`. Run `"$q" -c 'from neighbourhood.avenue_yard_review import preview; preview("7469")'` and capture stop 68 at 1080 × 740. The yard cache uses address and camera IDs. If geometry or source imagery changes, start with fresh projection files.

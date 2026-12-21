@@ -1,5 +1,6 @@
 """Combine municipal drawings with the district, retaining the tour order."""
 
+import argparse
 from collections import defaultdict
 import gzip
 import json
@@ -10,6 +11,7 @@ from pathlib import Path
 import shapely as sh
 
 from neighbourhood.avenue_access import clear_entrances, gardens, yard_specs
+from neighbourhood.avenue_signoff import FOLDER, require_review
 from neighbourhood.avenue_seams import (
     end_returns,
     fit_returns,
@@ -124,7 +126,7 @@ def paving(record, has_path):
     return aprons
 
 
-def release():
+def release(preview=False):
     district = PUBLIC / "district"
     data = json.loads(gzip.decompress((district / "district.bin").read_bytes()))
     roofs = {r["id"]: r for r in data["buildings"]}
@@ -208,7 +210,14 @@ def release():
     (WORK / "overlaps.json").write_text(json.dumps(overlaps, indent=2))
     combined = merge(json.loads(gzip.decompress(target.read_bytes())), drawings)
     payload = json.dumps(combined, allow_nan=False, separators=(",", ":")).encode()
-    target.write_bytes(gzip.compress(payload, mtime=0))
+    compressed = gzip.compress(payload, mtime=0)
+    require_review(target.read_bytes(), compressed, preview)
+    if preview:
+        output = FOLDER / "preview"
+        target = output / "district/facades.bin"
+        target.parent.mkdir(exist_ok=True, parents=True)
+        credits = output / "district-sources.txt"
+    target.write_bytes(compressed)
     credits.write_text(text)
     print(
         len(drawings),
@@ -221,4 +230,6 @@ def release():
 
 
 if __name__ == "__main__":
-    release()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--preview", action="store_true")
+    release(parser.parse_args().preview)
