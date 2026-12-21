@@ -365,3 +365,40 @@ Run `python -m neighbourhood.kit_showcase` to rebuild the private eight-address 
 `kit_batch` combines signed working proposals, takes the longer joined wall once per address and checks that all fitting cameras stay outside the primary checks. It does not use the manually dressed models. It assembled 46 unique drafts, from 45 registered frontages and two joined walls of which one overlaps the first group. The two joined walls have a curated camera selection. The earlier ten-building pilot is separate. Fifteen drafts include a stair flight. Only 17 pass two basic checks for an entrance within 1.35 m of estimated grade and a supporting platform under higher doors. A flagged draft may have a legitimate raised entrance. Passing these checks does not certify a drawing.
 
 I froze geometry in f34be72 before scoring the extra angles. `python -m neighbourhood.kit_batch_check` replays the freeze and builds `~/Downloads/Montreal3D-ExtraCameras.html`. Five additional camera IDs outside the primary selections covered 13 candidate views. Six views registered, five from the same Saint-Denis panorama and one on Henri-Julien. Seven failed registration and remain unscored. I marked 61 visible openings across the six photos. First drafts matched 25 and missed 36. The batch matched 32 and missed 29. Both had 23 unmatched predictions, some behind obstructions. Most gains were at 7416 Henri-Julien. There, four corners averaged 32.5 px error at the default depth and 18.8 px fitted. At 7418 Saint-Denis the balcony was much too narrow. Its two marked right ends averaged 119.8 px and 122.8 px. No predicted corners at 7433. These are additional views of known buildings, not a validation on unseen streets.
+
+### Triplexes without a visible crest
+
+Three additional views explained a recurring failure. At 7425 and 7433 Saint-Denis the opening detector missed an entire floor. The roof estimator had effectively picked an interior horizontal line. At 7418 it saw the doors but it treated the inside railing supports as the outer edges of a balcony spanning the windows.
+
+I added a competing automatic triplex drawing. It searches for six outer windows on three regular levels before estimating the roof. It looks for an upper pair over a triple entrance, projects the ends of both slabs into four or more working views and checks for a consistent drop in edge strength. The two floors must have compatible extents. It shares width and depth between them. This is a poor assumption for genuinely stepped balconies. The stair fit uses near-frontal photographs, since one side can disappear completely in the steeper views. A second pass checks for narrow side panes, samples masonry and rail colours, tests for basement windows and preserves a compatible crest.
+
+Of 33 candidates, 18 produced triplex proposals. Seven failed edge agreement, four failed the portal pattern and four lacked a reliable roof. The selector kept 12 alternatives. It protects existing street doors and routes, and can take a substantially wider balcony when the two levels agree. At 7300 a single wide door regressed to 11/13 openings against the earlier paired-door fit. Requiring a second detector to agree on the position of the surround restores the pair and 13/13 on the reused primary camera. The stair is still absent. At 7471 the single leaf with sidelights remains intact.
+
+The private atlas covers **40 Saint-Denis and six Henri-Julien addresses**. These are selected registrations, not every building on either street. The combined pass increased the number with stair flights from 15 to 23 and the number passing the two basic entrance checks from 17 to 26. The atlas flags 23 drafts, including 20 entrance checks, two more unresolved upper routes and one severely undersized shell at 7465–7469. That last wall only reaches 5.04 m against 10.48 m in the municipal envelope. The remaining 23 are unverified too. I inspected all 46 initial camera comparisons. The remaining failures include missing entrances behind trees, the wrong roof on 7300, the missing turn at 7416 Henri-Julien, incorrect entrance framing at 7430, and missing access at 7400 and 7411 Saint-Denis.
+
+| Address | Visible reference openings | First draft | Frozen batch | Selected after review | Unmatched selected |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 7416 Henri-Julien | 11 | 4 | 10 | 10 | 1 |
+| 7418 Saint-Denis | 9 | 9 | 9 | 9 | 3 |
+| 7419 Saint-Denis | 6 | 5 | 6 | 6 | 6 |
+| 7425 Saint-Denis | 13 | 3 | 3 | 12 | 0 |
+| 7430 Saint-Denis | 10 | 2 | 2 | 7 | 5 |
+| 7433 Saint-Denis | 12 | 2 | 2 | 12 | 1 |
+| Total | 61 | 25 | 32 | 56 | 16 |
+
+Only the first two versions were frozen before I inspected these particular photos in the batch audit. The selected 56 matches, five misses and 16 unmatched predictions are development results. The same two panoramas informed the design of this family. I did not use them as fitting inputs. The counts omit uncertain or hidden openings. At 7433 the basement check found the right opening. The omitted lower left window behind the stair is the extra prediction. The four balcony corners averaged 35.6 px error with 1.35 m fixed depth and 27.1 px with fitted depth. At 7418 the angle exposed the short span, causing a 122.8 px mean error. The wider fit brought this to 36.0 px. Keeping this wider span but using a preset depth gives 21.5 px. The width gain is real on this photograph and depth is still unreliable.
+
+Reproduce on the mini with the project Python, from the repository root. All the files below stay local.
+
+1. `python -m neighbourhood.kit_triplex_trial` runs the working cameras and saves a candidate freeze into the overnight directory. Replay uses the tracked freeze at 1e81dad.
+2. `python -m neighbourhood.kit_triplex_trial --select` verifies the freezes and builds `runs/assemblies/architect/overnight/selected-drawings.json` with all 46 plans and render geometry. The atlas reads this export. Nothing goes to production.
+3. `python -m neighbourhood.kit_atlas` writes `~/Downloads/Montreal3D-Atlas.html`. It shows the first two fitting photos for each address. `python -m neighbourhood.kit_triplex_check` writes `~/Downloads/Montreal3D-Triplexes.html` with the four development comparisons and all angles. The main example is a private screenshot at `~/Downloads/Montreal3D-7433.jpg`. The Morning and ExtraCameras galleries are earlier experiments. In particular the 7433 camera-pair failure in Morning uses a hand-drawn wall. Triplexes uses a separate fully automatic wall. The labels refer to different experiments.
+4. The next priority is to verify transfer to a street outside this development sample and to independently resolve the paired slab depths. On the current sample diagnose the upper-floor failures at 7465–7469 and the roof and left flight at 7300. Preserve the failed audit registrations. Raw media stayed local. I checked the private viewers at desktop and 390 px.
+
+All 697 neighbourhood tests passed with REPLAY_CROPS=1 at 06:31 EST. Ruff passed on the changed modules.
+
+### Square columns at 7465–7469
+
+The opening grid found the three levels at front-181, but the detector confused the upper rail with the slab at y=-29 cm. Its 396 cm gap to y=367 cm exceeded the allowed spacing. A diagnostic search using kit_columns.profile and strength across the five registered working cameras found two bright square columns near x=405 and 775 cm, depths 1.80 and 1.92 m and widths 24 and 27 cm. A shared front plane near 2.05 m including setback yielded strong long horizontal edges near y=45 and 371 cm, 326 cm apart. Stair candidates ranked too closely to select a flight.
+
+The diagnostic script is runs/assemblies/architect/overnight/column-rays.txt. Run it with the project Python from the repository root with N set to the absolute overnight directory. See front-181-diagnostic.jpg in the same directory. Derive the dimensions from working views and test on other abstentions. Keep this geometry provisional and freeze the prediction before opening the check camera.
