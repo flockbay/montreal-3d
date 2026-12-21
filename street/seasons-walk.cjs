@@ -27,6 +27,7 @@ async function run() {
     });
     const picker = page.getByRole("combobox", { name: "Season" });
     await page.locator("canvas[data-range]").waitFor();
+    await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
     assert.equal(await picker.inputValue({ timeout: 4000 }), "autumn");
     const canvas = page.locator("canvas[data-range]");
     const range = await canvas.getAttribute("data-range");
@@ -61,6 +62,7 @@ async function run() {
     await page.setViewportSize({ width: 940, height: 820 });
     await page.goto(base + "/?season=winter", { waitUntil: "networkidle" });
     await page.locator("canvas[data-range]").waitFor();
+    await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
     const roof = await require("sharp")(
       await page.screenshot({
         clip: { x: 610, y: 451, width: 22, height: 15 },
@@ -83,6 +85,7 @@ async function run() {
       waitUntil: "networkidle",
     });
     await page.locator("canvas[data-range]").waitFor();
+    await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
     assert.equal(await picker.inputValue(), "summer");
     for (const width of [940, 1040, 1180]) {
       await page.setViewportSize({ width, height: 820 });

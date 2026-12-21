@@ -24,6 +24,8 @@ async function run() {
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).click();
     await page.goto(base + "/?tree=134,636", { waitUntil: "networkidle" });
+    await page.locator("canvas[data-range]").waitFor();
+    await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
     assert.match(await page.locator("body").innerText(), /Acer saccharinum/);
     assert.match(await page.locator("body").innerText(), /64 cm/);
     assert.match(await page.locator("body").innerText(), /2015 canopy/);
@@ -35,6 +37,8 @@ async function run() {
     await click("Identify nearest tree");
     assert.match(await page.locator("body").innerText(), /Acer saccharinum/);
     await page.goto(base + "/?tree=126,633", { waitUntil: "networkidle" });
+    await page.locator("canvas[data-range]").waitFor();
+    await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
     assert.match(await page.locator("body").innerText(), /Planted 2020/);
     assert.doesNotMatch(await page.locator("body").innerText(), /2015 canopy/);
     assert.equal(names.size, 4);
