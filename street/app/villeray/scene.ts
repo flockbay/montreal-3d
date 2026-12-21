@@ -1,4 +1,4 @@
-import { spray, treeInfo, pickTree, type Forest } from "./forest";
+import { treeInfo, pickTree, type Forest } from "./forest";
 import { skyDome } from "./daylight";
 import { gestures } from "./navigation";
 import { surveys, surveyRow, capturedRoofs, type SurveyStatus } from "./survey";
@@ -159,7 +159,7 @@ export async function start(
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, capturedRoofs, records),
     blocks = buildings(data, texture, capturedRoofs, elevations, drawings),
-    trees = gardens(data, forest, bark, spray(false), spray(true));
+    trees = gardens(data, forest, bark);
   const architecture = facadeMeshes(
     fitted,
     (x, z) => height(data.heights, x, z),

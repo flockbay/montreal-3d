@@ -93,3 +93,38 @@ test("Near grass stays fixed on the terrain grid when the camera moves", async (
   assert.deepEqual(sample(), before);
   assert.ok(turf.mesh.count < 17000);
 });
+test("The twenty most frequent species and two named hybrids have individual crown models", () => {
+  const counts = new Map();
+  for (const [id] of forest.records) {
+    const latin = forest.species[id][0];
+    const key = latin.match(/^([A-Z][a-z]+ (?:x )?[a-z]{2,})(?: |$)/)?.[1];
+    if (key) counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 22);
+  assert.equal(top.filter(([key]) => !key.includes(" x ")).length, 20);
+  const geometries = new Set();
+  for (const [name] of top) {
+    const tree = profile(name);
+    assert.equal(tree.species, name);
+    const model = crownGeometry(tree.shape, true, tree);
+    model.computeBoundingBox();
+    assert.ok(
+      model.boundingBox.max.y > 0.89 && model.boundingBox.max.y <= 1.01,
+      name,
+    );
+    assert.ok(model.index.count / 3 < 650);
+    geometries.add(model.attributes.position.array.join());
+  }
+  assert.equal(geometries.size, 22);
+  assert.equal(
+    forest.records.filter(([i]) => profile(forest.species[i][0]).species)
+      .length,
+    11291,
+  );
+  assert.notEqual(
+    profile("Acer platanoides 'Crimson King'").color,
+    profile("Acer platanoides").color,
+  );
+  assert.equal(profile("Ulmus x 'Accolade'").species, undefined);
+  assert.equal(profile("Ginkgo biloba 'Autumn Gold'").leaf, "fan");
+});

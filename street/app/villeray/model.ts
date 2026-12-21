@@ -1,8 +1,11 @@
+import type { Season } from "./seasons";
 import { wallRing, type Drawings } from "./facades";
 import { furnish } from "./elevation";
 import { storeys, type Elevations } from "./observations";
 import {
   branchTree,
+  leafColor,
+  spray,
   profile,
   trunkScale,
   foliage,
@@ -640,21 +643,17 @@ function parkFurniture(data: District) {
   }
   return parts.render(new T.BoxGeometry());
 }
-export function gardens(
-  data: District,
-  forest: Forest,
-  bark?: T.Texture,
-  leaf?: T.Texture,
-  needles?: T.Texture,
-) {
+export function gardens(data: District, forest: Forest, bark?: T.Texture) {
   const tileSize = 154;
+  class Cluster extends Instances {
+    ids: number[] = [];
+  }
   const tiles = new Map<
     string,
     {
       stems: Instances;
-      crowns: Record<"broad" | "airy" | "spire", Instances>;
-      boughs: Instances;
-      pine: Instances;
+      near: Map<string, Cluster>;
+      far: Map<string, Cluster>;
       beds: Instances;
       blossoms: Instances;
     }
@@ -664,13 +663,8 @@ export function gardens(
     if (!tiles.has(key))
       tiles.set(key, {
         stems: new Instances(),
-        crowns: {
-          broad: new Instances(),
-          airy: new Instances(),
-          spire: new Instances(),
-        },
-        boughs: new Instances(),
-        pine: new Instances(),
+        near: new Map(),
+        far: new Map(),
         beds: new Instances(),
         blossoms: new Instances(),
       });
@@ -678,33 +672,41 @@ export function gardens(
   }
   const result = new T.Group();
   const types = forest.species.map(([latin]) => profile(latin));
+  const tree = (i: number) => types[forest.records[i][0]];
   data.trees.forEach(([x, z], i) => {
-    const [s, dbh, , , h, r] = forest.records[i];
-    const { shape, color } = types[s];
+    const [, dbh, , , h, r] = forest.records[i];
+    const kind = tree(i);
     const y = height(data.heights, x, z),
       angle = i * 2.39996;
     const t = tile(x, z);
     const { length, radius } = trunkScale(h, dbh);
-    const trunk = forest.species[s][0].startsWith("Betula")
-      ? "#f2e8d1"
-      : "#ac9280";
-    t.stems.add(x, y + length * 0.5, z, radius, length, radius, trunk, angle);
-    const tint = new T.Color(color).offsetHSL(
-      0.017 * Math.sin(i * 12),
-      0.04 * Math.cos(i * 14),
-      0.046 * Math.cos(i),
-    );
-    t.crowns[shape].add(
+    t.stems.add(
       x,
-      y,
+      y + length * 0.5,
       z,
-      r,
-      h,
-      r * (0.83 + 0.15 * Math.cos(i)),
-      "#" + tint.getHexString(),
+      radius,
+      length,
+      radius,
+      kind.bark,
       angle,
     );
-    (shape === "spire" ? t.pine : t.boughs).add(x, y, z, r, h, r, trunk, angle);
+    function group(groups: Map<string, Cluster>, key: string) {
+      if (!groups.has(key)) groups.set(key, new Cluster());
+      const batch = groups.get(key)!;
+      batch.ids.push(i);
+      batch.add(
+        x,
+        y,
+        z,
+        r,
+        h,
+        r * (0.83 + 0.15 * Math.cos(i)),
+        kind.bark,
+        angle,
+      );
+    }
+    group(t.near, kind.form);
+    group(t.far, kind.evergreen ? "evergreen" : kind.shape);
   });
   const hues = ["#6c8731", "#486b36", "#9ca942", "#618f64", "#4e7137"];
   const flowers = ["#ecd6e3", "#ce6f76", "#f0ae32", "#b19bdf", "#fff8cc"];
@@ -735,8 +737,13 @@ export function gardens(
     }
   });
   const wood = new T.MeshLambertMaterial({ map: bark ?? null });
-  const canopy = foliage(leaf),
-    fir = foliage(needles);
+  type Leaf = ReturnType<typeof profile>["leaf"];
+  const materials = new Map<Leaf, T.MeshLambertMaterial>();
+  function leaves(leaf: Leaf) {
+    if (!materials.has(leaf))
+      materials.set(leaf, foliage(bark ? spray(leaf) : undefined));
+    return materials.get(leaf)!;
+  }
   const stem = new T.CylinderGeometry(0.4, 1, 1, 9);
   const flared = new T.LatheGeometry(
     [
@@ -747,20 +754,22 @@ export function gardens(
     ],
     13,
   );
-  const twig = branchTree(false),
-    pine = branchTree(true);
   const bloom = new T.IcosahedronGeometry(1, 0);
   const petals = new T.MeshLambertMaterial();
-  const shapes = ["broad", "airy", "spire"] as const;
-  const crowns = shapes.map((s) => [
-    crownGeometry(s, true),
-    crownGeometry(s, false),
-  ]);
+  const shrubs = crownGeometry("broad", true);
+  const models = new Map<
+    string,
+    { crown: T.BufferGeometry; arms: T.BufferGeometry }
+  >();
+  const foliageBatches: { mesh: T.InstancedMesh; ids: number[] }[] = [];
+  const flowersInBeds: T.InstancedMesh[] = [],
+    bushes: T.InstancedMesh[] = [],
+    winterBranches: T.InstancedMesh[] = [];
   for (const [key, t] of tiles) {
     const [x, z] = key.split(" ").map((k) => (+k + 0.5) * tileSize);
     const lod = new T.LOD();
     lod.position.set(x, height(data.heights, x, z), z);
-    for (const level of [0, 1]) {
+    for (const near of [true, false]) {
       const layer = new T.Group();
       layer.position.copy(lod.position).negate();
       const add = (
@@ -768,24 +777,59 @@ export function gardens(
         geometry: T.BufferGeometry,
         mat: T.Material,
       ) => {
-        if (batch.matrix.length) layer.add(batch.render(geometry, mat));
+        const mesh = batch.render(geometry, mat);
+        layer.add(mesh);
+        return mesh;
       };
-      add(t.stems, level === 0 ? flared : stem, wood);
-      if (level === 0) {
-        add(t.boughs, twig, wood);
-        add(t.pine, pine, wood);
-        add(t.beds, crowns[0][0], canopy);
-        add(t.blossoms, bloom, petals);
+      if (t.stems.matrix.length) add(t.stems, near ? flared : stem, wood);
+      if (near) {
+        if (t.beds.matrix.length)
+          bushes.push(add(t.beds, shrubs, leaves("oval")));
+        if (t.blossoms.matrix.length)
+          flowersInBeds.push(add(t.blossoms, bloom, petals));
       }
-      shapes.forEach((s, j) =>
-        add(t.crowns[s], crowns[j][level], s === "spire" ? fir : canopy),
-      );
-      lod.addLevel(layer, level ? 171 : 0, 0.08);
+      for (const [form, batch] of near ? t.near : t.far) {
+        const kind = tree(batch.ids[0]);
+        const modelKey = (near ? "near " : "far ") + form;
+        if (!models.has(modelKey))
+          models.set(modelKey, {
+            crown: crownGeometry(kind.shape, near, near ? kind : undefined),
+            arms: branchTree(near ? kind : profile(""), near),
+          });
+        const model = models.get(modelKey)!;
+        if (near) add(batch, model.arms, wood);
+        else if (!kind.evergreen)
+          winterBranches.push(add(batch, model.arms, wood));
+        const mesh = add(
+          batch,
+          model.crown,
+          leaves(near ? kind.leaf : kind.shape === "spire" ? "needle" : "oval"),
+        );
+        mesh.name = "leaves";
+        foliageBatches.push({ mesh, ids: batch.ids });
+      }
+      lod.addLevel(layer, near ? 0 : 171, 0.08);
     }
     result.add(lod);
   }
+  tiles.clear();
   result.add(parkFurniture(data));
-  return result;
+  function setSeason(season: Season) {
+    const winter = season === "winter";
+    for (const m of winterBranches) m.visible = winter;
+    for (const m of bushes) m.visible = !winter;
+    for (const m of flowersInBeds)
+      m.visible = season === "spring" || season === "summer";
+    const colors = forest.records.map((_, i) => leafColor(tree(i), i, season));
+    for (const { mesh, ids } of foliageBatches) {
+      mesh.visible = !winter || tree(ids[0]).evergreen;
+      if (!mesh.visible) continue;
+      ids.forEach((index, j) => mesh.setColorAt(j, colors[index]));
+      mesh.instanceColor!.needsUpdate = true;
+    }
+  }
+  setSeason("summer");
+  return Object.assign(result, { setSeason });
 }
 export function details(
   data: District,

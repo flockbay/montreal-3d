@@ -112,3 +112,36 @@ test("a registered storefront overrides the underlying residential entrance on S
   assert.ok(countInclinedPieces([]) > 0);
   assert.equal(countInclinedPieces(owned), 0);
 });
+test("winter strips deciduous crowns at both distances, including larch, then restores the same summer trees", () => {
+  const data = JSON.parse(
+    gunzipSync(readFileSync("public/district/district.bin")),
+  );
+  const inventory = JSON.parse(
+    gunzipSync(readFileSync("public/greenery/forest.bin")),
+  );
+  const forest = gardens(data, inventory);
+  const tiles = forest.children.filter((c) => c.isLOD);
+  const leaves = (level) =>
+    tiles.flatMap((tile) =>
+      tile.levels[level].object.children.filter(
+        (m) => m.name === "leaves" && m.visible,
+      ),
+    );
+  const count = (level) => leaves(level).reduce((sum, m) => sum + m.count, 0);
+  const summer = leaves(0).map((m) => m.instanceColor.array.slice());
+  const evergreen = inventory.records.filter(([s]) =>
+    /^(Pinus|Picea|Abies|Thuja|Juniperus|Tsuga)/.test(inventory.species[s][0]),
+  ).length;
+  for (const level of [0, 1]) assert.equal(count(level), 15011);
+  forest.setSeason("autumn");
+  assert.ok(
+    leaves(0).some((m, i) => m.instanceColor.array[0] !== summer[i][0]),
+  );
+  forest.setSeason("winter");
+  for (const level of [0, 1]) assert.equal(count(level), evergreen);
+  forest.setSeason("summer");
+  assert.deepEqual(
+    leaves(0).map((m) => m.instanceColor.array),
+    summer,
+  );
+});

@@ -1,3 +1,4 @@
+import type { Season } from "./seasons";
 import * as T from "three";
 import type { District } from "./geo";
 
@@ -24,32 +25,148 @@ export function treeInfo(forest: Forest, index: number) {
   };
 }
 
-export function profile(latin: string) {
-  if (/^(Picea|Pinus|Thuja|Abies|Tsuga|Juniperus|Larix)/.test(latin))
-    return {
-      shape: "spire",
-      color: latin.includes("pungens") ? "#699c92" : "#44755a",
-    } as const;
-  if (
-    /^(Gymnocladus|Gleditsia|Fraxinus|Robinia|Ulmus|Celtis|Juglans)/.test(latin)
-  )
-    return {
-      shape: "airy",
-      color: /^(Gymnocladus|Gleditsia)/.test(latin) ? "#9dbd51" : "#83a74c",
-    } as const;
-  const color = /Crimson King|Schubert|Royal Red|Thundercloud|Royalty/.test(
-    latin,
-  )
-    ? "#955254"
-    : /saccharinum|Betula|Salix/.test(latin)
-      ? "#91af67"
-      : /Tilia|Malus/.test(latin)
-        ? "#779938"
-        : "#678d3e";
-  return { shape: "broad", color } as const;
-}
-type Shape = ReturnType<typeof profile>["shape"];
+type Shape = "broad" | "airy" | "spire";
+type Leaf =
+  "needle" | "compound" | "oval" | "maple" | "oak" | "heart" | "fan" | "fine";
 
+// Heights and radii come from the district inventory. These are normalized
+// artistic controls for the distribution of branches inside that envelope.
+function habit(
+  shape: Shape,
+  leaf: Leaf,
+  base: number,
+  flare: number,
+  density: number,
+  bark: string,
+  spring: string,
+  color: string,
+  autumn: string,
+  evergreen = false,
+) {
+  return {
+    shape,
+    leaf,
+    base,
+    flare,
+    density,
+    bark,
+    spring,
+    color,
+    autumn,
+    evergreen,
+  };
+}
+// prettier-ignore
+const types: Record<string, ReturnType<typeof habit>> = {
+  // Crown base, outward flare, number of sprays, bark and three leaf colours.
+  "Acer platanoides": habit("broad", "maple", 0.36, -0.14, 160, "#968473", "#b4cf55", "#658737", "#f4b331"),
+  "Acer saccharinum": habit("broad", "maple", 0.405, 0.47, 139, "#baaa9e", "#bdda87", "#91af67", "#e2b851"),
+  "Gleditsia triacanthos": habit("airy", "fine", 0.48, 0.61, 116, "#887564", "#c2d859", "#a3bc50", "#f8c936"),
+  "Fraxinus pennsylvanica": habit("airy", "compound", 0.43, 0.31, 131, "#ac9887", "#bdd872", "#7f9e47", "#e9be45"),
+  "Gymnocladus dioicus": habit("airy", "compound", 0.51, 0.42, 94, "#8e7766", "#c6ce7d", "#8fa857", "#e4a343"),
+  "Tilia cordata": habit("broad", "heart", 0.33, -0.59, 159, "#967f70", "#bcd85d", "#799739", "#ebb73e"),
+  "Acer x freemanii": habit("broad", "maple", 0.385, -0.28, 151, "#afa191", "#afc669", "#769039", "#e64b22"),
+  "Picea pungens": habit("spire", "needle", 0.15, -0.97, 156, "#927a67", "#7aa99b", "#628e92", "#63898c", true),
+  "Ulmus pumila": habit("airy", "oval", 0.435, 0.22, 126, "#96826f", "#b9d575", "#89a353", "#d3ac46"),
+  "Celtis occidentalis": habit("airy", "oval", 0.455, 0.44, 134, "#b6a592", "#bed879", "#89a04b", "#e8b532"),
+  "Pinus nigra": habit("spire", "needle", 0.36, -0.44, 136, "#826b5b", "#629157", "#416a49", "#44694c", true),
+  "Ginkgo biloba": habit("airy", "fan", 0.31, -0.72, 110, "#9e8d78", "#bed961", "#98ac47", "#ffd42b"),
+  "Ulmus americana": habit("airy", "oval", 0.49, 0.98, 142, "#8d7b66", "#accc68", "#759149", "#dba442"),
+  "Catalpa speciosa": habit("broad", "heart", 0.46, 0.17, 114, "#937b67", "#c2d67d", "#89a64d", "#caa546"),
+  "Syringa reticulata": habit("broad", "heart", 0.365, 0.15, 130, "#956e5b", "#acd270", "#62883b", "#c59f4d"),
+  "Quercus macrocarpa": habit("broad", "oak", 0.41, 0.23, 156, "#8d7863", "#b3c975", "#698344", "#b97938"),
+  "Quercus rubra": habit("broad", "oak", 0.4, 0.07, 148, "#a39486", "#bcbe65", "#678c40", "#b64128"),
+  "Acer miyabei": habit("broad", "maple", 0.35, -0.06, 145, "#a28771", "#bacc6b", "#7d993c", "#f1bd43"),
+  "Larix laricina": habit("spire", "needle", 0.23, -0.89, 115, "#925d46", "#bcdf6c", "#86ae5b", "#ebaa31"),
+  "Ulmus x hollandica": habit("airy", "oval", 0.395, 0.72, 140, "#876e5c", "#aecb73", "#799648", "#e4ae36"),
+  "Acer saccharum": habit("broad", "maple", 0.34, -0.32, 158, "#a29080", "#acc65e", "#66863e", "#ee7021"),
+  "Picea glauca": habit("spire", "needle", 0.19, -0.82, 147, "#986c51", "#7aab79", "#49765d", "#47765b", true),
+};
+const broad = habit(
+  "broad",
+  "oval",
+  0.4,
+  0,
+  154,
+  "#ac9280",
+  "#b1cf73",
+  "#678d3e",
+  "#d68f39",
+);
+const airy = habit(
+  "airy",
+  "compound",
+  0.48,
+  0.5,
+  108,
+  "#ac9280",
+  "#badd78",
+  "#83a74c",
+  "#dfae49",
+);
+const spruce = habit(
+  "spire",
+  "needle",
+  0.22,
+  -1,
+  148,
+  "#96816e",
+  "#649364",
+  "#44755a",
+  "#477357",
+  true,
+);
+export function profile(latin: string) {
+  const key = latin.match(/^([A-Z][a-z]+ (?:x )?[a-z]{2,})(?: |$)/)?.[1] ?? "";
+  const species = types[key] ? key : undefined;
+  const tree =
+    types[key] ??
+    (/^Larix/.test(latin)
+      ? types["Larix laricina"]
+      : /^(Picea|Pinus|Thuja|Abies|Tsuga|Juniperus)/.test(latin)
+        ? spruce
+        : /^(Gymnocladus|Gleditsia|Fraxinus|Robinia|Ulmus|Celtis|Juglans)/.test(
+              latin,
+            )
+          ? airy
+          : broad);
+  const purple =
+    /Crimson King|Schubert|Royal Red|Thundercloud|Royalty|Royal Raindrops/.test(
+      latin,
+    );
+  const upright =
+    /Columnar|Pyramidalis|Fastigiata|Princeton Sentry|Goldspire|Colonnade|Crimson Spire/.test(
+      latin,
+    );
+  const bloom = /^(Malus|Prunus|Magnolia)/.test(latin);
+  return {
+    ...tree,
+    species,
+    form:
+      (species ?? (tree === types["Larix laricina"] ? "larch" : tree.shape)) +
+      (upright ? " upright" : ""),
+    upright,
+    bark: latin.startsWith("Betula") ? "#f2e8d1" : tree.bark,
+    color: purple ? "#955254" : tree.color,
+    spring: bloom ? "#f4cccb" : purple ? "#b0645b" : tree.spring,
+    autumn: purple ? "#994535" : tree.autumn,
+  };
+}
+export type BotanicalProfile = ReturnType<typeof profile>;
+export function leafColor(
+  tree: BotanicalProfile,
+  index: number,
+  season: Season,
+) {
+  const color =
+    season === "summer" || season === "winter" ? tree.color : tree[season];
+  return new T.Color(color).offsetHSL(
+    (season === "autumn" && !tree.evergreen ? 0.036 : 0.015) *
+      Math.sin(index * 12),
+    0.04 * Math.cos(index * 14),
+    0.046 * Math.cos(index),
+  );
+}
 export function trunkScale(h: number, diameter: number) {
   const length = Math.max(1.75, h * 0.65);
   return { length, radius: diameter / 200 / (1 - (0.6 * 1.4) / length) };
@@ -97,7 +214,16 @@ function sequence(seed: number) {
 }
 
 // A spray has its own forked twigs. Alpha testing leaves gaps between individual leaves.
-export function spray(needles: boolean) {
+export function spray(leaf: Leaf) {
+  const needles = leaf === "needle";
+  const outlines: Partial<Record<Leaf, string>> = {
+    fan: "M0 0 Q-.35 -1.1 -1.2 -1.55 Q-.9 -2.15 -.09 -2 L0 -1.65 L.1 -2 Q.9 -2.15 1.2 -1.55 Q.35 -1.1 0 0",
+    heart: "M0 0 C-1 .43 -1.59 -.64 0 -2.25 C1.59 -.64 1 .43 0 0",
+    maple:
+      "M0 0 L-.65 .02 -.51 -.33 -1.25 -.95 -.72 -.93 -.8 -1.51 -.31 -1.21 0 -2.18 .31 -1.21 .8 -1.51 .72 -.93 1.25 -.95 .51 -.33 .65 .02 Z",
+    oak: "M0 0 Q-1 -.3 -.33 -.55 Q-1.26 -1 -.39 -1.09 Q-1.03 -1.67 -.27 -1.5 Q0 -2.78 .27 -1.5 Q1.03 -1.67 .39 -1.09 Q1.26 -1 .33 -.55 Q1 -.3 0 0",
+  };
+  const outline = outlines[leaf] ? new Path2D(outlines[leaf]) : null;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 512;
   const ctx = canvas.getContext("2d")!,
@@ -117,7 +243,17 @@ export function spray(needles: boolean) {
     ctx.moveTo(x, y);
     ctx.lineTo(x + dx, y + dy);
     ctx.stroke();
-    const n = level ? (level === 2 ? 7 : 5) : needles ? 33 : 12;
+    const n = level
+      ? level === 2
+        ? 7
+        : 5
+      : needles
+        ? 33
+        : leaf === "fine"
+          ? 22
+          : leaf === "compound"
+            ? 15
+            : 12;
     for (let i = 0; i < n; i++) {
       const side = i % 2 ? 1 : -1,
         t = (i + 1) / n;
@@ -136,7 +272,24 @@ export function spray(needles: boolean) {
         const shade = Math.floor(66 + rand() * 186);
         ctx.fillStyle =
           "rgb(" + shade + "," + shade + "," + Math.round(shade * 0.93) + ")";
-        const r = (needles ? 6 : 5) + rand() * 8;
+        const r =
+          (5 + rand() * 8) *
+          (leaf === "fine"
+            ? 0.67
+            : leaf === "compound"
+              ? 0.9
+              : leaf === "heart"
+                ? 1.12
+                : 1);
+        if (outline) {
+          ctx.save();
+          ctx.translate(u, v);
+          ctx.rotate(angle);
+          ctx.scale(r * (0.49 + rand() * 0.49), r);
+          ctx.fill(outline);
+          ctx.restore();
+          continue;
+        }
         ctx.beginPath();
         ctx.ellipse(
           u + Math.sin(angle) * r,
@@ -160,11 +313,18 @@ export function spray(needles: boolean) {
 }
 
 // Radiating clusters use different inclinations so each tree also reads from above.
-export function crownGeometry(shape: Shape, near: boolean) {
+export function crownGeometry(
+  shape: Shape,
+  near: boolean,
+  form: ReturnType<typeof habit> & { upright?: boolean } = shape === "broad"
+    ? broad
+    : shape === "airy"
+      ? airy
+      : spruce,
+) {
   const rand = sequence(131),
-    pine = shape === "spire",
-    airy = shape === "airy";
-  const n = near ? (pine ? 148 : airy ? 108 : 154) : pine ? 18 : 14;
+    pine = shape === "spire";
+  const n = near ? form.density : pine ? 18 : 14;
   const p: number[] = [],
     uv: number[] = [],
     normals: number[] = [],
@@ -174,14 +334,13 @@ export function crownGeometry(shape: Shape, near: boolean) {
     const a = i * 2.399963 + rand() * 0.63;
     const t = (i + 0.5) / n;
     const spread = pine
-      ? 1 - t
-      : Math.sqrt(1 - (2 * t - 1) ** 2) * (airy ? 0.68 + 0.5 * t : 1);
-    const d = spread * (0.36 + 0.58 * rand());
+      ? Math.pow(1 - t, -form.flare)
+      : Math.pow(4 * t * (1 - t), form.upright ? 0.28 : 0.5) *
+        (1 + form.flare * (t - 0.5));
+    const d = spread * (0.36 + 0.58 * rand()) * (form.upright ? 0.7 : 1);
     const x = d * Math.cos(a),
       z = d * Math.sin(a);
-    const y =
-      (pine ? 0.22 : airy ? 0.48 : 0.4) +
-      t * (pine ? 0.74 : airy ? 0.46 : 0.54);
+    const y = form.base + t * (0.94 - form.base);
     const width =
       (near ? 0.45 : 1.32) * (0.77 + rand() * 0.56) * (pine ? 1 - 0.67 * t : 1);
     const altitude = (near ? 0.135 : 0.39) * (pine ? 0.7 : 1);
@@ -256,18 +415,18 @@ export function foliage(map?: T.Texture) {
 }
 
 // The branch framework is shared by trees of the same habit. Local radii and height scale independently.
-export function branchTree(pine: boolean) {
+export function branchTree(tree: BotanicalProfile, near: boolean) {
   const points: number[] = [],
     normals: number[] = [],
     uv: number[] = [],
     indices: number[] = [];
-  function branch(start: T.Vector3, end: T.Vector3, r: number) {
+  function branch(start: T.Vector3, end: T.Vector3, r: number, sides = 5) {
     const along = end.clone().sub(start).normalize();
     const across = new T.Vector3(-along.z, 0, along.x).normalize();
     const third = along.clone().cross(across);
     const first = points.length / 3;
-    for (let j = 0; j <= 5; j++) {
-      const a = j * Math.PI * 0.4;
+    for (let j = 0; j <= sides; j++) {
+      const a = (j * Math.PI * 2) / sides;
       const n = across
         .clone()
         .multiplyScalar(Math.cos(a))
@@ -280,7 +439,7 @@ export function branchTree(pine: boolean) {
             .toArray(),
         );
         normals.push(...n.toArray());
-        uv.push(j / 5, k);
+        uv.push(j / sides, k);
       }
       if (j) {
         const b = first + j * 2;
@@ -288,22 +447,61 @@ export function branchTree(pine: boolean) {
       }
     }
   }
-  for (let j = 0; j < 13; j++) {
-    const t = j / 13,
-      a = j * 2.39996,
-      spread = pine ? 0.82 * (1 - t) : 0.47 + 0.14 * Math.sin(t * 4.6);
-    const y = pine ? 0.26 + 0.67 * t : 0.35 + t * 0.26;
+  const rand = sequence(tree.density * 213);
+  const pine = tree.shape === "spire";
+  const count = near ? Math.round(5 + tree.density / 16) : 7;
+  for (let j = 0; j < count; j++) {
+    const t = j / count,
+      a = j * 2.39996 + rand() * 0.42,
+      spread =
+        (tree.upright ? 0.68 : 1) *
+        (pine
+          ? 0.91 * Math.pow(1 - t, -tree.flare)
+          : (0.75 + 0.14 * Math.sin(t * 4.6)) *
+            (1 + tree.flare * (t - 0.4)) *
+            (1 - 0.39 * t));
+    const y = tree.base - 0.065 + t * (0.64 - tree.base);
     const start = new T.Vector3(0, y, 0);
     const point = (theta: number, d: number, up: number) =>
       new T.Vector3(Math.cos(theta) * d, y + up, Math.sin(theta) * d);
-    const bend = point(a, spread * 0.44, pine ? 0.016 : 0.13);
-    branch(start, bend, 0.016);
-    for (const dir of [-1, 1])
-      branch(
-        bend,
-        point(a + dir * 0.26, spread, pine ? 0.03 : 0.215 + 0.052 * t),
-        0.008,
+    const rise = pine ? 0.036 + t * 0.29 : 0.127 + t * 0.229;
+    const bend = point(
+      a,
+      spread * (0.27 + rand() * 0.17),
+      rise * (pine ? 0.19 : 0.51),
+    );
+    const radius = (pine ? 0.012 : 0.02) * (1 - 0.47 * t);
+    if (!near) {
+      branch(start, point(a, spread, rise), 0.025, 3);
+      continue;
+    }
+    branch(start, bend, radius);
+    for (const dir of [-1, 1]) {
+      const turn = a + dir * (0.12 + rand() * 0.29);
+      const tip = point(
+        turn,
+        spread * (0.62 + rand() * 0.21),
+        rise * (0.62 + rand() * 0.24),
       );
+      branch(bend, tip, radius * 0.61);
+      for (const side of [-1, 1]) {
+        const end = point(
+          turn + side * (0.09 + rand() * 0.18),
+          spread * (0.8 + rand() * 0.24),
+          rise * (0.84 + rand() * 0.2),
+        );
+        branch(tip, end, radius * 0.31, 3);
+        if (!tree.evergreen) {
+          for (const fork of [-1, 1]) {
+            const twig = end.clone().lerp(tip, 0.31);
+            twig.y += rand() * 0.073;
+            twig.x += fork * (0.04 + 0.1 * rand());
+            twig.z += (rand() - 0.5) * 0.24;
+            branch(tip.clone().lerp(end, 0.6), twig, 0.0028, 3);
+          }
+        }
+      }
+    }
   }
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(points, 3));
