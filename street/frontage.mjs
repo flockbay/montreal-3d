@@ -14,6 +14,7 @@ import { parse, prepare, packPart, ground } from "./pack.mjs";
 
 import assert from "node:assert/strict";
 import { point, local } from "./app/villeray/frontage.ts";
+import { pavementHeight, sidewalkRise } from "./app/villeray/slabs.ts";
 import { inside } from "./app/villeray/geo.ts";
 
 export function register(plan, buildings) {
@@ -59,7 +60,72 @@ function read(path) {
   return JSON.parse(readFileSync(path));
 }
 
-async function buildRow(path, row, spans, grade, work) {
+// Survey elevations follow the centre of the road. Foundations and paths
+// meet the actual triangle under each vertex. Upper storeys stay level.
+function seatSurvey(doc, bin, nodes, row, grade, heights, base) {
+  const level = (x, z) =>
+    pavementHeight(heights, ...point(row, x, z)) + sidewalkRise - base;
+  const seen = new Set();
+  for (const node of nodes) {
+    const [tx, ty, tz] = node.translation;
+    const along = row.side * tx;
+    const forward = row.side === 1;
+    const landscape = ["Front gardens", "Paths and iron fences"].includes(
+      node.name,
+    );
+    const house = node.name.match(
+      /^(?:House|Balcony|Joinery|Stair|Roof) (\d+)$/,
+    );
+    const anchor = house && nodes.find((n) => n.name === "House " + house[1]);
+    const [ax, , az] = anchor?.translation ?? node.translation;
+    const faceZ = anchor
+      ? az +
+        Math.max(
+          ...doc.meshes[anchor.mesh].primitives.map(
+            (p) => doc.accessors[p.attributes.POSITION].max[2],
+          ),
+        )
+      : az;
+    const shift =
+      level(ax * row.side, faceZ * row.side) - ground(grade, ax * row.side);
+    if (node.rotation && forward) {
+      node.translation[1] += shift;
+      continue;
+    }
+    assert(!node.rotation && !node.scale);
+    for (const prim of doc.meshes[node.mesh].primitives) {
+      const id = prim.attributes.POSITION;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const acc = doc.accessors[id],
+        view = doc.bufferViews[acc.bufferView];
+      assert(acc.componentType === 5126 && !view.byteStride);
+      const points = new Float32Array(
+        bin.buffer,
+        bin.byteOffset + (view.byteOffset || 0) + (acc.byteOffset || 0),
+        acc.count * 3,
+      );
+      let min = Infinity,
+        max = -Infinity;
+      for (let i = 0; i < points.length; i += 3) {
+        const x = along + row.side * points[i],
+          z = row.side * (tz + points[i + 2]);
+        const ref = ground(grade, forward ? x : along);
+        const y = points[i + 1] + (forward ? ty : ref);
+        const weight = landscape
+          ? 1
+          : Math.min(1, Math.max(0, (0.9 - (y - ref)) / 0.7));
+        const correction = weight * (level(x, z) - ref) + (1 - weight) * shift;
+        points[i + 1] += correction;
+        min = Math.min(min, points[i + 1]);
+        max = Math.max(max, points[i + 1]);
+      }
+      acc.min[1] = min;
+      acc.max[1] = max;
+    }
+  }
+}
+async function buildRow(path, row, spans, grade, work, heights, base) {
   const [doc, bin] = parse(readFileSync(path));
   assert(!doc.cameras && !doc.animations && !doc.images?.some((i) => i.uri));
   const forward = row.side === 1;
@@ -82,13 +148,14 @@ async function buildRow(path, row, spans, grade, work) {
       "Missing model for span at " + s.start,
     );
   assert(houses.length >= lots.length);
+  seatSurvey(doc, bin, selected, row, grade, heights, base);
   const nodes = selected.map(({ mesh, translation, rotation, scale }) => {
     if (forward) return { mesh, translation, rotation, scale };
     assert(!rotation);
     const x = -translation[0];
     return {
       mesh,
-      translation: [x, ground(grade, x) + 0.034, -translation[2]],
+      translation: [x, ground(grade, x), -translation[2]],
       rotation: [0, 1, 0, 0],
       scale,
     };
@@ -104,7 +171,7 @@ async function buildRow(path, row, spans, grade, work) {
 }
 
 async function compile(root, work) {
-  const { buildings } = JSON.parse(
+  const { buildings, heights } = JSON.parse(
     gunzipSync(readFileSync("public/district/district.bin")),
   );
   const registry = [],
@@ -140,11 +207,27 @@ async function compile(root, work) {
             ? "Odd side"
             : "Even side",
         base: +(datum - 50).toFixed(4),
-        frontage: await buildRow(path, row, plan.spans, grade, work),
+        frontage: await buildRow(
+          path,
+          row,
+          plan.spans,
+          grade,
+          work,
+          heights,
+          datum - 50,
+        ),
       };
       const city = join(dir, side + "-city.glb");
       if (existsSync(city))
-        capture.city = await buildRow(city, row, plan.spans, grade, work);
+        capture.city = await buildRow(
+          city,
+          row,
+          plan.spans,
+          grade,
+          work,
+          heights,
+          datum - 50,
+        );
       registry.push(capture);
     }
   }

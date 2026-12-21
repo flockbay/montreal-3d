@@ -18,7 +18,7 @@
     ],
     "label": "Odd side",
     "base": 9.6,
-    "frontage": "survey-e56f6d29e53c.bin"
+    "frontage": "survey-bbe2eafd2da9.bin"
   },
   {
     "segment": 1120075,
@@ -38,7 +38,7 @@
     ],
     "label": "Even side",
     "base": 9.6,
-    "frontage": "survey-b518ab180bfd.bin",
-    "city": "survey-9c065fcf5d26.bin"
+    "frontage": "survey-5a6f0212b85d.bin",
+    "city": "survey-b753ca35751b.bin"
   }
 ]

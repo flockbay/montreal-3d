@@ -1,6 +1,8 @@
 import * as T from "three";
 import type { Point } from "./geo";
 
+export const sidewalkRise = 0.105;
+
 // Terrain triangles share the diagonal between the north-east and south-west corners.
 export function pavementHeight(heights: number[], x: number, z: number) {
   const u = Math.max(0, Math.min(511.99999, 256 + x / 8)),
@@ -143,7 +145,7 @@ export function sidewalkGeometry(
       });
     }
     for (const tri of triangles)
-      face(tri.map((i) => [points[i].x, points[i].y, 0.105, 0]));
+      face(tri.map((i) => [points[i].x, points[i].y, sidewalkRise, 0]));
     for (const [index, ring] of contours.entries()) {
       const sign = T.ShapeUtils.isClockWise(ring) === (index === 0) ? -1 : 1;
       const normals = ring.map((p, i) => {
