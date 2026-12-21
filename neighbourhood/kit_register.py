@@ -84,3 +84,34 @@ def align(views, test, width, bands=BANDS):
         if math.dist(a, b) <= 14:
             result["shift"] = np.mean([a, b], axis=0).round(2).tolist()
     return result
+
+
+def consensus(groups):
+    """Withhold the offset when any single working view determines the result."""
+    from itertools import chain
+
+    if len(groups) < 3:
+        return
+    peak = mode(list(chain.from_iterable(groups)))
+    if not peak:
+        return
+    support = [sum(math.dist(p[2:], peak["shift"]) < 15 for p in g) for g in groups]
+    if sum(n >= 3 for n in support) < 3:
+        return
+    for i in range(len(groups)):
+        rest = mode(list(chain.from_iterable(groups[:i] + groups[i + 1 :])))
+        if not rest or math.dist(rest["shift"], peak["shift"]) > 8:
+            return
+    return peak | {"support": support}
+
+
+def pool(views, test, width):
+    if (
+        len({v["id"] for v in [*views, test]}) != len(views) + 1
+        or not all(v["registered"] for v in views)
+        or len({v["image"].shape for v in [*views, test]}) != 1
+        or test["image"].shape[0] != 1360
+    ):
+        raise ValueError("Distinct registered sources and separate check crop required")
+    destination = list(strips(test))
+    return consensus([list(votes(v, destination, width)) for v in views])

@@ -88,3 +88,31 @@ class RegistrationTest(unittest.TestCase):
             self.assertEqual(card["views"][0]["label"], "Check")
             self.assertEqual(len(card["models"]), 2)
             self.assertNotEqual(card["models"][0], card["baseline"])
+
+    def test_pooling_requires_support_that_survives_removing_any_one_camera(self):
+        ballots = [
+            [(i % 2, 100 + i * 105, 58 + j, 1) for i in range(j, j + 4)]
+            for j in range(4)
+        ]
+        self.assertAlmostEqual(reg.consensus(ballots)["shift"][0], 59.5, delta=1)
+        self.assertFalse(reg.consensus(ballots[:2]))
+        # A distinct set of patches on one camera supplies all the lateral spread.
+        narrow = [
+            [(i % 2, 100 + i * 10, 58 + j, 1) for i in range(4)] for j in range(3)
+        ]
+        self.assertFalse(reg.consensus([*narrow, ballots[-1]]))
+
+    def test_multiple_cameras_exclude_balcony_bands_and_detect_camera_reuse(self):
+        sources = [
+            *self.views,
+            self.view("other", 80, -6),
+            self.view("further", -85, 3),
+        ]
+        result = reg.pool(sources, self.test, 8)
+        self.assertEqual(result["shift"], [110, -8])
+        for source in [self.test, *sources]:
+            source["image"][266:548] = 0
+            source["image"][635:895] = 0
+        self.assertEqual(result, reg.pool(sources, self.test, 8))
+        with self.assertRaises(ValueError):
+            reg.pool(sources + [self.test], self.test, 8)
