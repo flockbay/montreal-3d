@@ -282,3 +282,19 @@ At 7486 the predicted gap is 254 pixels against my 256 pixel estimate. The posts
 In the overnight scratch directory, porchrun.py overlays the working candidates, porchdepth.py tests the influence of the balcony prior and porchmarks.py prepares the check crops. The last script includes already opened checks only. Next return to transferable initial drawings across streets. The six addresses 010, 019, 021, 142, 144 and 159 from kit_screen still have five unused check cameras. Look only at their working crops first. Preserve complete frozen drawings before evaluating anything on these check views. Use an aggregate with misses, duplicates and abstentions. Keep time in reserve for a consolidated private comparison before morning.
 
 All 575 neighbourhood tests passed with REPLAY_CROPS=1. The porch trial is local only.
+
+### Henri-Julien two-storey trial, 04:35 EST
+
+Commit c05d7d7 froze the seven two-storey buildings in the 45 registered frontages. The duplex detector fits three vertical bays with shared window sizes, counts upper and lower doors independently and tests for one upper gallery. The crest and stair route use the same parts as Saint-Denis. It drew three and abstained on four (010, 142, 144 and 156). The detector expands a wall around its bays if the municipal frontage appears too narrow. Measure that width separately before using it on a street of adjoining buildings.
+
+The reserved Pilot Era panorama pointed at the road. Commit 07c3377 estimates tilt from vertical lines and fits wall orientation, distance and offset against both working photos. This step sees no drawings or marks. It registered two houses in one summer 2025 check panorama. The pose is a per-wall approximation, unsuitable for surveying the street. The other Pilot Era view failed. The first qualifying alternate covers 7371 from a different camera position on the same 2023 drive as the working images.
+
+I marked ten visible openings on those **two** check frames. The initial drawings matched 3/10 and missed 7, with 7 other predictions. The duplex drawings matched 10/10 and missed none, with 9 other predictions. The unpaired predictions can be hidden. These numbers tell us little about precision or balcony accuracy. Each match needs the same type and at least 40% intersection over union, one to one.
+
+| Henri-Julien | Matched before | Duplex | Unmatched in duplex | Remaining problem |
+| --- | ---: | ---: | ---: | --- |
+| 7431–7433 | 2/5 | 5/5 | 1 | Temporary works and a truck in 2023. No stair or balcony in the drawing. The 2025 photo shows both. |
+| 7425–7427 | 0/1 | 1/1 | 5 | Right staircase confirmed. The tree hides almost everything else. Sloping eave missing. |
+| 7371–7375 | 1/4 | 4/4 | 3 | Upper doors split and crest rendered. The balcony looks too narrow. |
+
+I inspected all three comparisons in ~/Downloads/Montreal3D-Duplexes.html and the mobile layout. Rebuild with `"$q" -m neighbourhood.kit_duplex_check`. Local only, no viewer changes.

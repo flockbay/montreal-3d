@@ -1,3 +1,4 @@
+import os
 import unittest
 
 import cv2 as cv
@@ -157,3 +158,32 @@ class DuplexTest(unittest.TestCase):
         p = results["front-019"]["plan"]
         door = next(o for o in p["openings"] if o[0] == "panel")
         self.assertEqual(p["entry"][0], (door[1] + door[3]) // 2)
+
+    def test_fallback_is_audit_only_and_selected_by_viewing_angle(self):
+        from neighbourhood import kit_duplex_check, kit_duplex_trial
+
+        rows, _ = kit_duplex_trial.replay()
+        for k in ["front-019", "front-021"]:
+            ids = kit_duplex_check.order(k, rows[k])
+            self.assertEqual(ids[:2], [rows[k]["reserved"], "1231739948081778"])
+            self.assertFalse(set(ids) & set(rows[k]["face"]["candidate_ids"]))
+        self.assertEqual(
+            kit_duplex_check.order("front-008", rows["front-008"])[1],
+            "1683767242173653",
+        )
+
+    @unittest.skipUnless(os.getenv("REPLAY_CROPS"), "Local panoramas required")
+    def test_three_frozen_elevations_use_two_separate_check_images(self):
+        from neighbourhood import kit_duplex_check
+
+        cards = kit_duplex_check.cards()
+        self.assertEqual(len(cards), 3)
+        checks = [c["views"][0] for c in cards]
+        self.assertEqual(len({v["id"] for v in checks}), 2)
+        self.assertEqual(sum("pilot" in v for v in checks), 2)
+        self.assertEqual(sum(len(c["failed"]) for c in cards), 1)
+        self.assertEqual(sum(sum(c["counts"][1][:2]) for c in cards), 10)
+        for c in cards:
+            check, *work = c["views"]
+            self.assertNotIn(check["id"], [v["id"] for v in work])
+            self.assertEqual(sum(c["counts"][0][:2]), sum(c["counts"][1][:2]))

@@ -1,0 +1,17 @@
+{
+  "front-021": {
+    "id":"1403504867383062",
+    "openings":[["sash",86,335,130,416],["glazed",175,334,216,451],["sash",267,337,307,415],["panel",176,472,219,580],["sash",267,475,307,556]],
+    "note":"The truck hides the left wing in one working view. The other shows temporary wooden rails. The later check photo shows a finished balcony and left stair, both missing from this drawing."
+  },
+  "front-019": {
+    "id":"1403504867383062",
+    "openings":[["pair",378,321,443,381]],
+    "note":"The tree hides all but the upper right window. The stair descends to the right in both the check and the drawing. The sloped eave and the lower landing still need work."
+  },
+  "front-008": {
+    "id":"1683767242173653",
+    "openings":[["glazed",285,295,335,418],["glazed",340,295,389,418],["sash",435,294,489,398],["sash",435,465,487,567]],
+    "note":"The drawing separates the two upper doors and finds the arched crest. It cuts the balcony short on the right. The left edge and ground doorway are hidden from this angle."
+  }
+}
