@@ -9,9 +9,13 @@ import {
   facadeMeshes,
   wallRing,
 } from "./app/villeray/facades.ts";
-import { pavementHeight, sidewalkRise } from "./app/villeray/slabs.ts";
+import {
+  forecourtGeometry,
+  pavementHeight,
+  sidewalkRise,
+} from "./app/villeray/slabs.ts";
 import { streetEye } from "./app/villeray/observations.ts";
-import { Matrix4, Vector3 } from "three";
+import { Matrix4, Mesh, Raycaster, Vector3 } from "three";
 const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
 const district = asset("district");
@@ -132,8 +136,10 @@ test("approach slabs meet sloped terrain at the sidewalk", () => {
     }
     const local = frame.clone().invert();
     for (const u of [x - w / 2, x, x + w / 2]) {
+      const foot = point(u, start);
+      foot.y = Math.max(foot.y, terrain(foot.x, foot.z) + 0.007);
       assert.ok(
-        vertices.some((v) => v.distanceTo(point(u, start)) < 0.001),
+        vertices.some((v) => v.distanceTo(foot) < 0.001),
         d.name,
       );
       const edge = vertices
@@ -158,13 +164,61 @@ test("approach slabs meet sloped terrain at the sidewalk", () => {
   ]);
 });
 
+test("mapped yard surfaces leave the entrance paths visible", () => {
+  const terrain = (x, z) =>
+    pavementHeight(district.heights, x, z) + sidewalkRise;
+  const yards = JSON.parse(
+    gunzipSync(readFileSync("public/greenery/yards.bin")),
+  );
+  for (const d of drawings) {
+    if (d.path == null) continue;
+    const path = facadeMeshes(
+      [d],
+      terrain,
+      undefined,
+      district,
+    ).getObjectByName("approaches");
+    if (!path) continue;
+    const [mx, mz] = atStreet(d.a, d.b, 0);
+    const yard = new Mesh(
+      forecourtGeometry(yards, district.heights, mx, mz, 15),
+    );
+    const frame = frontageFrame(d, terrain(mx, mz));
+    const [x, , z, w, , depth] = d.boxes[d.path];
+    const inv = frame.clone().invert();
+    const positions = path.geometry.getAttribute("position");
+    const end = Math.min(
+      ...Array.from(
+        { length: positions.count },
+        (_, i) =>
+          new Vector3().fromBufferAttribute(positions, i).applyMatrix4(inv).z,
+      ).filter((distance) => distance > z - depth / 2 + 0.001),
+    );
+    const start = z - depth / 2;
+    for (const u of [x - w * 0.4, x, x + w * 0.4]) {
+      for (let i = 0; i < 10; i++) {
+        const point = new Vector3(
+          u,
+          15,
+          start + ((end - start) * (i + 0.5)) / 10,
+        ).applyMatrix4(frame);
+        const ray = new Raycaster(point, new Vector3(0, -1, 0));
+        const floor = ray.intersectObject(yard)[0];
+        if (!floor) continue;
+        const surface = ray.intersectObject(path)[0];
+        assert.ok(surface && floor.distance > surface.distance, d.name);
+      }
+    }
+  }
+});
+
 const entry = {
   flight: [],
   wall: [],
   rods: [],
   a: [4, 0],
   b: [-4, 0],
-  boxes: [[0, 0, 3, 2, 0.03, 4, "#ccbbaa"]],
+  boxes: [[0, 0.1, 3, 2, 0.03, 4, "#ccbbaa"]],
   path: 0,
 };
 const walk = [
@@ -189,7 +243,7 @@ test("the outer corners follow an oblique sidewalk while the stair edge stays sq
     assert.ok(contact);
     assert.ok(contact.y - slope(x, z) < 0.02);
     assert.ok(
-      vertices.some((p) => p.distanceTo(new Vector3(x, 0.015, 1.21)) < 0.001),
+      vertices.some((p) => p.distanceTo(new Vector3(x, 0.115, 1.21)) < 0.001),
     );
   }
 });

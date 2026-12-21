@@ -12,6 +12,8 @@ export type Drawing = {
   path?: number;
   rampRails?: [number, number];
   upper?: Point[][];
+  remaining?: Point[][][];
+  driveways?: Point[];
   brick: string;
   iron: string;
   wall: [number, number, number, number][];
@@ -147,7 +149,10 @@ function approach(
       return;
     const contact = new T.Vector3(u, 0, end).applyMatrix4(frame);
     contact.y = height(contact.x, contact.z) + 0.007;
-    near.push(new T.Vector3(u, y + h / 2, start).applyMatrix4(frame));
+    // On a cross slope the yard can be higher than the wall datum.
+    const foot = new T.Vector3(u, y + h / 2, start).applyMatrix4(frame);
+    foot.y = Math.max(foot.y, height(foot.x, foot.z) + 0.007);
+    near.push(foot);
     far.push(contact);
     edges.push([end, contact.y - frame.elements[13]]);
   }
