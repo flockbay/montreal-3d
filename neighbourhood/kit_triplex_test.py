@@ -1,0 +1,79 @@
+import unittest
+
+import numpy as np
+
+from neighbourhood import kit_triplex as triplex
+
+
+class Triplex(unittest.TestCase):
+    def test_repeated_tall_windows_locate_shifted_facade_without_roof(self):
+        v, h = (np.zeros((340, 330), np.float32) for _ in range(2))
+        for x in (45, 209):
+            for y in (38, 121, 204):
+                v[y : y + 48, [x - 20, x + 20]] = 1
+                h[[y, y + 48], x - 20 : x + 21] = 1
+        found = triplex.outer(9.2, v, h)
+        self.assertAlmostEqual(found["center"], 508, delta=8)
+        self.assertAlmostEqual(found["sash"], 160, delta=8)
+        self.assertAlmostEqual(found["flank"], 328, delta=8)
+        for y, expected in zip(found["heads"], [-248, 84, 416], strict=True):
+            self.assertAlmostEqual(y, expected, delta=8)
+        self.assertAlmostEqual(found["height"], 192, delta=8)
+
+    def test_no_pattern_in_a_blank_wall(self):
+        e = np.zeros((340, 320), np.float32)
+        self.assertIsNone(triplex.outer(9, e, e))
+
+    def test_no_pattern_from_only_one_wing(self):
+        v, h = (np.zeros((340, 330), np.float32) for _ in range(2))
+        for y in (38, 121, 204):
+            v[y : y + 48, [60, 100]] = 1
+            h[[y, y + 48], 60:101] = 1
+        self.assertIsNone(triplex.outer(9, v, h))
+
+
+class SharedCorners(unittest.TestCase):
+    def test_common_span_and_depth_only_if_edges_agree(self):
+        from neighbourhood.kit_posts_test import balconies
+
+        for z in (1.42, 2.02):
+            hint = [
+                [389, 806, 73, z + 0.06, "plain"],
+                [397, 792, 397, z - 0.15, "plain"],
+            ]
+            decks = triplex.joint(balconies(z), hint)
+            for (l, r, h, projection, _), y in zip(decks, [71, 395], strict=True):
+                self.assertAlmostEqual(l, 400, delta=16)
+                self.assertAlmostEqual(r, 800, delta=16)
+                self.assertAlmostEqual(h, y, delta=7)
+                self.assertAlmostEqual(projection, z, delta=0.14)
+        self.assertFalse(triplex.joint(balconies(missing=True), hint))
+        self.assertFalse(
+            triplex.joint(balconies(), [hint[0], [278, 800, 390, 2.02, "plain"]])
+        )
+
+    def test_repeated_door_jambs_distinguish_pair_from_triple(self):
+        g = {"center": 600, "flank": 300, "sash": 128, "heads": [-200, 120, 440]}
+        v = np.zeros((340, 330), np.float32)
+        for i, level in enumerate(g["heads"]):
+            y = (level + 400) // 4
+            for x in [[120, 180], [120, 150, 180], []][i]:
+                v[y : y + 60, [x - 11, x + 11]] = 1
+        self.assertEqual(triplex.portals(g, v), (600, 120))
+        v[50:110, [139, 161]] = 1
+        self.assertIsNone(triplex.portals(g, v))
+
+    def test_jamb_fit_tolerates_offset_from_window_center_and_still_rejects_centered_top_door(
+        self,
+    ):
+        g = {"center": 600, "flank": 310, "sash": 128, "heads": [-200, 120, 440]}
+        v = np.zeros((340, 330), np.float32)
+        for i, level in enumerate(g["heads"][:2]):
+            y = (level + 400) // 4
+            for x in [[129, 189], [129, 159, 189]][i]:
+                v[y : y + 60, [x - 11, x + 11]] = 1
+        self.assertEqual(triplex.portals(g, v), (636, 120))
+
+    def test_flat_photo_with_no_sill_does_not_invent_door(self):
+        blank = np.zeros((340, 320), np.float32)
+        self.assertIsNone(triplex.entrance(640, 416, blank, blank))
