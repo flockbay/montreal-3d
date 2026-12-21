@@ -15,7 +15,7 @@ def candidates(plan, toe):
     width = plan["flight"][1]
     # End the stair on the lot. Its bottom can disappear behind a car.
     level, start, end, count, drift = np.mgrid[
-        top - 24 : top + 25 : 4,
+        top - 8 : top + 9 : 4,
         80 : round(depth * 100) + 1 : 8,
         toe - 172 : toe : 8,
         15:27,
@@ -24,6 +24,7 @@ def candidates(plan, toe):
     step = (grade - level) / count
     advance = (end - start) / count
     valid = (step >= 15) & (step <= 20.5) & (advance >= 16) & (advance <= 27)
+    valid &= 2 * abs(level - top) < step
     valid &= (x + drift - width / 2 >= left) & (x + drift + width / 2 <= right)
     return [values[valid] for values in (level, start, end, count, drift)]
 
@@ -120,6 +121,7 @@ def apply(source, fit):
     side = "left" if x < (left + right) / 2 else "right"
     outside = left if side == "left" else right
     seam = 2 * x - outside
+    plan["returnEdge"] = outside
     plan["decks"][1][0 if side == "left" else 1] = seam
     plan["access"] = side
     details = plan.setdefault("details", [])

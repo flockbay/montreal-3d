@@ -72,3 +72,8 @@ class TreadTests(unittest.TestCase):
     def test_no_vote_from_cars_or_the_same_view_repeated(self):
         self.assertIsNone(kit_treads.fit(front(), frames(True), 530))
         self.assertIsNone(kit_treads.fit(front(), [frames()[1]] * 4, 530))
+
+    def test_no_aliasing_a_full_step_below_the_shared_landing(self):
+        plan = front()
+        level, _, _, n, _ = kit_treads.candidates(plan, 530)
+        self.assertTrue((abs(level - 443) * 2 < (799 - level) / n).all())
