@@ -189,11 +189,17 @@ if (m.flight) {
       const p = a[k],
         q = b[k];
       for (const [dy, diam] of [
-        [-0.075, 0.107],
+        [-0.075, m.slender ? 0.068 : 0.107],
         [0.14, 0.029],
-        [0.98, 0.051],
+        [0.98, m.slender ? 0.031 : 0.051],
       ])
         rod(lift(p, dy), lift(q, dy), diam, iron);
+      if (m.slender) {
+        rod(lift(p, 0.55), lift(q, 0.55), 0.016, iron);
+        if (i % 3 === 1) rod(lift(p, -0.06), lift(p, 0.98), 0.024, iron);
+        if (i === run.length - 1) rod(q, lift(q, 0.98), 0.034, iron);
+        continue;
+      }
       for (const t of [0, 0.5]) {
         const foot = p.map((v, j) => v + t * (q[j] - v));
         rod(lift(foot, -0.09), lift(foot, 0.98), t === 0 ? 0.032 : 0.021, iron);

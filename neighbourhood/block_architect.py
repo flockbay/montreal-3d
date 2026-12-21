@@ -151,6 +151,8 @@ def construct(plan, width):
                         rod(last, pt, 1.25, color)
                         last = pt
 
+    sashes = iter(plan.get("sashColors", []))
+
     def opening(kind, a, b, c, d):
         x, y, w, h = (a + c) / 2, (b + d) / 2, c - a, d - b
         if kind not in (
@@ -212,6 +214,8 @@ def construct(plan, width):
         if kind == "light":
             frame = "#d9d4c2"
         glass = plan.get("glass", "#505359")
+        if d > 550 and "shade" in plan and c < plan["decks"][0][1]:
+            frame = plan["shade"]
         box(x, y, -12, w, h, 6, "#252322")
         box(x, y, -7, w - 2, h - 2, 5, frame)
         if kind in ("slider", "stair", "side"):
@@ -240,13 +244,15 @@ def construct(plan, width):
         if plan.get("belt") and not door:
             box(x, b - 8, 2, w + 21, 16, 12, stone)
         if not door:
+            glass = next(sashes, glass)
             n = {"pair": 2, "triple": 3, "wide": 3, "quad": 4}.get(kind, 1)
             for j in range(n):
                 col = x + (j - (n - 1) / 2) * (w - 10) / n
                 span = (w - 10) / n - 5
                 box(col, y, -4, span, h - 14, 2, glass)
-                box(col, b + h * 0.27, -2.7, span, h * 0.48 - 7, 1, "#626366")
-                for i in range(1, 10):
+                if "sashColors" not in plan and not plan.get("transoms"):
+                    box(col, b + h * 0.27, -2.7, span, h * 0.48 - 7, 1, "#626366")
+                for i in range(1, 1 if plan.get("transoms") else 10):
                     box(
                         col - span * 0.5 + i * span / 10,
                         y,
@@ -254,12 +260,19 @@ def construct(plan, width):
                         1,
                         h - 17,
                         0.5,
-                        "#656363",
+                        glass if plan.get("sashColors") and d > 550 else "#656363",
                     )
                 if kind not in ("picture", "pair"):
-                    box(col, y, -1, span, 4, 4, trim)
+                    box(col, y, -1, span, 4, 4, plan.get("sashTrim", trim))
+            if plan.get("transoms"):
+                box(x, b + 19, 0, w - 10, 28, 4, "#4b4644")
+                box(x, b + 37, 0, w, 6, 7, trim)
             if kind == "triple":
                 box(x, b + 38, 0, w, 6, 8, trim)
+            if "sashTrim" in plan:
+                for edge in (a + 4, c - 4):
+                    box(edge, y, -1, 8, h, 6, frame)
+                box(x, b + 5, 0, w, 10, 5, frame)
             box(x, d + 5, 5, w + 23, 10, 21, stone)
             box(x, d - 2, 0, w + 3, 4, 15, trim)
             return
@@ -274,6 +287,12 @@ def construct(plan, width):
         if kind == "light":
             leaf = frame
         if kind == "split":
+            glass = plan.get("doorGlass", glass)
+            if plan.get("doorGlass") and d < 550:
+                for side in (-1, 1):
+                    box(x + side * w * 0.264, top + 78, 0, w * 0.29, 136, 5, glass)
+                    box(x + side * w * 0.264, top + 55, 3, w * 0.3, 4, 5, frame)
+                return
             box(x + w * 0.30, (top + d) / 2, 0, w * 0.32, d - top, 5, glass)
             box(x - w * 0.16, (top + d) / 2, 0, w * 0.52, d - top - 15, 4, glass)
             for i in range(1, 5):
@@ -324,6 +343,15 @@ def construct(plan, width):
             box((l + r) / 2, t + j, 5, r - l, 8, 17, stone)
         for x in range(l + 8, r - 5, 22):
             box(x, t + 34, 5, 11, 18, 13, stone)
+    if plan.get("band"):
+        box((l + r) / 2, g - 55, 2, r - l, 76, 6, "#736960")
+        box((l + r) / 2, g - 94, 4, r - l, 9, 13, "#514c46")
+        for xx in range(l + 32, r - 30, 42):
+            for j in range(5):
+                box(xx + 7 * j, t + 78 + 5 * min(j, 4 - j), 4, 7, 6, 9, "#775337")
+        for xx in [l + 31, r - 29]:
+            box(xx, t + 46, 3, 38, 103, 11, "#ac865e")
+            rod((xx + 16, t + 115, 7), (xx + 16, g, 7), 6, "#797164")
     if plan.get("quoins"):
         for y in range(t + 50, g, 52):
             for x in [l + 16, r - 16]:
@@ -343,7 +371,35 @@ def construct(plan, width):
         color = plan.get("fascia", trim) if not low else plan.get("base", "#aba292")
         if style == "awning":
             color = plan["awning"]
-        thick = 32 if style == "scroll" else 18
+        if style == "awning" and "awningDrop" in plan:
+            drop = plan["awningDrop"]
+            span = (b - a) / 24
+            for i in range(24):
+                fabric = plan["stripe"] if i % 2 else color
+                x = a + (i + 0.5) * span
+                box(x, y + drop / 2, z / 2, span + 0.1, 3, math.hypot(z, drop), fabric)
+                boxes[-1].append(-math.atan2(drop, z))
+                box(x, y + drop + 10, z, span + 0.1, 21, 3, fabric)
+                for edge in (a, b):
+                    height = (1 - (i + 0.5) / 24) * drop + 20
+                    box(
+                        edge,
+                        y + drop + 20 - height / 2,
+                        (i + 0.5) * z / 24,
+                        3,
+                        height,
+                        z / 24 + 0.2,
+                        fabric,
+                    )
+            for x in (a + 41, b - 41):
+                rod(
+                    (x, y + drop - 14, z - 27),
+                    (x, plan["pillarEnd"], z - 27),
+                    plan["pillars"],
+                    plan["pillarColor"],
+                )
+            continue
+        thick = 32 if style == "scroll" else 30 if plan.get("band") and not low else 18
         box((a + b) / 2, y + thick / 2, z / 2, b - a, thick, z, color)
         box((a + b) / 2, y + 3, z, b - a + 10, 7, 10, color)
         if style == "scroll":
@@ -374,14 +430,24 @@ def construct(plan, width):
                         plan.get("pillarColor", trim),
                     )
             continue
-        height = 64 if low else 87
+        height = plan.get("postHeight", 64) if low else plan.get("railHeight", 87)
         access = plan.get("access") if style == "access" else None
+        if plan.get("band") and style == "access":
+            for j in range(a + 3, b, 9):
+                box(j, y + thick / 2, z, 1.6, thick, 2, "#625746")
         for x in [a + 4, b - 4]:
             if low and plan.get("railFree"):
                 continue
             if access == "left" and x == a + 4:
                 continue
-            rail((x, y, 3), (x, y, z - 3), height)
+            rail(
+                (x, y, 3),
+                (x, y, z - 3),
+                height,
+                plan["guard"]
+                if "supports" in plan and "guard" in plan and not low
+                else iron,
+            )
         if style == "pad":
             continue
         if not low:
@@ -398,7 +464,17 @@ def construct(plan, width):
                     guard,
                     style == "scroll",
                 )
-            if plan.get("posts", True):
+            if "supports" in plan:
+                floor = next(deck[2] for deck in plan["decks"] if deck[4] == "low")
+                for x, depth, gap in plan["supports"]:
+                    for offset in [-gap / 2, gap / 2] if gap else [0]:
+                        rod(
+                            (x + offset, y + thick, depth),
+                            (x + offset, floor, depth),
+                            2.4 if gap else 7,
+                        )
+                box((a + b) / 2, y + thick - 3, z + 1, b - a, 3, 4, "#7c7261")
+            elif plan.get("posts", True):
                 for x in (
                     [a + 4, (a + b) / 2, b - 4] if style == "scroll" else [a + 4, b - 4]
                 ):
@@ -484,6 +560,7 @@ def construct(plan, width):
             "#b3ac9c",
         )
     return {
+        "slender": plan.get("slender", False),
         "ashlar": plan.get("ashlar", False),
         "flight": flight(plan["flight"]) if "flight" in plan else None,
         "iron": iron,

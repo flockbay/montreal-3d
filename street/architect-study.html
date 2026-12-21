@@ -149,6 +149,28 @@
         padding: 10px 14px;
         margin: 4px 0 18px;
       }
+      #features article {
+        display: grid;
+        gap: 10px;
+        grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+      }
+      #features aside {
+        padding: 13px;
+        background: #fbfaf6;
+        border-radius: 4px;
+      }
+      #features aside p {
+        margin: 4px 0;
+      }
+      #features b {
+        font-size: 15px;
+      }
+      #features span {
+        color: #53655a;
+        display: block;
+        margin: 3px 0 7px;
+        font-weight: 600;
+      }
       summary {
         cursor: pointer;
         font-weight: 550;
@@ -259,7 +281,17 @@
         ><button id="overlay" aria-pressed="false">Overlay photo</button>
       </div>
     </section>
-    <details>
+    <details id="features" hidden open>
+      <summary>Visual review · Four camera angles</summary>
+      <p>
+        Close means the visible shape and position agree. Partial means a
+        discrepancy remains. Miss means the part is missing or wrong. Hidden
+        parts are excluded. These are my visual judgments on the same
+        photographs I used to build the models.
+      </p>
+      <article></article>
+    </details>
+    <details id="edges">
       <summary id="evidence"></summary>
       <p>
         We sample the two vertical edges of each door and window and look for
@@ -435,6 +467,34 @@
         );
         $("#before").textContent = stats(house.models[0]);
         $("#after").textContent = stats(house.models[1]);
+        $("#edges").hidden = !!house.review;
+        $("#features").hidden = !house.review;
+        if (house.review) {
+          document.title = "Montréal 3D · Visual review";
+          all("#tabs button")[1].textContent = "First pass";
+          all("#tabs button")[2].textContent = "Revised";
+          $("#before").previousSibling.textContent = "First pass";
+          $("#after").previousSibling.textContent = "Revised";
+          $("#before").textContent = house.grades[0];
+          $("#after").textContent = house.grades[1];
+          $("#features article").replaceChildren(
+            ...house.review.map(([part, first, why, grade, change]) => {
+              const item = document.createElement("aside");
+              for (const [tag, text] of [
+                ["b", part],
+                ["span", first + " → " + (grade ?? "pending")],
+                ["p", why],
+                ["p", change],
+              ]) {
+                if (!text) continue;
+                const el = document.createElement(tag);
+                el.textContent = text;
+                item.append(el);
+              }
+              return item;
+            }),
+          );
+        }
         const [, , w, h] = house.crop;
         renderer.setSize(w, h, false);
         for (const c of all("canvas")) {

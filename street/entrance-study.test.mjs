@@ -1,5 +1,5 @@
 import test from "node:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const hasStudy = existsSync(
   new URL("../runs/assemblies/study-hashes.json", import.meta.url),
@@ -381,4 +381,13 @@ test("architect study embeds both models and the shared offline renderer", async
   assert.ok(markup.includes("new T.InstancedMesh"));
   assert.ok(markup.includes("three.js authors"));
   assert.ok(!markup.includes("ENTRANCE_ROWS"));
+});
+
+test("visual comparison includes feature grades apart from the edge diagnostic", () => {
+  const page = readFileSync(
+    new URL("architect-study.html", import.meta.url),
+    "utf8",
+  );
+  assert.ok(page.includes('id="features"'));
+  assert.ok(page.includes("house.review"));
 });

@@ -105,7 +105,7 @@ def audit(rows=None):
     return scores
 
 
-def comparisons(dest):
+def comparisons(dest, keys=None):
     WORK.mkdir(exist_ok=True, parents=True, mode=0o700)
     plans = arch.plans()
     baseline = json.JSONDecoder().raw_decode(
@@ -116,6 +116,8 @@ def comparisons(dest):
     regs = read(cal.CACHE / "street.json")
     rows = []
     for key, plan in plans.items():
+        if keys is not None and key not in keys:
+            continue
         job = jobs[key]
         name = job[2]["address"]
         prior = prev[name]
@@ -154,6 +156,10 @@ def gallery(dest):
     print(scores, np.mean(list(scores.values()), axis=0))
     for row in rows:
         row["score"] = scores.get(row["name"][:4])
+    write_gallery(rows, dest / "Montreal3D-Architect.html")
+
+
+def write_gallery(rows, target):
     script = """
     import {bundle} from "./street/entrance-study.mjs";
     import {readFileSync} from "node:fs";
@@ -164,7 +170,6 @@ def gallery(dest):
         input=json.dumps(rows, allow_nan=False).encode(),
         cwd=ROOT,
     )
-    target = dest / "Montreal3D-Architect.html"
     target.write_bytes(markup)
     target.chmod(0o600)
     print(target, len(rows), len(markup))

@@ -1,0 +1,246 @@
+{
+  "7469": {
+    "changes": {
+      "supports": [
+        [195, 184, 12],
+        [459, 195, 22],
+        [727, 175, 21]
+      ],
+      "decks": [
+        [185, 743, 448, 2.02, "scroll"],
+        [183, 743, 755, 1.87, "low"]
+      ],
+      "entry": [618, 102, 3],
+      "trim": "#ddd5bf",
+      "stone": "#938571",
+      "brick": "#5e3c32",
+      "iron": "#332f29",
+      "sashTrim": "#e2dbcb",
+      "glass": "#46444a",
+      "sashColors": ["#525356", "#636266", "#524c48", "#43403b"],
+      "fascia": "#d6cdb9",
+      "railHeight": 84,
+      "postHeight": 70,
+      "details": [
+        [817, 744, 82, 18, 4, 12, "#aca595"],
+        [449, 426, 32, 43, 169, 28, "#64818b"],
+        [604, 436, 35, 21, 179, 27, "#aaa79a"],
+        [692, 436, 31, 19, 167, 29, "#988879"],
+        [741, 602, 7, 304, 12, 8, "#e0dbc9"],
+        [356, 357, 52, 15, 199, 20, "#a68470"],
+        [743, 452, 10, 15, 100, 200, "#c5bcaa"]
+      ],
+      "shade": "#bdb39e"
+    },
+    "note": "Two matching panel doors share one landing. View 4 separates the iron supports from the pale pipe against the wall.",
+    "items": [
+      [
+        "Storeys and opening order",
+        "close",
+        "Two ground doors and a single balcony door. The wide blank upper bay is intentional.",
+        "close",
+        "I kept the three openings upstairs and four below."
+      ],
+      [
+        "Window spacing",
+        "partial",
+        "The right frames drift sideways in the check angle.",
+        "partial",
+        "The front view fits. Moving the windows to suit the oblique view would spoil that fit."
+      ],
+      [
+        "Door glazing",
+        "close",
+        "The narrow lower panes differ from the pair of tall upper panes.",
+        "close",
+        "I kept the pane layout and darkened the shaded frames."
+      ],
+      [
+        "Window finish",
+        "partial",
+        "The lower windows were as bright as those above the shaded porch.",
+        "partial",
+        "The frames are thicker and the lower glass is darker. The curtains and reflections are still approximate."
+      ],
+      [
+        "Balcony outline",
+        "close",
+        "Both oblique views confirm where the projecting slab ends.",
+        "close",
+        "I kept the slab depth from the three-view fit."
+      ],
+      [
+        "Balcony supports",
+        "partial",
+        "View 4 separates the central upright from the right door. The posts were evenly spaced copies.",
+        "close",
+        "Three pairs of posts now have separate positions and depths. The white pipe follows the wall."
+      ],
+      [
+        "Railing and fascia",
+        "partial",
+        "The top rail sat too high and the pale fascia lacked its shadow line.",
+        "close",
+        "I lowered the upper rail, added the lower trim line and placed the planter on the rail."
+      ],
+      [
+        "Landing and approach",
+        "close",
+        "The shared low deck and the right approach show up in Views 2 and 4.",
+        "close",
+        "The white handrails still frame one opening on the right."
+      ],
+      [
+        "Number of rises",
+        "hidden",
+        "Cars and shrubs cover the bottom of the flight. Three rises are an estimate.",
+        "hidden",
+        "I left the estimate unchanged."
+      ]
+    ],
+    "signature": "9fe63b5c8732514f32f5969e46b4ced1896cc0276e9ca9c64409172caeab53af"
+  },
+  "7397": {
+    "changes": {
+      "marks": {
+        "views": [
+          {
+            "pose": [9.68, 2.4, 16.94],
+            "shift": [0, 0]
+          },
+          {
+            "pose": [-2.15, 2.4, 17.11],
+            "shift": [35.51, 10.4]
+          }
+        ],
+        "pairs": [
+          [265, 528, 370, 536],
+          [212, 569, 327, 578],
+          [163, 614, 304, 624],
+          [124, 661, 302, 674],
+          [94, 711, 317, 726],
+          [72, 767, 335, 778]
+        ]
+      },
+      "decks": [
+        [408, 720, 151, 1.66, "awning"],
+        [414, 708, 451, 1.41, "access"],
+        [423, 708, 755, 1.32, "low"]
+      ],
+      "awningDrop": 70,
+      "awning": "#dfdac5",
+      "stripe": "#a29986",
+      "pillars": 5,
+      "pillarColor": "#d9d7cc",
+      "pillarEnd": 451,
+      "supports": [
+        [434, 136, 0],
+        [676, 138, 0]
+      ],
+      "guard": "#e1dfcf",
+      "fascia": "#887e6c",
+      "entry": [574, 149, 3],
+      "flight": [
+        17,
+        104,
+        [
+          [414, 451, 85],
+          [259, 815, 347]
+        ]
+      ],
+      "openings": [
+        ["pair", 315, 182, 406, 372],
+        ["split", 474, 182, 678, 451],
+        ["pair", 744, 182, 836, 372],
+        ["pair", 315, 505, 417, 692],
+        ["split", 498, 505, 645, 755],
+        ["pair", 712, 505, 820, 692]
+      ],
+      "brick": "#b48c5a",
+      "glass": "#534f4c",
+      "transoms": true,
+      "band": true,
+      "slender": true,
+      "base": "#8b8379",
+      "stone": "#84654a",
+      "iron": "#373331",
+      "postHeight": 77,
+      "doorGlass": "#6a6461",
+      "trim": "#292322",
+      "railHeight": 99,
+      "details": [
+        [445, 619, 14, 40, 6, 15, "#282322"],
+        [464, 560, 12, 22, 6, 16, "#332e21"],
+        [686, 560, 12, 22, 6, 16, "#332e21"],
+        [472, 312, 12, 22, 6, 16, "#2a211c"]
+      ]
+    },
+    "note": "View 2 shows the striped awning and the turn in the stair. The tree hides much of the check angle. The exact upper door arrangement is uncertain.",
+    "items": [
+      [
+        "Storeys and opening order",
+        "close",
+        "A central entrance sits between two window bays on each floor.",
+        "close",
+        "I kept the same window bays and entrance positions."
+      ],
+      [
+        "Window spacing",
+        "close",
+        "The outer bays line up across floors in View 2.",
+        "close",
+        "Both floors still line up in the clearer views."
+      ],
+      [
+        "Door glazing",
+        "partial",
+        "The balcony opening looks wider in Views 2 and 4. The rail obscures the leaves.",
+        "partial",
+        "Two glazed sections now fill the wider upper opening. The exact number of door leaves remains unclear."
+      ],
+      [
+        "Window finish",
+        "partial",
+        "The dark upper transoms were missing.",
+        "close",
+        "Dark horizontal bars now separate the transoms from the paired panes."
+      ],
+      [
+        "Balcony outline",
+        "partial",
+        "The slab is too high relative to the upper window sills.",
+        "close",
+        "I lowered the deck and reduced its projection to bring it closer to the edges in Views 2 and 4."
+      ],
+      [
+        "Awning",
+        "miss",
+        "The flat slab misses the slope, striped roof and hanging side skirt.",
+        "close",
+        "Stripes now follow the sloping fabric and wrap down both ends."
+      ],
+      [
+        "Stair trajectory",
+        "partial",
+        "The lower run is too straight. Six tread centres can be paired across two views.",
+        "close",
+        "I fitted the turn through six paired observations. The bottom beyond the last visible tread is still inferred."
+      ],
+      [
+        "Landing and approach",
+        "partial",
+        "The supports ran from the canopy to the ground. The photo shows different posts above and below the balcony.",
+        "partial",
+        "Separate supports now meet at the slab. The approach still looks too long in View 4."
+      ],
+      [
+        "Number of rises",
+        "hidden",
+        "The flight disappears behind a car or vegetation before the bottom.",
+        "hidden",
+        "I kept the count provisional."
+      ]
+    ],
+    "signature": "239467f118d756f1bba8220908a836157185b53a49affa7a8071b004dc401746"
+  }
+}

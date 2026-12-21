@@ -29,3 +29,15 @@ With one registered check photo per address, the mean share of jamb samples near
 The check uses 31 points per vertical side of each projected opening and accepts an edge within six horizontal pixels. It excludes garages. A stairwell counts as one opening. Check cameras participated in previous work and I saw the comparison during revision. Occlusion, a difference in opening counts and uncorrected perspective affect the score. It measures neither structural correctness nor survey accuracy.
 
 For the next test, freeze the drawings before opening fresh evaluation photos. Score the opening sequence by floor, stair connectivity and the offset of each matched corner separately. Keep depth and material guesses distinct from observed parts. Compare a previously unseen street against independent photos before scaling.
+
+## Visual review of 7469 and 7397
+
+I compared the first architect models to four camera angles for each address. The script prepares the comparisons and tallies the grades I give each feature. It cannot decide whether an awning has the right slope. That step needs another visual review each time the evidence changes.
+
+The revised study is separate from the eleven original drawings. Use the same environment as above. Run `python -m neighbourhood.block_visual_grades --draft` for a private preview without grades. Compare the reference, Views 2 and 4 and the check angle. Use the overlay to distinguish a misplaced window from a whole façade that drifts in the oblique view.
+
+Record the first observation, the change and the remaining uncertainty in [the visual review file](block_visual_grades.json). Keep each building's checklist fixed across revisions. Give a close match only when the visible shape and position agree across informative angles. Mark discrepancies partial, wrong or missing features as misses and obscured features hidden. Exclude hidden items from both counts. Check stairs at both ends and inspect the turn between them. Stop when another correction would depend on a guess or make another angle worse.
+
+At 7397 the six pairs of marks are tread centres in the uncropped wall frame. The reconstruction uses their horizontal positions and depths to shape the turn. The check of the stair path against those same marks is a fit check. It does not verify the number of steps. At 7469 the railing supports and the wall pipe are separate objects. Window alignment still varies with camera position.
+
+Save the printed signature only after inspecting those renderings. Run `python -m neighbourhood.block_visual_grades` to make Montreal3D-Review.html in Downloads. A changed model, source view or study template requires review again. These are judgments by the author on familiar photographs. Keep a separate blind test for evaluating transfer to new blocks.
