@@ -14,6 +14,9 @@ export type Capture = Row & {
   city?: string;
 };
 
+export function alongStreet(row: Frame) {
+  return Math.atan2(-row.axis[0], -row.axis[1]);
+}
 export function point(row: Frame, along: number, across: number): Point {
   const [x, z] = row.origin,
     [a, b] = row.axis;

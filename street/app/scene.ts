@@ -1,6 +1,7 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { pavingScans, streetSurface } from "./paving";
 import data from "./route-data.json";
 
 const { clamp } = T.MathUtils;
@@ -83,6 +84,9 @@ export function start(
     previous = 0,
     closed = false,
     started = false;
+  const scans = pavingScans(() => {
+    dirty = true;
+  });
   const cars: T.Object3D[] = [];
   const loaded = new Map<string, T.Object3D>(),
     pending = new Set<string>(),
@@ -182,6 +186,7 @@ export function start(
           m.bumpMap = m.map;
           m.bumpScale = 0.048;
         }
+        if (key === "road") streetSurface(m, scans);
       });
       loaded.set(key, part);
       scene.add(part);
@@ -362,6 +367,7 @@ export function start(
           o.material.dispose();
         }
       });
+      for (const scan of Object.values(scans)) scan.value.dispose();
       renderer.dispose();
     },
   };

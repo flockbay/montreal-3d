@@ -149,3 +149,14 @@ test("street approach avoids lining up a parking sign with the entrance", async 
   const [x, z] = point(row, 20, -4);
   assert.ok(Math.abs(viewStation(row, 20, [], [{ x, z }]) - 20) > 1);
 });
+test("the street inspection link looks along the surveyed axis", async () => {
+  const { alongStreet } = await import("./app/villeray/frontage.ts");
+  const rows = JSON.parse(
+    (await import("node:fs")).readFileSync("app/villeray/captures.json"),
+  );
+  for (const row of rows) {
+    const y = alongStreet(row);
+    assert.ok(Math.abs(-Math.sin(y) - row.axis[0]) < 0.0001);
+    assert.ok(Math.abs(-Math.cos(y) - row.axis[1]) < 0.0001);
+  }
+});

@@ -7,7 +7,13 @@ import {
   capturedRoofs,
   type SurveyStatus,
 } from "./survey";
-import { point, local, viewStation, type Capture } from "./frontage";
+import {
+  alongStreet,
+  point,
+  local,
+  viewStation,
+  type Capture,
+} from "./frontage";
 import {
   signTarget,
   attachFronts,
@@ -158,7 +164,8 @@ export async function start(
         m.visible = m.userData.municipal === on;
   }
   showMunicipal(municipalOn);
-  const paths = pavement(data, surface.material, streets);
+  const paths = pavement(data, surface.material, streets, refresh);
+  world.add(paths.sidewalk);
   world.add(
     surface.group,
     blocks,
@@ -336,6 +343,7 @@ export async function start(
       render.shadowMap.needsUpdate = true;
     }
     architecture.visible = municipalOn && r < 500;
+    paths.sidewalk.visible = r < 165;
     if (close) close.visible = r < 165;
     if (fronts) fronts.visible = r < 165;
     if (poles) poles.visible = showSigns && r < 165;
@@ -776,6 +784,11 @@ export async function start(
     go(result);
     if (params.get("view") === "street" && result.roof) {
       walk(result);
+      const row = surveyRow(result.roof.id);
+      if (row && params.get("look") === "along") {
+        yaw = alongStreet(row);
+        pitch = -0.235;
+      }
     }
   } else if (location.hash === "#overview") overview();
   else orbitAt(165, 638, 141, -0.7, 0.97);
