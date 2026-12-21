@@ -10,11 +10,15 @@ import cv2 as cv
 from neighbourhood import block_architect as arch
 from neighbourhood import (
     kit,
+    kit_crest,
     kit_duplex_check,
+    kit_gallery_check,
     kit_multiview,
     kit_multiview_check,
+    kit_parapet,
     kit_parapet_trial,
     kit_passage,
+    kit_register,
     kit_treads,
 )
 from neighbourhood import kit_district as dk
@@ -100,6 +104,33 @@ def misses(plan, view, obs):
     return [error([left, *top[1:]], obs["corners"][2]), error(foot, obs["foot"])]
 
 
+def other_angles(k, row, plan, card):
+    marks = dk.read(SEALED.with_name("kit_approach_checks.json"))[k]
+    audit = dk.inventory(int(k.split("-")[1]))[2]
+    if set(marks) != set(audit) - {row["reserved"]}:
+        raise ValueError("Incomplete camera audit")
+    kit_multiview.guard([v["id"] for v in card["views"]], set(marks))
+    card.update(otherCorners=[], unregistered=[])
+    views = dk.working(k, row)
+    for i, (cid, obs) in enumerate(marks.items(), 2):
+        v = dk.camera(row["face"], cid)
+        image = kit_parapet_trial.image(row, v, dk.crop(row))
+        reg = kit_register.align(
+            views, v | {"image": image}, row["width"], kit_multiview.BANDS
+        )
+        if not reg["shift"]:
+            card["unregistered"].append(cid)
+            continue
+        v.update(label=f"Check {i}", registered=True, shift=reg["shift"])
+        card["views"].append(kit_duplex_check.encode(row, v, card["crop"]))
+        if "corners" in obs:
+            if obs["corners"][2] is not None:
+                raise ValueError("Left corner lies on the short return")
+            card["otherCorners"].extend(
+                kit_gallery_check.errors(plan["decks"][:2], v, obs | {"id": cid})
+            )
+
+
 def cards():
     rows, (prior, frozen), results = replay()
     marks = dk.read(kit_multiview_check.MARKS)
@@ -119,7 +150,7 @@ def cards():
             card.update(
                 errors=[old, new],
                 grades=[f"{values[1]:.1f} px at foot" for values in [old, new]],
-                note="The front stair starts on a shallower return beside the main balcony. The upper stair remains missing. This comparison reuses the check photo that exposed the error.",
+                note="The front stair starts on a shallower return beside the main balcony. Check 2 shows a railing shadow below the upper balcony. I could not confirm another exterior flight. This comparison reuses the check photo that exposed the error.",
                 review=[
                     [
                         "Landing corner",
@@ -129,12 +160,12 @@ def cards():
                     [
                         "Foot of stair",
                         f"{old[1]} to {new[1]} px",
-                        "The model follows the first fourteen tread edges through six working views. Cars hide much of the bottom.",
+                        "The foot error is from the first check photo. Six fitting views supply the upper tread edges. Cars hide much of the bottom.",
                     ],
                     [
                         "Estimated rises",
                         f"{plan['flight'][0]} to {t['count']}",
-                        "The street curb sets the grade. The exact count and the shape of the upper flight remain unverified.",
+                        "The street curb sets the grade. Cars obscure the last treads, so the count remains an estimate.",
                     ],
                 ],
             )
@@ -142,7 +173,7 @@ def cards():
             p = part["passage"]
             card.update(
                 grades=["Flush entrance", f"{p['depth']:.2f} m recess"],
-                note="Choose Fit 2 to see the door at the back of the left passage. Two working cameras show the floor turning into the side wall. The check photo hides the far end.",
+                note="Choose Fit 2 to see the door at the back of the left passage. Two working cameras show the floor turning into the side wall. The check photos hide the far end. A third angle failed alignment.",
                 review=[
                     [
                         "Recess",
@@ -163,6 +194,37 @@ def cards():
             )
         else:
             continue
+        other_angles(
+            k,
+            row,
+            kit_treads.apply(plan, part["treads"]) if part["treads"] else plan,
+            card,
+        )
+        if card["otherCorners"]:
+            fixed, measured = [
+                sum(values) / len(values)
+                for values in zip(*card["otherCorners"], strict=True)
+            ]
+            card["review"].append(
+                [
+                    "Two extra checks",
+                    f"{fixed:.1f} to {measured:.1f} px",
+                    "Against a fixed 1.35 m depth, two corners improved and three got worse. The foot and left return are obscured.",
+                ]
+            )
+        crest = kit_crest.fit(row, frozen[k])
+        if crest and part["treads"]:
+            proposal = kit_parapet.apply(kit_treads.apply(plan, part["treads"]), crest)
+            if proposal:
+                card["crest"] = crest
+                card["models"][1] = kit.construct(proposal, row["width"], {})
+                card["review"].append(
+                    [
+                        "Roof silhouette",
+                        f"{crest['rise'] / 100:.2f} m rise",
+                        "Separate camera pairs show a raised centre. The curve is approximate. The metal ornament and decorative stonework are absent.",
+                    ]
+                )
         examples.append(card)
     return examples
 
