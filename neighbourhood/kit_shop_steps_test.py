@@ -67,3 +67,43 @@ class StepsTest(unittest.TestCase):
         self.assertEqual(plan["decks"][0][2], plan["openings"][-1][4])
         self.assertEqual(p["steps"]["slab"]["grade"], plan["wall"][-1])
         self.assertTrue(kit.construct(plan, rows[k]["width"], {})["treads"])
+
+    def test_nearby_grades_can_compete_without_changing_first_fit(self):
+        for n in [1, 2]:
+            views = photos(n)
+            result = steps.options(DOOR, views)
+            self.assertEqual(result[0], steps.concrete(DOOR, views))
+            self.assertGreater(len(result), 1)
+            self.assertEqual(len(result), len({r["grade"] for r in result}))
+
+    def test_withhold_when_nearby_grades_disagree_on_rise_count(self):
+        def choice(score, n):
+            return {"score": score, "slab": {"rises": 2}, "flight": {"rises": n}}
+
+        a, b = choice(1.3, 4), choice(1.29, 5)
+        self.assertIsNone(steps.consistent([a, b]))
+        self.assertEqual(steps.consistent([choice(1.2, 5), a]), a)
+
+    @unittest.skipUnless(os.getenv("REPLAY_CROPS"), "Local images required")
+    def test_shared_grade_competes_on_both_working_views(self):
+        from neighbourhood import kit_district, kit_storefront, kit_storefront_trial
+
+        rows, _ = kit_storefront_trial.cohort()
+        row = rows["front-142"]
+        raw = kit_storefront.draw(
+            row["width"], kit_district.working("front-142", row), 2, row["height"]
+        )
+        fit = steps.joint(raw, kit_storefront_trial.approach_views(row))
+        self.assertEqual(fit["flight"]["rises"], 5)
+        self.assertEqual(fit["slab"]["rises"], 2)
+        self.assertLessEqual(abs(fit["flight"]["level"] - raw["openings"][-1][-1]), 12)
+        self.assertGreater(fit["spread"][1], fit["spread"][0])
+
+    def test_coupled_entrance_gallery_preserves_nonstair_shop(self):
+        from neighbourhood import kit_shop_grade
+
+        rows, source, parts, corrected = kit_shop_grade.replay()
+        self.assertEqual([k for k, c in corrected.items() if c], ["front-142"])
+        self.assertEqual(sum(bool(p) for p in parts.values()), 2)
+        self.assertEqual(len(rows), len(source))
+        self.assertEqual(corrected["front-142"]["plan"]["entry"][2], 5)

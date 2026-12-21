@@ -21,16 +21,18 @@ SEALED = Path(__file__).with_name("kit_storefront_fits.json")
 cohort = kit_duplex_trial.cohort
 
 
+def approach_views(row):
+    crop = [-300, 200, dk.crop(row)[2] + 600, 945]
+    return [v | {"image": kit_parapet_trial.image(row, v, crop)} for v in row["views"]]
+
+
 def predict(k, row, initial):
     plan = kit_storefront.draw(
         row["width"], dk.working(k, row), row["face"]["floors"], row["height"]
     )
     steps = None
     if plan and any(o[0] == "side" for o in plan["openings"]):
-        crop = [-300, 200, dk.crop(row)[2] + 600, 945]
-        views = [
-            v | {"image": kit_parapet_trial.image(row, v, crop)} for v in row["views"]
-        ]
+        views = approach_views(row)
         steps = kit_shop_steps.approach(plan, views)
         if steps:
             kit_shop_steps.apply(plan, steps)

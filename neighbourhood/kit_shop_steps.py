@@ -34,13 +34,13 @@ def edge(view, field, x, w, y, z):
     return np.where(ok, inside - 0.47 * beyond, 0)
 
 
-def concrete(door, views):
+def options(door, views):
     if (
         len(views) != 2
         or views[0]["id"] == views[1]["id"]
         or not all(v["registered"] and v["pose"][2] > 6 for v in views)
     ):
-        return
+        return []
     _, l, _, r, sill = door
     x = (l + r) / 2
     w, z, level, rise, n = np.mgrid[
@@ -58,30 +58,79 @@ def concrete(door, views):
         votes.append(np.where(n == 2, 0.74 * support + 0.26 * threshold, support))
     votes = np.array(votes)
     score = 0.62 * votes.mean(axis=0) + 0.38 * votes.min(axis=0)
-    i = score.argmax()
-    if score[i] < 0.40 or min(votes[:, i]) < 0.28:
-        return
-    return {
-        "x": int(x),
-        "width": int(w[i]),
-        "level": int(level[i]),
-        "grade": int(grade[i]),
-        "depth": float(z[i]),
-        "rises": int(n[i]),
-        "score": round(float(score[i]), 3),
-    }
+    ranked = []
+    for g in np.unique(grade):
+        i = np.where(grade == g, score, -1).argmax()
+        if score[i] < 0.40 or min(votes[:, i]) < 0.28:
+            continue
+        ranked.append(
+            (
+                {
+                    "x": int(x),
+                    "width": int(w[i]),
+                    "level": int(level[i]),
+                    "grade": int(grade[i]),
+                    "depth": float(z[i]),
+                    "rises": int(n[i]),
+                    "score": round(float(score[i]), 3),
+                },
+                float(score[i]),
+            )
+        )
+    return [option for option, _ in sorted(ranked, key=lambda pair: -pair[1])]
+
+
+def concrete(door, views):
+    fits = options(door, views)
+    return fits[0] if fits else None
 
 
 def approach(plan, views):
-    from neighbourhood import kit_porch
+    candidates = pairings(plan, views, False)
+    if candidates:
+        return candidates[0]
 
+
+def consistent(candidates):
+    if not candidates:
+        return
+    best = max(candidates, key=lambda r: r["score"])
+    close = [r for r in candidates if r["score"] >= best["score"] - 0.027]
+    if len({(r["slab"]["rises"], r["flight"]["rises"]) for r in close}) == 1:
+        return best
+
+
+def joint(plan, views):
+    candidates = pairings(plan, views, True)
+    best = consistent(candidates)
+    if best:
+        grades = [
+            r["slab"]["grade"]
+            for r in candidates
+            if r["score"] >= best["score"] - 0.027
+        ]
+        return best | {"spread": [min(grades), max(grades)]}
+
+
+def pairings(plan, views, all_grades):
     doors = sorted([o for o in plan["openings"] if o[0] == "side"], key=lambda o: -o[4])
     if len(doors) != 2 or doors[0][4] - doors[1][4] < 20:
-        return
-    slab = concrete(doors[0], views)
-    if not slab:
-        return
-    _, left, _, right, level = doors[1]
+        return []
+    proposals = options(doors[0], views)
+    pairs = []
+    for slab in proposals if all_grades else proposals[:1]:
+        result = flight(plan, doors[1], views, slab)
+        if result:
+            if all_grades:
+                result["score"] = round(slab["score"] + result["flight"]["score"], 4)
+            pairs.append(result)
+    return pairs
+
+
+def flight(plan, door, views, slab):
+    from neighbourhood import kit_porch
+
+    _, left, _, right, level = door
     x = (left + right) // 2
     l, r = max(x - 118, plan["wall"][0]), min(x + 118, plan["wall"][2])
     part, _ = kit_porch.solve([l, r, level, 1.35, "low"], slab["grade"], views)
