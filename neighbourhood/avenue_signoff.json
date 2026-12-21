@@ -1,5 +1,6 @@
 {
   "7300": {
+    "comparison": "c7e6e820559aa3cb09ff3175c34232d849b45678116731de8936597bc7468905",
     "decision": "accept",
     "drawing": "f5889e1715fd15361f74febe5f83b76198ac31fe03f30644057eef9cbd32d2a5",
     "evidence": [
@@ -9,11 +10,12 @@
     ],
     "note": "The two balconies, pale base, vertical windows and right garage are visible in the oblique photos. The shop and truck obscure the garage edges.",
     "renders": {
-      "7300-A-garden.png": "3bb3bb87f9b6688d5501e53e8173ee6e144edf4d18b22ee677a02a6a84158002",
-      "7300-A.png": "9e1cc81d9a09ec0043aeb03b96f7562435c40b5f5bfe063240e59c24f141fc47"
+      "7300-B-garden.png": "3bb3bb87f9b6688d5501e53e8173ee6e144edf4d18b22ee677a02a6a84158002",
+      "7300-B.png": "9e1cc81d9a09ec0043aeb03b96f7562435c40b5f5bfe063240e59c24f141fc47"
     }
   },
   "7316": {
+    "comparison": "e783b13f701aad9261857f9072d2c7415cc412886bd29fd771e87e62dda8e8f6",
     "decision": "accept",
     "drawing": "122d6e8622c47938a806d81f7c28d7b1fce7ead72e8850c3761e0b67cb29f240",
     "evidence": [
@@ -23,11 +25,12 @@
     ],
     "note": "The pale rounded canopy, narrow windows and storefront fit the working views. The canopy uses flat strips and the check photo shows a truck.",
     "renders": {
-      "7316-A-garden.png": "46fbd3274d12eefae33511d5fc13feba0efa795897d1f7e7a0b7860e82199665",
-      "7316-A.png": "be06101c2a8ed1cedd7610b63b3a65bea83a71bc0d169ab6e40e32b0ad8f39ab"
+      "7316-B-garden.png": "46fbd3274d12eefae33511d5fc13feba0efa795897d1f7e7a0b7860e82199665",
+      "7316-B.png": "be06101c2a8ed1cedd7610b63b3a65bea83a71bc0d169ab6e40e32b0ad8f39ab"
     }
   },
   "7330": {
+    "comparison": "56e95bc37c23b7ea101f0005a76fc980f9af136d564247e44f254d217e02aa54",
     "decision": "accept",
     "drawing": "ddfee2c03e007427e6e7062be12d8ee09c0fc5293afc82ec1042458467633071",
     "evidence": [
@@ -42,6 +45,7 @@
     }
   },
   "7331": {
+    "comparison": "5ef3a015d03f6a91fa49b92299151b00f1c5f45f64b0efae38721d340be56656",
     "decision": "accept",
     "drawing": "173e81f98838d4f27868950107c5bfbf2239bf7834e8ec5437c6666007937753",
     "evidence": [
@@ -56,6 +60,7 @@
     }
   },
   "7341": {
+    "comparison": "4d6d5cb9bdc43832bb5460fd1043830ae47272567f516ed556e92c7164c355a9",
     "decision": "accept",
     "drawing": "6ef353eb9ddc1d08f2aa6ff36cf94e8976c51bdea73855009b84f5288459487b",
     "evidence": [
@@ -65,11 +70,12 @@
     ],
     "note": "The white fence turns back on the right and clears the stairs on the left. Rectangular glazing approximates the oval door glass.",
     "renders": {
-      "7341-A-garden.png": "84c56b66f29fe99d4abdda784e29af99adc844639c1e22a5167600e55e0decf7",
-      "7341-A.png": "48857e071fb00b2e536a18354f6fd0b440dbbccc422a96e108c67c67d94fa0b6"
+      "7341-B-garden.png": "84c56b66f29fe99d4abdda784e29af99adc844639c1e22a5167600e55e0decf7",
+      "7341-B.png": "48857e071fb00b2e536a18354f6fd0b440dbbccc422a96e108c67c67d94fa0b6"
     }
   },
   "7342": {
+    "comparison": "2d2809e11eae5efe3d0c015933865c9a7ccdcfce67787469fdb7b99d07e747a0",
     "decision": "accept",
     "drawing": "d282e68d659130dc22d00ccb232d52c2c58c85585e1d50188e04c932ac3ff4a1",
     "evidence": [
@@ -79,11 +85,12 @@
     ],
     "note": "The fence runs below the green porch, leaving the separate left steps open. The tree hides part of the right end.",
     "renders": {
-      "7342-B-garden.png": "3168e6806e7821816748477685f428c05c88b6d1b32c4bac859b1f6b0d91b4ed",
-      "7342-B.png": "140b3898e85a9775e1af8b27c9d0492cdced35f5b53aeae087f1afdb6fd75c2e"
+      "7342-A-garden.png": "3168e6806e7821816748477685f428c05c88b6d1b32c4bac859b1f6b0d91b4ed",
+      "7342-A.png": "140b3898e85a9775e1af8b27c9d0492cdced35f5b53aeae087f1afdb6fd75c2e"
     }
   },
   "7347": {
+    "comparison": "c9bb67c308821d977708a906e9e5008b2801f1cd2ea01de5bb6f85d3bf061e9b",
     "decision": "accept",
     "drawing": "58ec0564a37a05a468664e3b3cfea2c274c4311019cbb63989c0705cb4880d1b",
     "evidence": [
@@ -93,11 +100,12 @@
     ],
     "note": "The white transom and framed door now read through the lower porch glazing. Bins obscure the left fence and the landing rails remain simplified.",
     "renders": {
-      "7347-A-garden.png": "c81cb897421e93facd961f07099a1f6a34c38a03a84d1ce93dd18907039050a6",
-      "7347-A.png": "35855300d4253ffefe47764df1543cbe3d1a639ce8d8a349ba42b6b8411e89a3"
+      "7347-B-garden.png": "c81cb897421e93facd961f07099a1f6a34c38a03a84d1ce93dd18907039050a6",
+      "7347-B.png": "35855300d4253ffefe47764df1543cbe3d1a639ce8d8a349ba42b6b8411e89a3"
     }
   },
   "7352": {
+    "comparison": "a4d6e5e734e6bf507c6fbbc9593df04e7d0f6c2792a51e2bfb35085d9a1088ab",
     "decision": "accept",
     "drawing": "d91d6526c6f9379c2043e644ac106a6dc9b3970f8428b26f1c5b81b8df38abfa",
     "evidence": [
@@ -112,6 +120,7 @@
     }
   },
   "7353": {
+    "comparison": "2e7b53bf849ca4a913792df2bd99201f40dc8286073654ee6353895285430f2a",
     "decision": "accept",
     "drawing": "da1a046bbe9c301618c35173dd2cc60eb25b8086ca1bb0a97850d755e6c94a92",
     "evidence": [
@@ -121,11 +130,12 @@
     ],
     "note": "The matching doors, green canopy and lower clipped shrubs are closer to the photos. The brick vents remain simplified.",
     "renders": {
-      "7353-A-garden.png": "6db5da9b0021d3d72aae1080fd29eaffb05c498e123acd4557400b1ab1d250bb",
-      "7353-A.png": "d42fd3cf2c5b1549eed6e3dbb0afa6c76f630f09cffcd706707a23e6e08714b8"
+      "7353-B-garden.png": "6db5da9b0021d3d72aae1080fd29eaffb05c498e123acd4557400b1ab1d250bb",
+      "7353-B.png": "d42fd3cf2c5b1549eed6e3dbb0afa6c76f630f09cffcd706707a23e6e08714b8"
     }
   },
   "7358": {
+    "comparison": "84326c773b8df4ecb18830f9d2fa07ec9957469a013008e39bc1a9ec2909b5db",
     "decision": "accept",
     "drawing": "68a90ac4229938c53e077e78e7e773aa8c53e9a997b28be78120b4bffe531669",
     "evidence": [
@@ -135,11 +145,12 @@
     ],
     "note": "Five upper windows and both roof peaks align. The door sits below its own small gable. The porch underside is simplified.",
     "renders": {
-      "7358-B-garden.png": "11704755110bb880ff42df5c766229cce51e40d0f0bb1f9837ab2ec524f9b9c0",
-      "7358-B.png": "122112ece2de1ed287c0ebef1b2cd78545fe4486d2084e94610c6755147d70db"
+      "7358-A-garden.png": "11704755110bb880ff42df5c766229cce51e40d0f0bb1f9837ab2ec524f9b9c0",
+      "7358-A.png": "122112ece2de1ed287c0ebef1b2cd78545fe4486d2084e94610c6755147d70db"
     }
   },
   "7359": {
+    "comparison": "24422725a58e261081dc05deb460f70fb289a98626bb85e82800ab2da66347c0",
     "decision": "accept",
     "drawing": "4bf2445f451e0120c3e844cc3e481f8a677879222f57d16d32529d66028aaad6",
     "evidence": [
@@ -149,11 +160,12 @@
     ],
     "note": "Low dark fence sections flank the front path and both approaches are clear. The pier proportions remain approximate.",
     "renders": {
-      "7359-A-garden.png": "fd36438e27dcb7842a4e85ad0bcfc4d3961d3620b2a97462fcd20f039810636b",
-      "7359-A.png": "c74fe9e39a7d7e046f376779f11db99a02b18b34a14b323ae069d64251d46a6f"
+      "7359-B-garden.png": "fd36438e27dcb7842a4e85ad0bcfc4d3961d3620b2a97462fcd20f039810636b",
+      "7359-B.png": "c74fe9e39a7d7e046f376779f11db99a02b18b34a14b323ae069d64251d46a6f"
     }
   },
   "7364": {
+    "comparison": "dedaed28c3202ca66c705e36dec11b954e84a2d69fe9c5bd6f79cac10fc875dd",
     "decision": "accept",
     "drawing": "873c549cd69e9cfaf534952980d491629219d340d85f3291016e8d76ea161895",
     "evidence": [
@@ -163,11 +175,12 @@
     ],
     "note": "The tall hedge and side gate screen a wide lower window. The planting is thinner than in the photo. The stair extends beyond the mapped sidewalk edge.",
     "renders": {
-      "7364-A-garden.png": "2016bbf6177bdadd9ca1a5eed7b6f0fc3f561b315a26b34cec65946793a1204c",
-      "7364-A.png": "df7747cdb792bd935966cb7820326efb94915463554bf6fc9c81b4fed008bfe7"
+      "7364-B-garden.png": "2016bbf6177bdadd9ca1a5eed7b6f0fc3f561b315a26b34cec65946793a1204c",
+      "7364-B.png": "df7747cdb792bd935966cb7820326efb94915463554bf6fc9c81b4fed008bfe7"
     }
   },
   "7365": {
+    "comparison": "559f0dbedb3e200309568053024006f35ee4fa0cabede8020219aef6563d3ccb",
     "decision": "accept",
     "drawing": "0920765a4deb4c76b511bf2b428e700355406e3b4a3ecc70818f991c9f406355",
     "evidence": [
@@ -182,6 +195,7 @@
     }
   },
   "7375": {
+    "comparison": "12cc1abaefc1ebf289c86b3f1d94ec0c9a64c57463a75beb937289c2027dbc53",
     "decision": "accept",
     "drawing": "99fd25624e847169f70e54aad45b5c85366ad50b7efbf67e39914774098a50cf",
     "evidence": [
@@ -196,6 +210,7 @@
     }
   },
   "7380": {
+    "comparison": "4e53ab0d2d158606c4b4104ef8ebf7cb38e6b2c2e7282d3de894f23a04cbfb7e",
     "decision": "accept",
     "drawing": "15faf4a7e26301f88703846e0073a0efbf54ace69de73f7a122df33924d49770",
     "evidence": [
@@ -206,11 +221,12 @@
     ],
     "note": "The two balcony stacks are distinct. The clipped hedges flank the driveway. The slope into the garage remains approximate.",
     "renders": {
-      "7380-A-garden.png": "cdc0c1037f79ec6777dd8113ec62e69661cb6d03719481af6d6e43e23efa5f98",
-      "7380-A.png": "a47c0c980d845aed26120dcc7aceed23922c2f0abc9b3a60f633f20dd693137f"
+      "7380-B-garden.png": "cdc0c1037f79ec6777dd8113ec62e69661cb6d03719481af6d6e43e23efa5f98",
+      "7380-B.png": "a47c0c980d845aed26120dcc7aceed23922c2f0abc9b3a60f633f20dd693137f"
     }
   },
   "7391": {
+    "comparison": "69ba3f5e8b2e5f98957bbaa636e6f6b16de8f2692c3f1de3e9f70ba775cc3b40",
     "decision": "accept",
     "drawing": "f1bd048ecbc4fba1de97f53a868c09c05f2efa2c1a370a7960b04f07c2c68a60",
     "evidence": [
@@ -225,6 +241,7 @@
     }
   },
   "7394": {
+    "comparison": "bf63747405aeded6dd9c308fcd109448140803c7a7d6f2a2a56f887d70dbf14f",
     "decision": "accept",
     "drawing": "eb3e82d09ed0d1219bd243834da07766514a70cb1455464bf02d92e4d5eb6c83",
     "evidence": [
@@ -234,11 +251,12 @@
     ],
     "note": "The small pane is visible in the lower red door. The pale stair turns up the left side. The parked vehicle hides the lower landing in the reserved photo.",
     "renders": {
-      "7394-A-garden.png": "4b8efeaa3362ba4bff538b534fcabbf65baacb2b83313036aaa3ea45b4d5b267",
-      "7394-A.png": "ba794944fd5a10073b7766611d00e15d0aaa84c3a3385a7a1ce186052159cb84"
+      "7394-B-garden.png": "4b8efeaa3362ba4bff538b534fcabbf65baacb2b83313036aaa3ea45b4d5b267",
+      "7394-B.png": "ba794944fd5a10073b7766611d00e15d0aaa84c3a3385a7a1ce186052159cb84"
     }
   },
   "7397": {
+    "comparison": "bbfed86a1c0d23004b30707586a97084ea7d5607259621499f1d8d410e4dc844",
     "decision": "accept",
     "drawing": "464d1ece031e1608c4176b88555d9e08b72f9e8d0b8bc143a9f41aa2c882737f",
     "evidence": [
@@ -253,6 +271,7 @@
     }
   },
   "7400": {
+    "comparison": "aa297579983f34c1528945631a5aa24e92b85d8cdc41e6a0a1e23dc5b6b6036f",
     "decision": "accept",
     "drawing": "0195eb073d3a40c98db2b428a03d6e20bed0e201fd20424e29be77c20d71970d",
     "evidence": [
@@ -267,6 +286,7 @@
     }
   },
   "7403": {
+    "comparison": "ce24cdf838db25b1340f51d03551d195c0530a205ee438a9508e1f05980188e4",
     "decision": "accept",
     "drawing": "f213e526fca056d46ce782d324ae34aa9a999c32f631b73fb30af0c6f52df365",
     "evidence": [
@@ -276,11 +296,12 @@
     ],
     "note": "Low bushes and dark fence panels now flank the main walk, leaving a separate path to the upper stair. The photos do not resolve a gate.",
     "renders": {
-      "7403-A-garden.png": "cff57b8102f2326982c2bf09f353bb2a15aecb6e0672685785bf7d4de5c02701",
-      "7403-A.png": "df3b19b5e49f0fe330968b6132d1fa43b29b392bbd36ed11b7caebc5b4a460b9"
+      "7403-B-garden.png": "cff57b8102f2326982c2bf09f353bb2a15aecb6e0672685785bf7d4de5c02701",
+      "7403-B.png": "df3b19b5e49f0fe330968b6132d1fa43b29b392bbd36ed11b7caebc5b4a460b9"
     }
   },
   "7406": {
+    "comparison": "d0f1969af9f69e0a1bc907736360f2aaf95f4316c4200c0b1417f30f73b7358e",
     "decision": "accept",
     "drawing": "508c5230fa20cd12bb7f1b8b7430f38e7ce6275840328aaef2e70731649da8cb",
     "evidence": [
@@ -290,11 +311,12 @@
     ],
     "note": "The stacked porches, black door surrounds and narrow canopy match the two floors. The exact length of the low rails is unclear.",
     "renders": {
-      "7406-B-garden.png": "6f0378861efe95b2efa93ba74af4ab6c3c173a6c48511844800df2fe1e0605b8",
-      "7406-B.png": "3f64e0edd7dd155f5ff66481e7b2c4f480bbf2a96a2d6e30303f04c50e0f2f5b"
+      "7406-A-garden.png": "6f0378861efe95b2efa93ba74af4ab6c3c173a6c48511844800df2fe1e0605b8",
+      "7406-A.png": "3f64e0edd7dd155f5ff66481e7b2c4f480bbf2a96a2d6e30303f04c50e0f2f5b"
     }
   },
   "7407": {
+    "comparison": "9a513a3edc4d12a67e23251054c0a3234594b00d772a0b1b9650bac040c2f01b",
     "decision": "accept",
     "drawing": "b51a9a39b5295cc0a576e527b4ca0b869d8d65afc1a39c2080a1d5859eb490f2",
     "evidence": [
@@ -309,6 +331,7 @@
     }
   },
   "7410": {
+    "comparison": "15f1c7a531e25d1d128fdd4ccf2647a743daed661cd565930014caacbbb9068e",
     "decision": "accept",
     "drawing": "4d4a38b86513ec5f3f4e9f847bfa96c9e0673a8c94110923ad3878bb272fb4d9",
     "evidence": [
@@ -323,6 +346,7 @@
     }
   },
   "7415": {
+    "comparison": "66a356fd840601e7ff9d8288d1bcd48205badad8b40b1c790b678d850ec8d547",
     "decision": "accept",
     "drawing": "227ae19ec796b7edd40669225a9fd2587b8af3a8eabe76fe63116950373c321d",
     "evidence": [
@@ -332,11 +356,12 @@
     ],
     "note": "The paved forecourt and lower side approach match the oblique view. The stone rake and individual blocks are still simplified.",
     "renders": {
-      "7415-A-garden.png": "04c801a8e8ca586248234169ff7df99917a4fded1b134a9988798c2b8e40caa4",
-      "7415-A.png": "c242d7db6adfe39434a018d75057775967a910cce6a3c8185d9eab610967ef93"
+      "7415-B-garden.png": "04c801a8e8ca586248234169ff7df99917a4fded1b134a9988798c2b8e40caa4",
+      "7415-B.png": "c242d7db6adfe39434a018d75057775967a910cce6a3c8185d9eab610967ef93"
     }
   },
   "7416": {
+    "comparison": "0464fc78c0319525f3f19356300ae43cdd21984ca9b18df136dd063645b3377f",
     "decision": "accept",
     "drawing": "a992e61830f3bbe89df2af10cd03367acd7181df96c13675b603eb9ea677643e",
     "evidence": [
@@ -351,6 +376,7 @@
     }
   },
   "7419": {
+    "comparison": "ef81d3b1f8ef5fc69b62d944960230b9e3a2ae485818d9dc8d3d324f6dff2705",
     "decision": "accept",
     "drawing": "ea61dab424335257adeaa438ede982e4f8565143b32d07f3763acc33d9cb5e41",
     "evidence": [
@@ -360,11 +386,12 @@
     ],
     "note": "The path meets the dark door directly, with planting on both sides and the stair to the right. Bushes in the photo rise higher against the wall.",
     "renders": {
-      "7419-B-garden.png": "a1559d89ede8fc2c41c3e7fbbd30bc390d1bb3f13113384440c910ed09c3ab20",
-      "7419-B.png": "ea2e89c3ad05497a551bc1bd17d7833788cf0930b7b44cd26732c49c054ebb8e"
+      "7419-A-garden.png": "a1559d89ede8fc2c41c3e7fbbd30bc390d1bb3f13113384440c910ed09c3ab20",
+      "7419-A.png": "ea2e89c3ad05497a551bc1bd17d7833788cf0930b7b44cd26732c49c054ebb8e"
     }
   },
   "7425": {
+    "comparison": "787b0f64b409b44ab698ead0cc97708cb8823cd142a674c5a4f34fb8290b5bbc",
     "decision": "accept",
     "drawing": "349fc9a76c6ab56727fdd7ab8cd62aa10713a86143bb46f6512d67d40bebe2b8",
     "evidence": [
@@ -375,11 +402,12 @@
     ],
     "note": "The low fence and taller planting now mark the edge of the yard and leave both walks clear. The evergreen is shorter than in the photos.",
     "renders": {
-      "7425-A-garden.png": "00dcbb489a366eca74ab810ceb04a8234952a48e11ce3382bae295239100a473",
-      "7425-A.png": "b717033fa8a7c539a12586d85a7caf4d2a8517d4892ed85ee3d2ef5e9fa7d6db"
+      "7425-B-garden.png": "00dcbb489a366eca74ab810ceb04a8234952a48e11ce3382bae295239100a473",
+      "7425-B.png": "b717033fa8a7c539a12586d85a7caf4d2a8517d4892ed85ee3d2ef5e9fa7d6db"
     }
   },
   "7426": {
+    "comparison": "8d3e2706a4d4cc422b7f4fdd892265439f538b8d1b7c7027129787376affcb55",
     "decision": "accept",
     "drawing": "61b27d04257d7a10f11a32657f0ff154cc87e1a1e1d9c508d979965cf11f8b17",
     "evidence": [
@@ -389,11 +417,12 @@
     ],
     "note": "The right basement window and low rail are visible, and the curved flights flank pale masonry. The wall joints, recess depth and window finish remain approximate.",
     "renders": {
-      "7426-A-garden.png": "e411ddef0c1c92b9ca7c6a1ca2ba5cb83ad61a3fb17f54df2fd9b12f5ee3c1dd",
-      "7426-A.png": "3c11ccb2b9d1859a3dc833e09c8b79b8e57cd6838df03811d42361ba285c505e"
+      "7426-B-garden.png": "e411ddef0c1c92b9ca7c6a1ca2ba5cb83ad61a3fb17f54df2fd9b12f5ee3c1dd",
+      "7426-B.png": "3c11ccb2b9d1859a3dc833e09c8b79b8e57cd6838df03811d42361ba285c505e"
     }
   },
   "7431": {
+    "comparison": "1b9bbfd5f58f0bd792dcb589516155383204e3e3db5467a275f887f538f8427d",
     "decision": "accept",
     "drawing": "ac7a6750b87db7c1fcb113396c743ec8119b151ef57c73d29beebfe212747526",
     "evidence": [
@@ -409,6 +438,7 @@
     }
   },
   "7434": {
+    "comparison": "1ba89dec4c1017374466687154b71387e62babf35763f0b89e1ff693fd2793f3",
     "decision": "accept",
     "drawing": "dc5ebf604d322208730db38de6816556f7b72a9971ca35caa0b88b6f55cba43f",
     "evidence": [
@@ -423,6 +453,7 @@
     }
   },
   "7437": {
+    "comparison": "84b6828bfc99d8c2fd4330b1ec9db36031a672e5e0b7ceda47c0a43290d2d5d5",
     "decision": "accept",
     "drawing": "6198b9163d8e3318c42fd6ef5517e4b92d197219e805aef3a4cdd55837dec37f",
     "evidence": [
@@ -438,6 +469,7 @@
     }
   },
   "7443": {
+    "comparison": "8a5af43b37ca25d5532356b516b0c610181d128e06c71ead424a62e9f9c04a5e",
     "decision": "accept",
     "drawing": "c9d24d453644c87025056c40813f1a7569924dac423cd1a343cefd15ee0a3b72",
     "evidence": [
@@ -453,6 +485,7 @@
     }
   },
   "7444": {
+    "comparison": "1e5fb8b38c5ba815e0a5f9a7aa46575612de1dcdb12be71f3379fa079907dcb1",
     "decision": "accept",
     "drawing": "2e4cd4f3d454443fee75b56c23e0a9e6c72acca58aad627594e4e15e4d448022",
     "evidence": [
@@ -463,11 +496,12 @@
     ],
     "note": "The lower windows, lintel details and open stair are now visible beneath the metal upper storey. The dark passage on the right could conceal a gate. Stair and sidewalk alignment still need checking.",
     "renders": {
-      "7444-B-garden.png": "35663ac93344d6e703f16defb51460bab46485686c5f1549ce320d1e54b1b9e8",
-      "7444-B.png": "d3e6062dec451e21089e8895ef8c16fa9a7b0efdc81c3b18f4ae7b035a8e7db0"
+      "7444-A-garden.png": "35663ac93344d6e703f16defb51460bab46485686c5f1549ce320d1e54b1b9e8",
+      "7444-A.png": "d3e6062dec451e21089e8895ef8c16fa9a7b0efdc81c3b18f4ae7b035a8e7db0"
     }
   },
   "7447": {
+    "comparison": "2e1f5c78967b04c65daef455e65687a23632e23dc60655ef81d9cc5f061f0f64",
     "decision": "accept",
     "drawing": "598637c60cb3af5f96409eeccd2110aa6ed15d1e4260b2a4dce7e744f7308b59",
     "evidence": [
@@ -477,11 +511,12 @@
     ],
     "note": "Two upper leaves, a flat canopy and lower sidelights agree with the photos. The fence sits in front of the planting and both approaches remain clear.",
     "renders": {
-      "7447-B-garden.png": "52508d8cf2fe78afdb9902797cb7cca9b3ca42a97a40fd3b83c7ba8bec8f83fb",
-      "7447-B.png": "55101ebaebef633ab4eb89607533b07c36cfabdabc39891937ff70461b6856b8"
+      "7447-A-garden.png": "52508d8cf2fe78afdb9902797cb7cca9b3ca42a97a40fd3b83c7ba8bec8f83fb",
+      "7447-A.png": "55101ebaebef633ab4eb89607533b07c36cfabdabc39891937ff70461b6856b8"
     }
   },
   "7453": {
+    "comparison": "9eb09cd58d4262042dd6f285aaae60c37b041d7ff3de92e41588b549de2cbb80",
     "decision": "accept",
     "drawing": "5031fd959038c686b3c7a20336054fceca34132dae4ca2649fa6d044dd77cb1e",
     "evidence": [
@@ -492,11 +527,12 @@
     ],
     "note": "The left flight stays within its frontage. The low dark panel separates the stair exit from the lower door approach, as seen in views 16 and 19.",
     "renders": {
-      "7453-A-garden.png": "056527d99890240fe1bd6dfd949930739a22bfd47da2fef2a3f23a33c0d43218",
-      "7453-A.png": "ea85c3fd200e3871e5b7a9d45ab07342ecebeda7de68390c6a3581a959f2649c"
+      "7453-B-garden.png": "056527d99890240fe1bd6dfd949930739a22bfd47da2fef2a3f23a33c0d43218",
+      "7453-B.png": "ea85c3fd200e3871e5b7a9d45ab07342ecebeda7de68390c6a3581a959f2649c"
     }
   },
   "7458": {
+    "comparison": "09ac07a8294607d3d16e0f3550cb1e68d968b4fe583b9b42868aa6ef53313ac6",
     "decision": "accept",
     "drawing": "db37902134f588061f67407846018f80534e6745a47a8b6d210eb5a8bc20a73a",
     "evidence": [
@@ -506,11 +542,12 @@
     ],
     "note": "The white door, dark canopy, gridded windows, conduit and slim stair rails agree. The adjacent wall at left is blank in the render, where the photos show more brick and windows.",
     "renders": {
-      "7458-A-garden.png": "58962f23b706f6dfd200ca447d6ea98eeb22729435451a189c9b4dbecd08b21f",
-      "7458-A.png": "d7b2764aa69422b7b1c1799f288553340516a7c6e20702f7961d107fe088d93b"
+      "7458-B-garden.png": "58962f23b706f6dfd200ca447d6ea98eeb22729435451a189c9b4dbecd08b21f",
+      "7458-B.png": "d7b2764aa69422b7b1c1799f288553340516a7c6e20702f7961d107fe088d93b"
     }
   },
   "7459": {
+    "comparison": "16a04e1c9f9598dcb7015d9756e597e3c45e32a7fca534ead414904cfb00ff0c",
     "decision": "accept",
     "drawing": "cbb0b30ede11f7e017eaa8cadfc1a8641ddfde8037e74cdca4bd79908332ccb6",
     "evidence": [
@@ -521,11 +558,12 @@
     ],
     "note": "The brick crest now has a solid rounded silhouette above the arched shadow. Branches obscure the true doorway recess and lower steps.",
     "renders": {
-      "7459-A-garden.png": "287791632c2b9830b9844c937ee7f37d97113540ba1d088fc2472cd6be7e8ef8",
-      "7459-A.png": "a4027d993900a3131a5ec530b479d0e9809f65510b4560221fbcc19e24305d42"
+      "7459-B-garden.png": "287791632c2b9830b9844c937ee7f37d97113540ba1d088fc2472cd6be7e8ef8",
+      "7459-B.png": "a4027d993900a3131a5ec530b479d0e9809f65510b4560221fbcc19e24305d42"
     }
   },
   "7462": {
+    "comparison": "39c94af97f2b8739e669ea6713ea5bb4086080ca00b399dba7da3a4a6a1306ee",
     "decision": "accept",
     "drawing": "048525c9729896ce991a0bec62b611dd9b8cbb204cdc22203ae3cec95965941a",
     "evidence": [
@@ -540,6 +578,7 @@
     }
   },
   "7465": {
+    "comparison": "6a76a0ae830e4539b03558cb7c5bee49f0faf6787231805ae61f4de4998ce22f",
     "decision": "accept",
     "drawing": "63440d93098b1b63005382dee55f7876d50e7b310ea0fe34545f3fc88fad208e",
     "evidence": [
@@ -555,6 +594,7 @@
     }
   },
   "7469": {
+    "comparison": "fb5dc73aa811f05a473f1f7d0d7dc9ad9bbbfa401052e69a4103abb8dc3138eb",
     "decision": "accept",
     "drawing": "5d8f77ce4c693a68dab13a6c5c8eab78b87407a3c56d8197dd2a4d464b0ceaaa",
     "evidence": [
@@ -565,11 +605,12 @@
     ],
     "note": "Separate approaches flank the open centre bed. The middle rail sits on the landing and the right fence is partly hidden by planting, leaving its ends uncertain.",
     "renders": {
-      "7469-A-garden.png": "0727c752d4984d27be6cf6b9660666b4b103fa4654ee868dc49cc616c7e702ad",
-      "7469-A.png": "f05acf1d98d9410ea349e8338c938caeab03d8b05a4b14d9a484d121d14651c1"
+      "7469-B-garden.png": "0727c752d4984d27be6cf6b9660666b4b103fa4654ee868dc49cc616c7e702ad",
+      "7469-B.png": "f05acf1d98d9410ea349e8338c938caeab03d8b05a4b14d9a484d121d14651c1"
     }
   },
   "7470": {
+    "comparison": "f110d71327d54dba6e6e0ed7192a491c14dfc21fadf0aa378712f948af8353c9",
     "decision": "accept",
     "drawing": "397a48e673b18c6192d964c6ac48660e3221c5214d4da7a02e8826cfec56476c",
     "evidence": [
@@ -579,11 +620,12 @@
     ],
     "note": "The timber skirt, projecting canopy, pale entrance and stair descending left agree with the photos. The exposed side of the adjacent building appears too plain.",
     "renders": {
-      "7470-B-garden.png": "4b212d03cb63c2768a5eeb9a0e91600c2010bf719b366ad939fac98e540b4991",
-      "7470-B.png": "4ee5bb28bfe0cc0ebbca7301ffb7f9764cd54b682cdfd527ccc23de71cd3e7a3"
+      "7470-A-garden.png": "4b212d03cb63c2768a5eeb9a0e91600c2010bf719b366ad939fac98e540b4991",
+      "7470-A.png": "4ee5bb28bfe0cc0ebbca7301ffb7f9764cd54b682cdfd527ccc23de71cd3e7a3"
     }
   },
   "7472": {
+    "comparison": "11c2185bb44530fbfe76645d452276245dbf053a294dcf8f3ad331ec47add961",
     "decision": "accept",
     "drawing": "d48352f6035ee2ffe72dac06aef8f9820873d3b7303abee7dbdc9ac322a7294e",
     "evidence": [
@@ -598,6 +640,7 @@
     }
   },
   "7473": {
+    "comparison": "1eb3ea8371846693951e8badd9ecde9325cf724f92b14147c1cea90184fcc267",
     "decision": "accept",
     "drawing": "1377deaef3d9165e7e10bbec60504a53c5af6c2d89101da06905a71f6273c797",
     "evidence": [
@@ -609,11 +652,12 @@
     ],
     "note": "The shallow pitched porch, stepped window heads and two low dark panels match. The photo shows a sharper stair bend than the model.",
     "renders": {
-      "7473-B-garden.png": "5b4a7003aad19eb95da63e1b52297410e847bd1a958e6cb846b365ac1a16a1df",
-      "7473-B.png": "9da213829b7ef63fb53fbb3a34f36520d321d3091bb2bb47caa695b09d098bf8"
+      "7473-B-garden.png": "073e0849a265860b5921307195c5d840286ff4f6eab9ab9ab790aa61e04c15c2",
+      "7473-B.png": "983c706df6152b6a82c7a255a521c2a444936ae97149586ff6cc47ff17be05dc"
     }
   },
   "7476": {
+    "comparison": "2e7f1cd76a4367bf88d3cbf033b786946eaaf7c79d9050df8d124d34242ef4bd",
     "decision": "accept",
     "drawing": "464bdc8f92408ec47b4757f6511846fce6f57c03171df8f6051270155d2f3c11",
     "evidence": [
@@ -628,21 +672,23 @@
     }
   },
   "7477": {
+    "comparison": "03b00fefebdcf0eb61395e49bd85d90785318e44fe792b2d20a2a6d14d81e37c",
     "decision": "accept",
-    "drawing": "980713c0f169dcb7eb25e523d04e60c8b513db795a6819bf8a58bf5f6e1ef4ae",
+    "drawing": "e11c19b342d95267ada85fcd51091e2a5b8e6b9d6003a02f846ce5ea10fcb9c3",
     "evidence": [
       "562655602968350",
       "1238873587262388",
       "2951994478288243",
       "1227697558447247"
     ],
-    "note": "The left balconies and garage now join the neighbouring brickwork without a recess. The narrow railed approach is clear, though the garage slope is approximate.",
+    "note": "The walk runs beside the descending drive. The three balcony doors have decks. The railing and garden stay to the right. The garage depth is an estimate.",
     "renders": {
-      "7477-B-garden.png": "9e5a6992eeaf791a838bcd409ffc03af72c8f38a6a15e5776ba7b11fdb080bdc",
-      "7477-B.png": "9d142c20ec8e88cc1f5228e869d6a6a53d4c09780fb12b8b96bd50e1b0ead649"
+      "7477-A-garden.png": "b403b6e6987b1c596504a2bde52f396944d547cb9b64e2acbc7c0a839c512b9e",
+      "7477-A.png": "1fcb598669771cdae0a87094f2ec98034c5a0e494f81102c68af31d7b200f4c7"
     }
   },
   "7480": {
+    "comparison": "a17072aa6413c248ae64851ba1c8ef88273313074a98f9aab593cbfb7e7d6744",
     "decision": "accept",
     "drawing": "7dc1d552b456d28b977b83e35e2ff2768eb8ecb2382c18a27024a9fd5e0de61b",
     "evidence": [
@@ -657,23 +703,25 @@
     }
   },
   "7481": {
+    "comparison": "f90cc6bb39fc0820251800bb5bf133e3ac62487868d799a6cb39a8a081bd69cd",
     "decision": "accept",
-    "drawing": "d02eb9552fb69c9a75b72113c2b7237514814942a4ce8c1fe26dad0e196a2c44",
+    "drawing": "7c7de4bf1bf878c5ec166b1b783766cf7e0ffbe8ae26da7fac6a7d67d26f9957",
     "evidence": [
       "562655602968350",
       "1238873587262388",
       "1471241674266780",
       "1978979122554456"
     ],
-    "note": "Continuous brick connects both sides of this stairwell. Brown balconies and a broad basement window agree with the photos, while the roof trim is approximate.",
+    "note": "The pedestrian walk continues to the central entrance. The driveway drops on its right. The upper balconies have no visible exterior stair. The shared pier still looks wide.",
     "renders": {
-      "7481-B-garden.png": "be2dd2375ade15b55283b589b2bfe2852d5031408fe41f6ac27e7925d63e3430",
-      "7481-B.png": "c13e46d7f180ef8e09fc688a82e9cb6dbe9c4e41753b0106219a6c882a7bdd7c"
+      "7481-A-garden.png": "c639aff2655ee801d4972117a5a4660bda80fd662531ba30151ea33ecbd6538f",
+      "7481-A.png": "7663f3865555124210975879370b5b8e1567ce5948e109df632b23744251af74"
     }
   },
   "7485": {
+    "comparison": "2e783109c62717fadcb85fb774be3f8571532b6635937bdaa31c38b524b880af",
     "decision": "accept",
-    "drawing": "b62e0c09f55f68f14d5177fe8178f426445687972e4cdc153e8a4c7e90eaccd9",
+    "drawing": "c2158862f257d1bf935a7eeda14d0cc1944702d729512079e921d70dcef86dc8",
     "evidence": [
       "559376673221347",
       "1078642113655381",
@@ -681,13 +729,14 @@
       "1471241674266780",
       "1227697558447247"
     ],
-    "note": "The right panel borders the ramp and the dark garage sits below the left balcony stack. The evergreen obscures the fence corner.",
+    "note": "The dark garage sits below the railed approach on its right. Oblique views show the entrance behind the parked car. The exact slope is uncertain.",
     "renders": {
-      "7485-A-garden.png": "10cc105e937f52a67d967afa96f96f29e09451188b5c0df0b9f4c98c4a30ab22",
-      "7485-A.png": "31e7bdd6b43b360398a35ad32415d4417236a1573e838ab1288bb159a0e3103f"
+      "7485-A-garden.png": "314f5675a83371e8eeddb35903271fe8e26e7e1eb61321b68d13d60d52f8b4b3",
+      "7485-A.png": "0684ba49399aea34e019ee97b7cfc75561ab8e6cbe85dd670aceccddbc2e2eb0"
     }
   },
   "7486": {
+    "comparison": "9f0f5932fbc118486398c02b10f6affadc8808403b64dcb78eb72c66fe929366",
     "decision": "accept",
     "drawing": "1d0865d16afc5544db8568a18388de20060978652b8f3dbda65488894897825e",
     "evidence": [
@@ -702,21 +751,23 @@
     }
   },
   "7489": {
+    "comparison": "1171fa852d36efb281dc46c18abb850a3582a76f4e5738f3a41ca504c0df7ec6",
     "decision": "accept",
-    "drawing": "914dc959cd4ac2b8fff0413ae438eda3c89a665a5754741dbc97a010d9d25dfb",
+    "drawing": "ab2086d13f4f8931351e45bd294e0cf5bf81747a9448e78faf28be567604df7e",
     "evidence": [
       "1062771761765361",
       "580995301114444",
       "1078642113655381",
       "562655602968350"
     ],
-    "note": "The short left fence aligns with the ramp and the garage is dark below the pale balcony screens. Parked cars obscure some of the driveway.",
+    "note": "The low fence and pedestrian route are separate from the descending drive to the right. The parked cars obscure the lower driveway.",
     "renders": {
-      "7489-A-garden.png": "400f6e083f885e750099d0260bbabf6302c9b284cf1b4b0e6d22135c09153da8",
-      "7489-A.png": "8e720c42e250cfdfd17e5c755c80addfdacb8d0868d5caa71021ff9c92e38e7b"
+      "7489-A-garden.png": "af9f1d48e227ab68ab5798e5c0db55bcc4d11c87d6fbc9068ba4f897afb7e221",
+      "7489-A.png": "e915715a2ee70f207051dceed8dff42fcdd2ceacc985dab2766c9f1f2f751c38"
     }
   },
   "7490": {
+    "comparison": "1acd3a46fba14310dca45ba2b80703e205fc85ed39c9c0427554d9face286488",
     "decision": "accept",
     "drawing": "11df5c9b01a75bb4e229b0295e19350487f0afd0d6e7c70e7f586e40c6c60e95",
     "evidence": [
@@ -726,11 +777,12 @@
     ],
     "note": "The two tall panes sit under a shared transom, with the stair and fence opening centred below. The left upper stair reaches farther into the sidewalk than the photographs suggest.",
     "renders": {
-      "7490-B-garden.png": "0294541906011deee43b041f21db9779b98bf1272998e57dc1e447dbedf24ca3",
-      "7490-B.png": "13ed16803d57a3a8ac67de45f2a7fe238709a8f6b7d9d67d5c3b81a21bf8409f"
+      "7490-A-garden.png": "0294541906011deee43b041f21db9779b98bf1272998e57dc1e447dbedf24ca3",
+      "7490-A.png": "13ed16803d57a3a8ac67de45f2a7fe238709a8f6b7d9d67d5c3b81a21bf8409f"
     }
   },
   "7493": {
+    "comparison": "0224af0112178ac3a1376886d3014d70b7fbb48f15ca853dc611897e219987ae",
     "decision": "accept",
     "drawing": "b21a142f703b240147b0aa410d97dc2955ae938896443ce5704b06c055befc10",
     "evidence": [
@@ -742,11 +794,12 @@
     ],
     "note": "The white gate now meets the short left panel and the hedge sits behind the long right panel. Shrub heights and the angle of the open gate remain estimates.",
     "renders": {
-      "7493-B-garden.png": "b5d87e51c6d8c4e98fe1b1e2dfabf4b3d5fa5e62a9e3edfe97357749342274c5",
-      "7493-B.png": "3308a7b1e4d33ea3e7f5638e53c4a6fb4d9651586caf78bd52f384eb1df5d284"
+      "7493-A-garden.png": "b278fe2eb21477c0aea48610bd07eefff96930154c0bc9d60727622cb1297ea1",
+      "7493-A.png": "30780593abe1a987828e4fc21c13f5889100849bcae1faed3a9d062b07856911"
     }
   },
   "7497": {
+    "comparison": "90b9546dd88b3fd0f493cdc76b72eb97306ee61fe8ff25b7cb0ef943c9ce358d",
     "decision": "accept",
     "drawing": "3feb16b987767543521d36d5f8501cc07b7fcaa6cdcddb52265e45d076a019b9",
     "evidence": [
@@ -756,8 +809,8 @@
     ],
     "note": "The paired balcony doors, darker open treads, iron corner fence and planting on both sides now read clearly. The exact fence end near the right stair is uncertain.",
     "renders": {
-      "7497-A-garden.png": "7f355ccbd7ec1c1833d49e1e4c89cdf35496a2106a9ac4dcb5ed950d45f2c474",
-      "7497-A.png": "a656cadeba51d812cf3231b76d0a5a84156a265056de41a23e98d4f103380d78"
+      "7497-A-garden.png": "946afcd9eccf70481e1c6bee0841bdbddc8087ddc0a2172275f6c0553e15b634",
+      "7497-A.png": "1abea6076a52e559d694514e00fcef0349557d4ca4bde56b580266f44665f571"
     }
   }
 }

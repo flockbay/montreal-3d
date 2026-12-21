@@ -11,12 +11,19 @@ def comparisons():
     frozen = read(WORK / "review/comparison.json")
     from neighbourhood.avenue_gardens import CACHE, benchmark
 
-    from neighbourhood.avenue_signoff import CAPTURE, SIGNOFF, drawings, renders
+    from neighbourhood.avenue_signoff import (
+        CAPTURE,
+        SIGNOFF,
+        drawings,
+        renders,
+        same_views,
+    )
     from neighbourhood.avenue_release import PUBLIC
 
     accepted = read(SIGNOFF)
     actual = drawings((PUBLIC / "district/facades.bin").read_bytes())
-    last = WORK / "fences/final"
+    evaluation = read(WORK / "grade/evaluation.json")
+    last = WORK / "audit/final"
     last_keys = read(last / "answer.json")
     gallery = CAPTURE
     fits = read(WORK / "yards/comparison.json")
@@ -93,7 +100,7 @@ def comparisons():
             review
             and review["decision"] == "accept"
             and review["drawing"] == actual[k]
-            and review["renders"] == renders(k, final)
+            and same_views(review["renders"], renders(k, final))
         ):
             yard["signoff"] = review["note"]
             yard["evidence"] = [
@@ -133,6 +140,14 @@ def comparisons():
                     if k in (v["left"], v["right"])
                 ],
                 images=images,
+                geometry=[
+                    uri(WORK / "grade/angles" / f"{k}-{c}.jpg")
+                    for c in angles[k]["review"]
+                ],
+                reservedGeometry=uri(
+                    WORK / "grade/angles" / f"{k}-{angles[k]['check']}.jpg"
+                ),
+                questions=evaluation[k]["questions"],
                 angles=[
                     uri(WORK / "angles" / f"{k}-{c}.jpg") for c in angles[k]["review"]
                 ],

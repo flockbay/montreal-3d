@@ -42,6 +42,7 @@ p{font-size:14px;max-width:84ch;margin:6px 0;color:#455f58}
 <figure><figcaption><span>Reconstruction</span><button id="plants">Hide greenery</button></figcaption><img alt="Revised façade" id="city"></figure>
 </section>
 <p><a target="_blank" id="sheet">All angles</a> · <button id="back">← Camera</button> <span id="camera"></span> <button id="forward">Camera →</button> <button id="reset">Reference</button> <button id="reserve">Reserved photo</button></p>
+<p hidden id="projection">The middle panel uses the estimated camera position and the same wall crop as the photograph. It isolates the architecture. The right panel shows the full viewer.</p>
 <p id="decision"></p>
 <div id="fit"><canvas id="plan" width="1000" height="530" aria-label="Plan of the automatic yard proposal"></canvas>
 <div><h2>Automatic proposal before review</h2><small id="dimensions"></small><strong id="matches"></strong><p id="routeList"></p>
@@ -162,8 +163,16 @@ function yard(y){
  }
  select();
 }
+function compareEye(src){
+ get("label").textContent="Geometry from this camera";
+ get("old").src=src;
+ get("switch").hidden=true;
+ get("projection").hidden=false;
+}
 function render(){
  const r=rows[index];
+ get("projection").hidden=true;
+ get("switch").hidden=false;
  get("old").src=r[(greenery?["previous","old","prior"]:["previousBare","oldBare","priorBare"])[mode]];
  get("city").src=greenery?r.city:r.bare;
  get("plants").textContent=greenery?"Hide greenery":"Show greenery";
@@ -171,7 +180,7 @@ function render(){
 
  get("switch").textContent=["Base model","Earlier study","Previous version"][mode];
 }
-get("plants").onclick=()=>{greenery=!greenery;render()};
+get("plants").onclick=()=>{const paired=!get("projection").hidden,src=get("old").src;greenery=!greenery;render();if(paired)compareEye(src)};
 get("switch").onclick=()=>{mode=(mode+1)%3;render()};
 function show(i){
  index=(i+rows.length)%rows.length;
@@ -199,21 +208,21 @@ function show(i){
  let view=-1;
  function select(delta){
    view=view<0?(delta>0?0:r.angles.length-1):(view+delta+r.angles.length)%r.angles.length;
-   get("photo").src=r.angles[view];
+   get("photo").src=r.angles[view];compareEye(r.geometry[view]);
    get("camera").textContent=(view+1)+" / "+r.angles.length;
  }
  get("camera").textContent="";
  get("forward").onclick=()=>select(1);
  get("back").onclick=()=>select(-1);
  get("reset").onclick=()=>show(index);
- get("reserve").onclick=()=>{view=-1;get("camera").textContent="Reserved";get("photo").src=r.yard.reserved};
- get("angle").onclick=()=>{view=-1; get("camera").textContent="";get("photo").src=r.images[angle=(angle+1)%r.images.length]};
+ get("reserve").onclick=()=>{view=-1;get("camera").textContent="Reserved";get("photo").src=r.yard.reserved;compareEye(r.reservedGeometry)};
+ get("angle").onclick=()=>{render();view=-1; get("camera").textContent="";get("photo").src=r.images[angle=(angle+1)%r.images.length]};
  get('address').value=index;
  get('walk').href='https://montreal3d.vercel.app/?facades='+r.stop;
  get('angle').hidden=r.images.length<2;
  get('photo').src=r.images[0];render();
  get('vote').textContent='First review · '+r.verdict;
- get('issues').textContent=[...r.flags,...(r.overlap?['upper stair crosses the mapped sidewalk edge']:[])].join(' · ');
+ get('issues').textContent=[...r.flags,...r.questions,...(r.overlap?['upper stair crosses the mapped sidewalk edge']:[])].join(' · ');
  get('count').textContent=(index+1)+' of '+rows.length;
 }
 get('prev').onclick=()=>show(index-1);
@@ -221,6 +230,6 @@ get('next').onclick=()=>show(index+1);
 
 get('address').onchange=e=>show(Number(e.target.value));
 document.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')show(index-1);if(e.key==='ArrowRight')show(index+1)};
-show(rows.findIndex(r=>r.name.startsWith('7453')));
+show(rows.findIndex(r=>r.name.startsWith('7477')));
 </script>
 </html>

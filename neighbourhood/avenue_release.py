@@ -222,6 +222,14 @@ def release(preview=False):
     combined = merge(json.loads(gzip.decompress(target.read_bytes())), drawings)
     payload = json.dumps(combined, allow_nan=False, separators=(",", ":")).encode()
     compressed = gzip.compress(payload, mtime=0)
+    from neighbourhood.avenue_evaluation import inspect
+
+    evaluation = inspect(drawings, report["records"])
+    FOLDER.mkdir(exist_ok=True, parents=True)
+    (FOLDER / "evaluation.json").write_text(json.dumps(evaluation, indent=2))
+    conflicts = {k: v["errors"] for k, v in evaluation.items() if v["errors"]}
+    if conflicts and not preview:
+        raise ValueError(f"Geometry contradicts the reviewed plans {conflicts}")
     require_review(target.read_bytes(), compressed, preview)
     if preview:
         output = FOLDER / "preview"

@@ -64,11 +64,21 @@ At 7469–7471, 29 eligible garden views include the reserved camera. The middle
 
 [Panel limits](avenue_observations.json) use fractions of the lot width from left to right in the street view. Side runs need explicit edges. Check the landing, front panels, side runs, gates, planting and each way in independently. Use different viewpoints to distinguish a railing behind a shrub from a fence beside the sidewalk. A parked car can hide an opening. Record uncertainty when no camera resolves an edge.
 
-The [release check](avenue_signoff.py) compares the candidate with the current avenue in the local public folder. It checks changed drawings only. Viewer code or neighbouring geometry can affect an unchanged lot, so inspect those areas separately. The [decisions](avenue_signoff.json) cover all 53 stops. The street review used 1,234 working views plus 53 reserved views, from 81 distinct municipal cameras. These include earlier study material. The reserved views give a separate angle for visual inspection but cannot measure accuracy on unseen data.
+The [release check](avenue_signoff.py) compares the candidate with the current avenue in the local public folder. It checks every frontage against the signed photos, camera renders and both viewer layers. A change next door can affect an unchanged drawing. The [decisions](avenue_signoff.json) cover all 53 stops. The street review used 1,234 working views plus 53 reserved views, from 81 distinct municipal cameras. These include earlier study material. The reserved views give a separate angle for visual inspection but cannot measure accuracy on unseen data.
 
 The [observations](avenue_audit.json) link each plan to the camera inventory and the views that support the decision. The renderer uses the recorded observations on rebuild. It does not infer those decisions for another street. Three rounds of browser captures yielded changes at 50 addresses. The drawings at 7397, 7469 and 7486 stayed the same. At 7453 the lower flight needs to stay inside the frontage so that a short panel can separate the two approaches. At 7359 the report combines the fence and gate on both wall sections.
 
 Treat agreement with earlier drawings as a diagnostic. At 7469, a fence proposal scored 93.9% overlap with a plan that incorrectly enclosed the central garden. A release check should require open walks and evidence for the actual panels. Keep the historical score in the report. Check the stair endpoints, width and direction against the landings. The number of samples in a flight can vary.
+
+## Door and garage review
+
+The [grade fit](avenue_grade.py) uses the sidewalk as the reference for pedestrian access. A balcony door can have interior access. No outside stair is required. An unidentified door stays unresolved. For a confirmed street entrance without a deck, record the centre of the opening in drawing coordinates in `plan.streetDoors`. The builder estimates any missing threshold supports for those openings only. An entrance hidden by a hedge can still have uncertain steps.
+
+At 7477, 7481, 7485 and 7489 the photographs show a nearly level walk beside a descending vehicle entrance. The reviewed `garageGrade` value `below` selects a single garage and a railed walk. The difference between the two drawn thresholds sets the drop. The 2 cm walk allowance and the 1.00–1.08 m drops are estimates. The viewer cuts both the yard and terrain to the mapped sidewalk and shows the retaining edges. The gap between the paired garages looks wider than in the photos. The other four garage frontages need independent assessment. A garage alone cannot establish a slope.
+
+The [evaluation](avenue_evaluation.py) separates contradictions from open questions in `grade/evaluation.json`. Review an uncertain door or unclassified garage in the gallery. A marked descending garage with a raised walk or a garage floor at street level blocks release. A historical vote, object count or percentage agreement with an older drawing cannot establish architectural accuracy.
+
+The private [camera renders](../street/avenue-angles.cjs) use the wall crop, camera position and estimated camera height of the municipal projections. The middle panel isolates architecture without yard surfaces, vegetation or cars. Use the third panel to verify the terrain and the actual public composition. Camera locations, heights and alignment can be wrong. The comparison does not measure survey accuracy or automatically decide which details look correct.
 
 ## Limits
 
@@ -90,25 +100,28 @@ export PYTHONPATH="$PWD/runs/chateau/gardens/lib:$PYTHONPATH"
 "$q" -m neighbourhood.avenue_yards --address 7469
 "$q" -m neighbourhood.avenue_yards
 (cd street && npm run build)
-folder=runs/chateau/audit
+folder=runs/chateau/grade
 mkdir -p "$folder/preview"
 rsync -a street/out/ "$folder/preview/"
 "$q" -m neighbourhood.avenue_release --preview
 ```
 
-Serve only the preview folder on a free loopback port. Preserve any existing `audit/final` under a distinct name before capturing. The browser requires an empty capture folder. With the preview on port 3184, run the following command.
+Serve only the preview folder on a free loopback port. Preserve any existing `grade/final` under a distinct name before capturing. The browser requires an empty capture folder. With the preview on port 3184, run the following command.
 
 ```sh
-(cd street && node avenue-walk.cjs http://127.0.0.1:3184 ../runs/chateau/audit/final)
+(cd street && node avenue-walk.cjs http://127.0.0.1:3184 ../runs/chateau/grade/final)
+"$q" -m neighbourhood.avenue_evaluation
+(cd street && node avenue-angles.cjs ../runs/chateau/grade)
+"$q" -m neighbourhood.avenue_signoff
 ```
 
-For every address in `audit/queue.json`, compare the photo strips and full angles with both City 360° screenshots in `audit/final/compare`. Use the letter in `answer.json` to identify the fitted model. If a detail fails, revise the evidence or placement rules, rebuild the preview and repeat the comparison. Record the decision, drawing fingerprint, two image fingerprints from `renders.json`, supporting camera IDs and a note in `avenue_signoff.json`. A missing or stale approval blocks a changed drawing. The release command writes the approved files to the local public folder. Copy the two outputs into the reviewed static build before staging the public viewer. Keep photos and review files private.
+Keep `audit/final` for the previous viewer comparison. Run the comparison command after capturing the preview to inspect the candidate. For each address in `grade/pending.json`, compare the working angles and the reserved camera with the corresponding geometry and both viewer layers. Record unresolved details. For a failed review, revise the plan and repeat the captures. For a satisfactory review, add a note, change the decision to `accept` and merge that entry into `avenue_signoff.json`. The pending file is generated and contains no approvals. A new camera image, changed evidence, missing render or unresolved decision blocks release. The release command writes the approved files to the local public folder. Copy the two outputs into the reviewed static build before staging the public viewer. Keep photos and review files private.
 
 ```sh
 "$q" -m neighbourhood.avenue_release
 "$q" -m neighbourhood.avenue_yard_review
 "$q" -m neighbourhood.avenue_comparison
-"$q" -m unittest neighbourhood.avenue_audit_test neighbourhood.avenue_masonry_test neighbourhood.avenue_signoff_test neighbourhood.avenue_export_test neighbourhood.avenue_access_test neighbourhood.avenue_release_test neighbourhood.avenue_review_test neighbourhood.avenue_views_test neighbourhood.avenue_landmarks_test neighbourhood.avenue_comparison_test neighbourhood.avenue_gardens_test neighbourhood.avenue_yards_test
+"$q" -m unittest neighbourhood.avenue_grade_test neighbourhood.avenue_evaluation_test neighbourhood.avenue_audit_test neighbourhood.avenue_masonry_test neighbourhood.avenue_signoff_test neighbourhood.avenue_export_test neighbourhood.avenue_access_test neighbourhood.avenue_release_test neighbourhood.avenue_review_test neighbourhood.avenue_views_test neighbourhood.avenue_landmarks_test neighbourhood.avenue_comparison_test neighbourhood.avenue_gardens_test neighbourhood.avenue_yards_test
 ```
 
 Preserve the private baseline in `runs/chateau/yards/before.bin` and the comparison screenshots in `yards/{separate,pilot}.png` and `gardens/published.png`. The pilot preview writes only to an isolated copy of the static export in `runs/chateau/yards/pilot`. Run `"$q" -c 'from neighbourhood.avenue_yard_review import preview; preview("7469")'` and capture stop 68 at 1080 × 740. The yard cache uses address and camera IDs. If geometry or source imagery changes, start with fresh projection files.
@@ -117,4 +130,4 @@ The detector uses scikit-learn 1.7.2 in the private gardens/lib directory. Keep 
 
 The release reads the wall audit in `runs/district/walls/tile.csv` and replaces just this avenue in the district drawings. Run it after any regeneration of the Saint-Denis and Henri-Julien set. The private files under `runs/chateau/` include `provenance.json`, `overlaps.json`, the original drawings in `original.bin`, the first anonymous pairs in `compare/`, the reviewer decisions in `review/` and the first release in `final/compare/` and the comparison renders in `landmarks/{baseline,complete}/compare/`. Preserve those inputs. The anonymous images have separate answer keys in each run. Keep the keys away from the reviewer until decisions are recorded.
 
-From `street/`, build and serve the static export as described in the [viewer guide](../street/README.md). With its browser environment, run `node avenue-walk.cjs http://127.0.0.1:3182 ../runs/chateau/check-01` using the actual local port and an empty output directory for each run. The test captures both models with and without greenery and checks that the camera marker stays fixed. At the root, `"$q" -m neighbourhood.avenue_comparison` rebuilds the private Downloads gallery from `audit/final`, `audit/check`, `fences/final`, `yards/complete`, `yards/comparison.json`, `yards/connections.json`, `gardens/complete`, the garden evidence, `landmarks/baseline`, `landmarks/complete`, `landmarks/results.json` and `angles`. Set the gallery path in `avenue_comparison.py` to the chosen run when updating it. It reads absolute file links on the mini. Keep it out of public staging.
+From `street/`, build and serve the static export as described in the [viewer guide](../street/README.md). With its browser environment, run `node avenue-walk.cjs http://127.0.0.1:3182 ../runs/chateau/check-01` using the actual local port and an empty output directory for each run. The test captures both models with and without greenery and checks that the camera marker stays fixed. At the root, `"$q" -m neighbourhood.avenue_comparison` rebuilds the private Downloads gallery from `grade/final`, `grade/angles`, `audit/final`, `audit/check`, `yards/complete`, `yards/comparison.json`, `yards/connections.json`, `gardens/complete`, the garden evidence, `landmarks/baseline`, `landmarks/complete`, `landmarks/results.json` and `angles`. Set the gallery path in `avenue_comparison.py` to the chosen run when updating it. It reads absolute file links on the mini. Keep it out of public staging.

@@ -83,10 +83,10 @@ class SignoffTest(unittest.TestCase):
     def test_capture_matches_the_reviewed_district(self):
         from neighbourhood.avenue_review import digest
 
-        folder = WORK / "audit/final"
+        folder = WORK / "grade/final"
         receipt = read(folder / "renders.json")
         self.assertEqual(
-            receipt["facades"], digest(WORK / "audit/preview/district/facades.bin")
+            receipt["facades"], digest(WORK / "grade/preview/district/facades.bin")
         )
         for k, v in read(folder / "answer.json").items():
             for suffix in ["", "-garden"]:
@@ -99,9 +99,20 @@ class SignoffTest(unittest.TestCase):
         from neighbourhood.avenue_signoff import check, SIGNOFF
 
         before = gzip.compress(b"[]")
-        after = (WORK / "audit/preview/district/facades.bin").read_bytes()
+        after = (WORK / "grade/preview/district/facades.bin").read_bytes()
         decisions = read(SIGNOFF)
         self.assertEqual(check(before, after, decisions), [])
         decisions["7469"]["renders"] = {}
         decisions["7473"]["evidence"] = []
         self.assertEqual(check(before, after, decisions), ["7469", "7473"])
+
+    def test_randomized_labels_change_neither_the_image_nor_its_layer(self):
+        from neighbourhood.avenue_signoff import same_views
+
+        images = {"site-A.png": "bare", "site-A-garden.png": "planted"}
+        self.assertTrue(
+            same_views(images, {"site-B.png": "bare", "site-B-garden.png": "planted"})
+        )
+        self.assertFalse(
+            same_views(images, {"site-B.png": "planted", "site-B-garden.png": "bare"})
+        )

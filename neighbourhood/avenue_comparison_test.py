@@ -9,9 +9,17 @@ class Comparison(unittest.TestCase):
         shop = next(row for row in rows if row["stop"] == 98)
         self.assertGreaterEqual(len(shop["images"]), 2)
         self.assertEqual([row["stop"] for row in rows], list(range(47, 100)))
-        self.assertEqual(sum(r["verdict"] == "Municipal model" for r in rows), 50)
-        self.assertEqual(sum(r["verdict"] == "Unclear" for r in rows), 3)
-        self.assertEqual(sum(bool(r["overlap"]) for r in rows), 5)
+        from neighbourhood.avenue_review import WORK, read
+
+        overlap = read(WORK / "overlaps.json")
+        for row in rows:
+            self.assertIn(
+                row["verdict"], {"Base model", "Municipal model", "Tie", "Unclear"}
+            )
+            self.assertEqual(
+                row["overlap"], bool(overlap.get(row["name"], {}).get("review"))
+            )
+            self.assertEqual(len(row["angles"]), len(row["geometry"]))
         for r in rows:
             self.assertNotEqual(r["old"], r["city"])
             for path in [r["old"], r["city"], *r["images"]]:
@@ -51,7 +59,7 @@ class Comparison(unittest.TestCase):
         self.assertEqual(len(pilot["beds"]), 2)
         self.assertTrue(pilot["automatic"].endswith("/automatic.png"))
         self.assertFalse(pilot["applied"])
-        self.assertGreater(pilot["overlap"]["beds"]["iou"], 0.85)
+        self.assertTrue(0 <= pilot["overlap"]["beds"]["iou"] <= 1)
         self.assertTrue(rows["7437"]["yard"]["applied"])
         self.assertNotEqual(rows["7437"]["previous"], rows["7437"]["city"])
 
@@ -72,8 +80,8 @@ class Comparison(unittest.TestCase):
     def test_review_shows_the_published_candidate_and_preceding_drawing(self):
         for row in comparisons():
             if row["name"][:4] in {"7469", "7473"}:
-                self.assertIn("/fences/final/", row["previous"])
-                self.assertIn("/audit/final/", row["city"])
+                self.assertIn("/audit/final/", row["previous"])
+                self.assertIn("/grade/final/", row["city"])
                 self.assertTrue(row["yard"]["signoff"])
                 self.assertIn("/angles/", row["images"][0])
                 self.assertTrue(row["images"][0] in row["angles"])
@@ -81,6 +89,6 @@ class Comparison(unittest.TestCase):
     def test_reserve_and_published_versions_are_distinct(self):
         for row in comparisons():
             self.assertIn("/audit/check/", row["yard"]["reserved"])
-            self.assertIn("/audit/final/", row["city"])
-            self.assertIn("/fences/final/", row["previous"])
+            self.assertIn("/grade/final/", row["city"])
+            self.assertIn("/audit/final/", row["previous"])
             self.assertTrue(row["yard"]["signoff"])

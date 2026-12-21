@@ -41,7 +41,7 @@ class StreetAudit(unittest.TestCase):
         payload = (PUBLIC / "district/facades.bin").read_bytes()
         self.assertEqual(drawings(payload).keys(), decisions.keys())
         self.assertEqual(check(gzip.compress(b"[]"), payload, decisions), [])
-        self.assertEqual(CAPTURE, WORK / "audit/final")
+        self.assertEqual(CAPTURE, WORK / "grade/final")
 
     def test_review_reaches_the_drawing_before_tread_fitting(self):
         from neighbourhood.avenue_audit import study

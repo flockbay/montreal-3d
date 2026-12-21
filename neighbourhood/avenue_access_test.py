@@ -81,8 +81,12 @@ class EntranceTest(unittest.TestCase):
             for r in rows
             if r["flight"] and r["flight"] != initial[r["name"][:4]]
         }
-        self.assertEqual(set(shifted), {"7410", "7352"})
-        self.assertEqual(len(result), 7)
+        self.assertEqual(
+            set(shifted), {k[:4] for k, issue in result.items() if issue["shift"] > 0}
+        )
+        for issue in result.values():
+            self.assertGreater(issue["overlap"], 0)
+            self.assertTrue(issue["shift"] > 0 or issue.get("review"))
         for number, row in shifted.items():
             original = initial[number]
             self.assertEqual(row["flight"][0], original[0])
