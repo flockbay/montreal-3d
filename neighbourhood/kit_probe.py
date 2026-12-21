@@ -31,11 +31,11 @@ def stereo(views, points):
     miss = float(np.linalg.norm(direction * z - u))
     if not 0.2 <= z <= 3.5 or miss > 16:
         return None
-    return dict(
-        projection=round(z, 3),
-        mismatch=round(miss, 1),
-        baseline=round(leverage / 100, 3),
-    )
+    return {
+        "projection": round(z, 3),
+        "mismatch": round(miss, 1),
+        "baseline": round(leverage / 100, 3),
+    }
 
 
 def view(key, face, width, cid, root):
@@ -48,12 +48,12 @@ def view(key, face, width, cid, root):
         offset = report.read(root / f"cal-{key}-{cid}.json")[2]
     else:
         offset = report.read(root / f"check-{key}-{cid}.json")["offset"]
-    return dict(
-        id=cid,
-        pose=[x, y, d],
-        shift=[v * width * 100 / report.cal.W for v in (offset or [0, 0])],
-        registered=offset is not None,
-    )
+    return {
+        "id": cid,
+        "pose": [x, y, d],
+        "shift": [v * width * 100 / report.cal.W for v in (offset or [0, 0])],
+        "registered": offset is not None,
+    }
 
 
 def measure(candidate=None):
@@ -98,15 +98,15 @@ def measure(candidate=None):
                 kit_review.distances(v, width, pairs, obs) if v["registered"] else []
                 for v, obs in zip(views, labels, strict=True)
             ]
-        results[k] = dict(
-            corners=points,
-            indices=indices,
-            errors=compare,
-            depths=[
+        results[k] = {
+            "corners": points,
+            "indices": indices,
+            "errors": compare,
+            "depths": [
                 [d["before"][3], prev["after"][3], d["after"][3]]
                 for d, prev in zip(decks, original["decks"], strict=True)
             ],
-        )
+        }
     return results
 
 

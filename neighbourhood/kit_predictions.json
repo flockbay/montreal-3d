@@ -1,0 +1,2518 @@
+{
+  "source": "dd1636952f3a844dc25d934d4d60caaa7a72ffd9b187e2eb90b7fb07ec176527",
+  "results": {
+    "hj7400": {
+      "auto": {
+        "wall": [
+          200,
+          -232,
+          1048,
+          860
+        ],
+        "openings": [
+          [
+            "pair",
+            800,
+            -80,
+            924,
+            104
+          ],
+          [
+            "pair",
+            508,
+            -20,
+            664,
+            76
+          ],
+          [
+            "sash",
+            792,
+            208,
+            888,
+            392
+          ],
+          [
+            "pair",
+            468,
+            264,
+            612,
+            452
+          ],
+          [
+            "sash",
+            672,
+            260,
+            736,
+            372
+          ],
+          [
+            "sash",
+            280,
+            496,
+            388,
+            668
+          ],
+          [
+            "sash",
+            516,
+            528,
+            656,
+            724
+          ]
+        ],
+        "decks": [],
+        "brick": "#4c413e",
+        "stone": "#bbb5aa",
+        "trim": "#dedbd2",
+        "iron": "#353636",
+        "posts": false,
+        "lintel": false,
+        "survey": {
+          "heads": [
+            -80,
+            -20,
+            208,
+            262,
+            512
+          ],
+          "depthPrior": 1.2,
+          "scores": [
+            0.936,
+            0.679,
+            0.811,
+            0.731,
+            0.826,
+            0.81,
+            0.807
+          ],
+          "status": "proposal"
+        }
+      },
+      "parts": {},
+      "reason": null,
+      "review": {
+        "wall": [
+          156,
+          -220,
+          1012,
+          856
+        ],
+        "brick": "#684337",
+        "trim": "#34272a",
+        "iron": "#201b1b",
+        "stone": "#98887c",
+        "fascia": "#884633",
+        "cap": "#514746",
+        "openings": [
+          [
+            "sash",
+            286,
+            -78,
+            386,
+            96
+          ],
+          [
+            "glazed",
+            440,
+            -78,
+            528,
+            114
+          ],
+          [
+            "glazed",
+            652,
+            -78,
+            740,
+            114
+          ],
+          [
+            "sash",
+            792,
+            -78,
+            890,
+            96
+          ],
+          [
+            "sash",
+            286,
+            210,
+            386,
+            380
+          ],
+          [
+            "glazed",
+            438,
+            212,
+            524,
+            449
+          ],
+          [
+            "glazed",
+            542,
+            212,
+            632,
+            449
+          ],
+          [
+            "glazed",
+            650,
+            212,
+            740,
+            449
+          ],
+          [
+            "sash",
+            792,
+            210,
+            890,
+            380
+          ],
+          [
+            "sash",
+            286,
+            496,
+            386,
+            674
+          ],
+          [
+            "double",
+            518,
+            496,
+            656,
+            738
+          ],
+          [
+            "sash",
+            792,
+            496,
+            890,
+            674
+          ]
+        ],
+        "decks": [
+          [
+            396,
+            780,
+            114,
+            1.4,
+            "plain"
+          ],
+          [
+            411,
+            767,
+            449,
+            1.74,
+            "access"
+          ],
+          [
+            396,
+            780,
+            740,
+            1.35,
+            "low"
+          ]
+        ],
+        "entry": [
+          584,
+          180,
+          6
+        ],
+        "diamonds": [
+          588
+        ],
+        "flight": [
+          20,
+          94,
+          [
+            [
+              767,
+              449,
+              74
+            ],
+            [
+              860,
+              520,
+              75
+            ],
+            [
+              908,
+              690,
+              155
+            ],
+            [
+              908,
+              856,
+              344
+            ]
+          ]
+        ],
+        "note": "Two doors at the top, three on the middle landing and a double entrance below. The pole hides the left edge of the landing in the side view.",
+        "open": true,
+        "base": "#884633",
+        "handrail": "#201b1b",
+        "postHeight": 85,
+        "plainLintel": true,
+        "access": "right"
+      },
+      "library": {
+        "form": "Two stacked decks with a dark fascia",
+        "note": "The right stair meets the lower deck. Blur hides the upper left corner in the side view.",
+        "slabs": [
+          {
+            "span": 3.56,
+            "projection": 1.74,
+            "floor": 4.11,
+            "deck": [
+              411,
+              767,
+              449,
+              1.74,
+              "plain"
+            ],
+            "residual": 1.9
+          }
+        ],
+        "name": "7400–7408 avenue Henri-Julien",
+        "working": [
+          "1070490658068522",
+          "2233957670311989"
+        ]
+      },
+      "geometry": "ace8cae5299994e1ade42e56daabc9889e1de4e37d3755ece613d20bc8459a7c"
+    },
+    "hj7410": {
+      "auto": {
+        "wall": [
+          200,
+          -260,
+          832,
+          860
+        ],
+        "openings": [
+          [
+            "triple",
+            272,
+            -116,
+            492,
+            104
+          ],
+          [
+            "sash",
+            592,
+            -112,
+            696,
+            88
+          ],
+          [
+            "sash",
+            592,
+            204,
+            696,
+            392
+          ],
+          [
+            "triple",
+            312,
+            264,
+            520,
+            444
+          ],
+          [
+            "panel",
+            588,
+            472,
+            692,
+            684
+          ],
+          [
+            "sash",
+            272,
+            552,
+            372,
+            684
+          ],
+          [
+            "panel",
+            404,
+            524,
+            488,
+            724
+          ]
+        ],
+        "decks": [],
+        "brick": "#4a4140",
+        "stone": "#bbb5aa",
+        "trim": "#dedbd2",
+        "iron": "#353636",
+        "posts": false,
+        "lintel": false,
+        "survey": {
+          "heads": [
+            -114,
+            204,
+            264,
+            472,
+            538
+          ],
+          "depthPrior": 1.2,
+          "scores": [
+            1.136,
+            1.19,
+            1.082,
+            1.03,
+            0.68,
+            0.929,
+            1.109
+          ],
+          "status": "proposal"
+        }
+      },
+      "parts": {},
+      "reason": null,
+      "review": {
+        "wall": [
+          140,
+          -220,
+          790,
+          850
+        ],
+        "brick": "#67453a",
+        "trim": "#e1ded4",
+        "stone": "#ada290",
+        "iron": "#27201f",
+        "fascia": "#eae3d9",
+        "openings": [
+          [
+            "pair",
+            274,
+            -80,
+            374,
+            90
+          ],
+          [
+            "glazed",
+            404,
+            -80,
+            490,
+            132
+          ],
+          [
+            "pair",
+            594,
+            -80,
+            694,
+            90
+          ],
+          [
+            "glazed",
+            232,
+            210,
+            314,
+            444
+          ],
+          [
+            "pair",
+            334,
+            210,
+            420,
+            388
+          ],
+          [
+            "glazed",
+            440,
+            210,
+            522,
+            444
+          ],
+          [
+            "pair",
+            594,
+            210,
+            694,
+            380
+          ],
+          [
+            "pair",
+            274,
+            500,
+            374,
+            672
+          ],
+          [
+            "light",
+            404,
+            500,
+            490,
+            732
+          ],
+          [
+            "pair",
+            594,
+            500,
+            694,
+            672
+          ]
+        ],
+        "decks": [
+          [
+            188,
+            550,
+            132,
+            1.5,
+            "plain"
+          ],
+          [
+            214,
+            548,
+            444,
+            1.62,
+            "access"
+          ],
+          [
+            188,
+            550,
+            736,
+            1.35,
+            "low"
+          ]
+        ],
+        "note": "A narrow window separates the two landing doors. The car hides the foot of the outer stair.",
+        "entry": [
+          403,
+          116,
+          6
+        ],
+        "diamonds": [
+          502
+        ],
+        "flight": [
+          19,
+          91,
+          [
+            [
+              548,
+              444,
+              80
+            ],
+            [
+              637,
+              550,
+              85
+            ],
+            [
+              684,
+              770,
+              209
+            ],
+            [
+              684,
+              850,
+              310
+            ]
+          ]
+        ],
+        "open": true,
+        "base": "#eae3d9",
+        "handrail": "#27201f",
+        "postHeight": 85,
+        "plainLintel": true,
+        "access": "right"
+      },
+      "library": {
+        "form": "White fascia on two offset decks",
+        "note": "The decks sit to the left of a separate window stack. The lower deck meets a winding stair.",
+        "slabs": [
+          {
+            "span": 3.35,
+            "projection": 1.62,
+            "floor": 4.16,
+            "deck": [
+              214,
+              548,
+              444,
+              1.62,
+              "plain"
+            ],
+            "residual": 1.9
+          }
+        ],
+        "name": "7410–7414 avenue Henri-Julien",
+        "working": [
+          "2233957670311989",
+          "1206638770416403"
+        ]
+      },
+      "geometry": "0c70711d95af643ca4e0d12c9d22c5f2e461621d8d695e56bdcd892e316f2665"
+    },
+    "hj7460": {
+      "auto": {
+        "wall": [
+          200,
+          -264,
+          1112,
+          860
+        ],
+        "openings": [
+          [
+            "sash",
+            272,
+            -96,
+            388,
+            68
+          ],
+          [
+            "sash",
+            444,
+            -104,
+            532,
+            20
+          ],
+          [
+            "pair",
+            744,
+            -108,
+            920,
+            72
+          ],
+          [
+            "sash",
+            272,
+            196,
+            384,
+            360
+          ],
+          [
+            "sash",
+            808,
+            204,
+            920,
+            360
+          ],
+          [
+            "sash",
+            268,
+            488,
+            384,
+            652
+          ],
+          [
+            "sash",
+            804,
+            536,
+            868,
+            636
+          ]
+        ],
+        "decks": [],
+        "brick": "#4c3b36",
+        "stone": "#bbb5aa",
+        "trim": "#dedbd2",
+        "iron": "#353636",
+        "posts": false,
+        "lintel": false,
+        "survey": {
+          "heads": [
+            -104,
+            200,
+            488,
+            536
+          ],
+          "depthPrior": 1.2,
+          "scores": [
+            1.176,
+            1.034,
+            0.903,
+            1.295,
+            0.981,
+            1.339,
+            0.838
+          ],
+          "status": "proposal"
+        }
+      },
+      "parts": {},
+      "reason": null,
+      "review": {
+        "wall": [
+          166,
+          -258,
+          1040,
+          848
+        ],
+        "brick": "#784738",
+        "trim": "#f1e8d8",
+        "stone": "#c3ad99",
+        "iron": "#30221b",
+        "fascia": "#693b2e",
+        "openings": [
+          [
+            "pair",
+            274,
+            -104,
+            388,
+            60
+          ],
+          [
+            "glazed",
+            448,
+            -104,
+            534,
+            119
+          ],
+          [
+            "glazed",
+            662,
+            -104,
+            748,
+            119
+          ],
+          [
+            "pair",
+            814,
+            -104,
+            924,
+            60
+          ],
+          [
+            "pair",
+            274,
+            188,
+            386,
+            354
+          ],
+          [
+            "wood",
+            448,
+            188,
+            532,
+            418
+          ],
+          [
+            "wood",
+            556,
+            188,
+            642,
+            418
+          ],
+          [
+            "wood",
+            662,
+            188,
+            748,
+            418
+          ],
+          [
+            "pair",
+            814,
+            188,
+            924,
+            354
+          ],
+          [
+            "pair",
+            274,
+            484,
+            386,
+            652
+          ],
+          [
+            "wood",
+            518,
+            484,
+            678,
+            702
+          ],
+          [
+            "pair",
+            814,
+            484,
+            924,
+            652
+          ],
+          [
+            "pair",
+            290,
+            738,
+            374,
+            792
+          ],
+          [
+            "pair",
+            830,
+            738,
+            914,
+            792
+          ]
+        ],
+        "decks": [
+          [
+            394,
+            804,
+            119,
+            1.73,
+            "plain"
+          ],
+          [
+            397,
+            798,
+            418,
+            1.71,
+            "access"
+          ],
+          [
+            392,
+            808,
+            706,
+            1.65,
+            "low"
+          ]
+        ],
+        "note": "The three wood doors share a landing. The upper balcony has two doors. The return of the right stair is visible from the side.",
+        "entry": [
+          600,
+          186,
+          7
+        ],
+        "door": "#603622",
+        "flight": [
+          20,
+          94,
+          [
+            [
+              798,
+              418,
+              85
+            ],
+            [
+              896,
+              562,
+              85
+            ],
+            [
+              927,
+              745,
+              203
+            ],
+            [
+              927,
+              848,
+              358
+            ]
+          ]
+        ],
+        "open": true,
+        "base": "#693b2e",
+        "handrail": "#30221b",
+        "postHeight": 85,
+        "plainLintel": true,
+        "access": "right"
+      },
+      "library": {
+        "form": "Two stacked decks with a moulded edge",
+        "note": "The lower deck carries bicycles. The stair turns on the right.",
+        "slabs": [
+          {
+            "span": 4.1,
+            "projection": 1.73,
+            "floor": 7.41,
+            "deck": [
+              394,
+              804,
+              119,
+              1.73,
+              "plain"
+            ],
+            "residual": 1.4
+          },
+          {
+            "span": 4.01,
+            "projection": 1.71,
+            "floor": 4.42,
+            "deck": [
+              397,
+              798,
+              418,
+              1.71,
+              "plain"
+            ],
+            "residual": 0.6
+          }
+        ],
+        "name": "7460–7468 avenue Henri-Julien",
+        "working": [
+          "1739478063257668",
+          "864772159107371"
+        ]
+      },
+      "geometry": "58df4e0b861542d355b454b1b621dab657db709d3c36bdd54dbc425850e0b540"
+    },
+    "hj7355": {
+      "auto": {
+        "wall": [
+          200,
+          84,
+          900,
+          860
+        ],
+        "openings": [
+          [
+            "pair",
+            700,
+            192,
+            876,
+            372
+          ],
+          [
+            "pair",
+            388,
+            260,
+            580,
+            368
+          ],
+          [
+            "pair",
+            264,
+            456,
+            444,
+            584
+          ],
+          [
+            "pair",
+            700,
+            456,
+            876,
+            564
+          ]
+        ],
+        "decks": [],
+        "brick": "#58564f",
+        "stone": "#bbb5aa",
+        "trim": "#dedbd2",
+        "iron": "#353636",
+        "posts": false,
+        "lintel": false,
+        "survey": {
+          "heads": [
+            192,
+            260,
+            456
+          ],
+          "depthPrior": 1.2,
+          "scores": [
+            1.017,
+            0.73,
+            0.804,
+            0.84
+          ],
+          "status": "proposal"
+        }
+      },
+      "parts": {},
+      "reason": null,
+      "review": {
+        "wall": [
+          200,
+          100,
+          952,
+          884
+        ],
+        "brick": "#a39881",
+        "trim": "#514a40",
+        "stone": "#a39381",
+        "iron": "#473a31",
+        "fascia": "#8b847a",
+        "openings": [
+          [
+            "wide",
+            268,
+            192,
+            446,
+            314
+          ],
+          [
+            "glazed",
+            588,
+            192,
+            666,
+            399
+          ],
+          [
+            "wide",
+            704,
+            192,
+            878,
+            326
+          ],
+          [
+            "wide",
+            268,
+            456,
+            446,
+            592
+          ],
+          [
+            "small",
+            474,
+            456,
+            558,
+            662
+          ],
+          [
+            "small",
+            578,
+            456,
+            662,
+            662
+          ],
+          [
+            "wide",
+            704,
+            456,
+            878,
+            592
+          ],
+          [
+            "garage",
+            232,
+            704,
+            556,
+            882
+          ]
+        ],
+        "decks": [
+          [
+            382,
+            754,
+            399,
+            1.41,
+            "plain"
+          ],
+          [
+            224,
+            938,
+            666,
+            1.64,
+            "low"
+          ]
+        ],
+        "note": "Two matching white doors have narrow panes. A bicycle blocks the lower half of the left one. The garage sits under the landing.",
+        "entry": [
+          649,
+          160,
+          10
+        ],
+        "door": "#ede6e0",
+        "cap": "#d9d5ca",
+        "open": true,
+        "posts": false,
+        "handrail": "#473a31",
+        "postHeight": 96,
+        "lintel": false,
+        "going": 28,
+        "details": [
+          [
+            236,
+            775,
+            12,
+            164,
+            146,
+            12,
+            "#6f6358"
+          ],
+          [
+            568,
+            775,
+            12,
+            164,
+            146,
+            12,
+            "#6f6358"
+          ],
+          [
+            919,
+            775,
+            12,
+            164,
+            146,
+            12,
+            "#6f6358"
+          ]
+        ]
+      },
+      "library": {
+        "form": "Single deck recessed between side walls",
+        "note": "A short slab projects over two entrances. The lower platforms flank the stairs.",
+        "slabs": [
+          {
+            "span": 3.72,
+            "projection": 1.41,
+            "floor": 4.61,
+            "deck": [
+              382,
+              754,
+              399,
+              1.41,
+              "plain"
+            ],
+            "residual": 0.4
+          }
+        ],
+        "name": "7355–7357 avenue Henri-Julien",
+        "working": [
+          "1069241115204804",
+          "28262378443361173"
+        ]
+      },
+      "geometry": "71eeac02503b3dc27930db3ca4b3946d6597edcadd85bab60c28d7a4fc3d6eb2"
+    },
+    "sd7436": {
+      "auto": {
+        "wall": [
+          200,
+          -248,
+          968,
+          860
+        ],
+        "openings": [
+          [
+            "pair",
+            264,
+            -88,
+            428,
+            92
+          ],
+          [
+            "sash",
+            616,
+            -88,
+            700,
+            8
+          ],
+          [
+            "sash",
+            752,
+            -88,
+            836,
+            104
+          ],
+          [
+            "sash",
+            264,
+            200,
+            356,
+            376
+          ],
+          [
+            "sash",
+            752,
+            204,
+            836,
+            380
+          ],
+          [
+            "sash",
+            260,
+            500,
+            364,
+            672
+          ],
+          [
+            "side",
+            484,
+            504,
+            620,
+            716
+          ]
+        ],
+        "decks": [],
+        "brick": "#564642",
+        "stone": "#bbb5aa",
+        "trim": "#dedbd2",
+        "iron": "#353636",
+        "posts": false,
+        "lintel": false,
+        "survey": {
+          "heads": [
+            -88,
+            202,
+            502
+          ],
+          "depthPrior": 1.2,
+          "scores": [
+            0.918,
+            0.799,
+            1.079,
+            0.875,
+            0.938,
+            0.785,
+            0.741
+          ],
+          "status": "proposal"
+        }
+      },
+      "parts": {},
+      "reason": null,
+      "review": {
+        "wall": [
+          192,
+          -236,
+          914,
+          850
+        ],
+        "brick": "#794837",
+        "trim": "#302628",
+        "stone": "#b9a396",
+        "iron": "#231e1c",
+        "fascia": "#554643",
+        "openings": [
+          [
+            "pair",
+            266,
+            -84,
+            362,
+            92
+          ],
+          [
+            "glazed",
+            410,
+            -84,
+            490,
+            147
+          ],
+          [
+            "glazed",
+            618,
+            -84,
+            698,
+            147
+          ],
+          [
+            "pair",
+            746,
+            -84,
+            844,
+            92
+          ],
+          [
+            "pair",
+            266,
+            208,
+            362,
+            380
+          ],
+          [
+            "dark",
+            412,
+            208,
+            490,
+            440
+          ],
+          [
+            "dark",
+            514,
+            208,
+            596,
+            440
+          ],
+          [
+            "dark",
+            618,
+            208,
+            698,
+            440
+          ],
+          [
+            "pair",
+            746,
+            208,
+            844,
+            380
+          ],
+          [
+            "pair",
+            266,
+            500,
+            362,
+            672
+          ],
+          [
+            "dark",
+            488,
+            500,
+            622,
+            724
+          ],
+          [
+            "pair",
+            746,
+            500,
+            844,
+            672
+          ]
+        ],
+        "decks": [
+          [
+            371,
+            732,
+            147,
+            1.5,
+            "plain"
+          ],
+          [
+            371,
+            735,
+            440,
+            1.54,
+            "access"
+          ],
+          [
+            368,
+            742,
+            728,
+            1.5,
+            "low"
+          ]
+        ],
+        "note": "Two flights meet at the property line. Only the left flight serves this landing. The lintel above the three doors curves at both ends.",
+        "entry": [
+          555,
+          142,
+          6
+        ],
+        "diamonds": [
+          454,
+          502,
+          554,
+          608,
+          657
+        ],
+        "flight": [
+          20,
+          91,
+          [
+            [
+              735,
+              440,
+              80
+            ],
+            [
+              819,
+              584,
+              84
+            ],
+            [
+              852,
+              720,
+              198
+            ],
+            [
+              852,
+              850,
+              359
+            ]
+          ]
+        ],
+        "open": true,
+        "base": "#554643",
+        "handrail": "#231e1c",
+        "postHeight": 85,
+        "plainLintel": true,
+        "access": "right"
+      },
+      "library": {
+        "form": "Dark rectangular decks on slender supports",
+        "note": "The left corner posts continue to grade. A bare tree obscures the right stair.",
+        "slabs": [
+          {
+            "span": 3.61,
+            "projection": 1.5,
+            "floor": 7.13,
+            "deck": [
+              371,
+              732,
+              147,
+              1.5,
+              "plain"
+            ],
+            "residual": 0.7
+          },
+          {
+            "span": 3.64,
+            "projection": 1.54,
+            "floor": 4.2,
+            "deck": [
+              371,
+              735,
+              440,
+              1.54,
+              "plain"
+            ],
+            "residual": 2.0
+          }
+        ],
+        "name": "7436–7440 rue Saint-Denis",
+        "working": [
+          "3878200862424021",
+          "1644853232913178"
+        ]
+      },
+      "geometry": "500cec4901df1f68a51f2c5172666037cea07d0c3cf948735bdb709c70043804"
+    },
+    "sd7497": {
+      "auto": {
+        "wall": [
+          144,
+          -360,
+          1016,
+          860
+        ],
+        "openings": [
+          [
+            "triple",
+            160,
+            -164,
+            408,
+            44
+          ],
+          [
+            "pair",
+            784,
+            -144,
+            952,
+            -40
+          ],
+          [
+            "sash",
+            548,
+            -120,
+            640,
+            100
+          ],
+          [
+            "pair",
+            248,
+            172,
+            412,
+            288
+          ],
+          [
+            "pair",
+            788,
+            172,
+            952,
+            292
+          ],
+          [
+            "sash",
+            548,
+            320,
+            644,
+            424
+          ],
+          [
+            "triple",
+            632,
+            508,
+            848,
+            752
+          ],
+          [
+            "panel",
+            900,
+            508,
+            1000,
+            772
+          ]
+        ],
+        "decks": [],
+        "brick": "#6c5f58",
+        "stone": "#bbb5aa",
+        "trim": "#dedbd2",
+        "iron": "#353636",
+        "posts": false,
+        "lintel": false,
+        "survey": {
+          "heads": [
+            -154,
+            -120,
+            172,
+            320,
+            508
+          ],
+          "depthPrior": 1.2,
+          "scores": [
+            1.137,
+            1.235,
+            0.818,
+            1.051,
+            1.163,
+            0.978,
+            1.164,
+            1.283
+          ],
+          "status": "proposal"
+        }
+      },
+      "parts": {},
+      "reason": null,
+      "review": {
+        "wall": [
+          156,
+          -344,
+          1034,
+          834
+        ],
+        "brick": "#95543e",
+        "trim": "#514438",
+        "stone": "#c1ac91",
+        "iron": "#28231e",
+        "fascia": "#d2d0c5",
+        "openings": [
+          [
+            "wide",
+            234,
+            -162,
+            412,
+            30
+          ],
+          [
+            "stair",
+            565,
+            -162,
+            630,
+            411
+          ],
+          [
+            "wide",
+            780,
+            -162,
+            956,
+            30
+          ],
+          [
+            "wide",
+            234,
+            176,
+            412,
+            362
+          ],
+          [
+            "wide",
+            780,
+            176,
+            956,
+            362
+          ],
+          [
+            "picture",
+            238,
+            512,
+            526,
+            780
+          ],
+          [
+            "glazed",
+            532,
+            512,
+            622,
+            780
+          ],
+          [
+            "picture",
+            644,
+            512,
+            850,
+            740
+          ],
+          [
+            "glazed",
+            900,
+            512,
+            998,
+            772
+          ]
+        ],
+        "decks": [
+          [
+            148,
+            1034,
+            488,
+            1.05,
+            "canopy"
+          ],
+          [
+            218,
+            640,
+            782,
+            0.7,
+            "low"
+          ]
+        ],
+        "note": "The central strip is glass block. The shop and the upper flats have separate entrances. There is no open balcony.",
+        "entry": [
+          432,
+          390,
+          3
+        ],
+        "railFree": true,
+        "door": "#c4c0ac",
+        "unrailedSteps": true,
+        "plainLintel": true,
+        "pillars": 16,
+        "pillarColor": "#c6b8a1",
+        "details": [
+          [
+            614,
+            654,
+            18,
+            262,
+            13,
+            20,
+            "#d0c2ac"
+          ],
+          [
+            880,
+            654,
+            18,
+            262,
+            13,
+            20,
+            "#d0c2ac"
+          ]
+        ]
+      },
+      "library": {
+        "form": "Continuous glass block strip",
+        "note": "Translucent blocks sit between two banks of windows above a shop. An interior stair cannot be confirmed.",
+        "slabs": [],
+        "name": "7497–7499 rue Saint-Denis",
+        "working": [
+          "497242593271185",
+          "1066688387994618"
+        ],
+        "bay": {
+          "span": 0.65,
+          "height": 5.73,
+          "opening": [
+            565,
+            -162,
+            630,
+            411
+          ],
+          "disagreement": 1.8,
+          "columns": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "levels": [
+            0.0,
+            0.038461538461538464,
+            0.07692307692307693,
+            0.11538461538461539,
+            0.15384615384615385,
+            0.19230769230769232,
+            0.23076923076923078,
+            0.2692307692307693,
+            0.3076923076923077,
+            0.34615384615384615,
+            0.38461538461538464,
+            0.42307692307692313,
+            0.46153846153846156,
+            0.5,
+            0.5384615384615385,
+            0.576923076923077,
+            0.6153846153846154,
+            0.6538461538461539,
+            0.6923076923076923,
+            0.7307692307692308,
+            0.7692307692307693,
+            0.8076923076923077,
+            0.8461538461538463,
+            0.8846153846153847,
+            0.9230769230769231,
+            0.9615384615384616,
+            1.0
+          ],
+          "material": "glass-block"
+        }
+      },
+      "geometry": "e3a023270b9b4bcbec411228ccd0347da9a284f7b774d0b101ca5e7951fe3d1c"
+    },
+    "sd7330": {
+      "auto": {
+        "wall": [
+          200,
+          -316,
+          1216,
+          860
+        ],
+        "openings": [
+          [
+            "pair",
+            256,
+            -228,
+            396,
+            -116
+          ],
+          [
+            "pair",
+            492,
+            -228,
+            656,
+            -116
+          ],
+          [
+            "pair",
+            688,
+            -228,
+            852,
+            -116
+          ]
+        ],
+        "decks": [],
+        "brick": "#4b403f",
+        "stone": "#bbb5aa",
+        "trim": "#dedbd2",
+        "iron": "#353636",
+        "posts": false,
+        "lintel": false,
+        "survey": {
+          "heads": [
+            -228
+          ],
+          "depthPrior": 1.2,
+          "scores": [
+            0.717,
+            0.741,
+            0.68
+          ],
+          "status": "proposal"
+        }
+      },
+      "parts": {},
+      "reason": null,
+      "review": {
+        "wall": [
+          154,
+          -302,
+          1192,
+          834
+        ],
+        "brick": "#704538",
+        "trim": "#493a32",
+        "stone": "#b39480",
+        "iron": "#251f1d",
+        "fascia": "#79493b",
+        "openings": [
+          [
+            "sash",
+            258,
+            -128,
+            370,
+            38
+          ],
+          [
+            "glazed",
+            516,
+            -128,
+            638,
+            124
+          ],
+          [
+            "glazed",
+            710,
+            -128,
+            828,
+            124
+          ],
+          [
+            "sash",
+            970,
+            -128,
+            1082,
+            38
+          ],
+          [
+            "sash",
+            258,
+            172,
+            370,
+            338
+          ],
+          [
+            "wood",
+            470,
+            172,
+            570,
+            429
+          ],
+          [
+            "wood",
+            578,
+            172,
+            674,
+            429
+          ],
+          [
+            "wood",
+            680,
+            172,
+            778,
+            429
+          ],
+          [
+            "wood",
+            786,
+            172,
+            872,
+            429
+          ],
+          [
+            "sash",
+            970,
+            172,
+            1082,
+            338
+          ],
+          [
+            "sash",
+            258,
+            476,
+            370,
+            658
+          ],
+          [
+            "sash",
+            472,
+            476,
+            542,
+            658
+          ],
+          [
+            "double",
+            634,
+            476,
+            784,
+            724
+          ],
+          [
+            "sash",
+            970,
+            476,
+            1082,
+            658
+          ]
+        ],
+        "decks": [
+          [
+            400,
+            922,
+            124,
+            2.59,
+            "plain"
+          ],
+          [
+            402,
+            923,
+            429,
+            2.62,
+            "access"
+          ],
+          [
+            370,
+            956,
+            728,
+            1.65,
+            "low"
+          ]
+        ],
+        "note": "Four full-height openings line the middle landing. The entrance below is offset to the right. Branches cover the end of the stair.",
+        "entry": [
+          649,
+          183,
+          5
+        ],
+        "door": "#663d28",
+        "flight": [
+          20,
+          95,
+          [
+            [
+              923,
+              429,
+              84
+            ],
+            [
+              1078,
+              560,
+              121
+            ],
+            [
+              1094,
+              709,
+              260
+            ],
+            [
+              1094,
+              834,
+              413
+            ]
+          ]
+        ],
+        "open": true,
+        "base": "#79493b",
+        "handrail": "#251f1d",
+        "postHeight": 85,
+        "plainLintel": true,
+        "access": "right"
+      },
+      "library": {
+        "form": "Wide stacked decks with a deep painted edge",
+        "note": "There is a freestanding support under the upper slab. The stair rises along the right edge.",
+        "slabs": [
+          {
+            "span": 5.22,
+            "projection": 2.59,
+            "floor": 7.36,
+            "deck": [
+              400,
+              922,
+              124,
+              2.59,
+              "plain"
+            ],
+            "residual": 2.6
+          },
+          {
+            "span": 5.2,
+            "projection": 2.62,
+            "floor": 4.31,
+            "deck": [
+              402,
+              923,
+              429,
+              2.62,
+              "plain"
+            ],
+            "residual": 5.4
+          }
+        ],
+        "name": "7330–7338 rue Saint-Denis",
+        "working": [
+          "1102512061452710",
+          "1060904282143072"
+        ]
+      },
+      "geometry": "c619489897c439dfb91d0b7dbe5d4c975208da62ce1f21dc95a7488ab0c69c4e"
+    },
+    "be7331": {
+      "auto": {
+        "wall": [
+          200,
+          -352,
+          984,
+          860
+        ],
+        "openings": [
+          [
+            "pair",
+            840,
+            -264,
+            968,
+            -96
+          ],
+          [
+            "sash",
+            720,
+            -132,
+            804,
+            48
+          ]
+        ],
+        "decks": [],
+        "brick": "#787887",
+        "stone": "#bbb5aa",
+        "trim": "#dedbd2",
+        "iron": "#353636",
+        "posts": false,
+        "lintel": false,
+        "survey": {
+          "heads": [
+            -264,
+            -132
+          ],
+          "depthPrior": 1.2,
+          "scores": [
+            0.962,
+            1.299
+          ],
+          "status": "proposal"
+        }
+      },
+      "parts": {},
+      "reason": null,
+      "review": null,
+      "library": {
+        "form": "Obscured façade",
+        "note": "A truck covers the lower floors in both photographs. The upper guard is visible through foliage. No depth assigned.",
+        "slabs": [],
+        "name": "7331–7333 rue Berri",
+        "working": [
+          "1209071480177194",
+          "439889952458673"
+        ]
+      },
+      "geometry": "c6e623b8ef172268c68da8fdacc8236fa39ede7b897dd5516abb6da1f2935ca1"
+    },
+    "vi1855": {
+      "auto": {
+        "wall": [
+          164,
+          -336,
+          1324,
+          860
+        ],
+        "openings": [
+          [
+            "pair",
+            192,
+            -320,
+            368,
+            -164
+          ],
+          [
+            "pair",
+            512,
+            -52,
+            688,
+            84
+          ],
+          [
+            "pair",
+            972,
+            -48,
+            1144,
+            72
+          ],
+          [
+            "pair",
+            188,
+            44,
+            368,
+            160
+          ],
+          [
+            "pair",
+            512,
+            240,
+            688,
+            356
+          ],
+          [
+            "pair",
+            1000,
+            240,
+            1144,
+            356
+          ],
+          [
+            "pair",
+            188,
+            360,
+            372,
+            480
+          ],
+          [
+            "pair",
+            528,
+            532,
+            688,
+            640
+          ],
+          [
+            "pair",
+            980,
+            532,
+            1144,
+            644
+          ],
+          [
+            "panel",
+            180,
+            620,
+            276,
+            844
+          ],
+          [
+            "sash",
+            292,
+            628,
+            372,
+            776
+          ]
+        ],
+        "decks": [],
+        "brick": "#6b6f6e",
+        "stone": "#bbb5aa",
+        "trim": "#dedbd2",
+        "iron": "#353636",
+        "posts": false,
+        "lintel": false,
+        "survey": {
+          "heads": [
+            -320,
+            -50,
+            44,
+            240,
+            360,
+            532,
+            624
+          ],
+          "depthPrior": 1.2,
+          "scores": [
+            1.086,
+            1.137,
+            1.049,
+            1.019,
+            1.216,
+            1.336,
+            1.188,
+            1.211,
+            1.018,
+            0.743,
+            0.95
+          ],
+          "status": "proposal"
+        }
+      },
+      "parts": {},
+      "reason": null,
+      "review": {
+        "wall": [
+          44,
+          -400,
+          1336,
+          848
+        ],
+        "brick": "#a79983",
+        "trim": "#69695f",
+        "stone": "#b0a08e",
+        "iron": "#33312f",
+        "fascia": "#cac5b5",
+        "openings": [
+          [
+            "pair",
+            520,
+            -342,
+            688,
+            -226
+          ],
+          [
+            "pair",
+            976,
+            -342,
+            1140,
+            -226
+          ],
+          [
+            "pair",
+            520,
+            -44,
+            688,
+            72
+          ],
+          [
+            "pair",
+            976,
+            -44,
+            1140,
+            72
+          ],
+          [
+            "pair",
+            520,
+            244,
+            688,
+            360
+          ],
+          [
+            "pair",
+            976,
+            244,
+            1140,
+            360
+          ],
+          [
+            "pair",
+            520,
+            538,
+            688,
+            654
+          ],
+          [
+            "pair",
+            976,
+            538,
+            1140,
+            654
+          ],
+          [
+            "stair",
+            186,
+            -317,
+            370,
+            476
+          ],
+          [
+            "solid",
+            60,
+            604,
+            138,
+            820
+          ],
+          [
+            "double",
+            210,
+            604,
+            370,
+            832
+          ]
+        ],
+        "decks": [
+          [
+            42,
+            474,
+            488,
+            1.15,
+            "awning"
+          ]
+        ],
+        "note": "The upper roof is cropped. Most of the tall stairwell panes span the full width. A separate narrow door is visible beside the covered entry.",
+        "awning": "#e5e7e6",
+        "awningDrop": 51,
+        "stripe": "#edefeb",
+        "pillarEnd": 845,
+        "pillars": 3,
+        "pillarColor": "#aaaaa4",
+        "lintel": false
+      },
+      "library": {
+        "form": "Full-height stairwell glazing",
+        "note": "Five glazed sections above a white awning. Only the fourth section from the top has a centre mullion. The mapped face covers part of the building.",
+        "slabs": [],
+        "name": "1855–1857 rue Villeray",
+        "working": [
+          "929424945408644",
+          "1072517460584399"
+        ],
+        "bay": {
+          "span": 1.84,
+          "height": 7.93,
+          "opening": [
+            186,
+            -317,
+            370,
+            476
+          ],
+          "disagreement": 4.0,
+          "columns": [
+            1,
+            1,
+            1,
+            2,
+            1
+          ],
+          "levels": [
+            0,
+            0.19783617431296988,
+            0.3996016219800569,
+            0.5963229334554667,
+            0.7489080532537014,
+            1
+          ],
+          "material": "framed"
+        }
+      },
+      "geometry": "03570525037d9d118666f7055fd3a5c2b59dfee5f08103b527071620151f3fc1"
+    },
+    "sh8013": {
+      "auto": {
+        "wall": [
+          200,
+          -304,
+          896,
+          860
+        ],
+        "openings": [
+          [
+            "sash",
+            364,
+            -164,
+            492,
+            52
+          ],
+          [
+            "sash",
+            592,
+            -160,
+            688,
+            48
+          ],
+          [
+            "sash",
+            756,
+            -160,
+            880,
+            56
+          ],
+          [
+            "sash",
+            356,
+            184,
+            488,
+            392
+          ],
+          [
+            "sash",
+            752,
+            188,
+            876,
+            392
+          ],
+          [
+            "sash",
+            612,
+            244,
+            688,
+            372
+          ],
+          [
+            "triple",
+            248,
+            540,
+            500,
+            764
+          ],
+          [
+            "pair",
+            640,
+            544,
+            820,
+            736
+          ]
+        ],
+        "decks": [],
+        "brick": "#757168",
+        "stone": "#bbb5aa",
+        "trim": "#dedbd2",
+        "iron": "#353636",
+        "posts": false,
+        "lintel": false,
+        "survey": {
+          "heads": [
+            -160,
+            186,
+            244,
+            542
+          ],
+          "depthPrior": 1.2,
+          "scores": [
+            1.064,
+            1.076,
+            0.892,
+            1.078,
+            0.764,
+            0.966,
+            1.16,
+            1.188
+          ],
+          "status": "proposal"
+        }
+      },
+      "parts": {},
+      "reason": null,
+      "review": {
+        "wall": [
+          216,
+          -290,
+          1008,
+          836
+        ],
+        "brick": "#93826e",
+        "trim": "#746657",
+        "stone": "#b8a58f",
+        "iron": "#aca8a2",
+        "fascia": "#73726d",
+        "openings": [
+          [
+            "pair",
+            362,
+            -154,
+            488,
+            48
+          ],
+          [
+            "glazed",
+            590,
+            -154,
+            688,
+            114
+          ],
+          [
+            "pair",
+            754,
+            -154,
+            878,
+            48
+          ],
+          [
+            "pair",
+            362,
+            176,
+            488,
+            380
+          ],
+          [
+            "glazed",
+            590,
+            176,
+            688,
+            453
+          ],
+          [
+            "pair",
+            754,
+            176,
+            878,
+            380
+          ],
+          [
+            "picture",
+            250,
+            544,
+            434,
+            766
+          ],
+          [
+            "glazed",
+            440,
+            544,
+            628,
+            790
+          ],
+          [
+            "picture",
+            634,
+            544,
+            820,
+            766
+          ],
+          [
+            "dark",
+            882,
+            514,
+            968,
+            790
+          ]
+        ],
+        "decks": [
+          [
+            512,
+            737,
+            114,
+            1.32,
+            "plain"
+          ],
+          [
+            507,
+            732,
+            453,
+            1.34,
+            "plain"
+          ],
+          [
+            440,
+            628,
+            792,
+            0.65,
+            "low"
+          ]
+        ],
+        "note": "The balconies are centred on the upper doors. Each sits between a pair of windows. A second narrow entrance is at the right edge.",
+        "entry": [
+          534,
+          170,
+          2
+        ],
+        "railFree": true,
+        "ashlar": true,
+        "posts": false,
+        "lintel": false,
+        "unrailedSteps": true
+      },
+      "library": {
+        "form": "Narrow cantilevered balconies",
+        "note": "Two small metal decks sit above a glass block storefront. Their pale soffits and side returns are visible.",
+        "slabs": [
+          {
+            "span": 2.25,
+            "projection": 1.32,
+            "floor": 7.46,
+            "deck": [
+              512,
+              737,
+              114,
+              1.32,
+              "plain"
+            ],
+            "residual": 1.7
+          },
+          {
+            "span": 2.25,
+            "projection": 1.34,
+            "floor": 4.07,
+            "deck": [
+              507,
+              732,
+              453,
+              1.34,
+              "plain"
+            ],
+            "residual": 0.7
+          }
+        ],
+        "name": "8013–8017 rue Saint-Hubert",
+        "working": [
+          "2136329223429201",
+          "891790316238060"
+        ]
+      },
+      "geometry": "b0f05eb59814eb79512544cfcba73fd30ebee3e3a897aec9b68080b534e60e8f"
+    }
+  },
+  "signature": "ef6c59ad2db20f23ae2112ab93562b33fdd0c007fed5b802dab0d8e6dfb26e99"
+}

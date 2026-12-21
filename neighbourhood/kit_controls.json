@@ -1,0 +1,1311 @@
+{
+ "hj7400": {
+  "wall": [
+   78,
+   90,
+   506,
+   628
+  ],
+  "brick": "#684337",
+  "trim": "#34272a",
+  "iron": "#201b1b",
+  "stone": "#98887c",
+  "fascia": "#884633",
+  "cap": "#514746",
+  "openings": [
+   [
+    "sash",
+    143,
+    161,
+    193,
+    248
+   ],
+   [
+    "glazed",
+    220,
+    161,
+    264,
+    257
+   ],
+   [
+    "glazed",
+    326,
+    161,
+    370,
+    257
+   ],
+   [
+    "sash",
+    396,
+    161,
+    445,
+    248
+   ],
+   [
+    "sash",
+    143,
+    305,
+    193,
+    390
+   ],
+   [
+    "glazed",
+    219,
+    306,
+    262,
+    426
+   ],
+   [
+    "glazed",
+    271,
+    306,
+    316,
+    426
+   ],
+   [
+    "glazed",
+    325,
+    306,
+    370,
+    426
+   ],
+   [
+    "sash",
+    396,
+    305,
+    445,
+    390
+   ],
+   [
+    "sash",
+    143,
+    448,
+    193,
+    537
+   ],
+   [
+    "double",
+    259,
+    448,
+    328,
+    569
+   ],
+   [
+    "sash",
+    396,
+    448,
+    445,
+    537
+   ]
+  ],
+  "decks": [
+   [
+    198,
+    390,
+    257,
+    1.4,
+    "plain"
+   ],
+   [
+    198,
+    390,
+    426,
+    1.4,
+    "plain"
+   ],
+   [
+    198,
+    390,
+    570,
+    1.35,
+    "low"
+   ]
+  ],
+  "entry": [
+   584,
+   180,
+   6
+  ],
+  "diamonds": [
+   588
+  ],
+  "flight": [
+   20,
+   94,
+   [
+    [
+     780,
+     452,
+     74
+    ],
+    [
+     860,
+     520,
+     75
+    ],
+    [
+     908,
+     690,
+     155
+    ],
+    [
+     908,
+     856,
+     344
+    ]
+   ]
+  ],
+  "note": "Two doors at the top, three on the middle landing and a double entrance below. The pole hides the left edge of the landing in the side view.",
+  "open": true,
+  "base": "#884633",
+  "handrail": "#201b1b",
+  "postHeight": 85,
+  "plainLintel": true
+ },
+ "hj7460": {
+  "wall": [
+   83,
+   71,
+   520,
+   624
+  ],
+  "brick": "#784738",
+  "trim": "#f1e8d8",
+  "stone": "#c3ad99",
+  "iron": "#30221b",
+  "fascia": "#693b2e",
+  "openings": [
+   [
+    "pair",
+    137,
+    148,
+    194,
+    230
+   ],
+   [
+    "glazed",
+    224,
+    148,
+    267,
+    253
+   ],
+   [
+    "glazed",
+    331,
+    148,
+    374,
+    253
+   ],
+   [
+    "pair",
+    407,
+    148,
+    462,
+    230
+   ],
+   [
+    "pair",
+    137,
+    294,
+    193,
+    377
+   ],
+   [
+    "wood",
+    224,
+    294,
+    266,
+    412
+   ],
+   [
+    "wood",
+    278,
+    294,
+    321,
+    412
+   ],
+   [
+    "wood",
+    331,
+    294,
+    374,
+    412
+   ],
+   [
+    "pair",
+    407,
+    294,
+    462,
+    377
+   ],
+   [
+    "pair",
+    137,
+    442,
+    193,
+    526
+   ],
+   [
+    "wood",
+    259,
+    442,
+    339,
+    551
+   ],
+   [
+    "pair",
+    407,
+    442,
+    462,
+    526
+   ],
+   [
+    "pair",
+    145,
+    569,
+    187,
+    596
+   ],
+   [
+    "pair",
+    415,
+    569,
+    457,
+    596
+   ]
+  ],
+  "decks": [
+   [
+    196,
+    404,
+    253,
+    1.85,
+    "plain"
+   ],
+   [
+    196,
+    404,
+    412,
+    1.85,
+    "plain"
+   ],
+   [
+    196,
+    404,
+    553,
+    1.65,
+    "low"
+   ]
+  ],
+  "note": "The three wood doors share a landing. The upper balcony has two doors. The return of the right stair is visible from the side.",
+  "entry": [
+   600,
+   186,
+   7
+  ],
+  "door": "#603622",
+  "flight": [
+   20,
+   94,
+   [
+    [
+     808,
+     424,
+     85
+    ],
+    [
+     896,
+     562,
+     85
+    ],
+    [
+     927,
+     745,
+     203
+    ],
+    [
+     927,
+     848,
+     358
+    ]
+   ]
+  ],
+  "open": true,
+  "base": "#693b2e",
+  "handrail": "#30221b",
+  "postHeight": 85,
+  "plainLintel": true
+ },
+ "hj7410": {
+  "wall": [
+   70,
+   90,
+   395,
+   625
+  ],
+  "brick": "#67453a",
+  "trim": "#e1ded4",
+  "stone": "#ada290",
+  "iron": "#27201f",
+  "fascia": "#eae3d9",
+  "openings": [
+   [
+    "pair",
+    137,
+    160,
+    187,
+    245
+   ],
+   [
+    "glazed",
+    202,
+    160,
+    245,
+    266
+   ],
+   [
+    "pair",
+    297,
+    160,
+    347,
+    245
+   ],
+   [
+    "glazed",
+    116,
+    305,
+    157,
+    424
+   ],
+   [
+    "pair",
+    167,
+    305,
+    210,
+    394
+   ],
+   [
+    "glazed",
+    220,
+    305,
+    261,
+    424
+   ],
+   [
+    "pair",
+    297,
+    305,
+    347,
+    390
+   ],
+   [
+    "pair",
+    137,
+    450,
+    187,
+    536
+   ],
+   [
+    "light",
+    202,
+    450,
+    245,
+    566
+   ],
+   [
+    "pair",
+    297,
+    450,
+    347,
+    536
+   ]
+  ],
+  "decks": [
+   [
+    94,
+    275,
+    266,
+    1.5,
+    "plain"
+   ],
+   [
+    94,
+    275,
+    424,
+    1.5,
+    "plain"
+   ],
+   [
+    94,
+    275,
+    568,
+    1.35,
+    "low"
+   ]
+  ],
+  "note": "A narrow window separates the two landing doors. The car hides the foot of the outer stair.",
+  "entry": [
+   403,
+   116,
+   6
+  ],
+  "diamonds": [
+   502
+  ],
+  "flight": [
+   19,
+   91,
+   [
+    [
+     550,
+     448,
+     80
+    ],
+    [
+     637,
+     550,
+     85
+    ],
+    [
+     684,
+     770,
+     209
+    ],
+    [
+     684,
+     850,
+     310
+    ]
+   ]
+  ],
+  "open": true,
+  "base": "#eae3d9",
+  "handrail": "#27201f",
+  "postHeight": 85,
+  "plainLintel": true
+ },
+ "hj7355": {
+  "wall": [
+   100,
+   250,
+   476,
+   642
+  ],
+  "brick": "#a39881",
+  "trim": "#514a40",
+  "stone": "#a39381",
+  "iron": "#473a31",
+  "fascia": "#8b847a",
+  "openings": [
+   [
+    "wide",
+    134,
+    296,
+    223,
+    357
+   ],
+   [
+    "glazed",
+    294,
+    296,
+    333,
+    398
+   ],
+   [
+    "wide",
+    352,
+    296,
+    439,
+    363
+   ],
+   [
+    "wide",
+    134,
+    428,
+    223,
+    496
+   ],
+   [
+    "small",
+    237,
+    428,
+    279,
+    531
+   ],
+   [
+    "small",
+    289,
+    428,
+    331,
+    531
+   ],
+   [
+    "wide",
+    352,
+    428,
+    439,
+    496
+   ],
+   [
+    "garage",
+    116,
+    552,
+    278,
+    641
+   ]
+  ],
+  "decks": [
+   [
+    193,
+    383,
+    398,
+    1.35,
+    "plain"
+   ],
+   [
+    112,
+    469,
+    533,
+    1.64,
+    "low"
+   ]
+  ],
+  "note": "Two matching white doors have narrow panes. A bicycle blocks the lower half of the left one. The garage sits under the landing.",
+  "entry": [
+   649,
+   160,
+   10
+  ],
+  "door": "#ede6e0",
+  "cap": "#d9d5ca",
+  "open": true,
+  "posts": false,
+  "handrail": "#473a31",
+  "postHeight": 96,
+  "lintel": false,
+  "going": 28,
+  "details": [
+   [
+    236,
+    775,
+    12,
+    164,
+    146,
+    12,
+    "#6f6358"
+   ],
+   [
+    568,
+    775,
+    12,
+    164,
+    146,
+    12,
+    "#6f6358"
+   ],
+   [
+    919,
+    775,
+    12,
+    164,
+    146,
+    12,
+    "#6f6358"
+   ]
+  ]
+ },
+ "sd7436": {
+  "wall": [
+   96,
+   82,
+   457,
+   625
+  ],
+  "brick": "#794837",
+  "trim": "#302628",
+  "stone": "#b9a396",
+  "iron": "#231e1c",
+  "fascia": "#554643",
+  "openings": [
+   [
+    "pair",
+    133,
+    158,
+    181,
+    246
+   ],
+   [
+    "glazed",
+    205,
+    158,
+    245,
+    269
+   ],
+   [
+    "glazed",
+    309,
+    158,
+    349,
+    269
+   ],
+   [
+    "pair",
+    373,
+    158,
+    422,
+    246
+   ],
+   [
+    "pair",
+    133,
+    304,
+    181,
+    390
+   ],
+   [
+    "dark",
+    206,
+    304,
+    245,
+    424
+   ],
+   [
+    "dark",
+    257,
+    304,
+    298,
+    424
+   ],
+   [
+    "dark",
+    309,
+    304,
+    349,
+    424
+   ],
+   [
+    "pair",
+    373,
+    304,
+    422,
+    390
+   ],
+   [
+    "pair",
+    133,
+    450,
+    181,
+    536
+   ],
+   [
+    "dark",
+    244,
+    450,
+    311,
+    562
+   ],
+   [
+    "pair",
+    373,
+    450,
+    422,
+    536
+   ]
+  ],
+  "decks": [
+   [
+    184,
+    371,
+    269,
+    1.5,
+    "plain"
+   ],
+   [
+    184,
+    371,
+    424,
+    1.5,
+    "plain"
+   ],
+   [
+    184,
+    371,
+    564,
+    1.5,
+    "low"
+   ]
+  ],
+  "note": "Two flights meet at the property line. Only the left flight serves this landing. The lintel above the three doors curves at both ends.",
+  "entry": [
+   555,
+   142,
+   6
+  ],
+  "diamonds": [
+   454,
+   502,
+   554,
+   608,
+   657
+  ],
+  "flight": [
+   20,
+   91,
+   [
+    [
+     742,
+     448,
+     80
+    ],
+    [
+     819,
+     584,
+     84
+    ],
+    [
+     852,
+     720,
+     198
+    ],
+    [
+     852,
+     850,
+     359
+    ]
+   ]
+  ],
+  "open": true,
+  "base": "#554643",
+  "handrail": "#231e1c",
+  "postHeight": 85,
+  "plainLintel": true
+ },
+ "sd7497": {
+  "wall": [
+   78,
+   28,
+   517,
+   617
+  ],
+  "brick": "#95543e",
+  "trim": "#514438",
+  "stone": "#c1ac91",
+  "iron": "#28231e",
+  "fascia": "#d2d0c5",
+  "openings": [
+   [
+    "wide",
+    117,
+    119,
+    206,
+    215
+   ],
+   [
+    "stair",
+    282,
+    119,
+    315,
+    405
+   ],
+   [
+    "wide",
+    390,
+    119,
+    478,
+    215
+   ],
+   [
+    "wide",
+    117,
+    288,
+    206,
+    381
+   ],
+   [
+    "wide",
+    390,
+    288,
+    478,
+    381
+   ],
+   [
+    "picture",
+    119,
+    456,
+    263,
+    590
+   ],
+   [
+    "glazed",
+    266,
+    456,
+    311,
+    590
+   ],
+   [
+    "picture",
+    322,
+    456,
+    425,
+    570
+   ],
+   [
+    "glazed",
+    450,
+    456,
+    499,
+    586
+   ]
+  ],
+  "decks": [
+   [
+    74,
+    517,
+    444,
+    1.05,
+    "canopy"
+   ],
+   [
+    109,
+    320,
+    591,
+    0.7,
+    "low"
+   ]
+  ],
+  "note": "The central strip is glass block. The shop and the upper flats have separate entrances. There is no open balcony.",
+  "entry": [
+   432,
+   390,
+   3
+  ],
+  "railFree": true,
+  "door": "#c4c0ac",
+  "unrailedSteps": true,
+  "plainLintel": true,
+  "pillars": 16,
+  "pillarColor": "#c6b8a1",
+  "details": [
+   [
+    614,
+    654,
+    18,
+    262,
+    13,
+    20,
+    "#d0c2ac"
+   ],
+   [
+    880,
+    654,
+    18,
+    262,
+    13,
+    20,
+    "#d0c2ac"
+   ]
+  ]
+ },
+ "sd7330": {
+  "wall": [
+   77,
+   49,
+   596,
+   617
+  ],
+  "brick": "#704538",
+  "trim": "#493a32",
+  "stone": "#b39480",
+  "iron": "#251f1d",
+  "fascia": "#79493b",
+  "openings": [
+   [
+    "sash",
+    129,
+    136,
+    185,
+    219
+   ],
+   [
+    "glazed",
+    258,
+    136,
+    319,
+    254
+   ],
+   [
+    "glazed",
+    355,
+    136,
+    414,
+    254
+   ],
+   [
+    "sash",
+    485,
+    136,
+    541,
+    219
+   ],
+   [
+    "sash",
+    129,
+    286,
+    185,
+    369
+   ],
+   [
+    "wood",
+    235,
+    286,
+    285,
+    412
+   ],
+   [
+    "wood",
+    289,
+    286,
+    337,
+    412
+   ],
+   [
+    "wood",
+    340,
+    286,
+    389,
+    412
+   ],
+   [
+    "wood",
+    393,
+    286,
+    436,
+    412
+   ],
+   [
+    "sash",
+    485,
+    286,
+    541,
+    369
+   ],
+   [
+    "sash",
+    129,
+    438,
+    185,
+    529
+   ],
+   [
+    "sash",
+    236,
+    438,
+    271,
+    529
+   ],
+   [
+    "double",
+    317,
+    438,
+    392,
+    562
+   ],
+   [
+    "sash",
+    485,
+    438,
+    541,
+    529
+   ]
+  ],
+  "decks": [
+   [
+    185,
+    478,
+    254,
+    1.65,
+    "plain"
+   ],
+   [
+    185,
+    478,
+    412,
+    1.65,
+    "plain"
+   ],
+   [
+    185,
+    478,
+    564,
+    1.65,
+    "low"
+   ]
+  ],
+  "note": "Four full-height openings line the middle landing. The entrance below is offset to the right. Branches cover the end of the stair.",
+  "entry": [
+   649,
+   183,
+   5
+  ],
+  "door": "#663d28",
+  "flight": [
+   20,
+   95,
+   [
+    [
+     956,
+     424,
+     84
+    ],
+    [
+     1078,
+     560,
+     121
+    ],
+    [
+     1094,
+     709,
+     260
+    ],
+    [
+     1094,
+     834,
+     413
+    ]
+   ]
+  ],
+  "open": true,
+  "base": "#79493b",
+  "handrail": "#251f1d",
+  "postHeight": 85,
+  "plainLintel": true
+ },
+ "sh8013": {
+  "wall": [
+   108,
+   55,
+   504,
+   618
+  ],
+  "brick": "#93826e",
+  "trim": "#746657",
+  "stone": "#b8a58f",
+  "iron": "#aca8a2",
+  "fascia": "#73726d",
+  "openings": [
+   [
+    "pair",
+    181,
+    123,
+    244,
+    224
+   ],
+   [
+    "glazed",
+    295,
+    123,
+    344,
+    246
+   ],
+   [
+    "pair",
+    377,
+    123,
+    439,
+    224
+   ],
+   [
+    "pair",
+    181,
+    288,
+    244,
+    390
+   ],
+   [
+    "glazed",
+    295,
+    288,
+    344,
+    419
+   ],
+   [
+    "pair",
+    377,
+    288,
+    439,
+    390
+   ],
+   [
+    "picture",
+    125,
+    472,
+    217,
+    583
+   ],
+   [
+    "glazed",
+    220,
+    472,
+    314,
+    595
+   ],
+   [
+    "picture",
+    317,
+    472,
+    410,
+    583
+   ],
+   [
+    "dark",
+    441,
+    457,
+    484,
+    595
+   ]
+  ],
+  "decks": [
+   [
+    260,
+    376,
+    246,
+    1.38,
+    "plain"
+   ],
+   [
+    260,
+    376,
+    419,
+    1.38,
+    "plain"
+   ],
+   [
+    220,
+    314,
+    596,
+    0.65,
+    "low"
+   ]
+  ],
+  "note": "The balconies are centred on the upper doors. Each sits between a pair of windows. A second narrow entrance is at the right edge.",
+  "entry": [
+   534,
+   170,
+   2
+  ],
+  "railFree": true,
+  "ashlar": true,
+  "posts": false,
+  "lintel": false,
+  "unrailedSteps": true
+ },
+ "vi1855": {
+  "wall": [
+   22,
+   0,
+   668,
+   624
+  ],
+  "brick": "#a79983",
+  "trim": "#69695f",
+  "stone": "#b0a08e",
+  "iron": "#33312f",
+  "fascia": "#cac5b5",
+  "openings": [
+   [
+    "pair",
+    260,
+    29,
+    344,
+    87
+   ],
+   [
+    "pair",
+    488,
+    29,
+    570,
+    87
+   ],
+   [
+    "pair",
+    260,
+    178,
+    344,
+    236
+   ],
+   [
+    "pair",
+    488,
+    178,
+    570,
+    236
+   ],
+   [
+    "pair",
+    260,
+    322,
+    344,
+    380
+   ],
+   [
+    "pair",
+    488,
+    322,
+    570,
+    380
+   ],
+   [
+    "pair",
+    260,
+    469,
+    344,
+    527
+   ],
+   [
+    "pair",
+    488,
+    469,
+    570,
+    527
+   ],
+   [
+    "stair",
+    94,
+    36,
+    186,
+    439
+   ],
+   [
+    "solid",
+    30,
+    502,
+    69,
+    610
+   ],
+   [
+    "double",
+    105,
+    502,
+    185,
+    616
+   ]
+  ],
+  "decks": [
+   [
+    21,
+    237,
+    444,
+    1.15,
+    "awning"
+   ]
+  ],
+  "note": "The upper roof is cropped. Most of the tall stairwell panes span the full width. A separate narrow door is visible beside the covered entry.",
+  "awning": "#e5e7e6",
+  "awningDrop": 51,
+  "stripe": "#edefeb",
+  "pillarEnd": 845,
+  "pillars": 3,
+  "pillarColor": "#aaaaa4",
+  "lintel": false
+ }
+}

@@ -516,7 +516,7 @@ def construct(plan, width):
                 continue
             if low and plan.get("railFree"):
                 continue
-            if access == "left" and x == a + 4:
+            if (access == "left" and x == a + 4) or (access == "right" and x == b - 4):
                 continue
             rail(
                 (x, y, 3),
