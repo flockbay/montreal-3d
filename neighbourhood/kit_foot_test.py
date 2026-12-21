@@ -110,3 +110,15 @@ class FootTest(unittest.TestCase):
         )
         for c in cards:
             self.assertEqual(len(c["views"]), 3 if c["registered"] else 2)
+
+    def test_check_marker_uses_displayed_crop_coordinates(self):
+        from neighbourhood import kit_foot_check as check
+
+        view = {"registered": True, "shift": [0, 0], "pose": [3, 2.4, 15]}
+        mark = [300, 168]
+        route = {"flight": [20, 96, [[500, 620, 300]]]}
+        crop = [-250, -610, 1680, 1680]
+        self.assertEqual(
+            check.markers(view, mark, crop, route, route), [[750, 1230]] * 3
+        )
+        self.assertIsNone(check.markers(view, None, crop, route, route))

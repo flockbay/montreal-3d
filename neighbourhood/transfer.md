@@ -216,3 +216,26 @@ Six of eight improved. Mean error fell from 94.0 to 62.0 px and median from 89.0
 Run `"$q" -m neighbourhood.kit_turn_check` for the private `~/Downloads/Montreal3D-StairRoutes.html`. I inspected all 16 comparisons, the initial drawing toggle and a phone-width overlay. Only working views appear at 7379 and 7406 because camera alignment failed. Development scripts in the overnight directory include `turns.py` for the nine working pairs, `ins_turn.py` for projected tread overlays and `turncheck.py` for checks only.
 
 Next look for the last four to six horizontal tread edges and their endpoints around the projected feet. Test whether direct support in both working views can reject false matches to a neighbouring flight. Use `kit_turn_trial.replay()` and compare with the fixed marks through `kit_turn_check.evaluate()`. The porch and ground entrance still need an independent height fit. The five unused cameras for six addresses in the earlier screen remain unopened.
+
+### Lower flight and neighbouring stairs, 03:05 EST
+
+The two working cameras sometimes see two nearly identical staircases at a party wall. A fit can follow one neighbour in one view and the other neighbour in the next. A synthetic pair reproduced a 163 cm depth error. The fitter now looks for six lower tread edges in both views, checks for continued edges below the proposed bottom and tests a parallel flight 115 cm farther out. Strong evidence of both flights favours the inner one. The search assumes an 18 cm rise and 24 cm run over the last few steps. The renderer still estimates the total count.
+
+Run `"$q" -m neighbourhood.kit_foot_trial` to generate candidate results under overnight. Commit 7b5a27b froze the 16 choices and model hashes before scoring. Eight changed. The other eight include two unresolved routes, two with weak evidence and four with competing locations. Run `"$q" -m neighbourhood.kit_foot_check` for `~/Downloads/Montreal3D-StairFeet.html`. I inspected the 16 pages and the phone overlay. The close-up on each measurable page compares a fixed white photo mark with an orange route estimate and a turquoise tread estimate.
+
+The eight visible feet span six separate check cameras. These images and marks were already used in the route experiment, so this is a development comparison. Four of the eight measurable feet changed. The others kept the route estimate.
+
+| Building | Route | Treads | Decision |
+| --- | ---: | ---: | --- |
+| 7436 Saint-Denis | 143.8 px | 66.4 px | Parallel flights, still too high |
+| 7400 Henri-Julien | 24.6 px | 8.1 px | Shorter reach |
+| 7478 Saint-Denis | 15.8 px | 25.8 px | Moved below the mark |
+| 7450 Henri-Julien | 38.1 px | 38.3 px | Essentially unchanged |
+| 7360 Saint-Denis | 116.6 px | 116.6 px | Weak evidence |
+| 7366 Saint-Denis | 11.3 px | 11.3 px | Weak evidence |
+| 7361 Saint-Denis | 77.2 px | 77.2 px | Competing locations |
+| 7418 Saint-Denis | 68.7 px | 68.7 px | Competing locations |
+
+Mean projected error fell from 62.0 to 51.6 px, median from 53.4 to 52.4 px. Most of the gain came from the single parallel pair. The second paired case at 7379 did not register in the check camera. Keep this experimental. The example at 7436 still places the bottom of the stair several treads too high and loses part of the ground porch. The projection score alone cannot certify the whole assembly. All 558 neighbourhood tests passed with private cameras enabled.
+
+Next isolate grade from tread matching. Compare ground contact using the working photos of the sidewalk and camera height, check the measurement datum in block_terrain and block_grade, and avoid shrinking the porch merely because the last visible tread sits above an obstruction. Use kit_foot_trial.replay(), kit_turn_trial.cohort() and kit_turn_check.evaluate(). The six reserved addresses from the wider screen remain unopened. The private scratch file foot.py projects working overlays only. No live layers changed.
