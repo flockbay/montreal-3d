@@ -82,3 +82,18 @@ class PortalTrialTest(unittest.TestCase):
         self.assertGreater(len(models), 0)
         for model in models.values():
             self.assertEqual(len(model["panels"]), 13)
+
+    def test_reserved_photo_overlap_counts_by_kind(self):
+        from neighbourhood import kit_portal_review as review
+
+        before, after = review.compare()
+        self.assertEqual([before[k]["correct"] for k in ("door", "window")], [1, 5])
+        self.assertEqual([after[k]["correct"] for k in ("door", "window")], [7, 6])
+
+    def test_door_and_window_count(self):
+        from neighbourhood import kit_crosscheck
+
+        self.assertEqual(
+            kit_crosscheck.stats({"panels": [{"kind": "door"}, {"kind": "window"}]}),
+            "1 door · 1 window",
+        )

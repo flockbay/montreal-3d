@@ -50,6 +50,31 @@ def replay(rows):
     return models
 
 
+def compare():
+    """Score manually marked openings in the one fresh, registered check photo."""
+    rows, baseline, notes = inputs()
+    observation = dk.read(SEALED.with_name("kit_portal_check.json"))
+    k = observation["key"]
+    if k not in unseen(rows, notes) or rows[k]["reserved"] != observation["camera"]:
+        raise ValueError("Inconsistent check camera")
+    truth = [
+        [
+            kind,
+            *[
+                round(
+                    q / observation["scale"]
+                    - observation["shift"][i % 2]
+                    - (400 if i % 2 else 0)
+                )
+                for i, q in enumerate(box)
+            ],
+        ]
+        for kind, *box in observation["boxes"]
+    ]
+    plans = (baseline[k]["auto"], kit_trial.verify(rows, dk.read(SEALED))[k]["plan"])
+    return [kit_trial.match(truth, p["openings"]) for p in plans]
+
+
 if __name__ == "__main__":
     os.umask(0o077)
     cv.setNumThreads(2)

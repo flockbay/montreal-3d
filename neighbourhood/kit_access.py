@@ -30,8 +30,6 @@ def place(source, row, note):
     if not slab:
         raise ValueError("Inconsistent landing corners")
     a, b, h, depth, _ = slab["deck"]
-    z = round(depth * 100)
-    mid = (a + b) // 2
     upper, landing = plan["decks"]
     if abs(h - landing[2]) > 65 or not 240 <= h - upper[2] <= 390:
         raise ValueError("Landing does not meet the door group")
@@ -39,7 +37,13 @@ def place(source, row, note):
         if o[0] == "glazed" and o[-1] == landing[2]:
             o[-1] = h
     (door,) = [o for o in plan["openings"] if o[0] == "double"]
-    threshold = door[4]
+    return connect(plan, [a, b, upper[2], depth, "plain"], slab["deck"], door[4], note)
+
+
+def connect(plan, upper, landing, threshold, note):
+    a, b, h, depth, _ = landing
+    z = round(depth * 100)
+    mid = (a + b) // 2
     g = threshold + 17 * note["rises"]
     plan["wall"][3] = g
     route = note["route"]
@@ -72,7 +76,7 @@ def place(source, row, note):
     front = mid + note["offset"]
     plan.update(
         decks=[
-            [a, b, upper[2], depth, "plain"],
+            upper,
             [a, b, h, depth, "access"],
             [a, b, threshold, depth, "low"],
         ],

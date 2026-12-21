@@ -78,7 +78,7 @@ def reserve(k, row):
 def stats(model):
     doors = sum(p["kind"] == "door" for p in model["panels"])
     windows = sum(p["kind"] == "window" for p in model["panels"])
-    return f"{doors} doors · {windows} windows"
+    return f"{doors} door{'s' if doors != 1 else ''} · {windows} window{'s' if windows != 1 else ''}"
 
 
 def slab_errors(view, width, slabs, marks):
