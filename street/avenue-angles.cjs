@@ -14,9 +14,10 @@ const sha = (data) => createHash("sha256").update(data).digest("hex");
 const source = readFileSync(join(root, "cameras.json"));
 const eyes = JSON.parse(source);
 const district = readFileSync(join(root, "preview/district/facades.bin"));
-const rows = JSON.parse(gunzipSync(district)).filter((d) =>
-  d.name.endsWith("avenue De Chateaubriand"),
-);
+const all = JSON.parse(gunzipSync(district));
+const rows = process.argv.includes("--cohort")
+  ? all
+  : all.filter((d) => d.name.endsWith("avenue De Chateaubriand"));
 const { walk, road, heights } = JSON.parse(
   gunzipSync(readFileSync(join(root, "preview/district/district.bin"))),
 );
@@ -64,7 +65,7 @@ async function main() {
     });
     await page.goto(pathToFileURL(index).href);
     await page.evaluate(
-      async ({ rows, walk, road, heights }) => {
+      async ({ rows, walk, road, heights, pixels }) => {
         const T = await import("three");
         const { facadeMeshes, frontageFrame } = await import("./facades.mjs");
         const { pavementHeight, sidewalkRise } = await import("./slabs.mjs");
@@ -79,7 +80,7 @@ async function main() {
           facadeMeshes(rows, height, undefined, { walk, road }),
         );
         const renderer = new T.WebGLRenderer({ antialias: true });
-        renderer.setSize(480, 360);
+        renderer.setSize(480, pixels);
         const camera = new T.PerspectiveCamera();
         window.capture = ({ a, b, width, eyes }) => {
           const frame = frontageFrame(
@@ -96,7 +97,7 @@ async function main() {
             camera.projectionMatrix.makePerspective(
               (-240 * scale - x) * s,
               (240 * scale - x) * s,
-              (316 * scale - h) * s,
+              ((pixels - 44) * scale - h) * s,
               (-44 * scale - h) * s,
               near,
               110,
@@ -112,7 +113,13 @@ async function main() {
           return shots;
         };
       },
-      { rows, walk, road, heights },
+      {
+        rows,
+        walk,
+        road,
+        heights,
+        pixels: process.argv.includes("--cohort") ? 520 : 360,
+      },
     );
     for (const [k, item] of Object.entries(eyes)) {
       const shots = await page.evaluate((item) => window.capture(item), item);

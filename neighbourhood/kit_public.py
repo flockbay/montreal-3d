@@ -5,15 +5,15 @@ import json
 import math
 import re
 
-from neighbourhood import kit_atlas, kit_batch, kit_trial
-from neighbourhood import kit_district as dk
-from neighbourhood.kit_probe import WORK
+from pathlib import Path
 
-PUBLIC = dk.ROOT / "street/public"
+PUBLIC = Path(__file__).resolve().parents[1] / "street/public"
 CREDIT = "Saint-Denis and Henri-Julien · reconstructed façades"
 
 
 def geometry(row, d):
+    from neighbourhood import kit_atlas
+
     kit_atlas.verify(d)
     return drawing(row["face"], d["name"], d["width"], d["model"])
 
@@ -72,6 +72,9 @@ def drawing(f, name, width, m):
 
 
 def export():
+    from neighbourhood import kit_batch, kit_trial, kit_district as dk
+    from neighbourhood.kit_probe import WORK
+
     rows, _, _ = kit_batch.cohort()
     selected = kit_trial.verify(rows, dk.read(WORK / "selected-drawings.json"))
     kit_batch.exclude_checks(rows, {k: v["used"] for k, v in selected.items()})
