@@ -52,3 +52,14 @@ class Atlas(unittest.TestCase):
                 }
             ),
         )
+
+    def test_survey_card_distinguishes_the_roof_from_the_raised_edge(self):
+        d = {"name": "test", "height": 10.48, "plan": {"wall": [200, -437, 965, 838]}}
+        s = {"roof": 11.13, "front": 12.21, "cover": {"height": 10.42, "extent": 2.11}}
+        self.assertIn("12.21", " ".join(atlas.survey_card(d, s)))
+        self.assertIn("11.13", " ".join(atlas.survey_card(d, s)))
+        self.assertIn("2.11", " ".join(atlas.survey_card(d, s)))
+        self.assertNotIn(
+            "None", " ".join(atlas.survey_card(d, s | {"front": None, "cover": None}))
+        )
+        self.assertIn("Insufficient", " ".join(atlas.survey_card(d, None)))

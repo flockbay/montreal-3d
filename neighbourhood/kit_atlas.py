@@ -11,6 +11,7 @@ from neighbourhood import (
     kit_duplex_check,
     kit_multiview,
     kit_parapet_trial,
+    kit_survey,
     kit_trial,
 )
 from neighbourhood import kit_district as dk
@@ -64,11 +65,26 @@ def encode(row, v, crop, index):
     return v | {"label": f"Fit {index}", "photo": "data:image/jpeg;base64," + image}
 
 
+def survey_card(d, survey):
+    label = "Municipal LiDAR"
+    if not survey:
+        return [label, "Insufficient coverage", "No reliable roof and sidewalk pair."]
+    _, top, _, bottom = d["plan"]["wall"]
+    note = f"The drawn wall is {(bottom - top) / 100:.2f} m high."
+    if survey["front"] is not None:
+        note += f" High returns near the front reach {survey['front']:.2f} m (90th percentile)."
+    if survey["cover"]:
+        c = survey["cover"]
+        note += f" A lower patch projects {c['extent']:.2f} m at {c['height']:.2f} m above grade. Check the photos for a canopy."
+    return [label, f"Roof surface {survey['roof']:.2f} m", note]
+
+
 def cards():
     rows, first, _ = kit_batch.cohort()
     proposals = kit_trial.verify(rows, dk.read(WORK / "selected-drawings.json"))
     kit_batch.exclude_checks(rows, {k: d["used"] for k, d in proposals.items()})
     output = []
+    profiles = kit_survey.survey([r["face"] for r in rows.values()])
     for k, row in rows.items():
         d = proposals[k]
         verify(d)
@@ -127,6 +143,7 @@ def cards():
                         if decks
                         else "No projecting platforms in this draft.",
                     ],
+                    survey_card(d, profiles.get(row["name"])),
                 ],
             }
         )
