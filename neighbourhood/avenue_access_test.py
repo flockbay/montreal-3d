@@ -124,3 +124,31 @@ class EntranceTest(unittest.TestCase):
         }
         routes = sh.union_all(list(access.corridors([angled])))
         self.assertTrue(routes.contains(sh.Point(access.point(angled, [0.75, 0, 1.5]))))
+
+    def test_garden_follows_sidewalk_and_keeps_both_walks_clear(self):
+        from neighbourhood.avenue_access import gardens
+
+        rows = json.loads((ROOT / "runs/chateau/avenue.json").read_bytes())
+        district = json.loads(
+            gzip.decompress((ROOT / "street/public/district/district.bin").read_bytes())
+        )
+        records = json.loads((ROOT / "runs/chateau/provenance.json").read_text())[
+            "records"
+        ]
+        row = next(d for d in rows if d["name"].startswith("7469"))
+        gardens(rows, records, district)
+        paths = sh.union_all(list(access.corridors(rows)))
+        edge = sh.STRtree([sh.Polygon(p[0], p[1:]) for p in district["walk"]])
+        self.assertGreater(len(row["hedges"]), 2)
+        for x, z, h in row["hedges"]:
+            p = sh.Point(x, z)
+            self.assertGreater(p.distance(paths), 0.3)
+            self.assertGreater(edge.query_nearest(p, return_distance=True)[1][0], 0.31)
+        self.assertTrue(row["rods"])
+        rails = [
+            sh.LineString([access.point(row, a), access.point(row, b)])
+            for a, b, *_ in row["rods"]
+            if a[2] > 3 and b[0] > a[0]
+        ]
+        self.assertTrue(rails)
+        self.assertFalse(sh.union_all(rails).intersects(paths))

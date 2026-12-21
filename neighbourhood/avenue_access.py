@@ -93,8 +93,8 @@ def stair_exit(row, walks):
 def corridors(rows, walks=None):
     """Use the full path width, the lower stair treads and a clear exit to the street."""
     for row in rows:
-        if "path" in row:
-            x, _, _, w, *_ = row["boxes"][row["path"]]
+        for index in ([row["path"], *row.get("paths", [])] if "path" in row else []):
+            x, _, _, w, *_ = row["boxes"][index]
             yield strip(row, [x - w / 2, 0, 0], [x + w / 2, 0, 0])
         flight = row["flight"]
         if flight and flight[-1][0][1] < 0.01:
@@ -222,3 +222,57 @@ def clear_entrances(rows, district):
                 rods.extend(section(row, a, left, right, height, color, base, ground))
             row["rods"][start:end] = rods
     return report
+
+
+def gardens(rows, records, district):
+    """Place observed yard features against the pavement, outside every route."""
+    walks = sh.STRtree([sh.Polygon(p[0], p[1:]) for p in district["walk"]])
+    paving = sh.STRtree(
+        [sh.Polygon(p[0], p[1:]) for p in district["walk"] + district["road"]]
+    )
+    paths = sh.union_all(list(corridors(rows, walks)))
+
+    def ground(pt):
+        return elevation(district["heights"], *pt)
+
+    for row in rows:
+        spec = records[row["name"][:4]].get("garden")
+        if not spec:
+            continue
+        width = math.dist(row["a"], row["b"])
+        base = ground([(x + y) / 2 for x, y in zip(row["a"], row["b"])])
+        if "fence" in spec:
+            depth = (
+                min(sidewalk_depth(row, walks, u * width) for u in (-0.5, 0, 0.5))
+                - 0.14
+            )
+            if not 1.5 < depth < 10:
+                raise ValueError("Fence needs a visible sidewalk edge")
+            a, b = [(u * width, 0, depth) for u in (-0.5, 0.5)]
+            line = sh.LineString([point(row, a), point(row, b)])
+            clear = line.difference(paths.buffer(0.09))
+            for i in paving.query(line, predicate="intersects"):
+                clear = clear.difference(paving.geometries[i])
+            for part in sh.get_parts(clear):
+                if part.length > 0.26:
+                    lo, hi = sorted(line.project(sh.Point(p)) for p in part.coords)
+                    row["rods"].extend(
+                        section(
+                            row, a, lo, hi, spec["fence"], row["iron"], base, ground
+                        )
+                    )
+        plants = []
+        for left, right, h in spec["beds"]:
+            count = math.floor((right - left) * width / 0.39)
+            for i in range(count):
+                u = width * (left + (right - left) * (i + 0.5) / count - 0.5)
+                depth = sidewalk_depth(row, walks, u) - 0.55 - 0.14 * math.sin(4 * i)
+                if not 1.6 < depth < 10:
+                    continue
+                p = sh.Point(point(row, [u, 0, depth]))
+                if p.distance(paths) > 0.41 and not len(
+                    paving.query(p.buffer(0.39), predicate="intersects")
+                ):
+                    plants.append([p.x, p.y, h * (1 + 0.21 * math.sin(i * 3.7))])
+        if plants:
+            row["hedges"] = plants

@@ -9,7 +9,8 @@ from pathlib import Path
 
 import shapely as sh
 
-from neighbourhood.avenue_access import clear_entrances
+from neighbourhood.avenue_access import clear_entrances, gardens
+from neighbourhood.avenue_seams import end_returns, fit_returns, footprint, review
 
 PUBLIC = Path(__file__).resolve().parents[1] / "street/public"
 WORK = PUBLIC.parents[1] / "runs/chateau"
@@ -17,24 +18,27 @@ AVENUE = "avenue De Chateaubriand"
 CREDIT = AVENUE + " · reconstructed façades"
 
 
-def upper_floor(face, roof):
+def upper_floor(face, roof, outline=None):
     """Approximate the front portion of a shared roof from the wall span."""
     a, b = face["a"], face["b"]
     dx, dz = b[0] - a[0], b[1] - a[1]
-    scale = 10 / math.hypot(dx, dz)
+    # Rounded survey vertices can leave a millimetre-wide gap along the entire eave.
+    length = math.hypot(dx, dz)
+    tolerance = 0.02 / length
+    scale = 10 / length
     strip = sh.Polygon(
         [
-            a,
-            b,
+            [a[0] + dz * tolerance, a[1] - dx * tolerance],
+            [b[0] + dz * tolerance, b[1] - dx * tolerance],
             [b[0] - dz * scale, b[1] + dx * scale],
             [a[0] - dz * scale, a[1] + dx * scale],
         ]
     )
-    footprint = sh.Polygon(roof["rings"][0], roof["rings"][1:])
+    surface = outline if outline is not None else footprint([], roof)
     wall = sh.LineString([a, b])
     parts = [
         p
-        for p in sh.get_parts(strip.intersection(footprint))
+        for p in sh.get_parts(strip.intersection(surface))
         if p.area > 1 and p.distance(wall) < 0.02
     ]
     if not parts:
@@ -49,9 +53,17 @@ def rings(poly):
 
 def partition(rows, roof):
     """Divide a shared shell into front sections and the remaining municipal roof."""
-    remaining = sh.Polygon(roof["rings"][0], roof["rings"][1:])
+    remaining = outline = footprint(rows, roof)
     for d in rows:
-        upper = upper_floor(d, roof)
+        ends = end_returns(d, roof, rows)
+        upper = upper_floor(ends, roof, outline)
+        if "wall" in d:
+            half = math.dist(d["a"], d["b"]) / 2
+            for key, sign in [("a", 1), ("b", -1)]:
+                extension = math.dist(d[key], ends[key])
+                if extension:
+                    start, stop = sorted([sign * half, sign * (half + extension)])
+                    d["wall"].append([start, stop, 0, d["height"]])
         if not upper:
             raise ValueError(f"Wall misses building {d['a']}")
         section = sh.Polygon(upper[0], upper[1:])
@@ -125,6 +137,10 @@ def release():
     spans = {(d["roof"], d["name"], tuple(d["a"]), tuple(d["b"])) for d in drawings}
     if not expected or spans != expected or len(drawings) != len(expected):
         raise ValueError(f"Unmatched or duplicate frontages: {spans ^ expected}")
+    issues = review(
+        drawings, report["records"], WORK.parent / "district/walls/tile.csv"
+    )
+    (WORK / "review-queue.json").write_text(json.dumps(issues, indent=2))
     signs = json.loads(Path(__file__).with_name("avenue_signs.json").read_text())
     groups = defaultdict(list)
     for d in drawings:
@@ -145,10 +161,13 @@ def release():
         aprons = paving(record, "path" in d)
         if aprons:
             d["paving"] = aprons
+    fits = fit_returns(drawings, report["records"])
+    (WORK / "returns.json").write_text(json.dumps(fits, indent=2))
     for roof_id, rows in groups.items():
         if not roofs[roof_id].get("pitch"):
             partition(rows, roofs[roof_id])
     overlaps = clear_entrances(drawings, data)
+    gardens(drawings, report["records"], data)
     (WORK / "overlaps.json").write_text(json.dumps(overlaps, indent=2))
     combined = merge(json.loads(gzip.decompress(target.read_bytes())), drawings)
     payload = json.dumps(combined, allow_nan=False, separators=(",", ":")).encode()

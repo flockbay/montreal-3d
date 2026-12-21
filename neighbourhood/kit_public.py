@@ -49,7 +49,10 @@ def drawing(f, name, width, m):
             and math.isclose(z + depth / 2, 4.8)
             and math.isclose(y, grade - 0.01)
         ):
-            approach["path"] = len(boxes)
+            if "path" in approach:
+                approach.setdefault("paths", []).append(len(boxes))
+            else:
+                approach["path"] = len(boxes)
         boxes.append([*point((x, y, z)), w * scale, h, depth, color, *slope])
     return {
         "name": name,

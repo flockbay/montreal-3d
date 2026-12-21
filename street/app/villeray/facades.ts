@@ -10,6 +10,9 @@ export type Drawing = {
   height: number;
   projection?: XYZ;
   path?: number;
+  paths?: number[];
+  survey?: [Point, Point];
+  hedges?: [number, number, number][];
   rampRails?: [number, number];
   upper?: Point[][];
   remaining?: Point[][][];
@@ -36,18 +39,19 @@ export function bindDrawings(
   const result: Drawings = new Map();
   for (const d of drawings) {
     if (captured.has(d.roof)) continue;
+    const [a, b] = d.survey ?? [d.a, d.b];
     const faces =
       byId
         .get(d.roof)
         ?.faces.filter(
           (f) =>
             f.address === d.name &&
-            (d.projection || (near(f.a, d.a) && near(f.b, d.b))),
+            (d.projection || (near(f.a, a) && near(f.b, b))),
         ) ?? [];
     if (
       faces.length !== (d.projection ? 2 : 1) ||
-      !faces.some((f) => near(f.a, d.a)) ||
-      !faces.some((f) => near(f.b, d.b))
+      !faces.some((f) => near(f.a, a)) ||
+      !faces.some((f) => near(f.b, b))
     )
       continue;
     for (const f of faces) result.set(f, d);
@@ -242,7 +246,7 @@ export function facadeMeshes(
         );
       let fitRail: ReturnType<typeof approach>;
       for (const [i, b] of d.boxes.entries()) {
-        if (i !== d.path) {
+        if (i !== d.path && !d.paths?.includes(i)) {
           box(...b);
           continue;
         }

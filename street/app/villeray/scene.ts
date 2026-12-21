@@ -187,7 +187,12 @@ export async function start(
       drawings,
       paths.snow,
     ),
-    trees = gardens(data, forest, bark);
+    trees = gardens(
+      data,
+      forest,
+      bark,
+      fitted.flatMap((d) => d.hedges ?? []),
+    );
   const architecture = facadeMeshes(
     fitted,
     (x, z) => pavementHeight(data.heights, x, z) + sidewalkRise,
@@ -428,6 +433,8 @@ export async function start(
       render.shadowMap.needsUpdate = true;
     }
     architecture.visible = municipalOn && r < 500;
+    if (trees.frontage)
+      trees.frontage.visible = architecture.visible && !paths.snow.value;
     paths.courts.visible = paths.sidewalk.visible = r < 165;
     paths.grass.mesh.visible = trees.visible && !paths.snow.value && r < 54;
     if (paths.grass.mesh.visible) paths.grass.center(t.x, t.z);

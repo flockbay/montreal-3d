@@ -33,6 +33,8 @@ def studies():
         job = jobs[k]
         name = job[2]["address"]
         plan = grades.revise(original, visual[k])
+        detail = OBSERVATIONS.get(k, {})
+        plan = plan | detail.get("changes", {})
         sources = [v["id"] for v in report.cameras(job, original, regs[name])]
         yield (
             name,
@@ -214,6 +216,48 @@ def drawings(key, plan, faces, parts, roof):
     return [render(face, plan, parts)]
 
 
+def divide_landing(plan, divider, approach):
+    """A cross rail splits a low slab into independently accessible landings."""
+    decks = plan["decks"]
+    (deck,) = [d for d in decks if d[-1] == "low"]
+    a, b, y, depth, style = deck
+    x, w, count = plan["entry"]
+    entrances = []
+    unrailed = []
+    pieces = []
+    if not a < divider < b or plan.get("ramp") or plan.get("entrySide"):
+        raise ValueError("Invalid landing divider")
+    for start, end in [(a, divider), (divider, b)]:
+        (centre,) = [
+            (l + r) / 2
+            for _, l, _, r, base in kit_batch.doors(plan)
+            if start <= l < r <= end and abs(base - y) < 20
+        ]
+        if start <= x - w / 2 and x + w / 2 <= end:
+            entry = plan["entry"]
+        else:
+            entry = [
+                centre,
+                min(
+                    approach.get("width", w),
+                    2 * (centre - start - 4),
+                    2 * (end - centre - 4),
+                ),
+                approach.get("risers", count),
+            ]
+            if not approach.get("rails", True):
+                unrailed.append(centre)
+        if entry[1] < 75:
+            raise ValueError("Insufficient independent stair width")
+        entrances.append(entry)
+        pieces.append([start, end, y, depth, style])
+    return plan | {
+        "decks": [d for d in decks if d != deck] + pieces,
+        "approaches": entrances,
+        "unrailedAt": unrailed,
+    }
+
+
 def thresholds(plan):
     """Support low openings without a deck. Rise count and going are estimates."""
     left, _, right, grade = plan["wall"]
@@ -270,6 +314,25 @@ def export():
     rows = []
     for name, plan, parts, info in studies():
         k = name[:4]
+        detail = OBSERVATIONS.get(k, {})
+        if observed := detail.get("return"):
+            from neighbourhood.avenue_views import measurements
+
+            info["return"] = measurements(name, plan, observed)
+            info["sources"] = sorted(set(info["sources"]) | set(observed["marks"]))
+        if "divider" in detail:
+            from neighbourhood.avenue_views import photos
+
+            approach = detail["approach"]
+            if approach["source"] not in photos():
+                raise ValueError("Missing entrance photo")
+            info["approachSource"] = approach["source"]
+            info["sources"] = sorted(set(info["sources"]) | {approach["source"]})
+            plan = divide_landing(plan, detail["divider"], approach)
+            info["note"] = detail["evidence"]
+            plan["note"] = detail["evidence"]
+        if "garden" in detail:
+            info["garden"] = detail["garden"]
         matches = faces[name]
         (roof_id,) = {f["roof"] for f in matches}
         roof = roofs[roof_id]
@@ -297,6 +360,8 @@ def export():
         else:
             flags = kit_batch.flags(plan)
         scale = width * 100 / (r - l)
+        if "approaches" in plan:
+            flags.append("estimated rise count")
         if additions:
             flags.append("inferred threshold")
             info["thresholds"] = additions
@@ -315,18 +380,21 @@ def export():
             - blend.height(district["heights"], *roof["center"])
             for f in matches
         ]
-        detail = OBSERVATIONS.get(k, {})
         evidence = {
-            "wall": "municipal projection"
-            if "projected face" in flags
-            else "municipal span",
+            "wall": (
+                "municipal projection"
+                if "projected face" in flags
+                else "municipal span"
+            ),
             "openings": "interpreted from municipal images",
-            "depth": "survey and photos, compressed against shell"
-            if k in connected
-            else "estimated from images",
-            "thresholds": "includes inferred steps"
-            if additions
-            else "drawing estimates",
+            "depth": (
+                "survey and photos, compressed against shell"
+                if k in connected
+                else "estimated from images"
+            ),
+            "thresholds": (
+                "includes inferred steps" if additions else "drawing estimates"
+            ),
             "finish": "estimated colours",
         }
         if detail:

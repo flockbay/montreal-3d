@@ -439,6 +439,7 @@ def construct(plan, width):
         opening(*o)
     for x, y, w, h, z, d, color in plan.get("details", []):
         box(x, y, z, w, h, d, color)
+    approaches = iter(plan.get("approaches", []))
     for a, b, y, depth, style in plan.get("decks", []):
         z = depth * 100
         low = style == "low"
@@ -548,9 +549,11 @@ def construct(plan, width):
                 (x, y, 3),
                 (x, y, z - 3),
                 height,
-                plan["guard"]
-                if "supports" in plan and "guard" in plan and not low
-                else iron,
+                (
+                    plan["guard"]
+                    if "supports" in plan and "guard" in plan and not low
+                    else iron
+                ),
             )
         if style == "pad":
             continue
@@ -590,7 +593,7 @@ def construct(plan, width):
                         rod((x + f * 8, y + thick, z - 7), (x + f * 8, end, z - 7), 3)
                 rod((b, y + thick, 8), (b, g, 8), 7, trim)
             continue
-        x, w, n = plan["entry"]
+        x, w, n = next(approaches) if "approaches" in plan else plan["entry"]
         going = plan.get("going", 32)
         if going <= 0:
             raise ValueError("Invalid tread depth")
@@ -656,7 +659,11 @@ def construct(plan, width):
                     color,
                 )
             box(x, y + drop + 2, z + going * i, w + 4, 4, 6, "#c7bcaa")
-        if n > 1 and not plan.get("unrailedSteps"):
+        if (
+            n > 1
+            and not plan.get("unrailedSteps")
+            and x not in plan.get("unrailedAt", [])
+        ):
             for side in [x - w / 2, x + w / 2]:
                 if plan.get("open"):
                     rod((side, y + 6, z), (side, g, z + going * (n - 1)), 8, iron)

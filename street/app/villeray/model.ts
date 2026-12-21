@@ -691,7 +691,12 @@ function parkFurniture(data: District) {
   }
   return parts.render(new T.BoxGeometry());
 }
-export function gardens(data: District, forest: Forest, bark?: T.Texture) {
+export function gardens(
+  data: District,
+  forest: Forest,
+  bark?: T.Texture,
+  hedges: [number, number, number][] = [],
+) {
   const tileSize = 154;
   class Cluster extends Instances {
     ids: number[] = [];
@@ -805,6 +810,24 @@ export function gardens(data: District, forest: Forest, bark?: T.Texture) {
   const bloom = new T.IcosahedronGeometry(1, 0);
   const petals = new T.MeshLambertMaterial();
   const shrubs = crownGeometry("broad", true);
+  const beds = new Instances();
+  hedges.forEach(([x, z, h], i) => {
+    const y = pavementHeight(data.heights, x, z) + sidewalkRise;
+    beds.add(
+      x,
+      y - h * 0.42,
+      z,
+      0.35,
+      h * 1.47,
+      0.36,
+      ["#365523", "#506828", "#526930", "#395827", "#527834"][i % 5],
+      i * 2.4,
+    );
+  });
+  const frontage = beds.matrix.length
+    ? beds.render(shrubs, leaves("oval"))
+    : undefined;
+  if (frontage) result.add(frontage);
   const models = new Map<
     string,
     { crown: T.BufferGeometry; arms: T.BufferGeometry }
@@ -877,7 +900,7 @@ export function gardens(data: District, forest: Forest, bark?: T.Texture) {
     }
   }
   setSeason("summer");
-  return Object.assign(result, { setSeason });
+  return Object.assign(result, { setSeason, frontage });
 }
 export function details(
   data: District,

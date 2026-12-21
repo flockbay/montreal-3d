@@ -27,7 +27,7 @@ class AvenueExportTest(unittest.TestCase):
         )
         for d in self.drawings:
             self.assertEqual(
-                d.keys() - {"path", "rampRails"},
+                d.keys() - {"path", "paths", "rampRails"},
                 {
                     "name",
                     "roof",
@@ -165,3 +165,39 @@ class AvenueExportTest(unittest.TestCase):
                 for u, y, _ in pair:
                     if y < 2:
                         self.assertGreater((u - x) * side - w / 2, 0.15, k)
+
+    def test_divided_porch_has_a_clear_route_for_each_door(self):
+        from neighbourhood.avenue_access import corridors
+
+        row = self.by_number["7469"]
+        self.assertEqual(len(list(corridors([row]))), 2)
+        self.assertIn("estimated rise count", self.records["7469"]["flags"])
+        for i in [row["path"], *row["paths"]]:
+            x, y, z, w, h, depth, *_ = row["boxes"][i]
+            self.assertTrue(
+                any(
+                    abs(x - b[0]) < 0.02
+                    and b[4] > 0.1
+                    and abs(b[2] + b[5] / 2 - z + depth / 2) < 0.01
+                    for b in row["boxes"]
+                )
+            )
+            self.assertFalse(
+                any(
+                    a[0] < x < b[0] and 0.8 < a[1] < 1.4 and abs(a[2] - 1.87) < 0.02
+                    for a, b, *_ in row["rods"]
+                )
+            )
+        self.assertNotIn("paths", self.by_number["7444"])
+
+    def test_offset_camera_identifies_an_unrailed_left_approach(self):
+        row = self.by_number["7469"]
+        self.assertIn("867775238825798", self.records["7469"]["sources"])
+        sloped = [
+            a[0]
+            for a, b, *_ in row["rods"]
+            if a[2] >= 1.87 and b[2] > a[2] and b[1] < a[1]
+        ]
+        self.assertTrue(sloped)
+        self.assertGreater(min(sloped), -0.1)
+        self.assertEqual(self.records["7469"]["plan"]["approaches"][0][-1], 2)

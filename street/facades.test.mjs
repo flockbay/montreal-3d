@@ -298,3 +298,26 @@ test("ramp rails move with their own side of the slab", () => {
   assert.ok(start.distanceTo(new Vector3(1, 1.35, 1.21)) < 0.001);
   assert.ok(end.distanceTo(new Vector3(1, 1 + slope(1, 5) + 0.007, 5)) < 0.001);
 });
+
+test("a divided landing has two terrain-following walks and retains its survey match", () => {
+  const d = drawings.find(
+    (d) => d.name.startsWith("7469") && d.name.includes("Chateaubriand"),
+  );
+  const neighbour = drawings.find(
+    (d) => d.name.startsWith("7465") && d.name.includes("Chateaubriand"),
+  );
+  assert.ok(neighbour.survey && [...map.values()].includes(neighbour));
+  assert.ok(d.hedges.length >= 2);
+  const frame = frontageFrame(d, 0).invert();
+  const vertices = pathVertices(d, () => 0, district).map((v) =>
+    v.applyMatrix4(frame),
+  );
+  for (const i of [d.path, ...d.paths]) {
+    const [x, , z, , , length] = d.boxes[i];
+    assert.ok(
+      vertices.some(
+        (v) => Math.abs(v.x - x) < 0.001 && v.z > z + length / 2 - 0.3,
+      ),
+    );
+  }
+});

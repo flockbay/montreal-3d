@@ -215,6 +215,7 @@ https://www.mapillary.com/app/?pKey=562655602968350&focus=photo
 https://www.mapillary.com/app/?pKey=589921276702520&focus=photo
 https://www.mapillary.com/app/?pKey=829256809283151&focus=photo
 https://www.mapillary.com/app/?pKey=862353089391368&focus=photo
+https://www.mapillary.com/app/?pKey=867775238825798&focus=photo
 https://www.mapillary.com/app/?pKey=869395278700198&focus=photo
 https://www.mapillary.com/app/?pKey=870351328563096&focus=photo
 https://www.mapillary.com/app/?pKey=8793582470692063&focus=photo
