@@ -11,6 +11,15 @@ export type Clump = {
   turn: number;
 };
 const green = "#55703a";
+const greens = [green, "#4c6b35", "#637c45", "#476338", "#6d8244"];
+
+/** Bare twigs and dry leaves in a winter photo say nothing about the colour in summer. */
+export function inLeaf(color: string, place: number) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  // From orange to olive brown. Red leaves and pale stems keep their own colour.
+  const dry = r >= g && g >= b && (g - b) * 6 >= r - b;
+  return dry ? greens[Math.abs(Math.round(place * 7)) % greens.length] : color;
+}
 
 // Steps, stairs and paths that no plant should grow through.
 function obstacles(d: Drawing) {
@@ -46,8 +55,9 @@ export function arrange(
       ([l, r, near, far]) =>
         u > l - room && u < r + room && v > near - room && v < far + room,
     );
-  for (const [kind, x, w, h, color, depth] of d.plants ?? []) {
+  for (const [kind, x, w, h, seen, depth] of d.plants ?? []) {
     if (["lawn", "gravel", "paving"].includes(kind)) continue;
+    const color = ["planter", "flowers"].includes(kind) ? seen : inLeaf(seen, x);
     // A plant nearer the camera than the wall looks taller than it is.
     const height = Math.min(
       { tall_shrub: 2.3, conifer: 3.2, shrub: 1.3, grasses: 1.4 }[kind] ?? 0.7,

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { arrange } from "./app/villeray/planting.ts";
+import { arrange, inLeaf } from "./app/villeray/planting.ts";
 
 const home = (plants, extra = {}) => ({
   name: "1 rue", a: [0, 0], boxes: [], rods: [], flight: [], plants, ...extra,
@@ -29,4 +29,19 @@ test("the same garden grows the same way every time, and lawns add no plants", (
   const d = home([["flowers", 0, 2, 0.5, "#cc5577", "sidewalk"]]);
   assert.deepEqual(yard(d), yard(d));
   assert.deepEqual(yard(home([["lawn", 0, 4, 0.1, "#557733", "yard"]])), []);
+});
+
+test("shrubs photographed without their leaves are green in summer", () => {
+  const leaf = (color) => {
+    const plants = [["shrub", 0, 2, 1, color, "yard"]];
+    return yard(home(plants)).find((c) => c.shape === "leaf").color;
+  };
+  for (const dry of ["#7a5c3e", "#8a7a55", "#5d4a38"]) {
+    const [r, g, b] = leaf(dry).match(/[0-9a-f]{2}/g).map((v) => parseInt(v, 16));
+    assert.ok(g > r && g > b, dry);
+  }
+  assert.equal(leaf("#446633"), "#446633");
+  assert.equal(inLeaf("#7a2f3a", 1), "#7a2f3a");
+  const pot = yard(home([["planter", 0, 1, 1, "#8a5c3e", "yard"]])).find((c) => c.shape === "box");
+  assert.equal(pot.color, "#8a5c3e");
 });

@@ -12,7 +12,7 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [ ] Check that each drawing shows its own house: score it against its reserved photo and both neighbours.
 - [ ] Draw stairs inside a passage. The survey found one in 135 buildings.
 - [x] [Draw the second façade of corner buildings](LEARNINGS.md#corner-sides) where city photos show it. Cut and rounded corners are still drawn square.
-- [ ] Load homes by area. All drawn homes download at the start, about 6 KB each. Do this before going much past 600 homes.
+- [x] [Load homes by area](LEARNINGS.md#load-by-area). Split the outline by area too before going past 3,000 homes.
 - [x] [Lighten the viewer for phones](LEARNINGS.md#phone-faster). Compressed GPU textures are still open.
 - [x] Add ten shared wall textures and have the reader choose one per home.
 - [x] [Read each home with one Sonnet call](LEARNINGS.md#one-request), hold back doubtful homes automatically and [try 290 new homes](LEARNINGS.md#trial-290).
@@ -23,11 +23,11 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [ ] Hidden homes: 119 still borrow their windows and doors, 15 of them on Drolet, a test home included. Look again when a new drive without leaves appears.
 - [ ] Check four homes whose photos disagree with both survey and records: 7463 Boyer, 7511 Chabot, 7756–7764 De Gaspé and 7310 Chabot.
 - [x] [Use every Mapillary photo](LEARNINGS.md#more-photos): the project's own client, any contributor, flat photos included.
-- [ ] Read the 2,529 homes that have at least five city panoramas taken without leaves: 8,372 photos on 52 streets. About 2.3 GB for each thousand photos, so download, crop and delete by street. Homes must load by area first.
+- [x] [Read 100 homes on Henri-Julien from photos without leaves](LEARNINGS.md#bare-trees). 95 passed.
+- [ ] Read the other 1,760 homes at least 4.4 m wide with five city panoramas without leaves, street by street. A thousand photos take about 2.5 GB, so download, crop and delete by street. Then the narrower fronts.
 - [ ] 60 homes have flat photos only, and 417 only volunteer panoramas.
 - [ ] Not usable: Google Street View (Maps Platform terms 3.2.3 forbid bulk download and creating content from it) and Apple Look Around (terms 1.3 forbid derivative works, extraction and databases). The city's textured 3D models of 2013 and 2016 skip Villeray and their walls come from the air. Jakarto sells street panoramas and laser scans. Its Montréal coverage, price and licence are unknown.
 - [x] Drop views where another building stands in front of the home.
-- [ ] Read more homes: only 128 more have photos on the mini. Download, crop and delete street by street, after homes load by area.
 - [ ] Ground steps: doors at sidewalk level still get a stoop, and wide steps are drawn narrow.
 - [ ] Roof edges: put arched parapets in the plane of the wall and draw finials, brackets and shingled overhangs.
 - [ ] Shop fronts: recessed entrances, angled glass and doors that reach the ground.

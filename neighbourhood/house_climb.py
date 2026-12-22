@@ -55,7 +55,7 @@ def length(line):
     return sum(math.dist(p, q) for p, q in zip(line, line[1:]))
 
 
-def climb(landing, start, stair, at, measured, yard, ends):
+def climb(landing, start, stair, at, measured, yard, ends, middle=True):
     """The open part of the balcony railing and the stair, or None where nothing sensible fits.
 
     Every distance from the wall puts the foot at another place along it. The best one agrees with the
@@ -71,6 +71,13 @@ def climb(landing, start, stair, at, measured, yard, ends):
     limit = (ends[way > 0] - edge) * way
     limit = math.inf if limit < 0 else limit - SPAN / 2 - 5
     ahead_only = stair["course"] == "out" or limit < 60
+    # From an opening in the middle of the railing, the stair runs before the balcony.
+    before = (
+        middle and stair.get("leaves") == "front" and stair["course"] != "out"
+        and a + (b - a) / 4 < start < b - (b - a) / 4 and out + SPAN + 10 < yard
+    )
+    if before:
+        edge, near, limit, ahead_only = start - way * 45, out + SPAN / 2 + 3, math.inf, False
     slack = SEEN if stair["foot_seen"] else GUESSED
     found = []
     for z in range(int(near), max(int(near), int(yard) - 30) + 1, 10):
@@ -97,9 +104,9 @@ def climb(landing, start, stair, at, measured, yard, ends):
             strange = 0 if kind == SHAPES[stair["course"]] else UNLIKE if stair["sure"] else UNLIKE / 4
             found.append((((run / rise - PITCH) / SPREAD) ** 2 + miss**2 + off**2 + strange, kind, line))
     if not found:
-        return None
+        return climb(landing, start, stair, at, measured, yard, ends, middle=False) if before else None
     _, kind, line = min(found, key=lambda v: v[0])
-    opening = [start - 45, start + 45] if kind == "front" else "right" if way > 0 else "left"
+    opening = [start - 45, start + 45] if before or kind == "front" else "right" if way > 0 else "left"
     if kind == "corner":
         head, turn, foot = line
         route = [[head[0], level, head[1]], [turn[0], level, turn[1]], [foot[0], 860, foot[1]]]

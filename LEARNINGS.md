@@ -4,6 +4,43 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="bare-trees"></a>
+## 2026-12-22 | How well does the reader do on photos without leaves?
+
+**Question.** On a street nobody had read, how many homes pass when every photo dates from November to April?
+
+**Inputs.** 100 homes on Henri-Julien, 7176 to 7786, with 241 city panoramas. Six stretches had 100 unread homes in a row, each with at least five such panoramas. We took this one because it runs beside Drolet, before looking at any photo. The method was frozen at `aab3417`. Corner walls and fronts under 4.4 m wide were left out. The ten homes of the stretch read earlier do not count.
+
+**Result.** 95 of 100 homes passed the automatic checks. Of the 104 hidden homes read again earlier that day, about half passed. On most homes every photo agreed with the others. The five held back: two mostly hidden, one wider than the map, one without a visible end and one whose openings did not fit.
+
+**Check by eye.** 16 of the 95, drawn at random (seed 7), against their front photo. All 16 show their own house. 14 have doors, windows, balconies and stair in place. On the other two (7258 and 7611) the stair left the end of the balcony instead of its middle.
+
+**What changed afterwards.** (1) A stair the photos show leaving the middle of the railing now runs before the balcony, if the yard has room. Nine homes changed, four of them on other streets, and all nine agree better with their photo. (2) Shrubs and dry leaves came out brown in the summer scene. Orange to olive browns now turn green. Red leaves keep their colour. Henri-Julien is development data from here on.
+
+**Limits.** One author judged the sample by eye. Orange and tan brick is still too saturated, as at 7247.
+
+**Cost.** 4.8 M input and 0.77 M output Sonnet tokens for the main and detail readings, plus the smaller calls for doors and stairs. Cutting the photos took five minutes and reading them fourteen.
+
+**Next test.** Freeze the method again and read another street. About 1,760 unread homes at least 4.4 m wide have five such panoramas.
+
+<a id="load-by-area"></a>
+## 2026-12-22 | Can the viewer carry thousands of drawn homes?
+
+**Method.** [`homes.mjs`](street/homes.mjs) splits the drawings at build time: an outline of every home, the 200 homes others borrow most from, and the remaining pieces in squares of 320 m that load within 240 m of the visitor (160 m on a phone).
+
+**Result, same 485 homes, phone at a quarter of its speed.**
+
+| | All at once | By area |
+| --- | ---: | ---: |
+| First download | 9.3 MB | 8.2 MB |
+| Triangles, opening view | 2.12 million | 1.11 million |
+| Memory, opening view | 230 MB | 198 MB |
+| Start | 5.6 s | 4.9 s |
+
+The 95 homes above then added 0.1 MB to the first download. All at once they would have added about 0.5 MB. Desktop views from 140 m, 180 m and the opening distance look the same as before.
+
+**Limits.** The outline still grows with the number of homes, by about 0.8 KB each, so 3,000 homes would need 3 MB. Limiting the patterns to 200 homes changed which drawing some undrawn homes borrow, 7413 rue Drolet among them. The aerial view and district map are most of the remaining download.
+
 <a id="more-photos"></a>
 ## 2026-12-22 | What do the unused Mapillary photos add?
 

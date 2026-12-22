@@ -32,6 +32,10 @@ The [district viewer](https://montreal3d.vercel.app/#overview) uses five generat
 
 The search accepts business names, for example [Huis Clos](https://montreal3d.vercel.app/?q=huis+clos). A link with `?shop=<key>` selects an exact survey record. Each storefront card distinguishes estimated designs from signs drawn with a photographic reference. The city survey describes past occupancy. The viewer does not confirm that a business is still open.
 
+## Loading homes by area
+
+`npm run build` first runs `homes.mjs`, which divides `public/district/facades.bin` into what the viewer downloads. `homes.bin` has every drawn home in outline: walls, panes, balconies, stairs and entry paths. `patterns.bin` completes the 200 homes that others borrow most from. `homes/` has the remaining pieces in squares of 320 m, named after a hash of the drawings. A visitor below 165 m gets the squares around them, 240 m out on a desktop and 160 m on a phone. A home shows its outline until its square arrives. Leave `facades.bin` out of the release.
+
 ## Entrances and ground materials
 
 [View the corner from the sidewalk](https://montreal3d.vercel.app/?q=7479+drolet&view=street&look=entrance) or [look into the next garden](https://montreal3d.vercel.app/?q=7413+drolet&view=street&look=entrance). The entrance link aims across the setback for addresses with a mapped façade.
