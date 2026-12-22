@@ -269,6 +269,20 @@ def replacing(drawings, later, withdrawn=()):
     ] + later
 
 
+def rounded(value):
+    """Numbers to a tenth of a millimetre. More digits only make the download longer."""
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else round(value, 4)
+    if isinstance(value, dict):
+        return {k: rounded(v) for k, v in value.items()}
+    return [rounded(v) for v in value] if isinstance(value, (list, tuple)) else value
+
+
+def kept(drawings, asked, drawn):
+    """Earlier drawings that stay: homes nobody asked for, and hand-checked ones the photos could not replace."""
+    return [d for d in drawings if d["name"] not in asked or not d.get("read") and d["name"] not in drawn]
+
+
 def release(streets):
     district = json.loads(gzip.decompress((PUBLIC / "district/district.bin").read_bytes()))
     roofs = {r["id"]: r for r in district["buildings"]}
@@ -307,22 +321,21 @@ def release(streets):
         road = d["name"].partition(" ")[2]
         if road not in names:
             names.append(road)
+    asked = {
+        r["name"] for root, _ in streets for r in json.loads((root / "input.json").read_bytes())
+    }
+    current = kept(json.loads(gzip.decompress(target.read_bytes())), asked, {d["name"] for d in added})
+    for d in current:
+        if d["roof"] in groups:
+            groups[d["roof"]].append(d)
     for roof, rows in groups.items():
-        if not roofs[roof].get("pitch"):
+        # A mapped balcony cover stands before the walls, so such a roof keeps its outline.
+        if not roofs[roof].get("pitch") and not any("projection" in d for d in rows):
             sections(rows, roofs[roof])
     for d in added:
         # A roof the city already measured as pitched keeps its own slopes.
         d.pop("pitched", None)
-    # A hand-checked drawing keeps its place. Earlier releases of these homes go, left out or not.
-    replaced = {
-        r["name"] for root, _ in streets for r in json.loads((root / "input.json").read_bytes())
-    }
-    current = [
-        d for d in json.loads(gzip.decompress(target.read_bytes())) if d["name"] not in replaced
-    ]
-    if {d["roof"] for d in current} & groups.keys():
-        raise ValueError("Street already has drawings from another source")
-    combined = json.dumps(current + added, allow_nan=False, separators=(",", ":")).encode()
+    combined = json.dumps(rounded(current + added), allow_nan=False, separators=(",", ":")).encode()
     target.write_bytes(gzip.compress(combined, mtime=0))
     credits.write_text(attribution(credits.read_text(), names, ids))
     print(len(current), "kept,", len(added), "walls added at", len({d["name"] for d in added}), "addresses")

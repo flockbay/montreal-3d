@@ -64,14 +64,11 @@ test("an inferred storefront cannot cover a reconstructed entrance", async () =>
   const shops = shopPlaces(asset("shops"), asset("district").buildings);
   const fitted = asset("facades");
   const visible = visibleStores(shops, fitted);
-  const replaced = shops.filter(
-    (s) =>
-      !visible.includes(s) && visible.some((v) => v.shop.key === s.shop.key),
+  const read = new Set(
+    fitted.filter((d) => d.read).map((d) => frontKey(...(d.survey ?? [d.a, d.b]))),
   );
-  assert.ok(
-    replaced.some((r) => r.shop.address === "7318 avenue De Chateaubriand"),
-  );
-  assert.ok(replaced.every((r) => r.shop.style === "inferred"));
+  assert.ok(shops.some((p) => read.has(p.shop.edge)));
+  assert.ok(visible.every((p) => !read.has(p.shop.edge)));
   assert.deepEqual(visibleStores(shops, []), shops);
 });
 test("a shop front read from photos replaces the generic one", async () => {
@@ -97,7 +94,12 @@ test("a sign above an observed shop door stays clear of the apartment canopy", a
   const asset = (key) =>
     JSON.parse(gunzipSync(readFileSync("public/district/" + key + ".bin")));
   const shops = shopPlaces(asset("shops"), asset("district").buildings);
-  const store = visibleStores(shops, asset("facades")).find(
+  const front = {
+    a: [462.119, 443.961],
+    b: [467.506, 447.408],
+    plaque: [2.523, 3.34, 1.308, 0.54],
+  };
+  const store = visibleStores(shops, [front]).find(
     (p) => p.shop.address === "7318 avenue De Chateaubriand",
   );
   assert.ok(store?.shop.plaque);

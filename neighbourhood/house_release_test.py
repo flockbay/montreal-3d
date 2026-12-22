@@ -98,6 +98,14 @@ class HouseReleaseTest(unittest.TestCase):
         # Unless its photos showed another home.
         self.assertEqual(hr.replacing(first, [], {"2 a"}), first[:1])
 
+    def test_a_hand_checked_drawing_stays_until_photos_replace_it(self):
+        earlier = [{"name": "1 a"}, {"name": "2 a"}, {"name": "3 a", "read": True}, {"name": "4 a", "read": True}]
+        stay = hr.kept(earlier, asked={"1 a", "2 a", "3 a"}, drawn={"1 a"})
+        self.assertEqual([d["name"] for d in stay], ["2 a", "4 a"])
+
+    def test_numbers_keep_a_tenth_of_a_millimetre(self):
+        self.assertEqual(hr.rounded({"a": [1.23456789, 2.0, True, "x", None]}), {"a": [1.2346, 2, True, "x", None]})
+
     def test_a_drawing_is_misplaced_when_its_main_photo_moved_or_went_unused(self):
         view = lambda **at: {"views": {n: {"id": i, "x": x} for n, (i, x) in at.items()}}
         first = view(front=("p", 1.0), left=("q", -6.0))

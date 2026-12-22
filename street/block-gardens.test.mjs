@@ -161,7 +161,7 @@ test("winter strips deciduous crowns at both distances, including larch, then re
 test("each mapped shrub has a planted base and a stem in the same visibility group", () => {
   const read = (name) =>
     JSON.parse(gunzipSync(readFileSync("public/" + name + ".bin")));
-  const plants = read("district/facades").flatMap((d) => d.hedges ?? []);
+  const plants = JSON.parse(readFileSync("fixtures/fronts.json")).flatMap((d) => d.hedges ?? []);
   const { frontage } = gardens(
     read("district/district"),
     read("greenery/forest"),
