@@ -9,6 +9,7 @@ export type Label = {
   x: number;
   y: number;
   angle: number;
+  at: Point;
   anchor: Anchor;
 };
 export type View = {
@@ -153,7 +154,7 @@ export function placeLabels(
       else if (angle <= -Math.PI / 2) angle += Math.PI;
       taken.push(...dots);
       mine.push([x, y]);
-      placed.push({ name, rank, x, y, angle, anchor });
+      placed.push({ name, rank, x, y, angle, at: here, anchor });
     }
   }
   return placed;

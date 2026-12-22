@@ -348,7 +348,7 @@ export async function start(
     if (known) return known;
     const image = document.createElement("canvas"),
       ink = image.getContext("2d")!;
-    const font = `${rank ? 650 : 580} ${rank ? 14 : 13}px ${lettersFont}`;
+    const font = `${rank ? 620 : 540} ${rank ? 13 : 12}px ${lettersFont}`;
     ink.font = font;
     const width = ink.measureText(name).width;
     image.width = Math.ceil((width + 8) * lettersRatio);
@@ -357,9 +357,9 @@ export async function start(
     ink.font = font;
     ink.textBaseline = "middle";
     ink.lineJoin = "round";
-    ink.lineWidth = 4;
-    ink.strokeStyle = "#fffef6e6";
-    ink.fillStyle = "#173e37";
+    ink.lineWidth = 2.5;
+    ink.strokeStyle = "#3b403e99";
+    ink.fillStyle = "#d3d6d1";
     ink.strokeText(name, 4, 12);
     ink.fillText(name, 4, 12);
     const made = { image, width };
@@ -367,7 +367,10 @@ export async function start(
     return made;
   }
   let labels: Label[] = [];
-  function letter(range: number) {
+  // Metres from the camera where a street name starts to fade, then disappears.
+  const nameFade = 170,
+    nameLimit = 250;
+  function letter() {
     const width = canvas.clientWidth,
       height = canvas.clientHeight,
       ratio = lettersRatio;
@@ -392,7 +395,7 @@ export async function start(
         height,
         project: (x, z) => {
           v.set(x, y(x, z), z);
-          if (v.distanceTo(camera.position) > range * 2.1) return;
+          if (v.distanceTo(camera.position) > nameLimit) return;
           v.project(camera);
           if (v.z > 1) return;
           return [((v.x + 1) * width) / 2, ((1 - v.y) * height) / 2];
@@ -407,6 +410,13 @@ export async function start(
       pen.translate(label.x, label.y);
       pen.rotate(label.angle);
       const { image } = stamp(label.name, label.rank);
+      const [px, pz] = label.at;
+      const away = v.set(px, y(px, pz), pz).distanceTo(camera.position);
+      pen.globalAlpha = T.MathUtils.clamp(
+        (nameLimit - away) / (nameLimit - nameFade),
+        0,
+        1,
+      );
       const w = image.width / ratio,
         h = image.height / ratio;
       pen.drawImage(image, -w / 2, -h / 2, w, h);
@@ -572,7 +582,7 @@ export async function start(
       canvas.dataset.center = [t.x, t.z, heading]
         .map((n) => n.toFixed(3))
         .join();
-      letter(r);
+      letter();
       lettering.dataset.names = labels.map((l) => l.name).join("|");
       position(heading, !walking && orbit.getPolarAngle() < 0.05, walking);
       dirty = false;

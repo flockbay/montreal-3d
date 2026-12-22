@@ -33,7 +33,7 @@ async function run() {
       (await page.locator("canvas[data-names]").getAttribute("data-names"))
         .split("|")
         .filter(Boolean);
-    assert.ok((await names()).includes("Rue Jarry Est"), "overview names");
+    assert.deepEqual(await names(), [], "no names from far away");
     const from = await position();
     await page.mouse.move(510, 400);
     await page.mouse.down();
@@ -178,7 +178,7 @@ async function run() {
     await page.mouse.wheel(0, 200);
     await forward.waitFor({ state: "hidden" });
     assert.ok((await range()) > 20, "the wheel should leave the street");
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 2; i++) {
       await page.mouse.wheel(0, 100);
       await pause();
     }
