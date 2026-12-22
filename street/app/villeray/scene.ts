@@ -647,13 +647,7 @@ export async function start(
     const t = target(),
       px = t.x,
       pz = t.z;
-    if (
-      place?.roof &&
-      !place.shop &&
-      byName.has(place.name) &&
-      inspectFront(place)
-    )
-      return;
+    if (place?.roof && !place.shop && inspectFront(place)) return;
     let x = px,
       z = pz;
     const b =

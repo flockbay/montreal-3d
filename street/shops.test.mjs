@@ -64,12 +64,33 @@ test("an inferred storefront cannot cover a reconstructed entrance", async () =>
   const shops = shopPlaces(asset("shops"), asset("district").buildings);
   const fitted = asset("facades");
   const visible = visibleStores(shops, fitted);
-  const replaced = shops.filter((s) => !visible.includes(s));
+  const replaced = shops.filter(
+    (s) =>
+      !visible.includes(s) && visible.some((v) => v.shop.key === s.shop.key),
+  );
   assert.ok(
     replaced.some((r) => r.shop.address === "7318 avenue De Chateaubriand"),
   );
   assert.ok(replaced.every((r) => r.shop.style === "inferred"));
   assert.deepEqual(visibleStores(shops, []), shops);
+});
+test("a shop front read from photos replaces the generic one", async () => {
+  const { visibleStores } = await import("./app/villeray/shops.ts");
+  const shops = [
+    { shop: { key: "a", edge: "0,0/4,0" } },
+    { shop: { key: "b", edge: "4,0/8,0" } },
+  ];
+  const wall = {
+    a: [0, 1],
+    b: [4, 1],
+    survey: [
+      [0, 0],
+      [4, 0],
+    ],
+    read: true,
+  };
+  assert.deepEqual(visibleStores(shops, [wall]), [shops[1]]);
+  assert.deepEqual(visibleStores(shops, [{ ...wall, read: false }]), shops);
 });
 test("a sign above an observed shop door stays clear of the apartment canopy", async () => {
   const { visibleStores } = await import("./app/villeray/shops.ts");

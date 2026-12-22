@@ -26,7 +26,7 @@ At source revision `761edc7`, the [scene](street/app/villeray/scene.ts) can draw
 | Route | What we have | Where it stops |
 | --- | --- | --- |
 | [District model](street/app/villeray/model.ts) | 4,128 municipal roof outlines in Villeray. Most façades rely on rules. For example, the wall width sets the number of bays and an address seed picks the door side. | A plausible row of windows can bear little resemblance to the photo. |
-| [Filmed streets](street/app/villeray/survey.ts) | Both sides of one block of Drolet, with a municipal comparison on the even side. | The viewer has code to stream more rows. We have yet to test a second real capture on the phone. |
+| [Rue Drolet](LEARNINGS.md#drolet-rebuild) | One block drawn from city photos and compared with the filmed models. | The film models are private reference data and no longer ship. |
 | [Fitted public drawings](neighbourhood/kit_public.py) | All 46 drawings bind to the local public map, 40 on Saint-Denis and six on Henri-Julien. | These are drafts. The exporter squeezes deep recesses to fit in front of solid walls. |
 | [Four-street study](neighbourhood/block_trial.md) | 193 fronts with photo-based wall colours, including 146 with photo-based opening layouts. | The study loads a separate set of observations. The default map does not automatically inherit them. |
 | [AI architectural review](neighbourhood/architect.md) | 11 development cases and 42 more drawings on De Chateaubriand, each of the latter checked against a reserved view. | These drawings live in the research files. The same reviewer drew and judged them. |

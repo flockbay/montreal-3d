@@ -24,7 +24,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 | Median error, opening centre up | 0.20 m | 0.13 m |
 | Median error, roof | 0.49 m | 0.31 m |
 
-The 40 homes that passed `doubts` contain 220 of the film's 248 openings within 0.9 m, 89%. Door count matches on 23 of 40, windows 21, balconies 35.
+The 40 homes that passed `doubts` contain 220 of the film's 248 openings within 0.9 m, 89%. Door count matches on 23 of 40, windows 21, balconies 35. Later checks lowered the published homes to 35 of 54.
 
 **The film is not always right.** The even side was only filmed from across the street, and its models are partly guesses. At 7334 and 7359 the photos show balconies and windows the film model lacks. Two film lots are placeholders. The odd side is the fairer check.
 
@@ -35,6 +35,57 @@ The 40 homes that passed `doubts` contain 220 of the film's 248 openings within 
 **Limits.** Streets released before this used the shorter walls and the balcony-roof plane. Their counts were scored, their depths were not.
 
 **Next test.** Read the earlier streets again with fixes 1 to 3, and score a street nobody has looked at.
+
+<a id="trial-290"></a>
+## 2026-12-22 | Does the method hold on 290 homes it has never seen?
+
+**Question.** With no person looking, how many homes can be published from photos already on disk, and are they right?
+
+**Inputs.** 290 undrawn residential fronts on ten streets, each with at least two city photos: De Gaspé, Berri, Saint-Hubert, Boyer, des Écores, De Lorimier, Casgrain, Chabot, Lajeunesse and Henri-Julien. Reader, camera correction and wall rules as fixed on [Drolet](#drolet-rebuild). One Sonnet 5.6 request each. 30 cameras were kept out of every home's photos beforehand.
+
+**Result.** 167 homes published, 123 held back. Most common reasons in the first pass: mostly hidden 32, width differs from the map 31, half the front blank 20, no entrance 17.
+
+**Check.** I counted upper windows, upper doors, balconies and outside stairs in 15 of the 30 kept-out photos, those where the front was clearly visible, before opening the readings. Exact: windows 15 of 15, doors 14 of 15, balconies 15 of 15, stairs 13 of 13. The miss is one extra door at 8012-8016 Saint-Hubert.
+
+**Rules changed after looking.** The viewer's generic shop front no longer covers a home read from photos. Homes whose steps would reach the road are held back.
+
+At 7418 De Gaspé a tree hid the front, both ends included, and six steps in the photo became a blank base 3.9 m high. Two checks in [`house_check`](neighbourhood/house_check.py) now catch the class: no end of the front in sight, and a door more than four steps higher than the steps counted. They removed 11 of the 178 homes that had passed, and 2 on Drolet. The step limit was set after a stricter one removed 49 homes, many only one or two steps off.
+
+**Limits.** 7531-7539 Casgrain looked sound and is held back by the step check. The 15 scored homes are the easy ones, and all sit among the first 58 on the list, so the score says little about trees or the other streets. The counts were made by the assistant that built the method. Depths, colours and ground floors were not scored. Shop signs are often blank. Mapillary refused further downloads during the night, so only homes with photos on disk could be tried.
+
+**Next test.** Score homes from the other streets, including partly hidden ones.
+
+<a id="corner-sides"></a>
+## 2026-12-22 | Can a corner home show both its walls?
+
+**Question.** Do city photos of the side street let the same reader draw a corner building's second wall?
+
+**Inputs.** Every side wall that faces a road at a home already prepared for reading, with at least two photos on disk: 17 walls ([`house_sides`](neighbourhood/house_sides.py)). Same prompt, plus one note that the wall may have few openings and no entrance.
+
+**Result.** 15 of 17 readings passed. The other two were hidden by trees or cut off. At 7400 De Lorimier the drawn wall was compared by eye with the photo: windows, brick bands, corner stones and shop front agree. No other wall was scored.
+
+**Rules added.** A side wall may be mostly brick, so it skips the checks for entrances, blank walls and few openings. It is drawn only where the front is drawn.
+
+**Published.** 9 side walls, among those whose front passed too. One wall on a lane was dropped because its steps had no sidewalk to reach.
+
+**Limits.** Cut and rounded corners are still square. Most drawn corners have no side street photo on disk.
+
+<a id="phone-faster"></a>
+## 2026-12-22 | What made the viewer faster on a phone?
+
+**Method.** Same measurement as [before](#phone-load). A physical phone was not measured.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Start, CPU slowed four times | 6 to 8 s | 3.6 to 3.9 s |
+| Draw calls, opening view | 655 | 235 |
+| Draw calls, 7413 rue Drolet at street level | 343 | 265 |
+| Draw calls, whole neighbourhood | 2,318 | 255 |
+| Texture memory, opening view | about 200 MB | 94 MB |
+
+**What changed.** The filmed rows left. Each front path looked for its sidewalk among all 1,725 of Villeray, which took a quarter of the start time, and now skips the distant ones. The browser unpacks the map files itself. Above 900 m, crowns are drawn in 1,100 m groups, and roofs and walls in 500 m blocks. Phones get the aerial photo at half size.
+
+**Limits.** Triangles per frame barely moved: 1.9 million in the opening view with the 290-home trial added. Before those homes, the opening view took 197 draws. Homes still download all at once, 9.3 MB on a first visit.
 
 <a id="one-request"></a>
 ## 2026-12-21 | Can one request replace the whole review?

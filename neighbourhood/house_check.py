@@ -8,6 +8,7 @@ GUESSED = 0.2
 STRETCH = 0.16
 MISSING_END = 2.2
 PER_STOREY = 2
+EXTRA_STEPS = 4
 
 
 def doubts(reading, plans, notes, floors=None, corner=False, side=False):
@@ -41,6 +42,13 @@ def doubts(reading, plans, notes, floors=None, corner=False, side=False):
         found.append("width differs from the map")
     if max(notes["extended"][:2]) > MISSING_END:
         found.append("an end is out of sight")
+    if reading["edges"]["left"] is None and reading["edges"]["right"] is None:
+        found.append("no end in sight")
+    # The drawing adds steps when the door sits higher than the ones counted in the photo.
+    counted = max((s["risers"] for s in reading["entrance_steps"]), default=0)
+    drawn = max((a[2] for p in plans.values() for a in p.get("approaches", [])), default=0)
+    if counted and drawn - counted > EXTRA_STEPS:
+        found.append("steps do not reach the door")
     if floors and abs(max(o["floor"] for o in openings) - floors) > 1:
         found.append("storeys differ from the city's records")
     storeys = max(o["floor"] for o in openings)

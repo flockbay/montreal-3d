@@ -165,7 +165,7 @@ def drawings(root, readings, roofs, district=None):
         skipped |= held_back(root, readings, rows, plans, notes, roofs, district).keys()
     if skipped:
         print("left out:", ", ".join(rows[k]["name"] for k in sorted(skipped)))
-    result = []
+    result, blocked = [], set()
     for key, plan in plans.items():
         row, shape = rows[key], shapes[key]
         if (row.get("parent") or key) in skipped:
@@ -184,6 +184,8 @@ def drawings(root, readings, roofs, district=None):
         if plan.get("hidden"):
             # Another front stands before this mapped wall, which only keeps its colour.
             d |= {"wall": [], "boxes": [], "rods": []}
+        # The photos already show this home's own shop front, or that it has none.
+        d["read"] = True
         if row.get("piece"):
             d["piece"] = True
         if row.get("side"):
@@ -204,7 +206,16 @@ def drawings(root, readings, roofs, district=None):
         if level:
             d["paving"] = level
         sink(d, plan)
+        curb = home.get("curb")
+        if district and "path" in d:
+            _, _, z, _, _, length, *_ = d["boxes"][d["path"]]
+            # A side wall on a lane has no sidewalk for its steps to reach.
+            if z - length / 2 > (curb or (0 if row.get("side") else math.inf)) - bump:
+                blocked.add((d["name"], "side" in d))
         result.append(d)
+    if blocked:
+        print("held back, steps reach the road:", ", ".join(sorted(name for name, _ in blocked)))
+        result = [d for d in result if (d["name"], "side" in d) not in blocked]
     return sorted(result, key=lambda d: walk(d["name"]))
 
 

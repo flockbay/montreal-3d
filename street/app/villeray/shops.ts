@@ -86,13 +86,23 @@ export function display(kind: string) {
   return "clear";
 }
 
-// Keep observed openings in place when the sign has its own measured bounds.
+// Keep observed openings in place when the sign has its own measured bounds,
+// and leave out the generic shop front where the photos gave the real one.
 export function visibleStores(
   shops: ShopPlace[],
-  drawings: Pick<import("./facades").Drawing, "a" | "b" | "plaque">[],
+  drawings: Pick<
+    import("./facades").Drawing,
+    "a" | "b" | "plaque" | "survey" | "read"
+  >[],
 ) {
   const walls = new Map(drawings.map((d) => [frontKey(d.a, d.b), d.plaque]));
-  return shops.map((place) => {
+  const read = new Set(
+    drawings
+      .filter((d) => d.read)
+      .map((d) => frontKey(...(d.survey ?? ([d.a, d.b] as [Point, Point])))),
+  );
+  const shown = shops.filter((p) => !read.has(p.shop.edge));
+  return shown.map((place) => {
     const plaque = walls.get(place.shop.edge);
     return plaque ? { ...place, shop: { ...place.shop, plaque } } : place;
   });

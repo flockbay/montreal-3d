@@ -55,6 +55,18 @@ class CheckTest(unittest.TestCase):
     def test_storeys_two_away_from_the_records(self):
         self.assertIn("storeys differ from the city's records", check(whole(openings=ROW), floors=3))
 
+    def test_a_front_with_neither_end_in_sight(self):
+        r = whole(openings=ROW)
+        self.assertEqual(check({**r, "edges": {**r["edges"], "right": None}}), [])
+        self.assertIn("no end in sight", check({**r, "edges": {**r["edges"], "left": None, "right": None}}))
+
+    def test_a_door_far_higher_than_its_steps_reach(self):
+        high = opening("d", "solid_door", "entrance", 1, 2, 2.6, 4.7)
+        step = {"door": "d", "risers": 5, "steps_x": None, "landing_left": None, "landing_right": None}
+        self.assertIn("steps do not reach the door", check(whole(openings=[high, *ROW[1:]], entrance_steps=[step])))
+        fits = {**step, "risers": 12}
+        self.assertNotIn("steps do not reach the door", check(whole(openings=[high, *ROW[1:]], entrance_steps=[fits])))
+
 
 if __name__ == "__main__":
     unittest.main()

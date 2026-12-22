@@ -9,11 +9,13 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] [Survey about 150 corners, shops, recent condos, apartment blocks, schools and churches for missing blocks](LEARNINGS.md#corner-survey).
 - [x] Build the common ones, with dormers, arcades and vestibules.
 - [ ] Draw stairs inside a passage. The survey found one in 135 buildings.
-- [ ] Draw the second façade of corner buildings.
-- [ ] Load homes by area.
-- [ ] [Lighten the viewer for phones](LEARNINGS.md#phone-load). Load the filmed rows only nearby, merge far blocks, compress textures and unpack data in the background.
+- [x] [Draw the second façade of corner buildings](LEARNINGS.md#corner-sides) where city photos show it. Cut and rounded corners are still drawn square.
+- [ ] Load homes by area. All drawn homes download at the start, about 6 KB each. Do this before going much past 600 homes.
+- [x] [Lighten the viewer for phones](LEARNINGS.md#phone-faster). Compressed GPU textures are still open.
 - [x] Add ten shared wall textures and have the reader choose one per home.
-- [ ] [Read each home with one Sonnet call](LEARNINGS.md#sonnet-reader), hold back doubtful homes automatically and try 300 new homes.
+- [x] [Read each home with one Sonnet call](LEARNINGS.md#one-request), hold back doubtful homes automatically and [try 290 new homes](LEARNINGS.md#trial-290).
+- [x] [Rebuild Drolet from city photos and retire the film](LEARNINGS.md#drolet-rebuild).
+- [ ] Read the 155 homes drawn before 22 December again, with camera positions, short walls and balcony roofs corrected.
 
 ## Municipal reconstruction across streets
 
@@ -29,7 +31,7 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [ ] Restore front gardens where the map puts homes too close to the road, as on the even side of Lajeunesse.
 - [ ] Draw or merge unnamed pieces of municipal wall beside a home, as at 7896 Saint-Hubert.
 - [ ] Look for photos without leaves on De Gaspé 7900–8008.
-- [ ] Draw corner buildings: read the side street photos too, then add cut and rounded corners and a second façade.
+- [ ] Draw cut and rounded corners.
 - [ ] Add dormers, arcades and enclosed vestibules.
 - [ ] Fix the bay on 2-storey gable houses whose top is read too low (s047, left out of the release).
 - [ ] Repeat the block survey outside Villeray before reconstructing another borough.

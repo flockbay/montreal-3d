@@ -17,6 +17,8 @@ export type Drawing = {
   // A short stretch of wall that the mapped faces leave out.
   piece?: boolean;
   side?: boolean;
+  // Drawn from photos, shop front included.
+  read?: boolean;
   hedges?: [number, number, number][];
   rampRails?: [number, number];
   upper?: Point[][];
