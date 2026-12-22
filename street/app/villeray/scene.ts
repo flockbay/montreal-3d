@@ -54,7 +54,9 @@ import {
   type Drawing,
 } from "./facades";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
-import { terrain, buildings, gardens, details, brickFacing } from "./model";
+import { terrain, buildings, gardens, details } from "./model";
+import { wallSurfaces } from "./surfaces";
+import { lettering as signLettering } from "./lettering";
 import {
   mainFace,
   observations,
@@ -80,6 +82,7 @@ export async function start(
     bark,
     yardFile,
     drawingFile,
+    facing,
   ] = await Promise.all([
     fetch("/district/district.bin", { signal }),
     new T.TextureLoader().loadAsync("/district/ground.webp"),
@@ -91,6 +94,7 @@ export async function start(
     records.length
       ? undefined
       : fetch("/district/facades.bin", { signal }).catch(() => undefined),
+    wallSurfaces().catch(() => undefined),
   ]);
   if (!file.ok) throw Error("Missing map");
   const data: District = JSON.parse(
@@ -190,9 +194,11 @@ export async function start(
   const architecture = facadeMeshes(
     fitted,
     (x, z) => pavementHeight(data.heights, x, z) + sidewalkRise,
-    fitted.length ? brickFacing() : undefined,
+    facing,
     data,
   );
+  const words = signLettering(architecture.signs);
+  if (words) architecture.add(words);
   const showDrives = { value: municipalOn };
   for (const material of [surface.material, paths.courts.material])
     cutDriveways(material, architecture.cuts, showDrives);

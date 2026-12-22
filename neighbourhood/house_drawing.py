@@ -4,7 +4,7 @@ from statistics import median
 
 import numpy as np
 
-from neighbourhood import house_inset, house_site, house_trim
+from neighbourhood import house_inset, house_parts, house_site, house_trim
 from neighbourhood.block_architect import cells
 from neighbourhood.house_blocks import face, holes, segments
 from neighbourhood.house_views import ABOVE, BELOW, MARGIN
@@ -25,6 +25,9 @@ KINDS = {
     "shop": "shop",
     "ribbon": "ribbon",
     "block": "block",
+    "grid": "grid",
+    "curtain": "curtain",
+    "louvre": "louvre",
 }
 DOORS = {"glazed", "small", "side", "double", "slider"}
 DEPTH = 1.2
@@ -261,7 +264,12 @@ def fitted(openings, wall):
     return placed, dropped
 
 
-def dress(plan, finish, height):
+def railing(finish):
+    """The railing colour, or plain black iron where the reader saw no railing to name."""
+    return finish["railing"] if finish["railing"].startswith("#") else "#222224"
+
+
+def dress(plan, finish, height, surfaces):
     """Add the lower facing, the roof band and the lintels the kit leaves off sliding doors."""
     l, t, r, b = plan["wall"]
     details = plan.setdefault("details", [])
@@ -269,8 +277,11 @@ def dress(plan, finish, height):
     if finish["foundation"] and finish["foundation_top"] is not None:
         base = max(t + 60, min(b, height(finish["foundation_top"])))
         plan["lintelFloor"] = base
-    layers = [(finish["lower_wall"], finish["lower_wall_top"], base, 0.5), (finish["foundation"], finish["foundation_top"], b, 1.2)]
-    for color, edge, bottom, z in layers:
+    layers = [("lower_wall", base, 0.5), ("foundation", b, 1.2)]
+    for part, bottom, z in layers:
+        color, edge = finish[part], finish[f"{part}_top"]
+        material = surfaces.get(part, "none")
+        tile = [] if material == "none" else [house_parts.surface(plan, material)]
         if not color or edge is None:
             continue
         top = max(t + 60, height(edge))
@@ -289,7 +300,7 @@ def dress(plan, finish, height):
             for x0, x1, y0, y1 in cells({"wall": [start, top, end, bottom], "openings": own}):
                 w, h = (x1 - x0) * 100, (y1 - y0) * 100
                 details.append(
-                    [200 + (x0 + x1) * 50, 860 - (y0 + y1) * 50, w, h, z + lift, 3, color]
+                    [200 + (x0 + x1) * 50, 860 - (y0 + y1) * 50, w, h, z + lift, 3, color, *tile]
                 )
     if finish["roof_edge"] == "sloped_band":
         bottom = finish["roof_edge_bottom"]
@@ -313,6 +324,7 @@ def draw(house, reading, level=None):
     reading = house_trim.prepared(reading)
     site = reading.get("site")
     trim = reading.get("trim")
+    surfaces = reading.get("surfaces", {})
     # Steps and stairs have to land before the road.
     # The viewer draws a front 20 cm before the mapped wall, which brings the road closer.
     yard = min(YARD, max(260, round((house.get("curb") or 9) * 100) - 20))
@@ -341,7 +353,7 @@ def draw(house, reading, level=None):
         plans[name] = {
             "wall": [200, 860 - round(top * 100), 200 + round((b - a) * 100), 860],
             "trim": finish["trim"],
-            "iron": finish["railing"],
+            "iron": railing(finish),
             "stone": "#c8bba6",
             "brick": finish["wall"],
             "door": finish["door"],
@@ -354,7 +366,8 @@ def draw(house, reading, level=None):
             "cornice": finish["roof_edge"] == "bracketed_cornice",
             "garage": finish["garage"] or finish["door"],
             "mailboxes": False,
-            "handrail": finish["railing"],
+            "handrail": railing(finish),
+            "surface": surfaces.get("wall", "smooth_brick"),
         }
         marks[name] = []
 
@@ -536,7 +549,7 @@ def draw(house, reading, level=None):
         )
         if site:
             house_site.steps(plan, site, entries[name])
-        dress(plan, finish, height)
+        dress(plan, finish, height, surfaces)
 
     for s in outside[:1]:
         level = height(s["level"])
@@ -593,6 +606,14 @@ def draw(house, reading, level=None):
                 return owner(house, frame, frame.x(px)) == n
 
             house_site.fit(plan, site, lambda px, n=name: local(n, frame.x(px)), height, eye_at(name), on)
+    if reading.get("parts"):
+        for name, plan in plans.items():
+
+            def mine(px, n=name):
+                return owner(house, frame, frame.x(px)) == n
+
+            own = {k: o for k, o in placed.items() if where[k] == name}
+            house_parts.fit(plan, reading["parts"], lambda px, n=name: local(n, frame.x(px)), height, eye_at(name), own, mine)
     return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.stretch, "extended": growth}
 
 

@@ -104,6 +104,20 @@ def crop(walls, plan, meta, image):
     )
 
 
+def closest(walls, plan, meta, image, pixels=180):
+    """A sharp patch from the middle of the wall, to judge what it is made of."""
+    span, bottom, top = min(4.5, plan["width"]), 1.2, min(5.2, max(3.0, plan["height"] - 0.5))
+    origin, basis = frame(walls[0])
+    x = plan["origin"] + plan["width"] / 2 + (np.arange(round(span * pixels)) + 0.5) / pixels - span / 2
+    z = top - (np.arange(round((top - bottom) * pixels)) + 0.5)[:, None] / pixels
+    pose, heading = projection.camera(meta)
+    u, v = projection.project(origin + x[:, None] * basis[:, 0], z, pose, heading)
+    return projection.sample(
+        image,
+        *projection.source_uv(np.broadcast_to(u, v.shape).astype("f"), v.astype("f"), projection.camera_rotation(meta)),
+    )
+
+
 def oriented(paths):
     """Read camera records, borrowing a tilt from the same drive where one is an outlier."""
     records = {k: json.loads(p.read_bytes()) for k, p in paths.items()}
@@ -281,6 +295,9 @@ def prepare(key, walls, sources, records, held, out):
             **{k: v[k] for k in ("id", "angle", "clear")},
             **{k: cameras[v["index"]][k] for k in ("x", "z", "h")},
         }
+    near = min(record["views"].values(), key=lambda v: abs(v["angle"]) - 0.4 * v["clear"])["id"]
+    sharp = closest(walls, plan, records[near], cv.imread(str(sources[near].with_suffix(".jpg"))))
+    cv.imwrite(str(folder / "close.jpg"), brighten(sharp), [1, 88])
     if len(aligned) >= 5:
         cv.imwrite(str(folder / "merged.jpg"), ticks(composite, box), [1, 88])
     (folder / "house.json").write_text(json.dumps(record, indent=1, ensure_ascii=False))

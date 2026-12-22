@@ -87,8 +87,7 @@ async function tour(browser, width, height) {
     args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
   });
   try {
-    await tour(browser, 390, 844);
-    await tour(browser, 1440, 900);
+    await Promise.all([tour(browser, 390, 844), tour(browser, 1440, 900)]);
   } finally {
     await browser.close();
   }

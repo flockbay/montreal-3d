@@ -86,6 +86,17 @@ def drawing(f, name, width, m):
             if m.get("yard")
             else {}
         ),
+        **{k: m[k] for k in ("surface",) if k in m},
+        **(
+            {
+                "signs": [
+                    [round((l - middle) * scale, 3), round((r - middle) * scale, 3), round(b - grade, 3), round(t - grade, 3), *rest]
+                    for l, r, b, t, *rest in m["signs"]
+                ]
+            }
+            if m.get("signs")
+            else {}
+        ),
         **({"pitched": pitch(m["pitched"], middle, scale)} if m.get("pitched") else {}),
         **(
             {

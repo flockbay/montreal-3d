@@ -204,6 +204,11 @@ class HouseDrawingTest(unittest.TestCase):
         # Seen at 6 m from a camera at 4 m, a wall 3 m further back is really at 6.4 m.
         self.assertEqual(plan["openings"][0][1], 200 + 140)
 
+    def test_railing_colour_falls_back_to_black_iron(self):
+        r = reading()
+        r["finish"]["railing"] = "none"
+        self.assertEqual(hd.draw(HOUSE, r)[0]["f1"]["iron"], "#222224")
+
 
 if __name__ == "__main__":
     unittest.main()

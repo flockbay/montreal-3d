@@ -213,23 +213,6 @@ function masonry() {
   });
 }
 
-export function brickFacing() {
-  const material = masonry();
-  material.vertexColors = false;
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <uv_vertex>",
-      `
-      #include <uv_vertex>
-      vec3 wallPoint=(instanceMatrix*vec4(position,1.)).xyz;
-      vec3 along=normalize(instanceMatrix[0].xyz);
-      vMapUv=vec2(dot(wallPoint,along)/5.04,wallPoint.y/4.8);
-    `,
-    );
-  };
-  return material;
-}
-
 function glazing() {
   const material = new T.MeshLambertMaterial({
     vertexColors: true,

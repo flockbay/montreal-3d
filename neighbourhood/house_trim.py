@@ -65,7 +65,9 @@ SCHEMA = thing(
     portals=many(thing(door={"type": "string"}, width=NUMBER, color=COLOR, recessed=FLAG)),
     glazing=many(thing(id={"type": "string"}, kind=choice("ribbon", "glass_block"))),
 )
-GLAZING = {"ribbon": "ribbon", "glass_block": "block"}
+GLAZING = {
+    "ribbon": "ribbon", "glass_block": "block", "many_panes": "grid", "curtain_wall": "curtain", "louvre": "louvre",
+}
 LABELS = "The openings already measured, with their ids:"
 
 
@@ -306,6 +308,10 @@ def merged(out):
         path = out / "insets" / f"{key}.json"
         if path.exists():
             reading["insets"] = json.loads(path.read_bytes())["insets"]
+        path = out / "surface" / f"{key}.json"
+        if path.exists():
+            chosen = json.loads(path.read_bytes())["surface"]
+            reading["surfaces"] = {"wall": chosen["main_wall"], **{k: chosen[k] for k in ("lower_wall", "foundation")}}
     return readings
 
 

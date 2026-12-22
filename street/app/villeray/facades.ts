@@ -25,15 +25,30 @@ export type Drawing = {
   brick: string;
   iron: string;
   // Left, right, bottom, top, then colour, front and back where a section differs,
-  // and the turn of a wall that does not face the street squarely.
-  wall: [number, number, number, number, string?, number?, number?, number?][];
+  // the turn of a wall that does not face the street squarely, and its surface.
+  wall: [
+    number,
+    number,
+    number,
+    number,
+    string?,
+    number?,
+    number?,
+    number?,
+    number?,
+  ][];
+  // Which tile of `surfaces` covers the walls that do not name their own.
+  surface?: number;
   // Flat faces at any angle: roof slopes, bay tops and gables.
   sheets?: [string, XYZ[]][];
   // Kind, left, right, height and colour of what lines the sidewalk.
   yard?: [YardKind, number, number, number, string][];
+  // Left, right, bottom, top, distance before the wall, colour and words of each sign.
+  signs?: Sign[];
   // Left, right, bottom, top and depth of each recess behind the front wall.
   insets?: [number, number, number, number, number][];
-  // Centre, size and colour, then a tilt towards the street and a turn about the vertical.
+  // Centre, size and colour, then a tilt towards the street, a turn about the vertical
+  // and the surface of a part built like a wall.
   boxes: [
     number,
     number,
@@ -44,10 +59,12 @@ export type Drawing = {
     string,
     number?,
     number?,
+    number?,
   ][];
   rods: [XYZ, XYZ, number, string][];
   flight: [XYZ, XYZ][];
 };
+export type Sign = [number, number, number, number, number, string, string];
 export type Drawings = Map<Face, Drawing>;
 
 export const driveSpecs = (d: Drawing) =>
@@ -467,6 +484,20 @@ function yardFront(
   }
 }
 
+// The same box, with the surface of every wall it is drawn for.
+function surfaced(unit: T.BufferGeometry, walls: [T.Matrix4, string, number][]) {
+  const geometry = new T.BufferGeometry().setIndex(unit.index);
+  for (const name of ["position", "normal", "uv"])
+    geometry.setAttribute(name, unit.attributes[name]);
+  return geometry.setAttribute(
+    "surface",
+    new T.InstancedBufferAttribute(
+      new Float32Array(walls.map(([, , tile]) => tile)),
+      1,
+    ),
+  );
+}
+
 export function facadeMeshes(
   drawings: Drawing[],
   height: Height,
@@ -482,6 +513,7 @@ export function facadeMeshes(
   }
   const cuts: Cut[] = [];
   const hedges: XYZ[] = [];
+  const signs: [T.Matrix4, Sign][] = [];
   const solid = new T.MeshLambertMaterial();
   const walks: Array<(x: number, z: number) => boolean> = [];
   const paths = new T.MeshLambertMaterial({ vertexColors: true });
@@ -493,7 +525,7 @@ export function facadeMeshes(
   });
   for (const rows of tiles.values()) {
     const objects: [T.Matrix4, string][] = [];
-    const walls: [T.Matrix4, string][] = [];
+    const walls: [T.Matrix4, string, number][] = [];
     const steps: number[] = [];
     const drives: number[] = [],
       driveColors: number[] = [];
@@ -504,6 +536,7 @@ export function facadeMeshes(
     for (const d of rows) {
       const ground = height((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2);
       const frame = frontageFrame(d, ground);
+      for (const sign of d.signs ?? []) signs.push([frame, sign]);
       for (const drive of driveSpecs(d))
         driveway(
           drive,
@@ -525,15 +558,27 @@ export function facadeMeshes(
         color: string,
         tilt = 0,
         turn = 0,
-        wall = false,
+        surface?: number,
       ) {
         const local = new T.Matrix4().makeScale(w, h, depth);
         if (tilt) local.premultiply(new T.Matrix4().makeRotationX(-tilt));
         if (turn) local.premultiply(new T.Matrix4().makeRotationY(turn));
         local.setPosition(x, y, z);
-        (wall ? walls : objects).push([local.premultiply(frame), color]);
+        local.premultiply(frame);
+        if (surface === undefined) objects.push([local, color]);
+        else walls.push([local, color, surface]);
       }
-      for (const [l, r, b, t, tint, front = 0, back = -0.29, turn = 0] of d.wall)
+      for (const [
+        l,
+        r,
+        b,
+        t,
+        tint,
+        front = 0,
+        back = -0.29,
+        turn = 0,
+        surface = d.surface ?? 0,
+      ] of d.wall)
         box(
           (l + r) / 2,
           (b + t) / 2,
@@ -544,7 +589,7 @@ export function facadeMeshes(
           tint ?? d.brick,
           0,
           turn,
-          true,
+          surface,
         );
       let fitRail: ReturnType<typeof approach>;
       for (const [i, b] of d.boxes.entries()) {
@@ -634,17 +679,15 @@ export function facadeMeshes(
       }
     }
     for (const parts of [objects, walls]) {
+      const facing = parts === walls && masonry;
       const mesh = new T.InstancedMesh(
-        unit,
-        parts === walls && masonry ? masonry : solid,
+        facing ? surfaced(unit, walls) : unit,
+        facing || solid,
         parts.length,
       );
       parts.forEach(([matrix, color], i) => {
         mesh.setMatrixAt(i, matrix);
-        mesh.setColorAt(
-          i,
-          new T.Color(color).multiplyScalar(parts === walls ? 1.25 : 1),
-        );
+        mesh.setColorAt(i, new T.Color(color));
       });
       group.add(mesh);
     }
@@ -689,6 +732,7 @@ export function facadeMeshes(
     }
   }
   return Object.assign(group, {
+    signs,
     cuts,
     hedges,
     canPlant: (x: number, z: number) => !walks.some((inside) => inside(x, z)),

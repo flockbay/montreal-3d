@@ -7,7 +7,7 @@ A part reads one optional key of the plan and draws through `box` and `rod`.
 import math
 from itertools import pairwise
 
-from neighbourhood import house_roofs
+from neighbourhood import house_parts, house_roofs
 
 WALL = 0.29
 RISEN = 1.6
@@ -140,7 +140,7 @@ def slant_at(plan, x):
     return next((s for s in slants(plan) if s.left <= x < s.right), None)
 
 def cut(rect, zones):
-    """Divide a wall rectangle along coloured zones. The last zone listed wins."""
+    """Divide a wall rectangle along zones, as (rect, (colour, material) or None). The last one wins."""
     pieces = [(rect, None)]
     for zone in zones:
         l, t, r, b = zone["box"]
@@ -153,7 +153,7 @@ def cut(rect, zones):
             for part in ((x0, y0, x1, c), (x0, e, x1, y1), (x0, c, a, e), (d, c, x1, e)):
                 if part[0] < part[2] and part[1] < part[3]:
                     result.append((part, tint))
-            result.append(((a, c, d, e), zone["color"]))
+            result.append(((a, c, d, e), (zone["color"], zone["material"])))
         pieces = result
     return pieces
 
@@ -180,8 +180,8 @@ def outline(plan):
 
 
 def wall(plan, cells):
-    """Wall rectangles in metres: [left, right, bottom, top, colour, front, back]."""
-    zones = [z for z in plan.get("zones", []) if z["material"] == "brick"]
+    """Wall rectangles in metres: [left, right, bottom, top, colour, front, back, turn, surface]."""
+    zones = [z for z in plan.get("zones", []) if z["material"].endswith("brick")]
 
     def metres(rect, color, front=0.0, back=-WALL):
         x0, y0, x1, y1 = rect
@@ -213,7 +213,9 @@ def wall(plan, cells):
             for piece, tint in cut(rect, zones):
                 front = bay["projection"] / 100 if bay else 0.0
                 for strip in house_roofs.under_gable(piece, plan["gable"]) if "gable" in plan else [piece]:
-                    yield metres(strip, tint or (bay and bay["color"]), front)
+                    color, material = tint or (bay and bay["color"], None)
+                    part = metres(strip, color, front)
+                    yield [*part, 0, house_parts.surface(plan, material)] if material else part
         if bay and not bay.get("side") and top < plan["wall"][1]:
             # The section stands above the roof, so close it behind.
             yield metres((a, top, b, plan["wall"][1]), bay["color"], -0.02, -RISEN)
@@ -248,28 +250,19 @@ def clear(plan, left, right, top, bottom, cells):
 
 
 def facings(plan, box, cells):
-    """Stone and panel areas, with joints, and the raised courses and ornaments of a brick wall."""
+    """Stone and panel areas, and the raised courses and ornaments of a brick wall."""
 
-    def slab(rect, z, depth, color):
+    def slab(rect, z, depth, color, *surface):
         x0, y0, x1, y1 = rect
         lift = face(plan, (x0 + x1) / 2, (y0 + y1) / 2)
-        box((x0 + x1) / 2, (y0 + y1) / 2, z + lift, x1 - x0, y1 - y0, depth, color)
+        box((x0 + x1) / 2, (y0 + y1) / 2, z + lift, x1 - x0, y1 - y0, depth, color, *surface)
 
     for zone in plan.get("zones", []):
-        if zone["material"] == "brick":
+        if zone["material"].endswith("brick"):
             continue
         l, t, r, b = zone["box"]
         for rect in clear(plan, l, r, t, b, cells):
-            slab(rect, 0.8, 3, zone["color"])
-        joint = shade(zone["color"], 0.8)
-        if zone["material"] == "stone":
-            for y in range(round(t) + 26, round(b) - 8, 26):
-                for rect in clear(plan, l, r, y, y + 1.4, cells):
-                    slab(rect, 1.2, 3, joint)
-        elif zone["material"] == "siding":
-            for y in range(round(t) + 14, round(b) - 4, 14):
-                for rect in clear(plan, l, r, y, y + 1, cells):
-                    slab(rect, 1.2, 3, joint)
+            slab(rect, 0.8, 3, zone["color"], house_parts.surface(plan, zone["material"]))
     for band in plan.get("bands", []):
         for rect in clear(plan, band["left"], band["right"], band["top"], band["bottom"], cells):
             slab(rect, 1.5, 6, band["color"])
@@ -523,6 +516,8 @@ def sheets(plan):
 def outside(plan, deep):
     """What the viewer places itself: sloping faces, the main roof and the front yard."""
     result = {"deep": deep} if deep else {}
+    if "surface" in plan:
+        result["surface"] = house_parts.surface(plan)
     if faces := sheets(plan):
         result["sheets"] = faces
     if yard := plan.get("yard"):
@@ -569,6 +564,7 @@ def add(plan, box, rod, rail, lining, cells):
     heads(plan, box)
     surrounds(plan, box)
     covers(plan, box, rod)
+    house_parts.add(plan, box, lining, face, lambda l, r, t, b: clear(plan, l, r, t, b, cells))
     cap = plan.get("roofline", {}).get("cap", plan.get("cap", "#b7b4a7"))
     for (x0, y0, x1, _), front, over in outline(plan):
         box((x0 + x1) / 2, y0 - 2.5, (front - 29) / 2, x1 - x0 + over, 6, 29 + front + 8, cap)

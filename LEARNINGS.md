@@ -4,6 +4,21 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="corner-survey"></a>
+## 2026-12-21 | Which blocks do corners, shops, condos and public buildings need?
+
+**Question.** Which pieces are missing for the buildings the earlier survey barely saw?
+
+**Inputs.** 156 buildings drawn at random by type: corners, shops, recent condos, apartment blocks, schools and churches. Sonnet 5.6 read two or three straightened city photos of each and listed what the kit could not draw. Code: [`house_survey`](neighbourhood/house_survey.py).
+
+**Result.** 135 were visible, 21 had no usable photo. Buildings needing each piece: sign lettering 49, curtain wall 17, pilasters 13, columns 12, murals 8, arched openings 7, car passages 6, many-pane windows 6, vertical fins 6, loading doors 6, towers 5, rounded walls 5, ramps 5, enclosed vestibules 4, set-back storeys 4, corner entrances 3. Fire escapes, rose windows and stairs inside a passage appeared once each. Wall air conditioners (27) and roof equipment (17) are common and small.
+
+**Built.** Sign lettering, arches, many-pane, curtain and louvred windows, pilasters, corner stones, columns, fins, enclosed vestibules and dormers ([`house_parts`](neighbourhood/house_parts.py)). Ten wall surfaces (four bricks, painted brick, two stones, stucco, siding, panel) come from one 178 KB [generated image](neighbourhood/wall_textures.py). Sonnet chose a surface for the 254 homes already drawn.
+
+**Limits.** One model did the counting and nobody checked it building by building. Towers, rounded walls, set-back storeys, murals, ivy, roof equipment and fire escapes are not drawn. The new pieces have unit tests but no released home uses them yet.
+
+**Next test.** Read the new homes with these pieces offered and compare with the photos.
+
 <a id="sonnet-reader"></a>
 ## 2026-12-21 | Can a cheaper model read the houses?
 

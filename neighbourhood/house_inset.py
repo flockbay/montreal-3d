@@ -29,7 +29,7 @@ SCHEMA = thing(
         )
     )
 )
-SHALLOWEST, DEEPEST = 0.3, 2.5
+SHALLOWEST, DEEPEST = 0.3, 4
 
 
 def read(folder, reading):

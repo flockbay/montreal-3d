@@ -1,0 +1,123 @@
+"""Draw the seamless wall surfaces that the viewer tints with each home's own colour.
+
+Every surface is one square tile of `METRES`. Its average is mid-grey, so a tinted wall keeps the
+colour read from the photographs. Bricks and stones follow Montréal's usual sizes.
+"""
+
+import argparse
+from pathlib import Path
+
+import cv2 as cv
+import numpy as np
+
+PUBLIC = Path(__file__).resolve().parents[1] / "street/public"
+SIZE = 512
+METRES = 2.44
+SURFACES = (
+    "smooth_brick", "rough_brick", "mixed_brick", "long_brick", "painted_brick",
+    "cut_stone", "rough_stone", "stucco", "siding", "panel",
+)
+
+
+def grain(rng, sigma, amount):
+    """Seamless noise with one spot size, around zero."""
+    field = rng.standard_normal((SIZE, SIZE)).astype("f")
+    pad = int(4 * sigma) + 2
+    field = cv.GaussianBlur(np.pad(field, pad, mode="wrap"), (0, 0), sigma)[pad:-pad, pad:-pad]
+    return amount * field / field.std()
+
+
+def units(rng, courses, across, joint, shift=0.5, jitter=0.0, uneven=0.0):
+    """Label map of bricks in running bond, with their distance to the nearest joint in pixels."""
+    heights = np.ones(courses) + (rng.uniform(-uneven, uneven, courses) if uneven else 0)
+    rows = np.r_[0, np.cumsum(heights / heights.sum() * SIZE)]
+    label, inner = np.zeros((SIZE, SIZE), int), np.zeros((SIZE, SIZE), "f")
+    y = np.arange(SIZE) + 0.5
+    x = np.arange(SIZE) + 0.5
+    count = 0
+    for i in range(courses):
+        lines = (np.arange(across) + (shift * (i % 2))) / across * SIZE
+        if jitter:
+            lines = np.sort(lines + rng.uniform(-jitter, jitter, across) * SIZE / across + rng.uniform(0, SIZE / across))
+        lines = np.sort(lines % SIZE)
+        band = np.where((y > rows[i]) & (y < rows[i + 1]))[0]
+        which = np.searchsorted(lines, x) % across
+        gaps = np.abs((x[:, None] - lines[None] + SIZE / 2) % SIZE - SIZE / 2).min(1)
+        up = np.minimum(y[band] - rows[i], rows[i + 1] - y[band])
+        label[band] = count + which
+        inner[band] = np.minimum(up[:, None], gaps[None])
+        count += across
+    return label, inner - joint / 2, count
+
+
+def tinted(rng, label, count, tone, hue, outliers=0.0):
+    """One brightness and slight colour for each brick."""
+    light = rng.normal(0, tone, count)
+    if outliers:
+        dark = rng.random(count) < outliers
+        light[dark] -= rng.uniform(0.2, 0.42, dark.sum())
+    warm = rng.normal(0, hue, count)
+    rgb = np.exp(light[:, None] + np.stack([warm, warm * 0.1, -warm], 1))
+    return rgb[label].astype("f")
+
+
+def masonry(rng, courses, across, joint, tone, hue, mortar, rough, outliers=0.0, wobble=0.6, **bond):
+    label, inner, count = units(rng, courses, across, joint, **bond)
+    inner = inner + grain(rng, 2.2, wobble)
+    face = np.clip(inner / 1.4 + 0.5, 0, 1)[..., None]
+    colour = tinted(rng, label, count, tone, hue, outliers) * np.exp(
+        grain(rng, 0.7, rough) + grain(rng, 5, rough * 0.6)
+    )[..., None]
+    # Each unit catches light on its upper edge and shades its lower one.
+    relief = np.roll(face[..., 0], 1, 0) - np.roll(face[..., 0], -1, 0)
+    joints = mortar * np.exp(grain(rng, 0.8, 0.05))[..., None] * np.ones(3, "f")
+    return (colour * face + joints * (1 - face)) * (1 - 0.28 * relief[..., None])
+
+
+def draw(name):
+    rng = np.random.default_rng(SURFACES.index(name) + 11)
+    if name == "smooth_brick":
+        return masonry(rng, 36, 12, 2.0, 0.055, 0.018, 1.16, 0.03)
+    if name == "rough_brick":
+        return masonry(rng, 36, 12, 2.3, 0.12, 0.035, 1.22, 0.085, outliers=0.05, wobble=0.9)
+    if name == "mixed_brick":
+        return masonry(rng, 36, 12, 2.3, 0.21, 0.07, 1.12, 0.08, outliers=0.16, wobble=0.9)
+    if name == "long_brick":
+        return masonry(rng, 40, 6, 1.7, 0.09, 0.03, 0.8, 0.035, shift=0.33)
+    if name == "painted_brick":
+        return masonry(rng, 36, 12, 1.9, 0.018, 0.004, 0.86, 0.02)
+    if name == "cut_stone":
+        return masonry(rng, 8, 4, 2.2, 0.055, 0.014, 0.72, 0.045, wobble=0.3)
+    if name == "rough_stone":
+        return masonry(rng, 14, 6, 3.4, 0.13, 0.03, 0.74, 0.13, wobble=1.8, jitter=0.3, uneven=0.3)
+    if name == "stucco":
+        return np.exp(grain(rng, 1.1, 0.05) + grain(rng, 28, 0.03))[..., None] * np.ones(3, "f")
+    if name == "siding":
+        # Boards of 12 cm, each shaded by the one above.
+        y = (np.arange(SIZE) / SIZE * 20) % 1
+        board = np.where(y < 0.1, 0.62 + 2.6 * y, 1.02 - 0.05 * y)[:, None] * np.exp(grain(rng, 0.9, 0.018))
+        return board[..., None] * np.ones(3, "f")
+    # Large panels with a dark open joint.
+    label, inner, count = units(rng, 2, 2, 3, shift=0)
+    face = np.clip(inner / 1.2 + 0.5, 0, 1)[..., None]
+    return (tinted(rng, label, count, 0.02, 0.004) * np.exp(grain(rng, 1.5, 0.012))[..., None]) * (0.45 + 0.55 * face)
+
+
+def encode(surface):
+    """Linear ratios stored as sRGB, with the average at half of full scale."""
+    linear = np.clip(surface / surface.mean() * 0.5, 0, 1)
+    srgb = np.where(linear <= 0.0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - 0.055)
+    return np.round(srgb * 255).astype("uint8")
+
+
+def sheet():
+    return np.vstack([encode(draw(name)) for name in SURFACES])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=PUBLIC / "textures/walls.webp")
+    args = parser.parse_args()
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    cv.imwrite(str(args.out), sheet()[..., ::-1], [cv.IMWRITE_WEBP_QUALITY, 72])
+    print(args.out.stat().st_size, "bytes")

@@ -101,7 +101,7 @@ class HouseSiteTest(unittest.TestCase):
         plan, d = drawn({})
         self.assertFalse({"roof", "gable", "yard", "chimneys", "skirt", "stepSides"} & plan.keys())
         self.assertFalse({"sheets", "yard", "pitched"} & d.keys())
-        self.assertEqual(house_blocks.outside(plan, []), {})
+        self.assertEqual(house_blocks.outside(plan, []), {"surface": 0})
 
 
 if __name__ == "__main__":

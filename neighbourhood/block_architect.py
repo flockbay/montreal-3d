@@ -5,7 +5,7 @@ import json
 import math
 from pathlib import Path
 
-from neighbourhood import house_blocks
+from neighbourhood import house_blocks, house_parts
 
 
 def plans():
@@ -163,12 +163,13 @@ def construct(plan, width):
     shops = iter(plan.get("shops", []))
     front = 0
 
-    def box(x, y, z, w, h, d, color):
+    def box(x, y, z, w, h, d, color, surface=None, yaw=0):
         if plan.get("insets") and z + front < -13 and house_blocks.inset_at(plan, x, y):
             deep.append(len(boxes))
         if turn:
             deep.append(len(boxes))
             x, z = turn.place(x - 200, z)
+            yaw = turn.yaw
         boxes.append(
             [
                 width / 2 - (x - 200) / 100,
@@ -178,7 +179,8 @@ def construct(plan, width):
                 h / 100,
                 d / 100,
                 color,
-                *([0, turn.yaw] if turn else []),
+                *([0, yaw] if yaw or surface is not None else []),
+                *([] if surface is None else [surface]),
             ]
         )
         return boxes[-1]
@@ -256,6 +258,9 @@ def construct(plan, width):
             "ribbon",
             "block",
             "shop",
+            "grid",
+            "curtain",
+            "louvre",
         ):
             raise ValueError(kind)
         door = kind in (
@@ -290,6 +295,10 @@ def construct(plan, width):
             box(x, y, -12, w, h, 12, plan.get("garage", "#282426"))
             for i in range(1, 6):
                 box(x, b + h * i / 6, -5, w, 3, 4, "#352f29")
+            return
+        if kind in ("grid", "curtain", "louvre"):
+            part = {"grid": house_parts.grid_window, "curtain": house_parts.curtain, "louvre": house_parts.louvre}
+            part[kind](box, (a, b, c, d), plan.get("glassFrame", trim))
             return
         frame = plan.get("door", trim) if door else trim
         if kind in ("dark", "split"):
@@ -557,8 +566,9 @@ def construct(plan, width):
         turn = None
         front = 0
     house_blocks.add(plan, box, rod, rail, lining, cells)
-    for x, y, w, h, z, d, color in plan.get("details", []):
-        box(x, y, z, w, h, d, color)
+    signs = house_parts.boards(plan, box, house_blocks.face)
+    for x, y, w, h, z, d, color, *facing in plan.get("details", []):
+        box(x, y, z, w, h, d, color, *facing)
 
     def base(a, b, y, z, color):
         """What closes the space under an entrance landing."""
@@ -891,4 +901,5 @@ def construct(plan, width):
         **({"roof": (860 - t) / 100} if special else {}),
         **({"deep": deep, "insets": house_blocks.openings_in_metres(plan)} if plan.get("insets") else {}),
         **house_blocks.outside(plan, deep),
+        **({"signs": signs} if signs else {}),
     }
