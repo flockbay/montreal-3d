@@ -4,6 +4,31 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="six-streets"></a>
+## 2026-12-22 | Does the reader hold up over 800 homes on six streets?
+
+**Inputs.** Unread homes at least 4.4 m wide with five city panoramas from November to April. Same reader and examples as for the [first 100](#bare-trees). Two shared rules changed on the way: the stair before the balcony and the [width check](#car-lane).
+
+| Street | Read | Drawn |
+| --- | ---: | ---: |
+| Henri-Julien, the rest | 224 | 210 |
+| De Chateaubriand | 77 | 76 |
+| Boyer | 92 | 85 |
+| Christophe-Colomb | 91 | 79 |
+| De Lorimier | 163 | 156 |
+| Papineau | 157 | 127 |
+| Total | 804 | 733 |
+
+**Check by eye.** 12 drawn homes per street, at random (seed 7), against their front photo. All 72 show their own house. Seen wrong: a stair on the wrong side (8532 Henri-Julien, corrected by the stair rule), a small balcony left out (7211 Boyer) and a winter car shelter drawn as a porch (8050 Papineau).
+
+**Held back.** On Papineau, 21 of the 30 homes held back have openings that do not fit. Elsewhere the reasons are spread out.
+
+**Also fixed.** Two long front paths on Christophe-Colomb sank up to 2 cm under the lawn. A path now rises with the ground between the steps and the sidewalk.
+
+**Limits.** One author judged the sample by eye. Tan and orange brick is still too saturated.
+
+**Cost.** Photos deleted after each street. Reading took about ten seconds a home with ten readers at once, and all 804 used about 7% of a week of the Claude subscription, other work of the day included.
+
 <a id="car-lane"></a>
 ## 2026-12-22 | Why do so many right readings fail the width check?
 

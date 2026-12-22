@@ -24,7 +24,10 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [ ] Check four homes whose photos disagree with both survey and records: 7463 Boyer, 7511 Chabot, 7756–7764 De Gaspé and 7310 Chabot.
 - [x] [Use every Mapillary photo](LEARNINGS.md#more-photos): the project's own client, any contributor, flat photos included.
 - [x] [Read 100 homes on Henri-Julien from photos without leaves](LEARNINGS.md#bare-trees). 95 passed.
-- [ ] Read the other 1,760 homes at least 4.4 m wide with five city panoramas without leaves, street by street. A thousand photos take about 2.5 GB, so download, crop and delete by street. Then the narrower fronts.
+- [x] [Read 804 more homes on six streets](LEARNINGS.md#six-streets). 733 drawn.
+- [ ] Read the remaining 950 or so homes at least 4.4 m wide with five city panoramas without leaves: Saint-Denis 276, Lajeunesse 119, Saint-Hubert 106, then the shorter stretches. Download, crop and delete by street. Then the narrower fronts.
+- [ ] Find out why openings do not fit on 21 homes of Papineau. Many fronts there have a garage or a flat half below the yard.
+- [ ] Leave temporary winter car shelters out of the drawing.
 - [ ] 60 homes have flat photos only, and 417 only volunteer panoramas.
 - [ ] Not usable: Google Street View (Maps Platform terms 3.2.3 forbid bulk download and creating content from it) and Apple Look Around (terms 1.3 forbid derivative works, extraction and databases). The city's textured 3D models of 2013 and 2016 skip Villeray and their walls come from the air. Jakarto sells street panoramas and laser scans. Its Montréal coverage, price and licence are unknown.
 - [x] Drop views where another building stands in front of the home.
