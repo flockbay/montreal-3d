@@ -4,7 +4,7 @@ from statistics import median
 
 import numpy as np
 
-from neighbourhood import house_inset, house_parts, house_site, house_trim
+from neighbourhood import house_craft, house_inset, house_parts, house_site, house_trim
 from neighbourhood.block_architect import cells
 from neighbourhood.house_blocks import face, holes, segments
 from neighbourhood.house_views import ABOVE, BELOW, MARGIN
@@ -363,7 +363,7 @@ def draw(house, reading, level=None):
             "decks": [],
             "posts": finish["balcony_posts"],
             "plainLintel": True,
-            "lintel": finish["stone_lintels"],
+            "lintel": finish["stone_lintels"] and not reading.get("detail"),
             "cornice": finish["roof_edge"] == "bracketed_cornice",
             "garage": finish["garage"] or finish["door"],
             "mailboxes": False,
@@ -615,6 +615,14 @@ def draw(house, reading, level=None):
 
             own = {k: o for k, o in placed.items() if where[k] == name}
             house_parts.fit(plan, reading["parts"], lambda px, n=name: local(n, frame.x(px)), height, eye_at(name), own, mine)
+    if reading.get("detail"):
+        for name, plan in plans.items():
+
+            def its(px, n=name):
+                return owner(house, frame, frame.x(px)) == n
+
+            own = {k: o for k, o in placed.items() if where[k] == name}
+            house_craft.fit(plan, reading["detail"], lambda px, n=name: local(n, frame.x(px)), height, own, its)
     return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.stretch, "extended": growth}
 
 

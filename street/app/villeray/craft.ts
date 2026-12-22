@@ -107,6 +107,10 @@ function hanging(random: () => number, door = false): Hanging {
             : "shade";
 }
 
+// What a photo showed behind the glass, where it showed anything.
+const seen = (behind?: string): Hanging | undefined =>
+  hangings.find((h) => h === behind);
+
 // Four bars around an opening `w` by `h`, `bar` wide and `depth` deep from `out`.
 function border(
   put: Place,
@@ -125,6 +129,43 @@ function border(
     put(u, v + s * (h / 2 - bar / 2), out, w - 2 * bar, bar, depth, color);
 }
 
+// Column widths, the share of a top light, and whether each column slides up.
+function layout(
+  kind: string,
+  division: string,
+  w: number,
+  h: number,
+): [number[], number, boolean] {
+  const even = (n: number) => Array<number>(n).fill(1 / n);
+  const three = w > 1.9 ? [0.26, 0.48, 0.26] : even(3);
+  switch (division) {
+    case "one":
+      return [[1], 0, false];
+    case "sash":
+      return [[1], 0, true];
+    case "cross":
+      return [even(2), 0, true];
+    case "transom_one":
+      return [[1], 0.27, false];
+    case "transom_two":
+      return [even(2), 0.27, false];
+    case "transom_three":
+      return [three, 0.27, false];
+    case "two":
+      return [even(2), 0, false];
+    case "three":
+      return [three, 0, false];
+    case "grid":
+      return [even(Math.max(2, Math.round(w / 0.45))), 0, false];
+  }
+  const light = h > 1.55 ? 0.24 : 0;
+  if (kind === "pair" || kind === "stair") return [even(2), light, false];
+  if (kind === "triple") return [three, light, false];
+  if (kind === "sash")
+    return w > h * 1.15 ? [even(2), 0, false] : [[1], 0, true];
+  return [[1], 0, false];
+}
+
 export function windowParts(
   put: Place,
   w: number,
@@ -133,6 +174,8 @@ export function windowParts(
   frame: string,
   sill: string,
   look: Hanging,
+  division = "",
+  panes: [number, number] = [1, 1],
 ) {
   const glass = glazed + hangings.indexOf(look);
   const dark = tone(frame, 0.72);
@@ -141,44 +184,40 @@ export function windowParts(
   const iw = w - 0.11,
     ih = h - 0.11;
   put(0, 0, -0.165, iw, ih, 0.02, pane, glass);
-  const upright = (u: number, wide = 0.05, v = 0, tall = ih) => {
-    put(u, v, -0.115, wide, tall, 0.08, frame);
-    put(u, v, -0.07, wide * 0.45, tall, 0.02, frame);
-  };
-  const rail = (v: number, wide = 0.05, u = 0, across = iw) =>
-    put(u, v, -0.11, across, wide, 0.09, frame);
-  if (kind === "sash") {
-    if (w > h * 1.15) {
-      // A wide low window slides sideways.
-      upright(0, 0.055);
-      border(put, iw / 4, 0, iw / 2, ih, 0.032, -0.13, 0.05, frame);
-    } else {
-      // Two sashes, the lower one in front of the upper one.
-      rail(0, 0.055);
-      border(put, 0, ih / 4, iw, ih / 2, 0.034, -0.14, 0.04, frame);
-      border(put, 0, -ih / 4, iw, ih / 2, 0.042, -0.105, 0.05, frame);
-    }
-  } else if (kind === "pair" || kind === "triple") {
-    const n = kind === "pair" ? 2 : 3;
-    const light = h > 1.55 ? ih * 0.24 : 0;
-    const widths = n === 3 && w > 1.9 ? [0.26, 0.48, 0.26] : Array(n).fill(1 / n);
-    let u = -iw / 2;
-    const low = ih - light;
-    widths.forEach((part, i) => {
-      const span = iw * part;
-      if (i) upright(u, 0.06, -light / 2, low);
-      border(put, u + span / 2, -light / 2, span, low, 0.04, -0.13, 0.05, frame);
-      u += span;
-    });
-    if (light) {
-      rail(ih / 2 - light, 0.06);
-      border(put, 0, ih / 2 - light / 2, iw, light, 0.03, -0.135, 0.04, frame);
-    }
-  } else if (kind === "stair") {
+  const [columns, light, sash] = layout(kind, division, w, h);
+  const top = light ? ih * light : 0,
+    low = ih - top,
+    mid = -top / 2;
+  const bar = (u: number, v: number, wide: number, tall: number) =>
+    put(u, v, -0.112, wide, tall, 0.085, frame);
+  let left = -iw / 2;
+  columns.forEach((part, i) => {
+    const span = iw * part,
+      u = left + span / 2;
+    if (i) bar(left, mid, 0.055, low);
+    if (sash) {
+      // The lower sash runs in front of the upper one.
+      bar(u, mid, span, 0.052);
+      border(put, u, mid + low / 4, span, low / 2, 0.032, -0.14, 0.04, frame);
+      border(put, u, mid - low / 4, span, low / 2, 0.04, -0.106, 0.05, frame);
+    } else border(put, u, mid, span, low, 0.036, -0.132, 0.05, frame);
+    left += span;
+  });
+  if (top) {
+    bar(0, ih / 2 - top, iw, 0.06);
+    border(put, 0, ih / 2 - top / 2, iw, top, 0.028, -0.135, 0.04, frame);
+  }
+  // Thin bars that divide the panes themselves.
+  const [across, down] = panes;
+  for (let i = 1; i < across; i++)
+    put(iw * (i / across - 0.5), 0, -0.148, 0.016, ih, 0.02, frame);
+  for (let i = 1; i < down; i++)
+    put(0, ih * (i / down - 0.5), -0.148, iw, 0.016, 0.02, frame);
+  if (kind === "stair") {
     const rows = Math.max(2, Math.round(h / 0.55));
-    for (let i = 1; i < rows; i++) rail(ih * (i / rows - 0.5), 0.035);
-    upright(0, 0.035);
-  } else border(put, 0, 0, iw, ih, 0.036, -0.13, 0.05, frame);
+    for (let i = 1; i < rows; i++) bar(0, ih * (i / rows - 0.5), iw, 0.035);
+  }
+  if (sill === "none") return;
   // The sill slopes out over the wall, with a drip under its nose.
   put(0, -h / 2 - 0.045, 0.02, w + 0.2, 0.09, 0.2, sill, stone);
   put(0, -h / 2 - 0.098, 0.005, w + 0.16, 0.022, 0.13, tone(sill, 0.8), stone);
@@ -202,6 +241,8 @@ export function doorParts(
   leaf: string,
   side: number,
   look: Hanging,
+  division = "",
+  transom = h > 2.24,
 ) {
   const glass = glazed + hangings.indexOf(look);
   const back = -0.165;
@@ -235,8 +276,8 @@ export function doorParts(
     left = -w / 2 + 0.07,
     right = w / 2 - 0.07;
   const foot = -h / 2 + 0.03;
-  if (h > 2.24) {
-    const bar = foot + 2.06;
+  if (transom && h > 1.9) {
+    const bar = foot + Math.min(2.06, h * 0.82);
     put(0, bar + 0.03, -0.085, w - 0.14, 0.06, 0.13, frame);
     const tall = top - bar - 0.06;
     put(0, top - tall / 2, back, w - 0.14, tall, 0.02, pane, glass);
@@ -264,20 +305,25 @@ export function doorParts(
     const line = tone(leaf, 0.72),
       lift = tone(leaf, 1.12);
     // Glass sits in the leaf between its stiles, so the leaf is built around it.
-    const lower = kind === "small" ? tall * 0.62 : tall * 0.3,
+    const share =
+      { none: 1, small: 0.72, half: 0.5, long: 0.27, full: 0.09 }[division] ??
+      (kind === "small" ? 0.62 : 0.3);
+    const lower = tall * share,
       stile = Math.min(0.13, inner * 0.17),
-      head = kind === "small" ? 0.17 : 0.13;
+      head = share > 0.6 ? 0.17 : 0.13;
     put(u, foot + lower / 2, -0.13, inner, lower, 0.05, leaf);
     for (const s of [-1, 1])
       put(u + s * (inner / 2 - stile / 2), v + lower / 2, -0.13, stile, tall - lower, 0.05, leaf);
-    put(u, top - head / 2, -0.13, inner - 2 * stile, head, 0.05, leaf);
+    if (share < 1) put(u, top - head / 2, -0.13, inner - 2 * stile, head, 0.05, leaf);
     const gw = inner - 2 * stile,
       gh = tall - lower - head,
       gv = top - head - gh / 2;
-    put(u, gv, -0.15, gw, gh, 0.02, pane, glass);
-    border(put, u, gv, gw + 0.03, gh + 0.03, 0.028, -0.1, 0.025, lift);
+    if (gh > 0.05) {
+      put(u, gv, -0.15, gw, gh, 0.02, pane, glass);
+      border(put, u, gv, gw + 0.03, gh + 0.03, 0.028, -0.1, 0.025, lift);
+    }
     // Raised panels under the glass, two across and one or two high.
-    const rows = kind === "small" ? 2 : 1,
+    const rows = lower > 1.7 ? 3 : lower > 1 ? 2 : lower > 0.4 ? 1 : 0,
       across = inner > 0.62 ? 2 : 1;
     const area = lower - 0.2,
       pw = (inner - 0.14 - 0.08 * across) / across,
@@ -387,22 +433,36 @@ function corniceParts(put: Place, w: number, color: string) {
   }
 }
 
-function deckParts(put: Place, w: number, thick: number, depth: number, color: string) {
+function deckParts(
+  put: Place,
+  w: number,
+  thick: number,
+  depth: number,
+  color: string,
+  underside = "boards",
+  below?: string,
+) {
   // Boards underfoot and overhead, closed by a rim the colour of the balcony.
   const plank = woody(color) ? color : "#8d7a66";
-  const under = woody(color) ? tone(color, 0.95) : tone(color, 0.9);
+  const under = below ?? tone(color, woody(color) ? 0.95 : 0.9);
+  const ceiling =
+    underside === "boards" ? wood : underside === "concrete" ? stone : undefined;
   const rim = Math.max(0.16, thick);
   put(0, -0.018, depth / 2 + 0.02, w + 0.08, 0.036, depth + 0.05, plank, wood);
-  put(0, -rim + 0.02, depth / 2, w - 0.08, 0.02, depth - 0.06, under, wood);
+  put(0, -rim + 0.02, depth / 2, w - 0.08, 0.02, depth - 0.06, under, ceiling);
   put(0, -rim / 2 - 0.03, depth - 0.02, w, rim - 0.02, 0.045, color, wood);
   for (const s of [-1, 1])
     put(s * (w / 2 - 0.022), -rim / 2 - 0.03, depth / 2, 0.045, rim - 0.02, depth - 0.05, color, wood);
-  const n = Math.max(1, Math.round(w / 0.62));
-  for (let i = 1; i < n; i++)
-    put(w * (i / n - 0.5), -rim + 0.002, depth / 2, 0.045, 0.035, depth - 0.08, tone(under, 0.86), wood);
 }
 
-export function railParts(b: Bench, p: XYZ, q: XYZ, height: number, color: string) {
+export function railParts(
+  b: Bench,
+  p: XYZ,
+  q: XYZ,
+  height: number,
+  color: string,
+  style = "plain",
+) {
   const at = (f: number, h: number): XYZ => [
     p[0] + (q[0] - p[0]) * f,
     p[1] + (q[1] - p[1]) * f + h,
@@ -413,13 +473,43 @@ export function railParts(b: Bench, p: XYZ, q: XYZ, height: number, color: strin
   b.rod(at(0, height), at(1, height), 0.042, color, 0.024);
   b.rod(at(0, height - 0.1), at(1, height - 0.1), 0.016, color);
   b.rod(at(0, 0.09), at(1, 0.09), 0.02, color);
-  const n = Math.max(1, Math.round(run / 0.115));
+  const wooden = style === "wood";
+  const n = Math.max(1, Math.round(run / (wooden ? 0.14 : 0.115)));
+  const slim = wooden ? 0.036 : 0.0125;
+  // Flat curls and rings lie in the plane of the railing.
+  const loop = (f: number, h: number, size: number, turns = 1) => {
+    let last: XYZ | undefined;
+    const steps = Math.round(8 * turns);
+    for (let k = 0; k <= steps; k++) {
+      const a = (k * Math.PI) / 4,
+        s = turns > 1 ? size * (1 - (0.75 * k) / steps) : size;
+      const next = at(f + (s * Math.cos(a)) / run, h + s * Math.sin(a));
+      if (last) b.rod(last, next, 0.009, color);
+      last = next;
+    }
+  };
+  if (style === "rings" || style === "scrolls") {
+    const gap = 0.115,
+      count = Math.floor(run / gap);
+    for (let i = 0; i < count; i++)
+      loop((i + 0.5) / count, height - 0.05, 0.043);
+    if (style === "scrolls")
+      for (let i = 2; i < n - 1; i += 4) {
+        loop(i / n, height * 0.62, 0.085, 1.75);
+        loop(i / n, height * 0.36, 0.085, 1.75);
+      }
+  }
+  if (style === "twisted")
+    for (let i = 1; i < n; i += 2) {
+      const [x, y, z] = at(i / n, height * 0.5);
+      b.boxes.push([x, y, z, 0.026, 0.12, 0.026, color, 0, 0.7]);
+    }
   for (let i = 0; i <= n; i++) {
     const end = i === 0 || i === n;
     b.rod(
       at(i / n, end ? 0 : 0.09),
       at(i / n, end ? height + 0.05 : height),
-      end ? 0.034 : 0.0125,
+      end ? (wooden ? 0.09 : 0.034) : slim,
       color,
     );
     if (end) {
@@ -429,11 +519,17 @@ export function railParts(b: Bench, p: XYZ, q: XYZ, height: number, color: strin
   }
 }
 
-function postParts(b: Bench, p: XYZ, q: XYZ, color: string) {
+function postParts(b: Bench, p: XYZ, q: XYZ, color: string, style = "twin_bars") {
+  if (style === "pole" || style === "wood" || style === "none") {
+    b.rod(p, q, style === "wood" ? 0.12 : 0.062, color);
+    b.boxes.push([q[0], q[1] + 0.015, q[2], 0.17, 0.03, 0.17, color]);
+    b.boxes.push([p[0], p[1] - 0.03, p[2], 0.16, 0.05, 0.16, color]);
+    return;
+  }
   for (const s of [-1, 1])
     b.rod([p[0] + s * 0.075, p[1], p[2]], [q[0] + s * 0.075, q[1], q[2]], 0.026, color);
   const tall = p[1] - q[1];
-  const n = Math.max(1, Math.round(tall / 0.75));
+  const n = Math.max(1, Math.round(tall / (style === "scrolled" ? 0.32 : 0.75)));
   for (let i = 0; i < n; i++) {
     const y = q[1] + (tall * (i + 0.5)) / n;
     // A ring held between the two bars.
@@ -447,6 +543,62 @@ function postParts(b: Bench, p: XYZ, q: XYZ, color: string) {
   }
   b.boxes.push([q[0], q[1] + 0.012, q[2], 0.24, 0.025, 0.12, color]);
   b.boxes.push([p[0], p[1] - 0.03, p[2], 0.22, 0.05, 0.07, color]);
+}
+
+function capParts(
+  put: Place,
+  w: number,
+  color: string,
+  courses: number,
+  pattern: boolean,
+  brick: string,
+  surface: number,
+) {
+  put(0, 0.005, -0.38, w, 0.05, 1.0, color);
+  put(0, -0.05, 0.075, w, 0.09, 0.025, tone(color, 0.93));
+  // Rows of brick step out under the edge of the roof.
+  for (let i = 0; i < courses; i++)
+    put(0, -0.15 - 0.15 * i, 0.03 - 0.006 * i, w - 0.02, 0.07, 0.07, tone(brick, 1.05), surface);
+  if (!pattern) return;
+  const y = -0.2 - 0.15 * courses,
+    n = Math.max(4, Math.round(w / 0.23));
+  for (let i = 0; i < n; i++)
+    for (const row of [0, 1])
+      if ((i + row) % 2 === 0)
+        put(w * ((i + 0.5) / n - 0.5), y - 0.075 * row, 0.02, 0.11, 0.07, 0.05, tone(brick, 1.12));
+}
+
+function fixtureParts(put: Place, h: number, kind: string, color: string) {
+  const glow = "#f3e6c0";
+  if (kind === "wall_lamp") {
+    put(0, 0.05, 0.02, 0.09, 0.14, 0.04, color);
+    put(0, 0.09, 0.08, 0.025, 0.025, 0.12, color);
+    put(0, 0, 0.13, 0.1, 0.17, 0.1, glow, glazed + hangings.indexOf("frosted"));
+    put(0, 0.1, 0.13, 0.14, 0.035, 0.14, color);
+    put(0, -0.095, 0.13, 0.11, 0.02, 0.11, color);
+  } else if (kind === "mailbox") {
+    put(0, 0, 0.055, 0.34, 0.2, 0.11, color);
+    put(0, 0.11, 0.065, 0.36, 0.03, 0.14, tone(color, 1.2));
+    put(0, 0.03, 0.115, 0.22, 0.014, 0.008, tone(color, 0.5));
+  } else if (kind === "number_plate") {
+    put(0, 0, 0.012, 0.24, 0.12, 0.024, color);
+    for (const u of [-0.07, -0.025, 0.025, 0.07])
+      put(u, 0, 0.026, 0.024, 0.065, 0.006, tone(color, 0.25));
+  } else if (kind === "downspout") {
+    put(0, 0, 0.05, 0.075, h, 0.06, color);
+    put(0, h / 2, 0.075, 0.17, 0.14, 0.14, color);
+    for (let v = -h / 2 + 0.5; v < h / 2; v += 1.6)
+      put(0, v, 0.045, 0.11, 0.03, 0.075, tone(color, 0.8));
+    put(0, -h / 2 + 0.03, 0.13, 0.08, 0.07, 0.18, color);
+  } else if (kind === "air_conditioner") {
+    put(0, 0, 0.2, 0.56, 0.38, 0.42, color);
+    for (let i = 0; i < 6; i++)
+      put(0, 0.13 - i * 0.05, 0.415, 0.48, 0.012, 0.012, tone(color, 0.6));
+  } else if (kind === "vent") put(0, 0, 0.03, 0.16, 0.16, 0.06, color);
+  else if (kind === "meter") {
+    put(0, 0, 0.06, 0.24, 0.36, 0.12, color);
+    put(0, 0.04, 0.13, 0.15, 0.15, 0.03, "#c9cfd0");
+  }
 }
 
 function flightParts(b: Bench, d: Drawing) {
@@ -482,40 +634,86 @@ export function craft(d: Drawing): Drawing {
     gone = new Set<number>();
   const paths = new Set([d.path ?? -1, ...(d.paths ?? [])]);
   const usual = hanging(random);
+  const plants: Drawing["plants"] = [];
   for (const part of d.parts ?? []) {
     const [kind, b0, b1, r0, r1, ...rest] = part;
     for (let i = b0; i < b1; i++) spent.add(i);
     for (let i = r0; i < r1; i++) gone.add(i);
     if (kind === "rail" || kind === "post") {
-      const [ax, ay, az, bx, by, bz, ...look] = rest as number[];
-      if (kind === "rail")
-        railParts(b, [ax, ay, az], [bx, by, bz], look[0], rest[7] as string);
-      else postParts(b, [ax, ay, az], [bx, by, bz], rest[6] as string);
+      const v = rest as number[];
+      const p: XYZ = [v[0], v[1], v[2]],
+        q: XYZ = [v[3], v[4], v[5]];
+      const look = rest.slice(6) as string[];
+      if (kind === "rail") railParts(b, p, q, v[6], look[1], look[2]);
+      else postParts(b, p, q, look[0], look[1]);
       continue;
     }
     const [x, y, z, w, h, yaw] = rest as number[];
     const look = rest.slice(6) as string[];
     const put = b.at(x, y, z, yaw);
-    if (kind === "window")
+    if (kind === "window") {
+      const [type, frame, division, behind, across, down, , sill] = look;
       windowParts(
         put,
         w,
         h,
-        look[0],
-        look[1],
-        "#c8bba6",
-        random() < 0.6 ? usual : hanging(random),
+        type,
+        frame,
+        sill === "none" ? "none" : sill === "brick" ? tone(d.brick, 0.95) : "#c8bba6",
+        seen(behind) ?? (random() < 0.6 ? usual : hanging(random)),
+        division,
+        [Number(across ?? 1), Number(down ?? 1)],
       );
-    else if (kind === "door")
-      doorParts(put, w, h, look[0], look[1], look[2], x > 0 ? -1 : 1, hanging(random, look[0] !== "slider"));
-    else if (kind === "head")
+    } else if (kind === "door") {
+      const [type, frame, leaf, division, behind, , , transom] = look;
+      doorParts(
+        put,
+        w,
+        h,
+        type,
+        frame,
+        leaf,
+        x > 0 ? -1 : 1,
+        seen(behind) ?? hanging(random, type !== "slider"),
+        division,
+        transom === undefined ? undefined : Boolean(Number(transom)),
+      );
+    } else if (kind === "head")
       headParts(put, w, h, look[0], look[1], d.brick, random);
-    else if (kind === "cap") {
-      put(0, 0.005, -0.38, w, 0.05, 1.0, look[0]);
-      put(0, -0.05, 0.075, w, 0.09, 0.025, tone(look[0], 0.93));
-    } else if (kind === "cornice") corniceParts(put, w, look[0]);
+    else if (kind === "cap")
+      capParts(
+        put,
+        w,
+        look[0],
+        Number(look[1] ?? 0),
+        Boolean(Number(look[2] ?? 0)),
+        d.brick,
+        d.surface ?? 0,
+      );
+    else if (kind === "cornice") corniceParts(put, w, look[0]);
     else if (kind === "deck")
-      deckParts(put, w, h, Number(look[0]), look[1]);
+      deckParts(put, w, h, Number(look[0]), look[1], look[2], look[3]);
+    else if (kind === "fixture") fixtureParts(put, h, look[0], look[1]);
+    else if (kind === "ivy") {
+      // Leaves lie flat on the wall and thin out towards the edges.
+      const leaves = Math.min(700, Math.round(w * h * 95));
+      for (let i = 0; i < leaves; i++) {
+        const u = random() + random() - 1,
+          v = random() + random() * 0.6 - 0.8;
+        put(
+          u * w * 0.5,
+          v * h * 0.6,
+          0.03 + 0.05 * random(),
+          0.1 + 0.05 * random(),
+          0.1,
+          0.012,
+          tone("#4f6b33", 0.7 + 0.6 * random()),
+          undefined,
+          random() * 3,
+        );
+      }
+    } else if (kind === "plant")
+      plants.push([look[0], x, w, h, look[1], look[2]]);
   }
   const place = new Map<number, number>();
   d.boxes.forEach((box, i) => {
@@ -543,6 +741,7 @@ export function craft(d: Drawing): Drawing {
   return {
     ...d,
     full: true,
+    plants,
     boxes: b.boxes,
     rods: b.rods,
     ...(d.path === undefined ? {} : { path: place.get(d.path) }),

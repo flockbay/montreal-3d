@@ -1,20 +1,19 @@
 import type { Drawing, Drawings } from "./facades";
 import { facades, type District, type Face, type Roof } from "./geo.ts";
-import { storeys } from "./observations.ts";
 
 type XYZ = [number, number, number];
 type Model = {
   drawing: Drawing;
   width: number;
-  floors: number;
   year: number;
   // How far its steps, stairs and balconies reach towards the street.
   reach: number;
   middle: [number, number];
 };
-type Section = { model: Model; mirror: boolean };
+// Without a model the section is a narrow stretch of wall beside a wider front.
+type Section = { model?: Model; mirror: boolean };
 // A home nobody has read yet borrows the drawing of a similar home that was.
-export type Typical = { sections: Section[]; brick: string };
+export type Typical = { sections: Section[]; brick: string; like?: Drawing };
 export type Typicals = Map<Face, Typical>;
 
 const span = (f: { a: number[]; b: number[] }) =>
@@ -140,7 +139,6 @@ export function models(roofs: Roof[], drawings: Drawings) {
       result.push({
         drawing: d,
         width,
-        floors: storeys(roof, face),
         year: face.year,
         reach: reach(d),
         middle: middle(d),
@@ -161,7 +159,6 @@ export function match(
   face: Face,
   width: number,
   height: number,
-  floors: number,
   random: () => number,
   recent: Model[] = [],
   uses: Map<Model, number> = new Map(),
@@ -173,15 +170,14 @@ export function match(
     const wide = Math.abs(Math.log(width / m.width)),
       tall = Math.abs(Math.log(height / m.drawing.height));
     if (
-      m.floors !== floors ||
-      wide > 0.16 ||
-      tall > 0.22 ||
+      wide > 0.18 ||
+      tall > 0.2 ||
       m.reach > face.setback - 0.1
     )
       continue;
     const cost =
       wide * 7 +
-      tall * 7 +
+      tall * 10 +
       Math.min(1.5, Math.abs((face.year || 1930) - (m.year || 1930)) / 25) +
       Math.min(0.8, Math.hypot(x - m.middle[0], z - m.middle[1]) / 1500) +
       // Keep any one home from filling the neighbourhood.
@@ -214,14 +210,13 @@ export function typicals(
       if (
         drawings.has(face) ||
         width < 4.4 ||
-        !(face.use === "residential" || face.use === "other") ||
+        !["residential", "other", "commercial"].includes(face.use) ||
         taken(face)
       )
         continue;
       const random = numbers(face.address || String(roof.id));
-      const floors = storeys(roof, face);
       const pick = (across: number) =>
-        match(options, face, across, roof.h, floors, random, recent, uses);
+        match(options, face, across, roof.h, random, recent, uses);
       let sections: Section[] | undefined;
       const single = pick(width);
       if (single) sections = [{ model: single, mirror: random() < 0.5 }];
@@ -236,11 +231,29 @@ export function typicals(
           }));
       }
       if (!sections) continue;
-      const [{ model }] = sections;
+      const model = sections[0].model!;
       uses.set(model, (uses.get(model) ?? 0) + 1);
       recent.unshift(model);
       recent.length = Math.min(recent.length, 6);
-      result.set(face, { sections, brick: sections[0].model.drawing.brick });
+      result.set(face, { sections, brick: model.drawing.brick });
+    }
+    // The short steps of a front follow the wide part they belong to.
+    const known = roof.faces.flatMap((f): [Face, Drawing][] => {
+      const d = drawings.get(f) ?? result.get(f)?.sections[0].model?.drawing;
+      return d ? [[f, d]] : [];
+    });
+    for (const face of roof.faces) {
+      if (drawings.has(face) || result.has(face) || taken(face)) continue;
+      const width = span(face);
+      if (width < 1.2 || width > 7 || face.use !== "residential") continue;
+      const like = (known.find(([f]) => f.address === face.address) ??
+        known[0])?.[1];
+      if (like)
+        result.set(face, {
+          sections: [{ mirror: false }],
+          brick: like.brick,
+          like,
+        });
     }
   }
   return result;
@@ -317,6 +330,7 @@ export function fitted(
         ];
       }
       const [x, y, z, w, h, turn, ...look] = rest as number[];
+      const tallness = ["deck", "cap", "plant"].includes(kind) ? h : h * tall;
       return [
         kind,
         b0,
@@ -327,7 +341,7 @@ export function fitted(
         y * tall,
         z,
         w * wide,
-        kind === "deck" || kind === "cap" ? h : h * tall,
+        tallness,
         turn * side,
         ...look,
       ];
@@ -335,22 +349,76 @@ export function fitted(
   };
 }
 
+// A narrow stretch of the same brick, with one window on each floor where it has room.
+function strip(
+  like: Drawing,
+  name: string,
+  a: [number, number],
+  b: [number, number],
+  height: number,
+): Drawing {
+  const width = Math.hypot(a[0] - b[0], a[1] - b[1]),
+    half = width / 2;
+  const frame =
+    like.parts?.find((p) => p[0] === "window")?.[12] ?? "#e8e2d6";
+  const head = like.parts?.find((p) => p[0] === "head");
+  const wall: Drawing["wall"] = [],
+    parts: NonNullable<Drawing["parts"]> = [];
+  const floors = width < 2.9 ? 0 : Math.max(1, Math.round(height / 3.5));
+  const w = Math.min(1.05, width * 0.32),
+    h = 1.55;
+  let from = 0;
+  for (let i = 0; i < floors; i++) {
+    const y = 0.45 + ((height - 0.7) * (i + 0.5)) / floors;
+    wall.push([-half, half, from, y - h / 2]);
+    wall.push([-half, -w / 2, y - h / 2, y + h / 2]);
+    wall.push([w / 2, half, y - h / 2, y + h / 2]);
+    parts.push(["window", 0, 0, 0, 0, 0, y, 0, w, h, 0, "sash", frame]);
+    if (head)
+      parts.push(["head", 0, 0, 0, 0, 0, y + h / 2, 0, w, h, 0, ...head.slice(11)]);
+    from = y + h / 2;
+  }
+  wall.push([-half, half, from, height]);
+  const cap = like.parts?.find((p) => p[0] === "cap");
+  parts.push(["cap", 0, 0, 0, 0, 0, height + 0.03, 0, width, 0.07, 0, ...(cap?.slice(11) ?? ["#b7b4a7"])]);
+  return {
+    name,
+    roof: like.roof,
+    a,
+    b,
+    height,
+    brick: like.brick,
+    iron: like.iron,
+    surface: like.surface,
+    wall,
+    boxes: [[0, 0.18, 0.01, width, 0.36, 0.04, "#928373"]],
+    rods: [],
+    flight: [],
+    parts,
+  };
+}
+
 export function typicalDrawings(face: Face, plan: Typical, height: number) {
   const n = plan.sections.length;
+  const dx = face.b[0] - face.a[0],
+    dz = face.b[1] - face.a[1];
+  // Deep windows need room before the plain front that the city keeps for the distance.
+  const out = 0.13 / Math.hypot(dx, dz);
   const at = (f: number): [number, number] => [
-    face.a[0] + (face.b[0] - face.a[0]) * f,
-    face.a[1] + (face.b[1] - face.a[1]) * f,
+    face.a[0] + dx * f + dz * out,
+    face.a[1] + dz * f - dx * out,
   ];
-  return plan.sections.map(({ model, mirror }, i) =>
-    fitted(
-      model,
-      mirror,
+  return plan.sections.map(({ model, mirror }, i) => {
+    const place = [
       `${face.address} ${i}`,
       at(i / n),
       at((i + 1) / n),
       height,
-    ),
-  );
+    ] as const;
+    return model
+      ? fitted(model, mirror, ...place)
+      : strip(plan.like!, ...place);
+  });
 }
 
 // The borrowed homes of one square, ready for `facadeMeshes`.

@@ -7,7 +7,7 @@ A part reads one optional key of the plan and draws through `box` and `rod`.
 import math
 from itertools import pairwise
 
-from neighbourhood import house_parts, house_roofs
+from neighbourhood import house_craft, house_parts, house_roofs
 
 WALL = 0.29
 RISEN = 1.6
@@ -285,13 +285,18 @@ def facings(plan, box, cells):
 
 def heads(plan, box, named, drawn):
     """Shaped tops of windows and doors, repeated over the whole front."""
-    spec = plan.get("heads")
-    if not spec:
+    spec, looks = plan.get("heads"), plan.get("looks", {})
+    if not spec and not looks:
         return
-    style, color = spec["style"], spec["color"]
-    if style not in HEADS:
-        raise ValueError(style)
     for kind, l, t, r, b in plan["openings"]:
+        own = looks.get((kind, l, t, r, b))
+        if not own and not spec:
+            continue
+        style, color = (own["head"], own["head_color"]) if own else (spec["style"], spec["color"])
+        if style == "none" and own:
+            continue
+        if style not in HEADS:
+            raise ValueError(style)
         if kind in ("garage", "shop") or b > plan.get("lintelFloor", 860) or b - t < 80:
             continue
         x, w = (l + r) / 2, r - l
@@ -564,6 +569,7 @@ def add(plan, box, rod, rail, lining, cells, named, drawn):
     facings(plan, box, cells)
     heads(plan, box, named, drawn)
     surrounds(plan, box)
+    house_craft.add(plan, lambda kind, *spec: named(kind, drawn(), *spec), face)
     covers(plan, box, rod)
     house_parts.add(plan, box, lining, face, lambda l, r, t, b: clear(plan, l, r, t, b, cells))
     cap = plan.get("roofline", {}).get("cap", plan.get("cap", "#b7b4a7"))

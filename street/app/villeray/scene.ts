@@ -168,6 +168,7 @@ export async function start(
       drawings,
       paths.snow,
       guests,
+      facing?.userData.tiles,
     );
   const step = (x: number, z: number) =>
     pavementHeight(data.heights, x, z) + sidewalkRise;
@@ -190,6 +191,7 @@ export async function start(
     [...fitted.flatMap((d) => d.hedges ?? []), ...architecture.hedges],
     architecture.canPlant,
   );
+  architecture.grow(trees.shrub.shape, trees.shrub.leaves);
   function showMunicipal(on: boolean) {
     municipalOn = on;
     for (const m of blocks.children)
@@ -271,6 +273,7 @@ export async function start(
     ambient.groundColor.set(season === "winter" ? "#d1e1f3" : "#ffe4d1");
     trees.setSeason(season);
     paths.snow.value = season === "winter" ? 1 : 0;
+    architecture.setWinter(season === "winter");
     const turf = paths.grassTint.value;
     if (season === "autumn") turf.setRGB(1.55, 0.91, 0.72);
     else if (season === "spring") turf.setRGB(0.96, 1.25, 1.01);

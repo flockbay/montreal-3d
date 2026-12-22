@@ -15,6 +15,7 @@ import {
 import { type Approach, pavementHeight, sidewalkRise } from "./slabs";
 import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
+import { brickwork } from "./surfaces";
 import type { Typicals } from "./typical";
 import * as T from "three";
 import {
@@ -261,6 +262,7 @@ export function buildings(
   drawings: Drawings = new Map(),
   snow = { value: 0 },
   borrowed: Typicals = new Map(),
+  tiles?: T.DataArrayTexture,
 ) {
   const chunks = new Map<string, Batch[]>();
   const windows = tile();
@@ -307,6 +309,8 @@ export function buildings(
     vertexColors: true,
     side: T.DoubleSide,
   });
+  const leaves = walls.clone();
+  if (tiles) brickwork(walls, tiles);
   const fronts = new T.MeshLambertMaterial({
     vertexColors: true,
     map: windows,
@@ -338,8 +342,12 @@ export function buildings(
     const outline =
       ring === b.rings[0] ? b : { ...b, rings: [ring, ...b.rings.slice(1)] };
     top(roofs, outline, i, y);
+    // The sides and the back share the brick of the front.
+    const own = b.faces
+      .map((f) => drawings.get(f)?.brick ?? borrowed.get(f)?.brick)
+      .find(Boolean);
     const color = new T.Color(
-      b.use === "residential" ? brick[i % brick.length] : "#bfad98",
+      own ?? (b.use === "residential" ? brick[i % brick.length] : "#bfad98"),
     );
     const drawn = b.faces.flatMap((f) => drawings.get(f) ?? []);
     // A recess in a drawn front needs the same opening in the solid building behind it.
@@ -567,7 +575,7 @@ export function buildings(
         [row.tinted, fronts],
         [row.brick, clay],
         [row.windows, glass],
-        [row.doors, walls],
+        [row.doors, leaves],
       ] as const) {
         if (!batch.owners.length) continue;
         const mesh = batch.mesh(material);
@@ -962,7 +970,12 @@ export function gardens(
     high.visible = range > highAbove;
     close.visible = !high.visible;
   }
-  return Object.assign(result, { setSeason, setRange, frontage });
+  return Object.assign(result, {
+    setSeason,
+    setRange,
+    frontage,
+    shrub: { shape: shrubs, leaves: leaves("oval") },
+  });
 }
 export function details(
   data: District,

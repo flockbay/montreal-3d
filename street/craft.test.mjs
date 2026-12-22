@@ -77,18 +77,18 @@ test("homes nobody has read borrow a similar one that fits before the sidewalk",
   for (const [face, plan] of plans) {
     assert.ok(!bound.has(face));
     for (const { model } of plan.sections)
-      assert.ok(model.reach <= face.setback + 0.5, face.address);
+      assert.ok(!model || model.reach <= face.setback + 0.5, face.address);
   }
   assert.deepEqual(
-    [...typicals(district, bound).values()].map((p) => p.sections[0].model.drawing.name),
-    [...plans.values()].map((p) => p.sections[0].model.drawing.name),
+    [...typicals(district, bound).values()].map((p) => p.sections[0].model?.drawing.name),
+    [...plans.values()].map((p) => p.sections[0].model?.drawing.name),
   );
 });
 
 test("a turned and stretched home keeps its parts on its boxes", () => {
   const d = named.find((d) => d.flight.length && d.path !== undefined);
   const width = Math.hypot(d.a[0] - d.b[0], d.a[1] - d.b[1]);
-  const model = { drawing: d, width, floors: 2, year: 1920, reach: 3, middle: [0, 0] };
+  const model = { drawing: d, width, year: 1920, reach: 3, middle: [0, 0] };
   const same = fitted(model, false, d.name, d.a, d.b, d.height);
   assert.deepEqual(same.boxes.map((b) => b.slice(0, 6)), d.boxes.map((b) => b.slice(0, 6)));
   const turned = fitted(model, true, d.name, [0, 0], [width * 1.1, 0], d.height);
@@ -100,7 +100,7 @@ test("a turned and stretched home keeps its parts on its boxes", () => {
 test("a home on the sidewalk has no stairs, balconies or doors in the air", () => {
   let count = 0;
   for (const d of named) {
-    const m = flush({ drawing: d, width: 7, floors: 2, year: 1920, reach: 3, middle: [0, 0] });
+    const m = flush({ drawing: d, width: 7, year: 1920, reach: 3, middle: [0, 0] });
     if (!m) continue;
     count++;
     assert.equal(m.drawing.flight.length + m.drawing.rods.length, 0);

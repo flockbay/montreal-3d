@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { District, Face, Roof, Point } from "./geo";
 import { craft } from "./craft.ts";
+import { arrange } from "./planting.ts";
 
 type XYZ = [number, number, number];
 type YardKind =
@@ -73,6 +74,8 @@ export type Drawing = {
   // What the boxes and rods stand for: a kind, its first and last box and rod,
   // its place on the front and its look. `craft` draws them in full close by.
   parts?: [string, number, number, number, number, ...(number | string)[]][];
+  // Kind, middle, width, height, colour and place of what grows before the front.
+  plants?: [string, number, number, number, string, string][];
   // Drawn in full, stairs included.
   full?: boolean;
   flight: [XYZ, XYZ][];
@@ -720,6 +723,7 @@ export function facadeMeshes(
     fitted: [Drawing, T.Matrix4, Fit][];
     plain?: T.Group;
     full?: T.Group;
+    plants?: T.Group;
   };
   function painted(
     vertices: number[],
@@ -829,17 +833,71 @@ export function facadeMeshes(
     const [x, z] = key.split("/").map(Number);
     blocks.set(key, { x, z, plain, fitted });
   }
+  // Leaves of the shrubs along the fronts, once the gardens have grown them.
+  let foliage: { shape: T.BufferGeometry; leaves: T.Material } | undefined,
+    winter = false;
+  function garden(rows: Block["fitted"]) {
+    const plants = new T.Group();
+    plants.name = "plants";
+    const leafy: [T.Matrix4, string][] = [],
+      plain: [T.Matrix4, string][] = [];
+    for (const [d, frame] of rows) {
+      if (!d.plants?.length) continue;
+      const base = frame.elements[13];
+      const clumps = arrange(
+        d,
+        (u) => firstContact(streets.walk, frame, u),
+        (u, v) => {
+          const p = new T.Vector3(u, 0, v).applyMatrix4(frame);
+          return height(p.x, p.z) - base;
+        },
+      );
+      for (const { at, w, h, color, shape, turn } of clumps) {
+        const [x, y, z] = at;
+        // A crown starts well above its own foot.
+        const [middle, tall] =
+          shape === "leaf"
+            ? [y - h * 0.47, h * 1.52]
+            : shape === "blade"
+              ? [y + h / 2, h]
+              : [y + h * (shape === "box" ? 0.5 : 0.2), h];
+        const m = new T.Matrix4().makeRotationY(turn);
+        if (shape === "blade") {
+          const lean = new T.Matrix4().makeRotationX(0.22);
+          m.multiply(lean);
+        }
+        m.scale(new T.Vector3(w, tall, w)).setPosition(x, middle, z);
+        (shape === "leaf" ? leafy : plain).push([m.premultiply(frame), color]);
+      }
+    }
+    const add = (
+      parts: [T.Matrix4, string][],
+      shape: T.BufferGeometry,
+      material: T.Material,
+    ) => {
+      if (!parts.length) return;
+      const mesh = new T.InstancedMesh(shape, material, parts.length);
+      parts.forEach(([m, color], i) => {
+        mesh.setMatrixAt(i, m);
+        mesh.setColorAt(i, new T.Color(color));
+      });
+      mesh.castShadow = mesh.receiveShadow = true;
+      plants.add(mesh);
+    };
+    add(plain, unit, solid);
+    if (foliage) add(leafy, foliage.shape, foliage.leaves);
+    plants.visible = !winter;
+    return plants;
+  }
   function build(block: Block) {
     const guests = settle(others(block.x, block.z, size), []);
-    const full = instances(
-      [...block.fitted, ...guests.fitted].map(([d, frame, fit]) => [
-        craft(d),
-        frame,
-        fit,
-      ]),
-      [],
+    const rows = [...block.fitted, ...guests.fitted].map(
+      ([d, frame, fit]): Block["fitted"][number] => [craft(d), frame, fit],
     );
+    const full = instances(rows, []);
     full.name = "full";
+    block.plants = garden(rows);
+    group.add(block.plants);
     if (guests.made.length) full.add(...guests.made);
     for (const o of full.children) o.castShadow = o.receiveShadow = true;
     return full;
@@ -849,8 +907,9 @@ export function facadeMeshes(
       if (o.geometry !== unit) o.geometry.dispose();
       if (o instanceof T.InstancedMesh) o.dispose();
     }
-    group.remove(block.full!);
-    block.full = undefined;
+    for (const o of block.plants!.children as T.InstancedMesh[]) o.dispose();
+    group.remove(block.full!, block.plants!);
+    block.full = block.plants = undefined;
   }
   // Homes within `near` metres of a spot are drawn in full, the others as plain blocks.
   function focus(x: number, z: number, near = 90) {
@@ -870,6 +929,7 @@ export function facadeMeshes(
       if (close && !block.full) group.add((block.full = build(block)));
       if (block.full && away > near + size) drop(block);
       if (block.full) block.full.visible = close;
+      if (block.plants) block.plants.visible = close && !winter;
       if (block.plain) block.plain.visible = !close;
     }
   }
@@ -878,6 +938,14 @@ export function facadeMeshes(
     cuts,
     hedges,
     focus,
+    grow(shape: T.BufferGeometry, leaves: T.Material) {
+      foliage = { shape, leaves };
+    },
+    setWinter(on: boolean) {
+      winter = on;
+      for (const { full, plants } of blocks.values())
+        if (plants) plants.visible = Boolean(full?.visible) && !on;
+    },
     canPlant: (x: number, z: number) => !walks.some((inside) => inside(x, z)),
   });
 }

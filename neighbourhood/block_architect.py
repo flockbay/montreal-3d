@@ -162,6 +162,7 @@ def construct(plan, width):
     trim, stone, iron = (plan[k] for k in ("trim", "stone", "iron"))
     boxes, rods, panels, treads = [], [], [], []
     parts = []
+    made, looks = plan.get("craft", {}), plan.get("looks", {})
     deep = []
     turn = None
     shops = iter(plan.get("shops", []))
@@ -246,7 +247,7 @@ def construct(plan, width):
                         )
                         rod(last, pt, 1.25, color)
                         last = pt
-        parts.append(["rail", len(boxes), len(boxes), start, len(rods), point(a), point(b), height / 100, color])
+        parts.append(["rail", len(boxes), len(boxes), start, len(rods), point(a), point(b), height / 100, color, made.get("rail", "plain")])
 
     sashes = iter(plan.get("sashColors", []))
 
@@ -488,7 +489,7 @@ def construct(plan, width):
     else:
         cap = plan.get("cap", "#b7b4a7")
         box((l + r) / 2, t - 3, -40, r - l + 5, 7, 96, cap)
-        named("cap", 0, (l + r) / 2, t - 3, 0, r - l + 5, 7, cap)
+        named("cap", 0, (l + r) / 2, t - 3, 0, r - l + 5, 7, made.get("flashing", cap), made.get("courses", 0), int(made.get("pattern", False)))
     # Cut the foundation facing around thresholds that meet the pavement.
     spans = []
     start = l
@@ -579,6 +580,7 @@ def construct(plan, width):
             if end > start:
                 rail((start, g, depth), (end, g, depth), height, color)
     for o in plan["openings"]:
+        own = looks.get(tuple(o))
         front = house_blocks.face(plan, (o[1] + o[3]) / 2, (o[2] + o[4]) / 2)
         if o[0] == "shop":
             front = 0
@@ -592,7 +594,10 @@ def construct(plan, width):
         family = "window" if kind in ("sash", "pair", "triple", "picture", "stair") else "door" if kind in DOORS else None
         if family:
             frame, leaf = (plan.get("door", trim), plan.get("leaf", trim)) if family == "door" else (trim, None)
-            named(family, first, (a + c) / 2, (b + d) / 2, 0, c - a, d - b, kind, frame, *([leaf] if leaf else []))
+            if own:
+                frame, leaf = own["frame"], leaf and own["leaf"]
+            rest = own["rest"] if own else []
+            named(family, first, (a + c) / 2, (b + d) / 2, 0, c - a, d - b, kind, frame, *([leaf] if leaf else []), *rest)
             if plan.get("lintel", True) and d <= plan.get("lintelFloor", g) and kind not in ("slider", "stair", "side"):
                 named("head", len(boxes), (a + c) / 2, b, 0, c - a, 0, "lintel", stone)
         turn = None
@@ -671,7 +676,8 @@ def construct(plan, width):
         box((a + b) / 2, y + thick / 2, z / 2, b - a, thick, z, color)
         box((a + b) / 2, y + 3, z, b - a + 10, 7, 10, color)
         if style in ("plain", "access"):
-            named("deck", first, (a + b) / 2, y, 0, b - a, thick, depth, color)
+            under = [made["underside"], made["underside_color"] or color] if made else []
+            named("deck", first, (a + b) / 2, y, 0, b - a, thick, depth, made.get("floor_edge") or color, *under)
         if style == "scroll":
             for i in range(a, b, 21):
                 box(i, y + thick / 2, z, 2, thick, 4, trim)
@@ -800,7 +806,7 @@ def construct(plan, width):
                     for f in [-1, 1]:
                         rod((x + f * 8, y + thick, z - 7), (x + f * 8, end, z - 7), 3)
                     foot = (x, y + thick, z - 7), (x, end, z - 7)
-                    parts.append(["post", len(boxes), len(boxes), start, len(rods), *map(point, foot), iron])
+                    parts.append(["post", len(boxes), len(boxes), start, len(rods), *map(point, foot), iron, made.get("posts", "twin_bars")])
                 rod((b, y + thick, 8), (b, g, 8), 7, trim)
             continue
         x, w, n = next(approaches) if "approaches" in plan else plan["entry"]

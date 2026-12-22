@@ -69,6 +69,7 @@ vec3 behindGlass(int kind) {
 export function surfaceMaterial(tiles: T.DataArrayTexture) {
   const material = new T.MeshLambertMaterial();
   material.addEventListener("dispose", () => tiles.dispose());
+  material.userData.tiles = tiles;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.tiles = { value: tiles };
     shader.vertexShader =
@@ -112,4 +113,25 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
         );
   };
   return material;
+}
+
+// Lay plain brick on the walls between homes, measured on the ground rather than by box.
+export function brickwork(material: T.Material, tiles: T.DataArrayTexture) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.tiles = { value: tiles };
+    shader.vertexShader =
+      "varying vec3 wallPlace;\nvarying vec3 wallFacing;\n" +
+      shader.vertexShader.replace(
+        "#include <uv_vertex>",
+        "#include <uv_vertex>\nwallPlace=(modelMatrix*vec4(position,1.)).xyz;\nwallFacing=normal;",
+      );
+    shader.fragmentShader =
+      "precision mediump sampler2DArray;\nuniform sampler2DArray tiles;\nvarying vec3 wallPlace;\nvarying vec3 wallFacing;\n" +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `vec2 facing=normalize(wallFacing.xz+vec2(1e-5));
+        vec2 spot=vec2(dot(wallPlace.xz,vec2(-facing.y,facing.x)),-wallPlace.y)/${metres};
+        diffuseColor.rgb*=2.*texture(tiles,vec3(spot,1.)).rgb;`,
+      );
+  };
 }

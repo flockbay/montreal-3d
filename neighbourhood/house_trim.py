@@ -312,6 +312,9 @@ def merged(out):
         if path.exists():
             chosen = json.loads(path.read_bytes())["surface"]
             reading["surfaces"] = {"wall": chosen["main_wall"], **{k: chosen[k] for k in ("lower_wall", "foundation")}}
+        path = out / "detail" / f"{key}.json"
+        if path.exists():
+            reading["detail"] = json.loads(path.read_bytes())["detail"]
     return readings
 
 
