@@ -44,6 +44,39 @@ class Projection(unittest.TestCase):
         self.assertLess(abs(xyz[0]), 1.0e-5)
         self.assertGreater(xyz[2], 0.99)
 
+    def flat(self, **other):
+        # Level and facing north, like the camera of a car.
+        return {
+            "camera_type": "perspective", "camera_parameters": "[0.5, 0, 0]", "width": "400", "height": "200",
+            "computed_rotation": "[1.5707963, 0, 0]", "computed_compass_angle": 0, **other,
+        }
+
+    def test_flat_photo_shows_what_stands_ahead_and_nothing_behind(self):
+        image = np.full((200, 400, 3), 9, "uint8")
+        image[:, 200:] = 200
+        # Just left and right of the middle, far to the side, and behind.
+        u = np.array([[0.48, 0.52, 0.7, 0.99]], "f")
+        seen = walls.look(image, u, np.full((1, 4), 0.5, "f"), self.flat())
+        self.assertEqual(seen[0, :, 0].tolist(), [9, 200, 0, 0])
+
+    def test_flat_photo_keeps_up_above_down(self):
+        rays = np.array([[0, -0.2, 1], [0, 0.2, 1]], float)
+        x, y = walls.lens(rays, self.flat())
+        np.testing.assert_allclose(x, 199.5)
+        np.testing.assert_allclose(y, [59.5, 139.5])
+
+    def test_lens_that_folds_back_sees_nothing_past_its_edge(self):
+        rays = np.array([[0.1, 0, 1], [0.95, 0, 1]], float)
+        x, _ = walls.lens(rays, self.flat(camera_parameters="[0.5, -0.6, 0]"))
+        self.assertEqual(np.isnan(x).tolist(), [False, True])
+
+    def test_unsolved_flat_cameras_are_told_apart(self):
+        self.assertFalse(walls.solved(self.flat()))
+        turned = "[1.349, 0.9597, -0.9594]"
+        self.assertTrue(walls.solved(self.flat(computed_rotation=turned)))
+        self.assertFalse(walls.solved(self.flat(computed_rotation=turned, camera_parameters="[]")))
+        self.assertTrue(walls.solved({"camera_type": "spherical", "computed_rotation": "[1.57, 0, 0]"}))
+
     def test_visual_vertical_recovery(self):
         truth = np.array([0.1, 0.63, 0.77])
         truth /= np.linalg.norm(truth)

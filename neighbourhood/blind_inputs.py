@@ -72,32 +72,35 @@ def metadata_files(folders, ids):
 
 
 def inventory(folders, ids=None):
-    from neighbourhood.block_projection import camera
+    from neighbourhood.block_projection import camera, solved
 
     poses, paths = {}, {}
     for path in metadata_files(folders, ids):
         key = path.stem
         meta = json.loads(path.read_bytes())
-        if meta["camera_type"] != "spherical" or not meta.get("computed_rotation"):
-            if ids is not None:
-                raise ValueError(path)
+        known = solved(meta)
+        if not known and ids is not None:
+            raise ValueError(path)
+        # A flat photo without a place can still borrow one from its drive.
+        if not known and meta["camera_type"] == "spherical":
             continue
         creator = json.loads(meta["creator"])
-        if str(creator["id"]) != VDM or str(meta["id"]) != key:
+        if str(meta["id"]) != key or (ids is not None and str(creator["id"]) != VDM):
             raise ValueError(path)
-        poses[key] = camera(meta)[0]
+        if known:
+            poses[key] = camera(meta)[0]
         paths[key] = path
     return poses, paths
 
 
-def candidates(face, poses):
+def candidates(face, poses, steep=1.5):
     a, b = np.array([face["a"], face["b"]])
     dx, dy = (a - b) / face["width"]
     rows = []
     for key, pose in poses.items():
         u, v = pose[:2] - (a + b) / 2
         x, z = float(u * dx + v * dy), float(v * dx - u * dy)
-        if 3 < z < 24 and abs(x) < 1.5 * z and math.hypot(x, z) <= 30:
+        if 3 < z < 24 and abs(x) < steep * z and math.hypot(x, z) <= 30:
             rows.append({"id": key, "x": x, "z": z, "h": pose[2]})
     return sorted(rows, key=lambda p: (abs(p["x"] / p["z"]) + p["z"] * 0.012, p["id"]))
 

@@ -4,6 +4,7 @@ Plans use centimetres: x to the right, y down with the ground at 860, z towards 
 """
 
 import math
+from collections import defaultdict
 
 from neighbourhood.house_reader import NUMBER, choice, many, thing
 from neighbourhood.wall_textures import SURFACES
@@ -261,6 +262,27 @@ def add(plan, box, lining, face, clear, named, drawn):
     dormers(plan, lining)
 
 
+def line_up(supports, plan):
+    """Move supports sideways, together, onto the balcony they stand on or carry, or else onto their own front.
+
+    A photo from far aside moves things that stand before the wall by metres.
+    """
+    l, _, r, _ = plan["wall"]
+    groups = defaultdict(list)
+    for c in supports:
+        near = [
+            (min(abs(level - c["top"]), abs(level - c["bottom"])), a, b)
+            for a, b, level, *_ in plan.get("decks", []) if b - a > 100
+        ]
+        off, a, b = min(near, default=(math.inf, l, r))
+        groups[(a, b) if off < 45 else (l, r)].append(c)
+    for (a, b), rows in groups.items():
+        first, last = min(c["x"] - c["width"] / 2 for c in rows), max(c["x"] + c["width"] / 2 for c in rows)
+        back = max(0, a - first) or min(0, b - last)
+        for c in rows:
+            c["x"] = round(max(a, min(b, c["x"] + back)))
+
+
 def fit(plan, parts, x, height, eye, doors, here):
     """Turn the pixel readings into plan dimensions. `here` tells whether a mark is on this wall."""
     l, t, r, g = plan["wall"]
@@ -307,6 +329,7 @@ def fit(plan, parts, x, height, eye, doors, here):
                 x=round(u), width=round(max(8, min(110, c["width"] * scale))), out=round(out * 100), top=round(top),
                 bottom=round(foot), round=c["round"], color=c["color"],
             ))
+    line_up(rows, plan)
     listed("columns", rows)
     listed("fins", [
         dict(

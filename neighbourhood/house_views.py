@@ -12,9 +12,12 @@ import numpy as np
 import shapely as sh
 
 from neighbourhood import block_projection as projection
-from neighbourhood.blind_inputs import DISTRICT, candidates, inventory
+from neighbourhood import photo_match
+from neighbourhood.blind_inputs import DISTRICT, inventory
 from neighbourhood.blind_planes import frame
-from neighbourhood.camera_track import located
+from neighbourhood.camera_track import lent, located
+from neighbourhood.drive_match import matched
+from neighbourhood.photo_reach import Reach
 from neighbourhood.vision_cameras_pose import consensus as tilt_consensus
 
 MARGIN = 2.5
@@ -25,6 +28,8 @@ PLANE = 0.45
 STEP = 0.8
 PORCH = 2.6
 BESIDE = 0.2
+ENOUGH = 0.7  # share of the photos that settles which one the others follow
+SHRUNK = 2  # photos are matched at half size
 
 
 def houses(rows):
@@ -122,14 +127,7 @@ def crop(walls, plan, meta, image, s=None, margin=MARGIN, below=BELOW):
     z = ((h - np.arange(h) - 0.5) / s - below)[:, None]
     pose, heading = projection.camera(meta)
     u, v = projection.project(points, z, pose, heading)
-    return projection.sample(
-        image,
-        *projection.source_uv(
-            np.broadcast_to(u, v.shape).astype("f"),
-            v.astype("f"),
-            projection.camera_rotation(meta),
-        ),
-    )
+    return projection.look(image, u, v, meta)
 
 
 def closest(walls, plan, meta, image, pixels=180):
@@ -140,16 +138,13 @@ def closest(walls, plan, meta, image, pixels=180):
     z = top - (np.arange(round((top - bottom) * pixels)) + 0.5)[:, None] / pixels
     pose, heading = projection.camera(meta)
     u, v = projection.project(origin + x[:, None] * basis[:, 0], z, pose, heading)
-    return projection.sample(
-        image,
-        *projection.source_uv(np.broadcast_to(u, v.shape).astype("f"), v.astype("f"), projection.camera_rotation(meta)),
-    )
+    return projection.look(image, u, v, meta)
 
 
 def oriented(paths):
     """Read camera records, borrowing a tilt from the same drive where one is an outlier."""
     records = {k: json.loads(p.read_bytes()) for k, p in paths.items()}
-    pilots = {k: m for k, m in records.items() if m["model"] == "Pilot Era"}
+    pilots = {k: m for k, m in records.items() if m.get("model") == "Pilot Era"}
     tilts = {k: projection.camera_rotation(m) for k, m in pilots.items()}
     for key, m in pilots.items():
         if tilts[key][2, 2] <= 0.95:
@@ -171,9 +166,20 @@ def oriented(paths):
 
 
 def brighten(image):
-    middle = np.clip(np.median(image) / 255, 0.01, 0.99)
+    seen = image[image.any(axis=2)] if image.any() else image
+    middle = np.clip(np.median(seen) / 255, 0.01, 0.99)
     gamma = np.clip(math.log(0.42) / math.log(middle), 0.35, 1)
     return ((image / 255.0) ** gamma * 255).astype("uint8")
+
+
+def middle(stack):
+    """The median picture of a home, out of the photos that show each spot."""
+    unseen = ~stack.any(axis=-1)
+    if unseen.mean() < 0.02:
+        return np.median(stack, 0).astype("uint8")
+    seen = np.where(unseen[..., None], np.nan, stack.astype("f"))
+    seen[0][unseen.all(axis=0)] = 0
+    return np.nanmedian(seen, 0).astype("uint8")
 
 
 def features(image):
@@ -201,6 +207,16 @@ def register(reference, other):
     skew = np.abs(move[:, :2] - np.eye(2))
     if max(skew[0, 0], skew[1, 1]) > 0.12 or max(skew[0, 1], skew[1, 0]) > 0.08:
         return None
+    return move
+
+
+def lay(reference, other):
+    """The move from another photo of a home onto the reference, or None where they do not agree."""
+    found = photo_match.similarity(*photo_match.pairs(reference, other), 6 / SHRUNK)
+    if found is None or found[0] < 15 or not 0.85 < found[2] < 1.18:
+        return None
+    move = found[1]
+    move[:, 2] *= SHRUNK
     return move
 
 
@@ -238,6 +254,12 @@ def openness(image, box):
     return float(min(1, total * 12 / patch[..., 0].size) * (1 - leaves))
 
 
+def filled(image, box):
+    """The share of the wall that lies inside the photo."""
+    l, t, r, b = box
+    return float(image[t:b, l:r].any(axis=-1).mean())
+
+
 def pick(views, extra=0):
     """The clearest front view, then the clearest view from each side, then the next clearest."""
     front = max(views, key=lambda v: v["clear"] - 0.25 * abs(v["angle"]))
@@ -257,27 +279,34 @@ def pick(views, extra=0):
     return chosen + [(f"other{i + 1}", v) for i, v in enumerate(rest[:extra])]
 
 
-def prepare(key, walls, sources, records, held, out):
+def straightened(walls, cameras, sources, records):
+    """The home cut from every photo, on the plane of its brick."""
     cv.setNumThreads(1)
     plan = layout(walls)
-    plane = backdrop(plan)
-    if plane is not None:
+    if (plane := backdrop(plan)) is not None:
         walls = [set_back(walls[0], plane), *walls[1:]]
-    poses = {k: projection.camera(m)[0] for k, m in records.items()}
-    cameras = [c for c in candidates(walls[0], poses) if c["id"] not in held][:LIMIT]
-    if not cameras:
-        raise ValueError(f"No working camera for {key}")
     images = []
     for c in cameras:
         pano = cv.imread(str(sources[c["id"]].with_suffix(".jpg")))
         images.append(brighten(crop(walls, plan, records[c["id"]], pano)))
-        del pano
-    points = [features(i) for i in images]
+    return images
+
+
+def prepare(key, walls, cameras, images, sources, records, out):
+    if not cameras:
+        raise ValueError(f"No working camera for {key}")
+    plan = layout(walls)
+    plane = backdrop(plan)
+    if plane is not None:
+        walls = [set_back(walls[0], plane), *walls[1:]]
+    points = [photo_match.features(cv.resize(i, None, fx=1 / SHRUNK, fy=1 / SHRUNK, interpolation=cv.INTER_AREA)) for i in images]
     best = (0, {0: np.eye(2, 3)})
     for i in range(min(5, len(images))):
+        if len(best[1]) > ENOUGH * len(images):
+            break
         moves = {i: np.eye(2, 3)}
         for j in range(len(images)):
-            if j != i and (m := register(points[i], points[j])) is not None:
+            if j != i and (m := lay(points[i], points[j])) is not None:
                 moves[j] = m
         if len(moves) > len(best[1]):
             best = (i, moves)
@@ -291,7 +320,7 @@ def prepare(key, walls, sources, records, held, out):
         m[:, 2] += shift
         aligned[j] = cv.warpAffine(images[j], m, (w, h))
     stack = np.stack(list(aligned.values()))
-    composite = np.median(stack, 0).astype("uint8")
+    composite = middle(stack)
     box = [
         round(MARGIN * s),
         round(ABOVE * s),
@@ -304,7 +333,7 @@ def prepare(key, walls, sources, records, held, out):
             "index": j,
             "id": cameras[j]["id"],
             "angle": cameras[j]["x"] / cameras[j]["z"],
-            "clear": likeness(i, composite, box) if len(aligned) >= 5 else openness(i, box),
+            "clear": (likeness(i, composite, box) if len(aligned) >= 5 else openness(i, box)) * filled(i, box),
         }
         for j, i in pool.items()
     ]
@@ -329,6 +358,7 @@ def prepare(key, walls, sources, records, held, out):
         record["views"][name] = {
             **{k: v[k] for k in ("id", "angle", "clear")},
             **{k: cameras[v["index"]][k] for k in ("x", "z", "h")},
+            "by": json.loads(records[v["id"]]["creator"])["username"],
         }
     near = min(record["views"].values(), key=lambda v: abs(v["angle"]) - 0.4 * v["clear"])["id"]
     sharp = closest(walls, plan, records[near], cv.imread(str(sources[near].with_suffix(".jpg"))))
@@ -380,29 +410,40 @@ def record_room(rows, out):
             path.write_text(json.dumps(house, indent=1, ensure_ascii=False))
 
 
-def nearby(walls, paths):
-    poses = {k: projection.camera(json.loads(p.read_bytes()))[0] for k, p in paths.items()}
-    return candidates(walls[0], poses)
+def placed(rows, groups, paths):
+    """Camera records near the wanted homes, each in the best place that can be measured for it."""
+    level = lent(oriented(paths))
+    reach = Reach(level)
+    near = {c["id"] for w in groups.values() for c in reach.near(w[0])}
+    flat = {k: m for k, m in level.items() if m["camera_type"] != "spherical"}
+    walls = [w[0] for w in houses(rows).values()]
+    around = near | ({c["id"] for w in walls for c in reach.near(w)} - flat.keys() if near & flat.keys() else set())
+    records = located({k: m for k, m in level.items() if k not in flat}, paths, around)
+    if not near & flat.keys():
+        return records
+    known = {k: records[k] for k in around if k in records}
+    return records | matched(flat, paths, known, paths, walls)
 
 
 def run(rows, folders, out, only=None):
     _, paths = inventory(folders)
-    near = {c["id"] for w in houses(rows).values() for c in nearby(w, paths)}
-    records = located(oriented(paths), paths, near)
+    groups = {k: w for k, w in houses(rows).items() if not only or k in only}
+    records = placed(rows, groups, paths)
+    reach = Reach(records)
     held = {r["reserved"]["id"] for r in rows if r["reserved"]}
     failures = {}
-    with ProcessPoolExecutor(8) as pool:
-        jobs = {
-            k: pool.submit(prepare, k, walls, paths, records, held, out)
-            for k, walls in houses(rows).items()
-            if not only or k in only
-        }
-        for k, job in jobs.items():
-            try:
-                print(*job.result(), flush=True)
-            except (ValueError, cv.error) as err:
-                failures[k] = str(err)
-                print(k, "failed", err, flush=True)
+    views = {k: [c for c in reach.views(w[0]) if c["id"] not in held][:LIMIT] for k, w in groups.items()}
+    keys = list(groups)
+    with ProcessPoolExecutor(6) as pool:
+        # A few homes at a time, so their pictures never fill the memory.
+        for part in (keys[i : i + 12] for i in range(0, len(keys), 12)):
+            jobs = {k: pool.submit(straightened, groups[k], views[k], paths, {c["id"]: records[c["id"]] for c in views[k]}) for k in part}
+            for k, job in jobs.items():
+                try:
+                    print(*prepare(k, groups[k], views[k], job.result(), paths, records, out), flush=True)
+                except (ValueError, cv.error) as err:
+                    failures[k] = str(err)
+                    print(k, "failed", err, flush=True)
     record_room(rows, out)
     return failures
 

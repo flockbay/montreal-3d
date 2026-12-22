@@ -45,6 +45,14 @@ class HouseViewsTest(unittest.TestCase):
         # The other views sit ten pixels right on the reference, so the reference moves back.
         np.testing.assert_allclose(hv.consensus(moves, np.array([50, 50])), [-10, 0])
 
+    def test_the_middle_picture_ignores_what_a_photo_does_not_show(self):
+        stack = np.full((3, 4, 4, 3), 90, "uint8")
+        stack[0] = 0
+        stack[1, :, :2] = 0
+        stack[2, :, 0] = 0
+        merged = hv.middle(stack)
+        self.assertEqual(merged[0, :, 0].tolist(), [0, 90, 90, 90])
+
     def test_side_views_come_from_both_directions(self):
         views = [{"angle": a, "clear": 0.5, "id": str(a)} for a in (-0.8, 0, 0.7)]
         self.assertEqual(

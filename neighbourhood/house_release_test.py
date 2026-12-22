@@ -83,8 +83,10 @@ class HouseReleaseTest(unittest.TestCase):
         self.assertEqual([n[:4] for n in sorted(names, key=hr.walk)], ["7401", "7411", "7410", "7400"])
 
     def test_credit_block_is_replaced_not_repeated(self):
-        once = hr.attribution("Map\n", ["rue A"], {"12"})
-        self.assertEqual(hr.attribution(once, ["rue A"], {"12"}), once)
+        once = hr.attribution("Map\n", ["rue A"], {"12": "VdM", "7": "someone"})
+        self.assertEqual(hr.attribution(once, ["rue A"], {"12": "VdM", "7": "someone"}), once)
+        self.assertIn("(VdM) and someone on Mapillary", once)
+        self.assertIn("pKey=7&focus=photo someone\n", once)
 
     def test_a_second_reading_replaces_the_first_drawing_of_a_home(self):
         first = [{"name": "1 a", "v": 1}, {"name": "2 a", "v": 1}, {"name": "2 a", "v": 1, "side": 1}]

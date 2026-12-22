@@ -1,5 +1,6 @@
 import copy
 import unittest
+from collections import defaultdict
 
 from neighbourhood import block_architect, house_blocks, house_parts as hp, kit_public
 from neighbourhood.wall_textures import SURFACES
@@ -36,6 +37,22 @@ class Parts(unittest.TestCase):
         for shape in hp.ARCHES:
             self.assertAlmostEqual(hp.curve(shape, 0), 1)
             self.assertAlmostEqual(hp.curve(shape, 1), 0)
+
+    def test_supports_seen_from_far_aside_stay_before_their_own_front(self):
+        plan = copy.deepcopy(PLAN)
+        parts = dict(arches=[], pilasters=[], fins=[], porches=[], corner_stones=dict(left=False, right=False, color="#fff"))
+        column = dict(width=30, top=500, bottom=860, out_m=1.5, round=False, color="#eeeeee")
+        parts = defaultdict(list, parts, columns=[{**column, "x": 230}, {**column, "x": 630}])
+        eye = {"x": -17, "z": 11, "h": 1.2}
+        hp.fit(plan, parts, lambda px: px, lambda py: py, eye, {}, lambda px: True)
+        first, second = plan["columns"]
+        self.assertGreaterEqual(first["x"] - 15, 199)
+        self.assertAlmostEqual(second["x"] - first["x"], 400 * (11 - 1.5) / 11, delta=2)
+
+    def test_supports_follow_the_balcony_they_carry(self):
+        rows = [dict(x=x, width=20, top=600, bottom=860) for x in (300, 500)]
+        hp.line_up(rows, {"wall": [200, 160, 1000, 860], "decks": [[400, 900, 590, 1.2, "deck"]]})
+        self.assertEqual([c["x"] for c in rows], [410, 610])
 
     def test_porch_stands_before_the_door_on_the_ground(self):
         porch = dict(left=570, right=730, top=600, bottom=860, depth=130, color="#eeeeee", door="#aa2222", roofColor="#333333")

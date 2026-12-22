@@ -77,6 +77,53 @@ def source_uv(u, v, tilt):
     ) / np.pi
 
 
+def lens(rays, meta, size=None):
+    """Where camera rays land on a flat photo, as pixels, with NaN outside its field of view.
+
+    The focal length is a share of the longer side, followed by two radial distortion terms.
+    """
+    focal, k1, k2 = json.loads(meta["camera_parameters"])
+    w, h = size or (int(meta["width"]), int(meta["height"]))
+    x, y, z = np.moveaxis(rays, -1, 0)
+    ahead = z > 0.05
+    x, y = (np.where(ahead, v / np.where(ahead, z, 1), np.nan) for v in (x, y))
+    r = np.hypot(x, y)
+    if meta["camera_type"] == "fisheye":
+        bent = np.arctan(r)
+        bend = np.where(r > 0, bent / np.where(r > 0, r, 1), 1) * (1 + k1 * bent**2 + k2 * bent**4)
+        grows = 1 + 3 * k1 * bent**2 + 5 * k2 * bent**4 > 0
+    else:
+        bend = 1 + k1 * r**2 + k2 * r**4
+        # Past its turning point the lens model folds back into the picture.
+        grows = 1 + 3 * k1 * r**2 + 5 * k2 * r**4 > 0
+    px, py = (np.where(grows, focal * bend * v * max(w, h), np.nan) + (n - 1) / 2 for v, n in ((x, w), (y, h)))
+    inside = (px >= 0) & (px <= w - 1) & (py >= 0) & (py <= h - 1)
+    return np.where(inside, px, np.nan), np.where(inside, py, np.nan)
+
+
+def look(image, u, v, meta):
+    """Sample level directions from a spherical or flat photo. Unseen directions are black."""
+    u, v = np.broadcast_to(u, v.shape).astype("f"), v.astype("f")
+    tilt = camera_rotation(meta)
+    if meta["camera_type"] == "spherical":
+        return sample(image, *source_uv(u, v, tilt))
+    az, el = (u - 0.5) * (2 * np.pi), (v - 0.5) * np.pi
+    rays = np.stack([np.sin(az) * np.cos(el), np.sin(el), np.cos(az) * np.cos(el)], -1)
+    px, py = lens(rays @ tilt.T, meta, image.shape[1::-1])
+    px, py = (np.nan_to_num(p, nan=-9).astype("f") for p in (px, py))
+    return cv.remap(image, px, py, cv.INTER_LINEAR, borderMode=cv.BORDER_CONSTANT)
+
+
+def solved(meta):
+    """Whether Mapillary knows where the camera stood and looked, and its lens."""
+    rotation = json.loads(meta.get("computed_rotation") or "[]")
+    if meta["camera_type"] == "spherical":
+        return bool(rotation)
+    # An unsolved camera is listed as level and due north.
+    turned = len(rotation) == 3 and max(abs(rotation[1]), abs(rotation[2])) > 1e-6
+    return turned and len(json.loads(meta.get("camera_parameters") or "[]")) == 3
+
+
 def vertical_rotation(normals, lengths):
     # Every upright line and the camera centre define a plane containing gravity.
     pitch, roll = np.mgrid[30:70:1.5, -30:30:1.5] * np.pi / 180
@@ -133,15 +180,17 @@ def gravity(image):
 
 
 def camera(meta):
-    if meta["camera_type"] != "spherical":
-        raise ValueError("Expected spherical image")
+    if not solved(meta):
+        raise ValueError("Unsolved camera")
     east, north = MTM.transform(meta["lon"], meta["lat"])
     # Spring and summer bike collections have a whole-second timestamp.
     year = datetime.fromtimestamp(int(meta["captured_at"]) / 1000, UTC).year
     bike = year == 2024 and int(meta["captured_at"]) % 1000 == 0
-    height = 1.65 if bike else 2.4
+    # Volunteers ride with an action camera above the helmet, measured against the city's own photos.
+    helmet = meta.get("make") in ("GoPro", "Insta360")
+    height = 1.65 if bike else 2.1 if helmet else 2.4
     dx, dy = meta.get("shift", (0, 0))
-    return [east - 295300 + dx, 5045000 - north + dy, height], float(
+    return [east - 295300 + dx, 5045000 - north + dy, height + meta.get("rise", 0)], float(
         meta["computed_compass_angle"]
     )
 

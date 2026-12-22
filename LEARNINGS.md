@@ -4,6 +4,31 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="more-photos"></a>
+## 2026-12-22 | What do the unused Mapillary photos add?
+
+**Question.** The city's 2024 and 2025 panoramas leave many homes behind summer trees. Can the photos never used so far, by any contributor, date or kind of camera, show them?
+
+**Inputs.** Records of 28,287 photos within 30 m of a home, through the project's own Mapillary client: city panoramas (17,156), the volunteer `une_abeille` (7,463), flat city photos (about 2,980) and small sets by others. A home counts as reached when a photo is within 24 m, holds 60% of the front, and no building stands between ([`photo_reach`](neighbourhood/photo_reach.py)). That is geometry only and says nothing about trees.
+
+**Largest finding.** 2,529 homes without a drawing have at least five city panoramas taken between November and April, when trees are bare. They need 8,372 photos, on 52 streets. The November 2023 and March 2024 drives sit within 0.2 m in height and about 1 m along the street of the drives already in use.
+
+**Outcome on hidden homes.** 173 homes had been held back. 104 had unused panoramas and were read again, and 16 on Drolet gained flat photos. 54 now have their own drawing, 50 from panoramas and four from Drolet's flat photos (7334, 7348, 7352 and 7461). None of the 431 drawn before was lost. The other 119 still borrow a drawing, mostly because every photo is blocked, the width differs from the map or the steps do not fit. 7413 rue Drolet is one of them: a tree covers it in all photos, though two sets of photos agree on three floors, brown brick and a stair on the left.
+
+**What changed.**
+
+- [`photo_match`](neighbourhood/photo_match.py) matches pictures with ALIKED and LightGlue instead of SIFT. Homes went from one or two photos that agree to most of them (16 of 18, 18 of 21).
+- [`drive_match`](neighbourhood/drive_match.py) places a drive of flat photos against placed panoramas. The October 2019 drive on Drolet was recorded 4 to 8 m behind and 2 to 5 m beside its true place, with the camera about 1.2 m above the road. Seventeen unsolved frames borrow direction and lens from the frame before or after.
+- Homes behind another building no longer count as seen.
+
+**Counterexamples.** (1) Averaged over 30 frames, the flat drive was 3 to 4 m off, and 7424 and 7444 Drolet were drawn as the house next door. Each frame now follows the strong matches within two frames of it, and frames without any are dropped. (2) Reading the same leafy photos a second time let four homes pass the checks by luck. A second reading only counts with a photo the first did not have. (3) The skyline method fails on flat photos: too few roofs in view. (4) Posts seen from far aside landed metres beside their balcony. They now follow the balcony they carry. (5) The matcher cut the main photo of 7500 Berri about a metre off, and its second reading lost the right-hand stair and windows. Six homes that had passed were read again from the same photos, and all six keep their first drawing.
+
+**Limits.** Where no panorama shows the wall, the flat drive has no place. That is the case for its last frames, beside a test home. Volunteer panoramas are only checked against the skyline when several frames of a drive are on the mini. Their camera height (2.1 m) comes from 13 matches in three drives. All homes here are development data and were judged by eye against their photos.
+
+**Cost.** The first pass over 104 homes took 5.1 M input and 0.87 M output Sonnet tokens for the main and detail readings.
+
+**Next test.** Read the 2,529 homes with bare-tree panoramas, street by street, after the viewer loads homes by area.
+
 <a id="hidden-homes"></a>
 ## 2026-12-22 | Why do some homes look right and others clearly wrong?
 

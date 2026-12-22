@@ -528,7 +528,7 @@ export default function Viewer() {
                 maps, aerial photographs and laser surveys.
               </p>
               <p>
-                We drew the façades of about 450 homes from city panoramas. Some
+                We drew the façades of about 480 homes from city panoramas. Some
                 entrances and stairs are missing or misplaced.
               </p>
               <p>
@@ -550,7 +550,8 @@ export default function Viewer() {
                 details.
               </p>
               <p>
-                These drafts use Ville de Montréal panoramas on Mapillary,
+                These drafts use street photos by the Ville de Montréal
+                and volunteers on Mapillary,
                 adapted under{" "}
                 <a href="https://creativecommons.org/licenses/by-sa/4.0/">
                   CC BY-SA 4.0

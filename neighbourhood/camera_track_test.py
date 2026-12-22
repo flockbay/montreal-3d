@@ -37,6 +37,21 @@ class CameraTrackTest(unittest.TestCase):
     def fit(self, along, gain=0.03, gap=0.05):
         return {"along": along, "gain": gain, "from_recorded": gap, "travel": [1.0, 0.0]}
 
+    def test_an_unsolved_flat_photo_borrows_from_its_own_drive_only(self):
+        def photo(time, rotation, who="a"):
+            return {
+                "camera_type": "perspective", "creator": who, "width": "4", "height": "3", "captured_at": str(time),
+                "computed_rotation": rotation, "computed_compass_angle": time, "camera_parameters": "[0.5, 0, 0]",
+            }
+
+        level, turned = "[1.5707963, 0, 0]", "[1.349, 0.9597, -0.9594]"
+        found = track.lent({
+            "near": photo(1000, turned), "far": photo(9000, turned), "lost": photo(2000, level),
+            "late": photo(90000, level), "other": photo(2000, level, "b"),
+        })
+        self.assertEqual((found["lost"]["computed_rotation"], found["lost"]["computed_compass_angle"]), (turned, 1000))
+        self.assertEqual([found[k]["computed_rotation"] for k in ("late", "other")], [level, level])
+
     def test_a_weak_frame_borrows_its_neighbours_offset(self):
         found = {str(i): self.fit(7.5) for i in range(6)}
         found["3"] = self.fit(-11, gain=0.001)

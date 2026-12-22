@@ -20,11 +20,13 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] Read the 155 homes drawn before 22 December again. [117 redrawn, 13 kept, 25 withdrawn](LEARNINGS.md#second-reading).
 - [x] [Bring other streets to the detail Drolet had](LEARNINGS.md#drolet-detail).
 - [x] [Give each home its own height, the brick and stair side its photos show, and windows on its side wall](LEARNINGS.md#hidden-homes).
-- [ ] Hidden homes: 19 on Drolet still borrow their windows and doors. Try other public street photos, or new phone photos taken without leaves.
+- [ ] Hidden homes: 119 still borrow their windows and doors, 15 of them on Drolet, a test home included. Look again when a new drive without leaves appears.
 - [ ] Check four homes whose photos disagree with both survey and records: 7463 Boyer, 7511 Chabot, 7756–7764 De Gaspé and 7310 Chabot.
-- [ ] Read three street sources the project never used, all on Mapillary (images CC BY-SA, credit required): flat dashcam photos from the city (2019-2020, about 3,000 in Villeray), 10,864 panoramas by the volunteer `une_abeille` (2024 to November 2026, some without leaves), and about 2,300 images by others. The 2019 drive shows 7413 rue Drolet and its plaque clearly. They need a camera pose for flat photos. Rough reach within 24 m: 52 of the 166 hidden homes, 14 of 15 on Drolet. Across Villeray 5,870 of 8,325 homes have some picture nearby, against 5,017 from city panoramas alone. Near is not the same as visible.
+- [x] [Use every Mapillary photo](LEARNINGS.md#more-photos): the project's own client, any contributor, flat photos included.
+- [ ] Read the 2,529 homes that have at least five city panoramas taken without leaves: 8,372 photos on 52 streets. About 2.3 GB for each thousand photos, so download, crop and delete by street. Homes must load by area first.
+- [ ] 60 homes have flat photos only, and 417 only volunteer panoramas.
 - [ ] Not usable: Google Street View (Maps Platform terms 3.2.3 forbid bulk download and creating content from it) and Apple Look Around (terms 1.3 forbid derivative works, extraction and databases). The city's textured 3D models of 2013 and 2016 skip Villeray and their walls come from the air. Jakarto sells street panoramas and laser scans. Its Montréal coverage, price and licence are unknown.
-- [ ] Drop views where another building stands in front of the home, as in two of the five photos of 7413 rue Drolet.
+- [x] Drop views where another building stands in front of the home.
 - [ ] Read more homes: only 128 more have photos on the mini. Download, crop and delete street by street, after homes load by area.
 - [ ] Ground steps: doors at sidewalk level still get a stoop, and wide steps are drawn narrow.
 - [ ] Roof edges: put arched parapets in the plane of the wall and draw finials, brackets and shingled overhangs.

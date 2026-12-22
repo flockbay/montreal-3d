@@ -31,6 +31,7 @@ BUMP = 2.4
 # Metres along the street within which two placements of one photo agree.
 SAME_PLACE = 1.5
 CREDIT = "House reader · reconstructed façades"
+CITY = "VdM"
 
 
 def sink(d, plan):
@@ -244,23 +245,29 @@ def walk(name):
 
 
 def sources(root, keys):
-    found = set()
+    """Every photo behind these homes and who took it."""
+    found = {}
     for key in keys:
         views = json.loads((root / key / "house.json").read_bytes())["views"]
-        found.update(v["id"] for v in views.values())
+        found.update({v["id"]: v.get("by", CITY) for v in views.values()})
     return found
 
 
 def attribution(text, streets, ids):
+    """Credit the photographers. `ids` maps each photo to its contributor."""
     if not ids or not all(i.isdigit() for i in ids):
-        raise ValueError("Expected municipal panorama identifiers")
+        raise ValueError("Expected photo identifiers")
     return (
         text.split(CREDIT)[0].rstrip() + "\n\n" + CREDIT + "\n" + ", ".join(streets) + ". "
-        "Ville de Montréal (VdM) on Mapillary, CC BY-SA 4.0. We used panoramas "
+        + " and ".join(["Ville de Montréal (VdM)", *sorted(set(ids.values()) - {CITY})])
+        + " on Mapillary, CC BY-SA 4.0. We used street photos "
         "to estimate walls, openings, balconies and stairs. These façade adaptations "
         "are available under the same licence.\n"
         "https://creativecommons.org/licenses/by-sa/4.0/\n"
-        + "".join(f"https://www.mapillary.com/app/?pKey={i}&focus=photo\n" for i in sorted(ids))
+        + "".join(
+            f"https://www.mapillary.com/app/?pKey={i}&focus=photo{'' if ids[i] == CITY else ' ' + ids[i]}\n"
+            for i in sorted(ids)
+        )
     )
 
 
@@ -302,7 +309,7 @@ def release(streets):
     roofs = {r["id"]: r for r in district["buildings"]}
     streetside = District(district)
     target, credits = PUBLIC / "district/facades.bin", PUBLIC / "district-sources.txt"
-    added, ids, names = [], set(), []
+    added, ids, names = [], {}, []
     fronts, houses = set(), {}
     for root, run in streets:
         readings = merged(run)

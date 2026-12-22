@@ -28,6 +28,7 @@ TURN = np.arange(-6, 7, 2.0)
 BAND = 8  # rows above and below the predicted roofline
 WINDOW = 7  # frames sharing one offset
 SUPPORT = 0.012
+LEND = 15000  # milliseconds between a photo and the one it borrows from
 
 
 def rooftops(surface, ground, buildings):
@@ -56,15 +57,9 @@ def sky(image, meta):
     u = ((0.5 + AZIMUTHS / 360 - heading / 360) % 1)[None]
     v = (0.5 - ELEVATIONS / 180)[:, None]
     shape = (len(ELEVATIONS), len(AZIMUTHS))
-    small = cv.resize(image, (1440, 720), interpolation=cv.INTER_AREA)
-    view = projection.sample(
-        small,
-        *projection.source_uv(
-            np.broadcast_to(u, shape).astype("f"),
-            np.broadcast_to(v, shape).astype("f"),
-            projection.camera_rotation(meta),
-        ),
-    )
+    size = (1440, 720) if meta["camera_type"] == "spherical" else (960, 540)
+    small = cv.resize(image, size, interpolation=cv.INTER_AREA)
+    view = projection.look(small, np.broadcast_to(u, shape), np.broadcast_to(v, shape), meta)
     view = cv.medianBlur(view, 3)
     blue, green, red = (view[..., i].astype("f") for i in range(3))
     bright = view.max(axis=-1) > 0.62 * np.percentile(view[: shape[0] // 2].max(axis=-1), 90)
@@ -104,13 +99,39 @@ def heading_of(frames, i):
     return move / length if length > 4 else None
 
 
+def rig(meta):
+    """What keeps one drive apart from another. Mapillary cuts a drive of flat photos into many sequences."""
+    if meta["camera_type"] == "spherical":
+        return meta.get("sequence")
+    return meta["creator"], meta["width"], meta["height"], meta.get("model")
+
+
+def lent(records):
+    """Give an unsolved flat photo the direction and lens of the nearest solved one of its drive."""
+    groups = defaultdict(list)
+    for key, m in records.items():
+        if m["camera_type"] != "spherical":
+            groups[rig(m)].append((int(m["captured_at"]), key))
+    result = dict(records)
+    for frames in groups.values():
+        donors = [(t, k) for t, k in frames if projection.solved(records[k])]
+        for time, key in frames:
+            if projection.solved(records[key]) or not donors:
+                continue
+            away, donor = min((abs(t - time), k) for t, k in donors)
+            if away <= LEND:
+                fields = ("computed_rotation", "computed_compass_angle", "camera_parameters")
+                result[key] = {**records[key], **{f: records[donor][f] for f in fields}}
+    return result
+
+
 def drives(records):
     """Frames of each drive in order, split where the recording pauses."""
     groups = defaultdict(list)
     for key, m in records.items():
-        if m.get("sequence") and m["camera_type"] == "spherical":
+        if m.get("sequence") and projection.solved(m):
             (x, y, _), _ = projection.camera(m)
-            groups[m["sequence"]].append({"id": key, "time": int(m["captured_at"]), "at": (x, y)})
+            groups[rig(m)].append({"id": key, "time": int(m["captured_at"]), "at": (x, y)})
     for frames in groups.values():
         frames.sort(key=lambda f: f["time"])
         part = [frames[0]]
