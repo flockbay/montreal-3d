@@ -291,9 +291,12 @@ def replacing(drawings, later, withdrawn=()):
 
 
 def rounded(value):
-    """Numbers to a tenth of a millimetre. More digits only make the download longer."""
+    """Numbers to a tenth of a millimetre and colours to six digits. More only makes the download longer."""
     if isinstance(value, float):
         return int(value) if value.is_integer() else round(value, 4)
+    if isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{7,}", value):
+        # The reader now and then writes a digit too many in a colour.
+        return value[:7]
     if isinstance(value, dict):
         return {k: rounded(v) for k, v in value.items()}
     return [rounded(v) for v in value] if isinstance(value, (list, tuple)) else value

@@ -71,10 +71,10 @@ def climb(landing, start, stair, at, measured, yard, ends, middle=True):
     limit = (ends[way > 0] - edge) * way
     limit = math.inf if limit < 0 else limit - SPAN / 2 - 5
     ahead_only = stair["course"] == "out" or limit < 60
-    # From an opening in the middle of the railing, the stair runs before the balcony.
+    # From an opening well short of the end it heads for, the stair runs before the balcony.
     before = (
         middle and stair.get("leaves") == "front" and stair["course"] != "out"
-        and a + (b - a) / 4 < start < b - (b - a) / 4 and out + SPAN + 10 < yard
+        and (edge - start) * way > (b - a) / 4 and out + SPAN + 10 < yard
     )
     if before:
         edge, near, limit, ahead_only = start - way * 45, out + SPAN / 2 + 3, math.inf, False

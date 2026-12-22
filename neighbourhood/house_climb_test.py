@@ -68,6 +68,12 @@ class ClimbTest(unittest.TestCase):
         self.assertGreaterEqual(min(z for *_, z in route), 120 + house_climb.SPAN / 2)
         self.assertGreater(route[-1][0], 500)
 
+    def test_stair_from_one_end_of_the_railing_can_run_back_before_the_balcony(self):
+        s = stair(**seen(4.0, 3.2, self.eye), leaves="front")
+        made = house_climb.climb(DECK, 245, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), 480, FREE)
+        self.assertEqual(made["access"], [200, 290])
+        self.assertLess(made["flight"][2][-1][0], 600)
+
     def test_stair_keeps_to_the_end_where_the_yard_is_too_short_to_run_before_the_balcony(self):
         s = stair(**seen(7.5, 0.9, self.eye), course="along", leaves="front")
         made = house_climb.climb(DECK, 400, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), 170, FREE)

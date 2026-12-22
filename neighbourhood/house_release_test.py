@@ -108,6 +108,9 @@ class HouseReleaseTest(unittest.TestCase):
     def test_numbers_keep_a_tenth_of_a_millimetre(self):
         self.assertEqual(hr.rounded({"a": [1.23456789, 2.0, True, "x", None]}), {"a": [1.2346, 2, True, "x", None]})
 
+    def test_a_colour_with_a_digit_too_many_keeps_its_first_six(self):
+        self.assertEqual(hr.rounded(["#8387900", "#83879a", "#1 rue"]), ["#838790", "#83879a", "#1 rue"])
+
     def test_a_drawing_is_misplaced_when_its_main_photo_moved_or_went_unused(self):
         view = lambda **at: {"views": {n: {"id": i, "x": x} for n, (i, x) in at.items()}}
         first = view(front=("p", 1.0), left=("q", -6.0))
