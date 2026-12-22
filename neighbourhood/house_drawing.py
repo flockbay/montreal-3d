@@ -650,23 +650,32 @@ def sweeping(landing, seen, eye, yard=YARD):
     Returns the open end of the balcony and the stair for `flight`, or None where it does not fit.
     """
     a, b, level, depth, _ = landing
-    count = max(6, round((860 - level) / 18))
+    # These iron stairs are steep: about 20 cm up for every 20 cm along.
+    count = max(6, round((860 - level) / 20))
     way = 1 if seen >= (a + b) / 2 else -1
     edge, z = (b if way > 0 else a), max(45, depth * 100 - 45)
-    ahead, aside = 150, 0
-    # The farther the foot stands from the wall, the closer it is to the balcony than it looks.
-    for _ in range(6):
-        aside = (nearer(seen, z + ahead, eye) - edge) * way
-        ahead = max(90, min(yard - WALK - z, count * 24 - aside))
-    if aside < 70 or ahead > yard - 20 - z or math.hypot(aside, ahead) < count * 14:
+    # The foot stays off the sidewalk unless the stair would then be a ladder. A foot cut off by the
+    # edge of the photo reads too near the balcony, so as a last resort the bend widens to fit.
+    tries = [(yard - WALK - z, 60)] + [(yard - 30 - z, wide) for wide in range(60, 261, 20)]
+    for room, least in tries:
+        ahead = min(150, room)
+        # The farther the foot stands from the wall, the closer it is to the balcony than it looks.
+        for _ in range(6):
+            aside = max(least, (nearer(seen, z + ahead, eye) - edge) * way)
+            ahead = min(room, max(90, count * 25 - aside))
+        if ahead < 90:
+            continue
+        turns = [math.pi / 2 * i / 6 for i in range(7)]
+        line = [(edge + way * aside * math.sin(t), z + ahead * (1 - math.cos(t))) for t in turns]
+        run = [0]
+        for p, q in zip(line, line[1:]):
+            run.append(run[-1] + math.dist(p, q))
+        if run[-1] >= count * 13:
+            break
+    else:
         return None
-    turns = [math.pi / 2 * i / 6 for i in range(7)]
-    line = [(edge + way * aside * math.sin(t), z + ahead * (1 - math.cos(t))) for t in turns]
-    run = [0]
-    for p, q in zip(line, line[1:]):
-        run.append(run[-1] + math.dist(p, q))
     route = [[round(x, 1), round(level + (860 - level) * d / run[-1], 1), round(v, 1)] for (x, v), d in zip(line, run)]
-    return ("right" if way > 0 else "left"), [count, 90, route]
+    return ("right" if way > 0 else "left"), [count, 80, route]
 
 
 def turning(landing, start, foot, direction, yard=YARD):

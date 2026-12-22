@@ -1,3 +1,4 @@
+import math
 import unittest
 
 from neighbourhood import house_drawing as hd
@@ -213,6 +214,16 @@ class HouseDrawingTest(unittest.TestCase):
         self.assertEqual(route[-1][1], 860)
         self.assertLess(route[-1][0], 200 + 760)
         construct(plan, 8)
+
+    def test_curved_stair_widens_when_its_foot_is_cut_off_by_the_edge_of_the_photo(self):
+        eye = {"x": -8.0, "z": 12.3, "h": 1.6}
+        deck = [106, 541, 330, 2.5, "access"]
+        end, (count, _, route) = hd.sweeping(deck, 829, eye, 480)
+        run = sum(math.dist((a[0], a[2]), (b[0], b[2])) for a, b in zip(route, route[1:]))
+        self.assertEqual(end, "right")
+        self.assertGreaterEqual(run, count * 13)
+        self.assertLessEqual(route[-1][0] - 541, 260)
+        self.assertLessEqual(route[-1][2], 450)
 
     def test_set_back_wall_receives_marks_seen_beyond_its_edge(self):
         house = {**HOUSE, "walls": [["f1", 0.0, 5.0, 0.0], ["f1p1", 5.0, 8.0, -3.0]]}

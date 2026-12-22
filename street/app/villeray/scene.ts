@@ -65,9 +65,10 @@ export async function start(
   records: Observation[] = [],
   municipalOn = true,
 ) {
+  const phone = Math.min(screen.width, screen.height) < 600;
   // A phone shows no more than a quarter of the full photograph's pixels.
   const aerial =
-    Math.min(screen.width, screen.height) < 600 ? "ground-phone" : "ground";
+    phone ? "ground-phone" : "ground";
   const [
     file,
     texture,
@@ -520,7 +521,8 @@ export async function start(
       close.receiveShadow = true;
       poles = signs(streets.poles, y, t.x, t.z);
       world.add(close, poles);
-      architecture.focus(t.x, t.z);
+      // Fine ironwork is thinner than a phone's pixel well before a desktop's.
+      architecture.focus(t.x, t.z, phone ? 60 : 90);
       center = [t.x, t.z];
       paths.update(t.x, t.z, close.approaches);
       sun.target.position.copy(t);
