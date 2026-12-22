@@ -1,7 +1,7 @@
 import unittest
 
 from neighbourhood import house_drawing as hd
-from neighbourhood.house_check import doubts
+from neighbourhood.house_check import doubts, usual_stretch
 from neighbourhood.house_drawing_test import HOUSE, opening, reading
 
 
@@ -66,6 +66,21 @@ class CheckTest(unittest.TestCase):
         self.assertIn("steps do not reach the door", check(whole(openings=[high, *ROW[1:]], entrance_steps=[step])))
         fits = {**step, "risers": 12}
         self.assertNotIn("steps do not reach the door", check(whole(openings=[high, *ROW[1:]], entrance_steps=[fits])))
+
+    def test_a_home_as_wide_as_its_neighbours_read_is_let_through(self):
+        plans, notes = hd.draw(HOUSE, reading(openings=ROW))
+        notes = {**notes, "stretch": 0.82}
+        self.assertIn("width differs from the map", doubts(whole(openings=ROW), plans, notes))
+        self.assertEqual(doubts(whole(openings=ROW), plans, notes, usual=0.88), [])
+        self.assertIn("width differs from the map", doubts(whole(openings=ROW), plans, notes, usual=1.02))
+
+    def test_the_usual_stretch_comes_from_the_same_side_of_the_street(self):
+        names = {str(n): f"{n} Rue Boyer" for n in range(100, 114)}
+        notes = {k: {"stretch": 0.88 if int(k) % 2 else 1.07} for k in names}
+        notes["101"] = {"stretch": 0.6}
+        usual = usual_stretch(names, notes)
+        self.assertEqual((usual["101"], usual["103"], usual["100"]), (0.88, 0.88, 1.07))
+        self.assertEqual(usual_stretch({"100": names["100"]}, notes), {})
 
 
 if __name__ == "__main__":

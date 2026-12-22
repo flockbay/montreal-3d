@@ -14,7 +14,7 @@ import shapely as sh
 from neighbourhood.avenue_release import driveways, rings, upper_floor
 from neighbourhood.avenue_seams import end_returns, footprint
 from neighbourhood.blind_review import compile_mesh
-from neighbourhood.house_check import doubts
+from neighbourhood.house_check import doubts, usual_stretch
 from neighbourhood.house_corners import District, side_walls
 from neighbourhood.house_drawing import unread
 from neighbourhood.house_review import elevations
@@ -159,16 +159,17 @@ def shortened(route, limit):
 def held_back(root, readings, rows, plans, notes, roofs, district):
     """Homes the automatic checks would rather not publish, with the reasons."""
     result = {}
+    houses = {key: json.loads((root / key / "house.json").read_bytes()) for key in readings}
+    usual = usual_stretch({key: house["name"] for key, house in houses.items()}, notes)
     for key, reading in readings.items():
         walls = [r for r in rows.values() if key in (r["id"], r.get("parent"))]
         row = next(r for r in walls if r["id"] == key)
         floors = max((f["floors"] or 0 for f in roofs[row["roof"]]["faces"] if f["address"] == row["name"]), default=0)
-        house = json.loads((root / key / "house.json").read_bytes())
         shown = {r["id"]: plans[r["id"]] for r in walls if r["id"] in plans}
-        reasons = doubts(reading, shown, notes[key], floors, bool(side_walls(row, district)), "side" in row)
+        reasons = doubts(reading, shown, notes[key], floors, bool(side_walls(row, district)), "side" in row, usual.get(key, 1))
         if reasons:
             result[key] = reasons
-            print("held back:", house["name"], "|", ", ".join(reasons))
+            print("held back:", houses[key]["name"], "|", ", ".join(reasons))
     return result
 
 

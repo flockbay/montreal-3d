@@ -4,6 +4,17 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="car-lane"></a>
+## 2026-12-22 | Why do so many right readings fail the width check?
+
+**Observation.** On the rest of Henri-Julien the check held back 26 of 224 homes because the read width was over 16% off the map. The whole odd side read about 13% too wide and the even side about 7% too narrow.
+
+**Cause.** The city's car sat about 1.2 m closer to the odd side than its recorded position. The reader had the right ends of the house. The drawing already fits every home to its mapped width, so only the check was wrong.
+
+**Change.** A home is now held back when its width fits neither the map nor the nearest nine homes on its side of the street ([`house_check.py`](neighbourhood/house_check.py)). 26 more homes pass, 18 of them on Henri-Julien, and none that passed before fails. 12 of the 18, drawn at random (seed 3), all show their own house.
+
+**Limits.** A neighbour's house read by mistake passes if it is as wide as the right one. The check never caught that. It needs five read homes on the same side.
+
 <a id="bare-trees"></a>
 ## 2026-12-22 | How well does the reader do on photos without leaves?
 

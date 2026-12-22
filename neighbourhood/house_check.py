@@ -1,6 +1,8 @@
 """Decide from a reading alone whether a home is sure enough to publish without a person looking."""
 
+import re
 from collections import Counter
+from statistics import median
 
 from neighbourhood import house_drawing, house_inset
 
@@ -9,12 +11,36 @@ STRETCH = 0.16
 MISSING_END = 2.2
 PER_STOREY = 2
 EXTRA_STEPS = 4
+NEIGHBOURS = 9
+FEWEST_NEIGHBOURS = 5
+OFF_LANE = 0.25
 
 
-def doubts(reading, plans, notes, floors=None, corner=False, side=False):
+def usual_stretch(names, notes):
+    """How much the neighbours on the same side of the street are stretched to their mapped width.
+
+    The city's car sits up to 1.5 m off its recorded lane, so a whole side reads too wide and the other too narrow.
+    """
+    sides = {}
+    for key, name in names.items():
+        number, street = re.match(r"(\d+)\S*\s+(.*)", name).groups()
+        if notes[key]["stretch"] != 1:
+            sides.setdefault((street, int(number) % 2), []).append((int(number), key))
+    usual = {}
+    for side in sides.values():
+        for number, key in side:
+            near = sorted((abs(n - number), k) for n, k in side if k != key)[:NEIGHBOURS]
+            if len(near) >= FEWEST_NEIGHBOURS:
+                middle = median(notes[k]["stretch"] for _, k in near)
+                usual[key] = min(1 + OFF_LANE, max(1 - OFF_LANE, middle))
+    return usual
+
+
+def doubts(reading, plans, notes, floors=None, corner=False, side=False, usual=1):
     """Reasons to hold a home back. An empty list lets it through.
 
     The `side` wall of a corner home may be mostly brick.
+    `usual` is how much its neighbours are stretched, which a right reading may share.
     """
     openings = reading["openings"]
     if not openings:
@@ -38,7 +64,7 @@ def doubts(reading, plans, notes, floors=None, corner=False, side=False):
     indoors = any(house_inset.indoors(s, reading["insets"]) for s in reading["upper_stairs"])
     if upstairs and not reading["upper_stairs"] and not indoors:
         found.append("upper door without a stair")
-    if abs(notes["stretch"] - 1) > STRETCH:
+    if all(abs(notes["stretch"] / s - 1) > STRETCH for s in (1, usual)):
         found.append("width differs from the map")
     if max(notes["extended"][:2]) > MISSING_END:
         found.append("an end is out of sight")
