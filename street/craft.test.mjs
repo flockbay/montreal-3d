@@ -5,6 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { MeshLambertMaterial } from "three";
 import { archParts, craft, hangings } from "./app/villeray/craft.ts";
 import { bindDrawings, facadeMeshes } from "./app/villeray/facades.ts";
+import { narrow } from "./app/villeray/narrow.ts";
 import { fitted, flush, typicals } from "./app/villeray/typical.ts";
 import { glazed, surfaces } from "./app/villeray/surfaces.ts";
 const asset = (name) =>
@@ -125,4 +126,28 @@ test("the bricks of an arch follow its curve and meet the wall", () => {
     right = crown.at(-1);
   assert.ok(left.roll > 0.6 && Math.abs(left.roll + right.roll) < 1e-6);
   assert.ok(crown.every((p) => p.v > -0.2 && p.v < 0.3));
+});
+
+test("a narrow front keeps its doors at the ground and its railings on balconies", () => {
+  const like = named.find((d) => d.parts.some((p) => p[0] === "rail") && d.parts.some((p) => p[0] === "door"));
+  const kinds = (d) => d.parts.map((p) => p[0]);
+  const front = (role, room, width) => narrow({ like, role, room }, "1 rue", [width, 0], [0, 0], 7.2);
+  const entry = front("doors", 3.5, 2.5);
+  assert.equal(kinds(entry).filter((k) => k === "door").length, 3);
+  assert.equal(kinds(entry).filter((k) => k === "deck").length, 1);
+  assert.ok(entry.path !== undefined && entry.boxes.every((b) => b[2] + b[5] / 2 < 3.5));
+  // Next to the sidewalk nothing stands out and no upper door opens on the air.
+  const tight = front("doors", 0.6, 2.5);
+  assert.equal(kinds(tight).filter((k) => k === "deck" || k === "rail").length, 0);
+  assert.ok(tight.boxes.every((b) => b[2] + b[5] / 2 <= 0.6));
+  assert.ok(tight.parts.filter((p) => p[0] === "door").every((p) => p[6] - p[9] / 2 < 0.3));
+  assert.ok(!kinds(front("windows", 3.5, 3)).includes("door"));
+  // The wall and its openings fill the front exactly.
+  for (const d of [entry, tight, front("windows", 3.5, 3), front("windows", 3.5, 0.8)]) {
+    const wide = Math.hypot(d.a[0] - d.b[0], d.a[1] - d.b[1]);
+    const area = d.wall.reduce((sum, [l, r, low, high]) => sum + (r - l) * (high - low), 0);
+    const holes = d.parts.filter((p) => ["door", "window"].includes(p[0])).reduce((sum, p) => sum + p[8] * p[9], 0);
+    assert.ok(Math.abs(area + holes - wide * 7.2) < 1e-6);
+    assert.ok(craft(d).boxes.every((b) => Math.min(b[3], b[4], b[5]) > 0));
+  }
 });
