@@ -1,6 +1,8 @@
 import csv
 import unittest
 
+import shapely as sh
+
 from neighbourhood import signs
 
 
@@ -42,3 +44,15 @@ class SignsTests(unittest.TestCase):
                 self.assertTrue(
                     item["text"].startswith(("P ", chr(92) + "P", chr(92) + "A"))
                 )
+
+
+class PermitSectorTest(unittest.TestCase):
+    def test_segment_beside_the_pole_wins_over_the_zone(self):
+        segments = [(sh.box(0, 0, 10, 2), 383)]
+        zones = [(sh.box(-50, -50, 50, 50), 20), (sh.box(40, -50, 90, 50), 33)]
+        self.assertEqual(signs.permit_sector(sh.Point(5, 4), segments, zones), 383)
+        self.assertEqual(signs.permit_sector(sh.Point(5, 30), segments, zones), 20)
+        self.assertIsNone(signs.permit_sector(sh.Point(45, 30), segments, zones))
+        self.assertIsNone(signs.permit_sector(sh.Point(200, 0), segments, zones))
+
+

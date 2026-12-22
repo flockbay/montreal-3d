@@ -800,8 +800,8 @@ export default function Viewer() {
           <p className={s.credits}>
             Municipal records drawn on the city&apos;s catalogue plates. Position
             is approximate.{" "}
-            {selection.pole.signs.some((p) => p.text.includes("S3R")) &&
-              "The records leave out the resident permit sector. "}
+            {selection.pole.signs.some((p) => p.sector) &&
+              "Permit sectors come from the borough’s map. "}
             Check the posted signs before parking.
           </p>
           <div className={s.actions}>

@@ -4,6 +4,15 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="permit-sectors"></a>
+## 2026-12-21 | Which permit sector does each parking sign belong to?
+
+**Method.** The municipal sign records leave out the sector number. The borough's public map lists 1,000 permit segments along the curbs and 20 zones. [signs.py](neighbourhood/signs.py) gives each permit sign the sector of the segment within 6 m, or of the single zone around it.
+
+**Result.** All 1,340 permit signs in Villeray get a sector. 1,254 have a segment within 6 m, and the sign's hours match the segment's hours on 1,230 of them. That comparison was not used for matching. The other 86 take the number of their zone. Six signs belong to sector 383, reserved for car sharing.
+
+**Limits.** Four signs name two sectors and show only the one we found. City photos are sharp enough to read the number at two poles on Boyer (159506 and 145994). Both say 296, as matched. Other sectors were not checked against photos.
+
 <a id="four-new-streets"></a>
 ## 2026-12-21 | Does the house reader hold up on streets it has never seen?
 

@@ -266,7 +266,7 @@ function electricCar(c: Context, x: number, y: number, r: number) {
   c.fill();
   c.restore();
 }
-function permitBlock(c: Context, top: number) {
+function permitBlock(c: Context, top: number, sector?: number) {
   c.fillStyle = black;
   ["EXCEPTÉ", "VÉHICULES", "MUNIS D'UN", "PERMIS"].forEach((row, i) =>
     lettering(c, row, 54, top + 8 + i * 15.5, 15, 80),
@@ -277,8 +277,8 @@ function permitBlock(c: Context, top: number) {
   c.lineWidth = 1.5;
   c.strokeRect(98, top, 77, 62);
   c.fillStyle = "#ffffff";
-  // The city's records leave out the sector number.
-  lettering(c, "SECTEUR", 136.5, top + 31, 20, 67);
+  lettering(c, "SECTEUR", 136.5, top + (sector ? 14 : 31), sector ? 17 : 20, 67);
+  if (sector) lettering(c, String(sector), 136.5, top + 40, 40, 67);
 }
 function direction(c: Context, code: number, y: number) {
   const left = code === 2 || code === 8,
@@ -337,7 +337,7 @@ export function drawSign(c: Context, s: Plate) {
   }
   if (d.permit) {
     const block = lines.length ? Math.min(floor - 66, bottom - 138) : top + 8;
-    permitBlock(c, block);
+    permitBlock(c, block, s.sector);
     floor = block - 6;
   }
   const weight = lines.reduce((n, l) => n + (l.small ? 0.7 : 1), 0);

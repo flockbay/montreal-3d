@@ -2,7 +2,7 @@ import * as T from "three";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
-import { bikeColors, type Pole, type Route } from "./curb";
+import { bikeColors, type Plate, type Pole, type Route } from "./curb";
 import {
   drawSign,
   plateDesign,
@@ -72,9 +72,8 @@ export function signs(
   posts.userData.poles = near;
   const cell = (tallestPlate / plateWidth) * plateUnits;
   const gap = 0.02;
-  const keys = [
-    ...new Set(near.flatMap((p) => p.signs.map((s) => s.text + " " + s.arrow))),
-  ];
+  const face = (s: Plate) => [s.text, s.arrow, s.sector].join("|");
+  const keys = [...new Set(near.flatMap((p) => p.signs.map(face)))];
   const cols = Math.ceil(Math.sqrt((keys.length * cell) / plateUnits)),
     rows = Math.ceil(keys.length / cols);
   const ratio = Math.min(1, 4096 / (cols * plateUnits), 4096 / (rows * cell));
@@ -111,7 +110,7 @@ export function signs(
       matrix.makeRotationY(angle).scale(new T.Vector3(1, h - 0.03, 1));
       board.setMatrixAt(i++, matrix.setPosition(a, y, b));
       board.userData.poles.push(p);
-      const slot = keys.indexOf(s.text + " " + s.arrow),
+      const slot = keys.indexOf(face(s)),
         col = slot % cols,
         row = Math.floor(slot / cols);
       ctx.setTransform(cw / plateUnits, 0, 0, ch / cell, col * cw, row * ch);

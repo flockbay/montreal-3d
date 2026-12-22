@@ -1,4 +1,7 @@
-"""Place municipal parking records on their poles and infer facing from the road edge."""
+"""Place municipal parking records on their poles and infer facing from the road edge.
+
+Resident permit sectors come from the borough's public map, which lists them by street segment.
+"""
 
 import csv
 import json
@@ -6,6 +9,7 @@ import math
 import subprocess
 
 import shapely as sh
+import shapely.geometry
 from rasterio.warp import transform
 from shapely.ops import nearest_points
 
@@ -14,6 +18,10 @@ from neighbourhood.district import WORK, layer, local
 SOURCE = "https://donnees.montreal.ca/api/3/action/package_show?id=stationnement-sur-rue-signalisation-courant"
 DIR = WORK / "curb"
 CSV = DIR / "signalisation_stationnement.csv"
+BOROUGH_MAP = "https://spectrum.montreal.ca/connect/analyst/controller/connectProxy/rest/Spatial/FeatureService"
+SECTOR_TABLES = {"segments": "VSP_TRA_SRRR_TRONCON", "zones": "VSP_TRA_SRRR_SECTEUR"}
+# Segments are drawn along the curb, a few metres from the pole.
+BESIDE = 6
 
 
 def download():
@@ -46,6 +54,35 @@ def download():
     (DIR / "survey.json").write_text(
         json.dumps({k: resource[k] for k in ["id", "last_modified", "url"]})
     )
+
+
+def download_sectors():
+    for name, table in SECTOR_TABLES.items():
+        query = f'url=/tables/features.json?q=SELECT * FROM "/19_VSMPE/Stationnement/{table}"'
+        text = subprocess.check_output(
+            ["curl", "-fsSL", "--max-time", "60", "-G", BOROUGH_MAP, "--data-urlencode", query]
+        )
+        if not json.loads(text)["features"]:
+            raise ValueError("Borough map returned no permit sectors")
+        (DIR / f"permit_{name}.json").write_bytes(text)
+
+
+def permit_areas(name):
+    """Shapes and sector numbers of one table of the borough map, in the CSV's coordinates."""
+    features = json.loads((DIR / f"permit_{name}.json").read_bytes())["features"]
+    return [
+        (sh.geometry.shape(f["geometry"]), int(f["properties"]["SECTEUR_NO"].split()[-1]))
+        for f in features
+    ]
+
+
+def permit_sector(point, segments, zones):
+    """The sector of the permit segment beside a pole, or of the one zone around it."""
+    distance, sector = min(((area.distance(point), n) for area, n in segments), default=(math.inf, None))
+    if distance < BESIDE:
+        return sector
+    around = {n for area, n in zones if area.contains(point)}
+    return around.pop() if len(around) == 1 else None
 
 
 def installed(r):
@@ -84,6 +121,7 @@ def build():
     a, b = transform(
         32188, 2950, [float(r["X"]) for r in rows], [float(r["Y"]) for r in rows]
     )
+    segments, zones = permit_areas("segments"), permit_areas("zones")
     poles = {}
     for x, y, r in zip(a, b, rows):
         if not sh.contains_xy(boundary, x, y):
@@ -98,15 +136,18 @@ def build():
                 "normal": orientation(sh.Point(x, y), roads),
                 "signs": [],
             }
-        poles[key]["signs"].append(
-            {
-                "code": r["CODE_RPA"],
-                "text": r["DESCRIPTION_RPA"],
-                "id": int(r["PANNEAU_ID_PAN"]),
-                "order": int(r["POSITION_POP"]),
-                "arrow": int(r["FLECHE_PAN"]),
-            }
-        )
+        sign = {
+            "code": r["CODE_RPA"],
+            "text": r["DESCRIPTION_RPA"],
+            "id": int(r["PANNEAU_ID_PAN"]),
+            "order": int(r["POSITION_POP"]),
+            "arrow": int(r["FLECHE_PAN"]),
+        }
+        if "S3R" in sign["text"]:
+            sector = permit_sector(sh.Point(float(r["X"]), float(r["Y"])), segments, zones)
+            if sector:
+                sign["sector"] = sector
+        poles[key]["signs"].append(sign)
     for pole in poles.values():
         pole["signs"].sort(key=lambda p: -p["order"])
     return list(poles.values())
@@ -127,6 +168,8 @@ if __name__ == "__main__":
 
     if not CSV.exists() or not (DIR / "survey.json").exists():
         download()
+    if not all((DIR / f"permit_{name}.json").exists() for name in SECTOR_TABLES):
+        download_sectors()
     result = transport()
     dest = WORK / "public/streets.bin"
     dest.parent.mkdir(exist_ok=True)

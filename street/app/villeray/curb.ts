@@ -5,6 +5,8 @@ export type Plate = {
   arrow: number;
   id: number;
   order: number;
+  /** Resident permit sector, from the borough's map. */
+  sector?: number;
 };
 export type Pole = {
   id: number;

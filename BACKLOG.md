@@ -75,5 +75,5 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 
 - [ ] Resume the Villeray utility study from the mini’s local files in `runs/utilities/`. The 20 December extract contains 1,075 wooden sign supports and 484 hydrants. Check the six De Chateaubriand pole examples first. Join signs by municipal pole ID and use photos to verify overhead wires and fixtures. Keep electrical connections unknown unless the evidence identifies them.
 - [ ] Check [Énergir’s mapping terms](https://energir.com/fr/municipalites/amenagement-territoire/amenagement-territoire) for local gas mains and public 3D use before requesting files. No request has been sent.
-- [x] Redraw parking signs after the city's sign catalogue. Resident permit sector numbers are missing from the municipal records.
+- [x] Redraw parking signs after the city's sign catalogue. [Permit sectors come from the borough's map](LEARNINGS.md#permit-sectors).
 - [ ] Expand storefront signs and review cycle paths and pavement markings against street photos.

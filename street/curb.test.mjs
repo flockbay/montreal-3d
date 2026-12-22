@@ -58,6 +58,14 @@ test("every sign in Villeray has a design that fits its plate", () => {
     if (!d.lines.length) assert.ok(d.symbol || /TOUT TEMPS/.test(text), text);
   }
 });
+test("every resident permit sign names a sector and no other sign does", () => {
+  const { poles } = JSON.parse(gunzipSync(readFileSync("public/district/streets.bin")));
+  const signs = poles.flatMap((p) => p.signs);
+  const permits = signs.filter((s) => plateDesign(s.text).permit);
+  assert.equal(permits.length, 1340);
+  assert.ok(permits.every((s) => s.sector > 0));
+  assert.ok(signs.every((s) => !s.sector || plateDesign(s.text).permit));
+});
 test("arrow codes stay as recorded", () => {
   assert.deepEqual([0, 2, 3, 8, 9].map(arrow), ["", "←", "→", "↔", "?"]);
 });
