@@ -53,14 +53,7 @@ import {
   facadeMeshes,
   type Drawing,
 } from "./facades";
-import {
-  terrain,
-  buildings,
-  gardens,
-  details,
-  paint,
-  brickFacing,
-} from "./model";
+import { terrain, buildings, gardens, details, brickFacing } from "./model";
 import {
   mainFace,
   observations,
@@ -70,7 +63,13 @@ import {
 export async function start(
   canvas: HTMLCanvasElement,
   select: (p: Place | null) => void,
-  position: (x: number, z: number, angle: number, flat: boolean) => void,
+  position: (
+    x: number,
+    z: number,
+    angle: number,
+    flat: boolean,
+    street: boolean,
+  ) => void,
   signal: AbortSignal,
   report: (s: SurveyStatus) => void,
   records: Observation[] = [],
@@ -385,8 +384,11 @@ export async function start(
       refresh();
     },
     signal,
+    () => {
+      const { x, z } = target();
+      orbitAt(x, z, 65, yaw, 1);
+    },
   );
-  let confidence = false;
   function draw(time: number) {
     frame = 0;
     const dt = Math.min(0.075, (time - last) / 1000);
@@ -414,8 +416,7 @@ export async function start(
     }
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
-    if (survey.update(t.x, t.z, confidence ? Infinity : r))
-      center = [Infinity, Infinity];
+    if (survey.update(t.x, t.z, r)) center = [Infinity, Infinity];
     if (r < 165 && Math.hypot(t.x - center[0], t.z - center[1]) > 32) {
       discard();
       close = details(
@@ -474,6 +475,7 @@ export async function start(
         t.z,
         walking ? yaw : orbit.getAzimuthalAngle(),
         !walking && orbit.getPolarAngle() < 0.05,
+        walking,
       );
       dirty = false;
     }
@@ -582,10 +584,6 @@ export async function start(
     const t = target(),
       px = t.x,
       pz = t.z;
-    if (walking) {
-      orbitAt(px, pz, 65, yaw, 1);
-      return;
-    }
     if (
       place?.roof &&
       !place.shop &&
@@ -593,7 +591,7 @@ export async function start(
       inspectFront(place)
     )
       return;
-    if (place?.roof && !place.shop && !confidence) {
+    if (place?.roof && !place.shop) {
       const capture = surveyRow(place.roof.id);
       if (capture) {
         const p = place.face
@@ -968,7 +966,6 @@ export async function start(
     drawings: [...byName.keys()],
     go,
     walk,
-    overview,
     startedWalking: walking,
     inspect: inspectFront,
     inferred: (row: Place) => {
@@ -1029,7 +1026,6 @@ export async function start(
       forward = d;
       refresh();
     },
-    zoom: (factor: number) => navigation.zoom(factor),
     resetNorth: () =>
       orbitAt(
         orbit.target.x,
@@ -1046,11 +1042,6 @@ export async function start(
         orbit.getAzimuthalAngle(),
         orbit.getPolarAngle() < 0.05 ? 0.88 : 0.001,
       ),
-    confidence: (on: boolean) => {
-      confidence = on;
-      paint(blocks, data, on);
-      refresh();
-    },
     nearestTree() {
       const { x, z } = target();
       let index = 0,

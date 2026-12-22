@@ -30,32 +30,42 @@ async function run() {
       page.locator('[data-capture="ready"]').waitFor({ timeout: 15000 });
     await page.goto(base + "/villeray.html#overview");
     await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
-    assert.equal(assets.length,2);
-    const initial=assets.slice();
+    assert.equal(assets.length, 2);
+    const initial = assets.slice();
     await button("Search addresses").click();
     await button("Filmed block").click();
     await ready();
-    assert.deepEqual(assets,initial);
+    assert.deepEqual(assets, initial);
     assert.ok(assets.includes(model.frontage));
     assert.ok(!assets.includes(model.city));
     const camera = () =>
       page
         .locator('[aria-label="Jump on neighbourhood map"] div')
         .getAttribute("style");
-    for (const name of ["Even side", "Frontage", "City 360°"])
+    for (const name of [
+      "Even side",
+      "Frontage",
+      "City 360°",
+      "Overview",
+      "Façades",
+      "Walk",
+      "Fly",
+    ])
       assert.equal(await button(name).count(), 0, name);
-    await button("Whole neighbourhood").click();
-    await page.locator("[data-capture]").waitFor({ state: "hidden" });
+    await button("Jump on neighbourhood map").click({
+      position: { x: 80, y: 20 },
+    });
+    await page.locator("[data-capture]").waitFor({ state: "detached" });
     await page.goto(
       base + "/villeray.html?q=7460+drolet&view=street&source=city",
     );
     await ready();
     assert.ok(assets.includes(model.city));
-    assert.ok(await button("Fly").isVisible());
+    assert.ok(await button("Forward").isVisible());
     const direct = await camera();
     await page.goto(base + "/villeray.html?q=7460+drolet");
     await button("Street view").click();
-    await button("Fly").waitFor();
+    await button("Forward").waitFor();
     await ready();
     await page.waitForFunction(
       (expected) =>

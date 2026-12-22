@@ -101,7 +101,7 @@ async function check(browser, base, out, mobile) {
       new URL(page.url()).searchParams.get("trial"),
       String(examples.length),
     );
-    await button("Exit façade study").click();
+    await button("Exit tour").click();
     await button("Map layers").click();
     await button("Resume façade study").click();
     await button("Next façade").waitFor();

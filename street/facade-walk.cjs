@@ -1,4 +1,4 @@
-// Check both models from one viewpoint, then visit the complete public route.
+// Visit the complete public route and compare a few stops with the procedural model.
 const { chromium } = require("playwright");
 const { gunzipSync } = require("node:zlib");
 const { readFileSync } = require("node:fs");
@@ -16,18 +16,24 @@ async function tour(browser, width, height) {
     viewport: { width, height },
     hasTouch: width === 390,
   });
+  const plain = await browser.newPage({ viewport: { width, height } });
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
-  });
+  for (const view of [page, plain]) {
+    view.on("pageerror", (e) => errors.push(e.message));
+    view.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+  }
   await page.goto(base + "/villeray.html?facades=1");
   const button = (name) => page.getByRole("button", { name, exact: true });
   const next = button("Next façade");
   const label = page.getByTitle("Recenter on this façade");
-  const marker = page.locator('[aria-label="Jump on neighbourhood map"] div');
-  const ready = () =>
-    page.evaluate(
+  const marker = (view) =>
+    view
+      .locator('[aria-label="Jump on neighbourhood map"] div')
+      .getAttribute("style");
+  const ready = (view) =>
+    view.evaluate(
       () =>
         new Promise((r) =>
           requestAnimationFrame(() => requestAnimationFrame(r)),
@@ -40,36 +46,41 @@ async function tour(browser, width, height) {
       new URL(page.url()).searchParams.get("facades"),
       String(i + 1),
     );
-    await ready();
+    await ready(page);
     if (i === 0 || d.projection || d.name.startsWith("7465")) {
-      const position = await marker.getAttribute("style");
       const clip = {
         x: Math.floor(width / 2) - 90,
         y: Math.floor(height / 2) - 90,
         width: 180,
         height: 180,
       };
-      const before = await page.screenshot({ clip });
-      await button("Base model").click();
-      await ready();
-      assert.equal(await marker.getAttribute("style"), position);
-      assert.ok(!before.equals(await page.screenshot({ clip })), d.name);
-      await button("City 360°").click();
-      await ready();
-      assert.equal(await marker.getAttribute("style"), position);
+      await plain.goto(base + "/villeray.html?model=base&facades=" + (i + 1));
+      await plain.getByRole("button", { name: "Next façade" }).waitFor();
+      await ready(plain);
+      assert.equal(await marker(plain), await marker(page));
+      const drawn = await page.screenshot({ clip });
+      assert.ok(!drawn.equals(await plain.screenshot({ clip })), d.name);
     }
     await next.click();
   }
   assert.equal(await label.locator("b").textContent(), drawings[0].name);
-  await button("Exit façade study").click();
-  await button("Fly").click();
+  await button("Exit tour").click();
+  await next.waitFor({ state: "hidden" });
+  assert.equal(new URL(page.url()).searchParams.get("facades"), null);
   await button("Search addresses").click();
-  await button("Explore " + drawings.length + " façades").click();
+  await page.getByRole("textbox").fill(drawings[2].name);
+  await page.getByRole("textbox").press("Enter");
+  await button("Open in tour").click();
   await next.waitFor();
+  assert.equal(await label.locator("b").textContent(), drawings[2].name);
   assert.deepEqual(errors, []);
   await page.close();
+  await plain.close();
   console.log(
-    width + "px, " + drawings.length + " stops, camera and search passed",
+    width +
+      "px, " +
+      drawings.length +
+      " stops, comparison, exit and return passed",
   );
 }
 (async () => {

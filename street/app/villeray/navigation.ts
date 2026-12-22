@@ -71,6 +71,7 @@ export function gestures(
   enabled: () => boolean,
   update: () => void,
   signal: AbortSignal,
+  zoomedOut: () => void,
 ) {
   const points = new Map<number, Point>();
   const options = { signal };
@@ -84,6 +85,14 @@ export function gestures(
     frame = 0;
   let pair: Pair | undefined, mode: "tilt" | "transform" | undefined;
   let touchFrame = 0;
+  // Outward zoom gathered while the map is off, which leaves street level.
+  let outward = 0;
+  function zoomOut(amount: number) {
+    outward = Math.max(0, outward + amount);
+    if (outward < 0.25) return;
+    cancel();
+    zoomedOut();
+  }
   function resetPair() {
     cancelAnimationFrame(touchFrame);
     touchFrame = 0;
@@ -130,6 +139,7 @@ export function gestures(
     cancelAnimationFrame(frame);
     frame = 0;
     wheel = 0;
+    outward = 0;
     points.clear();
     resetPair();
   }
@@ -150,12 +160,10 @@ export function gestures(
   canvas.addEventListener(
     "wheel",
     (e) => {
-      if (!enabled()) return;
       e.preventDefault();
-      zoom(
-        zoomScale(e.deltaY * (e.ctrlKey ? 3 : 1), e.deltaMode),
-        ndc([e.clientX, e.clientY]),
-      );
+      const scale = zoomScale(e.deltaY * (e.ctrlKey ? 3 : 1), e.deltaMode);
+      if (enabled()) zoom(scale, ndc([e.clientX, e.clientY]));
+      else zoomOut(Math.log(scale));
     },
     { signal, passive: false },
   );
@@ -163,7 +171,6 @@ export function gestures(
   canvas.addEventListener(
     "pointerdown",
     (e) => {
-      if (!enabled()) return;
       if (points.size === 0) cancel();
       points.set(e.pointerId, [e.clientX, e.clientY]);
       resetPair();
@@ -175,8 +182,19 @@ export function gestures(
     "pointermove",
     (e) => {
       const prev = points.get(e.pointerId);
-      if (!prev || !enabled()) return;
+      if (!prev) return;
       const p: Point = [e.clientX, e.clientY];
+      if (!enabled()) {
+        if (points.size !== 2) {
+          points.set(e.pointerId, p);
+          return;
+        }
+        const before = measure(Array.from(points.values()) as Pair).distance;
+        points.set(e.pointerId, p);
+        const after = measure(Array.from(points.values()) as Pair).distance;
+        zoomOut(Math.log(before / after));
+        return;
+      }
       points.set(e.pointerId, p);
       if (points.size === 2) {
         if (!touchFrame) touchFrame = requestAnimationFrame(movePair);
@@ -217,5 +235,5 @@ export function gestures(
       options,
     );
   signal.addEventListener("abort", cancel);
-  return { cancel, zoom, doubleTap: (p: Point) => zoom(0.5, ndc(p)) };
+  return { cancel, doubleTap: (p: Point) => zoom(0.5, ndc(p)) };
 }

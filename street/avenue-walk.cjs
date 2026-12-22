@@ -29,74 +29,92 @@ assert.equal(
   "Choose an empty comparison folder",
 );
 async function capture(browser, planted) {
-  const page = await browser.newPage({ viewport: { width: 960, height: 840 } });
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
-  });
-  const button = (name) => page.getByRole("button", { name, exact: true });
-  const marker = page.locator('[aria-label="Jump on neighbourhood map"] div');
-  const frame = () =>
-    page.evaluate(
-      () =>
-        new Promise((r) =>
-          requestAnimationFrame(() => requestAnimationFrame(r)),
-        ),
+  const open = async (model) => {
+    const page = await browser.newPage({
+      viewport: { width: 960, height: 840 },
+    });
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const geometry = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/district/facades.bin",
     );
-  const geometry = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === "/district/facades.bin",
-  );
-  await page.goto(base + "/villeray.html?facades=" + first);
-  await button("Next façade").waitFor();
-  const source = await geometry;
-  assert.ok(source.ok());
-  const fingerprint = digest(await source.body());
-  if (planted) receipt.facades = fingerprint;
-  else assert.equal(fingerprint, receipt.facades);
-  if (!planted) {
-    await button("Map layers").click();
-    await page.getByLabel("Trees, gardens and benches").uncheck();
-    await button("Close").click();
-  }
-  await page.addStyleTag({
-    content: "canvas[aria-label] ~ * {opacity:0 !important}",
-  });
+    await page.goto(
+      base +
+        "/villeray.html?facades=" +
+        first +
+        (model ? "&model=" + model : ""),
+    );
+    await button("Next façade").waitFor();
+    const source = await geometry;
+    assert.ok(source.ok());
+    const fingerprint = digest(await source.body());
+    receipt.facades ??= fingerprint;
+    assert.equal(fingerprint, receipt.facades);
+    if (!planted) {
+      await button("Map layers").click();
+      await page.getByLabel("Trees, gardens and benches").uncheck();
+      await button("Close").click();
+    }
+    await page.addStyleTag({
+      content: "canvas[aria-label] ~ * {opacity:0 !important}",
+    });
+    return {
+      page,
+      next: () => button("Next façade").click(),
+      position: () =>
+        page
+          .locator('[aria-label="Jump on neighbourhood map"] div')
+          .getAttribute("style"),
+      frame: () =>
+        page.evaluate(
+          () =>
+            new Promise((r) =>
+              requestAnimationFrame(() => requestAnimationFrame(r)),
+            ),
+        ),
+    };
+  };
+  const fitted = await open();
+  const procedural = await open("base");
   for (const name of avenue) {
     const civic = name.split("–")[0].split(" ")[0];
     const city = answer[civic]?.city ?? (randomInt(2) ? "A" : "B");
     const original = city === "A" ? "B" : "A";
     assert.equal(
-      await page
+      await fitted.page
         .getByTitle("Recenter on this façade")
         .locator("b")
         .textContent(),
       name,
     );
-    await frame();
-    const position = await marker.getAttribute("style");
-    const save = (key) =>
-      page.screenshot({
+    await fitted.frame();
+    await procedural.frame();
+    assert.equal(await fitted.position(), await procedural.position());
+    const save = (view, key) =>
+      view.page.screenshot({
         path: join(
           output,
           civic + "-" + key + (planted ? "-garden.png" : ".png"),
         ),
       });
-    const after = await save(city);
+    const after = await save(fitted, city);
     receipt.images[civic + "-" + city + (planted ? "-garden" : "") + ".png"] =
       digest(after);
-    await button("Base model").click();
-    await frame();
-    assert.equal(await marker.getAttribute("style"), position);
-    assert.ok(!after.equals(await save(original)), name);
+    assert.ok(!after.equals(await save(procedural, original)), name);
     answer[civic] = { city, name, stop: stops.indexOf(name) + 1 };
-    await button("City 360°").click();
-    await button("Next façade").click();
+    await fitted.next();
+    await procedural.next();
     console.log(name);
   }
   assert.equal(Object.keys(answer).length, avenue.length);
   assert.deepEqual(errors, []);
-  await page.close();
+  await fitted.page.close();
+  await procedural.page.close();
   writeFileSync(join(folder, "answer.json"), JSON.stringify(answer, null, 2));
 }
 (async () => {

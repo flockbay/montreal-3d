@@ -20,7 +20,7 @@ async function run() {
       waitUntil: "networkidle",
     });
     await page
-      .getByRole("button", { name: "Fly", exact: true })
+      .getByRole("button", { name: "Forward", exact: true })
       .waitFor({ timeout: 15000 });
     await page.goto(base + "/?tree=134,636&season=autumn", {
       waitUntil: "networkidle",

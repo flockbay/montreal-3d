@@ -20,7 +20,6 @@
 .tools,
 .nav,
 .actions,
-.key,
 .figures {
   display: flex;
   align-items: center;
@@ -67,12 +66,10 @@
 .nav {
   gap: 3px;
 }
-.nav button.primary,
 .actions button:last-child {
   background: var(--ink);
   color: white;
 }
-.nav button.primary:hover,
 .actions button:last-child:hover {
   background: #27645b;
 }
@@ -215,25 +212,6 @@
   padding: 10px 16px;
   text-align: center;
 }
-.key {
-  gap: 6px;
-  margin: 6px 0 1px;
-  font-size: 13px;
-}
-.key i {
-  background: #298675;
-  width: 11px;
-  height: 11px;
-  border-radius: 100%;
-}
-.key i:nth-child(2) {
-  background: #ddb04c;
-  margin-left: 8px;
-}
-.key i:last-child {
-  background: #cf593c;
-  margin-left: 8px;
-}
 .loading {
   top: 46%;
   padding: 20px 28px;
@@ -336,6 +314,10 @@
   }
   .locator,
   .zoom {
+    bottom: max(15px, env(safe-area-inset-bottom));
+  }
+  .nav ~ .locator,
+  .nav ~ .zoom {
     bottom: max(86px, calc(70px + env(safe-area-inset-bottom)));
   }
   .locator {
@@ -347,7 +329,7 @@
     display: none;
   }
   .legend {
-    bottom: 202px;
+    bottom: 131px;
   }
 }
 @media (max-width: 398px) {
@@ -474,7 +456,7 @@
 @media (max-width: 760px) {
   .card.storefront {
     top: auto;
-    bottom: max(86px, calc(70px + env(safe-area-inset-bottom)));
+    bottom: max(15px, env(safe-area-inset-bottom));
     max-height: 36dvh;
     padding: 16px;
     width: calc(100vw - 24px);
@@ -515,8 +497,6 @@
 .zoom .tilt {
   font-weight: 700;
   font-size: 14px;
-  border-bottom: 1px solid #173e372b;
-  border-radius: 0;
 }
 
 .review {

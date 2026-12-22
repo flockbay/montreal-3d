@@ -88,9 +88,18 @@ async function run() {
     await pause();
     assert.ok((await range()) < before * 0.7);
     await page.getByRole("button", { name: "Search addresses" }).click();
-    await page.getByRole("button", { name: "Filmed block", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Filmed block", exact: true })
+      .click();
     await pause();
-    await page.getByRole("button", { name: "Whole neighbourhood" }).click();
+    for (const name of ["Zoom in", "Zoom out", "Whole neighbourhood"])
+      assert.equal(await page.getByRole("button", { name }).count(), 0, name);
+    await page.mouse.move(500, 460);
+    for (let i = 0; i < 40 && (await range()) < 4000; i++) {
+      await page.mouse.wheel(0, 400);
+      await page.waitForTimeout(60);
+    }
+    assert.ok((await range()) >= 4000, "the wheel should reach the overview");
     await pause();
     await page.setViewportSize({ width: 390, height: 844 });
     await pause();
@@ -153,9 +162,50 @@ async function run() {
     );
     assert.ok(await overhead.isVisible());
     assert.equal(surveys.length, 2);
+    const forward = page.getByRole("button", { name: "Forward" });
+    const street = async () => {
+      await page.goto(base + "/villeray.html?q=7413+drolet&view=street");
+      await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
+      await forward.waitFor();
+      await page.waitForTimeout(500);
+    };
+    await street();
+    await page.mouse.move(195, 420);
+    await page.mouse.wheel(0, -300);
+    await pause();
+    assert.ok(await forward.isVisible(), "zooming in stays in the street");
+    await page.mouse.wheel(0, 200);
+    await forward.waitFor({ state: "hidden" });
+    assert.ok((await range()) > 20, "the wheel should leave the street");
+    await street();
+    await send("touchStart", [[195, 400]]);
+    await send("touchMove", [[230, 400]]);
+    await send("touchEnd", []);
+    await pause();
+    assert.ok(await forward.isVisible(), "one finger looks around");
+    await send("touchStart", [
+      [60, 400],
+      [330, 400],
+    ]);
+    for (const inset of [40, 80])
+      await send("touchMove", [
+        [60 + inset, 400],
+        [330 - inset, 400],
+      ]);
+    await send("touchEnd", []);
+    await forward.waitFor({ state: "hidden" });
+    assert.ok((await range()) > 20, "a pinch should leave the street");
+    await page.goto(base + "/villeray.html?facades=3");
+    await page.getByRole("button", { name: "Next façade" }).waitFor();
+    await page.waitForTimeout(500);
+    await page.mouse.wheel(0, 200);
+    await page
+      .getByRole("button", { name: "Next façade" })
+      .waitFor({ state: "hidden" });
+    assert.equal(new URL(page.url()).searchParams.get("facades"), null);
     assert.deepEqual(errors, []);
     console.log(
-      "Mouse and touch pan, two-finger tilt, twist, pinch, wheel, double-click, rotation, north reset and resident rows passed",
+      "Mouse and touch pan, two-finger tilt, twist, pinch, wheel, double-click, rotation, north reset, resident rows and leaving the street passed",
     );
   } finally {
     await browser.close();

@@ -32,11 +32,7 @@ const icons = {
 
   search: "M21 21l-5-5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0",
   layers: "m2 8 10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5",
-  map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15",
   walk: "M15 4a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 1 1 3.2 0 M5 13l2-4 5-2 3 5 4 1 M12 7l-2 7 5 3 1 5 M10 14l-2 5-4 3",
-  home: "M3 10l9-7 9 7 M5 9v12h14V9 M10 21v-7h4v7",
-  plus: "M5 12h14 M12 5v14",
-  minus: "M5 12h14",
   close: "M6 6l12 12M6 18 18 6",
   up: "M5 15l7-7 7 7",
   down: "M5 9l7 7 7-7",
@@ -134,8 +130,7 @@ export default function Viewer() {
     [parking, park] = useState(true),
     [markings, mark] = useState(true);
   const [retail, shops] = useState(true);
-  const [confidence, paint] = useState(false),
-    [green, trees] = useState(true);
+  const [green, trees] = useState(true);
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams(location.search);
@@ -149,10 +144,11 @@ export default function Viewer() {
             show("");
             pick(p);
           },
-          (x, z, a, flat) => {
+          (x, z, a, flat, street) => {
             if (compass.current)
               compass.current.style.transform = "rotate(" + a + "rad)";
             setFlat(flat);
+            walk(street);
             if (marker.current)
               Object.assign(marker.current.style, {
                 left: 50 + x / 40.96 + "%",
@@ -200,10 +196,6 @@ export default function Viewer() {
     const index =
       ((start ?? tour.index) + (step ?? 0) + tour.places.length) %
       tour.places.length;
-    if (confidence) {
-      scene.confidence(false);
-      paint(false);
-    }
     scene.municipal(city);
     if (step !== undefined) {
       scene.inspect(tour.places[index]);
@@ -244,17 +236,20 @@ export default function Viewer() {
     show("");
     write("");
   };
-  const wide = () => {
-    scene?.overview();
-    walk(false);
-    show("");
+  const endTour = () => {
+    reviewing(false);
+    if (!tour || tour.trial) return;
+    scene?.municipal(true);
+    setTour({ ...tour, city: true });
+    history.replaceState(
+      history.state,
+      "",
+      seasonalLink(location.origin + location.pathname, season),
+    );
   };
-  const changeMode = () => {
-    scene?.walk(selection);
-    walk(!walking);
-    show("");
-    pick(null);
-  };
+  useEffect(() => {
+    if (review && !walking) endTour();
+  }, [walking]);
   const shop = selection?.shop,
     tree = selection?.tree,
     route = selection?.route,
@@ -339,7 +334,7 @@ export default function Viewer() {
         </button>
       </div>
       {tour && current && review && !panel && !selection && (
-        <div className={s.review} aria-label="Façade comparison">
+        <div className={s.review} aria-label="Façade tour">
           <button
             aria-label="Previous façade"
             onClick={() => compare(tour.city, -1)}
@@ -354,7 +349,7 @@ export default function Viewer() {
             <small>
               {tour.index + 1} / {tour.places.length} ·{" "}
               {!tour.trial && tour.city
-                ? "City 360° · Draft"
+                ? "Draft"
                 : evidenceLabel(
                     tour.city,
                     !!observed,
@@ -368,6 +363,9 @@ export default function Viewer() {
             onClick={() => compare(tour.city, 1)}
           >
             <Icon id="arrow" />
+          </button>
+          <button aria-label="Exit tour" onClick={endTour}>
+            <Icon id="close" />
           </button>
         </div>
       )}
@@ -407,11 +405,6 @@ export default function Viewer() {
                   if (e.key === "Enter" && results[0]) jump(results[0]);
                 }}
               />
-              {!query && tour && !tour.trial && (
-                <button className={s.nearest} onClick={() => compare(true, 0)}>
-                  Explore {tour.places.length} façades <Icon id="arrow" />
-                </button>
-              )}
               <small>{query ? "Matches" : "Places to explore"}</small>
               {results.map((p, i) => (
                 <div key={i}>
@@ -433,26 +426,13 @@ export default function Viewer() {
           ) : panel === "layers" ? (
             <>
               <h2>Map layers</h2>
-              {tour && (
-                <>
-                  <button
-                    className={s.nearest}
-                    onClick={() => compare(tour.city, 0)}
-                  >
-                    {tour.trial
-                      ? "Resume façade study"
-                      : "Explore " + tour.places.length + " façades"}{" "}
-                    <Icon id="arrow" />
-                  </button>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={tour.city}
-                      onChange={() => compare(!tour.city)}
-                    />
-                    City 360° façades
-                  </label>
-                </>
+              {tour?.trial && (
+                <button
+                  className={s.nearest}
+                  onClick={() => compare(tour.city, 0)}
+                >
+                  Resume façade study <Icon id="arrow" />
+                </button>
               )}
               <label>
                 <input
@@ -554,30 +534,6 @@ export default function Viewer() {
                   Identify nearest tree <Icon id="arrow" />
                 </button>
               )}
-              <label>
-                <input
-                  type="checkbox"
-                  checked={confidence}
-                  onChange={() => {
-                    paint(!confidence);
-                    scene?.confidence(!confidence);
-                    if (!confidence) reviewing(false);
-                  }}
-                />
-                Roof height confidence
-              </label>
-              <div className={s.key}>
-                <i />
-                High
-                <i />
-                Medium
-                <i />
-                Low
-              </div>
-              <p>
-                Low confidence often means several homes share one roof outline
-                or too few height samples were available.
-              </p>
             </>
           ) : (
             <>
@@ -599,9 +555,9 @@ export default function Viewer() {
               </p>
               <p>
                 We drew façades on De Chateaubriand, Saint-Denis and
-                Henri-Julien from city panoramas. Tap Search to tour the drafts.
-                Some entrances and stairs are missing or misplaced. Tap the
-                address to recenter the view.
+                Henri-Julien from city panoramas. Tap one of these homes, then
+                Open in tour, to visit them all. Some entrances and stairs are
+                missing or misplaced. Tap the address to recenter the view.
               </p>
               <p>
                 Roofs can span several homes. Outside surveyed and reconstructed
@@ -620,22 +576,22 @@ export default function Viewer() {
                 fingers up to tilt or down for a bird’s-eye view. Twist to
                 rotate. With a mouse, right-drag or Shift-drag to tilt and
                 rotate. Tap the compass to face north. Select a building for
-                details. In Walk, drag to look around and hold the arrows or use
-                WASD to move.
+                details or to open Street view. There, drag to look around and
+                hold the arrows or use WASD to move. Zoom out with the scroll
+                wheel or a pinch, or tap the small map, to return to the air.
               </p>
               <p>
                 Choose Filmed block in Search to see a street reconstructed from
                 iPhone footage. Some details are estimates.
               </p>
               <p>
-                City 360° uses Ville de Montréal panoramas on Mapillary, adapted
-                under{" "}
+                These drafts use Ville de Montréal panoramas on Mapillary,
+                adapted under{" "}
                 <a href="https://creativecommons.org/licenses/by-sa/4.0/">
                   CC BY-SA 4.0
                 </a>
                 . See the <a href="/district-sources.txt">image credits</a>.
               </p>
-              <a href="/walk.html">Take a guided street walk ↗</a>
               <p className={s.credits}>
                 Adapted from Ville de Montréal, CMM and © Gouvernement du
                 Québec, 2018 imagery.{" "}
@@ -772,8 +728,8 @@ export default function Viewer() {
             </a>
           </details>
           <p className={s.credits}>
-            Municipal records drawn on the city&apos;s catalogue plates. Position
-            is approximate.{" "}
+            Municipal records drawn on the city&apos;s catalogue plates.
+            Position is approximate.{" "}
             {selection.pole.signs.some((p) => p.sector) &&
               "Permit sectors come from the borough’s map. "}
             Check the posted signs before parking.
@@ -899,7 +855,7 @@ export default function Viewer() {
                 )
               }
             >
-              Compare façade <Icon id="arrow" />
+              Open in tour <Icon id="arrow" />
             </button>
           )}
           <div className={s.actions}>
@@ -916,15 +872,38 @@ export default function Viewer() {
                 if (walking) {
                   reviewing(false);
                   scene?.go(selection);
-                  scene?.walk(selection);
-                  pick(null);
-                } else changeMode();
+                }
+                scene?.walk(selection);
+                walk(true);
+                pick(null);
               }}
             >
               <Icon id="walk" />
               Street view
             </button>
           </div>
+        </div>
+      )}
+      {tour?.trial && review && (
+        <div className={s.nav}>
+          <button aria-pressed={!tour.city} onClick={() => compare(false)}>
+            Base model
+          </button>
+          <button aria-pressed={tour.city} onClick={() => compare(true)}>
+            City 360°
+          </button>
+          {imageId && (
+            <button
+              aria-pressed={photo}
+              onClick={() => {
+                show("");
+                pick(null);
+                setPhoto(!photo);
+              }}
+            >
+              Photo
+            </button>
+          )}
         </div>
       )}
       {tour && review && photo && imageId && !panel && !selection && (
@@ -963,64 +942,6 @@ export default function Viewer() {
         <small>Villeray</small>
         <b>↑ N</b>
       </div>
-      <div className={s.nav}>
-        {tour && review ? (
-          <>
-            <button aria-pressed={!tour.city} onClick={() => compare(false)}>
-              Base model
-            </button>
-            <button aria-pressed={tour.city} onClick={() => compare(true)}>
-              City 360°
-            </button>
-            {imageId && (
-              <button
-                aria-pressed={photo}
-                onClick={() => {
-                  show("");
-                  pick(null);
-                  setPhoto(!photo);
-                }}
-              >
-                Photo
-              </button>
-            )}
-            <button
-              aria-label="Exit façade study"
-              onClick={() => {
-                reviewing(false);
-                if (!tour.trial) {
-                  scene?.municipal(true);
-                  setTour({ ...tour, city: true });
-                  history.replaceState(
-                    history.state,
-                    "",
-                    seasonalLink(location.origin + location.pathname, season),
-                  );
-                }
-              }}
-            >
-              <Icon id="close" />
-            </button>
-          </>
-        ) : (
-          <>
-            <button onClick={wide} aria-label="Whole neighbourhood">
-              <Icon id="map" />
-              Overview
-            </button>
-            {tour && (
-              <button onClick={() => compare(tour.city, 0)}>
-                <Icon id="home" />
-                Façades
-              </button>
-            )}
-            <button onClick={changeMode} className={s.primary}>
-              <Icon id={walking ? "up" : "walk"} />
-              {walking ? "Fly" : "Walk"}
-            </button>
-          </>
-        )}
-      </div>
       <div className={s.zoom}>
         {!walking && (
           <>
@@ -1049,48 +970,26 @@ export default function Viewer() {
             </button>
           </>
         )}
-        {(walking ? [1, -1] : [0.5, 2]).map((d, i) =>
-          walking ? (
+        {walking &&
+          [1, -1].map((direction) => (
             <button
-              key={"w" + i}
-              aria-label={i ? "Back" : "Forward"}
+              key={direction}
+              aria-label={direction > 0 ? "Forward" : "Back"}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
-                scene?.move(d);
+                scene?.move(direction);
               }}
               onLostPointerCapture={() => scene?.move(0)}
               onPointerCancel={() => scene?.move(0)}
             >
-              <Icon id={i ? "down" : "up"} />
+              <Icon id={direction > 0 ? "up" : "down"} />
             </button>
-          ) : (
-            <button
-              key={i}
-              aria-label={i ? "Zoom out" : "Zoom in"}
-              onClick={() => scene?.zoom(d)}
-            >
-              <Icon id={i ? "minus" : "plus"} />
-            </button>
-          ),
-        )}
+          ))}
       </div>
       {bikes && !selection && !panel && (
         <div className={s.legend}>
           <small>Bike network · approximate</small>
           <BikeKey />
-        </div>
-      )}
-      {confidence && !bikes && (
-        <div className={s.legend}>
-          <small>Roof confidence</small>
-          <div className={s.key}>
-            <i />
-            High
-            <i />
-            Medium
-            <i />
-            Low
-          </div>
         </div>
       )}
       {!scene && (

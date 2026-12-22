@@ -178,11 +178,6 @@ export function terrain(data: District, texture: T.Texture) {
     group.add(new T.Mesh(tile, material));
   return { group, material };
 }
-export const confidence = {
-  low: "#cf593c",
-  medium: "#ddb04c",
-  high: "#298675",
-};
 function masonry() {
   const c = document.createElement("canvas");
   c.width = c.height = 768;
@@ -300,13 +295,10 @@ export function buildings(
     vertexColors: true,
     side: T.DoubleSide,
   });
-  const relief = { value: 1 };
-  tops.userData.relief = relief;
   tops.onBeforeCompile = (shader) => {
-    shader.uniforms.relief = relief;
     shader.uniforms.snow = snow;
     shader.fragmentShader =
-      "uniform float snow; uniform float relief;\n" +
+      "uniform float snow;\n" +
       shader.fragmentShader
         .replace(
           "#include <map_fragment>",
@@ -314,14 +306,14 @@ export function buildings(
    vec3 surface=texture2D(map,vMapUv).rgb;
    vec3 local=texture2D(map,vMapUv,2.6).rgb;
    float contrast=dot(surface-local,vec3(.3,.6,.1));
-   diffuseColor.rgb *= 1.+relief*clamp(contrast*3.5,-.38,.35);
+   diffuseColor.rgb *= 1.+clamp(contrast*3.5,-.38,.35);
    `,
         )
         .replace(
           "#include <color_fragment>",
           `
    #include <color_fragment>
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.79,.86)*(1.+contrast*.48),snow*relief*.93);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.79,.86)*(1.+contrast*.48),snow*.93);
    `,
         );
   };
@@ -394,10 +386,7 @@ export function buildings(
     const windowed: [Point, Point][] = [];
     // Behind homes of unequal height the shared rear wall stops at the lowest roof.
     const back = sectioned
-      ? Math.min(
-          b.h,
-          ...b.faces.flatMap((f) => drawings.get(f)?.height ?? []),
-        )
+      ? Math.min(b.h, ...b.faces.flatMap((f) => drawings.get(f)?.height ?? []))
       : b.h;
     for (const ring of outline.rings) {
       const edge = b.pitch
@@ -475,7 +464,9 @@ export function buildings(
               ring.forEach((point, index) => {
                 const next = ring[(index + 1) % ring.length];
                 // The windowed rear wall already covers this side up to the roof.
-                const covered = windowed.some(([p, q]) => along(p, q, point, next));
+                const covered = windowed.some(([p, q]) =>
+                  along(p, q, point, next),
+                );
                 if (covered && level <= y + back) return;
                 const bottom = covered
                   ? y + back
@@ -484,7 +475,15 @@ export function buildings(
                       height(data.heights, ...point),
                       height(data.heights, ...next),
                     ) - 0.55;
-                pierced(alt.upperWalls, point, next, bottom, level, level, tint);
+                pierced(
+                  alt.upperWalls,
+                  point,
+                  next,
+                  bottom,
+                  level,
+                  level,
+                  tint,
+                );
               });
           };
           section(fit.upper, high, new T.Color(fit.brick));
@@ -598,21 +597,6 @@ export function buildings(
   // Shader callbacks can retain this scope after the GPU buffers have been built.
   chunks.clear();
   return group;
-}
-export function paint(group: T.Group, data: District, show: boolean) {
-  const colors = data.buildings.map((b) =>
-    show ? new T.Color(confidence[b.confidence]) : roofColor(b),
-  );
-  for (const m of group.children)
-    if (m instanceof T.Mesh && m.userData.roof) {
-      m.material.userData.relief.value = show ? 0 : 1;
-      const attr = m.geometry.attributes.color;
-      m.userData.owners.forEach((id: number, i: number) => {
-        const c = colors[id];
-        for (let j = i * 3; j < i * 3 + 3; j++) attr.setXYZ(j, c.r, c.g, c.b);
-      });
-      attr.needsUpdate = true;
-    }
 }
 class Instances {
   matrix: T.Matrix4[] = [];
