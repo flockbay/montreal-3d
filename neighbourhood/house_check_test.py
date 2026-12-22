@@ -1,0 +1,47 @@
+import unittest
+
+from neighbourhood import house_drawing as hd
+from neighbourhood.house_check import doubts
+from neighbourhood.house_drawing_test import HOUSE, opening, reading
+
+
+def whole(**changes):
+    r = reading(**changes)
+    return {"trim": {"shops": []}, "insets": [], **r}
+
+
+def check(r, **facts):
+    plans, notes = hd.draw(HOUSE, {k: v for k, v in r.items() if k not in ("trim", "insets")})
+    return doubts(r, plans, notes, **facts)
+
+
+ROW = [
+    opening("d", "solid_door", "entrance", 1, 2, 0, 2.1),
+    opening("w", "window", "window", 3, 4.5, 1, 2.2),
+    opening("v", "window", "window", 5.5, 7, 1, 2.2),
+]
+
+
+class CheckTest(unittest.TestCase):
+    def test_a_plain_home_passes(self):
+        self.assertEqual(check(whole(openings=ROW), floors=1), [])
+
+    def test_hidden_openings_hold_a_home_back(self):
+        hidden = [{**o, "seen": "inferred"} for o in ROW]
+        self.assertEqual(check(whole(openings=hidden)), ["mostly hidden"])
+
+    def test_a_home_needs_a_way_in_unless_it_stands_on_a_corner(self):
+        r = whole(openings=ROW[1:])
+        self.assertIn("no entrance", check(r))
+        self.assertNotIn("no entrance", check(r, corner=True))
+
+    def test_an_upper_front_door_needs_a_stair(self):
+        up = opening("u", "solid_door", "entrance", 3, 4, 3.4, 5.4, floor=2)
+        self.assertIn("upper door without a stair", check(whole(openings=[*ROW, up])))
+
+    def test_storeys_two_away_from_the_records(self):
+        self.assertIn("storeys differ from the city's records", check(whole(openings=ROW), floors=3))
+
+
+if __name__ == "__main__":
+    unittest.main()

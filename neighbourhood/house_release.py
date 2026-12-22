@@ -14,6 +14,8 @@ import shapely as sh
 from neighbourhood.avenue_release import driveways, rings, upper_floor
 from neighbourhood.avenue_seams import end_returns, footprint
 from neighbourhood.blind_review import compile_mesh
+from neighbourhood.house_check import doubts
+from neighbourhood.house_corners import District, side_walls
 from neighbourhood.house_drawing import unread
 from neighbourhood.house_review import elevations
 from neighbourhood.house_roofs import cover
@@ -134,13 +136,34 @@ def shortened(route, limit):
     return [[x, y, start + (z - start) * pace] for x, y, z in route]
 
 
-def drawings(root, readings, roofs):
-    """Compile one street in walking order, keyed to the mapped walls of the district."""
+def held_back(root, readings, rows, plans, notes, roofs, district):
+    """Homes the automatic checks would rather not publish, with the reasons."""
+    result = {}
+    for key, reading in readings.items():
+        walls = [r for r in rows.values() if key in (r["id"], r.get("parent"))]
+        row = next(r for r in walls if r["id"] == key)
+        floors = max((f["floors"] or 0 for f in roofs[row["roof"]]["faces"] if f["address"] == row["name"]), default=0)
+        house = json.loads((root / key / "house.json").read_bytes())
+        shown = {r["id"]: plans[r["id"]] for r in walls if r["id"] in plans}
+        reasons = doubts(reading, shown, notes[key], floors, bool(side_walls(row, district)))
+        if reasons:
+            result[key] = reasons
+            print("held back:", house["name"], "|", ", ".join(reasons))
+    return result
+
+
+def drawings(root, readings, roofs, district=None):
+    """Compile one street in walking order, keyed to the mapped walls of the district.
+
+    With a `district`, the automatic checks decide which homes to hold back.
+    """
     rows = {r["id"]: r for r in json.loads((root / "input.json").read_bytes())}
-    plans, _, shapes = elevations(root, readings)
+    plans, notes, shapes = elevations(root, readings)
     skipped = half_read(plans, {k: r.get("parent") or k for k, r in rows.items()})
+    if district:
+        skipped |= held_back(root, readings, rows, plans, notes, roofs, district).keys()
     if skipped:
-        print("left out, front half hidden:", ", ".join(rows[k]["name"] for k in sorted(skipped)))
+        print("left out:", ", ".join(rows[k]["name"] for k in sorted(skipped)))
     result = []
     for key, plan in plans.items():
         row, shape = rows[key], shapes[key]
@@ -207,11 +230,13 @@ def attribution(text, streets, ids):
 def release(streets):
     district = json.loads(gzip.decompress((PUBLIC / "district/district.bin").read_bytes()))
     roofs = {r["id"]: r for r in district["buildings"]}
+    streetside = District(district)
     target, credits = PUBLIC / "district/facades.bin", PUBLIC / "district-sources.txt"
     added, ids, names = [], set(), []
     for root, run in streets:
         readings = merged(run)
-        added += drawings(root, readings, roofs)
+        # Homes read in one request had no second look, so the checks give it.
+        added += drawings(root, readings, roofs, streetside if (run / "whole").exists() else None)
         ids |= sources(root, readings)
     groups = defaultdict(list)
     for d in added:
