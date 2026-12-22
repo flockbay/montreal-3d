@@ -1,16 +1,64 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { label, arrow, nearestPole } from "./app/villeray/curb.ts";
-test("current Drolet schedule preserves April despite old artwork", () => {
-  const lines = label("\\P 13h30-15h30 JEUDI 1 AVRIL AU 1 DEC");
-  assert.deepEqual(lines, ["13h30-15h30", "JEUDI", "1 AVRIL AU 1 DEC"]);
-});
-test("no invented permit ID or arrow direction", () => {
-  assert.deepEqual(label("\\P 9h-21h LUN A VEN EXCEPTE S3R"), [
-    "9h-21h",
-    "LUN A VEN",
-    "EXCEPTE S3R",
+import { arrow, nearestPole } from "./app/villeray/curb.ts";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { plateDesign, plateHeight, tallestPlate } from "./app/villeray/parkingSigns.ts";
+const rows = (text) => plateDesign(text).lines.map((l) => l.text);
+test("street cleaning keeps its season in small print", () => {
+  const d = plateDesign("\\P 13h30-15h30 JEUDI 1 AVRIL AU 1 DEC");
+  assert.equal(d.rule, "noParking");
+  assert.deepEqual(d.lines, [
+    { text: "13h30 - 15h30", small: false },
+    { text: "JEUDI", small: false },
+    { text: "1 AVRIL AU 1 DÉC.", small: true },
   ]);
+});
+test("no stopping is its own symbol and needs no words at all times", () => {
+  const d = plateDesign("\\A EN TOUT TEMPS");
+  assert.equal(d.rule, "noStopping");
+  assert.deepEqual(d.lines, []);
+  assert.deepEqual(rows("\\A 07h-09h30  15h-19h LUN. AU VEN."), [
+    "7h - 9h30",
+    "15h - 19h",
+    "LUN À VEN",
+  ]);
+});
+test("permit and accessible signs use the taller plate", () => {
+  const permit = plateDesign("\\P 9h-21h LUN A VEN EXCEPTE S3R");
+  assert.equal(permit.permit, true);
+  assert.deepEqual(rows("\\P 9h-21h LUN A VEN EXCEPTE S3R"), ["9h - 21h", "LUN À VEN"]);
+  assert.equal(plateHeight(permit), 0.6);
+  const reserved = plateDesign("\\P EXCEPTE HANDICAPES DEBARCADERE SEULEMENT");
+  assert.equal(reserved.symbol, "wheelchair");
+  assert.deepEqual(reserved.lines.map((l) => l.text), ["DÉBARCADÈRE", "SEULEMENT"]);
+  assert.equal(plateDesign("\\P EXCEPTE PICTOGRAMME VOITURE ELECTRIQUE - EN RECHARGE").symbol, "electric");
+  assert.equal(plateHeight(plateDesign("\\P EN TOUT TEMPS")), 0.45);
+});
+test("time limits, deliveries and school days read as posted", () => {
+  assert.deepEqual(rows("P 60 min 09h-18h LUN.AU SAM."), ["60 min", "9h - 18h", "LUN À SAM"]);
+  assert.deepEqual(rows("\\P 8h-12h LUN A VEN EXCEPTE LIVRAISON"), [
+    "LIVRAISON",
+    "SEULEMENT",
+    "8h - 12h",
+    "LUN À VEN",
+  ]);
+  assert.deepEqual(rows("\\P RESERVE HANDICAPES  8h - 16h LUN A VEN"), ["8h - 16h", "LUN À VEN"]);
+  assert.deepEqual(rows("\\P EXCEPTE PICTOGRAMME VOITURE ELECTRIQUE - EN RECHARGE"), ["EXCEPTÉ", "EN RECHARGE"]);
+  assert.deepEqual(rows("\\P 7h30-16h JOURS D'ECOLE"), ["7h30 - 16h", "JOURS", "D'ÉCOLE"]);
+});
+test("every sign in Villeray has a design that fits its plate", () => {
+  const { poles } = JSON.parse(gunzipSync(readFileSync("public/district/streets.bin")));
+  const texts = new Set(poles.flatMap((p) => p.signs.map((s) => s.text)));
+  for (const text of texts) {
+    const d = plateDesign(text);
+    assert.ok(d.lines.length <= 7, text);
+    assert.ok(plateHeight(d) <= tallestPlate, text);
+    for (const l of d.lines) assert.ok(l.text.length && l.text.length <= 19, text + ": " + l.text);
+    if (!d.lines.length) assert.ok(d.symbol || /TOUT TEMPS/.test(text), text);
+  }
+});
+test("arrow codes stay as recorded", () => {
   assert.deepEqual([0, 2, 3, 8, 9].map(arrow), ["", "←", "→", "↔", "?"]);
 });
 test("choose the nearest pole in local metres", () => {

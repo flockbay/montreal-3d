@@ -2,7 +2,15 @@ import * as T from "three";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
-import { bikeColors, drawSign, type Pole, type Route } from "./curb";
+import { bikeColors, type Pole, type Route } from "./curb";
+import {
+  drawSign,
+  plateDesign,
+  plateHeight,
+  plateUnits,
+  plateWidth,
+  tallestPlate,
+} from "./parkingSigns";
 type Elevation = (x: number, z: number) => number;
 
 export function network(routes: Route[], elevation: Elevation) {
@@ -50,7 +58,7 @@ export function signs(
   const total = near.reduce((n, p) => n + p.signs.length, 0);
   if (!total) return group;
   const board = new T.InstancedMesh(
-    new T.BoxGeometry(0.408, 0.612, 0.025),
+    new T.BoxGeometry(plateWidth - 0.03, 1, 0.006),
     new T.MeshStandardMaterial({ color: "#a4aeb3", roughness: 0.66 }),
     total,
   );
@@ -62,14 +70,16 @@ export function signs(
   board.castShadow = posts.castShadow = true;
   board.userData.poles = [];
   posts.userData.poles = near;
+  const cell = (tallestPlate / plateWidth) * plateUnits;
+  const gap = 0.02;
   const keys = [
     ...new Set(near.flatMap((p) => p.signs.map((s) => s.text + " " + s.arrow))),
   ];
-  const cols = Math.ceil(Math.sqrt(keys.length * 1.5)),
+  const cols = Math.ceil(Math.sqrt((keys.length * cell) / plateUnits)),
     rows = Math.ceil(keys.length / cols);
-  const ratio = Math.min(1, 2048 / (cols * 192), 2048 / (rows * 288));
-  const cw = Math.floor(192 * ratio),
-    ch = Math.floor(288 * ratio);
+  const ratio = Math.min(1, 4096 / (cols * plateUnits), 4096 / (rows * cell));
+  const cw = Math.floor(plateUnits * ratio),
+    ch = Math.floor(cell * ratio);
   const atlas = document.createElement("canvas");
   atlas.width = cw * cols;
   atlas.height = ch * rows;
@@ -83,21 +93,28 @@ export function signs(
     const ground = elevation(p.x, p.z),
       [dx, dz] = p.normal,
       angle = Math.atan2(dx, dz);
-    const top = Math.max(2.93, 1.42 + p.signs.length * 0.64);
+    const heights = p.signs.map((s) => plateHeight(plateDesign(s.text)));
+    const stack = heights.reduce((sum, h) => sum + h + gap, 0);
+    const top = Math.max(2.75, 1.9 + stack);
+    let hung = 0.03;
     posts.setMatrixAt(
       index,
       matrix.makeScale(1, top, 1).setPosition(p.x, ground + top / 2, p.z),
     );
     p.signs.forEach((s, j) => {
-      const y = ground + top - 0.31 - j * 0.64;
-      const a = p.x + dx * 0.061,
-        b = p.z + dz * 0.061;
-      board.setMatrixAt(i++, matrix.makeRotationY(angle).setPosition(a, y, b));
+      const h = heights[j];
+      const y = ground + top - hung - h / 2;
+      hung += h + gap;
+      const a = p.x + dx * 0.047,
+        b = p.z + dz * 0.047;
+      // Set in from the edge so the plate's rounded corners stay clear.
+      matrix.makeRotationY(angle).scale(new T.Vector3(1, h - 0.03, 1));
+      board.setMatrixAt(i++, matrix.setPosition(a, y, b));
       board.userData.poles.push(p);
       const slot = keys.indexOf(s.text + " " + s.arrow),
         col = slot % cols,
         row = Math.floor(slot / cols);
-      ctx.setTransform(cw / 192, 0, 0, ch / 288, col * cw, row * ch);
+      ctx.setTransform(cw / plateUnits, 0, 0, ch / cell, col * cw, row * ch);
       drawSign(ctx, s);
       for (const [u, v] of [
         [0, 0],
@@ -107,15 +124,15 @@ export function signs(
         [1, 1],
         [0, 1],
       ]) {
-        const shift = (u - 0.5) * 0.405;
+        const shift = (u - 0.5) * plateWidth;
         coords.push(
-          a + dz * shift + dx * 0.017,
-          y + (v - 0.5) * 0.607,
-          b - dx * shift + dz * 0.017,
+          a + dz * shift + dx * 0.006,
+          y + (v - 0.5) * h,
+          b - dx * shift + dz * 0.006,
         );
         uvs.push(
-          (col + 0.009 + 0.982 * u) / cols,
-          1 - (row + 0.991 - 0.982 * v) / rows,
+          ((col + u) * cw) / atlas.width,
+          1 - ((row + ((1 - v) * h) / tallestPlate) * ch) / atlas.height,
         );
       }
       owners.push(p, p);
@@ -123,11 +140,11 @@ export function signs(
   });
   const tex = new T.CanvasTexture(atlas);
   tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(coords, 3));
   geo.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
-  const faces = new T.Mesh(geo, new T.MeshBasicMaterial({ map: tex }));
+  const faces = new T.Mesh(geo, new T.MeshBasicMaterial({ map: tex, alphaTest: 0.5 }));
   faces.userData.poles = owners;
   group.add(board, posts, faces);
   return group;

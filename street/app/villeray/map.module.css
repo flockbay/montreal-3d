@@ -389,11 +389,11 @@
 .plate canvas {
   position: static;
   width: 69px;
-  height: 103.5px;
+  height: auto;
   flex: none;
   cursor: default;
+  border-radius: 10px;
   box-shadow: 0 2px 5px #36473421;
-  border-radius: 6px;
   touch-action: auto;
 }
 .plate small {

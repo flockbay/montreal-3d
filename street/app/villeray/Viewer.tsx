@@ -11,7 +11,14 @@ import {
   trialLink,
   type Trial,
 } from "./trial";
-import { drawSign, arrow, type Plate } from "./curb";
+import { arrow, type Plate } from "./curb";
+import {
+  drawSign,
+  plateDesign,
+  plateHeight,
+  plateUnits,
+  plateWidth,
+} from "./parkingSigns";
 import { seasonalLink, seasons, seasonFrom, type Season } from "./seasons";
 import s from "./map.module.css";
 
@@ -59,9 +66,11 @@ function Panel({ plate }: { plate: Plate }) {
     const ctx = ref.current?.getContext("2d");
     if (ctx) drawSign(ctx, plate);
   }, [plate]);
+  const height =
+    (plateHeight(plateDesign(plate.text)) / plateWidth) * plateUnits;
   return (
     <div className={s.plate}>
-      <canvas ref={ref} width={192} height={288} aria-hidden />
+      <canvas ref={ref} width={plateUnits} height={height} aria-hidden />
       <div>
         <small>
           {plate.code} {arrow(plate.arrow)}
@@ -789,10 +798,10 @@ export default function Viewer() {
             </a>
           </details>
           <p className={s.credits}>
-            Municipal descriptions and arrows. Plate design and position are
-            approximate.{" "}
+            Municipal records drawn on the city&apos;s catalogue plates. Position
+            is approximate.{" "}
             {selection.pole.signs.some((p) => p.text.includes("S3R")) &&
-              "The resident permit number is missing. "}
+              "The records leave out the resident permit sector. "}
             Check the posted signs before parking.
           </p>
           <div className={s.actions}>
