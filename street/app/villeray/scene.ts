@@ -24,7 +24,7 @@ import { pavementHeight, sidewalkRise } from "./slabs";
 import { pavement } from "./pavement";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { gunzipSync } from "three/addons/libs/fflate.module.js";
+import { unpacked } from "./unpacked";
 import {
   atStreet,
   entranceView,
@@ -64,6 +64,9 @@ export async function start(
   records: Observation[] = [],
   municipalOn = true,
 ) {
+  // A phone shows no more than a quarter of the full photograph's pixels.
+  const aerial =
+    Math.min(screen.width, screen.height) < 600 ? "ground-phone" : "ground";
   const [
     file,
     texture,
@@ -76,7 +79,7 @@ export async function start(
     facing,
   ] = await Promise.all([
     fetch("/district/district.bin", { signal }),
-    new T.TextureLoader().loadAsync("/district/ground.webp"),
+    new T.TextureLoader().loadAsync(`/district/${aerial}.webp`),
     fetch("/district/streets.bin", { signal }),
     fetch("/district/shops.bin", { signal }),
     fetch("/greenery/forest.bin", { signal }),
@@ -88,32 +91,16 @@ export async function start(
     wallSurfaces().catch(() => undefined),
   ]);
   if (!file.ok) throw Error("Missing map");
-  const data: District = JSON.parse(
-    new TextDecoder().decode(
-      gunzipSync(new Uint8Array(await file.arrayBuffer())),
-    ),
-  );
-  const forest: Forest = JSON.parse(
-    new TextDecoder().decode(
-      gunzipSync(new Uint8Array(await forestFile.arrayBuffer())),
-    ),
-  );
+  const data: District = await unpacked(file);
+  const forest: Forest = await unpacked(forestFile);
   if (forest.records.length !== data.trees.length)
     throw Error("Tree inventory does not match the map");
   forest.records.forEach((record, i) => (data.trees[i][2] = record[4]));
   bark.wrapS = bark.wrapT = T.RepeatWrapping;
   bark.repeat.set(1, 3);
-  const streets: Streets = JSON.parse(
-    new TextDecoder().decode(
-      gunzipSync(new Uint8Array(await streetFile.arrayBuffer())),
-    ),
-  );
+  const streets: Streets = await unpacked(streetFile);
   signal.throwIfAborted();
-  const stores: Store[] = JSON.parse(
-    new TextDecoder().decode(
-      gunzipSync(new Uint8Array(await shopFile.arrayBuffer())),
-    ),
-  );
+  const stores: Store[] = await unpacked(shopFile);
   signal.throwIfAborted();
   attachFronts(stores, data.buildings);
   const shops = shopPlaces(stores, data.buildings);
@@ -123,11 +110,7 @@ export async function start(
   let faces: Drawing[] = [];
   if (drawingFile?.ok) {
     try {
-      faces = JSON.parse(
-        new TextDecoder().decode(
-          gunzipSync(new Uint8Array(await drawingFile.arrayBuffer())),
-        ),
-      );
+      faces = await unpacked(drawingFile);
     } catch {
       console.warn("Façade detail unavailable");
     }
@@ -166,11 +149,7 @@ export async function start(
   sun.shadow.normalBias = 0.075;
   sun.shadow.bias = -0.00018;
   const ambient = new T.HemisphereLight("#fcffff", "#ffe4d1", 1.46);
-  const yards = JSON.parse(
-    new TextDecoder().decode(
-      gunzipSync(new Uint8Array(await yardFile.arrayBuffer())),
-    ),
-  );
+  const yards = await unpacked(yardFile);
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, records),
     paths = pavement(data, surface.material, streets, yards, refresh),
@@ -526,6 +505,7 @@ export async function start(
       render.shadowMap.needsUpdate = true;
     }
     architecture.visible = municipalOn && r < 500;
+    trees.setRange(r);
     showDrives.value = architecture.visible;
     if (trees.frontage)
       trees.frontage.visible = architecture.visible && !paths.snow.value;

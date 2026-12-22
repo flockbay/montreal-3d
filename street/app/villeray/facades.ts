@@ -152,12 +152,40 @@ export function frontageFrame(d: Drawing, ground: number) {
 type Streets = Pick<District, "walk" | "road">;
 type Height = (x: number, z: number) => number;
 
+// A sidewalk or road farther than this never meets a front path.
+const reach = 40;
+const extents = new WeakMap<Point[][], [number, number, number, number]>();
+function extent(rings: Point[][]) {
+  let box = extents.get(rings);
+  if (!box) {
+    box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x, z] of rings[0]) {
+      box[0] = Math.min(box[0], x);
+      box[1] = Math.min(box[1], z);
+      box[2] = Math.max(box[2], x);
+      box[3] = Math.max(box[3], z);
+    }
+    extents.set(rings, box);
+  }
+  return box;
+}
+
 // Project the polygon boundaries into the façade frame. A ray beginning
 // inside the sidewalk has no yard, even if it next hits the opposite curb.
 function firstContact(polygons: Point[][][], frame: T.Matrix4, u: number) {
   const [ux, , uz, , , , , , vx, , vz, , ox, , oz] = frame.elements;
   let first = Infinity;
+  const px = ox + u * ux,
+    pz = oz + u * uz;
   for (const rings of polygons) {
+    const [x0, z0, x1, z1] = extent(rings);
+    if (
+      px < x0 - reach ||
+      px > x1 + reach ||
+      pz < z0 - reach ||
+      pz > z1 + reach
+    )
+      continue;
     let inside = false;
     for (const ring of rings) {
       let [a, b] = ring[ring.length - 1];

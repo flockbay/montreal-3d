@@ -57,7 +57,7 @@ test("district tree detail follows camera distance within the four-street instan
   const camera = new T.PerspectiveCamera();
   let bytes = 0,
     trunks = 0;
-  for (const tile of garden.children.filter((o) => o.isLOD)) {
+  for (const tile of garden.getObjectByName("tiles").children) {
     const [near, far] = tile.levels.map((l) => l.object);
     camera.position.copy(tile.position);
     camera.updateMatrixWorld();
@@ -120,7 +120,12 @@ test("winter strips deciduous crowns at both distances, including larch, then re
     gunzipSync(readFileSync("public/greenery/forest.bin")),
   );
   const forest = gardens(data, inventory);
-  const tiles = forest.children.filter((c) => c.isLOD);
+  const tiles = forest.getObjectByName("tiles").children;
+  const groves = forest.getObjectByName("groves");
+  const grown = () =>
+    groves.children
+      .filter((m) => m.name === "leaves" && m.visible)
+      .reduce((sum, m) => sum + m.count, 0);
   const leaves = (level) =>
     tiles.flatMap((tile) =>
       tile.levels[level].object.children.filter(
@@ -133,12 +138,19 @@ test("winter strips deciduous crowns at both distances, including larch, then re
     /^(Pinus|Picea|Abies|Thuja|Juniperus|Tsuga)/.test(inventory.species[s][0]),
   ).length;
   for (const level of [0, 1]) assert.equal(count(level), 15011);
+  assert.equal(grown(), 15011);
+  assert.ok(groves.children.length < 100);
   forest.setSeason("autumn");
   assert.ok(
     leaves(0).some((m, i) => m.instanceColor.array[0] !== summer[i][0]),
   );
   forest.setSeason("winter");
   for (const level of [0, 1]) assert.equal(count(level), evergreen);
+  assert.equal(grown(), evergreen);
+  forest.setRange(2000);
+  assert.ok(groves.visible && !forest.getObjectByName("tiles").visible);
+  forest.setRange(400);
+  assert.ok(!groves.visible && forest.getObjectByName("tiles").visible);
   forest.setSeason("summer");
   assert.deepEqual(
     leaves(0).map((m) => m.instanceColor.array),

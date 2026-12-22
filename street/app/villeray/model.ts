@@ -251,6 +251,8 @@ function glazing() {
   return material;
 }
 
+// Metres of roofs and walls drawn in one call.
+const block = 500;
 export function buildings(
   data: District,
   aerial: T.Texture,
@@ -323,9 +325,9 @@ export function buildings(
     const [x, z] = b.center,
       key =
         (sectioned ? "split:" : "") +
-        Math.floor(x / 250) +
+        Math.floor(x / block) +
         " " +
-        Math.floor(z / 250);
+        Math.floor(z / block);
     if (!chunks.has(key))
       chunks.set(key, [new Batch(), new Batch(), new Batch()]);
     const [roofs, shell, street] = chunks.get(key)!;
@@ -696,6 +698,9 @@ function parkFurniture(data: District) {
   }
   return parts.render(new T.BoxGeometry());
 }
+// Metres of tree crowns drawn in one call from above `highAbove`.
+const grove = 1100;
+const highAbove = 900;
 export function gardens(
   data: District,
   forest: Forest,
@@ -851,6 +856,14 @@ export function gardens(
     { crown: T.BufferGeometry; arms: T.BufferGeometry }
   >();
   const foliageBatches: { mesh: T.InstancedMesh; ids: number[] }[] = [];
+  // From high up a tile is a few pixels wide, so whole districts of crowns share a call.
+  const close = new T.Group(),
+    high = new T.Group();
+  close.name = "tiles";
+  high.name = "groves";
+  high.visible = false;
+  result.add(close, high);
+  const groves = new Map<string, Cluster>();
   const flowersInBeds: T.InstancedMesh[] = [],
     bushes: T.InstancedMesh[] = [],
     winterBranches: T.InstancedMesh[] = [];
@@ -896,12 +909,36 @@ export function gardens(
         );
         mesh.name = "leaves";
         foliageBatches.push({ mesh, ids: batch.ids });
+        if (near) continue;
+        const place = [x, z].map((v) => Math.floor(v / grove)).join(" ");
+        const key = `${place} ${form}`;
+        if (!groves.has(key)) groves.set(key, new Cluster());
+        const all = groves.get(key)!;
+        all.ids.push(...batch.ids);
+        all.matrix.push(...batch.matrix);
+        all.colors.push(...batch.colors);
       }
       lod.addLevel(layer, near ? 0 : 171, 0.08);
     }
-    result.add(lod);
+    close.add(lod);
   }
   tiles.clear();
+  for (const [key, batch] of groves) {
+    const kind = tree(batch.ids[0]);
+    const { crown, arms } = models.get("far " + key.split(" ")[2])!;
+    if (!kind.evergreen) {
+      const branches = batch.render(arms, wood);
+      winterBranches.push(branches);
+      high.add(branches);
+    }
+    const mesh = batch.render(
+      crown,
+      leaves(kind.shape === "spire" ? "needle" : "oval"),
+    );
+    mesh.name = "leaves";
+    foliageBatches.push({ mesh, ids: batch.ids });
+    high.add(mesh);
+  }
   result.add(parkFurniture(data));
   function setSeason(season: Season) {
     const winter = season === "winter";
@@ -918,7 +955,11 @@ export function gardens(
     }
   }
   setSeason("summer");
-  return Object.assign(result, { setSeason, frontage });
+  function setRange(range: number) {
+    high.visible = range > highAbove;
+    close.visible = !high.visible;
+  }
+  return Object.assign(result, { setSeason, setRange, frontage });
 }
 export function details(
   data: District,
