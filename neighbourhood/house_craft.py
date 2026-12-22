@@ -34,12 +34,23 @@ def look(o, kind, trim):
     }
 
 
-def fit(plan, detail, x, height, own, here):
+def closer(shown, door):
+    """A door's look with what the close crop of that door showed."""
+    if not door or not door["sure"]:
+        return shown
+    rest = shown["rest"][:]
+    rest[4] = int(door["transom"])
+    return {**shown, "leaf": colour(door["leaf"], shown["leaf"]), "rest": [*rest, door["sidelights"], door["glass"], door["face"]]}
+
+
+def fit(plan, detail, x, height, own, here, doors=()):
     """Add the craft of one wall. `x` and `height` turn photo pixels into plan centimetres."""
     l, t, r, b = plan["wall"]
-    known = {o["id"]: o for o in detail["openings"]}
+    known, near = {o["id"]: o for o in detail["openings"]}, {d["id"]: d for d in doors}
     plan["looks"] = {
-        tuple(box): look(known[key], box[0], plan["door"] if box[0] not in ("sash", "pair", "triple") else plan["trim"])
+        tuple(box): closer(
+            look(known[key], box[0], plan["door"] if box[0] not in ("sash", "pair", "triple") else plan["trim"]), near.get(key)
+        )
         for key, box in own.items()
         if key in known
     }

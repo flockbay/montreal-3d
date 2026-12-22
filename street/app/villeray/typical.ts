@@ -296,6 +296,8 @@ export function typicals(
   return result;
 }
 
+const swapped: Record<string, number | string> = { left: "right", right: "left" };
+
 // Stretch a drawing onto another wall, from `from` to `to` along the face.
 export function fitted(
   { drawing: d, width }: Model,
@@ -366,7 +368,11 @@ export function fitted(
           ...rest.slice(6),
         ];
       }
-      const [x, y, z, w, h, turn, ...look] = rest as number[];
+      const [x, y, z, w, h, turn] = rest as number[];
+      const look = rest.slice(6);
+      // A sidelight changes sides with its home.
+      if (mirror && kind === "door" && look.length > 9)
+        look.splice(9, 1, swapped[look[9]] ?? look[9]);
       const tallness = ["deck", "cap", "plant"].includes(kind) ? h : h * tall;
       return [
         kind,

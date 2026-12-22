@@ -41,6 +41,14 @@ class Fit(unittest.TestCase):
         self.assertEqual((plan["craft"]["rail"], plan["craft"]["courses"]), ("plain", 4))
         self.assertNotIn("heads", plan)
 
+    def test_a_close_crop_corrects_a_door_unless_it_was_a_guess(self):
+        shown = {"leaf": "#111111", "rest": ["half", "dark", 1, 1, 0, "none"]}
+        door = {"id": "d", "sidelights": "both", "glass": "oval", "face": "flat", "transom": True, "leaf": "#EEEEEE", "sure": True}
+        fixed = house_craft.closer(shown, door)
+        self.assertEqual((fixed["leaf"], fixed["rest"][4:]), ("#eeeeee", [1, "none", "both", "oval", "flat"]))
+        self.assertIs(house_craft.closer(shown, {**door, "sure": False}), shown)
+        self.assertIs(house_craft.closer(shown, None), shown)
+
     def test_fixtures_stay_on_the_wall_and_short_downspouts_go(self):
         def pipe(x, y, bottom):
             return {"kind": "downspout", "x": x, "y": y, "bottom": bottom, "color": "#4A4A48"}

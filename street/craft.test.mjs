@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { MeshLambertMaterial } from "three";
-import { archParts, craft, hangings } from "./app/villeray/craft.ts";
+import { archParts, craft, doorParts, hangings } from "./app/villeray/craft.ts";
 import { bindDrawings, facadeMeshes } from "./app/villeray/facades.ts";
 import { narrow } from "./app/villeray/narrow.ts";
 import { fitted, flush, typicals } from "./app/villeray/typical.ts";
@@ -136,6 +136,8 @@ test("a narrow front keeps its doors at the ground and its railings on balconies
   assert.equal(kinds(entry).filter((k) => k === "door").length, 3);
   assert.equal(kinds(entry).filter((k) => k === "deck").length, 1);
   assert.ok(entry.path !== undefined && entry.boxes.every((b) => b[2] + b[5] / 2 < 3.5));
+  const [, , , , , , , , , , , high, color] = entry.parts.find((p) => p[0] === "rail");
+  assert.ok(high >= 0.95 && /^#/.test(color));
   // Next to the sidewalk nothing stands out and no upper door opens on the air.
   const tight = front("doors", 0.6, 2.5);
   assert.equal(kinds(tight).filter((k) => k === "deck" || k === "rail").length, 0);
@@ -150,4 +152,22 @@ test("a narrow front keeps its doors at the ground and its railings on balconies
     assert.ok(Math.abs(area + holes - wide * 7.2) < 1e-6);
     assert.ok(craft(d).boxes.every((b) => Math.min(b[3], b[4], b[5]) > 0));
   }
+});
+
+test("a door shows the sidelights and the shape of glass that its photo showed", () => {
+  const door = (sidelights, glass, face = "panels") => {
+    const pieces = [];
+    const put = (u, v, out, w, h, depth, color, surface) => pieces.push({ u, v, out, w, h, depth, color, surface });
+    doorParts(put, 1.7, 2.1, "side", "#ffffff", "#334455", 1, hangings[0], "", false, sidelights, glass, face);
+    return pieces;
+  };
+  const lit = (pieces) => pieces.filter((p) => p.surface !== undefined);
+  assert.ok(lit(door("left", "none")).every((p) => p.u < 0));
+  assert.ok(lit(door("right", "none")).every((p) => p.u > 0));
+  assert.equal(lit(door("both", "none")).length, 2);
+  assert.equal(lit(door("none", "none")).length, 0);
+  assert.equal(lit(door("none", "stack")).length, 3);
+  const oval = lit(door("none", "oval")).map((p) => p.w);
+  assert.ok(oval[0] < oval[6] && oval.at(-1) < oval[6]);
+  assert.ok(door("none", "none", "flat").length < door("none", "none").length);
 });

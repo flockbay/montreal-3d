@@ -44,11 +44,11 @@ export function narrow(
   };
   const railing = (p: [number, number, number], q: [number, number, number]) => {
     const at = rods.length,
-      color = String(rail?.[11] ?? like.iron),
-      high = Math.max(0.95, Number(rail?.[12] ?? 1)),
+      color = String(rail?.[12] ?? like.iron),
+      high = Math.max(0.95, Number(rail?.[11] ?? 1)),
       style = rail?.[13] && rail[13] !== "none" ? rail[13] : "plain";
     rods.push([[p[0], p[1] + high, p[2]], [q[0], q[1] + high, q[2]], 0.04, color]);
-    parts.push(["rail", 0, 0, at, at + 1, ...p, ...q, color, high, style]);
+    parts.push(["rail", 0, 0, at, at + 1, ...p, ...q, high, color, style]);
   };
 
   // Rows of openings: their middles, width and height above the floor they serve.

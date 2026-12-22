@@ -1,5 +1,6 @@
 """Turn one house reading, in photo pixels, into a metric drawing for each mapped wall."""
 
+import math
 from statistics import median
 
 import numpy as np
@@ -576,8 +577,14 @@ def draw(house, reading, level=None):
         landing[3] = max(landing[3], 0.9)
         out = landing[3] * 100
         start = min(landing[1] - 45, max(landing[0] + 45, local(name, frame.x(s["head_x"]))))
-        foot = local(name, frame.x(s["foot_x"]))
+        end = max(out + 60, min(out + 275, yard - 20))
+        seen, eye = local(name, frame.x(s["foot_x"])), eye_at(name)
         landing[4] = "access"
+        swept = s["shape"] == "curved" and s["foot_direction"] == "toward_street" and sweeping(landing, seen, eye, yard)
+        if swept:
+            plans[name]["access"], plans[name]["flight"] = swept
+            continue
+        foot = nearer(seen, end, eye)
         turned = s["shape"] == "turning" and turning(landing, start, foot, s["foot_direction"], yard)
         if turned:
             plans[name]["access"], plans[name]["landingFlight"] = turned
@@ -586,7 +593,6 @@ def draw(house, reading, level=None):
         middle = {"straight": (start + foot) / 2, "curved": start + 0.75 * (foot - start)}.get(
             s["shape"], foot
         )
-        end = max(out + 60, min(out + 275, yard - 20))
         plans[name]["flight"] = [
             max(6, round((860 - level) / 18)),
             90,
@@ -622,8 +628,45 @@ def draw(house, reading, level=None):
                 return owner(house, frame, frame.x(px)) == n
 
             own = {k: o for k, o in placed.items() if where[k] == name}
-            house_craft.fit(plan, reading["detail"], lambda px, n=name: local(n, frame.x(px)), height, own, its)
+            house_craft.fit(plan, reading["detail"], lambda px, n=name: local(n, frame.x(px)), height, own, its, reading.get("doors", ()))
     return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.stretch, "extended": growth}
+
+
+# Most of a sidewalk lies between the yard and the curb, and no stair lands on it.
+WALK = 150
+
+
+def nearer(x, z, eye):
+    """Where a mark seen at `x` on the wall stands when it is `z` centimetres before the wall."""
+    if not eye:
+        return x
+    middle = 200 + 100 * eye["x"]
+    return middle + (x - middle) * max(0.4, 1 - z / 100 / eye["z"])
+
+
+def sweeping(landing, seen, eye, yard=YARD):
+    """A stair that leaves the end of a balcony along the wall and bends down to the street.
+
+    Returns the open end of the balcony and the stair for `flight`, or None where it does not fit.
+    """
+    a, b, level, depth, _ = landing
+    count = max(6, round((860 - level) / 18))
+    way = 1 if seen >= (a + b) / 2 else -1
+    edge, z = (b if way > 0 else a), max(45, depth * 100 - 45)
+    ahead, aside = 150, 0
+    # The farther the foot stands from the wall, the closer it is to the balcony than it looks.
+    for _ in range(6):
+        aside = (nearer(seen, z + ahead, eye) - edge) * way
+        ahead = max(90, min(yard - WALK - z, count * 24 - aside))
+    if aside < 70 or ahead > yard - 20 - z or math.hypot(aside, ahead) < count * 14:
+        return None
+    turns = [math.pi / 2 * i / 6 for i in range(7)]
+    line = [(edge + way * aside * math.sin(t), z + ahead * (1 - math.cos(t))) for t in turns]
+    run = [0]
+    for p, q in zip(line, line[1:]):
+        run.append(run[-1] + math.dist(p, q))
+    route = [[round(x, 1), round(level + (860 - level) * d / run[-1], 1), round(v, 1)] for (x, v), d in zip(line, run)]
+    return ("right" if way > 0 else "left"), [count, 90, route]
 
 
 def turning(landing, start, foot, direction, yard=YARD):

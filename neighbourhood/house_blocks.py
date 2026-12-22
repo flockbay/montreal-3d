@@ -575,7 +575,16 @@ def add(plan, box, rod, rail, lining, cells, named, drawn):
     covers(plan, box, rod)
     house_parts.add(plan, box, lining, face, lambda l, r, t, b: clear(plan, l, r, t, b, cells), named, drawn)
     cap = plan.get("roofline", {}).get("cap", plan.get("cap", "#b7b4a7"))
-    for (x0, y0, x1, _), front, over in outline(plan):
+    top, line = plan["wall"][1], plan.get("roofline", {})
+    for step in line.get("steps", []):
+        first = drawn()
+        only = {**plan, "roofline": {"steps": [step]}}
+        for (x0, y0, x1, _), front, over in outline(only):
+            box((x0 + x1) / 2, y0 - 2.5, (front - 29) / 2, x1 - x0 + over, 6, 29 + front + 8, cap)
+        if step["shape"] != "flat":
+            l, r, rise = step["left"], step["right"], step["rise"]
+            named("crest", first, (l + r) / 2, top - rise / 2, 0, r - l, rise, step["shape"], cap)
+    for (x0, y0, x1, _), front, over in outline({**plan, "roofline": {"piers": line.get("piers", [])}}):
         box((x0 + x1) / 2, y0 - 2.5, (front - 29) / 2, x1 - x0 + over, 6, 29 + front + 8, cap)
     for bay in plan.get("bays", []):
         l, r, top, out = (bay[k] for k in ("left", "right", "top", "projection"))

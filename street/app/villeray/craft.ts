@@ -232,6 +232,54 @@ function lever(put: Place, u: number, v: number, out: number, side: number) {
   put(u, v + 0.17, out + 0.005, 0.05, 0.05, 0.025, brass);
 }
 
+// Glass cut into a solid leaf: a slim strip, an oval, an arch, a half circle or a stack of panes.
+function lightParts(
+  put: Place,
+  u: number,
+  foot: number,
+  inner: number,
+  tall: number,
+  shape: string,
+  glass: number,
+  rim: string,
+) {
+  const light = (v: number, w: number, h: number) => {
+    put(u, foot + v, -0.1, w + 0.05, h + 0.05, 0.02, rim);
+    put(u, foot + v, -0.088, w, h, 0.012, pane, glass);
+  };
+  if (shape === "narrow") return light(tall * 0.66, 0.13, tall * 0.4);
+  if (shape === "stack") {
+    for (let k = 0; k < 3; k++) light(tall * (0.52 + 0.155 * k), inner * 0.38, tall * 0.11);
+    return;
+  }
+  // A curved outline is a pile of thin slices.
+  const [middle, wide, high] = {
+    oval: [0.6, 0.5, 0.56],
+    arched: [0.69, 0.62, 0.38],
+    fan: [0.84, 0.62, 0.13],
+  }[shape]!;
+  const n = 14;
+  for (const [out, grow, depth, color, surface] of [
+    [-0.1, 0.05, 0.02, rim, undefined],
+    [-0.088, 0, 0.012, pane, glass],
+  ] as const) {
+    const w = inner * wide + grow,
+      h = tall * high + grow;
+    for (let k = 0; k < n; k++) {
+      const f = (k + 0.5) / n;
+      const share =
+        shape === "oval"
+          ? Math.sqrt(1 - (2 * f - 1) ** 2) ** 0.7
+          : shape === "fan"
+            ? Math.sqrt(1 - f * f)
+            : f < 0.65
+              ? 1
+              : Math.sqrt(1 - ((f - 0.65) / 0.35) ** 2 * 0.96);
+      put(u, foot + tall * middle + h * (f - 0.5), out, w * share, h / n + 0.0005, depth, color, surface);
+    }
+  }
+}
+
 export function doorParts(
   put: Place,
   w: number,
@@ -243,8 +291,13 @@ export function doorParts(
   look: Hanging,
   division = "",
   transom = h > 2.24,
+  sidelights = "",
+  shape = "",
+  face = "panels",
 ) {
   const glass = glazed + hangings.indexOf(look);
+  if (sidelights === "double") kind = "double";
+  else if (sidelights === "none" && (kind === "side" || (kind === "double" && w < 1.3))) kind = "glazed";
   const back = -0.165;
   if (kind === "slider") {
     const metal = frame;
@@ -284,15 +337,22 @@ export function doorParts(
     border(put, 0, top - tall / 2, w - 0.14, tall, 0.025, -0.14, 0.04, frame);
     top = bar;
   }
-  if (kind === "side" && w > 1.15) {
-    const post = side > 0 ? right - (w - 0.14) * 0.32 : left + (w - 0.14) * 0.32;
-    const [a, b] = side > 0 ? [post, right] : [left, post];
+  const lights = ["left", "right", "both"].includes(sidelights)
+    ? sidelights
+    : kind === "side" && w > 1.15
+      ? side > 0 ? "right" : "left"
+      : "none";
+  const slit = Math.max(0.16, Math.min((w - 0.14) * 0.32, (w - 0.14 - 0.84) / (lights === "both" ? 2 : 1)));
+  for (const s of [-1, 1]) {
+    if (lights !== "both" && lights !== (s > 0 ? "right" : "left")) continue;
+    const post = s > 0 ? right - slit : left + slit;
+    const [a, b] = s > 0 ? [post, right] : [left, post];
     const tall = top - foot;
     put(post, foot + tall / 2, -0.085, 0.06, tall, 0.13, frame);
     put((a + b) / 2, foot + tall / 2, back, b - a, tall, 0.02, pane, glass);
     border(put, (a + b) / 2, foot + tall / 2, b - a, tall, 0.045, -0.13, 0.05, frame);
     put((a + b) / 2, foot + 0.35, -0.13, b - a, 0.7, 0.05, leaf);
-    if (side > 0) right = post - 0.03;
+    if (s > 0) right = post - 0.03;
     else left = post + 0.03;
   }
   const leaves = kind === "double" ? 2 : 1;
@@ -305,9 +365,11 @@ export function doorParts(
     const line = tone(leaf, 0.72),
       lift = tone(leaf, 1.12);
     // Glass sits in the leaf between its stiles, so the leaf is built around it.
-    const share =
-      { none: 1, small: 0.72, half: 0.5, long: 0.27, full: 0.09 }[division] ??
-      (kind === "small" ? 0.62 : 0.3);
+    const cut = ["narrow", "oval", "arched", "fan", "stack"].includes(shape);
+    const share = cut
+      ? 1
+      : ({ none: 1, small: 0.72, half: 0.5, long: 0.27, grid: 0.27, full: 0.09 }[shape || division] ??
+        (kind === "small" ? 0.62 : 0.3));
     const lower = tall * share,
       stile = Math.min(0.13, inner * 0.17),
       head = share > 0.6 ? 0.17 : 0.13;
@@ -321,11 +383,18 @@ export function doorParts(
     if (gh > 0.05) {
       put(u, gv, -0.15, gw, gh, 0.02, pane, glass);
       border(put, u, gv, gw + 0.03, gh + 0.03, 0.028, -0.1, 0.025, lift);
+      if (shape === "grid") {
+        for (const f of [-1 / 6, 1 / 6]) put(u + gw * f, gv, -0.125, 0.018, gh, 0.03, leaf);
+        for (let k = 1; k < 5; k++) put(u, gv + gh * (k / 5 - 0.5), -0.125, gw, 0.018, 0.03, leaf);
+      }
     }
+    if (cut) lightParts(put, u, foot, inner, tall, shape, glass, lift);
+    // Panels stay below the glass of a leaf that has a shaped light.
+    const solid = cut ? tall * { narrow: 0.42, oval: 0.27, arched: 0.45, fan: 0.76, stack: 0.4 }[shape]! : lower;
     // Raised panels under the glass, two across and one or two high.
-    const rows = lower > 1.7 ? 3 : lower > 1 ? 2 : lower > 0.4 ? 1 : 0,
+    const rows = face !== "panels" ? 0 : solid > 1.7 ? 3 : solid > 1 ? 2 : solid > 0.4 ? 1 : 0,
       across = inner > 0.62 ? 2 : 1;
-    const area = lower - 0.2,
+    const area = solid - 0.2,
       pw = (inner - 0.14 - 0.08 * across) / across,
       ph = (area - 0.08 * (rows - 1)) / rows;
     for (let r = 0; r < rows; r++)
@@ -335,6 +404,9 @@ export function doorParts(
         border(put, pu, pv, pw, ph, 0.018, -0.101, 0.012, line);
         put(pu, pv, -0.1, pw - 0.09, ph - 0.09, 0.016, lift);
       }
+    if (face === "boards")
+      for (let k = 1; k < 7; k++)
+        put(u + inner * (k / 7 - 0.5), foot + lower / 2, -0.104, 0.008, lower - 0.02, 0.004, line);
     if (leaves === 1 || i === 1) {
       const s = leaves === 1 ? side : -1;
       lever(put, u + s * (inner / 2 - 0.07), foot + 0.96, -0.095, s);
@@ -622,6 +694,27 @@ function postParts(b: Bench, p: XYZ, q: XYZ, color: string, style = "twin_bars")
   b.boxes.push([p[0], p[1] - 0.03, p[2], 0.22, 0.05, 0.07, color]);
 }
 
+// The coping over a curved or pointed parapet follows its line.
+function crestParts(put: Place, w: number, rise: number, shape: string, color: string) {
+  const n = shape === "peak" ? 2 : 28;
+  const at = (i: number): [number, number] => {
+    if (shape === "peak") return [w * (i / n - 0.5), rise * (0.5 - Math.abs(1 - (2 * i) / n))];
+    const f = -Math.cos((Math.PI * i) / n);
+    return [(w / 2) * f, rise * (Math.sqrt(Math.max(0, 1 - 0.96 * f * f)) - 0.5)];
+  };
+  for (let i = 0; i < n; i++) {
+    const [a, b] = at(i),
+      [c, d] = at(i + 1);
+    const long = Math.hypot(c - a, d - b),
+      slope = Math.atan2(d - b, c - a);
+    for (const [up, thick, out, depth, tint] of [
+      [0.035, 0.11, -0.13, 0.42, color],
+      [-0.06, 0.09, 0.03, 0.05, tone(color, 0.9)],
+    ] as const)
+      put((a + c) / 2 - Math.sin(slope) * up, (b + d) / 2 + Math.cos(slope) * up, out, long + 0.03, thick, depth, tint, undefined, slope);
+  }
+}
+
 function capParts(
   put: Place,
   w: number,
@@ -742,7 +835,7 @@ export function craft(d: Drawing): Drawing {
         [Number(across ?? 1), Number(down ?? 1)],
       );
     } else if (kind === "door") {
-      const [type, frame, leaf, division, behind, , , transom] = look;
+      const [type, frame, leaf, division, behind, , , transom, , sidelights, glass, face] = look;
       doorParts(
         put,
         w,
@@ -754,11 +847,15 @@ export function craft(d: Drawing): Drawing {
         seen(behind) ?? hanging(random, type !== "slider"),
         division,
         transom === undefined ? undefined : Boolean(Number(transom)),
+        sidelights,
+        glass,
+        face,
       );
     } else if (kind === "head")
       headParts(put, w, h, look[0], look[1], d.brick, random);
     else if (kind === "arch")
       archParts(put, w, h, look[0], look[1], Number(look[2]), look[3], look[4], random);
+    else if (kind === "crest") crestParts(put, w, h, look[0], look[1]);
     else if (kind === "cap")
       capParts(
         put,

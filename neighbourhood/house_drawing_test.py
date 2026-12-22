@@ -194,7 +194,24 @@ class HouseDrawingTest(unittest.TestCase):
         )
         plan = hd.draw(HOUSE, r)[0]["f1"]
         self.assertEqual(plan["decks"][0][4], "access")
-        self.assertEqual(plan["flight"][2][-1][:2], [250, 860])
+        x, y, z = plan["flight"][2][-1]
+        # The foot is seen at 0.5 m, by a camera at 4 m that stands 15 m from the wall.
+        self.assertEqual(y, 860)
+        self.assertAlmostEqual((x - 200) / 100, 4 - 3.5 * (1 - z / 100 / 15))
+        construct(plan, 8)
+
+    def test_curved_stair_leaves_the_balcony_sideways_and_lands_towards_the_street(self):
+        stair = dict(head_x=px(5), level=py(3.2), foot_x=px(7.6), shape="curved", foot_direction="toward_street")
+        plan = hd.draw(HOUSE, reading(balconies=[platform(2, 5, 3.2, 1.2)], upper_stairs=[stair]))[0]["f1"]
+        self.assertEqual(plan["access"], "right")
+        count, _, route = plan["flight"]
+        self.assertEqual(route[0][0], plan["decks"][0][1])
+        (x0, _, z0), (x1, _, z1) = route[:2]
+        self.assertGreater(x1 - x0, 3 * (z1 - z0))
+        (x0, _, z0), (x1, _, z1) = route[-2:]
+        self.assertGreater(z1 - z0, 3 * (x1 - x0))
+        self.assertEqual(route[-1][1], 860)
+        self.assertLess(route[-1][0], 200 + 760)
         construct(plan, 8)
 
     def test_set_back_wall_receives_marks_seen_beyond_its_edge(self):
