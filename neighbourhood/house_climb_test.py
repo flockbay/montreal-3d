@@ -20,7 +20,7 @@ class Ruler:
 
 
 def stair(**change):
-    return dict(side="right", course="curve", foot_seen=True, foot_x=0, foot_y=0) | change
+    return dict(side="right", course="curve", foot_seen=True, sure=True, foot_x=0, foot_y=0) | change
 
 
 def seen(x, z, eye):
@@ -54,6 +54,11 @@ class ClimbTest(unittest.TestCase):
         self.assertEqual(y, 860)
         self.assertLess(abs(x - 800), 60)
         self.assertLess(abs(z - 240), 60)
+
+    def test_bend_seen_in_the_photo_stays_when_the_foot_measures_near_the_wall(self):
+        route = self.climb(7.0, 1.0, sure=True)["flight"][2]
+        self.assertGreaterEqual(route[-1][2] - route[0][2], 90)
+        self.assertEqual(len(route), 7)
 
     def test_stair_with_a_corner_turns_on_a_landing(self):
         head, turn, foot = self.climb(5.6, 2.9, course="corner")["landingFlight"][2]

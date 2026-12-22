@@ -9,6 +9,9 @@ SEEN, GUESSED = 45, 130
 # These iron stairs go about as far along as they come down.
 PITCH, SPREAD = 0.95, 0.2
 SPAN = 80
+# What it costs to draw a stair in another shape than the photo shows.
+UNLIKE = 8
+SHAPES = {"along": "along", "out": "front", "curve": "bend", "corner": "corner"}
 
 
 def footing(stair, frame, eye, wall):
@@ -80,7 +83,7 @@ def climb(landing, start, stair, at, measured, yard, ends):
             if aside > limit or ahead_only:
                 break
             off = (aside - shown) / slack
-            if ahead < 50 or stair["course"] == "along":
+            if ahead < 90 or stair["course"] == "along":
                 lines.append(("along", [(edge, near), (edge + way * aside, z)], off))
             elif stair["course"] == "corner" and min(aside, ahead) > 90:
                 lines.append(("corner", [(edge, near), (edge + way * aside, near), (edge + way * aside, z)], off))
@@ -91,7 +94,8 @@ def climb(landing, start, stair, at, measured, yard, ends):
             if run < count * 13:
                 continue
             miss = 0 if measured is None else (z - max(measured, near)) / slack
-            found.append((((run / rise - PITCH) / SPREAD) ** 2 + miss**2 + off**2, kind, line))
+            strange = 0 if kind == SHAPES[stair["course"]] else UNLIKE if stair["sure"] else UNLIKE / 4
+            found.append((((run / rise - PITCH) / SPREAD) ** 2 + miss**2 + off**2 + strange, kind, line))
     if not found:
         return None
     _, kind, line = min(found, key=lambda v: v[0])
