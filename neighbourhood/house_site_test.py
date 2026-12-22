@@ -56,6 +56,7 @@ class HouseSiteTest(unittest.TestCase):
         self.assertLess(min(b[0] - b[3] / 2 for b in d["boxes"] if b[6] == "#c7bcaa"), (landing - 200) / 100 - 4)
         self.assertNotEqual(front["path"], None)
         self.assertLess(d["boxes"][d["path"]][0], front["boxes"][front["path"]][0])
+        self.assertLess(max(abs(b[0]) for b in d["boxes"]), 8)
 
     def test_lattice_fills_under_the_landing(self):
         plan, d = drawn(dict(steps=[{**TOLD, "under": "lattice", "under_color": "#fafafa"}]), openings=[DOOR], entrance_steps=STEPS)

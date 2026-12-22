@@ -28,6 +28,8 @@ KINDS = {
 }
 DOORS = {"glazed", "small", "side", "double", "slider"}
 DEPTH = 1.2
+FLUSH = 0.2
+LOWEST = 2.6
 SMALLEST = 22
 YARD = 480
 SUNKEN = 150
@@ -103,6 +105,42 @@ def extended(row, sides):
     return {**row, "a": a.tolist(), "b": b.tolist(), "width": row["width"] + left + right}
 
 
+def flattened(house, rows):
+    """One front across a home whose mapped steps the photos do not show.
+
+    Returns the home with a single wall, that wall in map coordinates on the plane nearest the
+    street, and the other mapped walls it hides.
+    """
+    main = next(r for r in rows if r["id"] == house["walls"][0][0] or not r.get("parent"))
+    out = max(w[3] for w in house["walls"])
+    a, b = np.array(main["a"], float), np.array(main["b"], float)
+    along = (a - b) / np.linalg.norm(a - b)
+    street = np.array([-along[1], along[0]])
+    left = (a + b) / 2 + along * house["origin"] + street * out
+    front = {**main, "a": (left + along * house["width"]).tolist(), "b": left.tolist(), "width": house["width"], "out": out}
+    hidden = [r for r in rows if r is not main]
+    curb = house.get("curb") and house["curb"] - out
+    return {**house, "curb": curb, "walls": [[main["id"], 0.0, house["width"], 0.0]]}, front, hidden
+
+
+def blank(plan, width):
+    """A plain wall as high as the front that stands before it."""
+    l, t, _, g = plan["wall"]
+    bare = {k: plan[k] for k in ("trim", "iron", "stone", "brick", "door", "leaf", "garage", "handrail")}
+    flags = dict(posts=False, plainLintel=True, lintel=False, cornice=False, mailboxes=False, railFree=True, unrailedSteps=True, open=False)
+    return {**bare, **flags, "wall": [l, t, l + round(width * 100), g], "openings": [], "decks": [], "garageFloors": [], "hidden": True}
+
+
+def unread(plan):
+    """Longest stretch of a front without any door or window, in metres."""
+    l, _, r, _ = plan["wall"]
+    marks = sorted([(l, l), (r, r)] + [(o[1], o[3]) for o in plan["openings"]])
+    end, longest = l, 0
+    for a, b in marks:
+        longest, end = max(longest, a - end), max(end, b)
+    return longest / 100
+
+
 def depth(corners, views, frame):
     """Triangulate the front of a platform from its sideways shift between photographs."""
     rows, sides = [], []
@@ -129,6 +167,9 @@ def depth(corners, views, frame):
         return None
     error = float(np.abs(a[:, used] @ solution - b).max())
     d = float(solution[-1])
+    if -0.15 <= d < 0.4 and error < 0.1 and len(rows) >= 4:
+        # A railing fixed to the wall in front of a door.
+        return FLUSH
     return round(d, 2) if 0.4 <= d <= 3 and error < 0.2 else None
 
 
@@ -272,6 +313,9 @@ def draw(house, reading, level=None):
     reading = house_trim.prepared(reading)
     site = reading.get("site")
     trim = reading.get("trim")
+    # Steps and stairs have to land before the road.
+    # The viewer draws a front 20 cm before the mapped wall, which brings the road closer.
+    yard = min(YARD, max(260, round((house.get("curb") or 9) * 100) - 20))
     if site and trim:
         trim = house_site.angled(site, trim)
     frame = Frame(house, reading, level)
@@ -281,7 +325,9 @@ def draw(house, reading, level=None):
     growth = [*frame.extended, walls[0][0], walls[-1][0]] if any(frame.extended) else [0, 0]
     house = {**house, "walls": walls}
     finish = reading["finish"]
-    top = float(np.clip(frame.y(reading["edges"]["roof"]), house["height"] * 0.7, house["height"] + ABOVE - 0.2))
+    # Homes under one mapped roof share its height, so the photo decides how high this one is.
+    highest = max((frame.y(o["box"][1]) for o in reading["openings"]), default=0)
+    top = float(np.clip(frame.y(reading["edges"]["roof"]), max(LOWEST, highest + 0.25), house["height"] + ABOVE - 0.2))
     # A pitched roof is drawn over one plain front. A gable to the street is part of its wall.
     slope = house_site.roof(site, frame, eyes(house).get("front")) if site and len(walls) == 1 else None
     if slope:
@@ -475,7 +521,8 @@ def draw(house, reading, level=None):
         # Long runs of steps have to end before the sidewalk.
         longest = max((a[2] for a in plan.get("approaches", [])), default=0)
         if longest > 1:
-            plan["going"] = min(28, (YARD - 105 - 20) // (longest - 1))
+            out = max(d[3] for d in plan["decks"] if d[4] == "low") * 100
+            plan["going"] = max(17, min(28, int((yard - out - 20) // (longest - 1))))
         plan["railFree"] = max(risers, default=0) < 2
         plan["unrailedSteps"] = max(risers, default=0) <= 2
         # The kit pairs approaches with low landings in order.
@@ -493,8 +540,13 @@ def draw(house, reading, level=None):
 
     for s in outside[:1]:
         level = height(s["level"])
+
+        def aside(name, deck):
+            head = local(name, frame.x(s["head_x"]))
+            return max(deck[0] - head, head - deck[1], 0)
+
         landings = [
-            (abs(d[2] - level), name, d)
+            (abs(d[2] - level) > 45, aside(name, d), abs(d[2] - level), name, d)
             for name, plan in plans.items()
             for d in plan["decks"]
             if d[4] == "plain" and d[2] < 860 - 190
@@ -502,16 +554,17 @@ def draw(house, reading, level=None):
         if not landings:
             dropped.append("upper stair")
             continue
-        gap, name, landing = min(landings, key=lambda v: v[0])
+        _, _, gap, name, landing = min(landings, key=lambda v: v[:3])
         if gap > 45 or landing[1] - landing[0] < 95:
             dropped.append("upper stair")
             continue
         level = landing[2]
+        landing[3] = max(landing[3], 0.9)
         out = landing[3] * 100
         start = min(landing[1] - 45, max(landing[0] + 45, local(name, frame.x(s["head_x"]))))
         foot = local(name, frame.x(s["foot_x"]))
         landing[4] = "access"
-        turned = s["shape"] == "turning" and turning(landing, start, foot, s["foot_direction"])
+        turned = s["shape"] == "turning" and turning(landing, start, foot, s["foot_direction"], yard)
         if turned:
             plans[name]["access"], plans[name]["landingFlight"] = turned
             continue
@@ -519,10 +572,11 @@ def draw(house, reading, level=None):
         middle = {"straight": (start + foot) / 2, "curved": start + 0.75 * (foot - start)}.get(
             s["shape"], foot
         )
+        end = max(out + 60, min(out + 275, yard - 20))
         plans[name]["flight"] = [
             max(6, round((860 - level) / 18)),
             90,
-            [[start, level, out], [round(middle), (level + 860) // 2, out + 140], [foot, 860, out + 275]],
+            [[start, level, out], [round(middle), (level + 860) // 2, (out + end) / 2], [foot, 860, end]],
         ]
     if trim:
         for name, plan in plans.items():
@@ -542,7 +596,7 @@ def draw(house, reading, level=None):
     return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.stretch, "extended": growth}
 
 
-def turning(landing, start, foot, direction):
+def turning(landing, start, foot, direction, yard=YARD):
     """A stair of two runs with a square landing between them, or None where it does not fit.
 
     Returns the open part of the balcony railing and the stair for `landing_flight`.
@@ -557,14 +611,14 @@ def turning(landing, start, foot, direction):
         if (foot - edge) * way < span or upper < 30:
             return None
         rest = count - max(1, round(upper / 25))
-        lower = min(YARD - 40 - z - span / 2, rest * 25)
+        lower = min(yard - 40 - z - span / 2, rest * 25)
         if rest < 2 or lower < rest * 17:
             return None
         return ("right" if way > 0 else "left"), [count, span, [[edge, level, z], [foot, level, z], [foot, 860, z + span / 2 + lower]]]
     # Out from the front of the balcony, then along the house.
     way = 1 if direction == "right" else -1
     z = depth * 100 + 75 + span / 2
-    if (foot - start) * way < 150 or z > YARD - 60:
+    if (foot - start) * way < 150 or z > yard - 60:
         return None
     return [start - 45, start + 45], [count, span, [[start, level, depth * 100], [start, level, z], [foot, 860, z]]]
 

@@ -4,6 +4,30 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="four-new-streets"></a>
+## 2026-12-21 | Does the house reader hold up on streets it has never seen?
+
+**Question.** What breaks when the reader and its building blocks run on homes nobody picked for them?
+
+**Inputs.** Four stretches chosen by municipal photo coverage and home count, not by looks: Saint-Hubert 7800s (23 homes), De Gaspé 7900s (23), Lajeunesse 8100s (23) and Boyer 7300s (14). 330 panoramas. The first pass ran unchanged from `8383b9d` on all 83 homes in about 14 minutes. The reviewer raised 44 issues at 32 homes in the first round and 15 at 12 homes in the second.
+
+**What the first pass got wrong.** Openings, doors and balconies mostly transferred. This is a judgment by eye against the photos, not a count. The large faults came from trusting the municipal volumes:
+
+- The map drew steps of about 2 m in fronts that are flat. The sideways slide between photos measures them at 0 to 0.12 m on Lajeunesse. The same check measures the real step at 7813 Saint-Hubert at 0.74–0.79 m (map 0.72 m) and the De Lorimier bays at 1.34–1.46 m (map 1.36–1.41 m).
+- Roof heights copied from the map did not match the photos.
+- Parts of the volume stood before the drawn front and covered its windows.
+- Stairs ran past the sidewalk into the road.
+
+**Change.** [house_depth](neighbourhood/house_depth.py) measures each mapped set-back and draws one plane where the photos show one. Heights come from the photo. A front moves ahead of a volume that would cover it. Stairs and steps end before the curb. The rules are shared and apply to the earlier streets too, where they also flattened nine Casgrain homes and one on De Lorimier.
+
+**A fault of our own.** Steps leaving a landing sideways were drawn about 50 m from their house. A local variable had replaced the wall width in the drawing code. It affected 14 homes, two of them already public. A slab test on the new streets exposed it, and a test now checks that every piece stays near its wall.
+
+**Result.** 79 homes were added. Four on De Gaspé (7901, 7918, 7930–7934, 7998–8008) were left out because the photos show less than half of the front. The public tour has 254 stops.
+
+**Limits.** These streets informed the fixes, so they are development data now. De Gaspé only has photos with full summer leaves and is the weakest street. The even side of Lajeunesse is mapped about 2 m too close to the road, so its front gardens are missing. Corner homes still show one façade. Unnamed pieces of municipal wall stay blank, for instance around 7896 Saint-Hubert.
+
+**Next test.** Freeze this version and count doors, windows and balconies on another unseen street before looking at the drawings.
+
 <a id="roofs-and-yards"></a>
 ## 2026-12-21 | Can the kit draw small houses, towers and front yards?
 

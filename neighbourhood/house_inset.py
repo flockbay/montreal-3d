@@ -94,6 +94,9 @@ def fit(plan, found, x, height, eye, stairs, separate):
         if deck and all(abs(deck[2] - p["bottom"]) >= 45 or p["right"] < box[0] for p in result):
             box = (*box[:3], deck[2])
         own = [o for o in plan["openings"] if inside(box, o)]
+        if any(o[0] == "shop" for o in own):
+            # A shop front draws its own set-back door.
+            continue
         for o in plan["openings"]:
             if o not in own:
                 box = trimmed(box, o[1:])

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import cv2 as cv
 import numpy as np
+import shapely as sh
 
 from neighbourhood import block_projection as projection
 from neighbourhood.blind_inputs import DISTRICT, candidates, inventory
@@ -128,7 +129,7 @@ def oriented(paths):
 
 
 def brighten(image):
-    middle = max(np.median(image) / 255, 0.01)
+    middle = np.clip(np.median(image) / 255, 0.01, 0.99)
     gamma = np.clip(math.log(0.42) / math.log(middle), 0.35, 1)
     return ((image / 255.0) ** gamma * 255).astype("uint8")
 
@@ -294,8 +295,28 @@ def ticks(image, box):
     return result
 
 
+def curb(walls, walk):
+    """Metres from the main wall to the road side of its sidewalk, or None without a sidewalk."""
+    origin, basis = frame(walls[0])
+    line = sh.LineString([origin + basis[:, 1] * 0.05, origin + basis[:, 1] * 12])
+    crossed = sorted(
+        (sh.Point(line.coords[0]).distance(part), part)
+        for ring in walk
+        if (part := ring.intersection(line)).length > 0.3
+    )
+    end = None
+    for near, part in crossed:
+        if end is not None and near > end + 0.3:
+            break
+        end = max(end or 0, near + part.length)
+    return None if end is None else round(end + 0.05, 2)
+
+
 def record_room(rows, out):
-    faces = [f for b in json.loads(DISTRICT.read_bytes())["buildings"] for f in b["faces"]]
+    """Note the free space beside each house and in front of it, up to the road."""
+    district = json.loads(DISTRICT.read_bytes())
+    faces = [f for b in district["buildings"] for f in b["faces"]]
+    walk = [sh.make_valid(sh.Polygon(r[0], r[1:])) for r in district["walk"]]
     for key, walls in houses(rows).items():
         path = out / key / "house.json"
         if path.exists():
@@ -303,6 +324,7 @@ def record_room(rows, out):
             near = [f for f in faces if math.dist(f["a"], (x, y)) < 40]
             house = json.loads(path.read_bytes())
             house["room"] = room(walls, near)
+            house["curb"] = curb(walls, [w for w in walk if w.distance(sh.Point(x, y)) < 20])
             path.write_text(json.dumps(house, indent=1, ensure_ascii=False))
 
 

@@ -112,6 +112,9 @@ def prepared(reading):
     }
 
 
+STEEPEST = 0.3
+
+
 def bays(plan, trim, x, height, marks, eye=None):
     """Projecting sections, with their edges moved off any opening they would cut."""
     l, t, r, g = plan["wall"]
@@ -203,6 +206,8 @@ def fit(plan, trim, x, height, eye, doors):
             depth = min(depth, 1.3)
         rise = max(0, min(170, y - height(c["wall_y"])))
         a, b = max(l - 12, a), min(r + 12, b)
+        if c["kind"] == "gable":
+            rise = min(rise, round(STEEPEST * (b - a)))
         if b - a < 50 or y < t - 120 or y > g - 150:
             continue
         cover = dict(

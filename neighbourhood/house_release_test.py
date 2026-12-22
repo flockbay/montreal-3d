@@ -16,6 +16,30 @@ class HouseReleaseTest(unittest.TestCase):
         plan = draw(HOUSE, reading(openings=[garage]))[0]["f1"]
         return compile_mesh(ROW, plan), plan
 
+    def test_stair_ends_before_the_road(self):
+        route = [[400, 500, 100], [300, 680, 200], [200, 860, 300]]
+        self.assertEqual(hr.shortened(route, 320), route)
+        self.assertEqual([p[2] for p in hr.shortened(route, 200)], [100, 150, 200])
+        self.assertEqual(hr.shortened(route, 50)[-1][2], 160)
+
+    def test_front_moves_before_the_mapped_volume(self):
+        # Seen from the street, larger y is closer.
+        roof = {"rings": [[[0, 0], [0, 5], [4, 5], [4, 6], [6, 6], [6, 5], [10, 5], [10, 0]]]}
+        wall = {"a": [0, 5], "b": [10, 5]}
+        street = hr.moved(wall, 1)["a"][1] - 5
+        wall = wall if street > 0 else {"a": wall["b"], "b": wall["a"]}
+        self.assertAlmostEqual(hr.ahead(wall, roof), 1, 5)
+        self.assertAlmostEqual(hr.moved(wall, 1)["a"][1], 6)
+        roof["rings"][0][3:5] = [[4, 5.1], [6, 5.1]]
+        self.assertEqual(hr.ahead(wall, roof), 0)
+
+    def test_home_with_half_its_front_hidden_is_left_out(self):
+        def plan(*openings):
+            return {"wall": [200, 0, 1200, 860], "openings": [["sash", a, 300, b, 400] for a, b in openings]}
+
+        plans = {"a": plan((220, 300), (400, 500)), "b": plan((220, 300), (700, 800)), "b1": {**plan(), "hidden": True}}
+        self.assertEqual(hr.half_read(plans, dict(a="a", b="b", b1="b")), {"a"})
+
     def test_driveway_sits_under_its_garage_door(self):
         d, plan = self.compiled(1, 3.4)
         hr.sink(d, plan)

@@ -12,6 +12,16 @@ def wall(key, x0, x1, depth, parent=None):
 
 
 class HouseViewsTest(unittest.TestCase):
+    def test_curb_ends_the_first_sidewalk(self):
+        wall = dict(id="f", a=[4.0, 0.0], b=[0.0, 0.0], width=4.0)
+        walk = [hv.sh.box(-5, 1.5, 9, 3), hv.sh.box(-5, 3, 9, 4.2), hv.sh.box(-5, 9, 9, 11)]
+        self.assertAlmostEqual(hv.curb([wall], walk), 4.2, 1)
+        self.assertIsNone(hv.curb([wall], []))
+
+    def test_overexposed_photo_stays_white(self):
+        white = np.full((4, 4, 3), 255, "uint8")
+        np.testing.assert_array_equal(hv.brighten(white), white)
+
     def test_walls_of_one_address_form_one_house(self):
         rows = [wall("f1", 0, 4, 0), wall("f1p1", 4, 7, 2, "f1"), wall("f2", 7, 9, 0)]
         self.assertEqual({k: len(v) for k, v in hv.houses(rows).items()}, {"f1": 2, "f2": 1})

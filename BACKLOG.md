@@ -11,6 +11,11 @@ The goal is a walkable Montréal with as little repeat filming as possible. Vill
 - [ ] Draw the stairs and side doors inside a passage. Handle recesses on side streets and at cut corners.
 - [ ] Keep the viewer's generic shop front off a drawn building. It collides with 8125–8127 Saint-Laurent, which stays out of the release for that reason.
 - [x] [Add pitched roofs, angled bays, turning stairs, lattice, fences and yard walls](LEARNINGS.md#roofs-and-yards).
+- [x] [Read four streets chosen by photo coverage](LEARNINGS.md#four-new-streets).
+- [ ] Count features on a fresh unseen street with the method frozen.
+- [ ] Restore front gardens where the map puts homes too close to the road, as on the even side of Lajeunesse.
+- [ ] Draw or merge unnamed pieces of municipal wall beside a home, as at 7896 Saint-Hubert.
+- [ ] Look for photos without leaves on De Gaspé 7900–8008.
 - [ ] Draw corner buildings: read the side street photos too, then add cut and rounded corners and a second façade.
 - [ ] Add dormers, arcades and enclosed vestibules.
 - [ ] Fix the bay on 2-storey gable houses whose top is read too low (s047, left out of the release).
@@ -70,4 +75,5 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 
 - [ ] Resume the Villeray utility study from the mini’s local files in `runs/utilities/`. The 20 December extract contains 1,075 wooden sign supports and 484 hydrants. Check the six De Chateaubriand pole examples first. Join signs by municipal pole ID and use photos to verify overhead wires and fixtures. Keep electrical connections unknown unless the evidence identifies them.
 - [ ] Check [Énergir’s mapping terms](https://energir.com/fr/municipalites/amenagement-territoire/amenagement-territoire) for local gas mains and public 3D use before requesting files. No request has been sent.
-- [ ] Expand storefront signs and review parking signs, cycle paths and pavement markings against street photos.
+- [x] Redraw parking signs after the city's sign catalogue. Resident permit sector numbers are missing from the municipal records.
+- [ ] Expand storefront signs and review cycle paths and pavement markings against street photos.

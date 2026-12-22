@@ -56,6 +56,41 @@ def platform(x0, x1, level, depth, patio=False):
 
 
 class HouseDrawingTest(unittest.TestCase):
+    def test_stairs_land_before_the_road(self):
+        stair = dict(head_x=px(4), level=py(3.2), foot_x=px(7), shape="straight", foot_direction="right")
+        deck = platform(2, 5, 3.2, 1.2)
+        for curb, foot in ((None, 395), (3.1, 270)):
+            plans, _ = hd.draw({**HOUSE, "curb": curb}, reading(balconies=[deck], upper_stairs=[stair]))
+            self.assertEqual(plans["f1"]["flight"][2][-1][2], foot)
+
+    def test_photo_decides_the_height_under_a_shared_roof(self):
+        low = reading(openings=[opening("w", "window", "window", 1, 2, 1, 2.2)])
+        low["edges"] = {**low["edges"], "roof": py(4)}
+        plans, _ = hd.draw({**HOUSE, "height": 12.0}, low)
+        self.assertEqual(plans["f1"]["wall"][1], 460)
+
+    def test_flat_front_covers_the_mapped_steps(self):
+        house = {**HOUSE, "origin": -3.0, "walls": [["f1p1", 0.0, 3.0, -2.0], ["f1", 3.0, 8.0, 0.0]]}
+        main = dict(id="f1", a=[5.0, 0.0], b=[0.0, 0.0], width=5.0)
+        house["origin"] = -5.5
+        step = dict(id="f1p1", parent="f1", a=[0.0, -2.0], b=[-3.0, -2.0], width=3.0)
+        flat, front, hidden = hd.flattened(house, [main, step])
+        self.assertEqual(flat["walls"], [["f1", 0.0, 8.0, 0.0]])
+        self.assertEqual((front["a"], front["b"], front["width"]), ([5.0, 0.0], [-3.0, 0.0], 8.0))
+        self.assertEqual(hidden, [step])
+
+    def test_stair_leaves_the_balcony_it_touches(self):
+        decks = [platform(0.5, 3, 3.2, 1.2), platform(4.5, 7, 3.2, 1.2)]
+        stair = dict(head_x=px(6.8), level=py(3.2), foot_x=px(9), shape="straight", foot_direction="right")
+        plans, _ = hd.draw(HOUSE, reading(balconies=decks, upper_stairs=[stair]))
+        access = next(d for d in plans["f1"]["decks"] if d[4] == "access")
+        self.assertGreater(access[0], 600)
+
+    def test_railing_on_the_wall_is_not_a_balcony(self):
+        door = opening("d", "sliding_door", "balcony", 2, 4, 3.2, 5.4, 2)
+        plans, _ = hd.draw(HOUSE, reading(openings=[door], balconies=[platform(1.8, 4.2, 3.2, 0.05)]))
+        self.assertEqual(plans["f1"]["decks"][0][3], hd.FLUSH)
+
     def test_opening_past_the_end_of_its_wall_moves_instead_of_being_cut(self):
         kept, dropped = hd.fitted([("a", ["slider", 60, 300, 260, 500])], [100, 0, 600, 860])
         self.assertEqual((kept[0][1][1:4:2], dropped), ([104, 304], []))

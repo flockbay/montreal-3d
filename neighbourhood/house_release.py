@@ -8,11 +8,13 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
+import numpy as np
 import shapely as sh
 
 from neighbourhood.avenue_release import driveways, rings, upper_floor
 from neighbourhood.avenue_seams import end_returns, footprint
 from neighbourhood.blind_review import compile_mesh
+from neighbourhood.house_drawing import unread
 from neighbourhood.house_review import elevations
 from neighbourhood.house_roofs import cover
 from neighbourhood.house_trim import merged
@@ -21,6 +23,9 @@ PUBLIC = Path(__file__).resolve().parents[1] / "street/public"
 # Homes reach the back of their lot, so each one keeps its own height to the lane.
 LOT = 26
 WING = 90
+# The viewer draws a front this far before the mapped wall, so a shallower bump stays hidden.
+PROUD = 0.2
+BUMP = 2.4
 CREDIT = "House reader · reconstructed façades"
 
 
@@ -87,14 +92,73 @@ def sections(rows, roof):
     rows[min(owned)]["remaining"] = left
 
 
-def drawings(root, readings):
+def half_read(plans, groups):
+    """Homes where the photos showed less than half of a front, better left to the base model."""
+    return {
+        groups[key]
+        for key, plan in plans.items()
+        if not plan.get("hidden")
+        and unread(plan) > max(3, 0.5 * (plan["wall"][2] - plan["wall"][0]) / 100)
+    }
+
+
+def ahead(row, roof):
+    """Metres the city's volume stands before a drawn front, where the photos show one plane."""
+    a, b = np.array(row["a"]), np.array(row["b"])
+    along = (a - b) / np.linalg.norm(a - b)
+    street = np.array([-along[1], along[0]])
+    start, end = b + along * 0.3, a - along * 0.3
+    strip = sh.Polygon([p + street * v for p, v in ((start, 0.05), (end, 0.05), (end, BUMP), (start, BUMP))])
+    depth = 0
+    for part in sh.get_parts(strip.intersection(footprint([], roof))):
+        corners = np.array(part.exterior.coords) - b if part.geom_type == "Polygon" else np.zeros((1, 2))
+        if len(corners) and np.ptp(corners @ along) > 0.5:
+            depth = max(depth, float((corners @ street).max()))
+    return depth if depth > PROUD else 0
+
+
+def moved(row, out):
+    """The same wall, `out` metres closer to the street."""
+    a, b = np.array(row["a"]), np.array(row["b"])
+    along = (a - b) / np.linalg.norm(a - b)
+    shift = np.array([-along[1], along[0]]) * out
+    return {**row, "a": (a + shift).tolist(), "b": (b + shift).tolist()}
+
+
+def shortened(route, limit):
+    """The stair's route with its run squeezed to end `limit` cm from the wall."""
+    start, end = route[0][2], max(p[2] for p in route)
+    if end <= limit or end <= start:
+        return route
+    pace = (max(limit, start + 60) - start) / (end - start)
+    return [[x, y, start + (z - start) * pace] for x, y, z in route]
+
+
+def drawings(root, readings, roofs):
     """Compile one street in walking order, keyed to the mapped walls of the district."""
     rows = {r["id"]: r for r in json.loads((root / "input.json").read_bytes())}
     plans, _, shapes = elevations(root, readings)
+    skipped = half_read(plans, {k: r.get("parent") or k for k, r in rows.items()})
+    if skipped:
+        print("left out, front half hidden:", ", ".join(rows[k]["name"] for k in sorted(skipped)))
     result = []
     for key, plan in plans.items():
         row, shape = rows[key], shapes[key]
+        if (row.get("parent") or key) in skipped:
+            continue
+        bump = 0 if plan.get("hidden") or shape["width"] < 1 else ahead(shape, roofs[row["roof"]])
+        if bump:
+            shape = moved(shape, bump)
+            plan["body"] = max(bump, plan.get("body", 0) + bump)
+            home = json.loads((root / (row.get("parent") or key) / "house.json").read_bytes())
+            limit = ((home.get("curb") or 9) - bump) * 100 - 40
+            for stair in {"flight", "landingFlight"} & plan.keys():
+                count, span, route = plan[stair]
+                plan[stair] = [count, span, shortened(route, limit)]
         d = compile_mesh(shape, plan) | {"name": row["name"]}
+        if plan.get("hidden"):
+            # Another front stands before this mapped wall, which only keeps its colour.
+            d |= {"wall": [], "boxes": [], "rods": []}
         if shape["a"] != row["a"] or shape["b"] != row["b"]:
             d["survey"] = [row["a"], row["b"]]
         level = [
@@ -147,7 +211,7 @@ def release(streets):
     added, ids, names = [], set(), []
     for root, run in streets:
         readings = merged(run)
-        added += drawings(root, readings)
+        added += drawings(root, readings, roofs)
         ids |= sources(root, readings)
     groups = defaultdict(list)
     for d in added:
@@ -161,8 +225,10 @@ def release(streets):
     for d in added:
         # A roof the city already measured as pitched keeps its own slopes.
         d.pop("pitched", None)
-    # A hand-checked drawing keeps its place, and earlier releases of these streets are replaced.
-    replaced = {d["name"] for d in added}
+    # A hand-checked drawing keeps its place. Earlier releases of these homes go, left out or not.
+    replaced = {
+        r["name"] for root, _ in streets for r in json.loads((root / "input.json").read_bytes())
+    }
     current = [
         d for d in json.loads(gzip.decompress(target.read_bytes())) if d["name"] not in replaced
     ]
@@ -171,7 +237,7 @@ def release(streets):
     combined = json.dumps(current + added, allow_nan=False, separators=(",", ":")).encode()
     target.write_bytes(gzip.compress(combined, mtime=0))
     credits.write_text(attribution(credits.read_text(), names, ids))
-    print(len(current), "kept,", len(added), "walls added at", len(replaced), "addresses")
+    print(len(current), "kept,", len(added), "walls added at", len({d["name"] for d in added}), "addresses")
 
 
 if __name__ == "__main__":

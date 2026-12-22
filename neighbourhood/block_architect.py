@@ -770,9 +770,9 @@ def construct(plan, width):
             continue
         if aside != "front":
             side = -1 if aside == "left" else 1
-            edge, width = (a if side < 0 else b), min(z - 6, 110)
-            middle, foot = z - width / 2, edge + side * going * (n - 1)
-            if g <= y or n < 1 or width < 50:
+            edge, across = (a if side < 0 else b), min(z - 6, 110)
+            middle, foot = z - across / 2, edge + side * going * (n - 1)
+            if g <= y or n < 1 or across < 50:
                 raise ValueError("Invalid side steps")
             if not plan.get("railFree"):
                 rail((a + 4, y, z - 3), (b - 4, y, z - 3), height)
@@ -782,16 +782,16 @@ def construct(plan, width):
                 treads.append(len(boxes))
                 u = edge + side * going * (i - 0.5)
                 if skirt == "solid":
-                    box(u, (y + drop + g) / 2, middle, going, g - y - drop, width, color)
+                    box(u, (y + drop + g) / 2, middle, going, g - y - drop, across, color)
                 else:
-                    box(u, y + drop + 3, middle, going, 6, width, "#8b857b")
-                box(edge + side * going * i, y + drop + 2, middle, 6, 4, width + 4, "#c7bcaa")
-            for depth in (z - 3, z - width + 3):
+                    box(u, y + drop + 3, middle, going, 6, across, "#8b857b")
+                box(edge + side * going * i, y + drop + 2, middle, 6, 4, across + 4, "#c7bcaa")
+            for depth in (z - 3, z - across + 3):
                 run = [(edge, y, depth), (foot, g - (g - y) / n, depth)]
                 stringer(run, going)
                 if n > 1 and not plan.get("unrailedSteps") and not plan.get("cheeks"):
                     rail(*run, height, plan.get("handrail", trim))
-            box(foot + side * 50, g + 1, (z - width + 480) / 2, 100, 3, 480 - z + width, "#b3ac9c")
+            box(foot + side * 50, g + 1, (z - across + 480) / 2, 100, 3, 480 - z + across, "#b3ac9c")
             continue
         if not a <= x - w / 2 < x + w / 2 <= b or g <= y or n < 1:
             raise ValueError("Invalid approach")

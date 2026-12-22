@@ -42,6 +42,16 @@ def elevations(root, readings):
     homes = {k: json.loads((root / k / "house.json").read_bytes()) for k in readings}
     level = house_drawing.street_level(homes, readings)
     for key, reading in readings.items():
+        if homes[key].get("flat"):
+            house, front, hidden = house_drawing.flattened(homes[key], groups[key])
+            walls, notes[key] = house_drawing.draw(house, reading, level)
+            shapes[key] = house_drawing.extended(front, notes[key]["extended"])
+            plan = walls[key]
+            plan["body"] = max((abs(w[3] - front["out"]) for w in homes[key]["walls"]), default=0)
+            plans[key] = plan
+            for r in hidden:
+                shapes[r["id"]], plans[r["id"]] = r, house_drawing.blank(plan, r["width"])
+            continue
         walls, notes[key] = house_drawing.draw(homes[key], reading, level)
         for r in groups[key]:
             shapes[r["id"]] = house_drawing.extended(r, notes[key]["extended"])
@@ -57,7 +67,7 @@ def elevations(root, readings):
 def model(root, readings, folder):
     """Photograph the drawn houses from the reader's own camera positions."""
     plans, notes, shapes = elevations(root, readings)
-    meshes = [compile_mesh(shapes[key], plan) for key, plan in plans.items()]
+    meshes = [compile_mesh(shapes[key], plan) for key, plan in plans.items() if not plan.get("hidden")]
     for mesh in meshes:
         house_roofs.cover(mesh)
     cameras = {}

@@ -551,8 +551,18 @@ def chimneys(plan, box):
         box(x, base - rise - 4, -c["back"], w + 10, 9, min(70, w) + 10, shade(c["color"], 0.8))
 
 
+def body(plan, box):
+    """Masonry between a front drawn flat and the set-back walls the map keeps behind it."""
+    l, t, r, g = plan["wall"]
+    start = 130 if plan.get("shops") else 35
+    deep = plan.get("body", 0) * 100 - start
+    if deep > 10 and "insets" not in plan:
+        box((l + r) / 2, (t + g) / 2, -start - deep / 2, r - l - 4, g - t - 4, deep, plan["brick"])
+
+
 def add(plan, box, rod, rail, lining, cells):
     """Draw every optional part the plan asks for."""
+    body(plan, lining)
     recesses(plan, lining, rail)
     chimneys(plan, lining)
     facings(plan, box, cells)
