@@ -182,6 +182,8 @@ def drawings(root, readings, roofs, district=None):
         if plan.get("hidden"):
             # Another front stands before this mapped wall, which only keeps its colour.
             d |= {"wall": [], "boxes": [], "rods": []}
+        if row.get("piece"):
+            d["piece"] = True
         if shape["a"] != row["a"] or shape["b"] != row["b"]:
             d["survey"] = [row["a"], row["b"]]
         level = [

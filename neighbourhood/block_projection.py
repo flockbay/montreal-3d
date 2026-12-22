@@ -140,7 +140,8 @@ def camera(meta):
     year = datetime.fromtimestamp(int(meta["captured_at"]) / 1000, UTC).year
     bike = year == 2024 and int(meta["captured_at"]) % 1000 == 0
     height = 1.65 if bike else 2.4
-    return [east - 295300, 5045000 - north, height], float(
+    dx, dy = meta.get("shift", (0, 0))
+    return [east - 295300 + dx, 5045000 - north + dy, height], float(
         meta["computed_compass_angle"]
     )
 

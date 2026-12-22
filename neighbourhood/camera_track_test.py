@@ -1,0 +1,51 @@
+import unittest
+
+import numpy as np
+
+from neighbourhood import camera_track as track
+
+
+class CameraTrackTest(unittest.TestCase):
+    def setUp(self):
+        # Two rows of houses of different heights along an east-west street.
+        self.roofs = np.zeros((400, 400), "f")
+        rng = np.random.default_rng(3)
+        for x in range(40, 360, 8):
+            self.roofs[180:192, x : x + 8] = rng.uniform(5, 13)
+            self.roofs[208:220, x : x + 8] = rng.uniform(5, 13)
+
+    def place(self, x, y):
+        return np.array([x + track.LEFT, y + track.TOP])
+
+    def mask(self, line):
+        return (track.ELEVATIONS[:, None] > line).astype("f")
+
+    def test_the_true_position_fits_the_skyline_best(self):
+        mask = self.mask(track.skyline(self.roofs, self.place(207.5, 200)))
+        fits = [
+            track.agreement(mask, track.skyline(self.roofs, self.place(200 + a, 200)))
+            for a in track.ALONG
+        ]
+        self.assertAlmostEqual(track.ALONG[int(np.argmax(fits))], 7.5, delta=0.5)
+
+    def test_leaves_over_the_roofs_do_not_vote(self):
+        line = track.skyline(self.roofs, self.place(200, 200))
+        mask = self.mask(line)
+        mask[:, 100:140] = 0
+        self.assertEqual(track.agreement(mask[:, 100:140], line[100:140]), 0)
+
+    def fit(self, along, gain=0.03, gap=0.05):
+        return {"along": along, "gain": gain, "from_recorded": gap, "travel": [1.0, 0.0]}
+
+    def test_a_weak_frame_borrows_its_neighbours_offset(self):
+        found = {str(i): self.fit(7.5) for i in range(6)}
+        found["3"] = self.fit(-11, gain=0.001)
+        self.assertEqual(track.settled(found, list(found))["3"], [7.5, 0.0])
+
+    def test_good_positions_are_left_alone(self):
+        found = {str(i): self.fit(-0.5, gap=0.004) for i in range(6)}
+        self.assertEqual(track.settled(found, list(found)), {})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,10 +2,28 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 
-from neighbourhood.blind_inputs import DISTRICT, candidates, fronts, inventory, split
+from neighbourhood.blind_inputs import DISTRICT, ROOT, candidates, fronts, inventory, split
 from neighbourhood.blind_planes import segments
+
+
+PIECES = ROOT / "runs/lot-pieces.json"
+
+
+def completed(face, pieces):
+    """The short walls that `lot_fronts` found beside a home's mapped ones."""
+    for k, (a, b) in enumerate(pieces.get((face["roof"], face["name"]), [])):
+        # A mapped front runs from the viewer's right end to the left one.
+        yield {
+            "id": f"{face['id']}q{k}", "parent": face["id"], "piece": True, "a": a, "b": b, "width": math.dist(a, b),
+            **{n: face[n] for n in ("roof", "height", "name")}, "views": [], "reserved": None,
+        }
+
+
+def lot_pieces(path=PIECES):
+    return {(r["roof"], r["address"]): r["pieces"] for r in json.loads(path.read_bytes())}
 
 
 def build(street, first, last, folders, reserve=True):
@@ -17,12 +35,14 @@ def build(street, first, last, folders, reserve=True):
     roofs = {b["id"]: b["faces"] for b in buildings}
     faces = fronts(buildings, street, first, last)
     poses, _ = inventory(folders)
+    pieces = lot_pieces()
     rows = []
     chosen = split(faces, poses) if reserve else [(candidates(f, poses), None) for f in faces]
     for face, (work, check) in zip(faces, chosen, strict=True):
         rows.append({**face, "views": work, "reserved": check})
         for wall in segments(face, roofs[face["roof"]]):
             rows.append({**wall, "views": [], "reserved": None})
+        rows += completed(face, pieces)
     return rows
 
 

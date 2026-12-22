@@ -14,6 +14,7 @@ import shapely as sh
 from neighbourhood import block_projection as projection
 from neighbourhood.blind_inputs import DISTRICT, candidates, inventory
 from neighbourhood.blind_planes import frame
+from neighbourhood.camera_track import located
 from neighbourhood.vision_cameras_pose import consensus as tilt_consensus
 
 MARGIN = 2.5
@@ -345,9 +346,15 @@ def record_room(rows, out):
             path.write_text(json.dumps(house, indent=1, ensure_ascii=False))
 
 
+def nearby(walls, paths):
+    poses = {k: projection.camera(json.loads(p.read_bytes()))[0] for k, p in paths.items()}
+    return candidates(walls[0], poses)
+
+
 def run(rows, folders, out, only=None):
     _, paths = inventory(folders)
-    records = oriented(paths)
+    near = {c["id"] for w in houses(rows).values() for c in nearby(w, paths)}
+    records = located(oriented(paths), paths, near)
     held = {r["reserved"]["id"] for r in rows if r["reserved"]}
     failures = {}
     with ProcessPoolExecutor(8) as pool:
