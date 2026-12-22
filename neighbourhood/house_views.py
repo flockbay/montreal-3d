@@ -320,6 +320,8 @@ def prepare(key, walls, sources, records, held, out):
         "shift": [float(v) / s for v in shift],
         "views": {},
     }
+    if walls[0].get("side"):
+        record["side"] = walls[0]["side"]
     if plane is not None:
         record |= {"flat": True, "plane": plane}
     for name, v in pick(views, 0 if len(aligned) >= 5 else 2):

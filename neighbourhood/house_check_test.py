@@ -48,6 +48,10 @@ class CheckTest(unittest.TestCase):
         self.assertIn("too few openings", check(whole(openings=[*ROW[:2], up])))
         self.assertEqual(check(whole(openings=[*ROW, up])), [])
 
+    def test_the_side_of_a_corner_home_may_be_mostly_brick(self):
+        up = opening("u", "window", "window", 3, 4, 3.4, 5.4, floor=2)
+        self.assertEqual(check(whole(openings=[up]), corner=True, side=True), [])
+
     def test_storeys_two_away_from_the_records(self):
         self.assertIn("storeys differ from the city's records", check(whole(openings=ROW), floors=3))
 

@@ -528,20 +528,19 @@ export default function Viewer() {
                 maps, aerial photographs and laser surveys.
               </p>
               <p>
-                We drew the façades of about 290 homes from city panoramas.
-                Some entrances and stairs are missing or misplaced.
+                We drew the façades of about 290 homes from city panoramas. Some
+                entrances and stairs are missing or misplaced.
               </p>
               <p>
                 Roofs can span several homes. Outside the reconstructed streets,
-                windows, balconies, doors and wall colours are
-                illustrative. Tree crowns are approximate. Tap a nearby public
-                tree to see its inventory record. We estimated heights and crown
-                widths using trunk diameters and the 2015 canopy survey where
-                available. Aerial imagery guides the placement of grass and
-                garden beds. Individual garden plants are illustrative. Parc
-                Jarry paths and pond follow the 2017–2022 base map. Most
-                furniture records date to 2013. Shapes and orientations are
-                estimates.
+                windows, balconies, doors and wall colours are illustrative.
+                Tree crowns are approximate. Tap a nearby public tree to see its
+                inventory record. We estimated heights and crown widths using
+                trunk diameters and the 2015 canopy survey where available.
+                Aerial imagery guides the placement of grass and garden beds.
+                Individual garden plants are illustrative. Parc Jarry paths and
+                pond follow the 2017–2022 base map. Most furniture records date
+                to 2013. Shapes and orientations are estimates.
               </p>
               <p>
                 Drag to pan. Scroll, pinch or double-tap to zoom. Slide two

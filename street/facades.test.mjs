@@ -50,8 +50,11 @@ test("each drawing maps once, including paired fragments and shared roofs", () =
       const faces = [...map].filter(([, drawing]) => drawing === d);
       assert.equal(faces.length, 1);
       const [a, b] = d.survey ?? [d.a, d.b];
-      assert.deepEqual(faces[0][0].a, a);
-      assert.deepEqual(faces[0][0].b, b);
+      for (const [p, q] of [
+        [faces[0][0].a, a],
+        [faces[0][0].b, b],
+      ])
+        assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.02, d.name);
     }
     const m = frontageFrame(d, 2);
     const mid = atStreet(d.a, d.b, 0.21);
@@ -80,6 +83,26 @@ test("a short wall the map left out is drawn beside its home, once", () => {
   assert.equal(roofs[0].faces.length, 2);
   assert.deepEqual(bound.get(roofs[0].faces[1]), piece);
   assert.equal(bound.has(home), false);
+});
+test("a corner home is still visited from its front door", () => {
+  const front = { address: "1 rue A", a: [4, 0], b: [0, 0] };
+  const roof = {
+    id: 1,
+    center: [6, 5],
+    addresses: ["1 rue A"],
+    faces: [front],
+    rings: [],
+  };
+  const side = {
+    name: "1 rue A",
+    roof: 1,
+    a: [4, 10],
+    b: [4, 0],
+    piece: true,
+    side: true,
+  };
+  const bound = bindDrawings([roof], [side]);
+  assert.equal(places({ parks: [], buildings: [roof] }, bound)[0].face, front);
 });
 test("only the two covered balcony projections leave the rendered footprint", () => {
   const r = district.buildings.find((b) => b.id === 391);

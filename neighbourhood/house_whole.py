@@ -39,11 +39,19 @@ def system():
     return Path(__file__).with_suffix(".md").read_text().replace("{surfaces}", house_surface.LISTED)
 
 
+SIDE = (
+    "These pictures show the side wall of a corner building, seen from the side street. Its front door is "
+    "usually around the corner. Report only what this wall shows. It may have few openings, or none."
+)
+
+
 def read(folder, shown, model=MODEL):
+    side = "side" in json.loads((folder / "house.json").read_bytes())
     content = [
         *shown,
         text("The worked examples show the measurements only. For this building fill in every field."),
         text("# The building to measure"),
+        *([text(SIDE)] if side else []),
         *photos(folder, (*VIEWS, "close")),
         text("Measure this building. Return every field."),
     ]

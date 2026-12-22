@@ -118,7 +118,7 @@ export async function start(
   signal.throwIfAborted();
   const drawings = bindDrawings(data.buildings, faces);
   const fitted = [...new Set(drawings.values())];
-  const byName = tourFrames(faces.filter((d) => fitted.includes(d)));
+  const byName = tourFrames(faces.filter((d) => !d.side && fitted.includes(d)));
   const activeShops = visibleStores(shops, fitted);
   const rows = [...shops, ...places(data, drawings)];
   let fronts: T.Group | undefined,

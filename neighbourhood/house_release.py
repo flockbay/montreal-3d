@@ -146,7 +146,7 @@ def held_back(root, readings, rows, plans, notes, roofs, district):
         floors = max((f["floors"] or 0 for f in roofs[row["roof"]]["faces"] if f["address"] == row["name"]), default=0)
         house = json.loads((root / key / "house.json").read_bytes())
         shown = {r["id"]: plans[r["id"]] for r in walls if r["id"] in plans}
-        reasons = doubts(reading, shown, notes[key], floors, bool(side_walls(row, district)))
+        reasons = doubts(reading, shown, notes[key], floors, bool(side_walls(row, district)), "side" in row)
         if reasons:
             result[key] = reasons
             print("held back:", house["name"], "|", ", ".join(reasons))
@@ -160,7 +160,7 @@ def drawings(root, readings, roofs, district=None):
     """
     rows = {r["id"]: r for r in json.loads((root / "input.json").read_bytes())}
     plans, notes, shapes = elevations(root, readings)
-    skipped = half_read(plans, {k: r.get("parent") or k for k, r in rows.items()})
+    skipped = half_read({k: p for k, p in plans.items() if "side" not in rows[k]}, {k: r.get("parent") or k for k, r in rows.items()})
     if district:
         skipped |= held_back(root, readings, rows, plans, notes, roofs, district).keys()
     if skipped:
@@ -186,6 +186,8 @@ def drawings(root, readings, roofs, district=None):
             d |= {"wall": [], "boxes": [], "rods": []}
         if row.get("piece"):
             d["piece"] = True
+        if row.get("side"):
+            d["side"] = True
         if covered and not plan.get("hidden"):
             d["covered"] = True
         if shape["a"] != row["a"] or shape["b"] != row["b"]:
@@ -239,14 +241,20 @@ def release(streets):
     streetside = District(district)
     target, credits = PUBLIC / "district/facades.bin", PUBLIC / "district-sources.txt"
     added, ids, names = [], set(), []
+    fronts = set()
     for root, run in streets:
         readings = merged(run)
         # Homes read in one request had no second look, so the checks give it.
-        added += drawings(root, readings, roofs, streetside if (run / "whole").exists() else None)
+        drawn = drawings(root, readings, roofs, streetside if (run / "whole").exists() else None)
+        fronts |= {d["name"] for d in drawn if not d.get("side")}
+        # A side wall only follows a front that is drawn, so list the sides last.
+        added += [d for d in drawn if not d.get("side") or d["name"] in fronts]
         ids |= sources(root, readings)
     groups = defaultdict(list)
     for d in added:
-        groups[d["roof"]].append(d)
+        # The front already claims the volume that a side wall closes.
+        if not d.get("side"):
+            groups[d["roof"]].append(d)
         road = d["name"].partition(" ")[2]
         if road not in names:
             names.append(road)

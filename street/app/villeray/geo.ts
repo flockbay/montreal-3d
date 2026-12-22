@@ -3,6 +3,8 @@ import type { Pole, Route } from "./curb";
 import type { Drawing } from "./facades";
 export type Point = [number, number];
 export type Face = {
+  // The wall a corner home shows to its other street.
+  side?: boolean;
   projected?: boolean;
   a: Point;
   b: Point;
@@ -218,6 +220,7 @@ export function places(
         .filter((f) => f.address === name)
         .sort(
           (f, g) =>
+            Number(!!f.side) - Number(!!g.side) ||
             Number(!!drawings?.has(g)) - Number(!!drawings?.has(f)) ||
             distance(f, x, z) - distance(g, x, z),
         )[0];

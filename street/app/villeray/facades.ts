@@ -16,6 +16,7 @@ export type Drawing = {
   survey?: [Point, Point];
   // A short stretch of wall that the mapped faces leave out.
   piece?: boolean;
+  side?: boolean;
   hedges?: [number, number, number][];
   rampRails?: [number, number];
   upper?: Point[][];
@@ -75,10 +76,15 @@ export const driveSpecs = (d: Drawing) =>
 const near = (a: Point, b: Point) =>
   Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.02;
 
-function addPiece(roof: Roof | undefined, name: string, a: Point, b: Point) {
+function addPiece(
+  roof: Roof | undefined,
+  { name, side }: Drawing,
+  a: Point,
+  b: Point,
+) {
   const home = roof?.faces.find((f) => f.address === name);
   if (home && !roof!.faces.some((f) => near(f.a, a) && near(f.b, b)))
-    roof!.faces.push({ ...home, a, b });
+    roof!.faces.push({ ...home, a, b, side });
 }
 
 export function bindDrawings(roofs: Roof[], drawings: Drawing[]) {
@@ -86,15 +92,14 @@ export function bindDrawings(roofs: Roof[], drawings: Drawing[]) {
   const result: Drawings = new Map();
   for (const d of drawings) {
     const [a, b] = d.survey ?? [d.a, d.b];
-    if (d.piece) addPiece(byId.get(d.roof), d.name, a, b);
+    if (d.piece) addPiece(byId.get(d.roof), d, a, b);
     const faces =
-      byId
-        .get(d.roof)
-        ?.faces.filter(
-          (f) =>
-            f.address === d.name &&
-            (d.projection || (near(f.a, a) && near(f.b, b))),
-        ) ?? [];
+      byId.get(d.roof)?.faces.filter(
+        (f) =>
+          // The side street can give a corner wall its own address.
+          (f.address === d.name || d.side) &&
+          (d.projection || (near(f.a, a) && near(f.b, b))),
+      ) ?? [];
     if (
       faces.length !== (d.projection ? 2 : 1) ||
       !faces.some((f) => near(f.a, a)) ||

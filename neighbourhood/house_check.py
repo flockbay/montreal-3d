@@ -10,8 +10,11 @@ MISSING_END = 2.2
 PER_STOREY = 2
 
 
-def doubts(reading, plans, notes, floors=None, corner=False):
-    """Reasons to hold a home back. An empty list lets it through."""
+def doubts(reading, plans, notes, floors=None, corner=False, side=False):
+    """Reasons to hold a home back. An empty list lets it through.
+
+    The `side` wall of a corner home may be mostly brick.
+    """
     openings = reading["openings"]
     if not openings:
         return ["nothing read"]
@@ -41,9 +44,9 @@ def doubts(reading, plans, notes, floors=None, corner=False):
     if floors and abs(max(o["floor"] for o in openings) - floors) > 1:
         found.append("storeys differ from the city's records")
     storeys = max(o["floor"] for o in openings)
-    if storeys > 1 and len(openings) < PER_STOREY * storeys:
+    if not side and storeys > 1 and len(openings) < PER_STOREY * storeys:
         found.append("too few openings")
     widest = max(plans.values(), key=lambda p: p["wall"][2] - p["wall"][0])
-    if not widest.get("hidden") and house_drawing.unread(widest) > max(3, (widest["wall"][2] - widest["wall"][0]) / 200):
+    if not side and not widest.get("hidden") and house_drawing.unread(widest) > max(3, (widest["wall"][2] - widest["wall"][0]) / 200):
         found.append("half the front is blank")
     return found
