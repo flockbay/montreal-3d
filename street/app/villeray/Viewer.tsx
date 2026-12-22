@@ -266,6 +266,7 @@ export default function Viewer() {
   return (
     <div
       className={s.map}
+      data-capture={survey?.stage}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           setPhoto(false);
@@ -370,47 +371,21 @@ export default function Viewer() {
           </button>
         </div>
       )}
-      {survey && !review && !panel && !selection && (
-        <div className={s.survey} data-capture={survey.stage}>
-          {survey.stage === "error" ? (
-            <button onClick={() => scene?.source(survey.city)}>
-              Detail unavailable · Retry
-            </button>
-          ) : (
-            <>
-              {survey.compare && (
-                <button
-                  aria-label={survey.compare.label}
-                  onClick={() => {
-                    scene?.faceRow(survey.compare!);
-                    walk(true);
-                  }}
-                >
-                  {survey.compare.label}
-                  <Icon id="arrow" />
-                </button>
-              )}
-              <button
-                aria-pressed={!survey.city || !survey.compare}
-                onClick={() => scene?.source(false)}
-              >
-                Frontage
+      {survey &&
+        survey.stage !== "ready" &&
+        !review &&
+        !panel &&
+        !selection && (
+          <div className={s.survey}>
+            {survey.stage === "error" ? (
+              <button onClick={() => scene?.source(survey.city)}>
+                Detail unavailable · Retry
               </button>
-              {survey.compare && (
-                <button
-                  aria-pressed={survey.city}
-                  onClick={() => scene?.source(true)}
-                >
-                  City 360°
-                </button>
-              )}
-              {survey.stage === "loading" && (
-                <span role="status">Loading detail…</span>
-              )}
-            </>
-          )}
-        </div>
-      )}
+            ) : (
+              <span role="status">Loading detail…</span>
+            )}
+          </div>
+        )}
       {panel && (
         <div className={s.card}>
           <button
@@ -650,8 +625,7 @@ export default function Viewer() {
               </p>
               <p>
                 Choose Filmed block in Search to see a street reconstructed from
-                iPhone footage. Tap Even side to compare Frontage with City 360°
-                from the same angle. Both models include estimates.
+                iPhone footage. Some details are estimates.
               </p>
               <p>
                 City 360° uses Ville de Montréal panoramas on Mapillary, adapted
@@ -909,7 +883,7 @@ export default function Viewer() {
             {roof.addresses.length > 1 ? "Shared roof outline. " : ""}
             {face?.projected ? "Estimated parcel match. " : ""}
             {scene?.captured(roof.id)
-              ? "Frontage detail available up close. Some features are estimates."
+              ? "Drawn from iPhone footage of the street. Some features are estimates."
               : scene?.drawings.includes(selection.name)
                 ? "Draft from city panoramas. Some entrances and stairs may be missing."
                 : "Façade details are inferred."}

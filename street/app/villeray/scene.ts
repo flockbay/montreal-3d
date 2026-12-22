@@ -986,10 +986,6 @@ export async function start(
     },
     source: survey.source,
     captured: (id: number) => capturedRoofs.has(id),
-    faceRow: (row: Capture) => {
-      const t = target();
-      focusSurvey(row, local(row, t.x, t.z)[0]);
-    },
     stats: data.stats,
     samples: shops.filter((s) => s.shop.style !== "inferred"),
     shopCount: shops.length,

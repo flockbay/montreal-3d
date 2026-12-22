@@ -1,4 +1,4 @@
-// Check real model delivery, residency, and camera-preserving source changes.
+// Check real model delivery, residency, and that the filmed street needs no source switch.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const captures = require("./app/villeray/captures.json");
@@ -42,42 +42,15 @@ async function run() {
       page
         .locator('[aria-label="Jump on neighbourhood map"] div')
         .getAttribute("style");
-    const flyover = await camera();
-    await button("Even side").click();
-    await button("Fly").waitFor();
-    await page.waitForFunction(
-      (prev) =>
-        document
-          .querySelector('[aria-label="Jump on neighbourhood map"] div')
-          .getAttribute("style") !== prev,
-      flyover,
-    );
-    const before = await camera();
-    await button("City 360°").click();
-    await page
-      .locator('button[aria-pressed="true"]')
-      .filter({ hasText: "City 360°" })
-      .waitFor();
-    await ready();
-    assert.ok(assets.includes(model.city));
-    assert.equal(await camera(), before);
-    await button("Frontage").click();
-    await page
-      .locator('button[aria-pressed="true"]')
-      .filter({ hasText: "Frontage" })
-      .waitFor();
-    await ready();
-    assert.equal(await camera(), before);
+    for (const name of ["Even side", "Frontage", "City 360°"])
+      assert.equal(await button(name).count(), 0, name);
     await button("Whole neighbourhood").click();
     await page.locator("[data-capture]").waitFor({ state: "hidden" });
     await page.goto(
       base + "/villeray.html?q=7460+drolet&view=street&source=city",
     );
     await ready();
-    assert.equal(
-      await button("City 360°").getAttribute("aria-pressed"),
-      "true",
-    );
+    assert.ok(assets.includes(model.city));
     assert.ok(await button("Fly").isVisible());
     const direct = await camera();
     await page.goto(base + "/villeray.html?q=7460+drolet");
@@ -94,7 +67,7 @@ async function run() {
     );
     assert.equal(await camera(), direct);
     assert.deepEqual(errors, []);
-    console.log("Verified street LOD and source comparison", assets);
+    console.log("Verified street LOD", assets);
   } finally {
     await browser.close();
   }

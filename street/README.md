@@ -97,7 +97,7 @@ Each 390 × 844 viewport starts in a fresh browser context. The script saves the
 
 ## Street detail in the district
 
-[7413 rue Drolet](https://montreal3d.vercel.app/?q=7413+drolet&view=street) opens at walking height. [7460 Drolet](https://montreal3d.vercel.app/?q=7460+drolet&view=street&source=city) opens facing the even side. Switching between Frontage and City 360° preserves the camera. Only the comparison row changes. The roof confidence layer shows municipal shells.
+[7413 rue Drolet](https://montreal3d.vercel.app/?q=7413+drolet&view=street) opens at walking height. [7460 Drolet](https://montreal3d.vercel.app/?q=7460+drolet&view=street&source=city) opens facing the even side. The viewer shows the filmed model. `source=city` in the link loads the even side drawn from city photos instead. The roof confidence layer shows municipal shells.
 
 ### Adding a reconstructed street
 
