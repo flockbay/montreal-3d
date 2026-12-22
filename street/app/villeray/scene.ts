@@ -965,7 +965,6 @@ export async function start(
     rows,
     drawings: [...byName.keys()],
     go,
-    walk,
     startedWalking: walking,
     inspect: inspectFront,
     inferred: (row: Place) => {

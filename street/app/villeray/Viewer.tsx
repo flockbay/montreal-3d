@@ -32,7 +32,6 @@ const icons = {
 
   search: "M21 21l-5-5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0",
   layers: "m2 8 10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5",
-  walk: "M15 4a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 1 1 3.2 0 M5 13l2-4 5-2 3 5 4 1 M12 7l-2 7 5 3 1 5 M10 14l-2 5-4 3",
   close: "M6 6l12 12M6 18 18 6",
   up: "M5 15l7-7 7 7",
   down: "M5 9l7 7 7-7",
@@ -191,11 +190,10 @@ export default function Viewer() {
     pick(null);
     write("");
   };
-  const compare = (city: boolean, step?: number, start?: number) => {
+  const compare = (city: boolean, step?: number) => {
     if (!scene || !tour) return;
     const index =
-      ((start ?? tour.index) + (step ?? 0) + tour.places.length) %
-      tour.places.length;
+      (tour.index + (step ?? 0) + tour.places.length) % tour.places.length;
     scene.municipal(city);
     if (step !== undefined) {
       scene.inspect(tour.places[index]);
@@ -555,9 +553,8 @@ export default function Viewer() {
               </p>
               <p>
                 We drew façades on De Chateaubriand, Saint-Denis and
-                Henri-Julien from city panoramas. Tap one of these homes, then
-                Open in tour, to visit them all. Some entrances and stairs are
-                missing or misplaced. Tap the address to recenter the view.
+                Henri-Julien from city panoramas. Some entrances and stairs are
+                missing or misplaced.
               </p>
               <p>
                 Roofs can span several homes. Outside surveyed and reconstructed
@@ -576,9 +573,7 @@ export default function Viewer() {
                 fingers up to tilt or down for a bird’s-eye view. Twist to
                 rotate. With a mouse, right-drag or Shift-drag to tilt and
                 rotate. Tap the compass to face north. Select a building for
-                details or to open Street view. There, drag to look around and
-                hold the arrows or use WASD to move. Zoom out with the scroll
-                wheel or a pinch, or tap the small map, to return to the air.
+                details.
               </p>
               <p>
                 Choose Filmed block in Search to see a street reconstructed from
@@ -844,44 +839,6 @@ export default function Viewer() {
                 ? "Draft from city panoramas. Some entrances and stairs may be missing."
                 : "Façade details are inferred."}
           </p>
-          {tour && !tour.trial && scene?.drawings.includes(selection.name) && (
-            <button
-              className={s.nearest}
-              onClick={() =>
-                compare(
-                  true,
-                  0,
-                  tour.places.findIndex((p) => p.name === selection.name),
-                )
-              }
-            >
-              Open in tour <Icon id="arrow" />
-            </button>
-          )}
-          <div className={s.actions}>
-            <button
-              onClick={() => {
-                jump(selection);
-                pick(null);
-              }}
-            >
-              Focus
-            </button>
-            <button
-              onClick={() => {
-                if (walking) {
-                  reviewing(false);
-                  scene?.go(selection);
-                }
-                scene?.walk(selection);
-                walk(true);
-                pick(null);
-              }}
-            >
-              <Icon id="walk" />
-              Street view
-            </button>
-          </div>
         </div>
       )}
       {tour?.trial && review && (

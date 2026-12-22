@@ -70,9 +70,9 @@ async function tour(browser, width, height) {
   await button("Search addresses").click();
   await page.getByRole("textbox").fill(drawings[2].name);
   await page.getByRole("textbox").press("Enter");
-  await button("Open in tour").click();
-  await next.waitFor();
-  assert.equal(await label.locator("b").textContent(), drawings[2].name);
+  await button("Dismiss building").waitFor();
+  for (const name of ["Open in tour", "Focus", "Street view"])
+    assert.equal(await button(name).count(), 0, name);
   assert.deepEqual(errors, []);
   await page.close();
   await plain.close();
@@ -80,7 +80,7 @@ async function tour(browser, width, height) {
     width +
       "px, " +
       drawings.length +
-      " stops, comparison, exit and return passed",
+      " stops, comparison, exit and card passed",
   );
 }
 (async () => {

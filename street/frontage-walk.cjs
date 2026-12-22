@@ -38,10 +38,6 @@ async function run() {
     assert.deepEqual(assets, initial);
     assert.ok(assets.includes(model.frontage));
     assert.ok(!assets.includes(model.city));
-    const camera = () =>
-      page
-        .locator('[aria-label="Jump on neighbourhood map"] div')
-        .getAttribute("style");
     for (const name of [
       "Even side",
       "Frontage",
@@ -62,20 +58,6 @@ async function run() {
     await ready();
     assert.ok(assets.includes(model.city));
     assert.ok(await button("Forward").isVisible());
-    const direct = await camera();
-    await page.goto(base + "/villeray.html?q=7460+drolet");
-    await button("Street view").click();
-    await button("Forward").waitFor();
-    await ready();
-    await page.waitForFunction(
-      (expected) =>
-        document
-          .querySelector('[aria-label="Jump on neighbourhood map"] div')
-          .getAttribute("style") === expected,
-      direct,
-      { timeout: 4000 },
-    );
-    assert.equal(await camera(), direct);
     assert.deepEqual(errors, []);
     console.log("Verified street LOD", assets);
   } finally {
