@@ -283,13 +283,30 @@ function approach(
     const drop = new T.Vector3(0, -0.22, 0);
     quad(a, a.clone().add(drop), b.clone().add(drop), b);
   }
+  // A yard can bulge between the foot and the sidewalk. The slab rises with it.
+  let bulges = false;
+  const slabs = Math.max(1, Math.ceil((edges[1][0] - start) / 0.7));
+  const between = Array.from({ length: slabs - 1 }, (_, i) =>
+    near.map((foot, j) => {
+      const p = foot.clone().lerp(far[j], (i + 1) / slabs);
+      const ground = height(p.x, p.z) + 0.007;
+      if (ground > p.y) bulges = true;
+      p.y = Math.max(p.y, ground);
+      return p;
+    }),
+  );
+  const rows = [near, ...(bulges ? between : []), far];
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 1],
+      b = rows[i];
+    for (let j = 0; j < 2; j++) quad(a[j], b[j], b[j + 1], a[j + 1]);
+    side(a[0], b[0]);
+    side(b[2], a[2]);
+  }
   for (let j = 0; j < 2; j++) {
-    quad(near[j], far[j], far[j + 1], near[j + 1]);
     side(far[j], far[j + 1]);
     side(near[j + 1], near[j]);
   }
-  side(near[0], far[0]);
-  side(far[2], near[2]);
   return ([u, v, d]: XYZ): XYZ => {
     const [end, rise] = edges[u < x ? 0 : 2];
     const t = (d - start) / depth;
