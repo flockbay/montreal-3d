@@ -2,6 +2,18 @@
 
 The goal is a walkable Montréal with as little repeat filming as possible. Villeray is the pilot. Keep the main viewer stable while we compare experiments in the [four-street study](https://montreal-3d-study.vercel.app/).
 
+## Before drawing the rest of Villeray
+
+Agreed or proposed on 21 December 2026. Not started: waiting for Xavier's go.
+
+- [ ] Agreed: survey about 150 corners, shops, recent condos, apartment blocks, schools and churches for missing blocks.
+- [ ] Agreed: build the common ones, with dormers, arcades, vestibules and stairs inside a passage.
+- [ ] Agreed: draw the second façade of corner buildings.
+- [ ] Agreed: load homes by area.
+- [ ] Proposed: [lighten the viewer for phones](LEARNINGS.md#phone-load). Load the filmed rows only nearby, merge far blocks, compress textures and unpack data in the background.
+- [ ] Proposed: add about eight shared wall textures (bricks, stones, stucco, siding) and have the reader choose one per home.
+- [ ] Proposed: [read each home with one Sonnet call](LEARNINGS.md#sonnet-reader), hold back doubtful homes automatically and try 300 new homes.
+
 ## Municipal reconstruction across streets
 
 - [x] [Read whole houses from large photos and measured boxes](LEARNINGS.md#house-reader).

@@ -4,6 +4,42 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="sonnet-reader"></a>
+## 2026-12-21 | Can a cheaper model read the houses?
+
+**Question.** Does Sonnet 5.6 measure façades as well as Opus 5.6, and what would the rest of Villeray cost?
+
+**Inputs.** The first reading only, same prompt, photos and six worked examples, on Papineau (14 homes) and De Lorimier 7400-7499 (23). Code at `6495420`.
+
+| Exact counts, scored homes | Opus, first reading | Opus, after review | Sonnet, first reading |
+| --- | ---: | ---: | ---: |
+| Papineau doors, windows | 11/11, 11/11 | 11/11, 11/11 | 11/11, 11/11 |
+| De Lorimier doors, windows | 13/15, 12/13 | 13/15, 12/13 | 15/15, 13/13 |
+| Upper balconies, both streets | 34/34 | 34/34 | 34/34 |
+
+Against the final Opus readings, Sonnet's opening edges differ by a median of 1 pixel (90th percentile 3). It left 3 of 388 openings unmatched and gave 52 a different door or window type. Nobody checked which type was right.
+
+**Cost.** The last 83 homes used about 90,000 tokens each over six calls, $0.69 at list price. The first reading costs $0.18 with Opus and $0.11 with Sonnet. The review rounds changed no count on these 37 homes. About 5,800 undrawn frontages have a plausible city photo and 3,300 have none.
+
+**Limits.** Homes with uncertain counts are not scored, so the hard cases are missing. The counts were made by the assistant that built the method. Review, trim, recess and site readings were not tried with Sonnet.
+
+**Next test.** Ask for the reading, trim, recesses and site in one Sonnet call, and compare on an unseen street.
+
+<a id="phone-load"></a>
+## 2026-12-21 | What slows the viewer on a phone?
+
+**Method.** Headless Chromium on the mini at 390 × 844, pixel ratio 3 and CPU slowed four times, against the public site at `6495420`. A physical phone was not measured.
+
+| View | Draw calls per frame | Triangles per frame |
+| --- | ---: | ---: |
+| Opening view | 655 | 1.6 million |
+| 7413 rue Drolet, street level | 343 | 1.8 million |
+| Whole neighbourhood | 2,318 | 2.4 million |
+
+A first visit downloads 13 MB, 5 MB of it the two filmed rows of Drolet, which load wherever the visitor is. The page takes 6 to 8 seconds to start. Textures take an estimated 200 MB of graphics memory. The 307 public drawings hold about 61,500 boxes, so thousands of homes need loading by area.
+
+**Walls.** Every wall outside the filmed rows shares one drawn brick pattern, tinted per home. Stone, siding and panels are flat colour.
+
 <a id="permit-sectors"></a>
 ## 2026-12-21 | Which permit sector does each parking sign belong to?
 
