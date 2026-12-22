@@ -140,7 +140,7 @@ test("all stops have a street camera and render finite boxes, rails and curved t
   );
   let boxes = 0,
     steps = 0;
-  for (const m of group.children) {
+  for (const m of group.children.flatMap((g) => g.isMesh ? [g] : g.children)) {
     if (m.isInstancedMesh) {
       boxes += m.count;
       assert.ok(m.instanceMatrix.array.every(Number.isFinite));
@@ -328,7 +328,7 @@ test("awning boxes retain their angle, centre and length", () => {
     boxes: [[0, 2, 1, 3, 0.1, 2, "#ccbbaa", tilt]],
   };
   const matrix = new Matrix4();
-  facadeMeshes([drawing], () => 0, undefined, district).children[0].getMatrixAt(
+  facadeMeshes([drawing], () => 0, undefined, district).children[0].children[0].getMatrixAt(
     0,
     matrix,
   );
@@ -348,7 +348,7 @@ test("ramp rails move with their own side of the slab", () => {
   facadeMeshes([drawing], slope, undefined, {
     walk: [walk],
     road: [],
-  }).children[0].getMatrixAt(0, matrix);
+  }).children[0].children[0].getMatrixAt(0, matrix);
   const start = new Vector3(0, -0.5, 0).applyMatrix4(matrix);
   const end = new Vector3(0, 0.5, 0).applyMatrix4(matrix);
   assert.ok(start.distanceTo(new Vector3(1, 1.35, 1.21)) < 0.001);

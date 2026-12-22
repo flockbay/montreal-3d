@@ -283,7 +283,7 @@ def facings(plan, box, cells):
             slab((x - size / 2, y - size / 2, x + size / 2, y + size / 2), 1.5, 5, m["color"])
 
 
-def heads(plan, box):
+def heads(plan, box, named, drawn):
     """Shaped tops of windows and doors, repeated over the whole front."""
     spec = plan.get("heads")
     if not spec:
@@ -297,7 +297,7 @@ def heads(plan, box):
         x, w = (l + r) / 2, r - l
         if slant_at(plan, x):
             continue
-        lift = face(plan, x, (t + b) / 2)
+        lift, first = face(plan, x, (t + b) / 2), drawn()
 
         def stone(u, y, width, height, depth=9):
             box(u, y, 2 + lift, width, height, depth, color)
@@ -321,6 +321,7 @@ def heads(plan, box):
             stone(x, t - 7, w + 28, 14)
             for u in (l - 7, r + 7):
                 stone(u, (t + b) / 2, 14, b - t)
+        named("head", first, x, t, lift, w, b - t, style, color)
 
 
 def covers(plan, box, rod):
@@ -555,13 +556,13 @@ def body(plan, box):
         box((l + r) / 2, (t + g) / 2, -start - deep / 2, r - l - 4, g - t - 4, deep, plan["brick"])
 
 
-def add(plan, box, rod, rail, lining, cells):
+def add(plan, box, rod, rail, lining, cells, named, drawn):
     """Draw every optional part the plan asks for."""
     body(plan, lining)
     recesses(plan, lining, rail)
     chimneys(plan, lining)
     facings(plan, box, cells)
-    heads(plan, box)
+    heads(plan, box, named, drawn)
     surrounds(plan, box)
     covers(plan, box, rod)
     house_parts.add(plan, box, lining, face, lambda l, r, t, b: clear(plan, l, r, t, b, cells))

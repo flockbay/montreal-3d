@@ -33,7 +33,9 @@ def drawing(f, name, width, m):
     # The map supplies the yard and terrain. Retain the sill and entry route.
     boxes = []
     approach = {}
+    at = []
     for i, (u, y, z, w, h, depth, color, *slope) in enumerate(m["boxes"]):
+        at.append(len(boxes))
         if i == 2 and depth == 4.5:
             continue
         x = width / 2 - u
@@ -55,6 +57,18 @@ def drawing(f, name, width, m):
             else:
                 approach["path"] = len(boxes)
         boxes.append([*point((x, y, z)), w * scale, h, depth, color, *slope])
+    at.append(len(boxes))
+
+    def part(kind, b0, b1, r0, r1, *rest):
+        """A named part, with the boxes and rods it stands for and its place on the front."""
+        own = [kind, at[b0], at[b1], r0, r1]
+        if kind in ("rail", "post"):
+            a, b, *look = rest
+            return own + [round(v, 3) for p in (a, b) for v in point(p)] + look
+        u, y, z, w, h, yaw, *look = rest
+        place = [*point((width / 2 - u, y, z)), w * scale, h, yaw]
+        return own + [round(v, 3) for v in place] + look
+
     return {
         "name": name,
         **{k: f[k] for k in ("roof", "a", "b", "projection") if k in f},
@@ -69,6 +83,7 @@ def drawing(f, name, width, m):
         "rods": [[point(a), point(b), size, color] for a, b, size, color in m["rods"]],
         "boxes": boxes,
         **approach,
+        **({"parts": [part(*p) for p in m["parts"]]} if m.get("parts") else {}),
         **(
             {
                 "sheets": [[color, [[round(v, 3) for v in point(p)] for p in points]] for color, points in m["sheets"]]

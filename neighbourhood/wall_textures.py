@@ -16,6 +16,7 @@ METRES = 2.44
 SURFACES = (
     "smooth_brick", "rough_brick", "mixed_brick", "long_brick", "painted_brick",
     "cut_stone", "rough_stone", "stucco", "siding", "panel",
+    "concrete", "boards",
 )
 
 
@@ -74,6 +75,12 @@ def masonry(rng, courses, across, joint, tone, hue, mortar, rough, outliers=0.0,
     return (colour * face + joints * (1 - face)) * (1 - 0.28 * relief[..., None])
 
 
+def fibres():
+    """A seamless filter that stretches noise into long horizontal grain."""
+    down, along = np.fft.fftfreq(SIZE)[:, None], np.fft.rfftfreq(SIZE)[None]
+    return np.exp(-((down * 7) ** 2) - (along * 160) ** 2)
+
+
 def draw(name):
     rng = np.random.default_rng(SURFACES.index(name) + 11)
     if name == "smooth_brick":
@@ -97,6 +104,21 @@ def draw(name):
         y = (np.arange(SIZE) / SIZE * 20) % 1
         board = np.where(y < 0.1, 0.62 + 2.6 * y, 1.02 - 0.05 * y)[:, None] * np.exp(grain(rng, 0.9, 0.018))
         return board[..., None] * np.ones(3, "f")
+    if name == "concrete":
+        # Cast stone and concrete: fine sand, soft stains and a few small pits.
+        field = grain(rng, 0.7, 0.045) + grain(rng, 9, 0.045) + grain(rng, 40, 0.05)
+        pits = grain(rng, 1.3, 1.0) > 2.6
+        return np.exp(field - 0.3 * pits)[..., None] * np.ones(3, "f")
+    if name == "boards":
+        # Planks of 14 cm that run along the part, each with its own tone and grain.
+        count = round(METRES / 0.14)
+        y = np.arange(SIZE) / SIZE * count
+        plank, across = y.astype(int), y % 1
+        tones = rng.normal(0, 0.075, count)[plank]
+        joint = np.clip((np.minimum(across, 1 - across) - 0.03) / 0.04, 0, 1)
+        streak = np.fft.irfft2(np.fft.rfft2(rng.standard_normal((SIZE, SIZE))) * fibres(), s=(SIZE, SIZE))
+        streak = 0.075 * streak / streak.std()
+        return (np.exp(tones[:, None] + streak) * (0.4 + 0.6 * joint[:, None]))[..., None] * np.ones(3, "f")
     # Large panels with a dark open joint.
     label, inner, count = units(rng, 2, 2, 3, shift=0)
     face = np.clip(inner / 1.2 + 0.5, 0, 1)[..., None]

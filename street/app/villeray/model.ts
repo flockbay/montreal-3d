@@ -15,6 +15,7 @@ import {
 import { type Approach, pavementHeight, sidewalkRise } from "./slabs";
 import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
+import type { Typicals } from "./typical";
 import * as T from "three";
 import {
   aerialUV,
@@ -259,6 +260,7 @@ export function buildings(
   elevations?: Elevations,
   drawings: Drawings = new Map(),
   snow = { value: 0 },
+  borrowed: Typicals = new Map(),
 ) {
   const chunks = new Map<string, Batch[]>();
   const windows = tile();
@@ -418,7 +420,8 @@ export function buildings(
       const col =
         f.use === "public" || f.use === "industrial"
           ? "#d7cbb9"
-          : brick[(t + (f.year || 0)) % brick.length];
+          : (borrowed.get(f)?.brick ??
+            brick[(t + (f.year || 0)) % brick.length]);
       const elevation = elevations?.get(f);
       let facade = street;
       if (elevation || drawings.has(f)) {
@@ -968,6 +971,7 @@ export function details(
   occupied: Set<string>,
   elevations?: Elevations,
   drawings?: Drawings,
+  borrowed?: Typicals,
 ) {
   const pieces = new Instances();
   const approaches: Approach[] = [];
@@ -982,7 +986,7 @@ export function details(
           approaches.push({ x: cx, z: cz, u, width, start: 0 });
         continue;
       }
-      if (Math.hypot(x - cx, z - cz) > 100) continue;
+      if (borrowed?.has(f) || Math.hypot(x - cx, z - cz) > 100) continue;
       const dx = f.b[0] - f.a[0],
         dz = f.b[1] - f.a[1],
         w = Math.hypot(dx, dz);

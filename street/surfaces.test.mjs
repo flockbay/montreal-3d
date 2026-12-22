@@ -14,7 +14,7 @@ const drawings = asset("facades");
 test("walls carry a surface the texture sheet holds", () => {
   const facing = new MeshLambertMaterial();
   const group = facadeMeshes(drawings, () => 0, facing, district);
-  const walls = group.children.filter((m) => m.material === facing);
+  const walls = group.children.flatMap((g) => g.children).filter((m) => m.material === facing);
   assert.ok(walls.length);
   const used = new Set();
   for (const mesh of walls) {

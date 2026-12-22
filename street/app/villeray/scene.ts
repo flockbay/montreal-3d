@@ -48,6 +48,7 @@ import {
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
 import { terrain, buildings, gardens, details } from "./model";
 import { wallSurfaces } from "./surfaces";
+import { borrowed, typicals, type Typicals } from "./typical";
 import { lettering as signLettering } from "./lettering";
 import {
   mainFace,
@@ -153,12 +154,29 @@ export async function start(
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, records),
     paths = pavement(data, surface.material, streets, yards, refresh),
-    blocks = buildings(data, texture, elevations, drawings, paths.snow);
+    guests: Typicals = facing
+      ? typicals(
+          data,
+          drawings,
+          (f) => elevations.has(f) || edges.has(frontKey(f.a, f.b)),
+        )
+      : new Map(),
+    blocks = buildings(
+      data,
+      texture,
+      elevations,
+      drawings,
+      paths.snow,
+      guests,
+    );
+  const step = (x: number, z: number) =>
+    pavementHeight(data.heights, x, z) + sidewalkRise;
   const architecture = facadeMeshes(
     fitted,
-    (x, z) => pavementHeight(data.heights, x, z) + sidewalkRise,
+    step,
     facing,
     data,
+    borrowed(data, guests, step, (x, z) => height(data.heights, x, z)),
   );
   const words = signLettering(architecture.signs);
   if (words) architecture.add(words);
@@ -489,6 +507,7 @@ export async function start(
         retail ? edges : new Set(),
         municipalOn ? elevations : undefined,
         municipalOn ? drawings : undefined,
+        municipalOn ? guests : undefined,
       );
       if (retail) {
         fronts = storefronts(data, municipalOn ? activeShops : shops, t.x, t.z);
@@ -498,6 +517,7 @@ export async function start(
       close.receiveShadow = true;
       poles = signs(streets.poles, y, t.x, t.z);
       world.add(close, poles);
+      architecture.focus(t.x, t.z);
       center = [t.x, t.z];
       paths.update(t.x, t.z, close.approaches);
       sun.target.position.copy(t);

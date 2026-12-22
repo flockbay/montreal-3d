@@ -55,6 +55,8 @@ def sink(d, plan):
         kept = [i for i, keep in enumerate(clear) if keep]
         place = {old: new for new, old in enumerate(kept)}
         d["boxes"] = [d["boxes"][i] for i in kept]
+        for part in d.get("parts", []):
+            part[1:3] = [sum(clear[:i]) for i in part[1:3]]
         paths = [place[i] for i in [d.pop("path", -1), *d.pop("paths", [])] if i in place]
         if paths:
             d["path"] = paths[0]
@@ -185,7 +187,7 @@ def drawings(root, readings, roofs, district=None):
         d = compile_mesh(shape, plan) | {"name": row["name"]}
         if plan.get("hidden"):
             # Another front stands before this mapped wall, which only keeps its colour.
-            d |= {"wall": [], "boxes": [], "rods": []}
+            d |= {"wall": [], "boxes": [], "rods": [], "parts": []}
         # The photos already show this home's own shop front, or that it has none.
         d["read"] = True
         if row.get("piece"):

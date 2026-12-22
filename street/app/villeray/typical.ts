@@ -1,0 +1,385 @@
+import type { Drawing, Drawings } from "./facades";
+import { facades, type District, type Face, type Roof } from "./geo.ts";
+import { storeys } from "./observations.ts";
+
+type XYZ = [number, number, number];
+type Model = {
+  drawing: Drawing;
+  width: number;
+  floors: number;
+  year: number;
+  // How far its steps, stairs and balconies reach towards the street.
+  reach: number;
+  middle: [number, number];
+};
+type Section = { model: Model; mirror: boolean };
+// A home nobody has read yet borrows the drawing of a similar home that was.
+export type Typical = { sections: Section[]; brick: string };
+export type Typicals = Map<Face, Typical>;
+
+const span = (f: { a: number[]; b: number[] }) =>
+  Math.hypot(f.a[0] - f.b[0], f.a[1] - f.b[1]);
+const middle = (f: { a: number[]; b: number[] }): [number, number] => [
+  (f.a[0] + f.b[0]) / 2,
+  (f.a[1] + f.b[1]) / 2,
+];
+
+function reach(d: Drawing) {
+  const paths = new Set([d.path ?? -1, ...(d.paths ?? [])]);
+  return Math.max(
+    0,
+    ...d.boxes.map(([, y, z, , , depth], i) =>
+      paths.has(i) || y < -0.2 ? 0 : z + depth / 2,
+    ),
+    ...d.flight.flat().map(([, , z]) => z),
+  );
+}
+
+// The same home standing right on the sidewalk: no balconies, stairs or steps,
+// and windows where its upper doors were.
+export function flush(m: Model): Model | undefined {
+  const d = m.drawing;
+  if (d.wall.some(([, , , , , front]) => (front ?? 0) > 0.3)) return;
+  const drop = new Set<number>(),
+    parts: NonNullable<Drawing["parts"]> = [],
+    fill: Drawing["boxes"] = [];
+  const paths = new Set([d.path ?? -1, ...(d.paths ?? [])]);
+  for (const part of d.parts ?? []) {
+    const [kind, b0, b1, , , ...rest] = part;
+    if (["rail", "post", "deck"].includes(kind)) {
+      for (let i = b0; i < b1; i++) drop.add(i);
+      continue;
+    }
+    const [x, y, z, w, h, turn, , frame] = rest as number[];
+    const sill = y - h / 2;
+    if (z > 0.3) return;
+    if (kind !== "door" || sill < 0.45) {
+      parts.push(part);
+      continue;
+    }
+    if (sill < 1.8) return;
+    for (let i = b0; i < b1; i++) drop.add(i);
+    const raised = Math.min(0.85, h * 0.4);
+    fill.push([
+      x,
+      sill + raised / 2,
+      z - 0.14,
+      w,
+      raised,
+      0.28,
+      d.brick,
+      0,
+      turn,
+      d.surface ?? 0,
+    ]);
+    const look = w > 1.05 ? "pair" : "sash";
+    parts.push(["window", 0, 0, 0, 0, x, y + raised / 2, z, w, h - raised, turn, look, frame]);
+  }
+  const boxes = d.boxes.map((box, i) => {
+    const [, , z, , , depth] = box;
+    return drop.has(i) || paths.has(i) || z + depth / 2 > 0.3 ? undefined : box;
+  });
+  const place: number[] = [];
+  let count = 0;
+  for (const box of boxes) {
+    place.push(count);
+    if (box) count++;
+  }
+  place.push(count);
+  return {
+    ...m,
+    reach: 0.3,
+    drawing: {
+      ...d,
+      path: undefined,
+      paths: undefined,
+      rampRails: undefined,
+      yard: undefined,
+      flight: [],
+      rods: [],
+      boxes: [...boxes.flatMap((b) => (b ? [b] : [])), ...fill],
+      parts: parts.map(([kind, b0, b1, , , ...rest]) => [
+        kind,
+        place[b0],
+        place[b1],
+        0,
+        0,
+        ...rest,
+      ]),
+    },
+  };
+}
+
+// Homes whose drawing stands alone: no lane wall, recess, shop sign or sunken garage.
+export function models(roofs: Roof[], drawings: Drawings) {
+  const result: Model[] = [];
+  const seen = new Set<Drawing>();
+  for (const roof of roofs)
+    for (const face of roof.faces) {
+      const d = drawings.get(face);
+      if (!d || seen.has(d)) continue;
+      seen.add(d);
+      const width = span(d);
+      if (
+        !d.parts?.length ||
+        d.side ||
+        d.piece ||
+        d.projection ||
+        d.insets ||
+        d.signs ||
+        d.drive ||
+        d.drives ||
+        d.sheets ||
+        roof.pitch ||
+        width < 4.4 ||
+        face.use !== "residential" ||
+        d.parts.filter((p) => p[0] === "window" || p[0] === "door").length <
+          2 * d.height / 3.6
+      )
+        continue;
+      result.push({
+        drawing: d,
+        width,
+        floors: storeys(roof, face),
+        year: face.year,
+        reach: reach(d),
+        middle: middle(d),
+      });
+    }
+  return result;
+}
+
+function numbers(text: string) {
+  let state = 11;
+  for (const c of text) state = (state * 31 + c.charCodeAt(0)) % 2147483647;
+  return () => (state = (state * 16807) % 2147483647) / 2147483647;
+}
+
+// Match width, height, age and room before the door, and prefer homes nearby.
+export function match(
+  options: Model[],
+  face: Face,
+  width: number,
+  height: number,
+  floors: number,
+  random: () => number,
+  recent: Model[] = [],
+  uses: Map<Model, number> = new Map(),
+) {
+  const [x, z] = middle(face);
+  let best: Model | undefined,
+    least = Infinity;
+  for (const m of options) {
+    const wide = Math.abs(Math.log(width / m.width)),
+      tall = Math.abs(Math.log(height / m.drawing.height));
+    if (
+      m.floors !== floors ||
+      wide > 0.16 ||
+      tall > 0.22 ||
+      m.reach > face.setback - 0.1
+    )
+      continue;
+    const cost =
+      wide * 7 +
+      tall * 7 +
+      Math.min(1.5, Math.abs((face.year || 1930) - (m.year || 1930)) / 25) +
+      Math.min(0.8, Math.hypot(x - m.middle[0], z - m.middle[1]) / 1500) +
+      // Keep any one home from filling the neighbourhood.
+      (recent.includes(m) ? 1.6 : 0) +
+      Math.min(3, (uses.get(m) ?? 0) / 25) +
+      // A home on its own yard rarely lost its balconies and steps.
+      (m.reach === 0.3 && face.setback > 1.5 ? 2.5 : 0) +
+      random() * 1.3;
+    if (cost < least) [best, least] = [m, cost];
+  }
+  return best;
+}
+
+export function typicals(
+  data: District,
+  drawings: Drawings,
+  // Fronts that already show a shop.
+  taken: (face: Face) => boolean = () => false,
+): Typicals {
+  const open = models(data.buildings, drawings);
+  const options = [...open, ...open.flatMap((m) => flush(m) ?? [])];
+  const result: Typicals = new Map();
+  if (!options.length) return result;
+  const recent: Model[] = [];
+  const uses = new Map<Model, number>();
+  for (const roof of data.buildings) {
+    if (roof.pitch) continue;
+    for (const face of facades(roof)) {
+      const width = span(face);
+      if (
+        drawings.has(face) ||
+        width < 4.4 ||
+        !(face.use === "residential" || face.use === "other") ||
+        taken(face)
+      )
+        continue;
+      const random = numbers(face.address || String(roof.id));
+      const floors = storeys(roof, face);
+      const pick = (across: number) =>
+        match(options, face, across, roof.h, floors, random, recent, uses);
+      let sections: Section[] | undefined;
+      const single = pick(width);
+      if (single) sections = [{ model: single, mirror: random() < 0.5 }];
+      // A long front is a row of the same home, every second one turned around.
+      for (let n = 2; !sections && n <= 6 && width / n >= 5.2; n++) {
+        const model = pick(width / n);
+        const first = random() < 0.5;
+        if (model)
+          sections = Array.from({ length: n }, (_, i) => ({
+            model,
+            mirror: (i % 2 === 0) === first,
+          }));
+      }
+      if (!sections) continue;
+      const [{ model }] = sections;
+      uses.set(model, (uses.get(model) ?? 0) + 1);
+      recent.unshift(model);
+      recent.length = Math.min(recent.length, 6);
+      result.set(face, { sections, brick: sections[0].model.drawing.brick });
+    }
+  }
+  return result;
+}
+
+// Stretch a drawing onto another wall, from `from` to `to` along the face.
+export function fitted(
+  { drawing: d, width }: Model,
+  mirror: boolean,
+  name: string,
+  a: [number, number],
+  b: [number, number],
+  height: number,
+): Drawing {
+  const wide = Math.hypot(a[0] - b[0], a[1] - b[1]) / width,
+    tall = height / d.height,
+    side = mirror ? -1 : 1;
+  const point = ([x, y, z]: XYZ): XYZ => [x * wide * side, y * tall, z];
+  const ends = (l: number, r: number): [number, number] =>
+    mirror ? [-r * wide, -l * wide] : [l * wide, r * wide];
+  return {
+    name,
+    roof: d.roof,
+    a,
+    b,
+    height,
+    brick: d.brick,
+    iron: d.iron,
+    surface: d.surface,
+    path: d.path,
+    paths: d.paths,
+    rampRails: d.rampRails,
+    wall: d.wall.map(([l, r, y0, y1, tint, front, back, turn, surface]) => [
+      ...ends(l, r),
+      y0 * tall,
+      y1 * tall,
+      tint,
+      front ?? undefined,
+      back ?? undefined,
+      turn ? turn * side : undefined,
+      surface ?? undefined,
+    ]),
+    boxes: d.boxes.map(
+      ([x, y, z, w, h, depth, color, tilt, turn, surface]) => [
+        x * wide * side,
+        y * tall,
+        z,
+        w * wide,
+        h * tall,
+        depth,
+        color,
+        tilt,
+        turn ? turn * side : turn,
+        surface,
+      ],
+    ),
+    rods: d.rods.map(([p, q, ...look]) => [point(p), point(q), ...look]),
+    flight: d.flight.map(([p, q]) =>
+      mirror ? [point(q), point(p)] : [point(p), point(q)],
+    ),
+    yard: d.yard?.map(([kind, l, r, ...look]) => [kind, ...ends(l, r), ...look]),
+    parts: d.parts?.map(([kind, b0, b1, r0, r1, ...rest]) => {
+      if (kind === "rail" || kind === "post") {
+        const v = rest as number[];
+        return [
+          kind,
+          b0,
+          b1,
+          r0,
+          r1,
+          ...point([v[0], v[1], v[2]]),
+          ...point([v[3], v[4], v[5]]),
+          ...rest.slice(6),
+        ];
+      }
+      const [x, y, z, w, h, turn, ...look] = rest as number[];
+      return [
+        kind,
+        b0,
+        b1,
+        r0,
+        r1,
+        x * wide * side,
+        y * tall,
+        z,
+        w * wide,
+        kind === "deck" || kind === "cap" ? h : h * tall,
+        turn * side,
+        ...look,
+      ];
+    }),
+  };
+}
+
+export function typicalDrawings(face: Face, plan: Typical, height: number) {
+  const n = plan.sections.length;
+  const at = (f: number): [number, number] => [
+    face.a[0] + (face.b[0] - face.a[0]) * f,
+    face.a[1] + (face.b[1] - face.a[1]) * f,
+  ];
+  return plan.sections.map(({ model, mirror }, i) =>
+    fitted(
+      model,
+      mirror,
+      `${face.address} ${i}`,
+      at(i / n),
+      at((i + 1) / n),
+      height,
+    ),
+  );
+}
+
+// The borrowed homes of one square, ready for `facadeMeshes`.
+export function borrowed(
+  data: District,
+  plans: Typicals,
+  ground: (x: number, z: number) => number,
+  base: (x: number, z: number) => number,
+) {
+  const squares = new Map<string, [Face, Typical, number][]>();
+  let across = 0;
+  return (x: number, z: number, size: number) => {
+    if (across !== size) {
+      across = size;
+      squares.clear();
+      for (const roof of data.buildings)
+        for (const face of facades(roof)) {
+          const plan = plans.get(face);
+          if (!plan) continue;
+          const at = middle(face);
+          const key = at.map((v) => Math.floor(v / size)).join("/");
+          if (!squares.has(key)) squares.set(key, []);
+          // The front stops at the roof the city measured, wherever the street slopes.
+          const height = base(...roof.center) + roof.h - ground(...at);
+          squares.get(key)!.push([face, plan, height]);
+        }
+    }
+    return (squares.get(x + "/" + z) ?? []).flatMap((row) =>
+      typicalDrawings(...row),
+    );
+  };
+}

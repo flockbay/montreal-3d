@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { District, Face, Roof, Point } from "./geo";
+import { craft } from "./craft.ts";
 
 type XYZ = [number, number, number];
 type YardKind =
@@ -53,7 +54,7 @@ export type Drawing = {
   // Left, right, bottom, top and depth of each recess behind the front wall.
   insets?: [number, number, number, number, number][];
   // Centre, size and colour, then a tilt towards the street, a turn about the vertical
-  // and the surface of a part built like a wall.
+  // the surface of a part built like a wall and a roll in the plane of the wall.
   boxes: [
     number,
     number,
@@ -65,8 +66,15 @@ export type Drawing = {
     number?,
     number?,
     number?,
+    number?,
   ][];
-  rods: [XYZ, XYZ, number, string][];
+  // Both ends, thickness and colour, then the height of a flat bar.
+  rods: [XYZ, XYZ, number, string, number?][];
+  // What the boxes and rods stand for: a kind, its first and last box and rod,
+  // its place on the front and its look. `craft` draws them in full close by.
+  parts?: [string, number, number, number, number, ...(number | string)[]][];
+  // Drawn in full, stairs included.
+  full?: boolean;
   flight: [XYZ, XYZ][];
 };
 export type Sign = [number, number, number, number, number, string, string];
@@ -282,6 +290,7 @@ function approach(
   };
 }
 
+type Walks = Array<(x: number, z: number) => boolean>;
 type Cut = { axis: T.Vector4; span: T.Vector4 };
 
 // The yard and the underlying terrain both cover a driveway below grade.
@@ -417,7 +426,13 @@ export function flatTriangles(points: T.Vector3[]) {
   );
 }
 
-type Rod = (a: XYZ, b: XYZ, size: number, color: string) => void;
+type Rod = (
+  a: XYZ,
+  b: XYZ,
+  size: number,
+  color: string,
+  tall?: number,
+) => void;
 type Box = (
   x: number,
   y: number,
@@ -550,11 +565,15 @@ export function facadeMeshes(
   height: Height,
   masonry: T.Material | undefined,
   streets: Streets,
+  // Homes that only appear close by, for one square of `size` metres.
+  others: (x: number, z: number, size: number) => Drawing[] = () => [],
 ) {
   const group = new T.Group();
+  // Metres of homes drawn in one call.
+  const size = 80;
   const tiles = new Map<string, Drawing[]>();
   for (const d of drawings) {
-    const key = d.a.map((n) => Math.floor(n / 80)).join("/");
+    const key = d.a.map((n) => Math.floor(n / size)).join("/");
     if (!tiles.has(key)) tiles.set(key, []);
     tiles.get(key)!.push(d);
   }
@@ -562,7 +581,7 @@ export function facadeMeshes(
   const hedges: XYZ[] = [];
   const signs: [T.Matrix4, Sign][] = [];
   const solid = new T.MeshLambertMaterial();
-  const walks: Array<(x: number, z: number) => boolean> = [];
+  const walks: Walks = [];
   const paths = new T.MeshLambertMaterial({ vertexColors: true });
   const unit = new T.BoxGeometry();
   const up = new T.Vector3(0, 1, 0);
@@ -570,31 +589,12 @@ export function facadeMeshes(
     color: "#58544d",
     side: T.DoubleSide,
   });
-  for (const rows of tiles.values()) {
+  type Fit = ReturnType<typeof approach>;
+  // Everything that repeats a unit box: walls name a surface, the rest only a colour.
+  function instances(rows: [Drawing, T.Matrix4, Fit][], planted: XYZ[]) {
     const objects: [T.Matrix4, string][] = [];
     const walls: [T.Matrix4, string, number][] = [];
-    const steps: number[] = [];
-    const drives: number[] = [],
-      driveColors: number[] = [];
-    const sheets: number[] = [],
-      sheetColors: number[] = [];
-    const pathVertices: number[] = [],
-      pathColors: number[] = [];
-    for (const d of rows) {
-      const ground = height((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2);
-      const frame = frontageFrame(d, ground);
-      for (const sign of d.signs ?? []) signs.push([frame, sign]);
-      for (const drive of driveSpecs(d))
-        driveway(
-          drive,
-          frame,
-          streets,
-          height,
-          cuts,
-          walks,
-          drives,
-          driveColors,
-        );
+    for (const [d, frame, fit] of rows) {
       function box(
         x: number,
         y: number,
@@ -606,8 +606,10 @@ export function facadeMeshes(
         tilt = 0,
         turn = 0,
         surface?: number,
+        roll = 0,
       ) {
         const local = new T.Matrix4().makeScale(w, h, depth);
+        if (roll) local.premultiply(new T.Matrix4().makeRotationZ(roll));
         if (tilt) local.premultiply(new T.Matrix4().makeRotationX(-tilt));
         if (turn) local.premultiply(new T.Matrix4().makeRotationY(turn));
         local.setPosition(x, y, z);
@@ -638,73 +640,43 @@ export function facadeMeshes(
           turn,
           surface,
         );
-      let fitRail: ReturnType<typeof approach>;
-      for (const [i, b] of d.boxes.entries()) {
-        if (i !== d.path && !d.paths?.includes(i)) {
-          box(...b);
-          continue;
-        }
-        // Keep the top flush with the foot of the stair and slope towards the sidewalk.
-        fitRail = approach(
-          b,
-          frame,
-          streets,
-          height,
-          pathVertices,
-          pathColors,
-          walks,
-        );
-      }
-      function rod(a: XYZ, b: XYZ, size: number, color: string) {
+      for (const [i, b] of d.boxes.entries())
+        if (i !== d.path && !d.paths?.includes(i)) box(...b);
+      function rod(a: XYZ, b: XYZ, size: number, color: string, tall?: number) {
         const p = new T.Vector3(...a),
           q = new T.Vector3(...b);
         const axis = q.clone().sub(p),
           length = axis.length();
         if (length < 0.0001) return;
+        axis.normalize();
+        const turn = new T.Quaternion();
+        if (tall === undefined) turn.setFromUnitVectors(up, axis);
+        else {
+          // A flat bar keeps its narrow side level.
+          const level = new T.Vector3().crossVectors(axis, up).normalize();
+          const rise = new T.Vector3().crossVectors(level, axis);
+          turn.setFromRotationMatrix(
+            new T.Matrix4().makeBasis(level, axis, rise),
+          );
+        }
         const local = new T.Matrix4().compose(
           p.lerp(q, 0.5),
-          new T.Quaternion().setFromUnitVectors(up, axis.normalize()),
-          new T.Vector3(size, length, size),
+          turn,
+          new T.Vector3(size, length, tall ?? size),
         );
         objects.push([local.premultiply(frame), color]);
       }
       for (const [i, r] of d.rods.entries()) {
         if (d.rampRails && i >= d.rampRails[0] && i < d.rampRails[1]) {
-          if (fitRail) rod(fitRail(r[0]), fitRail(r[1]), r[2], r[3]);
+          if (fit) rod(fit(r[0]), fit(r[1]), r[2], r[3]);
         } else rod(...r);
       }
       for (const part of d.yard ?? [])
-        yardFront(part, d, frame, streets, height, box, rod, hedges);
-      for (const [color, points] of d.sheets ?? []) {
-        const paint = new T.Color(color);
-        const outline = points.map((p) => new T.Vector3(...p));
-        for (const triangle of flatTriangles(outline))
-          for (const p of triangle) {
-            const q = p.clone().applyMatrix4(frame);
-            sheets.push(q.x, q.y, q.z);
-            sheetColors.push(paint.r, paint.g, paint.b);
-          }
-      }
+        yardFront(part, d, frame, streets, height, box, rod, planted);
       const lift = ([x, y, z]: XYZ, h: number): XYZ => [x, y + h, z];
-      for (let i = 1; i < d.flight.length; i++) {
+      for (let i = 1; i < d.flight.length && !d.full; i++) {
         const a = d.flight[i - 1],
           b = d.flight[i];
-        const top = b[0][1] + (a[0][1] - b[0][1]) * 0.52;
-        const outline = [a[0], a[1], b[1], b[0]];
-        const vertices = [top, top - 0.048].flatMap((h) =>
-          outline.map(([x, , z]) =>
-            new T.Vector3(x, h, z).applyMatrix4(frame).toArray(),
-          ),
-        );
-        for (const [p, q, r, s] of [
-          [0, 1, 2, 3],
-          [7, 6, 5, 4],
-          [0, 4, 5, 1],
-          [1, 5, 6, 2],
-          [2, 6, 7, 3],
-          [3, 7, 4, 0],
-        ])
-          for (const j of [p, q, r, p, r, s]) steps.push(...vertices[j]);
         for (const side of [0, 1]) {
           const p = a[side],
             q = b[side];
@@ -725,7 +697,9 @@ export function facadeMeshes(
         }
       }
     }
+    const made = new T.Group();
     for (const parts of [objects, walls]) {
+      if (!parts.length) continue;
       const facing = parts === walls && masonry;
       const mesh = new T.InstancedMesh(
         facing ? surfaced(unit, walls) : unit,
@@ -736,52 +710,174 @@ export function facadeMeshes(
         mesh.setMatrixAt(i, matrix);
         mesh.setColorAt(i, new T.Color(color));
       });
-      group.add(mesh);
+      made.add(mesh);
     }
-    if (pathVertices.length) {
-      const g = new T.BufferGeometry();
-      g.setAttribute("position", new T.Float32BufferAttribute(pathVertices, 3));
-      g.setAttribute("color", new T.Float32BufferAttribute(pathColors, 3));
-      g.computeVertexNormals();
-      const mesh = new T.Mesh(g, paths);
-      mesh.name = "approaches";
-      group.add(mesh);
-    }
-    if (drives.length) {
-      const g = new T.BufferGeometry();
-      g.setAttribute("position", new T.Float32BufferAttribute(drives, 3));
-      g.setAttribute("color", new T.Float32BufferAttribute(driveColors, 3));
-      g.computeVertexNormals();
-      const mesh = new T.Mesh(
-        g,
-        new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+    return made;
+  }
+  type Block = {
+    x: number;
+    z: number;
+    fitted: [Drawing, T.Matrix4, Fit][];
+    plain?: T.Group;
+    full?: T.Group;
+  };
+  function painted(
+    vertices: number[],
+    colors: number[],
+    material: T.Material,
+    name: string,
+  ) {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+    if (colors.length)
+      g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    g.computeVertexNormals();
+    const mesh = new T.Mesh(g, material);
+    mesh.name = name;
+    return mesh;
+  }
+  const both = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  // What a home keeps at any distance: its paths, driveways, slopes and treads.
+  function settle(rows: Drawing[], walks: Walks) {
+    const fitted: Block["fitted"] = [];
+    const made: T.Mesh[] = [];
+    const steps: number[] = [];
+    const drives: number[] = [],
+      driveColors: number[] = [];
+    const sheets: number[] = [],
+      sheetColors: number[] = [];
+    const pathVertices: number[] = [],
+      pathColors: number[] = [];
+    for (const d of rows) {
+      const frame = frontageFrame(
+        d,
+        height((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2),
       );
-      mesh.name = "driveways";
-      group.add(mesh);
+      for (const sign of d.signs ?? []) signs.push([frame, sign]);
+      for (const drive of driveSpecs(d))
+        driveway(
+          drive,
+          frame,
+          streets,
+          height,
+          cuts,
+          walks,
+          drives,
+          driveColors,
+        );
+      let fit: Fit;
+      // Keep the top flush with the foot of the stair and slope towards the sidewalk.
+      for (const i of [d.path ?? [], d.paths ?? []].flat())
+        fit = approach(
+          d.boxes[i],
+          frame,
+          streets,
+          height,
+          pathVertices,
+          pathColors,
+          walks,
+        );
+      fitted.push([d, frame, fit]);
+      for (const [color, points] of d.sheets ?? []) {
+        const paint = new T.Color(color);
+        const outline = points.map((p) => new T.Vector3(...p));
+        for (const triangle of flatTriangles(outline))
+          for (const p of triangle) {
+            const q = p.clone().applyMatrix4(frame);
+            sheets.push(q.x, q.y, q.z);
+            sheetColors.push(paint.r, paint.g, paint.b);
+          }
+      }
+      for (let i = 1; i < d.flight.length; i++) {
+        const a = d.flight[i - 1],
+          b = d.flight[i];
+        const top = b[0][1] + (a[0][1] - b[0][1]) * 0.52;
+        const outline = [a[0], a[1], b[1], b[0]];
+        const vertices = [top, top - 0.048].flatMap((h) =>
+          outline.map(([x, , z]) =>
+            new T.Vector3(x, h, z).applyMatrix4(frame).toArray(),
+          ),
+        );
+        for (const [p, q, r, s] of [
+          [0, 1, 2, 3],
+          [7, 6, 5, 4],
+          [0, 4, 5, 1],
+          [1, 5, 6, 2],
+          [2, 6, 7, 3],
+          [3, 7, 4, 0],
+        ])
+          for (const j of [p, q, r, p, r, s]) steps.push(...vertices[j]);
+      }
     }
-    if (sheets.length) {
-      const g = new T.BufferGeometry();
-      g.setAttribute("position", new T.Float32BufferAttribute(sheets, 3));
-      g.setAttribute("color", new T.Float32BufferAttribute(sheetColors, 3));
-      g.computeVertexNormals();
-      const mesh = new T.Mesh(
-        g,
-        new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+    if (pathVertices.length)
+      made.push(painted(pathVertices, pathColors, paths, "approaches"));
+    if (drives.length)
+      made.push(painted(drives, driveColors, both, "driveways"));
+    if (sheets.length) made.push(painted(sheets, sheetColors, both, "slopes"));
+    if (steps.length) made.push(painted(steps, [], treadMaterial, "treads"));
+    return { fitted, made };
+  }
+  const blocks = new Map<string, Block>();
+  for (const [key, rows] of tiles) {
+    const { fitted, made } = settle(rows, walks);
+    const plain = instances(fitted, hedges);
+    plain.name = "plain";
+    group.add(plain, ...made);
+    const [x, z] = key.split("/").map(Number);
+    blocks.set(key, { x, z, plain, fitted });
+  }
+  function build(block: Block) {
+    const guests = settle(others(block.x, block.z, size), []);
+    const full = instances(
+      [...block.fitted, ...guests.fitted].map(([d, frame, fit]) => [
+        craft(d),
+        frame,
+        fit,
+      ]),
+      [],
+    );
+    full.name = "full";
+    if (guests.made.length) full.add(...guests.made);
+    for (const o of full.children) o.castShadow = o.receiveShadow = true;
+    return full;
+  }
+  function drop(block: Block) {
+    for (const o of block.full!.children as T.Mesh[]) {
+      if (o.geometry !== unit) o.geometry.dispose();
+      if (o instanceof T.InstancedMesh) o.dispose();
+    }
+    group.remove(block.full!);
+    block.full = undefined;
+  }
+  // Homes within `near` metres of a spot are drawn in full, the others as plain blocks.
+  function focus(x: number, z: number, near = 90) {
+    if (!masonry) return;
+    const tile = (v: number) => Math.floor(v / size);
+    for (let i = tile(x - near); i <= tile(x + near); i++)
+      for (let j = tile(z - near); j <= tile(z + near); j++) {
+        const key = i + "/" + j;
+        if (!blocks.has(key)) blocks.set(key, { x: i, z: j, fitted: [] });
+      }
+    for (const block of blocks.values()) {
+      const away = Math.hypot(
+        Math.max(0, block.x * size - x, x - (block.x + 1) * size),
+        Math.max(0, block.z * size - z, z - (block.z + 1) * size),
       );
-      mesh.name = "slopes";
-      group.add(mesh);
-    }
-    if (steps.length) {
-      const g = new T.BufferGeometry();
-      g.setAttribute("position", new T.Float32BufferAttribute(steps, 3));
-      g.computeVertexNormals();
-      group.add(new T.Mesh(g, treadMaterial));
+      const close = away < near;
+      if (close && !block.full) group.add((block.full = build(block)));
+      if (block.full && away > near + size) drop(block);
+      if (block.full) block.full.visible = close;
+      if (block.plain) block.plain.visible = !close;
     }
   }
   return Object.assign(group, {
     signs,
     cuts,
     hedges,
+    focus,
     canPlant: (x: number, z: number) => !walks.some((inside) => inside(x, z)),
   });
 }
