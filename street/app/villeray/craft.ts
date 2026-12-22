@@ -393,7 +393,7 @@ export function headParts(
     for (const s of [-1, 1])
       put(s * (w * 0.36 + 0.08), 0.19, 0.04, w * 0.26 + 0.15, 0.022, 0.11, tone(color, 1.04), stone);
   } else if (style === "brick_arch")
-    soldiers(w + 0.14, Math.min(0.12, w * 0.09), 0.21, tone(color, 1));
+    soldiers(w + 0.14, Math.min(0.12, w * 0.09), 0.21, near(color, brick));
   else {
     // Dressed stones all around, with a joint between each pair.
     block(0, 0.075, w + 0.3, 0.15);
@@ -407,6 +407,83 @@ export function headParts(
           h / n - 0.012,
         );
   }
+}
+
+// Bricks set on end read as part of the wall, so their colour leans towards it.
+const near = (color: string, brick: string) => {
+  const wall = channels(brick);
+  return (
+    "#" +
+    channels(color)
+      .map((v, i) =>
+        Math.round(v * 0.45 + wall[i] * 0.55)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
+  );
+};
+
+// The wall around a curved top, with its frame and the ring of bricks that carries it.
+export function archParts(
+  put: Place,
+  w: number,
+  rise: number,
+  shape: string,
+  color: string,
+  surface: number,
+  trim: string,
+  crown: string,
+  random: () => number,
+) {
+  const top = (u: number) => {
+    const f = Math.min(1, Math.abs((2 * u) / w));
+    const high =
+      shape === "pointed"
+        ? Math.sqrt(Math.max(0, 4 - (1 + f) ** 2)) / Math.sqrt(3)
+        : shape === "round"
+          ? Math.sqrt(1 - f * f)
+          : 1 - f * f;
+    return rise * (high - 0.5);
+  };
+  const n = Math.max(24, Math.round(w / 0.03));
+  for (let i = 0; i < n; i++) {
+    const u = w * ((i + 0.5) / n - 0.5),
+      drop = rise / 2 - top(u);
+    if (drop > 0.004)
+      put(u, rise / 2 - drop / 2, -0.145, w / n + 0.001, drop, 0.29, color, surface);
+  }
+  // Walk along the curve in equal steps, so every brick and frame piece has the same width.
+  const path: [number, number][] = [];
+  for (let i = 0; i <= 96; i++) {
+    const u = -(w / 2) * Math.cos((Math.PI * i) / 96);
+    path.push([u, top(u)]);
+  }
+  const ring = (step: number, draw: (u: number, v: number, slope: number, wide: number) => void) => {
+    const lengths = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
+    const whole = lengths.reduce((a, b) => a + b, 0),
+      count = Math.max(5, Math.round(whole / step)),
+      wide = whole / count;
+    let at = 0,
+      past = 0;
+    for (let i = 0; i < count; i++) {
+      const goal = wide * (i + 0.5);
+      while (at < lengths.length - 1 && past + lengths[at] < goal) past += lengths[at++];
+      const [a, b] = [path[at], path[at + 1]],
+        f = (goal - past) / lengths[at];
+      draw(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[1] - a[1], b[0] - a[0]), wide);
+    }
+  };
+  ring(0.09, (u, v, slope, wide) =>
+    put(u + Math.sin(slope) * 0.025, v - Math.cos(slope) * 0.025, -0.07, wide + 0.012, 0.055, 0.12, trim, undefined, slope),
+  );
+  if (crown)
+    ring(0.075, (u, v, slope, wide) =>
+      put(
+        u - Math.sin(slope) * 0.1, v + Math.cos(slope) * 0.1, 0.012, wide - 0.012, 0.2, 0.03,
+        tone(near(crown, color), 0.84 + 0.3 * random()), undefined, slope,
+      ),
+    );
 }
 
 function corniceParts(put: Place, w: number, color: string) {
@@ -680,6 +757,8 @@ export function craft(d: Drawing): Drawing {
       );
     } else if (kind === "head")
       headParts(put, w, h, look[0], look[1], d.brick, random);
+    else if (kind === "arch")
+      archParts(put, w, h, look[0], look[1], Number(look[2]), look[3], look[4], random);
     else if (kind === "cap")
       capParts(
         put,

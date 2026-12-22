@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import cv2 as cv
@@ -14,6 +14,8 @@ MODEL = "claude-sonnet-5-6"
 # A panorama of 8000 pixels holds about this many for each metre of a wall across the street.
 SHARP = 150
 LONGEST = 2400
+# Two copies of one crop differ by about this much, out of 255, after JPEG compression.
+SAME = 6
 VIEWS = ("front", "left", "right")
 WINDOW = ("one", "sash", "transom_one", "transom_two", "two", "three", "transom_three", "cross", "grid")
 DOOR = ("none", "small", "half", "long", "full")
@@ -72,26 +74,44 @@ def crops(root, out, paths, only=None):
     near = {i for _, shots in wanted.values() for i in shots.values()}
     if not near:
         return
-    used = {i: paths[i] for i in near}
-    placed = house_views.located(house_views.oriented(used), used, near)
-    usual = house_views.scale
-    for key, (home, shots) in wanted.items():
-        walls = groups[key]
-        plan = house_views.layout(walls)
-        if home.get("plane") is not None:
-            walls = [house_views.set_back(walls[0], home["plane"]), *walls[1:]]
-        before = usual(plan)
-        sharp = min(SHARP, LONGEST / max(plan["width"] + 2 * house_views.MARGIN, plan["height"] + 3))
-        house_views.scale = lambda _, sharp=sharp: sharp
-        try:
-            (out / key).mkdir(parents=True, exist_ok=True)
-            for name, photo in shots.items():
-                image = cv.imread(str(paths[photo].with_suffix(".jpg")))
-                view = house_views.brighten(house_views.crop(walls, plan, placed[photo], image))
-                cv.imwrite(str(out / key / f"{name}.jpg"), view, [cv.IMWRITE_JPEG_QUALITY, 92])
-            (out / key / "scale.json").write_text(json.dumps(sharp / before))
-        finally:
-            house_views.scale = usual
+    # Neighbouring photos correct a camera's tilt and place, so every record takes part.
+    placed = house_views.located(house_views.oriented(paths), paths, near)
+    with ProcessPoolExecutor(5) as pool:
+        jobs = [
+            pool.submit(
+                enlarge, groups[key], home, {n: (paths[i], placed[i]) for n, i in shots.items()}, root / key, out / key
+            )
+            for key, (home, shots) in wanted.items()
+        ]
+        for job in jobs:
+            job.result()
+
+
+def enlarge(walls, home, shots, known, out):
+    cv.setNumThreads(1)
+    plan = house_views.layout(walls)
+    if home.get("plane") is not None:
+        walls = [house_views.set_back(walls[0], home["plane"]), *walls[1:]]
+    usual = house_views.scale(plan)
+    sharp = min(SHARP, LONGEST / max(plan["width"] + 2 * house_views.MARGIN, plan["height"] + 3))
+    out.mkdir(parents=True, exist_ok=True)
+    for name, (photo, meta) in shots.items():
+        image, seen = cv.imread(str(photo.with_suffix(".jpg"))), cv.imread(str(known / f"{name}.jpg"))
+        small, large = (house_views.brighten(house_views.crop(walls, plan, meta, image, s)) for s in (usual, sharp))
+        cv.imwrite(str(out / f"{name}.jpg"), aligned(small, large, seen), [cv.IMWRITE_JPEG_QUALITY, 92])
+    (out / "scale.json").write_text(json.dumps(sharp / usual))
+
+
+def aligned(small, large, seen):
+    """Move a sharp crop onto the crop the first reading saw, or enlarge that crop when they do not match."""
+    h, w = large.shape[:2]
+    if cv.norm(small, seen, cv.NORM_L1) / small.size < SAME:
+        return large
+    move = house_views.register(house_views.features(seen), house_views.features(small))
+    if move is None:
+        return cv.resize(seen, (w, h), interpolation=cv.INTER_CUBIC)
+    move[:, 2] *= w / small.shape[1]
+    return cv.warpAffine(large, move, (w, h))
 
 
 def listed(reading, factor):

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from neighbourhood import house_inset, house_parts, house_reader, house_site, house_surface, house_trim
 from neighbourhood.house_reader import VIEWS, ask, choice, examples, photos, text, thing
-from neighbourhood.wall_textures import SURFACES
+from neighbourhood.house_surface import WALLS
 
 MODEL = "claude-sonnet-5-6"
 
@@ -23,11 +23,11 @@ def with_choices(schema, path, *values):
     return copy
 
 
-TRIM = with_choices(house_trim.SCHEMA, ("zones", "material"), *SURFACES)
+TRIM = with_choices(house_trim.SCHEMA, ("zones", "material"), *WALLS)
 TRIM = with_choices(TRIM, ("glazing", "kind"), *house_trim.GLAZING)
 SCHEMA = thing(
     **house_reader.SCHEMA["properties"],
-    surfaces=thing(wall=choice(*SURFACES), lower_wall=choice(*SURFACES, "none"), foundation=choice(*SURFACES, "none")),
+    surfaces=thing(wall=choice(*WALLS), lower_wall=choice(*WALLS, "none"), foundation=choice(*WALLS, "none")),
     trim=TRIM,
     insets=house_inset.SCHEMA["properties"]["insets"],
     site=house_site.SCHEMA,

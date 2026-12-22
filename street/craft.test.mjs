@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { MeshLambertMaterial } from "three";
-import { craft, hangings } from "./app/villeray/craft.ts";
+import { archParts, craft, hangings } from "./app/villeray/craft.ts";
 import { bindDrawings, facadeMeshes } from "./app/villeray/facades.ts";
 import { fitted, flush, typicals } from "./app/villeray/typical.ts";
 import { glazed, surfaces } from "./app/villeray/surfaces.ts";
@@ -111,4 +111,18 @@ test("a home on the sidewalk has no stairs, balconies or doors in the air", () =
     assert.ok(craft(m.drawing).boxes.every((b) => b[2] + b[5] / 2 < 0.6));
   }
   assert.ok(count > 50);
+});
+
+test("the bricks of an arch follow its curve and meet the wall", () => {
+  const pieces = [];
+  const put = (u, v, out, w, h, depth, color, surface, roll = 0) => pieces.push({ u, v, w, h, color, surface, roll });
+  archParts(put, 1.2, 0.3, "round", "#884433", 1, "#ffffff", "#775544", () => 0.5);
+  const wall = pieces.filter((p) => p.surface === 1),
+    crown = pieces.filter((p) => p.h === 0.2);
+  assert.ok(wall.every((p) => Math.abs(p.v + p.h / 2 - 0.15) < 1e-9));
+  assert.ok(crown.length > 10);
+  const left = crown[0],
+    right = crown.at(-1);
+  assert.ok(left.roll > 0.6 && Math.abs(left.roll + right.roll) < 1e-6);
+  assert.ok(crown.every((p) => p.v > -0.2 && p.v < 0.3));
 });

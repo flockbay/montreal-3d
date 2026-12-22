@@ -47,9 +47,11 @@ def curve(shape, u):
     return math.sqrt(max(0, 1 - u * u)) if shape == "round" else 1 - u * u
 
 
-def arches(plan, box, lining, face):
+def arches(plan, box, lining, face, named, drawn):
     """Round, pointed or gently curved tops: wall fills the corners of the cut-out."""
+    looks = {o[1:]: v for o, v in plan.get("looks", {}).items()}
     for a in plan.get("arches", []):
+        first = drawn()
         l, t, r, _ = a["box"]
         rise, w = a["rise"], r - l
         if a["shape"] not in ARCHES or not 0 < rise < a["box"][3] - t:
@@ -64,6 +66,11 @@ def arches(plan, box, lining, face):
                 lining(x, t + drop / 2, lift - 14.5, w / count + 0.1, drop, 29, a.get("color") or plan["brick"], surface(plan))
             if a.get("trim"):
                 box(x, t + drop - 5, lift + 2, w / count + 0.4, 12, 7, a["trim"])
+        look = looks.get(tuple(a["box"]), {"frame": plan["trim"], "head": "none"})
+        named(
+            "arch", first, (l + r) / 2, t + rise / 2, lift, w, rise, a["shape"], a.get("color") or plan["brick"],
+            surface(plan), a.get("trim") or look["frame"], look["head_color"] if look["head"] == "brick_arch" else "",
+        )
 
 
 def panes(box, rect, columns, rows, frame, glass=GLASS, bar=5):
@@ -244,8 +251,8 @@ def boards(plan, box, face):
     return result
 
 
-def add(plan, box, lining, face, clear):
-    arches(plan, box, lining, face)
+def add(plan, box, lining, face, clear, named, drawn):
+    arches(plan, box, lining, face, named, drawn)
     piers(plan, box, clear)
     quoins(plan, box)
     columns(plan, box)

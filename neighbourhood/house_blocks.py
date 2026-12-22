@@ -288,12 +288,14 @@ def heads(plan, box, named, drawn):
     spec, looks = plan.get("heads"), plan.get("looks", {})
     if not spec and not looks:
         return
+    curved = {tuple(a["box"]) for a in plan.get("arches", [])}
     for kind, l, t, r, b in plan["openings"]:
         own = looks.get((kind, l, t, r, b))
         if not own and not spec:
             continue
         style, color = (own["head"], own["head_color"]) if own else (spec["style"], spec["color"])
-        if style == "none" and own:
+        # The bricks over a curved top follow its curve, so they belong to the arch.
+        if own and (style == "none" or style == "brick_arch" and (l, t, r, b) in curved):
             continue
         if style not in HEADS:
             raise ValueError(style)
@@ -571,7 +573,7 @@ def add(plan, box, rod, rail, lining, cells, named, drawn):
     surrounds(plan, box)
     house_craft.add(plan, lambda kind, *spec: named(kind, drawn(), *spec), face)
     covers(plan, box, rod)
-    house_parts.add(plan, box, lining, face, lambda l, r, t, b: clear(plan, l, r, t, b, cells))
+    house_parts.add(plan, box, lining, face, lambda l, r, t, b: clear(plan, l, r, t, b, cells), named, drawn)
     cap = plan.get("roofline", {}).get("cap", plan.get("cap", "#b7b4a7"))
     for (x0, y0, x1, _), front, over in outline(plan):
         box((x0 + x1) / 2, y0 - 2.5, (front - 29) / 2, x1 - x0 + over, 6, 29 + front + 8, cap)

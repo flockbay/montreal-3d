@@ -55,6 +55,17 @@ class Parts(unittest.TestCase):
                 seen |= own
             self.assertLessEqual(max(seen), len(d["boxes"]) - 1)
 
+    def test_bricks_over_a_curved_top_belong_to_the_arch(self):
+        opening = ["pair", 260, 260, 380, 420]
+        look = {"frame": "#ddeeff", "leaf": "#334455", "head": "brick_arch", "head_color": "#775544", "rest": []}
+        d = drawn(plan(
+            arches=[dict(box=opening[1:], shape="curved", rise=30)], looks={tuple(opening): look}, lintel=False,
+        ))
+        self.assertNotIn("head", self.kinds(d))
+        arch = next(p for p in d["parts"] if p[0] == "arch")
+        self.assertEqual(arch[11:], ["curved", "#884433", 0, "#ddeeff", "#775544"])
+        self.assertAlmostEqual(arch[6], 5.85)
+
     def test_part_indices_follow_boxes_cleared_from_a_driveway(self):
         p = plan(garageFloors=[[250, 400, 150]], garage="#111111")
         d = drawn(p)

@@ -111,9 +111,9 @@ def scale(plan):
     return min(70, 1500 / max(plan["width"] + 2 * MARGIN, plan["height"] + 3))
 
 
-def crop(walls, plan, meta, image):
+def crop(walls, plan, meta, image, s=None):
     """Straighten the photo on the main wall's plane, so balconies and stairs stay whole."""
-    s = scale(plan)
+    s = s or scale(plan)
     w = round((plan["width"] + 2 * MARGIN) * s)
     h = round((plan["height"] + BELOW + ABOVE) * s)
     origin, basis = frame(walls[0])

@@ -23,13 +23,15 @@ CHOICES = {
     "siding": "horizontal boards of wood, vinyl or metal",
     "panel": "large flat panels with straight joints",
 }
-if tuple(CHOICES) != SURFACES:
-    raise ValueError("Every surface needs a description")
+# The remaining tiles, such as deck boards, are not walls.
+WALLS = tuple(CHOICES)
+if WALLS != SURFACES[: len(WALLS)]:
+    raise ValueError("Walls keep the first tiles")
 LISTED = "\n".join(f"- `{k}`: {v}" for k, v in CHOICES.items())
 SCHEMA = thing(
-    main_wall=choice(*SURFACES),
-    lower_wall=choice(*SURFACES, "none"),
-    foundation=choice(*SURFACES, "none"),
+    main_wall=choice(*WALLS),
+    lower_wall=choice(*WALLS, "none"),
+    foundation=choice(*WALLS, "none"),
     sure={"type": "boolean"},
 )
 SYSTEM = f"""You choose the surface of the walls of ONE Montréal building from a straightened photo and a closer crop of the same photo. The building is centred between the yellow ticks. Ignore the neighbours, windows, balconies and trees.
