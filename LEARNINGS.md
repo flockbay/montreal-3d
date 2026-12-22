@@ -4,6 +4,46 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="second-reading"></a>
+## 2026-12-22 | Do the Drolet fixes change homes that were already published?
+
+**Question.** 155 homes were drawn before the position, short-wall and balcony-roof fixes from [Drolet](#drolet-rebuild). Were they right?
+
+**Inputs.** The same 155 fronts, read again from city photos with one Sonnet 5.6 request each. 142 reserved cameras stayed out. Reader and checks as in [the 290-home trial](#trial-290).
+
+**Result.** 117 pass the checks and replace the first drawing. 95 of them have the same count of upper windows, upper doors, balconies and stairs as before, and 22 differ. In the photos, most of the 22 are clear corrections. One is worse: 7837-7841 Saint-Hubert gains a balcony.
+
+**Main finding.** Some published homes were drawings of the house next door. The first reading used photos recorded 2 to 12 m from their true place, and the checks could not notice because the neighbour is a plausible house. 8150 Lajeunesse, 7929-7931 De Gaspé and 7992-7996 De Gaspé are examples.
+
+**Rule added.** When the second reading is held back, the first drawing stays only if its main photo stands within 1.5 m of the same place in both (`house_release.misplaced`). 13 homes stay and 25 return to the generic front. At least one of the 25, 370-372 Crémazie, looked right: its main photo was simply not used again. The published total goes from 456 homes to 431.
+
+**Blind check, and its weakness.** I counted 22 homes in reserved photos before opening the second batch. On the 18 that were redrawn, old and new readings each match 56 of 65 counts. The sample missed the wrong-house failure, and similar neighbours give equal counts. Matching counts do not prove that the right house was drawn.
+
+**Limits.** The 22 differences were judged by me, knowing which reading was new. Depth was not scored.
+
+**Next test.** Score identity as well as counts: compare each drawing with its own reserved photo and with the two neighbours, and ask which fits best.
+
+<a id="wall-colour"></a>
+## 2026-12-22 | Can wall colours be corrected for the light?
+
+**Question.** City photos were taken under different skies. Can one shared rule bring wall colours closer to the truth?
+
+**Inputs.** 38 Drolet homes. The reference is the original phone footage, sampled on clean patches of wall chosen by eye. A method had to help on both sides of the street. Learned corrections were fitted on one side and scored on the other.
+
+| Method | Odd side, median error | Even side, median error |
+| --- | ---: | ---: |
+| Colour as read | 12.6 | 10.8 |
+| Shared shift, learned on the other side | 12.1 | 12.3 |
+| Sonnet 5.6 picks from a printed colour chart | 8.2 | 15.6 |
+
+Using the sidewalk or road as a grey card was much worse, up to about 30. Measuring wall pixels directly gave 17.6 over both sides.
+
+**Outcome.** Nothing passes, so nothing was released. Red brick is already close. Orange, tan and golden brick lose warmth. The errors differ from home to home with no common cast.
+
+**Limits.** One street, one phone, and a reference that carries the phone's own colour processing.
+
+**Next test.** Combine several drives per home. Two dates under different light may agree on the brick where one photo cannot.
+
 <a id="drolet-rebuild"></a>
 ## 2026-12-22 | Can city photos replace the filmed block?
 
@@ -28,7 +68,7 @@ The 40 homes that passed `doubts` contain 220 of the film's 248 openings within 
 
 **The film is not always right.** The even side was only filmed from across the street, and its models are partly guesses. At 7334 and 7359 the photos show balconies and windows the film model lacks. Two film lots are placeholders. The odd side is the fairer check.
 
-**Colour is not corrected.** The reader copies the wall colour as it appears in the photo. At 7349-7351, a city photo against a dark sky gives brown brick (#7C6659) where the film model has yellow brick. Colour was not scored on the other homes.
+**Colour is not corrected.** The reader copies the wall colour as it appears in the photo. The film model is no reference for it: the phone footage of 7349-7351 shows brown-orange brick where that model has yellow. See [the colour trials](#wall-colour).
 
 **Checks changed after scoring.** Openings seen partly through leaves were as accurate as clear ones, so they no longer hold a home back. Openings the model inferred were wrong about half the time, so they still do. Homes with under two openings per storey are now held too. Drolet is therefore development data, and these rules need a fresh street.
 

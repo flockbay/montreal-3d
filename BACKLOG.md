@@ -8,7 +8,8 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 
 - [x] [Survey about 150 corners, shops, recent condos, apartment blocks, schools and churches for missing blocks](LEARNINGS.md#corner-survey).
 - [x] Build the common ones, with dormers, arcades and vestibules.
-- [ ] Correct wall colours for the light in each city photo, and score them against the [Drolet film](LEARNINGS.md#drolet-rebuild).
+- [ ] Warm up orange, tan and golden brick. [Four shared corrections failed](LEARNINGS.md#wall-colour) against the phone footage. Try several drives per home next.
+- [ ] Check that each drawing shows its own house: score it against its reserved photo and both neighbours.
 - [ ] Draw stairs inside a passage. The survey found one in 135 buildings.
 - [x] [Draw the second façade of corner buildings](LEARNINGS.md#corner-sides) where city photos show it. Cut and rounded corners are still drawn square.
 - [ ] Load homes by area. All drawn homes download at the start, about 6 KB each. Do this before going much past 600 homes.
@@ -16,7 +17,7 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] Add ten shared wall textures and have the reader choose one per home.
 - [x] [Read each home with one Sonnet call](LEARNINGS.md#one-request), hold back doubtful homes automatically and [try 290 new homes](LEARNINGS.md#trial-290).
 - [x] [Rebuild Drolet from city photos and retire the film](LEARNINGS.md#drolet-rebuild).
-- [ ] Read the 155 homes drawn before 22 December again, with camera positions, short walls and balcony roofs corrected.
+- [x] Read the 155 homes drawn before 22 December again. [117 redrawn, 13 kept, 25 withdrawn](LEARNINGS.md#second-reading).
 
 ## Municipal reconstruction across streets
 

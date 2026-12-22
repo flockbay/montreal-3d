@@ -86,6 +86,25 @@ class HouseReleaseTest(unittest.TestCase):
         once = hr.attribution("Map\n", ["rue A"], {"12"})
         self.assertEqual(hr.attribution(once, ["rue A"], {"12"}), once)
 
+    def test_a_second_reading_replaces_the_first_drawing_of_a_home(self):
+        first = [{"name": "1 a", "v": 1}, {"name": "2 a", "v": 1}, {"name": "2 a", "v": 1, "side": 1}]
+        again = [{"name": "2 a", "v": 2}]
+        self.assertEqual(
+            hr.replacing(first, again),
+            [{"name": "1 a", "v": 1}, {"name": "2 a", "v": 1, "side": 1}, {"name": "2 a", "v": 2}],
+        )
+        # A reading that was held back draws nothing, so the first drawing stays.
+        self.assertEqual(hr.replacing(first, []), first)
+        # Unless its photos showed another home.
+        self.assertEqual(hr.replacing(first, [], {"2 a"}), first[:1])
+
+    def test_a_drawing_is_misplaced_when_its_main_photo_moved_or_went_unused(self):
+        view = lambda **at: {"views": {n: {"id": i, "x": x} for n, (i, x) in at.items()}}
+        first = view(front=("p", 1.0), left=("q", -6.0))
+        self.assertFalse(hr.misplaced(first, view(left=("p", 1.4))))
+        self.assertTrue(hr.misplaced(first, view(front=("p", 13.0))))
+        self.assertTrue(hr.misplaced(first, view(front=("q", -6.0))))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -28,6 +28,8 @@ WING = 90
 # The viewer draws a front this far before the mapped wall, so a shallower bump stays hidden.
 PROUD = 0.2
 BUMP = 2.4
+# Metres along the street within which two placements of one photo agree.
+SAME_PLACE = 1.5
 CREDIT = "House reader · reconstructed façades"
 
 
@@ -246,20 +248,54 @@ def attribution(text, streets, ids):
     )
 
 
+def misplaced(first, again):
+    """Whether the main photo of a first reading stands elsewhere, or nowhere, in a later one."""
+    front = first["views"]["front"]
+    later = [v["x"] for v in again["views"].values() if v["id"] == front["id"]]
+    return not later or abs(later[0] - front["x"]) > SAME_PLACE
+
+
+def replacing(drawings, later, withdrawn=()):
+    """Drawings with every front that a later reading drew again taken from that reading.
+
+    A home the later reading could not draw keeps its drawing, unless it is `withdrawn`.
+    """
+    again = {d["name"] for d in later if not d.get("side")}
+    return [
+        d for d in drawings
+        if d["name"] not in withdrawn and (d.get("side") or d["name"] not in again)
+    ] + later
+
+
 def release(streets):
     district = json.loads(gzip.decompress((PUBLIC / "district/district.bin").read_bytes()))
     roofs = {r["id"]: r for r in district["buildings"]}
     streetside = District(district)
     target, credits = PUBLIC / "district/facades.bin", PUBLIC / "district-sources.txt"
     added, ids, names = [], set(), []
-    fronts = set()
+    fronts, houses = set(), {}
     for root, run in streets:
         readings = merged(run)
+        placed = {}
+        for key in readings:
+            house = json.loads((root / key / "house.json").read_bytes())
+            placed[house["name"]] = house
         # Homes read in one request had no second look, so the checks give it.
         drawn = drawings(root, readings, roofs, streetside if (run / "whole").exists() else None)
-        fronts |= {d["name"] for d in drawn if not d.get("side")}
+        again = {d["name"] for d in drawn if not d.get("side")}
+        # Side walls are read on their own and say nothing about the front.
+        facing = {r["name"] for r in json.loads((root / "input.json").read_bytes()) if "side" not in r}
+        withdrawn = {
+            n for n in (fronts & facing & placed.keys()) - again if misplaced(houses[n], placed[n])
+        }
+        if withdrawn:
+            print("withdrawn, first read from misplaced photos:", ", ".join(sorted(withdrawn)))
+        houses.update({n: placed[n] for n in again})
+        fronts = fronts - withdrawn | again
         # A side wall only follows a front that is drawn, so list the sides last.
-        added += [d for d in drawn if not d.get("side") or d["name"] in fronts]
+        added = replacing(
+            added, [d for d in drawn if not d.get("side") or d["name"] in fronts], withdrawn
+        )
         ids |= sources(root, readings)
     groups = defaultdict(list)
     for d in added:
