@@ -175,12 +175,18 @@ const porch = (d: Drawing) =>
   );
 
 // Homes whose drawing stands alone: no porch, lane wall, recess, shop sign or sunken garage.
-export function models(roofs: Roof[], drawings: Drawings) {
+// `whole` gives the complete drawing of homes known only in outline.
+export function models(
+  roofs: Roof[],
+  drawings: Drawings,
+  whole?: Map<Drawing, Drawing>,
+) {
   const result: Model[] = [];
   const seen = new Set<Drawing>();
   for (const roof of roofs)
     for (const face of roof.faces) {
-      const d = drawings.get(face);
+      const bound = drawings.get(face);
+      const d = (bound && whole?.get(bound)) ?? bound;
       if (!d || seen.has(d)) continue;
       seen.add(d);
       const width = span(d);
@@ -283,8 +289,9 @@ export function typicals(
   drawings: Drawings,
   // Fronts that already show a shop.
   taken: (face: Face) => boolean = () => false,
+  whole?: Map<Drawing, Drawing>,
 ): Typicals {
-  const open = models(data.buildings, drawings);
+  const open = models(data.buildings, drawings, whole);
   const options = [...open, ...open.flatMap((m) => flush(m) ?? [])];
   const result: Typicals = new Map();
   if (!options.length) return result;
@@ -380,7 +387,7 @@ export function typicals(
       const wide = known.find(([f]) => f.address === address);
       const near = wide?.[1] ?? row;
       if (!near) continue;
-      const like = wide ? near : painted(near, faces[0].seen);
+      const seen = wide ? undefined : faces[0].seen;
       // People enter where the front stands back, unless a wider part already has the doors.
       const entry = wide
         ? undefined
@@ -390,9 +397,10 @@ export function typicals(
       for (const face of faces)
         result.set(face, {
           sections: [{ mirror: false }],
-          brick: like.brick,
+          brick: seen?.brick ?? near.brick,
           narrow: {
-            like,
+            like: near,
+            seen,
             role: face === entry ? "doors" : "windows",
             room: face.setback,
           },
@@ -541,7 +549,13 @@ export function typicalDrawings(face: Face, plan: Typical, height: number) {
     ] as const;
     return model
       ? fitted(model, mirror, ...place)
-      : narrow(plan.narrow!, ...place);
+      : narrow(
+          {
+            ...plan.narrow!,
+            like: painted(plan.narrow!.like, plan.narrow!.seen),
+          },
+          ...place,
+        );
   });
 }
 

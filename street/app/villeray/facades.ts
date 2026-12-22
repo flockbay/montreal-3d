@@ -568,6 +568,8 @@ export function facadeMeshes(
   streets: Streets,
   // Homes that only appear close by, for one square of `size` metres.
   others: (x: number, z: number, size: number) => Drawing[] = () => [],
+  // Whether the details of every home around a spot have arrived.
+  ready: (x: number, z: number, near: number) => boolean = () => true,
 ) {
   const group = new T.Group();
   // Metres of homes drawn in one call.
@@ -719,6 +721,7 @@ export function facadeMeshes(
     x: number;
     z: number;
     fitted: [Drawing, T.Matrix4, Fit][];
+    outline?: T.Group;
     plain?: T.Group;
     full?: T.Group;
     plants?: T.Group;
@@ -843,11 +846,11 @@ export function facadeMeshes(
   const blocks = new Map<string, Block>();
   for (const [key, rows] of tiles) {
     const { fitted, made } = settle(rows, walks);
-    const plain = instances(fitted, hedges);
-    plain.name = "plain";
-    group.add(plain, ...made);
+    const outline = instances(fitted, hedges);
+    outline.name = "outline";
+    group.add(outline, ...made);
     const [x, z] = key.split("/").map(Number);
-    blocks.set(key, { x, z, plain, fitted });
+    blocks.set(key, { x, z, outline, fitted });
   }
   // Leaves of the shrubs along the fronts, once the gardens have grown them.
   let foliage: { shape: T.BufferGeometry; leaves: T.Material } | undefined,
@@ -918,17 +921,22 @@ export function facadeMeshes(
     for (const o of full.children) o.castShadow = o.receiveShadow = true;
     return full;
   }
-  function drop(block: Block) {
-    for (const o of block.full!.children as T.Mesh[]) {
+  function release(made: T.Group) {
+    for (const o of made.children as T.Mesh[]) {
       if (o.geometry !== unit) o.geometry.dispose();
       if (o instanceof T.InstancedMesh) o.dispose();
     }
+    group.remove(made);
+  }
+  function drop(block: Block) {
+    release(block.full!);
     for (const o of block.plants!.children as T.InstancedMesh[]) o.dispose();
-    group.remove(block.full!, block.plants!);
+    group.remove(block.plants!);
     block.full = block.plants = undefined;
   }
-  // Homes within `near` metres of a spot are drawn in full, the others as plain blocks.
-  function focus(x: number, z: number, near = 90) {
+  // Homes within `near` metres of a spot are drawn in full, those within `middle`
+  // metres as plain blocks and the others in outline.
+  function focus(x: number, z: number, near = 90, middle = 240) {
     if (!masonry) return;
     const tile = (v: number) => Math.floor(v / size);
     for (let i = tile(x - near); i <= tile(x + near); i++)
@@ -941,12 +949,29 @@ export function facadeMeshes(
         Math.max(0, block.x * size - x, x - (block.x + 1) * size),
         Math.max(0, block.z * size - z, z - (block.z + 1) * size),
       );
-      const close = away < near;
+      const loaded =
+        away < middle &&
+        ready((block.x + 0.5) * size, (block.z + 0.5) * size, size / 2 + 30);
+      const close = loaded && away < near;
       if (close && !block.full) group.add((block.full = build(block)));
       if (block.full && away > near + size) drop(block);
       if (block.full) block.full.visible = close;
       if (block.plants) block.plants.visible = close && !winter;
-      if (block.plain) block.plain.visible = !close;
+      if (block.outline) {
+        if (loaded && !close && !block.plain) {
+          block.plain = instances(block.fitted, []);
+          block.plain.name = "plain";
+          for (const o of block.plain.children)
+            o.castShadow = o.receiveShadow = true;
+          group.add(block.plain);
+        }
+        if (block.plain && away > middle + size) {
+          release(block.plain);
+          block.plain = undefined;
+        }
+        if (block.plain) block.plain.visible = loaded && !close;
+        block.outline.visible = !loaded;
+      }
     }
   }
   return Object.assign(group, {

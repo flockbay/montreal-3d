@@ -1,11 +1,18 @@
 import type { Drawing } from "./facades";
+import type { Face } from "./geo";
 
 type Parts = NonNullable<Drawing["parts"]>;
 // Many homes stand on a lot no wider than a room. One part of the front carries
 // the windows, and a second one, usually set back, carries the doors.
 // The long side of a corner home has narrower windows.
 export type Role = "windows" | "doors" | "side";
-export type Narrow = { like: Drawing; role: Role; room: number };
+export type Narrow = {
+  like: Drawing;
+  // The brick the photos show, where it differs from that home.
+  seen?: Face["seen"];
+  role: Role;
+  room: number;
+};
 
 const storey = 3.4;
 const look = (d: Drawing, kind: string) => d.parts?.find((p) => p[0] === kind);

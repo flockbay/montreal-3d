@@ -46,6 +46,12 @@ import {
   facadeMeshes,
   type Drawing,
 } from "./facades";
+import {
+  complete,
+  surroundings,
+  type Details,
+  type Outlines,
+} from "./homes";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
 import { terrain, buildings, gardens, details } from "./model";
 import { wallSurfaces } from "./surfaces";
@@ -69,6 +75,10 @@ export async function start(
   const phone = Math.min(screen.width, screen.height) < 600;
   // A phone shows no more than a quarter of the full photograph's pixels.
   const aerial = phone ? "ground-phone" : "ground";
+  const drawn = (name: string) =>
+    records.length
+      ? undefined
+      : fetch(`/district/${name}.bin`, { signal }).catch(() => undefined);
   const [
     file,
     texture,
@@ -77,7 +87,8 @@ export async function start(
     forestFile,
     bark,
     yardFile,
-    drawingFile,
+    outlineFile,
+    patternFile,
     facing,
   ] = await Promise.all([
     fetch("/district/district.bin", { signal }),
@@ -87,9 +98,8 @@ export async function start(
     fetch("/greenery/forest.bin", { signal }),
     new T.TextureLoader().loadAsync("/greenery/bark.webp"),
     fetch("/greenery/yards.bin", { signal }),
-    records.length
-      ? undefined
-      : fetch("/district/facades.bin", { signal }).catch(() => undefined),
+    drawn("homes"),
+    drawn("patterns"),
     wallSurfaces().catch(() => undefined),
   ]);
   if (!file.ok) throw Error("Missing map");
@@ -109,15 +119,28 @@ export async function start(
   const edges = new Set(shops.map((r) => r.shop.edge));
   for (const r of shops)
     if (r.shop.style === "raised") edges.add(frontKey(r.shop.faceB, r.shop.b));
-  let faces: Drawing[] = [];
-  if (drawingFile?.ok) {
+  let outlines: Outlines = { version: "", squares: [], homes: [] };
+  // The homes that others borrow their drawing from, complete from the start.
+  let patterns = new Map<Drawing, Drawing>();
+  if (outlineFile?.ok && patternFile?.ok) {
     try {
-      faces = await unpacked(drawingFile);
+      const [homes, details]: [Outlines, Details] = await Promise.all([
+        unpacked(outlineFile),
+        unpacked(patternFile),
+      ]);
+      outlines = homes;
+      patterns = new Map(
+        details.map(([i, more]) => [
+          homes.homes[i],
+          complete(homes.homes[i], more),
+        ]),
+      );
     } catch {
       console.warn("Façade detail unavailable");
     }
   }
   signal.throwIfAborted();
+  const faces = outlines.homes;
   const drawings = bindDrawings(data.buildings, faces);
   const fitted = [...new Set(drawings.values())];
   const byName = tourFrames(faces.filter((d) => !d.side && fitted.includes(d)));
@@ -160,6 +183,7 @@ export async function start(
           data,
           drawings,
           (f) => elevations.has(f) || edges.has(frontKey(f.a, f.b)),
+          patterns,
         )
       : new Map(),
     blocks = buildings(
@@ -173,12 +197,25 @@ export async function start(
     );
   const step = (x: number, z: number) =>
     pavementHeight(data.heights, x, z) + sidewalkRise;
+  // Fine ironwork is thinner than a phone's pixel well before a desktop's.
+  const [near, middle] = phone ? [60, 160] : [90, 240];
+  const nearby = surroundings(
+    outlines,
+    () => {
+      if (!Number.isFinite(center[0])) return;
+      architecture.focus(...center, near, middle);
+      render.shadowMap.needsUpdate = true;
+      refresh();
+    },
+    signal,
+  );
   const architecture = facadeMeshes(
     fitted,
     step,
     facing,
     data,
     borrowed(data, guests, step, (x, z) => height(data.heights, x, z)),
+    nearby.ready,
   );
   const words = signLettering(architecture.signs);
   if (words) architecture.add(words);
@@ -521,8 +558,8 @@ export async function start(
       close.receiveShadow = true;
       poles = signs(streets.poles, y, t.x, t.z);
       world.add(close, poles);
-      // Fine ironwork is thinner than a phone's pixel well before a desktop's.
-      architecture.focus(t.x, t.z, phone ? 60 : 90);
+      nearby.approach(t.x, t.z, middle + 110);
+      architecture.focus(t.x, t.z, near, middle);
       center = [t.x, t.z];
       paths.update(t.x, t.z, close.approaches);
       sun.target.position.copy(t);

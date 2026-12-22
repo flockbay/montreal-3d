@@ -60,15 +60,16 @@ test("only the homes near the viewer are drawn in full", () => {
   const group = facadeMeshes(named, () => 0, facing, asset("district"));
   const visible = (name) =>
     group.children.filter((m) => m.name === name && m.visible && m.children.length).length;
-  const all = visible("plain");
+  const all = visible("outline");
   const [x, z] = named[100].a;
   group.focus(x, z);
   const full = visible("full");
   assert.ok(full > 0 && full <= 16);
-  assert.ok(visible("plain") < all);
+  assert.ok(visible("outline") < all);
   group.focus(9000, 9000);
   assert.equal(visible("full"), 0);
-  assert.equal(visible("plain"), all);
+  assert.equal(visible("plain"), 0);
+  assert.equal(visible("outline"), all);
 });
 
 test("homes nobody has read borrow a similar one that fits before the sidewalk", () => {
