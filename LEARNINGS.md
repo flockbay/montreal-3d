@@ -4,6 +4,51 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="drolet-rebuild"></a>
+## 2026-12-22 | Can city photos replace the filmed block?
+
+**Question.** How close does the automatic reader come to the filmed models of Drolet, on a street with only two or three city photos per home?
+
+**Inputs.** All 54 mapped homes of Drolet between Faillon and De Castelnau. 45 city panoramas, no film, no reviewed drawing. One Sonnet 5.6 request per home ([`house_whole`](neighbourhood/house_whole.py)), then automatic checks ([`house_check`](neighbourhood/house_check.py)). The film models were photographed straight on and counted by a separate Sonnet request that never saw the city reading. There was no reserved camera, since the film is the check.
+
+**Three shared faults found and fixed.**
+
+1. *Position.* The 2024 drive recorded its positions 7 to 9 m late, one house off. [`camera_track`](neighbourhood/camera_track.py) slides each stretch of a drive until the city's roof heights meet the sky in the photos. It uses no film. The 2023 drive measured within 1 m and was left alone.
+2. *Missing wall.* Mapped fronts skipped wall pieces under 2.25 m, so a home was often half its width. [`lot_fronts`](neighbourhood/lot_fronts.py) recovers them from the lot lines: 4,567 pieces at 3,159 homes in Villeray.
+3. *Balcony roofs.* City outlines follow roofs, so a covered balcony reads as a wall one or two metres before the brick. `house_views.backdrop` puts the front on the brick beside the bump. This touched 38 of 54 homes.
+
+| Published homes, against the film | Before fix 3 | After |
+| --- | ---: | ---: |
+| Passed the checks (rules as they stood) | 34 | 39 |
+| Median error, opening centre across | 0.22 m | 0.14 m |
+| Median error, opening centre up | 0.20 m | 0.13 m |
+| Median error, roof | 0.49 m | 0.31 m |
+
+The 40 homes that passed `doubts` contain 220 of the film's 248 openings within 0.9 m, 89%. Door count matches on 23 of 40, windows 21, balconies 35.
+
+**The film is not always right.** The even side was only filmed from across the street, and its models are partly guesses. At 7334 and 7359 the photos show balconies and windows the film model lacks. Two film lots are placeholders. The odd side is the fairer check.
+
+**Checks changed after scoring.** Openings seen partly through leaves were as accurate as clear ones, so they no longer hold a home back. Openings the model inferred were wrong about half the time, so they still do. Homes with under two openings per storey are now held too. Drolet is therefore development data, and these rules need a fresh street.
+
+**Outcome.** 37 homes published with wall textures, 17 held back and shown as generic homes. The film models, their loader and the guided walk left the viewer.
+
+**Limits.** Streets released before this used the shorter walls and the balcony-roof plane. Their counts were scored, their depths were not.
+
+**Next test.** Read the earlier streets again with fixes 1 to 3, and score a street nobody has looked at.
+
+<a id="one-request"></a>
+## 2026-12-21 | Can one request replace the whole review?
+
+**Question.** Does a single Sonnet 5.6 request per home, covering measurements, trim, recesses, site and surfaces, match the six-call pipeline?
+
+**Inputs.** Papineau (14 homes) and De Lorimier 7400-7499 (23), scored against the same counts as before. Code at `04fb162`.
+
+**Result.** Papineau doors 10/11, windows 11/11, balconies 13/13, stairs 14/14. De Lorimier doors 14/15, windows 12/13, balconies 21/21, stairs 23/23. Both pipelines get 24 of 26 door counts. A request takes about 26,000 tokens in and 2,000 to 6,000 out, against about 90,000 before.
+
+**Hold-back.** With no second look, [`house_check`](neighbourhood/house_check.py) refuses a home whose reading is mostly inferred, has no way in, does not fit the mapped width or leaves openings that cannot be placed.
+
+**Limits.** These streets had almost no errors, so they could not show whether the checks catch the right homes. Drolet, above, was the first real test.
+
 <a id="corner-survey"></a>
 ## 2026-12-21 | Which blocks do corners, shops, condos and public buildings need?
 

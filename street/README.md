@@ -1,8 +1,8 @@
 # Montréal 3D
 
-[Open the public map](https://montreal3d.vercel.app/) or [take the guided walk](https://montreal3d.vercel.app/walk.html). The map opens in Villeray. Scroll or pinch to zoom. Links with `view=street` open at street level and links with `facades` open the tour. Zoom out to leave either. **Search** and **Filmed block** opens the filmed street. The previous host redirects to this domain. Shared links with `m` or `side` open the walk. Run `node city-walk.cjs https://montreal3d.vercel.app` after deployment to test the map, walk and catalogue.
+[Open the public map](https://montreal3d.vercel.app/). The map opens in Villeray. Scroll or pinch to zoom. Links with `view=street` open at street level and links with `facades` open the tour. Zoom out to leave either. The previous host redirects to this domain. Run `node city-walk.cjs https://montreal3d.vercel.app` after deployment to test the map and catalogue.
 
-## Guided walk
+## Entrances and yards
 
 A static Next.js export streams both rows from the same origin. A shared URL preserves the position in metres and which side the viewer faces. The site requests no indexing. Anyone can download the public geometry and its material textures.
 
@@ -38,7 +38,7 @@ The search accepts business names, for example [Huis Clos](https://montreal3d.ve
 
 The district uses the municipal sidewalk and estimates the wall from the roof edge. The modeller clips the ground between them against streets, sidewalks and neighbouring buildings. It uses the colours in Québec’s 2018 aerial photography to suggest vegetation and paving. On the filmed block, seven frontage segments also have a consistent signal from at least two municipal panorama masks. Shadows, cars and trees obscure many yards. The exact material and joint pattern are estimates. Where the evidence is ambiguous the address selects a stable variation. The 12,234 patches in `greenery/yards.bin` include split polygons and fronts without civic numbers.
 
-The viewer clips each procedural entrance path to the yard and splits triangles along the terrain grid. During packing, `frontage.mjs` seats the surveyed foundations, paving, plants and fences against that grid. The vertical correction fades out above the entrance so upper floors stay level. The public map and standalone guided walk have separate geometry.
+The viewer clips each procedural entrance path to the yard and splits triangles along the terrain grid.
 
 From the repository root on the mini, the compiler needs the aerial raster, district, frontages and saved camera poses and masks. Keep these inputs private.
 
@@ -93,33 +93,13 @@ mkdir -p "$results"
 METAL=1 node district-benchmark.cjs http://127.0.0.1:3169 "$results" 48 >"$results/metrics.jsonl"
 ```
 
-Each 390 × 844 viewport starts in a fresh browser context. The script saves the initial view and measures alternating zoom steps after six warmup frames. The first draw can be a shadow pass. Memory covers the V8 heap and backing stores after forced garbage collection. GPU memory, Safari behaviour and performance on physical phones require separate measurement. MAX_RETAINED_MIB sets an optional cap across all four cases. On the mini, the 390 px run with both surveyed rows loaded measured 103 MiB at a test home and 105 MiB in the overview.
+Each 390 × 844 viewport starts in a fresh browser context. The script saves the initial view and measures alternating zoom steps after six warmup frames. The first draw can be a shadow pass. Memory covers the V8 heap and backing stores after forced garbage collection. GPU memory, Safari behaviour and performance on physical phones require separate measurement. MAX_RETAINED_MIB sets an optional cap across all four cases.
 
 ## Street detail in the district
 
-[7413 rue Drolet](https://montreal3d.vercel.app/?q=7413+drolet&view=street) opens at walking height. [7460 Drolet](https://montreal3d.vercel.app/?q=7460+drolet&view=street&source=city) opens facing the even side. The viewer shows the filmed model. `source=city` in the link loads the even side drawn from city photos instead.
+[7413 Drolet](https://montreal3d.vercel.app/?q=7413+drolet&view=street) opens at walking height. Every detailed home comes from city photos through the [house reader](../neighbourhood/vision_reading.md) and lives in `public/district/facades.bin`. `neighbourhood/house_release.py` adds a street to it.
 
-### Adding a reconstructed street
-
-The mini runs `node frontage.mjs` before each Next build. It scans one directory per segment in `../runs/frontage-surveys`. Set FRONTAGE_SURVEYS to use another complete registry. A checkout without that registry needs the packed files listed in app/villeray/captures.json. The static export needs the separate public catalogue copied at staging time.
-
-The input is a completed reconstruction. Camera calibration, fitting and Blender export still happen upstream. A raw Frontage recording stays private. Segment 1120075 uses local links to these inputs.
-
-| File | Contents |
-| --- | --- |
-| plan.json | Frontage plan from ios/App/Drolet.json. Integer segment, EPSG 2950 origin, unit street axis and spans with start, end, front, side and address. |
-| frontage.json | Entrances export with datum in metres and section samples. Columns 0 and 5 give station and ground elevation. |
-| forward.glb | Entrances export for side +1. Local X follows the survey and negative Z points towards houses. Named House, Joinery, Roof, Balcony, Stair and garden pieces carry the detail. |
-| reverse.glb | Opposite-side Blender export for side -1 with one mesh node per civic range. Negative X follows the survey. Packing rotates the row and applies the grade. |
-| reverse-city.glb | Optional municipal reconstruction in the same coordinates. The comparison label comes from address parity. |
-
-At least one side must have an export. A matching -city.glb adds an alternative on that side. Review the adaptation credits in public/district-sources.txt before publishing any further source imagery or models. The lookup projects a probe four metres behind each planned front. Unmatched spans, gaps, overlapping claims and shared roofs extending beyond the survey by more than two metres stop the build. Review irregular lots before expanding coverage. Drolet is the only real survey tested so far.
-
-The viewer loads a registry of up to two rows before the first draw and keeps them active across zoom levels. Each row replaces its municipal shells and generated entrance details once decoded. The roof confidence view and failed loads retain municipal coverage. Address queries, picking and collision still use district records.
-
-Larger registries stream up to two nearby rows. Loading starts within 102 m of the modelled row and 34 m laterally from the street axis. Exit thresholds are 130 m and 48 m. Leaving releases the geometry. Test the transition on a second real block before scaling up.
-
-Drag to pan, pinch or scroll to zoom around a point, and twist or right-drag to rotate. Slide two fingers up to tilt toward the horizon or down to return to an overhead view. The compass resets north. Run `node map-walk.cjs http://127.0.0.1:3169` and `node frontage-walk.cjs http://127.0.0.1:3169` with the Playwright environment above to exercise a served export.
+Drag to pan, pinch or scroll to zoom around a point, and twist or right-drag to rotate. Slide two fingers up to tilt toward the horizon or down to return to an overhead view. The compass resets north. Run `node map-walk.cjs http://127.0.0.1:3169` with the Playwright environment above to exercise a served export.
 
 ### Drolet entrance fit
 

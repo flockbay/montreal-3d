@@ -189,16 +189,11 @@ function swatch(value?: string | null) {
   return value && /^#[0-9a-f]{6}$/i.test(value) ? value : null;
 }
 
-export function observations(
-  buildings: Roof[],
-  captured: Set<number>,
-  rows: Observation[],
-) {
+export function observations(buildings: Roof[], rows: Observation[]) {
   const index = new Map(rows.map((r) => [r.address, r]));
   const result: Elevations = new Map();
   if (!index.size) return result;
   for (const roof of buildings) {
-    if (captured.has(roof.id)) continue;
     for (const face of roof.faces) {
       const row = index.get(face.address);
       if (!row || !(row.confidence > 0) || mainFace(roof, row.address) !== face)

@@ -72,15 +72,6 @@ async function run() {
       roof.channels[2].mean > 155,
       "Snow cover on a flat roof at the map entry point",
     );
-    const surveyed = await require("sharp")(
-      await page.screenshot({
-        clip: { x: 679, y: 658, width: 22, height: 13 },
-      }),
-    ).stats();
-    assert.ok(
-      surveyed.channels[2].mean > 155,
-      "Snow cover on the detailed survey block",
-    );
     await page.goto(base + "/?facades=1&season=unknown", {
       waitUntil: "networkidle",
     });

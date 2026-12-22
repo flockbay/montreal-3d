@@ -14,6 +14,8 @@ export type Drawing = {
   path?: number;
   paths?: number[];
   survey?: [Point, Point];
+  // A short stretch of wall that the mapped faces leave out.
+  piece?: boolean;
   hedges?: [number, number, number][];
   rampRails?: [number, number];
   upper?: Point[][];
@@ -73,16 +75,18 @@ export const driveSpecs = (d: Drawing) =>
 const near = (a: Point, b: Point) =>
   Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.02;
 
-export function bindDrawings(
-  roofs: Roof[],
-  drawings: Drawing[],
-  captured: Set<number>,
-) {
+function addPiece(roof: Roof | undefined, name: string, a: Point, b: Point) {
+  const home = roof?.faces.find((f) => f.address === name);
+  if (home && !roof!.faces.some((f) => near(f.a, a) && near(f.b, b)))
+    roof!.faces.push({ ...home, a, b });
+}
+
+export function bindDrawings(roofs: Roof[], drawings: Drawing[]) {
   const byId = new Map(roofs.map((b) => [b.id, b]));
   const result: Drawings = new Map();
   for (const d of drawings) {
-    if (captured.has(d.roof)) continue;
     const [a, b] = d.survey ?? [d.a, d.b];
+    if (d.piece) addPiece(byId.get(d.roof), d.name, a, b);
     const faces =
       byId
         .get(d.roof)
@@ -462,7 +466,12 @@ function yardFront(
     const posts = Math.max(1, Math.round(run / 2));
     const white = kind === "picket_fence";
     for (let i = 0; i <= posts; i++)
-      rod(at(i / posts, -0.1), at(i / posts, tall + 0.05), white ? 0.09 : 0.045, color);
+      rod(
+        at(i / posts, -0.1),
+        at(i / posts, tall + 0.05),
+        white ? 0.09 : 0.045,
+        color,
+      );
     for (const h of kind === "chain_link" ? [tall] : [0.12, tall - 0.08])
       rod(at(0, h), at(1, h), white ? 0.05 : 0.03, color);
     if (kind === "chain_link") {
@@ -485,7 +494,10 @@ function yardFront(
 }
 
 // The same box, with the surface of every wall it is drawn for.
-function surfaced(unit: T.BufferGeometry, walls: [T.Matrix4, string, number][]) {
+function surfaced(
+  unit: T.BufferGeometry,
+  walls: [T.Matrix4, string, number][],
+) {
   const geometry = new T.BufferGeometry().setIndex(unit.index);
   for (const name of ["position", "normal", "uv"])
     geometry.setAttribute(name, unit.attributes[name]);

@@ -63,7 +63,8 @@ def sink(d, plan):
 def sections(rows, roof):
     """Give every front its own height where several share one mapped roof."""
     plain = [{k: v for k, v in d.items() if k != "survey"} for d in rows]
-    outline = remaining = footprint([], roof)
+    # A balcony roof in the city's outline is no room, so the shell ends at the brick behind it.
+    outline = remaining = footprint([d for d in rows if d.get("covered")], roof)
     owned = {}
     for i, wall in enumerate(plain):
         found = upper_floor(end_returns(wall, roof, plain), roof, outline, LOT)
@@ -169,11 +170,12 @@ def drawings(root, readings, roofs, district=None):
         row, shape = rows[key], shapes[key]
         if (row.get("parent") or key) in skipped:
             continue
-        bump = 0 if plan.get("hidden") or shape["width"] < 1 else ahead(shape, roofs[row["roof"]])
+        home = json.loads((root / (row.get("parent") or key) / "house.json").read_bytes())
+        covered = "plane" in home
+        bump = 0 if covered or plan.get("hidden") or shape["width"] < 1 else ahead(shape, roofs[row["roof"]])
         if bump:
             shape = moved(shape, bump)
             plan["body"] = max(bump, plan.get("body", 0) + bump)
-            home = json.loads((root / (row.get("parent") or key) / "house.json").read_bytes())
             limit = ((home.get("curb") or 9) - bump) * 100 - 40
             for stair in {"flight", "landingFlight"} & plan.keys():
                 count, span, route = plan[stair]
@@ -184,6 +186,8 @@ def drawings(root, readings, roofs, district=None):
             d |= {"wall": [], "boxes": [], "rods": []}
         if row.get("piece"):
             d["piece"] = True
+        if covered and not plan.get("hidden"):
+            d["covered"] = True
         if shape["a"] != row["a"] or shape["b"] != row["b"]:
             d["survey"] = [row["a"], row["b"]]
         level = [

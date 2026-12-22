@@ -56,18 +56,13 @@ export function lettering(signs: [T.Matrix4, Sign][]) {
       [r, t, x + width, y],
       [l, t, x, y],
     ]) {
-      positions.push(
-        ...new T.Vector3(u, v, out).applyMatrix4(frame).toArray(),
-      );
+      positions.push(...new T.Vector3(u, v, out).applyMatrix4(frame).toArray());
       uvs.push(s / sheet, 1 - q / height);
     }
     index.push(first, first + 1, first + 2, first, first + 2, first + 3);
   });
   const geometry = new T.BufferGeometry().setIndex(index);
-  geometry.setAttribute(
-    "position",
-    new T.Float32BufferAttribute(positions, 3),
-  );
+  geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
   geometry.computeVertexNormals();
   const map = new T.CanvasTexture(canvas);

@@ -3,14 +3,6 @@ import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { skyDome } from "./daylight";
 import { gestures } from "./navigation";
-import { surveys, surveyRow, capturedRoofs, type SurveyStatus } from "./survey";
-import {
-  alongStreet,
-  point,
-  local,
-  viewStation,
-  type Capture,
-} from "./frontage";
 import {
   signTarget,
   attachFronts,
@@ -69,7 +61,6 @@ export async function start(
   select: (p: Place | null) => void,
   position: (angle: number, flat: boolean, street: boolean) => void,
   signal: AbortSignal,
-  report: (s: SurveyStatus) => void,
   records: Observation[] = [],
   municipalOn = true,
 ) {
@@ -142,7 +133,7 @@ export async function start(
     }
   }
   signal.throwIfAborted();
-  const drawings = bindDrawings(data.buildings, faces, capturedRoofs);
+  const drawings = bindDrawings(data.buildings, faces);
   const fitted = [...new Set(drawings.values())];
   const byName = tourFrames(faces.filter((d) => fitted.includes(d)));
   const activeShops = visibleStores(shops, fitted);
@@ -181,16 +172,9 @@ export async function start(
     ),
   );
   const surface = terrain(data, texture),
-    elevations = observations(data.buildings, capturedRoofs, records),
+    elevations = observations(data.buildings, records),
     paths = pavement(data, surface.material, streets, yards, refresh),
-    blocks = buildings(
-      data,
-      texture,
-      capturedRoofs,
-      elevations,
-      drawings,
-      paths.snow,
-    );
+    blocks = buildings(data, texture, elevations, drawings, paths.snow);
   const architecture = facadeMeshes(
     fitted,
     (x, z) => pavementHeight(data.heights, x, z) + sidewalkRise,
@@ -468,19 +452,6 @@ export async function start(
     dirty = true;
     if (!frame) frame = requestAnimationFrame(draw);
   }
-  const survey = surveys(
-    world,
-    blocks,
-    trees,
-    paths.snow,
-    paths.surfaceApproach,
-    signal,
-    () => {
-      render.shadowMap.needsUpdate = true;
-      refresh();
-    },
-    report,
-  );
   const navigation = gestures(
     canvas,
     camera,
@@ -530,7 +501,6 @@ export async function start(
     }
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
-    if (survey.update(t.x, t.z, r)) center = [Infinity, Infinity];
     if (r < 165 && Math.hypot(t.x - center[0], t.z - center[1]) > 32) {
       discard();
       close = details(
@@ -538,7 +508,6 @@ export async function start(
         t.x,
         t.z,
         retail ? edges : new Set(),
-        survey.hidden,
         municipalOn ? elevations : undefined,
         municipalOn ? drawings : undefined,
       );
@@ -705,16 +674,6 @@ export async function start(
       inspectFront(place)
     )
       return;
-    if (place?.roof && !place.shop) {
-      const capture = surveyRow(place.roof.id);
-      if (capture) {
-        const p = place.face
-          ? atStreet(place.face.a, place.face.b, 0)
-          : [place.x, place.z];
-        focusSurvey(capture, local(capture, p[0], p[1])[0]);
-        return;
-      }
-    }
     let x = px,
       z = pz;
     const b =
@@ -765,22 +724,6 @@ export async function start(
     walking = true;
     orbit.enabled = false;
     camera.position.set(x, y(x, z) + 1.67, z);
-    select(null);
-    refresh();
-  }
-  function focusSurvey(row: Capture, station: number) {
-    const center = Math.max(row.start + 3, Math.min(row.end - 3, station));
-    const eye = viewStation(row, center, data.trees, streets.poles);
-    const [x, z] = point(row, eye, row.side * 1.8);
-    const [aimX, aimZ] = point(row, center, -row.side * 12);
-    navigation.cancel();
-    walking = true;
-    orbit.enabled = false;
-    keys.clear();
-    forward = 0;
-    yaw = Math.atan2(x - aimX, z - aimZ);
-    pitch = 0.225;
-    camera.position.set(x, y(x, z) + 1.76, z);
     select(null);
     refresh();
   }
@@ -1035,11 +978,7 @@ export async function start(
     go(result);
     if (params.get("view") === "street") {
       walk(result);
-      const row = result.roof && surveyRow(result.roof.id);
-      if (row && params.get("look") === "along") {
-        yaw = alongStreet(row);
-        pitch = -0.235;
-      } else if (walking && result.face && params.get("look") === "entrance") {
+      if (walking && result.face && params.get("look") === "entrance") {
         const {
           eye: [x, z],
           target: [u, v],
@@ -1068,8 +1007,6 @@ export async function start(
     });
     render.dispose();
   });
-  await survey.prime();
-  signal.throwIfAborted();
   const season = seasonFrom(params.get("season"));
   if (season !== "summer") setSeason(season);
   ready = true;
@@ -1098,8 +1035,6 @@ export async function start(
       center = [Infinity, Infinity];
       refresh();
     },
-    source: survey.source,
-    captured: (id: number) => capturedRoofs.has(id),
     stats: data.stats,
     samples: shops.filter((s) => s.shop.style !== "inferred"),
     shopCount: shops.length,

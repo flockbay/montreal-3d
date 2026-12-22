@@ -1,4 +1,4 @@
-import { surfaceApproach, yardMaterials } from "./forecourts";
+import { yardMaterials } from "./forecourts";
 import { forecourtGeometry, type Approach, type Yard } from "./slabs";
 import { meadow } from "./forest";
 import { pavingScans, surfaceShader } from "../paving";
@@ -58,7 +58,7 @@ export function pavement(
     new T.BufferGeometry(),
     new T.MeshLambertMaterial({ side: T.DoubleSide }),
   );
-  yard.apply(courts.material, false);
+  yard.apply(courts.material);
   const coverage = `
     vec2 uvLocal=(groundPoint-origin)*vec2(1.,-1.)/160.+.5;
     vec4 path=texture2D(upClose,uvLocal);
@@ -165,7 +165,6 @@ export function pavement(
   return {
     sidewalk,
     courts,
-    surfaceApproach: (mesh: T.Mesh) => surfaceApproach(mesh, yards, yard),
     grass,
     snow,
     grassTint,

@@ -28,8 +28,8 @@ const sample = {
     { kind: "door", x: 0.33, y: 0.65, w: 0.17, h: 0.29 },
   ],
 };
-test("municipal image applies once to the projected wall fragment and skips surveyed roofs", () => {
-  const matches = observations(data.buildings, new Set(), [sample]);
+test("municipal image applies once to the projected wall fragment", () => {
+  const matches = observations(data.buildings, [sample]);
   assert.equal(matches.size, 1);
   assert.ok(matches.has(face));
   assert.equal(
@@ -41,17 +41,12 @@ test("municipal image applies once to the projected wall fragment and skips surv
     ),
   );
   assert.equal(
-    observations(data.buildings, new Set([roof.id]), [sample]).size,
-    0,
-  );
-  assert.equal(
-    observations(data.buildings, new Set(), [{ ...sample, address: "unknown" }])
-      .size,
+    observations(data.buildings, [{ ...sample, address: "unknown" }]).size,
     0,
   );
 });
 test("left in a photo maps towards B, lower pixels map towards the ground and adjacent doors stay separate", () => {
-  const m = observations([roof], new Set(), [sample]).get(face);
+  const m = observations([roof], [sample]).get(face);
   assert.equal(m.color, sample.color);
   const windows = m.openings.filter((p) => p.kind === "window");
   assert.equal(windows.length, 2);
@@ -70,10 +65,8 @@ test("reject invalid evidence and use a procedural fallback for colour-only wall
       { ...sample.openings[1], w: NaN },
     ],
   };
-  assert.equal(observations([roof], new Set(), [invalid]).size, 0);
-  const color = observations([roof], new Set(), [
-    { ...sample, openings: [] },
-  ]).get(face);
+  assert.equal(observations([roof], [invalid]).size, 0);
+  const color = observations([roof], [{ ...sample, openings: [] }]).get(face);
   assert.equal(color.color, sample.color);
   assert.equal(color.openings.length, 0);
 });
@@ -142,9 +135,10 @@ test("trim, handles, landings and rails register to detected centres and stay wi
   );
 });
 test("a missing storey borrows the next row without moving observed doors", () => {
-  const partial = observations([roof], new Set(), [
-    { ...sample, openings: sample.openings.slice(2) },
-  ]).get(face);
+  const partial = observations(
+    [roof],
+    [{ ...sample, openings: sample.openings.slice(2) }],
+  ).get(face);
   const inferred = partial.openings.filter((p) => p.inferred);
   const observed = partial.openings.filter((p) => !p.inferred);
   assert.equal(inferred.length, 2);
@@ -155,15 +149,13 @@ test("a missing storey borrows the next row without moving observed doors", () =
     assert.ok(p.y - p.h / 2 > roof.h / 2);
     assert.ok(p.y + p.h / 2 < roof.h);
   }
-  const full = observations([roof], new Set(), [sample]).get(face);
+  const full = observations([roof], [sample]).get(face);
   assert.equal(full.openings.filter((p) => p.inferred).length, 0);
 });
 test("apply extracted casing colour only to the measured trim", async () => {
   const { furnish } = await import("./app/villeray/elevation.ts");
   const trimColor = "#f0c551";
-  const row = observations([roof], new Set(), [{ ...sample, trimColor }]).get(
-    face,
-  );
+  const row = observations([roof], [{ ...sample, trimColor }]).get(face);
   assert.equal(row.trimColor, trimColor);
   const boxes = [];
   furnish(
@@ -247,9 +239,10 @@ test("elevated ground entrance seats thin treads on inclined strings with an ope
 
 test("door and railing swatches never recolor a neighbour", async () => {
   const { furnish } = await import("./app/villeray/elevation.ts");
-  const m = observations([roof], new Set(), [
-    { ...sample, doorColor: "#734321", ironColor: "#667788" },
-  ]).get(face);
+  const m = observations(
+    [roof],
+    [{ ...sample, doorColor: "#734321", ironColor: "#667788" }],
+  ).get(face);
   assert.equal(m.doorColor, "#734321");
   assert.equal(m.ironColor, "#667788");
   const boxes = [];
@@ -265,16 +258,16 @@ test("door and railing swatches never recolor a neighbour", async () => {
     m.ironColor,
   );
   assert.ok(boxes.some((b) => b[6] === m.ironColor));
-  const plain = observations([roof], new Set(), [
-    { ...sample, doorColor: "file://local" },
-  ]).get(face);
+  const plain = observations(
+    [roof],
+    [{ ...sample, doorColor: "file://local" }],
+  ).get(face);
   assert.equal(plain.doorColor, null);
   assert.equal(plain.ironColor, null);
 });
 test("balconies require an observed opening at their level and clearance from the roof cap", () => {
   const panels = (...openings) =>
-    observations([roof], new Set(), [{ ...sample, openings }]).get(face)
-      .openings;
+    observations([roof], [{ ...sample, openings }]).get(face).openings;
   const ledge = { kind: "balcony", x: 0.02, w: 0.38, y: 0.3, h: 0.1 };
   const sameBay = sample.openings[0],
     otherBay = sample.openings[1],
@@ -316,18 +309,21 @@ test("a retail ground floor receives no domestic landing, posts, stairs or low p
 test("an upper doorway can interrupt a single balcony detection, separate doorways stay separate", () => {
   const rail = { kind: "balcony", x: 0.08, w: 0.3, y: 0.39, h: 0.11 };
   const panels = (access) =>
-    observations([roof], new Set(), [
-      {
-        ...sample,
-        openings: [
-          rail,
-          { ...rail, x: 0.62 },
-          ...access,
-          { kind: "window", x: 0.15, w: 0.16, y: 0.24, h: 0.2 },
-          { kind: "window", x: 0.7, w: 0.16, y: 0.24, h: 0.2 },
-        ],
-      },
-    ])
+    observations(
+      [roof],
+      [
+        {
+          ...sample,
+          openings: [
+            rail,
+            { ...rail, x: 0.62 },
+            ...access,
+            { kind: "window", x: 0.15, w: 0.16, y: 0.24, h: 0.2 },
+            { kind: "window", x: 0.7, w: 0.16, y: 0.24, h: 0.2 },
+          ],
+        },
+      ],
+    )
       .get(face)
       .openings.filter((p) => p.kind === "balcony");
   const upper = { kind: "door", x: 0.39, w: 0.22, y: 0.22, h: 0.28 };

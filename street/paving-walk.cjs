@@ -21,11 +21,9 @@ async function run() {
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
     });
-    await page.goto(
-      base + "/villeray.html?q=7413+drolet&view=street&look=along",
-      { waitUntil: "networkidle" },
-    );
-    await page.locator('[data-capture="ready"]').waitFor();
+    await page.goto(base + "/villeray.html?q=7413+drolet&view=street", {
+      waitUntil: "networkidle",
+    });
     const ground = await page.screenshot({
       clip: { x: 540, y: 590, width: 310, height: 150 },
     });
@@ -50,17 +48,8 @@ async function run() {
       )
         marked++;
     assert.ok(marked > 2500, "Crosswalk paint missing");
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(base + "/walk.html", { waitUntil: "networkidle" });
-    await page.mouse.move(184, 486);
-    await page.mouse.down();
-    await page.mouse.move(72, 353);
-    await page.mouse.up();
-    await page.screenshot();
     assert.deepEqual(errors, []);
-    console.log(
-      "Surface maps, asphalt contrast, crosswalk paint and mobile Drolet passed",
-    );
+    console.log("Surface maps, asphalt contrast and crosswalk paint passed");
   } finally {
     await browser.close();
   }

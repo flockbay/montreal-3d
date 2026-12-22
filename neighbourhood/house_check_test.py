@@ -30,6 +30,10 @@ class CheckTest(unittest.TestCase):
         hidden = [{**o, "seen": "inferred"} for o in ROW]
         self.assertEqual(check(whole(openings=hidden)), ["mostly hidden"])
 
+    def test_openings_seen_through_leaves_still_count(self):
+        partly = [{**o, "seen": "partly"} for o in ROW]
+        self.assertEqual(check(whole(openings=partly)), [])
+
     def test_a_home_needs_a_way_in_unless_it_stands_on_a_corner(self):
         r = whole(openings=ROW[1:])
         self.assertIn("no entrance", check(r))
@@ -38,6 +42,11 @@ class CheckTest(unittest.TestCase):
     def test_an_upper_front_door_needs_a_stair(self):
         up = opening("u", "solid_door", "entrance", 3, 4, 3.4, 5.4, floor=2)
         self.assertIn("upper door without a stair", check(whole(openings=[*ROW, up])))
+
+    def test_a_storey_with_a_lone_window_was_not_fully_seen(self):
+        up = opening("u", "window", "window", 3, 4, 3.4, 5.4, floor=2)
+        self.assertIn("too few openings", check(whole(openings=[*ROW[:2], up])))
+        self.assertEqual(check(whole(openings=[*ROW, up])), [])
 
     def test_storeys_two_away_from_the_records(self):
         self.assertIn("storeys differ from the city's records", check(whole(openings=ROW), floors=3))

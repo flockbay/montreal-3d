@@ -11,12 +11,8 @@ async function run() {
       viewport: { width: 1024, height: 800 },
       hasTouch: true,
     });
-    const errors = [],
-      surveys = [];
+    const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    page.on("response", (r) => {
-      if (r.url().includes("/blocks/survey-")) surveys.push(r.url());
-    });
     await page.goto(base + "/villeray.html#overview");
     const canvas = page.locator('canvas[aria-label="Villeray 3D map"]');
     await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
@@ -43,7 +39,6 @@ async function run() {
     const to = await position();
     assert.ok(to[0] > from[0]);
     assert.equal(to[2], from[2]);
-    assert.equal(surveys.length, 2);
     const range = () => canvas.evaluate((el) => Number(el.dataset.range));
     const wide = await range();
     await page.mouse.move(605, 460);
@@ -88,9 +83,8 @@ async function run() {
     await pause();
     assert.ok((await range()) < before * 0.7);
     await page.getByRole("button", { name: "Search addresses" }).click();
-    await page
-      .getByRole("button", { name: "Filmed block", exact: true })
-      .click();
+    await page.getByRole("textbox").fill("7413 rue Drolet");
+    await page.keyboard.press("Enter");
     await pause();
     for (const name of ["Zoom in", "Zoom out", "Whole neighbourhood"])
       assert.equal(await page.getByRole("button", { name }).count(), 0, name);
@@ -161,7 +155,6 @@ async function run() {
       "twist still rotates after tilting",
     );
     assert.ok(await overhead.isVisible());
-    assert.equal(surveys.length, 2);
     const forward = page.getByRole("button", { name: "Forward" });
     const street = async () => {
       await page.goto(base + "/villeray.html?q=7413+drolet&view=street");
@@ -211,7 +204,7 @@ async function run() {
     assert.equal(new URL(page.url()).searchParams.get("facades"), null);
     assert.deepEqual(errors, []);
     console.log(
-      "Mouse and touch pan, two-finger tilt, twist, pinch, wheel, double-click, rotation, north reset, resident rows and leaving the street passed",
+      "Mouse and touch pan, two-finger tilt, twist, pinch, wheel, double-click, rotation, north reset and leaving the street passed",
     );
   } finally {
     await browser.close();

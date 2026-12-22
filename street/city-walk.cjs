@@ -30,26 +30,12 @@ async function run() {
     await button("About the model").click();
     await checkCopy();
     assert.equal(await page.locator('a[href="/walk.html"]').count(), 0);
-    await page.goto(base + "/walk.html");
-    await button("Play walk").waitFor();
-    await button("Time of day").click();
-    await checkCopy();
-    await button("About this street").click();
-    await checkCopy();
-    await page.getByRole("link", { name: "Back to map" }).click();
-    await page.waitForSelector("canvas[data-range]");
-    await page.goto(base + "/walk.html?m=78&side=even");
-    await page.waitForFunction(
-      () => document.querySelector(".route input")?.value === "78",
-    );
     await page.goto(base + "/catalogue/library.html");
     await checkCopy();
     await page.locator('a[href="/"]').click();
     await page.waitForSelector("canvas[data-range]");
     assert.deepEqual(errors, []);
-    console.log(
-      "City homepage, façade tour, street walk, saved position and catalogue passed",
-    );
+    console.log("City homepage, façade tour and catalogue passed");
   } finally {
     await browser.close();
   }

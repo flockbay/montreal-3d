@@ -22,6 +22,14 @@ class HouseViewsTest(unittest.TestCase):
         white = np.full((4, 4, 3), 255, "uint8")
         np.testing.assert_array_equal(hv.brighten(white), white)
 
+    def test_brick_beside_a_balcony_roof_is_the_front(self):
+        walls = [["q1", 0.0, 1.7, -2.1], ["f", 1.7, 5.0, 0.0], ["q0", 5.0, 7.1, -2.1], ["q2", 7.1, 7.6, -0.7]]
+        self.assertAlmostEqual(hv.backdrop({"walls": walls, "width": 7.6}), -2.1)
+
+    def test_a_sliver_beside_the_wall_changes_nothing(self):
+        for walls in ([["f", 0, 7.1, 0.0], ["q", 7.1, 7.6, 2.2]], [["q", 0, 0.6, -0.9], ["f", 0.6, 7.7, 0.0]]):
+            self.assertIsNone(hv.backdrop({"walls": walls, "width": 7.7}))
+
     def test_walls_of_one_address_form_one_house(self):
         rows = [wall("f1", 0, 4, 0), wall("f1p1", 4, 7, 2, "f1"), wall("f2", 7, 9, 0)]
         self.assertEqual({k: len(v) for k, v in hv.houses(rows).items()}, {"f1": 2, "f2": 1})

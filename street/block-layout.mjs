@@ -16,12 +16,8 @@ const district = (name) =>
   );
 export function projectedLayouts(trial, features) {
   const { buildings } = district("district");
-  const captures = load(
-    new URL("./app/villeray/captures.json", import.meta.url),
-  );
-  const surveyed = new Set(captures.flatMap((c) => c.roofs));
   attachFronts(district("shops"), buildings);
-  const elevations = observations(buildings, surveyed, trial.observations);
+  const elevations = observations(buildings, trial.observations);
   const source = new Map(features.map((row) => [row.address, row.views]));
   const result = [];
   for (const roof of buildings) {

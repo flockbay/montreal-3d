@@ -2,7 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { along, around, shellHoles, atStreet, height, places, inside } from "./app/villeray/geo.ts";
+import {
+  along,
+  around,
+  shellHoles,
+  atStreet,
+  height,
+  places,
+  inside,
+} from "./app/villeray/geo.ts";
 import {
   bindDrawings,
   frontageFrame,
@@ -22,17 +30,15 @@ const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
 const district = asset("district");
 const drawings = asset("facades");
-const map = bindDrawings(district.buildings, drawings, new Set());
+const map = bindDrawings(district.buildings, drawings);
 // The hand-checked Saint-Denis and Henri-Julien fronts open the tour.
 const sample = drawings.slice(0, 46);
-const roofs = new Set(drawings.map((d) => d.roof));
 test("each drawing maps once, including paired fragments and shared roofs", () => {
   assert.equal(sample.length, 46);
-  const bound = bindDrawings(district.buildings, sample, new Set());
+  const bound = bindDrawings(district.buildings, sample);
   assert.equal(bound.size, 48);
   assert.equal(new Set(bound.values()).size, 46);
   assert.equal(new Set(map.values()).size, drawings.length);
-  assert.equal(bindDrawings(district.buildings, drawings, roofs).size, 0);
   const stops = places(district, map);
   for (const d of drawings) {
     const matches = drawings.filter((other) => other.name === d.name);
@@ -58,6 +64,22 @@ test("each drawing maps once, including paired fragments and shared roofs", () =
     );
     assert.ok(m.determinant() > 0);
   }
+});
+test("a short wall the map left out is drawn beside its home, once", () => {
+  const home = { address: "1 rue A", a: [4, 0], b: [0, 0] };
+  const roofs = [{ id: 1, faces: [home] }];
+  const piece = {
+    name: "1 rue A",
+    roof: 1,
+    a: [5.5, 1],
+    b: [4, 1],
+    piece: true,
+  };
+  bindDrawings(roofs, [piece]);
+  const bound = bindDrawings(roofs, [piece]);
+  assert.equal(roofs[0].faces.length, 2);
+  assert.deepEqual(bound.get(roofs[0].faces[1]), piece);
+  assert.equal(bound.has(home), false);
 });
 test("only the two covered balcony projections leave the rendered footprint", () => {
   const r = district.buildings.find((b) => b.id === 391);
@@ -109,6 +131,8 @@ test("all stops have a street camera and render finite boxes, rails and curved t
   assert.ok(steps > 10000);
 });
 
+// A home with several doors has a path to each; these checks follow the first.
+const mainPath = (d) => ({ ...d, paths: undefined });
 function pathVertices(d, terrain, data) {
   const group = facadeMeshes([d], terrain, undefined, data);
   const path = group.getObjectByName("approaches");
@@ -131,10 +155,15 @@ test("approach slabs meet sloped terrain at the sidewalk", () => {
     const frame = frontageFrame(d, terrain(...atStreet(d.a, d.b, 0)));
     const [x, y, z, w, h, depth] = d.boxes[d.path];
     const start = z - depth / 2;
-    const vertices = pathVertices(d, terrain, district);
+    const vertices = pathVertices(mainPath(d), terrain, district);
     const point = (u, v) => new Vector3(u, y + h / 2, v).applyMatrix4(frame);
     if (!vertices.length) {
-      assert.ok(insideWalk(point(x, start)), d.name);
+      // At a corner the sidewalk can already reach one side of the door.
+      const sides = [x - w / 2, x, x + w / 2];
+      assert.ok(
+        sides.some((u) => insideWalk(point(u, start))),
+        d.name,
+      );
       if (sample.includes(d)) overlaps.push(d.name);
       continue;
     }
@@ -177,7 +206,7 @@ test("mapped yard surfaces leave the entrance paths visible", () => {
   for (const d of drawings) {
     if (d.path == null) continue;
     const path = facadeMeshes(
-      [d],
+      [mainPath(d)],
       terrain,
       undefined,
       district,
@@ -401,7 +430,10 @@ test("a recess opens the solid wall behind its own part of the front", () => {
   const parts = around(20, 19, 28, 28, holes);
   const area = parts.reduce((s, [u, v, b, l]) => s + (v - u) * (l - b), 0);
   assert.ok(Math.abs(area - (20 * 9 - 4 * 2.5)) < 1e-9);
-  assert.deepEqual(shellHoles([-5, 3], [15, 3], [d], () => 20), []);
+  assert.deepEqual(
+    shellHoles([-5, 3], [15, 3], [d], () => 20),
+    [],
+  );
 });
 
 test("a section wall counts as covered only along the same rear wall", () => {
@@ -410,12 +442,19 @@ test("a section wall counts as covered only along the same rear wall", () => {
   assert.ok(!along([0, 0], [10, 0], [8, 0], [14, 0]));
 });
 test("a yard fence leaves the walk open and drops leftovers", () => {
-  const yard = (walks) => ({ boxes: walks, paths: walks.map((_, i) => i), walls: [] });
+  const yard = (walks) => ({
+    boxes: walks,
+    paths: walks.map((_, i) => i),
+    walls: [],
+  });
   const walk = (x) => [x, 0, 2, 1, 0.1, 3, "#999999"];
   const spans = (...walks) =>
     yardSpans(-3, 3, yard(walks)).map((s) => s.map((v) => +v.toFixed(2)));
   assert.deepEqual(spans(), [[-3, 3]]);
-  assert.deepEqual(spans(walk(0)), [[-3, -0.62], [0.62, 3]]);
+  assert.deepEqual(spans(walk(0)), [
+    [-3, -0.62],
+    [0.62, 3],
+  ]);
   assert.deepEqual(spans(walk(-2)), [[-1.38, 3]]);
 });
 test("a roof face keeps its whole area whichever way it leans", () => {
@@ -426,7 +465,33 @@ test("a roof face keeps its whole area whichever way it leans", () => {
       0,
     );
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ${b}`);
-  near(area([[0, 0, 0], [4, 0, 0], [4, 3, -4], [0, 3, -4]]), 20);
-  near(area([[0, 0, 0], [0, 0, 4], [0, 3, 4], [0, 3, 0]]), 12);
-  near(area([[0, 0, 0], [4, 0, 0], [4, 0, 4], [2, 0, 4], [2, 0, 2], [0, 0, 2]]), 12);
+  near(
+    area([
+      [0, 0, 0],
+      [4, 0, 0],
+      [4, 3, -4],
+      [0, 3, -4],
+    ]),
+    20,
+  );
+  near(
+    area([
+      [0, 0, 0],
+      [0, 0, 4],
+      [0, 3, 4],
+      [0, 3, 0],
+    ]),
+    12,
+  );
+  near(
+    area([
+      [0, 0, 0],
+      [4, 0, 0],
+      [4, 0, 4],
+      [2, 0, 4],
+      [2, 0, 2],
+      [0, 0, 2],
+    ]),
+    12,
+  );
 });

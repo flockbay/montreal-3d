@@ -231,8 +231,6 @@ export function study(
     edges.add(shop.edge);
     if (shop.style === "raised") edges.add(frontKey(shop.faceB, shop.b));
   }
-  const captures = json("app/villeray/captures.json");
-  const surveyed = new Set(captures.flatMap((c) => c.roofs));
   const hashes = json(work + "study-hashes.json");
   const keys = windows
     ? ["trial", "landings", "windows"]
@@ -274,7 +272,7 @@ export function study(
       throw Error("Stale inputs " + key);
     const rows = JSON.parse(raw).observations;
     return {
-      layout: observations(buildings, surveyed, rows),
+      layout: observations(buildings, rows),
       input: new Map(rows.map((p) => [p.address, p])),
     };
   });

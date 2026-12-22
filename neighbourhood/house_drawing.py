@@ -111,11 +111,12 @@ def extended(row, sides):
 def flattened(house, rows):
     """One front across a home whose mapped steps the photos do not show.
 
-    Returns the home with a single wall, that wall in map coordinates on the plane nearest the
-    street, and the other mapped walls it hides.
+    Returns the home with a single wall, that wall in map coordinates, and the other mapped walls
+    it hides. The front stands on the plane nearest the street, or on `plane` where the nearest
+    outline is only a balcony roof.
     """
     main = next(r for r in rows if r["id"] == house["walls"][0][0] or not r.get("parent"))
-    out = max(w[3] for w in house["walls"])
+    out = house.get("plane", max(w[3] for w in house["walls"]))
     a, b = np.array(main["a"], float), np.array(main["b"], float)
     along = (a - b) / np.linalg.norm(a - b)
     street = np.array([-along[1], along[0]])

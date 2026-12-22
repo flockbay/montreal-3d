@@ -1,6 +1,4 @@
 import * as T from "three";
-import { inside, type Point } from "./geo";
-import { type Yard } from "./slabs";
 import { surfaceShader, type pavingScans } from "../paving";
 
 import library from "./ground-materials.json";
@@ -20,9 +18,8 @@ export function yardMaterials(
     tile.anisotropy = 4;
     return tile;
   });
-  function apply(material: T.Material, captured: boolean) {
-    material.customProgramCacheKey = () =>
-      captured ? "survey-paving" : "forecourts";
+  function apply(material: T.Material) {
+    material.customProgramCacheKey = () => "forecourts";
     material.onBeforeCompile = (shader) => {
       shader.uniforms.snow = snow;
       shader.uniforms.grassTint = grassTint;
@@ -70,7 +67,7 @@ export function yardMaterials(
        }
        float vegetation=texture2D(cover,groundPoint/vec2(4096.,-3584.)+.5).r;
        float fine=textureTone(lawn,groundPoint*.48,.268);
-       float green=${captured ? "0." : "surfaceId>8.5?0.:surfaceId>7.5?1.:smoothstep(.21,.58,vegetation+fine*.17)"};
+       float green=surfaceId>8.5?0.:surfaceId>7.5?1.:smoothstep(.21,.58,vegetation+fine*.17);
        vec3 turf=grassTint*mix(vec3(.24,.224,.091),vec3(.135,.187,.057),clamp(vegetation+wear,0.,1.));
        rgb=mix(rgb,turf*clamp(1.+fine*1.95+wear+grain*.74,.33,1.9),green);
        relief+=fine*.012*green;
@@ -89,50 +86,4 @@ export function yardMaterials(
       for (const tile of tiles) tile.dispose();
     },
   };
-}
-
-// Packed survey vertices are quantized and nested. Sample after applying both transforms.
-export function surfaceApproach(
-  mesh: T.Mesh,
-  yards: Yard[],
-  materials: ReturnType<typeof yardMaterials>,
-) {
-  const source = mesh.geometry;
-  const g = source.index ? source.toNonIndexed() : source;
-  if (source !== g) source.dispose();
-  mesh.geometry = g;
-  const pos = g.attributes.position;
-  const uv: number[] = [],
-    ids: number[] = [];
-  const bounds = new T.Box3().setFromObject(mesh);
-  const center = bounds.getCenter(new T.Vector3());
-  const radius = bounds.getSize(new T.Vector3()).length() / 2 + 25;
-  const candidates = yards.filter(
-    ([, , x, z]) => Math.hypot(x - center.x, z - center.z) < radius,
-  );
-  for (let i = 0; i < pos.count; i += 3) {
-    const tri = [0, 1, 2].map((j) =>
-      new T.Vector3()
-        .fromBufferAttribute(pos, i + j)
-        .applyMatrix4(mesh.matrixWorld),
-    );
-    const mid = tri
-      .reduce((p, v) => p.add(v), new T.Vector3())
-      .multiplyScalar(1 / 3);
-    const pt: Point = [mid.x, mid.z];
-    const yard = candidates.find((y) => inside(pt, y[5]));
-    const [id, angle, x, z] = yard ?? [1, 0, 0, 0];
-    const dx = Math.cos(angle),
-      dz = Math.sin(angle);
-    for (const p of tri) {
-      uv.push((p.x - x) * dx + (p.z - z) * dz, (p.x - x) * dz - (p.z - z) * dx);
-      ids.push(id === 8 || id === 5 ? 1 : id);
-    }
-  }
-  g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  g.setAttribute("finish", new T.Float32BufferAttribute(ids, 1));
-  const mat = mesh.material as T.MeshStandardMaterial;
-  mat.metalness = 0;
-  mat.roughness = 0.92;
-  materials.apply(mat, true);
 }

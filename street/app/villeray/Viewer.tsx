@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { search, type Place } from "./geo";
-import type { SurveyStatus } from "./survey";
 import type { Scene } from "./scene";
 import {
   evidenceLabel,
@@ -99,7 +98,6 @@ const descriptions: Record<string, string> = {
   velorue: "Vélorue",
 };
 const stops: Place[] = [
-  { name: "Filmed block", x: 116, z: 634, scale: 52 },
   { name: "Parc Jarry", x: -563, z: 1039, scale: 650 },
   { name: "Parc Villeray", x: 28, z: -307, scale: 345 },
   { name: "Nicolas-Tillemont", x: 742, z: -1117, scale: 250 },
@@ -118,7 +116,6 @@ export default function Viewer() {
   const [review, reviewing] = useState(false);
   const [photo, setPhoto] = useState(false);
   const [flat, setFlat] = useState(false);
-  const [survey, report] = useState<SurveyStatus>(null);
   const [scene, set] = useState<Scene>(),
     [panel, show] = useState(""),
     [query, write] = useState("");
@@ -151,7 +148,6 @@ export default function Viewer() {
             walk(street);
           },
           controller.signal,
-          report,
           trial?.observations,
           city,
         );
@@ -254,7 +250,6 @@ export default function Viewer() {
   return (
     <div
       className={s.map}
-      data-capture={survey?.stage}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           setPhoto(false);
@@ -363,21 +358,6 @@ export default function Viewer() {
           </button>
         </div>
       )}
-      {survey &&
-        survey.stage !== "ready" &&
-        !review &&
-        !panel &&
-        !selection && (
-          <div className={s.survey}>
-            {survey.stage === "error" ? (
-              <button onClick={() => scene?.source(survey.city)}>
-                Detail unavailable · Retry
-              </button>
-            ) : (
-              <span role="status">Loading detail…</span>
-            )}
-          </div>
-        )}
       {panel && (
         <div className={s.card}>
           <button
@@ -548,13 +528,13 @@ export default function Viewer() {
                 maps, aerial photographs and laser surveys.
               </p>
               <p>
-                We drew façades on De Chateaubriand, Saint-Denis and
-                Henri-Julien from city panoramas. Some entrances and stairs are
-                missing or misplaced.
+                We drew the façades of about 290 homes from city panoramas,
+                including rue Drolet. Some entrances and stairs are missing or
+                misplaced.
               </p>
               <p>
-                Roofs can span several homes. Outside surveyed and reconstructed
-                streets, windows, balconies, doors and wall colours are
+                Roofs can span several homes. Outside the reconstructed streets,
+                windows, balconies, doors and wall colours are
                 illustrative. Tree crowns are approximate. Tap a nearby public
                 tree to see its inventory record. We estimated heights and crown
                 widths using trunk diameters and the 2015 canopy survey where
@@ -570,10 +550,6 @@ export default function Viewer() {
                 rotate. With a mouse, right-drag or Shift-drag to tilt and
                 rotate. Tap the compass to face north. Select a building for
                 details.
-              </p>
-              <p>
-                Choose Filmed block in Search to see a street reconstructed from
-                iPhone footage. Some details are estimates.
               </p>
               <p>
                 These drafts use Ville de Montréal panoramas on Mapillary,
@@ -829,11 +805,9 @@ export default function Viewer() {
             confidence.{" "}
             {roof.addresses.length > 1 ? "Shared roof outline. " : ""}
             {face?.projected ? "Estimated parcel match. " : ""}
-            {scene?.captured(roof.id)
-              ? "Drawn from iPhone footage of the street. Some features are estimates."
-              : scene?.drawings.includes(selection.name)
-                ? "Draft from city panoramas. Some entrances and stairs may be missing."
-                : "Façade details are inferred."}
+            {scene?.drawings.includes(selection.name)
+              ? "Draft from city panoramas. Some entrances and stairs may be missing."
+              : "Façade details are inferred."}
           </p>
         </div>
       )}

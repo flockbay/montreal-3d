@@ -91,7 +91,7 @@ test("a registered storefront overrides the underlying residential entrance on S
   const owned = read("shops").map((s) => frontKey(s.faceA, s.faceB));
   assert.ok(owned.includes(frontKey(f.a, f.b)));
   const model = { buildings: [{ ...b, faces: [f] }], heights };
-  const elevation = observations(model.buildings, new Set(), [
+  const elevation = observations(model.buildings, [
     {
       address,
       color: null,
@@ -100,7 +100,7 @@ test("a registered storefront overrides the underlying residential entrance on S
     },
   ]);
   function countInclinedPieces(keys) {
-    const mesh = details(model, ...f.a, new Set(keys), new Set(), elevation);
+    const mesh = details(model, ...f.a, new Set(keys), elevation);
     const transform = new T.Matrix4();
     let rails = 0;
     for (let i = 0; i < mesh.count; i++) {

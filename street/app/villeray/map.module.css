@@ -416,34 +416,6 @@
     visibility: hidden;
   }
 }
-.survey {
-  display: flex;
-  align-items: center;
-  padding: 5px;
-  left: 50%;
-  transform: translateX(-50%);
-  top: max(24px, env(safe-area-inset-top));
-  white-space: nowrap;
-}
-.survey button {
-  padding: 0 13px;
-  font-size: 14px;
-  gap: 5px;
-}
-.survey span {
-  padding: 5px 10px;
-  font-size: 12px;
-}
-@media (max-width: 1030px) {
-  .survey {
-    top: max(83px, calc(68px + env(safe-area-inset-top)));
-  }
-  .survey button {
-    padding: 0 10px;
-    font-size: 13px;
-  }
-}
-
 .zoom .tilt {
   font-weight: 700;
   font-size: 14px;

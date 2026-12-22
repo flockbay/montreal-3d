@@ -4,10 +4,10 @@ from collections import Counter
 
 from neighbourhood import house_drawing, house_inset
 
-CLEAR = 0.2
 GUESSED = 0.2
 STRETCH = 0.16
 MISSING_END = 2.2
+PER_STOREY = 2
 
 
 def doubts(reading, plans, notes, floors=None, corner=False):
@@ -17,7 +17,7 @@ def doubts(reading, plans, notes, floors=None, corner=False):
         return ["nothing read"]
     found = []
     seen = Counter(o["seen"] for o in openings)
-    if seen["clear"] < CLEAR * len(openings) or seen["inferred"] > GUESSED * len(openings):
+    if seen["inferred"] > GUESSED * len(openings):
         found.append("mostly hidden")
     entrances = [o for o in openings if o["role"] == "entrance"]
     # A corner home may have its door on the other street.
@@ -40,6 +40,9 @@ def doubts(reading, plans, notes, floors=None, corner=False):
         found.append("an end is out of sight")
     if floors and abs(max(o["floor"] for o in openings) - floors) > 1:
         found.append("storeys differ from the city's records")
+    storeys = max(o["floor"] for o in openings)
+    if storeys > 1 and len(openings) < PER_STOREY * storeys:
+        found.append("too few openings")
     widest = max(plans.values(), key=lambda p: p["wall"][2] - p["wall"][0])
     if not widest.get("hidden") and house_drawing.unread(widest) > max(3, (widest["wall"][2] - widest["wall"][0]) / 200):
         found.append("half the front is blank")

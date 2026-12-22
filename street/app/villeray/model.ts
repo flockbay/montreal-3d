@@ -254,7 +254,6 @@ function glazing() {
 export function buildings(
   data: District,
   aerial: T.Texture,
-  captured: Set<number>,
   elevations?: Elevations,
   drawings: Drawings = new Map(),
   snow = { value: 0 },
@@ -322,12 +321,11 @@ export function buildings(
   data.buildings.forEach((b, i) => {
     const sectioned = b.faces.some((f) => drawings.get(f)?.remaining);
     const [x, z] = b.center,
-      key = captured.has(b.id)
-        ? "survey:" + b.id
-        : (sectioned ? "split:" : "") +
-          Math.floor(x / 250) +
-          " " +
-          Math.floor(z / 250);
+      key =
+        (sectioned ? "split:" : "") +
+        Math.floor(x / 250) +
+        " " +
+        Math.floor(z / 250);
     if (!chunks.has(key))
       chunks.set(key, [new Batch(), new Batch(), new Batch()]);
     const [roofs, shell, street] = chunks.get(key)!;
@@ -551,8 +549,6 @@ export function buildings(
       const mesh = batch.mesh(i === 2 ? fronts : i === 0 ? tops : walls);
       if (i === 0) mesh.userData.roof = true;
       if (key.startsWith("split:") && i !== 2) mesh.userData.municipal = false;
-      if (key.startsWith("survey:"))
-        mesh.userData.surveyRoof = Number(key.slice(7));
       group.add(mesh);
     });
   if (comparison.size) {
@@ -929,14 +925,12 @@ export function details(
   x: number,
   z: number,
   occupied: Set<string>,
-  hidden: Set<number>,
   elevations?: Elevations,
   drawings?: Drawings,
 ) {
   const pieces = new Instances();
   const approaches: Approach[] = [];
   for (const b of data.buildings) {
-    if (hidden.has(b.id)) continue;
     if (Math.hypot(x - b.center[0], z - b.center[1]) > 320) continue;
     const base = height(data.heights, ...b.center);
     for (const f of facades(b)) {

@@ -21,6 +21,10 @@ MARGIN = 2.5
 BELOW = 0.7
 ABOVE = 5
 LIMIT = 24
+PLANE = 0.45
+STEP = 0.8
+PORCH = 2.6
+BESIDE = 0.2
 
 
 def houses(rows):
@@ -52,6 +56,29 @@ def layout(walls):
             ([k, a - start, b - start, d] for k, a, b, d in spans), key=lambda s: s[1] + s[2]
         ),
     }
+
+
+def backdrop(plan):
+    """Depth of the brick behind a mapped bump, or None where the longest wall already is the front.
+
+    City outlines follow the roofs, so the cover of a balcony reads as a wall one or two metres
+    before the real one. Brick showing beside the bump gives that wall away.
+    """
+    spans = [(b - a, d) for _, a, b, d in plan["walls"]]
+    levels = sorted({d for _, d in spans})
+    for level in levels:
+        beside = sum(w for w, d in spans if abs(d - level) <= PLANE)
+        before = sum(w for w, d in spans if STEP <= d - level <= PORCH)
+        if beside >= max(1, BESIDE * plan["width"]) and before >= 1:
+            depth = sum(w * d for w, d in spans if abs(d - level) <= PLANE) / beside
+            return round(depth, 3)
+    return None
+
+
+def set_back(wall, depth):
+    """The wall moved along its own normal, toward the street where `depth` is positive."""
+    _, basis = frame(wall)
+    return {**wall, **{k: (np.array(wall[k]) + basis[:, 1] * depth).tolist() for k in "ab"}}
 
 
 def room(walls, faces):
@@ -233,6 +260,9 @@ def pick(views, extra=0):
 def prepare(key, walls, sources, records, held, out):
     cv.setNumThreads(1)
     plan = layout(walls)
+    plane = backdrop(plan)
+    if plane is not None:
+        walls = [set_back(walls[0], plane), *walls[1:]]
     poses = {k: projection.camera(m)[0] for k, m in records.items()}
     cameras = [c for c in candidates(walls[0], poses) if c["id"] not in held][:LIMIT]
     if not cameras:
@@ -290,6 +320,8 @@ def prepare(key, walls, sources, records, held, out):
         "shift": [float(v) / s for v in shift],
         "views": {},
     }
+    if plane is not None:
+        record |= {"flat": True, "plane": plane}
     for name, v in pick(views, 0 if len(aligned) >= 5 else 2):
         cv.imwrite(str(folder / f"{name}.jpg"), ticks(pool[v["index"]], box), [1, 88])
         record["views"][name] = {
