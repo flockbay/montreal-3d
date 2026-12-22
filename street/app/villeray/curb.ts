@@ -1,3 +1,4 @@
+import type { NamedStreet } from "./streetNames";
 import type { Point } from "./geo";
 export type Plate = {
   code: string;
@@ -35,6 +36,7 @@ export type Streets = {
   poles: Pole[];
   routes: Route[];
   crossings: Crossing[];
+  names: NamedStreet[];
   date: string;
 };
 export function arrow(n: number) {

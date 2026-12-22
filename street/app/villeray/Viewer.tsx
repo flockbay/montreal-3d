@@ -106,7 +106,7 @@ const stops: Place[] = [
 ];
 export default function Viewer() {
   const canvas = useRef<HTMLCanvasElement>(null),
-    marker = useRef<HTMLDivElement>(null);
+    lettering = useRef<HTMLCanvasElement>(null);
   const compass = useRef<SVGSVGElement>(null);
   const [tour, setTour] = useState<{
     trial?: Trial;
@@ -139,21 +139,16 @@ export default function Viewer() {
       .then(async ([{ start }, trial]) => {
         const api = await start(
           canvas.current!,
+          lettering.current!,
           (p) => {
             show("");
             pick(p);
           },
-          (x, z, a, flat, street) => {
+          (a, flat, street) => {
             if (compass.current)
               compass.current.style.transform = "rotate(" + a + "rad)";
             setFlat(flat);
             walk(street);
-            if (marker.current)
-              Object.assign(marker.current.style, {
-                left: 50 + x / 40.96 + "%",
-                top: 50 + z / 35.84 + "%",
-                transform: "translate(-50%,-50%) rotate(" + -a + "rad)",
-              });
           },
           controller.signal,
           report,
@@ -269,6 +264,7 @@ export default function Viewer() {
       }}
     >
       <canvas ref={canvas} aria-label="Villeray 3D map" />
+      <canvas ref={lettering} className={s.lettering} aria-hidden />
       <div className={s.brand}>
         <svg width="39" height="36" viewBox="0 0 39 36" aria-hidden>
           <path
@@ -881,24 +877,6 @@ export default function Viewer() {
           </a>
         </div>
       )}
-      <div className={s.locator}>
-        <button
-          aria-label="Jump on neighbourhood map"
-          onClick={(e) => {
-            const box = e.currentTarget.getBoundingClientRect();
-            jump({
-              name: "Map",
-              x: 4096 * ((e.clientX - box.left) / box.width - 0.5),
-              z: 3584 * ((e.clientY - box.top) / box.height - 0.5),
-              scale: 205,
-            });
-          }}
-        >
-          <div ref={marker} />
-        </button>
-        <small>Villeray</small>
-        <b>↑ N</b>
-      </div>
       <div className={s.zoom}>
         {!walking && (
           <>

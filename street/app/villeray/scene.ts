@@ -53,6 +53,7 @@ import {
   facadeMeshes,
   type Drawing,
 } from "./facades";
+import { labelAnchors, placeLabels, type Label } from "./streetNames";
 import { terrain, buildings, gardens, details, brickFacing } from "./model";
 import {
   mainFace,
@@ -62,14 +63,9 @@ import {
 } from "./observations";
 export async function start(
   canvas: HTMLCanvasElement,
+  lettering: HTMLCanvasElement,
   select: (p: Place | null) => void,
-  position: (
-    x: number,
-    z: number,
-    angle: number,
-    flat: boolean,
-    street: boolean,
-  ) => void,
+  position: (angle: number, flat: boolean, street: boolean) => void,
   signal: AbortSignal,
   report: (s: SurveyStatus) => void,
   records: Observation[] = [],
@@ -315,6 +311,108 @@ export async function start(
         Math.abs(b.center[1] - z) <= r &&
         inside([x, z], b.rings),
     );
+  const cell = 32;
+  const around = new Map<string, typeof hits>();
+  for (const hit of hits) {
+    const [x, z] = hit.b.center;
+    for (let i = Math.floor((x - hit.r) / cell); i * cell <= x + hit.r; i++)
+      for (let j = Math.floor((z - hit.r) / cell); j * cell <= z + hit.r; j++) {
+        const key = i + "," + j;
+        around.set(key, [...(around.get(key) ?? []), hit]);
+      }
+  }
+  // A roof well above the line of sight covers this point of the road.
+  function covered(x: number, z: number) {
+    const dx = camera.position.x - x,
+      dz = camera.position.z - z,
+      range = Math.hypot(dx, dz),
+      rise = (camera.position.y - y(x, z)) / range;
+    for (let d = 3; d < Math.min(range, 48) && d * rise < 16; d += 3) {
+      const p: Point = [x + (dx / range) * d, z + (dz / range) * d];
+      const near = around.get(
+        Math.floor(p[0] / cell) + "," + Math.floor(p[1] / cell),
+      );
+      if (near?.some(({ b }) => b.h > d * rise + 1 && inside(p, b.rings)))
+        return true;
+    }
+    return false;
+  }
+  const names = labelAnchors(streets.names);
+  const pen = lettering.getContext("2d")!;
+  const lettersFont = getComputedStyle(canvas).fontFamily;
+  // Each name is drawn once, then stamped along its street on every frame.
+  const stamps = new Map<string, { image: HTMLCanvasElement; width: number }>();
+  const lettersRatio = Math.min(devicePixelRatio, 2);
+  function stamp(name: string, rank: number) {
+    const known = stamps.get(name);
+    if (known) return known;
+    const image = document.createElement("canvas"),
+      ink = image.getContext("2d")!;
+    const font = `${rank ? 650 : 580} ${rank ? 14 : 13}px ${lettersFont}`;
+    ink.font = font;
+    const width = ink.measureText(name).width;
+    image.width = Math.ceil((width + 8) * lettersRatio);
+    image.height = Math.ceil(24 * lettersRatio);
+    ink.scale(lettersRatio, lettersRatio);
+    ink.font = font;
+    ink.textBaseline = "middle";
+    ink.lineJoin = "round";
+    ink.lineWidth = 4;
+    ink.strokeStyle = "#fffef6e6";
+    ink.fillStyle = "#173e37";
+    ink.strokeText(name, 4, 12);
+    ink.fillText(name, 4, 12);
+    const made = { image, width };
+    stamps.set(name, made);
+    return made;
+  }
+  let labels: Label[] = [];
+  function letter(range: number) {
+    const width = canvas.clientWidth,
+      height = canvas.clientHeight,
+      ratio = lettersRatio;
+    if (
+      lettering.width !== Math.round(width * ratio) ||
+      lettering.height !== Math.round(height * ratio)
+    ) {
+      lettering.width = Math.round(width * ratio);
+      lettering.height = Math.round(height * ratio);
+    }
+    pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+    pen.clearRect(0, 0, width, height);
+    if (walking) {
+      labels = [];
+      return;
+    }
+    const v = new T.Vector3();
+    labels = placeLabels(
+      names,
+      {
+        width,
+        height,
+        project: (x, z) => {
+          v.set(x, y(x, z), z);
+          if (v.distanceTo(camera.position) > range * 2.1) return;
+          v.project(camera);
+          if (v.z > 1) return;
+          return [((v.x + 1) * width) / 2, ((1 - v.y) * height) / 2];
+        },
+        measure: (name, rank) => stamp(name, rank).width,
+        hidden: covered,
+      },
+      labels,
+    );
+    for (const label of labels) {
+      pen.save();
+      pen.translate(label.x, label.y);
+      pen.rotate(label.angle);
+      const { image } = stamp(label.name, label.rank);
+      const w = image.width / ratio,
+        h = image.height / ratio;
+      pen.drawImage(image, -w / 2, -h / 2, w, h);
+      pen.restore();
+    }
+  }
   const target = () => (walking ? camera.position : orbit.target);
   let close: ReturnType<typeof details> | undefined,
     center: Point = [Infinity, Infinity];
@@ -470,13 +568,13 @@ export async function start(
       dome.position.copy(camera.position);
       render.render(world, camera);
       canvas.dataset.range = r.toFixed(2);
-      position(
-        t.x,
-        t.z,
-        walking ? yaw : orbit.getAzimuthalAngle(),
-        !walking && orbit.getPolarAngle() < 0.05,
-        walking,
-      );
+      const heading = walking ? yaw : orbit.getAzimuthalAngle();
+      canvas.dataset.center = [t.x, t.z, heading]
+        .map((n) => n.toFixed(3))
+        .join();
+      letter(r);
+      lettering.dataset.names = labels.map((l) => l.name).join("|");
+      position(heading, !walking && orbit.getPolarAngle() < 0.05, walking);
       dirty = false;
     }
   }
@@ -959,6 +1057,10 @@ export async function start(
   const season = seasonFrom(params.get("season"));
   if (season !== "summer") setSeason(season);
   ready = true;
+  document.fonts.ready.then(() => {
+    stamps.clear();
+    refresh();
+  });
   draw(performance.now());
   return {
     setSeason,

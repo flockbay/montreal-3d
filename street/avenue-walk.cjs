@@ -67,9 +67,7 @@ async function capture(browser, planted) {
       page,
       next: () => button("Next façade").click(),
       position: () =>
-        page
-          .locator('[aria-label="Jump on neighbourhood map"] div')
-          .getAttribute("style"),
+        page.locator("canvas[data-center]").getAttribute("data-center"),
       frame: () =>
         page.evaluate(
           () =>

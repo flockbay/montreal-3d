@@ -26,14 +26,14 @@ async function run() {
       "Montréal 3D",
     );
     await page.getByText("Villeray", { exact: true }).first().waitFor();
-    const marker = page.locator('[aria-label="Jump on neighbourhood map"] div');
-    const position = () =>
-      marker.evaluate((e) => [
-        parseFloat(e.style.left),
-        parseFloat(e.style.top),
-        e.style.transform,
-      ]);
+    const position = async () =>
+      (await canvas.getAttribute("data-center")).split(",").map(Number);
     const pause = () => page.waitForTimeout(480);
+    const names = async () =>
+      (await page.locator("canvas[data-names]").getAttribute("data-names"))
+        .split("|")
+        .filter(Boolean);
+    assert.ok((await names()).includes("Rue Jarry Est"), "overview names");
     const from = await position();
     await page.mouse.move(510, 400);
     await page.mouse.down();
@@ -174,9 +174,15 @@ async function run() {
     await page.mouse.wheel(0, -300);
     await pause();
     assert.ok(await forward.isVisible(), "zooming in stays in the street");
+    assert.deepEqual(await names(), []);
     await page.mouse.wheel(0, 200);
     await forward.waitFor({ state: "hidden" });
     assert.ok((await range()) > 20, "the wheel should leave the street");
+    for (let i = 0; i < 5; i++) {
+      await page.mouse.wheel(0, 100);
+      await pause();
+    }
+    assert.ok((await names()).includes("Rue Drolet"));
     await street();
     await send("touchStart", [[195, 400]]);
     await send("touchMove", [[230, 400]]);

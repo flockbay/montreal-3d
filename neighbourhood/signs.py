@@ -155,10 +155,12 @@ def build():
 
 def transport():
     source = WORK / "markings/markings.json"
+    names = WORK / "street_names.json"
     return {
         "poles": build(),
         "routes": json.loads((WORK / "cycling/routes.json").read_text()),
         "crossings": json.loads(source.read_text()) if source.exists() else [],
+        "names": json.loads(names.read_text()) if names.exists() else [],
         "date": json.loads((DIR / "survey.json").read_text())["last_modified"][:10],
     }
 

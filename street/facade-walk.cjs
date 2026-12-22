@@ -29,9 +29,7 @@ async function tour(browser, width, height) {
   const next = button("Next façade");
   const label = page.getByTitle("Recenter on this façade");
   const marker = (view) =>
-    view
-      .locator('[aria-label="Jump on neighbourhood map"] div')
-      .getAttribute("style");
+    view.locator("canvas[data-center]").getAttribute("data-center");
   const ready = (view) =>
     view.evaluate(
       () =>

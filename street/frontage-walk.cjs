@@ -46,11 +46,11 @@ async function run() {
       "Façades",
       "Walk",
       "Fly",
+      "Jump on neighbourhood map",
     ])
       assert.equal(await button(name).count(), 0, name);
-    await button("Jump on neighbourhood map").click({
-      position: { x: 80, y: 20 },
-    });
+    await button("Search addresses").click();
+    await button("Nicolas-Tillemont").click();
     await page.locator("[data-capture]").waitFor({ state: "detached" });
     await page.goto(
       base + "/villeray.html?q=7460+drolet&view=street&source=city",
