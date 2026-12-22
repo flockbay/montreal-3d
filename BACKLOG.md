@@ -18,6 +18,12 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] [Read each home with one Sonnet call](LEARNINGS.md#one-request), hold back doubtful homes automatically and [try 290 new homes](LEARNINGS.md#trial-290).
 - [x] [Rebuild Drolet from city photos and retire the film](LEARNINGS.md#drolet-rebuild).
 - [x] Read the 155 homes drawn before 22 December again. [117 redrawn, 13 kept, 25 withdrawn](LEARNINGS.md#second-reading).
+- [x] [Bring other streets to the detail Drolet had](LEARNINGS.md#drolet-detail).
+- [ ] Read more homes: only 128 more have photos on the mini. Download, crop and delete street by street, after homes load by area.
+- [ ] Ground steps: doors at sidewalk level still get a stoop, and wide steps are drawn narrow.
+- [ ] Roof edges: put arched parapets in the plane of the wall and draw finials, brackets and shingled overhangs.
+- [ ] Shop fronts: recessed entrances, angled glass and doors that reach the ground.
+- [ ] Give outside stairs their own colour. They take the balcony's.
 
 ## Municipal reconstruction across streets
 

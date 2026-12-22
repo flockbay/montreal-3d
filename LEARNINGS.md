@@ -4,6 +4,39 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="drolet-detail"></a>
+## 2026-12-22 | Can city photos give every street the detail Drolet had?
+
+**Question.** The hand-made Drolet had panes, stone heads, ironwork, planting and doors that the automatic homes lacked. Can the same city photos supply them?
+
+**Inputs.** 770 homes with photos already on the mini, all development data. Sonnet 5.6 readings, no film and no earlier drawing. Code from `313a53b` to the commit of this entry on `photo-reader`.
+
+**What was tried, and kept.**
+
+1. *Full photo sharpness.* The first reading sees 70 pixels a metre. [`house_detail`](neighbourhood/house_detail.py) cuts the same photo at up to 150 and reads panes, heads, sills, brick mix, rails, posts, fixtures and garden. 14.25 M input and 2.03 M output tokens.
+2. *Reusable parts.* The viewer draws these named parts in full within 90 m (60 m on phones) and as plain boxes farther away (`craft.ts`).
+3. *Doors up close.* [`house_doors`](neighbourhood/house_doors.py) reads 2,211 enlarged doors. Only the 800 marked sure are used.
+4. *Stairs from the ground up.* The saved crops ended 70 cm below the ground line, so the foot of any stair more than about 2 m out was missing. [`house_stairs`](neighbourhood/house_stairs.py) cuts wider and lower pictures. How low the bottom step appears gives its distance from the wall. [`house_climb`](neighbourhood/house_climb.py) weighs that against the usual slope and the shape seen. 330 stairs read; 300 of 303 drawn cases find a fit.
+5. *Homes without a reading.* They borrow the drawing of a similar home (`typical.ts`). About 1,230 fronts split into narrow setbacks, formerly blank, now get doors, windows and balconies (`narrow.ts`). These are plausible, not measured.
+
+**Failures found on the way.** Sharp crops first skipped the camera alignment: 126 of 344 homes were cut to the side, some by a whole house. They were realigned and read again. 17 of 540 still mismatch on a secondary view. Asked for positions on a 0 to 1000 scale, the model answered in pixels on tall pictures; pixels with the size stated worked in the seven cases checked by eye.
+
+**Result.** 703 walls at 421 addresses come from photos and 11 hand-checked drawings remain. An AI reviewer ([`house_audit`](neighbourhood/house_audit.py)) compared 36 random read homes with their photos in each round.
+
+| Round | Clearly this home | Recognisable | Stair remarks (severe) |
+| --- | ---: | ---: | ---: |
+| Second, sharp readings | 26 | 10 | 28 (6) |
+| Third, doors up close | 26 | 10 | 32 (7) |
+| Fourth, first curved stairs | 27 | 9 | 31 (6) |
+| Fifth, stair feet | 31 | 5 | 30 (4) |
+| Sixth, stair shapes kept | 31 | 5 | 30 (3) |
+
+**Limits.** One AI reviewer, one vote, the same development homes each round, and the working photo as reference. Scores moved by up to two homes in each direction with little change in the drawings, so the last step shows no gain. Stair remarks stay frequent and only get milder. Nothing here measures borrowed homes, which most of Villeray still is.
+
+**Phone cost.** With the processor slowed four times, street view on the final data takes 25 ms a frame against 33 before and holds 199 MB against 226. It draws 2.2 M triangles against 1.8 M. `facades.bin` went from 2.8 to 2.0 MB. Load times vary by about a second between runs.
+
+**Next test.** Repeat the audit on homes from an untouched street, with reserved photos.
+
 <a id="second-reading"></a>
 ## 2026-12-22 | Do the Drolet fixes change homes that were already published?
 
