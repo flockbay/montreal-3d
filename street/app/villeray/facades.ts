@@ -25,6 +25,8 @@ export type Drawing = {
   rampRails?: [number, number];
   upper?: Point[][];
   remaining?: Point[][][];
+  // Height of each remaining part above the ground in the middle of the roof.
+  levels?: number[];
   paving?: Point[];
   drive?: XYZ;
   drives?: XYZ[];
@@ -113,7 +115,7 @@ export function bindDrawings(roofs: Roof[], drawings: Drawing[]) {
         (f) =>
           // The side street can give a corner wall its own address.
           (f.address === d.name || d.side) &&
-          (d.projection || (near(f.a, a) && near(f.b, b))),
+          ((d.projection && !f.side) || (near(f.a, a) && near(f.b, b))),
       ) ?? [];
     if (
       faces.length !== (d.projection ? 2 : 1) ||
@@ -431,13 +433,7 @@ export function flatTriangles(points: T.Vector3[]) {
   );
 }
 
-type Rod = (
-  a: XYZ,
-  b: XYZ,
-  size: number,
-  color: string,
-  tall?: number,
-) => void;
+type Rod = (a: XYZ, b: XYZ, size: number, color: string, tall?: number) => void;
 type Box = (
   x: number,
   y: number,
@@ -811,7 +807,9 @@ export function facadeMeshes(
         if (d.stair?.[1])
           vertices.push(
             ...[a[0], a[1]].map(([x, , z]) =>
-              new T.Vector3(x, 2 * top - a[0][1], z).applyMatrix4(frame).toArray(),
+              new T.Vector3(x, 2 * top - a[0][1], z)
+                .applyMatrix4(frame)
+                .toArray(),
             ),
             ...[a[1], a[0]].map(([x, y, z]) =>
               new T.Vector3(x, y, z).applyMatrix4(frame).toArray(),
@@ -838,7 +836,8 @@ export function facadeMeshes(
     if (drives.length)
       made.push(painted(drives, driveColors, both, "driveways"));
     if (sheets.length) made.push(painted(sheets, sheetColors, both, "slopes"));
-    if (steps.length) made.push(painted(steps, stepColors, treadMaterial, "treads"));
+    if (steps.length)
+      made.push(painted(steps, stepColors, treadMaterial, "treads"));
     return { fitted, made };
   }
   const blocks = new Map<string, Block>();

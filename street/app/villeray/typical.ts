@@ -1,5 +1,11 @@
 import type { Drawing, Drawings } from "./facades";
-import { facades, type District, type Face, type Roof } from "./geo.ts";
+import {
+  facades,
+  frontHeight,
+  type District,
+  type Face,
+  type Roof,
+} from "./geo.ts";
 import { narrow, type Narrow } from "./narrow.ts";
 
 type XYZ = [number, number, number];
@@ -9,6 +15,8 @@ type Model = {
   year: number;
   // How far its steps, stairs and balconies reach towards the street.
   reach: number;
+  // The end of the front its stair to an upper floor starts from.
+  stair: "left" | "right" | "none";
   middle: [number, number];
 };
 // Without a model the section is a narrow stretch of wall beside a wider front.
@@ -33,6 +41,34 @@ function reach(d: Drawing) {
     ),
     ...d.flight.flat().map(([, , z]) => z),
   );
+}
+
+export function stairSide(d: Pick<Drawing, "flight">): Model["stair"] {
+  const steps = d.flight.flat();
+  if (!steps.some(([, y]) => y > 2)) return "none";
+  const foot = steps.reduce((p, q) => (q[1] < p[1] ? q : p));
+  return foot[0] < 0 ? "left" : "right";
+}
+
+// The same drawing in the brick the photos show on another home.
+export function painted(d: Drawing, seen: Face["seen"]): Drawing {
+  const brick = seen?.brick;
+  if (!brick) return d;
+  return {
+    ...d,
+    brick,
+    surface: seen.surface ?? d.surface,
+    wall: d.wall.map((cell) =>
+      cell[4] === d.brick
+        ? (cell.with(4, brick) as Drawing["wall"][number])
+        : cell,
+    ),
+    boxes: d.boxes.map((box) =>
+      box[6] === d.brick
+        ? (box.with(6, brick) as Drawing["boxes"][number])
+        : box,
+    ),
+  };
 }
 
 // The same home standing right on the sidewalk: no balconies, stairs or steps,
@@ -73,7 +109,21 @@ export function flush(m: Model): Model | undefined {
       d.surface ?? 0,
     ]);
     const look = w > 1.05 ? "pair" : "sash";
-    parts.push(["window", 0, 0, 0, 0, x, y + raised / 2, z, w, h - raised, turn, look, frame]);
+    parts.push([
+      "window",
+      0,
+      0,
+      0,
+      0,
+      x,
+      y + raised / 2,
+      z,
+      w,
+      h - raised,
+      turn,
+      look,
+      frame,
+    ]);
   }
   const boxes = d.boxes.map((box, i) => {
     const [, , z, , , depth] = box;
@@ -89,6 +139,7 @@ export function flush(m: Model): Model | undefined {
   return {
     ...m,
     reach: 0.3,
+    stair: "none",
     drawing: {
       ...d,
       path: undefined,
@@ -110,7 +161,20 @@ export function flush(m: Model): Model | undefined {
   };
 }
 
-// Homes whose drawing stands alone: no lane wall, recess, shop sign or sunken garage.
+// A porch or vestibule built of brick or stone is particular to its home.
+const porch = (d: Drawing) =>
+  d.boxes.some(
+    ([, y, z, w, h, depth, , , , surface]) =>
+      surface !== undefined &&
+      surface !== null &&
+      surface < 7 &&
+      z + depth / 2 > 1 &&
+      y + h / 2 > 2 &&
+      h > 1.5 &&
+      Math.max(w, depth) > 0.7,
+  );
+
+// Homes whose drawing stands alone: no porch, lane wall, recess, shop sign or sunken garage.
 export function models(roofs: Roof[], drawings: Drawings) {
   const result: Model[] = [];
   const seen = new Set<Drawing>();
@@ -130,11 +194,12 @@ export function models(roofs: Roof[], drawings: Drawings) {
         d.drive ||
         d.drives ||
         d.sheets ||
+        porch(d) ||
         roof.pitch ||
         width < 4.4 ||
         face.use !== "residential" ||
         d.parts.filter((p) => p[0] === "window" || p[0] === "door").length <
-          2 * d.height / 3.6
+          (2 * d.height) / 3.6
       )
         continue;
       result.push({
@@ -142,6 +207,7 @@ export function models(roofs: Roof[], drawings: Drawings) {
         width,
         year: face.year,
         reach: reach(d),
+        stair: stairSide(d),
         middle: middle(d),
       });
     }
@@ -170,12 +236,7 @@ export function match(
   for (const m of options) {
     const wide = Math.abs(Math.log(width / m.width)),
       tall = Math.abs(Math.log(height / m.drawing.height));
-    if (
-      wide > 0.18 ||
-      tall > 0.2 ||
-      m.reach > face.setback - 0.1
-    )
-      continue;
+    if (wide > 0.18 || tall > 0.2 || m.reach > face.setback - 0.1) continue;
     const cost =
       wide * 7 +
       tall * 10 +
@@ -184,6 +245,9 @@ export function match(
       // Keep any one home from filling the neighbourhood.
       (recent.includes(m) ? 1.6 : 0) +
       Math.min(3, (uses.get(m) ?? 0) / 25) +
+      (face.seen?.stair && (face.seen.stair === "none") !== (m.stair === "none")
+        ? 4
+        : 0) +
       // A home on its own yard rarely lost its balconies and steps.
       (m.reach === 0.3 && face.setback > 1.5 ? 2.5 : 0) +
       random() * 1.3;
@@ -193,7 +257,12 @@ export function match(
 }
 
 // The materials of a home of about the same age and height, preferably nearby.
-function akin(options: Model[], face: Face, height: number, random: () => number) {
+function akin(
+  options: Model[],
+  face: Face,
+  height: number,
+  random: () => number,
+) {
   const [x, z] = middle(face);
   const cost = (m: Model) =>
     Math.abs(Math.log(height / m.drawing.height)) * 4 +
@@ -227,6 +296,7 @@ export function typicals(
       const width = span(face);
       if (
         drawings.has(face) ||
+        face.side ||
         width < 4.4 ||
         !["residential", "other", "commercial"].includes(face.use) ||
         taken(face)
@@ -234,10 +304,25 @@ export function typicals(
         continue;
       const random = numbers(face.address || String(roof.id));
       const pick = (across: number) =>
-        match(options, face, across, roof.h, random, recent, uses);
+        match(
+          options,
+          face,
+          across,
+          frontHeight(roof, face),
+          random,
+          recent,
+          uses,
+        );
       let sections: Section[] | undefined;
       const single = pick(width);
-      if (single) sections = [{ model: single, mirror: random() < 0.5 }];
+      if (single) {
+        const { stair } = face.seen ?? {};
+        const turned = random() < 0.5;
+        const known = stair && stair !== "none" && single.stair !== "none";
+        sections = [
+          { model: single, mirror: known ? single.stair !== stair : turned },
+        ];
+      }
       // A long front is a row of the same home, every second one turned around.
       for (let n = 2; !sections && n <= 6 && width / n >= 5.2; n++) {
         const model = pick(width / n);
@@ -253,7 +338,14 @@ export function typicals(
       uses.set(model, (uses.get(model) ?? 0) + 1);
       recent.unshift(model);
       recent.length = Math.min(recent.length, 6);
-      result.set(face, { sections, brick: model.drawing.brick });
+      const drawing = painted(model.drawing, face.seen);
+      result.set(face, {
+        sections: sections.map(({ mirror }) => ({
+          model: { ...model, drawing },
+          mirror,
+        })),
+        brick: drawing.brick,
+      });
     }
     // The narrow parts of a front take their materials from the home they belong to.
     const known = roof.faces.flatMap((f): [Face, Drawing][] => {
@@ -264,21 +356,31 @@ export function typicals(
       (f) =>
         !drawings.has(f) &&
         !result.has(f) &&
+        !f.side &&
         !taken(f) &&
         f.use === "residential" &&
         span(f) >= 0.6 &&
         span(f) <= 7,
     );
     const lots = new Map<string, Face[]>();
-    for (const f of parts) lots.set(f.address, [...(lots.get(f.address) ?? []), f]);
+    for (const f of parts)
+      lots.set(f.address, [...(lots.get(f.address) ?? []), f]);
     // A row of narrow homes under one roof was built together, so it shares its brick.
     const row =
       known[0]?.[1] ??
-      (parts.length ? akin(open, parts[0], roof.h, numbers(String(roof.id))) : undefined);
+      (parts.length
+        ? akin(
+            open,
+            parts[0],
+            frontHeight(roof, parts[0]),
+            numbers(String(roof.id)),
+          )
+        : undefined);
     for (const [address, faces] of lots) {
       const wide = known.find(([f]) => f.address === address);
-      const like = wide?.[1] ?? row;
-      if (!like) continue;
+      const near = wide?.[1] ?? row;
+      if (!near) continue;
+      const like = wide ? near : painted(near, faces[0].seen);
       // People enter where the front stands back, unless a wider part already has the doors.
       const entry = wide
         ? undefined
@@ -289,14 +391,40 @@ export function typicals(
         result.set(face, {
           sections: [{ mirror: false }],
           brick: like.brick,
-          narrow: { like, role: face === entry ? "doors" : "windows", room: face.setback },
+          narrow: {
+            like,
+            role: face === entry ? "doors" : "windows",
+            room: face.setback,
+          },
         });
+    }
+    // The side of a corner home gets a few plain windows in the materials of its front.
+    for (const face of roof.faces) {
+      if (!face.side || drawings.has(face) || result.has(face) || taken(face))
+        continue;
+      const own = (f: Face) => !f.side && f.address === face.address;
+      const plans = roof.faces.filter(own).flatMap((f) => result.get(f) ?? []);
+      const like =
+        known.find(([f]) => own(f))?.[1] ??
+        plans[0]?.narrow?.like ??
+        known[0]?.[1] ??
+        akin(open, face, frontHeight(roof, face), numbers(String(roof.id)));
+      if (!like) continue;
+      const count = Math.max(1, Math.round(span(face) / 3.6));
+      result.set(face, {
+        sections: Array.from({ length: count }, () => ({ mirror: false })),
+        brick: like.brick,
+        narrow: { like, role: "side", room: face.setback },
+      });
     }
   }
   return result;
 }
 
-const swapped: Record<string, number | string> = { left: "right", right: "left" };
+const swapped: Record<string, number | string> = {
+  left: "right",
+  right: "left",
+};
 
 // Stretch a drawing onto another wall, from `from` to `to` along the face.
 export function fitted(
@@ -335,25 +463,27 @@ export function fitted(
       turn ? turn * side : undefined,
       surface ?? undefined,
     ]),
-    boxes: d.boxes.map(
-      ([x, y, z, w, h, depth, color, tilt, turn, surface]) => [
-        x * wide * side,
-        y * tall,
-        z,
-        w * wide,
-        h * tall,
-        depth,
-        color,
-        tilt,
-        turn ? turn * side : turn,
-        surface,
-      ],
-    ),
+    boxes: d.boxes.map(([x, y, z, w, h, depth, color, tilt, turn, surface]) => [
+      x * wide * side,
+      y * tall,
+      z,
+      w * wide,
+      h * tall,
+      depth,
+      color,
+      tilt,
+      turn ? turn * side : turn,
+      surface,
+    ]),
     rods: d.rods.map(([p, q, ...look]) => [point(p), point(q), ...look]),
     flight: d.flight.map(([p, q]) =>
       mirror ? [point(q), point(p)] : [point(p), point(q)],
     ),
-    yard: d.yard?.map(([kind, l, r, ...look]) => [kind, ...ends(l, r), ...look]),
+    yard: d.yard?.map(([kind, l, r, ...look]) => [
+      kind,
+      ...ends(l, r),
+      ...look,
+    ]),
     parts: d.parts?.map(([kind, b0, b1, r0, r1, ...rest]) => {
       if (kind === "rail" || kind === "post") {
         const v = rest as number[];
@@ -436,7 +566,8 @@ export function borrowed(
           const key = at.map((v) => Math.floor(v / size)).join("/");
           if (!squares.has(key)) squares.set(key, []);
           // The front stops at the roof the city measured, wherever the street slopes.
-          const height = base(...roof.center) + roof.h - ground(...at);
+          const height =
+            base(...roof.center) + frontHeight(roof, face) - ground(...at);
           squares.get(key)!.push([face, plan, height]);
         }
     }

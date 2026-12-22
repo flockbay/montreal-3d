@@ -96,7 +96,21 @@ def sections(rows, roof):
     for i, portion in owned.items():
         rows[i]["upper"] = rings(portion)
         cover(rows[i], portion)
-    rows[min(owned)]["remaining"] = left
+    parts = [(piece, h) for rest in left for piece, h in leveled(rest, roof)]
+    rows[min(owned)]["remaining"] = [piece for piece, _ in parts]
+    rows[min(owned)]["levels"] = [h for _, h in parts]
+
+
+def leveled(rest, roof):
+    """Divide a part of a mapped roof between the homes of unequal height below it."""
+    if not roof.get("homes"):
+        return [(rest, roof["h"])]
+    area = sh.Polygon(rest[0], rest[1:]).buffer(0)
+    found = []
+    for home in roof["homes"]:
+        shared = area.intersection(sh.Polygon(home["rings"][0], home["rings"][1:]).buffer(0))
+        found += [(rings(p), home["h"]) for p in sh.get_parts(shared) if p.geom_type == "Polygon" and p.area > 0.5]
+    return found or [(rest, roof["h"])]
 
 
 def half_read(plans, groups):

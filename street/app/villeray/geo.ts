@@ -13,6 +13,14 @@ export type Face = {
   floors: number;
   use: string;
   setback: number;
+  // Its own height, where the mapped roof covers homes of unequal height.
+  h?: number;
+  // What the photos show of a home they mostly hide.
+  seen?: {
+    brick?: string;
+    surface?: number;
+    stair?: "left" | "right" | "none";
+  };
 };
 export type Roof = {
   id: number;
@@ -21,6 +29,8 @@ export type Roof = {
   front: number[];
   faces: Face[];
   h: number;
+  // The same roof divided between homes of unequal height.
+  homes?: { h: number; rings: Point[][] }[];
   stories: number;
   year: number;
   color: string;
@@ -117,6 +127,10 @@ export function parkOffset(
 export function atStreet([x, z]: Point, [u, v]: Point, d: number): Point {
   const r = d / Math.hypot(u - x, v - z);
   return [(x + u) / 2 + (v - z) * r, (z + v) / 2 - (u - x) * r];
+}
+// How high a front reaches, above the ground in the middle of its roof.
+export function frontHeight(b: Roof, f?: Face) {
+  return b.pitch?.eave ?? f?.h ?? b.h;
 }
 export function roofY(b: Roof, [x, z]: Point) {
   const p = b.pitch;

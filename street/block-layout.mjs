@@ -14,8 +14,16 @@ const district = (name) =>
       ),
     ),
   );
+// The block studies were approved on the city's roofs and fronts alone.
+export function mappedOnly(buildings) {
+  for (const roof of buildings) {
+    roof.faces = roof.faces.filter((f) => !f.side);
+    for (const face of roof.faces) delete face.h;
+  }
+}
 export function projectedLayouts(trial, features) {
   const { buildings } = district("district");
+  mappedOnly(buildings);
   attachFronts(district("shops"), buildings);
   const elevations = observations(buildings, trial.observations);
   const source = new Map(features.map((row) => [row.address, row.views]));

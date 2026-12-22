@@ -1,6 +1,6 @@
 import * as T from "three";
-import { height, type District } from "./geo";
-import { display, type ShopPlace, type Shop } from "./shops";
+import { frontHeight, height, type District } from "./geo";
+import { display, frontKey, type ShopPlace, type Shop } from "./shops";
 
 const colors = [
   ["#24463e", "#f6e6b0"],
@@ -229,8 +229,11 @@ export function storefronts(
       w = Math.hypot(dx, dz) - 0.1;
     const base = height(data.heights, ...roof.center);
     const y = height(data.heights, cx, cz);
-    const level = base + (roof.pitch?.eave ?? roof.h) / roof.stories - y;
-    const h = Math.min(Math.max(level, 2.74), 4.05, base + roof.h - y - 0.08);
+    const home = roof.faces.find((f) => frontKey(f.a, f.b) === s.edge);
+    const front = frontHeight(roof, home),
+      floors = (home?.h && home.floors) || roof.stories;
+    const level = base + front / floors - y;
+    const h = Math.min(Math.max(level, 2.74), 4.05, base + front - y - 0.08);
     if (h < 2.25) continue;
     const parent = new T.Group();
     parent.position.set(cx, y, cz);

@@ -3,7 +3,8 @@ import type { Drawing } from "./facades";
 type Parts = NonNullable<Drawing["parts"]>;
 // Many homes stand on a lot no wider than a room. One part of the front carries
 // the windows, and a second one, usually set back, carries the doors.
-export type Role = "windows" | "doors";
+// The long side of a corner home has narrower windows.
+export type Role = "windows" | "doors" | "side";
 export type Narrow = { like: Drawing; role: Role; room: number };
 
 const storey = 3.4;
@@ -58,7 +59,7 @@ export function narrow(
     const doors = role === "doors" && width >= 1.25 && (i === 0 || balcony >= 0.8);
     const count = doors ? (width >= 2.3 ? 2 : 1) : width >= 1.35 ? 1 : 0;
     if (!count) continue;
-    const w = doors ? 0.9 : Math.min(2.2, Math.max(0.75, width * 0.58));
+    const w = doors ? 0.9 : Math.min(role === "side" ? 0.95 : 2.2, Math.max(0.75, width * 0.58));
     const h = Math.min(doors ? 2.35 : 1.75, tall - 0.6);
     const foot = doors ? floor : floor + Math.min(0.75, tall - h - 0.3);
     const step = Math.min(1.5, width / 2);

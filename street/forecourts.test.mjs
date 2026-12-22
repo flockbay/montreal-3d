@@ -89,7 +89,7 @@ test("entrance links put the eye on the sidewalk facing the setback", async () =
   const faces = d.buildings
     .flatMap((b) => b.faces)
     .filter((f) =>
-      ["7479–7483 rue Drolet", "7473–7477 rue Drolet"].includes(f.address),
+      !f.side && ["7479–7483 rue Drolet", "7473–7477 rue Drolet"].includes(f.address),
     );
   assert.equal(faces.length, 2);
   for (const f of faces) {

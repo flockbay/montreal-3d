@@ -34,6 +34,8 @@ import {
   along,
   around,
   shellHoles,
+  frontHeight,
+  distance,
 } from "./geo";
 const brick = [
   "#976b55",
@@ -341,14 +343,30 @@ export function buildings(
     const ring = wallRing(b, drawings);
     const outline =
       ring === b.rings[0] ? b : { ...b, rings: [ring, ...b.rings.slice(1)] };
-    top(roofs, outline, i, y);
-    // The sides and the back share the brick of the front.
-    const own = b.faces
-      .map((f) => drawings.get(f)?.brick ?? borrowed.get(f)?.brick)
-      .find(Boolean);
-    const color = new T.Color(
-      own ?? (b.use === "residential" ? brick[i % brick.length] : "#bfad98"),
+    const volumes = (!sectioned && b.homes) || [
+      { h: b.h, rings: outline.rings },
+    ];
+    for (const { h, rings } of volumes)
+      top(roofs, { ...outline, h, rings }, i, y);
+    const plain = new T.Color(
+      b.use === "residential" ? brick[i % brick.length] : "#bfad98",
     );
+    const bricks = b.faces.flatMap((f): [Face, T.Color][] => {
+      const own = drawings.get(f)?.brick ?? borrowed.get(f)?.brick;
+      return own ? [[f, new T.Color(own)]] : [];
+    });
+    // The sides and the back share the brick of the nearest front.
+    const brickBeside = (a: Point, d: Point) => {
+      const x = (a[0] + d[0]) / 2,
+        z = (a[1] + d[1]) / 2;
+      let least = Infinity,
+        found = plain;
+      for (const [f, own] of bricks) {
+        const away = distance(f, x, z);
+        if (away < least) [least, found] = [away, own];
+      }
+      return found;
+    };
     const drawn = b.faces.flatMap((f) => drawings.get(f) ?? []);
     // A recess in a drawn front needs the same opening in the solid building behind it.
     const pierced = (
@@ -380,40 +398,48 @@ export function buildings(
     // Behind homes of unequal height the shared rear wall stops at the lowest roof.
     const back = sectioned
       ? Math.min(b.h, ...b.faces.flatMap((f) => drawings.get(f)?.height ?? []))
-      : b.h;
-    for (const ring of outline.rings) {
-      const edge = b.pitch
-        ? ring.flatMap((a, j) => split(b, a, ring[(j + 1) % ring.length]))
-        : ring;
-      edge.forEach((a, j) => {
-        const d = edge[(j + 1) % edge.length];
-        if (b.use === "residential" && !b.pitch && rear(a, d, faces)) {
-          windowed.push([a, d]);
-          street.wall(
+      : Infinity;
+    for (const { h, rings } of volumes)
+      for (const ring of rings) {
+        const edge = b.pitch
+          ? ring.flatMap((a, j) => split(b, a, ring[(j + 1) % ring.length]))
+          : ring;
+        edge.forEach((a, j) => {
+          const d = edge[(j + 1) % edge.length];
+          const color = brickBeside(a, d);
+          if (b.use === "residential" && !b.pitch && rear(a, d, faces)) {
+            windowed.push([a, d]);
+            street.wall(
+              a,
+              d,
+              y - 0.6,
+              y + Math.min(back, h),
+              y + Math.min(back, h),
+              color,
+              i,
+              Math.max(
+                1,
+                Math.round(Math.hypot(d[0] - a[0], d[1] - a[1]) / 3.3),
+              ),
+              Math.max(1, h === b.h ? b.stories : Math.round(h / 3.3)),
+            );
+            return;
+          }
+          pierced(
+            shell,
             a,
             d,
-            y - 0.6,
-            y + back,
-            y + back,
+            Math.min(
+              y,
+              height(data.heights, ...a),
+              height(data.heights, ...d),
+            ) - 0.55,
+            y + roofY({ ...b, h }, a),
+            y + roofY({ ...b, h }, d),
             color,
-            i,
-            Math.max(1, Math.round(Math.hypot(d[0] - a[0], d[1] - a[1]) / 3.3)),
-            b.stories,
           );
-          return;
-        }
-        pierced(
-          shell,
-          a,
-          d,
-          Math.min(y, height(data.heights, ...a), height(data.heights, ...d)) -
-            0.55,
-          y + roofY(b, a),
-          y + roofY(b, d),
-          color,
-        );
-      });
-    }
+        });
+      }
     for (const f of facades(b)) {
       const t = seed(f.address || String(b.id));
       const offset = atStreet(f.a, f.b, 0.07);
@@ -424,7 +450,7 @@ export function buildings(
       const a = shift(f.a),
         d = shift(f.b);
       const width = Math.hypot(d[0] - a[0], d[1] - a[1]);
-      const h = b.pitch?.eave ?? b.h;
+      const h = frontHeight(b, f);
       const col =
         f.use === "public" || f.use === "industrial"
           ? "#d7cbb9"
@@ -452,7 +478,7 @@ export function buildings(
             pavementHeight(data.heights, ...atStreet(fit.a, fit.b, 0)) +
             sidewalkRise;
           const high = base + fit.height - 0.14;
-          const section = (rings: Point[][], level: number, tint: T.Color) => {
+          const section = (rings: Point[][], level: number, tint?: T.Color) => {
             top(alt.upperRoofs, { ...b, h: level - y, rings }, i, y);
             for (const ring of rings)
               ring.forEach((point, index) => {
@@ -476,13 +502,13 @@ export function buildings(
                   bottom,
                   level,
                   level,
-                  tint,
+                  tint ?? brickBeside(point, next),
                 );
               });
           };
           section(fit.upper, high, new T.Color(fit.brick));
-          for (const rings of fit.remaining ?? [])
-            section(rings, y + b.h, color);
+          for (const [k, rings] of (fit.remaining ?? []).entries())
+            section(rings, y + (fit.levels?.[k] ?? b.h));
         }
       }
       if (elevation) {
@@ -1029,7 +1055,7 @@ export function details(
         );
       };
       const n = storeys(b, f),
-        h = b.pitch?.eave ?? b.h,
+        h = frontHeight(b, f),
         floor = h / n;
       const trim = k % 3 === 0 ? "#43362f" : "#f5e6c9",
         iron = k % 4 === 1 ? "#ece2d1" : "#273032";

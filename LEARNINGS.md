@@ -4,6 +4,26 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="hidden-homes"></a>
+## 2026-12-22 | Why do some homes look right and others clearly wrong?
+
+**Question.** One home on the pilot street stood one floor short, in the wrong brick and with its stair on the wrong side. Which classes of error does it stand for, and can shared methods fix them?
+
+**Causes.** (1) Its photos were rejected, rightly: trees or a van hide it in the three street views, and two others look at the corner building in front of it. It therefore borrowed the drawing of another home, chosen without looking at its brick or stair. On Drolet 19 of 54 homes are in that position. (2) One mapped roof covers 17 homes there and carries a single height, 7.5 m. The survey measures 10.3 m at a test home. (3) A fifth of the mapped street wall (21 of 107 km) belongs to no address, mostly the long sides of corner homes, and was drawn blank. (4) Side walls took one brick per block.
+
+**What changed.**
+
+- [Height per home](neighbourhood/home_heights.py) from the 2015 laser survey, corrected by the floors in the assessment roll, or from the photos where a home was drawn. 2,357 homes get their own. Against 421 photo-measured homes, before the photos were allowed to decide: more than 2 m off fell from 22.8% to 10.7%, median error from 0.90 to 0.76 m.
+- [Facts of hidden homes](neighbourhood/house_facts.md): brick, floors and stair side, with "unsure" allowed. One low-effort Sonnet call per home, read for 169 homes held back so far. On the 21 Drolet homes with a measured stair for which it named a side, it agreed on 20. The other, 7407-7411, has a corner stair with its foot at one end and its landing at the other. The borrowed drawing now takes the brick and turns to put its stair on the known side.
+- [Side walls](neighbourhood/side_walls.py): 1,322 stretches go to the nearest home and get plain windows.
+- Solid walls take the brick of the nearest front. Homes with a brick porch no longer lend their drawing.
+
+**Limits.** The windows, doors and ironwork of a hidden home are still borrowed. The windows on side walls are invented. The survey predates anything built after 2015. Photo colours of shaded brick are judged by eye. The prompt for the stair was corrected after looking at a test home, so that home is development data. The agreement above was measured with the corrected prompt.
+
+**Replay.** Rebuild `facades.bin`, then `home_heights`, `side_walls`, `house_facts <reader roots>` and `house_release` again, which cuts the shared roofs at the new heights.
+
+**Next test.** Facts need far less of a view than a drawing. Read them for homes on streets whose photos are not on the mini yet, and count stairs and floors against a hand-checked sample.
+
 <a id="drolet-detail"></a>
 ## 2026-12-22 | Can city photos give every street the detail Drolet had?
 

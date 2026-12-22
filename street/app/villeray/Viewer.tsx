@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { search, type Place } from "./geo";
+import { frontHeight, search, type Place } from "./geo";
 import type { Scene } from "./scene";
 import {
   evidenceLabel,
@@ -786,8 +786,10 @@ export default function Viewer() {
           <h2>{selection.name}</h2>
           <div className={s.figures}>
             <div>
-              <strong>{(roof.pitch?.ridge ?? roof.h).toFixed(1)} m</strong>Roof
-              height
+              <strong>
+                {(roof.pitch?.ridge ?? frontHeight(roof, face)).toFixed(1)} m
+              </strong>
+              Roof height
             </div>
             {face && (
               <div>

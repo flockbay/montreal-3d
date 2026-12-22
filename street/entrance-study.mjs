@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
+import { mappedOnly } from "./block-layout.mjs";
 import { observations } from "./app/villeray/observations.ts";
 import { attachFronts, shopPlaces, frontKey } from "./app/villeray/shops.ts";
 import { furnish } from "./app/villeray/elevation.ts";
@@ -115,7 +116,10 @@ function variant(layout, source, face, roof, shop, entrance) {
           0.5 - p.u / width > entrance.landing[0] - 0.05
         )
           return false;
-        if (entrance.entranceBand && (p.kind === "balcony" || p.kind === "door")) {
+        if (
+          entrance.entranceBand &&
+          (p.kind === "balcony" || p.kind === "door")
+        ) {
           const [left, right, ceiling] = entrance.entranceBand;
           const x = 0.5 - p.u / width;
           if (x >= left && x <= right && p.y - p.h / 2 < ceiling) return false;
@@ -225,6 +229,7 @@ export function study(
 ) {
   const { buildings } = district("district"),
     shops = district("shops");
+  mappedOnly(buildings);
   attachFronts(shops, buildings);
   const edges = new Set();
   for (const { shop } of shopPlaces(shops, buildings)) {

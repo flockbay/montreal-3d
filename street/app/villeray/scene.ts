@@ -38,6 +38,7 @@ import {
   type Place,
   type Point,
   type Roof,
+  frontHeight,
 } from "./geo";
 import {
   bindDrawings,
@@ -67,8 +68,7 @@ export async function start(
 ) {
   const phone = Math.min(screen.width, screen.height) < 600;
   // A phone shows no more than a quarter of the full photograph's pixels.
-  const aerial =
-    phone ? "ground-phone" : "ground";
+  const aerial = phone ? "ground-phone" : "ground";
   const [
     file,
     texture,
@@ -733,7 +733,7 @@ export async function start(
     if (!face) return false;
     const fit = byName.get(row.name);
     const f = fit ? { ...face, a: fit.a, b: fit.b } : face;
-    const h = fit?.height ?? roof.h;
+    const h = fit?.height ?? frontHeight(roof, face);
     const eye = streetEye(
       f,
       h,

@@ -19,6 +19,10 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] [Rebuild Drolet from city photos and retire the film](LEARNINGS.md#drolet-rebuild).
 - [x] Read the 155 homes drawn before 22 December again. [117 redrawn, 13 kept, 25 withdrawn](LEARNINGS.md#second-reading).
 - [x] [Bring other streets to the detail Drolet had](LEARNINGS.md#drolet-detail).
+- [x] [Give each home its own height, the brick and stair side its photos show, and windows on its side wall](LEARNINGS.md#hidden-homes).
+- [ ] Hidden homes: 19 on Drolet still borrow their windows and doors. Try other public street photos, or new phone photos taken without leaves.
+- [ ] Check four homes whose photos disagree with both survey and records: 7463 Boyer, 7511 Chabot, 7756–7764 De Gaspé and 7310 Chabot.
+- [ ] Drop views where another building stands in front of the home, as in two of the five photos of 7413 rue Drolet.
 - [ ] Read more homes: only 128 more have photos on the mini. Download, crop and delete street by street, after homes load by area.
 - [ ] Ground steps: doors at sidewalk level still get a stoop, and wide steps are drawn narrow.
 - [ ] Roof edges: put arched parapets in the plane of the wall and draw finials, brackets and shingled overhangs.

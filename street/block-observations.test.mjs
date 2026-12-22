@@ -8,7 +8,7 @@ import {
   streetEye,
   mainFace,
 } from "./app/villeray/observations.ts";
-import { inside } from "./app/villeray/geo.ts";
+import { frontHeight, inside } from "./app/villeray/geo.ts";
 
 const data = JSON.parse(
   gunzipSync(readFileSync("public/district/district.bin")),
@@ -45,6 +45,12 @@ test("municipal image applies once to the projected wall fragment", () => {
     0,
   );
 });
+test("a home opens on its front, even when its side wall is longer", () => {
+  const front = { address: "a", a: [0, 0], b: [8, 0] };
+  const side = { address: "a", a: [8, 0], b: [8, 14], side: true };
+  assert.equal(mainFace({ faces: [front, side] }, "a"), front);
+  assert.equal(mainFace({ faces: [side, front] }, "a"), front);
+});
 test("left in a photo maps towards B, lower pixels map towards the ground and adjacent doors stay separate", () => {
   const m = observations([roof], [sample]).get(face);
   assert.equal(m.color, sample.color);
@@ -52,7 +58,7 @@ test("left in a photo maps towards B, lower pixels map towards the ground and ad
   assert.equal(windows.length, 2);
   const left = windows.find((p) => p.u > 0);
   assert.ok(Math.abs(left.u - w * (0.5 - 0.1 - 0.21 / 2)) < 1e-5);
-  assert.ok(Math.abs(left.y - roof.h * (1 - 0.15 - 0.2 / 2)) < 1e-5);
+  assert.ok(Math.abs(left.y - frontHeight(roof, face) * (1 - 0.15 - 0.2 / 2)) < 1e-5);
   assert.ok(Math.abs(left.w - w * 0.21) < 1e-5);
   assert.equal(m.openings.filter((p) => p.kind === "door").length, 2);
 });

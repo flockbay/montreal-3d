@@ -1,4 +1,4 @@
-import type { Face, Roof, District } from "./geo";
+import { frontHeight, type Face, type Roof, type District } from "./geo.ts";
 import type { Pole } from "./curb";
 
 type Opening = {
@@ -41,7 +41,8 @@ function width(f: Face) {
 export function mainFace(roof: Roof, address: string) {
   let face: Face | undefined;
   for (const f of roof.faces)
-    if (f.address === address && (!face || width(f) > width(face))) face = f;
+    if (f.address === address && !f.side && (!face || width(f) > width(face)))
+      face = f;
   return face;
 }
 
@@ -137,7 +138,7 @@ function panels(shapes: Opening[], w: number, h: number) {
 }
 
 export function storeys(b: Roof, f: Face) {
-  const h = b.pitch?.eave ?? b.h;
+  const h = frontHeight(b, f);
   const n = f.floors || b.stories;
   return h / n > 2.15 && h / n < 5.4 ? n : Math.max(1, Math.round(h / 3.2));
 }
@@ -202,13 +203,9 @@ export function observations(buildings: Roof[], rows: Observation[]) {
       const openings = panels(
         row.openings,
         width(face),
-        roof.pitch?.eave ?? roof.h,
+        frontHeight(roof, face),
       );
-      fillEmptyStoreys(
-        openings,
-        roof.pitch?.eave ?? roof.h,
-        storeys(roof, face),
-      );
+      fillEmptyStoreys(openings, frontHeight(roof, face), storeys(roof, face));
       if (color || openings.length)
         result.set(face, {
           color,

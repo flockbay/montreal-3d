@@ -6,7 +6,8 @@ import { MeshLambertMaterial } from "three";
 import { archParts, craft, doorParts, hangings } from "./app/villeray/craft.ts";
 import { bindDrawings, facadeMeshes } from "./app/villeray/facades.ts";
 import { narrow } from "./app/villeray/narrow.ts";
-import { fitted, flush, typicals } from "./app/villeray/typical.ts";
+import { fitted, flush, stairSide, typicals } from "./app/villeray/typical.ts";
+import { frontHeight } from "./app/villeray/geo.ts";
 import { glazed, surfaces } from "./app/villeray/surfaces.ts";
 const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
@@ -84,6 +85,43 @@ test("homes nobody has read borrow a similar one that fits before the sidewalk",
     [...typicals(district, bound).values()].map((p) => p.sections[0].model?.drawing.name),
     [...plans.values()].map((p) => p.sections[0].model?.drawing.name),
   );
+});
+
+test("a borrowed home wears the brick and keeps the stair side its photos show", () => {
+  const district = asset("district");
+  const bound = bindDrawings(district.buildings, drawings);
+  let bricks = 0,
+    sides = 0;
+  for (const [face, plan] of typicals(district, bound)) {
+    const { brick, stair } = face.seen ?? {};
+    if (!brick || plan.narrow) continue;
+    bricks++;
+    assert.equal(plan.brick, brick);
+    const [{ model, mirror }] = plan.sections;
+    assert.equal(model.drawing.brick, brick);
+    if (plan.sections.length > 1 || !["left", "right"].includes(stair)) continue;
+    const drawn = fitted(model, mirror, "", face.a, face.b, 8);
+    if (stairSide(drawn) === "none") continue;
+    sides++;
+    assert.equal(stairSide(drawn), stair, face.address);
+  }
+  assert.ok(bricks > 40, String(bricks));
+  assert.ok(sides > 5, String(sides));
+});
+
+test("homes of unequal height under one roof each keep their own", () => {
+  const district = asset("district");
+  let homes = 0;
+  for (const roof of district.buildings)
+    for (const face of roof.faces) {
+      if (face.h === undefined) continue;
+      homes++;
+      assert.equal(frontHeight(roof, face), face.h);
+      assert.ok(roof.homes.some((v) => v.h === face.h), face.address);
+    }
+  assert.ok(homes > 2000);
+  assert.equal(frontHeight({ h: 7 }, {}), 7);
+  assert.equal(frontHeight({ h: 7, pitch: { eave: 4 } }, { h: 9 }), 4);
 });
 
 test("a turned and stretched home keeps its parts on its boxes", () => {
