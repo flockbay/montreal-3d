@@ -33,7 +33,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Limits.** One AI reviewer, one vote, the same development homes each round, and the working photo as reference. Scores moved by up to two homes in each direction with little change in the drawings, so the last step shows no gain. Stair remarks stay frequent and only get milder. Nothing here measures borrowed homes, which most of Villeray still is.
 
-**Phone cost.** With the processor slowed four times, street view on the final data takes 25 ms a frame against 33 before and holds 199 MB against 226. It draws 2.2 M triangles against 1.8 M. `facades.bin` went from 2.8 to 2.0 MB. Load times vary by about a second between runs.
+**Phone cost.** With the processor slowed four times, street view on the fifth-round build takes 25 ms a frame against 33 before and holds 199 MB against 226. It draws 2.2 M triangles against 1.8 M. `facades.bin` went from 2.8 to 2.0 MB. Load times vary by about a second between runs.
 
 **Next test.** Repeat the audit on homes from an untouched street, with reserved photos.
 
