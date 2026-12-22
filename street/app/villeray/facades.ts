@@ -79,6 +79,8 @@ export type Drawing = {
   // Drawn in full, stairs included.
   full?: boolean;
   flight: [XYZ, XYZ][];
+  // The colour of the treads, and whether boards close the gaps between them.
+  stair?: [string, boolean];
 };
 export type Sign = [number, number, number, number, number, string, string];
 export type Drawings = Map<Face, Drawing>;
@@ -589,7 +591,7 @@ export function facadeMeshes(
   const unit = new T.BoxGeometry();
   const up = new T.Vector3(0, 1, 0);
   const treadMaterial = new T.MeshLambertMaterial({
-    color: "#58544d",
+    vertexColors: true,
     side: T.DoubleSide,
   });
   type Fit = ReturnType<typeof approach>;
@@ -748,7 +750,8 @@ export function facadeMeshes(
   function settle(rows: Drawing[], walks: Walks) {
     const fitted: Block["fitted"] = [];
     const made: T.Mesh[] = [];
-    const steps: number[] = [];
+    const steps: number[] = [],
+      stepColors: number[] = [];
     const drives: number[] = [],
       driveColors: number[] = [];
     const sheets: number[] = [],
@@ -805,6 +808,16 @@ export function facadeMeshes(
             new T.Vector3(x, h, z).applyMatrix4(frame).toArray(),
           ),
         );
+        if (d.stair?.[1])
+          vertices.push(
+            ...[a[0], a[1]].map(([x, , z]) =>
+              new T.Vector3(x, 2 * top - a[0][1], z).applyMatrix4(frame).toArray(),
+            ),
+            ...[a[1], a[0]].map(([x, y, z]) =>
+              new T.Vector3(x, y, z).applyMatrix4(frame).toArray(),
+            ),
+          );
+        const paint = new T.Color(d.stair?.[0] ?? "#58544d");
         for (const [p, q, r, s] of [
           [0, 1, 2, 3],
           [7, 6, 5, 4],
@@ -812,8 +825,12 @@ export function facadeMeshes(
           [1, 5, 6, 2],
           [2, 6, 7, 3],
           [3, 7, 4, 0],
+          ...(d.stair?.[1] ? [[8, 9, 10, 11]] : []),
         ])
-          for (const j of [p, q, r, p, r, s]) steps.push(...vertices[j]);
+          for (const j of [p, q, r, p, r, s]) {
+            steps.push(...vertices[j]);
+            stepColors.push(paint.r, paint.g, paint.b);
+          }
       }
     }
     if (pathVertices.length)
@@ -821,7 +838,7 @@ export function facadeMeshes(
     if (drives.length)
       made.push(painted(drives, driveColors, both, "driveways"));
     if (sheets.length) made.push(painted(sheets, sheetColors, both, "slopes"));
-    if (steps.length) made.push(painted(steps, [], treadMaterial, "treads"));
+    if (steps.length) made.push(painted(steps, stepColors, treadMaterial, "treads"));
     return { fitted, made };
   }
   const blocks = new Map<string, Block>();

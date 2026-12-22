@@ -318,6 +318,9 @@ def merged(out):
         path = out / "doors" / f"{key}.json"
         if path.exists():
             reading["doors"] = json.loads(path.read_bytes())
+        path = out / "stairs" / f"{key}.json"
+        if path.exists():
+            reading["stairs"] = json.loads(path.read_bytes())
     return readings
 
 

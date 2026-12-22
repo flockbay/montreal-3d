@@ -111,15 +111,15 @@ def scale(plan):
     return min(70, 1500 / max(plan["width"] + 2 * MARGIN, plan["height"] + 3))
 
 
-def crop(walls, plan, meta, image, s=None):
+def crop(walls, plan, meta, image, s=None, margin=MARGIN, below=BELOW):
     """Straighten the photo on the main wall's plane, so balconies and stairs stay whole."""
     s = s or scale(plan)
-    w = round((plan["width"] + 2 * MARGIN) * s)
-    h = round((plan["height"] + BELOW + ABOVE) * s)
+    w = round((plan["width"] + 2 * margin) * s)
+    h = round((plan["height"] + below + ABOVE) * s)
     origin, basis = frame(walls[0])
-    x = plan["origin"] - MARGIN + (np.arange(w) + 0.5) / s
+    x = plan["origin"] - margin + (np.arange(w) + 0.5) / s
     points = origin + x[:, None] * basis[:, 0]
-    z = ((h - np.arange(h) - 0.5) / s - BELOW)[:, None]
+    z = ((h - np.arange(h) - 0.5) / s - below)[:, None]
     pose, heading = projection.camera(meta)
     u, v = projection.project(points, z, pose, heading)
     return projection.sample(

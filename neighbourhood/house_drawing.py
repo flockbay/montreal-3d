@@ -5,7 +5,7 @@ from statistics import median
 
 import numpy as np
 
-from neighbourhood import house_craft, house_inset, house_parts, house_site, house_trim
+from neighbourhood import house_climb, house_craft, house_inset, house_parts, house_site, house_trim
 from neighbourhood.block_architect import cells
 from neighbourhood.house_blocks import face, holes, segments
 from neighbourhood.house_views import ABOVE, BELOW, MARGIN
@@ -580,6 +580,17 @@ def draw(house, reading, level=None):
         end = max(out + 60, min(out + 275, yard - 20))
         seen, eye = local(name, frame.x(s["foot_x"])), eye_at(name)
         landing[4] = "access"
+        close = reading.get("stairs")
+        if close:
+            wall = next(w for w in house["walls"] if w[0] == name)
+            climbed = house_climb.climb(
+                landing, start, close, *house_climb.footing(close, frame, eyes(house).get("front"), wall),
+                yard, house_climb.free(house["walls"], wall),
+            )
+            if climbed:
+                plans[name].update(climbed)
+                plans[name]["stair"] = [close["treads"], close["closed"]]
+                continue
         swept = s["shape"] == "curved" and s["foot_direction"] == "toward_street" and sweeping(landing, seen, eye, yard)
         if swept:
             plans[name]["access"], plans[name]["flight"] = swept

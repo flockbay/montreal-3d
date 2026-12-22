@@ -101,7 +101,7 @@ def drawing(f, name, width, m):
             if m.get("yard")
             else {}
         ),
-        **{k: m[k] for k in ("surface",) if k in m},
+        **{k: m[k] for k in ("surface", "stair") if k in m},
         **(
             {
                 "signs": [

@@ -1,0 +1,85 @@
+import math
+import unittest
+
+from neighbourhood import house_climb
+
+DECK = [200, 600, 500, 1.2, "access"]
+FREE = [-math.inf, math.inf]
+
+
+class Ruler:
+    """A frame whose pixels are metres."""
+
+    start, stretch = 0.0, 1.0
+
+    def x(self, v):
+        return v
+
+    def y(self, v):
+        return v
+
+
+def stair(**change):
+    return dict(side="right", course="curve", foot_seen=True, foot_x=0, foot_y=0) | change
+
+
+def seen(x, z, eye):
+    """Where a foot at `x`, `z` metres before the wall shows on the plane of the wall."""
+    t = eye["z"] / (eye["z"] - z)
+    return dict(foot_x=eye["x_left"] + (x - eye["x_left"]) * t, foot_y=eye["h"] * (1 - t))
+
+
+class ClimbTest(unittest.TestCase):
+    eye = {"x_left": -3.0, "z": 10.0, "h": 2.4}
+    wall = ["w", 0.0, 7.0, 0.0]
+
+    def climb(self, x, z, ends=FREE, **change):
+        s = stair(**seen(x, z, self.eye), **change)
+        return house_climb.climb(DECK, 400, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), 480, ends)
+
+    def test_foot_height_in_the_photo_gives_the_distance_from_the_wall(self):
+        at, z = house_climb.footing(stair(**seen(6.0, 2.0, self.eye)), Ruler(), self.eye, self.wall)
+        self.assertAlmostEqual(z, 200 + house_climb.BIAS)
+        self.assertAlmostEqual(at(200), 800)
+
+    def test_stair_along_the_wall_stays_beside_it(self):
+        made = self.climb(7.5, 0.9, course="along")
+        count, _, route = made["flight"]
+        self.assertEqual(made["access"], "right")
+        self.assertGreater(route[-1][0], 880)
+        self.assertLess(route[-1][2], 150)
+
+    def test_bending_stair_ends_where_the_foot_was_seen(self):
+        x, y, z = self.climb(6.0, 2.4)["flight"][2][-1]
+        self.assertEqual(y, 860)
+        self.assertLess(abs(x - 800), 60)
+        self.assertLess(abs(z - 240), 60)
+
+    def test_stair_with_a_corner_turns_on_a_landing(self):
+        head, turn, foot = self.climb(5.6, 2.9, course="corner")["landingFlight"][2]
+        self.assertEqual((head[0], head[2]), (600, turn[2]))
+        self.assertEqual((turn[0], turn[1]), (foot[0], 500))
+
+    def test_stair_turns_before_a_part_of_the_house_that_stands_forward(self):
+        walls = [self.wall, ["bay", 7.0, 9.0, 2.0]]
+        ends = house_climb.free(walls, self.wall)
+        self.assertEqual(ends, [-math.inf, 900])
+        made = self.climb(8.5, 2.6, ends, course="corner")
+        self.assertLessEqual(made["landingFlight"][2][1][0] + house_climb.SPAN / 2, 900)
+
+    def test_stair_seen_too_short_to_climb_reaches_further_along_the_wall(self):
+        s = stair(**seen(4.1, 1.0, self.eye))
+        x, _, z = house_climb.climb(DECK, 400, s, lambda z: 610, 100, 200, FREE)["flight"][2][-1]
+        self.assertGreater(x, 750)
+        self.assertLessEqual(z, 170)
+
+    def test_stair_blocked_at_the_side_leaves_from_the_front(self):
+        made = house_climb.climb(DECK, 400, stair(), lambda z: 610, 300, 480, [-math.inf, 650])
+        self.assertEqual(made["access"], [355, 445])
+
+    def test_stair_without_room_is_refused(self):
+        self.assertIsNone(house_climb.climb(DECK, 400, stair(), lambda z: 610, 100, 200, [-math.inf, 650]))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -933,6 +933,7 @@ def construct(plan, width):
         else flight(plan["flight"])
         if "flight" in plan
         else None,
+        **({"stair": plan["stair"]} if "stair" in plan else {}),
         "iron": iron,
         "brick": plan["brick"],
         "wallCells": wall,
