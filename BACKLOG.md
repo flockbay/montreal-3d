@@ -8,6 +8,7 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 
 - [x] [Survey about 150 corners, shops, recent condos, apartment blocks, schools and churches for missing blocks](LEARNINGS.md#corner-survey).
 - [x] Build the common ones, with dormers, arcades and vestibules.
+- [ ] Correct wall colours for the light in each city photo, and score them against the [Drolet film](LEARNINGS.md#drolet-rebuild).
 - [ ] Draw stairs inside a passage. The survey found one in 135 buildings.
 - [x] [Draw the second façade of corner buildings](LEARNINGS.md#corner-sides) where city photos show it. Cut and rounded corners are still drawn square.
 - [ ] Load homes by area. All drawn homes download at the start, about 6 KB each. Do this before going much past 600 homes.

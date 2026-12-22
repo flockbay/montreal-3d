@@ -28,6 +28,8 @@ The 40 homes that passed `doubts` contain 220 of the film's 248 openings within 
 
 **The film is not always right.** The even side was only filmed from across the street, and its models are partly guesses. At 7334 and 7359 the photos show balconies and windows the film model lacks. Two film lots are placeholders. The odd side is the fairer check.
 
+**Colour is not corrected.** The reader copies the wall colour as it appears in the photo. At 7349-7351, a city photo against a dark sky gives brown brick (#7C6659) where the film model has yellow brick. Colour was not scored on the other homes.
+
 **Checks changed after scoring.** Openings seen partly through leaves were as accurate as clear ones, so they no longer hold a home back. Openings the model inferred were wrong about half the time, so they still do. Homes with under two openings per storey are now held too. Drolet is therefore development data, and these rules need a fresh street.
 
 **Outcome.** 37 homes published with wall textures, 17 held back and shown as generic homes. The film models, their loader and the guided walk left the viewer.
