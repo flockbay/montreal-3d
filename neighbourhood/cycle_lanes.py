@@ -19,7 +19,7 @@ ROOT = HERE.parent
 # Kinds of paint, as the viewer numbers them.
 KINDS = {
     "white": 0, "yellow": 1, "sharrow": 2, "blue": 3, "green": 4, "surface": 5,
-    "bicycle": 6, "diamond": 7, "arrow": 8, "turn": 9,
+    "bicycle": 6, "diamond": 7, "arrow": 8, "turn": 9, "path": 10,
 }
 # Length and width of each symbol.
 SYMBOLS = {
@@ -62,6 +62,7 @@ def layouts(streets):
     of = {i: g for g in seen for i in g["ids"]}
     lines = [sh.LineString(s.line.points) for s in streets]
     tree = sh.STRtree(lines)
+    season = {r["id"]: r["season"] for r in routes()}
     covered = {}
     for route in routes():
         if route["id"] not in of or route["kind"] == "offroad":
@@ -81,10 +82,9 @@ def layouts(streets):
     best = {}
     for (i, route), length in covered.items():
         if length > 0.25 * lines[i].length and length > best.get(i, (0,))[0]:
-            best[i] = (length, of[route])
-    season = {r["id"]: r["season"] for r in routes()}
+            best[i] = (length, of[route], season[route])
     found = {}
-    for i, (_, entry) in best.items():
+    for i, (_, entry, open_) in best.items():
         s = streets[i]
         sides = {}
         for word in ("right", "left", *COMPASS):
@@ -92,9 +92,7 @@ def layouts(streets):
                 sides[side_of(s, word)] = forms[entry[word]]
         if "both" in entry:
             sides = {1: forms[entry["both"]], -1: forms[entry["both"]]}
-        found[id(s)] = dict(
-            sides=sides, entry=entry, cleared=all(season[k] == "year-round" for k in entry["ids"])
-        )
+        found[id(s)] = dict(sides=sides, entry=entry, cleared=open_ == "year-round")
     return found
 
 
@@ -301,6 +299,16 @@ def draw(street, side, form, a, b, openings=(), buses=(), parked=(), stops=None)
     return dict(paint=pen.paint, posts=pen.posts, islands=pen.islands)
 
 
+def strips(street, side, form, a, b):
+    """The ground of the lane on one side of a block, for keeping cars off it."""
+    if not form.get("lane"):
+        return []
+    pen, steps = Pen(street, side), np.linspace(a, b, max(2, int((b - a) / 5)))
+    near, far = form["lane"]
+    ring = [pen.at(s, near) for s in steps] + [pen.at(s, far) for s in steps[::-1]]
+    return [sh.Polygon(ring).buffer(0)]
+
+
 def shared(street, room, a, b, every=48, aside=0.45):
     """Sharrows in the traffic lanes, `aside` metres to the right of their middles."""
     pen = Pen(street, 1)
@@ -355,12 +363,20 @@ def turn_boxes():
 
 
 def path_lines(points, wide=0.1):
-    """The dashed yellow line in the middle of a path of its own."""
-    line, paint = sh.LineString(points), []
+    """The asphalt of a path of its own, and the dashed yellow line in its middle."""
+    line = sh.LineString(points)
+    paint = [[*p, *q, 3.0, KINDS["path"]] for p, q in zip(points, points[1:])]
     for s in np.arange(1, line.length - 2, 6):
         p, q = line.interpolate(s), line.interpolate(s + 3)
         paint.append([p.x, p.y, q.x, q.y, wide, KINDS["yellow"]])
     return paint
+
+
+def plazas():
+    """Routes over a street that is closed to cars, each with the side and the form of its lanes."""
+    forms, seen = evidence()
+    by = {r["id"]: r for r in routes()}
+    return [(by[i], -1, forms[g["plaza"]]) for g in seen if "plaza" in g for i in g["ids"] if i in by]
 
 
 def own_paths():

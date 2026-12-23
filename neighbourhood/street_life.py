@@ -144,6 +144,9 @@ def asphalt(street, paved):
         found = street.roadside(rays, paved)
         if np.isfinite(found).mean() > 0.4 and np.nanmedian(found) < street.usual[side] - 3:
             edges[side] = float(np.nanmedian(found))
+        # The kerb across both carriageways of a boulevard belongs to the other one.
+        if street.oneway and street.usual[side] > street.usual[-side] + 6:
+            edges[side] = min(edges.get(side, 99), street.usual[-side])
     return edges
 
 
@@ -769,7 +772,7 @@ def build(folder):
     crossing_tree = sh.STRtree([sh.LineString(c) for c in crossings])
 
     cars, lamps, posts, signals, plates = [], [], [], [], []
-    axes, bollards, bike_signs, medians, lane_ends = [], [], [], [], []
+    axes, bollards, bike_signs, medians, lane_ends, lane_ground = [], [], [], [], [], []
     rides = cycle_lanes.layouts([s for s in streets if None not in s.usual.values()])
     for s in streets:
         if None in s.usual.values():
@@ -874,6 +877,7 @@ def build(folder):
                 bollards += [r2(*p[:2]) + [p[2]] for p in drawn["posts"]]
                 medians += [[[r2(*c) for c in ring] for ring in rings] for rings in drawn["islands"]]
                 lane_ends += cycle_lanes.ends(s, side, form, a, b)
+                lane_ground += cycle_lanes.strips(s, side, form, a, b)
             if ride and ride["entry"].get("street"):
                 paint += [r2(*p[:5]) + [p[5]] for p in (
                     cycle_lanes.shared(s, flow, a, b, 30, 0) if ride["entry"]["street"] == "velorue" else cycle_lanes.shared(s, flow, a, b)
@@ -906,6 +910,12 @@ def build(folder):
                 t += every
 
     paint += [r2(*p[:5]) + [p[5]] for p in cycle_lanes.crossings(lane_ends) + cycle_lanes.turn_boxes()]
+    for route, side, form in cycle_lanes.plazas():
+        s = Street(Line(route["points"]), {"highway": "pedestrian", "name": route["name"]}, str(route["id"]))
+        s.measure(tree, walks, paved)
+        if s.usual[side] is not None:
+            drawn = cycle_lanes.draw(s, side, form, 5, s.line.length - 5)
+            paint += [r2(*p[:5]) + [p[5]] for p in drawn["paint"]]
     for route in cycle_lanes.own_paths():
         paint += [r2(*p[:5]) + [p[5]] for p in cycle_lanes.path_lines(route)]
 
@@ -1081,7 +1091,8 @@ def build(folder):
     within = sh.Polygon(src.map["boundary"][0])
     prints = [rectangle(np.array(c[:2]), c[2], MODELS[c[3]][1], MODELS[c[3]][2]) for c in cars]
     print_tree = sh.STRtree(prints)
-    dropped = set()
+    # Nor does one stand or drive on a cycle lane; a mirror may hang over its line.
+    dropped = set(print_tree.query([g.buffer(-0.25) for g in lane_ground], predicate="intersects")[1].tolist())
     for i, c in enumerate(cars):
         if i in dropped:
             continue

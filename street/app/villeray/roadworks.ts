@@ -18,6 +18,7 @@ const paints = [
   "diamond",
   "arrow",
   "turn",
+  "path",
 ] as const;
 /** x and z of both ends, width and paint; a symbol has a place, a heading, a length and a width. */
 type Stroke = [number, number, number, number, number, number];
@@ -492,7 +493,17 @@ export function roadworks(
   data.paint.forEach(([x, z, u, v, w, kind], i) => {
     const over = layer(x, z, 1);
     const paint = paints[kind];
-    if (paint in symbolCells)
+    if (paint === "path")
+      layer(x, z, 0).band(
+        [
+          [x, z],
+          [u, v],
+        ],
+        w,
+        "asphalt",
+        0.2,
+      );
+    else if (paint in symbolCells)
       over.square(x, z, u, v || 2.7, w || 1.15, paint, 0.6);
     else
       over.band(
@@ -501,7 +512,7 @@ export function roadworks(
           [u, v],
         ],
         w,
-        paint,
+        paint as Kind,
         (Math.floor(i / 9) * 0.377) % 1,
         3,
       );

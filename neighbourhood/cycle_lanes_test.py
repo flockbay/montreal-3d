@@ -89,6 +89,14 @@ class DrawTest(unittest.TestCase):
         self.assertGreater(len(strokes(zig, "yellow")), 4)
 
 
+class StripTest(unittest.TestCase):
+    def test_the_ground_of_a_lane_reaches_from_its_edge_to_its_edge(self):
+        (strip,) = cl.strips(Block(), 1, {**LANE, "lane": [2.2, 3.9]}, 10, 90)
+        self.assertAlmostEqual(strip.bounds[1], 8 - 3.9)
+        self.assertAlmostEqual(strip.bounds[3], 8 - 2.2)
+        self.assertAlmostEqual(strip.area, 80 * 1.7)
+
+
 class RoomTest(unittest.TestCase):
     def test_traffic_keeps_clear_of_lanes_and_parked_cars(self):
         room = cl.room(Block(8, 6), {1: {**LANE, "parking": 2.7}}, {1, -1})
