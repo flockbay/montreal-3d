@@ -172,7 +172,7 @@ export function blades(
             }else{
               out_+=lean.xy*wide+vec2(sin(lean.z),cos(lean.z))*t*t*tall*(.35+.5*dice.y);
               vec3 base=texture2D(turf,spot).rgb*grassTint;
-              vec3 hue=mix(vec3(.86,.98,1.),vec3(1.32,1.07,.86),fract(dice.y*7.+position.x*57.));
+              vec3 hue=mix(vec3(.82,.97,1.),vec3(1.3,1.1,.95),fract(dice.y*7.+position.x*57.));
               blade=base*hue*mix(.42,1.55,t);
             }
             transformed=vec3(p.x+c*out_.x-s*out_.y,level(p)+t*tall-.004,p.y+s*out_.x+c*out_.y);

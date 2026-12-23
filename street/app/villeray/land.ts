@@ -9,6 +9,8 @@ export type Land = {
   cover: { value: T.Texture };
   // The colour of the lawns alone, eight metres to a pixel.
   turf: { value: T.Texture };
+  // The natural colours of all the ground, one metre to a pixel.
+  ground: { value: T.Texture };
   lawn: { value: T.Texture };
   grassTint: { value: T.Color };
   snow: { value: number };
@@ -16,6 +18,7 @@ export type Land = {
 
 export function land(
   phone: boolean,
+  ground: T.Texture,
   lawn: T.Texture,
   grassTint: { value: T.Color },
   snow: { value: number },
@@ -31,6 +34,7 @@ export function land(
   return {
     cover: { value: cover },
     turf: { value: turf },
+    ground: { value: ground },
     lawn: { value: lawn },
     grassTint,
     snow,
@@ -39,7 +43,7 @@ export function land(
 
 // Uses the helpers of surfaceShader, so it goes into the body of one of its materials.
 export const landGlsl = `
-uniform sampler2D cover, turf, lawn;
+uniform sampler2D cover, turf, lawn, ground;
 uniform vec3 grassTint;
 float hash21( vec2 p ) { p = fract( p * vec2( .1031, .1130 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 7.13 ); }
 float mottle( vec2 p ) {
@@ -54,35 +58,57 @@ vec3 coverAt( vec2 p ) { return ( texture2D( cover, mapSpot( p ) ).rgb - .50196 
 // Mown park grass: tufts, clover, dry patches and bare earth where people walk.
 // \`wear\` runs from untouched to bare, \`px\` is the size of a pixel on the ground.
 vec3 lawnColor( vec2 p, float wear, float px, inout float relief ) {
-  vec3 base = texture2D( turf, mapSpot( p ) ).rgb;
-  float close = 1. - smoothstep( .02, .16, px ), middle = 1. - smoothstep( .15, 1.1, px );
+  // The fine picture brings mown stripes and wear. Near an edge it has paving mixed in.
+  vec3 kept = texture2D( ground, mapSpot( p ) ).rgb;
+  vec3 base = mix( texture2D( turf, mapSpot( p ) ).rgb, kept, smoothstep( .7, 1.9, coverAt( p ).r ) );
+  // From standing height a pixel is much longer than wide, and the grain shows across it.
+  float across = sqrt( max( 1e-8, abs( dFdx( p.x ) * dFdy( p.y ) - dFdx( p.y ) * dFdy( p.x ) ) ) );
+  float close = 1. - smoothstep( .012, .11, across ), middle = 1. - smoothstep( .1, .9, across );
   float blades = ( texture2D( lawn, p * .71 ).r - .268 ) * close;
   float tufts = texture2D( lawn, mat2( .131, .086, -.086, .131 ) * p ).r - .268;
+  float clumps = ( mottles( p * 5.3 + 11. ) - .5 ) * ( 1. - smoothstep( .03, .2, across ) );
   float patches = mottles( p * .55 ) - .5, fields = mottles( p * .043 + 3. ) - .5;
-  float dry = smoothstep( .1, .42, fields + patches * .35 );
-  vec3 c = base * mix( vec3( 1. ), vec3( 1.32, 1.06, 1.02 ), dry );
-  // Clover grows in rounded, darker and bluer islands.
-  float clover = smoothstep( .1, .17, mottles( p * .31 + 40. ) - .5 + patches * .3 ) * middle;
-  c *= mix( vec3( 1. ), vec3( .8, .94, .98 ), clover * .75 );
-  c *= clamp( 1. + blades * 1.9 + tufts * .95 * middle + patches * .32 * middle + fields * .3, .35, 1.9 );
+  float dry = smoothstep( .12, .45, fields + patches * .5 );
+  vec3 c = base * mix( vec3( 1. ), vec3( 1.42, 1.08, 1.12 ), dry * .8 );
+  // Clover grows in rounded, darker and bluer islands, white with flowers in places.
+  float islands = mottles( p * .31 + 40. ) - .5 + patches * .3;
+  float clover = smoothstep( .1, .16, islands ) * middle;
+  c *= mix( vec3( 1. ), vec3( .74, .9, 1.02 ), clover );
+  c *= clamp( 1. + blades * 2.5 + tufts * 1.35 * middle + clumps * .75 + patches * .42 * middle + fields * .28, .3, 2.1 );
+  vec2 cell = floor( p * 11. ), inCell = fract( p * 11. ) - .5;
+  float bloom = step( .9, hash21( cell ) ) * smoothstep( .26, .16, length( inCell - ( vec2( hash21( cell + 7. ), hash21( cell + 19. ) ) - .5 ) * .5 ) );
+  c = mix( c, vec3( .5, .5, .44 ), bloom * smoothstep( .14, .24, islands ) * ( 1. - smoothstep( .01, .05, across ) ) * .8 );
   c *= grassTint;
   float bare = smoothstep( .42, .62, wear + patches * .55 + tufts * .5 );
   vec3 soil = vec3( .155, .118, .08 ) * clamp( 1. + textureTone( aggregate, p * .67, .51 ) * 2.2 * middle + patches * .5, .5, 1.6 );
-  relief += blades * .012 * ( 1. - bare );
+  // Where the baked lawn leans to brown, the grass is thin and the earth shows between it.
+  float thin = smoothstep( .72, 1.05, base.r / max( base.g, .01 ) );
+  // Elsewhere a few small spots are worn through.
+  thin = max( thin, smoothstep( .27, .36, mottles( p * .19 + 71. ) - .5 + patches * .35 ) * .8 );
+  bare = max( bare, thin * clamp( .36 + clumps * 1.6 + patches * .9 + tufts * 1.8 * middle, 0., .85 ) );
+  relief += ( blades * .016 + clumps * .02 ) * ( 1. - bare );
   return mix( c, soil, bare );
 }
-// Paved or trodden ground takes its broad colour from the photograph and its grain from scans.
+// Paved or trodden ground: the picture says which it is and tints it, the grain comes from scans.
 vec3 hardColor( vec2 p, vec3 tone, float px, inout float relief ) {
   float close = 1. - smoothstep( .03, .22, px );
   float level = dot( tone, vec3( .3, .6, .1 ) );
-  float earthy = smoothstep( .012, .035, tone.r - tone.b - level * .1 );
+  float ragged = ( mottles( p * 1.7 + 3. ) - .5 ) * .035 * close;
+  float crisp = mix( .035, .006, close );
+  float loose = smoothstep( .165 - crisp, .165 + crisp, level + ragged );
+  float earthy = smoothstep( .3 - crisp * 4., .3 + crisp * 4., ( tone.r - tone.b ) / max( level, .01 ) + ragged * 3. );
   float grain = textureTone( aggregate, p * .31, .51 ), broad = textureTone( aggregate, p * .047, .51 );
+  float turned = textureTone( aggregate, mat2( .77, -.64, .64, .77 ) * p * .53, .51 );
   float stone = textureTone( castStone, p * .113, .49 );
   float cracks = textureTone( fractured, p * .13 + vec2( broad, stone ) * .2, .35 );
-  vec3 paved = tone * clamp( 1. + ( grain * 2. + min( cracks + .1, 0. ) * .7 ) * close + broad * 1.1 + stone * .8, .45, 1.7 );
-  vec3 earth = tone * clamp( 1. + ( textureTone( aggregate, p * .83, .51 ) * 2.6 ) * close + stone * 1.3 + broad * 1.2, .4, 1.8 );
-  relief += grain * .006 * close;
-  return mix( paved, earth, earthy );
+  vec3 paved = vec3( .094, .095, .098 ) * clamp( level / .1, .78, 1.4 )
+    * clamp( 1. + ( grain * 2.2 + min( cracks + .1, 0. ) * .9 ) * close + broad * 1.1 + stone * .8, .45, 1.7 );
+  vec3 gravel = vec3( .235, .226, .205 ) * clamp( level / .24, .8, 1.15 )
+    * clamp( 1. + ( grain + turned ) * 1.9 * close + broad * 1.3 + stone * .8, .4, 1.8 );
+  vec3 earth = vec3( .165, .128, .09 ) * clamp( level / .14, .75, 1.3 )
+    * clamp( 1. + textureTone( aggregate, p * .83, .51 ) * 2.8 * close + stone * 1.3 + broad * 1.2, .4, 1.8 );
+  relief += mix( grain, grain + turned, loose ) * .008 * close;
+  return mix( mix( paved, gravel, loose ), earth, earthy );
 }
 `;
 

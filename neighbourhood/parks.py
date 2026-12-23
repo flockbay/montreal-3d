@@ -625,7 +625,9 @@ def compile_park(name, bounds, photo, facilities, roofs):
     for kind in ("gravel", "asphalt", "concrete"):
         if kind in walks:
             ground = sh.union_all(walks[kind]).intersection(near.union(around)).difference(taken)
-            ground = ground.difference(drawn.buffer(0.9)).buffer(-0.5, 2).buffer(1.5, 3)
+            # What remains beside a drawn path is the same path, mapped a little to the side.
+            ground = ground.difference(drawn.buffer(0.9)).buffer(-0.75, 2).buffer(1.75, 3)
+            ground = sh.union_all([g for g in sh.get_parts(ground) if g.area > 18])
             park.surface(kind, ground.intersection(near.union(around)).difference(sh.union_all([drawn, taken])).simplify(0.06))
 
     masts = [tuple(p[0]) for t, p, _ in shapes_of if t.get("man_made") == "mast"]
