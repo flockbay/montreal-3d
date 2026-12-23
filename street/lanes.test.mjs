@@ -23,7 +23,10 @@ const slope = (x) => 40 + x / 10;
 
 test("Every kind of fence follows the ground to its own height", () => {
   fenceKinds.forEach((_, kind) => {
-    const g = fenceGeometry([[0, 0, 12, 0, kind, 1.8, 0.5, 0]], slope);
+    const { shape: g } = fenceGeometry(
+      [[0, 0, 12, 0, kind, 1.8, 0.5, 0]],
+      slope,
+    );
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const up = p.getY(i) - slope(p.getX(i));

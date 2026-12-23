@@ -191,3 +191,152 @@ export function pieces(
     return piece;
   });
 }
+
+const quarter = Math.PI / 2;
+/** A shape of upright faces, sorted by the side they look to. */
+class Sides extends T.Mesh {
+  readonly boundingSphere: T.Sphere;
+  private readonly box: T.Box3;
+  // Where the faces of each quarter start. The first two quarters follow again after the last, so
+  // that any three neighbours lie in one stretch.
+  private readonly starts: number[];
+  // The first and last direction that occur in each quarter, as unit vectors.
+  private readonly spans: [number, number][][];
+  private readonly whole: boolean;
+  constructor(
+    shape: T.BufferGeometry,
+    material: T.Material,
+    box: T.Box3,
+    starts: number[],
+    spans: [number, number][][],
+    whole: boolean,
+  ) {
+    super(shape, material);
+    this.box = box;
+    this.starts = starts;
+    this.spans = spans;
+    this.whole = whole;
+    this.boundingSphere = box.getBoundingSphere(new T.Sphere());
+  }
+  private shows(q: number) {
+    const { min, max } = this.box;
+    for (const [x, z] of this.spans[q])
+      if (
+        Math.max(x * (eye.x - min.x), x * (eye.x - max.x)) +
+          Math.max(z * (eye.z - min.z), z * (eye.z - max.z)) >
+        0
+      )
+        return true;
+    return false;
+  }
+  onBeforeRender(_render: T.WebGLRenderer, _scene: T.Scene, camera: T.Camera) {
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    const shown = [0, 1, 2, 3].map((q) => this.shows(q));
+    let first = 0,
+      many = 4;
+    for (let q = 0; q < 4; q++) {
+      let last = 3;
+      while (last >= 0 && !shown[(q + last) % 4]) last--;
+      if (last + 1 < many) [first, many] = [q, last + 1];
+    }
+    const { starts } = this;
+    this.geometry.setDrawRange(
+      starts[first],
+      starts[first + many] - starts[first],
+    );
+  }
+  onBeforeShadow() {
+    this.geometry.setDrawRange(
+      this.starts[0],
+      this.starts[4] - this.starts[0],
+    );
+  }
+  raycast(ray: T.Raycaster, hits: T.Intersection[]) {
+    if (!this.whole) return;
+    this.geometry.setDrawRange(0, Infinity);
+    super.raycast(ray, hits);
+  }
+}
+
+/**
+ * Cuts a shape made of upright faces into squares of `cell` metres that share its numbers. Each
+ * only draws the faces turned towards the eye. The owners follow their triangles.
+ */
+export function sides(
+  shape: T.BufferGeometry,
+  material: T.Material,
+  { cell, owners }: { cell: number; owners: number[] },
+): T.Mesh[] {
+  const index = shape.index!.array,
+    p = shape.attributes.position.array,
+    normal = shape.attributes.normal;
+  const angles = new Float32Array(owners.length);
+  // The streets cross at right angles: quarters are centred on the ways the walls face.
+  let c = 0,
+    s = 0;
+  for (let t = 0; t < owners.length; t++) {
+    const k = index[3 * t];
+    angles[t] = Math.atan2(normal.getZ(k), normal.getX(k));
+    c += Math.cos(4 * angles[t]);
+    s += Math.sin(4 * angles[t]);
+  }
+  const middle = Math.atan2(s, c) / 4;
+  type Square = {
+    box: T.Box3;
+    quarters: { triangles: number[]; low: number; high: number }[];
+  };
+  const squares = new Map<string, Square>();
+  const corner = new T.Vector3();
+  for (let t = 0; t < owners.length; t++) {
+    const [a, b, c] = [0, 1, 2].map((k) => index[3 * t + k] * 3);
+    const key = [0, 2]
+      .map((k) => Math.floor((p[a + k] + p[b + k] + p[c + k]) / 3 / cell))
+      .join();
+    let square = squares.get(key);
+    if (!square)
+      squares.set(
+        key,
+        (square = {
+          box: new T.Box3(),
+          quarters: [0, 1, 2, 3].map(() => ({
+            triangles: [],
+            low: Infinity,
+            high: -Infinity,
+          })),
+        }),
+      );
+    for (const k of [a, b, c])
+      square.box.expandByPoint(corner.set(p[k], p[k + 1], p[k + 2]));
+    const turned = Math.round((angles[t] - middle) / quarter);
+    const quarterOf = square.quarters[((turned % 4) + 4) % 4],
+      off = angles[t] - middle - turned * quarter;
+    quarterOf.triangles.push(t);
+    quarterOf.low = Math.min(quarterOf.low, off);
+    quarterOf.high = Math.max(quarterOf.high, off);
+  }
+  const sorted: number[] = [],
+    owned: number[] = [];
+  const made = [...squares.values()].map(({ box, quarters }, i) => {
+    const starts = [0, 1, 2, 3, 0, 1].map((q) => {
+      const from = sorted.length;
+      for (const t of quarters[q].triangles) {
+        sorted.push(index[3 * t], index[3 * t + 1], index[3 * t + 2]);
+        owned.push(owners[t]);
+      }
+      return from;
+    });
+    starts.push(sorted.length);
+    const spans = quarters.map(({ triangles, low, high }, q) =>
+      triangles.length
+        ? [low, (low + high) / 2, high].map((off): [number, number] => {
+            const angle = middle + q * quarter + off;
+            return [Math.cos(angle), Math.sin(angle)];
+          })
+        : [],
+    );
+    return new Sides(shape, material, box, starts, spans, i === 0);
+  });
+  shape.setIndex(new T.BufferAttribute(new Uint32Array(sorted), 1));
+  for (const mesh of made) mesh.userData.owners = owned;
+  return made;
+}

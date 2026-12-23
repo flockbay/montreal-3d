@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as T from "three";
-import { cutting, fineness, pieces } from "./app/villeray/pieces.ts";
+import { cutting, fineness, pieces, sides } from "./app/villeray/pieces.ts";
 
 /** Squares lying flat, each [x, z, side, height, what shows it]. */
 function squares(list) {
@@ -123,4 +123,52 @@ test("a coarser set stands in from afar, and every part stays whole in the squar
   assert.equal(made.length, 1);
   assert.deepEqual(new Set(drawn(made[0], 0, 100, 0)), new Set([0, 1, 2, 3]));
   assert.deepEqual(new Set(drawn(made[0], 0, 300, 0)), new Set([4]));
+});
+
+test("walls that look away are left out, wherever the eye stands", () => {
+  // A house of four walls, turned a little, and another far from it.
+  const position = [],
+    normal = [],
+    index = [];
+  for (const [x, z] of [
+    [0, 0],
+    [400, 0],
+  ])
+    for (let k = 0; k < 4; k++) {
+      const a = 0.3 + (k * Math.PI) / 2,
+        [nx, nz] = [Math.cos(a), Math.sin(a)];
+      const at = position.length / 3;
+      for (const [u, y] of [
+        [-5, 0],
+        [5, 0],
+        [5, 8],
+        [-5, 8],
+      ]) {
+        position.push(x + nx * 5 - nz * u, y, z + nz * 5 + nx * u);
+        normal.push(nx, 0, nz);
+      }
+      index.push(at, at + 1, at + 2, at, at + 2, at + 3);
+    }
+  const shape = new T.BufferGeometry();
+  shape.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+  shape.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
+  shape.setIndex(index);
+  const made = sides(shape, new T.Material(), {
+    cell: 100,
+    owners: Array.from({ length: 16 }, (_, t) => t >> 1),
+  });
+  for (let turn = 0; turn < 6.3; turn += 0.11)
+    for (const away of [2, 9, 60, 900]) {
+      const [x, z] = [away * Math.cos(turn), away * Math.sin(turn)];
+      const seen = new Set(made.flatMap((m) => drawn(m, x, 2, z)));
+      const wanted = [];
+      for (let w = 0; w < 8; w++) {
+        const [i, n] = [w * 12, w * 12];
+        const facing =
+          (x - position[i]) * normal[n] + (z - position[i + 2]) * normal[n + 2];
+        if (facing > 1e-6) wanted.push(w);
+      }
+      for (const w of wanted) assert.ok(seen.has(w), `${turn} ${away} ${w}`);
+      if (away === 900) assert.ok(seen.size <= 5, String(seen.size));
+    }
 });

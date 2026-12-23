@@ -359,16 +359,13 @@ export function gardens(
   let frontage: T.Group | undefined;
   if (hedges.length) {
     frontage = new T.Group();
-    const soil = new T.InstancedMesh(
-      new T.SphereGeometry(1, 10, 6),
-      new T.MeshLambertMaterial({ color: "#3f3126" }),
-      hedges.length,
+    // Only the upper half of each mound stands out of the ground.
+    const mound = new T.SphereGeometry(1, 10, 3, 0, 2 * Math.PI, 0, Math.PI / 2),
+      stem = new T.CylinderGeometry(0.4, 1, 1, 5, 1, true);
+    const [earth, wood] = ["#3f3126", "#4a3a2c"].map(
+      (color) => new T.MeshLambertMaterial({ color }),
     );
-    const roots = new T.InstancedMesh(
-      new T.CylinderGeometry(0.4, 1, 1, 5),
-      new T.MeshLambertMaterial({ color: "#4a3a2c" }),
-      hedges.length,
-    );
+    const beds = new Map<string, [soil: T.Matrix4, root: T.Matrix4][]>();
     const m = new T.Matrix4(),
       size = new T.Vector3();
     hedges.forEach(([x, z, h], i) => {
@@ -376,9 +373,11 @@ export function gardens(
       m.makeRotationY(i * 2.4)
         .scale(size.set(0.32, 0.068, 0.31))
         .setPosition(x, y - 0.031, z);
-      soil.setMatrixAt(i, m);
+      const earthed = m.clone();
       m.makeScale(0.02, h * 0.5, 0.02).setPosition(x, y + h * 0.2, z);
-      roots.setMatrixAt(i, m);
+      const key = [x, z].map((v) => Math.floor(v / 40)).join();
+      if (!beds.has(key)) beds.set(key, []);
+      beds.get(key)!.push([earthed, m.clone()]);
       plants.push(
         low(
           x,
@@ -391,10 +390,19 @@ export function gardens(
         ),
       );
     });
-    soil.name = "soil";
-    roots.name = "stems";
-    soil.receiveShadow = roots.receiveShadow = true;
-    frontage.add(soil, roots);
+    for (const list of beds.values())
+      for (const [k, name] of ["soil", "stems"].entries()) {
+        const mesh = new T.InstancedMesh(
+          k ? stem : mound,
+          k ? wood : earth,
+          list.length,
+        );
+        list.forEach((bed, i) => mesh.setMatrixAt(i, bed[k]));
+        mesh.computeBoundingSphere();
+        mesh.name = name;
+        mesh.receiveShadow = true;
+        frontage.add(mesh);
+      }
     result.add(frontage);
   }
 
@@ -564,6 +572,11 @@ export function gardens(
     frustum.setFromProjectionMatrix(matrix);
     const eye = camera.position;
     ground.follow(eye);
+    // From further away their hedge covers them.
+    for (const bed of (frontage?.children ?? []) as T.InstancedMesh[]) {
+      const { center, radius } = bed.boundingSphere!;
+      bed.visible = center.distanceTo(eye) - radius < 110;
+    }
     for (const { near, middle } of batches) near.count = middle.count = 0;
     const furthest = shared.middle.value.y,
       nearest = shared.near.value;

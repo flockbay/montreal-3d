@@ -2,7 +2,8 @@ import * as T from "three";
 import { shownOnce } from "./pictures.ts";
 import type { Sight } from "./sight.ts";
 import { finest } from "./light.ts";
-import { once } from "./uploads.ts";
+import { fineness, pieces } from "./pieces.ts";
+import { keepShape, once } from "./uploads.ts";
 import { takeSnow } from "./snowfall.ts";
 import type { District, Face, Roof, Point } from "./geo";
 import { craft } from "./craft.ts";
@@ -348,8 +349,6 @@ function approach(
   };
 }
 
-// The share of a pixel under which a bar leaves no trace in the picture.
-const faintest = 0.2;
 const thicknesses = new WeakMap<T.Object3D, Float32Array>();
 // Shadow maps skip the thinnest. These two hold on to nothing of what made a mesh.
 const drawn = new WeakMap<T.Object3D, number>();
@@ -665,6 +664,19 @@ function yardFront(
   }
 }
 
+// The corners of the faces of a box before its foot, which never shows from afar.
+const aboveFoot = 30;
+function footLast(box: T.BufferGeometry) {
+  const i = [...box.index!.array];
+  const side = (n: number) => i.slice(n * 6, n * 6 + 6);
+  // Three builds a box from its right, left, top, bottom, front and back.
+  return box.setIndex([0, 1, 2, 4, 5, 3].flatMap(side));
+}
+const hideFoot: T.Object3D["onBeforeRender"] = (_, __, ___, geometry) =>
+  geometry.setDrawRange(0, aboveFoot);
+const showAll: T.Object3D["onAfterRender"] = (_, __, ___, geometry) =>
+  geometry.setDrawRange(0, Infinity);
+
 // The same box, with the surface of every wall it is drawn for.
 function surfaced(
   unit: T.BufferGeometry,
@@ -712,7 +724,7 @@ export function facadeMeshes(
     new T.MeshLambertMaterial({ vertexColors: true }),
     snow,
   );
-  const unit = new T.BoxGeometry();
+  const unit = keepShape(footLast(new T.BoxGeometry()));
   const up = new T.Vector3(0, 1, 0);
   const treadMaterial = takeSnow(
     new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
@@ -728,7 +740,11 @@ export function facadeMeshes(
     return Math.max(-1.2, Math.min(...ends));
   }
   // Everything that repeats a unit box: walls name a surface, the rest only a colour.
-  function instances(rows: [Drawing, T.Matrix4, Fit][], planted: XYZ[]) {
+  function instances(
+    rows: [Drawing, T.Matrix4, Fit][],
+    planted: XYZ[],
+    afar = false,
+  ) {
     const objects: [T.Matrix4, string][] = [];
     const walls: [T.Matrix4, string, number][] = [];
     for (const [d, frame, fit] of rows) {
@@ -884,6 +900,10 @@ export function facadeMeshes(
       );
       mesh.onBeforeShadow = skipFinest;
       mesh.onAfterShadow = showAgain;
+      if (afar) {
+        mesh.onBeforeRender = hideFoot;
+        mesh.onAfterRender = showAll;
+      }
       for (const a of [mesh.instanceMatrix, mesh.instanceColor!]) once(a);
       made.add(mesh);
     }
@@ -899,7 +919,7 @@ export function facadeMeshes(
           if (!thick) continue;
           const { center, radius } = o.boundingSphere!;
           const least =
-            faintest *
+            fineness.share *
             pixel *
             Math.max(0, center.distanceTo(sight.eye) - radius);
           o.count = countAbove(thick, least);
@@ -939,7 +959,8 @@ export function facadeMeshes(
     const fitted: Block["fitted"] = [];
     const made: T.Mesh[] = [];
     const steps: number[] = [],
-      stepColors: number[] = [];
+      stepColors: number[] = [],
+      stepWidths: number[] = [];
     const drives: number[] = [],
       driveColors: number[] = [];
     const sheets: number[] = [],
@@ -1021,6 +1042,9 @@ export function facadeMeshes(
             steps.push(...vertices[j]);
             stepColors.push(paint.r, paint.g, paint.b);
           }
+        // The tread itself, its thin edges and underside, then the riser.
+        stepWidths.push(0.25, ...Array<number>(5).fill(0.05));
+        if (d.stair?.[1]) stepWidths.push(0.18);
       }
     }
     if (pathVertices.length)
@@ -1028,14 +1052,28 @@ export function facadeMeshes(
     if (drives.length)
       made.push(painted(drives, driveColors, both, "driveways"));
     if (sheets.length) made.push(painted(sheets, sheetColors, both, "slopes"));
-    if (steps.length)
-      made.push(painted(steps, stepColors, treadMaterial, "treads"));
+    if (steps.length) {
+      const { geometry } = painted(steps, stepColors, treadMaterial, "treads");
+      geometry.setIndex(
+        new T.BufferAttribute(
+          new Uint32Array(steps.length / 3).map((_, i) => i),
+          1,
+        ),
+      );
+      for (const mesh of pieces(geometry, treadMaterial, {
+        cell: 1e5,
+        size: (t) => stepWidths[t >> 1],
+      })) {
+        mesh.name = "treads";
+        made.push(mesh);
+      }
+    }
     return { fitted, made };
   }
   const blocks = new Map<string, Block>();
   for (const [key, rows] of tiles) {
     const { fitted, made } = settle(rows, walks);
-    const outline = instances(fitted, hedges);
+    const outline = instances(fitted, hedges, true);
     outline.name = "outline";
     group.add(outline, ...made);
     const [x, z] = key.split("/").map(Number);

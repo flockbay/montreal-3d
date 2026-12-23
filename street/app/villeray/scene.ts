@@ -766,7 +766,11 @@ export async function start(
     camera.updateProjectionMatrix();
     const turned = sight.update(camera);
     blocks.outfit.look(sight);
-    if (architecture.visible && (dirty || turned || building))
+    // A view that comes to rest gets back the parts a moving one can spare.
+    const share = dirty ? 0.5 : 0.2,
+      settled = share !== fineness.share;
+    fineness.share = share;
+    if (architecture.visible && (dirty || turned || building || settled))
       architecture.look(
         sight,
         (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) /
@@ -785,7 +789,6 @@ export async function start(
     if (light.refresh(render)) lens.reset();
     const flowing = water?.flow(camera, time, dirty) ?? false;
     water?.frame(lens.taken);
-    fineness.share = dirty ? 0.5 : 0.2;
     if (lens.take(world, camera, light.frame, flowing, dirty)) {
       if (flowing) setTimeout(proceed, water!.beat);
       else proceed();
