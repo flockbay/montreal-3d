@@ -39,13 +39,15 @@ export const passes = (points: Point[], [cx, cz]: Point, reach: number) =>
     return Math.hypot(x + dx * t - cx, z + dz * t - cz) < reach;
   });
 
-/** Middles of the traffic lanes, in metres to the right of the axis. */
+/** Middles of the traffic lanes, in metres to the right of the axis; `known` where cycle lanes move them. */
 export function lanesOf(
   right: number,
   left: number,
   main: number,
   oneway: number,
+  known?: number[],
 ) {
+  if (known) return known;
   if (oneway) {
     if (!main) return [0];
     // Clear of the cars parked on both sides.

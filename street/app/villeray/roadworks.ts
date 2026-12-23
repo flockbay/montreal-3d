@@ -3,9 +3,25 @@ import { subdivide, type Vertex } from "./slabs";
 import { axisPoint, lanesOf, lengthOf, passes } from "./axes";
 import type { Point } from "./geo";
 import { laneWear } from "./lanes";
+import { pavementSymbols, symbolCells } from "./cycleSigns";
 import type { pavingScans } from "../paving";
 
-/** x and z of both ends, width, and 0 white, 1 yellow or 2 a bicycle at a heading. */
+/** What the last number of a stroke says. From "sharrow" on, all but the lines are symbols. */
+const paints = [
+  "white",
+  "yellow",
+  "sharrow",
+  "blue",
+  "green",
+  "surface",
+  "bicycle",
+  "diamond",
+  "arrow",
+  "turn",
+  "path",
+  "ground",
+] as const;
+/** x and z of both ends, width and paint; a symbol has a place, a heading, a length and a width. */
 type Stroke = [number, number, number, number, number, number];
 export type Surface = {
   paint: Stroke[];
@@ -13,7 +29,11 @@ export type Surface = {
   holes: [x: number, z: number][];
   /** 1 asphalt or 0 concrete, wear from 0 to 3, planted, outline. */
   alleys: [number, number, number, Point[]][];
-  /** Axis, width to the right and left kerb, clear part, arterial, direction. */
+  /**
+   * Axis, width to the right and left kerb, clear part, arterial, direction. Beside cycle
+   * lanes also the middles of the traffic lanes, and the width kept clear of snow for
+   * bicycles from the right and left kerb.
+   */
   axes: [
     Point[],
     number,
@@ -22,6 +42,8 @@ export type Surface = {
     number | null,
     number,
     number,
+    number[]?,
+    [number, number]?,
   ][];
   lots: Point[][];
   /** Outlines of kerbed islands with their planted holes, and of false gaps in the road. */
@@ -32,7 +54,7 @@ export type Surface = {
 const kinds = {
   white: 0,
   yellow: 1,
-  bicycle: 2,
+  sharrow: 2,
   tar: 3,
   patch: 4,
   wear: 5,
@@ -43,6 +65,14 @@ const kinds = {
   verge: 10,
   stain: 11,
   crack: 12,
+  blue: 13,
+  green: 14,
+  surface: 15,
+  bicycle: 16,
+  diamond: 17,
+  arrow: 18,
+  turn: 19,
+  ground: 20,
 };
 type Kind = keyof typeof kinds;
 
@@ -218,47 +248,6 @@ class Marks {
   }
 }
 
-function bicycleSign() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 256;
-  const pen = canvas.getContext("2d")!;
-  pen.fillStyle = "#000";
-  pen.fillRect(0, 0, 128, 256);
-  pen.strokeStyle = pen.fillStyle = "#fff";
-  pen.lineWidth = 7;
-  pen.lineCap = pen.lineJoin = "round";
-  // Two chevrons ahead of a bicycle seen from its side.
-  for (const y of [34, 62]) {
-    pen.beginPath();
-    pen.moveTo(28, y + 26);
-    pen.lineTo(64, y);
-    pen.lineTo(100, y + 26);
-    pen.stroke();
-  }
-  for (const x of [34, 94]) {
-    pen.beginPath();
-    pen.ellipse(x, 208, 21, 30, 0, 0, 7);
-    pen.stroke();
-  }
-  pen.beginPath();
-  pen.moveTo(34, 208);
-  pen.lineTo(50, 158);
-  pen.lineTo(83, 158);
-  pen.lineTo(62, 206);
-  pen.lineTo(50, 158);
-  pen.lineTo(46, 142);
-  pen.moveTo(94, 208);
-  pen.lineTo(80, 142);
-  pen.lineTo(92, 138);
-  pen.moveTo(38, 141);
-  pen.lineTo(54, 141);
-  pen.stroke();
-  const texture = new T.CanvasTexture(canvas);
-  texture.anisotropy = 8;
-  return texture;
-}
-
 /** What is painted, patched and set into the pavement. */
 export function roadworks(
   data: Surface,
@@ -269,7 +258,8 @@ export function roadworks(
   phone: boolean,
 ) {
   const group = new T.Group();
-  const sign = bicycleSign();
+  const sign = new T.CanvasTexture(pavementSymbols());
+  sign.anisotropy = 8;
   const showPaint = { value: 1 };
   function material() {
     const m = new T.MeshLambertMaterial({
@@ -314,17 +304,23 @@ export function roadworks(
           // Distance to the edge of a band, in metres.
           float edge=(1.-abs(at.y))*size.y*.5;
           float rim=smoothstep(0.,.012+soft,edge+grain*.02);
-          if(kind<=2){
-            c=kind==1?vec3(.56,.36,.055):vec3(.6,.6,.575);
+          if(kind<=2||kind>=13&&kind<20){
+            c=kind==1?vec3(.56,.36,.055):kind==13?vec3(.05,.29,.52):kind==14?vec3(.06,.27,.12):kind==15?vec3(.15,.3,.085):vec3(.6,.6,.575);
             float fresh=.35+.65*fract(seed*7.7);
             // Paint survives between the stones and goes first where tyres roll.
             float worn=smoothstep(-.17,.1,grain+fine*.9+blotch*1.1+fresh*.36-.2);
             a=rim*(.55*fresh+.25)*worn;
             float ends=min(at.x,size.x-at.x);
             a*=smoothstep(0.,.02+soft,ends+grain*.03);
-            if(kind==2){
-              a=texture2D(sign,vec2(.5+at.y*.5,.5+at.x*.5)).r*worn*.85;
-            }
+            if(kind==13||kind==14) a=max(a,rim*(.45+.4*worn));
+            if(kind==15) a=rim*(.3+.45*worn);
+            vec2 cell=${Object.entries(symbolCells)
+              .map(
+                ([name, [x, w]]) =>
+                  `kind==${kinds[name as Kind]}?vec2(${x.toFixed(3)},${w.toFixed(3)}):`,
+              )
+              .join("")}vec2(0.);
+            if(cell.y>0.) a=texture2D(sign,vec2(cell.x+(.5+at.y*.5)*cell.y,.5+at.x*.5)).r*(.35+.65*worn)*.85;
             c*=.86+grain*1.1;
             a*=(1.-snow*smoothstep(-.12,.12,blotch+broad*2.)*.85)*showPaint;
           }else if(kind==3){
@@ -377,6 +373,10 @@ export function roadworks(
             a=smoothstep(.0,.25,weed-reach*1.05)*.95;
             float leaf=dice(floor(street*38.));
             c=mix(vec3(.17,.145,.105),mix(vec3(.075,.12,.03),vec3(.16,.2,.055),leaf),smoothstep(.12,.42,weed-reach*.8));
+          }else if(kind==20){
+            // Young grass over the earth of a planted island.
+            float leaf=dice(floor(street*38.));
+            c=mix(vec3(.15,.115,.08)*(1.+grain),mix(vec3(.05,.078,.026),vec3(.095,.125,.045),leaf),smoothstep(-.12,.2,blotch+grain*.6+.1));
           }else if(kind==12){
             // An open crack: sharp, ragged, and closed in places.
             float open=.5+rough(castStone,vec2(at.x*.6,seed*17.),.49)*4.;
@@ -387,7 +387,7 @@ export function roadworks(
             a=smoothstep(1.,.15,r+grain*1.6+blotch*1.4)*.42*seed;
             c=vec3(.03,.029,.028);
           }
-          if(kind>=8&&kind<=10){
+          if(kind>=8&&kind<=10||kind==20){
             float lay=clamp(.86+broad*2.+grain*.8-(kind==10?0.:.45*smoothstep(.5,.2,abs(abs(fract(at.y*.25)-.5)*4.-.8))),0.,1.);
             c=mix(c,vec3(.68,.73,.8)*(1.+blotch*.4),snow*lay);
           }
@@ -439,12 +439,12 @@ export function roadworks(
   }
   for (const [
     i,
-    [points, right, left, a, b, main, oneway],
+    [points, right, left, a, b, main, oneway, middles],
   ] of data.axes.entries()) {
     if (a === null || b === null || b - a < 12) continue;
     const dice = random(i + 11);
     const under = layer(...points[0], 0);
-    const lanes = lanesOf(right, left, main, oneway);
+    const lanes = lanesOf(right, left, main, oneway, middles);
     const run = (off: number, from: number, to: number): Point[] => {
       const n = Math.max(1, Math.ceil((to - from) / 14));
       return Array.from({ length: n + 1 }, (_, k) =>
@@ -498,7 +498,19 @@ export function roadworks(
   }
   data.paint.forEach(([x, z, u, v, w, kind], i) => {
     const over = layer(x, z, 1);
-    if (kind === 2) over.square(x, z, u, 2.4, 1.15, "bicycle", 0.6);
+    const paint = paints[kind];
+    if (paint === "path" || paint === "ground")
+      layer(x, z, 0).band(
+        [
+          [x, z],
+          [u, v],
+        ],
+        w,
+        paint === "path" ? "asphalt" : "ground",
+        0.2,
+      );
+    else if (paint in symbolCells)
+      over.square(x, z, u, v || 2.7, w || 1.15, paint, 0.6);
     else
       over.band(
         [
@@ -506,7 +518,7 @@ export function roadworks(
           [u, v],
         ],
         w,
-        kind ? "yellow" : "white",
+        paint as Kind,
         (Math.floor(i / 9) * 0.377) % 1,
         3,
       );
@@ -539,7 +551,7 @@ export function roadworks(
     const marks = new Marks(ground, 0.008);
     for (const [
       i,
-      [points, right, left, a, b, main, oneway],
+      [points, right, left, a, b, main, oneway, middles],
     ] of data.axes.entries()) {
       if (a === null || b === null) continue;
       if (!passes(points, [cx, cz], reach)) continue;
@@ -613,7 +625,8 @@ export function roadworks(
           );
       }
       // Others follow the wheels, or a seam between two passes of the paver.
-      const seams = lanesOf(right, left, main, oneway).flatMap((m) => [
+      const lanes = lanesOf(right, left, main, oneway, middles);
+      const seams = lanes.flatMap((m) => [
         m - 0.95,
         m + 0.9,
         m + 1.75,
@@ -655,7 +668,7 @@ export function roadworks(
         [a, 1],
         [b, -1],
       ])
-        for (const lane of lanesOf(right, left, main, oneway))
+        for (const lane of lanes)
           for (let n = 0; n < 4; n++) {
             const [x, z] = axisPoint(
               points,

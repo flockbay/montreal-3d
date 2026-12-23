@@ -235,3 +235,26 @@ test("islands are outlines with area, and gaps never overlap them", () => {
     assert.ok(beds.reduce((sum, b) => sum + area(b), 0) < area(outer));
   }
 });
+
+test("cycle lanes move the traffic lanes, and no car stands in one", () => {
+  assert.deepEqual(lanesOf(7, 7, 1, 0, [-2, 1]), [-2, 1]);
+  let paths = 0;
+  for (const [points, right, left, a, b, , , , bikes] of life.axes) {
+    if (!bikes || a === null) continue;
+    for (const [side, half, wide] of [
+      [1, right, bikes[0]],
+      [-1, left, bikes[1]],
+    ]) {
+      if (!wide) continue;
+      paths++;
+      for (let s = a + 3; s < b - 3; s += 1.5) {
+        const [x, z] = axisPoint(points, s, side * (half - wide / 2));
+        const near = life.cars.find(
+          ([u, v]) => Math.hypot(u - x, v - z) < wide / 2,
+        );
+        assert.ok(!near, `a car stands on the path at ${x}, ${z}`);
+      }
+    }
+  }
+  assert.ok(paths > 60);
+});
