@@ -1,11 +1,17 @@
-import type { Drawing } from "./facades";
+import type { Drawing, Sign } from "./facades";
+import type { Closer, Portrait } from "./shopPortraits";
+import type { SignLook } from "./facades";
 import { unpacked } from "./unpacked.ts";
 
 // The small pieces of a home, which only matter close by.
 export type Detail = Pick<
   Drawing,
   "boxes" | "rods" | "parts" | "path" | "paths" | "rampRails" | "plants"
->;
+> & {
+  // By number: what photos show close by of its shops, and the letters of their signs.
+  shops?: [number, Closer][];
+  looks?: [number, SignLook][];
+};
 // Every home in outline. `squares` lists the files that hold the rest.
 export type Outlines = {
   version: string;
@@ -13,6 +19,8 @@ export type Outlines = {
   homes: Drawing[];
 };
 export type Details = [index: number, detail: Detail][];
+/** One file: the homes of a square, and the shops on its walls that no drawing covers. */
+export type Square = { homes: Details; shops: Record<string, Portrait> };
 
 // Metres along each side of one file of details.
 export const square = 320;
@@ -31,8 +39,20 @@ function detail({
   paths,
   rampRails,
   plants,
-}: Drawing): Detail {
+}: Omit<Detail, "shops" | "looks">): Detail {
   return { boxes, rods, parts, path, paths, rampRails, plants };
+}
+function photographed({ fronts, signs }: Drawing): Pick<Detail, "shops" | "looks"> {
+  const shops = (fronts ?? []).flatMap((f, i): [number, Closer][] => (f.closer ? [[i, f.closer]] : []));
+  const looks = (signs ?? []).flatMap((s, i): [number, SignLook][] => (s[8] ? [[i, s[8]]] : []));
+  return { ...(shops.length ? { shops } : {}), ...(looks.length ? { looks } : {}) };
+}
+/** Adds the details to a home. Its fronts and signs stay the same objects, which others hold. */
+function fill(d: Drawing, more: Detail) {
+  Object.assign(d, detail(more));
+  for (const [i, closer] of more.shops ?? []) d.fronts![i].closer = closer;
+  for (const [i, look] of more.looks ?? []) d.signs![i][8] = look;
+  return d;
 }
 
 /** Walls, panes, balconies, stairs and entry paths: what a home shows from afar. */
@@ -60,6 +80,8 @@ export function outline(d: Drawing): Drawing {
   );
   const shown: Drawing = {
     ...d,
+    ...(d.fronts ? { fronts: d.fronts.map(({ closer: _, ...front }) => front) } : {}),
+    ...(d.signs ? { signs: d.signs.map((s) => (s[8] ? (s.slice(0, s[7] ? 8 : 7) as Sign) : s)) } : {}),
     boxes: [...paths.map((i) => d.boxes[i]), ...rounded],
     rods: [],
     path: paths.length ? 0 : undefined,
@@ -72,9 +94,17 @@ export function outline(d: Drawing): Drawing {
 }
 
 /** One light file with every home, and the details by square. */
-export function divide(drawings: Drawing[], version: string) {
-  const squares: Record<string, Details> = {};
-  drawings.forEach((d, i) => (squares[squareOf(d)] ??= []).push([i, detail(d)]));
+export function divide(
+  drawings: Drawing[],
+  version: string,
+  stores: (Pick<Drawing, "a" | "b"> & { key: string })[] = [],
+  portraits: Record<string, Portrait> = {},
+) {
+  const squares: Record<string, Square> = {};
+  const at = (place: Pick<Drawing, "a" | "b">) =>
+    (squares[squareOf(place)] ??= { homes: [], shops: {} });
+  drawings.forEach((d, i) => at(d).homes.push([i, { ...detail(d), ...photographed(d) }]));
+  for (const s of stores) if (portraits[s.key]) at(s).shops[s.key] = portraits[s.key];
   const outlines: Outlines = {
     version,
     squares: Object.keys(squares),
@@ -83,17 +113,22 @@ export function divide(drawings: Drawing[], version: string) {
   return { outlines, squares };
 }
 
-export const complete = (d: Drawing, more: Detail): Drawing => ({
-  ...d,
-  ...detail(more as Drawing),
-});
+export const complete = (d: Drawing, more: Detail): Drawing =>
+  fill(
+    {
+      ...d,
+      ...(more.shops ? { fronts: d.fronts!.map((f) => ({ ...f })) } : {}),
+      ...(more.looks ? { signs: d.signs!.map((s) => [...s] as Sign) } : {}),
+    },
+    more,
+  );
 
 /** Fetches the details around a spot and adds them to the homes they belong to. */
 export function surroundings(
   { version, squares, homes }: Outlines,
-  arrived: () => void,
+  arrived: (shops: Square["shops"]) => void,
   signal: AbortSignal,
-  load: (file: string) => Promise<Details> = async (file) => {
+  load: (file: string) => Promise<Square> = async (file) => {
     const response = await fetch(file, { signal });
     if (!response.ok) throw Error("Missing " + file);
     return unpacked(response);
@@ -115,10 +150,10 @@ export function surroundings(
         if (state.has(key)) continue;
         state.set(key, "loading");
         load(`/district/homes/${version}-${key}.bin`)
-          .then((rows) => {
-            for (const [i, more] of rows) Object.assign(homes[i], detail(more as Drawing));
+          .then((found) => {
+            for (const [i, more] of found.homes) fill(homes[i], more);
             state.set(key, "ready");
-            if (!signal.aborted) arrived();
+            if (!signal.aborted) arrived(found.shops);
           })
           // The next visit to this spot tries again.
           .catch(() => state.delete(key));

@@ -263,7 +263,8 @@ export async function start(
   const [near, middle] = frail ? [40, 100] : phone ? [60, 160] : [90, 240];
   const nearby = surroundings(
     outlines,
-    () => {
+    (shops) => {
+      fronts.portray(shops);
       if (!Number.isFinite(center[0])) return;
       architecture.focus(...center, near, middle);
       light.renew();

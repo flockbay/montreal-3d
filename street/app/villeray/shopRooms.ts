@@ -1,6 +1,7 @@
 import { tone } from "./craft.ts";
 import { scenes, type Kind } from "./shopKinds.ts";
 import type { Rect, ShopFront } from "./shopFronts.ts";
+import type { Closer } from "./shopPortraits.ts";
 
 export const shapes = [
   "box", "cylinder", "ball", "fruit", "shade", "torso", "chair", "plant", "bottle", "bicycle",
@@ -9,6 +10,10 @@ export type Shape = (typeof shapes)[number];
 // Drawn by the shader over the plain colour of a part.
 export const finishes = {
   plain: 0, boards: 1, tiles: 2, packages: 3, books: 4, folds: 5, bottles: 6, mirror: 7, brick: 8, print: 9,
+  // Only outside: the claddings of a front.
+  bricks: 10, stones: 11, ribs: 12, planks: 13,
+  // A sheet taped to the glass.
+  notice: 14,
 } as const;
 type Finish = keyof typeof finishes;
 /** Middle of the foot of a part, its size, its colour, a turn, a finish and its own light. */
@@ -44,8 +49,8 @@ const tops = ["#e8e2d4", "#23252b", "#34506e", "#8f3a34", "#5f6b4e", "#c9b08a", 
   bottoms = ["#2b3a52", "#23252b", "#8a7354", "#4d4f55", "#5b4636", "#d8cfbd"];
 const packs = ["#c33a2c", "#e0b33a", "#2f6ba0", "#4b8a4d", "#e6e2d6", "#7b4a92", "#dd7a2e", "#c9d3d8"];
 
-/** The room behind the glass: `z` runs from the glass (0) to the back (negative). */
-export type Room = { left: number; right: number; floor: number; top: number; depth: number; sill: number; door?: Rect; random: Dice; put: Put };
+/** The room behind the glass: `z` runs from the glass (0) to the back (negative). `seen`: a photo says what hides the glass. */
+export type Room = { left: number; right: number; floor: number; top: number; depth: number; sill: number; door?: Rect; random: Dice; put: Put; seen?: boolean };
 
 export function roomOf(f: ShopFront, put: Put): Room {
   const [l, r, b, t] = f.opening;
@@ -54,7 +59,7 @@ export function roomOf(f: ShopFront, put: Put): Room {
   return {
     left: l - 0.3, right: r + 0.3, floor: b, top: Math.max(t + 0.2, b + 2.5),
     depth: random.between(3.4, 5.2), sill: low.length ? Math.min(...low) : b + 0.35,
-    door: f.door, random, put,
+    door: f.door, random, put, seen: Boolean(f.closer),
   };
 }
 
@@ -522,7 +527,7 @@ const settings: Record<(typeof scenes)[Kind], (room: Room, kind: Kind) => void> 
       for (const u of spread(a, b, 0.62)) if (random() < 0.8) put("chair", u, floor, -0.55, 0.52, 0.84, 0.5, random.of(["#2c4a63", "#2b2b2e"]), { yaw: Math.PI });
       if (random() < 0.7) plant(room, a + 0.2, -0.3, random.between(0.8, 1.3));
       // Slatted blinds, lowered over part of the window.
-      const drop = random.between(0.35, 1.1);
+      const drop = room.seen ? 0 : random.between(0.35, 1.1);
       for (let v = 0; v < drop; v += 0.045) put("box", (a + b) / 2, room.top - 0.25 - v, -0.05, b - a + 0.3, 0.006, 0.035, "#dcd8cd", { pitch: 0.5 });
     }
     counter(room, (left + right) / 2, -2.6, (right - left) * 0.5, random.of(["#8a6a48", "#e9e7e0"]), "#f0eee6", "boards");
@@ -557,7 +562,7 @@ const settings: Record<(typeof scenes)[Kind], (room: Room, kind: Kind) => void> 
         put("box", u, floor, -0.4 - random() * 0.5, 0.26, 0.26 * (1 + Math.floor(random() * 3)), 0.26, random.of(bright));
         if (random() < 0.4) put("ball", u, floor, -1.1, 0.3, 0.3, 0.3, random.of(bright));
         // Paper cut-outs taped to the glass.
-        if (random() < 0.8) put("ball", u, room.sill + random.between(0.15, 0.7), -0.03, 0.16, 0.16, 0.01, random.of(bright));
+        if (random() < 0.8 && !room.seen) put("ball", u, room.sill + random.between(0.15, 0.7), -0.03, 0.16, 0.16, 0.01, random.of(bright));
       }
     for (const u of spread(left + 0.8, right - 0.8, 1.2)) { put("cylinder", u, floor, -2, 0.8, 0.5, 0.8, random.of(bright)); put("chair", u + 0.5, floor, -2, 0.32, 0.55, 0.32, random.of(bright)); }
     for (const u of spread(left + 0.1, right - 0.1, 1.2)) rack(room, u, -depth + 0.25, 1.1, 1.3, "packages", "#e8c98e", 0, 0.42);
@@ -578,9 +583,107 @@ const settings: Record<(typeof scenes)[Kind], (room: Room, kind: Kind) => void> 
   },
 };
 
-/** Fills the room of a shop according to what it sells. */
+/** A plain room with a counter, for a photographed shop that names no trade. */
+function bare(room: Room) {
+  const { random, left, right, depth, put, floor } = room;
+  shell(room, random.of(["#dcdad2", "#c9cfcc", "#d8cbb8", "#a9aca8"]), random.of(["#a9a49a", "#8a6a48", "#6d6a66"]), random() < 0.5 ? "tiles" : "boards");
+  if (random() < 0.75) tubes(room, 2);
+  else for (const u of spread(left + 0.4, right - 0.4, 2.4)) pendant(room, u, -1.3, 0.6, random.of(["#23282a", "#e8e2d2", "#b8863b"]));
+  counter(room, (left + right) / 2, -depth + 1.3, Math.max(1.2, (right - left) * 0.45), random.of(["#8a6a48", "#d9d7d0", "#5b6468"]), "#efede5", "boards");
+  if (random() < 0.3) rack(room, left + 0.3, -2, 1.8, 1.6, "packages", "#b8b2a2", Math.PI / 2);
+  for (const [a, b] of bays(room)) if (random() < 0.4) plant(room, random() < 0.5 ? a + 0.2 : b - 0.2, -0.45, random.between(0.7, 1.2));
+  framed(room, 2);
+}
+
+/** An entrance that stands back from the street: paving, a ceiling, glass sides and its doors. */
+function alcove(put: Put, frame: string, { at: [l, r, b, t], deep, doors, floor }: Closer["recesses"][number]) {
+  const mid = (l + r) / 2,
+    w = r - l,
+    h = t - b;
+  put("box", mid, b - 0.03, -deep / 2, w, 0.035, deep, floor, { finish: "tiles" });
+  put("box", mid, t - 0.02, -deep / 2, w, 0.04, deep, "#cfccc4");
+  put("box", mid, t - 0.06, -deep / 2, 0.22, 0.04, 0.22, "#ffe6bf", { glow: 1.6 });
+  // The display windows turn the corner on both sides.
+  for (const [x, s] of [[l, 1], [r, -1]]) {
+    put("box", x + s * 0.02, b + 0.42, -deep / 2, 0.02, h - 0.46, deep, "#3f4a4f");
+    put("box", x + s * 0.03, b, -deep / 2, 0.05, 0.42, deep, tone(frame, 0.9));
+    put("box", x + s * 0.03, t - 0.12, -deep / 2, 0.05, 0.1, deep, frame);
+    put("box", x + s * 0.03, b, -0.03, 0.06, h, 0.06, frame);
+  }
+  // Far enough behind the doors that the pressed depth of the room keeps them apart.
+  put("box", mid, b, -deep - 0.35, w, h, 0.02, "#2b3032");
+  for (const d of doors) {
+    const [x0, x1, low, high] = d.at,
+      head = d.rail ?? high,
+      leaf = d.leaf ?? frame;
+    const z = -deep;
+    const n = d.kind === "double_door" ? 2 : d.kind === "door" ? 1 : (d.panes ?? 1);
+    const step = (x1 - x0) / n;
+    const bar = d.kind === "window" ? 0.06 : 0.1;
+    if (low - b > 0.02) put("box", (x0 + x1) / 2, b, z, x1 - x0, low - b, 0.06, d.kind === "window" ? (d.base ?? leaf) : "#a5a39c");
+    for (let i = 0; i < n; i++) {
+      const a = x0 + i * step,
+        c = a + step;
+      put("box", (a + c) / 2, low + 0.1, z - 0.02, step - bar, head - low - 0.12, 0.01, "#39444a");
+      for (const x of [a + bar / 2, c - bar / 2]) put("box", x, low, z, bar, head - low, 0.05, leaf);
+      put("box", (a + c) / 2, low, z, step, d.kind === "window" ? 0.4 : 0.2, 0.045, leaf);
+      if (d.kind !== "window") put("cylinder", i ? a + 0.16 : c - 0.16, low + 0.75, z + 0.06, 0.03, 0.5, 0.03, "#c9ccce");
+    }
+    put("box", (x0 + x1) / 2, head - 0.08, z, x1 - x0, 0.09, 0.06, leaf);
+    if (high - head > 0.15) put("box", (x0 + x1) / 2, head, z - 0.02, x1 - x0, high - head, 0.01, "#414d53");
+  }
+}
+
+/** What hides part of the glass: film, paper, notices, cloth or blinds. */
+function covered(put: Put, seed: number, [[l, r, b, t], kind, share, color]: Closer["covers"][number]) {
+  const random = dice(seed + Math.round((l + 30) * 17));
+  const w = r - l,
+    h = t - b,
+    mid = (l + r) / 2;
+  if (w < 0.1 || h < 0.1) return;
+  if (kind === "film" || kind === "paper") {
+    put("box", mid, b, -0.02, w, h * share, 0.006, color, kind === "paper" ? { finish: "folds" } : {});
+  } else if (kind === "blinds") {
+    for (let v = t - 0.03; v > t - h * share; v -= 0.08) put("box", mid, v, -0.05, w, 0.008, 0.065, color, { pitch: 0.75 });
+  } else if (kind === "curtain") {
+    const side = share < 0.8 ? (w * share) / 2 : w / 2;
+    for (const s of [-1, 1]) put("box", mid + (s * (w - side)) / 2, b, -0.1, side, h, 0.05, color, { finish: "folds" });
+  } else {
+    // As many sheets as it takes to hide that share of the glass.
+    const tall = Math.min(h * 0.8, share > 0.5 ? 1.1 : 0.62),
+      wide = Math.min(w * 0.9, tall * 0.72);
+    const n = Math.max(1, Math.min(8, Math.round((share * w * h) / (tall * wide))));
+    const columns = Math.max(1, Math.min(n, Math.floor(w / (wide + 0.04))));
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / columns);
+      const v = t - 0.1 - tall * (row + 1) - row * 0.05;
+      if (v < b) break;
+      const u = l + ((i % columns) + 0.5) * (w / columns);
+      put("box", u, v, -0.02, wide * random.between(0.85, 1), tall * random.between(0.85, 1), 0.006, i % 3 ? tone(color, random.between(0.75, 1.1)) : color, { finish: "notice" });
+    }
+  }
+}
+
+/** Fills the room of a shop according to what it sells, or to what its photo shows. */
 export function furnish(f: ShopFront, put: Put) {
-  const room = roomOf(f, put);
-  settings[scenes[f.kind]](room, f.kind);
+  const { closer } = f;
+  if (!closer) {
+    const room = roomOf(f, put);
+    // Half of the shops that name no trade keep it behind blinds or frosted glass.
+    if (f.kind === "neutral" && f.seed % 2) bare(room);
+    else settings[scenes[f.kind]](room, f.kind);
+    return room;
+  }
+  // Nothing of the room may stand in the entrance. Only its floor and ceiling run on behind it.
+  const clear: Put = (shape, u, v, z, w, h, d, color, more) => {
+    const inside = closer.recesses.some(({ at: [l, r], deep }) => u + w / 2 > l + 0.02 && u - w / 2 < r - 0.02 && z + d / 2 > -deep - 0.1 && !(d > 2 && w > 2) && v < f.opening[3]);
+    if (!inside) put(shape, u, v, z, w, h, d, color, more);
+  };
+  const widest = [...closer.recesses].sort((p, q) => q.at[1] - q.at[0] - (p.at[1] - p.at[0]))[0];
+  const room = roomOf(widest ? { ...f, door: widest.at } : f, clear);
+  if (f.kind === "neutral") bare(room);
+  else settings[scenes[f.kind]](room, f.kind);
+  for (const r of closer.recesses) alcove(put, f.frame, r);
+  for (const c of closer.covers) covered(put, f.seed, c);
   return room;
 }

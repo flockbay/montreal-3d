@@ -144,6 +144,19 @@ export function roomMaterial(rooms: T.Texture, shared: Record<string, T.IUniform
           float hill=step(q.y,.35+.12*sin(q.x*7.+pick*9.)); float sun=step(length((q-vec2(.25-.5*pick,.68))*size.xy),.09);
           c=mix(mix(tint,vec3(.86,.82,.72),.55),mix(tint*.6,bright(pick)*.5,.4),hill); c=mix(c,vec3(.85,.45,.2),sun);
         }
+        else if(f==${finishes.notice}){
+          // A heading, a picture or none, and lines of words too small to read.
+          vec2 q=at/size.xy+vec2(.5,0.); float pick=hash(floor(tint.rg*91.)+floor(size.xy*37.));
+          vec3 paper=mix(tint,vec3(.86,.84,.78),step(.45,pick)*.75), dark=mix(tint*.3,bright(pick)*.35,.5);
+          vec2 rim=step(vec2(.08),q)*step(q,vec2(.92));
+          float in_=rim.x*rim.y;
+          float head=step(.8,q.y)*in_;
+          float photo=step(.42,q.y)*step(q.y,.76)*in_*step(.35,fract(pick*7.));
+          float words=step(q.y,mix(.76,.38,step(.35,fract(pick*7.))))*in_*step(.45,fract(q.y*14.))*step(q.x,.55+.37*hash(vec2(floor(q.y*14.),pick)));
+          c=mix(paper,dark,head*.8);
+          c=mix(c,mix(product(fract(pick*3.7)),product(fract(pick*9.1)),step(.5+.2*sin(q.y*9.+pick*20.),q.x))*.9+.06,photo*.85);
+          c=mix(c,dark,words*.5*fine+words*.15);
+        }
         // Daylight comes from the street and fades towards the back, where the lamps take over.
         float facingOut=dot(n,out_);
         float day=exp(-deep*.62)*(.42+.58*max(0.,facingOut)+.28*max(0.,n.y));

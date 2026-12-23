@@ -1,5 +1,6 @@
 import * as T from "three";
 import { dice } from "./shopRooms.ts";
+import type { SignLook } from "./facades";
 import { evenLight } from "./surfaces.ts";
 import { nounOf, offers, type Kind } from "./shopKinds.ts";
 
@@ -66,6 +67,63 @@ export function wrap(words: string[], lines: number): string[] {
   };
   go(0, lines, []);
   return best;
+}
+
+// How the letters of a photographed sign were described, in the faces at hand. The last two
+// come with every phone and computer.
+const faces: Record<string, string> = {
+  sans: "700 $ Arial, Helvetica, sans-serif",
+  light: "400 $ Arial, Helvetica, sans-serif",
+  serif: "700 $ Georgia, 'Times New Roman', serif",
+  condensed: `600 $ "${letters.narrow}", Arial, sans-serif`,
+  heavy: `400 $ "${letters.heavy}", Arial, sans-serif`,
+  slab: `700 $ "${letters.slab}", Georgia, serif`,
+  script: `400 $ "${letters.script}", cursive`,
+  hand: `400 $ "${letters.script}", cursive`,
+};
+/** A sign as a photo shows it: its own words in its own kind of letters, nothing around them. */
+export function photographedPrint(ink: Ink, w: number, h: number, text: string, color: string, board: string | undefined, [font, small, edge]: SignLook) {
+  if (board) { ink.fillStyle = board; ink.fillRect(0, 0, w, h); }
+  if (edge) { ink.strokeStyle = edge; ink.lineWidth = Math.min(w, h) * 0.05; ink.strokeRect(ink.lineWidth / 2, ink.lineWidth / 2, w - ink.lineWidth, h - ink.lineWidth); }
+  const face = faces[font] ?? faces.sans;
+  const script = font === "script" || font === "hand";
+  const set = (size: number) => (ink.font = face.replace("$", size + "px"));
+  ink.fillStyle = color;
+  ink.textAlign = "center";
+  ink.textBaseline = "alphabetic";
+  const pad = board ? 0.1 : 0.02;
+  const below = small ? 0.26 : 0;
+  const room = w * (1 - 2 * Math.min(pad, 0.06)),
+    tall = h * (1 - 2 * pad);
+  const main = script ? capital(text) : text;
+  const words = main.split(" ");
+  let best = { size: 0, lines: [main] };
+  for (let n = 1; n <= Math.min(5, words.length); n++) {
+    const lines = wrap(words, n);
+    set(100);
+    const wide = Math.max(...lines.map((l) => ink.measureText(l).width));
+    const size = Math.min((tall * (1 - below)) / (n * (script ? 1.3 : 0.98) - (script ? 0 : 0.14)), (room / wide) * 100);
+    if (size > best.size * 1.04) best = { size, lines };
+  }
+  const { size, lines } = best;
+  const step = size * (script ? 1.22 : 0.98);
+  // Capitals reach seven tenths of the size of their letters.
+  const block = step * (lines.length - 1) + size * 0.72;
+  let y = (h - h * below - block) / 2 + size * 0.72;
+  const put = (words: string, y: number) => {
+    const real = ink.measureText(words).width;
+    ink.save();
+    ink.translate(w / 2, y);
+    if (real > room) ink.scale(room / real, 1);
+    ink.fillText(words, 0, 0);
+    ink.restore();
+  };
+  set(size);
+  for (const l of lines) { put(l, y); y += step; }
+  if (small) {
+    ink.font = faces[script ? "sans" : font === "serif" || font === "slab" ? "serif" : "condensed"].replace("$", Math.min(h * 0.17, size * 0.6) + "px");
+    put(small, h * (1 - pad) - h * 0.05);
+  }
 }
 
 const gentle: Kind[] = ["cafe", "bakery", "flowers", "beauty", "hair", "clothes", "daycare"];

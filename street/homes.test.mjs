@@ -11,19 +11,22 @@ import {
   squareOf,
   surroundings,
 } from "./app/villeray/homes.ts";
+import { withShops } from "./app/villeray/shopFronts.ts";
 import { models, typicals } from "./app/villeray/typical.ts";
 const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
 const district = asset("district");
-const drawings = asset("facades");
+const stores = asset("shops");
+const portraits = JSON.parse(gunzipSync(readFileSync("shop-portraits.bin")));
+const drawings = asset("facades").map((d) => withShops(d, stores, portraits.drawn));
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const middle = (d) => [(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2];
 
 test("an outline and its details add up to the whole drawing", () => {
   const { outlines, squares } = copy(divide(drawings, "v"));
   const seen = new Set();
-  for (const [key, rows] of Object.entries(squares))
-    for (const [i, more] of rows) {
+  for (const [key, { homes }] of Object.entries(squares))
+    for (const [i, more] of homes) {
       assert.equal(key, squareOf(drawings[i]));
       assert.deepEqual(copy(complete(outlines.homes[i], more)), copy(drawings[i]));
       seen.add(i);
@@ -41,6 +44,19 @@ test("an outline leaves the same gaps in the yard and the same paths", () => {
     const ways = (r) => [r.path ?? [], r.paths ?? []].flat().map((k) => r.boxes[k]);
     assert.deepEqual(ways(far), ways(d));
   });
+});
+
+test("what photos show of a shop arrives with its square and never before", () => {
+  const { outlines, squares } = copy(divide(drawings, "v", stores, portraits.plain));
+  for (const d of outlines.homes) {
+    for (const f of d.fronts ?? []) assert.equal(f.closer, undefined);
+    for (const s of d.signs ?? []) assert.ok(s.length <= 8);
+  }
+  const placed = Object.entries(squares).flatMap(([key, s]) => Object.keys(s.shops).map((shop) => [shop, key]));
+  assert.equal(placed.length, Object.keys(portraits.plain).length);
+  for (const [shop, key] of placed) assert.equal(squareOf(stores.find((s) => s.key === shop)), key);
+  const filled = drawings.flatMap((d) => d.fronts ?? []).filter((f) => f.closer);
+  assert.ok(filled.length > 100);
 });
 
 test("only the squares near a visitor load, once each, and a failure is retried", async () => {
@@ -90,7 +106,7 @@ test("homes appear in full only once their square has loaded", () => {
   while (group.advance());
   assert.equal(named("full").length, 0);
   assert.equal(named("outline").length, 1);
-  Object.assign(home, Object.values(squares)[0][0][1]);
+  Object.assign(home, Object.values(squares)[0].homes[0][1]);
   ready = true;
   group.focus(x, z, 90, 240);
   while (group.advance());

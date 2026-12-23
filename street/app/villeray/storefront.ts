@@ -6,7 +6,8 @@ import { evenLight } from "./surfaces";
 import { frontKey, type ShopPlace } from "./shops";
 import { glassDepth, plainFront, type ShopFront } from "./shopFronts";
 import { dice, finishes, furnish, shapes, type Put, type Shape } from "./shopRooms";
-import { blade, prints } from "./shopNotices";
+import { blade, bladeWidth, prints } from "./shopNotices";
+import type { Portrait } from "./shopPortraits";
 import { shapeOf } from "./shopShapes";
 import { glassMaterial, mostRooms, roomMaterial, roomTable } from "./shopWindows";
 import { loadLetters, printMaterial, printMesh, type Print } from "./shopPrint";
@@ -29,10 +30,34 @@ const settings = (phone: boolean) =>
     ? { inside: 38, signs: 70, rooms: 12, triangles: 110_000, sheet: [1024, 2048] }
     : { inside: 62, signs: 98, rooms: 30, triangles: 300_000, sheet: [2048, 3072] };
 
+// What a tile of the wall sheet looks like on the plain parts, which carry no picture.
+const claddings: Record<number, "bricks" | "stones" | "ribs" | "planks"> = { 0: "bricks", 5: "stones", 8: "ribs", 11: "planks" };
+
 /** Lit like the walls, so a board matches the drawing it hangs on. */
 function evenly(material: T.MeshLambertMaterial) {
   material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace("#include <aomap_fragment>", evenLight);
+    shader.vertexShader = "attribute vec3 trait;\nflat varying float laid;\nvarying vec3 spot;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+      laid=trait.y;
+      spot=position*vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));`,
+    );
+    shader.fragmentShader = "flat varying float laid;\nvarying vec3 spot;\n" + shader.fragmentShader
+      .replace("#include <aomap_fragment>", evenLight)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+      if (laid>9.5) {
+        // Courses of brick, blocks of stone, upright ribs or planks, fading where they are finer than a pixel.
+        vec2 at=vec2(spot.x+spot.z,spot.y);
+        vec2 size=laid<10.5?vec2(.21,.075):laid<11.5?vec2(.6,.3):laid<12.5?vec2(.12,9.):vec2(.14,9.);
+        float row=floor(at.y/size.y);
+        vec2 cell=vec2(at.x/size.x+(laid<11.5?.5*mod(row,2.):0.),at.y/size.y);
+        vec2 wide=fwidth(at);
+        float fine=1.-smoothstep(.12,.5,max(wide.x/size.x,laid<11.5?wide.y/size.y:0.));
+        vec2 q=fract(cell), joint=vec2(.012)/size;
+        float line_=max(step(q.x,joint.x),laid<11.5?step(q.y,joint.y):0.);
+        float pick=fract(sin(dot(floor(cell),vec2(12.99,78.23)))*43758.5);
+        diffuseColor.rgb*=1.+fine*((pick-.5)*(laid<10.5?.26:.1)-line_*(laid<11.5?.18:.4));
+      }`);
   };
   return material;
 }
@@ -53,13 +78,12 @@ class Parts {
       this.triangles += this.shape(shape).attributes.position.count / 3;
     };
   }
-  meshes(material: T.Material, traits: boolean) {
+  meshes(material: T.Material) {
     return [...this.list].map(([shape, rows]) => {
       const base = this.shape(shape);
       const g = new T.BufferGeometry();
       for (const name of ["position", "normal"]) g.setAttribute(name, base.attributes[name]);
-      if (traits)
-        g.setAttribute("trait", new T.InstancedBufferAttribute(new Float32Array(rows.flatMap((r) => r.trait)), 3));
+      g.setAttribute("trait", new T.InstancedBufferAttribute(new Float32Array(rows.flatMap((r) => r.trait)), 3));
       const mesh = new T.InstancedMesh(g, material, rows.length);
       rows.forEach((r, i) => {
         mesh.setMatrixAt(i, r.at);
@@ -104,6 +128,9 @@ export function shopStreet(
     solid: evenly(new T.MeshLambertMaterial({ side: T.DoubleSide })),
   };
   let last: [number, number, boolean] | undefined;
+  let waiting = 0;
+  // What photos show of the shops on walls that have no drawing.
+  const portraits: Record<string, Portrait> = {};
   loadLetters().then(
     () => {
       if (last) focus(...last);
@@ -146,7 +173,9 @@ export function shopStreet(
     let made: Shopfront | undefined;
     if (!roof.modelled && !roof.replaced?.([x, z]) && h >= 2.35 && w > 2) {
       const frame = frontageFrame({ a: s.a, b: s.b } as Drawing, y);
-      made = { ...plainFront(s.name, w, h, s.address), frame, place, at: new T.Vector3(x, y + 1.5, z) };
+      // A photographed sign can hang over the shop, up to the windows above it.
+      const most = Math.min(h + 1.1, base + front - y - 0.08);
+      made = { ...plainFront(s.name, w, h, s.address, portraits[s.key], most), frame, place, at: new T.Vector3(x, y + 1.5, z) };
       if (s.plaque) {
         // The wall itself is drawn from photos: only the board is missing there.
         const [u, v, pw, ph] = s.plaque;
@@ -192,13 +221,51 @@ export function shopStreet(
   }
 
 
+  /** The hanging signs and lamps that a photo shows. */
+  function hangings({ blades, lamps }: NonNullable<ShopFront["closer"]>, { signs, front }: Shopfront, put: Put) {
+    for (const { at: [l, r, b, t], board } of blades) {
+      const w = bladeWidth(r - l, t - b), u = (l + r) / 2;
+      put("box", u, b, 0.22 + w / 2, 0.08, t - b, w, board);
+      put("box", u, t - 0.06, 0.12, 0.03, 0.03, 0.24, "#26282a");
+      put("box", u, b + 0.06, 0.12, 0.03, 0.03, 0.24, "#26282a");
+    }
+    if (!lamps) return;
+    const [kind, count, color, height] = lamps;
+    const over = signs.filter((s) => s[4] > 0 && s[4] < 0.5).sort((p, q) => q[1] - q[0] - (p[1] - p[0]))[0];
+    const [l, r] = over ?? front.opening;
+    const top = Math.max(height ?? 0, over ? over[3] : front.opening[3] + 0.3);
+    const out = over ? over[4] : 0.08;
+    for (let i = 0; i < count; i++) {
+      const u = l + ((i + 0.5) * (r - l)) / count;
+      if (kind === "gooseneck") {
+        put("cylinder", u, top, out - 0.03, 0.024, 0.32, 0.024, color);
+        put("cylinder", u, top + 0.3, out - 0.03, 0.024, 0.5, 0.024, color, { pitch: 1.72 });
+        put("shade", u, top + 0.1, out + 0.42, 0.24, 0.17, 0.24, color, { pitch: 0.3 });
+      } else if (kind === "spot") {
+        put("box", u, top + 0.05, 0.2, 0.03, 0.03, 0.4, color);
+        put("cylinder", u, top + 0.03, 0.42, 0.1, 0.16, 0.1, color, { pitch: 0.7 });
+      } else if (kind === "lantern") {
+        // One on each side of the front.
+        const x = count === 1 ? front.opening[1] + 0.12 : front.opening[0] - 0.12 + (i * (front.opening[1] - front.opening[0] + 0.24)) / (count - 1);
+        const v = Math.min(height ?? 2.1, 2.6);
+        put("box", x, v + 0.12, 0.1, 0.04, 0.04, 0.16, color);
+        put("box", x, v - 0.12, 0.19, 0.13, 0.24, 0.13, "#f4e6c4");
+        put("shade", x, v + 0.11, 0.19, 0.2, 0.09, 0.2, color);
+      }
+    }
+    if (kind === "strip") put("box", (l + r) / 2, top + 0.02, out + 0.1, r - l, 0.05, 0.09, color);
+  }
+
+  // Edges and bars thinner than this do not show on the farther shops.
+  const slight = 0.062;
   /** Handles, lamps, frames and brackets that a drawing leaves out. */
-  function fittings(shop: Shopfront, put: Put) {
+  function fittings(shop: Shopfront, put: Put, near: boolean) {
     const { front: f } = shop;
     const bar = (l: number, r: number, b: number, t: number, z: number, d: number, color: string) =>
       put("box", (l + r) / 2, b, z, r - l, t - b, d, color);
-    for (const [x, y, z, w, h, d, color, tilt] of shop.boxes ?? [])
-      if (!glassLike(color)) put("box", x, y - h / 2, z, w, h, d, color, { pitch: -(tilt ?? 0) });
+    for (const [x, y, z, w, h, d, color, tilt, , surface] of shop.boxes ?? [])
+      if (!glassLike(color) && (near || Math.min(w, h) > slight)) put("box", x, y - h / 2, z, w, h, d, color, { pitch: -(tilt ?? 0), finish: claddings[surface ?? -1] });
+    if (f.closer) hangings(near ? f.closer : { ...f.closer, lamps: undefined }, shop, put);
     if (shop.awning) {
       const { color, y } = shop.awning;
       const [l, r] = [f.opening[0] - 0.15, f.opening[1] + 0.15];
@@ -209,7 +276,8 @@ export function shopStreet(
       const n = Math.round((r - l) / 0.3);
       for (let i = 0; i < n; i++) if (i % 2) bar(l + (i * (r - l)) / n, l + ((i + 1) * (r - l)) / n, y - 0.2, y - 0.17, 0.129 + run, 0.004, tone(color, 1.6));
     }
-    if (f.door) {
+    const set = f.door && f.closer?.recesses.some(({ at }) => f.door![0] > at[0] - 0.01 && f.door![1] < at[1] + 0.01);
+    if (f.door && !set) {
       const [l, r, b, t] = f.door;
       const s = f.seed % 2 ? 1 : -1;
       const u = s > 0 ? r - 0.1 : l + 0.1;
@@ -221,10 +289,10 @@ export function shopStreet(
       put("box", s > 0 ? l + 0.16 : r - 0.16, t + 0.005, 0.03, 0.26, 0.06, 0.05, "#5d6163");
       for (const [front, top] of doorSteps(f)) put("box", (l + r) / 2, -0.12, front / 2, r - l + 0.3, top + 0.12, front, "#a5a39c");
       // A mat before the door.
-      if (f.seed % 3 !== 1 && f.opening[2] < 0.2) bar(l, r, 0.004, 0.016, 0.45, 0.55, "#2b2a29");
+      if (!f.closer && f.seed % 5 === 0 && f.opening[2] < 0.2) bar(l, r, 0.004, 0.016, 0.45, 0.55, "#2b2a29");
     }
     const board = shop.signs.find((s) => s[7] && s[1] - s[0] > 1.6 && s[4] < 0.4);
-    if (board && f.panes.length && f.seed % 5 !== 4) {
+    if (board && f.panes.length && f.seed % 5 < 2 && !f.closer) {
       const [l, r, , t, out] = board;
       // Lamps on bent arms over the board, or a slim strip of light.
       if (f.seed % 3 === 0) {
@@ -237,7 +305,7 @@ export function shopStreet(
         }
       } else if (f.seed % 3 === 1) bar(l, r, t + 0.02, t + 0.07, out + 0.1, 0.09, "#4a4d50");
     }
-    if (f.seed % 5 === 3 && f.signed && f.panes.length) {
+    if (f.seed % 10 === 3 && f.signed && f.panes.length && !f.closer) {
       const u = f.opening[f.seed % 2] + (f.seed % 2 ? -0.1 : 0.1), v = f.opening[3] + 0.42;
       put("box", u, v - 0.27, 0.68, 0.07, 0.54, 0.78, tone(blade(f), 0.7));
       put("box", u, v + 0.3, 0.55, 0.03, 0.03, 1.05, "#26282a");
@@ -282,8 +350,9 @@ export function shopStreet(
         return step(p.x, p.z) - base;
       };
       const close = away < limits.inside && row < Math.min(mostRooms, limits.rooms) && furniture.triangles + solid.triangles < limits.triangles;
+      const glazed = front.panes.length || front.closer?.recesses.length;
       let boards: ReturnType<typeof setOut> = [];
-      if (close && front.panes.length) {
+      if (close && glazed) {
         const room = furnish(front, furniture.into(frame, glassDepth, row));
         rooms.set(row++, frame, [front.opening[0] - 0.02, front.opening[1] + 0.02, front.opening[2], front.opening[3] + 0.02], [room.left, room.right, room.floor, room.top - room.floor]);
         boards = setOut(front, { ...sidewalk(shop), winter }, solid.into(frame, 0, 0, rise));
@@ -294,7 +363,7 @@ export function shopStreet(
       }
       if (close || shop.boxes) {
         if (front.panes.length) panes.push([front, frame]);
-        fittings(close ? shop : { ...shop, signs: [], front: { ...front, door: undefined, signed: false } }, solid.into(frame, 0));
+        fittings(close ? shop : { ...shop, signs: [], front: { ...front, door: undefined, signed: false } }, solid.into(frame, 0), close);
       }
       all.push(...prints(shop, away, close, boards, rise));
       for (const s of shop.signs) near.add(s);
@@ -305,11 +374,11 @@ export function shopStreet(
       mesh.castShadow = mesh.receiveShadow = shadow;
       group.add(mesh);
     };
-    for (const m of furniture.meshes(materials.room, true)) {
+    for (const m of furniture.meshes(materials.room)) {
       m.frustumCulled = false;
       add(m, 0, false);
     }
-    for (const m of solid.meshes(materials.solid, false)) add(m, 0, true);
+    for (const m of solid.meshes(materials.solid)) add(m, 0, true);
     if (all.length) {
       const mesh = printMesh(all, canvas, map, materials.print);
       add(mesh, 1, false);
@@ -366,7 +435,20 @@ export function shopStreet(
         if (s?.place && s.at.distanceTo(p) < near) (near = s.at.distanceTo(p)), (best = s.place);
       return best;
     },
+    /** Draws the shops again once what their photos show has arrived. */
+    portray(found: Record<string, Portrait>) {
+      Object.assign(portraits, found);
+      for (const key in found) plain.delete(key);
+      // Files arrive a few at a time: one drawing serves them all.
+      clearTimeout(waiting);
+      waiting = window.setTimeout(() => {
+        if (!last) return;
+        focus(...last);
+        changed();
+      }, 120);
+    },
     dispose() {
+      clearTimeout(waiting);
       clear();
       for (const g of shapeCache.values()) g.dispose();
       for (const m of Object.values(materials)) m.dispose();

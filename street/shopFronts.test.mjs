@@ -82,3 +82,11 @@ test("a borrowed shop front keeps its glass and boards but not its name", () => 
   assert.doesNotMatch(JSON.stringify([fronts, signs]), /Chez Nom/);
   assert.deepEqual(lentFronts({}, "1", 1, 1, false), {});
 });
+test("shops that no photo shows do not all share one front", () => {
+  const plans = new Set();
+  for (const s of stores.slice(0, 60)) {
+    const { front, signs, boxes } = plainFront(s.name, 6, 3.4);
+    plans.add([front.panes.length, front.door[0].toFixed(1), (signs[0][1] - signs[0][0]).toFixed(1), boxes.length].join());
+  }
+  assert.ok(plans.size > 20, plans.size);
+});
