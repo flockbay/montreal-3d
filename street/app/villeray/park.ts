@@ -16,6 +16,7 @@ export type Park = {
   ][];
   items: Record<string, number[][]>;
   shelters: [number, number, string, Point[]][];
+  shore: { level: number; reeds: Point[][]; stones: Point[][] };
   replaced: number[];
 };
 
@@ -33,7 +34,6 @@ const grounds = [
   "red court",
   "slate court",
   "rink",
-  "pool",
 ];
 const steel = "#8f979a",
   aluminium = "#b9c0c2",
@@ -70,12 +70,6 @@ const groundLook = `
     tone=vec3(.032,.105,.043)*clamp(1.+blades*2.+broad*.8+stone*.5,.5,1.7); relief=blades*.006;
   }
   else if(kind==7){ tone=vec3(.055,.2,.1)*(1.+fine*.9+broad*.6); }
-  else if(kind==13){
-    vec2 p=groundPoint;
-    float swell=sin(p.x*2.3+sin(p.y*1.7)*1.4)+sin(p.y*2.9-p.x*1.1+sin(p.x*2.1));
-    float glint=smoothstep(1.2,2.3,swell)*(1.-smoothstep(.05,.5,fwidth(p.x)));
-    tone=mix(vec3(.085,.43,.62),vec3(.3,.72,.84),.25+.12*swell*(1.-smoothstep(.03,.3,fwidth(p.x))))+glint*.09;
-  }
   else {
     if(kind==8)tone=vec3(.068,.17,.112);
     else if(kind==9)tone=vec3(.035,.083,.235);
@@ -155,11 +149,13 @@ function groundMesh(
   snow: { value: number },
   refresh: () => void,
 ) {
-  const total = Object.values(park.surfaces).reduce((n, a) => n + a.length, 0);
+  // Pools have water of their own.
+  const paved = Object.entries(park.surfaces).filter(([k]) => k !== "pool");
+  const total = paved.reduce((n, [, a]) => n + a.length, 0);
   const position = new Float32Array((total / 2) * 3),
     kinds = new Float32Array(total / 2);
   let i = 0;
-  for (const [name, points] of Object.entries(park.surfaces)) {
+  for (const [name, points] of paved) {
     const kind = Math.max(0, grounds.indexOf(name));
     for (let k = 0; k < points.length; k += 6)
       // Reversed, so that the triangles face the sky.
@@ -785,28 +781,6 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
   return { group, sheets };
 }
 
-function fountains(park: Park, y: (x: number, z: number) => number) {
-  const group = new T.Group();
-  const spray = new T.MeshLambertMaterial({
-    color: "#f4fbff",
-    transparent: true,
-    opacity: 0.34,
-    depthWrite: false,
-    side: T.DoubleSide,
-  });
-  for (const [x, z] of park.items.fountain ?? [])
-    for (const [r, h] of [
-      [0.35, 6],
-      [0.9, 4.3],
-      [1.7, 2.3],
-    ]) {
-      const plume = new T.Mesh(new T.ConeGeometry(r, h, 12, 1, true), spray);
-      plume.position.set(x, y(x, z) + h / 2, z);
-      group.add(plume);
-    }
-  return group;
-}
-
 export function parkScene(
   park: Park,
   heights: number[],
@@ -815,13 +789,12 @@ export function parkScene(
 ) {
   const y = (x: number, z: number) => pavementHeight(heights, x, z);
   const { group, sheets } = equipment(park, y);
-  const paint = paintMesh(park, y),
-    spray = fountains(park, y);
-  group.add(groundMesh(park, y, snow, refresh), paint, spray);
+  const paint = paintMesh(park, y);
+  group.add(groundMesh(park, y, snow, refresh), paint);
   const pools = park.outlines.pool ?? [];
   return Object.assign(group, {
     setWinter(on: boolean) {
-      paint.visible = spray.visible = !on;
+      paint.visible = !on;
     },
     setRange(range: number) {
       sheets.visible = range < 1000;

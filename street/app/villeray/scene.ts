@@ -18,6 +18,7 @@ import { network, signs, pickPole } from "./streetFurniture";
 import { parkScene, type Park } from "./park";
 import { stadium } from "./landmarks/stadium";
 import { streetLife } from "./streetLife";
+import { openWater } from "./shoreline";
 import {
   pickRoute,
   routeCenter,
@@ -191,7 +192,15 @@ export async function start(
   const yards = await unpacked(yardFile);
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, records),
-    paths = pavement(data, surface.material, streets, yards, refresh, fields),
+    paths = pavement(
+      data,
+      surface.material,
+      streets,
+      yards,
+      refresh,
+      fields,
+      phone,
+    ),
     guests: Typicals = facing
       ? typicals(
           data,
@@ -265,12 +274,11 @@ export async function start(
       o.receiveShadow = true;
     }
   });
-  world.add(paths.grass.mesh);
+  world.add(paths.grass);
   const park = fields && parkScene(fields, data.heights, paths.snow, refresh);
   if (park) world.add(park);
   const arena = stadium(data.heights, paths.snow, [surface.material], phone);
   world.add(arena);
-  paths.grass.mesh.receiveShadow = true;
   const life = streetLife(
     render,
     data.heights,
@@ -286,6 +294,10 @@ export async function start(
   world.add(life);
   const dome = skyDome(phone, refresh);
   world.add(dome);
+  const water =
+    fields &&
+    openWater(data, fields, paths, dome.uniforms, light, phone);
+  if (water) world.add(water);
   const orbit = new OrbitControls(camera, canvas);
   orbit.disconnect();
   orbit.minDistance = 4;
@@ -327,11 +339,11 @@ export async function start(
     park?.setWinter(season === "winter");
     arena.setWinter(season === "winter");
     life.setSeason(season, sky);
+    water?.setWinter(season === "winter");
     const turf = paths.grassTint.value;
     if (season === "autumn") turf.setRGB(1.55, 0.91, 0.72);
     else if (season === "spring") turf.setRGB(0.96, 1.25, 1.01);
     else turf.setRGB(1, 1, 1);
-    paths.grass.mesh.material.color.copy(turf);
     render.shadowMap.needsUpdate = true;
     refresh();
   }
@@ -501,7 +513,9 @@ export async function start(
     close.dispose();
     close = undefined;
   }
-  let ready = false;
+  let ready = false,
+    // The reflection needs the shadows of a first full picture.
+    lit = false;
   function proceed() {
     if (!frame) frame = requestAnimationFrame(draw);
   }
@@ -588,12 +602,12 @@ export async function start(
     trees.setRange(r);
     park?.setRange(r);
     arena.follow(camera.position);
+    water?.setRange(r);
     showDrives.value = architecture.visible;
     if (trees.frontage)
       trees.frontage.visible = architecture.visible && !paths.snow.value;
     paths.courts.visible = paths.sidewalk.visible = r < 165;
-    paths.grass.mesh.visible = trees.visible && !paths.snow.value && r < 54;
-    if (paths.grass.mesh.visible) paths.grass.center(t.x, t.z);
+    paths.grass.follow(camera, y(camera.position.x, camera.position.z));
     if (close) close.visible = r < 165;
     if (fronts) fronts.visible = r < 165;
     if (poles) poles.visible = showSigns && r < 165;
@@ -611,8 +625,15 @@ export async function start(
     if (dirty) {
       life.follow(camera);
       lens.reset();
+      if (lit) water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
-    if (lens.take(world, camera, light.frame)) proceed();
+    lit = true;
+    const flowing = water?.flow(camera, time, dirty) ?? false;
+    water?.frame(lens.taken);
+    if (lens.take(world, camera, light.frame, flowing)) {
+      if (flowing) setTimeout(proceed, water!.beat);
+      else proceed();
+    }
     canvas.dataset.frames = String(lens.taken);
     if (dirty) {
       canvas.dataset.range = r.toFixed(2);
@@ -1064,6 +1085,7 @@ export async function start(
     orbit.dispose();
     texture.dispose();
     paths.dispose();
+    water?.drain();
     world.traverse((m) => {
       if (m instanceof T.Mesh) {
         m.geometry.dispose();
