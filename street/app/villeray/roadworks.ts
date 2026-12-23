@@ -1,5 +1,4 @@
 import * as T from "three";
-import { Row } from "./row.ts";
 import { subdivide, type Vertex } from "./slabs";
 import { axisPoint, lanesOf, lengthOf, passes } from "./axes";
 import type { Point } from "./geo";
@@ -7,6 +6,7 @@ import { laneWear } from "./lanes";
 import { pavementSymbols, symbolCells } from "./cycleSigns";
 import type { pavingScans } from "../paving";
 import { pieces } from "./pieces.ts";
+import { Column } from "./roofs.ts";
 
 /** What the last number of a stroke says. From "sharrow" on, all but the lines are symbols. */
 const paints = [
@@ -106,14 +106,14 @@ function random(seed: number) {
 }
 
 class Marks {
-  positions = new Row();
-  marks = new Row();
-  extents = new Row();
-  indices: number[] = [];
+  positions = new Column(Float32Array);
+  marks = new Column(Float32Array);
+  extents = new Column(Float32Array);
+  indices = new Column(Uint32Array);
   /** The same marks with fewer steps over the ground. */
-  coarse: number[] = [];
-  // Width and place of the mark each triangle belongs to, and whether others cover it.
-  parts: [width: number, x: number, z: number, under: boolean][] = [];
+  coarse = new Column(Uint32Array);
+  // The mark each triangle belongs to, and whether others cover it.
+  parts: { width: number; place: Point; under: boolean }[] = [];
   coarseParts: Marks["parts"] = [];
   constructor(
     private ground: (x: number, z: number) => number,
@@ -131,19 +131,18 @@ class Marks {
     l: number,
     w: number,
   ) {
-    this.positions.push(x, this.ground(x, z) + this.lift, z);
-    this.marks.push(kinds[kind], u, v, seed);
-    this.extents.push(l, w);
+    this.positions.add(x, this.ground(x, z) + this.lift, z);
+    this.marks.add(kinds[kind], u, v, seed);
+    this.extents.add(l, w);
     return this.positions.length / 3 - 1;
   }
   /** Tells of the last triangles which mark they belong to. */
   private tell(width: number, kind: Kind, x: number, z: number, under: boolean) {
-    const part: Marks["parts"][number] = [
-      width * (contrast[kind] ?? 1),
-      x,
-      z,
+    const part = {
+      width: width * (contrast[kind] ?? 1),
+      place: [x, z] as Point,
       under,
-    ];
+    };
     while (this.parts.length < this.indices.length / 3) this.parts.push(part);
     while (this.coarseParts.length < this.coarse.length / 3)
       this.coarseParts.push(part);
@@ -153,7 +152,7 @@ class Marks {
     if (!this.far) return;
     const p = this.positions,
       { marks, extents } = this;
-    const u = (i: number) => marks.at(4 * i + 1);
+    const u = (i: number) => marks.data[4 * i + 1];
     let from = 0;
     while (from < pairs.length - 1) {
       let to = from + 1,
@@ -169,7 +168,7 @@ class Marks {
               m = pairs[k] + side;
             const t = (u(m) - u(i)) / (u(j) - u(i));
             const off = (n: number) =>
-              p.at(3 * m + n) - p.at(3 * i + n) * (1 - t) - p.at(3 * j + n) * t;
+              p.data[3 * m + n] - p.data[3 * i + n] * (1 - t) - p.data[3 * j + n] * t;
             const y = off(1);
             low = Math.min(low, y);
             high = Math.max(high, y);
@@ -182,11 +181,17 @@ class Marks {
       // It never passes below the ground.
       const first = p.length / 3;
       for (const i of [pairs[from], pairs[from] + 1, pairs[to], pairs[to] + 1]) {
-        p.push(p.at(3 * i), p.at(3 * i + 1) + rise, p.at(3 * i + 2));
-        for (let k = 0; k < 4; k++) marks.push(marks.at(4 * i + k));
-        extents.push(extents.at(2 * i), extents.at(2 * i + 1));
+        p.add(p.data[3 * i], p.data[3 * i + 1] + rise, p.data[3 * i + 2]);
+        marks.add(
+          marks.data[4 * i],
+          u(i),
+          marks.data[4 * i + 2],
+          marks.data[4 * i + 3],
+        );
+        extents.add(extents.data[2 * i], extents.data[2 * i + 1]);
       }
-      this.coarse.push(first, first + 3, first + 1, first, first + 2, first + 3);
+      this.coarse.add(first, first + 3, first + 1);
+      this.coarse.add(first, first + 2, first + 3);
       from = to;
     }
   }
@@ -204,8 +209,8 @@ class Marks {
     const wide = typeof width === "number" ? width : width(0.5);
     const finish = () => {
       if (pairs.length < 2) return;
-      const x = this.positions.at(3 * pairs[0]),
-        z = this.positions.at(3 * pairs[0] + 2);
+      const x = this.positions.data[3 * pairs[0]],
+        z = this.positions.data[3 * pairs[0] + 2];
       this.relax(pairs);
       this.tell(wide, kind, x, z, under);
       pairs = [pairs[pairs.length - 1]];
@@ -254,10 +259,13 @@ class Marks {
           w * 2,
         );
         if (before >= 0)
-          this.indices.push(before, at + 1, before + 1, before, at, at + 1);
+{
+          this.indices.add(before, at + 1, before + 1);
+          this.indices.add(before, at, at + 1);
+        }
         before = at;
         pairs.push(at);
-        if (u - this.marks.at(4 * pairs[0] + 1) > stretch) finish();
+        if (u - this.marks.data[4 * pairs[0] + 1] > stretch) finish();
       }
     }
     finish();
@@ -291,8 +299,10 @@ class Marks {
         w,
       ),
     );
-    this.indices.push(a, d, b, a, e, d);
-    this.coarse.push(a, d, b, a, e, d);
+    for (const list of [this.indices, this.coarse]) {
+      list.add(a, d, b);
+      list.add(a, e, d);
+    }
     this.tell(Math.min(l, w), kind, x, z, false);
   }
   area(ring: Point[], kind: Kind, seed: number) {
@@ -310,7 +320,6 @@ class Marks {
         tri.map((i): Vertex => [ring[i][0], ring[i][1], 0, 0]),
         0,
         (part) => {
-          const from = this.indices.length;
           const ids = part.map(([x, z]) =>
             this.point(
               x,
@@ -327,35 +336,32 @@ class Marks {
             const [a, b, c] = [part[0], part[i - 1], part[i]];
             const up =
               (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]);
-            if (up > 0) this.indices.push(ids[0], ids[i - 1], ids[i]);
-            else this.indices.push(ids[0], ids[i], ids[i - 1]);
+            for (const list of [this.indices, this.coarse])
+              if (up > 0) list.add(ids[0], ids[i - 1], ids[i]);
+              else list.add(ids[0], ids[i], ids[i - 1]);
           }
-          this.coarse.push(...this.indices.slice(from));
           this.tell(1, kind, part[0][0], part[0][1], true);
         },
       );
   }
   geometry() {
     const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.BufferAttribute(this.positions.numbers(), 3));
-    g.setAttribute("mark", new T.BufferAttribute(this.marks.numbers(), 4));
-    g.setAttribute("extent", new T.BufferAttribute(this.extents.numbers(), 2));
-    g.setIndex(this.indices);
-    const up = new Float32Array(this.positions.length);
-    for (let i = 1; i < up.length; i += 3) up[i] = 1;
-    g.setAttribute("normal", new T.BufferAttribute(up, 3));
+    g.setAttribute("position", new T.BufferAttribute(this.positions.whole(), 3));
+    g.setAttribute("mark", new T.BufferAttribute(this.marks.whole(), 4));
+    g.setAttribute("extent", new T.BufferAttribute(this.extents.whole(), 2));
+    g.setIndex(new T.BufferAttribute(this.indices.whole(), 1));
     return g;
   }
   meshes(material: T.Material, cell: number) {
     const known = (parts: Marks["parts"]) => ({
-      size: (t: number) => parts[t][0],
-      place: (t: number) => [parts[t][1], parts[t][2]] as const,
-      first: (t: number) => parts[t][3],
+      size: (t: number) => parts[t].width,
+      place: (t: number) => parts[t].place,
+      first: (t: number) => parts[t].under,
     });
     return pieces(this.geometry(), material, {
       cell,
       ...known(this.parts),
-      afar: { from: relaxed, index: this.coarse, ...known(this.coarseParts) },
+      afar: { from: relaxed, index: this.coarse.whole(), ...known(this.coarseParts) },
     });
   }
 }
@@ -389,10 +395,15 @@ export function roadworks(
       });
       shader.vertexShader =
         "attribute vec4 mark; attribute vec2 extent; varying vec4 spot; varying vec2 size; varying vec2 street;\n" +
-        shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          "#include <begin_vertex>\nspot=mark; size=extent; street=position.xz;",
-        );
+        shader.vertexShader
+          .replace(
+            "#include <beginnormal_vertex>",
+            "vec3 objectNormal=vec3(0.,1.,0.);",
+          )
+          .replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nspot=mark; size=extent; street=position.xz;",
+          );
       shader.fragmentShader =
         `
         uniform sampler2D aggregate,fractured,castStone,sign;
@@ -651,11 +662,14 @@ export function roadworks(
   }
   for (const [x, z, h] of data.drains)
     layer(x, z, 1).square(x, z, h, 0.62, 0.42, "drain", 0);
-  for (const row of squares.values())
+  for (const [key, row] of squares) {
     row.forEach((m, i) => {
-      if (m.indices.length) for (const mesh of m.meshes(flat, phone ? 225 : 450)) add(mesh, 1 + i * 2);
+      if (m.indices.length)
+        for (const mesh of m.meshes(flat, phone ? 225 : 450))
+          add(mesh, 1 + i * 2);
     });
-  squares.clear();
+    squares.delete(key);
+  }
 
   // Cracks, tar and oil only matter near the viewer.
   const reach = phone ? 75 : 115;
