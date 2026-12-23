@@ -1,6 +1,7 @@
 import * as T from "three";
 import { inside, ringBounds, type Point } from "./geo";
 import { landGlsl, type Land } from "./land";
+import { skyward } from "./grass";
 import { surfaceShader, type pavingScans } from "../paving";
 import type { Basin } from "./water";
 
@@ -269,6 +270,9 @@ function reedPicture() {
   return map;
 }
 
+const fresh = [1, 1, 1],
+  dry = [1.75, 1.2, 1.05];
+
 function reedBeds(
   beds: Point[][],
   level: number,
@@ -314,17 +318,21 @@ function reedBeds(
       );
     shader.fragmentShader =
       "varying float stem;\n" +
-      shader.fragmentShader.replace(
-        "#include <color_fragment>",
-        // Little light reaches down between the stems.
-        "#include <color_fragment>\ndiffuseColor.rgb*=.4+.75*smoothstep(0.,.8,stem);",
-      );
+      shader.fragmentShader
+        .replace(
+          "#include <color_fragment>",
+          // Little light reaches down between the stems.
+          "#include <color_fragment>\ndiffuseColor.rgb*=.4+.75*smoothstep(0.,.8,stem);",
+        )
+        // Both faces of a card take the light that falls on the bed.
+        .replace("#include <normal_fragment_begin>", skyward);
   };
   // A bed thins out and gets shorter toward its edge, along a wandering line.
   const sites = beds.flatMap((ring, i) =>
     scatter(ring, 0.66, 31 + i).flatMap(([x, z, r]) => {
       const reach =
-        edgeDistance([x, z], ring) + 0.55 * Math.sin(x * 1.1) * Math.sin(z * 0.9 + 1);
+        edgeDistance([x, z], ring) +
+        0.55 * Math.sin(x * 1.1) * Math.sin(z * 0.9 + 1);
       return reach < 0.15 ? [] : [[x, z, r, Math.min(1, 0.5 + reach * 0.27)]];
     }),
   );
@@ -378,7 +386,12 @@ export function boulder(seed: number) {
   return g;
 }
 
-function stones(sites: Site[], level: number, y: Ground, snow: { value: number }) {
+function stones(
+  sites: Site[],
+  level: number,
+  y: Ground,
+  snow: { value: number },
+) {
   const material = new T.MeshLambertMaterial();
   material.onBeforeCompile = (shader) => {
     shader.uniforms.snow = snow;
@@ -407,7 +420,11 @@ function stones(sites: Site[], level: number, y: Ground, snow: { value: number }
     tone = new T.Color();
   for (let kind = 0; kind < 3; kind++) {
     const some = sites.filter((_, i) => i % 3 === kind);
-    const mesh = new T.InstancedMesh(boulder(17 + kind * 9), material, some.length);
+    const mesh = new T.InstancedMesh(
+      boulder(17 + kind * 9),
+      material,
+      some.length,
+    );
     some.forEach(([x, z, r], i) => {
       const size = 0.34 + 0.95 * r * r;
       q.setFromEuler(turn.set((r - 0.5) * 0.5, r * 37, 0.15 - r * 0.3));
@@ -428,7 +445,13 @@ function stones(sites: Site[], level: number, y: Ground, snow: { value: number }
 /** Drops thrown up by a ring of jets and a taller one in the middle. */
 export function sprayDrops(count: number) {
   const rand = numbers(3),
-    out: { way: number; rise: number; out: number; phase: number; size: number }[] = [];
+    out: {
+      way: number;
+      rise: number;
+      out: number;
+      phase: number;
+      size: number;
+    }[] = [];
   for (let i = 0; i < count; i++) {
     const middle = i % 5 < 2;
     out.push({
@@ -464,7 +487,10 @@ function fountain([x, z]: number[], level: number, time: { value: number }) {
   );
   g.setAttribute(
     "size",
-    new T.InstancedBufferAttribute(new Float32Array(drops.map((d) => d.size)), 1),
+    new T.InstancedBufferAttribute(
+      new Float32Array(drops.map((d) => d.size)),
+      1,
+    ),
   );
   const material = new T.ShaderMaterial({
     transparent: true,
@@ -558,7 +584,10 @@ function bird(plumage: {
 }) {
   const position: number[] = [],
     color: number[] = [];
-  const add = (g: T.BufferGeometry, paint: (x: number, y: number) => string) => {
+  const add = (
+    g: T.BufferGeometry,
+    paint: (x: number, y: number) => string,
+  ) => {
     const flat = g.toNonIndexed(),
       p = flat.attributes.position,
       c = new T.Color();
@@ -580,7 +609,9 @@ function bird(plumage: {
       b.getZ(i) * 0.095 * thin * plumage.slim,
     );
   }
-  add(body, (x) => (x > 0.13 ? plumage.breast : x < -0.17 ? plumage.tail : plumage.body));
+  add(body, (x) =>
+    x > 0.13 ? plumage.breast : x < -0.17 ? plumage.tail : plumage.body,
+  );
   add(
     new T.CylinderGeometry(0.03, 0.045, 0.13, 8)
       .rotateZ(-0.22)
@@ -588,11 +619,15 @@ function bird(plumage: {
     () => plumage.neck,
   );
   add(
-    new T.SphereGeometry(0.047, 10, 7).scale(1.2, 1, 0.9).translate(0.208, 0.225, 0),
+    new T.SphereGeometry(0.047, 10, 7)
+      .scale(1.2, 1, 0.9)
+      .translate(0.208, 0.225, 0),
     () => plumage.head,
   );
   add(
-    new T.ConeGeometry(0.017, 0.07, 6).rotateZ(-Math.PI / 2).translate(0.288, 0.216, 0),
+    new T.ConeGeometry(0.017, 0.07, 6)
+      .rotateZ(-Math.PI / 2)
+      .translate(0.288, 0.216, 0),
     () => plumage.beak,
   );
   const g = new T.BufferGeometry();
@@ -643,14 +678,18 @@ function birds(water: (p: Point) => boolean, pond: Basin) {
   for (const [g, count, u, v] of flocks) {
     const mesh = new T.InstancedMesh(g, material, count),
       m = new T.Matrix4();
-    for (let i = 0; i < count; ) {
+    for (let i = 0; i < count;) {
       const near = i % 3 ? 26 : 90;
       const p: Point = [
         x0 + (x1 - x0) * u + (rand() - 0.5) * near,
         z0 + (z1 - z0) * v + (rand() - 0.5) * near * 0.7,
       ];
       if (!water(p)) continue;
-      m.makeRotationY(1 + (rand() - 0.5) * 3).setPosition(p[0], pond.level, p[1]);
+      m.makeRotationY(1 + (rand() - 0.5) * 3).setPosition(
+        p[0],
+        pond.level,
+        p[1],
+      );
       mesh.setMatrixAt(i++, m);
     }
     mesh.castShadow = true;
@@ -689,7 +728,9 @@ export function shore(
     setWinter(on: boolean) {
       flock.visible = jets.visible = !on;
       // Dry reeds stand through the winter.
-      beds.material.color.set(on ? "#e8c795" : "#ffffff");
+      beds.material.color.setRGB(
+        ...((on ? dry : fresh) as [number, number, number]),
+      );
     },
     setRange(range: number) {
       flock.visible = !land.snow.value && range < 300;

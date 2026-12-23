@@ -75,9 +75,9 @@ vec3 lawnColor( vec2 p, float wear, float px, inout float relief ) {
   float clover = smoothstep( .1, .16, islands ) * middle;
   c *= mix( vec3( 1. ), vec3( .8, .92, .88 ), clover );
   c *= clamp( 1. + blades * 2.5 + tufts * 1.35 * middle + clumps * .75 + patches * .42 * middle + fields * .28, .3, 2.1 );
-  vec2 cell = floor( p * 11. ), inCell = fract( p * 11. ) - .5;
-  float bloom = step( .9, hash21( cell ) ) * smoothstep( .26, .16, length( inCell - ( vec2( hash21( cell + 7. ), hash21( cell + 19. ) ) - .5 ) * .5 ) );
-  c = mix( c, vec3( .5, .5, .44 ), bloom * smoothstep( .14, .24, islands ) * ( 1. - smoothstep( .01, .05, across ) ) * .8 );
+  vec2 cell = floor( p * 23. ), inCell = fract( p * 23. ) - .5;
+  float bloom = step( .93, hash21( cell ) ) * smoothstep( .26, .16, length( inCell - ( vec2( hash21( cell + 7. ), hash21( cell + 19. ) ) - .5 ) * .5 ) );
+  c = mix( c, vec3( .4, .42, .33 ), bloom * smoothstep( .14, .24, islands ) * ( 1. - smoothstep( .01, .05, across ) ) * .8 );
   c *= grassTint;
   float bare = smoothstep( .42, .62, wear + patches * .55 + tufts * .5 );
   vec3 soil = vec3( .155, .118, .08 ) * clamp( 1. + textureTone( aggregate, p * .67, .51 ) * 2.2 * middle + patches * .5, .5, 1.6 );
