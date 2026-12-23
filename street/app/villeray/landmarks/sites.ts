@@ -14,5 +14,6 @@ import { nicholas } from "./nicholas.ts";
 import { iberville } from "./iberville.ts";
 import { marc } from "./marc.ts";
 import { castelnau, castelnauEast } from "./castelnau.ts";
+import { jarry } from "./jarry.ts";
 
-export const sites: Site[] = [rosaire, caserne, ferrier, casa, gregoire, culture, famille, sourds, annonciation, hongrois, fabre, nicholas, iberville, marc, castelnau, castelnauEast];
+export const sites: Site[] = [rosaire, caserne, ferrier, casa, gregoire, culture, famille, sourds, annonciation, hongrois, fabre, nicholas, iberville, marc, castelnau, castelnauEast, jarry];
