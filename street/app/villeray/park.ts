@@ -80,6 +80,9 @@ const groundLook = `
     tone*=1.-wide*patched*.2;
     float worn=mottles(groundPoint*.075+20.);
     tone=mix(tone,vec3(.17,.165,.152)*(1.+fine+broad),wide*smoothstep(.5,.68,worn)*.55);
+    // Earth from the verge is walked onto the edge of the asphalt.
+    float strewn=smoothstep(-1.5,-.3,coverAt(groundPoint).r+(mottles(groundPoint*2.1)-.5)*1.3);
+    tone=mix(tone,soilColor(groundPoint,1.-smoothstep(.1,.9,px))*vec3(.8,.85,.93),strewn*.45);
     float stain=smoothstep(.66,.74,mottles(groundPoint*.62+7.))*.2+smoothstep(.7,.8,mottle(groundPoint*2.1))*.12;
     tone*=1.-wide*stain;
   }

@@ -55,6 +55,9 @@ float mottles( vec2 p ) { return .55 * mottle( p ) + .3 * mottle( p * 2.17 + 5.3
 vec2 mapSpot( vec2 p ) { return p / vec2( 4096., -3584. ) + .5; }
 vec3 coverAt( vec2 p ) { return ( texture2D( cover, mapSpot( p ) ).rgb - .50196 ) * 6.0236; }
 
+vec3 soilColor( vec2 p, float detail ) {
+  return vec3( .155, .118, .08 ) * clamp( 1. + textureTone( aggregate, p * .67, .51 ) * 2.2 * detail + ( mottles( p * .55 ) - .5 ) * .5, .5, 1.6 );
+}
 // Mown park grass: tufts, clover, dry patches and bare earth where people walk.
 // \`wear\` runs from untouched to bare, \`px\` is the size of a pixel on the ground.
 vec3 lawnColor( vec2 p, float wear, float px, inout float relief ) {
@@ -83,7 +86,7 @@ vec3 lawnColor( vec2 p, float wear, float px, inout float relief ) {
   c *= 1. + .055 * clamp( mown * 2.5, -1., 1. ) * ( 1. - smoothstep( .5, 2.2, across ) );
   c = mix( vec3( dot( c, vec3( .3, .6, .1 ) ) ), c, .84 ) * grassTint;
   float bare = smoothstep( .42, .62, wear + patches * .55 + tufts * .5 );
-  vec3 soil = vec3( .155, .118, .08 ) * clamp( 1. + textureTone( aggregate, p * .67, .51 ) * 2.2 * middle + patches * .5, .5, 1.6 );
+  vec3 soil = soilColor( p, middle );
   // Where the baked lawn leans to brown, the grass is thin and the earth shows between it.
   float thin = smoothstep( .72, 1.05, base.r / max( base.g, .01 ) );
   // Elsewhere a few small spots are worn through.
@@ -123,9 +126,13 @@ export const landBody = `
  // No water lies beside a roadway.
  if(min(region.r,region.g)>.75&&region.b<-2.) discard;
  float ragged=(mottle(plane*3.1)-.5)*.22+(mottle(plane*9.)-.5)*.1;
- float lawnEdge=region.r+ragged*(1.-smoothstep(.1,.6,px));
+ // Away from the streets nothing edges a lawn: it thins out into trodden earth.
+ float open=1.-smoothstep(-1.3,-.7,region.g);
+ float fray=(mottles(plane*2.6+17.)-.5)*.75+(mottles(plane*15.)-.5)*.55;
+ float lawnEdge=region.r+.2*open+mix(ragged,fray,open)*(1.-smoothstep(.1,.6,px));
  float soft=max(.035,px*.6);
- float grassy=smoothstep(-soft,soft,lawnEdge);
+ float fringe=soft+.09*open;
+ float grassy=smoothstep(-fringe,fringe,lawnEdge);
  vec3 rgb=diffuseColor.rgb;
  if(grassy<1.){
    // Colours near a lawn are read a little away from it, clear of its green.
@@ -133,9 +140,11 @@ export const landBody = `
    vec2 off=slide/max(length(slide),.2)*clamp(1.7+region.r,0.,1.7);
    vec3 tone=texture2D(map,mapSpot(plane-off)).rgb;
    rgb=hardColor(plane,tone,px,relief);
+   float verge=open*smoothstep(-1.1,-.35,lawnEdge);
+   rgb=mix(rgb,soilColor(plane,1.-smoothstep(.1,.9,px))*vec3(.74,.8,.88),verge);
  }
  if(grassy>0.){
-   float trodden=(1.-smoothstep(0.,.9,lawnEdge))*.42*smoothstep(.45,.75,mottle(plane*.11+7.));
+   float trodden=(1.-smoothstep(0.,.9,lawnEdge))*.42*max(smoothstep(.45,.75,mottle(plane*.11+7.)),open*.8);
    rgb=mix(rgb,lawnColor(plane,trodden,px,relief),grassy);
  }
  if(region.g>-.4){

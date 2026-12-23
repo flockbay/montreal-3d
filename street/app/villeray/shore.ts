@@ -47,6 +47,49 @@ export function bankPoints(rings: Point[][], step: number) {
   return out;
 }
 
+/** The same points with the corners of the map worn round, but for the built edges. */
+export function wornBank(
+  rings: Point[][],
+  step: number,
+  hard: (x: number, z: number) => boolean,
+) {
+  const reach = Math.round(1.8 / step);
+  return bankPoints(rings, step).map((ring) => {
+    const n = ring.length,
+      at = (i: number) => ring[(i + n) % n];
+    const built = ring.map((p) => hard(p.x - p.nx * 1.1, p.z - p.nz * 1.1));
+    return ring.map((p, i) => {
+      let x = 0,
+        z = 0,
+        nx = 0,
+        nz = 0,
+        sum = 0;
+      for (let k = -reach; k <= reach; k++) {
+        const j = (i + k + n) % n;
+        if (built[j]) return { ...p, built: built[i] };
+        const w = 1 + Math.cos((Math.PI * k) / (reach + 1)),
+          q = at(j);
+        x += q.x * w;
+        z += q.z * w;
+        nx += q.nx * w;
+        nz += q.nz * w;
+        sum += w;
+      }
+      const d = Math.hypot(nx, nz) || 1;
+      nx /= d;
+      nz /= d;
+      const out = (swell(p.x * 1.1, p.z * 1.1) - 0.5) * 0.5;
+      return {
+        x: x / sum + nx * out,
+        z: z / sum + nz * out,
+        nx,
+        nz,
+        built: false,
+      };
+    });
+  });
+}
+
 /** Places for clumps inside an outline, the same on every visit. */
 export function scatter(ring: Point[], spacing: number, seed = 11): Site[] {
   const rand = numbers(seed),
@@ -87,15 +130,28 @@ const bankLook = `
     rgb=vec3(.31,.3,.275)*clamp(1.+textureTone(castStone,vec2(plane.x+plane.y,altitude*1.7)*.45,.49)*1.5,.6,1.4);
     rgb*=mix(.36,1.,smoothstep(.02,.14,up));
   }else{
-    float rough=mottles(plane*2.3)-.5;
-    rgb=lawnColor(plane,0.,px,relief);
-    vec3 mud=vec3(.036,.032,.021)*clamp(1.+textureTone(aggregate,plane*.8,.51)*2.6,.4,1.8);
-    rgb=mix(mud,rgb,smoothstep(.09,.17,up+rough*.14));
-    rgb*=mix(.4,1.,smoothstep(-.02,.1,up));
+    // slab.y counts the metres inland, below zero.
+    float rough=mottles(plane*1.7)-.5,fine=mottles(plane*9.)-.5;
+    float grit=textureTone(aggregate,plane*.8,.51)*(1.-smoothstep(.02,.2,px));
+    float rise=up+rough*.16+fine*.07;
+    vec3 wet=vec3(.03,.027,.019)*clamp(1.+grit*2.+fine*.7,.4,1.8);
+    vec3 dry=soilColor(plane,1.)*vec3(.6,.64,.68)*clamp(1.+grit*1.6+fine*.8,.4,1.8);
+    rgb=mix(wet,dry,smoothstep(.05,.34,rise));
+    float inland=-slab.y+rough*1.1+fine*.8;
+    float turf=smoothstep(-.12,.3,inland);
+    rgb=mix(rgb,lawnColor(plane,.4*(1.-smoothstep(.2,1.1,inland)),px,relief),turf);
+    rgb*=mix(.45,1.,smoothstep(-.02,.13,up+fine*.06));
+    relief+=(grit*.012+fine*.03)*(1.-turf)*(1.-snow);
   }
-  rgb=mix(rgb,vec3(.74,.81,.88),snow*.96);
+  float drift=mottles(plane*.9)-.5,powder=texture2D(lawn,plane*.33).r-.268;
+  // Where the bank runs out onto the ice, wind has swept the two into one.
+  float swept=slab.y>.5?1.:smoothstep(.0,.3,up+drift*.25);
+  relief+=snow*swept*(drift*.05+powder*.012);
+  rgb=mix(rgb,vec3(.74,.81,.88)*mix(.86,1.,swept)*(.97+powder*.4*(1.-smoothstep(.1,.5,px))),snow*.96);
   diffuseColor.rgb=rgb;
 `;
+
+const always = () => true;
 
 /** The ground between the lawn and the water, with concrete where a paved edge meets it. */
 function bankMesh(
@@ -107,33 +163,48 @@ function bankMesh(
   scans: ReturnType<typeof pavingScans>,
 ) {
   const position: number[] = [],
-    uv: number[] = [];
+    uv: number[] = [],
+    slopes: ([number, number, number] | undefined)[] = [];
   type Row = [number, number, number];
   const strip = (
     basin: Basin,
     step: number,
-    section: (x: number, z: number, nx: number, nz: number) => [Row[], number],
+    hard: typeof paved,
+    section: (x: number, z: number, nx: number, nz: number) => [Row[], boolean],
   ) => {
-    for (const ring of bankPoints(basin.rings, step))
+    for (const ring of wornBank(basin.rings, step, hard))
       ring.forEach((p, i) => {
         const q = ring[(i + 1) % ring.length];
-        const [near, kind] = section(p.x, p.z, p.nx, p.nz),
+        const [near, built] = section(p.x, p.z, p.nx, p.nz),
           [next, other] = section(q.x, q.z, q.nx, q.nz);
-        for (let k = 1; k < near.length; k++)
-          for (const v of [
-            near[k - 1],
-            next[k - 1],
-            near[k],
-            near[k],
-            next[k - 1],
-            next[k],
-          ]) {
-            position.push(...v);
-            uv.push(basin.level, Math.max(kind, other));
-          }
+        // Earth is shaded as one rounded slope, a built edge face by face.
+        const vertex = (rows: Row[], k: number, c: typeof p) => {
+          const [x, h, z] = rows[k];
+          const inland = (c.x - x) * c.nx + (c.z - z) * c.nz;
+          position.push(x, h, z);
+          uv.push(basin.level, built || other ? 1 : Math.min(0.45, -inland));
+          const a = rows[Math.max(0, k - 1)],
+            b = rows[Math.min(rows.length - 1, k + 1)];
+          const run = (b[0] - a[0]) * c.nx + (b[2] - a[2]) * c.nz;
+          const fall = (a[1] - b[1]) / Math.max(run, 0.01),
+            d = Math.hypot(fall, 1);
+          slopes.push(
+            built || other
+              ? undefined
+              : [(c.nx * fall) / d, 1 / d, (c.nz * fall) / d],
+          );
+        };
+        for (let k = 1; k < near.length; k++) {
+          vertex(near, k - 1, p);
+          vertex(next, k - 1, q);
+          vertex(near, k, p);
+          vertex(near, k, p);
+          vertex(next, k - 1, q);
+          vertex(next, k, q);
+        }
       });
   };
-  strip(pond, 0.8, (x, z, nx, nz) => {
+  strip(pond, 0.4, paved, (x, z, nx, nz) => {
     const hard = paved(x - nx * 1.1, z - nz * 1.1);
     const top = Math.max(y(x, z), pond.level + 0.09);
     const at = (d: number, h: number): Row => [x + nx * d, h, z + nz * d];
@@ -151,7 +222,7 @@ function bankMesh(
           at(0.05, lip - 0.03),
           at(0.06, pond.level - 0.8),
         ],
-        1,
+        true,
       ];
     }
     return [
@@ -164,11 +235,11 @@ function bankMesh(
         at(0.7, pond.level - 0.03),
         at(1.5, pond.level - 0.5),
       ],
-      0,
+      false,
     ];
   });
   for (const pool of pools)
-    strip(pool, 2, (x, z, nx, nz) => {
+    strip(pool, 2, always, (x, z, nx, nz) => {
       const top = Math.max(y(x, z), pool.level) + 0.05;
       const at = (d: number, h: number): Row => [x + nx * d, h, z + nz * d];
       return [
@@ -179,13 +250,19 @@ function bankMesh(
           at(0.05, top - 0.02),
           at(0.05, pool.level - 1),
         ],
-        1,
+        true,
       ];
     });
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
   g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
+  const facing = g.attributes.normal;
+  slopes.forEach((n, i) => {
+    // A triangle wound the other way is lit by its back.
+    const side = facing.getY(i) < 0 ? -1 : 1;
+    if (n) facing.setXYZ(i, n[0] * side, n[1] * side, n[2] * side);
+  });
   const material = new T.MeshLambertMaterial({ side: T.DoubleSide });
   material.customProgramCacheKey = () => "bank";
   material.onBeforeCompile = (shader) => {
@@ -401,7 +478,7 @@ function reedBeds(
   });
 }
 
-/** Long grass that leans out from the lawn over the water. */
+/** Tufts of long grass, left uncut where the lawn gives way to the bank. */
 function bankGrass(
   sites: { x: number; z: number; nx: number; nz: number }[],
   level: number,
@@ -411,31 +488,34 @@ function bankGrass(
     normal: number[] = [],
     color: number[] = [];
   const rand = numbers(19);
-  for (let i = 0; i < 13; i++) {
-    const way = (rand() - 0.5) * 2.4,
-      long = 0.22 + rand() * 0.3,
-      root = (rand() - 0.5) * 0.4,
+  for (let i = 0; i < 26; i++) {
+    const way = rand() * 6.283,
+      long = 0.1 + 0.3 * rand() ** 1.4,
+      // Outer blades arch over, those in the middle stand.
+      bend = 0.12 + 0.75 * rand() ** 2,
+      from = 0.02 + rand() * 0.09,
+      dead = rand() < 0.16,
       c = Math.cos(way),
       s = Math.sin(way);
-    // Root, bend and tip of one blade, leaning toward +x.
     const row = (t: number, side: number) => {
-      const out = long * t * (0.35 + 0.65 * t),
-        up = long * (1.15 * t - 0.95 * t * t),
-        w = 0.015 * side * (1 - t);
-      position.push(c * out - s * w - 0.1, up, root + s * out + c * w);
-      normal.push(0.2, 1, 0);
-      const light = 0.45 + 0.75 * t;
-      color.push(0.075 * light, 0.115 * light, 0.032 * light);
+      const out = from + long * bend * t * t,
+        up = long * t * (1 - 0.32 * bend * t),
+        w = 0.0042 * side * (1 - 0.35 * t);
+      position.push(c * out - s * w, up - 0.02, s * out + c * w);
+      normal.push(c * 0.35, 1, s * 0.35);
+      const light = 0.3 + 0.95 * t;
+      const [r, g, b] = dead ? [0.17, 0.135, 0.065] : [0.05, 0.098, 0.022];
+      color.push(r * light, g * light, b * light);
     };
     for (const [t, side] of [
       [0, -1],
       [0, 1],
-      [0.55, -1],
-      [0.55, -1],
+      [0.5, -1],
+      [0.5, -1],
       [0, 1],
-      [0.55, 1],
-      [0.55, -1],
-      [0.55, 1],
+      [0.5, 1],
+      [0.5, -1],
+      [0.5, 1],
       [1, 0],
     ])
       row(t, side);
@@ -444,24 +524,42 @@ function bankGrass(
   g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
   g.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
   g.setAttribute("color", new T.Float32BufferAttribute(color, 3));
-  const mesh = new T.InstancedMesh(
-    g,
-    new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
-    sites.length,
-  );
+  const tufts = sites.flatMap(({ x, z, nx, nz }) => {
+    const high = swell(x * 1.7, z * 1.7);
+    // Bare gaps and thick clumps follow each other along the bank.
+    return Array.from({ length: 4 }, () => {
+      const d = 0.2 - 0.95 * rand() ** 1.3;
+      return { x: x + nx * d, z: z + nz * d, d, high, luck: rand() };
+    }).filter(({ luck }) => luck < 0.1 + high * 1.15);
+  });
+  const material = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  material.customProgramCacheKey = () => "sedge";
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <normal_fragment_begin>",
+      skyward,
+    );
+  };
+  const mesh = new T.InstancedMesh(g, material, tufts.length);
   const m = new T.Matrix4(),
-    size = new T.Vector3();
-  sites.forEach(({ x, z, nx, nz }, i) => {
-    const k = 0.7 + 1.1 * swell(x * 1.7, z * 1.7) + rand() * 0.4,
-      d = rand() * 0.22;
-    m.makeRotationY(Math.atan2(-nz, nx) + (rand() - 0.5) * 0.7)
-      .scale(size.setScalar(k))
+    size = new T.Vector3(),
+    tone = new T.Color();
+  tufts.forEach(({ x, z, d, high }, i) => {
+    const wide = 0.75 + rand() * 0.6,
+      tall = (0.45 + 0.9 * high) * (0.55 + 0.9 * rand());
+    m.makeRotationY(rand() * 6.283)
+      .scale(size.set(wide, tall, wide))
       .setPosition(
-        x + nx * d,
-        Math.max(y(x, z), level + 0.09) - 0.02 - d * 0.2,
-        z + nz * d,
+        x,
+        Math.max(y(x, z), level + 0.09) - Math.max(0, d) * 0.25,
+        z,
       );
     mesh.setMatrixAt(i, m);
+    const light = 0.75 + rand() * 0.5;
+    mesh.setColorAt(i, tone.setRGB(light * (0.9 + rand() * 0.3), light, light));
   });
   mesh.receiveShadow = true;
   mesh.computeBoundingSphere();
@@ -469,8 +567,8 @@ function bankGrass(
 }
 
 /** A weathered block of limestone, about a metre across. */
-export function boulder(seed: number) {
-  const g = new T.IcosahedronGeometry(0.5, 2),
+export function boulder(seed: number, detail = 2) {
+  const g = new T.IcosahedronGeometry(0.5, detail),
     p = g.attributes.position,
     rand = numbers(seed);
   const cuts = Array.from({ length: 9 }, () => {
@@ -491,12 +589,13 @@ export function boulder(seed: number) {
   return g;
 }
 
+type Rock = { x: number; y: number; z: number; r: number; size: number };
+
 function stones(
-  sites: Site[],
-  sunk: Site[],
+  all: Rock[],
   level: number,
-  y: Ground,
   snow: { value: number },
+  detail = 2,
 ) {
   const material = new T.MeshLambertMaterial();
   material.onBeforeCompile = (shader) => {
@@ -524,28 +623,17 @@ function stones(
     turn = new T.Euler(),
     q = new T.Quaternion(),
     tone = new T.Color();
-  const all = [
-    ...sites.map((site) => ({ site, wet: false })),
-    ...sunk.map((site) => ({ site, wet: true })),
-  ];
   for (let kind = 0; kind < 3; kind++) {
     const some = all.filter((_, i) => i % 3 === kind);
     const mesh = new T.InstancedMesh(
-      boulder(17 + kind * 9),
+      boulder(17 + kind * 9, detail),
       material,
       some.length,
     );
-    some.forEach(({ site: [x, z, r], wet }, i) => {
-      const size = (wet ? 0.5 : 0.34) + 0.95 * r * r;
+    some.forEach(({ x, y, z, r, size }, i) => {
       q.setFromEuler(turn.set((r - 0.5) * 0.5, r * 37, 0.15 - r * 0.3));
       m.compose(
-        new T.Vector3(
-          x,
-          wet
-            ? level + size * 0.06
-            : Math.max(level - 0.1, y(x, z)) + size * 0.06,
-          z,
-        ),
+        new T.Vector3(x, y + size * 0.06, z),
         q,
         s.set(size * (1 + ((r * 7) % 0.5)), size * 0.8, size),
       );
@@ -837,12 +925,11 @@ export function shore(
   const beds = reedBeds(plan.reeds, pond, y, time);
   const reedy = (p: Point) => plan.reeds.some((ring) => inside(p, [ring]));
   // Where the lawn itself runs down to the water: grass hangs over, and boulders lie in groups.
-  const open = bankPoints(pond.rings, 0.3)
+  const open = wornBank(pond.rings, 0.3, hard)
     .flat()
     .filter(
-      ({ x, z, nx, nz }) =>
-        !hard(x - nx * 1.1, z - nz * 1.1) &&
-        !reedy([x + nx * 0.8, z + nz * 0.8]),
+      ({ x, z, nx, nz, built }) =>
+        !built && !reedy([x + nx * 0.8, z + nz * 0.8]),
     );
   const sedge = bankGrass(open, pond.level, y);
   const lots = numbers(83);
@@ -850,30 +937,72 @@ export function shore(
     .filter(
       ({ x, z }) => Math.sin(x * 0.23) + Math.sin(z * 0.31 + x * 0.07) > 0.7,
     )
-    .flatMap(({ x, z, nx, nz }): Site[] => {
+    .flatMap(({ x, z, nx, nz }): Rock[] => {
       const d = 0.25 + lots() * 0.7;
-      return lots() < 0.3 ? [[x + nx * d, z + nz * d, lots()]] : [];
+      if (lots() > 0.3) return [];
+      const r = lots();
+      return [
+        {
+          x: x + nx * d,
+          y: pond.level,
+          z: z + nz * d,
+          r,
+          size: 0.5 + 0.95 * r * r,
+        },
+      ];
     });
+  // Pebbles washed out of the bank, in drifts along the waterline.
+  const washed = open.flatMap(({ x, z, nx, nz }): Rock[] => {
+    if (lots() > swell(z * 0.9, x * 0.9) * 0.9) return [];
+    const d = 0.05 + lots() * 0.55,
+      r = lots(),
+      top = Math.max(y(x, z), pond.level + 0.09);
+    return [
+      {
+        x: x + nx * d,
+        // The slope of the bank between its edge and the water.
+        y: T.MathUtils.lerp(
+          top,
+          pond.level - 0.03,
+          T.MathUtils.clamp(d / 0.7, 0, 1),
+        ),
+        z: z + nz * d,
+        r,
+        size: 0.04 + 0.15 * r ** 3,
+      },
+    ];
+  });
   const rocks = stones(
-    plan.stones.flatMap((ring, i) => scatter(ring, 1.7, 50 + i)),
-    sunk,
+    [
+      ...plan.stones
+        .flatMap((ring, i) => scatter(ring, 1.7, 50 + i))
+        .map(([x, z, r]) => ({
+          x,
+          y: Math.max(pond.level - 0.1, y(x, z)),
+          z,
+          r,
+          size: 0.34 + 0.95 * r * r,
+        })),
+      ...sunk,
+    ],
     pond.level,
-    y,
     land.snow,
   );
+  const pebbles = stones(washed, pond.level, land.snow, 1);
   const flock = birds((p) => inside(p, pond.rings) && !reedy(p), pond);
   const jets = new T.Group();
   for (const site of plan.fountain) jets.add(fountain(site, pond.level, time));
-  group.add(bank, beds, sedge, rocks, flock, jets);
+  group.add(bank, beds, sedge, rocks, pebbles, flock, jets);
   return Object.assign(group, {
     setWinter(on: boolean) {
       flock.visible = jets.visible = !on;
-      sedge.visible = !on;
+      sedge.visible = pebbles.visible = !on;
       beds.setWinter(on);
     },
     setRange(range: number) {
       flock.visible = !land.snow.value && range < 300;
-      sedge.visible = !land.snow.value && range < 220;
+      sedge.visible = !land.snow.value && range < 160;
+      pebbles.visible = !land.snow.value && range < 110;
       rocks.visible = range < 900;
     },
   });
