@@ -1,0 +1,680 @@
+import * as T from "three";
+import { subdivide, type Vertex } from "./slabs";
+import type { Point } from "./geo";
+import type { pavingScans } from "../paving";
+
+/** x and z of both ends, width, and 0 white, 1 yellow or 2 a bicycle at a heading. */
+type Stroke = [number, number, number, number, number, number];
+export type Surface = {
+  paint: Stroke[];
+  drains: [x: number, z: number, heading: number][];
+  holes: [x: number, z: number][];
+  /** 1 asphalt or 0 concrete, wear from 0 to 3, planted, outline. */
+  alleys: [number, number, number, Point[]][];
+  /** Axis, width to the right and left kerb, clear part, arterial, direction. */
+  axes: [
+    Point[],
+    number,
+    number,
+    number | null,
+    number | null,
+    number,
+    number,
+  ][];
+  lots: Point[][];
+};
+
+const kinds = {
+  white: 0,
+  yellow: 1,
+  bicycle: 2,
+  tar: 3,
+  patch: 4,
+  wear: 5,
+  hole: 6,
+  drain: 7,
+  concrete: 8,
+  asphalt: 9,
+  verge: 10,
+  stain: 11,
+};
+type Kind = keyof typeof kinds;
+
+function random(seed: number) {
+  let s = Math.floor(seed * 7919) >>> 0 || 1;
+  return () => {
+    s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9;
+    s ^= s >>> 13;
+    return (s >>> 0) / 4294967296;
+  };
+}
+
+class Marks {
+  positions: number[] = [];
+  marks: number[] = [];
+  extents: number[] = [];
+  indices: number[] = [];
+  constructor(
+    private ground: (x: number, z: number) => number,
+    private lift: number,
+  ) {}
+  point(
+    x: number,
+    z: number,
+    kind: Kind,
+    u: number,
+    v: number,
+    seed: number,
+    l: number,
+    w: number,
+  ) {
+    this.positions.push(x, this.ground(x, z) + this.lift, z);
+    this.marks.push(kinds[kind], u, v, seed);
+    this.extents.push(l, w);
+    return this.positions.length / 3 - 1;
+  }
+  /** A band that follows points. u runs along it in metres, v from -1 to 1 across. */
+  band(
+    path: Point[],
+    width: number | ((t: number) => number),
+    kind: Kind,
+    seed: number,
+    step = 2.5,
+  ) {
+    let total = 0;
+    const lengths = path.map((p, i) => {
+      if (i) total += Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]);
+      return total;
+    });
+    let before = -1;
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1],
+        b = path[i],
+        l = lengths[i] - lengths[i - 1];
+      if (l < 1e-3) continue;
+      const n = Math.max(1, Math.ceil(l / step));
+      for (let k = before < 0 ? 0 : 1; k <= n; k++) {
+        const t = k / n;
+        // Corners are mitred between the two directions that meet there.
+        const c = k === n && i + 1 < path.length ? path[i + 1] : b;
+        const o = k === 0 && i > 1 ? path[i - 2] : a;
+        const dx = c[0] - o[0],
+          dz = c[1] - o[1],
+          d = Math.hypot(dx, dz) || 1;
+        const x = a[0] + (b[0] - a[0]) * t,
+          z = a[1] + (b[1] - a[1]) * t,
+          u = lengths[i - 1] + l * t;
+        const w = (typeof width === "number" ? width : width(u / total)) / 2;
+        const at = this.point(
+          x - (dz / d) * w,
+          z + (dx / d) * w,
+          kind,
+          u,
+          1,
+          seed,
+          total,
+          w * 2,
+        );
+        this.point(
+          x + (dz / d) * w,
+          z - (dx / d) * w,
+          kind,
+          u,
+          -1,
+          seed,
+          total,
+          w * 2,
+        );
+        if (before >= 0)
+          this.indices.push(before, at + 1, before + 1, before, at, at + 1);
+        before = at;
+      }
+    }
+  }
+  /** A flat cover, turned to a heading. */
+  square(
+    x: number,
+    z: number,
+    heading: number,
+    l: number,
+    w: number,
+    kind: Kind,
+    seed: number,
+  ) {
+    const c = Math.cos(heading),
+      s = -Math.sin(heading);
+    const [a, b, d, e] = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([u, v]) =>
+      this.point(
+        x + (c * u * l - s * v * w) / 2,
+        z + (s * u * l + c * v * w) / 2,
+        kind,
+        u,
+        v,
+        seed,
+        l,
+        w,
+      ),
+    );
+    this.indices.push(a, d, b, a, e, d);
+  }
+  area(ring: Point[], kind: Kind, seed: number) {
+    const contour = ring.map((p) => new T.Vector2(...p));
+    let long = 0,
+      dx = 1,
+      dz = 0;
+    ring.forEach((p, i) => {
+      const q = ring[(i + 1) % ring.length],
+        l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (l > long) [long, dx, dz] = [l, (q[0] - p[0]) / l, (q[1] - p[1]) / l];
+    });
+    for (const tri of T.ShapeUtils.triangulateShape(contour, []))
+      subdivide(
+        tri.map((i): Vertex => [ring[i][0], ring[i][1], 0, 0]),
+        0,
+        (part) => {
+          const ids = part.map(([x, z]) =>
+            this.point(
+              x,
+              z,
+              kind,
+              x * dx + z * dz,
+              z * dx - x * dz,
+              seed,
+              1,
+              1,
+            ),
+          );
+          for (let i = 2; i < ids.length; i++) {
+            const [a, b, c] = [part[0], part[i - 1], part[i]];
+            const up =
+              (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]);
+            if (up > 0) this.indices.push(ids[0], ids[i - 1], ids[i]);
+            else this.indices.push(ids[0], ids[i], ids[i - 1]);
+          }
+        },
+      );
+  }
+  geometry() {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(this.positions, 3));
+    g.setAttribute("mark", new T.Float32BufferAttribute(this.marks, 4));
+    g.setAttribute("extent", new T.Float32BufferAttribute(this.extents, 2));
+    g.setIndex(this.indices);
+    const up = new Float32Array(this.positions.length);
+    for (let i = 1; i < up.length; i += 3) up[i] = 1;
+    g.setAttribute("normal", new T.BufferAttribute(up, 3));
+    return g;
+  }
+}
+
+function bicycleSign() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 256;
+  const pen = canvas.getContext("2d")!;
+  pen.fillStyle = "#000";
+  pen.fillRect(0, 0, 128, 256);
+  pen.strokeStyle = pen.fillStyle = "#fff";
+  pen.lineWidth = 7;
+  pen.lineCap = pen.lineJoin = "round";
+  // Two chevrons ahead of a bicycle seen from its side.
+  for (const y of [34, 62]) {
+    pen.beginPath();
+    pen.moveTo(28, y + 26);
+    pen.lineTo(64, y);
+    pen.lineTo(100, y + 26);
+    pen.stroke();
+  }
+  for (const x of [34, 94]) {
+    pen.beginPath();
+    pen.ellipse(x, 208, 21, 30, 0, 0, 7);
+    pen.stroke();
+  }
+  pen.beginPath();
+  pen.moveTo(34, 208);
+  pen.lineTo(50, 158);
+  pen.lineTo(83, 158);
+  pen.lineTo(62, 206);
+  pen.lineTo(50, 158);
+  pen.lineTo(46, 142);
+  pen.moveTo(94, 208);
+  pen.lineTo(80, 142);
+  pen.lineTo(92, 138);
+  pen.moveTo(38, 141);
+  pen.lineTo(54, 141);
+  pen.stroke();
+  const texture = new T.CanvasTexture(canvas);
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/** What is painted, patched and set into the pavement. */
+export function roadworks(
+  data: Surface,
+  ground: (x: number, z: number) => number,
+  parked: () => Iterable<[x: number, z: number, heading: number]>,
+  snow: { value: number },
+  scans: ReturnType<typeof pavingScans>,
+  phone: boolean,
+) {
+  const group = new T.Group();
+  const sign = bicycleSign();
+  const showPaint = { value: 1 };
+  function material() {
+    const m = new T.MeshLambertMaterial({
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -8,
+    });
+    m.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, scans, {
+        snow,
+        sign: { value: sign },
+        showPaint,
+      });
+      shader.vertexShader =
+        "attribute vec4 mark; attribute vec2 extent; varying vec4 spot; varying vec2 size; varying vec2 street;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nspot=mark; size=extent; street=position.xz;",
+        );
+      shader.fragmentShader =
+        `
+        uniform sampler2D aggregate,fractured,castStone,sign;
+        uniform float snow,showPaint;
+        varying vec4 spot; varying vec2 size; varying vec2 street;
+        float rough(sampler2D scan,vec2 p,float mean){ return textureSize(scan,0).x<2?0.:texture2D(scan,p).r-mean; }
+        float dice(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.55); }
+        ` +
+        shader.fragmentShader.replace(
+          "#include <map_fragment>",
+          `
+          int kind=int(spot.x+.5);
+          vec2 at=spot.yz; float seed=spot.w;
+          vec2 turned=mat2(.925,-.38,.38,.925)*street;
+          float grain=rough(aggregate,turned*.26,.51),
+                fine=rough(aggregate,turned*.9,.51),
+                blotch=rough(castStone,street*.081,.49),
+                broad=rough(aggregate,street*.031,.51);
+          float soft=max(fwidth(street.x),fwidth(street.y));
+          vec3 c=vec3(.1); float a=1.;
+          // Distance to the edge of a band, in metres.
+          float edge=(1.-abs(at.y))*size.y*.5;
+          float rim=smoothstep(0.,.012+soft,edge+grain*.02);
+          if(kind<=2){
+            c=kind==1?vec3(.56,.36,.055):vec3(.6,.6,.575);
+            float fresh=.35+.65*fract(seed*7.7);
+            // Paint survives between the stones and goes first where tyres roll.
+            float worn=smoothstep(-.17,.1,grain+fine*.9+blotch*1.1+fresh*.36-.2);
+            a=rim*(.55*fresh+.25)*worn;
+            float ends=min(at.x,size.x-at.x);
+            a*=smoothstep(0.,.02+soft,ends+grain*.03);
+            if(kind==2){
+              a=texture2D(sign,vec2(.5+at.y*.5,.5+at.x*.5)).r*worn*.85;
+            }
+            c*=.86+grain*1.1;
+            a*=(1.-snow*smoothstep(-.12,.12,blotch+broad*2.)*.85)*showPaint;
+          }else if(kind==3){
+            float w=.5+.5*rough(castStone,vec2(at.x*.21,seed*9.),.49)*3.;
+            a=smoothstep(0.,.35,1.-abs(at.y)-.35+w*.4+grain*.8)*.86;
+            c=vec3(.028,.028,.031)*(1.+fine*2.);
+            a*=1.-.5*snow;
+          }else if(kind==4){
+            float tone=.6+.75*fract(seed*3.31);
+            c=vec3(.118,.122,.13)*tone*(1.+grain*2.1+fine*1.1+blotch*.5);
+            float along=min(at.x,size.x-at.x);
+            float d=min(edge,along)+fine*.03;
+            a=smoothstep(0.,.02+soft,d)*.92;
+            // The sealed joint around it.
+            c=mix(vec3(.034),c,smoothstep(.03,.055+soft,d+fine*.03));
+            a*=1.-.35*snow;
+          }else if(kind==5){
+            a=pow(max(0.,1.-at.y*at.y),1.5)*(.1+.5*seed)*clamp(.75+broad*5.+blotch*1.5,.1,1.5);
+            a*=smoothstep(0.,7.,min(at.x,size.x-at.x));
+            c=vec3(.052,.053,.056); a=clamp(a,0.,.6);
+          }else if(kind==6){
+            float r=length(at);
+            float bump=step(.42,fract(at.x*4.5+.25))*step(.42,fract(at.y*4.5+.25));
+            c=vec3(.085,.077,.07)*(1.+grain+.55*bump*(1.-smoothstep(.02,.08,soft))*step(r,.76));
+            c=mix(c,vec3(.018),smoothstep(.03,.0,abs(r-.82))*.9);
+            c=mix(c,vec3(.14,.137,.133)*(1.+fine),smoothstep(.98,1.,r));
+            a=1.-smoothstep(.97,.985+soft,r);
+            c=mix(c,vec3(.5,.54,.6),snow*.25);
+          }else if(kind==7){
+            float slot=step(.5,fract(at.x*3.5))*step(abs(at.y),.78)*step(abs(at.x),.86);
+            c=mix(vec3(.105,.095,.085)*(1.+grain),vec3(.006),slot*(1.-smoothstep(.03,.14,soft)*.55));
+            float square=max(abs(at.x),abs(at.y));
+            a=1.-smoothstep(.985,1.,square);
+          }else if(kind==8){
+            // Poured slabs with saw cuts, darker and broken where the lane is old.
+            float cut=abs(fract(at.x/4.6+.5)-.5)*4.6;
+            float slab=dice(vec2(floor(at.x/4.6),seed));
+            float joint=1.-smoothstep(.008,.022+soft,cut+fine*.02);
+            float crack=smoothstep(.0,.12,rough(fractured,street.yx*vec2(.13,.17),.35))*(.2+seed);
+            c=vec3(.395,.372,.335)*(.82+.3*slab)*(1.+rough(castStone,street*.4,.49)*1.1+grain*.7+broad*2.2);
+            c*=1.-.62*joint*min(1.,.03/soft)-.55*crack;
+          }else if(kind==9){
+            float crack=rough(fractured,street.yx*vec2(.19,.23),.35);
+            c=vec3(.15,.152,.156)*clamp(1.+grain*2.+blotch*.9+broad*3.+crack*(1.1+seed*2.),.3,1.8);
+            c=mix(c,vec3(.06,.061,.066),step(.62,dice(floor(street/vec2(5.3,7.1))))*.35*smoothstep(-.1,.1,broad*3.+.05));
+          }else if(kind==10){
+            // Weeds and grit creep in from the yards.
+            float reach=.5+.5*at.y;
+            float weed=rough(aggregate,street*.33,.51)*2.2+rough(castStone,street*.7,.49)*2.+.42+seed*.35;
+            a=smoothstep(.0,.25,weed-reach*1.05)*.95;
+            float leaf=dice(floor(street*38.));
+            c=mix(vec3(.17,.145,.105),mix(vec3(.075,.12,.03),vec3(.16,.2,.055),leaf),smoothstep(.12,.42,weed-reach*.8));
+          }else{
+            float r=length(at);
+            a=smoothstep(1.,.15,r+grain*1.6+blotch*1.4)*.42*seed;
+            c=vec3(.03,.029,.028);
+          }
+          if(kind>=8&&kind<=10){
+            float lay=clamp(.86+broad*2.+grain*.8-(kind==10?0.:.45*smoothstep(.5,.2,abs(abs(fract(at.y*.25)-.5)*4.-.8))),0.,1.);
+            c=mix(c,vec3(.68,.73,.8)*(1.+blotch*.4),snow*lay);
+          }
+          diffuseColor=vec4(max(c,0.),a);
+          `,
+        );
+    };
+    m.customProgramCacheKey = () => "roadworks";
+    return m;
+  }
+  const flat = material();
+  const add = (marks: Marks, order: number) => {
+    const mesh = new T.Mesh(marks.geometry(), flat);
+    mesh.receiveShadow = true;
+    mesh.renderOrder = order;
+    group.add(mesh);
+    return mesh;
+  };
+
+  const axisPoint = (points: Point[], s: number, off: number): Point => {
+    for (let i = 1; i < points.length; i++) {
+      const [x, z] = points[i - 1],
+        [u, v] = points[i],
+        l = Math.hypot(u - x, v - z);
+      if (s <= l || i === points.length - 1) {
+        const t = s / l;
+        return [
+          x + (u - x) * t - ((v - z) / l) * off,
+          z + (v - z) * t + ((u - x) / l) * off,
+        ];
+      }
+      s -= l;
+    }
+    return points[0];
+  };
+  const reachOf = (points: Point[]) =>
+    points
+      .slice(1)
+      .reduce(
+        (l, p, i) => l + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]),
+        0,
+      );
+
+  // The whole district, in large squares: lanes, wear, patches, paint and covers.
+  const block = 900;
+  const squares = new Map<string, Marks[]>();
+  const layer = (x: number, z: number, order: number) => {
+    const key = Math.floor(x / block) + "," + Math.floor(z / block);
+    let row = squares.get(key);
+    if (!row)
+      squares.set(
+        key,
+        (row = [0, 1].map((i) => new Marks(ground, 0.006 + i * 0.004))),
+      );
+    return row[order];
+  };
+  for (const [asphalt, poor, leafy, ring] of data.alleys) {
+    const under = layer(...ring[0], 0);
+    under.area(ring, asphalt ? "asphalt" : "concrete", poor / 3);
+    for (let i = 0; i < ring.length; i++) {
+      const p = ring[i],
+        q = ring[(i + 1) % ring.length],
+        l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (l < 9) continue;
+      const wide = leafy ? 1.5 : 0.62;
+      // The band lies inside the lane, thickest at its edge.
+      let area = 0;
+      ring.forEach((a, k) => {
+        const b = ring[(k + 1) % ring.length];
+        area += a[0] * b[1] - b[0] * a[1];
+      });
+      const s = Math.sign(area) || 1;
+      const nx = (-(q[1] - p[1]) / l) * s,
+        nz = ((q[0] - p[0]) / l) * s;
+      const path: Point[] = [
+        [p[0] + (nx * wide) / 2, p[1] + (nz * wide) / 2],
+        [q[0] + (nx * wide) / 2, q[1] + (nz * wide) / 2],
+      ];
+      under.band(
+        s > 0 ? path.reverse() : path,
+        wide,
+        "verge",
+        leafy ? 1 : 0.25 + poor * 0.15,
+      );
+    }
+  }
+  for (const [
+    i,
+    [points, right, left, a, b, main, oneway],
+  ] of data.axes.entries()) {
+    if (a === null || b === null || b - a < 12) continue;
+    const dice = random(i + 11);
+    const under = layer(...points[0], 0);
+    const lanes = oneway
+      ? main && right + left > 12
+        ? [-1.8, 1.8]
+        : [0]
+      : main && right + left > 15
+        ? [-5, -1.7, 1.7, 5]
+        : [-1.75, 1.75];
+    const run = (off: number, from: number, to: number): Point[] => {
+      const n = Math.max(1, Math.ceil((to - from) / 14));
+      return Array.from({ length: n + 1 }, (_, k) =>
+        axisPoint(points, from + ((to - from) * k) / n, off),
+      );
+    };
+    for (const lane of lanes)
+      for (const track of [-0.78, 0.78, 0])
+        under.band(
+          run(lane + track, a - 4, b + 4),
+          track ? 1.05 : 0.7,
+          "wear",
+          (track ? 0.4 : 0.3) * (main ? 1.1 : 0.8),
+          5,
+        );
+    // Trenches cut for pipes: long ones along a lane, short ones to a house.
+    let s = a + dice() * 14;
+    while (s < b - 5) {
+      const pick = dice();
+      if (pick < 0.16) {
+        const l = Math.min(b - s, 12 + dice() * 38);
+        under.band(
+          run((dice() - 0.5) * (right + left - 5), s, s + l),
+          1 + dice() * 1.1,
+          "patch",
+          dice(),
+        );
+      } else if (pick < 0.62) {
+        const side = dice() < 0.5 ? right - 0.05 : -left + 0.05;
+        under.band(
+          [
+            axisPoint(points, s, (dice() - 0.6) * 2 * Math.sign(side)),
+            axisPoint(points, s, side),
+          ],
+          0.8 + dice() * 0.9,
+          "patch",
+          dice(),
+        );
+      } else {
+        const off = (dice() - 0.5) * (right + left - 3);
+        const l = 1 + dice() * 3.4;
+        under.band(
+          [axisPoint(points, s, off), axisPoint(points, s + l, off)],
+          0.8 + dice() * 1.8,
+          "patch",
+          dice(),
+        );
+      }
+      s += 9 + dice() * 34;
+    }
+  }
+  data.paint.forEach(([x, z, u, v, w, kind], i) => {
+    const over = layer(x, z, 1);
+    if (kind === 2) over.square(x, z, u, 2.4, 1.15, "bicycle", 0.6);
+    else
+      over.band(
+        [
+          [x, z],
+          [u, v],
+        ],
+        w,
+        kind ? "yellow" : "white",
+        (Math.floor(i / 9) * 0.377) % 1,
+        3,
+      );
+  });
+  for (const [x, z] of data.holes) {
+    const over = layer(x, z, 1);
+    over.square(
+      x,
+      z,
+      (x * 7) % 3,
+      1.15,
+      1.15,
+      "patch",
+      0.9 * Math.abs(Math.sin(x)),
+    );
+    over.square(x, z, (x * 7) % 3, 0.76, 0.76, "hole", 0);
+  }
+  for (const [x, z, h] of data.drains)
+    layer(x, z, 1).square(x, z, h, 0.62, 0.42, "drain", 0);
+  for (const row of squares.values())
+    row.forEach((m, i) => m.indices.length && add(m, 1 + i * 2));
+  squares.clear();
+
+  // Cracks, tar and oil only matter near the viewer.
+  const reach = phone ? 75 : 115;
+  const details = add(new Marks(ground, 0.008), 2);
+  details.frustumCulled = false;
+  function detail(cx: number, cz: number) {
+    const marks = new Marks(ground, 0.008);
+    for (const [i, [points, right, left, a, b, main]] of data.axes.entries()) {
+      if (a === null || b === null) continue;
+      if (
+        !points.some(([x, z], k) => {
+          const q = points[k + 1] ?? points[k];
+          const dx = q[0] - x,
+            dz = q[1] - z;
+          const t = Math.max(
+            0,
+            Math.min(
+              1,
+              ((cx - x) * dx + (cz - z) * dz) / (dx * dx + dz * dz || 1),
+            ),
+          );
+          return Math.hypot(x + dx * t - cx, z + dz * t - cz) < reach;
+        })
+      )
+        continue;
+      const dice = random(i * 3 + 5);
+      const long = reachOf(points);
+      const wander = (from: Point, to: Point, sway: number, step: number) => {
+        // from and to are given along the axis and across it.
+        const l = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        const n = Math.max(3, Math.round(l / step));
+        let drift = 0;
+        return Array.from({ length: n + 1 }, (_, k): Point => {
+          const t = k / n;
+          drift += (dice() - 0.5) * sway;
+          drift *= 0.86;
+          const across = Math.abs(to[0] - from[0]) < Math.abs(to[1] - from[1]);
+          return axisPoint(
+            points,
+            from[0] + (to[0] - from[0]) * t + (across ? drift : 0),
+            from[1] + (to[1] - from[1]) * t + (across ? 0 : drift),
+          );
+        });
+      };
+      const old = dice();
+      const thick = () => {
+        const w = 0.035 + dice() * 0.05,
+          p = dice() * 9;
+        return (t: number) => w * (0.75 + 0.45 * Math.sin(t * 23 + p));
+      };
+      // Joints between passes of the paver, sealed with tar where they opened.
+      for (const off of main ? [-3.4, 0.12, 3.4] : [0.1]) {
+        let s = Math.max(2, a - 5);
+        while (s < Math.min(long - 2, b + 5)) {
+          const e = Math.min(b + 5, long - 1, s + 6 + dice() * 30);
+          if (dice() < 0.45 + 0.4 * old)
+            marks.band(
+              wander([s, off], [e, off], 0.16, 0.7),
+              thick(),
+              "tar",
+              dice(),
+              1,
+            );
+          s = e + dice() * 9;
+        }
+      }
+      let s = 3 + dice() * 5;
+      while (s < long - 3) {
+        const from = dice() < 0.6 ? -left + 0.3 : -left * dice(),
+          to = dice() < 0.6 ? right - 0.3 : right * dice();
+        if (dice() < 0.5 + 0.45 * old)
+          marks.band(
+            wander([s, from], [s + (dice() - 0.5) * 2.4, to], 0.28, 0.5),
+            thick(),
+            "tar",
+            dice(),
+            1,
+          );
+        s += 3.5 + dice() * 11 * (1.3 - old);
+      }
+    }
+    let n = 0;
+    for (const [x, z, h] of parked()) {
+      if (Math.hypot(x - cx, z - cz) > reach) continue;
+      const luck = Math.abs(Math.sin(x * 3.1 + z * 7.7));
+      const c = Math.cos(h) * 1.25,
+        s = -Math.sin(h) * 1.25;
+      if (n++ % 3)
+        marks.square(
+          x + c,
+          z + s,
+          luck * 6,
+          0.8 + luck * 0.5,
+          0.7,
+          "stain",
+          0.35 + 0.65 * luck,
+        );
+    }
+    details.geometry.dispose();
+    details.geometry = marks.geometry();
+  }
+  let centre: Point = [Infinity, Infinity];
+  return Object.assign(group, {
+    details,
+    focus(x: number, z: number) {
+      if (Math.hypot(x - centre[0], z - centre[1]) < 32) return;
+      centre = [x, z];
+      detail(x, z);
+    },
+    setPaint(on: boolean) {
+      showPaint.value = on ? 1 : 0;
+    },
+    dispose() {
+      sign.dispose();
+    },
+  });
+}

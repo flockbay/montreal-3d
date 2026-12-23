@@ -272,6 +272,7 @@ export async function start(
     data.heights,
     paths.snow,
     architecture.cuts,
+    paths.scans,
     phone,
     (shadows) => {
       if (shadows) render.shadowMap.needsUpdate = true;
@@ -1126,8 +1127,7 @@ export async function start(
       refresh();
     },
     toggleMarkings: (on: boolean) => {
-      paths.markings = on;
-      if (close) paths.update(...center);
+      life.setPaint(on);
       refresh();
     },
     nearest: () => {
