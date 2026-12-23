@@ -12,7 +12,10 @@ const atRogers = ([u, , v]) => Math.abs(u - ru) < 50 && Math.abs(v - rv) < 38;
 test("every part has finite corners and one finish per corner", () => {
   for (const part of [drawn.main, drawn.fine, drawn.summer]) {
     assert.ok(part.triangles > 1000);
-    assert.equal(part.position.findIndex((n) => !Number.isFinite(n)), -1);
+    assert.equal(
+      part.position.findIndex((n) => !Number.isFinite(n)),
+      -1,
+    );
     assert.equal(part.position.length, part.finish.length * 3);
   }
   for (const part of [drawn.glass, drawn.prints])
