@@ -1,7 +1,7 @@
 """The city beyond the district: terrain, a photograph from above, and the buildings and trees seen from Villeray.
 
 Terrain comes from the open elevation tiles, the photograph from the provincial
-orthophotos and the buildings from OpenStreetMap. `prepare` writes one record and
+orthophoto and, farther out, Sentinel-2, and the buildings from OpenStreetMap. `prepare` writes one record and
 two pictures for the viewer.
 """
 
@@ -115,10 +115,10 @@ def satellite(path, box, size):
     return cv.remap(d["a"], u, v, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
 
 
-def albedo(photo):
+def albedo(photo, cast=(1, 1, 1), gain=1.0):
     """Colours as the ground itself has them: the survey's shadows opened up and its blue haze removed."""
     c = (photo.astype("f") / 255) ** 2.2
-    c *= np.array([1.02, 1.0, 0.86], "f")
+    c *= np.float32(cast) * gain
     grey = c @ np.array([0.3, 0.6, 0.1], "f")
     local = cv.GaussianBlur(grey, (0, 0), 8)
     lift = np.clip((0.55 * local + 0.012) / (grey + 0.012), 1, 2.4)
@@ -200,7 +200,7 @@ def trees(photo, district, seed=7):
     r, g, b = c[..., 0], c[..., 1], c[..., 2]
     grey = 0.3 * r + 0.6 * g + 0.1 * b
     rough = cv.blur(np.abs(grey - cv.blur(grey, (5, 5))), (5, 5))
-    green = (g > r * 1.03) & (g > b * 1.02) & (grey < 118) & (rough > 4.5)
+    green = (g > r * 1.03) & (g > b * 1.02) & (grey < 118) & (rough > 3)
     cover = cv.blur(green.astype("f"), (3, 3))
     rng = np.random.default_rng(seed)
     n = round(((x1 - x0) / 7.5) ** 2)
@@ -209,7 +209,9 @@ def trees(photo, district, seed=7):
     j, i = np.minimum(size - 1, (p[:, 1] / metres).astype(int)), np.minimum(size - 1, (p[:, 0] / metres).astype(int))
     keep = cover[j, i] > 0.45
     p = p[keep] + (x0, z0)
-    keep = ~sh.contains_xy(district.buffer(3), p[:, 0], p[:, 1])
+    # Farther out the photograph alone shows them.
+    away = sh.distance(sh.points(p), district)
+    keep = (away > 3) & (away < 700)
     tall = 7 + 7 * rng.random(keep.sum())
     return np.round(np.column_stack([p[keep], tall * 10])).astype(int)
 
@@ -222,11 +224,12 @@ def prepare(work):
     xs, zs, y = terrain(relief, data["heights"])
     sheets = [p for p in [work / "ortho.npz"] if p.exists()]
     pictures = {}
-    for name, box, size, quality in (("near", NEAR, 4096, 72), ("far", FAR, 2048, 80)):
+    for name, box, size, quality in (("near", NEAR, 4096, 58), ("far", FAR, 2048, 80)):
         photo, known = photograph(sheets, box, size) if name == "near" else (None, np.zeros((size, size), np.uint8))
         space = satellite(work / "s2.npz", box, size)
-        photo = space if photo is None else np.where(known[..., None] > 0, photo, space)
-        clean = albedo(photo)
+        clean = albedo(space, (1.0, 1.0, 0.9), 1.0)
+        if photo is not None:
+            clean = np.where(known[..., None] > 0, albedo(photo, (1.2, 1.0, 0.88), 1.45), clean)
         pictures[name] = clean
         shown = clean.copy()
         if name == "near":
