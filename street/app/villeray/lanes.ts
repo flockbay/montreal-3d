@@ -2,6 +2,7 @@ import * as T from "three";
 import { bicycle } from "./furniture.ts";
 import type { Point } from "./geo.ts";
 import { Kit } from "./kit.ts";
+import { pieces } from "./pieces.ts";
 import { numbers } from "./roofs.ts";
 import { cableMaterial, leaning, Strands } from "./streetOutfit.ts";
 import { unpacked } from "./unpacked.ts";
@@ -85,14 +86,32 @@ export function fenceGeometry(fences: Fence[], ground: Ground) {
     normal: number[] = [],
     spot: number[] = [],
     look: number[] = [],
-    index: number[] = [];
+    index: number[] = [],
+    widths: number[] = [];
+  const known = (width: number) => {
+    while (widths.length < index.length / 3) widths.push(width);
+  };
   for (const [ax, az, bx, bz, kind, tall, tone, gate] of fences) {
     const l = Math.hypot(bx - ax, bz - az);
     if (l < 0.05) continue;
     const dx = (bx - ax) / l,
       dz = (bz - az) / l,
       half = depths[kind] / 2;
-    const n = Math.max(1, Math.ceil(l / 3));
+    // Steps of three metres or more, as long as the ground between them runs straight.
+    const least = Math.max(1, Math.ceil(l / 3));
+    const level = Array.from({ length: least + 1 }, (_, i) =>
+      ground(ax + (dx * l * i) / least, az + (dz * l * i) / least),
+    );
+    const stops = [0];
+    for (let i = 1; i < least; i++) {
+      const from = stops[stops.length - 1],
+        slope = (level[i + 1] - level[from]) / (i + 1 - from);
+      const straight = level
+        .slice(from, i + 1)
+        .every((y, k) => Math.abs(y - level[from] - slope * k) < 0.03);
+      if (!straight) stops.push(i);
+    }
+    stops.push(least);
     const point = (
       u: number,
       v: number,
@@ -109,9 +128,9 @@ export function fenceGeometry(fences: Fence[], ground: Ground) {
       look.push(kind, tone, gate, face[1]);
       return position.length / 3 - 1;
     };
-    for (let i = 0; i < n; i++) {
-      const u = (l * i) / n,
-        w = (l * (i + 1)) / n;
+    for (let i = 0; i + 1 < stops.length; i++) {
+      const u = (l * stops[i]) / least,
+        w = (l * stops[i + 1]) / least;
       const quad = (a: number, b: number, c: number, d: number) =>
         index.push(a, b, c, a, c, d);
       for (const s of half ? [1, -1] : [1]) {
@@ -125,6 +144,8 @@ export function fenceGeometry(fences: Fence[], ground: Ground) {
         if (s < 0) corners.reverse();
         const ids = corners.map(([p, v]) => point(p, v, half * s, face, p, v));
         quad(ids[0], ids[1], ids[2], ids[3]);
+        // Where the two sides fall into one pixel, one is enough.
+        known(s > 0 ? Infinity : depths[kind]);
       }
       if (half)
         quad(
@@ -133,6 +154,7 @@ export function fenceGeometry(fences: Fence[], ground: Ground) {
           point(w, tall, -half, [0, 1, 0], w, tall),
           point(u, tall, -half, [0, 1, 0], u, tall),
         );
+      known(depths[kind]);
     }
     if (half > 0.06)
       for (const [u, s] of [
@@ -148,6 +170,7 @@ export function fenceGeometry(fences: Fence[], ground: Ground) {
           [half * s, tall],
         ])
           point(u, v, o, face, o + half, v);
+        known(depths[kind]);
       }
   }
   const g = new T.BufferGeometry();
@@ -156,7 +179,7 @@ export function fenceGeometry(fences: Fence[], ground: Ground) {
   g.setAttribute("spot", new T.Float32BufferAttribute(spot, 4));
   g.setAttribute("look", new T.Float32BufferAttribute(look, 4));
   g.setIndex(index);
-  return g;
+  return { shape: g, widths };
 }
 
 function fenceMaterial(snow: { value: number }) {
@@ -1064,10 +1087,15 @@ export function backLanes(
       squares.get(key)!.push(f);
     }
     for (const [key, list] of squares) {
-      const mesh = new T.Mesh(fenceGeometry(list, ground), fence);
-      mesh.castShadow = key.endsWith("solid");
-      mesh.receiveShadow = true;
-      fences.add(mesh);
+      const { shape, widths } = fenceGeometry(list, ground);
+      for (const mesh of pieces(shape, fence, {
+        cell: 350,
+        size: (t) => widths[t],
+      })) {
+        mesh.castShadow = key.endsWith("solid");
+        mesh.receiveShadow = true;
+        fences.add(mesh);
+      }
     }
     changed();
   }

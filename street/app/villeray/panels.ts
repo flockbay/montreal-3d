@@ -2,6 +2,7 @@ import * as T from "three";
 import { coverage } from "./roofSurface.ts";
 import { evenLight, joints, metres, surfaces } from "./surfaces.ts";
 import type { Point } from "./geo";
+import { sides } from "./pieces.ts";
 import { bounds, Column } from "./roofs.ts";
 
 // How each opening is divided. The shader draws them in this order.
@@ -95,7 +96,7 @@ export class Walls {
     this.owners.push(owner, owner);
     this.count++;
   }
-  mesh(material: T.Material) {
+  meshes(material: T.Material) {
     const g = new T.BufferGeometry();
     const positions = this.positions.whole();
     g.setAttribute("position", new T.BufferAttribute(positions, 3));
@@ -106,9 +107,7 @@ export class Walls {
     g.setAttribute("tone", new T.BufferAttribute(this.tones.whole(), 4, true));
     g.setIndex(quads(this.count));
     g.boundingSphere = bounds(positions);
-    const mesh = new T.Mesh(g, material);
-    mesh.userData.owners = this.owners;
-    return mesh;
+    return sides(g, material, { cell: 150, owners: this.owners });
   }
 }
 function quads(count: number) {
@@ -193,7 +192,7 @@ export class Panels {
     this.owners.push(owner, owner);
     this.count++;
   }
-  mesh(material: T.Material) {
+  meshes(material: T.Material) {
     const g = new T.BufferGeometry();
     const positions = this.positions.whole();
     g.setAttribute("position", new T.BufferAttribute(positions, 3));
@@ -207,9 +206,7 @@ export class Panels {
     g.setAttribute("look", new T.BufferAttribute(this.looks.whole(), 4));
     g.setIndex(quads(this.count));
     g.boundingSphere = bounds(positions);
-    const mesh = new T.Mesh(g, material);
-    mesh.userData.owners = this.owners;
-    return mesh;
+    return sides(g, material, { cell: 150, owners: this.owners });
   }
 }
 

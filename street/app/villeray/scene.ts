@@ -5,6 +5,7 @@ import { daylight, skyDome, type Sky } from "./light";
 import { Sight } from "./sight";
 import { lighten } from "./uploads";
 import { film } from "./film";
+import { fineness } from "./pieces";
 import { around as cityAround } from "./around";
 import { clearDrawings, clearSites, landmarks } from "./landmarks/index";
 import { gestures, glide } from "./navigation";
@@ -779,7 +780,11 @@ export async function start(
     stood.copy(camera.position);
     faced.copy(camera.quaternion);
     blocks.outfit.look(sight);
-    if (architecture.visible && (dirty || turned || building))
+    // A view that comes to rest gets back the parts a moving one can spare.
+    const share = dirty ? 0.5 : 0.2,
+      settled = share !== fineness.share;
+    fineness.share = share;
+    if (architecture.visible && (dirty || turned || building || settled))
       architecture.look(
         sight,
         (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) /

@@ -4,7 +4,7 @@ const columns = 512,
   rows = 448,
   stride = columns + 1,
   step = 8,
-  span = 64;
+  span = 32;
 
 // All tiles share one grid. Only the index ranges and bounds differ.
 export function terrainTiles(heights: number[]) {

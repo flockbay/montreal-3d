@@ -5,6 +5,7 @@ import type { Point } from "./geo";
 import { laneWear } from "./lanes";
 import { pavementSymbols, symbolCells } from "./cycleSigns";
 import type { pavingScans } from "../paving";
+import { pieces } from "./pieces.ts";
 
 /** What the last number of a stroke says. From "sharrow" on, all but the lines are symbols. */
 const paints = [
@@ -75,6 +76,24 @@ const kinds = {
   ground: 20,
 };
 type Kind = keyof typeof kinds;
+/** How much each kind stands out from the asphalt, next to its width. */
+const contrast: Partial<Record<Kind, number>> = {
+  white: 3,
+  yellow: 3,
+  bicycle: 3,
+  patch: 0.6,
+  wear: 0.5,
+  stain: 0.3,
+  hole: 0.6,
+  drain: 0.6,
+  concrete: Infinity,
+  asphalt: Infinity,
+};
+// From this many metres on, bands take the shortest way over dips this deep.
+const relaxed = 120,
+  dip = 0.08;
+// A band is cut into parts of about this length, each drawn as a whole.
+const stretch = 60;
 
 function random(seed: number) {
   let s = Math.floor(seed * 7919) >>> 0 || 1;
@@ -90,9 +109,16 @@ class Marks {
   marks: number[] = [];
   extents: number[] = [];
   indices: number[] = [];
+  /** The same marks with fewer steps over the ground. */
+  coarse: number[] = [];
+  // Width and place of the mark each triangle belongs to, and whether others cover it.
+  parts: [width: number, x: number, z: number, under: boolean][] = [];
+  coarseParts: Marks["parts"] = [];
   constructor(
     private ground: (x: number, z: number) => number,
     private lift: number,
+    // Marks near the viewer are never seen from afar.
+    private far = false,
   ) {}
   point(
     x: number,
@@ -109,6 +135,57 @@ class Marks {
     this.extents.push(l, w);
     return this.positions.length / 3 - 1;
   }
+  /** Tells of the last triangles which mark they belong to. */
+  private tell(width: number, kind: Kind, x: number, z: number, under: boolean) {
+    const part: Marks["parts"][number] = [
+      width * (contrast[kind] ?? 1),
+      x,
+      z,
+      under,
+    ];
+    while (this.parts.length < this.indices.length / 3) this.parts.push(part);
+    while (this.coarseParts.length < this.coarse.length / 3)
+      this.coarseParts.push(part);
+  }
+  /** Joins the steps of a band, given as its pairs of points, wherever the ground allows. */
+  private relax(pairs: number[]) {
+    if (!this.far) return;
+    const { positions: p, marks, extents } = this;
+    let from = 0;
+    while (from < pairs.length - 1) {
+      let to = from + 1,
+        rise = 0;
+      for (let next = to + 1; next < pairs.length; next++) {
+        const [a, b] = [pairs[from], pairs[next]];
+        const u = (i: number) => marks[4 * i + 1];
+        let [low, high] = [0, 0],
+          bent = false;
+        for (let k = from + 1; k < next && !bent; k++)
+          for (const side of [0, 1]) {
+            const [i, j, m] = [a + side, b + side, pairs[k] + side];
+            const t = (u(m) - u(i)) / (u(j) - u(i));
+            const off = [0, 1, 2].map(
+              (n) => p[3 * m + n] - p[3 * i + n] * (1 - t) - p[3 * j + n] * t,
+            );
+            low = Math.min(low, off[1]);
+            high = Math.max(high, off[1]);
+            bent ||= Math.hypot(off[0], off[2]) > 0.05;
+          }
+        if (bent || high - low > dip) break;
+        to = next;
+        rise = high;
+      }
+      // It never passes below the ground.
+      const first = p.length / 3;
+      for (const i of [pairs[from], pairs[from] + 1, pairs[to], pairs[to] + 1]) {
+        p.push(p[3 * i], p[3 * i + 1] + rise, p[3 * i + 2]);
+        for (let k = 0; k < 4; k++) marks.push(marks[4 * i + k]);
+        extents.push(extents[2 * i], extents[2 * i + 1]);
+      }
+      this.coarse.push(first, first + 3, first + 1, first, first + 2, first + 3);
+      from = to;
+    }
+  }
   /** A band that follows points. u runs along it in metres, v from -1 to 1 across. */
   band(
     path: Point[],
@@ -116,8 +193,18 @@ class Marks {
     kind: Kind,
     seed: number,
     step = 2.5,
+    under = false,
   ) {
     let total = 0;
+    let pairs: number[] = [];
+    const wide = typeof width === "number" ? width : width(0.5);
+    const finish = () => {
+      if (pairs.length < 2) return;
+      const [x, , z] = this.positions.slice(3 * pairs[0], 3 * pairs[0] + 3);
+      this.relax(pairs);
+      this.tell(wide, kind, x, z, under);
+      pairs = [pairs[pairs.length - 1]];
+    };
     const lengths = path.map((p, i) => {
       if (i) total += Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]);
       return total;
@@ -164,8 +251,11 @@ class Marks {
         if (before >= 0)
           this.indices.push(before, at + 1, before + 1, before, at, at + 1);
         before = at;
+        pairs.push(at);
+        if (u - this.marks[4 * pairs[0] + 1] > stretch) finish();
       }
     }
+    finish();
   }
   /** A flat cover, turned to a heading. */
   square(
@@ -197,6 +287,8 @@ class Marks {
       ),
     );
     this.indices.push(a, d, b, a, e, d);
+    this.coarse.push(a, d, b, a, e, d);
+    this.tell(Math.min(l, w), kind, x, z, false);
   }
   area(ring: Point[], kind: Kind, seed: number) {
     const contour = ring.map((p) => new T.Vector2(...p));
@@ -213,6 +305,7 @@ class Marks {
         tri.map((i): Vertex => [ring[i][0], ring[i][1], 0, 0]),
         0,
         (part) => {
+          const from = this.indices.length;
           const ids = part.map(([x, z]) =>
             this.point(
               x,
@@ -232,6 +325,8 @@ class Marks {
             if (up > 0) this.indices.push(ids[0], ids[i - 1], ids[i]);
             else this.indices.push(ids[0], ids[i], ids[i - 1]);
           }
+          this.coarse.push(...this.indices.slice(from));
+          this.tell(1, kind, part[0][0], part[0][1], true);
         },
       );
   }
@@ -245,6 +340,18 @@ class Marks {
     for (let i = 1; i < up.length; i += 3) up[i] = 1;
     g.setAttribute("normal", new T.BufferAttribute(up, 3));
     return g;
+  }
+  meshes(material: T.Material) {
+    const known = (parts: Marks["parts"]) => ({
+      size: (t: number) => parts[t][0],
+      place: (t: number) => [parts[t][1], parts[t][2]] as const,
+      first: (t: number) => parts[t][3],
+    });
+    return pieces(this.geometry(), material, {
+      cell: 225,
+      ...known(this.parts),
+      afar: { from: relaxed, index: this.coarse, ...known(this.coarseParts) },
+    });
   }
 }
 
@@ -399,8 +506,7 @@ export function roadworks(
     return m;
   }
   const flat = material();
-  const add = (marks: Marks, order: number) => {
-    const mesh = new T.Mesh(marks.geometry(), flat);
+  const add = (mesh: T.Mesh, order: number) => {
     mesh.receiveShadow = true;
     mesh.renderOrder = order;
     group.add(mesh);
@@ -416,7 +522,7 @@ export function roadworks(
     if (!row)
       squares.set(
         key,
-        (row = [0, 1].map((i) => new Marks(ground, 0.006 + i * 0.004))),
+        (row = [0, 1].map((i) => new Marks(ground, 0.006 + i * 0.004, true))),
       );
     return row[order];
   };
@@ -459,6 +565,7 @@ export function roadworks(
           "wear",
           (track ? 0.62 : 0.34) * (main ? 1.1 : 0.85),
           5,
+          true,
         );
     // Trenches cut for pipes: long ones along a lane, short ones to a house.
     let s = a + dice() * 14;
@@ -540,12 +647,14 @@ export function roadworks(
   for (const [x, z, h] of data.drains)
     layer(x, z, 1).square(x, z, h, 0.62, 0.42, "drain", 0);
   for (const row of squares.values())
-    row.forEach((m, i) => m.indices.length && add(m, 1 + i * 2));
+    row.forEach((m, i) => {
+      if (m.indices.length) for (const mesh of m.meshes(flat)) add(mesh, 1 + i * 2);
+    });
   squares.clear();
 
   // Cracks, tar and oil only matter near the viewer.
   const reach = phone ? 75 : 115;
-  const details = add(new Marks(ground, 0.008), 2);
+  const details = add(new T.Mesh(new Marks(ground, 0.008).geometry(), flat), 2);
   details.frustumCulled = false;
   function detail(cx: number, cz: number) {
     const marks = new Marks(ground, 0.008);

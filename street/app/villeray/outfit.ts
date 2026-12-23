@@ -70,6 +70,32 @@ const taper = (
   flat.computeVertexNormals();
   return paint(flat.scale(w, 1, d).translate(x, y, z), tone);
 };
+/** A box or a taper without its foot, or without both ends. */
+const sheath = (
+  w: number,
+  d: number,
+  top: number,
+  h: number,
+  x: number,
+  y: number,
+  z: number,
+  tone: number | string = 1,
+  open = false,
+) => {
+  const g = taper(w, d, top, h, x, y, z, tone);
+  // Four sides of two triangles come first, then the four triangles of the top.
+  for (const name of Object.keys(g.attributes)) {
+    const a = g.attributes[name];
+    g.setAttribute(
+      name,
+      new T.BufferAttribute(
+        a.array.slice(0, (open ? 24 : 36) * a.itemSize) as Float32Array,
+        a.itemSize,
+      ),
+    );
+  }
+  return g;
+};
 const disc = (
   r: number,
   x: number,
@@ -105,7 +131,22 @@ const pickets = (count: number) =>
   );
 
 const stringers = () =>
-  [-0.47, 0.47].flatMap((x) => [beam(x, -0.02, 0.09), beam(x, 0.32, 0.022)]);
+  [
+    [-0.02, 0.09],
+    [0.32, 0.022],
+  ].flatMap(([lift, thick]) =>
+    [-0.47, 0.47].map((x) => beam(x, lift, thick)),
+  );
+/** One flat side of the treads of a stair: the upper (-1) or the lower (1). */
+const treads = (side: number) =>
+  Array.from({ length: 11 }, (_, i) =>
+    paint(
+      new T.PlaneGeometry(0.94, 0.1)
+        .rotateX((side * Math.PI) / 2)
+        .translate(0, (i + 0.5) / 11 + 0.01, 0.5 - (i + 0.5) / 11),
+      1,
+    ),
+  );
 
 const dark = "#1b1d1e";
 // Every shape stands on y = 0 and fits a box of one metre; plants are stretched to size.
@@ -211,26 +252,120 @@ const shapes: Record<string, () => T.BufferGeometry[]> = {
     ),
   ],
 };
-// The same things seen from far enough that a bar or a rim is less than a pixel wide.
-const distant: Record<string, [from: number, shape: () => T.BufferGeometry[]]> =
-  {
-    balusters: [140, () => pickets(3)],
-    // Only the tops of the treads.
-    flight: [
-      110,
-      () => [
-        ...Array.from({ length: 11 }, (_, i) =>
-          paint(
-            new T.PlaneGeometry(0.94, 0.1)
-              .rotateX(-Math.PI / 2)
-              .translate(0, (i + 0.5) / 11 + 0.01, 0.5 - (i + 0.5) / 11),
-            1,
+type Shape = () => T.BufferGeometry[];
+/**
+ * The same things seen from so many metres on, where a bar or a rim is less than a pixel wide
+ * and nobody looks at them from below. The nearest first.
+ */
+const distant: Record<string, [from: number, shape: Shape][]> = {
+  balusters: [
+    [140, () => pickets(3)],
+    // Flat bars, seen from both sides.
+    [
+      260,
+      () =>
+        [0, Math.PI].flatMap((turn) =>
+          [-1, 0, 1].map((i) =>
+            paint(
+              new T.PlaneGeometry(0.0587, 0.88)
+                .rotateY(turn)
+                .translate(i / 3, 0.54, 0),
+              1,
+            ),
           ),
         ),
-        ...stringers(),
+    ],
+  ],
+  rail: [
+    [
+      110,
+      () => [
+        sheath(1, 0.06, 1, 0.05, 0, 0.99, 0),
+        sheath(1, 0.035, 1, 0.04, 0, 0.1, 0, 1, true),
       ],
     ],
-  };
+    [200, () => [sheath(1, 0.06, 1, 0.05, 0, 0.99, 0)]],
+  ],
+  post: [[90, () => [sheath(0.1, 0.1, 1, 1, 0, 0.5, 0, 1, true)]]],
+  deck: [[90, () => [sheath(1, 1, 1, 1, 0, 0.5, 0)]]],
+  vent: [
+    [
+      150,
+      () => [
+        sheath(0.1, 0.1, 1, 0.44, 0, 0.22, 0),
+        sheath(0.34, 0.34, 0.3, 0.09, 0, 0.045, 0, 0.7),
+      ],
+    ],
+    [260, () => [sheath(0.1, 0.1, 1, 0.44, 0, 0.22, 0)]],
+  ],
+  hood: [
+    [
+      170,
+      () => [
+        sheath(0.52, 0.52, 1, 0.34, 0, 0.17, 0, 0.62, true),
+        sheath(0.74, 0.74, 1, 0.05, 0, 0.37, 0),
+        sheath(0.74, 0.74, 0.92, 0.3, 0, 0.55, 0, 0.72, true),
+        sheath(0.84, 0.84, 0.72, 0.1, 0, 0.76, 0),
+      ],
+    ],
+    [
+      330,
+      () => [
+        sheath(0.52, 0.52, 1, 0.34, 0, 0.17, 0, 0.62, true),
+        sheath(0.78, 0.78, 0.86, 0.46, 0, 0.58, 0, 0.8),
+      ],
+    ],
+  ],
+  skylight: [
+    [
+      170,
+      () => [
+        sheath(1, 1, 1, 0.2, 0, 0.1, 0, "#8e9190"),
+        sheath(0.92, 0.92, 0.62, 0.15, 0, 0.275, 0, 0.88),
+      ],
+    ],
+  ],
+  condenser: [
+    [
+      200,
+      () => [
+        sheath(0.98, 0.98, 1, 0.78, 0, 0.47, 0, 0.55, true),
+        sheath(1.02, 1.02, 1, 0.07, 0, 0.875, 0),
+        paint(
+          new T.CircleGeometry(0.39, 8)
+            .rotateX(-Math.PI / 2)
+            .translate(0, 0.925, 0),
+          dark,
+        ),
+      ],
+    ],
+  ],
+  chimney: [
+    [
+      150,
+      () => [
+        sheath(1, 1, 1, 0.92, 0, 0.46, 0, 1, true),
+        sheath(1.14, 1.18, 1, 0.07, 0, 0.945, 0, "#a39f95"),
+        sheath(0.25, 0.25, 0.9, 0.2, -0.2, 1.06, 0, "#8d5a41"),
+        sheath(0.25, 0.25, 0.9, 0.16, 0.22, 1.04, 0, "#8d5a41"),
+      ],
+    ],
+  ],
+  flight: [
+    [110, () => [...treads(-1), ...stringers()]],
+    [220, () => [...treads(-1), ...stringers().slice(0, 2)]],
+  ],
+};
+// A shadow comes from the faces turned away from the sun, and shows no detail.
+const cast: Record<string, Shape> = {
+  ...Object.fromEntries(
+    ["vent", "hood", "skylight", "condenser", "chimney"].map((name) => [
+      name,
+      distant[name][0][1],
+    ]),
+  ),
+  flight: () => [...treads(1), ...stringers()],
+};
 // What still shows from high above.
 const large = new Set(["plant", "duct", "chimney", "condenser"]);
 
@@ -387,8 +522,8 @@ export function outfit(snow: { value: number }) {
   }
   type Kind = {
     chunks: Packed[];
-    seen: ReturnType<typeof pile>;
-    distant?: ReturnType<typeof pile>;
+    /** One for each distance, the nearest first. */
+    seen: { from: number; pile: ReturnType<typeof pile> }[];
     shade?: ReturnType<typeof pile>;
     thin: number;
   };
@@ -399,12 +534,20 @@ export function outfit(snow: { value: number }) {
       const geometry = mergeGeometries(shapes[name]())!;
       kind = {
         chunks: [],
-        seen: pile(geometry, name),
-        distant:
-          distant[name] &&
-          pile(mergeGeometries(distant[name][1]())!, name + " afar"),
+        seen: [
+          { from: 0, pile: pile(geometry, name) },
+          ...(distant[name] ?? []).map(([from, shape]) => ({
+            from,
+            pile: pile(mergeGeometries(shape())!, `${name} from ${from} m`),
+          })),
+        ],
         shade:
-          name === "balusters" ? undefined : pile(geometry, name + " shade"),
+          name === "balusters"
+            ? undefined
+            : pile(
+                cast[name] ? mergeGeometries(cast[name]())! : geometry,
+                name + " shade",
+              ),
         thin: thin[name] ?? 1,
       };
       kinds.set(name, kind);
@@ -539,18 +682,20 @@ export function outfit(snow: { value: number }) {
     if (looked === sight.turn) return;
     looked = sight.turn;
     const plain = () => {};
-    for (const [name, kind] of kinds) {
+    for (const kind of kinds.values()) {
       const seen = kind.chunks.filter(({ ball: { center: c, radius } }) =>
         sight.sees(c.x, c.y, c.z, radius),
       );
-      const from = distant[name]?.[0] ?? Infinity;
-      const near = (c: Packed) =>
-        c.ball.center.distanceTo(sight.eye) - c.ball.radius < from;
-      kind.seen.fill(seen.filter(near), plain);
-      kind.distant?.fill(
-        seen.filter((c) => !near(c)),
-        plain,
+      const away = seen.map(
+        ({ ball }) => ball.center.distanceTo(sight.eye) - ball.radius,
       );
+      kind.seen.forEach(({ from, pile }, i) => {
+        const to = kind.seen[i + 1]?.from ?? Infinity;
+        pile.fill(
+          seen.filter((_, k) => (away[k] >= from || !i) && away[k] < to),
+          plain,
+        );
+      });
     }
   }
   return Object.assign(group, { focus, keep, look });

@@ -509,16 +509,19 @@ export function buildings(
     beyond = false;
   function meshes(set: Set) {
     const group = new T.Group();
-    const add = (mesh: T.Mesh, name: string) => {
-      mesh.name = name;
-      mesh.receiveShadow = true;
-      mesh.castShadow = name === "walls" || name === "roofs";
-      group.add(mesh);
+    const add = (meshes: T.Mesh[], name: string) => {
+      for (const mesh of meshes) {
+        mesh.name = name;
+        mesh.receiveShadow = true;
+        mesh.castShadow = name === "walls" || name === "roofs";
+        group.add(mesh);
+      }
     };
-    if (set.walls.count) add(set.walls.mesh(materials.walls), "walls");
-    if (set.roofs.owners.length) add(set.roofs.mesh(materials.roofs), "roofs");
-    if (set.panels.count) add(set.panels.mesh(materials.panels), "panels");
-    if (set.far.count) add(set.far.mesh(materials.panels), "far");
+    if (set.walls.count) add(set.walls.meshes(materials.walls), "walls");
+    if (set.roofs.owners.length)
+      add(set.roofs.meshes(materials.roofs), "roofs");
+    if (set.panels.count) add(set.panels.meshes(materials.panels), "panels");
+    if (set.far.count) add(set.far.meshes(materials.panels), "far");
     return group;
   }
   const group = new T.Group();
