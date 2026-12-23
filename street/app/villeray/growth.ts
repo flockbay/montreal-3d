@@ -341,9 +341,17 @@ function sprays(form: Form, tree: Skeleton, R: number, H: number, rand: Random, 
       const from = tree.nodes[n.parent].at;
       const outward = new T.Vector3(n.at.x, 0, n.at.z).normalize();
       const across = new T.Vector3(-outward.z, 0, outward.x);
-      const share = Math.floor(each + rand());
+      // More of them grow by the stem, which would show as a dark pole.
+      const inner = Math.hypot(n.at.x, n.at.z) < R * 0.4 ? 1.6 : 0.8;
+      const share = Math.floor(each * inner + rand());
       for (let k = 0; k < share; k++) {
         const at = from.clone().lerp(n.at, rand());
+        if (k % 5 > 2) {
+          // Twigs that hang from the bough hide the stem from the side.
+          const down = outward.clone().multiplyScalar(0.35).addScaledVector(across, (rand() - 0.5) * 1.3);
+          add(at, down.setY(-0.8), outward.clone().add(wild(0.5)), size * (0.6 + 0.4 * rand()));
+          continue;
+        }
         const dir = k % 3 === 0 ? 0 : k % 3 === 1 ? 1 : -1;
         const way = outward
           .clone()
@@ -549,9 +557,9 @@ function woodGeometry(
 
 const plenty: Record<Age, [number, number, number, number]> = {
   // Sprays close by and further off, their size in metres and the points that draw the boughs.
-  young: [380, 150, 0.5, 110],
-  grown: [1500, 560, 0.76, 340],
-  great: [2700, 950, 0.98, 560],
+  young: [520, 150, 0.44, 110],
+  grown: [2700, 850, 0.6, 340],
+  great: [5400, 1500, 0.72, 560],
 };
 
 /** One plant: leaves and wood, in full and in a lighter version. */
@@ -564,8 +572,8 @@ export function growPlant(form: Form, age: Age, seed: number) {
   let [many, few, size, points] = plenty[age];
   if (low) [many, few, size, points] = [64, 22, 0.34, 40];
   if (layered) {
-    many *= 1.5;
-    few *= 1.5;
+    many *= 2;
+    few *= 2;
     size *= 0.8;
   }
   many = Math.round(many * density);
@@ -584,6 +592,8 @@ export function growPlant(form: Form, age: Age, seed: number) {
   const spare = sprays(form, tree, R, H, rand, few, size * wider);
   // Bigger sprays start further in, so that both versions have the same outline.
   for (const s of spare) s.at.addScaledVector(s.way, -0.75 * s.size * (1 - 1 / wider));
+  // Nothing grows into the soil.
+  for (const s of [...full, ...spare]) if (s.at.y + s.way.y * s.size < 0) s.way.y *= -1;
   const trunk = low ? 0.02 : { young: 0.05, grown: 0.15, great: 0.32 }[age];
   const shuffle = (list: Spray[]) => {
     for (let i = list.length - 1; i > 0; i--) {
