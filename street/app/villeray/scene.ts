@@ -3,6 +3,7 @@ import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight, skyDome, type Sky } from "./light";
 import { film } from "./film";
+import { around as cityAround } from "./around";
 import { gestures } from "./navigation";
 import {
   signTarget,
@@ -1064,6 +1065,15 @@ export async function start(
     refresh();
   });
   draw(performance.now());
+  cityAround(phone, paths.snow, signal)
+    .then((city) => {
+      world.add(city);
+      render.shadowMap.needsUpdate = true;
+      refresh();
+    })
+    .catch((error) => {
+      if (!signal.aborted) console.warn("City beyond unavailable", error);
+    });
   return {
     setSeason,
     rows,

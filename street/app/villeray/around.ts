@@ -1,0 +1,325 @@
+import * as T from "three";
+import { unpacked } from "./unpacked";
+
+type Record_ = {
+  xs: number[];
+  zs: number[];
+  heights: number[];
+  near: number[];
+  far: number[];
+  /** Height, roof colour, then steps from one corner to the next, all in decimetres. */
+  buildings: number[][];
+  trees: number[];
+};
+const inner = [2048, 1792];
+const walls = [
+  "#8a5a48",
+  "#7d5142",
+  "#94705a",
+  "#a08a72",
+  "#6f4a40",
+  "#8f8a80",
+  "#b3a68f",
+  "#7a5f52",
+].map((c) => new T.Color(c));
+
+/** Terrain outside the district's own rectangle, with the height at any place on it. */
+export function relief({ xs, zs, heights }: Record_) {
+  const w = xs.length;
+  const position = new Float32Array(3 * w * zs.length);
+  for (let j = 0, k = 0; j < zs.length; j++)
+    for (let i = 0; i < w; i++, k++)
+      position.set([xs[i], heights[k] / 10, zs[j]], 3 * k);
+  const index: number[] = [];
+  for (let j = 0; j + 1 < zs.length; j++)
+    for (let i = 0; i + 1 < w; i++) {
+      const x = (xs[i] + xs[i + 1]) / 2,
+        z = (zs[j] + zs[j + 1]) / 2;
+      if (Math.abs(x) < inner[0] && Math.abs(z) < inner[1]) continue;
+      const a = j * w + i;
+      index.push(a, a + w, a + 1, a + w, a + w + 1, a + 1);
+    }
+  const shape = new T.BufferGeometry();
+  shape.setAttribute("position", new T.BufferAttribute(position, 3));
+  shape.setIndex(index);
+  shape.computeVertexNormals();
+  const cell = (list: number[], v: number) => {
+    let a = 0,
+      b = list.length - 2;
+    while (a < b) {
+      const m = (a + b + 1) >> 1;
+      if (list[m] <= v) a = m;
+      else b = m - 1;
+    }
+    return a;
+  };
+  function height(x: number, z: number) {
+    const i = cell(xs, x),
+      j = cell(zs, z);
+    const u = T.MathUtils.clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1),
+      v = T.MathUtils.clamp((z - zs[j]) / (zs[j + 1] - zs[j]), 0, 1);
+    const at = (a: number, b: number) => heights[b * w + a] / 10;
+    return (
+      (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) +
+      (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
+    );
+  }
+  return { shape, height };
+}
+
+/** Walls and roofs of many buildings in one piece. Faces find their own direction while drawing. */
+export function masses(
+  rows: number[][],
+  height: (x: number, z: number) => number,
+) {
+  const position: number[] = [],
+    roof: number[] = [],
+    wall: number[] = [],
+    index: number[] = [];
+  const c = new T.Color();
+  for (const [tall, color, ...steps] of rows) {
+    const ring: T.Vector2[] = [];
+    let x = 0,
+      z = 0;
+    for (let i = 0; i < steps.length; i += 2)
+      ring.push(
+        new T.Vector2((x += steps[i]) / 10, (z += steps[i + 1]) / 10),
+      );
+    const ground = Math.min(...ring.map((p) => height(p.x, p.y)));
+    const start = position.length / 3;
+    c.setHex(color);
+    const tone =
+      tall > 280 ? walls[5 + (rows.length % 2)] : walls[(color ^ tall) & 7];
+    ring.forEach((p) => {
+      for (const up of [-1.5, tall / 10]) {
+        position.push(p.x, ground + up, p.y);
+        roof.push(c.r, c.g, c.b);
+        wall.push(tone.r, tone.g, tone.b, up);
+      }
+    });
+    const n = ring.length;
+    for (let i = 0; i < n; i++) {
+      const a = start + 2 * i,
+        b = start + 2 * ((i + 1) % n);
+      index.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+    for (const [p, q, r] of T.ShapeUtils.triangulateShape(ring, []))
+      index.push(start + 2 * p + 1, start + 2 * q + 1, start + 2 * r + 1);
+  }
+  const shape = new T.BufferGeometry();
+  shape.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+  shape.setAttribute("roof", new T.Float32BufferAttribute(roof, 3));
+  shape.setAttribute("wall", new T.Float32BufferAttribute(wall, 4));
+  shape.setIndex(index);
+  return shape;
+}
+
+function facadeMaterial(snow: { value: number }) {
+  const material = new T.MeshLambertMaterial({
+    side: T.DoubleSide,
+    flatShading: true,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.snow = snow;
+    shader.vertexShader =
+      "attribute vec3 roof;\nattribute vec4 wall;\nvarying vec3 roofTone, spot;\nvarying vec4 wallTone;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nroofTone=roof; wallTone=wall; spot=position;",
+      );
+    shader.fragmentShader =
+      "uniform float snow;\nvarying vec3 roofTone, spot;\nvarying vec4 wallTone;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+        vec3 face=normalize(cross(dFdx(spot),dFdy(spot)));
+        if(abs(face.y)>.5) diffuseColor.rgb=mix(roofTone,vec3(.74,.79,.85),snow*.93);
+        else {
+          float along=dot(spot.xz,normalize(vec2(-face.z,face.x)));
+          vec2 bay=vec2(along/2.9,(wallTone.a-.3)/3.1);
+          vec2 soft=fwidth(bay)*1.2+.02;
+          vec2 f=abs(fract(bay)-vec2(.5,.52));
+          vec2 pane=smoothstep(vec2(.27,.27)+soft,vec2(.27,.27)-soft,f);
+          float glass=mix(pane.x*pane.y,.29,smoothstep(.35,1.1,max(soft.x,soft.y)));
+          diffuseColor.rgb=mix(wallTone.rgb,vec3(.05,.065,.08),glass*.86);
+        }`,
+      );
+  };
+  return material;
+}
+
+function groundMaterial(
+  near: T.Texture,
+  far: T.Texture,
+  { near: n, far: f }: Record_,
+  snow: { value: number },
+) {
+  const material = new T.MeshLambertMaterial();
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      nearPhoto: { value: near },
+      farPhoto: { value: far },
+      nearBox: { value: new T.Vector4(...n) },
+      farBox: { value: new T.Vector4(...f) },
+      snow,
+    });
+    shader.vertexShader =
+      "varying vec2 place;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nplace=position.xz;",
+      );
+    shader.fragmentShader =
+      `uniform sampler2D nearPhoto, farPhoto;
+       uniform vec4 nearBox, farBox;
+       uniform float snow;
+       varying vec2 place;\n` +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
+        vec2 a=(place-nearBox.xy)/(nearBox.zw-nearBox.xy);
+        vec2 b=(place-farBox.xy)/(farBox.zw-farBox.xy);
+        vec2 rim=min(a,1.-a)*20.;
+        vec3 tone=mix(texture2D(farPhoto,vec2(b.x,1.-b.y)).rgb,texture2D(nearPhoto,vec2(a.x,1.-a.y)).rgb,clamp(min(rim.x,rim.y),0.,1.));
+        diffuseColor.rgb=mix(tone,mix(vec3(.62,.67,.73),tone,.3),snow*.9);`,
+      );
+  };
+  return material;
+}
+
+/** Shapes that everyone knows on the horizon: the Olympic tower, the Oratory's dome and the cross on the mountain. */
+function horizonMarks(height: (x: number, z: number) => number) {
+  const group = new T.Group();
+  const concrete = new T.MeshLambertMaterial({
+    color: "#b9b6ac",
+    side: T.DoubleSide,
+  });
+  const at = (x: number, z: number, o: T.Object3D) => {
+    o.position.set(x, height(x, z), z);
+    group.add(o);
+  };
+  const stadium = new T.Group();
+  const bowl = new T.Mesh(
+    new T.SphereGeometry(1, 48, 12, 0, 6.2832, 0, 1.5708),
+    concrete,
+  );
+  bowl.scale.set(150, 46, 122);
+  // The tower leans over the bowl at 45 degrees, 165 m high.
+  const spine = new T.CatmullRomCurve3(
+    [
+      [0, 0, -190],
+      [0, 62, -168],
+      [0, 122, -118],
+      [0, 165, -58],
+    ].map((p) => new T.Vector3(...p)),
+  );
+  const mast = new T.TubeGeometry(spine, 24, 1, 10);
+  const spots = mast.attributes.position;
+  const middle = new T.Vector3(),
+    p = new T.Vector3();
+  for (let i = 0; i <= 24; i++) {
+    spine.getPointAt(i / 24, middle);
+    const wide = T.MathUtils.lerp(34, 11, i / 24);
+    for (let j = 0; j <= 10; j++) {
+      const k = i * 11 + j;
+      p.fromBufferAttribute(spots, k).sub(middle);
+      p.set(p.x * wide, p.y * 9, p.z * 9).add(middle);
+      spots.setXYZ(k, p.x, p.y, p.z);
+    }
+  }
+  mast.computeVertexNormals();
+  stadium.add(bowl, new T.Mesh(mast, concrete));
+  stadium.rotation.y = 2.6;
+  at(5472, -1455, stadium);
+  const oratory = new T.Group();
+  const copper = new T.MeshLambertMaterial({ color: "#6f8f7c" });
+  const stone = new T.MeshLambertMaterial({ color: "#a39e93" });
+  const nave = new T.Mesh(new T.BoxGeometry(64, 52, 88), stone);
+  nave.position.y = 26;
+  const drum = new T.Mesh(new T.CylinderGeometry(20, 20, 20, 32), stone);
+  drum.position.y = 62;
+  const dome = new T.Mesh(
+    new T.SphereGeometry(20, 32, 16, 0, 6.2832, 0, 1.5708),
+    copper,
+  );
+  dome.position.y = 72;
+  dome.scale.y = 1.28;
+  const lantern = new T.Mesh(new T.CylinderGeometry(2.4, 3, 12, 12), copper);
+  lantern.position.y = 102;
+  oratory.add(nave, drum, dome, lantern);
+  at(379, 5875, oratory);
+  const iron = new T.MeshLambertMaterial({ color: "#8b8f92" });
+  const cross = new T.Group();
+  const post = new T.Mesh(new T.BoxGeometry(2.2, 31, 2.2), iron);
+  post.position.y = 15.5;
+  const arm = new T.Mesh(new T.BoxGeometry(11, 2.2, 2.2), iron);
+  arm.position.y = 23;
+  cross.add(post, arm);
+  at(2686, 4033, cross);
+  return group;
+}
+
+/** Everything seen beyond the district, loaded after the first view. */
+export async function around(
+  phone: boolean,
+  snow: { value: number },
+  signal: AbortSignal,
+  crown?: (spots: number[][]) => T.Object3D,
+) {
+  const suffix = phone ? "-phone" : "";
+  const picture = async (name: string) => {
+    const map = await new T.TextureLoader().loadAsync(
+      `/around/${name}${suffix}.webp`,
+    );
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 8;
+    return map;
+  };
+  const [file, near, far] = await Promise.all([
+    fetch("/around/around.bin", { signal }),
+    picture("near"),
+    picture("far"),
+  ]);
+  const record: Record_ = await unpacked(file);
+  signal.throwIfAborted();
+  const group = new T.Group();
+  const { shape, height } = relief(record);
+  const ground = new T.Mesh(shape, groundMaterial(near, far, record, snow));
+  ground.receiveShadow = true;
+  group.add(ground);
+  const material = facadeMaterial(snow);
+  const blocks = new Map<string, number[][]>();
+  for (const row of record.buildings) {
+    const x = row[2] / 10,
+      z = row[3] / 10;
+    const away = Math.hypot(
+      Math.max(0, Math.abs(x) - 1700),
+      Math.max(0, Math.abs(z) - 1500),
+    );
+    if (phone && row[0] < 240 && away > 500) continue;
+    const key = `${Math.floor(x / 1200)} ${Math.floor(z / 1200)}`;
+    blocks.set(key, [...(blocks.get(key) ?? []), row]);
+  }
+  for (const rows of blocks.values()) {
+    const mesh = new T.Mesh(masses(rows, height), material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+    // Leaves the page free to answer between blocks.
+    await new Promise((done) => setTimeout(done));
+    signal.throwIfAborted();
+  }
+  if (crown) {
+    const spots: number[][] = [];
+    let [x, z, tall] = [0, 0, 0];
+    for (let i = 0; i < record.trees.length; i += 3) {
+      x += record.trees[i];
+      z += record.trees[i + 1];
+      tall += record.trees[i + 2];
+      if (phone && i % 9) continue;
+      spots.push([x, height(x, z), z, tall / 10]);
+    }
+    group.add(crown(spots));
+  }
+  group.add(horizonMarks(height));
+  return Object.assign(group, { ground: height });
+}
