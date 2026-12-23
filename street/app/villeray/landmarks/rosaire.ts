@@ -36,10 +36,10 @@ import {
 const rock: Finish = ["rockface", "#898885"];
 const stone: Finish = ["ashlar", "#91908d"];
 const dressed: Finish = ["limestone", "#93928f"];
-const patina: Finish = ["copper", "#66a898"];
+const patina: Finish = ["copper", "#769d8a"];
 // Broad roofs have weathered duller than the towers.
-const roofing: Finish = ["copper", "#719b8d"];
-const verdigris: Finish = ["limestone", "#5c9b8b"];
+const roofing: Finish = ["copper", "#76968a"];
+const verdigris: Finish = ["patina", "#6c927f"];
 // Higher up the stone has darkened.
 const sooty: Finish = ["ashlar", "#817e7c"];
 const worn: Finish = ["limestone", "#85817e"];

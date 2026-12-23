@@ -17,7 +17,15 @@ export const grains = {
 } as const;
 const layers = Object.keys(grains) as (keyof typeof grains)[];
 // Finishes without a grain come after every layer.
-const plain = ["paint", "metal", "gilt", "glass", "leaded", "dark"] as const;
+const plain = [
+  "paint",
+  "metal",
+  "gilt",
+  "glass",
+  "leaded",
+  "dark",
+  "patina",
+] as const;
 export const kinds = [...layers, ...plain];
 export type Kind = (typeof kinds)[number];
 export const kindIndex = Object.fromEntries(
@@ -72,16 +80,16 @@ vec3 surface(int layer, vec2 p, vec2 size) {
     float lumps=rough(uv,vec2(18.));
     float chips=abs(rough(uv+.31,vec2(34.))-.5)*2.;
     float face=(.022+.034*b.id+tilt+.06*(lumps-.45)-.034*chips)*smoothstep(.0,.055,d);
-    float tone=.72+.46*fract(b.id*7.13)+.3*(rough(uv,vec2(60.))-.5)+.45*(lumps-.5)-.35*chips*chips;
+    float tone=.86+.2*fract(b.id*7.13)+.3*(rough(uv,vec2(60.))-.5)+.4*(lumps-.5)-.3*chips*chips;
     tone*=.72+.28*smoothstep(0.,.05,d);
-    return vec3(max(0.,face)*joint,mix(.93,tone,joint),fract(b.id*13.7));
+    return vec3(max(0.,face)*joint,mix(.6,tone,joint),fract(b.id*13.7));
   }
   if (layer==1) {
     Block b=coursed(p,size,9.,5.,.35,.5);
     vec2 near=min(b.from,b.to);
     float joint=smoothstep(.002,.008,min(near.x,near.y));
-    float tone=.82+.32*fract(b.id*5.3)+.24*(rough(uv,vec2(40.))-.5)+.2*(rough(uv,vec2(7.))-.5);
-    return vec3(.007*joint+.0022*rough(uv,vec2(90.)),mix(.72,tone,joint),fract(b.id*9.1));
+    float tone=.93+.12*fract(b.id*5.3)+.2*(rough(uv,vec2(40.))-.5);
+    return vec3(.007*joint+.0022*rough(uv,vec2(90.)),mix(.55,tone,joint),fract(b.id*9.1));
   }
   if (layer==2 || layer==10) {
     Block b=coursed(p,size,36.,12.,0.,.5);
@@ -99,8 +107,9 @@ vec3 surface(int layer, vec2 p, vec2 size) {
     float streak=rough(uv,vec2(46.,3.));
     float cloud=rough(uv,vec2(5.,4.));
     float swell=.012*rough(uv,vec2(9.,5.));
-    float tone=.86+.42*(streak-.5)+.42*(cloud-.5)+.06*id+.14;
-    return vec3(.024*ridge+swell+.0025*fold,mix(tone*.82,tone,fold)-.07*ridge,cloud);
+    float tone=.98+.75*(streak-.5)+.3*(cloud-.5)+.1*id;
+    float beside=smoothstep(.013,.02,abs(lane-.5)*.5)*(1.-smoothstep(.022,.05,abs(lane-.5)*.5));
+    return vec3(.024*ridge+swell+.0025*fold,mix(tone*.66,tone,fold)*(1.-.42*beside)-.04*ridge,cloud);
   }
   if (layer==4) {
     Block b=coursed(p,size,14.,10.,.12,.5);
@@ -245,25 +254,21 @@ export function finishes(
           "#include <map_fragment>",
           /* glsl */ `
           bool grained=kind<${first};
+          bool copper=kind==${kindIndex.copper} || kind==${kindIndex.patina};
           bool glass=kind==${kindIndex.glass} || kind==${kindIndex.leaded};
           vec4 texel=vec4(.5,.5,.5,.5);
           diffuseColor.rgb=dye;
+          float run=cloud(place*vec3(2.3,.13,2.3)+3.)*.55+cloud(place*vec3(6.7,.3,6.7))*.45;
+          float upright=1.-abs(normalize(facing).y);
           if (grained) {
             texel=texture(grains,vec3(spot/sizes[kind],float(kind)));
             float wide=cloud(place*.23)*.6+cloud(place*vec3(1.1,.28,1.1)+9.)*.4;
-            float veined=kind==${kindIndex.copper} ? .5 : kind==${kindIndex.brick} ? .16 : .3;
-            diffuseColor.rgb*=2.*texel.b*(1.+veined*(wide-.5));
-            // Stones of one wall differ in colour as well as in lightness.
             bool stony=kind==${kindIndex.rockface} || kind==${kindIndex.ashlar} || kind==${kindIndex.limestone} || kind==${kindIndex.rubble};
-            float warm=stony ? 1.7 : 1.;
-            diffuseColor.rgb*=1.+warm*mix(vec3(-.035,0.,.045),vec3(.045,0.,-.06),texel.a);
-            // Soot and rain leave upright streaks on old stone.
-            if (stony) diffuseColor.rgb*=1.-.34*smoothstep(.45,.85,cloud(place*vec3(1.4,.16,1.4)+3.)*.65+cloud(place*vec3(4.1,.5,4.1))*.35)*(1.-abs(normalize(facing).y));
-            if (kind==${kindIndex.copper}) {
-              // Patina thins to brown metal in a few places.
-              float bare=smoothstep(.66,.95,cloud(place*vec3(.9,.33,.9)+31.)*.7+texel.a*.42);
-              diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.12,.09),bare*.5);
-            }
+            diffuseColor.rgb*=2.*texel.b*(1.+(copper ? .3 : .15)*(wide-.5));
+            // Bricks and stones of one wall differ a little in colour as well as in lightness.
+            diffuseColor.rgb*=1.+(stony ? .8 : 1.)*mix(vec3(-.035,0.,.045),vec3(.045,0.,-.06),texel.a);
+            // Rain runs down from the ledges: soot and rust on stone, bare metal and pale salts on copper.
+            if (stony) diffuseColor.rgb*=mix(vec3(1.),vec3(.72,.67,.6),smoothstep(.5,.85,run)*upright*(kind==${kindIndex.limestone} ? .5 : 1.));
           } else if (kind==${kindIndex.leaded}) {
             // Lead lines draw small panes with a darker border.
             vec2 pane=abs(fract(spot*vec2(5.4,3.6))-.5);
@@ -272,6 +277,12 @@ export function finishes(
             float piece=hash3(vec3(floor(spot*vec2(5.4,3.6)),3.));
             diffuseColor.rgb*=mix(.75+.6*piece,1.55,lines*.55*(1.-smoothstep(.05,.2,thin)));
           }
+          if (copper) {
+            float dark=smoothstep(.46,.78,run)*(.35+.65*upright);
+            float pale=smoothstep(.5,.2,run)*(.3+.7*upright);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.075,.062)*(.7+texel.b),dark*.62);
+            diffuseColor.rgb=mix(diffuseColor.rgb,dot(diffuseColor.rgb,vec3(.3,.6,.1))*vec3(1.16,1.27,1.17),pale*.55);
+          }
           white=snow*smoothstep(.62,.8,normalize(facing).y+.12*(cloud(place*1.7)-.5))*(glass ? 0. : 1.);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.8,.87),white*.95);
           `,
@@ -279,7 +290,7 @@ export function finishes(
         .replace(
           "#include <roughnessmap_fragment>",
           `float roughnessFactor=.92;
-          if (kind==${kindIndex.copper}) roughnessFactor=.62;
+          if (copper) roughnessFactor=.62;
           else if (kind==${kindIndex.slate}) roughnessFactor=.6;
           else if (kind==${kindIndex.metal} || kind==${kindIndex.tile}) roughnessFactor=.42;
           else if (kind==${kindIndex.gilt}) roughnessFactor=.3;
