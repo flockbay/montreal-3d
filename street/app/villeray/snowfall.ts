@@ -41,7 +41,7 @@ export function takeSnow<M extends T.Material>(
           vec2 q=snowAt.xz*vec2(1.,.93)+snowAt.zx*vec2(.37,-.41);
           float drift=sin(q.x*7.3+2.1*sin(q.y*3.1))*sin(q.y*8.7+1.7*sin(q.x*4.3))+.6*sin(q.x*23.+3.*sin(q.y*9.))*sin(q.y*27.);
           float lies=smoothstep(.55,.8,faces+drift*.06)*smoothstep(-1.7,-1.25,drift);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.81,.87)*(.97+.03*drift),fallen*lies*.95);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.905,.94)*(.97+.03*drift),fallen*lies*.95);
         }`,
       );
   };

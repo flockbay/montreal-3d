@@ -173,7 +173,7 @@ function dress(
         body*=1.-.4*smoothstep(.36,.14,carPoint.y);
         body=mix(body,mix(vec3(.15,.13,.105),vec3(.36,.36,.36),winter),grime*.5);
         float snowed=smoothstep(.25,.75,powder*1.25-.3*dustNoise(carPoint.xyz*.7));
-        body=mix(body,vec3(.76,.81,.88),snowed);
+        body=mix(body,vec3(.88,.905,.94),snowed);
         diffuseColor.rgb=body;
         ${clear ? "diffuseColor.a=max(snowed,mix(.6,.76,carPoint.w));" : ""}
         polish*=(1.-.6*grime)*(1.-snowed);
