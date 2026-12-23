@@ -193,9 +193,16 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
             brick=mix(vec3(dot(brick,vec3(.34))),brick,.75)*(.3+1.9*lit);
             float crown=length((vec2(along,up)-vec2((floor(along/11.)+.3+.4*paneDice(vec2(floor(along/11.),9.)))*11.,6.))/vec2(3.6,3.9));
             float leafy=smoothstep(1.02,.9,crown+.12*sin(along*4.1)*sin(up*3.7)+.07*sin(along*11.+up*9.));
-            vec3 leaves=vec3(.055,.095,.03)*(.55+1.5*lit+.3*sin(along*9.)*sin(up*8.));
+            #ifdef SNOW_FALLS
+              // Bare crowns let the houses through.
+              leafy*=1.-.8*fallen;
+              vec3 leaf=mix(vec3(.055,.095,.03),vec3(.07,.06,.055),fallen);
+            #else
+              vec3 leaf=vec3(.055,.095,.03);
+            #endif
+            vec3 leaves=leaf*(.55+1.5*lit+.3*sin(along*9.)*sin(up*8.));
             vec3 across=mix(brick,mix(vec3(.62,.74,.86),vec3(.3,.45,.66),smoothstep(.1,.8,mirrored.y)),open);
-            across=mix(across,max(leaves,0.),leafy*.9);
+            across=mix(across,max(leaves,0.),leafy*.75);
             across=mix(vec3(.14,.14,.14),across,smoothstep(-.4,.2,up));
             float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),4.);
             outgoingLight=mix(outgoingLight,vec3(0.),grazing)+across*(.13+.75*grazing);

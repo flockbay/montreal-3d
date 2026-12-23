@@ -207,7 +207,7 @@ float patchy( vec2 p ) {
           vec2 p=spot.xz*mat2(.87,.49,-.49,.87);
           float worn=patchy(p*.13)*.6+patchy(p*.41)*.4;
           float seam=smoothstep(.06+px,.0,abs(fract(p.x/2.)-.5)*2.);
-          vec3 flat_=mix(vec3(dot(roofTone,vec3(.3,.6,.1))),roofTone,.55)*(.82+.36*worn)*(1.-.14*seam*near);
+          vec3 flat_=mix(vec3(dot(roofTone,vec3(.3,.6,.1))),roofTone,.45)*vec3(.95,.98,1.04)*(.78+.36*worn)*(1.-.14*seam*near);
           diffuseColor.rgb=mix(flat_,vec3(.74,.79,.85),snow*.93);
         } else if(wallTone.a<-.99) diffuseColor.rgb=roofTone*.7;
         else {

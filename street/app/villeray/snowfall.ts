@@ -29,7 +29,7 @@ export function takeSnow<M extends T.Material>(
           snowAt=(modelMatrix*lies).xyz;`,
         );
     shader.fragmentShader =
-      "uniform float fallen; varying float skyward; varying vec3 snowAt;\n" +
+      "#define SNOW_FALLS\nuniform float fallen; varying float skyward; varying vec3 snowAt;\n" +
       shader.fragmentShader.replace(
         "#include <alphamap_fragment>",
         `
