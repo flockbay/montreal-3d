@@ -346,7 +346,7 @@ export class Sheets {
     for (const [a, b, c] of T.ShapeUtils.triangulateShape(shape, []))
       face(n + a, n + b, n + c);
   }
-  meshes(material: T.Material) {
+  meshes(material: T.Material, cell = 150) {
     const g = new T.BufferGeometry();
     const positions = this.positions.whole();
     g.setAttribute("position", new T.BufferAttribute(positions, 3));
@@ -359,7 +359,7 @@ export class Sheets {
     g.setIndex(new T.BufferAttribute(this.index.whole(), 1));
     g.boundingSphere = bounds(positions);
     return pieces(g, material, {
-      cell: 150,
+      cell,
       size: (t) => this.widths[t],
       skyward: (t) => this.skyward[t],
       owners: this.owners,

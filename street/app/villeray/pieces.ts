@@ -30,6 +30,20 @@ export const pixelAt = (render: T.WebGLRenderer, camera: T.Camera) =>
     (render.getRenderTarget()?.height ?? render.domElement.height));
 
 const eye = new T.Vector3();
+/** A mesh that knows whether any of it shows from a place. */
+export type Showing = T.Mesh & { shows: (eye: T.Vector3) => boolean };
+/**
+ * Hides the meshes of which nothing shows, because even an empty one takes time. While a shadow
+ * map is drawn they all stay, since the light sees other sides than the eye.
+ */
+export function hideUnseen(world: T.Object3D, camera: T.Camera, casting: boolean) {
+  eye.setFromMatrixPosition(camera.matrixWorld);
+  const place = eye.clone();
+  world.traverseVisible((o) => {
+    for (const mesh of o.children as Showing[])
+      if (mesh.shows) mesh.visible = casting || mesh.shows(place);
+  });
+}
 /** Part of a shape that several meshes share. Each says which of its triangles are worth drawing. */
 class Piece extends T.Mesh {
   readonly boundingSphere: T.Sphere;
@@ -59,6 +73,10 @@ class Piece extends T.Mesh {
     this.lid = lid;
     this.whole = whole;
     this.boundingSphere = box.getBoundingSphere(new T.Sphere());
+  }
+  /** From below, only a piece with more than what faces the sky. */
+  shows({ y }: T.Vector3) {
+    return y > this.lid || this.near[2 * steps] > this.near[steps];
   }
   private span(starts: Uint32Array, least: number, above: boolean) {
     const step = stepOf(least);
@@ -221,7 +239,11 @@ class Sides extends T.Mesh {
     this.whole = whole;
     this.boundingSphere = box.getBoundingSphere(new T.Sphere());
   }
-  private shows(q: number) {
+  shows(place: T.Vector3) {
+    return [0, 1, 2, 3].some((q) => this.turned(q, place));
+  }
+  /** Whether a wall of a quarter may face a place. */
+  private turned(q: number, eye: T.Vector3) {
     const { min, max } = this.box;
     for (const [x, z] of this.spans[q])
       if (
@@ -234,7 +256,7 @@ class Sides extends T.Mesh {
   }
   onBeforeRender(_render: T.WebGLRenderer, _scene: T.Scene, camera: T.Camera) {
     eye.setFromMatrixPosition(camera.matrixWorld);
-    const shown = [0, 1, 2, 3].map((q) => this.shows(q));
+    const shown = [0, 1, 2, 3].map((q) => this.turned(q, eye));
     let first = 0,
       many = 4;
     for (let q = 0; q < 4; q++) {
