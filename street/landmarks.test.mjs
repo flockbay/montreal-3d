@@ -58,6 +58,9 @@ test("mapped blocks give way to the landmarks and neighbours stay", () => {
       assert.equal(b.front.length, b.rings.flat().length);
       for (const p of b.rings.flat())
         assert.ok(way * (along(site, p) - site.party.at) > -0.01);
+      for (const f of b.faces)
+        for (const p of [f.a, f.b])
+          assert.ok(way * (along(site, p) - site.party.at) > -0.01, f.address + " runs across the landmark");
     }
   const own = new Set(sites.flatMap((s) => s.roofs));
   const others = (d) => d.buildings.filter((b) => !own.has(b.id));
@@ -65,7 +68,7 @@ test("mapped blocks give way to the landmarks and neighbours stay", () => {
 });
 
 test("a neighbour's drawing loses the roof over the landmark", () => {
-  const site = sites.find((s) => s.party);
+  const site = sites.find((s) => s.party?.next);
   const { side, at, next } = site.party;
   const way = side === "left" ? -1 : 1;
   const plan = placed(site);
@@ -82,4 +85,19 @@ test("a neighbour's drawing loses the roof over the landmark", () => {
   for (const p of drawing.remaining.flat(2))
     assert.ok(way * (along(site, p) - at) > -0.01);
   assert.equal(other.remaining.length, 1);
+});
+
+test("a shop in a landmark on a shared roof leaves its front to the landmark", () => {
+  const data = read();
+  clearSites(data);
+  const stores = JSON.parse(gunzipSync(readFileSync("public/district/shops.bin")));
+  for (const site of sites.filter((s) => s.party)) {
+    const way = site.party.side === "left" ? -1 : 1;
+    const roof = data.buildings.find((b) => b.id === site.roofs[0]);
+    for (const s of stores.filter((s) => s.roof === roof.id)) {
+      const middle = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
+      const own = way * (along(site, middle) - site.party.at) < 0;
+      assert.equal(roof.replaced(middle), own, s.address);
+    }
+  }
 });

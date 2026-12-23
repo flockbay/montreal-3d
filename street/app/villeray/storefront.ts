@@ -144,7 +144,7 @@ export function shopStreet(
       floors = (home?.h && home.floors) || roof.stories;
     const h = Math.min(Math.max(base + front / floors - y, 2.8), 3.9, base + front - y - 0.08);
     let made: Shopfront | undefined;
-    if (!roof.modelled && h >= 2.35 && w > 2) {
+    if (!roof.modelled && !roof.replaced?.([x, z]) && h >= 2.35 && w > 2) {
       const frame = frontageFrame({ a: s.a, b: s.b } as Drawing, y);
       made = { ...plainFront(s.name, w, h, s.address), frame, place, at: new T.Vector3(x, y + 1.5, z) };
       if (s.plaque) {
