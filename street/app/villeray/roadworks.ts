@@ -19,6 +19,7 @@ const paints = [
   "arrow",
   "turn",
   "path",
+  "ground",
 ] as const;
 /** x and z of both ends, width and paint; a symbol has a place, a heading, a length and a width. */
 type Stroke = [number, number, number, number, number, number];
@@ -71,6 +72,7 @@ const kinds = {
   diamond: 17,
   arrow: 18,
   turn: 19,
+  ground: 20,
 };
 type Kind = keyof typeof kinds;
 
@@ -302,7 +304,7 @@ export function roadworks(
           // Distance to the edge of a band, in metres.
           float edge=(1.-abs(at.y))*size.y*.5;
           float rim=smoothstep(0.,.012+soft,edge+grain*.02);
-          if(kind<=2||kind>=13){
+          if(kind<=2||kind>=13&&kind<20){
             c=kind==1?vec3(.56,.36,.055):kind==13?vec3(.05,.29,.52):kind==14?vec3(.06,.27,.12):kind==15?vec3(.15,.3,.085):vec3(.6,.6,.575);
             float fresh=.35+.65*fract(seed*7.7);
             // Paint survives between the stones and goes first where tyres roll.
@@ -371,6 +373,10 @@ export function roadworks(
             a=smoothstep(.0,.25,weed-reach*1.05)*.95;
             float leaf=dice(floor(street*38.));
             c=mix(vec3(.17,.145,.105),mix(vec3(.075,.12,.03),vec3(.16,.2,.055),leaf),smoothstep(.12,.42,weed-reach*.8));
+          }else if(kind==20){
+            // Young grass over the earth of a planted island.
+            float leaf=dice(floor(street*38.));
+            c=mix(vec3(.15,.115,.08)*(1.+grain),mix(vec3(.07,.13,.03),vec3(.13,.2,.05),leaf),smoothstep(-.15,.1,blotch+grain*.6+.1));
           }else if(kind==12){
             // An open crack: sharp, ragged, and closed in places.
             float open=.5+rough(castStone,vec2(at.x*.6,seed*17.),.49)*4.;
@@ -381,7 +387,7 @@ export function roadworks(
             a=smoothstep(1.,.15,r+grain*1.6+blotch*1.4)*.42*seed;
             c=vec3(.03,.029,.028);
           }
-          if(kind>=8&&kind<=10){
+          if(kind>=8&&kind<=10||kind==20){
             float lay=clamp(.86+broad*2.+grain*.8-(kind==10?0.:.45*smoothstep(.5,.2,abs(abs(fract(at.y*.25)-.5)*4.-.8))),0.,1.);
             c=mix(c,vec3(.68,.73,.8)*(1.+blotch*.4),snow*lay);
           }
@@ -493,14 +499,14 @@ export function roadworks(
   data.paint.forEach(([x, z, u, v, w, kind], i) => {
     const over = layer(x, z, 1);
     const paint = paints[kind];
-    if (paint === "path")
+    if (paint === "path" || paint === "ground")
       layer(x, z, 0).band(
         [
           [x, z],
           [u, v],
         ],
         w,
-        "asphalt",
+        paint === "path" ? "asphalt" : "ground",
         0.2,
       );
     else if (paint in symbolCells)

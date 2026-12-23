@@ -19,7 +19,7 @@ ROOT = HERE.parent
 # Kinds of paint, as the viewer numbers them.
 KINDS = {
     "white": 0, "yellow": 1, "sharrow": 2, "blue": 3, "green": 4, "surface": 5,
-    "bicycle": 6, "diamond": 7, "arrow": 8, "turn": 9, "path": 10,
+    "bicycle": 6, "diamond": 7, "arrow": 8, "turn": 9, "path": 10, "ground": 11,
 }
 # Length and width of each symbol.
 SYMBOLS = {
@@ -178,8 +178,8 @@ class Pen:
         long, wide = SYMBOLS[kind]
         self.paint.append([*map(float, self.at(s, v)), math.atan2(-d[1], d[0]), long, wide, KINDS[kind]])
 
-    def island(self, a, b, near, far, slope=0.8):
-        """A kerbed island with rounded noses."""
+    def island(self, a, b, near, far, slope=0.8, planted=False):
+        """A kerbed island with rounded noses, of concrete or with planted ground inside its kerb."""
         slope = min(slope, (b - a) / 3)
         steps = np.linspace(a + slope, b - slope, max(2, int((b - a) / 10) + 1))
         mid, half = (near + far) / 2, (far - near) / 2
@@ -190,7 +190,10 @@ class Pen:
             *(self.at(s, far) for s in steps[::-1]),
             *(self.at(a + slope - slope * math.cos(t), mid + half * math.sin(t)) for t in nose),
         ]
-        self.islands.append([[[float(x), float(z)] for x, z in ring]])
+        rings = [ring]
+        if planted:
+            rings.append(sh.get_coordinates(sh.Polygon(ring).buffer(-0.3).simplify(0.05).exterior)[:-1])
+        self.islands.append([[[float(x), float(z)] for x, z in r] for r in rings])
 
     def post(self, s, v, colour):
         self.posts.append([*map(float, self.at(s, v)), POSTS[colour]])
@@ -226,10 +229,12 @@ def draw(street, side, form, a, b, openings=(), buses=(), parked=(), stops=None)
         for lo, hi in cuts(a + 0.6, b - 0.6, openings):
             if hi - lo > 3:
                 islands.append((lo, hi, near, far))
-                for s in (lo + 1.0, hi - 1.0):
+                for s in () if form.get("planted") else (lo + 1.0, hi - 1.0):
                     pen.post(s, (near + far) / 2, "black")
     for lo, hi, near, far in islands:
-        pen.island(lo, hi, near, far)
+        pen.island(lo, hi, near, far, planted=form.get("planted", False))
+        if form.get("planted"):
+            pen.run(lo + 0.7, hi - 0.7, (near + far) / 2, round(far - near - 0.5, 2), "ground")
 
     for v, wide, colour, *dash in form.get("lines", []):
         if dash:

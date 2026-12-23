@@ -81,6 +81,12 @@ class DrawTest(unittest.TestCase):
                 self.assertFalse(40 < x < 46)
                 self.assertTrue(8 - 3.61 <= z <= 8 - 2.39)
 
+    def test_a_planted_median_keeps_a_kerb_around_its_ground(self):
+        form = {**LANE, "kerb": [2.7, 5.0], "planted": True}
+        ((outer, inner),) = cl.draw(Block(), 1, form, 10, 90)["islands"]
+        self.assertTrue(strokes(cl.draw(Block(), 1, form, 10, 90), "ground"))
+        self.assertTrue(cl.sh.Polygon(outer).buffer(-0.2).contains(cl.sh.Polygon(inner)))
+
     def test_a_bus_stop_replaces_the_separator(self):
         form = {**LANE, "bus": "island", "platform": [2.4, 4.4]}
         drawn = cl.draw(Block(), 1, form, 10, 90, buses=[(50, 1)])
