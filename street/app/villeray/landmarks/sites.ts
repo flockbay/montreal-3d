@@ -11,5 +11,6 @@ import { annonciation } from "./annonciation.ts";
 import { hongrois } from "./hongrois.ts";
 import { fabre } from "./fabre.ts";
 import { nicholas } from "./nicholas.ts";
+import { iberville } from "./iberville.ts";
 
-export const sites: Site[] = [rosaire, caserne, ferrier, casa, gregoire, culture, famille, sourds, annonciation, hongrois, fabre, nicholas];
+export const sites: Site[] = [rosaire, caserne, ferrier, casa, gregoire, culture, famille, sourds, annonciation, hongrois, fabre, nicholas, iberville];
