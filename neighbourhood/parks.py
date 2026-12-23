@@ -12,6 +12,7 @@ from pathlib import Path
 
 import cv2 as cv
 import numpy as np
+import rasterio
 import shapely as sh
 from pyproj import Transformer
 from scipy.optimize import minimize
@@ -28,13 +29,14 @@ PIXEL = 0.2
 # The survey's level of the pond, on the scale of the district's heights.
 WATER = 5.93
 CELL = 8
+PAINTS = ["white", "yellow", "blue"]
 
 
 class Aerial:
     """The 2018 provincial photograph at 20 cm, in district metres."""
 
-    def __init__(self, path, origin):
-        self.rgb = cv.cvtColor(cv.imread(str(path)), cv.COLOR_BGR2RGB).astype("f")
+    def __init__(self, rgb, origin):
+        self.rgb = rgb.astype("f")
         self.origin = np.array(origin, float)
         grey = self.rgb @ np.array([0.3, 0.6, 0.1], "f")
         # Capped, so a gleaming fence counts no more than paint.
@@ -44,7 +46,9 @@ class Aerial:
 
     def sample(self, layer, points):
         p = ((np.asarray(points) - self.origin) / PIXEL).astype("f")
-        return cv.remap(layer, p[:, 0], p[:, 1], cv.INTER_LINEAR).ravel()
+        # The library takes no more than 32,767 points at once.
+        parts = [cv.remap(layer, q[:, 0], q[:, 1], cv.INTER_LINEAR).ravel() for q in np.array_split(p, len(p) // 30000 + 1)]
+        return np.concatenate(parts)
 
     def mask(self, polygon, test):
         """Cleaned outlines of the pixels in `polygon` that pass `test`."""
@@ -216,7 +220,7 @@ def home_corner(polygon, backstops):
     return best
 
 
-def fenced_diamond(photo, polygon, backstops):
+def fenced_diamond(photo, polygon, backstops, test=clay):
     """Home plate, foul lines and clay inside a fenced baseball field."""
     _, p, a, b = home_corner(polygon, backstops)
     middle = (a + b) / np.hypot(*(a + b))
@@ -243,7 +247,7 @@ def fenced_diamond(photo, polygon, backstops):
         )
     )
     site, _ = lines(*best[1:])
-    hit, xs, ys, _ = photo.mask(polygon, clay)
+    hit, xs, ys, _ = photo.mask(polygon, test)
     inside = sh.contains_xy(polygon, xs, ys)
     far = sh.distance(polygon.exterior, sh.points(xs, ys))
 
@@ -287,11 +291,14 @@ class Park:
         self.fences = []
         self.items = {}
         self.report = []
+        # Mown fields and winter rinks: x, z, angle, length and width.
+        self.pitches = []
+        self.winter = []
 
     def surface(self, kind, polygon):
         """Later surfaces lie on earlier ones, so each piece of ground is drawn once."""
         self.surfaces = [
-            (k, g.difference(polygon.buffer(0.01))) for k, g in self.surfaces
+            (k, g.difference(polygon)) for k, g in self.surfaces if not g.is_empty
         ]
         self.surfaces.append((kind, polygon))
 
@@ -388,6 +395,8 @@ def soccer_field(park, polygon, fence, spare):
     site, size, contrast = fit(park.photo, polygon, shapes.soccer, **COURTS["soccer"][1])
     park.report.append(("soccer", *np.round(size, 1), round(contrast, 1)))
     park.paint(site, shapes.soccer(*size), 0.11)
+    if not fence:
+        park.pitches.append([*np.round(site, 3).tolist(), *np.round(size, 1).tolist()])
     for side in (-1, 1):
         x, z = offset(site, side * size[0] / 2, 0)
         park.add("goal", x, z, site[2] + (math.pi if side > 0 else 0), 7.32, 2.44)
@@ -424,10 +433,10 @@ def court(park, polygon, sport):
     park.paint(site, template(*size), 0.06)
 
 
-def ballfield(park, polygon, backstops):
-    site, base, ground, agreement = fenced_diamond(park.photo, polygon, backstops)
+def ballfield(park, polygon, backstops, kind="clay", test=clay):
+    site, base, ground, agreement = fenced_diamond(park.photo, polygon, backstops, test)
     park.report.append(("baseball", base, round(agreement, 2)))
-    park.surface("clay", ground)
+    park.surface(kind, ground)
     home = sh.Point(site[:2])
     ring = polygon.exterior
     behind = ring.intersection(home.buffer(13))
@@ -519,6 +528,8 @@ def landmark_ground():
 
 
 def compile_park(name, bounds, photo, facilities, roofs):
+    from neighbourhood.park_grounds import lamps, rounded
+
     park = Park(photo)
     features = list(local_elements(WORK / "osm.json", bounds))
     border = max(
@@ -582,8 +593,16 @@ def compile_park(name, bounds, photo, facilities, roofs):
                 walks.setdefault(kind, []).append(g)
             elif t.get("footway") not in ("sidewalk", "crossing"):
                 width = float(t.get("width") or PATHS[t["highway"]])
-                walks.setdefault(kind, []).append(sh.LineString(p).buffer(width / 2, 3))
-    park.surface("asphalt", sh.union_all([drawn, yard]).difference(taken).buffer(-0.4, 2).buffer(0.4, 2))
+                walks.setdefault(kind, []).append(sh.LineString(rounded(p)).buffer(width / 2, 6))
+    # A path keeps its drawn edge and takes the material that the map gives its middle.
+    lit = []
+    drawn = sh.union_all([drawn, yard]).difference(taken).buffer(-0.4, 2).buffer(0.4, 2)
+    concrete = sh.union_all(walks.get("concrete", [])).buffer(2.2)
+    park.surface("asphalt", drawn.difference(concrete))
+    park.surface("concrete", drawn.intersection(concrete))
+    for t, p, _ in shapes_of:
+        if t.get("highway") in PATHS and t.get("lit") == "yes" and t.get("footway") not in ("sidewalk", "crossing"):
+            lit.append(rounded(p))
     # Ground whose surface the map records keeps it.
     mapped = sh.union_all(
         [
@@ -606,7 +625,8 @@ def compile_park(name, bounds, photo, facilities, roofs):
     for kind in ("gravel", "asphalt", "concrete"):
         if kind in walks:
             ground = sh.union_all(walks[kind]).intersection(near.union(around)).difference(taken)
-            park.surface(kind, ground.buffer(-0.6, 2).buffer(0.6, 2).simplify(0.08))
+            ground = ground.difference(drawn.buffer(0.9)).buffer(-0.5, 2).buffer(1.5, 3)
+            park.surface(kind, ground.intersection(near.union(around)).difference(sh.union_all([drawn, taken])).simplify(0.06))
 
     masts = [tuple(p[0]) for t, p, _ in shapes_of if t.get("man_made") == "mast"]
     lights = [(x, z, 0) for x, z in masts]
@@ -698,6 +718,12 @@ def compile_park(name, bounds, photo, facilities, roofs):
         if t.get("leisure") == "dog_park":
             park.fence("mesh", 1.2, p)
 
+    standing = sh.union_all([taken, venue, *[g for _, _, g in pitches]])
+    posts = []
+    for line in lit:
+        lamps(park, line, posts)
+    park.items["lamp"] = [q for q in park.items.get("lamp", []) if not standing.contains(sh.Point(q[:2]))]
+
     traced = json.loads(TRACED.read_text())
     for kind, ring in traced["surfaces"]:
         park.surface(kind, sh.Polygon(ring))
@@ -730,20 +756,29 @@ def compile_park(name, bounds, photo, facilities, roofs):
 
 
 def build():
+    from neighbourhood.park_grounds import PHOTO, compile_grounds
+
     facilities = {}
     for point, _, kind, active in layer("park_furniture", "Element", "Actif"):
         if active == "O":
             facilities.setdefault(kind, []).append((point.x - E, N - point.y))
     bounds = (-1010, 650, -10, 1500)
-    photo = Aerial(WORK / "aerial.png", bounds[:2])
+    photo = Aerial(cv.cvtColor(cv.imread(str(WORK / "aerial.png")), cv.COLOR_BGR2RGB), bounds[:2])
     park, shelters, arena, replaced = compile_park("Parc Jarry", bounds, photo, facilities, None)
+    known = json.loads(gzip.decompress((OUT.parent / "district.bin").read_bytes()))
+    with rasterio.open(PHOTO) as source:
+        others, _ = compile_grounds(park, known, source)
+    shelters += others
+    replaced = sorted({*replaced, *(s[0] for s in others)})
     merged = {}
     for kind, g in park.surfaces:
         merged.setdefault(kind, []).append(g)
     record = {
         "surfaces": {k: [t for g in sh.get_parts(sh.union_all(v)) if g.geom_type == "Polygon" for t in triangles(g)] for k, v in merged.items()},
         "outlines": {k: [rings(g) for g in sh.get_parts(sh.union_all(v).simplify(0.1)) if g.geom_type == "Polygon" and g.area > 1] for k, v in merged.items()},
-        "lines": [[w, np.round(p, 2).ravel().tolist()] for _, w, p in park.lines],
+        "lines": [[w, np.round(p, 2).ravel().tolist(), PAINTS.index(c)] for c, w, p in park.lines],
+        "pitches": park.pitches,
+        "winter": park.winter,
         "fences": [[k, h, np.round(p, 2).ravel().tolist()] for k, h, p in park.fences],
         "items": park.items,
         "shelters": shelters,

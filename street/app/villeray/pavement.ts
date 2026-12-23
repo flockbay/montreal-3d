@@ -153,7 +153,6 @@ export function pavement(
     snow,
     grassTint,
     ground,
-    scans,
     bikes: false,
     update(x: number, z: number, approaches?: Approach[]) {
       if (approaches) {
