@@ -122,10 +122,17 @@ def satellite(path, box, size):
     return cv.remap(d["a"], u, v, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
 
 
+def clear(light, haze=HAZE):
+    """Linear light without the veil of air over it and without the violet of blue-lit shadows."""
+    c = np.maximum(light - np.float32(haze), 0.001)
+    grey = c @ np.array([0.3, 0.6, 0.1], "f")
+    shade = np.clip(1.6 - grey / 0.036, 0, 1)
+    return c + (grey[..., None] * np.float32([0.95, 1.02, 0.82]) - c) * (0.85 * shade)[..., None]
+
+
 def albedo(photo, haze=(0, 0, 0), gain=1.0):
-    """Colours as the ground itself has them: the survey's shadows opened up and its blue haze removed."""
-    c = (photo.astype("f") / 255) ** 2.2
-    c = np.maximum(c - np.float32(haze), 0.001) * gain
+    """Colours as the ground itself has them, with the survey's shadows opened up."""
+    c = clear((photo.astype("f") / 255) ** 2.2, haze) * gain
     grey = c @ np.array([0.3, 0.6, 0.1], "f")
     local = cv.GaussianBlur(grey, (0, 0), 8)
     lift = np.clip((0.55 * local + 0.012) / (grey + 0.012), 1, 2.4)
