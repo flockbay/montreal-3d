@@ -36,21 +36,21 @@ import {
   windows,
 } from "./parts.ts";
 
-const stone: Finish = ["ashlar", "#a7a3a0"];
-const dressed: Finish = ["limestone", "#b0aca5"];
-const rock: Finish = ["rockface", "#928b80"];
+const stone: Finish = ["ashlar", "#a3a2a2"];
+const dressed: Finish = ["limestone", "#acaaa7"];
+const rock: Finish = ["rockface", "#8e8a84"];
 const footing: Finish = ["rockface", "#837e77"];
 const patina: Finish = ["patina", "#6f9588"];
 const shade: Finish = ["patina", "#5d8073"];
 const sheet: Finish = ["copper", "#6b8d80"];
 const iron: Finish = ["metal", "#1b1d1d"];
 const rust: Finish = ["metal", "#49291c"];
-const oak: Finish = ["boards", "#50301f"];
+const oak: Finish = ["boards", "#4a3126"];
 const pane: Finish = ["leaded", "#27374a"];
 const clear: Finish = ["glass", "#20282d"];
 const sash: Finish = ["paint", "#45433f"];
 const felt: Finish = ["gravel", "#6a6660"];
-const brick: Finish = ["brick", "#6a5444"];
+const brick: Finish = ["brick", "#65564b"];
 const trim: Finish = ["limestone", "#a69c8a"];
 const white: Finish = ["paint", "#cfccc2"];
 
@@ -272,7 +272,7 @@ function tower(kit: Kit, s: number) {
   shell(kit, base.map(([a, b], i): P2 => [a + (Math.sign(a) === s && Math.abs(a) > 10 ? s * 0.14 : 0), b + (i < 2 ? 0.14 : 0)]), -1.5, 3.2, footing, undefined, [2]);
   kit.course(s > 0 ? [[u0, front], [u1, front], [u1, back]] : [[u0, back], [u0, front], [u1, front]], 3.1, [[0.14, 0], [0.2, 0.04], [0.2, 0.2], [0, 0.36]], dressed);
   if (s > 0) {
-    door(kit, side, 0.3, 0.2, 1.3, 2.3, 0.16, { leaves: 2, wood: ["boards", "#5b1d1a"], lights: 0 });
+    door(kit, side, 0.3, 0.2, 1.3, 2.3, 0.16, { leaves: 2, wood: ["boards", "#4d2826"], lights: 0 });
     kit.slab(side, rect(-0.55, 2.5, 1.15, 2.78), 0, 0.3, dressed);
   } else {
     // An iron canopy shelters the door of the left tower.
@@ -542,8 +542,8 @@ function body(kit: Kit) {
     }
     kit.slab(wall, rect(0, top - 0.05, l, top + 0.3), -0.35, 0.1, dressed);
     if (s > 0) {
-      door(kit, wall, 17.7, 0.15, 0.95, 2.3, 0.16, { leaves: 1, wood: ["boards", "#5b1d1a"], lights: 0 });
-      door(kit, wall, 19.6, 0.15, 0.95, 2.3, 0.16, { leaves: 1, wood: ["boards", "#5b1d1a"], lights: 0 });
+      door(kit, wall, 17.7, 0.15, 0.95, 2.3, 0.16, { leaves: 1, wood: ["boards", "#4d2826"], lights: 0 });
+      door(kit, wall, 19.6, 0.15, 0.95, 2.3, 0.16, { leaves: 1, wood: ["boards", "#4d2826"], lights: 0 });
     }
     // The rear block stands further out.
     const U = s * 16.55,

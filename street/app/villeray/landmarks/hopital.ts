@@ -3,11 +3,11 @@ import { between, facing, rect, type Finish, type Frame, type Kit, type Opening,
 import { floor, shade } from "./metro.ts";
 import { box, letters, parapet, plot, reach, row, shell, vent } from "./parts.ts";
 
-const orange: Finish = ["brick", "#97735a"];
-const brown: Finish = ["brick", "#7f6454"];
-const lawn: Finish = ["gravel", "#76723f"];
-const umber: Finish = ["brick", "#6c574a"];
-const tan: Finish = ["brick", "#80694f"];
+const orange: Finish = ["brick", "#8f7564"];
+const brown: Finish = ["brick", "#75675e"];
+const lawn: Finish = ["gravel", "#5c6846"];
+const umber: Finish = ["brick", "#665a52"];
+const tan: Finish = ["brick", "#7a6b5a"];
 const ribbed: Finish = ["boards", "#5a4a3d"];
 const stone: Finish = ["limestone", "#bdb5a8"];
 const concrete: Finish = ["limestone", "#c4c0b8"];
@@ -209,7 +209,7 @@ function streetFront(kit: Kit) {
     letters(kit, f, "1385", -19.55, 1.9, 0.42, 0.05, white, { weight: 0.18, spacing: 0.12, width: 0.5 });
     kit.block(f, -25.4, 1.9, -0.9, 1.9, 0.1, 0.3, steel, 0.01);
     kit.panel(f, rect(-26.3, 0.3, -24.5, 1.85), blue, 0.31);
-    letters(kit, f, "1385", -25.8, 1.4, 0.24, 0.32, white, { weight: 0.18, spacing: 0.24 });
+    for (const y of [1.6, 1.42, 1.1, 0.92]) kit.panel(f, rect(-26.15, y, -24.8, y + 0.06), white, 0.315);
   }
   // Link: a glazed gallery under a sloping ribbed roof.
   const link = plot(-17.2, 0.4, -5.6, 7),
@@ -321,19 +321,19 @@ function pavilions(kit: Kit) {
   for (const v of [-38.6, -42]) kit.lathe([-46.3, -0.8, v], [[1.35, 0], [1.35, 3.6], [1.1, 4.2], [0.6, 4.55], [0, 4.65]], kit.sides(24), white);
 }
 
-/** Blue and white sign with the name, on its concrete base by the crossing. */
+/** The tall blue sign on its grey post by the crossing, seen from both ways along the street. */
 function streetSign(kit: Kit) {
   if (kit.far) return;
-  const g = kit.ground(26, 9.6),
-    f = facing(26, 9.6, 20, g);
-  kit.block(f, 0, 4, -0.4, 1.3, -0.3, 0.3, concrete, 0.03);
+  const f = facing(26, 9.6, 90, kit.ground(26, 9.6));
+  kit.block(f, 0, 0.8, -0.4, 1.6, -0.14, 0.14, steel, 0.02);
+  for (const [y0, y1] of [[1.6, 2.86], [2.9, 4.1]]) kit.block(f, 0, 1.6, y0, y1, -0.2, 0.2, steel, 0.02);
   for (const side of [f, f.turn(180)]) {
-    kit.block(side, 0, 5.4, 1.3, 3.2, 0, 0.18, blue, 0.02);
-    kit.panel(side, rect(-2.7, 2.35, 2.7, 2.52), white, 0.19);
-    kit.panel(side, rect(-2.7, 1.3, 2.7, 1.5), red, 0.19);
-    letters(kit, side, "HÔPITAL", -1.35, 2.62, 0.3, 0.19, white, { weight: 0.18, spacing: 0.22 });
-    letters(kit, side, "JEAN-TALON", 1.05, 2.62, 0.3, 0.19, white, { weight: 0.18, spacing: 0.22 });
-    letters(kit, side, "URGENCE", -1.1, 1.75, 0.3, 0.19, white, { weight: 0.18, spacing: 0.22 });
+    kit.panel(side, rect(-0.74, 3.18, 0.74, 4.05), blue, 0.205);
+    kit.panel(side, rect(-0.74, 2.05, 0.74, 2.81), blue, 0.205);
+    kit.panel(side, rect(-0.74, 1.66, 0.74, 2.03), red, 0.205);
+    const words: [string, number, number][] = [["HÔPITAL JEAN-TALON", 3.36, 0.11], ["CLINIQUES EXTERNES", 2.6, 0.1], ["LIVRAISONS", 2.3, 0.1], ["URGENCE", 1.79, 0.12]];
+    for (const [text, y, h] of words) letters(kit, side, text, -0.05, y, h, 0.21, white, { weight: 0.17, spacing: 0.2, width: 0.8 });
+    for (const y of [3.86, 3.72]) kit.panel(side, rect(-0.62, y, 0.6, y + 0.05), white, 0.21);
   }
 }
 

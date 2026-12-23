@@ -2,8 +2,8 @@ import type { Site } from "./index.ts";
 import { arch, between, circle, facing, reach, rect, type Finish, type Frame, type Kit, type Opening, type P2, type P3 } from "./kit.ts";
 import { box, door, handrail, mouldings, parapet, row, steps, vent, way } from "./parts.ts";
 
-const wallStone: Finish = ["brick", "#979186"];
-const cut: Finish = ["limestone", "#97938b"];
+const wallStone: Finish = ["brick", "#949089"];
+const cut: Finish = ["limestone", "#959390"];
 const dark: Finish = ["limestone", "#7f7b74"];
 const sash: Finish = ["metal", "#4d4f51"];
 const pane: Finish = ["glass", "#74818b"];

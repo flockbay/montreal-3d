@@ -14,13 +14,13 @@ import {
 } from "./kit.ts";
 import { door, flatRoof, handrail, pave, plot, row, shell, steps, windows } from "./parts.ts";
 
-const rubble: Finish = ["rockface", "#b0aea7"];
+const rubble: Finish = ["rockface", "#aaa9a5"];
 const smooth: Finish = ["limestone", "#aeaba4"];
 const white: Finish = ["paint", "#dbd6c9"];
 const concrete: Finish = ["limestone", "#a19d94"];
 const marker: Finish = ["limestone", "#d2cfc6"];
-const cedar: Finish = ["boards", "#a6743f"];
-const steel: Finish = ["paint", "#6b2a26"];
+const cedar: Finish = ["boards", "#987148"];
+const steel: Finish = ["paint", "#4e2c2a"];
 const blue: Finish = ["paint", "#4d718c"];
 const night: Finish = ["glass", "#1a222b"];
 const day: Finish = ["glass", "#3a4b60"];
