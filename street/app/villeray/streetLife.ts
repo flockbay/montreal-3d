@@ -8,6 +8,8 @@ import { reflections } from "./reflections";
 import { pavementHeight } from "./slabs";
 import type { Season } from "./seasons";
 import type { Sky } from "./light";
+import { alongCar, clearing } from "./clearing";
+import type { Point } from "./geo";
 
 export type Life = Outfit & Surface;
 type Cut = { axis: T.Vector4; span: T.Vector4 };
@@ -19,6 +21,7 @@ export function streetLife(
   snow: { value: number },
   cuts: Cut[],
   scans: ReturnType<typeof pavingScans>,
+  pave: (islands: Point[][][], gaps: Point[][][]) => void,
   phone: boolean,
   changed: (shadows: boolean) => void,
   signal: AbortSignal,
@@ -34,13 +37,22 @@ export function streetLife(
   // Where the viewer looks, and from how far; nothing is known before the first view.
   let view: [x: number, z: number, range: number] | undefined;
   const close = 165;
+  // Where a walker was set down, and what is kept out of that first picture.
+  let landed: ReturnType<typeof clearing> | undefined;
+  // Someone on foot never stands inside a car.
+  const crowded = (x: number, z: number, heading: number) =>
+    alongCar(x, z, heading).some(
+      ([u, v]) => Math.hypot(u - eye.x, v - eye.z) < 1.3,
+    );
   function arrange() {
-    cars?.follow(eye);
+    const walking = view?.[2] === 0;
+    if (landed && (!walking || landed.left(eye.x, eye.z))) landed = undefined;
+    cars?.follow(eye, landed?.car ?? (walking ? crowded : undefined));
     if (!things || !road || !view) return;
     const [x, z, range] = view;
     things.visible = road.details.visible = range < close;
     if (things.visible) road.focus(x, z);
-    if (things.visible && things.focus(x, z)) changed(true);
+    if (things.visible && things.focus(x, z, landed?.thing)) changed(true);
   }
   async function load() {
     const file = await fetch("/district/streetlife.bin", { signal });
@@ -48,8 +60,15 @@ export function streetLife(
     const life: Life = await unpacked(file);
     signal.throwIfAborted();
     // A car never blocks the driveway of a drawn home.
+    // Nor does one stand on the bank beside a sunken road.
+    const steep = (x: number, z: number) =>
+      Math.hypot(
+        ground(x + 2, z) - ground(x - 2, z),
+        ground(x, z + 2) - ground(x, z - 2),
+      ) > 0.56;
     const free = life.cars.filter(
       ([x, z]) =>
+        !steep(x, z) &&
         !cuts.some(({ axis, span }) => {
           const u = (x - axis.x) * axis.z + (z - axis.y) * axis.w,
             v = (z - axis.y) * axis.z - (x - axis.x) * axis.w;
@@ -70,6 +89,7 @@ export function streetLife(
       scans,
       phone,
     );
+    pave(life.islands, life.gaps);
     road.setPaint(painted);
     group.add(cars, things, road);
     arrange();
@@ -90,6 +110,10 @@ export function streetLife(
       eye.copy(camera.position);
       view = [x, z, range];
       arrange();
+    },
+    /** Keeps the sight clear from where a walker is set down to the front they came for. */
+    land(at: Point, front?: [Point, Point]) {
+      landed = clearing(at, front);
     },
     setPaint(on: boolean) {
       painted = on;

@@ -146,13 +146,17 @@ export function outfit(
   // A pole's index in the wire list and its neighbours.
   const spans = data.wires;
 
-  function build(cx: number, cz: number) {
+  function build(
+    cx: number,
+    cz: number,
+    hidden?: (x: number, z: number) => boolean,
+  ) {
     const winter = snow.value > 0.5;
     const kit = new Kit(),
       plates = new Placards();
     const away = (x: number, z: number) => Math.hypot(x - cx, z - cz);
     const near = <R extends number[]>(rows: R[], limit = reach) =>
-      rows.filter(([x, z]) => away(x, z) < limit);
+      rows.filter(([x, z]) => away(x, z) < limit && !hidden?.(x, z));
     const stand = ([x, z, h = 0]: number[], rise = sidewalkRise) =>
       kit.stand(x, ground(x, z) + rise, z, h);
 
@@ -448,17 +452,20 @@ export function outfit(
     return g;
   }
 
-  let centre = [Infinity, Infinity, 0];
+  let centre = [Infinity, Infinity, 0],
+    hiding: ((x: number, z: number) => boolean) | undefined;
   return Object.assign(group, {
     /** Rebuilds around a point. Says whether anything changed. */
-    focus(x: number, z: number) {
+    focus(x: number, z: number, hidden?: (x: number, z: number) => boolean) {
       if (
         Math.hypot(x - centre[0], z - centre[1]) < 32 &&
-        centre[2] === snow.value
+        centre[2] === snow.value &&
+        hiding === hidden
       )
         return false;
       centre = [x, z, snow.value];
-      build(x, z);
+      hiding = hidden;
+      build(x, z, hidden);
       return true;
     },
     dispose() {

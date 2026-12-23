@@ -301,6 +301,8 @@ export async function start(
       o.receiveShadow = true;
     }
   });
+  // A kerb is too low for the shadow map, which would draw it as teeth.
+  paths.sidewalk.castShadow = false;
   world.add(trees, paths.grass);
   const monuments = landmarks(data, render, phone, paths.snow);
   world.add(monuments);
@@ -314,6 +316,7 @@ export async function start(
     paths.snow,
     architecture.cuts,
     paths.scans,
+    (islands, gaps) => paths.extend(islands, gaps),
     phone,
     (shadows) => {
       if (shadows) render.shadowMap.needsUpdate = true;
@@ -835,6 +838,7 @@ export async function start(
     walking = true;
     orbit.enabled = false;
     camera.position.set(x, y(x, z) + 1.67, z);
+    life.land([x, z], place && f ? [f.a, f.b] : undefined);
     select(null);
     refresh();
   }
@@ -868,6 +872,7 @@ export async function start(
         Math.atan2(base - level, eye.range)) /
       2;
     camera.position.set(eye.x, level, eye.z);
+    life.land([eye.x, eye.z], [f.a, f.b]);
     select(null);
     refresh();
     return true;
@@ -1081,6 +1086,7 @@ export async function start(
       orbitAt(x, z, 20, angle);
       walk();
       camera.position.set(x, y(x, z) + 1.67, z);
+      life.land([x, z]);
       yaw = angle;
     } else orbitAt(x, z, range, angle, tilt);
   } else if (treeIndex >= 0) {
@@ -1106,6 +1112,7 @@ export async function start(
         } = entranceView(result.face);
         if (outside(x, z)) {
           camera.position.set(x, pavementHeight(data.heights, x, z) + 1.72, z);
+          life.land([x, z], [result.face.a, result.face.b]);
           yaw = Math.atan2(x - u, z - v);
           pitch = -0.19;
         }

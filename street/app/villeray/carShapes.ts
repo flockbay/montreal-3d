@@ -277,6 +277,8 @@ export const views = {
   plate: 7,
   tyre: 8,
   metal: 9,
+  headLamp: 10,
+  tailLamp: 11,
 } as const;
 type View = (typeof views)[keyof typeof views];
 
@@ -354,6 +356,67 @@ const bulge: Curve = [
   [0.985, 0.938],
   [1, 0.915],
 ];
+
+type LampShape = {
+  rear: boolean;
+  /** Where it starts across the bumper and how far back it reaches. */
+  from: number;
+  to: number;
+  top: (t: number) => number;
+  low: (t: number) => number;
+};
+function lampShapes(model: CarModel): LampShape[] {
+  const w = model.width / 2,
+    belt = (u: number) => flowing(model.shoulder, u);
+  const upright = model.name === "pickup" || model.name === "van";
+  const ease = (t: number) => {
+    const c = Math.max(0, Math.min(1, t));
+    return c * c * (3 - 2 * c);
+  };
+  const lamp = (
+    rear: boolean,
+    from: number,
+    to: number,
+    middle: (t: number) => number,
+    deep: number,
+    point: number,
+  ): LampShape => {
+    const tall = (t: number) =>
+      (deep / 2) *
+      (0.62 + 0.38 * ease(t / 0.2)) *
+      (point + (1 - point) * ease((1 - t) / 0.5));
+    return {
+      rear,
+      from,
+      to,
+      top: (t) => middle(t) + tall(t),
+      low: (t) => middle(t) - tall(t),
+    };
+  };
+  const top = Math.min(belt(0.12) - 0.02, belt(0) + 0.05);
+  const square = upright || model.name === "suv";
+  const head = lamp(
+    false,
+    w - (square ? 0.37 : 0.47),
+    upright ? 0.4 : 0.5,
+    (t) => top - 0.07 + (square ? 0.01 : 0.085 * t - 0.03),
+    square ? 0.2 : 0.15,
+    square ? 0.6 : 0.22,
+  );
+  const end = belt(model.length);
+  const tail =
+    model.name === "van"
+      ? lamp(true, w - 0.1, 0.24, () => 0.86, 0.22, 0.8)
+      : lamp(
+          true,
+          w - (upright ? 0.18 : model.name === "sedan" ? 0.5 : 0.38),
+          upright ? 0.22 : 0.36,
+          () => end - (upright ? 0.2 : model.name === "sedan" ? 0.13 : 0.18),
+          upright ? 0.32 : model.name === "sedan" ? 0.16 : 0.23,
+          upright ? 0.9 : 0.4,
+        );
+  return [head, tail];
+}
 
 function blocks(model: CarModel): CarMesh {
   const mesh: CarMesh = { positions: [], normals: [], uvs: [], indices: [] };
@@ -565,9 +628,31 @@ export function carMesh(model: CarModel, level: number): CarMesh {
         ? mid
         : mid + (top - mid) * ((f - 0.6) / 0.4) ** 1.5;
   const crown = 0.045;
+  // The lids are flat where they meet the nose and the tail.
+  const rise = (u: number) => {
+    const t = Math.max(0, Math.min(1, Math.min(u, length - u) / 0.7));
+    return t * t * (3 - 2 * t);
+  };
+  // Where the top edge of the body really is once its ends lean back, so that
+  // the nose rises to meet the hood without a step.
+  const [lean, trail] = [model.nose[2], model.tail[2]];
+  const crest = (s: Spot) => {
+    const u =
+      s.end < 0
+        ? s.u + lean
+        : s.end > 0
+          ? s.u - trail
+          : Math.min(Math.max(s.u, start + lean), stop - trail);
+    const settle = (v: number, back: number, join: number) =>
+      v < join ? ((v - back) / (join - back)) * join : v;
+    return u < length / 2
+      ? settle(u, lean, start + lean)
+      : length - settle(length - u, trail, length - stop + trail);
+  };
   const tub = spots.map((s) => {
+    const ridge = crest(s);
     const row = d.levels.map((f) => {
-      const top = flowing(model.shoulder, s.u);
+      const top = flowing(model.shoulder, ridge);
       const y = Math.max(s.foot, low + (top - low) * f);
       let u = s.u;
       if (s.end < 0) u += set(model.nose, f);
@@ -592,7 +677,7 @@ export function carMesh(model: CarModel, level: number): CarMesh {
     for (const k of d.deck)
       row.push([
         edge[0],
-        edge[1] + crown * (1 - k * k) * Math.min(1, s.z / half + 0.2),
+        edge[1] + crown * (1 - k * k) * rise(ridge),
         edge[2] * k,
       ]);
     return row;
@@ -655,6 +740,90 @@ export function carMesh(model: CarModel, level: number): CarMesh {
           : views.side,
   );
 
+  /** A lamp that wraps around a corner of the body, a little proud of it. */
+  function housing({ rear, from, to, top, low: bottom }: LampShape) {
+    const rows = spots.map((s, i) => ({
+      z: s.z,
+      u: rear ? length - s.u : s.u,
+      points: tub[i].slice(0, d.levels.length),
+    }));
+    if (rear) rows.reverse();
+    // The way along the bumper and then along the side.
+    const way = [0];
+    for (let i = 1; i < rows.length; i++)
+      way.push(
+        way[i - 1] +
+          Math.hypot(rows[i].u - rows[i - 1].u, rows[i].z - rows[i - 1].z),
+      );
+    const first = rows.findIndex((q) => q.z >= from);
+    const start =
+      way[first] -
+      ((way[first] - way[first - 1]) * (rows[first].z - from)) /
+        (rows[first].z - rows[first - 1].z);
+    const flank = rows.findIndex((q) => q.z >= half - 1e-6);
+    const stop = way[flank] + Math.max(0.02, to - rows[flank].u);
+    const across = level ? 8 : 16,
+      high = level ? 3 : 6;
+    const place = (t: number, v: number) => {
+      const s = start + (stop - start) * t;
+      let i = way.findIndex((w) => w > s) - 1;
+      if (i < 0) i = way.length - 2;
+      const f = (s - way[i]) / (way[i + 1] - way[i]);
+      const y = bottom(t) + (top(t) - bottom(t)) * v;
+      const [a, b] = [rows[i].points, rows[i + 1].points].map((p) => {
+        let k = p.findIndex((q) => q[1] >= y);
+        if (k < 0) return p[p.length - 1];
+        k = Math.max(1, k);
+        const g = Math.max(0, (y - p[k - 1][1]) / (p[k][1] - p[k - 1][1] || 1));
+        return p[k].map((c, n) => p[k - 1][n] + (c - p[k - 1][n]) * g);
+      });
+      return a.map((c, n) => c + (b[n] - c) * f);
+    };
+    for (const m of [1, -1]) {
+      const at = mesh.positions.length / 4;
+      for (let i = 0; i <= across; i++)
+        for (let j = 0; j <= high; j++) {
+          const t = i / across,
+            v = j / high,
+            e = 0.02;
+          const p = place(t, v),
+            a = place(Math.max(0, t - e), v),
+            b = place(Math.min(1, t + e), v),
+            c = place(t, Math.max(0, v - 0.2)),
+            g = place(t, Math.min(1, v + 0.2));
+          const along = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+            up = [g[0] - c[0], g[1] - c[1], g[2] - c[2]];
+          let n = [
+            along[1] * up[2] - along[2] * up[1],
+            along[2] * up[0] - along[0] * up[2],
+            along[0] * up[1] - along[1] * up[0],
+          ];
+          const l = Math.hypot(...n) || 1;
+          const out = n[2] + n[0] * (rear ? -1 : 1) < 0 ? -1 : 1;
+          n = n.map((k) => (k / l) * out);
+          const rim = !i || !j || i === across || j === high;
+          const proud = rim ? -0.006 : 0.009;
+          add(
+            [
+              p[0] + n[0] * proud,
+              p[1] + n[1] * proud,
+              (p[2] + n[2] * proud) * m,
+            ],
+            [n[0], n[1], n[2] * m],
+            rear ? views.tailLamp : views.headLamp,
+            [t, v],
+          );
+        }
+      const w = high + 1;
+      for (let i = 0; i < across; i++)
+        for (let j = 0; j < high; j++) {
+          const a = at + i * w + j,
+            b = a + w;
+          if (m > 0 !== rear) mesh.indices.push(a, b + 1, b, a, a + 1, b + 1);
+          else mesh.indices.push(a, b, b + 1, a, b + 1, a + 1);
+        }
+    }
+  }
   function box(
     c: number[],
     s: number[],
@@ -716,7 +885,7 @@ export function carMesh(model: CarModel, level: number): CarMesh {
     for (const axle of model.axles)
       for (const m of [1, -1]) {
         const at = mesh.positions.length / 4;
-        const z = half - (level === 2 ? 0.0 : 0.035);
+        const z = half - (level === 2 ? 0.0 : 0.062);
         rings.forEach(([r, out, view], k) => {
           const before = rings[Math.max(0, k - 1)],
             after = rings[Math.min(rings.length - 1, k + 1)];
@@ -769,13 +938,16 @@ export function carMesh(model: CarModel, level: number): CarMesh {
         n++;
       }
     }
+  // What fills the body between the wheels, so nobody sees through the arches.
+  const under = d.arch ? wheel * 2 - 0.02 : low + 0.18;
   box(
-    [0, low + 0.1, 0],
-    [length * 0.86, 0.16, width * 0.7],
+    [0, (low + 0.02 + under) / 2, 0],
+    [length * 0.84, under - low - 0.02, width - 0.7],
     views.black,
     [1],
     1,
   );
+  if (d.arch) for (const lamp of lampShapes(model)) housing(lamp);
   if (d.extras) {
     const y = flowing(model.shoulder, cowl + 0.5) + 0.1;
     // Mirrors: a shell rounded on every side, with its glass facing back.

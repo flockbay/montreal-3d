@@ -40,7 +40,8 @@ export function pavement(
       return { path, x0, z0, x1, z1 };
     });
   const roads = paths([...data.road, ...data.junction]),
-    walk = paths(data.walk);
+    walks = [...data.walk],
+    walk = paths(walks);
   // Courts and pitches carry their own surface, so no blade of grass grows there.
   const bare = paths([
     ...Object.values(fields?.outlines ?? {}).flat(),
@@ -168,7 +169,7 @@ export function pavement(
       }
       if (center.x !== x || center.y !== z) {
         sidewalk.geometry.dispose();
-        sidewalk.geometry = sidewalkGeometry(data.walk, data.heights, x, z);
+        sidewalk.geometry = sidewalkGeometry(walks, data.heights, x, z);
       }
       center.set(x, z);
       ctx.setTransform(12.8, 0, 0, 12.8, 1024 - x * 12.8, 1024 - z * 12.8);
@@ -235,6 +236,16 @@ export function pavement(
       }
       ctx.restore();
       texture.needsUpdate = true;
+    },
+    /** Adds kerbed islands, and closes gaps in the roadway. */
+    extend(islands: Point[][][], gaps: Point[][][]) {
+      walks.push(...islands);
+      walk.push(...paths(islands));
+      roads.push(...paths(gaps));
+      const { x, y } = center;
+      if (x === 10000) return;
+      center.x = 10000;
+      this.update(x, y);
     },
     dispose() {
       texture.dispose();

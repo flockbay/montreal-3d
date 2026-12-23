@@ -79,7 +79,9 @@ const vertexHead = `
   varying vec2 onSheet;
   varying vec3 paint;
   varying vec4 carPoint;
-  varying float powder;
+  varying float powder, lid;
+  uniform vec4 hoods[${carModels.length}];
+  varying vec4 hood;
   vec4 stored(int n){ return texelFetch(shapes,ivec2(n%${storeWidth},n/${storeWidth}),0); }
   vec3 swing(vec3 p){
     p.xy=vec2(p.x-p.y*look.z,p.y+p.x*look.z);
@@ -126,7 +128,7 @@ function dress(
                        shapeA.w>1.?shapeB.w-floor(plateOf/4.)*${(plateGrid.height / sheet.height).toFixed(8)}:shapeB.w);
           paint=paintOf(int(look.y));
           carPoint=vec4(shapeA.xyz,seed);
-          powder=cover;`,
+          powder=cover; lid=shapeB.y; hood=hoods[int(look.x)];`,
       )
       .replace(
         "#include <beginnormal_vertex>",
@@ -141,7 +143,7 @@ function dress(
     `
     uniform sampler2D sheetColour, sheetFinish;
     uniform float winter;
-    varying vec2 onSheet; varying vec3 paint; varying vec4 carPoint; varying float powder;
+    varying vec2 onSheet; varying vec3 paint; varying vec4 carPoint; varying float powder, lid; varying vec4 hood;
     float dustNoise(vec3 p){
       vec3 q=sin(p*vec3(7.3,9.1,6.7)+carPoint.w*50.)+sin(p.yzx*vec3(17.1,13.3,19.7)+carPoint.w*20.)*.5;
       return .5+q.x*q.y*q.z*.18+q.x*.1;
@@ -157,6 +159,16 @@ function dress(
         grime*=.45+.9*dustNoise(carPoint.xyz);
         grime=clamp(grime*(1.+winter*1.1),0.,.85);
         vec3 body=drawn.rgb+paint*finish.r*finish.r;
+        // The joint around the hood: two sides, its front edge and the cowl.
+        float back=clamp((hood.x-carPoint.x)/(hood.x-hood.y),0.,1.),
+              across=abs(carPoint.z)/mix(hood.z,hood.w,back),
+              lip=hood.x-.1*across*across;
+        float joint=min(max(abs(abs(carPoint.z)-mix(hood.z,hood.w,back)),max(hood.y-carPoint.x,carPoint.x-lip)),
+                        max(abs(carPoint.x-lip),(across-1.)*hood.z));
+        float pixel=max(fwidth(carPoint.x),fwidth(carPoint.z));
+        body*=1.-.93*(1.-smoothstep(.0022,.0036+pixel,joint))*min(1.,.0045/pixel)*smoothstep(.35,.55,lid);
+        // Little light reaches the lower edge of the body.
+        body*=1.-.45*smoothstep(.42,.16,carPoint.y);
         body=mix(body,mix(vec3(.15,.13,.105),vec3(.36,.36,.36),winter),grime*.5);
         float snowed=smoothstep(.25,.75,powder*1.25-.3*dustNoise(carPoint.xyz*.7));
         body=mix(body,vec3(.76,.81,.88),snowed);
@@ -214,6 +226,17 @@ export function carFleet(
       shapes: { value: texture },
       vertexCount: { value: count },
       winter: snow,
+      hoods: {
+        value: carModels.map(
+          ({ length, width, cabin }) =>
+            new T.Vector4(
+              length / 2 - 0.13,
+              length / 2 - cabin[0] + 0.03,
+              width * 0.36,
+              width * 0.445,
+            ),
+        ),
+      },
       sheetColour: { value: sheetColour },
       sheetFinish: { value: sheetFinish },
     };
@@ -279,6 +302,7 @@ export function carFleet(
   place(cars);
   const reach = phone ? [12, 34, 110, 1800] : [22, 64, 240, 3400];
   const eye = new T.Vector3(Infinity, 0, 0);
+  let hiding: ((x: number, z: number, heading: number) => boolean) | undefined;
   return Object.assign(group, {
     /** Leaves out the cars that stand where `blocked` says they cannot. */
     keep(blocked: (car: Car) => boolean) {
@@ -286,12 +310,16 @@ export function carFleet(
       eye.x = Infinity;
     },
     /** Sorts the cars by their distance from the eye. */
-    follow(at: T.Vector3, zoom = 1) {
+    follow(
+      at: T.Vector3,
+      hidden?: (x: number, z: number, heading: number) => boolean,
+    ) {
       const moved = eye.distanceTo(at);
-      const above = Math.max(2, at.y * 0.05);
-      if (moved < above) return false;
+      const above = hidden ? 0.4 : Math.max(2, at.y * 0.05);
+      if (moved < above && hidden === hiding) return false;
       eye.copy(at);
-      const limits = reach.map((r) => (r * zoom) ** 2);
+      hiding = hidden;
+      const limits = reach.map((r) => r ** 2);
       const counts = levels.map(() => 0);
       for (let i = 0; i < rows.length; i += 8) {
         const d =
@@ -300,6 +328,7 @@ export function carFleet(
           (rows[i + 2] - at.z) ** 2;
         const level = limits.findIndex((l) => d < l);
         if (level < 0) continue;
+        if (d < 900 && hidden?.(rows[i], rows[i + 2], rows[i + 3])) continue;
         const { spot, look } = levels[level];
         const n = counts[level]++ * 4;
         for (let k = 0; k < 4; k++) {

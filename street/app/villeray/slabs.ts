@@ -107,6 +107,26 @@ export function treeBeds(
   return beds;
 }
 
+/** How far a slab reaches from a point of its outline, up to a metre. */
+function across(contours: T.Vector2[][], p: T.Vector2, m: T.Vector2) {
+  let nearest = 1;
+  for (const ring of contours)
+    for (const [i, a] of ring.entries()) {
+      const b = ring[(i + 1) % ring.length];
+      if (a === p || b === p) continue;
+      const ex = b.x - a.x,
+        ey = b.y - a.y,
+        det = m.x * ey - m.y * ex;
+      if (Math.abs(det) < 1e-9) continue;
+      const dx = a.x - p.x,
+        dy = a.y - p.y;
+      const t = (dx * ey - dy * ex) / det,
+        s = (dx * m.y - dy * m.x) / det;
+      if (t > 1e-3 && t < nearest && s >= 0 && s <= 1) nearest = t;
+    }
+  return nearest;
+}
+
 export function sidewalkGeometry(
   walks: Point[][][],
   heights: number[],
@@ -159,9 +179,11 @@ export function sidewalkGeometry(
           .clone()
           .add(normals[(i + ring.length - 1) % ring.length])
           .normalize();
+        const wide = 0.165 / Math.max(0.55, m.dot(normals[i]));
+        // On a strip thinner than two kerbs, each takes less than half.
         return p
           .clone()
-          .addScaledVector(m, 0.165 / Math.max(0.55, m.dot(normals[i])));
+          .addScaledVector(m, Math.min(wide, 0.45 * across(contours, p, m)));
       });
       for (const [i, a] of ring.entries()) {
         const j = (i + 1) % ring.length,
