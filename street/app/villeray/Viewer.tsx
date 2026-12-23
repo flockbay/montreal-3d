@@ -569,10 +569,9 @@ export default function Viewer() {
                 <a href="https://www.openstreetmap.org/copyright">
                   OpenStreetMap contributors
                 </a>
-                . Horizon:{" "}
-                <a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT
-                Services GmbH (contains modified Copernicus Sentinel data 2016
-                &amp; 2017).{" "}
+                . Horizon: <a href="https://s2maps.eu">Sentinel-2 cloudless</a>{" "}
+                by EOX IT Services GmbH (contains modified Copernicus Sentinel
+                data 2016 &amp; 2017).{" "}
                 <a
                   href="/district-sources.txt"
                   target="_blank"
