@@ -904,3 +904,75 @@ export function way(kit: Kit, line: P2[], w: number, f: Finish, { lift = 0.05, e
       kit.face([a, c, d], f);
     }
 }
+
+/** The outline of n round lobes that meet in cusps, inside a circle of radius r. */
+export function foils(x: number, y: number, r: number, n: number, segments = 8, turn = 0): P2[] {
+  const s = Math.sin(Math.PI / n),
+    c = r / (1 + s * 1.06),
+    q = c * s * 1.06;
+  const meet = c * Math.cos(Math.PI / n) + Math.sqrt(q * q - c * c * s * s);
+  const half = Math.PI - Math.atan2(meet * s, c - meet * Math.cos(Math.PI / n));
+  const path: P2[] = [];
+  for (let i = 0; i < n; i++) {
+    const t = turn + (2 * Math.PI * i) / n;
+    for (let k = 0; k < segments; k++) {
+      const a = t - half + (2 * half * k) / segments;
+      path.push([x + c * Math.cos(t) + q * Math.cos(a), y + c * Math.sin(t) + q * Math.sin(a)]);
+    }
+  }
+  return path;
+}
+
+/** A round window whose tracery is a ring of foiled circles about a larger one, d in front of the frame. */
+export function rose(
+  kit: Kit,
+  frame: Frame,
+  y: number,
+  r: number,
+  d: number,
+  f: Finish,
+  { petals = 8, lobes = 4, thick = 0.14 } = {},
+) {
+  if (kit.far) return;
+  const seg = kit.fine ? 7 : 3,
+    round = kit.sides(28);
+  const s = Math.sin(Math.PI / petals),
+    q = (r * s) / (1 + s),
+    c = r - q;
+  const disc = (x: number, h: number, size: number, n: number, turn: number) => {
+    kit.slab(frame, circle(x, h, size, round), d, d + thick * 0.6, f, {
+      holes: [foils(x, h, size * 0.86, n, seg, turn)],
+      bevel: 0,
+    });
+    if (kit.fine) kit.band(frame, circle(x, h, size, round), -size * 0.1, 0, d, d + thick, f, { closed: true, bevel: 0.015 });
+  };
+  for (let i = 0; i < petals; i++) {
+    const t = Math.PI / 2 + (2 * Math.PI * i) / petals;
+    disc(c * Math.cos(t), y + c * Math.sin(t), q, lobes, t);
+  }
+  disc(0, y, c - q, petals, Math.PI / 2);
+}
+
+/** A round-headed or pointed window with a border of narrow panes, set in its opening at depth d. */
+export function margins(kit: Kit, frame: Frame, loop: P2[], d: number, f: Finish, { edge = 0.3, bar = 0.05 } = {}) {
+  if (!kit.far) kit.band(frame, loop, -edge - bar, -edge, d, d + 0.05, f, { bevel: 0 });
+}
+
+/** Slats that lean out in a tall opening. */
+export function louvres(kit: Kit, frame: Frame, a: number, y: number, w: number, h: number, head: Head, d: number, f: Finish, every = 0.24) {
+  const loop = arch(a, y, w, h, head, kit.sides(16));
+  kit.panel(frame, loop, ["dark", "#17201d"], d);
+  if (kit.far) return;
+  const spring = head === "flat" ? h : head === "round" ? h - w / 2 : h - w * 0.866;
+  row(0, h - 0.08, kit.fine ? every : every * 2, (b) => {
+    const up = Math.max(0, b - spring);
+    const half =
+      up === 0 ? w / 2 : head === "round" ? Math.sqrt(Math.max(0, (w * w) / 4 - up * up)) : Math.sqrt(Math.max(0, w * w - up * up)) - w / 2;
+    if (half < 0.06) return;
+    const [l, r] = [a - half, a + half];
+    kit.face(
+      [frame.at(l, y + b - every * 0.32, d + 0.16), frame.at(r, y + b - every * 0.32, d + 0.16), frame.at(r, y + b + every * 0.32, d + 0.02), frame.at(l, y + b + every * 0.32, d + 0.02)],
+      f,
+    );
+  });
+}
