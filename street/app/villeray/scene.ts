@@ -50,7 +50,8 @@ import {
 } from "./facades";
 import { complete, surroundings, type Details, type Outlines } from "./homes";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
-import { terrain, buildings, gardens, details } from "./model";
+import { terrain, buildings, details } from "./model";
+import { gardens } from "./gardens";
 import { wallSurfaces } from "./surfaces";
 import { borrowed, typicals, type Typicals } from "./typical";
 import { lettering as signLettering } from "./lettering";
@@ -239,6 +240,15 @@ export async function start(
     bark,
     [...fitted.flatMap((d) => d.hedges ?? []), ...architecture.hedges],
     architecture.canPlant,
+    {
+      render,
+      phone,
+      signal,
+      changed() {
+        render.shadowMap.needsUpdate = true;
+        refresh();
+      },
+    },
   );
   architecture.grow(trees.shrub.shape, trees.shrub.leaves);
   function showMunicipal(on: boolean) {
@@ -253,7 +263,6 @@ export async function start(
     surface.group,
     blocks,
     architecture,
-    trees,
     light.group,
   );
   world.traverse((o) => {
@@ -262,7 +271,7 @@ export async function start(
       o.receiveShadow = true;
     }
   });
-  world.add(paths.grass.mesh);
+  world.add(trees, paths.grass.mesh);
   const park = fields && parkScene(fields, data.heights, paths.snow, refresh);
   if (park) world.add(park);
   paths.grass.mesh.receiveShadow = true;
@@ -564,7 +573,6 @@ export async function start(
       render.shadowMap.needsUpdate = true;
     }
     architecture.visible = municipalOn && r < 500;
-    trees.setRange(r);
     park?.setRange(r);
     showDrives.value = architecture.visible;
     if (trees.frontage)
@@ -586,6 +594,7 @@ export async function start(
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
+    if (trees.visible) trees.look(camera);
     if (dirty) lens.reset();
     if (lens.take(world, camera, light.frame)) proceed();
     canvas.dataset.frames = String(lens.taken);
@@ -1039,6 +1048,7 @@ export async function start(
     orbit.dispose();
     texture.dispose();
     paths.dispose();
+    trees.dispose();
     world.traverse((m) => {
       if (m instanceof T.Mesh) {
         m.geometry.dispose();
