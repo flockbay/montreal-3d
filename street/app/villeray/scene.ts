@@ -54,7 +54,7 @@ import {
 } from "./facades";
 import { complete, surroundings, type Details, type Outlines } from "./homes";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
-import { terrain, buildings, details } from "./model";
+import { terrain, buildings, details, frontsUpTo } from "./model";
 import { gardens, raise } from "./gardens";
 import { wallSurfaces } from "./surfaces";
 import { borrowed, typicals, type Typicals } from "./typical";
@@ -95,6 +95,7 @@ export async function start(
     facing,
     parkFile,
     yardTreeFile,
+    roofFile,
   ] = await Promise.all([
     fetch("/district/district.bin", { signal }),
     new T.TextureLoader().loadAsync(`/district/${aerial}.webp`),
@@ -108,6 +109,7 @@ export async function start(
     wallSurfaces().catch(() => undefined),
     fetch("/district/parks.bin", { signal }).catch(() => undefined),
     fetch("/greenery/yard-trees.bin", { signal }).catch(() => undefined),
+    fetch("/district/roofs.bin", { signal }).catch(() => undefined),
   ]);
   if (!file.ok) throw Error("Missing map");
   const data: District = await unpacked(file);
@@ -215,7 +217,7 @@ export async function start(
       : new Map(),
     blocks = buildings(
       data,
-      texture,
+      roofFile?.ok ? await unpacked(roofFile) : {},
       elevations,
       drawings,
       paths.snow,
@@ -278,6 +280,7 @@ export async function start(
   world.add(
     surface.group,
     blocks,
+    blocks.outfit,
     architecture,
     light.group,
   );
@@ -611,7 +614,11 @@ export async function start(
       paths.update(t.x, t.z, close.approaches);
       render.shadowMap.needsUpdate = true;
     }
-    architecture.visible = municipalOn && r < 500;
+    architecture.visible = municipalOn && r < frontsUpTo;
+    for (const m of blocks.children)
+      if (m.userData.far) m.visible = municipalOn && r >= frontsUpTo;
+    if (blocks.outfit.focus(t.x, t.z, walking ? 60 : r, r < 165 ? near : 0))
+      render.shadowMap.needsUpdate = true;
     park?.setRange(r);
     arena.follow(camera.position);
     water?.setRange(r);

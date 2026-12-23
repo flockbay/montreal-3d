@@ -17,7 +17,7 @@ export const surfaces = [
 ];
 // Glass comes after every tile. What hangs behind it is the rest of its number.
 export const glazed = 40;
-const metres = 2.44;
+export const metres = 2.44;
 
 export async function wallSurfaces(url = "/textures/walls.webp") {
   const image = await new T.ImageLoader().loadAsync(url);

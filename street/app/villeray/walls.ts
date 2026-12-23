@@ -1,0 +1,411 @@
+import * as T from "three";
+import type { Drawing } from "./facades";
+import type { Face, Point, Roof } from "./geo";
+import { frameOf, Panels, surfaceOf, type Opening } from "./panels.ts";
+import { numbers, type Thing } from "./roofs.ts";
+
+// What the clay bricks, stones and claddings of the district reflect.
+const bricks = [
+  "#7d5547", "#74493c", "#86604e", "#6b463b", "#8c6a55", "#7a5a4d", "#6f4a42", "#93735c", "#80675a", "#9a8670",
+];
+const rearBricks = ["#93705c", "#8a6857", "#9c7f69", "#7f6152", "#a08a76", "#86705f", "#8f7a6b"];
+const institutional = ["#8a6a58", "#9b8571", "#7c5548", "#a39682", "#8d7867"];
+const claddings = ["#b4b2ab", "#8e918f", "#a59c8b", "#c4c0b5", "#7a7d7c", "#9a8c79"];
+
+const pick = <V>(list: V[], random: () => number) => list[Math.floor(random() * list.length)];
+
+/** Weathered masonry is never vivid: keeps the hue of a colour and tames the rest. */
+export function weathered(color: T.Color | string, most = 0.36) {
+  const c = new T.Color(color);
+  const hsl = c.getHSL({ h: 0, s: 0, l: 0 });
+  return c.setHSL(hsl.h, Math.min(hsl.s, most), T.MathUtils.clamp(hsl.l, 0.02, 0.62));
+}
+
+export type Use = "home" | "shed" | "school" | "works" | "shop" | "tower";
+const size = (b: Roof) =>
+  Math.abs(b.rings[0].reduce((n, [x, z], i, r) => {
+    const [u, v] = r[(i + 1) % r.length];
+    return n + (x * v - u * z) / 2;
+  }, 0));
+/** What a building is for, as far as its windows are concerned. */
+export function useOf(b: Roof): Use {
+  const area = size(b);
+  if (b.h < 4.3 && area < 90 && b.use !== "public") return "shed";
+  if (b.use === "public") return "school";
+  if (b.use === "industrial") return "works";
+  if (b.h >= 14 && b.use !== "commercial") return "tower";
+  if (b.use === "commercial") return b.h < 7.8 && area > 1500 ? "works" : "shop";
+  if (b.use === "other" && area > 700) return b.h < 8 ? "works" : area > 2500 ? "school" : "tower";
+  return "home";
+}
+
+export function wallTone(b: Roof, index: number): { color: T.Color; surface: number } {
+  const random = numbers(b.id * 3 + index);
+  const use = useOf(b);
+  if (use === "shed") {
+    const roll = random();
+    if (roll < 0.3) return { color: weathered(pick(rearBricks, random)), surface: 1 };
+    if (roll < 0.72)
+      return { color: new T.Color(pick(claddings, random)), surface: surfaceOf("siding") };
+    return {
+      color: new T.Color(pick(["#8b7a66", "#6d6256", "#9a9385"], random)),
+      surface: surfaceOf(roll < 0.88 ? "boards" : "stucco"),
+    };
+  }
+  if (use === "works" && random() < 0.35)
+    return { color: new T.Color(pick(claddings, random)), surface: surfaceOf("panel") };
+  const list = use === "home" ? bricks : institutional;
+  return { color: weathered(pick(list, random)), surface: use === "home" ? 1 : 0 };
+}
+
+/** The back of a home was built of plainer, paler brick than its front. */
+export function rearTone(front: T.Color, seed: number): { color: T.Color; surface: number } {
+  const random = numbers(seed);
+  const roll = random();
+  if (roll < 0.1)
+    return { color: new T.Color(pick(claddings, random)), surface: surfaceOf("siding") };
+  if (roll < 0.16) return { color: new T.Color(pick(["#b5ac9b", "#a39a8c", "#c1bbae"], random)), surface: surfaceOf("stucco") };
+  const color = weathered(front, 0.3)
+    .lerp(weathered(pick(rearBricks, random), 0.3), 0.35 + random() * 0.4)
+    .multiplyScalar(0.92 + random() * 0.16);
+  return { color, surface: 1 };
+}
+
+export type Wall = {
+  a: Point;
+  b: Point;
+  // The way the wall faces.
+  out: Point;
+  // The ground at its foot and the underside of its coping.
+  foot: number;
+  top: number;
+  // Nothing opens below this level: a lower neighbour covers it.
+  clear: number;
+  color: T.Color;
+  surface: number;
+  owner: number;
+  seed: number;
+  // Metres of open ground before it.
+  room: number;
+};
+const white = ["#d6d5cf", "#cfc7b6"],
+  metalFrames = ["#8b8f90", "#33312f", "#a7a294", "#5a4a40"];
+
+export class Dresser {
+  panels: Panels;
+  things: Thing[];
+  // Whether what is added belongs to a front that is drawn in full close by.
+  borrowed = false;
+  constructor(panels: Panels, things: Thing[]) {
+    this.panels = panels;
+    this.things = things;
+  }
+  private open(w: Wall, u: number, y: number, wide: number, tall: number, kind: Opening, look: { frame?: string; style?: number; behind?: number; surface?: number; color?: T.Color; lift?: number } = {}) {
+    const run = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    if (kind !== "band" && (u - wide / 2 < 0.14 || u + wide / 2 > run - 0.14 || y < w.clear || y + tall > w.top - 0.22)) return false;
+    this.panels.add(
+      [w.a[0] + ((w.b[0] - w.a[0]) * u) / run, y, w.a[1] + ((w.b[1] - w.a[1]) * u) / run],
+      w.out, wide, tall, kind, look.color ?? w.color,
+      { surface: look.surface ?? w.surface, frame: frameOf(look.frame ?? white[0]), style: look.style ?? 0, behind: look.behind ?? 0, owner: w.owner, lift: look.lift },
+    );
+    return true;
+  }
+  /** Adds something before the wall: `u` along it, `v` away from it. */
+  private stand(w: Wall, kind: string, u: number, v: number, y: number, s: [number, number, number], color: string, turned = 0) {
+    const run = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    const dx = (w.b[0] - w.a[0]) / run,
+      dz = (w.b[1] - w.a[1]) / run;
+    this.things.push({
+      kind, x: w.a[0] + dx * u + w.out[0] * v, y, z: w.a[1] + dz * u + w.out[1] * v,
+      // The far side of every shape looks away from the wall.
+      turn: Math.atan2(w.out[0], w.out[1]) + turned, size: s, color,
+      ...(this.borrowed && { street: true }),
+    });
+  }
+  private band(w: Wall, y: number, tall: number, color: T.Color | string, surface: string, lift = 0.05) {
+    const run = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    if (y + tall > w.clear) this.open(w, run / 2, y, run, tall, "band", { color: new T.Color(color), surface: surfaceOf(surface), lift });
+  }
+  private balcony(w: Wall, u: number, y: number, wide: number, deep: number, look: { deck: string; rail: string; posts?: number }) {
+    this.stand(w, "deck", u, deep / 2, y - 0.16, [wide, 0.16, deep], look.deck);
+    this.stand(w, "rail", u, deep - 0.04, y, [wide, 1, 1], look.rail);
+    this.balusters(w, u, deep - 0.04, y, wide, 0, look.rail);
+    for (const s of [-1, 1]) {
+      this.stand(w, "rail", u + s * (wide / 2 - 0.03), deep / 2, y, [deep, 1, 1], look.rail, Math.PI / 2);
+      this.balusters(w, u + s * (wide / 2 - 0.03), deep / 2, y, deep, Math.PI / 2, look.rail);
+      if (look.posts) this.stand(w, "post", u + s * (wide / 2 - 0.05), deep - 0.06, y - look.posts, [1, look.posts, 1], look.rail);
+    }
+  }
+  private balusters(w: Wall, u: number, v: number, y: number, wide: number, turned: number, color: string) {
+    const n = Math.max(1, Math.round(wide));
+    for (let i = 0; i < n; i++) {
+      const s = ((i + 0.5) / n - 0.5) * wide;
+      this.stand(w, "balusters", turned ? u : u + s, turned ? v + s : v, y, [wide / n, 1, 1], color, turned);
+    }
+  }
+  /** The back of one home: a kitchen door and gallery on every floor, and windows of every size. */
+  rear(w: Wall, galleries: boolean) {
+    const run = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    const tall = w.top - w.foot;
+    if (run < 1.3 || tall < 2.6) return;
+    const random = numbers(w.seed);
+    const floors = Math.max(1, Math.round((tall - 0.9) / 3.05));
+    const raised = floors > 1 || tall > 4 ? 0.35 + random() * 0.6 : 0.15;
+    const floor = (tall - raised - 0.35) / floors;
+    const frame = random() < 0.72 ? pick(white, random) : pick(metalFrames, random);
+    const style = w.surface > 3 ? 3 : random() < 0.75 ? 0 : 1;
+    const slots = Math.max(1, Math.round(run / 2.15));
+    const step = run / slots;
+    const doorAt = run > 2.4 ? Math.floor(random() * slots) : slots === 1 && random() < 0.5 ? 0 : -1;
+    const bath = slots > 2 ? (doorAt + 1 + Math.floor(random() * (slots - 1))) % slots : -1;
+    const shift = Array.from({ length: slots }, () => (random() - 0.5) * Math.max(0, step - 1.4) * 0.8);
+    const wide = Array.from({ length: slots }, () => pick([0.8, 0.9, 1.05, 1.2, 1.5], random));
+    const kinds = Array.from({ length: slots }, () => pick<Opening>(["sash", "sash", "slider", "fixed"], random));
+    const modern = random() < 0.35;
+    this.band(w, w.foot - 0.5, raised + 0.25, "#8c877d", "concrete", 0.03);
+    const wood = random() < 0.6;
+    const look = {
+      deck: wood ? pick(["#8d7a63", "#75685a", "#9c8f7d", "#6b4f3d"], random) : "#8e908e",
+      rail: wood ? pick(["#8d7a63", "#d2d0c9", "#7a5c45", "#6b6259"], random) : pick(["#2c2e2f", "#c9c8c2", "#4a4d4d"], random),
+    };
+    const deep = Math.min(w.room - 0.4, 1.5 + random() * 0.9);
+    const gallery = galleries && doorAt >= 0 && deep > 1.1 && random() < 0.88;
+    const span = Math.min(run - 0.2, Math.max(2.4, run * (0.45 + random() * 0.5)));
+    for (let j = 0; j < floors; j++) {
+      const y = w.foot + raised + j * floor;
+      for (let i = 0; i < slots; i++) {
+        const u = (i + 0.5) * step + shift[i];
+        const behind = Math.floor(random() * 6);
+        if (i === doorAt) {
+          if (modern && step > 2.05) this.open(w, u, y, Math.min(1.8, step - 0.3), 2.08, "patio", { frame, behind: random() < 0.5 ? 0 : 3, style });
+          else this.open(w, u, y, 0.88, 2.06, "door", { frame: random() < 0.6 ? frame : "#6f7f79", behind: random() < 0.4 ? 1 : 0, style });
+        } else if (i === bath) {
+          if (random() < 0.92) this.open(w, u, y + 1.35, 0.6, random() < 0.5 ? 0.7 : 0.95, "fixed", { frame, behind: 4, style });
+        } else if (random() < 0.93) {
+          const h = wide[i] > 1.1 ? 1.15 : 1.45;
+          this.open(w, u, y + 2.12 - h, Math.min(wide[i], step - 0.3), h, wide[i] > 1.1 ? "slider" : kinds[i], { frame, behind, style });
+        }
+      }
+      if (gallery && (j > 0 || raised > 0.5)) {
+        const u = T.MathUtils.clamp((doorAt + 0.5) * step, span / 2 + 0.05, run - span / 2 - 0.05);
+        this.balcony(w, u, y - 0.02, span, deep, { ...look, posts: j ? floor : raised });
+        if (!j) this.stand(w, "flight", u + (span / 2 + 0.05) * (u > run / 2 ? -1 : 1), deep + raised * 0.7, w.foot, [0.9, raised, raised * 1.4], look.deck);
+      }
+      if (gallery && j && w.room > deep + 1.4) {
+        // One flight along the outer edge of the gallery leads down to the floor below.
+        const u = T.MathUtils.clamp((doorAt + 0.5) * step, span / 2 + 0.05, run - span / 2 - 0.05);
+        this.stand(w, "flight", u, deep + 0.45, y - floor, [0.8, floor, Math.min(span * 1.1, floor * 1.05)], look.rail, (random() < 0.5 ? 1 : -1) * Math.PI / 2);
+      }
+    }
+    if (raised > 0.55)
+      for (let i = 0; i < slots; i++)
+        if (i !== doorAt && random() < 0.5) this.open(w, (i + 0.5) * step, w.foot + 0.12, 0.75, 0.42, "slider", { frame, style: 3 });
+    if (galleries && run > 2) this.stand(w, "pipe", random() < 0.5 ? 0.16 : run - 0.16, 0.07, w.foot, [1, tall - 0.1, 1], pick(["#c9c8c1", "#8d8f8d", "#5a4a40"], random));
+  }
+  /** A side wall: often blind, otherwise a few windows above each other. */
+  side(w: Wall) {
+    const run = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    const tall = w.top - w.foot;
+    if (run < 2.6 || tall < 2.8) return;
+    const random = numbers(w.seed);
+    const floors = Math.max(1, Math.round((tall - 0.9) / 3.05)),
+      floor = (tall - 0.8) / floors;
+    if (w.room < 1.3 && random() < 0.6) return;
+    const slots = Math.max(1, Math.round(run / 3.6));
+    const frame = pick(white, random);
+    for (let i = 0; i < slots; i++) {
+      if (random() < 0.42) continue;
+      const wide = pick([0.6, 0.8, 0.95, 1.1], random),
+        h = wide < 0.7 ? 0.8 : 1.4,
+        u = ((i + 0.3 + random() * 0.4) * run) / slots;
+      for (let j = 0; j < floors; j++)
+        if (random() < 0.9) this.open(w, u, w.foot + 0.6 + j * floor + 2.1 - h, wide, h, wide < 0.7 ? "fixed" : "sash", { frame, behind: Math.floor(random() * 6), style: w.surface > 3 ? 3 : 0 });
+    }
+  }
+  /** One long side of a garage or shed. */
+  shed(w: Wall, gate: boolean) {
+    const run = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    const random = numbers(w.seed);
+    const tall = w.top - w.foot;
+    if (tall < 2.2) return;
+    if (gate && run > 2.9) {
+      const n = run > 6.2 ? 2 : 1;
+      for (let i = 0; i < n; i++)
+        this.open(w, ((i + 0.5) * run) / n, w.foot + 0.03, Math.min(2.6, run / n - 0.5), Math.min(2.15, tall - 0.35), "garage", { frame: pick(["#d6d5cf", "#cfc7b6", "#8b8f90", "#5a4a40", "#7c5742"], random), style: 3 });
+    } else if (run > 2 && random() < 0.4)
+      this.open(w, run * (0.3 + random() * 0.4), w.foot + 0.05, 0.85, Math.min(2.02, tall - 0.3), "steel", { frame: pick(["#8b8f90", "#d6d5cf", "#5b2a25", "#2f4a45"], random), style: 3 });
+    else if (run > 2.4 && random() < 0.3) this.open(w, run / 2, w.foot + 1.2, 0.8, 0.6, "slider", { style: 3 });
+  }
+  /** Classrooms: wide windows in regular bays between strong floor lines. */
+  school(w: Wall, front: boolean) {
+    const run = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    const tall = w.top - w.foot;
+    const random = numbers(w.seed - (w.seed % 97));
+    if (tall < 2.8) return;
+    this.band(w, w.foot - 0.6, 1.25, "#9a958a", "concrete");
+    this.band(w, w.top - 0.42, 0.4, "#aaa598", "concrete", 0.06);
+    const floors = Math.max(1, Math.round((tall - 1) / 3.6)),
+      floor = (tall - 1) / floors;
+    const bay = 2.9 + random() * 1.3,
+      wide = bay * (0.6 + random() * 0.24),
+      h = Math.min(floor * 0.62, 2.1);
+    const frame = pick(metalFrames, random),
+      kind = pick<Opening>(["grid", "pair", "grid", "slider"], random);
+    const lines = random() < 0.7;
+    const bays = Math.floor((run - 0.5) / bay);
+    const entry = front && bays > 2 ? Math.floor(bays / 2) : -1;
+    for (let j = 0; j < floors; j++) {
+      const y = w.foot + 0.75 + j * floor;
+      if (lines && j) this.band(w, y - 0.12, 0.24, "#a19b8e", "concrete", 0.035);
+      for (let i = 0; i < bays; i++) {
+        const u = run / 2 + (i - (bays - 1) / 2) * bay;
+        if (i === entry && !j) {
+          this.open(w, u, w.foot + 0.12, Math.min(2.6, bay * 0.8), 2.6, "shop", { frame: "#33312f", style: 1 });
+          this.stand(w, "deck", u, 1, w.foot + 2.95, [bay * 1.15, 0.22, 2], "#8f8f8b");
+          this.stand(w, "deck", u, 0.9, w.foot - 0.2, [bay, 0.32, 1.8], "#a19c92");
+        } else this.open(w, u, y + 0.75, wide, h, kind, { frame, behind: Math.floor(numbers(w.seed + i * 7 + j)() * 3), style: 1 });
+      }
+    }
+  }
+  /** Workshops and warehouses: high windows, loading doors and long blank stretches. */
+  works(w: Wall, front: boolean) {
+    const run = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    const tall = w.top - w.foot;
+    const random = numbers(w.seed);
+    if (tall < 2.8) return;
+    this.band(w, w.foot - 0.6, 1.1, "#8f8b82", "concrete");
+    this.band(w, w.top - 0.32, 0.3, pick(["#6f7271", "#8f9290", "#55585a"], random), "panel", 0.06);
+    const bay = 5.2 + random() * 1.6,
+      bays = Math.floor((run - 0.6) / bay);
+    const frame = pick(metalFrames, random);
+    const floors = Math.max(1, Math.round((tall - 0.8) / 4)),
+      floor = (tall - 0.6) / floors;
+    const docks = !front && random() < 0.5 && w.room > 6;
+    for (let j = 0; j < floors; j++)
+      for (let i = 0; i < bays; i++) {
+        const u = run / 2 + (i - (bays - 1) / 2) * bay,
+          y = w.foot + j * floor,
+          roll = random();
+        if (!j && docks && roll < 0.42) {
+          this.open(w, u, w.foot + 0.05, 3.1, Math.min(3.4, floor - 0.6), "garage", { frame: pick(["#8b8f90", "#d6d5cf", "#a7a294"], random), style: 3 });
+          this.stand(w, "deck", u, 0.6, w.foot + Math.min(3.7, floor - 0.2), [3.8, 0.12, 1.2], "#6d7071");
+        } else if (!j && front && i === Math.floor(bays / 2)) {
+          this.open(w, u, w.foot + 0.1, 3, Math.min(2.7, floor - 0.6), "shop", { frame: "#33312f", style: 1 });
+          this.stand(w, "deck", u, 0.8, w.foot + 3, [3.9, 0.25, 1.6], "#7b7e7e");
+        } else if (!j && roll > 0.93) this.open(w, u, w.foot + 0.08, 0.95, 2.1, "steel", { frame: "#8b8f90", style: 3 });
+        else if (roll < (front ? 0.95 : 0.6)) this.open(w, u, y + Math.max(1, floor * 0.36), bay * 0.68, Math.min(1.7, floor * 0.42), "grid", { frame, style: 1 });
+      }
+  }
+  /** Shops below, offices or homes above. */
+  shop(w: Wall, front: boolean) {
+    const run = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    const tall = w.top - w.foot;
+    const random = numbers(w.seed);
+    if (tall < 2.8) return;
+    const ground = Math.min(4, tall - 0.3);
+    const floors = Math.max(0, Math.round((tall - ground - 0.3) / 3.3)),
+      floor = floors ? (tall - ground - 0.3) / floors : 0;
+    this.band(w, w.foot - 0.6, 0.95, "#8f8b82", "concrete", 0.03);
+    this.band(w, w.top - 0.34, 0.32, "#8d8b84", "concrete", 0.06);
+    const bay = 3.2 + random() * 0.9,
+      bays = Math.max(1, Math.floor((run - 0.4) / bay));
+    const frame = pick(metalFrames, random);
+    if (front) this.band(w, w.foot + ground - 0.75, 0.6, pick(["#3f4c4a", "#6a3a32", "#50545a", "#8d8b84", "#2e3336"], random), "panel", 0.08);
+    for (let i = 0; i < bays; i++) {
+      const u = run / 2 + (i - (bays - 1) / 2) * bay;
+      if (front) this.open(w, u, w.foot + 0.08, Math.min(bay - 0.4, run - 0.4), ground - 1, "shop", { frame, style: 1 });
+      else if (random() < 0.3) this.open(w, u, w.foot + 0.1, 0.95, 2.1, "steel", { frame: "#8b8f90", style: 3 });
+      if (!front && random() < 0.35) continue;
+      for (let j = 0; j < floors; j++)
+        this.open(w, u, w.foot + ground + j * floor + 0.85, Math.min(bay * 0.62, run - 0.5), Math.min(1.6, floor - 1.2), "slider", { frame, behind: Math.floor(random() * 6), style: 1 });
+    }
+  }
+  /** Apartment blocks: the same floor many times, with stacks of balconies. */
+  tower(w: Wall) {
+    const run = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    const tall = w.top - w.foot;
+    const random = numbers(w.seed - (w.seed % 97));
+    if (run < 2 || tall < 3) return;
+    const floors = Math.max(1, Math.round((tall - 0.6) / 2.85)),
+      floor = (tall - 0.6) / floors;
+    const bay = 3 + random() * 0.7,
+      bays = Math.max(1, Math.floor((run - 0.5) / bay));
+    const every = 3 + Math.floor(random() * 2),
+      first = Math.floor(random() * every);
+    const frame = pick([...metalFrames, white[0]], random),
+      rail = pick(["#c9c8c2", "#3a3d3e", "#8b8f90"], random);
+    const slabs = random() < 0.6;
+    this.band(w, w.foot - 0.6, 1, "#8f8b82", "concrete");
+    this.band(w, w.top - 0.35, 0.33, "#a19c90", "concrete", 0.06);
+    for (let j = 0; j < floors; j++) {
+      const y = w.foot + 0.45 + j * floor;
+      if (slabs && j) this.band(w, y - 0.2, 0.2, "#aaa598", "concrete", 0.035);
+      for (let i = 0; i < bays; i++) {
+        const u = run / 2 + (i - (bays - 1) / 2) * bay,
+          behind = Math.floor(numbers(w.seed + i * 11 + j * 3)() * 6);
+        if (run > 7 && i % every === first && w.room > 2.4) {
+          this.open(w, u, y, Math.min(2.2, bay - 0.4), 2.1, "patio", { frame, behind, style: 3 });
+          if (j) this.balcony(w, u, y - 0.02, bay - 0.25, 1.45, { deck: "#a19c92", rail });
+        } else this.open(w, u, y + 0.8, Math.min(1.7, run - 0.5), 1.3, "slider", { frame, behind, style: 1 });
+      }
+    }
+  }
+  /** The street side of a home that no photograph shows. */
+  street(w: Wall) {
+    const run = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    const tall = w.top - w.foot;
+    const random = numbers(w.seed);
+    if (run < 1.2 || tall < 2.6) return;
+    const floors = Math.max(1, Math.round((tall - 0.9) / 3.1)),
+      floor = (tall - 1.1) / floors;
+    const slots = Math.max(1, Math.round(run / 2.3)),
+      step = run / slots,
+      door = run > 2 ? (random() < 0.5 ? 0 : slots - 1) : -1;
+    const frame = pick(white, random);
+    this.band(w, w.foot - 0.5, 0.95, "#97928a", "concrete", 0.04);
+    this.band(w, w.top - 0.4, 0.3, pick(["#8d8574", "#5b4c40", "#a39d90", "#4e5a55"], random), "concrete", 0.12);
+    for (let j = 0; j < floors; j++) {
+      const y = w.foot + 0.5 + j * floor;
+      for (let i = 0; i < slots; i++) {
+        const u = (i + 0.5) * step;
+        if (i === door) {
+          this.open(w, u, y, 0.95, 2.15, "door", { frame: pick(["#5b2a25", "#2f4a45", "#d6d5cf", "#5a4a40"], random), behind: j ? 1 : 0, style: 1 });
+          if (j && w.room > 2.2) this.balcony(w, T.MathUtils.clamp(u, 1.4, Math.max(1.4, run - 1.4)), y - 0.02, Math.min(run - 0.2, 2.7), 1.35, { deck: "#928c80", rail: frame });
+          else if (!j && w.room > 1.6) this.stand(w, "flight", u, 0.5, w.foot, [1.4, 0.5, 0.9], "#a19c92");
+        } else this.open(w, u, y + 0.75, Math.min(1.15, step - 0.35), 1.6, "sash", { frame, behind: Math.floor(random() * 6), style: 1 });
+      }
+    }
+  }
+  /** What a drawn front shows from far away: its openings and balconies as they were read. */
+  drawn(d: Drawing, w: Wall, balconies: boolean) {
+    const run = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]);
+    const wall = { ...w, a: d.a, b: d.b };
+    const base = w.foot;
+    this.borrowed = balconies;
+    const windows = (d.parts ?? []).filter((p) => p[0] === "window" || p[0] === "door");
+    const decks = (d.parts ?? []).filter((p) => p[0] === "deck");
+    const show = (x: number, y: number, wide: number, tall: number, door: boolean, frame: string, n: number) => {
+      // Drawings count from the middle of the front towards its first corner.
+      const u = run / 2 - x;
+      const kind: Opening = door ? (wide > 1.5 ? "patio" : "door") : wide > 1.25 ? (tall > wide ? "pair" : "slider") : "sash";
+      this.open({ ...wall, clear: -Infinity, top: Infinity }, u, base + y - tall / 2, wide, tall, kind, { frame, behind: (n * 7 + Math.abs(w.seed)) % 6, style: 1, lift: 0.045 });
+    };
+    if (windows.length)
+      windows.forEach((p, n) => show(Number(p[5]), Number(p[6]), Number(p[8]), Number(p[9]), p[0] === "door", String(p[12] ?? white[0]), n));
+    else
+      d.boxes.forEach(([x, y, z, wide, tall, deep], n) => {
+        if (deep < 0.15 && z < 0.2 && wide > 0.4 && tall > 0.5 && wide * tall < 14) show(x, y, wide, tall, tall > 1.9 && wide < 1.3, white[0], n);
+      });
+    for (const [l, r, bottom, top, tint] of d.wall)
+      if (tint && tint !== d.brick && (r - l) * (top - bottom) > 1.2)
+        this.open({ ...wall, clear: -Infinity }, run / 2 - (l + r) / 2, base + bottom, r - l, top - bottom, "band", { color: weathered(tint, 0.42), lift: 0.03 });
+    if (balconies)
+      for (const p of decks) {
+        const [x, y, , wide] = p.slice(5) as number[];
+        const deep = Number(p[11]);
+        if (y < 1.6 || !(wide > 0.8) || !(deep > 0.5)) continue;
+        this.balcony(wall, run / 2 - x, base + y, wide, Math.min(2, deep), { deck: "#8f897e", rail: d.iron });
+      }
+  }
+}
+export type { Face };
