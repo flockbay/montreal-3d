@@ -756,7 +756,7 @@ function sacristy(kit: Kit) {
 
 /** The presbytery beside the church. */
 function presbytery(kit: Kit) {
-  const red: Finish = ["brick", "#7a4536"];
+  const red: Finish = ["brick", "#665048"];
   const u0 = 8.4,
     u1 = 22.5,
     top = 13.9;
