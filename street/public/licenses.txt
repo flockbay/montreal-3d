@@ -82,4 +82,5 @@ https://polyhaven.com/a/syferfontein_18d_clear_puresky
 
 Trees of private yards
 Found in the 2015 aerial laser survey and the 2018 provincial orthophoto. Neither is included; only place, height, width and brightness of each crown are.
+The crown widths of public trees come from the same two surveys and the trunk widths of the city's inventory.
 Leaves, bark colours and boughs of all trees are drawn by this project.

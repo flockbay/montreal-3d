@@ -416,7 +416,7 @@ export async function start(
     life.setSeason(season, sky);
     water?.setWinter(season === "winter");
     const turf = paths.grassTint.value;
-    if (season === "autumn") turf.setRGB(1.55, 0.91, 0.72);
+    if (season === "autumn") turf.setRGB(1.16, 0.96, 0.82);
     else if (season === "spring") turf.setRGB(0.96, 1.25, 1.01);
     else turf.setRGB(1, 1, 1);
     render.shadowMap.needsUpdate = true;

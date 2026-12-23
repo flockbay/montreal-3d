@@ -4,6 +4,7 @@ import { ageOf, leafColors, profile, trunkRadius, type Forest } from "./forest";
 import {
   growPlant,
   needled,
+  onWood,
   stature,
   type Age,
   type Form,
@@ -11,12 +12,14 @@ import {
   type Plant,
 } from "./growth";
 import {
+  boughSheet,
   leafMaterial,
   leafSheet,
   shared,
   sprigMaterial,
   woodMaterial,
 } from "./leafage";
+import { fallen } from "./litter";
 import { capacity, pageOf, portraits, type Portraits } from "./portraits";
 import type { Season } from "./seasons";
 import { pavementHeight, sidewalkRise } from "./slabs";
@@ -82,14 +85,14 @@ export function modelOf(form: Form, age: Age, index: number) {
 export const modelCount = nursery.reduce((n, [, , count]) => n + count, 0);
 if (modelCount > capacity) throw Error("Too many plants for the album");
 
-const stride = 17;
+const stride = 18;
 // Where each part of an instance starts in its numbers.
 const fields: [string, number, number][] = [
   ["place", 4, 0],
   ["build", 4, 4],
   ["tintA", 3, 8],
   ["tintB", 3, 11],
-  ["bark", 3, 14],
+  ["bark", 4, 14],
 ];
 function instances(
   shape: T.BufferGeometry,
@@ -117,7 +120,8 @@ type Planting = {
   height: number;
   trunk: number;
   model: number;
-  tints: (season: Season) => [T.Color, T.Color];
+  /** Two leaf colours, and the share of its leaves that the plant has when not 1. */
+  tints: (season: Season) => [T.Color, T.Color, number?];
   bark: T.Color;
 };
 let raised: Promise<Plant[]> | undefined;
@@ -185,7 +189,8 @@ function unnamed(
     model: modelOf(kind.form, ageOf(radius, tall), dice),
     tints: (season) => {
       const both = leafColors(kind, n, season);
-      for (const c of both) c.offsetHSL(0, 0, lift);
+      both[0].offsetHSL(0, 0, lift);
+      both[1].offsetHSL(0, 0, lift);
       return both;
     },
     bark: new T.Color(kind.bark).offsetHSL(0, 0.02, -0.07),
@@ -199,11 +204,11 @@ function register(plants: Planting[], lonely = false) {
   plants.forEach((p, i) => {
     const [form, age] = specimens[p.model];
     const [R, H] = stature(form, age);
-    // Sprays grow with the tree, but never by half.
+    // Sprays grow with the tree, but never by more than a quarter.
     const leaf = T.MathUtils.clamp(
       Math.cbrt((p.radius / R) ** 2 * (p.height / H)),
       0.6,
-      1.45,
+      1.25,
     );
     table.set([p.x, p.y, p.z, (i * 2.39996) % 6.2831853], i * stride);
     table.set([p.radius, p.height, leaf, p.trunk], i * stride + 4);
@@ -218,9 +223,10 @@ function register(plants: Planting[], lonely = false) {
     pages: new T.InstancedBufferAttribute(pages, 3),
     dye(season: Season) {
       plants.forEach((p, i) => {
-        const [a, b] = p.tints(season);
+        const [a, b, full = 1] = p.tints(season);
         a.toArray(table, i * stride + 8);
         b.toArray(table, i * stride + 11);
+        table[i * stride + 17] = full;
       });
       rows.needsUpdate = true;
     },
@@ -248,9 +254,9 @@ export function gardens(
 ) {
   const result = new T.Group();
   const phone = Boolean(stage?.phone);
-  shared.near.value.set(...((phone ? [2.6, 3] : [6, 6.6]) as [number, number]));
+  shared.near.value.set(...((phone ? [3.4, 4] : [6, 6.6]) as [number, number]));
   shared.middle.value.set(
-    ...((phone ? [12, 13.5] : [25, 28]) as [number, number]),
+    ...((phone ? [17, 19.5] : [25, 28]) as [number, number]),
   );
   const kinds = forest.species.map(([latin]) => profile(latin));
   const plants: Planting[] = data.trees.map(([x, z], i) => {
@@ -260,7 +266,7 @@ export function gardens(
       x,
       y: height(data.heights, x, z),
       z,
-      radius: wide * 1.1,
+      radius: wide,
       height: tall,
       trunk: trunkRadius(diameter),
       model: modelOf(kind.form, ageOf(wide, tall), i),
@@ -396,13 +402,23 @@ export function gardens(
   const materials: T.Material[] = [];
   const keep = <M extends T.Material>(m: M) => (materials.push(m), m);
   const painted = typeof document !== "undefined" && Boolean(bark);
-  const sheets = new Map<Leaf | "twigs", T.Texture>();
+  const sheets = new Map<Leaf | "twigs", T.CanvasTexture>();
   const sheet = (leaf: Leaf | "twigs") => {
     if (!painted) return null;
     if (!sheets.has(leaf))
-      sheets.set(leaf, leafSheet(leaf, phone ? 512 : 1024));
+      sheets.set(leaf, leafSheet(leaf, phone ? 768 : 1024));
     return sheets.get(leaf)!;
   };
+  // Trees further off wear whole boughs on each card, where needles keep their sprays.
+  const boughs = new Map<Leaf | "twigs", T.CanvasTexture>();
+  const bough = (leaf: Leaf | "twigs") => {
+    const sprays = sheet(leaf);
+    if (!sprays || leaf === "twigs" || needled(leaf)) return sprays;
+    if (!boughs.has(leaf)) boughs.set(leaf, boughSheet(sprays, 512));
+    return boughs.get(leaf)!;
+  };
+  const cards = (leaf: Leaf | "twigs", level: "near" | "middle") =>
+    level === "near" ? sheet(leaf) : bough(leaf);
   type Version = {
     mesh: T.Mesh<T.InstancedBufferGeometry, T.MeshLambertMaterial>;
     leaf?: Leaf;
@@ -425,13 +441,13 @@ export function gardens(
   function leaves(leaf: Leaf, level: "near" | "middle") {
     const key = leaf + level;
     if (!foliage.has(key))
-      foliage.set(key, keep(leafMaterial(sheet(leaf), level, needled(leaf) ? "needles" : undefined)));
+      foliage.set(key, keep(leafMaterial(cards(leaf, level), level, needled(leaf) ? "needles" : "leaves")));
     return foliage.get(key)!;
   }
   const wintry = new Map<string, T.MeshLambertMaterial>();
   function bare(level: "near" | "middle") {
     if (!wintry.has(level))
-      wintry.set(level, keep(leafMaterial(sheet("twigs"), level, "twigs")));
+      wintry.set(level, keep(leafMaterial(cards("twigs", level), level, "twigs")));
     return wintry.get(level)!;
   }
   function plant(model: Plant, n: number) {
@@ -463,7 +479,6 @@ export function gardens(
     pictured: boolean | undefined,
     ready = false;
   const evergreen = (n: number) => ["spruce", "pine"].includes(specimens[n][0]);
-  const twigShare = 0.6;
   function dress() {
     const winter = season === "winter";
     batches.forEach(({ near, middle }, n) => {
@@ -483,7 +498,7 @@ export function gardens(
           mesh.geometry.setDrawRange(
             0,
             naked
-              ? Math.floor((mesh.geometry.index!.count * twigShare) / 6) * 6
+              ? Math.floor((mesh.geometry.index!.count * onWood) / 6) * 6
               : Infinity,
           );
         }
@@ -495,18 +510,30 @@ export function gardens(
         const naked = winter && !["spruce", "pine"].includes(p.form);
         return {
           map: sheet(naked ? "twigs" : p.leaf)!,
-          share: naked ? twigShare : 1,
+          share: naked ? onWood : 1,
           naked,
         };
       });
     }
   }
+  const ground = fallen(data, phone);
+  result.add(ground);
+  const sheds = plants.map((p) => p.height > 2.5 && !["spruce", "pine"].includes(specimens[p.model][0]));
   let seen = "";
   function setSeason(next: Season) {
     season = next;
     shared.snow.value = season === "winter" ? 1 : 0;
     for (const list of registers) list.dye(season);
     dress();
+    ground.shed(
+      season === "autumn"
+        ? plants.map((p, i) => {
+            if (!sheds[i]) return;
+            const [a, b, full = 1] = p.tints(season);
+            return { x: p.x, z: p.z, radius: p.radius, lost: 1.7 - full, colors: [a, b] };
+          })
+        : [],
+    );
     seen = "";
   }
 
@@ -523,6 +550,7 @@ export function gardens(
     seen = key;
     frustum.setFromProjectionMatrix(matrix);
     const eye = camera.position;
+    ground.follow(eye);
     for (const { near, middle } of batches) near.count = middle.count = 0;
     const furthest = shared.middle.value.y,
       nearest = shared.near.value;
@@ -646,7 +674,8 @@ export function gardens(
     shrub: { shape: sprigs, leaves: sprigLeaves },
     dispose() {
       album?.dispose();
-      for (const map of sheets.values()) map.dispose();
+      ground.drain();
+      for (const map of [...sheets.values(), ...boughs.values()]) map.dispose();
       for (const m of materials) m.dispose();
       for (const { near, middle } of models)
         for (const g of [near.leaves, near.wood, middle.leaves, middle.wood])
