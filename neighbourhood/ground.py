@@ -330,7 +330,7 @@ def bake(work, destination=OUT):
     typical = np.median(linear(lawn[::7, ::7][green[::7, ::7] > 200]), 0)
     drives, walks, lanes = drawn_mask(drives), drawn_mask(walks), drawn_mask(lanes)
     # Roofs stay clear of the ground beside their walls.
-    covered = cv.erode(roofs, np.ones((3, 3), np.uint8))
+    covered = cv.erode(roofs, np.ones((7, 7), np.uint8))
     # The parks' own paving, so that nothing else shows along its edge.
     laid = [
         (drawn_mask(surfaces(*kinds)), colour)

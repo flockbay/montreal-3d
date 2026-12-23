@@ -616,6 +616,14 @@ export function facadeMeshes(
     snow,
   );
   type Fit = ReturnType<typeof approach>;
+  // The lowest ground under a piece `w` wide, measured from the foot of its house.
+  function lowest(frame: T.Matrix4, x: number, w: number, z: number) {
+    const ends = [-0.5, 0, 0.5].map((t) => {
+      const p = new T.Vector3(x + w * t, 0, z).applyMatrix4(frame);
+      return height(p.x, p.z) - frame.elements[13];
+    });
+    return Math.max(-1.2, Math.min(...ends));
+  }
   // Everything that repeats a unit box: walls name a surface, the rest only a colour.
   function instances(rows: [Drawing, T.Matrix4, Fit][], planted: XYZ[]) {
     const objects: [T.Matrix4, string][] = [];
@@ -634,6 +642,15 @@ export function facadeMeshes(
         surface?: number,
         roll = 0,
       ) {
+        // What stands on the ground reaches down to it where the street slopes.
+        const foot = y - h / 2;
+        if (!tilt && !roll && Math.abs(foot) < 0.09) {
+          const drop = foot - lowest(frame, x, w, z) + 0.06;
+          if (drop > 0) {
+            h += drop;
+            y -= drop / 2;
+          }
+        }
         const local = new T.Matrix4().makeScale(w, h, depth);
         if (roll) local.premultiply(new T.Matrix4().makeRotationZ(roll));
         if (tilt) local.premultiply(new T.Matrix4().makeRotationX(-tilt));

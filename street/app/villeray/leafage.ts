@@ -339,17 +339,17 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
   float facing = dot( geometryViewDir, directLight.direction );
   float behind = max( 0., - facing );
   // Light that comes through a leaf is yellower than light that it throws back.
-  vec3 through = material.diffuseColor * vec3( 1.5, 1.4, .5 ) * ( 1. - leafWood );
+  vec3 through = material.diffuseColor * vec3( 1.12, 1.2, .5 ) * ( 1. - leafWood );
   #ifdef NEEDLES
   through *= .3;
   #endif
   vec3 seen = material.diffuseColor * ( .46 + .2 * facing ) + through * ( .16 + 1.15 * pow( behind, 1.5 ) );
-  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( open * seen + .12 * mix( material.diffuseColor * vec3( 1.1, 1.2, .6 ), material.diffuseColor, leafWood ) );
+  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( open * seen + .1 * mix( material.diffuseColor * vec3( .95, 1.1, .7 ), material.diffuseColor, leafWood ) );
 }
 void RE_IndirectDiffuse_Leaf( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
   vec3 up = normalize( viewMatrix[ 1 ].xyz );
   float open = clamp( leafLight.w * .8 + .5 * dot( leafLight.xyz, up ), .38, 1. );
-  reflectedLight.indirectDiffuse += irradiance * RECIPROCAL_PI * material.diffuseColor * mix( vec3( 1.2, 1.15, .7 ), vec3( 1. ), leafWood ) * open;
+  reflectedLight.indirectDiffuse += irradiance * RECIPROCAL_PI * material.diffuseColor * mix( vec3( 1., 1.06, .85 ), vec3( 1. ), leafWood ) * open;
 }
 #undef RE_Direct
 #undef RE_IndirectDiffuse
@@ -359,6 +359,8 @@ void RE_IndirectDiffuse_Leaf( const in vec3 irradiance, const in vec3 geometryPo
 const leafColour = /* glsl */ `
   vec3 leafPaint = mix( vTintA, vTintB, smoothstep( .2, .8, leafOwn * .65 + vOwn * .35 ) );
   leafPaint *= .44 + .54 * sprayTone.r;
+  // City foliage is olive under its dust. Autumn colours keep their strength.
+  leafPaint = mix( leafPaint, mix( vec3( dot( leafPaint, vec3( .3, .6, .1 ) ) ), leafPaint, .74 ) * vec3( 1.1, .97, 1. ), smoothstep( 1., 1.25, leafPaint.g / max( leafPaint.r, .001 ) ) );
   diffuseColor.rgb *= mix( leafPaint, vec3( .075, .07, .066 ) * ( .6 + sprayTone.r ), leafWood );
   float caught = smoothstep( .1, .5, leafLight.w + dot( leafLight.xyz, normalize( viewMatrix[ 1 ].xyz ) ) - .35 * leafOwn );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .8, .84, .9 ), snow * caught * .85 * ( 1. - leafWood ) );
