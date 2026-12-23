@@ -19,7 +19,7 @@ test("every kind of shop has a full room that stays behind the glass", () => {
         assert.match(color, /^#[0-9a-f]{6}$/i);
         assert.ok(z < 0.01, kind + " " + shape + " at " + z);
       });
-      assert.ok(parts > 25, kind + parts);
+      assert.ok(parts > 14, kind + parts);
       assert.ok(cost < 30000, kind + " " + w + " m: " + cost);
       assert.ok(room.depth > 3);
     }

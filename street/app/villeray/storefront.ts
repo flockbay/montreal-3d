@@ -1,415 +1,456 @@
 import * as T from "three";
-import { frontHeight, height, type District } from "./geo";
-import { display, frontKey, type ShopPlace, type Shop } from "./shops";
+import { frontHeight, height, inside, type District, type Place } from "./geo";
+import { frontageFrame, type Drawing, type Drawings, type Sign } from "./facades";
+import { tone } from "./craft";
+import { evenLight } from "./surfaces";
+import { frontKey, type ShopPlace } from "./shops";
+import { glassDepth, plainFront, type ShopFront } from "./shopFronts";
+import { dice, finishes, furnish, shapes, type Put, type Shape } from "./shopRooms";
+import { nounOf } from "./shopKinds";
+import { shapeOf } from "./shopShapes";
+import { glassMaterial, mostRooms, roomMaterial, roomTable } from "./shopWindows";
+import {
+  chalkPrint, glassPrint, hoursPrint, loadLetters, neonPrint, numberPrint, posterPrint,
+  printMaterial, printMesh, signPrint, stickersPrint, type Print,
+} from "./shopPrint";
+import { setOut } from "./terraces";
 
-const colors = [
-  ["#24463e", "#f6e6b0"],
-  ["#312e2c", "#ffedd7"],
-  ["#843626", "#fff9da"],
-  ["#eee4cb", "#153c37"],
-  ["#152f48", "#fff9e6"],
-  ["#632538", "#fff1d8"],
-  ["#dbc298", "#422e29"],
-  ["#3f535b", "#f7f3e9"],
-  ["#a4482c", "#fff4dd"],
-  ["#2a302c", "#f4da90"],
-  ["#f6f2e9", "#132f47"],
-  ["#323438", "#efefde"],
-];
-function seed(text: string) {
-  let n = 7;
-  for (const c of text) n = (n * 37 + c.charCodeAt(0)) % 100003;
-  return n;
-}
-function panel(s: Shop, width: number, h: number) {
-  const c = document.createElement("canvas");
-  c.width = 1024;
-  c.height = Math.max(72, Math.min(768, Math.round((c.width * h) / width)));
-  const ctx = c.getContext("2d")!;
-  const k = seed(s.name);
-  const [base, ink] = colors[k % colors.length];
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const H = c.height;
-  const text = (
-    line: string,
-    mid: number,
-    size: number,
-    font: string,
-    color: string,
-  ) => {
-    ctx.font = font.replace("SIZE", Math.round(size) + "px");
-    ctx.fillStyle = color;
-    ctx.fillText(line, 512, mid, 939);
+type Shopfront = {
+  front: ShopFront;
+  frame: T.Matrix4;
+  signs: Sign[];
+  at: T.Vector3;
+  // A front that only the survey knows, with the parts that draw it.
+  boxes?: Drawing["boxes"];
+  awning?: { color: string; y: number };
+  place?: Place;
+};
+
+const settings = (phone: boolean) =>
+  phone
+    ? { inside: 38, signs: 70, rooms: 12, triangles: 110_000, sheet: [1024, 2048] }
+    : { inside: 62, signs: 98, rooms: 30, triangles: 300_000, sheet: [2048, 3072] };
+
+/** Lit like the walls, so a board matches the drawing it hangs on. */
+function evenly(material: T.MeshLambertMaterial) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <aomap_fragment>", evenLight);
   };
-  if (s.plaque) {
-    ctx.fillStyle = "#ece9da";
-    ctx.fillRect(0, 0, 1024, H);
-    const [kind, ...title] = s.name.toLocaleUpperCase("fr-CA").split(" ");
-    text(kind, H * 0.24, H * 0.32, "bold SIZE Arial", "#31595d");
-    text(
-      title.join(" ").split("").join(" "),
-      H * 0.55,
-      H * 0.27,
-      "bold SIZE Arial",
-      "#31595d",
-    );
-    ctx.fillStyle = "#974137";
-    ctx.fillRect(80, H * 0.75, 864, H * 0.1);
-  } else if (s.style === "plaque") {
-    ctx.fillStyle = "#b92432";
-    ctx.fillRect(0, 0, 1024, H);
-    ctx.fillStyle = "#213765";
-    ctx.fillRect(0, 0, 1024, H * 0.49);
-    text("POSTES CANADA", H * 0.26, H * 0.16, "bold SIZE Arial", "#fff");
-    text("CANADA POST", H * 0.73, H * 0.16, "bold SIZE Arial", "#fff");
-  } else if (s.style === "projecting") {
-    ctx.fillStyle = "#fff5df";
-    ctx.beginPath();
-    ctx.roundRect(0, 0, 1024, H, 88);
-    ctx.fill();
-    text("Berto", H * 0.55, H * 0.75, "italic SIZE Georgia", "#852c22");
-  } else if (s.style === "vertical") {
-    ctx.fillStyle = "#df482f";
-    ctx.fillRect(0, 0, 1024, H);
-    ctx.save();
-    ctx.translate(512, H / 2);
-    ctx.rotate(-Math.PI / 2);
-    ctx.fillStyle = "#522518";
-    ctx.scale(1, 4.9);
-    ctx.font = "400 " + H * 0.125 + "px Georgia";
-    ctx.fillText("La Courtepointe", 0, 0, H * 0.89);
-    ctx.restore();
-  } else if (s.style === "window") {
-    text("HUIS CLOS", H * 0.38, H * 0.63, "bold SIZE Arial", "#fff1d3");
-    text(
-      "Q U A R T I E R    V I L L E R A Y",
-      H * 0.82,
-      H * 0.2,
-      "600 SIZE Arial",
-      "#fff1d3",
-    );
-  } else if (s.style === "raised") {
-    ctx.fillStyle = "#2c2d2f";
-    ctx.fillRect(0, 0, 1024, H);
-    ctx.shadowColor = "#100e0c";
-    ctx.shadowBlur = 5;
-    ctx.shadowOffsetY = 5;
-    ctx.font = "bold " + Math.floor(H * 0.7) + "px Arial";
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#f6e1c4";
-    const title = "R E S T A U R A N T    D A O U";
-    ctx.strokeText(title, 512, H * 0.54, 939);
-    ctx.fillStyle = "#e64535";
-    ctx.fillText(title, 512, H * 0.54, 939);
-  } else {
-    ctx.fillStyle = base;
-    ctx.fillRect(0, 0, 1024, H);
-    if (k % 3 === 1) {
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(10, 9, 1004, H - 18);
-    }
-    const serif = [0, 1].includes(k % 5);
-    const title = serif ? s.name : s.name.toLocaleUpperCase("fr-CA");
-    const font = serif ? "bold SIZE Georgia" : "bold SIZE Arial";
-    ctx.font = font.replace("SIZE", "100px");
-    const px = Math.min(
-      H * 0.57,
-      104000 / Math.max(1, ctx.measureText(title).width),
-    );
-    text(title, H * 0.535, px, font, ink);
-  }
-  const tex = new T.CanvasTexture(c);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+  return material;
 }
 
-function glazing(style: number, interior: ReturnType<typeof display>) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 384;
-  const ctx = canvas.getContext("2d")!;
-  const sky = ctx.createLinearGradient(0, 0, 0, 384);
-  sky.addColorStop(0, ["#78929b", "#c9bfab", "#475766", "#a0b5bc"][style]);
-  sky.addColorStop(0.4, ["#526369", "#756448", "#44444d", "#566664"][style]);
-  sky.addColorStop(1, "#1c2322");
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, 384, 384);
-  for (let i = 0; i < 4; i++) {
-    const top = 67 + (i % 2) * 16;
-    ctx.fillStyle = i % 2 ? "#26302f8c" : "#39363488";
-    ctx.fillRect(i * 96, top, 96, 250);
-    for (let j = 0; j < 3; j++)
-      for (let k = 0; k < 2; k++) {
-        ctx.fillStyle = "#1e272b80";
-        ctx.fillRect(i * 96 + 12 + j * 28, top + 14 + k * 65, 16, 36);
-      }
+/** Collects parts of a few shapes and draws each shape once. */
+class Parts {
+  list = new Map<Shape, { at: T.Matrix4; color: T.Color; trait: [number, number, number] }[]>();
+  triangles = 0;
+  constructor(private shape: (s: Shape) => T.BufferGeometry) {}
+  into(frame: T.Matrix4, depth: number, row = 0, rise: (u: number, z: number) => number = () => 0): Put {
+    return (shape, u, v, z, w, h, d, color, { yaw = 0, pitch = 0, finish = "plain", glow = 0 } = {}) => {
+      const at = new T.Matrix4().makeScale(w, h, d);
+      if (pitch) at.premultiply(new T.Matrix4().makeRotationX(pitch));
+      if (yaw) at.premultiply(new T.Matrix4().makeRotationY(yaw));
+      at.setPosition(u, v + rise(u, z), z + depth).premultiply(frame);
+      if (!this.list.has(shape)) this.list.set(shape, []);
+      this.list.get(shape)!.push({ at, color: new T.Color(color), trait: [row, finishes[finish], glow] });
+      this.triangles += this.shape(shape).attributes.position.count / 3;
+    };
   }
-  ctx.fillStyle = "#14241f66";
-  ctx.fillRect(0, 225, 384, 159);
-  if (interior === "blinds") {
-    ctx.fillStyle = "#ccbea780";
-    for (let y = 74; y < 290; y += 15) ctx.fillRect(0, y, 384, 11);
-    ctx.fillStyle = "#26231e60";
-    for (const x of [40, 342]) ctx.fillRect(x, 74, 3, 218);
-  } else if (interior === "dining") {
-    for (const x of [88, 296]) {
-      ctx.fillStyle = "#171712";
-      ctx.fillRect(x - 5, 262, 10, 90);
-      for (const dx of [-65, 51]) {
-        ctx.fillRect(x + dx, 257, 10, 99);
-        ctx.fillRect(x + dx - 7, 252, 24, 26);
-      }
-      ctx.fillStyle = "#94674b";
-      ctx.fillRect(x - 62, 257, 124, 8);
-      ctx.fillStyle = "#ffce92";
-      ctx.fillRect(x - 4, 239, 8, 17);
-      const glow = ctx.createRadialGradient(x, 240, 1, x, 240, 38);
-      glow.addColorStop(0, "#ffd791a0");
-      glow.addColorStop(1, "#f6963100");
-      ctx.fillStyle = glow;
-      ctx.fillRect(x - 38, 202, 76, 76);
-    }
-  } else if (interior === "shelves") {
-    for (let l = 0; l < 3; l++) {
-      const y = 262 + 44 * l;
-      ctx.fillStyle = "#2c2925";
-      ctx.fillRect(0, y, 384, 6);
-      for (let i = 0; i < 18; i++) {
-        ctx.fillStyle = ["#c19a6255", "#b75c4555", "#a2ae7655", "#e1ccaa66"][
-          (l + i * 3) % 4
-        ];
-        ctx.fillRect(4 + i * 21, y - 24 - (i % 3) * 5, 16, 24 + (i % 3) * 5);
-      }
-    }
+  meshes(material: T.Material, traits: boolean) {
+    return [...this.list].map(([shape, rows]) => {
+      const base = this.shape(shape);
+      const g = new T.BufferGeometry();
+      for (const name of ["position", "normal"]) g.setAttribute(name, base.attributes[name]);
+      if (traits)
+        g.setAttribute("trait", new T.InstancedBufferAttribute(new Float32Array(rows.flatMap((r) => r.trait)), 3));
+      const mesh = new T.InstancedMesh(g, material, rows.length);
+      rows.forEach((r, i) => {
+        mesh.setMatrixAt(i, r.at);
+        mesh.setColorAt(i, r.color);
+      });
+      return mesh;
+    });
   }
-  for (let i = 0; i < 3 && style !== 2; i++) {
-    const glow = ctx.createRadialGradient(
-      60 + i * 130,
-      65,
-      0,
-      60 + i * 130,
-      65,
-      68,
-    );
-    glow.addColorStop(0, "#ffdd9580");
-    glow.addColorStop(1, "#ffb73600");
-    ctx.fillStyle = glow;
-    ctx.fillRect(i * 130 - 8, 0, 136, 140);
-    ctx.fillStyle = "#ffe29d";
-    ctx.fillRect(i * 130 + 48, 60, 21, 5);
-  }
-  const tex = new T.CanvasTexture(canvas);
-  tex.colorSpace = T.SRGBColorSpace;
-  return tex;
 }
 
-export function storefronts(
+/** The shops of the streets around the viewer: windows, rooms, signs and what stands before them. */
+export function shopStreet(
   data: District,
-  places: ShopPlace[],
-  x: number,
-  z: number,
+  drawings: Drawings,
+  places: (all: boolean) => ShopPlace[],
+  step: (x: number, z: number) => number,
+  poles: { x: number; z: number }[],
+  sky: Record<string, T.IUniform>,
+  words: { hide(signs: Set<Sign>): void } | undefined,
+  phone: boolean,
+  changed: () => void,
 ) {
-  const group = new T.Group(),
-    box = new T.BoxGeometry(),
-    plane = new T.PlaneGeometry();
-  const panes = new Map<string, T.MeshBasicMaterial>();
-  const paints = new Map<string, T.MeshLambertMaterial>();
-  function paint(color: string) {
-    if (!paints.has(color))
-      paints.set(color, new T.MeshLambertMaterial({ color }));
-    return paints.get(color)!;
+  const limits = settings(phone);
+  const group = new T.Group();
+  const shared = { warm: { value: 0 } };
+  const shapeCache = new Map<Shape, T.BufferGeometry>();
+  const shape = (s: Shape) => {
+    if (!shapeCache.has(s)) shapeCache.set(s, shapeOf(s));
+    return shapeCache.get(s)!;
+  };
+  shapes.forEach(shape);
+  const rooms = roomTable();
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = limits.sheet;
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 8;
+  const materials = {
+    room: roomMaterial(rooms.table, shared, glassDepth + 0.004),
+    glass: glassMaterial({ ...shared, photo: sky.photo, peak: sky.peak }),
+    print: printMaterial(map),
+    solid: evenly(new T.MeshLambertMaterial({ side: T.DoubleSide })),
+  };
+  let last: [number, number, boolean] | undefined;
+  loadLetters().then(
+    () => {
+      if (last) focus(...last);
+      changed();
+    },
+    () => console.warn("Sign letters unavailable"),
+  );
+
+  const known: Shopfront[] = [];
+  for (const d of new Set(drawings.values())) {
+    if (!d.fronts?.length && !d.signs?.length) continue;
+    const frame = frontageFrame(d, step((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2));
+    const left = new Set(d.signs ?? []);
+    for (const front of d.fronts ?? []) {
+      const [l, r] = front.opening;
+      const signs = [...left].filter((s) => (s[0] + s[1]) / 2 > l - 0.6 && (s[0] + s[1]) / 2 < r + 0.6);
+      for (const s of signs) left.delete(s);
+      known.push({ front, frame, signs, at: new T.Vector3((l + r) / 2, 1.5, 0).applyMatrix4(frame) });
+    }
+    if (left.size) {
+      // Signs away from any shop window still get sharp letters.
+      const signs = [...left];
+      const front: ShopFront = { kind: "goods", name: "", civic: "", known: true, seed: signs[0][6].length * 7, opening: [0, 0, 0, 0], panes: [], frame: "#222222", signed: true, busy: [] };
+      known.push({ front, frame, signs, at: new T.Vector3((signs[0][0] + signs[0][1]) / 2, signs[0][2], 0).applyMatrix4(frame) });
+    }
   }
-  for (const place of places) {
-    const { x: cx, z: cz, roof, shop: s } = place;
-    if (roof.modelled || Math.hypot(cx - x, cz - z) > 94) continue;
-    const dx = s.b[0] - s.a[0],
-      dz = s.b[1] - s.a[1],
-      w = Math.hypot(dx, dz) - 0.1;
+  const plain = new Map<string, Shopfront | undefined>();
+  function surveyed(place: ShopPlace): Shopfront | undefined {
+    const { roof, shop: s, x, z } = place;
+    if (plain.has(s.key)) return plain.get(s.key);
+    const w = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) - 0.1;
     const base = height(data.heights, ...roof.center);
-    const y = height(data.heights, cx, cz);
+    const y = s.setback < 1.5 ? step(x, z) : height(data.heights, x, z);
     const home = roof.faces.find((f) => frontKey(f.a, f.b) === s.edge);
     const front = frontHeight(roof, home),
       floors = (home?.h && home.floors) || roof.stories;
-    const level = base + front / floors - y;
-    const h = Math.min(Math.max(level, 2.74), 4.05, base + front - y - 0.08);
-    if (h < 2.25) continue;
-    const parent = new T.Group();
-    parent.position.set(cx, y, cz);
-    parent.rotation.y = Math.atan2(dz, -dx);
-    parent.userData.place = place;
-    group.add(parent);
-    const shape = (
-      g: T.BufferGeometry,
-      m: T.Material,
-      u: number,
-      v: number,
-      d: number,
-      width: number,
-      size: number,
-      depth = 1,
-    ) => {
-      const mesh = new T.Mesh(g, m);
-      mesh.position.set(u, v, d);
-      mesh.scale.set(width, size, depth);
-      mesh.castShadow = g === box;
-      mesh.receiveShadow = true;
-      parent.add(mesh);
-    };
-    const block = (
-      u: number,
-      v: number,
-      d: number,
-      width: number,
-      size: number,
-      depth: number,
-      color: string,
-    ) => shape(box, paint(color), u, v, d, width, size, depth);
-    if (s.plaque) {
-      const [u, v, width, size] = s.plaque;
-      block(u, v + 0.1, 0.32, width + 0.05, size + 0.05, 0.18, "#443f3b");
-      shape(
-        plane,
-        new T.MeshLambertMaterial({ map: panel(s, width, size) }),
-        u,
-        v + 0.1,
-        0.415,
-        width,
-        size,
-      );
-      continue;
-    }
-    const k = seed(s.name);
-    const style = k % 4;
-    const interior = display(s.kind);
-    const key = interior + style;
-    if (!panes.has(key))
-      panes.set(
-        key,
-        new T.MeshBasicMaterial({ map: glazing(style, interior) }),
-      );
-    const glints = panes.get(key)!;
-    const vertical = s.style === "vertical",
-      plaque = s.style === "plaque",
-      windowSign = s.style === "window";
-    const ink = plaque
-      ? "#392d27"
-      : windowSign
-        ? "#222426"
-        : ["#233e37", "#55433c", "#282928", "#c9beab", "#433534", "#263744"][
-            k % 6
-          ];
-    const panelH = Math.min(0.81, h * 0.225);
-    const cap = h - panelH;
-    const doorW = Math.min(1.05, w * 0.31);
-    const left = windowSign || (!plaque && k % 2 === 0);
-    const door = (left ? -1 : 1) * (w / 2 - 0.24 - doorW / 2);
-    const windowWidth = plaque ? w * 0.4 : w - doorW - 0.72;
-    const windowMid = plaque
-      ? w * 0.145
-      : ((left ? 1 : -1) * (doorW + 0.12)) / 2;
-    block(0, (h - 0.6) / 2, 0.15, w, h + 0.6, 0.16, plaque ? "#9e6151" : ink);
-    block(0, 0.08, 0.23, w, 0.32, 0.19, "#b4aa96");
-    block(door, cap / 2, 0.27, doorW, cap, 0.12, ink);
-    shape(plane, glints, door, cap * 0.54, 0.34, doorW - 0.14, cap * 0.8);
-    block(door, cap * 0.83, 0.37, doorW, 0.075, 0.05, ink);
-    block(
-      door + (left ? 0.33 : -0.33),
-      1.04,
-      0.4,
-      0.036,
-      0.53,
-      0.065,
-      "#e0ce9a",
-    );
-    const divisions = Math.max(
-      1,
-      Math.round(windowWidth / (1.5 + (k % 5) * 0.24)),
-    );
-    const span = windowWidth / divisions;
-    for (let j = 0; j < divisions; j++) {
-      const u = windowMid - windowWidth / 2 + (j + 0.5) * span;
-      block(u, cap / 2 + 0.17, 0.27, span, cap - 0.35, 0.13, ink);
-      shape(plane, glints, u, cap / 2 + 0.17, 0.345, span - 0.067, cap - 0.49);
-    }
-    block(windowMid, 0.32, 0.33, windowWidth + 0.05, 0.095, 0.2, "#b8afa2");
-    block(windowMid, cap * 0.82, 0.36, windowWidth, 0.065, 0.055, ink);
-    if (plaque) {
-      block(-w * 0.38, 1.23, 0.25, 1.13, 2.46, 0.17, "#6a3f2c");
-      shape(plane, glints, -w * 0.38, 1.55, 0.345, 0.88, 1.28);
-    }
-    if (s.style === "projecting") {
-      block(0, h - 0.41, 0.68, 0.1, 0.53, 1.07, "#cac4b6");
-      block(0, h - 0.41, 0.31, 0.26, 0.54, 0.14, "#dbd4c6");
-      const face = new T.MeshBasicMaterial({
-        map: panel(s, 0.91, 0.46),
-        transparent: true,
-      });
-      for (const side of [-1, 1]) {
-        const blade = new T.Mesh(plane, face);
-        blade.position.set(side * 0.056, h - 0.41, 0.78);
-        blade.rotation.y = (side * Math.PI) / 2;
-        blade.scale.set(0.91, 0.46, 1);
-        parent.add(blade);
+    const h = Math.min(Math.max(base + front / floors - y, 2.8), 3.9, base + front - y - 0.08);
+    let made: Shopfront | undefined;
+    if (!roof.modelled && h >= 2.35 && w > 2) {
+      const frame = frontageFrame({ a: s.a, b: s.b } as Drawing, y);
+      made = { ...plainFront(s.name, s.kind, w, h, s.address), frame, place, at: new T.Vector3(x, y + 1.5, z) };
+      if (s.plaque) {
+        // The wall itself is drawn from photos: only the board is missing there.
+        const [u, v, pw, ph] = s.plaque;
+        const [board] = made.signs;
+        made.boxes = [[u, v + 0.1, 0.06, pw + 0.06, ph + 0.06, 0.12, board[7]!]];
+        made.signs = [[u - pw / 2, u + pw / 2, v + 0.1 - ph / 2, v + 0.1 + ph / 2, 0.13, board[5], board[6], board[7]]];
+        made.front = { ...made.front, panes: [], door: undefined };
+        made.awning = undefined;
       }
-      continue;
     }
-    if (plaque) {
-      for (let i = 0; i < 4; i++)
-        block(
-          -w * 0.012,
-          1.02 + i * 0.31,
-          0.366,
-          0.41,
-          0.23,
-          0.025,
-          ["#d0b249", "#84a36b", "#fff9d6", "#b66043"][i],
-        );
-    }
-    const width = vertical
-      ? 0.51
-      : plaque
-        ? 0.83
-        : windowSign
-          ? Math.min(2.55, windowWidth * 0.8)
-          : w - 0.03;
-    const size = vertical
-      ? Math.min(2.65, h - 0.1)
-      : plaque
-        ? 0.48
-        : windowSign
-          ? 0.54
-          : panelH;
-    const u = vertical
-      ? -(w / 2 - 0.38)
-      : plaque
-        ? -w * 0.085
-        : windowSign
-          ? windowMid
-          : 0;
-    const v = plaque ? 1.89 : windowSign ? cap * 0.61 : h - size / 2;
-    if (!windowSign)
-      block(
-        u,
-        v,
-        0.34,
-        width + (vertical ? 0.1 : 0),
-        size + (vertical ? 0.1 : 0),
-        0.25,
-        vertical ? "#cca47c" : plaque ? "#858078" : "#312e2a",
-      );
-    const mat = new T.MeshBasicMaterial({
-      map: panel(s, width, size),
-      transparent: windowSign,
-      alphaTest: 0.03,
-    });
-    shape(plane, mat, u, v, windowSign ? 0.386 : 0.471, width, size);
-    if (s.style === "inferred" && k % 4 === 0 && s.setback > 1) {
-      block(0, cap, 0.57, w, 0.1, 1.02, colors[k % colors.length][0]);
-      block(0, cap - 0.1, 1.03, w, 0.15, 0.075, colors[k % colors.length][0]);
-    }
+    plain.set(s.key, made);
+    return made;
   }
 
-  return group;
+  function sidewalk(shop: Shopfront) {
+    const point = (u: number, z: number) => new T.Vector3(u, 0, z).applyMatrix4(shop.frame);
+    const middle = (shop.front.opening[0] + shop.front.opening[1]) / 2;
+    const road = data.road.filter((rings) => {
+      const p = shop.at;
+      return rings[0].some(([x, z]) => Math.abs(x - p.x) < 60 && Math.abs(z - p.z) < 60);
+    });
+    let width = 0.5;
+    for (; width < 9; width += 0.25) {
+      const p = point(middle, width);
+      if (road.some((rings) => inside([p.x, p.z], rings))) break;
+    }
+    const near = (list: Iterable<[number, number]>) => [...list].filter(([x, z]) => Math.hypot(x - shop.at.x, z - shop.at.z) < 14);
+    const things = [
+      ...near(data.trees.map(([x, z]): [number, number] => [x, z])),
+      ...near(poles.map((p): [number, number] => [p.x, p.z])),
+    ];
+    return {
+      width: width >= 9 ? 0 : width,
+      taken: (u: number, z: number, radius: number) => {
+        const p = point(u, z);
+        return things.some(([x, y]) => Math.hypot(x - p.x, y - p.z) < radius + 0.45);
+      },
+    };
+  }
+
+  function prints(shop: Shopfront, away: number, close: boolean, boards: ReturnType<typeof setOut>, rise: (u: number, z: number) => number): Print[] {
+    const list: Print[] = [];
+    const { front: f, frame } = shop;
+    // Middle and size of all that hangs already: nothing covers anything else.
+    const full: [number, number, number, number][] = [];
+    const fine = Math.min(1, 15 / Math.max(4, away - 14));
+    const hang = (u: number, v: number, z: number, turn = 0, lean = 0) =>
+      new T.Matrix4().makeRotationY(turn).multiply(new T.Matrix4().makeRotationX(lean)).setPosition(u, v, z).premultiply(frame);
+    for (const [l, r, b, t, out, color, text, board] of shop.signs) {
+      const w = r - l, h = t - b;
+      full.push([(l + r) / 2, (b + t) / 2, w, h]);
+      list.push({
+        w, h, at: hang((l + r) / 2, (b + t) / 2, out + 0.004),
+        // Small letters need more pixels for each metre than large ones.
+        sharp: Math.max(28, Math.min(420, 190 / Math.sqrt(h)) * fine),
+        draw: (ink, a, c) => signPrint(ink, a, c, text, color, board, f.kind, f.seed),
+      });
+    }
+    if (!close || !f.panes.length) return list;
+    const random = dice(f.seed + 3);
+    const back = glassDepth + 0.0052;
+    const large = f.panes.filter((p) => p !== f.door && p[3] - p[2] > 0.8 && p[1] - p[0] > 0.6 && !(f.door && Math.abs(p[0] - f.door[0]) < 0.12));
+    const wide = [...large].sort((p, q) => q[1] - q[0] - (p[1] - p[0]))[0];
+    const names = f.known ? f.name : nounOf(f.kind, f.seed);
+    const stick = (pane: number[], u: number, v: number, w: number, h: number) => {
+      if (u - w / 2 < pane[0] + 0.03 || u + w / 2 > pane[1] - 0.03 || v - h / 2 < pane[2] + 0.02 || v + h / 2 > pane[3] - 0.02) return false;
+      if (full.some(([a, b, c, d]) => Math.abs(a - u) < (c + w) / 2 + 0.04 && Math.abs(b - v) < (d + h) / 2 + 0.04)) return false;
+      full.push([u, v, w, h]);
+      return true;
+    };
+    if (wide && (!f.signed || random() < 0.5)) {
+      const w = Math.min(1.7, (wide[1] - wide[0]) * 0.82), h = Math.min(w * 0.5, (wide[3] - wide[2]) * 0.42);
+      const u = (wide[0] + wide[1]) / 2, v = Math.min(wide[3] - h / 2 - 0.12, f.opening[2] + 1.72);
+      if (stick(wide, u, v, w, h))
+        list.push({ w, h, sharp: 300 * fine, at: hang(u, v, glassDepth + 0.0066), draw: (ink, a, c) => glassPrint(ink, a, c, names, f.kind, f.seed) });
+    }
+    if (f.door) {
+      const [l, r, b, t] = f.door;
+      const mid = (l + r) / 2, w = Math.min(0.26, (r - l) * 0.36);
+      list.push({ w, h: w * 1.3, sharp: 460 * fine, at: hang(mid, b + (t - b) * 0.62, back), draw: (ink, a, c) => hoursPrint(ink, a, c, f.seed) });
+      const [pu, pv] = f.plate ?? [mid, t - 0.13];
+      if (f.civic) list.push({ w: 0.27, h: 0.13, sharp: 380 * fine, at: hang(pu, pv, f.plate ? 0.036 : glassDepth + 0.0066), draw: (ink, a, c) => numberPrint(ink, a, c, f.civic, Boolean(f.plate)) });
+      list.push({ w: 0.2, h: 0.1, sharp: 360 * fine, at: hang(l + 0.16, b + (t - b) * 0.42, back), draw: (ink, a, c) => stickersPrint(ink, a, c, f.seed) });
+    }
+    const busyKinds = ["grocery", "fabric", "electronics", "cleaner", "fruit", "hardware", "goods", "butcher"].includes(f.kind);
+    if (random() < (busyKinds || ["restaurant", "bar", "hair", "cafe"].includes(f.kind) ? 0.7 : 0.2)) {
+      const w = 0.5, h = 0.22;
+      for (const pane of [...large].reverse()) {
+        const v = Math.min(pane[3] - 0.22, f.opening[2] + 2.05);
+        const u = [pane[1] - w / 2 - 0.12, pane[0] + w / 2 + 0.12].find((u) => stick(pane, u, v, w, h));
+        if (u === undefined) continue;
+        list.push({ w, h, sharp: 300 * fine, glow: 2.6, at: hang(u, v, back), draw: (ink, a, c) => neonPrint(ink, a, c, f.seed) });
+        break;
+      }
+    }
+    if ((f.kind === "cafe" || f.kind === "restaurant") && f.door && random() < 0.7) {
+      // The menu beside the door.
+      const pane = [...large].sort((p, q) => Math.abs(p[0] - f.door![0]) - Math.abs(q[0] - f.door![0]))[0];
+      const w = 0.42, h = 0.62;
+      if (pane) {
+        const u = pane[0] > f.door[0] ? pane[0] + w / 2 + 0.08 : pane[1] - w / 2 - 0.08, v = Math.min(pane[3] - 0.5, f.opening[2] + 1.42);
+        if (stick(pane, u, v, w, h)) list.push({ w, h, sharp: 380 * fine, at: hang(u, v, back), draw: (ink, a, c) => chalkPrint(ink, a, c, f.kind, f.seed + 2) });
+      }
+    }
+    for (const pane of large) {
+      const [l, r, b] = pane;
+      const n = random() < (busyKinds ? 0.75 : 0.3) ? 1 + Math.floor(random() * (busyKinds ? 2.4 : 1.2)) : 0;
+      for (let i = 0; i < n; i++) {
+        const h = random.between(0.24, 0.55), w = h * 0.74;
+        const u = random() < 0.5 ? l + w / 2 + random.between(0.06, 0.2) : r - w / 2 - random.between(0.06, 0.2);
+        const v = b + h / 2 + random.between(0.05, 0.8);
+        if (!stick(pane, u, v, w, h)) continue;
+        const seed = f.seed + i * 31 + Math.round((l + 20) * 13);
+        list.push({ w, h, sharp: 260 * fine, at: new T.Matrix4().makeRotationZ(random.between(-0.04, 0.04)).setPosition(u, v, back).premultiply(frame), draw: (ink, a, c) => posterPrint(ink, a, c, f.kind, seed) });
+      }
+    }
+    for (const { u, z, yaw } of boards)
+      for (const s of [0, 1])
+        list.push({
+          w: 0.52, h: 0.8, sharp: 300 * fine,
+          at: new T.Matrix4().makeRotationX(-0.17).setPosition(0, 0.52, 0.167).premultiply(new T.Matrix4().makeRotationY(yaw + s * Math.PI)).premultiply(new T.Matrix4().makeTranslation(u, rise(u, z), z)).premultiply(frame),
+          draw: (ink, a, c) => chalkPrint(ink, a, c, f.kind, f.seed + s),
+        });
+    if (f.seed % 5 === 3 && f.signed) {
+      const u = f.opening[f.seed % 2] + (f.seed % 2 ? -0.1 : 0.1), v = f.opening[3] + 0.42;
+      const text = f.kind === "goods" ? names : nounOf(f.kind, f.seed);
+      for (const s of [-1, 1])
+        list.push({ w: 0.74, h: 0.5, sharp: 260 * fine, at: hang(u + s * 0.041, v, 0.68, (s * Math.PI) / 2), draw: (ink, a, c) => signPrint(ink, a, c, text, "#fff8e6", blade(f), f.kind, f.seed + 4) });
+    }
+    return list;
+  }
+  const blade = (f: ShopFront) => ["#24463e", "#843626", "#152f48", "#312e2c"][f.seed % 4];
+
+  /** Handles, lamps, frames and brackets that a drawing leaves out. */
+  function fittings(shop: Shopfront, put: Put) {
+    const { front: f } = shop;
+    const bar = (l: number, r: number, b: number, t: number, z: number, d: number, color: string) =>
+      put("box", (l + r) / 2, b, z, r - l, t - b, d, color);
+    for (const [x, y, z, w, h, d, color, tilt] of shop.boxes ?? [])
+      if (!glassLike(color)) put("box", x, y - h / 2, z, w, h, d, color, { pitch: -(tilt ?? 0) });
+    if (shop.awning) {
+      const { color, y } = shop.awning;
+      const [l, r] = [f.opening[0] - 0.15, f.opening[1] + 0.15];
+      const mid = (l + r) / 2, rise = 0.5, run = 1.0;
+      put("box", mid, y + rise / 2 - 0.01, 0.12 + run / 2, r - l, 0.02, Math.hypot(run, rise), color, { pitch: Math.atan2(rise, run) });
+      bar(l, r, y - 0.2, y + 0.01, 0.12 + run, 0.015, color);
+      for (const u of [l + 0.05, r - 0.05]) put("cylinder", u, y + 0.02, 0.62, 0.025, 1.0, 0.025, "#55585a", { pitch: Math.PI / 2 - 0.1 });
+      const n = Math.round((r - l) / 0.3);
+      for (let i = 0; i < n; i++) if (i % 2) bar(l + (i * (r - l)) / n, l + ((i + 1) * (r - l)) / n, y - 0.2, y - 0.17, 0.129 + run, 0.004, tone(color, 1.6));
+    }
+    if (f.door) {
+      const [l, r, b, t] = f.door;
+      const s = f.seed % 2 ? 1 : -1;
+      const u = s > 0 ? r - 0.1 : l + 0.1;
+      const steel = f.seed % 3 ? "#c9ccce" : "#a8874a";
+      put("cylinder", u, b + 0.72, 0.055, 0.028, 0.5, 0.028, steel);
+      for (const v of [0.78, 1.16]) put("box", u, b + v, 0.02, 0.025, 0.025, 0.08, steel);
+      bar(l - 0.02, r + 0.02, b, b + 0.17, 0.006, 0.012, "#a3a7a8");
+      bar(l - 0.06, r + 0.06, Math.max(0.005, f.opening[2] - 0.02), f.opening[2] + 0.02, 0.02, 0.22, "#8b8d8a");
+      put("box", s > 0 ? l + 0.16 : r - 0.16, t + 0.005, 0.03, 0.26, 0.06, 0.05, "#5d6163");
+      // A mat before the door.
+      if (f.seed % 3 !== 1 && f.opening[2] < 0.2) bar(l, r, 0.004, 0.016, 0.45, 0.55, "#2b2a29");
+    }
+    const board = shop.signs.find((s) => s[7] && s[1] - s[0] > 1.6 && s[4] < 0.4);
+    if (board && f.panes.length && f.seed % 5 !== 4) {
+      const [l, r, , t, out] = board;
+      // Lamps on bent arms over the board, or a slim strip of light.
+      if (f.seed % 3 === 0) {
+        const n = Math.max(2, Math.round((r - l) / 1.3));
+        for (let i = 0; i < n; i++) {
+          const u = l + ((i + 0.5) * (r - l)) / n;
+          put("cylinder", u, t + 0.12, out + 0.14, 0.022, 0.4, 0.022, "#1f2123", { pitch: 1.15 });
+          put("cylinder", u, t + 0.13, out - 0.05, 0.022, 0.18, 0.022, "#1f2123");
+          put("shade", u, t + 0.1, out + 0.42, 0.24, 0.16, 0.24, "#1f2123", { pitch: 0.35 });
+        }
+      } else if (f.seed % 3 === 1) bar(l, r, t + 0.02, t + 0.07, out + 0.1, 0.09, "#4a4d50");
+    }
+    if (f.seed % 5 === 3 && f.signed && f.panes.length) {
+      const u = f.opening[f.seed % 2] + (f.seed % 2 ? -0.1 : 0.1), v = f.opening[3] + 0.42;
+      put("box", u, v - 0.27, 0.68, 0.07, 0.54, 0.78, tone(blade(f), 0.7));
+      put("box", u, v + 0.3, 0.55, 0.03, 0.03, 1.05, "#26282a");
+    }
+  }
+  const glassLike = (color: string) => color === "#59646a" || color === "#2b2a28";
+
+  function clear() {
+    for (const o of [...group.children] as T.Mesh[]) {
+      o.geometry.dispose();
+      if (o instanceof T.InstancedMesh) o.dispose();
+      group.remove(o);
+    }
+  }
+  function focus(x: number, z: number, photographed: boolean) {
+    last = [x, z, photographed];
+    clear();
+    const winter = shared.warm.value > 0.5;
+    const list = [
+      ...(photographed ? known : []),
+      ...places(!photographed).filter((p) => Math.hypot(p.x - x, p.z - z) < limits.signs).map(surveyed),
+    ]
+      .filter((s): s is Shopfront => Boolean(s))
+      .map((shop) => ({ shop, away: Math.hypot(shop.at.x - x, shop.at.z - z) }))
+      .filter(({ away }) => away < limits.signs)
+      .sort((p, q) => p.away - q.away);
+    const furniture = new Parts(shape),
+      solid = new Parts(shape);
+    const all: Print[] = [];
+    const panes: [ShopFront, T.Matrix4][] = [];
+    const near = new Set<Sign>();
+    let row = 0;
+    for (const { shop, away } of list) {
+      const { front, frame } = shop;
+      const base = frame.elements[13];
+      const p = new T.Vector3();
+      const rise = (u: number, d: number) => {
+        if (d < 0.2) return 0;
+        p.set(u, 0, d).applyMatrix4(frame);
+        return step(p.x, p.z) - base;
+      };
+      const close = away < limits.inside && row < Math.min(mostRooms, limits.rooms) && furniture.triangles + solid.triangles < limits.triangles;
+      let boards: ReturnType<typeof setOut> = [];
+      if (close && front.panes.length) {
+        const room = furnish(front, furniture.into(frame, glassDepth, row));
+        rooms.set(row++, frame, [front.opening[0] - 0.02, front.opening[1] + 0.02, front.opening[2], front.opening[3] + 0.02], [room.left, room.right, room.floor, room.top - room.floor]);
+        boards = setOut(front, { ...sidewalk(shop), winter }, solid.into(frame, 0, 0, rise));
+        const outside = solid.into(frame, 0, 0, rise);
+        for (const { u, z: d, yaw } of boards)
+          for (const s of [-1, 1])
+            outside("box", u + s * 0.13 * Math.sin(yaw), 0.03, d + s * 0.13 * Math.cos(yaw), 0.6, 1.0, 0.03, "#4a3a2c", { yaw, pitch: -s * 0.17 });
+      }
+      if (close || shop.boxes) {
+        if (front.panes.length) panes.push([front, frame]);
+        fittings(close ? shop : { ...shop, signs: [], front: { ...front, door: undefined, signed: false } }, solid.into(frame, 0));
+      }
+      all.push(...prints(shop, away, close, boards, rise));
+      for (const s of shop.signs) near.add(s);
+    }
+    words?.hide(near);
+    const add = (mesh: T.Mesh, order: number, shadow: boolean) => {
+      mesh.renderOrder = order;
+      mesh.castShadow = mesh.receiveShadow = shadow;
+      group.add(mesh);
+    };
+    for (const m of furniture.meshes(materials.room, true)) {
+      m.frustumCulled = false;
+      add(m, 0, false);
+    }
+    for (const m of solid.meshes(materials.solid, false)) add(m, 0, true);
+    if (all.length) {
+      const mesh = printMesh(all, canvas, map, materials.print);
+      add(mesh, 1, false);
+      mesh.receiveShadow = true;
+    }
+    if (panes.length) add(glazing(panes), 2, false);
+    console.warn("shops", row, "calls", group.children.length, "triangles", Math.round(furniture.triangles), Math.round(solid.triangles), "prints", all.length);
+  }
+  function glazing(rows: [ShopFront, T.Matrix4][]) {
+    const position: number[] = [], normal: number[] = [], uv: number[] = [], ground: number[] = [], index: number[] = [];
+    const p = new T.Vector3();
+    for (const [f, frame] of rows) {
+      const e = frame.elements;
+      for (const [l, r, b, t] of f.panes) {
+        const first = position.length / 3;
+        for (const [u, v, s, q] of [[l, b, 0, 0], [r, b, 1, 0], [r, t, 1, 1], [l, t, 0, 1]]) {
+          p.set(u, v, glassDepth + 0.008).applyMatrix4(frame);
+          position.push(p.x, p.y, p.z);
+          normal.push(e[8], e[9], e[10]);
+          uv.push(s, q);
+          ground.push(e[13] - 0.1);
+        }
+        index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+      }
+    }
+    const g = new T.BufferGeometry().setIndex(index);
+    g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+    g.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
+    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    g.setAttribute("ground", new T.Float32BufferAttribute(ground, 1));
+    return new T.Mesh(g, materials.glass);
+  }
+  return Object.assign(group, {
+    focus,
+    clear() {
+      clear();
+      last = undefined;
+      words?.hide(new Set());
+    },
+    setWinter(on: boolean) {
+      shared.warm.value = on ? 1 : 0;
+    },
+    /** The surveyed shop at a place on a wall. */
+    at(x: number, y: number, z: number) {
+      const p = new T.Vector3(x, y, z);
+      let best: Place | undefined, near = 5;
+      for (const s of plain.values())
+        if (s?.place && s.at.distanceTo(p) < near) (near = s.at.distanceTo(p)), (best = s.place);
+      return best;
+    },
+    dispose() {
+      clear();
+      for (const g of shapeCache.values()) g.dispose();
+      for (const m of Object.values(materials)) m.dispose();
+      map.dispose();
+      rooms.table.dispose();
+    },
+  });
 }

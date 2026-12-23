@@ -202,7 +202,7 @@ const crate = (room: Pick<Room, "put" | "random">, u: number, v: number, z: numb
 };
 export const fruits: [string, number][] = [
   ["#c8321f", 0.085], ["#e8841a", 0.09], ["#e6c22a", 0.085], ["#7fae33", 0.09], ["#5b8c2c", 0.12], ["#b3202c", 0.07],
-  ["#7a2c55", 0.085], ["#e06a2a", 0.1], ["#3f7a2e", 0.15], ["#efe3c0", 0.09], ["#5a2438", 0.06], ["#d9a441", 0.11],
+  ["#7a2c55", 0.085], ["#e06a2a", 0.1], ["#3f7a2e", 0.15], ["#c9a24a", 0.09], ["#5a2438", 0.06], ["#d9a441", 0.11],
 ];
 export { crate };
 
@@ -294,7 +294,7 @@ const settings: Record<(typeof scenes)[Kind], (room: Room, kind: Kind) => void> 
   chairs(room) {
     const { random, left, right, depth, put, floor } = room;
     shell(room, random.of(walls.hair!), random.of(["#c9c4b8", "#4a4d50", "#8a6240"]), random() < 0.5 ? "tiles" : "boards");
-    const leather = random.of(["#1e1f22", "#7a2c26", "#e6dfd2"]);
+    const leather = random.of(["#1e1f22", "#7a2c26", "#5b3a26"]);
     // A row of stations along one side wall and the back.
     const side = random() < 0.5 ? 1 : -1;
     for (const u of spread(left + 0.4, right - 0.4, 1.35)) {
@@ -509,8 +509,6 @@ const settings: Record<(typeof scenes)[Kind], (room: Room, kind: Kind) => void> 
       for (let v = 0; v < drop; v += 0.045) put("box", (a + b) / 2, room.top - 0.25 - v, -0.05, b - a + 0.3, 0.006, 0.035, "#dcd8cd", { pitch: 0.5 });
     }
     counter(room, (left + right) / 2, -2.6, (right - left) * 0.5, random.of(["#8a6a48", "#e9e7e0"]), "#f0eee6", "boards");
-    put("ball", (left + right) / 2 + 0.2, floor + 1.18, -2.95, 0.2, 0.25, 0.22, "#b88a6a");
-    put("torso", (left + right) / 2 + 0.2, floor + 0.75, -2.95, 0.44, 0.46, 0.26, "#3f6a8a");
     framed(room, 3);
     put("box", left + 0.7, floor, -depth + 0.4, 0.5, 1.3, 0.55, "#b9bdbd");
   },

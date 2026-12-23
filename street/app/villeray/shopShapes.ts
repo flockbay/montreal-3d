@@ -48,11 +48,11 @@ const makers: Record<Shape, () => T.BufferGeometry> = {
     ])!,
   plant: () => {
     const leaves: T.BufferGeometry[] = [];
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 38; i++) {
       const a = i * 2.4,
-        tilt = 0.25 + (1.05 * i) / 30,
-        long = 0.42 + 0.18 * ((i * 7) % 5) / 5;
-      const g = new T.PlaneGeometry(0.17, long, 2, 3);
+        tilt = 0.25 + (1.25 * i) / 38,
+        long = 0.3 + 0.2 * ((i * 7) % 5) / 5;
+      const g = new T.PlaneGeometry(0.13, long, 1, 2);
       const p = g.attributes.position;
       for (let k = 0; k < p.count; k++) {
         const y = p.getY(k) / long + 0.5;
@@ -60,7 +60,7 @@ const makers: Record<Shape, () => T.BufferGeometry> = {
       }
       g.rotateX(tilt).rotateY(a);
       g.computeVertexNormals();
-      leaves.push(moved(g, 0, 0.05 + 0.4 * ((i * 11) % 30) / 30, 0));
+      leaves.push(moved(g, 0, 0.08 + 0.5 * ((i * 11) % 38) / 38, 0));
     }
     return mergeGeometries(leaves)!;
   },

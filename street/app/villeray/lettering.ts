@@ -73,5 +73,15 @@ export function lettering(signs: [T.Matrix4, Sign][]) {
     new T.MeshLambertMaterial({ map, transparent: true, depthWrite: false }),
   );
   mesh.name = "lettering";
-  return mesh;
+  const whole = geometry.index!.array.slice();
+  return Object.assign(mesh, {
+    /** Leaves out the signs that are drawn in more detail close by. */
+    hide(near: ReadonlySet<Sign>) {
+      const shown = geometry.index!.array;
+      signs.forEach(([, sign], i) => {
+        for (let k = i * 6; k < i * 6 + 6; k++) shown[k] = near.has(sign) ? 0 : whole[k];
+      });
+      geometry.index!.needsUpdate = true;
+    },
+  });
 }

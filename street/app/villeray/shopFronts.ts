@@ -14,12 +14,15 @@ export type ShopFront = {
   // From the city's survey or from the sign. A shop without one shows its trade.
   name: string;
   known: boolean;
+  civic: string;
   seed: number;
   // The whole opening, from the floor of the shop to the top of the glass.
   opening: Rect;
   panes: Rect[];
   door?: Rect;
   frame: string;
+  // Middle of the plate with the civic number, where a photo shows one.
+  plate?: [u: number, v: number];
   // Whether a board, a valance or the wall above already carries the name.
   signed: boolean;
   // Stretches of the wall where steps, rails or other doors leave no room.
@@ -31,6 +34,8 @@ const inside = "#2b2a28",
   glasses = ["#59646a", "#4c555a"];
 /** Glass lies this far behind the wall. What is inside starts here. */
 export const glassDepth = -0.052;
+/** The pane of a plain drawing stands behind the room that a near shop shows. */
+export const paneDepth = -0.088;
 
 export function seedOf(text: string) {
   let n = 7;
@@ -114,6 +119,7 @@ function busySpans(d: Drawing, boxes: Box[], skip: Set<number>) {
     }, [])
     .map(([l, r]): Span => [round(l), round(r)]);
 }
+const number = (address: string) => address.match(/^\d+/)?.[0] ?? "";
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
 /** Names the shops of a drawing, gives every board its words and sets the glass in one plane. */
@@ -150,8 +156,8 @@ export function withShops(d: Drawing, stores: Store[]): Drawing {
         panes.push(rect(box));
         if (Math.abs(box[5] - 0.03) < 0.002) door = rect(box);
         // A set-back door comes forward to the one plane of the glass.
-        box[2] = glassDepth - 0.01;
-        box[5] = 0.02;
+        box[2] = paneDepth - 0.005;
+        box[5] = 0.01;
         box[7] = box[8] = 0;
         box[9] = shopGlass;
       } else if (box[2] < -0.065 && i > from) box[2] += 0.055;
@@ -218,8 +224,13 @@ export function withShops(d: Drawing, stores: Store[]): Drawing {
       ]);
       signed = true;
     }
+    const plate = (d.parts ?? [])
+      .filter((p) => p[0] === "fixture" && p[11] === "number_plate")
+      .map((p) => p.slice(5, 7) as [number, number])
+      .find(([u, v]) => u > span[0] - 0.1 && u < span[1] + 0.1 && v < opening[3] + 0.2);
     fronts.push({
-      kind, name: wording(name), known: Boolean(store || mine.length), seed,
+      ...(plate ? { plate } : {}),
+      kind, name: wording(name), civic: number(store?.address ?? d.name), known: Boolean(store || mine.length), seed,
       opening: opening.map(round) as Rect,
       panes: panes.map((p) => p.map(round) as Rect),
       ...(door ? { door: door.map(round) as Rect } : {}),
@@ -274,7 +285,7 @@ const boards = [
 const paints = ["#233e37", "#55433c", "#282928", "#c9beab", "#433534", "#263744"];
 
 /** The front of a surveyed shop that no photo shows: `w` metres wide, `h` high. */
-export function plainFront(name: string, use: string, w: number, h: number) {
+export function plainFront(name: string, use: string, w: number, h: number, address = "") {
   const seed = seedOf(name);
   const kind = kindOf(name, use, seed);
   const boxes: Box[] = [],
@@ -308,7 +319,7 @@ export function plainFront(name: string, use: string, w: number, h: number) {
   const door: Rect = [a + 0.05, a + wide - 0.05, 0.1, Math.min(2.12, head)];
   const panes: Rect[] = [door];
   const glass = ([x0, x1, y0, y1]: Rect) =>
-    put(x0, x1, y0, y1, glassDepth - 0.01, 0.02, "#59646a", shopGlass);
+    put(x0, x1, y0, y1, paneDepth - 0.005, 0.01, "#59646a", shopGlass);
   glass(door);
   put(a, a + 0.06, 0, head, -0.02, 0.09, sash);
   put(a + wide - 0.06, a + wide, 0, head, -0.02, 0.09, sash);
@@ -353,7 +364,7 @@ export function plainFront(name: string, use: string, w: number, h: number) {
   const room = Math.min(w - 0.3, tall * 8.5);
   signs.push([-room / 2, room / 2, h - tall + 0.06, h - 0.1, 0.18, inkOn(board, seed), wording(name), board]);
   const front: ShopFront = {
-    kind, name: wording(name), known: true, seed,
+    kind, name: wording(name), civic: number(address), known: true, seed,
     opening: [l, r, 0, head], panes, door, frame: sash, signed: true, busy: [],
   };
   return { front, boxes, signs, awning: seed % 5 < 2 ? { color: board, y: head + 0.02 } : undefined };

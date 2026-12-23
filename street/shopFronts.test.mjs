@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { glassDepth, plainFront, withShops, wording } from "./app/villeray/shopFronts.ts";
+import { paneDepth, plainFront, withShops, wording } from "./app/villeray/shopFronts.ts";
 import { shopGlass } from "./app/villeray/surfaces.ts";
 const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
@@ -47,7 +47,7 @@ test("the glass of a shop lies in one plane and keeps the numbers of all boxes",
   const whole = asset("facades");
   drawings.forEach((d, i) => assert.equal(d.boxes.length, whole[i].boxes.length));
   for (const d of shops)
-    for (const b of d.boxes) if (b[9] === shopGlass) assert.ok(Math.abs(face(b) - glassDepth) < 1e-9);
+    for (const b of d.boxes) if (b[9] === shopGlass) assert.ok(Math.abs(face(b) - paneDepth) < 1e-9);
 });
 test("a name comes from the city's survey where no sign was read", () => {
   const d = shops.find((d) => d.name.startsWith("8101") && /Saint-Denis/.test(d.name));
