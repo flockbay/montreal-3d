@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from neighbourhood.shop_portraits import compile_portraits, held, left_over, tidy
+from neighbourhood.shop_portraits import compile_portraits, fitted, held, left_over, tidy
 from neighbourhood.shop_reading import faults
 
 BAY = {"rail": None, "recess": 0, "leaf": None, "base": None, "cover": "none", "share": 0, "cover_color": None, "panes": 1}
@@ -75,6 +75,12 @@ class PortraitsTest(unittest.TestCase):
         self.assertEqual(p["signs"], [near])
         self.assertEqual(p["awning"]["at"], [2, 5.5, 2.8, 3.4])
         self.assertNotIn("awning", held({"awning": {"at": [6, 8, 2.8, 3.4]}}, 5))
+
+    def test_signs_wider_than_their_front_close_up_together(self):
+        signs = [{"type": "letters", "at": [0, 3, 3, 3.5]}, {"type": "letters", "at": [3, 6, 3, 3.5]}]
+        p = fitted({"signs": signs}, 5)
+        self.assertEqual([s["at"][:2] for s in p["signs"]], [[0, 2.5], [2.5, 5]])
+        self.assertEqual(fitted({"signs": signs}, 7), {"signs": signs})
 
     def test_the_newest_evidence_names_the_shop(self):
         s = store("k", 6, 0, "Ancien")

@@ -102,6 +102,11 @@ test("the old lettering of a front makes way for the one in the photo", () => {
   const d = { boxes: [], rods: [], signs: [sign(1, 1.4), sign(3, 3.4), sign(6, 6.4)] };
   assert.deepEqual(replaced(d, [0, 5, 0, 2.9], example).signs, [d.signs[2]]);
 });
+test("an old sign goes too where a new one covers part of it", () => {
+  const beside = [2.5, 9, 3, 3.4, 0.1, "#ffffff", "Ancien"];
+  const d = { boxes: [], rods: [], signs: [beside] };
+  assert.deepEqual(replaced(d, [0, 5, 0, 2.9], example).signs, []);
+});
 test("every portrait builds sound fronts on its own wall", () => {
   let drawn = 0;
   drawings.forEach((d, i) => {

@@ -605,7 +605,7 @@ function alcove(put: Put, frame: string, { at: [l, r, b, t], deep, doors, floor 
   put("box", mid, t - 0.06, -deep / 2, 0.22, 0.04, 0.22, "#ffe6bf", { glow: 1.6 });
   // The display windows turn the corner on both sides.
   for (const [x, s] of [[l, 1], [r, -1]]) {
-    put("box", x + s * 0.02, b + 0.42, -deep / 2, 0.02, h - 0.46, deep, "#59666b", { finish: "mirror" });
+    put("box", x + s * 0.02, b + 0.42, -deep / 2, 0.02, h - 0.46, deep, "#3f4a4f");
     put("box", x + s * 0.03, b, -deep / 2, 0.05, 0.42, deep, tone(frame, 0.9));
     put("box", x + s * 0.03, t - 0.12, -deep / 2, 0.05, 0.1, deep, frame);
     put("box", x + s * 0.03, b, -0.03, 0.06, h, 0.06, frame);
@@ -624,13 +624,13 @@ function alcove(put: Put, frame: string, { at: [l, r, b, t], deep, doors, floor 
     for (let i = 0; i < n; i++) {
       const a = x0 + i * step,
         c = a + step;
-      put("box", (a + c) / 2, low + 0.1, z - 0.02, step - bar, head - low - 0.12, 0.01, "#46545a", { finish: "mirror" });
+      put("box", (a + c) / 2, low + 0.1, z - 0.02, step - bar, head - low - 0.12, 0.01, "#39444a");
       for (const x of [a + bar / 2, c - bar / 2]) put("box", x, low, z, bar, head - low, 0.05, leaf);
       put("box", (a + c) / 2, low, z, step, d.kind === "window" ? 0.4 : 0.2, 0.045, leaf);
       if (d.kind !== "window") put("cylinder", i ? a + 0.16 : c - 0.16, low + 0.75, z + 0.06, 0.03, 0.5, 0.03, "#c9ccce");
     }
     put("box", (x0 + x1) / 2, head - 0.08, z, x1 - x0, 0.09, 0.06, leaf);
-    if (high - head > 0.15) put("box", (x0 + x1) / 2, head, z - 0.02, x1 - x0, high - head, 0.01, "#4c5a60", { finish: "mirror" });
+    if (high - head > 0.15) put("box", (x0 + x1) / 2, head, z - 0.02, x1 - x0, high - head, 0.01, "#414d53");
   }
 }
 

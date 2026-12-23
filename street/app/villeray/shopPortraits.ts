@@ -292,7 +292,9 @@ export function replaced(d: Drawing, opening: Rect, portrait: Portrait) {
   for (const [, from, to] of d.parts ?? []) for (let i = from; i < to; i++) held.add(i);
   const over = (b: Rect) => overlap(b[0], b[1], l - 0.3, r + 0.3) > 0.55 * (b[1] - b[0]);
   const lettered = Boolean(portrait.signs?.length);
-  const signs = (d.signs ?? []).filter(([x0, x1, y0, y1]) => !(lettered && over([x0, x1, y0, y1]) && y0 > (portrait.bays.length ? low : t - 1.2) && y0 < t + 1.9));
+  // Signs of a portrait count from the left end of its opening.
+  const covered = (b: Rect) => (portrait.signs ?? []).some(({ type, at }) => type !== "blade" && overlap(b[0], b[1], at[0] + l, at[1] + l) > 0.2 && overlap(b[2], b[3], at[2], at[3]) > 0.1);
+  const signs = (d.signs ?? []).filter(([x0, x1, y0, y1]) => !(lettered && (over([x0, x1, y0, y1]) || covered([x0, x1, y0, y1])) && y0 > (portrait.bays.length ? low : t - 1.2) && y0 < t + 1.9));
   for (const s of d.signs ?? [])
     if (!signs.includes(s))
       d.boxes.forEach((b, i) => {

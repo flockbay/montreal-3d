@@ -216,6 +216,21 @@ def held(portrait, width):
     return out
 
 
+def fitted(portrait, width):
+    """The portrait with signs that reach past its own front closed up together to its width."""
+    flat = [s["at"] for s in portrait.get("signs", []) if s["type"] in ("board", "box", "letters")]
+    left, right = min([0, *(a[0] for a in flat)]), max([width, *(a[1] for a in flat)])
+    if right - left < width + 0.02:
+        return portrait
+    scale = width / (right - left)
+
+    def closed(s):
+        l, r, b, t = s["at"]
+        return {**s, "at": [r2((l - left) * scale), r2((r - left) * scale), b, t]} if s["at"] in flat else s
+
+    return {**portrait, "signs": [closed(s) for s in portrait["signs"]]}
+
+
 def left_over(span, taken):
     """The largest part of a survey's span that no read front occupies."""
     parts = [span]
@@ -254,7 +269,7 @@ def compile_portraits(units, readings, shots, stores):
         for r in placed:
             s, (l, right) = r["store"], r["at"]
             s["a"], s["b"] = along(b, a, right), along(b, a, l)
-            plain[s["key"]] = {"seen": r["date"][:7], **held(r["portrait"], right - l)}
+            plain[s["key"]] = {"seen": r["date"][:7], **fitted(held(r["portrait"], right - l), right - l)}
             if r["name"]:
                 s["surveyName"], s["name"] = s["name"], r["name"]
             s["photoDate"] = r["date"][:7]
