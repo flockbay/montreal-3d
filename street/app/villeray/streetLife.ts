@@ -1,12 +1,13 @@
 import * as T from "three";
 import { unpacked } from "./unpacked";
 import { carFleet, type Car } from "./cars";
+import { outfit, type Outfit } from "./outfit";
 import { reflections } from "./reflections";
 import { pavementHeight } from "./slabs";
 import type { Season } from "./seasons";
 import type { Sky } from "./light";
 
-export type Life = {
+export type Life = Outfit & {
   cars: Car[];
 };
 type Cut = { axis: T.Vector4; span: T.Vector4 };
@@ -25,7 +26,18 @@ export function streetLife(
   const ground = (x: number, z: number) => pavementHeight(heights, x, z);
   const mirror = reflections(render, () => changed(false));
   const eye = new T.Vector3();
-  let cars: ReturnType<typeof carFleet> | undefined;
+  let cars: ReturnType<typeof carFleet> | undefined,
+    things: ReturnType<typeof outfit> | undefined;
+  // Where the viewer looks, and from how far; nothing is known before the first view.
+  let view: [x: number, z: number, range: number] | undefined;
+  const close = 165;
+  function arrange() {
+    cars?.follow(eye);
+    if (!things || !view) return;
+    const [x, z, range] = view;
+    things.visible = range < close;
+    if (things.visible && things.focus(x, z)) changed(true);
+  }
   async function load() {
     const file = await fetch("/district/streetlife.bin", { signal });
     if (!file.ok) return;
@@ -45,8 +57,9 @@ export function streetLife(
         }),
     );
     cars = carFleet(free, ground, snow, mirror, phone);
-    group.add(cars);
-    cars.follow(eye);
+    things = outfit(life, ground, snow, mirror, phone);
+    group.add(cars, things);
+    arrange();
     changed(true);
   }
   load().catch((e) => {
@@ -54,13 +67,15 @@ export function streetLife(
   });
   signal.addEventListener("abort", () => {
     cars?.dispose();
+    things?.dispose();
     mirror.dispose();
   });
   return Object.assign(group, {
     /** Moves the detail to the viewer. Called before each new view is drawn. */
-    follow(camera: T.PerspectiveCamera) {
+    follow(camera: T.PerspectiveCamera, x: number, z: number, range: number) {
       eye.copy(camera.position);
-      cars?.follow(eye);
+      view = [x, z, range];
+      arrange();
     },
     setSeason(season: Season, sky: Sky) {
       mirror

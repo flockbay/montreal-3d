@@ -602,7 +602,7 @@ export async function start(
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
     if (dirty) {
-      life.follow(camera);
+      life.follow(camera, t.x, t.z, r);
       lens.reset();
     }
     if (lens.take(world, camera, light.frame)) proceed();
