@@ -549,9 +549,9 @@ function woodGeometry(
 
 const plenty: Record<Age, [number, number, number, number]> = {
   // Sprays close by and further off, their size in metres and the points that draw the boughs.
-  young: [380, 100, 0.5, 110],
-  grown: [1500, 320, 0.76, 340],
-  great: [2700, 540, 0.98, 560],
+  young: [380, 150, 0.5, 110],
+  grown: [1500, 560, 0.76, 340],
+  great: [2700, 950, 0.98, 560],
 };
 
 /** One plant: leaves and wood, in full and in a lighter version. */

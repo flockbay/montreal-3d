@@ -99,7 +99,12 @@ export function arrange(
           for (let k = 0; k < 9; k++)
             add("bloom", 0.045, 0.045, color, leaf * (0.75 + 0.35 * random()), (random() - 0.5) * 0.42, (random() - 0.5) * 0.42);
         } else
-          add("leaf", kind === "ground_cover" ? 0.3 : kind === "conifer" ? 0.42 : 0.38, tall, color);
+          add(
+            "leaf",
+            kind === "ground_cover" ? 0.3 : Math.max(0.38, tall * (kind === "conifer" ? 0.28 : 0.4)),
+            tall,
+            color,
+          );
       }
   }
   return result;
