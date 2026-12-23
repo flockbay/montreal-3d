@@ -448,8 +448,9 @@ export type Dressing = {
 export function masonry(kit: Kit, wall: Frame, loop: P2[], f: Finish, list: Light[], dressing: Dressing = {}, others: Opening[] = []) {
   const { depth = 0.2, frame, glass, reveal, frameWidth = 0.08, bar = 0.07, sill, lintel, lintelSize = [0.24, 0.12, 0.03] } = dressing;
   const outline = ({ at: [a, y, w, h], head = "flat" }: Light) => arch(a, y, w, h, head, kit.sides(14));
+  // From afar a window is a dark patch on an unbroken wall.
   kit.wall(wall, loop, f, [
-    ...list.map((o): Opening => ({
+    ...(kit.far ? [] : list).map((o): Opening => ({
       loop: outline(o),
       depth,
       reveal,
@@ -462,7 +463,7 @@ export function masonry(kit: Kit, wall: Frame, loop: P2[], f: Finish, list: Ligh
     const [a, y, w, h] = o.at,
       top = o.transom ?? 0,
       style = { frame, glass: o.glass ?? glass, frameWidth, bar };
-    if (kit.far && !o.door) kit.glazing(wall, outline(o), -depth, style);
+    if (kit.far) kit.panel(wall, outline(o), o.glass ?? glass ?? ["glass", "#3a464c"], 0.02);
     else {
       const low = h - top;
       if (o.door) door(kit, wall, a, y, w, low, -depth, o.door);
@@ -473,7 +474,7 @@ export function masonry(kit: Kit, wall: Frame, loop: P2[], f: Finish, list: Ligh
     if (lintel && !o.bare && (o.head ?? "flat") === "flat") {
       const [tall, wide, out] = lintelSize;
       const strip = rect(a - w / 2 - wide, y + h, a + w / 2 + wide, y + h + tall);
-      if (kit.far) kit.panel(wall, strip, lintel, out);
+      if (!kit.fine) kit.panel(wall, strip, lintel, out);
       else kit.slab(wall, strip, 0, out, lintel, { bevel: 0.01 });
     }
   }
