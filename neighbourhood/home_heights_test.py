@@ -1,6 +1,6 @@
 import unittest
 
-from neighbourhood.home_heights import best, measure, usual, volumes
+from neighbourhood.home_heights import best, measure, settle, usual, volumes
 from neighbourhood.house_facts import carry, known
 from neighbourhood.house_release import leveled
 
@@ -65,6 +65,11 @@ class Heights(unittest.TestCase):
             for home in homes:
                 self.assertEqual(len(home["rings"]), 1)
                 self.assertLess(len(home["rings"][0]), 9)
+
+    def test_a_home_without_a_roof_takes_the_one_behind_it(self):
+        front = {"a": [0, 0], "b": [9, 0], "h": 12}
+        settle(WIDE | {"faces": [front], "homes": [{"h": 10, "rings": WIDE["rings"]}]})
+        self.assertEqual(front["h"], 10)
 
     def test_an_even_roof_stays_whole(self):
         self.assertEqual(leveled(WIDE["rings"], WIDE), [(WIDE["rings"], 7)])
