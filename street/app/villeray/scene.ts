@@ -3,6 +3,8 @@ import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight, skyDome, type Sky } from "./light";
 import { film } from "./film";
+import { around as cityAround } from "./around";
+import { clearSites, landmarks } from "./landmarks/index";
 import { gestures } from "./navigation";
 import {
   signTarget,
@@ -15,6 +17,8 @@ import {
 import { storefronts } from "./storefront";
 import { network, signs, pickPole } from "./streetFurniture";
 import { parkScene, type Park } from "./park";
+import { stadium } from "./landmarks/stadium";
+import { streetLife } from "./streetLife";
 import { openWater } from "./shoreline";
 import {
   pickRoute,
@@ -51,7 +55,8 @@ import {
 } from "./facades";
 import { complete, surroundings, type Details, type Outlines } from "./homes";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
-import { terrain, buildings, gardens, details } from "./model";
+import { terrain, buildings, details, frontsUpTo } from "./model";
+import { gardens, raise } from "./gardens";
 import { wallSurfaces } from "./surfaces";
 import { borrowed, typicals, type Typicals } from "./typical";
 import { lettering as signLettering } from "./lettering";
@@ -71,6 +76,7 @@ export async function start(
   municipalOn = true,
 ) {
   const phone = Math.min(screen.width, screen.height) < 600;
+  raise();
   // A phone shows no more than a quarter of the full photograph's pixels.
   const aerial = phone ? "ground-phone" : "ground";
   const drawn = (name: string) =>
@@ -89,6 +95,8 @@ export async function start(
     patternFile,
     facing,
     parkFile,
+    yardTreeFile,
+    roofFile,
   ] = await Promise.all([
     fetch("/district/district.bin", { signal }),
     new T.TextureLoader().loadAsync(`/district/${aerial}.webp`),
@@ -101,9 +109,12 @@ export async function start(
     drawn("patterns"),
     wallSurfaces().catch(() => undefined),
     fetch("/district/parks.bin", { signal }).catch(() => undefined),
+    fetch("/greenery/yard-trees.bin", { signal }).catch(() => undefined),
+    fetch("/district/roofs.bin", { signal }).catch(() => undefined),
   ]);
   if (!file.ok) throw Error("Missing map");
   const data: District = await unpacked(file);
+  clearSites(data);
   const fields: Park | undefined = parkFile?.ok
     ? await unpacked(parkFile)
     : undefined;
@@ -184,6 +195,9 @@ export async function start(
   render.shadowMap.type = T.PCFShadowMap;
   render.shadowMap.autoUpdate = false;
   const camera = new T.PerspectiveCamera(48, 1, 0.2, 9500);
+  let ready = false,
+    // The reflection needs the shadows of a first full picture.
+    lit = false;
   const light = daylight(phone);
   const lens = film(render, phone);
   const yards = await unpacked(yardFile);
@@ -208,7 +222,7 @@ export async function start(
       : new Map(),
     blocks = buildings(
       data,
-      texture,
+      roofFile?.ok ? await unpacked(roofFile) : {},
       elevations,
       drawings,
       paths.snow,
@@ -248,6 +262,16 @@ export async function start(
     bark,
     [...fitted.flatMap((d) => d.hedges ?? []), ...architecture.hedges],
     architecture.canPlant,
+    {
+      render,
+      phone,
+      signal,
+      changed() {
+        render.shadowMap.needsUpdate = true;
+        refresh();
+      },
+    },
+    yardTreeFile?.ok ? await unpacked(yardTreeFile) : [],
   );
   architecture.grow(trees.shrub.shape, trees.shrub.leaves);
   function showMunicipal(on: boolean) {
@@ -261,8 +285,8 @@ export async function start(
   world.add(
     surface.group,
     blocks,
+    blocks.outfit,
     architecture,
-    trees,
     light.group,
   );
   world.traverse((o) => {
@@ -271,9 +295,26 @@ export async function start(
       o.receiveShadow = true;
     }
   });
-  world.add(paths.grass);
+  world.add(trees, paths.grass);
+  const monuments = landmarks(data, render, phone, paths.snow);
+  world.add(monuments);
   const park = fields && parkScene(fields, data.heights, paths.snow, refresh);
   if (park) world.add(park);
+  const arena = stadium(data.heights, paths.snow, [surface.material], phone);
+  world.add(arena);
+  const life = streetLife(
+    render,
+    data.heights,
+    paths.snow,
+    architecture.cuts,
+    phone,
+    (shadows) => {
+      if (shadows) render.shadowMap.needsUpdate = true;
+      refresh();
+    },
+    signal,
+  );
+  world.add(life);
   const dome = skyDome(phone, refresh);
   world.add(dome);
   const water =
@@ -300,8 +341,8 @@ export async function start(
     Season,
     { sky: Sky; sun: string; height: number; power: number; fill: number }
   > = {
-    spring: { sky: "summer", sun: "#fff0dc", height: 44, power: 6.2, fill: 0.62 },
-    summer: { sky: "summer", sun: "#ffeed6", height: 48, power: 6.8, fill: 0.5 },
+    spring: { sky: "summer", sun: "#fff6ea", height: 44, power: 6.2, fill: 0.62 },
+    summer: { sky: "summer", sun: "#fff4e4", height: 48, power: 6.8, fill: 0.5 },
     autumn: { sky: "winter", sun: "#ffdcb0", height: 29, power: 6.2, fill: 0.5 },
     winter: { sky: "winter", sun: "#ffe9d2", height: 23, power: 4.6, fill: 0.55 },
   };
@@ -319,6 +360,8 @@ export async function start(
     paths.snow.value = season === "winter" ? 1 : 0;
     architecture.setWinter(season === "winter");
     park?.setWinter(season === "winter");
+    arena.setWinter(season === "winter");
+    life.setSeason(season, sky);
     water?.setWinter(season === "winter");
     const turf = paths.grassTint.value;
     if (season === "autumn") turf.setRGB(1.55, 0.91, 0.72);
@@ -341,6 +384,7 @@ export async function start(
   const outside = (x: number, z: number) =>
     !inside([x, z], data.jarry.pond) &&
     !park?.solid(x, z) &&
+    !arena.solid(x, z) &&
     !hits.some(
       ({ b, r }) =>
         Math.abs(b.center[0] - x) <= r &&
@@ -492,9 +536,6 @@ export async function start(
     close.dispose();
     close = undefined;
   }
-  let ready = false,
-    // The reflection needs the shadows of a first full picture.
-    lit = false;
   function proceed() {
     if (!frame) frame = requestAnimationFrame(draw);
   }
@@ -577,9 +618,13 @@ export async function start(
       paths.update(t.x, t.z, close.approaches);
       render.shadowMap.needsUpdate = true;
     }
-    architecture.visible = municipalOn && r < 500;
-    trees.setRange(r);
+    architecture.visible = municipalOn && r < frontsUpTo;
+    for (const m of blocks.children)
+      if (m.userData.far) m.visible = municipalOn && r >= frontsUpTo;
+    if (blocks.outfit.focus(t.x, t.z, walking ? 60 : r, r < 165 ? near : 0))
+      render.shadowMap.needsUpdate = true;
     park?.setRange(r);
+    arena.follow(camera.position);
     water?.setRange(r);
     showDrives.value = architecture.visible;
     if (trees.frontage)
@@ -592,6 +637,8 @@ export async function start(
     bikeRoutes.visible = paths.bikes && r >= 115;
     bikeRoutes.material.linewidth = r > 1800 ? 2.8 : 4.5;
     bikeRoutes.material.depthTest = r < 430;
+    camera.updateMatrixWorld();
+    if (monuments.view(camera.position)) render.shadowMap.needsUpdate = true;
     if (light.follow(t.x, t.y, t.z, walking ? 20 : r))
       render.shadowMap.needsUpdate = true;
     camera.fov = walking ? (camera.aspect < 0.8 ? 94 : 71) : 48;
@@ -600,7 +647,9 @@ export async function start(
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
+    if (trees.visible) trees.look(camera);
     if (dirty) {
+      life.follow(camera);
       lens.reset();
       if (lit) water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
@@ -910,7 +959,7 @@ export async function start(
         ),
         camera,
       );
-      const hit = ray.intersectObject(blocks, true)[0];
+      const hit = ray.intersectObjects([blocks, monuments], true)[0];
       if (poles?.visible) {
         const pole = pickPole(
           ray,
@@ -1063,6 +1112,7 @@ export async function start(
     texture.dispose();
     paths.dispose();
     water?.drain();
+    trees.dispose();
     world.traverse((m) => {
       if (m instanceof T.Mesh) {
         m.geometry.dispose();
@@ -1081,6 +1131,15 @@ export async function start(
     refresh();
   });
   draw(performance.now());
+  cityAround(phone, paths.snow, signal)
+    .then((city) => {
+      world.add(city);
+      render.shadowMap.needsUpdate = true;
+      refresh();
+    })
+    .catch((error) => {
+      if (!signal.aborted) console.warn("City beyond unavailable", error);
+    });
   return {
     setSeason,
     rows,

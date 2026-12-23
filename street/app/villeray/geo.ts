@@ -24,6 +24,8 @@ export type Face = {
 };
 export type Roof = {
   id: number;
+  // Drawn by its own model.
+  modelled?: boolean;
   center: Point;
   rings: Point[][];
   front: number[];

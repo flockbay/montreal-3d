@@ -5,19 +5,6 @@ import { pavementHeight } from "./slabs";
 import { pavingScans, surfaceShader } from "../paving";
 
 type Site = [number, number, number];
-type Stands = [
-  "stands",
-  Site,
-  // First column, first row, columns and rows of one-metre cells.
-  [number, number, number, number],
-  // Height of every grid corner above the court, in steps of 5 cm.
-  number[],
-  // One digit per cell: whether something is built there.
-  string,
-  // Corners on the edge that slide onto the smooth outline: index, across, along.
-  [number, number, number][],
-];
-type Hall = ["hall", number, Point[][]];
 export type Park = {
   surfaces: Record<string, number[]>;
   outlines: Record<string, Point[][][]>;
@@ -29,8 +16,6 @@ export type Park = {
   ][];
   items: Record<string, number[][]>;
   shelters: [number, number, string, Point[]][];
-  arena: (Hall | Stands)[];
-  standPhoto: [number, number, number, number] | null;
   shore: { level: number; reeds: Point[][]; stones: Point[][] };
   replaced: number[];
 };
@@ -273,175 +258,6 @@ function paintMesh(park: Park, y: (x: number, z: number) => number) {
   const mesh = new T.Mesh(g, material);
   mesh.receiveShadow = true;
   return mesh;
-}
-
-// Stands rise in rows as the laser survey measured them, under the seats' own photograph.
-function arenaMeshes(
-  park: Park,
-  y: (x: number, z: number) => number,
-  snow: { value: number },
-  refresh: () => void,
-) {
-  const group = new T.Group();
-  const tops: number[] = [],
-    uv: number[] = [],
-    roofs: number[] = [],
-    roofUv: number[] = [],
-    walls: number[] = [],
-    tint: number[] = [];
-  const concrete = new T.Color("#a7a9a6"),
-    shade = new T.Color("#74787a"),
-    cladding = new T.Color("#c9cdcd");
-  const [px0, pz0, px1, pz1] = park.standPhoto ?? [0, 0, 1, 1];
-  const above = (x: number, z: number) => [
-    (x - px0) / (px1 - px0),
-    1 - (z - pz0) / (pz1 - pz0),
-  ];
-  // `out` is where the wall faces, which its shadows and light depend on.
-  function quad(p: number[][], color: T.Color, out: number[]) {
-    const [a, b, , d] = p.map((q) => new T.Vector3(...q));
-    const faces =
-      b
-        .sub(a)
-        .cross(d.sub(a))
-        .dot(new T.Vector3(...out)) > 0;
-    for (const i of faces ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
-      walls.push(...p[i]);
-      tint.push(color.r, color.g, color.b);
-    }
-  }
-  for (const part of park.arena) {
-    if (part[0] === "hall") {
-      const [, h, [ring]] = part;
-      const base = Math.min(...ring.map(([x, z]) => y(x, z)));
-      const cx = ring.reduce((n, p) => n + p[0], 0) / ring.length,
-        cz = ring.reduce((n, p) => n + p[1], 0) / ring.length;
-      ring.forEach((a, i) => {
-        const b = ring[(i + 1) % ring.length];
-        const out = [(a[0] + b[0]) / 2 - cx, 0, (a[1] + b[1]) / 2 - cz];
-        const wall = (low: number, high: number, color: T.Color) =>
-          quad(
-            [
-              [a[0], base + low, a[1]],
-              [b[0], base + low, b[1]],
-              [b[0], base + high, b[1]],
-              [a[0], base + high, a[1]],
-            ],
-            color,
-            out,
-          );
-        wall(-1, 1.2, shade);
-        wall(1.2, h - 0.6, cladding);
-        wall(h - 0.6, h + 0.4, concrete);
-      });
-      const flat = T.ShapeUtils.triangulateShape(
-        ring.map(([x, z]) => new T.Vector2(x, z)),
-        [],
-      );
-      for (const t of flat)
-        for (const i of t) {
-          roofs.push(ring[i][0], base + h, ring[i][1]);
-          roofUv.push(...above(ring[i][0], ring[i][1]));
-        }
-      continue;
-    }
-    const [, site, [x0, z0, w, d], rise, cells, moved] = part;
-    const base = y(site[0], site[1]);
-    const shift = new Map(moved.map(([k, u, v]) => [k, [u, v]]));
-    const stand = (i: number, j: number) =>
-      i >= 0 && j >= 0 && i < w && j < d && cells[j * w + i] === "1";
-    const corner = (i: number, j: number) => {
-      const k = j * (w + 1) + i,
-        [u, v] = shift.get(k) ?? [0, 0];
-      const [x, z] = parkOffset(site, x0 + i + u, z0 + j + v);
-      return [x, Math.max(base + rise[k] / 20, y(x, z) + 0.05), z];
-    };
-    for (let j = 0; j < d; j++)
-      for (let i = 0; i < w; i++) {
-        if (!stand(i, j)) continue;
-        const c = [
-          corner(i, j),
-          corner(i + 1, j),
-          corner(i + 1, j + 1),
-          corner(i, j + 1),
-        ];
-        const levels = c.map((p) => p[1]);
-        // A jump of a storey is a wall, which the view from above cannot show.
-        if (Math.max(...levels) - Math.min(...levels) > 2.2)
-          quad([c[0], c[3], c[2], c[1]], concrete, [0, 1, 0]);
-        else
-          for (const k of [0, 2, 1, 0, 3, 2]) {
-            tops.push(...c[k]);
-            uv.push(...above(c[k][0], c[k][2]));
-          }
-        for (const [k, open] of [
-          [0, !stand(i, j - 1)],
-          [1, !stand(i + 1, j)],
-          [2, !stand(i, j + 1)],
-          [3, !stand(i - 1, j)],
-        ] as const) {
-          if (!open) continue;
-          const a = c[k],
-            b = c[(k + 1) % 4];
-          const far = c[(k + 2) % 4];
-          const foot = (p: number[]) => [p[0], y(p[0], p[2]) - 0.3, p[2]];
-          quad(
-            [foot(a), foot(b), b, a],
-            Math.max(a[1], b[1]) - base > 6 ? cladding : shade,
-            [b[0] - far[0], 0, b[2] - far[2]],
-          );
-        }
-      }
-  }
-  const powder = (material: T.Material, flat: string) =>
-    (material.onBeforeCompile = (shader) => {
-      shader.uniforms.snow = snow;
-      shader.fragmentShader =
-        "uniform float snow;\n" +
-        shader.fragmentShader.replace(
-          "#include <color_fragment>",
-          `#include <color_fragment>
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.79,.86),snow*${flat});`,
-        );
-    });
-  function mesh(position: number[], material: T.MeshLambertMaterial) {
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
-    g.computeVertexNormals();
-    const m = new T.Mesh(g, material);
-    m.castShadow = m.receiveShadow = true;
-    group.add(m);
-    return g;
-  }
-  if (walls.length) {
-    const material = new T.MeshLambertMaterial({
-      vertexColors: true,
-      side: T.DoubleSide,
-    });
-    powder(material, "smoothstep(.55,.8,abs(vNormal.y))*0.");
-    mesh(walls, material).setAttribute(
-      "color",
-      new T.Float32BufferAttribute(tint, 3),
-    );
-  }
-  if (tops.length) {
-    const map = new T.TextureLoader().load("/district/stands.webp", refresh);
-    map.colorSpace = T.SRGBColorSpace;
-    map.anisotropy = 4;
-    const material = new T.MeshLambertMaterial({ map, side: T.DoubleSide });
-    powder(material, ".88");
-    for (const [points, places] of [
-      [tops, uv],
-      [roofs, roofUv],
-    ])
-      mesh(points, material).setAttribute(
-        "uv",
-        new T.Float32BufferAttribute(places, 2),
-      );
-    // A flat roof only receives shadows: the walls already cast its outline.
-    group.children.at(-1)!.castShadow = false;
-  }
-  return group;
 }
 
 function equipment(park: Park, y: (x: number, z: number) => number) {
@@ -975,10 +791,7 @@ export function parkScene(
   const { group, sheets } = equipment(park, y);
   const paint = paintMesh(park, y);
   group.add(groundMesh(park, y, snow, refresh), paint);
-  group.add(arenaMeshes(park, y, snow, refresh));
-  const halls = park.arena.filter((a): a is Hall => a[0] === "hall"),
-    stands = park.arena.filter((a): a is Stands => a[0] === "stands"),
-    pools = park.outlines.pool ?? [];
+  const pools = park.outlines.pool ?? [];
   return Object.assign(group, {
     setWinter(on: boolean) {
       paint.visible = !on;
@@ -986,19 +799,9 @@ export function parkScene(
     setRange(range: number) {
       sheets.visible = range < 1000;
     },
-    // Where a walker cannot stand: indoors, on the seats or in the water.
+    // Where a walker cannot stand: in the water.
     solid(x: number, z: number) {
-      return (
-        halls.some(([, , rings]) => inside([x, z], rings)) ||
-        pools.some((rings) => inside([x, z], rings)) ||
-        stands.some(([, [cx, cz, angle], [x0, z0, w, d], , cells]) => {
-          const c = Math.cos(angle),
-            s = Math.sin(angle);
-          const i = Math.floor(c * (x - cx) - s * (z - cz)) - x0,
-            j = Math.floor(s * (x - cx) + c * (z - cz)) - z0;
-          return i >= 0 && j >= 0 && i < w && j < d && cells[j * w + i] === "1";
-        })
-      );
+      return pools.some((rings) => inside([x, z], rings));
     },
   });
 }

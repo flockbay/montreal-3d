@@ -24,6 +24,7 @@ from neighbourhood.park_shapes import offset
 WORK = ROOT / "runs/parks"
 OUT = ROOT / "street/public/district/parks.bin"
 TRACED = Path(__file__).with_name("park_traced.json")
+STADIUM = ROOT / "street/app/villeray/landmarks/stadium.json"
 PIXEL = 0.2
 # The survey's level of the pond, on the scale of the district's heights.
 WATER = 5.93
@@ -515,110 +516,14 @@ def inferred_masts(polygon, count):
     ]
 
 
-def stadium(footprints, courts, floors, halls):
-    """Stands from the laser survey, on a metre grid lined up with the centre court.
-
-    The courts are dug in, so the lower seats sit on the surveyed ground. Heights are
-    therefore measured from the court itself instead of from the ground beside it.
-    """
-    out = []
-    with rasterio.open(ROOT / "data/surface.tif") as top, rasterio.open(
-        ROOT / "data/ground.tif"
-    ) as low:
-        level = cv.bilateralFilter(cv.medianBlur(top.read(1).astype("f"), 3), 5, 1.2, 1.4)
-        soil = low.read(1).astype("f")
-        inverse = ~top.transform
-
-    def sample(raster, points):
-        p = np.asarray(points)
-        col, row = inverse * (p[:, 0] + E, N - p[:, 1])
-        return cv.remap(
-            raster,
-            (np.float32(col) - 0.5)[:, None],
-            (np.float32(row) - 0.5)[:, None],
-            cv.INTER_LINEAR,
-        ).ravel()
-
-    def height(points):
-        return np.clip(sample(level, points) - sample(soil, points), 0, 40)
-
-    for hall in halls:
-        (x, z, angle), length, width = frame(hall)
-        # A hall made of two flat roofs is cut where the laser height jumps.
-        steps = np.arange(-length / 2 + 2, length / 2 - 2)
-        profile = np.array(
-            [
-                np.median(height([offset((x, z, angle), u, v) for v in np.linspace(-width / 3, width / 3, 9)]))
-                for u in steps
-            ]
-        )
-        jump = int(np.argmax(np.abs(profile[6:] - profile[:-6]))) + 3
-        parts = [(-length / 2, steps[jump], profile[:jump]), (steps[jump], length / 2, profile[jump:])]
-        for a, b, h in parts:
-            block = [offset((x, z, angle), *c) for c in shapes.box(a, -width / 2, b, width / 2)]
-            out.append(("hall", round(float(np.median(h)), 2), rings(sh.Polygon(block))))
-    for footprint, site in zip(footprints, courts):
-        ground = footprint.difference(sh.union_all(halls).buffer(4))
-        corners = np.array(ground.envelope.buffer(4).exterior.coords)
-        c, s = math.cos(site[2]), math.sin(site[2])
-        gap = corners - site[:2]
-        u, v = c * gap[:, 0] - s * gap[:, 1], s * gap[:, 0] + c * gap[:, 1]
-        us, vs = np.arange(math.floor(u.min()), u.max()), np.arange(math.floor(v.min()), v.max())
-        grid = np.stack(np.meshgrid(us, vs), -1).reshape(-1, 2)
-        points = place(site, grid + 0.5)
-        court = sample(soil, [site[:2]])[0]
-        street = np.percentile(sample(soil, np.array(ground.exterior.coords)), 25)
-        here = sample(level, points)
-        built = (height(points) > 0.9) | (here < street - 0.4)
-        inside = sh.contains_xy(ground.buffer(1.2), points[:, 0], points[:, 1])
-        floor = sh.union_all(floors).buffer(0.3)
-        cells = (inside & built & ~sh.contains_xy(floor, points[:, 0], points[:, 1])).reshape(len(vs), len(us))
-        cells = cv.morphologyEx(cells.astype(np.uint8), cv.MORPH_CLOSE, np.ones((3, 3), np.uint8))
-        cells[sh.contains_xy(floor, points[:, 0], points[:, 1]).reshape(cells.shape)] = 0
-        _, label, stats, _ = cv.connectedComponentsWithStats(cells, connectivity=4)
-        cells[stats[label, cv.CC_STAT_AREA] < 25] = 0
-        # The walkway between two tiers belongs to the stadium as well.
-        apart = cv.connectedComponents(np.pad(1 - cells, 1, constant_values=1), connectivity=4)[1][1:-1, 1:-1]
-        cells[(apart != 0) & (apart != apart[0, 0])] = 1
-        cells[sh.contains_xy(floor, points[:, 0], points[:, 1]).reshape(cells.shape)] = 0
-        middle = sample(level, points).reshape(cells.shape) - court
-        # Beyond the edge of a roof the survey slides down to the street over a metre
-        # or two. Those cells go, so that the outer wall stands upright.
-        for _ in range(3):
-            around = np.pad(cells, 1)
-            outside = cv.connectedComponents(1 - around, connectivity=4)[1]
-            outside = cv.dilate((outside == outside[0, 0]).astype(np.uint8), np.ones((3, 3), np.uint8))[1:-1, 1:-1]
-            peak = cv.dilate(np.where(cells, middle, -99).astype("f"), np.ones((3, 3), np.uint8))
-            cells[(outside > 0) & (peak - middle > 1.8)] = 0
-        corners = np.stack(np.meshgrid(np.append(us, us[-1] + 1), np.append(vs, vs[-1] + 1)), -1).reshape(-1, 2)
-        rise = sample(level, place(site, corners)) - court
-        # A corner on the outer edge takes the height of the seats, not of the drop beside them.
-        padded = np.pad(np.where(cells, middle, -np.inf), 1, constant_values=-np.inf)
-        beside = np.stack([padded[:-1, :-1], padded[1:, :-1], padded[:-1, 1:], padded[1:, 1:]])
-        rim = np.isinf(beside).any(0) & np.isfinite(beside).any(0)
-        rise = np.where(rim, beside.max(0), rise.reshape(rim.shape)).ravel()
-        # Corners on the edge slide onto a smooth outline instead of following the grid.
-        mask = sh.union_all([sh.box(us[i], vs[j], us[i] + 1, vs[j] + 1) for j, i in np.argwhere(cells)])
-        mask = sh.union_all([sh.Polygon(g.exterior) for g in sh.get_parts(mask)])
-        outline = mask.buffer(1.6).buffer(-3.2).buffer(1.6).boundary
-        moved = []
-        edge = sh.dwithin(sh.points(corners), mask.boundary, 0.01)
-        for k in np.flatnonzero(edge):
-            q = sh.Point(corners[k])
-            t = outline.interpolate(outline.project(q))
-            du, dv = np.clip([t.x - q.x, t.y - q.y], -0.8, 0.8)
-            moved.append([int(k), round(float(du), 2), round(float(dv), 2)])
-        out.append(
-            (
-                "stands",
-                [round(float(q), 3) for q in site],
-                [int(us[0]), int(vs[0]), len(us), len(vs)],
-                np.round(rise * 20).astype(int).tolist(),
-                "".join(map(str, cells.ravel())),
-                moved,
-            )
-        )
-    return out
+def landmark_ground():
+    """The hand-made stadium's walls, the ground it digs away, and small roofs it replaces."""
+    plan = json.loads(STADIUM.read_text())
+    u, v, r = plan["round"]
+    dug = sh.union_all([*(sh.box(*b) for b in plan["sunk"]), sh.Point(u, v).buffer(r, 32)])
+    walls = sh.union_all([dug, *map(sh.Polygon, plan["closed"])])
+    walls, dug = (sh.transform(g, lambda p: place(plan["site"], p)) for g in (walls, dug))
+    return walls, dug, plan["replaced"]
 
 
 def compile_park(name, bounds, photo, facilities, roofs):
@@ -720,7 +625,7 @@ def compile_park(name, bounds, photo, facilities, roofs):
             ground = ground.difference(drawn.buffer(0.9)).buffer(-0.5, 2).buffer(1.5, 3)
             park.surface(kind, ground.intersection(near.union(around)).difference(sh.union_all([drawn, taken])).simplify(0.06))
 
-    sites = {}
+    arena, dug, replaced = landmark_ground()
     masts = [tuple(p[0]) for t, p, _ in shapes_of if t.get("man_made") == "mast"]
     lights = [(x, z, 0) for x, z in masts]
     for t, p, g in sorted(pitches, key=lambda r: -r[2].area):
@@ -736,14 +641,14 @@ def compile_park(name, bounds, photo, facilities, roofs):
                 lights += inferred_masts(g, 6)
         elif sport == "baseball":
             ballfield(park, g, backstops)
-        elif sport in ("tennis", "basketball"):
-            if sport == "tennis" and g.area < 500:
-                sites[middle] = fit(photo, g, shapes.tennis, fixed=(23.77, 10.97))[0]
-                g = g.buffer(5.5, join_style="mitre")
-            else:
-                park.fence("mesh", 3.6 if sport == "tennis" else 2.4, g.buffer(0 if sport == "tennis" else 1.8, join_style="mitre").exterior.coords)
-                if t.get("lit") == "yes":
-                    lights += inferred_masts(g, 4)[:: 1 if sport == "basketball" else 3]
+        elif sport == "tennis":
+            # The stadium draws its own two courts, and the fences and lights of the others.
+            if not arena.contains(g):
+                court(park, g, sport)
+        elif sport == "basketball":
+            park.fence("mesh", 2.4, g.buffer(1.8, join_style="mitre").exterior.coords)
+            if t.get("lit") == "yes":
+                lights += inferred_masts(g, 4)
             court(park, g, sport)
         elif sport == "roller_hockey":
             hockey(park, g)
@@ -793,8 +698,9 @@ def compile_park(name, bounds, photo, facilities, roofs):
             park.surface("concrete", decks.buffer(2).buffer(-3).buffer(1).intersection(g).difference(built))
             park.fence("picket", 1.8, g.exterior.coords)
         elif leisure == "bleachers":
-            target = min((q for _, _, q in pitches), key=lambda q: q.distance(g)).centroid
-            park.add("stand", *facing(g, target.coords[0]))
+            sport, target = min(((k.get("sport"), q) for k, _, q in pitches), key=lambda r: r[1].distance(g))
+            if sport != "tennis":
+                park.add("stand", *facing(g, target.centroid.coords[0]))
     for t, p, g in shapes_of:
         if g is not None and t.get("leisure") == "swimming_pool":
             park.surface("concrete", g.buffer(0.35, join_style="mitre"))
@@ -838,44 +744,13 @@ def compile_park(name, bounds, photo, facilities, roofs):
             roof = min(known["buildings"], key=lambda r: math.dist(r["center"], g.centroid.coords[0]))
             if math.dist(roof["center"], g.centroid.coords[0]) < 6:
                 shelters.append((roof["id"], roof["h"], roof["color"], rings(g)[0]))
-    halls = [g for t, _, g in shapes_of if g is not None and t.get("sport") == "tennis" and t.get("leisure") == "sports_centre"]
-    centre = list(sites.values())
-    bowls = []
-    replaced = []
-    for site in centre:
-        # The city's outline of a stadium leaves its court out.
-        roof = min(
-            (r for r in known["buildings"] if sh.Polygon(r["rings"][0]).area > 2000),
-            key=lambda r: sh.Polygon(r["rings"][0]).distance(sh.Point(site[:2])),
-        )
-        replaced.append(roof["id"])
-        whole = sh.Polygon(roof["rings"][0])
-        bowls.append(sh.Polygon(whole.exterior))
-    floors = [g for _, _, g in pitches if any(g.contains(sh.Point(s[:2])) for s in centre)]
-    arena = stadium(bowls, centre, floors, halls) if centre else []
-    return park, shelters, arena, sorted({*replaced, *(s[0] for s in shelters)})
-
-
-def stand_photo(photo, arena):
-    """The photograph over the stands, whose seats and aisles it shows from above."""
-    corners = [
-        offset(site, x + a * w, z + b * d)
-        for _, site, size, *_ in (r for r in arena if r[0] == "stands")
-        for x, z, w, d in [size]
-        for a in (0, 1)
-        for b in (0, 1)
+    inside = [
+        r["id"]
+        for r in known["buildings"]
+        if arena.intersection(sh.Polygon(r["rings"][0])).area > 0.5 * sh.Polygon(r["rings"][0]).area
     ]
-    corners += [p for r in arena if r[0] == "hall" for p in r[2][0]]
-    if not corners:
-        return None
-    x0, z0 = np.floor(np.min(corners, 0)).astype(int)
-    x1, z1 = np.ceil(np.max(corners, 0)).astype(int)
-    i, j = np.round((np.array([x0, z0]) - photo.origin) / PIXEL).astype(int)
-    k, l = np.round((np.array([x1, z1]) - photo.origin) / PIXEL).astype(int)
-    crop = cv.cvtColor(photo.rgb[j:l, i:k], cv.COLOR_RGB2BGR)
-    crop = np.clip(crop * 1.25 + 8, 0, 255).astype(np.uint8)
-    cv.imwrite(str(OUT.with_name("stands.webp")), crop, [cv.IMWRITE_WEBP_QUALITY, 80])
-    return [int(v) for v in (x0, z0, x1, z1)]
+    park.surfaces = [(k, g.difference(dug)) for k, g in park.surfaces]
+    return park, shelters, arena, sorted({*replaced, *inside, *(s[0] for s in shelters)})
 
 
 def build():
@@ -888,7 +763,6 @@ def build():
     bounds = (-1010, 650, -10, 1500)
     photo = Aerial(cv.cvtColor(cv.imread(str(WORK / "aerial.png")), cv.COLOR_BGR2RGB), bounds[:2])
     park, shelters, arena, replaced = compile_park("Parc Jarry", bounds, photo, facilities, None)
-    extent = stand_photo(photo, arena)
     known = json.loads(gzip.decompress((OUT.parent / "district.bin").read_bytes()))
     with rasterio.open(PHOTO) as source:
         others, _ = compile_grounds(park, known, source)
@@ -906,18 +780,18 @@ def build():
         "fences": [[k, h, np.round(p, 2).ravel().tolist()] for k, h, p in park.fences],
         "items": park.items,
         "shelters": shelters,
-        "arena": arena,
-        "standPhoto": extent,
         "replaced": replaced,
         "shore": {"level": WATER, **{k: json.loads(TRACED.read_text())[k] for k in ("reeds", "stones")}},
     }
+    # No grass grows under the stadium either.
+    record["outlines"]["arena"] = [rings(g) for g in sh.get_parts(arena.simplify(0.1))]
     raw = json.dumps(record, separators=(",", ":")).encode()
     OUT.write_bytes(gzip.compress(raw, 9, mtime=0))
     for row in park.report:
         print(*row)
     print({k: len(v) // 6 for k, v in record["surfaces"].items()}, "triangles")
     print({k: len(v) for k, v in park.items.items()}, len(park.fences), "fences")
-    print("shelters", [s[:3] for s in shelters], "arena", [a[:2] for a in arena], "replaced", replaced)
+    print("shelters", [s[:3] for s in shelters], "replaced", replaced)
     print(len(OUT.read_bytes()) // 1000, "KB")
 
 
