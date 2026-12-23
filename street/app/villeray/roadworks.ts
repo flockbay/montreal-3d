@@ -1,5 +1,6 @@
 import * as T from "three";
 import { subdivide, type Vertex } from "./slabs";
+import { axisPoint, lanesOf, lengthOf, passes } from "./axes";
 import type { Point } from "./geo";
 import { laneWear } from "./lanes";
 import type { pavingScans } from "../paving";
@@ -41,6 +42,7 @@ const kinds = {
   asphalt: 9,
   verge: 10,
   stain: 11,
+  crack: 12,
 };
 type Kind = keyof typeof kinds;
 
@@ -332,7 +334,7 @@ export function roadworks(
             a*=1.-.5*snow;
           }else if(kind==4){
             float tone=.6+.75*fract(seed*3.31);
-            c=vec3(.118,.122,.13)*tone*(1.+grain*2.1+fine*1.1+blotch*.5);
+            c=vec3(.121,.121,.121)*tone*(1.+grain*2.1+fine*1.1+blotch*.5);
             float along=min(at.x,size.x-at.x);
             float d=min(edge,along)+fine*.03;
             a=smoothstep(0.,.02+soft,d)*.92;
@@ -342,7 +344,7 @@ export function roadworks(
           }else if(kind==5){
             a=pow(max(0.,1.-at.y*at.y),1.5)*(.1+.5*seed)*clamp(.75+broad*5.+blotch*1.5,.1,1.5);
             a*=smoothstep(0.,7.,min(at.x,size.x-at.x));
-            c=vec3(.052,.053,.056); a=clamp(a,0.,.6);
+            c=vec3(.052,.052,.052); a=clamp(a,0.,.6);
           }else if(kind==6){
             float r=length(at);
             float bump=step(.42,fract(at.x*4.5+.25))*step(.42,fract(at.y*4.5+.25));
@@ -366,8 +368,8 @@ export function roadworks(
             c*=1.-.62*joint*min(1.,.03/soft)-.55*crack;
           }else if(kind==9){
             float crack=rough(fractured,street.yx*vec2(.19,.23),.35);
-            c=vec3(.15,.152,.156)*clamp(1.+grain*2.+blotch*.9+broad*3.+crack*(1.1+seed*2.),.3,1.8);
-            c=mix(c,vec3(.06,.061,.066),step(.62,dice(floor(street/vec2(5.3,7.1))))*.35*smoothstep(-.1,.1,broad*3.+.05));
+            c=vec3(.152,.151,.149)*clamp(1.+grain*2.+blotch*.9+broad*3.+crack*(1.1+seed*2.),.3,1.8);
+            c=mix(c,vec3(.061,.061,.061),step(.62,dice(floor(street/vec2(5.3,7.1))))*.35*smoothstep(-.1,.1,broad*3.+.05));
           }else if(kind==10){
             // Weeds and grit creep in from the yards.
             float reach=.5-.5*at.y;
@@ -375,6 +377,11 @@ export function roadworks(
             a=smoothstep(.0,.25,weed-reach*1.05)*.95;
             float leaf=dice(floor(street*38.));
             c=mix(vec3(.17,.145,.105),mix(vec3(.075,.12,.03),vec3(.16,.2,.055),leaf),smoothstep(.12,.42,weed-reach*.8));
+          }else if(kind==12){
+            // An open crack: sharp, ragged, and closed in places.
+            float open=.5+rough(castStone,vec2(at.x*.6,seed*17.),.49)*4.;
+            a=smoothstep(.05,.5,1.-abs(at.y)-.3+open*.55)*smoothstep(.1,.35,open+.2)*(.5+.4*seed)*(1.-.8*snow);
+            c=vec3(.02);
           }else{
             float r=length(at);
             a=smoothstep(1.,.15,r+grain*1.6+blotch*1.4)*.42*seed;
@@ -399,30 +406,6 @@ export function roadworks(
     group.add(mesh);
     return mesh;
   };
-
-  const axisPoint = (points: Point[], s: number, off: number): Point => {
-    for (let i = 1; i < points.length; i++) {
-      const [x, z] = points[i - 1],
-        [u, v] = points[i],
-        l = Math.hypot(u - x, v - z);
-      if (s <= l || i === points.length - 1) {
-        const t = s / l;
-        return [
-          x + (u - x) * t - ((v - z) / l) * off,
-          z + (v - z) * t + ((u - x) / l) * off,
-        ];
-      }
-      s -= l;
-    }
-    return points[0];
-  };
-  const reachOf = (points: Point[]) =>
-    points
-      .slice(1)
-      .reduce(
-        (l, p, i) => l + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]),
-        0,
-      );
 
   // The whole district, in large squares: lanes, wear, patches, paint and covers.
   const block = 900;
@@ -461,13 +444,7 @@ export function roadworks(
     if (a === null || b === null || b - a < 12) continue;
     const dice = random(i + 11);
     const under = layer(...points[0], 0);
-    const lanes = oneway
-      ? main && right + left > 12
-        ? [-1.8, 1.8]
-        : [0]
-      : main && right + left > 15
-        ? [-5, -1.7, 1.7, 5]
-        : [-1.75, 1.75];
+    const lanes = lanesOf(right, left, main, oneway);
     const run = (off: number, from: number, to: number): Point[] => {
       const n = Math.max(1, Math.ceil((to - from) / 14));
       return Array.from({ length: n + 1 }, (_, k) =>
@@ -480,7 +457,7 @@ export function roadworks(
           run(lane + track, a - 4, b + 4),
           track ? 1.05 : 0.7,
           "wear",
-          (track ? 0.4 : 0.3) * (main ? 1.1 : 0.8),
+          (track ? 0.62 : 0.34) * (main ? 1.1 : 0.85),
           5,
         );
     // Trenches cut for pipes: long ones along a lane, short ones to a house.
@@ -516,7 +493,7 @@ export function roadworks(
           dice(),
         );
       }
-      s += 9 + dice() * 34;
+      s += 6 + dice() * 24;
     }
   }
   data.paint.forEach(([x, z, u, v, w, kind], i) => {
@@ -560,79 +537,142 @@ export function roadworks(
   details.frustumCulled = false;
   function detail(cx: number, cz: number) {
     const marks = new Marks(ground, 0.008);
-    for (const [i, [points, right, left, a, b, main]] of data.axes.entries()) {
+    for (const [
+      i,
+      [points, right, left, a, b, main, oneway],
+    ] of data.axes.entries()) {
       if (a === null || b === null) continue;
-      if (
-        !points.some(([x, z], k) => {
-          const q = points[k + 1] ?? points[k];
-          const dx = q[0] - x,
-            dz = q[1] - z;
-          const t = Math.max(
-            0,
-            Math.min(
-              1,
-              ((cx - x) * dx + (cz - z) * dz) / (dx * dx + dz * dz || 1),
-            ),
-          );
-          return Math.hypot(x + dx * t - cx, z + dz * t - cz) < reach;
-        })
-      )
-        continue;
+      if (!passes(points, [cx, cz], reach)) continue;
       const dice = random(i * 3 + 5);
-      const long = reachOf(points);
-      const wander = (from: Point, to: Point, sway: number, step: number) => {
-        // from and to are given along the axis and across it.
-        const l = Math.hypot(to[0] - from[0], to[1] - from[1]);
-        const n = Math.max(3, Math.round(l / step));
-        let drift = 0;
-        return Array.from({ length: n + 1 }, (_, k): Point => {
-          const t = k / n;
-          drift += (dice() - 0.5) * sway;
-          drift *= 0.86;
-          const across = Math.abs(to[0] - from[0]) < Math.abs(to[1] - from[1]);
-          return axisPoint(
-            points,
-            from[0] + (to[0] - from[0]) * t + (across ? drift : 0),
-            from[1] + (to[1] - from[1]) * t + (across ? 0 : drift),
-          );
-        });
+      const long = lengthOf(points);
+      const close = (s: number) => {
+        const [x, z] = axisPoint(points, s, 0);
+        return Math.hypot(x - cx, z - cz) < reach + 8;
       };
-      const old = dice();
-      const thick = () => {
-        const w = 0.035 + dice() * 0.05,
-          p = dice() * 9;
-        return (t: number) => w * (0.75 + 0.45 * Math.sin(t * 23 + p));
-      };
-      // Joints between passes of the paver, sealed with tar where they opened.
-      for (const off of main ? [-3.4, 0.12, 3.4] : [0.1]) {
-        let s = Math.max(2, a - 5);
-        while (s < Math.min(long - 2, b + 5)) {
-          const e = Math.min(b + 5, long - 1, s + 6 + dice() * 30);
-          if (dice() < 0.45 + 0.4 * old)
-            marks.band(
-              wander([s, off], [e, off], 0.16, 0.7),
-              thick(),
-              "tar",
-              dice(),
-              1,
-            );
-          s = e + dice() * 9;
+      /** A line that turns at every step, from a place on the road towards an angle. */
+      const ragged = (
+        s: number,
+        off: number,
+        angle: number,
+        length: number,
+        step: number,
+        unrest: number,
+      ) => {
+        const path: Point[] = [];
+        let turn = 0;
+        for (let l = 0; l <= length; l += step * (0.5 + dice())) {
+          if (off > right - 0.05 || off < -left + 0.05 || s < 0.5 || s > long)
+            break;
+          path.push(axisPoint(points, s, off));
+          turn = turn * 0.55 + (dice() - 0.5) * unrest;
+          s += Math.cos(angle + turn) * step;
+          off += Math.sin(angle + turn) * step;
         }
-      }
-      let s = 3 + dice() * 5;
-      while (s < long - 3) {
-        const from = dice() < 0.6 ? -left + 0.3 : -left * dice(),
-          to = dice() < 0.6 ? right - 0.3 : right * dice();
-        if (dice() < 0.5 + 0.45 * old)
-          marks.band(
-            wander([s, from], [s + (dice() - 0.5) * 2.4, to], 0.28, 0.5),
-            thick(),
-            "tar",
-            dice(),
-            1,
+        return { path, s, off };
+      };
+      const draw = (path: Point[], wide: number, kind: Kind) => {
+        if (path.length < 3) return;
+        const p = dice() * 9;
+        marks.band(
+          path,
+          (t: number) => wide * (0.8 + 0.4 * Math.sin(t * 31 + p)),
+          kind,
+          dice(),
+          1,
+        );
+      };
+      // Some streets were paved lately, others are more crack than road.
+      const age = dice(),
+        sealed = dice() < 0.55 ? 0 : dice();
+      const across = right + left;
+      const wide = () => 0.02 + dice() * 0.022;
+      const count = (each: number) =>
+        Math.round((long / each) * (0.15 + age * age * 1.5));
+      // Frost opens fine cracks from the gutters inwards.
+      for (let k = count(phone ? 5 : 2.6); k > 0; k--) {
+        const s = dice() * long,
+          side = dice() < 0.5 ? 1 : -1,
+          length = 0.8 + dice() ** 2 * across * 1.1,
+          tar = dice() < sealed * 0.7,
+          angle = -side * (Math.PI / 2) + (dice() - 0.5) * 0.9;
+        const start = side > 0 ? right - 0.1 : -left + 0.1;
+        const branch = dice();
+        if (!close(s)) continue;
+        const main = ragged(s, start, angle, length, 0.24, 1.7);
+        draw(
+          main.path,
+          tar ? 0.045 + dice() * 0.03 : wide(),
+          tar ? "tar" : "crack",
+        );
+        if (branch < 0.45)
+          draw(
+            ragged(main.s, main.off, angle + 0.9, 0.6 + dice() * 1.6, 0.2, 1.9)
+              .path,
+            wide(),
+            "crack",
           );
-        s += 3.5 + dice() * 11 * (1.3 - old);
       }
+      // Others follow the wheels, or a seam between two passes of the paver.
+      const seams = lanesOf(right, left, main, oneway).flatMap((m) => [
+        m - 0.95,
+        m + 0.9,
+        m + 1.75,
+      ]);
+      for (let k = count(phone ? 9 : 5); k > 0; k--) {
+        const s = dice() * long,
+          off = seams[Math.floor(dice() * seams.length)] + (dice() - 0.5) * 0.7,
+          length = 1.5 + dice() ** 2 * 11,
+          tar = dice() < sealed * 0.75;
+        if (!close(s)) continue;
+        draw(
+          ragged(s, off, 0, length, tar ? 0.5 : 0.28, tar ? 0.35 : 1.05).path,
+          tar ? 0.05 + dice() * 0.035 : wide(),
+          tar ? "tar" : "crack",
+        );
+      }
+      // Where a wheel lane gives way it breaks up like dry mud.
+      if (age > 0.45 && !phone)
+        for (let k = Math.round((long / 45) * age); k > 0; k--) {
+          const s = dice() * long,
+            off = seams[Math.floor(dice() * seams.length)];
+          if (!close(s)) continue;
+          for (let n = 0; n < 15; n++)
+            draw(
+              ragged(
+                s + (dice() - 0.5) * 2.6,
+                off + (dice() - 0.5) * 0.9,
+                dice() * 6.3,
+                0.4 + dice() * 0.6,
+                0.17,
+                1.3,
+              ).path,
+              0.016,
+              "crack",
+            );
+        }
+      // Oil drips in the middle of a lane where cars wait.
+      for (const [end, way] of [
+        [a, 1],
+        [b, -1],
+      ])
+        for (const lane of lanesOf(right, left, main, oneway))
+          for (let n = 0; n < 4; n++) {
+            const [x, z] = axisPoint(
+              points,
+              Math.max(0, Math.min(long, end + way * (1.5 + dice() * 14))),
+              lane + (dice() - 0.5) * 0.6,
+            );
+            const r = 0.25 + dice() * 0.6;
+            marks.square(
+              x,
+              z,
+              dice() * 6,
+              r * 1.5,
+              r,
+              "stain",
+              0.25 + dice() * 0.5,
+            );
+          }
     }
     let n = 0;
     for (const [x, z, h] of parked()) {

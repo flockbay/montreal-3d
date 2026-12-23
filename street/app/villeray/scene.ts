@@ -267,6 +267,7 @@ export async function start(
     data,
     borrowed(data, guests, step, (x, z) => height(data.heights, x, z)),
     nearby.ready,
+    paths.snow,
   );
   const words = signLettering(architecture.signs);
   if (words) architecture.add(words);

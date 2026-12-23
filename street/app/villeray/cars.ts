@@ -92,7 +92,9 @@ const fetchVertex = `
   float seed=fract(look.y);
   float open=placed.w==${parts.inside}||placed.w==${parts.wheel}?0.:1.;
   float cover=winter*open*smoothstep(.3,.8,facing.y)*step(.55,own.y)*step(seed*seed,.72);
-  vec3 body=own+vec3(0.,cover*(.05+.05*seed+.016*sin(own.x*5.+seed*40.)*cos(own.z*4.)),0.);
+  // The whole upper body rises with the snow, so no seam opens beside it.
+  float depth=winter*open*step(seed*seed,.72)*smoothstep(.72,.98,own.y);
+  vec3 body=own+vec3(0.,depth*(.04+.04*seed+.012*sin(own.x*5.+seed*40.)*cos(own.z*4.)),0.);
 `;
 
 function dress(
@@ -113,7 +115,7 @@ function dress(
           onSheet=vec2(turned.zw)/32767.;
           if(placed.w==${parts.plate}){
             float n=floor(seed*16.);
-            onSheet=(vec2(mod(n,4.),floor(n/4.))+onSheet)/vec2(${plateGrid.columns}.,${plateGrid.rows}.);
+            onSheet=(vec2(mod(n,4.),floor(n/4.))+vec2(onSheet.x,1.-onSheet.y))/vec2(${plateGrid.columns}.,${plateGrid.rows}.);
           }
           paint=paintOf(int(look.y));
           carPoint=vec4(own,seed);
@@ -159,21 +161,21 @@ function dress(
         if(kind==${parts.wheel}){
           float rim=smoothstep(.16,.4,shade);
           metal=max(metal,rim*.8); rough=mix(.88,.34,rim); painted=0.; polish=0.;
-          body=mix(vec3(.012)+trim*.5,vec3(.5)*shade*shade*1.7,rim);
+          body=mix(vec3(.011)+trim*.22,vec3(.5)*shade*shade*1.7,rim);
         }
         if(kind==${parts.lamp}){ body=pow(drawn,vec3(2.2))*1.15; polish=1.; painted=0.; metal=0.; rough=.3; }
         if(kind==${parts.plate}){ body=texture2D(plates,onSheet).rgb; polish=.15; painted=0.; metal=0.; rough=.45; }
         if(kind==${parts.glass}){ body=vec3(.006,.008,.0085); polish=1.; painted=0.; metal=0.; rough=.1; }
         float grime=smoothstep(.95,.18,carPoint.y)*(.04+.5*carPoint.w*carPoint.w*carPoint.w)+.05*carPoint.w;
         grime*=.45+.9*dustNoise(carPoint.xyz);
-        grime=clamp(grime*(1.+winter*1.6),0.,.85)*(kind==${parts.inside}?0.:1.);
+        grime=clamp(grime*(1.+winter*1.6),0.,.85)*(kind==${parts.inside}?0.:kind==${parts.wheel}?.14:1.);
         // Little light reaches the lower edge of the body.
         body*=1.-.4*smoothstep(.36,.14,carPoint.y);
         body=mix(body,mix(vec3(.15,.13,.105),vec3(.36,.36,.36),winter),grime*.5);
         float snowed=smoothstep(.25,.75,powder*1.25-.3*dustNoise(carPoint.xyz*.7));
         body=mix(body,vec3(.76,.81,.88),snowed);
         diffuseColor.rgb=body;
-        ${clear ? "diffuseColor.a=max(snowed,mix(.5,.62,carPoint.w));" : ""}
+        ${clear ? "diffuseColor.a=max(snowed,mix(.6,.76,carPoint.w));" : ""}
         polish*=(1.-.6*grime)*(1.-snowed);
         metal=max(metal,painted*paint.a)*(1.-snowed)*(1.-grime);
         rough=mix(mix(rough,.42,painted),.9,snowed);

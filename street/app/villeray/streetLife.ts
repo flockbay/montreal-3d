@@ -5,13 +5,15 @@ import { outfit, type Outfit } from "./streetOutfit";
 import { roadworks, type Surface } from "./roadworks";
 import type { pavingScans } from "../paving";
 import { reflections } from "./reflections";
-import { pavementHeight } from "./slabs";
+import { pavementHeight, sidewalkRise } from "./slabs";
 import type { Season } from "./seasons";
 import type { Sky } from "./light";
 import { alongCar, clearing } from "./clearing";
 import type { Point } from "./geo";
+import { contactShadows, type Contact } from "./contacts";
+import { winterStreets } from "./winterStreets";
 
-export type Life = Outfit & Surface;
+export type Life = Outfit & Surface & { cars: Car[] };
 type Cut = { axis: T.Vector4; span: T.Vector4 };
 
 /** Everything that stands or lies between the house fronts. Loads after the first view. */
@@ -37,6 +39,9 @@ export function streetLife(
   // Where the viewer looks, and from how far; nothing is known before the first view.
   let view: [x: number, z: number, range: number] | undefined;
   const close = 165;
+  let dark: Contact[] = [];
+  const contacts = contactShadows(phone ? 500 : 1400);
+  let winter: ReturnType<typeof winterStreets> | undefined;
   // Where a walker was set down, and what is kept out of that first picture.
   let landed: ReturnType<typeof clearing> | undefined;
   // Someone on foot never stands inside a car.
@@ -53,6 +58,38 @@ export function streetLife(
     things.visible = road.details.visible = range < close;
     if (things.visible) road.focus(x, z);
     if (things.visible && things.focus(x, z, landed?.thing)) changed(true);
+    if (winter) {
+      if (things.visible) winter.focus(x, z);
+      else winter.visible = false;
+    }
+    touch(x, z);
+  }
+  // Where things meet the ground near the viewer.
+  function touch(x: number, z: number) {
+    contacts.visible = Boolean(cars) && view![2] < close * 1.6;
+    if (!cars || !contacts.visible) return;
+    const reach = phone ? 70 : 130;
+    const strength = 1 - 0.3 * snow.value;
+    contacts.set([
+      ...cars.around(x, z, reach).map((c) => {
+        const [long, wide] = cars!.halves[c[4]];
+        return [
+          ...c.slice(0, 4),
+          long - 0.12,
+          wide - 0.06,
+          c[6],
+          c[7],
+          0.86 * strength,
+          0.34,
+        ];
+      }),
+      ...dark.filter(
+        ([u, , v]) =>
+          Math.abs(u - x) < reach * 0.6 &&
+          Math.abs(v - z) < reach * 0.6 &&
+          !landed?.thing(u, v),
+      ),
+    ]);
   }
   async function load() {
     const file = await fetch("/district/streetlife.bin", { signal });
@@ -80,7 +117,58 @@ export function streetLife(
         }),
     );
     cars = await carFleet(free, ground, snow, mirror, phone, signal);
-    things = outfit({ ...life, cars: free }, ground, snow, mirror, phone);
+    things = outfit(life, ground, snow, mirror, phone);
+    const base = (
+      rows: number[][],
+      long: number,
+      wide: number,
+      strength: number,
+      reach: number,
+      rise = sidewalkRise,
+    ) =>
+      rows.map(([x, z, h = 0]) => [
+        x,
+        ground(x, z) + rise,
+        z,
+        h,
+        long,
+        wide,
+        0,
+        0,
+        strength,
+        reach,
+      ]);
+    dark = [
+      ...base(life.lamps, 0.13, 0.13, 0.6, 0.2),
+      ...base(life.signals, 0.12, 0.12, 0.6, 0.2),
+      ...base(life.stops, 0.04, 0.04, 0.55, 0.12),
+      ...base(life.poles, 0.16, 0.16, 0.6, 0.24, 0),
+      ...base(life.hydrants, 0.13, 0.13, 0.65, 0.2),
+      ...base(life.post, 0.26, 0.26, 0.7, 0.22),
+      ...base(life.bins, 0.33, 0.27, 0.75, 0.2, 0.02),
+    ];
+    const cleared = cars;
+    winter = winterStreets(
+      life,
+      ground,
+      (x, z) =>
+        cleared
+          .around(x, z, phone ? 75 : 115)
+          .map((c) => [c[0], c[2], c[3], ...cleared.halves[c[4]]]),
+      (x, z) =>
+        cuts.some(({ axis, span }) => {
+          const u = (x - axis.x) * axis.z + (z - axis.y) * axis.w,
+            v = (z - axis.y) * axis.z - (x - axis.x) * axis.w;
+          return (
+            Math.abs(u) < span.x + 0.5 &&
+            v > -0.5 &&
+            v < Math.max(span.z, span.w) + 3
+          );
+        }),
+      snow,
+      scans,
+      phone,
+    );
     road = roadworks(
       life,
       ground,
@@ -91,7 +179,7 @@ export function streetLife(
     );
     pave(life.islands, life.gaps);
     road.setPaint(painted);
-    group.add(cars, things, road);
+    group.add(cars, things, road, contacts, winter);
     arrange();
     changed(true);
   }
