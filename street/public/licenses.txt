@@ -58,3 +58,8 @@ https://polyhaven.com/a/red_brick_pavers
 https://polyhaven.com/a/wood_chip_path
 https://polyhaven.com/a/grey_stone_path
 https://polyhaven.com/a/concrete_pavers
+
+Skies
+Poly Haven, CC0. Resized HDR panoramas split into a picture and a brightness map.
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+https://polyhaven.com/a/syferfontein_18d_clear_puresky

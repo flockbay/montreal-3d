@@ -19,6 +19,7 @@ import shapely as sh
 from rasterio.enums import Resampling
 from rasterio.windows import Window, from_bounds
 
+from neighbourhood.around import HAZE
 from neighbourhood.district import OUT, ROOT, E, H, N, W, layer
 
 PUBLIC = ROOT / "street/public"
@@ -27,16 +28,20 @@ PHOTO = Path(os.environ.get("VILLERAY_AERIAL", ROOT / "runs/lidar/district.tif")
 REACH = 3
 # How far an opening for water stands out from the meeting of a lawn and a street.
 MARGIN = 0.75
-# What takes the blue out of the photograph, and the light that the air adds to its shadows.
-CAST = np.array([1.2, 1.0, 0.88], "f")
-HAZE = np.array([0.010, 0.022, 0.026], "f")
-# Brightness of the photograph as the wider city uses it, and of bare ground inside the district.
-CITY = 1.45
-INNER = 0.95
-GROUND = 0.72
+# Brightness of the photograph as the wider city uses it, and of the ground and the roofs
+# inside the district.
+CITY = 1.4
+GROUND = 0.92
+ROOFS = 0.9
+INNER = 0.68
 LAWN = np.array([0.100, 0.137, 0.040], "f")
 ASPHALT = np.array([0.088, 0.089, 0.092], "f")
 CONCRETE = np.array([0.33, 0.315, 0.285], "f")
+SOIL = np.array([0.155, 0.118, 0.080], "f")
+# How much of its bare earth a worn lawn shows in a good summer.
+WORN = 0.33
+# Paving in a park that no map outlines counts from this many square metres.
+PLAZA = 40
 
 
 def mask(geoms, dx=0, dz=0, scale=1):
@@ -128,7 +133,7 @@ def photograph(src, x0, z0, x1, z1, scale):
     window = from_bounds(E + x0, N - z1, E + x1, N - z0, src.transform)
     shape = (3, round((z1 - z0) * scale), round((x1 - x0) * scale))
     rgb = src.read([1, 2, 3], window=window, out_shape=shape, resampling=Resampling.average)
-    return linear(rgb.transpose(1, 2, 0)) * CAST
+    return np.maximum(linear(rgb.transpose(1, 2, 0)) - np.float32(HAZE), 0.001)
 
 
 def crowns():
@@ -161,14 +166,13 @@ def survey(streets, roofs, parks, tall, tile=512, margin=48):
                 cut = np.s_[j0:j1, i0:i1]
                 fine = photograph(src, i0 - W / 2, j0 - H / 2, i1 - W / 2, j1 - H / 2, 2)
                 light = cv.resize(fine, None, fx=0.5, fy=0.5, interpolation=cv.INTER_AREA)
-                clear = np.maximum(light - HAZE, 0)
-                level = clear @ np.array([0.3, 0.6, 0.1], "f")
-                shaded = cv.dilate((level < 0.06).astype("f"), np.ones((3, 3)))
-                plant = greenness(cv.GaussianBlur(clear, (0, 0), 0.8))
+                level = light @ np.array([0.3, 0.6, 0.1], "f")
+                shaded = cv.dilate((level < 0.055).astype("f"), np.ones((3, 3)))
+                plant = greenness(cv.GaussianBlur(light, (0, 0), 0.8))
                 covered = np.maximum(tall[cut], cv.dilate(roofs[cut], np.ones((3, 3), np.uint8)) // 255)
                 paved = streets[cut] > 100
                 open_ = (1 - shaded) * (1 - covered) * ~paved
-                likely = np.clip((plant - 0.13) / 0.12, 0, 1)
+                likely = np.clip((plant - 0.04) / 0.07, 0, 1)
                 # Under crowns and in shade the ground is what lies open around it, or a park's lawn.
                 trust = open_ + 0.12 * (1 - covered) * shaded * ~paved
                 around = spread(likely[..., None], trust, 1.0)[..., 0]
@@ -181,12 +185,12 @@ def survey(streets, roofs, parks, tall, tile=512, margin=48):
                 keep = np.s_[j - j0 : j - j0 + tile, i - i0 : i - i0 + tile]
                 put = np.s_[j : j + tile, i : i + tile]
                 green[put] = np.round(sure * 255)[keep]
-                lawn[put] = display(spread(light, open_ * (plant > 0.17), 4)[keep])
-                bare = open_ * (plant < 0.10)
+                lawn[put] = display(spread(light, open_ * (plant > 0.10), 4)[keep])
+                bare = open_ * (plant < 0.045)
                 # The middle value over a few metres leaves out cars and painted lines.
                 calm = np.dstack([cv.medianBlur(c, 5) for c in np.moveaxis(light.astype("f"), -1, 0)])
                 hard[put] = display(spread(calm, bare, 1.3)[keep])
-                seen[put] = display(opened(light)[keep])
+                seen[put] = display(opened(light * CITY)[keep])
         print("surveyed")
     return lawn, hard, green, seen
 
@@ -200,6 +204,33 @@ def openings():
         sh.Polygon(np.array(r[0]) * [1, -1] + [E, N], [np.array(h) * [1, -1] + [E, N] for h in r[1:]])
         for r in rings
     ]
+
+
+def surfaces():
+    """Everything the parks draw themselves over their lawns."""
+    fields = json.loads(gzip.decompress((PUBLIC / "district/parks.bin").read_bytes()))
+    found = []
+    for shape in (s for shapes in fields["outlines"].values() for s in shapes):
+        outer, *holes = (np.array(ring) * [1, -1] + [E, N] for ring in shape)
+        found.append(sh.make_valid(sh.Polygon(outer, holes)))
+    return [g for f in found for g in sh.get_parts(f) if g.geom_type == "Polygon"]
+
+
+def tended(green, hard, parks, drawn, built):
+    """Lawn over all of a park but its paving, and where that lawn is worn down to the earth."""
+    light = linear(hard)
+    level = light @ np.array([0.3, 0.6, 0.1], "f")
+    earthy = np.clip((light[..., 0] - light[..., 2]) / np.maximum(level, 0.01) * 2.2 - 0.35, 0, 1)
+    bare = 1 - green.astype("f") / 255
+    inside = parks > 128
+    grey = inside & (bare > 0.5) & (earthy < 0.5) & (cv.dilate(drawn, np.ones((7, 7), np.uint8)) < 128)
+    grey = cv.morphologyEx(grey.astype(np.uint8), cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    _, label, stats, _ = cv.connectedComponentsWithStats(grey, connectivity=4)
+    paved = (label > 0) & (stats[:, cv.CC_STAT_AREA] > PLAZA)[label]
+    kept = np.where(inside, np.where(paved, 0, 255), green).astype(np.uint8)
+    kept[(drawn > 127) | (inside & (built > 200))] = 0
+    worn = cv.GaussianBlur(np.where(inside & ~paved, bare * earthy, 0).astype("f"), (0, 0), 1.2)
+    return kept, np.round(worn * 255).astype(np.uint8)
 
 
 def bake(destination=OUT, paths=None, pond=None):
@@ -220,7 +251,9 @@ def bake(destination=OUT, paths=None, pond=None):
     del label
     np.maximum(green, 130, out=green, where=on > 0)
     np.minimum(green, 125, out=green, where=on == 0)
-    away = coded(edges(green))
+    ours = surfaces()
+    green, worn = tended(green, hard, parks, mask(ours), roofs)
+    away = np.minimum(coded(edges(green)), 255 - coded(edges(mask(ours, scale=2), 2)))
     if paths is not None:
         away = np.minimum(away, 255 - coded(edges(mask([paths]))))
     road = coded(edges(mask([*drives, *lanes], scale=2), 2))
@@ -245,6 +278,7 @@ def bake(destination=OUT, paths=None, pond=None):
         part = lambda m: m[row][..., None].astype("f") / 255
         grass = LAWN * np.clip(linear(lawn[row]) / typical, 0.45, 2.2) ** 0.7
         turf[top // 8 : top // 8 + 32] = cv.resize(grass, (W // 8, 32), interpolation=cv.INTER_AREA)
+        grass = grass * (1 - WORN * part(worn)) + SOIL * WORN * part(worn)
         light = linear(hard[row]) * GROUND
         tone = np.clip((light @ np.array([0.3, 0.6, 0.1], "f")) / 0.12, 0.72, 1.35)[..., None]
         photo = linear(seen[row])
@@ -257,8 +291,8 @@ def bake(destination=OUT, paths=None, pond=None):
             (part(walks), CONCRETE),
             (part(lanes), ASPHALT * 1.12 * tone),
             (np.clip((away[row].astype("f") - 120) / 16, 0, 1)[..., None] * (part(streets) < 0.4), grass),
-            (part(covered), photo * GROUND),
-            (part(outside), photo * (INNER + (CITY - INNER) * far)),
+            (part(covered), photo * (ROOFS / CITY)),
+            (part(outside), photo * (INNER + (1 - INNER) * far)),
         ):
             light = light * (1 - share) + colour * share
         ground[row] = display(light)

@@ -19,10 +19,10 @@ export function pavementHeight(heights: number[], x: number, z: number) {
   );
 }
 
-type Vertex = [number, number, number, number];
+export type Vertex = [number, number, number, number];
 
 // Cut a face at grid lines so a long sidewalk never bridges a dip in the street.
-function subdivide(
+export function subdivide(
   poly: Vertex[],
   axis: number,
   emit: (points: Vertex[]) => void,

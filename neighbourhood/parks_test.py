@@ -54,13 +54,14 @@ class ParkTest(unittest.TestCase):
         self.assertAlmostEqual(sum(sh.Polygon(p).area for p in t), 19 * 12, delta=0.5)
 
     def test_the_stadium_keeps_its_ground_free(self):
-        walls, dug, replaced = parks.landmark_ground()
+        walls, dug, yard, replaced = parks.landmark_ground()
         u, v = parks.json.loads(parks.STADIUM.read_text())["rogers"]
         site = parks.json.loads(parks.STADIUM.read_text())["site"]
         for court in ((0, 0), (u, v)):
             spot = sh.Point(shapes.offset(site, *court))
             self.assertTrue(walls.contains(spot))
             self.assertTrue(dug.contains(spot))
+        self.assertGreater(yard.difference(walls).area, 1500)
         self.assertGreater(walls.area, 20000)
         self.assertIn(2657, replaced)
 

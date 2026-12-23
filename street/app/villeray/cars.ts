@@ -252,13 +252,15 @@ export function carFleet(
   let rows: Float32Array;
   function place(list: Car[]) {
     rows = new Float32Array(list.length * 8);
-    list.forEach(([x, z, heading, model, paint], i) => {
+    list.forEach(([x, z, heading, model, paint, moving], i) => {
       const c = Math.cos(heading),
         s = -Math.sin(heading);
       const rise = (dx: number, dz: number) =>
         (ground(x + dx, z + dz) - ground(x - dx, z - dz)) / 2;
-      const seed =
+      const luck =
         Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+      // Snow rests on cars with a low seed, never on one that is driven.
+      const seed = moving ? 0.87 + luck * 0.12 : luck;
       rows.set(
         [
           x,
