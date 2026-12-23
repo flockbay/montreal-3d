@@ -8,6 +8,8 @@ import { sites } from "./sites.ts";
 
 export type Site = {
   name: string;
+  /** Spruces on its lawn that the tree inventory leaves out: place, height and radius. */
+  spruces?: [u: number, v: number, height: number, radius: number, colour: "blue" | "green"][];
   /** The mapped roofs this building stands for. */
   roofs: number[];
   /** Where the building's own zero lies on the map, and how far its front is turned. */
@@ -63,6 +65,20 @@ function clipped(ring: Point[], inside: (p: Point) => number) {
   });
   return { points, from };
 }
+
+/** The spruces of the modelled buildings on the map. */
+export const siteSpruces = () =>
+  sites.flatMap(({ origin: [ox, oz], degrees, spruces = [] }) => {
+    const t = (degrees * Math.PI) / 180,
+      [c, s] = [Math.cos(t), Math.sin(t)];
+    return spruces.map(([u, v, tall, radius, colour]) => ({
+      x: ox + u * c - v * s,
+      z: oz + u * s + v * c,
+      height: tall,
+      radius,
+      species: colour === "blue" ? "Picea pungens" : "Picea abies",
+    }));
+  });
 
 /** Leaves the mapped blocks of these buildings to their own model. */
 export function clearSites(data: District) {

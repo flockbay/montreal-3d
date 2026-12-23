@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
-import { carve, clearDrawings, clearSites, placed } from "./app/villeray/landmarks/index.ts";
+import { carve, clearDrawings, clearSites, placed, siteSpruces } from "./app/villeray/landmarks/index.ts";
 import { sites } from "./app/villeray/landmarks/sites.ts";
 
 const read = () => JSON.parse(gunzipSync(readFileSync("public/district/district.bin")));
@@ -82,4 +82,14 @@ test("a neighbour's drawing loses the roof over the landmark", () => {
   for (const p of drawing.remaining.flat(2))
     assert.ok(way * (along(site, p) - at) > -0.01);
   assert.equal(other.remaining.length, 1);
+});
+
+test("the spruces of a modelled lot stand on its lawn, clear of its walls", () => {
+  const bellarmin = sites.find((s) => s.name === "Maison Bellarmin");
+  const trees = siteSpruces();
+  assert.equal(trees.length, sites.flatMap((s) => s.spruces ?? []).length);
+  const mine = trees.filter(({ x, z }) => Math.hypot(x - bellarmin.origin[0], z - bellarmin.origin[1]) < bellarmin.radius);
+  assert.equal(mine.length, bellarmin.spruces.length);
+  // Jarry runs along the south-east side of the lawn.
+  assert.ok(mine.every(({ x }) => x > bellarmin.origin[0]));
 });

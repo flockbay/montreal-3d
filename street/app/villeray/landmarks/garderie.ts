@@ -20,19 +20,19 @@ import {
   type Light,
 } from "./parts.ts";
 
-const brick: Finish = ["brick", "#7a6d5c"];
-const soldier: Finish = ["brick", "#645b50"];
+const brick: Finish = ["brick", "#726a61"];
+const soldier: Finish = ["brick", "#5f5851"];
 const block: Finish = ["ashlar", "#8f8a80"];
 const cast: Finish = ["limestone", "#8c857a"];
 const shingle: Finish = ["shingle", "#5f5d59"];
 const white: Finish = ["paint", "#d3d2cc"];
 const soffit: Finish = ["paint", "#aeaca5"];
 const green: Finish = ["paint", "#454d49"];
-const tin: Finish = ["metal", "#6c7072"];
+const tin: Finish = ["paint", "#5d5a57"];
 const rail: Finish = ["metal", "#b7bab6"];
 const iron: Finish = ["metal", "#26282a"];
 const pane: Finish = ["glass", "#39454c"];
-const wood: Finish = ["boards", "#9a7a56"];
+const wood: Finish = ["boards", "#6a6057"];
 const leaves: Finish = ["gravel", "#47543a"];
 
 const deck = 1.62,
@@ -95,7 +95,7 @@ function street(kit: Kit) {
   kit.slab(F, [[-0.05, 6.45], [0.25, 6.78], [-0.05, 7.11], [-0.35, 6.78]], 0, 0.03, cast);
   if (kit.fine) kit.course(upper, 7.62, [[0, 0], [0.018, 0], [0.018, 0.22], [0, 0.22]], soldier);
   // The roof reaches out over the upper bay.
-  const plan = (d: number): P2[] => [[1.3 - d * 1.6, front + 0.1], [2.3 - d * 0.42, front + 1 + d], [4.2 + d * 0.42, front + 1 + d], [5.2 + d * 0.9, front + 0.1]];
+  const plan = (d: number): P2[] => [[1.3 - d * 1.6, front + 0.1], [2.3 - d * 0.42, front + 1 + d], [4.2 + d * 0.42, front + 1 + d], [W + 0.65, front + 0.65]];
   const lip = plan(0.62);
   const apex: P2[] = [[2.6, -4.3], [3.25, -4.3], [3.25, -4.3], [3.9, -4.3]];
   tiers(kit, [{ y: eave, plan: lip }, { y: eave + (-4.3 + 1.75) * -slope + 0.04, plan: apex }], shingle, { lid: false });
@@ -310,6 +310,7 @@ export const garderie: Site = {
   origin: [236.33, 855.145],
   degrees: -67.7,
   radius: 32,
+  spruces: [[8.6, -0.6, 15, 2.9, "blue"], [-8.7, 0.1, 12.5, 2.5, "blue"]],
   build(kit) {
     street(kit);
     flanks(kit);

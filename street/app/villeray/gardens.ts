@@ -1,6 +1,7 @@
 import * as T from "three";
 import { shownOnce } from "./pictures.ts";
 import { height, type District } from "./geo";
+import { siteSpruces } from "./landmarks/index";
 import { ageOf, leafColors, profile, trunkRadius, type Forest } from "./forest";
 import {
   growPlant,
@@ -171,9 +172,10 @@ function unnamed(
   n: number,
   bright = 100,
   slim = false,
+  known?: ReturnType<typeof profile>,
 ): Planting {
   const dice = Math.abs(Math.round(x * 7.3) * 31 + Math.round(z * 5.1) * 17);
-  const kind = slim
+  const kind = known ?? (slim
     ? tall < 9
       ? cedar
       : poplar
@@ -181,7 +183,7 @@ function unnamed(
       ? dice % 3
         ? apple
         : lilac
-      : planted[dice % planted.length];
+      : planted[dice % planted.length]);
   const lift = T.MathUtils.clamp((bright - 100) / 900, -0.035, 0.035);
   return {
     x,
@@ -283,8 +285,12 @@ export function gardens(
       ),
     };
   });
+  const spruces = siteSpruces();
+  for (const { x, z, height: tall, radius, species } of spruces)
+    plants.push(unnamed(x, height(data.heights, x, z), z, tall, radius, plants.length, 100, false, profile(species)));
   yards.forEach(([x, z, tall, wide, bright, slim], i) => {
     const [a, b] = [x / 10, z / 10];
+    if (spruces.some((s) => Math.hypot(s.x - a, s.z - b) < s.radius + 1)) return;
     plants.push(
       unnamed(a, height(data.heights, a, b), b, tall / 10, wide / 8.2, i, bright, slim > 0),
     );
