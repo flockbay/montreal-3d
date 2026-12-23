@@ -592,7 +592,7 @@ export function meadow(
  float grass=texture2D(greenMap,p.xz/vec2(4096.,-3584.)+.5).r;
  vec4 path=texture2D(pavement,(p.xz-center)/vec2(160.,-160.)+.5);
  float near=1.-smoothstep(10.,18.,distance(cameraPosition,p));
- transformed*=near*smoothstep(.28,.68,grass)*(1.-step(.05,path.a));`,
+ transformed*=near*smoothstep(.47,.53,grass)*(1.-step(.05,path.a));`,
       );
   };
   const mesh = new T.InstancedMesh(blade, material, 128 * 128);

@@ -25,6 +25,8 @@ WORK = ROOT / "runs/parks"
 OUT = ROOT / "street/public/district/parks.bin"
 TRACED = Path(__file__).with_name("park_traced.json")
 PIXEL = 0.2
+# The survey's level of the pond, on the scale of the district's heights.
+WATER = 5.93
 CELL = 8
 
 
@@ -873,6 +875,7 @@ def build():
         "arena": arena,
         "standPhoto": extent,
         "replaced": replaced,
+        "shore": {"level": WATER, **{k: json.loads(TRACED.read_text())[k] for k in ("reeds", "stones")}},
     }
     raw = json.dumps(record, separators=(",", ":")).encode()
     OUT.write_bytes(gzip.compress(raw, 9, mtime=0))
