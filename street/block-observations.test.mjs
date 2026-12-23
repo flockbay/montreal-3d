@@ -6,6 +6,7 @@ import test from "node:test";
 import {
   observations,
   streetEye,
+  framing,
   mainFace,
 } from "./app/villeray/observations.ts";
 import { frontHeight, inside } from "./app/villeray/geo.ts";
@@ -58,7 +59,9 @@ test("left in a photo maps towards B, lower pixels map towards the ground and ad
   assert.equal(windows.length, 2);
   const left = windows.find((p) => p.u > 0);
   assert.ok(Math.abs(left.u - w * (0.5 - 0.1 - 0.21 / 2)) < 1e-5);
-  assert.ok(Math.abs(left.y - frontHeight(roof, face) * (1 - 0.15 - 0.2 / 2)) < 1e-5);
+  assert.ok(
+    Math.abs(left.y - frontHeight(roof, face) * (1 - 0.15 - 0.2 / 2)) < 1e-5,
+  );
   assert.ok(Math.abs(left.w - w * 0.21) < 1e-5);
   assert.equal(m.openings.filter((p) => p.kind === "door").length, 2);
 });
@@ -339,4 +342,13 @@ test("an upper doorway can interrupt a single balcony detection, separate doorwa
   assert.equal(joined.length, 1);
   assert.ok(Math.abs(joined[0].w - 0.84 * w) < 1e-5);
   assert.equal(joined[0].inferred, true);
+});
+test("a tall front fills most of a phone picture, and the lens never opens past the walking view", () => {
+  const above = Math.atan(8 / 12),
+    below = Math.atan(1.7 / 12);
+  const phone = framing(above, below, 7, 12, 0.46, 94);
+  const share = ((above + below) * 180) / Math.PI / phone;
+  assert.ok(share > 0.5 && share <= 0.69, String(share));
+  assert.equal(framing(above, below, 60, 12, 0.46, 94), 94);
+  assert.ok(framing(0.05, 0.05, 1, 12, 1.6, 71) >= 44);
 });

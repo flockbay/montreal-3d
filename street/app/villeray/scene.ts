@@ -66,6 +66,7 @@ import {
   mainFace,
   observations,
   streetEye,
+  framing,
   type Observation,
 } from "./observations";
 export async function start(
@@ -367,6 +368,7 @@ export async function start(
   let walking = false,
     yaw = 0,
     pitch = 0,
+    lensAngle = 0,
     dirty = true,
     last = 0,
     frame = 0,
@@ -632,6 +634,7 @@ export async function start(
       orbitAt(x, z, 65, yaw, 1);
     },
   );
+  const walkingAngle = () => (camera.aspect < 0.8 ? 94 : 71);
   function draw(time: number) {
     frame = 0;
     const dt = Math.min(0.075, (time - last) / 1000);
@@ -654,6 +657,12 @@ export async function start(
         outside(x, z)
       )
         p.set(x, y(x, z) + 1.67, z);
+      // Setting off from a framed front opens the lens to the walking view.
+      if (lensAngle && (travel || side)) {
+        const usual = walkingAngle();
+        lensAngle += (usual - lensAngle) * Math.min(1, dt * 2.5);
+        if (usual - lensAngle < 0.3) lensAngle = 0;
+      }
       camera.rotation.set(pitch, yaw, 0, "YXZ");
       if (forward || keys.size) refresh();
     }
@@ -707,7 +716,7 @@ export async function start(
     if (monuments.view(camera.position)) render.shadowMap.needsUpdate = true;
     if (light.follow(t.x, t.y, t.z, walking ? 20 : r))
       render.shadowMap.needsUpdate = true;
-    camera.fov = walking ? (camera.aspect < 0.8 ? 94 : 71) : 48;
+    camera.fov = walking ? lensAngle || walkingAngle() : 48;
     lens.look.haze(r + 900, r * 2.6 + 7000);
     lens.look.corners = T.MathUtils.clamp(r * 0.022, 1.1, 14);
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
@@ -866,6 +875,7 @@ export async function start(
       )[0];
       if (best && distance(best, x, z) < 12) f = best;
     }
+    lensAngle = 0;
     yaw = orbit.getAzimuthalAngle();
     pitch = 0.08;
     if (f) {
@@ -924,10 +934,17 @@ export async function start(
     const base = fit ? y(...atStreet(f.a, f.b, 0)) : y(...roof.center),
       level = y(eye.x, eye.z) + 1.7;
     yaw = eye.yaw;
-    pitch =
-      (Math.atan2(base + h - level, eye.range) +
-        Math.atan2(base - level, eye.range)) /
-      2;
+    const top = Math.atan2(base + h - level, eye.range),
+      foot = Math.atan2(base - level, eye.range);
+    pitch = (top + foot) / 2;
+    lensAngle = framing(
+      top,
+      -foot,
+      Math.hypot(f.a[0] - f.b[0], f.a[1] - f.b[1]),
+      eye.range,
+      camera.aspect,
+      walkingAngle(),
+    );
     camera.position.set(eye.x, level, eye.z);
     life.land([eye.x, eye.z], [f.a, f.b]);
     select(null);
@@ -1172,6 +1189,7 @@ export async function start(
           life.land([x, z], [result.face.a, result.face.b]);
           yaw = Math.atan2(x - u, z - v);
           pitch = -0.19;
+          lensAngle = 0;
         }
       }
     }
