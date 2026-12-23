@@ -81,7 +81,7 @@ vec3 lawnColor( vec2 p, float wear, float px, inout float relief ) {
   // The mower goes back and forth in wide, slightly bent bands.
   float mown = sin( dot( p, vec2( .83, .56 ) ) * 1.15 + fields * 26. );
   c *= 1. + .055 * clamp( mown * 2.5, -1., 1. ) * ( 1. - smoothstep( .5, 2.2, across ) );
-  c *= grassTint;
+  c = mix( vec3( dot( c, vec3( .3, .6, .1 ) ) ), c, .84 ) * grassTint;
   float bare = smoothstep( .42, .62, wear + patches * .55 + tufts * .5 );
   vec3 soil = vec3( .155, .118, .08 ) * clamp( 1. + textureTone( aggregate, p * .67, .51 ) * 2.2 * middle + patches * .5, .5, 1.6 );
   // Where the baked lawn leans to brown, the grass is thin and the earth shows between it.

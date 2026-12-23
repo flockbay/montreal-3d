@@ -360,7 +360,7 @@ const leafColour = /* glsl */ `
   vec3 leafPaint = mix( vTintA, vTintB, smoothstep( .2, .8, leafOwn * .65 + vOwn * .35 ) );
   leafPaint *= .44 + .54 * sprayTone.r;
   // City foliage is olive under its dust. Autumn colours keep their strength.
-  leafPaint = mix( leafPaint, mix( vec3( dot( leafPaint, vec3( .3, .6, .1 ) ) ), leafPaint, .74 ) * vec3( 1.1, .97, 1. ), smoothstep( 1., 1.25, leafPaint.g / max( leafPaint.r, .001 ) ) );
+  leafPaint = mix( leafPaint, mix( vec3( dot( leafPaint, vec3( .3, .6, .1 ) ) ), leafPaint, .83 ) * vec3( 1.04, 1., .96 ), smoothstep( 1., 1.25, leafPaint.g / max( leafPaint.r, .001 ) ) );
   diffuseColor.rgb *= mix( leafPaint, vec3( .075, .07, .066 ) * ( .6 + sprayTone.r ), leafWood );
   float caught = smoothstep( .1, .5, leafLight.w + dot( leafLight.xyz, normalize( viewMatrix[ 1 ].xyz ) ) - .35 * leafOwn );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .8, .84, .9 ), snow * caught * .85 * ( 1. - leafWood ) );
