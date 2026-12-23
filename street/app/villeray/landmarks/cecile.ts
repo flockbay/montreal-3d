@@ -1488,7 +1488,7 @@ export const cecile: Site = {
   roofs: [217],
   origin: [208.13, 773.982],
   degrees: -68.014,
-  radius: 56,
+  radius: 60,
   build(kit) {
     centre(kit);
     tower(kit, -1);

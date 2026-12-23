@@ -110,7 +110,7 @@ function share(b: Roof, site: Site, party: NonNullable<Site["party"]>) {
     if (f.h && lower(f.h) !== f.h) Object.assign(f, { h: party.next!.h, floors: party.next!.floors });
   b.homes = b.homes?.flatMap((home) => {
     const rings = cut(home.rings);
-    return rings.length ? [{ h: lower(home.h), rings }] : [];
+    return rings.length ? [{ ...home, h: lower(home.h), rings }] : [];
   });
 }
 

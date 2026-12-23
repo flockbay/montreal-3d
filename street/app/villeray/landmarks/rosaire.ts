@@ -810,7 +810,7 @@ export const rosaire: Site = {
   roofs: [119],
   origin: [49.544, 9.466],
   degrees: 32.066,
-  radius: 58,
+  radius: 60,
   build(kit) {
     const west = { u: -20.8, v: 17.45 },
       east = { u: -0.35, v: 17.95 };

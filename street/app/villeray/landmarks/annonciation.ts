@@ -401,7 +401,7 @@ export const annonciation: Site = {
   roofs: [722],
   origin: [-212, -306],
   degrees: 212.7,
-  radius: 30,
+  radius: 47,
   build(kit) {
     body(kit);
     drums(kit);

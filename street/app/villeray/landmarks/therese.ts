@@ -326,7 +326,7 @@ export const therese: Site = {
   roofs: [162],
   origin: [-529.138, -206.507],
   degrees: 201.96,
-  radius: 28,
+  radius: 29,
   // The rectory and the shops further along share its mapped roof.
   party: { side: "left", at: -half, next: { above: 9.5, h: 8.3, floors: 2 } },
   build(kit) {
