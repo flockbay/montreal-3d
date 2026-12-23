@@ -1,0 +1,910 @@
+import * as T from "three";
+import { bicycle } from "./furniture.ts";
+import type { Point } from "./geo.ts";
+import { Kit } from "./kit.ts";
+import { numbers } from "./roofs.ts";
+import { unpacked } from "./unpacked.ts";
+
+export const fenceKinds = [
+  "boards",
+  "mesh",
+  "planks",
+  "lattice",
+  "blocks",
+  "hedge",
+  "vine",
+  "iron",
+] as const;
+const things = [
+  "chair",
+  "bicycle",
+  "planter",
+  "barbecue",
+  "table",
+  "timber",
+  "tyres",
+  "hoop",
+  "clothesline",
+] as const;
+type Fence = [
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  kind: number,
+  height: number,
+  tone: number,
+  gate: number,
+];
+/** The line between a lot and its lane, the way to the lane, and whether a fence stands on it. */
+type Edge = [
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  nx: number,
+  nz: number,
+  fenced: number,
+];
+type Item = [x: number, z: number, heading: number, kind: number, look: number];
+export type Lanes = { fences: Fence[]; edges: Edge[]; things: Item[] };
+type Ground = (x: number, z: number) => number;
+
+// How thick each kind stands, in metres. Those without depth are seen through.
+const depths = [0.04, 0, 0.05, 0.05, 0.2, 0.75, 0, 0];
+const airy = (kind: number) => !depths[kind];
+
+/** The upright faces and the top of fences, with a place on each in metres. */
+export function fenceGeometry(fences: Fence[], ground: Ground) {
+  const position: number[] = [],
+    normal: number[] = [],
+    spot: number[] = [],
+    look: number[] = [],
+    index: number[] = [];
+  for (const [ax, az, bx, bz, kind, tall, tone, gate] of fences) {
+    const l = Math.hypot(bx - ax, bz - az);
+    if (l < 0.05) continue;
+    const dx = (bx - ax) / l,
+      dz = (bz - az) / l,
+      half = depths[kind] / 2;
+    const n = Math.max(1, Math.ceil(l / 3));
+    const point = (
+      u: number,
+      v: number,
+      out: number,
+      face: [number, number, number],
+      s: number,
+      t: number,
+    ) => {
+      const x = ax + dx * u - dz * out,
+        z = az + dz * u + dx * out;
+      position.push(x, ground(ax + dx * u, az + dz * u) + v, z);
+      normal.push(...face);
+      spot.push(s, t, l, tall);
+      look.push(kind, tone, gate, face[1]);
+      return position.length / 3 - 1;
+    };
+    for (let i = 0; i < n; i++) {
+      const u = (l * i) / n,
+        w = (l * (i + 1)) / n;
+      const quad = (a: number, b: number, c: number, d: number) =>
+        index.push(a, b, c, a, c, d);
+      for (const s of half ? [1, -1] : [1]) {
+        const face: [number, number, number] = [-dz * s, 0, dx * s];
+        const corners: [number, number][] = [
+          [u, -0.06],
+          [w, -0.06],
+          [w, tall],
+          [u, tall],
+        ];
+        if (s < 0) corners.reverse();
+        const ids = corners.map(([p, v]) => point(p, v, half * s, face, p, v));
+        quad(ids[0], ids[1], ids[2], ids[3]);
+      }
+      if (half)
+        quad(
+          point(u, tall, half, [0, 1, 0], u, tall),
+          point(w, tall, half, [0, 1, 0], w, tall),
+          point(w, tall, -half, [0, 1, 0], w, tall),
+          point(u, tall, -half, [0, 1, 0], u, tall),
+        );
+    }
+    if (half > 0.06)
+      for (const [u, s] of [
+        [0, -1],
+        [l, 1],
+      ]) {
+        const face: [number, number, number] = [dx * s, 0, dz * s];
+        index.push(...[0, 1, 2, 0, 2, 3].map((k) => position.length / 3 + k));
+        for (const [o, v] of [
+          [half * s, -0.06],
+          [-half * s, -0.06],
+          [-half * s, tall],
+          [half * s, tall],
+        ])
+          point(u, v, o, face, o + half, v);
+      }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+  g.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
+  g.setAttribute("spot", new T.Float32BufferAttribute(spot, 4));
+  g.setAttribute("look", new T.Float32BufferAttribute(look, 4));
+  g.setIndex(index);
+  return g;
+}
+
+function fenceMaterial(snow: { value: number }) {
+  const m = new T.MeshLambertMaterial({ side: T.DoubleSide });
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.snow = snow;
+    shader.vertexShader =
+      "attribute vec4 spot,look; varying vec4 spotAt; varying vec3 land; flat varying vec4 kindOf;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nspotAt=spot; kindOf=look; land=position;",
+      );
+    shader.fragmentShader =
+      `uniform float snow; varying vec4 spotAt; varying vec3 land; flat varying vec4 kindOf;
+      float dice(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.55); }
+      float cloud(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(dice(i),dice(i+vec2(1.,0.)),f.x),mix(dice(i+vec2(0.,1.)),dice(i+1.),f.x),f.y); }
+      // The share of a pixel covered by bars of a width, repeated every step.
+      float bars(float x,float every,float wide){ float w=max(fwidth(x),1e-4);
+        float d=abs(fract(x/every)-.5)*every;
+        return mix(1.-smoothstep(wide*.5-w*.5,wide*.5+w*.5,d),wide/every,smoothstep(.25,.6,w/every)); }
+      ` +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+        int kind=int(kindOf.x+.5); float tone=kindOf.y; vec2 p=spotAt.xy, s=spotAt.zw;
+        float seed=tone*91.7, a=1.; vec3 c;
+        float top=step(.5,kindOf.w), away=s.y-p.y, ends=min(p.x,s.x-p.x);
+        float wet=cloud(vec2(p.x*.9+seed,p.y*.5)), damp=smoothstep(.45,.0,p.y);
+        if (kind==0 || kind==2 || kind==3) {
+          float wide=kind==0 ? .145 : .125, k=floor(p.x/wide), own=dice(vec2(k,seed));
+          float grain=cloud(vec2(p.x*95.+own*50.,p.y*2.2));
+          float bare=kind==0 ? 1. : kind==3 ? .75 : 0.;
+          vec3 wood=mix(vec3(.245,.215,.18),vec3(.13,.108,.088),own*.75+.25*wet);
+          if (kind==3) wood=mix(vec3(.25,.16,.09),vec3(.17,.12,.08),own);
+          vec3 paint=tone<.2 ? vec3(.52,.51,.47) : tone<.42 ? vec3(.125,.075,.048) : tone<.58 ? vec3(.12,.04,.028) : tone<.76 ? vec3(.055,.085,.06) : vec3(.2,.205,.205);
+          // Paint peels first near the ground.
+          float peeled=smoothstep(.62,.72,cloud(p*vec2(17.,5.)+seed)+damp*.25);
+          c=mix(mix(paint*(.88+.24*own),wood,peeled*.7),wood,bare)*(.78+.44*grain);
+          float gap=bars(p.x+wide*.5,wide,kind==0 ? .016 : .006);
+          if (kind==0) { a=(1.-gap)*step(0.,away-.08*own*own)*step(.012,dice(vec2(k,seed+3.))); }
+          else c*=1.-.75*gap;
+          // Rails show where the boards are nailed to them.
+          c*=1.-.35*bars(p.x+wide*.25,wide*.5,.008)*(1.-smoothstep(.0,.012,abs(abs(p.y-s.y*.5)-s.y*.31)));
+          if (kind==3) {
+            float up=p.y-s.y*.72;
+            if (up>0. && away>.05 && top<.5) {
+              a=max(bars(p.x+p.y,.12,.034),bars(p.x-p.y,.12,.034));
+              a=max(a,max(bars(p.x,2.1,.09),1.-step(.05,up)));
+              c=wood*(.85+.3*grain);
+            }
+          }
+          if (kindOf.z>.5) c*=1.-.45*(1.-smoothstep(.015,.03,abs(p.y-.25-(s.y-.5)*p.x/s.x)));
+          c*=1.-.45*damp*wet;
+        } else if (kind==1 || kind==6) {
+          c=tone<.45 ? vec3(.27,.28,.28) : tone<.8 ? vec3(.022,.05,.036) : vec3(.02);
+          float wire=max(bars(p.x+p.y,.07,.0045),bars(p.x-p.y,.07,.0045));
+          float frame=max(bars(p.x+1.2,2.4,.055),1.-step(.034,away));
+          if (kindOf.z>.5) frame=max(frame,1.-step(.045,min(ends,p.y-.08)));
+          a=max(wire,frame);
+          c*=mix(1.,.6+.8*fract(p.x/2.4),frame*.3);
+          if (kind==6 && snow<.5) {
+            float leaves=cloud(p*vec2(5.,6.)+seed)*.6+cloud(p*17.)*.5;
+            float grown=smoothstep(.33,.43,leaves-.35*smoothstep(.7,1.,p.y/s.y)*dice(vec2(floor(p.x*2.),seed)));
+            vec3 green=mix(vec3(.022,.045,.014),vec3(.075,.125,.035),cloud(p*31.));
+            c=mix(c,green,grown); a=max(a,grown);
+          }
+        } else if (kind==4) {
+          vec2 q=vec2(p.x+.2*mod(floor(p.y/.2),2.),p.y);
+          float joint=max(bars(q.x,.4,.011),bars(p.y,.2,.011));
+          c=vec3(.33,.325,.31)*(.8+.25*dice(vec2(floor(q.x/.4),floor(p.y/.2)+seed))+.2*wet)*(1.-.35*joint);
+          c*=1.-.4*damp*wet;
+          if (away<.06) c=vec3(.36,.355,.34);
+        } else if (kind==5) {
+          vec2 q=top>.5 ? land.xz : p;
+          float leaves=cloud(q*vec2(23.,17.))*.6+cloud(q*61.)*.4, lump=cloud(q*2.1+seed);
+          c=mix(vec3(.018,.034,.014),vec3(.075,.115,.04),leaves*(.55+.6*lump));
+          a=top>.5 ? 1. : step(cloud(vec2(p.x*7.,seed))*.14,away+leaves*.05);
+        } else {
+          c=vec3(.02,.021,.022);
+          a=max(bars(p.x,.115,.016),max(1.-step(.03,abs(p.y-s.y+.12)),1.-step(.03,abs(p.y-.16))));
+          a=max(a,bars(p.x+1.,2.,.05));
+        }
+        // Thin things take a share of the pictures taken, so many pictures add up to the right cover.
+        if (a<.999 && a<=dice(floor(land.xz*917.)+floor(land.y*733.))) discard;
+        c=mix(c,vec3(.74,.79,.86),snow*max(top*.9,.35*smoothstep(.3,.0,p.y-.2*wet)));
+        diffuseColor.rgb=c;`,
+      );
+  };
+  return m;
+}
+
+/** Four pictures in one: climbing leaves, weeds, tall grass and dry stalks. */
+function leafPicture() {
+  const size = 256,
+    canvas = document.createElement("canvas");
+  canvas.width = size * 4;
+  canvas.height = size;
+  const pen = canvas.getContext("2d")!;
+  const random = numbers(41);
+  const leaf = (
+    x: number,
+    y: number,
+    r: number,
+    turn: number,
+    tone: string,
+  ) => {
+    pen.save();
+    pen.translate(x, y);
+    pen.rotate(turn);
+    pen.fillStyle = tone;
+    pen.beginPath();
+    pen.moveTo(0, r);
+    pen.quadraticCurveTo(r * 0.95, r * 0.25, 0, -r);
+    pen.quadraticCurveTo(-r * 0.95, r * 0.25, 0, r);
+    pen.fill();
+    pen.strokeStyle = "rgba(255,255,230,.18)";
+    pen.lineWidth = 1.2;
+    pen.beginPath();
+    pen.moveTo(0, r);
+    pen.lineTo(0, -r);
+    pen.stroke();
+    pen.restore();
+  };
+  const green = (h: number, l: number) =>
+    `hsl(${h - 6 + random() * 16} ${26 + random() * 16}% ${l + random() * 11}%)`;
+  const cell = (i: number, draw: () => void) => {
+    pen.save();
+    pen.beginPath();
+    pen.rect(i * size + 3, 2, size - 6, size - 2);
+    pen.clip();
+    pen.translate(i * size, 0);
+    draw();
+    pen.restore();
+  };
+  cell(0, () => {
+    for (let i = 0; i < 190; i++) {
+      const t = random() * 6.283,
+        d = Math.sqrt(random()) * 98;
+      leaf(
+        128 + Math.cos(t) * d,
+        128 + Math.sin(t) * d,
+        9 + random() * 8,
+        Math.PI + (random() - 0.5) * 1.8,
+        green(86, 17 + (i / 190) * 11),
+      );
+    }
+  });
+  const stalks = (
+    count: number,
+    tall: number,
+    each: (x: number, y: number, t: number, turn: number) => void,
+    tone: () => string,
+    thick: number,
+  ) => {
+    for (let i = 0; i < count; i++) {
+      const x0 = 128 + (random() - 0.5) * 90,
+        lean = (x0 - 128) * 0.9 + (random() - 0.5) * 70,
+        h = tall * (0.45 + random() * 0.55);
+      pen.strokeStyle = tone();
+      pen.lineWidth = thick * (0.7 + random() * 0.6);
+      pen.beginPath();
+      pen.moveTo(x0, size);
+      pen.quadraticCurveTo(
+        x0 + lean * 0.2,
+        size - h * 0.6,
+        x0 + lean,
+        size - h,
+      );
+      pen.stroke();
+      for (let k = 2; k < 9; k++) {
+        const t = k / 9;
+        each(
+          x0 + lean * (0.4 * t * (1 - t) + t * t),
+          size - h * (1.2 * t * (1 - t) + t * t),
+          t,
+          (k % 2 ? 1 : -1) * (0.9 + random() * 0.5),
+        );
+      }
+    }
+  };
+  cell(1, () =>
+    stalks(
+      17,
+      205,
+      (x, y, t, turn) => leaf(x + turn * 9, y, 13 - t * 6, turn, green(82, 19)),
+      () => green(80, 19),
+      3,
+    ),
+  );
+  cell(2, () =>
+    stalks(
+      64,
+      235,
+      (x, y, t) => t > 0.85 && random() < 0.35 && leaf(x, y, 9, 0, "#a39a5c"),
+      () => green(72, 22),
+      4,
+    ),
+  );
+  cell(3, () =>
+    stalks(
+      26,
+      200,
+      (x, y, t, turn) =>
+        t > 0.6 && random() < 0.4 && leaf(x, y, 6, turn, "#6f5c40"),
+      () => `hsl(${32 + random() * 10} 26% ${33 + random() * 14}%)`,
+      2.6,
+    ),
+  );
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/** One place in every few along an edge, crowded in some stretches and bare in others. */
+export function clumps(edge: Edge): [x: number, z: number, size: number][] {
+  const [ax, az, bx, bz, nx, nz] = edge;
+  const l = Math.hypot(bx - ax, bz - az);
+  const random = numbers(Math.round(ax * 13 + az * 7));
+  const phase = random() * 6.28,
+    found: [number, number, number][] = [];
+  for (let s = random() * 0.6; s < l; s += 0.22 + random() * 0.5) {
+    const crowd =
+      0.5 +
+      0.35 * Math.sin(s * 0.9 + phase) +
+      0.3 * Math.sin(s * 2.7 + phase * 3);
+    if (random() > crowd) continue;
+    const out = 0.02 + random() * random() * 0.5;
+    found.push([
+      ax + ((bx - ax) * s) / l + nx * out,
+      az + ((bz - az) * s) / l + nz * out,
+      (0.22 + random() * 0.4) * (0.6 + crowd * 0.7),
+    ]);
+  }
+  return found;
+}
+
+const palette = {
+  chair: ["#8c3a26", "#3f6b78", "#c9c4b4", "#4d6a3c", "#a87a35", "#6b5a48"],
+  pot: ["#8a4a33", "#6f8a3a", "#4a4c4e", "#b9b4a6"],
+  cloth: ["#c9c8c2", "#3d5878", "#8a3a3a", "#c2b48a", "#5d6b5a", "#2f3338"],
+};
+const of = (list: string[], t: number) =>
+  list[Math.floor(t * 0.999 * list.length)];
+
+function place(kit: Kit, kind: string, look: number, winter: boolean) {
+  const more = (look * 7.31) % 1;
+  const wood = { colour: "#75624c" },
+    dark = { colour: "#26282a", rough: 0.5 };
+  if (kind === "chair") {
+    // A low slatted garden chair.
+    kit.of({ colour: of(palette.chair, look) });
+    for (const z of [-0.24, -0.12, 0, 0.12, 0.24]) {
+      kit.tube(
+        [
+          [-0.18, 0.3, z],
+          [-0.46, 0.98 - Math.abs(z) * 0.35, z * 1.15],
+        ],
+        0.045,
+        4,
+      );
+      kit.box([0.12, 0.34, z], [0.52, 0.025, 0.1]);
+    }
+    for (const z of [-0.36, 0.36]) {
+      kit.box([0.06, 0.58, z], [0.74, 0.03, 0.13]);
+      kit.box([0.36, 0.29, z], [0.09, 0.58, 0.035]);
+      kit.box([-0.24, 0.28, z], [0.07, 0.56, 0.035]);
+    }
+  } else if (kind === "bicycle")
+    bicycle(
+      kit,
+      {
+        colour: of(
+          ["#1b1d1f", "#6d2023", "#2f4f6b", "#b8bab6", "#33513f"],
+          look,
+        ),
+        rough: 0.4,
+      },
+      more < 0.4,
+      0.12,
+    );
+  else if (kind === "planter") {
+    if (look < 0.5) {
+      kit.of(wood).box([0, 0.24, 0], [0.45, 0.48, 1.3 + more * 0.6]);
+      kit
+        .of({ colour: "#2f261e" })
+        .box([0, 0.485, 0], [0.38, 0.02, 1.2 + more * 0.6]);
+    } else
+      for (const z of more < 0.5 ? [0] : [-0.32, 0.3])
+        kit.of({ colour: of(palette.pot, more) }).turned(
+          [
+            [0.15, 0],
+            [0.24, 0.42],
+            [0.26, 0.44],
+            [0.21, 0.42],
+            [0, 0.4],
+          ],
+          10,
+          0,
+          z,
+        );
+  } else if (kind === "barbecue") {
+    kit.of(dark).box([0, 0.38, 0], [0.42, 0.7, 0.6]);
+    kit.box([0, 0.92, 0], [0.5, 0.36, 0.72], 0.8);
+    kit.of({ colour: "#6d7072" }).box([0, 0.8, 0.58], [0.42, 0.03, 0.36]);
+    kit.box([0.27, 0.95, 0], [0.03, 0.03, 0.5]);
+  } else if (kind === "table") {
+    kit.of({ colour: more < 0.5 ? "#c4c4be" : "#5d6163" }).turned(
+      [
+        [0, 0.7],
+        [0.45, 0.7],
+        [0.46, 0.73],
+        [0, 0.735],
+      ],
+      14,
+    );
+    kit.tube(
+      [
+        [0, 0, 0],
+        [0, 0.7, 0],
+      ],
+      0.03,
+      6,
+    );
+    for (const t of [0.4, 2.6]) {
+      const x = Math.cos(t) * 0.75,
+        z = Math.sin(t) * 0.75;
+      kit
+        .of({ colour: of(palette.chair, more) })
+        .box([x, 0.44, z], [0.42, 0.04, 0.42]);
+      kit.box([x * 1.26, 0.7, z * 1.26], [0.06, 0.5, 0.42]);
+      for (const [i, k] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ])
+        kit.box([x + i * 0.18, 0.22, z + k * 0.18], [0.025, 0.44, 0.025]);
+    }
+  } else if (kind === "timber")
+    for (let i = 0; i < 7; i++)
+      kit
+        .of({ colour: ["#8a7a66", "#6a5f52", "#9a8b74"][i % 3] })
+        .box(
+          [
+            ((i * 0.37) % 0.3) - 0.15,
+            0.04 + 0.05 * Math.floor(i / 2),
+            (i % 2) * 0.16,
+          ],
+          [2 + ((i * 0.61) % 0.8), 0.045, 0.14],
+        );
+  else if (kind === "tyres")
+    for (let i = 0; i < 3; i++)
+      kit.of({ colour: "#191a1b" }).turned(
+        [
+          [0.19, i * 0.2 + 0.03],
+          [0.29, i * 0.2],
+          [0.32, i * 0.2 + 0.1],
+          [0.29, i * 0.2 + 0.2],
+          [0.19, i * 0.2 + 0.17],
+          [0.19, i * 0.2 + 0.03],
+        ],
+        14,
+      );
+  else if (kind === "hoop") {
+    kit.of(dark).tube(
+      [
+        [-0.5, 0, 0],
+        [-0.45, 2.6, 0],
+        [0, 3.05, 0],
+      ],
+      0.05,
+      8,
+    );
+    kit.of({ colour: "#c2c5c4" }).box([0.03, 3.3, 0], [0.04, 0.75, 1.1]);
+    kit.of({ colour: "#a8431f" }).tube(
+      Array.from({ length: 13 }, (_, i) => [
+        0.3 + 0.23 * Math.cos((i / 12) * 6.283),
+        3.05,
+        0.23 * Math.sin((i / 12) * 6.283),
+      ]),
+      0.012,
+      5,
+      false,
+    );
+  } else {
+    // A mast by the lane and a line on pulleys towards the house, `look` metres away.
+    kit.of({ colour: more < 0.5 ? "#6f6a60" : "#8b8f8f" }).tube(
+      [
+        [0, 0, 0],
+        [0, 6.3, 0],
+      ],
+      [0.07, 0.05],
+      8,
+    );
+    const high = (t: number) => 5.6 - 0.35 * 4 * t * (1 - t);
+    for (const lift of [0, 0.14])
+      kit.of({ colour: "#b9b9b4" }).tube(
+        Array.from({ length: 9 }, (_, i) => [
+          (look * i) / 8,
+          high(i / 8) + lift,
+          0,
+        ]),
+        0.007,
+        3,
+        false,
+      );
+    if (winter || more > 0.62) return;
+    const pieces = 3 + Math.floor(more * 9);
+    for (let i = 0; i < pieces; i++) {
+      const w = 0.35 + ((i * 0.37 + more) % 0.6),
+        x = look * 0.95 - 0.7 - i * 0.92,
+        tall = 0.5 + ((i * 0.53 + more) % 0.6);
+      if (x < 1) break;
+      kit
+        .of({ colour: of(palette.cloth, (i * 0.37 + more) % 1) })
+        .box([x, high(x / look) - tall / 2, 0.02 * (i % 2)], [w, tall, 0.012]);
+    }
+  }
+}
+
+/** Broken weeds, cracks, patches and drains on the surface of one stretch of lane. */
+export function laneWear(ring: Point[], poor: number, leafy: boolean) {
+  const random = numbers(Math.round(ring[0][0] * 11 + ring[0][1] * 5));
+  type Band = {
+    path: Point[];
+    width: number | ((t: number) => number);
+    kind: "verge" | "tar" | "patch" | "wear";
+    seed: number;
+  };
+  const bands: Band[] = [],
+    drains: [x: number, z: number, heading: number][] = [];
+  let area = 0,
+    round = 0,
+    long = 0,
+    main: Point = [1, 0];
+  const sides = ring.map((p, i) => {
+    const q = ring[(i + 1) % ring.length],
+      l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    area += p[0] * q[1] - q[0] * p[1];
+    round += l;
+    const d: Point = [(q[0] - p[0]) / (l || 1), (q[1] - p[1]) / (l || 1)];
+    if (l > long) [long, main] = [l, d];
+    return { p, d, l };
+  });
+  const turn = Math.sign(area) || 1,
+    // Half the width of the lane: the shoelace sum counts its area twice.
+    wide = Math.abs(area) / 2 / round;
+  for (const { p, d, l } of sides) {
+    if (l < 6) continue;
+    const n: Point = [-d[1] * turn, d[0] * turn];
+    const at = (s: number, v: number): Point => [
+      p[0] + d[0] * s + n[0] * v,
+      p[1] + d[1] * s + n[1] * v,
+    ];
+    let s = random() * 3;
+    while (s < l - 0.8) {
+      const reach = Math.min(l - s, 1.2 + random() * 5.5),
+        most = (leafy ? 0.7 : 0.35) + random() * (leafy ? 0.9 : 0.55);
+      // The thick side of a band lies against the edge of the lane.
+      const n0 = 3,
+        path = Array.from({ length: n0 + 1 }, (_, i) =>
+          at(s + (reach * i) / n0, most / 2 - 0.08),
+        );
+      bands.push({
+        path: turn > 0 ? path.reverse() : path,
+        width: (t) => most * (0.35 + 0.65 * Math.sin(Math.PI * t)),
+        kind: "verge",
+        seed: 0.35 + random() * 0.65,
+      });
+      s += reach + random() * random() * (leafy ? 3 : 9);
+    }
+    // One flank carries what lies along the middle.
+    if (l < 9 || d[0] * main[0] + d[1] * main[1] < 0.5) continue;
+    bands.push({
+      path: [at(0, wide), at(l, wide)],
+      width: 1.1,
+      kind: "wear",
+      seed: 0.5,
+    });
+    for (let s = 6 + random() * 14; s < l - 4; s += 26 + random() * 16) {
+      drains.push([...at(s, wide), Math.atan2(-d[1], d[0])]);
+    }
+    for (let s = random() * 6; s < l - 4; s += 3 + random() * (17 - poor * 4)) {
+      const reach = Math.min(l - s, 1.4 + random() * random() * 11),
+        w = 0.7 + random() * 1.5,
+        v = w / 2 + 0.2 + random() * Math.max(0, wide * 2 - w - 0.4);
+      bands.push({
+        path: [at(s, v), at(s + reach, v)],
+        width: w,
+        kind: "patch",
+        seed: random(),
+      });
+    }
+    for (
+      let s = random() * 4;
+      s < l - 3;
+      s += 1.2 + random() * (6.5 - poor * 1.6)
+    ) {
+      const across = random() < 0.45,
+        steps = across ? 9 : 16,
+        thin = 0.015 + random() * 0.035;
+      let v = across ? 0.1 : wide * (0.4 + random() * 1.2);
+      const reach = across ? wide * 2 - 0.2 : Math.min(l - s, 4 + random() * 9);
+      const path = Array.from({ length: steps + 1 }, (_, i) => {
+        const wander = (random() - 0.5) * (across ? 0.3 : 0.4);
+        if (across) return at(s + wander, 0.1 + (reach * i) / steps);
+        v = T.MathUtils.clamp(v + wander, 0.2, wide * 2 - 0.2);
+        return at(s + (reach * i) / steps, v);
+      });
+      bands.push({
+        path,
+        width: (t) =>
+          0.022 + thin * (0.35 + 0.65 * Math.sin(17 * t + thin * 90) ** 2),
+        kind: "tar",
+        seed: random(),
+      });
+    }
+  }
+  return { bands, drains };
+}
+
+/** Fences behind every lot along the back lanes, and close by the weeds, vines and yard things. */
+export function backLanes(
+  ground: Ground,
+  snow: { value: number },
+  phone: boolean,
+  changed: () => void,
+  signal: AbortSignal,
+) {
+  const group = new T.Group();
+  const fence = fenceMaterial(snow),
+    wood = new T.MeshLambertMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+    });
+  wood.onBeforeCompile = (shader) => {
+    shader.uniforms.snow = snow;
+    shader.vertexShader =
+      "varying float up;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nup=normal.y;",
+      );
+    shader.fragmentShader =
+      "uniform float snow; varying float up;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        "#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.79,.86),snow*smoothstep(.5,.8,up));",
+      );
+  };
+  const objects = new T.Mesh(new T.BufferGeometry(), wood);
+  objects.castShadow = objects.receiveShadow = true;
+  objects.frustumCulled = false;
+  const picture = leafPicture();
+  const foliage = new T.MeshLambertMaterial({
+    map: picture,
+    alphaTest: 0.42,
+    side: T.DoubleSide,
+  });
+  foliage.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "attribute float cell;\n" +
+      shader.vertexShader.replace(
+        "#include <uv_vertex>",
+        "#include <uv_vertex>\nvMapUv.x=(vMapUv.x+cell)*.25;",
+      );
+    // Leaves let light through, so both sides take the light of the open sky.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <normal_fragment_begin>",
+      "#include <normal_fragment_begin>\nnormal=normalize(vNormal);",
+    );
+  };
+  const most = phone ? 3500 : 8000;
+  const card = (turn: number) => {
+    const g = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(turn);
+    const n = g.attributes.normal;
+    for (let i = 0; i < n.count; i++)
+      n.setXYZ(i, n.getX(i) * 0.8, 0.6, n.getZ(i) * 0.8);
+    return g;
+  };
+  const crossed = new T.BufferGeometry();
+  {
+    const parts = [card(0), card(Math.PI / 2)];
+    for (const name of ["position", "normal", "uv"])
+      crossed.setAttribute(
+        name,
+        new T.Float32BufferAttribute(
+          parts.flatMap((g) => [...g.attributes[name].array]),
+          parts[0].attributes[name].itemSize,
+        ),
+      );
+    crossed.setIndex(
+      parts.flatMap((g, i) => [...g.index!.array].map((k) => k + i * 4)),
+    );
+    for (const g of parts) g.dispose();
+  }
+  const cells = new T.InstancedBufferAttribute(new Float32Array(most), 1);
+  crossed.setAttribute("cell", cells);
+  const leaves = new T.InstancedMesh(crossed, foliage, most);
+  leaves.setColorAt(0, new T.Color("#ffffff"));
+  leaves.count = 0;
+  leaves.receiveShadow = true;
+  leaves.frustumCulled = false;
+  group.add(objects, leaves);
+
+  let data: Lanes | undefined;
+  const fences = new T.Group();
+  group.add(fences);
+  const matrix = new T.Matrix4(),
+    turn = new T.Quaternion(),
+    up = new T.Vector3(0, 1, 0),
+    color = new T.Color();
+  function plant(cx: number, cz: number, reach: number) {
+    let n = 0;
+    const winter = snow.value > 0.5;
+    const put = (
+      x: number,
+      y: number,
+      z: number,
+      wide: number,
+      tall: number,
+      cell: number,
+      seed: number,
+      spin = seed * 6.28,
+    ) => {
+      if (n >= most) return;
+      leaves.setMatrixAt(
+        n,
+        matrix.compose(
+          new T.Vector3(x, y, z),
+          turn.setFromAxisAngle(up, spin),
+          new T.Vector3(wide, tall, wide),
+        ),
+      );
+      cells.setX(n, cell);
+      leaves.setColorAt(n++, color.setScalar(0.6 + 0.4 * ((seed * 13.7) % 1)));
+    };
+    const close = (ax: number, az: number, bx: number, bz: number) =>
+      Math.hypot((ax + bx) / 2 - cx, (az + bz) / 2 - cz);
+    const edges = data!.edges
+      .map((e) => ({ e, away: close(e[0], e[1], e[2], e[3]) }))
+      .filter((r) => r.away < reach)
+      .sort((a, b) => a.away - b.away);
+    for (const { e } of edges)
+      for (const [x, z, size] of clumps(e)) {
+        const seed = Math.abs(x * 7.13 + z * 3.77) % 1;
+        if (winter && seed > 0.3) continue;
+        const kind = winter ? 3 : seed < 0.5 ? 1 : seed < 0.86 ? 2 : 3;
+        put(
+          x,
+          ground(x, z) - 0.03,
+          z,
+          size * 1.3,
+          size * (kind === 2 ? 1.25 : 1),
+          kind,
+          seed,
+        );
+      }
+    if (!winter)
+      for (const [ax, az, bx, bz, kind, tall, tone] of data!.fences) {
+        const vine = kind === 6,
+          hedge = kind === 5;
+        if (
+          (!vine && !hedge && tone < 0.88) ||
+          close(ax, az, bx, bz) > reach * 0.7
+        )
+          continue;
+        const l = Math.hypot(bx - ax, bz - az),
+          random = numbers(Math.round(ax * 17 + bz * 3)),
+          heading = Math.atan2(-(bz - az), bx - ax);
+        const count = Math.round(l * tall * (vine ? 5 : hedge ? 4.5 : 1.6));
+        for (let i = 0; i < count; i++) {
+          const t = random(),
+            size = 0.42 + random() * 0.34,
+            side = (random() < 0.5 ? -1 : 1) * (hedge ? 0.36 : 0.07);
+          const x = ax + (bx - ax) * t - ((bz - az) / l) * side,
+            z = az + (bz - az) * t + ((bx - ax) / l) * side;
+          // Vines spill over the top; on other fences they climb from one end.
+          const high = hedge || vine ? random() : random() * (1 - t) * 1.2;
+          put(
+            x,
+            ground(x, z) + high * tall - size * 0.4,
+            z,
+            size,
+            size,
+            0,
+            random(),
+            heading + (random() - 0.5) * 0.9,
+          );
+        }
+      }
+    leaves.count = n;
+    leaves.instanceMatrix.needsUpdate = true;
+    leaves.instanceColor!.needsUpdate = true;
+    cells.needsUpdate = true;
+    const kit = new Kit();
+    for (const [x, z, heading, kind, look] of data!.things) {
+      if (Math.hypot(x - cx, z - cz) > reach) continue;
+      const name = things[kind];
+      if (winter && (name === "chair" || name === "table") && look < 0.6)
+        continue;
+      const loose =
+        name === "clothesline" || name === "hoop" ? 0 : (look - 0.5) * 1.4;
+      kit.stand(x, ground(x, z), z, heading + loose);
+      place(kit, name, look, winter);
+      if (name === "planter" && !winter)
+        for (const k of [-0.4, 0, 0.4]) {
+          const [px, , pz] = kit.world([0, 0, k]);
+          put(
+            px,
+            ground(x, z) + 0.4,
+            pz,
+            0.55,
+            0.5 + look * 0.3,
+            k ? 1 : 0,
+            (look + k + 1) % 1,
+          );
+        }
+    }
+    leaves.count = n;
+    objects.geometry.dispose();
+    objects.geometry = kit.geometry();
+  }
+  let centre: [x: number, z: number, snow: number] = [Infinity, Infinity, 0];
+  async function load() {
+    const file = await fetch("/district/lanes.bin", { signal });
+    if (!file.ok) return;
+    const read: Lanes = await unpacked(file);
+    signal.throwIfAborted();
+    data = read;
+    const squares = new Map<string, Fence[]>();
+    for (const f of read.fences) {
+      const key = [
+        Math.floor(f[0] / 700),
+        Math.floor(f[1] / 700),
+        airy(f[4]) ? "airy" : "solid",
+      ].join(" ");
+      if (!squares.has(key)) squares.set(key, []);
+      squares.get(key)!.push(f);
+    }
+    for (const [key, list] of squares) {
+      const mesh = new T.Mesh(fenceGeometry(list, ground), fence);
+      mesh.castShadow = key.endsWith("solid");
+      mesh.receiveShadow = true;
+      fences.add(mesh);
+    }
+    changed();
+  }
+  load().catch((e) => {
+    if (!signal.aborted) console.warn("Back lanes unavailable", e);
+  });
+  signal.addEventListener("abort", () => {
+    picture.dispose();
+    leaves.dispose();
+  });
+  const reach = phone ? 70 : 105;
+  return Object.assign(group, {
+    /** Moves weeds, vines and yard things to the viewer. Says whether they changed. */
+    follow(x: number, z: number, range: number) {
+      fences.visible = range < 1100;
+      const near = range < 165;
+      objects.visible = leaves.visible = near;
+      if (!data || !near) return false;
+      if (
+        Math.hypot(x - centre[0], z - centre[1]) < 24 &&
+        centre[2] === snow.value
+      )
+        return false;
+      centre = [x, z, snow.value];
+      plant(x, z, reach);
+      return true;
+    },
+  });
+}

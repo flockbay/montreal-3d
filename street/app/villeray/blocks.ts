@@ -23,7 +23,9 @@ import {
   heights,
   layRoof,
   numbers,
+  parapet,
   region,
+  roomRings,
   Sheets,
   unitRing,
   type RoofRecords,
@@ -337,14 +339,84 @@ export function buildings(
                 (n) => beyond(n) > foot + 1.4,
               ) ?? 10,
           };
-          if (use === "shed") make.shed(wall, j === gate && wall.room > 3);
-          else if (use === "school") make.school(wall, false);
+          if (use === "shed") {
+            // Garages open on the lane behind them.
+            const lane = records[b.id]?.g;
+            make.shed(
+              wall,
+              lane === undefined
+                ? j === gate && wall.room > 3
+                : out[0] * Math.cos(lane) + out[1] * Math.sin(lane) > 0.8,
+            );
+          } else if (use === "school") make.school(wall, false);
           else if (use === "works") make.works(wall, false);
           else if (use === "shop") make.shop(wall, false);
           else if (use === "tower") make.tower(wall);
           else if (back) make.rear(wall, wall.clear < foot);
           else make.side(wall);
         }
+      }
+    }
+    const rooms = records[b.id]?.rooms ?? [];
+    for (const [k, ring] of roomRings(b, records[b.id]).entries()) {
+      const [x, z, , , , rise, level] = rooms[k];
+      // The roof that the survey saw around the room; without it there is nothing to stand on.
+      const under = byRoof[i].find(
+        (v) =>
+          v.layer !== "plain" &&
+          Math.abs(v.h - level) < 1.6 &&
+          ring.every((p) => region(v.rings)(...p)),
+      );
+      if (!under || b.pitch) continue;
+      const deck = under.base + under.h - parapet(b, under.h),
+        high = under.h + rise;
+      const look =
+        use === "home"
+          ? rearTone(beside(b.center[0] + x, b.center[1] + z), b.id * 101 + k)
+          : usual;
+      const room: Volume = { ...under, h: high, rings: [ring] };
+      layRoof(room, undefined, set.roofs, { above: above!, things: [] });
+      const sides = edges(b, [ring]);
+      const ways = sides.map(({ a, d, out }) => {
+        const p: Point = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2];
+        return [1, 2, 3, 4.5, 6].findIndex(
+          (n) => !region(under.rings)(p[0] + out[0] * n, p[1] + out[1] * n),
+        );
+      });
+      const widest = ways.reduce(
+        (best, n, j) =>
+          (n < 0 ? 9 : n) > (ways[best] < 0 ? 9 : ways[best]) ? j : best,
+        0,
+      );
+      for (const [j, { a, d, out }] of sides.entries()) {
+        const roofline = under.base + high;
+        set.walls.add(
+          a,
+          d,
+          deck - 0.05,
+          roofline,
+          roofline,
+          out,
+          look.color,
+          look.surface,
+          i,
+        );
+        make.rooftop(
+          {
+            a,
+            b: d,
+            out,
+            foot: deck,
+            top: roofline,
+            clear: -Infinity,
+            ...look,
+            owner: i,
+            seed: b.id * 131 + k * 7 + j,
+            room: 3,
+          },
+          j === widest,
+          use === "home",
+        );
       }
     }
     const met = new Set<Drawing>();

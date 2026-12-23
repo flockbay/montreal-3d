@@ -295,6 +295,10 @@ def trees(photo, district, seed=7):
 
 
 def prepare(work):
+    # Both use this module's own helpers.
+    from neighbourhood.outskirts import mapped
+    from neighbourhood.painted import painted
+
     OUT.mkdir(exist_ok=True)
     data = json.loads(gzip.decompress((ROOT / "street/public/district/district.bin").read_bytes()))
     district = sh.union_all([sh.Polygon(p) for p in data["boundary"]])
@@ -311,6 +315,7 @@ def prepare(work):
         pictures[name] = clean
         shown = clean.copy()
         if name == "near":
+            shown = np.where(known[..., None] > 0, painted(photo, clean, mapped(work), NEAR), clean)
             a, b = (round((v - NEAR[0]) / 2) for v in (-2040, 2040))
             c, d = (round((v - NEAR[1]) / 2) for v in (-1784, 1784))
             shown[c:d, a:b] = (96, 100, 84)

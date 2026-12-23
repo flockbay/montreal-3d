@@ -146,7 +146,9 @@ export function placeLabels(
             (q) => Math.hypot(d[0] - q[0], d[1] - q[1]) < clearance * 1.7,
           ),
         ) ||
-        [start, here, end].some((q) => view.hidden(...q!))
+        [-1, -0.5, 0, 0.5, 1].some((t) =>
+          view.hidden(...along(anchor, anchor.at + t * half)!),
+        )
       )
         continue;
       let angle = Math.atan2(dy, dx);

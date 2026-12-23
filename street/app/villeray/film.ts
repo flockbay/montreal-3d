@@ -77,17 +77,22 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       p += n * .002 * -p.z;
       float noise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) + turn );
       float radius = min( .12, reach * span / -p.z );
-      float hidden = 0.;
-      const int count = 14;
+      float hidden = 0., tight = 0.;
+      const int count = 16;
       for ( int i = 0; i < count; i ++ ) {
         float f = ( float( i ) + noise ) / float( count );
         float a = 6.2831853 * ( noise + float( i ) * .381966 );
-        vec2 uv = at + vec2( cos( a ), sin( a ) * texel.y / texel.x ) * radius * f;
+        // Every other look goes no further than a hand or two, where things touch.
+        bool nearby = i % 2 == 1;
+        float within = nearby ? reach * .2 : reach;
+        vec2 uv = at + vec2( cos( a ), sin( a ) * texel.y / texel.x ) * max( radius * f * within / reach, nearby ? texel.x * 1.5 : 0. );
         vec3 v = viewPoint( centre( uv ) ) - p;
         float far = length( v );
-        hidden += max( 0., dot( n, v ) / ( far + .0001 ) - .06 ) * smoothstep( reach * 1.6, reach * .5, far );
+        float shut = max( 0., dot( n, v ) / ( far + .0001 ) - .06 ) * smoothstep( within * 1.6, within * .5, far );
+        if ( nearby ) tight += shut; else hidden += shut;
       }
-      gl_FragColor = vec4( vec3( clamp( 1. - 1.75 * hidden / float( count ), 0., 1. ) ), 1. );
+      float open = clamp( 1. - 3.5 * hidden / float( count ), 0., 1. ) * clamp( 1. - 2.2 * tight / float( count ), 0., 1. );
+      gl_FragColor = vec4( vec3( open ), 1. );
     }`,
   );
   const develop = pass(
@@ -147,7 +152,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
         vec2 uv = vec2( .22 + .28 * float( i % 3 ), .2 + .22 * float( i / 3 ) );
         sum += log2( dot( textureLod( picture, uv, level ).rgb, vec3( .2126, .7152, .0722 ) ) + .001 );
       }
-      return clamp( pow( .34 / exp2( sum / 9. ), adapt ), .8, 1.9 );
+      return clamp( pow( .4 / exp2( sum / 9. ), adapt ), .8, 1.9 );
     }
     void main() {
       vec3 c = textureLod( picture, at, 0. ).rgb;

@@ -49,12 +49,22 @@ function obstacles(d: Drawing) {
     if (corners[0][1] > 2) continue;
     const xs = corners.map((p) => p[0]),
       zs = corners.map((p) => p[2]);
-    spots.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]);
+    spots.push([
+      Math.min(...xs),
+      Math.max(...xs),
+      Math.min(...zs),
+      Math.max(...zs),
+    ]);
   }
   // A way stays open from every door at ground level to the sidewalk.
   for (const [kind, , , , , u, middle, , w, h] of d.parts ?? [])
     if (kind === "door" && +middle - +h / 2 < 1.2)
-      spots.push([+u - Math.max(0.5, +w / 2), +u + Math.max(0.5, +w / 2), 0, 14]);
+      spots.push([
+        +u - Math.max(0.5, +w / 2),
+        +u + Math.max(0.5, +w / 2),
+        0,
+        14,
+      ]);
   return spots;
 }
 
@@ -75,14 +85,20 @@ export function arrange(
     );
   for (const [kind, x, w, h, seen, depth] of d.plants ?? []) {
     if (["lawn", "gravel", "paving"].includes(kind)) continue;
-    const color = ["planter", "flowers"].includes(kind) ? seen : inLeaf(seen, x);
+    const color = ["planter", "flowers"].includes(kind)
+      ? seen
+      : inLeaf(seen, x);
     // A plant nearer the camera than the wall looks taller than it is.
     const height = Math.min(
       { tall_shrub: 1.7, conifer: 3.2, shrub: 1.1, grasses: 1.4 }[kind] ?? 0.7,
       h * (depth === "wall" ? 0.9 : 0.7),
     );
     const step =
-      kind === "conifer" ? 0.9 : kind === "tall_shrub" || kind === "shrub" ? 0.55 : 0.32;
+      kind === "conifer"
+        ? 0.9
+        : kind === "tall_shrub" || kind === "shrub"
+          ? 0.55
+          : 0.32;
     const rows = kind === "conifer" || kind === "planter" ? 1 : 2;
     const count = Math.min(14, Math.max(1, Math.round(w / step)));
     for (let row = 0; row < rows; row++)
@@ -92,34 +108,85 @@ export function arrange(
         if (!(end > 0.9 && end < 14)) continue;
         const room = end - 0.35;
         const middle =
-          depth === "wall" ? 0.55 : depth === "sidewalk" ? room - 0.2 : room * 0.55;
-        const v = Math.min(room, Math.max(0.4, middle + (row - (rows - 1) / 2) * step));
+          depth === "wall"
+            ? 0.55
+            : depth === "sidewalk"
+              ? room - 0.2
+              : room * 0.55;
+        const v = Math.min(
+          room,
+          Math.max(0.4, middle + (row - (rows - 1) / 2) * step),
+        );
         if (!free(u, v, 0.18)) continue;
         const y = ground(u, v);
-        const tall = Math.max(0.12, height * (0.8 + 0.35 * random()) * (row ? 0.85 : 1));
+        const tall = Math.max(
+          0.12,
+          height * (0.8 + 0.35 * random()) * (row ? 0.85 : 1),
+        );
         const turn = random() * 6.3;
-        const add = (shape: Clump["shape"], wide: number, high: number, tint: string, up = 0, du = 0, dv = 0) =>
-          result.push({ at: [u + du, y + up, v + dv], w: wide, h: high, color: tint, shape, turn });
+        const add = (
+          shape: Clump["shape"],
+          wide: number,
+          high: number,
+          tint: string,
+          up = 0,
+          du = 0,
+          dv = 0,
+        ) =>
+          result.push({
+            at: [u + du, y + up, v + dv],
+            w: wide,
+            h: high,
+            color: tint,
+            shape,
+            turn,
+          });
         if (kind === "planter") {
           add("box", 0.42, 0.36, color);
           add("leaf", 0.26, 0.4, green, 0.3);
           for (let k = 0; k < 6; k++)
-            add("bloom", 0.05, 0.05, ["#d9577b", "#f2d16b", "#efe9f5"][k % 3], 0.5 + 0.15 * random(), (random() - 0.5) * 0.4, (random() - 0.5) * 0.4);
+            add(
+              "bloom",
+              0.05,
+              0.05,
+              ["#d9577b", "#f2d16b", "#efe9f5"][k % 3],
+              0.5 + 0.15 * random(),
+              (random() - 0.5) * 0.4,
+              (random() - 0.5) * 0.4,
+            );
           continue;
         }
         add("soil", 0.3, 0.03, "#4a382a");
         if (kind === "grasses") {
           for (let k = 0; k < 16; k++)
-            add("blade", 0.013, tall * (0.7 + 0.4 * random()), color, 0, (random() - 0.5) * 0.3, (random() - 0.5) * 0.3);
+            add(
+              "blade",
+              0.013,
+              tall * (0.7 + 0.4 * random()),
+              color,
+              0,
+              (random() - 0.5) * 0.3,
+              (random() - 0.5) * 0.3,
+            );
         } else if (kind === "flowers") {
           const leaf = Math.min(0.5, tall * 0.8);
           add("leaf", 0.24, leaf, green);
           for (let k = 0; k < 9; k++)
-            add("bloom", 0.045, 0.045, color, leaf * (0.75 + 0.35 * random()), (random() - 0.5) * 0.42, (random() - 0.5) * 0.42);
+            add(
+              "bloom",
+              0.045,
+              0.045,
+              color,
+              leaf * (0.75 + 0.35 * random()),
+              (random() - 0.5) * 0.42,
+              (random() - 0.5) * 0.42,
+            );
         } else
           add(
             "leaf",
-            kind === "ground_cover" ? 0.3 : Math.max(0.38, tall * (kind === "conifer" ? 0.28 : 0.4)),
+            kind === "ground_cover"
+              ? 0.3
+              : Math.max(0.38, tall * (kind === "conifer" ? 0.28 : 0.4)),
             tall,
             muted(color),
           );
