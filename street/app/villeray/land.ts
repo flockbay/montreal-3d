@@ -9,6 +9,8 @@ export type Land = {
   cover: { value: T.Texture };
   // The colour of the lawns alone, eight metres to a pixel.
   turf: { value: T.Texture };
+  // The natural colours of all the ground, one metre to a pixel.
+  ground: { value: T.Texture };
   lawn: { value: T.Texture };
   grassTint: { value: T.Color };
   snow: { value: number };
@@ -16,6 +18,7 @@ export type Land = {
 
 export function land(
   phone: boolean,
+  ground: T.Texture,
   lawn: T.Texture,
   grassTint: { value: T.Color },
   snow: { value: number },
@@ -31,6 +34,7 @@ export function land(
   return {
     cover: { value: cover },
     turf: { value: turf },
+    ground: { value: ground },
     lawn: { value: lawn },
     grassTint,
     snow,
@@ -39,7 +43,7 @@ export function land(
 
 // Uses the helpers of surfaceShader, so it goes into the body of one of its materials.
 export const landGlsl = `
-uniform sampler2D cover, turf, lawn;
+uniform sampler2D cover, turf, lawn, ground;
 uniform vec3 grassTint;
 float hash21( vec2 p ) { p = fract( p * vec2( .1031, .1130 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 7.13 ); }
 float mottle( vec2 p ) {
@@ -54,7 +58,9 @@ vec3 coverAt( vec2 p ) { return ( texture2D( cover, mapSpot( p ) ).rgb - .50196 
 // Mown park grass: tufts, clover, dry patches and bare earth where people walk.
 // \`wear\` runs from untouched to bare, \`px\` is the size of a pixel on the ground.
 vec3 lawnColor( vec2 p, float wear, float px, inout float relief ) {
-  vec3 base = texture2D( turf, mapSpot( p ) ).rgb;
+  // The fine picture brings mown stripes and wear. Near an edge it has paving mixed in.
+  vec3 kept = texture2D( ground, mapSpot( p ) ).rgb;
+  vec3 base = mix( texture2D( turf, mapSpot( p ) ).rgb, kept, smoothstep( .7, 1.9, coverAt( p ).r ) );
   float close = 1. - smoothstep( .02, .16, px ), middle = 1. - smoothstep( .15, 1.1, px );
   float blades = ( texture2D( lawn, p * .71 ).r - .268 ) * close;
   float tufts = texture2D( lawn, mat2( .131, .086, -.086, .131 ) * p ).r - .268;
@@ -68,6 +74,9 @@ vec3 lawnColor( vec2 p, float wear, float px, inout float relief ) {
   c *= grassTint;
   float bare = smoothstep( .42, .62, wear + patches * .55 + tufts * .5 );
   vec3 soil = vec3( .155, .118, .08 ) * clamp( 1. + textureTone( aggregate, p * .67, .51 ) * 2.2 * middle + patches * .5, .5, 1.6 );
+  // Where the baked lawn leans to brown, the grass is thin and the earth shows between it.
+  float thin = smoothstep( .84, 1.1, base.r / max( base.g, .01 ) );
+  bare = max( bare, thin * clamp( .42 + patches * 1.1 + tufts * 1.6 * middle, 0., .8 ) );
   relief += blades * .012 * ( 1. - bare );
   return mix( c, soil, bare );
 }

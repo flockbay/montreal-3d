@@ -9,6 +9,7 @@ and a roadway, and the colour of the lawns alone.
 
 import gzip
 import json
+import math
 import os
 from pathlib import Path
 
@@ -34,7 +35,7 @@ CITY = 1.4
 GROUND = 0.92
 ROOFS = 0.9
 INNER = 0.68
-LAWN = np.array([0.100, 0.137, 0.040], "f")
+LAWN = np.array([0.092, 0.127, 0.043], "f")
 ASPHALT = np.array([0.088, 0.089, 0.092], "f")
 CONCRETE = np.array([0.33, 0.315, 0.285], "f")
 SOIL = np.array([0.155, 0.118, 0.080], "f")
@@ -206,14 +207,35 @@ def openings():
     ]
 
 
+def parks_drawn():
+    return json.loads(gzip.decompress((PUBLIC / "district/parks.bin").read_bytes()))
+
+
 def surfaces():
     """Everything the parks draw themselves over their lawns."""
-    fields = json.loads(gzip.decompress((PUBLIC / "district/parks.bin").read_bytes()))
+    fields = parks_drawn()
     found = []
     for shape in (s for shapes in fields["outlines"].values() for s in shapes):
         outer, *holes = (np.array(ring) * [1, -1] + [E, N] for ring in shape)
         found.append(sh.make_valid(sh.Polygon(outer, holes)))
     return [g for f in found for g in sh.get_parts(f) if g.geom_type == "Polygon"]
+
+
+def mown(pitches):
+    """Lighter and darker bands that a mower leaves along every playing field."""
+    out = np.ones((H, W), "f")
+    for x, z, angle, length, width in pitches:
+        reach = math.hypot(length, width) / 2 + 3
+        x0, x1 = (int(np.clip(x + s * reach + W / 2, 0, W)) for s in (-1, 1))
+        z0, z1 = (int(np.clip(z + s * reach + H / 2, 0, H)) for s in (-1, 1))
+        dx, dz = np.meshgrid(np.arange(x0, x1) + 0.5 - W / 2 - x, np.arange(z0, z1) + 0.5 - H / 2 - z)
+        c, s = math.cos(angle), math.sin(angle)
+        u, v = c * dx - s * dz, s * dx + c * dz
+        band = length / max(2, 2 * round(length / 11))
+        shade = 1 + 0.085 * np.clip(np.sin(u * math.pi / band) * 3, -1, 1)
+        inside = (np.abs(u) < length / 2 + 1.5) & (np.abs(v) < width / 2 + 1.5)
+        out[z0:z1, x0:x1][inside] = shade[inside]
+    return out
 
 
 def tended(green, hard, parks, drawn, built):
@@ -223,7 +245,7 @@ def tended(green, hard, parks, drawn, built):
     earthy = np.clip((light[..., 0] - light[..., 2]) / np.maximum(level, 0.01) * 2.2 - 0.35, 0, 1)
     bare = 1 - green.astype("f") / 255
     inside = parks > 128
-    grey = inside & (bare > 0.5) & (earthy < 0.5) & (cv.dilate(drawn, np.ones((7, 7), np.uint8)) < 128)
+    grey = inside & (bare > 0.5) & (earthy < 0.2) & (cv.dilate(drawn, np.ones((7, 7), np.uint8)) < 128)
     grey = cv.morphologyEx(grey.astype(np.uint8), cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
     _, label, stats, _ = cv.connectedComponentsWithStats(grey, connectivity=4)
     paved = (label > 0) & (stats[:, cv.CC_STAT_AREA] > PLAZA)[label]
@@ -272,12 +294,14 @@ def bake(destination=OUT, paths=None, pond=None):
     beyond = cv.distanceTransform((district < 128).astype(np.uint8), cv.DIST_L2, 5)
     outside = 255 - cv.GaussianBlur(district, (0, 0), 1.5)
     x = np.arange(W, dtype="f")
+    stripes = mown(parks_drawn()["pitches"])
     ground, turf = np.empty((H, W, 3), np.uint8), np.empty((H // 8, W // 8, 3), "f")
     for top in range(0, H, 256):
         row = np.s_[top : top + 256]
         part = lambda m: m[row][..., None].astype("f") / 255
         grass = LAWN * np.clip(linear(lawn[row]) / typical, 0.45, 2.2) ** 0.7
         turf[top // 8 : top // 8 + 32] = cv.resize(grass, (W // 8, 32), interpolation=cv.INTER_AREA)
+        grass = grass * stripes[row][..., None]
         grass = grass * (1 - WORN * part(worn)) + SOIL * WORN * part(worn)
         light = linear(hard[row]) * GROUND
         tone = np.clip((light @ np.array([0.3, 0.6, 0.1], "f")) / 0.12, 0.72, 1.35)[..., None]

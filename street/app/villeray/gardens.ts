@@ -1,9 +1,21 @@
 import * as T from "three";
 import { height, type District } from "./geo";
 import { ageOf, leafColors, profile, trunkRadius, type Forest } from "./forest";
-import { growPlant, stature, type Age, type Form, type Leaf, type Plant } from "./growth";
-import { leafMaterial, leafSheet, shared, sprigMaterial, woodMaterial } from "./leafage";
-import { parkFurniture } from "./model";
+import {
+  growPlant,
+  stature,
+  type Age,
+  type Form,
+  type Leaf,
+  type Plant,
+} from "./growth";
+import {
+  leafMaterial,
+  leafSheet,
+  shared,
+  sprigMaterial,
+  woodMaterial,
+} from "./leafage";
 import { capacity, pageOf, portraits, type Portraits } from "./portraits";
 import type { Season } from "./seasons";
 import { pavementHeight, sidewalkRise } from "./slabs";
@@ -78,12 +90,19 @@ const fields: [string, number, number][] = [
   ["tintB", 3, 11],
   ["bark", 3, 14],
 ];
-function instances(shape: T.BufferGeometry, buffer: T.InstancedInterleavedBuffer) {
+function instances(
+  shape: T.BufferGeometry,
+  buffer: T.InstancedInterleavedBuffer,
+) {
   const g = new T.InstancedBufferGeometry();
   g.index = shape.index;
-  for (const [name, value] of Object.entries(shape.attributes)) g.setAttribute(name, value);
+  for (const [name, value] of Object.entries(shape.attributes))
+    g.setAttribute(name, value);
   for (const [name, size, offset] of fields)
-    g.setAttribute(name, new T.InterleavedBufferAttribute(buffer, size, offset));
+    g.setAttribute(
+      name,
+      new T.InterleavedBufferAttribute(buffer, size, offset),
+    );
   g.instanceCount = 0;
   g.userData = shape.userData;
   return g;
@@ -180,7 +199,11 @@ function register(plants: Planting[], lonely = false) {
     const [form, age] = specimens[p.model];
     const [R, H] = stature(form, age);
     // Sprays grow with the tree, but never by half.
-    const leaf = T.MathUtils.clamp(Math.cbrt((p.radius / R) ** 2 * (p.height / H)), 0.6, 1.45);
+    const leaf = T.MathUtils.clamp(
+      Math.cbrt((p.radius / R) ** 2 * (p.height / H)),
+      0.6,
+      1.45,
+    );
     table.set([p.x, p.y, p.z, (i * 2.39996) % 6.2831853], i * stride);
     table.set([p.radius, p.height, leaf, p.trunk], i * stride + 4);
     table.set(p.bark.toArray(), i * stride + 14);
@@ -214,13 +237,20 @@ export function gardens(
   bark?: T.Texture,
   hedges: [number, number, number][] = [],
   canPlant?: (x: number, z: number) => boolean,
-  stage?: { render: T.WebGLRenderer; phone: boolean; changed: () => void; signal: AbortSignal },
+  stage?: {
+    render: T.WebGLRenderer;
+    phone: boolean;
+    changed: () => void;
+    signal: AbortSignal;
+  },
   yards: number[][] = [],
 ) {
   const result = new T.Group();
   const phone = Boolean(stage?.phone);
   shared.near.value.set(...((phone ? [2.6, 3] : [6, 6.6]) as [number, number]));
-  shared.middle.value.set(...((phone ? [12, 13.5] : [25, 28]) as [number, number]));
+  shared.middle.value.set(
+    ...((phone ? [12, 13.5] : [25, 28]) as [number, number]),
+  );
   const kinds = forest.species.map(([latin]) => profile(latin));
   const plants: Planting[] = data.trees.map(([x, z], i) => {
     const [species, diameter, , , tall, wide] = forest.records[i];
@@ -234,16 +264,36 @@ export function gardens(
       trunk: trunkRadius(diameter),
       model: modelOf(kind.form, ageOf(wide, tall), i),
       tints: (season) => leafColors(kind, i, season),
-      bark: new T.Color(kind.bark).offsetHSL(0, 0.02, -0.07 + 0.04 * Math.sin(i * 7)),
+      bark: new T.Color(kind.bark).offsetHSL(
+        0,
+        0.02,
+        -0.07 + 0.04 * Math.sin(i * 7),
+      ),
     };
   });
   yards.forEach(([x, z, tall, wide, bright, slim], i) => {
     const [a, b] = [x / 10, z / 10];
     plants.push(
-      unnamed(a, height(data.heights, a, b), b, tall / 10, wide / 9, i, bright, slim > 0),
+      unnamed(
+        a,
+        height(data.heights, a, b),
+        b,
+        tall / 10,
+        wide / 9,
+        i,
+        bright,
+        slim > 0,
+      ),
     );
   });
-  const greens = ["#56713a", "#456033", "#6c7f41", "#4f6a45", "#3f5a2e", "#5c6f33"];
+  const greens = [
+    "#56713a",
+    "#456033",
+    "#6c7f41",
+    "#4f6a45",
+    "#3f5a2e",
+    "#5c6f33",
+  ];
   const flowers = ["#d9b9cb", "#b85a66", "#d99b34", "#9a86c6", "#e9e2c4"];
   const stems = new T.Color("#5b4a3b");
   const low = (
@@ -320,11 +370,23 @@ export function gardens(
       size = new T.Vector3();
     hedges.forEach(([x, z, h], i) => {
       const y = pavementHeight(data.heights, x, z) + sidewalkRise;
-      m.makeRotationY(i * 2.4).scale(size.set(0.32, 0.068, 0.31)).setPosition(x, y - 0.031, z);
+      m.makeRotationY(i * 2.4)
+        .scale(size.set(0.32, 0.068, 0.31))
+        .setPosition(x, y - 0.031, z);
       soil.setMatrixAt(i, m);
       m.makeScale(0.02, h * 0.5, 0.02).setPosition(x, y + h * 0.2, z);
       roots.setMatrixAt(i, m);
-      plants.push(low(x, y, z, 0.37, h * 1.08, modelOf("hedge", "young", 0), Math.floor(i / 40) * 5 + 1));
+      plants.push(
+        low(
+          x,
+          y,
+          z,
+          0.37,
+          h * 1.08,
+          modelOf("hedge", "young", 0),
+          Math.floor(i / 40) * 5 + 1,
+        ),
+      );
     });
     soil.name = "soil";
     roots.name = "stems";
@@ -345,26 +407,39 @@ export function gardens(
   const sheets = new Map<Leaf | "twigs", T.Texture>();
   const sheet = (leaf: Leaf | "twigs") => {
     if (!painted) return null;
-    if (!sheets.has(leaf)) sheets.set(leaf, leafSheet(leaf, phone ? 512 : 1024));
+    if (!sheets.has(leaf))
+      sheets.set(leaf, leafSheet(leaf, phone ? 512 : 1024));
     return sheets.get(leaf)!;
   };
-  type Version = { mesh: T.Mesh<T.InstancedBufferGeometry, T.MeshLambertMaterial>; leaf?: Leaf };
-  type Batch = { data: Float32Array; buffer: T.InstancedInterleavedBuffer; versions: Version[]; count: number };
+  type Version = {
+    mesh: T.Mesh<T.InstancedBufferGeometry, T.MeshLambertMaterial>;
+    leaf?: Leaf;
+  };
+  type Batch = {
+    data: Float32Array;
+    buffer: T.InstancedInterleavedBuffer;
+    versions: Version[];
+    count: number;
+  };
   const batches: { near: Batch; middle: Batch }[] = [];
   const close = new T.Group();
   close.name = "close";
   result.add(close);
   const models: Plant[] = [];
-  const timber = (["near", "middle"] as const).map((level) => keep(woodMaterial(bark ?? null, level)));
+  const timber = (["near", "middle"] as const).map((level) =>
+    keep(woodMaterial(bark ?? null, level)),
+  );
   const foliage = new Map<string, T.MeshLambertMaterial>();
   function leaves(leaf: Leaf, level: "near" | "middle") {
     const key = leaf + level;
-    if (!foliage.has(key)) foliage.set(key, keep(leafMaterial(sheet(leaf), level)));
+    if (!foliage.has(key))
+      foliage.set(key, keep(leafMaterial(sheet(leaf), level)));
     return foliage.get(key)!;
   }
   const wintry = new Map<string, T.MeshLambertMaterial>();
   function bare(level: "near" | "middle") {
-    if (!wintry.has(level)) wintry.set(level, keep(leafMaterial(sheet("twigs"), level, true)));
+    if (!wintry.has(level))
+      wintry.set(level, keep(leafMaterial(sheet("twigs"), level, true)));
     return wintry.get(level)!;
   }
   function plant(model: Plant, n: number) {
@@ -415,7 +490,9 @@ export function gardens(
           mesh.material = naked ? bare(level) : leaves(leaf, level);
           mesh.geometry.setDrawRange(
             0,
-            naked ? Math.floor((mesh.geometry.index!.count * twigShare) / 6) * 6 : Infinity,
+            naked
+              ? Math.floor((mesh.geometry.index!.count * twigShare) / 6) * 6
+              : Infinity,
           );
         }
     });
@@ -424,7 +501,11 @@ export function gardens(
       album.bare = winter;
       album.shoot(models, (p) => {
         const naked = winter && !["spruce", "pine"].includes(p.form);
-        return { map: sheet(naked ? "twigs" : p.leaf)!, share: naked ? twigShare : 1, naked };
+        return {
+          map: sheet(naked ? "twigs" : p.leaf)!,
+          share: naked ? twigShare : 1,
+          naked,
+        };
       });
     }
   }
@@ -483,10 +564,23 @@ export function gardens(
   }
 
   const square = new T.BufferGeometry();
-  square.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  square.setAttribute(
+    "position",
+    new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3),
+  );
   square.setIndex([0, 1, 2, 0, 2, 3]);
-  const unseen = keep(new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false, depthWrite: false }));
-  function hang(pictures: Portraits, { rows, pages, plants }: Register, into: T.Object3D) {
+  const unseen = keep(
+    new T.MeshBasicMaterial({
+      side: T.DoubleSide,
+      colorWrite: false,
+      depthWrite: false,
+    }),
+  );
+  function hang(
+    pictures: Portraits,
+    { rows, pages, plants }: Register,
+    into: T.Object3D,
+  ) {
     const [distant, shade] = [0, 1].map(() => {
       const g = instances(square, rows);
       g.setAttribute("page", pages);
@@ -511,7 +605,9 @@ export function gardens(
   function crowns(spots: number[][]) {
     const group = new T.Group();
     const list = register(
-      spots.map(([x, y, z, tall], i) => unnamed(x, y, z, tall, tall * (0.3 + 0.1 * Math.sin(i * 7.7)), i)),
+      spots.map(([x, y, z, tall], i) =>
+        unnamed(x, y, z, tall, tall * (0.3 + 0.1 * Math.sin(i * 7.7)), i),
+      ),
       true,
     );
     list.dye(season);
@@ -548,9 +644,6 @@ export function gardens(
     ready = true;
   }
 
-  const furniture = parkFurniture(data);
-  furniture.castShadow = furniture.receiveShadow = true;
-  result.add(furniture);
   setSeason("summer");
   return Object.assign(result, {
     setSeason,
@@ -564,12 +657,17 @@ export function gardens(
       for (const map of sheets.values()) map.dispose();
       for (const m of materials) m.dispose();
       for (const { near, middle } of models)
-        for (const g of [near.leaves, near.wood, middle.leaves, middle.wood]) g.dispose();
+        for (const g of [near.leaves, near.wood, middle.leaves, middle.wood])
+          g.dispose();
     },
   });
 }
 const specimens = nursery.flatMap(([form, age, count]) =>
-  Array.from({ length: count }, (_, i): [Form, Age, number] => [form, age, i + 1]),
+  Array.from({ length: count }, (_, i): [Form, Age, number] => [
+    form,
+    age,
+    i + 1,
+  ]),
 );
 
 /** A shrub in the box that a front gives its plants: one unit wide, from 0.31 to 1 in height. */
@@ -578,10 +676,19 @@ function sprig(shape: T.BufferGeometry) {
   const { position, reach } = g.attributes;
   const [R, H] = stature("shrub", "young");
   for (let i = 0; i < position.count; i++) {
-    const [x, y, z] = [0, 1, 2].map((k) => position.getComponent(i, k) + reach.getComponent(i, k) / [R, H, R][k]);
+    const [x, y, z] = [0, 1, 2].map(
+      (k) =>
+        position.getComponent(i, k) + reach.getComponent(i, k) / [R, H, R][k],
+    );
     position.setXYZ(i, x, 0.31 + Math.max(0, y) * 0.69, z);
   }
   g.deleteAttribute("reach");
-  g.setAttribute("normal", new T.Float32BufferAttribute(new Float32Array(position.count * 3).fill(0.577), 3));
+  g.setAttribute(
+    "normal",
+    new T.Float32BufferAttribute(
+      new Float32Array(position.count * 3).fill(0.577),
+      3,
+    ),
+  );
   return g;
 }

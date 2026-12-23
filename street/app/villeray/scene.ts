@@ -282,13 +282,7 @@ export async function start(
   }
   showMunicipal(municipalOn);
   world.add(paths.sidewalk, paths.courts);
-  world.add(
-    surface.group,
-    blocks,
-    blocks.outfit,
-    architecture,
-    light.group,
-  );
+  world.add(surface.group, blocks, blocks.outfit, architecture, light.group);
   world.traverse((o) => {
     if (o instanceof T.Mesh) {
       o.castShadow = o.parent !== surface.group;
@@ -298,7 +292,16 @@ export async function start(
   world.add(trees, paths.grass);
   const monuments = landmarks(data, render, phone, paths.snow);
   world.add(monuments);
-  const park = fields && parkScene(fields, data.heights, paths.snow, refresh);
+  const park =
+    fields &&
+    parkScene(
+      fields,
+      data.heights,
+      paths.ground,
+      data.jarry.items,
+      phone,
+      refresh,
+    );
   if (park) world.add(park);
   const arena = stadium(data.heights, paths.snow, [surface.material], phone);
   world.add(arena);
@@ -318,8 +321,7 @@ export async function start(
   const dome = skyDome(phone, refresh);
   world.add(dome);
   const water =
-    fields &&
-    openWater(data, fields, paths, dome.uniforms, light, phone);
+    fields && openWater(data, fields, paths, dome.uniforms, light, phone);
   if (water) world.add(water);
   const orbit = new OrbitControls(camera, canvas);
   orbit.disconnect();
@@ -341,10 +343,34 @@ export async function start(
     Season,
     { sky: Sky; sun: string; height: number; power: number; fill: number }
   > = {
-    spring: { sky: "summer", sun: "#fff6ea", height: 44, power: 6.2, fill: 0.62 },
-    summer: { sky: "summer", sun: "#fff4e4", height: 48, power: 6.8, fill: 0.5 },
-    autumn: { sky: "winter", sun: "#ffdcb0", height: 29, power: 6.2, fill: 0.5 },
-    winter: { sky: "winter", sun: "#ffe9d2", height: 23, power: 4.6, fill: 0.55 },
+    spring: {
+      sky: "summer",
+      sun: "#fff6ea",
+      height: 44,
+      power: 6.2,
+      fill: 0.62,
+    },
+    summer: {
+      sky: "summer",
+      sun: "#fff4e4",
+      height: 48,
+      power: 6.8,
+      fill: 0.5,
+    },
+    autumn: {
+      sky: "winter",
+      sun: "#ffdcb0",
+      height: 29,
+      power: 6.2,
+      fill: 0.5,
+    },
+    winter: {
+      sky: "winter",
+      sun: "#ffe9d2",
+      height: 23,
+      power: 4.6,
+      fill: 0.55,
+    },
   };
   function setSeason(season: Season) {
     const { sky, sun, height, power, fill } = weather[season];

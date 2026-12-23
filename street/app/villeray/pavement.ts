@@ -57,7 +57,7 @@ export function pavement(
   const sidewalk = new T.Mesh(new T.BufferGeometry(), concrete);
   const snow = { value: 0 };
   const grassTint = { value: new T.Color() };
-  const ground = land(phone, lawn, grassTint, snow, refresh);
+  const ground = land(phone, material.map!, lawn, grassTint, snow, refresh);
   const cover = ground.cover.value;
   const [px0, pz0, px1, pz1] = ringBounds(data.jarry.pond);
   const grass = blades(
