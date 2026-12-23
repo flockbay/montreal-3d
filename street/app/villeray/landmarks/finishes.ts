@@ -34,31 +34,54 @@ vec3 tennis(vec2 p){
   float inner=step(a,11.885)*step(b,5.485);
   float play=wear(p*vec2(.35,.5))-.5;
   float baseline=exp(-pow((a-12.3)/1.1,2.))*exp(-pow(p.y/2.6,2.));
-  vec3 green=vec3(.19,.27,.10)*(1.+.16*play), blue=vec3(.036,.078,.205)*(1.+.13*play);
+  vec3 green=vec3(.168,.265,.102)*(1.+.16*play), blue=vec3(.036,.078,.205)*(1.+.13*play);
   vec3 floor_=mix(green,blue,inner);
   floor_*=1.-.12*baseline+.05*(speck(floor(p*90.))-.5);
   return mix(floor_,vec3(.72,.73,.7),line*.93);
 }
 `;
 
-function withSnow(material: T.Material, snow: Snow, name: string, vertex: string, moved: string, head: string, body: string, end = "") {
+function withSnow(
+  material: T.Material,
+  snow: Snow,
+  name: string,
+  vertex: string,
+  moved: string,
+  head: string,
+  body: string,
+  end = "",
+) {
   material.customProgramCacheKey = () => "stadium-" + name;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.snow = snow;
     shader.vertexShader =
-      vertex + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + moved);
+      vertex +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n" + moved,
+      );
     shader.fragmentShader =
       "uniform float snow;\n" +
       noise +
       head +
       shader.fragmentShader
-        .replace("#include <color_fragment>", "#include <color_fragment>\n" + body)
-        .replace("#include <opaque_fragment>", end + "\n#include <opaque_fragment>");
+        .replace(
+          "#include <color_fragment>",
+          "#include <color_fragment>\n" + body,
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          end + "\n#include <opaque_fragment>",
+        );
   };
 }
 
 /** Concrete, steel, cladding and paint, told apart by each face's finish. */
-export function buildingMaterial(snow: Snow, rogers: [number, number], round: number[]) {
+export function buildingMaterial(
+  snow: Snow,
+  rogers: [number, number],
+  round: number[],
+) {
   const material = new T.MeshLambertMaterial({ side: T.DoubleSide });
   withSnow(
     material,
@@ -73,7 +96,10 @@ export function buildingMaterial(snow: Snow, rogers: [number, number], round: nu
       vec3 way=normalize(vWay), c=vTone;
       bool level=abs(way.y)>.7;
       float along=abs(way.x)>abs(way.z) ? vSpot.z : vSpot.x;
-      vec2 bowl=vSpot.xz-vec2(${round.slice(0, 2).map((v) => v.toFixed(3)).join()});
+      vec2 bowl=vSpot.xz-vec2(${round
+        .slice(0, 2)
+        .map((v) => v.toFixed(3))
+        .join()});
       float far=length(bowl);
       if(bowl.x>9. && (abs(far-46.)<3.5 || abs(far-21.5)<.2)) along=atan(bowl.y,bowl.x)*far;
       vec2 p=level ? vSpot.xz : vec2(along,vSpot.y);
@@ -114,14 +140,18 @@ export function buildingMaterial(snow: Snow, rogers: [number, number], round: nu
       else if(kind==5){
         c*=.93+.16*(cloud(p*.12)-.3)+.1*(old-.5);
         c*=1.-.1*groove(p.x,3.,.05);
+        // Rust and soot gather around the machines on the press roof.
+        float soot=smoothstep(.5,.72,wear(vSpot.xz*.3+19.))*(1.-smoothstep(1.5,3.6,abs(far-44.8)));
+        if(bowl.x>9.) c=mix(c,vec3(.27,.21,.14)*(.6+.8*old),soot*.62);
       }
       else if(kind==6){ c=tennis(vSpot.z>50. ? vSpot.xz-vec2(${rogers.map((v) => v.toFixed(3)).join()}) : vSpot.xz); }
-      else if(kind==8){
-        float each=speck(floor(p/1.5))-.5;
-        c*=.9+.25*(old-.4)+.07*each;
-        c*=1.-.3*max(groove(p.x,1.5,.02),groove(p.y,1.5,.02));
-      }
       else if(kind==9){ c*=.45+1.1*cloud(vSpot.xz*9.+vSpot.y*7.); }
+      else if(kind==11){
+        float stones=(speck(floor(p*22.))-.5)*(1.-smoothstep(.02,.09,blur));
+        c*=.84+.3*cloud(p*vec2(.03,.16))+.22*(old-.5)+.22*stones;
+        c*=1.-.3*smoothstep(.6,.8,wear(p*.08+31.));
+        c*=1.-.12*groove(p.y,9.4,.12);
+      }
       else if(kind==10){ c*=1.+.3*sin(p.x*6.2831853/.3)*(1.-smoothstep(.05,.15,blur)); }
       // Water leaves the foot of a wall and the edge of a tread darker.
       if(snow>0. && (way.y>.5 || kind==6)){
@@ -150,8 +180,9 @@ export function glassMaterial(snow: Snow) {
     /* glsl */ `
       vec3 eye=normalize(vViewPosition);
       vec3 mirrored=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
-      float skyline=.09+.05*sin(mirrored.x*9.+mirrored.z*7.)+.02*sin(mirrored.x*41.-mirrored.z*37.);
-      float open=smoothstep(skyline-.03,skyline+.04,mirrored.y);
+      float block=atan(mirrored.z,mirrored.x)*7.;
+      float skyline=.05+.09*speck(vec2(floor(block),3.))+.02*wear(vec2(block*6.,1.));
+      float open=smoothstep(skyline-.012,skyline+.015,mirrored.y);
       vec3 heaven=mix(vec3(.36,.46,.55),vec3(.14,.26,.48),smoothstep(.05,.8,mirrored.y));
       heaven=mix(heaven,vec3(.62),.4*smoothstep(.45,.7,wear(mirrored.xz/(.3+abs(mirrored.y))*1.6))*smoothstep(.12,.4,mirrored.y));
       vec3 across=mix(vec3(.07,.085,.06),heaven,open);
@@ -199,8 +230,13 @@ export function sinkGround(
         if(dot(g,g)<32400.){
           vec2 q=vec2(${c.toFixed(6)}*g.x-(${s.toFixed(6)})*g.y,${s.toFixed(6)}*g.x+${c.toFixed(6)}*g.y);
           if(${sunk
-            .map(([a, b, d, e]) => `(q.x>${n(a)}&&q.x<${n(d)}&&q.y>${n(b)}&&q.y<${n(e)})`)
-            .join("||")}||(q.x>20.&&distance(q,vec2(${n(round[0])},${n(round[1])}))<${n(round[2])})) discard;
+            .map(
+              ([a, b, d, e]) =>
+                `(q.x>${n(a)}&&q.x<${n(d)}&&q.y>${n(b)}&&q.y<${n(e)})`,
+            )
+            .join(
+              "||",
+            )}||(q.x>20.&&distance(q,vec2(${n(round[0])},${n(round[1])}))<${n(round[2])})) discard;
         }
       }`,
     );

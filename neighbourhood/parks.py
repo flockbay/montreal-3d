@@ -506,13 +506,14 @@ def inferred_masts(polygon, count):
 
 
 def landmark_ground():
-    """The hand-made stadium's walls, the ground it digs away, and small roofs it replaces."""
+    """The hand-made stadium's walls, the ground it digs away, its paved yard and small roofs it replaces."""
     plan = json.loads(STADIUM.read_text())
     u, v, r = plan["round"]
     dug = sh.union_all([*(sh.box(*b) for b in plan["sunk"]), sh.Point(u, v).buffer(r, 32)])
     walls = sh.union_all([dug, *map(sh.Polygon, plan["closed"])])
-    walls, dug = (sh.transform(g, lambda p: place(plan["site"], p)) for g in (walls, dug))
-    return walls, dug, plan["replaced"]
+    yard = sh.Polygon(plan["closed"][0]).buffer(9)
+    walls, dug, yard = (sh.transform(g, lambda p: place(plan["site"], p)) for g in (walls, dug, yard))
+    return walls, dug, yard, plan["replaced"]
 
 
 def compile_park(name, bounds, photo, facilities, roofs):
@@ -560,7 +561,7 @@ def compile_park(name, bounds, photo, facilities, roofs):
         sh.Polygon(known["jarry"]["paths"][0], known["jarry"]["paths"][1:])
     ).simplify(0.12)
     water = sh.Polygon(known["jarry"]["pond"][0], known["jarry"]["pond"][1:])
-    arena, dug, replaced = landmark_ground()
+    arena, dug, yard, replaced = landmark_ground()
     homes = [sh.Polygon(r["rings"][0]) for r in known["buildings"] if near.intersects(sh.Point(r["center"]))]
     built = sh.union_all([g for g in homes if arena.intersection(g).area < 0.5 * g.area])
     pitches = [(t, p, g) for t, p, g in shapes_of if g and t.get("leisure") == "pitch"]
@@ -580,7 +581,7 @@ def compile_park(name, bounds, photo, facilities, roofs):
             elif t.get("footway") not in ("sidewalk", "crossing"):
                 width = float(t.get("width") or PATHS[t["highway"]])
                 walks.setdefault(kind, []).append(sh.LineString(p).buffer(width / 2, 3))
-    park.surface("asphalt", drawn.difference(taken).buffer(-0.4, 2).buffer(0.4, 2))
+    park.surface("asphalt", sh.union_all([drawn, yard]).difference(taken).buffer(-0.4, 2).buffer(0.4, 2))
     # Ground whose surface the map records keeps it.
     mapped = sh.union_all(
         [
