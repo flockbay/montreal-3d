@@ -25,6 +25,7 @@ const plain = [
   "leaded",
   "dark",
   "patina",
+  "leaves",
 ] as const;
 export const kinds = [...layers, ...plain];
 export type Kind = (typeof kinds)[number];
@@ -258,6 +259,11 @@ export function finishes(
           bool glass=kind==${kindIndex.glass} || kind==${kindIndex.leaded};
           vec4 texel=vec4(.5,.5,.5,.5);
           diffuseColor.rgb=dye;
+          // Climbing plants drop their leaves for the winter and leave a net of brown stems.
+          if (kind==${kindIndex.leaves} && snow>.02+.98*hash3(floor(place*3.))) {
+            if (abs(cloud(place*vec3(3.4,1.7,3.4))-.5)>.022 && abs(cloud(place*vec3(6.,2.6,6.)+7.)-.5)>.02) discard;
+            diffuseColor.rgb=vec3(.045,.032,.024);
+          }
           float run=cloud(place*vec3(2.3,.13,2.3)+3.)*.55+cloud(place*vec3(6.7,.3,6.7))*.45;
           float upright=1.-abs(normalize(facing).y);
           if (grained) {

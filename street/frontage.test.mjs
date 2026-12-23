@@ -25,7 +25,7 @@ test("a row of openings is centred on the places given", () => {
   assert.equal(Math.max(...loops[0].map((p) => p[1])), 3);
 });
 
-const small = ["Former bank at Villeray", "House with the copper parapet", "Centre Lajeunesse", "Carrefour Villeray"];
+const small = ["Former bank at Villeray", "House with the copper parapet", "Centre Lajeunesse", "Carrefour Villeray", "Aux Écuries", "École Marie-Favery", "L'Escargot Futé"];
 const budget = [25_000, 6_000, 1_000];
 const { heights } = JSON.parse(gunzipSync(readFileSync("public/district/district.bin")));
 for (const name of small)
