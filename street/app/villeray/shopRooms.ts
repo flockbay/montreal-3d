@@ -40,6 +40,8 @@ const walls: Partial<Record<Kind, string[]>> = {
   office: ["#d9d8d2", "#c9cfd0"],
 };
 const fabrics = ["#b3392f", "#27507c", "#d8a63a", "#3d7a5c", "#7a3e6b", "#d9d3c6", "#2c2c33", "#c96a86", "#4a9aa5", "#e6dfd0", "#8a5a3a"];
+const tops = ["#e8e2d4", "#23252b", "#34506e", "#8f3a34", "#5f6b4e", "#c9b08a", "#7d7f86", "#c98f8a", "#3c3a3f"],
+  bottoms = ["#2b3a52", "#23252b", "#8a7354", "#4d4f55", "#5b4636", "#d8cfbd"];
 const packs = ["#c33a2c", "#e0b33a", "#2f6ba0", "#4b8a4d", "#e6e2d6", "#7b4a92", "#dd7a2e", "#c9d3d8"];
 
 /** The room behind the glass: `z` runs from the glass (0) to the back (negative). */
@@ -159,8 +161,8 @@ function table(room: Room, u: number, z: number, top: string, chair: string) {
 function mannequin(room: Room, u: number, v: number, z: number, h: number) {
   const { put, random } = room;
   const skin = random.of(["#e8e2d6", "#2b2b2d", "#d9c3a8"]),
-    top = random.of(fabrics),
-    low = random.of(fabrics),
+    top = random.of(tops),
+    low = random.of(bottoms),
     yaw = random.between(-0.5, 0.5),
     k = h / 1.75;
   put("cylinder", u, v, z, 0.34 * k, 0.02, 0.34 * k, "#8d9093");
@@ -180,7 +182,7 @@ function garments(room: Room, a: number, b: number, z: number, high: number, lon
   put("cylinder", (a + b) / 2, room.floor + high, z, 0.03, 0.03, b - a, "#a9adaf", { yaw: Math.PI / 2 });
   for (let u = a + 0.08; u < b - 0.05; u += random.between(0.07, 0.13)) {
     const h = long * random.between(0.75, 1.05);
-    put("box", u, room.floor + high - h - 0.04, z, 0.05, h, 0.46, wrapped && random() < 0.6 ? "#dfe5e6" : random.of(fabrics), { finish: "folds", yaw: random.between(-0.2, 0.2) });
+    put("box", u, room.floor + high - h - 0.04, z, 0.05, h, 0.46, wrapped && random() < 0.6 ? "#dfe5e6" : random.of(random() < 0.35 ? fabrics : random() < 0.6 ? tops : bottoms), { finish: "folds", yaw: random.between(-0.2, 0.2) });
   }
 }
 function ledge(room: Room, color: string, deep = 0.6) {
@@ -343,7 +345,7 @@ const settings: Record<(typeof scenes)[Kind], (room: Room, kind: Kind) => void> 
     spots(room);
     const base = ledge(room, random.of(["#e6e0d4", "#4b3a2e", "#9d9a92"]), 0.8);
     for (const [a, b] of bays(room))
-      for (const u of spread(a, b, 0.78)) if (random() < 0.88) mannequin(room, u, base, -random.between(0.3, 0.55), Math.min(1.72, room.top - base - 0.35));
+      for (const u of spread(a, b, 0.78)) if (random() < 0.55) mannequin(room, u, base, -random.between(0.3, 0.55), Math.min(1.72, room.top - base - 0.35));
     garments(room, left + 0.3, right - 0.3, -2.2, 1.45, 0.95);
     garments(room, left + 0.3, right - 0.3, -depth + 0.4, 1.95, 1.0);
     put("box", (left + right) / 2, room.floor, -depth + 0.7, 1.4, 1, 0.5, "#ded8cb");

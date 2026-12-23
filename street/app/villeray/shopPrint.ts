@@ -162,6 +162,10 @@ export function glassPrint(ink: Ink, w: number, h: number, name: string, kind: K
   const face = style(kind, seed + 1);
   const color = ["#fbf6e8", "#f3dfa4", "#ffffff"][seed % 3];
   ink.fillStyle = ink.strokeStyle = color;
+  // The film throws a shadow on what stands behind it, which carries it over a light room.
+  ink.shadowColor = "rgba(24,22,20,0.7)";
+  ink.shadowBlur = h * 0.03;
+  ink.shadowOffsetY = h * 0.008;
   ink.textAlign = "center";
   ink.textBaseline = "middle";
   const [main] = splitWords(name);
@@ -174,6 +178,7 @@ export function glassPrint(ink: Ink, w: number, h: number, name: string, kind: K
   const list = offers[kind];
   line(ink, list.slice(0, 2).join("  •  "), "narrow", w / 2, h * 0.66, h * 0.12, w * 0.9);
   line(ink, list.slice(2, 4).join("  •  "), "narrow", w / 2, h * 0.83, h * 0.12, w * 0.9);
+  ink.shadowColor = "transparent";
 }
 export function hoursPrint(ink: Ink, w: number, h: number, seed: number) {
   ink.fillStyle = seed % 2 ? "#f7f4ea" : "#22282c";

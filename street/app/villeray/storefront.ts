@@ -13,7 +13,7 @@ import {
   chalkPrint, glassPrint, hoursPrint, loadLetters, neonPrint, numberPrint, posterPrint,
   printMaterial, printMesh, signPrint, stickersPrint, type Print,
 } from "./shopPrint";
-import { setOut } from "./terraces";
+import { doorSteps, setOut } from "./terraces";
 
 type Shopfront = {
   front: ShopFront;
@@ -307,6 +307,7 @@ export function shopStreet(
       bar(l - 0.02, r + 0.02, b, b + 0.17, 0.006, 0.012, "#a3a7a8");
       bar(l - 0.06, r + 0.06, Math.max(0.005, f.opening[2] - 0.02), f.opening[2] + 0.02, 0.02, 0.22, "#8b8d8a");
       put("box", s > 0 ? l + 0.16 : r - 0.16, t + 0.005, 0.03, 0.26, 0.06, 0.05, "#5d6163");
+      for (const [front, top] of doorSteps(f)) put("box", (l + r) / 2, -0.12, front / 2, r - l + 0.3, top + 0.12, front, "#a5a39c");
       // A mat before the door.
       if (f.seed % 3 !== 1 && f.opening[2] < 0.2) bar(l, r, 0.004, 0.016, 0.45, 0.55, "#2b2a29");
     }

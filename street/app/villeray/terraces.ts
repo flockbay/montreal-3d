@@ -21,6 +21,16 @@ export function freeSpans(f: Pick<ShopFront, "opening" | "door" | "busy">, least
   return spans.filter(([a, b]) => b - a >= least);
 }
 
+/** Steps up to a door whose sill is high, unless the drawing has a stair there. */
+export function doorSteps(f: Pick<ShopFront, "opening" | "door" | "busy">): [front: number, top: number][] {
+  if (!f.door) return [];
+  const sill = Math.min(f.door[2], 0.9);
+  const [l, r] = f.door;
+  if (sill < 0.24 || f.busy.some(([a, b]) => b > l && a < r)) return [];
+  const n = Math.ceil(sill / 0.19) - 1;
+  return Array.from({ length: n }, (_, i) => [0.32 * (n - i) + 0.06, ((i + 1) * sill) / (n + 1)]);
+}
+
 /** Room that must stay for people walking by. */
 export const passage = 1.7;
 
