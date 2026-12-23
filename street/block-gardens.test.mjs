@@ -118,12 +118,17 @@ test("each mapped shrub has a planted base and a stem in the same visibility gro
     plants,
   );
   assert.ok(plants.length);
+  const [x, z] = plants[0];
   for (const name of ["soil", "stems"]) {
-    const surface = frontage.getObjectByName(name);
-    assert.equal(surface?.count, plants.length);
+    const beds = frontage.children.filter((m) => m.name === name);
+    assert.equal(beds.reduce((n, m) => n + m.count, 0), plants.length);
     const m = new T.Matrix4();
-    surface.getMatrixAt(0, m);
-    assert.ok(Math.abs(m.elements[12] - plants[0][0]) < 0.001);
-    assert.ok(Math.abs(m.elements[14] - plants[0][1]) < 0.001);
+    const places = beds.flatMap((bed) =>
+      Array.from({ length: bed.count }, (_, i) => {
+        bed.getMatrixAt(i, m);
+        return [m.elements[12], m.elements[14]];
+      }),
+    );
+    assert.ok(places.some(([u, v]) => Math.hypot(u - x, v - z) < 0.001));
   }
 });

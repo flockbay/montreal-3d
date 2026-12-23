@@ -23,6 +23,12 @@ export function cutting(a: number[], b: number[], c: number[]) {
   );
 }
 
+/** The width of a pixel of the present picture a metre away from the camera. */
+export const pixelAt = (render: T.WebGLRenderer, camera: T.Camera) =>
+  2 /
+  (camera.projectionMatrix.elements[5] *
+    (render.getRenderTarget()?.height ?? render.domElement.height));
+
 const eye = new T.Vector3();
 /** Part of a shape that several meshes share. Each says which of its triangles are worth drawing. */
 class Piece extends T.Mesh {
@@ -65,13 +71,10 @@ class Piece extends T.Mesh {
     camera: T.Camera,
   ) {
     eye.setFromMatrixPosition(camera.matrixWorld);
-    const tall =
-      render.getRenderTarget()?.height ?? render.domElement.height;
-    const pixel = 2 / (camera.projectionMatrix.elements[5] * tall);
     const away = this.box.distanceToPoint(eye);
     this.span(
       this.afar && away > this.from ? this.afar : this.near,
-      away * pixel * fineness.share,
+      away * pixelAt(render, camera) * fineness.share,
       eye.y > this.lid,
     );
   }

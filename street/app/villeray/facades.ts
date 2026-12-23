@@ -2,7 +2,7 @@ import * as T from "three";
 import { shownOnce } from "./pictures.ts";
 import type { Sight } from "./sight.ts";
 import { finest } from "./light.ts";
-import { fineness, pieces } from "./pieces.ts";
+import { fineness, pieces, pixelAt } from "./pieces.ts";
 import { keepShape, once } from "./uploads.ts";
 import { takeSnow } from "./snowfall.ts";
 import type { District, Face, Roof, Point } from "./geo";
@@ -664,18 +664,60 @@ function yardFront(
   }
 }
 
-// The corners of the faces of a box before its foot, which never shows from afar.
-const aboveFoot = 30;
+// The corners of one face of a box, and of all but its foot, which never shows from afar.
+const face = 6,
+  aboveFoot = 30;
 function footLast(box: T.BufferGeometry) {
   const i = [...box.index!.array];
-  const side = (n: number) => i.slice(n * 6, n * 6 + 6);
-  // Three builds a box from its right, left, top, bottom, front and back.
-  return box.setIndex([0, 1, 2, 4, 5, 3].flatMap(side));
+  const side = (n: number) => i.slice(n * face, (n + 1) * face);
+  // Three builds a box from its right, left, top, bottom, front and back. Here the front comes
+  // first, then the top and the sides, the back and the foot.
+  return box.setIndex([4, 2, 0, 1, 5, 3].flatMap(side));
 }
 const hideFoot: T.Object3D["onBeforeRender"] = (_, __, ___, geometry) =>
   geometry.setDrawRange(0, aboveFoot);
-const showAll: T.Object3D["onAfterRender"] = (_, __, ___, geometry) =>
+const showFoot: T.Object3D["onAfterRender"] = (_, __, ___, geometry) =>
   geometry.setDrawRange(0, Infinity);
+
+/** A front seen from above: the way it faces, and how far along that way it lies. */
+type Plane = [x: number, z: number, at: number];
+/** What lies flat on the fronts of a square. The first `crest` of its boxes reach the roof. */
+const fronts = new WeakMap<
+  T.Object3D,
+  { planes: Plane[]; crest: number; all: number }
+>();
+const eye = new T.Vector3();
+const faceEye: T.Object3D["onBeforeRender"] = function (
+  this: T.Object3D,
+  render,
+  _,
+  camera,
+  geometry,
+) {
+  const mesh = this as T.InstancedMesh;
+  const { planes, crest } = fronts.get(mesh)!;
+  eye.setFromMatrixPosition(camera.matrixWorld);
+  if (planes.every(([x, z, at]) => x * eye.x + z * eye.z < at)) {
+    // From behind, the house hides all but the back of what reaches its roof.
+    mesh.count = crest;
+    geometry.setDrawRange(face, aboveFoot - face);
+    return;
+  }
+  const { center, radius } = mesh.boundingSphere!;
+  const away = center.distanceTo(eye) - radius;
+  // The reveals around the windows are gone long before the windows are.
+  const flat = 0.3 < 1.4 * fineness.share * away * pixelAt(render, camera);
+  geometry.setDrawRange(0, flat ? face : aboveFoot - face);
+};
+const onlyCrest: T.Object3D["onBeforeShadow"] = (_, object) => {
+  const mesh = object as T.Object3D as T.InstancedMesh;
+  mesh.count = fronts.get(mesh)!.crest;
+};
+function showAll(this: T.Object3D) {
+  const mesh = this as T.InstancedMesh;
+  mesh.count = fronts.get(mesh)!.all;
+  mesh.geometry.setDrawRange(0, Infinity);
+}
 
 // The same box, with the surface of every wall it is drawn for.
 function surfaced(
@@ -740,13 +782,10 @@ export function facadeMeshes(
     return Math.max(-1.2, Math.min(...ends));
   }
   // Everything that repeats a unit box: walls name a surface, the rest only a colour.
-  function instances(
-    rows: [Drawing, T.Matrix4, Fit][],
-    planted: XYZ[],
-    afar = false,
-  ) {
-    const objects: [T.Matrix4, string][] = [];
-    const walls: [T.Matrix4, string, number][] = [];
+  type Part = [place: T.Matrix4, color: string, surface: number];
+  function collect(rows: [Drawing, T.Matrix4, Fit][], planted: XYZ[]) {
+    const objects: Part[] = [];
+    const walls: Part[] = [];
     for (const [d, frame, fit] of rows) {
       function box(
         x: number,
@@ -776,7 +815,7 @@ export function facadeMeshes(
         if (turn) local.premultiply(new T.Matrix4().makeRotationY(turn));
         local.setPosition(x, y, z);
         local.premultiply(frame);
-        if (surface === undefined) objects.push([local, color]);
+        if (surface === undefined) objects.push([local, color, 0]);
         else walls.push([local, color, surface]);
       }
       for (const piece of d.wall) {
@@ -841,7 +880,7 @@ export function facadeMeshes(
           turn,
           new T.Vector3(size, length, tall ?? size),
         );
-        objects.push([local.premultiply(frame), color]);
+        objects.push([local.premultiply(frame), color, 0]);
       }
       for (const [i, r] of d.rods.entries()) {
         if (d.rampRails && i >= d.rampRails[0] && i < d.rampRails[1]) {
@@ -875,36 +914,118 @@ export function facadeMeshes(
         }
       }
     }
+    return { objects, walls };
+  }
+  function boxes(parts: Part[], textured: boolean) {
+    const mesh = new T.InstancedMesh(
+      textured ? surfaced(unit, parts) : unit,
+      textured ? masonry! : solid,
+      parts.length,
+    );
+    parts.forEach(([matrix, color], i) => {
+      mesh.setMatrixAt(i, matrix);
+      mesh.setColorAt(i, new T.Color(color));
+    });
+    mesh.computeBoundingSphere();
+    for (const a of [mesh.instanceMatrix, mesh.instanceColor!]) once(a);
+    return mesh;
+  }
+  function byThickness(parts: Part[], textured: boolean) {
+    // The thickest first, so that thin bars can be left out from afar.
+    const order = parts
+      .map((part) => ({ part, thick: thickness(part[0]) }))
+      .sort((a, b) => b.thick - a.thick);
+    const mesh = boxes(
+      order.map(({ part }) => part),
+      textured,
+    );
+    thicknesses.set(
+      mesh,
+      Float32Array.from(order, (o) => o.thick),
+    );
+    mesh.onBeforeShadow = skipFinest;
+    mesh.onAfterShadow = showAgain;
+    return mesh;
+  }
+  /** Fronts in full, a few neighbours at a time so that those out of sight are left out. */
+  function instances(rows: Block["fitted"], cell: number) {
     const made = new T.Group();
-    for (const parts of [objects, walls]) {
-      if (!parts.length) continue;
-      const facing = parts === walls && masonry;
-      // The thickest first, so that thin bars can be left out from afar.
-      const order = parts
-        .map(([matrix], i) => ({ i, thick: thickness(matrix) }))
-        .sort((a, b) => b.thick - a.thick);
-      parts.splice(0, Infinity, ...(order.map(({ i }) => parts[i]) as never[]));
-      const mesh = new T.InstancedMesh(
-        facing ? surfaced(unit, walls) : unit,
-        facing || solid,
-        parts.length,
-      );
-      parts.forEach(([matrix, color], i) => {
-        mesh.setMatrixAt(i, matrix);
-        mesh.setColorAt(i, new T.Color(color));
-      });
-      mesh.computeBoundingSphere();
-      thicknesses.set(
-        mesh,
-        Float32Array.from(order, (o) => o.thick),
-      );
-      mesh.onBeforeShadow = skipFinest;
-      mesh.onAfterShadow = showAgain;
-      if (afar) {
-        mesh.onBeforeRender = hideFoot;
-        mesh.onAfterRender = showAll;
+    const places = new Map<string, Block["fitted"]>();
+    for (const row of rows) {
+      const { elements: e } = row[1];
+      const key = [e[12], e[14]].map((v) => Math.floor(v / cell)).join();
+      if (!places.has(key)) places.set(key, []);
+      places.get(key)!.push(row);
+    }
+    for (const neighbours of places.values()) {
+      const { objects, walls } = collect(neighbours, []);
+      if (objects.length) made.add(byThickness(objects, false));
+      if (walls.length) made.add(byThickness(walls, Boolean(masonry)));
+    }
+    return made;
+  }
+  /**
+   * Fronts at a distance. What lies flat on them is sorted by the way they face: from behind,
+   * only what reaches the roof can show.
+   */
+  function afar(rows: Block["fitted"], planted: XYZ[]) {
+    const made = new T.Group();
+    type Side = { crest: Part[]; flat: Part[]; planes: Plane[] };
+    const sides = new Map<string, Side>();
+    const loose = { objects: [] as Part[], walls: [] as Part[] };
+    const out = new T.Vector3();
+    // Houses of a square stand along one or two streets.
+    let along: number | undefined;
+    for (const row of rows) {
+      const [d, frame] = row;
+      const parts = collect([row], planted);
+      const [ox, oy, oz] = frame.elements.slice(12);
+      out.setFromMatrixColumn(frame, 2);
+      const plane: Plane = [out.x, out.z, out.x * ox + out.z * oz];
+      const heading = Math.atan2(out.z, out.x);
+      along ??= heading;
+      const quarter = Math.round((heading - along) / (Math.PI / 2)) & 3;
+      for (const kind of ["objects", "walls"] as const) {
+        const key = kind + quarter;
+        for (const part of parts[kind]) {
+          const e = part[0].elements;
+          const deep = Math.hypot(e[8], e[9], e[10]),
+            tall = Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9]);
+          const straight = out.x * e[8] + out.z * e[10] > 0.999 * deep;
+          const reach = out.x * e[12] + out.z * e[14] - plane[2] + deep / 2;
+          if (!straight || reach > 0.16) {
+            loose[kind].push(part);
+            continue;
+          }
+          let side = sides.get(key);
+          if (!side)
+            sides.set(key, (side = { crest: [], flat: [], planes: [] }));
+          const high = e[13] + tall / 2 > oy + d.height - 0.6;
+          side[high ? "crest" : "flat"].push(part);
+        }
+        sides.get(key)?.planes.push(plane);
       }
-      for (const a of [mesh.instanceMatrix, mesh.instanceColor!]) once(a);
+    }
+    for (const [key, { crest, flat, planes }] of sides) {
+      const mesh = boxes(
+        [...crest, ...flat],
+        key.startsWith("walls") && Boolean(masonry),
+      );
+      fronts.set(mesh, { planes, crest: crest.length, all: mesh.count });
+      mesh.onBeforeRender = faceEye;
+      mesh.onAfterRender = showAll;
+      mesh.onBeforeShadow = onlyCrest;
+      mesh.onAfterShadow = showAll;
+      made.add(mesh);
+    }
+    for (const kind of ["objects", "walls"] as const) {
+      if (!loose[kind].length) continue;
+      const mesh = byThickness(
+        loose[kind],
+        kind === "walls" && Boolean(masonry),
+      );
+      mesh.onBeforeRender = hideFoot;
+      mesh.onAfterRender = showFoot;
       made.add(mesh);
     }
     return made;
@@ -955,18 +1076,22 @@ export function facadeMeshes(
     snow,
   );
   // What a home keeps at any distance: its paths, driveways, slopes and treads.
-  function settle(rows: Drawing[], walks: Walks) {
+  const yards = () => ({
+    steps: [] as number[],
+    stepColors: [] as number[],
+    stepWidths: [] as number[],
+    drives: [] as number[],
+    driveColors: [] as number[],
+    sheets: [] as number[],
+    sheetColors: [] as number[],
+    pathVertices: [] as number[],
+    pathColors: [] as number[],
+  });
+  type Yards = ReturnType<typeof yards>;
+  function settle(rows: Drawing[], walks: Walks, into: Yards) {
     const fitted: Block["fitted"] = [];
-    const made: T.Mesh[] = [];
-    const steps: number[] = [],
-      stepColors: number[] = [],
-      stepWidths: number[] = [];
-    const drives: number[] = [],
-      driveColors: number[] = [];
-    const sheets: number[] = [],
-      sheetColors: number[] = [];
-    const pathVertices: number[] = [],
-      pathColors: number[] = [];
+    const { steps, stepColors, stepWidths, drives, driveColors } = into;
+    const { sheets, sheetColors, pathVertices, pathColors } = into;
     for (const d of rows) {
       const frame = frontageFrame(
         d,
@@ -1047,6 +1172,20 @@ export function facadeMeshes(
         if (d.stair?.[1]) stepWidths.push(0.18);
       }
     }
+    return fitted;
+  }
+  function pave({
+    steps,
+    stepColors,
+    stepWidths,
+    drives,
+    driveColors,
+    sheets,
+    sheetColors,
+    pathVertices,
+    pathColors,
+  }: Yards) {
+    const made: T.Mesh[] = [];
     if (pathVertices.length)
       made.push(painted(pathVertices, pathColors, paths, "approaches"));
     if (drives.length)
@@ -1061,24 +1200,30 @@ export function facadeMeshes(
         ),
       );
       for (const mesh of pieces(geometry, treadMaterial, {
-        cell: 1e5,
+        cell: 2 * size,
         size: (t) => stepWidths[t >> 1],
       })) {
         mesh.name = "treads";
         made.push(mesh);
       }
     }
-    return { fitted, made };
+    return made;
   }
   const blocks = new Map<string, Block>();
+  // Four by four squares share their paths and stairs.
+  const regions = new Map<string, Yards>();
   for (const [key, rows] of tiles) {
-    const { fitted, made } = settle(rows, walks);
-    const outline = instances(fitted, hedges, true);
-    outline.name = "outline";
-    group.add(outline, ...made);
     const [x, z] = key.split("/").map(Number);
+    const region = [x, z].map((n) => Math.floor(n / 4)).join("/");
+    if (!regions.has(region)) regions.set(region, yards());
+    const fitted = settle(rows, walks, regions.get(region)!);
+    const outline = afar(fitted, hedges);
+    outline.name = "outline";
+    group.add(outline);
     blocks.set(key, { x, z, outline, fitted });
   }
+  for (const region of regions.values())
+    for (const mesh of pave(region)) group.add(mesh);
   // Leaves of the shrubs along the fronts, once the gardens have grown them.
   let foliage: { shape: T.BufferGeometry; leaves: T.Material } | undefined,
     winter = false;
@@ -1136,15 +1281,17 @@ export function facadeMeshes(
     return plants;
   }
   function build(block: Block) {
-    const guests = settle(others(block.x, block.z, size), []);
-    const rows = [...block.fitted, ...guests.fitted].map(
+    const own = yards();
+    const guests = settle(others(block.x, block.z, size), [], own);
+    const rows = [...block.fitted, ...guests].map(
       ([d, frame, fit]): Block["fitted"][number] => [craft(d), frame, fit],
     );
-    const full = instances(rows, []);
+    const full = instances(rows, size / 3);
     full.name = "full";
     block.plants = garden(rows);
     group.add(block.plants);
-    if (guests.made.length) full.add(...guests.made);
+    const made = pave(own);
+    if (made.length) full.add(...made);
     for (const o of full.children) o.castShadow = o.receiveShadow = true;
     return full;
   }
@@ -1206,7 +1353,7 @@ export function facadeMeshes(
       if (block.plants) block.plants.visible = whole && !winter;
       if (block.outline) {
         if (!built && loaded && !close && !block.plain) {
-          block.plain = instances(block.fitted, []);
+          block.plain = instances(block.fitted, size / 2);
           block.plain.name = "plain";
           for (const o of block.plain.children)
             o.castShadow = o.receiveShadow = true;
