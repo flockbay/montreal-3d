@@ -69,3 +69,8 @@ their condition, green lanes and traffic signals.
 https://donnees.montreal.ca
 BIXI Montréal, GBFS open data: station places and sizes.
 https://gbfs.velobixi.com/gbfs/gbfs.json
+
+Skies
+Poly Haven, CC0. Resized HDR panoramas split into a picture and a brightness map.
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+https://polyhaven.com/a/syferfontein_18d_clear_puresky

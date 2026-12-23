@@ -17,7 +17,7 @@ export const surfaces = [
 ];
 // Glass comes after every tile. What hangs behind it is the rest of its number.
 export const glazed = 40;
-const metres = 2.44;
+export const metres = 2.44;
 
 export async function wallSurfaces(url = "/textures/walls.webp") {
   const image = await new T.ImageLoader().loadAsync(url);
@@ -45,14 +45,18 @@ export async function wallSurfaces(url = "/textures/walls.webp") {
 
 // Fronts lie in shade half the day. A little more light, with less of the sky's blue in it,
 // lets a wall in the shade still show the colour read from its photos.
-const evenLight = `#include <aomap_fragment>
-          reflectedLight.indirectDiffuse*=1.3*mix(vec3(1.),dot(irradiance,vec3(.3,.6,.1))/irradiance,.6);`;
+export const evenLight = `#include <aomap_fragment>
+          reflectedLight.indirectDiffuse*=1.55*mix(vec3(1.),dot(irradiance,vec3(.3,.6,.1))/irradiance,.6);`;
 
-// A wall's colour is read from its bricks. The joints between them are grey and take about a third
-// of the colour away from a wall seen across the street.
-const joints = `
+// A wall's colour is read from its bricks. The joints between them, dust and weather are grey and
+// take colour away from a wall seen across the street, most of all from the reddest ones. The
+// amounts match patches of the same walls in the city's photos.
+export const joints = `
 vec3 withJoints(vec3 brick) {
-  return mix(brick,dot(brick,vec3(.2126,.7152,.0722))*vec3(1.06,1.,.9),.36);
+  float top=max(brick.r,max(brick.g,brick.b)), low=min(brick.r,min(brick.g,brick.b));
+  float rich=(top-low)/max(top,.001);
+  float red=smoothstep(.5,.85,(top-brick.g)/max(top-low,.001));
+  return mix(brick,dot(brick,vec3(.2126,.7152,.0722))*vec3(1.2,1.1,.96)+.015,.2+.36*rich*red);
 }
 `;
 
@@ -109,7 +113,11 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
           // A tile averages half of full scale, so twice its value keeps the wall's own colour.
           `vec3 texel=texture(tiles,vec3(wallSpot,min(wallTile,${surfaces.length - 1}.))).rgb;
           bool glass=wallTile>${glazed - 0.5};
-          diffuseColor.rgb*=glass ? behindGlass(int(wallTile+.5)-${glazed}) : 2.*texel;
+          diffuseColor.rgb*=glass ? behindGlass(int(wallTile+.5)-${glazed}) : 2.*texel;`,
+        )
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
           // Smooth, rough, mixed and long brick. Paint covers its joints.
           if (wallTile<3.5) diffuseColor.rgb=withJoints(diffuseColor.rgb);`,
         )
@@ -130,26 +138,4 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
         );
   };
   return material;
-}
-
-// Lay plain brick on the walls between homes, measured on the ground rather than by box.
-export function brickwork(material: T.Material, tiles: T.DataArrayTexture) {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.tiles = { value: tiles };
-    shader.vertexShader =
-      "varying vec3 wallPlace;\nvarying vec3 wallFacing;\n" +
-      shader.vertexShader.replace(
-        "#include <uv_vertex>",
-        "#include <uv_vertex>\nwallPlace=(modelMatrix*vec4(position,1.)).xyz;\nwallFacing=normal;",
-      );
-    shader.fragmentShader =
-      "precision mediump sampler2DArray;\nuniform sampler2DArray tiles;\nvarying vec3 wallPlace;\nvarying vec3 wallFacing;\n" +
-      joints +
-      shader.fragmentShader.replace("#include <aomap_fragment>", evenLight).replace(
-        "#include <map_fragment>",
-        `vec2 facing=normalize(wallFacing.xz+vec2(1e-5));
-        vec2 spot=vec2(dot(wallPlace.xz,vec2(-facing.y,facing.x)),-wallPlace.y)/${metres};
-        diffuseColor.rgb=withJoints(2.*diffuseColor.rgb*texture(tiles,vec3(spot,1.)).rgb);`,
-      );
-  };
 }

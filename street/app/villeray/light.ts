@@ -86,6 +86,7 @@ export function daylight(phone: boolean) {
   return {
     group,
     direction,
+    color: suns[0].color,
     /** Moves the shadow maps to the view. Says whether they have to be drawn again. */
     follow(x: number, y: number, z: number, range: number, force = false) {
       const extents = [

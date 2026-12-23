@@ -223,7 +223,7 @@ export function storefronts(
   }
   for (const place of places) {
     const { x: cx, z: cz, roof, shop: s } = place;
-    if (Math.hypot(cx - x, cz - z) > 94) continue;
+    if (roof.modelled || Math.hypot(cx - x, cz - z) > 94) continue;
     const dx = s.b[0] - s.a[0],
       dz = s.b[1] - s.a[1],
       w = Math.hypot(dx, dz) - 0.1;

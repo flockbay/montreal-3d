@@ -298,6 +298,8 @@ def facings(plan, box, cells):
 
     def slab(rect, z, depth, color, *surface):
         x0, y0, x1, y1 = rect
+        if min(x1 - x0, y1 - y0) < 0.5:
+            return
         lift = face(plan, (x0 + x1) / 2, (y0 + y1) / 2)
         box((x0 + x1) / 2, (y0 + y1) / 2, z + lift, x1 - x0, y1 - y0, depth, color, *surface)
 

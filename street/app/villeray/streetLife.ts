@@ -1,7 +1,7 @@
 import * as T from "three";
 import { unpacked } from "./unpacked";
 import { carFleet, type Car } from "./cars";
-import { outfit, type Outfit } from "./outfit";
+import { outfit, type Outfit } from "./streetOutfit";
 import { roadworks, type Surface } from "./roadworks";
 import type { pavingScans } from "../paving";
 import { reflections } from "./reflections";
