@@ -28,6 +28,7 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [ ] Run the park method on another Villeray park without tracing anything by hand.
 - [x] [Read 804 more homes on six streets](LEARNINGS.md#six-streets). 733 drawn.
 - [x] [Read the remaining homes with five city panoramas without leaves](LEARNINGS.md#main-streets).
+- [ ] Read the fronts narrower than 4.4 m.
 - [ ] Draw buildings whose end is out of sight in the city panoramas, the main reason that short side streets are held back.
 - [ ] Find out why openings do not fit on 21 homes of Papineau. Many fronts there have a garage or a flat half below the yard.
 - [ ] Draw tall triangular gables over an entrance at their real height, with their light edges. 7605 Christophe-Colomb and 7002 De Lorimier show the fault.
