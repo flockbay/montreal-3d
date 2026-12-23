@@ -321,7 +321,7 @@ function tiered(form: Form, R: number, H: number, rand: Random, age: Age) {
     n.radius = Math.max(0.04, (1 - n.at.y / H) / (1 - 1.4 / H)) * flare;
   }
   tree.nodes.forEach((n, i) => {
-    if (!spine.includes(i) && n.parent >= 0) n.radius = Math.min(n.radius, 0.17 * (0.3 + n.reach / 5));
+    if (!spine.includes(i) && n.parent >= 0) n.radius = Math.min(n.radius, (form === "larch" ? 0.3 : 0.17) * (0.3 + n.reach / 5));
   });
   tree.nodes[0].radius = 1.7;
   return tree;
@@ -649,7 +649,8 @@ export function growPlant(form: Form, age: Age, seed: number) {
     return list;
   };
   const roundness = (r: number) => (r > 0.6 ? 12 : r > 0.25 ? 7 : r > 0.09 ? 4 : 3);
-  const slim = layered ? 0.55 : 1;
+  const slim = leaf === "larch" ? 0.8 : layered ? 0.55 : 1;
+  const larch = leaf === "larch";
   return {
     form,
     age,
@@ -659,11 +660,11 @@ export function growPlant(form: Form, age: Age, seed: number) {
     trunk,
     near: {
       leaves: leafGeometry(shuffle(full), R, H, open, slim),
-      wood: woodGeometry(tree, R, H, open, layered ? 0.045 : 0.017, roundness, trunk),
+      wood: woodGeometry(tree, R, H, open, larch ? 0.03 : layered ? 0.045 : 0.017, roundness, trunk),
     },
     middle: {
       leaves: leafGeometry(shuffle(spare), R, H, open, slim),
-      wood: woodGeometry(tree, R, H, open, layered ? 0.2 : 0.06, (r) => (r > 0.6 ? 6 : 3), trunk),
+      wood: woodGeometry(tree, R, H, open, layered && !larch ? 0.2 : 0.06, (r) => (r > 0.6 ? 6 : 3), trunk),
     },
   };
 }

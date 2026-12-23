@@ -302,7 +302,7 @@ const instance = /* glsl */ `
 attribute vec4 place; // x, y, z and turn
 attribute vec4 build; // radius, height, scale of the leaves, radius of the trunk
 attribute vec3 tintA, tintB;
-attribute vec4 bark; // colour, and the share of its leaves that a plant still has
+attribute vec4 bark; // colour, and the share of its leaves that a plant still has: none is a bare plant
 uniform vec2 near, middle;
 varying vec3 vTintA, vTintB;
 varying vec4 vLight;
@@ -374,6 +374,13 @@ const leafColour = /* glsl */ `
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .8, .84, .9 ), snow * caught * .85 * ( 1. - leafWood ) );
 `;
 
+/** Thin wood covers only a part of each pixel and blends with what stands behind it. */
+export function thin<M extends T.Material>(m: M) {
+  m.alphaTest = 0;
+  m.alphaToCoverage = m.depthWrite = false;
+  m.transparent = true;
+  return m;
+}
 export function plantMaterial(
   kind: "leaves" | "sprig" | "wood" | "picture",
   map: T.Texture | null,
@@ -426,12 +433,6 @@ const cover = /* glsl */ `
   // Twigs are finer than a pixel, so they cover a part of it. No leaves shade them.
   diffuseColor.a = min( 1., sprayTone.a * ( 1.35 + .2 * worn ) );
   leafLight = mix( vLight, vec4( 0., 0., 0., .85 ), .7 );
-  #endif
-  #ifdef TWIGS
-  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-  // Samples come in quarters: a spread that changes with every frame evens them out in a still view.
-  diffuseColor.a += .25 * step( .03, diffuseColor.a ) * ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) + .618034 * floor( directionalLightShadows[ 0 ].shadowRadius / 16. ) ) - .5 );
-  #endif
   if ( diffuseColor.a < .04 ) discard;
   #endif`;
 
@@ -448,7 +449,7 @@ export function leafMaterial(map: T.Texture | null, level: "near" | "middle", ki
         vOwn = fract( reach.w + place.w );
         ${span(level)}
         float turn = fract( reach.w * 7.31 ), stay = fract( reach.w * 23.7 + place.w );
-        bool gone = turn >= come || turn < leave || turn < within( cameraPosition ) || stay > bark.w
+        bool gone = turn >= come || turn < leave || turn < within( cameraPosition ) || ( bark.w > 0. && stay > bark.w )
           || distance( cameraPosition, place.xyz + turned( position * build.xyx, place.w ) ) < 1.1 + 1.3 * turn;`,
       project_vertex: `#include <project_vertex>
         if ( gone ) ${nowhere}`,
@@ -463,8 +464,7 @@ export function leafMaterial(map: T.Texture | null, level: "near" | "middle", ki
     });
   });
   m.defines = { LEVEL: level === "near" ? 0 : 1, ...(kind !== "leaves" && { [kind.toUpperCase()]: "" }) };
-  if (kind === "twigs") m.alphaTest = 0;
-  return m;
+  return kind === "twigs" ? thin(m) : m;
 }
 
 /** Leaves of a small plant placed by an ordinary instanced mesh, coloured by its instance colour. */

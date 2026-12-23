@@ -1,7 +1,7 @@
 import * as T from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { needled, type Plant } from "./growth.ts";
-import { glsl, plantMaterial } from "./leafage.ts";
+import { glsl, plantMaterial, thin } from "./leafage.ts";
 
 // Each plant is photographed from six sides at four heights above the horizon.
 const sides = 6,
@@ -71,7 +71,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
         layout( location = 1 ) out vec4 tone;
         void main() {
           vec4 s = vec4( .45, .5, 1., 1. );
-          ${wood ? "" : "s = texture( map, at ); s.rgb /= max( s.a, .02 ); s.a *= smoothstep( fade.x, fade.y, abs( normalize( cross( dFdx( seen ), dFdy( seen ) ) ).z ) ); if ( s.a < mix( .4, .04 + .7 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ), thin ) ) discard;"}
+          ${wood ? "" : "s = texture( map, at ); s.rgb /= max( s.a, .02 ); s.a *= smoothstep( fade.x, fade.y, abs( normalize( cross( dFdx( seen ), dFdy( seen ) ) ).z ) ) * max( 1., thin ); if ( s.a < mix( .4, .04 + .7 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ), min( 1., thin ) ) ) discard;"}
           slope = vec4( lit.xyz * .4 + .5, 1. );
           tone = vec4( lit.w, s.r, s.b, s.g );
         }`,
@@ -124,8 +124,9 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
     render.setClearColor(0, 0);
     list.forEach((plant, n) => {
       const { map, share, naked } = dress(plant);
-      foliage.uniforms.thin.value = +naked;
-      if (needled(plant.leaf) && !naked) foliage.uniforms.fade.value.set(0.02, 0.14);
+      // The shoots of a bare larch are all that shows its cone.
+      foliage.uniforms.thin.value = !naked ? 0 : plant.leaf === "larch" ? 2.4 : 1;
+      if (needled(plant.leaf)) foliage.uniforms.fade.value.set(0.02, 0.14);
       else foliage.uniforms.fade.value.set(0.12, 0.45);
       leaves.geometry = plant.near.leaves;
       wood.geometry = plant.near.wood;
@@ -204,8 +205,8 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
       mix( page( book, vPages.xz, dx, dy ), page( book, vPages.yz, dx, dy ), w.x ),
       mix( page( book, vPages.xw, dx, dy ), page( book, vPages.yw, dx, dy ), w.x ), w.y );
   }`;
-  const views = { slopes: { value: slopes }, tones: { value: tones }, bare: { value: 0 } };
-  const material = plantMaterial("picture", null, (shader) => {
+  const views = { slopes: { value: slopes }, tones: { value: tones } };
+  const picture = () => plantMaterial("picture", null, (shader) => {
     Object.assign(shader.uniforms, views);
     shader.vertexShader = glsl.swap(shader.vertexShader, {
       shadowmap_pars_vertex:
@@ -224,7 +225,12 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
         // How far this picture has taken over from the plant itself, and the share of leaves it has.
         vShown = vec2( max( page.z, smoothstep( middle.x, middle.y, farness( cameraPosition ) ) ), bark.w );`,
       project_vertex: `#include <project_vertex>
-        if ( vShown.x <= 0. ) gl_Position = vec4( 2., 2., 2., 1. );`,
+        #ifdef BARE
+        bool other = bark.w > 0.;
+        #else
+        bool other = bark.w <= 0.;
+        #endif
+        if ( other || vShown.x <= 0. ) gl_Position = vec4( 2., 2., 2., 1. );`,
       shadowmap_vertex: `
       #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
         vec3 s = sunWay();
@@ -233,7 +239,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
       #include <shadowmap_vertex>`,
     });
     shader.fragmentShader = glsl.swap(shader.fragmentShader, {
-      common: "#include <common>" + glsl.common + reading + "\nvarying vec2 vTurn, vShown;uniform float bare;",
+      common: "#include <common>" + glsl.common + reading + "\nvarying vec2 vTurn, vShown;",
       lights_lambert_pars_fragment: "#include <lights_lambert_pars_fragment>" + glsl.leafLighting,
       map_fragment:
         /* glsl */ `
@@ -244,18 +250,29 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
         tone /= cover;
         vec4 sprayTone = vec4( tone.g, 0., 0., 1. );
         leafOwn = tone.a; leafWood = tone.b;
+        #ifndef BARE
         // Leaves come and fall one after the other, by their own number.
         float turn = smoothstep( .28, .72, leafOwn );
         if ( leafWood < .5 ? turn >= min( vShown.x, vShown.y ) + step( 1., min( vShown.x, vShown.y ) ) : vShown.x < .5 ) discard;
+        #endif
         slope.xz = vec2( vTurn.x * slope.x + vTurn.y * slope.z, vTurn.x * slope.z - vTurn.y * slope.x );
-        leafLight = mix( vec4( mat3( viewMatrix ) * slope.rgb, tone.r ), vec4( 0., 0., 0., .85 ), .7 * bare * leafWood );
+        leafLight = vec4( mat3( viewMatrix ) * slope.rgb, tone.r );
+        #ifdef BARE
+        leafWood = 1.;
+        leafLight = mix( leafLight, vec4( 0., 0., 0., .85 ), .7 );
+        diffuseColor.a = min( 1., 2. * vShown.x ) * min( 1., cover * ( 1.25 + .9 * smoothstep( 60., 300., length( vViewPosition ) ) ) );
+        #else
         float soft = max( .1, fwidth( cover ) );
-        diffuseColor.a = mix( smoothstep( .38 - soft, .38 + soft, cover ), min( 1., cover * ( 1.25 + .9 * smoothstep( 60., 300., length( vViewPosition ) ) ) ), bare );`,
+        diffuseColor.a = smoothstep( .38 - soft, .38 + soft, cover );
+        #endif`,
       alphatest_fragment: glsl.leafColour + "if ( diffuseColor.a < .02 ) discard;",
       normal_fragment_begin:
         "vec3 normal = normalize( leafLight.xyz + .45 * viewMatrix[ 1 ].xyz ), nonPerturbedNormal = normal;",
     });
   });
+  const material = picture(),
+    bare = thin(picture());
+  bare.defines = { BARE: "" };
   const shade = new T.ShaderMaterial({
     uniforms: views,
     side: T.DoubleSide,
@@ -264,7 +281,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
       varying float vFull;
       ${looking}
       void main() {
-        vFull = mix( .25, 1.12, bark.w );
+        vFull = bark.w > 0. ? mix( .25, 1.12, bark.w ) : 1.12;
         vec3 d = normalize( vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2 ][ 2 ] ) );
         vec3 p = place.xyz + vec3( 0., build.y * .5, 0. ) + facing( d );
         gl_Position = projectionMatrix * viewMatrix * vec4( p, 1. );
@@ -282,13 +299,11 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
   return {
     shoot,
     material,
+    bare,
     shade,
-    set bare(v: boolean) {
-      views.bare.value = +v;
-    },
     dispose() {
       album.dispose();
-      for (const m of [foliage, timber, shrink, material, shade]) m.dispose();
+      for (const m of [foliage, timber, shrink, material, bare, shade]) m.dispose();
       quad.dispose();
     },
   };

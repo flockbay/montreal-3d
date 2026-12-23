@@ -226,12 +226,13 @@ function register(plants: Planting[], lonely = false) {
         const [a, b, full = 1] = p.tints(season);
         a.toArray(table, i * stride + 8);
         b.toArray(table, i * stride + 11);
-        table[i * stride + 17] = full;
+        table[i * stride + 17] = season === "winter" && !evergreen(p.model) ? 0 : full;
       });
       rows.needsUpdate = true;
     },
   };
 }
+const evergreen = (model: number) => ["spruce", "pine"].includes(specimens[model][0]);
 type Register = ReturnType<typeof register>;
 
 /**
@@ -478,7 +479,8 @@ export function gardens(
     album: Portraits | undefined,
     pictured: boolean | undefined,
     ready = false;
-  const evergreen = (n: number) => ["spruce", "pine"].includes(specimens[n][0]);
+  // Most sprays of a larch sit on its boughs.
+  const twigShare = (leaf: Leaf) => (leaf === "larch" ? 0.6 : onWood);
   function dress() {
     const winter = season === "winter";
     batches.forEach(({ near, middle }, n) => {
@@ -498,19 +500,18 @@ export function gardens(
           mesh.geometry.setDrawRange(
             0,
             naked
-              ? Math.floor((mesh.geometry.index!.count * onWood) / 6) * 6
+              ? Math.floor((mesh.geometry.index!.count * twigShare(leaf)) / 6) * 6
               : Infinity,
           );
         }
     });
     if (album && ready && pictured !== winter) {
       pictured = winter;
-      album.bare = winter;
       album.shoot(models, (p) => {
         const naked = winter && !["spruce", "pine"].includes(p.form);
         return {
           map: sheet(naked ? "twigs" : p.leaf)!,
-          share: naked ? onWood : 1,
+          share: naked ? twigShare(p.leaf) : 1,
           naked,
         };
       });
@@ -601,7 +602,7 @@ export function gardens(
     { rows, pages, plants }: Register,
     into: T.Object3D,
   ) {
-    const [distant, shade] = [0, 1].map(() => {
+    const [distant, wintry, shade] = [0, 1, 2].map(() => {
       const g = instances(square, rows);
       g.setAttribute("page", pages);
       g.instanceCount = plants.length;
@@ -610,6 +611,10 @@ export function gardens(
     const seen = new T.Mesh(distant, pictures.material);
     seen.name = "distant";
     seen.receiveShadow = true;
+    const bare = new T.Mesh(wintry, pictures.bare);
+    bare.name = "distant bare";
+    bare.receiveShadow = true;
+    bare.onBeforeRender = () => void (wintry.instanceCount = season === "winter" ? plants.length : 0);
     // One flat picture of each plant, turned to the sun, throws its shadow. It is never seen itself.
     const caster = new T.Mesh(shade, unseen);
     caster.name = "shade";
@@ -617,8 +622,8 @@ export function gardens(
     caster.customDepthMaterial = pictures.shade;
     caster.onBeforeRender = () => void (shade.instanceCount = 0);
     caster.onBeforeShadow = () => void (shade.instanceCount = plants.length);
-    seen.frustumCulled = caster.frustumCulled = false;
-    into.add(seen, caster);
+    seen.frustumCulled = bare.frustumCulled = caster.frustumCulled = false;
+    into.add(seen, bare, caster);
   }
   const waiting: [Register, T.Object3D][] = [[all, result]];
   /** Trees outside the district, seen only from afar: x, y, z and height of each. */
