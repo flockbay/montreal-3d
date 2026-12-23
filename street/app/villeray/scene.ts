@@ -7,6 +7,7 @@ import { around as cityAround } from "./around";
 import { clearSites, landmarks } from "./landmarks/index";
 import { gestures } from "./navigation";
 import {
+  shopRange,
   signTarget,
   attachFronts,
   shopPlaces,
@@ -14,7 +15,7 @@ import {
   frontKey,
   type Store,
 } from "./shops";
-import { storefronts } from "./storefront";
+import { shopStreet } from "./storefront";
 import { network, signs, pickPole } from "./streetFurniture";
 import { parkScene, type Park } from "./park";
 import { stadium } from "./landmarks/stadium";
@@ -60,7 +61,7 @@ import { buildings, frontsUpTo } from "./blocks";
 import { terrain, details, observedFronts } from "./model";
 import { gardens, raise } from "./gardens";
 import { wallSurfaces } from "./surfaces";
-import { borrowed, typicals, type Typicals } from "./typical";
+import { borrowed, borrowedShops, typicals, type Typicals } from "./typical";
 import { lettering as signLettering } from "./lettering";
 import {
   mainFace,
@@ -191,8 +192,7 @@ export async function start(
   const byName = tourFrames(faces.filter((d) => !d.side && fitted.includes(d)));
   const activeShops = visibleStores(shops, fitted);
   const rows = [...shops, ...places(data, drawings)];
-  let fronts: T.Group | undefined,
-    retail = true;
+  let retail = true;
   const world = new T.Scene();
   const render = new T.WebGLRenderer({
     canvas,
@@ -357,6 +357,27 @@ export async function start(
   world.add(lanes);
   const dome = skyDome(phone, refresh);
   world.add(dome);
+  const fronts = shopStreet(
+    data,
+    [
+      ...new Set(drawings.values()),
+      ...borrowedShops(data, guests, step, (x, z) => height(data.heights, x, z)),
+    ],
+    (all) => (all ? shops : activeShops),
+    step,
+    streets.poles,
+    dome.uniforms,
+    words,
+    phone,
+    () => {
+      render.shadowMap.needsUpdate = true;
+      refresh();
+    },
+  );
+  world.add(fronts);
+  life.bikes.then((places) => {
+    if (places && !signal.aborted) fronts.avoid(places);
+  });
   const water =
     fields && openWater(data, fields, paths, dome.uniforms, light, phone);
   if (water) world.add(water);
@@ -428,6 +449,7 @@ export async function start(
     trees.setSeason(season);
     paths.snow.value = season === "winter" ? 1 : 0;
     architecture.setWinter(season === "winter");
+    fronts.setWinter(season === "winter");
     park?.setWinter(season === "winter");
     arena.setWinter(season === "winter");
     life.setSeason(season, sky);
@@ -588,17 +610,6 @@ export async function start(
         }
       poles = undefined;
     }
-    if (fronts) {
-      world.remove(fronts);
-      fronts.traverse((m) => {
-        if (m instanceof T.Mesh) {
-          m.geometry.dispose();
-          m.material.map?.dispose();
-          m.material.dispose();
-        }
-      });
-      fronts = undefined;
-    }
     world.remove(close);
     close.geometry.dispose();
     close.material.dispose();
@@ -680,10 +691,8 @@ export async function start(
         municipalOn ? drawings : undefined,
         municipalOn ? guests : undefined,
       );
-      if (retail) {
-        fronts = storefronts(data, municipalOn ? activeShops : shops, t.x, t.z);
-        world.add(fronts);
-      }
+      if (retail) fronts.focus(t.x, t.z, municipalOn);
+      else fronts.clear();
       close.castShadow = true;
       close.receiveShadow = true;
       poles = signs(streets.poles, y, t.x, t.z);
@@ -708,7 +717,7 @@ export async function start(
     paths.courts.visible = paths.sidewalk.visible = r < 165;
     paths.grass.follow(camera, y(camera.position.x, camera.position.z));
     if (close) close.visible = r < 165;
-    if (fronts) fronts.visible = r < 165;
+    fronts.visible = r < 165;
     if (poles) poles.visible = showSigns && r < 165;
     bikeRoutes.visible = paths.bikes && r >= 115;
     bikeRoutes.material.linewidth = r > 1800 ? 2.8 : 4.5;
@@ -815,16 +824,7 @@ export async function start(
       if (row.shop) {
         const w = Math.hypot(f.a[0] - f.b[0], f.a[1] - f.b[1]);
         orbit.minDistance = 4;
-        const range =
-          row.shop.style === "projecting"
-            ? 6.6
-            : Math.min(
-                16,
-                Math.max(
-                  8.5,
-                  (w * 1.19) / Math.max(0.65, Math.min(1, camera.aspect)),
-                ),
-              );
+        const range = shopRange(w, camera.aspect);
         const [sx, sz] = signTarget(row.shop, camera.aspect);
         orbitAt(
           sx,
@@ -854,7 +854,7 @@ export async function start(
     const t = target(),
       px = t.x,
       pz = t.z;
-    if (place?.roof && !place.shop && inspectFront(place)) return;
+    if (place?.roof && inspectFront(place)) return;
     let x = px,
       z = pz;
     const b =
@@ -913,11 +913,15 @@ export async function start(
   function inspectFront(row: Place) {
     const roof = row.roof;
     if (!roof) return false;
-    const face = mainFace(roof, row.name) ?? row.face;
+    // A shop is looked at by itself, not with the whole wall it is part of.
+    const face =
+      (!row.shop && mainFace(roof, row.name)) ||
+      row.face ||
+      nearest(roof, row.x, row.z);
     if (!face) return false;
-    const fit = byName.get(row.name);
+    const fit = row.shop ? undefined : byName.get(row.name);
     const f = fit ? { ...face, a: fit.a, b: fit.b } : face;
-    const h = fit?.height ?? frontHeight(roof, face);
+    const h = row.shop ? 4.6 : (fit?.height ?? frontHeight(roof, face));
     const eye = streetEye(
       f,
       h,
@@ -1061,10 +1065,11 @@ export async function start(
           return;
         }
       }
-      if (fronts?.visible) {
-        const shopHit = ray.intersectObject(fronts, true)[0];
-        if (shopHit && shopHit.distance <= (hit?.distance ?? Infinity) + 0.07) {
-          select(shopHit.object.parent?.userData.place);
+      if (fronts.visible && hit) {
+        const { x, y, z } = hit.point;
+        const shop = fronts.at(x, y, z);
+        if (shop) {
+          select(shop);
           return;
         }
       }
@@ -1203,6 +1208,7 @@ export async function start(
     paths.dispose();
     water?.drain();
     trees.dispose();
+    fronts.dispose();
     world.traverse((m) => {
       if (m instanceof T.Mesh) {
         m.geometry.dispose();

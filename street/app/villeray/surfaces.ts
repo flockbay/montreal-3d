@@ -17,6 +17,8 @@ export const surfaces = [
 ];
 // Glass comes after every tile. What hangs behind it is the rest of its number.
 export const glazed = 40;
+// The window of a shop, after the eight ways a home dresses its own.
+export const shopGlass = glazed + 8;
 export const metres = 2.44;
 
 export async function wallSurfaces(url = "/textures/walls.webp") {
@@ -108,6 +110,15 @@ vec3 behindGlass(int kind) {
   if (kind==5) return p.y>.6 ? shade*vec3(.55,.52,.46) : room;
   if (kind==6) return room*1.2;
   if (kind==7) return shade*vec3(.33,.35,.35);
+  if (kind==8) {
+    // Seen from across the street: goods along the bottom, a lit ceiling at the back.
+    float rows=smoothstep(.75,.0,spot.y);
+    vec2 cell=floor(spot/vec2(.17,.24));
+    float pick=fract(sin(dot(cell+floor(paneSize*37.),vec2(12.99,78.23)))*43758.5);
+    vec3 goods=mix(vec3(.17,.12,.08),mix(vec3(.2,.21,.2),vec3(.21,.08,.06),step(.6,pick)),pick);
+    vec3 far=mix(vec3(.05,.045,.04),vec3(.13,.105,.075),smoothstep(.35,1.,p.y)*(.6+.4*step(.5,fract(spot.x/1.3))));
+    return mix(far,goods*(.5+.7*pick),rows*.8)*(.6+.4*shade);
+  }
   return room;
 }
 `;

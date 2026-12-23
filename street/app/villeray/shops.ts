@@ -79,11 +79,11 @@ export function signTarget({ a, b, style }: Store, aspect: number): Point {
   const t = style === "vertical" && aspect < 1 ? 0.9 : 0.5;
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
-export function display(kind: string) {
-  if (kind === "D") return "dining";
-  if (kind === "G" || kind === "F") return "blinds";
-  if (kind === "A" || kind === "B" || kind === "C") return "shelves";
-  return "clear";
+/** Metres from which a front `w` wide shows whole, with a margin on both sides. */
+export function shopRange(w: number, aspect: number) {
+  // The view is 48 degrees high.
+  const wide = 2 * Math.tan((24 * Math.PI) / 180) * aspect;
+  return Math.min(17, Math.max(9, (w + 1.4) / wide));
 }
 
 // Keep observed openings in place when the sign has its own measured bounds,

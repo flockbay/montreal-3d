@@ -1,3 +1,4 @@
+import { bikeStands } from "./streetStands";
 import * as T from "three";
 import { unpacked } from "./unpacked";
 import { carFleet, type Car } from "./cars";
@@ -182,9 +183,11 @@ export function streetLife(
     group.add(cars, things, road, contacts, winter);
     arrange();
     changed(true);
+    return bikeStands(life);
   }
-  load().catch((e) => {
+  const bikes = load().catch((e) => {
     if (!signal.aborted) console.warn("Street life unavailable", e);
+    return undefined;
   });
   signal.addEventListener("abort", () => {
     cars?.dispose();
@@ -193,6 +196,8 @@ export function streetLife(
     mirror.dispose();
   });
   return Object.assign(group, {
+    /** Where racks and rented bicycles stand. */
+    bikes,
     /** Moves the detail to the viewer. Called before each new view is drawn. */
     follow(camera: T.PerspectiveCamera, x: number, z: number, range: number) {
       eye.copy(camera.position);

@@ -49,12 +49,14 @@ test("narrow screens frame the vertical blade at the end of the wall", async () 
   assert.deepEqual(signTarget(site, 1.6), [5, 1]);
   assert.deepEqual(signTarget({ ...site, style: "raised" }, 0.46), [5, 1]);
 });
-test("restaurants, offices and shops use separate displays", async () => {
-  const { display } = await import("./app/villeray/shops.ts");
-  assert.equal(display("D"), "dining");
-  assert.equal(display("G"), "blinds");
-  assert.equal(display("A"), "shelves");
-  assert.equal(display("H"), "clear");
+test("the view of a shop takes in its whole front, on a phone too", async () => {
+  const { shopRange } = await import("./app/villeray/shops.ts");
+  const seen = (range, aspect) => 2 * Math.tan((24 * Math.PI) / 180) * aspect * range;
+  for (const aspect of [0.46, 1, 1.5])
+    for (const w of [3, 5, 6])
+      assert.ok(seen(shopRange(w, aspect), aspect) >= w || shopRange(w, aspect) === 17);
+  assert.ok(seen(shopRange(5.5, 0.46), 0.46) > 5.5);
+  assert.ok(shopRange(3, 1.5) >= 9);
 });
 
 test("an inferred storefront cannot cover a reconstructed entrance", async () => {
