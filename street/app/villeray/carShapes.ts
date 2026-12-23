@@ -36,24 +36,24 @@ export const carModels: CarModel[] = [
     length: 4.2,
     width: 1.77,
     height: 1.49,
-    wheel: 0.315,
-    axles: [0.82, 3.44],
+    wheel: 0.325,
+    axles: [0.83, 3.45],
     sill: 0.2,
     shoulder: [
-      [0, 0.67],
-      [0.3, 0.8],
-      [1, 0.94],
-      [2.2, 0.965],
-      [3.6, 1.02],
-      [4.2, 1.03],
+      [0, 0.7],
+      [0.3, 0.83],
+      [1.05, 0.99],
+      [2.2, 1.01],
+      [3.6, 1.07],
+      [4.2, 1.08],
     ],
-    cabin: [0.92, 1.88, 3.42, 4.08],
-    lean: [0.93, 0.7],
-    nose: [0.07, 0, 0.12],
+    cabin: [1.02, 1.92, 3.6, 4.12],
+    lean: [0.94, 0.71],
+    nose: [0.09, 0, 0.16],
     tail: [0.1, 0, 0.05],
     rails: false,
     pillars: [2.2, 3.08],
-    glassEnd: 3.72,
+    glassEnd: 3.8,
     cladding: false,
   },
   {
@@ -61,25 +61,25 @@ export const carModels: CarModel[] = [
     length: 4.62,
     width: 1.8,
     height: 1.44,
-    wheel: 0.325,
+    wheel: 0.335,
     axles: [0.92, 3.6],
     sill: 0.19,
     shoulder: [
-      [0, 0.64],
-      [0.32, 0.77],
-      [1.15, 0.92],
-      [2.4, 0.95],
-      [3.8, 1.01],
-      [4.45, 1.04],
-      [4.62, 1.01],
+      [0, 0.66],
+      [0.32, 0.8],
+      [1.2, 0.965],
+      [2.4, 0.985],
+      [3.8, 1.05],
+      [4.42, 1.085],
+      [4.62, 1.06],
     ],
-    cabin: [1.06, 2.1, 3.12, 4.08],
-    lean: [0.925, 0.66],
-    nose: [0.08, 0, 0.15],
+    cabin: [1.16, 2.16, 3.2, 4.12],
+    lean: [0.935, 0.67],
+    nose: [0.1, 0, 0.2],
     tail: [0.12, 0, 0.1],
     rails: false,
     pillars: [2.36, 3.26],
-    glassEnd: 3.66,
+    glassEnd: 3.74,
     cladding: false,
   },
   {
@@ -87,24 +87,24 @@ export const carModels: CarModel[] = [
     length: 4.42,
     width: 1.83,
     height: 1.63,
-    wheel: 0.345,
+    wheel: 0.36,
     axles: [0.88, 3.53],
     sill: 0.24,
     shoulder: [
-      [0, 0.78],
-      [0.25, 0.92],
-      [1, 1.04],
-      [2.2, 1.06],
-      [3.7, 1.13],
-      [4.42, 1.14],
+      [0, 0.82],
+      [0.25, 0.96],
+      [1.05, 1.1],
+      [2.2, 1.115],
+      [3.7, 1.19],
+      [4.42, 1.2],
     ],
-    cabin: [0.98, 1.92, 3.5, 4.24],
-    lean: [0.935, 0.71],
-    nose: [0.1, 0, 0.09],
+    cabin: [1.08, 1.96, 3.72, 4.32],
+    lean: [0.945, 0.72],
+    nose: [0.12, 0, 0.13],
     tail: [0.12, 0, 0.07],
     rails: true,
     pillars: [2.3, 3.2],
-    glassEnd: 3.86,
+    glassEnd: 4.0,
     cladding: true,
   },
   {
@@ -112,24 +112,24 @@ export const carModels: CarModel[] = [
     length: 4.78,
     width: 1.92,
     height: 1.75,
-    wheel: 0.375,
+    wheel: 0.39,
     axles: [0.94, 3.76],
     sill: 0.27,
     shoulder: [
-      [0, 0.86],
-      [0.2, 1.0],
-      [1.15, 1.12],
-      [2.4, 1.13],
-      [4, 1.17],
-      [4.78, 1.17],
+      [0, 0.9],
+      [0.2, 1.04],
+      [1.2, 1.17],
+      [2.4, 1.18],
+      [4, 1.23],
+      [4.78, 1.23],
     ],
-    cabin: [1.16, 2.02, 4.1, 4.64],
-    lean: [0.93, 0.74],
-    nose: [0.1, 0, 0.05],
+    cabin: [1.26, 2.08, 4.28, 4.7],
+    lean: [0.94, 0.76],
+    nose: [0.12, 0, 0.08],
     tail: [0.12, 0, 0.05],
     rails: true,
     pillars: [2.5, 3.42],
-    glassEnd: 4.36,
+    glassEnd: 4.44,
     cladding: false,
   },
   {
@@ -137,18 +137,18 @@ export const carModels: CarModel[] = [
     length: 5.12,
     width: 1.97,
     height: 1.75,
-    wheel: 0.345,
+    wheel: 0.36,
     axles: [0.96, 4],
     sill: 0.21,
     shoulder: [
-      [0, 0.72],
-      [0.3, 0.86],
-      [0.95, 1.0],
-      [2.4, 1.03],
-      [4.4, 1.08],
-      [5.12, 1.08],
+      [0, 0.74],
+      [0.3, 0.9],
+      [1.0, 1.06],
+      [2.4, 1.08],
+      [4.4, 1.12],
+      [5.12, 1.12],
     ],
-    cabin: [0.9, 2.0, 4.52, 5.0],
+    cabin: [1.0, 2.05, 4.68, 5.04],
     lean: [0.935, 0.76],
     nose: [0.08, 0, 0.13],
     tail: [0.1, 0, 0.05],
@@ -211,24 +211,24 @@ export const carModels: CarModel[] = [
     length: 3.92,
     width: 1.76,
     height: 1.57,
-    wheel: 0.325,
+    wheel: 0.335,
     axles: [0.72, 3.28],
     sill: 0.2,
     shoulder: [
-      [0, 0.72],
-      [0.24, 0.87],
-      [0.8, 0.99],
-      [2, 1.0],
-      [3.4, 1.06],
-      [3.92, 1.06],
+      [0, 0.74],
+      [0.24, 0.91],
+      [0.85, 1.04],
+      [2, 1.05],
+      [3.4, 1.11],
+      [3.92, 1.11],
     ],
-    cabin: [0.74, 1.78, 3.2, 3.82],
-    lean: [0.93, 0.7],
+    cabin: [0.84, 1.8, 3.42, 3.86],
+    lean: [0.94, 0.71],
     nose: [0.08, 0, 0.1],
     tail: [0.1, 0, 0.05],
     rails: false,
     pillars: [2.04, 2.88],
-    glassEnd: 3.42,
+    glassEnd: 3.56,
     cladding: false,
   },
 ];
@@ -252,8 +252,7 @@ export function flowing(curve: Curve, at: number) {
 export function glassHouse({ cabin, lean, height, name }: CarModel) {
   const [cowl, roofA, roofB, foot] = cabin;
   return {
-    windshield: (g: number) =>
-      cowl + (roofA - cowl) * (g + 0.1 * g * (1 - g)),
+    windshield: (g: number) => cowl + (roofA - cowl) * (g + 0.1 * g * (1 - g)),
     hatchback: (g: number) => foot + (roofB - foot) * (g + 0.16 * g * (1 - g)),
     share: (g: number) =>
       lean[0] + (lean[1] - lean[0]) * (g + 0.12 * g * (1 - g)),
@@ -355,16 +354,16 @@ const details: Detail[] = [
 export const carDetails = details.length;
 
 const bulge: Curve = [
-  [0, 0.935],
-  [0.06, 0.955],
-  [0.2, 0.978],
+  [0, 0.9],
+  [0.06, 0.93],
+  [0.2, 0.968],
   [0.5, 0.998],
   [0.63, 1],
   [0.68, 0.99],
-  [0.9, 0.975],
-  [0.955, 0.962],
-  [0.985, 0.945],
-  [1, 0.92],
+  [0.9, 0.968],
+  [0.955, 0.954],
+  [0.985, 0.938],
+  [1, 0.915],
 ];
 
 export function carMesh(model: CarModel, level: number): CarMesh {
@@ -442,7 +441,8 @@ export function carMesh(model: CarModel, level: number): CarMesh {
           }
           return id;
         });
-        const [a, b, c, e] = mirror > 0 ? ids : [ids[0], ids[3], ids[2], ids[1]];
+        const [a, b, c, e] =
+          mirror > 0 ? ids : [ids[0], ids[3], ids[2], ids[1]];
         mesh.indices.push(a, b, c, a, c, e);
       }
     }
@@ -462,7 +462,12 @@ export function carMesh(model: CarModel, level: number): CarMesh {
       b = rear ? 0.05 : bow;
     const list: Spot[] = [];
     for (const f of level > 1 ? [0] : level ? [0, 0.6] : [0, 0.3, 0.6])
-      list.push({ u: b * f * f, z: f * (half - r), foot: low + 0.03, end: rear ? 1 : -1 });
+      list.push({
+        u: b * f * f,
+        z: f * (half - r),
+        foot: low + 0.03,
+        end: rear ? 1 : -1,
+      });
     for (let k = 0; k <= d.corner; k++) {
       const a = (Math.PI / 2) * (k / d.corner);
       list.push({
@@ -503,15 +508,16 @@ export function carMesh(model: CarModel, level: number): CarMesh {
       }
       spots.push({ u: b, z: half, foot: low, end: 0 });
       from = b;
-    } else if (level === 2)
-      spots.push({ u: axle, z: half, foot: low, end: 0 });
+    } else if (level === 2) spots.push({ u: axle, z: half, foot: low, end: 0 });
   }
   if (d.arch) spots.push({ u: (from + stop) / 2, z: half, foot: low, end: 0 });
-  spots.push(
-    ...tail.map((s) => ({ ...s, u: length - s.u })),
-  );
+  spots.push(...tail.map((s) => ({ ...s, u: length - s.u })));
   const set = ([foot, mid, top]: [number, number, number], f: number) =>
-    f < 0.4 ? foot + (mid - foot) * Math.min(1, f / 0.25) : f < 0.6 ? mid : mid + (top - mid) * ((f - 0.6) / 0.4) ** 1.5;
+    f < 0.4
+      ? foot + (mid - foot) * Math.min(1, f / 0.25)
+      : f < 0.6
+        ? mid
+        : mid + (top - mid) * ((f - 0.6) / 0.4) ** 1.5;
   const crown = 0.045;
   const tub = spots.map((s) => {
     const row = d.levels.map((f) => {
@@ -563,7 +569,8 @@ export function carMesh(model: CarModel, level: number): CarMesh {
   const spread = level > 1 ? 0.05 : 0.13;
   const outline: { t: number; f: number; side: -1 | 0 | 1; dip: number }[] = [];
   const glass = level > 1 ? [0] : level ? [0, 0.6] : [0, 0.35, 0.7];
-  for (const f of glass) outline.push({ t: 0, f: f * 0.93, side: -1, dip: spread * f * f });
+  for (const f of glass)
+    outline.push({ t: 0, f: f * 0.93, side: -1, dip: spread * f * f });
   outline.push({ t: 0, f: 0.95, side: -1, dip: spread });
   outline.push({ t: 0, f: 1, side: 0, dip: spread + 0.07 });
   for (let k = 1; k < d.cabinSide; k++)
@@ -579,7 +586,8 @@ export function carMesh(model: CarModel, level: number): CarMesh {
         b = hatchback(g);
       const u = a + (b - a) * o.t + o.dip;
       const base = flowing(model.shoulder, u) - 0.02 + (o.side ? 0.03 : 0);
-      const y = base + (roofline(u) - base) * (g > 0.9 ? 0.9 + (g - 0.9) * 1 : g);
+      const y =
+        base + (roofline(u) - base) * (g > 0.9 ? 0.9 + (g - 0.9) * 1 : g);
       const w = half * share(g);
       const tuck = g > 0.8 ? 1 - 0.09 * ((g - 0.8) / 0.2) ** 2 : 1;
       return [x(u), y, w * o.f * tuck];
@@ -615,7 +623,11 @@ export function carMesh(model: CarModel, level: number): CarMesh {
         const n = [e[0] * soft, e[1], e[2] * soft];
         const l = Math.hypot(...n);
         add(
-          [c[0] + (e[0] * s[0]) / 2, c[1] + (e[1] * s[1]) / 2, (c[2] + (e[2] * s[2]) / 2) * m],
+          [
+            c[0] + (e[0] * s[0]) / 2,
+            c[1] + (e[1] * s[1]) / 2,
+            (c[2] + (e[2] * s[2]) / 2) * m,
+          ],
           [n[0] / l, n[1] / l, (n[2] / l) * m],
           view,
           [0, 0],
@@ -696,7 +708,13 @@ export function carMesh(model: CarModel, level: number): CarMesh {
       let n = 0;
       for (const [i, s] of spots.entries()) {
         const p = tub[i][0];
-        for (const inner of [0, 1]) add([p[0], p[1], (p[2] - inner * 0.34) * m], [0, -1, 0], views.black, [0, 0]);
+        for (const inner of [0, 1])
+          add(
+            [p[0], p[1], (p[2] - inner * 0.34) * m],
+            [0, -1, 0],
+            views.black,
+            [0, 0],
+          );
         if (i && !s.end && !spots[i - 1].end) {
           const a = at + n * 2;
           if (m > 0) mesh.indices.push(a - 2, a, a + 1, a - 2, a + 1, a - 1);
@@ -705,23 +723,66 @@ export function carMesh(model: CarModel, level: number): CarMesh {
         n++;
       }
     }
-  box([0, low + 0.1, 0], [length * 0.86, 0.16, width * 0.7], views.black, [1], 1);
+  box(
+    [0, low + 0.1, 0],
+    [length * 0.86, 0.16, width * 0.7],
+    views.black,
+    [1],
+    1,
+  );
   if (d.extras) {
     const y = flowing(model.shoulder, cowl + 0.5) + 0.1;
-    box([x(cowl + 0.62), y, half + 0.09], [0.1, 0.13, 0.2], views.paint);
-    box([x(cowl + 0.67), y, half + 0.09], [0.02, 0.1, 0.17], views.metal);
-    box([x(cowl + 0.58), y - 0.06, half - 0.02], [0.07, 0.03, 0.1], views.black);
+    // Mirrors: a shell rounded on every side, with its glass facing back.
+    const c = [x(cowl + 0.64), y, half + 0.075],
+      size = [0.085, 0.075, 0.115];
+    for (const m of [1, -1]) {
+      const at = mesh.positions.length / 4,
+        rings = 6,
+        around = 10;
+      for (let i = 0; i <= rings; i++)
+        for (let j = 0; j <= around; j++) {
+          const a = (i / rings) * Math.PI,
+            b = (j / around) * Math.PI * 2;
+          const n = [
+            Math.cos(a),
+            Math.sin(a) * Math.sin(b),
+            Math.sin(a) * Math.cos(b),
+          ];
+          const bent = n.map((v) => Math.sign(v) * Math.abs(v) ** 0.6);
+          bent[0] = Math.max(-0.45, bent[0]);
+          add(
+            bent.map((v, k) => (c[k] + v * size[k]) * (k === 2 ? m : 1)),
+            [n[0], n[1], n[2] * m],
+            i > rings - 1 ? views.metal : views.paint,
+            [0, 0],
+          );
+        }
+      const w = around + 1;
+      for (let i = 0; i < rings; i++)
+        for (let j = 0; j < around; j++) {
+          const a = at + i * w + j,
+            b = a + w;
+          if (m > 0) mesh.indices.push(a, b + 1, b, a, a + 1, b + 1);
+          else mesh.indices.push(a, b, b + 1, a, b + 1, a + 1);
+        }
+    }
+    box([x(cowl + 0.61), y - 0.07, half], [0.07, 0.03, 0.12], views.black);
     const r = model.rails ? 1 : 0;
     const mid = (roofA + roofB) / 2 + 0.05;
     box(
       [x(mid), roofline(mid) - 0.005 + 0.02 * r, half * narrow * 0.9],
-      [(roofB - roofA) * 0.92 * r, 0.03 * r, 0.03 * r],
+      [(roofB - roofA) * 0.74 * r, 0.028 * r, 0.03 * r],
       views.metal,
     );
   }
   // The plate at the back, or on the bumper of a taller car.
   if (level < 2) {
-    const y = model.name === "pickup" || model.name === "van" ? 0.62 : level < 2 ? flowing(model.shoulder, length) - 0.3 : 0;
+    const y =
+      model.name === "pickup" || model.name === "van"
+        ? 0.62
+        : level < 2
+          ? flowing(model.shoulder, length) - 0.3
+          : 0;
     const f = (y - low) / (flowing(model.shoulder, length) - low);
     const u = -length / 2 + set(model.tail, f) - 0.012;
     const at = mesh.positions.length / 4;
@@ -731,7 +792,10 @@ export function carMesh(model: CarModel, level: number): CarMesh {
       [1, 1],
       [-1, 1],
     ])
-      add([u, y + b * 0.076, a * 0.152], [-1, 0.05, 0], views.plate, [a * 0.5 + 0.5, b * 0.5 + 0.5]);
+      add([u, y + b * 0.076, a * 0.152], [-1, 0.05, 0], views.plate, [
+        a * 0.5 + 0.5,
+        b * 0.5 + 0.5,
+      ]);
     mesh.indices.push(at, at + 1, at + 2, at, at + 2, at + 3);
   }
   return mesh;

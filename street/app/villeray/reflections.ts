@@ -27,15 +27,13 @@ export function reflections(render: T.WebGLRenderer, changed: () => void) {
           float turn=atan(d.x,-d.z)/6.2831853+.5;
           vec2 uv=vec2(turn,clamp(asin(clamp(d.y,0.,1.))/1.5707963,.002,.998));
           vec3 light=pow(textureLod(photo,uv,0.).rgb,vec3(2.2))*peak;
-          float house=floor(turn*26.);
+          float house=floor(turn*18.);
           float roof=.17+.12*hash(house);
           float open=smoothstep(.82,.97,abs(sin(turn*6.2831853+.5)));
           roof*=1.-.75*open;
           vec3 wall=mix(vec3(.2,.11,.085),vec3(.33,.3,.26),step(.62,hash(house+7.)))*(.5+.6*hash(house+3.));
-          float pane=step(.62,fract(turn*78.))*step(.45,fract(d.y*14.));
-          wall*=1.-.5*pane;
           vec3 road=mix(vec3(.17,.17,.175),vec3(.62,.66,.72),snow*.8)*(.75+.5*smoothstep(0.,-.35,d.y));
-          vec3 c=mix(wall,light,smoothstep(roof-.012,roof+.012,d.y));
+          vec3 c=mix(wall,light,smoothstep(roof-.03,roof+.03,d.y));
           c=mix(road,c,smoothstep(-.03,.0,d.y));
           gl_FragColor=vec4(min(c,vec3(9.)),1.);
         }`,
@@ -50,6 +48,8 @@ export function reflections(render: T.WebGLRenderer, changed: () => void) {
     use<M extends T.MeshStandardMaterial>(material: M) {
       users.add(material);
       material.envMap = target?.texture ?? null;
+      // The drawn sky is several times brighter beside a sunlit road than a real one.
+      material.envMapIntensity = 0.4;
       return material;
     },
     async show(sky: Sky, snow: number) {

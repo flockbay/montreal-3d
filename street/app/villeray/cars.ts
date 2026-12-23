@@ -65,8 +65,9 @@ function shapesTexture(level: number) {
       3,
     ),
   );
+  // The store holds the real normals; without this one three.js shades flat.
+  geometry.setAttribute("normal", geometry.attributes.position);
   geometry.setIndex(meshes[0].indices);
-  // Handedness only; the store holds the real normals.
   return { texture, geometry, count };
 }
 
@@ -87,7 +88,15 @@ const vertexHead = `
     return vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);
   }
   vec3 paintOf(int n){
-    ${paints.map((p, i) => `if(n==${i})return vec3(${new T.Color(p).toArray().map((v) => v.toFixed(4)).join()});`).join("\n")}
+    ${paints
+      .map(
+        (p, i) =>
+          `if(n==${i})return vec3(${new T.Color(p)
+            .toArray()
+            .map((v) => v.toFixed(4))
+            .join()});`,
+      )
+      .join("\n")}
     return vec3(.5);
   }
 `;
@@ -147,7 +156,7 @@ function dress(
         float grime=smoothstep(.95,.18,carPoint.y)*(.1+.55*carPoint.w*carPoint.w)+.1*carPoint.w;
         grime*=.45+.9*dustNoise(carPoint.xyz);
         grime=clamp(grime*(1.+winter*1.1),0.,.85);
-        vec3 body=drawn.rgb*mix(vec3(1.),paint,finish.r);
+        vec3 body=drawn.rgb+paint*finish.r*finish.r;
         body=mix(body,mix(vec3(.15,.13,.105),vec3(.36,.36,.36),winter),grime*.5);
         float snowed=smoothstep(.25,.75,powder*1.25-.3*dustNoise(carPoint.xyz*.7));
         body=mix(body,vec3(.76,.81,.88),snowed);
@@ -214,6 +223,8 @@ export function carFleet(
         ? new T.MeshPhysicalMaterial({ clearcoat: 1 })
         : new T.MeshStandardMaterial(),
     );
+    // The body is an open shell, so its lit side has to cast the shadow.
+    material.shadowSide = T.DoubleSide;
     material.onBeforeCompile = (s) => dress(s, uniforms, true);
     material.customProgramCacheKey = () => "car" + near;
     const depth = new T.MeshDepthMaterial();
@@ -246,7 +257,8 @@ export function carFleet(
         s = -Math.sin(heading);
       const rise = (dx: number, dz: number) =>
         (ground(x + dx, z + dz) - ground(x - dx, z - dz)) / 2;
-      const seed = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+      const seed =
+        Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
       rows.set(
         [
           x,

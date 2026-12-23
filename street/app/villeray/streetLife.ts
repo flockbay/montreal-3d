@@ -38,7 +38,9 @@ export function streetLife(
           const u = (x - axis.x) * axis.z + (z - axis.y) * axis.w,
             v = (z - axis.y) * axis.z - (x - axis.x) * axis.w;
           return (
-            Math.abs(u) < span.x + 2.3 && v > 0 && v < Math.max(span.z, span.w) + 3
+            Math.abs(u) < span.x + 2.3 &&
+            v > 0 &&
+            v < Math.max(span.z, span.w) + 3
           );
         }),
     );
