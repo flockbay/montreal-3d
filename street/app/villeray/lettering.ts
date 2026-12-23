@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { Sign } from "./facades";
 
-const line = 56;
+const line = 30;
 const sheet = 1024;
 
 // Share out one sheet between the signs, row by row. Each takes the room its shape needs.
