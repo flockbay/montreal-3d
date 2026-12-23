@@ -354,7 +354,7 @@ export async function start(
     lens.look.sunWay.copy(light.direction);
     lens.look.air.set(sky === "summer" ? "#b4cde2" : "#cfd6da");
     lens.look.glow.set(sky === "summer" ? "#f1ecdf" : "#ffe9c8");
-    lens.look.exposure = 1.12;
+    lens.look.exposure = 1.42;
     center = [Infinity, Infinity];
     trees.setSeason(season);
     paths.snow.value = season === "winter" ? 1 : 0;
@@ -642,7 +642,7 @@ export async function start(
     if (light.follow(t.x, t.y, t.z, walking ? 20 : r))
       render.shadowMap.needsUpdate = true;
     camera.fov = walking ? (camera.aspect < 0.8 ? 94 : 71) : 48;
-    lens.look.haze(r * 0.9 + 80, r * 2 + 3200);
+    lens.look.haze(r + 150, r * 2.6 + 4200);
     lens.look.corners = T.MathUtils.clamp(r * 0.022, 1.1, 14);
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
     camera.far = Math.max(4000, r * 3 + 3000);
@@ -1134,6 +1134,7 @@ export async function start(
   cityAround(phone, paths.snow, signal)
     .then((city) => {
       world.add(city);
+      canvas.dataset.city = "";
       render.shadowMap.needsUpdate = true;
       refresh();
     })
