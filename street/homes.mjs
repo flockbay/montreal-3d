@@ -13,11 +13,14 @@ const folder = "public/district/";
 const most = 200;
 const packed = readFileSync(folder + "facades.bin");
 const stores = JSON.parse(gunzipSync(readFileSync(folder + "shops.bin")));
-const drawings = JSON.parse(gunzipSync(packed)).map((d) => withShops(d, stores));
+const portraits = JSON.parse(gunzipSync(readFileSync("shop-portraits.bin")));
+const drawings = JSON.parse(gunzipSync(packed)).map((d) => withShops(d, stores, portraits.drawn));
+// The same walls with plain shop fronts, which decide who lends to whom.
+const common = JSON.parse(gunzipSync(packed)).map((d) => withShops(d, stores));
 const { buildings } = JSON.parse(gunzipSync(readFileSync(folder + "district.bin")));
 
-const version = createHash("sha256").update(JSON.stringify(drawings)).digest("hex").slice(0, 10);
-const { outlines, squares } = divide(drawings, version);
+const version = createHash("sha256").update(JSON.stringify([drawings, portraits.plain])).digest("hex").slice(0, 10);
+const { outlines, squares } = divide(drawings, version, stores, portraits.plain);
 const write = (name, value) => {
   const bytes = gzipSync(JSON.stringify(value), { level: 9 });
   writeFileSync(folder + name + ".bin", bytes);
@@ -25,7 +28,7 @@ const write = (name, value) => {
 };
 
 const uses = new Map();
-for (const { sections } of typicals({ buildings }, bindDrawings(buildings, drawings)).values())
+for (const { sections } of typicals({ buildings }, bindDrawings(buildings, common)).values())
   for (const { model } of sections)
     if (model) uses.set(model.drawing.name, (uses.get(model.drawing.name) ?? 0) + 1);
 const lenders = new Set(
@@ -38,7 +41,7 @@ const sizes = Object.entries(squares).map(([key, rows]) =>
   write(`homes/${version}-${key}`, rows),
 );
 const patterns = Object.values(squares)
-  .flat()
+  .flatMap((s) => s.homes)
   .filter(([i]) => lenders.has(drawings[i].name));
 console.log(
   `${drawings.length} fronts: outline ${write("homes", outlines)} bytes,`,

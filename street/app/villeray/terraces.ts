@@ -1,6 +1,7 @@
 import { tone } from "./craft.ts";
 import { crate, dice, fruits, type Put } from "./shopRooms.ts";
 import type { ShopFront, Span } from "./shopFronts.ts";
+import type { Closer } from "./shopPortraits.ts";
 
 /** What a shop puts on the sidewalk, in the frame of its wall: `z` runs from the wall to the road. */
 export type Sidewalk = {
@@ -40,6 +41,7 @@ export function setOut(f: ShopFront, street: Sidewalk, put: Put): Board[] {
   const boards: Board[] = [];
   const { width, taken, winter } = street;
   const spans = freeSpans(f, 0.8);
+  if (f.closer) return standing(f, f.closer.outside, street, put);
   const eats = f.kind === "cafe" || f.kind === "restaurant" || f.kind === "bar" || f.kind === "bakery";
   const deep = 1.45;
   const clear = (a: number, b: number, z: number) => {
@@ -94,6 +96,43 @@ export function setOut(f: ShopFront, street: Sidewalk, put: Put): Board[] {
       for (const x of [-0.38, 0.38]) put("cylinder", u + x, 0, z, 0.05, 0.82, 0.05, "#6d7274");
       put("box", u, 0.8, z, 0.8, 0.05, 0.05, "#6d7274");
       if (!winter || random() < 0.3) put("bicycle", u + 0.1, 0, z - 0.13, 1, 1, 1, random.of(["#27507c", "#2c2c2e", "#a8382c", "#3d7a5c", "#c9c4b8"]), { yaw: 0.05 });
+    }
+  }
+  return boards;
+}
+
+/** Only what a photo shows before this shop, where there is room for it. */
+function standing(f: ShopFront, things: Closer["outside"], { width, winter }: Sidewalk, put: Put): Board[] {
+  const boards: Board[] = [];
+  const reach = width || 6;
+  let laid = false;
+  for (const [kind, l, r, color] of things) {
+    const w = Math.min(7, r - l),
+      mid = (l + r) / 2;
+    if (reach < 1.6 + passage && kind !== "bench" && kind !== "planter") continue;
+    if (kind === "tables" || kind === "parasol") {
+      if (!winter && !laid && w > 1.2) terrace(f, put, mid - w / 2, mid + w / 2, 1.45);
+      laid = true;
+    } else if (kind === "stall") {
+      if (!winter && w > 0.8) stalls(put, mid - w / 2, mid + w / 2, f.seed);
+    } else if (kind === "bench") {
+      put("box", mid, 0.42, 0.42, w, 0.05, 0.4, color);
+      put("box", mid, 0.66, 0.24, w, 0.26, 0.04, color);
+      for (const s of [-1, 1]) put("box", mid + s * (w / 2 - 0.12), 0, 0.42, 0.07, 0.42, 0.36, tone(color, 0.6));
+    } else if (kind === "planter") {
+      const n = Math.max(1, Math.round(w / 1.1));
+      for (let i = 0; i < n; i++) {
+        const u = l + ((i + 0.5) * (r - l)) / n;
+        put("box", u, 0, 0.38, Math.min(0.9, w / n - 0.05), 0.42, 0.38, color);
+        put(winter ? "shade" : "plant", u, 0.34, 0.38, 0.7, winter ? 0.6 : 0.75, 0.6, winter ? "#4a4436" : "#55803f", { yaw: u * 7 });
+      }
+    } else if (kind === "board") {
+      if (w < 1.6) boards.push({ u: mid, z: 0.95, yaw: 0.12 });
+    } else if (!winter && w > 1) {
+      // A deck, or the fence around a terrace.
+      if (kind === "platform") put("box", mid, 0, 0.85, w, 0.14, 1.6, color);
+      for (let u = mid - w / 2; u <= mid + w / 2 + 0.01; u += w / Math.max(1, Math.round(w / 1.2))) put("box", u, 0, 1.62, 0.07, 0.95, 0.07, color);
+      for (const v of [0.35, 0.62, 0.9]) put("box", mid, v, 1.62, w, 0.09, 0.03, color);
     }
   }
   return boards;

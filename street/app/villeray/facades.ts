@@ -102,7 +102,10 @@ export type Sign = [
   string,
   string,
   string?,
+  SignLook?,
 ];
+/** The letters of a photographed sign, its small print and the colour of its border. */
+export type SignLook = [font: string, small: string, edge: string];
 export type Drawings = Map<Face, Drawing>;
 
 export const driveSpecs = (d: Drawing) =>

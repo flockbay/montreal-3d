@@ -4,13 +4,16 @@ import { glassDepth, type ShopFront } from "./shopFronts.ts";
 import { nounOf, offers } from "./shopKinds.ts";
 import {
   chalkPrint, glassPrint, hoursPrint, neonPrint, numberPrint, posterPrint,
-  signPrint, stickersPrint, welcomePrint, type Print,
+  photographedPrint, signPrint, stickersPrint, welcomePrint, type Print,
 } from "./shopPrint.ts";
 import { dice } from "./shopRooms.ts";
 import type { Board } from "./terraces.ts";
 
 /** The colour of a sign that hangs out over the sidewalk. */
 export const blade = (f: ShopFront) => ["#24463e", "#843626", "#152f48", "#312e2c"][f.seed % 4];
+
+/** Metres that a hanging sign reaches out: a photo from across the street shows it edge on. */
+export const bladeWidth = (wide: number, high: number) => Math.min(1, Math.max(0.45, wide, high * 0.6));
 
 /**
  * All that is written on a shop. A real name stands alone with what is true of any open
@@ -24,15 +27,20 @@ export function prints(shop: { front: ShopFront; signs: Sign[]; frame: T.Matrix4
   const fine = Math.min(1, 15 / Math.max(4, away - 14));
   const hang = (u: number, v: number, z: number, turn = 0, lean = 0) =>
     new T.Matrix4().makeRotationY(turn).multiply(new T.Matrix4().makeRotationX(lean)).setPosition(u, v, z).premultiply(frame);
-  for (const [l, r, b, t, out, color, text, board] of shop.signs) {
+  for (const [l, r, b, t, out, color, text, board, look] of shop.signs) {
     const w = r - l, h = t - b;
     full.push([(l + r) / 2, (b + t) / 2, w, h]);
     list.push({
       w, h, at: hang((l + r) / 2, (b + t) / 2, out + 0.004),
       // Small letters need more pixels for each metre than large ones.
       sharp: Math.max(28, Math.min(420, 190 / Math.sqrt(h)) * fine),
-      draw: (ink, a, c) => signPrint(ink, a, c, text, color, board, f.kind, f.seed),
+      draw: (ink, a, c) => (look ? photographedPrint(ink, a, c, text, color, board, look) : signPrint(ink, a, c, text, color, board, f.kind, f.seed)),
     });
+  }
+  for (const { at: [l, r, b, t], board, ink: color, look, text } of f.closer?.blades ?? []) {
+    const w = bladeWidth(r - l, t - b), u = (l + r) / 2;
+    for (const s of [-1, 1])
+      list.push({ w: w - 0.03, h: t - b - 0.03, sharp: 240 * fine, at: hang(u + s * 0.047, (b + t) / 2, 0.22 + w / 2, (s * Math.PI) / 2), draw: (ink, a, c) => photographedPrint(ink, a, c, text, color, board, look) });
   }
   if (!close || !f.panes.length) return list;
   const random = dice(f.seed + 3);
@@ -47,7 +55,7 @@ export function prints(shop: { front: ShopFront; signs: Sign[]; frame: T.Matrix4
     full.push([u, v, w, h]);
     return true;
   };
-  if (wide && (!f.signed || random() < 0.5)) {
+  if (wide && !f.closer && (!f.signed || random() < 0.5)) {
     const w = Math.min(1.7, (wide[1] - wide[0]) * 0.82), h = Math.min(w * 0.5, (wide[3] - wide[2]) * 0.42);
     const u = (wide[0] + wide[1]) / 2, v = Math.min(wide[3] - h / 2 - 0.12, f.opening[2] + 1.72);
     if (stick(wide, u, v, w, h))
@@ -56,6 +64,7 @@ export function prints(shop: { front: ShopFront; signs: Sign[]; frame: T.Matrix4
   if (f.door) {
     const [l, r, b, t] = f.door;
     const mid = (l + r) / 2, w = Math.min(0.26, (r - l) * 0.36);
+    if (f.closer?.recesses.length) return list;
     if (f.known) list.push({ w, h: w * 0.5, sharp: 400 * fine, at: hang(mid, b + (t - b) * 0.68, back), draw: (ink, a, c) => welcomePrint(ink, a, c, f.seed) });
     else list.push({ w, h: w * 1.3, sharp: 460 * fine, at: hang(mid, b + (t - b) * 0.62, back), draw: (ink, a, c) => hoursPrint(ink, a, c, f.seed) });
     const [pu, pv] = f.plate ?? [mid, t - 0.13];
@@ -63,7 +72,7 @@ export function prints(shop: { front: ShopFront; signs: Sign[]; frame: T.Matrix4
     list.push({ w: 0.2, h: 0.1, sharp: 360 * fine, at: hang(l + 0.16, b + (t - b) * 0.42, back), draw: (ink, a, c) => stickersPrint(ink, a, c, f.seed) });
   }
   const busyKinds = ["grocery", "fabric", "electronics", "cleaner", "fruit", "hardware", "butcher"].includes(f.kind);
-  if (random() < (busyKinds || ["restaurant", "bar", "hair", "cafe"].includes(f.kind) ? 0.7 : 0.2)) {
+  if (!f.closer && random() < (busyKinds || ["restaurant", "bar", "hair", "cafe"].includes(f.kind) ? 0.35 : 0.1)) {
     const w = 0.5, h = 0.22;
     for (const pane of [...large].reverse()) {
       const v = Math.min(pane[3] - 0.22, f.opening[2] + 2.05);
@@ -101,7 +110,7 @@ export function prints(shop: { front: ShopFront; signs: Sign[]; frame: T.Matrix4
         at: new T.Matrix4().makeRotationX(-0.17).setPosition(0, 0.52, 0.167).premultiply(new T.Matrix4().makeRotationY(yaw + s * Math.PI)).premultiply(new T.Matrix4().makeTranslation(u, rise(u, z), z)).premultiply(frame),
         draw: (ink, a, c) => chalkPrint(ink, a, c, names, offered, f.seed),
       });
-  if (f.seed % 5 === 3 && f.signed) {
+  if (f.seed % 10 === 3 && f.signed && !f.closer) {
     const u = f.opening[f.seed % 2] + (f.seed % 2 ? -0.1 : 0.1), v = f.opening[3] + 0.42;
         for (const s of [-1, 1])
       list.push({ w: 0.74, h: 0.5, sharp: 260 * fine, at: hang(u + s * 0.041, v, 0.68, (s * Math.PI) / 2), draw: (ink, a, c) => signPrint(ink, a, c, names, "#fff8e6", blade(f), f.kind, f.seed + 4) });

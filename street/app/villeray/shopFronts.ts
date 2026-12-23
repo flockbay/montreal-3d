@@ -4,6 +4,7 @@ import type { Store } from "./shops";
 import { tone } from "./craft.ts";
 import { commonTrade, nounOf, tradeOf, type Kind } from "./shopKinds.ts";
 import { shopGlass } from "./surfaces.ts";
+import { portraitFront, replaced, withoutBoxes, type Closer, type Portrait } from "./shopPortraits.ts";
 
 type Box = Drawing["boxes"][number];
 export type Span = [left: number, right: number];
@@ -28,6 +29,8 @@ export type ShopFront = {
   signed: boolean;
   // Stretches of the wall where steps, rails or other doors leave no room.
   busy: Span[];
+  // Drawn from a photo of this very shop, with what shows close by. Nothing else is added to it.
+  closer?: Closer;
 };
 
 // The colours that stand for the inside of a shop and for its glass in a drawing.
@@ -125,7 +128,11 @@ const number = (address: string) => address.match(/^\d+(?![\d\u2013-])/)?.[0] ??
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
 /** Names the shops of a drawing, gives every board its words and sets the glass in one plane. */
-export function withShops(d: Drawing, stores: Store[]): Drawing {
+export function withShops(d: Drawing, stores: Store[], portraits: Record<string, Portrait> = {}): Drawing {
+  return photographed(named(d, stores), portraits);
+}
+
+function named(d: Drawing, stores: Store[]): Drawing {
   const starts = d.boxes.map((_, i) => i).filter((i) => isFront(d.boxes, i));
   if (!starts.length && !d.signs?.length) return d;
   const boxes = d.boxes.map((b) => [...b] as Box);
@@ -253,6 +260,65 @@ export function withShops(d: Drawing, stores: Store[]): Drawing {
   };
 }
 
+/** Puts what a photo shows of each shop in the place of the plain front that was measured for it. */
+function photographed(d: Drawing, portraits: Record<string, Portrait>): Drawing {
+  const found = (d.fronts ?? []).flatMap((f, i) => {
+    const portrait = portraits[d.name + "#" + i];
+    return portrait ? [{ i, f, portrait }] : [];
+  });
+  if (!found.length) return d;
+  const starts = d.boxes.map((_, i) => i).filter((i) => isFront(d.boxes, i));
+  const gone = new Set<number>();
+  const added: Box[] = [],
+    letters: Sign[] = [];
+  const fronts = [...d.fronts!];
+  let signs = d.signs ?? [];
+  for (const { i, f, portrait } of found) {
+    const whole = portrait.bays.length > 0;
+    const old = replaced({ ...d, signs }, f.opening, portrait);
+    for (const k of old.gone) gone.add(k);
+    signs = old.signs;
+    const { to, board } = group(d.boxes, starts[i]);
+    if (whole) for (let k = starts[i]; k < to; k++) gone.add(k);
+    if (board !== undefined && portrait.signs?.length) gone.add(board).add(board + 1);
+    const [l, r, b, t] = f.opening;
+    const name = portrait.name ?? f.name;
+    const words = [name, ...(portrait.signs ?? []).flatMap((s) => [s.text, s.small ?? ""])].join(" ");
+    const made = portraitFront(
+      old.covered ? { ...portrait, awning: undefined } : portrait,
+      { left: l, foot: 0, width: r - l, face: 0.005, back: -0.1, most: Math.min(d.height, t + 2.6), wall: { color: d.brick, surface: Math.min(11, d.surface ?? 0) } },
+      { kind: tradeOf(words) ?? "neutral", name: wording(name), known: true, civic: f.civic, seed: f.seed },
+    );
+    // A drawn opening can start above the sidewalk, on a wall that already has its base.
+    const low = whole ? made.boxes.flatMap((box) => raised(box, b)) : made.boxes.filter((box) => box[2] > 0);
+    added.push(...low);
+    letters.push(...made.signs);
+    fronts[i] = {
+      ...f, kind: made.front.kind, name: made.front.name, known: true, closer: made.front.closer,
+      signed: made.front.signed || f.signed,
+      ...(whole ? { panes: made.front.panes, door: made.front.door, frame: made.front.frame, opening: [l, r, Math.min(b, made.front.opening[2]), t] as Rect } : {}),
+      ...(f.plate ? { plate: f.plate } : {}),
+    };
+    if (!whole) fronts[i].closer = { ...made.front.closer!, recesses: [], covers: [] };
+  }
+  const kept = withoutBoxes(d, gone);
+  const boxes = [...kept.boxes, ...added];
+  raiseSigns(letters.filter((s) => s[4] > 0), boxes);
+  return { ...kept, boxes, signs: [...signs, ...letters], fronts };
+}
+
+// The part of a box above a height.
+function raised(box: Box, least: number): Box[] {
+  const [l, r, b, t] = rect(box);
+  if (t <= least + 0.01) return [];
+  if (b >= least) return [box];
+  const low = [...box] as Box;
+  low[0] = (l + r) / 2;
+  low[1] = (least + t) / 2;
+  low[4] = t - least;
+  return [low];
+}
+
 /** The shop fronts of a drawing on another wall: the same glass, never the same shop. */
 export function lentFronts(d: Drawing, address: string, wide: number, tall: number, mirror: boolean): Pick<Drawing, "fronts" | "signs"> {
   if (!d.fronts?.length) return {};
@@ -303,7 +369,7 @@ function raiseSigns(signs: Sign[], boxes: Box[]) {
     if (own && face(own) < front) own[2] += front + 0.012 - face(own);
     const board = own ?? behind.sort((p, q) => face(q) - face(p))[0];
     sign[4] = round(Math.max(sign[4], front + (own ? 0.022 : 0.01)));
-    if (board && face(board) > 0.01) sign[7] ??= board[6];
+    if (board && face(board) > 0.01 && !sign[8]) sign[7] ??= board[6];
   }
 }
 
@@ -314,7 +380,18 @@ const boards = [
 const paints = ["#233e37", "#55433c", "#282928", "#c9beab", "#433534", "#263744"];
 
 /** The front of a surveyed shop that no photo shows: `w` metres wide, `h` high. */
-export function plainFront(name: string, w: number, h: number, address = "") {
+export function plainFront(name: string, w: number, h: number, address = "", portrait?: Portrait, most = h) {
+  if (portrait?.bays.length) {
+    const words = [name, ...(portrait.signs ?? []).flatMap((s) => [s.text, s.small ?? ""])].join(" ");
+    return {
+      ...portraitFront(
+        portrait,
+        { left: -w / 2, foot: 0, width: w, face: 0.05, back: -0.2, most },
+        { kind: tradeOf(words) ?? "neutral", name: wording(name), known: true, civic: number(address), seed: seedOf(name) },
+      ),
+      awning: undefined,
+    };
+  }
   const seed = seedOf(name);
   const kind = tradeOf(name) ?? "neutral";
   const boxes: Box[] = [],
@@ -359,7 +436,7 @@ export function plainFront(name: string, w: number, h: number, address = "") {
     panes.push(light);
     glass(light);
   }
-  const transom = head > 2.5 ? head - 0.5 : head;
+  const transom = head > 2.5 && seed % 7 < 4 ? head - 0.5 : head;
   for (const [x0, x1] of [[l, a], [a + wide, r]]) {
     if (x1 - x0 < 0.3) {
       if (x1 - x0 > 0.01) put(x0, x1, 0, head, -0.02, 0.09, paint);
@@ -370,10 +447,13 @@ export function plainFront(name: string, w: number, h: number, address = "") {
     // A panelled base under the glass.
     if (seed % 4 !== 1 && x1 - x0 > 0.7)
       put(x0 + 0.12, x1 - 0.12, 0.1, sill - 0.08, 0.063, 0.01, tone(paint, 1.18));
-    const n = Math.max(1, Math.round((x1 - x0) / (1.5 + (seed % 5) * 0.2))),
-      step = (x1 - x0) / n;
+    const n = Math.max(1, Math.round((x1 - x0) / (1.5 + (seed % 5) * 0.35)));
+    // Equal panes, or one wide pane beside narrow ones.
+    const wider = n > 1 && seed % 11 < 5 ? 1.7 : 1,
+      step = (x1 - x0) / (n - 1 + wider);
+    const edges = Array.from({ length: n + 1 }, (_, i) => x0 + step * (i ? i - 1 + wider : 0));
     for (let i = 0; i < n; i++) {
-      const p: Rect = [x0 + i * step + 0.03, x0 + (i + 1) * step - 0.03, sill + 0.05, transom];
+      const p: Rect = [edges[i] + 0.03, edges[i + 1] - 0.03, sill + 0.05, transom];
       panes.push(p);
       glass(p);
       if (transom < head) {
@@ -381,17 +461,22 @@ export function plainFront(name: string, w: number, h: number, address = "") {
         panes.push(light);
         glass(light);
       }
-      put(x0 + i * step - 0.03, x0 + i * step + 0.03, sill, head, -0.02, 0.09, sash);
+      put(edges[i] - 0.03, edges[i] + 0.03, sill, head, -0.02, 0.09, sash);
     }
     if (transom < head) put(x0, x1, transom, transom + 0.05, -0.02, 0.08, sash);
   }
   put(L, R, head, h - tall, 0, 0.13, sash);
-  // The board, its moulding and the cornice over it.
-  put(L, R, h - tall, h - 0.05, 0.07, 0.2, board);
-  put(L - 0.02, R + 0.02, h - tall - 0.03, h - tall + 0.02, 0.09, 0.26, tone(board, 0.75));
-  put(L - 0.04, R + 0.04, h - 0.06, h + 0.02, 0.11, 0.32, tone(board, 0.82));
-  const room = Math.min(w - 0.3, tall * 8.5);
-  signs.push([-room / 2, room / 2, h - tall + 0.06, h - 0.1, 0.18, inkOn(board, seed), wording(name), board]);
+  // The board, its moulding and the cornice over it. Some boards fill the band over the glass,
+  // some hang on it, and some names stand on the band itself.
+  const hung = seed % 13 > 7 && w > 3.4,
+    lettered = seed % 13 < 3;
+  const room = Math.min(w - 0.3, tall * (hung ? 5 : 8.5));
+  const band = hung || lettered ? paint : board;
+  put(L, R, h - tall, h - 0.05, 0.07, 0.2, band);
+  if (hung) put(-room / 2 - 0.08, room / 2 + 0.08, h - tall + 0.03, h - 0.08, 0.175, 0.04, board);
+  put(L - 0.02, R + 0.02, h - tall - 0.03, h - tall + 0.02, 0.09, 0.26, tone(band, 0.75));
+  put(L - 0.04, R + 0.04, h - 0.06, h + 0.02, 0.11, 0.32, tone(band, 0.82));
+  signs.push([-room / 2, room / 2, h - tall + 0.06, h - 0.1, hung ? 0.2 : 0.18, inkOn(hung ? board : band, seed), wording(name), hung ? board : band]);
   const front: ShopFront = {
     kind, name: wording(name), civic: number(address), known: true, seed,
     opening: [l, r, 0, head], panes, door, frame: sash, signed: true, busy: [],
