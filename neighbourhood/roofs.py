@@ -23,7 +23,7 @@ from neighbourhood.district import E, N, ROOT, WORK
 from neighbourhood.elevation import layer as records
 from neighbourhood.roof_levels import cuts, partition
 
-PHOTO = ROOT / "runs/lidar/district.tif"
+PHOTO = ROOT / "runs/roofs/aerial.tif"
 PUBLIC = ROOT / "street/public/district"
 OUT = PUBLIC / "roofs.bin"
 PIXEL = 0.2
@@ -58,16 +58,16 @@ def encoded(light):
     return "#%02x%02x%02x" % tuple(np.rint(c * 255).astype(int))
 
 
-# What asphalt and a new white membrane reflect, and how the photograph shows them.
-ASPHALT, WHITE = np.array([0.075, 0.075, 0.078]), np.array([0.62, 0.62, 0.60])
-SEEN_ASPHALT, SEEN_WHITE = (77, 85, 89), (232, 238, 238)
+# What the air adds to every pixel of the photograph. Its brightest greys are neutral.
+HAZE = np.array([0.003, 0.021, 0.022])
 
 
 def albedo(rgb):
-    """The share of light a surface reflects, from its colour in the sunlit photograph."""
-    low, high = linear(SEEN_ASPHALT), linear(SEEN_WHITE)
-    power = np.log(WHITE / ASPHALT) / np.log(high / low)
-    return ASPHALT * (np.maximum(linear(rgb), 1e-4) / low) ** power
+    """The share of light a surface reflects: asphalt about 0.06 and a new white membrane 0.8."""
+    clean = np.maximum(linear(rgb) - HAZE, 0.001)
+    grey = clean @ GREY
+    # The colour of small roofs is uncertain, so it is kept a little short of what was read.
+    return 0.98 * (grey + 0.85 * (clean - grey)) ** 1.05
 
 
 def clip(shape, x0, z0, size):
@@ -138,12 +138,41 @@ def colour(pixels):
 
 def material(rgb, pitched):
     light = albedo(rgb)
-    r, g, b = light
+    r, g, _ = light
     if pitched:
         return "shingle"
     if g > 1.25 * r and light.mean() < 0.4:
         return "metal"
     return "membrane" if light.mean() > 0.3 else "gravel"
+
+
+def patches(rgb, inside, tone, corner, area):
+    """Large stains, repairs and lower roofs whose colour differs from the rest, with their outlines."""
+    least = 6 if area < 320 else 25
+    soft = cv.medianBlur(rgb.astype(np.uint8), 5)
+    soft = cv.blur(soft, (5, 5)).astype("f")
+    grey, level = soft @ GREY, float(tone @ GREY)
+    usable = inside & (grey > 66) & ~leafy(soft)
+    gap = 26 if level < 170 else 32
+    found = []
+    for hit in [usable & (grey > level + gap), usable & (grey < level - gap)]:
+        m = cv.morphologyEx(hit.astype(np.uint8), cv.MORPH_OPEN, np.ones((5, 5), np.uint8))
+        m = cv.morphologyEx(m, cv.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+        rings, _ = cv.findContours(m, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE)
+        for ring in rings:
+            size = cv.contourArea(ring) * PIXEL**2
+            if size < least or size > 0.8 * area:
+                continue
+            ring = cv.approxPolyDP(ring, 2.2, True)
+            if len(ring) < 3:
+                continue
+            own = np.zeros(m.shape, np.uint8)
+            cv.fillPoly(own, [ring], 1)
+            shape = sh.Polygon((ring[:, 0] + 0.5) * PIXEL + corner)
+            if shape.is_valid:
+                found.append((np.median(rgb[(own > 0) & hit], axis=0), shape))
+    found.sort(key=lambda f: -f[1].area)
+    return found[:12]
 
 
 def objects(rgb, inside, base, small):
@@ -203,16 +232,41 @@ def objects(rgb, inside, base, small):
     return found
 
 
-def kind(o, base):
-    """What an object most likely is, from its size and brightness."""
+def kind(o, base, area):
+    """What an object most likely is, from its size and brightness. None for a passing shape."""
     long, short = max(o["p"], o["q"]), min(o["p"], o["q"])
-    if long < 0.95:
-        return "vent"
-    if long < 1.7:
-        return "hood" if o["bright"] > 0.45 else "skylight" if short > 0.9 and base > 150 else "vent"
-    if long < 3.2:
-        return "hatch" if o["bright"] < 0.3 else "skylight" if o["bright"] > 0.75 else "unit"
-    return "unit"
+    if o["bright"] > 0.25:
+        if o["size"] <= 0.5:
+            return "vent"
+        if o["size"] <= 1.35:
+            return "hood"
+        if area > 320:
+            return "unit" if short > 1.2 else "skylight"
+        return "skylight" if short > 0.7 and long < 3.4 else None
+    if long < 1.3 or short < 0.65:
+        return "vent" if long < 2 else None
+    if long < 2.6:
+        # A flat lid throws hardly any shadow, a machine throws a long one.
+        return "hatch" if base < 150 else "skylight"
+    return "unit" if area > 320 and short > 1.2 else None
+
+
+def coping(part, corner, shown):
+    """The colour of the metal on top of the walls, just inside the outline of the roof."""
+    ring = shown.buffer(-0.12)
+    if ring.geom_type != "Polygon" or ring.is_empty:
+        return None
+    line = ring.exterior
+    points = sh.get_coordinates(line.interpolate(np.arange(0, line.length, 0.4)))
+    p = ((points - corner) / PIXEL - 0.5).astype("f")
+    rgb = cv.remap(part, p[:, 0], p[:, 1], cv.INTER_LINEAR).reshape(-1, 3)
+    grey = rgb @ GREY
+    rgb = rgb[~leafy(rgb) & (grey > 60)]
+    if len(rgb) < 20:
+        return None
+    # The bright side of the median, since the wall below is in the shade.
+    order = np.argsort(rgb @ GREY)
+    return np.median(rgb[order[len(order) // 2 :]], axis=0)
 
 
 def rooms(footprint, height, surface, geo):
@@ -293,6 +347,7 @@ def build(photo, out):
             usual = np.array([0.085, -0.07]) * min(b["h"], 20)
             move, _ = lean(cv.GaussianBlur(part @ GREY, (0, 0), 1), lines, *corner, usual)
             leans.append([*g.centroid.coords[0], b["h"], *move])
+            metal = coping(part, corner, translate(g, *move))
         for p in parts:
             unit = {"r": np.rint((sh.get_coordinates(p.exterior)[:-1] - b["center"]) * 20).astype(int).ravel().tolist()}
             tone, share, things = None, 0, []
@@ -304,19 +359,32 @@ def build(photo, out):
                 level = float(tone @ GREY)
                 unit["c"] = encoded(albedo(tone))
                 unit["m"] = MATERIALS.index(material(tone, bool(b.get("pitch"))))
+                if share > 0.3 and not b.get("pitch") and p.area > 45:
+                    unit["p"] = [
+                        [encoded(albedo(c)), *np.rint((sh.get_coordinates(q.exterior)[:-1] - move - b["center"]) * 20).astype(int).ravel().tolist()]
+                        for c, q in patches(part, clip(shown.buffer(-0.6), *corner, part.shape[:2]), tone, corner, p.area)
+                    ]
+                    tally["patch"] += len(unit["p"])
+                    if not unit["p"]:
+                        del unit["p"]
                 if share > 0.55 and not b.get("pitch") and p.area > 45:
                     raw = objects(part, clip(shown.buffer(-0.75), *corner, part.shape[:2]), level, p.area < 700)
                     if raw is not None:
                         unit["seen"] = 1
                         for o in raw:
+                            name = kind(o, level, p.area)
+                            if name is None:
+                                continue
                             at = corner + (o["at"] + 0.5) * PIXEL - move - b["center"]
-                            things.append([KINDS.index(kind(o, level)), *np.rint(at * 20).astype(int).tolist(), round(o["p"] * 10), round(o["q"] * 10)])
-                            tally[KINDS[things[-1][0]]] += 1
+                            things.append([KINDS.index(name), *np.rint(at * 20).astype(int).tolist(), round(o["p"] * 10), round(o["q"] * 10)])
+                            tally[name] += 1
             tally["read" if tone is not None else "unread"] += 1
             if things:
                 unit["o"] = things
             units.append(unit)
         entry = {"a": round(turn, 3), "u": units}
+        if seen and metal is not None:
+            entry["k"] = encoded(albedo(metal))
         if g.area > 350 and not b.get("pitch"):
             large = rooms(g, b["h"], surface, geo)
             if large:

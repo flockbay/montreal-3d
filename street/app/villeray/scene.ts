@@ -55,7 +55,8 @@ import {
 } from "./facades";
 import { complete, surroundings, type Details, type Outlines } from "./homes";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
-import { terrain, buildings, details, frontsUpTo } from "./model";
+import { buildings, frontsUpTo } from "./blocks";
+import { terrain, details, observedFronts } from "./model";
 import { gardens, raise } from "./gardens";
 import { wallSurfaces } from "./surfaces";
 import { borrowed, typicals, type Typicals } from "./typical";
@@ -228,7 +229,14 @@ export async function start(
       paths.snow,
       guests,
       facing?.userData.tiles,
-    );
+      phone,
+      () => {
+        render.shadowMap.needsUpdate = true;
+        refresh();
+      },
+      signal,
+    ),
+    observed = observedFronts(data, elevations);
   const step = (x: number, z: number) =>
     pavementHeight(data.heights, x, z) + sidewalkRise;
   // Fine ironwork is thinner than a phone's pixel well before a desktop's.
@@ -275,10 +283,7 @@ export async function start(
   );
   architecture.grow(trees.shrub.shape, trees.shrub.leaves);
   function showMunicipal(on: boolean) {
-    municipalOn = on;
-    for (const m of blocks.children)
-      if (m.userData.municipal !== undefined)
-        m.visible = m.userData.municipal === on;
+    municipalOn = observed.visible = on;
   }
   showMunicipal(municipalOn);
   world.add(paths.sidewalk, paths.courts);
@@ -286,6 +291,7 @@ export async function start(
     surface.group,
     blocks,
     blocks.outfit,
+    observed,
     architecture,
     light.group,
   );
@@ -307,6 +313,7 @@ export async function start(
     data.heights,
     paths.snow,
     architecture.cuts,
+    paths.scans,
     phone,
     (shadows) => {
       if (shadows) render.shadowMap.needsUpdate = true;
@@ -619,8 +626,8 @@ export async function start(
       render.shadowMap.needsUpdate = true;
     }
     architecture.visible = municipalOn && r < frontsUpTo;
-    for (const m of blocks.children)
-      if (m.userData.far) m.visible = municipalOn && r >= frontsUpTo;
+    blocks.show(municipalOn, r >= frontsUpTo);
+    blocks.approach(t.x, t.z, r);
     if (blocks.outfit.focus(t.x, t.z, walking ? 60 : r, r < 165 ? near : 0))
       render.shadowMap.needsUpdate = true;
     park?.setRange(r);
@@ -649,7 +656,7 @@ export async function start(
     camera.updateProjectionMatrix();
     if (trees.visible) trees.look(camera);
     if (dirty) {
-      life.follow(camera);
+      life.follow(camera, t.x, t.z, r);
       lens.reset();
       if (lit) water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
@@ -1192,8 +1199,7 @@ export async function start(
       refresh();
     },
     toggleMarkings: (on: boolean) => {
-      paths.markings = on;
-      if (close) paths.update(...center);
+      life.setPaint(on);
       refresh();
     },
     nearest: () => {

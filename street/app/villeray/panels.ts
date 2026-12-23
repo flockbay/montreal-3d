@@ -1,17 +1,37 @@
 import * as T from "three";
 import { coverage } from "./roofSurface.ts";
-import { metres, surfaces } from "./surfaces.ts";
+import { evenLight, joints, metres, surfaces } from "./surfaces.ts";
 import type { Point } from "./geo";
+import { bounds, Column } from "./roofs.ts";
 
 // How each opening is divided. The shader draws them in this order.
 export const openings = [
-  "sash", "slider", "fixed", "pair", "door", "patio", "garage", "steel", "grid", "shop", "louvre",
+  "sash",
+  "slider",
+  "fixed",
+  "pair",
+  "door",
+  "patio",
+  "garage",
+  "steel",
+  "grid",
+  "shop",
+  "louvre",
   // A strip of another material across the wall: a base, a floor line, a coping.
   "band",
 ] as const;
 export type Opening = (typeof openings)[number];
 const frames = [
-  "#d6d5cf", "#cfc7b6", "#5a4a40", "#33312f", "#8b8f90", "#7c5742", "#6f7f79", "#5b2a25", "#2f4a45", "#a7a294",
+  "#d6d5cf",
+  "#cfc7b6",
+  "#5a4a40",
+  "#33312f",
+  "#8b8f90",
+  "#7c5742",
+  "#6f7f79",
+  "#5b2a25",
+  "#2f4a45",
+  "#a7a294",
 ];
 /** The frame colour closest to the given one. */
 export function frameOf(color: string) {
@@ -20,7 +40,11 @@ export function frameOf(color: string) {
     least = Infinity;
   frames.forEach((f, i) => {
     const d = new T.Color(f);
-    const away = Math.hypot(Math.sqrt(c.r) - Math.sqrt(d.r), Math.sqrt(c.g) - Math.sqrt(d.g), Math.sqrt(c.b) - Math.sqrt(d.b));
+    const away = Math.hypot(
+      Math.sqrt(c.r) - Math.sqrt(d.r),
+      Math.sqrt(c.g) - Math.sqrt(d.g),
+      Math.sqrt(c.b) - Math.sqrt(d.b),
+    );
     if (away < least) [least, best] = [away, i];
   });
   return best;
@@ -30,14 +54,84 @@ export const surfaceOf = (name: string) => surfaces.indexOf(name);
 // Metres of wall drawn with an opening: room for its lintel and sill.
 const margin = [0.13, 0.17, 0.13, 0.26];
 
+const channel = (c: number) =>
+  Math.round(Math.sqrt(T.MathUtils.clamp(c, 0, 1)) * 255);
+
+/** Plain stretches of wall, each with its colour and the tile that covers it. */
+export class Walls {
+  positions = new Column(Float32Array);
+  normals = new Column(Int8Array);
+  tones = new Column(Uint8Array);
+  owners: number[] = [];
+  count = 0;
+  add(
+    a: Point,
+    d: Point,
+    foot: number,
+    y1: number,
+    y2: number,
+    out: Point,
+    color: T.Color,
+    surface: number,
+    owner: number,
+  ) {
+    const r = channel(color.r),
+      g = channel(color.g),
+      b = channel(color.b);
+    const x = Math.round(out[0] * 127),
+      z = Math.round(out[1] * 127);
+    const corners: [number, number, number][] = [
+      [a[0], foot, a[1]],
+      [d[0], foot, d[1]],
+      [d[0], y2, d[1]],
+      [a[0], y1, a[1]],
+    ];
+    if ((d[1] - a[1]) * out[0] - (d[0] - a[0]) * out[1] > 0) corners.reverse();
+    for (const p of corners) {
+      this.positions.add(p[0], p[1], p[2]);
+      this.normals.add(x, 0, z, 0);
+      this.tones.add(r, g, b, surface);
+    }
+    this.owners.push(owner, owner);
+    this.count++;
+  }
+  mesh(material: T.Material) {
+    const g = new T.BufferGeometry();
+    const positions = this.positions.whole();
+    g.setAttribute("position", new T.BufferAttribute(positions, 3));
+    g.setAttribute(
+      "normal",
+      new T.BufferAttribute(this.normals.whole(), 4, true),
+    );
+    g.setAttribute("tone", new T.BufferAttribute(this.tones.whole(), 4, true));
+    g.setIndex(quads(this.count));
+    g.boundingSphere = bounds(positions);
+    const mesh = new T.Mesh(g, material);
+    mesh.userData.owners = this.owners;
+    return mesh;
+  }
+}
+function quads(count: number) {
+  const index = new Uint32Array(count * 6);
+  for (let i = 0, k = 0, v = 0; i < count; i++, v += 4) {
+    index[k++] = v;
+    index[k++] = v + 1;
+    index[k++] = v + 2;
+    index[k++] = v;
+    index[k++] = v + 2;
+    index[k++] = v + 3;
+  }
+  return new T.BufferAttribute(index, 1);
+}
+
 /** Openings on walls: one rectangle each, with the wall around it. */
 export class Panels {
-  positions: number[] = [];
-  normals: number[] = [];
-  tones: number[] = [];
-  places: number[] = [];
-  sizes: number[] = [];
-  looks: number[] = [];
+  positions = new Column(Float32Array);
+  normals = new Column(Int8Array);
+  tones = new Column(Uint8Array);
+  places = new Column(Int16Array);
+  sizes = new Column(Int16Array);
+  looks = new Column(Uint8Array);
   owners: number[] = [];
   count = 0;
   /**
@@ -51,43 +145,78 @@ export class Panels {
     h: number,
     kind: Opening,
     wall: T.Color,
-    { surface = 1, frame = 0, style = 0, behind = 0, owner = 0, lift = 0.02 } = {},
+    {
+      surface = 1,
+      frame = 0,
+      style = 0,
+      behind = 0,
+      owner = 0,
+      lift = 0.02,
+    } = {},
   ) {
     const band = kind === "band";
     const [l, b, r, t] = band ? [0, 0, 0, 0] : margin;
     const across: Point = [out[1], -out[0]];
     const [x, y, z] = foot;
+    const [red, green, blue] = [
+      channel(wall.r),
+      channel(wall.g),
+      channel(wall.b),
+    ];
     for (const [u, v] of [
-      [-w / 2 - l, -b], [w / 2 + r, -b], [w / 2 + r, h + t], [-w / 2 - l, h + t],
+      [-w / 2 - l, -b],
+      [w / 2 + r, -b],
+      [w / 2 + r, h + t],
+      [-w / 2 - l, h + t],
     ]) {
-      this.positions.push(x + across[0] * u + out[0] * lift, y + v, z + across[1] * u + out[1] * lift);
-      this.normals.push(Math.round(out[0] * 127), 0, Math.round(out[1] * 127), 0);
-      this.tones.push(...[wall.r, wall.g, wall.b].map((c) => Math.round(Math.sqrt(T.MathUtils.clamp(c, 0, 1)) * 255)), 255);
-      this.places.push(Math.round((u + w / 2) * 100), Math.round(v * 100));
-      this.sizes.push(Math.round(w * 100), Math.round(h * 100));
-      this.looks.push(openings.indexOf(kind), surface, frame, style * 8 + behind);
+      this.positions.add(
+        x + across[0] * u + out[0] * lift,
+        y + v,
+        z + across[1] * u + out[1] * lift,
+      );
+      this.normals.add(
+        Math.round(out[0] * 127),
+        0,
+        Math.round(out[1] * 127),
+        0,
+      );
+      this.tones.add(red, green, blue, 255);
+      this.places.add(Math.round((u + w / 2) * 100), Math.round(v * 100));
+      this.sizes.add(Math.round(w * 100), Math.round(h * 100));
+      this.looks.add(
+        openings.indexOf(kind),
+        surface,
+        frame,
+        style * 8 + behind,
+      );
     }
     this.owners.push(owner, owner);
     this.count++;
   }
   mesh(material: T.Material) {
     const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(this.positions, 3));
-    g.setAttribute("normal", new T.Int8BufferAttribute(this.normals, 4, true));
-    g.setAttribute("tone", new T.Uint8BufferAttribute(this.tones, 4, true));
-    g.setAttribute("place", new T.Int16BufferAttribute(this.places, 2));
-    g.setAttribute("size", new T.Int16BufferAttribute(this.sizes, 2));
-    g.setAttribute("look", new T.Uint8BufferAttribute(this.looks, 4));
-    g.setIndex(Array.from({ length: this.count }, (_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)).flat());
+    const positions = this.positions.whole();
+    g.setAttribute("position", new T.BufferAttribute(positions, 3));
+    g.setAttribute(
+      "normal",
+      new T.BufferAttribute(this.normals.whole(), 4, true),
+    );
+    g.setAttribute("tone", new T.BufferAttribute(this.tones.whole(), 4, true));
+    g.setAttribute("place", new T.BufferAttribute(this.places.whole(), 2));
+    g.setAttribute("size", new T.BufferAttribute(this.sizes.whole(), 2));
+    g.setAttribute("look", new T.BufferAttribute(this.looks.whole(), 4));
+    g.setIndex(quads(this.count));
+    g.boundingSphere = bounds(positions);
     const mesh = new T.Mesh(g, material);
     mesh.userData.owners = this.owners;
-    mesh.userData.flat = true;
     return mesh;
   }
 }
 
 // The colour of a wall of the given material at a place in the world.
-const wallwork = `
+const wallwork =
+  joints +
+  `
 uniform mediump sampler2DArray tiles;
 uniform sampler2D noise;
 varying vec3 wallPlace;
@@ -96,8 +225,7 @@ vec3 wallColor(vec3 tint, float tile, vec3 place, vec2 facing) {
   vec2 spot=vec2(dot(place.xz,vec2(-facing.y,facing.x)),-place.y);
   vec3 texel=texture(tiles,vec3(spot/${metres},tile)).rgb;
   vec3 c=2.*tint*texel;
-  // The joints between bricks are grey and take some of the colour away.
-  if (tile<3.5) c=mix(c,dot(c,vec3(.2126,.7152,.0722))*vec3(1.05,1.,.92),.3);
+  if (tile<3.5) c=withJoints(c);
   // Years of rain leave broad stains, and streaks below every edge.
   vec4 wide=texture2D(noise,spot/23.+facing*.37), streak=texture2D(noise,vec2(spot.x/6.1,spot.y/71.)+.23);
   vec4 patch_=texture2D(noise,spot/5.3+.61);
@@ -108,31 +236,46 @@ const place = `#include <uv_vertex>
 wallPlace=position;
 wallFacing=normal;`;
 
-/** Plain walls. The first texture coordinate of each corner names its material. */
-export function plainWalls(tiles: T.DataArrayTexture | undefined, noise: T.Texture) {
-  const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+/** Plain walls. The fourth number of their colour names the tile that covers them. */
+export function plainWalls(
+  tiles: T.DataArrayTexture | undefined,
+  noise: T.Texture,
+) {
+  const material = new T.MeshLambertMaterial({ side: T.DoubleSide });
   if (!tiles) return material;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.tiles = { value: tiles };
     shader.uniforms.noise = { value: noise };
     shader.vertexShader =
-      "varying vec3 wallPlace;\nvarying vec3 wallFacing;\nflat varying float tile;\n" +
-      shader.vertexShader.replace("#include <uv_vertex>", place + "\ntile=uv.x;");
-    shader.vertexShader = shader.vertexShader.replace("tile=uv.x;", "tile=wallTile;").replace("void main() {", "attribute float wallTile;\nvoid main() {");
-    shader.fragmentShader =
-      "precision mediump sampler2DArray;\nflat varying float tile;\n" +
-      wallwork +
-      shader.fragmentShader.replace(
-        "#include <color_fragment>",
-        "diffuseColor.rgb=wallColor(vColor.rgb,tile,wallPlace,normalize(wallFacing.xz+vec2(1e-5)));",
+      "attribute vec4 tone;\nvarying vec3 wallPlace;\nvarying vec3 wallFacing;\nflat varying float tile;\nflat varying vec3 tint;\n" +
+      shader.vertexShader.replace(
+        "#include <uv_vertex>",
+        place + "\ntile=floor(tone.a*255.+.5);tint=tone.rgb*tone.rgb;",
       );
+    shader.fragmentShader =
+      "precision mediump sampler2DArray;\nflat varying float tile;\nflat varying vec3 tint;\n" +
+      wallwork +
+      shader.fragmentShader
+        .replace("#include <aomap_fragment>", evenLight)
+        .replace(
+          "#include <color_fragment>",
+          "diffuseColor.rgb=wallColor(tint,tile,wallPlace,normalize(wallFacing.xz+vec2(1e-5)));",
+        );
   };
   return material;
 }
 
 /** Windows and doors set into the wall, drawn from their size alone. */
-export function openingMaterial(tiles: T.DataArrayTexture | undefined, noise: T.Texture, snow: { value: number }) {
-  const material = new T.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 });
+export function openingMaterial(
+  tiles: T.DataArrayTexture | undefined,
+  noise: T.Texture,
+  snow: { value: number },
+) {
+  const material = new T.MeshLambertMaterial({
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -6,
+  });
   if (!tiles) return material;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.tiles = { value: tiles };
@@ -143,7 +286,8 @@ export function openingMaterial(tiles: T.DataArrayTexture | undefined, noise: T.
       "attribute vec4 tone;\nattribute vec2 place;\nattribute vec2 size;\nattribute vec4 look;\nvarying vec3 wallPlace;\nvarying vec3 wallFacing;\nvarying vec2 at;\nflat varying vec2 extent;\nflat varying vec4 kinds;\nflat varying vec3 tint;\n" +
       shader.vertexShader.replace(
         "#include <uv_vertex>",
-        place + "\nat=place*.01;extent=size*.01;kinds=look;tint=tone.rgb*tone.rgb;",
+        place +
+          "\nat=place*.01;extent=size*.01;kinds=look;tint=tone.rgb*tone.rgb;",
       );
     shader.fragmentShader =
       `precision mediump sampler2DArray;
@@ -175,6 +319,7 @@ export function openingMaterial(tiles: T.DataArrayTexture | undefined, noise: T.
       }
       ` +
       shader.fragmentShader
+        .replace("#include <aomap_fragment>", evenLight)
         .replace(
           "#include <color_fragment>",
           `

@@ -4,6 +4,36 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="lived-in"></a>
+## 2026-12-23 | What separates the model from a photograph of Villeray?
+
+**Question.** Fronts held up at street level, yet the whole looked like a model. Which parts gave it away, and can open data fix each one without drawing it by hand?
+
+**Diagnosis.** Compared with aerial and street photos, the worst were flat light, blank roofs, side walls with repeated windows, lime umbrella trees, a turquoise pond, empty streets and a map that ended like cut paper.
+
+**Light.** The sky is a photographed HDR panorama that also lights the scene (`neighbourhood/skies.py`, `light.ts`). Shadows cover every distance in two maps. Each frame is developed like a photograph, with darkened corners and haze, and a still view is averaged over up to 28 frames (`film.ts`).
+
+**Brick.** The correction of [22 December](#shown-colours) never touched the colour of a wall: the shader greyed the texture before the wall's own colour multiplied it. Red fronts showed a saturation near 0.65 where their photos have 0.35. The grey now comes after, and grows with the redness of the brick. Over six homes checked by eye beside their photos, reds and browns agree; ochre stays slightly warmer.
+
+**Orthophoto.** Its colours are neutral in bright greys and teal in dark ones, so the cast is haze that adds light, and multiplying cannot remove it. Subtracting 0.003, 0.021, 0.022 in linear light gives neutral pavement and green trees (`HAZE` in `around.py`). A first version multiplied, and every roof came out beige.
+
+**Reading the orthophoto.** The provincial JPEG 2000 file is one 98,145 by 70,066 tile. GDAL reads all 2 GB for each block and filled the machine's memory. The file stores coarse detail first, so its first 200 MB closed with empty packets gives the whole region at 1.6 m in ten seconds. `opj_decompress -d` gives 20 cm strips in 15 seconds each.
+
+**Beyond the district.** `neighbourhood/around.py` adds terrain, 31,578 OpenStreetMap buildings, rivers, the elevated motorway with its ramps, and Mount Royal, the Oratory and the Olympic stadium on the horizon.
+
+**Limits.** Heights outside the district are mostly guessed from the footprint. The motorway deck stands 8.4 m above the street everywhere, by rule. Agreement with photos was judged by eye.
+
+**Next test.** Run the same steps on a neighbouring district and count what needs a hand.
+
+<a id="gables"></a>
+## 2026-12-23 | Can pointed gables be measured instead of guessed?
+
+**Question.** Tall pointed gables over entrances came out flat or too low (7605 Christophe-Colomb, 7002 De Lorimier).
+
+**Method.** A second, narrow question to the reader gives the peak and the two feet of each gable, for walls and porches ([`house_gables.md`](neighbourhood/house_gables.md)). Facings are cut along the slopes and small roofs are drawn behind.
+
+**Outcome.** All 2,176 homes were rebuilt and none was lost. 24 gabled homes were compared with their photos, and shape, height and edge agree. 1225 Jean-Talon and 7521 Casgrain are parapets and stay as parapets.
+
 <a id="main-streets"></a>
 ## 2026-12-22 | Does the reader work on commercial streets?
 
