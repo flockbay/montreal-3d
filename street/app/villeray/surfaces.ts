@@ -38,7 +38,7 @@ export async function wallSurfaces(url = "/textures/walls.webp") {
   tiles.magFilter = T.LinearFilter;
   tiles.minFilter = T.LinearMipmapLinearFilter;
   tiles.generateMipmaps = true;
-  tiles.anisotropy = 4;
+  tiles.anisotropy = 12;
   tiles.needsUpdate = true;
   return surfaceMaterial(tiles);
 }

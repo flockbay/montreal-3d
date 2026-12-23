@@ -1,3 +1,4 @@
+import { Color, SRGBColorSpace } from "three";
 import type { Drawing } from "./facades";
 
 type XYZ = [number, number, number];
@@ -19,6 +20,19 @@ export function inLeaf(color: string, place: number) {
   // From orange to olive brown. Red leaves and pale stems keep their own colour.
   const dry = r >= g && g >= b && (g - b) * 6 >= r - b;
   return dry ? greens[Math.abs(Math.round(place * 7)) % greens.length] : color;
+}
+
+/** Leaves are duller than a photo in the sun shows them: golden spirea is olive, ninebark dark wine red. */
+export function muted(color: string) {
+  const c = new Color(color),
+    { h, s, l } = c.getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
+  const green = h > 0.12 && h < 0.5;
+  const most = green ? [0.36, 0.37] : [0.3, 0.24];
+  if (s <= most[0] && l <= most[1]) return color;
+  // Pink and purple turn to the red of wine.
+  const hue = h >= 0.5 ? 0.98 : h;
+  c.setHSL(hue, Math.min(s, most[0]), Math.min(l, most[1]), SRGBColorSpace);
+  return "#" + c.getHexString();
 }
 
 // Steps, stairs and paths that no plant should grow through.
@@ -103,7 +117,7 @@ export function arrange(
             "leaf",
             kind === "ground_cover" ? 0.3 : Math.max(0.38, tall * (kind === "conifer" ? 0.28 : 0.4)),
             tall,
-            color,
+            muted(color),
           );
       }
   }

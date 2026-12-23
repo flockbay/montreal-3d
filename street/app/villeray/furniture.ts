@@ -625,9 +625,20 @@ export function snowbank(
   turn: (u: number, v: number) => Vec,
   luck: number,
 ) {
-  kit.of({ colour: "#cdd5e0", rough: 0.95 });
+  // Grey where the plough and passing tyres throw slush.
+  const looks = [
+    "#77736d",
+    "#8d8a85",
+    "#b9bdc2",
+    "#dfe4ea",
+    "#e2e7ee",
+    "#e2e7ee",
+    "#dfe4ea",
+    "#d5dae1",
+    "#c9ced5",
+  ].map((colour): Stuff => ({ colour, rough: 1 }));
   const steps = Math.max(8, Math.round(long / 0.45));
-  const across = [-1.25, -0.95, -0.55, -0.1, 0.35, 0.75, 1, 1.2, 1.36];
+  const across = [-1.02, -0.92, -0.68, -0.15, 0.35, 0.75, 1, 1.2, 1.36];
   kit.sheet(
     Array.from({ length: steps + 1 }, (_, i) => {
       const u = (i / steps) * long;
@@ -640,9 +651,9 @@ export function snowbank(
           Math.sin(u * 5.1 - v * 4.3 + luck * 90) * 0.3;
         const rim = k === 0 || k === across.length - 1;
         const heap =
-          (0.1 + 0.32 * luck) * deep * (1 - ((v - 0.35) / 1.75) ** 2) +
+          (0.2 + 0.3 * luck) * deep * (1 - Math.abs((v - 0.35) / 1.45) ** 3) +
           0.2 * Math.max(0, 1 - ((v - 1.08) / 0.33) ** 2);
-        const p = turn(u, v + lump * 0.09);
+        const p = turn(u, v + lump * (k < 3 ? 0.17 : 0.08));
         return [
           p[0],
           p[1] + (rim ? -0.05 : heap * (1 + lump * 0.45) - 0.015),
@@ -650,5 +661,6 @@ export function snowbank(
         ];
       });
     }),
+    looks,
   );
 }

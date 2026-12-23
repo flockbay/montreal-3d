@@ -338,20 +338,9 @@ const details: Detail[] = [
     wheel: 8,
     extras: false,
   },
-  {
-    corner: 1,
-    between: 1,
-    arch: 0,
-    levels: [0, 1],
-    deck: [0],
-    cabinSide: 1,
-    cabinLevels: [0, 1],
-    roof: [0],
-    wheel: 0,
-    extras: false,
-  },
 ];
-export const carDetails = details.length;
+/** The last level is two plain blocks, for cars a few pixels long. */
+export const carDetails = details.length + 1;
 
 const bulge: Curve = [
   [0, 0.9],
@@ -366,7 +355,64 @@ const bulge: Curve = [
   [1, 0.915],
 ];
 
+function blocks(model: CarModel): CarMesh {
+  const mesh: CarMesh = { positions: [], normals: [], uvs: [], indices: [] };
+  const [cowl, roofA, roofB, back] = model.cabin;
+  const half = model.width / 2;
+  const middle = flowing(model.shoulder, (roofA + roofB) / 2);
+  /** Low and high rectangles as front, rear, height and half width. */
+  const block = (low: number[], high: number[]) => {
+    const corner = ([front, rear, y, w]: number[], u: number, v: number) => [
+      model.length / 2 - (u > 0 ? front : rear),
+      y,
+      w * v,
+    ];
+    const face = (points: number[][], normal: number[], view: View) => {
+      const at = mesh.positions.length / 4;
+      for (const [x, y, z] of points) {
+        mesh.positions.push(x, y, z, view);
+        mesh.normals.push(...normal);
+        mesh.uvs.push(
+          view === views.side || view === views.top ? x : z,
+          view === views.top ? z : y,
+        );
+      }
+      mesh.indices.push(at, at + 1, at + 2, at, at + 2, at + 3);
+    };
+    const slab = (u: number, v: number, a: number, b: number) => [
+      corner(low, u, v),
+      corner(low, a, b),
+      corner(high, a, b),
+      corner(high, u, v),
+    ];
+    face(slab(-1, 1, 1, 1), [0, 0.2, 0.98], views.side);
+    face(slab(1, -1, -1, -1), [0, 0.2, -0.98], views.side);
+    face(slab(1, 1, 1, -1), [0.9, 0.43, 0], views.front);
+    face(slab(-1, -1, -1, 1), [-0.9, 0.43, 0], views.rear);
+    face(
+      [
+        corner(high, 1, 1),
+        corner(high, 1, -1),
+        corner(high, -1, -1),
+        corner(high, -1, 1),
+      ],
+      [0, 1, 0],
+      views.top,
+    );
+  };
+  block(
+    [0, model.length, 0.18, half],
+    [0.1, model.length - 0.05, middle, half * 0.95],
+  );
+  block(
+    [cowl, back, middle - 0.02, half * model.lean[0]],
+    [roofA, roofB, model.height, half * model.lean[1]],
+  );
+  return mesh;
+}
+
 export function carMesh(model: CarModel, level: number): CarMesh {
+  if (level === details.length) return blocks(model);
   const d = details[level];
   const mesh: CarMesh = { positions: [], normals: [], uvs: [], indices: [] };
   const { length, width, wheel, sill } = model;

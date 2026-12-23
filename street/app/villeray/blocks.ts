@@ -551,11 +551,7 @@ export function buildings(
     outfit: dressing,
     /** Asks for full detail around a place, seen from `range` metres. */
     approach(x: number, z: number, range: number) {
-      const reach = T.MathUtils.clamp(
-        range * 1.7 + 200,
-        420,
-        phone ? 800 : 1300,
-      );
+      const reach = T.MathUtils.clamp(range * 2 + 220, 420, phone ? 950 : 1300);
       if (
         spot &&
         Math.hypot(x - spot[0], z - spot[1]) < 40 &&

@@ -118,7 +118,7 @@ export function leafColors(
     0.028 * chance(3),
   );
   // Leaves in the sun of July mirror some of the blue sky.
-  if (season === "summer" && !tree.evergreen) first.lerp(mirrored, 0.22);
+  if (season === "summer" && !tree.evergreen) first.lerp(mirrored, 0.36);
   // Some trees are still half green in October.
   if (turning) first.lerp(new T.Color(tree.color), Math.max(0, chance(4)) * 0.6);
   const second = first.clone();

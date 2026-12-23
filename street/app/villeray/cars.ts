@@ -277,7 +277,7 @@ export function carFleet(
     });
   }
   place(cars);
-  const reach = phone ? [13, 48, 170, 1500] : [24, 90, 330, 3200];
+  const reach = phone ? [12, 34, 110, 1800] : [22, 64, 240, 3400];
   const eye = new T.Vector3(Infinity, 0, 0);
   return Object.assign(group, {
     /** Leaves out the cars that stand where `blocked` says they cannot. */

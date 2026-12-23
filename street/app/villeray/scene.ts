@@ -1177,7 +1177,7 @@ export async function start(
     refresh();
   });
   draw(performance.now());
-  cityAround(phone, paths.snow, signal)
+  cityAround(phone, paths.snow, signal, trees.crowns)
     .then((city) => {
       world.add(city);
       canvas.dataset.city = "";

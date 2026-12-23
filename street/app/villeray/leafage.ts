@@ -13,7 +13,7 @@ const paths: Partial<Record<Leaf, string>> = {
 };
 // Leaf length as a part of the spray, leaves on each twig, side twigs.
 const recipe: Record<Leaf, [number, number, number]> = {
-  maple: [0.155, 4, 7],
+  maple: [0.13, 6, 9],
   heart: [0.125, 5, 7],
   oval: [0.1, 7, 9],
   small: [0.115, 6, 8],
@@ -50,6 +50,10 @@ export function leafSheet(leaf: Leaf | "twigs", size: number) {
   }
   // One flat leaf, turned and tipped away from the viewer, with a fold along its rib.
   function blade(x: number, y: number, angle: number, long: number, depth: number) {
+    // A leaf that would cross the edge of its picture would show a straight cut.
+    const inside = (v: number, reach: number) => v - reach > 3 && v + reach < size / 2 - 3;
+    const [mx, my] = [x + Math.sin(angle) * long * 0.5, y - Math.cos(angle) * long * 0.5];
+    if (!inside(mx, long * 0.62) || !inside(my, long * 0.62)) return;
     const own = rand();
     const light = (0.5 + 0.38 * rand()) * (0.62 + 0.38 * depth);
     const wide = long * (0.62 + 0.45 * rand());
@@ -280,13 +284,13 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
   float facing = dot( geometryViewDir, directLight.direction );
   float behind = max( 0., - facing );
   vec3 through = material.diffuseColor * vec3( 1.2, 1.2, .7 ) * ( 1. - leafWood );
-  vec3 seen = material.diffuseColor * ( .46 + .2 * facing ) + through * ( .1 + .46 * behind * behind );
-  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( open * seen + .05 * material.diffuseColor );
+  vec3 seen = material.diffuseColor * ( .46 + .2 * facing ) + through * ( .1 + .75 * behind * behind );
+  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( open * seen + .055 * mix( material.diffuseColor * vec3( 1.1, 1.2, .6 ), material.diffuseColor, leafWood ) );
 }
 void RE_IndirectDiffuse_Leaf( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
   vec3 up = normalize( viewMatrix[ 1 ].xyz );
-  float open = clamp( leafLight.w * .8 + .5 * dot( leafLight.xyz, up ), .36, 1. );
-  reflectedLight.indirectDiffuse += irradiance * RECIPROCAL_PI * material.diffuseColor * open;
+  float open = clamp( leafLight.w * .8 + .5 * dot( leafLight.xyz, up ), .27, 1. );
+  reflectedLight.indirectDiffuse += irradiance * RECIPROCAL_PI * material.diffuseColor * mix( vec3( 1.2, 1.15, .7 ), vec3( 1. ), leafWood ) * open;
 }
 #undef RE_Direct
 #undef RE_IndirectDiffuse
@@ -295,8 +299,8 @@ void RE_IndirectDiffuse_Leaf( const in vec3 irradiance, const in vec3 geometryPo
 `;
 const leafColour = /* glsl */ `
   vec3 leafPaint = mix( vTintA, vTintB, smoothstep( .2, .8, leafOwn * .65 + vOwn * .35 ) );
-  leafPaint *= .62 + .62 * sprayTone.r;
-  diffuseColor.rgb *= mix( leafPaint, vec3( .13, .1, .075 ) * ( .6 + sprayTone.r ), leafWood );
+  leafPaint *= .44 + .54 * sprayTone.r;
+  diffuseColor.rgb *= mix( leafPaint, vec3( .115, .098, .082 ) * ( .6 + sprayTone.r ), leafWood );
   float caught = smoothstep( .1, .5, leafLight.w + dot( leafLight.xyz, normalize( viewMatrix[ 1 ].xyz ) ) - .35 * leafOwn );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .8, .84, .9 ), snow * caught * mix( .85, .1, leafWood ) );
 `;

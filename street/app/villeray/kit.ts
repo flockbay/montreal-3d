@@ -232,16 +232,17 @@ export class Kit {
     return this;
   }
 
-  /** A thin bent sheet through rows of points. */
-  sheet(rows: Vec[][]) {
+  /** A thin bent sheet through rows of points, with a look for each column if given. */
+  sheet(rows: Vec[][], columns?: Stuff[]) {
     const less = (a: Vec, b: Vec): Vec => [
       a[0] - b[0],
       a[1] - b[1],
       a[2] - b[2],
     ];
     const ids = rows.map((row, i) =>
-      row.map((p, k) =>
-        this.add(
+      row.map((p, k) => {
+        if (columns) this.stuff = columns[k];
+        return this.add(
           p,
           unit(
             cross(
@@ -249,8 +250,8 @@ export class Kit {
               less((rows[i + 1] ?? rows[i])[k], (rows[i - 1] ?? rows[i])[k]),
             ),
           ),
-        ),
-      ),
+        );
+      }),
     );
     for (let i = 1; i < ids.length; i++)
       for (let k = 1; k < ids[i].length; k++) {
