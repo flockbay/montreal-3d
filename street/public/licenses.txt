@@ -58,3 +58,14 @@ https://polyhaven.com/a/red_brick_pavers
 https://polyhaven.com/a/wood_chip_path
 https://polyhaven.com/a/grey_stone_path
 https://polyhaven.com/a/concrete_pavers
+
+Street furniture, road markings, back lanes and parked cars
+Placed from open data; every model, drawing and sign is original work.
+© OpenStreetMap contributors, ODbL 1.0: crossings, signals, stops, bicycle racks,
+mail boxes, lanes and parking lots.
+https://www.openstreetmap.org/copyright
+Ville de Montréal, CC BY 4.0: hydrants, storm drains, manholes, back lanes and
+their condition, green lanes and traffic signals.
+https://donnees.montreal.ca
+BIXI Montréal, GBFS open data: station places and sizes.
+https://gbfs.velobixi.com/gbfs/gbfs.json
