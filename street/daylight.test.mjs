@@ -14,7 +14,9 @@ test("the sun shines from where it stands in the photographed sky", () => {
     light.set(sky, 30, "#ffffff", 6, 0.6);
     const flat = Math.hypot(light.direction.x, light.direction.z);
     assert.ok(
-      (light.direction.x * x + light.direction.z * z) / flat / Math.hypot(x, z) >
+      (light.direction.x * x + light.direction.z * z) /
+        flat /
+        Math.hypot(x, z) >
         0.999,
     );
     assert.ok(Math.abs(light.direction.y - 0.5) < 1e-6);
@@ -22,9 +24,26 @@ test("the sun shines from where it stands in the photographed sky", () => {
 });
 
 test("shadow maps follow the view in steps and grow with its range", () => {
-  assert.ok(light.follow(0, 0, 0, 100));
-  assert.ok(!light.follow(5, 0, 0, 100));
-  assert.ok(light.follow(40, 0, 0, 100));
+  const drawn = () => {
+    for (const s of suns) s.shadow.needsUpdate = false;
+    light.refresh({ shadowMap: {} });
+    return suns.map((s) => s.shadow.needsUpdate);
+  };
+  light.follow(0, 0, 0, 100);
+  // Maps that never existed are drawn together.
+  assert.deepEqual(drawn(), [true, true]);
+  for (const s of suns) s.shadow.map = {};
+  light.follow(5, 0, 0, 100);
+  assert.deepEqual(drawn(), [false, false]);
+  // The small map moves long before the large one.
+  light.follow(40, 0, 0, 100);
+  assert.deepEqual(drawn(), [true, false]);
+  assert.deepEqual(drawn(), [false, false]);
+  // Never two in one frame.
+  light.renew();
+  assert.deepEqual(drawn(), [true, false]);
+  assert.deepEqual(drawn(), [false, true]);
+  assert.deepEqual(drawn(), [false, false]);
   const reach = suns.map((s) => s.shadow.camera.right);
   assert.ok(reach[1] > 4 * reach[0]);
   light.follow(40, 0, 0, 900);

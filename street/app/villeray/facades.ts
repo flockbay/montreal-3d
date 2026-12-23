@@ -1,4 +1,6 @@
 import * as T from "three";
+import type { Sight } from "./sight.ts";
+import { finest } from "./light.ts";
 import { takeSnow } from "./snowfall.ts";
 import type { District, Face, Roof, Point } from "./geo";
 import { craft } from "./craft.ts";
@@ -89,7 +91,16 @@ export type Drawing = {
   stair?: [string, boolean, string?];
 };
 // The last colour is that of the board, where the letters have one.
-export type Sign = [number, number, number, number, number, string, string, string?];
+export type Sign = [
+  number,
+  number,
+  number,
+  number,
+  number,
+  string,
+  string,
+  string?,
+];
 export type Drawings = Map<Face, Drawing>;
 
 export const driveSpecs = (d: Drawing) =>
@@ -100,9 +111,14 @@ const slats = 8;
  * Clay is never bluer or greener than it is red, so a narrow cool piece of a
  * brick wall is a window shutter: slats a little in front of the brick.
  */
-export const isShutter = ([l, r, b, t, tint]: Drawing["wall"][number], surface: number) => {
+export const isShutter = (
+  [l, r, b, t, tint]: Drawing["wall"][number],
+  surface: number,
+) => {
   if (!tint || surface > 4 || r - l > 0.8 || t - b > 2.6) return false;
-  const [red, green, blue] = [1, 3, 5].map((i) => parseInt(tint.slice(i, i + 2), 16));
+  const [red, green, blue] = [1, 3, 5].map((i) =>
+    parseInt(tint.slice(i, i + 2), 16),
+  );
   return Math.max(green, blue) > red + 12;
 };
 
@@ -330,6 +346,27 @@ function approach(
   };
 }
 
+// The share of a pixel under which a bar leaves no trace in the picture.
+const faintest = 0.2;
+const thicknesses = new WeakMap<T.Object3D, number[]>();
+/** The middle one of a box's three sizes: a bar's width, a board's height. */
+function thickness({ elements: e }: T.Matrix4) {
+  return [0, 4, 8]
+    .map((i) => Math.hypot(e[i], e[i + 1], e[i + 2]))
+    .sort((a, b) => a - b)[1];
+}
+/** How many of the values, which only go down, are at least `least`. */
+export function countAbove(values: number[], least: number) {
+  let from = 0,
+    to = values.length;
+  while (from < to) {
+    const middle = (from + to) >> 1;
+    if (values[middle] >= least) from = middle + 1;
+    else to = middle;
+  }
+  return from;
+}
+
 type Walks = Array<(x: number, z: number) => boolean>;
 type Cut = { axis: T.Vector4; span: T.Vector4 };
 
@@ -343,23 +380,28 @@ export function cutDriveways(
   if (!cuts.length) return;
   const compile = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
+  const near = cutsNearby(cuts);
+  material.addEventListener("dispose", () => near.dispose());
   material.customProgramCacheKey = () => key + "/driveways/" + cuts.length;
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
     shader.uniforms.showDrives = enabled;
+    shader.uniforms.drivesNear = { value: near };
     shader.uniforms.driveAxis = { value: cuts.map((c) => c.axis) };
     shader.uniforms.driveSpan = { value: cuts.map((c) => c.span) };
     shader.fragmentShader =
       `
       uniform bool showDrives;
+      uniform sampler2D drivesNear;
       uniform vec4 driveAxis[${cuts.length}], driveSpan[${cuts.length}];
     ` +
       shader.fragmentShader.replace(
         "void main() {",
         `void main() {
       if (showDrives) {
-        for (int i=0; i<${cuts.length}; ++i) {
-          vec4 axis=driveAxis[i], bounds=driveSpan[i];
+        vec4 found=texelFetch(drivesNear,ivec2(clamp(groundPoint/${cutCell}.+vec2(${cutsWide / 2}.,${cutsLong / 2}.),vec2(0.),vec2(${cutsWide - 1}.,${cutsLong - 1}.))),0)*255.+.5;
+        for (int k=0; k<4 && found[k]>=1.; ++k) {
+          vec4 axis=driveAxis[int(found[k])-1], bounds=driveSpan[int(found[k])-1];
           vec2 p=groundPoint-axis.xy;
           float u=dot(p,axis.zw);
           float v=dot(p,vec2(-axis.w,axis.z));
@@ -369,6 +411,40 @@ export function cutDriveways(
       }`,
       );
   };
+}
+
+const cutCell = 4,
+  cutsWide = 1024,
+  cutsLong = 896;
+/** For every square of the ground, the numbers of up to four cuts that reach into it. */
+export function cutsNearby(cuts: Cut[]) {
+  if (cuts.length > 255) throw Error("Too many cuts for one byte each");
+  const data = new Uint8Array(cutsWide * cutsLong * 4);
+  cuts.forEach(({ axis, span }, n) => {
+    const corners = [-span.x, span.x].flatMap((u) =>
+      [span.y, Math.max(span.z, span.w)].map((v) => [
+        axis.x + u * axis.z - v * axis.w,
+        axis.y + u * axis.w + v * axis.z,
+      ]),
+    );
+    const [[i0, i1], [j0, j1]] = [cutsWide, cutsLong].map((count, k) => {
+      const at = corners.map((c) => c[k] / cutCell + count / 2);
+      return [Math.floor(Math.min(...at)), Math.floor(Math.max(...at))].map(
+        (i) => T.MathUtils.clamp(i, 0, count - 1),
+      );
+    });
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const at = (j * cutsWide + i) * 4;
+        const free = [0, 1, 2, 3].find((k) => !data[at + k]);
+        if (free === undefined)
+          throw Error("More than four cuts in one square");
+        data[at + free] = n + 1;
+      }
+  });
+  const texture = new T.DataTexture(data, cutsWide, cutsLong);
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function driveway(
@@ -676,10 +752,30 @@ export function facadeMeshes(
         else walls.push([local, color, surface]);
       }
       for (const piece of d.wall) {
-        const [l, r, b, t, tint, front = 0, back = -0.29, turn = 0, surface = d.surface ?? 0] =
-          piece;
+        const [
+          l,
+          r,
+          b,
+          t,
+          tint,
+          front = 0,
+          back = -0.29,
+          turn = 0,
+          surface = d.surface ?? 0,
+        ] = piece;
         if (isShutter(piece, surface))
-          box((l + r) / 2, (b + t) / 2, front + 0.02, r - l, t - b, 0.045, tint!, 0, turn, slats);
+          box(
+            (l + r) / 2,
+            (b + t) / 2,
+            front + 0.02,
+            r - l,
+            t - b,
+            0.045,
+            tint!,
+            0,
+            turn,
+            slats,
+          );
         box(
           (l + r) / 2,
           (b + t) / 2,
@@ -755,6 +851,11 @@ export function facadeMeshes(
     for (const parts of [objects, walls]) {
       if (!parts.length) continue;
       const facing = parts === walls && masonry;
+      // The thickest first, so that thin bars can be left out from afar.
+      const order = parts
+        .map(([matrix], i) => ({ i, thick: thickness(matrix) }))
+        .sort((a, b) => b.thick - a.thick);
+      parts.splice(0, Infinity, ...(order.map(({ i }) => parts[i]) as never[]));
       const mesh = new T.InstancedMesh(
         facing ? surfaced(unit, walls) : unit,
         facing || solid,
@@ -764,9 +865,35 @@ export function facadeMeshes(
         mesh.setMatrixAt(i, matrix);
         mesh.setColorAt(i, new T.Color(color));
       });
+      mesh.computeBoundingSphere();
+      const thick = order.map((o) => o.thick);
+      thicknesses.set(mesh, thick);
+      let drawn = 0;
+      mesh.onBeforeShadow = (_, __, ___, map) => {
+        drawn = mesh.count;
+        mesh.count = countAbove(thick, finest(map));
+      };
+      mesh.onAfterShadow = () => void (mesh.count = drawn);
       made.add(mesh);
     }
     return made;
+  }
+  /** Leaves out what is far thinner than a pixel. `pixel` is its width a metre away. */
+  function look(sight: Sight, pixel: number) {
+    for (const { outline, plain, full } of blocks.values())
+      for (const made of [outline, plain, full]) {
+        if (!made?.visible) continue;
+        for (const o of made.children as T.InstancedMesh[]) {
+          const thick = thicknesses.get(o);
+          if (!thick) continue;
+          const { center, radius } = o.boundingSphere!;
+          const least =
+            faintest *
+            pixel *
+            Math.max(0, center.distanceTo(sight.eye) - radius);
+          o.count = countAbove(thick, least);
+        }
+      }
   }
   type Block = {
     x: number;
@@ -985,51 +1112,79 @@ export function facadeMeshes(
     group.remove(block.plants!);
     block.full = block.plants = undefined;
   }
+  let spot: [x: number, z: number, near: number, middle: number] | undefined;
   // Homes within `near` metres of a spot are drawn in full, those within `middle`
   // metres as plain blocks and the others in outline.
   function focus(x: number, z: number, near = 90, middle = 240) {
     if (!masonry) return;
+    spot = [x, z, near, middle];
     const tile = (v: number) => Math.floor(v / size);
     for (let i = tile(x - near); i <= tile(x + near); i++)
       for (let j = tile(z - near); j <= tile(z + near); j++) {
         const key = i + "/" + j;
         if (!blocks.has(key)) blocks.set(key, { x: i, z: j, fitted: [] });
       }
-    for (const block of blocks.values()) {
-      const away = Math.hypot(
-        Math.max(0, block.x * size - x, x - (block.x + 1) * size),
-        Math.max(0, block.z * size - z, z - (block.z + 1) * size),
-      );
+  }
+  /**
+   * Draws one more block, the nearest first, as the last call to `focus` asked for. Blocks
+   * keep their former look until their turn. Says whether there was something to do.
+   */
+  function advance() {
+    if (!spot) return false;
+    const [x, z, near, middle] = spot;
+    const rows = [...blocks.values()]
+      .map((block) => ({
+        block,
+        away: Math.hypot(
+          Math.max(0, block.x * size - x, x - (block.x + 1) * size),
+          Math.max(0, block.z * size - z, z - (block.z + 1) * size),
+        ),
+      }))
+      .sort((a, b) => a.away - b.away);
+    let built = false;
+    for (const { block, away } of rows) {
       const loaded =
         away < middle &&
         ready((block.x + 0.5) * size, (block.z + 0.5) * size, size / 2 + 30);
       const close = loaded && away < near;
-      if (close && !block.full) group.add((block.full = build(block)));
+      if (!built && close && !block.full) {
+        group.add((block.full = build(block)));
+        built = true;
+      }
       if (block.full && away > near + size) drop(block);
-      if (block.full) block.full.visible = close;
-      if (block.plants) block.plants.visible = close && !winter;
+      const whole = close && Boolean(block.full);
+      if (block.full) block.full.visible = whole;
+      if (block.plants) block.plants.visible = whole && !winter;
       if (block.outline) {
-        if (loaded && !close && !block.plain) {
+        if (!built && loaded && !close && !block.plain) {
           block.plain = instances(block.fitted, []);
           block.plain.name = "plain";
           for (const o of block.plain.children)
             o.castShadow = o.receiveShadow = true;
           group.add(block.plain);
+          built = true;
         }
         if (block.plain && away > middle + size) {
           release(block.plain);
           block.plain = undefined;
         }
-        if (block.plain) block.plain.visible = loaded && !close;
-        block.outline.visible = !loaded;
+        const plainly = loaded && !whole && Boolean(block.plain);
+        if (block.plain) block.plain.visible = plainly;
+        block.outline.visible = !whole && !plainly;
       }
     }
+    if (!built) spot = undefined;
+    return true;
   }
   return Object.assign(group, {
     signs,
     cuts,
     hedges,
     focus,
+    advance,
+    /** Whether blocks are still to be drawn. */
+    waiting: () => Boolean(spot),
+    look,
     grow(shape: T.BufferGeometry, leaves: T.Material) {
       foliage = { shape, leaves };
     },

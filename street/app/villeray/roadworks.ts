@@ -408,7 +408,7 @@ export function roadworks(
   };
 
   // The whole district, in large squares: lanes, wear, patches, paint and covers.
-  const block = 900;
+  const block = 450;
   const squares = new Map<string, Marks[]>();
   const layer = (x: number, z: number, order: number) => {
     const key = Math.floor(x / block) + "," + Math.floor(z / block);

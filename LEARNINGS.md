@@ -4,6 +4,35 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="phone-smooth"></a>
+## 2026-12-23 | Can an iPhone draw the same picture in half the work?
+
+Xavier found the detailed district far too slow on an iPhone 14. The question: what does each frame spend that never reaches the picture?
+
+An iPhone-sized window on the mini's M2 Pro, median GPU time per frame while moving, before (ec3a726) and after:
+
+| View | Before | After |
+|---|---|---|
+| Opening view | 17.6 ms | 7.9 ms |
+| 140 m above the street | 14.5 ms | 6.3 ms |
+| On foot | 10.8 ms | 6.0 ms |
+| Pond | 11.2 ms | 6.0 ms |
+| Whole district | 12.0 ms | 9.2 ms |
+
+The longest freeze while panning at 140 m went from 155 ms to 65 ms.
+
+What was wasted, in the order it paid:
+
+- The ground computed its random patches dozens of times per pixel and tested 135 driveway cuts at every one. A repeating picture (`mottling.ts`) and a map of nearby cuts replace both.
+- Cars, vents, stairs and balcony bars were drawn all around the viewer. `sight.ts` keeps only what the camera sees, with a margin; the rest only casts shadows.
+- Bars under a fifth of a pixel wide are left out, and shadow maps skip what is finer than their own grid.
+- The two shadow maps are redrawn separately, never both in one frame. Fronts, sidewalks and street furniture around a new place are built in turns.
+- Moving pictures lost sharpness for good on a 60 Hz screen, because only frames under 15 ms counted as fast. `pacing` in `film.ts` now recovers it, and backs off when that proves too much.
+
+Settled pictures of ten views, phone and desktop, summer, autumn and winter, were compared with the previous version. They match except for where the random patches in the grass fall.
+
+Limits: the iPhone itself was not measured. Its GPU is several times slower than the mini's, so the opening view and the whole district may still give up some sharpness while moving. The next gains there are in the number of triangles in distant buildings and in tree cards at long range.
+
 <a id="second-pass"></a>
 ## 2026-12-23 | What does a picky 3D artist still object to?
 

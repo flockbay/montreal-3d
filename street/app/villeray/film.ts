@@ -9,16 +9,65 @@ void main() {
 }`;
 const depthTools = `
 uniform sampler2D depth;
-uniform mat4 unproject;
+// The lens: how far a point of the picture lies from the axis a metre away, and its depth.
+uniform vec4 lens;
+uniform vec2 lensDepth;
+float away( vec2 uv ) {
+  return 1. / ( ( textureLod( depth, uv, 0. ).r * 2. - 1. ) * lensDepth.x + lensDepth.y );
+}
 vec3 viewPoint( vec2 uv ) {
-  vec4 p = unproject * vec4( vec3( uv, textureLod( depth, uv, 0. ).r ) * 2. - 1., 1. );
-  return p.xyz / p.w;
+  return vec3( ( uv * 2. - 1. ) * lens.xy + lens.zw, -1. ) * away( uv );
 }`;
+
+// Less than a shade of noise keeps smooth skies from showing steps.
+const grain =
+  "( ( fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - .5 ) / 255. )";
 
 // Frames averaged into a still picture.
 const still = 28;
 // Shares of the full resolution for a moving camera, from fast machines to slow ones.
-const sharpness = [1, 0.75, 0.55];
+const sharpness = [1, 0.85, 0.7, 0.55];
+
+/**
+ * How far a moving picture gives up resolution to stay smooth: a step from 0 to `steps` - 1.
+ * It tries for a sharper one after a second of even frames, and waits twice as long each
+ * time that proves too much.
+ */
+export function pacing(steps: number) {
+  let step = 0,
+    last = 0,
+    slow = 0,
+    even = 0,
+    patience = 60,
+    tried = 0;
+  return (now: number, travelling: boolean) => {
+    const spent = now - last;
+    const measured = travelling && last > 0 && spent < 400;
+    last = travelling ? now : 0;
+    if (!measured) return step;
+    if (spent > 24) {
+      slow++;
+      even = 0;
+    } else {
+      even++;
+      // A lone hitch says nothing about the pace.
+      if (even % 8 === 0) slow = 0;
+    }
+    if (slow > 3) {
+      if (step < steps - 1) {
+        // The step just tried was one too many.
+        if (step < tried) patience = Math.min(960, patience * 2);
+        step++;
+      }
+      slow = 0;
+    } else if (even >= patience && step) {
+      tried = step;
+      step--;
+      even = 0;
+    }
+    return step;
+  };
+}
 
 /**
  * Develops each frame like a photograph: corners darken, distance takes the
@@ -27,22 +76,32 @@ const sharpness = [1, 0.75, 0.55];
  */
 export function film(render: T.WebGLRenderer, phone: boolean) {
   const size = new T.Vector2();
-  const picture = new T.WebGLRenderTarget(1, 1, {
-    type: T.HalfFloatType,
-    samples: 4,
-    generateMipmaps: true,
-    minFilter: T.LinearMipmapLinearFilter,
-  });
-  picture.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
   const plain = { type: T.HalfFloatType, depthBuffer: false } as const;
-  const corners = new T.WebGLRenderTarget(1, 1, {
-    ...plain,
-    type: T.UnsignedByteType,
-  });
-  let [past, next] = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, plain));
+  const sheets = () => {
+    const picture = new T.WebGLRenderTarget(1, 1, {
+      type: T.HalfFloatType,
+      samples: 4,
+      generateMipmaps: true,
+      minFilter: T.LinearMipmapLinearFilter,
+    });
+    picture.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
+    return {
+      picture,
+      corners: new T.WebGLRenderTarget(1, 1, {
+        ...plain,
+        type: T.UnsignedByteType,
+      }),
+      past: new T.WebGLRenderTarget(1, 1, plain),
+      next: new T.WebGLRenderTarget(1, 1, plain),
+    };
+  };
+  // A smaller picture for a moving camera has its own, so that setting off never waits for memory.
+  const full = sheets();
+  let small: typeof full | undefined;
   const shared = {
-    depth: { value: picture.depthTexture },
-    unproject: { value: new T.Matrix4() },
+    depth: { value: full.picture.depthTexture },
+    lens: { value: new T.Vector4() },
+    lensDepth: { value: new T.Vector2() },
   };
   const pass = (uniforms: Record<string, T.IUniform>, fragmentShader: string) =>
     new T.ShaderMaterial({
@@ -98,10 +157,11 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
   const develop = pass(
     {
       ...shared,
-      picture: { value: picture.texture },
-      corners: { value: corners.texture },
-      before: { value: past.texture },
+      picture: { value: full.picture.texture },
+      corners: { value: full.corners.texture },
+      before: { value: full.past.texture },
       weight: { value: 1 },
+      grain: { value: 0 },
       half_: { value: new T.Vector2() },
       toWorld: { value: new T.Matrix3() },
       sunWay: { value: new T.Vector3() },
@@ -117,7 +177,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     },
     `
     uniform sampler2D picture, corners, before;
-    uniform float weight, hazeNear, hazeFar, thick, exposure, adapt, vivid;
+    uniform float weight, grain, hazeNear, hazeFar, thick, exposure, adapt, vivid;
     uniform vec3 white;
     uniform vec2 half_;
     uniform mat3 toWorld;
@@ -128,7 +188,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       float sum = 0., total = 0.;
       for ( int i = -1; i <= 2; i ++ ) for ( int j = -1; j <= 2; j ++ ) {
         vec2 uv = at + ( vec2( i, j ) - .5 ) * half_;
-        float w = 1. / ( .02 * -z + abs( viewPoint( uv ).z - z ) );
+        float w = 1. / ( .02 * -z + abs( away( uv ) + z ) );
         sum += w * textureLod( corners, uv, 0. ).r;
         total += w;
       }
@@ -173,7 +233,8 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       c = pow( c, vec3( 1. / 2.2 ) );
       vec2 off = at - .5;
       c *= 1. - .22 * dot( off, off );
-      c = mix( textureLod( before, at, 0. ).rgb, c, weight );
+      if ( weight < 1. ) c = mix( textureLod( before, at, 0. ).rgb, c, weight );
+      if ( grain > 0. ) c += ${grain} * grain;
       gl_FragColor = vec4( c, 1. );
     }`,
   );
@@ -184,8 +245,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     varying vec2 at;
     void main() {
       vec3 c = textureLod( result, at, 0. ).rgb;
-      float n = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-      gl_FragColor = vec4( c + ( n - .5 ) / 255., 1. );
+      gl_FragColor = vec4( c + ${grain}, 1. );
     }`,
   );
   const quad = new FullScreenQuad();
@@ -195,24 +255,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     quad.render(render);
   };
   let taken = 0;
-  // While the camera moves, the picture gives up resolution before smoothness.
-  let pace = 0,
-    last = 0,
-    slow = 0;
-  function measure(travelling: boolean) {
-    const now = performance.now();
-    const spent = now - last;
-    last = travelling ? now : 0;
-    if (!travelling || spent > 400) return;
-    slow = Math.max(
-      -40,
-      spent > 24 ? Math.max(0, slow) + 1 : slow - (spent < 15 ? 1 : 0),
-    );
-    if (slow > 3 && pace < sharpness.length - 1) pace++;
-    else if (slow <= -40 && pace) pace--;
-    else return;
-    slow = 0;
-  }
+  const pace = pacing(sharpness.length);
   const u = develop.uniforms;
   return {
     look: {
@@ -253,17 +296,25 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       moving = false,
       travelling = false,
     ) {
-      measure(travelling);
+      const step = pace(performance.now(), travelling);
       render.getDrawingBufferSize(size);
-      if (travelling) size.multiplyScalar(sharpness[pace]).floor();
+      const reduced = travelling && step > 0;
+      if (reduced) size.multiplyScalar(sharpness[step]).floor();
       const { x: w, y: h } = size;
+      const used = reduced ? (small ??= sheets()) : full;
+      const { picture, corners } = used;
       if (picture.width !== w || picture.height !== h) {
-        for (const t of [picture, past, next]) t.setSize(w, h);
+        for (const t of [picture, used.past, used.next]) t.setSize(w, h);
         corners.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
-        occlusion.uniforms.texel.value.set(1 / w, 1 / h);
-        u.half_.value.set(2 / w, 2 / h);
         taken = 0;
       }
+      // Nothing carries over from one place to the next.
+      if (travelling) taken = 0;
+      shared.depth.value = picture.depthTexture;
+      u.picture.value = picture.texture;
+      u.corners.value = corners.texture;
+      occlusion.uniforms.texel.value.set(1 / w, 1 / h);
+      u.half_.value.set(2 / w, 2 / h);
       const n = taken;
       // A low-discrepancy shift of less than a pixel.
       const halton = (i: number, base: number) => {
@@ -284,23 +335,31 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
         );
       render.setRenderTarget(picture);
       render.render(world, camera);
-      shared.unproject.value.copy(camera.projectionMatrixInverse);
+      const back = camera.projectionMatrixInverse.elements;
+      shared.lens.value.set(back[0], back[5], back[12], back[13]);
+      shared.lensDepth.value.set(back[11], back[15]);
       occlusion.uniforms.span.value = camera.projectionMatrix.elements[5] * 0.5;
       occlusion.uniforms.turn.value = (n * 0.618034) % 1;
       u.toWorld.value.setFromMatrix4(camera.matrixWorld);
       on(occlusion, corners);
-      u.before.value = past.texture;
+      u.before.value = used.past.texture;
       u.weight.value = n ? Math.max(moving ? 0.12 : 0, 1 / (n + 1)) : 1;
-      on(develop, next);
-      show.uniforms.result.value = next.texture;
-      on(show, null);
-      [past, next] = [next, past];
+      const straight = travelling && !reduced;
+      u.grain.value = Number(straight);
+      if (straight) on(develop, null);
+      else {
+        on(develop, used.next);
+        show.uniforms.result.value = used.next.texture;
+        on(show, null);
+        [used.past, used.next] = [used.next, used.past];
+      }
       if (n) camera.clearViewOffset();
-      taken = n + 1;
+      taken = travelling ? 0 : n + 1;
       return moving || taken < (phone ? 16 : still);
     },
     dispose() {
-      for (const t of [picture, corners, past, next]) t.dispose();
+      for (const s of [full, small])
+        if (s) for (const t of Object.values(s)) t.dispose();
       for (const m of [occlusion, develop, show]) m.dispose();
       quad.dispose();
     },

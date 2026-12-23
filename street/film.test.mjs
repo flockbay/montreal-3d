@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { pacing } from "./app/villeray/film.ts";
+
+const run = (pace, frames, each, from) => {
+  let step;
+  for (let i = 0; i < frames; i++) step = pace((from.now += each), true);
+  return step;
+};
+
+test("a picture that lags gives up sharpness, and gets it back on a 60 Hz phone", () => {
+  const pace = pacing(3),
+    clock = { now: 1000 };
+  assert.equal(run(pace, 30, 16.7, clock), 0);
+  assert.equal(run(pace, 5, 34, clock), 1);
+  assert.equal(run(pace, 70, 16.7, clock), 0);
+});
+
+test("a sharpness that proved too much is tried less and less often", () => {
+  const pace = pacing(2),
+    clock = { now: 1000 };
+  let sharp = 0;
+  for (let i = 0; i < 3000; i++) {
+    const step = pace(clock.now, true);
+    clock.now += step ? 16.7 : 34;
+    if (!step) sharp++;
+  }
+  assert.ok(sharp > 5 && sharp < 45, String(sharp));
+});
+
+test("lone hitches cost no sharpness", () => {
+  const pace = pacing(3),
+    clock = { now: 1000 };
+  for (let i = 0; i < 20; i++) {
+    run(pace, 1, 60, clock);
+    assert.equal(run(pace, 20, 16.7, clock), 0);
+  }
+});

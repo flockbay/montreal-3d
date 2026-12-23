@@ -14,6 +14,8 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] [Draw the second façade of corner buildings](LEARNINGS.md#corner-sides) where city photos show it. Cut and rounded corners are still drawn square.
 - [x] [Load homes by area](LEARNINGS.md#load-by-area). Split the outline by area too before going past 3,000 homes.
 - [x] [Lighten the viewer for phones](LEARNINGS.md#phone-faster). Compressed GPU textures are still open.
+- [x] [Halve the work of each frame on phones](LEARNINGS.md#phone-smooth).
+- [ ] Simplify distant buildings and tree cards for the view of the whole district, then measure on an iPhone.
 - [x] Add ten shared wall textures and have the reader choose one per home.
 - [x] [Read each home with one Sonnet call](LEARNINGS.md#one-request), hold back doubtful homes automatically and [try 290 new homes](LEARNINGS.md#trial-290).
 - [x] [Rebuild Drolet from city photos and retire the film](LEARNINGS.md#drolet-rebuild).

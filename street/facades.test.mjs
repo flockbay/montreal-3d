@@ -16,6 +16,8 @@ import {
   frontageFrame,
   facadeMeshes,
   flatTriangles,
+  countAbove,
+  cutsNearby,
   isShutter,
   wallRing,
   yardSpans,
@@ -517,4 +519,36 @@ test("a narrow blue piece of a brick wall is a shutter, and brick stays brick", 
   assert.ok(!isShutter([0, 5, 0, 0.95, "#A7B3C0"], 3), "a painted wall");
   assert.ok(!isShutter([0.65, 0.97, 0, 0.95, "#A7B3C0"], 7), "stucco");
   assert.ok(!isShutter([0.65, 0.97, 0, 0.95], 3), "the colour of the wall");
+});
+
+test("every point of a sunken driveway finds its own cut", () => {
+  const cuts = [
+    [-300, 200, 0.6],
+    [-296, 201, 0.6],
+    [1500, -1200, 2.4],
+  ].map(([x, z, a]) => ({
+    axis: { x, y: z, z: Math.cos(a), w: Math.sin(a) },
+    span: { x: 1.6, y: -0.09, z: 9, w: 11 },
+  }));
+  const { data, width } = cutsNearby(cuts).image;
+  cuts.forEach(({ axis, span }, n) => {
+    for (const u of [-1.59, 0, 1.59])
+      for (const v of [0, 4, 8.9]) {
+        const x = axis.x + u * axis.z - v * axis.w,
+          z = axis.y + u * axis.w + v * axis.z;
+        const at =
+          (Math.floor(z / 4 + 448) * width + Math.floor(x / 4 + 512)) * 4;
+        assert.ok(
+          data.subarray(at, at + 4).includes(n + 1),
+          `${n}: ${u}, ${v}`,
+        );
+      }
+  });
+});
+
+test("only what is thick enough to show is counted", () => {
+  const thick = [2, 1, 0.5, 0.5, 0.02];
+  assert.equal(countAbove(thick, 0), 5);
+  assert.equal(countAbove(thick, 0.5), 4);
+  assert.equal(countAbove(thick, 3), 0);
 });

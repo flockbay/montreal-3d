@@ -1,6 +1,8 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Thing } from "./roofs.ts";
+import type { Sight } from "./sight.ts";
+import { finest } from "./light.ts";
 
 // Shades between 0 and 1 are kept as they are; the instance gives the colour.
 function paint(g: T.BufferGeometry, tone: number | string) {
@@ -89,6 +91,22 @@ const beam = (x: number, lift: number, thick: number) => {
   return paint(g.translate(x, 0, 0), 0.85);
 };
 
+// Bars between a rail and its foot, which hide their ends. They cover a sixth of the metre.
+const pickets = (count: number) =>
+  Array.from({ length: count }, (_, i) =>
+    paint(
+      new T.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 0.88, 4, 1, true)
+        .rotateY(Math.PI / 4)
+        .toNonIndexed()
+        .scale(0.176 / count, 1, 0.022)
+        .translate((i + 0.5) / count - 0.5, 0.54, 0),
+      1,
+    ),
+  );
+
+const stringers = () =>
+  [-0.47, 0.47].flatMap((x) => [beam(x, -0.02, 0.09), beam(x, 0.32, 0.022)]);
+
 const dark = "#1b1d1e";
 // Every shape stands on y = 0 and fits a box of one metre; plants are stretched to size.
 const shapes: Record<string, () => T.BufferGeometry[]> = {
@@ -165,10 +183,7 @@ const shapes: Record<string, () => T.BufferGeometry[]> = {
     block(1, 0.05, 0.06, 0, 0.99, 0),
     block(1, 0.04, 0.035, 0, 0.1, 0),
   ],
-  balusters: () =>
-    Array.from({ length: 8 }, (_, i) =>
-      block(0.022, 0.88, 0.022, (i + 0.5) / 8 - 0.5, 0.54, 0),
-    ),
+  balusters: () => pickets(8),
   post: () => [block(0.1, 1, 0.1, 0, 0.5, 0)],
   pipe: () => [
     block(0.075, 1, 0.075, 0, 0.5, 0),
@@ -178,11 +193,7 @@ const shapes: Record<string, () => T.BufferGeometry[]> = {
     ...Array.from({ length: 11 }, (_, i) =>
       block(0.94, 0.02, 0.1, 0, (i + 0.5) / 11, 0.5 - (i + 0.5) / 11),
     ),
-    ...[-0.47, 0.47].flatMap((x) =>
-      [0, 1]
-        .map(() => x)
-        .map((side, i) => beam(side, i ? 0.32 : -0.02, i ? 0.022 : 0.09)),
-    ),
+    ...stringers(),
   ],
   dish: () => [
     tube(0.02, 0.02, 0.8, 0, 0.4, 0, 0.6, 5),
@@ -200,6 +211,26 @@ const shapes: Record<string, () => T.BufferGeometry[]> = {
     ),
   ],
 };
+// The same things seen from far enough that a bar or a rim is less than a pixel wide.
+const distant: Record<string, [from: number, shape: () => T.BufferGeometry[]]> =
+  {
+    balusters: [140, () => pickets(3)],
+    // Only the tops of the treads.
+    flight: [
+      110,
+      () => [
+        ...Array.from({ length: 11 }, (_, i) =>
+          paint(
+            new T.PlaneGeometry(0.94, 0.1)
+              .rotateX(-Math.PI / 2)
+              .translate(0, (i + 0.5) / 11 + 0.01, 0.5 - (i + 0.5) / 11),
+            1,
+          ),
+        ),
+        ...stringers(),
+      ],
+    ],
+  };
 // What still shows from high above.
 const large = new Set(["plant", "duct", "chimney", "condenser"]);
 
@@ -234,91 +265,215 @@ const reaches: Record<string, [number, number]> = {
   post: [1.2, 300],
   flight: [1.2, 260],
 };
+// How thick the kinds are that a coarse shadow map can miss.
+const thin: Record<string, number> = {
+  rail: 0.05,
+  post: 0.1,
+  pipe: 0.075,
+  vent: 0.11,
+  dish: 0.1,
+};
 const crowd = 9000;
-const cell = 60;
-type Cell = { x: number; z: number; kinds: Map<string, Thing[]> };
+const cell = 40;
+/** What one block of buildings has of one kind in a square of 40 m. */
+type Chunk = {
+  kind: string;
+  x: number;
+  z: number;
+  street: boolean;
+  things: Thing[];
+  packed?: Packed;
+};
+type Packed = {
+  count: number;
+  matrices: Float32Array;
+  colors: Float32Array;
+  ball: T.Sphere;
+};
+type Drawn = T.InstancedMesh<T.BufferGeometry, T.Material>;
 
 /** What stands on roofs and hangs on walls. Small things are only drawn around the view. */
 export function outfit(snow: { value: number }) {
   const group = new T.Group();
   const material = new T.MeshLambertMaterial();
   shader(material, snow);
-  const held = new Map<string, Cell[]>();
-  const meshes = new Map<string, T.InstancedMesh>();
-  const turn = new T.Quaternion(),
-    up = new T.Vector3(0, 1, 0),
-    at = new T.Vector3(),
-    size = new T.Vector3(),
-    matrix = new T.Matrix4();
+  const held = new Map<string, Chunk[]>();
   const colors = new Map<string, T.Color>();
   const colorOf = (name: string) => {
     let color = colors.get(name);
     if (!color) colors.set(name, (color = new T.Color(name)));
     return color;
   };
-  /** The shapes of one kind, with places for at least `count` of them. */
-  function meshFor(kind: string, count: number) {
-    const old = meshes.get(kind);
-    if (old && old.instanceMatrix.count >= count) return old;
-    const mesh = new T.InstancedMesh(
-      old?.geometry ?? mergeGeometries(shapes[kind]())!,
-      material,
-      Math.ceil(count * 1.4) + 32,
-    );
-    mesh.setColorAt(0, colorOf("#ffffff"));
-    mesh.name = kind;
-    mesh.castShadow = kind !== "balusters";
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    if (old) {
-      group.remove(old);
-      old.dispose();
-    }
-    meshes.set(kind, mesh);
-    group.add(mesh);
-    return mesh;
-  }
-  // The bars between a rail and its deck, a metre at a time.
-  const bars = ({ x, y, z, turn: t, size: [wide], color }: Thing): Thing[] => {
-    const n = Math.max(1, Math.round(wide));
-    return Array.from({ length: n }, (_, i) => {
-      const s = ((i + 0.5) / n - 0.5) * wide;
-      return {
-        kind: "balusters",
-        x: x + Math.cos(t) * s,
-        y,
-        z: z - Math.sin(t) * s,
-        turn: t,
-        size: [wide / n, 1, 1],
-        color,
-      };
+  const turn = new T.Quaternion(),
+    up = new T.Vector3(0, 1, 0),
+    at = new T.Vector3(),
+    size = new T.Vector3(),
+    matrix = new T.Matrix4();
+  function pack(chunk: Chunk): Packed {
+    if (chunk.packed) return chunk.packed;
+    const things =
+      chunk.kind === "balusters" ? chunk.things.flatMap(bars) : chunk.things;
+    const matrices = new Float32Array(things.length * 16),
+      tints = new Float32Array(things.length * 3),
+      box = new T.Box3();
+    things.forEach((t, i) => {
+      turn.setFromAxisAngle(up, t.turn);
+      matrix
+        .compose(at.set(t.x, t.y, t.z), turn, size.set(...t.size))
+        .toArray(matrices, i * 16);
+      colorOf(t.color).toArray(tints, i * 3);
+      const wide = Math.max(t.size[0], t.size[2]);
+      box.expandByPoint(at.subScalar(wide));
+      box.expandByPoint(
+        at.set(t.x + wide, t.y + Math.max(wide, t.size[1] * 1.3), t.z + wide),
+      );
     });
+    const ball = box.getBoundingSphere(new T.Sphere());
+    return (chunk.packed = {
+      count: things.length,
+      matrices,
+      colors: tints,
+      ball,
+    });
+  }
+
+  /** A mesh that is given whole chunks at a time. */
+  function pile(geometry: T.BufferGeometry, name: string) {
+    let mesh: Drawn | undefined;
+    return {
+      get mesh() {
+        return mesh;
+      },
+      fill(chunks: Packed[], dress: (mesh: Drawn) => void) {
+        const count = chunks.reduce((n, c) => n + c.count, 0);
+        if (!mesh || mesh.instanceMatrix.count < count) {
+          if (!count) return;
+          if (mesh) {
+            group.remove(mesh);
+            mesh.dispose();
+          }
+          mesh = new T.InstancedMesh(
+            geometry,
+            material,
+            Math.ceil(count * 1.4) + 32,
+          );
+          mesh.setColorAt(0, colorOf("#ffffff"));
+          mesh.name = name;
+          mesh.receiveShadow = true;
+          mesh.frustumCulled = false;
+          dress(mesh);
+          group.add(mesh);
+        }
+        const { instanceMatrix: places, instanceColor: tints } = mesh;
+        let n = 0;
+        for (const c of chunks) {
+          (places.array as Float32Array).set(c.matrices, n * 16);
+          (tints!.array as Float32Array).set(c.colors, n * 3);
+          n += c.count;
+        }
+        mesh.count = n;
+        mesh.visible = n > 0;
+        for (const a of [places, tints!]) {
+          a.clearUpdateRanges();
+          a.addUpdateRange(0, n * a.itemSize);
+          a.needsUpdate = true;
+        }
+      },
+    };
+  }
+  type Kind = {
+    chunks: Packed[];
+    seen: ReturnType<typeof pile>;
+    distant?: ReturnType<typeof pile>;
+    shade?: ReturnType<typeof pile>;
+    thin: number;
   };
+  const kinds = new Map<string, Kind>();
+  function kindOf(name: string) {
+    let kind = kinds.get(name);
+    if (!kind) {
+      const geometry = mergeGeometries(shapes[name]())!;
+      kind = {
+        chunks: [],
+        seen: pile(geometry, name),
+        distant:
+          distant[name] &&
+          pile(mergeGeometries(distant[name][1]())!, name + " afar"),
+        shade:
+          name === "balusters" ? undefined : pile(geometry, name + " shade"),
+        thin: thin[name] ?? 1,
+      };
+      kinds.set(name, kind);
+    }
+    return kind;
+  }
+  /** Only the shadow maps draw this one, as far as the light's own view reaches. */
+  const shadeOnly = (kind: Kind) => (mesh: Drawn) => {
+    mesh.castShadow = true;
+    mesh.receiveShadow = false;
+    const frustum = new T.Frustum(),
+      view = new T.Matrix4();
+    let all = 0;
+    mesh.onBeforeRender = () => {
+      if (mesh.count) all = mesh.count;
+      mesh.count = 0;
+    };
+    mesh.onAfterRender = () => void (mesh.count = all);
+    mesh.onBeforeShadow = (_, __, ___, light) => {
+      all = mesh.count;
+      if (kind.thin < finest(light)) {
+        mesh.count = 0;
+        return;
+      }
+      frustum.setFromProjectionMatrix(
+        view.multiplyMatrices(light.projectionMatrix, light.matrixWorldInverse),
+      );
+      // Chunks lie in the order of their distance.
+      let n = 0,
+        last = 0;
+      for (const c of kind.chunks) {
+        n += c.count;
+        if (frustum.intersectsSphere(c.ball)) last = n;
+      }
+      mesh.count = last;
+    };
+    mesh.onAfterShadow = () => void (mesh.count = all);
+  };
+
   let spot: [x: number, z: number, reach: number, full: number] = [
       Infinity,
       Infinity,
       0,
       0,
     ],
-    stale = false;
+    stale = false,
+    looked = -1;
   /** Holds what belongs to one block of buildings, until it is given another list. */
   function keep(place: string, things: Thing[]) {
-    const cells = new Map<string, Cell>();
-    for (const t of things) {
+    const chunks = new Map<string, Chunk>();
+    const add = (kind: string, t: Thing) => {
       const i = Math.floor(t.x / cell),
         j = Math.floor(t.z / cell),
-        key = i + " " + j;
-      if (!cells.has(key))
-        cells.set(key, {
-          x: (i + 0.5) * cell,
-          z: (j + 0.5) * cell,
-          kinds: new Map(),
-        });
-      const { kinds } = cells.get(key)!;
-      if (!kinds.has(t.kind)) kinds.set(t.kind, []);
-      kinds.get(t.kind)!.push(t);
+        key = [kind, i, j, Boolean(t.street)].join();
+      let chunk = chunks.get(key);
+      if (!chunk)
+        chunks.set(
+          key,
+          (chunk = {
+            kind,
+            x: (i + 0.5) * cell,
+            z: (j + 0.5) * cell,
+            street: Boolean(t.street),
+            things: [],
+          }),
+        );
+      chunk.things.push(t);
+    };
+    for (const t of things) {
+      add(t.kind, t);
+      if (t.kind === "rail") add("balusters", t);
     }
-    held.set(place, [...cells.values()]);
+    held.set(place, [...chunks.values()]);
     stale = true;
   }
   /**
@@ -338,47 +493,75 @@ export function outfit(snow: { value: number }) {
     if (!stale && !reach && !spot[2]) return false;
     stale = false;
     spot = [x, z, reach, full];
-    const cells = [...held.values()]
+    looked = -1;
+    const near = [...held.values()]
       .flat()
-      .map((c) => ({ kinds: c.kinds, away: Math.hypot(c.x - x, c.z - z) }))
+      .map((chunk) => ({ chunk, away: Math.hypot(chunk.x - x, chunk.z - z) }))
       .sort((a, b) => a.away - b.away);
-    for (const kind of Object.keys(shapes)) {
-      const all = large.has(kind);
-      const [share, limit] = reaches[kind] ?? [1.9, 800];
+    for (const name of Object.keys(shapes)) {
+      const all = large.has(name);
+      const [share, limit] = reaches[name] ?? [1.9, 800];
       const far = reach
-        ? Math.min(limit, Math.max(110, range * share)) + cell / 2
+        ? Math.min(limit, Math.max(110, range * share)) + 30
         : 0;
-      const drawn: Thing[] = [];
-      for (const { kinds, away } of cells) {
-        if (!all && (away > far || drawn.length > crowd)) break;
-        for (const t of kinds.get(kind === "balusters" ? "rail" : kind) ?? []) {
-          if (t.street && full && tileAway(t, x, z) < full) continue;
-          if (kind === "balusters") drawn.push(...bars(t));
-          else drawn.push(t);
-        }
+      const chunks: Packed[] = [];
+      let count = 0;
+      for (const { chunk, away } of near) {
+        if (!all && (away > far || count > crowd)) break;
+        if (chunk.kind !== name) continue;
+        if (chunk.street && full && tileAway(chunk, x, z) < full) continue;
+        const packed = pack(chunk);
+        chunks.push(packed);
+        count += packed.count;
       }
-      if (!drawn.length && !meshes.has(kind)) continue;
-      const mesh = meshFor(kind, drawn.length);
-      drawn.forEach((t, i) => {
-        turn.setFromAxisAngle(up, t.turn);
-        mesh.setMatrixAt(
-          i,
-          matrix.compose(at.set(t.x, t.y, t.z), turn, size.set(...t.size)),
-        );
-        mesh.setColorAt(i, colorOf(t.color));
-      });
-      mesh.count = drawn.length;
-      mesh.visible = drawn.length > 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor!.needsUpdate = true;
+      if (!count && !kinds.has(name)) continue;
+      const kind = kindOf(name);
+      kind.chunks = chunks;
+      kind.shade?.fill(chunks, shadeOnly(kind));
     }
     return true;
   }
-  return Object.assign(group, { focus, keep });
+  /** Draws only what the camera sees. */
+  function look(sight: Sight) {
+    if (looked === sight.turn) return;
+    looked = sight.turn;
+    const plain = () => {};
+    for (const [name, kind] of kinds) {
+      const seen = kind.chunks.filter(({ ball: { center: c, radius } }) =>
+        sight.sees(c.x, c.y, c.z, radius),
+      );
+      const from = distant[name]?.[0] ?? Infinity;
+      const near = (c: Packed) =>
+        c.ball.center.distanceTo(sight.eye) - c.ball.radius < from;
+      kind.seen.fill(seen.filter(near), plain);
+      kind.distant?.fill(
+        seen.filter((c) => !near(c)),
+        plain,
+      );
+    }
+  }
+  return Object.assign(group, { focus, keep, look });
+}
+
+// The bars between a rail and its deck, a metre at a time.
+function bars({ x, y, z, turn: t, size: [wide], color }: Thing): Thing[] {
+  const n = Math.max(1, Math.round(wide));
+  return Array.from({ length: n }, (_, i) => {
+    const s = ((i + 0.5) / n - 0.5) * wide;
+    return {
+      kind: "balusters",
+      x: x + Math.cos(t) * s,
+      y,
+      z: z - Math.sin(t) * s,
+      turn: t,
+      size: [wide / n, 1, 1],
+      color,
+    };
+  });
 }
 
 // Fronts are drawn in full by squares of 80 m.
-function tileAway(t: Thing, x: number, z: number) {
+function tileAway(t: { x: number; z: number }, x: number, z: number) {
   const gap = (v: number, at: number) => {
     const from = Math.floor(v / 80) * 80;
     return Math.max(0, from - at, at - from - 80);

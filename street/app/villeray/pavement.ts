@@ -261,6 +261,7 @@ export function pavement(
       cover.dispose();
       grass.drain();
       ground.turf.value.dispose();
+      ground.patchy.value.dispose();
       for (const scan of Object.values(scans)) scan.value.dispose();
     },
   };

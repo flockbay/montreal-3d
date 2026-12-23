@@ -2,6 +2,7 @@ import { tourFrames } from "./trial";
 import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight, skyDome, type Sky } from "./light";
+import { Sight } from "./sight";
 import { film } from "./film";
 import { around as cityAround } from "./around";
 import { clearDrawings, clearSites, landmarks } from "./landmarks/index";
@@ -241,7 +242,7 @@ export async function start(
       facing?.userData.tiles,
       phone,
       () => {
-        render.shadowMap.needsUpdate = true;
+        light.renew();
         refresh();
       },
       signal,
@@ -256,7 +257,7 @@ export async function start(
     () => {
       if (!Number.isFinite(center[0])) return;
       architecture.focus(...center, near, middle);
-      render.shadowMap.needsUpdate = true;
+      light.renew();
       refresh();
     },
     signal,
@@ -286,7 +287,7 @@ export async function start(
       phone,
       signal,
       changed() {
-        render.shadowMap.needsUpdate = true;
+        light.renew();
         refresh();
       },
     },
@@ -339,7 +340,7 @@ export async function start(
     (islands, gaps) => paths.extend(islands, gaps),
     phone,
     (shadows) => {
-      if (shadows) render.shadowMap.needsUpdate = true;
+      if (shadows) light.renew();
       refresh();
     },
     signal,
@@ -350,7 +351,7 @@ export async function start(
     paths.snow,
     phone,
     () => {
-      render.shadowMap.needsUpdate = true;
+      light.renew();
       refresh();
     },
     signal,
@@ -362,7 +363,9 @@ export async function start(
     data,
     [
       ...new Set(drawings.values()),
-      ...borrowedShops(data, guests, step, (x, z) => height(data.heights, x, z)),
+      ...borrowedShops(data, guests, step, (x, z) =>
+        height(data.heights, x, z),
+      ),
     ],
     (all) => (all ? shops : activeShops),
     step,
@@ -371,7 +374,7 @@ export async function start(
     words,
     phone,
     () => {
-      render.shadowMap.needsUpdate = true;
+      light.renew();
       refresh();
     },
   );
@@ -459,7 +462,7 @@ export async function start(
     if (season === "autumn") turf.setRGB(1.16, 0.96, 0.82);
     else if (season === "spring") turf.setRGB(0.97, 1.08, 0.95);
     else turf.setRGB(1, 1, 1);
-    render.shadowMap.needsUpdate = true;
+    light.renew();
     refresh();
   }
   paths.bikes = params.get("bikes") === "1";
@@ -648,6 +651,8 @@ export async function start(
     },
   );
   const walkingAngle = () => (camera.aspect < 0.8 ? 94 : 71);
+  const sight = new Sight();
+  let owed: (() => void) | undefined;
   function draw(time: number) {
     frame = 0;
     const dt = Math.min(0.075, (time - last) / 1000);
@@ -681,6 +686,11 @@ export async function start(
     }
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
+    // A new place is dressed in turns: its homes, its sidewalks, its street, then its fronts.
+    let arrived = false;
+    const turn = owed;
+    owed = undefined;
+    turn?.();
     if (r < 165 && Math.hypot(t.x - center[0], t.z - center[1]) > 32) {
       discard();
       close = details(
@@ -700,16 +710,20 @@ export async function start(
       world.add(close, poles);
       nearby.approach(t.x, t.z, middle + 110);
       architecture.focus(t.x, t.z, near, middle);
+      arrived = true;
       center = [t.x, t.z];
-      paths.update(t.x, t.z, close.approaches);
-      render.shadowMap.needsUpdate = true;
+      const { approaches } = close;
+      owed = () => paths.update(t.x, t.z, approaches);
+      light.renew();
     }
     architecture.visible = municipalOn && r < frontsUpTo;
+    const building = !turn && !arrived && architecture.advance();
+    if (building && !architecture.waiting()) light.renew();
     blocks.show(municipalOn, r >= frontsUpTo);
     blocks.approach(t.x, t.z, r);
     if (blocks.outfit.focus(t.x, t.z, walking ? 60 : r, r < 165 ? near : 0))
-      render.shadowMap.needsUpdate = true;
-    if (park?.setRange(r, t.x, t.z)) render.shadowMap.needsUpdate = true;
+      light.renew();
+    if (park?.setRange(r, t.x, t.z)) light.renew();
     arena.follow(camera.position);
     water?.setRange(r);
     showDrives.value = architecture.visible;
@@ -724,23 +738,32 @@ export async function start(
     bikeRoutes.material.linewidth = r > 1800 ? 2.8 : 4.5;
     bikeRoutes.material.depthTest = r < 430;
     camera.updateMatrixWorld();
-    if (monuments.view(camera.position)) render.shadowMap.needsUpdate = true;
-    if (light.follow(t.x, t.y, t.z, walking ? 20 : r))
-      render.shadowMap.needsUpdate = true;
+    if (monuments.view(camera.position)) light.renew();
+    light.follow(t.x, t.y, t.z, walking ? 20 : r);
     camera.fov = walking ? lensAngle || walkingAngle() : 48;
     lens.look.haze(r + 900, r * 2.6 + 7000);
     lens.look.corners = T.MathUtils.clamp(r * 0.022, 1.1, 14);
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
+    const turned = sight.update(camera);
+    blocks.outfit.look(sight);
+    if (architecture.visible && (dirty || turned || building))
+      architecture.look(
+        sight,
+        (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) /
+          render.domElement.height,
+      );
     if (trees.visible) trees.look(camera);
     if (dirty) {
-      life.follow(camera, t.x, t.z, r);
-      if (lanes.follow(t.x, t.z, r)) render.shadowMap.needsUpdate = true;
+      // The fronts and the street are dressed in turns, each within a frame.
+      if (!arrived && !turn) life.follow(camera, sight, t.x, t.z, r);
+      if (lanes.follow(t.x, t.z, r)) light.renew();
       lens.reset();
       if (lit) water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
     lit = true;
+    if (light.refresh(render)) lens.reset();
     const flowing = water?.flow(camera, time, dirty) ?? false;
     water?.frame(lens.taken);
     if (lens.take(world, camera, light.frame, flowing, dirty)) {
@@ -759,6 +782,7 @@ export async function start(
       position(heading, !walking && orbit.getPolarAngle() < 0.05, walking);
       dirty = false;
     }
+    if (architecture.waiting() || arrived || turn) refresh();
   }
   function orbitAt(
     x: number,
@@ -1232,7 +1256,7 @@ export async function start(
     .then((city) => {
       world.add(city);
       canvas.dataset.city = "";
-      render.shadowMap.needsUpdate = true;
+      light.renew();
       refresh();
     })
     .catch((error) => {
@@ -1285,7 +1309,7 @@ export async function start(
     },
     toggleSigns: (on: boolean) => {
       showSigns = on;
-      render.shadowMap.needsUpdate = true;
+      light.renew();
       refresh();
     },
     toggleMarkings: (on: boolean) => {
@@ -1333,7 +1357,7 @@ export async function start(
     },
     canopy: (on: boolean) => {
       trees.visible = on;
-      render.shadowMap.needsUpdate = true;
+      light.renew();
       refresh();
     },
   };

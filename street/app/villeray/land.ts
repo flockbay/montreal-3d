@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mottling, mottlingGlsl } from "./mottling.ts";
 
 /** The same edge distances as neighbourhood/ground.py, back in metres. */
 export const edgeMetres = "(texel-.50196)*6.0236";
@@ -12,6 +13,8 @@ export type Land = {
   // The natural colours of all the ground, one metre to a pixel.
   ground: { value: T.Texture };
   lawn: { value: T.Texture };
+  // Soft random patches.
+  patchy: { value: T.Texture };
   grassTint: { value: T.Color };
   snow: { value: number };
 };
@@ -36,6 +39,7 @@ export function land(
     turf: { value: turf },
     ground: { value: ground },
     lawn: { value: lawn },
+    patchy: { value: mottling() },
     grassTint,
     snow,
   };
@@ -46,12 +50,7 @@ export const landGlsl = `
 uniform sampler2D cover, turf, lawn, ground;
 uniform vec3 grassTint;
 float hash21( vec2 p ) { p = fract( p * vec2( .1031, .1130 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 7.13 ); }
-float mottle( vec2 p ) {
-  vec2 i = floor( p ), f = p - i;
-  f = f * f * ( 3. - 2. * f );
-  return mix( mix( hash21( i ), hash21( i + vec2( 1., 0. ) ), f.x ), mix( hash21( i + vec2( 0., 1. ) ), hash21( i + 1. ), f.x ), f.y );
-}
-float mottles( vec2 p ) { return .55 * mottle( p ) + .3 * mottle( p * 2.17 + 5.3 ) + .15 * mottle( p * 4.7 + 1.9 ); }
+${mottlingGlsl}
 vec2 mapSpot( vec2 p ) { return p / vec2( 4096., -3584. ) + .5; }
 vec3 coverAt( vec2 p ) { return ( texture2D( cover, mapSpot( p ) ).rgb - .50196 ) * 6.0236; }
 

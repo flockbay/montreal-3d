@@ -2,6 +2,7 @@ import * as T from "three";
 import { carModels, parts, scale, stride, type CarModel } from "./carModels.ts";
 import { licencePlates, plateGrid } from "./plates.ts";
 import type { Reflections } from "./reflections";
+import type { Sight } from "./sight.ts";
 
 /** x, z, heading, model, paint, moving. */
 export type Car = [number, number, number, number, number, number];
@@ -266,6 +267,7 @@ export async function carFleet(
         new Float32Array(cars.length * 4),
         4,
       );
+    const counts = { seen: 0, all: 0 };
     // Places come from the store; three.js only counts these.
     const blank = new T.BufferAttribute(new Uint8Array(count * 3), 3);
     const depth = new T.MeshDepthMaterial();
@@ -304,13 +306,16 @@ export async function carFleet(
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.name = `cars ${level}${clear ? " glass" : ""}`;
       if (clear) mesh.renderOrder = 5;
+      // Those in sight come first. The others only cast shadows.
+      mesh.onBeforeRender = () => void (geometry.instanceCount = counts.seen);
+      mesh.onBeforeShadow = () => void (geometry.instanceCount = counts.all);
       group.add(mesh);
       return mesh;
     };
     const meshes = near
       ? [layer(glass, count, false), layer(0, glass, true)]
       : [layer(0, count, false)];
-    return { meshes, spot, look, texture, depth };
+    return { meshes, spot, look, texture, depth, counts };
   });
   let rows: Float32Array;
   function place(list: Car[]) {
@@ -344,7 +349,8 @@ export async function carFleet(
   place(cars);
   const reach = phone ? [10, 34, 110, 1800] : [20, 60, 220, 3400];
   const eye = new T.Vector3(Infinity, 0, 0);
-  let hiding: ((x: number, z: number, heading: number) => boolean) | undefined;
+  let hiding: ((x: number, z: number, heading: number) => boolean) | undefined,
+    looked = -1;
   return Object.assign(group, {
     /** Half of the length and of the width of each model. */
     halves: models.map(({ size, shape }): [number, number] => [
@@ -363,45 +369,61 @@ export async function carFleet(
           found.push(rows.subarray(i, i + 8));
       return found;
     },
-    /** Sorts the cars by their distance from the eye. */
+    /**
+     * Sorts the cars by their distance from the eye. Says whether other ones than before
+     * cast a shadow.
+     */
     follow(
+      sight: Sight,
       at: T.Vector3,
       hidden?: (x: number, z: number, heading: number) => boolean,
     ) {
       const moved = eye.distanceTo(at);
       const above = hidden ? 0.4 : Math.max(2, at.y * 0.05);
-      if (moved < above && hidden === hiding) return false;
-      eye.copy(at);
+      const same = moved < above && hidden === hiding;
+      if (same && looked === sight.turn) return false;
+      looked = sight.turn;
+      if (!same) eye.copy(at);
       hiding = hidden;
       const limits = reach.map((r) => r ** 2);
-      const counts = levels.map(() => 0);
+      const found = levels.map(() => ({
+        seen: [] as number[],
+        rest: [] as number[],
+      }));
       for (let i = 0; i < rows.length; i += 8) {
         const d =
-          (rows[i] - at.x) ** 2 +
-          (rows[i + 1] - at.y) ** 2 +
-          (rows[i + 2] - at.z) ** 2;
+          (rows[i] - eye.x) ** 2 +
+          (rows[i + 1] - eye.y) ** 2 +
+          (rows[i + 2] - eye.z) ** 2;
         const level = limits.findIndex((l) => d < l);
         if (level < 0) continue;
         if (d < 900 && hidden?.(rows[i], rows[i + 2], rows[i + 3])) continue;
-        const { spot, look } = levels[level];
-        const n = counts[level]++ * 4;
-        for (let k = 0; k < 4; k++) {
-          spot.array[n + k] = rows[i + k];
-          look.array[n + k] = rows[i + 4 + k];
-        }
+        const { seen, rest } = found[level];
+        (sight.sees(rows[i], rows[i + 1], rows[i + 2], 3) ? seen : rest).push(
+          i,
+        );
       }
-      levels.forEach(({ meshes, spot, look }, i) => {
+      levels.forEach(({ meshes, spot, look, counts }, level) => {
+        const { seen, rest } = found[level];
+        counts.seen = seen.length;
+        counts.all = seen.length + rest.length;
+        [...seen, ...rest].forEach((i, n) => {
+          for (let k = 0; k < 4; k++) {
+            spot.array[n * 4 + k] = rows[i + k];
+            look.array[n * 4 + k] = rows[i + 4 + k];
+          }
+        });
         for (const mesh of meshes) {
-          mesh.geometry.instanceCount = counts[i];
-          mesh.visible = counts[i] > 0;
+          mesh.geometry.instanceCount = counts.all;
+          mesh.visible = counts.all > 0;
         }
         for (const a of [spot, look]) {
           a.clearUpdateRanges();
-          a.addUpdateRange(0, counts[i] * 4);
+          a.addUpdateRange(0, counts.all * 4);
           a.needsUpdate = true;
         }
       });
-      return true;
+      return !same;
     },
     dispose() {
       sheet.dispose();

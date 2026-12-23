@@ -9,6 +9,7 @@ import { reflections } from "./reflections";
 import { pavementHeight, sidewalkRise } from "./slabs";
 import type { Season } from "./seasons";
 import type { Sky } from "./light";
+import type { Sight } from "./sight";
 import { alongCar, clearing } from "./clearing";
 import type { Point } from "./geo";
 import { contactShadows, type Contact } from "./contacts";
@@ -33,6 +34,7 @@ export function streetLife(
   const ground = (x: number, z: number) => pavementHeight(heights, x, z);
   const mirror = reflections(render, () => changed(false));
   const eye = new T.Vector3();
+  let sight: Sight | undefined;
   let cars: Awaited<ReturnType<typeof carFleet>> | undefined,
     things: ReturnType<typeof outfit> | undefined,
     road: ReturnType<typeof roadworks> | undefined,
@@ -53,7 +55,8 @@ export function streetLife(
   function arrange() {
     const walking = view?.[2] === 0;
     if (landed && (!walking || landed.left(eye.x, eye.z))) landed = undefined;
-    cars?.follow(eye, landed?.car ?? (walking ? crowded : undefined));
+    if (sight)
+      cars?.follow(sight, eye, landed?.car ?? (walking ? crowded : undefined));
     if (!things || !road || !view) return;
     const [x, z, range] = view;
     things.visible = road.details.visible = range < close;
@@ -199,8 +202,15 @@ export function streetLife(
     /** Where racks and rented bicycles stand. */
     bikes,
     /** Moves the detail to the viewer. Called before each new view is drawn. */
-    follow(camera: T.PerspectiveCamera, x: number, z: number, range: number) {
+    follow(
+      camera: T.PerspectiveCamera,
+      seen: Sight,
+      x: number,
+      z: number,
+      range: number,
+    ) {
       eye.copy(camera.position);
+      sight = seen;
       view = [x, z, range];
       arrange();
     },

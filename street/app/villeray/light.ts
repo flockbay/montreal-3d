@@ -38,6 +38,9 @@ T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment
 export type Sky = keyof typeof skies;
 const softness = [2.2, 1.5];
 
+/** The width under which a thing falls between the points of a shadow map. */
+export const finest = (map: T.Camera) => 0.2 * (map.userData.texel ?? 0);
+
 /** The sun with its shadow maps, and the light of the sky measured from its photograph. */
 export function daylight(phone: boolean) {
   const group = new T.Group();
@@ -46,6 +49,7 @@ export function daylight(phone: boolean) {
     const sun = new T.DirectionalLight();
     sun.castShadow = true;
     sun.shadow.mapSize.set(size, size);
+    sun.shadow.autoUpdate = false;
     group.add(sun, sun.target);
     return sun;
   });
@@ -53,6 +57,8 @@ export function daylight(phone: boolean) {
   group.add(probe);
   const direction = new T.Vector3(0, 1, 0);
   const placed = suns.map(() => ({ at: new T.Vector3(Infinity), extent: 0 }));
+  // Which of the maps no longer show what casts a shadow.
+  const stale = [true, true];
   const basis = new T.Matrix4();
   function place(i: number, x: number, y: number, z: number, extent: number) {
     const sun = suns[i];
@@ -75,6 +81,7 @@ export function daylight(phone: boolean) {
       near: 1,
       far: reach * 2,
     });
+    sun.shadow.camera.userData.texel = texel;
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.normalBias = Math.max(0.03, texel * 1.3);
     sun.shadow.bias = -0.35 * (texel / reach) - 0.00004;
@@ -86,24 +93,43 @@ export function daylight(phone: boolean) {
     group,
     direction,
     color: suns[0].color,
-    /** Moves the shadow maps to the view. Says whether they have to be drawn again. */
-    follow(x: number, y: number, z: number, range: number, force = false) {
+    /** Something that casts a shadow changed. */
+    renew() {
+      stale.fill(true);
+    },
+    /**
+     * Readies the maps that have to be drawn again, one in each frame unless they start from
+     * nothing. Says whether there was one.
+     */
+    refresh(render: T.WebGLRenderer) {
+      const first = stale.indexOf(true);
+      if (first < 0) return false;
+      const empty = suns.some((s) => !s.shadow.map);
+      suns.forEach(({ shadow }, i) => {
+        if (!stale[i] || (i !== first && !empty)) return;
+        shadow.needsUpdate = true;
+        stale[i] = false;
+      });
+      return (render.shadowMap.needsUpdate = true);
+    },
+    /** Moves the shadow maps to the view. */
+    follow(x: number, y: number, z: number, range: number) {
       const extents = [
         T.MathUtils.clamp(range * 0.62, 42, 900),
         T.MathUtils.clamp(range * 3.4, 420, 3400),
       ];
       const spot = new T.Vector3(x, y, z);
-      const stale = extents.some((e, i) => {
+      extents.forEach((e, i) => {
         const { at, extent } = placed[i];
-        return (
-          force ||
-          !(at.distanceTo(spot) < extent * 0.22) ||
-          e > extent * 1.25 ||
-          e < extent * 0.7
-        );
+        if (
+          at.distanceTo(spot) < extent * 0.22 &&
+          e <= extent * 1.25 &&
+          e >= extent * 0.7
+        )
+          return;
+        place(i, x, y, z, e);
+        stale[i] = true;
       });
-      if (stale) extents.forEach((e, i) => place(i, x, y, z, e));
-      return stale;
     },
     frame(n: number) {
       suns.forEach((sun, i) => (sun.shadow.radius = softness[i] + 16 * n));

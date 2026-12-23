@@ -63,10 +63,12 @@ test("only the homes near the viewer are drawn in full", () => {
   const all = visible("outline");
   const [x, z] = named[100].a;
   group.focus(x, z);
+  while (group.advance());
   const full = visible("full");
   assert.ok(full > 0 && full <= 16);
   assert.ok(visible("outline") < all);
   group.focus(9000, 9000);
+  while (group.advance());
   assert.equal(visible("full"), 0);
   assert.equal(visible("plain"), 0);
   assert.equal(visible("outline"), all);
