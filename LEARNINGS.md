@@ -4,6 +4,50 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="shop-portraits"></a>
+## 2026-12-23 | Can street photos make each shop front recognisable?
+
+Shops looked alike because they shared one window grid, a full-width board, frosted film, random colours and invented lamps and neon. Straightened Mapillary crops with rulers were read by Sonnet into a strict schema, then drawn by one shared compiler (`neighbourhood/shop_portraits.py`, `shopPortraits.ts`). A photo newer than the June 2025 survey of premises decides the name.
+
+- *Outcome.* 365 of 741 fronts are drawn from a dated photo of that shop: 319 readings were clear, 63 partial, 14 showed nothing and 17 could not be used. Newer photos renamed 11 fronts. The others keep a generic front, more varied than before.
+- *Limits.* Compared by eye, without an accuracy score. Villeray is now development data. Most photos predate the survey. Walls without a drawing keep a guessed colour above the shop, arched windows are square and corner entrances are flat.
+- *Next test.* Take the colour of the upper wall from the same photos, then run the frozen method on an unseen street.
+
+<a id="cycle-lanes"></a>
+## 2026-12-23 | Can each cycle route be drawn as it was built?
+
+Views from above made from the newest panoramas gave about 25 cross-sections, kept by city route number in `neighbourhood/cycling_seen.json` and tested as geometry (`cycle_lanes.py`). [Dates and disagreements per street](neighbourhood/cycling_notes.md) are listed apart.
+
+- *Outcome.* All 194 routes have a cross-section: REV with blue lines, posts and platforms, kerbs, planted islands, painted lanes, sharrows, a vélorue and park paths. Parked cars, traffic lanes and stop lines make room. The current city network is identical to ours, yet photos contradict it: Jean-Talon has a lane on one side only, two blocks of Villeray have both, two of Chabot have none.
+- *Limits.* Distances are within about 10%, from one or two views per block. The island on Christophe-Colomb from Villeray to Jarry is inferred from tree positions. De Castelnau and Chabot were rebuilt in 2026 and are drawn from 2024 photos. Removing the posts in winter follows practice elsewhere.
+- *Next test.* Unseen streets, and photos of the works of 2026.
+
+<a id="small-landmarks"></a>
+## 2026-12-23 | Can small landmarks be modelled from street panoramas and lidar alone?
+
+Twelve buildings were modelled by hand, each from several dates of Mapillary panoramas, with plan and roof from city data: the CPE Chez nous chez vous, the presbytery and the school Sainte-Cécile, Saint-Thomas-Apôtre, Maison Bellarmin, a former bank and a house with a copper parapet on Saint-Hubert, Centre Lajeunesse, Carrefour Villeray, Théâtre Aux Écuries, École Marie-Favery and L'Escargot Futé.
+
+- *Outcome.* Twelve recognisable buildings of about 20,000 triangles up close and under 1,000 from afar. These are hand-made and count for nothing in automatic reconstruction.
+- *What helped.* Panoramas flattened on the mapped wall. Swapping the two ends of a wall gives a mirror image, which reads as plausible. The map had L'Escargot Futé at 5.6 m and the photos at 8.3 m.
+- *Limits.* Rears are guessed where no photo shows them, and colours are matched by eye.
+- *Next test.* Flag every mapped height that disagrees with the photos.
+
+<a id="image-audit"></a>
+## 2026-12-23 | Did we use every public photo of Villeray?
+
+No. Mapillary holds 40,445 photos in the district, 35,205 of them panoramas; 10,081 were downloaded and 8,900 serve a drawn home. Of 9,428 addresses, 2,168 are drawn from their own photos, 294 were read and held back, 4,022 have photos in reach that nobody read and 2,944 have none.
+
+- *Best next.* 880 homes with three or more panoramas without leaves, starting with the 309 wide ones (1,314 photos), then 1,665 wide homes seen in summer only. Quebec's lidar of November 2023 (CC BY 4.0) can correct heights and roofs.
+- *Other sources.* KartaView adds about 98 homes. Google Street View, Apple Look Around, Bing Streetside, Centris and the CMM aerial photos may not be used.
+
+<a id="roof-streaks"></a>
+## 2026-12-23 | Why do some roofs show streaks?
+
+Every block was raised without a browser, and level surfaces of different colours within 1.5 mm of each other were measured. Triangles without area flooded a whole row with one home's colour on 5 buildings, and stains shared one height on about 930. Each stain, repair and seam now has its own height: the overlap fell from 3,200 m² to 6 m².
+
+- *Limits.* Walls and sidewalks were sampled by eye only.
+- *Next test.* Sweep the lanes and a neighbouring district the same way.
+
 <a id="phone-memory"></a>
 ## 2026-12-23 | Why did the faster viewer crash on the iPhone?
 

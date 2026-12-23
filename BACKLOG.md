@@ -44,7 +44,14 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] Drop views where another building stands in front of the home.
 - [ ] Ground steps: doors at sidewalk level still get a stoop, and wide steps are drawn narrow.
 - [ ] Roof edges: put arched parapets in the plane of the wall and draw finials, brackets and shingled overhangs.
-- [ ] Shop fronts: recessed entrances, angled glass and doors that reach the ground.
+- [x] [Draw shop fronts from dated photos](LEARNINGS.md#shop-portraits). Corner entrances and arched windows are still flat and square.
+- [x] [Draw every cycle route as built](LEARNINGS.md#cycle-lanes).
+- [x] [Stop roofs from flickering](LEARNINGS.md#roof-streaks).
+- [x] [Model twelve smaller landmarks](LEARNINGS.md#small-landmarks).
+- [ ] More landmarks: École Hélène-Boullé (yard side), École Gadbois, Banque Nationale at Saint-Denis and Jarry, Aréna Jean-Rougeau, Eugenio-Pacelli, Académie de Roberval, Saint-Gabriel-Lalemant and 7560 Saint-Gérard.
+- [ ] [Read the 309 wide homes with photos without leaves, then the other 571](LEARNINGS.md#image-audit).
+- [ ] Correct heights and roofs with Quebec's lidar of November 2023.
+- [ ] Stop medians from crossing the junctions at Crémazie and Saint-Hubert and at De Lorimier.
 - [ ] Give outside stairs their own colour. They take the balcony's.
 
 ## Municipal reconstruction across streets
