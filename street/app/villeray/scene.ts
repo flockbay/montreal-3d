@@ -15,6 +15,7 @@ import {
 import { storefronts } from "./storefront";
 import { network, signs, pickPole } from "./streetFurniture";
 import { parkScene, type Park } from "./park";
+import { stadium } from "./landmarks/stadium";
 import {
   pickRoute,
   routeCenter,
@@ -265,6 +266,8 @@ export async function start(
   world.add(paths.grass.mesh);
   const park = fields && parkScene(fields, data.heights, paths.snow, refresh);
   if (park) world.add(park);
+  const arena = stadium(data.heights, paths.snow, [surface.material], phone);
+  world.add(arena);
   paths.grass.mesh.receiveShadow = true;
   const dome = skyDome(phone, refresh);
   world.add(dome);
@@ -307,6 +310,7 @@ export async function start(
     paths.snow.value = season === "winter" ? 1 : 0;
     architecture.setWinter(season === "winter");
     park?.setWinter(season === "winter");
+    arena.setWinter(season === "winter");
     const turf = paths.grassTint.value;
     if (season === "autumn") turf.setRGB(1.55, 0.91, 0.72);
     else if (season === "spring") turf.setRGB(0.96, 1.25, 1.01);
@@ -329,6 +333,7 @@ export async function start(
   const outside = (x: number, z: number) =>
     !inside([x, z], data.jarry.pond) &&
     !park?.solid(x, z) &&
+    !arena.solid(x, z) &&
     !hits.some(
       ({ b, r }) =>
         Math.abs(b.center[0] - x) <= r &&
@@ -566,6 +571,7 @@ export async function start(
     architecture.visible = municipalOn && r < 500;
     trees.setRange(r);
     park?.setRange(r);
+    arena.follow(camera.position);
     showDrives.value = architecture.visible;
     if (trees.frontage)
       trees.frontage.visible = architecture.visible && !paths.snow.value;
