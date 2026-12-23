@@ -13,7 +13,7 @@ const oak: Finish = ["boards", "#41362d"];
 const white: Finish = ["paint", "#dad8d0"];
 const roofing: Finish = ["metal", "#3f4a45"];
 const cap: Finish = ["metal", "#4c5250"];
-const membrane: Finish = ["gravel", "#aaa8a1"];
+const membrane: Finish = ["gravel", "#6f6e6a"];
 const metal: Finish = ["metal", "#85867f"];
 
 // Heights as read off the photographs, with the garden at the foot.

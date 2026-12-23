@@ -14,7 +14,7 @@ const blue: Finish = ["paint", "#76899c"];
 const cap: Finish = ["metal", "#4b4a46"];
 const painted: Finish[] = [["paint", "#5f6d86"], ["paint", "#8d9668"], ["paint", "#bdb9bf"], ["paint", "#c9c6c8"], ["paint", "#8a5f70"], ["paint", "#ac9a6c"]];
 const grey: Finish = ["paint", "#b4b6b4"];
-const membrane: Finish = ["gravel", "#a3a19a"];
+const membrane: Finish = ["gravel", "#6f6e6a"];
 const metal: Finish = ["metal", "#85867f"];
 
 // Heights as read off the photographs, with the lawn at the foot.

@@ -101,7 +101,6 @@ function build(kit: Kit) {
   name(kit, front, 5.1);
   flatRoof(kit, whole, top - foot, membrane, black, { parapet: 0.4, h: 0.09, out: 0.05 });
   for (const [u, v] of [[4, -6], [7, -14]] as P2[]) vent(kit, u, top - foot - 0.4, v, metal, 0.9, 0.25);
-  if (!kit.far) kit.course([[5, -9], [8, -9], [8, -12], [5, -12]].reverse() as P2[], top - foot - 0.4, [[0, 0], [0, 1.1], [-1.5, 1.1]], metal, { closed: true });
   fence(kit, [[-1.15, -2.6], [-0.95, 0.1], [-0.35, 1.05], [0.6, 1.4], [10.4, 1.4]]);
 }
 

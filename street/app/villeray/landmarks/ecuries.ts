@@ -12,7 +12,7 @@ const green: Finish = ["paint", "#5fae5c"];
 const white: Finish = ["paint", "#d9d9d6"];
 const print: Finish = ["paint", "#77787a"];
 const concrete: Finish = ["limestone", "#a39c90"];
-const membrane: Finish = ["gravel", "#8b8983"];
+const membrane: Finish = ["gravel", "#4f4f4e"];
 const metal: Finish = ["metal", "#8a8c88"];
 
 // Heights as read off the photographs, with the sidewalk at the foot.
