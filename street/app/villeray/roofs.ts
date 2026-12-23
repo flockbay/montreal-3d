@@ -103,6 +103,8 @@ const middle = (r: Point[]): Point => [
 /** The convex shape two convex shapes share. */
 export function shared(a: Point[], b: Point[]): Point[] {
   const turn = Math.sign(area(b));
+  // Outlines with corners along a straight wall are cut into some triangles without a surface.
+  if (!turn) return [];
   let kept = a;
   for (let i = 0; i < b.length && kept.length; i++) {
     const [x, z] = b[i],

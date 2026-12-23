@@ -74,6 +74,15 @@ test("two overlapping squares share their overlap, whichever way they turn", () 
   assert.deepEqual(shared(a, square(9, 9, 1, 1)), []);
 });
 
+test("three corners in one line share nothing with a roof", () => {
+  const roof = square(0, 0, 4, 4);
+  for (const line of [
+    [[0, 0], [2, 0], [4, 0]],
+    [[1, 1], [2, 2], [3, 3]],
+  ])
+    assert.deepEqual(shared(roof, line), []);
+});
+
 test("rounding an outline keeps it inside itself", () => {
   const ring = square(0, 0, 8, 8);
   const soft = rounded(ring);
