@@ -199,9 +199,15 @@ export function pavement(
               ctx.strokeStyle = shade;
               ctx.stroke(path);
             }
-            ctx.globalCompositeOperation = "source-over";
+            // Asphalt runs on under the kerb, which hides where the two meet.
+            ctx.globalCompositeOperation = "destination-over";
+          } else {
+            ctx.lineWidth = 0.4;
+            ctx.strokeStyle = ctx.fillStyle;
+            ctx.stroke(path);
           }
           ctx.fill(path, "evenodd");
+          ctx.globalCompositeOperation = "source-over";
         }
       }
       for (const bed of treeBeds(data.walk, data.trees, inside, x, z)) {

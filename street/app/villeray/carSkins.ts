@@ -368,7 +368,7 @@ export function carSheets(models: CarModel[], scale: number) {
       disc(p, m.wheel * 26, "#2a2b2c", "satin");
     }
     const lampTop = Math.min(belt(0.12) - 0.02, belt(0) + 0.05),
-      lampDeep = van ? 0.26 : 0.145;
+      lampDeep = van ? 0.17 : 0.145;
     const swept = pickup || van ? 0.17 : 0.46;
     const clearLamp = (p: Spot, q: Spot) =>
       shade(p, q, "#d5d9db", "#6d7275", "#c4c8ca", "#3a3d40");
