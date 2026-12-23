@@ -12,8 +12,8 @@ import {
 } from "./kit.ts";
 import { box, chamfered, cross, handrail, parapet, pave, plot, row, steps, tiers, vent } from "./parts.ts";
 
-const brick: Finish = ["yellowbrick", "#9a886a"];
-const stud: Finish = ["yellowbrick", "#8b7859"];
+const brick: Finish = ["yellowbrick", "#96876f"];
+const stud: Finish = ["yellowbrick", "#87775d"];
 const plum: Finish = ["paint", "#553c40"];
 const cream: Finish = ["limestone", "#d6d3c8"];
 const soffit: Finish = ["paint", "#c9c5b8"];

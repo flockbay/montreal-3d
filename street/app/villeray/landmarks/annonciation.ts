@@ -13,8 +13,8 @@ import {
 } from "./kit.ts";
 import { box, chamfered, door, handrail, pave, plot, row, steps, tiers, vent } from "./parts.ts";
 
-const brick: Finish = ["yellowbrick", "#877a64"];
-const dark: Finish = ["yellowbrick", "#6f6351"];
+const brick: Finish = ["yellowbrick", "#7e7567"];
+const dark: Finish = ["yellowbrick", "#686055"];
 const stone: Finish = ["limestone", "#b9b1a4"];
 const concrete: Finish = ["limestone", "#a29e94"];
 const white: Finish = ["paint", "#dcdcd6"];
