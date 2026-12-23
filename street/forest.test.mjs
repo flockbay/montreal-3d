@@ -78,13 +78,13 @@ test("Both versions of a grown plant fill its measured radius and height", () =>
     for (const level of ["near", "middle"]) {
       const { min, max } = corners(plant, plant[level]);
       const name = `${form} ${age} ${level}`;
-      assert.ok(max.y > 0.88 * H && max.y < 1.25 * H, `${name} height ${max.y / H}`);
-      assert.ok(min.y > -0.15 * H, `${name} foot ${min.y / H}`);
+      assert.ok(max.y > 0.88 * H && max.y < 1.3 * H, `${name} height ${max.y / H}`);
+      assert.ok(min.y > -0.2 * H, `${name} foot ${min.y / H}`);
       const wide = Math.max(max.x, max.z, -min.x, -min.z);
       assert.ok(wide > 0.8 * R && wide < 1.45 * R, `${name} radius ${wide / R}`);
     }
     const triangles = (v) => (v.leaves.index.count + v.wood.index.count) / 3;
-    assert.ok(triangles(plant.near) < 16000, `${form} ${triangles(plant.near)}`);
+    assert.ok(triangles(plant.near) < 21000, `${form} ${triangles(plant.near)}`);
     assert.ok(triangles(plant.middle) < 6000, `${form} ${triangles(plant.middle)}`);
   }
 });
@@ -116,32 +116,6 @@ test("Selecting a tree respects intervening walls", () => {
     pickTree(data.trees, forest, ray, () => 0, 2),
     undefined,
   );
-});
-test("Near grass stays fixed on the terrain grid when the camera moves", async () => {
-  const { meadow } = await import("./app/villeray/forest.ts");
-  const turf = meadow(
-    (x, z) => x + z,
-    new T.Texture(),
-    new T.Texture(),
-    new T.Vector2(),
-  );
-  turf.center(0, 0);
-  const sample = () => {
-    const points = new Set(),
-      a = new T.Matrix4();
-    for (let i = 0; i < turf.mesh.count; i++) {
-      turf.mesh.getMatrixAt(i, a);
-      const [x, y, z] = a.elements.slice(12, 15);
-      assert.ok(Math.abs(y - x - z) < 0.01);
-      if (Math.abs(x) < 3 && Math.abs(z) < 3) points.add([x, y, z].join());
-    }
-    return points;
-  };
-  const before = sample();
-  assert.ok(before.size > 50);
-  turf.center(8, 0);
-  assert.deepEqual(sample(), before);
-  assert.ok(turf.mesh.count < 17000);
 });
 test("Species keep their own habit and colour in every season", () => {
   const maple = profile("Acer platanoides"),

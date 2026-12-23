@@ -1,6 +1,6 @@
 import * as T from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
-import type { Plant } from "./growth.ts";
+import { needled, type Plant } from "./growth.ts";
 import { glsl, plantMaterial } from "./leafage.ts";
 
 // Each plant is photographed from six sides at four heights above the horizon.
@@ -44,7 +44,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
     new T.ShaderMaterial({
       glslVersion: T.GLSL3,
       side: T.DoubleSide,
-      uniforms: { ...place, map: { value: null }, thin: { value: 0 } },
+      uniforms: { ...place, map: { value: null }, thin: { value: 0 }, fade: { value: new T.Vector2() } },
       vertexShader: `
         in vec4 reach, light;
         uniform vec3 right, up, towards, stature;
@@ -66,11 +66,12 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
         in vec3 seen;
         uniform sampler2D map;
         uniform float thin;
+        uniform vec2 fade;
         layout( location = 0 ) out vec4 slope;
         layout( location = 1 ) out vec4 tone;
         void main() {
           vec4 s = vec4( .45, .5, 1., 1. );
-          ${wood ? "" : "s = texture( map, at ); s.rgb /= max( s.a, .02 ); s.a *= smoothstep( .12, .45, abs( normalize( cross( dFdx( seen ), dFdy( seen ) ) ).z ) ); if ( s.a < mix( .4, .04 + .7 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ), thin ) ) discard;"}
+          ${wood ? "" : "s = texture( map, at ); s.rgb /= max( s.a, .02 ); s.a *= smoothstep( fade.x, fade.y, abs( normalize( cross( dFdx( seen ), dFdy( seen ) ) ).z ) ); if ( s.a < mix( .4, .04 + .7 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ), thin ) ) discard;"}
           slope = vec4( lit.xyz * .4 + .5, 1. );
           tone = vec4( lit.w, s.r, s.b, s.g );
         }`,
@@ -124,6 +125,8 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
     list.forEach((plant, n) => {
       const { map, share, naked } = dress(plant);
       foliage.uniforms.thin.value = +naked;
+      if (needled(plant.leaf) && !naked) foliage.uniforms.fade.value.set(0.02, 0.14);
+      else foliage.uniforms.fade.value.set(0.12, 0.45);
       leaves.geometry = plant.near.leaves;
       wood.geometry = plant.near.wood;
       foliage.uniforms.map.value = map;

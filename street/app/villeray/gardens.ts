@@ -1,7 +1,7 @@
 import * as T from "three";
 import { height, type District } from "./geo";
 import { ageOf, leafColors, profile, trunkRadius, type Forest } from "./forest";
-import { growPlant, stature, type Age, type Form, type Leaf, type Plant } from "./growth";
+import { growPlant, needled, stature, type Age, type Form, type Leaf, type Plant } from "./growth";
 import { leafMaterial, leafSheet, shared, sprigMaterial, woodMaterial } from "./leafage";
 import { parkFurniture } from "./model";
 import { capacity, pageOf, portraits, type Portraits } from "./portraits";
@@ -359,12 +359,12 @@ export function gardens(
   const foliage = new Map<string, T.MeshLambertMaterial>();
   function leaves(leaf: Leaf, level: "near" | "middle") {
     const key = leaf + level;
-    if (!foliage.has(key)) foliage.set(key, keep(leafMaterial(sheet(leaf), level)));
+    if (!foliage.has(key)) foliage.set(key, keep(leafMaterial(sheet(leaf), level, needled(leaf) ? "needles" : undefined)));
     return foliage.get(key)!;
   }
   const wintry = new Map<string, T.MeshLambertMaterial>();
   function bare(level: "near" | "middle") {
-    if (!wintry.has(level)) wintry.set(level, keep(leafMaterial(sheet("twigs"), level, true)));
+    if (!wintry.has(level)) wintry.set(level, keep(leafMaterial(sheet("twigs"), level, "twigs")));
     return wintry.get(level)!;
   }
   function plant(model: Plant, n: number) {

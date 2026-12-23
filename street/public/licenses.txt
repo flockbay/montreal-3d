@@ -63,3 +63,7 @@ Skies
 Poly Haven, CC0. Resized HDR panoramas split into a picture and a brightness map.
 https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 https://polyhaven.com/a/syferfontein_18d_clear_puresky
+
+Trees of private yards
+Found in the 2015 aerial laser survey and the 2018 provincial orthophoto. Neither is included; only place, height, width and brightness of each crown are.
+Leaves, bark colours and boughs of all trees are drawn by this project.
