@@ -1,6 +1,7 @@
 import * as T from "three";
 import { subdivide, type Vertex } from "./slabs";
 import type { Point } from "./geo";
+import { laneWear } from "./lanes";
 import type { pavingScans } from "../paving";
 
 /** x and z of both ends, width, and 0 white, 1 yellow or 2 a bicycle at a heading. */
@@ -438,32 +439,19 @@ export function roadworks(
   };
   for (const [asphalt, poor, leafy, ring] of data.alleys) {
     const under = layer(...ring[0], 0);
-    under.area(ring, asphalt ? "asphalt" : "concrete", poor / 3);
-    for (let i = 0; i < ring.length; i++) {
-      const p = ring[i],
-        q = ring[(i + 1) % ring.length],
-        l = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      if (l < 9) continue;
-      const wide = leafy ? 1.5 : 0.62;
-      // The band lies inside the lane, thickest at its edge.
-      let area = 0;
-      ring.forEach((a, k) => {
-        const b = ring[(k + 1) % ring.length];
-        area += a[0] * b[1] - b[0] * a[1];
-      });
-      const s = Math.sign(area) || 1;
-      const nx = (-(q[1] - p[1]) / l) * s,
-        nz = ((q[0] - p[0]) / l) * s;
-      const path: Point[] = [
-        [p[0] + (nx * wide) / 2, p[1] + (nz * wide) / 2],
-        [q[0] + (nx * wide) / 2, q[1] + (nz * wide) / 2],
-      ];
-      under.band(
-        s > 0 ? path.reverse() : path,
-        wide,
-        "verge",
-        leafy ? 1 : 0.25 + poor * 0.15,
+    under.area(ring, asphalt ? "asphalt" : "concrete", 0.3 + poor * 0.23);
+    const over = layer(...ring[0], 1);
+    const { bands, drains } = laneWear(ring, poor, leafy > 0);
+    for (const { path, width, kind, seed } of bands)
+      (kind === "patch" || kind === "wear" ? under : over).band(
+        path,
+        width,
+        kind,
+        seed,
       );
+    for (const [x, z, heading] of drains) {
+      under.square(x, z, heading, 2.6, 2, "stain", 0.7);
+      over.square(x, z, heading, 0.62, 0.62, "drain", 0.5);
     }
   }
   for (const [

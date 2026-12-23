@@ -135,14 +135,6 @@ export const landBody = `
    float trodden=(1.-smoothstep(0.,.9,lawnEdge))*.42*smoothstep(.45,.75,mottle(plane*.11+7.));
    rgb=mix(rgb,lawnColor(plane,trodden,px,relief),grassy);
  }
- // Beyond the district, where a roadway lies in no street, the photograph is the ground.
- float beyond=smoothstep(-.6,.6,region.b)*(1.-smoothstep(-1.2,-.2,region.g));
- if(beyond>0.){
-   vec3 photo=texture2D(map,mapSpot(plane)).rgb;
-   float grain=1.+textureTone(aggregate,plane*.31,.51)*1.6*(1.-smoothstep(.03,.4,px));
-   rgb=mix(rgb,photo*grain,beyond);
-   relief*=1.-beyond;
- }
  if(region.g>-.4){
    // Beside water both distances are positive, and the lawn runs on to the bank.
    float blend=smoothstep(-soft,soft,region.g)*(1.-smoothstep(.1,.5,region.r));

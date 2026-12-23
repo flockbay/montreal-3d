@@ -103,6 +103,8 @@ export const cables: { y: number; out: number; thick: number; sag: number }[] =
     { y: 6.7, out: 0.2, thick: 0.028, sag: 0.6 },
     { y: 6.35, out: 0.2, thick: 0.02, sag: 0.62 },
   ];
+/** Metres between the most a pole leans one way and the other, at its top. */
+export const poleLean = 0.8;
 /** A wooden pole of the electricity network, sometimes with a transformer. */
 export function hydroPole(
   kit: Kit,
@@ -110,7 +112,7 @@ export function hydroPole(
   luck: number,
   fine: boolean,
 ) {
-  const lean = (luck - 0.5) * 0.16;
+  const lean = (luck - 0.5) * poleLean;
   kit.of(wood[Math.floor(luck * 2.99)]);
   kit.tube(
     [

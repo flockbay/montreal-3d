@@ -80,16 +80,29 @@ export function wallTone(
   const use = useOf(b);
   if (use === "shed") {
     const roll = random();
-    if (roll < 0.3)
+    if (roll < 0.26)
       return { color: weathered(pick(rearBricks, random)), surface: 1 };
-    if (roll < 0.72)
+    if (roll < 0.44)
       return {
-        color: new T.Color(pick(claddings, random)),
-        surface: surfaceOf("siding"),
+        color: new T.Color(pick(["#8f8d86", "#9b978c", "#7f7e79"], random)),
+        surface: surfaceOf("concrete"),
+      };
+    // Bare or painted boards, and sheets of metal.
+    if (roll < 0.76)
+      return {
+        color: new T.Color(
+          pick(
+            ["#7b7063", "#6a6055", "#8a7a66", "#5d3f34", "#4a5a4d", "#6e6a62"],
+            random,
+          ),
+        ),
+        surface: surfaceOf("boards"),
       };
     return {
-      color: new T.Color(pick(["#8b7a66", "#6d6256", "#9a9385"], random)),
-      surface: surfaceOf(roll < 0.88 ? "boards" : "stucco"),
+      color: new T.Color(
+        pick(["#8e9490", "#7a7d7c", "#8a9698", "#9a8c79", "#6f7f79"], random),
+      ),
+      surface: surfaceOf(roll < 0.9 ? "panel" : "siding"),
     };
   }
   if (use === "works" && random() < 0.35)
@@ -460,6 +473,56 @@ export class Dresser {
               style: w.surface > 3 ? 3 : 0,
             },
           );
+    }
+  }
+  /** One wall of a room on a roof: homes open onto a terrace, machines only need a door. */
+  rooftop(w: Wall, way: boolean, home: boolean) {
+    const run = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    const random = numbers(w.seed);
+    const frame = pick(metalFrames, random);
+    const tall = Math.min(2.05, w.top - w.foot - 0.45);
+    if (run < 1.4 || tall < 1.6) return;
+    if (!home) {
+      if (way)
+        this.open(w, run * 0.3, w.foot + 0.04, 0.92, tall, "steel", {
+          frame: "#6f7476",
+          style: 3,
+        });
+      else if (run > 3 && random() < 0.6)
+        this.open(w, run / 2, w.foot + 0.9, 1.3, 0.8, "louvre", {
+          frame: "#6f7476",
+          style: 3,
+        });
+      return;
+    }
+    if (way) {
+      const wide = Math.min(2.4, run - 0.5);
+      this.open(w, run / 2, w.foot + 0.04, wide, tall, "patio", {
+        frame,
+        behind: 3,
+        style: 3,
+      });
+      if (run > wide + 2.6)
+        for (const u of [0.9, run - 0.9])
+          this.open(w, u, w.foot + 0.85, 0.85, tall - 0.8, "sash", {
+            frame,
+            style: 3,
+          });
+    } else if (run > 2.4 && random() < 0.75) {
+      const n = Math.max(1, Math.floor(run / 3));
+      for (let i = 0; i < n; i++)
+        this.open(
+          w,
+          ((i + 0.5) * run) / n,
+          w.foot + 0.85,
+          1.1,
+          tall - 0.8,
+          "slider",
+          {
+            frame,
+            style: 3,
+          },
+        );
     }
   }
   /** One long side of a garage or shed. */

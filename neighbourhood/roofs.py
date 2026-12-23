@@ -17,19 +17,23 @@ import cv2 as cv
 import numpy as np
 import rasterio
 import shapely as sh
+import shapely.ops
 from shapely.affinity import affine_transform, translate
 
 from neighbourhood.district import E, N, ROOT, WORK
 from neighbourhood.elevation import layer as records
 from neighbourhood.roof_levels import cuts, partition
+from neighbourhood.roof_rooms import candidates, judge, outlined
 
-PHOTO = ROOT / "runs/roofs/aerial.tif"
+PHOTO = ROOT.parent / "aerial/district.tif"
 PUBLIC = ROOT / "street/public/district"
 OUT = PUBLIC / "roofs.bin"
 PIXEL = 0.2
 GREY = np.array([0.3, 0.6, 0.1], "f")
 # Shadows in the photograph fall this way, in x and z.
 SHADOW = np.array([0.77, -0.64])
+# How far the photograph moves a roof for each metre of its height, in x and z.
+LEAN = np.array([0.085, -0.07])
 
 KINDS = ["vent", "hood", "skylight", "hatch", "unit", "room"]
 MATERIALS = ["gravel", "membrane", "shingle", "metal"]
@@ -269,41 +273,43 @@ def coping(part, corner, shown):
     return np.median(rgb[order[len(order) // 2 :]], axis=0)
 
 
-def rooms(footprint, height, surface, geo):
-    """Rooms and raised halls on a large roof, from the laser survey of 2015."""
+def rooms(footprint, homes, fronts, residential, surface, geo, part, corner, tally):
+    """Rooms on a large roof that both the laser survey of 2015 and the photograph of 2018 show."""
     x0, z0, x1, z1 = footprint.bounds
     xs, zs = np.arange(math.floor(x0), x1) + 0.5, np.arange(math.floor(z0), z1) + 0.5
-    r, c = rasterio.transform.rowcol(geo, xs + E, np.full(len(xs), N - zs[0]))[1], None
-    cols = np.asarray(r)
-    rows = np.asarray(rasterio.transform.rowcol(geo, np.full(len(zs), xs[0] + E), N - zs)[0])
-    ok = (cols >= 0).all() and (rows >= 0).all() and (cols < surface.shape[1]).all() and (rows < surface.shape[0]).all()
-    if not ok:
-        return []
-    h = surface[np.ix_(rows, cols)]
+
+    def height(x, z):
+        r, c = rasterio.transform.rowcol(geo, x + E, N - z)
+        return surface[r, c] if 0 <= r < surface.shape[0] and 0 <= c < surface.shape[1] else np.nan
+
+    h = np.array([[height(x, z) for x in xs] for z in zs])
     gx, gz = np.meshgrid(xs, zs)
-    core = sh.contains_xy(footprint.buffer(-1.2), gx, gz)
+    core = sh.contains_xy(footprint.buffer(-1.2), gx, gz) & np.isfinite(h)
     if core.sum() < 60:
         return []
-    level = np.nanmedian(h[core])
-    up = (core & (h > level + 1.7) & (h < level + 14)).astype(np.uint8)
-    up = cv.morphologyEx(up, cv.MORPH_OPEN, np.ones((2, 2), np.uint8))
-    n, label, stats, _ = cv.connectedComponentsWithStats(up, connectivity=4)
+    grey = cv.GaussianBlur((part @ GREY).astype("f"), (0, 0), 1)
     found = []
-    for i in range(1, n):
-        part = label == i
-        count = int(part.sum())
-        rise = float(np.median(h[part]) - level)
-        rough = float(np.median(abs(h[part] - np.median(h[part]))))
-        # Tree crowns are rough, walls of a room are not.
-        if count < 6 or rough > 0.45:
-            continue
-        ys, xs_ = np.nonzero(part)
-        (cx, cz), (w, d), turn = cv.minAreaRect(np.column_stack([xs_, ys]).astype("f"))
-        w, d = w + 1, d + 1
-        if count < 0.62 * w * d or count > 0.45 * core.sum() or min(w, d) < 1.8:
-            continue
-        found.append([xs[0] + cx, zs[0] + cz, w, d, math.radians(turn), min(rise, 9)])
+    for room in candidates(core, h, xs, zs):
+        # The photograph leans with height.
+        sharp = lambda q: outlined(q, grey, corner, LEAN * min(q[5], 20))
+        kept, reason = judge(room, footprint, homes, fronts, height, sharp, residential)
+        tally[f"room: {reason or 'kept'}"] += 1
+        if kept:
+            found.append(kept)
     return found
+
+
+def towards(shed, lanes):
+    """The direction from a small building to the back lane beside it."""
+    c = shed.centroid
+    i = lanes.query_nearest(shed, max_distance=7)
+    if not len(i):
+        return None
+    p = sh.ops.nearest_points(shed, lanes.geometries[i[0]])[1]
+    # Straight out of the wall that faces the lane, not towards its nearest corner.
+    away = math.atan2(p.y - c.y, p.x - c.x)
+    turn = axis(shed)
+    return turn + round((away - turn) / (math.pi / 2)) * math.pi / 2
 
 
 def axis(shape):
@@ -327,6 +333,8 @@ def build(photo, out):
     with rasterio.open(ROOT / "data/surface.tif") as f, rasterio.open(ROOT / "data/ground.tif") as g:
         surface = f.read(1, masked=True).filled(np.nan) - g.read(1, masked=True).filled(np.nan)
         geo = f.transform
+    life = json.loads(gzip.decompress((PUBLIC / "streetlife.bin").read_bytes()))
+    lanes = sh.STRtree([sh.Polygon(a[3]).buffer(0) for a in life["alleys"]])
     result, tally = {}, Counter()
     leans = []
     for b in data["buildings"]:
@@ -344,7 +352,7 @@ def build(photo, out):
         if seen:
             coords = [sh.get_coordinates(p.exterior) for p in parts]
             lines = [(a, c) for ring in coords for a, c in zip(ring, ring[1:])]
-            usual = np.array([0.085, -0.07]) * min(b["h"], 20)
+            usual = LEAN * min(b["h"], 20)
             move, _ = lean(cv.GaussianBlur(part @ GREY, (0, 0), 1), lines, *corner, usual)
             leans.append([*g.centroid.coords[0], b["h"], *move])
             metal = coping(part, corner, translate(g, *move))
@@ -385,14 +393,19 @@ def build(photo, out):
         entry = {"a": round(turn, 3), "u": units}
         if seen and metal is not None:
             entry["k"] = encoded(albedo(metal))
-        if g.area > 350 and not b.get("pitch"):
-            large = rooms(g, b["h"], surface, geo)
+        if seen and g.area > 350 and not b.get("pitch"):
+            fronts = [(f["a"], f["b"]) for f in b["faces"]]
+            large = rooms(g, parts, fronts, b["use"] == "residential", surface, geo, part, corner, tally)
             if large:
+                # Middle, sides, turn, rise above the roof, and the level of that roof above the ground.
                 entry["rooms"] = [
-                    [round(x - b["center"][0], 1), round(z - b["center"][1], 1), round(w, 1), round(d, 1), round(t, 3), round(h, 1)]
-                    for x, z, w, d, t, h in large
+                    [round(x - b["center"][0], 1), round(z - b["center"][1], 1), round(w, 1), round(d, 1), round(t, 3), round(h, 1), round(low, 1)]
+                    for x, z, w, d, t, h, low in large
                 ]
-                tally["room"] += len(large)
+        if b["h"] < 4.3 and g.area < 90:
+            way = towards(g, lanes)
+            if way is not None:
+                entry["g"] = round(way, 2)
         result[b["id"]] = entry
     text = json.dumps(result, separators=(",", ":"))
     out.write_bytes(gzip.compress(text.encode(), 9, mtime=0))

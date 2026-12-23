@@ -30,7 +30,7 @@ export function streetLife(
   const ground = (x: number, z: number) => pavementHeight(heights, x, z);
   const mirror = reflections(render, () => changed(false));
   const eye = new T.Vector3();
-  let cars: ReturnType<typeof carFleet> | undefined,
+  let cars: Awaited<ReturnType<typeof carFleet>> | undefined,
     things: ReturnType<typeof outfit> | undefined,
     road: ReturnType<typeof roadworks> | undefined,
     painted = true;
@@ -79,7 +79,7 @@ export function streetLife(
           );
         }),
     );
-    cars = carFleet(free, ground, snow, mirror, phone);
+    cars = await carFleet(free, ground, snow, mirror, phone, signal);
     things = outfit({ ...life, cars: free }, ground, snow, mirror, phone);
     road = roadworks(
       life,

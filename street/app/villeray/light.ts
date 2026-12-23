@@ -141,6 +141,7 @@ export function skyDome(phone: boolean, changed: () => void) {
     peak: { value: 6 },
     haze: { value: new T.Color() },
     strength: { value: 1 },
+    tidy: { value: 0 },
   };
   const dome = new T.Mesh(
     new T.SphereGeometry(1, 48, 24),
@@ -158,7 +159,7 @@ export function skyDome(phone: boolean, changed: () => void) {
         }`,
       fragmentShader: `
         uniform sampler2D photo;
-        uniform float peak, strength;
+        uniform float peak, strength, tidy;
         uniform vec3 haze;
         varying vec3 way;
         void main() {
@@ -166,6 +167,8 @@ export function skyDome(phone: boolean, changed: () => void) {
           vec2 uv = vec2( atan( d.x, -d.z ) / 6.2831853 + .5, clamp( asin( clamp( d.y, 0., 1. ) ) / 1.5707963, .002, .998 ) );
           vec3 light = pow( textureLod( photo, uv, 0. ).rgb, vec3( 2.2 ) ) * peak;
           light = mix( haze, light, smoothstep( -.004, .075, d.y ) );
+          // Clouds low in the photo are a little mauve.
+          light.g *= 1. + .045 * tidy * ( 1. - smoothstep( .1, .6, d.y ) );
           gl_FragColor = vec4( light * strength, 1. );
         }`,
     }),
@@ -178,7 +181,9 @@ export function skyDome(phone: boolean, changed: () => void) {
     uniforms,
     async show(sky: Sky) {
       uniforms.peak.value = skies[sky].peak;
+      uniforms.tidy.value = sky === "summer" ? 1 : 0;
       uniforms.haze.value.fromArray(skies[sky].horizon);
+      if (sky === "summer") uniforms.haze.value.setRGB(0.9, 1.03, 1.2);
       if (!photos.has(sky)) {
         const map = await new T.TextureLoader().loadAsync(
           `/sky/${sky}${phone ? "-phone" : ""}.webp`,

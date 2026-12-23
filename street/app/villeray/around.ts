@@ -70,6 +70,28 @@ export function relief({ xs, zs, heights }: Record_) {
   return { shape, height };
 }
 
+// Roofs this close to the district have a parapet, in metres from its rectangle of streets.
+const seenFromInside = 700;
+/** The ring moved inwards by `d`, or nothing where a corner would fold over. */
+export function inset(ring: T.Vector2[], d: number) {
+  const n = ring.length;
+  const turn = T.ShapeUtils.area(ring) > 0 ? 1 : -1;
+  const result = ring.map((p, i) => {
+    const a = p.clone().sub(ring[(i + n - 1) % n]).normalize(),
+      b = ring[(i + 1) % n].clone().sub(p).normalize();
+    const way = new T.Vector2(-a.y - b.y, a.x + b.x).multiplyScalar(turn);
+    const long = way.lengthSq() / 2;
+    return long < 0.3 ? null : p.clone().addScaledVector(way, d / long);
+  });
+  if (result.some((p) => !p)) return;
+  const inner = result as T.Vector2[];
+  const folded = inner.some((p, i) => {
+    const q = inner[(i + 1) % n];
+    return q.clone().sub(p).dot(ring[(i + 1) % n].clone().sub(ring[i])) <= 0;
+  });
+  return folded ? undefined : inner;
+}
+
 /** Walls and roofs of many buildings in one piece. Faces find their own direction while drawing. */
 export function masses(
   rows: number[][],
@@ -106,13 +128,39 @@ export function masses(
         b = start + 2 * ((i + 1) % n);
       index.push(a, a + 1, b, a + 1, b + 1, b);
     }
-    for (const [p, q, r] of T.ShapeUtils.triangulateShape(ring, []))
-      index.push(start + 2 * p + 1, start + 2 * q + 1, start + 2 * r + 1);
+    const { x: cx, y: cz } = ring[0];
+    const beside =
+      Math.abs(cx) < 1700 + seenFromInside && Math.abs(cz) < 1500 + seenFromInside;
+    const inner = beside ? inset(ring, 0.35) : undefined;
+    let lid = start + 1;
+    if (inner) {
+      lid = position.length / 3 + 1;
+      for (const p of inner)
+        for (const down of [0, 0.5]) {
+          position.push(p.x, ground + tall / 10 - down, p.y);
+          // The metal cap is paler than the roof.
+          if (down) roof.push(c.r, c.g, c.b);
+          else roof.push(0.42, 0.42, 0.41);
+          wall.push(tone.r, tone.g, tone.b, -1);
+        }
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const [a, b] = [start + 2 * i + 1, start + 2 * j + 1];
+        const [p, q] = [lid - 1 + 2 * i, lid - 1 + 2 * j];
+        index.push(a, p, b, p, q, b, p, p + 1, q, p + 1, q + 1, q);
+      }
+    }
+    for (const [p, q, r] of T.ShapeUtils.triangulateShape(inner ?? ring, []))
+      index.push(lid + 2 * p, lid + 2 * q, lid + 2 * r);
   }
   const shape = new T.BufferGeometry();
   shape.setAttribute("position", new T.Float32BufferAttribute(position, 3));
   shape.setAttribute("roof", new T.Float32BufferAttribute(roof, 3));
   shape.setAttribute("wall", new T.Float32BufferAttribute(wall, 4));
+  // The light finds each face's own direction; shadows only need to be lifted off the roofs.
+  const up = new Int8Array(position.length);
+  for (let i = 1; i < up.length; i += 3) up[i] = 127;
+  shape.setAttribute("normal", new T.BufferAttribute(up, 3, true));
   shape.setIndex(index);
   return shape;
 }
@@ -131,20 +179,51 @@ function facadeMaterial(snow: { value: number }) {
         "#include <begin_vertex>\nroofTone=roof; wallTone=wall; spot=position;",
       );
     shader.fragmentShader =
-      "uniform float snow;\nvarying vec3 roofTone, spot;\nvarying vec4 wallTone;\n" +
+      `uniform float snow;
+varying vec3 roofTone, spot;
+varying vec4 wallTone;
+float dot2( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+float patchy( vec2 p ) {
+  vec2 i = floor( p ), f = fract( p );
+  f = f * f * ( 3. - 2. * f );
+  return mix( mix( dot2( i ), dot2( i + vec2( 1., 0. ) ), f.x ), mix( dot2( i + vec2( 0., 1. ) ), dot2( i + 1. ), f.x ), f.y );
+}
+` +
       shader.fragmentShader.replace(
         "#include <color_fragment>",
         `
         vec3 face=normalize(cross(dFdx(spot),dFdy(spot)));
-        if(abs(face.y)>.5) diffuseColor.rgb=mix(roofTone,vec3(.74,.79,.85),snow*.93);
+        float px=length(fwidth(spot));
+        float near=1.-smoothstep(.15,1.2,px);
+        if(abs(face.y)>.5) {
+          // Sheets of membrane, their seams and what the rain leaves on them.
+          vec2 p=spot.xz*mat2(.87,.49,-.49,.87);
+          float worn=patchy(p*.13)*.6+patchy(p*.41)*.4;
+          float seam=smoothstep(.06+px,.0,abs(fract(p.x/2.)-.5)*2.);
+          vec3 flat_=mix(vec3(dot(roofTone,vec3(.3,.6,.1))),roofTone,.55)*(.82+.36*worn)*(1.-.14*seam*near);
+          diffuseColor.rgb=mix(flat_,vec3(.74,.79,.85),snow*.93);
+        } else if(wallTone.a<-.99) diffuseColor.rgb=roofTone*.7;
         else {
           float along=dot(spot.xz,normalize(vec2(-face.z,face.x)));
-          vec2 bay=vec2(along/2.9,(wallTone.a-.3)/3.1);
-          vec2 soft=fwidth(bay)*1.2+.02;
-          vec2 f=abs(fract(bay)-vec2(.5,.52));
-          vec2 pane=smoothstep(vec2(.27,.27)+soft,vec2(.27,.27)-soft,f);
-          float glass=mix(pane.x*pane.y,.29,smoothstep(.35,1.1,max(soft.x,soft.y)));
-          diffuseColor.rgb=mix(wallTone.rgb,vec3(.05,.065,.08),glass*.86);
+          // Each building has its own rhythm of windows.
+          float own=fract(dot(wallTone.rgb,vec3(37.1,91.7,17.3))+dot(roofTone,vec3(53.,29.,71.)));
+          float each=2.3+1.5*own;
+          vec2 bay=vec2(along/each,(wallTone.a-.5)/3.);
+          vec2 soft=fwidth(bay)*1.1+.012;
+          vec2 at_=fract(bay)-vec2(.5,.52);
+          vec2 half_=vec2(own>.55?.3:.2,.27);
+          vec2 pane=smoothstep(half_+soft,half_-soft,abs(at_));
+          vec2 cell=floor(bay);
+          float dice=fract(sin(dot(cell,vec2(12.99,78.23))+own*40.)*43758.55);
+          float kept=step(.12,dice)*step(-.2,bay.y);
+          float glass=mix(pane.x*pane.y*kept,.24,smoothstep(.35,1.1,max(soft.x,soft.y)));
+          vec2 rim=smoothstep(half_+vec2(.045,.06)+soft,half_+vec2(.045,.06)-soft,abs(at_));
+          float trim=max(0.,rim.x*rim.y*kept-glass)*near;
+          float tone=.88+.24*patchy(vec2(along*.4,wallTone.a*.7))+.06*near*(patchy(vec2(along*3.,wallTone.a*9.))-.5);
+          vec3 pane_=mix(vec3(.035,.045,.055),vec3(.3,.34,.37),step(.66,dice)*.55+.12*smoothstep(-.3,.3,at_.y));
+          diffuseColor.rgb=mix(mix(wallTone.rgb*tone,vec3(.5,.48,.44),trim*.8),pane_,glass*.95);
+          // Rain and splashes darken the foot of a wall, and a cornice throws a line below it.
+          diffuseColor.rgb*=.72+.28*smoothstep(-.2,1.1,wallTone.a);
         }`,
       );
   };
