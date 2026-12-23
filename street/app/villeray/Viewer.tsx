@@ -551,8 +551,8 @@ export default function Viewer() {
                 Drag to pan. Scroll, pinch or double-tap to zoom. Slide two
                 fingers up to tilt or down for a bird’s-eye view. Twist to
                 rotate. With a mouse, right-drag or Shift-drag to tilt and
-                rotate. Tap the compass to face north. Select a building for
-                details.
+                rotate. Move with the W, A, S and D keys. Tap the compass to
+                face north. Select a building for details.
               </p>
               <p>
                 These drafts use street photos by the Ville de Montréal and

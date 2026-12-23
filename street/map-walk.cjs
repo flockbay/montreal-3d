@@ -58,6 +58,25 @@ async function run() {
     await page.getByRole("button", { name: "Reset north" }).click();
     await pause();
     assert.equal((await position())[2], from[2]);
+    for (const [key, axis, sign] of [
+      ["w", 1, -1],
+      ["s", 1, 1],
+      ["a", 0, -1],
+      ["d", 0, 1],
+    ]) {
+      const before = await position();
+      await page.keyboard.down(key);
+      await page.waitForTimeout(400);
+      await page.keyboard.up(key);
+      await pause();
+      const after = await position();
+      const moved = after[axis] - before[axis];
+      assert.ok(
+        Math.sign(moved) === sign && Math.abs(moved) > 1,
+        `${key} moved ${moved}`,
+      );
+      assert.equal(after[2], before[2]);
+    }
     const session = await page.context().newCDPSession(page);
     const send = (type, xy) =>
       session.send("Input.dispatchTouchEvent", {

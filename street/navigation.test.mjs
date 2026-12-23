@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PerspectiveCamera, Vector3 } from "three";
 import {
+  glide,
   groundPoint,
   transformMap,
   zoomScale,
@@ -24,4 +25,16 @@ test("wheel units and pinch zoom are bounded", () => {
   assert.ok(zoomScale(-3, 1) < 1);
   assert.ok(zoomScale(-9999, 0) >= 0.45);
   assert.equal(zoomScale(0, 0), 1);
+});
+
+test("keys glide over the ground the way the camera faces", () => {
+  const camera = new PerspectiveCamera(48, 1, 1, 9000);
+  const target = new Vector3(10, 4, 20);
+  // Seen from the east, so ahead is west and right is north.
+  camera.position.set(110, 104, 20);
+  glide(camera, target, 30, 0);
+  assert.ok(target.distanceTo(new Vector3(-20, 4, 20)) < 1e-6);
+  glide(camera, target, 0, 5);
+  assert.ok(target.distanceTo(new Vector3(-20, 4, 15)) < 1e-6);
+  assert.ok(camera.position.distanceTo(new Vector3(80, 104, 15)) < 1e-6);
 });

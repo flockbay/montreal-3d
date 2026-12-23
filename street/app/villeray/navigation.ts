@@ -40,6 +40,18 @@ export function transformMap(
   camera.position.add(shift);
   camera.updateMatrixWorld();
 }
+/** Moves the map in metres, ahead and to the right of where the camera faces. */
+export function glide(
+  camera: PerspectiveCamera,
+  target: Vector3,
+  ahead: number,
+  right: number,
+) {
+  const { x, z } = target.clone().sub(camera.position).setY(0).normalize();
+  const shift = new Vector3(x * ahead - z * right, 0, z * ahead + x * right);
+  target.add(shift);
+  camera.position.add(shift);
+}
 export function zoomScale(delta: number, mode: number) {
   return Math.exp(
     MathUtils.clamp(

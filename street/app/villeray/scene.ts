@@ -7,7 +7,7 @@ import { lighten } from "./uploads";
 import { film } from "./film";
 import { around as cityAround } from "./around";
 import { clearDrawings, clearSites, landmarks } from "./landmarks/index";
-import { gestures } from "./navigation";
+import { gestures, glide } from "./navigation";
 import {
   shopRange,
   signTarget,
@@ -634,22 +634,24 @@ export async function start(
     dirty = true;
     proceed();
   }
+  // Keeps a moved map inside the district and level with its ground.
+  function settle() {
+    const t = orbit.target;
+    const x = T.MathUtils.clamp(t.x, -2010, 2010),
+      z = T.MathUtils.clamp(t.z, -1750, 1750);
+    const h = y(x, z) + Math.min(4, orbit.getDistance() * 0.08);
+    camera.position.add(new T.Vector3(x - t.x, h - t.y, z - t.z));
+    t.set(x, h, z);
+    orbit.update();
+    camera.updateMatrixWorld();
+    refresh();
+  }
   const navigation = gestures(
     canvas,
     camera,
     orbit.target,
     () => !walking,
-    () => {
-      const t = orbit.target;
-      const x = T.MathUtils.clamp(t.x, -2010, 2010),
-        z = T.MathUtils.clamp(t.z, -1750, 1750);
-      const h = y(x, z) + Math.min(4, orbit.getDistance() * 0.08);
-      camera.position.add(new T.Vector3(x - t.x, h - t.y, z - t.z));
-      t.set(x, h, z);
-      orbit.update();
-      camera.updateMatrixWorld();
-      refresh();
-    },
+    settle,
     signal,
     () => {
       const { x, z } = target();
@@ -663,8 +665,8 @@ export async function start(
     frame = 0;
     const dt = Math.min(0.075, (time - last) / 1000);
     last = time;
+    const key = (s: string) => Number(keys.has(s));
     if (walking) {
-      const key = (s: string) => Number(keys.has(s));
       const travel =
         (forward + key("w") + key("arrowup") - key("s") - key("arrowdown")) *
         dt *
@@ -689,6 +691,15 @@ export async function start(
       }
       camera.rotation.set(pitch, yaw, 0, "YXZ");
       if (forward || keys.size) refresh();
+    } else {
+      const ahead = key("w") - key("s"),
+        right = key("d") - key("a");
+      if (ahead || right) {
+        // As fast on the screen from any height.
+        const step = dt * orbit.getDistance() * 0.8;
+        glide(camera, orbit.target, ahead * step, right * step);
+        settle();
+      }
     }
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
@@ -1147,8 +1158,9 @@ export async function start(
   window.addEventListener(
     "keydown",
     (e) => {
+      // A Mac never tells that a key was let go while Command is down.
+      if (e.metaKey) keys.clear();
       if (
-        !walking ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLSelectElement ||
         e.metaKey ||
