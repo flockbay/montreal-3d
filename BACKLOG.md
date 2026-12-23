@@ -24,6 +24,8 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [ ] Check four homes whose photos disagree with both survey and records: 7463 Boyer, 7511 Chabot, 7756–7764 De Gaspé and 7310 Chabot.
 - [x] [Use every Mapillary photo](LEARNINGS.md#more-photos): the project's own client, any contributor, flat photos included.
 - [x] [Read 100 homes on Henri-Julien from photos without leaves](LEARNINGS.md#bare-trees). 95 passed.
+- [x] [Draw all of Parc Jarry](LEARNINGS.md#parc-jarry): fields, courts, pools and stadium.
+- [ ] Run the park method on another Villeray park without tracing anything by hand.
 - [x] [Read 804 more homes on six streets](LEARNINGS.md#six-streets). 733 drawn.
 - [ ] Read the remaining 950 or so homes at least 4.4 m wide with five city panoramas without leaves: Saint-Denis 276, Lajeunesse 119, Saint-Hubert 106, then the shorter stretches. Download, crop and delete by street. Then the narrower fronts.
 - [ ] Find out why openings do not fit on 21 homes of Papineau. Many fronts there have a garage or a flat half below the yard.

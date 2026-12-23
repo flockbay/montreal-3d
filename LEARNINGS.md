@@ -4,6 +4,21 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="parc-jarry"></a>
+## 2026-12-22 | Can a whole park be drawn from open maps and one aerial photo?
+
+**Question.** Seen from above, every field in Parc Jarry is obvious. Can a common method place and draw them all without a visit?
+
+**Inputs.** OpenStreetMap outlines, the city's list of outdoor sports facilities and its backstops, the 2018 provincial aerial at 20 cm, and the 2015 laser surface and ground at 1 m. The sharper city aerials forbid reuse, so they were not used. Photos from Wikimedia Commons and the city's website served as references and are not published.
+
+**Method.** `neighbourhood/parks.py` slides official line templates (`park_shapes.py`) over the paint visible in the aerial. Clay, sand and pavement come from their colours. Stands come from the laser survey on a metre grid, measured from the dug-in court, with the aerial laid over the seats. The viewer adds nets, hoops, goals, fences, water and a flooded rink in winter (`park.ts`).
+
+**Outcome.** 4 soccer fields, 10 outside tennis courts, 2 stadiums, 2 basketball courts, 4 clay and 3 sand diamonds, a rink, 2 pools, a wading pool, a skate area, playgrounds and a cricket pitch. Fitted lines fall on the painted ones. Clay outlines share 70 to 83% of their area with the photographed clay. Three soccer fields came out at about 100 × 60 m without being told.
+
+**Failures and limits.** Paint on the fourth soccer field is faint, and its fitted width (71 m) is probably too large. Ramps, playground pieces and wading pool features are not in any open data: `park_traced.json` holds them, traced by eye from the aerial, so they would not transfer to another park. Most light masts are placed by rule beside lit courts. The view from above says nothing about outside walls, so the stadium's are plain. The aerial is from 2018 and shows a few tents and tables from that summer on the lawns.
+
+**Next test.** Run the same script on another Villeray park and count what appears without tracing.
+
 <a id="lajeunesse"></a>
 ## 2026-12-22 | Do the height and stair fixes hold on an unread street?
 

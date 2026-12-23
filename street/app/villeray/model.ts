@@ -616,7 +616,7 @@ export function buildings(
   chunks.clear();
   return group;
 }
-class Instances {
+export class Instances {
   matrix: T.Matrix4[] = [];
   colors: T.Color[] = [];
   add(

@@ -528,8 +528,8 @@ export default function Viewer() {
                 maps, aerial photographs and laser surveys.
               </p>
               <p>
-                We drew the façades of about 1,450 homes from city panoramas. Some
-                entrances and stairs are missing or misplaced.
+                We drew the façades of about 1,450 homes from city panoramas.
+                Some entrances and stairs are missing or misplaced.
               </p>
               <p>
                 Roofs can span several homes. Outside the reconstructed streets,
@@ -539,8 +539,11 @@ export default function Viewer() {
                 trunk diameters and the 2015 canopy survey where available.
                 Aerial imagery guides the placement of grass and garden beds.
                 Individual garden plants are illustrative. Parc Jarry paths and
-                pond follow the 2017–2022 base map. Most furniture records date
-                to 2013. Shapes and orientations are estimates.
+                pond follow the 2017–2022 base map. Its fields and courts follow
+                OpenStreetMap and the 2018 aerial, its stadium the 2015 laser
+                survey. Playground pieces and light masts are approximate. Most
+                furniture records date to 2013. Shapes and orientations are
+                estimates.
               </p>
               <p>
                 Drag to pan. Scroll, pinch or double-tap to zoom. Slide two
@@ -550,9 +553,8 @@ export default function Viewer() {
                 details.
               </p>
               <p>
-                These drafts use street photos by the Ville de Montréal
-                and volunteers on Mapillary,
-                adapted under{" "}
+                These drafts use street photos by the Ville de Montréal and
+                volunteers on Mapillary, adapted under{" "}
                 <a href="https://creativecommons.org/licenses/by-sa/4.0/">
                   CC BY-SA 4.0
                 </a>
@@ -560,7 +562,11 @@ export default function Viewer() {
               </p>
               <p className={s.credits}>
                 Adapted from Ville de Montréal, CMM and © Gouvernement du
-                Québec, 2018 imagery.{" "}
+                Québec, 2018 imagery. Parc Jarry contains data ©{" "}
+                <a href="https://www.openstreetmap.org/copyright">
+                  OpenStreetMap contributors
+                </a>
+                .{" "}
                 <a
                   href="/district-sources.txt"
                   target="_blank"

@@ -1,3 +1,4 @@
+import type { Park } from "./park";
 import { yardMaterials } from "./forecourts";
 import { forecourtGeometry, type Approach, type Yard } from "./slabs";
 import { meadow } from "./forest";
@@ -13,6 +14,7 @@ export function pavement(
   streets: Streets,
   yards: Yard[],
   refresh: () => void,
+  fields?: Pick<Park, "outlines">,
 ) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 2048;
@@ -35,6 +37,8 @@ export function pavement(
   const roads = paths([...data.road, ...data.junction]),
     walk = paths(data.walk),
     park = paths([data.jarry.paths, data.jarry.pond]);
+  // Courts and pitches carry their own surface, so no blade of grass grows there.
+  const bare = paths(Object.values(fields?.outlines ?? {}).flat());
   const outlines = new Map(data.walk.map((rings, i) => [rings, walk[i].path]));
   const scans = pavingScans(refresh);
   const loader = new T.TextureLoader();
@@ -191,6 +195,10 @@ export function pavement(
       ctx.clearRect(x - 81, z - 81, 162, 162);
       ctx.save();
       ctx.lineJoin = "round";
+      ctx.fillStyle = "#696a6c";
+      for (const { path, x0, x1, z0, z1 } of bare)
+        if (x0 < x + 81 && x1 > x - 81 && z0 < z + 81 && z1 > z - 81)
+          ctx.fill(path, "evenodd");
       for (const [i, { path, x0, x1, z0, z1 }] of park.entries()) {
         if (x0 > x + 81 || x1 < x - 81 || z0 > z + 81 || z1 < z - 81) continue;
         const pond = i === 1;

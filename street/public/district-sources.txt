@@ -24,6 +24,14 @@ Civic points and real estate assessment units
 https://donnees.montreal.ca/fr/dataset/adresses-ponctuelles
 https://donnees.montreal.ca/fr/dataset/unites-evaluation-fonciere
 
+Outdoor recreation, sports and culture facilities (Parc Jarry)
+https://donnees.montreal.ca/fr/dataset/installations-recreatives-sportives-et-culturelles
+
+Parc Jarry fields, courts, paths and pools: © OpenStreetMap contributors, Open Database License 1.0
+https://www.openstreetmap.org/copyright
+The adapted park data at /district/parks.bin (gzipped JSON) is available under the same licence.
+Positions were adjusted to the 2018 orthophotography. Seats and roofs of the stadium show that photograph over the 2015 surface model.
+
 Orthophotography © Gouvernement du Québec, 2018, MOS_18_31H12_SE_20CM_F08, CC BY 4.0
 https://mrnf.gouv.qc.ca/repertoire-geographique/imagerie-orthorectifiee/
 https://creativecommons.org/licenses/by/4.0/

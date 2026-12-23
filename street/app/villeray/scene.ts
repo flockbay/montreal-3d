@@ -13,6 +13,7 @@ import {
 } from "./shops";
 import { storefronts } from "./storefront";
 import { network, signs, pickPole } from "./streetFurniture";
+import { parkScene, type Park } from "./park";
 import {
   pickRoute,
   routeCenter,
@@ -46,12 +47,7 @@ import {
   facadeMeshes,
   type Drawing,
 } from "./facades";
-import {
-  complete,
-  surroundings,
-  type Details,
-  type Outlines,
-} from "./homes";
+import { complete, surroundings, type Details, type Outlines } from "./homes";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
 import { terrain, buildings, gardens, details } from "./model";
 import { wallSurfaces } from "./surfaces";
@@ -90,6 +86,7 @@ export async function start(
     outlineFile,
     patternFile,
     facing,
+    parkFile,
   ] = await Promise.all([
     fetch("/district/district.bin", { signal }),
     new T.TextureLoader().loadAsync(`/district/${aerial}.webp`),
@@ -101,9 +98,34 @@ export async function start(
     drawn("homes"),
     drawn("patterns"),
     wallSurfaces().catch(() => undefined),
+    fetch("/district/parks.bin", { signal }).catch(() => undefined),
   ]);
   if (!file.ok) throw Error("Missing map");
   const data: District = await unpacked(file);
+  const fields: Park | undefined = parkFile?.ok
+    ? await unpacked(parkFile)
+    : undefined;
+  if (fields) {
+    // Stadiums and park shelters have their own drawing instead of a block.
+    const drawn = new Set(fields.replaced);
+    data.buildings = data.buildings.filter((b) => !drawn.has(b.id));
+    // The city moves benches and tables around, so some records sit on a playing field.
+    const played = [
+      "clay",
+      "sand",
+      "green court",
+      "blue court",
+      "red court",
+      "slate court",
+      "rink",
+      "pool",
+    ].flatMap((kind) => fields.outlines[kind] ?? []);
+    const { items } = data.jarry;
+    for (const kind of Object.keys(items) as (keyof typeof items)[])
+      items[kind] = items[kind].filter(
+        ([x, z]) => !played.some((rings) => inside([x, z], rings)),
+      );
+  }
   const forest: Forest = await unpacked(forestFile);
   if (forest.records.length !== data.trees.length)
     throw Error("Tree inventory does not match the map");
@@ -177,7 +199,7 @@ export async function start(
   const yards = await unpacked(yardFile);
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, records),
-    paths = pavement(data, surface.material, streets, yards, refresh),
+    paths = pavement(data, surface.material, streets, yards, refresh, fields),
     guests: Typicals = facing
       ? typicals(
           data,
@@ -254,6 +276,8 @@ export async function start(
     }
   });
   world.add(paths.grass.mesh);
+  const park = fields && parkScene(fields, data.heights, paths.snow, refresh);
+  if (park) world.add(park);
   paths.grass.mesh.receiveShadow = true;
   const lightDirection = new T.Vector3(-75, 120, 65);
   const dome = skyDome(sky, lightDirection);
@@ -312,6 +336,7 @@ export async function start(
     trees.setSeason(season);
     paths.snow.value = season === "winter" ? 1 : 0;
     architecture.setWinter(season === "winter");
+    park?.setWinter(season === "winter");
     const turf = paths.grassTint.value;
     if (season === "autumn") turf.setRGB(1.55, 0.91, 0.72);
     else if (season === "spring") turf.setRGB(0.96, 1.25, 1.01);
@@ -333,6 +358,7 @@ export async function start(
   });
   const outside = (x: number, z: number) =>
     !inside([x, z], data.jarry.pond) &&
+    !park?.solid(x, z) &&
     !hits.some(
       ({ b, r }) =>
         Math.abs(b.center[0] - x) <= r &&
@@ -568,6 +594,7 @@ export async function start(
     }
     architecture.visible = municipalOn && r < 500;
     trees.setRange(r);
+    park?.setRange(r);
     showDrives.value = architecture.visible;
     if (trees.frontage)
       trees.frontage.visible = architecture.visible && !paths.snow.value;
@@ -998,7 +1025,17 @@ export async function start(
   const treeIndex = locationKey
     ? data.trees.findIndex(([x, z]) => x + "," + z === locationKey)
     : -1;
-  if (treeIndex >= 0) {
+  // A shared view: x, z, distance, direction and tilt, or an eye at street level.
+  const view = params.get("at")?.split(",").map(Number);
+  if (view && view.length > 2 && view.every(Number.isFinite)) {
+    const [x, z, range, angle = -0.38, tilt = 0.75] = view;
+    if (params.get("view") === "street") {
+      orbitAt(x, z, 20, angle);
+      walk();
+      camera.position.set(x, y(x, z) + 1.67, z);
+      yaw = angle;
+    } else orbitAt(x, z, range, angle, tilt);
+  } else if (treeIndex >= 0) {
     const tree = publicTree(treeIndex);
     go(tree);
     select(tree);
