@@ -170,7 +170,7 @@ class Skeleton {
     const scale = 1 / chest.radius;
     for (const n of nodes) {
       n.radius *= scale;
-      if (n.radius > 1) n.radius = 1 + (n.radius - 1) * 0.3;
+      n.radius = n.radius > 1 ? 1 + (n.radius - 1) * 0.3 : Math.pow(n.radius, 1.3);
       if (height > 2)
         n.radius *= 1 + 0.75 * Math.exp(-Math.max(0, n.at.y) / (0.028 * height)) * +(n.radius > 0.5);
     }
@@ -192,7 +192,7 @@ function colonise(form: Form, R: number, H: number, rand: Random, seed: number, 
     const w = outline(form, t) * bump;
     if (d > w || rand() > 0.25 + 0.75 * Math.pow(d / Math.max(w, 0.05), 2)) continue;
     const p = new T.Vector3(d * Math.cos(a), t, d * Math.sin(a));
-    if (noise(p.x * 2.4 + 20, p.y * 4 + 20, p.z * 2.4 + 20) < gaps * 0.72) continue;
+    if (noise(p.x * 2.4 + 20, p.y * 4 + 20, p.z * 2.4 + 20) < gaps * 0.6) continue;
     points.push(p.set(p.x * R, H * base + t * tall, p.z * R));
   }
   const tree = new Skeleton();
@@ -276,7 +276,7 @@ function tiered(form: Form, R: number, H: number, rand: Random, age: Age) {
   const tiers = age === "young" ? 15 : age === "grown" ? 24 : 32;
   let turn = 0;
   for (let i = 0; i < tiers; i++) {
-    const t = Math.pow((i + 0.3 + 0.4 * rand()) / tiers, 1.05);
+    const t = 1 - Math.pow(1 - (i + 0.3 + 0.4 * rand()) / tiers, 1.25);
     const y = H * (base + t * (0.97 - base));
     const from = spine[Math.min(rungs, Math.round((y / (H * 0.985)) * rungs))];
     const boughs = t > 0.86 ? 4 : form === "larch" ? 5 : 6;
@@ -351,27 +351,27 @@ function sprays(form: Form, tree: Skeleton, R: number, H: number, rand: Random, 
           .addScaledVector(across, dir * (0.55 + 0.5 * rand()))
           .add(new T.Vector3(0, n.at.y > H * 0.88 ? 0.7 : -0.22 - 0.3 * rand(), 0));
         const facing = new T.Vector3(0, 1, 0).addScaledVector(across, (rand() - 0.5) * 1.7).add(wild(0.25));
-        const fit = Math.min(1, 0.45 + (1.1 * (H - n.at.y)) / H);
+        const fit = Math.min(1, 0.5 + (1.3 * (H - n.at.y)) / H);
         add(at, way, facing, size * fit * (0.75 + 0.5 * rand()));
       }
     }
     // The leader and its youngest shoots close the top.
-    for (let k = 0; k < 9; k++)
+    for (let k = 0; k < 16; k++)
       add(
-        new T.Vector3(0, H * (0.93 + 0.006 * k), 0),
-        new T.Vector3(Math.cos(k * 2.4) * 0.35, 1, Math.sin(k * 2.4) * 0.35),
-        new T.Vector3(Math.cos(k * 2.4), 0.2, Math.sin(k * 2.4)),
-        size * 0.45,
+        new T.Vector3(0, H * (0.86 + 0.0075 * k), 0),
+        new T.Vector3(Math.cos(k * 2.4) * (1.1 - 0.055 * k), 0.75, Math.sin(k * 2.4) * (1.1 - 0.055 * k)),
+        new T.Vector3(-Math.cos(k * 2.4), 0.8, -Math.sin(k * 2.4)),
+        size * (0.7 - 0.02 * k),
       );
     return made;
   }
-  const twigs = tree.nodes.filter((n) => n.reach <= 2 && n.parent >= 0 && n.at.y > H * base * 0.8);
+  const twigs = tree.nodes.filter((n) => n.reach <= 4 && n.parent >= 0 && n.at.y > H * base * 0.8);
   const step = twigs[0].at.distanceTo(tree.nodes[twigs[0].parent].at);
   for (let i = 0; i < count; i++) {
     const n = twigs[Math.floor(((i + rand()) / count) * twigs.length)];
     const outward = n.at.clone().sub(heart);
     outward.divide(new T.Vector3(R, H * (1 - base) * 0.5, R)).normalize();
-    const at = n.at.clone().add(wild(step * 0.42));
+    const at = n.at.clone().add(wild(step * 0.6));
     const way = n.way
       .clone()
       .multiplyScalar(0.55)
@@ -543,9 +543,9 @@ function woodGeometry(
 
 const plenty: Record<Age, [number, number, number, number]> = {
   // Sprays close by and further off, their size in metres and the points that draw the boughs.
-  young: [260, 70, 0.56, 80],
-  grown: [900, 210, 0.86, 230],
-  great: [1700, 380, 1.12, 380],
+  young: [380, 100, 0.5, 110],
+  grown: [1500, 320, 0.76, 340],
+  great: [2700, 540, 0.98, 560],
 };
 
 /** One plant: leaves and wood, in full and in a lighter version. */
@@ -558,9 +558,9 @@ export function growPlant(form: Form, age: Age, seed: number) {
   let [many, few, size, points] = plenty[age];
   if (low) [many, few, size, points] = [64, 22, 0.34, 40];
   if (layered) {
-    many *= 1.25;
-    few *= 1.2;
-    size *= 0.92;
+    many *= 1.5;
+    few *= 1.5;
+    size *= 0.8;
   }
   many = Math.round(many * density);
   few = Math.round(few * density);
@@ -574,7 +574,10 @@ export function growPlant(form: Form, age: Age, seed: number) {
   for (const n of tree.nodes) n.at.multiply(fit);
   for (const s of full) s.at.multiply(fit);
   const open = openness(full, R, H, leaf === "spruce" ? 0.62 : leaf === "fine" || leaf === "larch" ? 0.36 : 0.46);
-  const spare = sprays(form, tree, R, H, rand, few, size * Math.sqrt(many / few) * 0.88);
+  const wider = Math.sqrt(many / few) * 0.88;
+  const spare = sprays(form, tree, R, H, rand, few, size * wider);
+  // Bigger sprays start further in, so that both versions have the same outline.
+  for (const s of spare) s.at.addScaledVector(s.way, -0.75 * s.size * (1 - 1 / wider));
   const trunk = low ? 0.02 : { young: 0.05, grown: 0.15, great: 0.32 }[age];
   const shuffle = (list: Spray[]) => {
     for (let i = list.length - 1; i > 0; i--) {

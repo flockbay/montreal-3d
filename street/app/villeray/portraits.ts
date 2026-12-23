@@ -51,22 +51,25 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
         uniform vec2 size;
         out vec2 at;
         out vec4 lit;
+        out vec3 seen;
         ${frame}
         void main() {
           at = uv;
           lit = light;
           vec3 p = position * stature.xyx + reach.xyz * ${wood ? "stature.z" : "1."} - vec3( 0., stature.y * .5, 0. );
+          seen = vec3( dot( p, right ), dot( p, up ), dot( p, towards ) );
           gl_Position = vec4( vec2( dot( p, right ), dot( p, up ) ) / size, - dot( p, towards ) / ( stature.x + stature.y ), 1. );
         }`,
       fragmentShader: `
         in vec2 at;
         in vec4 lit;
+        in vec3 seen;
         uniform sampler2D map;
         layout( location = 0 ) out vec4 slope;
         layout( location = 1 ) out vec4 tone;
         void main() {
           vec4 s = vec4( .45, .5, 1., 1. );
-          ${wood ? "" : "s = texture( map, at ); s.rgb /= max( s.a, .02 ); if ( s.a < .4 ) discard;"}
+          ${wood ? "" : "s = texture( map, at ); s.rgb /= max( s.a, .02 ); s.a *= smoothstep( .05, .3, abs( normalize( cross( dFdx( seen ), dFdy( seen ) ) ).z ) ); if ( s.a < .4 ) discard;"}
           slope = vec4( lit.xyz * .4 + .5, 1. );
           tone = vec4( lit.w, s.r, s.b, s.g );
         }`,

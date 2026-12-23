@@ -13,16 +13,16 @@ const paths: Partial<Record<Leaf, string>> = {
 };
 // Leaf length as a part of the spray, leaves on each twig, side twigs.
 const recipe: Record<Leaf, [number, number, number]> = {
-  maple: [0.17, 6, 7],
-  heart: [0.13, 8, 8],
-  oval: [0.115, 10, 9],
-  small: [0.13, 9, 8],
-  oak: [0.17, 7, 7],
-  fan: [0.115, 9, 7],
-  compound: [0.085, 4, 7],
-  fine: [0.03, 4, 9],
-  spruce: [0.045, 0, 13],
-  pine: [0.19, 0, 8],
+  maple: [0.155, 4, 7],
+  heart: [0.125, 5, 7],
+  oval: [0.1, 7, 9],
+  small: [0.115, 6, 8],
+  oak: [0.155, 5, 7],
+  fan: [0.11, 6, 8],
+  compound: [0.075, 3, 6],
+  fine: [0.026, 3, 9],
+  spruce: [0.045, 0, 10],
+  pine: [0.17, 0, 7],
   larch: [0.05, 0, 9],
 };
 
@@ -144,7 +144,7 @@ export function leafSheet(leaf: Leaf | "twigs", size: number) {
     const bend = (rand() - 0.5) * 0.35;
     const axis = (t: number) => [
       foot[0] + half * bend * Math.sin(t * 2.2) * 0.5,
-      foot[1] - half * 0.74 * t,
+      foot[1] - half * (leaf === "spruce" ? 0.7 : 0.62) * t,
     ];
     const layers = leaf === "spruce" || leaf === "twigs" ? 1 : 2;
     for (let layer = 0; layer < layers; layer++) {
@@ -168,7 +168,7 @@ export function leafSheet(leaf: Leaf | "twigs", size: number) {
             half *
             (leaf === "spruce"
               ? 0.47 * (1 - t * 0.72) * (0.85 + 0.3 * rand())
-              : (0.24 + 0.24 * rand()) * (1.1 - t * 0.35) * (layer ? 1 : 1.1));
+              : (0.17 + 0.22 * rand()) * (1.15 - t * 0.35));
           const u = x + Math.sin(a) * long,
             v = y - Math.cos(a) * long * (i === twigs ? 0.6 : 1);
           line(x, y, u, v, half * 0.006, paint(0.5, 0.5, 1), 0.06 * side);
@@ -221,8 +221,8 @@ export function leafSheet(leaf: Leaf | "twigs", size: number) {
 
 // Every plant shares these numbers: how far each version is drawn, and the snow.
 export const shared = {
-  near: { value: new T.Vector2(6, 7.2) },
-  middle: { value: new T.Vector2(25, 31) },
+  near: { value: new T.Vector2(6, 6.6) },
+  middle: { value: new T.Vector2(25, 28) },
   snow: { value: 0 },
 };
 
@@ -243,9 +243,9 @@ vec3 sunWay() { mat4 m = directionalShadowMatrix[ 0 ]; return - normalize( vec3(
 vec3 wayOut( vec3 from, bool wood ) {
   vec3 radii = vec3( build.x, build.y * .44, build.x ) * 1.12;
   vec3 q = ( from - place.xyz - vec3( 0., build.y * .6, 0. ) ) / radii, d = sunWay(), s = d / radii;
-  float a = dot( s, s ), b = dot( q, s ), c = dot( q, q ) - 1.;
-  if ( wood && c > 0. ) return vec3( 0. );
-  return d * max( 0., ( - b + sqrt( max( 0., b * b - a * c ) ) ) / a );
+  float a = dot( s, s ), b = dot( q, s ), c = dot( q, q ) - 1., root = b * b - a * c;
+  if ( root < 0. ) return wood ? vec3( 0. ) : d * max( 0., - b / a );
+  return d * max( 0., ( - b + sqrt( root ) ) / a );
 }
 #endif
 `;
@@ -277,7 +277,7 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
   #endif
   float facing = dot( geometryViewDir, directLight.direction );
   float behind = max( 0., - facing );
-  vec3 through = material.diffuseColor * vec3( 1.3, 1.22, .5 ) * ( 1. - leafWood );
+  vec3 through = material.diffuseColor * vec3( 1.25, 1.2, .55 ) * ( 1. - leafWood );
   vec3 seen = material.diffuseColor * ( .46 + .2 * facing ) + through * ( .1 + .62 * behind * behind );
   reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( open * seen + .035 * material.diffuseColor );
 }
@@ -345,7 +345,10 @@ const cover = /* glsl */ `
   sprayTone.rgb /= max( sprayTone.a, .02 );
   vec2 texels = vMapUv * vec2( textureSize( map, 0 ) );
   float worn = max( 0., .5 * log2( max( dot( dFdx( texels ), dFdx( texels ) ), dot( dFdy( texels ), dFdy( texels ) ) ) ) );
-  diffuseColor.a = min( 1., sprayTone.a * ( 1. + .22 * worn ) );
+  diffuseColor.a = min( 1., sprayTone.a * ( 1. + .1 * worn ) );
+  // A flat spray seen along its own plane would show as a streak.
+  vec3 plane = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
+  diffuseColor.a *= smoothstep( .05, .3, abs( dot( plane, normalize( vViewPosition ) ) ) );
   leafOwn = sprayTone.g; leafWood = sprayTone.b;
   leafLight = vLight;`;
 
@@ -429,7 +432,7 @@ export function woodMaterial(bark: T.Texture | null, level: "near" | "middle") {
         /* glsl */ `
         leafLight = vLight;
         float ridges = texture2D( map, vMapUv ).g / .23;
-        diffuseColor.rgb *= vTintA * clamp( .25 + .75 * ridges, .3, 1.9 );
+        diffuseColor.rgb *= vTintA * clamp( ridges * ridges * .5 + ridges * .4, .22, 1.8 );
         float settled = smoothstep( .35, .8, dot( normalize( vNormal ), normalize( viewMatrix[ 1 ].xyz ) ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .8, .84, .9 ), snow * settled * .8 );`,
     });

@@ -110,8 +110,8 @@ export function gardens(
 ) {
   const result = new T.Group();
   const phone = Boolean(stage?.phone);
-  shared.near.value.set(...((phone ? [2.6, 3.2] : [5.5, 6.6]) as [number, number]));
-  shared.middle.value.set(...((phone ? [12, 15] : [25, 31]) as [number, number]));
+  shared.near.value.set(...((phone ? [2.6, 3] : [6, 6.6]) as [number, number]));
+  shared.middle.value.set(...((phone ? [12, 13.5] : [25, 28]) as [number, number]));
   const kinds = forest.species.map(([latin]) => profile(latin));
   const plants: Planting[] = data.trees.map(([x, z], i) => {
     const [species, diameter, , , tall, wide] = forest.records[i];
@@ -125,7 +125,7 @@ export function gardens(
       trunk: trunkRadius(diameter),
       model: modelOf(kind.form, ageOf(wide, tall), i),
       tints: (season) => leafColors(kind, i, season),
-      bark: new T.Color(kind.bark).offsetHSL(0, 0, 0.03 * Math.sin(i * 7)),
+      bark: new T.Color(kind.bark).offsetHSL(0, 0.02, -0.07 + 0.04 * Math.sin(i * 7)),
     };
   });
   const greens = ["#56713a", "#456033", "#6c7f41", "#4f6a45", "#3f5a2e", "#5c6f33"];

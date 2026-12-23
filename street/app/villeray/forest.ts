@@ -58,7 +58,7 @@ const kinds: [RegExp, Colours][] = [
   [/^(Quercus|Fagus)/, colours("oak", "#6f665b", "#98a452", "#4a672e", "#93532a")],
   [/^(Catalpa|Magnolia|Aesculus|Platanus)/, colours("linden", "#84796a", "#a0b358", "#64803c", "#b99a42")],
   [/^(Ginkgo|Populus|Liriodendron|Liquidambar)/, colours("ginkgo", "#81776a", "#9fb253", "#668239", "#dcb42e")],
-  [/^Picea pungens/, colours("spruce", "#6a5a4c", "#5d7a72", "#4c665f", "#4c665f")],
+  [/^Picea pungens/, colours("spruce", "#6a5a4c", "#677d6c", "#54695a", "#54695a")],
   [/^(Pinus)/, colours("pine", "#7b6553", "#56713f", "#415c36", "#435c36")],
   [/^(Larix|Metasequoia|Taxodium)/, colours("larch", "#75604f", "#94ad57", "#64823f", "#cf9a34")],
   [/^(Picea|Abies|Thuja|Tsuga|Juniperus|Pseudotsuga|Taxus|Chamaecyparis)/, colours("spruce", "#6b594a", "#476235", "#34502d", "#35502e")],
@@ -112,7 +112,7 @@ export function leafColors(
     season === "spring" || season === "autumn" ? tree[season] : tree.color,
   ).offsetHSL(
     (turning ? 0.03 : 0.013) * chance(1),
-    0.05 * chance(2),
+    0.05 * chance(2) - (turning ? 0.04 : 0.07),
     0.028 * chance(3),
   );
   // Some trees are still half green in October.
@@ -120,7 +120,7 @@ export function leafColors(
   const second = first.clone();
   if (season === "spring" && tree.bloom) return [second, new T.Color(tree.bloom)];
   if (turning) second.offsetHSL(-0.025, 0.02, -0.05).lerp(new T.Color(tree.color), 0.25);
-  else second.offsetHSL(-0.012, 0.03, 0.045);
+  else second.offsetHSL(-0.01, 0, 0.045);
   return [first, second];
 }
 /** Radius of the trunk in metres, from its measured width 1.4 metres above the ground. */
