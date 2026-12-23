@@ -110,11 +110,17 @@ export function ringBounds(rings: Point[][]): [number, number, number, number] {
 export function inside([x, z]: Point, rings: Point[][]) {
   let hit = false;
   for (const ring of rings) {
-    let [a, b] = ring[ring.length - 1];
-    for (const [c, d] of ring) {
-      if (b > z != d > z && x < ((c - a) * (z - b)) / (d - b) + a) hit = !hit;
-      a = c;
-      b = d;
+    let last = ring[ring.length - 1];
+    for (let i = 0; i < ring.length; i++) {
+      const next = ring[i],
+        b = last[1],
+        d = next[1];
+      if (
+        b > z != d > z &&
+        x < ((next[0] - last[0]) * (z - b)) / (d - b) + last[0]
+      )
+        hit = !hit;
+      last = next;
     }
   }
   return hit;

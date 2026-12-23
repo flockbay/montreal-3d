@@ -83,11 +83,15 @@ export function numbers(seed: number) {
   return () => (state = (state * 16807) % 2147483647) / 2147483647;
 }
 
-export const area = (r: Point[]) =>
-  r.reduce((sum, [x, z], i) => {
-    const [u, v] = r[(i + 1) % r.length];
-    return sum + (x * v - u * z) / 2;
-  }, 0);
+export function area(r: Point[]) {
+  let sum = 0;
+  for (let i = 0; i < r.length; i++) {
+    const p = r[i],
+      q = r[(i + 1) % r.length];
+    sum += (p[0] * q[1] - q[0] * p[1]) / 2;
+  }
+  return sum;
+}
 
 /** How far the walls rise above the roof they enclose. */
 export function parapet(b: Roof, h = b.h) {
@@ -108,13 +112,15 @@ export function shared(a: Point[], b: Point[]): Point[] {
   if (!turn) return [];
   let kept = a;
   for (let i = 0; i < b.length && kept.length; i++) {
-    const [x, z] = b[i],
-      [u, v] = b[(i + 1) % b.length];
-    const side = ([p, q]: Point) =>
-      ((u - x) * (q - z) - (v - z) * (p - x)) * turn;
+    const from = b[i],
+      to = b[(i + 1) % b.length],
+      u = (to[0] - from[0]) * turn,
+      v = (to[1] - from[1]) * turn;
+    const side = (p: Point) => u * (p[1] - from[1]) - v * (p[0] - from[0]);
     const next: Point[] = [];
-    kept.forEach((p, j) => {
-      const q = kept[(j + 1) % kept.length],
+    for (let j = 0; j < kept.length; j++) {
+      const p = kept[j],
+        q = kept[(j + 1) % kept.length],
         s = side(p),
         e = side(q);
       if (s >= 0) next.push(p);
@@ -122,7 +128,7 @@ export function shared(a: Point[], b: Point[]): Point[] {
         const t = s / (s - e);
         next.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
       }
-    });
+    }
     kept = next;
   }
   return kept.length > 2 ? kept : [];
@@ -859,29 +865,40 @@ export function stained(roof: T.Color, read: T.Color) {
 /** Whether a place lies under a building drawn by its own model, whose eaves pass its outline. */
 export function overhung(modelled: Roof[], eaves = 1.6): Region {
   const list = modelled.map(({ rings: [ring] }) => ({
-    ring,
+    corners: Float64Array.from(ring.flat()),
     reach: box(ring),
     holds: region([ring]),
   }));
-  return (x, z) =>
-    list.some(
-      ({ ring, reach: [x0, z0, x1, z1], holds }) =>
-        x > x0 - eaves &&
-        x < x1 + eaves &&
-        z > z0 - eaves &&
-        z < z1 + eaves &&
-        (holds(x, z) ||
-          ring.some(([a, c], i) => {
-            const [d, e] = ring[(i + 1) % ring.length];
-            const run = (d - a) ** 2 + (e - c) ** 2 || 1;
-            const t = T.MathUtils.clamp(
-              ((x - a) * (d - a) + (z - c) * (e - c)) / run,
-              0,
-              1,
-            );
-            return Math.hypot(a + (d - a) * t - x, c + (e - c) * t - z) < eaves;
-          })),
-    );
+  // Asked for every thing on every roof, so it makes nothing that has to be cleared away.
+  const beside = (ring: Float64Array, x: number, z: number) => {
+    for (let i = 0; i < ring.length; i += 2) {
+      const a = ring[i],
+        c = ring[i + 1],
+        next = (i + 2) % ring.length,
+        u = ring[next] - a,
+        v = ring[next + 1] - c;
+      const t = T.MathUtils.clamp(
+        ((x - a) * u + (z - c) * v) / (u * u + v * v || 1),
+        0,
+        1,
+      );
+      if ((a + u * t - x) ** 2 + (c + v * t - z) ** 2 < eaves * eaves)
+        return true;
+    }
+    return false;
+  };
+  return (x, z) => {
+    for (const { corners, reach, holds } of list)
+      if (
+        x > reach[0] - eaves &&
+        x < reach[2] + eaves &&
+        z > reach[1] - eaves &&
+        z < reach[3] + eaves &&
+        (holds(x, z) || beside(corners, x, z))
+      )
+        return true;
+    return false;
+  };
 }
 
 /** Metres of clear roof around whatever stands on it: the parapet and a step. */
@@ -913,7 +930,7 @@ export function footprint(
 /** The nearest place where a thing stands free on its roof, or nothing. */
 function settled(
   thing: Thing,
-  free: (p: Point) => boolean,
+  free: Region,
   corners: Point[],
   margin: number,
 ) {
@@ -928,10 +945,14 @@ function settled(
   });
   const holds = region([ring]);
   // Slits in a wall are narrower than the steps along the rim, but their corners show.
-  const stands = (x: number, z: number) =>
-    free([x, z]) &&
-    rim.every(([u, v]) => free([x + u, z + v])) &&
-    !corners.some(([u, v]) => holds(u - x, v - z));
+  const stands = (x: number, z: number) => {
+    if (!free(x, z)) return false;
+    for (let i = 0; i < rim.length; i++)
+      if (!free(x + rim[i][0], z + rim[i][1])) return false;
+    for (let i = 0; i < corners.length; i++)
+      if (holds(corners[i][0] - x, corners[i][1] - z)) return false;
+    return true;
+  };
   if (stands(thing.x, thing.z)) return thing;
   const most = Math.max(...thing.size) + margin;
   for (let r = 0.3; r < most; r += 0.3)
@@ -979,7 +1000,8 @@ function furnish(
   const turn = -(record?.a ?? 0);
   const rooms = roomRings(b, record).map((ring) => region([ring]));
   // Nothing stands where a room does.
-  const here = (p: Point) => holds(...p) && !rooms.some((room) => room(...p));
+  const here: Region = (x, z) =>
+    holds(x, z) && !rooms.some((room) => room(x, z));
   const corners = v.rings.flat();
   const layer = layers(place);
   const old = b.year > 1880 && b.year < 1955;
@@ -1086,7 +1108,7 @@ function furnish(
     };
     for (const [color, ...r] of u.p ?? []) {
       const ring = rounded(unitRing({ r }, b.center));
-      if (!here(middle(ring))) continue;
+      if (!here(...middle(ring))) continue;
       sheet.stain(
         ring,
         heart(ring, 0.6),
@@ -1125,7 +1147,7 @@ function furnish(
         const w = 0.8 + random() * 2.2,
           d = 0.7 + random() * 1.1,
           p = spot(1.6, 0);
-        if (!p || !here(p)) continue;
+        if (!p || !here(...p)) continue;
         taken.pop();
         const c = Math.cos(turn),
           s = Math.sin(turn);
@@ -1245,7 +1267,7 @@ function furnish(
                 0.1 * Math.sin(5 * t + lobes[1]));
           return [p[0] + r * Math.cos(t) * 1.25, p[1] + r * Math.sin(t) * 0.85];
         });
-        if (!shape.every(here)) return;
+        if (!shape.every((p) => here(...p))) return;
         sheet.stain(
           shape,
           heart(shape, reach * 0.3),
@@ -1276,7 +1298,7 @@ function furnish(
               1.8 + random() * random() * 9,
               random() < 0.7 ? 0.62 + random() * 0.24 : 1.1,
             );
-          if (!here(p) || !own(...p)) continue;
+          if (!here(...p) || !own(...p)) continue;
           if (row % 2 && random() < 0.5) {
             const d = on(m + grid / 2, k + grid / 2);
             if (blank(d, 4)) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as T from "three";
-import { keepShape, lighten } from "./app/villeray/uploads.ts";
+import { boxOf, keepShape, lighten, sphereOf } from "./app/villeray/uploads.ts";
 
 const upload = (g) => {
   for (const a of [g.index, ...Object.values(g.attributes)])
@@ -50,4 +50,21 @@ test("a kept shape can be shared by a later mesh after the first is thrown away"
   lighten(second);
   second.geometry.computeBoundingSphere();
   assert.ok(second.geometry.boundingSphere.radius > 6);
+});
+
+test("bounds are those that three measures itself", () => {
+  const shape = new T.TorusKnotGeometry(3, 1).translate(5, -2, 40);
+  shape.computeBoundingBox();
+  shape.computeBoundingSphere();
+  const { position } = shape.attributes;
+  const box = boxOf(position),
+    sphere = sphereOf(position, box);
+  assert.ok(box.equals(shape.boundingBox));
+  assert.ok(Math.abs(sphere.radius - shape.boundingSphere.radius) < 1e-9);
+  const woven = new T.InterleavedBufferAttribute(
+    new T.InterleavedBuffer(new Float32Array(position.array), 3),
+    3,
+    0,
+  );
+  assert.ok(boxOf(woven).equals(shape.boundingBox));
 });

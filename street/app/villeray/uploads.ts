@@ -18,6 +18,46 @@ export function keepShape(geometry: T.BufferGeometry) {
   return geometry;
 }
 
+type Points = T.BufferAttribute | T.InterleavedBufferAttribute;
+/** Calls back with every point, read straight from the numbers where they lie side by side. */
+function each(points: Points, see: (x: number, y: number, z: number) => void) {
+  const plain =
+    points instanceof T.BufferAttribute &&
+    points.itemSize === 3 &&
+    points.array instanceof Float32Array;
+  if (plain) {
+    const { array } = points;
+    for (let i = 0; i < array.length; i += 3)
+      see(array[i], array[i + 1], array[i + 2]);
+  } else
+    for (let i = 0; i < points.count; i++)
+      see(points.getX(i), points.getY(i), points.getZ(i));
+}
+export function boxOf(points: Points) {
+  const low = [Infinity, Infinity, Infinity],
+    high = [-Infinity, -Infinity, -Infinity];
+  each(points, (x, y, z) => {
+    if (x < low[0]) low[0] = x;
+    if (y < low[1]) low[1] = y;
+    if (z < low[2]) low[2] = z;
+    if (x > high[0]) high[0] = x;
+    if (y > high[1]) high[1] = y;
+    if (z > high[2]) high[2] = z;
+  });
+  return new T.Box3(new T.Vector3(...low), new T.Vector3(...high));
+}
+/** The sphere around the middle of the box that holds every point. */
+export function sphereOf(points: Points, box: T.Box3) {
+  const center = box.getCenter(new T.Vector3());
+  let far = 0;
+  each(points, (x, y, z) => {
+    const d =
+      (x - center.x) ** 2 + (y - center.y) ** 2 + (z - center.z) ** 2;
+    if (d > far) far = d;
+  });
+  return new T.Sphere(center, Math.sqrt(far));
+}
+
 /**
  * Shapes that never change need no second copy in memory. Those that do change say so
  * with a dynamic usage. A lost graphics context cannot be filled again after this.
@@ -30,8 +70,9 @@ export function lightenShape(geometry: T.BufferGeometry, traced = false) {
   const { position } = attributes;
   if (!position?.count) return;
   if (position.array) {
-    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    if (!geometry.boundingBox) geometry.boundingBox = boxOf(position);
+    if (!geometry.boundingSphere)
+      geometry.boundingSphere = sphereOf(position, geometry.boundingBox);
   }
   for (const [name, a] of Object.entries({ index, ...attributes }))
     if (

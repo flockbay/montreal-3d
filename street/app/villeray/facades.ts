@@ -214,43 +214,45 @@ type Height = (x: number, z: number) => number;
 
 // A sidewalk or road farther than this never meets a front path.
 const reach = 40;
-const extents = new WeakMap<Point[][], [number, number, number, number]>();
-function extent(rings: Point[][]) {
-  let box = extents.get(rings);
-  if (!box) {
-    box = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const [x, z] of rings[0]) {
-      box[0] = Math.min(box[0], x);
-      box[1] = Math.min(box[1], z);
-      box[2] = Math.max(box[2], x);
-      box[3] = Math.max(box[3], z);
+type Polygons = Point[][][];
+const nearby = new WeakMap<Polygons, Map<string, Polygons>>();
+/** The polygons within reach of a place, by squares as wide as that reach. */
+function around(polygons: Polygons, x: number, z: number) {
+  let squares = nearby.get(polygons);
+  if (!squares) {
+    nearby.set(polygons, (squares = new Map()));
+    const tile = (v: number) => Math.floor(v / reach);
+    for (const rings of polygons) {
+      const xs = rings[0].map((p) => p[0]),
+        zs = rings[0].map((p) => p[1]);
+      for (let i = tile(Math.min(...xs)) - 1; i <= tile(Math.max(...xs)) + 1; i++)
+        for (let j = tile(Math.min(...zs)) - 1; j <= tile(Math.max(...zs)) + 1; j++) {
+          const key = i + "/" + j;
+          if (!squares.has(key)) squares.set(key, []);
+          squares.get(key)!.push(rings);
+        }
     }
-    extents.set(rings, box);
   }
-  return box;
+  return (
+    squares.get(Math.floor(x / reach) + "/" + Math.floor(z / reach)) ?? []
+  );
 }
 
 // Project the polygon boundaries into the façade frame. A ray beginning
 // inside the sidewalk has no yard, even if it next hits the opposite curb.
-function firstContact(polygons: Point[][][], frame: T.Matrix4, u: number) {
+function firstContact(polygons: Polygons, frame: T.Matrix4, u: number) {
   const [ux, , uz, , , , , , vx, , vz, , ox, , oz] = frame.elements;
   let first = Infinity;
   const px = ox + u * ux,
     pz = oz + u * uz;
-  for (const rings of polygons) {
-    const [x0, z0, x1, z1] = extent(rings);
-    if (
-      px < x0 - reach ||
-      px > x1 + reach ||
-      pz < z0 - reach ||
-      pz > z1 + reach
-    )
-      continue;
+  for (const rings of around(polygons, px, pz)) {
     let inside = false;
     for (const ring of rings) {
       let [a, b] = ring[ring.length - 1];
       let left = (a - ox) * ux + (b - oz) * uz - u;
-      for (const [x, z] of ring) {
+      for (let i = 0; i < ring.length; i++) {
+        const x = ring[i][0],
+          z = ring[i][1];
         const right = (x - ox) * ux + (z - oz) * uz - u;
         if (left > 0 !== right > 0) {
           const t = left / (left - right);
@@ -276,7 +278,7 @@ function approach(
   height: Height,
   positions: number[],
   colors: number[],
-  walks: Array<(x: number, z: number) => boolean>,
+  walks: Walks,
 ) {
   const [x, y, z, w, h, depth, color] = box;
   const start = z - depth / 2;
@@ -299,7 +301,9 @@ function approach(
   }
   // The three sidewalk contacts define the same sloping edge as the mesh.
   const [ux, , uz, , , , , , vx, , vz, , ox, , oz] = frame.elements;
-  walks.push((a, b) => {
+  const long = Math.max(...edges.map(([end]) => end)) - start,
+    half = start + long / 2;
+  walks.add(ox + ux * x + vx * half, oz + uz * x + vz * half, Math.hypot(long, w) / 2 + 0.6, (a, b) => {
     const u = (a - ox) * ux + (b - oz) * uz - x;
     if (Math.abs(u) > w / 2 + 0.32) return false;
     const v = (a - ox) * vx + (b - oz) * vz;
@@ -389,7 +393,27 @@ export function countAbove(values: ArrayLike<number>, least: number) {
   return from;
 }
 
-type Walks = Array<(x: number, z: number) => boolean>;
+type Covers = (x: number, z: number) => boolean;
+/** The paths and driveways through the yards, found by the squares they touch. */
+class Walks {
+  private squares = new Map<string, Covers[]>();
+  add(x: number, z: number, radius: number, covers: Covers) {
+    const tile = (v: number) => Math.floor(v / 8);
+    for (let i = tile(x - radius); i <= tile(x + radius); i++)
+      for (let j = tile(z - radius); j <= tile(z + radius); j++) {
+        const key = i + "/" + j;
+        if (!this.squares.has(key)) this.squares.set(key, []);
+        this.squares.get(key)!.push(covers);
+      }
+  }
+  covers(x: number, z: number) {
+    return Boolean(
+      this.squares
+        .get(Math.floor(x / 8) + "/" + Math.floor(z / 8))
+        ?.some((covers) => covers(x, z)),
+    );
+  }
+}
 type Cut = { axis: T.Vector4; span: T.Vector4 };
 
 // The yard and the underlying terrain both cover a driveway below grade.
@@ -475,7 +499,7 @@ function driveway(
   streets: Streets,
   height: Height,
   cuts: Cut[],
-  walks: Array<(x: number, z: number) => boolean>,
+  walks: Walks,
   vertices: number[],
   colors: number[],
 ) {
@@ -501,10 +525,12 @@ function driveway(
     axis: new T.Vector4(origin.x, origin.z, ux, uz),
     span: new T.Vector4(half + 0.026, -0.09, ...edges),
   });
-  walks.push((a, b) => {
+  const long = Math.max(...edges),
+    middle = pt(0, long / 2);
+  walks.add(middle.x, middle.z, Math.hypot(long, width) / 2 + 0.6, (a, b) => {
     const u = (a - origin.x) * ux + (b - origin.z) * uz;
     const v = (b - origin.z) * ux - (a - origin.x) * uz;
-    return Math.abs(u) < half + 0.24 && v >= 0 && v <= Math.max(...edges);
+    return Math.abs(u) < half + 0.24 && v >= 0 && v <= long;
   });
   function quad(
     a: T.Vector3,
@@ -778,7 +804,7 @@ export function facadeMeshes(
   const signs: [T.Matrix4, Sign][] = [];
   if (masonry) takeSnow(masonry, snow);
   const solid = takeSnow(new T.MeshLambertMaterial(), snow);
-  const walks: Walks = [];
+  const walks = new Walks();
   const paths = takeSnow(
     new T.MeshLambertMaterial({ vertexColors: true }),
     snow,
@@ -1309,7 +1335,7 @@ export function facadeMeshes(
   }
   function* build(block: Block) {
     const own = yards();
-    const guests = settle(others(block.x, block.z, size), [], own);
+    const guests = settle(others(block.x, block.z, size), new Walks(), own);
     yield;
     const rows: Block["fitted"] = [];
     for (const [d, frame, fit] of [...block.fitted, ...guests]) {
@@ -1430,6 +1456,6 @@ export function facadeMeshes(
       for (const { full, plants } of blocks.values())
         if (plants) plants.visible = Boolean(full?.visible) && !on;
     },
-    canPlant: (x: number, z: number) => !walks.some((inside) => inside(x, z)),
+    canPlant: (x: number, z: number) => !walks.covers(x, z),
   });
 }

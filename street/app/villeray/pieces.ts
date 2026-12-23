@@ -145,7 +145,7 @@ export function pieces(
   },
 ): T.Mesh[] {
   const p = shape.attributes.position.array;
-  const cells = new Map<string, number>();
+  const cells = new Map<number, number>();
   const row = 2 * steps;
   const boxes: T.Box3[] = [],
     lids: number[] = [];
@@ -154,20 +154,23 @@ export function pieces(
   function slots({ index, size, skyward, first, place }: Parts) {
     const slot = new Uint32Array(index.length / 3);
     for (let t = 0; t < slot.length; t++) {
-      const [a, b, c] = [0, 1, 2].map((k) => index[3 * t + k] * 3);
-      const [x, z] = place?.(t) ?? [
-        (p[a] + p[b] + p[c]) / 3,
-        (p[a + 2] + p[b + 2] + p[c + 2]) / 3,
-      ];
-      const key = Math.floor(x / cell) + " " + Math.floor(z / cell);
+      const a = index[3 * t] * 3,
+        b = index[3 * t + 1] * 3,
+        c = index[3 * t + 2] * 3;
+      const own = place?.(t);
+      const x = own ? own[0] : (p[a] + p[b] + p[c]) / 3,
+        z = own ? own[1] : (p[a + 2] + p[b + 2] + p[c + 2]) / 3;
+      const key = Math.floor(x / cell) * 1e6 + Math.floor(z / cell);
       let at = cells.get(key);
       if (at === undefined) {
         cells.set(key, (at = cells.size));
         boxes.push(new T.Box3());
         lids.push(skyward ? Infinity : -Infinity);
       }
-      for (const k of [a, b, c])
-        boxes[at].expandByPoint(corner.set(p[k], p[k + 1], p[k + 2]));
+      const box = boxes[at];
+      box.expandByPoint(corner.set(p[a], p[a + 1], p[a + 2]));
+      box.expandByPoint(corner.set(p[b], p[b + 1], p[b + 2]));
+      box.expandByPoint(corner.set(p[c], p[c + 1], p[c + 2]));
       const above = skyward?.(t) ?? false;
       if (above) lids[at] = Math.min(lids[at], p[a + 1], p[b + 1], p[c + 1]);
       const step = stepOf(size(t));

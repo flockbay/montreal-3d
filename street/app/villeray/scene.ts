@@ -219,11 +219,15 @@ export async function start(
   canvas.addEventListener("webglcontextrestored", () => location.reload(), {
     signal,
   });
+  // Asking about each program's log makes the page wait for the graphics chip.
+  render.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
   const hanging = hangPictures(render);
   render.shadowMap.enabled = true;
   render.shadowMap.type = T.PCFShadowMap;
   render.shadowMap.autoUpdate = false;
   const camera = new T.PerspectiveCamera(48, 1, 0.2, 9500);
+  // Whether the last frame moved. What is built in the background then makes way.
+  const motion = { moving: false };
   let ready = false,
     // The reflection needs the shadows of a first full picture.
     lit = false;
@@ -258,6 +262,7 @@ export async function start(
       guests,
       facing?.userData.tiles,
       phone,
+      motion,
       () => {
         light.renew();
         refresh();
@@ -675,8 +680,6 @@ export async function start(
   // Whether the last frame drew a shadow map.
   let cast = false;
   let owed: (() => void) | undefined;
-  // Whether the last frame moved, from where the camera stood and faced.
-  let moving = false;
   const stood = new T.Vector3(),
     faced = new T.Quaternion();
   function draw(time: number) {
@@ -754,7 +757,7 @@ export async function start(
     architecture.visible = municipalOn && r < frontsUpTo;
     // A moving view leaves little time for the homes, a resting one nearly all of it.
     const building =
-      !turn && !arrived && architecture.advance(moving ? 3 : 14);
+      !turn && !arrived && architecture.advance(motion.moving ? 3 : 14);
     if (building && !architecture.waiting()) light.renew();
     blocks.show(municipalOn, r >= frontsUpTo);
     blocks.approach(t.x, t.z, r);
@@ -775,7 +778,7 @@ export async function start(
     bikeRoutes.material.linewidth = r > 1800 ? 2.8 : 4.5;
     bikeRoutes.material.depthTest = r < 430;
     camera.updateMatrixWorld();
-    if (monuments.view(camera.position, moving)) light.renew();
+    if (monuments.view(camera.position, motion.moving)) light.renew();
     light.follow(t.x, t.y, t.z, walking ? 20 : r);
     camera.fov = walking ? lensAngle || walkingAngle() : 48;
     lens.look.haze(r + 900, r * 2.6 + 7000);
@@ -784,7 +787,7 @@ export async function start(
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
     const turned = sight.update(camera);
-    moving =
+    motion.moving =
       !camera.position.equals(stood) || !camera.quaternion.equals(faced);
     stood.copy(camera.position);
     faced.copy(camera.quaternion);

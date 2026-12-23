@@ -1,4 +1,5 @@
 import * as T from "three";
+import { Row } from "./row.ts";
 import { subdivide, type Vertex } from "./slabs";
 import { axisPoint, lanesOf, lengthOf, passes } from "./axes";
 import type { Point } from "./geo";
@@ -105,9 +106,9 @@ function random(seed: number) {
 }
 
 class Marks {
-  positions: number[] = [];
-  marks: number[] = [];
-  extents: number[] = [];
+  positions = new Row();
+  marks = new Row();
+  extents = new Row();
   indices: number[] = [];
   /** The same marks with fewer steps over the ground. */
   coarse: number[] = [];
@@ -150,26 +151,29 @@ class Marks {
   /** Joins the steps of a band, given as its pairs of points, wherever the ground allows. */
   private relax(pairs: number[]) {
     if (!this.far) return;
-    const { positions: p, marks, extents } = this;
+    const p = this.positions,
+      { marks, extents } = this;
+    const u = (i: number) => marks.at(4 * i + 1);
     let from = 0;
     while (from < pairs.length - 1) {
       let to = from + 1,
         rise = 0;
       for (let next = to + 1; next < pairs.length; next++) {
-        const [a, b] = [pairs[from], pairs[next]];
-        const u = (i: number) => marks[4 * i + 1];
-        let [low, high] = [0, 0],
+        let low = 0,
+          high = 0,
           bent = false;
         for (let k = from + 1; k < next && !bent; k++)
-          for (const side of [0, 1]) {
-            const [i, j, m] = [a + side, b + side, pairs[k] + side];
+          for (let side = 0; side < 2; side++) {
+            const i = pairs[from] + side,
+              j = pairs[next] + side,
+              m = pairs[k] + side;
             const t = (u(m) - u(i)) / (u(j) - u(i));
-            const off = [0, 1, 2].map(
-              (n) => p[3 * m + n] - p[3 * i + n] * (1 - t) - p[3 * j + n] * t,
-            );
-            low = Math.min(low, off[1]);
-            high = Math.max(high, off[1]);
-            bent ||= Math.hypot(off[0], off[2]) > 0.05;
+            const off = (n: number) =>
+              p.at(3 * m + n) - p.at(3 * i + n) * (1 - t) - p.at(3 * j + n) * t;
+            const y = off(1);
+            low = Math.min(low, y);
+            high = Math.max(high, y);
+            bent ||= off(0) ** 2 + off(2) ** 2 > 0.05 ** 2;
           }
         if (bent || high - low > dip) break;
         to = next;
@@ -178,9 +182,9 @@ class Marks {
       // It never passes below the ground.
       const first = p.length / 3;
       for (const i of [pairs[from], pairs[from] + 1, pairs[to], pairs[to] + 1]) {
-        p.push(p[3 * i], p[3 * i + 1] + rise, p[3 * i + 2]);
-        for (let k = 0; k < 4; k++) marks.push(marks[4 * i + k]);
-        extents.push(extents[2 * i], extents[2 * i + 1]);
+        p.push(p.at(3 * i), p.at(3 * i + 1) + rise, p.at(3 * i + 2));
+        for (let k = 0; k < 4; k++) marks.push(marks.at(4 * i + k));
+        extents.push(extents.at(2 * i), extents.at(2 * i + 1));
       }
       this.coarse.push(first, first + 3, first + 1, first, first + 2, first + 3);
       from = to;
@@ -200,7 +204,8 @@ class Marks {
     const wide = typeof width === "number" ? width : width(0.5);
     const finish = () => {
       if (pairs.length < 2) return;
-      const [x, , z] = this.positions.slice(3 * pairs[0], 3 * pairs[0] + 3);
+      const x = this.positions.at(3 * pairs[0]),
+        z = this.positions.at(3 * pairs[0] + 2);
       this.relax(pairs);
       this.tell(wide, kind, x, z, under);
       pairs = [pairs[pairs.length - 1]];
@@ -252,7 +257,7 @@ class Marks {
           this.indices.push(before, at + 1, before + 1, before, at, at + 1);
         before = at;
         pairs.push(at);
-        if (u - this.marks[4 * pairs[0] + 1] > stretch) finish();
+        if (u - this.marks.at(4 * pairs[0] + 1) > stretch) finish();
       }
     }
     finish();
@@ -332,9 +337,9 @@ class Marks {
   }
   geometry() {
     const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(this.positions, 3));
-    g.setAttribute("mark", new T.Float32BufferAttribute(this.marks, 4));
-    g.setAttribute("extent", new T.Float32BufferAttribute(this.extents, 2));
+    g.setAttribute("position", new T.BufferAttribute(this.positions.numbers(), 3));
+    g.setAttribute("mark", new T.BufferAttribute(this.marks.numbers(), 4));
+    g.setAttribute("extent", new T.BufferAttribute(this.extents.numbers(), 2));
     g.setIndex(this.indices);
     const up = new Float32Array(this.positions.length);
     for (let i = 1; i < up.length; i += 3) up[i] = 1;

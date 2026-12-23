@@ -91,6 +91,7 @@ export function buildings(
   borrowed: Typicals,
   tiles: T.DataArrayTexture | undefined,
   phone: boolean,
+  motion: { moving: boolean },
   changed: () => void,
   signal: AbortSignal,
 ) {
@@ -617,13 +618,16 @@ export function buildings(
     const steps = work();
     const slice = () => {
       if (signal.aborted) return;
-      const end = performance.now() + (phone ? 7 : 11);
+      const moving = motion.moving;
+      const end = performance.now() + (moving ? 2 : phone ? 7 : 11);
       while (performance.now() < end)
         if (steps.next().done) {
           running = false;
           return;
         }
-      setTimeout(slice, 3);
+      // One slice a frame leaves a moving view its rhythm.
+      if (moving) requestAnimationFrame(slice);
+      else setTimeout(slice, 3);
     };
     setTimeout(slice, 0);
   }
