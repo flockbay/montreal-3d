@@ -71,10 +71,10 @@ const kinds: [RegExp, Colours][] = [
   [/^(Quercus|Fagus)/, colours("oak", "#6f665b", "#98a452", "#4a672e", "#8a4c2a #9a652e #7d3c28", 0.35, 0.1)],
   [/^(Catalpa|Magnolia|Aesculus|Platanus)/, colours("linden", "#84796a", "#a0b358", "#64803c", "#a89c48 #97803c", 0.4, 0.4)],
   [/^(Ginkgo|Populus|Liriodendron|Liquidambar)/, colours("ginkgo", "#81776a", "#9fb253", "#668239", "#dab634 #cdb244", 0.2, 0.35)],
-  [/^Picea pungens/, colours("spruce", "#6a5a4c", "#74897a", "#647b6b", "#647b6b")],
-  [/^(Pinus)/, colours("pine", "#7b6553", "#5a7443", "#48633c", "#48633c")],
+  [/^Picea pungens/, colours("spruce", "#8a7a6c", "#667c70", "#526a60", "#526a60")],
+  [/^(Pinus)/, colours("pine", "#7b6553", "#4c6644", "#354d38", "#354d38")],
   [/^(Larix|Metasequoia|Taxodium)/, colours("larch", "#75604f", "#94ad57", "#64823f", "#cf9a34")],
-  [/^(Picea|Abies|Thuja|Tsuga|Juniperus|Pseudotsuga|Taxus|Chamaecyparis)/, colours("spruce", "#6b594a", "#527040", "#415f37", "#415f37")],
+  [/^(Picea|Abies|Thuja|Tsuga|Juniperus|Pseudotsuga|Taxus|Chamaecyparis)/, colours("spruce", "#8a796b", "#466241", "#304832", "#304832")],
 ];
 const other = colours("ornamental", "#776c62", "#94a94c", "#55723a", "#b27c3c #9a4c32 #ab8f3e");
 const orchard = /^(Malus|Prunus|Pyrus|Amelanchier|Magnolia)/;
