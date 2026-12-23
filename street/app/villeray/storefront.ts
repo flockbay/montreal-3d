@@ -319,9 +319,9 @@ export function shopStreet(
         const n = Math.max(2, Math.round((r - l) / 1.3));
         for (let i = 0; i < n; i++) {
           const u = l + ((i + 0.5) * (r - l)) / n;
-          put("cylinder", u, t + 0.12, out + 0.14, 0.022, 0.4, 0.022, "#1f2123", { pitch: 1.15 });
-          put("cylinder", u, t + 0.13, out - 0.05, 0.022, 0.18, 0.022, "#1f2123");
-          put("shade", u, t + 0.1, out + 0.42, 0.24, 0.16, 0.24, "#1f2123", { pitch: 0.35 });
+          put("cylinder", u, t, out - 0.05, 0.024, 0.3, 0.024, "#1f2123");
+          put("cylinder", u, t + 0.29, out - 0.05, 0.024, 0.5, 0.024, "#1f2123", { pitch: 1.72 });
+          put("shade", u, t + 0.09, out + 0.4, 0.24, 0.17, 0.24, "#1f2123", { pitch: 0.3 });
         }
       } else if (f.seed % 3 === 1) bar(l, r, t + 0.02, t + 0.07, out + 0.1, 0.09, "#4a4d50");
     }

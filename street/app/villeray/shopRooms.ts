@@ -249,9 +249,24 @@ const settings: Record<(typeof scenes)[Kind], (room: Room, kind: Kind) => void> 
     const w = (right - left) * 0.7,
       mid = (left + right) / 2;
     put("box", mid, floor, -1.9, w, 0.72, 0.6, random.of(["#efe9dc", "#4d5b56", "#8a5f3d"]));
-    put("box", mid, floor + 0.72, -1.9, w, 0.5, 0.56, "#e9c98e", { finish: "packages", glow: 0.25 });
+    // The lit case on the counter and the shelves behind it.
+    put("box", mid, floor + 0.72, -2.14, w, 0.5, 0.06, "#efe4cc", { glow: 0.3 });
+    const crumbs = meat ? ["#a83a34", "#c56a5a", "#8a2c2a", "#d9a08a"] : ["#b87a38", "#d29a55", "#8c5426", "#ecdcc0", "#7a3b2e"];
+    for (const v of [0.74, 0.98]) {
+      put("box", mid, floor + v - 0.02, -1.88, w, 0.015, 0.46, "#c9cdcb");
+      for (let u = mid - w / 2 + 0.1; u < mid + w / 2 - 0.08; u += random.between(0.12, 0.2))
+        put("fruit", u, floor + v, -1.74 - random() * 0.12, random.between(0.1, 0.16), random.between(0.06, 0.1), 0.2, random.of(crumbs));
+    }
     put("box", mid, floor + 1.22, -1.9, w + 0.06, 0.03, 0.66, "#d6d9d8");
-    rack(room, mid, -depth + 0.25, w, 1.5, meat ? "packages" : "packages", "#7d5a3c", 0, 0.38, floor + 0.75);
+    if (meat) rack(room, mid, -depth + 0.25, w, 1.5, "packages", "#7d5a3c", 0, 0.38, floor + 0.75);
+    else {
+      put("box", mid, floor + 0.75, -depth + 0.08, w, 1.5, 0.03, "#8f6a47", { finish: "boards" });
+      for (const v of [0.9, 1.3, 1.7]) {
+        put("box", mid, floor + v, -depth + 0.28, w, 0.03, 0.36, "#7d5a3c");
+        for (let u = mid - w / 2 + 0.16; u < mid + w / 2 - 0.12; u += random.between(0.2, 0.3))
+          if (random() < 0.88) put("ball", u, floor + v + 0.03, -depth + 0.3, 0.2, random.between(0.12, 0.17), 0.3, random.of(["#b87a38", "#a5682c", "#c98d48", "#8c5426"]));
+      }
+    }
     for (const u of spread(left + 0.4, right - 0.4, 1.1)) pendant(room, u, -1.7, 0.6, random.of(["#23282a", "#b8863b"]), 0.3);
   },
   aisles(room, kind) {

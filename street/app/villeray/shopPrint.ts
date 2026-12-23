@@ -39,6 +39,9 @@ export function splitWords(text: string): [main: string, small: string] {
   let main = text.replace(phone, " ").replace(/\s+/g, " ").replace(/[\s·•-]+$/, "").trim();
   if (!main) return [text, ""];
   const words = main.split(" ");
+  // A long name after its trade: the trade goes in the small print.
+  if (words.length > 4 && /^(boulangerie|p[âa]tisserie|boucherie|fruiterie|[ée]picerie|restaurant|caf[ée]|pharmacie|clinique|salon)$/i.test(words[0]) && /^(le|la|les|l['’].*|au|aux|du|des|chez)$/i.test(words[1]))
+    return [words.slice(1).join(" "), [words[0], small].filter(Boolean).join("  ")];
   if (words.length > 5) {
     const cut = words.findIndex((w, i) => i > 1 && /^[·•-]$|^(ET|DE|LIVRAISON|VIN|BIÈRE)$/.test(w));
     const n = cut > 0 && cut < 5 && !/^(ET|DE)$/.test(words[cut]) ? Math.max(1, cut - 1) : Math.min(3, words.length - 2);

@@ -9,6 +9,7 @@ test("a telephone number and long lists go below the name", () => {
   assert.match(main, /^DÉPANNEUR ST-HUB/);
   assert.match(small, /CAFÉ$/);
   assert.equal(splitWords("Ogo Sushi")[0], "Ogo Sushi");
+  assert.deepEqual(splitWords("Boulangerie Le pain dans les voiles"), ["Le pain dans les voiles", "Boulangerie"]);
 });
 test("words wrap into even lines and none is lost", () => {
   assert.deepEqual(wrap("Coiffure Elle & Lui".split(" "), 2), ["Coiffure", "Elle & Lui"]);
