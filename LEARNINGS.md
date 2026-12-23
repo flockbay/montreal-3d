@@ -723,6 +723,8 @@ There were no observed positive upper flights on Papineau. On Casgrain the AI re
 
 **Outcome.** Comparing heights with the median of a whole row had turned taller homes into boxes: 548 rooms stood on 368 buildings. A room now needs a lower roof on three sides, a believable height, edges in the photograph and space behind the front. 41 remain and 507 are gone: 312 were levels of the building, 105 had no lower roof around them, 54 had no edges in the photograph, 30 were taller homes, and the rest had a wrong height or no space. These are counts of the last run, over 551 candidates. Three surveyed roofs that failed and one with real stair heads are kept in [roof_rooms_examples.json](neighbourhood/roof_rooms_examples.json). Fences follow 7,423 lots beside the lanes.
 
+Rooftop equipment is placed by its whole turned footprint, 0.5 m inside its own roof level and 1.6 m from buildings with their own model; [rooftops.test.mjs](street/rooftops.test.mjs) checks about 50,000 things on every roof, and both ends of every rear stair. Roofs above 900 m² carry invented seams, drains, pools and rows of units where the photograph records nothing. Another 6,244 service wires join the lane poles to houses that had none.
+
 **Limitations.** Kept and rejected rooms were compared with the photograph by eye on two contact sheets, without a hand-marked sample, so missed rooms are not counted. The survey and the photograph are three years apart. The kind of each fence, its gate and the things in a yard are drawn at random from the lot; none is a record of that yard.
 
 **Next test.** Mark rooms by hand on 100 large roofs outside the views used here, and count misses as well as false rooms. Compare the shares of fence kinds with lanes seen in open street photographs.
