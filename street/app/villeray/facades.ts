@@ -95,6 +95,17 @@ export type Drawings = Map<Face, Drawing>;
 export const driveSpecs = (d: Drawing) =>
   d.drives ?? (d.drive ? [d.drive] : []);
 
+const slats = 8;
+/**
+ * Clay is never bluer or greener than it is red, so a narrow cool piece of a
+ * brick wall is a window shutter: slats a little in front of the brick.
+ */
+export const isShutter = ([l, r, b, t, tint]: Drawing["wall"][number], surface: number) => {
+  if (!tint || surface > 4 || r - l > 0.8 || t - b > 2.6) return false;
+  const [red, green, blue] = [1, 3, 5].map((i) => parseInt(tint.slice(i, i + 2), 16));
+  return Math.max(green, blue) > red + 12;
+};
+
 const near = (a: Point, b: Point) =>
   Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.02;
 
@@ -664,17 +675,11 @@ export function facadeMeshes(
         if (surface === undefined) objects.push([local, color]);
         else walls.push([local, color, surface]);
       }
-      for (const [
-        l,
-        r,
-        b,
-        t,
-        tint,
-        front = 0,
-        back = -0.29,
-        turn = 0,
-        surface = d.surface ?? 0,
-      ] of d.wall)
+      for (const piece of d.wall) {
+        const [l, r, b, t, tint, front = 0, back = -0.29, turn = 0, surface = d.surface ?? 0] =
+          piece;
+        if (isShutter(piece, surface))
+          box((l + r) / 2, (b + t) / 2, front + 0.02, r - l, t - b, 0.045, tint!, 0, turn, slats);
         box(
           (l + r) / 2,
           (b + t) / 2,
@@ -687,6 +692,7 @@ export function facadeMeshes(
           turn,
           surface,
         );
+      }
       for (const [i, b] of d.boxes.entries())
         if (i !== d.path && !d.paths?.includes(i)) box(...b);
       function rod(a: XYZ, b: XYZ, size: number, color: string, tall?: number) {
