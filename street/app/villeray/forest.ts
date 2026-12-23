@@ -31,7 +31,10 @@ type Colours = {
   bark: string;
   spring: string;
   color: string;
-  autumn: string;
+  /** Colours that the leaves turn to, then the chance to be green still and to have lost many leaves. */
+  autumn: string[];
+  late: number;
+  fallen: number;
 };
 const colours = (
   form: Form,
@@ -39,31 +42,41 @@ const colours = (
   spring: string,
   color: string,
   autumn: string,
-): Colours => ({ form, bark, spring, color, autumn });
+  late = 0.35,
+  fallen = 0.3,
+): Colours => ({
+  form,
+  bark,
+  spring,
+  color,
+  autumn: autumn.split(" "),
+  late,
+  fallen,
+});
 // prettier-ignore
 const kinds: [RegExp, Colours][] = [
   // Habit of growth, bark, and the leaves in spring, summer and autumn.
-  [/^Acer saccharinum/, colours("silver", "#8d867d", "#8fa257", "#607a3e", "#c4a344")],
-  [/^Acer (platanoides|pseudoplatanus|miyabei|campestre)/, colours("norway", "#71695f", "#93a544", "#4c6a2e", "#cf9f2c")],
-  [/^Acer (x freemanii|rubrum)/, colours("ash", "#8a847b", "#9a9650", "#557338", "#b2431f")],
-  [/^Acer saccharum/, colours("norway", "#7b736a", "#93a64c", "#4f6e31", "#cf6d22")],
-  [/^Acer (ginnala|tataricum)/, colours("ornamental", "#7d756b", "#93a54b", "#557036", "#b23a24")],
-  [/^Acer negundo/, colours("silver", "#7f7566", "#9bad58", "#66803d", "#c2a64a")],
-  [/^Gleditsia/, colours("locust", "#6d6055", "#a3b456", "#6b8439", "#d6ae33")],
-  [/^(Gymnocladus|Robinia|Maackia|Phellodendron)/, colours("locust", "#7b6d60", "#9aa65c", "#5d7a37", "#c9a63f")],
-  [/^(Fraxinus|Juglans|Carya|Sorbus)/, colours("ash", "#847a6c", "#97ab53", "#577234", "#c9a23b")],
-  [/^Tilia/, colours("linden", "#736a5f", "#98ad4c", "#4f6e30", "#c4a03c")],
-  [/^(Ulmus (americana|x hollandica|x 'Morton|x 'Accolade|x New|davidiana|wilsoniana)|Zelkova)/, colours("elm", "#786c5e", "#8ea34a", "#4f6d30", "#c39a3a")],
-  [/^(Ulmus|Celtis|Ostrya|Carpinus|Betula|Alnus|Corylus)/, colours("elm", "#7e7467", "#96a94f", "#58753a", "#c6a13d")],
-  [/^(Quercus|Fagus)/, colours("oak", "#6f665b", "#98a452", "#4a672e", "#93532a")],
-  [/^(Catalpa|Magnolia|Aesculus|Platanus)/, colours("linden", "#84796a", "#a0b358", "#64803c", "#b99a42")],
-  [/^(Ginkgo|Populus|Liriodendron|Liquidambar)/, colours("ginkgo", "#81776a", "#9fb253", "#668239", "#dcb42e")],
+  [/^Acer saccharinum/, colours("silver", "#8d867d", "#8fa257", "#607a3e", "#b9ab52 #c6ad45 #a3a350", 0.4, 0.25)],
+  [/^Acer (platanoides|pseudoplatanus|miyabei|campestre)/, colours("norway", "#71695f", "#93a544", "#4c6a2e", "#cda52e #d3b43c #bd8a28", 0.45, 0.15)],
+  [/^Acer (x freemanii|rubrum)/, colours("ash", "#8a847b", "#9a9650", "#557338", "#a3301f #b84a22 #8c2822", 0.1, 0.3)],
+  [/^Acer saccharum/, colours("norway", "#7b736a", "#93a64c", "#4f6e31", "#c65f22 #cf8430 #b4431f", 0.15, 0.2)],
+  [/^Acer (ginnala|tataricum)/, colours("ornamental", "#7d756b", "#93a54b", "#557036", "#9c2c22 #b3482a", 0.1, 0.3)],
+  [/^Acer negundo/, colours("silver", "#7f7566", "#9bad58", "#66803d", "#b8aa58 #a5a054", 0.3, 0.4)],
+  [/^Gleditsia/, colours("locust", "#6d6055", "#a3b456", "#6b8439", "#d3b63c #dcc04a", 0.15, 0.45)],
+  [/^(Gymnocladus|Robinia|Maackia|Phellodendron)/, colours("locust", "#7b6d60", "#9aa65c", "#5d7a37", "#bfae50 #a9a54c", 0.4, 0.4)],
+  [/^(Fraxinus|Juglans|Carya|Sorbus)/, colours("ash", "#847a6c", "#97ab53", "#577234", "#b89e40 #86583e #744644", 0.15, 0.55)],
+  [/^Tilia/, colours("linden", "#736a5f", "#98ad4c", "#4f6e30", "#b5a344 #a39e4c", 0.45, 0.25)],
+  [/^(Ulmus (americana|x hollandica|x 'Morton|x 'Accolade|x New|davidiana|wilsoniana)|Zelkova)/, colours("elm", "#786c5e", "#8ea34a", "#4f6d30", "#b99a3e #a48f42", 0.35, 0.3)],
+  [/^(Ulmus|Celtis|Ostrya|Carpinus|Betula|Alnus|Corylus)/, colours("elm", "#7e7467", "#96a94f", "#58753a", "#a9a34a #bba446", 0.6, 0.2)],
+  [/^(Quercus|Fagus)/, colours("oak", "#6f665b", "#98a452", "#4a672e", "#8a4c2a #9a652e #7d3c28", 0.35, 0.1)],
+  [/^(Catalpa|Magnolia|Aesculus|Platanus)/, colours("linden", "#84796a", "#a0b358", "#64803c", "#a89c48 #97803c", 0.4, 0.4)],
+  [/^(Ginkgo|Populus|Liriodendron|Liquidambar)/, colours("ginkgo", "#81776a", "#9fb253", "#668239", "#dab634 #cdb244", 0.2, 0.35)],
   [/^Picea pungens/, colours("spruce", "#6a5a4c", "#74897a", "#647b6b", "#647b6b")],
   [/^(Pinus)/, colours("pine", "#7b6553", "#5a7443", "#48633c", "#48633c")],
   [/^(Larix|Metasequoia|Taxodium)/, colours("larch", "#75604f", "#94ad57", "#64823f", "#cf9a34")],
   [/^(Picea|Abies|Thuja|Tsuga|Juniperus|Pseudotsuga|Taxus|Chamaecyparis)/, colours("spruce", "#6b594a", "#527040", "#415f37", "#415f37")],
 ];
-const other = colours("ornamental", "#776c62", "#94a94c", "#55723a", "#c1883a");
+const other = colours("ornamental", "#776c62", "#94a94c", "#55723a", "#b27c3c #9a4c32 #ab8f3e");
 const orchard = /^(Malus|Prunus|Pyrus|Amelanchier|Magnolia)/;
 
 export function profile(latin: string) {
@@ -87,7 +100,7 @@ export function profile(latin: string) {
     bark: latin.startsWith("Betula pap") ? "#d8d0c2" : kind.bark,
     color: purple ? "#4b2a2b" : golden ? "#8c9a42" : kind.color,
     spring: purple ? "#6d3a37" : kind.spring,
-    autumn: purple ? "#7a3428" : kind.autumn,
+    autumn: purple ? ["#7a3428"] : kind.autumn,
     bloom: orchard.test(latin)
       ? /^Malus/.test(latin)
         ? "#d9a5b0"
@@ -99,33 +112,43 @@ export type BotanicalProfile = ReturnType<typeof profile>;
 
 const mirrored = new T.Color("#5c7a6c");
 
-/** Two colours that the leaves of one tree mix, as they lie in the light and in age. */
+/** Two colours that the leaves of one tree mix, and the share of its leaves that it still has. */
 export function leafColors(
   tree: BotanicalProfile,
   index: number,
   season: Season,
-): [T.Color, T.Color] {
+): [T.Color, T.Color, number] {
   const chance = (k: number) => {
     const v = Math.sin(index * 12.9898 + k * 78.233) * 43758.5453;
     return (v - Math.floor(v)) * 2 - 1;
   };
   const turning = season === "autumn" && !tree.evergreen;
   const first = new T.Color(
-    season === "spring" || season === "autumn" ? tree[season] : tree.color,
+    turning
+      ? tree.autumn[Math.floor((chance(5) * 0.5 + 0.5) * tree.autumn.length)]
+      : season === "spring"
+        ? tree.spring
+        : tree.color,
   ).offsetHSL(
-    (turning ? 0.03 : 0.013) * chance(1),
-    0.05 * chance(2) - (turning ? 0.18 : 0.07),
+    (turning ? 0.012 : 0.013) * chance(1),
+    0.05 * chance(2) - (turning ? 0.06 : 0.07),
     0.028 * chance(3),
   );
   // Leaves in the sun of July mirror some of the blue sky.
   if (season === "summer" && !tree.evergreen) first.lerp(mirrored, 0.36);
   // Some trees are still half green in October.
-  if (turning) first.lerp(new T.Color(tree.color), Math.max(0, chance(4)) * 0.6);
+  const late = turning && chance(4) * 0.5 + 0.5 < tree.late;
+  if (late) first.lerp(new T.Color(tree.color), 0.55 + 0.4 * Math.abs(chance(6)));
+  let full = 1;
+  if (turning) {
+    const lost = (chance(7) * 0.5 + 0.5) / tree.fallen;
+    full = lost < 1 && !late ? (lost < 0.3 ? 0.07 : 0.2 + 0.4 * lost) : 0.78 + 0.22 * Math.abs(chance(8));
+  }
   const second = first.clone();
-  if (season === "spring" && tree.bloom) return [second, new T.Color(tree.bloom)];
-  if (turning) second.offsetHSL(-0.025, 0.02, -0.05).lerp(new T.Color(tree.color), 0.25);
+  if (season === "spring" && tree.bloom) return [second, new T.Color(tree.bloom), 1];
+  if (turning) second.offsetHSL(-0.012, 0, -0.04).lerp(new T.Color(tree.color), 0.3);
   else second.offsetHSL(-0.01, 0, 0.045);
-  return [first, second];
+  return [first, second, full];
 }
 /** Radius of the trunk in metres, from its measured width 1.4 metres above the ground. */
 export const trunkRadius = (diameter: number) =>
