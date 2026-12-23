@@ -374,7 +374,7 @@ export async function start(
       sky: "summer",
       sun: "#fff4e4",
       height: 48,
-      power: 6.8,
+      power: 7.6,
       fill: 0.5,
     },
     autumn: {
@@ -401,6 +401,9 @@ export async function start(
     lens.look.air.set(sky === "summer" ? "#b4cde2" : "#cfd6da");
     lens.look.glow.set(sky === "summer" ? "#f1ecdf" : "#ffe9c8");
     lens.look.exposure = 1.42;
+    lens.look.adapt = 0.65;
+    if (season === "winter") lens.look.white.set(1.0, 1.0, 1.01);
+    else lens.look.white.set(1.02, 1.01, 0.94);
     center = [Infinity, Infinity];
     trees.setSeason(season);
     paths.snow.value = season === "winter" ? 1 : 0;

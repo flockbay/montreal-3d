@@ -30,6 +30,8 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
   const picture = new T.WebGLRenderTarget(1, 1, {
     type: T.HalfFloatType,
     samples: 4,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
   });
   picture.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
   const plain = { type: T.HalfFloatType, depthBuffer: false } as const;
@@ -104,11 +106,14 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       hazeFar: { value: 1000 },
       thick: { value: 1 },
       exposure: { value: 1 },
-      grain: { value: 0 },
+      adapt: { value: 0 },
+      white: { value: new T.Vector3(1, 1, 1) },
+      vivid: { value: 1.45 },
     },
     `
     uniform sampler2D picture, corners, before;
-    uniform float weight, hazeNear, hazeFar, thick, exposure, grain;
+    uniform float weight, hazeNear, hazeFar, thick, exposure, adapt, vivid;
+    uniform vec3 white;
     uniform vec2 half_;
     uniform mat3 toWorld;
     uniform vec3 sunWay, air, glow;
@@ -132,8 +137,17 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       vec3 x2 = c * c, x4 = x2 * x2;
       c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + .4298 * x2 + .1191 * c - .00232;
       c = pow( max( c, 0. ), vec3( 1.3 ) );
-      c = max( mix( vec3( dot( c, vec3( .2126, .7152, .0722 ) ) ), c, 1.3 ), 0. );
+      c = max( mix( vec3( dot( c, vec3( .2126, .7152, .0722 ) ) ), c, vivid ), 0. );
       return clamp( pow( max( back * c, 0. ), vec3( 2.2 ) ), 0., 1. );
+    }
+    // Opens up in the shade and closes in the sun, as a camera pointed there would.
+    float metered() {
+      float level = log2( float( textureSize( picture, 0 ).x ) ) - 2.6, sum = 0.;
+      for ( int i = 0; i < 9; i ++ ) {
+        vec2 uv = vec2( .22 + .28 * float( i % 3 ), .2 + .22 * float( i / 3 ) );
+        sum += log2( dot( textureLod( picture, uv, level ).rgb, vec3( .2126, .7152, .0722 ) ) + .001 );
+      }
+      return clamp( pow( .34 / exp2( sum / 9. ), adapt ), .8, 1.9 );
     }
     void main() {
       vec3 c = textureLod( picture, at, 0. ).rgb;
@@ -150,7 +164,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
         float veil = 1. - exp( -pow( max( 0., far - hazeNear ) / hazeFar, 1.25 ) * 1.9 );
         c = mix( c, haze, veil * thick );
       }
-      c = agx( c * exposure );
+      c = agx( c * white * exposure * metered() );
       c = pow( c, vec3( 1. / 2.2 ) );
       vec2 off = at - .5;
       c *= 1. - .22 * dot( off, off );
@@ -203,6 +217,11 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       set exposure(v: number) {
         u.exposure.value = v;
       },
+      /** How far the exposure follows what the camera sees: not at all (0) or fully (1). */
+      set adapt(v: number) {
+        u.adapt.value = v;
+      },
+      white: u.white.value as T.Vector3,
       set thickness(v: number) {
         u.thick.value = v;
       },
