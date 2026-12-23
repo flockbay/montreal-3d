@@ -336,12 +336,19 @@ export function outfit(snow: { value: number }) {
 
   /** A mesh that is given whole chunks at a time. */
   function pile(geometry: T.BufferGeometry, name: string) {
-    let mesh: Drawn | undefined;
+    let mesh: Drawn | undefined,
+      filled: Packed[] = [];
     return {
       get mesh() {
         return mesh;
       },
       fill(chunks: Packed[], dress: (mesh: Drawn) => void) {
+        if (
+          chunks.length === filled.length &&
+          chunks.every((c, i) => c === filled[i])
+        )
+          return;
+        filled = chunks;
         const count = chunks.reduce((n, c) => n + c.count, 0);
         if (!mesh || mesh.instanceMatrix.count < count) {
           if (!count) return;

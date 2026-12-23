@@ -664,6 +664,10 @@ export async function start(
   const walkingAngle = () => (camera.aspect < 0.8 ? 94 : 71);
   const sight = new Sight();
   let owed: (() => void) | undefined;
+  // Whether the last frame moved, from where the camera stood and faced.
+  let moving = false;
+  const stood = new T.Vector3(),
+    faced = new T.Quaternion();
   function draw(time: number) {
     frame = 0;
     const dt = Math.min(0.075, (time - last) / 1000);
@@ -737,7 +741,9 @@ export async function start(
       light.renew();
     }
     architecture.visible = municipalOn && r < frontsUpTo;
-    const building = !turn && !arrived && architecture.advance();
+    // A moving view leaves little time for the homes, a resting one nearly all of it.
+    const building =
+      !turn && !arrived && architecture.advance(moving ? 3 : 14);
     if (building && !architecture.waiting()) light.renew();
     blocks.show(municipalOn, r >= frontsUpTo);
     blocks.approach(t.x, t.z, r);
@@ -767,6 +773,10 @@ export async function start(
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
     const turned = sight.update(camera);
+    moving =
+      !camera.position.equals(stood) || !camera.quaternion.equals(faced);
+    stood.copy(camera.position);
+    faced.copy(camera.quaternion);
     blocks.outfit.look(sight);
     if (architecture.visible && (dirty || turned || building))
       architecture.look(

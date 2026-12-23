@@ -348,6 +348,21 @@ function approach(
   };
 }
 
+/** Takes every step of a piece of work without pausing. */
+function atOnce<R>(work: Generator<void, R>): R {
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
+const paints = new Map<string, T.Color>();
+/** Reads each colour once: a block names a few dozen, thousands of times over. */
+function paint(color: string) {
+  let known = paints.get(color);
+  if (!known) paints.set(color, (known = new T.Color(color)));
+  return known;
+}
+
 // The share of a pixel under which a bar leaves no trace in the picture.
 const faintest = 0.2;
 const thicknesses = new WeakMap<T.Object3D, Float32Array>();
@@ -728,7 +743,7 @@ export function facadeMeshes(
     return Math.max(-1.2, Math.min(...ends));
   }
   // Everything that repeats a unit box: walls name a surface, the rest only a colour.
-  function instances(rows: [Drawing, T.Matrix4, Fit][], planted: XYZ[]) {
+  function* instances(rows: [Drawing, T.Matrix4, Fit][], planted: XYZ[]) {
     const objects: [T.Matrix4, string][] = [];
     const walls: [T.Matrix4, string, number][] = [];
     for (const [d, frame, fit] of rows) {
@@ -858,6 +873,7 @@ export function facadeMeshes(
           if (i === d.flight.length - 1) rod(q, lift(q, 0.98), 0.052, iron);
         }
       }
+      yield;
     }
     const made = new T.Group();
     for (const parts of [objects, walls]) {
@@ -868,15 +884,18 @@ export function facadeMeshes(
         .map(([matrix], i) => ({ i, thick: thickness(matrix) }))
         .sort((a, b) => b.thick - a.thick);
       parts.splice(0, Infinity, ...(order.map(({ i }) => parts[i]) as never[]));
+      yield;
       const mesh = new T.InstancedMesh(
         facing ? surfaced(unit, walls) : unit,
         facing || solid,
         parts.length,
       );
-      parts.forEach(([matrix, color], i) => {
+      for (const [i, [matrix, color]] of parts.entries()) {
         mesh.setMatrixAt(i, matrix);
-        mesh.setColorAt(i, new T.Color(color));
-      });
+        mesh.setColorAt(i, paint(color));
+        if (i % 1000 === 999) yield;
+      }
+      yield;
       mesh.computeBoundingSphere();
       thicknesses.set(
         mesh,
@@ -1035,7 +1054,7 @@ export function facadeMeshes(
   const blocks = new Map<string, Block>();
   for (const [key, rows] of tiles) {
     const { fitted, made } = settle(rows, walks);
-    const outline = instances(fitted, hedges);
+    const outline = atOnce(instances(fitted, hedges));
     outline.name = "outline";
     group.add(outline, ...made);
     const [x, z] = key.split("/").map(Number);
@@ -1087,7 +1106,7 @@ export function facadeMeshes(
       const mesh = new T.InstancedMesh(shape, material, parts.length);
       parts.forEach(([m, color], i) => {
         mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, new T.Color(color));
+        mesh.setColorAt(i, paint(color));
       });
       mesh.castShadow = mesh.receiveShadow = true;
       plants.add(mesh);
@@ -1097,19 +1116,31 @@ export function facadeMeshes(
     plants.visible = !winter;
     return plants;
   }
-  function build(block: Block) {
+  function* build(block: Block) {
     const guests = settle(others(block.x, block.z, size), []);
-    const rows = [...block.fitted, ...guests.fitted].map(
-      ([d, frame, fit]): Block["fitted"][number] => [craft(d), frame, fit],
-    );
-    const full = instances(rows, []);
+    yield;
+    const rows: Block["fitted"] = [];
+    for (const [d, frame, fit] of [...block.fitted, ...guests.fitted]) {
+      rows.push([craft(d), frame, fit]);
+      yield;
+    }
+    const full = yield* instances(rows, []);
     full.name = "full";
+    yield;
     block.plants = garden(rows);
     group.add(block.plants);
     if (guests.made.length) full.add(...guests.made);
     for (const o of full.children) o.castShadow = o.receiveShadow = true;
-    return full;
+    group.add((block.full = full));
   }
+  function* simplify(block: Block) {
+    const plain = yield* instances(block.fitted, []);
+    plain.name = "plain";
+    for (const o of plain.children) o.castShadow = o.receiveShadow = true;
+    group.add((block.plain = plain));
+  }
+  // The block being drawn, a few milliseconds a frame.
+  let work: Generator<void, void> | undefined;
   function release(made: T.Group) {
     for (const o of made.children as T.Mesh[]) {
       if (o.geometry !== unit) o.geometry.dispose();
@@ -1138,10 +1169,16 @@ export function facadeMeshes(
   }
   /**
    * Draws one more block, the nearest first, as the last call to `focus` asked for. Blocks
-   * keep their former look until their turn. Says whether there was something to do.
+   * keep their former look until their turn. Takes about `budget` milliseconds. Says whether
+   * there was something to do.
    */
-  function advance() {
+  function advance(budget = Infinity) {
     if (!spot) return false;
+    const until = performance.now() + budget;
+    while (work) {
+      if (work.next().done) work = undefined;
+      else if (performance.now() > until) return true;
+    }
     const [x, z, near, middle] = spot;
     const rows = [...blocks.values()]
       .map((block) => ({
@@ -1159,7 +1196,7 @@ export function facadeMeshes(
         ready((block.x + 0.5) * size, (block.z + 0.5) * size, size / 2 + 30);
       const close = loaded && away < near;
       if (!built && close && !block.full) {
-        group.add((block.full = build(block)));
+        work = build(block);
         built = true;
       }
       if (block.full && away > near + size) drop(block);
@@ -1168,11 +1205,7 @@ export function facadeMeshes(
       if (block.plants) block.plants.visible = whole && !winter;
       if (block.outline) {
         if (!built && loaded && !close && !block.plain) {
-          block.plain = instances(block.fitted, []);
-          block.plain.name = "plain";
-          for (const o of block.plain.children)
-            o.castShadow = o.receiveShadow = true;
-          group.add(block.plain);
+          work = simplify(block);
           built = true;
         }
         if (block.plain && away > middle + size) {
