@@ -43,6 +43,12 @@ export async function wallSurfaces(url = "/textures/walls.webp") {
   return surfaceMaterial(tiles);
 }
 
+// Fronts lie in shade half the day. This brings the light that the sky and the ground send on them
+// close to full, without the ground's warm tint, so that a wall shows the colour read from its photos.
+const evenLight = `#include <aomap_fragment>
+          vec3 around=hemisphereLights[0].skyColor+hemisphereLights[0].groundColor;
+          reflectedLight.indirectDiffuse*=1.7*dot(around,vec3(.3,.6,.1))/around;`;
+
 const behindGlass = `
 vec3 behindGlass(int kind) {
   vec2 p=pane, spot=pane*paneSize;
@@ -97,6 +103,7 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
           bool glass=wallTile>${glazed - 0.5};
           diffuseColor.rgb*=glass ? behindGlass(int(wallTile+.5)-${glazed}) : 2.*texel;`,
         )
+        .replace("#include <aomap_fragment>", evenLight)
         .replace(
           "#include <opaque_fragment>",
           `if (glass) {
@@ -127,7 +134,7 @@ export function brickwork(material: T.Material, tiles: T.DataArrayTexture) {
       );
     shader.fragmentShader =
       "precision mediump sampler2DArray;\nuniform sampler2DArray tiles;\nvarying vec3 wallPlace;\nvarying vec3 wallFacing;\n" +
-      shader.fragmentShader.replace(
+      shader.fragmentShader.replace("#include <aomap_fragment>", evenLight).replace(
         "#include <map_fragment>",
         `vec2 facing=normalize(wallFacing.xz+vec2(1e-5));
         vec2 spot=vec2(dot(wallPlace.xz,vec2(-facing.y,facing.x)),-wallPlace.y)/${metres};

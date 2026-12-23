@@ -51,6 +51,21 @@ class HouseBlocksTest(unittest.TestCase):
             self.assertEqual(hb.face({**PLAN, "bays": [bay]}, 350, 190), 0)
             self.assertEqual(hb.face({**PLAN, "bays": [bay]}, 350, 600), 100)
 
+    def test_gable_over_a_low_bay_narrows_to_its_point(self):
+        gable = dict(left=300, right=500, peak=400, eave=450, top=200, color="#ffffff")
+        bay = dict(left=300, right=500, top=200, projection=100, color="#804030", gable=gable)
+        d = built(bays=[bay], openings=[])
+        front = [w for w in d["wall"] if w[5] == 1.0]
+        
+        def wide(y):
+            return sum(w[1] - w[0] for w in front if w[2] < y < w[3])
+
+        self.assertAlmostEqual(wide(2), 2.0, places=2)
+        self.assertAlmostEqual(wide((860 - 325) / 100), 1.0, delta=0.15)
+        # The main wall closes both sides of the slopes.
+        self.assertTrue(any(w[5] == 0 and w[0] < -2.9 < w[1] and w[2] < 6 < w[3] for w in d["wall"]))
+        self.assertTrue(any(p[0] == "crest" and "peak" in p for p in d["parts"]))
+
     def test_roof_line_shapes_rise_by_the_given_amount(self):
         for shape in hb.SHAPES:
             step = dict(left=400, right=800, rise=50, shape=shape)

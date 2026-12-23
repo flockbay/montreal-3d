@@ -117,6 +117,30 @@ def prepared(reading):
 STEEPEST = 0.3
 
 
+def gabled(trim, roof):
+    """Give each low projecting section the pointed gable over it, read as a raised roof line or as a cover."""
+    line = trim["roofline"]
+    tops = [(p, p["top"], line["cap"]) for p in line["raised"] if p["shape"] == "peak"]
+    tops += [(c, c["wall_y"], c["color"]) for c in trim["covers"] if c["kind"] == "gable"]
+    used, sections = [], []
+    for s in trim["projecting"]:
+        wide = s["right"] - s["left"]
+        for part, top, color in tops:
+            shared = min(s["right"], part["right"]) - max(s["left"], part["left"])
+            alike = shared > 0.8 * max(wide, part["right"] - part["left"])
+            if "side" not in s and alike and s["top"] > roof and s["top"] - top > 0.25 * wide:
+                s = {**s, "peak": top, "peak_color": color}
+                used.append(part)
+                break
+        sections.append(s)
+    return {
+        **trim,
+        "projecting": sections,
+        "covers": [c for c in trim["covers"] if not any(c is u for u in used)],
+        "roofline": {**line, "raised": [p for p in line["raised"] if not any(p is u for u in used)]},
+    }
+
+
 def bays(plan, trim, x, height, marks, eye=None):
     """Projecting sections, with their edges moved off any opening they would cut."""
     l, t, r, g = plan["wall"]
@@ -140,7 +164,12 @@ def bays(plan, trim, x, height, marks, eye=None):
         top = min(g - 220, max(t - 250, round(860 - ends[0][1] * 100)))
         if abs(top - t) < 25:
             top = t
-        result.append(dict(left=a, right=b, top=top, projection=round(out), color=p["color"]))
+        bay = dict(left=a, right=b, top=top, projection=round(out), color=p["color"])
+        if "peak" in p:
+            _, high = forward(eye, 0, (860 - height(p["peak"])) / 100, out / 100)
+            bay["top"] = min(top - 40, round(860 - high * 100))
+            bay["gable"] = dict(left=a, right=b, peak=(a + b) / 2, eave=top, top=bay["top"], color=p["peak_color"])
+        result.append(bay)
     return result
 
 

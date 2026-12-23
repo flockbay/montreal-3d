@@ -773,23 +773,24 @@ function fixtureParts(put: Place, h: number, kind: string, color: string) {
 
 function flightParts(b: Bench, d: Drawing) {
   const lift = ([x, y, z]: XYZ, h: number): XYZ => [x, y + h, z];
+  const iron = d.stair?.[2] ?? d.iron;
   for (let i = 1; i < d.flight.length; i++) {
     const a = d.flight[i - 1],
       c = d.flight[i];
     for (const side of [0, 1]) {
       const p = a[side],
         q = c[side];
-      b.rod(lift(p, -0.1), lift(q, -0.1), 0.022, d.iron, 0.2);
-      b.rod(lift(p, 0.12), lift(q, 0.12), 0.016, d.iron);
-      b.rod(lift(p, 0.86), lift(q, 0.86), 0.014, d.iron);
-      b.rod(lift(p, 0.96), lift(q, 0.96), 0.042, d.iron, 0.026);
+      b.rod(lift(p, -0.1), lift(q, -0.1), 0.022, iron, 0.2);
+      b.rod(lift(p, 0.12), lift(q, 0.12), 0.016, iron);
+      b.rod(lift(p, 0.86), lift(q, 0.86), 0.014, iron);
+      b.rod(lift(p, 0.96), lift(q, 0.96), 0.042, iron, 0.026);
       const last = i === d.flight.length - 1;
-      b.rod(lift(p, -0.05), lift(p, i === 1 ? 1.03 : 0.96), i === 1 ? 0.036 : 0.0135, d.iron);
+      b.rod(lift(p, -0.05), lift(p, i === 1 ? 1.03 : 0.96), i === 1 ? 0.036 : 0.0135, iron);
       const mid = p.map((v, k) => (v + q[k]) / 2) as XYZ;
-      b.rod(lift(mid, 0.02), lift(mid, 0.96), 0.0125, d.iron);
+      b.rod(lift(mid, 0.02), lift(mid, 0.96), 0.0125, iron);
       if (last) {
-        b.rod(q, lift(q, 1.03), 0.036, d.iron);
-        b.boxes.push([q[0], q[1] + 1.06, q[2], 0.055, 0.05, 0.055, d.iron]);
+        b.rod(q, lift(q, 1.03), 0.036, iron);
+        b.boxes.push([q[0], q[1] + 1.06, q[2], 0.055, 0.05, 0.055, iron]);
       }
     }
   }

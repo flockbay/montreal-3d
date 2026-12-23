@@ -20,7 +20,7 @@ YES = {"type": "boolean"}
 SCHEMA = thing(
     foot_x=NUMBER, foot_y=NUMBER, foot_seen=YES, course=choice("along", "out", "curve", "corner"),
     side=choice("left", "right", "ahead"), leaves=choice("left_end", "right_end", "front"), bend=NUMBER,
-    treads={"type": "string"}, closed=YES, sure=YES,
+    treads={"type": "string"}, rails={"type": "string"}, closed=YES, sure=YES,
 )
 # Metres shown beside the house and below its ground line.
 MARGIN, BELOW = 5.0, 2.6
@@ -94,7 +94,8 @@ def window(shape, stair, factor, offset, scale):
     return round(left), round(max(0, stair["level"] * factor - 1.6 * metre)), round(right), h
 
 
-def read(root, key, reading, model=MODEL):
+def marked(root, key, reading):
+    """The stair in the wide picture under its two crosses, with how to turn its pixels back into the crop's."""
     place = root.with_name(root.name + "-stairs")
     image, given = cv.imread(str(place / f"{key}.jpg")), json.loads((place / f"{key}.json").read_text())
     factor, offset = given["factor"], given["offset"]
@@ -110,6 +111,11 @@ def read(root, key, reading, model=MODEL):
     shown = shown[t:b, l:r]
     size = min(1.6, LONGEST / max(shown.shape))
     shown = cv.resize(shown, None, fx=size, fy=size, interpolation=cv.INTER_AREA if size < 1 else cv.INTER_CUBIC)
+    return shown, lambda x, y: (round((l + x / size) / factor - offset, 1), round((t + y / size) / factor, 1))
+
+
+def read(root, key, reading, model=MODEL):
+    shown, back = marked(root, key, reading)
     tall, wide = shown.shape[:2]
     content = [text(f"The home from the front, {wide} pixels wide and {tall} pixels high:"), picture(shown)]
     for name in ("left", "right"):
@@ -123,8 +129,7 @@ def read(root, key, reading, model=MODEL):
     if not (0 <= found["foot_x"] <= wide and 0 <= found["foot_y"] <= tall):
         found["sure"] = found["foot_seen"] = False
     # Back to pixels of the first reading's crop.
-    found["foot_x"] = round((l + found["foot_x"] / size) / factor - offset, 1)
-    found["foot_y"] = round((t + found["foot_y"] / size) / factor, 1)
+    found["foot_x"], found["foot_y"] = back(found["foot_x"], found["foot_y"])
     return found, usage
 
 

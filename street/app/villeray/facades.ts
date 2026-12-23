@@ -81,8 +81,8 @@ export type Drawing = {
   // Drawn in full, stairs included.
   full?: boolean;
   flight: [XYZ, XYZ][];
-  // The colour of the treads, and whether boards close the gaps between them.
-  stair?: [string, boolean];
+  // The colour of the treads, whether boards close the gaps between them, and the colour of the rails.
+  stair?: [string, boolean, string?];
 };
 export type Sign = [number, number, number, number, number, string, string];
 export type Drawings = Map<Face, Drawing>;
@@ -694,6 +694,7 @@ export function facadeMeshes(
       for (const part of d.yard ?? [])
         yardFront(part, d, frame, streets, height, box, rod, planted);
       const lift = ([x, y, z]: XYZ, h: number): XYZ => [x, y + h, z];
+      const iron = d.stair?.[2] ?? d.iron;
       for (let i = 1; i < d.flight.length && !d.full; i++) {
         const a = d.flight[i - 1],
           b = d.flight[i];
@@ -705,15 +706,15 @@ export function facadeMeshes(
             [0.14, 0.029],
             [0.98, 0.051],
           ])
-            rod(lift(p, h), lift(q, h), size, d.iron);
+            rod(lift(p, h), lift(q, h), size, iron);
           const mid: XYZ = [
             (p[0] + q[0]) / 2,
             (p[1] + q[1]) / 2,
             (p[2] + q[2]) / 2,
           ];
-          rod(lift(p, -0.09), lift(p, 0.98), i === 1 ? 0.052 : 0.032, d.iron);
-          rod(lift(mid, -0.09), lift(mid, 0.98), 0.021, d.iron);
-          if (i === d.flight.length - 1) rod(q, lift(q, 0.98), 0.052, d.iron);
+          rod(lift(p, -0.09), lift(p, 0.98), i === 1 ? 0.052 : 0.032, iron);
+          rod(lift(mid, -0.09), lift(mid, 0.98), 0.021, iron);
+          if (i === d.flight.length - 1) rod(q, lift(q, 0.98), 0.052, iron);
         }
       }
     }

@@ -233,11 +233,17 @@ def wall(plan, cells):
             rect = (x0 * 100 + 200, 860 - y1 * 100, x1 * 100 + 200, 860 - y0 * 100)
             for piece, tint in cut(rect, zones):
                 front = bay["projection"] / 100 if bay else 0.0
-                for strip in house_roofs.under_gable(piece, plan["gable"]) if "gable" in plan else [piece]:
+                gable = (bay or {}).get("gable") or plan.get("gable")
+                for strip in house_roofs.under_gable(piece, gable) if gable else [piece]:
                     color, material = tint or (bay and bay["color"], None)
                     part = metres(strip, color, front)
                     yield [*part, 0, house_parts.surface(plan, material)] if material else part
-        if bay and not bay.get("side") and top < plan["wall"][1]:
+        if bay and "gable" in bay:
+            # The main wall shows on both sides of the slopes.
+            behind = {"wall": [a, max(top, plan["wall"][1]), b, bay["gable"]["eave"]], "openings": []}
+            for x0, x1, y0, y1 in cells(behind):
+                yield metres((x0 * 100 + 200, 860 - y1 * 100, x1 * 100 + 200, 860 - y0 * 100), None, 0.0)
+        elif bay and not bay.get("side") and top < plan["wall"][1]:
             # The section stands above the roof, so close it behind.
             yield metres((a, top, b, plan["wall"][1]), bay["color"], -0.02, -RISEN)
     for a, top, b, bottom in over_bays(plan):
@@ -535,9 +541,13 @@ def sheets(plan):
     l, _, r, _ = plan["wall"]
     for bay in plan.get("bays", []):
         side, spire = bay.get("side", 0), bay.get("spire")
-        if not side and not spire and bay["top"] <= plan["wall"][1]:
+        if not side and not spire and "gable" not in bay and bay["top"] <= plan["wall"][1]:
             continue
         a, b, out = (bay["left"] - 200) / 100, (bay["right"] - 200) / 100, bay["projection"] / 100
+        if gable := bay.get("gable"):
+            low, high, middle = (860 - gable["eave"]) / 100, (860 - gable["top"]) / 100, (a + b) / 2
+            faces += [[plan.get("cap", "#b7b4a7"), [[x, low, 0], [x, low, out], [middle, high, out], [middle, high, 0]]] for x in (a, b)]
+            continue
         s, top, back = side / 100, (860 - bay["top"]) / 100, -min(1.5, (b - a) / 2)
         ring = [(a, back), (a, 0), (a + s, out), (b - s, out), (b, 0), (b, back)]
         if spire:
@@ -619,5 +629,11 @@ def add(plan, box, rod, rail, lining, cells, named, drawn):
     for bay in plan.get("bays", []):
         l, r, top, out = (bay[k] for k in ("left", "right", "top", "projection"))
         if bay.get("side"):
+            continue
+        if gable := bay.get("gable"):
+            first, rise = drawn(), gable["eave"] - top
+            for sign in (-1, 1):
+                rod(((l + r) / 2, top - 4, out), ((l + r) / 2 + sign * (r - l) / 2, gable["eave"] - 4, out), 9, gable["color"])
+            named("crest", first, (l + r) / 2, top + rise / 2, out, r - l, rise, "peak", gable["color"])
             continue
         box((l + r) / 2, top - 3, out / 2 - 75, r - l + 8, 7, out + 160, cap)

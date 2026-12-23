@@ -15,6 +15,7 @@ Give positions in pixels of the first picture only, from its top left corner. It
 - `leaves`: whether the stair leaves the balcony at its `left_end`, its `right_end` or from its `front`.
 - `bend`: for `corner`, the part of the steps that lies above the landing, from 0 to 1. Otherwise 0.
 - `treads`: the colour of the top of the steps as six hex digits with a leading #. Judge the painted or wooden colour in even daylight, not the shadow.
+- `rails`: the colour of the iron or wood of this stair itself, its handrails, bars and side beams, as six hex digits with a leading #. It often differs from the balcony railing: a black stair can leave a white balcony. Look at the bars beside the steps. A thin black bar against a bright wall looks grey, and is still black.
 - `closed`: true when the steps have solid upright boards between them, false when you can see through.
 - `sure`: true only when you can follow the stair from the balcony to near the ground and `course` and `side` are clear.
 

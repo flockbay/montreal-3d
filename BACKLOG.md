@@ -101,7 +101,7 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 
 - [x] [Replay Drolet with fewer frames and one pass](neighbourhood/capture_budget.md). Across scored 31.5% mean opening overlap and both passes scored 31.8%.
 - [ ] Test the [camera correction](LEARNINGS.md#true-lane) on the next unread street before changing it again.
-- [ ] Give stairs their own iron colour, tone down red brick and draw tall gables over entrances at full height.
+- [x] [Give stairs their own iron colour, correct the light on red brick and draw tall gables over entrances at full height](LEARNINGS.md#shown-colours).
 - [ ] Check the frozen estimates at 7352–7366 De Chateaubriand with one across walk. Test alignment and use separate frames to validate door counts and heights.
 - [ ] Prepare a second guided Frontage route on De Chateaubriand. The [iPhone app](ios/README.md) currently guides full walks on Drolet. Short video samples already work elsewhere. Compare the gain from targeted clips, one full pass and up to four passes on the same block.
 - [ ] Grow the [component catalogue](row/CATALOGUE.md) where mistakes recur. Start with shared entrances, curved iron stairs and recessed balconies. Track which streets each example helped.

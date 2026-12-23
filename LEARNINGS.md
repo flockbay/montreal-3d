@@ -4,6 +4,19 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="shown-colours"></a>
+## 2026-12-22 | Why does the brick look redder than in the photos?
+
+**Observation.** On the ten homes shown to Xavier, red brick was darker and redder than its photo. The black stair of 7540 De Chateaubriand was white. Tall pointed gables over entrances (7605 Christophe-Colomb, 7002 De Lorimier) stopped far too low.
+
+**Causes.** (1) The colour read was fine. The viewer gave a wall in the shade less than half its brightness, with a warm tint from the ground. (2) A stair took the colour of the balcony railing. (3) A pointed section was read in two pieces, its walls and its peak, and drawn as a flat box and a small triangle on the roof.
+
+**Changes.** (1) Walls get more light from the sky and the ground, without a tint ([`surfaces.ts`](street/app/villeray/surfaces.ts)). At 7434 Papineau the wall was read as 128, 72, 62 and shows as 110, 62, 53. (2) [`house_stairs.md`](neighbourhood/house_stairs.md) now asks for the colour of the stair itself. 874 stairs already read were asked again from their saved pictures, six to a request. (3) [`house_trim.py`](neighbourhood/house_trim.py) joins both pieces into one gable. Nine homes have one.
+
+**Check by eye.** Four of the nine gables and six other homes. The gables have their full height and the stair at 7540 is black.
+
+**Limits.** Against the [Drolet footage](#drolet-rebuild), red brick is read slightly duller than the phone recorded it, so nothing was changed there. City photos look greyer still because of haze and their light.
+
 <a id="true-lane"></a>
 ## 2026-12-22 | Why do the drawn homes look too tall?
 

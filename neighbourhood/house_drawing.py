@@ -335,7 +335,7 @@ def dress(plan, finish, height, surfaces):
         bottom = finish["roof_edge_bottom"]
         drop = 45 if bottom is None else min(150, max(20, height(bottom) - t))
         plan["eaves"] = []
-        level = [(start, end, edge) for start, end, edge, bay in segments(plan) if not bay or edge <= t and not (bay.get("side") or bay.get("spire"))]
+        level = [(start, end, edge) for start, end, edge, bay in segments(plan) if not bay or edge <= t and not (bay.get("side") or bay.get("spire") or bay.get("gable"))]
         for start, end, edge in level + [(a, c, top) for a, top, c, _ in over_bays(plan)]:
             own = [o[2] for o in holes(plan) if start <= (o[1] + o[3]) / 2 < end]
             fall = max(15, min(drop, min(own, default=b) - edge - 5))
@@ -358,6 +358,8 @@ def draw(house, reading, level=None):
     yard = min(YARD, max(260, round((house.get("curb") or 9) * 100) - 20))
     if site and trim:
         trim = house_site.angled(site, trim)
+    if trim:
+        trim = house_trim.gabled(trim, reading["edges"]["roof"])
     frame = Frame(house, reading, level)
     walls = [list(w) for w in house["walls"]]
     walls[0][1] -= frame.extended[0]
@@ -634,7 +636,7 @@ def draw(house, reading, level=None):
             )
             if climbed:
                 plans[name].update(climbed)
-                plans[name]["stair"] = [close["treads"], close["closed"]]
+                plans[name]["stair"] = [close["treads"], close["closed"], close.get("rails") or railing(finish)]
                 continue
         swept = s["shape"] == "curved" and s["foot_direction"] == "toward_street" and sweeping(landing, seen, eye, yard)
         if swept:

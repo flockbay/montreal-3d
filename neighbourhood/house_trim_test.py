@@ -77,6 +77,19 @@ class HouseTrimTest(unittest.TestCase):
         plans, _ = hd.draw(house, reading(trim={**EMPTY, "covers": [cover]}))
         self.assertEqual(sum(len(p.get("covers", [])) for p in plans.values()), 1)
 
+    def test_pointed_section_takes_its_peak_from_the_roof_line_or_a_cover(self):
+        section = dict(left=px(3), right=px(5), top=py(4), projection_m=0.5, color="#804030")
+        raised = dict(left=px(3), right=px(5), top=py(8.5), shape="peak")
+        cover = dict(over="door", kind="gable", left=px(3), right=px(5), wall_y=py(6), front_y=py(4), depth_m=0.5,
+                     posts=False, color="#eeeeee", post_color="#ffffff")
+        line = dict(raised=[raised], piers=[], cap="#dddddd")
+        for trim, peak in ((dict(roofline=line), 8.5), (dict(covers=[cover]), 6)):
+            plan, _ = drawn(dict(projecting=[section], **trim))
+            (bay,) = plan["bays"]
+            self.assertAlmostEqual((860 - bay["gable"]["top"]) / 100, peak, delta=0.3)
+            self.assertAlmostEqual((860 - bay["gable"]["eave"]) / 100, 4, delta=0.2)
+            self.assertFalse(plan.get("roofline", {}).get("steps") or plan.get("covers"))
+
     def test_nothing_is_added_when_nothing_is_reported(self):
         plan, _ = drawn({})
         self.assertFalse({"covers", "bays", "roofline", "zones", "bands", "motifs", "shops", "heads"} & plan.keys())
