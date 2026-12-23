@@ -60,7 +60,7 @@ import { buildings, frontsUpTo } from "./blocks";
 import { terrain, details, observedFronts } from "./model";
 import { gardens, raise } from "./gardens";
 import { wallSurfaces } from "./surfaces";
-import { borrowed, typicals, type Typicals } from "./typical";
+import { borrowed, borrowedShops, typicals, type Typicals } from "./typical";
 import { lettering as signLettering } from "./lettering";
 import {
   mainFace,
@@ -345,7 +345,10 @@ export async function start(
   world.add(dome);
   const fronts = shopStreet(
     data,
-    drawings,
+    [
+      ...new Set(drawings.values()),
+      ...borrowedShops(data, guests, step, (x, z) => height(data.heights, x, z)),
+    ],
     (all) => (all ? shops : activeShops),
     step,
     streets.poles,
@@ -882,7 +885,10 @@ export async function start(
     const roof = row.roof;
     if (!roof) return false;
     // A shop is looked at by itself, not with the whole wall it is part of.
-    const face = row.shop ? row.face : (mainFace(roof, row.name) ?? row.face);
+    const face =
+      (!row.shop && mainFace(roof, row.name)) ||
+      row.face ||
+      nearest(roof, row.x, row.z);
     if (!face) return false;
     const fit = row.shop ? undefined : byName.get(row.name);
     const f = fit ? { ...face, a: fit.a, b: fit.b } : face;

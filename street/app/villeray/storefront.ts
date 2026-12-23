@@ -75,7 +75,7 @@ class Parts {
 /** The shops of the streets around the viewer: windows, rooms, signs and what stands before them. */
 export function shopStreet(
   data: District,
-  drawings: Drawings,
+  drawings: Drawing[],
   places: (all: boolean) => ShopPlace[],
   step: (x: number, z: number) => number,
   poles: { x: number; z: number }[],
@@ -115,7 +115,7 @@ export function shopStreet(
   );
 
   const known: Shopfront[] = [];
-  for (const d of new Set(drawings.values())) {
+  for (const d of drawings) {
     if (!d.fronts?.length && !d.signs?.length) continue;
     const frame = frontageFrame(d, step((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2));
     const left = new Set(d.signs ?? []);
@@ -343,11 +343,13 @@ export function shopStreet(
     last = [x, z, photographed];
     clear();
     const winter = shared.warm.value > 0.5;
-    const list = [
-      ...(photographed ? known : []),
-      ...places(!photographed).filter((p) => Math.hypot(p.x - x, p.z - z) < limits.signs).map(surveyed),
-    ]
-      .filter((s): s is Shopfront => Boolean(s))
+    const drawn = places(!photographed)
+      .filter((p) => Math.hypot(p.x - x, p.z - z) < limits.signs)
+      .map(surveyed)
+      .filter((s): s is Shopfront => Boolean(s));
+    // A surveyed front stands before the borrowed one of its wall.
+    const hidden = (s: Shopfront) => !s.front.known && drawn.some((o) => o.front.panes.length && Math.hypot(o.at.x - s.at.x, o.at.z - s.at.z) < 3);
+    const list = [...(photographed ? known.filter((s) => !hidden(s)) : []), ...drawn]
       .map((shop) => ({ shop, away: Math.hypot(shop.at.x - x, shop.at.z - z) }))
       .filter(({ away }) => away < limits.signs)
       .sort((p, q) => p.away - q.away);
@@ -401,7 +403,6 @@ export function shopStreet(
       mesh.receiveShadow = true;
     }
     if (panes.length) add(glazing(panes), 2, false);
-    console.warn("shops", row, "calls", group.children.length, "triangles", Math.round(furniture.triangles), Math.round(solid.triangles), "prints", all.length);
   }
   function glazing(rows: [ShopFront, T.Matrix4][]) {
     const position: number[] = [], normal: number[] = [], uv: number[] = [], ground: number[] = [], index: number[] = [];

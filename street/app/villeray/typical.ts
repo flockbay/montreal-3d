@@ -7,6 +7,7 @@ import {
   type Roof,
 } from "./geo.ts";
 import { narrow, type Narrow } from "./narrow.ts";
+import { lentFronts } from "./shopFronts.ts";
 
 type XYZ = [number, number, number];
 type Model = {
@@ -452,6 +453,7 @@ export function fitted(
   const ends = (l: number, r: number): [number, number] =>
     mirror ? [-r * wide, -l * wide] : [l * wide, r * wide];
   return {
+    ...lentFronts(d, name, wide, tall, mirror),
     name,
     roof: d.roof,
     a,
@@ -561,12 +563,34 @@ export function typicalDrawings(face: Face, plan: Typical, height: number) {
   });
 }
 
+type Level = (x: number, z: number) => number;
+/** A front stops at the roof the city measured, wherever the street slopes. */
+const rise = (roof: Roof, face: Face, ground: Level, base: Level) =>
+  base(...roof.center) + frontHeight(roof, face) - ground(...middle(face));
+
+/** The borrowed drawings that have a shop at street level. */
+export function borrowedShops(
+  data: District,
+  plans: Typicals,
+  ground: Level,
+  base: Level,
+) {
+  return data.buildings.flatMap((roof) =>
+    facades(roof).flatMap((face) => {
+      const plan = plans.get(face);
+      return plan?.sections.some((s) => s.model?.drawing.fronts?.length)
+        ? typicalDrawings(face, plan, rise(roof, face, ground, base))
+        : [];
+    }),
+  );
+}
+
 // The borrowed homes of one square, ready for `facadeMeshes`.
 export function borrowed(
   data: District,
   plans: Typicals,
-  ground: (x: number, z: number) => number,
-  base: (x: number, z: number) => number,
+  ground: Level,
+  base: Level,
 ) {
   const squares = new Map<string, [Face, Typical, number][]>();
   let across = 0;
@@ -581,10 +605,7 @@ export function borrowed(
           const at = middle(face);
           const key = at.map((v) => Math.floor(v / size)).join("/");
           if (!squares.has(key)) squares.set(key, []);
-          // The front stops at the roof the city measured, wherever the street slopes.
-          const height =
-            base(...roof.center) + frontHeight(roof, face) - ground(...at);
-          squares.get(key)!.push([face, plan, height]);
+          squares.get(key)!.push([face, plan, rise(roof, face, ground, base)]);
         }
     }
     return (squares.get(x + "/" + z) ?? []).flatMap((row) =>

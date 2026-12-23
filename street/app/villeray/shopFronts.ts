@@ -250,6 +250,32 @@ export function withShops(d: Drawing, stores: Store[]): Drawing {
   };
 }
 
+/** The shop fronts of a drawing on another wall: the same glass, never the same shop. */
+export function lentFronts(d: Drawing, address: string, wide: number, tall: number, mirror: boolean): Pick<Drawing, "fronts" | "signs"> {
+  if (!d.fronts?.length) return {};
+  const ends = (l: number, r: number): Span => (mirror ? [-r * wide, -l * wide] : [l * wide, r * wide]);
+  const place = ([l, r, b, t]: Rect): Rect => [...ends(l, r), b * tall, t * tall];
+  const signs: Sign[] = [];
+  const fronts = d.fronts.map((f, i): ShopFront => {
+    const seed = seedOf(address + i);
+    const kind = kindOf("", undefined, seed),
+      name = nounOf(kind, seed);
+    const own = (d.signs ?? []).filter((s) => s[7] && s[1] - s[0] > 0.8 && over([s[0], s[1]], [f.opening[0], f.opening[1]]) > 0.5 * (s[1] - s[0]));
+    for (const [l, r, b, t, out, ink, , board] of own) signs.push([...ends(l, r), b * tall, t * tall, out, ink, name, board]);
+    return {
+      kind, name, known: false, civic: number(address), seed,
+      opening: place(f.opening),
+      panes: f.panes.map(place),
+      ...(f.door ? { door: place(f.door) } : {}),
+      ...(f.plate ? { plate: [f.plate[0] * wide * (mirror ? -1 : 1), f.plate[1] * tall] } : {}),
+      frame: f.frame,
+      signed: own.length > 0,
+      busy: f.busy.map(([l, r]) => ends(l, r)),
+    };
+  });
+  return { fronts, ...(signs.length ? { signs } : {}) };
+}
+
 // Letters stand on the foremost board behind them. A board of their own comes before a longer one.
 function raiseSigns(signs: Sign[], boxes: Box[]) {
   for (const sign of signs) {

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { paneDepth, plainFront, withShops, wording } from "./app/villeray/shopFronts.ts";
+import { paneDepth, plainFront, withShops, wording, lentFronts } from "./app/villeray/shopFronts.ts";
 import { shopGlass } from "./app/villeray/surfaces.ts";
 const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
@@ -68,4 +68,17 @@ test("an unphotographed shop still gets a door, glass and its own name", () => {
       assert.equal(signs[0][6], name);
       for (const b of boxes) assert.ok(b[3] > 0 && b[4] > 0 && Math.abs(b[0]) <= w / 2 + 0.05);
     }
+});
+
+test("a borrowed shop front keeps its glass and boards but not its name", () => {
+  const f = { kind: "bakery", name: "Chez Nom", known: true, civic: "12", seed: 3, opening: [-2, 1, 0, 2.6], panes: [[-2, -1, 0.5, 2.5], [0, 1, 0, 2.2]], door: [0, 1, 0, 2.2], frame: "#222222", signed: true, busy: [[1, 2]] };
+  const sign = [-1.5, 0.5, 2.7, 3.1, 0.14, "#ffffff", "Chez Nom", "#24463e"];
+  const { fronts, signs } = lentFronts({ fronts: [f], signs: [sign] }, "375–377 rue Jarry Est 0", 2, 1.5, true);
+  assert.deepEqual(fronts[0].opening, [-2, 4, 0, 2.6 * 1.5]);
+  assert.deepEqual(fronts[0].door.map((n) => n + 0), [-2, 0, 0, 2.2 * 1.5]);
+  assert.equal(fronts[0].known, false);
+  assert.equal(fronts[0].civic, "375");
+  assert.equal(signs[0][6], fronts[0].name);
+  assert.doesNotMatch(JSON.stringify([fronts, signs]), /Chez Nom/);
+  assert.deepEqual(lentFronts({}, "1", 1, 1, false), {});
 });
