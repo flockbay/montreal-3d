@@ -189,7 +189,7 @@ function fenceMaterial(snow: { value: number }) {
         } else if (kind==1 || kind==6) {
           c=tone<.45 ? vec3(.27,.28,.28) : tone<.8 ? vec3(.022,.05,.036) : vec3(.02);
           float wire=max(bars(p.x+p.y,.07,.0045),bars(p.x-p.y,.07,.0045));
-          float frame=max(bars(p.x+1.2,2.4,.055),1.-step(.045,away));
+          float frame=max(bars(p.x+1.2,2.4,.055),1.-step(.034,away));
           if (kindOf.z>.5) frame=max(frame,1.-step(.045,min(ends,p.y-.08)));
           a=max(wire,frame);
           c*=mix(1.,.6+.8*fract(p.x/2.4),frame*.3);
@@ -206,7 +206,8 @@ function fenceMaterial(snow: { value: number }) {
           c*=1.-.4*damp*wet;
           if (away<.06) c=vec3(.36,.355,.34);
         } else if (kind==5) {
-          float leaves=cloud(p*vec2(23.,17.)+land.xz*3.)*.6+cloud(p*61.)*.4, lump=cloud(p*2.1+seed);
+          vec2 q=top>.5 ? land.xz : p;
+          float leaves=cloud(q*vec2(23.,17.))*.6+cloud(q*61.)*.4, lump=cloud(q*2.1+seed);
           c=mix(vec3(.018,.034,.014),vec3(.075,.115,.04),leaves*(.55+.6*lump));
           a=top>.5 ? 1. : step(cloud(vec2(p.x*7.,seed))*.14,away+leaves*.05);
         } else {
@@ -256,7 +257,7 @@ function leafPicture() {
     pen.restore();
   };
   const green = (h: number, l: number) =>
-    `hsl(${h + random() * 18} ${38 + random() * 22}% ${l + random() * 17}%)`;
+    `hsl(${h - 6 + random() * 16} ${26 + random() * 16}% ${l + random() * 11}%)`;
   const cell = (i: number, draw: () => void) => {
     pen.save();
     pen.beginPath();
@@ -267,15 +268,15 @@ function leafPicture() {
     pen.restore();
   };
   cell(0, () => {
-    for (let i = 0; i < 95; i++) {
+    for (let i = 0; i < 190; i++) {
       const t = random() * 6.283,
         d = Math.sqrt(random()) * 98;
       leaf(
         128 + Math.cos(t) * d,
         128 + Math.sin(t) * d,
-        13 + random() * 12,
+        9 + random() * 8,
         Math.PI + (random() - 0.5) * 1.8,
-        green(86, 17 + (i / 95) * 13),
+        green(86, 17 + (i / 190) * 11),
       );
     }
   });
@@ -317,8 +318,8 @@ function leafPicture() {
       17,
       205,
       (x, y, t, turn) =>
-        leaf(x + turn * 11, y, 18 - t * 8, turn, green(82, 24)),
-      () => green(80, 24),
+        leaf(x + turn * 9, y, 13 - t * 6, turn, green(82, 19)),
+      () => green(80, 19),
       3,
     ),
   );
@@ -327,7 +328,7 @@ function leafPicture() {
       64,
       235,
       (x, y, t) => t > 0.85 && random() < 0.35 && leaf(x, y, 9, 0, "#a39a5c"),
-      () => green(72, 27),
+      () => green(72, 22),
       4,
     ),
   );
@@ -579,7 +580,8 @@ export function laneWear(ring: Point[], poor: number, leafy: boolean) {
     return { p, d, l };
   });
   const turn = Math.sign(area) || 1,
-    wide = Math.abs(area) / round;
+    // Half the width of the lane: the shoelace sum counts its area twice.
+    wide = Math.abs(area) / 2 / round;
   for (const { p, d, l } of sides) {
     if (l < 6) continue;
     const n: Point = [-d[1] * turn, d[0] * turn];
@@ -615,7 +617,7 @@ export function laneWear(ring: Point[], poor: number, leafy: boolean) {
     for (let s = 6 + random() * 14; s < l - 4; s += 26 + random() * 16) {
       drains.push([...at(s, wide), Math.atan2(-d[1], d[0])]);
     }
-    for (let s = random() * 6; s < l - 4; s += 7 + random() * (26 - poor * 5)) {
+    for (let s = random() * 6; s < l - 4; s += 3 + random() * (17 - poor * 4)) {
       const reach = Math.min(l - s, 1.4 + random() * random() * 11),
         w = 0.7 + random() * 1.5,
         v = w / 2 + 0.2 + random() * Math.max(0, wide * 2 - w - 0.4);
@@ -626,20 +628,21 @@ export function laneWear(ring: Point[], poor: number, leafy: boolean) {
         seed: random(),
       });
     }
-    for (let s = random() * 4; s < l - 3; s += 3 + random() * (13 - poor * 3)) {
+    for (let s = random() * 4; s < l - 3; s += 1.2 + random() * (6.5 - poor * 1.6)) {
       const across = random() < 0.45,
-        steps = 6;
+        steps = across ? 9 : 16,
+        thin = 0.015 + random() * 0.035;
       let v = across ? 0.1 : wide * (0.4 + random() * 1.2);
       const reach = across ? wide * 2 - 0.2 : Math.min(l - s, 4 + random() * 9);
       const path = Array.from({ length: steps + 1 }, (_, i) => {
-        const wander = (random() - 0.5) * 0.55;
+        const wander = (random() - 0.5) * (across ? 0.3 : 0.4);
         if (across) return at(s + wander, 0.1 + (reach * i) / steps);
         v = T.MathUtils.clamp(v + wander, 0.2, wide * 2 - 0.2);
         return at(s + (reach * i) / steps, v);
       });
       bands.push({
         path,
-        width: 0.05 + random() * 0.05,
+        width: (t) => 0.022 + thin * (0.35 + 0.65 * Math.sin(17 * t + thin * 90) ** 2),
         kind: "tar",
         seed: random(),
       });
@@ -704,7 +707,7 @@ export function backLanes(
     const g = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(turn);
     const n = g.attributes.normal;
     for (let i = 0; i < n.count; i++)
-      n.setXYZ(i, n.getX(i) * 0.4, 0.9, n.getZ(i) * 0.4);
+      n.setXYZ(i, n.getX(i) * 0.8, 0.6, n.getZ(i) * 0.8);
     return g;
   };
   const crossed = new T.BufferGeometry();
@@ -762,7 +765,7 @@ export function backLanes(
         ),
       );
       cells.setX(n, cell);
-      leaves.setColorAt(n++, color.setScalar(0.75 + 0.4 * ((seed * 13.7) % 1)));
+      leaves.setColorAt(n++, color.setScalar(0.6 + 0.4 * ((seed * 13.7) % 1)));
     };
     const close = (ax: number, az: number, bx: number, bz: number) =>
       Math.hypot((ax + bx) / 2 - cx, (az + bz) / 2 - cz);

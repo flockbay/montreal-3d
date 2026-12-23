@@ -123,12 +123,14 @@ def build(out):
             a, b = a - n * shift, b - n * shift
             line = sh.LineString([a, b])
             close = [houses[i] for i in house_tree.query(line, predicate="dwithin", distance=14)]
+            # Sheds stand among the fences; only homes have galleries that need room.
+            homes = [houses[i] for i in house_tree.query(line, predicate="dwithin", distance=14) if data["buildings"][i]["h"] >= 4.3]
             walls = along(line, close, 0.35)
             depth = []
             for t in (0.15, 0.4, 0.6, 0.85):
                 p = a + (b - a) * t
                 ray = sh.LineString([p, p - n * 14])
-                hits = [ray.intersection(g) for g in close]
+                hits = [ray.intersection(g) for g in homes]
                 depth.append(min([sh.Point(p).distance(h) for h in hits if not h.is_empty], default=14.0))
             open_ground = sorted(depth)[1]
             holes = list(walls)
@@ -138,7 +140,7 @@ def build(out):
                 if -0.6 < back < 6 and -1 < (p - a) @ d < l + 1:
                     s = (p - a) @ d
                     holes.append((s - 1.5, s + 1.5))
-            fenced = open_ground >= DEPTH and noise(key, "none") > 0.1
+            fenced = open_ground >= DEPTH and noise(key, "none") > 0.05
             gate = None
             if fenced and l > 4.5:
                 if noise(key, "pad") < 0.2 and not any(b1 - a1 > 2 for a1, b1 in holes):
@@ -183,6 +185,8 @@ def build(out):
                         if s > 1:
                             continue
                         u = (q - p) / m
+                        while s < 2 and lane.distance(sh.Point(p + u * s)) < 0.15:
+                            s += 0.1
                         fences.append([*r2(*(p + u * s), *(p + u * min(t, 14))), KINDS.index(kind), round(max(1.1, tall - 0.2), 2), round(tone, 2), 0])
                         tally["between"] += 1
             free = lambda p, room: lot.contains(p) and not len(house_tree.query(p, predicate="dwithin", distance=room)) and not len(car_tree.query(p, predicate="dwithin", distance=2.4))

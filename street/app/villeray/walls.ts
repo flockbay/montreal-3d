@@ -82,7 +82,7 @@ export function wallTone(
     const roll = random();
     if (roll < 0.26)
       return { color: weathered(pick(rearBricks, random)), surface: 1 };
-    if (roll < 0.44)
+    if (roll < 0.34)
       return {
         color: new T.Color(pick(["#8f8d86", "#9b978c", "#7f7e79"], random)),
         surface: surfaceOf("concrete"),
@@ -531,7 +531,7 @@ export class Dresser {
     const random = numbers(w.seed);
     const tall = w.top - w.foot;
     if (tall < 2.2) return;
-    if (gate && run > 2.9) {
+    if (gate && run > 2.7) {
       const n = run > 6.2 ? 2 : 1;
       for (let i = 0; i < n; i++)
         this.open(
@@ -549,7 +549,7 @@ export class Dresser {
             style: 3,
           },
         );
-    } else if (run > 2 && random() < 0.4)
+    } else if (run > 2 && random() < 0.5)
       this.open(
         w,
         run * (0.3 + random() * 0.4),
@@ -562,7 +562,7 @@ export class Dresser {
           style: 3,
         },
       );
-    else if (run > 2.4 && random() < 0.3)
+    else if (run > 2.4 && random() < 0.75)
       this.open(w, run / 2, w.foot + 1.2, 0.8, 0.6, "slider", { style: 3 });
   }
   /** Classrooms: wide windows in regular bays between strong floor lines. */

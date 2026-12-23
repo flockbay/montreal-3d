@@ -125,7 +125,7 @@ export function daylight(phone: boolean) {
       // A camera set for daylight sees the shade less blue than it is.
       probe.sh.coefficients.forEach((c, i) => {
         c.fromArray(skies[sky].light[i]);
-        c.lerp(new T.Vector3().setScalar(c.x * 0.3 + c.y * 0.6 + c.z * 0.1), 0.62);
+        c.lerp(new T.Vector3().setScalar(c.x * 0.3 + c.y * 0.6 + c.z * 0.1), 0.8);
       });
       probe.intensity = fill;
       for (const p of placed) p.extent = 0;

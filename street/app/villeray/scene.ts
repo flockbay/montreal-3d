@@ -418,7 +418,7 @@ export async function start(
     else lens.look.air.set("#cfd6da");
     lens.look.glow.set(sky === "summer" ? "#f1ecdf" : "#ffe9c8");
     lens.look.exposure = 1.42;
-    lens.look.adapt = 0.65;
+    lens.look.adapt = 0.85;
     if (season === "winter") lens.look.white.set(1.0, 1.0, 1.01);
     else lens.look.white.set(1.02, 1.01, 0.94);
     center = [Infinity, Infinity];
@@ -473,12 +473,12 @@ export async function start(
       dz = camera.position.z - z,
       range = Math.hypot(dx, dz),
       rise = (camera.position.y - y(x, z)) / range;
-    for (let d = 3; d < Math.min(range, 48) && d * rise < 16; d += 3) {
+    for (let d = 3; d < Math.min(range, 160) && d * rise < 22; d += 2) {
       const p: Point = [x + (dx / range) * d, z + (dz / range) * d];
       const near = around.get(
         Math.floor(p[0] / cell) + "," + Math.floor(p[1] / cell),
       );
-      if (near?.some(({ b }) => b.h > d * rise + 1 && inside(p, b.rings)))
+      if (near?.some(({ b }) => b.h + 1.2 > d * rise && inside(p, b.rings)))
         return true;
     }
     return false;
