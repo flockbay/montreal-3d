@@ -40,6 +40,7 @@ CONCRETE = np.array([0.33, 0.315, 0.285], "f")
 # What an unmapped lot, lane or yard may be made of, and how bright its photograph is then.
 GRAVEL = np.array([0.245, 0.236, 0.215], "f")
 EARTH = np.array([0.170, 0.132, 0.092], "f")
+SAND = np.array([0.42, 0.35, 0.25], "f")
 PALE = 0.19
 SOIL = np.array([0.155, 0.118, 0.080], "f")
 # How much of its bare earth a worn lawn shows in a good summer.
@@ -214,11 +215,16 @@ def parks_drawn():
     return json.loads(gzip.decompress((PUBLIC / "district/parks.bin").read_bytes()))
 
 
-def surfaces():
-    """Everything the parks draw themselves over their lawns."""
+def drawn_mask(geoms, scale=1):
+    """A mask whose pixels stand for the middle of their square metre, as in the photograph."""
+    return mask(geoms, -0.5, -0.5, scale)
+
+
+def surfaces(*kinds):
+    """What the parks draw themselves over their lawns: these kinds, or everything."""
     fields = parks_drawn()
     found = []
-    for shape in (s for shapes in fields["outlines"].values() for s in shapes):
+    for shape in (s for k, shapes in fields["outlines"].items() if not kinds or k in kinds for s in shapes):
         outer, *holes = (np.array(ring) * [1, -1] + [E, N] for ring in shape)
         found.append(sh.make_valid(sh.Polygon(outer, holes)))
     return [g for f in found for g in sh.get_parts(f) if g.geom_type == "Polygon"]
@@ -255,14 +261,15 @@ def mown(pitches):
     return out
 
 
-def tended(green, hard, parks, drawn, built):
+def tended(green, hard, parks, drawn, built, played):
     """Lawn over all of a park but its paving, and where that lawn is worn down to the earth."""
     light = linear(hard)
     level = light @ np.array([0.3, 0.6, 0.1], "f")
     earthy = np.clip((light[..., 0] - light[..., 2]) / np.maximum(level, 0.01) * 2.2 - 0.35, 0, 1)
     bare = 1 - green.astype("f") / 255
     inside = parks > 128
-    grey = inside & (bare > 0.5) & (earthy < 0.2) & (cv.dilate(drawn, np.ones((7, 7), np.uint8)) < 128)
+    # What is grey on a playing field is dry earth.
+    grey = inside & ~played & (bare > 0.5) & (earthy < 0.2) & (cv.dilate(drawn, np.ones((7, 7), np.uint8)) < 128)
     grey = cv.morphologyEx(grey.astype(np.uint8), cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
     _, label, stats, _ = cv.connectedComponentsWithStats(grey, connectivity=4)
     paved = (label > 0) & (stats[:, cv.CC_STAT_AREA] > PLAZA)[label]
@@ -274,14 +281,14 @@ def tended(green, hard, parks, drawn, built):
     return kept, np.round(worn * 255).astype(np.uint8)
 
 
-def bake(destination=OUT, paths=None, pond=None):
+def bake(destination=OUT):
     lanes = [g for g, _, t in layer("roads", "CATEGORIEC") if t == "Ruelle"]
     drives = [g for g, _, t in layer("roads", "CATEGORIEC") if t != "Ruelle"]
     drives += [g for g, _ in layer("intersections")]
     walks = [g for g, _ in layer("sidewalks")]
-    roofs = mask(g for g, _ in layer("roofs"))
-    streets = mask([*drives, *walks, *lanes])
-    parks = mask(g for g, _ in layer("parks"))
+    roofs = drawn_mask(g for g, _ in layer("roofs"))
+    streets = drawn_mask([*drives, *walks, *lanes])
+    parks = drawn_mask(g for g, _ in layer("parks"))
     lawn, hard, green, seen = survey(streets, roofs, parks, crowns())
 
     # Small scraps of lawn or of pavement are flowerpots, cars and noise.
@@ -293,28 +300,31 @@ def bake(destination=OUT, paths=None, pond=None):
     np.maximum(green, 130, out=green, where=on > 0)
     np.minimum(green, 125, out=green, where=on == 0)
     ours = surfaces()
-    green, worn = tended(green, hard, parks, mask(ours), roofs)
-    away = np.minimum(coded(edges(green)), 255 - coded(edges(mask(ours, scale=2), 2)))
-    if paths is not None:
-        away = np.minimum(away, 255 - coded(edges(mask([paths]))))
-    road = coded(edges(mask([*drives, *lanes], scale=2), 2))
-    street = edges(mask([*drives, *walks, *lanes], scale=2), 2)
-    holes = coded(edges(mask(openings(), scale=2), 2) + MARGIN)
+    stripes = mown(parks_drawn()["pitches"])
+    green, worn = tended(green, hard, parks, drawn_mask(ours), roofs, stripes != 1)
+    away = np.minimum(coded(edges(green)), 255 - coded(edges(drawn_mask(ours, scale=2), 2)))
+    road = coded(edges(drawn_mask([*drives, *lanes], scale=2), 2))
+    street = edges(drawn_mask([*drives, *walks, *lanes], scale=2), 2)
+    holes = coded(edges(drawn_mask(openings(), scale=2), 2) + MARGIN)
     # Nothing is a lawn and a street at once, so where both are set the ground is open for water.
     cover = np.dstack([np.maximum(away, holes), np.maximum(coded(street), holes), road])
 
     # Beyond the district there are no outlines to draw, only the photograph. A roadway that
     # lies in no street says so.
-    district = mask(g for g, _ in layer("boundary"))
+    district = drawn_mask(g for g, _ in layer("boundary"))
     cover[district < 128] = 0, 0, 255
     typical = np.median(linear(lawn[::7, ::7][green[::7, ::7] > 200]), 0)
-    drives, walks, lanes = mask(drives), mask(walks), mask(lanes)
+    drives, walks, lanes = drawn_mask(drives), drawn_mask(walks), drawn_mask(lanes)
     # Roofs stay clear of the ground beside their walls.
     covered = cv.erode(roofs, np.ones((3, 3), np.uint8))
     beyond = cv.distanceTransform((district < 128).astype(np.uint8), cv.DIST_L2, 5)
     outside = 255 - cv.GaussianBlur(district, (0, 0), 1.5)
     x = np.arange(W, dtype="f")
-    stripes = mown(parks_drawn()["pitches"])
+    # The parks' own paving, so that nothing else shows along its edge.
+    laid = [
+        (drawn_mask(surfaces(*kinds)), colour)
+        for kinds, colour in ((("asphalt",), ASPHALT), (("concrete",), CONCRETE), (("gravel",), GRAVEL), (("sand",), SAND))
+    ]
     ground, turf = np.empty((H, W, 3), np.uint8), np.empty((H // 8, W // 8, 3), "f")
     for top in range(0, H, 256):
         row = np.s_[top : top + 256]
@@ -336,6 +346,7 @@ def bake(destination=OUT, paths=None, pond=None):
             (part(walks), CONCRETE),
             (part(lanes), ASPHALT * 1.12 * tone),
             (np.clip((away[row].astype("f") - 120) / 16, 0, 1)[..., None] * (part(streets) < 0.4), grass),
+            *((part(m), colour) for m, colour in laid),
             (part(covered), photo * (ROOFS / CITY)),
             (part(outside), photo * (INNER + (1 - INNER) * far)),
         ):
@@ -356,6 +367,4 @@ def bake(destination=OUT, paths=None, pond=None):
 
 
 if __name__ == "__main__":
-    known = json.loads(gzip.decompress((PUBLIC / "district/district.bin").read_bytes()))["jarry"]["paths"]
-    flip = lambda ring: np.array(ring) * [1, -1] + [E, N]
-    bake(PUBLIC / "district", sh.make_valid(sh.Polygon(flip(known[0]), [flip(r) for r in known[1:]])))
+    bake(PUBLIC / "district")

@@ -26,6 +26,10 @@ float level( vec2 p ) {
   return f.x + f.y <= 1. ? a * ( 1. - f.x - f.y ) + b * f.x + c * f.y : d * ( f.x + f.y - 1. ) + b * ( 1. - f.y ) + c * ( 1. - f.x );
 }`;
 
+/** Keeps the normal of thin leaves as drawn, whichever face is seen. */
+export const skyward =
+  "vec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;";
+
 /** One tuft: tapering blades around a point, and a clover head that most tufts hide. */
 export function tuft(
   blades: number,
@@ -77,6 +81,9 @@ export function tuft(
       }
   const g = new T.InstancedBufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+  // Lit from above, as the lawn is.
+  const normal = position.map((_, i) => (i % 3 === 1 ? 1 : 0));
+  g.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
   g.setAttribute("lean", new T.Float32BufferAttribute(lean, 4));
   return g;
 }
@@ -186,10 +193,9 @@ export function blades(
           );
       shader.fragmentShader =
         "varying vec3 blade;\n" +
-        shader.fragmentShader.replace(
-          "#include <color_fragment>",
-          "diffuseColor.rgb=blade;",
-        );
+        shader.fragmentShader
+          .replace("#include <color_fragment>", "diffuseColor.rgb=blade;")
+          .replace("#include <normal_fragment_begin>", skyward);
     };
     const mesh = new T.Mesh(g, material);
     mesh.frustumCulled = false;

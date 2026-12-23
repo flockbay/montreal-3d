@@ -75,9 +75,9 @@ vec3 lawnColor( vec2 p, float wear, float px, inout float relief ) {
   float clover = smoothstep( .1, .16, islands ) * middle;
   c *= mix( vec3( 1. ), vec3( .8, .92, .88 ), clover );
   c *= clamp( 1. + blades * 2.5 + tufts * 1.35 * middle + clumps * .75 + patches * .42 * middle + fields * .28, .3, 2.1 );
-  vec2 cell = floor( p * 11. ), inCell = fract( p * 11. ) - .5;
-  float bloom = step( .9, hash21( cell ) ) * smoothstep( .26, .16, length( inCell - ( vec2( hash21( cell + 7. ), hash21( cell + 19. ) ) - .5 ) * .5 ) );
-  c = mix( c, vec3( .5, .5, .44 ), bloom * smoothstep( .14, .24, islands ) * ( 1. - smoothstep( .01, .05, across ) ) * .8 );
+  vec2 cell = floor( p * 23. ), inCell = fract( p * 23. ) - .5;
+  float bloom = step( .93, hash21( cell ) ) * smoothstep( .26, .16, length( inCell - ( vec2( hash21( cell + 7. ), hash21( cell + 19. ) ) - .5 ) * .5 ) );
+  c = mix( c, vec3( .4, .42, .33 ), bloom * smoothstep( .14, .24, islands ) * ( 1. - smoothstep( .01, .05, across ) ) * .8 );
   c *= grassTint;
   float bare = smoothstep( .42, .62, wear + patches * .55 + tufts * .5 );
   vec3 soil = vec3( .155, .118, .08 ) * clamp( 1. + textureTone( aggregate, p * .67, .51 ) * 2.2 * middle + patches * .5, .5, 1.6 );
@@ -101,7 +101,7 @@ vec3 hardColor( vec2 p, vec3 tone, float px, inout float relief ) {
   float turned = textureTone( aggregate, mat2( .77, -.64, .64, .77 ) * p * .53, .51 );
   float stone = textureTone( castStone, p * .113, .49 );
   float cracks = textureTone( fractured, p * .13 + vec2( broad, stone ) * .2, .35 );
-  vec3 paved = vec3( .094, .095, .098 ) * clamp( level / .1, .78, 1.4 )
+  vec3 paved = vec3( .094, .095, .098 ) * ( 1. + .22 * close ) * clamp( level / .1, .78, 1.4 )
     * clamp( 1. + ( grain * 2.2 + min( cracks + .1, 0. ) * .9 ) * close + broad * 1.1 + stone * .8, .45, 1.7 );
   vec3 gravel = vec3( .235, .226, .205 ) * clamp( level / .24, .8, 1.15 )
     * clamp( 1. + ( grain + turned ) * 1.9 * close + broad * 1.3 + stone * .8, .4, 1.8 );
@@ -143,7 +143,8 @@ export const landBody = `
    relief*=1.-beyond;
  }
  if(region.g>-.4){
-   float blend=smoothstep(-soft,soft,region.g);
+   // Beside water both distances are positive, and the lawn runs on to the bank.
+   float blend=smoothstep(-soft,soft,region.g)*(1.-smoothstep(.1,.5,region.r));
    float bare=0.;
    float roadway=smoothstep(-soft,soft,region.b);
    vec3 tone=texture2D(map,mapSpot(plane)).rgb;

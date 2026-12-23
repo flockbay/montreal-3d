@@ -39,7 +39,7 @@ export function fittings(
     if (!sites.length) continue;
     const shape = new Solids();
     plot(shape, crop, phone);
-    repeated(shape, sites, phone ? 380 : 700);
+    repeated(shape, sites, phone ? 300 : 520);
   }
   const played = new Solids();
   for (const [kind, draw] of Object.entries(playthings))

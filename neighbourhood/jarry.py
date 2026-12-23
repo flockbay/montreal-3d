@@ -107,7 +107,7 @@ def build():
     (VIEW / "district.bin").write_bytes(gzip.compress(raw, 6, mtime=0))
     (DIR / "metrics.json").write_text(json.dumps(stats, indent=2))
     print(stats, flush=True)
-    bake(VIEW, paths, pond)
+    bake(VIEW)
 
 
 if __name__ == "__main__":

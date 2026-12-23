@@ -110,7 +110,12 @@ export class Solids {
           e = at(rows[i][j - 1]);
         const n = b.clone().sub(e).cross(d.clone().sub(a)).normalize();
         if (n.y < 0) n.negate();
-        for (const p of [a, b, d, a, d, e]) {
+        // Where a strip ends in a point, one of the two triangles has no size.
+        const corners = [
+          ...(a.equals(b) ? [] : [a, b, d]),
+          ...(d.equals(e) ? [] : [a, d, e]),
+        ];
+        for (const p of corners) {
           this.position.push(p.x, p.y, p.z);
           this.normal.push(n.x, n.y, n.z);
           this.color.push(c.r, c.g, c.b);
