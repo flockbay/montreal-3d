@@ -1,7 +1,7 @@
 import * as T from "three";
 import { inside, parkOffset, type Point } from "../geo.ts";
 import { pavementHeight } from "../slabs.ts";
-import { buildingMaterial, glassMaterial, seatMaterial, sinkGround } from "./finishes.ts";
+import { buildingMaterial, glassMaterial, seatMaterial, sinkGround } from "./arenaFinishes.ts";
 import { Panes, Prints, Solid, type Plan, type Vec } from "./solid.ts";
 import { sheet, type Sign } from "./signs.ts";
 import { Seating, type Bay } from "./seats.ts";

@@ -239,6 +239,7 @@ export function buildings(
     pavementHeight(data.heights, x, z) + sidewalkRise;
   const levels: Volume[] = [];
   data.buildings.forEach((b, owner) => {
+    if (b.modelled) return;
     const base = height(data.heights, ...b.center);
     const add = (h: number, rings: Point[][], layer: Layer) =>
       levels.push({ roof: b, owner, base, h, rings, layer });
@@ -271,6 +272,7 @@ export function buildings(
     byRoof.set(v.owner, [...(byRoof.get(v.owner) ?? []), v]);
 
   data.buildings.forEach((b, i) => {
+    if (b.modelled) return;
     const [x, z] = b.center,
       cell = Math.floor(x / block) + " " + Math.floor(z / block);
     const batch = (layer: string) =>
