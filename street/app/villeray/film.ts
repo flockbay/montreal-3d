@@ -17,6 +17,8 @@ vec3 viewPoint( vec2 uv ) {
 
 // Frames averaged into a still picture.
 const still = 28;
+// Shares of the full resolution for a moving camera, from fast machines to slow ones.
+const sharpness = [1, 0.75, 0.55];
 
 /**
  * Develops each frame like a photograph: corners darken, distance takes the
@@ -40,10 +42,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     depth: { value: picture.depthTexture },
     unproject: { value: new T.Matrix4() },
   };
-  const pass = (
-    uniforms: Record<string, T.IUniform>,
-    fragmentShader: string,
-  ) =>
+  const pass = (uniforms: Record<string, T.IUniform>, fragmentShader: string) =>
     new T.ShaderMaterial({
       uniforms,
       vertexShader,
@@ -177,6 +176,24 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     quad.render(render);
   };
   let taken = 0;
+  // While the camera moves, the picture gives up resolution before smoothness.
+  let pace = 0,
+    last = 0,
+    slow = 0;
+  function measure(travelling: boolean) {
+    const now = performance.now();
+    const spent = now - last;
+    last = travelling ? now : 0;
+    if (!travelling || spent > 400) return;
+    slow = Math.max(
+      -40,
+      spent > 24 ? Math.max(0, slow) + 1 : slow - (spent < 15 ? 1 : 0),
+    );
+    if (slow > 3 && pace < sharpness.length - 1) pace++;
+    else if (slow <= -40 && pace) pace--;
+    else return;
+    slow = 0;
+  }
   const u = develop.uniforms;
   return {
     look: {
@@ -210,8 +227,11 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       camera: T.PerspectiveCamera,
       frame: (n: number) => void,
       moving = false,
+      travelling = false,
     ) {
+      measure(travelling);
       render.getDrawingBufferSize(size);
+      if (travelling) size.multiplyScalar(sharpness[pace]).floor();
       const { x: w, y: h } = size;
       if (picture.width !== w || picture.height !== h) {
         for (const t of [picture, past, next]) t.setSize(w, h);
@@ -241,8 +261,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       render.setRenderTarget(picture);
       render.render(world, camera);
       shared.unproject.value.copy(camera.projectionMatrixInverse);
-      occlusion.uniforms.span.value =
-        camera.projectionMatrix.elements[5] * 0.5;
+      occlusion.uniforms.span.value = camera.projectionMatrix.elements[5] * 0.5;
       occlusion.uniforms.turn.value = (n * 0.618034) % 1;
       u.toWorld.value.setFromMatrix4(camera.matrixWorld);
       on(occlusion, corners);
