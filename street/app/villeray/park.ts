@@ -13,7 +13,7 @@ export type Park = {
   // Width, points and which of the three paints.
   lines: [number, number[], number][];
   fences: [
-    "mesh" | "backstop" | "picket" | "board" | "wall" | "timber",
+    "mesh" | "backstop" | "picket" | "board" | "wall" | "timber" | "kerb",
     number,
     number[],
   ][];
@@ -61,7 +61,28 @@ const groundLook = `
     if(coverAt(groundPoint).r+creep*(1.-smoothstep(.05,.4,sharpness))>.1) discard;
   }
   vec3 tone=vec3(.3);
-  if(kind==0){ tone=mix(asphaltColor(groundPoint,relief)*1.55,vec3(.098,.1,.102)*(1.+broad*1.6+stone*.6),smoothstep(.02,.16,fwidth(groundPoint.x)+fwidth(groundPoint.y))); }
+  if(kind==0){
+    float px=fwidth(groundPoint.x)+fwidth(groundPoint.y);
+    tone=mix(asphaltColor(groundPoint,relief)*1.55,vec3(.098,.1,.102)*(1.+broad*1.6+stone*.6),smoothstep(.02,.16,px));
+    // Wide paving was laid in strips, then patched, driven over and stained.
+    float wide=smoothstep(-1.6,-2.7,coverAt(groundPoint).r);
+    vec2 laid=mat2(.968,-.25,.25,.968)*groundPoint;
+    float strip=laid.y/4.4,seam=abs(fract(strip)-.5)*4.4;
+    float across=abs(fract(laid.x/19.+hash21(vec2(floor(strip),3.)))-.5)*19.;
+    float line=max(smoothstep(.05+px*.7,.01,2.2-seam),smoothstep(.05+px*.7,.01,9.5-across));
+    tone*=1.-wide*line*.24*smoothstep(.3,.6,mottle(groundPoint*.7))*(1.-smoothstep(.3,1.4,px));
+    tone*=1.+wide*(hash21(floor(vec2(laid.x/19.+hash21(vec2(floor(strip),3.)),strip)))-.5)*.16;
+    vec2 plot=laid/vec2(17.,13.),spot=(fract(plot)-.5)*vec2(17.,13.);
+    float lot=hash21(floor(plot)+41.);
+    vec2 size=vec2(1.2+lot*3.,.8+fract(lot*7.)*1.6);
+    vec2 inner=size-abs(spot-vec2(lot-.5,fract(lot*3.)-.5)*5.);
+    float patched=smoothstep(-.03-px*.5,.03+px*.5,min(inner.x,inner.y))*step(.52,lot);
+    tone*=1.-wide*patched*.2;
+    float worn=mottles(groundPoint*.075+20.);
+    tone=mix(tone,vec3(.17,.165,.152)*(1.+fine+broad),wide*smoothstep(.5,.68,worn)*.55);
+    float stain=smoothstep(.66,.74,mottles(groundPoint*.62+7.))*.2+smoothstep(.7,.8,mottle(groundPoint*2.1))*.12;
+    tone*=1.-wide*stain;
+  }
   else if(kind==1){ 
     vec2 slab=abs(fract(groundPoint/1.8)-.5)*1.8;
     float sharp=fwidth(groundPoint.x)+fwidth(groundPoint.y);
@@ -642,6 +663,19 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
             angle,
           );
           boxes.add(mx, my + h, mz, run + 0.08, 0.09, 0.55, "#c4c5bf", angle);
+          continue;
+        }
+        if (kind === "kerb") {
+          boxes.add(
+            mx,
+            my + h / 2 - 0.1,
+            mz,
+            run + 0.02,
+            h + 0.2,
+            0.16,
+            "#b3b1a9",
+            angle,
+          );
           continue;
         }
         if (kind === "timber") {

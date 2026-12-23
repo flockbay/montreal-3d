@@ -30,6 +30,21 @@ test("the park has every kind of field that the city lists", () => {
   assert.equal(park.items.net.length, 12);
   assert.equal(park.items.hoop.length, 16);
 });
+test("the stadium's forecourt is paved between kerbed lawns", () => {
+  const paved = (x, z) =>
+    park.outlines.asphalt.some((rings) => geo.inside([x, z], rings));
+  assert.ok(paved(-440, 1246) && paved(-520, 1262));
+  // Where tents stood in the photograph there is only grass.
+  for (const [x, z] of [
+    [-490, 1240],
+    [-476, 1212],
+    [-412, 1204],
+    [-520, 1250],
+  ])
+    assert.ok(!paved(x, z), `${x} ${z}`);
+  assert.ok(park.fences.filter(([kind]) => kind === "kerb").length > 8);
+  assert.ok(park.items.planter.length > 10 && park.items.sign.length > 3);
+});
 test("every park outside Parc Jarry has its own fields and furniture", () => {
   const near = (kind, x, z, reach) =>
     (park.items[kind] ?? []).filter(

@@ -90,15 +90,10 @@ def plaza(image):
     return (g - (r + b) / 2 < 5) & (r - b < 14) & (r - g < 6) & (b - g < 12) & (g > 95)
 
 
-def forecourt(image):
-    """Anything beside a stadium that is not green: asphalt, dusty concrete, gravel."""
-    r, g, b = np.moveaxis(image, -1, 0)
-    return (2 * g - r - b < 14) & (g > 70)
 
-
-def plazas(photo, region, test=plaza):
-    """Wide paved ground that no map outlines, such as the forecourt of a stadium."""
-    hit, xs, ys, _ = photo.mask(region, test)
+def plazas(photo, region):
+    """Wide paved ground that no map outlines."""
+    hit, xs, ys, _ = photo.mask(region, plaza)
     # Parked cars and lines of paint leave small holes, lawns leave larger ones.
     rings, tree = cv.findContours(hit.astype(np.uint8), cv.RETR_CCOMP, cv.CHAIN_APPROX_NONE)
     shape = [
@@ -617,11 +612,10 @@ def compile_park(name, bounds, photo, facilities, roofs):
     )
     pools = sh.union_all([g for t, _, g in shapes_of if g is not None and t.get("sport") == "swimming"])
     around = venue.buffer(48)
-    # Only the paving that reaches the stadium: a railway runs past behind it.
-    beside = [g for g in sh.get_parts(plazas(photo, around, forecourt)) if g.distance(venue) < 4]
-    walks.setdefault("asphalt", []).extend(
-        [*(g for g in sh.get_parts(plazas(photo, near).difference(mapped).intersection(near)) if g.area > 200), sh.union_all(beside).difference(pools)]
-    )
+    traced = json.loads(TRACED.read_text())
+    outside = traced["stadium"]
+    found = plazas(photo, near).difference(mapped).intersection(near).difference(sh.box(*outside["settled"]))
+    walks.setdefault("asphalt", []).extend(g for g in sh.get_parts(found) if g.area > 200)
     for kind in ("gravel", "asphalt", "concrete"):
         if kind in walks:
             ground = sh.union_all(walks[kind]).intersection(near.union(around)).difference(taken)
@@ -629,6 +623,16 @@ def compile_park(name, bounds, photo, facilities, roofs):
             ground = ground.difference(drawn.buffer(0.9)).buffer(-0.75, 2).buffer(1.75, 3)
             ground = sh.union_all([g for g in sh.get_parts(ground) if g.area > 18])
             park.surface(kind, ground.intersection(near.union(around)).difference(sh.union_all([drawn, taken])).simplify(0.06))
+    # Around the stadium the edges of paving and lawns are straight, and drawn by hand.
+    whole = sh.union_all([sh.Polygon(p) for p in outside["paved"]]).difference(taken).difference(pools)
+    beds = sh.union_all([sh.Polygon(p) for p in outside["lawns"]])
+    park.surface("asphalt", sh.make_valid(whole))
+    park.surface("concrete", sh.Polygon(outside["terrace"]).difference(taken))
+    park.surfaces = [(k, g.difference(beds)) for k, g in park.surfaces]
+    for line in outside["kerbs"]:
+        park.fence("kerb", 0.13, line)
+    for kind, *site in outside["items"]:
+        park.add(kind, *site)
 
     masts = [tuple(p[0]) for t, p, _ in shapes_of if t.get("man_made") == "mast"]
     lights = [(x, z, 0) for x, z in masts]
@@ -726,7 +730,6 @@ def compile_park(name, bounds, photo, facilities, roofs):
         lamps(park, line, posts)
     park.items["lamp"] = [q for q in park.items.get("lamp", []) if not standing.contains(sh.Point(q[:2]))]
 
-    traced = json.loads(TRACED.read_text())
     for kind, ring in traced["surfaces"]:
         park.surface(kind, sh.Polygon(ring))
     for h, line in traced["walls"]:

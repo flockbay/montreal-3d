@@ -215,6 +215,16 @@ def parks_drawn():
     return json.loads(gzip.decompress((PUBLIC / "district/parks.bin").read_bytes()))
 
 
+def traced():
+    """What was drawn by hand over the photograph."""
+    return json.loads(Path(__file__).with_name("park_traced.json").read_text())
+
+
+def shortcuts():
+    """Bare lines that feet have worn across the lawns."""
+    return [sh.LineString(np.array(line) * [1, -1] + [E, N]).buffer(0.55) for line in traced()["worn"]]
+
+
 def drawn_mask(geoms, scale=1):
     """A mask whose pixels stand for the middle of their square metre, as in the photograph."""
     return mask(geoms, -0.5, -0.5, scale)
@@ -261,15 +271,17 @@ def mown(pitches):
     return out
 
 
-def tended(green, hard, parks, drawn, built, played):
-    """Lawn over all of a park but its paving, and where that lawn is worn down to the earth."""
+def tended(green, hard, parks, drawn, built, known):
+    """Lawn over all of a park but its paving, and where that lawn is worn down to the earth.
+
+    `known` ground has no paving but what is drawn on it."""
     light = linear(hard)
     level = light @ np.array([0.3, 0.6, 0.1], "f")
     earthy = np.clip((light[..., 0] - light[..., 2]) / np.maximum(level, 0.01) * 2.2 - 0.35, 0, 1)
     bare = 1 - green.astype("f") / 255
     inside = parks > 128
     # What is grey on a playing field is dry earth.
-    grey = inside & ~played & (bare > 0.5) & (earthy < 0.2) & (cv.dilate(drawn, np.ones((7, 7), np.uint8)) < 128)
+    grey = inside & ~known & (bare > 0.5) & (earthy < 0.2) & (cv.dilate(drawn, np.ones((7, 7), np.uint8)) < 128)
     grey = cv.morphologyEx(grey.astype(np.uint8), cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
     _, label, stats, _ = cv.connectedComponentsWithStats(grey, connectivity=4)
     paved = (label > 0) & (stats[:, cv.CC_STAT_AREA] > PLAZA)[label]
@@ -301,7 +313,12 @@ def bake(destination=OUT):
     np.minimum(green, 125, out=green, where=on == 0)
     ours = surfaces()
     stripes = mown(parks_drawn()["pitches"])
-    green, worn = tended(green, hard, parks, drawn_mask(ours), roofs, stripes != 1)
+    # Around the stadium every paved spot is outlined, so what else looks grey is a tent.
+    x0, z0, x1, z1 = traced()["stadium"]["settled"]
+    known = stripes != 1
+    known[z0 + H // 2 : z1 + H // 2, x0 + W // 2 : x1 + W // 2] = True
+    green, worn = tended(green, hard, parks, drawn_mask(ours), roofs, known)
+    trodden = cv.GaussianBlur(drawn_mask(shortcuts()), (0, 0), 0.6)
     away = np.minimum(coded(edges(green)), 255 - coded(edges(drawn_mask(ours, scale=2), 2)))
     road = coded(edges(drawn_mask([*drives, *lanes], scale=2), 2))
     street = edges(drawn_mask([*drives, *walks, *lanes], scale=2), 2)
@@ -333,6 +350,7 @@ def bake(destination=OUT):
         turf[top // 8 : top // 8 + 32] = cv.resize(grass, (W // 8, 32), interpolation=cv.INTER_AREA)
         grass = grass * stripes[row][..., None]
         grass = grass * (1 - WORN * part(worn)) + SOIL * WORN * part(worn)
+        grass = grass * (1 - 0.8 * part(trodden)) + SOIL * 0.8 * part(trodden)
         above, below = max(0, top - 24), min(H, top + 280)
         light = materials(hard[above:below])[top - above :][:256]
         tone = np.clip((linear(hard[row]) @ np.array([0.3, 0.6, 0.1], "f")) / 0.13, 0.8, 1.25)[..., None]

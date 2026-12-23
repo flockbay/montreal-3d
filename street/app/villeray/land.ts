@@ -78,6 +78,9 @@ vec3 lawnColor( vec2 p, float wear, float px, inout float relief ) {
   vec2 cell = floor( p * 23. ), inCell = fract( p * 23. ) - .5;
   float bloom = step( .93, hash21( cell ) ) * smoothstep( .26, .16, length( inCell - ( vec2( hash21( cell + 7. ), hash21( cell + 19. ) ) - .5 ) * .5 ) );
   c = mix( c, vec3( .4, .42, .33 ), bloom * smoothstep( .14, .24, islands ) * ( 1. - smoothstep( .01, .05, across ) ) * .8 );
+  // The mower goes back and forth in wide, slightly bent bands.
+  float mown = sin( dot( p, vec2( .83, .56 ) ) * 1.15 + fields * 26. );
+  c *= 1. + .055 * clamp( mown * 2.5, -1., 1. ) * ( 1. - smoothstep( .5, 2.2, across ) );
   c *= grassTint;
   float bare = smoothstep( .42, .62, wear + patches * .55 + tufts * .5 );
   vec3 soil = vec3( .155, .118, .08 ) * clamp( 1. + textureTone( aggregate, p * .67, .51 ) * 2.2 * middle + patches * .5, .5, 1.6 );

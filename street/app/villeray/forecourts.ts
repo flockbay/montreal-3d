@@ -68,8 +68,18 @@ export function yardMaterials(
        float vegetation=texture2D(cover,groundPoint/vec2(4096.,-3584.)+.5).r;
        float fine=textureTone(lawn,groundPoint*.48,.268);
        float green=surfaceId>8.5?0.:surfaceId>7.5?1.:smoothstep(.44,.56,vegetation+fine*.12);
-       vec3 turf=grassTint*mix(vec3(.128,.158,.05),vec3(.082,.135,.036),clamp(vegetation*.8+wear,0.,1.));
-       rgb=mix(rgb,turf*clamp(1.+fine*1.95+wear+grain*.74,.33,1.9),green);
+       // Bark lies in a bed; grass and weeds creep in from its rim.
+       float creep=textureTone(aggregate,groundPoint*.09,.51)*1.6+wear*1.2+grain*.6;
+       if(surfaceId>4.5&&surfaceId<5.5) green=max(green,smoothstep(-.05,.1,creep));
+       vec3 turf=grassTint*mix(vec3(.078,.108,.043),vec3(.054,.086,.031),clamp(vegetation*.8+wear,0.,1.));
+       turf*=clamp(1.+fine*2.6+wear*1.3+grain*1.1+creep*.35,.3,1.9);
+       // Thin grass, soil and dead leaves along the edges.
+       float rim=1.-smoothstep(.05,.55,slab.y+creep*.35);
+       vec3 soil=vec3(.085,.066,.045)*clamp(1.+grain*3.,.4,1.8);
+       turf=mix(turf,soil,green*clamp(rim*.7+smoothstep(.07,.17,wear-fine*.35+creep*.2)*.6,0.,.8));
+       float litter=smoothstep(.1,.15,textureTone(aggregate,groundPoint*1.37,.51)+rim*.06);
+       turf=mix(turf,vec3(.17,.115,.05),litter*.45);
+       rgb=mix(rgb,turf,green);
        relief+=fine*.012*green;
        float powder=clamp(.41+wear*.86+grain*.63+green*.65,.21,1.);
        rgb=mix(rgb,vec3(.7,.775,.846)*(1.+fine*.48),powder*snow);
