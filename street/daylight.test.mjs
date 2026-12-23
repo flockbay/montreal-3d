@@ -4,7 +4,7 @@ import { Mesh, Vector3 } from "three";
 import { daylight } from "./app/villeray/light.ts";
 import skies from "./app/villeray/skies.ts";
 
-const light = daylight(false);
+const light = daylight(4096);
 light.set("summer", 48, "#ffffff", 6, 0.6);
 const suns = light.group.children.filter((o) => o.isDirectionalLight);
 

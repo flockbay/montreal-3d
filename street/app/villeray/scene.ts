@@ -8,6 +8,7 @@ import { film } from "./film";
 import { around as cityAround } from "./around";
 import { clearDrawings, clearSites, landmarks } from "./landmarks/index";
 import { gestures, glide } from "./navigation";
+import { watchOver } from "./survival";
 import {
   shopRange,
   signTarget,
@@ -83,6 +84,7 @@ export async function start(
   municipalOn = true,
 ) {
   const phone = Math.min(screen.width, screen.height) < 600;
+  const { frail, falter } = watchOver(sessionStorage, document, window, signal);
   raise();
   // A phone shows no more than a quarter of the full photograph's pixels.
   const aerial = phone ? "ground-phone" : "ground";
@@ -204,8 +206,9 @@ export async function start(
     alpha: false,
     powerPreference: "high-performance",
   });
-  render.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.65 : 2));
+  render.setPixelRatio(Math.min(devicePixelRatio, frail ? 1.2 : phone ? 1.65 : 2));
   // The shapes live on the graphics chip alone, so a lost chip means starting over.
+  canvas.addEventListener("webglcontextlost", falter, { signal });
   canvas.addEventListener("webglcontextrestored", () => location.reload(), {
     signal,
   });
@@ -216,7 +219,7 @@ export async function start(
   let ready = false,
     // The reflection needs the shadows of a first full picture.
     lit = false;
-  const light = daylight(phone);
+  const light = daylight(frail ? 1024 : phone ? 2048 : 4096);
   const lens = film(render, phone);
   const yards = await unpacked(yardFile);
   const surface = terrain(data, texture),
@@ -257,7 +260,7 @@ export async function start(
   const step = (x: number, z: number) =>
     pavementHeight(data.heights, x, z) + sidewalkRise;
   // Fine ironwork is thinner than a phone's pixel well before a desktop's.
-  const [near, middle] = phone ? [60, 160] : [90, 240];
+  const [near, middle] = frail ? [40, 100] : phone ? [60, 160] : [90, 240];
   const nearby = surroundings(
     outlines,
     () => {

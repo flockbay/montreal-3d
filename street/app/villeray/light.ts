@@ -58,9 +58,8 @@ function shadowSheet(size: number) {
 }
 
 /** The sun with its shadow maps, and the light of the sky measured from its photograph. */
-export function daylight(phone: boolean) {
+export function daylight(size: number) {
   const group = new T.Group();
-  const size = phone ? 2048 : 4096;
   const suns = [0, 1].map(() => {
     const sun = new T.DirectionalLight();
     sun.castShadow = true;
