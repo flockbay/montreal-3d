@@ -40,12 +40,28 @@ function place(sign: Sign): Box {
     row = Math.max(row, h);
   }
   const [a, b, w, h] = found.box;
-  return [(a + 1) / width, 1 - (b + h - 1) / height, (a + w - 1) / width, 1 - (b + 1) / height];
+  return [
+    (a + 1) / width,
+    1 - (b + h - 1) / height,
+    (a + w - 1) / width,
+    1 - (b + 1) / height,
+  ];
 }
 
-const face = (weight: number, size: number) => `${weight} ${size}px "Helvetica Neue", Arial, sans-serif`;
+const face = (weight: number, size: number) =>
+  `${weight} ${size}px "Helvetica Neue", Arial, sans-serif`;
 
-function write(c: CanvasRenderingContext2D, text: string, cx: number, cy: number, room: number, weight: number, size: number, color: string, spacing = 0) {
+function write(
+  c: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  cy: number,
+  room: number,
+  weight: number,
+  size: number,
+  color: string,
+  spacing = 0,
+) {
   c.font = face(weight, size);
   c.letterSpacing = spacing + "px";
   const w = c.measureText(text).width;
@@ -57,7 +73,10 @@ function write(c: CanvasRenderingContext2D, text: string, cx: number, cy: number
   c.letterSpacing = "0px";
 }
 
-const draw: Record<Sign["kind"], (c: CanvasRenderingContext2D, text: string, w: number, h: number) => void> = {
+const draw: Record<
+  Sign["kind"],
+  (c: CanvasRenderingContext2D, text: string, w: number, h: number) => void
+> = {
   band(c, text, w, h) {
     // A ball in flight beside the word.
     c.strokeStyle = "#dfe5ee";
@@ -83,7 +102,17 @@ const draw: Record<Sign["kind"], (c: CanvasRenderingContext2D, text: string, w: 
     c.fillRect(0, 0, w, h);
     c.fillStyle = "#1c3c86";
     c.fillRect(0, 0, w, 58);
-    write(c, text + " · COURT CENTRAL", w / 2, 31, w - 40, 600, 34, "#e7ecf5", 1);
+    write(
+      c,
+      text + " · COURT CENTRAL",
+      w / 2,
+      31,
+      w - 40,
+      600,
+      34,
+      "#e7ecf5",
+      1,
+    );
     [
       ["VILLERAY", "6", "4", "5"],
       ["PARC-EXTENSION", "3", "6", "4"],
@@ -96,7 +125,18 @@ const draw: Record<Sign["kind"], (c: CanvasRenderingContext2D, text: string, w: 
       c.font = face(600, 30);
       c.fillStyle = "#e7ecf5";
       c.fillText(name, 30, at + 2);
-      sets.forEach((n, k) => write(c, n, w - 160 + k * 56, at + 2, 50, 700, 42, k === 2 ? "#f0c546" : "#e7ecf5"));
+      sets.forEach((n, k) =>
+        write(
+          c,
+          n,
+          w - 160 + k * 56,
+          at + 2,
+          50,
+          700,
+          42,
+          k === 2 ? "#f0c546" : "#e7ecf5",
+        ),
+      );
     });
     write(c, "MONTRÉAL  21°", w / 2, 252, w - 40, 500, 34, "#9fb2d8", 2);
   },
@@ -108,7 +148,17 @@ const draw: Record<Sign["kind"], (c: CanvasRenderingContext2D, text: string, w: 
     c.fillRect(0, 0, w, h);
     c.fillStyle = "#b1282c";
     c.fillRect(0, h - 14, w, 14);
-    write(c, "STADE DU PARC JARRY", w / 2, h / 2 - 3, w - 50, 700, 78, "#1d2c50", 3);
+    write(
+      c,
+      "STADE DU PARC JARRY",
+      w / 2,
+      h / 2 - 3,
+      w - 50,
+      700,
+      78,
+      "#1d2c50",
+      3,
+    );
   },
 };
 

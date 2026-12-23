@@ -15,7 +15,8 @@ export function grain() {
       const smooth = (t: number) => t * t * (3 - 2 * t);
       const p = smooth(u - i),
         q = smooth(v - j);
-      const at = (m: number, n: number) => grid[(n % tall) * cells + (m % cells)];
+      const at = (m: number, n: number) =>
+        grid[(n % tall) * cells + (m % cells)];
       return (
         (at(i, j) * (1 - p) + at(i + 1, j) * p) * (1 - q) +
         (at(i, j + 1) * (1 - p) + at(i + 1, j + 1) * p) * q
@@ -25,7 +26,11 @@ export function grain() {
   const clouds = [4, 8, 16, 32, 64].map((n) => layer(n)),
     spots = [16, 32, 64, 128].map((n) => layer(n)),
     fibres = [layer(6, 128), layer(12, 256)];
-  const sum = (parts: ((x: number, y: number) => number)[], x: number, y: number) => {
+  const sum = (
+    parts: ((x: number, y: number) => number)[],
+    x: number,
+    y: number,
+  ) => {
     let total = 0,
       weight = 0;
     parts.forEach((f, i) => {
@@ -43,7 +48,10 @@ export function grain() {
         0.5 + (sum(clouds, x, y) - 0.5) * 1.7,
         0.5 + (sum(spots, x, y) - 0.5) * 1.6,
         sum(fibres, x, y),
-      ].forEach((v, i) => (data[(y * side + x) * 4 + i] = T.MathUtils.clamp(v, 0, 1) * 255));
+      ].forEach(
+        (v, i) =>
+          (data[(y * side + x) * 4 + i] = T.MathUtils.clamp(v, 0, 1) * 255),
+      );
   const texture = new T.DataTexture(data, side, side);
   texture.wrapS = texture.wrapT = T.RepeatWrapping;
   texture.magFilter = T.LinearFilter;

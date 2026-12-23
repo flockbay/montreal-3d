@@ -4,7 +4,7 @@ type P3 = [number, number, number];
 const steel = "#9aa1a3",
   chain = "#6d7476",
   rubber = "#232628",
-  cedar = "#a2764c";
+  cedar = "#8d6d4e";
 // Post, roof, slide and panel of each maker's set.
 const palettes = [
   ["#3a5f8c", "#c8402f", "#e3b32e", "#4f9a52"],
@@ -501,7 +501,7 @@ export const playthings: Record<string, (s: Solids, item: number[]) => void> = {
 
 const green = "#2f4438",
   black = "#222729",
-  slat = "#a8794f";
+  slat = "#8c6e52";
 /** What stands in every park, each drawn once and repeated. Benches look along +z. */
 export const furniture: Record<string, (s: Solids) => void> = {
   BNC(s) {
@@ -695,7 +695,7 @@ export const furniture: Record<string, (s: Solids) => void> = {
 /** A raised bed and what grows in it: tomatoes on stakes, rows of greens or flowers. */
 export function plot(s: Solids, crop: number, phone: boolean) {
   const [w, d] = [3.2, 1.24],
-    wood = ["#8d6a48", "#9a8468", "#776251"][crop];
+    wood = ["#7d6750", "#8a7a66", "#6e6054"][crop];
   for (const v of [-d / 2, d / 2]) s.box([0, 0.13, v], [w, 0.28, 0.05], wood);
   for (const u of [-w / 2, w / 2]) s.box([u, 0.13, 0], [0.05, 0.28, d], wood);
   s.box([0, 0.2, 0], [w - 0.06, 0.02, d - 0.06], "#4a3728");

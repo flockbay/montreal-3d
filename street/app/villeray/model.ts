@@ -1,24 +1,16 @@
 import type { Season } from "./seasons";
-import { wallRing, type Drawing, type Drawings } from "./facades";
+import type { Drawings } from "./facades";
 import { furnish } from "./elevation";
 import { type Elevation, type Elevations } from "./observations";
 import { type Approach, pavementHeight, sidewalkRise } from "./slabs";
 import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
 import type { Typicals } from "./typical";
-import { typicalDrawings } from "./typical";
-import { area, heights, layRoofs, numbers, unitRing, type RoofRecords, type Thing, type Volume } from "./roofs";
-import { openingMaterial, Panels, plainWalls } from "./panels";
-import { Dresser, rearTone, useOf, wallTone, weathered, type Wall } from "./walls";
-import { grain, roofMaterial } from "./roofSurface";
-import { outfit } from "./outfit";
 import * as T from "three";
 import {
   parkOffset,
-  rear,
   atStreet,
   facades,
-  inside,
   height,
   roofY,
   type District,
@@ -41,14 +33,10 @@ class Batch {
   colors: number[] = [];
   uv: number[] = [];
   owners: number[] = [];
-  // Which tile of the wall surfaces covers what is added next.
-  surface = 1;
-  tiles: number[] = [];
   vertex([x, z]: Point, y: number, c: T.Color, u = 0, v = 0) {
     this.vertices.push(x, y, z);
     this.colors.push(c.r, c.g, c.b);
     this.uv.push(u, v);
-    this.tiles.push(this.surface);
   }
   wall(
     a: Point,
@@ -75,7 +63,6 @@ class Batch {
       ["position", this.vertices, 3],
       ["color", this.colors, 3],
       ["uv", this.uv, 2],
-      ["wallTile", this.tiles, 1],
     ] as const)
       g.setAttribute(key, new T.Float32BufferAttribute(array, n));
     g.computeVertexNormals();
@@ -83,17 +70,6 @@ class Batch {
     mesh.userData.owners = this.owners;
     return mesh;
   }
-}
-function split(b: Roof, a: Point, d: Point): Point[] {
-  const p = b.pitch;
-  if (!p) return [a];
-  const offset = ([x, z]: Point) =>
-    (x - p.center[0]) * p.axis[0] + (z - p.center[1]) * p.axis[1];
-  const s = offset(a),
-    e = offset(d);
-  if (s * e >= 0) return [a];
-  const t = s / (s - e);
-  return [a, [a[0] + (d[0] - a[0]) * t, a[1] + (d[1] - a[1]) * t]];
 }
 export function terrain(data: District, texture: T.Texture) {
   texture.colorSpace = T.SRGBColorSpace;
@@ -185,13 +161,16 @@ const sheets = () => ({
 /** A front with the openings a photograph showed. */
 function fitElevation(
   alt: ReturnType<typeof sheets>,
-  { a, b: d, out, owner, seed, color }: Wall,
+  a: Point,
+  d: Point,
+  out: Point,
+  owner: number,
   elevation: Elevation,
   h: number,
   y: number,
 ) {
   const width = Math.hypot(d[0] - a[0], d[1] - a[1]);
-  const tint = new T.Color(elevation.color ?? color);
+  const tint = new T.Color(elevation.color ?? "#7d5547");
   alt.brick.wall(a, d, y - 0.16, y + h, y + h, tint.multiplyScalar(1.34), owner, width / 5.04, (h + 0.16) / 4.8);
   const dx = (d[0] - a[0]) / width,
     dz = (d[1] - a[1]) / width;
@@ -204,324 +183,42 @@ function fitElevation(
     const door = p.kind === "door",
       high = y + p.y + p.h / 2;
     const fill = door
-      ? (elevation.doorColor ?? ["#594235", "#36413c", "#6d352d", "#3d474b"][seed % 4])
-      : ["#67838d", "#4f6b72", "#a4acaa", "#45616e"][(seed + Math.round((p.u + width) * 10)) % 4];
+      ? (elevation.doorColor ?? ["#594235", "#36413c", "#6d352d", "#3d474b"][owner % 4])
+      : ["#67838d", "#4f6b72", "#a4acaa", "#45616e"][(owner + Math.round((p.u + width) * 10)) % 4];
     (door ? alt.doors : alt.windows).wall(
       at(p.u - p.w / 2), at(p.u + p.w / 2), y + p.y - p.h / 2, high, high, new T.Color(fill), owner, 1, 1,
     );
   }
 }
 
-// Metres of roofs and walls drawn in one call.
-const block = 500;
-// Beyond this many metres the drawn fronts are replaced by their openings alone.
-export const frontsUpTo = 500;
-type Layer = Volume["layer"];
-export function buildings(
-  data: District,
-  roofRecords: RoofRecords = {},
-  elevations?: Elevations,
-  drawings: Drawings = new Map(),
-  snow = { value: 0 },
-  borrowed: Typicals = new Map(),
-  tiles?: T.DataArrayTexture,
-) {
-  const noise = grain();
-  const batches = new Map<string, Batch>();
-  const panels = new Map<string, Panels>();
-  const things: Thing[] = [];
-  const comparison = new Map<string, ReturnType<typeof sheets>>();
-  const of = <V>(map: Map<string, V>, key: string, make: () => V) => {
-    if (!map.has(key)) map.set(key, make());
-    return map.get(key)!;
-  };
-  const step = (x: number, z: number) =>
-    pavementHeight(data.heights, x, z) + sidewalkRise;
-  const levels: Volume[] = [];
-  data.buildings.forEach((b, owner) => {
-    if (b.modelled) return;
-    const base = height(data.heights, ...b.center);
-    const add = (h: number, rings: Point[][], layer: Layer) =>
-      levels.push({ roof: b, owner, base, h, rings, layer });
-    const sectioned = b.faces.some((f) => drawings.get(f)?.remaining);
-    const ring = wallRing(b, drawings);
-    const volumes = (!sectioned && b.homes) || [
-      { h: b.h, rings: ring === b.rings[0] ? b.rings : [ring, ...b.rings.slice(1)] },
-    ];
-    for (const { h, rings } of volumes)
-      add(h, rings, sectioned ? "plain" : "always");
-    if (!sectioned) return;
-    // The municipal shell can represent several homes of unequal height.
-    const seen = new Set<Drawing>();
-    for (const f of b.faces) {
-      const fit = drawings.get(f);
-      if (!fit?.upper || b.pitch || seen.has(fit)) continue;
-      seen.add(fit);
-      add(
-        step(...atStreet(fit.a, fit.b, 0)) + fit.height - 0.14 - base,
-        fit.upper,
-        "read",
-      );
-      for (const [k, rings] of (fit.remaining ?? []).entries())
-        add(fit.levels?.[k] ?? b.h, rings, "read");
-    }
-  });
-  const above = heights(levels);
-  const byRoof = new Map<number, Volume[]>();
-  for (const v of levels)
-    byRoof.set(v.owner, [...(byRoof.get(v.owner) ?? []), v]);
-
-  data.buildings.forEach((b, i) => {
-    if (b.modelled) return;
-    const [x, z] = b.center,
-      cell = Math.floor(x / block) + " " + Math.floor(z / block);
-    const batch = (layer: string) =>
-      of(batches, layer + " " + cell, () => new Batch());
-    const dresser = (layer: string) =>
-      new Dresser(
-        of(panels, layer + " " + cell, () => new Panels()),
-        layer === "always" || layer === "read" ? things : [],
-      );
-    const y = height(data.heights, x, z);
-    const use = useOf(b);
-    const usual = wallTone(b, 0);
-    const faces = facades(b);
-    const bricks = faces.flatMap((f): [Face, string][] => {
-      const own = drawings.get(f)?.brick ?? borrowed.get(f)?.brick;
-      return own ? [[f, own]] : [];
-    });
-    const brickBeside = (x: number, z: number) => {
-      let least = Infinity,
-        found: string | undefined;
-      for (const [f, own] of bricks) {
-        const away = distance(f, x, z);
-        if (away < least) [least, found] = [away, own];
-      }
-      return found ? weathered(found, 0.42) : usual.color;
-    };
-    const units = (roofRecords[b.id]?.u ?? []).map((u) => unitRing(u, b.center));
-    // The stretches of a wall that belong to different homes.
-    const homes = (a: Point, d: Point, out: Point): [number, number, number][] => {
-      const run = Math.hypot(d[0] - a[0], d[1] - a[1]);
-      if (units.length < 2 || run < 4) {
-        const m: Point = [(a[0] + d[0]) / 2 - out[0] * 0.4, (a[1] + d[1]) / 2 - out[1] * 0.4];
-        return [[0, run, Math.max(0, units.findIndex((r) => inside(m, [r])))]];
-      }
-      const spans: [number, number, number][] = [];
-      const n = Math.ceil(run / 0.5);
-      for (let k = 0; k < n; k++) {
-        const t = (k + 0.5) / n;
-        const p: Point = [
-          a[0] + (d[0] - a[0]) * t - out[0] * 0.4,
-          a[1] + (d[1] - a[1]) * t - out[1] * 0.4,
-        ];
-        const unit = units.findIndex((r) => inside(p, [r]));
-        const last = spans.at(-1);
-        if (last && (unit === last[2] || unit < 0 || last[1] - last[0] < 1.6))
-          last[1] = ((k + 1) * run) / n;
-        else spans.push([(k * run) / n, ((k + 1) * run) / n, Math.max(0, unit)]);
-      }
-      return spans;
-    };
-    const drawn = b.faces.flatMap((f) => drawings.get(f) ?? []);
-    // A recess in a drawn front needs the same opening in the solid building behind it.
-    const pierced = (
-      batch: Batch,
-      a: Point,
-      d: Point,
-      y0: number,
-      y1: number,
-      y2: number,
-      tint: T.Color,
-    ) => {
-      const holes = shellHoles(a, d, drawn, step);
-      const length = Math.hypot(d[0] - a[0], d[1] - a[1]);
-      const at = (u: number): Point => [
-        a[0] + ((d[0] - a[0]) * u) / length,
-        a[1] + ((d[1] - a[1]) * u) / length,
-      ];
-      if (!holes.length) return batch.wall(a, d, y0, y1, y2, tint, i);
-      for (const [u, v, from, left, right] of around(length, y0, y1, y2, holes))
-        batch.wall(at(u), at(v), from, left, right, tint, i);
-    };
-    const gate = numbers(b.id)() * 4;
-    for (const { h, rings, layer } of byRoof.get(i)!)
-      rings.forEach((ring, hole) => {
-        const turn = Math.sign(area(ring)) * (hole ? -1 : 1);
-        const edge = b.pitch
-          ? ring.flatMap((a, j) => split(b, a, ring[(j + 1) % ring.length]))
-          : ring;
-        edge.forEach((a, j) => {
-          const d = edge[(j + 1) % edge.length];
-          const run = Math.hypot(d[0] - a[0], d[1] - a[1]);
-          if (run < 0.01) return;
-          const out: Point = [
-            ((d[1] - a[1]) / run) * turn,
-            (-(d[0] - a[0]) / run) * turn,
-          ];
-          const front = faces.some(
-            (f) => along(f.a, f.b, a, d) || along(a, d, f.a, f.b),
-          );
-          const back = use === "home" && rear(a, d, faces);
-          for (const [from, to, unit] of front ? [[0, run, 0]] : homes(a, d, out)) {
-            const at = (t: number): Point => [
-              a[0] + ((d[0] - a[0]) * t) / run,
-              a[1] + ((d[1] - a[1]) * t) / run,
-            ];
-            const p = at(from),
-              q = at(to);
-            const [mx, mz] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-            const seed = b.id * 101 + unit;
-            const { color, surface } = front
-              ? { color: brickBeside(mx, mz), surface: usual.surface }
-              : use === "home"
-                ? rearTone(brickBeside(mx, mz), seed)
-                : usual;
-            const y1 = y + roofY({ ...b, h }, p),
-              y2 = y + roofY({ ...b, h }, q);
-            const shell = batch(layer);
-            shell.surface = surface;
-            pierced(
-              shell,
-              p,
-              q,
-              Math.min(y, height(data.heights, ...p), height(data.heights, ...q)) - 0.55,
-              y1,
-              y2,
-              color,
-            );
-            if (front) continue;
-            const beyond = (n: number) => above([mx + out[0] * n, mz + out[1] * n], layer);
-            const foot = height(data.heights, mx + out[0] * 0.6, mz + out[1] * 0.6);
-            const top = Math.min(y1, y2);
-            const beside = beyond(0.35);
-            if (beside > top - 1.2) continue;
-            const wall: Wall = {
-              a: p,
-              b: q,
-              out,
-              foot,
-              top,
-              clear: beside > foot ? beside + 0.4 : -Infinity,
-              color,
-              surface,
-              owner: i,
-              seed: seed * 7 + j,
-              room: [0.7, 1.3, 1.9, 2.6, 3.5, 5, 7].find((n) => beyond(n) > foot + 1.4) ?? 10,
-            };
-            const make = dresser(layer);
-            if (use === "shed") make.shed(wall, j === Math.floor(gate) && wall.room > 3);
-            else if (use === "school") make.school(wall, false);
-            else if (use === "works") make.works(wall, false);
-            else if (use === "shop") make.shop(wall, false);
-            else if (use === "tower") make.tower(wall);
-            else if (back) make.rear(wall, wall.clear < foot);
-            else make.side(wall);
-          }
-        });
-      });
-    const met = new Set<Drawing>();
-    for (const f of faces) {
-      const out: Point = [0, 0];
-      {
-        const [ox, oz] = atStreet(f.a, f.b, 1),
-          [mx, mz] = atStreet(f.a, f.b, 0);
-        out[0] = ox - mx;
-        out[1] = oz - mz;
-      }
-      const shift = (p: Point): Point => [p[0] + out[0] * 0.07, p[1] + out[1] * 0.07];
-      const a = shift(f.a),
-        d = shift(f.b);
-      const h = frontHeight(b, f);
-      const plan = borrowed.get(f);
-      const color = plan ? weathered(plan.brick, 0.42) : f.use === b.use ? usual.color : wallTone({ ...b, use: f.use }, 1).color;
-      const elevation = elevations?.get(f);
-      const drawing = drawings.get(f);
-      const wall: Wall = {
-        a,
-        b: d,
-        out,
-        foot: step(...atStreet(f.a, f.b, 0.3)),
-        top: y + h,
-        clear: -Infinity,
-        color,
-        surface: plan ? 1 : usual.surface,
-        owner: i,
-        seed: b.id * 7 + Math.round(f.a[0] * 3 + f.a[1]),
-        room: Math.max(0, f.setback),
-      };
-      const layer = elevation || drawing ? "plain" : "always";
-      const shell = batch(layer);
-      shell.surface = wall.surface;
-      shell.wall(a, d, y - 0.12, y + h - 0.15, y + h - 0.15, color, i);
-      const make = dresser(layer);
-      if (plan && layer === "always")
-        for (const home of typicalDrawings(f, plan, y + h - wall.foot))
-          make.drawn(home, { ...wall, foot: step(...atStreet(home.a, home.b, 0)) }, true);
-      else {
-        const kind = useOf({ ...b, use: f.use });
-        if (kind === "school") make.school(wall, true);
-        else if (kind === "works") make.works(wall, true);
-        else if (kind === "shop") make.shop(wall, true);
-        else if (kind === "tower") make.tower(wall);
-        else if (kind === "shed") make.shed(wall, true);
-        else make.street(wall);
-      }
-      if (elevation) fitElevation(of(comparison, cell, sheets), wall, elevation, h, y);
-      if (drawing && !met.has(drawing)) {
-        met.add(drawing);
-        const own = weathered(drawing.brick, 0.42);
-        dresser("far").drawn(
-          drawing,
-          {
-            ...wall,
-            color: own,
-            surface: Math.min(11, drawing.surface ?? 1),
-            foot: step(...atStreet(drawing.a, drawing.b, 0)),
-          },
-          false,
-        );
-      }
-    }
-  });
+/** Fronts with the openings read on their photographs, when a study brings its own. */
+export function observedFronts(data: District, elevations: Elevations) {
   const group = new T.Group();
-  const walls = plainWalls(tiles, noise),
-    glazed = openingMaterial(tiles, noise, snow);
-  const put = (key: string, mesh: T.Mesh) => {
-    const layer = key.split(" ")[0];
-    if (layer === "far") mesh.userData.far = true;
-    else if (layer !== "always") mesh.userData.municipal = layer === "read";
-    group.add(mesh);
-  };
-  for (const [key, batch] of batches)
-    if (batch.owners.length) put(key, batch.mesh(walls));
-  for (const [key, set] of panels)
-    if (set.count) put(key, set.mesh(glazed));
-  if (comparison.size) {
-    const clay = masonry(),
-      glass = glazing(),
-      leaves = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-    for (const row of comparison.values())
-      for (const [batch, material] of [
-        [row.brick, clay],
-        [row.windows, glass],
-        [row.doors, leaves],
-      ] as const)
-        if (batch.owners.length) put("read", batch.mesh(material));
-    comparison.clear();
-  }
-  // Shader callbacks can retain this scope after the GPU buffers have been built.
-  batches.clear();
-  panels.clear();
-  const laid = layRoofs(levels, roofRecords, above);
-  const surface = roofMaterial(noise, snow);
-  for (const [key, sheet] of laid.sheets) {
-    const mesh = sheet.mesh(surface);
-    mesh.userData.roof = true;
-    put(key, mesh);
-  }
-  for (const t of things) laid.things.push(t);
-  return Object.assign(group, { outfit: outfit(laid.things, snow) });
+  if (!elevations.size) return group;
+  const row = sheets();
+  data.buildings.forEach((b, owner) => {
+    const y = height(data.heights, ...b.center);
+    for (const f of facades(b)) {
+      const elevation = elevations.get(f);
+      if (!elevation) continue;
+      const mid = atStreet(f.a, f.b, 0),
+        before = atStreet(f.a, f.b, 1);
+      const out: Point = [before[0] - mid[0], before[1] - mid[1]];
+      const shift = (p: Point): Point => [p[0] + out[0] * 0.07, p[1] + out[1] * 0.07];
+      fitElevation(row, shift(f.a), shift(f.b), out, owner, elevation, frontHeight(b, f), y);
+    }
+  });
+  const leaves = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  for (const [batch, material] of [
+    [row.brick, masonry()],
+    [row.windows, glazing()],
+    [row.doors, leaves],
+  ] as const)
+    if (batch.owners.length) group.add(batch.mesh(material));
+  return group;
 }
 export class Instances {
   matrix: T.Matrix4[] = [];

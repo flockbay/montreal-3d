@@ -51,7 +51,7 @@ export function pavement(
   const loader = new T.TextureLoader();
   const lawn = loader.load("/greenery/lawn.webp", refresh);
   lawn.wrapS = lawn.wrapT = T.RepeatWrapping;
-  lawn.anisotropy = 4;
+  lawn.anisotropy = 8;
   const concrete = new T.MeshLambertMaterial({ side: T.DoubleSide });
   concrete.shadowSide = T.BackSide;
   const sidewalk = new T.Mesh(new T.BufferGeometry(), concrete);
@@ -146,15 +146,14 @@ export function pavement(
     );
   };
   return {
+    scans,
     sidewalk,
     courts,
     grass,
     snow,
     grassTint,
     ground,
-    scans,
     bikes: false,
-    markings: true,
     update(x: number, z: number, approaches?: Approach[]) {
       if (approaches) {
         courts.geometry.dispose();
@@ -235,18 +234,6 @@ export function pavement(
         }
       }
       ctx.restore();
-      if (this.markings) {
-        ctx.strokeStyle = "#f5f3df";
-        for (const m of streets.crossings)
-          for (const [u, v, a, b, width] of m.lines) {
-            if (Math.abs(x - u) > 100 || Math.abs(z - v) > 100) continue;
-            ctx.lineWidth = width;
-            ctx.beginPath();
-            ctx.moveTo(u, v);
-            ctx.lineTo(a, b);
-            ctx.stroke();
-          }
-      }
       texture.needsUpdate = true;
     },
     dispose() {

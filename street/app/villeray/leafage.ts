@@ -279,13 +279,13 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
   #endif
   float facing = dot( geometryViewDir, directLight.direction );
   float behind = max( 0., - facing );
-  vec3 through = material.diffuseColor * vec3( 1.25, 1.2, .55 ) * ( 1. - leafWood );
-  vec3 seen = material.diffuseColor * ( .46 + .2 * facing ) + through * ( .1 + .62 * behind * behind );
-  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( open * seen + .035 * material.diffuseColor );
+  vec3 through = material.diffuseColor * vec3( 1.2, 1.2, .7 ) * ( 1. - leafWood );
+  vec3 seen = material.diffuseColor * ( .46 + .2 * facing ) + through * ( .1 + .46 * behind * behind );
+  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( open * seen + .05 * material.diffuseColor );
 }
 void RE_IndirectDiffuse_Leaf( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
   vec3 up = normalize( viewMatrix[ 1 ].xyz );
-  float open = clamp( leafLight.w * .8 + .5 * dot( leafLight.xyz, up ), .06, 1. );
+  float open = clamp( leafLight.w * .8 + .5 * dot( leafLight.xyz, up ), .36, 1. );
   reflectedLight.indirectDiffuse += irradiance * RECIPROCAL_PI * material.diffuseColor * open;
 }
 #undef RE_Direct
@@ -295,7 +295,7 @@ void RE_IndirectDiffuse_Leaf( const in vec3 irradiance, const in vec3 geometryPo
 `;
 const leafColour = /* glsl */ `
   vec3 leafPaint = mix( vTintA, vTintB, smoothstep( .2, .8, leafOwn * .65 + vOwn * .35 ) );
-  leafPaint *= .5 + .8 * sprayTone.r;
+  leafPaint *= .62 + .62 * sprayTone.r;
   diffuseColor.rgb *= mix( leafPaint, vec3( .13, .1, .075 ) * ( .6 + sprayTone.r ), leafWood );
   float caught = smoothstep( .1, .5, leafLight.w + dot( leafLight.xyz, normalize( viewMatrix[ 1 ].xyz ) ) - .35 * leafOwn );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .8, .84, .9 ), snow * caught * mix( .85, .1, leafWood ) );
@@ -378,7 +378,12 @@ export function leafMaterial(map: T.Texture | null, level: "near" | "middle", tw
       common: "#include <common>" + common,
       shadowmap_pars_fragment: "#include <shadowmap_pars_fragment>" + counting,
       lights_lambert_pars_fragment: "#include <lights_lambert_pars_fragment>\n#define EACH_LEAF" + leafLighting,
-      map_fragment: crossing + cover + leafColour,
+      map_fragment:
+        crossing +
+        // Leaves right in front of the eye make way, as when walking under a crown.
+        "if ( smoothstep( .9, 2., length( vViewPosition ) ) < speckle( gl_FragCoord.yx ) + .01 ) discard;" +
+        cover +
+        leafColour,
       normal_fragment_begin: "vec3 normal = normalize( leafLight.xyz + .45 * viewMatrix[ 1 ].xyz ), nonPerturbedNormal = normal;",
     });
   });

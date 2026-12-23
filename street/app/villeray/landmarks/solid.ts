@@ -13,16 +13,20 @@ export const finishes = {
   roof: 5,
   court: 6,
   printed: 7,
-  paving: 8,
   plants: 9,
   deck: 10,
+  gravel: 11,
 } as const;
 export type Finish = keyof typeof finishes;
 
 const tones = new Map<string, Plan | number[]>();
 function tone(color: string) {
   let c = tones.get(color);
-  if (!c) tones.set(color, (c = new T.Color(color).toArray().map((v) => Math.sqrt(v) * 255)));
+  if (!c)
+    tones.set(
+      color,
+      (c = new T.Color(color).toArray().map((v) => Math.sqrt(v) * 255)),
+    );
   return c;
 }
 
@@ -55,6 +59,13 @@ export class Solid {
       this.color.push(t[0], t[1], t[2]);
       this.finish.push(kind);
     }
+  }
+  /** A quad seen from above, whichever way round its corners come. */
+  level(a: Vec, b: Vec, c: Vec, d: Vec, color: string, finish: Finish) {
+    const up =
+      (c[2] - a[2]) * (d[0] - b[0]) - (c[0] - a[0]) * (d[2] - b[2]) > 0;
+    if (up) this.quad(a, b, c, d, color, finish);
+    else this.quad(d, c, b, a, color, finish);
   }
   quad(a: Vec, b: Vec, c: Vec, d: Vec, color: string, finish: Finish) {
     this.triangle(a, b, c, color, finish);
@@ -102,7 +113,14 @@ export class Solid {
     );
   }
   /** A straight member of `w` by `t` metres between two points. */
-  beam(a: Vec, b: Vec, w: number, t: number, color: string, finish: Finish = "steel") {
+  beam(
+    a: Vec,
+    b: Vec,
+    w: number,
+    t: number,
+    color: string,
+    finish: Finish = "steel",
+  ) {
     const dx = b[0] - a[0],
       dy = b[1] - a[1],
       dz = b[2] - a[2],
@@ -122,7 +140,11 @@ export class Solid {
     ];
     const near = [at(a, -1, -1), at(a, 1, -1), at(a, 1, 1), at(a, -1, 1)],
       far = [at(b, -1, -1), at(b, 1, -1), at(b, 1, 1), at(b, -1, 1)];
-    const middle: Vec = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+    const middle: Vec = [
+      (a[0] + b[0]) / 2,
+      (a[1] + b[1]) / 2,
+      (a[2] + b[2]) / 2,
+    ];
     const face = (p: Vec, q: Vec, r: Vec, o: Vec) => {
       const n = new T.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]).cross(
         new T.Vector3(o[0] - p[0], o[1] - p[1], o[2] - p[2]),
@@ -142,36 +164,99 @@ export class Solid {
     face(far[0], far[1], far[2], far[3]);
   }
   /** A many-sided upright post, slimmer at the top when `r1` is given. */
-  post(u: number, v: number, h0: number, h1: number, r: number, color: string, r1 = r, sides = 10, lean: Plan = [0, 0]) {
+  post(
+    u: number,
+    v: number,
+    h0: number,
+    h1: number,
+    r: number,
+    color: string,
+    r1 = r,
+    sides = 10,
+    lean: Plan = [0, 0],
+  ) {
     const at = (i: number, h: number, q: number, far: boolean): Vec => {
       const a = (i / sides) * Math.PI * 2;
-      return [u + q * Math.cos(a) + (far ? lean[0] : 0), h, v + q * Math.sin(a) + (far ? lean[1] : 0)];
+      return [
+        u + q * Math.cos(a) + (far ? lean[0] : 0),
+        h,
+        v + q * Math.sin(a) + (far ? lean[1] : 0),
+      ];
     };
     for (let i = 0; i < sides; i++) {
-      this.quad(at(i, h0, r, false), at(i, h1, r1, true), at(i + 1, h1, r1, true), at(i + 1, h0, r, false), color, "steel");
-      this.triangle(at(i, h1, r1, true), [u + lean[0], h1, v + lean[1]], at(i + 1, h1, r1, true), color, "steel");
+      this.quad(
+        at(i, h0, r, false),
+        at(i, h1, r1, true),
+        at(i + 1, h1, r1, true),
+        at(i + 1, h0, r, false),
+        color,
+        "steel",
+      );
+      this.triangle(
+        at(i, h1, r1, true),
+        [u + lean[0], h1, v + lean[1]],
+        at(i + 1, h1, r1, true),
+        color,
+        "steel",
+      );
     }
   }
   /** A level plate with any outline. */
-  slab(ring: Plan[], top: number, thick: number, color: string, finish: Finish, side: Finish = finish, sideColor = color) {
+  slab(
+    ring: Plan[],
+    top: number,
+    thick: number,
+    color: string,
+    finish: Finish,
+    side: Finish = finish,
+    sideColor = color,
+  ) {
     const points = ring.map(([u, v]) => new T.Vector2(u, v));
     if (T.ShapeUtils.isClockWise(points)) points.reverse();
     for (const [i, j, k] of T.ShapeUtils.triangulateShape(points, [])) {
       const p = [i, j, k].map((q) => points[q]);
-      this.triangle([p[0].x, top, p[0].y], [p[2].x, top, p[2].y], [p[1].x, top, p[1].y], color, finish);
-      this.triangle([p[0].x, top - thick, p[0].y], [p[1].x, top - thick, p[1].y], [p[2].x, top - thick, p[2].y], sideColor, side);
+      this.triangle(
+        [p[0].x, top, p[0].y],
+        [p[2].x, top, p[2].y],
+        [p[1].x, top, p[1].y],
+        color,
+        finish,
+      );
+      this.triangle(
+        [p[0].x, top - thick, p[0].y],
+        [p[1].x, top - thick, p[1].y],
+        [p[2].x, top - thick, p[2].y],
+        sideColor,
+        side,
+      );
     }
     points.forEach((a, i) => {
       const b = points[(i + 1) % points.length];
-      this.quad([a.x, top, a.y], [b.x, top, b.y], [b.x, top - thick, b.y], [a.x, top - thick, a.y], sideColor, side);
+      this.quad(
+        [a.x, top, a.y],
+        [b.x, top, b.y],
+        [b.x, top - thick, b.y],
+        [a.x, top - thick, a.y],
+        sideColor,
+        side,
+      );
     });
   }
   geometry() {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(this.position, 3));
-    g.setAttribute("normal", new T.BufferAttribute(Int8Array.from(this.normal), 3, true));
-    g.setAttribute("tone", new T.BufferAttribute(Uint8Array.from(this.color), 3, true));
-    g.setAttribute("finish", new T.BufferAttribute(Uint8Array.from(this.finish), 1));
+    g.setAttribute(
+      "normal",
+      new T.BufferAttribute(Int8Array.from(this.normal), 3, true),
+    );
+    g.setAttribute(
+      "tone",
+      new T.BufferAttribute(Uint8Array.from(this.color), 3, true),
+    );
+    g.setAttribute(
+      "finish",
+      new T.BufferAttribute(Uint8Array.from(this.finish), 1),
+    );
     return g;
   }
 }
@@ -224,7 +309,13 @@ export class Prints {
   normal: number[] = [];
   uv: number[] = [];
   /** Corners as read: bottom left, bottom right, top right, top left. */
-  add(a: Vec, b: Vec, c: Vec, d: Vec, [u0, v0, u1, v1]: [number, number, number, number]) {
+  add(
+    a: Vec,
+    b: Vec,
+    c: Vec,
+    d: Vec,
+    [u0, v0, u1, v1]: [number, number, number, number],
+  ) {
     const n = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
       .cross(new T.Vector3(d[0] - a[0], d[1] - a[1], d[2] - a[2]))
       .normalize();

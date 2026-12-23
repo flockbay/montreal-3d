@@ -55,7 +55,8 @@ import {
 } from "./facades";
 import { complete, surroundings, type Details, type Outlines } from "./homes";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
-import { terrain, buildings, details, frontsUpTo } from "./model";
+import { buildings, frontsUpTo } from "./blocks";
+import { terrain, details, observedFronts } from "./model";
 import { gardens, raise } from "./gardens";
 import { wallSurfaces } from "./surfaces";
 import { borrowed, typicals, type Typicals } from "./typical";
@@ -228,7 +229,14 @@ export async function start(
       paths.snow,
       guests,
       facing?.userData.tiles,
-    );
+      phone,
+      () => {
+        render.shadowMap.needsUpdate = true;
+        refresh();
+      },
+      signal,
+    ),
+    observed = observedFronts(data, elevations);
   const step = (x: number, z: number) =>
     pavementHeight(data.heights, x, z) + sidewalkRise;
   // Fine ironwork is thinner than a phone's pixel well before a desktop's.
@@ -275,14 +283,18 @@ export async function start(
   );
   architecture.grow(trees.shrub.shape, trees.shrub.leaves);
   function showMunicipal(on: boolean) {
-    municipalOn = on;
-    for (const m of blocks.children)
-      if (m.userData.municipal !== undefined)
-        m.visible = m.userData.municipal === on;
+    municipalOn = observed.visible = on;
   }
   showMunicipal(municipalOn);
   world.add(paths.sidewalk, paths.courts);
-  world.add(surface.group, blocks, blocks.outfit, architecture, light.group);
+  world.add(
+    surface.group,
+    blocks,
+    blocks.outfit,
+    observed,
+    architecture,
+    light.group,
+  );
   world.traverse((o) => {
     if (o instanceof T.Mesh) {
       o.castShadow = o.parent !== surface.group;
@@ -310,6 +322,7 @@ export async function start(
     data.heights,
     paths.snow,
     architecture.cuts,
+    paths.scans,
     phone,
     (shadows) => {
       if (shadows) render.shadowMap.needsUpdate = true;
@@ -380,7 +393,7 @@ export async function start(
     lens.look.sunWay.copy(light.direction);
     lens.look.air.set(sky === "summer" ? "#b4cde2" : "#cfd6da");
     lens.look.glow.set(sky === "summer" ? "#f1ecdf" : "#ffe9c8");
-    lens.look.exposure = 1.12;
+    lens.look.exposure = 1.42;
     center = [Infinity, Infinity];
     trees.setSeason(season);
     paths.snow.value = season === "winter" ? 1 : 0;
@@ -645,8 +658,8 @@ export async function start(
       render.shadowMap.needsUpdate = true;
     }
     architecture.visible = municipalOn && r < frontsUpTo;
-    for (const m of blocks.children)
-      if (m.userData.far) m.visible = municipalOn && r >= frontsUpTo;
+    blocks.show(municipalOn, r >= frontsUpTo);
+    blocks.approach(t.x, t.z, r);
     if (blocks.outfit.focus(t.x, t.z, walking ? 60 : r, r < 165 ? near : 0))
       render.shadowMap.needsUpdate = true;
     park?.setRange(r);
@@ -668,14 +681,14 @@ export async function start(
     if (light.follow(t.x, t.y, t.z, walking ? 20 : r))
       render.shadowMap.needsUpdate = true;
     camera.fov = walking ? (camera.aspect < 0.8 ? 94 : 71) : 48;
-    lens.look.haze(r * 0.9 + 80, r * 2 + 3200);
+    lens.look.haze(r + 150, r * 2.6 + 4200);
     lens.look.corners = T.MathUtils.clamp(r * 0.022, 1.1, 14);
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
     if (trees.visible) trees.look(camera);
     if (dirty) {
-      life.follow(camera);
+      life.follow(camera, t.x, t.z, r);
       lens.reset();
       if (lit) water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
@@ -1160,6 +1173,7 @@ export async function start(
   cityAround(phone, paths.snow, signal)
     .then((city) => {
       world.add(city);
+      canvas.dataset.city = "";
       render.shadowMap.needsUpdate = true;
       refresh();
     })
@@ -1217,8 +1231,7 @@ export async function start(
       refresh();
     },
     toggleMarkings: (on: boolean) => {
-      paths.markings = on;
-      if (close) paths.update(...center);
+      life.setPaint(on);
       refresh();
     },
     nearest: () => {

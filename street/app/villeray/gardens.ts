@@ -259,7 +259,7 @@ export function gardens(
       x,
       y: height(data.heights, x, z),
       z,
-      radius: wide * 1.04,
+      radius: wide * 1.1,
       height: tall,
       trunk: trunkRadius(diameter),
       model: modelOf(kind.form, ageOf(wide, tall), i),
@@ -274,16 +274,7 @@ export function gardens(
   yards.forEach(([x, z, tall, wide, bright, slim], i) => {
     const [a, b] = [x / 10, z / 10];
     plants.push(
-      unnamed(
-        a,
-        height(data.heights, a, b),
-        b,
-        tall / 10,
-        wide / 9,
-        i,
-        bright,
-        slim > 0,
-      ),
+      unnamed(a, height(data.heights, a, b), b, tall / 10, wide / 8.2, i, bright, slim > 0),
     );
   });
   const greens = [

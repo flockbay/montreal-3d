@@ -244,7 +244,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
         leafOwn = tone.a; leafWood = tone.b;
         slope.xz = vec2( vTurn.x * slope.x + vTurn.y * slope.z, vTurn.x * slope.z - vTurn.y * slope.x );
         leafLight = mix( vec4( mat3( viewMatrix ) * slope.rgb, tone.r ), vec4( 0., 0., 0., .85 ), .7 * bare * leafWood );
-        diffuseColor.a = mix( smoothstep( .1, .75, cover ), min( 1., cover * 1.25 ), bare );`,
+        diffuseColor.a = mix( smoothstep( .1, .75, cover ), min( 1., cover * ( 1.25 + .9 * smoothstep( 60., 300., length( vViewPosition ) ) ) ), bare );`,
       alphatest_fragment: glsl.leafColour + "if ( diffuseColor.a < .02 ) discard;",
       normal_fragment_begin:
         "vec3 normal = normalize( leafLight.xyz + .45 * viewMatrix[ 1 ].xyz ), nonPerturbedNormal = normal;",

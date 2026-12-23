@@ -58,10 +58,10 @@ const kinds: [RegExp, Colours][] = [
   [/^(Quercus|Fagus)/, colours("oak", "#6f665b", "#98a452", "#4a672e", "#93532a")],
   [/^(Catalpa|Magnolia|Aesculus|Platanus)/, colours("linden", "#84796a", "#a0b358", "#64803c", "#b99a42")],
   [/^(Ginkgo|Populus|Liriodendron|Liquidambar)/, colours("ginkgo", "#81776a", "#9fb253", "#668239", "#dcb42e")],
-  [/^Picea pungens/, colours("spruce", "#6a5a4c", "#677d6c", "#54695a", "#54695a")],
-  [/^(Pinus)/, colours("pine", "#7b6553", "#4f683b", "#3a5133", "#3b5133")],
+  [/^Picea pungens/, colours("spruce", "#6a5a4c", "#74897a", "#647b6b", "#647b6b")],
+  [/^(Pinus)/, colours("pine", "#7b6553", "#5a7443", "#48633c", "#48633c")],
   [/^(Larix|Metasequoia|Taxodium)/, colours("larch", "#75604f", "#94ad57", "#64823f", "#cf9a34")],
-  [/^(Picea|Abies|Thuja|Tsuga|Juniperus|Pseudotsuga|Taxus|Chamaecyparis)/, colours("spruce", "#6b594a", "#476235", "#34502d", "#35502e")],
+  [/^(Picea|Abies|Thuja|Tsuga|Juniperus|Pseudotsuga|Taxus|Chamaecyparis)/, colours("spruce", "#6b594a", "#527040", "#415f37", "#415f37")],
 ];
 const other = colours("ornamental", "#776c62", "#94a94c", "#55723a", "#c1883a");
 const orchard = /^(Malus|Prunus|Pyrus|Amelanchier|Magnolia)/;
@@ -97,6 +97,8 @@ export function profile(latin: string) {
 }
 export type BotanicalProfile = ReturnType<typeof profile>;
 
+const mirrored = new T.Color("#5c7a6c");
+
 /** Two colours that the leaves of one tree mix, as they lie in the light and in age. */
 export function leafColors(
   tree: BotanicalProfile,
@@ -115,6 +117,8 @@ export function leafColors(
     0.05 * chance(2) - (turning ? 0.04 : 0.07),
     0.028 * chance(3),
   );
+  // Leaves in the sun of July mirror some of the blue sky.
+  if (season === "summer" && !tree.evergreen) first.lerp(mirrored, 0.22);
   // Some trees are still half green in October.
   if (turning) first.lerp(new T.Color(tree.color), Math.max(0, chance(4)) * 0.6);
   const second = first.clone();
