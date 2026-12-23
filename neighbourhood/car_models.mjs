@@ -54,7 +54,7 @@ const models = [
   { name: "wagon", from: "Wagon", size: [4.66, 1.98, 1.5], plate: 0.72 },
 ];
 // Triangles of the middle and the far level; close by, a model keeps all of its own.
-const budgets = [1500, 240];
+const budgets = [1500, 200];
 
 // ---------------------------------------------------------------- the pack
 
@@ -443,11 +443,33 @@ function behind(mesh, y, z) {
   }
   return far;
 }
-function addPlate(mesh, height) {
-  const reach = (y) =>
-    Math.min(...[-0.14, 0, 0.14].map((z) => behind(mesh, y, z)));
-  const low = reach(height - 0.07) - 0.008,
-    high = reach(height + 0.07) - 0.008;
+/** Screws a plate to the flattest spot of the back near the wished height. */
+function addPlate(mesh, wish) {
+  const reach = new Map();
+  for (let y = 0.3; y < 1.2; y += 0.02) {
+    const row = Math.round(y * 50);
+    reach.set(
+      row,
+      Math.min(...[-0.14, 0, 0.14].map((z) => behind(mesh, row / 50, z))),
+    );
+  }
+  let best = { cost: Infinity };
+  for (let row = 20; row < 55; row++) {
+    const rows = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((k) => reach.get(row + k));
+    if (!rows.every(Number.isFinite)) continue;
+    const [first, last] = [rows[0], rows[8]];
+    const off = rows.map((x, k) => x - (first + ((last - first) * k) / 8));
+    const cost =
+      Math.max(...off) - Math.min(...off) + 0.06 * Math.abs(row / 50 - wish);
+    if (cost < best.cost)
+      best = {
+        cost,
+        height: row / 50,
+        low: first + Math.min(...off) - 0.006,
+        high: last + Math.min(...off) - 0.006,
+      };
+  }
+  const { height, low, high } = best;
   const n = unit([-0.14, high - low, 0]);
   const base = mesh.points.length;
   // Seen from behind, the left of the plate is the left of the car.
@@ -589,6 +611,74 @@ function fitted({ from, size, lift = 0, tyre, panels }) {
   });
 }
 
+/** Four wheels as ten-sided discs with a tread, for cars down the street. */
+function discs(tyres) {
+  const sides = 10,
+    out = { points: [], normals: [], uvs: [], kind: [], index: [] };
+  for (const front of [-1, 1])
+    for (const side of [-1, 1]) {
+      const own = [...new Set(tyres.index)].filter(
+        (i) => tyres.points[i][0] * front > 0 && tyres.points[i][2] * side > 0,
+      );
+      const range = (k) => {
+        const v = own.map((i) => tyres.points[i][k]);
+        return [Math.min(...v), Math.max(...v)];
+      };
+      const [back, ahead] = range(0),
+        [low, high] = range(1),
+        [near, far] = range(2);
+      const radius = (high - low) / 2,
+        hub = [(back + ahead) / 2, (low + high) / 2];
+      const [outer, inner] = side > 0 ? [far, near] : [near, far];
+      const add = (r, turn, z, normal) => {
+        const point = [
+          hub[0] + Math.cos(turn) * r,
+          hub[1] + Math.sin(turn) * r,
+          z,
+        ];
+        let best = Infinity,
+          nearest;
+        for (const i of own) {
+          const d =
+            Math.hypot(...tyres.points[i].map((v, k) => v - point[k])) +
+            0.1 * Math.hypot(...tyres.normals[i].map((v, k) => v - normal[k]));
+          if (d < best) [best, nearest] = [d, i];
+        }
+        out.points.push(point);
+        out.normals.push(normal);
+        out.uvs.push(tyres.uvs[nearest]);
+        out.kind.push(parts.wheel);
+        return out.points.length - 1;
+      };
+      const quad = (a, b, c, d) =>
+        out.index.push(...(side > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]));
+      const middle = add(0, 0, outer, [0, 0, side]);
+      const rings = Array.from({ length: sides }, (_, i) => {
+        // A flat side rests on the ground.
+        const turn = ((i + 0.5) / sides) * 2 * Math.PI - Math.PI / 2;
+        const full = radius / Math.cos(Math.PI / sides);
+        const round = [Math.cos(turn), Math.sin(turn), 0];
+        return [
+          add(radius * 0.62, turn, outer, [0, 0, side]),
+          add(full, turn, outer, [0, 0, side]),
+          add(full, turn, outer, round),
+          add(full, turn, inner, round),
+        ];
+      });
+      rings.forEach((a, i) => {
+        const b = rings[(i + 1) % sides];
+        out.index.push(
+          ...(side > 0 ? [middle, a[0], b[0]] : [middle, b[0], a[0]]),
+        );
+        quad(a[0], a[1], b[1], b[0]);
+        // The top of the tread sits inside the arch.
+        if (out.points[a[2]][1] + out.points[b[2]][1] < hub[1] * 2 + 0.01)
+          quad(a[3], b[3], b[2], a[2]);
+      });
+    }
+  return out;
+}
+
 const head = { parts, models: [] };
 const chunks = [];
 let offset = 0;
@@ -648,13 +738,15 @@ for (const model of models) {
     );
   const levels = [near];
   for (const [n, budget] of budgets.entries()) {
-    const share = n ? 0.26 : 0.3;
+    const share = n ? 0 : 0.3;
     const body = simpler(
         tyres(shut, false),
         Math.round(budget * (1 - share)),
         n > 0,
       ),
-      wheels = simpler(tyres(shut, true), Math.round(budget * share), n > 0);
+      wheels = n
+        ? discs(tyres(shut, true))
+        : simpler(tyres(shut, true), Math.round(budget * share), false);
     levels.push(merged([body, wheels]));
   }
   addPlate(levels[0], model.plate);

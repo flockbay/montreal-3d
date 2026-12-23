@@ -43,7 +43,7 @@ vec3 asphaltColor(vec2 p, out float relief) {
   float chips=max(-.12,textureTone(fractured,uv*.64,.35));
   float shade=1.+grain*2.75+wear*1.8+patches*.65+chips*.95+cracked*open*2.25;
   relief=grain*.008+cracked*open*.006+chips*.003;
-  return vec3(.133,.14,.151)*clamp(shade,.21,2.);
+  return vec3(.134,.137,.142)*clamp(shade,.21,2.);
 }
 
 vec3 concreteColor(vec2 p,float station,float band,out float relief){
