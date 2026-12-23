@@ -9,10 +9,7 @@ import { pavementHeight } from "./slabs";
 import type { Season } from "./seasons";
 import type { Sky } from "./light";
 
-export type Life = Outfit &
-  Surface & {
-    cars: Car[];
-  };
+export type Life = Outfit & Surface;
 type Cut = { axis: T.Vector4; span: T.Vector4 };
 
 /** Everything that stands or lies between the house fronts. Loads after the first view. */
@@ -64,7 +61,7 @@ export function streetLife(
         }),
     );
     cars = carFleet(free, ground, snow, mirror, phone);
-    things = outfit(life, ground, snow, mirror, phone);
+    things = outfit({ ...life, cars: free }, ground, snow, mirror, phone);
     road = roadworks(
       life,
       ground,

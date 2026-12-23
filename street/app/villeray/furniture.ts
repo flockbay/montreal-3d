@@ -293,25 +293,21 @@ export function trafficLight(kit: Kit, go: boolean, fine: boolean) {
     );
     if (fine) {
       // The hood keeps the sun off the glass.
-      kit.of(housing);
-      const steps = 8;
-      for (let k = 0; k < steps; k++) {
-        const a = (-0.15 + (1.3 * k) / steps) * Math.PI,
-          b = (-0.15 + (1.3 * (k + 1)) / steps) * Math.PI;
-        const m = (a + b) / 2;
-        kit.tube(
-          [
-            [0.12, y + Math.sin(m) * 0.145, z + Math.cos(m) * 0.145],
-            [
-              0.33 - (m > 0.2 * Math.PI && m < 0.8 * Math.PI ? 0 : 0.08),
-              y + Math.sin(m) * 0.14,
-              z + Math.cos(m) * 0.14,
-            ],
-          ],
-          0.03,
-          4,
+      const rim = Array.from(
+        { length: 11 },
+        (_, k) => (-0.17 + 0.134 * k) * Math.PI,
+      );
+      kit
+        .of(housing)
+        .sheet(
+          [0, 1].map((out) =>
+            rim.map((a): Vec => [
+              0.115 + out * (0.12 + 0.11 * Math.max(0, Math.sin(a))),
+              y + Math.sin(a) * 0.145,
+              z + Math.cos(a) * 0.145,
+            ]),
+          ),
         );
-      }
     }
   });
   // Walking signal with its counter.
@@ -429,7 +425,7 @@ export function bin(kit: Kit, kind: number, luck: number) {
 }
 
 export function mailbox(kit: Kit) {
-  const post: Stuff = { colour: "#a81820", rough: 0.4 };
+  const post: Stuff = { colour: "#8f1219", rough: 0.4 };
   for (const [x, z] of [
     [-0.2, -0.2],
     [0.2, -0.2],
@@ -437,22 +433,23 @@ export function mailbox(kit: Kit) {
     [0.2, 0.2],
   ])
     kit.of(black).box([x, 0.07, z], [0.05, 0.14, 0.05]);
-  kit.of(post).box([0, 0.66, 0], [0.56, 1.04, 0.56]);
-  kit.turned(
-    [
-      [0.36, 1.18],
-      [0.3, 1.28],
-      [0.12, 1.33],
-      [0.001, 1.335],
-    ],
-    4,
-  );
+  kit
+    .of(post)
+    .box([0, 0.57, 0], [0.56, 0.86, 0.56])
+    .tube(
+      [
+        [0, 1, -0.28],
+        [0, 1, 0.28],
+      ],
+      0.28,
+      20,
+    );
   kit
     .of({ colour: "#e8e8e4", rough: 0.5 })
-    .box([0.283, 0.7, 0], [0.006, 0.34, 0.4]);
+    .box([0.283, 0.62, 0], [0.006, 0.34, 0.4]);
   kit
     .of({ colour: "#24375f", rough: 0.5 })
-    .box([0.284, 1.0, 0], [0.008, 0.1, 0.42]);
+    .box([0.284, 0.94, 0], [0.008, 0.08, 0.42]);
 }
 
 /** The frame of a shelter; its panes are drawn apart, as glass. */
@@ -618,5 +615,40 @@ export function post(kit: Kit, height: number, thick = 0.03) {
     ],
     thick,
     7,
+  );
+}
+
+/** Ploughed snow between two cars parked in line, from the middle of one to the middle of the next. */
+export function snowbank(
+  kit: Kit,
+  long: number,
+  turn: (u: number, v: number) => Vec,
+  luck: number,
+) {
+  kit.of({ colour: "#cdd5e0", rough: 0.95 });
+  const steps = Math.max(8, Math.round(long / 0.45));
+  const across = [-1.25, -0.95, -0.55, -0.1, 0.35, 0.75, 1, 1.2, 1.36];
+  kit.sheet(
+    Array.from({ length: steps + 1 }, (_, i) => {
+      const u = (i / steps) * long;
+      // Low beside the cars, deep in the space they leave.
+      const free = Math.min(u, long - u) - 1.9;
+      const deep = Math.max(0, Math.min(1, free / 0.8));
+      return across.map((v, k): Vec => {
+        const lump =
+          Math.sin(u * 2.3 + luck * 40 + v * 1.7) * 0.5 +
+          Math.sin(u * 5.1 - v * 4.3 + luck * 90) * 0.3;
+        const rim = k === 0 || k === across.length - 1;
+        const heap =
+          (0.1 + 0.32 * luck) * deep * (1 - ((v - 0.35) / 1.75) ** 2) +
+          0.2 * Math.max(0, 1 - ((v - 1.08) / 0.33) ** 2);
+        const p = turn(u, v + lump * 0.09);
+        return [
+          p[0],
+          p[1] + (rim ? -0.05 : heap * (1 + lump * 0.45) - 0.015),
+          p[2],
+        ];
+      });
+    }),
   );
 }

@@ -232,6 +232,35 @@ export class Kit {
     return this;
   }
 
+  /** A thin bent sheet through rows of points. */
+  sheet(rows: Vec[][]) {
+    const less = (a: Vec, b: Vec): Vec => [
+      a[0] - b[0],
+      a[1] - b[1],
+      a[2] - b[2],
+    ];
+    const ids = rows.map((row, i) =>
+      row.map((p, k) =>
+        this.add(
+          p,
+          unit(
+            cross(
+              less(row[k + 1] ?? p, row[k - 1] ?? p),
+              less((rows[i + 1] ?? rows[i])[k], (rows[i - 1] ?? rows[i])[k]),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (let i = 1; i < ids.length; i++)
+      for (let k = 1; k < ids[i].length; k++) {
+        const a = ids[i - 1][k - 1],
+          c = ids[i][k];
+        this.indices.push(a, ids[i - 1][k], c, a, c, ids[i][k - 1]);
+      }
+    return this;
+  }
+
   geometry() {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(this.positions, 3));

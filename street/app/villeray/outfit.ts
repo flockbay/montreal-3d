@@ -10,10 +10,12 @@ import {
   stopArea,
 } from "./placards";
 import { sidewalkRise } from "./slabs";
+import type { Car } from "./cars";
 import type { Reflections } from "./reflections";
 
 type Spot = [x: number, z: number, heading: number];
 export type Outfit = {
+  cars: Car[];
   lamps: [...Spot, tall: number, led: number][];
   stops: Spot[];
   signals: [...Spot, main: number, go: number][];
@@ -325,6 +327,37 @@ export function outfit(
     for (const b of near(data.bins, reach * 0.7)) {
       stand(b, 0.02);
       make.bin(kit, b[3], luckOf(b[0], b[1]));
+    }
+    if (winter) {
+      const standing = near(data.cars, reach * 0.6).filter((c) => !c[5]);
+      for (const [x, z, h] of standing) {
+        const c = Math.cos(h),
+          s = -Math.sin(h);
+        let next = 13;
+        for (const [u, v, turn] of standing) {
+          const ahead = (u - x) * c + (v - z) * s,
+            aside = Math.abs((v - z) * c - (u - x) * s);
+          if (
+            ahead > 3 &&
+            ahead < next &&
+            aside < 0.9 &&
+            Math.cos(turn - h) > 0.9
+          )
+            next = ahead;
+        }
+        if (next === 13) continue;
+        kit.stand(0, 0, 0);
+        make.snowbank(
+          kit,
+          next,
+          (u, v) => {
+            const px = x + c * u - s * v,
+              pz = z + s * u + c * v;
+            return [px, ground(px, pz), pz];
+          },
+          luckOf(z, x),
+        );
+      }
     }
     objects.geometry.dispose();
     objects.geometry = kit.geometry();

@@ -545,15 +545,16 @@ export function roadworks(
   });
   for (const [x, z] of data.holes) {
     const over = layer(x, z, 1);
-    over.square(
-      x,
-      z,
-      (x * 7) % 3,
-      1.15,
-      1.15,
-      "patch",
-      0.9 * Math.abs(Math.sin(x)),
-    );
+    if (Math.abs(x * 3.7) % 1 < 0.4)
+      over.square(
+        x,
+        z,
+        (x * 7) % 3,
+        1.15,
+        1.15,
+        "patch",
+        0.9 * Math.abs(Math.sin(x)),
+      );
     over.square(x, z, (x * 7) % 3, 0.76, 0.76, "hole", 0);
   }
   for (const [x, z, h] of data.drains)
