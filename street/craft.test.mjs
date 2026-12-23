@@ -110,6 +110,13 @@ test("a borrowed home wears the brick and keeps the stair side its photos show",
   assert.ok(sides > 5, String(sides));
 });
 
+test("a stair in the middle of the front changes side when mirrored", () => {
+  const step = (l, r, y) => [[l, y, 1], [r, y, 1]];
+  const stair = (l, r) => ({ flight: [step(l, r, 3), step(l, r, 0)] });
+  assert.equal(stairSide(stair(-0.42, 0.48)), "right");
+  assert.equal(stairSide(stair(-0.48, 0.42)), "left");
+});
+
 test("homes of unequal height under one roof each keep their own", () => {
   const district = asset("district");
   let homes = 0;

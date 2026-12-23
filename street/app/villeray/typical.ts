@@ -46,8 +46,10 @@ function reach(d: Drawing) {
 export function stairSide(d: Pick<Drawing, "flight">): Model["stair"] {
   const steps = d.flight.flat();
   if (!steps.some(([, y]) => y > 2)) return "none";
-  const foot = steps.reduce((p, q) => (q[1] < p[1] ? q : p));
-  return foot[0] < 0 ? "left" : "right";
+  // The middle of the bottom step, which mirrors with the stair.
+  const low = Math.min(...steps.map(([, y]) => y)) + 0.01;
+  const foot = steps.filter(([, y]) => y < low);
+  return foot.reduce((n, [x]) => n + x, 0) < 0 ? "left" : "right";
 }
 
 // The same drawing in the brick the photos show on another home.

@@ -4,6 +4,19 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="main-streets"></a>
+## 2026-12-22 | Does the reader work on commercial streets?
+
+**Question.** Saint-Hubert, Villeray, Jarry and Jean-Talon mix shops, apartment blocks and homes. D'Iberville was read as a residential comparison. Earlier streets were mostly homes.
+
+**Inputs.** 381 buildings with at least five city panoramas without leaves, read with the method frozen after Lajeunesse.
+
+**Outcome.** 333 drawn, 48 held back: 86 of 106, 64 of 74, 62 of 72 and 59 of 66 on the commercial streets, 62 of 63 on D'Iberville. Most were held back because their width differs from the map or an end is hidden. The map now has 1,784 drawn homes. In 60 random pairs beside their photos, storeys, shopfronts, awnings and wall colours agree in nearly all.
+
+**Failures.** 2360 Villeray has a street gable that became a plain hipped roof. 8000–8004 Saint-Hubert was drawn before and is now held back because its entrance does not fit. Octagonal windows come out square, and two pairs of stairs now cross. The stair side of a centred stair was judged from one edge of its bottom step, so mirroring did not flip it; it is now judged from the middle. Shop signs are simplified, and some lose their lettering.
+
+**Next test.** The remaining groups, Saint-Denis included, are being read the same way.
+
 <a id="parc-jarry"></a>
 ## 2026-12-22 | Can a whole park be drawn from open maps and one aerial photo?
 
