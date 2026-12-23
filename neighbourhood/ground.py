@@ -9,7 +9,7 @@ and a roadway, and the colour of the lawns alone.
 
 import gzip
 import json
-import os
+import math
 from pathlib import Path
 
 import cv2 as cv
@@ -19,11 +19,11 @@ import shapely as sh
 from rasterio.enums import Resampling
 from rasterio.windows import Window, from_bounds
 
-from neighbourhood.around import HAZE
+from neighbourhood.around import clear
 from neighbourhood.district import OUT, ROOT, E, H, N, W, layer
 
 PUBLIC = ROOT / "street/public"
-PHOTO = Path(os.environ.get("VILLERAY_AERIAL", ROOT / "runs/lidar/district.tif"))
+PHOTO = ROOT / "runs/lidar/district.tif"
 # Metres on either side of an edge that the cover picture measures.
 REACH = 3
 # How far an opening for water stands out from the meeting of a lawn and a street.
@@ -34,9 +34,13 @@ CITY = 1.4
 GROUND = 0.92
 ROOFS = 0.9
 INNER = 0.68
-LAWN = np.array([0.100, 0.137, 0.040], "f")
+LAWN = np.array([0.072, 0.125, 0.040], "f")
 ASPHALT = np.array([0.088, 0.089, 0.092], "f")
 CONCRETE = np.array([0.33, 0.315, 0.285], "f")
+# What an unmapped lot, lane or yard may be made of, and how bright its photograph is then.
+GRAVEL = np.array([0.245, 0.236, 0.215], "f")
+EARTH = np.array([0.170, 0.132, 0.092], "f")
+PALE = 0.19
 SOIL = np.array([0.155, 0.118, 0.080], "f")
 # How much of its bare earth a worn lawn shows in a good summer.
 WORN = 0.33
@@ -133,7 +137,7 @@ def photograph(src, x0, z0, x1, z1, scale):
     window = from_bounds(E + x0, N - z1, E + x1, N - z0, src.transform)
     shape = (3, round((z1 - z0) * scale), round((x1 - x0) * scale))
     rgb = src.read([1, 2, 3], window=window, out_shape=shape, resampling=Resampling.average)
-    return np.maximum(linear(rgb.transpose(1, 2, 0)) - np.float32(HAZE), 0.001)
+    return clear(linear(rgb.transpose(1, 2, 0)))
 
 
 def crowns():
@@ -206,14 +210,49 @@ def openings():
     ]
 
 
+def parks_drawn():
+    return json.loads(gzip.decompress((PUBLIC / "district/parks.bin").read_bytes()))
+
+
 def surfaces():
     """Everything the parks draw themselves over their lawns."""
-    fields = json.loads(gzip.decompress((PUBLIC / "district/parks.bin").read_bytes()))
+    fields = parks_drawn()
     found = []
     for shape in (s for shapes in fields["outlines"].values() for s in shapes):
         outer, *holes = (np.array(ring) * [1, -1] + [E, N] for ring in shape)
         found.append(sh.make_valid(sh.Polygon(outer, holes)))
     return [g for f in found for g in sh.get_parts(f) if g.geom_type == "Polygon"]
+
+
+def materials(hard):
+    """Unmapped ground as asphalt, gravel or earth, which the photograph only tints."""
+    broad = cv.GaussianBlur(linear(hard), (0, 0), 2.2) * GROUND
+    level = broad @ np.array([0.3, 0.6, 0.1], "f")
+    pale = np.clip((level - PALE) / 0.03 + 0.5, 0, 1)[..., None]
+    warm = (broad[..., 0] - broad[..., 2]) / np.maximum(level, 0.02)
+    brown = np.clip((warm - 0.3) / 0.12, 0, 1)[..., None]
+    even = cv.GaussianBlur(level, (0, 0), 5)[..., None]
+    dark = ASPHALT * np.clip(even / 0.1, 0.8, 1.35)
+    light = GRAVEL * np.clip(even / 0.3, 0.8, 1.12)
+    stone = dark * (1 - pale) + light * pale
+    return stone * (1 - brown) + EARTH * np.clip(even / 0.15, 0.8, 1.25) * brown
+
+
+def mown(pitches):
+    """Lighter and darker bands that a mower leaves along every playing field."""
+    out = np.ones((H, W), "f")
+    for x, z, angle, length, width in pitches:
+        reach = math.hypot(length, width) / 2 + 3
+        x0, x1 = (int(np.clip(x + s * reach + W / 2, 0, W)) for s in (-1, 1))
+        z0, z1 = (int(np.clip(z + s * reach + H / 2, 0, H)) for s in (-1, 1))
+        dx, dz = np.meshgrid(np.arange(x0, x1) + 0.5 - W / 2 - x, np.arange(z0, z1) + 0.5 - H / 2 - z)
+        c, s = math.cos(angle), math.sin(angle)
+        u, v = c * dx - s * dz, s * dx + c * dz
+        band = length / max(2, 2 * round(length / 11))
+        shade = 1 + 0.085 * np.clip(np.sin(u * math.pi / band) * 3, -1, 1)
+        inside = (np.abs(u) < length / 2 + 1.5) & (np.abs(v) < width / 2 + 1.5)
+        out[z0:z1, x0:x1][inside] = shade[inside]
+    return out
 
 
 def tended(green, hard, parks, drawn, built):
@@ -223,12 +262,14 @@ def tended(green, hard, parks, drawn, built):
     earthy = np.clip((light[..., 0] - light[..., 2]) / np.maximum(level, 0.01) * 2.2 - 0.35, 0, 1)
     bare = 1 - green.astype("f") / 255
     inside = parks > 128
-    grey = inside & (bare > 0.5) & (earthy < 0.5) & (cv.dilate(drawn, np.ones((7, 7), np.uint8)) < 128)
+    grey = inside & (bare > 0.5) & (earthy < 0.2) & (cv.dilate(drawn, np.ones((7, 7), np.uint8)) < 128)
     grey = cv.morphologyEx(grey.astype(np.uint8), cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
     _, label, stats, _ = cv.connectedComponentsWithStats(grey, connectivity=4)
     paved = (label > 0) & (stats[:, cv.CC_STAT_AREA] > PLAZA)[label]
     kept = np.where(inside, np.where(paved, 0, 255), green).astype(np.uint8)
-    kept[(drawn > 127) | (inside & (built > 200))] = 0
+    kept[inside & (built > 200)] = 0
+    # Paths and fields bring an exact edge of their own.
+    kept[drawn > 127] = 255
     worn = cv.GaussianBlur(np.where(inside & ~paved, bare * earthy, 0).astype("f"), (0, 0), 1.2)
     return kept, np.round(worn * 255).astype(np.uint8)
 
@@ -268,19 +309,23 @@ def bake(destination=OUT, paths=None, pond=None):
     cover[district < 128] = 0, 0, 255
     typical = np.median(linear(lawn[::7, ::7][green[::7, ::7] > 200]), 0)
     drives, walks, lanes = mask(drives), mask(walks), mask(lanes)
-    covered = cv.dilate(roofs, np.ones((3, 3), np.uint8))
+    # Roofs stay clear of the ground beside their walls.
+    covered = cv.erode(roofs, np.ones((3, 3), np.uint8))
     beyond = cv.distanceTransform((district < 128).astype(np.uint8), cv.DIST_L2, 5)
     outside = 255 - cv.GaussianBlur(district, (0, 0), 1.5)
     x = np.arange(W, dtype="f")
+    stripes = mown(parks_drawn()["pitches"])
     ground, turf = np.empty((H, W, 3), np.uint8), np.empty((H // 8, W // 8, 3), "f")
     for top in range(0, H, 256):
         row = np.s_[top : top + 256]
         part = lambda m: m[row][..., None].astype("f") / 255
         grass = LAWN * np.clip(linear(lawn[row]) / typical, 0.45, 2.2) ** 0.7
         turf[top // 8 : top // 8 + 32] = cv.resize(grass, (W // 8, 32), interpolation=cv.INTER_AREA)
+        grass = grass * stripes[row][..., None]
         grass = grass * (1 - WORN * part(worn)) + SOIL * WORN * part(worn)
-        light = linear(hard[row]) * GROUND
-        tone = np.clip((light @ np.array([0.3, 0.6, 0.1], "f")) / 0.12, 0.72, 1.35)[..., None]
+        above, below = max(0, top - 24), min(H, top + 280)
+        light = materials(hard[above:below])[top - above :][:256]
+        tone = np.clip((linear(hard[row]) @ np.array([0.3, 0.6, 0.1], "f")) / 0.13, 0.8, 1.25)[..., None]
         photo = linear(seen[row])
         # The photograph brightens from the district's own ground to that of the city around.
         z = np.arange(top, top + 256, dtype="f")[:, None]

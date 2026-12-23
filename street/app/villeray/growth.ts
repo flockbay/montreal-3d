@@ -586,8 +586,8 @@ export function growPlant(form: Form, age: Age, seed: number) {
   let [many, few, size, points] = plenty[age];
   if (low) [many, few, size, points] = [96, 48, 0.29, 40];
   if (layered) {
-    many *= 2;
-    few *= 2;
+    many *= 1.45;
+    few *= 1.45;
     size *= 0.8;
   }
   many = Math.round(many * density);

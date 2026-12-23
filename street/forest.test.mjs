@@ -84,7 +84,7 @@ test("Both versions of a grown plant fill its measured radius and height", () =>
       assert.ok(wide > 0.8 * R && wide < 1.45 * R, `${name} radius ${wide / R}`);
     }
     const triangles = (v) => (v.leaves.index.count + v.wood.index.count) / 3;
-    assert.ok(triangles(plant.near) < 21000, `${form} ${triangles(plant.near)}`);
+    assert.ok(triangles(plant.near) < 16000, `${form} ${triangles(plant.near)}`);
     assert.ok(triangles(plant.middle) < 6000, `${form} ${triangles(plant.middle)}`);
   }
 });

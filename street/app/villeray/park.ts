@@ -2,20 +2,25 @@ import * as T from "three";
 import { inside, parkOffset, type Point } from "./geo";
 import { Instances } from "./model";
 import { pavementHeight } from "./slabs";
+import { fittings } from "./fittings";
+import { landGlsl, type Land } from "./land";
 import { pavingScans, surfaceShader } from "../paving";
 
 type Site = [number, number, number];
 export type Park = {
   surfaces: Record<string, number[]>;
   outlines: Record<string, Point[][][]>;
-  lines: [number, number[]][];
+  // Width, points and which of the three paints.
+  lines: [number, number[], number][];
   fences: [
-    "mesh" | "backstop" | "picket" | "board" | "wall",
+    "mesh" | "backstop" | "picket" | "board" | "wall" | "timber",
     number,
     number[],
   ][];
   items: Record<string, number[][]>;
   shelters: [number, number, string, Point[]][];
+  // Rinks that the city floods on a field every winter: x, z, angle, length and width.
+  winter: number[][];
   shore: { level: number; reeds: Point[][]; stones: Point[][] };
   replaced: number[];
 };
@@ -34,7 +39,10 @@ const grounds = [
   "red court",
   "slate court",
   "rink",
+  "rubber",
+  "splash",
 ];
+const paints = ["#d8d8d2", "#c99a16", "#2a62a8"];
 const steel = "#8f979a",
   aluminium = "#b9c0c2",
   enamel = "#24282a",
@@ -46,6 +54,12 @@ const groundLook = `
   float broad=textureTone(aggregate,groundPoint*.052,.51);
   float stone=textureTone(castStone,groundPoint*.19,.49);
   int kind=int(groundKind+.5);
+  // Grass creeps over the edge of paths and of loose ground.
+  if(kind<6){
+    float sharpness=max(fwidth(groundPoint.x),fwidth(groundPoint.y));
+    float creep=(mottle(groundPoint*4.3)-.5)*.16+(mottle(groundPoint*13.)-.5)*.09;
+    if(coverAt(groundPoint).r+creep*(1.-smoothstep(.05,.4,sharpness))>.1) discard;
+  }
   vec3 tone=vec3(.3);
   if(kind==0){ tone=mix(asphaltColor(groundPoint,relief)*1.55,vec3(.098,.1,.102)*(1.+broad*1.6+stone*.6),smoothstep(.02,.16,fwidth(groundPoint.x)+fwidth(groundPoint.y))); }
   else if(kind==1){ 
@@ -64,10 +78,10 @@ const groundLook = `
     tone=vec3(.262,.098,.064)*clamp(1.+fine*2.2+broad*1.9+stone*.9+raked,.45,1.8); relief=fine*.011;
   }
   else if(kind==4){ tone=vec3(.52,.43,.3)*clamp(1.+fine*1.5+broad*1.1+stone*.7,.55,1.5); relief=fine*.009; }
-  else if(kind==5){ tone=vec3(.25,.152,.09)*clamp(1.+fine*4.2+stone*1.2,.25,2.1); relief=fine*.02; }
+  else if(kind==5){ tone=vec3(.25,.152,.09)*clamp(1.+(fine+textureTone(aggregate,mat2(.77,-.64,.64,.77)*groundPoint*.83,.51))*2.6*(1.-smoothstep(.02,.12,fwidth(groundPoint.x)))+broad*1.2+stone*.8,.25,2.1); relief=fine*.02; }
   else if(kind==6){
     float blades=textureTone(aggregate,groundPoint*vec2(1.9,1.3),.51);
-    tone=vec3(.032,.105,.043)*clamp(1.+blades*2.+broad*.8+stone*.5,.5,1.7); relief=blades*.006;
+    tone=vec3(.042,.086,.05)*clamp(1.+blades*2.+broad*.8+stone*.5,.5,1.7); relief=blades*.006;
   }
   else if(kind==7){ tone=vec3(.055,.2,.1)*(1.+fine*.9+broad*.6); }
   else {
@@ -75,7 +89,16 @@ const groundLook = `
     else if(kind==9)tone=vec3(.035,.083,.235);
     else if(kind==10)tone=vec3(.235,.071,.055);
     else if(kind==11)tone=vec3(.093,.118,.15);
-    else tone=vec3(.115,.31,.56);
+    else if(kind==12)tone=vec3(.115,.31,.56);
+    else if(kind==13){
+      // Poured rubber: large soft shapes of two colours, flecked with black crumbs.
+      float swirl=smoothstep(-.02,.02,mottles(groundPoint*.16+9.)-.52);
+      tone=mix(vec3(.05,.17,.27),vec3(.33,.2,.075),swirl)*(1.+fine*1.6);
+    }
+    else {
+      float wave=length(groundPoint-floor(groundPoint/9.+.5)*9.);
+      tone=mix(vec3(.12,.33,.43),vec3(.34,.44,.45),smoothstep(-.04,.04,sin(wave*2.1)));
+    }
     tone*=clamp(1.+fine*.65+broad*.75+stone*.55,.65,1.45);
     relief=fine*.002;
   }
@@ -146,7 +169,7 @@ class Sheets {
 function groundMesh(
   park: Park,
   y: (x: number, z: number) => number,
-  snow: { value: number },
+  land: Land,
   refresh: () => void,
 ) {
   // Pools have water of their own.
@@ -179,7 +202,7 @@ function groundMesh(
   });
   const scans = pavingScans(refresh);
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.snow = snow;
+    Object.assign(shader.uniforms, land);
     shader.vertexShader =
       "attribute float groundKind0;varying float groundKind;\n" +
       shader.vertexShader.replace(
@@ -187,7 +210,9 @@ function groundMesh(
         "#include <begin_vertex>\ngroundKind=groundKind0;",
       );
     shader.fragmentShader =
-      "uniform float snow;varying float groundKind;\n" + shader.fragmentShader;
+      "uniform float snow;varying float groundKind;\n" +
+      landGlsl +
+      shader.fragmentShader;
     surfaceShader(shader, scans, groundLook);
   };
   const mesh = new T.Mesh(g, material);
@@ -197,8 +222,10 @@ function groundMesh(
 
 function paintMesh(park: Park, y: (x: number, z: number) => number) {
   const position: number[] = [],
-    side: number[] = [];
-  for (const [width, line] of park.lines)
+    side: number[] = [],
+    tint: number[] = [];
+  const colors = paints.map((p) => new T.Color(p));
+  for (const [width, line, paint] of park.lines)
     for (let i = 2; i < line.length; i += 2) {
       const a: Point = [line[i - 2], line[i - 1]],
         b: Point = [line[i], line[i + 1]];
@@ -224,6 +251,7 @@ function paintMesh(park: Park, y: (x: number, z: number) => number) {
         ] as const) {
           position.push(x, y(x, z) + 0.045, z);
           side.push(nx * s, nz * s);
+          colors[paint ?? 0].toArray(tint, tint.length);
         }
       }
     }
@@ -237,14 +265,15 @@ function paintMesh(park: Park, y: (x: number, z: number) => number) {
       3,
     ),
   );
+  g.setAttribute("color", new T.Float32BufferAttribute(tint, 3));
   const material = new T.MeshLambertMaterial({
-    color: "#eeeee6",
+    vertexColors: true,
     side: T.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -5,
     polygonOffsetUnits: -5,
   });
-  // From above, a line stays about a pixel wide instead of flickering away.
+  // From above, a line stays about a pixel wide, until it is too fine to see.
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
       "attribute vec2 side;\n" +
@@ -252,7 +281,7 @@ function paintMesh(park: Park, y: (x: number, z: number) => number) {
         "#include <begin_vertex>",
         `#include <begin_vertex>
         float reach=length((modelViewMatrix*vec4(position,1.)).xyz);
-        transformed.xz+=side*max(1.,reach*.00042/max(length(side),.001));`,
+        transformed.xz+=side*clamp(reach*.00042/max(length(side),.001),1.,3.5);`,
       );
   };
   const mesh = new T.Mesh(g, material);
@@ -512,99 +541,6 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
       box(0, h / 2, 0, w, h, d, "#aeb0ab");
       box(0, h, d / 2, w, 0.05, 0.05, steel);
     },
-    swings([x, z, angle, w]) {
-      const { box, pole } = bench([x, z, angle]),
-        bays = Math.max(2, Math.round(w / 3.2));
-      box(0, 2.4, 0, w, 0.09, 0.09, "#2f6f8f");
-      for (let i = 0; i <= bays; i++) {
-        const u = -w / 2 + (i * w) / bays;
-        for (const s of [-1, 1])
-          box(u, 1.2, s * 0.55, 0.08, 2.62, 0.08, "#2f6f8f", 0, s * 0.43);
-        if (i === bays) break;
-        for (const k of [0.3, 0.7]) {
-          const seat = u + (w / bays) * k;
-          for (const s of [-0.22, 0.22])
-            box(seat + s, 1.4, 0, 0.02, 1.9, 0.02, "#4c5254");
-          box(seat, 0.46, 0, 0.48, 0.05, 0.18, "#1c1f21");
-        }
-      }
-      pole(0, 0, 0.01, 0.01, steel);
-    },
-    tower([x, z, angle, size]) {
-      const { box, spot } = bench([x, z, angle]);
-      const cabins = size > 1 ? [-3.2, 0, 3.2] : [-1.6, 1.2];
-      cabins.forEach((u, i) => {
-        const deck = 1.1 + (i % 2) * 0.5;
-        for (const a of [-0.65, 0.65])
-          for (const b of [-0.65, 0.65])
-            box(u + a, 1.65, b, 0.1, 3.3, 0.1, "#356b52");
-        box(u, deck, 0, 1.3, 0.1, 1.3, "#8a5a3a");
-        for (const h of [deck + 0.35, deck + 0.7])
-          box(u, h, -0.65, 1.3, 0.06, 0.05, "#d6a02c");
-        const peak = spot(u, 4.3, 0),
-          eaves = [
-            [-0.95, -0.95],
-            [0.95, -0.95],
-            [0.95, 0.95],
-            [-0.95, 0.95],
-          ].map(([a, b]) => spot(u + a, 3.25, b));
-        cone(eaves, peak, i % 2 ? "#d0a22e" : "#b23b30");
-        box(
-          u,
-          deck / 2 + 0.1,
-          1.95,
-          0.55,
-          0.07,
-          Math.hypot(2.5, deck),
-          i % 2 ? "#c8402f" : "#e0b32c",
-          0,
-          Math.atan2(deck, 2.5),
-        );
-        if (i) {
-          const from = cabins[i - 1];
-          box((u + from) / 2, 1.3, 0, u - from - 1.3, 0.08, 0.8, "#8a5a3a");
-          box((u + from) / 2, 2, -0.4, u - from - 1.3, 0.05, 0.05, "#d6a02c");
-        }
-      });
-    },
-    climber(site) {
-      const { box } = bench(site);
-      for (const u of [-1.5, -0.5, 0.5, 1.5]) {
-        for (const v of [-1, 1]) box(u, 1.1, v, 0.06, 2.2, 0.06, "#b23b30");
-        box(u, 2.2, 0, 0.06, 0.06, 2, "#b23b30");
-      }
-      for (const h of [0.7, 1.45, 2.2])
-        for (const v of [-1, 1]) box(0, h, v, 3, 0.05, 0.05, "#e0b32c");
-    },
-    spring(site) {
-      const { box, pole } = bench(site);
-      pole(0, 0, 0.4, 0.11, "#3b4144");
-      box(0, 0.6, 0, 0.95, 0.42, 0.2, "#c8402f");
-      box(0.36, 0.95, 0, 0.26, 0.36, 0.18, "#e0b32c");
-    },
-    arch(site) {
-      const { box } = bench(site),
-        r = 1.5;
-      for (let i = 0; i < 12; i++) {
-        const t = ((i + 0.5) * Math.PI) / 12;
-        box(
-          0,
-          0.4 + r * 1.3 * Math.sin(t),
-          r * Math.cos(t),
-          0.13,
-          0.13,
-          (r * 1.25 * Math.PI) / 12 + 0.04,
-          "#cc2f2b",
-          0,
-          Math.atan2(1.3 * Math.cos(t), Math.sin(t)),
-        );
-      }
-    },
-    jet(site) {
-      const { box, pole } = bench(site);
-      pole(0, 0, 2.6, 0.06, "#2f86a8");
-      box(0.25, 2.6, 0, 0.55, 0.09, 0.09, "#e0b32c");
-    },
   };
   function cone(ring: T.Vector3[], peak: T.Vector3, color: string) {
     const c = new T.Color(color);
@@ -699,6 +635,10 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
           boxes.add(mx, my + h, mz, run + 0.08, 0.09, 0.55, "#c4c5bf", angle);
           continue;
         }
+        if (kind === "timber") {
+          boxes.add(mx, my + h / 2, mz, run + 0.08, h, 0.13, "#8a6f52", angle);
+          continue;
+        }
         const sheets = kind === "picket" ? pickets : wire,
           color = kind === "picket" ? "#1f7f80" : steel,
           thick = kind === "backstop" ? 0.13 : 0.06;
@@ -781,23 +721,92 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
   return { group, sheets };
 }
 
+/** Boards around a sheet of ice, on fields that become rinks. */
+function winterRinks(park: Park, y: (x: number, z: number) => number) {
+  const boards = new Instances(),
+    ice: number[] = [];
+  for (const [x, z, angle, length, width] of park.winter ?? []) {
+    const site: Site = [x, z, angle],
+      a = length / 2,
+      b = width / 2,
+      r = 6;
+    const ring: Point[] = [];
+    for (const [i, [u, v]] of [
+      [a - r, b - r],
+      [r - a, b - r],
+      [r - a, r - b],
+      [a - r, r - b],
+    ].entries())
+      for (let k = 0; k <= 6; k++) {
+        const t = ((i + k / 6) * Math.PI) / 2;
+        ring.push(parkOffset(site, u + Math.cos(t) * r, v + Math.sin(t) * r));
+      }
+    // Water finds its level, so the sheet lies flat at the highest ground under it.
+    const level = Math.max(...ring.map(([p, q]) => y(p, q)), y(x, z)) + 0.06;
+    ring.forEach(([p, q], i) => {
+      const [s, t] = ring[(i + 1) % ring.length];
+      ice.push(x, level, z, s, level, t, p, level, q);
+      const length = Math.hypot(s - p, t - q),
+        turn = Math.atan2(-(t - q), s - p);
+      const at = (h: number, tall: number, thick: number, color: string) =>
+        boards.add(
+          (p + s) / 2,
+          level + h,
+          (q + t) / 2,
+          length + 0.05,
+          tall,
+          thick,
+          color,
+          turn,
+        );
+      at(0.45, 1.4, 0.07, "#e4e6e4");
+      at(0.02, 0.2, 0.09, "#d3b338");
+      at(1.17, 0.07, 0.12, "#2b5f9e");
+    });
+  }
+  const group = new T.Group();
+  if (!ice.length) return group;
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(ice, 3));
+  g.computeVertexNormals();
+  const sheet = new T.Mesh(
+    g,
+    new T.MeshLambertMaterial({ color: "#c3d3da", side: T.DoubleSide }),
+  );
+  const fence = boards.render(new T.BoxGeometry());
+  fence.castShadow = true;
+  sheet.receiveShadow = fence.receiveShadow = true;
+  group.add(sheet, fence);
+  return group;
+}
+
 export function parkScene(
   park: Park,
   heights: number[],
-  snow: { value: number },
+  land: Land,
+  mapped: Record<string, number[][]>,
+  phone: boolean,
   refresh: () => void,
 ) {
   const y = (x: number, z: number) => pavementHeight(heights, x, z);
   const { group, sheets } = equipment(park, y);
-  const paint = paintMesh(park, y);
-  group.add(groundMesh(park, y, snow, refresh), paint);
+  const paint = paintMesh(park, y),
+    rinks = winterRinks(park, y);
+  const items = { ...park.items };
+  for (const [kind, sites] of Object.entries(mapped))
+    items[kind] = [...(items[kind] ?? []), ...sites];
+  const placed = fittings(items, y, land.snow, phone);
+  rinks.visible = false;
+  group.add(groundMesh(park, y, land, refresh), paint, rinks, placed);
   const pools = park.outlines.pool ?? [];
   return Object.assign(group, {
     setWinter(on: boolean) {
       paint.visible = !on;
+      rinks.visible = on;
     },
     setRange(range: number) {
       sheets.visible = range < 1000;
+      placed.setRange(range);
     },
     // Where a walker cannot stand: in the water.
     solid(x: number, z: number) {

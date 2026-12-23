@@ -673,3 +673,15 @@ There were no observed positive upper flights on Papineau. On Casgrain the AI re
 **Failure classes to test next.** At three Papineau blocks the AI interpreted six balcony door/window pairs per block as doors alone. That accounts for 18 of 20 missing window groups. Other blocks have real sliding doors with similar silhouettes. Use larger landing crops and test both interpretations. Ground-floor balcony doors also produced false paths to the street. Classify pedestrian entrances, doors to private platforms and below-grade garages before routing steps. Preserve uncertainty when a car shelter hides the driveway. Some nominal walls cut through windows. The commercial sample lacks signs, storefront proportions and roof profiles. Reserve another street for the next independent test.
 
 **Evidence on the mini.** Private `runs/vision/{a,c,u}` hold the De Chateaubriand, Casgrain and Papineau sheets, observations, seals, fitted plans and render receipts. `runs/vision/summary.json` holds the metrics. The gallery is in `~/Downloads/Montreal3D-Architect.html`. Under the [mini environment](neighbourhood/blind_benchmark.md#private-results), regenerate with `"$python" -m neighbourhood.vision_results ~/Downloads/Montreal3D-Architect.html`. The archived readings and votes are private inputs. Keep this material out of public assets.
+
+## Roofs, rears and plain blocks
+
+**Question.** Can every roof carry its own colour and equipment, and every unphotographed wall believable openings, without delaying the first picture?
+
+**Inputs.** The 2018 provincial orthophoto at 20 cm, city lots, buildings and laser survey. [roofs.py](neighbourhood/roofs.py) writes `roofs.bin`: colour, material, stains and detected objects for each home's share of a roof, and the rooms on top. Shadows and leaves are left out of the colour, and the haze is subtracted in linear light.
+
+**Outcome.** 10,317 roof shares were read and 769 were not; those take the usual colours. Raising all plain walls and roofs at load takes about 1 s in place of 13.6 s on the same busy machine. [blocks.ts](street/app/villeray/blocks.ts) then adds parapets, windows, galleries and equipment for 300 m blocks around the view, a few milliseconds at a time.
+
+**Limitations.** Rear and side openings are inferred from use, size and age; no photograph confirms them. Roof objects were compared with the orthophoto by eye only, without a counted sample. Small vents are near the limit of a 20 cm pixel.
+
+**Next test.** Count detected hoods, skylights and hatches against a hand-marked sample of roofs outside the area used for tuning.

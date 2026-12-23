@@ -4,5 +4,7 @@ import { caserne } from "./caserne.ts";
 import { ferrier } from "./ferrier.ts";
 import { casa } from "./casa.ts";
 import { gregoire } from "./gregoire.ts";
+import { culture } from "./culture.ts";
+import { famille } from "./famille.ts";
 
-export const sites: Site[] = [rosaire, caserne, ferrier, casa, gregoire];
+export const sites: Site[] = [rosaire, caserne, ferrier, casa, gregoire, culture, famille];

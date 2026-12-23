@@ -22,12 +22,39 @@ test("the park has every kind of field that the city lists", () => {
     "chips",
     "blue court",
     "red court",
+    "rubber",
+    "splash",
   ])
     assert.ok(park.surfaces[kind]?.length > 5, kind);
-  // Four soccer fields and two hockey nets.
-  assert.ok(park.items.goal.length >= 10);
+  assert.ok(park.items.goal.length >= 24);
   assert.equal(park.items.net.length, 12);
-  assert.equal(park.items.hoop.length, 4);
+  assert.equal(park.items.hoop.length, 16);
+});
+test("every park outside Parc Jarry has its own fields and furniture", () => {
+  const near = (kind, x, z, reach) =>
+    (park.items[kind] ?? []).filter(
+      (p) => Math.hypot(p[0] - x, p[1] - z) < reach,
+    );
+  // Villeray, De Normanville, Le Prévost and Nicolas-Tillemont.
+  assert.equal(near("uprights", 159, -223, 90).length, 2);
+  assert.ok(near("geyser", 412, -126, 20).length > 2);
+  assert.ok(near("tower", 645, 105, 40).length > 0);
+  assert.ok(near("pingpong", 454, -114, 12).length > 0);
+  assert.ok(near("BNC", 460, -90, 90).length > 20);
+  assert.ok(near("plot", -100, -238, 90).length > 300);
+  // The city floods the soccer field at Nicolas-Tillemont.
+  assert.equal(park.winter.length, 1);
+  // Football is painted in yellow, soccer over it in white.
+  const paints = new Set(park.lines.map(([, , paint]) => paint));
+  assert.deepEqual([...paints].sort(), [0, 1, 2]);
+});
+test("nothing that people play with stands in the pond or on a road", () => {
+  const roads = [...district.road, ...district.junction];
+  for (const kind of ["tower", "swings", "slide", "dome", "pingpong", "plot"])
+    for (const [x, z] of park.items[kind]) {
+      assert.ok(!geo.inside([x, z], district.jarry.pond), kind);
+      assert.ok(!roads.some((r) => geo.inside([x, z], r)), `${kind} ${x} ${z}`);
+    }
 });
 test("the drawing replaces buildings that exist", () => {
   const ids = new Set(district.buildings.map((b) => b.id));

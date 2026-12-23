@@ -1,5 +1,5 @@
 import * as T from "three";
-import { edgeMetres, type Land } from "./land";
+import { edgeMetres, type Land } from "./land.ts";
 
 /** Heights of the terrain as a picture, so that the graphics card can stand things on it. */
 export function reliefMap(heights: number[]) {
@@ -27,7 +27,12 @@ float level( vec2 p ) {
 }`;
 
 /** One tuft: tapering blades around a point, and a clover head that most tufts hide. */
-export function tuft(blades: number, reach: number, joints: number, flower: boolean) {
+export function tuft(
+  blades: number,
+  reach: number,
+  joints: number,
+  flower: boolean,
+) {
   const position: number[] = [],
     lean: number[] = [];
   for (let i = 0; i < blades; i++) {
@@ -172,7 +177,7 @@ export function blades(
             }else{
               out_+=lean.xy*wide+vec2(sin(lean.z),cos(lean.z))*t*t*tall*(.35+.5*dice.y);
               vec3 base=texture2D(turf,spot).rgb*grassTint;
-              vec3 hue=mix(vec3(.86,.98,1.),vec3(1.32,1.07,.86),fract(dice.y*7.+position.x*57.));
+              vec3 hue=mix(vec3(.82,.97,1.),vec3(1.3,1.1,.95),fract(dice.y*7.+position.x*57.));
               blade=base*hue*mix(.42,1.55,t);
             }
             transformed=vec3(p.x+c*out_.x-s*out_.y,level(p)+t*tall-.004,p.y+s*out_.x+c*out_.y);
@@ -196,8 +201,7 @@ export function blades(
   return Object.assign(group, {
     /** Grows the lawn where this camera looks, when it is near enough to the ground. */
     follow(camera: T.Camera, ground: number) {
-      group.visible =
-        !land.snow.value && camera.position.y - ground < 9;
+      group.visible = !land.snow.value && camera.position.y - ground < 9;
       if (!group.visible) return;
       camera.getWorldDirection(ahead);
       ahead.y = 0;
