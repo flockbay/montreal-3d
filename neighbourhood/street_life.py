@@ -142,7 +142,7 @@ class Sources:
         self.transform = Transformer.from_crs(4326, 2950, always_xy=True).transform
         read = lambda n: json.loads(gzip.open(PUBLIC / f"{n}.bin").read())
         self.map, self.streets = read("district"), read("streets")
-        self.edge = sh.Polygon(self.map["boundary"][0]).buffer(35)
+        self.edge = sh.Polygon(self.map["boundary"][0]).buffer(10)
         self.osm = json.loads((folder / "osm.json").read_text())["elements"]
         self.foot = json.loads(
             (ROOT / "runs/parks/district-osm.json").read_text()
@@ -857,7 +857,7 @@ def build(folder):
         leafy = bool(p["amenagement_vert"]) or any(
             green[i].intersection(g).area > 0.3 * g.area for i in green_tree.query(g, predicate="intersects")
         )
-        for part in sh.get_parts(g):
+        for part in sh.get_parts(g.buffer(0).intersection(src.edge)):
             if part.geom_type == "Polygon" and part.area > 8:
                 ring = sh.get_coordinates(part.simplify(0.08).exterior)[:-1]
                 alleys.append([int(kind != "Béton"), poor, int(leafy), [r2(*c) for c in ring]])
@@ -960,7 +960,8 @@ def build(folder):
         lots.append([r2(*c) for c in sh.get_coordinates(area.simplify(0.15).exterior)[:-1]])
 
     # No two cars share the same ground, wherever they came from.
-    clear, boxes = [], []
+    clear = []
+    within = sh.Polygon(src.map["boundary"][0])
     prints = [rectangle(np.array(c[:2]), c[2], MODELS[c[3]][1], MODELS[c[3]][2]) for c in cars]
     print_tree = sh.STRtree(prints)
     dropped = set()
@@ -972,7 +973,7 @@ def build(folder):
                 dropped.add(int(j))
         if len(house_tree.query(prints[i], predicate="intersects")):
             continue
-        if not src.edge.contains(sh.Point(c[:2])):
+        if not (within.contains(sh.Point(c[:2])) or paved.contains(prints[i])):
             continue
         clear.append([*r2(*c[:2]), round(math.remainder(c[2], math.tau), 3), *c[3:]])
 
@@ -993,10 +994,13 @@ def build(folder):
             d = hit[0].line.heading(hit[1]) if hit else np.array([1.0, 0])
             out = -right_of(d) * (hit[2] if hit else 1)
             bikes.append(r2(*q, bearing(out)) + [int(b["capacity"])])
+    inside = src.edge
+    sh.prepare(inside)
+    drawn = lambda rows: [r for r in rows if inside.contains(sh.Point(r[:2]))]
     return dict(
-        cars=clear, lamps=lamps, stops=posts, signals=signals, names=names, plates=name_rows,
-        hydrants=hydrants, buses=stops, racks=racks, post=boxes, bixi=bikes, bins=bins,
-        poles=poles, wires=wires, drains=drains, holes=holes, paint=paint, alleys=alleys,
+        cars=clear, lamps=drawn(lamps), stops=drawn(posts), signals=drawn(signals), names=names, plates=drawn(name_rows),
+        hydrants=drawn(hydrants), buses=drawn(stops), racks=drawn(racks), post=boxes, bixi=bikes, bins=bins,
+        poles=poles, wires=wires, drains=drawn(drains), holes=drawn(holes), paint=drawn(paint), alleys=alleys,
         axes=axes, lots=lots,
     )
 

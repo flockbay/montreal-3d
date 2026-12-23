@@ -89,8 +89,8 @@ export function outfit(
           `#include <color_fragment>
           vec3 lit=diffuseColor.rgb*stuff.z;
           float wear=sin(spotAt.x*31.)*sin(spotAt.y*9.7+spotAt.x*3.)*sin(spotAt.z*29.);
-          diffuseColor.rgb*=1.+.09*wear;
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.81,.88),snow*smoothstep(.55,.8,up));`,
+          diffuseColor.rgb*=1.+.09*wear*step(stuff.x,.99);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.81,.88),snow*smoothstep(.55,.8,up)*step(stuff.x,.99));`,
         )
         .replace(
           "#include <roughnessmap_fragment>",
