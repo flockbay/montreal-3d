@@ -702,7 +702,7 @@ export async function start(
     lit = true;
     const flowing = water?.flow(camera, time, dirty) ?? false;
     water?.frame(lens.taken);
-    if (lens.take(world, camera, light.frame, flowing)) {
+    if (lens.take(world, camera, light.frame, flowing, dirty)) {
       if (flowing) setTimeout(proceed, water!.beat);
       else proceed();
     }

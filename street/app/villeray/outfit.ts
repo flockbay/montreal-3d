@@ -232,11 +232,12 @@ function shader(material: T.Material, snow: { value: number }) {
 const reaches: Record<string, [number, number]> = {
   balusters: [0.9, 110],
   pipe: [1.2, 200],
-  vent: [1.4, 420],
-  dish: [1.4, 420],
-  rail: [1.6, 620],
-  post: [1.4, 420],
-  flight: [1.6, 520],
+  vent: [1.2, 300],
+  hood: [1.2, 260],
+  dish: [1.2, 260],
+  rail: [1.2, 360],
+  post: [1.2, 300],
+  flight: [1.2, 260],
 };
 const crowd = 9000;
 const cell = 60;

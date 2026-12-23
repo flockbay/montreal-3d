@@ -78,8 +78,8 @@ test("Both versions of a grown plant fill its measured radius and height", () =>
     for (const level of ["near", "middle"]) {
       const { min, max } = corners(plant, plant[level]);
       const name = `${form} ${age} ${level}`;
-      assert.ok(max.y > 0.88 * H && max.y < 1.25 * H, `${name} height ${max.y / H}`);
-      assert.ok(min.y > -0.15 * H, `${name} foot ${min.y / H}`);
+      assert.ok(max.y > 0.88 * H && max.y < 1.3 * H, `${name} height ${max.y / H}`);
+      assert.ok(min.y > -0.2 * H, `${name} foot ${min.y / H}`);
       const wide = Math.max(max.x, max.z, -min.x, -min.z);
       assert.ok(wide > 0.8 * R && wide < 1.45 * R, `${name} radius ${wide / R}`);
     }

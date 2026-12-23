@@ -354,7 +354,13 @@ const cover = /* glsl */ `
   diffuseColor.a = min( 1., sprayTone.a * ( 1. + .1 * worn ) );
   // A flat spray seen along its own plane would show as a streak.
   vec3 plane = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
-  diffuseColor.a *= smoothstep( .12, .45, abs( dot( plane, normalize( vViewPosition ) ) ) );
+  // Needles stand all around their twig and keep their depth.
+  #ifdef NEEDLES
+  const vec2 thinning = vec2( .02, .14 );
+  #else
+  const vec2 thinning = vec2( .12, .45 );
+  #endif
+  diffuseColor.a *= smoothstep( thinning.x, thinning.y, abs( dot( plane, normalize( vViewPosition ) ) ) );
   leafOwn = sprayTone.g; leafWood = sprayTone.b;
   leafLight = vLight;
   #ifdef TWIGS
@@ -364,7 +370,7 @@ const cover = /* glsl */ `
   leafLight = mix( vLight, vec4( 0., 0., 0., .85 ), .7 );
   #endif`;
 
-export function leafMaterial(map: T.Texture | null, level: "near" | "middle", twigs = false) {
+export function leafMaterial(map: T.Texture | null, level: "near" | "middle", kind?: "twigs" | "needles") {
   const m = plantMaterial("leaves", map, (shader) => {
     shader.vertexShader = swap(shader.vertexShader, {
       common: "#include <common>\nattribute vec4 reach, light;",
@@ -391,7 +397,7 @@ export function leafMaterial(map: T.Texture | null, level: "near" | "middle", tw
       normal_fragment_begin: "vec3 normal = normalize( leafLight.xyz + .45 * viewMatrix[ 1 ].xyz ), nonPerturbedNormal = normal;",
     });
   });
-  m.defines = { LEVEL: level === "near" ? 0 : 1, ...(twigs ? { TWIGS: "" } : {}) };
+  m.defines = { LEVEL: level === "near" ? 0 : 1, ...(kind ? { [kind.toUpperCase()]: "" } : {}) };
   return m;
 }
 

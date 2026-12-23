@@ -363,6 +363,17 @@ function sprays(form: Form, tree: Skeleton, R: number, H: number, rand: Random, 
         add(at, way, facing, size * fit * (0.75 + 0.5 * rand()));
       }
     }
+    // Inner twigs hang around the stem and hide it between the tiers.
+    const sheath = form === "spruce" ? Math.round(count * 0.09) : 0;
+    for (let k = 0; k < sheath; k++) {
+      const t = (k + rand()) / sheath,
+        a = k * 2.39996;
+      const out = new T.Vector3(Math.cos(a), 0, Math.sin(a));
+      const at = out.clone().multiplyScalar(R * (0.1 + 0.16 * rand()) * (1.05 - t));
+      at.y = H * (base + 0.05 + t * (0.88 - base));
+      const way = new T.Vector3(-out.z, 0, out.x).multiplyScalar(rand() - 0.5).addScaledVector(out, 0.2);
+      add(at, way.setY(-0.9), out.add(wild(0.3)), size * (0.8 + 0.4 * rand()));
+    }
     // The leader and its youngest shoots close the top.
     for (let k = 0; k < 16; k++)
       add(
@@ -555,6 +566,9 @@ function woodGeometry(
   return g;
 }
 
+/** Spruces, pines and larches, whose sprays are round and never flat. */
+export const needled = (leaf: Leaf) => ["spruce", "pine", "larch"].includes(leaf);
+
 const plenty: Record<Age, [number, number, number, number]> = {
   // Sprays close by and further off, their size in metres and the points that draw the boughs.
   young: [520, 150, 0.44, 110],
@@ -570,10 +584,10 @@ export function growPlant(form: Form, age: Age, seed: number) {
   const low = form === "shrub" || form === "hedge";
   const layered = form === "spruce" || form === "larch";
   let [many, few, size, points] = plenty[age];
-  if (low) [many, few, size, points] = [64, 22, 0.34, 40];
+  if (low) [many, few, size, points] = [96, 48, 0.29, 40];
   if (layered) {
-    many *= 2;
-    few *= 2;
+    many *= 1.45;
+    few *= 1.45;
     size *= 0.8;
   }
   many = Math.round(many * density);
@@ -593,7 +607,7 @@ export function growPlant(form: Form, age: Age, seed: number) {
   // Bigger sprays start further in, so that both versions have the same outline.
   for (const s of spare) s.at.addScaledVector(s.way, -0.75 * s.size * (1 - 1 / wider));
   // Nothing grows into the soil.
-  for (const s of [...full, ...spare]) if (s.at.y + s.way.y * s.size < 0) s.way.y *= -1;
+  for (const s of [...full, ...spare]) s.at.y -= Math.min(0, s.at.y + s.way.y * s.size);
   const trunk = low ? 0.02 : { young: 0.05, grown: 0.15, great: 0.32 }[age];
   const shuffle = (list: Spray[]) => {
     for (let i = list.length - 1; i > 0; i--) {

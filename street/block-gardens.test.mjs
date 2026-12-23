@@ -22,6 +22,7 @@ const hooks = registerHooks({
 });
 const { details } = await import("./app/villeray/model.ts");
 const { gardens, modelOf, nursery } = await import("./app/villeray/gardens.ts");
+const { blades } = await import("./app/villeray/grass.ts");
 hooks.deregister();
 
 const read = (name) => JSON.parse(gunzipSync(readFileSync("public/" + name + ".bin")));
@@ -54,6 +55,22 @@ test("only trees near the camera are drawn leaf by leaf", () => {
   garden.setSeason("winter");
   const winter = from(-268, 16, 1058);
   assert.ok(winter.triangles < 2.2e6, JSON.stringify(winter));
+});
+test("The lawn grows only around someone standing on it without snow", () => {
+  const land = { snow: { value: 0 } };
+  const lawn = blades(read("district/district").heights, land, new T.Texture(), new T.Vector2(), new T.Vector4(), false);
+  const camera = new T.PerspectiveCamera();
+  const shown = (above) => {
+    camera.position.set(3, 40 + above, -2);
+    camera.updateMatrixWorld();
+    lawn.follow(camera, 40);
+    return lawn.visible;
+  };
+  assert.ok(shown(1.7) && !shown(60));
+  land.snow.value = 1;
+  assert.ok(!shown(1.7));
+  assert.ok(lawn.children.every((m) => m.geometry.instanceCount < 40000));
+  lawn.drain();
 });
 test("every habit has a model at every age", () => {
   for (const form of new Set(nursery.map(([form]) => form)))
