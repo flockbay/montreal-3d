@@ -552,7 +552,7 @@ def construct(plan, width):
                 plan["brick"],
             )
     for left, right, top, depth, drop, color in plan.get("eaves", []):
-        bay = house_blocks.bay_at(plan, (left + right) / 2)
+        bay = house_blocks.bay_at(plan, (left + right) / 2, top)
         front = bay["projection"] if bay else 0
         box(
             (left + right) / 2,
@@ -584,7 +584,7 @@ def construct(plan, width):
         front = house_blocks.face(plan, (o[1] + o[3]) / 2, (o[2] + o[4]) / 2)
         if o[0] == "shop":
             front = 0
-        turn = house_blocks.slant_at(plan, (o[1] + o[3]) / 2)
+        turn = house_blocks.slant_at(plan, (o[1] + o[3]) / 2, (o[2] + o[4]) / 2)
         if turn:
             front = 0
             o = [o[0], 200 + turn.spread(o[1]), o[2], 200 + turn.spread(o[3]), o[4]]

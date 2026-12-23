@@ -7,7 +7,7 @@ import numpy as np
 
 from neighbourhood import house_climb, house_craft, house_inset, house_parts, house_site, house_trim
 from neighbourhood.block_architect import cells
-from neighbourhood.house_blocks import face, holes, segments
+from neighbourhood.house_blocks import over_bays, face, holes, segments
 from neighbourhood.house_views import ABOVE, BELOW, MARGIN
 
 KINDS = {
@@ -223,6 +223,13 @@ def too_small(o):
     return o[3] - o[1] < width or o[4] - o[2] < height
 
 
+def holds(part, o, roof):
+    """Whether the middle of an opening lies on a part of the front. A part at the roof has no upper limit."""
+    left, top, right, bottom = part
+    x, y = (o[1] + o[3]) / 2, (o[2] + o[4]) / 2
+    return left <= x < right and (top <= roof or y >= top) and (bottom == 860 or y < bottom)
+
+
 def slid(o, left, right):
     """Move an opening back onto its wall when the whole of it fits there."""
     if o[3] - o[1] > right - left:
@@ -294,12 +301,15 @@ def dress(plan, finish, height, surfaces):
             for o in holes(plan)
             if o[4] > top + 1 and o[2] < bottom - 1
         ]
-        for start, end, _, bay in segments(plan):
-            own = [o for o in gaps if start <= (o[1] + o[3]) / 2 < end]
+        for start, end, edge, bay in segments(plan):
+            high = max(top, edge)
+            if high > bottom - 8:
+                continue
+            own = [[*o[:2], max(high, o[2]), *o[3:]] for o in gaps if start <= (o[1] + o[3]) / 2 < end and o[4] > high + 1]
             lift = bay["projection"] if bay else 0
             if bay and "slant" in bay:
                 continue
-            for x0, x1, y0, y1 in cells({"wall": [start, top, end, bottom], "openings": own}):
+            for x0, x1, y0, y1 in cells({"wall": [start, high, end, bottom], "openings": own}):
                 w, h = (x1 - x0) * 100, (y1 - y0) * 100
                 details.append(
                     [200 + (x0 + x1) * 50, 860 - (y0 + y1) * 50, w, h, z + lift, 3, color, *tile]
@@ -308,9 +318,8 @@ def dress(plan, finish, height, surfaces):
         bottom = finish["roof_edge_bottom"]
         drop = 45 if bottom is None else min(150, max(20, height(bottom) - t))
         plan["eaves"] = []
-        for start, end, edge, bay in segments(plan):
-            if bay and (bay.get("side") or bay.get("spire")):
-                continue
+        level = [(start, end, edge) for start, end, edge, bay in segments(plan) if not bay or edge <= t and not (bay.get("side") or bay.get("spire"))]
+        for start, end, edge in level + [(a, c, top) for a, top, c, _ in over_bays(plan)]:
             own = [o[2] for o in holes(plan) if start <= (o[1] + o[3]) / 2 < end]
             fall = max(15, min(drop, min(own, default=b) - edge - 5))
             plan["eaves"].append([start, end, edge, 35, fall, finish["roof_edge_color"]])
@@ -451,12 +460,14 @@ def draw(house, reading, level=None):
                         bay.update(house_site.side(bay, shape, 100 / frame.scale))
                 plan["bays"] = found
                 sections = [part[:3] for part in segments(plan)]
+        # The main wall over a low bay holds its own windows.
+        sections = [(start, top, end, b) for start, end, top in sections] + over_bays(plan)
         kept = []
-        for start, end, top in sections:
-            inside = [m for m in marks[name] if start <= (m[1][1] + m[1][3]) / 2 < end]
+        for part in sections:
+            inside = [m for m in marks[name] if holds(part, m[1], t)]
             if len(sections) == 1:
                 inside = marks[name]
-            fits, lost = fitted(inside, [start, top, end, b])
+            fits, lost = fitted(inside, part)
             kept += fits
             dropped += lost
         plan["openings"] = [o for _, o in kept]
@@ -464,9 +475,8 @@ def draw(house, reading, level=None):
             [o[1], o[3], floors[key]] for key, o in kept if floors.get(key, 0) >= 15
         ]
         placed.update(dict(kept))
-        for start, end, top in sections:
-            own = [o for o in plan["openings"] if start <= (o[1] + o[3]) / 2 < end]
-            list(cells({"wall": [start, top, end, b], "openings": own}))
+        for part in sections:
+            list(cells({"wall": part, "openings": [o for o in plan["openings"] if holds(part, o, t)]}))
 
     measured = {}
     for i, b in enumerate(reading["balconies"]):

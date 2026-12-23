@@ -27,9 +27,29 @@ def shade(color, factor):
     return "#" + "".join(f"{max(0, min(255, round(v * factor))):02x}" for v in parts)
 
 
-def bay_at(plan, x):
+def bay_at(plan, x, y):
     """The projecting section of wall that holds a mark, if any."""
-    return next((b for b in plan.get("bays", []) if b["left"] <= x <= b["right"]), None)
+    return next((b for b in plan.get("bays", []) if b["left"] <= x <= b["right"] and not above(b, y)), None)
+
+
+def above(bay, y):
+    """Whether a mark lies on the main wall over a projecting section."""
+    return y < bay["top"]
+
+
+def over_bays(plan):
+    """The main wall over each section that stops below the roof, as [left, top, right, bottom]."""
+    top = plan["wall"][1]
+    return [[b["left"], top, b["right"], b["top"]] for b in plan.get("bays", []) if b["top"] > top]
+
+
+def on_section(openings, left, right, bay=None):
+    """The openings of one section of the front, without those on the wall over a bay."""
+    return [
+        o
+        for o in openings
+        if left <= (o[1] + o[3]) / 2 < right and not (bay and above(bay, (o[2] + o[4]) / 2))
+    ]
 
 
 def inset_at(plan, x, y):
@@ -42,7 +62,7 @@ def inset_at(plan, x, y):
 
 def face(plan, x, y):
     """How far the wall behind a mark stands in front of the main wall, in centimetres."""
-    bay, inset = bay_at(plan, x), inset_at(plan, x, y)
+    bay, inset = bay_at(plan, x, y), inset_at(plan, x, y)
     return (bay["projection"] if bay else 0) - (inset["depth"] if inset else 0)
 
 
@@ -63,8 +83,9 @@ def openings_in_metres(plan):
 def front_gaps(plan):
     """Where flat facings cannot go: openings, recesses and walls that turn away."""
     turned = slants(plan)
-    own = [o for o in holes(plan) if not any(s.left <= (o[1] + o[3]) / 2 < s.right for s in turned)]
-    return own + [["turned", s.left, -2000, s.right, 860] for s in turned]
+    own = [o for o in holes(plan) if not slant_at(plan, (o[1] + o[3]) / 2, (o[2] + o[4]) / 2)]
+    low = plan["wall"][1]
+    return own + [["turned", s.left, s.top if s.top > low else -2000, s.right, 860] for s in turned]
 
 
 def recesses(plan, box, rail):
@@ -115,7 +136,7 @@ class Turned:
     """A wall seen at an angle: maps marks measured along the front onto the slanted face."""
 
     def __init__(self, left, right, bay):
-        self.left, self.right = left, right
+        self.left, self.right, self.top = left, right, bay["top"]
         out = bay["projection"]
         self.length = math.hypot(right - left, out)
         rise = out if bay["slant"] == "left" else -out
@@ -136,8 +157,9 @@ def slants(plan):
     return [Turned(a, b, bay) for a, b, _, bay in segments(plan) if bay and "slant" in bay]
 
 
-def slant_at(plan, x):
-    return next((s for s in slants(plan) if s.left <= x < s.right), None)
+def slant_at(plan, x, y):
+    return next((s for s in slants(plan) if s.left <= x < s.right and y >= s.top), None)
+
 
 def cut(rect, zones):
     """Divide a wall rectangle along zones, as (rect, (colour, material) or None). The last one wins."""
@@ -193,8 +215,7 @@ def wall(plan, cells):
             side = Turned(a, b, bay)
             own = [
                 [o[0], side.spread(o[1]), o[2], side.spread(o[3]), o[4]]
-                for o in plan["openings"]
-                if a <= (o[1] + o[3]) / 2 < b
+                for o in on_section(plan["openings"], a, b, bay)
             ]
             for x0, x1, y0, y1 in cells({"wall": [0, top, side.length, plan["wall"][3]], "openings": own}):
                 # Cells count from the plan's own left edge at 200.
@@ -206,7 +227,7 @@ def wall(plan, cells):
             continue
         part = {
             "wall": [a, top, b, plan["wall"][3]],
-            "openings": [o for o in holes(plan) if a <= (o[1] + o[3]) / 2 < b],
+            "openings": on_section(holes(plan), a, b, bay),
         }
         for x0, x1, y0, y1 in cells(part):
             rect = (x0 * 100 + 200, 860 - y1 * 100, x1 * 100 + 200, 860 - y0 * 100)
@@ -219,6 +240,15 @@ def wall(plan, cells):
         if bay and not bay.get("side") and top < plan["wall"][1]:
             # The section stands above the roof, so close it behind.
             yield metres((a, top, b, plan["wall"][1]), bay["color"], -0.02, -RISEN)
+    for a, top, b, bottom in over_bays(plan):
+        own = [o for o in on_section(holes(plan), a, b) if (o[2] + o[4]) / 2 < bottom]
+        for x0, x1, y0, y1 in cells({"wall": [a, top, b, bottom], "openings": own}):
+            rect = (x0 * 100 + 200, 860 - y1 * 100, x1 * 100 + 200, 860 - y0 * 100)
+            for piece, tint in cut(rect, zones):
+                for strip in house_roofs.under_gable(piece, plan["gable"]) if "gable" in plan else [piece]:
+                    color, material = tint or (None, None)
+                    part = metres(strip, color)
+                    yield [*part, 0, house_parts.surface(plan, material)] if material else part
     for n in plan.get("insets", []):
         l, r, t, b = (n[k] for k in ("left", "right", "top", "bottom"))
         out = face(plan, (l + r) / 2, t - 1) / 100
@@ -302,7 +332,7 @@ def heads(plan, box, named, drawn):
         if kind in ("garage", "shop") or b > plan.get("lintelFloor", 860) or b - t < 80:
             continue
         x, w = (l + r) / 2, r - l
-        if slant_at(plan, x):
+        if slant_at(plan, x, (t + b) / 2):
             continue
         lift, first = face(plan, x, (t + b) / 2), drawn()
 
@@ -505,7 +535,7 @@ def sheets(plan):
     l, _, r, _ = plan["wall"]
     for bay in plan.get("bays", []):
         side, spire = bay.get("side", 0), bay.get("spire")
-        if not side and not spire:
+        if not side and not spire and bay["top"] <= plan["wall"][1]:
             continue
         a, b, out = (bay["left"] - 200) / 100, (bay["right"] - 200) / 100, bay["projection"] / 100
         s, top, back = side / 100, (860 - bay["top"]) / 100, -min(1.5, (b - a) / 2)

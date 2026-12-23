@@ -4,6 +4,15 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="over-bays"></a>
+## 2026-12-22 | Where do the windows above a low bay go?
+
+**Observation.** Ten random homes beside their photos showed 7540 De Chateaubriand without two upstairs windows. The reader had them. The drawing step squeezed every opening over a bay into the bay's own height and dropped what did not fit. Seventeen drawn homes had a bay that stops well below the roof, and five of them had lost upstairs openings.
+
+**Change.** The main wall over a low bay is now drawn as part of the front, with its own windows, brick and roof edge ([`house_blocks.py`](neighbourhood/house_blocks.py)). 40 homes change and 4 held back now pass (1,324 in total). None is lost. 12 of the 44 were compared with their photos and all have their windows.
+
+**Limits.** Tall triangular gables over an entrance are drawn much too low, as at 7605 Christophe-Colomb and 7002 De Lorimier.
+
 <a id="six-streets"></a>
 ## 2026-12-22 | Does the reader hold up over 800 homes on six streets?
 

@@ -53,6 +53,14 @@ class HouseTrimTest(unittest.TestCase):
         self.assertEqual(sorted(o[0] for o in plan["openings"]), ["glazed", "shop"])
         self.assertEqual(plan["shops"][0]["door"], [500, 600])
 
+    def test_windows_above_a_low_bay_stay(self):
+        parts = [opening("g", "window", "window", 1, 2, 1, 2.4), opening("u", "window", "window", 1, 2, 5, 6.5, floor=2)]
+        section = dict(left=px(0.6), right=px(2.6), top=py(3.4), projection_m=0.7, color="#884433")
+        plan, notes = drawn(dict(projecting=[section]), openings=parts)
+        self.assertEqual(notes["dropped"], [])
+        high = min(plan["openings"], key=lambda o: o[2])
+        self.assertLess(high[4], plan["bays"][0]["top"])
+
     def test_projecting_section_never_cuts_a_window(self):
         parts = [opening("a", "window", "window", 2.8, 3.8, 1, 2.5)]
         section = dict(left=px(3), right=px(6), top=py(8), projection_m=0.5, color="#774433")

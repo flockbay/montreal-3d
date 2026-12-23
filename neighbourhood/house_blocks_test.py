@@ -39,6 +39,18 @@ class HouseBlocksTest(unittest.TestCase):
         flat = [b[2] for b in built()["boxes"]]
         self.assertGreater(max(b[2] for b in d["boxes"][5:] if b[1] > 2), max(z for z in flat if z < 2) + 0.5)
 
+    def test_wall_above_a_low_bay_keeps_its_windows(self):
+        above, below = ["sash", 300, 120, 400, 260], ["sash", 300, 500, 400, 700]
+        for side in ({}, {"side": 40}):
+            bay = dict(left=250, right=500, top=400, projection=100, color="#995544", **side)
+            d = built(bays=[bay], openings=[above, below])
+            back = [w for w in d["wall"] if w[2] >= 4.6 - 1e-6 and -3.5 <= w[0] and w[1] <= -1]
+            self.assertAlmostEqual(area(back), 2.5 * 3.4 - 1.4)
+            self.assertTrue(all(w[5] == 0 for w in back))
+            self.assertIsNone(hb.slant_at({**PLAN, "bays": [bay]}, 260, 200))
+            self.assertEqual(hb.face({**PLAN, "bays": [bay]}, 350, 190), 0)
+            self.assertEqual(hb.face({**PLAN, "bays": [bay]}, 350, 600), 100)
+
     def test_roof_line_shapes_rise_by_the_given_amount(self):
         for shape in hb.SHAPES:
             step = dict(left=400, right=800, rise=50, shape=shape)
