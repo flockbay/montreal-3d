@@ -945,9 +945,9 @@ function furnish(
         add(
           "dish",
           spot(1, 1) ?? [NaN, NaN],
-          1,
-          1,
-          1,
+          0.65,
+          0.65,
+          0.65,
           "#9b9d9c",
           2.4 + random() * 0.4,
         );
