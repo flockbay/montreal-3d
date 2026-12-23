@@ -30,6 +30,15 @@ https://creativecommons.org/licenses/by/4.0/
 
 Adaptations include selection, reprojection, resampling, shading, mesh generation, parcel association, roof colour sampling and estimation of building heights. A parcel can contain several buildings. An outline can span several addresses. The model uses roof edges to estimate frontage and distance to sidewalks. Some addresses use an inward parcel sample projected onto the roof edge. Ground-level architecture, gardens, stairs and tree crowns are schematic. This historical model has no surveying or legal authority.
 
+The city beyond Villeray
+Buildings, water, motorway and railway © OpenStreetMap contributors, ODbL. https://www.openstreetmap.org/copyright
+Heights come from tags where they exist and are otherwise estimated from the size of the building.
+Ground up to 4 km: the same 2018 orthophoto, with its haze removed.
+Ground farther out: Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017), CC BY 4.0. Reprojected and recoloured.
+Terrain: Terrain Tiles, hosted by AWS. Contains information licensed under the Open Government Licence - Canada and data from the U.S. Geological Survey.
+https://registry.opendata.aws/terrain-tiles/
+The Olympic stadium, Saint Joseph's Oratory and the Mount Royal cross are simplified shapes at mapped places.
+
 Street layers, Ville de Montréal, CC BY 4.0. Downloaded 19 December 2026 (Montréal time).
 https://donnees.montreal.ca/fr/dataset/pistes-cyclables
 https://donnees.montreal.ca/fr/dataset/geobase

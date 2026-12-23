@@ -4,6 +4,36 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="lived-in"></a>
+## 2026-12-23 | What separates the model from a photograph of Villeray?
+
+**Question.** Fronts held up at street level, yet the whole looked like a model. Which parts gave it away, and can open data fix each one without drawing it by hand?
+
+**Diagnosis.** Compared with aerial and street photos, the worst were flat light, blank roofs, side walls with repeated windows, lime umbrella trees, a turquoise pond, empty streets and a map that ended like cut paper.
+
+**Light.** The sky is a photographed HDR panorama that also lights the scene (`neighbourhood/skies.py`, `light.ts`). Shadows cover every distance in two maps. Each frame is developed like a photograph, with darkened corners and haze, and a still view is averaged over up to 28 frames (`film.ts`).
+
+**Brick.** The correction of [22 December](#shown-colours) never touched the colour of a wall: the shader greyed the texture before the wall's own colour multiplied it. Red fronts showed a saturation near 0.65 where their photos have 0.35. The grey now comes after, and grows with the redness of the brick. Over six homes checked by eye beside their photos, reds and browns agree; ochre stays slightly warmer.
+
+**Orthophoto.** Its colours are neutral in bright greys and teal in dark ones, so the cast is haze that adds light, and multiplying cannot remove it. Subtracting 0.003, 0.021, 0.022 in linear light gives neutral pavement and green trees (`HAZE` in `around.py`). A first version multiplied, and every roof came out beige.
+
+**Reading the orthophoto.** The provincial JPEG 2000 file is one 98,145 by 70,066 tile. GDAL reads all 2 GB for each block and filled the machine's memory. The file stores coarse detail first, so its first 200 MB closed with empty packets gives the whole region at 1.6 m in ten seconds. `opj_decompress -d` gives 20 cm strips in 15 seconds each.
+
+**Beyond the district.** `neighbourhood/around.py` adds terrain, 31,578 OpenStreetMap buildings, rivers, the elevated motorway with its ramps, and Mount Royal, the Oratory and the Olympic stadium on the horizon.
+
+**Limits.** Heights outside the district are mostly guessed from the footprint. The motorway deck stands 8.4 m above the street everywhere, by rule. Agreement with photos was judged by eye.
+
+**Next test.** Run the same steps on a neighbouring district and count what needs a hand.
+
+<a id="gables"></a>
+## 2026-12-23 | Can pointed gables be measured instead of guessed?
+
+**Question.** Tall pointed gables over entrances came out flat or too low (7605 Christophe-Colomb, 7002 De Lorimier).
+
+**Method.** A second, narrow question to the reader gives the peak and the two feet of each gable, for walls and porches ([`house_gables.md`](neighbourhood/house_gables.md)). Facings are cut along the slopes and small roofs are drawn behind.
+
+**Outcome.** All 2,176 homes were rebuilt and none was lost. 24 gabled homes were compared with their photos, and shape, height and edge agree. 1225 Jean-Talon and 7521 Casgrain are parapets and stay as parapets.
+
 <a id="main-streets"></a>
 ## 2026-12-22 | Does the reader work on commercial streets?
 
@@ -643,3 +673,15 @@ There were no observed positive upper flights on Papineau. On Casgrain the AI re
 **Failure classes to test next.** At three Papineau blocks the AI interpreted six balcony door/window pairs per block as doors alone. That accounts for 18 of 20 missing window groups. Other blocks have real sliding doors with similar silhouettes. Use larger landing crops and test both interpretations. Ground-floor balcony doors also produced false paths to the street. Classify pedestrian entrances, doors to private platforms and below-grade garages before routing steps. Preserve uncertainty when a car shelter hides the driveway. Some nominal walls cut through windows. The commercial sample lacks signs, storefront proportions and roof profiles. Reserve another street for the next independent test.
 
 **Evidence on the mini.** Private `runs/vision/{a,c,u}` hold the De Chateaubriand, Casgrain and Papineau sheets, observations, seals, fitted plans and render receipts. `runs/vision/summary.json` holds the metrics. The gallery is in `~/Downloads/Montreal3D-Architect.html`. Under the [mini environment](neighbourhood/blind_benchmark.md#private-results), regenerate with `"$python" -m neighbourhood.vision_results ~/Downloads/Montreal3D-Architect.html`. The archived readings and votes are private inputs. Keep this material out of public assets.
+
+## Roofs, rears and plain blocks
+
+**Question.** Can every roof carry its own colour and equipment, and every unphotographed wall believable openings, without delaying the first picture?
+
+**Inputs.** The 2018 provincial orthophoto at 20 cm, city lots, buildings and laser survey. [roofs.py](neighbourhood/roofs.py) writes `roofs.bin`: colour, material, stains and detected objects for each home's share of a roof, and the rooms on top. Shadows and leaves are left out of the colour, and the haze is subtracted in linear light.
+
+**Outcome.** 10,317 roof shares were read and 769 were not; those take the usual colours. Raising all plain walls and roofs at load takes about 1 s in place of 13.6 s on the same busy machine. [blocks.ts](street/app/villeray/blocks.ts) then adds parapets, windows, galleries and equipment for 300 m blocks around the view, a few milliseconds at a time.
+
+**Limitations.** Rear and side openings are inferred from use, size and age; no photograph confirms them. Roof objects were compared with the orthophoto by eye only, without a counted sample. Small vents are near the limit of a 20 cm pixel.
+
+**Next test.** Count detected hoods, skylights and hatches against a hand-marked sample of roofs outside the area used for tuning.

@@ -20,65 +20,62 @@ const hooks = registerHooks({
     return next(path, context);
   },
 });
-const { gardens, details } = await import("./app/villeray/model.ts");
+const { details } = await import("./app/villeray/model.ts");
+const { gardens, modelOf, nursery } = await import("./app/villeray/gardens.ts");
+const { blades } = await import("./app/villeray/grass.ts");
 hooks.deregister();
 
-test("district tree detail follows camera distance within the four-street instance budget", () => {
-  const data = JSON.parse(
-    gunzipSync(readFileSync("public/district/district.bin")),
-  );
-  const faces = data.buildings
-    .flatMap((b) => b.faces)
-    .filter((f) =>
-      /^7[34]\d\d.* (Henri-Julien|Berri|De Chateaubriand|Saint-Denis)$/.test(
-        f.address,
-      ),
-    );
-  const inRange = nearWalls(faces, 15);
-  const count = data.trees.filter(
-    ([x, z, , pine]) => !pine && inRange(x, z),
-  ).length;
-  assert.ok(count > 100);
-  const inventory = JSON.parse(
-    gunzipSync(readFileSync("public/greenery/forest.bin")),
-  );
-  const selected = data.trees
-    .map(([x, z, , pine], i) => (!pine && inRange(x, z) ? i : -1))
-    .filter((i) => i >= 0);
-  const garden = gardens(
-    { ...data, trees: selected.map((i) => data.trees[i]) },
-    {
-      ...inventory,
-      records: selected.map((i) => inventory.records[i]),
-      beds: inventory.beds.filter(([x, z]) => inRange(x, z)),
-    },
-  );
-  garden.updateMatrixWorld(true);
-  const camera = new T.PerspectiveCamera();
-  let bytes = 0,
-    trunks = 0;
-  for (const tile of garden.getObjectByName("tiles").children) {
-    const [near, far] = tile.levels.map((l) => l.object);
-    camera.position.copy(tile.position);
-    camera.updateMatrixWorld();
-    tile.update(camera);
-    assert.ok(near.visible && !far.visible);
-    camera.position.y += 300;
-    camera.updateMatrixWorld();
-    tile.update(camera);
-    assert.ok(!near.visible && far.visible);
-    trunks += far.children[0].count;
-    for (const mesh of near.children) {
-      bytes +=
-        mesh.instanceMatrix.array.byteLength +
-        (mesh.instanceColor?.array.byteLength ?? 0);
-    }
+const read = (name) => JSON.parse(gunzipSync(readFileSync("public/" + name + ".bin")));
+const drawn = (garden) => {
+  const count = { near: 0, middle: 0, meshes: 0, triangles: 0 };
+  for (const mesh of garden.getObjectByName("close").children) {
+    if (!mesh.visible) continue;
+    const { instanceCount, index, drawRange } = mesh.geometry;
+    const [part, level] = mesh.name.split(" ");
+    if (part === "leaves") count[level] += instanceCount;
+    count.meshes++;
+    count.triangles += (instanceCount * Math.min(index.count, drawRange.count)) / 3;
   }
-  assert.equal(trunks, count);
-  assert.ok(
-    bytes > 0 && bytes <= 1024 * 1024,
-    bytes + " branch and leaf bytes",
-  );
+  return count;
+};
+test("only trees near the camera are drawn leaf by leaf", () => {
+  const garden = gardens(read("district/district"), read("greenery/forest"));
+  const camera = new T.PerspectiveCamera(42, 1.5, 0.5, 6000);
+  const from = (x, y, z) => {
+    camera.position.set(x, y, z);
+    camera.lookAt(-250, 0, 1017);
+    garden.look(camera);
+    return drawn(garden);
+  };
+  const edge = from(-268, 16, 1058);
+  assert.ok(edge.near > 0 && edge.middle > edge.near, JSON.stringify(edge));
+  assert.ok(edge.triangles < 2.2e6, JSON.stringify(edge));
+  const high = from(-250, 900, 1300);
+  assert.deepEqual([high.near, high.middle], [0, 0]);
+  garden.setSeason("winter");
+  const winter = from(-268, 16, 1058);
+  assert.ok(winter.triangles < 2.2e6, JSON.stringify(winter));
+});
+test("The lawn grows only around someone standing on it without snow", () => {
+  const land = { snow: { value: 0 } };
+  const lawn = blades(read("district/district").heights, land, new T.Texture(), new T.Vector2(), new T.Vector4(), false);
+  const camera = new T.PerspectiveCamera();
+  const shown = (above) => {
+    camera.position.set(3, 40 + above, -2);
+    camera.updateMatrixWorld();
+    lawn.follow(camera, 40);
+    return lawn.visible;
+  };
+  assert.ok(shown(1.7) && !shown(60));
+  land.snow.value = 1;
+  assert.ok(!shown(1.7));
+  assert.ok(lawn.children.every((m) => m.geometry.instanceCount < 40000));
+  lawn.drain();
+});
+test("every habit has a model at every age", () => {
+  for (const form of new Set(nursery.map(([form]) => form)))
+    for (const age of form === "shrub" || form === "hedge" ? ["young"] : ["young", "grown", "great"])
+      for (const i of [0, 1, 7]) assert.ok(modelOf(form, age, i) >= 0);
 });
 test("a registered storefront overrides the underlying residential entrance on Saint-Denis", () => {
   const read = (name) =>
@@ -112,55 +109,7 @@ test("a registered storefront overrides the underlying residential entrance on S
   assert.ok(countInclinedPieces([]) > 0);
   assert.equal(countInclinedPieces(owned), 0);
 });
-test("winter strips deciduous crowns at both distances, including larch, then restores the same summer trees", () => {
-  const data = JSON.parse(
-    gunzipSync(readFileSync("public/district/district.bin")),
-  );
-  const inventory = JSON.parse(
-    gunzipSync(readFileSync("public/greenery/forest.bin")),
-  );
-  const forest = gardens(data, inventory);
-  const tiles = forest.getObjectByName("tiles").children;
-  const groves = forest.getObjectByName("groves");
-  const grown = () =>
-    groves.children
-      .filter((m) => m.name === "leaves" && m.visible)
-      .reduce((sum, m) => sum + m.count, 0);
-  const leaves = (level) =>
-    tiles.flatMap((tile) =>
-      tile.levels[level].object.children.filter(
-        (m) => m.name === "leaves" && m.visible,
-      ),
-    );
-  const count = (level) => leaves(level).reduce((sum, m) => sum + m.count, 0);
-  const summer = leaves(0).map((m) => m.instanceColor.array.slice());
-  const evergreen = inventory.records.filter(([s]) =>
-    /^(Pinus|Picea|Abies|Thuja|Juniperus|Tsuga)/.test(inventory.species[s][0]),
-  ).length;
-  for (const level of [0, 1]) assert.equal(count(level), 15011);
-  assert.equal(grown(), 15011);
-  assert.ok(groves.children.length < 100);
-  forest.setSeason("autumn");
-  assert.ok(
-    leaves(0).some((m, i) => m.instanceColor.array[0] !== summer[i][0]),
-  );
-  forest.setSeason("winter");
-  for (const level of [0, 1]) assert.equal(count(level), evergreen);
-  assert.equal(grown(), evergreen);
-  forest.setRange(2000);
-  assert.ok(groves.visible && !forest.getObjectByName("tiles").visible);
-  forest.setRange(400);
-  assert.ok(!groves.visible && forest.getObjectByName("tiles").visible);
-  forest.setSeason("summer");
-  assert.deepEqual(
-    leaves(0).map((m) => m.instanceColor.array),
-    summer,
-  );
-});
-
 test("each mapped shrub has a planted base and a stem in the same visibility group", () => {
-  const read = (name) =>
-    JSON.parse(gunzipSync(readFileSync("public/" + name + ".bin")));
   const plants = JSON.parse(readFileSync("fixtures/fronts.json")).flatMap((d) => d.hedges ?? []);
   const { frontage } = gardens(
     read("district/district"),

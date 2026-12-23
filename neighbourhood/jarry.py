@@ -3,7 +3,8 @@
 import gzip
 import json
 import math
-
+import sys
+from pathlib import Path
 import cv2 as cv
 import numpy as np
 import rasterio
@@ -89,7 +90,7 @@ def contrast(paths):
     }
 
 
-def build():
+def build(around):
     paths, pond = surfaces()
     items = furniture(paths, pond)
     stats = {
@@ -107,8 +108,8 @@ def build():
     (VIEW / "district.bin").write_bytes(gzip.compress(raw, 6, mtime=0))
     (DIR / "metrics.json").write_text(json.dumps(stats, indent=2))
     print(stats, flush=True)
-    bake(VIEW, paths, pond)
+    bake(around, VIEW)
 
 
 if __name__ == "__main__":
-    build()
+    build(Path(sys.argv[1]))

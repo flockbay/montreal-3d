@@ -275,6 +275,22 @@ export function streetEye(
   return best;
 }
 
+// The vertical angle, in degrees, that lets a front fill the picture with a little
+// sky and pavement around it. `usual` is the widest it may get.
+export function framing(
+  above: number,
+  below: number,
+  wide: number,
+  range: number,
+  aspect: number,
+  usual: number,
+) {
+  const tall = (above + below) / 0.68,
+    across = 2 * Math.atan(((wide / 2) * 0.86) / range / aspect),
+    degrees = (Math.max(tall, across) * 180) / Math.PI;
+  return Math.min(usual, Math.max(44, degrees));
+}
+
 // Bucket wall segments by the area their tree canopies could overlap.
 export function nearWalls(faces: Iterable<Face>, radius: number) {
   const tiles = new Map<string, Face[]>();

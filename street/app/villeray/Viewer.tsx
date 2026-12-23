@@ -562,11 +562,15 @@ export default function Viewer() {
               </p>
               <p className={s.credits}>
                 Adapted from Ville de Montréal, CMM and © Gouvernement du
-                Québec, 2018 imagery. Parc Jarry contains data ©{" "}
+                Québec, 2018 imagery. Parc Jarry, the motorway and the city
+                beyond Villeray contain data ©{" "}
                 <a href="https://www.openstreetmap.org/copyright">
                   OpenStreetMap contributors
                 </a>
-                .{" "}
+                . Horizon:{" "}
+                <a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT
+                Services GmbH (contains modified Copernicus Sentinel data 2016
+                &amp; 2017).{" "}
                 <a
                   href="/district-sources.txt"
                   target="_blank"

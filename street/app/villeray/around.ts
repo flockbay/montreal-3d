@@ -1,0 +1,432 @@
+import * as T from "three";
+import { motorway } from "./motorway";
+import { unpacked } from "./unpacked";
+
+type Record_ = {
+  xs: number[];
+  zs: number[];
+  heights: number[];
+  near: number[];
+  far: number[];
+  /** Height, roof colour, then steps from one corner to the next, all in decimetres. */
+  buildings: number[][];
+  trees: number[];
+  /** Lanes, width, then x, y, z and the height above the street of each point, in decimetres. */
+  roads: number[][];
+};
+const inner = [2048, 1792];
+const walls = [
+  "#8a675a",
+  "#7c5f54",
+  "#957c6b",
+  "#a08a72",
+  "#6d544c",
+  "#8f8a80",
+  "#b3a68f",
+  "#7a5f52",
+].map((c) => new T.Color(c));
+
+/** Terrain outside the district's own rectangle, with the height at any place on it. */
+export function relief({ xs, zs, heights }: Record_) {
+  const w = xs.length;
+  const position = new Float32Array(3 * w * zs.length);
+  for (let j = 0, k = 0; j < zs.length; j++)
+    for (let i = 0; i < w; i++, k++)
+      position.set([xs[i], heights[k] / 10, zs[j]], 3 * k);
+  const index: number[] = [];
+  for (let j = 0; j + 1 < zs.length; j++)
+    for (let i = 0; i + 1 < w; i++) {
+      const x = (xs[i] + xs[i + 1]) / 2,
+        z = (zs[j] + zs[j + 1]) / 2;
+      if (Math.abs(x) < inner[0] && Math.abs(z) < inner[1]) continue;
+      const a = j * w + i;
+      index.push(a, a + w, a + 1, a + w, a + w + 1, a + 1);
+    }
+  const shape = new T.BufferGeometry();
+  shape.setAttribute("position", new T.BufferAttribute(position, 3));
+  shape.setIndex(index);
+  shape.computeVertexNormals();
+  const cell = (list: number[], v: number) => {
+    let a = 0,
+      b = list.length - 2;
+    while (a < b) {
+      const m = (a + b + 1) >> 1;
+      if (list[m] <= v) a = m;
+      else b = m - 1;
+    }
+    return a;
+  };
+  function height(x: number, z: number) {
+    const i = cell(xs, x),
+      j = cell(zs, z);
+    const u = T.MathUtils.clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1),
+      v = T.MathUtils.clamp((z - zs[j]) / (zs[j + 1] - zs[j]), 0, 1);
+    const at = (a: number, b: number) => heights[b * w + a] / 10;
+    return (
+      (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) +
+      (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
+    );
+  }
+  return { shape, height };
+}
+
+// Roofs this close to the district have a parapet, in metres from its rectangle of streets.
+const seenFromInside = 700;
+/** The ring moved inwards by `d`, or nothing where a corner would fold over. */
+export function inset(ring: T.Vector2[], d: number) {
+  const n = ring.length;
+  const turn = T.ShapeUtils.area(ring) > 0 ? 1 : -1;
+  const result = ring.map((p, i) => {
+    const a = p
+        .clone()
+        .sub(ring[(i + n - 1) % n])
+        .normalize(),
+      b = ring[(i + 1) % n].clone().sub(p).normalize();
+    const way = new T.Vector2(-a.y - b.y, a.x + b.x).multiplyScalar(turn);
+    const long = way.lengthSq() / 2;
+    return long < 0.3 ? null : p.clone().addScaledVector(way, d / long);
+  });
+  if (result.some((p) => !p)) return;
+  const inner = result as T.Vector2[];
+  const folded = inner.some((p, i) => {
+    const q = inner[(i + 1) % n];
+    return (
+      q
+        .clone()
+        .sub(p)
+        .dot(ring[(i + 1) % n].clone().sub(ring[i])) <= 0
+    );
+  });
+  return folded ? undefined : inner;
+}
+
+/** Walls and roofs of many buildings in one piece. Faces find their own direction while drawing. */
+export function masses(
+  rows: number[][],
+  height: (x: number, z: number) => number,
+) {
+  const position: number[] = [],
+    roof: number[] = [],
+    wall: number[] = [],
+    index: number[] = [];
+  const c = new T.Color();
+  for (const [tall, color, ...steps] of rows) {
+    const ring: T.Vector2[] = [];
+    let x = 0,
+      z = 0;
+    for (let i = 0; i < steps.length; i += 2)
+      ring.push(new T.Vector2((x += steps[i]) / 10, (z += steps[i + 1]) / 10));
+    const ground = Math.min(...ring.map((p) => height(p.x, p.y)));
+    const start = position.length / 3;
+    c.setHex(color);
+    const tone =
+      tall > 280 ? walls[5 + (rows.length % 2)] : walls[(color ^ tall) & 7];
+    ring.forEach((p) => {
+      for (const up of [-1.5, tall / 10]) {
+        position.push(p.x, ground + up, p.y);
+        roof.push(c.r, c.g, c.b);
+        wall.push(tone.r, tone.g, tone.b, up);
+      }
+    });
+    const n = ring.length;
+    for (let i = 0; i < n; i++) {
+      const a = start + 2 * i,
+        b = start + 2 * ((i + 1) % n);
+      index.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+    const { x: cx, y: cz } = ring[0];
+    const beside =
+      Math.abs(cx) < 1700 + seenFromInside &&
+      Math.abs(cz) < 1500 + seenFromInside;
+    const inner = beside ? inset(ring, 0.35) : undefined;
+    let lid = start + 1;
+    if (inner) {
+      lid = position.length / 3 + 1;
+      for (const p of inner)
+        for (const down of [0, 0.5]) {
+          position.push(p.x, ground + tall / 10 - down, p.y);
+          // The metal cap is paler than the roof.
+          if (down) roof.push(c.r, c.g, c.b);
+          else roof.push(0.42, 0.42, 0.41);
+          wall.push(tone.r, tone.g, tone.b, -1);
+        }
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const [a, b] = [start + 2 * i + 1, start + 2 * j + 1];
+        const [p, q] = [lid - 1 + 2 * i, lid - 1 + 2 * j];
+        index.push(a, p, b, p, q, b, p, p + 1, q, p + 1, q + 1, q);
+      }
+    }
+    for (const [p, q, r] of T.ShapeUtils.triangulateShape(inner ?? ring, []))
+      index.push(lid + 2 * p, lid + 2 * q, lid + 2 * r);
+  }
+  const shape = new T.BufferGeometry();
+  shape.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+  shape.setAttribute("roof", new T.Float32BufferAttribute(roof, 3));
+  shape.setAttribute("wall", new T.Float32BufferAttribute(wall, 4));
+  // The light finds each face's own direction; shadows only need to be lifted off the roofs.
+  const up = new Int8Array(position.length);
+  for (let i = 1; i < up.length; i += 3) up[i] = 127;
+  shape.setAttribute("normal", new T.BufferAttribute(up, 3, true));
+  shape.setIndex(index);
+  return shape;
+}
+
+function facadeMaterial(snow: { value: number }) {
+  const material = new T.MeshLambertMaterial({
+    side: T.DoubleSide,
+    flatShading: true,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.snow = snow;
+    shader.vertexShader =
+      "attribute vec3 roof;\nattribute vec4 wall;\nvarying vec3 roofTone, spot;\nvarying vec4 wallTone;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nroofTone=roof; wallTone=wall; spot=position;",
+      );
+    shader.fragmentShader =
+      `uniform float snow;
+varying vec3 roofTone, spot;
+varying vec4 wallTone;
+float dot2( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+float patchy( vec2 p ) {
+  vec2 i = floor( p ), f = fract( p );
+  f = f * f * ( 3. - 2. * f );
+  return mix( mix( dot2( i ), dot2( i + vec2( 1., 0. ) ), f.x ), mix( dot2( i + vec2( 0., 1. ) ), dot2( i + 1. ), f.x ), f.y );
+}
+` +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `
+        vec3 face=normalize(cross(dFdx(spot),dFdy(spot)));
+        float px=length(fwidth(spot));
+        float near=1.-smoothstep(.15,1.2,px);
+        if(abs(face.y)>.5) {
+          // Sheets of membrane, their seams and what the rain leaves on them.
+          vec2 p=spot.xz*mat2(.87,.49,-.49,.87);
+          float worn=patchy(p*.13)*.6+patchy(p*.41)*.4;
+          float seam=smoothstep(.06+px,.0,abs(fract(p.x/2.)-.5)*2.);
+          vec3 flat_=mix(vec3(dot(roofTone,vec3(.3,.6,.1))),roofTone,.55)*(.82+.36*worn)*(1.-.14*seam*near);
+          diffuseColor.rgb=mix(flat_,vec3(.74,.79,.85),snow*.93);
+        } else if(wallTone.a<-.99) diffuseColor.rgb=roofTone*.7;
+        else {
+          float along=dot(spot.xz,normalize(vec2(-face.z,face.x)));
+          // Each building has its own rhythm of windows.
+          float own=fract(dot(wallTone.rgb,vec3(37.1,91.7,17.3))+dot(roofTone,vec3(53.,29.,71.)));
+          float each=2.3+1.5*own;
+          vec2 bay=vec2(along/each,(wallTone.a-.5)/3.);
+          vec2 soft=fwidth(bay)*1.1+.012;
+          vec2 at_=fract(bay)-vec2(.5,.52);
+          vec2 half_=vec2(own>.55?.3:.2,.27);
+          vec2 pane=smoothstep(half_+soft,half_-soft,abs(at_));
+          vec2 cell=floor(bay);
+          float dice=fract(sin(dot(cell,vec2(12.99,78.23))+own*40.)*43758.55);
+          float kept=step(.12,dice)*step(-.2,bay.y);
+          float glass=mix(pane.x*pane.y*kept,.24,smoothstep(.35,1.1,max(soft.x,soft.y)));
+          vec2 rim=smoothstep(half_+vec2(.045,.06)+soft,half_+vec2(.045,.06)-soft,abs(at_));
+          float trim=max(0.,rim.x*rim.y*kept-glass)*near;
+          float tone=.88+.24*patchy(vec2(along*.4,wallTone.a*.7))+.06*near*(patchy(vec2(along*3.,wallTone.a*9.))-.5);
+          vec3 pane_=mix(vec3(.035,.045,.055),vec3(.3,.34,.37),step(.66,dice)*.55+.12*smoothstep(-.3,.3,at_.y));
+          diffuseColor.rgb=mix(mix(wallTone.rgb*tone,vec3(.5,.48,.44),trim*.8),pane_,glass*.95);
+          // Rain and splashes darken the foot of a wall, and a cornice throws a line below it.
+          diffuseColor.rgb*=.72+.28*smoothstep(-.2,1.1,wallTone.a);
+        }`,
+      );
+  };
+  return material;
+}
+
+function groundMaterial(
+  near: T.Texture,
+  far: T.Texture,
+  water: T.Texture,
+  { near: n, far: f }: Record_,
+  snow: { value: number },
+) {
+  const material = new T.MeshLambertMaterial();
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      nearPhoto: { value: near },
+      farPhoto: { value: far },
+      waterMask: { value: water },
+      nearBox: { value: new T.Vector4(...n) },
+      farBox: { value: new T.Vector4(...f) },
+      snow,
+    });
+    shader.vertexShader =
+      "varying vec2 place;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nplace=position.xz;",
+      );
+    shader.fragmentShader =
+      `uniform sampler2D nearPhoto, farPhoto, waterMask;
+       uniform vec4 nearBox, farBox;
+       uniform float snow;
+       varying vec2 place;\n` +
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
+        vec2 a=(place-nearBox.xy)/(nearBox.zw-nearBox.xy);
+        vec2 b=(place-farBox.xy)/(farBox.zw-farBox.xy);
+        vec2 rim=min(a,1.-a)*20.;
+        vec3 tone=mix(texture2D(farPhoto,vec2(b.x,1.-b.y)).rgb,texture2D(nearPhoto,vec2(a.x,1.-a.y)).rgb,clamp(min(rim.x,rim.y),0.,1.));
+        diffuseColor.rgb=mix(tone,mix(vec3(.62,.67,.73),tone,.3),snow*.9);
+        float wet=smoothstep(.35,.65,texture2D(waterMask,vec2(b.x,1.-b.y)).r);
+        diffuseColor.rgb*=1.-wet;`,
+        )
+        // Water is dark from above and takes the colour of the sky near the horizon.
+        .replace(
+          "#include <opaque_fragment>",
+          `vec3 eye=normalize(vViewPosition);
+          float grazing=pow(1.-abs(dot(eye,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))),4.);
+          float ripple=.92+.08*sin(place.x*.021+3.*sin(place.y*.013))*sin(place.y*.027+2.*sin(place.x*.017));
+          outgoingLight+=wet*mix(vec3(.045,.075,.085),mix(vec3(.5,.62,.74),vec3(.75,.78,.82),snow),grazing)*ripple;
+          #include <opaque_fragment>`,
+        );
+  };
+  return material;
+}
+
+/** Shapes that everyone knows on the horizon: the Olympic tower, the Oratory's dome and the cross on the mountain. */
+function horizonMarks(height: (x: number, z: number) => number) {
+  const group = new T.Group();
+  const concrete = new T.MeshLambertMaterial({
+    color: "#b9b6ac",
+    side: T.DoubleSide,
+  });
+  const at = (x: number, z: number, o: T.Object3D) => {
+    o.position.set(x, height(x, z), z);
+    group.add(o);
+  };
+  const stadium = new T.Group();
+  const bowl = new T.Mesh(
+    new T.SphereGeometry(1, 48, 12, 0, 6.2832, 0, 1.5708),
+    concrete,
+  );
+  bowl.scale.set(150, 46, 122);
+  // The tower leans over the bowl at 45 degrees, 165 m high.
+  const spine = new T.CatmullRomCurve3(
+    [
+      [0, 0, -190],
+      [0, 62, -168],
+      [0, 122, -118],
+      [0, 165, -58],
+    ].map((p) => new T.Vector3(...p)),
+  );
+  const mast = new T.TubeGeometry(spine, 24, 1, 10);
+  const spots = mast.attributes.position;
+  const middle = new T.Vector3(),
+    p = new T.Vector3();
+  for (let i = 0; i <= 24; i++) {
+    spine.getPointAt(i / 24, middle);
+    const wide = T.MathUtils.lerp(34, 11, i / 24);
+    for (let j = 0; j <= 10; j++) {
+      const k = i * 11 + j;
+      p.fromBufferAttribute(spots, k).sub(middle);
+      p.set(p.x * wide, p.y * 9, p.z * 9).add(middle);
+      spots.setXYZ(k, p.x, p.y, p.z);
+    }
+  }
+  mast.computeVertexNormals();
+  stadium.add(bowl, new T.Mesh(mast, concrete));
+  stadium.rotation.y = 2.6;
+  at(5472, -1455, stadium);
+  const oratory = new T.Group();
+  const copper = new T.MeshLambertMaterial({ color: "#6f8f7c" });
+  const stone = new T.MeshLambertMaterial({ color: "#a39e93" });
+  const nave = new T.Mesh(new T.BoxGeometry(64, 52, 88), stone);
+  nave.position.y = 26;
+  const drum = new T.Mesh(new T.CylinderGeometry(20, 20, 20, 32), stone);
+  drum.position.y = 62;
+  const dome = new T.Mesh(
+    new T.SphereGeometry(20, 32, 16, 0, 6.2832, 0, 1.5708),
+    copper,
+  );
+  dome.position.y = 72;
+  dome.scale.y = 1.28;
+  const lantern = new T.Mesh(new T.CylinderGeometry(2.4, 3, 12, 12), copper);
+  lantern.position.y = 102;
+  oratory.add(nave, drum, dome, lantern);
+  at(379, 5875, oratory);
+  const iron = new T.MeshLambertMaterial({ color: "#8b8f92" });
+  const cross = new T.Group();
+  const post = new T.Mesh(new T.BoxGeometry(2.2, 31, 2.2), iron);
+  post.position.y = 15.5;
+  const arm = new T.Mesh(new T.BoxGeometry(11, 2.2, 2.2), iron);
+  arm.position.y = 23;
+  cross.add(post, arm);
+  at(2686, 4033, cross);
+  return group;
+}
+
+/** Everything seen beyond the district, loaded after the first view. */
+export async function around(
+  phone: boolean,
+  snow: { value: number },
+  signal: AbortSignal,
+  crown?: (spots: number[][]) => T.Object3D,
+) {
+  const suffix = phone ? "-phone" : "";
+  const picture = async (name: string) => {
+    const map = await new T.TextureLoader().loadAsync(
+      `/around/${name}${suffix}.webp`,
+    );
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 8;
+    return map;
+  };
+  const [file, near, far, water] = await Promise.all([
+    fetch("/around/around.bin", { signal }),
+    picture("near"),
+    picture("far"),
+    new T.TextureLoader().loadAsync("/around/water.webp"),
+  ]);
+  const record: Record_ = await unpacked(file);
+  signal.throwIfAborted();
+  const group = new T.Group();
+  const { shape, height } = relief(record);
+  const ground = new T.Mesh(
+    shape,
+    groundMaterial(near, far, water, record, snow),
+  );
+  ground.receiveShadow = true;
+  group.add(ground);
+  const material = facadeMaterial(snow);
+  const blocks = new Map<string, number[][]>();
+  for (const row of record.buildings) {
+    const x = row[2] / 10,
+      z = row[3] / 10;
+    const away = Math.hypot(
+      Math.max(0, Math.abs(x) - 1700),
+      Math.max(0, Math.abs(z) - 1500),
+    );
+    if (phone && row[0] < 240 && away > 500) continue;
+    const key = `${Math.floor(x / 1200)} ${Math.floor(z / 1200)}`;
+    blocks.set(key, [...(blocks.get(key) ?? []), row]);
+  }
+  for (const rows of blocks.values()) {
+    const mesh = new T.Mesh(masses(rows, height), material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+    // Leaves the page free to answer between blocks.
+    await new Promise((done) => setTimeout(done));
+    signal.throwIfAborted();
+  }
+  if (crown) {
+    const spots: number[][] = [];
+    let [x, z, tall] = [0, 0, 0];
+    for (let i = 0; i < record.trees.length; i += 3) {
+      x += record.trees[i];
+      z += record.trees[i + 1];
+      tall += record.trees[i + 2];
+      if (phone && i % 9) continue;
+      spots.push([x, height(x, z), z, tall / 10]);
+    }
+    group.add(crown(spots));
+  }
+  group.add(horizonMarks(height), motorway(record.roads));
+  return Object.assign(group, { ground: height });
+}

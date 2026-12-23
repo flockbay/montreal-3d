@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import {
+  ageOf,
+  leafColors,
+  pickTree,
   profile,
   treeInfo,
-  crownGeometry,
-  trunkScale,
-  pickTree,
+  trunkRadius,
 } from "./app/villeray/forest.ts";
+import { growPlant, stature } from "./app/villeray/growth.ts";
 import * as T from "three";
 const read = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/" + name + ".bin")));
@@ -30,30 +32,78 @@ test("Tree identities, dimensions and sources stay paired with mapped stems", ()
   assert.equal(young.canopy, 0);
   assert.ok(young.height < selected.height);
   assert.notEqual(
-    profile("Picea pungens").shape,
-    profile("Acer saccharinum").shape,
+    profile("Picea pungens").form,
+    profile("Acer saccharinum").form,
   );
   assert.notEqual(
-    profile("Gleditsia triacanthos").shape,
-    profile("Acer saccharinum").shape,
+    profile("Gleditsia triacanthos").form,
+    profile("Acer saccharinum").form,
   );
   assert.ok(forest.beds.length > 1000);
 });
-test("Trunk taper matches inventory diameter 1.4 metres above ground", () => {
-  for (const h of [3, 8, 22]) {
-    const { length, radius } = trunkScale(h, 32);
-    assert.ok(Math.abs(radius * (1 - (0.6 * 1.4) / length) * 2 - 0.32) < 0.001);
+test("Trunk width follows the inventory", () => {
+  assert.equal(trunkRadius(64), 0.32);
+  assert.ok(trunkRadius(400) <= 0.75 && trunkRadius(0) > 0);
+});
+// Every corner of a model at its natural size.
+function corners(plant, { leaves, wood }) {
+  const box = new T.Box3(),
+    p = new T.Vector3();
+  for (const [g, unit] of [
+    [leaves, 1],
+    [wood, plant.trunk],
+  ]) {
+    const { position, reach } = g.attributes;
+    for (let i = 0; i < position.count; i++)
+      box.expandByPoint(
+        p.set(
+          position.getX(i) * plant.radius + reach.getX(i) * unit,
+          position.getY(i) * plant.height + reach.getY(i) * unit,
+          position.getZ(i) * plant.radius + reach.getZ(i) * unit,
+        ),
+      );
+  }
+  return box;
+}
+test("Both versions of a grown plant fill its measured radius and height", () => {
+  for (const [form, age] of [
+    ["silver", "great"],
+    ["locust", "grown"],
+    ["spruce", "grown"],
+    ["column", "grown"],
+    ["shrub", "young"],
+  ]) {
+    const plant = growPlant(form, age, 1);
+    const [R, H] = stature(form, age);
+    for (const level of ["near", "middle"]) {
+      const { min, max } = corners(plant, plant[level]);
+      const name = `${form} ${age} ${level}`;
+      assert.ok(max.y > 0.88 * H && max.y < 1.3 * H, `${name} height ${max.y / H}`);
+      assert.ok(min.y > -0.2 * H, `${name} foot ${min.y / H}`);
+      const wide = Math.max(max.x, max.z, -min.x, -min.z);
+      assert.ok(wide > 0.8 * R && wide < 1.45 * R, `${name} radius ${wide / R}`);
+    }
+    const triangles = (v) => (v.leaves.index.count + v.wood.index.count) / 3;
+    assert.ok(triangles(plant.near) < 16000, `${form} ${triangles(plant.near)}`);
+    assert.ok(triangles(plant.middle) < 6000, `${form} ${triangles(plant.middle)}`);
   }
 });
-test("Crown geometry keeps its volume from above and at street level", () => {
-  for (const shape of ["broad", "airy", "spire"]) {
-    const geometry = crownGeometry(shape, true);
-    geometry.computeBoundingBox();
-    const { min, max } = geometry.boundingBox;
-    assert.ok(max.y > 0.89 && max.y <= 1.08 && min.y > -0.04);
-    assert.ok(max.x > 0.68 && min.x < -0.68 && max.z > 0.68 && min.z < -0.68);
-    assert.ok(geometry.index.count / 3 < 650);
+test("The same seed grows the same plant, another seed another one", () => {
+  const points = (seed) => growPlant("ash", "young", seed).near.leaves.attributes.position.array;
+  assert.deepEqual(points(1), points(1));
+  assert.notDeepEqual(points(1), points(2));
+});
+test("Leaves inside a crown see less of the sky than those at its top", () => {
+  const { leaves } = growPlant("norway", "grown", 1).near;
+  const { position, light } = leaves.attributes;
+  const mean = { top: [], middle: [] };
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    if (y > 0.88) mean.top.push(light.getW(i));
+    else if (Math.hypot(x, z) < 0.4 && y > 0.5 && y < 0.8) mean.middle.push(light.getW(i));
   }
+  const of = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  assert.ok(of(mean.top) > 1.5 * of(mean.middle), `${of(mean.top)} ${of(mean.middle)}`);
 });
 test("Selecting a tree respects intervening walls", () => {
   const i = data.trees.findIndex(([x, z]) => x === 134 && z === 636);
@@ -67,64 +117,33 @@ test("Selecting a tree respects intervening walls", () => {
     undefined,
   );
 });
-test("Near grass stays fixed on the terrain grid when the camera moves", async () => {
-  const { meadow } = await import("./app/villeray/forest.ts");
-  const turf = meadow(
-    (x, z) => x + z,
-    new T.Texture(),
-    new T.Texture(),
-    new T.Vector2(),
-  );
-  turf.center(0, 0);
-  const sample = () => {
-    const points = new Set(),
-      a = new T.Matrix4();
-    for (let i = 0; i < turf.mesh.count; i++) {
-      turf.mesh.getMatrixAt(i, a);
-      const [x, y, z] = a.elements.slice(12, 15);
-      assert.ok(Math.abs(y - x - z) < 0.01);
-      if (Math.abs(x) < 3 && Math.abs(z) < 3) points.add([x, y, z].join());
-    }
-    return points;
-  };
-  const before = sample();
-  assert.ok(before.size > 50);
-  turf.center(8, 0);
-  assert.deepEqual(sample(), before);
-  assert.ok(turf.mesh.count < 17000);
+test("Species keep their own habit and colour in every season", () => {
+  const maple = profile("Acer platanoides"),
+    crimson = profile("Acer platanoides 'Crimson King'"),
+    spruce = profile("Picea glauca");
+  assert.notEqual(crimson.color, maple.color);
+  assert.equal(profile("Ginkgo biloba 'Autumn Gold'").form, "ginkgo");
+  assert.equal(profile("Quercus robur 'Fastigiata'").form, "column");
+  const hue = (tree, season) => leafColors(tree, 3, season)[0].getHSL({}).h * 360;
+  for (let i = 0; i < 200; i++) {
+    const { h, s } = leafColors(maple, i, "summer")[0].getHSL({});
+    assert.ok(h * 360 > 75 && h * 360 < 130 && s < 0.5, `${h * 360} ${s}`);
+  }
+  const autumn = Array.from({ length: 300 }, (_, i) => leafColors(maple, i, "autumn"));
+  const part = (test) => autumn.filter(test).length / autumn.length;
+  const turned = part(([c]) => c.getHSL({}).h * 360 < 62);
+  assert.ok(turned > 0.35 && turned < 0.85, `turned ${turned}`);
+  const thinned = part(([, , full]) => full < 0.7);
+  assert.ok(thinned > 0.04 && thinned < 0.35, `thinned ${thinned}`);
+  assert.equal(leafColors(maple, 3, "summer")[2] ?? 1, 1);
+  assert.equal(hue(spruce, "autumn"), hue(spruce, "winter"));
+  assert.deepEqual([ageOf(1, 4), ageOf(3, 9), ageOf(7, 18)], ["young", "grown", "great"]);
 });
-test("The twenty most frequent species and two named hybrids have individual crown models", () => {
-  const counts = new Map();
-  for (const [id] of forest.records) {
-    const latin = forest.species[id][0];
-    const key = latin.match(/^([A-Z][a-z]+ (?:x )?[a-z]{2,})(?: |$)/)?.[1];
-    if (key) counts.set(key, (counts.get(key) || 0) + 1);
+test("Trees of private yards stand inside the district at believable sizes", () => {
+  const yards = read("greenery/yard-trees");
+  assert.ok(yards.length > 5000);
+  for (const [x, z, tall, wide] of yards) {
+    assert.ok(Math.abs(x) < 25000 && Math.abs(z) < 25000);
+    assert.ok(tall >= 15 && tall <= 280 && wide >= 8 && wide < 120, `${tall} ${wide}`);
   }
-  const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 22);
-  assert.equal(top.filter(([key]) => !key.includes(" x ")).length, 20);
-  const geometries = new Set();
-  for (const [name] of top) {
-    const tree = profile(name);
-    assert.equal(tree.species, name);
-    const model = crownGeometry(tree.shape, true, tree);
-    model.computeBoundingBox();
-    assert.ok(
-      model.boundingBox.max.y > 0.89 && model.boundingBox.max.y <= 1.01,
-      name,
-    );
-    assert.ok(model.index.count / 3 < 650);
-    geometries.add(model.attributes.position.array.join());
-  }
-  assert.equal(geometries.size, 22);
-  assert.equal(
-    forest.records.filter(([i]) => profile(forest.species[i][0]).species)
-      .length,
-    11291,
-  );
-  assert.notEqual(
-    profile("Acer platanoides 'Crimson King'").color,
-    profile("Acer platanoides").color,
-  );
-  assert.equal(profile("Ulmus x 'Accolade'").species, undefined);
-  assert.equal(profile("Ginkgo biloba 'Autumn Gold'").leaf, "fan");
 });
