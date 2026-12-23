@@ -721,7 +721,7 @@ export function plot(s: Solids, crop: number, phone: boolean) {
           0.012,
           "#b09468",
         );
-      const leaves = phone ? 5 : 9;
+      const leaves = phone ? 4 : 6;
       for (let k = 0; k < leaves; k++) {
         const a = k * 2.4 + dice(),
           c = Math.cos(a),
@@ -757,12 +757,18 @@ export function plot(s: Solids, crop: number, phone: boolean) {
         );
       }
       if (crop === 2 && j !== 1)
-        s.ball(
+        s.box(
           [u, 0.2 + tall * 1.15, v],
-          [0.06, 0.05, 0.06],
+          [0.1, 0.07, 0.1],
           ["#c9476a", "#e0a92e", "#ded9cf"][(i + j) % 3],
         );
       if (crop === 0 && i % 2)
-        s.ball([u + 0.1, 0.55, v + 0.08], [0.04, 0.04, 0.04], "#b83a26");
+        s.box(
+          [u + 0.1, 0.55, v + 0.08],
+          [0.07, 0.07, 0.07],
+          "#b83a26",
+          0.6,
+          0.6,
+        );
     }
 }

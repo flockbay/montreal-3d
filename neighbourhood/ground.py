@@ -261,14 +261,15 @@ def mown(pitches):
     return out
 
 
-def tended(green, hard, parks, drawn, built):
+def tended(green, hard, parks, drawn, built, played):
     """Lawn over all of a park but its paving, and where that lawn is worn down to the earth."""
     light = linear(hard)
     level = light @ np.array([0.3, 0.6, 0.1], "f")
     earthy = np.clip((light[..., 0] - light[..., 2]) / np.maximum(level, 0.01) * 2.2 - 0.35, 0, 1)
     bare = 1 - green.astype("f") / 255
     inside = parks > 128
-    grey = inside & (bare > 0.5) & (earthy < 0.2) & (cv.dilate(drawn, np.ones((7, 7), np.uint8)) < 128)
+    # What is grey on a playing field is dry earth.
+    grey = inside & ~played & (bare > 0.5) & (earthy < 0.2) & (cv.dilate(drawn, np.ones((7, 7), np.uint8)) < 128)
     grey = cv.morphologyEx(grey.astype(np.uint8), cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
     _, label, stats, _ = cv.connectedComponentsWithStats(grey, connectivity=4)
     paved = (label > 0) & (stats[:, cv.CC_STAT_AREA] > PLAZA)[label]
@@ -299,7 +300,8 @@ def bake(destination=OUT):
     np.maximum(green, 130, out=green, where=on > 0)
     np.minimum(green, 125, out=green, where=on == 0)
     ours = surfaces()
-    green, worn = tended(green, hard, parks, drawn_mask(ours), roofs)
+    stripes = mown(parks_drawn()["pitches"])
+    green, worn = tended(green, hard, parks, drawn_mask(ours), roofs, stripes != 1)
     away = np.minimum(coded(edges(green)), 255 - coded(edges(drawn_mask(ours, scale=2), 2)))
     road = coded(edges(drawn_mask([*drives, *lanes], scale=2), 2))
     street = edges(drawn_mask([*drives, *walks, *lanes], scale=2), 2)
@@ -323,7 +325,6 @@ def bake(destination=OUT):
         (drawn_mask(surfaces(*kinds)), colour)
         for kinds, colour in ((("asphalt",), ASPHALT), (("concrete",), CONCRETE), (("gravel",), GRAVEL), (("sand",), SAND))
     ]
-    stripes = mown(parks_drawn()["pitches"])
     ground, turf = np.empty((H, W, 3), np.uint8), np.empty((H // 8, W // 8, 3), "f")
     for top in range(0, H, 256):
         row = np.s_[top : top + 256]

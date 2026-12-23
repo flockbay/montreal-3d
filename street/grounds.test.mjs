@@ -75,6 +75,6 @@ test("a garden bed stays light enough to repeat hundreds of times", () => {
   for (const crop of [0, 1, 2]) {
     const s = new Solids();
     plot(s, crop, false);
-    assert.ok(s.position.length / 9 < 2400, `${crop} ${s.position.length / 9}`);
+    assert.ok(s.position.length / 9 < 800, `${crop} ${s.position.length / 9}`);
   }
 });

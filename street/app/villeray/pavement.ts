@@ -134,7 +134,7 @@ export function pavement(
    rgb=mix(rgb,near,edge*path.a);
  }
  if(snow>0.){
-   float street=smoothstep(-.1,.1,region.g);
+   float street=smoothstep(-.1,.1,region.g)*(1.-smoothstep(.1,.5,region.r));
    float grain=texture2D(lawn,plane*.33).r-.268;
    float trails=mottles(plane*.21)-.5;
    vec3 powder=vec3(.74,.81,.88)*clamp(.97+grain*.4*(1.-smoothstep(.1,.5,px))+trails*.08,.76,1.05);
