@@ -779,7 +779,7 @@ def build(folder):
             continue
         ride = rides.get(id(s))
         sides = ride["sides"] if ride else {}
-        edges = asphalt(s, paved) if ride else {}
+        edges = {k: v for k, v in asphalt(s, paved).items() if k not in sides} if ride else {}
         beside_lanes = cycle_lanes.standing(s, sides, edges) if ride else None
         legal = parking(s, blocked[id(s)], beside_lanes)
         cars += park(s, legal)
@@ -889,7 +889,7 @@ def build(folder):
             if ride:
                 bike_signs += [r2(*p[:3]) + [p[3]] for p in cycle_lanes.signs(s, sides, a, b)]
             axes.append([[r2(*p) for p in sh.get_coordinates(sh.LineString(s.line.points).simplify(0.1))],
-                         *r2(s.usual[1], s.usual[-1], a, b), int(s.main), s.oneway]
+                         *r2(edges.get(1, s.usual[1]), edges.get(-1, s.usual[-1]), a, b), int(s.main), s.oneway]
                         + ([r2(*flow["middles"]), cycle_lanes.cleared(ride)] if ride else []))
         # Lamps on one side of a small street and on both sides of a wide one.
         every = 34 if width < 13 else 38

@@ -376,7 +376,7 @@ export function roadworks(
           }else if(kind==20){
             // Young grass over the earth of a planted island.
             float leaf=dice(floor(street*38.));
-            c=mix(vec3(.15,.115,.08)*(1.+grain),mix(vec3(.07,.13,.03),vec3(.13,.2,.05),leaf),smoothstep(-.15,.1,blotch+grain*.6+.1));
+            c=mix(vec3(.15,.115,.08)*(1.+grain),mix(vec3(.05,.078,.026),vec3(.095,.125,.045),leaf),smoothstep(-.12,.2,blotch+grain*.6+.1));
           }else if(kind==12){
             // An open crack: sharp, ragged, and closed in places.
             float open=.5+rough(castStone,vec2(at.x*.6,seed*17.),.49)*4.;
