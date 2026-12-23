@@ -99,3 +99,64 @@ def diamond(reach, base):
     rubber = [(0.67 * base, -0.3), (0.67 * base, 0.3)]
     boxes = [box(-0.9, side * 0.36, 0.9, side * 1.58) for side in (-1, 1)]
     return foul, [*bases, tile(0, 0, 0.22), rubber], boxes
+
+
+def half_court(length, width):
+    """One basket: the key, the free-throw circle and as much of the arc as fits."""
+    a, b = length / 2, width / 2
+    r = min(6.75, b - 0.4)
+    return [
+        box(-a, -b, a, b),
+        [(a, -2.45), (a - 5.8, -2.45), (a - 5.8, 2.45), (a, 2.45)],
+        arc(a - 5.8, 0, 1.8, math.pi / 2, 1.5 * math.pi, 0.4),
+        [(a, r), *arc(a - 1.2, 0, r, 0.5 * math.pi, 1.5 * math.pi), (a, -r)],
+    ]
+
+
+def football(length, width):
+    """Canadian football: a line every five yards, hash marks between, and the end zones."""
+    yard = 0.9144
+    a, b = length / 2, width / 2
+    goal = min(55 * yard, a - 6 * yard)
+    lines = [box(-a, -b, a, b)]
+    marks = int(goal / (5 * yard) + 0.01)
+    for i in range(-marks, marks + 1):
+        u = i * 5 * yard
+        lines.append([(u, -b), (u, b)])
+        if i < marks:
+            for k in range(1, 5):
+                for v in (-b, -b * 0.26, b * 0.26, b):
+                    w = v - math.copysign(0.6, v)
+                    lines.append([(u + k * yard, v), (u + k * yard, w)])
+    return lines
+
+
+def hopscotch():
+    """Ten squares of the schoolyard game, half a metre each."""
+    s, out = 0.45, []
+    for row, pair in enumerate((0, 0, 0, 1, 0, 1, 0)):
+        u = row * s
+        for v in ([-s, 0] if pair else [-s / 2]):
+            out.append(box(u, v, u + s, v + s))
+    return [*out, arc(7 * s, 0, s * 0.8, -math.pi / 2, math.pi / 2, 0.15)]
+
+
+def four_square(size=4.8):
+    a = size / 2
+    return [box(-a, -a, a, a), [(-a, 0), (a, 0)], [(0, -a), (0, a)]]
+
+
+def snail(turns=3, reach=2.2):
+    """A spiral of numbered steps."""
+    n = 26 * turns
+    ring = [
+        (reach * (1 - 0.78 * i / n) * math.cos(i * 2 * math.pi / 26), reach * (1 - 0.78 * i / n) * math.sin(i * 2 * math.pi / 26))
+        for i in range(n + 1)
+    ]
+    pitch = 0.78 * reach / turns
+    steps = []
+    for i in range(0, n - 26, 4):
+        u, v = ring[i]
+        r = math.hypot(u, v)
+        steps.append([(u, v), (u * (r - pitch) / r, v * (r - pitch) / r)])
+    return [ring, *steps]

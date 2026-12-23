@@ -271,10 +271,9 @@ export async function start(
       o.receiveShadow = true;
     }
   });
-  world.add(paths.grass.mesh);
+  world.add(paths.grass);
   const park = fields && parkScene(fields, data.heights, paths.snow, refresh);
   if (park) world.add(park);
-  paths.grass.mesh.receiveShadow = true;
   const dome = skyDome(phone, refresh);
   world.add(dome);
   const water =
@@ -325,7 +324,6 @@ export async function start(
     if (season === "autumn") turf.setRGB(1.55, 0.91, 0.72);
     else if (season === "spring") turf.setRGB(0.96, 1.25, 1.01);
     else turf.setRGB(1, 1, 1);
-    paths.grass.mesh.material.color.copy(turf);
     render.shadowMap.needsUpdate = true;
     refresh();
   }
@@ -587,8 +585,7 @@ export async function start(
     if (trees.frontage)
       trees.frontage.visible = architecture.visible && !paths.snow.value;
     paths.courts.visible = paths.sidewalk.visible = r < 165;
-    paths.grass.mesh.visible = trees.visible && !paths.snow.value && r < 54;
-    if (paths.grass.mesh.visible) paths.grass.center(t.x, t.z);
+    paths.grass.follow(camera, y(camera.position.x, camera.position.z));
     if (close) close.visible = r < 165;
     if (fronts) fronts.visible = r < 165;
     if (poles) poles.visible = showSigns && r < 165;
@@ -605,7 +602,7 @@ export async function start(
     camera.updateProjectionMatrix();
     if (dirty) {
       lens.reset();
-      if (lit) water?.reflect(render, world, camera, [paths.grass.mesh, bikeRoutes]);
+      if (lit) water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
     lit = true;
     const flowing = water?.flow(camera, time, dirty) ?? false;

@@ -1,7 +1,7 @@
 import type { Park } from "./park";
 import { yardMaterials } from "./forecourts";
 import { forecourtGeometry, type Approach, type Yard } from "./slabs";
-import { meadow } from "./forest";
+import { blades } from "./grass";
 import { land, landBody, landGlsl } from "./land";
 import { pavingScans, surfaceShader } from "../paving";
 import { pavementHeight, sidewalkGeometry, treeBeds } from "./slabs";
@@ -59,11 +59,14 @@ export function pavement(
   const grassTint = { value: new T.Color() };
   const ground = land(phone, lawn, grassTint, snow, refresh);
   const cover = ground.cover.value;
-  const grass = meadow(
-    (x, z) => pavementHeight(data.heights, x, z),
-    cover,
+  const [px0, pz0, px1, pz1] = ringBounds(data.jarry.pond);
+  const grass = blades(
+    data.heights,
+    ground,
     texture,
     center,
+    new T.Vector4(px0 - 3, pz0 - 3, px1 + 3, pz1 + 3),
+    phone,
   );
   const yard = yardMaterials(scans, lawn, cover, snow, grassTint, refresh);
   const courts = new T.Mesh(
@@ -251,6 +254,7 @@ export function pavement(
       yard.dispose();
       lawn.dispose();
       cover.dispose();
+      grass.drain();
       ground.turf.value.dispose();
       for (const scan of Object.values(scans)) scan.value.dispose();
     },

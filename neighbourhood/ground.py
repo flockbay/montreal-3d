@@ -1,6 +1,7 @@
-"""Bake the district's bare ground from the 2018 aerial photograph and the city's outlines.
+"""Bake the ground from the 2018 aerial photograph and the city's outlines.
 
-The photograph shows shadows, cars and tree crowns, which the viewer draws itself. Every
+Around the district the photograph itself is the ground, roofs and trees included.
+Inside, it shows shadows, cars and tree crowns, which the viewer draws itself. Every
 pixel they hide takes the colour of the same material around it, so that three pictures
 come out: the colour of the ground, how far each spot is from the edge of a lawn, a street
 and a roadway, and the colour of the lawns alone.
@@ -16,7 +17,7 @@ import numpy as np
 import rasterio
 import shapely as sh
 from rasterio.enums import Resampling
-from rasterio.windows import from_bounds
+from rasterio.windows import Window, from_bounds
 
 from neighbourhood.district import OUT, ROOT, E, H, N, W, layer
 
@@ -26,9 +27,13 @@ PHOTO = Path(os.environ.get("VILLERAY_AERIAL", ROOT / "runs/lidar/district.tif")
 REACH = 3
 # How far an opening for water stands out from the meeting of a lawn and a street.
 MARGIN = 0.75
-# Light that the air itself adds to the photograph, and what makes its asphalt true.
-HAZE = np.array([0.015, 0.032, 0.040], "f")
-GAIN = np.array([0.74, 0.70, 0.78], "f")
+# What takes the blue out of the photograph, and the light that the air adds to its shadows.
+CAST = np.array([1.2, 1.0, 0.88], "f")
+HAZE = np.array([0.010, 0.022, 0.026], "f")
+# Brightness of the photograph as the wider city uses it, and of bare ground inside the district.
+CITY = 1.45
+INNER = 0.95
+GROUND = 0.72
 LAWN = np.array([0.100, 0.137, 0.040], "f")
 ASPHALT = np.array([0.088, 0.089, 0.092], "f")
 CONCRETE = np.array([0.33, 0.315, 0.285], "f")
@@ -49,25 +54,35 @@ def mask(geoms, dx=0, dz=0, scale=1):
 
 
 def linear(rgb):
-    c = rgb.astype("f") / 255
-    return np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
+    return (rgb.astype("f") / 255) ** 2.2
 
 
 def display(light):
-    c = np.clip(light, 0, 1)
-    c = np.where(c > 0.0031308, 1.055 * c ** (1 / 2.4) - 0.055, c * 12.92)
-    return np.round(c * 255).astype(np.uint8)
+    return np.round(np.clip(light, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)
 
 
-def edges(inside, scale=1):
-    """Metres to the nearest edge, positive inside, for a mask drawn at `scale` pixels a metre."""
+def edges(inside, scale=1, band=512):
+    """Metres to the nearest edge, positive inside, for a mask drawn at `scale` pixels a metre.
+
+    Goes band by band, and keeps one value a metre."""
+    rows, apart = inside.shape[0], (REACH + 2) * scale
+    out = np.empty((rows // scale, inside.shape[1] // scale), "f")
+    for top in range(0, rows, band):
+        first = max(0, top - apart)
+        near = measure(inside[first : top + band + apart], scale)
+        part = near[top - first : top - first + band][::scale, ::scale]
+        out[top // scale : top // scale + len(part)] = part
+    return out
+
+
+def measure(inside, scale):
     on = (inside > 127).astype(np.uint8)
     d = cv.distanceTransform(on, cv.DIST_L2, 5) - cv.distanceTransform(1 - on, cv.DIST_L2, 5)
     d = np.clip(d / scale, -REACH, REACH)
     # A partly covered pixel says where the edge crosses it.
-    rim = (inside > 2) & (inside < 253)
+    rim = (inside > 2) & (inside < 253) & (np.abs(d) < 1.5 / scale)
     d[rim] = (inside[rim].astype("f") / 255 - 0.5) / scale
-    return d.astype("f")
+    return d
 
 
 def coded(distance):
@@ -80,17 +95,19 @@ def spread(colour, weight, sigma, levels=6):
     left = np.ones(weight.shape, "f")
     small, w = colour * weight[..., None], weight
     for i in range(levels):
-        a, b = cv.GaussianBlur(small, (0, 0), sigma), cv.GaussianBlur(w, (0, 0), sigma)
+        a, b = cv.GaussianBlur(small, (0, 0), sigma).reshape(small.shape), cv.GaussianBlur(w, (0, 0), sigma)
         size = weight.shape[::-1]
         if i:
-            full, b = cv.resize(a, size, interpolation=cv.INTER_LINEAR), cv.resize(b, size)
+            full, b = cv.resize(a, size).reshape(colour.shape), cv.resize(b, size)
         else:
             full = a
         found = full / np.maximum(b, 1e-6)[..., None]
         share = left * np.clip(b * 8, 0, 1)
         out += found * share[..., None]
         left = left - share
-        small, w = (cv.resize(m, None, fx=0.5, fy=0.5, interpolation=cv.INTER_AREA) for m in (small, w))
+        w = cv.resize(w, None, fx=0.5, fy=0.5, interpolation=cv.INTER_AREA)
+        small = cv.resize(small, None, fx=0.5, fy=0.5, interpolation=cv.INTER_AREA)
+        small = small.reshape(*w.shape, -1)
     return out + left[..., None] * (colour * weight[..., None]).sum((0, 1)) / max(1, weight.sum())
 
 
@@ -100,11 +117,18 @@ def greenness(light):
     return (2 * g - r - b) / (r + g + b + 0.012)
 
 
+def opened(light, sigma=16):
+    """Brings the shade nearer to the light around it, as the wider city does."""
+    grey = light @ np.array([0.3, 0.6, 0.1], "f")
+    local = cv.GaussianBlur(grey, (0, 0), sigma)
+    return light * np.clip((0.55 * local + 0.012) / (grey + 0.012), 1, 2.4)[..., None]
+
+
 def photograph(src, x0, z0, x1, z1, scale):
     window = from_bounds(E + x0, N - z1, E + x1, N - z0, src.transform)
     shape = (3, round((z1 - z0) * scale), round((x1 - x0) * scale))
     rgb = src.read([1, 2, 3], window=window, out_shape=shape, resampling=Resampling.average)
-    return (linear(rgb.transpose(1, 2, 0)) - HAZE).clip(0) * GAIN
+    return linear(rgb.transpose(1, 2, 0)) * CAST
 
 
 def crowns():
@@ -113,19 +137,22 @@ def crowns():
         rasterio.open(ROOT / "data/surface.tif") as top,
         rasterio.open(ROOT / "data/ground.tif") as low,
     ):
-        tall = (top.read(1) - low.read(1)) > 2.2
         out = np.zeros((H, W), np.uint8)
         x = round(top.bounds.left - E + W / 2)
         z = round(N - top.bounds.top + H / 2)
-        part = tall[max(0, -z) : H - z, max(0, -x) : W - x]
-        out[max(0, z) : max(0, z) + part.shape[0], max(0, x) : max(0, x) + part.shape[1]] = part
+        across = slice(max(0, -x), min(top.width, W - x))
+        for row in range(max(0, -z), min(top.height, H - z), 256):
+            window = Window(across.start, row, across.stop - across.start, min(256, top.height - row, H - z - row))
+            part = (top.read(1, window=window) - low.read(1, window=window)) > 2.2
+            put = np.s_[z + row : z + row + part.shape[0], x + across.start : x + across.stop]
+            out[put] = part
     return out
 
 
 def survey(streets, roofs, parks, tall, tile=512, margin=48):
     """The colours of lawns and of hard ground, and how surely each metre is a lawn."""
-    lawn, hard = np.zeros((H, W, 3), np.float16), np.zeros((H, W, 3), np.float16)
-    green, seen = np.zeros((H, W), np.uint8), np.zeros((H, W, 3), np.float16)
+    lawn, hard, seen = (np.zeros((H, W, 3), np.uint8) for _ in range(3))
+    green = np.zeros((H, W), np.uint8)
     with rasterio.Env(GDAL_CACHEMAX=128), rasterio.open(PHOTO) as src:
         for j in range(0, H, tile):
             for i in range(0, W, tile):
@@ -134,13 +161,14 @@ def survey(streets, roofs, parks, tall, tile=512, margin=48):
                 cut = np.s_[j0:j1, i0:i1]
                 fine = photograph(src, i0 - W / 2, j0 - H / 2, i1 - W / 2, j1 - H / 2, 2)
                 light = cv.resize(fine, None, fx=0.5, fy=0.5, interpolation=cv.INTER_AREA)
-                level = light @ np.array([0.3, 0.6, 0.1], "f")
-                shaded = cv.dilate((level < 0.034).astype("f"), np.ones((3, 3)))
-                plant = greenness(cv.GaussianBlur(light, (0, 0), 0.8))
+                clear = np.maximum(light - HAZE, 0)
+                level = clear @ np.array([0.3, 0.6, 0.1], "f")
+                shaded = cv.dilate((level < 0.06).astype("f"), np.ones((3, 3)))
+                plant = greenness(cv.GaussianBlur(clear, (0, 0), 0.8))
                 covered = np.maximum(tall[cut], cv.dilate(roofs[cut], np.ones((3, 3), np.uint8)) // 255)
                 paved = streets[cut] > 100
                 open_ = (1 - shaded) * (1 - covered) * ~paved
-                likely = np.clip((plant - 0.10) / 0.12, 0, 1)
+                likely = np.clip((plant - 0.13) / 0.12, 0, 1)
                 # Under crowns and in shade the ground is what lies open around it, or a park's lawn.
                 trust = open_ + 0.12 * (1 - covered) * shaded * ~paved
                 around = spread(likely[..., None], trust, 1.0)[..., 0]
@@ -153,12 +181,12 @@ def survey(streets, roofs, parks, tall, tile=512, margin=48):
                 keep = np.s_[j - j0 : j - j0 + tile, i - i0 : i - i0 + tile]
                 put = np.s_[j : j + tile, i : i + tile]
                 green[put] = np.round(sure * 255)[keep]
-                lawn[put] = spread(light, open_ * (plant > 0.12), 4)[keep]
-                bare = open_ * (plant < 0.06)
+                lawn[put] = display(spread(light, open_ * (plant > 0.17), 4)[keep])
+                bare = open_ * (plant < 0.10)
                 # The middle value over a few metres leaves out cars and painted lines.
                 calm = np.dstack([cv.medianBlur(c, 5) for c in np.moveaxis(light.astype("f"), -1, 0)])
-                hard[put] = spread(calm, bare, 1.3)[keep]
-                seen[put] = light[keep]
+                hard[put] = display(spread(calm, bare, 1.3)[keep])
+                seen[put] = display(opened(light)[keep])
         print("surveyed")
     return lawn, hard, green, seen
 
@@ -189,36 +217,55 @@ def bake(destination=OUT, paths=None, pond=None):
     for value in (1, 0):
         _, label, stats, _ = cv.connectedComponentsWithStats((on == value).astype(np.uint8), connectivity=4)
         on[(stats[:, cv.CC_STAT_AREA] < 9)[label] & (on == value)] = 1 - value
-    green = np.where(on > 0, np.maximum(green, 130), np.minimum(green, 125)).astype(np.uint8)
+    del label
+    np.maximum(green, 130, out=green, where=on > 0)
+    np.minimum(green, 125, out=green, where=on == 0)
     away = coded(edges(green))
     if paths is not None:
         away = np.minimum(away, 255 - coded(edges(mask([paths]))))
-    road = coded(edges(mask([*drives, *lanes], scale=2), 2)[::2, ::2])
-    street = edges(mask([*drives, *walks, *lanes], scale=2), 2)[::2, ::2]
-    holes = coded(edges(mask(openings(), scale=2), 2)[::2, ::2] + MARGIN)
+    road = coded(edges(mask([*drives, *lanes], scale=2), 2))
+    street = edges(mask([*drives, *walks, *lanes], scale=2), 2)
+    holes = coded(edges(mask(openings(), scale=2), 2) + MARGIN)
     # Nothing is a lawn and a street at once, so where both are set the ground is open for water.
     cover = np.dstack([np.maximum(away, holes), np.maximum(coded(street), holes), road])
 
-    lawn, hard = lawn.astype("f"), hard.astype("f")
-    typical = np.median(lawn[green > 200].reshape(-1, 3)[::50], 0)
-    turf = LAWN * np.clip(lawn / typical, 0.45, 2.2) ** 0.7
-    small = cv.resize(turf, (W // 8, H // 8), interpolation=cv.INTER_AREA)
-    ground = hard
-    alley = mask(lanes)
-    tone = np.clip((hard @ [0.3, 0.6, 0.1]) / 0.1, 0.72, 1.35)[..., None]
-    for region, colour in ((mask(drives), ASPHALT), (mask(walks), CONCRETE)):
-        share = region[..., None].astype("f") / 255
-        ground = ground * (1 - share) + colour * share
-    share = alley[..., None].astype("f") / 255
-    ground = ground * (1 - share) + ASPHALT * 1.12 * tone * share
-    share = np.clip((away.astype("f") - 120) / 16, 0, 1)[..., None] * (streets[..., None] < 100)
-    ground = ground * (1 - share) + turf * share
-    share = cv.dilate(roofs, np.ones((3, 3), np.uint8))[..., None].astype("f") / 255
-    ground = ground * (1 - share) + seen * share
+    # Beyond the district there are no outlines to draw, only the photograph. A roadway that
+    # lies in no street says so.
+    district = mask(g for g, _ in layer("boundary"))
+    cover[district < 128] = 0, 0, 255
+    typical = np.median(linear(lawn[::7, ::7][green[::7, ::7] > 200]), 0)
+    drives, walks, lanes = mask(drives), mask(walks), mask(lanes)
+    covered = cv.dilate(roofs, np.ones((3, 3), np.uint8))
+    beyond = cv.distanceTransform((district < 128).astype(np.uint8), cv.DIST_L2, 5)
+    outside = 255 - cv.GaussianBlur(district, (0, 0), 1.5)
+    x = np.arange(W, dtype="f")
+    ground, turf = np.empty((H, W, 3), np.uint8), np.empty((H // 8, W // 8, 3), "f")
+    for top in range(0, H, 256):
+        row = np.s_[top : top + 256]
+        part = lambda m: m[row][..., None].astype("f") / 255
+        grass = LAWN * np.clip(linear(lawn[row]) / typical, 0.45, 2.2) ** 0.7
+        turf[top // 8 : top // 8 + 32] = cv.resize(grass, (W // 8, 32), interpolation=cv.INTER_AREA)
+        light = linear(hard[row]) * GROUND
+        tone = np.clip((light @ np.array([0.3, 0.6, 0.1], "f")) / 0.12, 0.72, 1.35)[..., None]
+        photo = linear(seen[row])
+        # The photograph brightens from the district's own ground to that of the city around.
+        z = np.arange(top, top + 256, dtype="f")[:, None]
+        rim = np.minimum(np.minimum(x, W - x), np.minimum(z, H - z))
+        far = np.clip(beyond[row] / np.maximum(beyond[row] + rim, 1) * 1.25, 0, 1)[..., None]
+        for share, colour in (
+            (part(drives), ASPHALT),
+            (part(walks), CONCRETE),
+            (part(lanes), ASPHALT * 1.12 * tone),
+            (np.clip((away[row].astype("f") - 120) / 16, 0, 1)[..., None] * (part(streets) < 0.4), grass),
+            (part(covered), photo * GROUND),
+            (part(outside), photo * (INNER + (CITY - INNER) * far)),
+        ):
+            light = light * (1 - share) + colour * share
+        ground[row] = display(light)
     for name, picture, quality in (
-        ("ground", display(ground), 82),
-        ("cover", cover, 88),
-        ("turf", display(small), 90),
+        ("ground", ground, 68),
+        ("cover", cover, 82),
+        ("turf", display(turf), 90),
     ):
         for suffix, size in (("", None), ("-phone", (W // 2, H // 2))):
             if name == "turf" and suffix:
