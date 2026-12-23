@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import sharp from "sharp";
-import { pavementHeight, sidewalkGeometry } from "./app/villeray/slabs.ts";
+import { pavementHeight, sidewalkGeometry, treeBeds } from "./app/villeray/slabs.ts";
+import { inside } from "./app/villeray/geo.ts";
+import { pitGeometry, pitsAround } from "./app/villeray/treePits.ts";
 const district = JSON.parse(
   gunzipSync(readFileSync("public/district/district.bin")),
 );
@@ -73,13 +75,23 @@ test("the pond interior gets no sidewalk", () => {
     0,
   );
 });
-test("tree beds follow the local sidewalk and exclude street trees outside it", async () => {
-  const { treeBeds } = await import("./app/villeray/slabs.ts");
-  const { inside } = await import("./app/villeray/geo.ts");
+test("tree beds lie on the local sidewalk and exclude street trees outside it", () => {
   const beds = treeBeds(district.walk, district.trees, inside, 120, 637);
   assert.ok(beds.length > 2 && beds.length < 120);
-  for (const { x, z, angle, outline } of beds) {
+  for (const { x, z, outline } of beds) {
     assert.ok(inside([x, z], outline));
-    assert.ok(Number.isFinite(angle));
   }
+});
+test("tree pits are cut inside the sidewalk, clear of its kerb", () => {
+  const pits = pitsAround(district.walk, district.trees, 120, 637);
+  assert.ok(pits.length > 2);
+  for (const { x, z, along, half } of pits) {
+    assert.ok(Math.abs(Math.hypot(...along) - 1) < 1e-9);
+    assert.ok(half[0] >= 0.25 && half[0] <= 0.76);
+    assert.ok(half[1] >= 0.2 && half[1] <= 0.56);
+    assert.ok(district.walk.some((outline) => inside([x, z], outline)));
+  }
+  const { position, pit } = pitGeometry(pits, district.heights).attributes;
+  assert.equal(position.count, pit.count);
+  assert.ok(position.array.every(Number.isFinite));
 });
