@@ -93,7 +93,11 @@ export function pavement(
     localLayer(shader);
     shader.uniforms.mulch = { value: yard.mulch };
     shader.fragmentShader =
-      "uniform sampler2D mulch;\n" + shader.fragmentShader;
+      `uniform sampler2D mulch;
+      float dimple(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f);
+        vec4 r=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1,0),vec2(127.1,311.7)),dot(i+vec2(0,1),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5);
+        return mix(mix(r.x,r.y,f.x),mix(r.z,r.w,f.x),f.y); }
+      ` + shader.fragmentShader;
     surfaceShader(
       shader,
       scans,
@@ -110,10 +114,13 @@ export function pavement(
       if(path.r>path.g*1.8 && path.r<.3 && slab.y<.5)
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.7,.79),snow*edge*clamp(.75+relief*3.,.4,.92));
       // Feet pack the snow into a grey crust that breaks open along the way.
-      float crust=textureTone(castStone,groundPoint*.17,.49), steps=textureTone(aggregate,groundPoint*.43,.51);
-      float packed_=clamp(.9+crust*1.9+steps*.7+slab.y*.05,.22,.98);
-      vec3 trodden=mix(vec3(.5,.495,.485),vec3(.72,.76,.8),clamp(.55+crust*2.2+steps*1.5,0.,1.));
-      relief=mix(relief,steps*.02+crust*.03,snow*packed_);
+      float crust=textureTone(castStone,groundPoint*.17,.49);
+      vec2 bent=groundPoint+dimple(groundPoint*1.3)*.4;
+      float soles=dimple(bent*vec2(3.4,3.1))*.6+dimple(bent*7.3+9.)*.4-.5, powder=textureTone(aggregate,groundPoint*.43,.51);
+      float bared=smoothstep(.13,.3,dimple(groundPoint*.55+3.)*.6+soles*.5+crust*1.6-.3+slab.y*.05);
+      float packed_=mix(.96,.35,bared*.8);
+      vec3 trodden=mix(vec3(.5,.495,.485),vec3(.74,.77,.8),clamp(.66+crust*1.3+soles*.75+powder*.4,0.,1.));
+      relief=mix(relief,soles*.03+crust*.02+powder*.003,snow*packed_);
       diffuseColor.rgb=mix(diffuseColor.rgb,trodden,snow*max(dusting*.6,packed_)*(1.-step(.14,chroma)));
     `,
     );

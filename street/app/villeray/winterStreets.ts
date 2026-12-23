@@ -92,18 +92,24 @@ export function winterStreets(
       `
       varying vec3 lay; varying vec3 spotAt;
       uniform sampler2D aggregate,fractured,castStone;
-      // Steep sides are read along their height too.
-      #define crustAt (mat2(.83,-.56,.56,.83)*spotAt.xz+spotAt.y*vec2(.45,.31))
       float read(sampler2D scan,vec2 p,float mean){ return textureSize(scan,0).x<2?0.:texture2D(scan,p).r-mean; }
-      float rise(vec2 p){ return read(fractured,p*.31,.35)*.13+read(aggregate,p*.37,.51)*.17+read(aggregate,p.yx*1.3,.51)*.018; }
+      // Steep sides are read from the side, so that nothing stretches down them.
+      vec3 faces;
+      float crust(sampler2D scan,float size,float mean){
+        return faces.y*read(scan,mat2(.83,-.56,.56,.83)*spotAt.xz*size,mean)
+          +faces.x*read(scan,spotAt.zy*size,mean)+faces.z*read(scan,spotAt.xy*size,mean);
+      }
       ` +
       shader.fragmentShader
         .replace(
           "#include <map_fragment>",
           `
           float near_=1.-smoothstep(.01,.08,max(fwidth(spotAt.x),fwidth(spotAt.z)));
-          float clods=.5+(read(fractured,crustAt*.31,.35)*1.6+read(aggregate,crustAt*.37,.51)*2.6);
-          float grit=read(aggregate,crustAt.yx*1.3,.51)*near_;
+          faces=pow(abs(inverseTransformDirection(normalize(vNormal),viewMatrix)),vec3(3.));
+          faces/=faces.x+faces.y+faces.z;
+          float lumps=crust(castStone,.41,.49), crumbs=crust(aggregate,.29,.51);
+          float clods=.5+lumps*2.2+crumbs*1.5;
+          float grit=crust(aggregate,1.1,.51)*near_;
           float broad=.5+read(castStone,spotAt.xz*.13,.49)*3.;
           // The side towards the traffic takes the spray, and the crust turns grey with it.
           float spray=smoothstep(-.3,.75,lay.y+(clods-.5)*.55+(broad-.5)*.5);
@@ -118,9 +124,12 @@ export function winterStreets(
         .replace(
           "#include <normal_fragment_maps>",
           `
-          float e=.018;
-          vec2 lean=vec2(rise(crustAt+vec2(e,0.))-rise(crustAt-vec2(e,0.)),rise(crustAt+vec2(0.,e))-rise(crustAt-vec2(0.,e)))/(2.*e);
-          normal=normalize(normal-(viewMatrix*vec4(lean.x,0.,lean.y,0.)).xyz*(1.-smoothstep(.015,.08,max(fwidth(crustAt.x),fwidth(crustAt.y)))));
+          // The height of the crust, turned into a slope across the picture.
+          float high=(lumps*.045+crumbs*.012)*(1.-smoothstep(.015,.08,max(fwidth(spotAt.x),fwidth(spotAt.z))));
+          vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition);
+          vec3 r1=cross(sy,normal), r2=cross(normal,sx);
+          float det=dot(sx,r1);
+          normal=normalize(abs(det)*normal-sign(det)*(dFdx(high)*r1+dFdy(high)*r2));
           `,
         );
   };
