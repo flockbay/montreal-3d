@@ -25,6 +25,8 @@ INNER = (-2048, -1792, 2048, 1792)
 FAR = (-10000, -8900, 9500, 10600)
 NEAR = (-4096, -3840, 4096, 4352)
 STEP = 96
+# What the air adds to every pixel of the orthophoto, in linear light. Its brightest greys are neutral.
+HAZE = (0.003, 0.021, 0.022)
 
 
 class Relief:
@@ -120,10 +122,10 @@ def satellite(path, box, size):
     return cv.remap(d["a"], u, v, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
 
 
-def albedo(photo, cast=(1, 1, 1), gain=1.0):
+def albedo(photo, haze=(0, 0, 0), gain=1.0):
     """Colours as the ground itself has them: the survey's shadows opened up and its blue haze removed."""
     c = (photo.astype("f") / 255) ** 2.2
-    c *= np.float32(cast) * gain
+    c = np.maximum(c - np.float32(haze), 0.001) * gain
     grey = c @ np.array([0.3, 0.6, 0.1], "f")
     local = cv.GaussianBlur(grey, (0, 0), 8)
     lift = np.clip((0.55 * local + 0.012) / (grey + 0.012), 1, 2.4)
@@ -296,9 +298,9 @@ def prepare(work):
     for name, box, size, quality in (("near", NEAR, 4096, 58), ("far", FAR, 2048, 80)):
         photo, known = photograph(sheets, box, size) if name == "near" else (None, np.zeros((size, size), np.uint8))
         space = satellite(work / "s2.npz", box, size)
-        clean = albedo(space, (1.0, 1.0, 0.9), 1.0)
+        clean = albedo(space)
         if photo is not None:
-            clean = np.where(known[..., None] > 0, albedo(photo, (1.2, 1.0, 0.88), 1.45), clean)
+            clean = np.where(known[..., None] > 0, albedo(photo, HAZE, 1.4), clean)
         pictures[name] = clean
         shown = clean.copy()
         if name == "near":

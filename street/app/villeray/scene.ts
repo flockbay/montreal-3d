@@ -195,6 +195,9 @@ export async function start(
   render.shadowMap.type = T.PCFShadowMap;
   render.shadowMap.autoUpdate = false;
   const camera = new T.PerspectiveCamera(48, 1, 0.2, 9500);
+  let ready = false,
+    // The reflection needs the shadows of a first full picture.
+    lit = false;
   const light = daylight(phone);
   const lens = film(render, phone);
   const yards = await unpacked(yardFile);
@@ -338,8 +341,8 @@ export async function start(
     Season,
     { sky: Sky; sun: string; height: number; power: number; fill: number }
   > = {
-    spring: { sky: "summer", sun: "#fff0dc", height: 44, power: 6.2, fill: 0.62 },
-    summer: { sky: "summer", sun: "#ffeed6", height: 48, power: 6.8, fill: 0.5 },
+    spring: { sky: "summer", sun: "#fff6ea", height: 44, power: 6.2, fill: 0.62 },
+    summer: { sky: "summer", sun: "#fff4e4", height: 48, power: 6.8, fill: 0.5 },
     autumn: { sky: "winter", sun: "#ffdcb0", height: 29, power: 6.2, fill: 0.5 },
     winter: { sky: "winter", sun: "#ffe9d2", height: 23, power: 4.6, fill: 0.55 },
   };
@@ -533,9 +536,6 @@ export async function start(
     close.dispose();
     close = undefined;
   }
-  let ready = false,
-    // The reflection needs the shadows of a first full picture.
-    lit = false;
   function proceed() {
     if (!frame) frame = requestAnimationFrame(draw);
   }
