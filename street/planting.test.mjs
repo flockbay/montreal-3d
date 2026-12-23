@@ -25,6 +25,14 @@ test("nothing grows on the stairs or where there is no yard", () => {
   assert.deepEqual(yard(home(plants), 0.5), []);
 });
 
+test("a way stays open from a door at ground level to the sidewalk", () => {
+  const plants = [["tall_shrub", 0, 6, 2, "#446633", "yard"]];
+  const parts = (foot) => [["door", 0, 0, 0, 0, 1, foot + 1.05, 0, 0.9, 2.1]];
+  const near = (d) => yard(d).filter((c) => Math.abs(c.at[0] - 1) < 0.6).length;
+  assert.equal(near(home(plants, { parts: parts(0.4) })), 0);
+  assert.ok(near(home(plants, { parts: parts(3) })) > 0);
+});
+
 test("the same garden grows the same way every time, and lawns add no plants", () => {
   const d = home([["flowers", 0, 2, 0.5, "#cc5577", "sidewalk"]]);
   assert.deepEqual(yard(d), yard(d));
