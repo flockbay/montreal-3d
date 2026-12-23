@@ -6,6 +6,7 @@ two pictures for the viewer.
 """
 
 import gzip
+import heapq
 import json
 import math
 import sys
@@ -66,14 +67,18 @@ def lines(low, high, inner):
     return sorted(result)
 
 
-def terrain(relief, heights):
-    xs, zs = lines(FAR[0], FAR[2], INNER[::2]), lines(FAR[1], FAR[3], INNER[1::2])
-    x, z = np.meshgrid(xs, zs)
+def ground(relief, heights, x, z):
+    """Terrain that starts from the district's own at its edge."""
     away = np.hypot(np.maximum(0, np.abs(x) - 2048), np.maximum(0, np.abs(z) - 1792))
     near = inner_height(heights, np.clip(x, -2048, 2048), np.clip(z, -1792, 1792))
     share = np.clip(away / 500, 0, 1)
     share = share * share * (3 - 2 * share)
-    return xs, zs, near * (1 - share) + relief(x, z) * share
+    return near * (1 - share) + relief(x, z) * share
+
+
+def terrain(relief, heights):
+    xs, zs = lines(FAR[0], FAR[2], INNER[::2]), lines(FAR[1], FAR[3], INNER[1::2])
+    return xs, zs, ground(relief, heights, *np.meshgrid(xs, zs))
 
 
 def photograph(sheets, box, size):
@@ -126,9 +131,9 @@ def albedo(photo, cast=(1, 1, 1), gain=1.0):
     return np.round(255 * np.clip(c, 0, 1) ** (1 / 2.2)).astype(np.uint8)
 
 
-def ways(path):
+def ways(path, least=3):
     to_metres = Transformer.from_crs(4326, 2950, always_xy=True)
-    rows = [w for w in json.loads(Path(path).read_bytes())["elements"] if w["type"] == "way" and len(w.get("geometry", [])) > 3]
+    rows = [w for w in json.loads(Path(path).read_bytes())["elements"] if w["type"] == "way" and len(w.get("geometry", [])) > least]
     flat = np.array([(p["lon"], p["lat"]) for w in rows for p in w["geometry"]])
     e, n = to_metres.transform(flat[:, 0], flat[:, 1])
     points = np.stack([e - E, N - n], 1)
@@ -137,6 +142,68 @@ def ways(path):
         k = len(w["geometry"])
         yield w["tags"], points[at : at + k]
         at += k
+
+
+def water(path, box, size):
+    """Rivers, lakes and basins as a mask over a picture, from OpenStreetMap."""
+    to_metres = Transformer.from_crs(4326, 2950, always_xy=True)
+    x0, z0, x1, z1 = box
+
+    def pixels(points):
+        e, n = to_metres.transform([p["lon"] for p in points], [p["lat"] for p in points])
+        return np.stack([(np.asarray(e) - E - x0) / (x1 - x0), (N - np.asarray(n) - z0) / (z1 - z0)], 1) * size
+
+    mask = np.zeros((size, size), np.uint8)
+    for w in json.loads(Path(path).read_bytes())["elements"]:
+        if "natural" not in w.get("tags", {}) or w["tags"]["natural"] != "water" or w["tags"].get("water") in ("wastewater", "swiming_pool"):
+            continue
+        parts = [("outer", w["geometry"])] if "geometry" in w else [(m["role"], m["geometry"]) for m in w["members"] if m.get("geometry")]
+        for role, value in (("outer", 255), ("inner", 0)):
+            edges = [sh.LineString(pixels(g)) for r, g in parts if (r or "outer") == role and len(g) > 1]
+            for shape in sh.get_parts(sh.polygonize([sh.line_merge(sh.union_all(edges))])) if edges else []:
+                cv.fillPoly(mask, [np.round(np.asarray(shape.exterior.coords)).astype(np.int32)], value)
+    return mask
+
+
+def raised_roads(path, floor, reach=(2300, 2300), deck=8.4, slope=0.05):
+    """Motorway decks and their ramps as points on the centre line, with the width and height above the ground.
+
+    A deck comes down to the street at the steepest usual slope where its bridge ends.
+    """
+    rows = []
+    for tags, line in ways(path, 1):
+        if tags.get("highway") in ("motorway", "motorway_link") and tags.get("bridge") and (np.abs(line) < reach).all(1).any():
+            rows.append((tags, line))
+    grounded = {tuple(np.round(p)) for tags, line in ways(path, 1) if tags.get("highway") and not tags.get("bridge") for p in line[[0, -1]]}
+    best = {}
+    queue = []
+    links = {}
+    for _, line in rows:
+        for a, b in zip(line, line[1:]):
+            a, b, far = tuple(np.round(a)), tuple(np.round(b)), float(np.hypot(*(b - a)))
+            links.setdefault(a, []).append((b, far))
+            links.setdefault(b, []).append((a, far))
+    queue = [(0.0, p) for p in links if p in grounded]
+    while queue:
+        far, p = heapq.heappop(queue)
+        if p in best:
+            continue
+        best[p] = far
+        for q, more in links[p]:
+            if q not in best:
+                heapq.heappush(queue, (far + more, q))
+    result = []
+    for tags, line in rows:
+        lanes = int(tags.get("lanes", 1))
+        width = 3.6 * lanes + (2.4 if lanes > 1 else 2.6)
+        along = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]
+        t = np.linspace(0, along[-1], max(2, math.ceil(along[-1] / 12) + 1))
+        x, z = np.interp(t, along, line[:, 0]), np.interp(t, along, line[:, 1])
+        far = np.interp(t, along, [best.get(tuple(np.round(p)), 1e4) for p in line])
+        rise = np.minimum(deck, far * slope)
+        y = floor(x, z) + rise
+        result.append([lanes, round(width * 10), *np.round(np.column_stack([x, y, z, rise]) * 10).astype(int).ravel().tolist()])
+    return result
 
 
 def number(text):
@@ -184,7 +251,9 @@ def masses(sources, district, photo, near_only):
             color = [122, 118, 112]
             if x0 < c.x < x1 and z0 < c.y < z1:
                 j, i = (int((v - o) / (x1 - x0) * photo.shape[0]) for v, o in ((c.y, z0), (c.x, x0)))
-                color = [int(v) for v in np.median(photo[max(0, j - 1) : j + 2, max(0, i - 1) : i + 2].reshape(-1, 3), 0)]
+                seen = np.median(photo[max(0, j - 1) : j + 2, max(0, i - 1) : i + 2].reshape(-1, 3), 0)
+                # Gravel, tar and white membranes are close to grey once the sun is taken away.
+                color = [int(v) for v in 0.5 * seen + 0.5 * seen.mean() * np.array([1.0, 0.99, 0.97])]
             points = np.round(np.asarray(sh.orient_polygons(shape).exterior.coords)[:-1] * 10).astype(int)
             steps = np.diff(points, axis=0, prepend=np.zeros((1, 2), int))
             result[key] = [round(tall * 10), color[0] << 16 | color[1] << 8 | color[2], *steps.ravel().tolist()]
@@ -239,6 +308,7 @@ def prepare(work):
         for suffix, scale in (("", 1), ("-phone", 2)):
             img = cv.resize(shown, None, fx=1 / scale, fy=1 / scale, interpolation=cv.INTER_AREA)
             cv.imwrite(str(OUT / f"{name}{suffix}.webp"), img[..., ::-1], [cv.IMWRITE_WEBP_QUALITY, quality])
+    cv.imwrite(str(OUT / "water.webp"), water(work / "water.json", FAR, 2048), [cv.IMWRITE_WEBP_QUALITY, 60])
     buildings = masses([(work / "tall.json", True), (work / "near.json", False)], district, pictures["near"], 1700)
     woods = trees(pictures["near"], district)
     order = np.lexsort((woods[:, 0], woods[:, 1] // 200))
@@ -246,6 +316,7 @@ def prepare(work):
     record = {
         "xs": xs, "zs": zs, "heights": np.round(y * 10).astype(int).ravel().tolist(), "near": NEAR, "far": FAR,
         "buildings": buildings,
+        "roads": raised_roads(work / "motorway.json", lambda x, z: ground(relief, data["heights"], x, z)),
         "trees": np.diff(woods, axis=0, prepend=np.zeros((1, 3), int)).ravel().tolist(),
     }
     (OUT / "around.bin").write_bytes(gzip.compress(json.dumps(record, separators=(",", ":")).encode(), 9, mtime=0))

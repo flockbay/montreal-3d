@@ -1,4 +1,5 @@
 import * as T from "three";
+import { motorway } from "./motorway";
 import { unpacked } from "./unpacked";
 
 type Record_ = {
@@ -10,14 +11,16 @@ type Record_ = {
   /** Height, roof colour, then steps from one corner to the next, all in decimetres. */
   buildings: number[][];
   trees: number[];
+  /** Lanes, width, then x, y, z and the height above the street of each point, in decimetres. */
+  roads: number[][];
 };
 const inner = [2048, 1792];
 const walls = [
-  "#8a5a48",
-  "#7d5142",
-  "#94705a",
+  "#8a675a",
+  "#7c5f54",
+  "#957c6b",
   "#a08a72",
-  "#6f4a40",
+  "#6d544c",
   "#8f8a80",
   "#b3a68f",
   "#7a5f52",
@@ -151,6 +154,7 @@ function facadeMaterial(snow: { value: number }) {
 function groundMaterial(
   near: T.Texture,
   far: T.Texture,
+  water: T.Texture,
   { near: n, far: f }: Record_,
   snow: { value: number },
 ) {
@@ -159,6 +163,7 @@ function groundMaterial(
     Object.assign(shader.uniforms, {
       nearPhoto: { value: near },
       farPhoto: { value: far },
+      waterMask: { value: water },
       nearBox: { value: new T.Vector4(...n) },
       farBox: { value: new T.Vector4(...f) },
       snow,
@@ -170,7 +175,7 @@ function groundMaterial(
         "#include <begin_vertex>\nplace=position.xz;",
       );
     shader.fragmentShader =
-      `uniform sampler2D nearPhoto, farPhoto;
+      `uniform sampler2D nearPhoto, farPhoto, waterMask;
        uniform vec4 nearBox, farBox;
        uniform float snow;
        varying vec2 place;\n` +
@@ -181,8 +186,19 @@ function groundMaterial(
         vec2 b=(place-farBox.xy)/(farBox.zw-farBox.xy);
         vec2 rim=min(a,1.-a)*20.;
         vec3 tone=mix(texture2D(farPhoto,vec2(b.x,1.-b.y)).rgb,texture2D(nearPhoto,vec2(a.x,1.-a.y)).rgb,clamp(min(rim.x,rim.y),0.,1.));
-        diffuseColor.rgb=mix(tone,mix(vec3(.62,.67,.73),tone,.3),snow*.9);`,
-      );
+        diffuseColor.rgb=mix(tone,mix(vec3(.62,.67,.73),tone,.3),snow*.9);
+        float wet=smoothstep(.35,.65,texture2D(waterMask,vec2(b.x,1.-b.y)).r);
+        diffuseColor.rgb*=1.-wet;`,
+      )
+        // Water is dark from above and takes the colour of the sky near the horizon.
+        .replace(
+          "#include <opaque_fragment>",
+          `vec3 eye=normalize(vViewPosition);
+          float grazing=pow(1.-abs(dot(eye,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))),4.);
+          float ripple=.92+.08*sin(place.x*.021+3.*sin(place.y*.013))*sin(place.y*.027+2.*sin(place.x*.017));
+          outgoingLight+=wet*mix(vec3(.045,.075,.085),mix(vec3(.5,.62,.74),vec3(.75,.78,.82),snow),grazing)*ripple;
+          #include <opaque_fragment>`,
+        );
   };
   return material;
 }
@@ -275,16 +291,17 @@ export async function around(
     map.anisotropy = 8;
     return map;
   };
-  const [file, near, far] = await Promise.all([
+  const [file, near, far, water] = await Promise.all([
     fetch("/around/around.bin", { signal }),
     picture("near"),
     picture("far"),
+    new T.TextureLoader().loadAsync("/around/water.webp"),
   ]);
   const record: Record_ = await unpacked(file);
   signal.throwIfAborted();
   const group = new T.Group();
   const { shape, height } = relief(record);
-  const ground = new T.Mesh(shape, groundMaterial(near, far, record, snow));
+  const ground = new T.Mesh(shape, groundMaterial(near, far, water, record, snow));
   ground.receiveShadow = true;
   group.add(ground);
   const material = facadeMaterial(snow);
@@ -320,6 +337,6 @@ export async function around(
     }
     group.add(crown(spots));
   }
-  group.add(horizonMarks(height));
+  group.add(horizonMarks(height), motorway(record.roads));
   return Object.assign(group, { ground: height });
 }
