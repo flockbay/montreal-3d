@@ -448,9 +448,10 @@ export type Dressing = {
 export function masonry(kit: Kit, wall: Frame, loop: P2[], f: Finish, list: Light[], dressing: Dressing = {}, others: Opening[] = []) {
   const { depth = 0.2, frame, glass, reveal, frameWidth = 0.08, bar = 0.07, sill, lintel, lintelSize = [0.24, 0.12, 0.03] } = dressing;
   const outline = ({ at: [a, y, w, h], head = "flat" }: Light) => arch(a, y, w, h, head, kit.sides(14));
-  // From afar a window is a dark patch on an unbroken wall.
+  // Away from the viewer a window lies flat on an unbroken wall.
+  const cut = kit.fine ? list : kit.far ? [] : list.filter((o) => o.door);
   kit.wall(wall, loop, f, [
-    ...(kit.far ? [] : list).map((o): Opening => ({
+    ...cut.map((o): Opening => ({
       loop: outline(o),
       depth,
       reveal,
@@ -462,20 +463,37 @@ export function masonry(kit: Kit, wall: Frame, loop: P2[], f: Finish, list: Ligh
   for (const o of list) {
     const [a, y, w, h] = o.at,
       top = o.transom ?? 0,
-      style = { frame, glass: o.glass ?? glass, frameWidth, bar };
-    if (kit.far) kit.panel(wall, outline(o), o.glass ?? glass ?? ["glass", "#3a464c"], 0.02);
-    else {
-      const low = h - top;
+      low = h - top,
+      head = o.head ?? "flat",
+      pane = o.glass ?? glass,
+      style = { frame, glass: pane, frameWidth, bar };
+    if (!cut.includes(o)) {
+      const plain: Finish = pane ?? ["glass", "#3a464c"];
+      if (kit.far || head !== "flat") kit.panel(wall, outline(o), plain, 0.03);
+      else {
+        // A sheet in the colour of the frame with a pane in front for every sash.
+        kit.panel(wall, outline(o), frame ?? ["paint", "#2f3a38"], 0.03);
+        const [across, up] = [o.leaves ?? 1, o.rows ?? 1];
+        const [pw, ph] = [(w - frameWidth) / across, (low - frameWidth) / up];
+        const [x0, y0] = [a - (w - frameWidth) / 2, y + frameWidth / 2];
+        for (let i = 0; i < across; i++)
+          for (let j = 0; j < up; j++)
+            kit.panel(wall, rect(x0 + pw * i + bar / 2, y0 + ph * j + bar / 2, x0 + pw * (i + 1) - bar / 2, y0 + ph * (j + 1) - bar / 2), plain, 0.06);
+        if (top) kit.panel(wall, rect(x0 + bar / 2, y + low, x0 + w - frameWidth - bar / 2, y + h - frameWidth), plain, 0.06);
+      }
+    } else {
       if (o.door) door(kit, wall, a, y, w, low, -depth, o.door);
       else
         kit.glazing(wall, top ? rect(a - w / 2, y, a + w / 2, y + low) : outline(o), -depth, { ...style, columns: o.leaves ?? 1, rows: o.rows ?? 1 });
-      if (top) kit.glazing(wall, arch(a, y + low, w, top, o.head ?? "flat", kit.sides(14)), -depth, style);
+      if (top) kit.glazing(wall, arch(a, y + low, w, top, head, kit.sides(14)), -depth, style);
     }
-    if (lintel && !o.bare && (o.head ?? "flat") === "flat") {
+    if (o.bare) continue;
+    if (sill && !kit.fine && !kit.far && !o.door) kit.panel(wall, rect(a - w / 2 - 0.1, y - 0.14, a + w / 2 + 0.1, y), sill, 0.05);
+    if (lintel && head === "flat") {
       const [tall, wide, out] = lintelSize;
       const strip = rect(a - w / 2 - wide, y + h, a + w / 2 + wide, y + h + tall);
-      if (!kit.fine) kit.panel(wall, strip, lintel, out);
-      else kit.slab(wall, strip, 0, out, lintel, { bevel: 0.01 });
+      if (kit.fine) kit.slab(wall, strip, 0, out, lintel, { bevel: 0.01 });
+      else kit.panel(wall, strip, lintel, out);
     }
   }
 }

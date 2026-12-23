@@ -67,3 +67,15 @@ test("a hedge and a lean-to face outwards and follow the ground", () => {
   assert.ok(faces(roof).some(({ normal }) => normal[1] > 0.3 && normal[0] < -0.3));
   assert.ok(faces(roof).every(({ turned }) => turned > -1e-6));
 });
+
+test("windows seen from afar lie flat on their wall and cost little", () => {
+  const cost = (level, list) => {
+    const kit = new Kit(level);
+    masonry(kit, facing(0, 0), rect(0, 0, 6, 3), grey, list, { sill: grey, lintel: grey });
+    return kit.triangles;
+  };
+  const sash = [{ at: [2, 1, 1, 1.5], leaves: 2, rows: 2 }];
+  assert.ok(cost(1, sash) - cost(1, []) <= 14);
+  assert.ok(cost(2, sash) - cost(2, []) <= 4);
+  assert.ok(cost(0, sash) - cost(0, []) > 40);
+});
