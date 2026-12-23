@@ -201,6 +201,15 @@ class HouseDrawingTest(unittest.TestCase):
         self.assertAlmostEqual((x - 200) / 100, 4 - 3.5 * (1 - z / 100 / 15))
         construct(plan, 8)
 
+    def test_a_stair_keeps_its_own_colour_beside_the_railing(self):
+        stair = dict(head_x=px(4.6), level=py(3.2), foot_x=px(6.5), shape="straight", foot_direction="right")
+        close = dict(foot_x=px(6.5), foot_y=py(-0.1), foot_seen=True, course="along", side="right", leaves="right_end",
+                     bend=0, treads="#777777", closed=False, sure=True)
+        for found, colour in (({"rails": "#101010"}, "#101010"), ({}, "#222222")):
+            home = reading(balconies=[platform(2, 5, 3.2, 1.2)], upper_stairs=[stair], stairs={**close, **found})
+            plan = hd.draw(HOUSE, home)[0]["f1"]
+            self.assertEqual(plan["stair"], ["#777777", False, colour])
+
     def test_curved_stair_leaves_the_balcony_sideways_and_lands_towards_the_street(self):
         stair = dict(head_x=px(5), level=py(3.2), foot_x=px(7.6), shape="curved", foot_direction="toward_street")
         plan = hd.draw(HOUSE, reading(balconies=[platform(2, 5, 3.2, 1.2)], upper_stairs=[stair]))[0]["f1"]

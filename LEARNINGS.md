@@ -4,6 +4,19 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="lajeunesse"></a>
+## 2026-12-22 | Do the height and stair fixes hold on an unread street?
+
+**Question.** Does the [camera correction](#true-lane) work on homes read after it was written?
+
+**Inputs.** 119 homes on Lajeunesse with five or more leafless city panoramas, read with no change to the method.
+
+**Result.** 102 of 119 pass the checks. Over the 37 with a flat roof in the laser survey, odd sides stand a median 0.16 m above it and even sides 0.63 m, and none is more than 1.2 m off. No two stairs cross. The even side is the weaker one: 0.3 m is what a parapet explains.
+
+**Check by eye.** 12 at random (seed 7) against their front photo. All show their own house. 7475 and 7455 have three small arches over the door that are drawn as a flat canopy.
+
+**Held back.** Mostly homes with an end out of sight (7), openings or an entrance that do not fit (8) or a width off the map (3).
+
 <a id="shown-colours"></a>
 ## 2026-12-22 | Why does the brick look redder than in the photos?
 
@@ -13,9 +26,11 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Changes.** (1) Walls get more light from the sky and the ground, without a tint ([`surfaces.ts`](street/app/villeray/surfaces.ts)). At 7434 Papineau the wall was read as 128, 72, 62 and shows as 110, 62, 53. (2) [`house_stairs.md`](neighbourhood/house_stairs.md) now asks for the colour of the stair itself. 874 stairs already read were asked again from their saved pictures, six to a request. (3) [`house_trim.py`](neighbourhood/house_trim.py) joins both pieces into one gable. Nine homes have one.
 
+**Joints.** On 912 walls the colour read for red brick was 2.25 times as strong as the whole wall in the photo (Lab chroma, median). The reader names the brick, and the photo also holds grey joints, dirt and haze. The Drolet footage says the opposite, by a tenth, but a phone strengthens colours. The viewer now takes a third of the colour out of brick walls. That share is a judgement between the two references and has not been measured.
+
 **Check by eye.** Four of the nine gables and six other homes. The gables have their full height and the stair at 7540 is black.
 
-**Limits.** Against the [Drolet footage](#drolet-rebuild), red brick is read slightly duller than the phone recorded it, so nothing was changed there. City photos look greyer still because of haze and their light.
+**Limits.** Against the [Drolet footage](#drolet-rebuild), red brick is read slightly duller than the phone recorded it, so the reading itself was left alone.
 
 <a id="true-lane"></a>
 ## 2026-12-22 | Why do the drawn homes look too tall?

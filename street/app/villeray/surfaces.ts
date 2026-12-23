@@ -49,6 +49,14 @@ const evenLight = `#include <aomap_fragment>
           vec3 around=hemisphereLights[0].skyColor+hemisphereLights[0].groundColor;
           reflectedLight.indirectDiffuse*=1.7*dot(around,vec3(.3,.6,.1))/around;`;
 
+// A wall's colour is read from its bricks. The joints between them are grey and take about a third
+// of the colour away from a wall seen across the street.
+const joints = `
+vec3 withJoints(vec3 brick) {
+  return mix(brick,dot(brick,vec3(.2126,.7152,.0722))*vec3(1.06,1.,.9),.36);
+}
+`;
+
 const behindGlass = `
 vec3 behindGlass(int kind) {
   vec2 p=pane, spot=pane*paneSize;
@@ -94,6 +102,7 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
       );
     shader.fragmentShader =
       "precision mediump sampler2DArray;\nuniform sampler2DArray tiles;\nvarying vec2 wallSpot;\nvarying vec2 pane;\nflat varying vec2 paneSize;\nflat varying float wallTile;\n" +
+      joints +
       behindGlass +
       shader.fragmentShader
         .replace(
@@ -101,7 +110,9 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
           // A tile averages half of full scale, so twice its value keeps the wall's own colour.
           `vec3 texel=texture(tiles,vec3(wallSpot,min(wallTile,${surfaces.length - 1}.))).rgb;
           bool glass=wallTile>${glazed - 0.5};
-          diffuseColor.rgb*=glass ? behindGlass(int(wallTile+.5)-${glazed}) : 2.*texel;`,
+          diffuseColor.rgb*=glass ? behindGlass(int(wallTile+.5)-${glazed}) : 2.*texel;
+          // Smooth, rough, mixed and long brick. Paint covers its joints.
+          if (wallTile<3.5) diffuseColor.rgb=withJoints(diffuseColor.rgb);`,
         )
         .replace("#include <aomap_fragment>", evenLight)
         .replace(
@@ -134,11 +145,12 @@ export function brickwork(material: T.Material, tiles: T.DataArrayTexture) {
       );
     shader.fragmentShader =
       "precision mediump sampler2DArray;\nuniform sampler2DArray tiles;\nvarying vec3 wallPlace;\nvarying vec3 wallFacing;\n" +
+      joints +
       shader.fragmentShader.replace("#include <aomap_fragment>", evenLight).replace(
         "#include <map_fragment>",
         `vec2 facing=normalize(wallFacing.xz+vec2(1e-5));
         vec2 spot=vec2(dot(wallPlace.xz,vec2(-facing.y,facing.x)),-wallPlace.y)/${metres};
-        diffuseColor.rgb*=2.*texture(tiles,vec3(spot,1.)).rgb;`,
+        diffuseColor.rgb=withJoints(2.*diffuseColor.rgb*texture(tiles,vec3(spot,1.)).rgb);`,
       );
   };
 }
