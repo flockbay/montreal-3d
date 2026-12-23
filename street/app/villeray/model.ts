@@ -72,8 +72,6 @@ class Batch {
   }
 }
 export function terrain(data: District, texture: T.Texture) {
-  texture.colorSpace = T.SRGBColorSpace;
-  texture.anisotropy = 8;
   const material = new T.MeshLambertMaterial({ map: texture });
   const group = new T.Group();
   for (const tile of terrainTiles(data.heights))

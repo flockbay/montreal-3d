@@ -30,6 +30,7 @@ export async function wallSurfaces(url = "/textures/walls.webp") {
   const ink = canvas.getContext("2d", { willReadFrequently: true })!;
   ink.drawImage(image, 0, 0);
   const pixels = ink.getImageData(0, 0, image.width, image.height).data;
+  canvas.width = canvas.height = 0;
   const tiles = new T.DataArrayTexture(
     new Uint8Array(pixels.buffer),
     image.width,

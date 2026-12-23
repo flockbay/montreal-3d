@@ -1,4 +1,5 @@
 import * as T from "three";
+import { smallCopy } from "./pictures.ts";
 import { lightenShape } from "./uploads.ts";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { needled, type Plant } from "./growth.ts";
@@ -26,14 +27,14 @@ vec2 frameOf( float radius, float height, float s, float c ) {
 export function portraits(render: T.WebGLRenderer, phone: boolean) {
   const cell = phone ? 80 : 96,
     fine = 4;
-  const album = new T.WebGLRenderTarget(columns * sides * cell, rows * tiers * cell, {
-    count: 2,
-    depthBuffer: false,
-    generateMipmaps: true,
-    minFilter: T.LinearMipmapLinearFilter,
-  });
-  const [slopes, tones] = album.textures;
-  slopes.anisotropy = 2;
+  const [width, height] = [columns * sides * cell, rows * tiers * cell];
+  let album: T.WebGLRenderTarget[] = [];
+  const views = { slopes: { value: null as T.Texture | null }, tones: { value: null as T.Texture | null } };
+  function clearAway() {
+    for (const page of album) page.dispose();
+    if (views.slopes.value instanceof T.ExternalTexture)
+      render.getContext().deleteTexture(views.slopes.value.sourceTexture as WebGLTexture);
+  }
   const place = {
     right: { value: new T.Vector3() },
     up: { value: new T.Vector3() },
@@ -88,29 +89,34 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
     glslVersion: T.GLSL3,
     depthTest: false,
     depthWrite: false,
-    uniforms: { first: { value: null }, second: { value: null }, corner: { value: new T.Vector2() } },
+    uniforms: { large: { value: null }, corner: { value: new T.Vector2() } },
     vertexShader: "void main() { gl_Position = vec4( position.xy, 0., 1. ); }",
     fragmentShader: `
-      uniform sampler2D first, second;
+      uniform sampler2D large;
       uniform vec2 corner;
-      layout( location = 0 ) out vec4 slope;
-      layout( location = 1 ) out vec4 tone;
+      out vec4 mean;
       void main() {
         ivec2 p = ivec2( gl_FragCoord.xy - corner ) * ${fine};
-        vec4 a = vec4( 0. ), b = vec4( 0. );
-        for ( int i = 0; i < ${fine}; i ++ ) for ( int j = 0; j < ${fine}; j ++ ) {
-          a += texelFetch( first, p + ivec2( i, j ), 0 );
-          b += texelFetch( second, p + ivec2( i, j ), 0 );
-        }
-        slope = a / ${fine * fine}.;
-        tone = b / ${fine * fine}.;
+        mean = vec4( 0. );
+        for ( int i = 0; i < ${fine}; i ++ ) for ( int j = 0; j < ${fine}; j ++ ) mean += texelFetch( large, p + ivec2( i, j ), 0 );
+        mean /= ${fine * fine}.;
       }`,
   });
   const quad = new FullScreenQuad(shrink);
 
   /** Photographs plants into the album. `dress` gives the leaf sheet of each, or nothing for bare wood. */
   function shoot(list: Plant[], dress: (p: Plant) => { map: T.Texture; share: number; naked: boolean }) {
-    const big = new T.WebGLRenderTarget(sides * cell * fine, tiers * cell * fine, {
+    clearAway();
+    album = [2, 1].map(
+      (anisotropy) =>
+        new T.WebGLRenderTarget(width, height, {
+          depthBuffer: false,
+          minFilter: T.LinearMipmapLinearFilter,
+          anisotropy,
+        }),
+    );
+    // One height at a time.
+    const big = new T.WebGLRenderTarget(sides * cell * fine, cell * fine, {
       count: 2,
       minFilter: T.NearestFilter,
       magFilter: T.NearestFilter,
@@ -135,12 +141,11 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
       foliage.uniforms.map.value = map;
       leaves.geometry.setDrawRange(0, Math.floor((leaves.geometry.index!.count * share) / 6) * 6);
       place.stature.value.set(plant.radius, plant.height, plant.trunk);
-      big.viewport.set(0, 0, big.width, big.height);
-      big.scissorTest = false;
-      render.setRenderTarget(big);
-      render.clear();
-      for (let i = 0; i < sides; i++)
-        for (let j = 0; j < tiers; j++) {
+      for (let j = 0; j < tiers; j++) {
+        big.viewport.set(0, 0, big.width, big.height);
+        render.setRenderTarget(big);
+        render.clear();
+        for (let i = 0; i < sides; i++) {
           const a = (i / sides) * Math.PI * 2,
             e = T.MathUtils.degToRad(lowest + j * rise);
           const [s, c] = [Math.sin(e), Math.cos(e)];
@@ -148,24 +153,35 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
           place.right.value.set(Math.sin(a), 0, -Math.cos(a));
           place.up.value.crossVectors(place.towards.value, place.right.value);
           place.size.value.set(plant.radius * 1.13, (plant.height * 0.5 * c + plant.radius * s) * 1.07);
-          big.viewport.set(i * cell * fine, j * cell * fine, cell * fine, cell * fine);
+          big.viewport.set(i * cell * fine, 0, cell * fine, cell * fine);
           render.setRenderTarget(big);
           render.render(scene, camera);
         }
+        const x = (n % columns) * sides * cell,
+          y = (Math.floor(n / columns) * tiers + j) * cell;
+        shrink.uniforms.corner.value.set(x, y);
+        album.forEach((page, i) => {
+          shrink.uniforms.large.value = big.textures[i];
+          page.viewport.set(x, y, sides * cell, cell);
+          // The smaller sizes are made once, after the last picture.
+          page.texture.generateMipmaps = n === list.length - 1 && j === tiers - 1;
+          render.setRenderTarget(page);
+          quad.render(render);
+        });
+      }
       leaves.geometry.setDrawRange(0, Infinity);
-      shrink.uniforms.first.value = big.textures[0];
-      shrink.uniforms.second.value = big.textures[1];
-      const x = (n % columns) * sides * cell,
-        y = Math.floor(n / columns) * tiers * cell;
-      shrink.uniforms.corner.value.set(x, y);
-      album.viewport.set(x, y, sides * cell, tiers * cell);
-      render.setRenderTarget(album);
-      quad.render(render);
     });
+    big.dispose();
+    // The tones are three numbers with no link between them, and a shared line would flatten the leaves.
+    // Only the slopes make way for a smaller copy.
+    const [slopes, tones] = album.map((page) => page.texture);
+    const small = smallCopy(render, slopes, width, height);
+    views.slopes.value = small ?? slopes;
+    views.tones.value = tones;
+    if (small) album.shift()!.dispose();
     render.setRenderTarget(before.target);
     render.autoClear = before.clear;
     render.setClearColor(before.color, before.alpha);
-    big.dispose();
   }
 
   const looking = /* glsl */ `
@@ -207,7 +223,6 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
       mix( page( book, vPages.xz, dx, dy ), page( book, vPages.yz, dx, dy ), w.x ),
       mix( page( book, vPages.xw, dx, dy ), page( book, vPages.yw, dx, dy ), w.x ), w.y );
   }`;
-  const views = { slopes: { value: slopes }, tones: { value: tones } };
   const picture = () => plantMaterial("picture", null, (shader) => {
     Object.assign(shader.uniforms, views);
     shader.vertexShader = glsl.swap(shader.vertexShader, {
@@ -304,7 +319,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
     bare,
     shade,
     dispose() {
-      album.dispose();
+      clearAway();
       for (const m of [foliage, timber, shrink, material, bare, shade]) m.dispose();
       quad.dispose();
     },

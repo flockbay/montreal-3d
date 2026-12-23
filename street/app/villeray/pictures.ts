@@ -1,24 +1,121 @@
 import * as T from "three";
+import { squeezer, type Size, type Squeezer } from "./squeeze.ts";
 
-function forget(texture: T.Texture) {
-  const picture = texture.source.data;
-  texture.source.data = null;
-  if (
-    typeof HTMLCanvasElement !== "undefined" &&
-    picture instanceof HTMLCanvasElement
-  )
-    picture.width = picture.height = 0;
+// Smaller pictures gain too little to be worth a turn.
+const least = 256 * 256;
+let chip: { render: T.WebGLRenderer; press?: Squeezer } | undefined;
+const waiting = new Map<T.Texture, Size | undefined>();
+let busy = false;
+
+/** Handles one waiting picture at a time, between two frames. */
+function next() {
+  if (busy || !chip) return;
+  busy = true;
+  setTimeout(() => {
+    busy = false;
+    const [first] = waiting;
+    if (!first || !chip) return chip?.press?.rest();
+    const [texture] = first;
+    // Giving it to the chip here notes its size.
+    if (!first[1]) chip.render.initTexture(texture);
+    const size = waiting.get(texture);
+    waiting.delete(texture);
+    if (size) chip.press?.replace(texture, size);
+    next();
+  });
 }
 
-/** Lets go of a picture that never changes once the graphics chip has its own copy. */
+/** Pictures go to this renderer from now on, and take a quarter of the room there. */
+export function hangPictures(render: T.WebGLRenderer) {
+  const own = (chip = { render, press: squeezer(render) });
+  next();
+  return {
+    squeezer: own.press,
+    dispose() {
+      own.press?.dispose();
+      if (chip === own) chip = undefined;
+    },
+  };
+}
+
+/** A smaller copy of a drawing that this renderer made, for the caller to throw away. */
+export function smallCopy(render: T.WebGLRenderer, drawing: T.Texture, width: number, height: number) {
+  const made = chip?.render === render && chip.press?.copy(drawing, width, height);
+  return made ? new T.ExternalTexture(made) : undefined;
+}
+
+function forget(texture: T.Texture) {
+  const picture = texture.source.data as { width: number; height: number; depth?: number } | null;
+  if (!picture) return;
+  const { width, height, depth = 0 } = picture;
+  texture.source.data = null;
+  if (typeof HTMLCanvasElement !== "undefined" && picture instanceof HTMLCanvasElement)
+    picture.width = picture.height = 0;
+  if (typeof ImageBitmap !== "undefined" && picture instanceof ImageBitmap) picture.close();
+  if (exact(texture) || width * height < least) waiting.delete(texture);
+  else {
+    waiting.set(texture, [width, height, depth]);
+    next();
+  }
+}
+
+/** Tables of numbers have to stay as they are. */
+const exact = (texture: T.Texture) =>
+  Boolean((texture as T.DataTexture).isDataTexture || texture.userData.exact);
+const skip = ({ target }: { target: T.Texture }) => void waiting.delete(target);
+
+/**
+ * Lets go of a picture that never changes once the graphics chip has its own copy. One marked
+ * `exact` in its user data keeps every number as it is.
+ */
 export function shownOnce<M extends T.Texture>(texture: M) {
   texture.onUpdate = forget as M["onUpdate"];
+  texture.addEventListener("dispose", skip);
+  if (texture.source.data && !exact(texture)) {
+    waiting.set(texture, undefined);
+    next();
+  }
   return texture;
 }
 
+/** Empties a canvas to draw its picture again. Both sizes of the old one leave memory. */
+export function drawAgain(texture: T.CanvasTexture, canvas: HTMLCanvasElement, [wide, tall]: number[]) {
+  texture.dispose();
+  canvas.width = wide;
+  canvas.height = tall;
+  texture.image = canvas;
+  texture.needsUpdate = true;
+  shownOnce(texture);
+}
+
 /** Loads pictures that are only looked at, never drawn on or read again. */
-export class Pictures extends T.TextureLoader {
-  override load(...given: Parameters<T.TextureLoader["load"]>) {
-    return shownOnce(super.load(...given));
+export class Pictures extends T.Loader<T.Texture> {
+  private flipped: boolean;
+  /** `flipped` pictures begin with their bottom row, as the chip expects. */
+  constructor(flipped = true) {
+    super();
+    this.flipped = flipped;
   }
+  override load(url: string, done?: (texture: T.Texture) => void, _?: unknown, failed?: (error: unknown) => void) {
+    const texture = new T.Texture();
+    texture.flipY = this.flipped;
+    unpackedPicture(url, this.flipped).then((picture) => {
+      texture.image = picture;
+      texture.needsUpdate = true;
+      shownOnce(texture);
+      done?.(texture);
+    }, failed ?? ((error) => console.error(`Picture unavailable: ${url}`, error)));
+    return texture;
+  }
+}
+
+/** Reads a picture away from the page's own thread. */
+async function unpackedPicture(url: string, flipped: boolean) {
+  const file = await fetch(url);
+  if (!file.ok) throw new Error(`${url} answered ${file.status}`);
+  return createImageBitmap(await file.blob(), {
+    imageOrientation: flipped ? "flipY" : "from-image",
+    premultiplyAlpha: "none",
+    colorSpaceConversion: "none",
+  });
 }

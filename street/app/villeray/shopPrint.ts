@@ -360,8 +360,8 @@ export function pack(sizes: [number, number][], wide: number) {
   return { places, height: y + row };
 }
 
-/** Draws every print on one sheet and hangs them all as one mesh. */
-export function printMesh(prints: Print[], canvas: HTMLCanvasElement, map: T.CanvasTexture, material: T.Material) {
+/** Draws every print on one empty sheet and hangs them all as one mesh. */
+export function printMesh(prints: Print[], canvas: HTMLCanvasElement, material: T.Material) {
   const pad = 2;
   let scale = 1, sizes: [number, number][], fit: ReturnType<typeof pack>;
   for (;;) {
@@ -371,7 +371,6 @@ export function printMesh(prints: Print[], canvas: HTMLCanvasElement, map: T.Can
     scale *= 0.88;
   }
   const ink = canvas.getContext("2d")!;
-  ink.clearRect(0, 0, canvas.width, canvas.height);
   const n = prints.length;
   const position = new Float32Array(n * 12), normal = new Float32Array(n * 12), uv = new Float32Array(n * 8), glow = new Float32Array(n * 4);
   const index: number[] = [];
@@ -392,7 +391,6 @@ export function printMesh(prints: Print[], canvas: HTMLCanvasElement, map: T.Can
     });
     index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
   });
-  map.needsUpdate = true;
   const g = new T.BufferGeometry().setIndex(index);
   g.setAttribute("position", new T.BufferAttribute(position, 3));
   g.setAttribute("normal", new T.BufferAttribute(normal, 3));

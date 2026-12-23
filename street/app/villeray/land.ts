@@ -33,6 +33,8 @@ export function land(
     loader.load(`/district/${name}.webp`, refresh);
   const cover = picture(phone ? "cover-phone" : "cover");
   cover.anisotropy = 8;
+  // Three distances that have little to do with each other: a shared line would move the edges.
+  cover.userData.exact = true;
   const turf = picture("turf");
   turf.colorSpace = T.SRGBColorSpace;
   return {

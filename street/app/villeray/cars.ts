@@ -238,12 +238,13 @@ export async function carFleet(
   const group = new T.Group();
   const [packed, sheet] = await Promise.all([
     inflated("/cars/models.bin", signal),
-    new Pictures().loadAsync(`/cars/sheet${phone ? "-phone" : ""}.webp`),
+    new Pictures(false).loadAsync(`/cars/sheet${phone ? "-phone" : ""}.webp`).then((map) => {
+      map.anisotropy = phone ? 4 : 8;
+      return map;
+    }),
   ]);
   signal.throwIfAborted();
   const models = carModels(packed);
-  sheet.flipY = false;
-  sheet.anisotropy = phone ? 4 : 8;
   const plates = licencePlates(phone);
   plates.flipY = false;
   const wagon = models.findIndex((m) => m.name === "wagon");

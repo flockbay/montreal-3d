@@ -1,4 +1,5 @@
 import * as T from "three";
+import { Pictures } from "./pictures.ts";
 import skies from "./skies.ts";
 import type { Sky } from "./light";
 
@@ -54,7 +55,7 @@ export function reflections(render: T.WebGLRenderer, changed: () => void) {
     },
     async show(sky: Sky, snow: number) {
       latest = sky;
-      const photo = await new T.TextureLoader().loadAsync(
+      const photo = await new Pictures().loadAsync(
         `/sky/${sky}-phone.webp`,
       );
       if (latest !== sky) return photo.dispose();
