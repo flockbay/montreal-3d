@@ -877,3 +877,30 @@ export function quoins(
     kit.slab(wall, rect(Math.min(a, a + w), y, Math.max(a, a + w), y + each), 0, d, f, { bevel: 0.012 });
   }
 }
+
+/** A path or a drive that follows the ground along the middle line given. */
+export function way(kit: Kit, line: P2[], w: number, f: Finish, { lift = 0.05, every = 1.6 } = {}) {
+  const points: P2[] = [];
+  line.slice(1).forEach((q, i) => {
+    const p = line[i],
+      n = Math.max(1, Math.round(reach(p, q) / (kit.fine ? every : every * 3)));
+    for (let k = i ? 1 : 0; k <= n; k++) points.push([p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]);
+  });
+  const edge = (i: number, side: number): P3 => {
+    const a = points[Math.max(0, i - 1)],
+      b = points[Math.min(points.length - 1, i + 1)],
+      l = reach(a, b) || 1;
+    const u = points[i][0] - ((b[1] - a[1]) / l) * side,
+      v = points[i][1] + ((b[0] - a[0]) / l) * side;
+    return [u, kit.ground(u, v) + lift, v];
+  };
+  const across = Math.max(1, Math.round(w / 2.2));
+  for (let i = 0; i + 1 < points.length; i++)
+    for (let k = 0; k < across; k++) {
+      const s = -w / 2 + (w * k) / across,
+        t = -w / 2 + (w * (k + 1)) / across;
+      const [a, b, c, d] = [edge(i, t), edge(i + 1, t), edge(i + 1, s), edge(i, s)];
+      kit.face([a, b, c], f);
+      kit.face([a, c, d], f);
+    }
+}

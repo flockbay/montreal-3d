@@ -6,5 +6,8 @@ import { casa } from "./casa.ts";
 import { gregoire } from "./gregoire.ts";
 import { culture } from "./culture.ts";
 import { famille } from "./famille.ts";
+import { sourds } from "./sourds.ts";
+import { annonciation } from "./annonciation.ts";
+import { hongrois } from "./hongrois.ts";
 
-export const sites: Site[] = [rosaire, caserne, ferrier, casa, gregoire, culture, famille];
+export const sites: Site[] = [rosaire, caserne, ferrier, casa, gregoire, culture, famille, sourds, annonciation, hongrois];
