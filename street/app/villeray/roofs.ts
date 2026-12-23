@@ -1,5 +1,6 @@
 import * as T from "three";
 import { inside, roofY, type Point, type Roof } from "./geo.ts";
+import { pieces } from "./pieces.ts";
 
 // What the aerial photograph shows of one roof: who shares it, its colours and what stands on it.
 // Places are counted from the middle of the building in units of 5 cm.
@@ -265,7 +266,11 @@ export class Sheets {
   places = new Column(Int16Array);
   index = new Column(Uint32Array);
   owners: number[] = [];
+  /** The width of the part each triangle belongs to, and whether it only shows from above. */
+  widths: number[] = [];
+  skyward: boolean[] = [];
   private count = 0;
+  /** `weight` tells how much a part stands out, `hidden` that only somebody above it sees it. */
   fan(
     points: [number, number, number][],
     normal: [number, number, number],
@@ -273,6 +278,8 @@ export class Sheets {
     material: number,
     place: (p: [number, number, number]) => Point,
     owner: number,
+    weight = 1,
+    hidden = normal[1] === 1,
   ) {
     const r = root(color.r),
       g = root(color.g),
@@ -293,9 +300,12 @@ export class Sheets {
         T.MathUtils.clamp(Math.round(v * 100), -32767, 32767),
       );
     }
+    const width = weight * across(points);
     for (let i = 2; i < points.length; i++) {
       this.index.add(this.count, this.count + i - 1, this.count + i);
       this.owners.push(owner);
+      this.widths.push(width);
+      this.skyward.push(hidden);
     }
     this.count += points.length;
   }
@@ -317,11 +327,15 @@ export class Sheets {
     ] as const)
       for (const [x, z] of points)
         this.fan([[x, y, z]], [0, 1, 0], shade, roof.material, place, owner);
+    // Its colour is close to the roof's, so it fades from sight long before a cap of its size.
+    const width = 0.3 * across(ring.map(([x, z]) => [x, y, z]));
     const face = (a: number, b: number, c: number) => {
       const [p, q, r] = [a, b, c].map((i) => (i < n ? ring[i] : inner[i - n]));
       if (area([p, q, r]) > 0) this.index.add(from + a, from + c, from + b);
       else this.index.add(from + a, from + b, from + c);
       this.owners.push(owner);
+      this.widths.push(width);
+      this.skyward.push(true);
     };
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
@@ -332,7 +346,7 @@ export class Sheets {
     for (const [a, b, c] of T.ShapeUtils.triangulateShape(shape, []))
       face(n + a, n + b, n + c);
   }
-  mesh(material: T.Material) {
+  meshes(material: T.Material) {
     const g = new T.BufferGeometry();
     const positions = this.positions.whole();
     g.setAttribute("position", new T.BufferAttribute(positions, 3));
@@ -344,10 +358,33 @@ export class Sheets {
     g.setAttribute("place", new T.BufferAttribute(this.places.whole(), 2));
     g.setIndex(new T.BufferAttribute(this.index.whole(), 1));
     g.boundingSphere = bounds(positions);
-    const mesh = new T.Mesh(g, material);
-    mesh.userData.owners = this.owners;
-    return mesh;
+    return pieces(g, material, {
+      cell: 150,
+      size: (t) => this.widths[t],
+      skyward: (t) => this.skyward[t],
+      owners: this.owners,
+    });
   }
+}
+/** The width of a flat outline across its longest line. */
+function across(points: [number, number, number][]) {
+  let long = 0,
+    [x, y, z] = [0, 0, 0];
+  const [a, b, c] = points[0];
+  points.forEach((p, i) => {
+    for (let j = 0; j < i; j++) {
+      const q = points[j];
+      long = Math.max(long, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]));
+    }
+    if (i < 2) return;
+    const q = points[i - 1];
+    const [d, e, f] = [q[0] - a, q[1] - b, q[2] - c],
+      [g, h, k] = [p[0] - a, p[1] - b, p[2] - c];
+    x += e * k - f * h;
+    y += f * g - d * k;
+    z += d * h - e * g;
+  });
+  return Math.hypot(x, y, z) / 2 / Math.max(long, 1e-9);
 }
 /** A sphere around every third number from the first, read as places. */
 export function bounds(p: ArrayLike<number>) {
@@ -475,7 +512,7 @@ export function layRoof(
   const flat = (shape: Point[], look: (typeof looks)[number]) => {
     const points = shape.map(([x, z]): [number, number, number] => [x, y, z]);
     if (area(shape) > 0) points.reverse();
-    sheet.fan(points, up, look.color, look.material, place, owner);
+    sheet.fan(points, up, look.color, look.material, place, owner, Infinity);
   };
   const whole = units.map((u) => unitRing(u, b.center));
   const holds = whole.map((ring) => region([ring]));
@@ -523,6 +560,7 @@ export function layRoof(
             looks[i].material,
             place,
             owner,
+            Infinity,
           );
         });
       }
@@ -564,6 +602,8 @@ export function layRoof(
     out: Point,
     color: T.Color,
     material = materials.plain,
+    // Only the outer edge shows from the street. The others are close to the roof's colour.
+    edge = false,
   ) => {
     const quad: [number, number, number][] = [
       [a[0], from, a[1]],
@@ -573,7 +613,16 @@ export function layRoof(
     ];
     // Counter-clockwise as seen from the side it faces.
     if ((d[1] - a[1]) * out[0] - (d[0] - a[0]) * out[1] > 0) quad.reverse();
-    sheet.fan(quad, [out[0], 0, out[1]], color, material, place, owner);
+    sheet.fan(
+      quad,
+      [out[0], 0, out[1]],
+      color,
+      material,
+      place,
+      owner,
+      edge ? 1 : 0.5,
+      !edge,
+    );
   };
   const top = base + v.h;
   rings.forEach((ring, hole) => {
@@ -615,6 +664,7 @@ export function layRoof(
           out,
           cap,
           materials.metal,
+          true,
         );
     });
   });
@@ -791,6 +841,8 @@ function pitched(
             ]
           : place,
         owner,
+        Infinity,
+        false,
       );
     }
 }
@@ -1033,7 +1085,7 @@ function furnish(
         );
     };
     for (const [color, ...r] of u.p ?? []) {
-      const ring = rounded(rounded(unitRing({ r }, b.center)));
+      const ring = rounded(unitRing({ r }, b.center));
       if (!here(middle(ring))) continue;
       sheet.stain(
         ring,

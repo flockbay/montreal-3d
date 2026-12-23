@@ -1,0 +1,193 @@
+import * as T from "three";
+
+// Widths fall into steps of half an octave, from a centimetre up.
+const steps = 26;
+const stepOf = (metres: number) =>
+  T.MathUtils.clamp(Math.floor(2 * Math.log2(metres / 0.01)), 0, steps - 1);
+
+/**
+ * The share of a pixel under which a part is left out of the picture. A moving picture can
+ * spare more than a settled one, which adds up many.
+ */
+export const fineness = { share: 0.2 };
+
+/** The width of a triangle across its longest side. */
+export function cutting(a: number[], b: number[], c: number[]) {
+  const long = (p: number[], q: number[]) =>
+    Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  const [k, l, m] = [long(a, b), long(b, c), long(c, a)];
+  const s = (k + l + m) / 2;
+  return (
+    (2 * Math.sqrt(Math.max(0, s * (s - k) * (s - l) * (s - m)))) /
+    Math.max(k, l, m, 1e-9)
+  );
+}
+
+const eye = new T.Vector3();
+/** Part of a shape that several meshes share. Each says which of its triangles are worth drawing. */
+class Piece extends T.Mesh {
+  readonly boundingSphere: T.Sphere;
+  private readonly box: T.Box3;
+  private readonly near: Uint32Array;
+  // What replaces it from so many metres away.
+  private readonly afar: Uint32Array | undefined;
+  private readonly from: number;
+  // The lowest of what only shows from above.
+  private readonly lid: number;
+  private readonly whole: boolean;
+  constructor(
+    shape: T.BufferGeometry,
+    material: T.Material,
+    box: T.Box3,
+    near: Uint32Array,
+    lid: number,
+    whole: boolean,
+    afar?: Uint32Array,
+    from = Infinity,
+  ) {
+    super(shape, material);
+    this.box = box;
+    this.near = near;
+    this.afar = afar;
+    this.from = from;
+    this.lid = lid;
+    this.whole = whole;
+    this.boundingSphere = box.getBoundingSphere(new T.Sphere());
+  }
+  private span(starts: Uint32Array, least: number, above: boolean) {
+    const step = stepOf(least);
+    const from = starts[above ? step : steps];
+    this.geometry.setDrawRange(from, starts[2 * steps - step] - from);
+  }
+  onBeforeRender(
+    render: T.WebGLRenderer,
+    _scene: T.Scene,
+    camera: T.Camera,
+  ) {
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    const tall =
+      render.getRenderTarget()?.height ?? render.domElement.height;
+    const pixel = 2 / (camera.projectionMatrix.elements[5] * tall);
+    const away = this.box.distanceToPoint(eye);
+    this.span(
+      this.afar && away > this.from ? this.afar : this.near,
+      away * pixel * fineness.share,
+      eye.y > this.lid,
+    );
+  }
+  onBeforeShadow(
+    _render: T.WebGLRenderer,
+    _object: T.Object3D,
+    _camera: T.Camera,
+    light: T.Camera,
+  ) {
+    this.span(this.near, 0.5 * (light.userData.texel ?? 0), true);
+  }
+  // One of the pieces answers for the whole shape.
+  raycast(ray: T.Raycaster, hits: T.Intersection[]) {
+    if (!this.whole) return;
+    this.geometry.setDrawRange(0, Infinity);
+    super.raycast(ray, hits);
+  }
+}
+
+/** Triangles as three corners each, and what is known of every one of them. */
+export type Parts = {
+  index: ArrayLike<number>;
+  /** The width of the part it belongs to. */
+  size: (triangle: number) => number;
+  /** Whether nobody sees it from below. These are drawn before the others. */
+  skyward?: (triangle: number) => boolean;
+  /** Whether it is drawn before the others, thinnest first, whoever sees it. */
+  first?: (triangle: number) => boolean;
+  /** A place on the part, for parts that must stay whole. */
+  place?: (triangle: number) => readonly [x: number, z: number];
+};
+
+/**
+ * Cuts a shape into squares of `cell` metres that share its numbers, and sorts the triangles of
+ * each by the width of the part they belong to. A coarser set of triangles can stand in from
+ * some distance on. The owners follow their triangles.
+ */
+export function pieces(
+  shape: T.BufferGeometry,
+  material: T.Material,
+  {
+    cell,
+    owners,
+    afar,
+    ...near
+  }: Omit<Parts, "index"> & {
+    cell: number;
+    owners?: number[];
+    afar?: Parts & { from: number };
+  },
+): T.Mesh[] {
+  const p = shape.attributes.position.array;
+  const cells = new Map<string, number>();
+  const row = 2 * steps;
+  const boxes: T.Box3[] = [],
+    lids: number[] = [];
+  const corner = new T.Vector3();
+  /** The cell and the width of every triangle, in the order in which they are drawn. */
+  function slots({ index, size, skyward, first, place }: Parts) {
+    const slot = new Uint32Array(index.length / 3);
+    for (let t = 0; t < slot.length; t++) {
+      const [a, b, c] = [0, 1, 2].map((k) => index[3 * t + k] * 3);
+      const [x, z] = place?.(t) ?? [
+        (p[a] + p[b] + p[c]) / 3,
+        (p[a + 2] + p[b + 2] + p[c + 2]) / 3,
+      ];
+      const key = Math.floor(x / cell) + " " + Math.floor(z / cell);
+      let at = cells.get(key);
+      if (at === undefined) {
+        cells.set(key, (at = cells.size));
+        boxes.push(new T.Box3());
+        lids.push(skyward ? Infinity : -Infinity);
+      }
+      for (const k of [a, b, c])
+        boxes[at].expandByPoint(corner.set(p[k], p[k + 1], p[k + 2]));
+      const above = skyward?.(t) ?? false;
+      if (above) lids[at] = Math.min(lids[at], p[a + 1], p[b + 1], p[c + 1]);
+      const step = stepOf(size(t));
+      slot[t] = at * row + (above || first?.(t) ? step : row - 1 - step);
+    }
+    return slot;
+  }
+  const sets = [{ ...near, index: shape.index!.array }, ...(afar ? [afar] : [])];
+  const sorted = new Uint32Array(sets.reduce((n, s) => n + s.index.length, 0));
+  const owned = owners && new Array<number>(owners.length);
+  const placed = sets.map(slots);
+  let before = 0;
+  const starts = placed.map((slot, i) => {
+    const { index } = sets[i];
+    const from = new Uint32Array(cells.size * row + 1);
+    from[0] = before;
+    for (const s of slot) from[s + 1]++;
+    for (let k = 1; k < from.length; k++) from[k] += from[k - 1];
+    const next = from.slice();
+    slot.forEach((s, t) => {
+      const to = next[s]++;
+      for (let k = 0; k < 3; k++) sorted[3 * to + k] = index[3 * t + k];
+      if (owned && !i) owned[to] = owners[t];
+    });
+    before += slot.length;
+    return from.map((n) => n * 3);
+  });
+  shape.setIndex(new T.BufferAttribute(sorted, 1));
+  return boxes.map((box, i) => {
+    const [own, other] = starts.map((s) => s.slice(i * row, (i + 1) * row + 1));
+    const piece = new Piece(
+      shape,
+      material,
+      box,
+      own,
+      lids[i],
+      i === 0 && !afar,
+      other,
+      afar?.from,
+    );
+    if (owned) piece.userData.owners = owned;
+    return piece;
+  });
+}

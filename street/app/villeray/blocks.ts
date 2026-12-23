@@ -516,7 +516,8 @@ export function buildings(
       group.add(mesh);
     };
     if (set.walls.count) add(set.walls.mesh(materials.walls), "walls");
-    if (set.roofs.owners.length) add(set.roofs.mesh(materials.roofs), "roofs");
+    if (set.roofs.owners.length)
+      for (const m of set.roofs.meshes(materials.roofs)) add(m, "roofs");
     if (set.panels.count) add(set.panels.mesh(materials.panels), "panels");
     if (set.far.count) add(set.far.mesh(materials.panels), "far");
     return group;

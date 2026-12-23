@@ -1,6 +1,7 @@
 import * as T from "three";
 import { Pictures } from "./pictures.ts";
 import { motorway } from "./motorway";
+import { pieces } from "./pieces.ts";
 import { unpacked } from "./unpacked";
 
 type Record_ = {
@@ -101,7 +102,10 @@ export function inset(ring: T.Vector2[], d: number) {
   return folded ? undefined : inner;
 }
 
-/** Walls and roofs of many buildings in one piece. Faces find their own direction while drawing. */
+/**
+ * Walls and roofs of many buildings in one shape. Faces find their own direction while drawing.
+ * Also the width of the part each triangle belongs to, and whether it only shows from above.
+ */
 export function masses(
   rows: number[][],
   height: (x: number, z: number) => number,
@@ -109,8 +113,16 @@ export function masses(
   const position: number[] = [],
     roof: number[] = [],
     wall: number[] = [],
-    index: number[] = [];
+    index: number[] = [],
+    widths: number[] = [],
+    skyward: boolean[] = [];
   const c = new T.Color();
+  const known = (width: number, above: boolean) => {
+    while (widths.length < index.length / 3) {
+      widths.push(width);
+      skyward.push(above);
+    }
+  };
   for (const [tall, color, ...steps] of rows) {
     const ring: T.Vector2[] = [];
     let x = 0,
@@ -135,6 +147,7 @@ export function masses(
         b = start + 2 * ((i + 1) % n);
       index.push(a, a + 1, b, a + 1, b + 1, b);
     }
+    known(Infinity, false);
     const { x: cx, y: cz } = ring[0];
     const beside =
       Math.abs(cx) < 1700 + seenFromInside &&
@@ -155,22 +168,27 @@ export function masses(
         const j = (i + 1) % n;
         const [a, b] = [start + 2 * i + 1, start + 2 * j + 1];
         const [p, q] = [lid - 1 + 2 * i, lid - 1 + 2 * j];
-        index.push(a, p, b, p, q, b, p, p + 1, q, p + 1, q + 1, q);
+        index.push(a, p, b, p, q, b);
+        known(0.35, true);
+        // Behind the cap, as dark as the roof beside it.
+        index.push(p, p + 1, q, p + 1, q + 1, q);
+        known(0.25, true);
       }
     }
     for (const [p, q, r] of T.ShapeUtils.triangulateShape(inner ?? ring, []))
       index.push(lid + 2 * p, lid + 2 * q, lid + 2 * r);
+    known(Infinity, true);
   }
   const shape = new T.BufferGeometry();
   shape.setAttribute("position", new T.Float32BufferAttribute(position, 3));
   shape.setAttribute("roof", new T.Float32BufferAttribute(roof, 3));
   shape.setAttribute("wall", new T.Float32BufferAttribute(wall, 4));
   // The light finds each face's own direction; shadows only need to be lifted off the roofs.
-  const up = new Int8Array(position.length);
-  for (let i = 1; i < up.length; i += 3) up[i] = 127;
-  shape.setAttribute("normal", new T.BufferAttribute(up, 3, true));
+  const up = new Int8Array((position.length / 3) * 4);
+  for (let i = 1; i < up.length; i += 4) up[i] = 127;
+  shape.setAttribute("normal", new T.BufferAttribute(up, 4, true));
   shape.setIndex(index);
-  return shape;
+  return { shape, widths, skyward };
 }
 
 function facadeMaterial(snow: { value: number }) {
@@ -389,12 +407,14 @@ export async function around(
   signal.throwIfAborted();
   const group = new T.Group();
   const { shape, height } = relief(record);
-  const ground = new T.Mesh(
+  for (const ground of pieces(
     shape,
     groundMaterial(near, far, water, record, snow),
-  );
-  ground.receiveShadow = true;
-  group.add(ground);
+    { cell: 2400, size: () => Infinity },
+  )) {
+    ground.receiveShadow = true;
+    group.add(ground);
+  }
   const material = facadeMaterial(snow);
   const blocks = new Map<string, number[][]>();
   for (const row of record.buildings) {
@@ -409,9 +429,15 @@ export async function around(
     blocks.set(key, [...(blocks.get(key) ?? []), row]);
   }
   for (const rows of blocks.values()) {
-    const mesh = new T.Mesh(masses(rows, height), material);
-    mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
+    const { shape, widths, skyward } = masses(rows, height);
+    for (const mesh of pieces(shape, material, {
+      cell: 600,
+      size: (t) => widths[t],
+      skyward: (t) => skyward[t],
+    })) {
+      mesh.castShadow = mesh.receiveShadow = true;
+      group.add(mesh);
+    }
     // Leaves the page free to answer between blocks.
     await new Promise((done) => setTimeout(done));
     signal.throwIfAborted();

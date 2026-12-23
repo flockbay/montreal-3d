@@ -5,6 +5,7 @@ import { daylight, skyDome, type Sky } from "./light";
 import { Sight } from "./sight";
 import { lighten } from "./uploads";
 import { film } from "./film";
+import { fineness } from "./pieces";
 import { around as cityAround } from "./around";
 import { clearDrawings, clearSites, landmarks } from "./landmarks/index";
 import { gestures, glide } from "./navigation";
@@ -784,6 +785,7 @@ export async function start(
     if (light.refresh(render)) lens.reset();
     const flowing = water?.flow(camera, time, dirty) ?? false;
     water?.frame(lens.taken);
+    fineness.share = dirty ? 0.5 : 0.2;
     if (lens.take(world, camera, light.frame, flowing, dirty)) {
       if (flowing) setTimeout(proceed, water!.beat);
       else proceed();
