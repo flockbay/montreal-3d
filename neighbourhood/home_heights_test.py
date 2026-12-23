@@ -53,6 +53,19 @@ class Heights(unittest.TestCase):
         self.assertAlmostEqual(sum(area(p) for p, _ in parts), 200, delta=1)
         self.assertEqual({h for _, h in parts}, {7, 10})
 
+    def test_homes_that_meet_at_a_corner_never_alternate(self):
+        fronts = {
+            "wide": [({"a": [0, 0], "b": [20, 0]}, 7)],
+            "corner": [({"a": [20, 0], "b": [20, 10]}, 10)],
+            "above": [({"a": [0.4, 0], "b": [9.6, 0]}, 12)],
+        }
+        for order in (fronts, dict(reversed(fronts.items()))):
+            homes = volumes(WIDE, order)
+            self.assertLessEqual(len(homes), 3)
+            for home in homes:
+                self.assertEqual(len(home["rings"]), 1)
+                self.assertLess(len(home["rings"][0]), 9)
+
     def test_an_even_roof_stays_whole(self):
         self.assertEqual(leveled(WIDE["rings"], WIDE), [(WIDE["rings"], 7)])
 

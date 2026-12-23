@@ -91,13 +91,19 @@ class Survey:
 def volumes(building, levels):
     """Divide a mapped roof between its homes, each at its own height."""
     outline = sh.Polygon(building["rings"][0], building["rings"][1:]).buffer(0)
-    owners = {}
-    for faces in levels.values():
-        for face, h in faces:
-            wide = math.dist(face["a"], face["b"])
-            for p in grid(face, np.arange(0.5, DEPTH, 1), (0.5 / wide, 1 - 0.5 / wide, max(2, round(wide)))):
-                # Homes at a corner can claim the same spot. The first keeps it.
-                owners.setdefault((round(p[0], 1), round(p[1], 1)), h)
+    owners, taken = {}, []
+    # Homes at a corner, or above each other, reach for the same ground. The widest front takes all of
+    # its own strip first, so that two homes never alternate.
+    fronts = [(math.dist(f["a"], f["b"]), f, h) for faces in levels.values() for f, h in faces]
+    for wide, face, h in sorted(fronts, key=lambda front: -front[0]):
+        a, b, back = inward(face)
+        spots = grid(face, np.arange(0.5, DEPTH, 1), (0.5 / wide, 1 - 0.5 / wide, max(2, round(wide))))
+        free = np.ones(len(spots), bool)
+        for strip in taken:
+            free &= ~sh.contains_xy(strip, spots[:, 0], spots[:, 1])
+        for p in spots[free]:
+            owners[round(p[0], 1), round(p[1], 1)] = h
+        taken.append(sh.Polygon([a, b, b + back * DEPTH, a + back * DEPTH]).buffer(0.1))
     cells = sh.get_parts(sh.voronoi_polygons(sh.MultiPoint(list(owners)), extend_to=outline.buffer(5)))
     tree, groups = sh.STRtree(cells), defaultdict(list)
     # A small overlap closes the seams between cells.
