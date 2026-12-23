@@ -8,12 +8,16 @@ export type Unit = {
   c?: string;
   m?: number;
   seen?: number;
+  // Stains, repairs and parts of another colour, with their outlines.
+  p?: [string, ...number[]][];
   o?: [kind: number, x: number, z: number, long: number, short: number][];
 };
 export type RoofRecord = {
   // The direction of the walls.
   a: number;
   u: Unit[];
+  // The colour of the metal on its walls.
+  k?: string;
   // Middle, sides, turn and height of each room on top of the roof.
   rooms?: [number, number, number, number, number, number][];
 };
@@ -55,6 +59,11 @@ export function parapet(b: Roof, h = b.h) {
   if (h < 4.2 && Math.abs(area(b.rings[0])) < 70) return 0.05;
   return b.use === "residential" || h < 5 ? 0.3 : 0.5;
 }
+
+const middle = (r: Point[]): Point => [
+  r.reduce((n, p) => n + p[0], 0) / r.length,
+  r.reduce((n, p) => n + p[1], 0) / r.length,
+];
 
 /** The convex shape two convex shapes share. */
 export function shared(a: Point[], b: Point[]): Point[] {
@@ -99,38 +108,98 @@ const box = (points: Point[]): Box => {
 };
 const apart = (a: Box, b: Box) => a[0] > b[2] || b[0] > a[2] || a[1] > b[3] || b[1] > a[3];
 
+// Rows of a shape's edges, so that asking about one point only looks at the edges beside it.
+const band = 3;
+export type Region = (x: number, z: number) => boolean;
+export function region(rings: Point[][]): Region {
+  const [x0, z0, x1, z1] = box(rings[0]);
+  const bands: number[][] = Array.from({ length: Math.floor((z1 - z0) / band) + 1 }, () => []);
+  for (const ring of rings) {
+    let [a, b] = ring[ring.length - 1];
+    for (const [c, d] of ring) {
+      const from = Math.max(0, Math.floor((Math.min(b, d) - z0) / band)),
+        to = Math.min(bands.length - 1, Math.floor((Math.max(b, d) - z0) / band));
+      for (let i = from; i <= to; i++) bands[i].push(a, b, c, d);
+      a = c;
+      b = d;
+    }
+  }
+  return (x, z) => {
+    if (!(x >= x0 && x <= x1 && z >= z0 && z <= z1)) return false;
+    const edges = bands[Math.floor((z - z0) / band)];
+    let hit = false;
+    for (let i = 0; i < edges.length; i += 4) {
+      const b = edges[i + 1],
+        d = edges[i + 3];
+      if (b > z !== d > z && x < ((edges[i + 2] - edges[i]) * (z - b)) / (d - b) + edges[i]) hit = !hit;
+    }
+    return hit;
+  };
+}
+
 /** Volumes by place, to ask what stands beside a wall. */
 export function heights(volumes: Volume[]) {
   const cell = 24;
-  const cells = new Map<string, { v: Volume; b: Box }[]>();
+  type Row = { v: Volume; b: Box; holds: Region };
+  const cells = new Map<number, Row[]>();
+  const at = (i: number, j: number) => i * 4096 + j;
   for (const v of volumes) {
     const b = box(v.rings[0]);
+    const row = { v, b, holds: region(v.rings) };
     for (let i = Math.floor(b[0] / cell); i * cell <= b[2]; i++)
       for (let j = Math.floor(b[1] / cell); j * cell <= b[3]; j++) {
-        const key = i + " " + j;
+        const key = at(i, j);
         if (!cells.has(key)) cells.set(key, []);
-        cells.get(key)!.push({ v, b });
+        cells.get(key)!.push(row);
       }
   }
   return ([x, z]: Point, layer: Volume["layer"] = "always") => {
     let best = -Infinity;
-    for (const { v, b } of cells.get(Math.floor(x / cell) + " " + Math.floor(z / cell)) ?? []) {
+    for (const { v, b, holds } of cells.get(at(Math.floor(x / cell), Math.floor(z / cell))) ?? []) {
       if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue;
       if (v.layer !== "always" && v.layer !== (layer === "plain" ? "plain" : "read")) continue;
-      const y = v.base + roofY({ ...v.roof, h: v.h }, [x, z]);
-      if (y > best && inside([x, z], v.rings)) best = y;
+      const y = v.base + (v.roof.pitch ? roofY(v.roof, [x, z]) : v.h);
+      if (y > best && holds(x, z)) best = y;
     }
     return best;
   };
 }
 
+/** Numbers that keep arriving, stored as tightly as the graphics card reads them. */
+export class Column<A extends Float32Array | Int8Array | Uint8Array | Int16Array | Uint32Array> {
+  data: A;
+  length = 0;
+  private make: new (n: number) => A;
+  constructor(make: new (n: number) => A) {
+    this.make = make;
+    this.data = new make(4096);
+  }
+  room(n: number) {
+    if (this.length + n <= this.data.length) return;
+    const wider = new this.make(Math.max(this.length + n, this.data.length * 2));
+    wider.set(this.data);
+    this.data = wider;
+  }
+  add(a: number, b: number, c?: number, d?: number) {
+    if (this.length + 4 > this.data.length) this.room(4);
+    this.data[this.length++] = a;
+    this.data[this.length++] = b;
+    if (c !== undefined) this.data[this.length++] = c;
+    if (d !== undefined) this.data[this.length++] = d;
+  }
+  whole() {
+    return this.data.slice(0, this.length) as A;
+  }
+}
+const root = (v: number) => Math.round(Math.sqrt(T.MathUtils.clamp(v, 0, 1)) * 255);
+
 /** Quads and triangles with a colour, a material and a place on the roof in metres. */
 export class Sheets {
-  positions: number[] = [];
-  normals: number[] = [];
-  colors: number[] = [];
-  places: number[] = [];
-  index: number[] = [];
+  positions = new Column(Float32Array);
+  normals = new Column(Int8Array);
+  colors = new Column(Uint8Array);
+  places = new Column(Int16Array);
+  index = new Column(Uint32Array);
   owners: number[] = [];
   private count = 0;
   fan(
@@ -141,31 +210,53 @@ export class Sheets {
     place: (p: [number, number, number]) => Point,
     owner: number,
   ) {
+    const r = root(color.r),
+      g = root(color.g),
+      b = root(color.b);
     for (const p of points) {
-      this.positions.push(...p);
-      this.normals.push(...normal.map((n) => Math.round(n * 127)), 0);
-      // The shader reads these as they are: more even steps in the dark than plain light.
-      this.colors.push(...[color.r, color.g, color.b].map((v) => Math.round(Math.sqrt(v) * 255)), material * 32);
+      this.positions.add(p[0], p[1], p[2]);
+      this.normals.add(Math.round(normal[0] * 127), Math.round(normal[1] * 127), Math.round(normal[2] * 127), 0);
+      // The shader squares these: more even steps in the dark than plain light has.
+      this.colors.add(r, g, b, material * 32);
       const [u, v] = place(p);
-      this.places.push(...[u, v].map((n) => T.MathUtils.clamp(Math.round(n * 100), -32767, 32767)));
+      this.places.add(
+        T.MathUtils.clamp(Math.round(u * 100), -32767, 32767),
+        T.MathUtils.clamp(Math.round(v * 100), -32767, 32767),
+      );
     }
     for (let i = 2; i < points.length; i++) {
-      this.index.push(this.count, this.count + i - 1, this.count + i);
+      this.index.add(this.count, this.count + i - 1, this.count + i);
       this.owners.push(owner);
     }
     this.count += points.length;
   }
   mesh(material: T.Material) {
     const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(this.positions, 3));
-    g.setAttribute("normal", new T.Int8BufferAttribute(this.normals, 4, true));
-    g.setAttribute("tone", new T.Uint8BufferAttribute(this.colors, 4, true));
-    g.setAttribute("place", new T.Int16BufferAttribute(this.places, 2));
-    g.setIndex(this.index);
+    const positions = this.positions.whole();
+    g.setAttribute("position", new T.BufferAttribute(positions, 3));
+    g.setAttribute("normal", new T.BufferAttribute(this.normals.whole(), 4, true));
+    g.setAttribute("tone", new T.BufferAttribute(this.colors.whole(), 4, true));
+    g.setAttribute("place", new T.BufferAttribute(this.places.whole(), 2));
+    g.setIndex(new T.BufferAttribute(this.index.whole(), 1));
+    g.boundingSphere = bounds(positions);
     const mesh = new T.Mesh(g, material);
     mesh.userData.owners = this.owners;
     return mesh;
   }
+}
+/** A sphere around every third number from the first, read as places. */
+export function bounds(p: ArrayLike<number>) {
+  const low = [Infinity, Infinity, Infinity],
+    high = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < p.length; i += 3)
+    for (let k = 0; k < 3; k++) {
+      const v = p[i + k];
+      if (v < low[k]) low[k] = v;
+      if (v > high[k]) high[k] = v;
+    }
+  const a = new T.Vector3(...low),
+    b = new T.Vector3(...high);
+  return new T.Sphere(a.clone().add(b).multiplyScalar(0.5), a.distanceTo(b) / 2);
 }
 
 const inset = (ring: Point[], turn: number, by: number) =>
@@ -247,6 +338,8 @@ export function layRoofs(volumes: Volume[], records: RoofRecords, above = height
       sheet.fan(points, up, look.color, look.material, place, owner);
     };
     const whole = units.map((u) => unitRing(u, b.center));
+    const holds = whole.map((ring) => region([ring]));
+    const here = region(rings);
     const plain =
       layer === "always" && rings.length === 1 && rings[0] === b.rings[0] && whole.length > 0;
     if (plain) whole.forEach((ring, i) => triangles([ring]).forEach((t) => flat(t, looks[i])));
@@ -280,7 +373,8 @@ export function layRoofs(volumes: Volume[], records: RoofRecords, above = height
 
     // Walls around the roof, capped with sheet metal.
     const thick = rise < 0.1 ? 0.12 : rise > 0.4 ? 0.34 : 0.27;
-    const cap = new T.Color(copings[Math.floor(random() * copings.length)]);
+    const spareCap = copings[Math.floor(random() * copings.length)];
+    const cap = new T.Color(record?.k ?? spareCap);
     const strip = (
       a: Point, d: Point, e: Point, f: Point, high: number, color: T.Color, material: number,
     ) => {
@@ -299,7 +393,7 @@ export function layRoofs(volumes: Volume[], records: RoofRecords, above = height
       sheet.fan(quad, [out[0], 0, out[1]], color, material, place, owner);
     };
     const at = (p: Point) => {
-      const i = whole.findIndex((ring) => inside(p, [ring]));
+      const i = holds.findIndex((f) => f(...p));
       return looks[Math.max(0, i)];
     };
     const top = base + v.h;
@@ -335,8 +429,8 @@ export function layRoofs(volumes: Volume[], records: RoofRecords, above = height
           if (run < 1.2) return;
           const out: Point = [((d[1] - a[1]) / run) * turn, (-(d[0] - a[0]) / run) * turn];
           const mid: Point = [(a[0] + d[0]) / 2 + out[0] * 0.2, (a[1] + d[1]) / 2 + out[1] * 0.2];
-          const other = whole.findIndex((r, j) => j !== i && inside(mid, [r]));
-          if (other <= i || !inside(mid, rings)) return;
+          const other = holds.findIndex((f, j) => j !== i && f(...mid));
+          if (other <= i || !here(...mid)) return;
           // The curb follows this level only as far as the level goes.
           const [p, q] = within(a, d, rings);
           if (q - p < 1) return;
@@ -358,7 +452,7 @@ export function layRoofs(volumes: Volume[], records: RoofRecords, above = height
       });
 
     if (layer === "plain") continue;
-    furnish(v, y, record, whole, looks, things, furnished.has(owner), sheet, place);
+    furnish(v, y, record, whole, looks, things, furnished.has(owner), sheet, place, here);
     furnished.add(owner);
   }
   return { sheets, things };
@@ -445,10 +539,11 @@ function furnish(
   again: boolean,
   sheet: Sheets,
   place: (p: [number, number, number]) => Point,
+  holds: Region,
 ) {
-  const { roof: b, rings } = v;
+  const { roof: b } = v;
   const turn = -(record?.a ?? 0);
-  const here = (p: Point) => inside(p, rings);
+  const here = (p: Point) => holds(...p);
   const old = b.year > 1880 && b.year < 1955;
   const home = b.use === "residential" || (b.use === "other" && b.h < 14);
   units.forEach((ring, i) => {
@@ -463,11 +558,12 @@ function furnish(
     const [x0, z0, x1, z1] = box(ring);
     // A free spot at least `edge` metres from the walls.
     const taken: [number, number, number][] = [];
+    const own = region([ring]);
     const spot = (edge: number, room: number): Point | undefined => {
       for (let n = 0; n < 24; n++) {
         const p: Point = [x0 + random() * (x1 - x0), z0 + random() * (z1 - z0)];
         if (taken.some(([a, c, r]) => Math.hypot(a - p[0], c - p[1]) < r + room)) continue;
-        if ([0, 1, 2, 3, 4, 5].every((k) => inside([p[0] + edge * Math.cos(k * 1.047), p[1] + edge * Math.sin(k * 1.047)], [ring]))) {
+        if ([0, 1, 2, 3, 4, 5].every((k) => own(p[0] + edge * Math.cos(k * 1.047), p[1] + edge * Math.sin(k * 1.047)))) {
           taken.push([...p, room]);
           return p;
         }
@@ -486,6 +582,16 @@ function furnish(
       else if (long > 3) add("plant", p, long, Math.max(1.3, short), T.MathUtils.clamp(short * 0.7, 1.2, 2.2), pick(["#b9bcba", "#a7a9a4", "#c4c3bb"]));
       else add("condenser", p, 0.9, 0.9, 0.9, pick(["#b3b4ae", "#c3c1b8", "#8d8f8d"]));
     };
+    for (const [color, ...r] of u.p ?? []) {
+      const ring = unitRing({ r }, b.center);
+      if (!here(middle(ring))) continue;
+      const paint = new T.Color(color);
+      const look = paint.g > 0.3 ? materials.membrane : materials.gravel;
+      for (const t of triangles([ring])) {
+        if (area(t) > 0) t.reverse();
+        sheet.fan(t.map(([x, z]) => [x, y + 0.02, z]), [0, 1, 0], paint, look, place, v.owner);
+      }
+    }
     if (u.seen) {
       const c = b.center;
       // The survey of 2018 is trusted for places, up to a believable number.
@@ -503,7 +609,7 @@ function furnish(
       if (random() < 0.3) put("hatch", spot(1.4, 2), 1.3, 0.9);
     }
     // Repairs show as rectangles of newer or older felt.
-    if (looks[i].material !== materials.membrane)
+    if (!u.p && looks[i].material !== materials.membrane)
       for (let n = random() < 0.6 ? 1 + Math.floor(random() * 3) : 0; n > 0; n--) {
         const w = 0.8 + random() * 2.2,
           d = 0.7 + random() * 1.1,

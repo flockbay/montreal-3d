@@ -17,7 +17,7 @@ import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
 import type { Typicals } from "./typical";
 import { typicalDrawings } from "./typical";
-import { area, heights, layRoofs, numbers, unitRing, type RoofRecords, type Thing, type Volume } from "./roofs";
+import { area, heights, layRoofs, numbers, region, unitRing, type RoofRecords, type Thing, type Volume } from "./roofs";
 import { openingMaterial, Panels, plainWalls } from "./panels";
 import { Dresser, rearTone, useOf, wallTone, weathered, type Wall } from "./walls";
 import { grain, roofMaterial } from "./roofSurface";
@@ -25,10 +25,8 @@ import { outfit } from "./outfit";
 import * as T from "three";
 import {
   parkOffset,
-  rear,
   atStreet,
   facades,
-  inside,
   height,
   roofY,
   type District,
@@ -305,25 +303,27 @@ export function buildings(
         const away = distance(f, x, z);
         if (away < least) [least, found] = [away, own];
       }
-      return found ? weathered(found, 0.42) : usual.color;
+      return found ? weathered(found, 0.6) : usual.color;
     };
-    const units = (roofRecords[b.id]?.u ?? []).map((u) => unitRing(u, b.center));
+    const units = (roofRecords[b.id]?.u ?? []).map((u) =>
+      region([unitRing(u, b.center)]),
+    );
     // The stretches of a wall that belong to different homes.
     const homes = (a: Point, d: Point, out: Point): [number, number, number][] => {
       const run = Math.hypot(d[0] - a[0], d[1] - a[1]);
       if (units.length < 2 || run < 4) {
         const m: Point = [(a[0] + d[0]) / 2 - out[0] * 0.4, (a[1] + d[1]) / 2 - out[1] * 0.4];
-        return [[0, run, Math.max(0, units.findIndex((r) => inside(m, [r])))]];
+        return [[0, run, Math.max(0, units.findIndex((holds) => holds(...m)))]];
       }
       const spans: [number, number, number][] = [];
-      const n = Math.ceil(run / 0.5);
+      const n = Math.ceil(run / 0.6);
       for (let k = 0; k < n; k++) {
         const t = (k + 0.5) / n;
         const p: Point = [
           a[0] + (d[0] - a[0]) * t - out[0] * 0.4,
           a[1] + (d[1] - a[1]) * t - out[1] * 0.4,
         ];
-        const unit = units.findIndex((r) => inside(p, [r]));
+        const unit = units.findIndex((holds) => holds(...p));
         const last = spans.at(-1);
         if (last && (unit === last[2] || unit < 0 || last[1] - last[0] < 1.6))
           last[1] = ((k + 1) * run) / n;
@@ -370,7 +370,15 @@ export function buildings(
           const front = faces.some(
             (f) => along(f.a, f.b, a, d) || along(a, d, f.a, f.b),
           );
-          const back = use === "home" && rear(a, d, faces);
+          const back =
+            use === "home" &&
+            run > 1.3 &&
+            faces.some((f) => {
+              const wide = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]);
+              const against =
+                (out[0] * (f.b[1] - f.a[1]) - out[1] * (f.b[0] - f.a[0])) / wide;
+              return against < -0.8 && distance(f, a[0], a[1]) < 45;
+            });
           for (const [from, to, unit] of front ? [[0, run, 0]] : homes(a, d, out)) {
             const at = (t: number): Point => [
               a[0] + ((d[0] - a[0]) * t) / run,
@@ -442,7 +450,7 @@ export function buildings(
         d = shift(f.b);
       const h = frontHeight(b, f);
       const plan = borrowed.get(f);
-      const color = plan ? weathered(plan.brick, 0.42) : f.use === b.use ? usual.color : wallTone({ ...b, use: f.use }, 1).color;
+      const color = plan ? weathered(plan.brick, 0.6) : f.use === b.use ? usual.color : wallTone({ ...b, use: f.use }, 1).color;
       const elevation = elevations?.get(f);
       const drawing = drawings.get(f);
       const wall: Wall = {
@@ -478,7 +486,7 @@ export function buildings(
       if (elevation) fitElevation(of(comparison, cell, sheets), wall, elevation, h, y);
       if (drawing && !met.has(drawing)) {
         met.add(drawing);
-        const own = weathered(drawing.brick, 0.42);
+        const own = weathered(drawing.brick, 0.6);
         dresser("far").drawn(
           drawing,
           {

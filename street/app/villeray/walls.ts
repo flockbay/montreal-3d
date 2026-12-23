@@ -15,7 +15,7 @@ const claddings = ["#b4b2ab", "#8e918f", "#a59c8b", "#c4c0b5", "#7a7d7c", "#9a8c
 const pick = <V>(list: V[], random: () => number) => list[Math.floor(random() * list.length)];
 
 /** Weathered masonry is never vivid: keeps the hue of a colour and tames the rest. */
-export function weathered(color: T.Color | string, most = 0.36) {
+export function weathered(color: T.Color | string, most = 0.5) {
   const c = new T.Color(color);
   const hsl = c.getHSL({ h: 0, s: 0, l: 0 });
   return c.setHSL(hsl.h, Math.min(hsl.s, most), T.MathUtils.clamp(hsl.l, 0.02, 0.62));
@@ -65,9 +65,9 @@ export function rearTone(front: T.Color, seed: number): { color: T.Color; surfac
   if (roll < 0.1)
     return { color: new T.Color(pick(claddings, random)), surface: surfaceOf("siding") };
   if (roll < 0.16) return { color: new T.Color(pick(["#b5ac9b", "#a39a8c", "#c1bbae"], random)), surface: surfaceOf("stucco") };
-  const color = weathered(front, 0.3)
-    .lerp(weathered(pick(rearBricks, random), 0.3), 0.35 + random() * 0.4)
-    .multiplyScalar(0.92 + random() * 0.16);
+  const color = weathered(front, 0.44)
+    .lerp(weathered(pick(rearBricks, random), 0.44), 0.35 + random() * 0.4)
+    .multiplyScalar(1 + random() * 0.24);
   return { color, surface: 1 };
 }
 
@@ -398,7 +398,7 @@ export class Dresser {
       });
     for (const [l, r, bottom, top, tint] of d.wall)
       if (tint && tint !== d.brick && (r - l) * (top - bottom) > 1.2)
-        this.open({ ...wall, clear: -Infinity }, run / 2 - (l + r) / 2, base + bottom, r - l, top - bottom, "band", { color: weathered(tint, 0.42), lift: 0.03 });
+        this.open({ ...wall, clear: -Infinity }, run / 2 - (l + r) / 2, base + bottom, r - l, top - bottom, "band", { color: weathered(tint, 0.6), lift: 0.03 });
     if (balconies)
       for (const p of decks) {
         const [x, y, , wide] = p.slice(5) as number[];
