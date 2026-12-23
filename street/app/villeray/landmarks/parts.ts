@@ -418,6 +418,164 @@ export function windows(
   }));
 }
 
+export type Light = {
+  /** Where its middle lies along the wall, its sill, its width and its height. */
+  at: [a: number, y: number, w: number, h: number];
+  head?: Head;
+  /** Metres of a fixed pane above the sashes. */
+  transom?: number;
+  leaves?: number;
+  /** Bars across: panes one above the other. */
+  rows?: number;
+  glass?: Finish;
+  /** Holds a door instead of a window. */
+  door?: DoorStyle;
+  bare?: boolean;
+};
+export type Dressing = {
+  depth?: number;
+  frame?: Finish;
+  glass?: Finish;
+  reveal?: Finish;
+  frameWidth?: number;
+  bar?: number;
+  sill?: Finish;
+  lintel?: Finish;
+  /** Height of the lintel, how far it reaches past the opening and how far it stands out. */
+  lintelSize?: P3;
+};
+/** A wall with framed windows and doors, their stone sills and lintels. */
+export function masonry(kit: Kit, wall: Frame, loop: P2[], f: Finish, list: Light[], dressing: Dressing = {}, others: Opening[] = []) {
+  const { depth = 0.2, frame, glass, reveal, frameWidth = 0.08, bar = 0.07, sill, lintel, lintelSize = [0.24, 0.12, 0.03] } = dressing;
+  const outline = ({ at: [a, y, w, h], head = "flat" }: Light) => arch(a, y, w, h, head, kit.sides(14));
+  kit.wall(wall, loop, f, [
+    ...list.map((o): Opening => ({
+      loop: outline(o),
+      depth,
+      reveal,
+      open: true,
+      sill: sill && !o.door && !o.bare ? { finish: sill, h: 0.14, out: 0.07, wide: 0.1 } : undefined,
+    })),
+    ...others,
+  ]);
+  for (const o of list) {
+    const [a, y, w, h] = o.at,
+      top = o.transom ?? 0,
+      style = { frame, glass: o.glass ?? glass, frameWidth, bar };
+    if (kit.far && !o.door) kit.glazing(wall, outline(o), -depth, style);
+    else {
+      const low = h - top;
+      if (o.door) door(kit, wall, a, y, w, low, -depth, o.door);
+      else
+        kit.glazing(wall, top ? rect(a - w / 2, y, a + w / 2, y + low) : outline(o), -depth, { ...style, columns: o.leaves ?? 1, rows: o.rows ?? 1 });
+      if (top) kit.glazing(wall, arch(a, y + low, w, top, o.head ?? "flat", kit.sides(14)), -depth, style);
+    }
+    if (lintel && !o.bare && (o.head ?? "flat") === "flat") {
+      const [tall, wide, out] = lintelSize;
+      const strip = rect(a - w / 2 - wide, y + h, a + w / 2 + wide, y + h + tall);
+      if (kit.far) kit.panel(wall, strip, lintel, out);
+      else kit.slab(wall, strip, 0, out, lintel, { bevel: 0.01 });
+    }
+  }
+}
+
+/** A roof of four slopes over a rectangle in plan, with its eaves boxed in below. Returns the height of its ridge. */
+export function hipped(
+  kit: Kit,
+  [u0, v0, u1, v1]: [number, number, number, number],
+  y: number,
+  slope: number,
+  f: Finish,
+  edge: Finish,
+  { over = 0.6, fascia = 0.2, gable = [] as ("left" | "right" | "front" | "rear")[] } = {},
+) {
+  const [l, r, b, t] = [u0 - over, u1 + over, v0 - over, v1 + over];
+  const half = Math.min(r - l, t - b) / 2,
+    top = y + half * slope;
+  const wide = r - l >= t - b;
+  const cut = (side: "left" | "right" | "front" | "rear") => (gable.includes(side) ? 0 : half);
+  // The two ends of the ridge.
+  const [p, q]: [P2, P2] = wide
+    ? [[l + cut("left"), (b + t) / 2], [r - cut("right"), (b + t) / 2]]
+    : [[(l + r) / 2, b + cut("rear")], [(l + r) / 2, t - cut("front")]];
+  const P: P3 = [p[0], top, p[1]],
+    Q: P3 = [q[0], top, q[1]];
+  const at = (u: number, v: number): P3 => [u, y, v];
+  const [lt, rt, rb, lb] = [at(l, t), at(r, t), at(r, b), at(l, b)];
+  const slopes: P3[][] = wide
+    ? [[lt, rt, Q, P], [rt, rb, Q], [rb, lb, P, Q], [lb, lt, P]]
+    : [[lt, rt, Q], [rt, rb, P, Q], [rb, lb, P], [lb, lt, Q, P]];
+  for (const s of slopes) kit.face(s, f);
+  const plan = plot(l, b, r, t);
+  kit.course(plan, y - fascia, [[0, 0], [0, fascia]], edge, { closed: true });
+  kit.face([[l, y - fascia, b], [r, y - fascia, b], [r, y - fascia, t], [l, y - fascia, t]], edge);
+  if (!kit.far) {
+    const line = (a: P3, c: P3) => kit.tube([a, c], 0.05, f, 5);
+    line(P, Q);
+    for (const [c, e] of wide ? [[lt, P], [lb, P], [rt, Q], [rb, Q]] : [[lb, P], [rb, P], [lt, Q], [rt, Q]]) line(c, e);
+  }
+  return top;
+}
+
+/** A metal roof that slopes from the wall down to d in front of it, with a hip at either end. */
+export function lean(
+  kit: Kit,
+  wall: Frame,
+  a0: number,
+  a1: number,
+  high: number,
+  low: number,
+  d: number,
+  f: Finish,
+  edge: Finish,
+  { hips = [0, 0] as P2, fascia = 0.18, seams = 0 } = {},
+) {
+  const [l, r] = [a0 + hips[0], a1 - hips[1]];
+  const p = (a: number, b: number, c: number) => wall.at(a, b, c);
+  kit.face([p(a0, low, d), p(a1, low, d), p(r, high, 0), p(l, high, 0)], f);
+  if (hips[0]) kit.face([p(a0, low, 0), p(a0, low, d), p(l, high, 0)], f);
+  if (hips[1]) kit.face([p(a1, low, d), p(a1, low, 0), p(r, high, 0)], f);
+  kit.slab(wall, rect(a0, low - fascia, a1, low), 0, d, edge, { bevel: 0 });
+  if (seams && kit.fine)
+    row(a0, a1, seams, (a) => {
+      const t = Math.min(1, hips[0] ? (a - a0) / hips[0] : 1, hips[1] ? (a1 - a) / hips[1] : 1);
+      kit.tube([p(a, low + 0.02, d), p(a, low + (high - low) * t + 0.02, d * (1 - t))], 0.018, f, 4);
+    });
+}
+
+/** A clipped hedge along a line in plan, that stands on the ground. */
+export function hedge(kit: Kit, line: P2[], w: number, h: number, f: Finish) {
+  line.slice(1).forEach((q, i) => {
+    const p = line[i],
+      wall = between(p, q),
+      l = reach(p, q),
+      n = Math.max(1, Math.round(l / (kit.fine ? 0.45 : 2.5)));
+    // Uneven clipping, the same on every visit.
+    const bump = (k: number, s: number) => (kit.fine ? 0.07 * Math.sin(k * 2.7 + s * 1.9) + 0.05 * Math.sin(k * 5.3 + s) : 0);
+    const ring = (k: number) => {
+      const a = (l * k) / n,
+        [u, , v] = wall.at(a, 0),
+        g = kit.ground(u, v);
+      return ([[-0.42, 0], [-0.5, 0.55], [-0.36, 1], [0.36, 1], [0.5, 0.55], [0.42, 0]] as P2[]).map(([d, y], s) =>
+        wall.at(a, g + y * h * (1 + bump(k, s)), d * w * (1 + bump(k + 3, s))),
+      );
+    };
+    for (let k = 0; k < n; k++) {
+      const [a, b] = [ring(k), ring(k + 1)];
+      for (let s = 0; s + 1 < a.length; s++) kit.face([a[s], a[s + 1], b[s + 1], b[s]], f);
+    }
+    kit.face(ring(0).reverse(), f);
+    kit.face(ring(n), f);
+  });
+}
+
+/** A low iron fence of pickets along a line in plan, that stands on the ground. */
+export function pickets(kit: Kit, line: P2[], h: number, f: Finish, every = 0.14) {
+  if (kit.far) return;
+  const stand = ([u, v]: P2): P3 => [u, kit.ground(u, v), v];
+  handrail(kit, line.map(stand), h, f, { every: 2.2, bars: kit.fine ? every : 0, r: 0.018 });
+}
+
 export type DoorStyle = {
   leaves?: number;
   wood?: Finish;
