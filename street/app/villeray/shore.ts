@@ -271,7 +271,7 @@ function reedPicture() {
 }
 
 const fresh = [1, 1, 1],
-  dry = [1.75, 1.2, 1.05];
+  dry = [1.6, 1.25, 1.35];
 
 function reedBeds(
   beds: Point[][],
