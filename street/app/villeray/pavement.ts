@@ -4,13 +4,15 @@ import { forecourtGeometry, type Approach, type Yard } from "./slabs";
 import { blades } from "./grass";
 import { land, landBody, landGlsl } from "./land";
 import { pavingScans, surfaceShader } from "../paving";
-import { pavementHeight, sidewalkGeometry, treeBeds } from "./slabs";
+import { pavementHeight, sidewalkGeometry } from "./slabs";
+import { pitGeometry, pitsAround, treePits } from "./treePits";
 import { bikeColors, type Streets } from "./curb";
 import * as T from "three";
-import { inside, ringBounds, type District, type Point } from "./geo";
+import { ringBounds, type District, type Point } from "./geo";
 
-// Marks ground that has a drawing of its own, for the blades of grass alone.
-const noGrass = "#0000ff";
+// Marks ground that has a drawing of its own, for the blades of grass alone. The marker
+// is faint, and the ground takes no colour from anything that is no stronger.
+const noGrass = "rgb(0 0 0 / 0.4)";
 
 export function pavement(
   data: District,
@@ -47,7 +49,6 @@ export function pavement(
     ...Object.values(fields?.outlines ?? {}).flat(),
     data.jarry.pond,
   ]);
-  const outlines = new Map(data.walk.map((rings, i) => [rings, walk[i].path]));
   const scans = pavingScans(refresh);
   const loader = new T.TextureLoader();
   const lawn = loader.load("/greenery/lawn.webp", refresh);
@@ -75,9 +76,12 @@ export function pavement(
     new T.MeshLambertMaterial({ side: T.DoubleSide }),
   );
   yard.apply(courts.material);
+  const pits = treePits(yard.mulch, snow);
+  sidewalk.add(pits);
   const coverage = `
     vec2 uvLocal=(groundPoint-origin)*vec2(1.,-1.)/160.+.5;
     vec4 path=texture2D(upClose,uvLocal);
+    path.a=clamp((path.a-.42)/.58,0.,1.);
     float edge=1.-smoothstep(.35,.485,max(abs(uvLocal.x-.5),abs(uvLocal.y-.5)));
     float chroma=max(max(path.r,path.g),path.b)-min(min(path.r,path.g),path.b);
   `;
@@ -91,9 +95,8 @@ export function pavement(
   }
   concrete.onBeforeCompile = (shader) => {
     localLayer(shader);
-    shader.uniforms.mulch = { value: yard.mulch };
     shader.fragmentShader =
-      `uniform sampler2D mulch;
+      `
       float dimple(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f);
         vec4 r=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1,0),vec2(127.1,311.7)),dot(i+vec2(0,1),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5);
         return mix(mix(r.x,r.y,f.x),mix(r.z,r.w,f.x),f.y); }
@@ -104,22 +107,15 @@ export function pavement(
       `
       ${coverage}
       diffuseColor.rgb=concreteColor(groundPoint,slab.x,slab.y,relief);
-      if(path.r>path.g*1.8 && path.r<.3 && slab.y<.5) {
-        float chips=textureTone(mulch,groundPoint/2.1,.5);
-        float soil=texture2D(aggregate,groundPoint*.75).r;
-        relief=chips*.018;
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.104,.067,.036)*clamp(.32+soil*1.25+chips*2.95,.19,2.5),edge);
-      } else if(chroma>.14 || path.r>.85) diffuseColor.rgb=mix(diffuseColor.rgb,path.rgb,path.a*edge);
+      if(chroma>.14 || path.r>.85) diffuseColor.rgb=mix(diffuseColor.rgb,path.rgb,path.a*edge);
       float dusting=clamp(.17+slab.y*.43+textureTone(aggregate,groundPoint*.6,.5)*.9,.06,.84);
-      if(path.r>path.g*1.8 && path.r<.3 && slab.y<.5)
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.7,.79),snow*edge*clamp(.75+relief*3.,.4,.92));
       // Feet pack the snow into a grey crust that breaks open along the way.
       float crust=textureTone(castStone,groundPoint*.17,.49);
       vec2 bent=groundPoint+dimple(groundPoint*1.3)*.4;
       float soles=dimple(bent*vec2(3.4,3.1))*.6+dimple(bent*7.3+9.)*.4-.5, powder=textureTone(aggregate,groundPoint*.43,.51);
       float bared=smoothstep(.13,.3,dimple(groundPoint*.55+3.)*.6+soles*.5+crust*1.6-.3+slab.y*.05);
       float packed_=mix(.96,.35,bared*.8);
-      vec3 trodden=mix(vec3(.5,.495,.485),vec3(.74,.77,.8),clamp(.66+crust*1.3+soles*.75+powder*.4,0.,1.));
+      vec3 trodden=mix(vec3(.55,.55,.55),vec3(.86,.88,.905),clamp(.66+crust*1.3+soles*.75+powder*.4,0.,1.));
       relief=mix(relief,soles*.03+crust*.02+powder*.003,snow*packed_);
       diffuseColor.rgb=mix(diffuseColor.rgb,trodden,snow*max(dusting*.6,packed_)*(1.-step(.14,chroma)));
     `,
@@ -137,7 +133,7 @@ export function pavement(
  ${coverage}
  ${landBody}
  // Close by, the streets' exact outlines and painted lines replace the coarser picture.
- if(path.a*edge>.01 && !(path.b>.6 && path.r<.2)){
+ if(path.a*edge>.01){
    vec3 near=path.rgb;
    if(chroma<.07 && path.r<.44){
      float gutter=clamp((.142-path.r)*7.,0.,.64);
@@ -150,7 +146,7 @@ export function pavement(
    float street=smoothstep(-.1,.1,region.g)*(1.-smoothstep(.1,.5,region.r));
    float grain=texture2D(lawn,plane*.33).r-.268;
    float trails=mottles(plane*.21)-.5;
-   vec3 powder=vec3(.74,.81,.88)*clamp(.97+grain*.4*(1.-smoothstep(.1,.5,px))+trails*.08,.76,1.05);
+   vec3 powder=vec3(.87,.9,.94)*clamp(.97+grain*.4*(1.-smoothstep(.1,.5,px))+trails*.08,.76,1.05);
    relief=mix(relief,grain*.012+trails*.05,1.-street);
    rgb=mix(rgb,powder,snow*mix(mix(.72+trails*.7,.97,grassy),.2+trails*.5,street));
  }
@@ -182,6 +178,11 @@ export function pavement(
       if (center.x !== x || center.y !== z) {
         sidewalk.geometry.dispose();
         sidewalk.geometry = sidewalkGeometry(walks, data.heights, x, z);
+        pits.geometry.dispose();
+        pits.geometry = pitGeometry(
+          pitsAround(data.walk, data.trees, x, z),
+          data.heights,
+        );
       }
       center.set(x, z);
       ctx.setTransform(12.8, 0, 0, 12.8, 1024 - x * 12.8, 1024 - z * 12.8);
@@ -221,18 +222,6 @@ export function pavement(
           ctx.fill(path, "evenodd");
           ctx.globalCompositeOperation = "source-over";
         }
-      }
-      for (const bed of treeBeds(data.walk, data.trees, inside, x, z)) {
-        ctx.save();
-        ctx.clip(outlines.get(bed.outline)!, "evenodd");
-        ctx.translate(bed.x, bed.z);
-        ctx.rotate(bed.angle);
-        ctx.fillStyle = "#7a4629";
-        ctx.fillRect(-0.76, -0.52, 1.52, 1.04);
-        ctx.strokeStyle = "#553320";
-        ctx.lineWidth = 0.09;
-        ctx.strokeRect(-0.76, -0.52, 1.52, 1.04);
-        ctx.restore();
       }
       ctx.save();
       if (this.bikes) {

@@ -92,10 +92,11 @@ def volumes(building, levels):
     """Divide a mapped roof between its homes, each at its own height."""
     outline = sh.Polygon(building["rings"][0], building["rings"][1:]).buffer(0)
     owners, taken = {}, []
-    # Homes at a corner, or above each other, reach for the same ground. The widest front takes all of
-    # its own strip first, so that two homes never alternate.
+    # Homes at a corner, or above each other, reach for the same ground. One takes all of its own
+    # strip before the next, so that two homes never alternate: those that differ from the shared roof
+    # go first, then the widest.
     fronts = [(math.dist(f["a"], f["b"]), f, h) for faces in levels.values() for f, h in faces]
-    for wide, face, h in sorted(fronts, key=lambda front: -front[0]):
+    for wide, face, h in sorted(fronts, key=lambda front: (front[2] == building["h"], -front[0])):
         a, b, back = inward(face)
         spots = grid(face, np.arange(0.5, DEPTH, 1), (0.5 / wide, 1 - 0.5 / wide, max(2, round(wide))))
         free = np.ones(len(spots), bool)
@@ -118,6 +119,15 @@ def volumes(building, levels):
                 rings = [list(r.coords)[:-1] for r in [piece.exterior, *piece.interiors]]
                 result.append({"h": h, "rings": [[[round(x, 1), round(z, 1)] for x, z in r] for r in rings]})
     return result
+
+
+def settle(building):
+    """A home left without a roof of its own takes the height of the roof behind its front."""
+    roofs = [(sh.Polygon(h["rings"][0], h["rings"][1:]), h["h"]) for h in building["homes"]]
+    for face in building["faces"]:
+        if "h" in face and all(h != face["h"] for _, h in roofs):
+            behind = sh.Point(grid(face, [1.5], (0.5, 0.5, 1))[0])
+            face["h"] = min(roofs, key=lambda roof: roof[0].distance(behind))[1]
 
 
 def measure(district, survey, drawn):
@@ -152,6 +162,7 @@ def measure(district, survey, drawn):
             levels[address] = [(f, h) for f in faces]
         if own:
             building["homes"] = volumes(building, levels)
+            settle(building)
     return changed
 
 

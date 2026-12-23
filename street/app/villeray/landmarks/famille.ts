@@ -123,7 +123,7 @@ function facade(kit: Kit) {
   }
   if (!kit.far) {
     kit.slab(F, rect(-8.75, 4.22, -5.65, 4.48), deep, deep + 0.07, white, { bevel: 0.01 });
-    letters(kit, F, "PEACE PAIX PACE SHALOM", -7.2, 4.29, 0.12, deep + 0.07, ink, { width: 1.35 });
+    letters(kit, F, "PEACE PAIX SHALOM", -7.2, 4.29, 0.12, deep + 0.07, ink, { width: 1.35 });
     kit.slab(F, rect(-3.8, 2.75, -2.85, 3.2), deep, deep + 0.07, white, { bevel: 0.01 });
     for (const y of [3.06, 2.96, 2.86]) kit.slab(F, rect(-3.65, y, -3, y + 0.04), deep + 0.06, deep + 0.08, ["paint", "#a4394a"], { bevel: 0 });
     for (const a of [-8.42, -5.98]) kit.block(F, a, 0.16, 3.5, 3.85, deep, deep + 0.2, iron, 0.02);
@@ -242,8 +242,8 @@ function body(kit: Kit) {
   clerestory(kit, R, 6.9, 3, siding, 0.9);
   if (!kit.far) {
     kit.slab(R1, rect(1.05, 4.05, 3.55, 4.6), 0, 0.06, white, { bevel: 0.01 });
-    letters(kit, R1, "ÉGLISE HOLY FAMILY PARISH", 2.3, 4.36, 0.11, 0.06, ["paint", "#3d5276"], { width: 0.85 });
-    letters(kit, R1, "7355 LAJEUNESSE", 2.3, 4.15, 0.09, 0.06, ["paint", "#a4394a"], { width: 1.2 });
+    letters(kit, R1, "ÉGLISE HOLY FAMILY CHURCH", 2.3, 4.36, 0.11, 0.06, ["paint", "#3d5276"], { width: 0.85 });
+    letters(kit, R1, "7355 LAJEUNESSE AVE.", 2.3, 4.15, 0.09, 0.06, ["paint", "#a4394a"], { width: 1.2 });
   }
   const stub = between([nave.right, 9.8], [5.5, 9.8]);
   kit.wall(stub, rect(0, -1, 2.45, 7.75), brick, [

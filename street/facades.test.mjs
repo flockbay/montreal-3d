@@ -16,6 +16,7 @@ import {
   frontageFrame,
   facadeMeshes,
   flatTriangles,
+  isShutter,
   wallRing,
   yardSpans,
 } from "./app/villeray/facades.ts";
@@ -508,4 +509,12 @@ test("a roof face keeps its whole area whichever way it leans", () => {
     ]),
     12,
   );
+});
+
+test("a narrow blue piece of a brick wall is a shutter, and brick stays brick", () => {
+  assert.ok(isShutter([0.65, 0.97, 0, 0.95, "#A7B3C0"], 3));
+  assert.ok(!isShutter([0.65, 0.97, 0, 0.95, "#655046"], 3), "brown brick");
+  assert.ok(!isShutter([0, 5, 0, 0.95, "#A7B3C0"], 3), "a painted wall");
+  assert.ok(!isShutter([0.65, 0.97, 0, 0.95, "#A7B3C0"], 7), "stucco");
+  assert.ok(!isShutter([0.65, 0.97, 0, 0.95], 3), "the colour of the wall");
 });

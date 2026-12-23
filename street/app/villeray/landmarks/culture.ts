@@ -2,7 +2,7 @@ import type { Site } from "./index.ts";
 import { arch, between, circle, facing, reach, rect, type Finish, type Frame, type Kit, type Opening, type P2, type P3 } from "./kit.ts";
 import { box, door, letters, parapet, row, vent } from "./parts.ts";
 
-const brick: Finish = ["brick", "#75584b"];
+const brick: Finish = ["brick", "#6d5a51"];
 const stone: Finish = ["limestone", "#b9b2a4"];
 const footing: Finish = ["ashlar", "#aba69a"];
 const cap: Finish = ["limestone", "#8d8a83"];
@@ -312,7 +312,7 @@ function garden(kit: Kit) {
 function ground(kit: Kit) {
   if (kit.far) return;
   const pale: Finish = ["ashlar", "#b3afa5"];
-  const red: Finish = ["brick", "#8a5748"];
+  const red: Finish = ["brick", "#7d5d51"];
   const path = (v: number) => 4 - ((v - 30.5) * 25) / 28;
   const n = 18,
     [v0, v1] = [29.7, 57];
@@ -437,7 +437,7 @@ function build(kit: Kit) {
     const wall = (p: P2, q: P2) => between(...half(p, q));
     const plain = (p: P2, q: P2, y0: number, y1: number) => kit.wall(wall(p, q), rect(0, y0, reach(p, q), y1), brick);
     flank(kit, wall([e, 25.9], [e, -11.3]), 37.2, s > 0 ? 40 : 240);
-    blank(kit, wall([17.25, 29.6], [22.2, 29.6]), 4.95, s);
+    blank(kit, wall([17.25, 29.6], [22.2, 29.6]), 4.95, s > 0 ? 1 : 0);
     blank(kit, wall([22.2, -15], [17, -15]), 5.2);
     landing(kit, wall([22.2, 29.6], [22.2, 25.9]), 3.7);
     landing(kit, wall([22.2, -11.3], [22.2, -15]), 3.7);

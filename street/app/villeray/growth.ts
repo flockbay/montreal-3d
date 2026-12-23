@@ -68,7 +68,7 @@ export const habits: Record<Form, Habit> = {
   ornamental: habit("small", 0.27, 0.52, 2.2, 0.1, 0.38, 1, 0.15),
   ginkgo: habit("fan", 0.22, 0.36, 1.7, 0.2, 0.55, 0.8, -0.1),
   spruce: habit("spruce", 0.05, 0, 1, 0, 0, 1),
-  pine: habit("pine", 0.28, 0.5, 2.1, 0.12, 0.62, 0.8, -0.5),
+  pine: habit("pine", 0.2, 0.22, 1.6, 0, 0, 0.8),
   larch: habit("larch", 0.12, 0, 1, 0, 0, 0.75),
   shrub: habit("small", 0.02, 0.45, 2.1, 0.25, 0.3, 1, -0.1),
   hedge: habit("small", 0.01, 0.5, 5, 0.3, 0.08, 1.25, -0.2),
@@ -192,7 +192,7 @@ function colonise(form: Form, R: number, H: number, rand: Random, seed: number, 
     const w = outline(form, t) * bump;
     if (d > w || rand() > 0.25 + 0.75 * Math.pow(d / Math.max(w, 0.05), 2)) continue;
     const p = new T.Vector3(d * Math.cos(a), t, d * Math.sin(a));
-    if (noise(p.x * 2.4 + 20, p.y * 4 + 20, p.z * 2.4 + 20) < gaps * 0.5) continue;
+    if (noise(p.x * 2.4 + 20, p.y * 4 + 20, p.z * 2.4 + 20) < gaps * 0.3) continue;
     points.push(p.set(p.x * R, H * base + t * tall, p.z * R));
   }
   const tree = new Skeleton();
@@ -283,7 +283,8 @@ function tiered(form: Form, R: number, H: number, rand: Random, age: Age) {
     const y = 0.02 + (i / rungs) * (H * 0.985);
     spine.push((tip = tree.add(new T.Vector3(0.012 * R * Math.sin(y), y, 0.012 * R * Math.cos(y * 1.3)), tip)));
   }
-  const tiers = age === "young" ? 15 : age === "grown" ? 24 : 32;
+  const airy = form === "pine";
+  const tiers = airy ? (age === "great" ? 17 : 13) : age === "young" ? 15 : age === "grown" ? 24 : 32;
   let turn = 0;
   for (let i = 0; i < tiers; i++) {
     const t = 1 - Math.pow(1 - (i + 0.3 + 0.4 * rand()) / tiers, 1.25);
@@ -293,7 +294,7 @@ function tiered(form: Form, R: number, H: number, rand: Random, age: Age) {
     turn += 1.1;
     for (let k = 0; k < boughs; k++) {
       const a = turn + ((k + (rand() - 0.5) * 0.55) / boughs) * Math.PI * 2;
-      const length = R * outline(form, t) * (0.74 + 0.36 * rand()) + 0.04 * R;
+      const length = R * outline(form, t) * (airy ? 0.55 + 0.55 * rand() : 0.74 + 0.36 * rand()) + 0.04 * R;
       const out = new T.Vector3(Math.cos(a), 0, Math.sin(a));
       const pieces = length > R * 0.35 ? 5 : 3;
       let at = from;
@@ -346,7 +347,7 @@ function sprays(form: Form, tree: Skeleton, R: number, H: number, rand: Random, 
   };
   const wild = (k: number) =>
     new T.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(2 * k);
-  if (form === "spruce" || form === "larch") {
+  if (form === "spruce" || form === "larch" || form === "pine") {
     const boughs = tree.nodes.filter((n) => n.parent >= 0 && Math.hypot(n.at.x, n.at.z) > R * 0.05);
     const each = count / boughs.length;
     for (const n of boughs) {
@@ -354,10 +355,17 @@ function sprays(form: Form, tree: Skeleton, R: number, H: number, rand: Random, 
       const outward = new T.Vector3(n.at.x, 0, n.at.z).normalize();
       const across = new T.Vector3(-outward.z, 0, outward.x);
       // More of them grow by the stem, which would show as a dark pole.
-      const inner = Math.hypot(n.at.x, n.at.z) < R * 0.4 ? 1.6 : 0.8;
+      const core = Math.hypot(n.at.x, n.at.z) < R * 0.4;
+      const inner = form === "pine" ? (core ? 0.5 : 1.25) : core ? 1.6 : 0.6;
       const share = Math.floor(each * inner + rand());
       for (let k = 0; k < share; k++) {
         const at = from.clone().lerp(n.at, rand());
+        if (form === "pine") {
+          // Tufts stand up along the outer half of every bough, with air between the tiers.
+          const way = outward.clone().multiplyScalar(0.7).addScaledVector(across, (rand() - 0.5) * 1.6);
+          add(at, way.setY(0.15 + 0.6 * rand()), new T.Vector3(0, 1, 0).add(wild(0.8)), size * (0.65 + 0.5 * rand()));
+          continue;
+        }
         if (k % 5 > 2) {
           // Twigs that hang from the bough hide the stem from the side.
           const down = outward.clone().multiplyScalar(0.35).addScaledVector(across, (rand() - 0.5) * 1.3);
@@ -376,12 +384,12 @@ function sprays(form: Form, tree: Skeleton, R: number, H: number, rand: Random, 
       }
     }
     // Inner twigs hang around the stem and hide it between the tiers.
-    const sheath = form === "spruce" ? Math.round(count * 0.09) : 0;
+    const sheath = form === "spruce" ? Math.round(count * 0.15) : 0;
     for (let k = 0; k < sheath; k++) {
       const t = (k + rand()) / sheath,
         a = k * 2.39996;
       const out = new T.Vector3(Math.cos(a), 0, Math.sin(a));
-      const at = out.clone().multiplyScalar(R * (0.1 + 0.16 * rand()) * (1.05 - t));
+      const at = out.clone().multiplyScalar(R * (0.07 + 0.16 * rand()) * (1.05 - t));
       at.y = H * (base + 0.05 + t * (0.88 - base));
       const way = new T.Vector3(-out.z, 0, out.x).multiplyScalar(rand() - 0.5).addScaledVector(out, 0.2);
       add(at, way.setY(-0.9), out.add(wild(0.3)), size * (0.8 + 0.4 * rand()));
@@ -406,7 +414,7 @@ function sprays(form: Form, tree: Skeleton, R: number, H: number, rand: Random, 
     const n = twigs[Math.floor(place * twigs.length)];
     const outward = n.at.clone().sub(heart);
     outward.divide(new T.Vector3(R, H * (1 - base) * 0.5, R)).normalize();
-    const at = held ? n.at.clone().lerp(tree.nodes[n.parent].at, rand()) : n.at.clone().add(wild(step * 0.7));
+    const at = held ? n.at.clone().lerp(tree.nodes[n.parent].at, rand()) : n.at.clone().add(wild(step * 0.8));
     const way = n.way
       .clone()
       .multiplyScalar(0.55)
@@ -479,7 +487,8 @@ function geometry(parts: Record<string, [number[], number]>, index: number[]) {
   g.setIndex(index);
   return g;
 }
-function leafGeometry(leaves: Spray[], R: number, H: number, open: Openness) {
+/** `slim` narrows the sprays: shoots of conifers are long and thin. */
+function leafGeometry(leaves: Spray[], R: number, H: number, open: Openness, slim = 1) {
   const position: number[] = [],
     reach: number[] = [],
     uv: number[] = [],
@@ -495,7 +504,7 @@ function leafGeometry(leaves: Spray[], R: number, H: number, open: Openness) {
       [0, 1],
     ]) {
       position.push(s.at.x / R, s.at.y / H, s.at.z / R);
-      const p = s.way.clone().multiplyScalar(v - 0.04).addScaledVector(s.side, u - 0.5).multiplyScalar(s.size);
+      const p = s.way.clone().multiplyScalar(v - 0.04).addScaledVector(s.side, (u - 0.5) * slim).multiplyScalar(s.size);
       reach.push(p.x, p.y, p.z, s.seed);
       uv.push(((s.cell % 2) + (flip ? 1 - u : u)) / 2, (Math.floor(s.cell / 2) + v) / 2);
       light.push(...ends[v]);
@@ -592,9 +601,9 @@ const needles: Record<Age, [number, number, number]> = {
 };
 const plenty: Record<Age, [number, number, number, number]> = {
   // Sprays close by and further off, their size in metres and the points that draw the boughs.
-  young: [620, 150, 0.36, 130],
-  grown: [2900, 620, 0.44, 430],
-  great: [5800, 1250, 0.55, 760],
+  young: [850, 210, 0.3, 130],
+  grown: [3900, 900, 0.36, 430],
+  great: [6150, 1600, 0.48, 760],
 };
 
 /** One plant: leaves and wood, in full and in a lighter version. */
@@ -603,14 +612,14 @@ export function growPlant(form: Form, age: Age, seed: number) {
   const { leaf, density } = habits[form];
   const rand = sequence(seed * 101 + form.length * 17 + H * 3);
   const low = form === "shrub" || form === "hedge";
-  const layered = form === "spruce" || form === "larch";
+  const layered = needled(leaf);
   let [many, few, size, points] = plenty[age];
   if (low) [many, few, size, points] = [96, 48, 0.29, 40];
-  if (needled(leaf)) [many, few, size] = needles[age];
+  if (layered) [many, few, size] = needles[age];
   if (layered) {
-    many *= 1.45;
+    many *= 1.6;
     few *= 1.45;
-    size *= 0.8;
+    size *= 0.84;
   }
   many = Math.round(many * density);
   few = Math.round(few * density);
@@ -623,7 +632,7 @@ export function growPlant(form: Form, age: Age, seed: number) {
   const fit = new T.Vector3(R / widest, H / top, R / widest);
   for (const n of tree.nodes) n.at.multiply(fit);
   for (const s of full) s.at.multiply(fit);
-  const open = openness(full, R, H, leaf === "spruce" ? 0.62 : leaf === "larch" || leaf === "pine" ? 0.4 : leaf === "fine" ? 0.27 : 0.38);
+  const open = openness(full, R, H, leaf === "spruce" ? 0.45 : leaf === "larch" || leaf === "pine" ? 0.28 : leaf === "fine" ? 0.27 : 0.38);
   const wider = Math.sqrt(many / few) * 0.88;
   const spare = sprays(form, tree, R, H, rand, few, size * wider);
   // Bigger sprays start further in, so that both versions have the same outline.
@@ -640,6 +649,7 @@ export function growPlant(form: Form, age: Age, seed: number) {
     return list;
   };
   const roundness = (r: number) => (r > 0.6 ? 12 : r > 0.25 ? 7 : r > 0.09 ? 4 : 3);
+  const slim = layered ? 0.55 : 1;
   return {
     form,
     age,
@@ -648,11 +658,11 @@ export function growPlant(form: Form, age: Age, seed: number) {
     height: H,
     trunk,
     near: {
-      leaves: leafGeometry(shuffle(full), R, H, open),
-      wood: woodGeometry(tree, R, H, open, layered ? 0.03 : 0.012, roundness, trunk),
+      leaves: leafGeometry(shuffle(full), R, H, open, slim),
+      wood: woodGeometry(tree, R, H, open, layered ? 0.045 : 0.017, roundness, trunk),
     },
     middle: {
-      leaves: leafGeometry(shuffle(spare), R, H, open),
+      leaves: leafGeometry(shuffle(spare), R, H, open, slim),
       wood: woodGeometry(tree, R, H, open, layered ? 0.2 : 0.06, (r) => (r > 0.6 ? 6 : 3), trunk),
     },
   };

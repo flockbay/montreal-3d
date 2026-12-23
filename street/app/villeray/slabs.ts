@@ -98,10 +98,8 @@ export function treeBeds(
       outer.every(([, z]) => z > cz + 81)
     )
       continue;
-    const [dx, dz] = direction(outer);
     for (const [x, z] of nearby) {
-      if (inside([x, z], outline))
-        beds.push({ x, z, angle: Math.atan2(dz, dx), outline });
+      if (inside([x, z], outline)) beds.push({ x, z, outline });
     }
   }
   return beds;

@@ -1,7 +1,7 @@
 import type { Site } from "./index.ts";
 import { between, facing, reach, rect, type Finish, type Frame, type Kit, type P2, type P3 } from "./kit.ts";
 import { bed, emblem, floor, shade, swingDoors } from "./metro.ts";
-import { letters, row, shrunk, vent } from "./parts.ts";
+import { row, shrunk, vent } from "./parts.ts";
 
 const buff: Finish = ["yellowbrick", "#988a72"];
 const rust: Finish = ["brick", "#7a5a48"];
@@ -140,7 +140,6 @@ function pavilion(kit: Kit) {
   brickWall(kit, [-3.65, -5.7], [-3.8, -2.8], [{ a: 0.12, w: 2.3, n: 2 }], { seed: 27, sill: 0.75 });
   if (!kit.far) {
     for (const [u, v] of [[-4.9, -1], [-5.2, 0.6], [-5.6, 2.2], [-5.3, 3.4]]) kit.block(facing(u, v, -75), 0, 0.34, eave - 0.2, eave, -0.12, 0.12, lamp, 0.02);
-    letters(kit, between([-4.1, -2.4], [-4, 2.75]), "2", 3.05, 1.95, 0.11, 0.01, ["paint", "#eceae4"]);
   }
   for (const [u, v] of [[2.9, -7.1], [5.4, -3.6], [3.4, 4]]) vent(kit, u, deck, v, steel, 0.4, 0.14);
 }
@@ -214,7 +213,6 @@ function east(kit: Kit) {
     }
     if (kit.far) return;
     for (const a of [0.27, (doors[0] + doors[1]) / 2, 4.83]) kit.block(wall, a, 0.52, low, h, 0, 0.07, block, 0.02);
-    letters(kit, wall, "7333", (doors[0] + doors[1]) / 2, 2.25, 0.1, 0.075, dark);
     for (const a of [0.5, 1.8, 3.3, 4.6]) kit.block(wall, a, 0.34, h - 0.22, h, 0.3, 0.6, lamp, 0.02);
   });
   // The canopy and its ribs.

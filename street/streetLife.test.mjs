@@ -19,7 +19,8 @@ const hooks = registerHooks({
 });
 const { carModels, parts, scale, stride } =
   await import("./app/villeray/carModels.ts");
-const { across, bankDepth } = await import("./app/villeray/winterStreets.ts");
+const { across, bankDepth, bankEnd } =
+  await import("./app/villeray/winterStreets.ts");
 const { axisPoint, lanesOf, lengthOf } = await import("./app/villeray/axes.ts");
 const { Kit } = await import("./app/villeray/kit.ts");
 const { clearing } = await import("./app/villeray/clearing.ts");
@@ -120,6 +121,18 @@ test("snowbanks are deep in the middle, thin at the rims and never even", () => 
   const mean = crests.reduce((a, b) => a + b) / crests.length;
   assert.ok(mean > 0.2 && mean < 0.9, `${mean}`);
   assert.ok(Math.max(...crests) - Math.min(...crests) > 0.2);
+});
+
+test("a snowbank sinks to nothing where it stops", () => {
+  assert.equal(bankEnd(-0.2), 0);
+  let before = 0;
+  for (let far = 0; far < 3; far += 0.1) {
+    const full = bankEnd(far);
+    assert.ok(full >= before && full - before < 0.08);
+    before = full;
+  }
+  assert.equal(before, 1);
+  for (const v of across) assert.equal(bankDepth(12, v, 3, 1, 0), 0);
 });
 
 test("lanes stay on the road and axes are walked at true distance", () => {

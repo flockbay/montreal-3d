@@ -1,6 +1,6 @@
 import type { Site } from "./index.ts";
 import { between, facing, rect, type Finish, type Frame, type Kit, type Opening, type P2, type P3 } from "./kit.ts";
-import { box, cross, door, handrail, letters, pave, plot, row, steps, tiers, vent } from "./parts.ts";
+import { box, cross, door, handrail, pave, plot, row, steps, tiers, vent } from "./parts.ts";
 
 const stone: Finish = ["yellowbrick", "#a19179"];
 const beds: Finish[] = ["#aa9b81", "#958772", "#a18e70", "#887c6a", "#b0a38c", "#9c8468"].map((c) => ["limestone", c]);
@@ -179,7 +179,7 @@ function facade(kit: Kit) {
       const [a0, b0, a1, b1] = [loop[0][0], loop[0][1], loop[1][0], loop[2][1]];
       kit.band(F, [[a0, b0], [a1, b0], [a1, b1], [a0, b1]], 0, 0.12, 0, 0.06, white, { closed: true });
     }
-  // Three pairs of red doors between white posts, under a slate blue band with the name.
+  // Three pairs of red doors between white posts, under a slate blue band with a cross.
   const deep = -0.33;
   kit.panel(F, rect(-3.9, floor, 3.9, 5.2), slateblue, deep);
   kit.slab(F, rect(-3.9, 4.12, 3.9, 5.2), deep, -0.03, slateblue, { bevel: 0.01, back: true });
@@ -189,9 +189,7 @@ function facade(kit: Kit) {
   if (!kit.far) {
     for (const a of [-3.22, -1.3, 1.3, 3.22]) kit.slab(F, rect(a - (Math.abs(a) > 2 ? 0.4 : 0.22), floor + 0.1, a + (Math.abs(a) > 2 ? 0.4 : 0.22), 4), deep, deep + 0.05, ["paint", "#8e8f92"]);
     kit.slab(F, rect(-1.15, 4.4, 1.15, 5.08), -0.03, 0.05, ["paint", "#2b3038"]);
-    letters(kit, F, "ST-MARK", 0.35, 4.72, 0.2, 0.055, white, { weight: 0.2 });
-    letters(kit, F, "COPTIC ORTHODOX CHURCH", 0.35, 4.53, 0.09, 0.055, white, { weight: 0.18 });
-    cross(kit, F.move(-0.78, 4.48, 0.05), 0.52, white, { t: 0.05, span: 0.5, at: 0.5, flare: 0.8 });
+    cross(kit, F.move(0, 4.48, 0.05), 0.52, white, { t: 0.05, span: 0.5, at: 0.5, flare: 0.8 });
     for (const a of [-2.3, 2.3]) kit.block(F, a, 0.3, 5, 5.1, -0.03, 0.25, iron);
   }
   crucifix(kit, F.move(5.85, 3.75, 0));

@@ -445,7 +445,7 @@ export async function start(
     lens.look.exposure = 1.42;
     lens.look.adapt = 0.85;
     if (season === "winter") lens.look.white.set(1.0, 1.0, 1.01);
-    else lens.look.white.set(1.02, 1.01, 0.94);
+    else lens.look.white.set(1.01, 1.0, 0.975);
     center = [Infinity, Infinity];
     trees.setSeason(season);
     paths.snow.value = season === "winter" ? 1 : 0;

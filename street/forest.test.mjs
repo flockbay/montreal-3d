@@ -70,6 +70,7 @@ test("Both versions of a grown plant fill its measured radius and height", () =>
     ["silver", "great"],
     ["locust", "grown"],
     ["spruce", "grown"],
+    ["pine", "great"],
     ["column", "grown"],
     ["shrub", "young"],
   ]) {
@@ -138,6 +139,17 @@ test("Species keep their own habit and colour in every season", () => {
   assert.equal(leafColors(maple, 3, "summer")[2] ?? 1, 1);
   assert.equal(hue(spruce, "autumn"), hue(spruce, "winter"));
   assert.deepEqual([ageOf(1, 4), ageOf(3, 9), ageOf(7, 18)], ["young", "grown", "great"]);
+});
+test("A pine carries its boughs in tiers that shorten towards the top", () => {
+  const { position } = growPlant("pine", "great", 1).near.leaves.attributes;
+  const reach = (low, high) => {
+    let far = 0;
+    for (let i = 0; i < position.count; i++)
+      if (position.getY(i) > low && position.getY(i) < high)
+        far = Math.max(far, Math.hypot(position.getX(i), position.getZ(i)));
+    return far;
+  };
+  assert.ok(reach(0.85, 1) < 0.65 * reach(0.3, 0.5));
 });
 test("Trees of private yards stand inside the district at believable sizes", () => {
   const yards = read("greenery/yard-trees");

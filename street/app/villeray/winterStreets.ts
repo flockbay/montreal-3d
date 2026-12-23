@@ -34,31 +34,65 @@ const ramp = (a: number, b: number, x: number) => {
 
 /** Metres across a bank, from the sidewalk to the lane, zero at the kerb. */
 export const across = [
-  -0.62, -0.46, -0.26, -0.06, 0.14, 0.36, 0.62, 0.92, 1.3, 1.7, 2.05, 2.3,
+  -0.62, -0.48, -0.32, -0.16, 0, 0.16, 0.32, 0.5, 0.7, 0.92, 1.16, 1.42, 1.72,
+  2.05, 2.3,
 ];
+
+/** Frozen blocks the plough threw up: round tops from 0 to 1 on a loose grid. */
+function chunks(x: number, y: number) {
+  const i = Math.floor(x),
+    j = Math.floor(y);
+  let top = 0;
+  for (let a = i - 1; a <= i + 1; a++)
+    for (let b = j - 1; b <= j + 1; b++) {
+      const size = 0.45 + 0.5 * lot(a + 31, b);
+      const far =
+        Math.hypot(
+          x - a - 0.2 - 0.6 * lot(a, b),
+          y - b - 0.2 - 0.6 * lot(b, a + 57),
+        ) / size;
+      if (far < 1) top = Math.max(top, Math.sqrt(1 - far * far) * size);
+    }
+  return top;
+}
+
+/** How much of a bank stands `far` metres from where it stops: a rounded end. */
+export function bankEnd(far: number) {
+  const t = Math.max(0, Math.min(1, far / 2.4));
+  return t * t * (3 - 2 * t);
+}
 
 /**
  * How deep the plough left the snow, `s` metres along a kerb and `v` metres
  * from it. `lane` says how close parked cars are: snow stays between them.
+ * Towards an end, `full` goes to zero and the bank gets lower and narrower.
  */
-export function bankDepth(s: number, v: number, seed: number, lane: number) {
+export function bankDepth(
+  s: number,
+  v: number,
+  seed: number,
+  lane: number,
+  full = 1,
+) {
+  if (full <= 0) return 0;
   const swell = noise(s * 0.16, seed) * 0.75 + noise(s * 0.55, seed + 9) * 0.45;
-  const block = noise(s * 1.25 + v * 0.5, v * 1.7 + seed);
   const lumps =
-    0.28 +
-    0.55 * noise(s * 0.8 + seed, v * 1.3) +
-    0.3 * noise(s * 2.1 - v, v * 2.6 + seed) +
-    0.9 * (1 - Math.abs(2 * block - 1)) * noise(s * 0.4, seed + 2);
-  const top = 0.14 + 0.4 * swell;
-  const side = v < 0.12 ? (v - 0.12) / 0.74 : (v - 0.12) / (0.6 + 0.42 * swell);
+    0.42 +
+    0.45 * noise(s * 0.8 + seed, v * 1.3) +
+    0.95 * chunks(s * 1.25 + seed, v * 1.5 + seed);
+  const top = 0.16 + 0.42 * swell;
+  const narrow = 0.45 + 0.55 * full;
+  const side =
+    (v < 0.12 ? (v - 0.12) / 0.74 : (v - 0.12) / (0.62 + 0.45 * swell)) /
+    narrow;
   const ridge = top * Math.max(0, 1 - side * side) ** 1.15;
-  const end = 1.75 + 0.5 * noise(s * 0.8, seed + 4);
+  const end = 1.8 + 0.45 * noise(s * 0.8, seed + 4);
   const left =
     lane *
-    (0.15 + 0.17 * noise(s * 0.7, v + seed)) *
-    ramp(end + 0.25, end - 0.35, v) *
+    (0.2 + 0.2 * noise(s * 0.7, v + seed)) *
+    ramp(end + 0.25, end - 0.45, v) *
     ramp(-0.4, 0.1, v);
-  return Math.max(ridge, left) * lumps;
+  return Math.max(ridge, left) * lumps * full;
 }
 
 /** Ploughed banks along the kerbs, and the slush that tyres leave in the lanes. */
@@ -92,7 +126,9 @@ export function winterStreets(
       `
       varying vec3 lay; varying vec3 spotAt;
       uniform sampler2D aggregate,fractured,castStone;
-      float read(sampler2D scan,vec2 p,float mean){ return textureSize(scan,0).x<2?0.:texture2D(scan,p).r-mean; }
+      // Blurred, so that the grain of the scans gives way to clods of snow.
+      float blur=4.2;
+      float read(sampler2D scan,vec2 p,float mean){ return textureSize(scan,0).x<2?0.:texture2D(scan,p,blur).r-mean; }
       // Steep sides are read from the side, so that nothing stretches down them.
       vec3 faces;
       float crust(sampler2D scan,float size,float mean){
@@ -107,25 +143,26 @@ export function winterStreets(
           float near_=1.-smoothstep(.01,.08,max(fwidth(spotAt.x),fwidth(spotAt.z)));
           faces=pow(abs(inverseTransformDirection(normalize(vNormal),viewMatrix)),vec3(3.));
           faces/=faces.x+faces.y+faces.z;
-          float lumps=crust(castStone,.41,.49), crumbs=crust(aggregate,.29,.51);
-          float clods=.5+lumps*2.2+crumbs*1.5;
-          float grit=crust(aggregate,1.1,.51)*near_;
+          float lumps=crust(castStone,.19,.49), crumbs=crust(aggregate,.13,.51);
+          float clods=.5+lumps*2.4+crumbs*1.1;
+          blur=1.;
+          float grit=crust(aggregate,.8,.51)*near_;
           float broad=.5+read(castStone,spotAt.xz*.13,.49)*3.;
           // The side towards the traffic takes the spray, and the crust turns grey with it.
           float spray=smoothstep(-.3,.75,lay.y+(clods-.5)*.55+(broad-.5)*.5);
           float low=1.-smoothstep(.02,.3,lay.x+(clods-.5)*.14);
-          float dirt=clamp(.24+spray*(.7+.5*low)+low*.5+(broad-.5)*.7+(clods-.5)*.5,0.,1.);
-          vec3 clean=vec3(.76,.78,.8)*(.9+.16*clods);
-          vec3 soiled=mix(vec3(.2,.165,.125),vec3(.46,.415,.355),clamp(clods,0.,1.));
+          float dirt=clamp(.02+spray*(.6+.45*low)+low*.4+(broad-.5)*.6+(clods-.5)*.4,0.,1.);
+          vec3 clean=vec3(.88,.9,.925)*(.92+.14*clods);
+          vec3 soiled=mix(vec3(.24,.23,.215),vec3(.52,.51,.49),clamp(clods,0.,1.));
           diffuseColor.rgb=mix(clean,soiled,dirt*.94);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.1,.085,.07),smoothstep(.06,.15,-grit)*(.12+dirt*.65));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.125,.115),smoothstep(.1,.2,-grit)*dirt*.45);
           `,
         )
         .replace(
           "#include <normal_fragment_maps>",
           `
           // The height of the crust, turned into a slope across the picture.
-          float high=(lumps*.045+crumbs*.012)*(1.-smoothstep(.015,.08,max(fwidth(spotAt.x),fwidth(spotAt.z))));
+          float high=(lumps*.16+crumbs*.05)*(1.-smoothstep(.015,.08,max(fwidth(spotAt.x),fwidth(spotAt.z))));
           vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition);
           vec3 r1=cross(sy,normal), r2=cross(normal,sx);
           float det=dot(sx,r1);
@@ -154,21 +191,28 @@ export function winterStreets(
         "#include <map_fragment>",
         `
         // Two tracks for each lane, wandering a little.
-        float sway=(soft(vec2(at.x*.07,at.z))-.5)*.5;
-        float beside=9.;
-        for(int i=0;i<4;i++) if(middles[i]<50.) beside=min(beside,abs(abs(at.y+sway-middles[i])-.76));
-        float grain=soft(street*21.), clods=soft(street*5.3), broad=soft(street*.8), long_=soft(vec2(at.x*.35,at.y*5.));
-        float patchy=soft(vec2(at.x*.09,at.y*.6+at.z));
-        float track=1.-smoothstep(.12,.62,beside+(clods-.5)*.24+(long_-.5)*.42+(patchy-.5)*.5);
-        float middle=smoothstep(.0,1.,min(1.,beside/.8));
-        float cover=mix(.5+.45*broad+.3*(clods-.5),.22*long_+.1*clods,track);
-        vec3 wet=vec3(.23,.18,.13)*(.72+.5*clods), pale=vec3(.5,.435,.365)*(.88+.2*grain);
-        // Between the tracks it stays paler; beside them it is thrown up brown.
-        vec3 c=mix(wet,pale,clamp(middle*.6+broad*.7+patchy*.4-.65,0.,1.));
-        c=mix(c,vec3(.17,.14,.108),smoothstep(.7,.92,grain)*.4);
-        c=mix(c,vec3(.115,.092,.066),track*.6);
+        float sway=(soft(vec2(at.x*.05,at.z))-.5)*.35, aside=99.;
+        for(int i=0;i<4;i++) if(middles[i]<50.) aside=min(aside,abs(at.y+sway-middles[i]));
+        float beside=abs(aside-.76);
+        float grain=soft(street*19.), clods=soft(street*6.1), broad=soft(street*.7);
+        float streaks=soft(vec2(at.x*1.1,at.y*6.)), long_=soft(vec2(at.x*.12,at.y*2.3+at.z));
+        // Tyres clear the asphalt down to its wet dark face.
+        float track=1.-smoothstep(.2,.36,beside+(streaks-.5)*.14+(long_-.5)*.12+(clods-.5)*.06);
+        // Slush lies between the tracks and in a rim where they throw it.
+        float heaped=(1.-smoothstep(1.05,1.75,aside+(clods-.5)*.3+(broad-.5)*.5));
+        vec3 slush_=vec3(.4,.402,.4)*(.72+.34*clods+.2*grain)*(.9+.2*long_);
+        // Farther out the road has dried, white with salt.
+        float salt=clamp(.5+(broad-.5)*1.1+(streaks-.5)*.3+(long_-.5)*.35+(clods-.5)*.3,0.,1.);
+        vec3 dry=mix(vec3(.3,.3,.297),vec3(.66,.66,.65),salt);
+        vec3 c=mix(dry,slush_,heaped);
+        float cover=mix(.5+.4*salt,.72+.25*clods,heaped);
+        // Seen low, the wet tracks shine with the sky.
+        float low=pow(1.-clamp(abs(dot(normalize(vViewPosition),normalize(vNormal))),0.,1.),5.);
+        vec3 wet=vec3(.06,.062,.066)*(.8+.4*grain)+vec3(.2,.22,.25)*low;
+        c=mix(c,wet,track);
+        cover=mix(cover,.93-.12*long_,track);
         float ends=smoothstep(0.,6.,at.w);
-        diffuseColor=vec4(c,clamp(mix(cover,.42+.12*track,track*.8),0.,.96)*ends);
+        diffuseColor=vec4(c,clamp(cover,0.,.96)*ends);
         `,
       );
   };
@@ -242,6 +286,27 @@ export function winterStreets(
           }))
           .filter(({ x, z }) => passes(points, [x, z], half + 2));
         const steps = Math.max(2, Math.round((b - a) / pace));
+        // Metres to the nearest place without a bank: an end, a driveway, a way dug to a car.
+        const stops = Array.from({ length: steps + 1 }, (_, i) => {
+          const s = a + ((b - a) * i) / steps;
+          const kerb = axisPoint(points, s, side * half);
+          const stretch = Math.floor(s / 13);
+          const cut = (stretch + 0.2 + 0.6 * lot(stretch, seed)) * 13;
+          return i === 0 ||
+            i === steps ||
+            driveway(...kerb) ||
+            (lot(seed, stretch) < 0.45 && Math.abs(s - cut) < 0.3) ||
+            cleared.some(
+              ([x, z, r]) => Math.hypot(kerb[0] - x, kerb[1] - z) < r * 0.75,
+            )
+            ? 0
+            : Infinity;
+        });
+        const step = (b - a) / steps;
+        for (let i = 1; i <= steps; i++)
+          stops[i] = Math.min(stops[i], stops[i - 1] + step);
+        for (let i = steps - 1; i >= 0; i--)
+          stops[i] = Math.min(stops[i], stops[i + 1] + step);
         let last = -1;
         for (let i = 0; i <= steps; i++) {
           const s = a + ((b - a) * i) / steps;
@@ -250,15 +315,6 @@ export function winterStreets(
             last = -1;
             continue;
           }
-          let clear = Math.min(ramp(0, 2.2, s - a), ramp(0, 2.2, b - s));
-          if (driveway(...kerb)) clear = 0;
-          for (const [x, z, r] of cleared)
-            clear *= ramp(r * 0.6, r, Math.hypot(kerb[0] - x, kerb[1] - z));
-          // Here and there somebody dug a way through to a car.
-          const stretch = Math.floor(s / 13);
-          const cut = (stretch + 0.2 + 0.6 * lot(stretch, seed)) * 13;
-          if (lot(seed, stretch) < 0.6)
-            clear *= 0.08 + 0.92 * ramp(0.3, 0.75, Math.abs(s - cut));
           const beside = near.filter(
             ({ x, z }) => Math.hypot(x - kerb[0], z - kerb[1]) < 9,
           );
@@ -272,7 +328,8 @@ export function winterStreets(
           );
           const at = places.length / 3;
           across.forEach((v, k) => {
-            const wander = (noise(s * 0.7, seed + k * 0.6) - 0.5) * 0.34;
+            // Neighbouring rows wander together, so the snow never folds over.
+            const wander = (noise(s * 0.7, seed + k * 0.12) - 0.5) * 0.34;
             const [x, z] = axisPoint(points, s, side * (half - v - wander));
             let free = Infinity;
             for (const car of beside) {
@@ -289,9 +346,14 @@ export function winterStreets(
             const rim = k === 0 || k === across.length - 1;
             const deep = rim
               ? 0
-              : bankDepth(s, v, seed, lane) *
-                clear *
-                (0.12 + 0.88 * ramp(-0.08, 0.42, free));
+              : bankDepth(
+                  s,
+                  v,
+                  seed,
+                  lane,
+                  bankEnd(stops[i] - 0.5 * noise(s * 0.9 + 7, v * 1.4 + seed)),
+                ) *
+                (0.12 + 0.88 * ramp(-0.08, 0.34, free));
             // Snow too thin to matter sinks out of sight.
             const sunk = deep < 0.035 ? 0.09 : 0;
             places.push(

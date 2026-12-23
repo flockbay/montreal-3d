@@ -25,7 +25,9 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] [Use every Mapillary photo](LEARNINGS.md#more-photos): the project's own client, any contributor, flat photos included.
 - [x] [Read 100 homes on Henri-Julien from photos without leaves](LEARNINGS.md#bare-trees). 95 passed.
 - [x] [Draw all of Parc Jarry](LEARNINGS.md#parc-jarry): fields, courts, pools and stadium.
-- [ ] Run the park method on another Villeray park without tracing anything by hand.
+- [x] [Run the park method on the other Villeray parks without tracing anything by hand](LEARNINGS.md#second-pass).
+- [ ] Measure memory and frame time on a real iPhone.
+- [ ] Add a few people, if they can look right up close.
 - [x] [Read 804 more homes on six streets](LEARNINGS.md#six-streets). 733 drawn.
 - [x] [Read the remaining homes with five city panoramas without leaves](LEARNINGS.md#main-streets).
 - [ ] Read the fronts narrower than 4.4 m.

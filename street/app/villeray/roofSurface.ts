@@ -104,6 +104,11 @@ export function roofMaterial(noise: T.Texture, snow: { value: number }) {
         float roll=floor(spot.x/.98);
         float seams=ruled(spot.x,.98,.013);
         float ends=ruled(spot.y+fract(sin(roll*12.99)*437.)*9.6,9.6,.013);
+        if (kind<2) {
+          // The aerial photograph warms greys and flattens them.
+          float level=dot(tint,vec3(.3,.6,.1));
+          tint=mix(vec3(level),tint,.66)*vec3(.97,1.,1.07)*mix(.66,1.1,smoothstep(.1,.42,level));
+        }
         if (kind==0) {
           tint*=1.+cloud*.34+blot*.24+(fine.r-.5)*.5+(texture2D(noise,spot/.61).r-.5)*.36;
           tint*=1.-.16*max(seams,ends);
