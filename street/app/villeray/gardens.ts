@@ -1,4 +1,5 @@
 import * as T from "three";
+import { shownOnce } from "./pictures.ts";
 import { height, type District } from "./geo";
 import { ageOf, leafColors, profile, trunkRadius, type Forest } from "./forest";
 import {
@@ -107,6 +108,9 @@ function instances(
       name,
       new T.InterleavedBufferAttribute(buffer, size, offset),
     );
+  // The numbers behind the shape may be gone by the time these are asked for.
+  if (!shape.boundingSphere) shape.computeBoundingSphere();
+  g.boundingSphere = shape.boundingSphere;
   g.instanceCount = 0;
   g.userData = shape.userData;
   return g;
@@ -404,18 +408,26 @@ export function gardens(
   const keep = <M extends T.Material>(m: M) => (materials.push(m), m);
   const painted = typeof document !== "undefined" && Boolean(bark);
   const sheets = new Map<Leaf | "twigs", T.CanvasTexture>();
-  const sheet = (leaf: Leaf | "twigs") => {
-    if (!painted) return null;
-    if (!sheets.has(leaf))
-      sheets.set(leaf, leafSheet(leaf, phone ? 768 : 1024));
-    return sheets.get(leaf)!;
-  };
   // Trees further off wear whole boughs on each card, and bare twigs keep their sheet.
   const boughs = new Map<Leaf | "twigs", T.CanvasTexture>();
+  function draw(leaf: Leaf | "twigs") {
+    if (sheets.has(leaf)) return;
+    const sprays = leafSheet(leaf, phone ? 768 : 1024);
+    sheets.set(leaf, sprays);
+    boughs.set(
+      leaf,
+      leaf === "twigs" ? sprays : shownOnce(boughSheet(sprays, 512)),
+    );
+    shownOnce(sprays);
+  }
+  const sheet = (leaf: Leaf | "twigs") => {
+    if (!painted) return null;
+    draw(leaf);
+    return sheets.get(leaf)!;
+  };
   const bough = (leaf: Leaf | "twigs") => {
-    const sprays = sheet(leaf);
-    if (!sprays || leaf === "twigs") return sprays;
-    if (!boughs.has(leaf)) boughs.set(leaf, boughSheet(sprays, 512));
+    if (!painted) return null;
+    draw(leaf);
     return boughs.get(leaf)!;
   };
   const cards = (leaf: Leaf | "twigs", level: "near" | "middle") =>

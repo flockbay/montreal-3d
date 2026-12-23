@@ -1,6 +1,8 @@
 import * as T from "three";
+import { shownOnce } from "./pictures.ts";
 import type { Sight } from "./sight.ts";
 import { finest } from "./light.ts";
+import { once } from "./uploads.ts";
 import { takeSnow } from "./snowfall.ts";
 import type { District, Face, Roof, Point } from "./geo";
 import { craft } from "./craft.ts";
@@ -348,7 +350,17 @@ function approach(
 
 // The share of a pixel under which a bar leaves no trace in the picture.
 const faintest = 0.2;
-const thicknesses = new WeakMap<T.Object3D, number[]>();
+const thicknesses = new WeakMap<T.Object3D, Float32Array>();
+// Shadow maps skip the thinnest. These two hold on to nothing of what made a mesh.
+const drawn = new WeakMap<T.Object3D, number>();
+const skipFinest: T.Object3D["onBeforeShadow"] = (_, object, __, map) => {
+  const mesh = object as T.Object3D as T.InstancedMesh;
+  drawn.set(mesh, mesh.count);
+  mesh.count = countAbove(thicknesses.get(mesh)!, finest(map));
+};
+const showAgain: T.Object3D["onAfterShadow"] = (_, object) => {
+  (object as T.Object3D as T.InstancedMesh).count = drawn.get(object)!;
+};
 /** The middle one of a box's three sizes: a bar's width, a board's height. */
 function thickness({ elements: e }: T.Matrix4) {
   return [0, 4, 8]
@@ -356,7 +368,7 @@ function thickness({ elements: e }: T.Matrix4) {
     .sort((a, b) => a - b)[1];
 }
 /** How many of the values, which only go down, are at least `least`. */
-export function countAbove(values: number[], least: number) {
+export function countAbove(values: ArrayLike<number>, least: number) {
   let from = 0,
     to = values.length;
   while (from < to) {
@@ -444,7 +456,7 @@ export function cutsNearby(cuts: Cut[]) {
   });
   const texture = new T.DataTexture(data, cutsWide, cutsLong);
   texture.needsUpdate = true;
-  return texture;
+  return shownOnce(texture);
 }
 
 function driveway(
@@ -866,14 +878,13 @@ export function facadeMeshes(
         mesh.setColorAt(i, new T.Color(color));
       });
       mesh.computeBoundingSphere();
-      const thick = order.map((o) => o.thick);
-      thicknesses.set(mesh, thick);
-      let drawn = 0;
-      mesh.onBeforeShadow = (_, __, ___, map) => {
-        drawn = mesh.count;
-        mesh.count = countAbove(thick, finest(map));
-      };
-      mesh.onAfterShadow = () => void (mesh.count = drawn);
+      thicknesses.set(
+        mesh,
+        Float32Array.from(order, (o) => o.thick),
+      );
+      mesh.onBeforeShadow = skipFinest;
+      mesh.onAfterShadow = showAgain;
+      for (const a of [mesh.instanceMatrix, mesh.instanceColor!]) once(a);
       made.add(mesh);
     }
     return made;

@@ -194,7 +194,7 @@ function groundMesh(
   park: Park,
   y: (x: number, z: number) => number,
   land: Land,
-  refresh: () => void,
+  scans: ReturnType<typeof pavingScans>,
 ) {
   // Pools have water of their own.
   const paved = Object.entries(park.surfaces).filter(([k]) => k !== "pool");
@@ -224,7 +224,6 @@ function groundMesh(
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
-  const scans = pavingScans(refresh);
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, land);
     shader.vertexShader =
@@ -855,7 +854,7 @@ export function parkScene(
   land: Land,
   mapped: Record<string, number[][]>,
   phone: boolean,
-  refresh: () => void,
+  scans: ReturnType<typeof pavingScans>,
 ) {
   const y = (x: number, z: number) => pavementHeight(heights, x, z);
   const { group, sheets, gather } = equipment(park, y);
@@ -866,7 +865,7 @@ export function parkScene(
     items[kind] = [...(items[kind] ?? []), ...sites];
   const placed = fittings(items, y, land.snow, phone);
   rinks.visible = false;
-  group.add(groundMesh(park, y, land, refresh), paint, rinks, placed);
+  group.add(groundMesh(park, y, land, scans), paint, rinks, placed);
   const pools = park.outlines.pool ?? [];
   return Object.assign(group, {
     setWinter(on: boolean) {

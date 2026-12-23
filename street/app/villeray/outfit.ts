@@ -281,8 +281,7 @@ type Chunk = {
   x: number;
   z: number;
   street: boolean;
-  things: Thing[];
-  packed?: Packed;
+  packed: Packed;
 };
 type Packed = {
   count: number;
@@ -309,10 +308,8 @@ export function outfit(snow: { value: number }) {
     at = new T.Vector3(),
     size = new T.Vector3(),
     matrix = new T.Matrix4();
-  function pack(chunk: Chunk): Packed {
-    if (chunk.packed) return chunk.packed;
-    const things =
-      chunk.kind === "balusters" ? chunk.things.flatMap(bars) : chunk.things;
+  // Tens of thousands of things stay in memory, so only their numbers do.
+  function pack(things: Thing[]): Packed {
     const matrices = new Float32Array(things.length * 16),
       tints = new Float32Array(things.length * 3),
       box = new T.Box3();
@@ -329,12 +326,12 @@ export function outfit(snow: { value: number }) {
       );
     });
     const ball = box.getBoundingSphere(new T.Sphere());
-    return (chunk.packed = {
+    return {
       count: things.length,
       matrices,
       colors: tints,
       ball,
-    });
+    };
   }
 
   /** A mesh that is given whole chunks at a time. */
@@ -450,7 +447,10 @@ export function outfit(snow: { value: number }) {
     looked = -1;
   /** Holds what belongs to one block of buildings, until it is given another list. */
   function keep(place: string, things: Thing[]) {
-    const chunks = new Map<string, Chunk>();
+    const chunks = new Map<
+      string,
+      Omit<Chunk, "packed"> & { things: Thing[] }
+    >();
     const add = (kind: string, t: Thing) => {
       const i = Math.floor(t.x / cell),
         j = Math.floor(t.z / cell),
@@ -471,9 +471,15 @@ export function outfit(snow: { value: number }) {
     };
     for (const t of things) {
       add(t.kind, t);
-      if (t.kind === "rail") add("balusters", t);
+      if (t.kind === "rail") for (const bar of bars(t)) add("balusters", bar);
     }
-    held.set(place, [...chunks.values()]);
+    held.set(
+      place,
+      Array.from(chunks.values(), ({ things, ...chunk }) => ({
+        ...chunk,
+        packed: pack(things),
+      })),
+    );
     stale = true;
   }
   /**
@@ -510,7 +516,7 @@ export function outfit(snow: { value: number }) {
         if (!all && (away > far || count > crowd)) break;
         if (chunk.kind !== name) continue;
         if (chunk.street && full && tileAway(chunk, x, z) < full) continue;
-        const packed = pack(chunk);
+        const { packed } = chunk;
         chunks.push(packed);
         count += packed.count;
       }
@@ -544,7 +550,9 @@ export function outfit(snow: { value: number }) {
 }
 
 // The bars between a rail and its deck, a metre at a time.
-function bars({ x, y, z, turn: t, size: [wide], color }: Thing): Thing[] {
+function bars(rail: Thing): Thing[] {
+  const { x, y, z, turn: t, color, street } = rail,
+    [wide] = rail.size;
   const n = Math.max(1, Math.round(wide));
   return Array.from({ length: n }, (_, i) => {
     const s = ((i + 0.5) / n - 0.5) * wide;
@@ -556,6 +564,7 @@ function bars({ x, y, z, turn: t, size: [wide], color }: Thing): Thing[] {
       turn: t,
       size: [wide / n, 1, 1],
       color,
+      street,
     };
   });
 }

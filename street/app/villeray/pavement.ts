@@ -8,6 +8,7 @@ import { pavementHeight, sidewalkGeometry } from "./slabs";
 import { pitGeometry, pitsAround, treePits } from "./treePits";
 import { bikeColors, type Streets } from "./curb";
 import * as T from "three";
+import { Pictures } from "./pictures.ts";
 import { ringBounds, type District, type Point } from "./geo";
 
 // Marks ground that has a drawing of its own, for the blades of grass alone. The marker
@@ -50,7 +51,7 @@ export function pavement(
     data.jarry.pond,
   ]);
   const scans = pavingScans(refresh);
-  const loader = new T.TextureLoader();
+  const loader = new Pictures();
   const lawn = loader.load("/greenery/lawn.webp", refresh);
   lawn.wrapS = lawn.wrapT = T.RepeatWrapping;
   lawn.anisotropy = 8;

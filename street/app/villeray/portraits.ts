@@ -1,4 +1,5 @@
 import * as T from "three";
+import { lightenShape } from "./uploads.ts";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { needled, type Plant } from "./growth.ts";
 import { glsl, plantMaterial, thin } from "./leafage.ts";
@@ -128,6 +129,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
       foliage.uniforms.thin.value = !naked ? 0 : plant.leaf === "larch" ? 2.4 : 1;
       if (needled(plant.leaf)) foliage.uniforms.fade.value.set(0.02, 0.14);
       else foliage.uniforms.fade.value.set(0.12, 0.45);
+      for (const shape of [plant.near.leaves, plant.near.wood]) lightenShape(shape);
       leaves.geometry = plant.near.leaves;
       wood.geometry = plant.near.wood;
       foliage.uniforms.map.value = map;

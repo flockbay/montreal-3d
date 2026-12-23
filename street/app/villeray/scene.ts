@@ -3,6 +3,7 @@ import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight, skyDome, type Sky } from "./light";
 import { Sight } from "./sight";
+import { lighten } from "./uploads";
 import { film } from "./film";
 import { around as cityAround } from "./around";
 import { clearDrawings, clearSites, landmarks } from "./landmarks/index";
@@ -33,6 +34,7 @@ import {
 import { pavementHeight, sidewalkRise } from "./slabs";
 import { pavement } from "./pavement";
 import * as T from "three";
+import { Pictures } from "./pictures.ts";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { unpacked } from "./unpacked";
 import {
@@ -104,11 +106,11 @@ export async function start(
     roofFile,
   ] = await Promise.all([
     fetch("/district/district.bin", { signal }),
-    new T.TextureLoader().loadAsync(`/district/${aerial}.webp`),
+    new Pictures().loadAsync(`/district/${aerial}.webp`),
     fetch("/district/streets.bin", { signal }),
     fetch("/district/shops.bin", { signal }),
     fetch("/greenery/forest.bin", { signal }),
-    new T.TextureLoader().loadAsync("/greenery/bark.webp"),
+    new Pictures().loadAsync("/greenery/bark.webp"),
     fetch("/greenery/yards.bin", { signal }),
     drawn("homes"),
     drawn("patterns"),
@@ -203,6 +205,10 @@ export async function start(
     powerPreference: "high-performance",
   });
   render.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.65 : 2));
+  // The shapes live on the graphics chip alone, so a lost chip means starting over.
+  canvas.addEventListener("webglcontextrestored", () => location.reload(), {
+    signal,
+  });
   render.shadowMap.enabled = true;
   render.shadowMap.type = T.PCFShadowMap;
   render.shadowMap.autoUpdate = false;
@@ -326,7 +332,7 @@ export async function start(
       paths.ground,
       data.jarry.items,
       phone,
-      refresh,
+      paths.scans,
     );
   if (park) world.add(park);
   const arena = stadium(data.heights, paths.snow, [surface.material], phone);
@@ -756,6 +762,7 @@ export async function start(
       );
     if (trees.visible) trees.look(camera);
     if (dirty) {
+      lighten(world);
       // The fronts and the street are dressed in turns, each within a frame.
       if (!arrived && !turn) life.follow(camera, sight, t.x, t.z, r);
       if (lanes.follow(t.x, t.z, r)) light.renew();

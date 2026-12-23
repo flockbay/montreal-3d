@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as T from "three";
+import { keepShape, lighten } from "./app/villeray/uploads.ts";
+
+const upload = (g) => {
+  for (const a of [g.index, ...Object.values(g.attributes)])
+    a?.onUploadCallback();
+};
+const plate = () => new T.PlaneGeometry(9, 9, 60, 60);
+
+test("a shape leaves memory after its upload but can still be placed", () => {
+  const mesh = new T.Mesh(plate());
+  lighten(mesh);
+  assert.ok(mesh.geometry.attributes.position.array);
+  upload(mesh.geometry);
+  assert.equal(mesh.geometry.attributes.position.array, null);
+  assert.ok(Math.abs(mesh.geometry.boundingSphere.radius - 4.5 * 2 ** 0.5) < 1e-4);
+});
+
+test("a building can still be tapped", () => {
+  const mesh = new T.Mesh(plate(), new T.MeshBasicMaterial());
+  mesh.userData.owners = [];
+  lighten(mesh);
+  upload(mesh.geometry);
+  const ray = new T.Raycaster(new T.Vector3(1.03, 1.01, 5), new T.Vector3(0, 0, -1));
+  assert.equal(ray.intersectObject(mesh).length, 1);
+});
+
+test("shapes that change keep their numbers", () => {
+  const mesh = new T.Mesh(plate());
+  mesh.geometry.index.usage = T.DynamicDrawUsage;
+  lighten(mesh);
+  upload(mesh.geometry);
+  assert.ok(mesh.geometry.index.array);
+});
+
+test("a kept shape can be shared by a later mesh after the first is thrown away", () => {
+  const base = keepShape(plate());
+  const borrow = () => {
+    const g = new T.BufferGeometry().setIndex(base.index);
+    g.setAttribute("position", base.attributes.position);
+    return new T.Mesh(g);
+  };
+  const first = borrow();
+  lighten(first);
+  upload(first.geometry);
+  first.geometry.dispose();
+  const second = borrow();
+  lighten(second);
+  second.geometry.computeBoundingSphere();
+  assert.ok(second.geometry.boundingSphere.radius > 6);
+});

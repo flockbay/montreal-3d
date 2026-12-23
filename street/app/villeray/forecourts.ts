@@ -1,4 +1,5 @@
 import * as T from "three";
+import { Pictures } from "./pictures.ts";
 import { surfaceShader, type pavingScans } from "../paving";
 
 import library from "./ground-materials.json";
@@ -11,7 +12,7 @@ export function yardMaterials(
   grassTint: T.IUniform<T.Color>,
   refresh: () => void,
 ) {
-  const loader = new T.TextureLoader();
+  const loader = new Pictures();
   const tiles = library.map(({ name }) => {
     const tile = loader.load("/greenery/" + name + ".webp", refresh);
     tile.wrapS = tile.wrapT = T.RepeatWrapping;

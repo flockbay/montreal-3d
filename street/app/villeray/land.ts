@@ -1,4 +1,5 @@
 import * as T from "three";
+import { Pictures } from "./pictures.ts";
 import { mottling, mottlingGlsl } from "./mottling.ts";
 
 /** The same edge distances as neighbourhood/ground.py, back in metres. */
@@ -27,7 +28,7 @@ export function land(
   snow: { value: number },
   refresh: () => void,
 ): Land {
-  const loader = new T.TextureLoader();
+  const loader = new Pictures();
   const picture = (name: string) =>
     loader.load(`/district/${name}.webp`, refresh);
   const cover = picture(phone ? "cover-phone" : "cover");

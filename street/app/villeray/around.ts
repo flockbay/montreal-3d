@@ -1,4 +1,5 @@
 import * as T from "three";
+import { Pictures } from "./pictures.ts";
 import { motorway } from "./motorway";
 import { unpacked } from "./unpacked";
 
@@ -371,7 +372,7 @@ export async function around(
 ) {
   const suffix = phone ? "-phone" : "";
   const picture = async (name: string) => {
-    const map = await new T.TextureLoader().loadAsync(
+    const map = await new Pictures().loadAsync(
       `/around/${name}${suffix}.webp`,
     );
     map.colorSpace = T.SRGBColorSpace;
@@ -382,7 +383,7 @@ export async function around(
     fetch("/around/around.bin", { signal }),
     picture("near"),
     picture("far"),
-    new T.TextureLoader().loadAsync("/around/water.webp"),
+    new Pictures().loadAsync("/around/water.webp"),
   ]);
   const record: Record_ = await unpacked(file);
   signal.throwIfAborted();

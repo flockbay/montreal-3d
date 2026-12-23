@@ -1,4 +1,5 @@
 import * as T from "three";
+import { Pictures } from "./pictures.ts";
 import skies from "./skies.ts";
 
 // Two shadow maps share one sun: a sharp one around the viewer and a wide one
@@ -213,7 +214,7 @@ export function skyDome(phone: boolean, changed: () => void) {
       uniforms.haze.value.fromArray(skies[sky].horizon);
       if (sky === "summer") uniforms.haze.value.setRGB(0.9, 1.03, 1.2);
       if (!photos.has(sky)) {
-        const map = await new T.TextureLoader().loadAsync(
+        const map = await new Pictures().loadAsync(
           `/sky/${sky}${phone ? "-phone" : ""}.webp`,
         );
         map.wrapS = T.RepeatWrapping;

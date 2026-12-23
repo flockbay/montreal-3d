@@ -15,6 +15,7 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] [Load homes by area](LEARNINGS.md#load-by-area). Split the outline by area too before going past 3,000 homes.
 - [x] [Lighten the viewer for phones](LEARNINGS.md#phone-faster). Compressed GPU textures are still open.
 - [x] [Halve the work of each frame on phones](LEARNINGS.md#phone-smooth).
+- [x] [Cut the memory of the page by a third](LEARNINGS.md#phone-memory).
 - [ ] Simplify distant buildings and tree cards for the view of the whole district, then measure on an iPhone.
 - [x] Add ten shared wall textures and have the reader choose one per home.
 - [x] [Read each home with one Sonnet call](LEARNINGS.md#one-request), hold back doubtful homes automatically and [try 290 new homes](LEARNINGS.md#trial-290).

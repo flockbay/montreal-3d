@@ -1,4 +1,5 @@
 import * as T from "three";
+import { shownOnce } from "./pictures.ts";
 
 // The order of the tiles in /textures/walls.webp.
 export const surfaces = [
@@ -42,6 +43,7 @@ export async function wallSurfaces(url = "/textures/walls.webp") {
   tiles.generateMipmaps = true;
   tiles.anisotropy = 12;
   tiles.needsUpdate = true;
+  shownOnce(tiles);
   return surfaceMaterial(tiles);
 }
 

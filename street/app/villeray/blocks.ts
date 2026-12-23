@@ -76,7 +76,6 @@ type Block = {
   members: number[];
   plain: T.Group;
   full?: T.Group;
-  things: Thing[];
 };
 
 /**
@@ -529,7 +528,7 @@ export function buildings(
     const [x, z] = b.center.map((n) => Math.floor(n / block));
     const key = x + " " + z;
     if (!blocks.has(key))
-      blocks.set(key, { x, z, members: [], plain: new T.Group(), things: [] });
+      blocks.set(key, { x, z, members: [], plain: new T.Group() });
     blocks.get(key)!.members.push(i);
   });
   for (const place of blocks.values()) {
@@ -579,22 +578,22 @@ export function buildings(
       }
       const asked = spot;
       // Several blocks appear together, so the picture settles only a few times.
-      const made: [Block, T.Group][] = [];
+      const made: [Block, T.Group, Thing[]][] = [];
       for (const place of waiting.slice(0, away(waiting[0]) > 0 ? 8 : 4)) {
         const set = fresh();
-        place.things = [];
+        const things: Thing[] = [];
         for (const i of place.members) {
-          dress(i, set, place.things);
+          dress(i, set, things);
           yield;
         }
-        made.push([place, meshes(set)]);
+        made.push([place, meshes(set), things]);
         yield;
         if (spot !== asked) break;
       }
-      for (const [place, full] of made) {
+      for (const [place, full, things] of made) {
         place.full = full;
         group.add(full);
-        dressing.keep(place.x + " " + place.z, place.things);
+        dressing.keep(place.x + " " + place.z, things);
       }
       for (const place of blocks.values())
         if (place.full && away(place) > spot![2] * 1.5 + block) {

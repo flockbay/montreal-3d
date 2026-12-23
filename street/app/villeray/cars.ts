@@ -1,4 +1,5 @@
 import * as T from "three";
+import { Pictures } from "./pictures.ts";
 import { carModels, parts, scale, stride, type CarModel } from "./carModels.ts";
 import { licencePlates, plateGrid } from "./plates.ts";
 import type { Reflections } from "./reflections";
@@ -237,7 +238,7 @@ export async function carFleet(
   const group = new T.Group();
   const [packed, sheet] = await Promise.all([
     inflated("/cars/models.bin", signal),
-    new T.TextureLoader().loadAsync(`/cars/sheet${phone ? "-phone" : ""}.webp`),
+    new Pictures().loadAsync(`/cars/sheet${phone ? "-phone" : ""}.webp`),
   ]);
   signal.throwIfAborted();
   const models = carModels(packed);

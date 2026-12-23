@@ -11,6 +11,7 @@ import { shapeOf } from "./shopShapes";
 import { glassMaterial, mostRooms, roomMaterial, roomTable } from "./shopWindows";
 import { loadLetters, printMaterial, printMesh, type Print } from "./shopPrint";
 import { doorSteps, setOut } from "./terraces";
+import { keepShape } from "./uploads";
 
 type Shopfront = {
   front: ShopFront;
@@ -86,7 +87,7 @@ export function shopStreet(
   const shared = { warm: { value: 0 } };
   const shapeCache = new Map<Shape, T.BufferGeometry>();
   const shape = (s: Shape) => {
-    if (!shapeCache.has(s)) shapeCache.set(s, shapeOf(s));
+    if (!shapeCache.has(s)) shapeCache.set(s, keepShape(shapeOf(s)));
     return shapeCache.get(s)!;
   };
   shapes.forEach(shape);

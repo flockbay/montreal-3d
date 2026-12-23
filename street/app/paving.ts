@@ -1,7 +1,8 @@
 import * as T from "three";
+import { Pictures } from "./villeray/pictures.ts";
 
 export function pavingScans(refresh: () => void) {
-  const loader = new T.TextureLoader();
+  const loader = new Pictures();
   function scan(name: string) {
     const tex = loader.load("/paving/" + name + ".webp", refresh);
     tex.wrapS = tex.wrapT = T.RepeatWrapping;

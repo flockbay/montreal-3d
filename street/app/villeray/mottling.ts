@@ -1,4 +1,5 @@
 import * as T from "three";
+import { shownOnce } from "./pictures.ts";
 
 const cells = 128,
   side = 1024;
@@ -63,7 +64,7 @@ export function mottling() {
   texture.minFilter = T.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
   texture.needsUpdate = true;
-  return texture;
+  return shownOnce(texture);
 }
 
 export const mottlingGlsl = `

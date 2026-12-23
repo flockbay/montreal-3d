@@ -4,6 +4,27 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="phone-memory"></a>
+## 2026-12-23 | Why did the faster viewer crash on the iPhone?
+
+Xavier could not load the version of [phone-smooth](#phone-smooth): the page crashed. Production went back to the previous version the same hour. The question: how much memory does the page hold, and what holds it?
+
+Memory of the page's process in the iOS simulator's Safari, opening view, about 30 seconds after loading:
+
+| Version | Settled | Peak |
+|---|---|---|
+| Previous (ec3a726), which loads on the phone | 915 to 953 MB | 928 to 953 MB |
+| Crashed (75e8c39) | about 1,150 MB | about 1,150 MB |
+| This one | 651 to 751 MB | 763 to 820 MB |
+
+- *What made it worse.* A function made inside the loop that places the house parts kept every matrix of that loop alive, about 400,000 of them. Callbacks on long-lived meshes are now shared functions that keep nothing.
+- *What was already wasteful.* Shapes and pictures stayed in memory after the graphics chip had its own copy. `uploads.ts` and `pictures.ts` let go of them after the upload. Shapes that can be tapped keep their triangles.
+- *What broke on the way.* A shape shared by several meshes cannot be let go: throwing one mesh away deletes the chip's copy for all. The shop fittings did this (`keepShape`). Clones also need the bounds of their original.
+
+Pictures match on ten views of phone and desktop, except for the random grain of grass. A session of 40 drags and three changes of season gave no error, and memory stayed flat. Speed is that of [phone-smooth](#phone-smooth).
+
+Limits: that memory caused the crash is the likely explanation, not a proven one. No crash report was read, and the simulator has more memory than the phone. When the browser drops the graphics context the page now reloads, since it can no longer refill it.
+
 <a id="phone-smooth"></a>
 ## 2026-12-23 | Can an iPhone draw the same picture in half the work?
 

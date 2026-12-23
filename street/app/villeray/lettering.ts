@@ -1,4 +1,5 @@
 import * as T from "three";
+import { shownOnce } from "./pictures.ts";
 import type { Sign } from "./facades";
 
 const line = 30;
@@ -65,7 +66,7 @@ export function lettering(signs: [T.Matrix4, Sign][]) {
   geometry.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
   geometry.computeVertexNormals();
-  const map = new T.CanvasTexture(canvas);
+  const map = shownOnce(new T.CanvasTexture(canvas));
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
   const mesh = new T.Mesh(
@@ -73,6 +74,7 @@ export function lettering(signs: [T.Matrix4, Sign][]) {
     new T.MeshLambertMaterial({ map, transparent: true, depthWrite: false }),
   );
   mesh.name = "lettering";
+  geometry.index!.usage = T.DynamicDrawUsage;
   const whole = geometry.index!.array.slice();
   return Object.assign(mesh, {
     /** Leaves out the signs that are drawn in more detail close by. */
