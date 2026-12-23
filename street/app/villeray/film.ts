@@ -132,9 +132,8 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       c = clamp( ( log2( max( into * c, 1e-10 ) ) + 12.47393 ) / ( 4.026069 + 12.47393 ), 0., 1. );
       vec3 x2 = c * c, x4 = x2 * x2;
       c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + .4298 * x2 + .1191 * c - .00232;
-      float grey = dot( c, vec3( .2126, .7152, .0722 ) );
-      c = pow( max( c, 0. ), vec3( 1.18 ) );
-      c = max( mix( vec3( dot( c, vec3( .2126, .7152, .0722 ) ) ), c, 1.22 ), 0. );
+      c = pow( max( c, 0. ), vec3( 1.3 ) );
+      c = max( mix( vec3( dot( c, vec3( .2126, .7152, .0722 ) ) ), c, 1.3 ), 0. );
       return clamp( pow( max( back * c, 0. ), vec3( 2.2 ) ), 0., 1. );
     }
     void main() {

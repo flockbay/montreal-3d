@@ -1,12 +1,16 @@
 import type { Park } from "./park";
 import { yardMaterials } from "./forecourts";
 import { forecourtGeometry, type Approach, type Yard } from "./slabs";
-import { meadow } from "./forest";
+import { blades } from "./grass";
+import { land, landBody, landGlsl } from "./land";
 import { pavingScans, surfaceShader } from "../paving";
 import { pavementHeight, sidewalkGeometry, treeBeds } from "./slabs";
 import { bikeColors, type Streets } from "./curb";
 import * as T from "three";
 import { inside, ringBounds, type District, type Point } from "./geo";
+
+// Marks ground that has a drawing of its own, for the blades of grass alone.
+const noGrass = "#0000ff";
 
 export function pavement(
   data: District,
@@ -14,7 +18,8 @@ export function pavement(
   streets: Streets,
   yards: Yard[],
   refresh: () => void,
-  fields?: Pick<Park, "outlines">,
+  fields: Pick<Park, "outlines"> | undefined,
+  phone: boolean,
 ) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 2048;
@@ -35,28 +40,34 @@ export function pavement(
       return { path, x0, z0, x1, z1 };
     });
   const roads = paths([...data.road, ...data.junction]),
-    walk = paths(data.walk),
-    park = paths([data.jarry.paths, data.jarry.pond]);
+    walk = paths(data.walk);
   // Courts and pitches carry their own surface, so no blade of grass grows there.
-  const bare = paths(Object.values(fields?.outlines ?? {}).flat());
+  const bare = paths([
+    ...Object.values(fields?.outlines ?? {}).flat(),
+    data.jarry.pond,
+  ]);
   const outlines = new Map(data.walk.map((rings, i) => [rings, walk[i].path]));
   const scans = pavingScans(refresh);
   const loader = new T.TextureLoader();
   const lawn = loader.load("/greenery/lawn.webp", refresh);
   lawn.wrapS = lawn.wrapT = T.RepeatWrapping;
   lawn.anisotropy = 4;
-  const cover = loader.load("/greenery/cover.webp", refresh);
-  const grass = meadow(
-    (x, z) => pavementHeight(data.heights, x, z),
-    cover,
-    texture,
-    center,
-  );
   const concrete = new T.MeshLambertMaterial({ side: T.DoubleSide });
   concrete.shadowSide = T.BackSide;
   const sidewalk = new T.Mesh(new T.BufferGeometry(), concrete);
   const snow = { value: 0 };
   const grassTint = { value: new T.Color() };
+  const ground = land(phone, lawn, grassTint, snow, refresh);
+  const cover = ground.cover.value;
+  const [px0, pz0, px1, pz1] = ringBounds(data.jarry.pond);
+  const grass = blades(
+    data.heights,
+    ground,
+    texture,
+    center,
+    new T.Vector4(px0 - 3, pz0 - 3, px1 + 3, pz1 + 3),
+    phone,
+  );
   const yard = yardMaterials(scans, lawn, cover, snow, grassTint, refresh);
   const courts = new T.Mesh(
     new T.BufferGeometry(),
@@ -72,10 +83,9 @@ export function pavement(
   function localLayer(shader: Parameters<T.Material["onBeforeCompile"]>[0]) {
     shader.uniforms.upClose = { value: texture };
     shader.uniforms.snow = snow;
-    shader.uniforms.grassTint = grassTint;
     shader.uniforms.origin = { value: center };
     shader.fragmentShader =
-      "uniform float snow;uniform vec3 grassTint;uniform sampler2D upClose;uniform vec2 origin;\n" +
+      "uniform float snow;uniform sampler2D upClose;uniform vec2 origin;\n" +
       shader.fragmentShader;
   }
   concrete.onBeforeCompile = (shader) => {
@@ -104,63 +114,32 @@ export function pavement(
   };
   material.onBeforeCompile = (shader) => {
     localLayer(shader);
-    shader.uniforms.lawn = { value: lawn };
-    shader.uniforms.cover = { value: cover };
-    shader.uniforms.pondBounds = {
-      value: new T.Vector4(...ringBounds(data.jarry.pond)),
-    };
-    shader.fragmentShader =
-      "uniform sampler2D lawn;uniform sampler2D cover;uniform vec4 pondBounds;\n" +
-      shader.fragmentShader;
+    Object.assign(shader.uniforms, ground);
+    shader.fragmentShader = landGlsl + shader.fragmentShader;
     surfaceShader(
       shader,
       scans,
       `
  #include <map_fragment>
  ${coverage}
- vec2 plane=groundPoint;
- float blur=1.-smoothstep(.025,.2,fwidth(plane.x)+fwidth(plane.y));
- vec3 rgb=mix(diffuseColor.rgb,path.rgb,path.a*edge*.94);
- float closeGrass=1.-smoothstep(65.,260.,length(vViewPosition));
- float bank=step(.008,path.g-path.r)*step(.047,path.r-path.b)*step(.17,path.r);
- if(closeGrass>0. && (path.a*edge<.99 || bank>.5)){
-   float vegetation=texture2D(cover,vMapUv).r;
-   float fine=textureTone(lawn,plane*.47,.268);
-   float medium=textureTone(lawn,mat2(.103,.068,-.068,.103)*plane,.268);
-   float clumps=textureTone(castStone,plane*.16,.49);
-   float green=smoothstep(.025,.36,vegetation+min(.12,vegetation)*(fine+medium));
-   float shade=clamp(dot(diffuseColor.rgb,vec3(.5,1.8,.4)),.41,1.25);
-   vec3 turf=mix(vec3(.254,.241,.092),vec3(.144,.213,.061),smoothstep(.27,.87,vegetation+clumps+medium*.7));
-   float weight=(green*(1.-edge*path.a)+bank*path.a*edge)*closeGrass;
-   rgb=mix(rgb,grassTint*turf*(.72+.67*shade)*clamp(1.+fine*1.77+medium*1.23+clumps*1.15,.29,1.87),weight);
-   relief=fine*.011*weight;
- }
- if(path.a*edge>.01 && chroma<.07 && path.r<.44){
-   vec3 asphalt=asphaltColor(plane,relief);
-   float gutter=clamp((.142-path.r)*7.,0.,.64);
-   vec3 road=mix(asphalt*(1.-gutter),vec3(.53,.57,.64),snow*gutter*clamp(.94+textureTone(lawn,plane*.67,.268)*2.4,0.,1.45));
-   rgb=mix(diffuseColor.rgb,road,edge*path.a);
-   relief*=edge*path.a;
+ ${landBody}
+ // Close by, the streets' exact outlines and painted lines replace the coarser picture.
+ if(path.a*edge>.01 && !(path.b>.6 && path.r<.2)){
+   vec3 near=path.rgb;
+   if(chroma<.07 && path.r<.44){
+     float gutter=clamp((.142-path.r)*7.,0.,.64);
+     near=asphaltColor(plane,relief)*.82*(1.-gutter);
+     near=mix(near,vec3(.53,.57,.64),snow*gutter*clamp(.94+(texture2D(lawn,plane*.67).r-.268)*2.4,0.,1.45));
+   }
+   rgb=mix(rgb,near,edge*path.a);
  }
  if(snow>0.){
-   float mask=texture2D(cover,vMapUv).r;
-   float vegetation=max(smoothstep(.04,.35,mask),smoothstep(.012,.11,rgb.g-rgb.r));
-   float shore=step(.106,path.r)*step(.039,path.g-path.r)*step(.0,path.g-path.b);
-   float area=mix(.28+.7*vegetation,.98*max(shore,bank),path.a*edge);
-   float grain=textureTone(lawn,plane*.33,.268);
-   vec3 powder=vec3(.72,.8,.88)*clamp(.95+grain*.48,.76,1.05);
-   rgb=mix(rgb,powder,area);
- }
- // The water layer has blue above green and very little red.
- if(all(greaterThanEqual(plane,pondBounds.xy)) && all(lessThanEqual(plane,pondBounds.zw)) && rgb.b>rgb.g && rgb.g>rgb.r*2.0){
-   vec3 eye=normalize(vViewPosition)*mat3(viewMatrix);
-   float phase=sin(plane.x*3.1+plane.y*1.3)+sin(plane.y*2.3-plane.x*.6);
-   float wave=sin(plane.y*16.+phase*2.)*.57+sin(plane.y*31.+phase*3.6+plane.x*2.2)*.43;
-   float facing=clamp(abs(eye.y)+wave*.085*blur,0.,1.);
-   float sky=pow(1.-facing,3.);
-   rgb=mix(rgb,vec3(.48,.68,.76),.68*sky);
-   rgb+=vec3(.028,.048,.05)*wave*blur;
-   rgb=mix(rgb,vec3(.43,.61,.73)+textureTone(lawn,plane*.07,.268)*.26,snow);
+   float street=smoothstep(-.1,.1,region.g);
+   float grain=texture2D(lawn,plane*.33).r-.268;
+   float trails=mottles(plane*.21)-.5;
+   vec3 powder=vec3(.74,.81,.88)*clamp(.97+grain*.4*(1.-smoothstep(.1,.5,px))+trails*.08,.76,1.05);
+   relief=mix(relief,grain*.012+trails*.05,1.-street);
+   rgb=mix(rgb,powder,snow*mix(mix(.72+trails*.7,.97,grassy),.2+trails*.5,street));
  }
  diffuseColor.rgb=rgb;
  `,
@@ -172,6 +151,8 @@ export function pavement(
     grass,
     snow,
     grassTint,
+    ground,
+    scans,
     bikes: false,
     markings: true,
     update(x: number, z: number, approaches?: Approach[]) {
@@ -195,24 +176,10 @@ export function pavement(
       ctx.clearRect(x - 81, z - 81, 162, 162);
       ctx.save();
       ctx.lineJoin = "round";
-      ctx.fillStyle = "#696a6c";
+      ctx.fillStyle = noGrass;
       for (const { path, x0, x1, z0, z1 } of bare)
         if (x0 < x + 81 && x1 > x - 81 && z0 < z + 81 && z1 > z - 81)
           ctx.fill(path, "evenodd");
-      for (const [i, { path, x0, x1, z0, z1 }] of park.entries()) {
-        if (x0 > x + 81 || x1 < x - 81 || z0 > z + 81 || z1 < z - 81) continue;
-        const pond = i === 1;
-        ctx.strokeStyle = pond ? "#819263" : "#95905e";
-        ctx.lineWidth = pond ? 3.2 : 0.48;
-        ctx.stroke(path);
-        ctx.fillStyle = pond ? "#307e88" : "#c7b993";
-        ctx.fill(path, "evenodd");
-        if (pond) {
-          ctx.strokeStyle = "#74ab9f";
-          ctx.lineWidth = 0.45;
-          ctx.stroke(path);
-        }
-      }
       ctx.restore();
       for (const layer of [roads, walk]) {
         const curb = layer === walk;
@@ -287,6 +254,8 @@ export function pavement(
       yard.dispose();
       lawn.dispose();
       cover.dispose();
+      grass.drain();
+      ground.turf.value.dispose();
       for (const scan of Object.values(scans)) scan.value.dispose();
     },
   };
