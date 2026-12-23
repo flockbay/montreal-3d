@@ -21,8 +21,8 @@ const recipe: Record<Leaf, [number, number, number]> = {
   fan: [0.19, 3, 6],
   compound: [0.12, 2, 5],
   fine: [0.056, 2, 7],
-  spruce: [0.034, 0, 8],
-  pine: [0.17, 0, 7],
+  spruce: [0.034, 0, 13],
+  pine: [0.13, 0, 8],
   larch: [0.05, 0, 9],
 };
 
@@ -160,18 +160,18 @@ export function leafSheet(leaf: Leaf | "twigs", size: number) {
         line(x, y, u, v, w, paint(0.55, 0.5, 1));
       }
       for (let i = 0; i <= twigs; i++) {
-        const t = leaf === "spruce" ? 0.06 + (0.94 * i) / twigs : 0.16 + (0.84 * i) / twigs;
+        const t = leaf === "spruce" ? 0.05 + (0.95 * Math.min(twigs, i + 0.8 * rand())) / twigs : 0.16 + (0.84 * i) / twigs;
         const [x, y] = axis(t);
         const s = i % 2 ? 1 : -1;
         for (const side of leaf === "spruce" ? [-1, 1] : [s]) {
           const a =
             i === twigs
               ? bend
-              : side * ((leaf === "spruce" ? 0.92 : leaf === "twigs" ? 0.62 : 0.95) + (rand() - 0.5) * 0.5) * (1 - t * 0.35);
+              : side * ((leaf === "spruce" ? 0.7 : leaf === "twigs" ? 0.62 : 0.95) + (rand() - 0.5) * 0.5) * (1 - t * 0.35);
           const long =
             half *
             (leaf === "spruce"
-              ? 0.44 * (1 - t * 0.72) * (0.85 + 0.3 * rand())
+              ? 0.42 * (1 - t * 0.62) * (0.5 + 0.7 * rand())
               : leaf === "twigs"
                 ? (0.3 + 0.3 * rand()) * (1.1 - t * 0.75)
                 : (0.17 + 0.22 * rand()) * (1.15 - t * 0.35));
@@ -188,11 +188,19 @@ export function leafSheet(leaf: Leaf | "twigs", size: number) {
                 py = y + (v - y) * at;
               line(px, py, px + Math.sin(d) * l, py - Math.cos(d) * l, half * 0.0055, paint(0.45 + 0.2 * rand(), rand(), 1), 0.08);
             }
-          } else if (leaf === "spruce" || leaf === "larch") needles(x, y, u, v, depth);
+          } else if (leaf === "spruce" || leaf === "larch") {
+            needles(x, y, u, v, depth);
+            if (leaf === "larch") continue;
+            // Each twig of a spruce forks once more.
+            const at = 0.25 + 0.4 * rand();
+            const d = a + (rand() < 0.5 ? -1 : 1) * (0.5 + 0.3 * rand());
+            const [px, py] = [x + (u - x) * at, y + (v - y) * at];
+            needles(px, py, px + Math.sin(d) * long * 0.45, py - Math.cos(d) * long * 0.45, depth);
+          }
           else if (leaf === "pine") {
             for (let k = 0; k < 46; k++) {
               const at = 0.55 + 0.45 * rand();
-              const d = a * 0.8 + (rand() + rand() - 1) * 1.7;
+              const d = a * 0.8 + (rand() + rand() - 1) * 1.25;
               const l = half * span * (0.7 + 0.45 * rand());
               const px = x + (u - x) * at,
                 py = y + (v - y) * at;
@@ -238,7 +246,7 @@ export function boughSheet(sprays: T.CanvasTexture, size: number) {
   ctx.imageSmoothingQuality = "high";
   const rand = sequence(from.width + 11);
   const one = document.createElement("canvas");
-  one.width = one.height = Math.ceil(size * 0.2);
+  one.width = one.height = Math.ceil(size * 0.14);
   const brush = one.getContext("2d")!;
   brush.imageSmoothingQuality = "high";
   // Every spray has its own brightness and number, so that some catch the sun and others lie in shade.
@@ -263,13 +271,13 @@ export function boughSheet(sprays: T.CanvasTexture, size: number) {
   for (let cell = 0; cell < 4; cell++) {
     const left = (cell % 2) * half,
       top = (1 - Math.floor(cell / 2)) * half;
-    const count = 17;
+    const count = 34;
     for (let i = 0; i < count; i++) {
       const t = (i + 0.4) / count;
       const side = i % 2 ? 1 : -1;
-      const wide = half * (0.3 + 0.08 * rand());
+      const wide = half * (0.2 + 0.07 * rand());
       const spread = side * Math.sin(Math.PI * (0.12 + 0.8 * t)) * (0.08 + 0.92 * rand());
-      const x = half * (0.5 + 0.27 * spread),
+      const x = half * (0.5 + 0.33 * spread),
         y = half * (0.93 - 0.6 * t - 0.04 * rand());
       ctx.save();
       ctx.translate(left + x, top + y);
@@ -334,7 +342,7 @@ const leafLighting = /* glsl */ `
 void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
   float open = clamp( leafLight.w + dot( leafLight.xyz, directLight.direction ), 0., 1. );
   #ifdef EACH_LEAF
-  open = mix( open, smoothstep( leafOwn - .16, leafOwn + .16, open * 1.15 - .06 ), .85 );
+  open = mix( open, smoothstep( leafOwn - .3, leafOwn + .3, open * 1.1 - .02 ), .72 );
   #endif
   float facing = dot( geometryViewDir, directLight.direction );
   float behind = max( 0., - facing );
@@ -343,7 +351,7 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
   #ifdef NEEDLES
   through *= .3;
   #endif
-  vec3 seen = material.diffuseColor * ( .46 + .2 * facing ) + through * ( .16 + 1.15 * pow( behind, 1.5 ) );
+  vec3 seen = material.diffuseColor * ( .46 + .2 * facing ) + through * ( .14 + .8 * pow( behind, 1.5 ) );
   reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( open * seen + .1 * mix( material.diffuseColor * vec3( .95, 1.1, .7 ), material.diffuseColor, leafWood ) );
 }
 void RE_IndirectDiffuse_Leaf( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
@@ -358,7 +366,7 @@ void RE_IndirectDiffuse_Leaf( const in vec3 irradiance, const in vec3 geometryPo
 `;
 const leafColour = /* glsl */ `
   vec3 leafPaint = mix( vTintA, vTintB, smoothstep( .2, .8, leafOwn * .65 + vOwn * .35 ) );
-  leafPaint *= .44 + .54 * sprayTone.r;
+  leafPaint *= .34 + .52 * sprayTone.r;
   // City foliage is olive under its dust. Autumn colours keep their strength.
   leafPaint = mix( leafPaint, mix( vec3( dot( leafPaint, vec3( .3, .6, .1 ) ) ), leafPaint, .83 ) * vec3( 1.04, 1., .96 ), smoothstep( 1., 1.25, leafPaint.g / max( leafPaint.r, .001 ) ) );
   diffuseColor.rgb *= mix( leafPaint, vec3( .075, .07, .066 ) * ( .6 + sprayTone.r ), leafWood );
@@ -385,6 +393,9 @@ export function plantMaterial(
   };
   return m;
 }
+/** The light of three.js, where even the deepest shadow leaves some sun that other leaves pass on. */
+const dappled = () =>
+  T.ShaderChunk.lights_fragment_begin.replace("directLight.color *= shade;", "directLight.color *= mix( .24, 1., shade );");
 const swap = (source: string, parts: Record<string, string>) =>
   Object.entries(parts).reduce((s, [chunk, code]) => s.replace(`#include <${chunk}>`, () => code), source);
 const pushed = (from: string, wood: boolean) => `
@@ -414,12 +425,14 @@ const cover = /* glsl */ `
   #ifdef TWIGS
   // Twigs are finer than a pixel, so they cover a part of it. No leaves shade them.
   diffuseColor.a = min( 1., sprayTone.a * ( 1.35 + .2 * worn ) );
+  leafLight = mix( vLight, vec4( 0., 0., 0., .85 ), .7 );
+  #endif
+  #ifdef TWIGS
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
   // Samples come in quarters: a spread that changes with every frame evens them out in a still view.
   diffuseColor.a += .25 * step( .03, diffuseColor.a ) * ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) + .618034 * floor( directionalLightShadows[ 0 ].shadowRadius / 16. ) ) - .5 );
   #endif
   if ( diffuseColor.a < .04 ) discard;
-  leafLight = mix( vLight, vec4( 0., 0., 0., .85 ), .7 );
   #endif`;
 
 export function leafMaterial(map: T.Texture | null, level: "near" | "middle", kind: "leaves" | "needles" | "twigs" = "leaves") {
@@ -444,6 +457,7 @@ export function leafMaterial(map: T.Texture | null, level: "near" | "middle", ki
     shader.fragmentShader = swap(shader.fragmentShader, {
       common: "#include <common>" + common,
       lights_lambert_pars_fragment: "#include <lights_lambert_pars_fragment>\n#define EACH_LEAF" + leafLighting,
+      lights_fragment_begin: dappled(),
       map_fragment: cover + leafColour,
       normal_fragment_begin: "vec3 normal = normalize( leafLight.xyz + .45 * viewMatrix[ 1 ].xyz ), nonPerturbedNormal = normal;",
     });
@@ -472,6 +486,7 @@ export function sprigMaterial(map: T.Texture | null) {
     shader.fragmentShader = swap(shader.fragmentShader, {
       common: "#include <common>" + common,
       lights_lambert_pars_fragment: "#include <lights_lambert_pars_fragment>\n#define EACH_LEAF" + leafLighting,
+      lights_fragment_begin: dappled(),
       map_fragment: cover + leafColour,
       normal_fragment_begin: "vec3 normal = normalize( leafLight.xyz + .45 * viewMatrix[ 1 ].xyz ), nonPerturbedNormal = normal;",
     });
@@ -520,4 +535,4 @@ export function woodMaterial(bark: T.Texture | null, level: "near" | "middle") {
   m.defines = { LEVEL: level === "near" ? 0 : 1 };
   return m;
 }
-export const glsl = { instance, common, leafLighting, leafColour, pushed, swap };
+export const glsl = { dappled, instance, common, leafLighting, leafColour, pushed, swap };

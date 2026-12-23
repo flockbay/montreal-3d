@@ -409,11 +409,11 @@ export function gardens(
       sheets.set(leaf, leafSheet(leaf, phone ? 768 : 1024));
     return sheets.get(leaf)!;
   };
-  // Trees further off wear whole boughs on each card, where needles keep their sprays.
+  // Trees further off wear whole boughs on each card, and bare twigs keep their sheet.
   const boughs = new Map<Leaf | "twigs", T.CanvasTexture>();
   const bough = (leaf: Leaf | "twigs") => {
     const sprays = sheet(leaf);
-    if (!sprays || leaf === "twigs" || needled(leaf)) return sprays;
+    if (!sprays || leaf === "twigs") return sprays;
     if (!boughs.has(leaf)) boughs.set(leaf, boughSheet(sprays, 512));
     return boughs.get(leaf)!;
   };
