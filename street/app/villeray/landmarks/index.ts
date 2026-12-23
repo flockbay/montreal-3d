@@ -169,17 +169,37 @@ export function landmarks(
     return true;
   }
   for (const place of places) show(place, 2);
+  let waiting = false;
   return Object.assign(group, {
-    /** Picks the model of each building for this eye. Says whether any changed. */
-    view(eye: T.Vector3) {
-      let changed = false;
+    /** Whether models are still to be made. */
+    waiting: () => waiting,
+    /**
+     * Picks the model of each building for this eye, making one new model at most. While the
+     * eye rests, it also makes what a few steps closer would need. Says whether any changed.
+     */
+    view(eye: T.Vector3, moving: boolean) {
+      let changed = false,
+        made = false;
+      waiting = false;
+      const finer: [Placed, number][] = [];
       for (const place of places) {
         const away =
           eye.distanceTo(place.spot.position) - place.site.radius;
         const slack = (i: number) => (place.shown <= i && place.shown >= 0 ? 1.12 : 1);
         const wanted = away < close * slack(0) ? 0 : away < middle * slack(1) ? 1 : 2;
+        if (!place.levels[wanted]) {
+          if (made) {
+            waiting = true;
+            continue;
+          }
+          made = true;
+        }
         changed = show(place, wanted) || changed;
+        const soon = away < close * 1.4 ? 0 : away < middle * 1.2 ? 1 : 2;
+        if (!place.levels[soon]) finer.push([place, soon]);
       }
+      if (!moving && !made && finer.length) level(...finer.shift()!);
+      waiting ||= finer.length > 0;
       return changed;
     },
   });

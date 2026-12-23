@@ -764,7 +764,7 @@ export async function start(
     bikeRoutes.material.linewidth = r > 1800 ? 2.8 : 4.5;
     bikeRoutes.material.depthTest = r < 430;
     camera.updateMatrixWorld();
-    if (monuments.view(camera.position)) light.renew();
+    if (monuments.view(camera.position, moving)) light.renew();
     light.follow(t.x, t.y, t.z, walking ? 20 : r);
     camera.fov = walking ? lensAngle || walkingAngle() : 48;
     lens.look.haze(r + 900, r * 2.6 + 7000);
@@ -788,8 +788,10 @@ export async function start(
     if (dirty) {
       lighten(world);
       // The fronts and the street are dressed in turns, each within a frame.
-      if (!arrived && !turn) life.follow(camera, sight, t.x, t.z, r);
-      if (lanes.follow(t.x, t.z, r)) light.renew();
+      if (!arrived && !turn) {
+        life.follow(camera, sight, t.x, t.z, r);
+        if (lanes.follow(t.x, t.z, r)) light.renew();
+      }
       lens.reset();
       if (lit) water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
@@ -813,7 +815,8 @@ export async function start(
       position(heading, !walking && orbit.getPolarAngle() < 0.05, walking);
       dirty = false;
     }
-    if (architecture.waiting() || arrived || turn) refresh();
+    if (architecture.waiting() || monuments.waiting() || arrived || turn)
+      refresh();
   }
   function orbitAt(
     x: number,
