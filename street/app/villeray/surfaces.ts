@@ -45,13 +45,13 @@ export async function wallSurfaces(url = "/textures/walls.webp") {
 
 // Fronts lie in shade half the day. A little more light, with less of the sky's blue in it,
 // lets a wall in the shade still show the colour read from its photos.
-const evenLight = `#include <aomap_fragment>
+export const evenLight = `#include <aomap_fragment>
           reflectedLight.indirectDiffuse*=1.55*mix(vec3(1.),dot(irradiance,vec3(.3,.6,.1))/irradiance,.6);`;
 
 // A wall's colour is read from its bricks. The joints between them, dust and weather are grey and
 // take colour away from a wall seen across the street, most of all from the reddest ones. The
 // amounts match patches of the same walls in the city's photos.
-const joints = `
+export const joints = `
 vec3 withJoints(vec3 brick) {
   float top=max(brick.r,max(brick.g,brick.b)), low=min(brick.r,min(brick.g,brick.b));
   float rich=(top-low)/max(top,.001);
@@ -138,27 +138,4 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
         );
   };
   return material;
-}
-
-// Lay plain brick on the walls between homes, measured on the ground rather than by box.
-export function brickwork(material: T.Material, tiles: T.DataArrayTexture) {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.tiles = { value: tiles };
-    shader.vertexShader =
-      "varying vec3 wallPlace;\nvarying vec3 wallFacing;\n" +
-      shader.vertexShader.replace(
-        "#include <uv_vertex>",
-        "#include <uv_vertex>\nwallPlace=(modelMatrix*vec4(position,1.)).xyz;\nwallFacing=normal;",
-      );
-    shader.fragmentShader =
-      "precision mediump sampler2DArray;\nuniform sampler2DArray tiles;\nvarying vec3 wallPlace;\nvarying vec3 wallFacing;\n" +
-      joints +
-      shader.fragmentShader.replace("#include <aomap_fragment>", evenLight).replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-        vec2 facing=normalize(wallFacing.xz+vec2(1e-5));
-        vec2 spot=vec2(dot(wallPlace.xz,vec2(-facing.y,facing.x)),-wallPlace.y)/${metres};
-        diffuseColor.rgb=withJoints(2.*diffuseColor.rgb*texture(tiles,vec3(spot,1.)).rgb);`,
-      );
-  };
 }
