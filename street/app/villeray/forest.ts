@@ -114,7 +114,7 @@ export function leafColors(
     season === "spring" || season === "autumn" ? tree[season] : tree.color,
   ).offsetHSL(
     (turning ? 0.03 : 0.013) * chance(1),
-    0.05 * chance(2) - (turning ? 0.04 : 0.07),
+    0.05 * chance(2) - (turning ? 0.18 : 0.07),
     0.028 * chance(3),
   );
   // Leaves in the sun of July mirror some of the blue sky.

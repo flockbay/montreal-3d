@@ -27,7 +27,7 @@ export function muted(color: string) {
   const c = new Color(color),
     { h, s, l } = c.getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
   const green = h > 0.12 && h < 0.5;
-  const most = green ? [0.36, 0.37] : [0.3, 0.24];
+  const most = green ? [0.34, 0.34] : [0.28, 0.23];
   if (s <= most[0] && l <= most[1]) return color;
   // Pink and purple turn to the red of wine.
   const hue = h >= 0.5 ? 0.98 : h;
