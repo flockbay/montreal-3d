@@ -9,5 +9,7 @@ import { famille } from "./famille.ts";
 import { sourds } from "./sourds.ts";
 import { annonciation } from "./annonciation.ts";
 import { hongrois } from "./hongrois.ts";
+import { fabre } from "./fabre.ts";
+import { nicholas } from "./nicholas.ts";
 
-export const sites: Site[] = [rosaire, caserne, ferrier, casa, gregoire, culture, famille, sourds, annonciation, hongrois];
+export const sites: Site[] = [rosaire, caserne, ferrier, casa, gregoire, culture, famille, sourds, annonciation, hongrois, fabre, nicholas];
