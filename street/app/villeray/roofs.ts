@@ -302,7 +302,7 @@ export class Sheets {
   /** A flat stain that fades from the roof's colour at its outline to its own at its heart. */
   stain(
     ring: Point[],
-    heart: Point[],
+    inner: Point[],
     y: number,
     roof: { color: T.Color; material: number },
     color: T.Color,
@@ -313,12 +313,12 @@ export class Sheets {
       n = ring.length;
     for (const [points, shade] of [
       [ring, roof.color],
-      [heart, color],
+      [inner, color],
     ] as const)
       for (const [x, z] of points)
         this.fan([[x, y, z]], [0, 1, 0], shade, roof.material, place, owner);
     const face = (a: number, b: number, c: number) => {
-      const [p, q, r] = [a, b, c].map((i) => (i < n ? ring[i] : heart[i - n]));
+      const [p, q, r] = [a, b, c].map((i) => (i < n ? ring[i] : inner[i - n]));
       if (area([p, q, r]) > 0) this.index.add(from + a, from + c, from + b);
       else this.index.add(from + a, from + b, from + c);
       this.owners.push(owner);
@@ -328,7 +328,7 @@ export class Sheets {
       face(i, j, n + j);
       face(i, n + j, n + i);
     }
-    const shape = heart.map(([x, z]) => new T.Vector2(x, z));
+    const shape = inner.map(([x, z]) => new T.Vector2(x, z));
     for (const [a, b, c] of T.ShapeUtils.triangulateShape(shape, []))
       face(n + a, n + b, n + c);
   }
@@ -381,6 +381,28 @@ const inset = (ring: Point[], turn: number, by: number) =>
     const k = by / Math.max(0.45, 1 + m[0] * n[0] + m[1] * n[1]);
     return [p[0] + (m[0] + n[0]) * k, p[1] + (m[1] + n[1]) * k];
   });
+
+/** The inside of a stain, up to `by` metres from its outline, but never so far that it folds over. */
+export function heart(ring: Point[], by: number) {
+  const size = Math.abs(area(ring)),
+    turn = Math.sign(area(ring));
+  for (;;) {
+    const inner = inset(ring, turn, by);
+    const covered = ring.reduce(
+      (sum, a, i) => {
+        const j = (i + 1) % ring.length;
+        return (
+          sum +
+          Math.abs(area([a, ring[j], inner[j]])) +
+          Math.abs(area([a, inner[j], inner[i]]))
+        );
+      },
+      triangles([inner]).reduce((sum, t) => sum + Math.abs(area(t)), 0),
+    );
+    if (by < 0.02 || covered < size + 0.001) return inner;
+    by *= 0.7;
+  }
+}
 
 export type Thing = {
   kind: string;
@@ -868,6 +890,24 @@ function settled(
     }
 }
 
+/**
+ * The height of each stain, repair or seam above its roof: a step above those it covers, so that
+ * two colours never share a plane and flicker. `place` turns a corner into the roof's own axes,
+ * where most of them lie straight.
+ */
+export function layers(place: (p: [number, number, number]) => Point) {
+  const laid: { reach: Box; high: number }[] = [];
+  return (ring: Point[]) => {
+    const reach = box(ring.map(([x, z]) => place([x, 0, z])));
+    let high = 0.02;
+    for (const below of laid)
+      if (below.high >= high && !apart(below.reach, reach))
+        high = below.high + 0.002;
+    laid.push({ reach, high });
+    return high;
+  };
+}
+
 const galvanised = ["#9da1a1", "#8d9192", "#b0b3b1", "#7c8080"];
 const kinds = ["vent", "hood", "skylight", "hatch", "unit"];
 
@@ -889,6 +929,7 @@ function furnish(
   // Nothing stands where a room does.
   const here = (p: Point) => holds(...p) && !rooms.some((room) => room(...p));
   const corners = v.rings.flat();
+  const layer = layers(place);
   const old = b.year > 1880 && b.year < 1955;
   const home = b.use === "residential" || (b.use === "other" && b.h < 14);
   units.forEach((ring, i) => {
@@ -994,11 +1035,10 @@ function furnish(
     for (const [color, ...r] of u.p ?? []) {
       const ring = rounded(rounded(unitRing({ r }, b.center)));
       if (!here(middle(ring))) continue;
-      const heart = inset(ring, Math.sign(area(ring)), 0.6);
       sheet.stain(
         ring,
-        heart,
-        y + 0.02,
+        heart(ring, 0.6),
+        y + layer(ring),
         looks[i],
         stained(looks[i].color, new T.Color(color)),
         place,
@@ -1037,18 +1077,18 @@ function furnish(
         taken.pop();
         const c = Math.cos(turn),
           s = Math.sin(turn);
-        const corners = [
+        const patch = [
           [-w, -d],
           [-w, d],
           [w, d],
           [w, -d],
-        ].map(([m, k]): [number, number, number] => [
+        ].map(([m, k]): Point => [
           p[0] + (m * c + k * s) / 2,
-          y + 0.02,
           p[1] + (k * c - m * s) / 2,
         ]);
+        const high = y + layer(patch);
         sheet.fan(
-          corners,
+          patch.map(([x, z]) => [x, high, z]),
           [0, 1, 0],
           looks[i].color.clone().multiplyScalar(0.88 + random() * 0.24),
           materials.gravel,
@@ -1112,9 +1152,8 @@ function furnish(
         const run = Math.hypot(d[0] - a[0], d[1] - a[1]),
           x = (d[0] - a[0]) / run,
           z = (d[1] - a[1]) / run;
-        const corner = (t: number, side: number): [number, number, number] => [
+        const corner = (t: number, side: number): Point => [
           a[0] + x * t - z * side,
-          y + 0.03,
           a[1] + z * t + x * side,
         ];
         const middleOf: Point = [
@@ -1122,13 +1161,15 @@ function furnish(
           a[1] + (z * (from + to)) / 2,
         ];
         if (!holds(...middleOf)) return;
+        const strip = [
+          corner(from + 0.4, -wide / 2),
+          corner(from + 0.4, wide / 2),
+          corner(to - 0.4, wide / 2),
+          corner(to - 0.4, -wide / 2),
+        ];
+        const high = y + layer(strip);
         sheet.fan(
-          [
-            corner(from + 0.4, -wide / 2),
-            corner(from + 0.4, wide / 2),
-            corner(to - 0.4, wide / 2),
-            corner(to - 0.4, -wide / 2),
-          ],
+          strip.map(([x, z]) => [x, high, z]),
           [0, 1, 0],
           looks[i].color.clone().multiplyScalar(shade),
           looks[i].material,
@@ -1141,7 +1182,7 @@ function furnish(
         seam(on(m0 - 1, k), on(m1 + 1, k), 0.24, 0.62 + random() * 0.14);
       for (let m = m0 + 12 + random() * 14; m < m1; m += 24 + random() * 16)
         seam(on(m, k0 - 1), on(m, k1 + 1), 0.4, 0.58);
-      const pool = (p: Point, reach: number, shade: number, high: number) => {
+      const pool = (p: Point, reach: number, shade: number) => {
         const lobes = [random() * 6.28, random() * 6.28];
         const shape = Array.from({ length: 16 }, (_, n): Point => {
           const t = (n * Math.PI) / 8,
@@ -1155,8 +1196,8 @@ function furnish(
         if (!shape.every(here)) return;
         sheet.stain(
           shape,
-          inset(shape, Math.sign(area(shape)), reach * 0.3),
-          y + high,
+          heart(shape, reach * 0.3),
+          y + layer(shape),
           looks[i],
           looks[i].color.clone().multiplyScalar(shade),
           place,
@@ -1170,8 +1211,7 @@ function furnish(
       const grid = 11 + random() * 4,
         skylit = random() < (works ? 0.6 : 0.3),
         busy = works ? 0.85 : 0.5;
-      let row = 0,
-        order = 0;
+      let row = 0;
       for (let k = k0 + grid * 0.55; k < k1; k += grid, row++) {
         const long = 2.6 + random() * 2.2,
           deep = 1.6 + random() * 0.7,
@@ -1183,13 +1223,12 @@ function furnish(
               on(m + random() * 5, k + (random() - 0.5) * grid),
               1.8 + random() * random() * 9,
               random() < 0.7 ? 0.62 + random() * 0.24 : 1.1,
-              0.034 + 0.0006 * (order++ % 30),
             );
           if (!here(p) || !own(...p)) continue;
           if (row % 2 && random() < 0.5) {
             const d = on(m + grid / 2, k + grid / 2);
             if (blank(d, 4)) {
-              pool(d, 1.6 + random() * 2.2, 0.55, 0.055);
+              pool(d, 1.6 + random() * 2.2, 0.55);
               add("drain", d, 0.5, 0.5, 0.5, "#4b4d4d");
             }
           }

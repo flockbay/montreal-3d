@@ -17,7 +17,7 @@ const hooks = registerHooks({
     return next(path, context);
   },
 });
-const { heights, footprint, layRoof, overhung, Sheets } =
+const { area, footprint, heights, layRoof, overhung, shared, Sheets } =
   await import("./app/villeray/roofs.ts");
 const { Dresser } = await import("./app/villeray/walls.ts");
 const { sites } = await import("./app/villeray/landmarks/sites.ts");
@@ -48,8 +48,58 @@ function depth([x, z], rings) {
   return within ? least : -least;
 }
 
+/** The level roofs, stains and repairs of one sheet that lie in the same plane and differ in colour. */
+function fighting(sheet) {
+  const p = sheet.positions.whole(),
+    normals = sheet.normals.whole(),
+    tones = sheet.colors.whole(),
+    index = sheet.index.whole();
+  const flat = [];
+  for (let i = 0; i < index.length; i += 3) {
+    const corners = [...index.subarray(i, i + 3)];
+    const y = p[corners[0] * 3 + 1];
+    if (
+      normals[corners[0] * 4 + 1] < 120 ||
+      corners.some((k) => p[k * 3 + 1] !== y)
+    )
+      continue;
+    const ring = corners.map((k) => [p[k * 3], p[k * 3 + 2]]);
+    const xs = ring.map((q) => q[0]),
+      zs = ring.map((q) => q[1]);
+    if (Math.abs(area(ring)) > 1e-4)
+      flat.push({
+        y,
+        ring,
+        tone: corners
+          .map((k) => tones.subarray(k * 4, k * 4 + 4).join())
+          .join(),
+        x0: Math.min(...xs),
+        x1: Math.max(...xs),
+        z0: Math.min(...zs),
+        z1: Math.max(...zs),
+      });
+  }
+  flat.sort((a, b) => a.x0 - b.x0);
+  let both = 0;
+  flat.forEach((a, i) => {
+    for (let j = i + 1; j < flat.length && flat[j].x0 < a.x1; j++) {
+      const b = flat[j];
+      if (
+        Math.abs(a.y - b.y) > 0.001 ||
+        a.tone === b.tone ||
+        a.z0 >= b.z1 ||
+        b.z0 >= a.z1
+      )
+        continue;
+      const part = shared(a.ring, b.ring);
+      if (part.length) both += Math.abs(area(part));
+    }
+  });
+  return both;
+}
+
 test(
-  "Everything on every roof stands within its own level, clear of the parapet and of modelled buildings",
+  "Everything on every roof stands within its own level, clear of the parapet and of modelled buildings, and no two colours share a plane",
   { skip: !files.every(existsSync) },
   () => {
     const [data, records] = files.map((f) =>
@@ -72,12 +122,16 @@ test(
         })),
       );
     const above = heights(volumes);
-    const wrong = [];
+    const wrong = [],
+      flickering = [];
     let count = 0;
     const kinds = new Set();
     for (const v of volumes) {
       const things = [];
-      layRoof(v, records[v.roof.id], new Sheets(), { above, things, closed });
+      const sheet = new Sheets();
+      layRoof(v, records[v.roof.id], sheet, { above, things, closed });
+      const both = fighting(sheet);
+      if (both > 0.3) flickering.push([v.roof.id, Math.round(both * 10) / 10]);
       for (const t of things) {
         count++;
         kinds.add(t.kind);
@@ -100,6 +154,12 @@ test(
     for (const kind of ["plant", "skylight", "duct", "drain", "vent"])
       assert.ok(kinds.has(kind), kind);
     assert.deepEqual(wrong.slice(0, 12), [], `${wrong.length} of ${count}`);
+    flickering.sort((a, b) => b[1] - a[1]);
+    assert.deepEqual(
+      flickering.slice(0, 12),
+      [],
+      `${flickering.length} of ${volumes.length} roofs flicker`,
+    );
   },
 );
 

@@ -3,7 +3,9 @@ import test from "node:test";
 import * as T from "three";
 import {
   area,
+  heart,
   heights,
+  layers,
   layRoof,
   region,
   rounded,
@@ -77,8 +79,16 @@ test("two overlapping squares share their overlap, whichever way they turn", () 
 test("three corners in one line share nothing with a roof", () => {
   const roof = square(0, 0, 4, 4);
   for (const line of [
-    [[0, 0], [2, 0], [4, 0]],
-    [[1, 1], [2, 2], [3, 3]],
+    [
+      [0, 0],
+      [2, 0],
+      [4, 0],
+    ],
+    [
+      [1, 1],
+      [2, 2],
+      [3, 3],
+    ],
   ])
     assert.deepEqual(shared(roof, line), []);
 });
@@ -146,6 +156,47 @@ test("a stain stays faint, however dark the photograph shows it", () => {
   const roof = new T.Color(0.3, 0.3, 0.3);
   assert.ok(Math.abs(stained(roof, new T.Color(0, 0, 0)).r - 0.264) < 1e-6);
   assert.ok(Math.abs(stained(roof, new T.Color(1, 1, 1)).r - 0.336) < 1e-6);
+});
+
+test("each patch lies above those it covers, and low where the roof is free", () => {
+  const above = layers(([x, , z]) => [x, z]);
+  const first = above(square(0, 0, 4, 4)),
+    second = above(square(2, 2, 4, 4)),
+    third = above(square(3, 3, 1, 1)),
+    apart = above(square(20, 0, 4, 4));
+  assert.ok(second - first >= 0.0015 && third - second >= 0.0015);
+  assert.equal(apart, first);
+});
+
+test("the heart of a narrow or notched stain never folds over its rim", () => {
+  for (const ring of [
+    square(0, 0, 8, 8),
+    square(0, 0, 8, 0.7),
+    [
+      [0, 0],
+      [6, 0],
+      [6, 5],
+      [3.4, 5],
+      [3.4, 0.6],
+      [2.8, 5],
+      [0, 5],
+    ],
+  ]) {
+    const inner = heart(ring, 0.6);
+    assert.equal(Math.sign(area(inner)), Math.sign(area(ring)));
+    const sheet = new Sheets();
+    const look = { color: new T.Color("#888888"), material: 0 };
+    sheet.stain(ring, inner, 0, look, look.color, ([x, , z]) => [x, z], 0);
+    const p = sheet.positions.whole(),
+      index = [...sheet.index.whole()];
+    let covered = 0;
+    for (let i = 0; i < index.length; i += 3)
+      covered += Math.abs(
+        area(index.slice(i, i + 3).map((k) => [p[k * 3], p[k * 3 + 2]])),
+      );
+    assert.ok(Math.abs(covered - Math.abs(area(ring))) < 0.01, `${covered}`);
+  }
+  assert.ok(Math.abs(area(heart(square(0, 0, 8, 8), 0.6))) < 47);
 });
 
 test("a stain faces the sky and fades out at its edge", () => {
