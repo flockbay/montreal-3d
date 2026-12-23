@@ -35,6 +35,8 @@ export type RoofRecord = {
 export type RoofRecords = Record<string, RoofRecord>;
 // One level of a building: everything under one flat or pitched roof.
 export type Volume = {
+  /** Height of the parapet, where it is not the usual one of the building. */
+  rim?: number;
   roof: Roof;
   owner: number;
   // The ground under the middle of the building, and the top of the walls above it.
@@ -439,7 +441,7 @@ export function layRoof(
     pitched(sheet, v, looks[0].color, place);
     return;
   }
-  const rise = parapet(b, v.h);
+  const rise = v.rim ?? parapet(b, v.h);
   const y = base + v.h - rise;
   const flat = (shape: Point[], look: (typeof looks)[number]) => {
     const points = shape.map(([x, z]): [number, number, number] => [x, y, z]);

@@ -374,7 +374,7 @@ export function buildings(
         use === "home"
           ? rearTone(beside(b.center[0] + x, b.center[1] + z), b.id * 101 + k)
           : usual;
-      const room: Volume = { ...under, h: high, rings: [ring] };
+      const room: Volume = { ...under, h: high, rings: [ring], rim: 0.08 };
       layRoof(room, undefined, set.roofs, { above: above!, things: [] });
       const sides = edges(b, [ring]);
       const ways = sides.map(({ a, d, out }) => {

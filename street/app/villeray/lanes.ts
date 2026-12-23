@@ -187,7 +187,7 @@ function fenceMaterial(snow: { value: number }) {
           if (kindOf.z>.5) c*=1.-.45*(1.-smoothstep(.015,.03,abs(p.y-.25-(s.y-.5)*p.x/s.x)));
           c*=1.-.45*damp*wet;
         } else if (kind==1 || kind==6) {
-          c=tone<.45 ? vec3(.27,.28,.28) : tone<.8 ? vec3(.022,.05,.036) : vec3(.02);
+          c=tone<.45 ? vec3(.17,.178,.18) : tone<.8 ? vec3(.022,.05,.036) : vec3(.02);
           float wire=max(bars(p.x+p.y,.07,.0045),bars(p.x-p.y,.07,.0045));
           float frame=max(bars(p.x+1.2,2.4,.055),1.-step(.034,away));
           if (kindOf.z>.5) frame=max(frame,1.-step(.045,min(ends,p.y-.08)));
@@ -804,15 +804,16 @@ export function backLanes(
         const l = Math.hypot(bx - ax, bz - az),
           random = numbers(Math.round(ax * 17 + bz * 3)),
           heading = Math.atan2(-(bz - az), bx - ax);
-        const count = Math.round(l * tall * (vine ? 5 : hedge ? 4.5 : 1.6));
+        const count = Math.round(l * tall * (vine ? 5 : hedge ? 4.5 : 4));
         for (let i = 0; i < count; i++) {
-          const t = random(),
-            size = 0.42 + random() * 0.34,
+          const creeper = !hedge && !vine,
+            t = creeper ? random() ** 2 * 0.6 : random(),
+            size = (0.42 + random() * 0.34) * (creeper ? 0.6 : 1),
             side = (random() < 0.5 ? -1 : 1) * (hedge ? 0.36 : 0.07);
           const x = ax + (bx - ax) * t - ((bz - az) / l) * side,
             z = az + (bz - az) * t + ((bx - ax) / l) * side;
           // Vines spill over the top; on other fences they climb from one end.
-          const high = hedge || vine ? random() : random() * (1 - t) * 1.2;
+          const high = creeper ? random() ** 1.4 * (1 - t * 1.6) : random();
           put(
             x,
             ground(x, z) + high * tall - size * 0.4,
