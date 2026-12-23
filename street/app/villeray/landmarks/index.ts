@@ -1,6 +1,7 @@
 import * as T from "three";
 import { pavementHeight } from "../slabs.ts";
-import { height, type District, type Point } from "../geo.ts";
+import { height, type District, type Point, type Roof } from "../geo.ts";
+import type { Drawing } from "../facades.ts";
 import { finishes } from "./finishes.ts";
 import { Kit } from "./kit.ts";
 import { sites } from "./sites.ts";
@@ -14,6 +15,13 @@ export type Site = {
   degrees: number;
   /** Metres from the origin to its furthest corner. */
   radius: number;
+  /** Where a mapped roof also covers neighbours, the wall between: they stay, on this side of `at` in plan. */
+  party?: {
+    side: "left" | "right";
+    at: number;
+    /** The storeys and height of the neighbours that the map gives this building's own height. */
+    next?: { above: number; h: number; floors: number };
+  };
   build: (kit: Kit) => void;
 };
 
@@ -36,15 +44,88 @@ export function carve(site: Site, level: number, heights: number[]) {
   return kit;
 }
 
+/** The part of a ring where `inside` is positive. It changes linearly over the map. */
+function clipped(ring: Point[], inside: (p: Point) => number) {
+  const points: Point[] = [],
+    from: number[] = [];
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length],
+      a = inside(p),
+      b = inside(q);
+    if (a >= 0) {
+      points.push(p);
+      from.push(i);
+    }
+    if (a >= 0 === b >= 0) return;
+    const t = a / (a - b);
+    points.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+    from.push(b >= 0 ? i : -1);
+  });
+  return { points, from };
+}
+
 /** Leaves the mapped blocks of these buildings to their own model. */
 export function clearSites(data: District) {
-  const taken = new Set(sites.flatMap((s) => s.roofs));
-  for (const b of data.buildings)
-    if (taken.has(b.id)) {
-      b.modelled = true;
-      b.faces = [];
-      b.front = b.front.map(() => -1);
+  const owners = new Map(sites.flatMap((s) => s.roofs.map((id) => [id, s] as const)));
+  for (const b of data.buildings) {
+    const site = owners.get(b.id);
+    if (!site) continue;
+    if (site.party) {
+      share(b, site, site.party);
+      continue;
     }
+    b.modelled = true;
+    b.faces = [];
+    b.front = b.front.map(() => -1);
+  }
+}
+
+/** Keeps what lies beyond the wall between a building and its neighbours. */
+function neighbours(site: Site, { side, at, next }: NonNullable<Site["party"]>) {
+  const [ox, oz] = site.origin,
+    t = (site.degrees * Math.PI) / 180,
+    way = side === "left" ? -1 : 1;
+  const beyond = ([x, z]: Point) =>
+    way * ((x - ox) * Math.cos(t) + (z - oz) * Math.sin(t) - at);
+  const cut = (rings: Point[][]) =>
+    rings.map((r) => clipped(r, beyond).points).filter((r) => r.length > 2);
+  const lower = (h: number) => (next && h > next.above ? next.h : h);
+  return { beyond, cut, lower };
+}
+
+/** Cuts the modelled building out of a mapped roof and keeps its neighbours. */
+function share(b: Roof, site: Site, party: NonNullable<Site["party"]>) {
+  const { beyond, cut, lower } = neighbours(site, party);
+  const front: number[] = [];
+  let first = 0;
+  b.rings = b.rings.flatMap((ring) => {
+    const { points, from } = clipped(ring, beyond);
+    if (points.length > 2) front.push(...from.map((i) => (i < 0 ? -1 : (b.front[first + i] ?? -1))));
+    first += ring.length;
+    return points.length > 2 ? [points] : [];
+  });
+  b.front = front;
+  b.faces = b.faces.filter((f) => beyond([(f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2]) > 0);
+  for (const f of b.faces)
+    if (f.h && lower(f.h) !== f.h) Object.assign(f, { h: party.next!.h, floors: party.next!.floors });
+  b.homes = b.homes?.flatMap((home) => {
+    const rings = cut(home.rings);
+    return rings.length ? [{ h: lower(home.h), rings }] : [];
+  });
+}
+
+/** Leaves the modelled building out of the roof parts that a neighbour's drawing carries. */
+export function clearDrawings(drawings: Drawing[]) {
+  for (const site of sites) {
+    if (!site.party) continue;
+    const { cut, lower } = neighbours(site, site.party);
+    for (const d of drawings) {
+      if (!site.roofs.includes(d.roof) || !d.remaining) continue;
+      const parts = d.remaining.map((rings, i) => ({ rings: cut(rings), level: d.levels?.[i] })).filter((p) => p.rings.length);
+      d.remaining = parts.map((p) => p.rings);
+      if (d.levels) d.levels = parts.map((p) => lower(p.level!));
+    }
+  }
 }
 
 /** Churches, public buildings and métro entrances, each modelled after its own photographs. */
