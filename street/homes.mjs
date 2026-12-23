@@ -5,16 +5,18 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { bindDrawings } from "./app/villeray/facades.ts";
 import { divide } from "./app/villeray/homes.ts";
+import { withShops } from "./app/villeray/shopFronts.ts";
 import { typicals } from "./app/villeray/typical.ts";
 
 const folder = "public/district/";
 // More patterns would slow the first visit and hardly change a street.
 const most = 200;
 const packed = readFileSync(folder + "facades.bin");
-const drawings = JSON.parse(gunzipSync(packed));
+const stores = JSON.parse(gunzipSync(readFileSync(folder + "shops.bin")));
+const drawings = JSON.parse(gunzipSync(packed)).map((d) => withShops(d, stores));
 const { buildings } = JSON.parse(gunzipSync(readFileSync(folder + "district.bin")));
 
-const version = createHash("sha256").update(packed).digest("hex").slice(0, 10);
+const version = createHash("sha256").update(JSON.stringify(drawings)).digest("hex").slice(0, 10);
 const { outlines, squares } = divide(drawings, version);
 const write = (name, value) => {
   const bytes = gzipSync(JSON.stringify(value), { level: 9 });

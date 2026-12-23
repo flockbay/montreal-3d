@@ -2,6 +2,7 @@ import * as T from "three";
 import type { District, Face, Roof, Point } from "./geo";
 import { craft } from "./craft.ts";
 import { arrange } from "./planting.ts";
+import type { ShopFront } from "./shopFronts";
 
 type XYZ = [number, number, number];
 type YardKind =
@@ -54,6 +55,8 @@ export type Drawing = {
   yard?: [YardKind, number, number, number, string][];
   // Left, right, bottom, top, distance before the wall, colour and words of each sign.
   signs?: Sign[];
+  // The shops at street level.
+  fronts?: ShopFront[];
   // Left, right, bottom, top and depth of each recess behind the front wall.
   insets?: [number, number, number, number, number][];
   // Centre, size and colour, then a tilt towards the street, a turn about the vertical
@@ -84,7 +87,8 @@ export type Drawing = {
   // The colour of the treads, whether boards close the gaps between them, and the colour of the rails.
   stair?: [string, boolean, string?];
 };
-export type Sign = [number, number, number, number, number, string, string];
+// The last colour is that of the board, where the letters have one.
+export type Sign = [number, number, number, number, number, string, string, string?];
 export type Drawings = Map<Face, Drawing>;
 
 export const driveSpecs = (d: Drawing) =>
