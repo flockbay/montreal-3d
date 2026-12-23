@@ -257,7 +257,7 @@ export function shopStreet(
   }
 
   // Edges and bars thinner than this do not show on the farther shops.
-  const slight = 0.052;
+  const slight = 0.062;
   /** Handles, lamps, frames and brackets that a drawing leaves out. */
   function fittings(shop: Shopfront, put: Put, near: boolean) {
     const { front: f } = shop;

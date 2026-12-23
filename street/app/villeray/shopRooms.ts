@@ -587,10 +587,10 @@ const settings: Record<(typeof scenes)[Kind], (room: Room, kind: Kind) => void> 
 function bare(room: Room) {
   const { random, left, right, depth, put, floor } = room;
   shell(room, random.of(["#dcdad2", "#c9cfcc", "#d8cbb8", "#a9aca8"]), random.of(["#a9a49a", "#8a6a48", "#6d6a66"]), random() < 0.5 ? "tiles" : "boards");
-  if (random() < 0.5) tubes(room, 2);
-  else for (const u of spread(left + 0.4, right - 0.4, 1.5)) pendant(room, u, -1.3, 0.6, random.of(["#23282a", "#e8e2d2", "#b8863b"]));
+  if (random() < 0.75) tubes(room, 2);
+  else for (const u of spread(left + 0.4, right - 0.4, 2.4)) pendant(room, u, -1.3, 0.6, random.of(["#23282a", "#e8e2d2", "#b8863b"]));
   counter(room, (left + right) / 2, -depth + 1.3, Math.max(1.2, (right - left) * 0.45), random.of(["#8a6a48", "#d9d7d0", "#5b6468"]), "#efede5", "boards");
-  if (random() < 0.6) rack(room, left + 0.3, -2, 1.8, 1.6, "packages", "#b8b2a2", Math.PI / 2);
+  if (random() < 0.3) rack(room, left + 0.3, -2, 1.8, 1.6, "packages", "#b8b2a2", Math.PI / 2);
   for (const [a, b] of bays(room)) if (random() < 0.4) plant(room, random() < 0.5 ? a + 0.2 : b - 0.2, -0.45, random.between(0.7, 1.2));
   framed(room, 2);
 }
@@ -602,7 +602,7 @@ function alcove(put: Put, frame: string, { at: [l, r, b, t], deep, doors, floor 
     h = t - b;
   put("box", mid, b - 0.03, -deep / 2, w, 0.035, deep, floor, { finish: "tiles" });
   put("box", mid, t - 0.02, -deep / 2, w, 0.04, deep, "#cfccc4");
-  put("ball", mid, t - 0.09, -deep / 2, 0.16, 0.08, 0.16, "#ffe6bf", { glow: 1.6 });
+  put("box", mid, t - 0.06, -deep / 2, 0.22, 0.04, 0.22, "#ffe6bf", { glow: 1.6 });
   // The display windows turn the corner on both sides.
   for (const [x, s] of [[l, 1], [r, -1]]) {
     put("box", x + s * 0.02, b + 0.42, -deep / 2, 0.02, h - 0.46, deep, "#59666b", { finish: "mirror" });
@@ -644,7 +644,7 @@ function covered(put: Put, seed: number, [[l, r, b, t], kind, share, color]: Clo
   if (kind === "film" || kind === "paper") {
     put("box", mid, b, -0.02, w, h * share, 0.006, color, kind === "paper" ? { finish: "folds" } : {});
   } else if (kind === "blinds") {
-    for (let v = t - 0.03; v > t - h * share; v -= 0.055) put("box", mid, v, -0.05, w, 0.008, 0.045, color, { pitch: 0.75 });
+    for (let v = t - 0.03; v > t - h * share; v -= 0.08) put("box", mid, v, -0.05, w, 0.008, 0.065, color, { pitch: 0.75 });
   } else if (kind === "curtain") {
     const side = share < 0.8 ? (w * share) / 2 : w / 2;
     for (const s of [-1, 1]) put("box", mid + (s * (w - side)) / 2, b, -0.1, side, h, 0.05, color, { finish: "folds" });
