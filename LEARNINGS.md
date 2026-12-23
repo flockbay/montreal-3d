@@ -15,7 +15,9 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Failures.** 2360 Villeray has a street gable that became a plain hipped roof. 8000–8004 Saint-Hubert was drawn before and is now held back because its entrance does not fit. Octagonal windows come out square, and two pairs of stairs now cross. The stair side of a centred stair was judged from one edge of its bottom step, so mirroring did not flip it; it is now judged from the middle. Shop signs are simplified, and some lose their lettering.
 
-**Next test.** The remaining groups, Saint-Denis included, are being read the same way.
+**The remaining streets.** The last 455 buildings were read overnight with the same method: Esplanade 39 of 42 drawn, Saint-Denis 246 of 276, and 107 of 137 on the other streets. The map now has 2,176 drawn homes. Short side streets do worst (78%), mostly because an end of the building is out of sight. The 48 random pairs from this batch agree in storeys, balconies and colours for nearly all. 1100–1110, one of the corner blocks, is a poor match, and tall gables, as at 7445–7449, are cut flat behind a small triangle.
+
+**Next test.** Draw tall gables at their real height, then try hidden building ends with neighbouring panoramas.
 
 <a id="parc-jarry"></a>
 ## 2026-12-22 | Can a whole park be drawn from open maps and one aerial photo?

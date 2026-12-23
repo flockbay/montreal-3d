@@ -528,7 +528,7 @@ export default function Viewer() {
                 maps, aerial photographs and laser surveys.
               </p>
               <p>
-                We drew the façades of about 1,800 homes from city panoramas.
+                We drew the façades of about 2,200 homes from city panoramas.
                 Some entrances and stairs are missing or misplaced.
               </p>
               <p>
