@@ -91,7 +91,8 @@ export const landBody = `
  vec2 plane=groundPoint;
  float px=max(length(dFdx(plane)),length(dFdy(plane)));
  vec3 region=coverAt(plane);
- if(min(region.r,region.g)>.75) discard;
+ // No water lies beside a roadway.
+ if(min(region.r,region.g)>.75&&region.b<-2.) discard;
  float ragged=(mottle(plane*3.1)-.5)*.22+(mottle(plane*9.)-.5)*.1;
  float lawnEdge=region.r+ragged*(1.-smoothstep(.1,.6,px));
  float soft=max(.035,px*.6);

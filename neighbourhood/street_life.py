@@ -471,12 +471,18 @@ def islands(src):
 
         for hole in (sh.Polygon(h) for g in sh.get_parts(road) for h in g.interiors):
             for part in sh.get_parts(hole.difference(walk)):
-                if part.geom_type != "Polygon" or not 0.3 < part.area < 600:
-                    continue
-                if part.exterior.intersection(road.buffer(0.15)).length < 0.7 * part.exterior.length:
+                if part.geom_type != "Polygon" or not 0.02 < part.area < 600:
                     continue
                 ring = [r2(*c) for c in sh.get_coordinates(part.simplify(0.06).exterior)[:-1]]
+                if len(ring) < 3:
+                    continue
                 wide = 2 * sh.maximum_inscribed_circle(part).length
+                beside = part.exterior.intersection(road.buffer(0.15)).length / part.exterior.length
+                if beside < 0.7 or part.area < 0.3:
+                    # A sliver between the roadway and a kerb is asphalt too.
+                    if wide < 1 and beside > 0.25:
+                        bare.append([ring])
+                    continue
                 inner = tones(part.buffer(-0.25)) if wide >= 1 else None
                 around = tones(part.buffer(2.5).difference(part.buffer(0.6)).intersection(road))
                 if inner is None or around is None:
@@ -488,7 +494,7 @@ def islands(src):
                 bright = np.median(inner.mean(0)) / np.median(around.mean(0))
                 # A narrow strip that looks green lies under the crown of a tree.
                 if green > 0.03 and wide > 1.95:
-                    grass = sh.get_parts(part.buffer(-0.4))
+                    grass = sh.get_parts(part.buffer(-0.9 if wide > 3.2 else -0.4))
                     rings = [ring] + [
                         [r2(*c) for c in sh.get_coordinates(g.simplify(0.05).exterior)[:-1]]
                         for g in grass
