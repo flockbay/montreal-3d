@@ -9,6 +9,7 @@ import { dice, finishes, furnish, shapes, type Put, type Shape } from "./shopRoo
 import { blade, prints } from "./shopNotices";
 import { shapeOf } from "./shopShapes";
 import { glassMaterial, mostRooms, roomMaterial, roomTable } from "./shopWindows";
+import { drawAgain } from "./pictures.ts";
 import { loadLetters, printMaterial, printMesh, type Print } from "./shopPrint";
 import { doorSteps, setOut } from "./terraces";
 import { keepShape } from "./uploads";
@@ -93,7 +94,6 @@ export function shopStreet(
   shapes.forEach(shape);
   const rooms = roomTable();
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = limits.sheet;
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
@@ -311,7 +311,8 @@ export function shopStreet(
     }
     for (const m of solid.meshes(materials.solid, false)) add(m, 0, true);
     if (all.length) {
-      const mesh = printMesh(all, canvas, map, materials.print);
+      drawAgain(map, canvas, limits.sheet);
+      const mesh = printMesh(all, canvas, materials.print);
       add(mesh, 1, false);
       mesh.receiveShadow = true;
     }

@@ -8,7 +8,7 @@ import { pavementHeight, sidewalkGeometry } from "./slabs";
 import { pitGeometry, pitsAround, treePits } from "./treePits";
 import { bikeColors, type Streets } from "./curb";
 import * as T from "three";
-import { Pictures } from "./pictures.ts";
+import { drawAgain, Pictures } from "./pictures.ts";
 import { ringBounds, type District, type Point } from "./geo";
 
 // Marks ground that has a drawing of its own, for the blades of grass alone. The marker
@@ -25,7 +25,6 @@ export function pavement(
   phone: boolean,
 ) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 2048;
   const ctx = canvas.getContext("2d")!;
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
@@ -186,8 +185,8 @@ export function pavement(
         );
       }
       center.set(x, z);
+      drawAgain(texture, canvas, [2048, 2048]);
       ctx.setTransform(12.8, 0, 0, 12.8, 1024 - x * 12.8, 1024 - z * 12.8);
-      ctx.clearRect(x - 81, z - 81, 162, 162);
       ctx.save();
       ctx.lineJoin = "round";
       ctx.fillStyle = noGrass;
@@ -243,7 +242,6 @@ export function pavement(
         }
       }
       ctx.restore();
-      texture.needsUpdate = true;
     },
     /** Adds kerbed islands, and closes gaps in the roadway. */
     extend(islands: Point[][][], gaps: Point[][][]) {

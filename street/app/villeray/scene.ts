@@ -34,7 +34,7 @@ import {
 import { pavementHeight, sidewalkRise } from "./slabs";
 import { pavement } from "./pavement";
 import * as T from "three";
-import { Pictures } from "./pictures.ts";
+import { hangPictures, Pictures } from "./pictures.ts";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { unpacked } from "./unpacked";
 import {
@@ -106,11 +106,19 @@ export async function start(
     roofFile,
   ] = await Promise.all([
     fetch("/district/district.bin", { signal }),
-    new Pictures().loadAsync(`/district/${aerial}.webp`),
+    new Pictures().loadAsync(`/district/${aerial}.webp`).then((map) => {
+      map.colorSpace = T.SRGBColorSpace;
+      map.anisotropy = 8;
+      return map;
+    }),
     fetch("/district/streets.bin", { signal }),
     fetch("/district/shops.bin", { signal }),
     fetch("/greenery/forest.bin", { signal }),
-    new Pictures().loadAsync("/greenery/bark.webp"),
+    new Pictures().loadAsync("/greenery/bark.webp").then((map) => {
+      map.wrapS = map.wrapT = T.RepeatWrapping;
+      map.repeat.set(1, 3);
+      return map;
+    }),
     fetch("/greenery/yards.bin", { signal }),
     drawn("homes"),
     drawn("patterns"),
@@ -157,8 +165,6 @@ export async function start(
       record[4] = record[5] = 0.01;
     data.trees[i][2] = record[4];
   });
-  bark.wrapS = bark.wrapT = T.RepeatWrapping;
-  bark.repeat.set(1, 3);
   const streets: Streets = await unpacked(streetFile);
   signal.throwIfAborted();
   const stores: Store[] = await unpacked(shopFile);
@@ -209,6 +215,7 @@ export async function start(
   canvas.addEventListener("webglcontextrestored", () => location.reload(), {
     signal,
   });
+  const hanging = hangPictures(render);
   render.shadowMap.enabled = true;
   render.shadowMap.type = T.PCFShadowMap;
   render.shadowMap.autoUpdate = false;
@@ -1262,6 +1269,7 @@ export async function start(
       }
     });
     lens.dispose();
+    hanging.dispose();
     render.dispose();
   });
   setSeason(seasonFrom(params.get("season")));
