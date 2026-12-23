@@ -70,6 +70,8 @@ test("benches, tables and play equipment have the height of real ones", () => {
     TPN: [0.7, 0.85],
     POU: [0.85, 1],
     lamp: [4.5, 5],
+    planter: [0.9, 1.2],
+    sign: [1.95, 2.1],
   };
   for (const [kind, [least, most]] of Object.entries(tall)) {
     const s = new Solids();
