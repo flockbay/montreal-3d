@@ -692,13 +692,69 @@ export const furniture: Record<string, (s: Solids) => void> = {
   },
 };
 
+/** The same things as they look from far away, where slats and rods run together. */
+export const distant: Record<string, (s: Solids) => void> = {
+  BNC(s) {
+    s.box([0, 0.44, 0.02], [1.83, 0.035, 0.46], slat);
+    s.box([0, 0.71, -0.29], [1.83, 0.38, 0.032], slat, -0.27);
+    for (const u of [-0.74, 0.74])
+      for (const v of [-0.25, 0.18])
+        s.box([u, 0.21, v], [0.05, 0.42, 0.05], black);
+  },
+  POU(s) {
+    s.tube(
+      [
+        [0, 0.05, 0],
+        [0, 0.9, 0],
+      ],
+      0.29,
+      "#28332f",
+    );
+    s.drum([0, 0.88, 0], 0.3, 0.05, black);
+  },
+  lamp(s) {
+    s.tube(
+      [
+        [0, 0, 0],
+        [0, 0.5, 0],
+      ],
+      0.13,
+      black,
+    );
+    s.tube(
+      [
+        [0, 0.5, 0],
+        [0, 4.35, 0],
+      ],
+      0.052,
+      black,
+    );
+    s.tube(
+      [
+        [0, 4.35, 0],
+        [0, 4.61, 0],
+      ],
+      0.12,
+      "#dcdccb",
+    );
+    s.drum([0, 4.62, 0], 0.32, 0.08, black);
+  },
+};
+
 /** A raised bed and what grows in it: tomatoes on stakes, rows of greens or flowers. */
-export function plot(s: Solids, crop: number, phone: boolean) {
+export function plot(s: Solids, crop: number, phone: boolean, far = false) {
   const [w, d] = [3.2, 1.24],
     wood = ["#7d6750", "#8a7a66", "#6e6054"][crop];
-  for (const v of [-d / 2, d / 2]) s.box([0, 0.13, v], [w, 0.28, 0.05], wood);
-  for (const u of [-w / 2, w / 2]) s.box([u, 0.13, 0], [0.05, 0.28, d], wood);
-  s.box([0, 0.2, 0], [w - 0.06, 0.02, d - 0.06], "#4a3728");
+  if (far) {
+    s.box([0, 0.13, 0], [w, 0.28, d], wood);
+    // Soil and the lowest leaves in one colour.
+    const mixed = ["#3f3f28", "#46552a", "#424b2a"][crop];
+    s.box([0, 0.2, 0], [w - 0.1, 0.16, d - 0.1], mixed);
+  } else {
+    for (const v of [-d / 2, d / 2]) s.box([0, 0.13, v], [w, 0.28, 0.05], wood);
+    for (const u of [-w / 2, w / 2]) s.box([u, 0.13, 0], [0.05, 0.28, d], wood);
+    s.box([0, 0.2, 0], [w - 0.06, 0.02, d - 0.06], "#3a3029");
+  }
   const rows = crop === 0 ? 2 : 3,
     each = crop === 0 ? 5 : phone ? 5 : 8;
   let seed = crop * 77 + 3;
@@ -710,9 +766,9 @@ export function plot(s: Solids, crop: number, phone: boolean) {
         tall =
           (crop === 0 ? 0.95 : crop === 1 ? 0.24 : 0.42) *
           (0.75 + dice() * 0.5),
-        wide = crop === 0 ? 0.2 : 0.17;
+        wide = (crop === 0 ? 0.2 : 0.17) * (far ? 1.55 : 1);
       const leaf = ["#4c6a2b", "#6d8f3a", "#55762f"][crop];
-      if (crop === 0)
+      if (crop === 0 && !far)
         s.tube(
           [
             [u, 0.2, v],
@@ -721,7 +777,7 @@ export function plot(s: Solids, crop: number, phone: boolean) {
           0.012,
           "#b09468",
         );
-      const leaves = phone ? 4 : 6;
+      const leaves = far ? 2 : phone ? 4 : 6;
       for (let k = 0; k < leaves; k++) {
         const a = k * 2.4 + dice(),
           c = Math.cos(a),
@@ -756,13 +812,20 @@ export function plot(s: Solids, crop: number, phone: boolean) {
           leaf,
         );
       }
-      if (crop === 2 && j !== 1)
-        s.box(
-          [u, 0.2 + tall * 1.15, v],
-          [0.1, 0.07, 0.1],
-          ["#c9476a", "#e0a92e", "#ded9cf"][(i + j) % 3],
-        );
-      if (crop === 0 && i % 2)
+      if (crop === 2 && j !== 1) {
+        const petal = ["#c9476a", "#e0a92e", "#ded9cf"][(i + j) % 3],
+          top = 0.2 + tall * 1.15;
+        if (far)
+          s.skin(
+            [-0.06, 0.06].map((a) => [
+              [u + a, top, v - 0.06],
+              [u + a, top, v + 0.06],
+            ]),
+            petal,
+          );
+        else s.box([u, top, v], [0.1, 0.07, 0.1], petal);
+      }
+      if (crop === 0 && i % 2 && !far)
         s.box(
           [u + 0.1, 0.55, v + 0.08],
           [0.07, 0.07, 0.07],

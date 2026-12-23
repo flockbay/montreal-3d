@@ -143,6 +143,13 @@ export function solidMaterial(snow: { value: number }) {
   const material = new T.MeshLambertMaterial({
     vertexColors: true,
     side: T.DoubleSide,
+    // Faces turned away from the sun cast the shadow, so that lit ones do not
+    // shade themselves.
+    shadowSide: T.BackSide,
+    // The ground of a park leans towards the camera; low things must not sink in it.
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
   });
   material.customProgramCacheKey = () => "solids";
   material.onBeforeCompile = (shader) => {

@@ -675,7 +675,7 @@ export async function start(
     blocks.approach(t.x, t.z, r);
     if (blocks.outfit.focus(t.x, t.z, walking ? 60 : r, r < 165 ? near : 0))
       render.shadowMap.needsUpdate = true;
-    park?.setRange(r);
+    if (park?.setRange(r, t.x, t.z)) render.shadowMap.needsUpdate = true;
     arena.follow(camera.position);
     water?.setRange(r);
     showDrives.value = architecture.visible;

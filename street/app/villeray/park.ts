@@ -2,7 +2,7 @@ import * as T from "three";
 import { inside, parkOffset, type Point } from "./geo";
 import { Instances } from "./model";
 import { pavementHeight } from "./slabs";
-import { fittings } from "./fittings";
+import { around, fittings } from "./fittings";
 import { landGlsl, type Land } from "./land";
 import { pavingScans, surfaceShader } from "../paving";
 
@@ -293,6 +293,7 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
   const group = new T.Group();
   const boxes = new Instances(),
     poles = new Instances(),
+    drums = new Instances(),
     wire = new Sheets(),
     pickets = new Sheets(),
     netting = new Sheets(),
@@ -332,7 +333,15 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
         from = 0,
       ) {
         const p = spot(u, from + height / 2, v);
-        poles.add(p.x, p.y, p.z, r * 2, height, r * 2, color);
+        (r > 0.12 ? drums : poles).add(
+          p.x,
+          p.y,
+          p.z,
+          r * 2,
+          height,
+          r * 2,
+          color,
+        );
       },
       sheet(
         sheets: Sheets,
@@ -700,11 +709,34 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
   if (pickets.position.length) sheets.add(pickets.mesh(bars, 0.5));
   if (netting.position.length) sheets.add(netting.mesh(cords, 0.13));
   group.add(sheets);
-  const upright = new T.CylinderGeometry(0.5, 0.5, 1, 14);
-  for (const m of [boxes.render(new T.BoxGeometry()), poles.render(upright)]) {
-    m.castShadow = m.receiveShadow = true;
-    m.frustumCulled = false;
-    group.add(m);
+  // Six sides and a top are enough for a post; its foot is in the ground.
+  const post = new T.CylinderGeometry(0.5, 0.5, 1, 6);
+  post.setDrawRange(0, 54);
+  const parts = [
+    { all: boxes, mesh: boxes.render(new T.BoxGeometry()) },
+    { all: poles, mesh: poles.render(post) },
+    { all: drums, mesh: drums.render(new T.CylinderGeometry(0.5, 0.5, 1, 14)) },
+  ];
+  for (const { mesh } of parts) {
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  }
+  /** Leaves out thin things far from the target; what is tall or wide always stays. */
+  function gather(x: number, z: number, reach: number) {
+    for (const { all, mesh } of parts) {
+      mesh.count = 0;
+      all.matrix.forEach((matrix, i) => {
+        const e = matrix.elements;
+        const large =
+          Math.hypot(e[4], e[5], e[6]) > 5 || Math.hypot(e[0], e[2]) > 5;
+        if (!large && Math.hypot(e[12] - x, e[14] - z) > reach) return;
+        mesh.setMatrixAt(mesh.count, matrix);
+        mesh.setColorAt(mesh.count++, all.colors[i]);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
   }
   if (solid.length) {
     const g = new T.BufferGeometry();
@@ -718,7 +750,7 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
     m.castShadow = true;
     group.add(m);
   }
-  return { group, sheets };
+  return { group, sheets, gather };
 }
 
 /** Boards around a sheet of ice, on fields that become rinks. */
@@ -789,7 +821,7 @@ export function parkScene(
   refresh: () => void,
 ) {
   const y = (x: number, z: number) => pavementHeight(heights, x, z);
-  const { group, sheets } = equipment(park, y);
+  const { group, sheets, gather } = equipment(park, y);
   const paint = paintMesh(park, y),
     rinks = winterRinks(park, y);
   const items = { ...park.items };
@@ -804,9 +836,11 @@ export function parkScene(
       paint.visible = !on;
       rinks.visible = on;
     },
-    setRange(range: number) {
+    setRange(range: number, x: number, z: number) {
       sheets.visible = range < 1000;
-      placed.setRange(range);
+      const moved = placed.setRange(range, x, z);
+      if (moved) gather(x, z, around(range));
+      return moved;
     },
     // Where a walker cannot stand: in the water.
     solid(x: number, z: number) {
