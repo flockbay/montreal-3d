@@ -454,7 +454,11 @@ export function woodMaterial(bark: T.Texture | null, level: "near" | "middle") {
         crossing +
         /* glsl */ `
         leafLight = mix( vLight, vec4( 0., 0., 0., .95 ), snow * .75 );
-        float ridges = texture2D( map, vMapUv ).g / .23;
+        // Long furrows between plates, from the same photo drawn out along the trunk.
+        float furrows = texture2D( map, vec2( vMapUv.x * 2. + .02 * sin( vMapUv.y * 1.7 ), vMapUv.y * .117 + .31 ) ).g;
+        float plates = texture2D( map, vec2( vMapUv.x + .37, vMapUv.y * .43 + .13 ) ).g;
+        float ridges = ( .3 * texture2D( map, vMapUv ).g + .4 * furrows + .3 * plates ) / .23;
+        ridges = 1. + ( ridges - 1. ) * 1.7;
         diffuseColor.rgb *= vTintA * clamp( ridges * ridges * .5 + ridges * .4, .22, 1.8 );
         float settled = smoothstep( .35, .8, dot( normalize( vNormal ), normalize( viewMatrix[ 1 ].xyz ) ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .8, .84, .9 ), snow * settled * .8 );`,
