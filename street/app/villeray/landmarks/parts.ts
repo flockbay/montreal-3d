@@ -667,3 +667,213 @@ export function pave(
     }
 }
 export { facing, arch, around, between, circle, inset, reach, rect };
+
+/** A box that stands on y with its centre at (u, v), turned to the right around the vertical. */
+export function box(
+  kit: Kit,
+  [u, y, v]: P3,
+  [w, h, d]: P3,
+  f: Finish,
+  { turn = 0, top = f, bevel = 0.02, under = false } = {},
+) {
+  const middle = facing(u, v, turn, y);
+  for (const i of [0, 90, 180, 270]) {
+    const [wide, deep] = i % 180 ? [d, w] : [w, d];
+    const wall = middle.turn(i).move(0, 0, deep / 2);
+    kit.panel(wall, rect(-wide / 2, 0, wide / 2, h - bevel), f);
+  }
+  const at = (a: number, b: number, c: number) => middle.at(a, b, c);
+  const lid = (s: number, b: number) => [
+    at(-w / 2 + s, b, d / 2 - s),
+    at(w / 2 - s, b, d / 2 - s),
+    at(w / 2 - s, b, -d / 2 + s),
+    at(-w / 2 + s, b, -d / 2 + s),
+  ];
+  const [low, high] = [lid(0, h - bevel), lid(bevel, h)];
+  kit.face(high, top);
+  if (bevel) low.forEach((p, i) => kit.face([p, low[(i + 1) % 4], high[(i + 1) % 4], high[i]], top));
+  if (under) kit.face(lid(0, 0).reverse(), f);
+}
+
+/** The top and the inner side of a parapet along the outer line of its walls. */
+export function parapet(
+  kit: Kit,
+  line: P2[],
+  roof: number,
+  top: number,
+  f: Finish,
+  coping: Finish,
+  { thick = 0.35, out = 0.07, h = 0.12, closed = false } = {},
+) {
+  kit.course(
+    line,
+    top,
+    [[0, -0.03], [out, 0], [out, h * 0.85], [out * 0.7, h], [-thick - out, h], [-thick - out, 0], [-thick, -0.03]],
+    coping,
+    { closed },
+  );
+  if (!kit.far) kit.course(line, roof, [[-thick, top - roof], [-thick, 0]], f, { closed });
+}
+
+/** A plate that hangs or stands on a wall from depth 0 to d, with a railing on its three free sides. */
+export function balcony(
+  kit: Kit,
+  wall: Frame,
+  a: number,
+  y: number,
+  w: number,
+  d: number,
+  deck: Finish,
+  rail: Finish,
+  { h = 1, thick = 0.18, every = 0.13, cloth = undefined as Finish | undefined, gap = undefined as P2 | undefined } = {},
+) {
+  const [l, r] = [a - w / 2, a + w / 2];
+  const p = (s: number, b: number, c: number) => wall.at(s, b, c);
+  kit.slab(wall, rect(l, y - thick, r, y), 0, d, deck, { bevel: 0.015 });
+  kit.face([p(l, y + 0.004, d), p(r, y + 0.004, d), p(r, y + 0.004, 0), p(l, y + 0.004, 0)], deck);
+  kit.face([p(l, y - thick, 0), p(r, y - thick, 0), p(r, y - thick, d), p(l, y - thick, d)], deck);
+  const e = 0.05;
+  const runs: P3[][] = gap
+    ? [
+        [p(l + e, y, 0), p(l + e, y, d - e), p(gap[0], y, d - e)],
+        [p(gap[1], y, d - e), p(r - e, y, d - e), p(r - e, y, 0)],
+      ]
+    : [[p(l + e, y, 0), p(l + e, y, d - e), p(r - e, y, d - e), p(r - e, y, 0)]];
+  for (const run of runs) handrail(kit, run, h, rail, { every: 1.6, bars: kit.fine ? every : 1, r: 0.022 });
+  if (cloth)
+    for (const back of [false, true]) {
+      const q = [p(l, y + 0.08, d + 0.01), p(r, y + 0.08, d + 0.01), p(r, y + h, d + 0.01), p(l, y + h, d + 0.01)];
+      kit.face(back ? q.reverse() : q, cloth);
+      for (const s of [l, r]) {
+        const side = [p(s, y + 0.08, 0), p(s, y + 0.08, d), p(s, y + h, d), p(s, y + h, 0)];
+        kit.face(back ? side.reverse() : side, cloth);
+      }
+    }
+}
+
+/** An open iron stair from the middle of its foot to the middle of its head, w metres wide. */
+export function flight(
+  kit: Kit,
+  foot: P3,
+  head: P3,
+  w: number,
+  f: Finish,
+  { rail = f, treads = f, h = 0.95 } = {},
+) {
+  if (kit.far) return;
+  const way = [head[0] - foot[0], head[2] - foot[2]],
+    run = Math.hypot(...way),
+    rise = head[1] - foot[1];
+  const side: P2 = [(-way[1] / run) * (w / 2), (way[0] / run) * (w / 2)];
+  const at = (t: number, s: number, up = 0): P3 => [
+    foot[0] + way[0] * t + side[0] * s,
+    foot[1] + rise * t + up,
+    foot[2] + way[1] * t + side[1] * s,
+  ];
+  const count = Math.max(2, Math.round(rise / 0.19));
+  const turn = (Math.atan2(way[0], way[1]) * 180) / Math.PI;
+  for (let i = 1; i < count; i++) {
+    const [u, y, v] = at(i / count, 0);
+    box(kit, [u, y - 0.04, v], [w, 0.04, (run / count) * 1.1], treads, { turn, bevel: 0, under: true });
+  }
+  for (const s of [-1, 1]) {
+    for (const up of [-0.05, -0.18]) kit.tube([at(0, s, up), at(1, s, up)], 0.03, f, 4);
+    handrail(kit, [at(0, s), at(1, s)], h, rail, { every: 1.5, bars: 0.16, r: 0.02 });
+  }
+}
+
+/** Something small on a flat roof: a pipe with a cap, or a turbine. */
+export function vent(kit: Kit, u: number, y: number, v: number, f: Finish, h = 0.6, r = 0.14) {
+  if (kit.far) return;
+  kit.lathe([u, y, v], [[r * 0.7, 0], [r * 0.7, h * 0.6], [r * 1.25, h * 0.66], [r * 1.25, h * 0.9], [0, h]], kit.sides(12), f, { soft: false });
+}
+
+/** The sides of an arched recess that narrows from its outer edge at d0 to its inner edge at d1. */
+export function splay(kit: Kit, frame: Frame, outer: P2[], d0: number, innerEdge: P2[], d1: number, f: Finish) {
+  const n = outer.length;
+  const side = (i: number): P2 => {
+    const a = outer[Math.max(0, i - 1)],
+      b = outer[Math.min(n - 1, i + 1)],
+      l = reach(a, b) || 1;
+    return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+  };
+  const normal = (i: number) => {
+    const [x, y] = side(i),
+      open = reach(outer[i], innerEdge[i]) / Math.abs(d0 - d1),
+      l = Math.hypot(1, open);
+    return frame.dir(x / l, y / l, open / l);
+  };
+  let run = 0;
+  for (let i = 0; i + 1 < n; i++) {
+    const l = reach(outer[i], outer[i + 1]);
+    kit.quad(
+      [frame.at(...outer[i], d0), frame.at(...innerEdge[i], d1), frame.at(...innerEdge[i + 1], d1), frame.at(...outer[i + 1], d0)],
+      [normal(i), normal(i), normal(i + 1), normal(i + 1)],
+      [[run, d0], [run, d1], [run + l, d1], [run + l, d0]],
+      f,
+    );
+    run += l;
+  }
+}
+
+/** Faces between plans of equal length stacked at rising heights, each left to right from outside. */
+export function tiers(kit: Kit, rings: { y: number; plan: P2[] }[], f: Finish, { lid = true } = {}) {
+  for (let k = 0; k + 1 < rings.length; k++) {
+    const [a, b] = [rings[k], rings[k + 1]];
+    a.plan.forEach((p, i) => {
+      const j = (i + 1) % a.plan.length,
+        q = a.plan[j],
+        s = b.plan[i],
+        t = b.plan[j];
+      const corners: P3[] = [[p[0], a.y, p[1]], [q[0], a.y, q[1]], [t[0], b.y, t[1]], [s[0], b.y, s[1]]];
+      const distinct = corners.filter((c, n) => Math.hypot(...c.map((x, m) => x - corners[(n + 3) % 4][m])) > 1e-4);
+      if (distinct.length > 2) kit.face(distinct, f);
+    });
+  }
+  const top = rings[rings.length - 1];
+  if (lid && Math.abs(top.plan[0][0] - top.plan[1][0]) > 1e-3) kit.face(top.plan.map(([u, v]): P3 => [u, top.y, v]), f);
+}
+
+/** A rectangle in plan with its corners cut by c, left to right from outside. */
+export const chamfered = (u: number, v: number, w: number, d: number, c: number): P2[] => [
+  [u - w / 2 + c, v + d / 2],
+  [u + w / 2 - c, v + d / 2],
+  [u + w / 2, v + d / 2 - c],
+  [u + w / 2, v - d / 2 + c],
+  [u + w / 2 - c, v - d / 2],
+  [u - w / 2 + c, v - d / 2],
+  [u - w / 2, v - d / 2 + c],
+  [u - w / 2, v + d / 2 - c],
+];
+
+/** Sheets that lap over each other down a wall. */
+export function laps(kit: Kit, plan: P2[], y0: number, y1: number, each: number, f: Finish, lip = 0.035) {
+  const count = kit.far ? 1 : Math.max(1, Math.round((y1 - y0) / each)),
+    h = (y1 - y0) / count;
+  for (let i = 0; i < count; i++) kit.course(plan, y0 + i * h, [[0, 0], [kit.far ? 0 : lip, 0], [0, h]], f, { closed: true });
+}
+
+/** Long and short stones up the edge of a wall or an opening, that reach from a to the side given. */
+export function quoins(
+  kit: Kit,
+  wall: Frame,
+  a: number,
+  side: number,
+  y0: number,
+  y1: number,
+  f: Finish,
+  { long = 0.55, short = 0.3, h = 0.32, d = 0.05 } = {},
+) {
+  if (kit.far) {
+    const w = ((long + short) / 2) * side;
+    kit.panel(wall, rect(Math.min(a, a + w), y0, Math.max(a, a + w), y1), f, d);
+    return;
+  }
+  const count = Math.max(1, Math.round((y1 - y0) / h)),
+    each = (y1 - y0) / count;
+  for (let i = 0; i < count; i++) {
+    const w = (i % 2 ? short : long) * side,
+      y = y0 + i * each;
+    kit.slab(wall, rect(Math.min(a, a + w), y, Math.max(a, a + w), y + each), 0, d, f, { bevel: 0.012 });
+  }
+}
