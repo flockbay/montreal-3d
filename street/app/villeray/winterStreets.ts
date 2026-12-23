@@ -194,7 +194,11 @@ export function winterStreets(
         float sway=(soft(vec2(at.x*.05,at.z))-.5)*.35, aside=99.;
         for(int i=0;i<4;i++) if(middles[i]<50.) aside=min(aside,abs(at.y+sway-middles[i]));
         float beside=abs(aside-.76);
-        float grain=soft(street*19.), clods=soft(street*6.1), broad=soft(street*.7);
+        // Turned away from the axes, and evened out where a pixel holds several clods.
+        vec2 turned=mat2(.8,.6,-.6,.8)*street;
+        float spread=length(fwidth(street));
+        float grain=mix(soft(turned*19.),.5,smoothstep(.015,.05,spread));
+        float clods=mix(soft(turned*6.1),.5,smoothstep(.05,.16,spread)), broad=soft(turned.yx*.7);
         float streaks=soft(vec2(at.x*1.1,at.y*6.)), long_=soft(vec2(at.x*.12,at.y*2.3+at.z));
         // Tyres clear the asphalt down to its wet dark face.
         float track=1.-smoothstep(.2,.36,beside+(streaks-.5)*.14+(long_-.5)*.12+(clods-.5)*.06);

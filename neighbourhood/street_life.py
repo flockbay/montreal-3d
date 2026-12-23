@@ -200,8 +200,10 @@ class Street:
         self.d = line.heading(self.s)
         self.kerb = {}
         self.usual = {}
+        # Sides where the roadway ends without a sidewalk, as at the middle of a boulevard.
+        self.medians = set()
 
-    def measure(self, tree, walks):
+    def measure(self, tree, walks, paved):
         for side in (1, -1):
             normal = right_of(self.d) * side
             rays = sh.linestrings(np.stack([self.p, self.p + normal * 16], 1))
@@ -209,8 +211,23 @@ class Street:
             near = sh.distance(sh.points(self.p[i]), sh.intersection(rays[i], walks[j]))
             k = np.full(len(rays), np.nan)
             np.fmin.at(k, i, near)
+            if np.isfinite(k).mean() < 0.3:
+                edge = self.roadside(rays, paved)
+                if np.isfinite(edge).mean() > 0.4 and np.nanmedian(edge) > 2:
+                    k = np.fmin(k, edge)
+                    self.medians.add(side)
             self.kerb[side] = k
             self.usual[side] = float(np.nanmedian(k)) if np.isfinite(k).any() else None
+
+    def roadside(self, rays, paved):
+        """How far the asphalt reaches along each ray, where it ends at all."""
+        found = np.full(len(rays), np.nan)
+        for n, part in enumerate(sh.intersection(rays, paved)):
+            start = sh.Point(self.p[n])
+            for g in sh.get_parts(part):
+                if g.geom_type == "LineString" and g.distance(start) < 0.05 and g.length < 15.5:
+                    found[n] = g.length
+        return found
 
     def travel(self, side):
         """+1 when traffic beside this kerb follows the axis, -1 against it."""
@@ -295,6 +312,8 @@ def parking(street, blocked, cycle):
     if width < 7.7:
         sides = (1,) if noise(street.name, "side") < 0.5 else (-1,)
     for side in sides:
+        if side in street.medians:
+            continue
         k = street.kerb[side]
         ok = np.isfinite(k) & (np.abs(np.nan_to_num(k) - usual[0 if side == 1 else 1]) < 0.55)
         # A parking spot keeps five metres from a corner, less from a lane or a planted bulge.
@@ -351,6 +370,14 @@ def park(street, places):
     return cars
 
 
+def one_way_lanes(right, left, main):
+    """Middles of the lanes of a one-way street, clear of the cars parked along it."""
+    a, b = max(-1.8, 3.3 - left), min(1.8, right - 3.3)
+    if not main:
+        return [0.0]
+    return [a, b] if b - a > 2.8 else [(a + b) / 2]
+
+
 def driving(street, stops):
     """Cars waiting at a stop line, and a few on the way."""
     cars = []
@@ -388,7 +415,11 @@ def driving(street, stops):
                 continue
             model = pick([m[3] for m in MODELS], noise(*key, i, "model"))
             d = street.line.heading(t)
-            p = street.line.place(t) + right_of(d) * side * lane
+            aside = lane
+            if street.oneway:
+                middles = one_way_lanes(street.usual[1], street.usual[-1], street.main)
+                aside = middles[i % len(middles)]
+            p = street.line.place(t) + right_of(d) * side * aside
             cars.append((*p, bearing(d * way), model, pick(PAINTS, noise(*key, i, "paint")), 1))
     return cars
 
@@ -548,7 +579,7 @@ def build(folder):
             continue
         s = Street(line, tags, f"{ids[0]}-{ids[-1]}")
         s.ends = ids[0], ids[-1]
-        s.measure(tree, walks)
+        s.measure(tree, walks, paved)
         streets.append(s)
     axis_tree = sh.STRtree([sh.LineString(s.line.points) for s in streets])
 
@@ -804,7 +835,7 @@ def build(folder):
                     along(0.12, 0.11, YELLOW)
                 else:
                     along(0, 0.12, YELLOW, 3, 6)
-            if s.main and count >= 3:
+            if s.main and count >= (2 if s.oneway else 3):
                 if s.oneway:
                     lo, hi = -s.usual[-1] + (2.3 if -1 in legal else 0.3), s.usual[1] - (2.3 if 1 in legal else 0.3)
                     n = max(2, round((hi - lo) / 3.3))

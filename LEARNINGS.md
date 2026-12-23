@@ -16,6 +16,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 - *Sawtooth roofs on 111 buildings.* `home_heights.volumes` gave overlapping strips of ground to two homes in turn wherever they met at a corner. Each home now takes its strip whole. The worst outline fell from 165 sharp points to 9.
 - *507 of 548 rooms on roofs were false.* Heights were compared with the whole row, so a taller home became a box. A room now needs a lower roof on three sides, a believable height and an edge in the 2018 photo (`roofs.py`).
 - *Dark gaps under house fronts.* A front stood level on a sloping street. Every piece that touches the ground now reaches down to it (`facades.ts`).
+- *8.7 km of streets without traffic.* `street_life.py` skipped every block with a sidewalk on one side only, so Saint-Laurent, Jean-Talon and D'Iberville had no moving cars, lane paint, lamps or tyre tracks. The far edge is now where the asphalt ends, and nobody parks beside a median. The 14 km still skipped lie on or past the edge of the map.
 - *Candy-coloured roof edges.* Colours read on a shaded cornice were lit by full sun on top. Paint that looks up now carries dust (`snowfall.ts`).
 - *A beige city.* The film curve had too little contrast and roofs kept the warmth of the aerial photo. The grade was set beside a drone photo taken over the island (`film.ts`, `roofSurface.ts`).
 

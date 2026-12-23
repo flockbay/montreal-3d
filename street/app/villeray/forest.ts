@@ -136,6 +136,9 @@ export function leafColors(
   );
   // Leaves in the sun of July mirror some of the blue sky.
   if (season === "summer" && !tree.evergreen) first.lerp(mirrored, 0.36);
+  // By late May most leaves have lost their first yellow.
+  if (season === "spring" && !tree.evergreen)
+    first.lerp(new T.Color(tree.color), 0.45).lerp(mirrored, 0.2);
   // Some trees are still half green in October.
   const late = turning && chance(4) * 0.5 + 0.5 < tree.late;
   if (late) first.lerp(new T.Color(tree.color), 0.55 + 0.4 * Math.abs(chance(6)));

@@ -46,6 +46,12 @@ export function lanesOf(
   main: number,
   oneway: number,
 ) {
-  if (oneway) return main && right + left > 12 ? [-1.8, 1.8] : [0];
+  if (oneway) {
+    if (!main) return [0];
+    // Clear of the cars parked on both sides.
+    const a = Math.max(-1.8, 3.3 - left),
+      b = Math.min(1.8, right - 3.3);
+    return b - a > 2.8 ? [a, b] : [(a + b) / 2];
+  }
   return main && right + left > 15 ? [-5, -1.7, 1.7, 5] : [-1.75, 1.75];
 }
