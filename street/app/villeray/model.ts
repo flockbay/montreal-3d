@@ -329,6 +329,7 @@ export function buildings(
     );
   };
   data.buildings.forEach((b, i) => {
+    if (b.modelled) return;
     const sectioned = b.faces.some((f) => drawings.get(f)?.remaining);
     const [x, z] = b.center,
       key =

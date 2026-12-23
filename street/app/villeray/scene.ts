@@ -3,6 +3,7 @@ import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight, skyDome, type Sky } from "./light";
 import { film } from "./film";
+import { clearSites, landmarks } from "./landmarks/index";
 import { gestures } from "./navigation";
 import {
   signTarget,
@@ -103,6 +104,7 @@ export async function start(
   ]);
   if (!file.ok) throw Error("Missing map");
   const data: District = await unpacked(file);
+  clearSites(data);
   const fields: Park | undefined = parkFile?.ok
     ? await unpacked(parkFile)
     : undefined;
@@ -262,6 +264,8 @@ export async function start(
       o.receiveShadow = true;
     }
   });
+  const monuments = landmarks(data, render, phone, paths.snow);
+  world.add(monuments);
   world.add(paths.grass.mesh);
   const park = fields && parkScene(fields, data.heights, paths.snow, refresh);
   if (park) world.add(park);
@@ -578,6 +582,8 @@ export async function start(
     bikeRoutes.visible = paths.bikes && r >= 115;
     bikeRoutes.material.linewidth = r > 1800 ? 2.8 : 4.5;
     bikeRoutes.material.depthTest = r < 430;
+    camera.updateMatrixWorld();
+    if (monuments.view(camera.position)) render.shadowMap.needsUpdate = true;
     if (light.follow(t.x, t.y, t.z, walking ? 20 : r))
       render.shadowMap.needsUpdate = true;
     camera.fov = walking ? (camera.aspect < 0.8 ? 94 : 71) : 48;
@@ -887,7 +893,7 @@ export async function start(
         ),
         camera,
       );
-      const hit = ray.intersectObject(blocks, true)[0];
+      const hit = ray.intersectObjects([blocks, monuments], true)[0];
       if (poles?.visible) {
         const pole = pickPole(
           ray,
