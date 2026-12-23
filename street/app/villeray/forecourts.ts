@@ -67,8 +67,8 @@ export function yardMaterials(
        }
        float vegetation=texture2D(cover,groundPoint/vec2(4096.,-3584.)+.5).r;
        float fine=textureTone(lawn,groundPoint*.48,.268);
-       float green=surfaceId>8.5?0.:surfaceId>7.5?1.:smoothstep(.21,.58,vegetation+fine*.17);
-       vec3 turf=grassTint*mix(vec3(.24,.224,.091),vec3(.135,.187,.057),clamp(vegetation+wear,0.,1.));
+       float green=surfaceId>8.5?0.:surfaceId>7.5?1.:smoothstep(.44,.56,vegetation+fine*.12);
+       vec3 turf=grassTint*mix(vec3(.24,.224,.091),vec3(.135,.187,.057),clamp(vegetation*.8+wear,0.,1.));
        rgb=mix(rgb,turf*clamp(1.+fine*1.95+wear+grain*.74,.33,1.9),green);
        relief+=fine*.012*green;
        float powder=clamp(.41+wear*.86+grain*.63+green*.65,.21,1.);

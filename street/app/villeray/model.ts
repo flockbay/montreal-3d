@@ -2,16 +2,6 @@ import type { Season } from "./seasons";
 import { wallRing, type Drawing, type Drawings } from "./facades";
 import { furnish } from "./elevation";
 import { type Elevation, type Elevations } from "./observations";
-import {
-  branchTree,
-  leafColor,
-  spray,
-  profile,
-  trunkScale,
-  foliage,
-  crownGeometry,
-  type Forest,
-} from "./forest";
 import { type Approach, pavementHeight, sidewalkRise } from "./slabs";
 import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
@@ -247,6 +237,7 @@ export function buildings(
     pavementHeight(data.heights, x, z) + sidewalkRise;
   const levels: Volume[] = [];
   data.buildings.forEach((b, owner) => {
+    if (b.modelled) return;
     const base = height(data.heights, ...b.center);
     const add = (h: number, rings: Point[][], layer: Layer) =>
       levels.push({ roof: b, owner, base, h, rings, layer });
@@ -279,6 +270,7 @@ export function buildings(
     byRoof.set(v.owner, [...(byRoof.get(v.owner) ?? []), v]);
 
   data.buildings.forEach((b, i) => {
+    if (b.modelled) return;
     const [x, z] = b.center,
       cell = Math.floor(x / block) + " " + Math.floor(z / block);
     const batch = (layer: string) =>
@@ -571,7 +563,7 @@ export class Instances {
     return m;
   }
 }
-function parkFurniture(data: District) {
+export function parkFurniture(data: District) {
   const parts = new Instances(),
     wood = "#a3734b",
     metal = "#354644",
@@ -657,274 +649,6 @@ function parkFurniture(data: District) {
     }
   }
   return parts.render(new T.BoxGeometry());
-}
-// Metres of tree crowns drawn in one call from above `highAbove`.
-const grove = 1100;
-const highAbove = 900;
-export function gardens(
-  data: District,
-  forest: Forest,
-  bark?: T.Texture,
-  hedges: [number, number, number][] = [],
-  canPlant?: (x: number, z: number) => boolean,
-) {
-  const tileSize = 154;
-  class Cluster extends Instances {
-    ids: number[] = [];
-  }
-  const tiles = new Map<
-    string,
-    {
-      stems: Instances;
-      near: Map<string, Cluster>;
-      far: Map<string, Cluster>;
-      beds: Instances;
-      blossoms: Instances;
-    }
-  >();
-  function tile(x: number, z: number) {
-    const key = Math.floor(x / tileSize) + " " + Math.floor(z / tileSize);
-    if (!tiles.has(key))
-      tiles.set(key, {
-        stems: new Instances(),
-        near: new Map(),
-        far: new Map(),
-        beds: new Instances(),
-        blossoms: new Instances(),
-      });
-    return tiles.get(key)!;
-  }
-  const result = new T.Group();
-  const types = forest.species.map(([latin]) => profile(latin));
-  const tree = (i: number) => types[forest.records[i][0]];
-  data.trees.forEach(([x, z], i) => {
-    const [, dbh, , , h, r] = forest.records[i];
-    const kind = tree(i);
-    const y = height(data.heights, x, z),
-      angle = i * 2.39996;
-    const t = tile(x, z);
-    const { length, radius } = trunkScale(h, dbh);
-    t.stems.add(
-      x,
-      y + length * 0.5,
-      z,
-      radius,
-      length,
-      radius,
-      kind.bark,
-      angle,
-    );
-    function group(groups: Map<string, Cluster>, key: string) {
-      if (!groups.has(key)) groups.set(key, new Cluster());
-      const batch = groups.get(key)!;
-      batch.ids.push(i);
-      batch.add(
-        x,
-        y,
-        z,
-        r,
-        h,
-        r * (0.83 + 0.15 * Math.cos(i)),
-        kind.bark,
-        angle,
-      );
-    }
-    group(t.near, kind.form);
-    group(t.far, kind.evergreen ? "evergreen" : kind.shape);
-  });
-  const hues = ["#6c8731", "#486b36", "#9ca942", "#618f64", "#4e7137"];
-  const flowers = ["#ecd6e3", "#ce6f76", "#f0ae32", "#b19bdf", "#fff8cc"];
-  forest.beds.forEach(([x, z, angle, w], i) => {
-    const t = tile(x, z),
-      n = Math.ceil(w / 0.38);
-    for (let j = 0; j < n; j++) {
-      const u = ((j + 0.5) / n - 0.5) * w,
-        a = x + Math.cos(angle) * u,
-        b = z + Math.sin(angle) * u;
-      if (canPlant && !canPlant(a, b)) continue;
-      const h = 0.31 + (i % 7) * 0.068 + 0.08 * Math.cos(j * 3 + i),
-        y = height(data.heights, a, b);
-      t.beds.add(a, y - h * 0.47, b, 0.32, h * 1.52, 0.34, hues[i % 5], i + j);
-      if (i % 3 === 1)
-        for (let k = 0; k < 6; k++) {
-          const theta = (j * 6 + k) * 2.4;
-          t.blossoms.add(
-            a + 0.18 * Math.cos(theta),
-            y + h * (0.75 + 0.15 * Math.sin(k + i)),
-            b + 0.19 * Math.sin(theta),
-            0.047,
-            0.04,
-            0.045,
-            flowers[(i * 17) % 5],
-            theta,
-          );
-        }
-    }
-  });
-  const wood = new T.MeshLambertMaterial({ map: bark ?? null });
-  type Leaf = ReturnType<typeof profile>["leaf"];
-  const materials = new Map<Leaf, T.MeshLambertMaterial>();
-  function leaves(leaf: Leaf) {
-    if (!materials.has(leaf))
-      materials.set(leaf, foliage(bark ? spray(leaf) : undefined));
-    return materials.get(leaf)!;
-  }
-  const stem = new T.CylinderGeometry(0.4, 1, 1, 9);
-  const flared = new T.LatheGeometry(
-    [
-      new T.Vector2(1.58, -0.553),
-      new T.Vector2(1.24, -0.488),
-      new T.Vector2(0.964, -0.44),
-      new T.Vector2(0.4, 0.5),
-    ],
-    13,
-  );
-  const bloom = new T.IcosahedronGeometry(1, 0);
-  const petals = new T.MeshLambertMaterial();
-  const shrubs = crownGeometry("broad", true);
-  const beds = new Instances(),
-    soil = new Instances(),
-    roots = new Instances();
-  hedges.forEach(([x, z, h], i) => {
-    const y = pavementHeight(data.heights, x, z) + sidewalkRise;
-    soil.add(x, y - 0.031, z, 0.32, 0.068, 0.31, "#493727", i * 2.4);
-    roots.add(x, y + h * 0.2, z, 0.042, h * 0.5, 0.042, "#513c2b");
-    beds.add(
-      x,
-      y - h * 0.42,
-      z,
-      0.35,
-      h * 1.47,
-      0.36,
-      ["#365523", "#506828", "#526930", "#395827", "#527834"][i % 5],
-      i * 2.4,
-    );
-  });
-  const frontage = beds.matrix.length
-    ? beds.render(shrubs, leaves("oval"))
-    : undefined;
-  if (frontage) {
-    const mulch = soil.render(new T.SphereGeometry(1, 10, 6));
-    const stems = roots.render(stem);
-    mulch.name = "soil";
-    stems.name = "stems";
-    frontage.add(mulch, stems);
-    result.add(frontage);
-  }
-  const models = new Map<
-    string,
-    { crown: T.BufferGeometry; arms: T.BufferGeometry }
-  >();
-  const foliageBatches: { mesh: T.InstancedMesh; ids: number[] }[] = [];
-  // From high up a tile is a few pixels wide, so whole districts of crowns share a call.
-  const close = new T.Group(),
-    high = new T.Group();
-  close.name = "tiles";
-  high.name = "groves";
-  high.visible = false;
-  result.add(close, high);
-  const groves = new Map<string, Cluster>();
-  const flowersInBeds: T.InstancedMesh[] = [],
-    bushes: T.InstancedMesh[] = [],
-    winterBranches: T.InstancedMesh[] = [];
-  for (const [key, t] of tiles) {
-    const [x, z] = key.split(" ").map((k) => (+k + 0.5) * tileSize);
-    const lod = new T.LOD();
-    lod.position.set(x, height(data.heights, x, z), z);
-    for (const near of [true, false]) {
-      const layer = new T.Group();
-      layer.position.copy(lod.position).negate();
-      const add = (
-        batch: Instances,
-        geometry: T.BufferGeometry,
-        mat: T.Material,
-      ) => {
-        const mesh = batch.render(geometry, mat);
-        layer.add(mesh);
-        return mesh;
-      };
-      if (t.stems.matrix.length) add(t.stems, near ? flared : stem, wood);
-      if (near) {
-        if (t.beds.matrix.length)
-          bushes.push(add(t.beds, shrubs, leaves("oval")));
-        if (t.blossoms.matrix.length)
-          flowersInBeds.push(add(t.blossoms, bloom, petals));
-      }
-      for (const [form, batch] of near ? t.near : t.far) {
-        const kind = tree(batch.ids[0]);
-        const modelKey = (near ? "near " : "far ") + form;
-        if (!models.has(modelKey))
-          models.set(modelKey, {
-            crown: crownGeometry(kind.shape, near, near ? kind : undefined),
-            arms: branchTree(near ? kind : profile(""), near),
-          });
-        const model = models.get(modelKey)!;
-        if (near) add(batch, model.arms, wood);
-        else if (!kind.evergreen)
-          winterBranches.push(add(batch, model.arms, wood));
-        const mesh = add(
-          batch,
-          model.crown,
-          leaves(near ? kind.leaf : kind.shape === "spire" ? "needle" : "oval"),
-        );
-        mesh.name = "leaves";
-        foliageBatches.push({ mesh, ids: batch.ids });
-        if (near) continue;
-        const place = [x, z].map((v) => Math.floor(v / grove)).join(" ");
-        const key = `${place} ${form}`;
-        if (!groves.has(key)) groves.set(key, new Cluster());
-        const all = groves.get(key)!;
-        all.ids.push(...batch.ids);
-        all.matrix.push(...batch.matrix);
-        all.colors.push(...batch.colors);
-      }
-      lod.addLevel(layer, near ? 0 : 171, 0.08);
-    }
-    close.add(lod);
-  }
-  tiles.clear();
-  for (const [key, batch] of groves) {
-    const kind = tree(batch.ids[0]);
-    const { crown, arms } = models.get("far " + key.split(" ")[2])!;
-    if (!kind.evergreen) {
-      const branches = batch.render(arms, wood);
-      winterBranches.push(branches);
-      high.add(branches);
-    }
-    const mesh = batch.render(
-      crown,
-      leaves(kind.shape === "spire" ? "needle" : "oval"),
-    );
-    mesh.name = "leaves";
-    foliageBatches.push({ mesh, ids: batch.ids });
-    high.add(mesh);
-  }
-  result.add(parkFurniture(data));
-  function setSeason(season: Season) {
-    const winter = season === "winter";
-    for (const m of winterBranches) m.visible = winter;
-    for (const m of bushes) m.visible = !winter;
-    for (const m of flowersInBeds)
-      m.visible = season === "spring" || season === "summer";
-    const colors = forest.records.map((_, i) => leafColor(tree(i), i, season));
-    for (const { mesh, ids } of foliageBatches) {
-      mesh.visible = !winter || tree(ids[0]).evergreen;
-      if (!mesh.visible) continue;
-      ids.forEach((index, j) => mesh.setColorAt(j, colors[index]));
-      mesh.instanceColor!.needsUpdate = true;
-    }
-  }
-  setSeason("summer");
-  function setRange(range: number) {
-    high.visible = range > highAbove;
-    close.visible = !high.visible;
-  }
-  return Object.assign(result, {
-    setSeason,
-    setRange,
-    frontage,
-    shrub: { shape: shrubs, leaves: leaves("oval") },
-  });
 }
 export function details(
   data: District,
