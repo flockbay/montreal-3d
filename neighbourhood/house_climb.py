@@ -9,6 +9,8 @@ SEEN, GUESSED = 45, 130
 # These iron stairs go about as far along as they come down.
 PITCH, SPREAD = 0.95, 0.2
 SPAN = 80
+# Two fronts this close, in metres, are next door to each other.
+TOUCHING = 2.0
 # What it costs to draw a stair in another shape than the photo shows.
 UNLIKE = 8
 SHAPES = {"along": "along", "out": "front", "curve": "bend", "corner": "corner"}
@@ -45,6 +47,27 @@ def free(walls, wall):
     return ends
 
 
+def shared(homes):
+    """The sides on which each home with a stair touches another home with one.
+
+    `homes` lists (key, a, b): the mapped right and left ends of a front.
+    """
+    found = {}
+    for key, _, b in homes:
+        for other, a, _ in homes:
+            if math.dist(a, b) < TOUCHING:
+                found.setdefault(key, set()).add("left")
+                found.setdefault(other, set()).add("right")
+    return found
+
+
+def lines(house, wall):
+    """The lot lines a stair may not pass, in the drawing of `wall`."""
+    left, right = (200 + (v - wall[1]) * 100 for v in (0, house["width"]))
+    sides = house.get("shared", ())
+    return [left if "left" in sides else -math.inf, right if "right" in sides else math.inf]
+
+
 def bend(edge, way, aside, z, ahead):
     """A quarter turn from along the wall to towards the street."""
     turns = [math.pi / 2 * i / 6 for i in range(7)]
@@ -55,7 +78,7 @@ def length(line):
     return sum(math.dist(p, q) for p, q in zip(line, line[1:]))
 
 
-def climb(landing, start, stair, at, measured, yard, ends, middle=True):
+def climb(landing, start, stair, at, measured, yard, ends, middle=True, lots=(-math.inf, math.inf)):
     """The open part of the balcony railing and the stair, or None where nothing sensible fits.
 
     Every distance from the wall puts the foot at another place along it. The best one agrees with the
@@ -70,6 +93,8 @@ def climb(landing, start, stair, at, measured, yard, ends, middle=True):
     # A balcony that passes the forward part stands before it, and so does its stair.
     limit = (ends[way > 0] - edge) * way
     limit = math.inf if limit < 0 else limit - SPAN / 2 - 5
+    own = lots[way > 0]
+    limit = min(limit, (own - edge) * way - SPAN / 2 - 5)
     ahead_only = stair["course"] == "out" or limit < 60
     # From an opening well short of the end it heads for, the stair runs before the balcony.
     before = (
@@ -78,13 +103,14 @@ def climb(landing, start, stair, at, measured, yard, ends, middle=True):
     )
     if before:
         edge, near, limit, ahead_only = start - way * 45, out + SPAN / 2 + 3, math.inf, False
+        limit = (own - edge) * way - SPAN / 2 - 5
     slack = SEEN if stair["foot_seen"] else GUESSED
     found = []
     for z in range(int(near), max(int(near), int(yard) - 30) + 1, 10):
         shown, ahead = (at(z) - edge) * way, z - near
         lines = []
         if ahead_only and z >= out + 60:
-            foot = min(max(at(z), a - 150), b + 150)
+            foot = min(max(at(z), a - 150, lots[0] + SPAN / 2 + 5), b + 150, lots[1] - SPAN / 2 - 5)
             lines.append(("front", [(start, out), (foot, z)], 0))
         for aside in range(60, 520, 20):
             if aside > limit or ahead_only:
@@ -104,7 +130,7 @@ def climb(landing, start, stair, at, measured, yard, ends, middle=True):
             strange = 0 if kind == SHAPES[stair["course"]] else UNLIKE if stair["sure"] else UNLIKE / 4
             found.append((((run / rise - PITCH) / SPREAD) ** 2 + miss**2 + off**2 + strange, kind, line))
     if not found:
-        return climb(landing, start, stair, at, measured, yard, ends, middle=False) if before else None
+        return climb(landing, start, stair, at, measured, yard, ends, middle=False, lots=lots) if before else None
     _, kind, line = min(found, key=lambda v: v[0])
     opening = [start - 45, start + 45] if before or kind == "front" else "right" if way > 0 else "left"
     if kind == "corner":

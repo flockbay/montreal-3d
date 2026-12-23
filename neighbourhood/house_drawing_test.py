@@ -238,5 +238,24 @@ class HouseDrawingTest(unittest.TestCase):
         self.assertEqual(hd.draw(HOUSE, r)[0]["f1"]["iron"], "#222224")
 
 
+class EntranceStepsTest(unittest.TestCase):
+    def test_steps_are_as_wide_as_measured(self):
+        door = opening("d", "solid_door", "entrance", 3.5, 4.5, 0.9, 3)
+        base = dict(openings=[door], entrance_steps=[dict(door="d", risers=5, steps_x=px(4), landing_left=px(3), landing_right=px(5))])
+        # Half a step from the camera axis, one metre before the wall, seen from 15 m.
+        ends = [px(4 + v * 15 / 13.95) for v in (-1.1, 0.9)]
+        measured = dict(door="d", kind="steps", left=ends[0], right=ends[1], low_left=0, low_right=0, risers=6, sure=True)
+        plain, _ = hd.draw(HOUSE, reading(**base))
+        wide, _ = hd.draw(HOUSE, reading(**base, steps={"d": measured}))
+        self.assertEqual(plain["f1"]["approaches"][0][1:], [114, 5])
+        x, width, count = wide["f1"]["approaches"][0]
+        self.assertAlmostEqual(width, 200, delta=3)
+        self.assertAlmostEqual(x, 590, delta=3)
+        self.assertEqual(count, 6)
+        deck = next(d for d in wide["f1"]["decks"] if d[4] == "low")
+        self.assertLessEqual(deck[0], x - width / 2)
+        self.assertGreaterEqual(deck[1], x + width / 2)
+
+
 if __name__ == "__main__":
     unittest.main()

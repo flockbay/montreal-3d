@@ -7,7 +7,7 @@ from pathlib import Path
 
 import cv2 as cv
 
-from neighbourhood import house_drawing, house_reader, house_roofs
+from neighbourhood import house_drawing, house_lane, house_reader, house_roofs
 from neighbourhood.blind_review import compile_mesh, photograph, save
 from neighbourhood.house_overlay import draw
 from neighbourhood.house_reader import MODEL, ask, choice, many, photos, picture, text, thing
@@ -34,12 +34,16 @@ CORRECT = """
 You already measured this building. Another reader compared your answer with the photos and lists possible errors below. Check each one against the photos yourself. Fix the ones that are right, ignore the ones that are wrong, and leave everything else exactly as it was. Return the complete reading."""
 
 
-def elevations(root, readings):
-    """Draw every house of a street. Returns the plans, the notes and each wall as drawn."""
+def elevations(root, readings, lanes={}, shared={}, usual={}):
+    """Draw every house of a street, with its cameras in their true `lanes`.
+
+    `shared` names the lot lines where the stair next door comes down too, `usual` how much wider the map
+    makes the neighbours. Returns the plans, the notes and each wall as drawn."""
     rows = json.loads((root / "input.json").read_bytes())
     plans, notes, shapes = {}, {}, {}
     groups = houses(rows)
     homes = {k: json.loads((root / k / "house.json").read_bytes()) for k in readings}
+    homes = {k: house_lane.corrected({**h, "shared": shared.get(k, ()), "usual": usual.get(k, 1)}, lanes.get(k, 1)) for k, h in homes.items()}
     level = house_drawing.street_level(homes, readings)
     for key, reading in readings.items():
         if homes[key].get("flat"):

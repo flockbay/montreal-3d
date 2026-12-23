@@ -79,6 +79,19 @@ class ClimbTest(unittest.TestCase):
         made = house_climb.climb(DECK, 400, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), 170, FREE)
         self.assertEqual(made["access"], "right")
 
+    def test_stair_stays_on_its_own_side_of_a_line_it_shares_with_the_next(self):
+        for course, z in (("curve", 2.4), ("corner", 2.9), ("out", 2.6), ("curve", 3.4)):
+            for leaves in ("right_end", "front"):
+                s = stair(**seen(8.0, z, self.eye), course=course, leaves=leaves)
+                foot = house_climb.footing(s, Ruler(), self.eye, self.wall)
+                made = house_climb.climb(DECK, 400, s, *foot, 480, FREE, lots=[-math.inf, 750])
+                route = (made.get("flight") or made["landingFlight"])[2]
+                self.assertLessEqual(max(x for x, *_ in route), 750 - house_climb.SPAN / 2, (course, leaves))
+
+    def test_two_homes_with_a_stair_share_the_line_between_them(self):
+        self.assertEqual(house_climb.shared([("p", [6, 0], [0, 0]), ("q", [12, 0], [6.1, 0]), ("r", [30, 0], [22, 0])]), {"p": {"right"}, "q": {"left"}})
+        self.assertEqual(house_climb.lines({"width": 7.0, "shared": {"right"}}, self.wall), [-math.inf, 900])
+
     def test_stair_with_a_corner_turns_on_a_landing(self):
         head, turn, foot = self.climb(5.6, 2.9, course="corner")["landingFlight"][2]
         self.assertEqual((head[0], head[2]), (600, turn[2]))

@@ -1,7 +1,7 @@
 import unittest
 
 from neighbourhood import house_drawing as hd
-from neighbourhood.house_check import doubts, usual_stretch
+from neighbourhood.house_check import doubts
 from neighbourhood.house_drawing_test import HOUSE, opening, reading
 
 
@@ -23,6 +23,14 @@ ROW = [
 
 
 class CheckTest(unittest.TestCase):
+    def test_width_may_agree_with_the_map_before_the_lane_or_with_the_neighbours(self):
+        plans, notes = hd.draw(HOUSE, reading(openings=ROW))
+        for change, held in (
+            ({"stretch": 0.8}, True), ({"stretch": 0.8, "lane": 1.1}, False), ({"stretch": 0.8, "usual": 0.85}, False),
+            ({"stretch": 0.8, "lane": 0.9}, True),
+        ):
+            self.assertEqual("width differs from the map" in doubts(whole(openings=ROW), plans, {**notes, **change}), held, change)
+
     def test_a_plain_home_passes(self):
         self.assertEqual(check(whole(openings=ROW), floors=1), [])
 
@@ -66,21 +74,6 @@ class CheckTest(unittest.TestCase):
         self.assertIn("steps do not reach the door", check(whole(openings=[high, *ROW[1:]], entrance_steps=[step])))
         fits = {**step, "risers": 12}
         self.assertNotIn("steps do not reach the door", check(whole(openings=[high, *ROW[1:]], entrance_steps=[fits])))
-
-    def test_a_home_as_wide_as_its_neighbours_read_is_let_through(self):
-        plans, notes = hd.draw(HOUSE, reading(openings=ROW))
-        notes = {**notes, "stretch": 0.82}
-        self.assertIn("width differs from the map", doubts(whole(openings=ROW), plans, notes))
-        self.assertEqual(doubts(whole(openings=ROW), plans, notes, usual=0.88), [])
-        self.assertIn("width differs from the map", doubts(whole(openings=ROW), plans, notes, usual=1.02))
-
-    def test_the_usual_stretch_comes_from_the_same_side_of_the_street(self):
-        names = {str(n): f"{n} Rue Boyer" for n in range(100, 114)}
-        notes = {k: {"stretch": 0.88 if int(k) % 2 else 1.07} for k in names}
-        notes["101"] = {"stretch": 0.6}
-        usual = usual_stretch(names, notes)
-        self.assertEqual((usual["101"], usual["103"], usual["100"]), (0.88, 0.88, 1.07))
-        self.assertEqual(usual_stretch({"100": names["100"]}, notes), {})
 
 
 if __name__ == "__main__":

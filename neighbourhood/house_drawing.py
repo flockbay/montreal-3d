@@ -36,6 +36,8 @@ FLUSH = 0.2
 LOWEST = 2.6
 SMALLEST = 22
 YARD = 480
+# Entrance steps from end to end, in centimetres.
+NARROWEST, WIDEST = 60, 450
 SUNKEN = 150
 
 
@@ -44,11 +46,13 @@ class Frame:
 
     def __init__(self, house, reading, level=None):
         self.house = house
-        self.scale = house["scale"]
+        self.scale = house.get("true_scale", house["scale"])
+        self.aim = house.get("aim", 0) - MARGIN
         edges = reading["edges"]
         self.ground = edges["ground"]
         if level is not None:
-            self.ground = house["size"][1] - (level + BELOW) * self.scale
+            eye, lane = eye_level(house)
+            self.ground = house["size"][1] - (eye - (eye - level) / lane + BELOW) * house["scale"]
         width = house["width"]
         left, right = (None if edges[k] is None else self.raw(edges[k]) for k in ("left", "right"))
         marks = [self.raw(o["box"][i]) for o in reading["openings"] for i in (0, 2)]
@@ -78,7 +82,7 @@ class Frame:
             self.start = right - width
 
     def raw(self, px):
-        return px / self.scale - MARGIN
+        return px / self.scale + self.aim
 
     def x(self, px):
         return (self.raw(px) - self.start) * self.stretch
@@ -87,13 +91,21 @@ class Frame:
         return (self.ground - px) / self.scale
 
 
+def eye_level(house):
+    """Height of the camera above the road, and how much farther than recorded it stood."""
+    front = house.get("views", {}).get("front") or {}
+    return front.get("h", 0), house["scale"] / house.get("true_scale", house["scale"])
+
+
 def street_level(houses, readings):
     """Common height of the front yards above the road, so that neighbours stay aligned."""
-    levels = [
-        (houses[k]["size"][1] - r["edges"]["ground"]) / houses[k]["scale"] - BELOW
-        for k, r in readings.items()
-        if not any(o["kind"] == "garage" for o in r["openings"])
-    ]
+    levels = []
+    for k, r in readings.items():
+        if any(o["kind"] == "garage" for o in r["openings"]):
+            continue
+        eye, lane = eye_level(houses[k])
+        seen = (houses[k]["size"][1] - r["edges"]["ground"]) / houses[k]["scale"] - BELOW
+        levels.append(eye - (eye - seen) * lane)
     return median(levels) if levels else None
 
 
@@ -221,6 +233,11 @@ def too_small(o):
     """A door cut down to a sliver by the end of the wall is not a door any more."""
     width, height = (45, 120) if o[0] in DOORS else (SMALLEST, SMALLEST)
     return o[3] - o[1] < width or o[4] - o[2] < height
+
+
+def overlap(one, other):
+    """Whether two measured flights of steps are the same one."""
+    return min(one["right"], other["right"]) > max(one["left"], other["left"])
 
 
 def holds(part, o, roof):
@@ -500,6 +517,12 @@ def draw(house, reading, level=None):
         if ground:
             plans[name].setdefault("patios", []).append(deck)
 
+    # A door standing on the top of a bay may have moved to the level of its balcony.
+    for plan in plans.values():
+        for bay in plan.get("bays", []):
+            over = [o[4] for o in plan["openings"] if bay["left"] <= (o[1] + o[3]) / 2 < bay["right"] and (o[2] + o[4]) / 2 < bay["top"]]
+            bay["top"] = max([bay["top"], *over])
+
     outside = [s for s in reading["upper_stairs"] if not house_inset.indoors(s, reading.get("insets", []))]
     for name, plan in plans.items():
         found = [
@@ -526,6 +549,17 @@ def draw(house, reading, level=None):
             b = max(b, local(name, frame.x(s["landing_right"])))
         middle = (o[1] + o[3]) / 2
         foot = middle if s["steps_x"] is None else local(name, frame.x(s["steps_x"]))
+        close = reading.get("steps", {}).get(s["door"], {"kind": "hidden"})
+        if close["kind"] == "shared":
+            close = next((v for v in reading["steps"].values() if v["kind"] == "steps" and overlap(v, close)), close)
+        out = 1.05 if s["risers"] >= 3 else 0.7
+        span = None
+        if close["kind"] in ("steps", "shared") and close["right"] - close["left"] > 0:
+            # The top step stands at the front of the landing, nearer the camera than the wall.
+            ends = [nearer(local(name, frame.x(close[k])), out * 100, eye_at(name)) for k in ("left", "right")]
+            if NARROWEST <= ends[1] - ends[0] <= WIDEST:
+                span, foot = ends[1] - ends[0], sum(ends) / 2
+                a, b = min(a, ends[0]), max(b, ends[1])
         a, b = min(a, foot - 45), max(b, foot + 45)
         shared = next(
             (d for d in plan["decks"] if d[4] == "low" and abs(d[2] - o[4]) < 12 and d[0] < middle < d[1]),
@@ -534,12 +568,13 @@ def draw(house, reading, level=None):
         if shared:
             continue
         aside = site and any(v["door"] == s["door"] and v["leaves"] != "front" for v in site["steps"])
-        plan["decks"].append([a, b, o[4], 1.2 if aside else 1.05 if s["risers"] >= 3 else 0.7, "low"])
+        plan["decks"].append([a, b, o[4], 1.2 if aside else out, "low"])
         entries[name].append(s["door"])
         rise = 860 - o[4]
-        count = s["risers"] if 12 <= rise / s["risers"] <= 23 else max(1, round(rise / 18))
+        risers = [n for n in (round(close.get("risers", 0)), s["risers"]) if n and 12 <= rise / n <= 25]
+        count = risers[0] if risers else max(1, round(rise / 18))
         plan.setdefault("approaches", []).append(
-            [foot, min(114, 2 * min(foot - a, b - foot) - 6), count]
+            [foot, min(span or 114, 2 * min(foot - a, b - foot) - (0 if span else 6)), count]
         )
     risers = [s["risers"] for s in reading["entrance_steps"]]
     for name, plan in plans.items():
@@ -595,7 +630,7 @@ def draw(house, reading, level=None):
             wall = next(w for w in house["walls"] if w[0] == name)
             climbed = house_climb.climb(
                 landing, start, close, *house_climb.footing(close, frame, eyes(house).get("front"), wall),
-                yard, house_climb.free(house["walls"], wall),
+                yard, house_climb.free(house["walls"], wall), lots=house_climb.lines(house, wall),
             )
             if climbed:
                 plans[name].update(climbed)
@@ -650,7 +685,7 @@ def draw(house, reading, level=None):
 
             own = {k: o for k, o in placed.items() if where[k] == name}
             house_craft.fit(plan, reading["detail"], lambda px, n=name: local(n, frame.x(px)), height, own, its, reading.get("doors", ()))
-    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.stretch, "extended": growth}
+    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.stretch, "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth}
 
 
 # Most of a sidewalk lies between the yard and the curb, and no stair lands on it.

@@ -359,6 +359,7 @@ def prepare(key, walls, cameras, images, sources, records, out):
             **{k: v[k] for k in ("id", "angle", "clear")},
             **{k: cameras[v["index"]][k] for k in ("x", "z", "h")},
             "by": json.loads(records[v["id"]]["creator"])["username"],
+            "drive": records[v["id"]].get("sequence"),
         }
     near = min(record["views"].values(), key=lambda v: abs(v["angle"]) - 0.4 * v["clear"])["id"]
     sharp = closest(walls, plan, records[near], cv.imread(str(sources[near].with_suffix(".jpg"))))

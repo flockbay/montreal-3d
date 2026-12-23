@@ -4,6 +4,36 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="true-lane"></a>
+## 2026-12-22 | Why do the drawn homes look too tall?
+
+**Observation.** Xavier saw homes drawn taller than they are, with too many steps, stairs of neighbouring homes crossing (8380 Henri-Julien) and front steps drawn too narrow.
+
+**Causes.** (1) The city's car drove up to 1.5 m off its recorded position, by about the same amount along a whole side of a street. Widths were fitted to the map afterwards and heights never were. Odd sides came out a median 0.83 m above the laser survey, even sides 0.13 m. Part of Papineau was drawn 30% too small. (2) The upper stairs knew nothing about the home next door. (3) Front steps were never measured and stopped at 114 cm.
+
+**Changes.** (1) [`house_lane.py`](neighbourhood/house_lane.py) finds how far each drive really was from the nearest nine homes on its side, using mapped widths and surveyed roofs, and moves the camera before anything is measured. The ground line that neighbours share moves with it. (2) Where the homes on both sides of a lot line have a stair, each stair stays on its own side ([`house_climb.py`](neighbourhood/house_climb.py)). (3) A new reading measures the front steps and counts them ([`house_steps.md`](neighbourhood/house_steps.md)). The count is kept when it makes steps of 12 to 25 cm.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Odd sides, median height above the laser roof | 0.83 m | 0.35 m |
+| Even sides, median height above the laser roof | 0.13 m | 0.31 m |
+| Odd sides, more than 1.2 m off | 22% | 5% |
+| Even sides, more than 1.2 m off | 10% | 4% |
+| Pairs of neighbouring stairs that cross | 57 | 1 |
+| Homes drawn | 1,324 | 1,350 |
+
+A roof edge stands about 0.3 m above the roof the laser saw, so 0.3 m is the target. The survey also feeds the correction, so its agreement is not independent. Step height is: with the correction, the Papineau row drawn 30% too small gets steps of 18 to 20 cm. Over 912 homes the median is 20 cm, and 80% are drawn with exactly the number of steps counted.
+
+**Check by eye.** 17 homes on six streets against their front photo: the ten shown to Xavier, and seven picked at random (seed 99) among wide steps, odd sides and the corrected Papineau row. Step widths and counts look right on nearly all.
+
+**Lost.** 14 published homes are now held back and 40 others pass. Three are on Papineau, where the mapped width is 17 to 24% off. The others lost an opening, an end or a good part of the front.
+
+**Limits.** 8% of the homes still get two steps or more too many, often where a car or shrub hides the bottom ones. One pair still crosses (7599 and 7605 Boyer), because the balcony itself passes the lot line. A side of a street needs five read homes. Upper stairs keep one standard width, which agrees with the photos. All these streets are development data.
+
+**Cost.** 1,658 homes read again for their steps, about 1% of a week of the subscription.
+
+**Next test.** Freeze this and measure it on the next unread street.
+
 <a id="over-bays"></a>
 ## 2026-12-22 | Where do the windows above a low bay go?
 
@@ -46,6 +76,8 @@ Use this log to decide which results transfer to another street. Keep detailed m
 **Cause.** The city's car sat about 1.2 m closer to the odd side than its recorded position. The reader had the right ends of the house. The drawing already fits every home to its mapped width, so only the check was wrong.
 
 **Change.** A home is now held back when its width fits neither the map nor the nearest nine homes on its side of the street ([`house_check.py`](neighbourhood/house_check.py)). 26 more homes pass, 18 of them on Henri-Julien, and none that passed before fails. 12 of the 18, drawn at random (seed 3), all show their own house.
+
+**Later.** The [camera itself is now moved](#true-lane), which also corrects the heights.
 
 **Limits.** A neighbour's house read by mistake passes if it is as wide as the right one. The check never caught that. It needs five read homes on the same side.
 

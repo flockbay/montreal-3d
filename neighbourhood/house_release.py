@@ -11,10 +11,12 @@ from pathlib import Path
 import numpy as np
 import shapely as sh
 
+from neighbourhood import house_climb, house_lane
 from neighbourhood.avenue_release import driveways, rings, upper_floor
 from neighbourhood.avenue_seams import end_returns, footprint
 from neighbourhood.blind_review import compile_mesh
-from neighbourhood.house_check import doubts, usual_stretch
+from neighbourhood.home_heights import Survey
+from neighbourhood.house_check import doubts
 from neighbourhood.house_corners import District, side_walls
 from neighbourhood.house_drawing import unread
 from neighbourhood.house_review import elevations
@@ -160,26 +162,25 @@ def held_back(root, readings, rows, plans, notes, roofs, district):
     """Homes the automatic checks would rather not publish, with the reasons."""
     result = {}
     houses = {key: json.loads((root / key / "house.json").read_bytes()) for key in readings}
-    usual = usual_stretch({key: house["name"] for key, house in houses.items()}, notes)
     for key, reading in readings.items():
         walls = [r for r in rows.values() if key in (r["id"], r.get("parent"))]
         row = next(r for r in walls if r["id"] == key)
         floors = max((f["floors"] or 0 for f in roofs[row["roof"]]["faces"] if f["address"] == row["name"]), default=0)
         shown = {r["id"]: plans[r["id"]] for r in walls if r["id"] in plans}
-        reasons = doubts(reading, shown, notes[key], floors, bool(side_walls(row, district)), "side" in row, usual.get(key, 1))
+        reasons = doubts(reading, shown, notes[key], floors, bool(side_walls(row, district)), "side" in row)
         if reasons:
             result[key] = reasons
             print("held back:", houses[key]["name"], "|", ", ".join(reasons))
     return result
 
 
-def drawings(root, readings, roofs, district=None):
+def drawings(root, readings, roofs, district=None, lanes={}, shared={}, usual={}):
     """Compile one street in walking order, keyed to the mapped walls of the district.
 
     With a `district`, the automatic checks decide which homes to hold back.
     """
     rows = {r["id"]: r for r in json.loads((root / "input.json").read_bytes())}
-    plans, notes, shapes = elevations(root, readings)
+    plans, notes, shapes = elevations(root, readings, lanes, shared, usual)
     skipped = half_read({k: p for k, p in plans.items() if "side" not in rows[k]}, {k: r.get("parent") or k for k, r in rows.items()})
     if district:
         skipped |= held_back(root, readings, rows, plans, notes, roofs, district).keys()
@@ -308,6 +309,34 @@ def kept(drawings, asked, drawn):
     return [d for d in drawings if d["name"] not in asked or not d.get("read") and d["name"] not in drawn]
 
 
+def climbing(root, readings):
+    """Every home with an upper stair and the ends of its front."""
+    ends = defaultdict(list)
+    for row in json.loads((root / "input.json").read_bytes()):
+        ends[row.get("parent") or row["id"]].append(row)
+    for key, reading in readings.items():
+        if reading.get("stairs") and reading["upper_stairs"] and ends[key]:
+            house = json.loads((root / key / "house.json").read_bytes())
+            spans = {name: (left, right) for name, left, right, _ in house["walls"]}
+            rows = [r for r in ends[key] if r["id"] in spans]
+            if rows:
+                last, first = max(rows, key=lambda r: spans[r["id"]][1]), min(rows, key=lambda r: spans[r["id"]][0])
+                yield (root, key), last["a"], first["b"]
+
+
+def surveyed(roots):
+    """Height of the roof over each address, where the laser survey saw it flat."""
+    survey, result = Survey(), {}
+    for root in roots:
+        for row in json.loads((root / "input.json").read_bytes()):
+            if row.get("parent") or row.get("side"):
+                continue
+            tall, rough, _ = survey.home(row)
+            if tall and tall > 2.2 and rough < 0.8:
+                result[row["name"]] = tall
+    return result
+
+
 def release(streets):
     district = json.loads(gzip.decompress((PUBLIC / "district/district.bin").read_bytes()))
     roofs = {r["id"]: r for r in district["buildings"]}
@@ -315,14 +344,22 @@ def release(streets):
     target, credits = PUBLIC / "district/facades.bin", PUBLIC / "district-sources.txt"
     added, ids, names = [], {}, []
     fronts, houses = set(), {}
+    read = {root: merged(run) for root, run in streets}
+    homes = [
+        ((root, key), json.loads((root / key / "house.json").read_bytes()), reading)
+        for root, readings in read.items() for key, reading in readings.items()
+    ]
+    lanes = house_lane.lanes(homes, surveyed([root for root, _ in streets]))
+    usual = house_lane.lanes(homes)
+    shared = house_climb.shared([v for root, readings in read.items() for v in climbing(root, readings)])
     for root, run in streets:
-        readings = merged(run)
+        readings = read[root]
         placed = {}
         for key in readings:
             house = json.loads((root / key / "house.json").read_bytes())
             placed[house["name"]] = house
         # Homes read in one request had no second look, so the checks give it.
-        drawn = drawings(root, readings, roofs, streetside if (run / "whole").exists() else None)
+        drawn = drawings(root, readings, roofs, streetside if (run / "whole").exists() else None, *({key: v for (place, key), v in part.items() if place == root} for part in (lanes, shared, usual)))
         again = {d["name"] for d in drawn if not d.get("side")}
         # Side walls are read on their own and say nothing about the front.
         facing = {r["name"] for r in json.loads((root / "input.json").read_bytes()) if "side" not in r}
