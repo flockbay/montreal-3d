@@ -1,6 +1,6 @@
 import * as T from "three";
 
-/** Lets snow lie on every face of a material that looks up: treads, rails, sills and ledges. */
+/** Lets dust, and snow in winter, lie on every face of a material that looks up: treads, rails, sills and ledges. */
 export function takeSnow<M extends T.Material>(
   material: M,
   snow: { value: number },
@@ -33,8 +33,11 @@ export function takeSnow<M extends T.Material>(
       shader.fragmentShader.replace(
         "#include <alphamap_fragment>",
         `
+        float faces=skyward*(gl_FrontFacing?1.:-1.);
+        // Dust and rain dull the paint that looks up.
+        float dusty=smoothstep(.6,.95,faces);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.45)*.52+.01,dusty);
         if(fallen>0.){
-          float faces=skyward*(gl_FrontFacing?1.:-1.);
           vec2 q=snowAt.xz*vec2(1.,.93)+snowAt.zx*vec2(.37,-.41);
           float drift=sin(q.x*7.3+2.1*sin(q.y*3.1))*sin(q.y*8.7+1.7*sin(q.x*4.3))+.6*sin(q.x*23.+3.*sin(q.y*9.))*sin(q.y*27.);
           float lies=smoothstep(.55,.8,faces+drift*.06)*smoothstep(-1.7,-1.25,drift);
