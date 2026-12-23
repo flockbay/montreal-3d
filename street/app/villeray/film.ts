@@ -7,13 +7,33 @@ void main() {
   at = here = uv;
   gl_Position = vec4( position.xy, 0., 1. );
 }`;
+// Opens up in the shade and closes in the sun, as a camera pointed there would.
+const meteredVertexShader = `
+uniform sampler2D picture;
+uniform vec2 part;
+uniform float adapt;
+varying vec2 at;
+varying float metered;
+void main() {
+  at = uv;
+  float level = log2( float( textureSize( picture, 0 ).x ) * part.x ) - 2.6, sum = 0.;
+  for ( int i = 0; i < 9; i ++ ) {
+    vec2 spot = vec2( .22 + .28 * float( i % 3 ), .2 + .22 * float( i / 3 ) );
+    sum += log2( dot( textureLod( picture, spot * part, level ).rgb, vec3( .2126, .7152, .0722 ) ) + .001 );
+  }
+  metered = clamp( pow( .4 / exp2( sum / 9. ), adapt ), .8, 1.9 );
+  gl_Position = vec4( position.xy, 0., 1. );
+}`;
 const depthTools = `
 uniform sampler2D depth;
 // The lens: how far a point of the picture lies from the axis a metre away, and its depth.
 uniform vec4 lens;
 uniform vec2 lensDepth;
+// The share of the sheet that the picture fills, and where the last pixel of it lies.
+uniform vec2 part, rim;
+vec2 inPart( vec2 uv ) { return min( uv, rim ) * part; }
 float away( vec2 uv ) {
-  return 1. / ( ( textureLod( depth, uv, 0. ).r * 2. - 1. ) * lensDepth.x + lensDepth.y );
+  return 1. / ( ( textureLod( depth, inPart( uv ), 0. ).r * 2. - 1. ) * lensDepth.x + lensDepth.y );
 }
 vec3 viewPoint( vec2 uv ) {
   return vec3( ( uv * 2. - 1. ) * lens.xy + lens.zw, -1. ) * away( uv );
@@ -77,36 +97,41 @@ export function pacing(steps: number) {
 export function film(render: T.WebGLRenderer, phone: boolean) {
   const size = new T.Vector2();
   const plain = { type: T.HalfFloatType, depthBuffer: false } as const;
-  const sheets = () => {
-    const picture = new T.WebGLRenderTarget(1, 1, {
-      type: T.HalfFloatType,
-      samples: 4,
-      generateMipmaps: true,
-      minFilter: T.LinearMipmapLinearFilter,
-    });
-    picture.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
-    return {
-      picture,
-      corners: new T.WebGLRenderTarget(1, 1, {
-        ...plain,
-        type: T.UnsignedByteType,
-      }),
-      past: new T.WebGLRenderTarget(1, 1, plain),
-      next: new T.WebGLRenderTarget(1, 1, plain),
-    };
-  };
-  // A smaller picture for a moving camera has its own, so that setting off never waits for memory.
-  const full = sheets();
-  let small: typeof full | undefined;
+  // Half the memory of half floats, where the chip can draw into it.
+  const compact = render.extensions.has("EXT_color_buffer_float")
+    ? ({ format: T.RGBFormat, type: T.UnsignedInt101111Type } as const)
+    : ({ type: T.HalfFloatType } as const);
+  const picture = new T.WebGLRenderTarget(1, 1, {
+    ...compact,
+    samples: 4,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  });
+  picture.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
+  // How open each corner is, and how far away it lies.
+  const corners = new T.WebGLRenderTarget(1, 1, {
+    ...plain,
+    format: T.RGFormat,
+    minFilter: T.NearestFilter,
+    magFilter: T.NearestFilter,
+  });
+  let past = new T.WebGLRenderTarget(1, 1, plain),
+    next = new T.WebGLRenderTarget(1, 1, plain);
   const shared = {
-    depth: { value: full.picture.depthTexture },
+    depth: { value: picture.depthTexture },
+    part: { value: new T.Vector2(1, 1) },
+    rim: { value: new T.Vector2(1, 1) },
     lens: { value: new T.Vector4() },
     lensDepth: { value: new T.Vector2() },
   };
-  const pass = (uniforms: Record<string, T.IUniform>, fragmentShader: string) =>
+  const pass = (
+    uniforms: Record<string, T.IUniform>,
+    fragmentShader: string,
+    vertex = vertexShader,
+  ) =>
     new T.ShaderMaterial({
       uniforms,
-      vertexShader,
+      vertexShader: vertex,
       fragmentShader,
       depthTest: false,
       depthWrite: false,
@@ -128,8 +153,9 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     vec2 centre( vec2 uv ) { return ( floor( uv / texel ) + .5 ) * texel; }
     void main() {
       vec2 at = centre( here );
-      if ( textureLod( depth, at, 0. ).r >= 1. ) { gl_FragColor = vec4( 1. ); return; }
+      if ( textureLod( depth, inPart( at ), 0. ).r >= 1. ) { gl_FragColor = vec4( 1., -60000., 0., 1. ); return; }
       vec3 p = viewPoint( at );
+      float z = p.z;
       vec3 r = viewPoint( at + vec2( texel.x, 0. ) ) - p, l = p - viewPoint( at - vec2( texel.x, 0. ) );
       vec3 u = viewPoint( at + vec2( 0., texel.y ) ) - p, d = p - viewPoint( at - vec2( 0., texel.y ) );
       vec3 n = normalize( cross( abs( r.z ) < abs( l.z ) ? r : l, abs( u.z ) < abs( d.z ) ? u : d ) );
@@ -151,15 +177,16 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
         if ( nearby ) tight += shut; else hidden += shut;
       }
       float open = clamp( 1. - 3.5 * hidden / float( count ), 0., 1. ) * clamp( 1. - 2.2 * tight / float( count ), 0., 1. );
-      gl_FragColor = vec4( vec3( open ), 1. );
+      gl_FragColor = vec4( open, z, 0., 1. );
     }`,
   );
   const develop = pass(
     {
       ...shared,
-      picture: { value: full.picture.texture },
-      corners: { value: full.corners.texture },
-      before: { value: full.past.texture },
+      picture: { value: picture.texture },
+      corners: { value: corners.texture },
+      cornerPart: { value: new T.Vector2(1, 1) },
+      before: { value: past.texture },
       weight: { value: 1 },
       grain: { value: 0 },
       half_: { value: new T.Vector2() },
@@ -177,19 +204,21 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     },
     `
     uniform sampler2D picture, corners, before;
-    uniform float weight, grain, hazeNear, hazeFar, thick, exposure, adapt, vivid;
+    uniform float weight, grain, hazeNear, hazeFar, thick, exposure, vivid;
     uniform vec3 white;
-    uniform vec2 half_;
+    uniform vec2 half_, cornerPart;
     uniform mat3 toWorld;
     uniform vec3 sunWay, air, glow;
     varying vec2 at;
+    varying float metered;
     ${depthTools}
     float cornerShade( float z ) {
       float sum = 0., total = 0.;
       for ( int i = -1; i <= 2; i ++ ) for ( int j = -1; j <= 2; j ++ ) {
-        vec2 uv = at + ( vec2( i, j ) - .5 ) * half_;
-        float w = 1. / ( .02 * -z + abs( away( uv ) + z ) );
-        sum += w * textureLod( corners, uv, 0. ).r;
+        vec2 uv = clamp( at + ( vec2( i, j ) - .5 ) * half_, half_ * .5, 1. - half_ * .5 );
+        vec2 corner = textureLod( corners, uv * cornerPart, 0. ).rg;
+        float w = 1. / ( .02 * -z + abs( corner.g - z ) );
+        sum += w * corner.r;
         total += w;
       }
       return sum / total;
@@ -205,18 +234,9 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       c = max( mix( vec3( dot( c, vec3( .2126, .7152, .0722 ) ) ), c, vivid ), 0. );
       return clamp( pow( max( back * c, 0. ), vec3( 2.2 ) ), 0., 1. );
     }
-    // Opens up in the shade and closes in the sun, as a camera pointed there would.
-    float metered() {
-      float level = log2( float( textureSize( picture, 0 ).x ) ) - 2.6, sum = 0.;
-      for ( int i = 0; i < 9; i ++ ) {
-        vec2 uv = vec2( .22 + .28 * float( i % 3 ), .2 + .22 * float( i / 3 ) );
-        sum += log2( dot( textureLod( picture, uv, level ).rgb, vec3( .2126, .7152, .0722 ) ) + .001 );
-      }
-      return clamp( pow( .4 / exp2( sum / 9. ), adapt ), .8, 1.9 );
-    }
     void main() {
-      vec3 c = textureLod( picture, at, 0. ).rgb;
-      if ( textureLod( depth, at, 0. ).r < 1. ) {
+      vec3 c = textureLod( picture, inPart( at ), 0. ).rgb;
+      if ( textureLod( depth, inPart( at ), 0. ).r < 1. ) {
         vec3 p = viewPoint( at );
         float open = cornerShade( p.z );
         // Light bounced between coloured surfaces keeps corners from going black.
@@ -229,7 +249,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
         float veil = 1. - exp( -pow( max( 0., far - hazeNear ) / hazeFar, 1.25 ) * 1.9 );
         c = mix( c, haze, veil * thick );
       }
-      c = agx( c * white * exposure * metered() );
+      c = agx( c * white * exposure * metered );
       c = pow( c, vec3( 1. / 2.2 ) );
       vec2 off = at - .5;
       c *= 1. - .22 * dot( off, off );
@@ -237,6 +257,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       if ( grain > 0. ) c += ${grain} * grain;
       gl_FragColor = vec4( c, 1. );
     }`,
+    meteredVertexShader,
   );
   const show = pass(
     { result: { value: null } },
@@ -298,23 +319,26 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     ) {
       const step = pace(performance.now(), travelling);
       render.getDrawingBufferSize(size);
-      const reduced = travelling && step > 0;
-      if (reduced) size.multiplyScalar(sharpness[step]).floor();
-      const { x: w, y: h } = size;
-      const used = reduced ? (small ??= sheets()) : full;
-      const { picture, corners } = used;
-      if (picture.width !== w || picture.height !== h) {
-        for (const t of [picture, used.past, used.next]) t.setSize(w, h);
-        corners.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
+      const { x: wide, y: high } = size;
+      if (picture.width !== wide || picture.height !== high) {
+        for (const t of [picture, past, next]) t.setSize(wide, high);
+        corners.setSize(Math.ceil(wide / 2), Math.ceil(high / 2));
         taken = 0;
       }
+      // A less sharp picture fills a part of the same sheets, so that setting off or
+      // changing pace never waits for memory.
+      if (travelling && step) size.multiplyScalar(sharpness[step]).floor();
+      const { x: w, y: h } = size;
+      const [cw, ch] = [Math.ceil(w / 2), Math.ceil(h / 2)];
+      picture.viewport.set(0, 0, w, h);
+      corners.viewport.set(0, 0, cw, ch);
+      shared.part.value.set(w / wide, h / high);
+      shared.rim.value.set(1 - 0.5 / w, 1 - 0.5 / h);
+      u.cornerPart.value.set(cw / corners.width, ch / corners.height);
       // Nothing carries over from one place to the next.
       if (travelling) taken = 0;
-      shared.depth.value = picture.depthTexture;
-      u.picture.value = picture.texture;
-      u.corners.value = corners.texture;
       occlusion.uniforms.texel.value.set(1 / w, 1 / h);
-      u.half_.value.set(2 / w, 2 / h);
+      u.half_.value.set(1 / cw, 1 / ch);
       const n = taken;
       // A low-discrepancy shift of less than a pixel.
       const halton = (i: number, base: number) => {
@@ -342,24 +366,22 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       occlusion.uniforms.turn.value = (n * 0.618034) % 1;
       u.toWorld.value.setFromMatrix4(camera.matrixWorld);
       on(occlusion, corners);
-      u.before.value = used.past.texture;
+      u.before.value = past.texture;
       u.weight.value = n ? Math.max(moving ? 0.12 : 0, 1 / (n + 1)) : 1;
-      const straight = travelling && !reduced;
-      u.grain.value = Number(straight);
-      if (straight) on(develop, null);
+      u.grain.value = Number(travelling);
+      if (travelling) on(develop, null);
       else {
-        on(develop, used.next);
-        show.uniforms.result.value = used.next.texture;
+        on(develop, next);
+        show.uniforms.result.value = next.texture;
         on(show, null);
-        [used.past, used.next] = [used.next, used.past];
+        [past, next] = [next, past];
       }
       if (n) camera.clearViewOffset();
       taken = travelling ? 0 : n + 1;
       return moving || taken < (phone ? 16 : still);
     },
     dispose() {
-      for (const s of [full, small])
-        if (s) for (const t of Object.values(s)) t.dispose();
+      for (const t of [picture, corners, past, next]) t.dispose();
       for (const m of [occlusion, develop, show]) m.dispose();
       quad.dispose();
     },

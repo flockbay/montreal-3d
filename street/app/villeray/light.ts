@@ -42,6 +42,21 @@ const softness = [2.2, 1.5];
 /** The width under which a thing falls between the points of a shadow map. */
 export const finest = (map: T.Camera) => 0.2 * (map.userData.texel ?? 0);
 
+/**
+ * A shadow map of the smallest kind that serves: nobody reads its colour, and 16 bits of
+ * depth part heights a centimetre apart near the viewer.
+ */
+function shadowSheet(size: number) {
+  const depthTexture = new T.DepthTexture(size, size, T.UnsignedShortType);
+  depthTexture.compareFunction = T.LessEqualCompare;
+  depthTexture.minFilter = depthTexture.magFilter = T.LinearFilter;
+  return new T.WebGLRenderTarget(size, size, {
+    format: T.RedFormat,
+    generateMipmaps: false,
+    depthTexture,
+  });
+}
+
 /** The sun with its shadow maps, and the light of the sky measured from its photograph. */
 export function daylight(phone: boolean) {
   const group = new T.Group();
@@ -108,6 +123,7 @@ export function daylight(phone: boolean) {
       const empty = suns.some((s) => !s.shadow.map);
       suns.forEach(({ shadow }, i) => {
         if (!stale[i] || (i !== first && !empty)) return;
+        shadow.map ??= shadowSheet(size);
         shadow.needsUpdate = true;
         stale[i] = false;
       });
@@ -198,7 +214,9 @@ export function skyDome(phone: boolean, changed: () => void) {
           light = mix( haze, light, smoothstep( -.004, .075, d.y ) );
           // Clouds low in the photo are a little mauve.
           light.g *= 1. + .045 * tidy * ( 1. - smoothstep( .1, .6, d.y ) );
-          gl_FragColor = vec4( light * strength, 1. );
+          // The picture keeps few bits for each colour, and a smooth sky would show the steps.
+          float grain = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - .5;
+          gl_FragColor = vec4( light * strength * ( 1. + .03 * grain ), 1. );
         }`,
     }),
   );
