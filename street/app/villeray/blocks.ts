@@ -519,7 +519,7 @@ export function buildings(
     };
     if (set.walls.count) add(set.walls.meshes(materials.walls), "walls");
     if (set.roofs.owners.length)
-      add(set.roofs.meshes(materials.roofs), "roofs");
+      add(set.roofs.meshes(materials.roofs, block / (phone ? 2 : 1)), "roofs");
     if (set.panels.count) add(set.panels.meshes(materials.panels), "panels");
     if (set.far.count) add(set.far.meshes(materials.panels), "far");
     return group;

@@ -5,7 +5,7 @@ import { daylight, skyDome, type Sky } from "./light";
 import { Sight } from "./sight";
 import { lighten } from "./uploads";
 import { film } from "./film";
-import { fineness } from "./pieces";
+import { fineness, hideUnseen } from "./pieces";
 import { around as cityAround } from "./around";
 import { clearDrawings, clearSites, landmarks } from "./landmarks/index";
 import { gestures, glide } from "./navigation";
@@ -661,6 +661,8 @@ export async function start(
   );
   const walkingAngle = () => (camera.aspect < 0.8 ? 94 : 71);
   const sight = new Sight();
+  // Whether the last frame drew a shadow map.
+  let cast = false;
   let owed: (() => void) | undefined;
   function draw(time: number) {
     frame = 0;
@@ -786,7 +788,10 @@ export async function start(
       if (lit) water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
     lit = true;
-    if (light.refresh(render)) lens.reset();
+    const casting = light.refresh(render);
+    if (casting) lens.reset();
+    if (dirty || casting || cast) hideUnseen(world, camera, casting);
+    cast = casting;
     const flowing = water?.flow(camera, time, dirty) ?? false;
     water?.frame(lens.taken);
     if (lens.take(world, camera, light.frame, flowing, dirty)) {

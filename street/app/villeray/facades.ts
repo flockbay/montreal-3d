@@ -686,6 +686,12 @@ const fronts = new WeakMap<
   T.Object3D,
   { planes: Plane[]; crest: number; all: number }
 >();
+const behind = (planes: Plane[], { x, z }: T.Vector3) =>
+  planes.every(([u, w, at]) => u * x + w * z < at);
+function showsFront(this: T.Object3D, eye: T.Vector3) {
+  const { planes, crest } = fronts.get(this)!;
+  return crest > 0 || !behind(planes, eye);
+}
 const eye = new T.Vector3();
 const faceEye: T.Object3D["onBeforeRender"] = function (
   this: T.Object3D,
@@ -697,7 +703,7 @@ const faceEye: T.Object3D["onBeforeRender"] = function (
   const mesh = this as T.InstancedMesh;
   const { planes, crest } = fronts.get(mesh)!;
   eye.setFromMatrixPosition(camera.matrixWorld);
-  if (planes.every(([x, z, at]) => x * eye.x + z * eye.z < at)) {
+  if (behind(planes, eye)) {
     // From behind, the house hides all but the back of what reaches its roof.
     mesh.count = crest;
     geometry.setDrawRange(face, aboveFoot - face);
@@ -1012,6 +1018,7 @@ export function facadeMeshes(
         key.startsWith("walls") && Boolean(masonry),
       );
       fronts.set(mesh, { planes, crest: crest.length, all: mesh.count });
+      Object.assign(mesh, { shows: showsFront });
       mesh.onBeforeRender = faceEye;
       mesh.onAfterRender = showAll;
       mesh.onBeforeShadow = onlyCrest;

@@ -551,6 +551,7 @@ export function outfit(snow: { value: number }) {
   const shadeOnly = (kind: Kind) => (mesh: Drawn) => {
     mesh.castShadow = true;
     mesh.receiveShadow = false;
+    Object.assign(mesh, { shows: () => false });
     const frustum = new T.Frustum(),
       view = new T.Matrix4();
     let all = 0;

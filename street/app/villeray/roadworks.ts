@@ -311,14 +311,14 @@ class Marks {
     g.setAttribute("normal", new T.BufferAttribute(up, 3));
     return g;
   }
-  meshes(material: T.Material) {
+  meshes(material: T.Material, cell: number) {
     const known = (parts: Marks["parts"]) => ({
       size: (t: number) => parts[t][0],
       place: (t: number) => [parts[t][1], parts[t][2]] as const,
       first: (t: number) => parts[t][3],
     });
     return pieces(this.geometry(), material, {
-      cell: 225,
+      cell,
       ...known(this.parts),
       afar: { from: relaxed, index: this.coarse, ...known(this.coarseParts) },
     });
@@ -636,7 +636,7 @@ export function roadworks(
     layer(x, z, 1).square(x, z, h, 0.62, 0.42, "drain", 0);
   for (const row of squares.values())
     row.forEach((m, i) => {
-      if (m.indices.length) for (const mesh of m.meshes(flat)) add(mesh, 1 + i * 2);
+      if (m.indices.length) for (const mesh of m.meshes(flat, phone ? 225 : 450)) add(mesh, 1 + i * 2);
     });
   squares.clear();
 
