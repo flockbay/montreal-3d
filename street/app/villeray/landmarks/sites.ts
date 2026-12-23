@@ -1,4 +1,8 @@
 import type { Site } from "./index.ts";
+import { banque } from "./banque.ts";
+import { mansion } from "./mansion.ts";
+import { lajeunesse } from "./lajeunesse.ts";
+import { viateur } from "./viateur.ts";
 import { rosaire } from "./rosaire.ts";
 import { caserne } from "./caserne.ts";
 import { ferrier } from "./ferrier.ts";
@@ -22,4 +26,4 @@ import { youville } from "./youville.ts";
 import { george } from "./george.ts";
 import { therese } from "./therese.ts";
 
-export const sites: Site[] = [rosaire, caserne, ferrier, casa, gregoire, culture, famille, sourds, annonciation, hongrois, fabre, nicholas, iberville, marc, castelnau, castelnauEast, jarry, jeantalon, hopital, cecile, youville, george, therese];
+export const sites: Site[] = [banque, mansion, lajeunesse, viateur, rosaire, caserne, ferrier, casa, gregoire, culture, famille, sourds, annonciation, hongrois, fabre, nicholas, iberville, marc, castelnau, castelnauEast, jarry, jeantalon, hopital, cecile, youville, george, therese];

@@ -105,7 +105,10 @@ function share(b: Roof, site: Site, party: NonNullable<Site["party"]>) {
     return points.length > 2 ? [points] : [];
   });
   b.front = front;
+  b.replaced = (p) => beyond(p) < 0;
   b.faces = b.faces.filter((f) => beyond([(f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2]) > 0);
+  // A wall that runs on in front of this building stops at the wall between.
+  for (const f of b.faces) [f.a, f.b] = clipped([f.a, f.b], beyond).points.slice(0, 2);
   for (const f of b.faces)
     if (f.h && lower(f.h) !== f.h) Object.assign(f, { h: party.next!.h, floors: party.next!.floors });
   b.homes = b.homes?.flatMap((home) => {

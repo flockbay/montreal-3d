@@ -26,6 +26,8 @@ export type Roof = {
   id: number;
   // Drawn by its own model.
   modelled?: boolean;
+  // Where only a part of the roof has its own model, whether a spot lies on it.
+  replaced?: (p: Point) => boolean;
   center: Point;
   rings: Point[][];
   front: number[];
