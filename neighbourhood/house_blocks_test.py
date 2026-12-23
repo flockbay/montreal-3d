@@ -64,7 +64,12 @@ class HouseBlocksTest(unittest.TestCase):
         self.assertAlmostEqual(wide((860 - 325) / 100), 1.0, delta=0.15)
         # The main wall closes both sides of the slopes.
         self.assertTrue(any(w[5] == 0 and w[0] < -2.9 < w[1] and w[2] < 6 < w[3] for w in d["wall"]))
-        self.assertTrue(any(p[0] == "crest" and "peak" in p for p in d["parts"]))
+        self.assertEqual([s for p in d["parts"] if p[0] == "crest" for s in ("up", "down") if s in p], ["up", "down"])
+
+    def test_facing_is_cut_along_the_slopes_of_its_gable(self):
+        bay = dict(left=300, right=500, gable=dict(left=300, right=500, peak=400, eave=450, top=200))
+        strips = list(hb.pointed({"bays": [bay]}, [(300, 200, 500, 450)]))
+        self.assertAlmostEqual(sum((r - l) * (b - t) for l, t, r, b in strips), 200 * 250 / 2, delta=1500)
 
     def test_roof_line_shapes_rise_by_the_given_amount(self):
         for shape in hb.SHAPES:

@@ -55,7 +55,7 @@ class Parts(unittest.TestCase):
         self.assertEqual([c["x"] for c in rows], [410, 610])
 
     def test_porch_stands_before_the_door_on_the_ground(self):
-        porch = dict(left=570, right=730, top=600, bottom=860, depth=130, color="#eeeeee", door="#aa2222", roofColor="#333333")
+        porch = dict(left=570, right=730, top=600, bottom=860, depth=130, color="#eeeeee", door="#aa2222", roofColor="#333333", rise=50)
         for kind in hp.PORCHES:
             for roof in hp.PORCH_ROOFS:
                 boxes = added(porches=[{**porch, "kind": kind, "roof": roof}])

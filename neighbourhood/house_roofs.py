@@ -137,11 +137,17 @@ def pointed(ring, top, rise, color, overhang=0.2):
     return [[color, [a, b, peak]] for a, b in zip(points, points[1:] + points[:1])] + [[color, points]]
 
 
+def eaves(gable):
+    """Where the left and the right slope end."""
+    return gable.get("eaves", (gable["eave"], gable["eave"]))
+
+
 def profile(gable, x):
     """Height of the front wall under a gable at one place, in plan centimetres from the top."""
-    l, r, peak, eave, top = (gable[k] for k in ("left", "right", "peak", "eave", "top"))
+    l, r, peak, top = (gable[k] for k in ("left", "right", "peak", "top"))
     share = (x - l) / (peak - l) if x < peak else (r - x) / (r - peak)
-    return eave - (eave - top) * max(0, min(1, share))
+    foot = eaves(gable)[x >= peak]
+    return foot - (foot - top) * max(0, min(1, share))
 
 
 def under_gable(rect, gable, step=11):

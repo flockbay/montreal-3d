@@ -696,8 +696,10 @@ function postParts(b: Bench, p: XYZ, q: XYZ, color: string, style = "twin_bars")
 
 // The coping over a curved or pointed parapet follows its line.
 function crestParts(put: Place, w: number, rise: number, shape: string, color: string) {
-  const n = shape === "peak" ? 2 : 28;
+  const slope = { up: 1, down: -1 }[shape];
+  const n = slope ? 1 : shape === "peak" ? 2 : 28;
   const at = (i: number): [number, number] => {
+    if (slope) return [w * (i - 0.5), slope * rise * (i - 0.5)];
     if (shape === "peak") return [w * (i / n - 0.5), rise * (0.5 - Math.abs(1 - (2 * i) / n))];
     const f = -Math.cos((Math.PI * i) / n);
     return [(w / 2) * f, rise * (Math.sqrt(Math.max(0, 1 - 0.96 * f * f)) - 0.5)];
@@ -706,12 +708,12 @@ function crestParts(put: Place, w: number, rise: number, shape: string, color: s
     const [a, b] = at(i),
       [c, d] = at(i + 1);
     const long = Math.hypot(c - a, d - b),
-      slope = Math.atan2(d - b, c - a);
+      tilt = Math.atan2(d - b, c - a);
     for (const [up, thick, out, depth, tint] of [
       [0.035, 0.11, -0.13, 0.42, color],
       [-0.06, 0.09, 0.03, 0.05, tone(color, 0.9)],
     ] as const)
-      put((a + c) / 2 - Math.sin(slope) * up, (b + d) / 2 + Math.cos(slope) * up, out, long + 0.03, thick, depth, tint, undefined, slope);
+      put((a + c) / 2 - Math.sin(tilt) * up, (b + d) / 2 + Math.cos(tilt) * up, out, long + 0.03, thick, depth, tint, undefined, tilt);
   }
 }
 

@@ -141,6 +141,66 @@ def gabled(trim, roof):
     }
 
 
+def shared(a, b):
+    """How much of the wider of two parts lies in front of the other."""
+    wide = max(a["right"] - a["left"], b["right"] - b["left"])
+    return (min(a["right"], b["right"]) - max(a["left"], b["left"])) / max(1, wide)
+
+
+FLUSH = 0.15
+
+
+def with_porch_gables(reading):
+    """Split each pointed porch, read at its tip, into eaves and tip. One under a wall gable is a section of the wall."""
+    parts, trim = reading.get("parts"), reading["trim"]
+    if not parts:
+        return reading
+    kept, sections = [], list(trim["projecting"])
+    for p in parts["porches"]:
+        if p["roof"] != "gable":
+            kept.append(p)
+            continue
+        match = next(
+            (g for g in reading.get("gables", []) if shared(dict(left=g["left_foot"][0], right=g["right_foot"][0]), p) > 0.55), None
+        )
+        if match and match["kind"] == "wall_gable":
+            if not any(shared(s, p) > 0.5 for s in sections):
+                sections.append({k: p[k] for k in ("left", "right", "top", "color")} | {"projection_m": p["depth_m"]})
+            continue
+        feet = match and (match["left_foot"][1] + match["right_foot"][1]) / 2
+        kept.append({**p, "eave": feet or p["top"] + 0.32 * (p["right"] - p["left"])})
+    return {**reading, "parts": {**parts, "porches": kept}, "trim": {**trim, "projecting": sections}}
+
+
+def with_gables(trim, edges, gables):
+    """Make a projecting section of every measured gable that rises from the wall, down to its own feet."""
+    front = (edges["right"] or max(g["right_foot"][0] for g in gables)) - (edges["left"] or 0)
+    line, covers, raised = trim["roofline"], trim["covers"], trim["roofline"]["raised"]
+    sections = list(trim["projecting"])
+    found = []
+    for g in sorted(gables, key=lambda g: g["left_foot"][0] - g["right_foot"][0]):
+        part = dict(left=g["left_foot"][0], right=g["right_foot"][0])
+        wide = part["right"] - part["left"]
+        own = max(sections, key=lambda s: shared(s, part), default=None)
+        own = own if own and shared(own, part) > 0.6 else None
+        porch = g["kind"] == "porch" and own
+        if g["kind"] != "wall_gable" and not porch or wide > 0.9 * front or own and "side" in own:
+            continue
+        if any(shared(part, s) > 0.05 for s in found):
+            continue
+        low, high = g["apex"][1], max(g["left_foot"][1], g["right_foot"][1])
+        if high - low < 0.12 * wide:
+            continue
+        found.append(dict(
+            **part, top=high, projection_m=max(FLUSH, own["projection_m"] if own else 0), color=own["color"] if own else g["face"],
+            peak=low, peak_x=g["apex"][0], eaves=(g["left_foot"][1], g["right_foot"][1]), peak_color=g["edge"],
+        ))
+        sections = [s for s in sections if shared(s, part) < 0.3 or "side" in s]
+        raised = [r for r in raised if r["shape"] != "peak" or shared(r, part) < 0.3]
+        covers = [c for c in covers if c["kind"] != "gable" or shared(c, part) < 0.5 or c["wall_y"] - low > 0.5 * (high - low)]
+    return {**trim, "projecting": sections + found, "covers": covers, "roofline": {**line, "raised": raised}}
+
+
 def bays(plan, trim, x, height, marks, eye=None):
     """Projecting sections, with their edges moved off any opening they would cut."""
     l, t, r, g = plan["wall"]
@@ -166,9 +226,15 @@ def bays(plan, trim, x, height, marks, eye=None):
             top = t
         bay = dict(left=a, right=b, top=top, projection=round(out), color=p["color"])
         if "peak" in p:
-            _, high = forward(eye, 0, (860 - height(p["peak"])) / 100, out / 100)
+            middle = p.get("peak_x", (p["left"] + p["right"]) / 2)
+            at, high = forward(eye, (x(middle) - 200) / 100, (860 - height(p["peak"])) / 100, out / 100)
             bay["top"] = min(top - 40, round(860 - high * 100))
-            bay["gable"] = dict(left=a, right=b, peak=(a + b) / 2, eave=top, top=bay["top"], color=p["peak_color"])
+            peak = (a + b) / 2 if "peak_x" not in p else min(b - 25, max(a + 25, 200 + at * 100))
+            eaves = [
+                min(top, max(bay["top"], round(860 - forward(eye, 0, (860 - height(y)) / 100, out / 100)[1] * 100)))
+                for y in p.get("eaves", ())
+            ] or [top, top]
+            bay["gable"] = dict(left=a, right=b, peak=peak, eave=top, eaves=eaves, top=bay["top"], color=p["peak_color"])
         result.append(bay)
     return result
 
@@ -350,6 +416,9 @@ def merged(out):
         path = out / "stairs" / f"{key}.json"
         if path.exists():
             reading["stairs"] = json.loads(path.read_bytes())
+        path = out / "gables" / f"{key}.json"
+        if path.exists():
+            reading["gables"] = json.loads(path.read_bytes())
         path = out / "steps" / f"{key}.json"
         if path.exists():
             reading["steps"] = {s["door"]: s for s in json.loads(path.read_bytes())}

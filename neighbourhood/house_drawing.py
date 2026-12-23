@@ -350,6 +350,8 @@ def dress(plan, finish, height, surfaces):
 def draw(house, reading, level=None):
     """Return a kit plan for every wall and the marks the kit could not hold."""
     reading = house_trim.prepared(reading)
+    if reading.get("trim"):
+        reading = house_trim.with_porch_gables(reading)
     site = reading.get("site")
     trim = reading.get("trim")
     surfaces = reading.get("surfaces", {})
@@ -359,7 +361,8 @@ def draw(house, reading, level=None):
     if site and trim:
         trim = house_site.angled(site, trim)
     if trim:
-        trim = house_trim.gabled(trim, reading["edges"]["roof"])
+        gables = reading.get("gables")
+        trim = house_trim.with_gables(trim, reading["edges"], gables) if gables else house_trim.gabled(trim, reading["edges"]["roof"])
     frame = Frame(house, reading, level)
     walls = [list(w) for w in house["walls"]]
     walls[0][1] -= frame.extended[0]

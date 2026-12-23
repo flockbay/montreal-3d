@@ -1,6 +1,7 @@
 import unittest
 
 from neighbourhood import house_drawing as hd
+from neighbourhood import house_trim as ht
 from neighbourhood.blind_review import compile_mesh
 from neighbourhood.house_drawing_test import HOUSE, opening, px, py, reading
 from neighbourhood.house_trim import forward
@@ -89,6 +90,44 @@ class HouseTrimTest(unittest.TestCase):
             self.assertAlmostEqual((860 - bay["gable"]["top"]) / 100, peak, delta=0.3)
             self.assertAlmostEqual((860 - bay["gable"]["eave"]) / 100, 4, delta=0.2)
             self.assertFalse(plan.get("roofline", {}).get("steps") or plan.get("covers"))
+
+    def test_measured_gable_starts_at_its_own_uneven_feet(self):
+        raised = dict(left=px(3), right=px(5), top=py(9), shape="peak")
+        section = dict(left=px(3.2), right=px(4.8), top=py(8), projection_m=0.5, color="#804030")
+        gable = dict(kind="wall_gable", apex=[px(3.8), py(9)], left_foot=[px(3), py(6)], right_foot=[px(5), py(7)],
+                     edge="#eeeeee", face="#112233", sure=True)
+        line = dict(raised=[raised], piers=[], cap="#dddddd")
+        for sections, color in (([section], "#804030"), ([], "#112233")):
+            plan, _ = drawn(dict(projecting=sections, roofline=line), gables=[gable])
+            (bay,) = plan["bays"]
+            slopes = bay["gable"]
+            self.assertAlmostEqual((860 - slopes["eave"]) / 100, 6, delta=0.2)
+            self.assertAlmostEqual((860 - slopes["eaves"][1]) / 100, 7, delta=0.2)
+            self.assertAlmostEqual((slopes["peak"] - 200) / 100, 3.8, delta=0.1)
+            self.assertEqual(bay["color"], color)
+            self.assertFalse(plan.get("roofline", {}).get("steps"))
+
+    def test_pointed_porch_ends_at_its_tip(self):
+        porch = dict(door="d", left=300, right=400, top=500, depth_m=1.3, roof="gable", color="#804030")
+        feet = dict(apex=[350, 500], left_foot=[295, 540], right_foot=[405, 544], edge="#eeeeee", face="#112233", sure=True)
+        base = dict(trim=EMPTY, parts=dict(porches=[porch]))
+        (guessed,) = ht.with_porch_gables(base)["parts"]["porches"]
+        self.assertEqual(guessed["eave"], 532)
+        (measured,) = ht.with_porch_gables({**base, "gables": [{**feet, "kind": "porch"}]})["parts"]["porches"]
+        self.assertEqual(measured["eave"], 542)
+        wall = ht.with_porch_gables({**base, "gables": [{**feet, "kind": "wall_gable"}]})
+        self.assertEqual(wall["parts"]["porches"], [])
+        self.assertEqual([s["projection_m"] for s in wall["trim"]["projecting"]], [1.3])
+
+    def test_measured_parapet_stays_on_the_parapet(self):
+        raised = dict(left=px(3), right=px(5), top=py(8.5), shape="peak")
+        section = dict(left=px(3), right=px(5), top=py(4), projection_m=0.5, color="#804030")
+        gable = dict(kind="parapet", apex=[px(4), py(8.5)], left_foot=[px(3), py(8)], right_foot=[px(5), py(8)],
+                     edge="#eeeeee", face="#112233", sure=True)
+        line = dict(raised=[raised], piers=[], cap="#dddddd")
+        plan, _ = drawn(dict(projecting=[section], roofline=line), gables=[gable])
+        self.assertNotIn("gable", plan["bays"][0])
+        self.assertEqual(len(plan["roofline"]["steps"]), 1)
 
     def test_nothing_is_added_when_nothing_is_reported(self):
         plan, _ = drawn({})

@@ -46,6 +46,10 @@ class HouseRoofsTest(unittest.TestCase):
         area = sum((r - l) * (b - t) for l, t, r, b in strips)
         self.assertTrue(math.isclose(area, 800 * 460 + 800 * 300 / 2, rel_tol=0.01))
 
+    def test_uneven_gable_reaches_each_of_its_feet(self):
+        gable = dict(left=200, right=600, peak=300, eave=500, eaves=(500, 300), top=100)
+        self.assertEqual([hr.profile(gable, x) for x in (200, 300, 600)], [500, 100, 300])
+
 
 if __name__ == "__main__":
     unittest.main()

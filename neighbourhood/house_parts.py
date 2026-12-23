@@ -206,10 +206,26 @@ def porches(plan, box):
                 tall = rise * (1 - (i + 0.5) / 6)
                 box(x, t - tall / 2, out * (i + 0.5) / 6, w, tall, out / 6 + 0.2, color)
         else:
-            rise = w * 0.32
-            for i in range(9):
-                box(x, t - rise * (i + 0.5) / 9, out / 2 + 4, (w + 18) * (1 - (i + 0.5) / 9), rise / 9 + 0.3, out + 8, cap)
-                box(x, t - rise * (i + 0.5) / 9, out + 9, (w + 4) * (1 - (i + 0.5) / 9) * 0.9, rise / 9 + 0.3, 1.5, color)
+            rise, n = p["rise"], 14
+            for i in range(n - 1):
+                box(x, t - rise * (i + 0.5) / n, out - 5, w * (1 - (i + 1) / n), rise / n + 0.3, 10, color, tile)
+
+
+def porch_roofs(plan):
+    """The two slopes over each pointed porch and the boards along their front edge, in plan metres."""
+    faces = []
+    for p in plan.get("porches", []):
+        if p["roof"] != "gable":
+            continue
+        middle, base, out = ((p["left"] + p["right"]) / 2 - 200) / 100, (860 - p["top"]) / 100, p["depth"] / 100 + 0.14
+        rise, half = p["rise"] / 100, (p["right"] - p["left"]) / 200
+        over = 1 + 0.12 / half
+        foot, tip = base + 0.03 + rise * (1 - over), base + 0.03 + rise
+        for side in (-1, 1):
+            x = middle + side * half * over
+            faces.append([p["roofColor"], [[x, foot, 0], [x, foot, out], [middle, tip, out], [middle, tip, 0]]])
+            faces.append([p["roofColor"], [[x, foot - 0.12, out], [x, foot, out], [middle, tip, out], [middle, tip - 0.14, out]]])
+    return faces
 
 
 def dormers(plan, lining):
@@ -347,7 +363,9 @@ def fit(plan, parts, x, height, eye, doors, here):
         out = max(0.6, min(3, p["depth_m"]))
         if not o:
             continue
-        (a, top), (b, _) = ahead(p["left"], p["top"], out), ahead(p["right"], p["top"], out)
+        eave = p.get("eave", p["top"])
+        (a, top), (b, _) = ahead(p["left"], eave, out), ahead(p["right"], eave, out)
+        rise = max(15, top - ahead(p["left"], p["top"], out)[1])
         a, b = max(l - 5, min(a, o[1] - 8)), min(r + 5, max(b, o[3] + 8))
         top = min(top, o[2] - 6, o[4] - 215)
         if not 80 <= b - a <= 520 or o[4] < g - 260:
@@ -355,6 +373,7 @@ def fit(plan, parts, x, height, eye, doors, here):
         rows.append(dict(
             left=round(a), right=round(b), top=round(top), bottom=o[4], depth=round(out * 100), kind=p["kind"],
             roof=p["roof"], color=p["color"], door=p["door_color"], roofColor=p["roof_color"],
+            **({"rise": round(rise)} if p["roof"] == "gable" else {}),
         ))
         for deck in plan["decks"]:
             if deck[4] == "low" and deck[0] < (o[1] + o[3]) / 2 < deck[1]:

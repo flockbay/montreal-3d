@@ -285,6 +285,14 @@ def clear(plan, left, right, top, bottom, cells):
         yield x0 * 100 + 200, 860 - y1 * 100, x1 * 100 + 200, 860 - y0 * 100
 
 
+def pointed(plan, rects):
+    """Pieces of a facing cut along the slopes of the gable they lie on."""
+    for rect in rects:
+        middle = (rect[0] + rect[2]) / 2
+        gable = next((b["gable"] for b in plan.get("bays", []) if "gable" in b and b["left"] <= middle <= b["right"]), None)
+        yield from house_roofs.under_gable(rect, gable) if gable else [rect]
+
+
 def facings(plan, box, cells):
     """Stone and panel areas, and the raised courses and ornaments of a brick wall."""
 
@@ -297,7 +305,7 @@ def facings(plan, box, cells):
         if zone["material"].endswith("brick"):
             continue
         l, t, r, b = zone["box"]
-        for rect in clear(plan, l, r, t, b, cells):
+        for rect in pointed(plan, clear(plan, l, r, t, b, cells)):
             slab(rect, 0.8, 3, zone["color"], house_parts.surface(plan, zone["material"]))
     for band in plan.get("bands", []):
         for rect in clear(plan, band["left"], band["right"], band["top"], band["bottom"], cells):
@@ -537,7 +545,7 @@ def lattice(a, b, top, bottom, rod, color, pitch=15):
 
 def sheets(plan):
     """Sloping faces of the roof, bay tops and spires as [colour, points] in plan metres."""
-    faces = []
+    faces = house_parts.porch_roofs(plan)
     l, _, r, _ = plan["wall"]
     for bay in plan.get("bays", []):
         side, spire = bay.get("side", 0), bay.get("spire")
@@ -545,8 +553,16 @@ def sheets(plan):
             continue
         a, b, out = (bay["left"] - 200) / 100, (bay["right"] - 200) / 100, bay["projection"] / 100
         if gable := bay.get("gable"):
-            low, high, middle = (860 - gable["eave"]) / 100, (860 - gable["top"]) / 100, (a + b) / 2
-            faces += [[plan.get("cap", "#b7b4a7"), [[x, low, 0], [x, low, out], [middle, high, out], [middle, high, 0]]] for x in (a, b)]
+            high, middle, roof = (860 - gable["top"]) / 100, (gable["peak"] - 200) / 100, (860 - plan["wall"][1]) / 100
+            # Standing above the roof, the gable has a small roof of its own behind it.
+            back = -min(1.5, (b - a) / 2) if high > roof + 0.3 else 0
+            for x, foot in zip((a, b), house_roofs.eaves(gable)):
+                low = (860 - foot) / 100
+                faces.append([plan.get("cap", "#b7b4a7"), [[x, low, back], [x, low, out], [middle, high, out], [middle, high, back]]])
+                if back:
+                    faces.append([bay["color"], [[x, min(roof, low), back], [x, low, back], [middle, high, back], [middle, min(roof, low), back]]])
+                    if low > roof:
+                        faces.append([bay["color"], [[x, roof, back], [x, roof, 0], [x, low, 0], [x, low, back]]])
             continue
         s, top, back = side / 100, (860 - bay["top"]) / 100, -min(1.5, (b - a) / 2)
         ring = [(a, back), (a, 0), (a + s, out), (b - s, out), (b, 0), (b, back)]
@@ -631,9 +647,10 @@ def add(plan, box, rod, rail, lining, cells, named, drawn):
         if bay.get("side"):
             continue
         if gable := bay.get("gable"):
-            first, rise = drawn(), gable["eave"] - top
-            for sign in (-1, 1):
-                rod(((l + r) / 2, top - 4, out), ((l + r) / 2 + sign * (r - l) / 2, gable["eave"] - 4, out), 9, gable["color"])
-            named("crest", first, (l + r) / 2, top + rise / 2, out, r - l, rise, "peak", gable["color"])
+            middle = gable["peak"]
+            for x, foot, shape in zip((l, r), house_roofs.eaves(gable), ("up", "down")):
+                first, rise = drawn(), max(1, foot - top)
+                rod((middle, top - 4, out), (x, foot - 4, out), 9, gable["color"])
+                named("crest", first, (x + middle) / 2, top + rise / 2, out, abs(x - middle), rise, shape, gable["color"])
             continue
         box((l + r) / 2, top - 3, out / 2 - 75, r - l + 8, 7, out + 160, cap)
