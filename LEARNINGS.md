@@ -4,6 +4,35 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="second-pass"></a>
+## 2026-12-23 | What does a picky 3D artist still object to?
+
+**Question.** Which faults does somebody who builds cities for a living see first, and does each come from a shared rule that can be fixed once?
+
+**Method.** Two critics who had not seen the work each took about 45 pictures, from 2.5 km up to eye level, in four seasons and on a phone, beside about 200 reference photos of the same places. The first gave trees 4, materials 4.5, street 5, light 5, water 6, aerial 6.5 and landmarks 7.5. After one pass, the second gave trees 4.5, winter 5, light 6, street 6.5, materials 6.5, aerial 7, water 7, phone 7 and landmarks 8. The two scales were not calibrated against each other. A further pass on the second list followed, without a third score.
+
+**Shared causes found.**
+
+- *Sawtooth roofs on 111 buildings.* `home_heights.volumes` gave overlapping strips of ground to two homes in turn wherever they met at a corner. Each home now takes its strip whole. The worst outline fell from 165 sharp points to 9.
+- *507 of 548 rooms on roofs were false.* Heights were compared with the whole row, so a taller home became a box. A room now needs a lower roof on three sides, a believable height and an edge in the 2018 photo (`roofs.py`).
+- *Dark gaps under house fronts.* A front stood level on a sloping street. Every piece that touches the ground now reaches down to it (`facades.ts`).
+- *Candy-coloured roof edges.* Colours read on a shaded cornice were lit by full sun on top. Paint that looks up now carries dust (`snowfall.ts`).
+- *A beige city.* The film curve had too little contrast and roofs kept the warmth of the aerial photo. The grade was set beside a drone photo taken over the island (`film.ts`, `roofSurface.ts`).
+
+**Parks.** The Parc Jarry method ran on the other Villeray parks with no tracing (`parks.py`). At Jarry itself the stadium forecourt was traced by hand, because its tents read as paving.
+
+**Outside the district.** Roads, lanes, lots, parks and rails are drawn from OpenStreetMap lines in the materials of the district (`outskirts.py`, `painted.py`), which removed the visible edge of the aerial photo.
+
+**Landmarks.** 23 churches, civic buildings and métro entrances are modelled by hand from photos (`landmarks/`). This is an exception to the shared method, kept for buildings that exist once.
+
+**Shops.** A shop with a real name shows nothing invented: no hours, prices or products. `shopNotices.test.mjs` reads every word drawn on one. Rooms, terraces and stalls are illustrative.
+
+**Cost.** On the Mac mini the street takes 18 ms a frame and the air at 350 m 39 ms. The first picture arrives in about 4.5 s and the whole district in 9 to 11 s, from a local server. A phone-sized view holds about 700 MB. No real phone was measured.
+
+**Limits.** Rear walls, yards, fences, sheds and rooms are plausible inventions. Rears of several landmarks were never photographed. Heights outside the district are guessed. There are no people.
+
+**Next test.** Load it on a real iPhone, then run the same steps on a neighbouring district.
+
 <a id="lived-in"></a>
 ## 2026-12-23 | What separates the model from a photograph of Villeray?
 

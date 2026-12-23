@@ -543,7 +543,9 @@ export default function Viewer() {
                 OpenStreetMap and the 2018 aerial, its stadium the 2015 laser
                 survey. Playground pieces and light masts are approximate. Most
                 furniture records date to 2013. Shapes and orientations are
-                estimates.
+                estimates. Parked cars, shop interiors, terraces, sheds and
+                fences are illustrative. Churches, métro entrances and a few
+                public buildings are modelled by hand from photos.
               </p>
               <p>
                 Drag to pan. Scroll, pinch or double-tap to zoom. Slide two
