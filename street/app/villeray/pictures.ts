@@ -52,15 +52,16 @@ function forget(texture: T.Texture) {
   if (typeof HTMLCanvasElement !== "undefined" && picture instanceof HTMLCanvasElement)
     picture.width = picture.height = 0;
   if (typeof ImageBitmap !== "undefined" && picture instanceof ImageBitmap) picture.close();
-  // Tables of numbers have to stay exact.
-  const table = (texture as T.DataTexture).isDataTexture || texture.userData.exact;
-  if (table || width * height < least) waiting.delete(texture);
+  if (exact(texture) || width * height < least) waiting.delete(texture);
   else {
     waiting.set(texture, [width, height, depth]);
     next();
   }
 }
 
+/** Tables of numbers have to stay as they are. */
+const exact = (texture: T.Texture) =>
+  Boolean((texture as T.DataTexture).isDataTexture || texture.userData.exact);
 const skip = ({ target }: { target: T.Texture }) => void waiting.delete(target);
 
 /**
@@ -70,7 +71,7 @@ const skip = ({ target }: { target: T.Texture }) => void waiting.delete(target);
 export function shownOnce<M extends T.Texture>(texture: M) {
   texture.onUpdate = forget as M["onUpdate"];
   texture.addEventListener("dispose", skip);
-  if (texture.source.data) {
+  if (texture.source.data && !exact(texture)) {
     waiting.set(texture, undefined);
     next();
   }
@@ -89,9 +90,11 @@ export function drawAgain(texture: T.CanvasTexture, canvas: HTMLCanvasElement, [
 
 /** Loads pictures that are only looked at, never drawn on or read again. */
 export class Pictures extends T.Loader<T.Texture> {
+  private flipped: boolean;
   /** `flipped` pictures begin with their bottom row, as the chip expects. */
-  constructor(private flipped = true) {
+  constructor(flipped = true) {
     super();
+    this.flipped = flipped;
   }
   override load(url: string, done?: (texture: T.Texture) => void, _?: unknown, failed?: (error: unknown) => void) {
     const texture = new T.Texture();
