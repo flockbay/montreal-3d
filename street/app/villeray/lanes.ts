@@ -1,9 +1,9 @@
 import * as T from "three";
-import { bicycle } from "./furniture";
-import type { Point } from "./geo";
-import { Kit } from "./kit";
-import { numbers } from "./roofs";
-import { unpacked } from "./unpacked";
+import { bicycle } from "./furniture.ts";
+import type { Point } from "./geo.ts";
+import { Kit } from "./kit.ts";
+import { numbers } from "./roofs.ts";
+import { unpacked } from "./unpacked.ts";
 
 export const fenceKinds = [
   "boards",
@@ -317,8 +317,7 @@ function leafPicture() {
     stalks(
       17,
       205,
-      (x, y, t, turn) =>
-        leaf(x + turn * 9, y, 13 - t * 6, turn, green(82, 19)),
+      (x, y, t, turn) => leaf(x + turn * 9, y, 13 - t * 6, turn, green(82, 19)),
       () => green(80, 19),
       3,
     ),
@@ -628,7 +627,11 @@ export function laneWear(ring: Point[], poor: number, leafy: boolean) {
         seed: random(),
       });
     }
-    for (let s = random() * 4; s < l - 3; s += 1.2 + random() * (6.5 - poor * 1.6)) {
+    for (
+      let s = random() * 4;
+      s < l - 3;
+      s += 1.2 + random() * (6.5 - poor * 1.6)
+    ) {
       const across = random() < 0.45,
         steps = across ? 9 : 16,
         thin = 0.015 + random() * 0.035;
@@ -642,7 +645,8 @@ export function laneWear(ring: Point[], poor: number, leafy: boolean) {
       });
       bands.push({
         path,
-        width: (t) => 0.022 + thin * (0.35 + 0.65 * Math.sin(17 * t + thin * 90) ** 2),
+        width: (t) =>
+          0.022 + thin * (0.35 + 0.65 * Math.sin(17 * t + thin * 90) ** 2),
         kind: "tar",
         seed: random(),
       });

@@ -25,16 +25,15 @@ T.ShaderChunk.lights_fragment_begin =
   );
 // The shadow radius also carries the number of the frame, so that still views
 // average many different sampling patterns into a smooth edge.
-T.ShaderChunk.shadowmap_pars_fragment =
-  T.ShaderChunk.shadowmap_pars_fragment
-    .replace(
-      "float radius = shadowRadius * texelSize.x;",
-      "float radius = mod( shadowRadius, 16. ) * texelSize.x;",
-    )
-    .replace(
-      "float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;",
-      "float phi = ( interleavedGradientNoise( gl_FragCoord.xy ) + .618034 * floor( shadowRadius / 16. ) ) * PI2;",
-    );
+T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment
+  .replace(
+    "float radius = shadowRadius * texelSize.x;",
+    "float radius = mod( shadowRadius, 16. ) * texelSize.x;",
+  )
+  .replace(
+    "float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;",
+    "float phi = ( interleavedGradientNoise( gl_FragCoord.xy ) + .618034 * floor( shadowRadius / 16. ) ) * PI2;",
+  );
 
 export type Sky = keyof typeof skies;
 const softness = [2.2, 1.5];
@@ -125,7 +124,10 @@ export function daylight(phone: boolean) {
       // A camera set for daylight sees the shade less blue than it is.
       probe.sh.coefficients.forEach((c, i) => {
         c.fromArray(skies[sky].light[i]);
-        c.lerp(new T.Vector3().setScalar(c.x * 0.3 + c.y * 0.6 + c.z * 0.1), 0.8);
+        c.lerp(
+          new T.Vector3().setScalar(c.x * 0.3 + c.y * 0.6 + c.z * 0.1),
+          0.8,
+        );
       });
       probe.intensity = fill;
       for (const p of placed) p.extent = 0;

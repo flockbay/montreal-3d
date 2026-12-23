@@ -152,7 +152,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
         vec2 uv = vec2( .22 + .28 * float( i % 3 ), .2 + .22 * float( i / 3 ) );
         sum += log2( dot( textureLod( picture, uv, level ).rgb, vec3( .2126, .7152, .0722 ) ) + .001 );
       }
-      return clamp( pow( .34 / exp2( sum / 9. ), adapt ), .8, 1.9 );
+      return clamp( pow( .4 / exp2( sum / 9. ), adapt ), .8, 1.9 );
     }
     void main() {
       vec3 c = textureLod( picture, at, 0. ).rgb;

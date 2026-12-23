@@ -31,7 +31,7 @@ THINGS = {"chair": 0.23, "bicycle": 0.2, "planter": 0.23, "barbecue": 0.12, "tab
 # Metres from a lot line to the lane it belongs to.
 REACH = 1.7
 # A yard needs this much depth for a gallery, its stairs and a fence behind them.
-DEPTH = 3.4
+DEPTH = 2.6
 
 
 def drawn(shares, value):
@@ -140,7 +140,7 @@ def build(out):
                 if -0.6 < back < 6 and -1 < (p - a) @ d < l + 1:
                     s = (p - a) @ d
                     holes.append((s - 1.5, s + 1.5))
-            fenced = open_ground >= DEPTH and noise(key, "none") > 0.05
+            fenced = open_ground >= DEPTH
             gate = None
             if fenced and l > 4.5:
                 if noise(key, "pad") < 0.2 and not any(b1 - a1 > 2 for a1, b1 in holes):

@@ -77,7 +77,10 @@ export function inset(ring: T.Vector2[], d: number) {
   const n = ring.length;
   const turn = T.ShapeUtils.area(ring) > 0 ? 1 : -1;
   const result = ring.map((p, i) => {
-    const a = p.clone().sub(ring[(i + n - 1) % n]).normalize(),
+    const a = p
+        .clone()
+        .sub(ring[(i + n - 1) % n])
+        .normalize(),
       b = ring[(i + 1) % n].clone().sub(p).normalize();
     const way = new T.Vector2(-a.y - b.y, a.x + b.x).multiplyScalar(turn);
     const long = way.lengthSq() / 2;
@@ -87,7 +90,12 @@ export function inset(ring: T.Vector2[], d: number) {
   const inner = result as T.Vector2[];
   const folded = inner.some((p, i) => {
     const q = inner[(i + 1) % n];
-    return q.clone().sub(p).dot(ring[(i + 1) % n].clone().sub(ring[i])) <= 0;
+    return (
+      q
+        .clone()
+        .sub(p)
+        .dot(ring[(i + 1) % n].clone().sub(ring[i])) <= 0
+    );
   });
   return folded ? undefined : inner;
 }
@@ -107,9 +115,7 @@ export function masses(
     let x = 0,
       z = 0;
     for (let i = 0; i < steps.length; i += 2)
-      ring.push(
-        new T.Vector2((x += steps[i]) / 10, (z += steps[i + 1]) / 10),
-      );
+      ring.push(new T.Vector2((x += steps[i]) / 10, (z += steps[i + 1]) / 10));
     const ground = Math.min(...ring.map((p) => height(p.x, p.y)));
     const start = position.length / 3;
     c.setHex(color);
@@ -130,7 +136,8 @@ export function masses(
     }
     const { x: cx, y: cz } = ring[0];
     const beside =
-      Math.abs(cx) < 1700 + seenFromInside && Math.abs(cz) < 1500 + seenFromInside;
+      Math.abs(cx) < 1700 + seenFromInside &&
+      Math.abs(cz) < 1500 + seenFromInside;
     const inner = beside ? inset(ring, 0.35) : undefined;
     let lid = start + 1;
     if (inner) {
@@ -258,9 +265,10 @@ function groundMaterial(
        uniform vec4 nearBox, farBox;
        uniform float snow;
        varying vec2 place;\n` +
-      shader.fragmentShader.replace(
-        "#include <map_fragment>",
-        `
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
         vec2 a=(place-nearBox.xy)/(nearBox.zw-nearBox.xy);
         vec2 b=(place-farBox.xy)/(farBox.zw-farBox.xy);
         vec2 rim=min(a,1.-a)*20.;
@@ -268,7 +276,7 @@ function groundMaterial(
         diffuseColor.rgb=mix(tone,mix(vec3(.62,.67,.73),tone,.3),snow*.9);
         float wet=smoothstep(.35,.65,texture2D(waterMask,vec2(b.x,1.-b.y)).r);
         diffuseColor.rgb*=1.-wet;`,
-      )
+        )
         // Water is dark from above and takes the colour of the sky near the horizon.
         .replace(
           "#include <opaque_fragment>",
@@ -380,7 +388,10 @@ export async function around(
   signal.throwIfAborted();
   const group = new T.Group();
   const { shape, height } = relief(record);
-  const ground = new T.Mesh(shape, groundMaterial(near, far, water, record, snow));
+  const ground = new T.Mesh(
+    shape,
+    groundMaterial(near, far, water, record, snow),
+  );
   ground.receiveShadow = true;
   group.add(ground);
   const material = facadeMaterial(snow);

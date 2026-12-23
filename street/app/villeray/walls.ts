@@ -82,11 +82,6 @@ export function wallTone(
     const roll = random();
     if (roll < 0.26)
       return { color: weathered(pick(rearBricks, random)), surface: 1 };
-    if (roll < 0.34)
-      return {
-        color: new T.Color(pick(["#8f8d86", "#9b978c", "#7f7e79"], random)),
-        surface: surfaceOf("concrete"),
-      };
     // Bare or painted boards, and sheets of metal.
     if (roll < 0.76)
       return {
@@ -549,7 +544,7 @@ export class Dresser {
             style: 3,
           },
         );
-    } else if (run > 2 && random() < 0.5)
+    } else if (run > 2 && random() < 0.6)
       this.open(
         w,
         run * (0.3 + random() * 0.4),
@@ -562,7 +557,7 @@ export class Dresser {
           style: 3,
         },
       );
-    else if (run > 2.4 && random() < 0.75)
+    else if (run > 2.4)
       this.open(w, run / 2, w.foot + 1.2, 0.8, 0.6, "slider", { style: 3 });
   }
   /** Classrooms: wide windows in regular bays between strong floor lines. */
