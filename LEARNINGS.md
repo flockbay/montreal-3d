@@ -9,7 +9,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Observation.** Xavier saw homes drawn taller than they are, with too many steps, stairs of neighbouring homes crossing (8380 Henri-Julien) and front steps drawn too narrow.
 
-**Causes.** (1) The city's car drove up to 1.5 m off its recorded position, by about the same amount along a whole side of a street. Widths were fitted to the map afterwards and heights never were. Odd sides came out a median 0.83 m above the laser survey, even sides 0.13 m. Part of Papineau was drawn 30% too small. (2) The upper stairs knew nothing about the home next door. (3) Front steps were never measured and stopped at 114 cm.
+**Causes.** (1) The city's car drove off its recorded position by about the same amount along a whole side of a street: often a metre, and nearly 4 m along part of Papineau. Widths were fitted to the map afterwards and heights never were. Odd sides came out a median 0.83 m above the laser survey, even sides 0.13 m. Part of Papineau was drawn 30% too small. (2) The upper stairs knew nothing about the home next door. (3) Front steps were never measured and stopped at 114 cm.
 
 **Changes.** (1) [`house_lane.py`](neighbourhood/house_lane.py) finds how far each drive really was from the nearest nine homes on its side, using mapped widths and surveyed roofs, and moves the camera before anything is measured. The ground line that neighbours share moves with it. (2) Where the homes on both sides of a lot line have a stair, each stair stays on its own side ([`house_climb.py`](neighbourhood/house_climb.py)). (3) A new reading measures the front steps and counts them ([`house_steps.md`](neighbourhood/house_steps.md)). The count is kept when it makes steps of 12 to 25 cm.
 
