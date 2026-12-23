@@ -1,9 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { gunzipSync } from "node:zlib";
 import { reliefMap, tuft } from "./app/villeray/grass.ts";
 import { rippleSlopes } from "./app/villeray/waves.ts";
 import { Solids } from "./app/villeray/solids.ts";
 import { furniture, playthings, plot } from "./app/villeray/playthings.ts";
+
+// Node's TypeScript loader needs the extensions omitted by the web bundler.
+const hooks = registerHooks({
+  resolve(path, context, next) {
+    const local =
+      context.parentURL?.includes("/app/villeray/") && path.startsWith("./");
+    return next(local && !path.endsWith(".ts") ? path + ".ts" : path, context);
+  },
+});
+const { fittings } = await import("./app/villeray/fittings.ts");
+hooks.deregister();
 
 const size = (s) => {
   const low = [9, 9, 9],
@@ -77,4 +91,38 @@ test("a garden bed stays light enough to repeat hundreds of times", () => {
     plot(s, crop, false);
     assert.ok(s.position.length / 9 < 800, `${crop} ${s.position.length / 9}`);
   }
+});
+test("only the park furniture around the target is drawn, and simply from afar", () => {
+  const read = (name) =>
+    JSON.parse(gunzipSync(readFileSync(`public/district/${name}.bin`)));
+  const items = { ...read("parks").items };
+  for (const [kind, sites] of Object.entries(read("district").jarry.items))
+    items[kind] = [...(items[kind] ?? []), ...sites];
+  const placed = fittings(items, () => 0, { value: 0 }, false);
+  const triangles = () =>
+    placed.children
+      .filter((m) => m.visible)
+      .reduce(
+        (sum, m) =>
+          sum + (m.geometry.attributes.position.count / 3) * (m.count ?? 1),
+        0,
+      );
+  // Parc Jarry, its community garden and Parc Villeray.
+  for (const [x, z] of [
+    [-230, 1050],
+    [-100, -238],
+    [20, -300],
+  ])
+    for (const [range, most] of [
+      [0, 260000],
+      [140, 120000],
+      [350, 125000],
+      [800, 90000],
+    ]) {
+      placed.setRange(range, x, z);
+      assert.ok(triangles() < most, `${x} ${z} ${range}: ${triangles()}`);
+    }
+  assert.equal(placed.setRange(800, 30, -290), false);
+  assert.equal(placed.setRange(800, 80, -290), true);
+  assert.equal(placed.setRange(350, 80, -290), true);
 });
