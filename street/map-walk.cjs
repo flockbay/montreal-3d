@@ -171,7 +171,7 @@ async function run() {
     await page.mouse.wheel(0, 200);
     await forward.waitFor({ state: "hidden" });
     assert.ok((await range()) > 20, "the wheel should leave the street");
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       await page.mouse.wheel(0, 100);
       await pause();
     }

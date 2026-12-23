@@ -47,8 +47,8 @@ async function run() {
       new Set([
         "bark.webp",
         "lawn.webp",
-        "cover.webp",
         "forest.bin",
+        "yard-trees.bin",
         "yards.bin",
         ...tiles.map(({ name }) => name + ".webp"),
       ]),

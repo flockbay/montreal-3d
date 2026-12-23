@@ -3,13 +3,21 @@ const { chromium } = require("playwright");
 const { gunzipSync } = require("node:zlib");
 const { readFileSync } = require("node:fs");
 const assert = require("node:assert/strict");
-const drawings = [
-  ...new Map(
-    JSON.parse(gunzipSync(readFileSync("public/district/facades.bin"))).map(
-      (d) => [d.name, d],
-    ),
-  ).values(),
-];
+const read = (name) =>
+  JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
+// Fronts of buildings that a modelled landmark takes over have no stop.
+async function stops() {
+  const { clearSites } = await import("./app/villeray/landmarks/index.ts");
+  const { bindDrawings } = await import("./app/villeray/facades.ts");
+  const map = read("district");
+  clearSites(map);
+  const kept = new Set(bindDrawings(map.buildings, read("facades")).values());
+  const names = new Set([...kept].map((d) => d.name));
+  return [...new Map(read("facades").map((d) => [d.name, d])).values()].filter(
+    (d) => names.has(d.name),
+  );
+}
+let drawings;
 const base = process.argv[2];
 async function tour(browser, width, height) {
   const page = await browser.newPage({
@@ -82,6 +90,7 @@ async function tour(browser, width, height) {
   );
 }
 (async () => {
+  drawings = await stops();
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM,
     args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
