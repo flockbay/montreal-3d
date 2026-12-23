@@ -10,12 +10,10 @@ import {
   stopArea,
 } from "./placards";
 import { sidewalkRise } from "./slabs";
-import type { Car } from "./cars";
 import type { Reflections } from "./reflections";
 
 type Spot = [x: number, z: number, heading: number];
 export type Outfit = {
-  cars: Car[];
   lamps: [...Spot, tall: number, led: number][];
   stops: Spot[];
   signals: [...Spot, main: number, go: number][];
@@ -332,37 +330,6 @@ export function outfit(
       stand(b, 0.02);
       make.bin(kit, b[3], luckOf(b[0], b[1]));
     }
-    if (winter) {
-      const standing = near(data.cars, reach * 0.6).filter((c) => !c[5]);
-      for (const [x, z, h] of standing) {
-        const c = Math.cos(h),
-          s = -Math.sin(h);
-        let next = 13;
-        for (const [u, v, turn] of standing) {
-          const ahead = (u - x) * c + (v - z) * s,
-            aside = Math.abs((v - z) * c - (u - x) * s);
-          if (
-            ahead > 3 &&
-            ahead < next &&
-            aside < 0.9 &&
-            Math.cos(turn - h) > 0.9
-          )
-            next = ahead;
-        }
-        if (next === 13) continue;
-        kit.stand(0, 0, 0);
-        make.snowbank(
-          kit,
-          next,
-          (u, v) => {
-            const px = x + c * u - s * v,
-              pz = z + s * u + c * v;
-            return [px, ground(px, pz), pz];
-          },
-          luckOf(z, x),
-        );
-      }
-    }
     objects.geometry.dispose();
     objects.geometry = kit.geometry();
     placards.geometry.dispose();
@@ -405,6 +372,9 @@ export function outfit(
         }
       }
     }
+    // Cables follow the lean of their pole.
+    const leaning = (p: number[], y: number) =>
+      ((luckOf(p[0], p[1]) - 0.5) * make.poleLean * y) / make.poleTop;
     for (const w of spans) {
       const p = data.poles[w[0]];
       if (Math.hypot(p[0] - cx, p[1] - cz) > far) continue;
@@ -416,7 +386,11 @@ export function outfit(
         const y = luck < 0.5 ? 8.28 : 6.5;
         const [, x, z, h] = w;
         hang(
-          [p[0] + c * 0.17, base + 8.28, p[1] + s * 0.17],
+          [
+            p[0] + c * (0.17 + leaning(p, 8.28)),
+            base + 8.28,
+            p[1] + s * (0.17 + leaning(p, 8.28)),
+          ],
           [x, ground(x, z) + h, z],
           0.25,
           0.016,
@@ -424,7 +398,11 @@ export function outfit(
         );
         if (y < 7)
           hang(
-            [p[0] + c * 0.2, base + y, p[1] + s * 0.2],
+            [
+              p[0] + c * (0.2 + leaning(p, y)),
+              base + y,
+              p[1] + s * (0.2 + leaning(p, y)),
+            ],
             [x, ground(x, z) + h - 0.35, z],
             0.3,
             0.009,
@@ -438,8 +416,16 @@ export function outfit(
         s2 = -Math.sin(q[2]);
       for (const { y, out, thick, sag } of make.cables)
         hang(
-          [p[0] + c * out, base + y, p[1] + s * out],
-          [q[0] + c2 * out, far_ + y, q[1] + s2 * out],
+          [
+            p[0] + c * (out + leaning(p, y)),
+            base + y,
+            p[1] + s * (out + leaning(p, y)),
+          ],
+          [
+            q[0] + c2 * (out + leaning(q, y)),
+            far_ + y,
+            q[1] + s2 * (out + leaning(q, y)),
+          ],
           sag,
           thick,
           10,

@@ -109,7 +109,12 @@ export function pavement(
       float dusting=clamp(.17+slab.y*.43+textureTone(aggregate,groundPoint*.6,.5)*.9,.06,.84);
       if(path.r>path.g*1.8 && path.r<.3 && slab.y<.5)
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.7,.79),snow*edge*clamp(.75+relief*3.,.4,.92));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.78,.82),snow*dusting*(1.-step(.14,chroma)));
+      // Feet pack the snow into a grey crust that breaks open along the way.
+      float crust=textureTone(castStone,groundPoint*.17,.49), steps=textureTone(aggregate,groundPoint*.43,.51);
+      float packed_=clamp(.9+crust*1.9+steps*.7+slab.y*.05,.22,.98);
+      vec3 trodden=mix(vec3(.5,.495,.485),vec3(.72,.76,.8),clamp(.55+crust*2.2+steps*1.5,0.,1.));
+      relief=mix(relief,steps*.02+crust*.03,snow*packed_);
+      diffuseColor.rgb=mix(diffuseColor.rgb,trodden,snow*max(dusting*.6,packed_)*(1.-step(.14,chroma)));
     `,
     );
   };

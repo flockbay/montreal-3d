@@ -116,8 +116,8 @@ def prepare(data, photograph):
     inside = cv2.dilate(inside.astype(np.uint8), np.ones((41, 41))) > 0
     inside &= paint(parks(data)) == 0
     roofs = paint([b["rings"] for b in district["buildings"]]) > 0
-    # The city plants the streets itself, so a crown over the pavement hangs from a public tree or a felled one.
-    # Lanes have no sidewalk, and yard trees lean over them.
+    # Lanes have no sidewalk, and yard trees lean over them. Over a street, a crown hangs from a
+    # front garden close by, or from a public tree that has been felled since.
     walks = sh.union_all([sh.Polygon(p[0]).buffer(0) for p in district["walk"]])
     sh.prepare(walks)
     avenues, lanes = [], []
@@ -129,6 +129,7 @@ def prepare(data, photograph):
     street = cv2.dilate(street, np.ones((5, 5))) > 0
     paved = (paint(lanes) > 0) | cv2.dilate(roofs.astype(np.uint8), np.ones((3, 3))).astype(bool)
     soil = distance_transform_edt(paved, return_distances=False, return_indices=True)
+    ahead, garden = distance_transform_edt(paved | street, return_indices=True)
     trunks = np.array([t[:2] for t in district["trees"]])
     wide = np.array([r[5] for r in records])
     known = np.zeros(SHAPE, np.uint8)
@@ -138,10 +139,12 @@ def prepare(data, photograph):
     open_ = inside & green & (known == 0) & ~(cv2.erode(roofs.astype(np.uint8), np.ones((5, 5))) > 0)
     rows = []
     for x, z, tall, r, v, u in crowns(height, open_):
-        if not (0 <= v < SHAPE[0] and 0 <= u < SHAPE[1]) or street[v, u]:
+        if not (0 <= v < SHAPE[0] and 0 <= u < SHAPE[1]):
+            continue
+        if street[v, u] and (ahead[v, u] * PIXEL > min(3.5, 0.7 * r) or np.hypot(*(trunks - (x, z)).T).min() < max(3, 0.75 * r)):
             continue
         # A trunk stands on the nearest open ground.
-        y, w = soil[:, v, u]
+        y, w = (garden if street[v, u] else soil)[:, v, u]
         x, z = x + (w - u) * PIXEL, z + (y - v) * PIXEL
         away = np.hypot(*(trunks - (x, z)).T)
         if (away < np.maximum(2.8, wide * 0.85 + r * 0.45)).any():

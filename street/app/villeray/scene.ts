@@ -20,6 +20,7 @@ import { network, signs, pickPole } from "./streetFurniture";
 import { parkScene, type Park } from "./park";
 import { stadium } from "./landmarks/stadium";
 import { streetLife } from "./streetLife";
+import { backLanes } from "./lanes";
 import { openWater } from "./shoreline";
 import {
   pickRoute,
@@ -66,6 +67,7 @@ import {
   mainFace,
   observations,
   streetEye,
+  framing,
   type Observation,
 } from "./observations";
 export async function start(
@@ -265,6 +267,7 @@ export async function start(
     data,
     borrowed(data, guests, step, (x, z) => height(data.heights, x, z)),
     nearby.ready,
+    paths.snow,
   );
   const words = signLettering(architecture.signs);
   if (words) architecture.add(words);
@@ -341,6 +344,17 @@ export async function start(
     signal,
   );
   world.add(life);
+  const lanes = backLanes(
+    (x, z) => pavementHeight(data.heights, x, z),
+    paths.snow,
+    phone,
+    () => {
+      render.shadowMap.needsUpdate = true;
+      refresh();
+    },
+    signal,
+  );
+  world.add(lanes);
   const dome = skyDome(phone, refresh);
   world.add(dome);
   const fronts = shopStreet(
@@ -373,6 +387,7 @@ export async function start(
   let walking = false,
     yaw = 0,
     pitch = 0,
+    lensAngle = 0,
     dirty = true,
     last = 0,
     frame = 0,
@@ -395,15 +410,15 @@ export async function start(
       sky: "summer",
       sun: "#fff4e4",
       height: 48,
-      power: 7.6,
-      fill: 0.5,
+      power: 8.5,
+      fill: 0.37,
     },
     autumn: {
       sky: "winter",
       sun: "#ffdcb0",
       height: 29,
-      power: 6.2,
-      fill: 0.5,
+      power: 6.9,
+      fill: 0.4,
     },
     winter: {
       sky: "winter",
@@ -419,10 +434,12 @@ export async function start(
     dome.show(sky).catch(() => console.warn("Sky unavailable"));
     dome.uniforms.strength.value = 1.15;
     lens.look.sunWay.copy(light.direction);
-    lens.look.air.set(sky === "summer" ? "#b4cde2" : "#cfd6da");
+    // Far things take on the colour of the sky low above them.
+    if (sky === "summer") lens.look.air.setRGB(0.66, 0.79, 0.95);
+    else lens.look.air.set("#cfd6da");
     lens.look.glow.set(sky === "summer" ? "#f1ecdf" : "#ffe9c8");
     lens.look.exposure = 1.42;
-    lens.look.adapt = 0.65;
+    lens.look.adapt = 0.85;
     if (season === "winter") lens.look.white.set(1.0, 1.0, 1.01);
     else lens.look.white.set(1.02, 1.01, 0.94);
     center = [Infinity, Infinity];
@@ -435,7 +452,7 @@ export async function start(
     life.setSeason(season, sky);
     water?.setWinter(season === "winter");
     const turf = paths.grassTint.value;
-    if (season === "autumn") turf.setRGB(1.55, 0.91, 0.72);
+    if (season === "autumn") turf.setRGB(1.16, 0.96, 0.82);
     else if (season === "spring") turf.setRGB(0.96, 1.25, 1.01);
     else turf.setRGB(1, 1, 1);
     render.shadowMap.needsUpdate = true;
@@ -478,12 +495,12 @@ export async function start(
       dz = camera.position.z - z,
       range = Math.hypot(dx, dz),
       rise = (camera.position.y - y(x, z)) / range;
-    for (let d = 3; d < Math.min(range, 48) && d * rise < 16; d += 3) {
+    for (let d = 3; d < Math.min(range, 160) && d * rise < 22; d += 2) {
       const p: Point = [x + (dx / range) * d, z + (dz / range) * d];
       const near = around.get(
         Math.floor(p[0] / cell) + "," + Math.floor(p[1] / cell),
       );
-      if (near?.some(({ b }) => b.h > d * rise + 1 && inside(p, b.rings)))
+      if (near?.some(({ b }) => b.h + 1.2 > d * rise && inside(p, b.rings)))
         return true;
     }
     return false;
@@ -626,6 +643,7 @@ export async function start(
       orbitAt(x, z, 65, yaw, 1);
     },
   );
+  const walkingAngle = () => (camera.aspect < 0.8 ? 94 : 71);
   function draw(time: number) {
     frame = 0;
     const dt = Math.min(0.075, (time - last) / 1000);
@@ -648,6 +666,12 @@ export async function start(
         outside(x, z)
       )
         p.set(x, y(x, z) + 1.67, z);
+      // Setting off from a framed front opens the lens to the walking view.
+      if (lensAngle && (travel || side)) {
+        const usual = walkingAngle();
+        lensAngle += (usual - lensAngle) * Math.min(1, dt * 2.5);
+        if (usual - lensAngle < 0.3) lensAngle = 0;
+      }
       camera.rotation.set(pitch, yaw, 0, "YXZ");
       if (forward || keys.size) refresh();
     }
@@ -699,8 +723,8 @@ export async function start(
     if (monuments.view(camera.position)) render.shadowMap.needsUpdate = true;
     if (light.follow(t.x, t.y, t.z, walking ? 20 : r))
       render.shadowMap.needsUpdate = true;
-    camera.fov = walking ? (camera.aspect < 0.8 ? 94 : 71) : 48;
-    lens.look.haze(r + 150, r * 2.6 + 4200);
+    camera.fov = walking ? lensAngle || walkingAngle() : 48;
+    lens.look.haze(r + 900, r * 2.6 + 7000);
     lens.look.corners = T.MathUtils.clamp(r * 0.022, 1.1, 14);
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
     camera.far = Math.max(4000, r * 3 + 3000);
@@ -708,6 +732,7 @@ export async function start(
     if (trees.visible) trees.look(camera);
     if (dirty) {
       life.follow(camera, t.x, t.z, r);
+      if (lanes.follow(t.x, t.z, r)) render.shadowMap.needsUpdate = true;
       lens.reset();
       if (lit) water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
@@ -848,6 +873,7 @@ export async function start(
       )[0];
       if (best && distance(best, x, z) < 12) f = best;
     }
+    lensAngle = 0;
     yaw = orbit.getAzimuthalAngle();
     pitch = 0.08;
     if (f) {
@@ -910,10 +936,17 @@ export async function start(
     const base = fit ? y(...atStreet(f.a, f.b, 0)) : y(...roof.center),
       level = y(eye.x, eye.z) + 1.7;
     yaw = eye.yaw;
-    pitch =
-      (Math.atan2(base + h - level, eye.range) +
-        Math.atan2(base - level, eye.range)) /
-      2;
+    const top = Math.atan2(base + h - level, eye.range),
+      foot = Math.atan2(base - level, eye.range);
+    pitch = (top + foot) / 2;
+    lensAngle = framing(
+      top,
+      -foot,
+      Math.hypot(f.a[0] - f.b[0], f.a[1] - f.b[1]),
+      eye.range,
+      camera.aspect,
+      walkingAngle(),
+    );
     camera.position.set(eye.x, level, eye.z);
     life.land([eye.x, eye.z], [f.a, f.b]);
     select(null);
@@ -1159,6 +1192,7 @@ export async function start(
           life.land([x, z], [result.face.a, result.face.b]);
           yaw = Math.atan2(x - u, z - v);
           pitch = -0.19;
+          lensAngle = 0;
         }
       }
     }

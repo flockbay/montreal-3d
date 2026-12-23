@@ -86,14 +86,11 @@ ${
   pond
     ? `
 float bank = texture2D( banks, ( at - bankFrame.xy ) * bankFrame.zw ).r * 12.;
-float cloud = drift( at * .085 );
-float deep = .12 + 1.15 * ( 1. - exp( -bank * ( .32 + .25 * cloud ) ) );
-vec3 silt = mix( vec3( .105, .088, .05 ), vec3( .042, .062, .02 ), smoothstep( .35, .65, drift( at * .9 ) * .55 + cloud * .45 ) );
-silt *= .75 + .5 * swirl( at * 5.3 );
+// Peat-dark water. The bottom only shows within a step of the bank.
+float deep = .15 + 1.6 * ( 1. - exp( -bank * .9 ) );
+vec3 silt = mix( vec3( .03, .027, .014 ), vec3( .016, .024, .008 ), smoothstep( .35, .65, drift( at * .9 ) ) );
 vec3 clear = exp( -deep * vec3( 2.5, 2.1, 3.3 ) );
-vec3 body = silt * clear + vec3( .0135, .0205, .0125 ) * ( 1. - clear );
-// The bottom rises in broad brown shoals in the middle of the pond.
-body += vec3( .012, .0075, .002 ) * smoothstep( .5, .75, drift( at * .06 + 9. ) );
+vec3 body = silt * clear + vec3( .0032, .0058, .0021 ) * ( 1. - clear );
 `
     : `
 vec2 hold = abs( swim.xy );
@@ -120,7 +117,8 @@ body *= .86 + .5 * caustic;
 float bank = 5.;
 `
 }
-diffuseColor.rgb = body;
+// Snow takes the light measured on plain grey.
+diffuseColor.rgb = snow > .5 ? vec3( .1 ) : body;
 `;
 const finish = (pond: boolean) => `
 #include <opaque_fragment>
@@ -128,7 +126,7 @@ const finish = (pond: boolean) => `
   vec3 bounce = reflect( glance, facing );
   bounce.y = abs( bounce.y );
   float facingEye = clamp( dot( -glance, facing ), 0., 1. );
-  float shine = .02 + .98 * pow( 1. - facingEye, 5. );
+  float shine = ${pond ? ".013 + .987" : ".02 + .98"} * pow( 1. - facingEye, 5. );
   vec3 seen = across( bounce );
   ${
     pond
@@ -147,23 +145,27 @@ const finish = (pond: boolean) => `
   float flash = pow( clamp( dot( bounce, sunWay ), 0., 1. ), sharp ) * ( sharp + 8. ) * .04;
   wet += sunLight * min( flash, 5. ) * shine;
   if ( snow > .5 ) {
-    // Skaters keep a rink swept on the pond, with the snow heaped along the bank.
+    // Grey ice under blown snow, which the wind has cleared away in a few places.
     ${pond ? "" : "float bank = 0.;"}
-    float drifted = drift( at * .23 );
-    float swept = smoothstep( 3.2, 4.4, bank + drifted * 3. ) * smoothstep( .2, .32, drifted + .12 );
-    vec2 p = at * 1.3;
+    float blown = .6 * drift( at * .055 + 2. ) + .4 * drift( at * .19 );
+    float cleared = smoothstep( .57, .7, blown ) * smoothstep( 2.5, 6., bank );
+    float thin = smoothstep( .4, .62, blown + ( swirl( at * 1.3 ) - .5 ) * .12 ) * smoothstep( .5, 3., bank );
+    // Short scratches, each in its own place and direction.
     float cut = 0.;
     for ( int i = 0; i < 3; i ++ ) {
-      float a = float( i ) * 1.1 + .4;
-      vec2 q = mat2( cos( a ), sin( a ), -sin( a ), cos( a ) ) * p;
-      q.y += sin( q.x * .21 + float( i ) ) * 2.4;
-      cut += ( 1. - smoothstep( .008, .02 + pixel, abs( fract( q.y * .83 + swirl( q * .2 ) ) - .5 ) ) ) * step( .45, swirl( q * .33 + 5. ) );
+      vec2 p = at * ( .55 + .23 * float( i ) ) + 7.3 * float( i ), cell = floor( p );
+      float a = 6.2832 * fract( sin( dot( cell, vec2( 41.3, 289.1 ) ) ) * 43758.5 );
+      vec2 q = fract( p ) - .5;
+      q = vec2( cos( a ) * q.x + sin( a ) * q.y, cos( a ) * q.y - sin( a ) * q.x );
+      q.y += q.x * q.x * sin( a * 7. );
+      cut += ( 1. - smoothstep( .004, .012 + pixel, abs( q.y ) ) ) * smoothstep( .42, .2, abs( q.x ) ) * step( .35, fract( a * 3.7 ) );
     }
-    cut *= 1. - smoothstep( .03, .25, pixel );
-    vec3 sheet = mix( vec3( .2, .29, .34 ), vec3( .42, .5, .54 ), drift( at * .7 ) ) + cut * .14;
-    vec3 powder = vec3( .74, .8, .87 ) * ( .93 + .12 * swirl( at * 3. ) );
+    cut *= 1. - smoothstep( .02, .12, pixel );
+    vec3 sheet = mix( vec3( .2, .225, .235 ), vec3( .36, .385, .395 ), drift( at * .4 ) ) + cut * .07;
+    vec3 powder = vec3( .72, .78, .84 ) * ( .92 + .12 * swirl( at * 1.1 ) );
     vec3 lit = outgoingLight / max( diffuseColor.rgb, vec3( .003 ) );
-    wet = mix( lit * powder, mix( lit * sheet, across( reflect( glance, vec3( 0., 1., 0. ) ) ), .03 + .5 * pow( 1. - abs( glance.y ), 5. ) ), swept );
+    vec3 slick = mix( lit * sheet, across( reflect( glance, vec3( 0., 1., 0. ) ) ), .03 + .35 * pow( 1. - abs( glance.y ), 5. ) );
+    wet = mix( lit * mix( powder, sheet, thin * .3 ), slick, cleared * .85 );
   }
   gl_FragColor.rgb = wet;
 }`;
@@ -316,7 +318,8 @@ export function waters(
       uniforms.near.value = 0;
       if (snow.value || !inView(camera, mirrorReach)) return;
       glass.draw(render, world, camera, pond.level, [group, ...hidden]);
-      uniforms.near.value = 1 - T.MathUtils.smoothstep(away, mirrorReach * 0.7, mirrorReach);
+      uniforms.near.value =
+        1 - T.MathUtils.smoothstep(away, mirrorReach * 0.7, mirrorReach);
     },
     drain() {
       glass.dispose();

@@ -23,7 +23,7 @@ vec2 frameOf( float radius, float height, float s, float c ) {
  * than any finished shading, so a distant tree is lit like the near one.
  */
 export function portraits(render: T.WebGLRenderer, phone: boolean) {
-  const cell = phone ? 64 : 96,
+  const cell = phone ? 80 : 96,
     fine = 4;
   const album = new T.WebGLRenderTarget(columns * sides * cell, rows * tiers * cell, {
     count: 2,
@@ -209,7 +209,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
     Object.assign(shader.uniforms, views);
     shader.vertexShader = glsl.swap(shader.vertexShader, {
       shadowmap_pars_vertex:
-        "#include <shadowmap_pars_vertex>" + glsl.instance + looking + "\nvarying vec2 vTurn;uniform vec2 last;",
+        "#include <shadowmap_pars_vertex>" + glsl.instance + looking + "\nvarying vec2 vTurn, vShown;",
       beginnormal_vertex: "vec3 objectNormal = vec3( 0., 1., 0. );",
       begin_vertex: `
         vec3 centre = place.xyz + vec3( 0., build.y * .5, 0. );
@@ -221,9 +221,10 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
         vTintA = tintA; vTintB = tintB; vOwn = .5;
         vTurn = vec2( cos( place.w ), sin( place.w ) );
         vLight = vec4( 0. );
-        vFade = max( page.z, smoothstep( middle.x, middle.y, farness( cameraPosition ) ) ) - 1.;`,
+        // How far this picture has taken over from the plant itself, and the share of leaves it has.
+        vShown = vec2( max( page.z, smoothstep( middle.x, middle.y, farness( cameraPosition ) ) ), bark.w );`,
       project_vertex: `#include <project_vertex>
-        if ( vFade <= -1. ) gl_Position = vec4( 2., 2., 2., 1. );`,
+        if ( vShown.x <= 0. ) gl_Position = vec4( 2., 2., 2., 1. );`,
       shadowmap_vertex: `
       #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
         vec3 s = sunWay();
@@ -232,11 +233,9 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
       #include <shadowmap_vertex>`,
     });
     shader.fragmentShader = glsl.swap(shader.fragmentShader, {
-      common: "#include <common>" + glsl.common + reading + "\nvarying vec2 vTurn;uniform float bare;",
-      shadowmap_pars_fragment: "#include <shadowmap_pars_fragment>" + glsl.counting,
+      common: "#include <common>" + glsl.common + reading + "\nvarying vec2 vTurn, vShown;uniform float bare;",
       lights_lambert_pars_fragment: "#include <lights_lambert_pars_fragment>" + glsl.leafLighting,
       map_fragment:
-        glsl.crossing +
         /* glsl */ `
         vec4 slope = read( slopes ), tone = read( tones );
         float cover = slope.a;
@@ -245,9 +244,13 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
         tone /= cover;
         vec4 sprayTone = vec4( tone.g, 0., 0., 1. );
         leafOwn = tone.a; leafWood = tone.b;
+        // Leaves come and fall one after the other, by their own number.
+        float turn = smoothstep( .28, .72, leafOwn );
+        if ( leafWood < .5 ? turn >= min( vShown.x, vShown.y ) + step( 1., min( vShown.x, vShown.y ) ) : vShown.x < .5 ) discard;
         slope.xz = vec2( vTurn.x * slope.x + vTurn.y * slope.z, vTurn.x * slope.z - vTurn.y * slope.x );
         leafLight = mix( vec4( mat3( viewMatrix ) * slope.rgb, tone.r ), vec4( 0., 0., 0., .85 ), .7 * bare * leafWood );
-        diffuseColor.a = mix( smoothstep( .1, .75, cover ), min( 1., cover * ( 1.25 + .9 * smoothstep( 60., 300., length( vViewPosition ) ) ) ), bare );`,
+        float soft = max( .1, fwidth( cover ) );
+        diffuseColor.a = mix( smoothstep( .38 - soft, .38 + soft, cover ), min( 1., cover * ( 1.25 + .9 * smoothstep( 60., 300., length( vViewPosition ) ) ) ), bare );`,
       alphatest_fragment: glsl.leafColour + "if ( diffuseColor.a < .02 ) discard;",
       normal_fragment_begin:
         "vec3 normal = normalize( leafLight.xyz + .45 * viewMatrix[ 1 ].xyz ), nonPerturbedNormal = normal;",
@@ -257,19 +260,22 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
     uniforms: views,
     side: T.DoubleSide,
     vertexShader: `
-      attribute vec4 place, build;
+      attribute vec4 place, build, bark;
+      varying float vFull;
       ${looking}
       void main() {
+        vFull = mix( .25, 1.12, bark.w );
         vec3 d = normalize( vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2 ][ 2 ] ) );
         vec3 p = place.xyz + vec3( 0., build.y * .5, 0. ) + facing( d );
         gl_Position = projectionMatrix * viewMatrix * vec4( p, 1. );
       }`,
     fragmentShader: `
       ${reading}
+      varying float vFull;
       void main() {
         // Partly covered spots let part of the sun through.
         float dots = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) );
-        if ( read( slopes ).a * 1.12 < dots + .02 ) discard;
+        if ( read( slopes ).a * vFull < dots + .02 ) discard;
         gl_FragColor = vec4( 1. );
       }`,
   });

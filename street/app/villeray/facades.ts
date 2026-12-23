@@ -1,4 +1,5 @@
 import * as T from "three";
+import { takeSnow } from "./snowfall.ts";
 import type { District, Face, Roof, Point } from "./geo";
 import { craft } from "./craft.ts";
 import { arrange } from "./planting.ts";
@@ -591,6 +592,7 @@ export function facadeMeshes(
   others: (x: number, z: number, size: number) => Drawing[] = () => [],
   // Whether the details of every home around a spot have arrived.
   ready: (x: number, z: number, near: number) => boolean = () => true,
+  snow = { value: 0 },
 ) {
   const group = new T.Group();
   // Metres of homes drawn in one call.
@@ -604,15 +606,19 @@ export function facadeMeshes(
   const cuts: Cut[] = [];
   const hedges: XYZ[] = [];
   const signs: [T.Matrix4, Sign][] = [];
-  const solid = new T.MeshLambertMaterial();
+  if (masonry) takeSnow(masonry, snow);
+  const solid = takeSnow(new T.MeshLambertMaterial(), snow);
   const walks: Walks = [];
-  const paths = new T.MeshLambertMaterial({ vertexColors: true });
+  const paths = takeSnow(
+    new T.MeshLambertMaterial({ vertexColors: true }),
+    snow,
+  );
   const unit = new T.BoxGeometry();
   const up = new T.Vector3(0, 1, 0);
-  const treadMaterial = new T.MeshLambertMaterial({
-    vertexColors: true,
-    side: T.DoubleSide,
-  });
+  const treadMaterial = takeSnow(
+    new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+    snow,
+  );
   type Fit = ReturnType<typeof approach>;
   // Everything that repeats a unit box: walls name a surface, the rest only a colour.
   function instances(rows: [Drawing, T.Matrix4, Fit][], planted: XYZ[]) {
@@ -763,10 +769,10 @@ export function facadeMeshes(
     mesh.name = name;
     return mesh;
   }
-  const both = new T.MeshLambertMaterial({
-    vertexColors: true,
-    side: T.DoubleSide,
-  });
+  const both = takeSnow(
+    new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+    snow,
+  );
   // What a home keeps at any distance: its paths, driveways, slopes and treads.
   function settle(rows: Drawing[], walks: Walks) {
     const fitted: Block["fitted"] = [];

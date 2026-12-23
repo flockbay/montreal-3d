@@ -1,3 +1,4 @@
+import { MeshBasicMaterial } from "three";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -82,7 +83,7 @@ test("homes appear in full only once their square has loaded", () => {
   const { outlines, squares } = copy(divide([d], "v"));
   const [home] = outlines.homes;
   let ready = false;
-  const group = facadeMeshes([home], () => 0, new (class {})(), district, undefined, () => ready);
+  const group = facadeMeshes([home], () => 0, new MeshBasicMaterial(), district, undefined, () => ready);
   const named = (name) => group.children.filter((o) => o.name === name && o.visible && o.children.length);
   const [x, z] = middle(d);
   group.focus(x, z, 90, 240);

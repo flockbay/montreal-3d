@@ -1,7 +1,6 @@
 """Bake the ground from the 2018 aerial photograph and the city's outlines.
 
-Around the district the photograph itself is the ground, roofs and trees included.
-Inside, it shows shadows, cars and tree crowns, which the viewer draws itself. Every
+The photograph shows shadows, cars and tree crowns, which the viewer draws itself. Every
 pixel they hide takes the colour of the same material around it, so that three pictures
 come out: the colour of the ground, how far each spot is from the edge of a lawn, a street
 and a roadway, and the colour of the lawns alone.
@@ -10,6 +9,7 @@ and a roadway, and the colour of the lawns alone.
 import gzip
 import json
 import math
+import sys
 from pathlib import Path
 
 import cv2 as cv
@@ -21,6 +21,7 @@ from rasterio.windows import Window, from_bounds
 
 from neighbourhood.around import clear
 from neighbourhood.district import OUT, ROOT, E, H, N, W, layer
+from neighbourhood.outskirts import outskirts
 
 PUBLIC = ROOT / "street/public"
 PHOTO = ROOT / "runs/lidar/district.tif"
@@ -28,12 +29,10 @@ PHOTO = ROOT / "runs/lidar/district.tif"
 REACH = 3
 # How far an opening for water stands out from the meeting of a lawn and a street.
 MARGIN = 0.75
-# Brightness of the photograph as the wider city uses it, and of the ground and the roofs
-# inside the district.
+# Brightness of the photograph as the wider city uses it, and of the ground and the roofs here.
 CITY = 1.4
 GROUND = 0.92
 ROOFS = 0.9
-INNER = 0.68
 LAWN = np.array([0.072, 0.125, 0.040], "f")
 ASPHALT = np.array([0.088, 0.089, 0.092], "f")
 CONCRETE = np.array([0.33, 0.315, 0.285], "f")
@@ -215,6 +214,16 @@ def parks_drawn():
     return json.loads(gzip.decompress((PUBLIC / "district/parks.bin").read_bytes()))
 
 
+def traced():
+    """What was drawn by hand over the photograph."""
+    return json.loads(Path(__file__).with_name("park_traced.json").read_text())
+
+
+def shortcuts():
+    """Bare lines that feet have worn across the lawns."""
+    return [sh.LineString(np.array(line) * [1, -1] + [E, N]).buffer(0.55) for line in traced()["worn"]]
+
+
 def drawn_mask(geoms, scale=1):
     """A mask whose pixels stand for the middle of their square metre, as in the photograph."""
     return mask(geoms, -0.5, -0.5, scale)
@@ -261,15 +270,17 @@ def mown(pitches):
     return out
 
 
-def tended(green, hard, parks, drawn, built, played):
-    """Lawn over all of a park but its paving, and where that lawn is worn down to the earth."""
+def tended(green, hard, parks, drawn, built, known):
+    """Lawn over all of a park but its paving, and where that lawn is worn down to the earth.
+
+    `known` ground has no paving but what is drawn on it."""
     light = linear(hard)
     level = light @ np.array([0.3, 0.6, 0.1], "f")
     earthy = np.clip((light[..., 0] - light[..., 2]) / np.maximum(level, 0.01) * 2.2 - 0.35, 0, 1)
     bare = 1 - green.astype("f") / 255
     inside = parks > 128
     # What is grey on a playing field is dry earth.
-    grey = inside & ~played & (bare > 0.5) & (earthy < 0.2) & (cv.dilate(drawn, np.ones((7, 7), np.uint8)) < 128)
+    grey = inside & ~known & (bare > 0.5) & (earthy < 0.2) & (cv.dilate(drawn, np.ones((7, 7), np.uint8)) < 128)
     grey = cv.morphologyEx(grey.astype(np.uint8), cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
     _, label, stats, _ = cv.connectedComponentsWithStats(grey, connectivity=4)
     paved = (label > 0) & (stats[:, cv.CC_STAT_AREA] > PLAZA)[label]
@@ -281,14 +292,16 @@ def tended(green, hard, parks, drawn, built, played):
     return kept, np.round(worn * 255).astype(np.uint8)
 
 
-def bake(destination=OUT):
+def bake(work, destination=OUT):
+    around = outskirts(work)
     lanes = [g for g, _, t in layer("roads", "CATEGORIEC") if t == "Ruelle"]
     drives = [g for g, _, t in layer("roads", "CATEGORIEC") if t != "Ruelle"]
-    drives += [g for g, _ in layer("intersections")]
-    walks = [g for g, _ in layer("sidewalks")]
-    roofs = drawn_mask(g for g, _ in layer("roofs"))
+    drives += [g for g, _ in layer("intersections")] + around["drives"] + around["lots"]
+    walks = [g for g, _ in layer("sidewalks")] + around["walks"]
+    lanes += around["lanes"]
+    roofs = drawn_mask([*(g for g, _ in layer("roofs")), *around["roofs"]])
     streets = drawn_mask([*drives, *walks, *lanes])
-    parks = drawn_mask(g for g, _ in layer("parks"))
+    parks = drawn_mask([*(g for g, _ in layer("parks")), *around["parks"]])
     lawn, hard, green, seen = survey(streets, roofs, parks, crowns())
 
     # Small scraps of lawn or of pavement are flowerpots, cars and noise.
@@ -301,7 +314,12 @@ def bake(destination=OUT):
     np.minimum(green, 125, out=green, where=on == 0)
     ours = surfaces()
     stripes = mown(parks_drawn()["pitches"])
-    green, worn = tended(green, hard, parks, drawn_mask(ours), roofs, stripes != 1)
+    # Around the stadium every paved spot is outlined, so what else looks grey is a tent.
+    x0, z0, x1, z1 = traced()["stadium"]["settled"]
+    known = stripes != 1
+    known[z0 + H // 2 : z1 + H // 2, x0 + W // 2 : x1 + W // 2] = True
+    green, worn = tended(green, hard, parks, drawn_mask(ours), roofs, known)
+    trodden = cv.GaussianBlur(drawn_mask(shortcuts()), (0, 0), 0.6)
     away = np.minimum(coded(edges(green)), 255 - coded(edges(drawn_mask(ours, scale=2), 2)))
     road = coded(edges(drawn_mask([*drives, *lanes], scale=2), 2))
     street = edges(drawn_mask([*drives, *walks, *lanes], scale=2), 2)
@@ -309,17 +327,10 @@ def bake(destination=OUT):
     # Nothing is a lawn and a street at once, so where both are set the ground is open for water.
     cover = np.dstack([np.maximum(away, holes), np.maximum(coded(street), holes), road])
 
-    # Beyond the district there are no outlines to draw, only the photograph. A roadway that
-    # lies in no street says so.
-    district = drawn_mask(g for g, _ in layer("boundary"))
-    cover[district < 128] = 0, 0, 255
     typical = np.median(linear(lawn[::7, ::7][green[::7, ::7] > 200]), 0)
     drives, walks, lanes = drawn_mask(drives), drawn_mask(walks), drawn_mask(lanes)
     # Roofs stay clear of the ground beside their walls.
     covered = cv.erode(roofs, np.ones((3, 3), np.uint8))
-    beyond = cv.distanceTransform((district < 128).astype(np.uint8), cv.DIST_L2, 5)
-    outside = 255 - cv.GaussianBlur(district, (0, 0), 1.5)
-    x = np.arange(W, dtype="f")
     # The parks' own paving, so that nothing else shows along its edge.
     laid = [
         (drawn_mask(surfaces(*kinds)), colour)
@@ -333,14 +344,11 @@ def bake(destination=OUT):
         turf[top // 8 : top // 8 + 32] = cv.resize(grass, (W // 8, 32), interpolation=cv.INTER_AREA)
         grass = grass * stripes[row][..., None]
         grass = grass * (1 - WORN * part(worn)) + SOIL * WORN * part(worn)
+        grass = grass * (1 - 0.8 * part(trodden)) + SOIL * 0.8 * part(trodden)
         above, below = max(0, top - 24), min(H, top + 280)
         light = materials(hard[above:below])[top - above :][:256]
         tone = np.clip((linear(hard[row]) @ np.array([0.3, 0.6, 0.1], "f")) / 0.13, 0.8, 1.25)[..., None]
         photo = linear(seen[row])
-        # The photograph brightens from the district's own ground to that of the city around.
-        z = np.arange(top, top + 256, dtype="f")[:, None]
-        rim = np.minimum(np.minimum(x, W - x), np.minimum(z, H - z))
-        far = np.clip(beyond[row] / np.maximum(beyond[row] + rim, 1) * 1.25, 0, 1)[..., None]
         for share, colour in (
             (part(drives), ASPHALT),
             (part(walks), CONCRETE),
@@ -348,7 +356,6 @@ def bake(destination=OUT):
             (np.clip((away[row].astype("f") - 120) / 16, 0, 1)[..., None] * (part(streets) < 0.4), grass),
             *((part(m), colour) for m, colour in laid),
             (part(covered), photo * (ROOFS / CITY)),
-            (part(outside), photo * (INNER + (1 - INNER) * far)),
         ):
             light = light * (1 - share) + colour * share
         ground[row] = display(light)
@@ -367,4 +374,4 @@ def bake(destination=OUT):
 
 
 if __name__ == "__main__":
-    bake(PUBLIC / "district")
+    bake(Path(sys.argv[1]), PUBLIC / "district")

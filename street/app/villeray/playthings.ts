@@ -655,6 +655,37 @@ export const furniture: Record<string, (s: Solids) => void> = {
     s.drum([0, 0.88, 0], 0.3, 0.05, black);
     s.drum([0, 0.93, 0], 0.13, 0.012, "#0c0e0f");
   },
+  // A round concrete tub of flowers.
+  planter(s) {
+    s.drum([0, 0, 0], 0.62, 0.55, "#b9b7af");
+    s.drum([0, 0.5, 0], 0.68, 0.09, "#a9a79f");
+    s.drum([0, 0.58, 0], 0.58, 0.02, "#3a3029");
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4,
+        r = 0.17 * Math.sqrt(i),
+        h = 0.72 + 0.3 * Math.abs(Math.sin(i * 5.1)) * (1 - r);
+      const at: P3 = [Math.cos(a) * r, h - 0.08, Math.sin(a) * r];
+      s.ball(at, [0.2, 0.17, 0.2], ["#34491f", "#3f5726"][i % 2]);
+      if (i % 3)
+        s.box(
+          [at[0], h + 0.07, at[2]],
+          [0.09, 0.05, 0.09],
+          ["#d9702a", "#8a3f8f", "#e0a92e"][i % 3],
+          0.3,
+          0.2,
+          a,
+        );
+    }
+  },
+  // The board with a map that stands where paths enter.
+  sign(s) {
+    for (const u of [-0.62, 0.62])
+      s.box([u, 1.02, 0], [0.08, 2.04, 0.08], black);
+    s.box([0, 1.35, 0], [1.2, 1.15, 0.05], "#e4e5df");
+    s.box([0, 1.82, 0.028], [1.2, 0.22, 0.012], "#2f6b4a");
+    s.box([-0.12, 1.3, 0.028], [0.78, 0.68, 0.012], "#8fae7c");
+    s.box([0.44, 1.3, 0.028], [0.22, 0.68, 0.012], "#b9bdb4");
+  },
   lamp(s) {
     s.drum([0, 0, 0], 0.13, 0.5, black);
     s.tube(
@@ -700,6 +731,10 @@ export const distant: Record<string, (s: Solids) => void> = {
     for (const u of [-0.74, 0.74])
       for (const v of [-0.25, 0.18])
         s.box([u, 0.21, v], [0.05, 0.42, 0.05], black);
+  },
+  planter(s) {
+    s.drum([0, 0, 0], 0.65, 0.58, "#b9b7af");
+    s.ball([0, 0.62, 0], [0.6, 0.35, 0.6], "#4d5a2a");
   },
   POU(s) {
     s.tube(

@@ -18,12 +18,25 @@ export type RoofRecord = {
   u: Unit[];
   // The colour of the metal on its walls.
   k?: string;
-  // Middle, sides, turn and height of each room on top of the roof.
-  rooms?: [number, number, number, number, number, number][];
+  // Middle, sides and turn of each room on top of the roof, how far it rises above that roof,
+  // and the level of the roof above the ground.
+  rooms?: [
+    x: number,
+    z: number,
+    w: number,
+    d: number,
+    turn: number,
+    rise: number,
+    level: number,
+  ][];
+  // The way to the back lane, for a shed or garage beside one.
+  g?: number;
 };
 export type RoofRecords = Record<string, RoofRecord>;
 // One level of a building: everything under one flat or pitched roof.
 export type Volume = {
+  /** Height of the parapet, where it is not the usual one of the building. */
+  rim?: number;
   roof: Roof;
   owner: number;
   // The ground under the middle of the building, and the top of the walls above it.
@@ -375,8 +388,6 @@ export type Thing = {
   turn: number;
   size: [number, number, number];
   color: string;
-  // The building a room stands on, which has it only once.
-  of?: number;
   // Part of a front that is drawn in full close by.
   street?: boolean;
 };
@@ -430,7 +441,7 @@ export function layRoof(
     pitched(sheet, v, looks[0].color, place);
     return;
   }
-  const rise = parapet(b, v.h);
+  const rise = v.rim ?? parapet(b, v.h);
   const y = base + v.h - rise;
   const flat = (shape: Point[], look: (typeof looks)[number]) => {
     const points = shape.map(([x, z]): [number, number, number] => [x, y, z]);
@@ -631,9 +642,24 @@ export function layRoof(
       });
     });
 
-  const again = !!record?.rooms && things.some((t) => t.of === b.id);
-  furnish(v, y, record, whole, looks, things, again, sheet, place, here);
+  furnish(v, y, record, whole, looks, things, sheet, place, here);
 }
+
+/** The outlines of the rooms on top of a roof. */
+export const roomRings = (b: Roof, record: RoofRecord | undefined) =>
+  (record?.rooms ?? []).map(([x, z, w, d, turn]): Point[] => {
+    const c = Math.cos(turn),
+      s = Math.sin(turn);
+    return [
+      [-w, -d],
+      [w, -d],
+      [w, d],
+      [-w, d],
+    ].map(([u, v]) => [
+      b.center[0] + x + (u * c - v * s) / 2,
+      b.center[1] + z + (u * s + v * c) / 2,
+    ]);
+  });
 
 /** The same outline with its corners cut off. */
 export const rounded = (ring: Point[]): Point[] =>
@@ -749,14 +775,15 @@ function furnish(
   units: Point[][],
   looks: { color: T.Color; material: number }[],
   things: Thing[],
-  again: boolean,
   sheet: Sheets,
   place: (p: [number, number, number]) => Point,
   holds: Region,
 ) {
   const { roof: b } = v;
   const turn = -(record?.a ?? 0);
-  const here = (p: Point) => holds(...p);
+  const rooms = roomRings(b, record).map((ring) => region([ring]));
+  // Nothing stands where a room does.
+  const here = (p: Point) => holds(...p) && !rooms.some((room) => room(...p));
   const old = b.year > 1880 && b.year < 1955;
   const home = b.use === "residential" || (b.use === "other" && b.h < 14);
   units.forEach((ring, i) => {
@@ -971,22 +998,4 @@ function furnish(
       }
     }
   });
-  if (again) return;
-  for (const [x, z, w, d, t, h] of record?.rooms ?? []) {
-    const p: Point = [b.center[0] + x, b.center[1] + z];
-    if (!here(p)) continue;
-    const random = numbers(Math.round(x * 31 + z * 7) + b.id);
-    things.push({
-      kind: "room",
-      of: b.id,
-      x: p[0],
-      y,
-      z: p[1],
-      turn: -t,
-      size: [w, h + 0.3, d],
-      color: ["#8f8a82", "#a39d92", "#7a5a4c", "#9a9c9a", "#b3aea4"][
-        Math.floor(random() * 5)
-      ],
-    });
-  }
 }

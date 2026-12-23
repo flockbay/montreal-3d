@@ -65,15 +65,21 @@ https://polyhaven.com/a/grey_stone_path
 https://polyhaven.com/a/concrete_pavers
 
 Street furniture, road markings, back lanes and parked cars
-Placed from open data; every model, drawing and sign is original work.
+Placed from open data; every model, drawing and sign but the cars is original work.
 © OpenStreetMap contributors, ODbL 1.0: crossings, signals, stops, bicycle racks,
 mail boxes, lanes and parking lots.
 https://www.openstreetmap.org/copyright
 Ville de Montréal, CC BY 4.0: hydrants, storm drains, manholes, back lanes and
 their condition, green lanes and traffic signals.
 https://donnees.montreal.ca
+Fences, gates, sheds, weeds and yard things along the back lanes are drawn by this
+project on the city's lot lines (assessment units, CC BY 4.0). No record shows their kind.
 BIXI Montréal, GBFS open data: station places and sizes.
 https://gbfs.velobixi.com/gbfs/gbfs.json
+Parked cars: "Generic passenger car pack" by Comrade1280, CC BY 4.0. Resized,
+repainted, simplified and given Québec plates.
+https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5
+https://creativecommons.org/licenses/by/4.0/
 
 Skies
 Poly Haven, CC0. Resized HDR panoramas split into a picture and a brightness map.
@@ -82,6 +88,7 @@ https://polyhaven.com/a/syferfontein_18d_clear_puresky
 
 Trees of private yards
 Found in the 2015 aerial laser survey and the 2018 provincial orthophoto. Neither is included; only place, height, width and brightness of each crown are.
+The crown widths of public trees come from the same two surveys and the trunk widths of the city's inventory.
 Leaves, bark colours and boughs of all trees are drawn by this project.
 
 Shop sign lettering

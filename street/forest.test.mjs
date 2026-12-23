@@ -100,7 +100,7 @@ test("Leaves inside a crown see less of the sky than those at its top", () => {
   for (let i = 0; i < position.count; i++) {
     const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
     if (y > 0.88) mean.top.push(light.getW(i));
-    else if (Math.hypot(x, z) < 0.4 && y > 0.45 && y < 0.65) mean.middle.push(light.getW(i));
+    else if (Math.hypot(x, z) < 0.4 && y > 0.5 && y < 0.8) mean.middle.push(light.getW(i));
   }
   const of = (list) => list.reduce((a, b) => a + b, 0) / list.length;
   assert.ok(of(mean.top) > 1.5 * of(mean.middle), `${of(mean.top)} ${of(mean.middle)}`);
@@ -129,7 +129,13 @@ test("Species keep their own habit and colour in every season", () => {
     const { h, s } = leafColors(maple, i, "summer")[0].getHSL({});
     assert.ok(h * 360 > 75 && h * 360 < 130 && s < 0.5, `${h * 360} ${s}`);
   }
-  assert.ok(hue(maple, "autumn") < 70);
+  const autumn = Array.from({ length: 300 }, (_, i) => leafColors(maple, i, "autumn"));
+  const part = (test) => autumn.filter(test).length / autumn.length;
+  const turned = part(([c]) => c.getHSL({}).h * 360 < 62);
+  assert.ok(turned > 0.35 && turned < 0.85, `turned ${turned}`);
+  const thinned = part(([, , full]) => full < 0.7);
+  assert.ok(thinned > 0.04 && thinned < 0.35, `thinned ${thinned}`);
+  assert.equal(leafColors(maple, 3, "summer")[2] ?? 1, 1);
   assert.equal(hue(spruce, "autumn"), hue(spruce, "winter"));
   assert.deepEqual([ageOf(1, 4), ageOf(3, 9), ageOf(7, 18)], ["young", "grown", "great"]);
 });

@@ -103,6 +103,8 @@ export const cables: { y: number; out: number; thick: number; sag: number }[] =
     { y: 6.7, out: 0.2, thick: 0.028, sag: 0.6 },
     { y: 6.35, out: 0.2, thick: 0.02, sag: 0.62 },
   ];
+/** Metres between the most a pole leans one way and the other, at its top. */
+export const poleLean = 0.8;
 /** A wooden pole of the electricity network, sometimes with a transformer. */
 export function hydroPole(
   kit: Kit,
@@ -110,7 +112,7 @@ export function hydroPole(
   luck: number,
   fine: boolean,
 ) {
-  const lean = (luck - 0.5) * 0.16;
+  const lean = (luck - 0.5) * poleLean;
   kit.of(wood[Math.floor(luck * 2.99)]);
   kit.tube(
     [
@@ -615,52 +617,5 @@ export function post(kit: Kit, height: number, thick = 0.03) {
     ],
     thick,
     7,
-  );
-}
-
-/** Ploughed snow between two cars parked in line, from the middle of one to the middle of the next. */
-export function snowbank(
-  kit: Kit,
-  long: number,
-  turn: (u: number, v: number) => Vec,
-  luck: number,
-) {
-  // Grey where the plough and passing tyres throw slush.
-  const looks = [
-    "#77736d",
-    "#8d8a85",
-    "#b9bdc2",
-    "#dfe4ea",
-    "#e2e7ee",
-    "#e2e7ee",
-    "#dfe4ea",
-    "#d5dae1",
-    "#c9ced5",
-  ].map((colour): Stuff => ({ colour, rough: 1 }));
-  const steps = Math.max(8, Math.round(long / 0.45));
-  const across = [-1.02, -0.92, -0.68, -0.15, 0.35, 0.75, 1, 1.2, 1.36];
-  kit.sheet(
-    Array.from({ length: steps + 1 }, (_, i) => {
-      const u = (i / steps) * long;
-      // Low beside the cars, deep in the space they leave.
-      const free = Math.min(u, long - u) - 1.9;
-      const deep = Math.max(0, Math.min(1, free / 0.8));
-      return across.map((v, k): Vec => {
-        const lump =
-          Math.sin(u * 2.3 + luck * 40 + v * 1.7) * 0.5 +
-          Math.sin(u * 5.1 - v * 4.3 + luck * 90) * 0.3;
-        const rim = k === 0 || k === across.length - 1;
-        const heap =
-          (0.2 + 0.3 * luck) * deep * (1 - Math.abs((v - 0.35) / 1.45) ** 3) +
-          0.2 * Math.max(0, 1 - ((v - 1.08) / 0.33) ** 2);
-        const p = turn(u, v + lump * (k < 3 ? 0.17 : 0.08));
-        return [
-          p[0],
-          p[1] + (rim ? -0.05 : heap * (1 + lump * 0.45) - 0.015),
-          p[2],
-        ];
-      });
-    }),
-    looks,
   );
 }

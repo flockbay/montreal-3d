@@ -310,10 +310,12 @@ export function openingMaterial(
         float near=1.-smoothstep(.004,.03,fwidth(p.y*s.y));
         float slats=1.-near*.3*smoothstep(.55,.95,fract(p.y*s.y/.05));
         float folds=.86+.14*sin(p.x*s.x*38.+3.*sin(p.x*s.x*9.+turn));
-        if (kind==1) return slats*vec3(.46,.45,.42);
+        // Few people keep a blind or a curtain fully closed: most windows show the room behind.
+        if ((kind==1 || kind==4) && turn>.22) kind=turn>.66 ? 3 : turn>.44 ? 2 : 0;
+        if (kind==1) return (.62+.38*slats)*vec3(.3,.29,.265);
         if (kind==2) return mix(room,slats*vec3(.46,.45,.42),smoothstep(.0,.02,p.y-.35-.3*turn));
         if (kind==3) return mix(room,folds*vec3(.44,.41,.36),smoothstep(.0,.02,abs(p.x-.5)-.24));
-        if (kind==4) return folds*vec3(.42,.42,.41);
+        if (kind==4) return folds*folds*vec3(.27,.27,.26);
         if (kind==5) return mix(room,vec3(.4,.36,.28),smoothstep(.0,.02,p.y-.55-.3*turn));
         return room;
       }

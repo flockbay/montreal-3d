@@ -1,0 +1,46 @@
+import * as T from "three";
+
+/** Lets snow lie on every face of a material that looks up: treads, rails, sills and ledges. */
+export function takeSnow<M extends T.Material>(
+  material: M,
+  snow: { value: number },
+) {
+  const compile = material.onBeforeCompile,
+    key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + "/snow";
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer);
+    shader.uniforms.fallen = snow;
+    shader.vertexShader =
+      "varying float skyward; varying vec3 snowAt;\n" +
+      shader.vertexShader
+        .replace(
+          "#include <defaultnormal_vertex>",
+          `#include <defaultnormal_vertex>
+          skyward=normalize((vec4(transformedNormal,0.)*viewMatrix).xyz).y;`,
+        )
+        .replace(
+          "#include <project_vertex>",
+          `#include <project_vertex>
+          vec4 lies=vec4(transformed,1.);
+          #ifdef USE_INSTANCING
+            lies=instanceMatrix*lies;
+          #endif
+          snowAt=(modelMatrix*lies).xyz;`,
+        );
+    shader.fragmentShader =
+      "uniform float fallen; varying float skyward; varying vec3 snowAt;\n" +
+      shader.fragmentShader.replace(
+        "#include <alphamap_fragment>",
+        `
+        if(fallen>0.){
+          float faces=skyward*(gl_FrontFacing?1.:-1.);
+          vec2 q=snowAt.xz*vec2(1.,.93)+snowAt.zx*vec2(.37,-.41);
+          float drift=sin(q.x*7.3+2.1*sin(q.y*3.1))*sin(q.y*8.7+1.7*sin(q.x*4.3))+.6*sin(q.x*23.+3.*sin(q.y*9.))*sin(q.y*27.);
+          float lies=smoothstep(.55,.8,faces+drift*.06)*smoothstep(-1.7,-1.25,drift);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.81,.87)*(.97+.03*drift),fallen*lies*.95);
+        }`,
+      );
+  };
+  return material;
+}

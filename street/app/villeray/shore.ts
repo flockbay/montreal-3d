@@ -89,9 +89,9 @@ const bankLook = `
   }else{
     float rough=mottles(plane*2.3)-.5;
     rgb=lawnColor(plane,0.,px,relief);
-    vec3 mud=vec3(.085,.066,.043)*clamp(1.+textureTone(aggregate,plane*.8,.51)*2.6,.4,1.8);
-    rgb=mix(mud,rgb,smoothstep(.06,.13,up+rough*.12));
-    rgb*=mix(.5,1.,smoothstep(-.02,.06,up));
+    vec3 mud=vec3(.036,.032,.021)*clamp(1.+textureTone(aggregate,plane*.8,.51)*2.6,.4,1.8);
+    rgb=mix(mud,rgb,smoothstep(.09,.17,up+rough*.14));
+    rgb*=mix(.4,1.,smoothstep(-.02,.1,up));
   }
   rgb=mix(rgb,vec3(.74,.81,.88),snow*.96);
   diffuseColor.rgb=rgb;
@@ -101,7 +101,7 @@ const bankLook = `
 function bankMesh(
   pond: Basin,
   pools: Basin[],
-  paved: Point[][][],
+  paved: (x: number, z: number) => boolean,
   y: Ground,
   land: Land,
   scans: ReturnType<typeof pavingScans>,
@@ -133,23 +133,18 @@ function bankMesh(
           }
       });
   };
-  const pads = paved.map((rings) => ({ rings, box: ringBounds(rings) }));
   strip(pond, 0.8, (x, z, nx, nz) => {
-    const out: Point = [x - nx * 1.1, z - nz * 1.1];
-    const hard = pads.some(
-      ({ rings, box: [a, b, c, d] }) =>
-        out[0] > a &&
-        out[0] < c &&
-        out[1] > b &&
-        out[1] < d &&
-        inside(out, rings),
-    );
+    const hard = paved(x - nx * 1.1, z - nz * 1.1);
     const top = Math.max(y(x, z), pond.level + 0.09);
     const at = (d: number, h: number): Row => [x + nx * d, h, z + nz * d];
+    // Lies just under the lawn, and shows where the opening for the water is wider.
+    const under = (d: number) => at(d, y(x + nx * d, z + nz * d) - 0.015);
     if (hard) {
       const lip = Math.max(top, pond.level + 0.3) + 0.09;
       return [
         [
+          under(-2.4),
+          under(-1.2),
           at(-0.62, y(x - nx * 0.62, z - nz * 0.62) - 0.05),
           at(-0.6, lip),
           at(0.02, lip),
@@ -161,6 +156,8 @@ function bankMesh(
     }
     return [
       [
+        under(-2.4),
+        under(-1.2),
         at(-0.5, y(x - nx * 0.5, z - nz * 0.5) + 0.012),
         at(-0.05, top + 0.012),
         at(0.28, pond.level + (top - pond.level) * 0.5),
@@ -203,13 +200,13 @@ function bankMesh(
   return mesh;
 }
 
-// One card of stems, leaves and plumes, two metres wide and as tall as the bed.
-function reedPicture() {
+// A card of stems, leaves and plumes. A thin card holds the few that stand apart in the water.
+function reedPicture(stems: number, seed: number) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 512;
   const c = canvas.getContext("2d")!,
-    rand = numbers(77);
-  c.fillStyle = "#6d7443";
+    rand = numbers(seed);
+  c.fillStyle = "#33401f";
   c.globalAlpha = 0.004;
   c.fillRect(0, 0, 512, 512);
   c.globalAlpha = 1;
@@ -228,41 +225,39 @@ function reedPicture() {
     c.quadraticCurveTo(x + dx * 0.4 + w, y + dy * 0.7, x + w, y);
     c.fill();
   };
-  for (let i = 0; i < 74; i++) {
-    const front = i / 74,
-      x = 22 + rand() * 468,
-      tall = 300 + rand() * 170,
-      lean = (rand() - 0.5) * 62;
-    const light = 33 + front * 22 + rand() * 10,
-      hue = 72 + rand() * 22;
-    const green = `hsl(${hue},${30 + rand() * 12}%,${light}%)`;
-    blade(x, 514, lean, -tall, 2.4, `hsl(${hue - 14},26%,${light * 0.9}%)`);
+  for (let i = 0; i < stems; i++) {
+    const front = i / stems,
+      x = 40 + rand() * 432,
+      // Few stems reach the top, so that the outline of a card is ragged.
+      tall = 190 + 300 * Math.pow(rand(), 0.8) * (0.72 + 0.28 * front),
+      lean = (rand() - 0.5) * 96;
+    const light = 23 + front * 15 + rand() * 9,
+      hue = 86 + rand() * 26;
+    const green = `hsl(${hue},${30 + rand() * 14}%,${light}%)`;
+    blade(x, 514, lean, -tall, 2.1, `hsl(${hue - 16},24%,${light * 0.95}%)`);
     for (let k = 0; k < 6; k++) {
-      const t = 0.18 + k * 0.125 + rand() * 0.05,
+      const t = 0.2 + k * 0.125 + rand() * 0.06,
         side = (k + i) % 2 ? 1 : -1;
-      const long = 52 + rand() * 58;
+      const long = 48 + rand() * 62;
       blade(
         x + lean * t * t,
         514 - tall * t,
-        side * long * 0.66,
-        -long * (0.75 - rand() * 0.55),
-        2.8,
+        side * long * (0.5 + rand() * 0.4),
+        -long * (0.8 - rand() * 0.75),
+        2.3,
         green,
       );
     }
-    if (rand() < 0.42) {
-      const tx = x + lean,
-        ty = 514 - tall;
-      for (let k = 0; k < 16; k++)
+    if (rand() < 0.5)
+      for (let k = 0; k < 14; k++)
         blade(
-          tx - lean * 0.02 * k * 0.4,
-          ty + 16 + k * 2.6,
-          (rand() - 0.35) * 21,
-          -17 - rand() * 13,
-          1.7,
-          `hsl(${32 + rand() * 10},${24 + rand() * 12}%,${38 + rand() * 20}%)`,
+          x + lean * (1 - 0.008 * k),
+          514 - tall + 14 + k * 2.7,
+          (rand() - 0.35) * 19,
+          -14 - rand() * 13,
+          1.6,
+          `hsl(${350 + rand() * 26},${17 + rand() * 10}%,${25 + rand() * 15}%)`,
         );
-    }
   }
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
@@ -270,12 +265,16 @@ function reedPicture() {
   return map;
 }
 
-const fresh = [1, 1, 1],
-  dry = [1.6, 1.25, 1.35];
+/** Slow swells between 0 and 1 that raise some clumps over others. */
+const swell = (x: number, z: number) =>
+  0.5 +
+  0.22 * Math.sin(x * 0.83 + z * 0.31) +
+  0.16 * Math.sin(z * 1.27 - x * 0.42 + 2) +
+  0.12 * Math.sin(x * 2.1 + z * 1.7);
 
 function reedBeds(
   beds: Point[][],
-  level: number,
+  { level, rings }: Basin,
   y: Ground,
   time: { value: number },
 ) {
@@ -300,65 +299,171 @@ function reedBeds(
   quads.setAttribute("position", new T.Float32BufferAttribute(at, 3));
   quads.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   quads.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
-  const material = new T.MeshLambertMaterial({
-    map: reedPicture(),
-    alphaTest: 0.42,
-    side: T.DoubleSide,
-  });
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.waterTime = time;
-    shader.vertexShader =
-      "uniform float waterTime;varying float stem;\n" +
-      shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-        stem=position.y;
-        vec2 clump=instanceMatrix[3].xz;
-        transformed.x+=position.y*position.y*.07*(sin(clump.x*.5+waterTime*1.3)+.5*sin(clump.y*1.3+waterTime*2.1));`,
+  const winter = { value: 0 };
+  const group = new T.Group();
+  function stand(map: T.Texture, sites: number[][]) {
+    const material = new T.MeshLambertMaterial({
+      map,
+      alphaTest: 0.42,
+      side: T.DoubleSide,
+    });
+    material.customProgramCacheKey = () => "reeds";
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.waterTime = time;
+      shader.uniforms.winter = winter;
+      shader.vertexShader =
+        "uniform float waterTime,winter;varying float stem;varying float lot;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          stem=position.y;
+          vec2 clump=instanceMatrix[3].xz;
+          lot=fract(sin(dot(clump,vec2(12.9898,78.233)))*43758.5);
+          transformed.x+=position.y*position.y*.07*(sin(clump.x*.5+waterTime*1.3)+.5*sin(clump.y*1.3+waterTime*2.1));
+          // Snow and wind have pressed the dry stems over, some much further than others.
+          float bent=winter*lot*lot;
+          transformed.x+=position.y*bent*.8;
+          transformed.y*=1.-winter*.12-bent*.5;`,
+        );
+      shader.fragmentShader =
+        "uniform float winter;varying float stem;varying float lot;\n" +
+        shader.fragmentShader
+          .replace(
+            "#include <color_fragment>",
+            `#include <color_fragment>
+            float pale=dot(diffuseColor.rgb,vec3(.3,.6,.1));
+            vec3 straw=vec3(.5,.4,.255)*clamp(.5+pale*9.,.5,1.5)*(.8+.35*lot);
+            straw=mix(straw,vec3(.74,.8,.86),smoothstep(.45,.8,stem+lot*.3-.2)*step(.45,fract(lot*7.+vMapUv.x*3.))*.75);
+            diffuseColor.rgb=mix(diffuseColor.rgb,straw,winter);
+            // Little light reaches down between the stems.
+            diffuseColor.rgb*=.35+.75*smoothstep(0.,.8,stem);`,
+          )
+          // Both faces of a card take the light that falls on the bed.
+          .replace("#include <normal_fragment_begin>", skyward);
+    };
+    const mesh = new T.InstancedMesh(quads, material, sites.length);
+    const m = new T.Matrix4(),
+      s = new T.Vector3(),
+      tone = new T.Color();
+    sites.forEach(([x, z, r, tall, wide], i) => {
+      m.makeRotationY(r * 6.28)
+        .scale(s.set(wide, tall, wide))
+        .setPosition(x, Math.max(level - 0.12, y(x, z) - 0.08), z);
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(
+        i,
+        tone.setHSL(
+          0.21 + 0.05 * Math.sin(x * 0.17 - z * 0.11),
+          0.12,
+          0.72 + 0.24 * ((r * 17) % 1),
+        ),
       );
-    shader.fragmentShader =
-      "varying float stem;\n" +
-      shader.fragmentShader
-        .replace(
-          "#include <color_fragment>",
-          // Little light reaches down between the stems.
-          "#include <color_fragment>\ndiffuseColor.rgb*=.4+.75*smoothstep(0.,.8,stem);",
-        )
-        // Both faces of a card take the light that falls on the bed.
-        .replace("#include <normal_fragment_begin>", skyward);
-  };
-  // A bed thins out and gets shorter toward its edge, along a wandering line.
-  const sites = beds.flatMap((ring, i) =>
-    scatter(ring, 0.66, 31 + i).flatMap(([x, z, r]) => {
-      const reach =
-        edgeDistance([x, z], ring) +
-        0.55 * Math.sin(x * 1.1) * Math.sin(z * 0.9 + 1);
-      return reach < 0.15 ? [] : [[x, z, r, Math.min(1, 0.5 + reach * 0.27)]];
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+  }
+  // Clumps of different heights with gaps between them, lower and thinner toward the edge.
+  const thick = numbers(5);
+  const dense = beds.flatMap((ring, i) =>
+    scatter(ring, 0.58, 31 + i).flatMap(([x, z, r]) => {
+      const inner = Math.min(1, edgeDistance([x, z], ring) / 1.9),
+        high = swell(x, z);
+      if (thick() > 0.3 + 0.75 * inner || high < 0.17) return [];
+      const tall = (1.55 + 1.4 * high) * (0.68 + 0.32 * inner);
+      return [[x, z, r, tall * (0.88 + 0.24 * thick()), 0.95 + 0.75 * thick()]];
     }),
   );
-  const mesh = new T.InstancedMesh(quads, material, sites.length);
-  const m = new T.Matrix4(),
-    s = new T.Vector3(),
-    tone = new T.Color();
-  const thick = numbers(5);
-  sites.forEach(([x, z, r, grown], i) => {
-    const tall =
-        (1.95 + 0.75 * thick() + 0.35 * Math.sin(x * 0.31 + z * 0.23)) * grown,
-      wide = 1.5 + 0.7 * thick();
-    m.makeRotationY(r * 6.28)
-      .scale(s.set(wide, tall, wide))
-      .setPosition(x, Math.max(level - 0.12, y(x, z) - 0.08), z);
-    mesh.setMatrixAt(i, m);
-    mesh.setColorAt(
-      i,
-      tone.setHSL(
-        0.2 + 0.035 * Math.sin(x * 0.17 - z * 0.11),
-        0.12,
-        0.82 + 0.16 * thick(),
-      ),
-    );
+  // Beyond the bed a few stems stand in the water by themselves.
+  const apart = beds.flatMap((ring, i) => {
+    const [x0, z0, x1, z1] = ringBounds([ring]);
+    const wide: Point[] = [
+      [x0 - 3, z0 - 3],
+      [x1 + 3, z0 - 3],
+      [x1 + 3, z1 + 3],
+      [x0 - 3, z1 + 3],
+    ];
+    return scatter(wide, 0.8, 61 + i).flatMap(([x, z, r]) => {
+      const p: Point = [x, z],
+        away = edgeDistance(p, ring);
+      if (away > 2.8 || thick() < 0.25 + away * 0.26) return [];
+      if (beds.some((bed) => inside(p, [bed])) || !inside(p, rings)) return [];
+      return [[x, z, r, 0.8 + 1.1 * thick(), 0.8 + 0.5 * thick()]];
+    });
   });
-  mesh.castShadow = mesh.receiveShadow = true;
+  stand(reedPicture(54, 77), dense);
+  if (apart.length) stand(reedPicture(9, 41), apart);
+  return Object.assign(group, {
+    /** Dry, bent and dusted with snow, the reeds stand through the winter. */
+    setWinter(on: boolean) {
+      winter.value = on ? 1 : 0;
+    },
+  });
+}
+
+/** Long grass that leans out from the lawn over the water. */
+function bankGrass(
+  sites: { x: number; z: number; nx: number; nz: number }[],
+  level: number,
+  y: Ground,
+) {
+  const position: number[] = [],
+    normal: number[] = [],
+    color: number[] = [];
+  const rand = numbers(19);
+  for (let i = 0; i < 13; i++) {
+    const way = (rand() - 0.5) * 2.4,
+      long = 0.22 + rand() * 0.3,
+      root = (rand() - 0.5) * 0.4,
+      c = Math.cos(way),
+      s = Math.sin(way);
+    // Root, bend and tip of one blade, leaning toward +x.
+    const row = (t: number, side: number) => {
+      const out = long * t * (0.35 + 0.65 * t),
+        up = long * (1.15 * t - 0.95 * t * t),
+        w = 0.015 * side * (1 - t);
+      position.push(c * out - s * w - 0.1, up, root + s * out + c * w);
+      normal.push(0.2, 1, 0);
+      const light = 0.45 + 0.75 * t;
+      color.push(0.075 * light, 0.115 * light, 0.032 * light);
+    };
+    for (const [t, side] of [
+      [0, -1],
+      [0, 1],
+      [0.55, -1],
+      [0.55, -1],
+      [0, 1],
+      [0.55, 1],
+      [0.55, -1],
+      [0.55, 1],
+      [1, 0],
+    ])
+      row(t, side);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+  g.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
+  g.setAttribute("color", new T.Float32BufferAttribute(color, 3));
+  const mesh = new T.InstancedMesh(
+    g,
+    new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+    sites.length,
+  );
+  const m = new T.Matrix4(),
+    size = new T.Vector3();
+  sites.forEach(({ x, z, nx, nz }, i) => {
+    const k = 0.7 + 1.1 * swell(x * 1.7, z * 1.7) + rand() * 0.4,
+      d = rand() * 0.22;
+    m.makeRotationY(Math.atan2(-nz, nx) + (rand() - 0.5) * 0.7)
+      .scale(size.setScalar(k))
+      .setPosition(
+        x + nx * d,
+        Math.max(y(x, z), level + 0.09) - 0.02 - d * 0.2,
+        z + nz * d,
+      );
+    mesh.setMatrixAt(i, m);
+  });
+  mesh.receiveShadow = true;
   mesh.computeBoundingSphere();
   return mesh;
 }
@@ -388,6 +493,7 @@ export function boulder(seed: number) {
 
 function stones(
   sites: Site[],
+  sunk: Site[],
   level: number,
   y: Ground,
   snow: { value: number },
@@ -418,23 +524,33 @@ function stones(
     turn = new T.Euler(),
     q = new T.Quaternion(),
     tone = new T.Color();
+  const all = [
+    ...sites.map((site) => ({ site, wet: false })),
+    ...sunk.map((site) => ({ site, wet: true })),
+  ];
   for (let kind = 0; kind < 3; kind++) {
-    const some = sites.filter((_, i) => i % 3 === kind);
+    const some = all.filter((_, i) => i % 3 === kind);
     const mesh = new T.InstancedMesh(
       boulder(17 + kind * 9),
       material,
       some.length,
     );
-    some.forEach(([x, z, r], i) => {
-      const size = 0.34 + 0.95 * r * r;
+    some.forEach(({ site: [x, z, r], wet }, i) => {
+      const size = (wet ? 0.5 : 0.34) + 0.95 * r * r;
       q.setFromEuler(turn.set((r - 0.5) * 0.5, r * 37, 0.15 - r * 0.3));
       m.compose(
-        new T.Vector3(x, Math.max(level - 0.1, y(x, z)) + size * 0.12, z),
+        new T.Vector3(
+          x,
+          wet
+            ? level + size * 0.06
+            : Math.max(level - 0.1, y(x, z)) + size * 0.06,
+          z,
+        ),
         q,
         s.set(size * (1 + ((r * 7) % 0.5)), size * 0.8, size),
       );
       mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, tone.setHSL(0.1, 0.06, 0.4 + 0.14 * ((r * 13) % 1)));
+      mesh.setColorAt(i, tone.setHSL(0.1, 0.05, 0.13 + 0.06 * ((r * 13) % 1)));
     });
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
@@ -711,29 +827,53 @@ export function shore(
   time: { value: number },
 ) {
   const group = new T.Group();
-  const bank = bankMesh(pond, pools, paved, y, land, scans);
-  const beds = reedBeds(plan.reeds, pond.level, y, time);
+  const pads = paved.map((rings) => ({ rings, box: ringBounds(rings) }));
+  const hard = (x: number, z: number) =>
+    pads.some(
+      ({ rings, box: [a, b, c, d] }) =>
+        x > a && x < c && z > b && z < d && inside([x, z], rings),
+    );
+  const bank = bankMesh(pond, pools, hard, y, land, scans);
+  const beds = reedBeds(plan.reeds, pond, y, time);
+  const reedy = (p: Point) => plan.reeds.some((ring) => inside(p, [ring]));
+  // Where the lawn itself runs down to the water: grass hangs over, and boulders lie in groups.
+  const open = bankPoints(pond.rings, 0.3)
+    .flat()
+    .filter(
+      ({ x, z, nx, nz }) =>
+        !hard(x - nx * 1.1, z - nz * 1.1) &&
+        !reedy([x + nx * 0.8, z + nz * 0.8]),
+    );
+  const sedge = bankGrass(open, pond.level, y);
+  const lots = numbers(83);
+  const sunk = open
+    .filter(
+      ({ x, z }) => Math.sin(x * 0.23) + Math.sin(z * 0.31 + x * 0.07) > 0.7,
+    )
+    .flatMap(({ x, z, nx, nz }): Site[] => {
+      const d = 0.25 + lots() * 0.7;
+      return lots() < 0.3 ? [[x + nx * d, z + nz * d, lots()]] : [];
+    });
   const rocks = stones(
     plan.stones.flatMap((ring, i) => scatter(ring, 1.7, 50 + i)),
+    sunk,
     pond.level,
     y,
     land.snow,
   );
-  const reedy = (p: Point) => plan.reeds.some((ring) => inside(p, [ring]));
   const flock = birds((p) => inside(p, pond.rings) && !reedy(p), pond);
   const jets = new T.Group();
   for (const site of plan.fountain) jets.add(fountain(site, pond.level, time));
-  group.add(bank, beds, rocks, flock, jets);
+  group.add(bank, beds, sedge, rocks, flock, jets);
   return Object.assign(group, {
     setWinter(on: boolean) {
       flock.visible = jets.visible = !on;
-      // Dry reeds stand through the winter.
-      beds.material.color.setRGB(
-        ...((on ? dry : fresh) as [number, number, number]),
-      );
+      sedge.visible = !on;
+      beds.setWinter(on);
     },
     setRange(range: number) {
       flock.visible = !land.snow.value && range < 300;
+      sedge.visible = !land.snow.value && range < 220;
       rocks.visible = range < 900;
     },
   });
