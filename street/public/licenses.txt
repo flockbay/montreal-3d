@@ -72,6 +72,8 @@ https://www.openstreetmap.org/copyright
 Ville de Montréal, CC BY 4.0: hydrants, storm drains, manholes, back lanes and
 their condition, green lanes and traffic signals.
 https://donnees.montreal.ca
+Fences, gates, sheds, weeds and yard things along the back lanes are drawn by this
+project on the city's lot lines (assessment units, CC BY 4.0). No record shows their kind.
 BIXI Montréal, GBFS open data: station places and sizes.
 https://gbfs.velobixi.com/gbfs/gbfs.json
 
