@@ -2,7 +2,7 @@ import type { Drawing, Sign } from "./facades";
 import type { Point } from "./geo";
 import type { Store } from "./shops";
 import { tone } from "./craft.ts";
-import { kindOf, nounOf, type Kind } from "./shopKinds.ts";
+import { commonTrade, nounOf, tradeOf, type Kind } from "./shopKinds.ts";
 import { shopGlass } from "./surfaces.ts";
 
 type Box = Drawing["boxes"][number];
@@ -13,6 +13,7 @@ export type ShopFront = {
   kind: Kind;
   // From the city's survey or from the sign. A shop without one shows its trade.
   name: string;
+  // A real name. Nothing invented may stand beside it.
   known: boolean;
   civic: string;
   seed: number;
@@ -119,7 +120,8 @@ function busySpans(d: Drawing, boxes: Box[], skip: Set<number>) {
     }, [])
     .map(([l, r]): Span => [round(l), round(r)]);
 }
-const number = (address: string) => address.match(/^\d+/)?.[0] ?? "";
+// A range of numbers belongs to several doors and says none of them.
+const number = (address: string) => address.match(/^\d+(?![\d\u2013-])/)?.[0] ?? "";
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
 /** Names the shops of a drawing, gives every board its words and sets the glass in one plane. */
@@ -171,11 +173,12 @@ export function withShops(d: Drawing, stores: Store[]): Drawing {
       ([l, r, b, , , , words]) =>
         over([l, r], span) > 0.3 * Math.min(r - l, span[1] - span[0]) &&
         b < opening[3] + 2 &&
-        /\p{L}{3}/u.test(words),
+        /\p{L}{3}|\d{3}\D+\d{4}/u.test(words),
     );
     const words = mine.map((s) => s[6]).join(" ");
     const seed = seedOf(d.name + from);
-    const kind = kindOf([store?.name ?? "", words].join(" "), store?.kind, seed);
+    const known = Boolean(store || mine.length);
+    const kind = known ? tradeOf([store?.name ?? "", words].join(" ")) ?? "neutral" : commonTrade(seed);
     const name =
       store?.name ??
       mine.sort((p, q) => (q[3] - q[2]) * (q[1] - q[0]) - (p[3] - p[2]) * (p[1] - p[0]))[0]?.[6] ??
@@ -220,7 +223,7 @@ export function withShops(d: Drawing, stores: Store[]): Drawing {
       signs.push([
         round(mid - w / 2), round(mid + w / 2), round(b + 0.02), round(t - 0.02),
         round(v[2] + v[5] / 2 + 0.008), inkOn(v[6], seed),
-        signed ? nounOf(kind, seed) : name, v[6],
+        signed && !known ? nounOf(kind, seed) : name, v[6],
       ]);
       signed = true;
     }
@@ -230,7 +233,7 @@ export function withShops(d: Drawing, stores: Store[]): Drawing {
       .find(([u, v]) => u > span[0] - 0.1 && u < span[1] + 0.1 && v < opening[3] + 0.2);
     fronts.push({
       ...(plate ? { plate } : {}),
-      kind, name: wording(name), civic: number(store?.address ?? d.name), known: Boolean(store || mine.length), seed,
+      kind, name: wording(name), civic: number(store?.address ?? d.name), known, seed,
       opening: opening.map(round) as Rect,
       panes: panes.map((p) => p.map(round) as Rect),
       ...(door ? { door: door.map(round) as Rect } : {}),
@@ -258,7 +261,7 @@ export function lentFronts(d: Drawing, address: string, wide: number, tall: numb
   const signs: Sign[] = [];
   const fronts = d.fronts.map((f, i): ShopFront => {
     const seed = seedOf(address + i);
-    const kind = kindOf("", undefined, seed),
+    const kind = commonTrade(seed),
       name = nounOf(kind, seed);
     const own = (d.signs ?? []).filter((s) => s[7] && s[1] - s[0] > 0.8 && over([s[0], s[1]], [f.opening[0], f.opening[1]]) > 0.5 * (s[1] - s[0]));
     for (const [l, r, b, t, out, ink, , board] of own) signs.push([...ends(l, r), b * tall, t * tall, out, ink, name, board]);
@@ -311,9 +314,9 @@ const boards = [
 const paints = ["#233e37", "#55433c", "#282928", "#c9beab", "#433534", "#263744"];
 
 /** The front of a surveyed shop that no photo shows: `w` metres wide, `h` high. */
-export function plainFront(name: string, use: string, w: number, h: number, address = "") {
+export function plainFront(name: string, w: number, h: number, address = "") {
   const seed = seedOf(name);
-  const kind = kindOf(name, use, seed);
+  const kind = tradeOf(name) ?? "neutral";
   const boxes: Box[] = [],
     signs: Sign[] = [];
   const put = (l: number, r: number, b: number, t: number, z: number, depth: number, color: string, surface?: number) =>

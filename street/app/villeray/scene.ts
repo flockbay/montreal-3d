@@ -375,6 +375,9 @@ export async function start(
     },
   );
   world.add(fronts);
+  life.bikes.then((places) => {
+    if (places && !signal.aborted) fronts.avoid(places);
+  });
   const water =
     fields && openWater(data, fields, paths, dome.uniforms, light, phone);
   if (water) world.add(water);

@@ -25,7 +25,8 @@ export const kinds = [
   "furniture",
   "daycare",
   "studio",
-  "goods",
+  // A shop whose name tells no trade.
+  "neutral",
 ] as const;
 export type Kind = (typeof kinds)[number];
 
@@ -35,47 +36,48 @@ const plain = (text: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 
-// The first match wins, so a narrow trade comes before a broad one.
-const signs: [Kind, RegExp][] = [
-  ["bicycles", /velo|bicycl|cyclerie/],
-  ["fruit", /fruit|legume|jardin du parc/],
-  ["bakery", /boulang|patiss|pain\b|gateau|viennois|chocol|creme glac|cremerie|ptit atelier|baguette/],
-  ["butcher", /bouch|charcut|poisson|fromag|poulet cru/],
-  ["cafe", /\bcaf+[eè]\b|cafe|espresso|starbucks|tim hortons|cafeteria|\bthe\b|bubble tea/],
-  ["bar", /\bbar\b|brasserie|pub\b|taverne|biere artis|billard|buvette/],
-  ["restaurant", /restaurant|pizz|sushi|pho\b|poke|taco|tortas|grillade|trattoria|cantine|dejeuner|cuisine|resto|burger|deli\b|sandwich|casse.croute|shawarma|kebab|bistro|traiteur|dumpling|rotisserie|crepe|lokma|cone|mcdonald/],
-  ["grocery", /depanneur|epicer|marche\b|superm|alimenta|tabagie|couche.tard|biere|vins?\b|sqdc|\bmaxi\b|convenience|iga\b|metro\b/],
-  ["pharmacy", /pharma|jean coutu|proximed|sante naturelle|naturiste/],
-  ["fabric", /textile|tissu|draper|rideau|couture|coudre|laine|mercerie|decorabi|corseti/],
-  ["cleaner", /nettoy|buand|lavo|teintur|tailleur|dry clean|pressing|retouche/],
-  ["cobbler", /cordonn|chaussure|soulier/],
-  ["hair", /coiff|barb|coupe\b|hair|salon d(e|u) cheveux/],
-  ["beauty", /ongle|beaute|esthet|spa\b|tatou|tattoo|piercing|epilation|massoth|bronz|sourcil|parfum|nail/],
-  ["clinic", /clinique|dent|physio|medic|veterin|osteo|denturo|optic|optom|lunett|visuel|audio|oreille|orthop|sante|chiro|posture|sourire|naturop/],
-  ["daycare", /garderie|cpe\b|petits|academie|enfant|momes|coccinelle|papillon/],
-  ["flowers", /fleur|floral/],
-  ["jewels", /bijou|\bor\b|diamant|horlog|montre|comptant|beads|billes/],
-  ["books", /librair|livre|papeterie|bouquin|imprim/],
-  ["hardware", /quincail|peinture|plomb|electrique|vitrerie|serrur|reno|outil|pneu|pompe/],
-  ["electronics", /electron|mobile|cellul|informatique|ordinateur|laptop|phone|fido|rogers|bell\b|telus|videotron|radio|internet/],
-  ["furniture", /meuble|matelas|mobilier|galerie|art\b|cadres|encadr|piano|lutherie|decor|electromen|antiqu/],
-  ["office", /notaire|avocat|impot|comptab|assur|immobil|immigration|voyage|caisse|banque|bureau|services? financ|cpa\b|transfert|syndicat|association|eglise|temple|mosquee|conduite|architect/],
-  ["studio", /yoga|danse|studio|boxe|karate|gym|atelier|ecole|centre/],
-  ["clothes", /boutique|vetement|mode\b|moda|chandail|robe|fourrur|friperie|lingerie|select|couturier|jeans/],
-];
+// Words that name a trade and nothing else. A brand or a doubtful word is left out,
+// because the window would then show a trade that the shop may not have.
+const trades: [Kind, RegExp][] = [
+  ["bakery", /boulangeries?|boulanger|patisseries?|patissier/],
+  ["butcher", /boucheries?|boucher|charcuteries?/],
+  ["cafe", /cafe(?! internet)|caffe|cafeteria/],
+  ["bar", /taverne|brasserie|pub|buvette|(?<!gaz |sushi |salad )bar(?! (a|au|laitier|optique)\b)/],
+  ["restaurant", /restaurants?|resto|pizzeria|pizzas?|sushis?|rotisserie|bistrot?|trattoria|creperie/],
+  ["grocery", /depanneur|epicerie|supermarche|alimentation/],
+  ["fruit", /fruiterie|fruits (et|&) legumes/],
+  ["pharmacy", /pharmacie|pharmaciens?|pharmacienne/],
+  ["fabric", /textiles?|tissus?|mercerie|rideaux|accessoires de couture/],
+  ["cleaner", /nettoyeurs?|nettoyage a sec|buanderie|lavoir|teinturerie/],
+  ["cobbler", /cordonnerie|cordonnier|chaussures/],
+  ["hair", /coiffure|coiffeurs?|coiffeuses?|barbier|barber ?shop/],
+  ["beauty", /ongles|onglerie|manucure|esthetique(?! auto)|estheticienne|(salon|institut) de beaute/],
+  ["clinic", /clinique|dentiste|dentaire|denturologiste|physiotherapie|optometristes?|opticiens?|veterinaire|osteopathie|osteopathe|chiropraticien/],
+  ["daycare", /garderie|cpe|centre de la petite enfance/],
+  ["flowers", /fleuristes?/],
+  ["jewels", /bijouterie|joaillerie|horlogerie|bijoux/],
+  ["books", /librairie/],
+  ["hardware", /quincaillerie/],
+  ["bicycles", /velos?|bicycles?|bicyclettes?/],
+  ["electronics", /electronique|informatique/],
+  ["furniture", /meubles|ameublement|matelas/],
+  ["office", /notaires?|avocate?s?|comptables?|assurances?|agence de voyages?|immobilier|banque|caisse populaire/],
+  ["studio", /yoga|pilates|(studio|ecole) de danse/],
+  ["clothes", /vetements?|friperie|lingerie/],
+].map(([kind, words]) => [kind as Kind, new RegExp(`\\b(?:${(words as RegExp).source})\\b`)]);
 
-// The city's own classes of use, for a shop whose name says nothing.
-const uses: Record<string, Kind[]> = {
-  A: ["grocery", "bakery", "grocery"],
-  B: ["clothes", "goods", "books"],
-  C: ["furniture", "goods"],
-  D: ["restaurant", "cafe", "restaurant"],
-  E: ["cleaner", "office", "goods"],
-  F: ["clinic", "office"],
-  G: ["office"],
-  H: ["hair", "beauty"],
-  I: ["office", "studio"],
-};
+/** The trade that a real name says outright, or nothing. The first trade in the words counts. */
+export function tradeOf(words: string): Kind | undefined {
+  const text = plain(words);
+  let best: Kind | undefined,
+    first = Infinity;
+  for (const [kind, pattern] of trades) {
+    const at = text.search(pattern);
+    if (at >= 0 && at < first) [first, best] = [at, kind];
+  }
+  return best;
+}
+
 const common: Kind[] = [
   "grocery",
   "hair",
@@ -90,14 +92,8 @@ const common: Kind[] = [
   "books",
   "office",
 ];
-
-/** From its words first, then from the city's class of use, then something common on these streets. */
-export function kindOf(words: string, use: string | undefined, seed: number): Kind {
-  const text = plain(words);
-  for (const [kind, pattern] of signs) if (pattern.test(text)) return kind;
-  const choices = (use && uses[use]) || common;
-  return choices[seed % choices.length];
-}
+/** A trade common on these streets, for a shop window without any name. */
+export const commonTrade = (seed: number) => common[seed % common.length];
 
 const nouns: Record<Kind, string[]> = {
   cafe: ["Café"],
@@ -125,13 +121,13 @@ const nouns: Record<Kind, string[]> = {
   furniture: ["Meubles"],
   daycare: ["Garderie"],
   studio: ["Atelier"],
-  goods: ["Boutique"],
+  neutral: ["Commerce"],
 };
 /** The plain French word for a kind of shop. Never a made-up brand. */
 export const nounOf = (kind: Kind, seed: number) =>
   nouns[kind][seed % nouns[kind].length];
 
-// What the glass of such a shop says in small letters.
+// What the glass of a shop without a name says in small letters. A named shop never shows these.
 export const offers: Record<Kind, string[]> = {
   cafe: ["Espresso", "Cappuccino", "Thé", "Pâtisseries"],
   restaurant: ["Midi express", "Table d'hôte", "Pour emporter", "Livraison"],
@@ -146,7 +142,7 @@ export const offers: Record<Kind, string[]> = {
   pharmacy: ["Ordonnances", "Santé", "Beauté"],
   clinic: ["Sur rendez-vous", "Nouveaux patients"],
   office: ["Sur rendez-vous", "Bienvenue"],
-  clothes: ["Nouveautés", "Soldes", "Pour elle et lui"],
+  clothes: ["Nouveautés", "Pour elle et lui"],
   fabric: ["Tissus au mètre", "Rideaux", "Fil et boutons"],
   jewels: ["Or", "Montres", "Réparations"],
   cobbler: ["Talons", "Semelles", "Clés"],
@@ -158,7 +154,7 @@ export const offers: Record<Kind, string[]> = {
   furniture: ["Meubles", "Lampes", "Décoration"],
   daycare: ["Places disponibles", "0 à 5 ans"],
   studio: ["Cours", "Inscriptions"],
-  goods: ["Cadeaux", "Nouveautés", "Soldes"],
+  neutral: [],
 };
 
 /** The display that stands for a kind behind the glass. */
@@ -188,5 +184,5 @@ export const scenes = {
   furniture: "sofa",
   daycare: "toys",
   studio: "studio",
-  goods: "cases",
+  neutral: "screened",
 } as const satisfies Record<Kind, string>;

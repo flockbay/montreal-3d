@@ -9,7 +9,7 @@ const triangles = Object.fromEntries(shapes.map((s) => [s, shapeOf(s).attributes
 test("every kind of shop has a full room that stays behind the glass", () => {
   for (const kind of kinds)
     for (const w of [2.6, 5, 9]) {
-      const { front } = plainFront("Essai " + w, "A", w, 3.4);
+      const { front } = plainFront("Essai " + w, w, 3.4);
       let parts = 0, cost = 0;
       const room = furnish({ ...front, kind }, (shape, u, v, z, a, h, d, color) => {
         parts++;

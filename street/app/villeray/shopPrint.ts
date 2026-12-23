@@ -160,8 +160,8 @@ export function signPrint(ink: Ink, w: number, h: number, text: string, color: s
   if (board && seed % 5 === 1) { ink.lineWidth = h * 0.02; ink.strokeRect(h * 0.05, h * 0.05, w - h * 0.1, h * 0.9); }
 }
 
-/** The name on the glass, with what the shop offers below it. */
-export function glassPrint(ink: Ink, w: number, h: number, name: string, kind: Kind, seed: number) {
+/** The name on the glass, over a few words when there are any. */
+export function glassPrint(ink: Ink, w: number, h: number, name: string, kind: Kind, seed: number, list: string[]) {
   const face = style(kind, seed + 1);
   const color = ["#fbf6e8", "#f3dfa4", "#ffffff"][seed % 3];
   ink.fillStyle = ink.strokeStyle = color;
@@ -176,11 +176,12 @@ export function glassPrint(ink: Ink, w: number, h: number, name: string, kind: K
   const lines = wrap(words, main.length > 14 ? 2 : 1);
   const size = (h * 0.42) / lines.length;
   lines.forEach((l, i) => line(ink, l, face, w / 2, h * (0.24 + (i - (lines.length - 1) / 2) * 0.24), size * 1.2, w * 0.96));
+  if (list.length) {
   ink.lineWidth = Math.max(1, h * 0.008);
   ink.beginPath(); ink.moveTo(w * 0.3, h * 0.53); ink.lineTo(w * 0.7, h * 0.53); ink.stroke();
-  const list = offers[kind];
   line(ink, list.slice(0, 2).join("  •  "), "narrow", w / 2, h * 0.66, h * 0.12, w * 0.9);
   line(ink, list.slice(2, 4).join("  •  "), "narrow", w / 2, h * 0.83, h * 0.12, w * 0.9);
+  }
   ink.shadowColor = "transparent";
 }
 export function hoursPrint(ink: Ink, w: number, h: number, seed: number) {
@@ -215,7 +216,7 @@ export function numberPrint(ink: Ink, w: number, h: number, number: string, plat
   line(ink, number, "slab", w / 2, h * 0.55, h * (plate ? 0.66 : 0.85), w * 0.9);
 }
 const papers = ["#f6d743", "#f28a30", "#f4f1e8", "#e85a8a", "#8cc6e0", "#d9e8a4", "#f4f1e8"];
-/** Notices, specials and posters taped inside the glass. */
+/** Notices and posters taped inside the glass. */
 export function posterPrint(ink: Ink, w: number, h: number, kind: Kind, seed: number) {
   const random = dice(seed);
   const paper = random.of(papers);
@@ -225,9 +226,8 @@ export function posterPrint(ink: Ink, w: number, h: number, kind: Kind, seed: nu
   const dark = "#20242a";
   if (pick === 0) {
     ink.fillStyle = "#c22a22"; ink.fillRect(0, 0, w, h * 0.34); ink.fillStyle = "#fff";
-    line(ink, "SPÉCIAL", "heavy", w / 2, h * 0.18, h * 0.17, w * 0.86);
-    ink.fillStyle = dark; line(ink, random.of(offers[kind]), "slab", w / 2, h * 0.52, h * 0.12, w * 0.86);
-    ink.fillStyle = "#c22a22"; line(ink, `${2 + (seed % 9)},99 $`, "heavy", w / 2, h * 0.78, h * 0.22, w * 0.86);
+    line(ink, "ICI", "heavy", w / 2, h * 0.18, h * 0.2, w * 0.86);
+    ink.fillStyle = dark; offers[kind].slice(0, 2).forEach((o, i) => line(ink, o, "slab", w / 2, h * (0.54 + i * 0.22), h * 0.13, w * 0.86));
   } else if (pick === 1) {
     ink.fillStyle = dark; ink.fillRect(w * 0.06, h * 0.05, w * 0.88, h * 0.5);
     ink.fillStyle = paper; ink.beginPath(); ink.arc(w / 2, h * 0.3, w * 0.24, 0, 7); ink.fill();
@@ -241,8 +241,7 @@ export function posterPrint(ink: Ink, w: number, h: number, kind: Kind, seed: nu
     ink.beginPath(); ink.moveTo(w * 0.41, h * 0.36); ink.lineTo(w * 0.42, h * 0.27); ink.lineTo(w * 0.49, h * 0.32); ink.moveTo(w * 0.59, h * 0.36); ink.lineTo(w * 0.58, h * 0.27); ink.lineTo(w * 0.51, h * 0.32); ink.fill();
     ink.fillStyle = dark; for (let i = 0; i < 4; i++) ink.fillRect(w * 0.15, h * (0.75 + i * 0.055), w * (0.7 - 0.2 * (i === 3 ? 1 : 0)), h * 0.016);
   } else if (pick === 3) {
-    ink.fillStyle = "#c22a22"; line(ink, "SOLDE", "heavy", w / 2, h * 0.3, h * 0.26, w * 0.88);
-    line(ink, `${20 + 10 * (seed % 4)} %`, "heavy", w / 2, h * 0.66, h * 0.36, w * 0.88);
+    ink.fillStyle = "#c22a22"; line(ink, "BIENVENUE", "heavy", w / 2, h * 0.5, h * 0.26, w * 0.88);
   } else if (pick === 4) {
     // A handwritten notice.
     ink.strokeStyle = "#2a3a78"; ink.lineWidth = Math.max(1, h * 0.012);
@@ -254,25 +253,37 @@ export function posterPrint(ink: Ink, w: number, h: number, kind: Kind, seed: nu
   }
 }
 /** Chalk on black board, for a menu in the window or a stand on the sidewalk. */
-export function chalkPrint(ink: Ink, w: number, h: number, kind: Kind, seed: number) {
+export function chalkPrint(ink: Ink, w: number, h: number, title: string, list: string[], seed: number) {
   ink.fillStyle = "#23282a"; ink.fillRect(0, 0, w, h);
   const g = ink.createLinearGradient(0, 0, w, h); g.addColorStop(0, "rgba(255,255,255,.07)"); g.addColorStop(0.6, "rgba(255,255,255,0)"); ink.fillStyle = g; ink.fillRect(0, 0, w, h);
   ink.textAlign = "center"; ink.textBaseline = "middle"; ink.fillStyle = "#f4efe0";
-  line(ink, nounOf(kind, seed), "script", w / 2, h * 0.15, h * 0.13, w * 0.86);
+  const words = splitWords(title)[0].split(" "),
+    lines = wrap(words, list.length ? 1 : Math.min(3, words.length));
+  lines.forEach((l, i) => line(ink, l, "script", w / 2, h * (0.15 + i * 0.16), h * 0.13, w * 0.86));
   ink.fillStyle = ["#f0c75a", "#f2a2a0", "#a8d8c0"][seed % 3];
-  line(ink, ["Bienvenue!", "Aujourd'hui", "Spécial du jour"][seed % 3], "narrow", w / 2, h * 0.32, h * 0.085, w * 0.8);
+  line(ink, seed % 2 ? "Bienvenue" : "Entrez", "narrow", w / 2, h * (list.length ? 0.32 : 0.76), h * (list.length ? 0.085 : 0.13), w * 0.8);
   ink.fillStyle = "#f4efe0";
-  offers[kind].slice(0, 4).forEach((o, i) => line(ink, o, "slab", w / 2, h * (0.48 + i * 0.125), h * 0.08, w * 0.84));
+  list.slice(0, 4).forEach((o, i) => line(ink, o, "slab", w / 2, h * (0.48 + i * 0.125), h * 0.08, w * 0.84));
 }
+/** The card on a door that only says one may come in. */
+export function welcomePrint(ink: Ink, w: number, h: number, seed: number) {
+  const [paper, letters] = [["#f7f4ea", "#b3261e"], ["#1f4a3c", "#f7f4ea"], ["#22282c", "#f6dc9a"]][seed % 3];
+  ink.fillStyle = paper; ink.fillRect(0, 0, w, h);
+  ink.strokeStyle = letters; ink.lineWidth = h * 0.03; ink.strokeRect(h * 0.07, h * 0.07, w - h * 0.14, h * 0.86);
+  ink.fillStyle = letters; ink.textAlign = "center"; ink.textBaseline = "middle";
+  line(ink, seed % 2 ? "ENTREZ" : "OUVERT", "narrow", w / 2, h * 0.53, h * 0.5, w * 0.8);
+}
+/** Which way the door opens, over a row of plain card marks. */
 export function stickersPrint(ink: Ink, w: number, h: number, seed: number) {
   const random = dice(seed);
-  const n = 6, c = h * 0.4;
-  for (let i = 0; i < n; i++) {
-    const x = (i % 3) * (w / 3), y = Math.floor(i / 3) * (h / 2);
-    ink.fillStyle = random.of(["#1f4a86", "#f2f0e8", "#d8402e", "#efb42c", "#2f7a4f"]);
-    ink.beginPath(); ink.roundRect(x + 2, y + 2, w / 3 - 5, c, c * 0.12); ink.fill();
-    ink.fillStyle = random.of(["#ffffff", "#20242a", "#f0c23c"]);
-    if (random() < 0.5) ink.fillRect(x + w * 0.05, y + c * 0.55, w * 0.2, c * 0.16); else { ink.beginPath(); ink.arc(x + w / 6, y + c * 0.52, c * 0.24, 0, 7); ink.fill(); }
+  ink.fillStyle = "#f2f0e8"; ink.fillRect(0, 0, w, h * 0.42);
+  ink.fillStyle = "#20242a"; ink.textAlign = "center"; ink.textBaseline = "middle";
+  line(ink, seed % 2 ? "POUSSEZ" : "TIREZ", "narrow", w / 2, h * 0.23, h * 0.32, w * 0.86);
+  for (let i = 0; i < 3; i++) {
+    const x = i * (w / 3), y = h * 0.52;
+    ink.fillStyle = random.of(["#1f4a86", "#f2f0e8", "#2f7a4f", "#5a6066"]);
+    ink.beginPath(); ink.roundRect(x + 2, y, w / 3 - 5, h * 0.44, h * 0.05); ink.fill();
+    ink.fillStyle = "#c9ccd0"; ink.fillRect(x + w * 0.05, y + h * 0.14, w * 0.2, h * 0.08);
   }
 }
 

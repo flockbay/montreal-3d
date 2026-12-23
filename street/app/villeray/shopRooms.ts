@@ -529,6 +529,24 @@ const settings: Record<(typeof scenes)[Kind], (room: Room, kind: Kind) => void> 
     framed(room, 3);
     put("box", left + 0.7, floor, -depth + 0.4, 0.5, 1.3, 0.55, "#b9bdbd");
   },
+  // Frosted glass or blinds before a plain counter: a shop that keeps its trade to itself.
+  screened(room) {
+    const { random, left, right, depth, put, floor, top, door, sill } = room;
+    shell(room, random.of(["#dcdad2", "#d3d8d8", "#e2dccf"]), random.of(["#a9a49a", "#9a8a74"]), "tiles");
+    tubes(room, 2);
+    counter(room, (left + right) / 2, -2.3, Math.max(1.2, (right - left) * 0.45), random.of(["#8a6a48", "#d9d7d0", "#5b6468"]), "#efede5", "boards");
+    const spans = door ? [[left, door[0] - 0.03], [door[1] + 0.03, right]] : [[left, right]];
+    const frosted = random() < 0.5,
+      height = Math.min(1.15, (top - sill) * 0.6);
+    for (const [a, b] of spans) {
+      if (b - a < 0.2) continue;
+      if (frosted) put("box", (a + b) / 2, sill - 0.1, -0.02, b - a, height + 0.1, 0.01, "#dfe6e5");
+      else for (let v = top - 0.1; v > sill + 0.25; v -= 0.06) put("box", (a + b) / 2, v, -0.05, b - a, 0.008, 0.045, "#dcd8cd", { pitch: 0.75 });
+    }
+    for (const [a, b] of bays(room)) if (random() < 0.5) plant(room, random() < 0.5 ? a + 0.2 : b - 0.2, -0.45, random.between(0.9, 1.4));
+    framed(room, 2);
+    put("box", left + 0.8, floor, -depth + 0.4, 0.8, 1.2, 0.45, "#a9aaa6");
+  },
   toys(room) {
     const { random, left, right, depth, put, floor } = room;
     shell(room, "#f0dfae", "#c98f55", "boards");

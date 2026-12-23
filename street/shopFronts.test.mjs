@@ -62,7 +62,7 @@ test("a reading cut inside a word loses that word", () => {
 test("an unphotographed shop still gets a door, glass and its own name", () => {
   for (const w of [2.4, 4, 7.5, 11])
     for (const name of ["Loretta", "Dépanneur Jean", "Oblic", "Maps", "Urad"]) {
-      const { front, boxes, signs } = plainFront(name, "D", w, 3.4);
+      const { front, boxes, signs } = plainFront(name, w, 3.4);
       assert.ok(front.door[1] - front.door[0] > 0.6, name + w);
       assert.ok(front.panes.length >= 2);
       assert.equal(signs[0][6], name);
@@ -77,7 +77,7 @@ test("a borrowed shop front keeps its glass and boards but not its name", () => 
   assert.deepEqual(fronts[0].opening, [-2, 4, 0, 2.6 * 1.5]);
   assert.deepEqual(fronts[0].door.map((n) => n + 0), [-2, 0, 0, 2.2 * 1.5]);
   assert.equal(fronts[0].known, false);
-  assert.equal(fronts[0].civic, "375");
+  assert.equal(fronts[0].civic, "");
   assert.equal(signs[0][6], fronts[0].name);
   assert.doesNotMatch(JSON.stringify([fronts, signs]), /Chez Nom/);
   assert.deepEqual(lentFronts({}, "1", 1, 1, false), {});
