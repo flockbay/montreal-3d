@@ -17,6 +17,7 @@ import { storefronts } from "./storefront";
 import { network, signs, pickPole } from "./streetFurniture";
 import { parkScene, type Park } from "./park";
 import { stadium } from "./landmarks/stadium";
+import { streetLife } from "./streetLife";
 import {
   pickRoute,
   routeCenter,
@@ -270,6 +271,19 @@ export async function start(
   const arena = stadium(data.heights, paths.snow, [surface.material], phone);
   world.add(arena);
   paths.grass.mesh.receiveShadow = true;
+  const life = streetLife(
+    render,
+    data.heights,
+    paths.snow,
+    architecture.cuts,
+    phone,
+    (shadows) => {
+      if (shadows) render.shadowMap.needsUpdate = true;
+      refresh();
+    },
+    signal,
+  );
+  world.add(life);
   const dome = skyDome(phone, refresh);
   world.add(dome);
   const orbit = new OrbitControls(camera, canvas);
@@ -312,6 +326,7 @@ export async function start(
     architecture.setWinter(season === "winter");
     park?.setWinter(season === "winter");
     arena.setWinter(season === "winter");
+    life.setSeason(season, sky);
     const turf = paths.grassTint.value;
     if (season === "autumn") turf.setRGB(1.55, 0.91, 0.72);
     else if (season === "spring") turf.setRGB(0.96, 1.25, 1.01);
@@ -593,7 +608,10 @@ export async function start(
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
-    if (dirty) lens.reset();
+    if (dirty) {
+      life.follow(camera);
+      lens.reset();
+    }
     if (lens.take(world, camera, light.frame)) proceed();
     canvas.dataset.frames = String(lens.taken);
     if (dirty) {
