@@ -1,7 +1,8 @@
 import { tourFrames } from "./trial";
 import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
-import { skyDome } from "./daylight";
+import { daylight, skyDome, type Sky } from "./light";
+import { film } from "./film";
 import { gestures } from "./navigation";
 import {
   signTarget,
@@ -170,32 +171,20 @@ export async function start(
   const rows = [...shops, ...places(data, drawings)];
   let fronts: T.Group | undefined,
     retail = true;
-  const world = new T.Scene(),
-    sky = new T.Color("#c7e1e9");
-  world.background = sky;
-  const fog = new T.Fog(sky, 80, 680);
-  world.fog = fog;
-  const render = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
-  render.setPixelRatio(Math.min(devicePixelRatio, 1.65));
-  const camera = new T.PerspectiveCamera(48, 1, 0.2, 9500);
-  const sun = new T.DirectionalLight("#fff1da", 2.03);
+  const world = new T.Scene();
+  const render = new T.WebGLRenderer({
+    canvas,
+    antialias: false,
+    alpha: false,
+    powerPreference: "high-performance",
+  });
+  render.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.65 : 2));
   render.shadowMap.enabled = true;
   render.shadowMap.type = T.PCFShadowMap;
   render.shadowMap.autoUpdate = false;
-  sun.position.set(-4, 7, 3);
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, {
-    top: 68,
-    bottom: -68,
-    left: -68,
-    right: 68,
-    near: 2,
-    far: 330,
-  });
-  sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.normalBias = 0.075;
-  sun.shadow.bias = -0.00018;
-  const ambient = new T.HemisphereLight("#fcffff", "#ffe4d1", 1.46);
+  const camera = new T.PerspectiveCamera(48, 1, 0.2, 9500);
+  const light = daylight(phone);
+  const lens = film(render, phone);
   const yards = await unpacked(yardFile);
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, records),
@@ -265,9 +254,7 @@ export async function start(
     blocks,
     architecture,
     trees,
-    sun,
-    ambient,
-    sun.target,
+    light.group,
   );
   world.traverse((o) => {
     if (o instanceof T.Mesh) {
@@ -279,8 +266,7 @@ export async function start(
   const park = fields && parkScene(fields, data.heights, paths.snow, refresh);
   if (park) world.add(park);
   paths.grass.mesh.receiveShadow = true;
-  const lightDirection = new T.Vector3(-75, 120, 65);
-  const dome = skyDome(sky, lightDirection);
+  const dome = skyDome(phone, refresh);
   world.add(dome);
   const orbit = new OrbitControls(camera, canvas);
   orbit.disconnect();
@@ -298,41 +284,25 @@ export async function start(
   const keys = new Set<string>();
   const y = (x: number, z: number) => height(data.heights, x, z);
   const params = new URLSearchParams(location.search);
-  const skyColors = {
-    spring: {
-      horizon: "#d8e7ec",
-      zenith: "#609ece",
-      sun: "#fff5df",
-      height: 99,
-    },
-    summer: {
-      horizon: "#c7e1e9",
-      zenith: "#548fc2",
-      sun: "#fff1da",
-      height: 120,
-    },
-    autumn: {
-      horizon: "#f2ddc4",
-      zenith: "#648ebb",
-      sun: "#ffdfb0",
-      height: 72,
-    },
-    winter: {
-      horizon: "#e3eaf5",
-      zenith: "#86a7c7",
-      sun: "#fff6ed",
-      height: 51,
-    },
+  const weather: Record<
+    Season,
+    { sky: Sky; sun: string; height: number; power: number; fill: number }
+  > = {
+    spring: { sky: "summer", sun: "#fff0dc", height: 44, power: 6.2, fill: 0.62 },
+    summer: { sky: "summer", sun: "#ffeed6", height: 48, power: 6.8, fill: 0.5 },
+    autumn: { sky: "winter", sun: "#ffdcb0", height: 29, power: 6.2, fill: 0.5 },
+    winter: { sky: "winter", sun: "#ffe9d2", height: 23, power: 4.6, fill: 0.55 },
   };
   function setSeason(season: Season) {
-    const light = skyColors[season];
-    sky.set(light.horizon);
-    fog.color.copy(sky);
-    sun.color.set(light.sun);
-    lightDirection.y = light.height;
-    sun.position.copy(sun.target.position).add(lightDirection);
-    dome.illuminate(light.zenith);
-    ambient.groundColor.set(season === "winter" ? "#d1e1f3" : "#ffe4d1");
+    const { sky, sun, height, power, fill } = weather[season];
+    light.set(sky, height, sun, power, fill);
+    dome.show(sky).catch(() => console.warn("Sky unavailable"));
+    dome.uniforms.strength.value = 1.15;
+    lens.look.sunWay.copy(light.direction);
+    lens.look.air.set(sky === "summer" ? "#b4cde2" : "#cfd6da");
+    lens.look.glow.set(sky === "summer" ? "#f1ecdf" : "#ffe9c8");
+    lens.look.exposure = 1.12;
+    center = [Infinity, Infinity];
     trees.setSeason(season);
     paths.snow.value = season === "winter" ? 1 : 0;
     architecture.setWinter(season === "winter");
@@ -511,10 +481,13 @@ export async function start(
     close = undefined;
   }
   let ready = false;
+  function proceed() {
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
   function refresh() {
     if (!ready || signal.aborted) return;
     dirty = true;
-    if (!frame) frame = requestAnimationFrame(draw);
+    proceed();
   }
   const navigation = gestures(
     canvas,
@@ -588,8 +561,6 @@ export async function start(
       architecture.focus(t.x, t.z, near, middle);
       center = [t.x, t.z];
       paths.update(t.x, t.z, close.approaches);
-      sun.target.position.copy(t);
-      sun.position.copy(t).add(lightDirection);
       render.shadowMap.needsUpdate = true;
     }
     architecture.visible = municipalOn && r < 500;
@@ -607,20 +578,18 @@ export async function start(
     bikeRoutes.visible = paths.bikes && r >= 115;
     bikeRoutes.material.linewidth = r > 1800 ? 2.8 : 4.5;
     bikeRoutes.material.depthTest = r < 430;
-    if (sun.castShadow !== r < 165) {
-      sun.castShadow = r < 165;
+    if (light.follow(t.x, t.y, t.z, walking ? 20 : r))
       render.shadowMap.needsUpdate = true;
-    }
     camera.fov = walking ? (camera.aspect < 0.8 ? 94 : 71) : 48;
-    fog.near = r * 0.75 + 90;
-    fog.far = r * 2 + 560;
+    lens.look.haze(r * 0.9 + 80, r * 2 + 3200);
+    lens.look.corners = T.MathUtils.clamp(r * 0.022, 1.1, 14);
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
-    camera.far = Math.max(800, r * 2.3 + 850);
+    camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
+    if (dirty) lens.reset();
+    if (lens.take(world, camera, light.frame)) proceed();
+    canvas.dataset.frames = String(lens.taken);
     if (dirty) {
-      dome.visible = r < 165;
-      dome.position.copy(camera.position);
-      render.render(world, camera);
       canvas.dataset.range = r.toFixed(2);
       const heading = walking ? yaw : orbit.getAzimuthalAngle();
       canvas.dataset.center = [t.x, t.z, heading]
@@ -1078,10 +1047,10 @@ export async function start(
         if (m instanceof T.InstancedMesh) m.dispose();
       }
     });
+    lens.dispose();
     render.dispose();
   });
-  const season = seasonFrom(params.get("season"));
-  if (season !== "summer") setSeason(season);
+  setSeason(seasonFrom(params.get("season")));
   ready = true;
   document.fonts.ready.then(() => {
     stamps.clear();

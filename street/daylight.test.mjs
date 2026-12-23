@@ -1,34 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { skyDome } from "./app/villeray/daylight.ts";
-import { Vector3, Color } from "three";
+import { Mesh, Vector3 } from "three";
+import { daylight } from "./app/villeray/light.ts";
+import skies from "./app/villeray/skies.ts";
 
-test("the horizon blends into fog and the sky brightens towards the sun", () => {
-  const horizon = new Color("#c7e1e9");
-  const sky = skyDome(horizon, new Vector3(-75, 120, 65));
-  const p = sky.geometry.attributes.position,
-    c = sky.geometry.attributes.color;
-  const at = (v) => {
-    let nearest = 0,
-      d = Infinity;
-    for (let i = 0; i < p.count; ++i) {
-      const gap = new Vector3()
-        .fromBufferAttribute(p, i)
-        .normalize()
-        .distanceTo(v);
-      if (gap < d) {
-        nearest = i;
-        d = gap;
-      }
-    }
-    return new Color().fromBufferAttribute(c, nearest);
-  };
-  assert.equal(at(new Vector3(1, 0, 0)).getHex(), horizon.getHex());
-  assert.ok(at(new Vector3(0, 1, 0)).r < horizon.r);
-  assert.ok(
-    at(new Vector3(-75, 120, 65).normalize()).r >
-      at(new Vector3(75, 120, -65).normalize()).r,
-  );
-  assert.equal(sky.material.fog, false);
-  assert.equal(sky.material.depthWrite, false);
+const light = daylight(false);
+light.set("summer", 48, "#ffffff", 6, 0.6);
+const suns = light.group.children.filter((o) => o.isDirectionalLight);
+
+test("the sun shines from where it stands in the photographed sky", () => {
+  for (const sky of ["summer", "winter"]) {
+    const [x, , z] = skies[sky].sun;
+    light.set(sky, 30, "#ffffff", 6, 0.6);
+    const flat = Math.hypot(light.direction.x, light.direction.z);
+    assert.ok(
+      (light.direction.x * x + light.direction.z * z) / flat / Math.hypot(x, z) >
+        0.999,
+    );
+    assert.ok(Math.abs(light.direction.y - 0.5) < 1e-6);
+  }
+});
+
+test("shadow maps follow the view in steps and grow with its range", () => {
+  assert.ok(light.follow(0, 0, 0, 100));
+  assert.ok(!light.follow(5, 0, 0, 100));
+  assert.ok(light.follow(40, 0, 0, 100));
+  const reach = suns.map((s) => s.shadow.camera.right);
+  assert.ok(reach[1] > 4 * reach[0]);
+  light.follow(40, 0, 0, 900);
+  assert.ok(suns.every((s, i) => s.shadow.camera.right > reach[i]));
+  for (const s of suns) {
+    const way = s.position.clone().sub(s.target.position).normalize();
+    assert.ok(way.distanceTo(light.direction) < 1e-6);
+  }
 });

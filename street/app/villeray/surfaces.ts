@@ -43,11 +43,10 @@ export async function wallSurfaces(url = "/textures/walls.webp") {
   return surfaceMaterial(tiles);
 }
 
-// Fronts lie in shade half the day. This brings the light that the sky and the ground send on them
-// close to full, without the ground's warm tint, so that a wall shows the colour read from its photos.
+// Fronts lie in shade half the day. A little more light, with less of the sky's blue in it,
+// lets a wall in the shade still show the colour read from its photos.
 const evenLight = `#include <aomap_fragment>
-          vec3 around=hemisphereLights[0].skyColor+hemisphereLights[0].groundColor;
-          reflectedLight.indirectDiffuse*=1.7*dot(around,vec3(.3,.6,.1))/around;`;
+          reflectedLight.indirectDiffuse*=1.3*mix(vec3(1.),dot(irradiance,vec3(.3,.6,.1))/irradiance,.6);`;
 
 // A wall's colour is read from its bricks. The joints between them are grey and take about a third
 // of the colour away from a wall seen across the street.
