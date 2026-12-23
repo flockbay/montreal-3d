@@ -1,5 +1,5 @@
 import * as T from "three";
-import { edgeMetres, type Land } from "./land";
+import { edgeMetres, type Land } from "./land.ts";
 
 /** Heights of the terrain as a picture, so that the graphics card can stand things on it. */
 export function reliefMap(heights: number[]) {
@@ -27,7 +27,12 @@ float level( vec2 p ) {
 }`;
 
 /** One tuft: tapering blades around a point, and a clover head that most tufts hide. */
-export function tuft(blades: number, reach: number, joints: number, flower: boolean) {
+export function tuft(
+  blades: number,
+  reach: number,
+  joints: number,
+  flower: boolean,
+) {
   const position: number[] = [],
     lean: number[] = [];
   for (let i = 0; i < blades; i++) {
@@ -196,8 +201,7 @@ export function blades(
   return Object.assign(group, {
     /** Grows the lawn where this camera looks, when it is near enough to the ground. */
     follow(camera: T.Camera, ground: number) {
-      group.visible =
-        !land.snow.value && camera.position.y - ground < 9;
+      group.visible = !land.snow.value && camera.position.y - ground < 9;
       if (!group.visible) return;
       camera.getWorldDirection(ahead);
       ahead.y = 0;

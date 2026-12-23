@@ -273,7 +273,7 @@ function paintMesh(park: Park, y: (x: number, z: number) => number) {
     polygonOffsetFactor: -5,
     polygonOffsetUnits: -5,
   });
-  // From above, a line stays about a pixel wide instead of flickering away.
+  // From above, a line stays about a pixel wide, until it is too fine to see.
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
       "attribute vec2 side;\n" +
@@ -281,7 +281,7 @@ function paintMesh(park: Park, y: (x: number, z: number) => number) {
         "#include <begin_vertex>",
         `#include <begin_vertex>
         float reach=length((modelViewMatrix*vec4(position,1.)).xyz);
-        transformed.xz+=side*max(1.,reach*.00042/max(length(side),.001));`,
+        transformed.xz+=side*clamp(reach*.00042/max(length(side),.001),1.,3.5);`,
       );
   };
   const mesh = new T.Mesh(g, material);

@@ -19,7 +19,7 @@ import shapely as sh
 from rasterio.enums import Resampling
 from rasterio.windows import Window, from_bounds
 
-from neighbourhood.around import HAZE
+from neighbourhood.around import clear
 from neighbourhood.district import OUT, ROOT, E, H, N, W, layer
 
 PUBLIC = ROOT / "street/public"
@@ -34,7 +34,7 @@ CITY = 1.4
 GROUND = 0.92
 ROOFS = 0.9
 INNER = 0.68
-LAWN = np.array([0.064, 0.127, 0.036], "f")
+LAWN = np.array([0.072, 0.125, 0.040], "f")
 ASPHALT = np.array([0.088, 0.089, 0.092], "f")
 CONCRETE = np.array([0.33, 0.315, 0.285], "f")
 # What an unmapped lot, lane or yard may be made of, and how bright its photograph is then.
@@ -137,7 +137,7 @@ def photograph(src, x0, z0, x1, z1, scale):
     window = from_bounds(E + x0, N - z1, E + x1, N - z0, src.transform)
     shape = (3, round((z1 - z0) * scale), round((x1 - x0) * scale))
     rgb = src.read([1, 2, 3], window=window, out_shape=shape, resampling=Resampling.average)
-    return np.maximum(linear(rgb.transpose(1, 2, 0)) - np.float32(HAZE), 0.001)
+    return clear(linear(rgb.transpose(1, 2, 0)))
 
 
 def crowns():
@@ -267,7 +267,9 @@ def tended(green, hard, parks, drawn, built):
     _, label, stats, _ = cv.connectedComponentsWithStats(grey, connectivity=4)
     paved = (label > 0) & (stats[:, cv.CC_STAT_AREA] > PLAZA)[label]
     kept = np.where(inside, np.where(paved, 0, 255), green).astype(np.uint8)
-    kept[(drawn > 127) | (inside & (built > 200))] = 0
+    kept[inside & (built > 200)] = 0
+    # Paths and fields bring an exact edge of their own.
+    kept[drawn > 127] = 255
     worn = cv.GaussianBlur(np.where(inside & ~paved, bare * earthy, 0).astype("f"), (0, 0), 1.2)
     return kept, np.round(worn * 255).astype(np.uint8)
 

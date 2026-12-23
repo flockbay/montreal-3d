@@ -73,7 +73,7 @@ vec3 lawnColor( vec2 p, float wear, float px, inout float relief ) {
   // Clover grows in rounded, darker and bluer islands, white with flowers in places.
   float islands = mottles( p * .31 + 40. ) - .5 + patches * .3;
   float clover = smoothstep( .1, .16, islands ) * middle;
-  c *= mix( vec3( 1. ), vec3( .74, .9, 1.02 ), clover );
+  c *= mix( vec3( 1. ), vec3( .8, .92, .88 ), clover );
   c *= clamp( 1. + blades * 2.5 + tufts * 1.35 * middle + clumps * .75 + patches * .42 * middle + fields * .28, .3, 2.1 );
   vec2 cell = floor( p * 11. ), inCell = fract( p * 11. ) - .5;
   float bloom = step( .9, hash21( cell ) ) * smoothstep( .26, .16, length( inCell - ( vec2( hash21( cell + 7. ), hash21( cell + 19. ) ) - .5 ) * .5 ) );
