@@ -143,7 +143,14 @@ export async function start(
   const forest: Forest = await unpacked(forestFile);
   if (forest.records.length !== data.trees.length)
     throw Error("Tree inventory does not match the map");
-  forest.records.forEach((record, i) => (data.trees[i][2] = record[4]));
+  // The inventory leaves some trees at the middle of their park, on artificial turf.
+  const turf = fields?.outlines.turf ?? [];
+  forest.records.forEach((record, i) => {
+    const [x, z] = data.trees[i];
+    if (turf.some((rings) => inside([x, z], rings)))
+      record[4] = record[5] = 0.01;
+    data.trees[i][2] = record[4];
+  });
   bark.wrapS = bark.wrapT = T.RepeatWrapping;
   bark.repeat.set(1, 3);
   const streets: Streets = await unpacked(streetFile);

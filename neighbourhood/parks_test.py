@@ -4,7 +4,7 @@ import numpy as np
 import shapely as sh
 
 from neighbourhood import park_shapes as shapes
-from neighbourhood import parks
+from neighbourhood import ground, park_games, park_grounds, parks
 
 
 class ParkTest(unittest.TestCase):
@@ -64,6 +64,64 @@ class ParkTest(unittest.TestCase):
         self.assertGreater(yard.difference(walls).area, 1500)
         self.assertGreater(walls.area, 20000)
         self.assertIn(2657, replaced)
+
+
+class GroundsTest(unittest.TestCase):
+    def test_a_path_is_rounded_but_keeps_its_ends(self):
+        bent = park_grounds.rounded([(0, 0), (20, 0), (20, 20)])
+        self.assertEqual(tuple(bent[0]), (0, 0))
+        self.assertEqual(tuple(bent[-1]), (20, 20))
+        self.assertGreater(len(bent), 5)
+        self.assertLess(sh.LineString(bent).distance(sh.Point(20, 0)), 1.6)
+
+    def test_lamps_keep_their_distance(self):
+        park, taken = parks.Park(None), []
+        for line in ([(0, 0), (100, 0)], [(0, 1), (100, 1)]):
+            park_grounds.lamps(park, line, taken)
+        posts = park.items["lamp"]
+        self.assertEqual(len(posts), len(taken))
+        self.assertLess(len(posts), 6)
+        self.assertTrue(all(abs(p[1]) > 1 for p in posts))
+
+    def test_football_has_a_line_every_five_yards(self):
+        lines = shapes.football(137.2, 59.4)
+        across = [l for l in lines if len(l) == 2 and l[0][0] == l[1][0] and abs(l[0][1] - l[1][1]) > 50]
+        self.assertEqual(len(across), 23)
+
+    def test_play_equipment_stays_apart_inside_its_area(self):
+        park, area = parks.Park(None), sh.box(5, 5, 30, 25)
+        photo = parks.Aerial.__new__(parks.Aerial)
+        photo.origin, photo.rgb = np.array([0.0, 0.0]), np.full((200, 200, 3), (120, 110, 100), "f")
+        park.photo = photo
+        park_games.playground(park, area, 3)
+        spots = [sh.Point(i[:2]) for items in park.items.values() for i in items]
+        self.assertGreater(len(spots), 5)
+        self.assertTrue(all(area.contains(p) for p in spots))
+        self.assertGreater(min(a.distance(b) for a in spots for b in spots if a is not b), 1)
+
+
+class BakeTest(unittest.TestCase):
+    def test_edges_are_measured_in_metres_across_bands(self):
+        inside = np.zeros((1200, 40), np.uint8)
+        inside[:, 20:] = 255
+        d = ground.edges(inside, 2)
+        self.assertEqual(d.shape, (600, 20))
+        self.assertTrue((d[:, 11] > 0).all() and (d[:, 8] < 0).all())
+        self.assertLess(np.ptp(d, 0).max(), 0.05)
+
+    def test_grey_ground_is_asphalt_and_bright_ground_gravel(self):
+        photo = np.full((40, 120, 3), 90, np.uint8)
+        photo[:, 60:] = 175
+        made = ground.materials(photo)
+        np.testing.assert_allclose(made[20, 10] / made[20, 10].mean(), ground.ASPHALT / ground.ASPHALT.mean(), atol=0.02)
+        self.assertGreater(made[20, 110].mean(), 0.18)
+
+    def test_spread_fills_what_is_hidden(self):
+        colour = np.full((64, 64, 1), 0.3, "f")
+        weight = np.ones((64, 64), "f")
+        weight[20:40, 20:40] = 0
+        colour[20:40, 20:40] = 9
+        np.testing.assert_allclose(ground.spread(colour, weight, 2), 0.3, atol=0.01)
 
 
 if __name__ == "__main__":

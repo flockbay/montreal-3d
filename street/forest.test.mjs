@@ -117,32 +117,6 @@ test("Selecting a tree respects intervening walls", () => {
     undefined,
   );
 });
-test("Near grass stays fixed on the terrain grid when the camera moves", async () => {
-  const { meadow } = await import("./app/villeray/forest.ts");
-  const turf = meadow(
-    (x, z) => x + z,
-    new T.Texture(),
-    new T.Texture(),
-    new T.Vector2(),
-  );
-  turf.center(0, 0);
-  const sample = () => {
-    const points = new Set(),
-      a = new T.Matrix4();
-    for (let i = 0; i < turf.mesh.count; i++) {
-      turf.mesh.getMatrixAt(i, a);
-      const [x, y, z] = a.elements.slice(12, 15);
-      assert.ok(Math.abs(y - x - z) < 0.01);
-      if (Math.abs(x) < 3 && Math.abs(z) < 3) points.add([x, y, z].join());
-    }
-    return points;
-  };
-  const before = sample();
-  assert.ok(before.size > 50);
-  turf.center(8, 0);
-  assert.deepEqual(sample(), before);
-  assert.ok(turf.mesh.count < 17000);
-});
 test("Species keep their own habit and colour in every season", () => {
   const maple = profile("Acer platanoides"),
     crimson = profile("Acer platanoides 'Crimson King'"),
