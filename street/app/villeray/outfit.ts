@@ -197,6 +197,13 @@ const shapes: Record<string, () => T.BufferGeometry[]> = {
     block(1, 0.95, 1, 0, 0.475, 0),
     block(1.02, 0.05, 1.02, 0, 0.975, 0, "#90928f"),
     block(0.96, 0.02, 0.96, 0, 1.002, 0, "#6b6b68"),
+    // Seams of the metal siding, a louvre and a door.
+    ...Array.from({ length: 9 }, (_, i) => (i + 0.5) / 9 - 0.5).flatMap((t) => [
+      block(0.012, 0.9, 1.012, t, 0.47, 0, 0.72),
+      block(1.012, 0.9, 0.012, 0, 0.47, t, 0.72),
+    ]),
+    block(0.2, 0.34, 1.02, -0.22, 0.7, 0, 0.35),
+    block(1.02, 0.66, 0.16, 0, 0.33, 0.2, 0.42),
   ],
 };
 // What still shows from high above.

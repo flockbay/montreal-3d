@@ -284,6 +284,39 @@ export class Sheets {
     }
     this.count += points.length;
   }
+  /** A flat stain that fades from the roof's colour at its outline to its own at its heart. */
+  stain(
+    ring: Point[],
+    heart: Point[],
+    y: number,
+    roof: { color: T.Color; material: number },
+    color: T.Color,
+    place: (p: [number, number, number]) => Point,
+    owner: number,
+  ) {
+    const from = this.count,
+      n = ring.length;
+    for (const [points, shade] of [
+      [ring, roof.color],
+      [heart, color],
+    ] as const)
+      for (const [x, z] of points)
+        this.fan([[x, y, z]], [0, 1, 0], shade, roof.material, place, owner);
+    const face = (a: number, b: number, c: number) => {
+      const [p, q, r] = [a, b, c].map((i) => (i < n ? ring[i] : heart[i - n]));
+      if (area([p, q, r]) > 0) this.index.add(from + a, from + c, from + b);
+      else this.index.add(from + a, from + b, from + c);
+      this.owners.push(owner);
+    };
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      face(i, j, n + j);
+      face(i, n + j, n + i);
+    }
+    const shape = heart.map(([x, z]) => new T.Vector2(x, z));
+    for (const [a, b, c] of T.ShapeUtils.triangulateShape(shape, []))
+      face(n + a, n + b, n + c);
+  }
   mesh(material: T.Material) {
     const g = new T.BufferGeometry();
     const positions = this.positions.whole();
@@ -602,6 +635,16 @@ export function layRoof(
   furnish(v, y, record, whole, looks, things, again, sheet, place, here);
 }
 
+/** The same outline with its corners cut off. */
+export const rounded = (ring: Point[]): Point[] =>
+  ring.flatMap(([x, z], i): Point[] => {
+    const [u, v] = ring[(i + 1) % ring.length];
+    return [
+      [x * 0.75 + u * 0.25, z * 0.75 + v * 0.25],
+      [x * 0.25 + u * 0.75, z * 0.25 + v * 0.75],
+    ];
+  });
+
 /** The stretch of a segment inside the rings, in metres from its start. */
 function within(a: Point, d: Point, rings: Point[][]): Point {
   const run = Math.hypot(d[0] - a[0], d[1] - a[1]);
@@ -684,6 +727,15 @@ function pitched(
         owner,
       );
     }
+}
+
+const light = (c: T.Color) => 0.21 * c.r + 0.72 * c.g + 0.07 * c.b;
+/** What a stain read on the photograph leaves on a roof: at most 12% lighter or darker. */
+export function stained(roof: T.Color, read: T.Color) {
+  const change = light(read) / Math.max(0.001, light(roof)) - 1;
+  return roof
+    .clone()
+    .multiplyScalar(1 + T.MathUtils.clamp(change, -0.12, 0.12));
 }
 
 const galvanised = ["#9da1a1", "#8d9192", "#b0b3b1", "#7c8080"];
@@ -801,21 +853,18 @@ function furnish(
         );
     };
     for (const [color, ...r] of u.p ?? []) {
-      const ring = unitRing({ r }, b.center);
+      const ring = rounded(rounded(unitRing({ r }, b.center)));
       if (!here(middle(ring))) continue;
-      const paint = new T.Color(color);
-      const look = paint.g > 0.3 ? materials.membrane : materials.gravel;
-      for (const t of triangles([ring])) {
-        if (area(t) > 0) t.reverse();
-        sheet.fan(
-          t.map(([x, z]) => [x, y + 0.02, z]),
-          [0, 1, 0],
-          paint,
-          look,
-          place,
-          v.owner,
-        );
-      }
+      const heart = inset(ring, Math.sign(area(ring)), 0.6);
+      sheet.stain(
+        ring,
+        heart,
+        y + 0.02,
+        looks[i],
+        stained(looks[i].color, new T.Color(color)),
+        place,
+        v.owner,
+      );
     }
     if (u.seen) {
       const c = b.center;
@@ -862,7 +911,7 @@ function furnish(
         sheet.fan(
           corners,
           [0, 1, 0],
-          looks[i].color.clone().multiplyScalar(0.72 + random() * 0.5),
+          looks[i].color.clone().multiplyScalar(0.88 + random() * 0.24),
           materials.gravel,
           place,
           v.owner,
