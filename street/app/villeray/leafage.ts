@@ -344,11 +344,11 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
   through *= .3;
   #endif
   vec3 seen = material.diffuseColor * ( .46 + .2 * facing ) + through * ( .16 + 1.15 * pow( behind, 1.5 ) );
-  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( open * seen + .06 * mix( material.diffuseColor * vec3( 1.1, 1.2, .6 ), material.diffuseColor, leafWood ) );
+  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( open * seen + .12 * mix( material.diffuseColor * vec3( 1.1, 1.2, .6 ), material.diffuseColor, leafWood ) );
 }
 void RE_IndirectDiffuse_Leaf( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
   vec3 up = normalize( viewMatrix[ 1 ].xyz );
-  float open = clamp( leafLight.w * .8 + .5 * dot( leafLight.xyz, up ), .18, 1. );
+  float open = clamp( leafLight.w * .8 + .5 * dot( leafLight.xyz, up ), .38, 1. );
   reflectedLight.indirectDiffuse += irradiance * RECIPROCAL_PI * material.diffuseColor * mix( vec3( 1.2, 1.15, .7 ), vec3( 1. ), leafWood ) * open;
 }
 #undef RE_Direct
