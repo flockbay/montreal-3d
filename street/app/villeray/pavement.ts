@@ -9,8 +9,9 @@ import { bikeColors, type Streets } from "./curb";
 import * as T from "three";
 import { inside, ringBounds, type District, type Point } from "./geo";
 
-// Marks ground that has a drawing of its own, for the blades of grass alone.
-const noGrass = "#0000ff";
+// Marks ground that has a drawing of its own, for the blades of grass alone. The marker
+// is faint, and the ground takes no colour from anything that is no stronger.
+const noGrass = "rgb(0 0 0 / 0.4)";
 
 export function pavement(
   data: District,
@@ -78,6 +79,7 @@ export function pavement(
   const coverage = `
     vec2 uvLocal=(groundPoint-origin)*vec2(1.,-1.)/160.+.5;
     vec4 path=texture2D(upClose,uvLocal);
+    path.a=clamp((path.a-.42)/.58,0.,1.);
     float edge=1.-smoothstep(.35,.485,max(abs(uvLocal.x-.5),abs(uvLocal.y-.5)));
     float chroma=max(max(path.r,path.g),path.b)-min(min(path.r,path.g),path.b);
   `;
@@ -137,7 +139,7 @@ export function pavement(
  ${coverage}
  ${landBody}
  // Close by, the streets' exact outlines and painted lines replace the coarser picture.
- if(path.a*edge>.01 && !(path.b>.6 && path.r<.2)){
+ if(path.a*edge>.01){
    vec3 near=path.rgb;
    if(chroma<.07 && path.r<.44){
      float gutter=clamp((.142-path.r)*7.,0.,.64);

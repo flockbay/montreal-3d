@@ -12,11 +12,12 @@ import { furniture, playthings, plot } from "./app/villeray/playthings.ts";
 const hooks = registerHooks({
   resolve(path, context, next) {
     const local =
-      context.parentURL?.includes("/app/villeray/") && path.startsWith("./");
+      context.parentURL?.includes("/app/villeray/") && /^\.\.?\//.test(path);
     return next(local && !path.endsWith(".ts") ? path + ".ts" : path, context);
   },
 });
 const { fittings } = await import("./app/villeray/fittings.ts");
+const { wornBank } = await import("./app/villeray/shore.ts");
 hooks.deregister();
 
 const size = (s) => {
@@ -127,4 +128,26 @@ test("only the park furniture around the target is drawn, and simply from afar",
   assert.equal(placed.setRange(800, 30, -290), false);
   assert.equal(placed.setRange(800, 80, -290), true);
   assert.equal(placed.setRange(350, 80, -290), true);
+});
+test("the open bank of the pond turns without sharp corners, and quays keep theirs", () => {
+  const square = [
+    [0, 0],
+    [40, 0],
+    [40, 40],
+    [0, 40],
+  ];
+  const sharpest = (ring) =>
+    Math.min(
+      ...ring.map((p, i) => {
+        const q = ring[(i + 1) % ring.length];
+        return p.nx * q.nx + p.nz * q.nz;
+      }),
+    );
+  const [open] = wornBank([square], 0.4, () => false);
+  const [quay] = wornBank([square], 0.4, () => true);
+  assert.ok(sharpest(open) > 0.85, `${sharpest(open)}`);
+  assert.ok(sharpest(quay) < 0.75, `${sharpest(quay)}`);
+  assert.ok(quay.some(({ x, z }) => x === 40 && z === 40));
+  // The water reaches 65 centimetres under the bank, so no gap may open between them.
+  for (const { x, z } of open) assert.ok(Math.min(x, z, 40 - x, 40 - z) > -0.4);
 });
