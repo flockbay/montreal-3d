@@ -1,11 +1,23 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
-import {
-  clumps,
-  fenceGeometry,
-  fenceKinds,
-  laneWear,
-} from "./app/villeray/lanes.ts";
+
+// Node's TypeScript loader needs the extensions omitted by the web bundler.
+const root = new URL("./app/villeray/", import.meta.url).href;
+const hooks = registerHooks({
+  resolve(path, context, next) {
+    if (
+      context.parentURL?.startsWith(root) &&
+      path.startsWith(".") &&
+      !/\.\w+$/.test(path)
+    )
+      path += ".ts";
+    return next(path, context);
+  },
+});
+const { clumps, fenceGeometry, fenceKinds, laneWear, litter } =
+  await import("./app/villeray/lanes.ts");
+hooks.deregister();
 
 const slope = (x) => 40 + x / 10;
 
@@ -51,5 +63,17 @@ test("Cracks, patches and drains stay on the lane whichever way its outline runs
     for (const { path } of bands)
       for (const [x, z] of path)
         assert.ok(x > -0.5 && x < 80.5 && z > -0.2 && z < 5.2, `${x}, ${z}`);
+  }
+});
+
+test("Earth gathers on the open side of a joint, on the ground, and fades out", () => {
+  const into = { position: [], color: [], index: [] };
+  litter([[0, 0, 12, 0, 0, 1, 0]], slope, into);
+  const { position: p, color: c } = into;
+  assert.ok(Math.max(...into.index) < p.length / 3);
+  for (let i = 0; i < p.length / 3; i++) {
+    assert.ok(p[3 * i + 2] > -0.1 && p[3 * i + 2] < 1.2);
+    assert.ok(Math.abs(p[3 * i + 1] - slope(p[3 * i])) < 0.03);
+    if (i % 3 === 2) assert.equal(c[4 * i + 3], 0);
   }
 });

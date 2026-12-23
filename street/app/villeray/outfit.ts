@@ -129,8 +129,10 @@ const shapes: Record<string, () => T.BufferGeometry[]> = {
     disc(0.1, 0, 0.925, 0, 0.7),
   ],
   plant: () => [
-    block(0.96, 0.12, 0.9, 0, 0.06, 0, "#6d6b66"),
-    block(1, 0.8, 1, 0, 0.52, 0),
+    // A curb of flashed sheet metal carries it over the felt.
+    block(1.06, 0.05, 1.06, 0, 0.025, 0, "#5f605e"),
+    block(0.98, 0.14, 0.94, 0, 0.1, 0, "#85888a"),
+    block(1, 0.76, 1, 0, 0.54, 0),
     block(1.01, 0.03, 1.02, 0, 0.92, 0, 0.8),
     block(0.015, 0.7, 1.012, -0.18, 0.52, 0, 0.5),
     block(0.015, 0.7, 1.012, 0.2, 0.52, 0, 0.5),
@@ -138,6 +140,10 @@ const shapes: Record<string, () => T.BufferGeometry[]> = {
     taper(0.12, 0.8, 0.5, 0.3, -0.54, 0.62, 0, 0.75),
     disc(0.16, 0.32, 0.942, 0, dark),
     disc(0.16, -0.06, 0.942, 0, dark),
+  ],
+  drain: () => [
+    tube(0.5, 0.5, 0.05, 0, 0.025, 0, "#77797a", 10),
+    tube(0.16, 0.28, 0.24, 0, 0.15, 0, dark, 8),
   ],
   duct: () => [
     block(1, 0.8, 1, 0, 0.8, 0),
@@ -221,6 +227,7 @@ const reaches: Record<string, [number, number]> = {
   balusters: [0.9, 110],
   pipe: [1.2, 200],
   vent: [1.2, 300],
+  drain: [1.2, 160],
   hood: [1.2, 260],
   dish: [1.2, 260],
   rail: [1.2, 360],

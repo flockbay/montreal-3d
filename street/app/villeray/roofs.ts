@@ -407,7 +407,12 @@ export function layRoof(
   v: Volume,
   record: RoofRecord | undefined,
   sheet: Sheets,
-  full?: { above: ReturnType<typeof heights>; things: Thing[] },
+  full?: {
+    above: ReturnType<typeof heights>;
+    things: Thing[];
+    /** Where another model stands, with its eaves. */
+    closed?: Region;
+  },
 ) {
   const { roof: b, base, rings, layer, owner } = v;
   const random = numbers(b.id);
@@ -642,7 +647,18 @@ export function layRoof(
       });
     });
 
-  furnish(v, y, record, whole, looks, things, sheet, place, here);
+  const { closed } = full;
+  furnish(
+    v,
+    y,
+    record,
+    whole,
+    looks,
+    things,
+    sheet,
+    place,
+    closed ? (x, z) => here(x, z) && !closed(x, z) : here,
+  );
 }
 
 /** The outlines of the rooms on top of a roof. */
@@ -764,6 +780,92 @@ export function stained(roof: T.Color, read: T.Color) {
     .multiplyScalar(1 + T.MathUtils.clamp(change, -0.12, 0.12));
 }
 
+/** Whether a place lies under a building drawn by its own model, whose eaves pass its outline. */
+export function overhung(modelled: Roof[], eaves = 1.6): Region {
+  const list = modelled.map(({ rings: [ring] }) => ({
+    ring,
+    reach: box(ring),
+    holds: region([ring]),
+  }));
+  return (x, z) =>
+    list.some(
+      ({ ring, reach: [x0, z0, x1, z1], holds }) =>
+        x > x0 - eaves &&
+        x < x1 + eaves &&
+        z > z0 - eaves &&
+        z < z1 + eaves &&
+        (holds(x, z) ||
+          ring.some(([a, c], i) => {
+            const [d, e] = ring[(i + 1) % ring.length];
+            const run = (d - a) ** 2 + (e - c) ** 2 || 1;
+            const t = T.MathUtils.clamp(
+              ((x - a) * (d - a) + (z - c) * (e - c)) / run,
+              0,
+              1,
+            );
+            return Math.hypot(a + (d - a) * t - x, c + (e - c) * t - z) < eaves;
+          })),
+    );
+}
+
+/** Metres of clear roof around whatever stands on it: the parapet and a step. */
+export const clearance = 0.5;
+/** Width and depth of each shape for one metre of its size, with its curb and hoods. */
+const spread: Record<string, Point> = {
+  plant: [1.22, 1.08],
+  vent: [0.3, 0.3],
+  chimney: [1.14, 1.18],
+  duct: [1, 1.08],
+};
+/** The corners of a thing seen from above, `margin` metres outside it. */
+export function footprint(
+  { kind, x, z, turn, size }: Pick<Thing, "kind" | "x" | "z" | "turn" | "size">,
+  margin = 0,
+): Point[] {
+  const [wide, deep] = spread[kind] ?? [1.02, 1.02];
+  const w = (size[0] * wide) / 2 + margin,
+    d = (size[2] * deep) / 2 + margin,
+    c = Math.cos(turn),
+    s = Math.sin(turn);
+  return [
+    [-w, -d],
+    [w, -d],
+    [w, d],
+    [-w, d],
+  ].map(([u, v]) => [x + u * c + v * s, z + v * c - u * s]);
+}
+/** The nearest place where a thing stands free on its roof, or nothing. */
+function settled(
+  thing: Thing,
+  free: (p: Point) => boolean,
+  corners: Point[],
+  margin: number,
+) {
+  const ring = footprint({ ...thing, x: 0, z: 0 }, margin);
+  const rim = ring.flatMap(([x, z], i): Point[] => {
+    const [u, v] = ring[(i + 1) % 4];
+    const n = Math.max(1, Math.ceil(Math.hypot(u - x, v - z) / 0.5));
+    return Array.from({ length: n }, (_, k) => [
+      x + ((u - x) * k) / n,
+      z + ((v - z) * k) / n,
+    ]);
+  });
+  const holds = region([ring]);
+  // Slits in a wall are narrower than the steps along the rim, but their corners show.
+  const stands = (x: number, z: number) =>
+    free([x, z]) &&
+    rim.every(([u, v]) => free([x + u, z + v])) &&
+    !corners.some(([u, v]) => holds(u - x, v - z));
+  if (stands(thing.x, thing.z)) return thing;
+  const most = Math.max(...thing.size) + margin;
+  for (let r = 0.3; r < most; r += 0.3)
+    for (let k = 0; k < 12; k++) {
+      const x = thing.x + r * Math.cos(k * 0.5236),
+        z = thing.z + r * Math.sin(k * 0.5236);
+      if (stands(x, z)) return { ...thing, x, z };
+    }
+}
+
 const galvanised = ["#9da1a1", "#8d9192", "#b0b3b1", "#7c8080"];
 const kinds = ["vent", "hood", "skylight", "hatch", "unit"];
 
@@ -784,6 +886,7 @@ function furnish(
   const rooms = roomRings(b, record).map((ring) => region([ring]));
   // Nothing stands where a room does.
   const here = (p: Point) => holds(...p) && !rooms.some((room) => room(...p));
+  const corners = v.rings.flat();
   const old = b.year > 1880 && b.year < 1955;
   const home = b.use === "residential" || (b.use === "other" && b.h < 14);
   units.forEach((ring, i) => {
@@ -801,8 +904,15 @@ function furnish(
       color: string,
       spin = turn,
     ) => {
-      if (here([x, z]))
-        things.push({ kind, x, y, z, turn: spin, size: [w, h, d], color });
+      const thing = settled(
+        { kind, x, y, z, turn: spin, size: [w, h, d], color },
+        here,
+        kind === "chimney" ? [] : corners,
+        // Chimneys grow out of the walls themselves.
+        kind === "chimney" ? 0 : clearance,
+      );
+      if (thing) things.push(thing);
+      return thing;
     };
     const [x0, z0, x1, z1] = box(ring);
     // A free spot at least `edge` metres from the walls.
@@ -979,7 +1089,138 @@ function furnish(
           2.4 + random() * 0.4,
         );
     }
-    if (!home && size > 260) {
+    if (size > 900) {
+      // A wide roof is a floor of its own: rows of equipment, drains in shallow pools and long
+      // seams, wherever the photograph records nothing.
+      const c = Math.cos(turn),
+        s = Math.sin(turn);
+      const on = (m: number, k: number): Point => [
+        b.center[0] + m * c + k * s,
+        b.center[1] + k * c - m * s,
+      ];
+      const local = ring.map(([x, z]): Point => {
+        const m = x - b.center[0],
+          k = z - b.center[1];
+        return [m * c - k * s, m * s + k * c];
+      });
+      const [m0, k0, m1, k1] = box(local);
+      const seam = (a: Point, d: Point, wide: number, shade: number) => {
+        const [from, to] = within(a, d, [ring]);
+        if (to - from < 4) return;
+        const run = Math.hypot(d[0] - a[0], d[1] - a[1]),
+          x = (d[0] - a[0]) / run,
+          z = (d[1] - a[1]) / run;
+        const corner = (t: number, side: number): [number, number, number] => [
+          a[0] + x * t - z * side,
+          y + 0.03,
+          a[1] + z * t + x * side,
+        ];
+        const middleOf: Point = [
+          a[0] + (x * (from + to)) / 2,
+          a[1] + (z * (from + to)) / 2,
+        ];
+        if (!holds(...middleOf)) return;
+        sheet.fan(
+          [
+            corner(from + 0.4, -wide / 2),
+            corner(from + 0.4, wide / 2),
+            corner(to - 0.4, wide / 2),
+            corner(to - 0.4, -wide / 2),
+          ],
+          [0, 1, 0],
+          looks[i].color.clone().multiplyScalar(shade),
+          looks[i].material,
+          place,
+          v.owner,
+        );
+      };
+      const lap = 5.5 + random() * 3;
+      for (let k = k0 + lap * 0.6; k < k1; k += lap)
+        seam(on(m0 - 1, k), on(m1 + 1, k), 0.24, 0.62 + random() * 0.14);
+      for (let m = m0 + 12 + random() * 14; m < m1; m += 24 + random() * 16)
+        seam(on(m, k0 - 1), on(m, k1 + 1), 0.4, 0.58);
+      const pool = (p: Point, reach: number, shade: number, high: number) => {
+        const lobes = [random() * 6.28, random() * 6.28];
+        const shape = Array.from({ length: 16 }, (_, n): Point => {
+          const t = (n * Math.PI) / 8,
+            r =
+              reach *
+              (0.72 +
+                0.2 * Math.sin(2 * t + lobes[0]) +
+                0.1 * Math.sin(5 * t + lobes[1]));
+          return [p[0] + r * Math.cos(t) * 1.25, p[1] + r * Math.sin(t) * 0.85];
+        });
+        if (!shape.every(here)) return;
+        sheet.stain(
+          shape,
+          inset(shape, Math.sign(area(shape)), reach * 0.3),
+          y + high,
+          looks[i],
+          looks[i].color.clone().multiplyScalar(shade),
+          place,
+          v.owner,
+        );
+      };
+      const recorded = [...taken];
+      const blank = ([x, z]: Point, room: number) =>
+        !recorded.some(([a, d]) => Math.hypot(a - x, d - z) < room);
+      const works = b.use === "industrial" || b.use === "commercial";
+      const grid = 11 + random() * 4,
+        skylit = random() < (works ? 0.6 : 0.3),
+        busy = works ? 0.85 : 0.5;
+      let row = 0,
+        order = 0;
+      for (let k = k0 + grid * 0.55; k < k1; k += grid, row++) {
+        const long = 2.6 + random() * 2.2,
+          deep = 1.6 + random() * 0.7,
+          shift = random() * grid;
+        for (let m = m0 + shift * 0.5 + 3; m < m1; m += grid) {
+          const p = on(m, k + (random() - 0.5) * 1.2);
+          if (random() < 0.75)
+            pool(
+              on(m + random() * 5, k + (random() - 0.5) * grid),
+              1.8 + random() * random() * 9,
+              random() < 0.7 ? 0.62 + random() * 0.24 : 1.1,
+              0.034 + 0.0006 * (order++ % 30),
+            );
+          if (!here(p) || !own(...p)) continue;
+          if (row % 2 && random() < 0.5) {
+            const d = on(m + grid / 2, k + grid / 2);
+            if (blank(d, 4)) {
+              pool(d, 1.6 + random() * 2.2, 0.55, 0.055);
+              add("drain", d, 0.5, 0.5, 0.5, "#4b4d4d");
+            }
+          }
+          if (!blank(p, 8)) continue;
+          if (row % 2 === 0) {
+            if (random() > busy) continue;
+            const unit = add(
+              "plant",
+              p,
+              long,
+              deep,
+              1.5 + random() * 0.7,
+              pick(["#b9bcba", "#a7a9a4", "#c4c3bb"]),
+            );
+            if (unit && random() < 0.5) {
+              const reach = 3 + random() * 4;
+              add(
+                "duct",
+                on(m + long / 2 + 1.4 + reach / 2, k),
+                reach,
+                0.7,
+                0.6,
+                pick(galvanised),
+              );
+            }
+          } else if (skylit) {
+            add("skylight", p, 2.4, 1.5, 1, "#cfd6d8");
+            add("skylight", on(m + 4, k), 2.4, 1.5, 1, "#cfd6d8");
+          } else if (random() < 0.5)
+            put(random() < 0.6 ? "hood" : "vent", p, 1.3, 1.3);
+        }
+      }
+    } else if (!home && size > 260) {
       const n = Math.min(9, Math.round(size / 330));
       for (let k = 0; k < n; k++) {
         const p = spot(3, 4.5);

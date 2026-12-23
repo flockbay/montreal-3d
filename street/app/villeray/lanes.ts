@@ -3,6 +3,7 @@ import { bicycle } from "./furniture.ts";
 import type { Point } from "./geo.ts";
 import { Kit } from "./kit.ts";
 import { numbers } from "./roofs.ts";
+import { cableMaterial, leaning, Strands } from "./streetOutfit.ts";
 import { unpacked } from "./unpacked.ts";
 
 export const fenceKinds = [
@@ -47,7 +48,31 @@ type Edge = [
   fenced: number,
 ];
 type Item = [x: number, z: number, heading: number, kind: number, look: number];
-export type Lanes = { fences: Fence[]; edges: Edge[]; things: Item[] };
+/** The foot of a wall behind the houses, the way it faces and its height. */
+type Back = [
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  nx: number,
+  nz: number,
+  h: number,
+];
+export type Lanes = {
+  fences: Fence[];
+  edges: Edge[];
+  things: Item[];
+  walls: Back[];
+  /** Service wires: a pole and its heading, then where the wire meets a house and how high. */
+  drops: [
+    x: number,
+    z: number,
+    heading: number,
+    hx: number,
+    hz: number,
+    high: number,
+  ][];
+};
 type Ground = (x: number, z: number) => number;
 
 // How thick each kind stands, in metres. Those without depth are seen through.
@@ -555,6 +580,59 @@ function place(kit: Kit, kind: string, look: number, winter: boolean) {
 }
 
 /** Broken weeds, cracks, patches and drains on the surface of one stretch of lane. */
+/**
+ * Earth and last year's leaves gathered against the foot of a wall or a fence: a ragged ribbon,
+ * dense at the joint and gone at its outer edge.
+ */
+export function litter(
+  lines: Edge[],
+  ground: Ground,
+  into: { position: number[]; color: number[]; index: number[] },
+) {
+  const { position, color, index } = into;
+  for (const [ax, az, bx, bz, nx, nz] of lines) {
+    const l = Math.hypot(bx - ax, bz - az);
+    if (l < 0.4) continue;
+    const random = numbers(Math.round(ax * 19 + az * 23 + nx * 5));
+    const phase = random() * 6.28,
+      steps = Math.max(2, Math.round(l / 0.55));
+    const from = position.length / 3;
+    for (let i = 0; i <= steps; i++) {
+      const s = (l * i) / steps;
+      const heap = Math.max(
+        0,
+        0.5 +
+          0.4 * Math.sin(s * 0.8 + phase) +
+          0.3 * Math.sin(s * 2.3 + phase * 2) +
+          (random() - 0.5) * 0.5,
+      );
+      const wide = 0.1 + heap * 0.55,
+        tone = 0.75 + random() * 0.5;
+      for (const [out, alpha] of [
+        [-0.05, 0.55 + 0.4 * Math.min(1, heap)],
+        [wide * 0.45, 0.25 + 0.4 * Math.min(1, heap)],
+        [wide, 0],
+      ]) {
+        const x = ax + ((bx - ax) * s) / l + nx * out,
+          z = az + ((bz - az) * s) / l + nz * out;
+        position.push(x, ground(x, z) + 0.018, z);
+        color.push(0.075 * tone, 0.06 * tone, 0.04 * tone, alpha);
+      }
+      if (!i) continue;
+      const k = from + i * 3;
+      for (const j of [0, 1])
+        index.push(
+          k + j - 3,
+          k + j,
+          k + j + 1,
+          k + j - 3,
+          k + j + 1,
+          k + j - 2,
+        );
+    }
+  }
+}
+
 export function laneWear(ring: Point[], poor: number, leafy: boolean) {
   const random = numbers(Math.round(ring[0][0] * 11 + ring[0][1] * 5));
   type Band = {
@@ -706,7 +784,7 @@ export function backLanes(
       "#include <normal_fragment_begin>\nnormal=normalize(vNormal);",
     );
   };
-  const most = phone ? 3500 : 8000;
+  const most = phone ? 5000 : 14000;
   const card = (turn: number) => {
     const g = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(turn);
     const n = g.attributes.normal;
@@ -737,7 +815,26 @@ export function backLanes(
   leaves.count = 0;
   leaves.receiveShadow = true;
   leaves.frustumCulled = false;
-  group.add(objects, leaves);
+  const earth = new T.MeshLambertMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  const dirt = new T.Mesh(new T.BufferGeometry(), earth);
+  dirt.receiveShadow = true;
+  dirt.frustumCulled = false;
+  const cable = cableMaterial();
+  const wires = new T.Mesh(new T.BufferGeometry(), cable);
+  wires.renderOrder = 4;
+  wires.frustumCulled = false;
+  wires.onBeforeRender = (render) => {
+    render.getDrawingBufferSize(cable.uniforms.view.value);
+  };
+  group.add(objects, leaves, dirt, wires);
 
   let data: Lanes | undefined;
   const fences = new T.Group();
@@ -773,7 +870,66 @@ export function backLanes(
     };
     const close = (ax: number, az: number, bx: number, bz: number) =>
       Math.hypot((ax + bx) / 2 - cx, (az + bz) / 2 - cz);
-    const edges = data!.edges
+    const walls = data!.walls.filter(
+      (w) => close(w[0], w[1], w[2], w[3]) < reach,
+    );
+    const fronts = walls.map((w): Edge => [
+      w[0],
+      w[1],
+      w[2],
+      w[3],
+      w[4],
+      w[5],
+      0,
+    ]);
+    // Both sides of every fence.
+    const feet = data!.fences
+      .filter((f) => !f[7] && close(f[0], f[1], f[2], f[3]) < reach)
+      .flatMap(([ax, az, bx, bz]): Edge[] => {
+        const l = Math.hypot(bx - ax, bz - az) || 1,
+          nx = -(bz - az) / l,
+          nz = (bx - ax) / l;
+        return [
+          [ax, az, bx, bz, nx, nz, 1],
+          [ax, az, bx, bz, -nx, -nz, 1],
+        ];
+      });
+    dirt.geometry.dispose();
+    dirt.geometry = new T.BufferGeometry();
+    dirt.visible = !winter;
+    if (!winter) {
+      const into = { position: [], color: [], index: [] };
+      litter([...fronts, ...feet], ground, into);
+      const up = new Float32Array(into.position.length).map((_, i) =>
+        i % 3 === 1 ? 1 : 0,
+      );
+      dirt.geometry.setAttribute(
+        "position",
+        new T.Float32BufferAttribute(into.position, 3),
+      );
+      dirt.geometry.setAttribute("normal", new T.BufferAttribute(up, 3));
+      dirt.geometry.setAttribute(
+        "color",
+        new T.Float32BufferAttribute(into.color, 4),
+      );
+      dirt.geometry.setIndex(into.index);
+    }
+    const strands = new Strands();
+    for (const [px, pz, h, x, z, high] of data!.drops) {
+      if (Math.hypot(px - cx, pz - cz) > reach * 1.9) continue;
+      const out = 0.17 + leaning([px, pz], 8.1);
+      strands.hang(
+        [px + Math.cos(h) * out, ground(px, pz) + 8.1, pz - Math.sin(h) * out],
+        [x, ground(x, z) + high, z],
+        0.35,
+        0.014,
+        8,
+      );
+    }
+    wires.geometry.dispose();
+    wires.geometry = strands.geometry();
+    // Yards are less kempt than walls: fewer plants stand along a house.
+    const edges = [...data!.edges, ...fronts, ...feet]
       .map((e) => ({ e, away: close(e[0], e[1], e[2], e[3]) }))
       .filter((r) => r.away < reach)
       .sort((a, b) => a.away - b.away);
@@ -781,6 +937,7 @@ export function backLanes(
       for (const [x, z, size] of clumps(e)) {
         const seed = Math.abs(x * 7.13 + z * 3.77) % 1;
         if (winter && seed > 0.3) continue;
+        if (!e[6] && (seed * 7) % 1 > 0.55) continue;
         const kind = winter ? 3 : seed < 0.5 ? 1 : seed < 0.86 ? 2 : 3;
         put(
           x,
@@ -823,6 +980,37 @@ export function backLanes(
             0,
             random(),
             heading + (random() - 0.5) * 0.9,
+          );
+        }
+      }
+    // Here and there a vine has climbed the back of a house.
+    if (!winter)
+      for (const [ax, az, bx, bz, nx, nz, h] of walls) {
+        const l = Math.hypot(bx - ax, bz - az),
+          random = numbers(Math.round(ax * 29 + bz * 31));
+        if (l < 2 || random() > 0.13 || close(ax, az, bx, bz) > reach * 0.8)
+          continue;
+        const root = random() * l,
+          tall = Math.min(h - 0.6, 1.6 + random() * 4.5),
+          wide = Math.min(l / 2, 0.9 + random() * 1.6),
+          heading = Math.atan2(-(bz - az), bx - ax);
+        for (let i = 0; i < tall * wide * 9; i++) {
+          const v = random() ** 1.25,
+            side = (random() + random() - 1) * wide * (0.5 + v * (1.4 - v));
+          const s = root + side,
+            size = 0.4 + random() * 0.3;
+          if (s < 0.15 || s > l - 0.15) continue;
+          const x = ax + ((bx - ax) * s) / l + nx * (0.06 + random() * 0.1),
+            z = az + ((bz - az) * s) / l + nz * (0.06 + random() * 0.1);
+          put(
+            x,
+            ground(x, z) + v * tall - size * 0.3,
+            z,
+            size,
+            size,
+            0,
+            random(),
+            heading + (random() - 0.5) * 0.7,
           );
         }
       }
@@ -889,6 +1077,8 @@ export function backLanes(
   signal.addEventListener("abort", () => {
     picture.dispose();
     leaves.dispose();
+    dirt.geometry.dispose();
+    wires.geometry.dispose();
   });
   const reach = phone ? 70 : 105;
   return Object.assign(group, {
@@ -896,7 +1086,8 @@ export function backLanes(
     follow(x: number, z: number, range: number) {
       fences.visible = range < 1100;
       const near = range < 165;
-      objects.visible = leaves.visible = near;
+      objects.visible = leaves.visible = wires.visible = near;
+      dirt.visible = near && snow.value <= 0.5;
       if (!data || !near) return false;
       if (
         Math.hypot(x - centre[0], z - centre[1]) < 24 &&

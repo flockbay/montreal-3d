@@ -30,11 +30,11 @@ export type Outfit = {
   wires: ([number, number] | [number, number, number, number])[];
 };
 
-const luckOf = (x: number, z: number) =>
+export const luckOf = (x: number, z: number) =>
   Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
 
 /** Cables thinner than a pixel keep a pixel's width and turn fainter instead. */
-function cableMaterial() {
+export function cableMaterial() {
   return new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -57,6 +57,47 @@ function cableMaterial() {
     fragmentShader: `varying float ink; void main(){ gl_FragColor=vec4(vec3(.018,.018,.02),ink); }`,
   });
 }
+
+/** Hanging cables, as ribbons that the material turns towards the eye. */
+export class Strands {
+  private positions: number[] = [];
+  private along: number[] = [];
+  private index: number[] = [];
+  hang(a: Vec, b: Vec, sag: number, thick: number, steps: number) {
+    const { positions, along, index } = this;
+    const at = positions.length / 3;
+    const point = (t: number): Vec => [
+      a[0] + (b[0] - a[0]) * t,
+      a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t),
+      a[2] + (b[2] - a[2]) * t,
+    ];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps,
+        p = point(t),
+        q = point(t + 0.01),
+        o = point(t - 0.01);
+      for (const s of [1, -1]) {
+        positions.push(...p);
+        along.push(q[0] - o[0], q[1] - o[1], q[2] - o[2], s * thick);
+      }
+      if (i) {
+        const k = at + i * 2;
+        index.push(k - 2, k - 1, k + 1, k - 2, k + 1, k);
+      }
+    }
+  }
+  geometry() {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(this.positions, 3));
+    g.setAttribute("along", new T.Float32BufferAttribute(this.along, 4));
+    g.setIndex(this.index);
+    return g;
+  }
+}
+
+/** How far the lean of a pole carries whatever hangs `y` metres up. */
+export const leaning = (p: number[], y: number) =>
+  ((luckOf(p[0], p[1]) - 0.5) * make.poleLean * y) / make.poleTop;
 
 /** Lamps, poles, signs, bins and the rest, built around the viewer. */
 export function outfit(
@@ -347,34 +388,8 @@ export function outfit(
   }
 
   function strung(cx: number, cz: number) {
-    const positions: number[] = [],
-      along: number[] = [],
-      index: number[] = [];
-    function hang(a: Vec, b: Vec, sag: number, thick: number, steps: number) {
-      const at = positions.length / 3;
-      const point = (t: number): Vec => [
-        a[0] + (b[0] - a[0]) * t,
-        a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t),
-        a[2] + (b[2] - a[2]) * t,
-      ];
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps,
-          p = point(t),
-          q = point(t + 0.01),
-          o = point(t - 0.01);
-        for (const s of [1, -1]) {
-          positions.push(...p);
-          along.push(q[0] - o[0], q[1] - o[1], q[2] - o[2], s * thick);
-        }
-        if (i) {
-          const k = at + i * 2;
-          index.push(k - 2, k - 1, k + 1, k - 2, k + 1, k);
-        }
-      }
-    }
-    // Cables follow the lean of their pole.
-    const leaning = (p: number[], y: number) =>
-      ((luckOf(p[0], p[1]) - 0.5) * make.poleLean * y) / make.poleTop;
+    const strands = new Strands(),
+      hang = strands.hang.bind(strands);
     for (const w of spans) {
       const p = data.poles[w[0]];
       if (Math.hypot(p[0] - cx, p[1] - cz) > far) continue;
@@ -431,11 +446,7 @@ export function outfit(
           10,
         );
     }
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-    g.setAttribute("along", new T.Float32BufferAttribute(along, 4));
-    g.setIndex(index);
-    return g;
+    return strands.geometry();
   }
 
   let centre = [Infinity, Infinity, 0],

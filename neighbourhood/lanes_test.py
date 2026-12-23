@@ -1,8 +1,9 @@
 import unittest
 
+import numpy as np
 import shapely as sh
 
-from neighbourhood.lanes import KINDS, SHARES, THINGS, along, cut, drawn
+from neighbourhood.lanes import KINDS, SHARES, SPAN, THINGS, along, backs, cut, drawn, service
 
 
 class Lanes(unittest.TestCase):
@@ -21,6 +22,20 @@ class Lanes(unittest.TestCase):
             self.assertAlmostEqual(sum(shares.values()), 1, 2)
             self.assertEqual({drawn(shares, i / 1000) for i in range(1000)}, set(shares))
         self.assertEqual(set(KINDS), set(SHARES))
+
+    def test_only_open_walls_near_the_lane_are_backs(self):
+        houses = [sh.box(0, 4, 8, 14), sh.box(8, 4, 16, 14), sh.box(0, 40, 8, 50)]
+        found = backs([{"h": 8}] * 3, houses, sh.STRtree(houses), [sh.box(-20, 0, 40, 3)])
+        self.assertTrue(all(max(a[1], b[1]) <= 14 for a, b, _, _ in found))
+        self.assertEqual(sum(n[1] < -0.9 for _, _, n, _ in found), 2)
+        self.assertFalse(any(a[0] == b[0] == 8 for a, b, _, _ in found))
+
+    def test_a_service_wire_comes_in_from_before_the_wall(self):
+        wall = (np.array([0.0, 0.0]), np.array([8.0, 0.0]), np.array([0.0, -1.0]), 8.0)
+        [(pole, x, z, high)] = service([[4, 9, 0], [4, -12, 0], [4, -12 - SPAN, 0]], [], [wall])
+        self.assertEqual(pole, 1)
+        self.assertTrue(0 < x < 8 and abs(z) < 0.1 and 4 < high < 8)
+        self.assertEqual(service([[4, -12, 0]], [[0, x, z, high]], [wall]), [])
 
 
 if __name__ == "__main__":

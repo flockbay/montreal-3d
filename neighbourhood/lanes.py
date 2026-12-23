@@ -32,6 +32,10 @@ THINGS = {"chair": 0.23, "bicycle": 0.2, "planter": 0.23, "barbecue": 0.12, "tab
 REACH = 1.7
 # A yard needs this much depth for a gallery, its stairs and a fence behind them.
 DEPTH = 2.6
+# Metres from a lane to the last wall that counts as behind the houses.
+BEHIND = 15
+# Service wires: the longest one, how many a pole carries, and metres between two on the same house.
+SPAN, CARRIED, SPACED = 26, 9, 4.5
 
 
 def drawn(shares, value):
@@ -64,6 +68,48 @@ def along(line, shapes, gap):
                 s = [line.project(sh.Point(c)) for c in piece.coords]
                 found.append((min(s), max(s)))
     return found
+
+
+def backs(buildings, houses, tree, lanes):
+    """The walls that meet the ground behind the houses, with the way each one faces and its height."""
+    found = []
+    lane = sh.STRtree(lanes)
+    for i in np.unique(tree.query(lanes, predicate="dwithin", distance=BEHIND)[1]):
+        for ring in (houses[i].exterior,) if houses[i].geom_type == "Polygon" else ():
+            p = sh.get_coordinates(sh.orient_polygons(sh.Polygon(ring)).exterior)
+            for a, b in zip(p, p[1:]):
+                l = float(np.hypot(*(b - a)))
+                if l < 1:
+                    continue
+                n = np.array([b[1] - a[1], a[0] - b[0]]) / l
+                out = sh.Point((a + b) / 2 + n * 0.5)
+                if not len(lane.query(out, predicate="dwithin", distance=BEHIND)) or len(tree.query(out, predicate="intersects")):
+                    continue
+                found.append((a, b, n, buildings[i]["h"]))
+    return found
+
+
+def service(poles, wires, walls):
+    """More wires from the poles to the backs of the houses, where the street survey left a house without."""
+    held = Counter(w[0] for w in wires if len(w) == 4)
+    ends = [np.array(w[1:3]) for w in wires if len(w) == 4]
+    spots = np.array([p[:2] for p in poles])
+    added = []
+    for a, b, n, h in walls:
+        if h < 4.3 or np.hypot(*(b - a)) < 2.5:
+            continue
+        end = a + (b - a) * (0.25 + 0.5 * noise(a[0], a[1], "wire"))
+        if any(np.hypot(*(e - end)) < SPACED for e in ends):
+            continue
+        away = np.hypot(*(spots - end).T)
+        for k in np.argsort(away)[:3]:
+            # A wire comes in from before the wall, never through the house.
+            if away[k] < SPAN and held[k] < CARRIED and (spots[k] - end) @ n > 0.35 * away[k]:
+                held[k] += 1
+                ends.append(end)
+                added.append([int(k), *(round(float(v), 2) for v in end + n * 0.05), round(min(7.2, h - 0.5), 1)])
+                break
+    return added
 
 
 def edges(lot):
@@ -210,7 +256,18 @@ def build(out):
                     if 5 < away < 15 and free(sh.Point(mast), 0.6) and not len(poles.query(sh.Point(mast), predicate="dwithin", distance=1.2)):
                         things.append([*r2(*mast), round(math.atan2(n[1], -n[0]), 2), len(THINGS), round(away - 0.9, 1)])
                         tally["clothesline"] += 1
-    text = json.dumps({"fences": fences, "edges": lines, "things": things}, separators=(",", ":"))
+    # Homes in a row are cut at their lot lines, so that every one gets its own wire.
+    faces = backs(data["buildings"], houses, house_tree, lanes)
+    walls = [[*(round(float(v), 1) for v in (*a, *b)), *r2(*n), round(h, 1)] for a, b, n, h in faces]
+    bays = []
+    for a, b, n, h in faces:
+        parts = max(1, round(float(np.hypot(*(b - a))) / 7.5))
+        for k in range(parts):
+            bays.append((a + (b - a) * k / parts, a + (b - a) * (k + 1) / parts, n, h))
+    drops = service(life["poles"], life["wires"], bays)
+    drops = [[*life["poles"][k][:3], x, z, y] for k, x, z, y in drops]
+    print(len(walls), "walls", len(drops), "wires")
+    text = json.dumps({"fences": fences, "edges": lines, "things": things, "walls": walls, "drops": drops}, separators=(",", ":"))
     out.write_bytes(gzip.compress(text.encode(), 9, mtime=0))
     print(dict(tally), len(lots), "lots", len(fences), len(lines), len(things), out.stat().st_size, "bytes")
 

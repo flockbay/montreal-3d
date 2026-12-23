@@ -259,10 +259,32 @@ export class Dresser {
     y: number,
     wide: number,
     deep: number,
-    look: { deck: string; rail: string; posts?: number },
+    look: {
+      deck: string;
+      rail: string;
+      posts?: number;
+      /** Where the outer rail opens on a stair, along the wall. */
+      gaps?: [from: number, to: number][];
+    },
   ) {
     this.stand(w, "deck", u, deep / 2, y - 0.16, [wide, 0.16, deep], look.deck);
-    this.stand(w, "rail", u, deep - 0.04, y, [wide, 1, 1], look.rail);
+    let from = u - wide / 2;
+    for (const [a, b] of [
+      ...(look.gaps ?? []).toSorted((m, n) => m[0] - n[0]),
+      [u + wide / 2, Infinity],
+    ]) {
+      if (a - from > 0.15)
+        this.stand(
+          w,
+          "rail",
+          (from + a) / 2,
+          deep - 0.04,
+          y,
+          [a - from, 1, 1],
+          look.rail,
+        );
+      from = Math.max(from, b);
+    }
     for (const s of [-1, 1]) {
       this.stand(
         w,
@@ -285,6 +307,37 @@ export class Dresser {
           look.rail,
         );
     }
+  }
+  /** A small deck outside a gallery, where a stair begins or ends. */
+  private landing(
+    w: Wall,
+    u: number,
+    deep: number,
+    y: number,
+    long: number,
+    look: { deck: string; rail: string },
+  ) {
+    const wide = 0.9;
+    this.stand(
+      w,
+      "deck",
+      u,
+      deep + wide / 2,
+      y - 0.12,
+      [long, 0.12, wide],
+      look.deck,
+    );
+    this.stand(w, "rail", u, deep + wide - 0.04, y, [long, 1, 1], look.rail);
+    for (const s of [-1, 1])
+      this.stand(
+        w,
+        "post",
+        u + s * (long / 2 - 0.05),
+        deep + wide - 0.06,
+        w.foot - 0.1,
+        [1, y - w.foot + 0.1, 1],
+        look.rail,
+      );
   }
   /** The back of one home: a kitchen door and gallery on every floor, and windows of every size. */
   rear(w: Wall, galleries: boolean) {
@@ -333,10 +386,19 @@ export class Dresser {
     };
     const deep = Math.min(w.room - 0.4, 1.5 + random() * 0.9);
     const gallery = galleries && doorAt >= 0 && deep > 1.1 && random() < 0.88;
+    // Outer stairs run along the gallery, from a landing at one end to a landing at the other.
+    const pace = Math.min(floor * 1.05, Math.max(run - 1.9, 0)),
+      landing = 0.85;
+    const stairs =
+      gallery && floors > 1 && pace > floor * 0.72 && w.room > deep + 1.4;
     const span = Math.min(
       run - 0.2,
-      Math.max(2.4, run * (0.45 + random() * 0.5)),
+      Math.max(stairs ? pace + 1.3 : 2.4, run * (0.45 + random() * 0.5)),
     );
+    const half = Math.max(span / 2, stairs ? pace / 2 + landing : 0) + 0.05;
+    const heart = T.MathUtils.clamp((doorAt + 0.5) * step, half, run - half);
+    // The way down points along the wall or against it.
+    const down = random() < 0.5 ? 1 : -1;
     for (let j = 0; j < floors; j++) {
       const y = w.foot + raised + j * floor;
       for (let i = 0; i < slots; i++) {
@@ -380,43 +442,47 @@ export class Dresser {
         }
       }
       if (gallery && (j > 0 || raised > 0.5)) {
-        const u = T.MathUtils.clamp(
-          (doorAt + 0.5) * step,
-          span / 2 + 0.05,
-          run - span / 2 - 0.05,
-        );
-        this.balcony(w, u, y - 0.02, span, deep, {
+        const porch = heart - down * (span / 2 - 0.5);
+        // The upper end of the stair that leaves here, and the lower end of the one that arrives.
+        const ends = !stairs
+          ? []
+          : [...(j ? [-down] : []), ...(j && j < floors - 1 ? [down] : [])].map(
+              (side) => heart + side * (pace / 2 + landing / 2),
+            );
+        this.balcony(w, heart, y - 0.02, span, deep, {
           ...look,
           posts: j ? floor : raised,
+          gaps: j
+            ? ends.map((u) => [u - landing / 2, u + landing / 2])
+            : [[porch - 0.45, porch + 0.45]],
         });
+        for (const u of ends) this.landing(w, u, deep, y - 0.02, landing, look);
         if (!j)
           this.stand(
             w,
             "flight",
-            u + (span / 2 + 0.05) * (u > run / 2 ? -1 : 1),
+            porch,
             deep + raised * 0.7,
             w.foot,
             [0.9, raised, raised * 1.4],
             look.deck,
           );
-      }
-      if (gallery && j && w.room > deep + 1.4) {
-        // One flight along the outer edge of the gallery leads down to the floor below.
-        const u = T.MathUtils.clamp(
-          (doorAt + 0.5) * step,
-          span / 2 + 0.05,
-          run - span / 2 - 0.05,
-        );
-        this.stand(
-          w,
-          "flight",
-          u,
-          deep + 0.45,
-          y - floor,
-          [0.8, floor, Math.min(span * 1.1, floor * 1.05)],
-          look.rail,
-          ((random() < 0.5 ? 1 : -1) * Math.PI) / 2,
-        );
+        if (j && stairs) {
+          // The last flight reaches the ground, whatever the height of the lowest floor.
+          const foot = j > 1 ? y - floor - 0.02 : w.foot - 0.1;
+          const along =
+            w.out[1] * (w.b[0] - w.a[0]) - w.out[0] * (w.b[1] - w.a[1]);
+          this.stand(
+            w,
+            "flight",
+            heart,
+            deep + 0.45,
+            foot,
+            [0.8, y - 0.02 - foot, pace],
+            look.rail,
+            (down * Math.sign(along) * Math.PI) / 2,
+          );
+        }
       }
     }
     if (raised > 0.55)

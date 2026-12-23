@@ -25,6 +25,7 @@ import {
   numbers,
   parapet,
   region,
+  overhung,
   roomRings,
   Sheets,
   unitRing,
@@ -137,6 +138,7 @@ export function buildings(
     return list;
   });
   let above: ReturnType<typeof heights> | undefined;
+  const modelled = overhung(data.buildings.filter((b) => b.modelled));
 
   /** The brick of the front nearest to a place. */
   const brickOf = (b: Roof) => {
@@ -251,7 +253,11 @@ export function buildings(
     const gate = Math.floor(numbers(b.id)() * 4);
     for (const v of byRoof[i]) {
       if (v.layer === "plain") continue;
-      layRoof(v, records[b.id], set.roofs, { above: above!, things });
+      layRoof(v, records[b.id], set.roofs, {
+        above: above!,
+        things,
+        closed: modelled,
+      });
       for (const [j, edge] of edges(b, v.rings).entries()) {
         const { a, d, run, out } = edge;
         const front = faces.some(
