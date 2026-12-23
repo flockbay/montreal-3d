@@ -48,6 +48,31 @@ Every block was raised without a browser, and level surfaces of different colour
 - *Limits.* Walls and sidewalks were sampled by eye only.
 - *Next test.* Sweep the lanes and a neighbouring district the same way.
 
+<a id="lighter-everywhere"></a>
+## 2026-12-23 | What still makes the viewer crash on phones and stutter on desktops?
+
+Every part of a frame and of the loading was measured again, on the shipped version (026a35c) and on this one, with Chrome on the mini at phone and desktop size and with Safari in the iOS simulator.
+
+| | Shipped | This one |
+|---|---|---|
+| Phone, view of the district: graphics time of a frame | 7.9 ms | 6.4 to 6.7 ms |
+| Desktop, view of the district | 21.2 ms | 13.9 to 14.2 ms |
+| Phone at 140 m: longest frame on the processor | about 95 ms | 37 ms |
+| Safari's page process while loading, highest of a run | 849 to 861 MB | 767 to 833 MB |
+| Pictures on the graphics chip, phone | 293 MB | 121 MB |
+| Chrome's graphics process, phone, at rest | 984 to 1,059 MB | 852 to 915 MB |
+
+- *Parts nobody sees.* Roofs, roads, fronts and the city beyond are cut into squares whose triangles are sorted by width, so that a view leaves out what covers a small share of a pixel and the walls that look away (`pieces.ts`).
+- *Pictures.* The graphics chip packs each picture into a quarter of its memory after loading, in ASTC on phones and BC7 on desktops (`squeeze.ts`). Pictures that hold unrelated numbers per channel stay as they are: packing moved curbs by up to a metre.
+- *Work done while the view moves.* A block of homes was drawn within one frame, 50 to 100 ms at once. Homes now take 3 ms of a moving frame, roof details 2 ms and landmarks one at a time.
+- *Loading.* The page made 17 GB of short-lived numbers. Each roof object asked every modelled building for its distance, each front searched every sidewalk of the district, and the bounds of each shape were measured point by point through three. Road markings were kept twice as plain lists.
+- *A crash remembered.* When a page dies while in view, the next one in that tab draws with fewer pixels, smaller shadow maps and a shorter reach (`survival.ts`).
+- *What looked like a loss.* From above, windows of distant homes became paler. Up close both versions draw the same light frames, so the black openings of the shipped version were the error.
+
+Limits: no iPhone was measured, and the simulator keeps packed pictures unpacked. Times vary by about 10% between runs. Shorter peaks make a crash less likely; they do not prove its cause.
+
+Next test: load it on the iPhone 14 and drag for two minutes, then read the crash report if there is one.
+
 <a id="phone-memory"></a>
 ## 2026-12-23 | Why did the faster viewer crash on the iPhone?
 
