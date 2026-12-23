@@ -34,7 +34,7 @@ vec3 tennis(vec2 p){
   float inner=step(a,11.885)*step(b,5.485);
   float play=wear(p*vec2(.35,.5))-.5;
   float baseline=exp(-pow((a-12.3)/1.1,2.))*exp(-pow(p.y/2.6,2.));
-  vec3 green=vec3(.128,.225,.112)*(1.+.16*play), blue=vec3(.038,.085,.24)*(1.+.13*play);
+  vec3 green=vec3(.19,.27,.10)*(1.+.16*play), blue=vec3(.036,.078,.205)*(1.+.13*play);
   vec3 floor_=mix(green,blue,inner);
   floor_*=1.-.12*baseline+.05*(speck(floor(p*90.))-.5);
   return mix(floor_,vec3(.72,.73,.7),line*.93);
@@ -58,7 +58,7 @@ function withSnow(material: T.Material, snow: Snow, name: string, vertex: string
 }
 
 /** Concrete, steel, cladding and paint, told apart by each face's finish. */
-export function buildingMaterial(snow: Snow, rogers: [number, number]) {
+export function buildingMaterial(snow: Snow, rogers: [number, number], round: number[]) {
   const material = new T.MeshLambertMaterial({ side: T.DoubleSide });
   withSnow(
     material,
@@ -73,6 +73,9 @@ export function buildingMaterial(snow: Snow, rogers: [number, number]) {
       vec3 way=normalize(vWay), c=vTone;
       bool level=abs(way.y)>.7;
       float along=abs(way.x)>abs(way.z) ? vSpot.z : vSpot.x;
+      vec2 bowl=vSpot.xz-vec2(${round.slice(0, 2).map((v) => v.toFixed(3)).join()});
+      float far=length(bowl);
+      if(bowl.x>9. && (abs(far-46.)<3.5 || abs(far-21.5)<.2)) along=atan(bowl.y,bowl.x)*far;
       vec2 p=level ? vSpot.xz : vec2(along,vSpot.y);
       float blur=max(fwidth(p.x),fwidth(p.y));
       float old=wear(p*.35), streak=level ? .5 : wear(vec2(p.x*1.7,p.y*.12));
@@ -99,8 +102,8 @@ export function buildingMaterial(snow: Snow, rogers: [number, number]) {
         vec2 brick=vec2(p.x+mod(course,2.)*.2,p.y);
         float each=speck(vec2(floor(brick.x/.4),course))-.5;
         float detail=1.-smoothstep(.04,.2,blur);
-        c*=.9+.2*old+.13*each*detail;
-        c*=1.-.26*max(groove(brick.x,.4,.012),groove(p.y,.2,.012));
+        c*=.88+.2*old+.26*each*detail;
+        c*=1.-.4*max(groove(brick.x,.4,.012),groove(p.y,.2,.012));
         c*=1.-.24*smoothstep(.5,.85,streak);
       }
       else if(kind==4){
@@ -121,7 +124,7 @@ export function buildingMaterial(snow: Snow, rogers: [number, number]) {
       else if(kind==9){ c*=.45+1.1*cloud(vSpot.xz*9.+vSpot.y*7.); }
       else if(kind==10){ c*=1.+.3*sin(p.x*6.2831853/.3)*(1.-smoothstep(.05,.15,blur)); }
       // Water leaves the foot of a wall and the edge of a tread darker.
-      if(snow>0. && way.y>.5){
+      if(snow>0. && (way.y>.5 || kind==6)){
         float cover=kind==6 ? .97 : clamp(.62+.75*(wear(vSpot.xz*.6)-.2),.45,.97);
         c=mix(c,vec3(.72,.79,.86)*(.95+.1*old),snow*cover);
       }
@@ -149,11 +152,11 @@ export function glassMaterial(snow: Snow) {
       vec3 mirrored=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
       float skyline=.09+.05*sin(mirrored.x*9.+mirrored.z*7.)+.02*sin(mirrored.x*41.-mirrored.z*37.);
       float open=smoothstep(skyline-.03,skyline+.04,mirrored.y);
-      vec3 heaven=mix(vec3(.62,.74,.86),vec3(.2,.36,.66),smoothstep(.05,.8,mirrored.y));
-      heaven=mix(heaven,vec3(.85),.5*smoothstep(.45,.7,wear(mirrored.xz/(.3+abs(mirrored.y))*1.6)));
+      vec3 heaven=mix(vec3(.36,.46,.55),vec3(.14,.26,.48),smoothstep(.05,.8,mirrored.y));
+      heaven=mix(heaven,vec3(.62),.4*smoothstep(.45,.7,wear(mirrored.xz/(.3+abs(mirrored.y))*1.6))*smoothstep(.12,.4,mirrored.y));
       vec3 across=mix(vec3(.07,.085,.06),heaven,open);
-      float grazing=pow(1.-clamp(abs(dot(eye,normal)),0.,1.),4.);
-      outgoingLight=mix(outgoingLight,across,.24+.62*grazing);`,
+      float grazing=pow(1.-clamp(abs(dot(eye,normal)),0.,1.),5.);
+      outgoingLight=mix(outgoingLight,across,.2+.55*grazing);`,
   );
   return material;
 }

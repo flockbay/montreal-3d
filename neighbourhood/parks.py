@@ -560,7 +560,9 @@ def compile_park(name, bounds, photo, facilities, roofs):
         sh.Polygon(known["jarry"]["paths"][0], known["jarry"]["paths"][1:])
     ).simplify(0.12)
     water = sh.Polygon(known["jarry"]["pond"][0], known["jarry"]["pond"][1:])
-    built = sh.union_all([sh.Polygon(r["rings"][0]) for r in known["buildings"] if near.intersects(sh.Point(r["center"]))])
+    arena, dug, replaced = landmark_ground()
+    homes = [sh.Polygon(r["rings"][0]) for r in known["buildings"] if near.intersects(sh.Point(r["center"]))]
+    built = sh.union_all([g for g in homes if arena.intersection(g).area < 0.5 * g.area])
     pitches = [(t, p, g) for t, p, g in shapes_of if g and t.get("leisure") == "pitch"]
     fenced = [g for t, _, g in pitches if t.get("sport") in ("baseball", "tennis", "roller_hockey", "basketball", "soccer")]
     taken = sh.union_all([streets, water, built, *[g.buffer(0.3) for g in fenced]])
@@ -603,7 +605,6 @@ def compile_park(name, bounds, photo, facilities, roofs):
             ground = sh.union_all(walks[kind]).intersection(near.union(around)).difference(taken)
             park.surface(kind, ground.buffer(-0.6, 2).buffer(0.6, 2).simplify(0.08))
 
-    arena, dug, replaced = landmark_ground()
     masts = [tuple(p[0]) for t, p, _ in shapes_of if t.get("man_made") == "mast"]
     lights = [(x, z, 0) for x, z in masts]
     for t, p, g in sorted(pitches, key=lambda r: -r[2].area):

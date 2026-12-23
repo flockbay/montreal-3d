@@ -19,7 +19,7 @@ const [cu, cv] = plan.round;
 
 const concrete = "#aaa69c",
   worn = "#97938a",
-  steel = "#7f949e",
+  steel = "#7e8f92",
   red = "#b1282c",
   coral = "#c4584c",
   navy = "#1d2c50",
@@ -27,6 +27,7 @@ const concrete = "#aaa69c",
   shutter = "#cdcfcc",
   masonry = "#a5a197",
   shade = "#53585b",
+  soffit = "#85877f",
   bronze = "#372d29",
   dark = "#1d2022";
 const slate = "#8192a1",
@@ -315,23 +316,40 @@ class Builder {
     }
   }
 
+  /** A clump of leaves around a dark middle. */
   shrub(u: number, h: number, v: number, w: number, d: number, tall: number, color: string) {
-    const n = 7;
-    for (let k = 0; k < 2; k++) {
-      const ring = (y: number, q: number) =>
-        Array.from({ length: n }, (_, i): Vec => {
-          const t = (i / n) * Math.PI * 2 + k,
-            m = q * (0.85 + 0.3 * Math.abs(Math.sin(i * 7.1 + u * 3 + v)));
-          return [u + (Math.cos(t) * w * m) / 2, h + y, v + (Math.sin(t) * d * m) / 2];
-        });
-      const low = ring(0, 0.8 - k * 0.2),
-        middle = ring(tall * (0.45 + k * 0.2), 1.05 - k * 0.3),
-        peak: Vec = [u, h + tall * (0.9 + k * 0.15), v];
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n;
-        this.summer.quad(low[i], middle[i], middle[j], low[j], color, "plants");
-        this.summer.triangle(middle[i], peak, middle[j], color, "plants");
-      }
+    const n = 6;
+    let seed = Math.abs(Math.sin(u * 12.9898 + v * 78.233) * 43758.5453) % 1;
+    const chance = () => (seed = (seed * 9301 + 0.2113) % 1);
+    const core = new T.Color(color).multiplyScalar(0.45).getStyle();
+    const ring = (y: number, q: number) =>
+      Array.from({ length: n }, (_, i): Vec => {
+        const t = (i / n) * Math.PI * 2;
+        return [u + (Math.cos(t) * w * q) / 2, h + y, v + (Math.sin(t) * d * q) / 2];
+      });
+    const low = ring(0, 0.7),
+      high = ring(tall * 0.55, 0.66);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      this.summer.quad(low[i], high[i], high[j], low[j], core, "plants");
+      this.summer.triangle(high[i], [u, h + tall * 0.75, v], high[j], core, "plants");
+    }
+    const bright = [0.8, 1, 1.2].map((k) => new T.Color(color).multiplyScalar(k).getStyle());
+    for (let i = 0; i < 72; i++) {
+      const t = chance() * Math.PI * 2,
+        rise = chance() * 1.35,
+        out = 0.8 + 0.3 * chance();
+      const c = Math.cos(t) * Math.cos(rise),
+        e = Math.sin(t) * Math.cos(rise);
+      const middle: Vec = [u + (c * w * out) / 2, h + tall * (0.12 + 0.85 * Math.sin(rise) * out), v + (e * d * out) / 2];
+      const size = 0.06 + 0.05 * chance(),
+        spin = chance() * Math.PI * 2;
+      const corner = (k: number): Vec => {
+        const x = Math.cos(spin + k * 2.1) * size,
+          y = Math.sin(spin + k * 2.1) * size;
+        return [middle[0] - Math.sin(t) * x + c * y * 0.5, middle[1] + y * Math.cos(rise) + 0.02, middle[2] + Math.cos(t) * x + e * y * 0.5];
+      };
+      this.summer.triangle(corner(0), corner(1), corner(2), bright[i % 3], "plants");
     }
   }
 }
@@ -494,7 +512,7 @@ function endStand(b: Builder) {
     main.box(-50.7, 2.8, axis + s * 3.5 - 0.2, -40.6, 8.4, axis + s * 3.5 + 0.2, masonry, "block");
     b.railing([[-40.6, 7.4, axis + s * 3.3], [-35.6, 5.7, axis + s * 3.3]], { top: red });
   }
-  main.box(-50.7, 7.2, axis - 3.3, -40.6, 7.5, axis + 3.3, shade, "deck");
+  main.box(-50.7, 7.2, axis - 3.3, -40.6, 7.5, axis + 3.3, soffit, "deck");
   for (let i = -5; i <= 5; i++) b.fine.beam([-46, 3.1, axis + i * 0.62], [-46, 6.4, axis + i * 0.62], 0.05, 0.05, "#3b4144");
   for (const h of [3.3, 5, 6.4]) b.fine.beam([-46, h, axis - 3.2], [-46, h, axis + 3.2], 0.06, 0.06, "#3b4144");
 }
@@ -569,7 +587,7 @@ function upperFront(b: Builder, at: (d: number, t: number) => Plan, [t0, t1]: Ra
     "printed",
   );
   b.railing([p(-0.15, t0, 12.62), p(-0.15, t1, 12.62)], { height: 0.34, bars: 0, top: red, color: red, coarse: true });
-  b.main.quad(p(0, t0, 11.35), p(0, t1, 11.35), p(7.7, t1, 15.1), p(7.7, t0, 15.1), shade, "deck");
+  b.main.quad(p(0, t0, 11.35), p(0, t1, 11.35), p(7.7, t1, 15.1), p(7.7, t0, 15.1), soffit, "deck");
   // Raking beams carry the rows, one at every bay.
   const n = Math.round((t1 - t0) / 7.5);
   for (const t of evenly(t0 + 0.3, t1 - 0.3, n)) {
@@ -603,7 +621,7 @@ function suites(b: Builder, at: (d: number, t: number) => Plan, [t0, t1]: Range,
   };
   const ring = (a: number, z: number): Plan[] => [at(a, t0), at(a, t1), at(z, t1), at(z, t0)];
   b.main.slab(ring(edge, wall + 6), 8.65, 0.3, "#8f8d86", "concrete");
-  b.main.slab(ring(wall, wall + 6), 11.6, 0.1, shade, "deck");
+  b.main.slab(ring(wall, wall + 6), 11.6, 0.1, soffit, "deck");
   b.glazing(at(wall, t0), at(wall, t1), 8.65, 11.3, [-out[0], -out[1]], { bars: [9.6], frame: "#aeb8ba", room: "#39332c" });
   b.main.quad(p(wall + 0.02, t0, 11.25), p(wall + 0.02, t1, 11.25), p(wall + 0.02, t1, 12.4), p(wall + 0.02, t0, 12.4), shade, "steel");
   b.railing([p(edge + 0.15, t0, 8.65), p(edge + 0.15, t1, 8.65)], { top: red, bars: 3 });
@@ -681,7 +699,7 @@ function facade(b: Builder, at: (o: number, t: number) => Plan, [t0, t1]: Range,
   main.beam(p(0.5, t0, 11.18), p(0.5, t1, 11.18), 0.14, 0.14, "#c9ccca");
   // Concourse edge.
   main.beam(p(3.05, t0 - 3.1, 15.42), p(3.05, t1 + 3.1, 15.42), 0.16, 0.42, steel);
-  main.quad(p(-1, t0, 15.4), p(3, t0, 15.4), p(3, t1, 15.4), p(-1, t1, 15.4), shade, "deck");
+  main.quad(p(-1, t0, 15.4), p(3, t0, 15.4), p(3, t1, 15.4), p(-1, t1, 15.4), soffit, "deck");
   if (flags) {
     const colors = [red, "#dfe1df", "#2a4a8c", red, "#dfe1df"];
     evenly(t0 - 1.5, t1 + 1.5, flags).forEach((t, i) => {
@@ -739,7 +757,7 @@ function horseshoe(b: Builder) {
       const [a, z] = [axis + s * z0, axis + s * z1];
       main.box(u0, -0.1, Math.min(a, z), u0 + 1.7, 1.6 + k * 0.75, Math.max(a, z), worn, "concrete");
       const count = Math.floor((z1 - z0) / 0.9);
-      for (let i = 0; i < count; i++) b.shrub(u0 + 0.85, 1.55 + k * 0.75, axis + s * (z0 + 0.5 + i * 0.9), 1.3, 1, 0.6, i % 2 ? "#5b7a3a" : "#c9a63c");
+      for (let i = 0; i < count; i++) b.shrub(u0 + 0.85, 1.55 + k * 0.75, axis + s * (z0 + 0.5 + i * 0.9), 1.5, 1.25, 0.7, i % 3 ? "#5b7a3a" : "#b89a44");
     }
   const seg = 40;
   const sweep = (r: number, half: number, n = seg) => evenly(-half, half, n).map((a) => arc(r, a));
@@ -769,6 +787,7 @@ function horseshoe(b: Builder) {
   };
   const rail = (r: number, half: number, h: number, o: Parameters<Builder["railing"]>[1], n = 28) => b.railing(evenly(-half, half, n).map((a) => polar(r, a, h)), o);
   curve(21.5, shut, -0.1, 4.8, worn, "concrete");
+  for (const s of [-1, 1]) main.quad([20.45, -0.1, axis + s * 18.6], [20.45, -0.1, axis + s * 45], [20.45, 4.8, axis + s * 45], [20.45, 4.8, axis + s * 18.6], worn, "concrete");
   rail(21.55, shut, 4.8, { top: steel });
   // The large curved tier.
   const limit = (r: number) => Math.min(Math.acos((24.4 - cu) / r), Math.asin(Math.min(1, 33.3 / r)));
@@ -814,7 +833,7 @@ function horseshoe(b: Builder) {
   }
   // Balcony of the press rooms, with its band of screens.
   ring(37.9, 49.5, end, 14.9, concrete, "concrete");
-  ring(37.9, 49.5, end, 14.55, shade, "deck");
+  ring(37.9, 49.5, end, 14.55, soffit, "deck");
   curve(37.88, end, 13.95, 14.95, navy, "printed");
   rail(37.95, end, 14.95, { bars: 3, height: 0.95 });
   // Folding chairs wait on the balcony.
@@ -877,7 +896,7 @@ function horseshoe(b: Builder) {
   // Outside, two walkways hang between the columns.
   for (const h of [12.62, 15.66]) {
     ring(49.3, 51.35, end, h, concrete, "concrete");
-    ring(49.3, 51.35, end, h - 0.25, shade, "deck");
+    ring(49.3, 51.35, end, h - 0.25, soffit, "deck");
     curve(51.4, end, h - 0.42, h + 0.02, steel, "steel");
     rail(51.35, end, h, { bars: 3, top: red, coarse: true });
   }
@@ -1254,7 +1273,7 @@ function openStand(b: Builder, at: (d: number, t: number) => Plan, [t0, t1]: Ran
   const run = count * 0.78,
     top = h + rise * count;
   main.slab([at(d + run - 0.05, t0), at(d + run - 0.05, t1), at(d + run + deck, t1), at(d + run + deck, t0)], 10.72, 0.25, concrete, "concrete", "steel", steel);
-  main.quad(p(0, t0, h - 0.35), p(0, t1, h - 0.35), p(run, t1, top - 0.35), p(run, t0, top - 0.35), shade, "deck");
+  main.quad(p(0, t0, h - 0.35), p(0, t1, h - 0.35), p(run, t1, top - 0.35), p(run, t0, top - 0.35), soffit, "deck");
   main.block([p(-0.12, t0, h - 0.5), p(-0.12, t1, h - 0.5), p(0, t1, h - 0.5), p(0, t0, h - 0.5)], [p(-0.12, t0, h + 0.45), p(-0.12, t1, h + 0.45), p(0, t1, h + 0.45), p(0, t0, h + 0.45)], "#8d9799", "steel");
   b.railing([p(-0.06, t0, h + 0.4), p(-0.06, t1, h + 0.4)], { height: 0.6, bars: 1 });
   b.railing([p(0, t0, h), p(run, t0, top), p(run + deck - 0.1, t0, 10.72), p(run + deck - 0.1, t1, 10.72), p(run, t1, top), p(0, t1, h)], { bars: 5, height: 1.1, coarse: true });
@@ -1640,7 +1659,7 @@ export function stadium(heights: number[], snow: { value: number }, grounds: T.M
   group.position.set(x, plan.level, z);
   group.rotation.y = angle;
   const drawn = drawStadium((u, v) => pavementHeight(heights, ...parkOffset(site, u, v)) - plan.level);
-  const building = buildingMaterial(snow, [ru, rv]);
+  const building = buildingMaterial(snow, [ru, rv], plan.round);
   const shown = (g: T.BufferGeometry, m: T.Material, shadow = true) => {
     const mesh = new T.Mesh(g, m);
     mesh.castShadow = shadow;
