@@ -22,6 +22,9 @@ export type Surface = {
     number,
   ][];
   lots: Point[][];
+  /** Outlines of kerbed islands with their planted holes, and of false gaps in the road. */
+  islands: Point[][][];
+  gaps: Point[][][];
 };
 
 const kinds = {
@@ -366,7 +369,7 @@ export function roadworks(
             c=mix(c,vec3(.06,.061,.066),step(.62,dice(floor(street/vec2(5.3,7.1))))*.35*smoothstep(-.1,.1,broad*3.+.05));
           }else if(kind==10){
             // Weeds and grit creep in from the yards.
-            float reach=.5+.5*at.y;
+            float reach=.5-.5*at.y;
             float weed=rough(aggregate,street*.33,.51)*2.2+rough(castStone,street*.7,.49)*2.+.42+seed*.35;
             a=smoothstep(.0,.25,weed-reach*1.05)*.95;
             float leaf=dice(floor(street*38.));

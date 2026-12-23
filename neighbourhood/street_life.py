@@ -443,6 +443,65 @@ def lot(area, solid, trees, key):
     return cars, sorted(set(tuple(round(float(x), 2) for x in l) for l in lines))
 
 
+r2 = lambda *p: [round(float(v), 2) for v in p]
+
+
+def islands(src):
+    """What stands in the holes of the roadway: kerbed islands, or nothing at all.
+
+    The summer photo of the city tells grass and concrete from plain asphalt.
+    """
+    import rasterio
+    from rasterio.features import geometry_mask
+    from rasterio.windows import from_bounds
+
+    shapes = lambda rows: sh.union_all([sh.Polygon(r[0], r[1:]).buffer(0) for r in rows])
+    road = shapes(src.map["road"] + src.map["junction"]).buffer(0.02)
+    walk = shapes(src.map["walk"]).buffer(0.05)
+    kerbed, bare = [], []
+    with rasterio.open(src.folder / "district.tif") as photo:
+        def tones(shape):
+            x0, z0, x1, z1 = shape.bounds
+            box = (295300 + x0, 5045000 - z1, 295300 + x1, 5045000 - z0)
+            window = from_bounds(*box, photo.transform).round_offsets().round_lengths(op="ceil")
+            image = photo.read(window=window, indexes=[1, 2, 3]).astype(float)
+            flat = sh.transform(shape, lambda p: np.stack([295300 + p[:, 0], 5045000 - p[:, 1]], -1))
+            inside = ~geometry_mask([flat], image.shape[1:], photo.window_transform(window))
+            return image[:, inside] if inside.sum() > 6 else None
+
+        for hole in (sh.Polygon(h) for g in sh.get_parts(road) for h in g.interiors):
+            for part in sh.get_parts(hole.difference(walk)):
+                if part.geom_type != "Polygon" or not 0.3 < part.area < 600:
+                    continue
+                if part.exterior.intersection(road.buffer(0.15)).length < 0.7 * part.exterior.length:
+                    continue
+                ring = [r2(*c) for c in sh.get_coordinates(part.simplify(0.06).exterior)[:-1]]
+                wide = 2 * sh.maximum_inscribed_circle(part).length
+                inner = tones(part.buffer(-0.25)) if wide >= 1 else None
+                around = tones(part.buffer(2.5).difference(part.buffer(0.6)).intersection(road))
+                if inner is None or around is None:
+                    bare.append([ring])
+                    continue
+                # Shares of the light, so that shade does not hide the grass.
+                tint = lambda c: np.median((c[1] * 1.04 - c[[0, 2]].mean(0)) / c.mean(0))
+                green = tint(inner) - tint(around)
+                bright = np.median(inner.mean(0)) / np.median(around.mean(0))
+                # A narrow strip that looks green lies under the crown of a tree.
+                if green > 0.03 and wide > 1.95:
+                    grass = sh.get_parts(part.buffer(-0.4))
+                    rings = [ring] + [
+                        [r2(*c) for c in sh.get_coordinates(g.simplify(0.05).exterior)[:-1]]
+                        for g in grass
+                        if g.area > 1
+                    ]
+                    kerbed.append(rings)
+                elif bright > 1.125:
+                    kerbed.append([ring])
+                elif part.area < 110:
+                    bare.append([ring])
+    return kerbed, bare
+
+
 def build(folder):
     src = Sources(folder)
     data = src.map
@@ -457,7 +516,6 @@ def build(folder):
     house_tree = sh.STRtree(houses)
     trunks = sh.points(np.array([t[:2] for t in data["trees"]], float))
     trunk_tree = sh.STRtree(trunks)
-    r2 = lambda *p: [round(float(v), 2) for v in p]
 
     ways, lanes, drives, cycles = [], [], [], []
     for e in src.osm + [f for f in src.foot if f.get("tags", {}).get("highway") == "cycleway"]:
@@ -994,6 +1052,7 @@ def build(folder):
             d = hit[0].line.heading(hit[1]) if hit else np.array([1.0, 0])
             out = -right_of(d) * (hit[2] if hit else 1)
             bikes.append(r2(*q, bearing(out)) + [int(b["capacity"])])
+    kerbed, bare = islands(src)
     inside = src.edge
     sh.prepare(inside)
     drawn = lambda rows: [r for r in rows if inside.contains(sh.Point(r[:2]))]
@@ -1001,7 +1060,7 @@ def build(folder):
         cars=clear, lamps=drawn(lamps), stops=drawn(posts), signals=drawn(signals), names=names, plates=drawn(name_rows),
         hydrants=drawn(hydrants), buses=drawn(stops), racks=drawn(racks), post=boxes, bixi=bikes, bins=bins,
         poles=poles, wires=wires, drains=drawn(drains), holes=drawn(holes), paint=drawn(paint), alleys=alleys,
-        axes=axes, lots=lots,
+        axes=axes, lots=lots, islands=kerbed, gaps=bare,
     )
 
 

@@ -4,6 +4,7 @@ import { flowing, glassHouse, views, type CarModel } from "./carShapes.ts";
 export const sheet = { width: 4096, height: 2048, cell: 1024 };
 const fine = 160,
   coarse = 100;
+const lampPixels = [112, 160];
 export const plateGrid = { columns: 4, rows: 4, width: 104, height: 54 };
 
 type Spot = [x: number, y: number];
@@ -36,6 +37,11 @@ export function onSheet(
         x + 602 + u * plateGrid.width,
         y + 800 + (1 - v) * plateGrid.height,
       ];
+    // Lamps lie on their side: along the car is down the sheet.
+    case views.headLamp:
+      return [x + 904 + v * lampPixels[0], y + 396 + u * lampPixels[1]];
+    case views.tailLamp:
+      return [x + 904 + v * lampPixels[0], y + 566 + u * lampPixels[1]];
     case views.black:
       return swatch(0);
     case views.paint:
@@ -368,17 +374,18 @@ export function carSheets(models: CarModel[], scale: number) {
       shade(p, q, "#d5d9db", "#6d7275", "#c4c8ca", "#3a3d40");
     shape(
       [
-        side(x(-0.02), lampTop - 0.01),
-        side(x(swept), lampTop + (pickup || van ? 0.02 : 0.085)),
+        side(x(-0.02), lampTop - 0.03),
+        side(x(swept * 0.85), lampTop - 0.01),
         side(x(swept * 0.72), lampTop - lampDeep * 0.55),
-        side(x(-0.02), lampTop - lampDeep),
+        side(x(-0.02), lampTop - lampDeep * 0.85),
       ],
       clearLamp(side(x(0), 0), side(x(swept), 0)),
       "gloss",
       0,
       5,
     );
-    shape([side(x(0.03), 0.48), side(x(0.3), 0.47)], gap, "paint", 1.6);
+    const joint = belt(0) - (pickup || van || index === 3 ? 0.36 : 0.25);
+    shape([side(x(-0.05), joint), side(x(0.42), joint)], gap, "paint", 1.6);
     const end = m.length,
       tailTop = van ? 1.75 : pickup ? belt(end) - 0.05 : belt(end) - 0.04,
       tailLow = van
@@ -389,8 +396,8 @@ export function carSheets(models: CarModel[], scale: number) {
     const tailWrap = van || pickup ? 0.1 : index === 1 ? 0.34 : 0.24;
     shape(
       [
-        side(x(end + 0.02), tailTop),
-        side(x(end - tailWrap), tailTop - 0.01),
+        side(x(end + 0.02), tailTop - 0.05),
+        side(x(end - tailWrap * 0.8), tailTop - 0.06),
         side(x(end - tailWrap * 0.6), tailLow + 0.05),
         side(x(end + 0.02), tailLow),
       ],
@@ -406,7 +413,7 @@ export function carSheets(models: CarModel[], scale: number) {
       5,
     );
     shape(
-      [side(x(end - 0.03), 0.52), side(x(clear[1][1] + 0.02), 0.54)],
+      [side(x(end + 0.05), 0.53), side(x(clear[1][1] + 0.02), 0.53)],
       gap,
       "paint",
       1.6,
@@ -491,13 +498,10 @@ export function carSheets(models: CarModel[], scale: number) {
     disc([ex, ey], 7.5, "#b9bdc0", "chrome");
     for (const s of [1, -1]) {
       const l: Spot[] = [
-        front(s * (w + 0.03), lampTop + (upright ? 0 : 0.04)),
-        front(
-          s * (w - (upright ? 0.34 : 0.46)),
-          lampTop - (upright ? 0 : 0.075),
-        ),
-        front(s * (w - (upright ? 0.33 : 0.42)), lampTop - lampDeep),
-        front(s * (w + 0.03), lampTop - lampDeep * 0.7),
+        front(s * (w + 0.03), lampTop - 0.02),
+        front(s * (w - (upright ? 0.33 : 0.42)), lampTop - 0.05),
+        front(s * (w - (upright ? 0.32 : 0.4)), lampTop - lampDeep * 0.75),
+        front(s * (w + 0.03), lampTop - lampDeep * 0.8),
       ];
       shape(
         l,
@@ -506,10 +510,6 @@ export function carSheets(models: CarModel[], scale: number) {
         0,
         5,
       );
-      shape(l, "#17181a", "gloss", 1.8, 5);
-      const [bx, by] = front(s * (w - 0.24), lampTop - lampDeep * 0.55);
-      disc([bx, by], 8, "#22262a", "gloss");
-      disc([bx, by], 5, "#eef2f4", "gloss");
       const [fx, fy] = front(s * (w - 0.27), 0.38 + (m.sill - 0.2));
       disc([fx, fy], 11, "#151617", "satin");
       disc([fx, fy], 5, "#aab0b4", "gloss");
@@ -548,15 +548,7 @@ export function carSheets(models: CarModel[], scale: number) {
         "#1a1b1c",
         "satin",
       );
-    shape(
-      [
-        front(-w, nose - (upright ? 0.36 : 0.235)),
-        front(w, nose - (upright ? 0.36 : 0.235)),
-      ],
-      "#4a4a4a",
-      "paint",
-      1.6,
-    );
+    shape([front(-w, joint), front(w, joint)], gap, "paint", 1.6);
 
     // Rear: window, lamps, plate recess and bumper.
     const back = pane(
@@ -610,8 +602,8 @@ export function carSheets(models: CarModel[], scale: number) {
     for (const s of [1, -1]) {
       const inner = van || pickup ? 0.17 : index === 1 ? 0.48 : 0.36;
       const l: Spot[] = [
-        rear(s * (w + 0.03), tailTop),
-        rear(s * (w - inner), tailTop - 0.035),
+        rear(s * (w + 0.03), tailTop - 0.05),
+        rear(s * (w - inner), tailTop - 0.07),
         rear(s * (w - inner * 0.86), tailLow + 0.07),
         rear(s * (w + 0.03), tailLow),
       ];
@@ -642,7 +634,7 @@ export function carSheets(models: CarModel[], scale: number) {
         5,
       );
     }
-    shape([rear(-w, 0.53), rear(w, 0.53)], "#4a4a4a", "paint", 1.8);
+    shape([rear(-w, 0.53), rear(w, 0.53)], gap, "paint", 1.8);
     shape(
       [
         rear(-0.62, m.sill + 0.2),
@@ -657,43 +649,14 @@ export function carSheets(models: CarModel[], scale: number) {
     );
     disc(rear(0.44, m.sill + 0.07), 5, "#6f7375", "chrome");
 
-    // Top: hood joints, the dark trough with the wipers, and the roof.
+    // Top: the dark trough with the wipers, and the roof.
     const h0 = m.cabin[0];
-    shape(
-      [
-        top(x(0.16), -w * 0.8),
-        top(x(h0 - 0.05), -w * 0.9),
-        top(x(h0 - 0.05), w * 0.9),
-        top(x(0.16), w * 0.8),
-      ],
-      "#4a4a4a",
-      "paint",
-      1.3,
-      9,
-    );
-    for (const s of [1, -1])
-      shape(
-        [top(x(0.3), s * w * 0.5), top(x(h0 - 0.12), s * w * 0.62)],
-        "#d6d6d6",
-        "paint",
-        2,
-      );
     shape(
       [top(x(h0 + 0.05), -w * 0.86), top(x(h0 + 0.05), w * 0.86)],
       "#0e0f10",
       "satin",
       9,
     );
-    if (index === 1)
-      shape(
-        [
-          top(x(m.cabin[3] + 0.03), -w * 0.8),
-          top(x(m.cabin[3] + 0.03), w * 0.8),
-        ],
-        gap,
-        "paint",
-        1.5,
-      );
     if (index === 3 || index === 0 || index === 7)
       shape(
         [
@@ -718,6 +681,84 @@ export function carSheets(models: CarModel[], scale: number) {
         "#17181a",
         "satin",
       );
+
+    // Lamps close by: housings with their bowls and bars of light.
+    const lens = (view: number) => {
+      const area = at(view);
+      const along = lampPixels[1] / (m.name === "van" ? 0.6 : 0.8),
+        high = lampPixels[0] / (upright ? 0.2 : 0.15);
+      return {
+        field(t0: number, v0: number, t1: number, v1: number): Spot[] {
+          return [area(t0, v0), area(t1, v0), area(t1, v1), area(t0, v1)];
+        },
+        bowl(
+          t: number,
+          v: number,
+          radius: number,
+          ...rings: [number, string][]
+        ) {
+          const [px, py] = area(t, v);
+          for (const [share, colour] of rings)
+            shape(
+              Array.from({ length: 28 }, (_, k): Spot => {
+                const q = (k / 28) * Math.PI * 2;
+                return [
+                  px + Math.cos(q) * radius * share * high,
+                  py + Math.sin(q) * radius * share * along,
+                ];
+              }),
+              colour,
+              "gloss",
+            );
+        },
+        span: (t: number): [Spot, Spot] => [area(t, 0), area(t, 1)],
+        ends: [area(0, 0.5), area(1, 0.5)] as [Spot, Spot],
+      };
+    };
+    const head = lens(views.headLamp),
+      stop = lens(views.tailLamp);
+    shape(head.field(-0.02, -0.02, 1.02, 1.02), "#0b0c0d", "gloss");
+    shape(
+      head.field(0.02, 0.07, 0.99, 0.94),
+      shade(...head.ends, "#25282b", "#3b3f42", "#8d9497", "#5c6265"),
+      "gloss",
+    );
+    shape(
+      head.field(0.05, 0.12, 0.62, 0.72),
+      shade(...head.span(0.3), "#0e0f11", "#1c1e21"),
+      "gloss",
+      0,
+      6,
+    );
+    const bowl: [number, string][] = [
+      [1.25, "#6f7679"],
+      [1.08, "#14161a"],
+      [0.9, "#a9b1b5"],
+      [0.62, "#dfe6e9"],
+      [0.34, "#59626a"],
+    ];
+    head.bowl(0.2, 0.42, upright ? 0.052 : 0.038, ...bowl);
+    if (index % 3 !== 1)
+      head.bowl(0.45, 0.42, upright ? 0.045 : 0.032, ...bowl);
+    shape(head.field(0.05, 0.78, 0.86, 0.88), "#e9eff2", "gloss", 0, 3);
+    shape(head.field(0.72, 0.2, 0.9, 0.66), "#a8561a", "gloss", 0, 5);
+
+    shape(stop.field(-0.02, -0.02, 1.02, 1.02), "#120304", "gloss");
+    shape(
+      stop.field(0.02, 0.05, 0.98, 0.95),
+      shade(...stop.ends, "#57080b", "#7d0d10", "#4a0608"),
+      "gloss",
+    );
+    shape(stop.field(0.06, 0.66, 0.9, 0.86), "#b3191b", "gloss", 0, 5);
+    shape(stop.field(0.08, 0.72, 0.86, 0.79), "#d6403a", "gloss", 0, 3);
+    shape(stop.field(0.06, 0.16, 0.34, 0.52), "#c9ccca", "gloss", 0, 5);
+    shape(
+      stop.field(0.42, 0.16, 0.9, 0.52),
+      index % 2 ? "#8c1113" : "#a4531c",
+      "gloss",
+      0,
+      5,
+    );
 
     // Rim.
     const hub = onSheet(m, index, views.wheel, [0, 0]);

@@ -17,9 +17,10 @@ const hooks = registerHooks({
     return next(path, context);
   },
 });
-const { carDetails, carMesh, carModels } =
+const { carDetails, carMesh, carModels, views } =
   await import("./app/villeray/carShapes.ts");
 const { Kit } = await import("./app/villeray/kit.ts");
+const { clearing } = await import("./app/villeray/clearing.ts");
 const make = await import("./app/villeray/furniture.ts");
 hooks.deregister();
 
@@ -123,5 +124,70 @@ test("furniture is sound and rises from the ground", () => {
     assert.ok([...kit.positions, ...kit.normals].every(Number.isFinite), name);
     const low = Math.min(...kit.positions.filter((_, i) => i % 3 === 1));
     assert.ok(low > -0.12 && low < 0.1, `${name} ${low}`);
+  }
+});
+
+test("lamp housings face away from the car and wrap its corners", () => {
+  for (const model of carModels)
+    for (const level of [0, 1]) {
+      const { positions, normals, indices } = carMesh(model, level);
+      let seen = 0,
+        folded = 0;
+      for (let i = 0; i < indices.length; i += 3) {
+        const view = positions[indices[i] * 4 + 3];
+        if (view !== views.headLamp && view !== views.tailLamp) continue;
+        const [a, b, c] = indices
+          .slice(i, i + 3)
+          .map((k) => positions.slice(k * 4, k * 4 + 3));
+        const u = b.map((v, k) => v - a[k]),
+          v = c.map((w, k) => w - a[k]);
+        const face = [
+          u[1] * v[2] - u[2] * v[1],
+          u[2] * v[0] - u[0] * v[2],
+          u[0] * v[1] - u[1] * v[0],
+        ];
+        const n = normals.slice(indices[i] * 3, indices[i] * 3 + 3);
+        const ahead = view === views.headLamp ? 1 : -1;
+        if (Math.hypot(...face) > 1e-7) {
+          const facing = face[0] * n[0] + face[1] * n[1] + face[2] * n[2];
+          if (facing <= 0) folded++;
+          assert.ok(n[0] * ahead + n[2] * Math.sign(a[2]) > -0.2, model.name);
+          seen++;
+        }
+      }
+      assert.ok(seen > 60);
+      assert.ok(folded < seen * 0.02, `${model.name} ${folded}`);
+    }
+});
+
+test("a visitor set down before a front sees it past the parked cars", () => {
+  const view = clearing(
+    [0, 0],
+    [
+      [-5, -12],
+      [5, -12],
+    ],
+  );
+  assert.ok(view.car(0, -6, 0), "between the eye and the front");
+  assert.ok(view.car(3, 1, 0), "beside the eye");
+  assert.ok(!view.car(12, -6, 0), "farther along the kerb");
+  assert.ok(view.thing(1, -3));
+  assert.ok(!view.thing(9, -3));
+  assert.ok(!view.left(5, 5));
+  assert.ok(view.left(12, 12));
+});
+
+test("islands are outlines with area, and gaps never overlap them", () => {
+  assert.ok(life.islands.length > 10 && life.gaps.length > 50);
+  const area = (ring) =>
+    Math.abs(
+      ring.reduce((sum, [x, z], i) => {
+        const [u, v] = ring[(i + 1) % ring.length];
+        return sum + x * v - u * z;
+      }, 0) / 2,
+    );
+  for (const [outer, ...beds] of life.islands) {
+    assert.ok(area(outer) > 1);
+    assert.ok(beds.reduce((sum, b) => sum + area(b), 0) < area(outer));
   }
 });
