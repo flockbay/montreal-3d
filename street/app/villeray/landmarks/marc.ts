@@ -554,7 +554,7 @@ export const marc: Site = {
   roofs: [370],
   origin: [790.764, -329.77],
   degrees: 212.581,
-  radius: 32,
+  radius: 38,
   build(kit) {
     roofs(kit);
     facade(kit);

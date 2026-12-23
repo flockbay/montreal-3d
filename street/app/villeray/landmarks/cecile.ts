@@ -52,7 +52,7 @@ const pane: Finish = ["leaded", "#3c4850"];
 const clear: Finish = ["glass", "#20282c"];
 const oak: Finish = ["boards", "#3a3029"];
 const iron: Finish = ["metal", "#1c1d1e"];
-const gold: Finish = ["paint", "#8a5a24"];
+const gold: Finish = ["paint", "#7d6440"];
 const grey: Finish = ["paint", "#5f676c"];
 const felt: Finish = ["gravel", "#8f918d"];
 
@@ -1488,7 +1488,7 @@ export const cecile: Site = {
   roofs: [217],
   origin: [208.13, 773.982],
   degrees: -68.014,
-  radius: 56,
+  radius: 60,
   build(kit) {
     centre(kit);
     tower(kit, -1);

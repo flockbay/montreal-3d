@@ -18,5 +18,8 @@ import { jarry } from "./jarry.ts";
 import { jeantalon } from "./jeantalon.ts";
 import { hopital } from "./hopital.ts";
 import { cecile } from "./cecile.ts";
+import { youville } from "./youville.ts";
+import { george } from "./george.ts";
+import { therese } from "./therese.ts";
 
-export const sites: Site[] = [rosaire, caserne, ferrier, casa, gregoire, culture, famille, sourds, annonciation, hongrois, fabre, nicholas, iberville, marc, castelnau, castelnauEast, jarry, jeantalon, hopital, cecile];
+export const sites: Site[] = [rosaire, caserne, ferrier, casa, gregoire, culture, famille, sourds, annonciation, hongrois, fabre, nicholas, iberville, marc, castelnau, castelnauEast, jarry, jeantalon, hopital, cecile, youville, george, therese];

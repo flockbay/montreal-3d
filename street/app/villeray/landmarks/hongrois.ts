@@ -410,7 +410,7 @@ export const hongrois: Site = {
   roofs: [267],
   origin: [-1023.588, 705.951],
   degrees: 22.541,
-  radius: 46,
+  radius: 48,
   build(kit) {
     facade(kit);
     nave(kit);

@@ -756,7 +756,7 @@ function sacristy(kit: Kit) {
 
 /** The presbytery beside the church. */
 function presbytery(kit: Kit) {
-  const red: Finish = ["brick", "#7a4536"];
+  const red: Finish = ["brick", "#665048"];
   const u0 = 8.4,
     u1 = 22.5,
     top = 13.9;
@@ -810,7 +810,7 @@ export const rosaire: Site = {
   roofs: [119],
   origin: [49.544, 9.466],
   degrees: 32.066,
-  radius: 58,
+  radius: 60,
   build(kit) {
     const west = { u: -20.8, v: 17.45 },
       east = { u: -0.35, v: 17.95 };

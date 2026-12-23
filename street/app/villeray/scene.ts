@@ -4,7 +4,7 @@ import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight, skyDome, type Sky } from "./light";
 import { film } from "./film";
 import { around as cityAround } from "./around";
-import { clearSites, landmarks } from "./landmarks/index";
+import { clearDrawings, clearSites, landmarks } from "./landmarks/index";
 import { gestures } from "./navigation";
 import {
   shopRange,
@@ -187,6 +187,7 @@ export async function start(
   }
   signal.throwIfAborted();
   const faces = outlines.homes;
+  clearDrawings(faces);
   const drawings = bindDrawings(data.buildings, faces);
   const fitted = [...new Set(drawings.values())];
   const byName = tourFrames(faces.filter((d) => !d.side && fitted.includes(d)));
