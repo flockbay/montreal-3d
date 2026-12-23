@@ -4,9 +4,11 @@ import * as make from "./furniture";
 import {
   Placards,
   busArea,
+  laneArea,
   nameArea,
   placardSheet,
   posterArea,
+  routeArea,
   stopArea,
 } from "./placards";
 import { sidewalkRise } from "./slabs";
@@ -24,6 +26,10 @@ export type Outfit = {
   racks: Spot[];
   post: Spot[];
   bixi: [...Spot, docks: number][];
+  /** 0 blue or 1 green ones that bend, 2 black ones that stay all winter. */
+  bollards: [x: number, z: number, kind: number][];
+  /** Plates for riders: 0 a cycle lane, 1 a street that is shared. */
+  bikeSigns: [...Spot, kind: number][];
   bins: [...Spot, kind: number][];
   poles: [...Spot, transformer: number][];
   /** Between two poles, or from a pole to a house at a height. */
@@ -264,6 +270,18 @@ export function outfit(
           );
         }
       });
+    }
+    // Ploughs need the room of the posts that bend, so those spend the winter indoors.
+    for (const b of near(data.bollards))
+      if (b[2] === 2 || !winter) {
+        stand([b[0], b[1]], b[2] === 2 ? sidewalkRise : 0);
+        make.bollard(kit, b[2], away(b[0], b[1]) < 30);
+      }
+    for (const s of near(data.bikeSigns)) {
+      stand(s);
+      make.post(kit, 2.75);
+      const area = s[3] ? routeArea : laneArea;
+      plates.plate(kit.world([0.04, 2.4, 0]), s[2], 0.45, 0.6, area);
     }
     for (const h of near(data.hydrants)) {
       stand(h);

@@ -244,12 +244,12 @@ export function winterStreets(
     ].filter(([x, z]) => Math.hypot(x - cx, z - cz) < reach + 20);
     for (const [
       n,
-      [points, right, left, a, b, main, oneway],
+      [points, right, left, a, b, main, oneway, known, bikes = [0, 0]],
     ] of data.axes.entries()) {
       if (a === null || b === null || b - a < 6) continue;
       if (!passes(points, [cx, cz], reach)) continue;
       const long = lengthOf(points);
-      const middles = lanesOf(right, left, main, oneway);
+      const middles = lanesOf(right, left, main, oneway, known);
       const from = Math.max(0, a - 7),
         to = Math.min(long, b + 7),
         parts = Math.max(1, Math.ceil((to - from) / 6));
@@ -274,9 +274,10 @@ export function winterStreets(
               at + 1 + k,
             );
       }
-      for (const [side, half] of [
-        [1, right],
-        [-1, left],
+      // The bank stands beyond the path that is ploughed for bicycles along the kerb.
+      for (const [side, half, kerb] of [
+        [1, right - bikes[0], bikes[0] ? 0 : 0.1],
+        [-1, left - bikes[1], bikes[1] ? 0 : 0.1],
       ]) {
         const seed = n * 7.13 + side * 3;
         const near = cars
@@ -293,15 +294,15 @@ export function winterStreets(
         // Metres to the nearest place without a bank: an end, a driveway, a way dug to a car.
         const stops = Array.from({ length: steps + 1 }, (_, i) => {
           const s = a + ((b - a) * i) / steps;
-          const kerb = axisPoint(points, s, side * half);
+          const edge = axisPoint(points, s, side * half);
           const stretch = Math.floor(s / 13);
           const cut = (stretch + 0.2 + 0.6 * lot(stretch, seed)) * 13;
           return i === 0 ||
             i === steps ||
-            driveway(...kerb) ||
+            driveway(...edge) ||
             (lot(seed, stretch) < 0.45 && Math.abs(s - cut) < 0.3) ||
             cleared.some(
-              ([x, z, r]) => Math.hypot(kerb[0] - x, kerb[1] - z) < r * 0.75,
+              ([x, z, r]) => Math.hypot(edge[0] - x, edge[1] - z) < r * 0.75,
             )
             ? 0
             : Infinity;
@@ -314,19 +315,19 @@ export function winterStreets(
         let last = -1;
         for (let i = 0; i <= steps; i++) {
           const s = a + ((b - a) * i) / steps;
-          const kerb = axisPoint(points, s, side * half);
-          if (Math.hypot(kerb[0] - cx, kerb[1] - cz) > reach) {
+          const edge = axisPoint(points, s, side * half);
+          if (Math.hypot(edge[0] - cx, edge[1] - cz) > reach) {
             last = -1;
             continue;
           }
           const beside = near.filter(
-            ({ x, z }) => Math.hypot(x - kerb[0], z - kerb[1]) < 9,
+            ({ x, z }) => Math.hypot(x - edge[0], z - edge[1]) < 9,
           );
           const lane = beside.reduce(
             (most, { x, z, l }) =>
               Math.max(
                 most,
-                ramp(l + 6, l + 2, Math.hypot(x - kerb[0], z - kerb[1])),
+                ramp(l + 6, l + 2, Math.hypot(x - edge[0], z - edge[1])),
               ),
             0,
           );
@@ -362,7 +363,7 @@ export function winterStreets(
             const sunk = deep < 0.035 ? 0.09 : 0;
             places.push(
               x,
-              ground(x, z) + (v < 0 ? 0.1 : 0) + deep - 0.012 - sunk,
+              ground(x, z) + (v < 0 ? kerb : 0) + deep - 0.012 - sunk,
               z,
             );
             lay.push(deep, v, seed);

@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Vec } from "./kit";
+import { drawBicycle, drawDiamond } from "./cycleSigns";
 
 const cells = { columns: 8, width: 256, height: 56 },
   sheet = { width: 2048, height: 1024 };
@@ -92,6 +93,19 @@ export function placardSheet(names: string[]) {
   pen.beginPath();
   pen.arc(px + 92, py + 196, 40, 0, 7);
   pen.fill();
+  // A lane kept for bicycles, and a street on a cycle route.
+  for (const [[x, y, w, h], ground, ink] of [
+    [laneArea, white, "#141414"],
+    [routeArea, "#0b6b3a", white],
+  ] as const) {
+    pen.fillStyle = ground;
+    pen.fillRect(x, y, w, h);
+    pen.strokeStyle = ink;
+    if (ground === white) {
+      drawDiamond(pen, x + 62, y + 18, 80, 118, 13);
+      drawBicycle(pen, x + 24, y + 150, 156, 104, 9);
+    } else drawBicycle(pen, x + 18, y + 76, 168, 122, 10);
+  }
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -100,7 +114,9 @@ export function placardSheet(names: string[]) {
 type Area = [x: number, y: number, w: number, h: number];
 export const stopArea: Area = [4, 740, 276, 276],
   busArea: Area = [300, 740, 160, 276],
-  posterArea: Area = [480, 740, 184, 276];
+  posterArea: Area = [480, 740, 184, 276],
+  laneArea: Area = [684, 740, 204, 272],
+  routeArea: Area = [892, 740, 204, 272];
 export const nameArea = (i: number): Area => [
   (i % cells.columns) * cells.width,
   Math.floor(i / cells.columns) * cells.height,

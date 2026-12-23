@@ -18,6 +18,8 @@ import numpy as np
 import shapely as sh
 import shapely.ops
 
+from neighbourhood import cycle_lanes
+
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "street/public/district"
 CITY = {
@@ -132,6 +134,17 @@ def right_of(d):
     """The right-hand side of a direction, seen from above with north up."""
     d = np.asarray(d)
     return np.stack([-d[..., 1], d[..., 0]], -1)
+
+
+def asphalt(street, paved):
+    """Distance to the end of the roadway on the sides that have no sidewalk near: a boulevard's middle."""
+    edges = {}
+    for side in (1, -1):
+        rays = sh.linestrings(np.stack([street.p, street.p + right_of(street.d) * side * 16], 1))
+        found = street.roadside(rays, paved)
+        if np.isfinite(found).mean() > 0.4 and np.nanmedian(found) < street.usual[side] - 3:
+            edges[side] = float(np.nanmedian(found))
+    return edges
 
 
 class Sources:
@@ -299,8 +312,11 @@ def spans(mask, step):
     return [(a * step, (b - 1) * step) for a, b in edges.reshape(-1, 2) if b - a > 1]
 
 
-def parking(street, blocked, cycle):
-    """Where the law lets cars stand: per side, spans along the axis and distance from the kerb."""
+def parking(street, blocked, beside=None):
+    """Where the law lets cars stand: per side, spans along the axis and distance from the kerb.
+
+    `beside` gives that distance for each side where cars stand along a cycle lane.
+    """
     found = {}
     usual = [street.usual[s] for s in (1, -1)]
     if None in usual:
@@ -309,7 +325,9 @@ def parking(street, blocked, cycle):
     sides = (1, -1)
     if width < 5.6:
         return found
-    if width < 7.7:
+    if beside is not None:
+        sides = tuple(beside)
+    elif width < 7.7:
         sides = (1,) if noise(street.name, "side") < 0.5 else (-1,)
     for side in sides:
         if side in street.medians:
@@ -323,13 +341,7 @@ def parking(street, blocked, cycle):
             clear |= (street.s >= a + corner[0]) & (street.s <= b - corner[1])
         for a, b in blocked[side]:
             clear &= ~((street.s > a) & (street.s < b))
-        shift = np.full(len(ok), 0.0)
-        if cycle[side] is not None:
-            lane = usual[0 if side == 1 else 1] - cycle[side]
-            shift[:] = lane + 1.35
-            if width - shift[0] < 7:
-                continue
-        found[side] = (spans(clear, street.step), float(shift[0]))
+        found[side] = (spans(clear, street.step), (beside or {}).get(side, 0.0))
     return found
 
 
@@ -378,8 +390,8 @@ def one_way_lanes(right, left, main):
     return [a, b] if b - a > 2.8 else [(a + b) / 2]
 
 
-def driving(street, stops):
-    """Cars waiting at a stop line, and a few on the way."""
+def driving(street, stops, middles=None):
+    """Cars waiting at a stop line, and a few on the way. `middles` are those of the lanes, right of the axis."""
     cars = []
     for side in (1, -1):
         way = side if not street.oneway else street.oneway
@@ -417,8 +429,10 @@ def driving(street, stops):
             d = street.line.heading(t)
             aside = lane
             if street.oneway:
-                middles = one_way_lanes(street.usual[1], street.usual[-1], street.main)
-                aside = middles[i % len(middles)]
+                lanes = middles or one_way_lanes(street.usual[1], street.usual[-1], street.main)
+                aside = lanes[i % len(lanes)]
+            elif middles:
+                aside = side * middles[-1 if side == 1 else 0]
             p = street.line.place(t) + right_of(d) * side * aside
             cars.append((*p, bearing(d * way), model, pick(PAINTS, noise(*key, i, "paint")), 1))
     return cars
@@ -554,8 +568,8 @@ def build(folder):
     trunks = sh.points(np.array([t[:2] for t in data["trees"]], float))
     trunk_tree = sh.STRtree(trunks)
 
-    ways, lanes, drives, cycles = [], [], [], []
-    for e in src.osm + [f for f in src.foot if f.get("tags", {}).get("highway") == "cycleway"]:
+    ways, lanes, drives = [], [], []
+    for e in src.osm:
         t = e.get("tags", {})
         if e["type"] != "way" or "highway" not in t:
             continue
@@ -569,8 +583,6 @@ def build(folder):
             lanes.append(row)
         elif t["highway"] == "service":
             drives.append(row)
-        elif t["highway"] == "cycleway" and t.get("cycleway") != "crossing":
-            cycles.append(row)
     pieces, cut = blocks(ways)
     streets = []
     for ids, track, tags in pieces:
@@ -597,6 +609,8 @@ def build(folder):
         return (s, at, side) if s.usual[side] is not None else None
 
     blocked = {id(s): {1: [], -1: []} for s in streets}
+    openings = {id(s): {1: [], -1: []} for s in streets}
+    halting = {id(s): {1: [], -1: []} for s in streets}
 
     def block(p, before, after, reach=14):
         hit = beside(p, reach)
@@ -622,6 +636,7 @@ def build(folder):
         if hit is None:
             continue
         s, at, side = hit
+        halting[id(s)][side].append((at, s.travel(side)))
         out = -right_of(s.line.heading(at)) * side
         kerb, _ = s.at(at, side, -0.55)
         stops.append(r2(*kerb, bearing(out)) + [int(t.get("shelter") == "yes")])
@@ -637,6 +652,7 @@ def build(folder):
                     if q.geom_type == "Point":
                         at, _ = s.line.station((q.x, q.y))
                         blocked[id(s)][side].append((at - 2.4, at + 2.4))
+                        openings[id(s)][side].append((at - 2.4, at + 2.4))
 
     # A sign with an arrow rules the kerb up to the next pole on that side.
     signs = {}
@@ -663,24 +679,6 @@ def build(folder):
                     blocked[key][side].append((min(at, end), max(at, end)))
                 if not ways_:
                     blocked[key][side].append((at - 6, at + 6))
-
-    cycle_tree = sh.STRtree([sh.LineString(c["track"]) for c in cycles])
-
-    def cycle_offsets(s):
-        found = {}
-        for side in (1, -1):
-            found[side] = None
-            if s.usual[side] is None:
-                continue
-            offs = []
-            for t in np.arange(10, s.line.length - 8, 12):
-                p, n = s.line.place(t), right_of(s.line.heading(t)) * side
-                ray = sh.LineString([p, p + n * (s.usual[side] - 0.3)])
-                for i in cycle_tree.query(ray, predicate="intersects"):
-                    offs.append(sh.Point(p).distance(ray.intersection(cycle_tree.geometries[i])))
-            if len(offs) >= max(1, s.line.length / 12 * 0.4):
-                found[side] = float(np.median(offs))
-        return found
 
     # Which ends of a block have lights or a stop.
     lights = [np.array(g.coords[0]) for g, _ in src.city("feux-tous")]
@@ -718,7 +716,7 @@ def build(folder):
 
     # Zebra crossings: measured on the photograph, otherwise mapped by volunteers.
     paint, zebra_at = [], []
-    WHITE, YELLOW = 0, 1
+    WHITE, YELLOW, GREEN = (cycle_lanes.KINDS[k] for k in ("white", "yellow", "green"))
     for m in src.streets["crossings"]:
         for u, v, a, b, w in m["lines"]:
             paint.append(r2(u, v, a, b, w) + [WHITE])
@@ -771,13 +769,18 @@ def build(folder):
     crossing_tree = sh.STRtree([sh.LineString(c) for c in crossings])
 
     cars, lamps, posts, signals, plates = [], [], [], [], []
-    axes = []
+    axes, bollards, bike_signs, medians, lane_ends = [], [], [], [], []
+    rides = cycle_lanes.layouts([s for s in streets if None not in s.usual.values()])
     for s in streets:
         if None in s.usual.values():
             continue
-        cycle = cycle_offsets(s)
-        legal = parking(s, blocked[id(s)], cycle)
+        ride = rides.get(id(s))
+        sides = ride["sides"] if ride else {}
+        edges = asphalt(s, paved) if ride else {}
+        beside_lanes = cycle_lanes.standing(s, sides, edges) if ride else None
+        legal = parking(s, blocked[id(s)], beside_lanes)
         cars += park(s, legal)
+        flow = cycle_lanes.room(s, sides, set(beside_lanes), edges) if ride else None
         width = sum(s.usual.values())
         lines = {}
         for inward in (1, -1):
@@ -805,12 +808,15 @@ def build(folder):
             bay = lambda side: (2.3 if side in legal else 0.35) + (legal[side][1] if side in legal else 0)
             left = -s.usual[-inward] + bay(-inward) if s.oneway else 0.25
             right = mine - bay(inward)
+            if flow:
+                left, right = sorted(inward * v for v in (flow["lo"], flow["hi"]))
+                left = left if s.oneway else inward * flow["centre"] + 0.25
             if right - left > 1.8:
                 paint.append(r2(*(c + r * left), *(c + r * right), 0.45 if kind == "stop" else 0.55) + [WHITE])
             if kind == "stop":
                 post, _ = s.at(min(max(at + inward * 1.2, 0), s.line.length), inward, -0.6)
                 posts.append(r2(*post, bearing(-d * inward)))
-        cars += driving(s, lines)
+        cars += driving(s, lines, flow and flow["middles"])
         # Painted lines along the street.
         a = cross_edge(s, -1)
         b = cross_edge(s, 1)
@@ -829,13 +835,28 @@ def build(folder):
                     if not dash:
                         t = e
 
-            if s.main and not s.oneway:
+            if flow:
+                parted = ride["entry"].get("centre", "double" if width > 13 else "dash")
+                if s.oneway:
+                    parted = None
+                elif not s.main and "centre" not in ride["entry"]:
+                    parted = None
+                if parted == "double":
+                    along(flow["centre"] - 0.12, 0.11, YELLOW)
+                    along(flow["centre"] + 0.12, 0.11, YELLOW)
+                elif parted:
+                    along(flow["centre"], 0.12, YELLOW, *((3, 6) if parted == "dash" else ()))
+                ways_ = flow["middles"]
+                for u, v in zip(ways_, ways_[1:]):
+                    if s.oneway or (u < flow["centre"]) == (v < flow["centre"]):
+                        along((u + v) / 2, 0.12, WHITE, 3, 6)
+            elif s.main and not s.oneway:
                 if count >= 4 or width > 13:
                     along(-0.12, 0.11, YELLOW)
                     along(0.12, 0.11, YELLOW)
                 else:
                     along(0, 0.12, YELLOW, 3, 6)
-            if s.main and count >= (2 if s.oneway else 3):
+            if not flow and s.main and count >= (2 if s.oneway else 3):
                 if s.oneway:
                     lo, hi = -s.usual[-1] + (2.3 if -1 in legal else 0.3), s.usual[1] - (2.3 if 1 in legal else 0.3)
                     n = max(2, round((hi - lo) / 3.3))
@@ -844,31 +865,28 @@ def build(folder):
                 elif count >= 4:
                     for side in (1, -1):
                         along(side * min(3.3, (s.usual[side] - 0.3) / 2), 0.12, WHITE, 3, 6)
-            for side in (1, -1):
-                if cycle[side] is not None:
-                    lane = s.usual[side] - cycle[side]
-                    along(side * (s.usual[side] - lane - 1.15), 0.12, WHITE)
-                    along(side * (s.usual[side] - lane - 0.75), 0.12, WHITE)
-                    t = a + 6
-                    while t < b - 4:
-                        p, d = s.at(t, side, lane)
-                        paint.append(r2(*p, bearing(d * s.travel(side)), 0, 0) + [2])
-                        t += 45
-                tag = s.tags.get("cycleway:right" if side == 1 else "cycleway:left") or s.tags.get("cycleway:both")
-                if tag in ("lane", "opposite_lane") and cycle[side] is None:
-                    inner = (2.35 if side in legal else 0.25) + (legal[side][1] if side in legal else 0)
-                    against = bool(s.oneway) and s.oneway != side
-                    if side in legal:
-                        along(side * (s.usual[side] - inner), 0.1, WHITE)
-                    along(side * (s.usual[side] - inner - 1.6), 0.12, YELLOW if against else WHITE)
-                    t = a + 7
-                    while t < b - 4:
-                        p, d = s.at(t, side, inner + 0.8)
-                        way = side if against or not s.oneway else s.oneway
-                        paint.append(r2(*p, bearing(d * way), 0, 0) + [2])
-                        t += 40
+            for side, form in sides.items():
+                drawn = cycle_lanes.draw(
+                    s, side, form, a, b, openings[id(s)][side], halting[id(s)][side],
+                    legal[side][0] if side in legal else (),
+                )
+                paint += [r2(*p[:5]) + [p[5]] for p in drawn["paint"]]
+                bollards += [r2(*p[:2]) + [p[2]] for p in drawn["posts"]]
+                medians += [[[r2(*c) for c in ring] for ring in rings] for rings in drawn["islands"]]
+                lane_ends += cycle_lanes.ends(s, side, form, a, b)
+            if ride and ride["entry"].get("street"):
+                paint += [r2(*p[:5]) + [p[5]] for p in (
+                    cycle_lanes.shared(s, flow, a, b, 30, 0) if ride["entry"]["street"] == "velorue" else cycle_lanes.shared(s, flow, a, b)
+                )]
+                if ride["entry"]["street"] == "velorue":
+                    for at, inner in ((flow["lo"] + 0.25, 0.2), (flow["hi"] - 0.25, -0.2)):
+                        along(at, 0.12, WHITE)
+                        along(at + inner, 0.12, GREEN)
+            if ride:
+                bike_signs += [r2(*p[:3]) + [p[3]] for p in cycle_lanes.signs(s, sides, a, b)]
             axes.append([[r2(*p) for p in sh.get_coordinates(sh.LineString(s.line.points).simplify(0.1))],
-                         *r2(s.usual[1], s.usual[-1], a, b), int(s.main), s.oneway])
+                         *r2(s.usual[1], s.usual[-1], a, b), int(s.main), s.oneway]
+                        + ([r2(*flow["middles"]), cycle_lanes.cleared(ride)] if ride else []))
         # Lamps on one side of a small street and on both sides of a wide one.
         every = 34 if width < 13 else 38
         for side in (1, -1) if width > 12.5 else ((1,) if noise(s.name, "lamp") < 0.5 else (-1,)):
@@ -886,6 +904,10 @@ def build(folder):
                     lamps.append(r2(*p, bearing(-right_of(d) * side)) + [int(s.main), int(noise(s.name, "led") < 0.62)])
                     break
                 t += every
+
+    paint += [r2(*p[:5]) + [p[5]] for p in cycle_lanes.crossings(lane_ends) + cycle_lanes.turn_boxes()]
+    for route in cycle_lanes.own_paths():
+        paint += [r2(*p[:5]) + [p[5]] for p in cycle_lanes.path_lines(route)]
 
     # Lights stand on the far corners, facing the traffic that arrives.
     sidewalk = walk.buffer(-0.45)
@@ -1018,7 +1040,7 @@ def build(folder):
                     spot = sh.Point(q)
                     if len(house_tree.query(spot, predicate="dwithin", distance=0.4)) or len(
                         trunk_tree.query(spot, predicate="dwithin", distance=0.6)
-                    ) or lane_area.contains(spot.buffer(0.2)):
+                    ) or lane_area.contains(spot.buffer(0.2)) or paved.contains(spot):
                         continue
                     turn = (noise(key, t, m, "turn") - 0.5) * 0.5
                     bins.append(r2(*q, bearing(-right_of(d) * flank) + turn) + [kind])
@@ -1097,7 +1119,8 @@ def build(folder):
         cars=clear, lamps=drawn(lamps), stops=drawn(posts), signals=drawn(signals), names=names, plates=drawn(name_rows),
         hydrants=drawn(hydrants), buses=drawn(stops), racks=drawn(racks), post=boxes, bixi=bikes, bins=bins,
         poles=poles, wires=wires, drains=drawn(drains), holes=drawn(holes), paint=drawn(paint), alleys=alleys,
-        axes=axes, lots=lots, islands=kerbed, gaps=bare,
+        axes=axes, lots=lots, islands=kerbed + medians, gaps=bare,
+        bollards=drawn(bollards), bikeSigns=drawn(bike_signs),
     )
 
 
