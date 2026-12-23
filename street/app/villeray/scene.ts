@@ -307,6 +307,7 @@ export async function start(
     data.heights,
     paths.snow,
     architecture.cuts,
+    paths.scans,
     phone,
     (shadows) => {
       if (shadows) render.shadowMap.needsUpdate = true;
@@ -649,7 +650,7 @@ export async function start(
     camera.updateProjectionMatrix();
     if (trees.visible) trees.look(camera);
     if (dirty) {
-      life.follow(camera);
+      life.follow(camera, t.x, t.z, r);
       lens.reset();
       if (lit) water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
@@ -1192,8 +1193,7 @@ export async function start(
       refresh();
     },
     toggleMarkings: (on: boolean) => {
-      paths.markings = on;
-      if (close) paths.update(...center);
+      life.setPaint(on);
       refresh();
     },
     nearest: () => {

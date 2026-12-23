@@ -1,14 +1,15 @@
 import * as T from "three";
 import { unpacked } from "./unpacked";
 import { carFleet, type Car } from "./cars";
+import { outfit, type Outfit } from "./streetOutfit";
+import { roadworks, type Surface } from "./roadworks";
+import type { pavingScans } from "../paving";
 import { reflections } from "./reflections";
 import { pavementHeight } from "./slabs";
 import type { Season } from "./seasons";
 import type { Sky } from "./light";
 
-export type Life = {
-  cars: Car[];
-};
+export type Life = Outfit & Surface;
 type Cut = { axis: T.Vector4; span: T.Vector4 };
 
 /** Everything that stands or lies between the house fronts. Loads after the first view. */
@@ -17,6 +18,7 @@ export function streetLife(
   heights: number[],
   snow: { value: number },
   cuts: Cut[],
+  scans: ReturnType<typeof pavingScans>,
   phone: boolean,
   changed: (shadows: boolean) => void,
   signal: AbortSignal,
@@ -25,7 +27,21 @@ export function streetLife(
   const ground = (x: number, z: number) => pavementHeight(heights, x, z);
   const mirror = reflections(render, () => changed(false));
   const eye = new T.Vector3();
-  let cars: ReturnType<typeof carFleet> | undefined;
+  let cars: ReturnType<typeof carFleet> | undefined,
+    things: ReturnType<typeof outfit> | undefined,
+    road: ReturnType<typeof roadworks> | undefined,
+    painted = true;
+  // Where the viewer looks, and from how far; nothing is known before the first view.
+  let view: [x: number, z: number, range: number] | undefined;
+  const close = 165;
+  function arrange() {
+    cars?.follow(eye);
+    if (!things || !road || !view) return;
+    const [x, z, range] = view;
+    things.visible = road.details.visible = range < close;
+    if (things.visible) road.focus(x, z);
+    if (things.visible && things.focus(x, z)) changed(true);
+  }
   async function load() {
     const file = await fetch("/district/streetlife.bin", { signal });
     if (!file.ok) return;
@@ -45,8 +61,18 @@ export function streetLife(
         }),
     );
     cars = carFleet(free, ground, snow, mirror, phone);
-    group.add(cars);
-    cars.follow(eye);
+    things = outfit({ ...life, cars: free }, ground, snow, mirror, phone);
+    road = roadworks(
+      life,
+      ground,
+      () => free.map(([x, z, h]): [number, number, number] => [x, z, h]),
+      snow,
+      scans,
+      phone,
+    );
+    road.setPaint(painted);
+    group.add(cars, things, road);
+    arrange();
     changed(true);
   }
   load().catch((e) => {
@@ -54,13 +80,20 @@ export function streetLife(
   });
   signal.addEventListener("abort", () => {
     cars?.dispose();
+    things?.dispose();
+    road?.dispose();
     mirror.dispose();
   });
   return Object.assign(group, {
     /** Moves the detail to the viewer. Called before each new view is drawn. */
-    follow(camera: T.PerspectiveCamera) {
+    follow(camera: T.PerspectiveCamera, x: number, z: number, range: number) {
       eye.copy(camera.position);
-      cars?.follow(eye);
+      view = [x, z, range];
+      arrange();
+    },
+    setPaint(on: boolean) {
+      painted = on;
+      road?.setPaint(on);
     },
     setSeason(season: Season, sky: Sky) {
       mirror

@@ -146,6 +146,7 @@ export function pavement(
     );
   };
   return {
+    scans,
     sidewalk,
     courts,
     grass,
@@ -154,7 +155,6 @@ export function pavement(
     ground,
     scans,
     bikes: false,
-    markings: true,
     update(x: number, z: number, approaches?: Approach[]) {
       if (approaches) {
         courts.geometry.dispose();
@@ -235,18 +235,6 @@ export function pavement(
         }
       }
       ctx.restore();
-      if (this.markings) {
-        ctx.strokeStyle = "#f5f3df";
-        for (const m of streets.crossings)
-          for (const [u, v, a, b, width] of m.lines) {
-            if (Math.abs(x - u) > 100 || Math.abs(z - v) > 100) continue;
-            ctx.lineWidth = width;
-            ctx.beginPath();
-            ctx.moveTo(u, v);
-            ctx.lineTo(a, b);
-            ctx.stroke();
-          }
-      }
       texture.needsUpdate = true;
     },
     dispose() {
