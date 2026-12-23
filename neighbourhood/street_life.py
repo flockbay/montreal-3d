@@ -1,0 +1,1011 @@
+"""Place cars, lamps, poles, signs, paint and covers on the streets of the district.
+
+Usage: python -m neighbourhood.street_life FOLDER
+FOLDER keeps the open data that is fetched once: OpenStreetMap, the city's
+hydrants, drains, manholes, lanes, green lanes and traffic lights, and BIXI.
+All coordinates are district metres: x grows east, z grows south.
+"""
+
+import gzip
+import json
+import math
+from pathlib import Path
+import sys
+import urllib.parse
+import urllib.request
+
+import numpy as np
+import shapely as sh
+import shapely.ops
+
+ROOT = Path(__file__).resolve().parent.parent
+PUBLIC = ROOT / "street/public/district"
+CITY = {
+    "geolocalisation-des-bornes-fontaines": "JSON",
+    "puisards-egouts": "JSON",
+    "regards-egouts": "JSON",
+    "ruelles-vertes": "GeoJSON",
+    "feux-tous": "GeoJSON",
+    "indicateurs-de-condition-des-ruelles": "GeoJSON",
+}
+DRIVEN = {"residential", "tertiary", "secondary", "primary", "unclassified", "living_street"}
+# Length and width in metres, and share of the parked fleet.
+MODELS = [
+    ("hatch", 4.2, 1.77, 0.22),
+    ("sedan", 4.62, 1.8, 0.25),
+    ("crossover", 4.42, 1.83, 0.25),
+    ("suv", 4.78, 1.92, 0.12),
+    ("minivan", 5.12, 1.97, 0.05),
+    ("pickup", 5.75, 2.0, 0.035),
+    ("van", 5.9, 2.03, 0.025),
+    ("citycar", 3.92, 1.76, 0.05),
+]
+# White, black, dark grey, silver, mid grey, blue, red, navy, green, beige, orange.
+PAINTS = [0.27, 0.2, 0.13, 0.115, 0.09, 0.065, 0.06, 0.035, 0.012, 0.018, 0.005]
+
+
+def fetch(folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    agent = {"User-Agent": "open-map-reader/1.0"}
+
+    def get(url, data=None):
+        request = urllib.request.Request(url, data=data, headers=agent)
+        return urllib.request.urlopen(request, timeout=300).read()
+
+    for name, kind in CITY.items():
+        path = folder / f"{name}.json"
+        if path.exists():
+            continue
+        found = json.loads(
+            get(f"https://donnees.montreal.ca/api/3/action/package_show?id={name}")
+        )["result"]["resources"]
+        path.write_bytes(get(next(r["url"] for r in found if r["format"] == kind)))
+    if not (folder / "bixi.json").exists():
+        (folder / "bixi.json").write_bytes(
+            get("https://gbfs.velobixi.com/gbfs/fr/station_information.json")
+        )
+    if not (folder / "osm.json").exists():
+        query = """[out:json][timeout:120][bbox:45.515,-73.66,45.575,-73.585];
+        (way[highway];node[highway];node[emergency=fire_hydrant];node[power];
+        node[amenity~"post_box|bicycle_parking"];way[amenity=parking];
+        node[traffic_calming];);out body geom;"""
+        (folder / "osm.json").write_bytes(
+            get(
+                "https://overpass-api.de/api/interpreter",
+                urllib.parse.urlencode({"data": query}).encode(),
+            )
+        )
+
+
+def noise(*key):
+    """A repeatable number from 0 to 1 for a place."""
+    n = 2166136261
+    for k in key:
+        for byte in str(k).encode():
+            n = (n ^ byte) * 16777619 & 0xFFFFFFFF
+    n ^= n >> 15
+    n = n * 2246822519 & 0xFFFFFFFF
+    n ^= n >> 13
+    return n / 2**32
+
+
+def pick(shares, value):
+    total = sum(shares) * value
+    for i, share in enumerate(shares):
+        total -= share
+        if total < 0:
+            return i
+    return len(shares) - 1
+
+
+def polygons(rows):
+    shapes = [sh.Polygon(r[0], r[1:]) for r in rows]
+    return [p if p.is_valid else p.buffer(0) for p in shapes]
+
+
+class Line:
+    """A street axis that can be read by distance along it."""
+
+    def __init__(self, points):
+        p = np.asarray(points, float)
+        keep = np.r_[True, np.hypot(*np.diff(p, axis=0).T) > 0.01]
+        self.points = p[keep]
+        steps = np.hypot(*np.diff(self.points, axis=0).T)
+        self.at = np.r_[0, np.cumsum(steps)]
+        self.length = float(self.at[-1])
+
+    def place(self, s):
+        s = np.clip(np.asarray(s, float), 0, self.length)
+        return np.stack([np.interp(s, self.at, self.points[:, i]) for i in (0, 1)], -1)
+
+    def heading(self, s, reach=1.5):
+        d = self.place(np.asarray(s) + reach) - self.place(np.asarray(s) - reach)
+        return d / np.maximum(1e-9, np.linalg.norm(d, axis=-1, keepdims=True))
+
+    def station(self, p):
+        line = sh.LineString(self.points)
+        q = sh.Point(p)
+        return float(line.project(q)), float(line.distance(q))
+
+
+def right_of(d):
+    """The right-hand side of a direction, seen from above with north up."""
+    d = np.asarray(d)
+    return np.stack([-d[..., 1], d[..., 0]], -1)
+
+
+class Sources:
+    def __init__(self, folder):
+        from pyproj import Transformer
+
+        self.folder = folder
+        self.transform = Transformer.from_crs(4326, 2950, always_xy=True).transform
+        read = lambda n: json.loads(gzip.open(PUBLIC / f"{n}.bin").read())
+        self.map, self.streets = read("district"), read("streets")
+        self.edge = sh.Polygon(self.map["boundary"][0]).buffer(35)
+        self.osm = json.loads((folder / "osm.json").read_text())["elements"]
+        self.foot = json.loads(
+            (ROOT / "runs/parks/district-osm.json").read_text()
+        )["elements"]
+
+    def local(self, lon, lat):
+        x, y = self.transform(lon, lat)
+        return np.stack([np.asarray(x) - 295300, 5045000 - np.asarray(y)], -1)
+
+    def track(self, way):
+        g = way["geometry"]
+        return self.local([p["lon"] for p in g], [p["lat"] for p in g])
+
+    def city(self, name, metric=False):
+        """Features in the district as (shape, properties)."""
+        rows = []
+        x0, z0, x1, z1 = self.edge.bounds
+        for f in json.loads((self.folder / f"{name}.json").read_text())["features"]:
+            if not f["geometry"]:
+                continue
+            g = sh.geometry.shape(f["geometry"])
+            move = (
+                (lambda c: np.c_[c[:, 0] - 295300, 5045000 - c[:, 1]])
+                if metric
+                else (lambda c: self.local(c[:, 0], c[:, 1]))
+            )
+            g = sh.transform(sh.force_2d(g), move)
+            if g.intersects(self.edge):
+                rows.append((g, f["properties"]))
+        return rows
+
+    def nodes(self, key, *values):
+        return [
+            (self.local(e["lon"], e["lat"]), e["tags"])
+            for e in self.osm
+            if e["type"] == "node"
+            and e.get("tags", {}).get(key) in values
+            and self.edge.contains(sh.Point(self.local(e["lon"], e["lat"])))
+        ]
+
+
+class Street:
+    """One block of one street, from crossing to crossing, with its two kerbs."""
+
+    step = 0.5
+
+    def __init__(self, line, tags, key):
+        self.line, self.tags, self.key = line, tags, key
+        self.name = tags.get("name", "")
+        way = tags.get("oneway")
+        self.oneway = {"yes": 1, "-1": -1}.get(way, 0)
+        self.main = tags["highway"] in ("primary", "secondary", "tertiary")
+        self.s = np.arange(0, line.length + 1e-6, self.step)
+        self.p = line.place(self.s)
+        self.d = line.heading(self.s)
+        self.kerb = {}
+        self.usual = {}
+
+    def measure(self, tree, walks):
+        for side in (1, -1):
+            normal = right_of(self.d) * side
+            rays = sh.linestrings(np.stack([self.p, self.p + normal * 16], 1))
+            i, j = tree.query(rays, predicate="intersects")
+            near = sh.distance(sh.points(self.p[i]), sh.intersection(rays[i], walks[j]))
+            k = np.full(len(rays), np.nan)
+            np.fmin.at(k, i, near)
+            self.kerb[side] = k
+            self.usual[side] = float(np.nanmedian(k)) if np.isfinite(k).any() else None
+
+    def travel(self, side):
+        """+1 when traffic beside this kerb follows the axis, -1 against it."""
+        return self.oneway or side
+
+    def at(self, s, side, offset):
+        """A point `offset` metres into the road from the kerb, and the axis direction there."""
+        i = min(len(self.s) - 1, int(round(s / self.step)))
+        k = self.kerb[side][i]
+        if not np.isfinite(k):
+            k = self.usual[side]
+        d = self.line.heading(s)
+        return self.line.place(s) + right_of(d) * side * (k - offset), d
+
+
+def blocks(ways):
+    """Joins the ways of one street and cuts them where another street meets them."""
+    names, degree = {}, {}
+    for w in ways:
+        ends = {w["nodes"][0], w["nodes"][-1]}
+        for n in w["nodes"]:
+            names.setdefault(n, set()).add(w["tags"].get("name", w["id"]))
+            degree[n] = degree.get(n, 0) + (1 if n in ends else 2)
+    cut = {n for n in names if len(names[n]) > 1 or degree[n] > 2}
+    pieces = []
+    for w in ways:
+        run = [0]
+        for i in range(1, len(w["nodes"])):
+            run.append(i)
+            if w["nodes"][i] in cut or i == len(w["nodes"]) - 1:
+                pieces.append(([w["nodes"][k] for k in run], w["track"][run], w["tags"]))
+                run = [i]
+    # A way often ends in the middle of a block, where a tag changes.
+    by_end = {}
+    for k, (ids, _, tags) in enumerate(pieces):
+        for n in (ids[0], ids[-1]):
+            by_end.setdefault(n, []).append(k)
+    done, joined = set(), []
+    for k, piece in enumerate(pieces):
+        if k in done:
+            continue
+        done.add(k)
+        ids, track, tags = list(piece[0]), piece[1], piece[2]
+        for front in (False, True):
+            while True:
+                n = ids[0] if front else ids[-1]
+                follow = [q for q in by_end[n] if q not in done]
+                if n in cut or not follow:
+                    break
+                other, more, extra = pieces[follow[0]]
+                if extra.get("name") != tags.get("name") or extra.get("oneway") != tags.get("oneway"):
+                    break
+                done.add(follow[0])
+                if (other[0] == n) == front:
+                    if extra.get("oneway") in ("yes", "-1"):
+                        break
+                    other, more = other[::-1], more[::-1]
+                if front:
+                    ids, track = list(other[:-1]) + ids, np.r_[more[:-1], track]
+                else:
+                    ids, track = ids + list(other[1:]), np.r_[track, more[1:]]
+        joined.append((ids, track, tags))
+    return joined, cut
+
+
+def spans(mask, step):
+    """Start and end distances of the runs of true values."""
+    edges = np.flatnonzero(np.diff(np.r_[False, mask, False].astype(int)))
+    return [(a * step, (b - 1) * step) for a, b in edges.reshape(-1, 2) if b - a > 1]
+
+
+def parking(street, blocked, cycle):
+    """Where the law lets cars stand: per side, spans along the axis and distance from the kerb."""
+    found = {}
+    usual = [street.usual[s] for s in (1, -1)]
+    if None in usual:
+        return found
+    width = sum(usual)
+    sides = (1, -1)
+    if width < 5.6:
+        return found
+    if width < 7.7:
+        sides = (1,) if noise(street.name, "side") < 0.5 else (-1,)
+    for side in sides:
+        k = street.kerb[side]
+        ok = np.isfinite(k) & (np.abs(np.nan_to_num(k) - usual[0 if side == 1 else 1]) < 0.55)
+        # A parking spot keeps five metres from a corner, less from a lane or a planted bulge.
+        clear = np.zeros(len(ok), bool)
+        for a, b in spans(ok, street.step):
+            corner = [5.0 if a < 18 else 1.6, 5.0 if b > street.line.length - 18 else 1.6]
+            clear |= (street.s >= a + corner[0]) & (street.s <= b - corner[1])
+        for a, b in blocked[side]:
+            clear &= ~((street.s > a) & (street.s < b))
+        shift = np.full(len(ok), 0.0)
+        if cycle[side] is not None:
+            lane = usual[0 if side == 1 else 1] - cycle[side]
+            shift[:] = lane + 1.35
+            if width - shift[0] < 7:
+                continue
+        found[side] = (spans(clear, street.step), float(shift[0]))
+    return found
+
+
+def bearing(d):
+    """Rotation about the vertical that turns a model facing +x to face `d`."""
+    return math.atan2(-d[1], d[0])
+
+
+def park(street, places):
+    cars = []
+    fill = 0.62 + 0.22 * noise(street.key, "fill")
+    if street.main:
+        fill -= 0.1
+    for side, (runs, shift) in places.items():
+        for a, b in runs:
+            s = a + 0.4 * noise(street.key, side, a)
+            n = 0
+            while True:
+                n += 1
+                key = (street.key, side, a, n)
+                model = pick([m[3] for m in MODELS], noise(*key, "model"))
+                length, wide = MODELS[model][1:3]
+                if s + length > b:
+                    # A small car takes the last gap.
+                    model = 7 if s + MODELS[7][1] <= b else -1
+                    if model < 0:
+                        break
+                    length, wide = MODELS[model][1:3]
+                if noise(*key, "empty") > fill:
+                    s += 5.2
+                    continue
+                gap = 0.18 + 0.22 * noise(*key, "gap")
+                p, d = street.at(s + length / 2, side, shift + gap + wide / 2)
+                face = d * street.travel(side)
+                turn = math.radians(2.6 * (noise(*key, "turn") - 0.5))
+                cars.append((*p, bearing(face) + turn, model, pick(PAINTS, noise(*key, "paint")), 0))
+                s += length + 0.45 + 1.1 * noise(*key, "space") ** 2
+    return cars
+
+
+def driving(street, stops):
+    """Cars waiting at a stop line, and a few on the way."""
+    cars = []
+    for side in (1, -1):
+        way = side if not street.oneway else street.oneway
+        if street.oneway and side == -1:
+            continue
+        key = (street.key, side, "drive")
+        half = street.usual[side]
+        if half is None or street.line.length < 45:
+            continue
+        lane = 0.0
+        if not street.oneway:
+            lane = 1.75 if half < 7 else 1.9
+        end = street.line.length if way > 0 else 0
+        s, busy = None, 0.5 if street.main else 0.09
+        if way in stops:
+            if noise(*key, "queue") < busy:
+                s = stops[way]
+                waiting = 1 + int(noise(*key, "n") * (4 if street.main else 1))
+            else:
+                waiting = 0
+        else:
+            waiting = 0
+        spots = [s - way * (2.9 + 6.6 * i + noise(*key, i) * 0.9) for i in range(waiting)] if waiting else []
+        every = 85 if street.main else 520
+        t = noise(*key, "first") * every + 25
+        while t < street.line.length - 45:
+            spots.append(t if way > 0 else street.line.length - t)
+            t += every * (0.5 + noise(*key, t))
+        for i, t in enumerate(spots):
+            if not 8 < t < street.line.length - 8:
+                continue
+            if any(abs(t - u) < 6.5 for u in spots[:i]):
+                continue
+            model = pick([m[3] for m in MODELS], noise(*key, i, "model"))
+            d = street.line.heading(t)
+            p = street.line.place(t) + right_of(d) * side * lane
+            cars.append((*p, bearing(d * way), model, pick(PAINTS, noise(*key, i, "paint")), 1))
+    return cars
+
+
+def rectangle(p, angle, length, width):
+    c, s = math.cos(angle), -math.sin(angle)
+    u, v = np.array([c, s]) * length / 2, np.array([-s, c]) * width / 2
+    return sh.Polygon([p + u + v, p + u - v, p - u - v, p - u + v])
+
+
+def lot(area, solid, trees, key):
+    """Rows of stalls on both sides of each aisle, along the longest edge."""
+    box = sh.minimum_rotated_rectangle(area)
+    if box.geom_type != "Polygon":
+        return [], []
+    c = np.array(box.exterior.coords)
+    e = np.diff(c, axis=0)[:2]
+    size = np.hypot(*e.T)
+    i = int(np.argmax(size))
+    u, v = e[i] / size[i], e[1 - i] / size[1 - i]
+    long, wide = size[i], size[1 - i]
+    rows = []
+    if wide < 5:
+        return [], []
+    if wide < 10.5:
+        rows = [(2.65, 1)]
+    else:
+        n = max(1, int(wide // 16.2))
+        for k in range(n):
+            mid = wide * (k + 0.5) / n
+            rows += [(mid - 5.9, 1), (mid + 5.9, -1)]
+    cars, lines = [], []
+    inner = area.buffer(-0.15)
+    for r, (off, face) in enumerate(rows):
+        for m in range(int(long // 2.65)):
+            p = c[0] + u * (m + 0.5) * 2.65 + v * off
+            stall = rectangle(p, bearing(v), 5.2, 2.6)
+            if not inner.contains(stall):
+                continue
+            if len(solid.query(stall, predicate="intersects")):
+                continue
+            if len(trees.query(stall.buffer(0.3), predicate="intersects")):
+                continue
+            for q in (p - u * 1.325, p + u * 1.325):
+                lines.append((*(q - v * 2.5), *(q + v * 2.5)))
+            if noise(key, r, m) < 0.52:
+                model = pick([x[3] for x in MODELS], noise(key, r, m, "model"))
+                out = face if noise(key, r, m, "way") < 0.72 else -face
+                p = p + v * (noise(key, r, m, "in") - 0.5) * 0.5
+                turn = math.radians(3 * (noise(key, r, m, "turn") - 0.5))
+                cars.append((*p, bearing(-v * out) + turn, model, pick(PAINTS, noise(key, r, m, "paint")), 0))
+    return cars, sorted(set(tuple(round(float(x), 2) for x in l) for l in lines))
+
+
+def build(folder):
+    src = Sources(folder)
+    data = src.map
+    walks = np.array(polygons(data["walk"]))
+    tree = sh.STRtree(walks)
+    walk = sh.union_all(walks)
+    road = polygons(data["road"] + data["junction"])
+    road_tree = sh.STRtree(road)
+    paved = sh.union_all(road).buffer(0.05)
+    sh.prepare(paved)
+    houses = np.array(polygons([b["rings"] for b in data["buildings"]]))
+    house_tree = sh.STRtree(houses)
+    trunks = sh.points(np.array([t[:2] for t in data["trees"]], float))
+    trunk_tree = sh.STRtree(trunks)
+    r2 = lambda *p: [round(float(v), 2) for v in p]
+
+    ways, lanes, drives, cycles = [], [], [], []
+    for e in src.osm + [f for f in src.foot if f.get("tags", {}).get("highway") == "cycleway"]:
+        t = e.get("tags", {})
+        if e["type"] != "way" or "highway" not in t:
+            continue
+        track = src.track(e)
+        if len(track) < 2 or not sh.LineString(track).intersects(src.edge):
+            continue
+        row = dict(id=e["id"], nodes=e["nodes"], tags=t, track=track)
+        if t["highway"] in DRIVEN:
+            ways.append(row)
+        elif t.get("service") == "alley":
+            lanes.append(row)
+        elif t["highway"] == "service":
+            drives.append(row)
+        elif t["highway"] == "cycleway" and t.get("cycleway") != "crossing":
+            cycles.append(row)
+    pieces, cut = blocks(ways)
+    streets = []
+    for ids, track, tags in pieces:
+        line = Line(track)
+        if line.length < 12:
+            continue
+        s = Street(line, tags, f"{ids[0]}-{ids[-1]}")
+        s.ends = ids[0], ids[-1]
+        s.measure(tree, walks)
+        streets.append(s)
+    axis_tree = sh.STRtree([sh.LineString(s.line.points) for s in streets])
+
+    def beside(p, reach=14):
+        """The street next to a point: street, station, side."""
+        q = sh.Point(p)
+        near = axis_tree.query(q, predicate="dwithin", distance=reach)
+        if not len(near):
+            return None
+        i = min(near, key=lambda i: axis_tree.geometries[i].distance(q))
+        s = streets[i]
+        at, _ = s.line.station(p)
+        off = np.dot(np.asarray(p) - s.line.place(at), right_of(s.line.heading(at)))
+        side = 1 if off > 0 else -1
+        return (s, at, side) if s.usual[side] is not None else None
+
+    blocked = {id(s): {1: [], -1: []} for s in streets}
+
+    def block(p, before, after, reach=14):
+        hit = beside(p, reach)
+        if hit:
+            s, at, side = hit
+            way = s.travel(side)
+            lo, hi = (at - before, at + after) if way > 0 else (at - after, at + before)
+            blocked[id(s)][side].append((lo, hi))
+        return hit
+
+    hydrants = []
+    for g, p in src.city("geolocalisation-des-bornes-fontaines"):
+        q = np.array(g.coords[0])
+        hit = block(q, 3.2, 3.2)
+        d = hit[0].line.heading(hit[1]) if hit else np.array([1.0, 0])
+        if len(house_tree.query(g, predicate="intersects")) or paved.contains(g):
+            continue
+        out = -right_of(d) * (hit[2] if hit else 1)
+        hydrants.append(r2(*q, bearing(out)))
+    stops = []
+    for q, t in src.nodes("highway", "bus_stop"):
+        hit = block(q, 21, 5)
+        if hit is None:
+            continue
+        s, at, side = hit
+        out = -right_of(s.line.heading(at)) * side
+        kerb, _ = s.at(at, side, -0.55)
+        stops.append(r2(*kerb, bearing(out)) + [int(t.get("shelter") == "yes")])
+    for c in drives + lanes:
+        line = sh.LineString(c["track"])
+        for i in axis_tree.query(line.buffer(12), predicate="intersects"):
+            s = streets[i]
+            for side in (1, -1):
+                if s.usual[side] is None:
+                    continue
+                edge = sh.LineString(s.p + right_of(s.d) * side * (s.usual[side] + 0.6))
+                for q in sh.get_parts(sh.intersection(edge, line)):
+                    if q.geom_type == "Point":
+                        at, _ = s.line.station((q.x, q.y))
+                        blocked[id(s)][side].append((at - 2.4, at + 2.4))
+
+    # A sign with an arrow rules the kerb up to the next pole on that side.
+    signs = {}
+    for pole in src.streets["poles"]:
+        hit = beside((pole["x"], pole["z"]))
+        if hit:
+            signs.setdefault((id(hit[0]), hit[2]), []).append((hit[1], hit[0], pole))
+    for (key, side), row in signs.items():
+        row.sort(key=lambda r: r[0])
+        for i, (at, s, pole) in enumerate(row):
+            for plate in pole["signs"]:
+                text = plate["text"]
+                if not (text.endswith("EN TOUT TEMPS") and text[0] == "\\") and "TAXIS" not in text:
+                    continue
+                n = np.array(pole["normal"])
+                # The reader faces the plate, so its right is seen against the normal.
+                right = right_of(-n)
+                along = np.sign(np.dot(right, s.line.heading(at))) or 1
+                ways_ = {2: [-along], 3: [along], 8: [1, -1]}.get(plate["arrow"], [])
+                for w in ways_:
+                    j = i + int(w)
+                    end = row[j][0] if 0 <= j < len(row) else at + w * 25
+                    end = at + w * min(45, abs(end - at))
+                    blocked[key][side].append((min(at, end), max(at, end)))
+                if not ways_:
+                    blocked[key][side].append((at - 6, at + 6))
+
+    cycle_tree = sh.STRtree([sh.LineString(c["track"]) for c in cycles])
+
+    def cycle_offsets(s):
+        found = {}
+        for side in (1, -1):
+            found[side] = None
+            if s.usual[side] is None:
+                continue
+            offs = []
+            for t in np.arange(10, s.line.length - 8, 12):
+                p, n = s.line.place(t), right_of(s.line.heading(t)) * side
+                ray = sh.LineString([p, p + n * (s.usual[side] - 0.3)])
+                for i in cycle_tree.query(ray, predicate="intersects"):
+                    offs.append(sh.Point(p).distance(ray.intersection(cycle_tree.geometries[i])))
+            if len(offs) >= max(1, s.line.length / 12 * 0.4):
+                found[side] = float(np.median(offs))
+        return found
+
+    # Which ends of a block have lights or a stop.
+    lights = [np.array(g.coords[0]) for g, _ in src.city("feux-tous")]
+    halts = [q for q, _ in src.nodes("highway", "stop")]
+    ends = {}
+    for s in streets:
+        for e, n in enumerate(s.ends):
+            if n in cut:
+                ends.setdefault(n, []).append((s, e))
+    controls = {}
+    for n, arms in ends.items():
+        s, e = arms[0]
+        p = s.line.place(0 if e == 0 else s.line.length)
+        lit = any(np.hypot(*(q - p)) < 24 for q in lights)
+        for s, e in arms:
+            at = 0 if e == 0 else s.line.length
+            inward = -1 if e == 0 else 1
+            if s.oneway and s.oneway != inward:
+                continue
+            here = [s.line.place(at + (-inward) * k) for k in (0, 7, 14)]
+            stop = any(np.hypot(*(q - h)) < 6.5 for q in halts for h in here)
+            if lit or stop:
+                controls[id(s), inward] = "light" if lit else "stop"
+
+    def cross_edge(s, inward):
+        """Where the pavement of the crossing street begins, seen along the axis."""
+        k = np.fmin(
+            np.abs(np.nan_to_num(s.kerb[1], nan=99) - (s.usual[1] or 50)),
+            np.abs(np.nan_to_num(s.kerb[-1], nan=99) - (s.usual[-1] or 50)),
+        )
+        good = np.flatnonzero(k < 2.5)
+        if not len(good):
+            return None
+        return float(s.s[good[-1 if inward > 0 else 0]])
+
+    # Zebra crossings: measured on the photograph, otherwise mapped by volunteers.
+    paint, zebra_at = [], []
+    WHITE, YELLOW = 0, 1
+    for m in src.streets["crossings"]:
+        for u, v, a, b, w in m["lines"]:
+            paint.append(r2(u, v, a, b, w) + [WHITE])
+            zebra_at.append((u + a) / 2 + 1j * (v + b) / 2)
+    zebra_at = np.array(zebra_at)
+    schools = [
+        src.local(e["lon"], e["lat"]) if e["type"] == "node" else src.track(e).mean(0)
+        for e in json.loads((ROOT / "runs/parks/landmarks-osm.json").read_text())["elements"]
+        if e.get("tags", {}).get("amenity") == "school" and ("lat" in e or "geometry" in e)
+    ]
+    crossings = []
+    for e in src.foot:
+        t = e.get("tags", {})
+        if e["type"] != "way" or t.get("footway") != "crossing":
+            continue
+        kind = t.get("crossing:markings")
+        if kind in (None, "no") and t.get("crossing") != "traffic_signals":
+            continue
+        track = sh.LineString(src.track(e))
+        inside = sh.intersection(track, paved)
+        parts = [g for g in sh.get_parts(inside) if g.geom_type == "LineString" and not g.is_empty]
+        if not parts or not track.intersects(src.edge):
+            continue
+        c = np.array(max(parts, key=lambda g: g.length).coords)
+        a, b = c[0], c[-1]
+        long = float(np.hypot(*(b - a)))
+        if not 4 < long < 32:
+            continue
+        mid = (a + b) / 2
+        crossings.append((a, b))
+        if len(zebra_at) and np.abs(zebra_at - (mid[0] + 1j * mid[1])).min() < 5:
+            continue
+        u = (b - a) / long
+        n = right_of(u)
+        hit = axis_tree.query(sh.Point(mid), predicate="dwithin", distance=6)
+        if len(hit):
+            s = streets[min(hit, key=lambda i: axis_tree.geometries[i].distance(sh.Point(mid)))]
+            n = s.line.heading(s.line.station(mid)[0])
+            n = n * np.sign(np.dot(n, right_of(u)) or 1)
+        if kind in ("zebra", "ladder", "yes") or (kind == "surface"):
+            near = any(np.hypot(*(q - mid)) < 130 for q in schools)
+            color = YELLOW if near else WHITE
+            count = int((long - 0.5) // 1.2)
+            for i in range(count):
+                p = a + u * (long / 2 + (i - (count - 1) / 2) * 1.2)
+                paint.append(r2(*(p - n * 1.45), *(p + n * 1.45), 0.6) + [color])
+        else:
+            for w in (-1.35, 1.35):
+                paint.append(r2(*(a + u * 0.3 + n * w), *(b - u * 0.3 + n * w), 0.2) + [WHITE])
+    crossing_tree = sh.STRtree([sh.LineString(c) for c in crossings])
+
+    cars, lamps, posts, signals, plates = [], [], [], [], []
+    axes = []
+    for s in streets:
+        if None in s.usual.values():
+            continue
+        cycle = cycle_offsets(s)
+        legal = parking(s, blocked[id(s)], cycle)
+        cars += park(s, legal)
+        width = sum(s.usual.values())
+        lines = {}
+        for inward in (1, -1):
+            kind = controls.get((id(s), inward))
+            if not kind:
+                continue
+            edge = cross_edge(s, inward)
+            if edge is None:
+                continue
+            at = edge - inward * 0.6
+            p = s.line.place(at)
+            # Behind the crosswalk when there is one.
+            for i in crossing_tree.query(sh.LineString([p - s.line.heading(at) * 9, p + s.line.heading(at) * 9]), predicate="intersects"):
+                q = np.array(crossing_tree.geometries[i].interpolate(0.5, normalized=True).coords[0])
+                t = s.line.station(q)[0] - inward * 2.9
+                if abs(t - edge) < 12 and (t - at) * inward < 0:
+                    at = t
+            if not 6 < at < s.line.length - 6 and s.line.length > 30:
+                at = float(np.clip(at, 6, s.line.length - 6))
+            lines[inward] = at
+            d = s.line.heading(at)
+            r = right_of(d) * inward
+            c = s.line.place(at)
+            mine = s.usual[inward]
+            bay = lambda side: (2.3 if side in legal else 0.35) + (legal[side][1] if side in legal else 0)
+            left = -s.usual[-inward] + bay(-inward) if s.oneway else 0.25
+            right = mine - bay(inward)
+            if right - left > 1.8:
+                paint.append(r2(*(c + r * left), *(c + r * right), 0.45 if kind == "stop" else 0.55) + [WHITE])
+            if kind == "stop":
+                post, _ = s.at(min(max(at + inward * 1.2, 0), s.line.length), inward, -0.6)
+                posts.append(r2(*post, bearing(-d * inward)))
+        cars += driving(s, lines)
+        # Painted lines along the street.
+        a = cross_edge(s, -1)
+        b = cross_edge(s, 1)
+        if a is not None and b is not None and b - a > 25:
+            a, b = lines.get(-1, a + 1), lines.get(1, b - 1)
+            count = int(s.tags.get("lanes", 0) or 0) if str(s.tags.get("lanes", "")).isdigit() else 0
+
+            def along(offset, wide, color, dash=0, gap=0):
+                t = a
+                while t < b:
+                    e = min(b, t + (dash or 12))
+                    if e - t > 0.4:
+                        p, q = (s.line.place(x) + right_of(s.line.heading(x)) * offset for x in (t, e))
+                        paint.append(r2(*p, *q, wide) + [color])
+                    t = e + gap
+                    if not dash:
+                        t = e
+
+            if s.main and not s.oneway:
+                if count >= 4 or width > 13:
+                    along(-0.12, 0.11, YELLOW)
+                    along(0.12, 0.11, YELLOW)
+                else:
+                    along(0, 0.12, YELLOW, 3, 6)
+            if s.main and count >= 3:
+                if s.oneway:
+                    lo, hi = -s.usual[-1] + (2.3 if -1 in legal else 0.3), s.usual[1] - (2.3 if 1 in legal else 0.3)
+                    n = max(2, round((hi - lo) / 3.3))
+                    for i in range(1, n):
+                        along(lo + (hi - lo) * i / n, 0.12, WHITE, 3, 6)
+                elif count >= 4:
+                    for side in (1, -1):
+                        along(side * min(3.3, (s.usual[side] - 0.3) / 2), 0.12, WHITE, 3, 6)
+            for side in (1, -1):
+                if cycle[side] is not None:
+                    lane = s.usual[side] - cycle[side]
+                    along(side * (s.usual[side] - lane - 1.15), 0.12, WHITE)
+                    along(side * (s.usual[side] - lane - 0.75), 0.12, WHITE)
+                    t = a + 6
+                    while t < b - 4:
+                        p, d = s.at(t, side, lane)
+                        paint.append(r2(*p, bearing(d * s.travel(side)), 0, 0) + [2])
+                        t += 45
+                tag = s.tags.get("cycleway:right" if side == 1 else "cycleway:left") or s.tags.get("cycleway:both")
+                if tag in ("lane", "opposite_lane") and cycle[side] is None:
+                    inner = (2.35 if side in legal else 0.25) + (legal[side][1] if side in legal else 0)
+                    against = bool(s.oneway) and s.oneway != side
+                    if side in legal:
+                        along(side * (s.usual[side] - inner), 0.1, WHITE)
+                    along(side * (s.usual[side] - inner - 1.6), 0.12, YELLOW if against else WHITE)
+                    t = a + 7
+                    while t < b - 4:
+                        p, d = s.at(t, side, inner + 0.8)
+                        way = side if against or not s.oneway else s.oneway
+                        paint.append(r2(*p, bearing(d * way), 0, 0) + [2])
+                        t += 40
+            axes.append([[r2(*p) for p in sh.get_coordinates(sh.LineString(s.line.points).simplify(0.1))],
+                         *r2(s.usual[1], s.usual[-1], a, b), int(s.main), s.oneway])
+        # Lamps on one side of a small street and on both sides of a wide one.
+        every = 34 if width < 13 else 38
+        for side in (1, -1) if width > 12.5 else ((1,) if noise(s.name, "lamp") < 0.5 else (-1,)):
+            t = 12 + (every / 2 if side == -1 and width > 12.5 else 0)
+            while t < s.line.length - 9:
+                for nudge in (0, 2, -2, 4, -4, 6, -6):
+                    p, d = s.at(t + nudge, side, -0.5)
+                    q = sh.Point(p)
+                    if any(lo - 0.3 < t + nudge < hi + 0.3 for lo, hi in blocked[id(s)][side] if hi - lo < 5):
+                        continue
+                    if len(trunk_tree.query(q, predicate="dwithin", distance=2.2)) or not walk.contains(q):
+                        continue
+                    if len(house_tree.query(q, predicate="dwithin", distance=0.4)):
+                        continue
+                    lamps.append(r2(*p, bearing(-right_of(d) * side)) + [int(s.main), int(noise(s.name, "led") < 0.62)])
+                    break
+                t += every
+
+    # Lights stand on the far corners, facing the traffic that arrives.
+    sidewalk = walk.buffer(-0.45)
+    name_rows = []
+    names = sorted({s.name for s in streets if s.name})
+    for n, arms in ends.items():
+        s, e = arms[0]
+        centre = s.line.place(0 if e == 0 else s.line.length)
+        if not src.edge.contains(sh.Point(centre)):
+            continue
+        for s, e in arms:
+            inward = -1 if e == 0 else 1
+            if controls.get((id(s), inward)) != "light" or None in s.usual.values():
+                continue
+            end = 0 if e == 0 else s.line.length
+            d = s.line.heading(end) * inward
+            others = [max(filter(None, o.usual.values()), default=5) for o, _ in arms if o.name != s.name]
+            far = max(others, default=5)
+            for right, main in ((s.usual[inward], 1), (-s.usual[-inward], 0)):
+                target = sh.Point(centre + d * (far + 1.5) + right_of(d) * (right + math.copysign(1.2, right)))
+                spot = sh.ops.nearest_points(sidewalk, target)[0]
+                if spot.distance(target) > 5:
+                    continue
+                signals.append(r2(spot.x, spot.y, bearing(-d)) + [int(main and s.main), int(noise(n, "phase") < 0.5) ^ int(abs(math.sin(bearing(d) - bearing(arms[0][0].line.heading(0)))) > 0.7)])
+        cross = {}
+        for s, e in arms:
+            if s.name:
+                cross.setdefault(s.name, s.line.heading(0 if e == 0 else s.line.length))
+        if len(cross) >= 2:
+            (na, da), (nb, db) = list(cross.items())[:2]
+            wa = max((max(filter(None, s.usual.values()), default=5) for s, _ in arms if s.name == na))
+            wb = max((max(filter(None, s.usual.values()), default=5) for s, _ in arms if s.name == nb))
+            for sign in (1, -1):
+                ra, rb = right_of(da), right_of(db)
+                target = sh.Point(centre + (ra * wa * np.sign(np.dot(ra, db) or 1) + db * 1.3) * sign * np.sign(1) + rb * 0 + da * np.sign(np.dot(da, rb) or 1) * (wb + 1.3) * sign)
+                spot = sh.ops.nearest_points(sidewalk, target)[0]
+                if spot.distance(target) < 6:
+                    name_rows.append(r2(spot.x, spot.y) + [names.index(na), round(bearing(da), 2), names.index(nb), round(bearing(db), 2)])
+
+    # Real covers; drains sit in the gutter.
+    drains, holes = [], []
+    for g, _ in src.city("puisards-egouts"):
+        q = np.array(g.coords[0])
+        hit = beside(q, 12)
+        if hit and hit[0].usual[hit[2]] is not None:
+            s, at, side = hit
+            p, d = s.at(at, side, 0.34)
+            if np.hypot(*(p - q)) < 2.2 and paved.contains(sh.Point(p)):
+                drains.append(r2(*p, bearing(d)))
+                continue
+        if paved.contains(g):
+            drains.append(r2(*q, 0))
+    for g, _ in src.city("regards-egouts"):
+        if paved.contains(g):
+            holes.append(r2(*g.coords[0]))
+
+    # Back lanes: surface, poles, wires, bins and the cars behind the houses.
+    green = [g for g, _ in src.city("ruelles-vertes")]
+    green_tree = sh.STRtree(green)
+    alleys = []
+    for g, p in src.city("indicateurs-de-condition-des-ruelles", metric=True):
+        kind = (p["type_surface"] or "Asphalte").strip()
+        poor = {"Très bon": 0, "Bon": 1, "bon": 1, "Passable": 2, "Mauvais": 3}.get(p["condition_surface"], 1)
+        leafy = bool(p["amenagement_vert"]) or any(
+            green[i].intersection(g).area > 0.3 * g.area for i in green_tree.query(g, predicate="intersects")
+        )
+        for part in sh.get_parts(g):
+            if part.geom_type == "Polygon" and part.area > 8:
+                ring = sh.get_coordinates(part.simplify(0.08).exterior)[:-1]
+                alleys.append([int(kind != "Béton"), poor, int(leafy), [r2(*c) for c in ring]])
+    lane_area = sh.union_all([sh.Polygon(a[3]).buffer(0) for a in alleys]) if alleys else sh.Polygon()
+    lane_edge = sh.STRtree(sh.get_parts(lane_area))
+    poles, wires, bins = [], [], []
+    joined, forks = blocks([dict(l, tags={"name": "lane"}) for l in lanes])
+    for ids, track, _ in joined:
+        line = Line(track)
+        if line.length < 22:
+            continue
+        key = f"{ids[0]}-{ids[-1]}"
+        side = 1 if noise(key, "side") < 0.5 else -1
+        count = max(1, round(line.length / 31))
+        row = []
+        for i in range(count + 1):
+            t = np.clip(2.5 + (line.length - 5) * i / count, 0, line.length)
+            for nudge in (0, 1.5, -1.5, 3, -3):
+                s = float(np.clip(t + nudge, 1, line.length - 1))
+                p, d = line.place(s), line.heading(s)
+                for off in (2.65, 2.9, 3.2):
+                    q = p + right_of(d) * side * off
+                    spot = sh.Point(q)
+                    if not (
+                        len(house_tree.query(spot, predicate="dwithin", distance=0.25))
+                        or len(trunk_tree.query(spot, predicate="dwithin", distance=0.9))
+                        or walk.contains(spot)
+                    ):
+                        break
+                else:
+                    continue
+                # Not in the middle of the street that the lane opens on.
+                hit = beside(q, 9)
+                if hit and hit[0].usual[hit[2]] and hit[0].line.station(q)[1] < hit[0].usual[hit[2]] + 0.5:
+                    continue
+                poles.append(r2(*q, bearing(right_of(d) * -side)) + [int(noise(key, i, "box") < 0.3 and 0 < i < count)])
+                row.append(len(poles) - 1)
+                near = house_tree.query(spot, predicate="dwithin", distance=17)
+                targets = []
+                for h in near:
+                    c = sh.ops.nearest_points(houses[h], spot)[0]
+                    high = data["buildings"][h]["h"]
+                    v = np.array([c.x, c.y]) - q
+                    if high < 3.5 or np.hypot(*v) < 2.5:
+                        continue
+                    if all(abs(math.remainder(math.atan2(v[1], v[0]) - o, math.tau)) > 0.5 for o, *_ in targets):
+                        targets.append((math.atan2(v[1], v[0]), c.x, c.y, min(7.2, high - 0.5)))
+                for _, x, z, y in targets[:4]:
+                    wires.append([len(poles) - 1, *r2(x, z, y)])
+                break
+        for i, j in zip(row, row[1:]):
+            wires.append([i, j])
+        # Bins stand in small groups against the yards.
+        t = 6 + 9 * noise(key, "bins")
+        while t < line.length - 6:
+            for flank in (1, -1):
+                if noise(key, t, flank) < 0.42:
+                    continue
+                kinds = [k for k in range(3) if noise(key, t, flank, k) < (0.75, 0.6, 0.5)[k]]
+                p, d = line.place(t), line.heading(t)
+                for m, kind in enumerate(kinds):
+                    q = p + right_of(d) * flank * (2.75 + 0.2 * noise(key, t, m)) + d * m * 0.72
+                    spot = sh.Point(q)
+                    if len(house_tree.query(spot, predicate="dwithin", distance=0.4)) or len(
+                        trunk_tree.query(spot, predicate="dwithin", distance=0.6)
+                    ) or lane_area.contains(spot.buffer(0.2)):
+                        continue
+                    turn = (noise(key, t, m, "turn") - 0.5) * 0.5
+                    bins.append(r2(*q, bearing(-right_of(d) * flank) + turn) + [kind])
+            t += 7 + 12 * noise(key, t)
+        # Cars parked nose in, behind the houses.
+        t = 8 + 6 * noise(key, "yard")
+        while t < line.length - 8:
+            for flank in (1, -1):
+                if noise(key, t, flank, "yard") > 0.3:
+                    continue
+                d = line.heading(t)
+                n = right_of(d) * flank
+                model = pick([0.3, 0.3, 0.25, 0.1, 0.05, 0, 0, 0], noise(key, t, flank, "model"))
+                p = line.place(t) + n * (2.9 + MODELS[model][1] / 2 + 0.4)
+                spot = rectangle(p, bearing(n), MODELS[model][1] + 0.3, 2.3)
+                if len(house_tree.query(spot, predicate="intersects")) or len(
+                    trunk_tree.query(spot.buffer(0.7), predicate="intersects")
+                ) or len(road_tree.query(spot, predicate="intersects")) or walk.intersects(spot):
+                    continue
+                out = n if noise(key, t, flank, "way") < 0.6 else -n
+                cars.append((*p, bearing(out) + 0.06 * (noise(key, t, "a") - 0.5), model, pick(PAINTS, noise(key, t, flank, "paint")), 0))
+            t += 6.5
+    lots = []
+    for e in src.osm:
+        t = e.get("tags", {})
+        if e["type"] != "way" or t.get("amenity") != "parking" or t.get("parking") in ("underground", "multi-storey", "street_side", "rooftop"):
+            continue
+        area = sh.Polygon(src.track(e)).buffer(0)
+        if area.geom_type != "Polygon" or not src.edge.contains(area.centroid) or area.area < 60:
+            continue
+        found, lines = lot(area, house_tree, trunk_tree, e["id"])
+        cars += found
+        paint += [[*l, 0.1, WHITE] for l in lines]
+        lots.append([r2(*c) for c in sh.get_coordinates(area.simplify(0.15).exterior)[:-1]])
+
+    # No two cars share the same ground, wherever they came from.
+    clear, boxes = [], []
+    prints = [rectangle(np.array(c[:2]), c[2], MODELS[c[3]][1], MODELS[c[3]][2]) for c in cars]
+    print_tree = sh.STRtree(prints)
+    dropped = set()
+    for i, c in enumerate(cars):
+        if i in dropped:
+            continue
+        for j in print_tree.query(prints[i], predicate="intersects"):
+            if j > i:
+                dropped.add(int(j))
+        if len(house_tree.query(prints[i], predicate="intersects")):
+            continue
+        if not src.edge.contains(sh.Point(c[:2])):
+            continue
+        clear.append([*r2(*c[:2]), round(math.remainder(c[2], math.tau), 3), *c[3:]])
+
+    racks = [r2(*q) for q, t in src.nodes("amenity", "bicycle_parking") if not len(house_tree.query(sh.Point(q), predicate="intersects"))]
+    for row in racks:
+        hit = beside(row, 14)
+        row.append(round(bearing(hit[0].line.heading(hit[1])), 2) if hit else 0)
+    boxes = []
+    for q, _ in src.nodes("amenity", "post_box"):
+        hit = beside(q)
+        if hit:
+            boxes.append(r2(*q, bearing(-right_of(hit[0].line.heading(hit[1])) * hit[2])))
+    bikes = []
+    for b in json.loads((folder / "bixi.json").read_text())["data"]["stations"]:
+        q = src.local(b["lon"], b["lat"])
+        if src.edge.contains(sh.Point(q)):
+            hit = beside(q, 20)
+            d = hit[0].line.heading(hit[1]) if hit else np.array([1.0, 0])
+            out = -right_of(d) * (hit[2] if hit else 1)
+            bikes.append(r2(*q, bearing(out)) + [int(b["capacity"])])
+    return dict(
+        cars=clear, lamps=lamps, stops=posts, signals=signals, names=names, plates=name_rows,
+        hydrants=hydrants, buses=stops, racks=racks, post=boxes, bixi=bikes, bins=bins,
+        poles=poles, wires=wires, drains=drains, holes=holes, paint=paint, alleys=alleys,
+        axes=axes, lots=lots,
+    )
+
+
+if __name__ == "__main__":
+    folder = Path(sys.argv[1])
+    fetch(folder)
+    life = build(folder)
+    raw = json.dumps(life, separators=(",", ":"), ensure_ascii=False).encode()
+    out = PUBLIC / "streetlife.bin"
+    out.write_bytes(gzip.compress(raw, 9, mtime=0))
+    print({k: len(v) for k, v in life.items()}, out.stat().st_size // 1024, "KB")

@@ -1,0 +1,738 @@
+// Bodies of parked cars, in metres. A car faces +x, y is up and +z is its right.
+// Every model has the same number of vertices in the same order at each level of
+// detail, so one instanced mesh can draw them all.
+
+type Curve = [at: number, value: number][];
+
+export type CarModel = {
+  name: string;
+  length: number;
+  width: number;
+  height: number;
+  /** Wheel radius, and axles measured from the front bumper. */
+  wheel: number;
+  axles: [number, number];
+  sill: number;
+  /** Top of the lower body, from the front bumper to the rear one. */
+  shoulder: Curve;
+  /** Foot of the windshield, front and rear of the roof, foot of the rear window. */
+  cabin: [number, number, number, number];
+  /** Half width of the glass at its foot and at the roof, as a share of the body. */
+  lean: [number, number];
+  /** How far the nose and the tail stand back at the bottom, the bumper and the top. */
+  nose: [number, number, number];
+  tail: [number, number, number];
+  rails: boolean;
+  /** Pillars behind the front door, measured from the front bumper. */
+  pillars: number[];
+  /** Where the side glass ends. */
+  glassEnd: number;
+  cladding: boolean;
+};
+
+export const carModels: CarModel[] = [
+  {
+    name: "hatch",
+    length: 4.2,
+    width: 1.77,
+    height: 1.49,
+    wheel: 0.315,
+    axles: [0.82, 3.44],
+    sill: 0.2,
+    shoulder: [
+      [0, 0.67],
+      [0.3, 0.8],
+      [1, 0.94],
+      [2.2, 0.965],
+      [3.6, 1.02],
+      [4.2, 1.03],
+    ],
+    cabin: [0.92, 1.88, 3.42, 4.08],
+    lean: [0.93, 0.7],
+    nose: [0.07, 0, 0.12],
+    tail: [0.1, 0, 0.05],
+    rails: false,
+    pillars: [2.2, 3.08],
+    glassEnd: 3.72,
+    cladding: false,
+  },
+  {
+    name: "sedan",
+    length: 4.62,
+    width: 1.8,
+    height: 1.44,
+    wheel: 0.325,
+    axles: [0.92, 3.6],
+    sill: 0.19,
+    shoulder: [
+      [0, 0.64],
+      [0.32, 0.77],
+      [1.15, 0.92],
+      [2.4, 0.95],
+      [3.8, 1.01],
+      [4.45, 1.04],
+      [4.62, 1.01],
+    ],
+    cabin: [1.06, 2.1, 3.12, 4.08],
+    lean: [0.925, 0.66],
+    nose: [0.08, 0, 0.15],
+    tail: [0.12, 0, 0.1],
+    rails: false,
+    pillars: [2.36, 3.26],
+    glassEnd: 3.66,
+    cladding: false,
+  },
+  {
+    name: "crossover",
+    length: 4.42,
+    width: 1.83,
+    height: 1.63,
+    wheel: 0.345,
+    axles: [0.88, 3.53],
+    sill: 0.24,
+    shoulder: [
+      [0, 0.78],
+      [0.25, 0.92],
+      [1, 1.04],
+      [2.2, 1.06],
+      [3.7, 1.13],
+      [4.42, 1.14],
+    ],
+    cabin: [0.98, 1.92, 3.5, 4.24],
+    lean: [0.935, 0.71],
+    nose: [0.1, 0, 0.09],
+    tail: [0.12, 0, 0.07],
+    rails: true,
+    pillars: [2.3, 3.2],
+    glassEnd: 3.86,
+    cladding: true,
+  },
+  {
+    name: "suv",
+    length: 4.78,
+    width: 1.92,
+    height: 1.75,
+    wheel: 0.375,
+    axles: [0.94, 3.76],
+    sill: 0.27,
+    shoulder: [
+      [0, 0.86],
+      [0.2, 1.0],
+      [1.15, 1.12],
+      [2.4, 1.13],
+      [4, 1.17],
+      [4.78, 1.17],
+    ],
+    cabin: [1.16, 2.02, 4.1, 4.64],
+    lean: [0.93, 0.74],
+    nose: [0.1, 0, 0.05],
+    tail: [0.12, 0, 0.05],
+    rails: true,
+    pillars: [2.5, 3.42],
+    glassEnd: 4.36,
+    cladding: false,
+  },
+  {
+    name: "minivan",
+    length: 5.12,
+    width: 1.97,
+    height: 1.75,
+    wheel: 0.345,
+    axles: [0.96, 4],
+    sill: 0.21,
+    shoulder: [
+      [0, 0.72],
+      [0.3, 0.86],
+      [0.95, 1.0],
+      [2.4, 1.03],
+      [4.4, 1.08],
+      [5.12, 1.08],
+    ],
+    cabin: [0.9, 2.0, 4.52, 5.0],
+    lean: [0.935, 0.76],
+    nose: [0.08, 0, 0.13],
+    tail: [0.1, 0, 0.05],
+    rails: true,
+    pillars: [2.42, 3.6],
+    glassEnd: 4.74,
+    cladding: false,
+  },
+  {
+    name: "pickup",
+    length: 5.75,
+    width: 2,
+    height: 1.88,
+    wheel: 0.4,
+    axles: [1, 4.55],
+    sill: 0.36,
+    shoulder: [
+      [0, 1.02],
+      [0.16, 1.12],
+      [1.3, 1.22],
+      [2.5, 1.22],
+      [3.85, 1.24],
+      [5.75, 1.25],
+    ],
+    cabin: [1.3, 2.08, 3.45, 3.72],
+    lean: [0.93, 0.75],
+    nose: [0.12, 0, 0.03],
+    tail: [0.1, 0, 0.05],
+    rails: false,
+    pillars: [2.62],
+    glassEnd: 3.58,
+    cladding: true,
+  },
+  {
+    name: "van",
+    length: 5.9,
+    width: 2.03,
+    height: 2.4,
+    wheel: 0.36,
+    axles: [0.98, 4.4],
+    sill: 0.28,
+    shoulder: [
+      [0, 0.92],
+      [0.25, 1.05],
+      [0.8, 1.22],
+      [2, 1.24],
+      [5.9, 1.24],
+    ],
+    cabin: [0.72, 1.75, 5.72, 5.84],
+    lean: [0.955, 0.86],
+    nose: [0.08, 0, 0.12],
+    tail: [0.06, 0, 0.04],
+    rails: false,
+    pillars: [2.12],
+    glassEnd: 2.12,
+    cladding: true,
+  },
+  {
+    name: "citycar",
+    length: 3.92,
+    width: 1.76,
+    height: 1.57,
+    wheel: 0.325,
+    axles: [0.72, 3.28],
+    sill: 0.2,
+    shoulder: [
+      [0, 0.72],
+      [0.24, 0.87],
+      [0.8, 0.99],
+      [2, 1.0],
+      [3.4, 1.06],
+      [3.92, 1.06],
+    ],
+    cabin: [0.74, 1.78, 3.2, 3.82],
+    lean: [0.93, 0.7],
+    nose: [0.08, 0, 0.1],
+    tail: [0.1, 0, 0.05],
+    rails: false,
+    pillars: [2.04, 2.88],
+    glassEnd: 3.42,
+    cladding: false,
+  },
+];
+
+export function along(curve: Curve, at: number) {
+  let i = 1;
+  while (i < curve.length - 1 && curve[i][0] < at) i++;
+  const [a, u] = curve[i - 1],
+    [b, v] = curve[i];
+  const t = Math.min(1, Math.max(0, (at - a) / (b - a)));
+  return u + (v - u) * t;
+}
+/** Smooth through its points, for lines the eye follows along the body. */
+export function flowing(curve: Curve, at: number) {
+  let sum = 0;
+  for (let i = -2; i <= 2; i++) sum += along(curve, at + i * 0.09);
+  return sum / 5;
+}
+
+/** The lines of the windows, from their foot (g = 0) to the roof (g = 1). */
+export function glassHouse({ cabin, lean, height, name }: CarModel) {
+  const [cowl, roofA, roofB, foot] = cabin;
+  return {
+    windshield: (g: number) =>
+      cowl + (roofA - cowl) * (g + 0.1 * g * (1 - g)),
+    hatchback: (g: number) => foot + (roofB - foot) * (g + 0.16 * g * (1 - g)),
+    share: (g: number) =>
+      lean[0] + (lean[1] - lean[0]) * (g + 0.12 * g * (1 - g)),
+    roofline(u: number) {
+      const m = roofA + (roofB - roofA) * 0.35;
+      const reach = u < m ? m - cowl : foot - m;
+      const arc = name === "van" ? 0.022 : 0.075;
+      return height - 0.03 - arc * ((u - m) / reach) ** 2;
+    },
+  };
+}
+
+// Faces of the drawing that covers a car.
+export const views = {
+  side: 0,
+  front: 1,
+  rear: 2,
+  top: 3,
+  wheel: 4,
+  black: 5,
+  paint: 6,
+  plate: 7,
+  tyre: 8,
+  metal: 9,
+} as const;
+type View = (typeof views)[keyof typeof views];
+
+export type CarMesh = {
+  /** x, y, z, view for each vertex. */
+  positions: number[];
+  normals: number[];
+  /** Metres on the drawing of that view. */
+  uvs: number[];
+  indices: number[];
+};
+
+type Detail = {
+  corner: number;
+  between: number;
+  arch: number;
+  levels: number[];
+  deck: number[];
+  cabinSide: number;
+  cabinLevels: number[];
+  roof: number[];
+  wheel: number;
+  extras: boolean;
+};
+const details: Detail[] = [
+  {
+    corner: 5,
+    between: 7,
+    arch: 10,
+    levels: [0, 0.05, 0.16, 0.34, 0.5, 0.63, 0.68, 0.8, 0.9, 0.955, 0.985, 1],
+    deck: [0.95, 0.88, 0.55, 0.25, 0],
+    cabinSide: 7,
+    cabinLevels: [0, 0.1, 0.35, 0.6, 0.8, 0.9, 0.95, 0.98, 1],
+    roof: [0.93, 0.6, 0.3, 0],
+    wheel: 28,
+    extras: true,
+  },
+  {
+    corner: 3,
+    between: 3,
+    arch: 6,
+    levels: [0, 0.1, 0.34, 0.65, 0.9, 1],
+    deck: [0.9, 0.5, 0],
+    cabinSide: 3,
+    cabinLevels: [0, 0.5, 0.9, 1],
+    roof: [0.8, 0],
+    wheel: 14,
+    extras: true,
+  },
+  {
+    corner: 2,
+    between: 1,
+    arch: 0,
+    levels: [0, 0.55, 1],
+    deck: [0.6, 0],
+    cabinSide: 1,
+    cabinLevels: [0, 0.9, 1],
+    roof: [0],
+    wheel: 8,
+    extras: false,
+  },
+  {
+    corner: 1,
+    between: 1,
+    arch: 0,
+    levels: [0, 1],
+    deck: [0],
+    cabinSide: 1,
+    cabinLevels: [0, 1],
+    roof: [0],
+    wheel: 0,
+    extras: false,
+  },
+];
+export const carDetails = details.length;
+
+const bulge: Curve = [
+  [0, 0.935],
+  [0.06, 0.955],
+  [0.2, 0.978],
+  [0.5, 0.998],
+  [0.63, 1],
+  [0.68, 0.99],
+  [0.9, 0.975],
+  [0.955, 0.962],
+  [0.985, 0.945],
+  [1, 0.92],
+];
+
+export function carMesh(model: CarModel, level: number): CarMesh {
+  const d = details[level];
+  const mesh: CarMesh = { positions: [], normals: [], uvs: [], indices: [] };
+  const { length, width, wheel, sill } = model;
+  const half = width / 2,
+    x = (u: number) => length / 2 - u;
+  const add = (p: number[], n: number[], view: View, uv?: number[]) => {
+    const [a, b] =
+      uv ??
+      (view === views.side || view === views.top
+        ? [p[0], view === views.side ? p[1] : p[2]]
+        : [p[2], p[1]]);
+    mesh.positions.push(p[0], p[1], p[2], view);
+    mesh.normals.push(...n);
+    mesh.uvs.push(a, b);
+    return mesh.positions.length / 4 - 1;
+  };
+
+  // A grid of points over half of the car, smooth across its whole surface.
+  function skin(
+    grid: number[][][],
+    viewOf: (i: number, j: number) => View,
+    flat = false,
+  ) {
+    const rows = grid.length,
+      cols = grid[0].length;
+    const sums = grid.map((r) => r.map(() => [0, 0, 0]));
+    const quads: [number, number][][] = [];
+    for (let i = 0; i + 1 < rows; i++)
+      for (let j = 0; j + 1 < cols; j++) {
+        const q: [number, number][] = [
+          [i, j],
+          [i, j + 1],
+          [i + 1, j + 1],
+          [i + 1, j],
+        ];
+        quads.push(q);
+        const [a, b, c, e] = q.map(([r, s]) => grid[r][s]);
+        const u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+          v = [e[0] - b[0], e[1] - b[1], e[2] - b[2]];
+        const n = [
+          u[1] * v[2] - u[2] * v[1],
+          u[2] * v[0] - u[0] * v[2],
+          u[0] * v[1] - u[1] * v[0],
+        ];
+        // Small faces near an edge count as much as wide ones beside them.
+        const w = 1 / Math.sqrt(Math.hypot(n[0], n[1], n[2]) + 1e-9);
+        for (const [r, s] of q)
+          for (let k = 0; k < 3; k++) sums[r][s][k] += n[k] * w;
+      }
+    const normal = (i: number, j: number) => {
+      const n = [...sums[i][j]];
+      if (Math.abs(grid[i][j][2]) < 1e-4) n[2] = 0;
+      const l = Math.hypot(n[0], n[1], n[2]) || 1;
+      return n.map((v) => v / l);
+    };
+    for (const mirror of [1, -1]) {
+      const known = new Map<string, number>();
+      for (const q of quads) {
+        const view = viewOf(q[0][0], q[0][1]);
+        const ids = q.map(([i, j]) => {
+          const key = i + "," + j + "," + view;
+          let id = known.get(key);
+          if (id === undefined) {
+            const p = grid[i][j],
+              n = normal(i, j);
+            id = add(
+              [p[0], p[1], p[2] * mirror],
+              [n[0], n[1], n[2] * mirror],
+              view,
+            );
+            known.set(key, id);
+          }
+          return id;
+        });
+        const [a, b, c, e] = mirror > 0 ? ids : [ids[0], ids[3], ids[2], ids[1]];
+        mesh.indices.push(a, b, c, a, c, e);
+      }
+    }
+    return flat;
+  }
+
+  // Lower body. Points go around the right half from the nose to the tail.
+  const arch = wheel + 0.05;
+  const bow = 0.09,
+    round = level > 1 ? 0.12 : 0.26,
+    roundRear = level > 1 ? 0.08 : 0.2;
+  type Spot = { u: number; z: number; foot: number; end: -1 | 0 | 1 };
+  const spots: Spot[] = [];
+  const low = level > 1 ? 0.16 : sill;
+  const ends = (rear: boolean) => {
+    const r = rear ? roundRear : round,
+      b = rear ? 0.05 : bow;
+    const list: Spot[] = [];
+    for (const f of level > 1 ? [0] : level ? [0, 0.6] : [0, 0.3, 0.6])
+      list.push({ u: b * f * f, z: f * (half - r), foot: low + 0.03, end: rear ? 1 : -1 });
+    for (let k = 0; k <= d.corner; k++) {
+      const a = (Math.PI / 2) * (k / d.corner);
+      list.push({
+        u: b + r * (1 - Math.cos(a)),
+        z: half - r + r * Math.sin(a),
+        foot: low + 0.03 * (1 - k / d.corner),
+        end: rear ? 1 : -1,
+      });
+    }
+    return list;
+  };
+  const nose = ends(false),
+    tail = ends(true).reverse();
+  spots.push(...nose);
+  const start = nose[nose.length - 1].u,
+    stop = length - tail[0].u;
+  let from = start;
+  for (const axle of model.axles) {
+    const a = axle - arch,
+      b = axle + arch;
+    const n = axle === model.axles[0] ? 1 : d.between;
+    if (d.arch) {
+      for (let k = 1; k <= n; k++)
+        spots.push({
+          u: from + (Math.max(from + 0.02, a) - from) * (k / n),
+          z: half,
+          foot: low,
+          end: 0,
+        });
+      for (let k = 0; k <= d.arch; k++) {
+        const t = Math.PI * (k / d.arch);
+        spots.push({
+          u: axle - arch * Math.cos(t),
+          z: half,
+          foot: wheel + arch * Math.sin(t),
+          end: 0,
+        });
+      }
+      spots.push({ u: b, z: half, foot: low, end: 0 });
+      from = b;
+    } else if (level === 2)
+      spots.push({ u: axle, z: half, foot: low, end: 0 });
+  }
+  if (d.arch) spots.push({ u: (from + stop) / 2, z: half, foot: low, end: 0 });
+  spots.push(
+    ...tail.map((s) => ({ ...s, u: length - s.u })),
+  );
+  const set = ([foot, mid, top]: [number, number, number], f: number) =>
+    f < 0.4 ? foot + (mid - foot) * Math.min(1, f / 0.25) : f < 0.6 ? mid : mid + (top - mid) * ((f - 0.6) / 0.4) ** 1.5;
+  const crown = 0.045;
+  const tub = spots.map((s) => {
+    const row = d.levels.map((f) => {
+      const top = flowing(model.shoulder, s.u);
+      const y = Math.max(s.foot, low + (top - low) * f);
+      let u = s.u;
+      if (s.end < 0) u += set(model.nose, f);
+      else if (s.end > 0) u -= set(model.tail, f);
+      else
+        u = Math.min(
+          Math.max(u, start + set(model.nose, f)),
+          stop - set(model.tail, f),
+        );
+      // Wings swell a little around the wheels.
+      const near = Math.min(
+        ...model.axles.map((a) => Math.hypot(s.u - a, y - wheel) - arch),
+      );
+      const swell =
+        s.end || level > 1
+          ? 0
+          : 0.022 * Math.exp(-Math.max(0, near) * 9) * (f < 0.9 ? 1 : 0);
+      const share = level > 1 ? (f === 1 ? 0.95 : 0.985) : along(bulge, f);
+      return [x(u), y, s.z * share + swell];
+    });
+    const edge = row[row.length - 1];
+    for (const k of d.deck)
+      row.push([
+        edge[0],
+        edge[1] + crown * (1 - k * k) * Math.min(1, s.z / half + 0.2),
+        edge[2] * k,
+      ]);
+    return row;
+  });
+  const cornerMid = nose.length - 1 - Math.ceil(d.corner / 2),
+    tailMid = spots.length - 1 - cornerMid;
+  skin(tub, (i, j) =>
+    j >= d.levels.length - 1
+      ? views.top
+      : i < cornerMid
+        ? views.front
+        : i >= tailMid
+          ? views.rear
+          : views.side,
+  );
+
+  // Glass house.
+  const [cowl, roofA, roofB] = model.cabin;
+  const narrow = model.lean[1];
+  const spread = level > 1 ? 0.05 : 0.13;
+  const outline: { t: number; f: number; side: -1 | 0 | 1; dip: number }[] = [];
+  const glass = level > 1 ? [0] : level ? [0, 0.6] : [0, 0.35, 0.7];
+  for (const f of glass) outline.push({ t: 0, f: f * 0.93, side: -1, dip: spread * f * f });
+  outline.push({ t: 0, f: 0.95, side: -1, dip: spread });
+  outline.push({ t: 0, f: 1, side: 0, dip: spread + 0.07 });
+  for (let k = 1; k < d.cabinSide; k++)
+    outline.push({ t: k / d.cabinSide, f: 1, side: 0, dip: 0 });
+  outline.push({ t: 1, f: 1, side: 0, dip: -0.07 - spread * 0.5 });
+  outline.push({ t: 1, f: 0.95, side: 1, dip: -spread * 0.5 });
+  for (const f of [...glass].reverse())
+    outline.push({ t: 1, f: f * 0.93, side: 1, dip: -spread * 0.5 * f * f });
+  const { roofline, windshield, hatchback, share } = glassHouse(model);
+  const cabin = outline.map((o) => {
+    const row = d.cabinLevels.map((g) => {
+      const a = windshield(g),
+        b = hatchback(g);
+      const u = a + (b - a) * o.t + o.dip;
+      const base = flowing(model.shoulder, u) - 0.02 + (o.side ? 0.03 : 0);
+      const y = base + (roofline(u) - base) * (g > 0.9 ? 0.9 + (g - 0.9) * 1 : g);
+      const w = half * share(g);
+      const tuck = g > 0.8 ? 1 - 0.09 * ((g - 0.8) / 0.2) ** 2 : 1;
+      return [x(u), y, w * o.f * tuck];
+    });
+    const edge = row[row.length - 1];
+    for (const k of d.roof)
+      row.push([edge[0], edge[1] + 0.035 * (1 - k * k), edge[2] * k]);
+    return row;
+  });
+  const front = glass.length,
+    back = outline.length - 1 - front;
+  skin(cabin, (i, j) =>
+    j >= d.cabinLevels.length - 1
+      ? views.top
+      : i < front
+        ? views.front
+        : i >= back
+          ? views.rear
+          : views.side,
+  );
+
+  function box(
+    c: number[],
+    s: number[],
+    view: View,
+    sides = [1, -1],
+    soft = 0.6,
+  ) {
+    for (const m of sides) {
+      const at = mesh.positions.length / 4;
+      for (let k = 0; k < 8; k++) {
+        const e = [k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1];
+        const n = [e[0] * soft, e[1], e[2] * soft];
+        const l = Math.hypot(...n);
+        add(
+          [c[0] + (e[0] * s[0]) / 2, c[1] + (e[1] * s[1]) / 2, (c[2] + (e[2] * s[2]) / 2) * m],
+          [n[0] / l, n[1] / l, (n[2] / l) * m],
+          view,
+          [0, 0],
+        );
+      }
+      for (const f of [
+        [0, 2, 3, 1],
+        [4, 5, 7, 6],
+        [0, 1, 5, 4],
+        [2, 6, 7, 3],
+        [0, 4, 6, 2],
+        [1, 3, 7, 5],
+      ]) {
+        const [a, b, e, g] = m > 0 ? f : [f[0], f[3], f[2], f[1]];
+        mesh.indices.push(at + a, at + b, at + e, at + a, at + e, at + g);
+      }
+    }
+  }
+  // Wheels, with the face of the rim set back inside the tyre.
+  if (d.wheel) {
+    const thick = 0.21 + (wheel - 0.31) * 0.4;
+    const rings: [r: number, out: number, view: View][] =
+      level === 2
+        ? [
+            [0, 0, views.wheel],
+            [1, 0, views.wheel],
+          ]
+        : [
+            [0, -0.035, views.wheel],
+            [0.3, -0.03, views.wheel],
+            [0.66, -0.012, views.wheel],
+            [0.69, 0.002, views.wheel],
+            [0.7, 0.004, views.tyre],
+            [0.86, 0.006, views.tyre],
+            [0.96, -0.012, views.tyre],
+            [1, -0.04, views.tyre],
+            [1, -thick, views.tyre],
+            [0.6, -thick, views.tyre],
+          ];
+    for (const axle of model.axles)
+      for (const m of [1, -1]) {
+        const at = mesh.positions.length / 4;
+        const z = half - (level === 2 ? 0.0 : 0.035);
+        rings.forEach(([r, out, view], k) => {
+          const before = rings[Math.max(0, k - 1)],
+            after = rings[Math.min(rings.length - 1, k + 1)];
+          let nr = before[1] - after[1],
+            nz = (after[0] - before[0]) * wheel;
+          const l = Math.hypot(nr, nz) || 1;
+          nr /= l;
+          nz /= l;
+          for (let s = 0; s <= d.wheel; s++) {
+            const a = (s / d.wheel) * Math.PI * 2,
+              c = Math.cos(a),
+              e = Math.sin(a);
+            add(
+              [x(axle) + c * r * wheel, wheel + e * r * wheel, (z + out) * m],
+              [c * nr, e * nr, nz * m],
+              view,
+              view === views.wheel ? [c * r, e * r] : [0, 0],
+            );
+          }
+        });
+        const w = d.wheel + 1;
+        for (let k = 0; k + 1 < rings.length; k++)
+          for (let s = 0; s < d.wheel; s++) {
+            const a = at + k * w + s,
+              b = a + w;
+            if (m > 0) mesh.indices.push(a, b, b + 1, a, b + 1, a + 1);
+            else mesh.indices.push(a, b + 1, b, a, a + 1, b + 1);
+          }
+      }
+  }
+  if (d.arch)
+    // The dark inside of each wheel arch.
+    for (const m of [1, -1]) {
+      const at = mesh.positions.length / 4;
+      let n = 0;
+      for (const [i, s] of spots.entries()) {
+        const p = tub[i][0];
+        for (const inner of [0, 1]) add([p[0], p[1], (p[2] - inner * 0.34) * m], [0, -1, 0], views.black, [0, 0]);
+        if (i && !s.end && !spots[i - 1].end) {
+          const a = at + n * 2;
+          if (m > 0) mesh.indices.push(a - 2, a, a + 1, a - 2, a + 1, a - 1);
+          else mesh.indices.push(a - 2, a + 1, a, a - 2, a - 1, a + 1);
+        }
+        n++;
+      }
+    }
+  box([0, low + 0.1, 0], [length * 0.86, 0.16, width * 0.7], views.black, [1], 1);
+  if (d.extras) {
+    const y = flowing(model.shoulder, cowl + 0.5) + 0.1;
+    box([x(cowl + 0.62), y, half + 0.09], [0.1, 0.13, 0.2], views.paint);
+    box([x(cowl + 0.67), y, half + 0.09], [0.02, 0.1, 0.17], views.metal);
+    box([x(cowl + 0.58), y - 0.06, half - 0.02], [0.07, 0.03, 0.1], views.black);
+    const r = model.rails ? 1 : 0;
+    const mid = (roofA + roofB) / 2 + 0.05;
+    box(
+      [x(mid), roofline(mid) - 0.005 + 0.02 * r, half * narrow * 0.9],
+      [(roofB - roofA) * 0.92 * r, 0.03 * r, 0.03 * r],
+      views.metal,
+    );
+  }
+  // The plate at the back, or on the bumper of a taller car.
+  if (level < 2) {
+    const y = model.name === "pickup" || model.name === "van" ? 0.62 : level < 2 ? flowing(model.shoulder, length) - 0.3 : 0;
+    const f = (y - low) / (flowing(model.shoulder, length) - low);
+    const u = -length / 2 + set(model.tail, f) - 0.012;
+    const at = mesh.positions.length / 4;
+    for (const [a, b] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ])
+      add([u, y + b * 0.076, a * 0.152], [-1, 0.05, 0], views.plate, [a * 0.5 + 0.5, b * 0.5 + 0.5]);
+    mesh.indices.push(at, at + 1, at + 2, at, at + 2, at + 3);
+  }
+  return mesh;
+}
