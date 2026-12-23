@@ -41,6 +41,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Roof colours, stains and rooftop equipment
+Colours and places measured on the 2018 orthophoto of the Government of Québec
+(CC BY 4.0) and on Ville de Montréal lots, buildings and laser survey (CC BY 4.0).
+The photograph itself is not included. All shapes are drawn by this project.
+
 Pavement materials
 Poly Haven, CC0. Grayscale conversions of the 1K diffuse maps.
 https://polyhaven.com/a/asphalt_04
