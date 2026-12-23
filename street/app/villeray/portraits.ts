@@ -1,7 +1,7 @@
 import * as T from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import type { Plant } from "./growth.ts";
-import { glsl, plantMaterial, shared } from "./leafage.ts";
+import { glsl, plantMaterial } from "./leafage.ts";
 
 // Each plant is photographed from six sides at four heights above the horizon.
 const sides = 6,
@@ -44,7 +44,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
     new T.ShaderMaterial({
       glslVersion: T.GLSL3,
       side: T.DoubleSide,
-      uniforms: { ...place, map: { value: null } },
+      uniforms: { ...place, map: { value: null }, thin: { value: 0 } },
       vertexShader: `
         in vec4 reach, light;
         uniform vec3 right, up, towards, stature;
@@ -65,11 +65,12 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
         in vec4 lit;
         in vec3 seen;
         uniform sampler2D map;
+        uniform float thin;
         layout( location = 0 ) out vec4 slope;
         layout( location = 1 ) out vec4 tone;
         void main() {
           vec4 s = vec4( .45, .5, 1., 1. );
-          ${wood ? "" : "s = texture( map, at ); s.rgb /= max( s.a, .02 ); s.a *= smoothstep( .05, .3, abs( normalize( cross( dFdx( seen ), dFdy( seen ) ) ).z ) ); if ( s.a < .4 ) discard;"}
+          ${wood ? "" : "s = texture( map, at ); s.rgb /= max( s.a, .02 ); s.a *= smoothstep( .12, .45, abs( normalize( cross( dFdx( seen ), dFdy( seen ) ) ).z ) ); if ( s.a < mix( .4, .04 + .7 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ), thin ) ) discard;"}
           slope = vec4( lit.xyz * .4 + .5, 1. );
           tone = vec4( lit.w, s.r, s.b, s.g );
         }`,
@@ -106,7 +107,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
   const quad = new FullScreenQuad(shrink);
 
   /** Photographs plants into the album. `dress` gives the leaf sheet of each, or nothing for bare wood. */
-  function shoot(list: Plant[], dress: (p: Plant) => { map: T.Texture; share: number }) {
+  function shoot(list: Plant[], dress: (p: Plant) => { map: T.Texture; share: number; naked: boolean }) {
     const big = new T.WebGLRenderTarget(sides * cell * fine, tiers * cell * fine, {
       count: 2,
       minFilter: T.NearestFilter,
@@ -121,7 +122,8 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
     render.autoClear = false;
     render.setClearColor(0, 0);
     list.forEach((plant, n) => {
-      const { map, share } = dress(plant);
+      const { map, share, naked } = dress(plant);
+      foliage.uniforms.thin.value = +naked;
       leaves.geometry = plant.near.leaves;
       wood.geometry = plant.near.wood;
       foliage.uniforms.map.value = map;
@@ -161,7 +163,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
   }
 
   const looking = /* glsl */ `
-  attribute vec2 page;
+  attribute vec3 page; // column and row in the album, and 1 for a plant that has no nearer version
   uniform vec4 sheet; // sides, tiers and the size of one page
   varying vec2 vIn;
   varying vec4 vPages; // the two sides and two tiers around this direction
@@ -180,7 +182,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
     vPages = vec4( floor( side ), mod( floor( side ) + 1., ${sides}. ), floor( tier ), floor( tier ) + 1. );
     vBlend = vec2( fract( side ), fract( tier ) );
     vIn = position.xy * .5 + .5;
-    vPage = page;
+    vPage = page.xy;
     return right * position.x * size.x + up * position.y * size.y;
   }`;
   const reading = /* glsl */ `
@@ -216,7 +218,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
         vTintA = tintA; vTintB = tintB; vOwn = .5;
         vTurn = vec2( cos( place.w ), sin( place.w ) );
         vLight = vec4( 0. );
-        vFade = smoothstep( middle.x, middle.y, farness( cameraPosition ) ) - 1.;`,
+        vFade = max( page.z, smoothstep( middle.x, middle.y, farness( cameraPosition ) ) ) - 1.;`,
       project_vertex: `#include <project_vertex>
         if ( vFade <= -1. ) gl_Position = vec4( 2., 2., 2., 1. );`,
       shadowmap_vertex: `
@@ -241,7 +243,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
         vec4 sprayTone = vec4( tone.g, 0., 0., 1. );
         leafOwn = tone.a; leafWood = tone.b;
         slope.xz = vec2( vTurn.x * slope.x + vTurn.y * slope.z, vTurn.x * slope.z - vTurn.y * slope.x );
-        leafLight = vec4( mat3( viewMatrix ) * slope.rgb, tone.r );
+        leafLight = mix( vec4( mat3( viewMatrix ) * slope.rgb, tone.r ), vec4( 0., 0., 0., .85 ), .7 * bare * leafWood );
         diffuseColor.a = mix( smoothstep( .1, .75, cover ), min( 1., cover * 1.25 ), bare );`,
       alphatest_fragment: glsl.leafColour + "if ( diffuseColor.a < .02 ) discard;",
       normal_fragment_begin:
@@ -275,8 +277,6 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
     set bare(v: boolean) {
       views.bare.value = +v;
     },
-    page: (n: number): [number, number] => [n % columns, Math.floor(n / columns)],
-    textures: [slopes, tones],
     dispose() {
       album.dispose();
       for (const m of [foliage, timber, shrink, material, shade]) m.dispose();
@@ -285,4 +285,5 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
   };
 }
 export type Portraits = ReturnType<typeof portraits>;
-export { shared };
+/** Column and row of a plant in the album. */
+export const pageOf = (n: number): [number, number] => [n % columns, Math.floor(n / columns)];

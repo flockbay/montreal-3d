@@ -174,13 +174,13 @@ export function leafSheet(leaf: Leaf | "twigs", size: number) {
           line(x, y, u, v, half * 0.006, paint(0.5, 0.5, 1), 0.06 * side);
           if (leaf === "twigs") {
             // Winter wood: every shoot forks again and ends in a bud.
-            for (let k = 0; k < 6; k++) {
-              const at = 0.2 + 0.8 * rand();
+            for (let k = 0; k < 9; k++) {
+              const at = 0.15 + 0.8 * rand();
               const d = a + (rand() < 0.5 ? -1 : 1) * (0.35 + 0.5 * rand());
               const l = long * (0.25 + 0.35 * rand()) * (1.2 - at * 0.5);
               const px = x + (u - x) * at,
                 py = y + (v - y) * at;
-              line(px, py, px + Math.sin(d) * l, py - Math.cos(d) * l, half * 0.0042, paint(0.5 + 0.2 * rand(), rand(), 1), 0.08);
+              line(px, py, px + Math.sin(d) * l, py - Math.cos(d) * l, half * 0.0055, paint(0.5 + 0.2 * rand(), rand(), 1), 0.08);
             }
           } else if (leaf === "spruce" || leaf === "larch") needles(x, y, u, v, depth);
           else if (leaf === "pine") {
@@ -244,8 +244,10 @@ vec3 wayOut( vec3 from, bool wood ) {
   vec3 radii = vec3( build.x, build.y * .44, build.x ) * 1.12;
   vec3 q = ( from - place.xyz - vec3( 0., build.y * .6, 0. ) ) / radii, d = sunWay(), s = d / radii;
   float a = dot( s, s ), b = dot( q, s ), c = dot( q, q ) - 1., root = b * b - a * c;
-  if ( root < 0. ) return wood ? vec3( 0. ) : d * max( 0., - b / a );
-  return d * max( 0., ( - b + sqrt( root ) ) / a );
+  float out_ = root < 0. ? - b / a : ( - b + sqrt( root ) ) / a;
+  // The picture that throws the shadow stands across the middle of the plant.
+  if ( wood ) out_ = max( root < 0. ? 0. : out_, dot( place.xyz + vec3( 0., build.y * .5, 0. ) - from, d ) + .4 );
+  return d * max( 0., out_ );
 }
 #endif
 `;
@@ -295,8 +297,8 @@ const leafColour = /* glsl */ `
   vec3 leafPaint = mix( vTintA, vTintB, smoothstep( .2, .8, leafOwn * .65 + vOwn * .35 ) );
   leafPaint *= .5 + .8 * sprayTone.r;
   diffuseColor.rgb *= mix( leafPaint, vec3( .13, .1, .075 ) * ( .6 + sprayTone.r ), leafWood );
-  float caught = smoothstep( .25, .8, leafLight.w + dot( leafLight.xyz, normalize( viewMatrix[ 1 ].xyz ) ) - .55 * leafOwn );
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .8, .84, .9 ), snow * caught * mix( .85, .35, leafWood ) );
+  float caught = smoothstep( .1, .5, leafLight.w + dot( leafLight.xyz, normalize( viewMatrix[ 1 ].xyz ) ) - .35 * leafOwn );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .8, .84, .9 ), snow * caught * mix( .85, .1, leafWood ) );
 `;
 
 export function plantMaterial(
@@ -348,11 +350,17 @@ const cover = /* glsl */ `
   diffuseColor.a = min( 1., sprayTone.a * ( 1. + .1 * worn ) );
   // A flat spray seen along its own plane would show as a streak.
   vec3 plane = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
-  diffuseColor.a *= smoothstep( .05, .3, abs( dot( plane, normalize( vViewPosition ) ) ) );
+  diffuseColor.a *= smoothstep( .12, .45, abs( dot( plane, normalize( vViewPosition ) ) ) );
   leafOwn = sprayTone.g; leafWood = sprayTone.b;
-  leafLight = vLight;`;
+  leafLight = vLight;
+  #ifdef TWIGS
+  // Twigs are finer than a pixel: some of the dots show them, and none of the leaves shade them.
+  if ( min( 1., sprayTone.a * 1.5 ) < speckle( gl_FragCoord.yx + 17. ) + .02 ) discard;
+  diffuseColor.a = 1.;
+  leafLight = mix( vLight, vec4( 0., 0., 0., .85 ), .7 );
+  #endif`;
 
-export function leafMaterial(map: T.Texture | null, level: "near" | "middle") {
+export function leafMaterial(map: T.Texture | null, level: "near" | "middle", twigs = false) {
   const m = plantMaterial("leaves", map, (shader) => {
     shader.vertexShader = swap(shader.vertexShader, {
       common: "#include <common>\nattribute vec4 reach, light;",
@@ -374,7 +382,7 @@ export function leafMaterial(map: T.Texture | null, level: "near" | "middle") {
       normal_fragment_begin: "vec3 normal = normalize( leafLight.xyz + .45 * viewMatrix[ 1 ].xyz ), nonPerturbedNormal = normal;",
     });
   });
-  m.defines = { LEVEL: level === "near" ? 0 : 1 };
+  m.defines = { LEVEL: level === "near" ? 0 : 1, ...(twigs ? { TWIGS: "" } : {}) };
   return m;
 }
 
@@ -430,7 +438,7 @@ export function woodMaterial(bark: T.Texture | null, level: "near" | "middle") {
       map_fragment:
         crossing +
         /* glsl */ `
-        leafLight = vLight;
+        leafLight = mix( vLight, vec4( 0., 0., 0., .95 ), snow * .75 );
         float ridges = texture2D( map, vMapUv ).g / .23;
         diffuseColor.rgb *= vTintA * clamp( ridges * ridges * .5 + ridges * .4, .22, 1.8 );
         float settled = smoothstep( .35, .8, dot( normalize( vNormal ), normalize( viewMatrix[ 1 ].xyz ) ) );

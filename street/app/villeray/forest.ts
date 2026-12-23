@@ -59,7 +59,7 @@ const kinds: [RegExp, Colours][] = [
   [/^(Catalpa|Magnolia|Aesculus|Platanus)/, colours("linden", "#84796a", "#a0b358", "#64803c", "#b99a42")],
   [/^(Ginkgo|Populus|Liriodendron|Liquidambar)/, colours("ginkgo", "#81776a", "#9fb253", "#668239", "#dcb42e")],
   [/^Picea pungens/, colours("spruce", "#6a5a4c", "#677d6c", "#54695a", "#54695a")],
-  [/^(Pinus)/, colours("pine", "#7b6553", "#56713f", "#415c36", "#435c36")],
+  [/^(Pinus)/, colours("pine", "#7b6553", "#4f683b", "#3a5133", "#3b5133")],
   [/^(Larix|Metasequoia|Taxodium)/, colours("larch", "#75604f", "#94ad57", "#64823f", "#cf9a34")],
   [/^(Picea|Abies|Thuja|Tsuga|Juniperus|Pseudotsuga|Taxus|Chamaecyparis)/, colours("spruce", "#6b594a", "#476235", "#34502d", "#35502e")],
 ];

@@ -51,7 +51,7 @@ import {
 import { complete, surroundings, type Details, type Outlines } from "./homes";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
 import { terrain, buildings, details } from "./model";
-import { gardens } from "./gardens";
+import { gardens, raise } from "./gardens";
 import { wallSurfaces } from "./surfaces";
 import { borrowed, typicals, type Typicals } from "./typical";
 import { lettering as signLettering } from "./lettering";
@@ -71,6 +71,7 @@ export async function start(
   municipalOn = true,
 ) {
   const phone = Math.min(screen.width, screen.height) < 600;
+  raise();
   // A phone shows no more than a quarter of the full photograph's pixels.
   const aerial = phone ? "ground-phone" : "ground";
   const drawn = (name: string) =>
@@ -89,6 +90,7 @@ export async function start(
     patternFile,
     facing,
     parkFile,
+    yardTreeFile,
   ] = await Promise.all([
     fetch("/district/district.bin", { signal }),
     new T.TextureLoader().loadAsync(`/district/${aerial}.webp`),
@@ -101,6 +103,7 @@ export async function start(
     drawn("patterns"),
     wallSurfaces().catch(() => undefined),
     fetch("/district/parks.bin", { signal }).catch(() => undefined),
+    fetch("/greenery/yard-trees.bin", { signal }).catch(() => undefined),
   ]);
   if (!file.ok) throw Error("Missing map");
   const data: District = await unpacked(file);
@@ -249,6 +252,7 @@ export async function start(
         refresh();
       },
     },
+    yardTreeFile?.ok ? await unpacked(yardTreeFile) : [],
   );
   architecture.grow(trees.shrub.shape, trees.shrub.leaves);
   function showMunicipal(on: boolean) {

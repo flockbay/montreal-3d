@@ -4,7 +4,7 @@ import { ageOf, leafColors, profile, trunkRadius, type Forest } from "./forest";
 import { growPlant, stature, type Age, type Form, type Leaf, type Plant } from "./growth";
 import { leafMaterial, leafSheet, shared, sprigMaterial, woodMaterial } from "./leafage";
 import { parkFurniture } from "./model";
-import { capacity, portraits, type Portraits } from "./portraits";
+import { capacity, pageOf, portraits, type Portraits } from "./portraits";
 import type { Season } from "./seasons";
 import { pavementHeight, sidewalkRise } from "./slabs";
 
@@ -85,6 +85,7 @@ function instances(shape: T.BufferGeometry, buffer: T.InstancedInterleavedBuffer
   for (const [name, size, offset] of fields)
     g.setAttribute(name, new T.InterleavedBufferAttribute(buffer, size, offset));
   g.instanceCount = 0;
+  g.userData = shape.userData;
   return g;
 }
 
@@ -99,7 +100,114 @@ type Planting = {
   tints: (season: Season) => [T.Color, T.Color];
   bark: T.Color;
 };
-/** Everything that grows on public ground, in three versions by distance. */
+let raised: Promise<Plant[]> | undefined;
+/** Grows every model, a little at a time. Calling this early saves the wait later. */
+export function raise() {
+  return (raised ??= (async () => {
+    const models: Plant[] = [];
+    let since = performance.now();
+    for (const specimen of specimens) {
+      models.push(growPlant(...specimen));
+      if (performance.now() - since < 12) continue;
+      await new Promise((next) => setTimeout(next));
+      since = performance.now();
+    }
+    return models;
+  })());
+}
+
+/** Kinds that people plant behind their houses. The photograph from above does not tell them apart. */
+const planted = [
+  "Acer platanoides",
+  "Acer saccharinum",
+  "Ulmus pumila",
+  "Acer negundo",
+  "Fraxinus pennsylvanica",
+  "Tilia cordata",
+  "Acer platanoides",
+  "Celtis occidentalis",
+].map(profile);
+const [apple, lilac, cedar, poplar] = [
+  "Malus",
+  "Syringa vulgaris",
+  "Thuja occidentalis",
+  "Populus nigra Fastigiata",
+].map(profile);
+/** A tree known only by its place, size and, from the photograph, how bright its crown is. */
+function unnamed(
+  x: number,
+  y: number,
+  z: number,
+  tall: number,
+  radius: number,
+  n: number,
+  bright = 100,
+  slim = false,
+): Planting {
+  const dice = Math.abs(Math.round(x * 7.3) * 31 + Math.round(z * 5.1) * 17);
+  const kind = slim
+    ? tall < 9
+      ? cedar
+      : poplar
+    : tall < 5.5
+      ? dice % 3
+        ? apple
+        : lilac
+      : planted[dice % planted.length];
+  const lift = T.MathUtils.clamp((bright - 100) / 900, -0.035, 0.035);
+  return {
+    x,
+    y,
+    z,
+    radius,
+    height: tall,
+    trunk: trunkRadius(8 + radius * 7),
+    model: modelOf(kind.form, ageOf(radius, tall), dice),
+    tints: (season) => {
+      const both = leafColors(kind, n, season);
+      for (const c of both) c.offsetHSL(0, 0, lift);
+      return both;
+    },
+    bark: new T.Color(kind.bark).offsetHSL(0, 0.02, -0.07),
+  };
+}
+
+/** The numbers of many plants, in one table that the graphics card reads. */
+function register(plants: Planting[], lonely = false) {
+  const table = new Float32Array(plants.length * stride);
+  const pages = new Float32Array(plants.length * 3);
+  plants.forEach((p, i) => {
+    const [form, age] = specimens[p.model];
+    const [R, H] = stature(form, age);
+    // Sprays grow with the tree, but never by half.
+    const leaf = T.MathUtils.clamp(Math.cbrt((p.radius / R) ** 2 * (p.height / H)), 0.6, 1.45);
+    table.set([p.x, p.y, p.z, (i * 2.39996) % 6.2831853], i * stride);
+    table.set([p.radius, p.height, leaf, p.trunk], i * stride + 4);
+    table.set(p.bark.toArray(), i * stride + 14);
+    pages.set([...pageOf(p.model), lonely ? 1 : 0], i * 3);
+  });
+  const rows = new T.InstancedInterleavedBuffer(table, stride);
+  return {
+    plants,
+    table,
+    rows,
+    pages: new T.InstancedBufferAttribute(pages, 3),
+    dye(season: Season) {
+      plants.forEach((p, i) => {
+        const [a, b] = p.tints(season);
+        a.toArray(table, i * stride + 8);
+        b.toArray(table, i * stride + 11);
+      });
+      rows.needsUpdate = true;
+    },
+  };
+}
+type Register = ReturnType<typeof register>;
+
+/**
+ * Everything that grows, in three versions by distance. `yards` lists private
+ * trees as x, z, height and radius in decimetres, brightness, and 1 when slim.
+ */
 export function gardens(
   data: District,
   forest: Forest,
@@ -107,6 +215,7 @@ export function gardens(
   hedges: [number, number, number][] = [],
   canPlant?: (x: number, z: number) => boolean,
   stage?: { render: T.WebGLRenderer; phone: boolean; changed: () => void; signal: AbortSignal },
+  yards: number[][] = [],
 ) {
   const result = new T.Group();
   const phone = Boolean(stage?.phone);
@@ -127,6 +236,12 @@ export function gardens(
       tints: (season) => leafColors(kind, i, season),
       bark: new T.Color(kind.bark).offsetHSL(0, 0.02, -0.07 + 0.04 * Math.sin(i * 7)),
     };
+  });
+  yards.forEach(([x, z, tall, wide, bright, slim], i) => {
+    const [a, b] = [x / 10, z / 10];
+    plants.push(
+      unnamed(a, height(data.heights, a, b), b, tall / 10, wide / 9, i, bright, slim > 0),
+    );
   });
   const greens = ["#56713a", "#456033", "#6c7f41", "#4f6a45", "#3f5a2e", "#5c6f33"];
   const flowers = ["#d9b9cb", "#b85a66", "#d99b34", "#9a86c6", "#e9e2c4"];
@@ -218,22 +333,11 @@ export function gardens(
     result.add(frontage);
   }
 
-  // The numbers of every plant, in one table that the pictures read directly.
-  const table = new Float32Array(plants.length * stride);
-  const pages = new Float32Array(plants.length * 2);
-  const members: number[][] = Array.from({ length: modelCount }, () => []);
-  plants.forEach((p, i) => {
-    const [form, age] = specimens[p.model];
-    const [R, H] = stature(form, age);
-    // Sprays grow with the tree, but never by half.
-    const leaf = T.MathUtils.clamp(Math.cbrt((p.radius / R) ** 2 * (p.height / H)), 0.6, 1.45);
-    table.set([p.x, p.y, p.z, (i * 2.39996) % 6.2831853], i * stride);
-    table.set([p.radius, p.height, leaf, p.trunk], i * stride + 4);
-    table.set(p.bark.toArray(), i * stride + 14);
-    pages.set([p.model % 7, Math.floor(p.model / 7)], i * 2);
-    members[p.model].push(i);
-  });
-  const all = new T.InstancedInterleavedBuffer(table, stride);
+  const members = Array<number>(modelCount).fill(0);
+  for (const p of plants) members[p.model]++;
+  const all = register(plants);
+  const registers = [all];
+  const { table } = all;
 
   const materials: T.Material[] = [];
   const keep = <M extends T.Material>(m: M) => (materials.push(m), m);
@@ -260,12 +364,12 @@ export function gardens(
   }
   const wintry = new Map<string, T.MeshLambertMaterial>();
   function bare(level: "near" | "middle") {
-    if (!wintry.has(level)) wintry.set(level, keep(leafMaterial(sheet("twigs"), level)));
+    if (!wintry.has(level)) wintry.set(level, keep(leafMaterial(sheet("twigs"), level, true)));
     return wintry.get(level)!;
   }
-  function plant(n: number) {
-    const model = (models[n] = growPlant(...specimens[n]));
-    const room = members[n].length;
+  function plant(model: Plant, n: number) {
+    models[n] = model;
+    const room = members[n];
     const made = (["near", "middle"] as const).map((level, k): Batch => {
       const data = new Float32Array(room * stride);
       const buffer = new T.InstancedInterleavedBuffer(data, stride);
@@ -292,7 +396,7 @@ export function gardens(
     pictured: boolean | undefined,
     ready = false;
   const evergreen = (n: number) => ["spruce", "pine"].includes(specimens[n][0]);
-  const twigShare = 0.4;
+  const twigShare = 0.6;
   function dress() {
     const winter = season === "winter";
     batches.forEach(({ near, middle }, n) => {
@@ -301,7 +405,12 @@ export function gardens(
         ["middle", middle],
       ] as const)
         for (const { mesh, leaf } of batch.versions) {
-          if (!leaf) continue;
+          if (!leaf) {
+            // Leaves hide the thinner boughs of the middle version.
+            const { thick } = mesh.geometry.userData;
+            mesh.geometry.setDrawRange(0, winter ? Infinity : thick);
+            continue;
+          }
           const naked = winter && !evergreen(n);
           mesh.material = naked ? bare(level) : leaves(leaf, level);
           mesh.geometry.setDrawRange(
@@ -315,7 +424,7 @@ export function gardens(
       album.bare = winter;
       album.shoot(models, (p) => {
         const naked = winter && !["spruce", "pine"].includes(p.form);
-        return { map: sheet(naked ? "twigs" : p.leaf)!, share: naked ? twigShare : 1 };
+        return { map: sheet(naked ? "twigs" : p.leaf)!, share: naked ? twigShare : 1, naked };
       });
     }
   }
@@ -323,12 +432,7 @@ export function gardens(
   function setSeason(next: Season) {
     season = next;
     shared.snow.value = season === "winter" ? 1 : 0;
-    plants.forEach((p, i) => {
-      const [a, b] = p.tints(season);
-      a.toArray(table, i * stride + 8);
-      b.toArray(table, i * stride + 11);
-    });
-    all.needsUpdate = true;
+    for (const list of registers) list.dye(season);
     dress();
     seen = "";
   }
@@ -378,31 +482,43 @@ export function gardens(
       }
   }
 
-  function hang(pictures: Portraits) {
-    const square = new T.BufferGeometry();
-    square.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
-    square.setIndex([0, 1, 2, 0, 2, 3]);
-    const page = new T.InstancedBufferAttribute(pages, 2);
+  const square = new T.BufferGeometry();
+  square.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  square.setIndex([0, 1, 2, 0, 2, 3]);
+  const unseen = keep(new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false, depthWrite: false }));
+  function hang(pictures: Portraits, { rows, pages, plants }: Register, into: T.Object3D) {
     const [distant, shade] = [0, 1].map(() => {
-      const g = instances(square, all);
-      g.setAttribute("page", page);
+      const g = instances(square, rows);
+      g.setAttribute("page", pages);
       g.instanceCount = plants.length;
       return g;
     });
-    const pictureMesh = new T.Mesh(distant, pictures.material);
-    pictureMesh.name = "distant";
-    pictureMesh.frustumCulled = false;
-    pictureMesh.receiveShadow = true;
+    const seen = new T.Mesh(distant, pictures.material);
+    seen.name = "distant";
+    seen.receiveShadow = true;
     // One flat picture of each plant, turned to the sun, throws its shadow. It is never seen itself.
-    const caster = new T.Mesh(shade, new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false, depthWrite: false }));
-    materials.push(caster.material);
+    const caster = new T.Mesh(shade, unseen);
     caster.name = "shade";
-    caster.frustumCulled = false;
     caster.castShadow = true;
     caster.customDepthMaterial = pictures.shade;
     caster.onBeforeRender = () => void (shade.instanceCount = 0);
     caster.onBeforeShadow = () => void (shade.instanceCount = plants.length);
-    result.add(pictureMesh, caster);
+    seen.frustumCulled = caster.frustumCulled = false;
+    into.add(seen, caster);
+  }
+  const waiting: [Register, T.Object3D][] = [[all, result]];
+  /** Trees outside the district, seen only from afar: x, y, z and height of each. */
+  function crowns(spots: number[][]) {
+    const group = new T.Group();
+    const list = register(
+      spots.map(([x, y, z, tall], i) => unnamed(x, y, z, tall, tall * (0.3 + 0.1 * Math.sin(i * 7.7)), i)),
+      true,
+    );
+    list.dye(season);
+    registers.push(list);
+    if (album) hang(album, list, group);
+    else waiting.push([list, group]);
+    return group;
   }
 
   const small = growPlant("shrub", "young", 3).middle.leaves;
@@ -411,27 +527,26 @@ export function gardens(
   async function grow() {
     if (!stage) return;
     const { render, changed, signal } = stage;
-    let since = performance.now();
-    for (let n = 0; n < modelCount; n++) {
-      if (performance.now() - since > 14) {
-        await new Promise((next) => setTimeout(next));
-        since = performance.now();
-      }
+    const pause = () => new Promise((next) => setTimeout(next));
+    for (const [n, model] of (await raise()).entries()) {
       if (signal.aborted) return;
-      plant(n);
-      sheet(models[n].leaf);
+      plant(model, n);
+      if (sheets.has(model.leaf)) continue;
+      sheet(model.leaf);
+      await pause();
     }
-    await new Promise((next) => setTimeout(next));
     if (signal.aborted) return;
     album = portraits(render, phone);
-    hang(album);
+    for (const [list, into] of waiting) hang(album, list, into);
     ready = true;
     dress();
     changed();
   }
   if (stage) grow().catch((error) => console.error("Trees unavailable", error));
-  else for (let n = 0; n < modelCount; n++) plant(n);
-  if (!stage) ready = true;
+  else {
+    specimens.forEach((specimen, n) => plant(growPlant(...specimen), n));
+    ready = true;
+  }
 
   const furniture = parkFurniture(data);
   furniture.castShadow = furniture.receiveShadow = true;
@@ -440,6 +555,7 @@ export function gardens(
   return Object.assign(result, {
     setSeason,
     look,
+    crowns,
     frontage,
     plants: plants.length,
     shrub: { shape: sprigs, leaves: sprigLeaves },

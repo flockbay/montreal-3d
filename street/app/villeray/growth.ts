@@ -484,7 +484,7 @@ function woodGeometry(
     normal: number[] = [],
     uv: number[] = [],
     light: number[] = [],
-    index: number[] = [];
+    pieces: [number, number[]][] = [];
   const { nodes } = tree;
   const lit = new Map<number, [number, number, number, number]>();
   const chains: number[][] = [[0]];
@@ -517,6 +517,8 @@ function woodGeometry(
       const r = k ? Math.min(start, n.radius) * (k === chain.length - 1 ? 0.55 : 1) : start;
       if (k) along += n.at.distanceTo(nodes[chain[k - 1]].at);
       if (!lit.has(i)) lit.set(i, open(n.at));
+      const piece: number[] = [];
+      if (k) pieces.push([r, piece]);
       const roots = !c && n.at.y < 0.2 && H > 2;
       for (let j = 0; j <= count; j++) {
         const a = (j / count) * Math.PI * 2;
@@ -530,15 +532,19 @@ function woodGeometry(
         if (k && j) {
           const b = first + j,
             d = b - count - 1;
-          index.push(d - 1, b, b - 1, d - 1, d, b);
+          piece.push(d - 1, b, b - 1, d - 1, d, b);
         }
       }
     });
   }
-  return geometry(
+  // Thick wood first, so that a part of the list draws the main boughs alone.
+  pieces.sort((a, b) => b[0] - a[0]);
+  const g = geometry(
     { position: [position, 3], reach: [reach, 4], normal: [normal, 3], uv: [uv, 2], light: [light, 4] },
-    index,
+    pieces.flatMap(([, piece]) => piece),
   );
+  g.userData.thick = pieces.reduce((n, [r, piece]) => n + (r >= 0.2 ? piece.length : 0), 0);
+  return g;
 }
 
 const plenty: Record<Age, [number, number, number, number]> = {
@@ -600,7 +606,7 @@ export function growPlant(form: Form, age: Age, seed: number) {
     },
     middle: {
       leaves: leafGeometry(shuffle(spare), R, H, open),
-      wood: woodGeometry(tree, R, H, open, layered ? 0.2 : 0.21, (r) => (r > 0.6 ? 6 : 3), trunk),
+      wood: woodGeometry(tree, R, H, open, layered ? 0.2 : 0.06, (r) => (r > 0.6 ? 6 : 3), trunk),
     },
   };
 }
