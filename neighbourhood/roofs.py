@@ -58,16 +58,16 @@ def encoded(light):
     return "#%02x%02x%02x" % tuple(np.rint(c * 255).astype(int))
 
 
-# What asphalt and a new white membrane reflect, and how the photograph shows them.
-ASPHALT, WHITE = np.array([0.058, 0.0595, 0.061]), np.array([0.80, 0.80, 0.775])
-SEEN_ASPHALT, SEEN_WHITE = (77, 85, 89), (232, 238, 238)
+# What the air adds to every pixel of the photograph. Its brightest greys are neutral.
+HAZE = np.array([0.003, 0.021, 0.022])
 
 
 def albedo(rgb):
-    """The share of light a surface reflects, from its colour in the sunlit photograph."""
-    low, high = linear(SEEN_ASPHALT), linear(SEEN_WHITE)
-    power = np.log(WHITE / ASPHALT) / np.log(high / low)
-    return ASPHALT * (np.maximum(linear(rgb), 1e-4) / low) ** power
+    """The share of light a surface reflects: asphalt about 0.06 and a new white membrane 0.8."""
+    clean = np.maximum(linear(rgb) - HAZE, 0.001)
+    grey = clean @ GREY
+    # The colour of small roofs is uncertain, so it is kept a little short of what was read.
+    return 0.98 * (grey + 0.85 * (clean - grey)) ** 1.05
 
 
 def clip(shape, x0, z0, size):
@@ -138,7 +138,7 @@ def colour(pixels):
 
 def material(rgb, pitched):
     light = albedo(rgb)
-    r, g, b = light
+    r, g, _ = light
     if pitched:
         return "shingle"
     if g > 1.25 * r and light.mean() < 0.4:
