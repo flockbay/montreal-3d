@@ -54,7 +54,8 @@ import {
 } from "./facades";
 import { complete, surroundings, type Details, type Outlines } from "./homes";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
-import { terrain, buildings, gardens, details } from "./model";
+import { terrain, buildings, details } from "./model";
+import { gardens, raise } from "./gardens";
 import { wallSurfaces } from "./surfaces";
 import { borrowed, typicals, type Typicals } from "./typical";
 import { lettering as signLettering } from "./lettering";
@@ -74,6 +75,7 @@ export async function start(
   municipalOn = true,
 ) {
   const phone = Math.min(screen.width, screen.height) < 600;
+  raise();
   // A phone shows no more than a quarter of the full photograph's pixels.
   const aerial = phone ? "ground-phone" : "ground";
   const drawn = (name: string) =>
@@ -92,6 +94,7 @@ export async function start(
     patternFile,
     facing,
     parkFile,
+    yardTreeFile,
   ] = await Promise.all([
     fetch("/district/district.bin", { signal }),
     new T.TextureLoader().loadAsync(`/district/${aerial}.webp`),
@@ -104,6 +107,7 @@ export async function start(
     drawn("patterns"),
     wallSurfaces().catch(() => undefined),
     fetch("/district/parks.bin", { signal }).catch(() => undefined),
+    fetch("/greenery/yard-trees.bin", { signal }).catch(() => undefined),
   ]);
   if (!file.ok) throw Error("Missing map");
   const data: District = await unpacked(file);
@@ -251,6 +255,16 @@ export async function start(
     bark,
     [...fitted.flatMap((d) => d.hedges ?? []), ...architecture.hedges],
     architecture.canPlant,
+    {
+      render,
+      phone,
+      signal,
+      changed() {
+        render.shadowMap.needsUpdate = true;
+        refresh();
+      },
+    },
+    yardTreeFile?.ok ? await unpacked(yardTreeFile) : [],
   );
   architecture.grow(trees.shrub.shape, trees.shrub.leaves);
   function showMunicipal(on: boolean) {
@@ -265,7 +279,6 @@ export async function start(
     surface.group,
     blocks,
     architecture,
-    trees,
     light.group,
   );
   world.traverse((o) => {
@@ -274,7 +287,7 @@ export async function start(
       o.receiveShadow = true;
     }
   });
-  world.add(paths.grass);
+  world.add(trees, paths.grass);
   const park = fields && parkScene(fields, data.heights, paths.snow, refresh);
   if (park) world.add(park);
   const arena = stadium(data.heights, paths.snow, [surface.material], phone);
@@ -599,7 +612,6 @@ export async function start(
       render.shadowMap.needsUpdate = true;
     }
     architecture.visible = municipalOn && r < 500;
-    trees.setRange(r);
     park?.setRange(r);
     arena.follow(camera.position);
     water?.setRange(r);
@@ -622,6 +634,7 @@ export async function start(
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
+    if (trees.visible) trees.look(camera);
     if (dirty) {
       life.follow(camera);
       lens.reset();
@@ -1086,6 +1099,7 @@ export async function start(
     texture.dispose();
     paths.dispose();
     water?.drain();
+    trees.dispose();
     world.traverse((m) => {
       if (m instanceof T.Mesh) {
         m.geometry.dispose();
