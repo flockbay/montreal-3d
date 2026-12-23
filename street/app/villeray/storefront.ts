@@ -256,14 +256,16 @@ export function shopStreet(
     if (kind === "strip") put("box", (l + r) / 2, top + 0.02, out + 0.1, r - l, 0.05, 0.09, color);
   }
 
+  // Edges and bars thinner than this do not show on the farther shops.
+  const slight = 0.052;
   /** Handles, lamps, frames and brackets that a drawing leaves out. */
-  function fittings(shop: Shopfront, put: Put) {
+  function fittings(shop: Shopfront, put: Put, near: boolean) {
     const { front: f } = shop;
     const bar = (l: number, r: number, b: number, t: number, z: number, d: number, color: string) =>
       put("box", (l + r) / 2, b, z, r - l, t - b, d, color);
     for (const [x, y, z, w, h, d, color, tilt, , surface] of shop.boxes ?? [])
-      if (!glassLike(color)) put("box", x, y - h / 2, z, w, h, d, color, { pitch: -(tilt ?? 0), finish: claddings[surface ?? -1] });
-    if (f.closer) hangings(f.closer, shop, put);
+      if (!glassLike(color) && (near || Math.min(w, h) > slight)) put("box", x, y - h / 2, z, w, h, d, color, { pitch: -(tilt ?? 0), finish: claddings[surface ?? -1] });
+    if (f.closer) hangings(near ? f.closer : { ...f.closer, lamps: undefined }, shop, put);
     if (shop.awning) {
       const { color, y } = shop.awning;
       const [l, r] = [f.opening[0] - 0.15, f.opening[1] + 0.15];
@@ -361,7 +363,7 @@ export function shopStreet(
       }
       if (close || shop.boxes) {
         if (front.panes.length) panes.push([front, frame]);
-        fittings(close ? shop : { ...shop, signs: [], front: { ...front, door: undefined, signed: false } }, solid.into(frame, 0));
+        fittings(close ? shop : { ...shop, signs: [], front: { ...front, door: undefined, signed: false } }, solid.into(frame, 0), close);
       }
       all.push(...prints(shop, away, close, boards, rise));
       for (const s of shop.signs) near.add(s);

@@ -120,7 +120,7 @@ export function portraitFront(p: Portrait, at: Place, base: Pick<ShopFront, "kin
     }
     if (b.kind === "shutter") {
       put(l, r, low, high, -0.09, -0.03, b.leaf ?? "#9a9d9f");
-      for (let v = low + 0.06; v < high - 0.03; v += 0.12) put(l, r, v, v + 0.05, -0.05, -0.018, tone(b.leaf ?? "#9a9d9f", 0.85));
+      for (let v = low + 0.06; v < high - 0.06; v += 0.24) put(l, r, v, v + 0.1, -0.05, -0.018, tone(b.leaf ?? "#9a9d9f", 0.85));
       if (low - at.foot > 0.05) put(l, r, at.foot, low, at.back, face, b.base ?? wall);
       continue;
     }
@@ -246,12 +246,12 @@ function awning(a: NonNullable<Portrait["awning"]>, move: (r: Rect) => Rect, { f
   }
   const drop = a.shape === "box" ? 0 : valance([l, r, b, t]);
   const edge = b + drop;
-  const n = a.stripe ? Math.max(3, Math.round(w / 0.2) | 1) : 1;
+  const n = a.stripe ? Math.max(3, Math.round(w / 0.28) | 1) : 1;
   const sheets: [z0: number, y0: number, z1: number, y1: number][] =
     a.shape === "box"
       ? [[0, t, out, t - 0.02]]
       : a.shape === "dome"
-        ? Array.from({ length: 5 }, (_, i) => [i, i + 1].flatMap((k) => [out * Math.sin((k * Math.PI) / 10), edge + (t - edge) * Math.cos((k * Math.PI) / 10)]) as [number, number, number, number])
+        ? Array.from({ length: 4 }, (_, i) => [i, i + 1].flatMap((k) => [out * Math.sin((k * Math.PI) / 8), edge + (t - edge) * Math.cos((k * Math.PI) / 8)]) as [number, number, number, number])
         : [[0, t, out, edge]];
   for (let i = 0; i < n; i++) {
     const color = i % 2 && a.stripe ? a.stripe : a.color,
@@ -259,7 +259,7 @@ function awning(a: NonNullable<Portrait["awning"]>, move: (r: Rect) => Rect, { f
     for (const [z0, y0, z1, y1] of sheets) box(x, (y0 + y1) / 2, (z0 + z1) / 2, w / n, 0.02, Math.hypot(z1 - z0, y0 - y1) + 0.02, color, Math.atan2(y0 - y1, z1 - z0));
     box(x, a.shape === "box" ? (b + t) / 2 : b + drop / 2, out, w / n, a.shape === "box" ? t - b : drop, 0.025, a.shape === "box" ? color : tone(color, 0.93));
   }
-  const steps = a.shape === "box" ? 1 : 7;
+  const steps = a.shape === "box" ? 1 : 5;
   for (let i = 0; i < steps; i++) {
     const f = (i + 0.5) / steps;
     const high = a.shape === "box" ? t : a.shape === "dome" ? edge + (t - edge) * Math.sqrt(1 - f * f) : t - (t - edge) * f;
