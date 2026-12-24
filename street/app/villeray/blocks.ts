@@ -71,6 +71,8 @@ const fresh = (): Set => ({
   panels: new Panels(),
   far: new Panels(),
 });
+const discard = (group: T.Group) =>
+  group.traverse((o) => (o as Partial<T.Mesh>).geometry?.dispose());
 type Block = {
   x: number;
   z: number;
@@ -264,8 +266,7 @@ export function buildings(
         const front = faces.some(
           (f) => along(f.a, f.b, a, d) || along(a, d, f.a, f.b),
         );
-        const back =
-          use === "home" && run > 1.3 && backWall(a, d, out, faces);
+        const back = use === "home" && run > 1.3 && backWall(a, d, out, faces);
         for (const [from, to, unit] of front ? [[0, run, 0]] : homes(edge)) {
           const at = (t: number): Point => [
             a[0] + ((d[0] - a[0]) * t) / run,
@@ -502,7 +503,7 @@ export function buildings(
     beyond = false;
   function meshes(set: Set) {
     const group = new T.Group();
-    const add = (meshes: T.Mesh[], name: string) => {
+    const add = (meshes: T.Mesh[], name: string, group: T.Group) => {
       for (const mesh of meshes) {
         mesh.name = name;
         mesh.receiveShadow = true;
@@ -510,11 +511,22 @@ export function buildings(
         group.add(mesh);
       }
     };
-    if (set.walls.count) add(set.walls.meshes(materials.walls), "walls");
+    if (set.walls.count) add(set.walls.meshes(materials.walls), "walls", group);
     if (set.roofs.owners.length)
-      add(set.roofs.meshes(materials.roofs, block / (phone ? 2 : 1)), "roofs");
-    if (set.panels.count) add(set.panels.meshes(materials.panels), "panels");
-    if (set.far.count) add(set.far.meshes(materials.panels), "far");
+      add(
+        set.roofs.meshes(materials.roofs, block / (phone ? 2 : 1)),
+        "roofs",
+        group,
+      );
+    if (set.panels.count)
+      add(set.panels.meshes(materials.panels), "panels", group);
+    if (set.far.count) {
+      // A group of its own, since the meshes show themselves whenever they come into view.
+      const far = new T.Group();
+      far.name = "far";
+      add(set.far.meshes(materials.panels), "far", far);
+      group.add(far);
+    }
     return group;
   }
   const group = new T.Group();
@@ -550,7 +562,8 @@ export function buildings(
       plain.visible = read && !full;
       if (!full) continue;
       full.visible = read;
-      for (const m of full.children) if (m.name === "far") m.visible = beyond;
+      const far = full.getObjectByName("far");
+      if (far) far.visible = beyond;
     }
   }
 
@@ -593,7 +606,7 @@ export function buildings(
       }
       for (const place of blocks.values())
         if (place.full && away(place) > spot![2] * 1.5 + block) {
-          for (const m of place.full.children as T.Mesh[]) m.geometry.dispose();
+          discard(place.full);
           group.remove(place.full);
           place.full = undefined;
           dressing.keep(place.x + " " + place.z, []);
@@ -627,7 +640,8 @@ export function buildings(
     outfit: dressing,
     /** Whether the view still lacks buildings in full detail within `near` metres. */
     waiting: (near: number) =>
-      Boolean(spot) && [...blocks.values()].some((p) => !p.full && away(p) < near),
+      Boolean(spot) &&
+      [...blocks.values()].some((p) => !p.full && away(p) < near),
     /** Asks for full detail around a place, seen from `range` metres. */
     approach(x: number, z: number, range: number) {
       const reach = T.MathUtils.clamp(range * 2 + 220, 420, phone ? 950 : 1300);
@@ -649,8 +663,7 @@ export function buildings(
     },
     dispose() {
       for (const place of blocks.values())
-        for (const g of [place.plain, place.full])
-          for (const m of (g?.children ?? []) as T.Mesh[]) m.geometry.dispose();
+        for (const g of [place.plain, place.full]) if (g) discard(g);
       noise.dispose();
     },
   });

@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as T from "three";
-import { cutting, fineness, pieces, sides } from "./app/villeray/pieces.ts";
+import {
+  cutting,
+  fineness,
+  hideUnseen,
+  pieces,
+  sides,
+} from "./app/villeray/pieces.ts";
 
 /** Squares lying flat, each [x, z, side, height, what shows it]. */
 function squares(list) {
@@ -70,7 +76,9 @@ test("pieces share one shape, know their own place, and keep every triangle and 
     owners,
   });
   assert.equal(made.length, 4);
-  assert.ok(made.every((m) => m.geometry === shape && m.boundingSphere.radius < 60));
+  assert.ok(
+    made.every((m) => m.geometry === shape && m.boundingSphere.radius < 60),
+  );
   const all = made.flatMap((m) => drawn(m, m.boundingSphere.center.x, 5, 0));
   assert.equal(all.length, 240);
   // A tap finds the owner of the triangle it hits, whatever was drawn last.
@@ -102,7 +110,9 @@ test("a shadow map skips what is finer than its grid", () => {
 });
 
 test("the width of a part is its shorter side", () => {
-  assert.ok(Math.abs(cutting([0, 0, 0], [10, 0, 0], [10, 0.2, 0]) - 0.2) < 0.01);
+  assert.ok(
+    Math.abs(cutting([0, 0, 0], [10, 0, 0], [10, 0.2, 0]) - 0.2) < 0.01,
+  );
 });
 
 test("a coarser set stands in from afar, and every part stays whole in the square of its place", () => {
@@ -118,7 +128,12 @@ test("a coarser set stands in from afar, and every part stays whole in the squar
     cell: 100,
     size: () => 1,
     place: () => [1, 1],
-    afar: { from: 150, index: [16, 18, 17, 16, 19, 18], size: () => 1, place: () => [1, 1] },
+    afar: {
+      from: 150,
+      index: [16, 18, 17, 16, 19, 18],
+      size: () => 1,
+      place: () => [1, 1],
+    },
   });
   assert.equal(made.length, 1);
   assert.deepEqual(new Set(drawn(made[0], 0, 100, 0)), new Set([0, 1, 2, 3]));
@@ -171,4 +186,22 @@ test("walls that look away are left out, wherever the eye stands", () => {
       for (const w of wanted) assert.ok(seen.has(w), `${turn} ${away} ${w}`);
       if (away === 900) assert.ok(seen.size <= 5, String(seen.size));
     }
+});
+
+test("what a hidden group holds stays hidden, since its meshes show themselves again one by one", () => {
+  const world = new T.Group(),
+    camera = new T.PerspectiveCamera();
+  const mesh = () => Object.assign(new T.Mesh(), { shows: () => true });
+  const near = mesh(),
+    afar = mesh(),
+    stand = new T.Group();
+  near.visible = false;
+  stand.add(afar);
+  stand.visible = false;
+  world.add(near, stand);
+  hideUnseen(world, camera, false);
+  const drawn = [];
+  world.traverseVisible((o) => drawn.push(o));
+  assert.ok(drawn.includes(near));
+  assert.ok(!drawn.includes(afar));
 });
