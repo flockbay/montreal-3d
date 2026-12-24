@@ -8,6 +8,8 @@ import re
 from pathlib import Path
 
 PUBLIC = Path(__file__).resolve().parents[1] / "street/public"
+# Depth of the ground pad under a standalone drawing. The map supplies the yard instead.
+GROUND = 4.5
 CREDIT = "Saint-Denis and Henri-Julien · reconstructed façades"
 
 
@@ -36,7 +38,7 @@ def drawing(f, name, width, m):
     at = []
     for i, (u, y, z, w, h, depth, color, *slope) in enumerate(m["boxes"]):
         at.append(len(boxes))
-        if i == 2 and depth == 4.5:
+        if depth == GROUND:
             continue
         x = width / 2 - u
         # Compress deep shop recesses into the facing in front of the solid shell.

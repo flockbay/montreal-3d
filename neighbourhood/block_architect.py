@@ -490,6 +490,8 @@ def construct(plan, width):
         cap = plan.get("cap", "#b7b4a7")
         for a, b in house_blocks.between(plan, l, r):
             first, over = len(boxes), 5 if (a, b) == (l, r) else 0
+            if first:
+                deep.append(first)
             box((a + b) / 2, t - 3, -40, b - a + over, 7, 96, cap)
             named("cap", first, (a + b) / 2, t - 3, 0, b - a + over, 7, made.get("flashing", cap), made.get("courses", 0), int(made.get("pattern", False)))
     # Cut the foundation facing around thresholds that meet the pavement.

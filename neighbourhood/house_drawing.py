@@ -35,6 +35,8 @@ GLASS = {"glazed", "side", "double"}
 # Basement windows slip under the yard line by up to this many centimetres.
 PLANK = "#5b544c"  # open steps without a stair to match
 LIFT = 45
+# A door read without any step reaches the ground when its foot was measured this little above it.
+LEVEL = 45
 DEPTH = 1.2
 FLUSH = 0.2
 LOWEST = 2.6
@@ -302,6 +304,45 @@ def fitted(openings, wall):
         else:
             placed.append((name, o))
     return placed, dropped
+
+
+def climb_count(rise):
+    return max(1, round(rise / 18))
+
+
+def pace(plan, yard):
+    """Long runs of steps have to end before the sidewalk."""
+    longest = max((a[2] for a in plan.get("approaches", [])), default=0)
+    if longest > 1:
+        out = max(d[3] for d in plan["decks"] if d[4] == "low") * 100
+        plan["going"] = max(17, min(28, int((yard - out - 20) // (longest - 1))))
+
+
+def meet_doors(plan, yard, entrances):
+    """Leave no entrance hanging: steps stand before the wall that holds the door, and every raised one has some.
+
+    `entrances` gives the steps read under each entrance door, by the identity of its opening."""
+    for o in plan["openings"]:
+        if o[0] not in DOORS or o[4] < 630:
+            continue
+        middle, rise = (o[1] + o[3]) / 2, 860 - o[4]
+        out = max(0, face(plan, middle, (o[2] + o[4]) / 2)) / 100
+        under = [d for d in plan["decks"] if d[0] < middle < d[1] and abs(d[2] - o[4]) < 40]
+        for d in under:
+            if d[4] == "low" and out > 0.2 and d[3] < out + 0.4:
+                d[3] = round(d[3] + out, 2)
+        if under or id(o) not in entrances or rise <= 15:
+            continue
+        if not entrances[id(o)] and rise <= LEVEL:
+            o[4] = 860
+            continue
+        plan["decks"].append([o[1] - 27, o[3] + 27, o[4], round(out + (1.05 if rise > 45 else 0.7), 2), "low"])
+        plan.setdefault("approaches", []).append([middle, min(114, o[3] - o[1] + 48), climb_count(rise)])
+        if "stepSides" in plan:
+            plan["stepSides"].append("front")
+        if rise > 45:
+            plan["unrailedSteps"] = plan["railFree"] = False
+    pace(plan, yard)
 
 
 def railing(finish):
@@ -600,17 +641,13 @@ def draw(house, reading, level=None):
         entries[name].append(s["door"])
         rise = 860 - o[4]
         risers = [n for n in (round(close.get("risers", 0)), s["risers"]) if n and 12 <= rise / n <= 25]
-        count = risers[0] if risers else max(1, round(rise / 18))
+        count = risers[0] if risers else climb_count(rise)
         plan.setdefault("approaches", []).append(
             [foot, min(span or 114, 2 * min(foot - a, b - foot) - (0 if span else 6)), count]
         )
     risers = [s["risers"] for s in reading["entrance_steps"]]
     for name, plan in plans.items():
-        # Long runs of steps have to end before the sidewalk.
-        longest = max((a[2] for a in plan.get("approaches", [])), default=0)
-        if longest > 1:
-            out = max(d[3] for d in plan["decks"] if d[4] == "low") * 100
-            plan["going"] = max(17, min(28, int((yard - out - 20) // (longest - 1))))
+        pace(plan, yard)
         plan["railFree"] = max(risers, default=0) < 2
         plan["unrailedSteps"] = max(risers, default=0) <= 2
         # The kit pairs approaches with low landings in order.
@@ -717,6 +754,14 @@ def draw(house, reading, level=None):
 
             own = {k: o for k, o in placed.items() if where[k] == name}
             house_craft.fit(plan, reading["detail"], lambda px, n=name: local(n, frame.x(px)), height, own, its, reading.get("doors", ()))
+    counts = {s["door"]: s["risers"] for s in reading["entrance_steps"]}
+    entrances = {
+        id(placed[o["id"]]): counts.get(o["id"], 0)
+        for o in reading["openings"]
+        if o["id"] in placed and (o["role"] == "entrance" or o["id"] in counts)
+    }
+    for plan in plans.values():
+        meet_doors(plan, yard, entrances)
     return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.stretch, "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth}
 
 

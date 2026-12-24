@@ -211,6 +211,36 @@ class HouseDrawingTest(unittest.TestCase):
         self.assertAlmostEqual((x - 200) / 100, 4 - 3.5 * (1 - z / 100 / 15))
         construct(plan, 8)
 
+    def test_steps_stand_before_the_projecting_section_that_holds_the_door(self):
+        plan = dict(
+            wall=[200, 60, 1000, 860], openings=[["glazed", 500, 600, 600, 800]],
+            bays=[dict(left=400, right=700, top=100, projection=150, color="#884433")],
+            decks=[[470, 630, 800, 1.05, "low"]], approaches=[[550, 114, 3]],
+        )
+        hd.meet_doors(plan, 460, {})
+        self.assertEqual(plan["decks"], [[470, 630, 800, 2.55, "low"]])
+
+    def test_a_raised_entrance_without_steps_receives_them(self):
+        def plan(*decks):
+            return dict(wall=[200, 60, 1000, 860], openings=[["glazed", 500, 500, 600, 720]], decks=[list(d) for d in decks])
+
+        bare = plan()
+        hd.meet_doors(bare, 460, {id(bare["openings"][0]): 0})
+        self.assertEqual(bare["decks"], [[473, 627, 720, 1.05, "low"]])
+        self.assertEqual(bare["approaches"], [[550, 114, 8]])
+        served = plan([450, 700, 720, 1.2, "plain"])
+        hd.meet_doors(served, 460, {id(served["openings"][0]): 0})
+        self.assertEqual(len(served["decks"]), 1)
+        patio = plan()
+        hd.meet_doors(patio, 460, {})
+        self.assertEqual(patio["decks"], [])
+
+    def test_a_door_read_as_level_with_the_ground_reaches_it(self):
+        plan = dict(wall=[200, 60, 1000, 860], openings=[["glazed", 500, 600, 600, 822]], decks=[])
+        hd.meet_doors(plan, 460, {id(plan["openings"][0]): 0})
+        self.assertEqual(plan["openings"][0][4], 860)
+        self.assertEqual(plan["decks"], [])
+
     def test_open_steps_match_the_stair_and_solid_ones_stay_concrete(self):
         porch = dict(entrance_steps=[dict(door="d", risers=5, steps_x=px(3.4), landing_left=px(2.5), landing_right=px(5))])
         for open_steps, stairs, expected in ((True, dict(treads="#333333"), "#333333"), (True, None, hd.PLANK), (False, None, None)):

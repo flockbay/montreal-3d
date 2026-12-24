@@ -58,6 +58,14 @@ class HouseBlocksTest(unittest.TestCase):
         self.assertEqual(spans, [(-4.0, -2.0), (2.0, 3.2)])
         self.assertEqual(len([p for p in built()["parts"] if p[0] == "cap"]), 1)
 
+    def test_an_interrupted_coping_keeps_its_depth_and_brings_no_ground_pad(self):
+        line = dict(steps=[dict(left=400, right=800, rise=60, shape="flat")], piers=[], cap="#dddddd")
+        d = built(roofline=line)
+        caps = [b for b in d["boxes"] if abs(b[1] - 8.03) < 1e-6 and b[4] == 0.07]
+        self.assertEqual([b[5] for b in caps], [0.96, 0.96])
+        for front in (d, built(), built(gable=dict(left=200, right=1000, peak=600, eave=300, top=60))):
+            self.assertFalse([b for b in front["boxes"] if b[5] == 4.5])
+
     def test_a_raised_wall_cuts_the_sloped_roof_band_and_a_peak_stands_before_it(self):
         band = [[200, 1000, 60, 35, 90, "#555555"]]
         flat = dict(steps=[dict(left=400, right=800, rise=60, shape="flat")], piers=[], cap="#dddddd")
