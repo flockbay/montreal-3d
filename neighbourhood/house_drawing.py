@@ -97,6 +97,18 @@ class Frame:
         return (self.ground - px) / self.scale
 
 
+def door_ground(reading, frame):
+    """The foot of the lowest entrance when no step leads to any and nothing opens below: the ground of this home."""
+    counts = {s["door"]: s["risers"] for s in reading["entrance_steps"]}
+    feet = [o["box"][3] for o in reading["openings"] if o["id"] in counts and o["kind"] != "garage"]
+    if not feet or any(counts.values()):
+        return None
+    lowest = max(o["box"][3] for o in reading["openings"])
+    if LEVEL / 100 < frame.y(max(feet)) < 2.5 and frame.y(max(feet)) - frame.y(lowest) < 0.3:
+        return max(feet)
+    return None
+
+
 def eye_level(house):
     """Height of the camera above the road, and how much farther than recorded it stood."""
     front = house.get("views", {}).get("front") or {}
@@ -470,6 +482,7 @@ def draw(house, reading, level=None):
         trim = house_trim.one_peak(trim)
         trim = house_trim.with_gables(trim, reading["edges"], gables) if gables else house_trim.gabled(trim)
     frame = Frame(house, reading, level)
+    frame.ground = door_ground(reading, frame) or frame.ground
     walls = [list(w) for w in house["walls"]]
     walls[0][1] -= frame.extended[0]
     walls[-1][2] += frame.extended[1]

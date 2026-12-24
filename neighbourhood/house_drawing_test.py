@@ -183,6 +183,20 @@ class HouseDrawingTest(unittest.TestCase):
         self.assertAlmostEqual(level, 0)
         self.assertEqual(hd.draw(house, sunk, level)[0]["f1"]["wall"][1], 60)
 
+    def test_a_home_entered_at_ground_level_stands_on_its_own_ground(self):
+        house = {**HOUSE, "size": [650, 515 + 35]}
+        door = opening("d", "glass_door", "entrance", 3, 4, 1.2, 3.3)
+        window = opening("w", "window", "window", 5, 6, 2, 3.3)
+
+        def foot(risers, *more):
+            steps = [dict(door="d", risers=risers, steps_x=None, landing_left=None, landing_right=None)]
+            plan = hd.draw(house, reading(openings=[door, window, *more], entrance_steps=steps), 0)[0]["f1"]
+            return plan["openings"][0][4], plan["wall"][1], len(plan["decks"])
+
+        self.assertEqual(foot(0), (860, 180, 0))
+        self.assertEqual(foot(6)[1], 60)
+        self.assertEqual(foot(0, opening("b", "window", "window", 6.5, 7.2, 0.3, 0.9, 0))[1], 60)
+
     def test_overlapping_marks_are_separated_and_the_door_keeps_its_place(self):
         r = reading(
             openings=[
@@ -249,7 +263,8 @@ class HouseDrawingTest(unittest.TestCase):
         door = opening("d", "glass_door", "entrance", 3, 4, 1.3, 3.4)
         steps = [dict(door="d", risers=0, steps_x=None, landing_left=None, landing_right=None)]
         for curb, count in ((1.8, 0), (6, 1)):
-            plans, _ = hd.draw({**HOUSE, "curb": curb}, reading(openings=[door], entrance_steps=steps))
+            low = opening("b", "window", "window", 5, 6, 0.3, 0.8, 0)
+            plans, _ = hd.draw({**HOUSE, "curb": curb}, reading(openings=[door, low], entrance_steps=steps))
             self.assertEqual(len(plans["f1"]["decks"]), count)
 
     def test_a_door_read_as_level_with_the_ground_reaches_it(self):
