@@ -85,6 +85,14 @@ class HouseBlocksTest(unittest.TestCase):
         self.assertEqual((step["left"] + step["right"]) / 2, 600)
         self.assertIn("#eeeeee", {w[4] for w in built(eaves=band, roofline=peak)["wall"]})
 
+    def test_a_porch_gable_is_closed_in_front_and_covered_on_both_slopes(self):
+        cover = dict(left=300, right=700, y=560, depth=200, rise=120, kind="gable", color="#443322", postColor="#ffffff")
+        faces = built(covers=[cover])["sheets"]
+        front = next(points for _, points in faces if len(points) == 3)
+        self.assertTrue(all(abs(z - front[0][2]) < 1e-6 and 1.8 < z < 2 for _, _, z in front))
+        self.assertAlmostEqual(max(p[1] for p in front) - min(p[1] for p in front), 1.2)
+        self.assertEqual(len([points for _, points in faces if len(points) == 4]), 2)
+
     def test_gable_over_a_low_bay_narrows_to_its_point(self):
         gable = dict(left=300, right=500, peak=400, eave=450, top=200, color="#ffffff")
         bay = dict(left=300, right=500, top=200, projection=100, color="#804030", gable=gable)

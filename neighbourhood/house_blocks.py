@@ -585,9 +585,23 @@ def lattice(a, b, top, bottom, rod, color, pitch=15):
             rod(at(run - u0, c - u0), at(run - u1, c - u1), 1.8, color)
 
 
+def porch_gable(cover):
+    """The closed front and the two slopes of a gabled porch roof."""
+    a, b = (cover["left"] - 200) / 100, (cover["right"] - 200) / 100
+    low, back = (860 - cover["y"]) / 100, cover.get("start", 0) / 100
+    out, middle, high = back + cover["depth"] / 100, (a + b) / 2, low + cover["rise"] / 100
+    faces = [[shade(cover["color"], 0.9), [[a, low, out - 0.04], [b, low, out - 0.04], [middle, high, out - 0.04]]]]
+    for x in (a, b):
+        faces.append([cover["color"], [[x, low, back], [x, low, out], [middle, high, out], [middle, high, back]]])
+    return faces
+
+
 def sheets(plan):
     """Sloping faces of the roof, bay tops and spires as [colour, points] in plan metres."""
     faces = house_parts.porch_roofs(plan)
+    for cover in plan.get("covers", []):
+        if cover["kind"] == "gable" and cover["rise"] >= 8:
+            faces += porch_gable(cover)
     l, _, r, _ = plan["wall"]
     for bay in plan.get("bays", []):
         side, spire = bay.get("side", 0), bay.get("spire")

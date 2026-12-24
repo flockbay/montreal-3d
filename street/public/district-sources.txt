@@ -237,7 +237,7 @@ https://www.mapillary.com/app/?pKey=975094124429784&focus=photo
 https://www.mapillary.com/app/?pKey=986682606602181&focus=photo
 
 House reader · reconstructed façades
-avenue Casgrain, rue Saint-Dominique, rue Sagard, rue Saint-Hubert, rue Lajeunesse, rue Drolet, rue des Écores, avenue Henri-Julien, rue Berri, rue Chabot, avenue De Lorimier, rue Boyer, avenue De Gaspé, rue Villeray, avenue Papineau, rue Jarry Est, rue Bélanger, rue Jean-Talon Est, avenue Christophe-Colomb, rue Saint-Denis, avenue De Chateaubriand, rue D'Iberville, avenue de l'Esplanade, rue De Castelnau Ouest, rue Jarry Ouest, rue De Castelnau Est, rue Jean-Talon Ouest, rue de Liège Est, rue Guizot Est, rue Gounod, rue Tillemont, rue Everett, rue L.-O.-David, rue Cartier, rue Marconi, rue Waverly, rue Alexandra, boulevard Saint-Laurent, rue de Bordeaux, rue Marquette, rue de Reims, rue Saint-André, rue Clark, boulevard Crémazie Est, rue Mistral, rue Ferland, rue Gary-Carter, rue de Liège Ouest, rue De La Roche, avenue des Érables, rue Fabre, rue Chambord, rue Foucher, rue Saint-Urbain, avenue Louis-Hébert, rue Faillon Est, rue De Lanaudière, rue Louis-Hémon. Ville de Montréal (VdM) and une_abeille on Mapillary, CC BY-SA 4.0. We used street photos to estimate walls, openings, balconies and stairs. These façade adaptations are available under the same licence.
+avenue Casgrain, rue Saint-Dominique, rue Sagard, rue Saint-Hubert, rue Lajeunesse, rue Drolet, rue des Écores, avenue Henri-Julien, rue Berri, rue Chabot, avenue De Lorimier, rue Boyer, avenue De Gaspé, rue Villeray, avenue Papineau, rue Jarry Est, rue Bélanger, rue Jean-Talon Est, avenue Christophe-Colomb, rue Saint-Denis, avenue De Chateaubriand, rue D'Iberville, avenue de l'Esplanade, rue De Castelnau Ouest, rue Jarry Ouest, rue De Castelnau Est, rue Jean-Talon Ouest, rue de Liège Est, rue Guizot Est, rue Gounod, rue Tillemont, rue Everett, rue L.-O.-David, rue Cartier, rue Marconi, rue Waverly, rue Alexandra, boulevard Saint-Laurent, rue de Bordeaux, rue Marquette, rue de Reims, rue Saint-André, rue Clark, boulevard Crémazie Est, rue Mistral, rue Ferland, rue Gary-Carter, rue de Liège Ouest, rue De La Roche, avenue des Érables, rue Fabre, rue Chambord, rue Foucher, rue Saint-Urbain, avenue Louis-Hébert, rue Faillon Est, rue De Lanaudière, rue Louis-Hémon, rue du Rosaire. Ville de Montréal (VdM) and une_abeille on Mapillary, CC BY-SA 4.0. We used street photos to estimate walls, openings, balconies and stairs. These façade adaptations are available under the same licence.
 https://creativecommons.org/licenses/by-sa/4.0/
 https://www.mapillary.com/app/?pKey=1000358583020041&focus=photo
 https://www.mapillary.com/app/?pKey=1000445298518104&focus=photo
@@ -300,6 +300,7 @@ https://www.mapillary.com/app/?pKey=1032461558661658&focus=photo
 https://www.mapillary.com/app/?pKey=1033115741924053&focus=photo
 https://www.mapillary.com/app/?pKey=1033634346417739&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1033901651807649&focus=photo
+https://www.mapillary.com/app/?pKey=1033987249715413&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1034571585113932&focus=photo
 https://www.mapillary.com/app/?pKey=1034739085096245&focus=photo
 https://www.mapillary.com/app/?pKey=1035579224980547&focus=photo
@@ -424,6 +425,7 @@ https://www.mapillary.com/app/?pKey=1057089872393958&focus=photo
 https://www.mapillary.com/app/?pKey=1057254882760793&focus=photo
 https://www.mapillary.com/app/?pKey=1057293929457188&focus=photo
 https://www.mapillary.com/app/?pKey=1057336799017818&focus=photo
+https://www.mapillary.com/app/?pKey=1057344339044625&focus=photo
 https://www.mapillary.com/app/?pKey=1057457882316703&focus=photo
 https://www.mapillary.com/app/?pKey=1057559729021184&focus=photo
 https://www.mapillary.com/app/?pKey=1057579145860754&focus=photo
@@ -571,6 +573,7 @@ https://www.mapillary.com/app/?pKey=1068342718132129&focus=photo
 https://www.mapillary.com/app/?pKey=1068345031465320&focus=photo
 https://www.mapillary.com/app/?pKey=1068924624941348&focus=photo
 https://www.mapillary.com/app/?pKey=1069172465263126&focus=photo
+https://www.mapillary.com/app/?pKey=1069214091330289&focus=photo
 https://www.mapillary.com/app/?pKey=1069241115204804&focus=photo
 https://www.mapillary.com/app/?pKey=1069421944775689&focus=photo
 https://www.mapillary.com/app/?pKey=1069451564580357&focus=photo
@@ -591,6 +594,7 @@ https://www.mapillary.com/app/?pKey=1070153407526419&focus=photo
 https://www.mapillary.com/app/?pKey=1070159267997850&focus=photo
 https://www.mapillary.com/app/?pKey=1070214231433675&focus=photo
 https://www.mapillary.com/app/?pKey=1070243400947817&focus=photo
+https://www.mapillary.com/app/?pKey=1070476871089508&focus=photo
 https://www.mapillary.com/app/?pKey=1070490658068522&focus=photo
 https://www.mapillary.com/app/?pKey=1070503657923656&focus=photo
 https://www.mapillary.com/app/?pKey=1070568784441936&focus=photo
@@ -603,6 +607,7 @@ https://www.mapillary.com/app/?pKey=1070841104828413&focus=photo
 https://www.mapillary.com/app/?pKey=1070855011333848&focus=photo
 https://www.mapillary.com/app/?pKey=1070964047730652&focus=photo
 https://www.mapillary.com/app/?pKey=1071040571060816&focus=photo
+https://www.mapillary.com/app/?pKey=1071255927701252&focus=photo
 https://www.mapillary.com/app/?pKey=1071387351103934&focus=photo
 https://www.mapillary.com/app/?pKey=1071649911039123&focus=photo
 https://www.mapillary.com/app/?pKey=1071983630988184&focus=photo
@@ -665,15 +670,18 @@ https://www.mapillary.com/app/?pKey=1076009540721333&focus=photo
 https://www.mapillary.com/app/?pKey=1076042954098170&focus=photo
 https://www.mapillary.com/app/?pKey=1076086554167534&focus=photo
 https://www.mapillary.com/app/?pKey=1076191910824807&focus=photo
+https://www.mapillary.com/app/?pKey=1076285340652810&focus=photo
 https://www.mapillary.com/app/?pKey=1076428226972709&focus=photo
 https://www.mapillary.com/app/?pKey=1076480360700494&focus=photo
 https://www.mapillary.com/app/?pKey=1076512740275672&focus=photo
 https://www.mapillary.com/app/?pKey=1076616974452869&focus=photo
+https://www.mapillary.com/app/?pKey=1076661067206784&focus=photo
 https://www.mapillary.com/app/?pKey=1076695710753205&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1076808754155956&focus=photo
 https://www.mapillary.com/app/?pKey=1076976277214158&focus=photo
 https://www.mapillary.com/app/?pKey=1077334930763646&focus=photo
 https://www.mapillary.com/app/?pKey=1077338274115513&focus=photo
+https://www.mapillary.com/app/?pKey=1077467710553320&focus=photo
 https://www.mapillary.com/app/?pKey=1077479153724985&focus=photo
 https://www.mapillary.com/app/?pKey=1077549220615700&focus=photo
 https://www.mapillary.com/app/?pKey=1077678028629127&focus=photo une_abeille
@@ -690,7 +698,9 @@ https://www.mapillary.com/app/?pKey=1078642113655381&focus=photo
 https://www.mapillary.com/app/?pKey=1078671790306315&focus=photo
 https://www.mapillary.com/app/?pKey=1078931550473249&focus=photo
 https://www.mapillary.com/app/?pKey=1078951346935135&focus=photo
+https://www.mapillary.com/app/?pKey=1078963583610433&focus=photo
 https://www.mapillary.com/app/?pKey=1079020750525449&focus=photo
+https://www.mapillary.com/app/?pKey=1079039910518498&focus=photo
 https://www.mapillary.com/app/?pKey=1079190503879565&focus=photo
 https://www.mapillary.com/app/?pKey=1079268563553259&focus=photo
 https://www.mapillary.com/app/?pKey=1079277017262915&focus=photo
@@ -712,6 +722,7 @@ https://www.mapillary.com/app/?pKey=1080551046845802&focus=photo
 https://www.mapillary.com/app/?pKey=1080588303593822&focus=photo
 https://www.mapillary.com/app/?pKey=1080592753653879&focus=photo
 https://www.mapillary.com/app/?pKey=1080617390306094&focus=photo
+https://www.mapillary.com/app/?pKey=1080632180176265&focus=photo
 https://www.mapillary.com/app/?pKey=1080672323425012&focus=photo
 https://www.mapillary.com/app/?pKey=1080764573630998&focus=photo
 https://www.mapillary.com/app/?pKey=1080808963716124&focus=photo
@@ -719,6 +730,7 @@ https://www.mapillary.com/app/?pKey=1080838866955285&focus=photo
 https://www.mapillary.com/app/?pKey=1080904550102942&focus=photo
 https://www.mapillary.com/app/?pKey=1080980250055728&focus=photo
 https://www.mapillary.com/app/?pKey=1081043530055497&focus=photo
+https://www.mapillary.com/app/?pKey=1081117527009976&focus=photo
 https://www.mapillary.com/app/?pKey=1081198910159210&focus=photo
 https://www.mapillary.com/app/?pKey=1081234350074260&focus=photo
 https://www.mapillary.com/app/?pKey=1081318006235722&focus=photo
@@ -732,6 +744,7 @@ https://www.mapillary.com/app/?pKey=1081482926969868&focus=photo
 https://www.mapillary.com/app/?pKey=1081571264125005&focus=photo
 https://www.mapillary.com/app/?pKey=1081639117087857&focus=photo
 https://www.mapillary.com/app/?pKey=1081818730119215&focus=photo
+https://www.mapillary.com/app/?pKey=1081866803595092&focus=photo
 https://www.mapillary.com/app/?pKey=1081963290270342&focus=photo
 https://www.mapillary.com/app/?pKey=1082013969945208&focus=photo
 https://www.mapillary.com/app/?pKey=1082017909553992&focus=photo
@@ -813,6 +826,7 @@ https://www.mapillary.com/app/?pKey=1088391396020990&focus=photo
 https://www.mapillary.com/app/?pKey=1088584772109291&focus=photo
 https://www.mapillary.com/app/?pKey=1088585395454357&focus=photo
 https://www.mapillary.com/app/?pKey=1088752846364899&focus=photo
+https://www.mapillary.com/app/?pKey=1088871798897043&focus=photo
 https://www.mapillary.com/app/?pKey=1089010306260974&focus=photo
 https://www.mapillary.com/app/?pKey=1089243856213475&focus=photo
 https://www.mapillary.com/app/?pKey=1089419392622183&focus=photo
@@ -841,6 +855,7 @@ https://www.mapillary.com/app/?pKey=1092427449169230&focus=photo
 https://www.mapillary.com/app/?pKey=1092477238419167&focus=photo
 https://www.mapillary.com/app/?pKey=1092487505765209&focus=photo
 https://www.mapillary.com/app/?pKey=1092547845193144&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1092644145774622&focus=photo
 https://www.mapillary.com/app/?pKey=1092700759100433&focus=photo
 https://www.mapillary.com/app/?pKey=1092728121715113&focus=photo
 https://www.mapillary.com/app/?pKey=1092737092509312&focus=photo
@@ -860,6 +875,7 @@ https://www.mapillary.com/app/?pKey=1094710372101705&focus=photo
 https://www.mapillary.com/app/?pKey=1094816812298198&focus=photo
 https://www.mapillary.com/app/?pKey=1094876021979167&focus=photo
 https://www.mapillary.com/app/?pKey=1094919352048546&focus=photo
+https://www.mapillary.com/app/?pKey=1095110355460468&focus=photo
 https://www.mapillary.com/app/?pKey=1095205855461328&focus=photo
 https://www.mapillary.com/app/?pKey=1095253838608795&focus=photo
 https://www.mapillary.com/app/?pKey=1095363955329836&focus=photo
@@ -883,14 +899,17 @@ https://www.mapillary.com/app/?pKey=1096683685390198&focus=photo
 https://www.mapillary.com/app/?pKey=1096760898831933&focus=photo
 https://www.mapillary.com/app/?pKey=1096809378817380&focus=photo
 https://www.mapillary.com/app/?pKey=1096868388450014&focus=photo
+https://www.mapillary.com/app/?pKey=1097112283319301&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1097125512050551&focus=photo
 https://www.mapillary.com/app/?pKey=1097202661915437&focus=photo
 https://www.mapillary.com/app/?pKey=1097519615490119&focus=photo
 https://www.mapillary.com/app/?pKey=1097621556215830&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1097753361909933&focus=photo
 https://www.mapillary.com/app/?pKey=1097850905300542&focus=photo
 https://www.mapillary.com/app/?pKey=1097890101984103&focus=photo
 https://www.mapillary.com/app/?pKey=1097967978432267&focus=photo
 https://www.mapillary.com/app/?pKey=1098243744998080&focus=photo
+https://www.mapillary.com/app/?pKey=1098249578309729&focus=photo
 https://www.mapillary.com/app/?pKey=1098575968557146&focus=photo
 https://www.mapillary.com/app/?pKey=1098579621660343&focus=photo
 https://www.mapillary.com/app/?pKey=1098888968411465&focus=photo
@@ -904,6 +923,7 @@ https://www.mapillary.com/app/?pKey=1100253381727045&focus=photo
 https://www.mapillary.com/app/?pKey=1100359664858921&focus=photo
 https://www.mapillary.com/app/?pKey=1100488018452337&focus=photo
 https://www.mapillary.com/app/?pKey=1100489518127683&focus=photo
+https://www.mapillary.com/app/?pKey=1100647814962831&focus=photo
 https://www.mapillary.com/app/?pKey=1101023422985182&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1101101888062313&focus=photo
 https://www.mapillary.com/app/?pKey=1101278494766941&focus=photo
@@ -940,6 +960,7 @@ https://www.mapillary.com/app/?pKey=1104079081067971&focus=photo
 https://www.mapillary.com/app/?pKey=1104192393984856&focus=photo
 https://www.mapillary.com/app/?pKey=1104204267986557&focus=photo
 https://www.mapillary.com/app/?pKey=1104455587876962&focus=photo
+https://www.mapillary.com/app/?pKey=1104459699065483&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1104461497967335&focus=photo
 https://www.mapillary.com/app/?pKey=1104620827847287&focus=photo
 https://www.mapillary.com/app/?pKey=1104853328982867&focus=photo une_abeille
@@ -964,6 +985,7 @@ https://www.mapillary.com/app/?pKey=1109866555226802&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1110013865268394&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1110108093832018&focus=photo
 https://www.mapillary.com/app/?pKey=1110261427413901&focus=photo
+https://www.mapillary.com/app/?pKey=1110287030509276&focus=photo
 https://www.mapillary.com/app/?pKey=1110337020513703&focus=photo
 https://www.mapillary.com/app/?pKey=1110629500563791&focus=photo
 https://www.mapillary.com/app/?pKey=1110888837266162&focus=photo
@@ -984,6 +1006,7 @@ https://www.mapillary.com/app/?pKey=1113929433425224&focus=photo
 https://www.mapillary.com/app/?pKey=1114005850341160&focus=photo
 https://www.mapillary.com/app/?pKey=1114112807332979&focus=photo
 https://www.mapillary.com/app/?pKey=1114526101544392&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1114550646959242&focus=photo
 https://www.mapillary.com/app/?pKey=1114741086660937&focus=photo
 https://www.mapillary.com/app/?pKey=1114771251531478&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1115049476703315&focus=photo
@@ -1045,6 +1068,7 @@ https://www.mapillary.com/app/?pKey=1126105833369503&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1126378966650145&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1127154680017003&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1127533435938337&focus=photo
+https://www.mapillary.com/app/?pKey=1127953822205834&focus=photo
 https://www.mapillary.com/app/?pKey=1128064436258208&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1128106322324465&focus=photo
 https://www.mapillary.com/app/?pKey=1128412323383917&focus=photo une_abeille
@@ -1064,6 +1088,7 @@ https://www.mapillary.com/app/?pKey=1131702478870764&focus=photo
 https://www.mapillary.com/app/?pKey=1132371771741227&focus=photo
 https://www.mapillary.com/app/?pKey=1132751098217163&focus=photo
 https://www.mapillary.com/app/?pKey=1133367378709159&focus=photo
+https://www.mapillary.com/app/?pKey=1133773178113977&focus=photo
 https://www.mapillary.com/app/?pKey=1133874385112436&focus=photo
 https://www.mapillary.com/app/?pKey=1134307511372145&focus=photo
 https://www.mapillary.com/app/?pKey=1134979439075953&focus=photo une_abeille
@@ -1108,6 +1133,7 @@ https://www.mapillary.com/app/?pKey=1148446667881624&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1149510600906928&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1149780401319118&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1150255621197138&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1151318367417008&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1152719950848147&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1152741973878595&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1153182033835029&focus=photo une_abeille
@@ -1119,6 +1145,7 @@ https://www.mapillary.com/app/?pKey=1157571607020728&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1158037993424526&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1158801773769316&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1160846441752033&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1161726036369122&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1162276756728330&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1163320705468979&focus=photo
 https://www.mapillary.com/app/?pKey=1163732681330498&focus=photo une_abeille
@@ -1128,10 +1155,13 @@ https://www.mapillary.com/app/?pKey=1164754152648457&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1164786405469800&focus=photo
 https://www.mapillary.com/app/?pKey=1164939831928828&focus=photo
 https://www.mapillary.com/app/?pKey=1165242249181353&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1166377316019184&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1168071212008126&focus=photo
 https://www.mapillary.com/app/?pKey=1168149198881437&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1169427434158454&focus=photo
 https://www.mapillary.com/app/?pKey=1169478065482914&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1169482489072284&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1170621472292327&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1171286337301534&focus=photo
 https://www.mapillary.com/app/?pKey=1171551355244904&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1171677697260490&focus=photo
@@ -1158,6 +1188,7 @@ https://www.mapillary.com/app/?pKey=1181245319649371&focus=photo
 https://www.mapillary.com/app/?pKey=1181629284436513&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1182025116199404&focus=photo
 https://www.mapillary.com/app/?pKey=1182055070416538&focus=photo
+https://www.mapillary.com/app/?pKey=1182243533076965&focus=photo
 https://www.mapillary.com/app/?pKey=1182281769502978&focus=photo
 https://www.mapillary.com/app/?pKey=1182389174461017&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1182611769500895&focus=photo
@@ -1187,6 +1218,7 @@ https://www.mapillary.com/app/?pKey=1188311455597588&focus=photo
 https://www.mapillary.com/app/?pKey=1188822702807700&focus=photo
 https://www.mapillary.com/app/?pKey=1189267240335039&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1189292158824858&focus=photo
+https://www.mapillary.com/app/?pKey=1189303813661071&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1189651549002255&focus=photo
 https://www.mapillary.com/app/?pKey=1189998103696576&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1190064602097487&focus=photo
@@ -1232,6 +1264,7 @@ https://www.mapillary.com/app/?pKey=1197939281315904&focus=photo
 https://www.mapillary.com/app/?pKey=1198654677858829&focus=photo
 https://www.mapillary.com/app/?pKey=1198898211174428&focus=photo
 https://www.mapillary.com/app/?pKey=1198951238068062&focus=photo
+https://www.mapillary.com/app/?pKey=1199447407988794&focus=photo
 https://www.mapillary.com/app/?pKey=1199665171110610&focus=photo
 https://www.mapillary.com/app/?pKey=1199682682196275&focus=photo
 https://www.mapillary.com/app/?pKey=1200116827910657&focus=photo
@@ -1285,6 +1318,7 @@ https://www.mapillary.com/app/?pKey=1208988830907192&focus=photo
 https://www.mapillary.com/app/?pKey=1209071480177194&focus=photo
 https://www.mapillary.com/app/?pKey=1209136003470755&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1209281973477910&focus=photo
+https://www.mapillary.com/app/?pKey=1209486053608756&focus=photo
 https://www.mapillary.com/app/?pKey=1209487063612367&focus=photo
 https://www.mapillary.com/app/?pKey=1209506496946262&focus=photo
 https://www.mapillary.com/app/?pKey=1209663853582913&focus=photo
@@ -1318,6 +1352,7 @@ https://www.mapillary.com/app/?pKey=1214555826319476&focus=photo
 https://www.mapillary.com/app/?pKey=1214689226454357&focus=photo
 https://www.mapillary.com/app/?pKey=1214859153099433&focus=photo
 https://www.mapillary.com/app/?pKey=1215463316338692&focus=photo
+https://www.mapillary.com/app/?pKey=1215574159593054&focus=photo
 https://www.mapillary.com/app/?pKey=1215919692978986&focus=photo
 https://www.mapillary.com/app/?pKey=1216083136292724&focus=photo
 https://www.mapillary.com/app/?pKey=1216090006291877&focus=photo
@@ -1325,6 +1360,7 @@ https://www.mapillary.com/app/?pKey=1216090773035031&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1216249122816718&focus=photo
 https://www.mapillary.com/app/?pKey=1216312676229168&focus=photo
 https://www.mapillary.com/app/?pKey=1216524579648349&focus=photo
+https://www.mapillary.com/app/?pKey=1216735366212841&focus=photo
 https://www.mapillary.com/app/?pKey=1216813809386379&focus=photo
 https://www.mapillary.com/app/?pKey=1216826292702875&focus=photo
 https://www.mapillary.com/app/?pKey=1216878532865413&focus=photo
@@ -1337,6 +1373,7 @@ https://www.mapillary.com/app/?pKey=1217399572831235&focus=photo
 https://www.mapillary.com/app/?pKey=1217825742631808&focus=photo
 https://www.mapillary.com/app/?pKey=1217929202775927&focus=photo
 https://www.mapillary.com/app/?pKey=1217939122820967&focus=photo
+https://www.mapillary.com/app/?pKey=1218231142819911&focus=photo
 https://www.mapillary.com/app/?pKey=1218676989352797&focus=photo
 https://www.mapillary.com/app/?pKey=1218855842724757&focus=photo
 https://www.mapillary.com/app/?pKey=1218921482712937&focus=photo
@@ -1455,6 +1492,7 @@ https://www.mapillary.com/app/?pKey=1235677370913974&focus=photo
 https://www.mapillary.com/app/?pKey=1235678441008907&focus=photo
 https://www.mapillary.com/app/?pKey=1236024681063038&focus=photo
 https://www.mapillary.com/app/?pKey=1236317834153886&focus=photo
+https://www.mapillary.com/app/?pKey=1236414290935967&focus=photo
 https://www.mapillary.com/app/?pKey=1236732687524702&focus=photo
 https://www.mapillary.com/app/?pKey=1236748210896714&focus=photo
 https://www.mapillary.com/app/?pKey=1236765234233676&focus=photo
@@ -1466,6 +1504,7 @@ https://www.mapillary.com/app/?pKey=1237570690908637&focus=photo
 https://www.mapillary.com/app/?pKey=1237591507452222&focus=photo
 https://www.mapillary.com/app/?pKey=1237728080650396&focus=photo
 https://www.mapillary.com/app/?pKey=1237901243914503&focus=photo
+https://www.mapillary.com/app/?pKey=1238148984191233&focus=photo
 https://www.mapillary.com/app/?pKey=1238664380553020&focus=photo
 https://www.mapillary.com/app/?pKey=1238693577348926&focus=photo
 https://www.mapillary.com/app/?pKey=1238757584065324&focus=photo
@@ -1478,6 +1517,7 @@ https://www.mapillary.com/app/?pKey=1239344480649433&focus=photo
 https://www.mapillary.com/app/?pKey=1239360377388457&focus=photo
 https://www.mapillary.com/app/?pKey=1239431374035276&focus=photo
 https://www.mapillary.com/app/?pKey=1239635473847898&focus=photo
+https://www.mapillary.com/app/?pKey=1239867567267495&focus=photo
 https://www.mapillary.com/app/?pKey=1239895517341758&focus=photo
 https://www.mapillary.com/app/?pKey=1240015507146557&focus=photo
 https://www.mapillary.com/app/?pKey=1240029637142639&focus=photo
@@ -1560,6 +1600,7 @@ https://www.mapillary.com/app/?pKey=1253840356043983&focus=photo
 https://www.mapillary.com/app/?pKey=1254226892662930&focus=photo
 https://www.mapillary.com/app/?pKey=1254227212533703&focus=photo
 https://www.mapillary.com/app/?pKey=1254285465714011&focus=photo
+https://www.mapillary.com/app/?pKey=1254353935693666&focus=photo
 https://www.mapillary.com/app/?pKey=1254455455897446&focus=photo
 https://www.mapillary.com/app/?pKey=1254762308994424&focus=photo
 https://www.mapillary.com/app/?pKey=1254814078987859&focus=photo
@@ -1622,6 +1663,7 @@ https://www.mapillary.com/app/?pKey=1264221544592330&focus=photo
 https://www.mapillary.com/app/?pKey=1264347531367651&focus=photo
 https://www.mapillary.com/app/?pKey=1264649644571356&focus=photo
 https://www.mapillary.com/app/?pKey=1264820011544181&focus=photo
+https://www.mapillary.com/app/?pKey=1264823777991576&focus=photo
 https://www.mapillary.com/app/?pKey=1264835044521728&focus=photo
 https://www.mapillary.com/app/?pKey=1265080071342280&focus=photo
 https://www.mapillary.com/app/?pKey=1265091688276384&focus=photo
@@ -1636,6 +1678,7 @@ https://www.mapillary.com/app/?pKey=1266077571075699&focus=photo
 https://www.mapillary.com/app/?pKey=1266103527897843&focus=photo
 https://www.mapillary.com/app/?pKey=1266184118140364&focus=photo
 https://www.mapillary.com/app/?pKey=1266188034388927&focus=photo
+https://www.mapillary.com/app/?pKey=1266290421399211&focus=photo
 https://www.mapillary.com/app/?pKey=1266410711407867&focus=photo
 https://www.mapillary.com/app/?pKey=1266570037865376&focus=photo
 https://www.mapillary.com/app/?pKey=1266649708017120&focus=photo
@@ -1667,6 +1710,7 @@ https://www.mapillary.com/app/?pKey=1270706013929286&focus=photo
 https://www.mapillary.com/app/?pKey=1270785103935288&focus=photo
 https://www.mapillary.com/app/?pKey=1271143620450129&focus=photo
 https://www.mapillary.com/app/?pKey=1271158494017416&focus=photo
+https://www.mapillary.com/app/?pKey=1271197657563783&focus=photo
 https://www.mapillary.com/app/?pKey=1271259750889500&focus=photo
 https://www.mapillary.com/app/?pKey=1271606983835662&focus=photo
 https://www.mapillary.com/app/?pKey=1271681380913451&focus=photo
@@ -1688,8 +1732,10 @@ https://www.mapillary.com/app/?pKey=1273895287128299&focus=photo
 https://www.mapillary.com/app/?pKey=1273991567134533&focus=photo
 https://www.mapillary.com/app/?pKey=1274503646891252&focus=photo
 https://www.mapillary.com/app/?pKey=1274551263555948&focus=photo
+https://www.mapillary.com/app/?pKey=1274787177292704&focus=photo
 https://www.mapillary.com/app/?pKey=1274856263685624&focus=photo
 https://www.mapillary.com/app/?pKey=1275452726796656&focus=photo
+https://www.mapillary.com/app/?pKey=1275752717189910&focus=photo
 https://www.mapillary.com/app/?pKey=1275793307188728&focus=photo
 https://www.mapillary.com/app/?pKey=1275897363566836&focus=photo
 https://www.mapillary.com/app/?pKey=1276014380357317&focus=photo
@@ -1705,7 +1751,9 @@ https://www.mapillary.com/app/?pKey=1277354466779572&focus=photo
 https://www.mapillary.com/app/?pKey=1277864646912785&focus=photo
 https://www.mapillary.com/app/?pKey=1277987936888375&focus=photo
 https://www.mapillary.com/app/?pKey=1278163896521378&focus=photo
+https://www.mapillary.com/app/?pKey=1278459966463156&focus=photo
 https://www.mapillary.com/app/?pKey=1278466206928183&focus=photo
+https://www.mapillary.com/app/?pKey=1278546223145150&focus=photo
 https://www.mapillary.com/app/?pKey=1278726356875602&focus=photo
 https://www.mapillary.com/app/?pKey=1279319210594422&focus=photo
 https://www.mapillary.com/app/?pKey=1279777100046876&focus=photo une_abeille
@@ -1782,6 +1830,7 @@ https://www.mapillary.com/app/?pKey=1293534401636498&focus=photo
 https://www.mapillary.com/app/?pKey=1294140075768263&focus=photo
 https://www.mapillary.com/app/?pKey=1295071711512496&focus=photo
 https://www.mapillary.com/app/?pKey=1295102405009095&focus=photo
+https://www.mapillary.com/app/?pKey=1295614404765289&focus=photo
 https://www.mapillary.com/app/?pKey=1296001921771080&focus=photo
 https://www.mapillary.com/app/?pKey=1296636395110451&focus=photo
 https://www.mapillary.com/app/?pKey=1297176908365086&focus=photo
@@ -1921,6 +1970,7 @@ https://www.mapillary.com/app/?pKey=1353052985663054&focus=photo
 https://www.mapillary.com/app/?pKey=1353933032822885&focus=photo
 https://www.mapillary.com/app/?pKey=1355420998767937&focus=photo
 https://www.mapillary.com/app/?pKey=1355425419515505&focus=photo
+https://www.mapillary.com/app/?pKey=1356552045323686&focus=photo
 https://www.mapillary.com/app/?pKey=1356863065290432&focus=photo
 https://www.mapillary.com/app/?pKey=1358791575506531&focus=photo
 https://www.mapillary.com/app/?pKey=1359025562455297&focus=photo
@@ -1958,6 +2008,7 @@ https://www.mapillary.com/app/?pKey=1397977221169953&focus=photo
 https://www.mapillary.com/app/?pKey=1398376861549310&focus=photo
 https://www.mapillary.com/app/?pKey=1400606324357081&focus=photo
 https://www.mapillary.com/app/?pKey=1401296057924979&focus=photo
+https://www.mapillary.com/app/?pKey=1402597879607679&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1403763370560059&focus=photo
 https://www.mapillary.com/app/?pKey=1405709238007139&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1407126911189044&focus=photo une_abeille
@@ -1974,9 +2025,11 @@ https://www.mapillary.com/app/?pKey=1419417363605500&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1419788680352626&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1421993929917320&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1424531228661160&focus=photo
+https://www.mapillary.com/app/?pKey=1425499458060760&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1427245905232394&focus=photo
 https://www.mapillary.com/app/?pKey=1428469261539292&focus=photo
 https://www.mapillary.com/app/?pKey=1429303852518978&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1430766055438362&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1431178845474152&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1431838752452585&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1431882604772641&focus=photo
@@ -2057,6 +2110,7 @@ https://www.mapillary.com/app/?pKey=1465287999002697&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1465580620700281&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1465636714355144&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1465637517362574&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1465689579038488&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1467035518900543&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1467755568634180&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1467813930564392&focus=photo
@@ -2085,6 +2139,7 @@ https://www.mapillary.com/app/?pKey=1474158473291913&focus=photo
 https://www.mapillary.com/app/?pKey=1474402446729788&focus=photo
 https://www.mapillary.com/app/?pKey=1474720690229352&focus=photo
 https://www.mapillary.com/app/?pKey=1475396874771566&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1475442773126317&focus=photo
 https://www.mapillary.com/app/?pKey=1475656969730027&focus=photo
 https://www.mapillary.com/app/?pKey=1475809346414939&focus=photo
 https://www.mapillary.com/app/?pKey=1475886653117626&focus=photo
@@ -2127,6 +2182,7 @@ https://www.mapillary.com/app/?pKey=1489291701726440&focus=photo
 https://www.mapillary.com/app/?pKey=1489308429929146&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1489447592501065&focus=photo
 https://www.mapillary.com/app/?pKey=1489878239669297&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1490566924990909&focus=photo
 https://www.mapillary.com/app/?pKey=1490603302912350&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1491134928261347&focus=photo
 https://www.mapillary.com/app/?pKey=1491246534896283&focus=photo
@@ -2151,6 +2207,7 @@ https://www.mapillary.com/app/?pKey=1497307094262992&focus=photo
 https://www.mapillary.com/app/?pKey=1497711304253857&focus=photo
 https://www.mapillary.com/app/?pKey=1497791137594633&focus=photo
 https://www.mapillary.com/app/?pKey=1498361740846478&focus=photo
+https://www.mapillary.com/app/?pKey=1498890678718922&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1499269414808368&focus=photo
 https://www.mapillary.com/app/?pKey=1500760513969288&focus=photo
 https://www.mapillary.com/app/?pKey=1500801093923420&focus=photo
@@ -2196,6 +2253,7 @@ https://www.mapillary.com/app/?pKey=1517233148997470&focus=photo
 https://www.mapillary.com/app/?pKey=1517534575547191&focus=photo
 https://www.mapillary.com/app/?pKey=1517658815545953&focus=photo
 https://www.mapillary.com/app/?pKey=1518076595853511&focus=photo
+https://www.mapillary.com/app/?pKey=1518104760141648&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1518653732115516&focus=photo
 https://www.mapillary.com/app/?pKey=1519458735350222&focus=photo
 https://www.mapillary.com/app/?pKey=1519478475414421&focus=photo
@@ -2222,6 +2280,7 @@ https://www.mapillary.com/app/?pKey=1527513824598769&focus=photo
 https://www.mapillary.com/app/?pKey=1528168934486350&focus=photo
 https://www.mapillary.com/app/?pKey=1528472348034440&focus=photo
 https://www.mapillary.com/app/?pKey=1529037634641611&focus=photo
+https://www.mapillary.com/app/?pKey=1529359477755907&focus=photo
 https://www.mapillary.com/app/?pKey=1529706898205525&focus=photo
 https://www.mapillary.com/app/?pKey=1530034807686884&focus=photo
 https://www.mapillary.com/app/?pKey=1531896737452893&focus=photo
@@ -2252,6 +2311,7 @@ https://www.mapillary.com/app/?pKey=1541726973398149&focus=photo
 https://www.mapillary.com/app/?pKey=1542048299849978&focus=photo
 https://www.mapillary.com/app/?pKey=1542096753114913&focus=photo
 https://www.mapillary.com/app/?pKey=1542719087618924&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1543006430923452&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1543288653220588&focus=photo
 https://www.mapillary.com/app/?pKey=1543402487058323&focus=photo
 https://www.mapillary.com/app/?pKey=1543516826532334&focus=photo une_abeille
@@ -2304,6 +2364,7 @@ https://www.mapillary.com/app/?pKey=1564860191132226&focus=photo
 https://www.mapillary.com/app/?pKey=1565485618183818&focus=photo
 https://www.mapillary.com/app/?pKey=1565520750767121&focus=photo
 https://www.mapillary.com/app/?pKey=1565724554150899&focus=photo
+https://www.mapillary.com/app/?pKey=1566596504228513&focus=photo
 https://www.mapillary.com/app/?pKey=1567216474202090&focus=photo
 https://www.mapillary.com/app/?pKey=1567607627233773&focus=photo
 https://www.mapillary.com/app/?pKey=1568075787181158&focus=photo
@@ -2334,6 +2395,7 @@ https://www.mapillary.com/app/?pKey=1576576983215055&focus=photo
 https://www.mapillary.com/app/?pKey=1576697632936944&focus=photo
 https://www.mapillary.com/app/?pKey=1576738012952920&focus=photo
 https://www.mapillary.com/app/?pKey=1576953973703663&focus=photo
+https://www.mapillary.com/app/?pKey=1578056036157887&focus=photo
 https://www.mapillary.com/app/?pKey=1578101303112354&focus=photo
 https://www.mapillary.com/app/?pKey=1578104813142401&focus=photo
 https://www.mapillary.com/app/?pKey=1578558226387379&focus=photo
@@ -2370,6 +2432,8 @@ https://www.mapillary.com/app/?pKey=1587032100118042&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1587918262082143&focus=photo
 https://www.mapillary.com/app/?pKey=1588071412086486&focus=photo
 https://www.mapillary.com/app/?pKey=1588889105395450&focus=photo
+https://www.mapillary.com/app/?pKey=1589102595321155&focus=photo
+https://www.mapillary.com/app/?pKey=1589219988652813&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1589829825265215&focus=photo
 https://www.mapillary.com/app/?pKey=1589842875296428&focus=photo
 https://www.mapillary.com/app/?pKey=1589898962890667&focus=photo une_abeille
@@ -2400,6 +2464,7 @@ https://www.mapillary.com/app/?pKey=1596602030965376&focus=photo
 https://www.mapillary.com/app/?pKey=1596983891201280&focus=photo
 https://www.mapillary.com/app/?pKey=1597045534551805&focus=photo
 https://www.mapillary.com/app/?pKey=1597265144208415&focus=photo
+https://www.mapillary.com/app/?pKey=1597338947830482&focus=photo
 https://www.mapillary.com/app/?pKey=1597804404428259&focus=photo
 https://www.mapillary.com/app/?pKey=1598378670886832&focus=photo
 https://www.mapillary.com/app/?pKey=1598531174351382&focus=photo
@@ -2554,6 +2619,7 @@ https://www.mapillary.com/app/?pKey=1652187728672229&focus=photo
 https://www.mapillary.com/app/?pKey=1652605275667674&focus=photo
 https://www.mapillary.com/app/?pKey=1652708268643753&focus=photo
 https://www.mapillary.com/app/?pKey=1653195045236759&focus=photo
+https://www.mapillary.com/app/?pKey=1654098542962104&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1654821835076879&focus=photo
 https://www.mapillary.com/app/?pKey=1656658205254043&focus=photo
 https://www.mapillary.com/app/?pKey=1656770456460663&focus=photo une_abeille
@@ -2568,6 +2634,7 @@ https://www.mapillary.com/app/?pKey=1658957451347132&focus=photo
 https://www.mapillary.com/app/?pKey=1659112172424838&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1659636698236449&focus=photo
 https://www.mapillary.com/app/?pKey=1659802904878644&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1660079381607082&focus=photo
 https://www.mapillary.com/app/?pKey=1661031312060322&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1661832982253497&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1662460838748516&focus=photo une_abeille
@@ -2600,9 +2667,11 @@ https://www.mapillary.com/app/?pKey=1672653970134314&focus=photo
 https://www.mapillary.com/app/?pKey=1672859357624996&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1673676891032334&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1673883804354893&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1674028540158239&focus=photo
 https://www.mapillary.com/app/?pKey=1674032244353292&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1674043189936038&focus=photo
 https://www.mapillary.com/app/?pKey=1674579353086000&focus=photo
+https://www.mapillary.com/app/?pKey=1674785240861707&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1674804067351756&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1674839354342358&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1675410376640563&focus=photo
@@ -2612,7 +2681,9 @@ https://www.mapillary.com/app/?pKey=1675834556298875&focus=photo
 https://www.mapillary.com/app/?pKey=1676294766497244&focus=photo
 https://www.mapillary.com/app/?pKey=1677136056409714&focus=photo
 https://www.mapillary.com/app/?pKey=1677778989452727&focus=photo
+https://www.mapillary.com/app/?pKey=1677976362772476&focus=photo
 https://www.mapillary.com/app/?pKey=1678841039356303&focus=photo
+https://www.mapillary.com/app/?pKey=1679228376951118&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1680584970435551&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1680921453729502&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1681679549293147&focus=photo
@@ -2649,8 +2720,10 @@ https://www.mapillary.com/app/?pKey=1691905528323503&focus=photo
 https://www.mapillary.com/app/?pKey=1692342828994128&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1692425704929371&focus=photo
 https://www.mapillary.com/app/?pKey=1692453287979944&focus=photo
+https://www.mapillary.com/app/?pKey=1692454075861578&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1693260898138931&focus=photo
 https://www.mapillary.com/app/?pKey=1693571011498645&focus=photo
+https://www.mapillary.com/app/?pKey=1693796887855573&focus=photo
 https://www.mapillary.com/app/?pKey=1694069042333025&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1694269214596067&focus=photo
 https://www.mapillary.com/app/?pKey=1695368821262064&focus=photo
@@ -2661,6 +2734,7 @@ https://www.mapillary.com/app/?pKey=1696608807783656&focus=photo
 https://www.mapillary.com/app/?pKey=1697595441082549&focus=photo
 https://www.mapillary.com/app/?pKey=1697724177627417&focus=photo
 https://www.mapillary.com/app/?pKey=1697787451923803&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1698115284072181&focus=photo
 https://www.mapillary.com/app/?pKey=1698462251006998&focus=photo
 https://www.mapillary.com/app/?pKey=1698533225020283&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1699236913951348&focus=photo
@@ -2698,11 +2772,13 @@ https://www.mapillary.com/app/?pKey=1711496382965004&focus=photo
 https://www.mapillary.com/app/?pKey=1711604266225367&focus=photo
 https://www.mapillary.com/app/?pKey=1711690876332296&focus=photo
 https://www.mapillary.com/app/?pKey=1711828539633103&focus=photo
+https://www.mapillary.com/app/?pKey=1712472752833993&focus=photo
 https://www.mapillary.com/app/?pKey=1712563026257651&focus=photo
 https://www.mapillary.com/app/?pKey=1712846052834065&focus=photo
 https://www.mapillary.com/app/?pKey=1714373999335632&focus=photo
 https://www.mapillary.com/app/?pKey=1714442976047778&focus=photo
 https://www.mapillary.com/app/?pKey=1714912742618027&focus=photo
+https://www.mapillary.com/app/?pKey=1715454745526272&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1715520482615571&focus=photo
 https://www.mapillary.com/app/?pKey=1715589603467092&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1715892336636912&focus=photo une_abeille
@@ -2726,6 +2802,7 @@ https://www.mapillary.com/app/?pKey=1720839735384022&focus=photo
 https://www.mapillary.com/app/?pKey=1721284458691185&focus=photo
 https://www.mapillary.com/app/?pKey=1721390411993605&focus=photo
 https://www.mapillary.com/app/?pKey=1721592942027454&focus=photo
+https://www.mapillary.com/app/?pKey=1722591208575116&focus=photo
 https://www.mapillary.com/app/?pKey=1723033098444534&focus=photo
 https://www.mapillary.com/app/?pKey=1723240891785105&focus=photo
 https://www.mapillary.com/app/?pKey=1723386281793921&focus=photo
@@ -2764,6 +2841,7 @@ https://www.mapillary.com/app/?pKey=1734252104080481&focus=photo
 https://www.mapillary.com/app/?pKey=1734391777827844&focus=photo
 https://www.mapillary.com/app/?pKey=1734637020627888&focus=photo
 https://www.mapillary.com/app/?pKey=1734967247322914&focus=photo
+https://www.mapillary.com/app/?pKey=1735029204850586&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1735313940567607&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1735654110598500&focus=photo
 https://www.mapillary.com/app/?pKey=1735799613851598&focus=photo
@@ -2779,6 +2857,7 @@ https://www.mapillary.com/app/?pKey=1739160183520496&focus=photo
 https://www.mapillary.com/app/?pKey=1739261330256352&focus=photo
 https://www.mapillary.com/app/?pKey=1739409313501670&focus=photo
 https://www.mapillary.com/app/?pKey=1739478063257668&focus=photo
+https://www.mapillary.com/app/?pKey=1739810560104892&focus=photo
 https://www.mapillary.com/app/?pKey=1739942116838412&focus=photo
 https://www.mapillary.com/app/?pKey=1740629296786324&focus=photo
 https://www.mapillary.com/app/?pKey=1740644390088276&focus=photo
@@ -2834,6 +2913,7 @@ https://www.mapillary.com/app/?pKey=1764302594373735&focus=photo
 https://www.mapillary.com/app/?pKey=1764583130947269&focus=photo
 https://www.mapillary.com/app/?pKey=1765011304237552&focus=photo
 https://www.mapillary.com/app/?pKey=1765167420969021&focus=photo
+https://www.mapillary.com/app/?pKey=1765321537551751&focus=photo
 https://www.mapillary.com/app/?pKey=1766894430813820&focus=photo
 https://www.mapillary.com/app/?pKey=1767145980769836&focus=photo
 https://www.mapillary.com/app/?pKey=1767206107441570&focus=photo
@@ -2871,10 +2951,13 @@ https://www.mapillary.com/app/?pKey=1784696218603979&focus=photo
 https://www.mapillary.com/app/?pKey=1785792402704099&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1785796145592702&focus=photo
 https://www.mapillary.com/app/?pKey=1786491448425505&focus=photo
+https://www.mapillary.com/app/?pKey=1786968602564752&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1787166805358975&focus=photo
 https://www.mapillary.com/app/?pKey=1787985015280910&focus=photo
+https://www.mapillary.com/app/?pKey=1788853478588112&focus=photo
 https://www.mapillary.com/app/?pKey=1789039445656176&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1789213125232464&focus=photo
+https://www.mapillary.com/app/?pKey=1789271338791973&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1790105705131442&focus=photo
 https://www.mapillary.com/app/?pKey=1791176911290022&focus=photo
 https://www.mapillary.com/app/?pKey=1791388828342122&focus=photo
@@ -2883,6 +2966,7 @@ https://www.mapillary.com/app/?pKey=1794220098518413&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1794494048035904&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1794679041270758&focus=photo
 https://www.mapillary.com/app/?pKey=1795383121721296&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1795634084587252&focus=photo
 https://www.mapillary.com/app/?pKey=1796521321176363&focus=photo
 https://www.mapillary.com/app/?pKey=1796931627507703&focus=photo
 https://www.mapillary.com/app/?pKey=1797406244332723&focus=photo
@@ -2894,6 +2978,7 @@ https://www.mapillary.com/app/?pKey=1801448980735048&focus=photo
 https://www.mapillary.com/app/?pKey=1802156363651474&focus=photo
 https://www.mapillary.com/app/?pKey=1802431300568434&focus=photo
 https://www.mapillary.com/app/?pKey=1803223654246432&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1804091790123501&focus=photo
 https://www.mapillary.com/app/?pKey=1805290233608684&focus=photo
 https://www.mapillary.com/app/?pKey=1805441723596048&focus=photo
 https://www.mapillary.com/app/?pKey=1807557540050215&focus=photo
@@ -2905,6 +2990,7 @@ https://www.mapillary.com/app/?pKey=1811280386364942&focus=photo
 https://www.mapillary.com/app/?pKey=1811718779637074&focus=photo
 https://www.mapillary.com/app/?pKey=1812420776688785&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1812612789270212&focus=photo
+https://www.mapillary.com/app/?pKey=1812748342593390&focus=photo
 https://www.mapillary.com/app/?pKey=1813659206206776&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1814500325748093&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1814835669048063&focus=photo
@@ -2943,7 +3029,9 @@ https://www.mapillary.com/app/?pKey=1837375627573857&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1838403000658399&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1838765247127380&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1838800287023881&focus=photo
+https://www.mapillary.com/app/?pKey=1839048193168675&focus=photo
 https://www.mapillary.com/app/?pKey=1839809447331934&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1840491623152307&focus=photo
 https://www.mapillary.com/app/?pKey=1841888309671357&focus=photo
 https://www.mapillary.com/app/?pKey=1841946909546552&focus=photo
 https://www.mapillary.com/app/?pKey=1842361760447201&focus=photo une_abeille
@@ -2957,6 +3045,7 @@ https://www.mapillary.com/app/?pKey=1851039052580741&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1852115222329058&focus=photo
 https://www.mapillary.com/app/?pKey=1852660622735400&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1853205192766768&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1853522152508811&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1857124458959986&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1857240724898176&focus=photo
 https://www.mapillary.com/app/?pKey=1858359008513069&focus=photo une_abeille
@@ -3001,6 +3090,8 @@ https://www.mapillary.com/app/?pKey=1903472553483625&focus=photo
 https://www.mapillary.com/app/?pKey=1904749583344666&focus=photo
 https://www.mapillary.com/app/?pKey=1905632286626150&focus=photo
 https://www.mapillary.com/app/?pKey=1907403963579599&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=1907793872965896&focus=photo
+https://www.mapillary.com/app/?pKey=1908709553499667&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1909693909515746&focus=photo
 https://www.mapillary.com/app/?pKey=1910006739490507&focus=photo
 https://www.mapillary.com/app/?pKey=1910074136640019&focus=photo une_abeille
@@ -3024,6 +3115,7 @@ https://www.mapillary.com/app/?pKey=1923008515810660&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1923874354763793&focus=photo
 https://www.mapillary.com/app/?pKey=1923880632307294&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1925285371287928&focus=photo
+https://www.mapillary.com/app/?pKey=1925415011267208&focus=photo
 https://www.mapillary.com/app/?pKey=1926128675245783&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1926418337833938&focus=photo
 https://www.mapillary.com/app/?pKey=1926972514449727&focus=photo
@@ -3050,12 +3142,14 @@ https://www.mapillary.com/app/?pKey=1940997039711247&focus=photo
 https://www.mapillary.com/app/?pKey=1941241052969049&focus=photo
 https://www.mapillary.com/app/?pKey=1941557196688881&focus=photo
 https://www.mapillary.com/app/?pKey=1942023756314245&focus=photo
+https://www.mapillary.com/app/?pKey=1942223446191457&focus=photo
 https://www.mapillary.com/app/?pKey=1942411619561586&focus=photo
 https://www.mapillary.com/app/?pKey=1944246799382559&focus=photo
 https://www.mapillary.com/app/?pKey=1945052412640546&focus=photo
 https://www.mapillary.com/app/?pKey=1945322049290823&focus=photo
 https://www.mapillary.com/app/?pKey=1945686623072372&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=1945919899163171&focus=photo
+https://www.mapillary.com/app/?pKey=1948743295637863&focus=photo
 https://www.mapillary.com/app/?pKey=1949870088849472&focus=photo
 https://www.mapillary.com/app/?pKey=1950585515453518&focus=photo
 https://www.mapillary.com/app/?pKey=1950918958758184&focus=photo
@@ -3082,6 +3176,7 @@ https://www.mapillary.com/app/?pKey=1971551413362336&focus=photo
 https://www.mapillary.com/app/?pKey=1971674673246052&focus=photo
 https://www.mapillary.com/app/?pKey=1971975189992206&focus=photo
 https://www.mapillary.com/app/?pKey=1972346689973879&focus=photo
+https://www.mapillary.com/app/?pKey=1972489236566344&focus=photo
 https://www.mapillary.com/app/?pKey=1972865469828431&focus=photo
 https://www.mapillary.com/app/?pKey=1973046496466760&focus=photo
 https://www.mapillary.com/app/?pKey=1976044829578312&focus=photo
@@ -3112,6 +3207,7 @@ https://www.mapillary.com/app/?pKey=1993128431148785&focus=photo
 https://www.mapillary.com/app/?pKey=1993129274473649&focus=photo
 https://www.mapillary.com/app/?pKey=1993452837743806&focus=photo
 https://www.mapillary.com/app/?pKey=1995037294254538&focus=photo
+https://www.mapillary.com/app/?pKey=1995815740841148&focus=photo
 https://www.mapillary.com/app/?pKey=1996402827858398&focus=photo
 https://www.mapillary.com/app/?pKey=1997133450736392&focus=photo
 https://www.mapillary.com/app/?pKey=1998052400940497&focus=photo
@@ -3165,6 +3261,7 @@ https://www.mapillary.com/app/?pKey=2043555512781349&focus=photo
 https://www.mapillary.com/app/?pKey=2044572059317855&focus=photo
 https://www.mapillary.com/app/?pKey=2045180839301361&focus=photo
 https://www.mapillary.com/app/?pKey=2046495205780395&focus=photo
+https://www.mapillary.com/app/?pKey=2046859759336244&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=2046862829066659&focus=photo
 https://www.mapillary.com/app/?pKey=2047559632352052&focus=photo
 https://www.mapillary.com/app/?pKey=2048625658925273&focus=photo
@@ -3252,6 +3349,7 @@ https://www.mapillary.com/app/?pKey=2213147752917254&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=2221390981567770&focus=photo
 https://www.mapillary.com/app/?pKey=2221750718225491&focus=photo
 https://www.mapillary.com/app/?pKey=2223664078016591&focus=photo
+https://www.mapillary.com/app/?pKey=2223672284880320&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=2224838334582123&focus=photo
 https://www.mapillary.com/app/?pKey=2224903651198906&focus=photo
 https://www.mapillary.com/app/?pKey=2225834841134426&focus=photo
@@ -3272,6 +3370,7 @@ https://www.mapillary.com/app/?pKey=2240869733448418&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=2241025552936565&focus=photo
 https://www.mapillary.com/app/?pKey=2241325802916455&focus=photo
 https://www.mapillary.com/app/?pKey=2241544546229411&focus=photo
+https://www.mapillary.com/app/?pKey=2242880696086173&focus=photo
 https://www.mapillary.com/app/?pKey=2244670862637460&focus=photo
 https://www.mapillary.com/app/?pKey=2245098155855999&focus=photo
 https://www.mapillary.com/app/?pKey=2245377689359598&focus=photo une_abeille
@@ -3283,6 +3382,7 @@ https://www.mapillary.com/app/?pKey=2251160908590895&focus=photo
 https://www.mapillary.com/app/?pKey=2253310035041302&focus=photo
 https://www.mapillary.com/app/?pKey=2253387058331123&focus=photo
 https://www.mapillary.com/app/?pKey=2253768328327530&focus=photo
+https://www.mapillary.com/app/?pKey=2257460491277557&focus=photo
 https://www.mapillary.com/app/?pKey=2257566274629035&focus=photo
 https://www.mapillary.com/app/?pKey=2258109371254526&focus=photo
 https://www.mapillary.com/app/?pKey=2259749484467816&focus=photo
@@ -3293,6 +3393,7 @@ https://www.mapillary.com/app/?pKey=2265702170459602&focus=photo
 https://www.mapillary.com/app/?pKey=2265839383777840&focus=photo
 https://www.mapillary.com/app/?pKey=2266015047105720&focus=photo
 https://www.mapillary.com/app/?pKey=2269931983551281&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=2272034799834995&focus=photo
 https://www.mapillary.com/app/?pKey=2272367713136468&focus=photo
 https://www.mapillary.com/app/?pKey=2273154329731862&focus=photo
 https://www.mapillary.com/app/?pKey=2276457949377891&focus=photo
@@ -3302,6 +3403,7 @@ https://www.mapillary.com/app/?pKey=2277198949280088&focus=photo
 https://www.mapillary.com/app/?pKey=2278966199126926&focus=photo
 https://www.mapillary.com/app/?pKey=2279327919066821&focus=photo
 https://www.mapillary.com/app/?pKey=2279464195724939&focus=photo
+https://www.mapillary.com/app/?pKey=2280335878966282&focus=photo
 https://www.mapillary.com/app/?pKey=2280480825728195&focus=photo
 https://www.mapillary.com/app/?pKey=2281218828895823&focus=photo
 https://www.mapillary.com/app/?pKey=2281773988846007&focus=photo
@@ -3314,6 +3416,7 @@ https://www.mapillary.com/app/?pKey=2295028720831106&focus=photo
 https://www.mapillary.com/app/?pKey=2295049904188956&focus=photo
 https://www.mapillary.com/app/?pKey=2296011730836449&focus=photo
 https://www.mapillary.com/app/?pKey=2296796277360889&focus=photo
+https://www.mapillary.com/app/?pKey=2297339770646780&focus=photo
 https://www.mapillary.com/app/?pKey=2303934586630425&focus=photo
 https://www.mapillary.com/app/?pKey=2304242643252187&focus=photo
 https://www.mapillary.com/app/?pKey=2307553496274625&focus=photo
@@ -3391,6 +3494,7 @@ https://www.mapillary.com/app/?pKey=2454831961376033&focus=photo
 https://www.mapillary.com/app/?pKey=24568738512743427&focus=photo
 https://www.mapillary.com/app/?pKey=24603414469253477&focus=photo
 https://www.mapillary.com/app/?pKey=2469689723229750&focus=photo
+https://www.mapillary.com/app/?pKey=2470966173113791&focus=photo
 https://www.mapillary.com/app/?pKey=2473200959553041&focus=photo
 https://www.mapillary.com/app/?pKey=24740695892209931&focus=photo
 https://www.mapillary.com/app/?pKey=2479245028938678&focus=photo
@@ -3420,6 +3524,7 @@ https://www.mapillary.com/app/?pKey=2533479100350370&focus=photo
 https://www.mapillary.com/app/?pKey=2534205156770668&focus=photo
 https://www.mapillary.com/app/?pKey=2536531793207800&focus=photo
 https://www.mapillary.com/app/?pKey=25365795499676220&focus=photo
+https://www.mapillary.com/app/?pKey=2536942073361818&focus=photo
 https://www.mapillary.com/app/?pKey=2540144979515811&focus=photo
 https://www.mapillary.com/app/?pKey=2543711142484583&focus=photo
 https://www.mapillary.com/app/?pKey=2547890845397423&focus=photo
@@ -3429,6 +3534,7 @@ https://www.mapillary.com/app/?pKey=2553657878161217&focus=photo
 https://www.mapillary.com/app/?pKey=2553790574791560&focus=photo
 https://www.mapillary.com/app/?pKey=2556101651257148&focus=photo
 https://www.mapillary.com/app/?pKey=2557969994394403&focus=photo
+https://www.mapillary.com/app/?pKey=2558027314400569&focus=photo
 https://www.mapillary.com/app/?pKey=2560267454361309&focus=photo
 https://www.mapillary.com/app/?pKey=2567311180138351&focus=photo
 https://www.mapillary.com/app/?pKey=2567799703428958&focus=photo
@@ -3448,6 +3554,7 @@ https://www.mapillary.com/app/?pKey=2600209986990074&focus=photo
 https://www.mapillary.com/app/?pKey=26077128735253528&focus=photo
 https://www.mapillary.com/app/?pKey=2608002926379448&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=2614572812393058&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=2617141351803899&focus=photo
 https://www.mapillary.com/app/?pKey=2618161915198784&focus=photo
 https://www.mapillary.com/app/?pKey=2624536794401244&focus=photo
 https://www.mapillary.com/app/?pKey=2626853367795121&focus=photo une_abeille
@@ -3460,6 +3567,7 @@ https://www.mapillary.com/app/?pKey=2641519506031692&focus=photo
 https://www.mapillary.com/app/?pKey=2646333875883664&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=2654465331654667&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=2656330271225576&focus=photo
+https://www.mapillary.com/app/?pKey=2661976440641519&focus=photo
 https://www.mapillary.com/app/?pKey=2663932047121384&focus=photo
 https://www.mapillary.com/app/?pKey=2665500613638284&focus=photo
 https://www.mapillary.com/app/?pKey=2669020723529817&focus=photo une_abeille
@@ -3497,6 +3605,7 @@ https://www.mapillary.com/app/?pKey=27594382900175972&focus=photo
 https://www.mapillary.com/app/?pKey=2761307914073920&focus=photo
 https://www.mapillary.com/app/?pKey=27641908365407517&focus=photo
 https://www.mapillary.com/app/?pKey=2765950890255071&focus=photo
+https://www.mapillary.com/app/?pKey=2766699303508642&focus=photo
 https://www.mapillary.com/app/?pKey=2768431586669643&focus=photo
 https://www.mapillary.com/app/?pKey=2770911480013577&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=27803726252547948&focus=photo
@@ -3554,6 +3663,7 @@ https://www.mapillary.com/app/?pKey=2921062944953724&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=2922878161202722&focus=photo
 https://www.mapillary.com/app/?pKey=2926523284172475&focus=photo
 https://www.mapillary.com/app/?pKey=2930056944049038&focus=photo
+https://www.mapillary.com/app/?pKey=29343258028631176&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=29345068021800772&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=2935602676590985&focus=photo
 https://www.mapillary.com/app/?pKey=29406694642294388&focus=photo une_abeille
@@ -3621,6 +3731,7 @@ https://www.mapillary.com/app/?pKey=337878642721103&focus=photo
 https://www.mapillary.com/app/?pKey=338067042698968&focus=photo
 https://www.mapillary.com/app/?pKey=3381005855376355&focus=photo
 https://www.mapillary.com/app/?pKey=338314779340515&focus=photo
+https://www.mapillary.com/app/?pKey=3386131648359379&focus=photo
 https://www.mapillary.com/app/?pKey=3386348434834407&focus=photo
 https://www.mapillary.com/app/?pKey=338660715973890&focus=photo
 https://www.mapillary.com/app/?pKey=3390673977907226&focus=photo
@@ -3670,12 +3781,14 @@ https://www.mapillary.com/app/?pKey=3567478090083560&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=3573998046105572&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=3574552109355346&focus=photo
 https://www.mapillary.com/app/?pKey=357778894085846&focus=photo
+https://www.mapillary.com/app/?pKey=3586733221617635&focus=photo
 https://www.mapillary.com/app/?pKey=3589289567962594&focus=photo
 https://www.mapillary.com/app/?pKey=3589842144640011&focus=photo
 https://www.mapillary.com/app/?pKey=359183510591927&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=359247293939728&focus=photo
 https://www.mapillary.com/app/?pKey=3605449023030542&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=3606975302875275&focus=photo
+https://www.mapillary.com/app/?pKey=3619350491714458&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=3626565487489571&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=363696150003514&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=3642329169353496&focus=photo
@@ -3701,6 +3814,7 @@ https://www.mapillary.com/app/?pKey=3685582938326310&focus=photo
 https://www.mapillary.com/app/?pKey=3688855228033931&focus=photo
 https://www.mapillary.com/app/?pKey=3689882534598412&focus=photo
 https://www.mapillary.com/app/?pKey=3692710897612469&focus=photo
+https://www.mapillary.com/app/?pKey=3696579717257789&focus=photo
 https://www.mapillary.com/app/?pKey=3700394576941054&focus=photo
 https://www.mapillary.com/app/?pKey=3700907840122426&focus=photo
 https://www.mapillary.com/app/?pKey=3704411369871765&focus=photo
@@ -3735,6 +3849,7 @@ https://www.mapillary.com/app/?pKey=3761661514100465&focus=photo
 https://www.mapillary.com/app/?pKey=3762444917402395&focus=photo
 https://www.mapillary.com/app/?pKey=3763565067290313&focus=photo
 https://www.mapillary.com/app/?pKey=3765503143690191&focus=photo
+https://www.mapillary.com/app/?pKey=3766312640282971&focus=photo
 https://www.mapillary.com/app/?pKey=3768589083451229&focus=photo
 https://www.mapillary.com/app/?pKey=3769802736567278&focus=photo
 https://www.mapillary.com/app/?pKey=3775326682783649&focus=photo
@@ -3798,6 +3913,7 @@ https://www.mapillary.com/app/?pKey=3861114160837653&focus=photo
 https://www.mapillary.com/app/?pKey=386423194424121&focus=photo
 https://www.mapillary.com/app/?pKey=3865345317039355&focus=photo
 https://www.mapillary.com/app/?pKey=3866802220262663&focus=photo
+https://www.mapillary.com/app/?pKey=3867103230193988&focus=photo
 https://www.mapillary.com/app/?pKey=3867279826933266&focus=photo
 https://www.mapillary.com/app/?pKey=3867977180158508&focus=photo
 https://www.mapillary.com/app/?pKey=3868003203428520&focus=photo
@@ -3829,6 +3945,7 @@ https://www.mapillary.com/app/?pKey=3902210070061738&focus=photo
 https://www.mapillary.com/app/?pKey=3903487043229119&focus=photo
 https://www.mapillary.com/app/?pKey=3903910836486986&focus=photo
 https://www.mapillary.com/app/?pKey=3905795546329182&focus=photo
+https://www.mapillary.com/app/?pKey=3906513096235652&focus=photo
 https://www.mapillary.com/app/?pKey=3906635609552767&focus=photo
 https://www.mapillary.com/app/?pKey=3911137495875055&focus=photo
 https://www.mapillary.com/app/?pKey=3911507345800732&focus=photo
@@ -3853,8 +3970,10 @@ https://www.mapillary.com/app/?pKey=392463433934352&focus=photo
 https://www.mapillary.com/app/?pKey=3927852807447065&focus=photo
 https://www.mapillary.com/app/?pKey=393040903865057&focus=photo
 https://www.mapillary.com/app/?pKey=393098857073135&focus=photo
+https://www.mapillary.com/app/?pKey=393246027059189&focus=photo
 https://www.mapillary.com/app/?pKey=3934080240158130&focus=photo
 https://www.mapillary.com/app/?pKey=3936971826537709&focus=photo
+https://www.mapillary.com/app/?pKey=393812363668102&focus=photo
 https://www.mapillary.com/app/?pKey=393820577131318&focus=photo
 https://www.mapillary.com/app/?pKey=3939304103017224&focus=photo
 https://www.mapillary.com/app/?pKey=394052010310822&focus=photo
@@ -3871,6 +3990,7 @@ https://www.mapillary.com/app/?pKey=394831990365041&focus=photo
 https://www.mapillary.com/app/?pKey=395076693537918&focus=photo
 https://www.mapillary.com/app/?pKey=3951094565162908&focus=photo
 https://www.mapillary.com/app/?pKey=395243956984348&focus=photo
+https://www.mapillary.com/app/?pKey=3953778311526836&focus=photo
 https://www.mapillary.com/app/?pKey=3953875691509357&focus=photo
 https://www.mapillary.com/app/?pKey=395390310171736&focus=photo
 https://www.mapillary.com/app/?pKey=395401976838105&focus=photo
@@ -3929,7 +4049,9 @@ https://www.mapillary.com/app/?pKey=4035638373336260&focus=photo
 https://www.mapillary.com/app/?pKey=4038131869814680&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=4040206056215082&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=404694352706177&focus=photo
+https://www.mapillary.com/app/?pKey=4047532692143649&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=405995052551727&focus=photo
+https://www.mapillary.com/app/?pKey=406648415820203&focus=photo
 https://www.mapillary.com/app/?pKey=406687722482350&focus=photo
 https://www.mapillary.com/app/?pKey=4073706346233323&focus=photo
 https://www.mapillary.com/app/?pKey=408162588998591&focus=photo
@@ -3979,6 +4101,7 @@ https://www.mapillary.com/app/?pKey=418453351061359&focus=photo
 https://www.mapillary.com/app/?pKey=418454377736974&focus=photo
 https://www.mapillary.com/app/?pKey=418533934391161&focus=photo
 https://www.mapillary.com/app/?pKey=4187036648250355&focus=photo
+https://www.mapillary.com/app/?pKey=418754011266916&focus=photo
 https://www.mapillary.com/app/?pKey=418839314417453&focus=photo
 https://www.mapillary.com/app/?pKey=418952501011452&focus=photo
 https://www.mapillary.com/app/?pKey=419118637895419&focus=photo
@@ -4012,6 +4135,7 @@ https://www.mapillary.com/app/?pKey=425152463939775&focus=photo
 https://www.mapillary.com/app/?pKey=425292546969292&focus=photo
 https://www.mapillary.com/app/?pKey=425400540589074&focus=photo
 https://www.mapillary.com/app/?pKey=425581610569147&focus=photo
+https://www.mapillary.com/app/?pKey=425594566939305&focus=photo
 https://www.mapillary.com/app/?pKey=425605926948724&focus=photo
 https://www.mapillary.com/app/?pKey=425653613910065&focus=photo
 https://www.mapillary.com/app/?pKey=425682427227988&focus=photo
@@ -4019,6 +4143,7 @@ https://www.mapillary.com/app/?pKey=425774100549726&focus=photo
 https://www.mapillary.com/app/?pKey=425791050554175&focus=photo
 https://www.mapillary.com/app/?pKey=4258261821164223&focus=photo
 https://www.mapillary.com/app/?pKey=425865800245897&focus=photo
+https://www.mapillary.com/app/?pKey=425915183864471&focus=photo
 https://www.mapillary.com/app/?pKey=426283747170919&focus=photo
 https://www.mapillary.com/app/?pKey=426295643534704&focus=photo
 https://www.mapillary.com/app/?pKey=426491350469844&focus=photo
@@ -4072,6 +4197,7 @@ https://www.mapillary.com/app/?pKey=436618392784038&focus=photo
 https://www.mapillary.com/app/?pKey=436871495746265&focus=photo
 https://www.mapillary.com/app/?pKey=4370110316548713&focus=photo
 https://www.mapillary.com/app/?pKey=437070232350012&focus=photo
+https://www.mapillary.com/app/?pKey=437203089003157&focus=photo
 https://www.mapillary.com/app/?pKey=437302036137422&focus=photo
 https://www.mapillary.com/app/?pKey=437445705652748&focus=photo
 https://www.mapillary.com/app/?pKey=437513438970851&focus=photo
@@ -4125,6 +4251,7 @@ https://www.mapillary.com/app/?pKey=448835814881625&focus=photo
 https://www.mapillary.com/app/?pKey=448967397830574&focus=photo
 https://www.mapillary.com/app/?pKey=4490378517866894&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=449163924407608&focus=photo
+https://www.mapillary.com/app/?pKey=449423111082346&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=449500201583315&focus=photo
 https://www.mapillary.com/app/?pKey=4497284403819451&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=449875397683800&focus=photo
@@ -4135,6 +4262,7 @@ https://www.mapillary.com/app/?pKey=451165494158244&focus=photo
 https://www.mapillary.com/app/?pKey=451296014628664&focus=photo
 https://www.mapillary.com/app/?pKey=451344730802917&focus=photo
 https://www.mapillary.com/app/?pKey=451403074626992&focus=photo
+https://www.mapillary.com/app/?pKey=451743737431011&focus=photo
 https://www.mapillary.com/app/?pKey=451807464584050&focus=photo
 https://www.mapillary.com/app/?pKey=452009367876745&focus=photo
 https://www.mapillary.com/app/?pKey=452161144023133&focus=photo
@@ -4152,6 +4280,7 @@ https://www.mapillary.com/app/?pKey=453890034375825&focus=photo
 https://www.mapillary.com/app/?pKey=4539135739735080&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=454783730982250&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=455046501025782&focus=photo
+https://www.mapillary.com/app/?pKey=455320070338656&focus=photo
 https://www.mapillary.com/app/?pKey=455350180333423&focus=photo
 https://www.mapillary.com/app/?pKey=455753250355623&focus=photo
 https://www.mapillary.com/app/?pKey=455797597533672&focus=photo
@@ -4179,6 +4308,7 @@ https://www.mapillary.com/app/?pKey=461051396387937&focus=photo
 https://www.mapillary.com/app/?pKey=461088813656377&focus=photo
 https://www.mapillary.com/app/?pKey=461205956371082&focus=photo
 https://www.mapillary.com/app/?pKey=461215460306271&focus=photo
+https://www.mapillary.com/app/?pKey=461393209585432&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=461412869683626&focus=photo
 https://www.mapillary.com/app/?pKey=461506009676515&focus=photo
 https://www.mapillary.com/app/?pKey=461711346923037&focus=photo
@@ -4206,6 +4336,7 @@ https://www.mapillary.com/app/?pKey=465631832551463&focus=photo
 https://www.mapillary.com/app/?pKey=465828376482209&focus=photo
 https://www.mapillary.com/app/?pKey=465853725860353&focus=photo
 https://www.mapillary.com/app/?pKey=466065053149307&focus=photo
+https://www.mapillary.com/app/?pKey=466130933139831&focus=photo
 https://www.mapillary.com/app/?pKey=466315713124982&focus=photo
 https://www.mapillary.com/app/?pKey=466388522449859&focus=photo
 https://www.mapillary.com/app/?pKey=466535286429305&focus=photo
@@ -4290,6 +4421,7 @@ https://www.mapillary.com/app/?pKey=480832464993283&focus=photo
 https://www.mapillary.com/app/?pKey=481298814883518&focus=photo
 https://www.mapillary.com/app/?pKey=481758544824707&focus=photo
 https://www.mapillary.com/app/?pKey=481778778183708&focus=photo
+https://www.mapillary.com/app/?pKey=481957661488592&focus=photo
 https://www.mapillary.com/app/?pKey=4820592371501862&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=484004341307713&focus=photo
 https://www.mapillary.com/app/?pKey=484147364672078&focus=photo
@@ -4352,6 +4484,7 @@ https://www.mapillary.com/app/?pKey=506674295685085&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=506775705571042&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=506899721831909&focus=photo
 https://www.mapillary.com/app/?pKey=506934922260575&focus=photo une_abeille
+https://www.mapillary.com/app/?pKey=507011152329945&focus=photo
 https://www.mapillary.com/app/?pKey=507160228969872&focus=photo
 https://www.mapillary.com/app/?pKey=507243545627624&focus=photo
 https://www.mapillary.com/app/?pKey=507509535456190&focus=photo
@@ -4360,6 +4493,7 @@ https://www.mapillary.com/app/?pKey=507972722050162&focus=photo
 https://www.mapillary.com/app/?pKey=508216058862537&focus=photo
 https://www.mapillary.com/app/?pKey=508653288664771&focus=photo
 https://www.mapillary.com/app/?pKey=508757788647414&focus=photo
+https://www.mapillary.com/app/?pKey=509018205452784&focus=photo
 https://www.mapillary.com/app/?pKey=509450475253857&focus=photo
 https://www.mapillary.com/app/?pKey=509559821948378&focus=photo
 https://www.mapillary.com/app/?pKey=509712995236793&focus=photo
@@ -4385,6 +4519,7 @@ https://www.mapillary.com/app/?pKey=511709671680009&focus=photo
 https://www.mapillary.com/app/?pKey=511733835100635&focus=photo
 https://www.mapillary.com/app/?pKey=511857835170344&focus=photo
 https://www.mapillary.com/app/?pKey=511874205002342&focus=photo
+https://www.mapillary.com/app/?pKey=511967788478229&focus=photo
 https://www.mapillary.com/app/?pKey=512032291734687&focus=photo
 https://www.mapillary.com/app/?pKey=512059805066958&focus=photo
 https://www.mapillary.com/app/?pKey=512568435037063&focus=photo
@@ -4443,6 +4578,7 @@ https://www.mapillary.com/app/?pKey=516836881165576&focus=photo
 https://www.mapillary.com/app/?pKey=516849557820474&focus=photo
 https://www.mapillary.com/app/?pKey=517056031306836&focus=photo
 https://www.mapillary.com/app/?pKey=517068704474464&focus=photo
+https://www.mapillary.com/app/?pKey=517089744486950&focus=photo
 https://www.mapillary.com/app/?pKey=517198104529751&focus=photo
 https://www.mapillary.com/app/?pKey=517305934548365&focus=photo
 https://www.mapillary.com/app/?pKey=517408891079233&focus=photo
@@ -4466,6 +4602,7 @@ https://www.mapillary.com/app/?pKey=518930957616407&focus=photo
 https://www.mapillary.com/app/?pKey=518933494261659&focus=photo
 https://www.mapillary.com/app/?pKey=519114100937008&focus=photo
 https://www.mapillary.com/app/?pKey=519151394376701&focus=photo
+https://www.mapillary.com/app/?pKey=519177194266256&focus=photo
 https://www.mapillary.com/app/?pKey=519178627775123&focus=photo
 https://www.mapillary.com/app/?pKey=519194437618392&focus=photo
 https://www.mapillary.com/app/?pKey=519259944214869&focus=photo
@@ -4507,6 +4644,7 @@ https://www.mapillary.com/app/?pKey=522122817354730&focus=photo
 https://www.mapillary.com/app/?pKey=522124434055762&focus=photo
 https://www.mapillary.com/app/?pKey=522267590771861&focus=photo
 https://www.mapillary.com/app/?pKey=522284717354111&focus=photo
+https://www.mapillary.com/app/?pKey=522354257325619&focus=photo
 https://www.mapillary.com/app/?pKey=522365614037632&focus=photo
 https://www.mapillary.com/app/?pKey=522452417322902&focus=photo
 https://www.mapillary.com/app/?pKey=522573314030762&focus=photo
@@ -4564,6 +4702,7 @@ https://www.mapillary.com/app/?pKey=526841096869589&focus=photo
 https://www.mapillary.com/app/?pKey=526850076939179&focus=photo
 https://www.mapillary.com/app/?pKey=526861273489814&focus=photo
 https://www.mapillary.com/app/?pKey=526951303301790&focus=photo
+https://www.mapillary.com/app/?pKey=526969443499797&focus=photo
 https://www.mapillary.com/app/?pKey=526984056754341&focus=photo
 https://www.mapillary.com/app/?pKey=527208246786843&focus=photo
 https://www.mapillary.com/app/?pKey=527236513419885&focus=photo
@@ -4633,6 +4772,7 @@ https://www.mapillary.com/app/?pKey=531696603050739&focus=photo
 https://www.mapillary.com/app/?pKey=531998092895716&focus=photo
 https://www.mapillary.com/app/?pKey=532095089568176&focus=photo
 https://www.mapillary.com/app/?pKey=532203472778879&focus=photo
+https://www.mapillary.com/app/?pKey=532232329560260&focus=photo
 https://www.mapillary.com/app/?pKey=532233019430863&focus=photo
 https://www.mapillary.com/app/?pKey=532273389444075&focus=photo
 https://www.mapillary.com/app/?pKey=532314956048616&focus=photo
@@ -4667,6 +4807,8 @@ https://www.mapillary.com/app/?pKey=533915415950168&focus=photo
 https://www.mapillary.com/app/?pKey=533956782676006&focus=photo
 https://www.mapillary.com/app/?pKey=533975022581364&focus=photo
 https://www.mapillary.com/app/?pKey=534018015897567&focus=photo
+https://www.mapillary.com/app/?pKey=534112226023350&focus=photo
+https://www.mapillary.com/app/?pKey=534283125875109&focus=photo
 https://www.mapillary.com/app/?pKey=534332679203918&focus=photo
 https://www.mapillary.com/app/?pKey=534418612564840&focus=photo
 https://www.mapillary.com/app/?pKey=534440249200634&focus=photo
@@ -4694,6 +4836,7 @@ https://www.mapillary.com/app/?pKey=536043925803685&focus=photo
 https://www.mapillary.com/app/?pKey=536097535692560&focus=photo
 https://www.mapillary.com/app/?pKey=536166625676124&focus=photo
 https://www.mapillary.com/app/?pKey=536309919341365&focus=photo
+https://www.mapillary.com/app/?pKey=536415982544886&focus=photo
 https://www.mapillary.com/app/?pKey=536596855665135&focus=photo
 https://www.mapillary.com/app/?pKey=536663669001607&focus=photo
 https://www.mapillary.com/app/?pKey=536672898981112&focus=photo
@@ -4710,8 +4853,10 @@ https://www.mapillary.com/app/?pKey=537688025860397&focus=photo
 https://www.mapillary.com/app/?pKey=537704798868825&focus=photo
 https://www.mapillary.com/app/?pKey=537730905526581&focus=photo
 https://www.mapillary.com/app/?pKey=537882935646848&focus=photo
+https://www.mapillary.com/app/?pKey=537916855665245&focus=photo
 https://www.mapillary.com/app/?pKey=537924479130598&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=537963285547726&focus=photo
+https://www.mapillary.com/app/?pKey=537993688845441&focus=photo
 https://www.mapillary.com/app/?pKey=538014978840646&focus=photo
 https://www.mapillary.com/app/?pKey=538074132179408&focus=photo
 https://www.mapillary.com/app/?pKey=538161565831890&focus=photo
@@ -4726,6 +4871,7 @@ https://www.mapillary.com/app/?pKey=539014625438609&focus=photo
 https://www.mapillary.com/app/?pKey=539049255393040&focus=photo
 https://www.mapillary.com/app/?pKey=539141268977373&focus=photo
 https://www.mapillary.com/app/?pKey=539318502180996&focus=photo
+https://www.mapillary.com/app/?pKey=539345592128658&focus=photo
 https://www.mapillary.com/app/?pKey=539391959026659&focus=photo
 https://www.mapillary.com/app/?pKey=539434668673139&focus=photo
 https://www.mapillary.com/app/?pKey=539794362328095&focus=photo
@@ -4746,6 +4892,7 @@ https://www.mapillary.com/app/?pKey=540911518857663&focus=photo
 https://www.mapillary.com/app/?pKey=541089565383396&focus=photo
 https://www.mapillary.com/app/?pKey=541222932105588&focus=photo
 https://www.mapillary.com/app/?pKey=541233531942622&focus=photo
+https://www.mapillary.com/app/?pKey=541335608638379&focus=photo
 https://www.mapillary.com/app/?pKey=541378308481576&focus=photo
 https://www.mapillary.com/app/?pKey=541392245495507&focus=photo
 https://www.mapillary.com/app/?pKey=541624918460608&focus=photo
@@ -4802,6 +4949,7 @@ https://www.mapillary.com/app/?pKey=548056027972370&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=548110034838370&focus=photo
 https://www.mapillary.com/app/?pKey=548175520926867&focus=photo
 https://www.mapillary.com/app/?pKey=548260241267123&focus=photo
+https://www.mapillary.com/app/?pKey=548478917771670&focus=photo
 https://www.mapillary.com/app/?pKey=548511404362695&focus=photo
 https://www.mapillary.com/app/?pKey=548721791179971&focus=photo
 https://www.mapillary.com/app/?pKey=548755234233994&focus=photo
@@ -4883,6 +5031,7 @@ https://www.mapillary.com/app/?pKey=555624810270629&focus=photo
 https://www.mapillary.com/app/?pKey=555628656883061&focus=photo
 https://www.mapillary.com/app/?pKey=555677366984612&focus=photo
 https://www.mapillary.com/app/?pKey=555738420192309&focus=photo
+https://www.mapillary.com/app/?pKey=555853090254402&focus=photo
 https://www.mapillary.com/app/?pKey=556000750141337&focus=photo
 https://www.mapillary.com/app/?pKey=556006056961634&focus=photo
 https://www.mapillary.com/app/?pKey=556142930273126&focus=photo
@@ -4893,7 +5042,10 @@ https://www.mapillary.com/app/?pKey=556539307053523&focus=photo
 https://www.mapillary.com/app/?pKey=556555303454375&focus=photo
 https://www.mapillary.com/app/?pKey=556628843541289&focus=photo
 https://www.mapillary.com/app/?pKey=556669030378418&focus=photo
+https://www.mapillary.com/app/?pKey=556794376756125&focus=photo
+https://www.mapillary.com/app/?pKey=556824396997782&focus=photo
 https://www.mapillary.com/app/?pKey=556981943486220&focus=photo
+https://www.mapillary.com/app/?pKey=557037230200110&focus=photo
 https://www.mapillary.com/app/?pKey=557041930036833&focus=photo
 https://www.mapillary.com/app/?pKey=557140730110127&focus=photo
 https://www.mapillary.com/app/?pKey=557212283665187&focus=photo
@@ -4920,6 +5072,7 @@ https://www.mapillary.com/app/?pKey=558687649891814&focus=photo
 https://www.mapillary.com/app/?pKey=558694656706072&focus=photo
 https://www.mapillary.com/app/?pKey=558789033234757&focus=photo
 https://www.mapillary.com/app/?pKey=558828026625967&focus=photo
+https://www.mapillary.com/app/?pKey=558912229963673&focus=photo
 https://www.mapillary.com/app/?pKey=558979190020991&focus=photo
 https://www.mapillary.com/app/?pKey=559052346582702&focus=photo
 https://www.mapillary.com/app/?pKey=559145450100555&focus=photo
@@ -4991,9 +5144,11 @@ https://www.mapillary.com/app/?pKey=563646359385278&focus=photo
 https://www.mapillary.com/app/?pKey=563725916170282&focus=photo
 https://www.mapillary.com/app/?pKey=563884826021251&focus=photo
 https://www.mapillary.com/app/?pKey=563938319469547&focus=photo
+https://www.mapillary.com/app/?pKey=564104526298995&focus=photo
 https://www.mapillary.com/app/?pKey=564341739470058&focus=photo
 https://www.mapillary.com/app/?pKey=564351176537019&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=564360872759494&focus=photo
+https://www.mapillary.com/app/?pKey=564490796158118&focus=photo
 https://www.mapillary.com/app/?pKey=564540272928144&focus=photo
 https://www.mapillary.com/app/?pKey=564546002770283&focus=photo
 https://www.mapillary.com/app/?pKey=564694942620234&focus=photo
@@ -5028,6 +5183,7 @@ https://www.mapillary.com/app/?pKey=565947812620528&focus=photo
 https://www.mapillary.com/app/?pKey=565976615774858&focus=photo
 https://www.mapillary.com/app/?pKey=565981969322802&focus=photo
 https://www.mapillary.com/app/?pKey=565982619331954&focus=photo
+https://www.mapillary.com/app/?pKey=566049749327974&focus=photo
 https://www.mapillary.com/app/?pKey=566088992432848&focus=photo
 https://www.mapillary.com/app/?pKey=566165372578754&focus=photo
 https://www.mapillary.com/app/?pKey=566179969289858&focus=photo
@@ -5042,6 +5198,7 @@ https://www.mapillary.com/app/?pKey=566700249160602&focus=photo
 https://www.mapillary.com/app/?pKey=566710945814496&focus=photo
 https://www.mapillary.com/app/?pKey=566775502692603&focus=photo
 https://www.mapillary.com/app/?pKey=566821035730961&focus=photo
+https://www.mapillary.com/app/?pKey=566876912540692&focus=photo
 https://www.mapillary.com/app/?pKey=567050149096825&focus=photo
 https://www.mapillary.com/app/?pKey=567123299186606&focus=photo
 https://www.mapillary.com/app/?pKey=567159669165931&focus=photo
@@ -5061,6 +5218,7 @@ https://www.mapillary.com/app/?pKey=567849249043770&focus=photo
 https://www.mapillary.com/app/?pKey=567972362277542&focus=photo
 https://www.mapillary.com/app/?pKey=567993785681420&focus=photo
 https://www.mapillary.com/app/?pKey=568001425737280&focus=photo
+https://www.mapillary.com/app/?pKey=568108385749511&focus=photo
 https://www.mapillary.com/app/?pKey=568144079220500&focus=photo
 https://www.mapillary.com/app/?pKey=568157762243351&focus=photo
 https://www.mapillary.com/app/?pKey=568167218986735&focus=photo
@@ -5128,6 +5286,7 @@ https://www.mapillary.com/app/?pKey=574171628287976&focus=photo
 https://www.mapillary.com/app/?pKey=574252614957833&focus=photo
 https://www.mapillary.com/app/?pKey=574282645041281&focus=photo
 https://www.mapillary.com/app/?pKey=574516975106615&focus=photo
+https://www.mapillary.com/app/?pKey=574536041584661&focus=photo
 https://www.mapillary.com/app/?pKey=574668428552121&focus=photo
 https://www.mapillary.com/app/?pKey=574679625083203&focus=photo
 https://www.mapillary.com/app/?pKey=574731401661628&focus=photo
@@ -5185,6 +5344,7 @@ https://www.mapillary.com/app/?pKey=582094304503195&focus=photo
 https://www.mapillary.com/app/?pKey=582399314216594&focus=photo
 https://www.mapillary.com/app/?pKey=582657907455561&focus=photo
 https://www.mapillary.com/app/?pKey=582983134084332&focus=photo
+https://www.mapillary.com/app/?pKey=583302054032570&focus=photo
 https://www.mapillary.com/app/?pKey=583888297327619&focus=photo
 https://www.mapillary.com/app/?pKey=584304570927479&focus=photo
 https://www.mapillary.com/app/?pKey=584418267250039&focus=photo
@@ -5210,6 +5370,7 @@ https://www.mapillary.com/app/?pKey=591720946752183&focus=photo
 https://www.mapillary.com/app/?pKey=592078376488285&focus=photo
 https://www.mapillary.com/app/?pKey=592269049831299&focus=photo
 https://www.mapillary.com/app/?pKey=593402306345388&focus=photo
+https://www.mapillary.com/app/?pKey=593907449628551&focus=photo
 https://www.mapillary.com/app/?pKey=594558926332002&focus=photo
 https://www.mapillary.com/app/?pKey=596650639357152&focus=photo
 https://www.mapillary.com/app/?pKey=599957789027760&focus=photo
@@ -5329,6 +5490,7 @@ https://www.mapillary.com/app/?pKey=773870784832227&focus=photo
 https://www.mapillary.com/app/?pKey=773985248485488&focus=photo
 https://www.mapillary.com/app/?pKey=774025751790100&focus=photo
 https://www.mapillary.com/app/?pKey=7742869769149769&focus=photo
+https://www.mapillary.com/app/?pKey=774575308095036&focus=photo
 https://www.mapillary.com/app/?pKey=775023611931963&focus=photo
 https://www.mapillary.com/app/?pKey=775152245107145&focus=photo
 https://www.mapillary.com/app/?pKey=776767064535156&focus=photo
@@ -5463,6 +5625,7 @@ https://www.mapillary.com/app/?pKey=8358300947626253&focus=photo
 https://www.mapillary.com/app/?pKey=8362730440429598&focus=photo
 https://www.mapillary.com/app/?pKey=836717318638763&focus=photo
 https://www.mapillary.com/app/?pKey=837229918301108&focus=photo
+https://www.mapillary.com/app/?pKey=837534355237724&focus=photo
 https://www.mapillary.com/app/?pKey=837593691580596&focus=photo
 https://www.mapillary.com/app/?pKey=837694825195923&focus=photo
 https://www.mapillary.com/app/?pKey=8377410075710452&focus=photo
@@ -5509,9 +5672,11 @@ https://www.mapillary.com/app/?pKey=846359787687092&focus=photo
 https://www.mapillary.com/app/?pKey=846448271034579&focus=photo
 https://www.mapillary.com/app/?pKey=846503624043616&focus=photo
 https://www.mapillary.com/app/?pKey=846672664307984&focus=photo
+https://www.mapillary.com/app/?pKey=846788307656993&focus=photo
 https://www.mapillary.com/app/?pKey=8467926716659134&focus=photo
 https://www.mapillary.com/app/?pKey=846914437644599&focus=photo
 https://www.mapillary.com/app/?pKey=846966817276331&focus=photo
+https://www.mapillary.com/app/?pKey=847145010954441&focus=photo
 https://www.mapillary.com/app/?pKey=8471576649630066&focus=photo
 https://www.mapillary.com/app/?pKey=847264977240890&focus=photo
 https://www.mapillary.com/app/?pKey=847522477467216&focus=photo
@@ -5533,6 +5698,7 @@ https://www.mapillary.com/app/?pKey=849025940552599&focus=photo
 https://www.mapillary.com/app/?pKey=849054397390048&focus=photo
 https://www.mapillary.com/app/?pKey=849246950368827&focus=photo
 https://www.mapillary.com/app/?pKey=8492563114145675&focus=photo
+https://www.mapillary.com/app/?pKey=849412807352512&focus=photo
 https://www.mapillary.com/app/?pKey=849455730591967&focus=photo
 https://www.mapillary.com/app/?pKey=849469267009505&focus=photo
 https://www.mapillary.com/app/?pKey=849530317008036&focus=photo
@@ -5581,11 +5747,13 @@ https://www.mapillary.com/app/?pKey=8522870091130406&focus=photo
 https://www.mapillary.com/app/?pKey=852346946709636&focus=photo
 https://www.mapillary.com/app/?pKey=852368193551718&focus=photo
 https://www.mapillary.com/app/?pKey=8523788227674332&focus=photo
+https://www.mapillary.com/app/?pKey=8525350420923748&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=852635480380972&focus=photo
 https://www.mapillary.com/app/?pKey=8526583004074868&focus=photo
 https://www.mapillary.com/app/?pKey=8526977764035133&focus=photo
 https://www.mapillary.com/app/?pKey=852733740355258&focus=photo
 https://www.mapillary.com/app/?pKey=852821677016728&focus=photo
+https://www.mapillary.com/app/?pKey=852867360165581&focus=photo
 https://www.mapillary.com/app/?pKey=852879566644975&focus=photo
 https://www.mapillary.com/app/?pKey=853168180140113&focus=photo
 https://www.mapillary.com/app/?pKey=853433343613037&focus=photo
@@ -5630,6 +5798,7 @@ https://www.mapillary.com/app/?pKey=8570532703030710&focus=photo
 https://www.mapillary.com/app/?pKey=8573526322724409&focus=photo
 https://www.mapillary.com/app/?pKey=857518756539826&focus=photo
 https://www.mapillary.com/app/?pKey=857558086580548&focus=photo
+https://www.mapillary.com/app/?pKey=857689499882466&focus=photo
 https://www.mapillary.com/app/?pKey=857874296466243&focus=photo
 https://www.mapillary.com/app/?pKey=858034329859339&focus=photo
 https://www.mapillary.com/app/?pKey=858107839868927&focus=photo
@@ -5657,6 +5826,7 @@ https://www.mapillary.com/app/?pKey=860350276205490&focus=photo
 https://www.mapillary.com/app/?pKey=860457232735342&focus=photo
 https://www.mapillary.com/app/?pKey=8605491719518655&focus=photo
 https://www.mapillary.com/app/?pKey=860653426216027&focus=photo
+https://www.mapillary.com/app/?pKey=860675699539224&focus=photo
 https://www.mapillary.com/app/?pKey=860792009375719&focus=photo
 https://www.mapillary.com/app/?pKey=861413346174205&focus=photo
 https://www.mapillary.com/app/?pKey=8615065141890842&focus=photo
@@ -5677,6 +5847,7 @@ https://www.mapillary.com/app/?pKey=862935209262012&focus=photo
 https://www.mapillary.com/app/?pKey=863156032263460&focus=photo
 https://www.mapillary.com/app/?pKey=863516685899634&focus=photo
 https://www.mapillary.com/app/?pKey=863521375966978&focus=photo
+https://www.mapillary.com/app/?pKey=863633165916178&focus=photo
 https://www.mapillary.com/app/?pKey=863682072561940&focus=photo
 https://www.mapillary.com/app/?pKey=863713579276817&focus=photo
 https://www.mapillary.com/app/?pKey=863735465544273&focus=photo
@@ -5705,9 +5876,12 @@ https://www.mapillary.com/app/?pKey=866088362308603&focus=photo
 https://www.mapillary.com/app/?pKey=866287502359454&focus=photo
 https://www.mapillary.com/app/?pKey=8663802187018841&focus=photo
 https://www.mapillary.com/app/?pKey=8664855750242613&focus=photo
+https://www.mapillary.com/app/?pKey=8666566423422590&focus=photo
 https://www.mapillary.com/app/?pKey=8667972933298918&focus=photo
+https://www.mapillary.com/app/?pKey=866929142243836&focus=photo
 https://www.mapillary.com/app/?pKey=8669332749754582&focus=photo
 https://www.mapillary.com/app/?pKey=867219035594414&focus=photo
+https://www.mapillary.com/app/?pKey=867231025477841&focus=photo
 https://www.mapillary.com/app/?pKey=867283765541936&focus=photo
 https://www.mapillary.com/app/?pKey=867379862130227&focus=photo
 https://www.mapillary.com/app/?pKey=867661958809510&focus=photo
@@ -5781,6 +5955,7 @@ https://www.mapillary.com/app/?pKey=878357117721302&focus=photo
 https://www.mapillary.com/app/?pKey=8784463084931987&focus=photo
 https://www.mapillary.com/app/?pKey=878598727677559&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=8787044101412362&focus=photo
+https://www.mapillary.com/app/?pKey=8788167251234929&focus=photo
 https://www.mapillary.com/app/?pKey=8788275064617209&focus=photo
 https://www.mapillary.com/app/?pKey=878878131027233&focus=photo
 https://www.mapillary.com/app/?pKey=879048764410870&focus=photo
@@ -5789,6 +5964,7 @@ https://www.mapillary.com/app/?pKey=879221187263415&focus=photo
 https://www.mapillary.com/app/?pKey=879352087596390&focus=photo
 https://www.mapillary.com/app/?pKey=8793582470692063&focus=photo
 https://www.mapillary.com/app/?pKey=879375607668201&focus=photo
+https://www.mapillary.com/app/?pKey=879612587296466&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=879756937593445&focus=photo
 https://www.mapillary.com/app/?pKey=8798449013533750&focus=photo
 https://www.mapillary.com/app/?pKey=879877120993023&focus=photo
@@ -5812,11 +5988,14 @@ https://www.mapillary.com/app/?pKey=882176910650075&focus=photo
 https://www.mapillary.com/app/?pKey=882500157179896&focus=photo
 https://www.mapillary.com/app/?pKey=882603210693534&focus=photo
 https://www.mapillary.com/app/?pKey=883272050449062&focus=photo
+https://www.mapillary.com/app/?pKey=883281497206089&focus=photo
 https://www.mapillary.com/app/?pKey=883318733770539&focus=photo
+https://www.mapillary.com/app/?pKey=883416553916908&focus=photo
 https://www.mapillary.com/app/?pKey=883720593901778&focus=photo
 https://www.mapillary.com/app/?pKey=883734433735443&focus=photo
 https://www.mapillary.com/app/?pKey=883932437171152&focus=photo
 https://www.mapillary.com/app/?pKey=8840462126002722&focus=photo
+https://www.mapillary.com/app/?pKey=884067963821613&focus=photo
 https://www.mapillary.com/app/?pKey=884137287029522&focus=photo
 https://www.mapillary.com/app/?pKey=884150773686707&focus=photo
 https://www.mapillary.com/app/?pKey=884431683661733&focus=photo
@@ -5832,6 +6011,7 @@ https://www.mapillary.com/app/?pKey=885605556853361&focus=photo
 https://www.mapillary.com/app/?pKey=886096973634845&focus=photo
 https://www.mapillary.com/app/?pKey=886118293526548&focus=photo
 https://www.mapillary.com/app/?pKey=886138673182932&focus=photo
+https://www.mapillary.com/app/?pKey=886214976950041&focus=photo
 https://www.mapillary.com/app/?pKey=886549333606680&focus=photo
 https://www.mapillary.com/app/?pKey=8866085483454864&focus=photo
 https://www.mapillary.com/app/?pKey=886808716499908&focus=photo
@@ -5868,6 +6048,7 @@ https://www.mapillary.com/app/?pKey=890759253153880&focus=photo
 https://www.mapillary.com/app/?pKey=890804526386592&focus=photo
 https://www.mapillary.com/app/?pKey=891143819344718&focus=photo
 https://www.mapillary.com/app/?pKey=891144753166275&focus=photo
+https://www.mapillary.com/app/?pKey=891151539635592&focus=photo
 https://www.mapillary.com/app/?pKey=891161523177541&focus=photo
 https://www.mapillary.com/app/?pKey=891371659310146&focus=photo
 https://www.mapillary.com/app/?pKey=891393262925172&focus=photo une_abeille
@@ -5912,6 +6093,7 @@ https://www.mapillary.com/app/?pKey=895805708763663&focus=photo
 https://www.mapillary.com/app/?pKey=896054885433947&focus=photo
 https://www.mapillary.com/app/?pKey=896218525470854&focus=photo
 https://www.mapillary.com/app/?pKey=896262772442952&focus=photo
+https://www.mapillary.com/app/?pKey=896343962460765&focus=photo
 https://www.mapillary.com/app/?pKey=896401222069528&focus=photo
 https://www.mapillary.com/app/?pKey=896508162037360&focus=photo
 https://www.mapillary.com/app/?pKey=896524205738441&focus=photo
@@ -5934,6 +6116,7 @@ https://www.mapillary.com/app/?pKey=898043541910642&focus=photo
 https://www.mapillary.com/app/?pKey=898171861852922&focus=photo
 https://www.mapillary.com/app/?pKey=898196395182089&focus=photo
 https://www.mapillary.com/app/?pKey=898259088485478&focus=photo
+https://www.mapillary.com/app/?pKey=898289445563883&focus=photo
 https://www.mapillary.com/app/?pKey=898421458489731&focus=photo
 https://www.mapillary.com/app/?pKey=898519148900579&focus=photo
 https://www.mapillary.com/app/?pKey=898611318881597&focus=photo
@@ -5961,6 +6144,7 @@ https://www.mapillary.com/app/?pKey=900566641989051&focus=photo
 https://www.mapillary.com/app/?pKey=900621414911688&focus=photo
 https://www.mapillary.com/app/?pKey=900833638809734&focus=photo
 https://www.mapillary.com/app/?pKey=9008473849171639&focus=photo
+https://www.mapillary.com/app/?pKey=900920388666789&focus=photo
 https://www.mapillary.com/app/?pKey=900930441996883&focus=photo
 https://www.mapillary.com/app/?pKey=901070568185627&focus=photo
 https://www.mapillary.com/app/?pKey=901090764824689&focus=photo
@@ -6055,7 +6239,9 @@ https://www.mapillary.com/app/?pKey=909941913827544&focus=photo
 https://www.mapillary.com/app/?pKey=909994037855942&focus=photo
 https://www.mapillary.com/app/?pKey=910404787212514&focus=photo
 https://www.mapillary.com/app/?pKey=910462554339783&focus=photo
+https://www.mapillary.com/app/?pKey=910539560410153&focus=photo
 https://www.mapillary.com/app/?pKey=910557404307354&focus=photo
+https://www.mapillary.com/app/?pKey=910615400526171&focus=photo
 https://www.mapillary.com/app/?pKey=910662410390376&focus=photo
 https://www.mapillary.com/app/?pKey=910737237195035&focus=photo
 https://www.mapillary.com/app/?pKey=910855617045990&focus=photo
@@ -6089,6 +6275,7 @@ https://www.mapillary.com/app/?pKey=913622560094048&focus=photo
 https://www.mapillary.com/app/?pKey=913645746837987&focus=photo
 https://www.mapillary.com/app/?pKey=913799434136622&focus=photo
 https://www.mapillary.com/app/?pKey=913830380125573&focus=photo
+https://www.mapillary.com/app/?pKey=913990600599691&focus=photo
 https://www.mapillary.com/app/?pKey=914211090117360&focus=photo
 https://www.mapillary.com/app/?pKey=914388436788696&focus=photo
 https://www.mapillary.com/app/?pKey=914404893897911&focus=photo
@@ -6228,6 +6415,7 @@ https://www.mapillary.com/app/?pKey=9444087838940317&focus=photo
 https://www.mapillary.com/app/?pKey=944603060830741&focus=photo
 https://www.mapillary.com/app/?pKey=944694534159301&focus=photo
 https://www.mapillary.com/app/?pKey=945485010745358&focus=photo
+https://www.mapillary.com/app/?pKey=945825280717098&focus=photo
 https://www.mapillary.com/app/?pKey=945987720694998&focus=photo
 https://www.mapillary.com/app/?pKey=946026160686173&focus=photo
 https://www.mapillary.com/app/?pKey=946387880652492&focus=photo
@@ -6238,6 +6426,7 @@ https://www.mapillary.com/app/?pKey=947711267190965&focus=photo
 https://www.mapillary.com/app/?pKey=948925573731305&focus=photo
 https://www.mapillary.com/app/?pKey=949047647064148&focus=photo
 https://www.mapillary.com/app/?pKey=949431380542212&focus=photo
+https://www.mapillary.com/app/?pKey=949573063670944&focus=photo
 https://www.mapillary.com/app/?pKey=950016036963178&focus=photo
 https://www.mapillary.com/app/?pKey=950423930465792&focus=photo
 https://www.mapillary.com/app/?pKey=950693683747554&focus=photo
@@ -6253,6 +6442,7 @@ https://www.mapillary.com/app/?pKey=952593076705581&focus=photo
 https://www.mapillary.com/app/?pKey=953893426772836&focus=photo
 https://www.mapillary.com/app/?pKey=954334020052669&focus=photo
 https://www.mapillary.com/app/?pKey=955206256646136&focus=photo
+https://www.mapillary.com/app/?pKey=955226019201653&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=955269483430914&focus=photo
 https://www.mapillary.com/app/?pKey=955408429978993&focus=photo
 https://www.mapillary.com/app/?pKey=955479283289726&focus=photo
@@ -6295,6 +6485,7 @@ https://www.mapillary.com/app/?pKey=968524721619068&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=968564031747962&focus=photo
 https://www.mapillary.com/app/?pKey=969155681924389&focus=photo
 https://www.mapillary.com/app/?pKey=970550624810462&focus=photo
+https://www.mapillary.com/app/?pKey=970652388205370&focus=photo
 https://www.mapillary.com/app/?pKey=970773224858002&focus=photo
 https://www.mapillary.com/app/?pKey=970819201470815&focus=photo
 https://www.mapillary.com/app/?pKey=970907685658022&focus=photo une_abeille
@@ -6314,6 +6505,7 @@ https://www.mapillary.com/app/?pKey=975665498008359&focus=photo
 https://www.mapillary.com/app/?pKey=975959161322707&focus=photo
 https://www.mapillary.com/app/?pKey=976994681716843&focus=photo une_abeille
 https://www.mapillary.com/app/?pKey=977702561041020&focus=photo
+https://www.mapillary.com/app/?pKey=978381610716182&focus=photo
 https://www.mapillary.com/app/?pKey=978971790661059&focus=photo
 https://www.mapillary.com/app/?pKey=981516280658595&focus=photo
 https://www.mapillary.com/app/?pKey=982294123909337&focus=photo
