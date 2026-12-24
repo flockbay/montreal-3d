@@ -5,6 +5,7 @@ import {
   cutting,
   fineness,
   hideUnseen,
+  knowingIn,
   pieces,
   sides,
 } from "./app/villeray/pieces.ts";
@@ -183,7 +184,7 @@ test("what a hidden group holds stays hidden, since its meshes show themselves a
   stand.add(afar);
   stand.visible = false;
   world.add(near, stand);
-  hideUnseen(world, camera, false);
+  hideUnseen(knowingIn(world), camera, false);
   const drawn = [];
   world.traverseVisible((o) => drawn.push(o));
   assert.ok(drawn.includes(near));

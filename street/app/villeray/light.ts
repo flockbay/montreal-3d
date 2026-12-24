@@ -74,6 +74,9 @@ export function daylight(size: number) {
   const placed = suns.map(() => ({ at: new T.Vector3(Infinity), extent: 0 }));
   // Which of the maps no longer show what casts a shadow.
   const stale = [true, true];
+  // Which of them were set down elsewhere. These cannot wait.
+  const moved = [true, true];
+  let since = Infinity;
   const basis = new T.Matrix4();
   function place(i: number, x: number, y: number, z: number, extent: number) {
     const sun = suns[i];
@@ -114,18 +117,22 @@ export function daylight(size: number) {
     },
     /**
      * Readies the maps that have to be drawn again, one in each frame unless they start from
-     * nothing. Says whether there was one.
+     * nothing. While more is `coming`, what changed waits for it, though not for long. Says
+     * whether there was one.
      */
-    refresh(render: T.WebGLRenderer) {
-      const first = stale.indexOf(true);
+    refresh(render: T.WebGLRenderer, coming = false) {
+      const now = performance.now();
+      if (stale.includes(true)) since = Math.min(since, now);
+      const first = coming && now - since < 300 ? moved.indexOf(true) : stale.indexOf(true);
       if (first < 0) return false;
       const empty = suns.some((s) => !s.shadow.map);
       suns.forEach(({ shadow }, i) => {
         if (!stale[i] || (i !== first && !empty)) return;
         shadow.map ??= shadowSheet(size);
         shadow.needsUpdate = true;
-        stale[i] = false;
+        stale[i] = moved[i] = false;
       });
+      if (!stale.includes(true)) since = Infinity;
       return (render.shadowMap.needsUpdate = true);
     },
     /** Moves the shadow maps to the view. */
@@ -144,7 +151,7 @@ export function daylight(size: number) {
         )
           return;
         place(i, x, y, z, e);
-        stale[i] = true;
+        stale[i] = moved[i] = true;
       });
     },
     frame(n: number) {

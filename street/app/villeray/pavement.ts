@@ -4,7 +4,8 @@ import { forecourtGeometry, type Approach, type Yard } from "./slabs";
 import { blades } from "./grass";
 import { land, landBody, landGlsl } from "./land";
 import { pavingScans, surfaceShader } from "../paving";
-import { pavementHeight, sidewalkGeometry } from "./slabs";
+import type { Chore } from "./chores";
+import { pavementHeight, sidewalkGeometry, sidewalksAround } from "./slabs";
 import { pitGeometry, pitsAround, treePits } from "./treePits";
 import { bikeColors, type Streets } from "./curb";
 import * as T from "three";
@@ -190,6 +191,13 @@ export function pavement(
         );
       }
       laid.set(x, z);
+    },
+    /** Lays and paints the ground around a place, a little at a time. */
+    *move(x: number, z: number, approaches: Approach[]): Chore {
+      for (const _ of sidewalksAround(walks, data.heights, x, z, paved)) yield;
+      this.lay(x, z, approaches);
+      yield;
+      this.update(x, z);
     },
     update(x: number, z: number, approaches?: Approach[]) {
       this.lay(x, z, approaches);

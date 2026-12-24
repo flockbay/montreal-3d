@@ -137,7 +137,27 @@ export function sidewalkGeometry(
   cz: number,
   known = new Map<Point[][], Paved>(),
 ) {
-  const near: Float32Array[][] = [];
+  const near = [...sidewalksAround(walks, heights, cx, cz, known)];
+  const g = new T.BufferGeometry();
+  ["position", "uv", "normal"].forEach((name, k) => {
+    const whole = new Float32Array(near.reduce((n, parts) => n + parts[k].length, 0));
+    let at = 0;
+    for (const parts of near) {
+      whole.set(parts[k], at);
+      at += parts[k].length;
+    }
+    g.setAttribute(name, new T.BufferAttribute(whole, name === "uv" ? 2 : 3));
+  });
+  return g;
+}
+/** The sidewalks around a place, one by one. Those made before come from `known`. */
+export function* sidewalksAround(
+  walks: Point[][][],
+  heights: number[],
+  cx: number,
+  cz: number,
+  known: Map<Point[][], Paved>,
+) {
   for (const rings of walks) {
     let walk = known.get(rings);
     if (!walk) {
@@ -151,19 +171,8 @@ export function sidewalkGeometry(
       walk.parts = undefined;
       continue;
     }
-    near.push((walk.parts ??= sidewalk(rings, heights)));
+    yield (walk.parts ??= sidewalk(rings, heights));
   }
-  const g = new T.BufferGeometry();
-  ["position", "uv", "normal"].forEach((name, k) => {
-    const whole = new Float32Array(near.reduce((n, parts) => n + parts[k].length, 0));
-    let at = 0;
-    for (const parts of near) {
-      whole.set(parts[k], at);
-      at += parts[k].length;
-    }
-    g.setAttribute(name, new T.BufferAttribute(whole, name === "uv" ? 2 : 3));
-  });
-  return g;
 }
 /** The points of one sidewalk, their place along it and the way they face. */
 function sidewalk(rings: Point[][], heights: number[]) {

@@ -320,6 +320,12 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
      * goes on with other work.
      */
     async prepare(part: T.Object3D, camera: T.Camera, world?: T.Scene) {
+      // Markings, cables and far crowns are single sheets. Drawn back then front, each would have
+      // its material readied twice in every frame. Glass around something `hollow` shows its far side through its near.
+      part.traverse((o) => {
+        for (const m of [(o as T.Mesh).material ?? []].flat())
+          if (m.transparent && m.side === T.DoubleSide && !m.userData.hollow) m.forceSinglePass = true;
+      });
       render.setRenderTarget(picture);
       const ready = render.compileAsync(part, camera, world);
       render.setRenderTarget(null);

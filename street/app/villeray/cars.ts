@@ -293,6 +293,7 @@ export async function carFleet(
           transparent: true,
           depthWrite: false,
           side: T.DoubleSide,
+          userData: { hollow: true },
           blending: T.CustomBlending,
           blendSrc: T.OneFactor,
           blendDst: T.OneMinusSrcAlphaFactor,

@@ -7,7 +7,7 @@ import { Sight } from "./sight";
 import { chores } from "./chores";
 import { lighten } from "./uploads";
 import { film } from "./film";
-import { fineness, hideUnseen } from "./pieces";
+import { fineness, hideUnseen, knowingIn } from "./pieces";
 import { around as cityAround } from "./around";
 import { landmarks } from "./landmarks/index";
 import { gestures, glide } from "./navigation";
@@ -722,7 +722,8 @@ export async function start(
   const sight = new Sight();
   // Whether the last frame drew a shadow map.
   let cast = false;
-  let owed: (() => void)[] = [];
+  let owed: (() => void)[] = [],
+    knowing = knowingIn(world);
   const stood = new T.Vector3(),
     faced = new T.Quaternion();
   function draw(time: number) {
@@ -781,7 +782,8 @@ export async function start(
       arrived = true;
       center = [t.x, t.z];
       const { approaches } = close!;
-      owed = [...others, () => paths.update(place.x, place.z, approaches)];
+      owed = others;
+      work.give("ground", paths.move(place.x, place.z, approaches));
       light.renew();
     }
     architecture.visible = municipalOn && r < frontsUpTo;
@@ -845,6 +847,7 @@ export async function start(
       // Nothing in the world moves by itself, so only what came needs its place worked out.
       if (changed || arrived || task || building) {
         lighten(world);
+        knowing = knowingIn(world);
         world.updateMatrixWorld();
         changed = false;
       }
@@ -852,9 +855,9 @@ export async function start(
       if (lit) water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
     lit = true;
-    const casting = light.refresh(render);
+    const casting = light.refresh(render, owed.length > 0 || work.waiting());
     if (casting) lens.reset();
-    if (dirty || casting || cast) hideUnseen(world, camera, casting);
+    if (dirty || casting || cast) hideUnseen(knowing, camera, casting);
     cast = casting;
     const flowing = water?.flow(camera, time, dirty) ?? false;
     water?.frame(lens.taken);

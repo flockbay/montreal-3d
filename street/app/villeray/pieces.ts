@@ -36,13 +36,17 @@ export type Showing = T.Mesh & { shows: (eye: T.Vector3) => boolean };
  * Hides the meshes of which nothing shows, because even an empty one takes time. While a shadow
  * map is drawn they all stay, since the light sees other sides than the eye.
  */
-export function hideUnseen(world: T.Object3D, camera: T.Camera, casting: boolean) {
-  eye.setFromMatrixPosition(camera.matrixWorld);
-  const place = eye.clone();
-  world.traverseVisible((o) => {
-    for (const mesh of o.children as Showing[])
-      if (mesh.shows) mesh.visible = casting || mesh.shows(place);
+export function hideUnseen(knowing: Showing[], camera: T.Camera, casting: boolean) {
+  const place = new T.Vector3().setFromMatrixPosition(camera.matrixWorld);
+  for (const mesh of knowing) mesh.visible = casting || mesh.shows(place);
+}
+/** The meshes of a world that know whether they show. */
+export function knowingIn(world: T.Object3D) {
+  const found: Showing[] = [];
+  world.traverse((o) => {
+    if ((o as Partial<Showing>).shows) found.push(o as Showing);
   });
+  return found;
 }
 /** Which triangles of a shape a piece draws, and from where. */
 export type PieceCut = {

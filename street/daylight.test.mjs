@@ -53,3 +53,18 @@ test("shadow maps follow the view in steps and grow with its range", () => {
     assert.ok(way.distanceTo(light.direction) < 1e-6);
   }
 });
+
+test("shadows wait for what is still coming, unless their map was set down elsewhere", () => {
+  const light = daylight(1024),
+    render = { shadowMap: {} };
+  light.follow(0, 0, 0, 100);
+  assert.ok(light.refresh(render, true), "the first maps are drawn at once");
+  assert.ok(!light.refresh(render, true));
+  light.renew();
+  assert.ok(!light.refresh(render, true), "a change waits");
+  assert.ok(light.refresh(render, false), "until nothing more comes");
+  assert.ok(light.refresh(render, false), "one map in each frame");
+  assert.ok(!light.refresh(render, false));
+  light.follow(500, 0, 500, 100);
+  assert.ok(light.refresh(render, true), "a map elsewhere cannot wait");
+});

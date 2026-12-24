@@ -221,8 +221,12 @@ export class Seating {
     strips.vertexColors = true;
     this.far = new T.Mesh(g, strips);
     const most = phone ? 500 : 1500;
-    this.near = new T.InstancedMesh(seatShape(), material, most);
-    this.middle = new T.InstancedMesh(plainSeat(), material, this.count);
+    // One material for single meshes and rows of copies would change its program at every turn.
+    const chairs = material.clone() as T.MeshLambertMaterial;
+    chairs.onBeforeCompile = material.onBeforeCompile;
+    chairs.customProgramCacheKey = () => "stadium-chairs";
+    this.near = new T.InstancedMesh(seatShape(), chairs, most);
+    this.middle = new T.InstancedMesh(plainSeat(), chairs, this.count);
     const bounds = new T.Sphere(new T.Vector3(-20, 5, 30), 120);
     for (const mesh of [this.near, this.middle]) {
       mesh.instanceColor = new T.InstancedBufferAttribute(
