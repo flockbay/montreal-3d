@@ -11,6 +11,7 @@ import {
   plateWidth,
   tallestPlate,
 } from "./parkingSigns";
+import { drawAgain } from "./pictures.ts";
 type Elevation = (x: number, z: number) => number;
 
 export function network(routes: Route[], elevation: Elevation) {
@@ -47,7 +48,19 @@ export function network(routes: Route[], elevation: Elevation) {
   net.renderOrder = 5;
   return net;
 }
+/** The faces of the parking signs around the viewer. It only ever grows. */
+export function signSheet() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 0;
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return { canvas, texture };
+}
+export type SignSheet = ReturnType<typeof signSheet>;
+
 export function signs(
+  sheet: SignSheet,
   poles: Pole[],
   elevation: Elevation,
   x: number,
@@ -79,9 +92,9 @@ export function signs(
   const ratio = Math.min(1, 4096 / (cols * plateUnits), 4096 / (rows * cell));
   const cw = Math.floor(plateUnits * ratio),
     ch = Math.floor(cell * ratio);
-  const atlas = document.createElement("canvas");
-  atlas.width = cw * cols;
-  atlas.height = ch * rows;
+  const { canvas: atlas, texture } = sheet;
+  const room = (used: number, now: number) => Math.max(now, 256 * Math.ceil(used / 256));
+  drawAgain(texture, atlas, [room(cw * cols, atlas.width), room(ch * rows, atlas.height)]);
   const ctx = atlas.getContext("2d")!;
   const coords: number[] = [],
     uvs: number[] = [],
@@ -137,13 +150,10 @@ export function signs(
       owners.push(p, p);
     });
   });
-  const tex = new T.CanvasTexture(atlas);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 8;
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(coords, 3));
   geo.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
-  const faces = new T.Mesh(geo, new T.MeshBasicMaterial({ map: tex, alphaTest: 0.5 }));
+  const faces = new T.Mesh(geo, new T.MeshBasicMaterial({ map: texture, alphaTest: 0.5 }));
   faces.userData.poles = owners;
   group.add(board, posts, faces);
   return group;

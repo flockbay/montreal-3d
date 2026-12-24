@@ -1342,7 +1342,7 @@ export function facadeMeshes(
       rows.push([craft(d), frame, fit]);
       yield;
     }
-    const full = yield* instances(rows, size / 3);
+    const full = yield* instances(rows, size);
     full.name = "full";
     yield;
     block.plants = garden(rows);
@@ -1353,7 +1353,7 @@ export function facadeMeshes(
     group.add((block.full = full));
   }
   function* simplify(block: Block) {
-    const plain = yield* instances(block.fitted, size / 2);
+    const plain = yield* instances(block.fitted, size);
     plain.name = "plain";
     for (const o of plain.children) o.castShadow = o.receiveShadow = true;
     group.add((block.plain = plain));

@@ -20,7 +20,7 @@ import {
   type Store,
 } from "./shops";
 import { shopStreet } from "./storefront";
-import { network, signs, pickPole } from "./streetFurniture";
+import { network, signs, signSheet, pickPole } from "./streetFurniture";
 import { parkScene, type Park } from "./park";
 import { stadium } from "./landmarks/stadium";
 import { streetLife } from "./streetLife";
@@ -624,6 +624,7 @@ export async function start(
   const target = () => (walking ? camera.position : orbit.target);
   let close: ReturnType<typeof details> | undefined,
     center: Point = [Infinity, Infinity];
+  const plateSheet = signSheet();
   function discard() {
     if (!close) return;
     if (poles) {
@@ -631,7 +632,6 @@ export async function start(
       for (const m of poles.children)
         if (m instanceof T.Mesh) {
           m.geometry.dispose();
-          m.material.map?.dispose();
           m.material.dispose();
           if (m instanceof T.InstancedMesh) m.dispose();
         }
@@ -744,7 +744,7 @@ export async function start(
       else fronts.clear();
       close.castShadow = true;
       close.receiveShadow = true;
-      poles = signs(streets.poles, y, t.x, t.z);
+      poles = signs(plateSheet, streets.poles, y, t.x, t.z);
       world.add(close, poles);
       nearby.approach(t.x, t.z, middle + 110);
       architecture.focus(t.x, t.z, near, middle);
@@ -1286,6 +1286,7 @@ export async function start(
     cancelAnimationFrame(frame);
     orbit.dispose();
     texture.dispose();
+    plateSheet.texture.dispose();
     paths.dispose();
     water?.drain();
     trees.dispose();

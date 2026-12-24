@@ -31,6 +31,7 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] [Draw all of Parc Jarry](LEARNINGS.md#parc-jarry): fields, courts, pools and stadium.
 - [x] [Run the park method on the other Villeray parks without tracing anything by hand](LEARNINGS.md#second-pass).
 - [ ] Measure memory and frame time on a real iPhone.
+- [ ] Halve the draw calls of a close view: each holds up to 1.4 MB on the graphics chip ([why](LEARNINGS.md#moving-memory)).
 - [ ] Add a few people, if they can look right up close.
 - [x] [Read 804 more homes on six streets](LEARNINGS.md#six-streets). 733 drawn.
 - [x] [Read the remaining homes with five city panoramas without leaves](LEARNINGS.md#main-streets).

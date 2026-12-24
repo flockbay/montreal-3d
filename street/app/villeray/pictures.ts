@@ -78,14 +78,15 @@ export function shownOnce<M extends T.Texture>(texture: M) {
   return texture;
 }
 
-/** Empties a canvas to draw its picture again. Both sizes of the old one leave memory. */
+/**
+ * Empties a canvas to draw its picture again. The chip takes the new one into the room of the
+ * old, because room it is asked for again and again piles up faster than it is given back.
+ */
 export function drawAgain(texture: T.CanvasTexture, canvas: HTMLCanvasElement, [wide, tall]: number[]) {
-  texture.dispose();
+  if (canvas.width !== wide || canvas.height !== tall) texture.dispose();
   canvas.width = wide;
   canvas.height = tall;
-  texture.image = canvas;
   texture.needsUpdate = true;
-  shownOnce(texture);
 }
 
 /** Loads pictures that are only looked at, never drawn on or read again. */

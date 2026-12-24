@@ -48,6 +48,19 @@ Every block was raised without a browser, and level surfaces of different colour
 - *Limits.* Walls and sidewalks were sampled by eye only.
 - *Next test.* Sweep the lanes and a neighbouring district the same way.
 
+<a id="moving-memory"></a>
+## 2026-12-23 | Why does graphics memory grow while the view moves?
+
+Measured on the mini with Chrome's graphics process, gliding for 72 s from 7413 rue Drolet at phone size, then hopping through the façade tour.
+
+- **Repainted pictures.** The ground, the shop signs and the parking signs were thrown away and made again at each new place, about 2 GB over 60 stops. The chip gives that room back slowly. Each now keeps one picture and repaints it. While gliding, the shipped version (026a35c) climbs from 1,219 to 1,519 MB; this one goes from 1,063 to 1,141 MB.
+- **Draw calls.** The chip keeps a work area for each call of every frame in flight, about 0.6 MB at phone size and 1.4 MB on a desktop, whatever the call draws: one box costs as much as a thousand. It never gives them back. Fewer triangles in more calls had therefore cost memory. Homes are now grouped by 80 m, walls by 600 m and road markings by 450 m. Frame times did not change. After 24 stops at phone size: 1,811 MB, against 1,915 MB for the shipped version.
+- **Rejected.** Waiting for each frame to finish before the next saves 1.2 GB on a desktop but cuts motion to a third of its frames.
+
+**Limitations.** At desktop size, close to the fronts, this version still holds about 0.5 GB more than the shipped one, because it makes more calls. No iPhone was measured.
+
+**Next test.** Join the walls, panels and grounds near the viewer into fewer calls, then measure on an iPhone.
+
 <a id="lighter-everywhere"></a>
 ## 2026-12-23 | What still makes the viewer crash on phones and stutter on desktops?
 

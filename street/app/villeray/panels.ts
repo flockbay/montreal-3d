@@ -107,7 +107,7 @@ export class Walls {
     g.setAttribute("tone", new T.BufferAttribute(this.tones.whole(), 4, true));
     g.setIndex(quads(this.count));
     g.boundingSphere = bounds(positions);
-    return sides(g, material, { cell: 300, owners: this.owners });
+    return sides(g, material, { cell: 600, owners: this.owners });
   }
 }
 function quads(count: number) {
@@ -206,7 +206,7 @@ export class Panels {
     g.setAttribute("look", new T.BufferAttribute(this.looks.whole(), 4));
     g.setIndex(quads(this.count));
     g.boundingSphere = bounds(positions);
-    return sides(g, material, { cell: 300, owners: this.owners });
+    return sides(g, material, { cell: 600, owners: this.owners });
   }
 }
 

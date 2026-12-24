@@ -665,7 +665,7 @@ export function roadworks(
   for (const [key, row] of squares) {
     row.forEach((m, i) => {
       if (m.indices.length)
-        for (const mesh of m.meshes(flat, phone ? 225 : 450))
+        for (const mesh of m.meshes(flat, 450))
           add(mesh, 1 + i * 2);
     });
     squares.delete(key);
