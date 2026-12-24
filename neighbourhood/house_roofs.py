@@ -125,6 +125,8 @@ def cover(d, footprint=None, depth=11):
         )
         reach = area.bounds[3]
         area = sh.union_all([area, sh.box(-width / 2, reach - 0.5, width / 2, 0)])
+        # A share of a roof may lie beside the wall it was given to.
+        area = max(sh.get_parts(area), key=lambda part: part.area)
     d["sheets"] = d.get("sheets", []) + pitched(area, roof, d["height"])
 
 

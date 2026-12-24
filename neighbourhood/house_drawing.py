@@ -7,7 +7,7 @@ import numpy as np
 
 from neighbourhood import house_climb, house_craft, house_inset, house_parts, house_site, house_trim
 from neighbourhood.block_architect import cells
-from neighbourhood.house_blocks import over_bays, face, holes, segments
+from neighbourhood.house_blocks import over_bays, face, holes, inset_at, segments
 from neighbourhood.house_views import ABOVE, BELOW, MARGIN
 
 KINDS = {
@@ -334,6 +334,9 @@ def meet_doors(plan, yard, entrances):
         if under or id(o) not in entrances or rise <= 15:
             continue
         if not entrances[id(o)] and rise <= LEVEL:
+            recess = inset_at(plan, middle, (o[2] + o[4]) / 2)
+            if recess:
+                recess["bottom"] = 860
             o[4] = 860
             continue
         plan["decks"].append([o[1] - 27, o[3] + 27, o[4], round(out + (1.05 if rise > 45 else 0.7), 2), "low"])

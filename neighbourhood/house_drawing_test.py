@@ -240,6 +240,10 @@ class HouseDrawingTest(unittest.TestCase):
         hd.meet_doors(plan, 460, {id(plan["openings"][0]): 0})
         self.assertEqual(plan["openings"][0][4], 860)
         self.assertEqual(plan["decks"], [])
+        recess = dict(left=450, right=650, top=580, bottom=822, depth=60, color="#884433")
+        within = dict(wall=[200, 60, 1000, 860], openings=[["glazed", 500, 600, 600, 822]], decks=[], insets=[recess])
+        hd.meet_doors(within, 460, {id(within["openings"][0]): 0})
+        self.assertEqual((within["openings"][0][4], recess["bottom"]), (860, 860))
 
     def test_open_steps_match_the_stair_and_solid_ones_stay_concrete(self):
         porch = dict(entrance_steps=[dict(door="d", risers=5, steps_x=px(3.4), landing_left=px(2.5), landing_right=px(5))])

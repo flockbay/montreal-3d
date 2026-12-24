@@ -25,6 +25,11 @@ class HouseRoofsTest(unittest.TestCase):
             self.assertAlmostEqual(sum(map(plan_area, faces)), 8.8 * 12.8, 1)
             self.assertAlmostEqual(max(y for f in faces for _, y, _ in f), 8, 2)
 
+    def test_a_footprint_beside_its_front_still_gets_a_roof(self):
+        d = dict(a=[4, 0], b=[-4, 0], height=6, pitched=dict(kind="hip", rise=1.5, overhang=0, **LOOK))
+        hr.cover(d, sh.Polygon([(-9, -9), (-4.5, -9), (-4.5, -1), (-9, -1)]))
+        self.assertGreater(sum(map(plan_area, slopes(d["sheets"]))), 30)
+
     def test_notched_footprint_stays_covered(self):
         shape = HOUSE.difference(sh.box(2, -12, 4, -9))
         faces = slopes(hr.pitched(shape, dict(kind="hip", rise=1.5, overhang=0, **LOOK), 3))
