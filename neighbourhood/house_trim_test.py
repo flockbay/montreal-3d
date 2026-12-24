@@ -91,6 +91,14 @@ class HouseTrimTest(unittest.TestCase):
             self.assertAlmostEqual((860 - bay["gable"]["eave"]) / 100, 4, delta=0.2)
             self.assertFalse(plan.get("roofline", {}).get("steps") or plan.get("covers"))
 
+    def test_a_peak_over_a_section_as_high_as_the_roof_belongs_to_the_section(self):
+        section = dict(left=px(3), right=px(5), top=py(8), projection_m=1.4, color="#804030")
+        line = dict(raised=[dict(left=px(3.1), right=px(4.5), top=py(8.6), shape="peak")], piers=[], cap="#dddddd")
+        plan, _ = drawn(dict(projecting=[section], roofline=line))
+        (bay,) = plan["bays"]
+        self.assertGreater(bay["gable"]["eave"] - bay["gable"]["top"], 40)
+        self.assertFalse(plan.get("roofline", {}).get("steps"))
+
     def test_a_low_porch_gable_stays_low_when_its_tip_is_measured_at_the_front(self):
         cover = dict(over="door", kind="gable", left=px(2), right=px(6), wall_y=py(3.8), front_y=py(3.4), depth_m=2,
                      posts=False, color="#eeeeee", post_color="#ffffff")

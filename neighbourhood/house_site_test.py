@@ -46,6 +46,16 @@ class HouseSiteTest(unittest.TestCase):
         self.assertTrue(all(0 < b[2] < 1 for b in turned), [b[2] for b in turned])
         self.assertGreater(max(y for _, p in d["sheets"] for _, y, _ in p), 9)
 
+    def test_two_doors_on_one_landing_keep_the_side_steps_at_both_ends(self):
+        doors = [opening(k, "solid_door", "entrance", x, x + 0.9, 1, 3.1) for k, x in (("l", 2.5), ("r", 4.5))]
+        steps = [dict(door=k, risers=6, steps_x=px(x), landing_left=px(2), landing_right=px(6)) for k, x in (("l", 1.8), ("r", 6.2))]
+        told = [{**TOLD, "door": "l", "leaves": "left"}, {**TOLD, "door": "r", "leaves": "right"}]
+        plan, _ = drawn(dict(steps=told), openings=doors, entrance_steps=steps)
+        low = [d for d in plan["decks"] if d[4] == "low"]
+        self.assertEqual(plan["stepSides"], ["left", "right"])
+        self.assertEqual(len(low), 2)
+        self.assertEqual(low[0][1], low[1][0])
+
     def test_side_steps_leave_the_landing_along_the_wall(self):
         _, front = drawn(dict(steps=[TOLD]), openings=[DOOR], entrance_steps=STEPS)
         plan, d = drawn(dict(steps=[{**TOLD, "leaves": "left"}]), openings=[DOOR], entrance_steps=STEPS)

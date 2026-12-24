@@ -133,8 +133,8 @@ def one_peak(trim):
     return {**trim, "covers": covers, "roofline": {**trim["roofline"], "raised": raised}}
 
 
-def gabled(trim, roof):
-    """Give each low projecting section the pointed gable over it, read as a raised roof line or as a cover."""
+def gabled(trim):
+    """Give each projecting section the pointed gable over it, read as a raised roof line or as a cover."""
     line = trim["roofline"]
     tops = [(p, p["top"], line["cap"]) for p in line["raised"] if p["shape"] == "peak"]
     tops += [(c, c["wall_y"], c["color"]) for c in trim["covers"] if c["kind"] == "gable"]
@@ -143,8 +143,8 @@ def gabled(trim, roof):
         wide = s["right"] - s["left"]
         for part, top, color in tops:
             shared = min(s["right"], part["right"]) - max(s["left"], part["left"])
-            alike = shared > 0.8 * max(wide, part["right"] - part["left"])
-            if "side" not in s and alike and s["top"] > roof and s["top"] - top > 0.25 * wide:
+            alike = shared > 0.6 * max(wide, part["right"] - part["left"])
+            if "side" not in s and alike and s["top"] - top > 0.15 * wide:
                 s = {**s, "peak": top, "peak_color": color}
                 used.append(part)
                 break

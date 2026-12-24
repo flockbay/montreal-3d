@@ -318,11 +318,22 @@ def pace(plan, yard):
         plan["going"] = max(17, min(28, int((yard - out - 20) // (longest - 1))))
 
 
+def halve(plan, deck, old, new, approach, doors, door):
+    """Put two landings in the place of one, the second with steps of its own."""
+    at = next(i for i, d in enumerate([d for d in plan["decks"] if d[4] == "low"]) if d is deck)
+    deck[:] = old
+    plan["decks"].insert(next(i for i, d in enumerate(plan["decks"]) if d is deck) + 1, new)
+    plan["approaches"].insert(at + 1, approach)
+    doors.insert(at + 1, door)
+
+
+def approach_of(plan, deck):
+    return next(a for a, d in zip(plan["approaches"], (d for d in plan["decks"] if d[4] == "low")) if d is deck)
+
+
 def part_landing(plan, deck, foot, width, doors, door):
     """Divide the landing two doors share between their own steps, when these stand apart."""
-    low = [d for d in plan["decks"] if d[4] == "low"]
-    at = next(i for i, d in enumerate(low) if d is deck)
-    there, wide, count = plan["approaches"][at]
+    there, wide, count = approach_of(plan, deck)
     if abs(foot - there) < (wide + width) / 2 + 20:
         return
     middle = round((foot * wide + there * width) / (wide + width))
@@ -330,10 +341,15 @@ def part_landing(plan, deck, foot, width, doors, door):
     old, new = (left, right) if foot > there else (right, left)
     if min(foot - new[0], new[1] - foot) < width / 2 or min(there - old[0], old[1] - there) < wide / 2:
         return
-    deck[:] = old
-    plan["decks"].insert(next(i for i, d in enumerate(plan["decks"]) if d is deck) + 1, new)
-    plan["approaches"].insert(at + 1, [foot, width, count])
-    doors.insert(at + 1, door)
+    halve(plan, deck, old, new, [foot, width, count], doors, door)
+
+
+def both_ends(plan, deck, middle, side, doors, door):
+    """Divide a shared landing whose steps leave along the wall at either end."""
+    left, right = [deck[0], middle, *deck[2:]], [middle, deck[1], *deck[2:]]
+    old, new = (left, right) if side == "right" else (right, left)
+    _, wide, count = approach_of(plan, deck)
+    halve(plan, deck, old, new, [(new[0] + new[1]) / 2, min(wide, new[1] - new[0]), count], doors, door)
 
 
 def meet_doors(plan, yard, entrances):
@@ -444,7 +460,7 @@ def draw(house, reading, level=None):
     if trim:
         gables = reading.get("gables")
         trim = house_trim.one_peak(trim)
-        trim = house_trim.with_gables(trim, reading["edges"], gables) if gables else house_trim.gabled(trim, reading["edges"]["roof"])
+        trim = house_trim.with_gables(trim, reading["edges"], gables) if gables else house_trim.gabled(trim)
     frame = Frame(house, reading, level)
     walls = [list(w) for w in house["walls"]]
     walls[0][1] -= frame.extended[0]
@@ -656,7 +672,12 @@ def draw(house, reading, level=None):
             None,
         )
         if shared:
-            if span:
+            leaves = {v["door"]: v["leaves"] for v in site["steps"]} if site else {}
+            other = next(k for k, d in zip(entries[name], (d for d in plan["decks"] if d[4] == "low")) if d is shared)
+            if {leaves.get(other), leaves.get(s["door"])} == {"left", "right"}:
+                at = sum(placed[k][i] for k in (other, s["door"]) for i in (1, 3)) / 4
+                both_ends(plan, shared, round(at), leaves[s["door"]], entries[name], s["door"])
+            elif span:
                 part_landing(plan, shared, foot, span, entries[name], s["door"])
             continue
         aside = site and any(v["door"] == s["door"] and v["leaves"] != "front" for v in site["steps"])
