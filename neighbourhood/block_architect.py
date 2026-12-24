@@ -488,8 +488,10 @@ def construct(plan, width):
         box((l + r) / 2, plan["gable"]["eave"] + 5, -60, r - l - 5, 7, 40, plan.get("cap", "#b7b4a7"))
     else:
         cap = plan.get("cap", "#b7b4a7")
-        box((l + r) / 2, t - 3, -40, r - l + 5, 7, 96, cap)
-        named("cap", 0, (l + r) / 2, t - 3, 0, r - l + 5, 7, made.get("flashing", cap), made.get("courses", 0), int(made.get("pattern", False)))
+        for a, b in house_blocks.between(plan, l, r):
+            first, over = len(boxes), 5 if (a, b) == (l, r) else 0
+            box((a + b) / 2, t - 3, -40, b - a + over, 7, 96, cap)
+            named("cap", first, (a + b) / 2, t - 3, 0, b - a + over, 7, made.get("flashing", cap), made.get("courses", 0), int(made.get("pattern", False)))
     # Cut the foundation facing around thresholds that meet the pavement.
     spans = []
     start = l
@@ -551,7 +553,7 @@ def construct(plan, width):
                 depth,
                 plan["brick"],
             )
-    for left, right, top, depth, drop, color in plan.get("eaves", []):
+    for left, right, top, depth, drop, color in house_blocks.bands(plan):
         bay = house_blocks.bay_at(plan, (left + right) / 2, top)
         front = bay["projection"] if bay else 0
         box(

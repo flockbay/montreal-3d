@@ -1,8 +1,12 @@
+import json
 import unittest
 
+import cv2 as cv
 import numpy as np
 
+from neighbourhood import camera_mounts
 from neighbourhood import house_views as hv
+from neighbourhood.block_projection import camera_rotation
 
 
 def wall(key, x0, x1, depth, parent=None):
@@ -11,7 +15,46 @@ def wall(key, x0, x1, depth, parent=None):
     return {**row, "parent": parent} if parent else row
 
 
+def frame(second, heading, tilt, computed=None):
+    """A drive's camera record: the car faces `heading`, the camera is leant by `tilt` degrees."""
+    computed = heading + 12 if computed is None else computed
+    c, s = np.cos(np.radians(computed)), np.sin(np.radians(computed))
+    level = np.array([[c, -s, 0], [0, 0, -1], [s, c, 0]])
+    leant = cv.Rodrigues(np.radians([tilt, 0.0, 0.0]))[0]
+    return {
+        "model": "Pilot Era",
+        "sequence": "drive",
+        "captured_at": second * 1000,
+        "compass_angle": heading,
+        "computed_compass_angle": computed,
+        "computed_rotation": json.dumps(cv.Rodrigues(leant @ level)[0].ravel().tolist()),
+    }
+
+
 class HouseViewsTest(unittest.TestCase):
+    def test_a_camera_recorded_upright_takes_the_lean_of_its_drive(self):
+        records = {f"g{i}": frame(i, 30, 50 + i % 3) for i in range(24)}
+        records |= {"lost": frame(200, 120, 0, 125), "half": frame(210, 210, 38, 218)}
+        put = hv.oriented_records(records)
+        for key, heading in (("lost", 132), ("half", 222)):
+            self.assertAlmostEqual(put[key]["computed_compass_angle"] % 360, heading, 0)
+            lean = np.degrees(np.arccos(camera_rotation(put[key])[2, 2]))
+            self.assertAlmostEqual(lean, 51, delta=1.1)
+        self.assertEqual(put["g3"], records["g3"])
+
+    def test_one_photo_takes_the_saved_lean_of_its_drive(self):
+        drive = {f"g{i}": frame(i, 30, 50) for i in range(24)}
+        seat = camera_mounts.mount(drive, {k: camera_rotation(m) for k, m in drive.items()})
+        lost = {"lost": frame(200, 120, 0, 125)}
+        put = camera_mounts.remounted(lost, {"drive": seat})["lost"]
+        self.assertAlmostEqual(put["computed_compass_angle"], 132, 0)
+        self.assertAlmostEqual(np.degrees(np.arccos(camera_rotation(put)[2, 2])), 50, 1)
+
+    def test_a_drive_without_a_steady_lean_keeps_its_records(self):
+        records = {f"u{i}": frame(i, 30, 0) for i in range(24)}
+        records |= {f"t{i}": frame(100 + i, 30, 30) for i in range(3)}
+        self.assertEqual(hv.oriented_records(records), records)
+
     def test_curb_ends_the_first_sidewalk(self):
         wall = dict(id="f", a=[4.0, 0.0], b=[0.0, 0.0], width=4.0)
         walk = [hv.sh.box(-5, 1.5, 9, 3), hv.sh.box(-5, 3, 9, 4.2), hv.sh.box(-5, 9, 9, 11)]

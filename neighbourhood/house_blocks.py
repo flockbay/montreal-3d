@@ -180,11 +180,43 @@ def cut(rect, zones):
     return pieces
 
 
+def raised(plan):
+    """Parts of the wall that rise above the roof line. A peak over a sloped roof band starts at its foot, before it."""
+    for step in plan.get("roofline", {}).get("steps", []):
+        middle = (step["left"] + step["right"]) / 2
+        band = next((v for v in plan.get("eaves", []) if v[0] <= middle <= v[1]), None)
+        if step["shape"] == "peak" and band:
+            _, _, top, depth, drop, _ = band
+            foot = top + drop - plan["wall"][1]
+            yield {**step, "rise": step["rise"] + foot, "foot": foot, "front": depth + 4}
+        else:
+            yield {"foot": 0, "front": 0, **step}
+
+
+def between(plan, left, right, shapes=SHAPES):
+    """Stretches of the roof line that no raised wall or pier interrupts."""
+    line = plan.get("roofline", {})
+    cuts = [(s["left"], s["right"]) for s in line.get("steps", []) if s["shape"] in shapes]
+    cuts += [(p["x"] - p["width"] / 2, p["x"] + p["width"] / 2) for p in line.get("piers", [])]
+    start = left
+    for a, b in sorted(cuts):
+        if a - start > 5 and a < right:
+            yield start, a
+        start = max(start, b)
+    if right - start > 5:
+        yield start, right
+
+
+def bands(plan):
+    """The sloped roof bands, cut where the wall rises through them."""
+    return [[a, b, *rest] for left, right, *rest in plan.get("eaves", []) for a, b in between(plan, left, right, ("flat", "arch"))]
+
+
 def outline(plan):
     """Masonry above the roof line: steps, arches, peaks and end piers, as (rect, front, cap)."""
     line = plan.get("roofline", {})
     top = plan["wall"][1]
-    for step in line.get("steps", []):
+    for step in raised(plan):
         l, r, rise, shape = (step[k] for k in ("left", "right", "rise", "shape"))
         if shape not in SHAPES or r <= l or rise <= 0:
             raise ValueError("Invalid roof step")
@@ -193,7 +225,8 @@ def outline(plan):
             u = (2 * i + 1) / count - 1
             lift = {"flat": 1, "arch": math.sqrt(max(0, 1 - 0.96 * u * u)), "peak": 1 - abs(u)}[shape]
             a, b = l + (r - l) * i / count, l + (r - l) * (i + 1) / count
-            yield (a, top - max(2, rise * lift), b, top), 0, 3
+            foot = top + step["foot"]
+            yield (a, foot - max(2, rise * lift), b, foot), step["front"], 3
     for pier in line.get("piers", []):
         x, half, rise = pier["x"], pier["width"] / 2, pier["rise"]
         if half <= 0 or rise <= 0:
@@ -634,14 +667,14 @@ def add(plan, box, rod, rail, lining, cells, named, drawn):
     house_parts.add(plan, box, lining, face, lambda l, r, t, b: clear(plan, l, r, t, b, cells), named, drawn)
     cap = plan.get("roofline", {}).get("cap", plan.get("cap", "#b7b4a7"))
     top, line = plan["wall"][1], plan.get("roofline", {})
-    for step in line.get("steps", []):
+    for step in raised(plan):
         first = drawn()
-        only = {**plan, "roofline": {"steps": [step]}}
+        only = {k: v for k, v in plan.items() if k != "eaves"} | {"roofline": {"steps": [step]}}
         for (x0, y0, x1, _), front, over in outline(only):
             box((x0 + x1) / 2, y0 - 2.5, (front - 29) / 2, x1 - x0 + over, 6, 29 + front + 8, cap)
         if step["shape"] != "flat":
             l, r, rise = step["left"], step["right"], step["rise"]
-            named("crest", first, (l + r) / 2, top - rise / 2, 0, r - l, rise, step["shape"], cap)
+            named("crest", first, (l + r) / 2, top + step["foot"] - rise / 2, step["front"], r - l, rise, step["shape"], cap)
     for (x0, y0, x1, _), front, over in outline({**plan, "roofline": {"piers": line.get("piers", [])}}):
         box((x0 + x1) / 2, y0 - 2.5, (front - 29) / 2, x1 - x0 + over, 6, 29 + front + 8, cap)
     for bay in plan.get("bays", []):

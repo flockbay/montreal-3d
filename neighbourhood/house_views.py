@@ -15,6 +15,7 @@ from neighbourhood import block_projection as projection
 from neighbourhood import photo_match
 from neighbourhood.blind_inputs import DISTRICT, inventory
 from neighbourhood.blind_planes import frame
+from neighbourhood.camera_mounts import remounted
 from neighbourhood.camera_track import lent, located
 from neighbourhood.drive_match import matched
 from neighbourhood.photo_reach import Reach
@@ -142,8 +143,12 @@ def closest(walls, plan, meta, image, pixels=180):
 
 
 def oriented(paths):
-    """Read camera records, borrowing a tilt from the same drive where one is an outlier."""
-    records = {k: json.loads(p.read_bytes()) for k, p in paths.items()}
+    return oriented_records({k: json.loads(p.read_bytes()) for k, p in paths.items()})
+
+
+def oriented_records(records):
+    """Camera records, borrowing a tilt from the same drive where one is an outlier."""
+    records = dict(records)
     pilots = {k: m for k, m in records.items() if m.get("model") == "Pilot Era"}
     tilts = {k: projection.camera_rotation(m) for k, m in pilots.items()}
     for key, m in pilots.items():
@@ -162,7 +167,7 @@ def oriented(paths):
         if donor:
             fields = ("computed_rotation", "computed_compass_angle")
             records[key] = {**m, **{f: pilots[donor][f] for f in fields}}
-    return records
+    return records | remounted(pilots)
 
 
 def brighten(image):

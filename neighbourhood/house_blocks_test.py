@@ -51,6 +51,24 @@ class HouseBlocksTest(unittest.TestCase):
             self.assertEqual(hb.face({**PLAN, "bays": [bay]}, 350, 190), 0)
             self.assertEqual(hb.face({**PLAN, "bays": [bay]}, 350, 600), 100)
 
+    def test_the_coping_stops_where_the_wall_rises_above_the_roof(self):
+        line = dict(steps=[dict(left=400, right=800, rise=60, shape="flat")], piers=[dict(x=960, width=80, rise=40)], cap="#dddddd")
+        caps = [p for p in built(roofline=line)["parts"] if p[0] == "cap"]
+        spans = [(round(p[5] - p[8] / 2, 1), round(p[5] + p[8] / 2, 1)) for p in caps]
+        self.assertEqual(spans, [(-4.0, -2.0), (2.0, 3.2)])
+        self.assertEqual(len([p for p in built()["parts"] if p[0] == "cap"]), 1)
+
+    def test_a_raised_wall_cuts_the_sloped_roof_band_and_a_peak_stands_before_it(self):
+        band = [[200, 1000, 60, 35, 90, "#555555"]]
+        flat = dict(steps=[dict(left=400, right=800, rise=60, shape="flat")], piers=[], cap="#dddddd")
+        self.assertEqual([v[:2] for v in hb.bands({**PLAN, "eaves": band, "roofline": flat})], [[200, 400], [800, 1000]])
+        peak = dict(steps=[dict(left=400, right=800, rise=60, shape="peak")], piers=[], cap="#dddddd")
+        plan = {"eaves": band, "roofline": peak}
+        self.assertEqual(hb.bands({**PLAN, **plan}), band)
+        front = [w for w in built(**plan)["wall"] if len(w) > 5 and w[5] > 0.35]
+        self.assertAlmostEqual(min(w[2] for w in front), 8 - 0.9)
+        self.assertAlmostEqual(max(w[3] for w in front), 8 + 0.6, delta=0.1)
+
     def test_gable_over_a_low_bay_narrows_to_its_point(self):
         gable = dict(left=300, right=500, peak=400, eave=450, top=200, color="#ffffff")
         bay = dict(left=300, right=500, top=200, projection=100, color="#804030", gable=gable)

@@ -104,6 +104,16 @@ class HouseDrawingTest(unittest.TestCase):
         self.assertEqual(plans["f1"]["openings"][0][4], 860)
         self.assertEqual((left, right), tuple(plans["f1"]["openings"][0][1:4:2]))
 
+    def test_a_basement_window_under_the_yard_line_moves_up_whole(self):
+        plans, info = hd.draw(HOUSE, reading(openings=[opening("b", "window", "window", 1, 2, -0.3, 0.2, 0)]))
+        self.assertEqual((plans["f1"]["openings"], info["dropped"]), ([["sash", 300, 806, 400, 856]], []))
+
+    def test_a_glass_door_in_a_well_shows_the_part_above_the_yard(self):
+        deep = lambda kind: hd.draw(HOUSE, reading(openings=[opening("b", kind, "entrance", 1, 2, -1.3, 0.8, 0)]))
+        plans, info = deep("glass_door")
+        self.assertEqual((plans["f1"]["openings"], info["dropped"]), ([["sash", 300, 780, 400, 856]], []))
+        self.assertEqual(deep("solid_door")[1]["dropped"], ["b"])
+
     def test_measured_size_reaches_the_drawing(self):
         plans, _ = hd.draw(HOUSE, reading(openings=[opening("a", "window", "window", 1, 1.7, 1, 2.8)]))
         self.assertEqual(plans["f1"]["openings"], [["sash", 300, 580, 370, 760]])

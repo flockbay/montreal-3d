@@ -422,7 +422,9 @@ def merged(out):
         path = out / "steps" / f"{key}.json"
         if path.exists():
             reading["steps"] = {s["door"]: s for s in json.loads(path.read_bytes())}
-    return readings
+    # A home read again beside its drawing replaces everything read before.
+    second = {p.stem: json.loads(p.read_bytes())["reading"] for p in (out / "second").glob("*.json")}
+    return readings | {k: v for k, v in second.items() if k in readings}
 
 
 if __name__ == "__main__":

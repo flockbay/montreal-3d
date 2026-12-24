@@ -31,6 +31,9 @@ KINDS = {
     "louvre": "louvre",
 }
 DOORS = {"glazed", "small", "side", "double", "slider"}
+GLASS = {"glazed", "side", "double"}
+# Basement windows slip under the yard line by up to this many centimetres.
+LIFT = 45
 DEPTH = 1.2
 FLUSH = 0.2
 LOWEST = 2.6
@@ -227,6 +230,16 @@ def snapped(values, tolerance):
         level = round(median(v for _, v in group))
         result.update({k: level for k, _ in group})
     return result
+
+
+def basement(kind, head, foot, sill):
+    """Fit a basement opening above the yard: its kind, top and bottom. `sill` is where its own bottom was measured."""
+    if kind not in DOORS | {"garage"} and sill > 856:
+        return kind, head - min(LIFT, sill - 856), 856
+    if kind in GLASS and 35 <= 860 - head < 120:
+        # The door stands in a well, and the yard hides its lower part.
+        return "sash", head, 856
+    return kind, head, foot
 
 
 def too_small(o):
@@ -458,7 +471,10 @@ def draw(house, reading, level=None):
             floors[o["id"]] = min(SUNKEN, height(b) - 860)
         if kind == "garage" or (kind in DOORS and foot > 845):
             foot = 860
-        box = [kind, local(name, frame.x(l)), heads["head", o["id"]], local(name, frame.x(r)), foot]
+        head = heads["head", o["id"]]
+        if o["floor"] == 0:
+            kind, head, foot = basement(kind, head, foot, height(b))
+        box = [kind, local(name, frame.x(l)), head, local(name, frame.x(r)), foot]
         marks[name].append((o["id"], box))
     dropped = []
     placed = {}
