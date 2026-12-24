@@ -32,6 +32,16 @@ Twelve buildings were modelled by hand, each from several dates of Mapillary pan
 - *Limits.* Rears are guessed where no photo shows them, and colours are matched by eye.
 - *Next test.* Flag every mapped height that disagrees with the photos.
 
+<a id="wide-homes"></a>
+## 2026-12-23 | Can the 309 wide homes be drawn from photos nobody had read?
+
+Yes, mostly. The unchanged reader (26dc648) read 309 homes at least 4.4 m wide with three or more public panoramas taken without leaves, in four batches. 250 are drawn and 59 held back, so 2,426 homes now have their own front. No earlier drawing was lost. Reading them moved the weekly Claude quota from 61% to 63% (last read before the final batch had finished).
+
+- *Held back.* The front's width differs from the map, the openings or entrance do not fit, or one end is out of sight.
+- *Checked.* 48 drawn homes picked at random, 12 per batch, were compared by eye with their photos. Doors, windows, balconies, brick and stone mostly agree. Misses: a carport passage drawn as a wall, low white railings drawn as picket fences, and side stairs left out or on the wrong side.
+- *Limits.* The comparison was by eye, without a score. These streets are now development data.
+- *Next test.* The other 571 homes with photos without leaves, which are narrower.
+
 <a id="image-audit"></a>
 ## 2026-12-23 | Did we use every public photo of Villeray?
 

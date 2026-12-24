@@ -51,7 +51,9 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] [Stop roofs from flickering](LEARNINGS.md#roof-streaks).
 - [x] [Model twelve smaller landmarks](LEARNINGS.md#small-landmarks).
 - [ ] More landmarks: École Hélène-Boullé (yard side), École Gadbois, Banque Nationale at Saint-Denis and Jarry, Aréna Jean-Rougeau, Eugenio-Pacelli, Académie de Roberval, Saint-Gabriel-Lalemant and 7560 Saint-Gérard.
-- [ ] [Read the 309 wide homes with photos without leaves, then the other 571](LEARNINGS.md#image-audit).
+- [x] [Read the 309 wide homes with photos without leaves](LEARNINGS.md#wide-homes).
+- [ ] [Read the other 571 homes with photos without leaves](LEARNINGS.md#image-audit).
+- [ ] Draw carport passages and side stairs that the reader leaves out, and tell low railings from picket fences.
 - [ ] Correct heights and roofs with Quebec's lidar of November 2023.
 - [ ] Stop medians from crossing the junctions at Crémazie and Saint-Hubert and at De Lorimier.
 - [ ] Give outside stairs their own colour. They take the balcony's.
