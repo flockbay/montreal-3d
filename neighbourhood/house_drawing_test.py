@@ -302,6 +302,25 @@ class HouseDrawingTest(unittest.TestCase):
 
 
 class EntranceStepsTest(unittest.TestCase):
+    def test_two_doors_on_one_landing_keep_both_flights_of_steps(self):
+        doors = [opening(k, "solid_door", "entrance", x, x + 1, 0.9, 3) for k, x in (("l", 2), ("r", 5))]
+
+        def drawn(*feet):
+            steps = [dict(door=k, risers=5, steps_x=px(x), landing_left=px(1.5), landing_right=px(6.5)) for k, x in zip("lr", feet)]
+            read = {k: dict(door=k, kind="steps", left=px(x - 0.5), right=px(x + 0.5), low_left=0, low_right=0, risers=5, sure=True) for k, x in zip("lr", feet)}
+            return hd.draw(HOUSE, reading(openings=doors, entrance_steps=steps, steps=read))[0]["f1"]
+
+        plan = drawn(2.5, 5.5)
+        low = [d for d in plan["decks"] if d[4] == "low"]
+        self.assertEqual(len(low), 2)
+        self.assertEqual(low[0][1], low[1][0])
+        self.assertEqual(len(plan["approaches"]), 2)
+        self.assertGreater(plan["approaches"][1][0] - plan["approaches"][0][0], 250)
+        construct(plan, 8)
+        one = drawn(4, 4.05)
+        self.assertEqual(len([d for d in one["decks"] if d[4] == "low"]), 1)
+        self.assertEqual(len(one["approaches"]), 1)
+
     def test_steps_are_as_wide_as_measured(self):
         door = opening("d", "solid_door", "entrance", 3.5, 4.5, 0.9, 3)
         base = dict(openings=[door], entrance_steps=[dict(door="d", risers=5, steps_x=px(4), landing_left=px(3), landing_right=px(5))])
