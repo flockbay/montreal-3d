@@ -920,3 +920,43 @@ Rooftop equipment is placed by its whole turned footprint, 0.5 m inside its own 
 **Limitations.** These are readings of a Mac and a simulator; no real iPhone was measured. The peak while loading is still about 950 MB, and graphics memory about 520 MB.
 
 **Next test.** Log frame times and lost graphics from a real iPhone, then lower the peak while loading.
+
+## Loading on a slow connection
+
+**Question.** What keeps the first live view waiting once homes and blocks are built outside the page's thread?
+
+**Inputs.** The build that preceded this one and this build, both served compressed as in production, at phone size with the processor slowed four times and connections of 8 to 30 Mbit/s. Paired pictures of seven views on the same homes, and the iOS simulator for memory.
+
+**Causes.** The map files repeated every key of every record. All six had to arrive before the first was read. Shader programs were linked at the moment a part first showed, which held up the page, and roads and fences were laid in one go.
+
+**Outcome.** A build stores its map files by [columns](street/app/villeray/columns.ts), with nothing rounded: 3.3 MB for the first view where it was 6.5. Each file is read as it arrives, programs link in the background before a part is shown, and long work on the page [pauses for a breath](street/app/villeray/breath.ts). At 30 Mbit/s the first live view came after 5.9 s instead of 8.8, and the whole city after 7.1 s instead of 11.2. The memory peak in the simulator fell from 942 to 852 MB. The paired pictures of one season differ by 0.15 levels of 255 or less; in autumn 0.53.
+
+**Limitations.** Dragging is no smoother than before: a twentieth of the frames took over 50 ms on a mini that was busy with other work. The simulator lacks depth comparison, so its shade says nothing about a phone. No real iPhone was measured. The figures by connection were taken shortly before the last changes to the linking of programs.
+
+**Next test.** Shorten the outlines of the fronts (about 650 ms of the worker's opening) and the drawing of a frame while dragging.
+
+## Graphics memory that never came back
+
+**Question.** Why does the page still reload by itself on a phone, when it holds under 400 MB of shapes?
+
+**Inputs.** A tour of the drawn homes at phone size in Chrome with Metal. The page's own count of its buffers, the footprint of the browser's graphics process, and that process's memory listed by the size of each block. Kinds of drawing were switched off one at a time over ten stops that always showed the growth.
+
+**Cause.** Several shaders (walls, windows, cars, shop fronts, back lanes) hand `flat` values from the corners of a triangle to its pixels. WebGL takes them from the last corner, Apple's chips from the first. The browser therefore wrote the triangle list of each such drawing anew in every frame, in blocks as large as the largest shape drawn so far. After 120 homes it held about a thousand blocks of 1.4 MB.
+
+**Outcome.** The page now tells the browser that the first corner will do ([WEBGL_provoking_vertex](street/app/villeray/scene.ts)), since all three carry the same value. The graphics process stays near 1.3 GB over 240 homes, where it passed 3.5 GB after 180. Paired pictures of eight views are the same but for moving water and leaves. What stands on the street is also [built a few milliseconds per frame](street/app/villeray/chores.ts), which shortened the worst stops of the tour from about 600 to 440 ms.
+
+**Limitations.** Measured in Chrome on a Mac. Safari on a phone uses the same translation layer, yet no real iPhone was measured. A new `flat` value must be equal at all corners of its triangles.
+
+**Next test.** The same tour on a real iPhone, and why the page's own process grows from 1.3 to 2.1 GB over it.
+
+## Second readings of 500 older homes
+
+**Question.** Do the older homes hold up against their photos, and does a second reading cure those that do not?
+
+**Inputs.** 500 released homes, each corrected from its own photo, drawn again and judged twice beside the first reading, with the order swapped between the two verdicts. 73 were corrected from an older photo than the released one at first, and were done again.
+
+**Outcome.** Both verdicts were sound for 320: 271 second readings and 49 first readings that stayed. The other 180 were taken down and show the plain fronts of their type. 2,788 homes remain drawn.
+
+**Limitations.** The judge is a model. A sample of its verdicts was checked by eye. The usual faults were a stair on the wrong side, a missing mansard and invented balcony posts.
+
+**Next test.** Read the 180 once more with the judge's remark in hand, and release those that pass both verdicts.

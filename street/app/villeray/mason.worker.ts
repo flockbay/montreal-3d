@@ -12,13 +12,25 @@ import { chunksOf } from "./outfit.ts";
 import { frontKey } from "./shops.ts";
 import { pavementHeight, sidewalkRise } from "./slabs.ts";
 import { serve } from "./tasks.ts";
-import { settleTown, sketch } from "./town.ts";
+import { settleTown, sketch, type TownFiles } from "./town.ts";
 import { borrowed, borrowedShops, typicals } from "./typical.ts";
 import { unpacked } from "./unpacked.ts";
 import * as T from "three";
 
+/** The map files, each promised until the page hands it over. */
+const here: Partial<Record<keyof TownFiles, (bytes?: ArrayBuffer) => void>> = {};
+const file = (name: keyof TownFiles) =>
+  new Promise<ArrayBuffer | undefined>((come) => (here[name] = come));
+const files: TownFiles = {
+  district: file("district"),
+  shops: file("shops"),
+  parks: file("parks"),
+  homes: file("homes"),
+  patterns: file("patterns"),
+  roofs: file("roofs"),
+};
 async function open(
-  ...[files, records, phone, origin]: Parameters<MasonTasks["open"]>
+  ...[records, phone, origin]: Parameters<MasonTasks["open"]>
 ) {
   const town = await settleTown(files);
   const { data, drawings, edges, patterns, outlines } = town;
@@ -84,6 +96,7 @@ async function furnished(x: number, z: number) {
 }
 
 serve<MasonTasks>({
+  file: async (name, bytes) => [here[name]!(bytes)],
   async open(...args) {
     yard = open(...args);
     const { walls, homes, shops, guests, data } = await yard;

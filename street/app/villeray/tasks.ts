@@ -26,8 +26,13 @@ export function serve<S extends Tasks>(tasks: Served<S>) {
   };
 }
 
+export type Ask<S extends Tasks> = <K extends keyof S & string>(
+  name: K,
+  ...args: Parameters<S[K]>
+) => Promise<ReturnType<S[K]>>;
+
 /** Sends tasks to a worker. */
-export function client<S extends Tasks>(worker: Worker, signal: AbortSignal) {
+export function client<S extends Tasks>(worker: Worker, signal: AbortSignal): Ask<S> {
   const waiting = new Map<number, [(v: unknown) => void, (e: Error) => void]>();
   let last = 0;
   worker.onmessage = ({ data: { id, value, error } }: MessageEvent<Answer>) => {
@@ -41,8 +46,8 @@ export function client<S extends Tasks>(worker: Worker, signal: AbortSignal) {
     waiting.clear();
   };
   signal.addEventListener("abort", () => worker.terminate(), { once: true });
-  return <K extends keyof S & string>(name: K, ...args: Parameters<S[K]>) =>
-    new Promise<ReturnType<S[K]>>((done, fail) => {
+  return (name, ...args) =>
+    new Promise((done, fail) => {
       waiting.set(++last, [done as (v: unknown) => void, fail]);
       worker.postMessage({ id: last, name, args } satisfies Asked);
     });
@@ -50,16 +55,15 @@ export function client<S extends Tasks>(worker: Worker, signal: AbortSignal) {
 
 /**
  * Sends tasks to a worker that leaves after `patience` ms without any. The next task calls a new
- * one, which starts with the same `opening` task as the first.
+ * one, which starts with the same `opening` as the first.
  */
-export function crew<S extends Tasks, O extends keyof S & string>(
+export function crew<S extends Tasks, A>(
   hire: () => Worker,
-  opening: [name: O, ...args: Parameters<S[O]>],
+  opening: (ask: Ask<S>) => Promise<A>,
   patience: number,
   signal: AbortSignal,
 ) {
-  type Ask = ReturnType<typeof client<S>>;
-  let here: { ask: Ask; leave: () => void } | undefined,
+  let here: { ask: Ask<S>; leave: () => void } | undefined,
     busy = 0,
     rest: ReturnType<typeof setTimeout> | undefined;
   function start() {
@@ -73,7 +77,7 @@ export function crew<S extends Tasks, O extends keyof S & string>(
         shift.abort();
       },
     };
-    return follow(ask(...opening));
+    return follow(opening(ask));
   }
   /** Counts a task until it is done. */
   function follow<A>(task: Promise<A>) {
@@ -90,7 +94,7 @@ export function crew<S extends Tasks, O extends keyof S & string>(
     here?.leave();
   });
   const first = start();
-  const ask: Ask = (name, ...args) => {
+  const ask: Ask<S> = (name, ...args) => {
     if (!here) start().catch(() => here?.leave());
     return follow(here!.ask(name, ...args));
   };

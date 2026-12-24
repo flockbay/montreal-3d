@@ -2,7 +2,7 @@ import * as T from "three";
 import { unpack } from "./freight.ts";
 import type { Mason } from "./mason";
 import { block } from "./geo.ts";
-import { outfit } from "./outfit";
+import { outfit, type Chunk } from "./outfit";
 import { openingMaterial, plainWalls } from "./panels";
 import { grain, roofMaterial } from "./roofSurface";
 
@@ -32,6 +32,8 @@ export function buildings(
   phone: boolean,
   motion: { moving: boolean },
   changed: () => void,
+  /** Readies the programs of a part before it is shown. */
+  poised: (part: T.Object3D) => Promise<void>,
   signal: AbortSignal,
 ) {
   const noise = grain();
@@ -67,14 +69,13 @@ export function buildings(
     [...blocks.values()]
       .filter((p) => !p.full && !p.asked && away(p) < spot![2])
       .sort((a, b) => away(a) - away(b));
-  type Full = Awaited<ReturnType<Mason["full"]>>;
-  let made: [Block, Full][] = [],
+  let made: { place: Block; full: T.Group; chunks: Chunk[] }[] = [],
     busy = 0;
   // Several blocks appear together, so the picture settles only a few times.
   function place() {
-    for (const [place, { load, chunks }] of made) {
+    for (const { place, full, chunks } of made) {
       place.asked = false;
-      place.full = unpack(load, materials);
+      place.full = full;
       group.add(place.full);
       dressing.keep(place.key, chunks);
     }
@@ -98,10 +99,12 @@ export function buildings(
       busy++;
       mason
         .full(next.key)
-        .then((full) => {
+        .then(async ({ load, chunks }) => {
+          const full = unpack(load, materials);
+          await poised(full);
           if (signal.aborted) return;
           busy--;
-          made.push([next, full]);
+          made.push({ place: next, full, chunks });
           const near = away(next) === 0;
           if (made.length >= (near ? 4 : 8) || !(busy || lacking().length))
             settled();

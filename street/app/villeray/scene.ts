@@ -4,6 +4,7 @@ import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight, skyDome, type Sky } from "./light";
 import { Sight } from "./sight";
+import { chores } from "./chores";
 import { lighten } from "./uploads";
 import { film } from "./film";
 import { fineness, hideUnseen } from "./pieces";
@@ -61,7 +62,7 @@ import {
 import { show } from "./homes";
 import { mason } from "./mason";
 import { touched } from "./touch";
-import { settleTown, type TownFiles } from "./town";
+import { settleTown } from "./town";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
 import { buildings, frontsUpTo } from "./blocks";
 import { terrain, details, observedFronts } from "./model";
@@ -101,27 +102,24 @@ export async function start(
   const spare = (path: string) => packed(path).catch(() => undefined);
   const drawn = (name: string) =>
     records.length ? undefined : spare(`/district/${name}.bin`);
-  const townFiles = Promise.all([
-    packed("/district/district.bin"),
-    packed("/district/shops.bin"),
-    spare("/district/parks.bin"),
-    drawn("homes"),
-    drawn("patterns"),
-    spare("/district/roofs.bin"),
-  ]).then(
-    ([district, shops, parks, homes, patterns, roofs]): TownFiles => ({
-      district,
-      shops,
+  const district = packed("/district/district.bin"),
+    stores = spare("/district/shops.bin"),
+    parks = spare("/district/parks.bin");
+  const crew = mason(
+    {
+      district: district.catch(() => undefined),
+      shops: stores,
       parks,
-      homes,
-      patterns,
-      roofs,
-    }),
+      homes: drawn("homes"),
+      patterns: drawn("patterns"),
+      roofs: spare("/district/roofs.bin"),
+    },
+    records,
+    phone,
+    signal,
   );
-  const building = townFiles.then((files) => mason(files, records, phone, signal));
   const [
     town,
-    crew,
     texture,
     streetFile,
     forestFile,
@@ -131,10 +129,7 @@ export async function start(
     yardTreeFile,
   ] = await Promise.all([
     // The homes come from the worker, without what only their shapes need.
-    townFiles.then(({ homes: _, patterns: __, roofs: ___, ...rest }) =>
-      settleTown(rest),
-    ),
-    building,
+    settleTown({ district, shops: stores, parks }),
     new Pictures().loadAsync(`/district/${aerial}.webp`).then((map) => {
       map.colorSpace = T.SRGBColorSpace;
       map.anisotropy = 8;
@@ -174,6 +169,11 @@ export async function start(
     alpha: false,
     powerPreference: "high-performance",
   });
+  // A shader's `flat` values come from the last corner of a triangle, where Apple's chips take the
+  // first. Unless told that either will do, the browser writes the triangles of every such drawing
+  // anew in each frame, and holds on to a gigabyte of them.
+  const corner = render.getContext().getExtension("WEBGL_provoking_vertex");
+  corner?.provokingVertexWEBGL(corner.FIRST_VERTEX_CONVENTION_WEBGL);
   render.setPixelRatio(Math.min(devicePixelRatio, frail ? 1.2 : phone ? 1.65 : 2));
   // The shapes live on the graphics chip alone, so a lost chip means starting over.
   canvas.addEventListener(
@@ -202,6 +202,8 @@ export async function start(
     whole = false;
   const light = daylight(frail ? 1024 : phone ? 2048 : 4096);
   const lens = film(render, phone);
+  const poised = (part: T.Object3D) => lens.prepare(part, camera, world);
+  world.add(light.group);
   const yards = await unpacked(yardFile);
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, records),
@@ -224,6 +226,7 @@ export async function start(
         light.renew();
         refresh();
       },
+      poised,
       signal,
     ),
     observed = observedFronts(data, elevations);
@@ -253,6 +256,7 @@ export async function start(
   if (park) world.add(park);
   const arena = stadium(data.heights, paths.snow, [surface.material], phone);
   world.add(arena);
+  const work = chores();
   const lanes = backLanes(
     (x, z) => pavementHeight(data.heights, x, z),
     paths.snow,
@@ -261,6 +265,8 @@ export async function start(
       light.renew();
       refresh();
     },
+    poised,
+    work,
     signal,
   );
   world.add(lanes);
@@ -322,6 +328,7 @@ export async function start(
         light.renew();
         refresh();
       },
+      poised,
     },
     yardTreeFile?.ok ? await unpacked(yardTreeFile) : [],
   );
@@ -331,7 +338,7 @@ export async function start(
   }
   showMunicipal(municipalOn);
   const solid = [paths.sidewalk, paths.courts, surface.group, blocks, blocks.outfit, observed, architecture];
-  world.add(...solid, light.group);
+  world.add(...solid);
   for (const part of solid)
     part.traverse((o) => {
       if (o instanceof T.Mesh) {
@@ -354,6 +361,8 @@ export async function start(
       if (shadows) light.renew();
       refresh();
     },
+    poised,
+    work,
     signal,
   );
   world.add(life);
@@ -662,6 +671,10 @@ export async function start(
       while (high() && performance.now() - last < 400);
       if (!high()) return;
       step();
+      while (work.waiting() && !signal.aborted) {
+        work.advance(6);
+        await new Promise((next) => setTimeout(next));
+      }
       if (close) close.visible = false;
       if (poles) poles.visible = false;
       changed = true;
@@ -709,7 +722,7 @@ export async function start(
   const sight = new Sight();
   // Whether the last frame drew a shadow map.
   let cast = false;
-  let owed: (() => void) | undefined;
+  let owed: (() => void)[] = [];
   const stood = new T.Vector3(),
     faced = new T.Quaternion();
   function draw(time: number) {
@@ -756,17 +769,19 @@ export async function start(
       r = walking ? 0 : orbit.getDistance();
     // A new place is dressed in turns: its homes, its sidewalks, its street, then its fronts.
     let arrived = false;
-    const task = owed;
-    owed = undefined;
+    const task = owed.shift();
     task?.();
+    if (task && !owed.length) light.renew();
     if (r < 165 && Math.hypot(t.x - center[0], t.z - center[1]) > 32) {
-      for (const step of dressing(t)) step();
+      const place = { x: t.x, z: t.z };
+      const [first, ...others] = dressing(place);
+      first();
       approach(t.x, t.z);
       architecture.focus(t.x, t.z, near, middle);
       arrived = true;
       center = [t.x, t.z];
       const { approaches } = close!;
-      owed = () => paths.update(t.x, t.z, approaches);
+      owed = [...others, () => paths.update(place.x, place.z, approaches)];
       light.renew();
     }
     architecture.visible = municipalOn && r < frontsUpTo;
@@ -820,7 +835,9 @@ export async function start(
       // The fronts and the street are dressed in turns, each within a frame.
       if (!arrived && !task) {
         life.follow(camera, sight, t.x, t.z, r);
-        if (lanes.follow(t.x, t.z, r)) {
+        lanes.follow(t.x, t.z, r);
+        // What stands on the street is built in the time a frame can spare.
+        if (work.advance(motion.moving ? 4 : 9)) {
           light.renew();
           changed = true;
         }
@@ -843,7 +860,8 @@ export async function start(
     water?.frame(lens.taken);
     const improving = lens.take(world, camera, light.frame, flowing, dirty);
     if (dirty) unkept = true;
-    else if (unkept && whole && lens.taken > 12) {
+    // Copying the picture waits for the chip, so it is left until there is nothing more to draw.
+    else if (unkept && whole && (!improving || (flowing && lens.taken > 12))) {
       unkept = false;
       keep(sessionStorage, canvas, {
         address: addressOf(location),
@@ -856,7 +874,11 @@ export async function start(
       else proceed();
     }
     canvas.dataset.frames = String(lens.taken);
-    const waiting = architecture.waiting() || blocks.waiting(90);
+    const waiting =
+      architecture.waiting() ||
+      blocks.waiting(90) ||
+      owed.length > 0 ||
+      work.waiting();
     canvas.dataset.waiting = waiting ? "yes" : "no";
     if (!whole && !waiting && lens.taken > 1) {
       whole = true;
@@ -874,7 +896,7 @@ export async function start(
       position(heading, !walking && orbit.getPolarAngle() < 0.05, walking);
       dirty = false;
     }
-    if (architecture.eager() || arrived || task) turn();
+    if (architecture.eager() || arrived || task || work.waiting()) turn();
   }
   function orbitAt(
     x: number,
@@ -1368,8 +1390,8 @@ export async function start(
   });
   setSeason(resumed?.season ?? seasonFrom(params.get("season")));
   // Every shader is asked for before the first picture, which then need not wait for any.
-  const prepared = lens.prepare(world, camera);
-  await blocks.first;
+  const prepared = Promise.all([lens.develop(camera), lens.prepare(world, camera)]);
+  await Promise.all([blocks.first, monuments.first]);
   signal.throwIfAborted();
   await Promise.all([prepared, lens.prepare(world, camera)]);
   signal.throwIfAborted();
@@ -1380,7 +1402,9 @@ export async function start(
   });
   draw(performance.now());
   cityAround(phone, paths.snow, signal, trees.crowns)
-    .then((city) => {
+    .then(async (city) => {
+      await poised(city);
+      signal.throwIfAborted();
       world.add(city);
       canvas.dataset.city = "";
       light.renew();

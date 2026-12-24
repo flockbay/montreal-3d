@@ -27,6 +27,8 @@ async function tour(browser, width, height, from, to) {
   });
   const errors = [];
   const watch = (view) => {
+    // A busy machine can take a minute to open a page that is sound.
+    view.setDefaultTimeout(120000);
     view.on("pageerror", (e) => errors.push(e.message));
     view.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());

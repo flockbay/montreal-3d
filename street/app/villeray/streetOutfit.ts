@@ -1,6 +1,7 @@
 import * as T from "three";
 import { Kit, type Vec } from "./kit";
 import * as make from "./furniture";
+import type { Chore, Chores } from "./chores";
 import {
   Placards,
   busArea,
@@ -112,6 +113,7 @@ export function outfit(
   snow: { value: number },
   mirror: Reflections,
   phone: boolean,
+  work: Chores,
 ) {
   const group = new T.Group();
   const solid = mirror.use(
@@ -191,11 +193,11 @@ export function outfit(
   // A pole's index in the wire list and its neighbours.
   const spans = data.wires;
 
-  function build(
+  function* build(
     cx: number,
     cz: number,
     hidden?: (x: number, z: number) => boolean,
-  ) {
+  ): Chore {
     const winter = snow.value > 0.5;
     const kit = new Kit(),
       plates = new Placards();
@@ -206,18 +208,22 @@ export function outfit(
       kit.stand(x, ground(x, z) + rise, z, h);
 
     for (const l of near(data.lamps, far)) {
+      yield;
       stand(l);
       make.lamp(kit, l[3] > 0, l[4] > 0, away(l[0], l[1]) < 60);
     }
     for (const p of near(data.poles, far)) {
+      yield;
       stand(p, 0);
       make.hydroPole(kit, p[3] > 0, luckOf(p[0], p[1]), away(p[0], p[1]) < 70);
     }
     for (const s of near(data.signals)) {
+      yield;
       stand(s);
       make.trafficLight(kit, s[4] > 0, away(s[0], s[1]) < 45);
     }
     for (const s of near(data.stops)) {
+      yield;
       stand(s);
       make.post(kit, 2.62);
       const c = kit.world([0.045, 2.25, 0]);
@@ -232,6 +238,7 @@ export function outfit(
       );
     }
     for (const [x, z, a, turnA, b, turnB] of near(data.plates)) {
+      yield;
       const lit = data.signals.find(
         (s) => Math.hypot(s[0] - x, s[1] - z) < 2.6,
       );
@@ -272,23 +279,28 @@ export function outfit(
       });
     }
     // Ploughs need the room of the posts that bend, so those spend the winter indoors.
-    for (const b of near(data.bollards))
+    for (const b of near(data.bollards)) {
+      yield;
       if (b[2] === 2 || !winter) {
         stand([b[0], b[1]], b[2] === 2 ? sidewalkRise : 0);
         make.bollard(kit, b[2], away(b[0], b[1]) < 30);
       }
+    }
     for (const s of near(data.bikeSigns)) {
+      yield;
       stand(s);
       make.post(kit, 2.75);
       const area = s[3] ? routeArea : laneArea;
       plates.plate(kit.world([0.04, 2.4, 0]), s[2], 0.45, 0.6, area);
     }
     for (const h of near(data.hydrants)) {
+      yield;
       stand(h);
       make.hydrant(kit);
     }
     const glass: number[] = [];
     for (const s of near(data.buses)) {
+      yield;
       stand(s);
       make.post(kit, 2.75, 0.035);
       const c = kit.world([0, 2.42, 0]);
@@ -322,6 +334,7 @@ export function outfit(
       }
     }
     for (const r of near(data.racks, reach * 0.8)) {
+      yield;
       stand(r);
       make.rack(kit);
       const luck = luckOf(r[1], r[0]);
@@ -342,17 +355,20 @@ export function outfit(
       }
     }
     for (const p of near(data.post)) {
+      yield;
       stand(p);
       make.mailbox(kit);
     }
     if (!winter)
       for (const s of near(data.bixi)) {
+        yield;
         // Stations stand on the road along the kerb.
         const n = Math.min(23, s[3]);
         const [x, z, h] = s;
         const rx = Math.sin(h),
           rz = Math.cos(h);
         for (let i = 0; i < n; i++) {
+          yield;
           const u = (i - n / 2) * 0.66;
           const [px, pz] = [x + rx * u, z + rz * u];
           kit.stand(px, ground(px, pz) + sidewalkRise, pz, h);
@@ -386,9 +402,11 @@ export function outfit(
         make.kiosk(kit);
       }
     for (const b of near(data.bins, reach * 0.7)) {
+      yield;
       stand(b, 0.02);
       make.bin(kit, b[3], luckOf(b[0], b[1]));
     }
+    const strands = yield* strung(cx, cz);
     objects.geometry.dispose();
     objects.geometry = kit.geometry();
     placards.geometry.dispose();
@@ -402,15 +420,16 @@ export function outfit(
     panes.geometry.computeVertexNormals();
     panes.visible = glass.length > 0;
     wires.geometry.dispose();
-    wires.geometry = strung(cx, cz);
+    wires.geometry = strands;
   }
 
-  function strung(cx: number, cz: number) {
+  function* strung(cx: number, cz: number): Chore<T.BufferGeometry> {
     const strands = new Strands(),
       hang = strands.hang.bind(strands);
     for (const w of spans) {
       const p = data.poles[w[0]];
       if (Math.hypot(p[0] - cx, p[1] - cz) > far) continue;
+      yield;
       const base = ground(p[0], p[1]),
         c = Math.cos(p[2]),
         s = -Math.sin(p[2]);
@@ -470,18 +489,17 @@ export function outfit(
   let centre = [Infinity, Infinity, 0],
     hiding: ((x: number, z: number) => boolean) | undefined;
   return Object.assign(group, {
-    /** Rebuilds around a point. Says whether anything changed. */
+    /** Has what stands around a point built, unless it is there already. */
     focus(x: number, z: number, hidden?: (x: number, z: number) => boolean) {
       if (
         Math.hypot(x - centre[0], z - centre[1]) < 32 &&
         centre[2] === snow.value &&
         hiding === hidden
       )
-        return false;
+        return;
       centre = [x, z, snow.value];
       hiding = hidden;
-      build(x, z, hidden);
-      return true;
+      work.give("furniture", build(x, z, hidden));
     },
     dispose() {
       sheet.dispose();

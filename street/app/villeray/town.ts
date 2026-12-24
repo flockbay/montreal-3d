@@ -2,6 +2,7 @@ import { bindDrawings, type Drawing, type Drawings } from "./facades.ts";
 import { inside, type District } from "./geo.ts";
 import { complete, type Details, type Outlines } from "./homes.ts";
 import { clearDrawings, clearSites } from "./landmarks/index.ts";
+import { unpacked } from "./unpacked.ts";
 import {
   attachFronts,
   frontKey,
@@ -12,14 +13,15 @@ import {
 import type { Park } from "./park";
 import type { RoofRecords } from "./roofs.ts";
 
-/** The packed map files, before anything is read out of them. */
+type Arriving = Promise<ArrayBuffer | undefined>;
+/** The packed map files, on their way. Each is read as soon as it is here. */
 export type TownFiles = {
-  district: ArrayBuffer;
-  shops: ArrayBuffer;
-  parks?: ArrayBuffer;
-  homes?: ArrayBuffer;
-  patterns?: ArrayBuffer;
-  roofs?: ArrayBuffer;
+  district: Arriving;
+  shops: Arriving;
+  parks?: Arriving;
+  homes?: Arriving;
+  patterns?: Arriving;
+  roofs?: Arriving;
 };
 /** A home without the parts that only its shape needs. */
 export type Sketch = Drawing;
@@ -45,10 +47,15 @@ export type Town = {
   records: RoofRecords;
 };
 
-const read = <A>(file: ArrayBuffer): Promise<A> =>
-  new Response(
-    new Blob([file]).stream().pipeThrough(new DecompressionStream("gzip")),
-  ).json();
+async function read<A>(file?: Arriving): Promise<A | undefined> {
+  const bytes = await file;
+  return bytes && unpacked(new Response(bytes));
+}
+async function needed<A>(file: Arriving): Promise<A> {
+  const found = await read<A>(file);
+  if (!found) throw Error("Map unavailable");
+  return found;
+}
 
 // The city moves benches and tables around, so some records sit on a playing field.
 const played = [
@@ -64,15 +71,13 @@ const played = [
 
 /** Reads the map and fits its parts together: the same on the page as in its workers. */
 export async function settleTown(files: TownFiles): Promise<Town> {
-  const maybe = <A>(file?: ArrayBuffer) =>
-    file ? read<A>(file) : Promise.resolve(undefined);
   const [data, stores, fields, homes, details, records] = await Promise.all([
-    read<District>(files.district),
-    read<Store[]>(files.shops),
-    maybe<Park>(files.parks),
-    maybe<Outlines>(files.patterns && files.homes),
-    maybe<Details>(files.homes && files.patterns),
-    maybe<RoofRecords>(files.roofs),
+    needed<District>(files.district),
+    needed<Store[]>(files.shops),
+    read<Park>(files.parks),
+    read<Outlines>(files.homes),
+    read<Details>(files.patterns),
+    read<RoofRecords>(files.roofs),
   ]);
   clearSites(data);
   if (fields) {
@@ -91,9 +96,10 @@ export async function settleTown(files: TownFiles): Promise<Town> {
   const edges = new Set(shops.map((r) => r.shop.edge));
   for (const r of shops)
     if (r.shop.style === "raised") edges.add(frontKey(r.shop.faceB, r.shop.b));
-  const outlines = homes ?? { version: "", squares: [], homes: [] };
+  // The homes are drawn with both of their files or not at all.
+  const outlines = (details && homes) ?? { version: "", squares: [], homes: [] };
   const patterns = new Map(
-    (details ?? []).map(([i, more]) => [
+    ((homes && details) ?? []).map(([i, more]) => [
       outlines.homes[i],
       complete(outlines.homes[i], more),
     ]),

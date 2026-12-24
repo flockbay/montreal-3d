@@ -103,6 +103,18 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
       }`,
   });
   const quad = new FullScreenQuad(shrink);
+  /** Lets the chip make the programs by itself, where the first picture would wait for them. */
+  async function prepare() {
+    const sheet = new T.WebGLRenderTarget(1, 1, { count: 2 }),
+      before = render.getRenderTarget();
+    const print = new T.Mesh(new T.PlaneGeometry(), shrink);
+    render.setRenderTarget(sheet);
+    const made = [scene, print].map((o) => render.compileAsync(o, camera));
+    render.setRenderTarget(before);
+    await Promise.all(made);
+    print.geometry.dispose();
+    sheet.dispose();
+  }
 
   /** Photographs plants into the album. `dress` gives the leaf sheet of each, or nothing for bare wood. */
   function shoot(list: Plant[], dress: (p: Plant) => { map: T.Texture; share: number; naked: boolean }) {
@@ -314,6 +326,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
       }`,
   });
   return {
+    prepare,
     shoot,
     material,
     bare,

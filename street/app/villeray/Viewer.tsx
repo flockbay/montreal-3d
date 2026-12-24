@@ -2,7 +2,7 @@
 import { recall } from "./keepsake";
 import { useEffect, useRef, useState } from "react";
 import { frontHeight, search, type Place } from "./geo";
-import type { Scene } from "./scene";
+import { start, type Scene } from "./scene";
 import {
   evidenceLabel,
   loadTrial,
@@ -103,9 +103,6 @@ const stops: Place[] = [
   { name: "Parc Villeray", x: 28, z: -307, scale: 345 },
   { name: "Nicolas-Tillemont", x: 742, z: -1117, scale: 250 },
 ];
-// The scene is far larger than the page, so its code sets off before the page comes to life.
-const sceneCode = () => import("./scene");
-if (typeof window !== "undefined") sceneCode().catch(() => {});
 export default function Viewer() {
   const canvas = useRef<HTMLCanvasElement>(null),
     lettering = useRef<HTMLCanvasElement>(null);
@@ -164,8 +161,8 @@ export default function Viewer() {
       again();
     };
     const city = params.get("model") !== "base";
-    Promise.all([sceneCode(), loadTrial(controller.signal)])
-      .then(async ([{ start }, trial]) => {
+    loadTrial(controller.signal)
+      .then(async (trial) => {
         const api = await start(
           canvas.current!,
           lettering.current!,
@@ -578,7 +575,7 @@ export default function Viewer() {
                 maps, aerial photographs and laser surveys.
               </p>
               <p>
-                We drew the façades of about 2,900 homes from city panoramas.
+                We drew the façades of about 2,800 homes from city panoramas.
                 Some entrances and stairs are missing or misplaced.
               </p>
               <p>

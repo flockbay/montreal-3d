@@ -10,6 +10,7 @@ import { pavementHeight, sidewalkRise } from "./slabs";
 import type { Season } from "./seasons";
 import type { Sky } from "./light";
 import type { Sight } from "./sight";
+import type { Chores } from "./chores";
 import { alongCar, clearing } from "./clearing";
 import type { Point } from "./geo";
 import { contactShadows, type Contact } from "./contacts";
@@ -28,6 +29,9 @@ export function streetLife(
   pave: (islands: Point[][][], gaps: Point[][][]) => void,
   phone: boolean,
   changed: (shadows: boolean) => void,
+  /** Readies the programs of a part before it is shown. */
+  poised: (part: T.Object3D) => Promise<void>,
+  work: Chores,
   signal: AbortSignal,
 ) {
   const group = new T.Group();
@@ -61,7 +65,7 @@ export function streetLife(
     const [x, z, range] = view;
     things.visible = road.details.visible = range < close;
     if (things.visible) road.focus(x, z);
-    if (things.visible && things.focus(x, z, landed?.thing)) changed(true);
+    if (things.visible) things.focus(x, z, landed?.thing);
     if (winter) {
       if (things.visible) winter.focus(x, z);
       else winter.visible = false;
@@ -121,7 +125,7 @@ export function streetLife(
         }),
     );
     cars = await carFleet(free, ground, snow, mirror, phone, signal);
-    things = outfit(life, ground, snow, mirror, phone);
+    things = outfit(life, ground, snow, mirror, phone, work);
     const base = (
       rows: number[][],
       long: number,
@@ -172,6 +176,7 @@ export function streetLife(
       snow,
       scans,
       phone,
+      work,
     );
     road = roadworks(
       life,
@@ -180,10 +185,17 @@ export function streetLife(
       snow,
       scans,
       phone,
+      work,
     );
+    await road.lay();
+    signal.throwIfAborted();
     pave(life.islands, life.gaps);
     road.setPaint(painted);
-    group.add(cars, things, road, contacts, winter);
+    await mirror.first;
+    const parts = [cars, things, road, contacts, winter];
+    await Promise.all(parts.map(poised));
+    signal.throwIfAborted();
+    group.add(...parts);
     arrange();
     changed(true);
     return bikeStands(life);

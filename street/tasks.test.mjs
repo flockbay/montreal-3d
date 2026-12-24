@@ -30,7 +30,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 test("a worker without tasks leaves, and the next task finds one opened the same way", async () => {
   const { all, hire } = hiring(),
     stop = new AbortController();
-  const { ask, first } = crew(hire, ["open", 40], 30, stop.signal);
+  const { ask, first } = crew(hire, (ask) => ask("open", 40), 30, stop.signal);
   assert.equal(await first, "ready");
   assert.equal(await ask("add", 2), 42);
   assert.equal(all.length, 1);
@@ -46,7 +46,7 @@ test("a worker without tasks leaves, and the next task finds one opened the same
 test("a worker stays while a task runs", async () => {
   const { all, hire } = hiring(),
     stop = new AbortController();
-  const { ask, first } = crew(hire, ["open", 1], 2, stop.signal);
+  const { ask, first } = crew(hire, (ask) => ask("open", 1), 2, stop.signal);
   await first;
   for (let i = 0; i < 4; i++) assert.equal(await ask("add", i), i + 1);
   assert.equal(all.length, 1);

@@ -10,8 +10,9 @@ import type { Sketch, TownFiles } from "./town.ts";
 import * as T from "three";
 
 export type MasonTasks = {
+  /** Hands over one of the map files, or tells that it does not come. */
+  file: (name: keyof TownFiles, bytes?: ArrayBuffer) => void;
   open: (
-    files: TownFiles,
     records: Observation[],
     phone: boolean,
     origin: string,
@@ -47,6 +48,7 @@ export type MasonTasks = {
   frontsFull: (x: number, z: number) => { full: Load; plants: Load };
   frontsPlain: (x: number, z: number) => Load;
 };
+const names = ["district", "shops", "parks", "homes", "patterns", "roofs"] as const;
 /** Makes the shapes of the buildings and their fronts outside the page's own thread. */
 export function mason(
   files: TownFiles,
@@ -56,9 +58,14 @@ export function mason(
 ) {
   // A mason holds every drawing, which a phone can hardly spare. One without work goes home, and
   // the next task calls another.
-  const { ask, first: opened } = crew<MasonTasks, "open">(
+  const { ask, first: opened } = crew<MasonTasks, ReturnType<MasonTasks["open"]>>(
     () => new Worker(new URL("./mason.worker.ts", import.meta.url), { type: "module" }),
-    ["open", files, records, phone, location.origin],
+    (ask) => {
+      const built = ask("open", records, phone, location.origin);
+      // Each file is read there while the others are still on their way.
+      const handed = names.map(async (name) => ask("file", name, await files[name]));
+      return Promise.all([built, ...handed]).then(([answer]) => answer);
+    },
     phone ? 8000 : 60000,
     signal,
   );

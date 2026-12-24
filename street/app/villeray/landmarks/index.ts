@@ -153,7 +153,7 @@ export function landmarks(
   render: T.WebGLRenderer,
   phone: boolean,
   snow: { value: number },
-  /** Makes a finer model away from the page's own thread. */
+  /** Makes a model away from the page's own thread, the plainest of three at level 2. */
   make: (site: number, level: number) => Promise<T.BufferGeometry>,
   changed: () => void,
 ) {
@@ -178,7 +178,6 @@ export function landmarks(
     place.spot.add(mesh);
     mesh.updateMatrixWorld();
   }
-  for (const place of places) stand(place, 2, carve(place.site, 2, data.heights).geometry());
   // One at a time, the nearest first.
   let waiting = false,
     busy = false;
@@ -193,7 +192,12 @@ export function landmarks(
       })
       .catch(() => console.warn("Finer landmark unavailable"));
   }
+  const first = Promise.all(
+    places.map(async (place, i) => stand(place, 2, await make(i, 2))),
+  );
   return Object.assign(group, {
+    /** Once every building stands. */
+    first,
     /** Whether models are still to be made. */
     waiting: () => waiting,
     /**

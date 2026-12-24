@@ -45,6 +45,9 @@ export function reflections(render: T.WebGLRenderer, changed: () => void) {
   let target: T.WebGLRenderTarget | undefined;
   const users = new Set<T.MeshStandardMaterial>();
   let latest: Sky | undefined;
+  let arrived = () => {};
+  const first = new Promise<void>((done) => (arrived = done));
+  const probe = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
   return {
     use<M extends T.MeshStandardMaterial>(material: M) {
       users.add(material);
@@ -53,11 +56,26 @@ export function reflections(render: T.WebGLRenderer, changed: () => void) {
       material.envMapIntensity = 0.4;
       return material;
     },
+    /** Once there is something to mirror, so that what mirrors it is made ready with it. */
+    first,
     async show(sky: Sky, snow: number) {
+      try {
+        await this.paint(sky, snow);
+      } finally {
+        arrived();
+      }
+    },
+    async paint(sky: Sky, snow: number) {
       latest = sky;
       const photo = await new Pictures().loadAsync(
         `/sky/${sky}-phone.webp`,
       );
+      // Drawing at once would wait for every program the chip still has to make.
+      const before = render.getRenderTarget();
+      render.setRenderTarget(probe);
+      const ready = render.compileAsync(street, new T.PerspectiveCamera());
+      render.setRenderTarget(before);
+      await ready;
       if (latest !== sky) return photo.dispose();
       photo.wrapS = T.RepeatWrapping;
       photo.generateMipmaps = false;
@@ -79,6 +97,7 @@ export function reflections(render: T.WebGLRenderer, changed: () => void) {
       latest = undefined;
       target?.dispose();
       maker.dispose();
+      probe.dispose();
       shell.geometry.dispose();
       shell.material.dispose();
     },

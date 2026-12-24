@@ -1,5 +1,7 @@
 import * as T from "three";
+import { breath } from "./breath.ts";
 import { bicycle } from "./furniture.ts";
+import type { Chore, Chores } from "./chores.ts";
 import type { Point } from "./geo.ts";
 import { Kit } from "./kit.ts";
 import { pieces } from "./pieces.ts";
@@ -762,6 +764,9 @@ export function backLanes(
   snow: { value: number },
   phone: boolean,
   changed: () => void,
+  /** Readies the programs of a part before it is shown. */
+  poised: (part: T.Object3D) => Promise<void>,
+  work: Chores,
   signal: AbortSignal,
 ) {
   const group = new T.Group();
@@ -866,7 +871,7 @@ export function backLanes(
     turn = new T.Quaternion(),
     up = new T.Vector3(0, 1, 0),
     color = new T.Color();
-  function plant(cx: number, cz: number, reach: number) {
+  function* plant(cx: number, cz: number, reach: number): Chore {
     let n = 0;
     const winter = snow.value > 0.5;
     const put = (
@@ -956,7 +961,8 @@ export function backLanes(
       .map((e) => ({ e, away: close(e[0], e[1], e[2], e[3]) }))
       .filter((r) => r.away < reach)
       .sort((a, b) => a.away - b.away);
-    for (const { e } of edges)
+    for (const { e } of edges) {
+      yield;
       for (const [x, z, size] of clumps(e)) {
         const seed = Math.abs(x * 7.13 + z * 3.77) % 1;
         if (winter && seed > 0.3) continue;
@@ -972,6 +978,7 @@ export function backLanes(
           seed,
         );
       }
+    }
     if (!winter)
       for (const [ax, az, bx, bz, kind, tall, tone] of data!.fences) {
         const vine = kind === 6,
@@ -981,6 +988,7 @@ export function backLanes(
           close(ax, az, bx, bz) > reach * 0.7
         )
           continue;
+        yield;
         const l = Math.hypot(bx - ax, bz - az),
           random = numbers(Math.round(ax * 17 + bz * 3)),
           heading = Math.atan2(-(bz - az), bx - ax);
@@ -1044,6 +1052,7 @@ export function backLanes(
     const kit = new Kit();
     for (const [x, z, heading, kind, look] of data!.things) {
       if (Math.hypot(x - cx, z - cz) > reach) continue;
+      yield;
       const name = things[kind];
       if (winter && (name === "chair" || name === "table") && look < 0.6)
         continue;
@@ -1086,7 +1095,11 @@ export function backLanes(
       if (!squares.has(key)) squares.set(key, []);
       squares.get(key)!.push(f);
     }
+    const turn = breath(),
+      made = new T.Group();
     for (const [key, list] of squares) {
+      if (turn.due()) await turn.take();
+      signal.throwIfAborted();
       const { shape, widths } = fenceGeometry(list, ground);
       for (const mesh of pieces(shape, fence, {
         cell: 350,
@@ -1094,9 +1107,12 @@ export function backLanes(
       })) {
         mesh.castShadow = key.endsWith("solid");
         mesh.receiveShadow = true;
-        fences.add(mesh);
+        made.add(mesh);
       }
     }
+    await poised(made);
+    signal.throwIfAborted();
+    fences.add(...made.children);
     changed();
   }
   load().catch((e) => {
@@ -1110,21 +1126,20 @@ export function backLanes(
   });
   const reach = phone ? 70 : 105;
   return Object.assign(group, {
-    /** Moves weeds, vines and yard things to the viewer. Says whether they changed. */
+    /** Moves weeds, vines and yard things to the viewer. */
     follow(x: number, z: number, range: number) {
       fences.visible = range < 1100;
       const near = range < 165;
       objects.visible = leaves.visible = wires.visible = near;
       dirt.visible = near && snow.value <= 0.5;
-      if (!data || !near) return false;
+      if (!data || !near) return;
       if (
         Math.hypot(x - centre[0], z - centre[1]) < 24 &&
         centre[2] === snow.value
       )
-        return false;
+        return;
       centre = [x, z, snow.value];
-      plant(x, z, reach);
-      return true;
+      work.give("yards", plant(x, z, reach));
     },
   });
 }

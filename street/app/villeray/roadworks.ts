@@ -5,6 +5,8 @@ import type { Point } from "./geo";
 import { laneWear } from "./lanes";
 import { pavementSymbols, symbolCells } from "./cycleSigns";
 import type { pavingScans } from "../paving";
+import { breath } from "./breath.ts";
+import type { Chore, Chores } from "./chores.ts";
 import { pieces } from "./pieces.ts";
 import { Column } from "./roofs.ts";
 
@@ -415,6 +417,7 @@ export function roadworks(
   snow: { value: number },
   scans: ReturnType<typeof pavingScans>,
   phone: boolean,
+  work: Chores,
 ) {
   const group = new T.Group();
   const sign = new T.CanvasTexture(pavementSymbols());
@@ -583,140 +586,147 @@ export function roadworks(
       );
     return row[order];
   };
-  for (const [asphalt, poor, leafy, ring] of data.alleys) {
-    const under = layer(...ring[0], 0);
-    under.area(ring, asphalt ? "asphalt" : "concrete", 0.3 + poor * 0.23);
-    const over = layer(...ring[0], 1);
-    const { bands, drains } = laneWear(ring, poor, leafy > 0);
-    for (const { path, width, kind, seed } of bands)
-      (kind === "patch" || kind === "wear" ? under : over).band(
-        path,
-        width,
-        kind,
-        seed,
-      );
-    for (const [x, z, heading] of drains) {
-      under.square(x, z, heading, 2.6, 2, "stain", 0.7);
-      over.square(x, z, heading, 0.62, 0.62, "drain", 0.5);
-    }
-  }
-  for (const [
-    i,
-    [points, right, left, a, b, main, oneway, middles],
-  ] of data.axes.entries()) {
-    if (a === null || b === null || b - a < 12) continue;
-    const dice = random(i + 11);
-    const under = layer(...points[0], 0);
-    const lanes = lanesOf(right, left, main, oneway, middles);
-    const run = (off: number, from: number, to: number): Point[] => {
-      const n = Math.max(1, Math.ceil((to - from) / 14));
-      return Array.from({ length: n + 1 }, (_, k) =>
-        axisPoint(points, from + ((to - from) * k) / n, off),
-      );
-    };
-    for (const lane of lanes)
-      for (const track of [-0.78, 0.78, 0])
-        under.band(
-          run(lane + track, a - 4, b + 4),
-          track ? 1.05 : 0.7,
-          "wear",
-          (track ? 0.62 : 0.34) * (main ? 1.1 : 0.85),
-          5,
-          true,
+  async function lay() {
+    const turn = breath();
+    for (const [asphalt, poor, leafy, ring] of data.alleys) {
+      if (turn.due()) await turn.take();
+      const under = layer(...ring[0], 0);
+      under.area(ring, asphalt ? "asphalt" : "concrete", 0.3 + poor * 0.23);
+      const over = layer(...ring[0], 1);
+      const { bands, drains } = laneWear(ring, poor, leafy > 0);
+      for (const { path, width, kind, seed } of bands)
+        (kind === "patch" || kind === "wear" ? under : over).band(
+          path,
+          width,
+          kind,
+          seed,
         );
-    // Trenches cut for pipes: long ones along a lane, short ones to a house.
-    let s = a + dice() * 14;
-    while (s < b - 5) {
-      const pick = dice();
-      if (pick < 0.16) {
-        const l = Math.min(b - s, 12 + dice() * 38);
-        under.band(
-          run((dice() - 0.5) * (right + left - 5), s, s + l),
-          1 + dice() * 1.1,
-          "patch",
-          dice(),
-        );
-      } else if (pick < 0.62) {
-        const side = dice() < 0.5 ? right - 0.05 : -left + 0.05;
-        under.band(
-          [
-            axisPoint(points, s, (dice() - 0.6) * 2 * Math.sign(side)),
-            axisPoint(points, s, side),
-          ],
-          0.8 + dice() * 0.9,
-          "patch",
-          dice(),
-        );
-      } else {
-        const off = (dice() - 0.5) * (right + left - 3);
-        const l = 1 + dice() * 3.4;
-        under.band(
-          [axisPoint(points, s, off), axisPoint(points, s + l, off)],
-          0.8 + dice() * 1.8,
-          "patch",
-          dice(),
-        );
+      for (const [x, z, heading] of drains) {
+        under.square(x, z, heading, 2.6, 2, "stain", 0.7);
+        over.square(x, z, heading, 0.62, 0.62, "drain", 0.5);
       }
-      s += 6 + dice() * 24;
     }
-  }
-  data.paint.forEach(([x, z, u, v, w, kind], i) => {
-    const over = layer(x, z, 1);
-    const paint = paints[kind];
-    if (paint === "path" || paint === "ground")
-      layer(x, z, 0).band(
-        [
-          [x, z],
-          [u, v],
-        ],
-        w,
-        paint === "path" ? "asphalt" : "ground",
-        0.2,
-      );
-    else if (paint in symbolCells)
-      over.square(x, z, u, v || 2.7, w || 1.15, paint, 0.6);
-    else
-      over.band(
-        [
-          [x, z],
-          [u, v],
-        ],
-        w,
-        paint as Kind,
-        (Math.floor(i / 9) * 0.377) % 1,
-        3,
-      );
-  });
-  for (const [x, z] of data.holes) {
-    const over = layer(x, z, 1);
-    if (Math.abs(x * 3.7) % 1 < 0.4)
-      over.square(
-        x,
-        z,
-        (x * 7) % 3,
-        1.15,
-        1.15,
-        "patch",
-        0.9 * Math.abs(Math.sin(x)),
-      );
-    over.square(x, z, (x * 7) % 3, 0.76, 0.76, "hole", 0);
-  }
-  for (const [x, z, h] of data.drains)
-    layer(x, z, 1).square(x, z, h, 0.62, 0.42, "drain", 0);
-  for (const [key, row] of squares) {
-    row.forEach((m, i) => {
-      if (m.indices.length)
-        for (const mesh of m.meshes(flat, 450))
-          add(mesh, 1 + i * 2);
-    });
-    squares.delete(key);
+    for (const [
+      i,
+      [points, right, left, a, b, main, oneway, middles],
+    ] of data.axes.entries()) {
+      if (a === null || b === null || b - a < 12) continue;
+      if (turn.due()) await turn.take();
+      const dice = random(i + 11);
+      const under = layer(...points[0], 0);
+      const lanes = lanesOf(right, left, main, oneway, middles);
+      const run = (off: number, from: number, to: number): Point[] => {
+        const n = Math.max(1, Math.ceil((to - from) / 14));
+        return Array.from({ length: n + 1 }, (_, k) =>
+          axisPoint(points, from + ((to - from) * k) / n, off),
+        );
+      };
+      for (const lane of lanes)
+        for (const track of [-0.78, 0.78, 0])
+          under.band(
+            run(lane + track, a - 4, b + 4),
+            track ? 1.05 : 0.7,
+            "wear",
+            (track ? 0.62 : 0.34) * (main ? 1.1 : 0.85),
+            5,
+            true,
+          );
+      // Trenches cut for pipes: long ones along a lane, short ones to a house.
+      let s = a + dice() * 14;
+      while (s < b - 5) {
+        const pick = dice();
+        if (pick < 0.16) {
+          const l = Math.min(b - s, 12 + dice() * 38);
+          under.band(
+            run((dice() - 0.5) * (right + left - 5), s, s + l),
+            1 + dice() * 1.1,
+            "patch",
+            dice(),
+          );
+        } else if (pick < 0.62) {
+          const side = dice() < 0.5 ? right - 0.05 : -left + 0.05;
+          under.band(
+            [
+              axisPoint(points, s, (dice() - 0.6) * 2 * Math.sign(side)),
+              axisPoint(points, s, side),
+            ],
+            0.8 + dice() * 0.9,
+            "patch",
+            dice(),
+          );
+        } else {
+          const off = (dice() - 0.5) * (right + left - 3);
+          const l = 1 + dice() * 3.4;
+          under.band(
+            [axisPoint(points, s, off), axisPoint(points, s + l, off)],
+            0.8 + dice() * 1.8,
+            "patch",
+            dice(),
+          );
+        }
+        s += 6 + dice() * 24;
+      }
+    }
+    for (const [i, [x, z, u, v, w, kind]] of data.paint.entries()) {
+      if (turn.due()) await turn.take();
+      const over = layer(x, z, 1);
+      const paint = paints[kind];
+      if (paint === "path" || paint === "ground")
+        layer(x, z, 0).band(
+          [
+            [x, z],
+            [u, v],
+          ],
+          w,
+          paint === "path" ? "asphalt" : "ground",
+          0.2,
+        );
+      else if (paint in symbolCells)
+        over.square(x, z, u, v || 2.7, w || 1.15, paint, 0.6);
+      else
+        over.band(
+          [
+            [x, z],
+            [u, v],
+          ],
+          w,
+          paint as Kind,
+          (Math.floor(i / 9) * 0.377) % 1,
+          3,
+        );
+    }
+    for (const [x, z] of data.holes) {
+      const over = layer(x, z, 1);
+      if (Math.abs(x * 3.7) % 1 < 0.4)
+        over.square(
+          x,
+          z,
+          (x * 7) % 3,
+          1.15,
+          1.15,
+          "patch",
+          0.9 * Math.abs(Math.sin(x)),
+        );
+      over.square(x, z, (x * 7) % 3, 0.76, 0.76, "hole", 0);
+    }
+    for (const [x, z, h] of data.drains)
+      layer(x, z, 1).square(x, z, h, 0.62, 0.42, "drain", 0);
+    for (const [key, row] of squares) {
+      for (const [i, m] of row.entries()) {
+        if (turn.due()) await turn.take();
+        if (m.indices.length)
+          for (const mesh of m.meshes(flat, 450))
+            add(mesh, 1 + i * 2);
+      }
+      squares.delete(key);
+    }
   }
 
   // Cracks, tar and oil only matter near the viewer.
   const reach = phone ? 75 : 115;
   const details = add(new T.Mesh(new Marks(ground, 0.008).geometry(), flat), 2);
   details.frustumCulled = false;
-  function detail(cx: number, cz: number) {
+  function* detail(cx: number, cz: number): Chore {
     const marks = new Marks(ground, 0.008);
     for (const [
       i,
@@ -724,6 +734,7 @@ export function roadworks(
     ] of data.axes.entries()) {
       if (a === null || b === null) continue;
       if (!passes(points, [cx, cz], reach)) continue;
+      yield;
       const dice = random(i * 3 + 5);
       const long = lengthOf(points);
       const close = (s: number) => {
@@ -801,6 +812,7 @@ export function roadworks(
         m + 1.75,
       ]);
       for (let k = count(phone ? 9 : 5); k > 0; k--) {
+        yield;
         const s = dice() * long,
           off = seams[Math.floor(dice() * seams.length)] + (dice() - 0.5) * 0.7,
           length = 1.5 + dice() ** 2 * 11,
@@ -878,11 +890,13 @@ export function roadworks(
   }
   let centre: Point = [Infinity, Infinity];
   return Object.assign(group, {
+    /** Lays the marks of the whole district, a little at a time. */
+    lay,
     details,
     focus(x: number, z: number) {
       if (Math.hypot(x - centre[0], z - centre[1]) < 32) return;
       centre = [x, z];
-      detail(x, z);
+      work.give("marks", detail(x, z));
     },
     setPaint(on: boolean) {
       showPaint.value = on ? 1 : 0;

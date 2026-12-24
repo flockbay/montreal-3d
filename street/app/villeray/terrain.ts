@@ -55,6 +55,8 @@ export function terrainTiles(heights: number[]) {
           indices[at++] = a + 1;
         }
       }
+      // The points are those of the whole grid, so each tile says how far its own reach.
+      tile.boundingBox = bounds;
       tile.boundingSphere = bounds
         .expandByScalar(0.001)
         .getBoundingSphere(new T.Sphere());

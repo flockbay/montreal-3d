@@ -1,5 +1,6 @@
 import * as T from "three";
 import { axisPoint, lanesOf, lengthOf, passes } from "./axes.ts";
+import type { Chore, Chores } from "./chores.ts";
 import type { Point } from "./geo";
 import type { Surface } from "./roadworks";
 import type { pavingScans } from "../paving";
@@ -104,6 +105,7 @@ export function winterStreets(
   snow: { value: number },
   scans: ReturnType<typeof pavingScans>,
   phone: boolean,
+  work: Chores,
 ) {
   const group = new T.Group();
   const reach = phone ? 60 : 100,
@@ -229,7 +231,7 @@ export function winterStreets(
     group.add(m);
   }
 
-  function build(cx: number, cz: number) {
+  function* build(cx: number, cz: number): Chore {
     const places: number[] = [],
       lay: number[] = [],
       index: number[] = [];
@@ -248,6 +250,7 @@ export function winterStreets(
     ] of data.axes.entries()) {
       if (a === null || b === null || b - a < 6) continue;
       if (!passes(points, [cx, cz], reach)) continue;
+      yield;
       const long = lengthOf(points);
       const middles = lanesOf(right, left, main, oneway, known);
       const from = Math.max(0, a - 7),
@@ -419,7 +422,7 @@ export function winterStreets(
       if (!group.visible || Math.hypot(x - centre[0], z - centre[1]) < 28)
         return;
       centre = [x, z];
-      build(x, z);
+      work.give("snow", build(x, z));
     },
     /** Forgets what was built, for when cars appear or go. */
     reset() {

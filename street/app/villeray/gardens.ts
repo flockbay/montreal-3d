@@ -244,6 +244,8 @@ export function gardens(
     render: T.WebGLRenderer;
     phone: boolean;
     changed: () => void;
+    /** Readies the programs of a part before it is shown. */
+    poised: (part: T.Object3D) => Promise<void>;
     signal: AbortSignal;
   },
   yards: number[][] = [],
@@ -667,7 +669,7 @@ export function gardens(
   const sprigLeaves = keep(sprigMaterial(sheet("small")));
   async function grow() {
     if (!stage) return;
-    const { render, changed, signal } = stage;
+    const { render, changed, signal, poised } = stage;
     const pause = () => new Promise((next) => setTimeout(next));
     for (const [n, model] of (await (raised ?? raise())).entries()) {
       if (signal.aborted) return;
@@ -677,10 +679,20 @@ export function gardens(
       await pause();
     }
     if (signal.aborted) return;
-    album = portraits(render, phone);
-    for (const [list, into] of waiting) hang(album, list, into);
+    const pages = portraits(render, phone);
+    await pages.prepare();
+    if (signal.aborted) return pages.dispose();
+    album = pages;
+    const far = waiting.map(([list, into]) => {
+      const made = new T.Group();
+      hang(pages, list, made);
+      return { made, into };
+    });
     ready = true;
     dress();
+    await Promise.all(far.map(({ made }) => poised(made)));
+    if (signal.aborted) return;
+    for (const { made, into } of far) into.add(...made.children);
     changed();
   }
   if (stage) grow().catch((error) => console.error("Trees unavailable", error));

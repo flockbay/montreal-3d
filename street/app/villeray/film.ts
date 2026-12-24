@@ -302,15 +302,33 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
         occlusion.uniforms.reach.value = v;
       },
     },
-    /** Readies everything that draws a scene while the page goes on with other work. */
-    async prepare(world: T.Scene, camera: T.Camera) {
+    /** Readies what turns a drawn scene into the picture. */
+    async develop(camera: T.Camera) {
+      const sheet = new T.PlaneGeometry();
+      const made = ([[occlusion, corners], [develop, next], [develop, null], [show, null]] as const).map(
+        ([material, target]) => {
+          render.setRenderTarget(target);
+          return render.compileAsync(new T.Mesh(sheet, material), camera);
+        },
+      );
+      render.setRenderTarget(null);
+      await Promise.all(made);
+      sheet.dispose();
+    },
+    /**
+     * Readies everything that draws a scene, or a part of it that is still to come, while the page
+     * goes on with other work.
+     */
+    async prepare(part: T.Object3D, camera: T.Camera, world?: T.Scene) {
       render.setRenderTarget(picture);
-      const ready = render.compileAsync(world, camera);
+      const ready = render.compileAsync(part, camera, world);
       render.setRenderTarget(null);
       await ready;
       // Asking a program what it takes is slow too, so a few answer at a time.
       let since = performance.now();
       for (const program of render.info.programs ?? []) {
+        // One that was asked for since is not ready, and asking it anything would wait for it.
+        if (!(program as T.WebGLProgram & { isReady(): boolean }).isReady()) continue;
         program.getUniforms();
         if (performance.now() - since < 5) continue;
         await new Promise((next) => setTimeout(next));
