@@ -416,7 +416,7 @@ def heads(plan, box, named, drawn):
         named("head", first, x, t, lift, w, b - t, style, color)
 
 
-def covers(plan, box, rod):
+def covers(plan, box, rod, named, drawn):
     """Roofs over balconies, doors and shops, and deep eaves, with posts where they have them."""
     for c in plan.get("covers", []):
         l, r, y, depth, rise = (c[k] for k in ("left", "right", "y", "depth", "rise"))
@@ -450,11 +450,12 @@ def covers(plan, box, rod):
                 sheet(depth * math.sin(a), rise * math.cos(a), depth * math.sin(b), rise * math.cos(b))
             sides(lambda f: rise * math.sqrt(1 - f * f))
         else:
-            count = max(4, math.ceil(rise / 7))
+            count, first = max(4, math.ceil(rise / 3)), drawn()
             for i in range(count):
                 f = (i + 0.5) / count
                 box(x, y - rise * f, start + depth / 2, w * (1 - f), rise / count, depth, color)
                 box(x, y - rise * f, start + depth - 1, w * (1 - f) * 0.86, rise / count, 3, c.get("trim", edge))
+            named("crest", first, x, y - rise / 2, start + depth, w, rise, "peak", color)
         if kind != "flat" and rise >= 8:
             box(x, y + 4, start + depth - 1, w, 12, 3, edge)
         floor = c.get("floor")
@@ -669,7 +670,7 @@ def add(plan, box, rod, rail, lining, cells, named, drawn):
     heads(plan, box, named, drawn)
     surrounds(plan, box)
     house_craft.add(plan, lambda kind, *spec: named(kind, drawn(), *spec), face)
-    covers(plan, box, rod)
+    covers(plan, box, rod, named, drawn)
     house_parts.add(plan, box, lining, face, lambda l, r, t, b: clear(plan, l, r, t, b, cells), named, drawn)
     cap = plan.get("roofline", {}).get("cap", plan.get("cap", "#b7b4a7"))
     top, line = plan["wall"][1], plan.get("roofline", {})

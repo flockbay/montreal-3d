@@ -317,7 +317,9 @@ def fit(plan, trim, x, height, eye, doors):
             a, b = max(a, deck[0] - 25), min(b, deck[1] + 25)
         if c["over"] == "roof_edge":
             depth = min(depth, 1.3)
-        rise = max(0, min(170, y - height(c["wall_y"])))
+        # The tip of a small gable stands at the front of its porch. The top of any other cover meets the wall.
+        tip = 860 - 100 * forward(eye, (middle - 200) / 100, (860 - height(c["wall_y"])) / 100, depth)[1]
+        rise = max(0, min(170, y - (tip if c["kind"] == "gable" else height(c["wall_y"]))))
         a, b = max(l - 12, a), min(r + 12, b)
         if c["kind"] == "gable":
             rise = min(rise, round(STEEPEST * (b - a)))

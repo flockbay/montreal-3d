@@ -16,7 +16,7 @@ METRES = 2.44
 SURFACES = (
     "smooth_brick", "rough_brick", "mixed_brick", "long_brick", "painted_brick",
     "cut_stone", "rough_stone", "stucco", "siding", "panel",
-    "concrete", "boards",
+    "concrete", "boards", "fieldstone",
 )
 
 
@@ -75,6 +75,24 @@ def masonry(rng, courses, across, joint, tone, hue, mortar, rough, outliers=0.0,
     return (colour * face + joints * (1 - face)) * (1 - 0.28 * relief[..., None])
 
 
+def flagstones(rng, count, joint, wave):
+    """Seamless map of irregular stones, with their distance to the nearest joint in pixels."""
+    y, x = np.mgrid[:SIZE, :SIZE] + 0.5
+    points = rng.uniform(0, SIZE, (count, 2))
+    for _ in range(3):
+        apart = np.stack([np.hypot(*((axis - v + SIZE / 2) % SIZE - SIZE / 2 for axis, v in zip((x, y), p))) for p in points])
+        owner = apart.argmin(0)
+        # Drift halfway to the middle of its area, so stones differ in size without slivers.
+        for i, p in enumerate(points):
+            own = owner == i
+            shift = [((axis[own] - v + SIZE / 2) % SIZE - SIZE / 2).mean() for axis, v in zip((x, y), p)]
+            points[i] = (p + 0.5 * np.array(shift)) % SIZE
+    x, y = x + grain(rng, 14, wave), y + grain(rng, 14, wave)
+    apart = np.stack([np.hypot(*((axis - v + SIZE / 2) % SIZE - SIZE / 2 for axis, v in zip((x, y), p))) for p in points])
+    near = np.sort(apart, axis=0)[:2]
+    return apart.argmin(0), (near[1] - near[0]) / 2 - joint / 2
+
+
 def fibres():
     """A seamless filter that stretches noise into long horizontal grain."""
     down, along = np.fft.fftfreq(SIZE)[:, None], np.fft.rfftfreq(SIZE)[None]
@@ -119,6 +137,14 @@ def draw(name):
         streak = np.fft.irfft2(np.fft.rfft2(rng.standard_normal((SIZE, SIZE))) * fibres(), s=(SIZE, SIZE))
         streak = 0.075 * streak / streak.std()
         return (np.exp(tones[:, None] + streak) * (0.4 + 0.6 * joint[:, None]))[..., None] * np.ones(3, "f")
+    if name == "fieldstone":
+        # Grey, pink and brown stones of 25 to 60 cm in a pale mortar.
+        label, inner = flagstones(rng, 34, 5.5, 3.5)
+        face = np.clip((inner + grain(rng, 2.5, 0.8)) / 1.8 + 0.5, 0, 1)[..., None]
+        stones = tinted(rng, label, 34, 0.2, 0.06, outliers=0.1) * np.exp(grain(rng, 0.8, 0.07) + grain(rng, 7, 0.09))[..., None]
+        relief = np.roll(face[..., 0], 2, 0) - np.roll(face[..., 0], -2, 0)
+        joints = 1.28 * np.exp(grain(rng, 0.8, 0.05))[..., None] * np.ones(3, "f")
+        return (stones * face + joints * (1 - face)) * (1 - 0.2 * relief[..., None])
     # Large panels with a dark open joint.
     label, inner, count = units(rng, 2, 2, 3, shift=0)
     face = np.clip(inner / 1.2 + 0.5, 0, 1)[..., None]

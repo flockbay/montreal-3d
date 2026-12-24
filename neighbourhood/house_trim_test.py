@@ -91,6 +91,14 @@ class HouseTrimTest(unittest.TestCase):
             self.assertAlmostEqual((860 - bay["gable"]["eave"]) / 100, 4, delta=0.2)
             self.assertFalse(plan.get("roofline", {}).get("steps") or plan.get("covers"))
 
+    def test_a_low_porch_gable_stays_low_when_its_tip_is_measured_at_the_front(self):
+        cover = dict(over="door", kind="gable", left=px(2), right=px(6), wall_y=py(3.8), front_y=py(3.4), depth_m=2,
+                     posts=False, color="#eeeeee", post_color="#ffffff")
+        plan, _ = drawn(dict(covers=[cover]))
+        (made,) = plan["covers"]
+        self.assertLess(made["rise"], 41)
+        self.assertGreater(made["rise"], 25)
+
     def test_a_roof_gable_read_twice_is_drawn_once_in_the_colour_of_its_cover(self):
         raised = dict(left=px(3.6), right=px(4.4), top=py(8.5), shape="peak")
         cover = dict(over="roof_edge", kind="gable", left=px(3), right=px(5), wall_y=py(8.5), front_y=py(7.2), depth_m=0.5,

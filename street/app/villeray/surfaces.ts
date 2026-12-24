@@ -15,6 +15,7 @@ export const surfaces = [
   "panel",
   "concrete",
   "boards",
+  "fieldstone",
 ];
 // Glass comes after every tile. What hangs behind it is the rest of its number.
 export const glazed = 40;

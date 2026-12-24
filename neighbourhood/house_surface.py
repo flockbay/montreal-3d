@@ -18,15 +18,16 @@ CHOICES = {
     "long_brick": "thin and long modern units, about 40 cm by 6 cm",
     "painted_brick": "brick under an even coat of paint",
     "cut_stone": "smooth rectangular blocks, about 30 cm high",
-    "rough_stone": "split-face or irregular stone, or moulded imitation of it",
+    "rough_stone": "rough split-face stone laid in level rows, or moulded imitation of it",
+    "fieldstone": "irregular flat stones of many shapes and sizes fitted like a puzzle, no level rows, wide mortar joints, often grey, pink and brown together",
     "stucco": "render, plaster or plain concrete without joints",
     "siding": "horizontal boards of wood, vinyl or metal",
     "panel": "large flat panels with straight joints",
 }
-# The remaining tiles, such as deck boards, are not walls.
+# Other tiles, such as deck boards, are not walls.
 WALLS = tuple(CHOICES)
-if WALLS != SURFACES[: len(WALLS)]:
-    raise ValueError("Walls keep the first tiles")
+if not set(WALLS) <= set(SURFACES):
+    raise ValueError("Every wall needs its tile")
 LISTED = "\n".join(f"- `{k}`: {v}" for k, v in CHOICES.items())
 SCHEMA = thing(
     main_wall=choice(*WALLS),
