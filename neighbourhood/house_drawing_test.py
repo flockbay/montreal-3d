@@ -211,6 +211,16 @@ class HouseDrawingTest(unittest.TestCase):
         self.assertAlmostEqual((x - 200) / 100, 4 - 3.5 * (1 - z / 100 / 15))
         construct(plan, 8)
 
+    def test_open_steps_match_the_stair_and_solid_ones_stay_concrete(self):
+        porch = dict(entrance_steps=[dict(door="d", risers=5, steps_x=px(3.4), landing_left=px(2.5), landing_right=px(5))])
+        for open_steps, stairs, expected in ((True, dict(treads="#333333"), "#333333"), (True, None, hd.PLANK), (False, None, None)):
+            home = reading(openings=[opening("d", "glass_door", "entrance", 3, 3.9, 0.9, 3.1, 1)], **porch)
+            home["finish"] = {**home["finish"], "open_steps": open_steps}
+            plan = hd.draw(HOUSE, {**home, **({"stairs": stairs} if stairs else {})})[0]["f1"]
+            self.assertEqual(plan.get("tread"), expected)
+            colours = {b[6] for b in construct(plan, 8)["boxes"] if len(b) > 6}
+            self.assertEqual("#c7bcaa" in colours, not open_steps)
+
     def test_a_stair_keeps_its_own_colour_beside_the_railing(self):
         stair = dict(head_x=px(4.6), level=py(3.2), foot_x=px(6.5), shape="straight", foot_direction="right")
         close = dict(foot_x=px(6.5), foot_y=py(-0.1), foot_seen=True, course="along", side="right", leaves="right_end",

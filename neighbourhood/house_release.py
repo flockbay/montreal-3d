@@ -304,6 +304,14 @@ def rounded(value):
     return [rounded(v) for v in value] if isinstance(value, (list, tuple)) else value
 
 
+def published(drawings, refused):
+    """The drawings, front and sides, of every home a reviewer has not turned down beside its photo."""
+    out = sorted({d["name"] for d in drawings} & set(refused), key=walk)
+    if out:
+        print(len(out), "refused beside their photos:", ", ".join(out))
+    return [d for d in drawings if d["name"] not in refused]
+
+
 def kept(drawings, asked, drawn):
     """Earlier drawings that stay: homes nobody asked for, and hand-checked ones the photos could not replace."""
     return [d for d in drawings if d["name"] not in asked or not d.get("read") and d["name"] not in drawn]
@@ -337,7 +345,7 @@ def surveyed(roots):
     return result
 
 
-def release(streets):
+def release(streets, refused=()):
     district = json.loads(gzip.decompress((PUBLIC / "district/district.bin").read_bytes()))
     roofs = {r["id"]: r for r in district["buildings"]}
     streetside = District(district)
@@ -375,6 +383,7 @@ def release(streets):
             added, [d for d in drawn if not d.get("side") or d["name"] in fronts], withdrawn
         )
         ids |= sources(root, readings)
+    added = published(added, refused)
     groups = defaultdict(list)
     for d in added:
         # The front already claims the volume that a side wall closes.
@@ -406,5 +415,7 @@ def release(streets):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("street", nargs="+", type=Path, help="prepared street folder; its run is beside it as <name>-run")
+    parser.add_argument("--refused", type=Path, help="homes a reviewer turned down, each with the reason")
     args = parser.parse_args()
-    release([(p, p.with_name(p.name + "-run")) for p in args.street])
+    refused = json.loads(args.refused.read_bytes()) if args.refused else ()
+    release([(p, p.with_name(p.name + "-run")) for p in args.street], refused)

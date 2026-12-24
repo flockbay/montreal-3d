@@ -14,6 +14,7 @@ RISEN = 1.6
 DARK = "#2b2a28"
 COVERS = ("flat", "sloped", "curved", "gable")
 SHAPES = ("flat", "arch", "peak")
+STEEP = 0.9  # the most a peak over a roof band rises for each part of its width
 HEADS = ("flat_stone", "keystone_and_ends", "raised_centre", "brick_arch", "frame")
 STEP_SIDES = ("front", "left", "right")
 SKIRTS = ("solid", "open", "lattice")
@@ -188,7 +189,11 @@ def raised(plan):
         if step["shape"] == "peak" and band:
             _, _, top, depth, drop, _ = band
             foot = top + drop - plan["wall"][1]
-            yield {**step, "rise": step["rise"] + foot, "foot": foot, "front": depth + 4}
+            rise = step["rise"] + foot
+            # Read where it leaves the roof line, a peak is wider down at its foot.
+            half = max(step["right"] - step["left"], rise / STEEP) / 2
+            ends = dict(left=max(band[0], middle - half), right=min(band[1], middle + half))
+            yield {**step, **ends, "rise": rise, "foot": foot, "front": depth + 4}
         else:
             yield {"foot": 0, "front": 0, **step}
 
@@ -213,7 +218,7 @@ def bands(plan):
 
 
 def outline(plan):
-    """Masonry above the roof line: steps, arches, peaks and end piers, as (rect, front, cap)."""
+    """Masonry above the roof line: steps, arches, peaks and end piers, as (rect, front, cap, colour)."""
     line = plan.get("roofline", {})
     top = plan["wall"][1]
     for step in raised(plan):
@@ -226,12 +231,12 @@ def outline(plan):
             lift = {"flat": 1, "arch": math.sqrt(max(0, 1 - 0.96 * u * u)), "peak": 1 - abs(u)}[shape]
             a, b = l + (r - l) * i / count, l + (r - l) * (i + 1) / count
             foot = top + step["foot"]
-            yield (a, foot - max(2, rise * lift), b, foot), step["front"], 3
+            yield (a, foot - max(2, rise * lift), b, foot), step["front"], 3, step.get("color")
     for pier in line.get("piers", []):
         x, half, rise = pier["x"], pier["width"] / 2, pier["rise"]
         if half <= 0 or rise <= 0:
             raise ValueError("Invalid roof pier")
-        yield (x - half, top - rise, x + half, top + 45), 7, 9
+        yield (x - half, top - rise, x + half, top + 45), 7, 9, None
 
 
 def wall(plan, cells):
@@ -299,8 +304,9 @@ def wall(plan, cells):
             a, c = max(l, pier["x"] - pier["width"] / 2), min(r, pier["x"] + pier["width"] / 2)
             if c - a >= 8:
                 yield metres((a, t, c, b), None, out)
-    for rect, front, _ in outline(plan):
-        yield metres(rect, None, front / 100)
+    for rect, front, _, color in outline(plan):
+        part = metres(rect, color, front / 100)
+        yield [*part, 0, house_parts.surface(plan, "stucco")] if color else part
 
 
 def clear(plan, left, right, top, bottom, cells):
@@ -670,12 +676,12 @@ def add(plan, box, rod, rail, lining, cells, named, drawn):
     for step in raised(plan):
         first = drawn()
         only = {k: v for k, v in plan.items() if k != "eaves"} | {"roofline": {"steps": [step]}}
-        for (x0, y0, x1, _), front, over in outline(only):
+        for (x0, y0, x1, _), front, over, _ in outline(only):
             box((x0 + x1) / 2, y0 - 2.5, (front - 29) / 2, x1 - x0 + over, 6, 29 + front + 8, cap)
         if step["shape"] != "flat":
             l, r, rise = step["left"], step["right"], step["rise"]
             named("crest", first, (l + r) / 2, top + step["foot"] - rise / 2, step["front"], r - l, rise, step["shape"], cap)
-    for (x0, y0, x1, _), front, over in outline({**plan, "roofline": {"piers": line.get("piers", [])}}):
+    for (x0, y0, x1, _), front, over, _ in outline({**plan, "roofline": {"piers": line.get("piers", [])}}):
         box((x0 + x1) / 2, y0 - 2.5, (front - 29) / 2, x1 - x0 + over, 6, 29 + front + 8, cap)
     for bay in plan.get("bays", []):
         l, r, top, out = (bay[k] for k in ("left", "right", "top", "projection"))

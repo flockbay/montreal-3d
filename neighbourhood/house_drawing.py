@@ -33,6 +33,7 @@ KINDS = {
 DOORS = {"glazed", "small", "side", "double", "slider"}
 GLASS = {"glazed", "side", "double"}
 # Basement windows slip under the yard line by up to this many centimetres.
+PLANK = "#5b544c"  # open steps without a stair to match
 LIFT = 45
 DEPTH = 1.2
 FLUSH = 0.2
@@ -308,6 +309,11 @@ def railing(finish):
     return finish["railing"] if finish["railing"].startswith("#") else "#222224"
 
 
+def lighter(color):
+    """The worn front edge of a step."""
+    return "#" + "".join(f"{round(int(color[i:i + 2], 16) * 0.88 + 255 * 0.12):02x}" for i in (1, 3, 5))
+
+
 def dress(plan, finish, height, surfaces):
     """Add the lower facing, the roof band and the lintels the kit leaves off sliding doors."""
     l, t, r, b = plan["wall"]
@@ -375,6 +381,7 @@ def draw(house, reading, level=None):
         trim = house_site.angled(site, trim)
     if trim:
         gables = reading.get("gables")
+        trim = house_trim.one_peak(trim)
         trim = house_trim.with_gables(trim, reading["edges"], gables) if gables else house_trim.gabled(trim, reading["edges"]["roof"])
     frame = Frame(house, reading, level)
     walls = [list(w) for w in house["walls"]]
@@ -617,6 +624,10 @@ def draw(house, reading, level=None):
         )
         if site:
             house_site.steps(plan, site, entries[name])
+        if plan["open"]:
+            # Open steps are the metal or wood of the stair above them. Only solid ones are concrete.
+            plan["tread"] = (reading.get("stairs") or {}).get("treads") or PLANK
+            plan["nosing"] = lighter(plan["tread"])
         dress(plan, finish, height, surfaces)
 
     for s in outside[:1]:

@@ -91,6 +91,16 @@ class HouseTrimTest(unittest.TestCase):
             self.assertAlmostEqual((860 - bay["gable"]["eave"]) / 100, 4, delta=0.2)
             self.assertFalse(plan.get("roofline", {}).get("steps") or plan.get("covers"))
 
+    def test_a_roof_gable_read_twice_is_drawn_once_in_the_colour_of_its_cover(self):
+        raised = dict(left=px(3.6), right=px(4.4), top=py(8.5), shape="peak")
+        cover = dict(over="roof_edge", kind="gable", left=px(3), right=px(5), wall_y=py(8.5), front_y=py(7.2), depth_m=0.5,
+                     posts=False, color="#eeeeee", post_color="#ffffff")
+        plan, _ = drawn(dict(roofline=dict(raised=[raised], piers=[], cap="#dddddd"), covers=[cover]))
+        self.assertFalse(plan.get("covers"))
+        (step,) = plan["roofline"]["steps"]
+        self.assertAlmostEqual(step["right"] - step["left"], 200, delta=2)
+        self.assertEqual(step["color"], "#eeeeee")
+
     def test_measured_gable_starts_at_its_own_uneven_feet(self):
         raised = dict(left=px(3), right=px(5), top=py(9), shape="peak")
         section = dict(left=px(3.2), right=px(4.8), top=py(8), projection_m=0.5, color="#804030")

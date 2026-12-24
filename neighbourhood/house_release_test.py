@@ -1,3 +1,5 @@
+import contextlib
+import io
 import unittest
 
 import shapely as sh
@@ -15,6 +17,14 @@ class HouseReleaseTest(unittest.TestCase):
         garage = opening("g", "garage", "garage", x0, x1, bottom, 1.4)
         plan = draw(HOUSE, reading(openings=[garage]))[0]["f1"]
         return compile_mesh(ROW, plan), plan
+
+    def test_a_home_refused_beside_its_photo_is_left_out_with_its_sides(self):
+        drawn = [{"name": "10 rue A"}, {"name": "12 rue A"}, {"name": "10 rue A", "side": True}]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            left = hr.published(drawn, {"10 rue A": "wrong stairs", "99 rue B": "roof"})
+        self.assertEqual(left, [{"name": "12 rue A"}])
+        self.assertEqual(out.getvalue(), "1 refused beside their photos: 10 rue A\n")
 
     def test_stair_ends_before_the_road(self):
         route = [[400, 500, 100], [300, 680, 200], [200, 860, 300]]

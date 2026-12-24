@@ -9,6 +9,7 @@ import cv2 as cv
 
 from neighbourhood import house_blocks
 from neighbourhood.house_overlay import draw as overlay
+from neighbourhood.house_colour import painted
 from neighbourhood.house_reader import MAYBE, NUMBER, ask, choice, many, photos, picture, text, thing
 
 COLOR = {"type": "string", "description": "#rrggbb"}
@@ -115,6 +116,21 @@ def prepared(reading):
 
 
 STEEPEST = 0.3
+
+
+def one_peak(trim):
+    """A gable on the roof edge read both as a raised roof line and as a cover is one gable, in the cover's colour."""
+    raised, covers = [], trim["covers"]
+    for p in trim["roofline"]["raised"]:
+        same = next((
+            c for c in covers if p["shape"] == "peak" and c["kind"] == "gable" and c["over"] == "roof_edge"
+            and min(c["right"], p["right"]) - max(c["left"], p["left"]) > 0.7 * min(c["right"] - c["left"], p["right"] - p["left"])
+        ), None)
+        if same:
+            covers = [c for c in covers if c is not same]
+            p = {**p, "left": min(p["left"], same["left"]), "right": max(p["right"], same["right"]), "color": same["color"]}
+        raised.append(p)
+    return {**trim, "covers": covers, "roofline": {**trim["roofline"], "raised": raised}}
 
 
 def gabled(trim, roof):
@@ -274,7 +290,7 @@ def fit(plan, trim, x, height, eye, doors):
     for step in trim["roofline"]["raised"]:
         s, rise = span(step, 60), t - height(step["top"])
         if s and rise >= 8:
-            steps.append(dict(left=s[0], right=s[1], rise=min(260, rise), shape=step["shape"]))
+            steps.append(dict(left=s[0], right=s[1], rise=min(260, rise), shape=step["shape"], **({"color": step["color"]} if "color" in step else {})))
     piers = []
     for pier in trim["roofline"]["piers"]:
         rise, width = t - height(pier["top"]), max(25, min(160, x(pier["x"] + pier["width"]) - x(pier["x"])))
@@ -390,8 +406,8 @@ def run(root, out, workers=8, only=None):
         list(pool.map(one, [k for k in sorted(readings) if not only or k in only]))
 
 
-def merged(out):
-    """The measured readings with their blocks and the parts set into the building."""
+def merged(out, colours=True):
+    """The measured readings with their blocks, the parts set into the building and the brick colour of the photos."""
     readings = json.loads((out / "readings.json").read_bytes())
     for key, reading in readings.items():
         path = out / "trim" / f"{key}.json"
@@ -424,7 +440,11 @@ def merged(out):
             reading["steps"] = {s["door"]: s for s in json.loads(path.read_bytes())}
     # A home read again beside its drawing replaces everything read before.
     second = {p.stem: json.loads(p.read_bytes())["reading"] for p in (out / "second").glob("*.json")}
-    return readings | {k: v for k, v in second.items() if k in readings}
+    readings |= {k: v for k, v in second.items() if k in readings}
+    path = out / "colours.json"
+    if colours and path.exists():
+        readings |= {k: painted(readings[k], c) for k, c in json.loads(path.read_bytes()).items() if k in readings}
+    return readings
 
 
 if __name__ == "__main__":

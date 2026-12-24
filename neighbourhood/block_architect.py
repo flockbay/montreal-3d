@@ -840,8 +840,8 @@ def construct(plan, width):
                 if skirt == "solid":
                     box(u, (y + drop + g) / 2, middle, going, g - y - drop, across, color)
                 else:
-                    box(u, y + drop + 3, middle, going, 6, across, "#8b857b")
-                box(edge + side * going * i, y + drop + 2, middle, 6, 4, across + 4, "#c7bcaa")
+                    box(u, y + drop + 3, middle, going, 6, across, plan.get("tread", "#8b857b"))
+                box(edge + side * going * i, y + drop + 2, middle, 6, 4, across + 4, plan.get("nosing", "#c7bcaa"))
             for depth in (z - 3, z - across + 3):
                 run = [(edge, y, depth), (foot, g - (g - y) / n, depth)]
                 stringer(run, going)
@@ -889,7 +889,7 @@ def construct(plan, width):
             drop = (g - y) * i / n
             treads.append(len(boxes))
             if skirt != "solid":
-                box(x, y + drop + 3, z + going * (i - 0.5), w, 6, going, "#645749")
+                box(x, y + drop + 3, z + going * (i - 0.5), w, 6, going, plan.get("tread", "#645749"))
             else:
                 box(
                     x,
@@ -900,7 +900,7 @@ def construct(plan, width):
                     going,
                     color,
                 )
-            box(x, y + drop + 2, z + going * i, w + 4, 4, 6, "#c7bcaa")
+            box(x, y + drop + 2, z + going * i, w + 4, 4, 6, plan.get("nosing", "#c7bcaa"))
         for side in (x - w / 2, x + w / 2):
             stringer([(side, y, z), (side, g - (g - y) / n, z + going * (n - 1))], going)
         if (
