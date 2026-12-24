@@ -352,10 +352,10 @@ def both_ends(plan, deck, middle, side, doors, door):
     halve(plan, deck, old, new, [(new[0] + new[1]) / 2, min(wide, new[1] - new[0]), count], doors, door)
 
 
-def meet_doors(plan, yard, entrances):
+def meet_doors(plan, yard, entrances, sidewalk=math.inf):
     """Leave no entrance hanging: steps stand before the wall that holds the door, and every raised one has some.
 
-    `entrances` gives the steps read under each entrance door, by the identity of its opening."""
+    `entrances` gives the steps read under each entrance door, by the identity of its opening. Steps nobody read stay off the `sidewalk`, given in centimetres from the wall."""
 
     def room(foot):
         """How deep a landing can be for its steps to end before the sidewalk, in metres."""
@@ -378,7 +378,7 @@ def meet_doors(plan, yard, entrances):
                 recess["bottom"] = 860
             o[4] = 860
             continue
-        end = min(out + (1.05 if rise > 45 else 0.7), room(o[4]))
+        end = min(out + (1.05 if rise > 45 else 0.7), room(o[4]), room(o[4]) + (sidewalk - yard) / 100)
         if end < out + 0.5:
             continue
         plan["decks"].append([o[1] - 27, o[3] + 27, o[4], round(end, 2), "low"])
@@ -813,7 +813,7 @@ def draw(house, reading, level=None):
         if o["id"] in placed and (o["role"] == "entrance" or o["id"] in counts)
     }
     for plan in plans.values():
-        meet_doors(plan, yard, entrances)
+        meet_doors(plan, yard, entrances, (house.get("curb") or 9) * 100 - 30)
     return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.stretch, "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth}
 
 

@@ -246,6 +246,11 @@ class HouseDrawingTest(unittest.TestCase):
         self.assertLessEqual(out * 100 + 17 * (count - 1), 270)
         hd.meet_doors(far, 270, {id(far["openings"][0]): 0})
         self.assertEqual(far["decks"], [])
+        door = opening("d", "glass_door", "entrance", 3, 4, 1.3, 3.4)
+        steps = [dict(door="d", risers=0, steps_x=None, landing_left=None, landing_right=None)]
+        for curb, count in ((1.8, 0), (6, 1)):
+            plans, _ = hd.draw({**HOUSE, "curb": curb}, reading(openings=[door], entrance_steps=steps))
+            self.assertEqual(len(plans["f1"]["decks"]), count)
 
     def test_a_door_read_as_level_with_the_ground_reaches_it(self):
         plan = dict(wall=[200, 60, 1000, 860], openings=[["glazed", 500, 600, 600, 822]], decks=[])
