@@ -284,6 +284,39 @@ export function rear(a: Point, b: Point, faces: Face[]) {
   });
 }
 
+const toSegment = ([x, z]: Point, a: Point, b: Point) => {
+  const dx = b[0] - a[0],
+    dz = b[1] - a[1];
+  const t = Math.max(
+    0,
+    Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)),
+  );
+  return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z);
+};
+/**
+ * Whether a wall looks away from the street its homes front. A wall that starts at a front is a
+ * flank, unless the front it turns its back to is one home's depth behind it, as on a corner.
+ */
+export function backWall(a: Point, b: Point, out: Point, faces: Face[]) {
+  const fronts = faces.filter((f) => !f.side);
+  const flank = fronts.some((f) => {
+    const x = f.b[0] - f.a[0],
+      z = f.b[1] - f.a[1];
+    return (
+      Math.abs(out[0] * z - out[1] * x) < 0.5 * Math.hypot(x, z) &&
+      Math.min(toSegment(a, f.a, f.b), toSegment(b, f.a, f.b)) < 3
+    );
+  });
+  return faces.some((f) => {
+    const x = f.b[0] - f.a[0],
+      z = f.b[1] - f.a[1];
+    return (
+      out[0] * z - out[1] * x < -0.8 * Math.hypot(x, z) &&
+      (flank ? toSegment(a, f.a, f.b) < 18 : distance(f, ...a) < 45)
+    );
+  });
+}
+
 export function entranceView({ a, b, setback }: Face) {
   const dx = b[0] - a[0],
     dz = b[1] - a[1],

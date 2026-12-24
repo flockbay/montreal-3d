@@ -77,6 +77,11 @@ class HouseBlocksTest(unittest.TestCase):
         self.assertAlmostEqual(min(w[2] for w in front), 8 - 0.9)
         self.assertAlmostEqual(max(w[3] for w in front), 8 + 0.6, delta=0.1)
 
+    def test_a_pier_past_the_end_of_a_roof_band_leaves_it_whole(self):
+        halves = [[200, 480, 60, 35, 90, "#555555"], [700, 1000, 60, 35, 90, "#555555"]]
+        piers = dict(steps=[], piers=[dict(x=960, width=80, rise=40), dict(x=600, width=60, rise=40)], cap="#dddddd")
+        self.assertEqual([v[:2] for v in hb.bands({**PLAN, "eaves": halves, "roofline": piers})], [[200, 480], [700, 920]])
+
     def test_a_narrow_peak_over_a_roof_band_widens_to_its_foot(self):
         band = [[200, 1000, 60, 35, 90, "#555555"]]
         peak = dict(steps=[dict(left=570, right=630, rise=50, shape="peak", color="#eeeeee")], piers=[], cap="#dddddd")

@@ -46,6 +46,15 @@ Twelve buildings were modelled by hand, each from several dates of Mapillary pan
 - **Porch gables.** The tip was measured on the wall, though it stands at the front of the porch, so low gables came out steep.
 - **Open steps** take the colour of the stair, not of concrete. **Basement windows** move up whole when the ground hides their foot.
 
+- **Entrances.** Steps stood at the main wall, hidden inside any section that projects: 58 entrances. Another 40 doors hung above the ground with nothing under them. `meet_doors` brings every entrance to the ground, `part_landing` and `both_ends` keep the second flight where two doors share a landing.
+- **Level doors.** 64 homes whose doors were read as level with the ground stood up to 1.3 m above it, because the height of the yard is shared along the street. Their own door now sets their ground (`door_ground`).
+- **Gables.** A peak over a section as high as the roof was drawn on the wall behind it. It belongs to the section: 15 homes. Porch gables have a closed front again.
+- **A pad in the grass.** An olive slab under 856 homes came from a filter that dropped a piece by its place in the list. It now goes by what the piece is.
+
+**The paired judge.** One reviewer changed its mind on a quarter of the homes. A judge that sees the photo with the drawing before and after the correction, twice and in both orders, decides which one is kept and whether it may be published (`house_choice.py`). A home that fails is read as it was before or left out.
+
+**Pictures taken too early.** After a jump of hundreds of metres the viewer needs about two seconds for the full fronts. 28 homes were judged on their far version, with black openings. The camera now waits longer after a jump.
+
 **De Chateaubriand in leaf.** Most of its photos show leaves. With all mapped walls joined, 20 of the first 24 homes could be drawn, 7794 included. Its stair curves in reality and is drawn straight.
 
 <a id="wide-homes"></a>

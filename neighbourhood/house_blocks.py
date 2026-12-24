@@ -204,8 +204,8 @@ def between(plan, left, right, shapes=SHAPES):
     cuts = [(s["left"], s["right"]) for s in line.get("steps", []) if s["shape"] in shapes]
     cuts += [(p["x"] - p["width"] / 2, p["x"] + p["width"] / 2) for p in line.get("piers", [])]
     start = left
-    for a, b in sorted(cuts):
-        if a - start > 5 and a < right:
+    for a, b in sorted((a, b) for a, b in cuts if a < right and b > left):
+        if a - start > 5:
             yield start, a
         start = max(start, b)
     if right - start > 5:

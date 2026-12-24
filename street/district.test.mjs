@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { height, inside, search, atStreet, roofY } from "./app/villeray/geo.ts";
+import { backWall, height, inside, search, atStreet, roofY } from "./app/villeray/geo.ts";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 const path = "public/district/district.bin";
@@ -116,4 +116,17 @@ test("rear bays go on the opposite edge and skip party walls", async () => {
   assert.equal(rear([10, 0], [10, 15], [face]), false);
   assert.equal(rear([0, 0], [10, 0], [face]), false);
   assert.equal(rear([10, 1], [0, 1], [face]), false);
+});
+
+test("a wall beside a front is a flank, though another street's homes turn their back to it", () => {
+  const front = { a: [0, 0], b: [8, 0] },
+    far = { a: [-30, 14], b: [-30, 6] };
+  assert.equal(backWall([8, 0], [8, 6], [1, 0], [front, far]), false);
+  assert.equal(backWall([8, 9], [8, 14], [1, 0], [front, far]), true);
+});
+
+test("the back of a corner home is a back even where it meets the side street", () => {
+  const main = { a: [0, 9], b: [0, 0] },
+    side = { a: [0, 0], b: [12, 0] };
+  assert.equal(backWall([12, 0], [12, 9], [1, 0], [main, side]), true);
 });

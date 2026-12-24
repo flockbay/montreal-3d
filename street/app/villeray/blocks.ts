@@ -4,6 +4,7 @@ import {
   along,
   around,
   atStreet,
+  backWall,
   distance,
   facades,
   frontHeight,
@@ -264,16 +265,7 @@ export function buildings(
           (f) => along(f.a, f.b, a, d) || along(a, d, f.a, f.b),
         );
         const back =
-          use === "home" &&
-          run > 1.3 &&
-          faces.some((f) => {
-            const x = f.b[0] - f.a[0],
-              z = f.b[1] - f.a[1];
-            return (
-              out[0] * z - out[1] * x < -0.8 * Math.hypot(x, z) &&
-              distance(f, ...a) < 45
-            );
-          });
+          use === "home" && run > 1.3 && backWall(a, d, out, faces);
         for (const [from, to, unit] of front ? [[0, run, 0]] : homes(edge)) {
           const at = (t: number): Point => [
             a[0] + ((d[0] - a[0]) * t) / run,
