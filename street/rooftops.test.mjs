@@ -51,13 +51,13 @@ function depth([x, z], rings) {
 
 /** The level roofs, stains and repairs of one sheet that lie in the same plane and differ in colour. */
 function fighting(sheet) {
-  const p = sheet.positions.whole(),
-    normals = sheet.normals.whole(),
-    tones = sheet.colors.whole(),
-    index = sheet.index.whole();
+  const p = sheet.corners.shape().attributes.position.array,
+    normals = sheet.corners.shape().attributes.normal.array,
+    tones = sheet.corners.shape().attributes.tone.array,
+    index = sheet.index;
   const flat = [];
   for (let i = 0; i < index.length; i += 3) {
-    const corners = [...index.subarray(i, i + 3)];
+    const corners = [...index.slice(i, i + 3)];
     const y = p[corners[0] * 3 + 1];
     if (
       normals[corners[0] * 4 + 1] < 120 ||
@@ -217,5 +217,5 @@ test("a drawn door keeps the colour of its leaf from afar", () => {
   const wall = { a: [0, 0], b: [8, 0], out: [0, -1], foot: 0, top: 9, clear: 0, color: new Color("#884433"), surface: 1, owner: 0, seed: 3, room: 5 };
   const door = (leaf) => ["door", 0, 0, 0, 0, 0, 1.2, 0, 0.9, 2.1, 0, "small", "#d6d5cf", leaf, "small"];
   new Dresser(panels, []).drawn({ a: [0, 0], b: [8, 0], wall: [], boxes: [], parts: [door("#33312f")] }, wall, false);
-  assert.equal(panels.tones.whole()[3], frameOf("#33312f"));
+  assert.equal(panels.corners.shape().attributes.tone.array[3], frameOf("#33312f"));
 });

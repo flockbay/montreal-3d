@@ -1,4 +1,5 @@
 "use client";
+import { recall } from "./keepsake";
 import { useEffect, useRef, useState } from "react";
 import { frontHeight, search, type Place } from "./geo";
 import type { Scene } from "./scene";
@@ -102,6 +103,9 @@ const stops: Place[] = [
   { name: "Parc Villeray", x: 28, z: -307, scale: 345 },
   { name: "Nicolas-Tillemont", x: 742, z: -1117, scale: 250 },
 ];
+// The scene is far larger than the page, so its code sets off before the page comes to life.
+const sceneCode = () => import("./scene");
+if (typeof window !== "undefined") sceneCode().catch(() => {});
 export default function Viewer() {
   const canvas = useRef<HTMLCanvasElement>(null),
     lettering = useRef<HTMLCanvasElement>(null);
@@ -127,12 +131,40 @@ export default function Viewer() {
     [markings, mark] = useState(true);
   const [retail, shops] = useState(true);
   const [green, trees] = useState(true);
+  // Each loss of the graphics chip starts the view over, on a canvas of its own.
+  const [attempt, startOver] = useState(0);
+  const [covered, cover] = useState(true);
+  const chosen = useRef({ bikes, parking, markings, retail, green });
+  chosen.current = { bikes, parking, markings, retail, green };
   useEffect(() => {
-    const controller = new AbortController();
+    const controller = new AbortController(),
+      { signal } = controller;
     const params = new URLSearchParams(location.search);
-    setSeason(seasonFrom(params.get("season")));
+    const root = document.documentElement;
+    const resumed =
+      attempt || root.dataset.opening === "kept"
+        ? recall(sessionStorage)
+        : undefined;
+    setSeason(resumed?.season ?? seasonFrom(params.get("season")));
+    // The cover waits for the whole view, or for whoever wants to move before that.
+    const uncover = () => cover(false);
+    canvas.current!.addEventListener("whole", uncover, { once: true, signal });
+    const lost = () => {
+      const again = () => {
+        if (document.visibilityState === "hidden") return;
+        document.removeEventListener("visibilitychange", again);
+        if (signal.aborted) return;
+        if (attempt > 3) return fail(true);
+        set(undefined);
+        startOver(attempt + 1);
+      };
+      root.dataset.opening = recall(sessionStorage) ? "kept" : "linked";
+      cover(true);
+      document.addEventListener("visibilitychange", again, { signal });
+      again();
+    };
     const city = params.get("model") !== "base";
-    Promise.all([import("./scene"), loadTrial(controller.signal)])
+    Promise.all([sceneCode(), loadTrial(controller.signal)])
       .then(async ([{ start }, trial]) => {
         const api = await start(
           canvas.current!,
@@ -150,6 +182,8 @@ export default function Viewer() {
           controller.signal,
           trial?.observations,
           city,
+          lost,
+          resumed,
         );
         if (!controller.signal.aborted) {
           const places = trialStops(api.rows, trial?.examples ?? api.drawings);
@@ -163,9 +197,18 @@ export default function Viewer() {
               reviewing(true);
             }
           }
+          if (attempt) {
+            const { bikes, parking, markings, retail, green } = chosen.current;
+            api.toggleBikes(bikes);
+            if (!parking) api.toggleSigns(false);
+            if (!markings) api.toggleMarkings(false);
+            if (!retail) api.toggleShops(false);
+            if (!green) api.canopy(false);
+          } else ride(api.bikeView);
           set(api);
           walk((visiting && !!places.length) || api.startedWalking);
-          ride(api.bikeView);
+          for (const act of ["pointerdown", "wheel", "keydown"])
+            window.addEventListener(act, uncover, { once: true, passive: true, signal });
         }
       })
       .catch((e) => {
@@ -175,7 +218,7 @@ export default function Viewer() {
         }
       });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
   const toggle = (name: string) => {
     show(panel === name ? "" : name);
     pick(null);
@@ -258,8 +301,15 @@ export default function Viewer() {
         }
       }}
     >
-      <canvas ref={canvas} aria-label="Villeray 3D map" />
+      <canvas key={attempt} ref={canvas} aria-label="Villeray 3D map" />
       <canvas ref={lettering} className={s.lettering} aria-hidden />
+      <figure className={s.cover} data-gone={!covered} aria-hidden>
+        <picture>
+          <source media="(max-aspect-ratio: 3/5)" srcSet="/opening/phone.webp" />
+          <img src="/opening/desk.webp" alt="" fetchPriority="high" />
+        </picture>
+        <span />
+      </figure>
       <div className={s.brand}>
         <svg width="39" height="36" viewBox="0 0 39 36" aria-hidden>
           <path
@@ -914,14 +964,14 @@ export default function Viewer() {
         </div>
       )}
       {!scene && (
-        <div className={s.loading} role="status">
+        <div className={s.loading} data-failed={error} role="status">
           {error ? (
             <>
               3D view unavailable.
               <button onClick={() => location.reload()}>Retry</button>
             </>
           ) : (
-            "Building Villeray…"
+            "Loading…"
           )}
         </div>
       )}

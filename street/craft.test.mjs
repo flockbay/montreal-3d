@@ -4,11 +4,12 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { MeshLambertMaterial } from "three";
 import { archParts, craft, doorParts, hangings } from "./app/villeray/craft.ts";
-import { bindDrawings, facadeMeshes } from "./app/villeray/facades.ts";
+import { bindDrawings } from "./app/villeray/facades.ts";
 import { narrow } from "./app/villeray/narrow.ts";
 import { fitted, flush, stairSide, typicals } from "./app/villeray/typical.ts";
 import { frontHeight } from "./app/villeray/geo.ts";
 import { glazed, surfaces } from "./app/villeray/surfaces.ts";
+import { facadeMeshes } from "./app/villeray/joinery.ts";
 const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
 const drawings = asset("facades");

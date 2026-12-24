@@ -302,6 +302,13 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
         occlusion.uniforms.reach.value = v;
       },
     },
+    /** Readies everything that draws a scene while the page goes on with other work. */
+    async prepare(world: T.Scene, camera: T.Camera) {
+      render.setRenderTarget(picture);
+      const ready = render.compileAsync(world, camera);
+      render.setRenderTarget(null);
+      await ready;
+    },
     /** Forget the average: something moved. */
     reset() {
       taken = 0;

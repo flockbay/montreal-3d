@@ -19,6 +19,7 @@ async function run() {
     await page.goto(base + "/?q=pique+nique+jarry&view=street&season=autumn", {
       waitUntil: "networkidle",
     });
+    await page.locator('figure[data-gone="true"]').waitFor({ state: "attached" });
     await page
       .getByRole("button", { name: "Forward", exact: true })
       .waitFor({ timeout: 15000 });
@@ -27,7 +28,7 @@ async function run() {
     });
     const picker = page.getByRole("combobox", { name: "Season" });
     await page.locator("canvas[data-range]").waitFor();
-    await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
+    await page.locator('figure[data-gone="true"]').waitFor({ state: "attached" });
     assert.equal(await picker.inputValue({ timeout: 4000 }), "autumn");
     const canvas = page.locator("canvas[data-range]");
     const range = await canvas.getAttribute("data-range");
@@ -62,7 +63,7 @@ async function run() {
     await page.setViewportSize({ width: 940, height: 820 });
     await page.goto(base + "/?season=winter", { waitUntil: "networkidle" });
     await page.locator("canvas[data-range]").waitFor();
-    await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
+    await page.locator('figure[data-gone="true"]').waitFor({ state: "attached" });
     const roof = await require("sharp")(
       await page.screenshot({
         clip: { x: 610, y: 451, width: 22, height: 15 },
@@ -76,7 +77,7 @@ async function run() {
       waitUntil: "networkidle",
     });
     await page.locator("canvas[data-range]").waitFor();
-    await page.getByText("Building Villeray…").waitFor({ state: "hidden" });
+    await page.locator('figure[data-gone="true"]').waitFor({ state: "attached" });
     assert.equal(await picker.inputValue(), "summer");
     for (const width of [940, 1040, 1180]) {
       await page.setViewportSize({ width, height: 820 });

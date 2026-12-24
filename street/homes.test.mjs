@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { bindDrawings, facadeMeshes, yardSpans } from "./app/villeray/facades.ts";
+import { bindDrawings } from "./app/villeray/facades.ts";
 import {
   complete,
   divide,
@@ -13,6 +13,7 @@ import {
 } from "./app/villeray/homes.ts";
 import { withShops } from "./app/villeray/shopFronts.ts";
 import { models, typicals } from "./app/villeray/typical.ts";
+import { facadeMeshes, yardSpans } from "./app/villeray/joinery.ts";
 const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
 const district = asset("district");
@@ -76,7 +77,7 @@ test("only the squares near a visitor load, once each, and a failure is retried"
   );
   const [x, z] = middle(drawings[0]);
   const settled = () => new Promise((r) => setTimeout(r));
-  near.approach(x, z, 10);
+  await assert.rejects(near.approach(x, z, 10), /offline/);
   await settled();
   assert.equal(near.ready(x, z, 10), false);
   const first = asked.length;

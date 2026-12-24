@@ -47,11 +47,16 @@ function photographed({ fronts, signs }: Drawing): Pick<Detail, "shops" | "looks
   const looks = (signs ?? []).flatMap((s, i): [number, SignLook][] => (s[8] ? [[i, s[8]]] : []));
   return { ...(shops.length ? { shops } : {}), ...(looks.length ? { looks } : {}) };
 }
+/** What the photos show of the shops of a home, added to its own fronts and signs. */
+export type Seen = Pick<Detail, "shops" | "looks">;
+export function show(d: Drawing, more: Seen) {
+  for (const [i, closer] of more.shops ?? []) d.fronts![i].closer = closer;
+  for (const [i, look] of more.looks ?? []) d.signs![i][8] = look;
+}
 /** Adds the details to a home. Its fronts and signs stay the same objects, which others hold. */
 function fill(d: Drawing, more: Detail) {
   Object.assign(d, detail(more));
-  for (const [i, closer] of more.shops ?? []) d.fronts![i].closer = closer;
-  for (const [i, look] of more.looks ?? []) d.signs![i][8] = look;
+  show(d, more);
   return d;
 }
 
@@ -126,7 +131,7 @@ export const complete = (d: Drawing, more: Detail): Drawing =>
 /** Fetches the details around a spot and adds them to the homes they belong to. */
 export function surroundings(
   { version, squares, homes }: Outlines,
-  arrived: (shops: Square["shops"]) => void,
+  arrived: (found: Square) => void,
   signal: AbortSignal,
   load: (file: string) => Promise<Square> = async (file) => {
     const response = await fetch(file, { signal });
@@ -136,6 +141,7 @@ export function surroundings(
 ) {
   const known = new Set(squares);
   const state = new Map<string, "loading" | "ready">();
+  const loads = new Map<string, Promise<void>>();
   const within = (x: number, z: number, near: number) => {
     const found: string[] = [];
     const at = (v: number) => Math.floor(v / square);
@@ -144,21 +150,34 @@ export function surroundings(
         if (known.has(i + "_" + j)) found.push(i + "_" + j);
     return found;
   };
+  /** Loads the squares around a spot. Answers once all have arrived, or fails with one of them. */
+  async function approach(x: number, z: number, near: number) {
+    await Promise.all(
+      within(x, z, near).map((key) => {
+        if (!state.has(key)) {
+          state.set(key, "loading");
+          loads.set(
+            key,
+            load(`/district/homes/${version}-${key}.bin`).then(
+              (found) => {
+                for (const [i, more] of found.homes) fill(homes[i], more);
+                state.set(key, "ready");
+                if (!signal.aborted) arrived(found);
+              },
+              (error) => {
+                // The next visit to this spot tries again.
+                state.delete(key);
+                throw error;
+              },
+            ),
+          );
+        }
+        return loads.get(key);
+      }),
+    );
+  }
   return {
-    approach(x: number, z: number, near: number) {
-      for (const key of within(x, z, near)) {
-        if (state.has(key)) continue;
-        state.set(key, "loading");
-        load(`/district/homes/${version}-${key}.bin`)
-          .then((found) => {
-            for (const [i, more] of found.homes) fill(homes[i], more);
-            state.set(key, "ready");
-            if (!signal.aborted) arrived(found.shops);
-          })
-          // The next visit to this spot tries again.
-          .catch(() => state.delete(key));
-      }
-    },
+    approach,
     ready: (x: number, z: number, near: number) =>
       within(x, z, near).every((key) => state.get(key) === "ready"),
   };

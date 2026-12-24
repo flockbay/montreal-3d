@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { MeshLambertMaterial } from "three";
-import { facadeMeshes } from "./app/villeray/facades.ts";
 import { shelves } from "./app/villeray/lettering.ts";
 import { surfaces } from "./app/villeray/surfaces.ts";
+import { facadeMeshes } from "./app/villeray/joinery.ts";
 const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
 const district = asset("district");

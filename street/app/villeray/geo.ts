@@ -2,6 +2,8 @@ import type { Shop } from "./shops";
 import type { Pole, Route } from "./curb";
 import type { Drawing } from "./facades";
 export type Point = [number, number];
+// Metres along each side of one block of buildings.
+export const block = 300;
 export type Face = {
   // The wall a corner home shows to its other street.
   side?: boolean;

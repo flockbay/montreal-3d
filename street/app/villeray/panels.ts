@@ -3,7 +3,7 @@ import { coverage } from "./roofSurface.ts";
 import { evenLight, joints, metres, surfaces } from "./surfaces.ts";
 import type { Point } from "./geo";
 import { sides } from "./pieces.ts";
-import { bounds, Column } from "./roofs.ts";
+import { Corners } from "./roofs.ts";
 
 // How each opening is divided. The shader draws them in this order.
 export const openings = [
@@ -34,8 +34,14 @@ const frames = [
   "#2f4a45",
   "#a7a294",
 ];
+const nearest = new Map<string, number>();
 /** The frame colour closest to the given one. */
 export function frameOf(color: string) {
+  let known = nearest.get(color);
+  if (known === undefined) nearest.set(color, (known = closest(color)));
+  return known;
+}
+function closest(color: string) {
   const c = new T.Color(color);
   let best = 0,
     least = Infinity;
@@ -60,9 +66,7 @@ const channel = (c: number) =>
 
 /** Plain stretches of wall, each with its colour and the tile that covers it. */
 export class Walls {
-  positions = new Column(Float32Array);
-  normals = new Column(Int8Array);
-  tones = new Column(Uint8Array);
+  corners = new Corners();
   owners: number[] = [];
   count = 0;
   add(
@@ -88,25 +92,14 @@ export class Walls {
       [a[0], y1, a[1]],
     ];
     if ((d[1] - a[1]) * out[0] - (d[0] - a[0]) * out[1] > 0) corners.reverse();
-    for (const p of corners) {
-      this.positions.add(p[0], p[1], p[2]);
-      this.normals.add(x, 0, z, 0);
-      this.tones.add(r, g, b, surface);
-    }
+    for (const p of corners)
+      this.corners.add(p[0], p[1], p[2], x, 0, z, r, g, b, surface);
     this.owners.push(owner, owner);
     this.count++;
   }
   meshes(material: T.Material) {
-    const g = new T.BufferGeometry();
-    const positions = this.positions.whole();
-    g.setAttribute("position", new T.BufferAttribute(positions, 3));
-    g.setAttribute(
-      "normal",
-      new T.BufferAttribute(this.normals.whole(), 4, true),
-    );
-    g.setAttribute("tone", new T.BufferAttribute(this.tones.whole(), 4, true));
+    const g = this.corners.shape();
     g.setIndex(quads(this.count));
-    g.boundingSphere = bounds(positions);
     return sides(g, material, { cell: 600, owners: this.owners });
   }
 }
@@ -125,12 +118,10 @@ function quads(count: number) {
 
 /** Openings on walls: one rectangle each, with the wall around it. */
 export class Panels {
-  positions = new Column(Float32Array);
-  normals = new Column(Int8Array);
-  tones = new Column(Uint8Array);
-  places = new Column(Int16Array);
-  sizes = new Column(Int16Array);
-  looks = new Column(Uint8Array);
+  corners = new Corners();
+  places: number[] = [];
+  sizes: number[] = [];
+  looks: number[] = [];
   owners: number[] = [];
   count = 0;
   /**
@@ -157,6 +148,7 @@ export class Panels {
   ) {
     const band = kind === "band";
     const [l, b, r, t] = band ? [0, 0, 0, 0] : margin;
+    const code = openings.indexOf(kind);
     const across: Point = [out[1], -out[0]];
     const [x, y, z] = foot;
     const [red, green, blue] = [
@@ -170,44 +162,31 @@ export class Panels {
       [w / 2 + r, h + t],
       [-w / 2 - l, h + t],
     ]) {
-      this.positions.add(
+      this.corners.add(
         x + across[0] * u + out[0] * lift,
         y + v,
         z + across[1] * u + out[1] * lift,
-      );
-      this.normals.add(
         Math.round(out[0] * 127),
         0,
         Math.round(out[1] * 127),
-        0,
+        red,
+        green,
+        blue,
+        leaf,
       );
-      this.tones.add(red, green, blue, leaf);
-      this.places.add(Math.round((u + w / 2) * 100), Math.round(v * 100));
-      this.sizes.add(Math.round(w * 100), Math.round(h * 100));
-      this.looks.add(
-        openings.indexOf(kind),
-        surface,
-        frame,
-        style * 8 + behind,
-      );
+      this.places.push(Math.round((u + w / 2) * 100), Math.round(v * 100));
+      this.sizes.push(Math.round(w * 100), Math.round(h * 100));
+      this.looks.push(code, surface, frame, style * 8 + behind);
     }
     this.owners.push(owner, owner);
     this.count++;
   }
   meshes(material: T.Material) {
-    const g = new T.BufferGeometry();
-    const positions = this.positions.whole();
-    g.setAttribute("position", new T.BufferAttribute(positions, 3));
-    g.setAttribute(
-      "normal",
-      new T.BufferAttribute(this.normals.whole(), 4, true),
-    );
-    g.setAttribute("tone", new T.BufferAttribute(this.tones.whole(), 4, true));
-    g.setAttribute("place", new T.BufferAttribute(this.places.whole(), 2));
-    g.setAttribute("size", new T.BufferAttribute(this.sizes.whole(), 2));
-    g.setAttribute("look", new T.BufferAttribute(this.looks.whole(), 4));
+    const g = this.corners.shape();
+    g.setAttribute("place", new T.BufferAttribute(new Int16Array(this.places), 2));
+    g.setAttribute("size", new T.BufferAttribute(new Int16Array(this.sizes), 2));
+    g.setAttribute("look", new T.BufferAttribute(new Uint8Array(this.looks), 4));
     g.setIndex(quads(this.count));
-    g.boundingSphere = bounds(positions);
     return sides(g, material, { cell: 600, owners: this.owners });
   }
 }

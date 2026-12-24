@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as T from "three";
 import { Sight } from "./app/villeray/sight.ts";
-import { outfit } from "./app/villeray/outfit.ts";
+import { chunksOf, outfit } from "./app/villeray/outfit.ts";
 
 const camera = new T.PerspectiveCamera(48, 0.5, 0.1, 5000);
 const lookAt = (x, y, z) => {
@@ -38,7 +38,7 @@ test("vents behind the camera only cast shadows", () => {
   const things = outfit({ value: 0 });
   things.keep(
     "block",
-    [-50, 50].map((z) => ({
+    chunksOf([-50, 50].map((z) => ({
       kind: "vent",
       x: 0,
       y: 8,
@@ -46,7 +46,7 @@ test("vents behind the camera only cast shadows", () => {
       turn: 0,
       size: [1, 1, 1],
       color: "#ffffff",
-    })),
+    }))),
   );
   assert.ok(things.focus(0, 0, 60, 0));
   camera.position.set(0, 2, 0);

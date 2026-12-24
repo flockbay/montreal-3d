@@ -55,7 +55,7 @@ const record = {
   ],
 };
 const pointsUp = (sheet) => {
-  const normals = sheet.normals.whole();
+  const normals = sheet.corners.shape().attributes.normal.array;
   const flat = [];
   for (let i = 0; i < normals.length; i += 4) flat.push(normals[i + 1] > 100);
   return flat;
@@ -104,8 +104,8 @@ test("a roof covers its building once and keeps its photographed colour", () => 
   const b = building(1, 0, square(0, 0, 10, 20));
   const sheet = new Sheets();
   layRoof(volume(b, 7), record, sheet);
-  const p = sheet.positions.whole(),
-    index = sheet.index.whole();
+  const p = sheet.corners.shape().attributes.position.array,
+    index = sheet.index;
   let covered = 0;
   for (let i = 0; i < index.length; i += 3) {
     const t = [0, 1, 2].map((k) => [
@@ -117,7 +117,7 @@ test("a roof covers its building once and keeps its photographed colour", () => 
   assert.ok(Math.abs(covered - 200) < 0.1);
   assert.ok(pointsUp(sheet).every(Boolean));
   assert.ok(sheet.owners.every((o) => o === 7));
-  const red = (sheet.colors.data[0] / 255) ** 2;
+  const red = (sheet.corners.tones[0] / 255) ** 2;
   assert.ok(Math.abs(red - new T.Color("#d0d0cc").r) < 0.01);
 });
 
@@ -147,7 +147,7 @@ test("roofs, clutter and walls draw the same on every visit", () => {
       above: heights([volume(b, 0)]),
       things,
     });
-    return [things, [...sheet.positions.whole()]];
+    return [things, [...sheet.corners.shape().attributes.position.array]];
   };
   assert.deepEqual(lay(), lay());
 });
@@ -187,8 +187,8 @@ test("the heart of a narrow or notched stain never folds over its rim", () => {
     const sheet = new Sheets();
     const look = { color: new T.Color("#888888"), material: 0 };
     sheet.stain(ring, inner, 0, look, look.color, ([x, , z]) => [x, z], 0);
-    const p = sheet.positions.whole(),
-      index = [...sheet.index.whole()];
+    const p = sheet.corners.shape().attributes.position.array,
+      index = [...sheet.index];
     let covered = 0;
     for (let i = 0; i < index.length; i += 3)
       covered += Math.abs(
@@ -213,8 +213,8 @@ test("a stain faces the sky and fades out at its edge", () => {
     ([x, , z]) => [x, z],
     3,
   );
-  const p = sheet.positions.whole(),
-    index = sheet.index.whole();
+  const p = sheet.corners.shape().attributes.position.array,
+    index = sheet.index;
   let covered = 0;
   for (let i = 0; i < index.length; i += 3) {
     const signed = area(
@@ -224,7 +224,7 @@ test("a stain faces the sky and fades out at its edge", () => {
     covered -= signed;
   }
   assert.ok(Math.abs(covered - 36) < 1e-6);
-  assert.ok(sheet.colors.data[0] > sheet.colors.data[4 * 4]);
+  assert.ok(sheet.corners.tones[0] > sheet.corners.tones[4 * 4]);
 });
 
 test("the seams of a wide roof stay on the level that carries them", () => {
@@ -236,6 +236,6 @@ test("the seams of a wide roof stay on the level that carries them", () => {
   const level = { ...volume(b, 0), rings: [square(0, 0, 25, 30)] };
   const sheet = new Sheets();
   layRoof(level, wide, sheet, { above: heights([level]), things: [] });
-  const east = sheet.positions.whole().filter((_, i) => i % 3 === 0);
+  const east = sheet.corners.shape().attributes.position.array.filter((_, i) => i % 3 === 0);
   assert.ok(Math.max(...east) < 25.2, `${Math.max(...east)}`);
 });

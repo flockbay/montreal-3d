@@ -411,7 +411,7 @@ const thin: Record<string, number> = {
 const crowd = 9000;
 const cell = 40;
 /** What one block of buildings has of one kind in a square of 40 m. */
-type Chunk = {
+export type Chunk = {
   kind: string;
   x: number;
   z: number;
@@ -426,48 +426,82 @@ type Packed = {
 };
 type Drawn = T.InstancedMesh<T.BufferGeometry, T.Material>;
 
+/** Sorts the things of one block of buildings into squares, as numbers. */
+export function chunksOf(things: Thing[]): Chunk[] {
+const colors = new Map<string, T.Color>();
+const colorOf = (name: string) => {
+  let color = colors.get(name);
+  if (!color) colors.set(name, (color = new T.Color(name)));
+  return color;
+};
+const turn = new T.Quaternion(),
+  up = new T.Vector3(0, 1, 0),
+  at = new T.Vector3(),
+  size = new T.Vector3(),
+  matrix = new T.Matrix4();
+// Tens of thousands of things stay in memory, so only their numbers do.
+function pack(things: Thing[]): Packed {
+  const matrices = new Float32Array(things.length * 16),
+    tints = new Float32Array(things.length * 3),
+    box = new T.Box3();
+  things.forEach((t, i) => {
+    turn.setFromAxisAngle(up, t.turn);
+    matrix
+      .compose(at.set(t.x, t.y, t.z), turn, size.set(...t.size))
+      .toArray(matrices, i * 16);
+    colorOf(t.color).toArray(tints, i * 3);
+    const wide = Math.max(t.size[0], t.size[2]);
+    box.expandByPoint(at.subScalar(wide));
+    box.expandByPoint(
+      at.set(t.x + wide, t.y + Math.max(wide, t.size[1] * 1.3), t.z + wide),
+    );
+  });
+  const ball = box.getBoundingSphere(new T.Sphere());
+  return {
+    count: things.length,
+    matrices,
+    colors: tints,
+    ball,
+  };
+}
+  const chunks = new Map<
+    string,
+    Omit<Chunk, "packed"> & { things: Thing[] }
+  >();
+  const add = (kind: string, t: Thing) => {
+    const i = Math.floor(t.x / cell),
+      j = Math.floor(t.z / cell),
+      key = [kind, i, j, Boolean(t.street)].join();
+    let chunk = chunks.get(key);
+    if (!chunk)
+      chunks.set(
+        key,
+        (chunk = {
+          kind,
+          x: (i + 0.5) * cell,
+          z: (j + 0.5) * cell,
+          street: Boolean(t.street),
+          things: [],
+        }),
+      );
+    chunk.things.push(t);
+  };
+  for (const t of things) {
+    add(t.kind, t);
+    if (t.kind === "rail") for (const bar of bars(t)) add("balusters", bar);
+  }
+  return Array.from(chunks.values(), ({ things, ...chunk }) => ({
+    ...chunk,
+    packed: pack(things),
+  }));
+}
+
 /** What stands on roofs and hangs on walls. Small things are only drawn around the view. */
 export function outfit(snow: { value: number }) {
   const group = new T.Group();
   const material = new T.MeshLambertMaterial();
   shader(material, snow);
   const held = new Map<string, Chunk[]>();
-  const colors = new Map<string, T.Color>();
-  const colorOf = (name: string) => {
-    let color = colors.get(name);
-    if (!color) colors.set(name, (color = new T.Color(name)));
-    return color;
-  };
-  const turn = new T.Quaternion(),
-    up = new T.Vector3(0, 1, 0),
-    at = new T.Vector3(),
-    size = new T.Vector3(),
-    matrix = new T.Matrix4();
-  // Tens of thousands of things stay in memory, so only their numbers do.
-  function pack(things: Thing[]): Packed {
-    const matrices = new Float32Array(things.length * 16),
-      tints = new Float32Array(things.length * 3),
-      box = new T.Box3();
-    things.forEach((t, i) => {
-      turn.setFromAxisAngle(up, t.turn);
-      matrix
-        .compose(at.set(t.x, t.y, t.z), turn, size.set(...t.size))
-        .toArray(matrices, i * 16);
-      colorOf(t.color).toArray(tints, i * 3);
-      const wide = Math.max(t.size[0], t.size[2]);
-      box.expandByPoint(at.subScalar(wide));
-      box.expandByPoint(
-        at.set(t.x + wide, t.y + Math.max(wide, t.size[1] * 1.3), t.z + wide),
-      );
-    });
-    const ball = box.getBoundingSphere(new T.Sphere());
-    return {
-      count: things.length,
-      matrices,
-      colors: tints,
-      ball,
-    };
-  }
 
   /** A mesh that is given whole chunks at a time. */
   function pile(geometry: T.BufferGeometry, name: string) {
@@ -496,7 +530,7 @@ export function outfit(snow: { value: number }) {
             material,
             Math.ceil(count * 1.4) + 32,
           );
-          mesh.setColorAt(0, colorOf("#ffffff"));
+          mesh.setColorAt(0, new T.Color("#ffffff"));
           mesh.name = name;
           mesh.receiveShadow = true;
           mesh.frustumCulled = false;
@@ -597,40 +631,9 @@ export function outfit(snow: { value: number }) {
     stale = false,
     looked = -1;
   /** Holds what belongs to one block of buildings, until it is given another list. */
-  function keep(place: string, things: Thing[]) {
-    const chunks = new Map<
-      string,
-      Omit<Chunk, "packed"> & { things: Thing[] }
-    >();
-    const add = (kind: string, t: Thing) => {
-      const i = Math.floor(t.x / cell),
-        j = Math.floor(t.z / cell),
-        key = [kind, i, j, Boolean(t.street)].join();
-      let chunk = chunks.get(key);
-      if (!chunk)
-        chunks.set(
-          key,
-          (chunk = {
-            kind,
-            x: (i + 0.5) * cell,
-            z: (j + 0.5) * cell,
-            street: Boolean(t.street),
-            things: [],
-          }),
-        );
-      chunk.things.push(t);
-    };
-    for (const t of things) {
-      add(t.kind, t);
-      if (t.kind === "rail") for (const bar of bars(t)) add("balusters", bar);
-    }
-    held.set(
-      place,
-      Array.from(chunks.values(), ({ things, ...chunk }) => ({
-        ...chunk,
-        packed: pack(things),
-      })),
-    );
+  function keep(place: string, chunks: Chunk[]) {
+    for (const { packed } of chunks) packed.ball = new T.Sphere().copy(packed.ball);
+    held.set(place, chunks);
     stale = true;
   }
   /**

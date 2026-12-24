@@ -44,35 +44,38 @@ export function hideUnseen(world: T.Object3D, camera: T.Camera, casting: boolean
       if (mesh.shows) mesh.visible = casting || mesh.shows(place);
   });
 }
+/** Which triangles of a shape a piece draws, and from where. */
+export type PieceCut = {
+  kind: "piece";
+  box: T.Box3;
+  near: Uint32Array;
+  /** What replaces it from so many metres away. */
+  afar?: Uint32Array;
+  from: number;
+  /** The lowest of what only shows from above. */
+  lid: number;
+  whole: boolean;
+};
 /** Part of a shape that several meshes share. Each says which of its triangles are worth drawing. */
 class Piece extends T.Mesh {
   readonly boundingSphere: T.Sphere;
+  readonly cut: PieceCut;
   private readonly box: T.Box3;
   private readonly near: Uint32Array;
-  // What replaces it from so many metres away.
   private readonly afar: Uint32Array | undefined;
   private readonly from: number;
-  // The lowest of what only shows from above.
   private readonly lid: number;
   private readonly whole: boolean;
-  constructor(
-    shape: T.BufferGeometry,
-    material: T.Material,
-    box: T.Box3,
-    near: Uint32Array,
-    lid: number,
-    whole: boolean,
-    afar?: Uint32Array,
-    from = Infinity,
-  ) {
+  constructor(shape: T.BufferGeometry, material: T.Material, cut: PieceCut) {
     super(shape, material);
-    this.box = box;
-    this.near = near;
-    this.afar = afar;
-    this.from = from;
-    this.lid = lid;
-    this.whole = whole;
-    this.boundingSphere = box.getBoundingSphere(new T.Sphere());
+    this.cut = cut;
+    this.box = new T.Box3().copy(cut.box);
+    this.near = cut.near;
+    this.afar = cut.afar;
+    this.from = cut.from;
+    this.lid = cut.lid;
+    this.whole = cut.whole;
+    this.boundingSphere = this.box.getBoundingSphere(new T.Sphere());
   }
   /** From below, only a piece with more than what faces the sky. */
   shows({ y }: T.Vector3) {
@@ -180,7 +183,7 @@ export function pieces(
   }
   const sets = [{ ...near, index: shape.index!.array }, ...(afar ? [afar] : [])];
   const sorted = new Uint32Array(sets.reduce((n, s) => n + s.index.length, 0));
-  const owned = owners && new Array<number>(owners.length);
+  const owned = owners && new Uint32Array(owners.length);
   const placed = sets.map(slots);
   let before = 0;
   const starts = placed.map((slot, i) => {
@@ -201,46 +204,48 @@ export function pieces(
   shape.setIndex(new T.BufferAttribute(sorted, 1));
   return boxes.map((box, i) => {
     const [own, other] = starts.map((s) => s.slice(i * row, (i + 1) * row + 1));
-    const piece = new Piece(
-      shape,
-      material,
+    const piece = new Piece(shape, material, {
+      kind: "piece",
       box,
-      own,
-      lids[i],
-      i === 0 && !afar,
-      other,
-      afar?.from,
-    );
+      near: own,
+      afar: other,
+      from: afar?.from ?? Infinity,
+      lid: lids[i],
+      whole: i === 0 && !afar,
+    });
     if (owned) piece.userData.owners = owned;
     return piece;
   });
 }
 
 const quarter = Math.PI / 2;
+/** Which triangles of a shape face each quarter of the compass. */
+export type SidesCut = {
+  kind: "sides";
+  box: T.Box3;
+  /** Where the faces of each quarter start. The first two quarters follow again after the last, so
+   * that any three neighbours lie in one stretch. */
+  starts: number[];
+  /** The first and last direction that occur in each quarter, as unit vectors. */
+  spans: [number, number][][];
+  whole: boolean;
+};
 /** A shape of upright faces, sorted by the side they look to. */
 class Sides extends T.Mesh {
   readonly boundingSphere: T.Sphere;
+  readonly cut: SidesCut;
   private readonly box: T.Box3;
-  // Where the faces of each quarter start. The first two quarters follow again after the last, so
-  // that any three neighbours lie in one stretch.
   private readonly starts: number[];
-  // The first and last direction that occur in each quarter, as unit vectors.
   private readonly spans: [number, number][][];
   private readonly whole: boolean;
-  constructor(
-    shape: T.BufferGeometry,
-    material: T.Material,
-    box: T.Box3,
-    starts: number[],
-    spans: [number, number][][],
-    whole: boolean,
-  ) {
+  constructor(shape: T.BufferGeometry, material: T.Material, cut: SidesCut) {
     super(shape, material);
-    this.box = box;
-    this.starts = starts;
-    this.spans = spans;
-    this.whole = whole;
-    this.boundingSphere = box.getBoundingSphere(new T.Sphere());
+    this.cut = cut;
+    this.box = new T.Box3().copy(cut.box);
+    this.starts = cut.starts;
+    this.spans = cut.spans;
+    this.whole = cut.whole;
+    this.boundingSphere = this.box.getBoundingSphere(new T.Sphere());
   }
   shows(place: T.Vector3) {
     return [0, 1, 2, 3].some((q) => this.turned(q, place));
@@ -362,9 +367,29 @@ export function sides(
           })
         : [],
     );
-    return new Sides(shape, material, box, starts, spans, i === 0);
+    return new Sides(shape, material, {
+      kind: "sides",
+      box,
+      starts,
+      spans,
+      whole: i === 0,
+    });
   });
   shape.setIndex(new T.BufferAttribute(new Uint32Array(sorted), 1));
-  for (const mesh of made) mesh.userData.owners = owned;
+  const owner = new Uint32Array(owned);
+  for (const mesh of made) mesh.userData.owners = owner;
   return made;
 }
+
+export type Cut = PieceCut | SidesCut;
+/** A mesh that draws part of a shape, made again from its cut. */
+export const cutMesh = (
+  shape: T.BufferGeometry,
+  material: T.Material,
+  cut: Cut,
+): T.Mesh =>
+  cut.kind === "piece"
+    ? new Piece(shape, material, cut)
+    : new Sides(shape, material, cut);
+export const cutOf = (mesh: T.Mesh): Cut | undefined =>
+  mesh instanceof Piece || mesh instanceof Sides ? mesh.cut : undefined;

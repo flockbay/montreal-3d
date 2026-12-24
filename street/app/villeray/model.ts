@@ -5,7 +5,6 @@ import { type Elevation, type Elevations } from "./observations";
 import { type Approach, pavementHeight, sidewalkRise } from "./slabs";
 import { terrainTiles } from "./terrain";
 import { frontKey } from "./shops";
-import type { Typicals } from "./typical";
 import * as T from "three";
 import {
   parkOffset,
@@ -257,7 +256,8 @@ export function details(
   occupied: Set<string>,
   elevations?: Elevations,
   drawings?: Drawings,
-  borrowed?: Typicals,
+  // Walls with a drawing borrowed from a similar home.
+  borrowed?: ReadonlySet<Face>,
 ) {
   const pieces = new Instances();
   const approaches: Approach[] = [];

@@ -19,42 +19,52 @@ export function keepShape(geometry: T.BufferGeometry) {
 }
 
 type Points = T.BufferAttribute | T.InterleavedBufferAttribute;
-/** Calls back with every point, read straight from the numbers where they lie side by side. */
-function each(points: Points, see: (x: number, y: number, z: number) => void) {
-  const plain =
+/** Every point as numbers side by side, without a copy where they already are. */
+function flat(points: Points) {
+  if (
     points instanceof T.BufferAttribute &&
     points.itemSize === 3 &&
-    points.array instanceof Float32Array;
-  if (plain) {
-    const { array } = points;
-    for (let i = 0; i < array.length; i += 3)
-      see(array[i], array[i + 1], array[i + 2]);
-  } else
-    for (let i = 0; i < points.count; i++)
-      see(points.getX(i), points.getY(i), points.getZ(i));
+    points.array instanceof Float32Array
+  )
+    return points.array;
+  const all = new Float32Array(points.count * 3);
+  for (let i = 0; i < points.count; i++) {
+    all[3 * i] = points.getX(i);
+    all[3 * i + 1] = points.getY(i);
+    all[3 * i + 2] = points.getZ(i);
+  }
+  return all;
 }
+// Millions of points pass through these two, so they hold plain numbers alone.
 export function boxOf(points: Points) {
-  const low = [Infinity, Infinity, Infinity],
-    high = [-Infinity, -Infinity, -Infinity];
-  each(points, (x, y, z) => {
-    if (x < low[0]) low[0] = x;
-    if (y < low[1]) low[1] = y;
-    if (z < low[2]) low[2] = z;
-    if (x > high[0]) high[0] = x;
-    if (y > high[1]) high[1] = y;
-    if (z > high[2]) high[2] = z;
-  });
-  return new T.Box3(new T.Vector3(...low), new T.Vector3(...high));
+  const p = flat(points);
+  let [x0, y0, z0, x1, y1, z1] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i],
+      y = p[i + 1],
+      z = p[i + 2];
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
+  return new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1));
 }
 /** The sphere around the middle of the box that holds every point. */
 export function sphereOf(points: Points, box: T.Box3) {
-  const center = box.getCenter(new T.Vector3());
+  const p = flat(points),
+    center = box.getCenter(new T.Vector3()),
+    { x, y, z } = center;
   let far = 0;
-  each(points, (x, y, z) => {
-    const d =
-      (x - center.x) ** 2 + (y - center.y) ** 2 + (z - center.z) ** 2;
+  for (let i = 0; i < p.length; i += 3) {
+    const a = p[i] - x,
+      b = p[i + 1] - y,
+      c = p[i + 2] - z,
+      d = a * a + b * b + c * c;
     if (d > far) far = d;
-  });
+  }
   return new T.Sphere(center, Math.sqrt(far));
 }
 

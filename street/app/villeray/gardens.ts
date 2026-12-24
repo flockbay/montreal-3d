@@ -3,6 +3,7 @@ import { shownOnce } from "./pictures.ts";
 import { height, type District } from "./geo";
 import { siteSpruces } from "./landmarks/index";
 import { ageOf, leafColors, profile, trunkRadius, type Forest } from "./forest";
+import { grown } from "./gardener.ts";
 import {
   growPlant,
   needled,
@@ -130,20 +131,8 @@ type Planting = {
   bark: T.Color;
 };
 let raised: Promise<Plant[]> | undefined;
-/** Grows every model, a little at a time. Calling this early saves the wait later. */
-export function raise() {
-  return (raised ??= (async () => {
-    const models: Plant[] = [];
-    let since = performance.now();
-    for (const specimen of specimens) {
-      models.push(growPlant(...specimen));
-      if (performance.now() - since < 12) continue;
-      await new Promise((next) => setTimeout(next));
-      since = performance.now();
-    }
-    return models;
-  })());
-}
+/** Grows every model for one view, which uses them up. Calling this early saves the wait later. */
+export const raise = () => (raised = grown(specimens));
 
 /** Kinds that people plant behind their houses. The photograph from above does not tell them apart. */
 const planted = [
@@ -680,7 +669,7 @@ export function gardens(
     if (!stage) return;
     const { render, changed, signal } = stage;
     const pause = () => new Promise((next) => setTimeout(next));
-    for (const [n, model] of (await raise()).entries()) {
+    for (const [n, model] of (await (raised ?? raise())).entries()) {
       if (signal.aborted) return;
       plant(model, n);
       if (sheets.has(model.leaf)) continue;

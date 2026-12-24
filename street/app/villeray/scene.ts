@@ -1,4 +1,5 @@
 import { tourFrames } from "./trial";
+import { addressOf, keep, live, type Keepsake, type Stance } from "./keepsake";
 import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight, skyDome, type Sky } from "./light";
@@ -7,21 +8,18 @@ import { lighten } from "./uploads";
 import { film } from "./film";
 import { fineness, hideUnseen } from "./pieces";
 import { around as cityAround } from "./around";
-import { clearDrawings, clearSites, landmarks } from "./landmarks/index";
+import { landmarks } from "./landmarks/index";
 import { gestures, glide } from "./navigation";
 import { watchOver } from "./survival";
 import {
   shopRange,
   signTarget,
-  attachFronts,
-  shopPlaces,
   visibleStores,
   frontKey,
-  type Store,
 } from "./shops";
 import { shopStreet } from "./storefront";
 import { network, signs, signSheet, pickPole } from "./streetFurniture";
-import { parkScene, type Park } from "./park";
+import { parkScene } from "./park";
 import { stadium } from "./landmarks/stadium";
 import { streetLife } from "./streetLife";
 import { backLanes } from "./lanes";
@@ -48,25 +46,26 @@ import {
   inside,
   places,
   search,
-  type District,
   type Place,
   type Point,
   type Roof,
   frontHeight,
 } from "./geo";
 import {
-  bindDrawings,
   cutDriveways,
-  facadeMeshes,
-  type Drawing,
+  bindDrawings,
+  frontageFrame,
+  frontages,
+  type Sign,
 } from "./facades";
-import { complete, surroundings, type Details, type Outlines } from "./homes";
+import { show } from "./homes";
+import { mason } from "./mason";
+import { settleTown, type TownFiles } from "./town";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
 import { buildings, frontsUpTo } from "./blocks";
 import { terrain, details, observedFronts } from "./model";
 import { gardens, raise } from "./gardens";
 import { wallSurfaces } from "./surfaces";
-import { borrowed, borrowedShops, typicals, type Typicals } from "./typical";
 import { lettering as signLettering } from "./lettering";
 import {
   mainFace,
@@ -83,39 +82,64 @@ export async function start(
   signal: AbortSignal,
   records: Observation[] = [],
   municipalOn = true,
+  lost: () => void = () => {},
+  resumed?: Keepsake,
 ) {
   const phone = Math.min(screen.width, screen.height) < 600;
   const { frail, falter } = watchOver(sessionStorage, document, window, signal);
+  live(sessionStorage, window, signal);
   raise();
   // A phone shows no more than a quarter of the full photograph's pixels.
   const aerial = phone ? "ground-phone" : "ground";
+  // Asked for at once, so that nothing waits for something it does not need.
+  const packed = (path: string) =>
+    fetch(path, { signal }).then((file) => {
+      if (!file.ok) throw Error("Missing " + path);
+      return file.arrayBuffer();
+    });
+  const spare = (path: string) => packed(path).catch(() => undefined);
   const drawn = (name: string) =>
-    records.length
-      ? undefined
-      : fetch(`/district/${name}.bin`, { signal }).catch(() => undefined);
+    records.length ? undefined : spare(`/district/${name}.bin`);
+  const townFiles = Promise.all([
+    packed("/district/district.bin"),
+    packed("/district/shops.bin"),
+    spare("/district/parks.bin"),
+    drawn("homes"),
+    drawn("patterns"),
+    spare("/district/roofs.bin"),
+  ]).then(
+    ([district, shops, parks, homes, patterns, roofs]): TownFiles => ({
+      district,
+      shops,
+      parks,
+      homes,
+      patterns,
+      roofs,
+    }),
+  );
+  const building = townFiles.then((files) => mason(files, records, phone, signal));
   const [
-    file,
+    town,
+    crew,
     texture,
     streetFile,
-    shopFile,
     forestFile,
     bark,
     yardFile,
-    outlineFile,
-    patternFile,
     facing,
-    parkFile,
     yardTreeFile,
-    roofFile,
   ] = await Promise.all([
-    fetch("/district/district.bin", { signal }),
+    // The homes come from the worker, without what only their shapes need.
+    townFiles.then(({ homes: _, patterns: __, roofs: ___, ...rest }) =>
+      settleTown(rest),
+    ),
+    building,
     new Pictures().loadAsync(`/district/${aerial}.webp`).then((map) => {
       map.colorSpace = T.SRGBColorSpace;
       map.anisotropy = 8;
       return map;
     }),
     fetch("/district/streets.bin", { signal }),
-    fetch("/district/shops.bin", { signal }),
     fetch("/greenery/forest.bin", { signal }),
     new Pictures().loadAsync("/greenery/bark.webp").then((map) => {
       map.wrapS = map.wrapT = T.RepeatWrapping;
@@ -123,40 +147,10 @@ export async function start(
       return map;
     }),
     fetch("/greenery/yards.bin", { signal }),
-    drawn("homes"),
-    drawn("patterns"),
     wallSurfaces().catch(() => undefined),
-    fetch("/district/parks.bin", { signal }).catch(() => undefined),
     fetch("/greenery/yard-trees.bin", { signal }).catch(() => undefined),
-    fetch("/district/roofs.bin", { signal }).catch(() => undefined),
   ]);
-  if (!file.ok) throw Error("Missing map");
-  const data: District = await unpacked(file);
-  clearSites(data);
-  const fields: Park | undefined = parkFile?.ok
-    ? await unpacked(parkFile)
-    : undefined;
-  if (fields) {
-    // Stadiums and park shelters have their own drawing instead of a block.
-    const drawn = new Set(fields.replaced);
-    data.buildings = data.buildings.filter((b) => !drawn.has(b.id));
-    // The city moves benches and tables around, so some records sit on a playing field.
-    const played = [
-      "clay",
-      "sand",
-      "green court",
-      "blue court",
-      "red court",
-      "slate court",
-      "rink",
-      "pool",
-    ].flatMap((kind) => fields.outlines[kind] ?? []);
-    const { items } = data.jarry;
-    for (const kind of Object.keys(items) as (keyof typeof items)[])
-      items[kind] = items[kind].filter(
-        ([x, z]) => !played.some((rings) => inside([x, z], rings)),
-      );
-  }
+  const { data, fields, shops, edges } = town;
   const forest: Forest = await unpacked(forestFile);
   if (forest.records.length !== data.trees.length)
     throw Error("Tree inventory does not match the map");
@@ -170,41 +164,6 @@ export async function start(
   });
   const streets: Streets = await unpacked(streetFile);
   signal.throwIfAborted();
-  const stores: Store[] = await unpacked(shopFile);
-  signal.throwIfAborted();
-  attachFronts(stores, data.buildings);
-  const shops = shopPlaces(stores, data.buildings);
-  const edges = new Set(shops.map((r) => r.shop.edge));
-  for (const r of shops)
-    if (r.shop.style === "raised") edges.add(frontKey(r.shop.faceB, r.shop.b));
-  let outlines: Outlines = { version: "", squares: [], homes: [] };
-  // The homes that others borrow their drawing from, complete from the start.
-  let patterns = new Map<Drawing, Drawing>();
-  if (outlineFile?.ok && patternFile?.ok) {
-    try {
-      const [homes, details]: [Outlines, Details] = await Promise.all([
-        unpacked(outlineFile),
-        unpacked(patternFile),
-      ]);
-      outlines = homes;
-      patterns = new Map(
-        details.map(([i, more]) => [
-          homes.homes[i],
-          complete(homes.homes[i], more),
-        ]),
-      );
-    } catch {
-      console.warn("Façade detail unavailable");
-    }
-  }
-  signal.throwIfAborted();
-  const faces = outlines.homes;
-  clearDrawings(faces);
-  const drawings = bindDrawings(data.buildings, faces);
-  const fitted = [...new Set(drawings.values())];
-  const byName = tourFrames(faces.filter((d) => !d.side && fitted.includes(d)));
-  const activeShops = visibleStores(shops, fitted);
-  const rows = [...shops, ...places(data, drawings)];
   let retail = true;
   const world = new T.Scene();
   const render = new T.WebGLRenderer({
@@ -215,10 +174,14 @@ export async function start(
   });
   render.setPixelRatio(Math.min(devicePixelRatio, frail ? 1.2 : phone ? 1.65 : 2));
   // The shapes live on the graphics chip alone, so a lost chip means starting over.
-  canvas.addEventListener("webglcontextlost", falter, { signal });
-  canvas.addEventListener("webglcontextrestored", () => location.reload(), {
-    signal,
-  });
+  canvas.addEventListener(
+    "webglcontextlost",
+    () => {
+      falter();
+      lost();
+    },
+    { signal },
+  );
   // Asking about each program's log makes the page wait for the graphics chip.
   render.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
   const hanging = hangPictures(render);
@@ -230,7 +193,9 @@ export async function start(
   const motion = { moving: false };
   let ready = false,
     // The reflection needs the shadows of a first full picture.
-    lit = false;
+    lit = false,
+    // Whether everything around the first view stands.
+    whole = false;
   const light = daylight(frail ? 1024 : phone ? 2048 : 4096);
   const lens = film(render, phone);
   const yards = await unpacked(yardFile);
@@ -245,21 +210,9 @@ export async function start(
       fields,
       phone,
     ),
-    guests: Typicals = facing
-      ? typicals(
-          data,
-          drawings,
-          (f) => elevations.has(f) || edges.has(frontKey(f.a, f.b)),
-          patterns,
-        )
-      : new Map(),
     blocks = buildings(
-      data,
-      roofFile?.ok ? await unpacked(roofFile) : {},
-      elevations,
-      drawings,
+      crew,
       paths.snow,
-      guests,
       facing?.userData.tiles,
       phone,
       motion,
@@ -274,28 +227,73 @@ export async function start(
     pavementHeight(data.heights, x, z) + sidewalkRise;
   // Fine ironwork is thinner than a phone's pixel well before a desktop's.
   const [near, middle] = frail ? [40, 100] : phone ? [60, 160] : [90, 240];
-  const nearby = surroundings(
-    outlines,
-    (shops) => {
-      fronts.portray(shops);
-      if (!Number.isFinite(center[0])) return;
-      architecture.focus(...center, near, middle);
+  const monuments = landmarks(data, render, phone, paths.snow);
+  world.add(monuments);
+  const park =
+    fields &&
+    parkScene(
+      fields,
+      data.heights,
+      paths.ground,
+      data.jarry.items,
+      phone,
+      paths.scans,
+    );
+  if (park) world.add(park);
+  const arena = stadium(data.heights, paths.snow, [surface.material], phone);
+  world.add(arena);
+  const lanes = backLanes(
+    (x, z) => pavementHeight(data.heights, x, z),
+    paths.snow,
+    phone,
+    () => {
       light.renew();
       refresh();
     },
     signal,
   );
-  const architecture = facadeMeshes(
-    fitted,
-    step,
-    facing,
-    data,
-    borrowed(data, guests, step, (x, z) => height(data.heights, x, z)),
-    nearby.ready,
-    paths.snow,
+  world.add(lanes);
+  const dome = skyDome(phone, refresh);
+  world.add(dome);
+  const { homes: faces, shops: lent, guests } = await crew.opened;
+  signal.throwIfAborted();
+  const drawings = bindDrawings(data.buildings, faces);
+  const fitted = [...new Set(drawings.values())];
+  const byName = tourFrames(fitted.filter((d) => !d.side));
+  const activeShops = visibleStores(shops, fitted);
+  const rows = [...shops, ...places(data, drawings)];
+  const { outlines, cuts, hedges, walks } = await crew.fronts;
+  signal.throwIfAborted();
+  const architecture = Object.assign(
+    frontages(outlines, crew.join, walks, facing, undefined, paths.snow, refresh),
+    { cuts, hedges },
   );
-  const words = signLettering(architecture.signs);
+  const words = signLettering(
+    fitted.flatMap((d) => {
+      if (!d.signs?.length) return [];
+      const frame = frontageFrame(
+        d,
+        step((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2),
+      );
+      return d.signs.map((sign): [T.Matrix4, Sign] => [frame, sign]);
+    }),
+  );
   if (words) architecture.add(words);
+  // The walls that borrow the drawing of a similar home.
+  const borrowers = new Set(guests.map(([i, k]) => data.buildings[i].faces[k]));
+  /** Asks for what the photos show around a spot. */
+  function approach(x: number, z: number) {
+    crew
+      .approach(x, z, middle + 110)
+      .then(({ shops, seen }) => {
+        if (signal.aborted) return;
+        for (const [i, more] of seen) show(faces[i], more);
+        if (seen.length || Object.keys(shops).length) fronts.portray(shops);
+      })
+      .catch(() => {
+        if (!signal.aborted) console.warn("Façade detail unavailable");
+      });
+  }
   const showDrives = { value: municipalOn };
   for (const material of [surface.material, paths.courts.material])
     cutDriveways(material, architecture.cuts, showDrives);
@@ -321,39 +319,18 @@ export async function start(
     municipalOn = observed.visible = on;
   }
   showMunicipal(municipalOn);
-  world.add(paths.sidewalk, paths.courts);
-  world.add(
-    surface.group,
-    blocks,
-    blocks.outfit,
-    observed,
-    architecture,
-    light.group,
-  );
-  world.traverse((o) => {
-    if (o instanceof T.Mesh) {
-      o.castShadow = o.parent !== surface.group;
-      o.receiveShadow = true;
-    }
-  });
+  const solid = [paths.sidewalk, paths.courts, surface.group, blocks, blocks.outfit, observed, architecture];
+  world.add(...solid, light.group);
+  for (const part of solid)
+    part.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        o.castShadow = o.parent !== surface.group;
+        o.receiveShadow = true;
+      }
+    });
   // A kerb is too low for the shadow map, which would draw it as teeth.
   paths.sidewalk.castShadow = false;
   world.add(trees, paths.grass);
-  const monuments = landmarks(data, render, phone, paths.snow);
-  world.add(monuments);
-  const park =
-    fields &&
-    parkScene(
-      fields,
-      data.heights,
-      paths.ground,
-      data.jarry.items,
-      phone,
-      paths.scans,
-    );
-  if (park) world.add(park);
-  const arena = stadium(data.heights, paths.snow, [surface.material], phone);
-  world.add(arena);
   const life = streetLife(
     render,
     data.heights,
@@ -369,27 +346,9 @@ export async function start(
     signal,
   );
   world.add(life);
-  const lanes = backLanes(
-    (x, z) => pavementHeight(data.heights, x, z),
-    paths.snow,
-    phone,
-    () => {
-      light.renew();
-      refresh();
-    },
-    signal,
-  );
-  world.add(lanes);
-  const dome = skyDome(phone, refresh);
-  world.add(dome);
   const fronts = shopStreet(
     data,
-    [
-      ...new Set(drawings.values()),
-      ...borrowedShops(data, guests, step, (x, z) =>
-        height(data.heights, x, z),
-      ),
-    ],
+    [...fitted, ...lent],
     (all) => (all ? shops : activeShops),
     step,
     streets.poles,
@@ -423,6 +382,8 @@ export async function start(
     frame = 0,
     forward = 0;
   const keys = new Set<string>();
+  // Whether the view changed since a picture of it was kept.
+  let unkept = true;
   const y = (x: number, z: number) => height(data.heights, x, z);
   const params = new URLSearchParams(location.search);
   const weather: Record<
@@ -458,7 +419,9 @@ export async function start(
       fill: 0.55,
     },
   };
+  let current: Season = "summer";
   function setSeason(season: Season) {
+    current = season;
     const { sky, sun, height, power, fill } = weather[season];
     light.set(sky, height, sun, power, fill);
     dome.show(sky).catch(() => console.warn("Sky unavailable"));
@@ -738,7 +701,7 @@ export async function start(
         retail ? edges : new Set(),
         municipalOn ? elevations : undefined,
         municipalOn ? drawings : undefined,
-        municipalOn ? guests : undefined,
+        municipalOn ? borrowers : undefined,
       );
       if (retail) fronts.focus(t.x, t.z, municipalOn);
       else fronts.clear();
@@ -746,7 +709,7 @@ export async function start(
       close.receiveShadow = true;
       poles = signs(plateSheet, streets.poles, y, t.x, t.z);
       world.add(close, poles);
-      nearby.approach(t.x, t.z, middle + 110);
+      approach(t.x, t.z);
       architecture.focus(t.x, t.z, near, middle);
       arrived = true;
       center = [t.x, t.z];
@@ -755,9 +718,7 @@ export async function start(
       light.renew();
     }
     architecture.visible = municipalOn && r < frontsUpTo;
-    // A moving view leaves little time for the homes, a resting one nearly all of it.
-    const building =
-      !turn && !arrived && architecture.advance(motion.moving ? 3 : 14);
+    const building = !turn && !arrived && architecture.advance();
     if (building && !architecture.waiting()) light.renew();
     blocks.show(municipalOn, r >= frontsUpTo);
     blocks.approach(t.x, t.z, r);
@@ -820,12 +781,27 @@ export async function start(
     cast = casting;
     const flowing = water?.flow(camera, time, dirty) ?? false;
     water?.frame(lens.taken);
-    if (lens.take(world, camera, light.frame, flowing, dirty)) {
+    const improving = lens.take(world, camera, light.frame, flowing, dirty);
+    if (dirty) unkept = true;
+    else if (unkept && whole && lens.taken > 12) {
+      unkept = false;
+      keep(sessionStorage, canvas, {
+        address: addressOf(location),
+        season: current,
+        stance: stance(),
+      });
+    }
+    if (improving) {
       if (flowing) setTimeout(proceed, water!.beat);
       else proceed();
     }
     canvas.dataset.frames = String(lens.taken);
-    canvas.dataset.waiting = architecture.waiting() || blocks.waiting(90) ? "yes" : "no";
+    const waiting = architecture.waiting() || blocks.waiting(90);
+    canvas.dataset.waiting = waiting ? "yes" : "no";
+    if (!whole && !waiting && lens.taken > 1) {
+      whole = true;
+      canvas.dispatchEvent(new Event("whole"));
+    }
     if (dirty) {
       canvas.dataset.range = r.toFixed(2);
       const heading = walking ? yaw : orbit.getAzimuthalAngle();
@@ -837,7 +813,7 @@ export async function start(
       position(heading, !walking && orbit.getPolarAngle() < 0.05, walking);
       dirty = false;
     }
-    if (architecture.waiting() || monuments.waiting() || arrived || turn)
+    if (architecture.eager() || monuments.waiting() || arrived || turn)
       refresh();
   }
   function orbitAt(
@@ -855,6 +831,25 @@ export async function start(
     orbit.target.set(x, y(x, z) + Math.min(4, r * 0.08), z);
     camera.position.setFromSphericalCoords(r, tilt, angle).add(orbit.target);
     orbit.update();
+    refresh();
+  }
+  const stance = (): Stance =>
+    walking
+      ? { eye: camera.position.toArray(), yaw, pitch }
+      : { eye: camera.position.toArray(), target: orbit.target.toArray() };
+  function resume(to: Stance) {
+    const [x, , z] = to.eye;
+    if ("yaw" in to) {
+      orbitAt(x, z, 20, to.yaw);
+      walk();
+      life.land([x, z]);
+      ({ yaw, pitch } = to);
+    } else {
+      orbitAt(x, z, 20);
+      orbit.target.fromArray(to.target);
+    }
+    camera.position.fromArray(to.eye);
+    if (!walking) orbit.update();
     refresh();
   }
   function nearest(roof: Roof, x: number, z: number) {
@@ -1256,7 +1251,8 @@ export async function start(
   };
   // Back and forward return to the view of each address.
   window.addEventListener("popstate", () => stand(new URLSearchParams(location.search)), { signal });
-  if (stand(params)) refresh();
+  if (resumed) resume(resumed.stance);
+  else if (stand(params)) refresh();
   else if (treeIndex >= 0) {
     const tree = publicTree(treeIndex);
     go(tree);
@@ -1310,7 +1306,13 @@ export async function start(
     hanging.dispose();
     render.dispose();
   });
-  setSeason(seasonFrom(params.get("season")));
+  setSeason(resumed?.season ?? seasonFrom(params.get("season")));
+  // Every shader is asked for before the first picture, which then need not wait for any.
+  const prepared = lens.prepare(world, camera);
+  await blocks.first;
+  signal.throwIfAborted();
+  await Promise.all([prepared, lens.prepare(world, camera)]);
+  signal.throwIfAborted();
   ready = true;
   document.fonts.ready.then(() => {
     stamps.clear();

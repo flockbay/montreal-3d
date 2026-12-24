@@ -160,31 +160,28 @@ const apart = (a: Box, b: Box) =>
 
 // Rows of a shape's edges, so that asking about one point only looks at the edges beside it.
 const band = 3;
+// A shape with this few edges is asked about all of them.
+const few = 10;
 export type Region = (x: number, z: number) => boolean;
 export function region(rings: Point[][]): Region {
   const [x0, z0, x1, z1] = box(rings[0]);
-  const bands: number[][] = Array.from(
-    { length: Math.floor((z1 - z0) / band) + 1 },
-    () => [],
-  );
+  let count = 0;
+  for (const ring of rings) count += ring.length;
+  const all = new Float64Array(count * 4);
+  let n = 0;
   for (const ring of rings) {
-    let [a, b] = ring[ring.length - 1];
-    for (const [c, d] of ring) {
-      const from = Math.max(0, Math.floor((Math.min(b, d) - z0) / band)),
-        to = Math.min(
-          bands.length - 1,
-          Math.floor((Math.max(b, d) - z0) / band),
-        );
-      for (let i = from; i <= to; i++) bands[i].push(a, b, c, d);
-      a = c;
-      b = d;
+    let from = ring[ring.length - 1];
+    for (const to of ring) {
+      all[n++] = from[0];
+      all[n++] = from[1];
+      all[n++] = to[0];
+      all[n++] = to[1];
+      from = to;
     }
   }
-  return (x, z) => {
-    if (!(x >= x0 && x <= x1 && z >= z0 && z <= z1)) return false;
-    const edges = bands[Math.floor((z - z0) / band)];
+  const crossed = (edges: Float64Array, first: number, last: number, x: number, z: number) => {
     let hit = false;
-    for (let i = 0; i < edges.length; i += 4) {
+    for (let i = first; i < last; i += 4) {
       const b = edges[i + 1],
         d = edges[i + 3];
       if (
@@ -194,6 +191,38 @@ export function region(rings: Point[][]): Region {
         hit = !hit;
     }
     return hit;
+  };
+  if (count <= few)
+    return (x, z) =>
+      x >= x0 && x <= x1 && z >= z0 && z <= z1 && crossed(all, 0, n, x, z);
+  const rows = Math.floor((z1 - z0) / band) + 1;
+  const reach = (i: number): [from: number, to: number] => [
+    Math.max(0, Math.floor((Math.min(all[i + 1], all[i + 3]) - z0) / band)),
+    Math.min(
+      rows - 1,
+      Math.floor((Math.max(all[i + 1], all[i + 3]) - z0) / band),
+    ),
+  ];
+  // The edges of each row lie side by side; `starts` tells where each begins.
+  const starts = new Uint32Array(rows + 1);
+  for (let i = 0; i < n; i += 4) {
+    const [from, to] = reach(i);
+    for (let k = from; k <= to; k++) starts[k + 1] += 4;
+  }
+  for (let k = 0; k < rows; k++) starts[k + 1] += starts[k];
+  const edges = new Float64Array(starts[rows]),
+    next = starts.slice();
+  for (let i = 0; i < n; i += 4) {
+    const [from, to] = reach(i);
+    for (let k = from; k <= to; k++) {
+      for (let j = 0; j < 4; j++) edges[next[k] + j] = all[i + j];
+      next[k] += 4;
+    }
+  }
+  return (x, z) => {
+    if (!(x >= x0 && x <= x1 && z >= z0 && z <= z1)) return false;
+    const row = Math.floor((z - z0) / band);
+    return crossed(edges, starts[row], starts[row + 1], x, z);
   };
 }
 
@@ -261,21 +290,86 @@ export class Column<
     return this.data.slice(0, this.length) as A;
   }
 }
+/** Corners of flat shapes, as the graphics card reads them. All they hold grows together. */
+export class Corners {
+  count = 0;
+  positions = new Float32Array(3 * 1024);
+  normals = new Int8Array(4 * 1024);
+  tones = new Uint8Array(4 * 1024);
+  private room = 1024;
+  /** Makes room for one more and says which it is. */
+  private next() {
+    if (this.count === this.room) {
+      this.room *= 2;
+      const wider = <A extends Float32Array | Int8Array | Uint8Array>(
+        old: A,
+        make: new (n: number) => A,
+      ) => {
+        const made = new make(old.length * 2);
+        made.set(old);
+        return made;
+      };
+      this.positions = wider(this.positions, Float32Array);
+      this.normals = wider(this.normals, Int8Array);
+      this.tones = wider(this.tones, Uint8Array);
+    }
+    return this.count++;
+  }
+  /** A normal runs from -127 to 127, a tone from 0 to 255. Its fourth number is free. */
+  add(
+    x: number,
+    y: number,
+    z: number,
+    nx: number,
+    ny: number,
+    nz: number,
+    r: number,
+    g: number,
+    b: number,
+    a: number,
+  ) {
+    const i = this.next(),
+      j = 4 * i;
+    this.positions[3 * i] = x;
+    this.positions[3 * i + 1] = y;
+    this.positions[3 * i + 2] = z;
+    this.normals[j] = nx;
+    this.normals[j + 1] = ny;
+    this.normals[j + 2] = nz;
+    this.tones[j] = r;
+    this.tones[j + 1] = g;
+    this.tones[j + 2] = b;
+    this.tones[j + 3] = a;
+  }
+  shape() {
+    const n = this.count,
+      g = new T.BufferGeometry();
+    const positions = this.positions.slice(0, 3 * n);
+    g.setAttribute("position", new T.BufferAttribute(positions, 3));
+    g.setAttribute(
+      "normal",
+      new T.BufferAttribute(this.normals.slice(0, 4 * n), 4, true),
+    );
+    g.setAttribute(
+      "tone",
+      new T.BufferAttribute(this.tones.slice(0, 4 * n), 4, true),
+    );
+    g.boundingSphere = bounds(positions);
+    return g;
+  }
+}
 const root = (v: number) =>
   Math.round(Math.sqrt(T.MathUtils.clamp(v, 0, 1)) * 255);
 
 /** Quads and triangles with a colour, a material and a place on the roof in metres. */
 export class Sheets {
-  positions = new Column(Float32Array);
-  normals = new Column(Int8Array);
-  colors = new Column(Uint8Array);
-  places = new Column(Int16Array);
-  index = new Column(Uint32Array);
+  corners = new Corners();
+  places: number[] = [];
+  index: number[] = [];
   owners: number[] = [];
   /** The width of the part each triangle belongs to, and whether it only shows from above. */
   widths: number[] = [];
   skyward: boolean[] = [];
-  private count = 0;
   /** `weight` tells how much a part stands out, `hidden` that only somebody above it sees it. */
   fan(
     points: [number, number, number][],
@@ -287,33 +381,30 @@ export class Sheets {
     weight = 1,
     hidden = normal[1] === 1,
   ) {
+    const { corners, places, index } = this;
+    const first = corners.count;
     const r = root(color.r),
       g = root(color.g),
       b = root(color.b);
+    const nx = Math.round(normal[0] * 127),
+      ny = Math.round(normal[1] * 127),
+      nz = Math.round(normal[2] * 127);
     for (const p of points) {
-      this.positions.add(p[0], p[1], p[2]);
-      this.normals.add(
-        Math.round(normal[0] * 127),
-        Math.round(normal[1] * 127),
-        Math.round(normal[2] * 127),
-        0,
-      );
-      // The shader squares these: more even steps in the dark than plain light has.
-      this.colors.add(r, g, b, material * 32);
+      // The shader squares the colours: more even steps in the dark than plain light has.
+      corners.add(p[0], p[1], p[2], nx, ny, nz, r, g, b, material * 32);
       const [u, v] = place(p);
-      this.places.add(
+      places.push(
         T.MathUtils.clamp(Math.round(u * 100), -32767, 32767),
         T.MathUtils.clamp(Math.round(v * 100), -32767, 32767),
       );
     }
     const width = weight * across(points);
     for (let i = 2; i < points.length; i++) {
-      this.index.add(this.count, this.count + i - 1, this.count + i);
+      index.push(first, first + i - 1, first + i);
       this.owners.push(owner);
       this.widths.push(width);
       this.skyward.push(hidden);
     }
-    this.count += points.length;
   }
   /** A flat stain that fades from the roof's colour at its outline to its own at its heart. */
   stain(
@@ -325,7 +416,7 @@ export class Sheets {
     place: (p: [number, number, number]) => Point,
     owner: number,
   ) {
-    const from = this.count,
+    const from = this.corners.count,
       n = ring.length;
     for (const [points, shade] of [
       [ring, roof.color],
@@ -337,8 +428,8 @@ export class Sheets {
     const width = 0.3 * across(ring.map(([x, z]) => [x, y, z]));
     const face = (a: number, b: number, c: number) => {
       const [p, q, r] = [a, b, c].map((i) => (i < n ? ring[i] : inner[i - n]));
-      if (area([p, q, r]) > 0) this.index.add(from + a, from + c, from + b);
-      else this.index.add(from + a, from + b, from + c);
+      if (area([p, q, r]) > 0) this.index.push(from + a, from + c, from + b);
+      else this.index.push(from + a, from + b, from + c);
       this.owners.push(owner);
       this.widths.push(width);
       this.skyward.push(true);
@@ -353,17 +444,9 @@ export class Sheets {
       face(n + a, n + b, n + c);
   }
   meshes(material: T.Material, cell = 150) {
-    const g = new T.BufferGeometry();
-    const positions = this.positions.whole();
-    g.setAttribute("position", new T.BufferAttribute(positions, 3));
-    g.setAttribute(
-      "normal",
-      new T.BufferAttribute(this.normals.whole(), 4, true),
-    );
-    g.setAttribute("tone", new T.BufferAttribute(this.colors.whole(), 4, true));
-    g.setAttribute("place", new T.BufferAttribute(this.places.whole(), 2));
-    g.setIndex(new T.BufferAttribute(this.index.whole(), 1));
-    g.boundingSphere = bounds(positions);
+    const g = this.corners.shape();
+    g.setAttribute("place", new T.BufferAttribute(new Int16Array(this.places), 2));
+    g.setIndex(new T.BufferAttribute(new Uint32Array(this.index), 1));
     return pieces(g, material, {
       cell,
       size: (t) => this.widths[t],
@@ -910,14 +993,17 @@ const spread: Record<string, Point> = {
   chimney: [1.14, 1.18],
   duct: [1, 1.08],
 };
+/** Half the width and depth of a thing, `margin` metres outside it. */
+function halves({ kind, size }: Pick<Thing, "kind" | "size">, margin: number) {
+  const [wide, deep] = spread[kind] ?? [1.02, 1.02];
+  return [(size[0] * wide) / 2 + margin, (size[2] * deep) / 2 + margin];
+}
 /** The corners of a thing seen from above, `margin` metres outside it. */
 export function footprint(
   { kind, x, z, turn, size }: Pick<Thing, "kind" | "x" | "z" | "turn" | "size">,
   margin = 0,
 ): Point[] {
-  const [wide, deep] = spread[kind] ?? [1.02, 1.02];
-  const w = (size[0] * wide) / 2 + margin,
-    d = (size[2] * deep) / 2 + margin,
+  const [w, d] = halves({ kind, size }, margin),
     c = Math.cos(turn),
     s = Math.sin(turn);
   return [
@@ -934,23 +1020,36 @@ function settled(
   corners: Point[],
   margin: number,
 ) {
-  const ring = footprint({ ...thing, x: 0, z: 0 }, margin);
-  const rim = ring.flatMap(([x, z], i): Point[] => {
-    const [u, v] = ring[(i + 1) % 4];
-    const n = Math.max(1, Math.ceil(Math.hypot(u - x, v - z) / 0.5));
-    return Array.from({ length: n }, (_, k) => [
-      x + ((u - x) * k) / n,
-      z + ((v - z) * k) / n,
-    ]);
-  });
-  const holds = region([ring]);
-  // Slits in a wall are narrower than the steps along the rim, but their corners show.
+  const [w, d] = halves(thing, margin),
+    c = Math.cos(thing.turn),
+    s = Math.sin(thing.turn);
+  // Asked for every thing on every roof: the steps along its rim are plain numbers.
+  const rim: number[] = [];
+  const side = (u: number, v: number, du: number, dv: number, long: number) => {
+    const n = Math.max(1, Math.ceil(long / 0.5));
+    for (let k = 0; k < n; k++) {
+      const p = u + (du * k) / n,
+        q = v + (dv * k) / n;
+      rim.push(p * c + q * s, q * c - p * s);
+    }
+  };
   const stands = (x: number, z: number) => {
     if (!free(x, z)) return false;
-    for (let i = 0; i < rim.length; i++)
-      if (!free(x + rim[i][0], z + rim[i][1])) return false;
-    for (let i = 0; i < corners.length; i++)
-      if (holds(corners[i][0] - x, corners[i][1] - z)) return false;
+    if (!rim.length) {
+      side(-w, -d, 2 * w, 0, 2 * w);
+      side(w, -d, 0, 2 * d, 2 * d);
+      side(w, d, -2 * w, 0, 2 * w);
+      side(-w, d, 0, -2 * d, 2 * d);
+    }
+    for (let i = 0; i < rim.length; i += 2)
+      if (!free(x + rim[i], z + rim[i + 1])) return false;
+    // Slits in a wall are narrower than the steps along the rim, but their corners show.
+    for (let i = 0; i < corners.length; i++) {
+      const a = corners[i][0] - x,
+        b = corners[i][1] - z;
+      if (Math.abs(a * c - b * s) < w && Math.abs(a * s + b * c) < d)
+        return false;
+    }
     return true;
   };
   if (stands(thing.x, thing.z)) return thing;

@@ -14,13 +14,9 @@ import {
 import {
   bindDrawings,
   frontageFrame,
-  facadeMeshes,
-  flatTriangles,
   countAbove,
   cutsNearby,
-  isShutter,
   wallRing,
-  yardSpans,
 } from "./app/villeray/facades.ts";
 import {
   forecourtGeometry,
@@ -29,6 +25,12 @@ import {
 } from "./app/villeray/slabs.ts";
 import { streetEye } from "./app/villeray/observations.ts";
 import { Matrix4, Mesh, Raycaster, Vector3 } from "three";
+import {
+  facadeMeshes,
+  flatTriangles,
+  isShutter,
+  yardSpans,
+} from "./app/villeray/joinery.ts";
 const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
 const district = asset("district");
