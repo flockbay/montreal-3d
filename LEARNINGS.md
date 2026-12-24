@@ -55,9 +55,12 @@ Twelve buildings were modelled by hand, each from several dates of Mapillary pan
 - **Roof bands.** A pier at one end of a roof dropped the band everywhere to its left. A cut now counts only where it touches the stretch.
 - **Lane galleries on side walls.** On a corner building, a wall beside one street's front turns its back to the other street and received wooden galleries. `backWall` asks for that front to be one home's depth behind.
 - **Doors from afar.** Past a few dozen metres a door took a colour at random, even where the photo gave it. It now keeps its own.
+- **Doors in recesses.** The simple fronts for faraway views were switched back on at street level, because each mesh shows itself when it comes into view. They stood before every recess, so set-back doors looked like glass panels and open balconies looked walled up. They now sit in a hidden group. This uncovered 24 recesses on 16 homes still closed by the city's own wall, which was opened only when it lined up end to end with the drawn front. Any wall between the front and the back of a recess now makes way.
 - **Steps on the sidewalk.** Steps nobody saw leave 1.2 m of sidewalk free. Where they cannot, the door comes down to the ground.
 
 **The paired judge.** One reviewer changed its mind on a quarter of the homes. A judge that sees the photo with the drawing before and after the correction, twice and in both orders, decides which one is kept and whether it may be published (`house_choice.py`). A home that fails is read as it was before or left out.
+
+**Outcome.** Of 894 homes read, 774 passed both votes of the judge. Two more were admitted by eye after the recess correction, 7633 De Chateaubriand and 8157 Boyer. 118 are left out, 41 of which were live since the day before. 2,955 homes are drawn. The older homes with a recess were compared with their photos by eye. 154 older homes still fail the judge.
 
 **Pictures taken too early.** After a jump of hundreds of metres the viewer needs about two seconds for the full fronts. 28 homes were judged on their far version, with black openings. Pictures of the live version had the same fault and hid its galleries and floating trim, so some faults looked new. The camera now waits longer after a jump.
 

@@ -30,6 +30,15 @@ https://creativecommons.org/licenses/by/4.0/
 
 Adaptations include selection, reprojection, resampling, shading, mesh generation, parcel association, roof colour sampling and estimation of building heights. A parcel can contain several buildings. An outline can span several addresses. The model uses roof edges to estimate frontage and distance to sidewalks. Some addresses use an inward parcel sample projected onto the roof edge. Ground-level architecture, gardens, stairs and tree crowns are schematic. This historical model has no surveying or legal authority.
 
+The city beyond Villeray
+Buildings, roads, parks, water, motorway and railway © OpenStreetMap contributors, ODbL. https://www.openstreetmap.org/copyright
+Heights come from tags where they exist and are otherwise estimated from the size of the building.
+Ground up to 4 km: drawn from the mapped roads and parks, over the same 2018 orthophoto with its haze removed.
+Ground farther out: Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017), CC BY 4.0. Reprojected and recoloured.
+Terrain: Terrain Tiles, hosted by AWS. Contains information licensed under the Open Government Licence - Canada and data from the U.S. Geological Survey.
+https://registry.opendata.aws/terrain-tiles/
+The Olympic stadium, Saint Joseph's Oratory and the Mount Royal cross are simplified shapes at mapped places.
+
 Street layers, Ville de Montréal, CC BY 4.0. Downloaded 19 December 2026 (Montréal time).
 https://donnees.montreal.ca/fr/dataset/pistes-cyclables
 https://donnees.montreal.ca/fr/dataset/geobase
@@ -237,7 +246,7 @@ https://www.mapillary.com/app/?pKey=975094124429784&focus=photo
 https://www.mapillary.com/app/?pKey=986682606602181&focus=photo
 
 House reader · reconstructed façades
-avenue Casgrain, rue Saint-Dominique, rue Sagard, rue Saint-Hubert, rue Lajeunesse, rue Drolet, rue des Écores, avenue Henri-Julien, rue Berri, rue Chabot, avenue De Lorimier, rue Boyer, avenue De Gaspé, rue Villeray, avenue Papineau, rue Jarry Est, rue Bélanger, rue Jean-Talon Est, avenue Christophe-Colomb, rue Saint-Denis, avenue De Chateaubriand, rue D'Iberville, avenue de l'Esplanade, rue De Castelnau Ouest, rue Jarry Ouest, rue De Castelnau Est, rue Jean-Talon Ouest, rue de Liège Est, rue Guizot Est, rue Gounod, rue Tillemont, rue Everett, rue L.-O.-David, rue Cartier, rue Marconi, rue Waverly, rue Alexandra, boulevard Saint-Laurent, rue de Bordeaux, rue Marquette, rue de Reims, rue Saint-André, rue Clark, boulevard Crémazie Est, rue Mistral, rue Ferland, rue Gary-Carter, rue de Liège Ouest, rue De La Roche, avenue des Érables, rue Fabre, rue Chambord, rue Foucher, rue Saint-Urbain, avenue Louis-Hébert, rue Faillon Est, rue De Lanaudière, rue Louis-Hémon, rue du Rosaire. Ville de Montréal (VdM) and une_abeille on Mapillary, CC BY-SA 4.0. We used street photos to estimate walls, openings, balconies and stairs. These façade adaptations are available under the same licence.
+avenue Casgrain, rue Saint-Dominique, rue Sagard, rue Saint-Hubert, rue Lajeunesse, rue Drolet, rue des Écores, avenue Henri-Julien, rue Berri, rue Chabot, avenue De Lorimier, rue Boyer, avenue De Gaspé, rue Villeray, avenue Papineau, rue Jarry Est, rue Bélanger, rue Jean-Talon Est, avenue Christophe-Colomb, rue Saint-Denis, avenue De Chateaubriand, rue D'Iberville, avenue de l'Esplanade, rue De Castelnau Ouest, rue Jarry Ouest, rue De Castelnau Est, rue Jean-Talon Ouest, rue de Liège Est, rue Guizot Est, rue Gounod, rue Tillemont, rue Everett, rue L.-O.-David, rue Cartier, rue Marconi, rue Waverly, rue Alexandra, boulevard Saint-Laurent, rue de Bordeaux, rue Marquette, rue de Reims, rue Saint-André, rue Clark, boulevard Crémazie Est, rue Mistral, rue Ferland, rue Gary-Carter, rue de Liège Ouest, rue De La Roche, avenue des Érables, rue Fabre, rue Saint-Urbain, rue Faillon Est, rue du Rosaire. Ville de Montréal (VdM) and une_abeille on Mapillary, CC BY-SA 4.0. We used street photos to estimate walls, openings, balconies and stairs. These façade adaptations are available under the same licence.
 https://creativecommons.org/licenses/by-sa/4.0/
 https://www.mapillary.com/app/?pKey=1000358583020041&focus=photo
 https://www.mapillary.com/app/?pKey=1000445298518104&focus=photo
