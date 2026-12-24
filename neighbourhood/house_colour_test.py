@@ -46,6 +46,9 @@ class HouseColourTest(unittest.TestCase):
         found, named = hc.measured(reading(), [photo(wall=(60, 120, 70))]), hc.lab("#8a4038")
         np.testing.assert_allclose(hc.lab(found), named * (1, *hc.USUAL), atol=0.6)
 
+    def test_golden_brick_keeps_the_warmth_the_reader_named(self):
+        self.assertIsNone(hc.measured(reading("#c29a6c"), [photo(wall=(130, 150, 165))]))
+
     def test_every_part_in_the_colour_of_the_wall_follows_it(self):
         put = hc.painted(reading(), "#705a4c")
         self.assertEqual(put["finish"]["wall"], "#705a4c")

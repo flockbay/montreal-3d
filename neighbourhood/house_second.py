@@ -27,6 +27,11 @@ def passes(note):
     return note["likeness"] >= 4 and all(d["weight"] < 3 for d in note["differences"])
 
 
+def faults(note):
+    """The differences a new reading can mend. Brick colour is measured and gardens grow by themselves."""
+    return [d for d in note["differences"] if d["part"] not in ("wall_colour", "garden")]
+
+
 def closed(reading):
     """A reading as the request writes it, with lists where the drawing uses names."""
     return {**reading, "stairs": [reading["stairs"]] if reading.get("stairs") else [], "steps": list(reading.get("steps", {}).values())}
@@ -56,7 +61,7 @@ def correct(root, key, reading, note, drawing, model=MODEL):
     content += [
         text("The drawing made from the reading:"), picture(cv.imread(str(drawing))),
         text("The reading:\n" + json.dumps(closed(reading), separators=(",", ":"))),
-        text("The reviewer's notes:\n" + json.dumps(note["differences"], indent=1, ensure_ascii=False)),
+        text("The reviewer's notes:\n" + json.dumps(faults(note), indent=1, ensure_ascii=False)),
         text("Return the complete corrected reading."),
     ]
     answer, usage = ask(system(), content, SCHEMA, model)
@@ -94,7 +99,7 @@ if __name__ == "__main__":
     jobs = []
     for _, photo, drawing in json.loads(args.pairs.read_bytes()):
         note = args.notes / f"{Path(drawing).stem}.json"
-        if note.exists() and any(d["weight"] > 1 for d in json.loads(note.read_bytes())["differences"]):
+        if note.exists() and any(d["weight"] > 1 for d in faults(json.loads(note.read_bytes()))):
             home = Path(photo).parent
             jobs.append((home.parent, home.name, json.loads(note.read_bytes()), Path(drawing)))
     print(len(jobs), "homes to correct", flush=True)

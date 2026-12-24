@@ -32,6 +32,22 @@ Twelve buildings were modelled by hand, each from several dates of Mapillary pan
 - *Limits.* Rears are guessed where no photo shows them, and colours are matched by eye.
 - *Next test.* Flag every mapped height that disagrees with the photos.
 
+<a id="correction-round"></a>
+## 2026-12-24 | What does a reviewer still find wrong, and which faults are shared?
+
+**Method.** Each new home is photographed in the viewer from the middle of its street, without trees or cars. A second reader compares it with its city photo, scores the likeness from 1 to 5 and weighs every difference. A home may be published with a likeness of at least 4 and no fault of weight 3 (`house_second.passes`). The others are read again beside their own drawing and the notes, then reviewed again. What still fails is left out (`house_release --refused`).
+
+**Shared faults found this way, and mended in the method.**
+
+- **Crooked photos.** The city's Pilot Era camera leans about 50 degrees on its car. On long stretches of six drives Mapillary recorded it as upright, on 877 photos by more than 20 degrees. The homes were cut at a slant and rejected: 28 of 29 in one batch of De Chateaubriand. A drive's lean is steady to about 2 degrees and its compass follows the street, so each photo now takes the lean of its drive (`camera_mounts.py`). 90 homes are read again, 10 of them already live.
+- **Red brick.** On 162 homes the reader named brick about 9 points redder (Lab a) than the photos, and the drawn walls stayed redder than both the photos and the Drolet footage. The hue is now measured on the brick faces of up to three photos and blended with the reading (`house_colour.py`). Tan and golden brick keep the named colour: measured, they lose the warmth the footage shows. Against the footage the change is a small gain on one side of Drolet (12 of 15 better) and a small loss on the other (3 of 12 better), so the case rests on the city photos.
+- **Fieldstone.** Irregular stones were drawn as level blocks. A thirteenth wall texture and one short question per stone wall changed 149 of 525 homes.
+- **Roof edges.** Raised walls and piers now cut the sloping band instead of standing behind it. A small gable read twice is drawn once.
+- **Porch gables.** The tip was measured on the wall, though it stands at the front of the porch, so low gables came out steep.
+- **Open steps** take the colour of the stair, not of concrete. **Basement windows** move up whole when the ground hides their foot.
+
+**De Chateaubriand in leaf.** Most of its photos show leaves. With all mapped walls joined, 20 of the first 24 homes could be drawn, 7794 included. Its stair curves in reality and is drawn straight.
+
 <a id="wide-homes"></a>
 ## 2026-12-23 | Can the 309 wide homes be drawn from photos nobody had read?
 
@@ -40,7 +56,8 @@ Yes, mostly. The unchanged reader (26dc648) read 309 homes at least 4.4 m wide w
 - *Held back.* The front's width differs from the map, the openings or entrance do not fit, or one end is out of sight.
 - *Checked.* 48 drawn homes picked at random, 12 per batch, were compared by eye with their photos. Doors, windows, balconies, brick and stone mostly agree. Misses: a carport passage drawn as a wall, low white railings drawn as picket fences, and side stairs left out or on the wrong side.
 - *Limits.* The comparison was by eye, without a score. These streets are now development data.
-- *Next test.* The other 571 homes with photos without leaves, which are narrower.
+- *Corrected the next day.* The list kept only the longest mapped wall of each address, so 50 of the 250 were drawn from a fragment of their front. The "narrow" homes left over are mostly about 7.6 m wide in several pieces. See [the correction round](#correction-round).
+- *Next test.* The other 571 homes with photos without leaves, with every mapped wall of an address joined.
 
 <a id="image-audit"></a>
 ## 2026-12-23 | Did we use every public photo of Villeray?

@@ -1,4 +1,7 @@
-"""Measure the colour of a brick wall on its photos. The reader names brick redder than the camera saw it."""
+"""Measure the colour of a red brick wall on its photos. The reader names it redder than the camera saw it.
+
+Tan, golden and grey brick keep the colour the reader named: haze takes their warmth away in the photos.
+"""
 
 import argparse
 import json
@@ -15,6 +18,9 @@ CLEAR = 0.6  # share of the wall that may not be leaves, sky or white paint
 TRUST = 0.65  # weight of the photos against the reader
 USUAL = 0.67, 0.86  # red and yellow left of the named brick on the 2,587 homes measured, for walls behind leaves
 FACES = 0.35  # share of the wall with the most colour: the bricks, without mortar, trunks and shade
+
+
+RED = 3, 8  # redness, less two fifths of the yellow, where the correction starts and is complete
 
 
 def lab(color):
@@ -62,10 +68,11 @@ def measured(reading, images):
         return None
     hues = [h for h in (seen(reading, i) for i in images if i is not None) if h is not None]
     named = lab(reading["finish"]["wall"])
-    if not hues:
-        return hexed([named[0], *(v * max(share, v <= 0) for v, share in zip(named[1:], USUAL, strict=True))])
-    hue = TRUST * np.median(hues, axis=0) + (1 - TRUST) * named[1:]
-    return hexed([named[0], *hue])
+    red = np.clip((named[1] - 0.4 * named[2] - RED[0]) / (RED[1] - RED[0]), 0, 1)
+    if not red:
+        return None
+    hue = TRUST * np.median(hues, axis=0) + (1 - TRUST) * named[1:] if hues else named[1:] * USUAL
+    return hexed([named[0], *(red * hue + (1 - red) * named[1:])])
 
 
 def painted(value, color, wall=None):

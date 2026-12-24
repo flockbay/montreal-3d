@@ -56,7 +56,11 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [ ] Draw carport passages and side stairs that the reader leaves out, and tell low railings from picket fences.
 - [ ] Correct heights and roofs with Quebec's lidar of November 2023.
 - [ ] Stop medians from crossing the junctions at Crémazie and Saint-Hubert and at De Lorimier.
-- [ ] Give outside stairs their own colour. They take the balcony's.
+- [x] Give outside stairs their own colour.
+- [x] [Level the photos of a leaning camera, measure red brick, draw fieldstone](LEARNINGS.md#correction-round).
+- [ ] Hang small bay windows on the wall. They run down to the ground.
+- [ ] Curve the stairs that curve in the photos, such as 7794 De Chateaubriand.
+- [ ] Review the 2,176 homes drawn before 23 December the same way.
 
 ## Municipal reconstruction across streets
 

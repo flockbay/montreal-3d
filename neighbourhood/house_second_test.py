@@ -13,6 +13,10 @@ FIRST = {
 
 
 class Second(unittest.TestCase):
+    def test_colour_and_garden_are_not_read_again(self):
+        note = {"differences": [{"part": p, "weight": 2} for p in ("wall_colour", "stairs", "garden")]}
+        self.assertEqual([d["part"] for d in house_second.faults(note)], ["stairs"])
+
     def test_a_reading_survives_the_trip_through_the_request(self):
         self.assertEqual(house_second.opened(house_second.closed(FIRST)), FIRST)
 

@@ -1240,8 +1240,9 @@ export async function start(
     ? data.trees.findIndex(([x, z]) => x + "," + z === locationKey)
     : -1;
   // A shared view: x, z, distance, direction and tilt, or an eye at street level.
-  const view = params.get("at")?.split(",").map(Number);
-  if (view && view.length > 2 && view.every(Number.isFinite)) {
+  const stand = (params: URLSearchParams) => {
+    const view = params.get("at")?.split(",").map(Number);
+    if (!view || view.length < 3 || !view.every(Number.isFinite)) return false;
     const [x, z, range, angle = -0.38, tilt = 0.75] = view;
     if (params.get("view") === "street") {
       orbitAt(x, z, 20, angle);
@@ -1250,7 +1251,12 @@ export async function start(
       life.land([x, z]);
       yaw = angle;
     } else orbitAt(x, z, range, angle, tilt);
-  } else if (treeIndex >= 0) {
+    return true;
+  };
+  // Back and forward return to the view of each address.
+  window.addEventListener("popstate", () => stand(new URLSearchParams(location.search)), { signal });
+  if (stand(params)) refresh();
+  else if (treeIndex >= 0) {
     const tree = publicTree(treeIndex);
     go(tree);
     select(tree);
