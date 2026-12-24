@@ -348,28 +348,39 @@ export function along(p: Point, q: Point, a: Point, b: Point) {
 
 type Hole = [left: number, right: number, bottom: number, top: number];
 
-// Openings that the recesses of the drawn fronts leave in the shell wall from a to b.
+// Openings that the recesses of the drawn fronts leave in the shell wall from a to b. The city's
+// outline rarely ends where a front does and may step back there, so any wall that stands between
+// the front and the back of a recess makes way for it.
 export function shellHoles(
   a: Point,
   b: Point,
-  drawings: Iterable<Pick<Drawing, "a" | "b" | "survey" | "insets">>,
+  drawings: Iterable<Pick<Drawing, "a" | "b" | "insets">>,
   height: (x: number, z: number) => number,
 ): Hole[] {
   const holes: Hole[] = [];
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
   for (const d of drawings) {
     if (!d.insets?.length) continue;
-    const [p, q] = d.survey ?? [d.a, d.b];
-    if (!along(a, b, p, q) && !along(p, q, a, b)) continue;
     const x = (d.a[0] + d.b[0]) / 2,
       z = (d.a[1] + d.b[1]) / 2;
     const width = Math.hypot(d.a[0] - d.b[0], d.a[1] - d.b[1]);
     const ground = height(x, z);
-    for (const [l, r, bottom, top] of d.insets) {
+    const ux = (d.a[0] - d.b[0]) / width,
+      uz = (d.a[1] - d.b[1]) / width;
+    if (Math.abs((b[0] - a[0]) * ux + (b[1] - a[1]) * uz) < 0.98 * length)
+      continue;
+    for (const [l, r, bottom, top, depth] of d.insets) {
+      const middle = (l + r) / 2,
+        // How far the wall stands behind the front at the middle of the recess.
+        behind =
+          ((z + uz * middle - a[1]) * (b[0] - a[0]) -
+            (x + ux * middle - a[0]) * (b[1] - a[1])) /
+          ((b[0] - a[0]) * ux + (b[1] - a[1]) * uz);
+      if (behind < -0.1 || behind > depth + 0.02) continue;
       const [u, v] = [l, r]
         .map((s) => {
-          const px = x + ((d.a[0] - d.b[0]) / width) * s,
-            pz = z + ((d.a[1] - d.b[1]) / width) * s;
+          const px = x + ux * s,
+            pz = z + uz * s;
           return (
             ((px - a[0]) * (b[0] - a[0]) + (pz - a[1]) * (b[1] - a[1])) / length
           );

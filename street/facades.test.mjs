@@ -144,7 +144,9 @@ test("all stops have a street camera and render finite boxes, rails and curved t
   );
   let boxes = 0,
     steps = 0;
-  for (const m of group.children.flatMap((g) => g.isMesh ? [g] : g.children)) {
+  for (const m of group.children.flatMap((g) =>
+    g.isMesh ? [g] : g.children,
+  )) {
     if (m.isInstancedMesh) {
       boxes += m.count;
       assert.ok(m.instanceMatrix.array.every(Number.isFinite));
@@ -327,10 +329,12 @@ test("awning boxes retain their angle, centre and length", () => {
     boxes: [[0, 2, 1, 3, 0.1, 2, "#ccbbaa", tilt]],
   };
   const matrix = new Matrix4();
-  facadeMeshes([drawing], () => 0, undefined, district).children[0].children[0].getMatrixAt(
-    0,
-    matrix,
-  );
+  facadeMeshes(
+    [drawing],
+    () => 0,
+    undefined,
+    district,
+  ).children[0].children[0].getMatrixAt(0, matrix);
   const edge = new Vector3(0, 0, 0.5).applyMatrix4(matrix);
   assert.ok(
     edge.distanceTo(new Vector3(0, 1.5, 1.21 + Math.cos(tilt))) < 0.001,
@@ -451,6 +455,22 @@ test("a recess opens the solid wall behind its own part of the front", () => {
     shellHoles([-5, 3], [15, 3], [d], () => 20),
     [],
   );
+});
+
+test("a recess opens every wall that stands in it, however far it runs", () => {
+  const d = {
+    a: [10, 0],
+    b: [0, 0],
+    insets: [[-3, 1, 3, 5.5, 1.5]],
+  };
+  const open = (a, b) => shellHoles(a, b, [d], () => 0);
+  // Starts inside the front and ends past it.
+  assert.deepEqual(open([4, 0], [16, 0]), [[0, 2, 3, 5.5]]);
+  // The city's own outline steps back there, but less than the recess.
+  assert.deepEqual(open([0, -1], [10, -1]), [[2, 6, 3, 5.5]]);
+  // Behind the back of the recess, and the sides of the building.
+  assert.deepEqual(open([0, -1.8], [10, -1.8]), []);
+  assert.deepEqual(open([4, 0], [4, -9]), []);
 });
 
 test("a section wall counts as covered only along the same rear wall", () => {
