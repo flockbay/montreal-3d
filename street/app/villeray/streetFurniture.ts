@@ -48,14 +48,22 @@ export function network(routes: Route[], elevation: Elevation) {
   net.renderOrder = 5;
   return net;
 }
-/** The faces of the parking signs around the viewer. It only ever grows. */
+/** The faces of the parking signs around the viewer, which only ever grow, and what the signs are made of. */
 export function signSheet() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 0;
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 8;
-  return { canvas, texture };
+  return {
+    canvas,
+    texture,
+    looks: {
+      board: new T.MeshStandardMaterial({ color: "#a4aeb3", roughness: 0.66 }),
+      post: new T.MeshStandardMaterial({ color: "#90999c" }),
+      face: new T.MeshBasicMaterial({ map: texture, alphaTest: 0.5 }),
+    },
+  };
 }
 export type SignSheet = ReturnType<typeof signSheet>;
 
@@ -72,12 +80,12 @@ export function signs(
   if (!total) return group;
   const board = new T.InstancedMesh(
     new T.BoxGeometry(plateWidth - 0.03, 1, 0.006),
-    new T.MeshStandardMaterial({ color: "#a4aeb3", roughness: 0.66 }),
+    sheet.looks.board,
     total,
   );
   const posts = new T.InstancedMesh(
     new T.CylinderGeometry(0.034, 0.04, 1, 7),
-    new T.MeshStandardMaterial({ color: "#90999c" }),
+    sheet.looks.post,
     near.length,
   );
   board.castShadow = posts.castShadow = true;
@@ -153,7 +161,7 @@ export function signs(
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(coords, 3));
   geo.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
-  const faces = new T.Mesh(geo, new T.MeshBasicMaterial({ map: texture, alphaTest: 0.5 }));
+  const faces = new T.Mesh(geo, sheet.looks.face);
   faces.userData.poles = owners;
   group.add(board, posts, faces);
   return group;

@@ -30,6 +30,8 @@ export function pavement(
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 8;
   const center = new T.Vector2(10000, 10000);
+  // Where the sidewalks were last built, which may be before the ground around is painted.
+  const laid = new T.Vector2(Infinity, Infinity);
   const paths = (rows: Point[][][]) =>
     rows.map((rings) => {
       const path = new Path2D();
@@ -154,6 +156,8 @@ export function pavement(
  `,
     );
   };
+  // What is known of each sidewalk around the last place.
+  const paved: Parameters<typeof sidewalkGeometry>[4] = new Map();
   return {
     scans,
     sidewalk,
@@ -163,7 +167,8 @@ export function pavement(
     grassTint,
     ground,
     bikes: false,
-    update(x: number, z: number, approaches?: Approach[]) {
+    /** Puts up the sidewalks, forecourts and tree pits around a place. */
+    lay(x: number, z: number, approaches?: Approach[]) {
       if (approaches) {
         courts.geometry.dispose();
         courts.geometry = forecourtGeometry(
@@ -175,15 +180,19 @@ export function pavement(
           approaches,
         );
       }
-      if (center.x !== x || center.y !== z) {
+      if (laid.x !== x || laid.y !== z) {
         sidewalk.geometry.dispose();
-        sidewalk.geometry = sidewalkGeometry(walks, data.heights, x, z);
+        sidewalk.geometry = sidewalkGeometry(walks, data.heights, x, z, paved);
         pits.geometry.dispose();
         pits.geometry = pitGeometry(
           pitsAround(data.walk, data.trees, x, z),
           data.heights,
         );
       }
+      laid.set(x, z);
+    },
+    update(x: number, z: number, approaches?: Approach[]) {
+      this.lay(x, z, approaches);
       center.set(x, z);
       drawAgain(texture, canvas, [2048, 2048]);
       ctx.setTransform(12.8, 0, 0, 12.8, 1024 - x * 12.8, 1024 - z * 12.8);
@@ -248,9 +257,9 @@ export function pavement(
       walks.push(...islands);
       walk.push(...paths(islands));
       roads.push(...paths(gaps));
+      laid.x = Infinity;
       const { x, y } = center;
       if (x === 10000) return;
-      center.x = 10000;
       this.update(x, y);
     },
     dispose() {

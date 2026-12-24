@@ -182,7 +182,7 @@ export function masonry(
           height(data.heights, ...a),
           height(data.heights, ...d),
         ) - 0.55;
-      set.walls.add(a, d, foot, top(v, a), top(v, d), out, color, surface, i);
+      set.walls.add(a, d, foot, top(v, a), top(v, d), out, color, surface);
     }
     layRoof(v, records[b.id], set.roofs);
   }
@@ -269,7 +269,7 @@ export function masonry(
           // A recess in a drawn front needs the same opening in the solid building behind it.
           const holes = recessed.length ? shellHoles(p, q, recessed, step) : [];
           if (!holes.length)
-            set.walls.add(p, q, low, y1, y2, out, color, surface, i);
+            set.walls.add(p, q, low, y1, y2, out, color, surface);
           else
             for (const [u, w, bottom, left, right] of around(
               to - from,
@@ -287,7 +287,6 @@ export function masonry(
                 out,
                 color,
                 surface,
-                i,
               );
           if (front || run < 0.7) continue;
           const beyond = (n: number) =>
@@ -308,7 +307,6 @@ export function masonry(
             surface,
             top: Math.min(y1, y2),
             clear: next > foot ? next + 0.4 : -Infinity,
-            owner: i,
             seed: seed * 7 + j,
             room:
               [0.7, 1.3, 1.9, 2.6, 3.5, 5, 7].find(
@@ -375,7 +373,6 @@ export function masonry(
           out,
           look.color,
           look.surface,
-          i,
         );
         make.rooftop(
           {
@@ -386,7 +383,6 @@ export function masonry(
             top: roofline,
             clear: -Infinity,
             ...look,
-            owner: i,
             seed: b.id * 131 + k * 7 + j,
             room: 3,
           },
@@ -420,7 +416,6 @@ export function masonry(
             ? usual.color
             : wallTone({ ...b, use: f.use }, 1).color,
         surface: plan ? 1 : usual.surface,
-        owner: i,
         seed: b.id * 7 + Math.round(f.a[0] * 3 + f.a[1]),
         room: Math.max(0, f.setback),
       };
@@ -449,7 +444,6 @@ export function masonry(
         out,
         wall.color,
         wall.surface,
-        i,
       );
       if (plan) {
         for (const home of typicalDrawings(f, plan, y + h - wall.foot))

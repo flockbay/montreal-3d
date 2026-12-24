@@ -3,6 +3,9 @@ import { height } from "./geo.ts";
 import { surroundings, type Seen, type Square } from "./homes.ts";
 import { joinery, size } from "./joinery.ts";
 import { masonry } from "./masonry.ts";
+import { carve } from "./landmarks/index.ts";
+import { adopt } from "./landmarks/signs.ts";
+import { sites } from "./landmarks/sites.ts";
 import type { MasonTasks } from "./mason.ts";
 import { observations } from "./observations.ts";
 import { chunksOf } from "./outfit.ts";
@@ -12,7 +15,7 @@ import { serve } from "./tasks.ts";
 import { settleTown, sketch } from "./town.ts";
 import { borrowed, borrowedShops, typicals } from "./typical.ts";
 import { unpacked } from "./unpacked.ts";
-import type * as T from "three";
+import * as T from "three";
 
 async function open(
   ...[files, records, phone, origin]: Parameters<MasonTasks["open"]>
@@ -104,6 +107,12 @@ serve<MasonTasks>({
   },
   plain: async (key) => sent((await yard!).walls.plain(key)),
   municipal: async () => sent((await yard!).walls.municipal()),
+  async monument(site, level, signs) {
+    adopt(signs);
+    const { data } = await yard!;
+    const shape = carve(sites[site], level, data.heights).geometry();
+    return sent(new T.Group().add(new T.Mesh(shape)));
+  },
   async full(key) {
     const { group, things } = (await yard!).walls.full(key);
     const [load, transfer] = sent(group);

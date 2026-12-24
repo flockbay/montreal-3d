@@ -147,7 +147,6 @@ export type Wall = {
   clear: number;
   color: T.Color;
   surface: number;
-  owner: number;
   seed: number;
   // Metres of open ground before it.
   room: number;
@@ -207,7 +206,6 @@ export class Dresser {
         leaf: look.leaf ? frameOf(look.leaf) : undefined,
         style: look.style ?? 0,
         behind: look.behind ?? 0,
-        owner: w.owner,
         lift: look.lift,
       },
     );

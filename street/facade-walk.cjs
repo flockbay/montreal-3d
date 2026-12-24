@@ -100,9 +100,12 @@ async function tour(browser, width, height, from, to) {
     args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
   });
   try {
+    // Two visitors share the route, one on a phone and one at a desk.
     const half = drawings.length >> 1;
-    await tour(browser, 390, 844, 0, half);
-    await tour(browser, 1440, 900, half, drawings.length);
+    await Promise.all([
+      tour(browser, 390, 844, 0, half),
+      tour(browser, 1440, 900, half, drawings.length),
+    ]);
   } finally {
     await browser.close();
   }

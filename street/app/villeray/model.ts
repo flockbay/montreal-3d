@@ -31,7 +31,6 @@ class Batch {
   vertices: number[] = [];
   colors: number[] = [];
   uv: number[] = [];
-  owners: number[] = [];
   vertex([x, z]: Point, y: number, c: T.Color, u = 0, v = 0) {
     this.vertices.push(x, y, z);
     this.colors.push(c.r, c.g, c.b);
@@ -44,7 +43,6 @@ class Batch {
     y1: number,
     y2: number,
     c: T.Color,
-    owner: number,
     u = 0,
     v = 0,
   ) {
@@ -54,7 +52,6 @@ class Batch {
     this.vertex(a, y0, c);
     this.vertex(b, y2, c, u, v);
     this.vertex(b, y0, c, u, 0);
-    this.owners.push(owner, owner);
   }
   mesh(material: T.Material) {
     const g = new T.BufferGeometry();
@@ -66,7 +63,6 @@ class Batch {
       g.setAttribute(key, new T.Float32BufferAttribute(array, n));
     g.computeVertexNormals();
     const mesh = new T.Mesh(g, material);
-    mesh.userData.owners = this.owners;
     return mesh;
   }
 }
@@ -168,7 +164,7 @@ function fitElevation(
 ) {
   const width = Math.hypot(d[0] - a[0], d[1] - a[1]);
   const tint = new T.Color(elevation.color ?? "#7d5547");
-  alt.brick.wall(a, d, y - 0.16, y + h, y + h, tint.multiplyScalar(1.34), owner, width / 5.04, (h + 0.16) / 4.8);
+  alt.brick.wall(a, d, y - 0.16, y + h, y + h, tint.multiplyScalar(1.34), width / 5.04, (h + 0.16) / 4.8);
   const dx = (d[0] - a[0]) / width,
     dz = (d[1] - a[1]) / width;
   const at = (u: number): Point => [
@@ -183,7 +179,7 @@ function fitElevation(
       ? (elevation.doorColor ?? ["#594235", "#36413c", "#6d352d", "#3d474b"][owner % 4])
       : ["#67838d", "#4f6b72", "#a4acaa", "#45616e"][(owner + Math.round((p.u + width) * 10)) % 4];
     (door ? alt.doors : alt.windows).wall(
-      at(p.u - p.w / 2), at(p.u + p.w / 2), y + p.y - p.h / 2, high, high, new T.Color(fill), owner, 1, 1,
+      at(p.u - p.w / 2), at(p.u + p.w / 2), y + p.y - p.h / 2, high, high, new T.Color(fill), 1, 1,
     );
   }
 }
@@ -214,7 +210,7 @@ export function observedFronts(data: District, elevations: Elevations) {
     [row.windows, glazing()],
     [row.doors, leaves],
   ] as const)
-    if (batch.owners.length) group.add(batch.mesh(material));
+    if (batch.vertices.length) group.add(batch.mesh(material));
   return group;
 }
 export class Instances {
@@ -258,6 +254,7 @@ export function details(
   drawings?: Drawings,
   // Walls with a drawing borrowed from a similar home.
   borrowed?: ReadonlySet<Face>,
+  material?: T.Material,
 ) {
   const pieces = new Instances();
   const approaches: Approach[] = [];
@@ -330,5 +327,5 @@ export function details(
         );
     }
   }
-  return Object.assign(pieces.render(new T.BoxGeometry()), { approaches });
+  return Object.assign(pieces.render(new T.BoxGeometry(), material), { approaches });
 }

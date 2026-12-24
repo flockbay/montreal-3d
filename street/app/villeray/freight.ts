@@ -8,6 +8,7 @@ type Column = {
   array: Numbers;
   size: number;
   normalized: boolean;
+  half: boolean;
   /** Whether it holds one entry for each instance instead of each corner. */
   each?: boolean;
 };
@@ -27,7 +28,6 @@ type Item = {
   /** The name of its material. */
   look?: string;
   cut?: Cut;
-  owners?: Numbers;
   /** The places and colours of a mesh that repeats its shape. */
   rows?: { count: number; places: Numbers; tints?: Numbers; ball: T.Sphere };
   /** What the mesh says of itself. */
@@ -58,6 +58,7 @@ export function pack(root: T.Object3D): { load: Load; transfer: ArrayBuffer[] } 
         array: send(a.array),
         size: a.itemSize,
         normalized: a.normalized,
+        half: a instanceof T.Float16BufferAttribute,
         ...(a instanceof T.InstancedBufferAttribute ? { each: true } : {}),
       })),
       index: g.index ? send(g.index.array) : undefined,
@@ -85,13 +86,11 @@ export function pack(root: T.Object3D): { load: Load; transfer: ArrayBuffer[] } 
       note: o.userData.note,
     };
     if (!(o instanceof T.Mesh)) return plain;
-    const { owners } = o.userData;
     return {
       ...plain,
       shape: shapeOf(o.geometry),
       look: (o.material as T.Material).name,
       cut: cutOf(o),
-      ...(owners ? { owners: send(owners) } : {}),
       ...(o instanceof T.InstancedMesh ? { rows: rowsOf(o) } : {}),
     };
   }
@@ -106,12 +105,14 @@ export function unpack(
 ) {
   const made = shapes.map(({ columns, index, box, ball, data }) => {
     const g = new T.BufferGeometry();
-    for (const { name, array, size, normalized, each } of columns)
+    for (const { name, array, size, normalized, half, each } of columns)
       g.setAttribute(
         name,
         each
           ? new T.InstancedBufferAttribute(array, size, normalized)
-          : new T.BufferAttribute(array, size, normalized),
+          : half
+            ? new T.Float16BufferAttribute(array as Uint16Array, size)
+            : new T.BufferAttribute(array, size, normalized),
       );
     if (index) g.setIndex(new T.BufferAttribute(index, 1));
     g.boundingBox = new T.Box3().copy(box);
@@ -140,7 +141,6 @@ export function unpack(
       if (item.rows) o = repeated(shape, look, item.rows);
       else
         o = item.cut ? cutMesh(shape, look, item.cut) : new T.Mesh(shape, look);
-      if (item.owners) o.userData.owners = item.owners;
     }
     if (item.note) o.userData.note = item.note;
     o.name = item.name;

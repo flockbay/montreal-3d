@@ -48,6 +48,13 @@ function place(sign: Sign): Box {
   ];
 }
 
+/** Where the pictures lie, for shapes that are made on another thread. */
+export type Layout = [key: string, found: { sign: Sign; box: Box }][];
+export const layout = (): Layout => [...places];
+export function adopt(list: Layout) {
+  for (const [key, found] of list) places.set(key, found);
+}
+
 const face = (weight: number, size: number) =>
   `${weight} ${size}px "Helvetica Neue", Arial, sans-serif`;
 

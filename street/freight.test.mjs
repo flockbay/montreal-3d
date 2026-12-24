@@ -48,7 +48,6 @@ test("a group arrives with the same shapes, and draws the same parts of them", (
     range(m, 60, 40, 30),
     range(m, 60, 2, 30),
     m.boundingSphere.radius,
-    [...m.userData.owners],
   ]);
   const made = unpack(sent(group), { roofs: look });
   assert.equal(made.children.length, before.length);
@@ -63,7 +62,6 @@ test("a group arrives with the same shapes, and draws the same parts of them", (
         range(m, 60, 40, 30),
         range(m, 60, 2, 30),
         m.boundingSphere.radius,
-        [...m.userData.owners],
       ],
       before[i],
     ),

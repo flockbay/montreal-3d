@@ -262,7 +262,7 @@ export function heights(volumes: Volume[]) {
 
 /** Numbers that keep arriving, stored as tightly as the graphics card reads them. */
 export class Column<
-  A extends Float32Array | Int8Array | Uint8Array | Int16Array | Uint32Array,
+  A extends Float32Array | Int8Array | Uint8Array | Int16Array | Uint16Array | Uint32Array,
 > {
   data: A;
   length = 0;
@@ -451,7 +451,6 @@ export class Sheets {
       cell,
       size: (t) => this.widths[t],
       skyward: (t) => this.skyward[t],
-      owners: this.owners,
     });
   }
 }

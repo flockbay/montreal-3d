@@ -906,3 +906,17 @@ Rooftop equipment is placed by its whole turned footprint, 0.5 m inside its own 
 **Limitations.** Kept and rejected rooms were compared with the photograph by eye on two contact sheets, without a hand-marked sample, so missed rooms are not counted. The survey and the photograph are three years apart. The kind of each fence, its gate and the things in a yard are drawn at random from the lot; none is a record of that yard.
 
 **Next test.** Mark rooms by hand on 100 large roofs outside the views used here, and count misses as well as false rooms. Compare the shares of fence kinds with lanes seen in open street photographs.
+
+## Loading, memory and steadiness on a phone
+
+**Question.** Why did the page take ten seconds to open, stutter while moving and reload by itself on a phone, and can that be cured without drawing less?
+
+**Inputs.** The viewer at phone size (390 × 844, density 2) in Chrome with Metal on the mini, and the same page in the iOS simulator for memory. A frame log, a CPU profile and a log of every shader program linked, taken over the same drags and zooms before and after.
+
+**Causes.** The page reloaded itself each time iOS took the graphics memory back. Two shader programs were thrown away and built again every 32 m of movement, because their materials were made anew. Shadows were drawn for plates and outlines that cast none. Sidewalks and landmarks were built on the page's own thread, and every matrix of the world was worked out for each frame.
+
+**Outcome.** The page now opens on a picture of the first view within about 0.1 s, and the live view replaces it after about 2.2 s where it took 6.2 s. Homes, fronts, trees and landmarks are built in [workers](street/app/villeray/tasks.ts), which leave after a few idle seconds. A lost graphics chip is recovered in place from a [kept view](street/app/villeray/keepsake.ts). Directions, tints and small offsets are stored in [half the bytes or fewer](street/app/villeray/snug.ts), and a tap is answered from [outlines and heights](street/app/villeray/touch.ts) with no copy of the triangles. The worst frame of a drag fell from about 155 ms to about 45 ms, and dragging links no program. The page settles near 480 MB in the simulator where it held 812 MB. Paired pictures of nine views differ by less than half a level of 255 on average.
+
+**Limitations.** These are readings of a Mac and a simulator; no real iPhone was measured. The peak while loading is still about 950 MB, and graphics memory about 520 MB.
+
+**Next test.** Log frame times and lost graphics from a real iPhone, then lower the peak while loading.

@@ -15,7 +15,7 @@ async function run() {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base + "/villeray.html#overview");
     const canvas = page.locator('canvas[aria-label="Villeray 3D map"]');
-    await page.locator('figure[data-gone="true"]').waitFor({ state: "attached" });
+    await page.locator('figure').waitFor({ state: "hidden" });
     assert.equal(await page.title(), "Montréal 3D · Villeray");
     assert.equal(
       await page.getByRole("heading", { level: 1 }).textContent(),
@@ -177,7 +177,7 @@ async function run() {
     const forward = page.getByRole("button", { name: "Forward" });
     const street = async () => {
       await page.goto(base + "/villeray.html?q=7413+drolet&view=street");
-      await page.locator('figure[data-gone="true"]').waitFor({ state: "attached" });
+      await page.locator('figure').waitFor({ state: "hidden" });
       await forward.waitFor();
       await page.waitForTimeout(500);
     };

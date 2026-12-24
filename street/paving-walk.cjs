@@ -24,7 +24,7 @@ async function run() {
     await page.goto(base + "/villeray.html?q=7413+drolet&view=street", {
       waitUntil: "networkidle",
     });
-    await page.locator('figure[data-gone="true"]').waitFor({ state: "attached" });
+    await page.locator('figure').waitFor({ state: "hidden" });
     const ground = await page.screenshot({
       clip: { x: 540, y: 590, width: 310, height: 150 },
     });
@@ -34,7 +34,7 @@ async function run() {
     await page.goto(base + "/villeray.html?crossing=220", {
       waitUntil: "networkidle",
     });
-    await page.locator('figure[data-gone="true"]').waitFor({ state: "attached" });
+    await page.locator('figure').waitFor({ state: "hidden" });
     const image = await sharp(await page.screenshot())
       .removeAlpha()
       .raw()

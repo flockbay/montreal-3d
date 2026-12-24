@@ -105,10 +105,13 @@ function random(seed: number) {
   };
 }
 
+const half = T.DataUtils.toHalfFloat;
 class Marks {
   positions = new Column(Float32Array);
+  /** How far along the mark each point lies, and its length. */
   marks = new Column(Float32Array);
-  extents = new Column(Float32Array);
+  /** Kind, place across, seed and width, as half floats. */
+  traits = new Column(Uint16Array);
   indices = new Column(Uint32Array);
   /** The same marks with fewer steps over the ground. */
   coarse = new Column(Uint32Array);
@@ -132,8 +135,8 @@ class Marks {
     w: number,
   ) {
     this.positions.add(x, this.ground(x, z) + this.lift, z);
-    this.marks.add(kinds[kind], u, v, seed);
-    this.extents.add(l, w);
+    this.marks.add(u, l);
+    this.traits.add(half(kinds[kind]), half(v), half(seed), half(w));
     return this.positions.length / 3 - 1;
   }
   /** Tells of the last triangles which mark they belong to. */
@@ -147,12 +150,13 @@ class Marks {
     while (this.coarseParts.length < this.coarse.length / 3)
       this.coarseParts.push(part);
   }
-  /** Joins the steps of a band, given as its pairs of points, wherever the ground allows. */
-  private relax(pairs: number[]) {
-    if (!this.far) return;
-    const p = this.positions,
-      { marks, extents } = this;
-    const u = (i: number) => marks.data[4 * i + 1];
+  /**
+   * Joins the steps of a band, given as its pairs of points, wherever the ground and the band
+   * bend less than so many metres. Tells how far the ground stands out above each part.
+   */
+  private *joined(pairs: number[], dip: number, sway: number) {
+    const p = this.positions.data,
+      u = (i: number) => this.marks.data[2 * i];
     let from = 0;
     while (from < pairs.length - 1) {
       let to = from + 1,
@@ -168,31 +172,46 @@ class Marks {
               m = pairs[k] + side;
             const t = (u(m) - u(i)) / (u(j) - u(i));
             const off = (n: number) =>
-              p.data[3 * m + n] - p.data[3 * i + n] * (1 - t) - p.data[3 * j + n] * t;
+              p[3 * m + n] - p[3 * i + n] * (1 - t) - p[3 * j + n] * t;
             const y = off(1);
             low = Math.min(low, y);
             high = Math.max(high, y);
-            bent ||= off(0) ** 2 + off(2) ** 2 > 0.05 ** 2;
+            bent ||= off(0) ** 2 + off(2) ** 2 > sway ** 2;
           }
         if (bent || high - low > dip) break;
         to = next;
         rise = high;
       }
-      // It never passes below the ground.
-      const first = p.length / 3;
-      for (const i of [pairs[from], pairs[from] + 1, pairs[to], pairs[to] + 1]) {
-        p.add(p.data[3 * i], p.data[3 * i + 1] + rise, p.data[3 * i + 2]);
-        marks.add(
-          marks.data[4 * i],
-          u(i),
-          marks.data[4 * i + 2],
-          marks.data[4 * i + 3],
-        );
-        extents.add(extents.data[2 * i], extents.data[2 * i + 1]);
-      }
-      this.coarse.add(first, first + 3, first + 1);
-      this.coarse.add(first, first + 2, first + 3);
+      yield [pairs[from], pairs[to], rise];
       from = to;
+    }
+  }
+  /** The band as seen from near and from afar. */
+  private draw(pairs: number[]) {
+    const quad = (list: Column<Uint32Array>, a: number, b: number) => {
+      list.add(a, b + 1, a + 1);
+      list.add(a, b, b + 1);
+    };
+    if (!this.far) {
+      for (let i = 1; i < pairs.length; i++) quad(this.indices, pairs[i - 1], pairs[i]);
+      return;
+    }
+    for (const [a, b] of this.joined(pairs, 0.005, 0.01)) quad(this.indices, a, b);
+    for (const [a, b, rise] of this.joined(pairs, dip, 0.05)) {
+      if (rise < 0.01) {
+        quad(this.coarse, a, b);
+        continue;
+      }
+      // It never passes below the ground.
+      const { positions: p, marks, traits } = this,
+        first = p.length / 3;
+      for (const i of [a, a + 1, b, b + 1]) {
+        p.add(p.data[3 * i], p.data[3 * i + 1] + rise, p.data[3 * i + 2]);
+        marks.add(marks.data[2 * i], marks.data[2 * i + 1]);
+        const [kind, v, seed, w] = traits.data.subarray(4 * i, 4 * i + 4);
+        traits.add(kind, v, seed, w);
+      }
+      quad(this.coarse, first, first + 2);
     }
   }
   /** A band that follows points. u runs along it in metres, v from -1 to 1 across. */
@@ -211,7 +230,7 @@ class Marks {
       if (pairs.length < 2) return;
       const x = this.positions.data[3 * pairs[0]],
         z = this.positions.data[3 * pairs[0] + 2];
-      this.relax(pairs);
+      this.draw(pairs);
       this.tell(wide, kind, x, z, under);
       pairs = [pairs[pairs.length - 1]];
     };
@@ -258,14 +277,9 @@ class Marks {
           total,
           w * 2,
         );
-        if (before >= 0)
-{
-          this.indices.add(before, at + 1, before + 1);
-          this.indices.add(before, at, at + 1);
-        }
         before = at;
         pairs.push(at);
-        if (u - this.marks.data[4 * pairs[0] + 1] > stretch) finish();
+        if (u - this.marks.data[2 * pairs[0]] > stretch) finish();
       }
     }
     finish();
@@ -306,6 +320,8 @@ class Marks {
     this.tell(Math.min(l, w), kind, x, z, false);
   }
   area(ring: Point[], kind: Kind, seed: number) {
+    // Counted from nearby, in whole waves of the snow that lies on it.
+    const across = (x: number, z: number) => z * dx - x * dz;
     const contour = ring.map((p) => new T.Vector2(...p));
     let long = 0,
       dx = 1,
@@ -315,6 +331,7 @@ class Marks {
         l = Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (l > long) [long, dx, dz] = [l, (q[0] - p[0]) / l, (q[1] - p[1]) / l];
     });
+    const shift = 4 * Math.round(across(...ring[0]) / 4);
     for (const tri of T.ShapeUtils.triangulateShape(contour, []))
       subdivide(
         tri.map((i): Vertex => [ring[i][0], ring[i][1], 0, 0]),
@@ -326,7 +343,7 @@ class Marks {
               z,
               kind,
               x * dx + z * dz,
-              z * dx - x * dz,
+              across(x, z) - shift,
               seed,
               1,
               1,
@@ -344,11 +361,35 @@ class Marks {
         },
       );
   }
+  /** Lets go of the points that no triangle uses. */
+  private prune() {
+    const count = this.positions.length / 3,
+      to = new Uint32Array(count);
+    const lists = [this.indices, this.coarse];
+    for (const { data, length } of lists) for (let i = 0; i < length; i++) to[data[i]] = 1;
+    let kept = 0;
+    for (let i = 0; i < count; i++) {
+      if (!to[i]) continue;
+      for (const [{ data }, size] of [
+        [this.positions, 3],
+        [this.marks, 2],
+        [this.traits, 4],
+      ] as const)
+        data.copyWithin(kept * size, i * size, (i + 1) * size);
+      to[i] = kept++;
+    }
+    for (const { data, length } of lists)
+      for (let i = 0; i < length; i++) data[i] = to[data[i]];
+    this.positions.length = 3 * kept;
+    this.marks.length = 2 * kept;
+    this.traits.length = 4 * kept;
+  }
   geometry() {
+    if (this.far) this.prune();
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.BufferAttribute(this.positions.whole(), 3));
-    g.setAttribute("mark", new T.BufferAttribute(this.marks.whole(), 4));
-    g.setAttribute("extent", new T.BufferAttribute(this.extents.whole(), 2));
+    g.setAttribute("mark", new T.BufferAttribute(this.marks.whole(), 2));
+    g.setAttribute("trait", new T.Float16BufferAttribute(this.traits.whole(), 4));
     g.setIndex(new T.BufferAttribute(this.indices.whole(), 1));
     return g;
   }
@@ -394,7 +435,7 @@ export function roadworks(
         showPaint,
       });
       shader.vertexShader =
-        "attribute vec4 mark; attribute vec2 extent; varying vec4 spot; varying vec2 size; varying vec2 street;\n" +
+        "attribute vec2 mark; attribute vec4 trait; varying vec4 spot; varying vec2 size; varying vec2 street;\n" +
         shader.vertexShader
           .replace(
             "#include <beginnormal_vertex>",
@@ -402,7 +443,7 @@ export function roadworks(
           )
           .replace(
             "#include <begin_vertex>",
-            "#include <begin_vertex>\nspot=mark; size=extent; street=position.xz;",
+            "#include <begin_vertex>\nspot=vec4(trait.x,mark.x,trait.yz); size=vec2(mark.y,trait.w); street=position.xz;",
           );
       shader.fragmentShader =
         `

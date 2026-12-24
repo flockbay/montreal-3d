@@ -25,7 +25,7 @@ async function run() {
       page.getByRole("button", { name, exact: true }).click();
     await page.goto(base + "/?tree=134,636", { waitUntil: "networkidle" });
     await page.locator("canvas[data-range]").waitFor();
-    await page.locator('figure[data-gone="true"]').waitFor({ state: "attached" });
+    await page.locator('figure').waitFor({ state: "hidden" });
     assert.match(await page.locator("body").innerText(), /Acer saccharinum/);
     assert.match(await page.locator("body").innerText(), /64 cm/);
     assert.match(await page.locator("body").innerText(), /2015 canopy/);
@@ -38,7 +38,7 @@ async function run() {
     assert.match(await page.locator("body").innerText(), /Acer saccharinum/);
     await page.goto(base + "/?tree=126,633", { waitUntil: "networkidle" });
     await page.locator("canvas[data-range]").waitFor();
-    await page.locator('figure[data-gone="true"]').waitFor({ state: "attached" });
+    await page.locator('figure').waitFor({ state: "hidden" });
     assert.match(await page.locator("body").innerText(), /Planted 2020/);
     assert.doesNotMatch(await page.locator("body").innerText(), /2015 canopy/);
     const tiles = require("./app/villeray/ground-materials.json");

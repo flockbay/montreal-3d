@@ -125,89 +125,116 @@ function across(contours: T.Vector2[][], p: T.Vector2, m: T.Vector2) {
   return nearest;
 }
 
+type Paved = { box: [x0: number, x1: number, z0: number, z1: number]; parts?: Float32Array[] };
+/**
+ * The sidewalks around a place, with their kerbs. What is already `known` of a sidewalk is used
+ * again, so that a small step takes little time.
+ */
 export function sidewalkGeometry(
   walks: Point[][][],
   heights: number[],
   cx: number,
   cz: number,
+  known = new Map<Point[][], Paved>(),
 ) {
+  const near: Float32Array[][] = [];
+  for (const rings of walks) {
+    let walk = known.get(rings);
+    if (!walk) {
+      const xs = rings[0].map(([x]) => x),
+        zs = rings[0].map(([, z]) => z);
+      const box: Paved["box"] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+      known.set(rings, (walk = { box }));
+    }
+    const [x0, x1, z0, z1] = walk.box;
+    if (x1 < cx - 90 || x0 > cx + 90 || z1 < cz - 90 || z0 > cz + 90) {
+      walk.parts = undefined;
+      continue;
+    }
+    near.push((walk.parts ??= sidewalk(rings, heights)));
+  }
+  const g = new T.BufferGeometry();
+  ["position", "uv", "normal"].forEach((name, k) => {
+    const whole = new Float32Array(near.reduce((n, parts) => n + parts[k].length, 0));
+    let at = 0;
+    for (const parts of near) {
+      whole.set(parts[k], at);
+      at += parts[k].length;
+    }
+    g.setAttribute(name, new T.BufferAttribute(whole, name === "uv" ? 2 : 3));
+  });
+  return g;
+}
+/** The points of one sidewalk, their place along it and the way they face. */
+function sidewalk(rings: Point[][], heights: number[]) {
   const positions: number[] = [],
     uv: number[] = [];
-  for (const rings of walks) {
-    const outer = rings[0];
-    if (
-      outer.every(([x]) => x < cx - 90) ||
-      outer.every(([x]) => x > cx + 90) ||
-      outer.every(([, z]) => z < cz - 90) ||
-      outer.every(([, z]) => z > cz + 90)
-    )
-      continue;
-    const contours = rings.map((r) => r.map((p) => new T.Vector2(...p)));
-    const triangles = T.ShapeUtils.triangulateShape(
-      contours[0],
-      contours.slice(1),
-    );
-    const points = contours.flat();
-    const [dx, dz] = direction(outer);
-    function vertex([x, z, rise, kind]: Vertex) {
-      positions.push(x, pavementHeight(heights, x, z) + rise, z);
-      uv.push(x * dx + z * dz, kind);
-    }
-    function face(poly: Vertex[]) {
-      subdivide(poly, 0, (part) => {
-        for (let j = 2; j < part.length; j++) {
-          vertex(part[0]);
-          vertex(part[j]);
-          vertex(part[j - 1]);
-        }
-      });
-    }
-    for (const tri of triangles)
-      face(tri.map((i) => [points[i].x, points[i].y, sidewalkRise, 0]));
-    for (const [index, ring] of contours.entries()) {
-      const sign = T.ShapeUtils.isClockWise(ring) === (index === 0) ? -1 : 1;
-      const normals = ring.map((p, i) => {
-        const q = ring[(i + 1) % ring.length];
-        return new T.Vector2(p.y - q.y, q.x - p.x)
-          .normalize()
-          .multiplyScalar(sign);
-      });
-      const inner = ring.map((p, i) => {
-        const m = normals[i]
-          .clone()
-          .add(normals[(i + ring.length - 1) % ring.length])
-          .normalize();
-        const wide = 0.165 / Math.max(0.55, m.dot(normals[i]));
-        // On a strip thinner than two kerbs, each takes less than half.
-        return p
-          .clone()
-          .addScaledVector(m, Math.min(wide, 0.45 * across(contours, p, m)));
-      });
-      for (const [i, a] of ring.entries()) {
-        const j = (i + 1) % ring.length,
-          b = ring[j],
-          c = inner[j],
-          d = inner[i];
-        face([
-          [a.x, a.y, -0.025, 1],
-          [b.x, b.y, -0.025, 1],
-          [b.x, b.y, 0.111, 1],
-          [a.x, a.y, 0.111, 1],
-        ]);
-        face([
-          [a.x, a.y, 0.111, 2],
-          [b.x, b.y, 0.111, 2],
-          [c.x, c.y, 0.111, 3],
-          [d.x, d.y, 0.111, 3],
-        ]);
+  const outer = rings[0];
+  const contours = rings.map((r) => r.map((p) => new T.Vector2(...p)));
+  const triangles = T.ShapeUtils.triangulateShape(
+    contours[0],
+    contours.slice(1),
+  );
+  const points = contours.flat();
+  const [dx, dz] = direction(outer);
+  function vertex([x, z, rise, kind]: Vertex) {
+    positions.push(x, pavementHeight(heights, x, z) + rise, z);
+    uv.push(x * dx + z * dz, kind);
+  }
+  function face(poly: Vertex[]) {
+    subdivide(poly, 0, (part) => {
+      for (let j = 2; j < part.length; j++) {
+        vertex(part[0]);
+        vertex(part[j]);
+        vertex(part[j - 1]);
       }
+    });
+  }
+  for (const tri of triangles)
+    face(tri.map((i) => [points[i].x, points[i].y, sidewalkRise, 0]));
+  for (const [index, ring] of contours.entries()) {
+    const sign = T.ShapeUtils.isClockWise(ring) === (index === 0) ? -1 : 1;
+    const normals = ring.map((p, i) => {
+      const q = ring[(i + 1) % ring.length];
+      return new T.Vector2(p.y - q.y, q.x - p.x)
+        .normalize()
+        .multiplyScalar(sign);
+    });
+    const inner = ring.map((p, i) => {
+      const m = normals[i]
+        .clone()
+        .add(normals[(i + ring.length - 1) % ring.length])
+        .normalize();
+      const wide = 0.165 / Math.max(0.55, m.dot(normals[i]));
+      // On a strip thinner than two kerbs, each takes less than half.
+      return p
+        .clone()
+        .addScaledVector(m, Math.min(wide, 0.45 * across(contours, p, m)));
+    });
+    for (const [i, a] of ring.entries()) {
+      const j = (i + 1) % ring.length,
+        b = ring[j],
+        c = inner[j],
+        d = inner[i];
+      face([
+        [a.x, a.y, -0.025, 1],
+        [b.x, b.y, -0.025, 1],
+        [b.x, b.y, 0.111, 1],
+        [a.x, a.y, 0.111, 1],
+      ]);
+      face([
+        [a.x, a.y, 0.111, 2],
+        [b.x, b.y, 0.111, 2],
+        [c.x, c.y, 0.111, 3],
+        [d.x, d.y, 0.111, 3],
+      ]);
     }
   }
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
   g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
-  return g;
+  return ["position", "uv", "normal"].map((name) => g.attributes[name].array as Float32Array);
 }
 
 // Finish, bearing, façade centre, mapped setback and clipped rings in metres.

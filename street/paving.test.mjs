@@ -68,6 +68,15 @@ test("nearby slab tops clear the actual terrain across long spans and curves", (
     assert.ok(decks && faces);
   }
 });
+test("a step to the side finds the sidewalks it knows, and draws the same as a fresh start", () => {
+  const known = new Map();
+  sidewalkGeometry(district.walk, district.heights, 120, 637, known);
+  const stepped = sidewalkGeometry(district.walk, district.heights, 150, 660, known),
+    fresh = sidewalkGeometry(district.walk, district.heights, 150, 660);
+  for (const name of ["position", "uv", "normal"])
+    assert.deepEqual(stepped.attributes[name].array, fresh.attributes[name].array);
+  assert.ok([...known.values()].filter((w) => w.parts).length < known.size / 4, "far ones are let go");
+});
 test("the pond interior gets no sidewalk", () => {
   assert.equal(
     sidewalkGeometry(district.walk, district.heights, -300, 1100).attributes

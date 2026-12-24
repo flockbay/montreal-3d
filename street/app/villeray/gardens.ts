@@ -722,10 +722,9 @@ function sprig(shape: T.BufferGeometry) {
   const { position, reach } = g.attributes;
   const [R, H] = stature("shrub", "young");
   for (let i = 0; i < position.count; i++) {
-    const [x, y, z] = [0, 1, 2].map(
-      (k) =>
-        position.getComponent(i, k) + reach.getComponent(i, k) / [R, H, R][k],
-    );
+    const x = position.getX(i) + reach.getX(i) / R,
+      y = position.getY(i) + reach.getY(i) / H,
+      z = position.getZ(i) + reach.getZ(i) / R;
     position.setXYZ(i, x, 0.31 + Math.max(0, y) * 0.69, z);
   }
   g.deleteAttribute("reach");

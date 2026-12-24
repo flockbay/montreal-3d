@@ -153,6 +153,9 @@ export function landmarks(
   render: T.WebGLRenderer,
   phone: boolean,
   snow: { value: number },
+  /** Makes a finer model away from the page's own thread. */
+  make: (site: number, level: number) => Promise<T.BufferGeometry>,
+  changed: () => void,
 ) {
   const group = new T.Group();
   const material = finishes(render, phone, snow);
@@ -164,61 +167,60 @@ export function landmarks(
     spot.position.set(x, height(data.heights, x, z), z);
     spot.rotation.y = (-site.degrees * Math.PI) / 180;
     group.add(spot);
-    const owner = data.buildings.findIndex((b) => b.id === site.roofs[0]);
-    return { site, spot, owner, levels: [] as (T.Mesh | undefined)[], shown: -1 };
+    return { site, spot, levels: [] as (T.Mesh | undefined)[], shown: 2 };
   });
   type Placed = (typeof places)[number];
-  function level(place: Placed, i: number) {
-    const known = place.levels[i];
-    if (known) return known;
-    const kit = carve(place.site, i, data.heights);
-    const mesh = new T.Mesh(kit.geometry(), material);
+  function stand(place: Placed, i: number, shape: T.BufferGeometry) {
+    const mesh = new T.Mesh(shape, material);
     mesh.castShadow = mesh.receiveShadow = true;
-    mesh.visible = false;
-    mesh.userData.owners = new Array(kit.triangles).fill(place.owner);
+    mesh.visible = i === place.shown;
     place.levels[i] = mesh;
     place.spot.add(mesh);
-    return mesh;
+    mesh.updateMatrixWorld();
   }
-  function show(place: Placed, i: number) {
-    if (place.shown === i) return false;
-    const next = level(place, i);
-    for (const mesh of place.levels) if (mesh) mesh.visible = mesh === next;
-    place.shown = i;
-    return true;
+  for (const place of places) stand(place, 2, carve(place.site, 2, data.heights).geometry());
+  // One at a time, the nearest first.
+  let waiting = false,
+    busy = false;
+  function ask(place: Placed, i: number) {
+    if (busy) return;
+    busy = true;
+    make(places.indexOf(place), i)
+      .then((shape) => {
+        stand(place, i, shape);
+        busy = false;
+        changed();
+      })
+      .catch(() => console.warn("Finer landmark unavailable"));
   }
-  for (const place of places) show(place, 2);
-  let waiting = false;
   return Object.assign(group, {
     /** Whether models are still to be made. */
     waiting: () => waiting,
     /**
-     * Picks the model of each building for this eye, making one new model at most. While the
-     * eye rests, it also makes what a few steps closer would need. Says whether any changed.
+     * Picks the model of each building for this eye. Asks for a finer one ahead of the need, and
+     * keeps the plainer one until it comes. Says whether any changed.
      */
-    view(eye: T.Vector3, moving: boolean) {
-      let changed = false,
-        made = false;
-      waiting = false;
-      const finer: [Placed, number][] = [];
+    view(eye: T.Vector3) {
+      let changed = false;
+      const finer: { place: Placed; i: number; away: number }[] = [];
       for (const place of places) {
         const away =
           eye.distanceTo(place.spot.position) - place.site.radius;
-        const slack = (i: number) => (place.shown <= i && place.shown >= 0 ? 1.12 : 1);
+        const slack = (i: number) => (place.shown <= i ? 1.12 : 1);
         const wanted = away < close * slack(0) ? 0 : away < middle * slack(1) ? 1 : 2;
-        if (!place.levels[wanted]) {
-          if (made) {
-            waiting = true;
-            continue;
-          }
-          made = true;
-        }
-        changed = show(place, wanted) || changed;
         const soon = away < close * 1.4 ? 0 : away < middle * 1.2 ? 1 : 2;
-        if (!place.levels[soon]) finer.push([place, soon]);
+        for (const i of [wanted, soon])
+          if (!place.levels[i]) finer.push({ place, i, away });
+        if (place.shown === wanted || !place.levels[wanted]) continue;
+        place.levels.forEach((mesh, i) => mesh && (mesh.visible = i === wanted));
+        place.shown = wanted;
+        changed = true;
       }
-      if (!moving && !made && finer.length) level(...finer.shift()!);
-      waiting ||= finer.length > 0;
+      waiting = finer.length > 0;
+      if (waiting) {
+        const { place, i } = finer.reduce((a, b) => (b.away < a.away ? b : a));
+        ask(place, i);
+      }
       return changed;
     },
   });

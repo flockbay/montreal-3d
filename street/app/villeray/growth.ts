@@ -1,3 +1,4 @@
+import { directions, halves } from "./snug.ts";
 import * as T from "three";
 
 /** Habits of growth. Several species share one, with their own colours and sizes. */
@@ -483,7 +484,14 @@ type Openness = ReturnType<typeof openness>;
 function geometry(parts: Record<string, [number[], number]>, index: number[]) {
   const g = new T.BufferGeometry();
   for (const [name, [values, size]] of Object.entries(parts))
-    g.setAttribute(name, new T.Float32BufferAttribute(values, size));
+    g.setAttribute(
+      name,
+      name === "normal"
+        ? directions(values)
+        : name === "reach" || name === "light"
+          ? halves(values, size)
+          : new T.Float32BufferAttribute(values, size),
+    );
   g.setIndex(index);
   return g;
 }

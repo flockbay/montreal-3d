@@ -308,6 +308,14 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       const ready = render.compileAsync(world, camera);
       render.setRenderTarget(null);
       await ready;
+      // Asking a program what it takes is slow too, so a few answer at a time.
+      let since = performance.now();
+      for (const program of render.info.programs ?? []) {
+        program.getUniforms();
+        if (performance.now() - since < 5) continue;
+        await new Promise((next) => setTimeout(next));
+        since = performance.now();
+      }
     },
     /** Forget the average: something moved. */
     reset() {

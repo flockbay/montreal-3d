@@ -67,7 +67,6 @@ const channel = (c: number) =>
 /** Plain stretches of wall, each with its colour and the tile that covers it. */
 export class Walls {
   corners = new Corners();
-  owners: number[] = [];
   count = 0;
   add(
     a: Point,
@@ -78,7 +77,6 @@ export class Walls {
     out: Point,
     color: T.Color,
     surface: number,
-    owner: number,
   ) {
     const r = channel(color.r),
       g = channel(color.g),
@@ -94,13 +92,12 @@ export class Walls {
     if ((d[1] - a[1]) * out[0] - (d[0] - a[0]) * out[1] > 0) corners.reverse();
     for (const p of corners)
       this.corners.add(p[0], p[1], p[2], x, 0, z, r, g, b, surface);
-    this.owners.push(owner, owner);
     this.count++;
   }
   meshes(material: T.Material) {
     const g = this.corners.shape();
     g.setIndex(quads(this.count));
-    return sides(g, material, { cell: 600, owners: this.owners });
+    return sides(g, material, 600);
   }
 }
 function quads(count: number) {
@@ -122,7 +119,6 @@ export class Panels {
   places: number[] = [];
   sizes: number[] = [];
   looks: number[] = [];
-  owners: number[] = [];
   count = 0;
   /**
    * `foot` is the middle of the lower edge of the opening on the wall, `out` the way the wall faces.
@@ -142,7 +138,6 @@ export class Panels {
       leaf = 255,
       style = 0,
       behind = 0,
-      owner = 0,
       lift = 0.02,
     } = {},
   ) {
@@ -178,7 +173,6 @@ export class Panels {
       this.sizes.push(Math.round(w * 100), Math.round(h * 100));
       this.looks.push(code, surface, frame, style * 8 + behind);
     }
-    this.owners.push(owner, owner);
     this.count++;
   }
   meshes(material: T.Material) {
@@ -187,7 +181,7 @@ export class Panels {
     g.setAttribute("size", new T.BufferAttribute(new Int16Array(this.sizes), 2));
     g.setAttribute("look", new T.BufferAttribute(new Uint8Array(this.looks), 4));
     g.setIndex(quads(this.count));
-    return sides(g, material, { cell: 600, owners: this.owners });
+    return sides(g, material, 600);
   }
 }
 

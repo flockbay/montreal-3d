@@ -40,10 +40,59 @@ export function client<S extends Tasks>(worker: Worker, signal: AbortSignal) {
     for (const [, fail] of waiting.values()) fail(Error(e.message || "Worker unavailable"));
     waiting.clear();
   };
-  signal.addEventListener("abort", () => worker.terminate());
+  signal.addEventListener("abort", () => worker.terminate(), { once: true });
   return <K extends keyof S & string>(name: K, ...args: Parameters<S[K]>) =>
     new Promise<ReturnType<S[K]>>((done, fail) => {
       waiting.set(++last, [done as (v: unknown) => void, fail]);
       worker.postMessage({ id: last, name, args } satisfies Asked);
     });
+}
+
+/**
+ * Sends tasks to a worker that leaves after `patience` ms without any. The next task calls a new
+ * one, which starts with the same `opening` task as the first.
+ */
+export function crew<S extends Tasks, O extends keyof S & string>(
+  hire: () => Worker,
+  opening: [name: O, ...args: Parameters<S[O]>],
+  patience: number,
+  signal: AbortSignal,
+) {
+  type Ask = ReturnType<typeof client<S>>;
+  let here: { ask: Ask; leave: () => void } | undefined,
+    busy = 0,
+    rest: ReturnType<typeof setTimeout> | undefined;
+  function start() {
+    const worker = hire(),
+      shift = new AbortController();
+    const ask = client<S>(worker, shift.signal);
+    here = {
+      ask,
+      leave() {
+        here = undefined;
+        shift.abort();
+      },
+    };
+    return follow(ask(...opening));
+  }
+  /** Counts a task until it is done. */
+  function follow<A>(task: Promise<A>) {
+    busy++;
+    clearTimeout(rest);
+    const done = () => {
+      if (!--busy && !signal.aborted) rest = setTimeout(() => here?.leave(), patience);
+    };
+    task.then(done, done);
+    return task;
+  }
+  signal.addEventListener("abort", () => {
+    clearTimeout(rest);
+    here?.leave();
+  });
+  const first = start();
+  const ask: Ask = (name, ...args) => {
+    if (!here) start().catch(() => here?.leave());
+    return follow(here!.ask(name, ...args));
+  };
+  return { ask, first };
 }

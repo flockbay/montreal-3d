@@ -54,7 +54,6 @@ export type PieceCut = {
   from: number;
   /** The lowest of what only shows from above. */
   lid: number;
-  whole: boolean;
 };
 /** Part of a shape that several meshes share. Each says which of its triangles are worth drawing. */
 class Piece extends T.Mesh {
@@ -65,7 +64,6 @@ class Piece extends T.Mesh {
   private readonly afar: Uint32Array | undefined;
   private readonly from: number;
   private readonly lid: number;
-  private readonly whole: boolean;
   constructor(shape: T.BufferGeometry, material: T.Material, cut: PieceCut) {
     super(shape, material);
     this.cut = cut;
@@ -74,7 +72,6 @@ class Piece extends T.Mesh {
     this.afar = cut.afar;
     this.from = cut.from;
     this.lid = cut.lid;
-    this.whole = cut.whole;
     this.boundingSphere = this.box.getBoundingSphere(new T.Sphere());
   }
   /** From below, only a piece with more than what faces the sky. */
@@ -107,12 +104,6 @@ class Piece extends T.Mesh {
   ) {
     this.span(this.near, 0.5 * (light.userData.texel ?? 0), true);
   }
-  // One of the pieces answers for the whole shape.
-  raycast(ray: T.Raycaster, hits: T.Intersection[]) {
-    if (!this.whole) return;
-    this.geometry.setDrawRange(0, Infinity);
-    super.raycast(ray, hits);
-  }
 }
 
 /** Triangles as three corners each, and what is known of every one of them. */
@@ -131,19 +122,17 @@ export type Parts = {
 /**
  * Cuts a shape into squares of `cell` metres that share its numbers, and sorts the triangles of
  * each by the width of the part they belong to. A coarser set of triangles can stand in from
- * some distance on. The owners follow their triangles.
+ * some distance on.
  */
 export function pieces(
   shape: T.BufferGeometry,
   material: T.Material,
   {
     cell,
-    owners,
     afar,
     ...near
   }: Omit<Parts, "index"> & {
     cell: number;
-    owners?: number[];
     afar?: Parts & { from: number };
   },
 ): T.Mesh[] {
@@ -183,7 +172,6 @@ export function pieces(
   }
   const sets = [{ ...near, index: shape.index!.array }, ...(afar ? [afar] : [])];
   const sorted = new Uint32Array(sets.reduce((n, s) => n + s.index.length, 0));
-  const owned = owners && new Uint32Array(owners.length);
   const placed = sets.map(slots);
   let before = 0;
   const starts = placed.map((slot, i) => {
@@ -196,7 +184,6 @@ export function pieces(
     slot.forEach((s, t) => {
       const to = next[s]++;
       for (let k = 0; k < 3; k++) sorted[3 * to + k] = index[3 * t + k];
-      if (owned && !i) owned[to] = owners[t];
     });
     before += slot.length;
     return from.map((n) => n * 3);
@@ -204,17 +191,14 @@ export function pieces(
   shape.setIndex(new T.BufferAttribute(sorted, 1));
   return boxes.map((box, i) => {
     const [own, other] = starts.map((s) => s.slice(i * row, (i + 1) * row + 1));
-    const piece = new Piece(shape, material, {
+    return new Piece(shape, material, {
       kind: "piece",
       box,
       near: own,
       afar: other,
       from: afar?.from ?? Infinity,
       lid: lids[i],
-      whole: i === 0 && !afar,
     });
-    if (owned) piece.userData.owners = owned;
-    return piece;
   });
 }
 
@@ -228,7 +212,6 @@ export type SidesCut = {
   starts: number[];
   /** The first and last direction that occur in each quarter, as unit vectors. */
   spans: [number, number][][];
-  whole: boolean;
 };
 /** A shape of upright faces, sorted by the side they look to. */
 class Sides extends T.Mesh {
@@ -237,14 +220,12 @@ class Sides extends T.Mesh {
   private readonly box: T.Box3;
   private readonly starts: number[];
   private readonly spans: [number, number][][];
-  private readonly whole: boolean;
   constructor(shape: T.BufferGeometry, material: T.Material, cut: SidesCut) {
     super(shape, material);
     this.cut = cut;
     this.box = new T.Box3().copy(cut.box);
     this.starts = cut.starts;
     this.spans = cut.spans;
-    this.whole = cut.whole;
     this.boundingSphere = this.box.getBoundingSphere(new T.Sphere());
   }
   shows(place: T.Vector3) {
@@ -284,30 +265,26 @@ class Sides extends T.Mesh {
       this.starts[4] - this.starts[0],
     );
   }
-  raycast(ray: T.Raycaster, hits: T.Intersection[]) {
-    if (!this.whole) return;
-    this.geometry.setDrawRange(0, Infinity);
-    super.raycast(ray, hits);
-  }
 }
 
 /**
  * Cuts a shape made of upright faces into squares of `cell` metres that share its numbers. Each
- * only draws the faces turned towards the eye. The owners follow their triangles.
+ * only draws the faces turned towards the eye.
  */
 export function sides(
   shape: T.BufferGeometry,
   material: T.Material,
-  { cell, owners }: { cell: number; owners: number[] },
+  cell: number,
 ): T.Mesh[] {
   const index = shape.index!.array,
     p = shape.attributes.position.array,
     normal = shape.attributes.normal;
-  const angles = new Float32Array(owners.length);
+  const many = index.length / 3,
+    angles = new Float32Array(many);
   // The streets cross at right angles: quarters are centred on the ways the walls face.
   let c = 0,
     s = 0;
-  for (let t = 0; t < owners.length; t++) {
+  for (let t = 0; t < many; t++) {
     const k = index[3 * t];
     angles[t] = Math.atan2(normal.getZ(k), normal.getX(k));
     c += Math.cos(4 * angles[t]);
@@ -320,7 +297,7 @@ export function sides(
   };
   const squares = new Map<string, Square>();
   const corner = new T.Vector3();
-  for (let t = 0; t < owners.length; t++) {
+  for (let t = 0; t < many; t++) {
     const [a, b, c] = [0, 1, 2].map((k) => index[3 * t + k] * 3);
     const key = [0, 2]
       .map((k) => Math.floor((p[a + k] + p[b + k] + p[c + k]) / 3 / cell))
@@ -347,14 +324,12 @@ export function sides(
     quarterOf.low = Math.min(quarterOf.low, off);
     quarterOf.high = Math.max(quarterOf.high, off);
   }
-  const sorted: number[] = [],
-    owned: number[] = [];
-  const made = [...squares.values()].map(({ box, quarters }, i) => {
+  const sorted: number[] = [];
+  const made = [...squares.values()].map(({ box, quarters }) => {
     const starts = [0, 1, 2, 3, 0, 1].map((q) => {
       const from = sorted.length;
       for (const t of quarters[q].triangles) {
         sorted.push(index[3 * t], index[3 * t + 1], index[3 * t + 2]);
-        owned.push(owners[t]);
       }
       return from;
     });
@@ -372,12 +347,9 @@ export function sides(
       box,
       starts,
       spans,
-      whole: i === 0,
     });
   });
   shape.setIndex(new T.BufferAttribute(new Uint32Array(sorted), 1));
-  const owner = new Uint32Array(owned);
-  for (const mesh of made) mesh.userData.owners = owner;
   return made;
 }
 

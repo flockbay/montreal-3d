@@ -66,14 +66,12 @@ test("what faces the sky is left out below it", () => {
   assert.deepEqual(new Set(drawn(mesh, 1, 12, 20)), new Set([0, 1, 2]));
 });
 
-test("pieces share one shape, know their own place, and keep every triangle and owner", () => {
+test("pieces share one shape, know their own place, and keep every triangle", () => {
   const list = Array.from({ length: 40 }, (_, i) => [i * 10, 0, 1 + (i % 3)]);
   const shape = squares(list);
-  const owners = list.flatMap((_, i) => [i, i]);
   const made = pieces(shape, new T.Material(), {
     cell: 100,
     size: (t) => list[t >> 1][2],
-    owners,
   });
   assert.equal(made.length, 4);
   assert.ok(
@@ -81,17 +79,6 @@ test("pieces share one shape, know their own place, and keep every triangle and 
   );
   const all = made.flatMap((m) => drawn(m, m.boundingSphere.center.x, 5, 0));
   assert.equal(all.length, 240);
-  // A tap finds the owner of the triangle it hits, whatever was drawn last.
-  drawn(made[3], 1e4, 5, 0);
-  for (const m of made) m.updateMatrixWorld();
-  const ray = new T.Raycaster(
-    new T.Vector3(250.4, 9, 0.3),
-    new T.Vector3(0, -1, 0),
-  );
-  for (const m of made) m.material.side = T.DoubleSide;
-  const hits = ray.intersectObjects(made);
-  assert.equal(hits.length, 1);
-  assert.equal(hits[0].object.userData.owners[hits[0].faceIndex], 25);
 });
 
 test("a shadow map skips what is finer than its grid", () => {
@@ -168,10 +155,7 @@ test("walls that look away are left out, wherever the eye stands", () => {
   shape.setAttribute("position", new T.Float32BufferAttribute(position, 3));
   shape.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
   shape.setIndex(index);
-  const made = sides(shape, new T.Material(), {
-    cell: 100,
-    owners: Array.from({ length: 16 }, (_, t) => t >> 1),
-  });
+  const made = sides(shape, new T.Material(), 100);
   for (let turn = 0; turn < 6.3; turn += 0.11)
     for (const away of [2, 9, 60, 900]) {
       const [x, z] = [away * Math.cos(turn), away * Math.sin(turn)];

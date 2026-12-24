@@ -100,6 +100,6 @@ export function lighten(world: T.Object3D) {
   world.traverse((o) => {
     const { geometry, userData } = o as T.Mesh;
     if (geometry)
-      lightenShape(geometry, Boolean(userData.owners || userData.poles));
+      lightenShape(geometry, Boolean(userData.poles));
   });
 }

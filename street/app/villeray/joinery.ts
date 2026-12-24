@@ -1,3 +1,4 @@
+import { directions, paired, tints } from "./snug.ts";
 import * as T from "three";
 import { craft } from "./craft.ts";
 import {
@@ -718,11 +719,18 @@ export function joinery(
     material: T.Material,
     name: string,
   ) {
+    const loose = new T.BufferGeometry();
+    loose.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+    loose.computeVertexNormals();
+    const { index, columns } = paired(
+      { position: vertices, color: colors, normal: loose.attributes.normal.array },
+      vertices.length / 3,
+    );
     const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
-    if (colors.length)
-      g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-    g.computeVertexNormals();
+    g.setAttribute("position", new T.BufferAttribute(columns.position, 3));
+    if (colors.length) g.setAttribute("color", tints(columns.color));
+    g.setAttribute("normal", directions(columns.normal));
+    g.setIndex(new T.BufferAttribute(index, 1));
     const mesh = new T.Mesh(g, material);
     mesh.name = name;
     return mesh;
@@ -844,12 +852,6 @@ export function joinery(
     if (sheets.length) made.push(painted(sheets, sheetColors, looks.both, "slopes"));
     if (steps.length) {
       const { geometry } = painted(steps, stepColors, looks.treads, "treads");
-      geometry.setIndex(
-        new T.BufferAttribute(
-          new Uint32Array(steps.length / 3).map((_, i) => i),
-          1,
-        ),
-      );
       for (const mesh of pieces(geometry, looks.treads, {
         cell: 2 * size,
         size: (t) => stepWidths[t >> 1],
@@ -914,17 +916,23 @@ export function joinery(
     return plants;
   }
 
+  const tiles = new Map<string, Drawing[]>();
+  for (const d of drawings) {
+    const key = d.a.map((n) => Math.floor(n / size)).join("/");
+    if (!tiles.has(key)) tiles.set(key, []);
+    tiles.get(key)!.push(d);
+  }
   const squares = new Map<string, Row[]>();
-  const keyOf = (x: number, z: number) => x + "/" + z;
+  /** The fronts of a square, each in its place. */
+  function fronts(x: number, z: number) {
+    const key = x + "/" + z;
+    if (!squares.has(key))
+      squares.set(key, settle(tiles.get(key) ?? [], [], yards(), []));
+    return squares.get(key)!;
+  }
   /** Every front in outline, with its paths, stairs and driveways. */
   function outlines() {
     const group = new T.Group();
-    const tiles = new Map<string, Drawing[]>();
-    for (const d of drawings) {
-      const key = d.a.map((n) => Math.floor(n / size)).join("/");
-      if (!tiles.has(key)) tiles.set(key, []);
-      tiles.get(key)!.push(d);
-    }
     const cuts: Cut[] = [],
       hedges: XYZ[] = [],
       walks: Patch[] = [];
@@ -951,7 +959,7 @@ export function joinery(
     full(x: number, z: number) {
       const own = yards();
       const guests = settle(others(x, z, size), [], own, []);
-      const rows = [...(squares.get(keyOf(x, z)) ?? []), ...guests].map(
+      const rows = [...fronts(x, z), ...guests].map(
         ([d, frame, fit]): Row => [craft(d), frame, fit],
       );
       const full = instances(rows, size);
@@ -962,7 +970,7 @@ export function joinery(
     },
     /** The fronts of a square with every piece, as they were read. */
     plain(x: number, z: number) {
-      const plain = instances(squares.get(keyOf(x, z)) ?? [], size);
+      const plain = instances(fronts(x, z), size);
       for (const o of plain.children) o.castShadow = o.receiveShadow = true;
       return plain;
     },

@@ -18,9 +18,9 @@ test("a shape leaves memory after its upload but can still be placed", () => {
   assert.ok(Math.abs(mesh.geometry.boundingSphere.radius - 4.5 * 2 ** 0.5) < 1e-4);
 });
 
-test("a building can still be tapped", () => {
+test("a street sign can still be tapped", () => {
   const mesh = new T.Mesh(plate(), new T.MeshBasicMaterial());
-  mesh.userData.owners = [];
+  mesh.userData.poles = [];
   lighten(mesh);
   upload(mesh.geometry);
   const ray = new T.Raycaster(new T.Vector3(1.03, 1.01, 5), new T.Vector3(0, 0, -1));

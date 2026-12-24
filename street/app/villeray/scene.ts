@@ -60,6 +60,7 @@ import {
 } from "./facades";
 import { show } from "./homes";
 import { mason } from "./mason";
+import { touched } from "./touch";
 import { settleTown, type TownFiles } from "./town";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
 import { buildings, frontsUpTo } from "./blocks";
@@ -166,6 +167,7 @@ export async function start(
   signal.throwIfAborted();
   let retail = true;
   const world = new T.Scene();
+  world.matrixWorldAutoUpdate = false;
   const render = new T.WebGLRenderer({
     canvas,
     antialias: false,
@@ -192,6 +194,8 @@ export async function start(
   // Whether the last frame moved. What is built in the background then makes way.
   const motion = { moving: false };
   let ready = false,
+    // Whether something came or changed since the last picture.
+    changed = true,
     // The reflection needs the shadows of a first full picture.
     lit = false,
     // Whether everything around the first view stands.
@@ -227,7 +231,14 @@ export async function start(
     pavementHeight(data.heights, x, z) + sidewalkRise;
   // Fine ironwork is thinner than a phone's pixel well before a desktop's.
   const [near, middle] = frail ? [40, 100] : phone ? [60, 160] : [90, 240];
-  const monuments = landmarks(data, render, phone, paths.snow);
+  const monuments = landmarks(
+    data,
+    render,
+    phone,
+    paths.snow,
+    crew.monument,
+    refresh,
+  );
   world.add(monuments);
   const park =
     fields &&
@@ -462,6 +473,12 @@ export async function start(
       r = Math.max(r, Math.hypot(a[0] - b.center[0], a[1] - b.center[1]));
     return { b, r };
   });
+  const standing = hits.map(({ b, r }) => ({
+    center: b.center,
+    reach: r,
+    base: y(...b.center),
+    parts: b.homes ?? [{ h: b.h, rings: b.rings }],
+  }));
   const outside = (x: number, z: number) =>
     !inside([x, z], data.jarry.pond) &&
     !park?.solid(x, z) &&
@@ -588,6 +605,8 @@ export async function start(
   let close: ReturnType<typeof details> | undefined,
     center: Point = [Infinity, Infinity];
   const plateSheet = signSheet();
+  // What comes and goes with the view keeps its materials: a new one would need its program made again.
+  const trim = new T.MeshLambertMaterial();
   function discard() {
     if (!close) return;
     if (poles) {
@@ -595,21 +614,69 @@ export async function start(
       for (const m of poles.children)
         if (m instanceof T.Mesh) {
           m.geometry.dispose();
-          m.material.dispose();
           if (m instanceof T.InstancedMesh) m.dispose();
         }
       poles = undefined;
     }
     world.remove(close);
     close.geometry.dispose();
-    close.material.dispose();
     close.dispose();
     close = undefined;
+  }
+  /** What stands around a place, seen from the street. */
+  const dressing = ({ x, z }: { x: number; z: number }) => [
+    () => {
+      discard();
+      close = details(
+        data,
+        x,
+        z,
+        retail ? edges : new Set(),
+        municipalOn ? elevations : undefined,
+        municipalOn ? drawings : undefined,
+        municipalOn ? borrowers : undefined,
+        trim,
+      );
+      close.castShadow = true;
+      close.receiveShadow = true;
+      poles = signs(plateSheet, streets.poles, y, x, z);
+      world.add(close, poles);
+    },
+    () => (retail ? fronts.focus(x, z, municipalOn) : fronts.clear()),
+  ];
+  /**
+   * The first way down to the street would wait for every program it draws with. While the view
+   * rests high above, what stands there is put up out of sight, so that its programs are ready.
+   */
+  async function rehearse() {
+    const t = target().clone();
+    const high = () => !signal.aborted && !Number.isFinite(center[0]);
+    for (const step of [
+      ...dressing(t),
+      () => paths.lay(t.x, t.z, close!.approaches),
+      () => life.follow(camera, sight, t.x, t.z, 100),
+      () => lanes.follow(t.x, t.z, 100),
+      () => void lens.prepare(world, camera),
+    ]) {
+      do await new Promise((next) => setTimeout(next, 120));
+      while (high() && performance.now() - last < 400);
+      if (!high()) return;
+      step();
+      if (close) close.visible = false;
+      if (poles) poles.visible = false;
+      changed = true;
+    }
   }
   function proceed() {
     if (!frame) frame = requestAnimationFrame(draw);
   }
+  /** Something in the world changed, or came. */
   function refresh() {
+    changed = true;
+    turn();
+  }
+  /** The view of it changed. */
+  function turn() {
     if (!ready || signal.aborted) return;
     dirty = true;
     proceed();
@@ -624,7 +691,7 @@ export async function start(
     t.set(x, h, z);
     orbit.update();
     camera.updateMatrixWorld();
-    refresh();
+    turn();
   }
   const navigation = gestures(
     canvas,
@@ -674,7 +741,7 @@ export async function start(
         if (usual - lensAngle < 0.3) lensAngle = 0;
       }
       camera.rotation.set(pitch, yaw, 0, "YXZ");
-      if (forward || keys.size) refresh();
+      if (forward || keys.size) turn();
     } else {
       const ahead = key("w") - key("s"),
         right = key("d") - key("a");
@@ -689,36 +756,21 @@ export async function start(
       r = walking ? 0 : orbit.getDistance();
     // A new place is dressed in turns: its homes, its sidewalks, its street, then its fronts.
     let arrived = false;
-    const turn = owed;
+    const task = owed;
     owed = undefined;
-    turn?.();
+    task?.();
     if (r < 165 && Math.hypot(t.x - center[0], t.z - center[1]) > 32) {
-      discard();
-      close = details(
-        data,
-        t.x,
-        t.z,
-        retail ? edges : new Set(),
-        municipalOn ? elevations : undefined,
-        municipalOn ? drawings : undefined,
-        municipalOn ? borrowers : undefined,
-      );
-      if (retail) fronts.focus(t.x, t.z, municipalOn);
-      else fronts.clear();
-      close.castShadow = true;
-      close.receiveShadow = true;
-      poles = signs(plateSheet, streets.poles, y, t.x, t.z);
-      world.add(close, poles);
+      for (const step of dressing(t)) step();
       approach(t.x, t.z);
       architecture.focus(t.x, t.z, near, middle);
       arrived = true;
       center = [t.x, t.z];
-      const { approaches } = close;
+      const { approaches } = close!;
       owed = () => paths.update(t.x, t.z, approaches);
       light.renew();
     }
     architecture.visible = municipalOn && r < frontsUpTo;
-    const building = !turn && !arrived && architecture.advance();
+    const building = !task && !arrived && architecture.advance();
     if (building && !architecture.waiting()) light.renew();
     blocks.show(municipalOn, r >= frontsUpTo);
     blocks.approach(t.x, t.z, r);
@@ -739,7 +791,7 @@ export async function start(
     bikeRoutes.material.linewidth = r > 1800 ? 2.8 : 4.5;
     bikeRoutes.material.depthTest = r < 430;
     camera.updateMatrixWorld();
-    if (monuments.view(camera.position, motion.moving)) light.renew();
+    if (monuments.view(camera.position)) light.renew();
     light.follow(t.x, t.y, t.z, walking ? 20 : r);
     camera.fov = walking ? lensAngle || walkingAngle() : 48;
     lens.look.haze(r + 900, r * 2.6 + 7000);
@@ -765,11 +817,19 @@ export async function start(
       );
     if (trees.visible) trees.look(camera);
     if (dirty) {
-      lighten(world);
       // The fronts and the street are dressed in turns, each within a frame.
-      if (!arrived && !turn) {
+      if (!arrived && !task) {
         life.follow(camera, sight, t.x, t.z, r);
-        if (lanes.follow(t.x, t.z, r)) light.renew();
+        if (lanes.follow(t.x, t.z, r)) {
+          light.renew();
+          changed = true;
+        }
+      }
+      // Nothing in the world moves by itself, so only what came needs its place worked out.
+      if (changed || arrived || task || building) {
+        lighten(world);
+        world.updateMatrixWorld();
+        changed = false;
       }
       lens.reset();
       if (lit) water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
@@ -801,6 +861,7 @@ export async function start(
     if (!whole && !waiting && lens.taken > 1) {
       whole = true;
       canvas.dispatchEvent(new Event("whole"));
+      if (!Number.isFinite(center[0])) rehearse();
     }
     if (dirty) {
       canvas.dataset.range = r.toFixed(2);
@@ -813,8 +874,7 @@ export async function start(
       position(heading, !walking && orbit.getPolarAngle() < 0.05, walking);
       dirty = false;
     }
-    if (architecture.eager() || monuments.waiting() || arrived || turn)
-      refresh();
+    if (architecture.eager() || arrived || task) turn();
   }
   function orbitAt(
     x: number,
@@ -831,7 +891,7 @@ export async function start(
     orbit.target.set(x, y(x, z) + Math.min(4, r * 0.08), z);
     camera.position.setFromSphericalCoords(r, tilt, angle).add(orbit.target);
     orbit.update();
-    refresh();
+    turn();
   }
   const stance = (): Stance =>
     walking
@@ -850,7 +910,7 @@ export async function start(
     }
     camera.position.fromArray(to.eye);
     if (!walking) orbit.update();
-    refresh();
+    turn();
   }
   function nearest(roof: Roof, x: number, z: number) {
     return facades(roof).sort(
@@ -1049,7 +1109,7 @@ export async function start(
   };
   const options = { signal };
   window.addEventListener("resize", resize, options);
-  orbit.addEventListener("change", refresh);
+  orbit.addEventListener("change", turn);
   const ray = new T.Raycaster();
   let tapped: { x: number; y: number; time: number } | undefined;
   let down:
@@ -1084,7 +1144,7 @@ export async function start(
       );
       down.dx = e.clientX;
       down.dy = e.clientY;
-      refresh();
+      turn();
     },
     options,
   );
@@ -1126,7 +1186,7 @@ export async function start(
         ),
         camera,
       );
-      const hit = ray.intersectObjects([blocks, monuments], true)[0];
+      const hit = touched(ray.ray, standing);
       if (poles?.visible) {
         const pole = pickPole(
           ray,
@@ -1142,7 +1202,7 @@ export async function start(
         }
       }
       if (fronts.visible && hit) {
-        const { x, y, z } = hit.point;
+        const { x, y, z } = hit;
         const shop = fronts.at(x, y, z);
         if (shop) {
           select(shop);
@@ -1176,12 +1236,12 @@ export async function start(
           return;
         }
       }
-      if (!hit || hit.faceIndex == null) {
+      if (!hit) {
         select(null);
         return;
       }
-      const roof = data.buildings[hit.object.userData.owners[hit.faceIndex]],
-        { x, z } = hit.point;
+      const roof = data.buildings[hit.which],
+        { x, z } = hit;
       const face = nearest(roof, x, z);
       const name = face?.address || roof.addresses[0] || "Roof " + roof.id;
       select({ x, z, name, face, roof });
@@ -1201,7 +1261,7 @@ export async function start(
       )
         return;
       keys.add(e.key.toLowerCase());
-      refresh();
+      turn();
     },
     options,
   );
@@ -1389,7 +1449,7 @@ export async function start(
     },
     move: (d: number) => {
       forward = d;
-      refresh();
+      turn();
     },
     resetNorth: () =>
       orbitAt(
