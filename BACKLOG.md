@@ -52,14 +52,17 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] [Model twelve smaller landmarks](LEARNINGS.md#small-landmarks).
 - [ ] More landmarks: École Hélène-Boullé (yard side), École Gadbois, Banque Nationale at Saint-Denis and Jarry, Aréna Jean-Rougeau, Eugenio-Pacelli, Académie de Roberval, Saint-Gabriel-Lalemant and 7560 Saint-Gérard.
 - [x] [Read the 309 wide homes with photos without leaves](LEARNINGS.md#wide-homes).
-- [ ] [Read the other 571 homes with photos without leaves](LEARNINGS.md#image-audit).
+- [x] [Read the other 571 homes with photos without leaves](LEARNINGS.md#correction-round).
 - [ ] Draw carport passages and side stairs that the reader leaves out, and tell low railings from picket fences.
 - [ ] Correct heights and roofs with Quebec's lidar of November 2023.
 - [ ] Stop medians from crossing the junctions at Crémazie and Saint-Hubert and at De Lorimier.
 - [x] Give outside stairs their own colour.
 - [x] [Level the photos of a leaning camera, measure red brick, draw fieldstone](LEARNINGS.md#correction-round).
 - [ ] Hang small bay windows on the wall. They run down to the ground.
-- [ ] Curve the stairs that curve in the photos, such as 7794 De Chateaubriand.
+- [ ] Curve the stairs that curve in the photos, such as 7794 De Chateaubriand, draw spiral ones, and draw the second upper stair of a front.
+- [ ] Keep the low wing over a garage at its own height. About 16 homes held back have a wall that is too wide or too tall there.
+- [ ] Dig the entrance wells of basement doors, which are drawn as windows on about 11 homes.
+- [ ] Refresh the frozen geometry of `kit_public_test`, which fails on "Frontage geometry changed at wing7478".
 - [ ] Review the 2,176 homes drawn before 23 December the same way.
 
 ## Municipal reconstruction across streets

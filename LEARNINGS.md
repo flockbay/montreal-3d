@@ -51,9 +51,15 @@ Twelve buildings were modelled by hand, each from several dates of Mapillary pan
 - **Gables.** A peak over a section as high as the roof was drawn on the wall behind it. It belongs to the section: 15 homes. Porch gables have a closed front again.
 - **A pad in the grass.** An olive slab under 856 homes came from a filter that dropped a piece by its place in the list. It now goes by what the piece is.
 
+- **Phantom walls and floating trim.** Dividing a shared roof left strips a few millimetres wide along the next front on 538 homes, 446 of them live, and the viewer raised each as a full wall. `without_slivers` drops strips under 10 cm and kinks under 1.5 cm. The dark seams of a wide roof were cut to the whole building, so they crossed the sky over a lower home beside it. They now end with their own level.
+- **Roof bands.** A pier at one end of a roof dropped the band everywhere to its left. A cut now counts only where it touches the stretch.
+- **Lane galleries on side walls.** On a corner building, a wall beside one street's front turns its back to the other street and received wooden galleries. `backWall` asks for that front to be one home's depth behind.
+- **Doors from afar.** Past a few dozen metres a door took a colour at random, even where the photo gave it. It now keeps its own.
+- **Steps on the sidewalk.** Steps nobody saw leave 1.2 m of sidewalk free. Where they cannot, the door comes down to the ground.
+
 **The paired judge.** One reviewer changed its mind on a quarter of the homes. A judge that sees the photo with the drawing before and after the correction, twice and in both orders, decides which one is kept and whether it may be published (`house_choice.py`). A home that fails is read as it was before or left out.
 
-**Pictures taken too early.** After a jump of hundreds of metres the viewer needs about two seconds for the full fronts. 28 homes were judged on their far version, with black openings. The camera now waits longer after a jump.
+**Pictures taken too early.** After a jump of hundreds of metres the viewer needs about two seconds for the full fronts. 28 homes were judged on their far version, with black openings. Pictures of the live version had the same fault and hid its galleries and floating trim, so some faults looked new. The camera now waits longer after a jump.
 
 **De Chateaubriand in leaf.** Most of its photos show leaves. With all mapped walls joined, 20 of the first 24 homes could be drawn, 7794 included. Its stair curves in reality and is drawn straight.
 

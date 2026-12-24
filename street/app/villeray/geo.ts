@@ -294,27 +294,28 @@ const toSegment = ([x, z]: Point, a: Point, b: Point) => {
   return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z);
 };
 /**
- * Whether a wall looks away from the street its homes front. A wall that starts at a front is a
- * flank, unless the front it turns its back to is one home's depth behind it, as on a corner.
+ * Whether a wall looks away from the street its homes front. A wall that starts at a front is the
+ * flank of that home, unless the same home also has a front on the opposite side, as on a corner.
  */
 export function backWall(a: Point, b: Point, out: Point, faces: Face[]) {
-  const fronts = faces.filter((f) => !f.side);
-  const flank = fronts.some((f) => {
+  // 1 where the wall looks the way of a front, -1 where it turns its back to it.
+  const facing = (f: Face) => {
     const x = f.b[0] - f.a[0],
       z = f.b[1] - f.a[1];
-    return (
-      Math.abs(out[0] * z - out[1] * x) < 0.5 * Math.hypot(x, z) &&
-      Math.min(toSegment(a, f.a, f.b), toSegment(b, f.a, f.b)) < 3
-    );
-  });
-  return faces.some((f) => {
-    const x = f.b[0] - f.a[0],
-      z = f.b[1] - f.a[1];
-    return (
-      out[0] * z - out[1] * x < -0.8 * Math.hypot(x, z) &&
-      (flank ? toSegment(a, f.a, f.b) < 18 : distance(f, ...a) < 45)
-    );
-  });
+    return (out[0] * z - out[1] * x) / Math.hypot(x, z);
+  };
+  const opposed = faces.filter((f) => facing(f) < -0.8);
+  const touched = faces.filter(
+    (f) =>
+      !f.side &&
+      Math.abs(facing(f)) < 0.5 &&
+      Math.min(toSegment(a, f.a, f.b), toSegment(b, f.a, f.b)) < 3,
+  );
+  return touched.length
+    ? opposed.some(
+        (f) => !f.side && touched.some((t) => t.address === f.address),
+      )
+    : opposed.some((f) => distance(f, ...a) < 45);
 }
 
 export function entranceView({ a, b, setback }: Face) {

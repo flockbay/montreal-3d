@@ -625,6 +625,9 @@ export function buildings(
   }
   return Object.assign(group, {
     outfit: dressing,
+    /** Whether the view still lacks buildings in full detail within `near` metres. */
+    waiting: (near: number) =>
+      Boolean(spot) && [...blocks.values()].some((p) => !p.full && away(p) < near),
     /** Asks for full detail around a place, seen from `range` metres. */
     approach(x: number, z: number, range: number) {
       const reach = T.MathUtils.clamp(range * 2 + 220, 420, phone ? 950 : 1300);

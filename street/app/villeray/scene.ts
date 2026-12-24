@@ -825,6 +825,7 @@ export async function start(
       else proceed();
     }
     canvas.dataset.frames = String(lens.taken);
+    canvas.dataset.waiting = architecture.waiting() || blocks.waiting(90) ? "yes" : "no";
     if (dirty) {
       canvas.dataset.range = r.toFixed(2);
       const heading = walking ? yaw : orbit.getAzimuthalAngle();

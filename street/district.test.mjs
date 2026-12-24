@@ -119,14 +119,16 @@ test("rear bays go on the opposite edge and skip party walls", async () => {
 });
 
 test("a wall beside a front is a flank, though another street's homes turn their back to it", () => {
-  const front = { a: [0, 0], b: [8, 0] },
-    far = { a: [-30, 14], b: [-30, 6] };
+  const front = { address: "1", a: [0, 0], b: [8, 0] },
+    far = { address: "2", a: [-12, 14], b: [-12, 0] };
   assert.equal(backWall([8, 0], [8, 6], [1, 0], [front, far]), false);
   assert.equal(backWall([8, 9], [8, 14], [1, 0], [front, far]), true);
+  const lane = { address: "1", a: [0, 9], b: [0, 0], side: true };
+  assert.equal(backWall([8, 0], [8, 6], [1, 0], [front, lane]), false);
 });
 
 test("the back of a corner home is a back even where it meets the side street", () => {
-  const main = { a: [0, 9], b: [0, 0] },
-    side = { a: [0, 0], b: [12, 0] };
+  const main = { address: "1", a: [0, 9], b: [0, 0] },
+    side = { address: "1", a: [0, 0], b: [12, 0] };
   assert.equal(backWall([12, 0], [12, 9], [1, 0], [main, side]), true);
 });
