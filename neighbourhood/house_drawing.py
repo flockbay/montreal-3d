@@ -356,6 +356,11 @@ def meet_doors(plan, yard, entrances):
     """Leave no entrance hanging: steps stand before the wall that holds the door, and every raised one has some.
 
     `entrances` gives the steps read under each entrance door, by the identity of its opening."""
+
+    def room(foot):
+        """How deep a landing can be for its steps to end before the sidewalk, in metres."""
+        return (yard - 17 * (climb_count(860 - foot) - 1)) / 100 - 0.1
+
     for o in plan["openings"]:
         if o[0] not in DOORS or o[4] < 630:
             continue
@@ -364,7 +369,7 @@ def meet_doors(plan, yard, entrances):
         under = [d for d in plan["decks"] if d[0] < middle < d[1] and abs(d[2] - o[4]) < 40]
         for d in under:
             if d[4] == "low" and out > 0.2 and d[3] < out + 0.4:
-                d[3] = round(d[3] + out, 2)
+                d[3] = round(max(out + 0.5, min(d[3] + out, room(o[4]))), 2)
         if under or id(o) not in entrances or rise <= 15:
             continue
         if not entrances[id(o)] and rise <= LEVEL:
@@ -373,7 +378,10 @@ def meet_doors(plan, yard, entrances):
                 recess["bottom"] = 860
             o[4] = 860
             continue
-        plan["decks"].append([o[1] - 27, o[3] + 27, o[4], round(out + (1.05 if rise > 45 else 0.7), 2), "low"])
+        end = min(out + (1.05 if rise > 45 else 0.7), room(o[4]))
+        if end < out + 0.5:
+            continue
+        plan["decks"].append([o[1] - 27, o[3] + 27, o[4], round(end, 2), "low"])
         plan.setdefault("approaches", []).append([middle, min(114, o[3] - o[1] + 48), climb_count(rise)])
         if "stepSides" in plan:
             plan["stepSides"].append("front")

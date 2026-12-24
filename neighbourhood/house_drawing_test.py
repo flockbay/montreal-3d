@@ -235,6 +235,18 @@ class HouseDrawingTest(unittest.TestCase):
         hd.meet_doors(patio, 460, {})
         self.assertEqual(patio["decks"], [])
 
+    def test_added_steps_end_before_the_road(self):
+        def plan(foot):
+            return dict(wall=[200, 60, 1000, 860], openings=[["glazed", 500, 500, 600, foot]], decks=[],
+                        bays=[dict(left=400, right=700, top=100, projection=150, color="#884433")])
+
+        near, far = plan(780), plan(660)
+        hd.meet_doors(near, 270, {id(near["openings"][0]): 0})
+        ((*_, out, _),), ((_, _, count),) = near["decks"], near["approaches"]
+        self.assertLessEqual(out * 100 + 17 * (count - 1), 270)
+        hd.meet_doors(far, 270, {id(far["openings"][0]): 0})
+        self.assertEqual(far["decks"], [])
+
     def test_a_door_read_as_level_with_the_ground_reaches_it(self):
         plan = dict(wall=[200, 60, 1000, 860], openings=[["glazed", 500, 600, 600, 822]], decks=[])
         hd.meet_doors(plan, 460, {id(plan["openings"][0]): 0})
