@@ -341,7 +341,7 @@ export function along(p: Point, q: Point, a: Point, b: Point) {
   return [a, b].every(([u, v]) => {
     const t = ((u - p[0]) * x + (v - p[1]) * z) / length;
     const off = ((u - p[0]) * z - (v - p[1]) * x) / length;
-    return Math.abs(off) < 0.03 && t > -0.03 && t < length + 0.03;
+    return Math.abs(off) < 0.05 && t > -0.03 && t < length + 0.03;
   });
 }
 

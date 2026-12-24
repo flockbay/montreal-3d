@@ -20,6 +20,7 @@ const hooks = registerHooks({
 const { area, footprint, heights, layRoof, overhung, shared, Sheets } =
   await import("./app/villeray/roofs.ts");
 const { Dresser } = await import("./app/villeray/walls.ts");
+const { Panels, frameOf } = await import("./app/villeray/panels.ts");
 const { sites } = await import("./app/villeray/landmarks/sites.ts");
 const { Color } = await import("three");
 hooks.deregister();
@@ -209,4 +210,12 @@ test("Every rear stair starts on a deck and ends on a deck or on the ground", ()
     }
   }
   assert.ok(flights > 200, `${flights} stairs`);
+});
+
+test("a drawn door keeps the colour of its leaf from afar", () => {
+  const panels = new Panels();
+  const wall = { a: [0, 0], b: [8, 0], out: [0, -1], foot: 0, top: 9, clear: 0, color: new Color("#884433"), surface: 1, owner: 0, seed: 3, room: 5 };
+  const door = (leaf) => ["door", 0, 0, 0, 0, 0, 1.2, 0, 0.9, 2.1, 0, "small", "#d6d5cf", leaf, "small"];
+  new Dresser(panels, []).drawn({ a: [0, 0], b: [8, 0], wall: [], boxes: [], parts: [door("#33312f")] }, wall, false);
+  assert.equal(panels.tones.whole()[3], frameOf("#33312f"));
 });

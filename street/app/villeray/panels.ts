@@ -136,6 +136,7 @@ export class Panels {
   /**
    * `foot` is the middle of the lower edge of the opening on the wall, `out` the way the wall faces.
    * `style` picks the stone around the opening and `behind` what hangs inside.
+   * `leaf` is the colour of a door, where it is known.
    */
   add(
     foot: [x: number, y: number, z: number],
@@ -147,6 +148,7 @@ export class Panels {
     {
       surface = 1,
       frame = 0,
+      leaf = 255,
       style = 0,
       behind = 0,
       owner = 0,
@@ -179,7 +181,7 @@ export class Panels {
         Math.round(out[1] * 127),
         0,
       );
-      this.tones.add(red, green, blue, 255);
+      this.tones.add(red, green, blue, leaf);
       this.places.add(Math.round((u + w / 2) * 100), Math.round(v * 100));
       this.sizes.add(Math.round(w * 100), Math.round(h * 100));
       this.looks.add(
@@ -280,11 +282,11 @@ export function openingMaterial(
     shader.uniforms.snow = snow;
     shader.uniforms.frames = { value: frames.map((c) => new T.Color(c)) };
     shader.vertexShader =
-      "attribute vec4 tone;\nattribute vec2 place;\nattribute vec2 size;\nattribute vec4 look;\nvarying vec3 wallPlace;\nvarying vec3 wallFacing;\nvarying vec2 at;\nflat varying vec2 extent;\nflat varying vec4 kinds;\nflat varying vec3 tint;\n" +
+      "attribute vec4 tone;\nattribute vec2 place;\nattribute vec2 size;\nattribute vec4 look;\nvarying vec3 wallPlace;\nvarying vec3 wallFacing;\nvarying vec2 at;\nflat varying vec2 extent;\nflat varying vec4 kinds;\nflat varying float known;\nflat varying vec3 tint;\n" +
       shader.vertexShader.replace(
         "#include <uv_vertex>",
         place +
-          "\nat=place*.01;extent=size*.01;kinds=look;tint=tone.rgb*tone.rgb;",
+          "\nat=place*.01;extent=size*.01;kinds=look;known=tone.a*255.;tint=tone.rgb*tone.rgb;",
       );
     shader.fragmentShader =
       `precision mediump sampler2DArray;
@@ -293,6 +295,7 @@ export function openingMaterial(
       varying vec2 at;
       flat varying vec2 extent;
       flat varying vec4 kinds;
+      flat varying float known;
       flat varying vec3 tint;
       float glassy=0.;
       vec3 seenIn=vec3(0.);
@@ -367,7 +370,7 @@ export function openingMaterial(
               // A door leaf, with or without a light in its upper half.
               float leaf=within(p,vec2(bar),vec2(s.x-bar,s.y-bar));
               glass=kind==4 ? within(p,vec2(.2,s.y*(behind==1 ? .16 : .5)),vec2(s.x-.2,s.y-.24)) : 0.;
-              vec3 paintwork=tint.r>0. ? mix(frame,frames[int(mod(kinds.z+2.+floor(turn*4.),${frames.length}.))],.8) : frame;
+              vec3 paintwork=known<254. ? frames[int(known+.5)] : tint.r>0. ? mix(frame,frames[int(mod(kinds.z+2.+floor(turn*4.),${frames.length}.))],.8) : frame;
               float panel=kind==4 && behind!=1 ? within(p,vec2(.2,.2),vec2(s.x-.2,s.y*.4)) : 0.;
               inner=mix(frame,paintwork*(1.-.16*panel),leaf);
               inner=mix(inner,vec3(.35,.33,.28),within(p,vec2(s.x-.17,.95),vec2(s.x-.11,1.1)));

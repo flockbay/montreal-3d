@@ -277,6 +277,16 @@ class HouseDrawingTest(unittest.TestCase):
         hd.meet_doors(within, 460, {id(within["openings"][0]): 0})
         self.assertEqual((within["openings"][0][4], recess["bottom"]), (860, 860))
 
+    def test_an_entrance_right_on_the_sidewalk_is_level_with_it(self):
+        def plan():
+            return dict(wall=[200, 60, 1000, 860], openings=[["glazed", 500, 500, 600, 797]], decks=[])
+
+        unseen, seen = plan(), plan()
+        hd.meet_doors(unseen, 260, {id(unseen["openings"][0]): 0}, 209)
+        self.assertEqual((unseen["openings"][0][4], unseen["decks"]), (860, []))
+        hd.meet_doors(seen, 260, {id(seen["openings"][0]): 4}, 209)
+        self.assertEqual((seen["openings"][0][4], len(seen["decks"])), (797, 1))
+
     def test_open_steps_match_the_stair_and_solid_ones_stay_concrete(self):
         porch = dict(entrance_steps=[dict(door="d", risers=5, steps_x=px(3.4), landing_left=px(2.5), landing_right=px(5))])
         for open_steps, stairs, expected in ((True, dict(treads="#333333"), "#333333"), (True, None, hd.PLANK), (False, None, None)):

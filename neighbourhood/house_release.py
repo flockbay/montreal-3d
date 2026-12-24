@@ -29,6 +29,9 @@ LOT = 26
 WING = 90
 # The viewer draws a front this far before the mapped wall, so a shallower bump stays hidden.
 PROUD = 0.2
+# Half the width of a strip of roof too narrow to be one.
+SLIVER = 0.05
+KINK = 0.015
 BUMP = 2.4
 # Metres along the street within which two placements of one photo agree.
 SAME_PLACE = 1.5
@@ -65,6 +68,44 @@ def sink(d, plan):
             d["path"] = paths[0]
         if paths[1:]:
             d["paths"] = paths[1:]
+
+
+def solid(ring):
+    """A roof outline without its slivers and millimetre kinks, which the viewer would raise as walls and trim."""
+    poly = sh.Polygon(ring[0], ring[1:]).buffer(0)
+    opened = poly.buffer(-SLIVER, join_style="mitre").buffer(SLIVER, join_style="mitre")
+    parts = [p for p in sh.get_parts(opened) if p.geom_type == "Polygon" and p.area]
+    if not parts:
+        return None
+    whole = max(parts, key=lambda p: p.area)
+    # Two sides of a sliver a metre long; other outlines keep the corners they were given.
+    if whole.length < sum(sh.Polygon(r).length for r in ring) - 2:
+        ring = rings(whole)
+    return [smooth(r) for r in ring]
+
+
+def smooth(ring):
+    """The corners of a ring that stand out by more than a kink, wherever the ring begins."""
+    for _ in range(2):
+        poly = sh.Polygon(ring).simplify(KINK)
+        if poly.geom_type != "Polygon" or poly.is_empty:
+            return ring
+        ring = list(poly.exterior.coords)[:-1]
+        ring = ring[len(ring) // 2 :] + ring[: len(ring) // 2]
+    return [list(p) for p in ring]
+
+
+def without_slivers(d):
+    """One drawing with only the parts of its roof that have some width."""
+    if d.get("upper"):
+        d["upper"] = solid(d["upper"]) or d["upper"]
+    if d.get("remaining"):
+        levels = d.get("levels") or [None] * len(d["remaining"])
+        kept = [(ring, h) for ring, h in ((solid(r), h) for r, h in zip(d["remaining"], levels)) if ring]
+        d["remaining"] = [ring for ring, _ in kept]
+        if d.get("levels"):
+            d["levels"] = [h for _, h in kept]
+    return d
 
 
 def sections(rows, roof):
@@ -406,7 +447,7 @@ def release(streets, refused=()):
     for d in added:
         # A roof the city already measured as pitched keeps its own slopes.
         d.pop("pitched", None)
-    combined = json.dumps(rounded(current + added), allow_nan=False, separators=(",", ":")).encode()
+    combined = json.dumps(rounded([without_slivers(d) for d in current + added]), allow_nan=False, separators=(",", ":")).encode()
     target.write_bytes(gzip.compress(combined, mtime=0))
     credits.write_text(attribution(credits.read_text(), names, ids))
     print(len(current), "kept,", len(added), "walls added at", len({d["name"] for d in added}), "addresses")

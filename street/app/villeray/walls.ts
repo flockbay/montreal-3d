@@ -173,6 +173,7 @@ export class Dresser {
     kind: Opening,
     look: {
       frame?: string;
+      leaf?: string;
       style?: number;
       behind?: number;
       surface?: number;
@@ -203,6 +204,7 @@ export class Dresser {
       {
         surface: look.surface ?? w.surface,
         frame: frameOf(look.frame ?? white[0]),
+        leaf: look.leaf ? frameOf(look.leaf) : undefined,
         style: look.style ?? 0,
         behind: look.behind ?? 0,
         owner: w.owner,
@@ -931,6 +933,8 @@ export class Dresser {
       door: boolean,
       frame: string,
       n: number,
+      leaf?: string,
+      long = false,
     ) => {
       // Drawings count from the middle of the front towards its first corner.
       const u = run / 2 - x;
@@ -952,7 +956,9 @@ export class Dresser {
         kind,
         {
           frame,
-          behind: (n * 7 + Math.abs(w.seed)) % 6,
+          leaf,
+          // A pane down to the floor shows as such.
+          behind: long ? 1 : (n * 7 + Math.abs(w.seed)) % 6,
           style: 1,
           lift: 0.045,
         },
@@ -968,6 +974,8 @@ export class Dresser {
           p[0] === "door",
           String(p[12] ?? white[0]),
           n,
+          p[0] === "door" ? String(p[13] ?? p[12] ?? white[0]) : undefined,
+          p[0] === "door" && ["long", "full", "grid"].includes(String(p[14])),
         ),
       );
     else

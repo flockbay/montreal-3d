@@ -88,6 +88,18 @@ class HouseReleaseTest(unittest.TestCase):
         self.assertEqual(rows[0]["remaining"], [])
         self.assertAlmostEqual(sh.Polygon(rows[0]["upper"][0]).area, 8 * hr.LOT + 36, 0)
 
+    def test_a_sliver_along_the_next_front_is_no_roof(self):
+        home = [[0, 0], [0, -12], [8, -12], [8, -0.005], [16, -0.005], [16, 0]]
+        d = hr.without_slivers({"upper": [home], "remaining": [[[[0, 0], [9, 0], [9, 0.01], [0, 0.01]]], [[[0, 0], [0, 4], [4, 4], [4, 0]]]], "levels": [7, 8]})
+        self.assertEqual([round(v, 6) for v in sh.Polygon(d["upper"][0]).bounds], [0, -12, 8, 0])
+        self.assertEqual((len(d["remaining"]), d["levels"]), (1, [8]))
+        # A clean outline keeps its corners.
+        self.assertEqual(sorted(d["remaining"][0][0]), [[0, 0], [0, 4], [4, 0], [4, 4]])
+
+    def test_a_millimetre_kink_is_no_corner_even_where_the_ring_begins(self):
+        ring = [[2, 0.004], [4, 0], [4, 4], [3.996, 4.003], [0, 4], [0, 0]]
+        self.assertEqual(len(hr.solid([ring])[0]), 4)
+
     def test_tour_goes_up_one_side_and_back_on_the_other(self):
         names = ["7400 rue A", "7401–7405 rue A", "7410 rue A", "7411 rue A"]
         self.assertEqual([n[:4] for n in sorted(names, key=hr.walk)], ["7401", "7411", "7410", "7400"])

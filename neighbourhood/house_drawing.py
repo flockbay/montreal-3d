@@ -364,6 +364,10 @@ def both_ends(plan, deck, middle, side, doors, door):
     halve(plan, deck, old, new, [(new[0] + new[1]) / 2, min(wide, new[1] - new[0]), count], doors, door)
 
 
+# Centimetres of sidewalk that steps leave free.
+PASSAGE = 120
+
+
 def meet_doors(plan, yard, entrances, sidewalk=math.inf):
     """Leave no entrance hanging: steps stand before the wall that holds the door, and every raised one has some.
 
@@ -384,14 +388,18 @@ def meet_doors(plan, yard, entrances, sidewalk=math.inf):
                 d[3] = round(max(out + 0.5, min(d[3] + out, room(o[4]))), 2)
         if under or id(o) not in entrances or rise <= 15:
             continue
-        if not entrances[id(o)] and rise <= LEVEL:
+        unread = not entrances[id(o)]
+        # People still pass between steps nobody saw and the road.
+        limit = min(yard, sidewalk - (PASSAGE if unread else 0))
+        end = min(out + (1.05 if rise > 45 else 0.7), room(o[4]) + (limit - yard) / 100)
+        cramped = end < out + 0.5
+        if unread and rise <= (2 * LEVEL if cramped else LEVEL):
             recess = inset_at(plan, middle, (o[2] + o[4]) / 2)
             if recess:
                 recess["bottom"] = 860
             o[4] = 860
             continue
-        end = min(out + (1.05 if rise > 45 else 0.7), room(o[4]), room(o[4]) + (sidewalk - yard) / 100)
-        if end < out + 0.5:
+        if cramped:
             continue
         plan["decks"].append([o[1] - 27, o[3] + 27, o[4], round(end, 2), "low"])
         plan.setdefault("approaches", []).append([middle, min(114, o[3] - o[1] + 48), climb_count(rise)])

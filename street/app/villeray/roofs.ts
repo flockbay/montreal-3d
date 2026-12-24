@@ -1221,11 +1221,15 @@ function furnish(
       });
       const [m0, k0, m1, k1] = box(local);
       const seam = (a: Point, d: Point, wide: number, shade: number) => {
-        const [from, to] = within(a, d, [ring]);
-        if (to - from < 4) return;
         const run = Math.hypot(d[0] - a[0], d[1] - a[1]),
           x = (d[0] - a[0]) / run,
           z = (d[1] - a[1]) / run;
+        const reach = (t: number): Point => [a[0] + x * t, a[1] + z * t];
+        // Only this level carries the seam, however far the roof goes on beside it.
+        const [first, last] = within(a, d, [ring]);
+        if (last - first < 4) return;
+        const [from, to] = within(reach(first), reach(last), v.rings).map((t) => first + t);
+        if (to - from < 4) return;
         const corner = (t: number, side: number): Point => [
           a[0] + x * t - z * side,
           a[1] + z * t + x * side,

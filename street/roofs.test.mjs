@@ -226,3 +226,16 @@ test("a stain faces the sky and fades out at its edge", () => {
   assert.ok(Math.abs(covered - 36) < 1e-6);
   assert.ok(sheet.colors.data[0] > sheet.colors.data[4 * 4]);
 });
+
+test("the seams of a wide roof stay on the level that carries them", () => {
+  const b = building(1, 0, square(0, 0, 40, 30));
+  const wide = {
+    a: 0,
+    u: [{ r: b.rings[0].flatMap(([x, z]) => [(x - b.center[0]) / 0.05, (z - b.center[1]) / 0.05]) }],
+  };
+  const level = { ...volume(b, 0), rings: [square(0, 0, 25, 30)] };
+  const sheet = new Sheets();
+  layRoof(level, wide, sheet, { above: heights([level]), things: [] });
+  const east = sheet.positions.whole().filter((_, i) => i % 3 === 0);
+  assert.ok(Math.max(...east) < 25.2, `${Math.max(...east)}`);
+});
