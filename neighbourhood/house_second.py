@@ -19,6 +19,7 @@ SCHEMA = thing(
     stairs=many(house_stairs.SCHEMA),
     steps=house_steps.SCHEMA["properties"]["doors"],
     wings=many(thing(left=NUMBER, right=NUMBER, top=NUMBER, band={"type": ["string", "null"]}, band_bottom=MAYBE)),
+    wells=many({"type": "string"}),
 )
 CLOSER = {"detail": house_detail, "doors": house_doors, "stairs": house_stairs, "steps": house_steps}
 
@@ -37,13 +38,13 @@ def closed(reading):
     """A reading as the request writes it, with lists where the drawing uses names."""
     stairs = [s for s in [reading.get("stairs"), *reading.get("other_stairs", ())] if s]
     plain = {k: v for k, v in reading.items() if k != "other_stairs"}
-    return {**plain, "stairs": stairs, "steps": list(reading.get("steps", {}).values()), "wings": reading.get("wings", [])}
+    return {**plain, "stairs": stairs, "steps": list(reading.get("steps", {}).values()), **{k: reading.get(k, []) for k in ("wings", "wells")}}
 
 
 def opened(answer):
-    reading = {k: v for k, v in answer.items() if k not in ("stairs", "wings")} | {"steps": {s["door"]: s for s in answer["steps"]}}
+    reading = {k: v for k, v in answer.items() if k not in ("stairs", "wings", "wells")} | {"steps": {s["door"]: s for s in answer["steps"]}}
     first, others = answer["stairs"][:1], answer["stairs"][1:]
-    more = {"stairs": first[0] if first else None, "other_stairs": others, "wings": answer.get("wings")}
+    more = {"stairs": first[0] if first else None, "other_stairs": others, **{k: answer.get(k) for k in ("wings", "wells")}}
     return reading | {k: v for k, v in more.items() if v}
 
 

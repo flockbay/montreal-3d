@@ -432,5 +432,14 @@ class EntranceStepsTest(unittest.TestCase):
         hd.meeting(first, other)
         self.assertEqual(other["landingFlight"][2], [[640, 500, 75], [420, 500, 75], [420, 860, 300]])
 
+    def test_door_at_the_foot_of_steps_keeps_its_height_below_the_yard(self):
+        found = [opening("b", "solid_door", "entrance", 1, 2, -1.3, 0.7, 0)]
+        plans, info = hd.draw(HOUSE, reading(openings=found, wells=["b"]))
+        self.assertEqual((plans["f1"]["openings"], info["dropped"]), ([["small", 300, 790, 400, 860]], []))
+        self.assertEqual(plans["f1"]["wells"], [[300, 400, 130]])
+        steps = [dict(door="m", risers=5, steps_x=px(1.4), landing_left=None, landing_right=None)]
+        plans, _ = hd.draw(HOUSE, reading(openings=found, wells=["b"], entrance_steps=steps))
+        self.assertNotIn("wells", plans["f1"])
+
 if __name__ == "__main__":
     unittest.main()

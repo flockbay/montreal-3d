@@ -150,7 +150,7 @@ def climb(landing, start, stair, at, measured, yard, ends, middle=True, lots=(-m
     count = max(6, round(rise / 20))
     way = {"left": -1, "right": 1}.get(stair["side"]) or (1 if at(near + 100) >= (a + b) / 2 else -1)
     leaving = {"left_end": -1, "right_end": 1}.get(stair.get("leaves"), way)
-    if leaving != way and stair["course"] != "out":
+    if leaving != way and stair["course"] in ("curve", "corner"):
         back = returning(landing, stair, at, measured, yard, ends, lots, leaving, near, rise, count)
         if back:
             return back

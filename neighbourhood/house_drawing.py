@@ -47,6 +47,8 @@ NARROWEST, WIDEST = 60, 450
 SUNKEN = 150
 # Two stairs start level with each other within this many pixels, and share a landing within these centimetres.
 LEVEL_WITH, SHARED = 45, 130
+# A door below the yard: its height, the least of it that shows above, and the least it stands below, in centimetres.
+DOOR, SHOWN, STEP_DOWN = 200, 60, 20
 # A lower wing narrower than this many metres is not drawn on its own.
 NARROW, SLIVER = 1.2, 0.8
 
@@ -299,6 +301,16 @@ def basement(kind, head, foot, sill):
         # The door stands in a well, and the yard hides its lower part.
         return "sash", head, 856
     return kind, head, foot
+
+
+def below_yard(reading, frame):
+    """The basement doors at the foot of a few steps down, unless the steps of another door cross before them."""
+    boxes = {o["id"]: o["box"] for o in reading["openings"]}
+    crossing = [frame.x(s["steps_x"]) for s in reading["entrance_steps"] if s["steps_x"] is not None and s["risers"] > 1]
+    return {
+        key for key in reading.get("wells", ())
+        if key in boxes and not any(frame.x(boxes[key][0]) - 0.6 < x < frame.x(boxes[key][2]) + 0.6 for x in crossing)
+    }
 
 
 def too_small(o):
@@ -656,7 +668,8 @@ def draw(house, reading, level=None):
         levels["sill", o["id"]] = height(o["box"][3])
     heads = snapped({k: v for k, v in levels.items() if k[0] == "head"}, 12)
     feet = snapped({k: v for k, v in levels.items() if k[0] != "head"}, 14)
-    where, floors = {}, {}
+    where, floors, sunk = {}, {}, {}
+    wells = below_yard(reading, frame)
     for o in reading["openings"]:
         l, t, r, b = o["box"]
         name = owner(house, frame, frame.x((l + r) / 2))
@@ -668,7 +681,11 @@ def draw(house, reading, level=None):
         if kind == "garage" or (kind in DOORS and foot > 845):
             foot = 860
         head = heads["head", o["id"]]
-        if o["floor"] == 0:
+        if o["id"] in wells and kind in DOORS:
+            # Fitted by what shows above the yard, which may be less than a door needs.
+            sunk[o["id"]] = kind
+            kind, head, foot = "sash", min(head, 860 - SHOWN), 860
+        elif o["floor"] == 0:
             kind, head, foot = basement(kind, head, foot, height(b))
         box = [kind, local(name, frame.x(l)), head, local(name, frame.x(r)), foot]
         marks[name].append((o["id"], box))
@@ -708,6 +725,10 @@ def draw(house, reading, level=None):
         plan["garageFloors"] = [
             [o[1], o[3], floors[key]] for key, o in kept if floors.get(key, 0) >= 15
         ]
+        for key, o in kept:
+            if key in sunk:
+                o[0] = sunk[key]
+                plan.setdefault("wells", []).append([o[1], o[3], max(STEP_DOWN, DOOR - (860 - o[2]))])
         placed.update(dict(kept))
         for part in sections:
             list(cells({"wall": part, "openings": [o for o in plan["openings"] if holds(part, o, t)]}))
@@ -837,11 +858,11 @@ def draw(house, reading, level=None):
             if d[4] == "plain" and d[2] < 860 - 190
         ]
         if not landings:
-            dropped.append("upper stair")
+            dropped.append("second stair" if i else "upper stair")
             continue
         _, _, gap, name, landing = min(landings, key=lambda v: v[:3])
         if gap > 45 or landing[1] - landing[0] < 95:
-            dropped.append("upper stair")
+            dropped.append("second stair" if i else "upper stair")
             continue
         level = landing[2]
         landing[3] = max(landing[3], 0.9)

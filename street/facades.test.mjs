@@ -544,6 +544,23 @@ test("a narrow blue piece of a brick wall is a shutter, and brick stays brick", 
   assert.ok(!isShutter([0.65, 0.97, 0, 0.95], 3), "the colour of the wall");
 });
 
+test("a basement door opens on a landing with steps up to the yard", () => {
+  const row = { ...entry, drives: [[-1.9, 1.2, -0.85, 1.9]] };
+  const surfaces = { walk: [walk], road: [] };
+  const scene = facadeMeshes([row], () => 0, undefined, surfaces);
+  const points = scene.getObjectByName("driveways").geometry.attributes.position;
+  const vertices = Array.from({ length: points.count }, (_, i) =>
+    new Vector3().fromBufferAttribute(points, i),
+  );
+  const levels = new Set(
+    vertices.filter((p) => p.y <= 0.02).map((p) => p.y.toFixed(2)),
+  );
+  assert.ok(levels.has("-0.85"), "the landing");
+  assert.ok(levels.size > 4, "steps between the landing and the yard");
+  assert.ok(Math.max(...vertices.map((p) => p.z)) < 2.2, "ends in the yard");
+  assert.equal(scene.cuts.length, 1);
+});
+
 test("every point of a sunken driveway finds its own cut", () => {
   const cuts = [
     [-300, 200, 0.6],

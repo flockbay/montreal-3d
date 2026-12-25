@@ -25,7 +25,7 @@ class Second(unittest.TestCase):
         self.assertEqual(house_second.opened(house_second.closed(plain)), {**plain, "steps": {}})
 
     def test_a_second_stair_and_a_lower_wing_survive_the_trip(self):
-        both = {**FIRST, "other_stairs": [{"course": "curve"}], "wings": [{"left": 1, "right": 2, "top": 3}]}
+        both = {**FIRST, "other_stairs": [{"course": "curve"}], "wings": [{"left": 1, "right": 2, "top": 3}], "wells": ["b1"]}
         self.assertEqual(house_second.opened(house_second.closed(both)), both)
 
     def test_the_request_asks_for_every_field_the_drawing_uses(self):

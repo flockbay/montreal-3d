@@ -9,6 +9,7 @@ import {
   walkways,
   type Cut,
   type Drawing,
+  type Drive,
   type Note,
   type Patch,
   type Plane,
@@ -193,7 +194,7 @@ function thickness({ elements: e }: T.Matrix4) {
     .sort((a, b) => a - b)[1];
 }
 function driveway(
-  drive: XYZ,
+  drive: Drive,
   frame: T.Matrix4,
   streets: Streets,
   height: Height,
@@ -202,10 +203,10 @@ function driveway(
   vertices: number[],
   colors: number[],
 ) {
-  const [x, width, floor] = drive;
+  const [x, width, floor, run] = drive;
   const half = width / 2;
-  const edges = [x - half, x + half].map((u) =>
-    firstContact(streets.walk, frame, u),
+  const edges = [x - half, x + half].map(
+    (u) => run ?? firstContact(streets.walk, frame, u),
   );
   if (
     edges.some(
@@ -225,6 +226,7 @@ function driveway(
     span: new T.Vector4(half + 0.026, -0.09, ...edges),
   });
   const long = Math.max(...edges);
+  // No path leads to a well, but nothing grows over it either.
   walks.push({
     origin: [origin.x, origin.z],
     u: [ux, uz],
@@ -254,6 +256,10 @@ function driveway(
     return p;
   };
   const start = -0.115;
+  if (run) {
+    well(run);
+    return;
+  }
   const ends = [-half, half].map((u, i) => {
     const v = edges[i],
       outer = u + Math.sign(u) * 0.095;
@@ -269,6 +275,39 @@ function driveway(
     return { low, high };
   });
   quad(ends[0].low, ends[0].high, ends[1].high, ends[1].low, "#726f69");
+
+  /** Walls around a landing before the door, and the steps that lead down to it. */
+  function well(run: number) {
+    for (const side of [-1, 1]) {
+      const u = side * half,
+        outer = u + side * 0.12;
+      const [near, away] = [start, run].map((v) => ({
+        low: pt(u, v, floor),
+        inner: far(u, v, 0.1),
+        outer: far(outer, v, 0.1),
+        foot: far(outer, v, -0.2),
+      }));
+      quad(near.low, away.low, away.inner, near.inner, "#91877a");
+      quad(near.inner, away.inner, away.outer, near.outer, "#c2b7a3");
+      quad(near.outer, away.outer, away.foot, near.foot, "#807870");
+    }
+    const across = (v: number, h: number) =>
+      [-half, half].map((u) => pt(u, v, h)) as [T.Vector3, T.Vector3];
+    const landing = 0.75,
+      risers = Math.max(2, Math.round(-floor / 0.19));
+    const deep = (run - landing) / risers;
+    let [a, b] = across(start, floor),
+      [c, d] = across(landing, floor);
+    quad(a, c, d, b, "#7d7a73");
+    for (let i = 1; i <= risers; i++) {
+      const v = landing + (i - 1) * deep,
+        h = i === risers ? 0.012 : floor * (1 - i / risers);
+      [a, b] = across(v, h);
+      quad(c, a, b, d, "#827c72");
+      [c, d] = across(v + deep, h);
+      quad(a, c, d, b, "#a39b8d");
+    }
+  }
 }
 
 // Triangles of a flat outline in space, seen along its main axis.

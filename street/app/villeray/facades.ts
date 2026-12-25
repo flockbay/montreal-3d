@@ -11,6 +11,7 @@ import type { ShopFront } from "./shopFronts";
 type XYZ = [number, number, number];
 type YardKind =
   "iron_fence" | "picket_fence" | "chain_link" | "low_wall" | "hedge";
+export type Drive = [x: number, width: number, floor: number, run?: number];
 export type Drawing = {
   name: string;
   roof: number;
@@ -33,8 +34,9 @@ export type Drawing = {
   // Height of each remaining part above the ground in the middle of the roof.
   levels?: number[];
   paving?: Point[];
-  drive?: XYZ;
-  drives?: XYZ[];
+  drive?: Drive;
+  /** Driveways below grade, and wells before a basement door, which say how far they run. */
+  drives?: Drive[];
   plaque?: [number, number, number, number];
   brick: string;
   iron: string;

@@ -142,3 +142,4 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [ ] Check [Énergir’s mapping terms](https://energir.com/fr/municipalites/amenagement-territoire/amenagement-territoire) for local gas mains and public 3D use before requesting files. No request has been sent.
 - [x] Redraw parking signs after the city's sign catalogue. [Permit sectors come from the borough's map](LEARNINGS.md#permit-sectors).
 - [ ] Expand storefront signs and review cycle paths and pavement markings against street photos.
+- [ ] Keep the curve of a stair in the room it has beside a neighbour, and look again at [the homes still held back](LEARNINGS.md#what-a-drawing-could-not-hold). Two on De Chateaubriand (8539–8541, 8545–8547) lost windows in the last build: find out why.

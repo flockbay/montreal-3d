@@ -35,6 +35,10 @@ KINK = 0.015
 BUMP = 2.4
 # Metres along the street within which two placements of one photo agree.
 SAME_PLACE = 1.5
+# How many places the viewer can open in the ground.
+CUTS = 255
+# The well before a basement door: how far it runs from the wall, and how much wider it is on either side.
+WELL, BESIDE = 1.9, 0.12
 CREDIT = "House reader · reconstructed façades"
 CITY = "VdM"
 
@@ -50,6 +54,10 @@ def sink(d, plan):
         d["boxes"].append([u, -drop / 2, -0.12, width, drop, 0.12, plan["garage"]])
         for y in (0.012, drop * 0.5):
             d["boxes"].append([u, -y, -0.05, width, 0.03, 0.04, "#352f29"])
+    for a, b, floor in plan.get("wells", []):
+        u, width, drop = (a + b - l - r) * scale / 2, (b - a) * scale, floor / 100
+        drives.append([u, width + 2 * BESIDE, -drop, WELL])
+        d["boxes"].append([u, -drop / 2, -0.12, width, drop, 0.12, plan["door"]])
     if drives:
         d["drives"] = drives
         # Facing and steps in front of a lowered door would hang over the driveway.
@@ -454,6 +462,9 @@ def release(streets, refused=()):
     for d in added:
         # A roof the city already measured as pitched keeps its own slopes.
         d.pop("pitched", None)
+    cuts = sum(len(d.get("drives", ())) for d in current + added)
+    if cuts > CUTS:
+        raise ValueError(f"{cuts} driveways and wells below grade, and the viewer can cut {CUTS}")
     combined = json.dumps(rounded([without_slivers(d) for d in current + added]), allow_nan=False, separators=(",", ":")).encode()
     target.write_bytes(gzip.compress(combined, mtime=0))
     credits.write_text(attribution(credits.read_text(), names, ids))

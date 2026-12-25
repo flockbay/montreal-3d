@@ -960,3 +960,35 @@ Rooftop equipment is placed by its whole turned footprint, 0.5 m inside its own 
 **Limitations.** The judge is a model. A sample of its verdicts was checked by eye. The usual faults were a stair on the wrong side, a missing mansard and invented balcony posts.
 
 **Next test.** Read the 180 once more with the judge's remark in hand, and release those that pass both verdicts.
+
+## What a drawing could not hold
+
+**Question.** Can the homes taken down after two verdicts be drawn soundly when the reader sees the judge's remarks?
+
+**Inputs.** 298 homes held back so far: the 180 above and 118 from earlier rounds. Each was read again from its own photo with the remarks about its last drawing in hand, drawn, photographed and judged twice beside that drawing.
+
+**Causes.** Often the reading was right and the drawing had no place for it.
+
+- **Lower wings.** A home had one roof height, so a low garage or side wing rose to the main roof. A wing now has a [wall of its own](neighbourhood/house_drawing.py), its own height and its own band.
+- **Two stairs.** Only the first stair was kept. A second one that starts level with it is now drawn, and two that meet at a landing share the last run.
+- **Stairs on the wrong side.** The builder ignored which end of the balcony a stair leaves. A curved or turning stair now [leaves that end and comes back](neighbourhood/house_climb.py) in front of the balcony. A straight one along the wall does not: tried on two homes, it was worse on both.
+- **Stairs through a neighbour.** The room beside a front now ends at the building next door. Fifteen stairs that ran up to 2 m into its wall moved.
+- **Basement doors.** A door below the yard was cut off by the lawn. It now opens on a sunken landing with walls and steps.
+
+**Outcome.** 288 of the 298 could be drawn, and 124 passed both verdicts. Two of these were already published in a hand-reviewed drawing that was closer, and keep it. The other homes keep the drawing or the plain front they had. 34 published homes whose drawing moved were judged the same way: 21 were better, 13 were not, mostly where a stair gave up its curve to stay out of a wall.
+
+**Limitations.** The judge is a model, and the sheets were checked by eye. Two published homes on De Chateaubriand lost windows in this build for a reason that was not found, and are held back. What remains wrong is mostly curved stairs drawn straight, side balconies, stepped gables and wide blank walls behind trees.
+
+**Next test.** Stairs that keep their curve in the room they have, then the homes where only the stair was refused.
+
+## Forecourts and first programs
+
+**Question.** What still holds up the first live view and a long drag?
+
+**Inputs.** The viewer at phone size in Chrome on the mini, with the processor slowed three or four times, and paired pictures of eight views before and after.
+
+**Outcome.** The paving before the homes was laid in one go for each yard. It is now kept per yard and laid a few milliseconds per frame. Water, cycle routes and what answers a tap are made while the workers start, and the first programs link earlier. A twentieth of the frames of a long drag took over 28 ms, where it was 44, and the worst about 52. The first live view came after about 5.4 s on a slow connection and processor, where it took 6.1. Page memory stays level along a long drag. The pictures are the same but for moving water.
+
+**Limitations.** No real iPhone was measured. What remains of the opening is mostly the outlines of the homes (about 600 ms) and the plain blocks (about 475 ms), both in workers.
+
+**Next test.** The same drag on a real iPhone.
