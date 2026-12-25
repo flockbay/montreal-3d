@@ -6,7 +6,7 @@ export type State = "off" | "tuning" | "playing" | "silent" | "blocked";
 export type Noise = { start(): void; stop(): void; wake(): void; end(): void };
 
 /** The share of the full volume that a station gets beside the engine. */
-const share = 0.7;
+const share = 0.9;
 const patience = 9000;
 
 /** Plays one station at a time, straight from the broadcaster. Nothing is kept. */

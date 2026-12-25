@@ -206,4 +206,4 @@ export const frequencyOf = ({ frequency, band }: Station) =>
   `${band === "FM" ? frequency.toFixed(1) : frequency} ${band}`;
 /** The volume from 0 to 1 that brings a station to the loudness of the others. */
 export const levelOf = ({ loudness }: Pick<Station, "loudness">) =>
-  Math.min(1, 10 ** ((-19 - loudness) / 20));
+  Math.min(1, 10 ** ((-17 - loudness) / 20));

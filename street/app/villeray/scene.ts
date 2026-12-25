@@ -41,6 +41,7 @@ import { lumber, type Lumber } from "./driving/lumber";
 import { lightThings } from "./driving/loose";
 import { pileup, type Pile } from "./driving/pile";
 import { carToTake, ride, type Ride } from "./driving/ride";
+import { notches, radio, turnRadio } from "./driving/radio/knob";
 import { carSound, noSound, type CarSound } from "./driving/sound";
 import { views } from "./driving/follower";
 import { beside, gazedAt, gazeNow, setGaze, type Gaze } from "./driving/gaze";
@@ -49,6 +50,7 @@ import {
   gazed,
   motorsOf,
   pads,
+  strolled,
   rumble,
   shakeOf,
   type Hands,
@@ -530,6 +532,17 @@ export async function start(
       ? undefined
       : motorsOf(inHand().find((p) => p?.index === controller.chosen)),
   );
+  // Whether a button holds the radio open, and how slowly time runs meanwhile.
+  let tuning = false,
+    lull = 1;
+  const leaned = notches();
+  /** The radio follows the hands: the arrow to the left holds it open, as in Grand Theft Auto. */
+  function tuneBy(now: Hands | undefined) {
+    const held = Boolean(wheel && !paused && now && now.cross[0] < 0);
+    if (held !== tuning) turnRadio((tuning = held) ? "hold" : "letGo");
+    const turned = leaned(radio.open && now ? now.right[0] : 0);
+    if (turned) turnRadio(turned);
+  }
   let hands: Hands | undefined,
     listening = 0,
     told = "";
@@ -570,12 +583,14 @@ export async function start(
     if (!hands) {
       if (!had) return;
       motors.stop();
+      tuneBy(undefined);
       if (wheel && helmed.device !== "keys") pause(true);
       tellHelm("keys");
       turn();
       return;
     }
     if (hands.busy) tellHelm(hands.make);
+    tuneBy(hands);
     for (const press of hands.presses)
       if (press === "door") {
         if (paused) pause(false);
@@ -583,6 +598,11 @@ export async function start(
         else void drive(walking ? 6 : 60);
       } else if (!wheel) continue;
       else if (press === "pause") pause(!paused);
+      else if (radio.open) {
+        if (press === "back") turnRadio("previous");
+        else if (press === "view") turnRadio("next");
+        else if (press === "cross") turnRadio("flip");
+      }
       else if (press === "view" && !paused) changeView();
       else if (press === "view" && paused) repair();
       else if (press === "cross" && paused) pause(false);
@@ -928,13 +948,16 @@ export async function start(
     const began = performance.now();
     frame = 0;
     if (!beat.due(time, Boolean(wheel) && !paused && !opening)) return proceed();
-    const dt = Math.min(0.075, (time - last) / 1000);
+    const real = Math.min(0.075, (time - last) / 1000);
     last = time;
+    // Whoever looks for a station keeps some of their eyes on the road.
+    lull += ((wheel && radio.open ? 0.4 : 1) - lull) * Math.min(1, real * 9);
+    const dt = real * lull;
     const key = (s: string) => Number(keys.has(s));
     if (wheel) {
       if (!paused) driveOn(wheel, dt);
     } else if (walking) {
-      const [across, down] = hands?.left ?? [0, 0],
+      const [across, down] = hands ? strolled(hands) : [0, 0],
         [around, over] = gazedAt(...gazed(hands?.right ?? [0, 0]));
       const travel =
         T.MathUtils.clamp(
@@ -969,7 +992,7 @@ export async function start(
       camera.rotation.set(pitch, yaw, 0, "YXZ");
       if (forward || keys.size || hands?.busy) turn();
     } else {
-      const [across, down] = hands?.left ?? [0, 0];
+      const [across, down] = hands ? strolled(hands) : [0, 0];
       const ahead = key("w") - key("s") - curved(down),
         right = key("d") - key("a") + curved(across);
       if (ahead || right) {
@@ -1185,7 +1208,7 @@ export async function start(
         1,
       ),
       wheel: thumb || typed || stick,
-      handbrake: keys.has(" ") || Boolean(hands?.handbrake),
+      handbrake: keys.has(" ") || Boolean(hands?.handbrake && !radio.open),
       direct: Boolean(thumb || (!typed && stick)),
     };
     const fences = !fenced && lanes.fences();
@@ -1223,7 +1246,7 @@ export async function start(
       if (shake) motors.shake(shake);
     }
     trail?.follow(dt, at, winter);
-    const [around, over] = gazed(hands?.right ?? [0, 0]);
+    const [around, over] = gazed((!radio.open && hands?.right) || [0, 0]);
     at.camera.lean(...gazedAt(-around, over));
     // It waits for as long as the picture is held.
     if (down) at.camera.look(0, 0);
@@ -1252,6 +1275,7 @@ export async function start(
   function pause(on: boolean) {
     if (!wheel || paused === on) return;
     paused = on;
+    turnRadio("close");
     keys.clear();
     motors.stop();
     wheel.sound.pause(on);
@@ -1382,6 +1406,7 @@ export async function start(
   /** Leaves the car where it is. */
   function leaveCar() {
     if (!wheel) return;
+    turnRadio("close");
     wheel.sound.park();
     wheel.at.leave();
     motors.stop();
@@ -1849,6 +1874,16 @@ export async function start(
         if (!e.repeat) changeView();
         return;
       }
+      if (wheel && key === "q") {
+        if (!e.repeat) turnRadio("hold");
+        return;
+      }
+      if (radio.open && ["arrowleft", "arrowright", "enter"].includes(key)) {
+        e.preventDefault();
+        if (key !== "enter") turnRadio(key === "arrowleft" ? "previous" : "next");
+        else if (!e.repeat) turnRadio("flip");
+        return;
+      }
       if (key === "c") lookingBack = true;
       // The space bar is the handbrake, never a press on the last button.
       if (wheel && key === " ") e.preventDefault();
@@ -1862,6 +1897,7 @@ export async function start(
     (e) => {
       const key = e.key.toLowerCase();
       keys.delete(key);
+      if (key === "q") turnRadio("letGo");
       if (key === "c") lookingBack = false;
     },
     options,
@@ -1871,7 +1907,8 @@ export async function start(
     () => {
       keys.clear();
       forward = thumb = 0;
-      lookingBack = false;
+      lookingBack = tuning = false;
+      turnRadio("close");
       motors.stop();
     },
     options,

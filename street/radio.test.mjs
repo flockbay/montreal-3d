@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import test from "node:test";
 import { dial } from "./app/villeray/driving/radio/dial.ts";
+import { heedKnob, notches, onRadio, radio, turnRadio } from "./app/villeray/driving/radio/knob.ts";
 import { receiver } from "./app/villeray/driving/radio/receiver.ts";
 import { songOf } from "./app/villeray/driving/radio/song.ts";
 import { levelOf, stations } from "./app/villeray/driving/radio/stations.ts";
@@ -147,6 +148,32 @@ test("closing without a choice forgets the steps", async () => {
   assert.equal(it.at, 1);
 });
 
+test("the knob fetches the radio at its first turn, which is not lost", () => {
+  let called = 0;
+  const heard = [];
+  onRadio(() => called++);
+  turnRadio("letGo");
+  turnRadio("close");
+  assert.equal(called, 0, "nothing is fetched for a radio nobody asked for");
+  turnRadio("hold");
+  turnRadio("letGo");
+  assert.ok(called > 0);
+  const leave = heedKnob((turn) => heard.push(turn));
+  turnRadio("next");
+  assert.deepEqual(heard, ["hold", "letGo", "next"]);
+  radio.open = true;
+  leave();
+  assert.ok(!radio.open);
+});
+
+test("a stick pushed aside is one step, and the next needs it back", () => {
+  const turned = notches();
+  assert.deepEqual(
+    [0.2, 0.7, 1, 0.5, 0.1, -0.4, -0.9, 0].map(turned),
+    [undefined, "next", undefined, undefined, undefined, undefined, "previous", undefined],
+  );
+});
+
 /** Stands in for an audio element: `behave` says what a stream does. */
 function set(behave, { active = true, steady = false } = {}) {
   const time = clock(),
@@ -187,8 +214,8 @@ function set(behave, { active = true, steady = false } = {}) {
   return { it, element, time, asked, noise, hears, activate: () => (active = true) };
 }
 const [one, two] = [
-  { id: "one", streams: ["a", "b"], loudness: -19 },
-  { id: "two", streams: ["c"], loudness: -9 },
+  { id: "one", streams: ["a", "b"], loudness: -17 },
+  { id: "two", streams: ["c"], loudness: -7 },
 ];
 
 test("a station fades in after the noise, and as loud as the others", async () => {
