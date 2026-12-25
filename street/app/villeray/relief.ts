@@ -6,7 +6,7 @@ const depths: Record<string, number> = {
   rough_brick: 0.007,
   mixed_brick: 0.007,
   long_brick: 0.006,
-  painted_brick: 0.0045,
+  painted_brick: 0.0032,
   cut_stone: 0.007,
   rough_stone: 0.026,
   stucco: 0.004,

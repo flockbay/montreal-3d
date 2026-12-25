@@ -797,6 +797,12 @@ function flightParts(b: Bench, d: Drawing) {
   }
 }
 
+/** Whether a box of a home drawn by hand is a pane: a thin sheet, grey without warmth. */
+function isPane([, , , w, h, depth, color]: Box) {
+  const [r, g, b] = channels(color);
+  return depth <= 0.06 && Math.min(w, h) > 0.25 && Math.max(r, g, b) - Math.min(r, g, b) < 14 && b >= r && r > 50 && r < 125;
+}
+
 /** The number of each door of a home, from left to right, as far as its address tells. */
 export function doorNumbers(name: string, doors: number) {
   const [first, last = first] = (name.match(/^\d+(?:[–-]\d+)?/)?.[0].split(/[–-]/) ?? []).map(Number);
@@ -932,7 +938,9 @@ export function craft(d: Drawing): Drawing {
     if (spent.has(i)) return;
     place.set(i, b.boxes.length);
     const [, , , w, h, depth, color, tilt, turn, surface] = box;
-    if (paths.has(i) || surface !== undefined || Math.min(w, h, depth) < 0.025)
+    if (!d.parts?.length && isPane(box))
+      b.boxes.push([...(box.slice(0, 6) as [number, number, number, number, number, number]), pane, tilt ?? 0, turn ?? 0, glazed]);
+    else if (paths.has(i) || surface !== undefined || Math.min(w, h, depth) < 0.025)
       b.boxes.push(box);
     else
       b.boxes.push([

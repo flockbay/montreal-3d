@@ -84,12 +84,12 @@ vec3 weathered(vec3 c) {
     float end=min(pane.x,1.-pane.x)*paneSize.x;
     float ends=smoothstep(0.,.05,end)*smoothstep(.26,.09,end);
     float side=smoothstep(0.,.07,end);
-    dirt=side*(.2+.55*ends+2.6*run)*(1.-smoothstep(.1,1.,drop/paneSize.y+run*1.2));
+    dirt=side*(.28+.62*ends+3.2*run)*(1.-smoothstep(.1,1.,drop/paneSize.y+run*1.2));
     dirt+=.3*side*exp(-drop*22.);
   } else if (wallMark<2.5) {
     // Splashes and salt at the foot of a wall.
     float high=pane.y*paneSize.y-buried+run*.9;
-    dirt=.62*smoothstep(.55,.0,high)+.25*smoothstep(1.3,.2,high);
+    dirt=.7*smoothstep(.5,.0,high)+.32*smoothstep(1.3,.2,high);
   } else if (wallMark>3.5) dirt=(.3+3.4*run)*exp(-drop/paneSize.y*2.6)*smoothstep(1.,.75,drop/paneSize.y);
   float shade=dot(c,vec3(.3,.6,.1));
   return mix(c,mix(vec3(shade),c,.55)*.42+vec3(.012,.011,.009),clamp(dirt,0.,.85));
@@ -101,6 +101,8 @@ vec3 chamfered(vec3 normal) {
   float near=1.-smoothstep(.004,.014,max(pixel.x,pixel.y));
   if (near<=0.) return normal;
   vec2 lean=smoothstep(vec2(.011),vec2(0.),to)-smoothstep(vec2(.011),vec2(0.),from);
+  // The sides of a stair are many boxes, one behind the other, and read as one wall.
+  if (sideways>.5) lean.x=0.;
   vec3 p=-vViewPosition, a=dFdx(p), b=dFdy(p);
   vec2 u=dFdx(from), v=dFdy(from);
   float turn=sign(u.x*v.y-u.y*v.x);
@@ -137,9 +139,9 @@ vec3 roomBehind(vec2 spot, vec3 out_, vec3 look, vec2 own) {
   float low_=step(at.y,-.25+.2*fract(dice*17.))*step(.8,at.z);
   tone=mix(tone,vec3(.13,.12,.12)+.1*fract(dice*vec3(11.,7.,5.)),low_*.8);
   // Here and there somebody left a lamp on.
-  float lamp=step(.84,fract(dice*43.7));
+  float lamp=step(.88,fract(dice*43.7));
   vec2 bulb=vec2((at.x-low.x)/(high.x-low.x)-.3-.4*fract(dice*19.),at.y-1.15);
-  lamplight=lamp*tone*vec3(1.,.74,.44)*(.1+.5*exp(-5.*dot(bulb,bulb)));
+  lamplight=lamp*tone*vec3(1.,.74,.44)*(.045+.4*exp(-6.*dot(bulb,bulb)));
   return tone*(.05+.34*exp(-at.z*.62));
 }
 vec3 behindGlass(int kind) {
@@ -212,7 +214,7 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.tiles = { value: tiles };
     shader.vertexShader =
-      "attribute float surface;\nvarying vec2 wallSpot;\nvarying vec2 pane;\nflat varying vec2 paneSize;\nflat varying float wallTile, wallMark, buried;\nflat varying vec3 wallAlong, wallDown;\n" +
+      "attribute float surface;\nvarying vec2 wallSpot;\nvarying vec2 pane;\nflat varying vec2 paneSize;\nflat varying float wallTile, wallMark, buried, sideways;\nflat varying vec3 wallAlong, wallDown;\n" +
       shader.vertexShader.replace(
         "#include <uv_vertex>",
         `#include <uv_vertex>
@@ -226,13 +228,14 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
         wallTile=code-100.*wallMark;
         // How deep the foot of a wall lies in the ground, in units of four metres.
         buried=4.*(surface-code);
+        sideways=abs(normal.x);
         pane=uv;
         paneSize=vec2(length(abs(normal.x)>.5 ? instanceMatrix[2].xyz : instanceMatrix[0].xyz),length(abs(normal.y)>.5 ? instanceMatrix[2].xyz : instanceMatrix[1].xyz));
         wallAlong=normalize((modelViewMatrix*vec4(along,0.)).xyz);
         wallDown=normalize((modelViewMatrix*vec4(abs(normal.y)>.5 ? instanceMatrix[2].xyz : vec3(0.,-1.,0.),0.)).xyz);`,
       );
     shader.fragmentShader =
-      "precision mediump sampler2DArray;\nuniform sampler2DArray tiles;\nvarying vec2 wallSpot;\nvarying vec2 pane;\nflat varying vec2 paneSize;\nflat varying float wallTile, wallMark, buried;\nflat varying vec3 wallAlong, wallDown;\n" +
+      "precision mediump sampler2DArray;\nuniform sampler2DArray tiles;\nvarying vec2 wallSpot;\nvarying vec2 pane;\nflat varying vec2 paneSize;\nflat varying float wallTile, wallMark, buried, sideways;\nflat varying vec3 wallAlong, wallDown;\n" +
       relief +
       joints +
       shader.fragmentShader

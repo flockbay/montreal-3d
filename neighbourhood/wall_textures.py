@@ -173,8 +173,9 @@ def draw(name):
         face = np.clip(inner / 1.8 + 0.5, 0, 1)[..., None]
         fine, broad = grain(rng, 0.8, 1.0), grain(rng, 7, 1.0)
         stones = tinted(rng, label, 34, 0.2, 0.06, outliers=0.1) * np.exp(0.07 * fine + 0.09 * broad)[..., None]
-        joints = 1.2 * np.exp(grain(rng, 0.8, 0.05))[..., None] * flat
+        joints = 1.34 * np.exp(grain(rng, 0.8, 0.05))[..., None] * flat
         height = np.sqrt(np.clip(inner / 11, 0, 1)) * (0.75 + 0.03 * fine + 0.08 * broad)
+        stones = stones * (0.8 + 0.2 * np.clip(inner / 6, 0, 1))[..., None]
         return stones * face + joints * (1 - face), height
     # Large panels with a dark open joint.
     label, inner, count = units(rng, 2, 2, 3, shift=0)
