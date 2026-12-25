@@ -8,8 +8,8 @@ const looks: Record<Kind, [number, number, number, number, string]> = {
   dust: [0.22, 1.5, 0.3, 1.1, "#98907f"],
   snow: [0.12, 0.95, 0.4, 0.7, "#f4f8ff"],
   breath: [0.1, 0.85, 0.3, 1.5, "#dfe5ec"],
-  steam: [0.18, 1.25, 0.34, 1.6, "#d9dde0"],
-  fumes: [0.2, 1.7, 0.5, 2.3, "#26272a"],
+  steam: [0.1, 0.6, 0.3, 1.7, "#d9dde0"],
+  fumes: [0.12, 0.95, 0.42, 2.3, "#26272a"],
 };
 
 /** Smoke, dust, snow and the marks of tyres, drawn in two calls. */

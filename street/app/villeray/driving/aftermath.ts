@@ -10,6 +10,8 @@ const splinters = ["#dfe9e6", "#a9c0ba", "#f4faf8"].map((c) => new T.Color(c)),
 /** From here on a pushed-in front lets off steam, and further on smoke. */
 const steams = 0.5,
   smokes = 0.85;
+/** So many seconds after the last hit the steam begins, and takes as long again to thicken. */
+const calm = 1.5;
 
 /** What crashes throw about: sparks, glass, scraps of plastic, and the steam of a broken engine. */
 export function aftermath(
@@ -22,16 +24,23 @@ export function aftermath(
   luck: () => number = Math.random,
 ) {
   let due = 0,
-    turn = 0;
+    turn = 0,
+    now = 0;
+  // When each car was last hit.
+  const struck = new Map<number, number>();
   function throwAbout(dt: number) {
     for (let i = 0; i < pile.clashing; i++) {
-      const { x, y, z, nx, nz, hard, rub, vx, vz, glass } = pile.clashes[i];
+      const { x, y, z, nx, nz, hard, rub, vx, vz, glass, a, b } = pile.clashes[i];
       const floor = ground(x, z),
         at = [x, floor + y, z] as const;
       if (rub > 4) {
         const many = Math.min(5, rub * dt * 9);
         const count = Math.floor(many) + Number(luck() < many % 1);
         if (count) fire.fly(count, [x, floor + 0.25 + luck() * 0.5, z], [vx * 0.5 + nx * 1.5, 1, vz * 0.5 + nz * 1.5], 2.6, floor);
+      }
+      if (hard > 2) {
+        struck.set(a, now);
+        struck.set(b, now);
       }
       if (hard < 5) continue;
       fire.fly(Math.round(Math.min(34, hard * 1.6)), at, [nx * hard * 0.25 + vx * 0.3, 1.6, nz * hard * 0.25 + vz * 0.3], 1.5 + hard * 0.26, floor);
@@ -61,6 +70,8 @@ export function aftermath(
       if (harm.front < steams || !most) continue;
       const [u, v, w, heading, model] = fleet.row(car);
       if (Math.abs(u - x) > 70 || Math.abs(w - z) > 70) continue;
+      const since = now - (struck.get(car) ?? -Infinity);
+      if (since < calm) continue;
       most--;
       // Each has its turn, and the worse it is the more often.
       if ((turn + car) % 3 && harm.front < smokes) continue;
@@ -75,8 +86,8 @@ export function aftermath(
           v + tall,
           w - Math.sin(heading) * reach + (luck() - 0.5) * 0.6,
         ],
-        way: [(by?.vx ?? 0) * 0.3 + (luck() - 0.5) * 0.4, 0.9 + luck() * 0.7, (by?.vz ?? 0) * 0.3 + (luck() - 0.5) * 0.4],
-        strength: 0.35 + harm.front * 0.6,
+        way: [(by?.vx ?? 0) * 0.6 + (luck() - 0.5) * 0.3, 1.1 + luck() * 0.7, (by?.vz ?? 0) * 0.6 + (luck() - 0.5) * 0.3],
+        strength: (0.35 + harm.front * 0.6) * Math.min(1, since / calm - 0.9),
       });
     }
     turn++;
@@ -84,6 +95,7 @@ export function aftermath(
   return {
     /** Goes on for a moment around a viewer. */
     advance(dt: number, x: number, z: number) {
+      now += dt;
       throwAbout(dt);
       smoulder(dt, x, z);
     },
