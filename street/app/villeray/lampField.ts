@@ -1,0 +1,206 @@
+import type { Chore } from "./chores.ts";
+
+/** A street lamp: where its pole stands, which way its arm points, tall or not, and its kind. */
+export type Lamp = readonly [x: number, z: number, heading: number, tall: number, led?: number];
+/** Something low that throws light on the sidewalk: where, which way, and how bright. */
+export type Spill = readonly [x: number, z: number, heading: number, strength: number];
+
+// The near map covers so many metres each way, a point for each, in tiles.
+export const fieldSize = 512;
+const tile = 64,
+  across = fieldSize / tile;
+/** How high lamps hang, for the height at which their light ends. */
+export const headHeight = 8.6;
+/** Metres from its pole at which nothing is left of a lamp. */
+const reach = 30,
+  spillReach = 9;
+// The map of the whole district, in points of four metres.
+export const wide = { width: 1024, height: 896, step: 4 };
+
+/** Where the light of a lamp comes from. */
+export function headOf([x, z, heading, tall]: Lamp) {
+  const out = tall ? 2.95 : 2.4;
+  return { x: x + Math.cos(heading) * out, z: z - Math.sin(heading) * out, up: tall ? 9.15 : 7.55 };
+}
+
+/**
+ * What falls on level ground some metres along the road and across it from a lamp, 1 right below a
+ * low one. Street lenses throw their light along the road and little of it at the homes behind.
+ */
+export function poolOf(along: number, ahead: number, up: number) {
+  const u = along / 1.75,
+    v = ahead / (ahead < 0 ? 0.95 : 1.35),
+    far = (along * along + ahead * ahead) / (reach * reach);
+  if (far >= 1) return 0;
+  const low = 7.55 / up;
+  return low * low * (1 + (u * u + v * v) / (up * up)) ** -1.5 * (1 - far) ** 2;
+}
+
+/** Adds the flow of a lamp's light at a spot to `sum`: eastward, down and southward. */
+function shed(lamp: Lamp, x: number, z: number, sum: Float64Array) {
+  const { x: hx, z: hz, up } = headOf(lamp);
+  const dx = hx - x,
+    dz = hz - z;
+  if (dx * dx + dz * dz > reach * reach) return;
+  const c = Math.cos(lamp[2]),
+    s = -Math.sin(lamp[2]);
+  const pool = poolOf(dx * -s + dz * c, -(dx * c + dz * s), up);
+  // The lower the light comes in, the more of it falls on whatever stands upright.
+  sum[0] += (pool * dx) / (up - 1.5);
+  sum[1] += pool;
+  sum[2] += (pool * dz) / (up - 1.5);
+}
+function spread([x, z, heading, strength]: Spill, u: number, v: number, sum: Float64Array) {
+  const dx = x - u,
+    dz = z - v,
+    far = Math.hypot(dx, dz);
+  if (far > spillReach) return;
+  const c = Math.cos(heading),
+    s = -Math.sin(heading),
+    ahead = -(dx * c + dz * s);
+  if (ahead < -0.3) return;
+  const pool = (strength * (1 - far / spillReach) ** 2) / (1 + (far * far) / 5);
+  sum[0] += (pool * dx) / 2.2;
+  sum[1] += pool;
+  sum[2] += (pool * dz) / 2.2;
+}
+
+const float = new Float32Array(1),
+  bits = new Uint32Array(float.buffer);
+/** A number as the sixteen bits in which the chip keeps it. */
+export function half(value: number) {
+  float[0] = Math.max(-60000, Math.min(60000, value));
+  const f = bits[0],
+    sign = (f >>> 16) & 0x8000,
+    e = ((f >>> 23) & 255) - 112;
+  if (e <= 0) return e < -10 ? sign : sign | (((f & 0x7fffff) | 0x800000) >> (14 - e));
+  return sign | (e << 10) | ((f >>> 13) & 0x3ff);
+}
+
+/**
+ * The light of all street lamps on the ground, as pictures that every shader reads once for each
+ * point, however many lamps there are. The near one follows the viewer a tile at a time.
+ */
+export function lampField(
+  lamps: readonly Lamp[],
+  ground: (x: number, z: number) => number,
+) {
+  const near = new Uint16Array(fieldSize * fieldSize * 4),
+    far = new Uint8Array(wide.width * wide.height);
+  const cells = new Map<string, { lamps: Lamp[]; spills: Spill[] }>();
+  const cell = (i: number, j: number) => {
+    const key = `${i},${j}`;
+    let found = cells.get(key);
+    if (!found) cells.set(key, (found = { lamps: [], spills: [] }));
+    return found;
+  };
+  const share = <R extends readonly number[]>(row: R, room: number, to: "lamps" | "spills") => {
+    const [x, z] = row;
+    for (let i = Math.floor((x - room) / tile); i * tile <= x + room; i++)
+      for (let j = Math.floor((z - room) / tile); j * tile <= z + room; j++)
+        (cell(i, j)[to] as unknown as R[]).push(row);
+  };
+  for (const lamp of lamps) share(lamp, reach + 3, "lamps");
+  // Which tile of the world lies in each place of the picture.
+  const held = new Map<string, string>();
+  const place = (n: number) => ((n % across) + across) % across;
+  const sum = new Float64Array(3),
+    flow = new Float32Array(tile * tile * 3);
+  /** Works out one tile, a light at a time. */
+  function* fill(i: number, j: number): Chore<readonly [left: number, top: number]> {
+    const { lamps, spills } = cell(i, j),
+      left = place(i) * tile,
+      top = place(j) * tile;
+    held.delete(`${place(i)},${place(j)}`);
+    flow.fill(0);
+    const all = [
+      ...lamps.map((lamp) => ({ ...headOf(lamp), room: reach, add: (x: number, z: number) => shed(lamp, x, z, sum) })),
+      ...spills.map((spill) => ({ x: spill[0], z: spill[1], room: spillReach, add: (x: number, z: number) => spread(spill, x, z, sum) })),
+    ];
+    for (const { x, z, room, add } of all) {
+      const from = (at: number, start: number) => Math.max(0, Math.floor(at - room - start * tile)),
+        to = (at: number, start: number) => Math.min(tile - 1, Math.ceil(at + room - start * tile));
+      for (let v = from(z, j); v <= to(z, j); v++)
+        for (let u = from(x, i); u <= to(x, i); u++) {
+          sum[0] = sum[1] = sum[2] = 0;
+          add(i * tile + u + 0.5, j * tile + v + 0.5);
+          const at = (v * tile + u) * 3;
+          flow[at] += sum[0];
+          flow[at + 1] += sum[1];
+          flow[at + 2] += sum[2];
+        }
+      yield;
+    }
+    // The ground is level enough to be asked for every eight metres.
+    const steps = tile / 8 + 1,
+      low = new Float64Array(steps * steps);
+    for (let b = 0; b < steps; b++)
+      for (let a = 0; a < steps; a++) low[b * steps + a] = ground(i * tile + a * 8, j * tile + b * 8);
+    for (let v = 0; v < tile; v++) {
+      if (v % 16 === 0) yield;
+      for (let u = 0; u < tile; u++) {
+        const p = (u % 8) / 8,
+          q = (v % 8) / 8,
+          at = (v >> 3) * steps + (u >> 3),
+          from = (v * tile + u) * 3,
+          to = ((top + v) * fieldSize + left + u) * 4;
+        near[to] = half(flow[from]);
+        near[to + 1] = half(flow[from + 1]);
+        near[to + 2] = half(flow[from + 2]);
+        near[to + 3] = half((low[at] * (1 - p) + low[at + 1] * p) * (1 - q) + (low[at + steps] * (1 - p) + low[at + steps + 1] * p) * q);
+      }
+    }
+    held.set(`${place(i)},${place(j)}`, `${i},${j}`);
+    return [left, top];
+  }
+  /** The nearest tile that is missing around a place. */
+  function missing(x: number, z: number) {
+    const [i0, j0] = [Math.round(x / tile) - across / 2, Math.round(z / tile) - across / 2];
+    let best: [number, number] | undefined,
+      least = Infinity;
+    for (let i = i0; i < i0 + across; i++)
+      for (let j = j0; j < j0 + across; j++) {
+        if (held.get(`${place(i)},${place(j)}`) === `${i},${j}`) continue;
+        const away = Math.max(Math.abs((i + 0.5) * tile - x), Math.abs((j + 0.5) * tile - z));
+        if (away < least) [best, least] = [[i, j], away];
+      }
+    return best && { tile: best, away: least - tile / 2 };
+  }
+  return {
+    near,
+    far,
+    tile,
+    missing,
+    /** Works out one tile, and says at last where in the picture it went. */
+    fill,
+    /** Other light than that of the lamps. The tiles it falls on are worked out anew. */
+    spill(rows: readonly Spill[]) {
+      const old = [...cells].filter(([, { spills }]) => spills.length);
+      for (const [, c] of old) c.spills = [];
+      for (const row of rows) share(row, spillReach, "spills");
+      const touched = new Set([...old.map(([key]) => key), ...[...cells].filter(([, { spills }]) => spills.length).map(([key]) => key)]);
+      for (const [spot, key] of held) if (touched.has(key)) held.delete(spot);
+    },
+    /** The map of the whole district, a few lamps at a time. */
+    *survey(): Chore {
+      const { width, height, step } = wide,
+        total = new Float32Array(width * height);
+      for (const [n, lamp] of lamps.entries()) {
+        const { x, z } = headOf(lamp);
+        const c = Math.floor(x / step + width / 2),
+          r = Math.floor(z / step + height / 2),
+          room = Math.ceil(reach / step);
+        for (let j = Math.max(0, r - room); j <= Math.min(height - 1, r + room); j++)
+          for (let i = Math.max(0, c - room); i <= Math.min(width - 1, c + room); i++) {
+            sum.fill(0);
+            shed(lamp, (i + 0.5 - width / 2) * step, (j + 0.5 - height / 2) * step, sum);
+            total[j * width + i] += sum[1];
+          }
+        if (n % 60 === 59) yield;
+      }
+      // Squared again by the shader, which leaves more steps for the dark.
+      for (let i = 0; i < total.length; i++) far[i] = Math.min(255, Math.round(255 * Math.sqrt(total[i] / 2)));
+    },
+  };
+}
+export type LampField = ReturnType<typeof lampField>;

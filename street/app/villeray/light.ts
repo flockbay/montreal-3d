@@ -1,5 +1,7 @@
 import * as T from "three";
-import { Pictures } from "./pictures.ts";
+import "./cityLights.ts";
+import type { Evening } from "./evening.ts";
+import { shadowSheets } from "./shadowCast.ts";
 import skies from "./skies.ts";
 
 // Two shadow maps share one sun: a sharp one around the viewer and a wide one
@@ -44,19 +46,37 @@ const patient = [300, 1500];
 /** The width under which a thing falls between the points of a shadow map. */
 export const finest = (map: T.Camera) => 0.2 * (map.userData.texel ?? 0);
 
-/**
- * A shadow map of the smallest kind that serves: nobody reads its colour, and 16 bits of
- * depth part heights a centimetre apart near the viewer.
- */
-function shadowSheet(size: number) {
-  const depthTexture = new T.DepthTexture(size, size, T.UnsignedShortType);
-  depthTexture.compareFunction = T.LessEqualCompare;
-  depthTexture.minFilter = depthTexture.magFilter = T.LinearFilter;
-  return new T.WebGLRenderTarget(size, size, {
-    format: T.RedFormat,
-    generateMipmaps: false,
-    depthTexture,
-  });
+// Seconds between two drawings of the near and the wide map as the sun moves on, at the least.
+const pauses = [0.3, 2.4];
+/** How far the sun may move before a shadow shows it: less when low, as shadows then run fast. */
+const steady = (height: number, i: number) =>
+  T.MathUtils.clamp(0.019 * height * height, 0.0009, 0.008) * (i ? 3.5 : 1);
+
+/** Coefficients of light from all around, turned about the vertical. */
+export function turned(from: T.Vector3[], angle: number, to: T.Vector3[]) {
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  to[0].copy(from[0]);
+  to[1].copy(from[1]);
+  for (const k of ["x", "y", "z"] as const) {
+    // From -z towards +x, as headings on a compass go.
+    const [z, x] = [from[2][k], from[3][k]];
+    to[2][k] = z * c + x * s;
+    to[3][k] = x * c - z * s;
+    const [xy, yz, zz, xz, xxyy] = [4, 5, 6, 7, 8].map((i) => from[i][k]);
+    to[4][k] = xy * c - yz * s;
+    to[5][k] = yz * c + xy * s;
+    // The rest as a square of numbers, turned from both sides.
+    const [p, q, r] = [xxyy * 0.546274 - zz * 0.315392, zz * 0.630784, xz * 0.546274];
+    const y = -xxyy * 0.546274 - zz * 0.315392;
+    const xx = p * c * c - 2 * r * c * s + q * s * s,
+      zz2 = p * s * s + 2 * r * c * s + q * c * c,
+      xz2 = (p - q) * c * s + r * (c * c - s * s);
+    to[6][k] = zz2 / 0.630784;
+    to[7][k] = xz2 / 0.546274;
+    to[8][k] = (xx - y) / 1.092548;
+  }
+  return to;
 }
 
 /** The sun with its shadow maps, and the light of the sky measured from its photograph. */
@@ -73,7 +93,21 @@ export function daylight(size: number) {
   const probe = new T.LightProbe();
   group.add(probe);
   const direction = new T.Vector3(0, 1, 0);
-  const placed = suns.map(() => ({ at: new T.Vector3(Infinity), extent: 0 }));
+  const placed = suns.map(() => ({
+    at: new T.Vector3(Infinity),
+    extent: 0,
+    reach: 1,
+    lift: { normalBias: 0.03, bias: 0 },
+  }));
+  const sheets = shadowSheets(size);
+  // Where the sun stood when each map was last asked for, and when that was.
+  const shown = suns.map(() => ({ way: new T.Vector3(), at: -Infinity }));
+  // Which maps show nothing of the place where the viewer is now.
+  const lost = [true, true];
+  // What a visit opens with, before the hour does anything to it.
+  const usual = { colour: new T.Color(1, 1, 1), power: 1, fill: 1, light: Array.from({ length: 9 }, () => new T.Vector3()) };
+  const around = Array.from({ length: 9 }, () => new T.Vector3());
+  let casts = true;
   // Which of the maps no longer show what casts a shadow.
   const stale = [true, true];
   // Which of them were set down elsewhere. These cannot wait.
@@ -104,11 +138,14 @@ export function daylight(size: number) {
     });
     sun.shadow.camera.userData.texel = texel;
     sun.shadow.camera.updateProjectionMatrix();
-    sun.shadow.normalBias = Math.max(0.03, texel * 1.3);
-    sun.shadow.bias = -0.35 * (texel / reach) - 0.00004;
     sun.target.updateMatrixWorld();
     sun.updateMatrixWorld();
-    placed[i] = { at: new T.Vector3(x, y, z), extent };
+    placed[i] = {
+      at: new T.Vector3(x, y, z),
+      extent,
+      reach,
+      lift: { normalBias: Math.max(0.03, texel * 1.3), bias: -0.35 * (texel / reach) - 0.00004 },
+    };
   }
   return {
     group,
@@ -122,10 +159,19 @@ export function daylight(size: number) {
      * Readies the maps that have to be drawn again, one in each frame unless they start from
      * nothing. While more is `coming` or the view is `moving`, what changed waits for it, though
      * not for long. The wide map waits longer: it takes the most work and only shows further off.
-     * Says whether there was one.
+     * On the move a map is drawn a part in each frame, out of sight. Says whether one is drawn whole.
      */
     refresh(render: T.WebGLRenderer, coming = false, moving = false) {
       const now = performance.now();
+      if (sheets.busy) {
+        // Whoever arrives somewhere else has no use for the rest of it.
+        if (moving && !lost.includes(true)) {
+          render.shadowMap.needsUpdate = true;
+          return false;
+        }
+        const left = sheets.drop();
+        if (left >= 0) stale[left] = moved[left] = true;
+      }
       const due = stale.map((old, i) => {
         if (!old) return false;
         since[i] = Math.min(since[i], now);
@@ -137,13 +183,27 @@ export function daylight(size: number) {
       const empty = suns.some((s) => !s.shadow.map);
       suns.forEach(({ shadow }, i) => {
         if (!stale[i] || (i !== first && !empty)) return;
-        shadow.map ??= shadowSheet(size);
+        shadow.map ??= sheets.sheet();
         shadow.needsUpdate = true;
+        shown[i].way.copy(direction);
+        shown[i].at = now;
         stale[i] = moved[i] = false;
         since[i] = Infinity;
       });
-      return (render.shadowMap.needsUpdate = true);
+      render.shadowMap.needsUpdate = true;
+      if (moving && !empty && !lost[first]) {
+        sheets.begin(first, suns[first], placed[first].lift);
+        return false;
+      }
+      suns.forEach(({ shadow }, i) => {
+        if (!shadow.needsUpdate) return;
+        Object.assign(shadow, placed[i].lift);
+        lost[i] = false;
+      });
+      return true;
     },
+    /** Draws the maps that `refresh` asked for. Called while a picture begins. */
+    cast: sheets.cast,
     /** Moves the shadow maps to the view. */
     follow(x: number, y: number, z: number, range: number) {
       const extents = [
@@ -157,8 +217,10 @@ export function daylight(size: number) {
           at.distanceTo(spot) < extent * 0.22 &&
           e <= extent * 1.25 &&
           e >= extent * 0.7
-        )
-          return;
+        ) {
+          const { way, at } = shown[i];
+          if (!casts || way.angleTo(direction) < steady(direction.y, i) || performance.now() - at < pauses[i] * 1000) return;
+        } else if (!(at.distanceTo(spot) < extent * 0.9 && e < extent * 2)) lost[i] = true;
         place(i, x, y, z, e);
         stale[i] = moved[i] = true;
       });
@@ -179,6 +241,9 @@ export function daylight(size: number) {
         s.color.set(color);
         s.intensity = sun;
       }
+      usual.colour.set(color);
+      usual.power = sun;
+      usual.fill = fill;
       // A camera set for daylight sees the shade less blue than it is.
       probe.sh.coefficients.forEach((c, i) => {
         c.fromArray(skies[sky].light[i]);
@@ -188,75 +253,47 @@ export function daylight(size: number) {
         );
       });
       probe.intensity = fill;
+      probe.sh.coefficients.forEach((c, i) => usual.light[i].copy(c));
       for (const p of placed) p.extent = 0;
+    },
+    /** The light of an hour, on top of what was `set`. The sky has `turned` since a visit opened. */
+    shine(hour: Evening, angle: number) {
+      const { sun, moon, moonlit, tint } = hour;
+      const before = direction.y,
+        way = direction.clone().fromArray(moonlit ? hour.moonWay : hour.way);
+      // Below the horizon nothing casts a shadow, but a shader still wants a sun above the ground.
+      way.y = Math.max(way.y, 0.035);
+      way.normalize();
+      casts = moonlit ? moon > 0.02 : sun[0] > 0.004;
+      // The moon takes over from the sun in a moment when neither shines.
+      if (way.angleTo(direction) > 0.2 && before) stale.fill(true);
+      direction.copy(way);
+      suns.forEach((s, i) => {
+        if (moonlit) s.color.setRGB(0.6, 0.74, 1);
+        else s.color.setRGB(usual.colour.r * sun[0], usual.colour.g * sun[1], usual.colour.b * sun[2]);
+        s.intensity = moonlit ? 0.13 * moon : usual.power;
+        s.position.copy(s.target.position).addScaledVector(way, placed[i].reach);
+        s.updateMatrixWorld();
+      });
+      turned(usual.light, angle, around);
+      const mean = (usual.light[0].x * 0.3 + usual.light[0].y * 0.6 + usual.light[0].z * 0.1) * hour.own;
+      const flat = Math.hypot(hour.way[0], hour.way[2]) || 1,
+        low = 0.22 * (1 - hour.night);
+      probe.sh.coefficients.forEach((c, i) => {
+        const own = [1, 0.3, (low * hour.way[2]) / flat, (low * hour.way[0]) / flat][i] ?? 0;
+        c.copy(around[i]).multiplyScalar(1 - hour.own);
+        c.x = (c.x + own * mean * (i > 1 ? 1.5 : 1)) * tint[0];
+        c.y = (c.y + own * mean) * tint[1];
+        c.z = (c.z + own * mean * (i > 1 ? 0.5 : 1)) * tint[2];
+      });
+      probe.intensity = usual.fill * hour.fill;
+    },
+    /** How much of the light comes from the sun or the moon, for shadows that are drawn by hand. */
+    get share() {
+      const c = suns[0].color,
+        straight = suns[0].intensity * (c.r * 0.3 + c.g * 0.6 + c.b * 0.1);
+      return Math.min(1, straight / (4 * probe.intensity + 0.0001));
     },
   };
 }
 export type Daylight = ReturnType<typeof daylight>;
-
-/** The photographed sky, drawn behind everything. Brightness is in units of the mean sky. */
-export function skyDome(phone: boolean, changed: () => void) {
-  const uniforms = {
-    photo: { value: null as T.Texture | null },
-    peak: { value: 6 },
-    haze: { value: new T.Color() },
-    strength: { value: 1 },
-    tidy: { value: 0 },
-  };
-  const dome = new T.Mesh(
-    new T.SphereGeometry(1, 48, 24),
-    new T.ShaderMaterial({
-      uniforms,
-      side: T.BackSide,
-      depthWrite: false,
-      depthTest: true,
-      vertexShader: `
-        varying vec3 way;
-        void main() {
-          way = position;
-          vec4 p = projectionMatrix * vec4( mat3( viewMatrix ) * position, 1. );
-          gl_Position = p.xyww;
-        }`,
-      fragmentShader: `
-        uniform sampler2D photo;
-        uniform float peak, strength, tidy;
-        uniform vec3 haze;
-        varying vec3 way;
-        void main() {
-          vec3 d = normalize( way );
-          vec2 uv = vec2( atan( d.x, -d.z ) / 6.2831853 + .5, clamp( asin( clamp( d.y, 0., 1. ) ) / 1.5707963, .002, .998 ) );
-          vec3 light = pow( textureLod( photo, uv, 0. ).rgb, vec3( 2.2 ) ) * peak;
-          light = mix( haze, light, smoothstep( -.004, .075, d.y ) );
-          // Clouds low in the photo are a little mauve.
-          light.g *= 1. + .045 * tidy * ( 1. - smoothstep( .1, .6, d.y ) );
-          // The picture keeps few bits for each colour, and a smooth sky would show the steps.
-          float grain = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - .5;
-          gl_FragColor = vec4( light * strength * ( 1. + .03 * grain ), 1. );
-        }`,
-    }),
-  );
-  dome.frustumCulled = false;
-  dome.renderOrder = 100;
-  dome.castShadow = dome.receiveShadow = false;
-  const photos = new Map<Sky, T.Texture>();
-  return Object.assign(dome, {
-    uniforms,
-    async show(sky: Sky) {
-      uniforms.peak.value = skies[sky].peak;
-      uniforms.tidy.value = sky === "summer" ? 1 : 0;
-      uniforms.haze.value.fromArray(skies[sky].horizon);
-      if (sky === "summer") uniforms.haze.value.setRGB(0.9, 1.03, 1.2);
-      if (!photos.has(sky)) {
-        const map = await new Pictures().loadAsync(
-          `/sky/${sky}${phone ? "-phone" : ""}.webp`,
-        );
-        map.wrapS = T.RepeatWrapping;
-        map.generateMipmaps = false;
-        map.minFilter = T.LinearFilter;
-        photos.set(sky, map);
-      }
-      uniforms.photo.value = photos.get(sky)!;
-      changed();
-    },
-  });
-}
