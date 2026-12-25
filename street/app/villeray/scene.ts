@@ -1340,7 +1340,7 @@ export async function start(
     (e) => {
       if (!walking || down?.id !== e.pointerId) return;
       if (wheel) {
-        wheel.at.look(
+        wheel.at.camera.look(
           (down.dx - e.clientX) * 0.005,
           (e.clientY - down.dy) * 0.004,
         );
