@@ -89,6 +89,36 @@ export function leaning(left: P3, right: P3, above: P3) {
   return new Frame(left, r, n, up);
 }
 
+/** A plant of the bed: leaves arch out from its middle, and a bright colour stands above them as blossoms. */
+function tuft(kit: Kit, [x, y, z]: P3, s: number, color: string, seed: number) {
+  const blossoms = parseInt(color.slice(1, 3), 16) > 0x90;
+  const leaf: [Finish, Finish] = blossoms ? [["gravel", "#33481f"], ["gravel", "#4a642d"]] : [["gravel", shaded(color, 0.72)], ["gravel", shaded(color, 1.18)]];
+  const start = chance(seed) * 6.28;
+  for (let i = 0; i < 9; i++) {
+    // An outer ring that hangs over the soil, and an inner one that stands.
+    const inner = i > 4,
+      a = start + (i * 6.28) / (inner ? 4 : 5) + chance(seed + i * 0.37) * 0.7,
+      long = s * (inner ? 0.8 : 1.45) * (0.8 + 0.4 * chance(seed + i * 0.71)),
+      high = s * (inner ? 1.5 : 0.75),
+      wide = s * 0.34;
+    const [c, d] = [Math.cos(a), Math.sin(a)];
+    const at = (along: number, side: number, up: number): P3 => [x + c * along - d * side, y + up, z + d * along + c * side];
+    const mid = long * 0.55;
+    kit.face([at(0, 0, high * 0.35), at(mid, wide, high), at(long, 0, high * 0.72), at(mid, -wide, high)], leaf[inner ? 1 : 0]);
+  }
+  if (!blossoms) return;
+  for (let i = 0; i < 5; i++) {
+    const a = start + i * 2.4,
+      r = s * 0.95 * Math.sqrt((i + 0.3) / 5),
+      w = s * (0.34 + 0.16 * chance(seed + i * 0.53)),
+      h = y + s * (1.75 - 0.5 * (i / 5));
+    const [u, v] = [x + Math.cos(a) * r, z + Math.sin(a) * r];
+    kit.face([[u - w, h, v], [u, h + w * 0.35, v + w], [u + w, h, v], [u, h - w * 0.35, v - w]], ["gravel", shaded(color, 0.85 + 0.4 * chance(seed + i * 0.91))]);
+  }
+}
+const shaded = (color: string, k: number) =>
+  "#" + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(color.slice(i, i + 2), 16) * k)).toString(16).padStart(2, "0")).join("");
+
 /** A low concrete bed with planting, its outline from left to right as seen from outside. */
 export function bed(kit: Kit, outline: P2[], h: number, { curb = 0.32, bloom = ["#a8662c", "#465e30", "#3f562b", "#50683a"], every = 0.42 } = {}) {
   const base = Math.min(...outline.map(([u, v]) => kit.ground(u, v)));
@@ -109,7 +139,7 @@ export function bed(kit: Kit, outline: P2[], h: number, { curb = 0.32, bloom = [
       const p: P2 = [u + (chance(++n) - 0.5) * 0.3, v + (chance(n + 0.5) - 0.5) * 0.3];
       if (!inside(p)) continue;
       const s = 0.11 + chance(n * 1.7) * 0.1;
-      kit.lathe([p[0], base + h - 0.12, p[1]], [[s * 0.7, 0], [s, s * 0.55], [s * 0.6, s * 1.1], [0, s * 1.25]], 6, ["gravel", bloom[Math.floor(chance(n * 2.3) * bloom.length)]]);
+      tuft(kit, [p[0], base + h - 0.12, p[1]], s, bloom[Math.floor(chance(n * 2.3) * bloom.length)], n * 3.1);
     }
 }
 

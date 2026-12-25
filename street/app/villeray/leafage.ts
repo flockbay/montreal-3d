@@ -383,6 +383,8 @@ const leafColour = /* glsl */ `
   leafPaint *= .2 + .3 * sprayTone.r + .56 * sprayTone.r * sprayTone.r;
   // City foliage is olive under its dust. Autumn colours keep their strength.
   leafPaint = mix( leafPaint, mix( vec3( dot( leafPaint, vec3( .3, .6, .1 ) ) ), leafPaint, .83 ) * vec3( 1.04, 1., .96 ), smoothstep( 1., 1.25, leafPaint.g / max( leafPaint.r, .001 ) ) );
+  // Dry autumn leaves are thin, and glow even where the crown shades them.
+  leafPaint *= 1. + .5 * smoothstep( .95, 1.5, leafPaint.r / max( leafPaint.g, .001 ) ) * ( 1.2 - sprayTone.r );
   diffuseColor.rgb = mix( leafPaint, diffuseColor.rgb * vec3( .075, .07, .066 ) * ( .6 + sprayTone.r ), leafWood );
   float caught = smoothstep( .1, .5, leafLight.w + dot( leafLight.xyz, normalize( viewMatrix[ 1 ].xyz ) ) - .35 * leafOwn );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .8, .84, .9 ), snow * caught * .85 * ( 1. - leafWood ) );
