@@ -15,6 +15,15 @@ Every tree, sign, lamp, pole and piece of furniture was tested against the roadw
 - *Limits.* De Castelnau was rebuilt in 2026 and no photo shows it since. The raised islands are paved with a pit around each tree, while the real ones are planted. The drawn track of Christophe-Colomb still passes within 0.7 m of three trees.
 - *Next test.* Compare the same words with the coordinates in another borough.
 
+<a id="bixi-stations"></a>
+## 2026-12-25 | Where along the kerb does a BIXI station stand, when the open feed only gives a point?
+
+The live feed knew 6 stations here, because it was fetched in winter. Copies in the Internet Archive from June and November 2026 give 41, and the one from December gives the 7 that stay for the winter. [The bake](neighbourhood/bixi.py) lays each as a row of its real number of docks; [the rows that dated photographs show](neighbourhood/bixi_seen.json) win over the rule.
+
+- *Outcome.* 25 of the 42 rows were read from Mapillary panoramas unrolled onto the ground. Docks stand 0.76 m apart. The row is on the street its name gives first, starts a few metres past the corner with the poster and runs away from it. Checked against those 25, that rule alone finds the right side of the street for 20 and the middle of the row to 5.5 m (median).
+- *Counterexamples.* The point of the feed can be 25 m from the row. The rule fails on Lajeunesse, where the station faces the cycle track from the other side, and where a station stands on a bulge or a small square.
+- *Limits.* 17 rows, one of them the winter place of a station seen in summer, follow the rule only. The bicycles in the docks are invented.
+- *Next test.* Look at those 17 when photographs from the summer of 2027 appear, and take the lists again each May and December.
 <a id="ground-materials"></a>
 ## 2026-12-25 | Can shader detail alone make the ground and the trees hold up from behind the car?
 

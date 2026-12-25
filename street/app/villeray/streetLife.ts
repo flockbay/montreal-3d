@@ -26,6 +26,8 @@ import { signalLamps } from "./bustle/lamps";
 import type { DrivenTown } from "./driving/town";
 import { light, tumble, type Light, type Spot } from "./driving/loose";
 import type { Body } from "./driving/car";
+import { bikeShare } from "./stations";
+import { crowds, onGround } from "./stationPlan";
 
 export type Life = Outfit & Surface & { cars: Car[] };
 type Cut = { axis: T.Vector4; span: T.Vector4 };
@@ -56,6 +58,7 @@ export function streetLife(
   let cars: Awaited<ReturnType<typeof carFleet>> | undefined,
     things: ReturnType<typeof outfit> | undefined,
     road: ReturnType<typeof roadworks> | undefined,
+    rented: ReturnType<typeof bikeShare> | undefined,
     painted = true;
   // Where the viewer looks, and from how far; nothing is known before the first view.
   let view: [x: number, z: number, range: number] | undefined;
@@ -101,6 +104,7 @@ export function streetLife(
           // A car left behind at speed is out of the way by itself.
           (walking && Math.abs(ridden?.pace ?? 0) < 4 ? crowded : undefined),
       );
+    rented?.follow(eye);
     if (!things || !road || !view) return;
     const [x, z, range] = view;
     things.visible = road.details.visible = range < close;
@@ -159,8 +163,9 @@ export function streetLife(
         ground(x, z + 2) - ground(x, z - 2),
       ) > 0.56;
     const free = life.cars.filter(
-      ([x, z]) =>
+      ([x, z, h]) =>
         !steep(x, z) &&
+        !crowds(x, z, h) &&
         !cuts.some(({ axis, span }) => {
           const u = (x - axis.x) * axis.z + (z - axis.y) * axis.w,
             v = (z - axis.y) * axis.z - (x - axis.x) * axis.w;
@@ -173,6 +178,7 @@ export function streetLife(
     );
     cars = await carFleet(free, ground, snow, mirror, phone, signal);
     things = outfit(life, ground, snow, mirror, phone, work);
+    rented = bikeShare(ground, snow, mirror, phone);
     const base = (
       rows: number[][],
       long: number,
@@ -211,6 +217,7 @@ export function streetLife(
           .around(x, z, phone ? 75 : 115)
           .map((c) => [c[0], c[2], c[3], ...cleared.halves[Math.floor(c[4])]]),
       (x, z) =>
+        onGround(x, z, 0.3, (s) => s.winter) ||
         cuts.some(({ axis, span }) => {
           const u = (x - axis.x) * axis.z + (z - axis.y) * axis.w,
             v = (z - axis.y) * axis.z - (x - axis.x) * axis.w;
@@ -244,6 +251,7 @@ export function streetLife(
     const parts = [
       cars,
       things,
+      rented,
       road,
       contacts,
       beneath,
@@ -266,6 +274,7 @@ export function streetLife(
   signal.addEventListener("abort", () => {
     cars?.dispose();
     things?.dispose();
+    rented?.dispose();
     road?.dispose();
     mirror.dispose();
     folk?.dispose();
@@ -308,6 +317,8 @@ export function streetLife(
     street() {
       return cars && solid && { fleet: cars.fleet, things: solid };
     },
+    /** The station of rented bicycles that a look meets first. */
+    rented: (ray: T.Ray, limit: number) => rented?.pick(ray, limit),
     /** Sends something light flying before a car. */
     knockOver(kind: Light, row: Spot, by: Body) {
       if (!things) return;
@@ -347,6 +358,8 @@ export function streetLife(
           town,
           many,
           () => snow.value > 0.5,
+          Math.random,
+          onGround,
         );
         const lit = signalLamps(about.turns.values(), kerb, phone ? 40 : 60);
         lit.visible = false;
@@ -465,6 +478,7 @@ export function streetLife(
       mirror
         .show(sky, season === "winter" ? 1 : 0)
         .catch(() => console.warn("Reflections unavailable"));
+      rented?.follow(eye);
     },
   });
 }

@@ -15,6 +15,7 @@ import {
 } from "./placards";
 import { sidewalkRise } from "./slabs";
 import type { Reflections } from "./reflections";
+import { weathered } from "./weathered";
 import type { Light, Spot as Place } from "./driving/loose";
 
 type Spot = [x: number, z: number, heading: number];
@@ -28,7 +29,6 @@ export type Outfit = {
   buses: [...Spot, shelter: number][];
   racks: Spot[];
   post: Spot[];
-  bixi: [...Spot, docks: number][];
   /** 0 blue or 1 green ones that bend, 2 black ones that stay all winter. */
   bollards: [x: number, z: number, kind: number][];
   /** Plates for riders: 0 a cycle lane, 1 a street that is shared. */
@@ -148,45 +148,7 @@ export function outfit(
     new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }),
   );
   solid.shadowSide = T.DoubleSide;
-  solid.onBeforeCompile = (shader) => {
-    shader.uniforms.snow = snow;
-    shader.vertexShader =
-      "attribute vec3 finish; varying vec3 stuff; varying float up; varying vec3 spotAt;\n" +
-      shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\nstuff=finish; up=normal.y; spotAt=position;",
-      );
-    shader.fragmentShader =
-      "uniform float snow; varying vec3 stuff; varying float up; varying vec3 spotAt;\n" +
-      shader.fragmentShader
-        .replace(
-          "#include <color_fragment>",
-          `#include <color_fragment>
-          vec3 lit=diffuseColor.rgb*stuff.z;
-          float wear=sin(spotAt.x*31.)*sin(spotAt.y*9.7+spotAt.x*3.)*sin(spotAt.z*29.);
-          diffuseColor.rgb*=1.+.09*wear*step(stuff.x,.99);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.81,.88),snow*smoothstep(.55,.8,up)*step(stuff.x,.99));`,
-        )
-        .replace(
-          "#include <roughnessmap_fragment>",
-          "float roughnessFactor=stuff.x;",
-        )
-        .replace(
-          "#include <metalnessmap_fragment>",
-          "float metalnessFactor=stuff.y;",
-        )
-        .replace(
-          "#include <emissivemap_fragment>",
-          "totalEmissiveRadiance+=lit;",
-        )
-        .replace(
-          "#include <lights_fragment_maps>",
-          T.ShaderChunk.lights_fragment_maps.replace(
-            "iblIrradiance += getIBLIrradiance( geometryNormal );",
-            "",
-          ),
-        );
-  };
+  weathered(solid, snow);
   const objects = new T.Mesh(emptySurface(), solid);
   objects.castShadow = objects.receiveShadow = true;
   const sheet = placardSheet(data.names);
@@ -379,48 +341,6 @@ export function outfit(
       stand(p);
       make.mailbox(kit);
     }
-    if (!winter)
-      for (const s of near(data.bixi)) {
-        yield;
-        // Stations stand on the road along the kerb.
-        const n = Math.min(23, s[3]);
-        const [x, z, h] = s;
-        const rx = Math.sin(h),
-          rz = Math.cos(h);
-        for (let i = 0; i < n; i++) {
-          yield;
-          const u = (i - n / 2) * 0.66;
-          const [px, pz] = [x + rx * u, z + rz * u];
-          kit.stand(px, ground(px, pz) + sidewalkRise, pz, h);
-          make.dock(kit);
-          if (luckOf(px, pz) < 0.6) {
-            kit.stand(
-              px - Math.cos(h) * 0.42,
-              ground(px, pz) + sidewalkRise + 0.03,
-              pz + Math.sin(h) * 0.42,
-              h,
-            );
-            make.bicycle(
-              kit,
-              {
-                colour: luckOf(pz, px) < 0.3 ? "#2a5f9e" : "#8c9295",
-                rough: 0.35,
-                metal: 0.3,
-              },
-              true,
-              0,
-            );
-          }
-        }
-        const u = (n / 2 + 0.8) * 0.66;
-        kit.stand(
-          x + rx * u,
-          ground(x + rx * u, z + rz * u) + sidewalkRise,
-          z + rz * u,
-          h,
-        );
-        make.kiosk(kit);
-      }
     for (const b of near(data.bins, reach * 0.7)) {
       yield;
       stand(b, 0.02);

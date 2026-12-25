@@ -74,7 +74,10 @@ their condition, green lanes and traffic signals.
 https://donnees.montreal.ca
 Fences, gates, sheds, weeds and yard things along the back lanes are drawn by this
 project on the city's lot lines (assessment units, CC BY 4.0). No record shows their kind.
-BIXI Montréal, GBFS open data: station places and sizes.
+BIXI Montréal, GBFS open data: names, places and sizes of the stations of June, November and
+December 2026, from the copies that the Internet Archive kept. Where a row stands along its
+kerb was read from volunteers' street photographs on Mapillary (CC BY-SA 4.0) or follows from
+those. Bicycles, docks and posters are drawn by this project, which BIXI has no part in.
 https://gbfs.velobixi.com/gbfs/gbfs.json
 Cars: eleven models, simplified, repainted, without badges, names, police and company
 markings, and given Québec plates. The makers of the real cars have no part in this.

@@ -75,6 +75,7 @@ export type Place = {
   tree?: ReturnType<typeof import("./forest").treeInfo>;
   shop?: Shop;
   pole?: Pole;
+  station?: import("./stationPlan").Station;
   route?: Route;
   name: string;
   x: number;

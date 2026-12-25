@@ -42,6 +42,8 @@ export function bustle(
   many: Bustling,
   winter: () => boolean,
   luck: () => number = Math.random,
+  /** Whether rented bicycles stand within so many metres. */
+  docked: (x: number, z: number, room: number) => boolean = () => false,
 ) {
   const cell = 16;
   const key = (i: number, j: number) => i * 4096 + j;
@@ -55,8 +57,9 @@ export function bustle(
     if (here) here.push(row);
     else parked.set(k, [row]);
   }
-  /** Whether a parked car stands within so many metres. */
+  /** Whether a parked car or a rented bicycle stands within so many metres. */
   function taken(x: number, z: number, room: number) {
+    if (docked(x, z, room)) return true;
     const reach = 2.8 + room;
     for (let u = Math.floor((x - reach) / cell); u <= Math.floor((x + reach) / cell); u++)
       for (let v = Math.floor((z - reach) / cell); v <= Math.floor((z + reach) / cell); v++)
@@ -77,7 +80,7 @@ export function bustle(
   const ways = footways(
     plan,
     network,
-    (x, z) => town.under(x, z) === "walk" && !town.solid.posted(x, z, 0.35),
+    (x, z) => town.under(x, z) === "walk" && !town.solid.posted(x, z, 0.35) && !docked(x, z, 0.3),
   );
   const cars = traffic(
     network,

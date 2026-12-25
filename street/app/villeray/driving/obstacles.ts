@@ -6,9 +6,15 @@ import { paceLost, paceToBreak } from "./timber.ts";
 export type Rooted = { index: number; girth: number };
 /** A tree that was hit, how hard, by what, and whether it broke. */
 export type Struck = Rooted & { broken: boolean; hard: number; by: Body };
-/** A straight piece of wall, or a post with its radius. */
+/** A straight piece of wall, or a post with its radius, which may not stand there all year. */
 export type Wall = [ax: number, az: number, bx: number, bz: number];
-export type Post = [x: number, z: number, radius: number, tree?: Rooted];
+export type Post = [
+  x: number,
+  z: number,
+  radius: number,
+  tree?: Rooted,
+  standing?: () => boolean,
+];
 
 const cell = 16;
 const key = (i: number, j: number) => i * 4096 + j;
@@ -19,6 +25,8 @@ export function obstacles() {
     posts = new Map<number, Post[]>();
   // Trees that lie on the ground, and those hit since the last question.
   const felled = new Set<Post>();
+  /** A felled tree, or something that is not there at this time of year. */
+  const gone = (p: Post) => felled.has(p) || p[4]?.() === false;
   let hits: Struck[] = [];
   /** Breaks a tree that a car runs into fast enough. Says how much speed that took. */
   function snap(b: Body, post: Post, x: number, z: number) {
@@ -74,7 +82,7 @@ export function obstacles() {
     posted: (x: number, z: number, room: number) =>
       posts
         .get(key(Math.floor(x / cell), Math.floor(z / cell)))
-        ?.some((p) => Math.hypot(p[0] - x, p[1] - z) < p[2] + room && !felled.has(p)) ?? false,
+        ?.some((p) => Math.hypot(p[0] - x, p[1] - z) < p[2] + room && !gone(p)) ?? false,
     /** The trees that were hit since this was last asked. */
     struck() {
       const all = hits;
@@ -104,7 +112,7 @@ export function obstacles() {
       };
       for (const post of posts.get(k) ?? []) {
         const [x, z, r, tree] = post;
-        if (Math.abs(x - b.x) + Math.abs(z - b.z) >= 9 || felled.has(post)) continue;
+        if (Math.abs(x - b.x) + Math.abs(z - b.z) >= 9 || gone(post)) continue;
         for (let n = 0; n < spots.length; n++) {
           const [u, v] = spots[n];
           const lost = tree && Math.hypot(u - x, v - z) < b.wide + r ? snap(b, post, u, v) : undefined;
@@ -141,7 +149,7 @@ export function obstacles() {
         x = u + ((x - u) / d) * least;
         z = v + ((z - v) / d) * least;
       };
-      for (const p of posts.get(k) ?? []) if (!felled.has(p)) from(p[0], p[1], p[2] + room);
+      for (const p of posts.get(k) ?? []) if (!gone(p)) from(p[0], p[1], p[2] + room);
       for (const [ax, az, bx, bz] of walls.get(k) ?? []) {
         const ex = bx - ax,
           ez = bz - az;

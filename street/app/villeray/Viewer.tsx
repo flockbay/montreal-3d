@@ -1063,6 +1063,34 @@ export default function Viewer() {
           </div>
         </div>
       )}
+      {selection?.station && (
+        <div className={s.card}>
+          <button
+            className={s.close}
+            aria-label="Dismiss station"
+            onClick={() => pick(null)}
+          >
+            <Icon id="close" />
+          </button>
+          <small>BIXI · Station {selection.station.id}</small>
+          <h2 lang="fr">{selection.station.name}</h2>
+          <strong>{selection.station.docks} docks</strong>
+          <p>
+            {!selection.station.winter
+              ? "Here from spring to autumn"
+              : selection.station.summer
+                ? "Here all year"
+                : "Here in winter only"}
+          </p>
+          <p className={s.credits}>
+            Name, size and place from BIXI Montréal&apos;s open feed of 2026.
+            The bicycles in the docks are invented.
+          </p>
+          <div className={s.actions}>
+            <button onClick={() => pick(null)}>Back to map</button>
+          </div>
+        </div>
+      )}
       {selection?.pole && (
         <div className={s.card}>
           <button
