@@ -492,6 +492,23 @@ export function carSound(
       lastRustle = now;
       shot("rustle", 0.2 + 0.4 * clamp(hard), { rate: vary(0.15) });
     },
+    /** Someone goes through the light around the zone: a soft swell, up on the way out and down on the way in. */
+    pass(out: boolean) {
+      if (over || (live && live.state !== "running")) return;
+      const now = at.currentTime,
+        g = gain(0, filter("lowpass", 1800, mix));
+      g.gain.setTargetAtTime(0.055, now, 0.09);
+      g.gain.setTargetAtTime(0, now + 0.32, 0.28);
+      for (const tone of [220, 330, 495]) {
+        const o = at.createOscillator();
+        o.frequency.setValueAtTime(tone * (out ? 1 : 1.335), now);
+        o.frequency.exponentialRampToValueAtTime(tone * (out ? 1.335 : 1), now + 0.6);
+        o.connect(g);
+        o.start(now);
+        o.stop(now + 1.9);
+        if (tone === 495) o.onended = () => g.disconnect();
+      }
+    },
     /** The engine goes off and the driver gets out. The street goes on. */
     park() {
       if (!engine || over) return;
@@ -540,6 +557,7 @@ export const noSound = (): CarSound => ({
   fell() {},
   snap() {},
   rustle() {},
+  pass() {},
   park() {},
   pause() {},
   wake() {},

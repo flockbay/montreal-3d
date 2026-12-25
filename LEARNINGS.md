@@ -1215,3 +1215,14 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **What failed.** The facing of a detection leans about 20 degrees towards the camera. Snapped to the street it was right for 65 of 74 stop signs. Detection classes have foreign names: "no parking" is a ban on lorries here, so each class was checked on photos first.
 
 **Limitations.** Older enamel plates, the yellow "Corridor scolaire" ovals and hours below turn signs are left out, because no record says where they are. The arrow below a cycle route always points ahead. The board of Parc Villeray stands at the nearest street, as its photo has no exact place.
+
+### The wall of light around the zone built in detail (2026-12-25)
+
+**Question.** How does someone see where the detailed part ends, and what happens to a car that goes on?
+
+- *Outline.* `neighbourhood/zone.py` starts from the boundary the map was cut out with. That line runs along the middle of the streets at the edge, where a wall would stand in the way of whoever drives along them. The outline moves out to the far kerb instead: every 4 m the drawn width of the street (over medians, with the motorway's decks) is measured, and the median over 48 m either way hides side streets. Closing and opening the shape with buffers left a bump at every crossing. The result is one ring of 108 corners, 10.4 km long, 5.75 km² inside, at least 1.7 m from any building. For a larger map: `python -m neighbourhood.zone <name>`.
+- *Light.* `zoneWall.ts` is one instanced drawing. Pure added light vanished on snow and against the sky, so it also takes a little of what shines through. From further than 720 m inside it is not drawn. On the map it is a line of constant width.
+- *Beyond.* A car could already leave the zone, but drove as on grass, went through every building and met an unseen wall 150 to 280 m later, at the edge of the map's rectangle. The ground outside had a ledge there of up to 4 m, because its cells are 64 m or wider. The first cells now lean on the district's own ground, the plain buildings stop a car, and one can go on to 2,750 by 2,500 m from the middle (2,190 by 1,990 m on phones, where low buildings end), where a line says that the map ends.
+- *Cost.* With and without the wall in turns: no difference beyond the noise of a shared machine (10.1 and 10.1 ms filling the screen on a desktop). Not measured on a real iPhone.
+
+**Limits.** Streets beyond are only painted, so grass there drives like asphalt. Trees and the motorway's columns out there are not solid.
