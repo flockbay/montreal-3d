@@ -217,7 +217,9 @@ function Wheel({
   const held = device !== "keys";
   return (
     <>
-      <div className={s.dash}>{children}</div>
+      <div className={s.dash} data-pad={held}>
+        {children}
+      </div>
       {paused ? (
         <Pause scene={scene} device={device} />
       ) : (
@@ -225,11 +227,19 @@ function Wheel({
           <p className={s.keys} key={device} data-pad={held}>
             {held ? (
               <>
-                <Button on={device} sign="brake" />
-                <Button on={device} sign="gas" /> drive
-                <Button on={device} sign="go" /> handbrake
-                <Button on={device} sign="view" /> camera
-                <Button on={device} sign="door" /> get out
+                <span>
+                  <Button on={device} sign="brake" />
+                  <Button on={device} sign="gas" /> drive
+                </span>
+                <span>
+                  <Button on={device} sign="go" /> handbrake
+                </span>
+                <span>
+                  <Button on={device} sign="view" /> camera
+                </span>
+                <span>
+                  <Button on={device} sign="door" /> get out
+                </span>
               </>
             ) : (
               <>

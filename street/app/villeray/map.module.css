@@ -658,9 +658,12 @@
   font-weight: 650;
   text-align: center;
 }
-.keys kbd:nth-of-type(n + 5),
-.keys[data-pad="true"] kbd:nth-of-type(n + 3) {
+.keys > kbd:nth-of-type(n + 5) {
   margin-left: 12px;
+}
+.keys[data-pad="true"] {
+  display: flex;
+  gap: 6px 14px;
 }
 .keys kbd.sign,
 .pause kbd.sign,
@@ -766,17 +769,14 @@
 @media (max-width: 480px) {
   .keys[data-pad="true"] {
     display: grid;
-    grid-template-columns: auto auto auto;
-    align-items: center;
-    gap: 5px 8px;
-    white-space: normal;
+    grid-template-columns: auto auto;
   }
 }
 @media (pointer: coarse) {
   .keys[data-pad="false"] {
     display: none;
   }
-  .dash {
+  .dash[data-pad="false"] {
     bottom: calc(max(20px, env(safe-area-inset-bottom)) + 150px);
   }
   .map > .pad,
@@ -841,7 +841,7 @@
   }
 }
 @media (pointer: coarse) and (orientation: landscape) {
-  .dash {
+  .dash[data-pad="false"] {
     bottom: max(20px, env(safe-area-inset-bottom));
   }
   .map > .pad {

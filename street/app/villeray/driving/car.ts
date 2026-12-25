@@ -155,8 +155,10 @@ function pullOf(b: Driven, gas: number, ahead: number, backing: boolean, dt: num
   b.shifting = Math.max(0, b.shifting - dt);
   b.settled += dt;
   if (b.gear > 0 && !b.shifting && b.settled > 0.55) {
-    // A light foot changes up early. Flooring it calls for a lower gear.
-    const up = b.gear < tops.length && share() > 0.46 + 0.49 * gas,
+    // A light foot changes up early, a braking one never. Flooring it calls
+    // for a lower gear.
+    const up =
+        !b.braking && b.gear < tops.length && share() > 0.46 + 0.49 * gas,
       down = b.gear > 1 && pace / tops[b.gear - 2] < 0.36 + 0.42 * gas;
     if (up || down) {
       b.gear += up ? 1 : -1;

@@ -57,6 +57,17 @@ test("the gears go up one by one, and the engine drops back each time", () => {
   assert.equal(car.gear, -1);
 });
 
+test("braking never changes up", () => {
+  const car = rolling(18);
+  car.gear = 2;
+  let highest = 2;
+  steps(3, (dt) => {
+    if (car.vx > 1) drive(car, { ...still, pedal: -0.5 }, road, dt);
+    highest = Math.max(highest, car.gear);
+  });
+  assert.equal(highest, 2);
+});
+
 test("a light foot changes up early", () => {
   const car = rolling(0);
   let most = 0;
