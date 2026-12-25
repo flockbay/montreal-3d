@@ -827,7 +827,6 @@ export async function start(
     if (trees.frontage)
       trees.frontage.visible = architecture.visible && !paths.snow.value;
     paths.courts.visible = paths.sidewalk.visible = r < 165;
-    paths.grass.follow(camera, y(camera.position.x, camera.position.z));
     if (close) close.visible = r < 165;
     fronts.visible = r < 165;
     if (poles) poles.visible = showSigns && r < 165;
@@ -847,6 +846,7 @@ export async function start(
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
+    paths.grass.follow(camera, y(camera.position.x, camera.position.z));
     const turned = sight.update(camera, walking && municipalOn);
     unscreened ||= turned;
     motion.moving =
