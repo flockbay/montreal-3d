@@ -1,21 +1,55 @@
-/** What a driver hears, made on the spot: the engine, the tyres, knocks and the horn. */
-export function carSound() {
-  const at = new AudioContext();
-  const all = at.createGain();
-  all.gain.value = 0.55;
-  all.connect(at.destination);
-  const gain = (value: number, to: AudioNode = all) => {
+import type { Season } from "../seasons.ts";
+import { engineLoops, turnsOf, type Motor } from "./engineLoops.ts";
+import type { Gauges } from "./gauges.ts";
+import type { Light } from "./loose.ts";
+import { heardFrom, nearestVoices, type Ear, type Passer } from "./passing.ts";
+import { isQuiet, onQuiet } from "./quiet.ts";
+import { sounds, type SoundName, type Sounds } from "./sounds.ts";
+import type { Ground } from "./town.ts";
+
+/** What else is heard at the wheel. */
+export type Hands = { honking: boolean; van: boolean };
+/** What goes on around someone in the street. */
+export type Around = {
+  passers: readonly Passer[];
+  season: Season;
+  /** The nearest crossing whose light lets people walk. */
+  crossing?: { x: number; z: number };
+  /** What someone on foot walks on. Nothing while they drive. */
+  foot?: Ground;
+};
+type Place = { x: number; z: number };
+type Loop = { source: AudioBufferSourceNode; gain: GainNode };
+
+const clamp = (v: number, low = 0, high = 1) => Math.max(low, Math.min(high, v));
+const between = (v: number, low: number, high: number) => clamp((v - low) / (high - low));
+const volume = 0.66;
+const horns = ["horn-a", "horn-b", "horn-c"] as const;
+const falls: Record<Light, SoundName> = {
+  bins: "bin",
+  stops: "post",
+  bollards: "plastic",
+  bikeSigns: "pole",
+};
+
+/** Everything someone hears who drives or walks in the streets. Begins inside the tap that starts it. */
+export function carSound(
+  at: BaseAudioContext = new AudioContext(),
+  luck: () => number = Math.random,
+) {
+  const live = at instanceof AudioContext ? at : undefined;
+  const phone = matchMedia("(pointer: coarse)").matches;
+  // With its switch on silent a phone stays silent, and someone's own music plays on.
+  const session = (navigator as { audioSession?: { type: string } }).audioSession;
+  if (live && session) session.type = "ambient";
+
+  const gain = (value: number, to: AudioNode) => {
     const g = at.createGain();
     g.gain.value = value;
     g.connect(to);
     return g;
   };
-  const filter = (
-    type: BiquadFilterType,
-    frequency: number,
-    to: AudioNode,
-    q = 1,
-  ) => {
+  const filter = (type: BiquadFilterType, frequency: number, to: AudioNode, q = 0.6) => {
     const f = at.createBiquadFilter();
     f.type = type;
     f.frequency.value = frequency;
@@ -23,116 +57,426 @@ export function carSound() {
     f.connect(to);
     return f;
   };
-  const tone = (type: OscillatorType, frequency: number, to: AudioNode) => {
-    const o = at.createOscillator();
-    o.type = type;
-    o.frequency.value = frequency;
-    o.connect(to);
-    o.start();
-    return o;
+  const squeeze = (
+    [threshold, knee, ratio, attack, release]: number[],
+    to: AudioNode,
+  ) => {
+    const c = at.createDynamicsCompressor();
+    c.threshold.value = threshold;
+    c.knee.value = knee;
+    c.ratio.value = ratio;
+    c.attack.value = attack;
+    c.release.value = release;
+    c.connect(to);
+    return c;
   };
-  const noise = at.createBuffer(1, at.sampleRate, at.sampleRate);
-  const grains = noise.getChannelData(0);
-  for (let i = 0; i < grains.length; i++) grains[i] = Math.random() * 2 - 1;
-  const hiss = (to: AudioNode) => {
-    const s = at.createBufferSource();
-    s.buffer = noise;
-    s.loop = true;
-    s.connect(to);
-    s.start();
-  };
-
-  const motor = gain(0),
-    muffler = filter("lowpass", 300, motor, 0.8);
-  const firing = [
-    tone("sawtooth", 40, gain(0.5, muffler)),
-    tone("square", 20, gain(0.3, muffler)),
-    tone("triangle", 80, gain(0.35, muffler)),
-  ];
-  const road = gain(0);
-  hiss(filter("lowpass", 420, road));
-  const squeal = gain(0);
-  hiss(filter("bandpass", 1150, squeal, 5));
-  const horn = gain(0),
-    bell = filter("lowpass", 1900, horn);
-  for (const f of [415, 523]) tone("sawtooth", f, gain(0.4, bell));
-  const set = (p: AudioParam, value: number, slow = 0.06) =>
+  const set = (p: AudioParam, value: number, slow = 0.05) =>
     p.setTargetAtTime(value, at.currentTime, slow);
 
-  const hidden = () =>
-    void (document.visibilityState === "hidden" ? at.suspend() : at.resume());
-  document.addEventListener("visibilitychange", hidden);
-  void at.resume();
+  const out = gain(0, at.destination);
+  const limit = squeeze([-4, 0, 20, 0.002, 0.09], out);
+  const mix = gain(0.62, squeeze([-20, 14, 2.6, 0.012, 0.24], limit));
+  const car = gain(1, mix),
+    street = gain(1, mix);
+  const muffler = filter("lowpass", 2500, car);
+  const motorbox = gain(0, muffler);
+  const tyres = filter("lowpass", 1200, car),
+    air = gain(1, car);
+
+  let all: Sounds | undefined,
+    paused = false,
+    over = false;
+  const loop = (name: SoundName, to: AudioNode, start = 0): Loop => {
+    const [from, long] = all!.at(name);
+    const source = at.createBufferSource(),
+      g = gain(0, to);
+    source.buffer = all!.buffer;
+    source.loop = true;
+    source.loopStart = from;
+    source.loopEnd = from + long;
+    source.connect(g);
+    source.start(at.currentTime, from + start * long);
+    return { source, gain: g };
+  };
+  const end = ({ source, gain }: Loop, slow = 0.05) => {
+    set(gain.gain, 0, slow);
+    source.stop(at.currentTime + slow * 8);
+    source.onended = () => gain.disconnect();
+  };
+  /** Plays a sound once. */
+  const shot = (
+    name: SoundName,
+    loud: number,
+    { rate = 1, pan = 0, to = mix as AudioNode, dull = 0, wait = 0 } = {},
+  ) => {
+    if (!all || loud < 0.004 || (live && live.state !== "running")) return;
+    const [from, long] = all.at(name);
+    const s = at.createBufferSource();
+    s.buffer = all.buffer;
+    s.playbackRate.value = rate;
+    const ends: AudioNode[] = [s];
+    let last = to;
+    if (pan) {
+      const p = at.createStereoPanner();
+      p.pan.value = clamp(pan, -1, 1);
+      p.connect(last);
+      ends.push(p);
+      last = p;
+    }
+    if (dull) ends.push((last = filter("lowpass", dull, last)));
+    const g = gain(loud, last);
+    ends.push(g);
+    s.connect(g);
+    s.start(at.currentTime + wait, from, long);
+    s.onended = () => ends.forEach((n) => n.disconnect());
+  };
+  const vary = (by: number) => 1 + (luck() * 2 - 1) * by;
+
+  // The car at hand.
+  let motor: Motor | undefined,
+    engine: { loops: Loop[]; voices: ReturnType<typeof engineLoops> } | undefined,
+    ready = 0,
+    gear = 1,
+    revs = 0,
+    lastKnock = 0,
+    lastHard = 0;
+  let road: Record<"road" | "loose" | "snow" | "wind" | "squeal", Loop> | undefined,
+    horn: Loop | undefined,
+    quietened = 1;
+
+  function sitIn(kind: Motor) {
+    motor = kind;
+    engine?.loops.forEach((l) => end(l));
+    const voices = engineLoops(kind);
+    // They all begin with the same stroke of the engine, so that they stay in step.
+    engine = { voices, loops: voices.names.map((n) => loop(n, motorbox)) };
+    horn && end(horn);
+    horn = loop(kind === "van" ? "horn-c" : "horn-a", mix);
+    horn.source.playbackRate.value = kind === "van" ? 0.86 : 1.03;
+    road ??= {
+      road: loop("road", tyres),
+      loose: loop("loose", tyres),
+      snow: loop("snow", tyres),
+      wind: loop("wind", air),
+      squeal: loop("squeal", car),
+    };
+    shot("door-close", 0.5);
+    shot(`start-${kind}`, 0.5, { wait: 0.32, dull: 4200 });
+    ready = at.currentTime + (kind === "van" ? 1.15 : 1.3);
+    motorbox.gain.cancelScheduledValues(at.currentTime);
+    motorbox.gain.setTargetAtTime(0, at.currentTime, 0.02);
+    motorbox.gain.setTargetAtTime(0.45, ready, 0.16);
+  }
+
+  // The street around.
+  const voices = nearestVoices(phone ? 3 : 6);
+  type Voice = {
+    id?: number;
+    engine: Record<Motor, Loop>;
+    roll: Loop;
+    tone: BiquadFilterNode;
+    pan: StereoPannerNode;
+    loud: GainNode;
+    since: number;
+    pitch: number;
+  };
+  let others: Voice[] | undefined;
+  let beds: Record<"birds" | "hush", Loop[]> | undefined,
+    chirp = 4,
+    tick = 0,
+    walked = 0,
+    foot = 0;
+  const heard: Ear = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0 };
+  let placed = -1;
+
+  function fillStreet() {
+    others = Array.from({ length: phone ? 3 : 6 }, (_, i) => {
+      const loud = gain(0, street);
+      const pan = at.createStereoPanner();
+      pan.connect(loud);
+      const tone = filter("lowpass", 1500, pan);
+      return {
+        engine: {
+          small: loop("small-on-2000", tone, (i * 0.37) % 1),
+          van: loop("van-on-1299", tone, (i * 0.61) % 1),
+        },
+        roll: loop("road", tone, (i * 0.23) % 1),
+        tone,
+        pan,
+        loud,
+        since: 0,
+        pitch: 1,
+      };
+    });
+    // The same recording from two of its places at once is wide, and takes the room of one.
+    const wide = (name: "birds" | "hush") =>
+      [-0.85, 0.85].map((side, i) => {
+        const pan = at.createStereoPanner();
+        pan.pan.value = side;
+        pan.connect(street);
+        return loop(name, pan, i / 2 + 0.03);
+      });
+    beds = { birds: wide("birds"), hush: wide("hush") };
+  }
+
+  const loudness = () => (isQuiet() || over ? 0 : volume);
+  function listen() {
+    if (!live || over) return;
+    if (document.visibilityState === "hidden" || isQuiet() || paused) return;
+    void live.resume().catch(() => {});
+    out.gain.cancelScheduledValues(at.currentTime);
+    set(out.gain, loudness(), 0.12);
+  }
+  const hidden = () => {
+    if (document.visibilityState === "hidden") void live?.suspend();
+    else listen();
+  };
+  const forget = onQuiet((quiet) => {
+    if (!quiet) return listen();
+    set(out.gain, 0, 0.03);
+    // A silent page needs no sound card.
+    setTimeout(() => isQuiet() && !over && void live?.suspend(), 250);
+  });
+  const touches = ["pointerup", "touchend", "click", "keydown"];
+  // A phone may stop the sound for a call, and only starts it again at a touch.
+  const touched = () => live && live.state !== "running" && listen();
+  if (live) {
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", hidden);
+    for (const act of touches)
+      window.addEventListener(act, touched, { capture: true, passive: true });
+    listen();
+  } else out.gain.value = volume;
+  const loaded = sounds(at, phone ? 24000 : 32000)
+    .then((ones) => {
+      if (!over) all = ones;
+    })
+    .catch((e) => console.warn("Sounds unavailable", e));
+
   return {
-    /** Follows the car: speed in metres per second, throttle from 0 to 1, slide of the tyres. */
-    follow(
-      pace: number,
-      throttle: number,
-      slide: number,
-      honking: boolean,
-      soft: boolean,
-    ) {
-      const speed = Math.abs(pace);
-      // Each gear takes the engine up again.
-      const gears = [0, 6, 12, 19, 27, 60];
-      const gear = gears.findIndex((top, i) => i && speed < top);
-      const share = (speed - gears[gear - 1]) / (gears[gear] - gears[gear - 1]);
-      const turns = 26 + (gear > 1 ? 24 : 0) + share * (gear > 1 ? 50 : 74);
-      set(firing[0].frequency, turns);
-      set(firing[1].frequency, turns / 2);
-      set(firing[2].frequency, turns * 2.01);
-      set(muffler.frequency, 170 + turns * 3 + throttle * 420);
-      set(motor.gain, 0.1 + throttle * 0.16 + Math.min(0.06, speed * 0.003));
-      set(road.gain, Math.min(0.2, speed * 0.006));
-      set(
-        squeal.gain,
-        soft ? 0 : Math.min(0.22, Math.max(0, slide - 1.6) * 0.05),
-      );
-      set(horn.gain, honking ? 0.2 : 0, 0.015);
-    },
-    /** Someone else leans on the horn, so many metres away. */
-    honk(away: number) {
-      const loud = 0.16 / (1 + away / 9);
-      const now = at.currentTime,
-        long = 0.25 + Math.random() * 0.7;
-      const theirs = gain(0);
-      theirs.gain.setTargetAtTime(loud, now, 0.012);
-      theirs.gain.setTargetAtTime(0, now + long, 0.03);
-      const mouth = filter("lowpass", 1500, theirs);
-      const low = 340 + Math.random() * 130;
-      for (const f of [low, low * 1.26]) {
-        const o = tone("sawtooth", f, gain(0.4, mouth));
-        o.stop(now + long + 0.3);
+    /** Done when the sounds are there. */
+    loaded,
+    /** Follows the car at hand, frame by frame. */
+    follow(now: Gauges, { honking, van }: Hands) {
+      if (!all || over) return;
+      const kind = van ? "van" : "small";
+      if (motor !== kind) sitIn(kind);
+      const { turns, idling, redline, load, surface, slip, grip } = now;
+      const pace = Math.abs(now.pace);
+      revs = clamp((turns - idling) / (redline - idling), 0, 1.02);
+      const t = at.currentTime;
+      // An engine never idles quite evenly.
+      const hunt = 1 + 0.012 * (1 - revs) * (Math.sin(t * 2.1) + Math.sin(t * 5.3) * 0.6);
+      engine!.voices.at(turnsOf(kind, revs) * hunt, load).forEach(({ gain, rate }, i) => {
+        const { source, gain: g } = engine!.loops[i];
+        set(source.playbackRate, rate, 0.025);
+        set(g.gain, gain, 0.035);
+      });
+      set(muffler.frequency, 1500 + 2600 * revs + 7000 * load * (0.35 + revs), 0.06);
+      // Louder with the throttle and with the speed of the engine, and hushed at rest.
+      const effort = 0.3 + 0.34 * revs + (0.2 + 0.36 * revs) * load;
+      if (t > ready + 0.4) set(motorbox.gain, effort * 1.5, now.shifting ? 0.03 : 0.07);
+      if (now.gear !== gear) {
+        if (pace > 1 && now.gear > 0 && gear > 0)
+          shot(luck() < 0.5 ? "shift-1" : "shift-2", 0.1 + revs * 0.05, { rate: vary(0.06) });
+        gear = now.gear;
       }
+
+      const snowy = grip < 0.75 && surface !== "grass" ? 1 : 0,
+        loose = surface === "grass" ? 1 : 0;
+      const roll = Math.min(1.1, (pace / 15) ** 1.25),
+        crawl = Math.min(1, pace / 5) * (0.45 + Math.min(0.55, pace / 25));
+      const slide = Math.max(slip.front, slip.rear);
+      const r = road!;
+      set(r.road.gain.gain, roll * (loose || snowy ? 0.18 : 0.5));
+      set(r.road.source.playbackRate, 0.72 + Math.min(0.6, pace * 0.02), 0.1);
+      set(r.loose.gain.gain, loose * (crawl * 0.75 + Math.min(0.4, slide * 0.08)), 0.09);
+      set(r.loose.source.playbackRate, 0.7 + Math.min(0.5, pace * 0.03), 0.1);
+      set(r.snow.gain.gain, snowy * (crawl * 0.5 + Math.min(0.5, slide * 0.07)), 0.09);
+      set(r.snow.source.playbackRate, 0.8 + Math.min(0.5, pace * 0.025), 0.1);
+      set(tyres.frequency, 700 + pace * 260 + slide * 300, 0.08);
+      set(r.wind.gain.gain, Math.min(0.5, (pace / 32) ** 2), 0.15);
+      set(r.wind.source.playbackRate, 0.85 + Math.min(0.5, pace * 0.012), 0.2);
+      const cry = snowy || loose ? 0 : between(slide, 1, 5.5);
+      set(r.squeal.gain.gain, cry * 0.62, cry ? 0.045 : 0.07);
+      // The front tyres cry higher than the rear ones, and faster slides higher too.
+      set(
+        r.squeal.source.playbackRate,
+        (slip.front > slip.rear ? 1.02 : 0.88) + Math.min(0.16, slide * 0.014),
+        0.09,
+      );
+      if (now.kerb) {
+        const loud = 0.25 + now.kerb * 0.55;
+        shot("kerb", loud, { rate: vary(0.1) });
+        shot("kerb", loud * 0.8, { rate: vary(0.1) * 1.08, wait: clamp(2.5 / Math.max(3, pace), 0.06, 0.5) });
+      }
+      set(horn!.gain.gain, honking ? 0.75 : 0, honking ? 0.006 : 0.02);
+      // At rest the street is heard better than at speed.
+      quietened = 1 - 0.55 * between(pace, 2, 16) - 0.15 * load;
+      set(street.gain, quietened, 0.25);
+    },
+    /** What passes and stands around, for an ear at a place. */
+    around(dt: number, { x, z, yaw }: Place & { yaw: number }, on: Around) {
+      if (!all || over) return;
+      if (!others) fillStreet();
+      const far = Math.hypot(x - heard.x, z - heard.z);
+      const moved = placed >= 0 && far < 3 && dt > 0;
+      const soft = 1 - Math.exp(-dt * 8);
+      heard.vx += ((moved ? (x - heard.x) / dt : 0) - heard.vx) * soft;
+      heard.vz += ((moved ? (z - heard.z) / dt : 0) - heard.vz) * soft;
+      Object.assign(heard, { x, z, yaw });
+      const now = at.currentTime,
+        winter = on.season === "winter";
+      if (on.foot) {
+        set(street.gain, 1, 0.3);
+        walked = moved ? walked + far : 0;
+        if (walked > (far / dt > 3 ? 1.15 : 0.74)) {
+          walked = 0;
+          foot = (foot + 1 + Math.floor(luck() * 2)) % 4;
+          const step = foot + 1;
+          if (winter) shot(`snowstep-${step}` as SoundName, 0.3 * vary(0.2), { rate: vary(0.08) });
+          else
+            shot(`step-${step}` as SoundName, 0.2 * vary(0.2), {
+              rate: vary(0.07),
+              dull: on.foot === "grass" ? 700 : 5000,
+            });
+        }
+      }
+      if (now - placed < 0.045) return;
+      const passed = placed < 0 ? 0.05 : now - placed;
+      placed = now;
+      voices(heard, on.passers).forEach((p, i) => {
+        const v = others![i];
+        v.since += passed;
+        if (p?.id !== v.id) {
+          // It falls silent before it becomes another car.
+          set(v.loud.gain, 0, 0.04);
+          if (v.since > 0.2) {
+            v.id = p?.id;
+            v.since = 0;
+          }
+          return;
+        }
+        if (!p) return;
+        const { gain, pan, doppler, away } = heardFrom(heard, p);
+        const pace = Math.hypot(p.vx, p.vz);
+        const fresh = v.since < 0.06 ? 0.005 : 0.07;
+        const cog = [0, 5, 9.5, 15, 60].findIndex((top) => pace < top);
+        const low = [0, 0, 3, 5.5, 9][cog];
+        v.pitch = 0.5 + Math.min(0.75, (pace - low) * 0.1 + (cog > 1 ? 0.16 : 0));
+        const mine = p.van ? "van" : "small",
+          size = 0.92 + ((p.id * 0.37) % 1) * 0.16;
+        for (const m of ["small", "van"] as const) {
+          set(v.engine[m].gain.gain, m === mine ? 0.42 + Math.min(0.2, pace * 0.02) : 0, fresh);
+          set(v.engine[m].source.playbackRate, v.pitch * size * doppler * (m === "van" ? 1.1 : 1), fresh);
+        }
+        set(v.roll.gain.gain, Math.min(1, (pace / 11) ** 1.2) * 0.95, fresh);
+        set(v.roll.source.playbackRate, (0.75 + pace * 0.02) * size * doppler, fresh);
+        set(v.tone.frequency, 500 + 5200 * gain, fresh);
+        set(v.pan.pan, clamp(pan, -1, 1), fresh);
+        set(v.loud.gain, gain * 1.25, 0.09);
+      });
+      const birds = { spring: 0.5, summer: 0.5, autumn: 0.34, winter: 0.0 }[on.season];
+      for (const b of beds!.birds) set(b.gain.gain, birds, 0.6);
+      for (const b of beds!.hush) set(b.gain.gain, winter ? 0.42 : 0, 0.6);
+      chirp -= passed;
+      if (chirp < 0) {
+        chirp = 3 + luck() * 11;
+        if (!winter && luck() < (on.season === "autumn" ? 0.3 : 1))
+          shot(luck() < 0.5 ? "chirp-1" : "chirp-2", 0.02 + luck() * 0.06, {
+            rate: 0.9 + luck() * 0.3,
+            pan: luck() * 1.8 - 0.9,
+            to: street,
+          });
+      }
+      tick -= passed;
+      if (tick < 0) {
+        tick = 1.25;
+        if (on.crossing) {
+          const { gain, pan, away } = heardFrom(heard, on.crossing);
+          if (away < 45) shot("cuckoo", gain * 0.16, { pan, to: street, dull: 2600 });
+        }
+      }
+    },
+    /** Someone else leans on the horn, or rings a bell. */
+    honk(by: Place & { id: number; bell?: boolean }) {
+      if (!all || over || (live && live.state !== "running")) return;
+      const { gain: near, pan } = heardFrom(heard, by);
+      if (by.bell) return shot("bell", 0.35 * near, { pan, rate: 0.94 + ((by.id * 0.31) % 1) * 0.12, to: street });
+      const side = at.createStereoPanner();
+      side.pan.value = pan;
+      side.connect(street);
+      const theirs = loop(horns[by.id % 3], filter("lowpass", 700 + 4500 * near, side));
+      theirs.source.playbackRate.value = 0.9 + ((by.id * 0.43) % 1) * 0.2;
+      const now = at.currentTime,
+        loud = Math.min(0.55, near * 0.8);
+      const { gain } = theirs.gain;
+      // Short and annoyed, or twice.
+      const blows = luck() < 0.4 ? [0.13, 0.32] : [0.25 + luck() * 0.6];
+      let when = now;
+      for (const long of blows) {
+        gain.setTargetAtTime(loud, when, 0.008);
+        gain.setTargetAtTime(0, when + long, 0.025);
+        when += long + 0.12;
+      }
+      theirs.source.stop(when + 0.25);
+      theirs.source.onended = () => side.disconnect();
     },
     /** Two things met at this many metres per second. */
     knock(speed: number) {
+      const now = at.currentTime;
       if (speed < 0.8) return;
-      const loud = Math.min(1, speed / 11),
-        now = at.currentTime;
-      const s = at.createBufferSource();
-      s.buffer = noise;
-      const thud = gain(0),
-        body = filter("lowpass", 260 + loud * 2300, thud);
-      s.connect(body);
-      thud.gain.setValueAtTime(loud * 0.9, now);
-      thud.gain.exponentialRampToValueAtTime(0.001, now + 0.12 + loud * 0.4);
-      s.start(now, Math.random() * 0.5, 0.6);
-      const dent = at.createOscillator(),
-        ring = gain(0);
-      dent.type = "triangle";
-      dent.frequency.setValueAtTime(130 + loud * 60, now);
-      dent.frequency.exponentialRampToValueAtTime(45, now + 0.18);
-      ring.gain.setValueAtTime(loud * 0.7, now);
-      ring.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-      dent.connect(ring);
-      dent.start(now);
-      dent.stop(now + 0.3);
+      // Something that scrapes along is one long touch, not a drum.
+      if (now - lastKnock < 0.16 && speed < lastHard * 1.4) return;
+      lastKnock = now;
+      lastHard = speed;
+      const hard = clamp((speed - 0.6) / 11) ** 0.7,
+        rate = vary(0.08);
+      shot("thud", 0.35 + hard * 0.75, { rate: rate * (1.1 - hard * 0.3) });
+      if (speed < 4) shot("tap", 0.12 + hard * 0.45, { rate: rate * 0.92, dull: 1800 + hard * 7000 });
+      else shot("knock", 0.3 + hard * 0.5, { rate, dull: 3000 + hard * 9000 });
+      if (speed > 6) shot("crash", 0.35 + hard * 0.55, { rate: rate * 0.96 });
+      if (speed > 7.5) shot("glass", 0.3 + hard * 0.2, { rate, wait: 0.03 });
     },
+    /** The car knocks a light thing over. */
+    fell(kind: Light, speed: number) {
+      const hard = clamp(Math.abs(speed) / 12) ** 0.6;
+      shot(falls[kind], 0.25 + hard * 0.6, { rate: vary(0.08) });
+      shot("thud", 0.1 + hard * 0.3, { rate: 1.25 });
+    },
+    /** The engine goes off and the driver gets out. The street goes on. */
+    park() {
+      if (!engine || over) return;
+      const now = at.currentTime;
+      for (const { source } of engine.loops)
+        source.playbackRate.setTargetAtTime(0.35, now, 0.25);
+      motorbox.gain.cancelScheduledValues(now);
+      set(motorbox.gain, 0, 0.13);
+      for (const l of [...engine.loops, ...Object.values(road!), horn!]) end(l, 0.12);
+      engine = road = horn = motor = undefined;
+      shot("door-open", 0.4, { wait: 0.3 });
+      shot("door-close", 0.45, { wait: 0.95 });
+    },
+    /** Holds everything still, or goes on. */
+    pause(on: boolean) {
+      paused = on;
+      if (!on) return listen();
+      set(out.gain, 0, 0.03);
+      setTimeout(() => paused && !over && void live?.suspend(), 200);
+    },
+    /** Goes on after a key, a click or a tap, when the browser waited for one. */
+    wake: listen,
+    /** Ends everything and gives the sound card back. */
     stop() {
+      if (over) return;
+      over = true;
+      forget();
       document.removeEventListener("visibilitychange", hidden);
-      set(all.gain, 0, 0.05);
-      setTimeout(() => void at.close(), 300);
+      window.removeEventListener("pagehide", hidden);
+      for (const act of touches)
+        window.removeEventListener(act, touched, { capture: true });
+      set(out.gain, 0, 0.05);
+      if (live) setTimeout(() => void live.close(), 300);
     },
   };
 }
