@@ -61,7 +61,7 @@ class ClearWaysTests(unittest.TestCase):
         tree = [round(v, 1) for v in at(7, 4.6)]
         raised = c.raise_islands(life, [tree], {c.key(*tree): record(spot="Terre-plein Aménagé")}, sh.LineString())
         self.assertEqual((len(raised), len(life["gaps"]), len(life["islands"]), life["cars"]), (1, 1, 1, []))
-        self.assertGreater(len(life["islands"][0]), 1)
+        self.assertEqual(len(life["islands"][0]), 1)
 
     def test_a_platform_joins_the_island_that_it_reaches_into(self):
         life = town(gaps=[band(0, 8, 3.6, 5.6)], islands=[band(6, 14, 3.6, 5.6)])[1]

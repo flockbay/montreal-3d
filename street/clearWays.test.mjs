@@ -5,6 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { pointAt } from "./app/villeray/bustle/path.ts";
 import { covers } from "./app/villeray/driving/town.ts";
+import { pitsAround } from "./app/villeray/treePits.ts";
 
 const read = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/" + name + ".bin")));
@@ -99,4 +100,16 @@ test("street trees grow beside the asphalt or on an island", () => {
 test("every tree keeps its own record", () => {
   assert.equal(forest.records.length, district.trees.length);
   assert.equal(district.stats.trees, district.trees.length);
+});
+
+test("trees on paved islands stand in a pit", () => {
+  const paved = life.islands.filter((rings) => rings.length === 1);
+  const island = covers(paved);
+  const planted = district.trees.filter(([x, z]) => island(x, z));
+  assert.ok(planted.length > 8, String(planted.length));
+  const bare = planted.filter(
+    ([x, z]) =>
+      !pitsAround(paved, district.trees, x, z).some((p) => Math.hypot(p.x - x, p.z - z) < 1.7),
+  );
+  assert.deepEqual(bare, []);
 });

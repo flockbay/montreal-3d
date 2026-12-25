@@ -4,6 +4,17 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="clear-ways"></a>
+## 2026-12-25 | Why does a city tree stand in the middle of a street?
+
+Every tree, sign, lamp, pole and piece of furniture was tested against the roadway, the traffic lanes, the cycle tracks, the back lanes and the buildings. The city's full tree list, which our extract had cut short, also says in words which side of which street a tree is on and how far from the pavement.
+
+- *Outcome.* The tree on De Castelnau has wrong coordinates at the source, by about 5 m: the same record puts it on the north sidewalk, 2.6 m from the pavement, and a 2023 photo shows it there. The words are the better witness: the distance agrees with our map for 10,213 trees with a median error of 2 cm, and the side for 10,194 of 10,206. [One step](neighbourhood/clear_ways.py) now corrects trees by their words and everything else to the nearest free ground: 83 trees moved, 3 left out.
+- *Counterexamples.* A tree on asphalt is not always misplaced. Twelve planted islands had been read as bare asphalt from a 2018 photo, and on Christophe-Colomb the traffic lane was wrong, running through the median. In both cases the trees were right.
+- *Trap.* `Coord_X` and `Coord_Y` of the list lie 1 m from its own longitude and latitude. The latter fit the map (41 trees on asphalt against 603).
+- *Limits.* De Castelnau was rebuilt in 2026 and no photo shows it since. The raised islands are paved with a pit around each tree, while the real ones are planted. The drawn track of Christophe-Colomb still passes within 0.7 m of three trees.
+- *Next test.* Compare the same words with the coordinates in another borough.
+
 <a id="ground-materials"></a>
 ## 2026-12-25 | Can shader detail alone make the ground and the trees hold up from behind the car?
 

@@ -276,9 +276,9 @@ def raise_islands(life, trees, records, ways_lanes):
         if shape.is_empty or shape.area < 3:
             continue
         shape = shape.simplify(0.05)
-        soil = [g.simplify(0.05) for g in sh.get_parts(shape.buffer(-0.35)) if g.area > 1]
         merged.update(joined)
-        life["islands"].append([corners(shape.exterior), *(corners(g.exterior) for g in soil)])
+        # Solid: the viewer opens a pit around each tree. The ground picture under it shows asphalt.
+        life["islands"].append([corners(shape.exterior)])
         added.append((k, shape, those))
     if not added:
         return []
