@@ -81,6 +81,8 @@ those. Bicycles, docks and posters are drawn by this project, which BIXI has no 
 https://gbfs.velobixi.com/gbfs/gbfs.json
 Cars: eleven models, simplified, repainted, without badges, names, police and company
 markings, and given Québec plates. The makers of the real cars have no part in this.
+The plates are drawn by this project after photographs and the plate categories of the SAAQ.
+No photograph or typeface is in them, and their numbers are drawn by lot.
 Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/):
 "Mazda 3 Hatchback" by Antonis_zks
 https://sketchfab.com/3d-models/4a169a5dec9f4407a47aa9b74f6bf5e4

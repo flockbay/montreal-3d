@@ -806,7 +806,7 @@
 }
 @media (pointer: coarse) {
   .dash .halt {
-    display: grid;
+    display: flex;
   }
   .dash .above,
   .pause .deed {
