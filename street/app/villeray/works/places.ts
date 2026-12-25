@@ -1,0 +1,266 @@
+import { axisPoint, lengthOf } from "../axes.ts";
+import type { Point } from "../geo.ts";
+import type { Surface } from "../roadworks.ts";
+import { activeOn, tradeOf, type Impact, type Listed, type Permit, type Trade, type Walk } from "./records.ts";
+
+type Axis = Surface["axes"][number];
+/** A street of the map with the lines that carry its name. */
+export type Named = { name: string; lines: Point[][] };
+export type Site = {
+  id: string;
+  /** The block of a street that it stands in, and its number. */
+  axis: number;
+  points: Point[];
+  /** Metres from the axis to the kerb on the right and on the left. */
+  right: number;
+  left: number;
+  oneway: boolean;
+  /** From where to where along the axis. */
+  from: number;
+  to: number;
+  /** The side of the street: 1 to the right of the axis, -1 to its left. */
+  side: 1 | -1;
+  /** The part of the roadway that is taken, in metres from the kerb of its side. */
+  inner: number;
+  outer: number;
+  /** The whole street is closed, and in which blocks. */
+  closed: boolean;
+  blocks: number[];
+  /** The sidewalk on its side and the one across the street. */
+  walk: Walk;
+  far: Walk;
+  trade: Trade;
+  guessed: boolean;
+  /** Every permit that is at work there. */
+  permits: { permit: Permit; impact: Impact }[];
+};
+
+/** The name of a street without its kind, its east or west and its small words. */
+export const plainName = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/^(rue|avenue|av|boulevard|boul|chemin|place|autoroute)\s+/, "")
+    .replace(/\s+(est|ouest)$/, "")
+    .replace(/^((de|la|le|l|du|des|d)\s+)+/, "")
+    .replace(/ /g, "");
+
+/** Where a place lies along a line, how far to its right, and how far from it. */
+export function along(points: Point[], [x, z]: Point) {
+  let best = { s: 0, off: 0, away: Infinity },
+    before = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, az] = points[i - 1],
+      dx = points[i][0] - ax,
+      dz = points[i][1] - az,
+      l = Math.hypot(dx, dz) || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l ** 2));
+    const away = Math.hypot(ax + dx * t - x, az + dz * t - z);
+    if (away < best.away)
+      best = { s: before + t * l, off: ((z - az) * dx - (x - ax) * dz) / l, away };
+    before += l;
+  }
+  return best;
+}
+
+/** Metres of street that a kind of work usually takes. The city gives no length for the site itself. */
+const lengths: Record<Trade, number> = {
+  sewer: 30,
+  inspection: 15,
+  sidewalk: 24,
+  paving: 34,
+  gas: 16,
+  cable: 18,
+  drilling: 13,
+  excavation: 18,
+  building: 16,
+  roof: 14,
+  moving: 13,
+  other: 14,
+};
+/** What a car needs to get past, and two that meet. */
+export const single = 3.3,
+  double = 5.8;
+/** Metres kept free before a crossing street, where the block does not say where its corners end. */
+const corner = 13;
+
+/** The part of the roadway a permit takes, in metres from the kerb. The city's steps are upper ends. */
+function strip({ lane, width }: Impact, road: number): [number, number] {
+  if (!lane || !width) return [0, 0];
+  const wide = width * 0.86;
+  if (lane === "closed") return [0, Math.min(road, wide)];
+  // Beside the parked cars, where there is still room for the traffic then.
+  const past = lane === "traffic" && road >= 2.4 + wide + single ? 2.4 : 0;
+  return [past, Math.max(past, Math.min(past + wide, road - single))];
+}
+
+/** Which streets cross at the ends of every block, and what each block is called. */
+export function streetNames(axes: readonly Axis[], names: readonly Named[]) {
+  const called = axes.map(([points]) => {
+    const middle = axisPoint(points, lengthOf(points) / 2, 0);
+    let least = 12,
+      best = "";
+    for (const { name, lines } of names)
+      for (const line of lines) {
+        const { away } = along(line, middle);
+        if (away < least) [least, best] = [away, name];
+      }
+    return best;
+  });
+  const key = ([x, z]: Point) => x.toFixed(1) + "," + z.toFixed(1);
+  const meeting = new Map<string, number[]>();
+  axes.forEach(([points], i) => {
+    for (const p of [points[0], points[points.length - 1]]) meeting.set(key(p), [...(meeting.get(key(p)) ?? []), i]);
+  });
+  /** The blocks that meet one at its first or its last point. */
+  const beyond = (axis: number, end: 0 | 1) => {
+    const { 0: points } = axes[axis];
+    return meeting.get(key(end ? points[points.length - 1] : points[0]))!.filter((i) => i !== axis);
+  };
+  return { called, plain: called.map(plainName), beyond };
+}
+
+/** Puts every permit of a list on the stretch and the side of the street that it names. */
+export function sitesOf(
+  { date, permits }: Listed,
+  axes: readonly Axis[],
+  names: readonly Named[],
+  /** Whether the works of the map reach this far. */
+  inZone: (x: number, z: number) => boolean,
+  /** Whether something else has its place there, such as rented bicycles. */
+  held: (x: number, z: number, room: number) => boolean = () => false,
+) {
+  const { plain, beyond } = streetNames(axes, names);
+  const sites: Site[] = [];
+  const left: { permit: Permit; why: "alley" | "no block" }[] = [];
+
+  /** Goes on along a street up to the crossing with another one. */
+  function reach(axis: number, end: 0 | 1, last: string) {
+    const blocks: number[] = [];
+    let at = axis,
+      way = end;
+    for (let k = 0; k < 8; k++) {
+      const next = beyond(at, way);
+      if (next.some((i) => plain[i] === last)) return blocks;
+      const on = next.find((i) => plain[i] === plain[axis]);
+      if (on === undefined) return;
+      const here = axes[at][0][way ? axes[at][0].length - 1 : 0];
+      way = Math.hypot(axes[on][0][0][0] - here[0], axes[on][0][0][1] - here[1]) < 0.2 ? 1 : 0;
+      at = on;
+      blocks.push(on);
+    }
+    return;
+  }
+  function stretch(axis: number, { from, to }: Impact) {
+    const [a, b] = [plainName(from), plainName(to)];
+    for (const [first, last] of [
+      [a, b],
+      [b, a],
+    ]) {
+      const back = reach(axis, 0, first),
+        on = reach(axis, 1, last);
+      if (back && on) return [axis, ...back, ...on];
+    }
+    return;
+  }
+
+  function blockOf(permit: Permit, impact: Impact) {
+    const name = plainName(impact.street);
+    const own = plain.flatMap((n, i) => (n && n === name ? [i] : []));
+    const spots = own
+      .map((axis) => ({ axis, ...along(axes[axis][0], [permit.x, permit.z]) }))
+      .sort((p, q) => p.away - q.away);
+    if (spots[0]?.away < 13) return spots[0];
+    // Another street of the same permit: the middle of the stretch that is named.
+    const axis = own.find((i) => stretch(i, impact)?.length === 1);
+    return axis === undefined ? undefined : { axis, s: lengthOf(axes[axis][0]) / 2, off: 0 };
+  }
+
+  const working = permits
+    .filter((p) => activeOn(p, date) && inZone(p.x, p.z))
+    .sort((p, q) => p.start.localeCompare(q.start) || p.id.localeCompare(q.id));
+  for (const permit of working) {
+    if (!permit.impacts.length) left.push({ permit, why: "alley" });
+    for (const impact of permit.impacts) {
+      const spot = blockOf(permit, impact);
+      if (!spot) {
+        left.push({ permit, why: "no block" });
+        continue;
+      }
+      const { axis, off } = spot;
+      const [points, right, leftward, a, b, , oneway] = axes[axis];
+      const long = lengthOf(points);
+      const first = (a ?? corner) + 3,
+        last = (b ?? long - corner) - 3;
+      // A point in the middle of the street tells no side.
+      const side = off < -1.2 ? -1 : 1;
+      const { trade, guessed } = tradeOf(permit);
+      const [inner, outer] = strip(impact, right + leftward);
+      const metres = Math.min(lengths[trade], last - first);
+      if (metres < 8) {
+        left.push({ permit, why: "no block" });
+        continue;
+      }
+      const middle = Math.max(first + metres / 2, Math.min(last - metres / 2, spot.s));
+      const taken = (m: number) => {
+        const kerb = side > 0 ? right : leftward;
+        for (let s = m - metres / 2 - 5; s <= m + metres / 2 + 5; s += 1.5)
+          for (let d = inner; d <= outer; d += 1.2) if (held(...axisPoint(points, s, side * (kerb - d)), 0.4)) return true;
+        return false;
+      };
+      const free = (m: number) =>
+        !sites.some((o) => o.axis === axis && m - metres / 2 < o.to + 14 && m + metres / 2 > o.from - 14);
+      let at: number | undefined;
+      for (let k = 0; k <= 40 && at === undefined; k++) {
+        const m = middle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 3;
+        if (m - metres / 2 >= first - 0.01 && m + metres / 2 <= last + 0.01 && free(m) && !taken(m)) at = m;
+      }
+      if (at === undefined) {
+        // No room of its own: it shares the nearest site of the block.
+        const near = sites
+          .filter((o) => o.axis === axis)
+          .sort((p, q) => Math.abs((p.from + p.to) / 2 - middle) - Math.abs((q.from + q.to) / 2 - middle))[0];
+        if (near) near.permits.push({ permit, impact });
+        else left.push({ permit, why: "no block" });
+        continue;
+      }
+      const closed = impact.lane === "closed";
+      sites.push({
+        id: permit.id + (permit.impacts.length > 1 ? "/" + permit.impacts.indexOf(impact) : ""),
+        axis,
+        points,
+        right,
+        left: leftward,
+        oneway: Boolean(oneway),
+        from: at - metres / 2,
+        to: at + metres / 2,
+        side,
+        inner,
+        outer,
+        closed,
+        blocks: closed ? (stretch(axis, impact) ?? [axis]) : [],
+        walk: impact.walk,
+        far: impact.far,
+        trade,
+        guessed,
+        permits: [{ permit, impact }],
+      });
+    }
+  }
+  return { sites, left };
+}
+
+/** Metres to the right of the axis for a distance from the kerb on the side of a site. */
+export const offOf = (s: Pick<Site, "side" | "right" | "left">, fromKerb: number) =>
+  s.side * ((s.side > 0 ? s.right : s.left) - fromKerb);
+/** What the works leave of the roadway. */
+export const leftOver = (s: Site) => (s.closed ? 0 : s.right + s.left - s.outer);
+/** Whether cars going along the axis (1) or against it (-1) cannot get through. */
+export function shuts(s: Site, way: 1 | -1) {
+  if (s.closed) return true;
+  // Where two cannot pass each other, those on the side of the works take another street.
+  return !s.oneway && s.outer > 0 && leftOver(s) < double && way === s.side;
+}
