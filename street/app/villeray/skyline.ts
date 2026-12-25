@@ -144,7 +144,7 @@ export class Skyline {
     const [ex, ey, ez] = this.eye,
       dx = x - ex,
       dz = z - ez,
-      away = Math.hypot(dx, dz),
+      away = Math.sqrt(dx * dx + dz * dz),
       r = radius + slack;
     if (away - r < stride) return false;
     const rise = y + r - ey,
@@ -162,7 +162,7 @@ export class Skyline {
       z1 = max.z + slack - ez;
     const gx = Math.max(0, x0, -x1),
       gz = Math.max(0, z0, -z1),
-      near = Math.hypot(gx, gz);
+      near = Math.sqrt(gx * gx + gz * gz);
     if (near < stride) return false;
     const middle = Math.atan2((z0 + z1) / 2, (x0 + x1) / 2);
     let from = 0,

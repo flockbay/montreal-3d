@@ -44,8 +44,11 @@ export function cadence() {
     get span() {
       return span();
     },
-    /** Whether the refresh at this time gets a frame. Away from the wheel each of them does. */
-    due(time: number, driving: boolean) {
+    /**
+     * Whether the refresh at this time gets a frame. Away from the wheel each of them does. Only a
+     * machine that is `spent`, with no sharpness left to give or a page too busy, falls below sixty.
+     */
+    due(time: number, driving: boolean, spent = true) {
       listen(time - tick);
       tick = time;
       const took = time - drawn;
@@ -57,8 +60,8 @@ export function cadence() {
       if (took < span() - refresh / 2) return false;
       drawn = time;
       if (took > 400 || beats.length < 2) return true;
-      late += (Number(took > span() + refresh / 2) - late) / 60;
       const quick = span() < longest * 0.75;
+      late += (Number(took > span() + refresh / 2 && (quick || spent)) - late) / 60;
       if (beat < beats.length - 1 && late > (quick ? 0.12 : 0.4)) {
         // A beat that did not hold for long is tried less often.
         if (time - since < rests[beat] * 2) rests[beat] = Math.min(320000, rests[beat] * 2);

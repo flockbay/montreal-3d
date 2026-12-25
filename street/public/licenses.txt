@@ -305,3 +305,26 @@ Shop fronts, window displays, terraces and sidewalk furniture
 All models and drawings are original work of this project. Shop names come from the
 commercial premises survey of Ville de Montréal (CC BY 4.0) or from signs read in the street.
 Where neither gives a name, the sign says only what kind of shop it is.
+
+Radio stations
+The logos in /radio/ are trademarks of their stations. They are shown only to name the station
+that plays, and their owners neither made nor approved this site. Each is the logo its owner used
+in December 2026, laid on a square. The sound comes straight from the public stream of the
+broadcaster to the listener. This site keeps, changes and passes on nothing.
+CISM (CISM-FM): https://cism893.ca
+KIC Country (CKKI-FM): https://899kic.com
+CKUT (CKUT-FM, Radio CKUT): https://ckut.ca
+Radio VM (CIRA-FM): https://www.radiovm.com
+BPM Sports (CKLX-FM, Arsenal Media): https://arsenalsports.ca
+The Beat (CKBE-FM, Cogeco Media): https://www.thebeat925.ca, file from https://fr.wikipedia.org/wiki/CKBE-FM
+CKOI (CKOI-FM, Cogeco Media): https://www.ckoi.com, file from https://fr.wikipedia.org/wiki/CKOI-FM
+98.5 Montréal (CHMP-FM, Cogeco Media): https://www.985fm.ca, file from https://fr.wikipedia.org/wiki/CHMP-FM
+99.5 MTL (CJPX-FM, Leclerc Communication): https://995.fm
+CKVL (CKVL-FM): https://ckvl.fm
+CIBL (CIBL-FM): https://www.cibl1015.ca
+K103 (CKRK-FM): https://k1037.com
+Mike FM (CKDG-FM): https://mikefm.ca
+Rythme (CFGL-FM, Cogeco Media): https://www.rythmefm.com, file from https://fr.wikipedia.org/wiki/CFGL-FM
+Radio Circulation (CKAC, Cogeco Media): https://www.radiocirculation.net
+CPAM (CJWI): https://cpam1410.com
+CJLO (CJLO, Concordia University): https://www.cjlo.com, file from https://en.wikipedia.org/wiki/CJLO
