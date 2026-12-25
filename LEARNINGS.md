@@ -1069,3 +1069,17 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** Judged by measurements and spectrograms, not by ear. No real iPhone was tried.
 
 **Next test.** Listen on an iPhone and with headphones, then set the balance between engine, tyres and street.
+
+<a id="opening-at-the-wheel"></a>
+
+## 2026-12-25 | How fast can a visit start on the street instead of above the district?
+
+**Question.** A visit opened on a map of the whole district, which needed every home, tree and landmark before the first picture. What does a view from behind a car need, and how much sooner can it stand there?
+
+**Method.** The build divides the homes by what they are needed for: a sketch of all of them, their shells by blocks of 300 m, their details by squares of 160 m, and a written list of who borrows whose drawing. Two workers then make the blocks and the fronts side by side, the nearest first. The page draws nothing until the street around the car stands, then fetches lanes, parks, landmarks, people and the fine maps of the ground.
+
+**What failed first.** Moving the work to a worker without ordering it made the opening slower: far blocks were made before the near ones. A block that was ready waited for three others to appear with it. The film counts still pictures, and a street with traffic never holds still, so the cover never lifted.
+
+**Limitations.** Workers cannot be slowed in the measuring browser, so a real phone needs longer for the homes than the figures say. No real iPhone was measured.
+
+**Next test.** Split the car models by level, the forecourts by square and the borrowed homes by block, which together are 1.7 MB of what the first picture still waits for.

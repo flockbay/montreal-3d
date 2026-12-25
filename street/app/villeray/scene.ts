@@ -1,5 +1,5 @@
 import { tourFrames } from "./trial";
-import { addressOf, keep, live, type Keepsake, type Stance } from "./keepsake";
+import { addressOf, forget, keep, live, type Keepsake, type Stance } from "./keepsake";
 import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight, skyDome, type Sky } from "./light";
@@ -1053,7 +1053,9 @@ export async function start(
       architecture.waiting() ||
       blocks.waiting(90) ||
       work.waiting();
-    canvas.dataset.waiting = waiting ? "yes" : "no";
+    // Something missing right beside the viewer is worth telling apart.
+    const bare = waiting && (!architecture.settled(30) || blocks.waiting(30));
+    canvas.dataset.waiting = bare ? "beside" : waiting ? "yes" : "no";
     frames++;
     // The streets around a car never come to rest.
     if (!whole && (seat ? frames > 1 : !waiting && lens.taken > 1)) {
@@ -1270,6 +1272,7 @@ export async function start(
       mute,
     };
     wheel.at.camera.calm = calm;
+    forget(sessionStorage);
     select(null);
     light.renew();
     tellHelm();
