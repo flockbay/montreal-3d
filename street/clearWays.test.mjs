@@ -1,3 +1,4 @@
+import { atOnce } from "./app/villeray/chores.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -109,7 +110,7 @@ test("trees on paved islands stand in a pit", () => {
   assert.ok(planted.length > 8, String(planted.length));
   const bare = planted.filter(
     ([x, z]) =>
-      !pitsAround(paved, district.trees, x, z).some((p) => Math.hypot(p.x - x, p.z - z) < 1.7),
+      !atOnce(pitsAround(paved, district.trees, x, z)).some((p) => Math.hypot(p.x - x, p.z - z) < 1.7),
   );
   assert.deepEqual(bare, []);
 });
