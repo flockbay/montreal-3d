@@ -1215,3 +1215,21 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **What failed.** The facing of a detection leans about 20 degrees towards the camera. Snapped to the street it was right for 65 of 74 stop signs. Detection classes have foreign names: "no parking" is a ban on lorries here, so each class was checked on photos first.
 
 **Limitations.** Older enamel plates, the yellow "Corridor scolaire" ovals and hours below turn signs are left out, because no record says where they are. The arrow below a cycle route always points ahead. The board of Parc Villeray stands at the nearest street, as its photo has no exact place.
+
+<a id="walkers-off-the-medians"></a>
+
+## 2026-12-25 | Do people walk only where there is a sidewalk?
+
+**Question.** Xavier saw people stroll along the median of Saint-Laurent. Is that one street, or how every walk is laid?
+
+**Inputs.** The outlines of roadway, junctions and pavement of the city, 665 crosswalks rebuilt from their painted stripes, the street axes, and 107 places over the whole district, simulated for 180 seconds each.
+
+**Cause.** Every street axis got a sidewalk on both sides, whether pavement was there or not. A street drawn as two carriageways has two axes, and the inner side of both is the median. The pavement layer of the city does not help by itself, because it draws traffic islands and bare kerbs like the pavement of a block.
+
+**Outcome.** A piece of ground that the roadway closes around, without a house or a park on it, is an island. [`unwalked`](neighbourhood/clear_ways.py) lists those and [`footways`](street/app/villeray/bustle/footways.ts) lays walks only on the rest. People cross over painted crosswalks, with a halt on the islands in between, and unpainted corners keep a crossing only where another street meets. Walks along islands went from 8,223 m to 2 m and in the roadway from 4,856 m to 133 m. The same number of people is out. Crémazie, Christophe-Colomb, Papineau, Jarry Est and Villeray had the same fault. Two parked cars stood on islands, and traffic near Saint-Laurent and Villeray cut the edge of a median.
+
+**What failed.** Stripes of two crosswalks that meet at a corner merged into diagonals until a row had to keep one direction. Asking for pavement under every step made the first look around four times slower, until straight walks without obstacles took a short way.
+
+**Limitations.** People still walk through parked cars that stand on a crosswalk. Some wait at the edge of the kerb, just over the roadway. On a refuge island they stand at the level of the road. The first second of street life has a few steps of about 5 ms more.
+
+**Next test.** Keep parked cars off the painted crosswalks, and raise people on refuge islands.
