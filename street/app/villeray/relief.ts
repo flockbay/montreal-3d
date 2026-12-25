@@ -54,7 +54,7 @@ vec3 wallAt(vec2 spot, float tile) {
   float fine=sqrt(abs(dx.x*dy.y-dx.y*dy.x))*512.;
   vec4 found;
   vec2 from=spot;
-  float mixed=tile<5.5 ? 1.-smoothstep(7.,9.,fine) : 0.;
+  float mixed=tile<5.5 ? 1.-smoothstep(2.8,4.6,fine) : 0.;
   if (mixed>0.) {
     vec3 bond=bondOf[int(tile+.5)];
     float course=floor(spot.y*bond.y);
@@ -81,7 +81,7 @@ vec3 wallAt(vec2 spot, float tile) {
   // Years of rain and soot leave broad stains, and streaks that run down.
   float broad=texture(tiles,vec3(spot*.083+.19,${surfaces.indexOf("concrete")}.)).g, run=texture(tiles,vec3(spot.x*.31,spot.y*.021+.4,${surfaces.indexOf("concrete")}.)).g;
   rain=run+broad-1.;
-  return c*clamp(1.+3.*(broad-.5)+2.4*(run-.5),.62,1.3);
+  return c*clamp(1.+3.*(broad-.5)+1.2*(run-.5),.66,1.28);
 }
 // Turns a normal by the slope of the wall. \`along\` and \`down\` are the ways its tile runs.
 vec3 reliefOn(vec3 normal, vec3 along, vec3 down) {
@@ -93,7 +93,7 @@ vec3 soiled(vec3 c, float dirt) {
 }
 // What splashes up from the ground on the first half metre of a wall.
 float splashed(float high) {
-  high+=rain*1.6;
-  return .75*smoothstep(.6,.0,high)+.4*smoothstep(1.6,.2,high);
+  high+=rain*3.;
+  return .5*smoothstep(.45,.0,high)+.42*smoothstep(1.7,.0,high);
 }
 `;
