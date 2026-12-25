@@ -195,6 +195,22 @@ function rowsOf(bytes: Uint8Array, [at, count]: [number, number], wide: number) 
   return out;
 }
 
+/** 12 by 6 inches, in metres. */
+const plateSize = [0.3048, 0.1524];
+/** The corners of a plate of the right size where the model holds its own, however far that leans. */
+function plateCorners({ points }: Packed["plate"]) {
+  const at = (i: number) => points.slice(i * 3, i * 3 + 3);
+  const [a, b, c] = [at(0), at(1), at(2)];
+  const middle = a.map((v, k) => (v + c[k]) / 2);
+  const [along, up] = [[a, b], [b, c]].map(([from, to], n) => {
+    const way = to.map((v, k) => v - from[k]);
+    return way.map((v) => (v / Math.hypot(...way) / 2) * plateSize[n]);
+  });
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) =>
+    middle.map((m, k) => m + along[k] * u + up[k] * v),
+  );
+}
+
 /** Puts a car together from its pieces. */
 function assembled({ hub, axles, plate }: Packed, level: Packed["levels"][0], bytes: Uint8Array, plated: boolean): Mesh {
   const wheels = [1, -1].flatMap((side) => axles.map((x): [Vec, number] => [[x, hub[1], hub[2] * side], side]));
@@ -244,11 +260,12 @@ function assembled({ hub, axles, plate }: Packed, level: Packed["levels"][0], by
   }
   if (plated) {
     const [x, y, z] = plate.normal,
-      l = Math.abs(x) + Math.abs(y) + Math.abs(z);
+      l = Math.abs(x) + Math.abs(y) + Math.abs(z),
+      corners = plateCorners(plate);
     [0, 1, 2, 3].forEach((i) =>
       vertices.set(
         [
-          ...plate.points.slice(i * 3, i * 3 + 3).map((v) => v * scale),
+          ...corners[i].map((v) => v * scale),
           parts.plate,
           (x / l) * unit,
           (z / l) * unit,
