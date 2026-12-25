@@ -344,3 +344,37 @@ test("sliding tyres smoke and mark the road, rolling ones leave nothing", () => 
     assert.ok(Math.abs(m.edges[0][2] - m.edges[1][2]) > 0.15, "as wide as a tyre");
   assert.ok(count(dials, true).puffs.every((p) => p.kind === "snow"));
 });
+
+test("under full power on a rolling street the wheels stay on the road, and the shadow lies on it", () => {
+  // A street that rises and falls by 5 %, as steep as those of the district.
+  const heights = Array.from({ length: 513 * 449 }, (_, n) => 160 * Math.sin(((n % 513) * 8) / 32));
+  const town = drivenTown({ walk: [], road: [], junction: [], heights }, () => [], []);
+  for (const fps of [60, 30, 14]) {
+    const row = Float32Array.from([0, town.level(0, 0), 0, 0, 0, 0, 0, 0]);
+    const at = ride({ nearby: () => [0], row: () => row, halves: [[2.3, 0.9]] }, 0, town, () => 1);
+    for (let t = 0; t < 7; t += 1 / fps) {
+      at.advance(1 / fps, { ...still, pedal: 1 });
+      if (t < 1) continue;
+      const [x, , z] = row,
+        { hop } = at.helm;
+      [1.38, 1.38, -1.38, -1.38].forEach((u, i) => {
+        const v = i % 2 ? -0.72 : 0.72;
+        const under = town.level(x + u, z + v) - (row[1] + row[6] * u + row[7] * v + hop[i]);
+        assert.ok(under < 0.035, `wheel ${i} ${under} under the road at ${t} s, ${fps} a second`);
+      });
+      const [, y, , , , , ahead] = at.footing;
+      for (const u of [-1.38, 0, 1.38])
+        assert.ok(Math.abs(town.level(x + u, z) - y - ahead * u) < 0.03, "the shadow lies on the road");
+    }
+  }
+});
+
+test("the tail never drops so far that the car seems to sink into the road", () => {
+  const it = suspension(0, 0, 0);
+  let lowest = 0;
+  for (let i = 0; i < 240; i++) {
+    it.advance(1 / 60, flatFour, [16, 0], 1.4, 0.7);
+    lowest = Math.min(lowest, it.lie[0] - 2.2 * it.lie[1]);
+  }
+  assert.ok(lowest > -0.09 && lowest < -0.05, String(lowest));
+});

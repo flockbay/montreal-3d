@@ -146,6 +146,8 @@ export function ride(
     kerb: 0,
   };
   let feet: [number, number, number][] = [];
+  // The row of the car as it would be without springs.
+  let grounded = mine.slice();
   let stood: Four | undefined,
     beside: number[] = [];
   /** Worn asphalt and turf are never quite even. */
@@ -193,6 +195,11 @@ export function ride(
         : 0;
     springs.advance(dt, ground, pull, half, track);
     [mine[0], mine[2], mine[3]] = [me.x, me.z, me.heading];
+    const [fr, fl, br, bl] = ground;
+    grounded = mine.slice();
+    grounded[1] = (fr + fl + br + bl) / 4;
+    grounded[6] = (fr + fl - br - bl) / (4 * half);
+    grounded[7] = (fr + br - fl - bl) / (4 * track);
     [mine[1], mine[6], mine[7]] = springs.lie;
   }
 
@@ -206,6 +213,10 @@ export function ride(
     },
     gauges,
     camera,
+    /** Its row in the fleet with the height and slopes of the road under it, where its shadow lies. */
+    get footing() {
+      return grounded;
+    },
     /** How high the car stands. */
     get height() {
       return mine[1];

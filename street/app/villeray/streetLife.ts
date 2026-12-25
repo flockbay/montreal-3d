@@ -429,7 +429,7 @@ export function streetLife(
       cars.steer(ride?.car ?? -1, going, ride?.helm);
       const { fleet, halves, heights } = cars;
       const near = going
-        .map((n) => fleet.row(n))
+        .map((n) => (ride && n === ride.car ? ride.footing : fleet.row(n)))
         .filter((row) => Math.hypot(row[0] - x, row[2] - z) < (phone ? 70 : 130));
       shade.lay(
         near.map((row) => {

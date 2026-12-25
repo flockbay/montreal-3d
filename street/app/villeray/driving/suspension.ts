@@ -41,11 +41,17 @@ export function suspension(height: number, pitch: number, roll: number) {
         bank = (fr + br - fl - bl) / (4 * track);
       heave.follow(level, dt);
       // The tail squats under power, the nose dives under the brakes, and the outer side goes down.
-      nose.follow(slope + Math.max(-16, Math.min(12, ahead)) * 0.0038, dt);
+      nose.follow(slope + Math.max(-16, Math.min(12, ahead)) * 0.0024, dt);
       side.follow(bank - Math.max(-14, Math.min(14, left)) * 0.0066, dt);
-      heave.within(level - travel, level + travel);
       nose.within(slope - 0.075, slope + 0.075);
       side.within(bank - 0.11, bank + 0.11);
+      // The body rests on the wheel that has gone all the way up into its arch.
+      const lowest = Math.max(
+        ...[fr, fl, br, bl].map(
+          (h, i) => h - nose.at * (i < 2 ? half : -half) - side.at * (i % 2 ? -track : track),
+        ),
+      ) - travel;
+      heave.within(lowest, Math.max(lowest, level + travel));
       [fr, fl, br, bl].forEach((h, i) => {
         const u = i < 2 ? half : -half,
           v = i % 2 ? -track : track;
