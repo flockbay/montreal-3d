@@ -4,7 +4,7 @@ import { trails, type Kind, type Mark, type Puff } from "./trails";
 
 /** Size at first and at last, how dense, how long it stays, and its colour. */
 const looks: Record<Kind, [number, number, number, number, string]> = {
-  smoke: [0.28, 1.9, 0.34, 1.5, "#c9cbd0"],
+  smoke: [0.2, 1.3, 0.36, 1.15, "#c9cbd0"],
   dust: [0.22, 1.5, 0.3, 1.1, "#9b8a6c"],
   snow: [0.14, 1.15, 0.5, 0.75, "#f4f8ff"],
   breath: [0.1, 0.85, 0.3, 1.5, "#dfe5ec"],
@@ -83,7 +83,7 @@ export function whirl(phone: boolean) {
         float round_=1.-dot(inPuff,inPuff);
         if(round_<=0.||thick<=.002) discard;
         float torn=lump(inPuff*2.1+seed*37.)*.65+lump(inPuff*4.7+seed*91.)*.35;
-        diffuseColor=vec4(tint,thick*round_*smoothstep(.12,.75,torn+round_*.35)*smoothstep(0.,.22,above));`,
+        diffuseColor=vec4(tint,thick*round_*smoothstep(.36,.95,torn+round_*.3)*smoothstep(0.,.22,above));`,
       );
   };
   cloud.customProgramCacheKey = () => "whirl";

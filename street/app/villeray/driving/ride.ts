@@ -206,6 +206,10 @@ export function ride(
     },
     gauges,
     camera,
+    /** How high the car stands. */
+    get height() {
+      return mine[1];
+    },
     /** Where the wheels touch the ground: front right, front left, rear right, rear left. */
     get feet() {
       return feet;

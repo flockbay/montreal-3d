@@ -1046,6 +1046,7 @@ export async function start(
     turn();
   }
   let drivingLens = 54;
+  const carMiddle = new T.Vector3();
   /** One frame at the wheel. */
   function driveOn({ at, sound }: NonNullable<typeof wheel>, dt: number) {
     const held = (...names: string[]) =>
@@ -1100,8 +1101,9 @@ export async function start(
     at.camera.lean(-curved(around), curved(over));
     at.camera.behind(lookingBack || Boolean(hands?.behind));
     const from = camera.position.clone();
-    const { eye, at: aim, lens, lean } = at.chase(dt, camera.aspect < 0.8);
-    drivingLens = lens;
+    const { eye, at: aim, lens: angle, lean } = at.chase(dt, camera.aspect < 0.8);
+    drivingLens = angle;
+    lens.look.follow(carMiddle.set(at.me.x, at.height + 0.6, at.me.z));
     camera.position.fromArray(eye);
     const [dx, dy, dz] = aim.map((v, i) => v - eye[i]);
     yaw = Math.atan2(-dx, -dz);
@@ -1213,6 +1215,7 @@ export async function start(
     if (!wheel) return;
     wheel.sound.stop();
     motors.stop();
+    lens.look.follow(undefined);
     wheel = undefined;
     thumb = 0;
     paused = lookingBack = false;

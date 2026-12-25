@@ -133,8 +133,8 @@ export function follower(me: Driven, tall: number, town: DrivenTown) {
       if (view === "bonnet") {
         // A tall flat front has no bonnet to look over.
         const flat = tall > 2.1;
-        const u = long * (flat ? 1.02 : 0.3),
-          h = tall * (flat ? 0.62 : 0.84);
+        const u = long * (flat ? 1.02 : 0.46),
+          h = tall * (flat ? 0.62 : 0.82);
         const nose = me.heading + glance + (behind ? Math.PI : 0) + inward * 0.5;
         const c = Math.cos(me.heading),
           s = -Math.sin(me.heading);
