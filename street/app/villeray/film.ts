@@ -338,6 +338,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
   const stood = new T.Vector3(),
     here = new T.Vector3();
   const pace = pacing(sharpness.length);
+  let step = 0;
   const u = develop.uniforms;
   return {
     look: {
@@ -413,6 +414,10 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     get taken() {
       return taken;
     },
+    /** Whether a moving picture has no sharpness left to give up. */
+    get softest() {
+      return step === sharpness.length - 1;
+    },
     /** Draws one frame. Says whether another would still improve the picture. */
     take(
       world: T.Scene,
@@ -423,7 +428,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       busy = 0,
       span?: number,
     ) {
-      const step = pace(performance.now(), travelling, busy, span);
+      step = pace(performance.now(), travelling, busy, span);
       render.getDrawingBufferSize(size);
       const { x: wide, y: high } = size;
       if (picture.width !== wide || picture.height !== high) {

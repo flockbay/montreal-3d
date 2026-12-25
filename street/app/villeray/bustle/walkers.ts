@@ -13,6 +13,8 @@ export type Walker = {
   back: boolean;
   /** The crossing that it waits for. */
   next?: Onward;
+  /** The rest of a crossing in several legs. */
+  then?: Onward;
   /** Metres along the way, and metres per second when nothing hinders. */
   s: number;
   pace: number;
@@ -50,7 +52,8 @@ export function walkers(
 ) {
   const all = new Set<Walker>();
 
-  function onwards(w: Walker) {
+  function onwards(w: Walker): Onward {
+    if (w.then) return w.then;
     const id = w.way.ends[w.back ? 0 : 1];
     const choices = ways
       .from(id)
@@ -113,6 +116,7 @@ export function walkers(
         pace = 0;
       } else {
         w.next = undefined;
+        w.then = next.then;
         w.s = over;
       }
     } else w.s += pace * dt;
