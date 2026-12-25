@@ -75,7 +75,7 @@ def masonry(rng, courses, across, joint, tone, hue, mortar, rough, outliers=0.0,
     fine = grain(rng, 0.7, rough)
     colour = tinted(rng, label, count, tone, hue, outliers) * np.exp(fine + grain(rng, 5, rough * 0.6))[..., None]
     # Dirt settles in the joints and along the edges of each unit.
-    colour = colour * (0.86 + 0.14 * np.clip(inner / 3.5, 0, 1))[..., None]
+    colour = colour * (0.9 + 0.1 * np.clip(inner / 3, 0, 1))[..., None]
     joints = mortar * np.exp(grain(rng, 0.8, 0.07))[..., None] * np.ones(3, "f")
     # Each unit sits a little deeper or further out than the next, and its edges are rounded.
     dome = np.sqrt(np.clip(inner / pillow, 0, 1))
@@ -125,11 +125,11 @@ def draw(name):
     """The colour of a surface and its height, each a tile."""
     rng = np.random.default_rng(SURFACES.index(name) + 11)
     if name == "smooth_brick":
-        return masonry(rng, 36, 12, 2.0, 0.06, 0.018, 1.1, 0.035, wobble=0.25)
+        return masonry(rng, 36, 12, 2.1, 0.07, 0.02, 1.3, 0.035, wobble=0.25)
     if name == "rough_brick":
-        return masonry(rng, 36, 12, 2.3, 0.12, 0.035, 1.12, 0.085, outliers=0.05)
+        return masonry(rng, 36, 12, 2.5, 0.15, 0.04, 1.36, 0.085, outliers=0.06)
     if name == "mixed_brick":
-        return masonry(rng, 36, 12, 2.3, 0.21, 0.07, 1.04, 0.08, outliers=0.16)
+        return masonry(rng, 36, 12, 2.5, 0.23, 0.07, 1.26, 0.08, outliers=0.16)
     if name == "long_brick":
         return masonry(rng, 40, 6, 1.7, 0.09, 0.03, 0.8, 0.035, shift=0.33, wobble=0.2)
     if name == "painted_brick":
