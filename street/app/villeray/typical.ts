@@ -10,6 +10,10 @@ import { narrow, type Narrow } from "./narrow.ts";
 import { lentFronts } from "./shopFronts.ts";
 
 type XYZ = [number, number, number];
+/** How a drawing that somebody borrows came about. */
+type Origin = { of: Drawing; flush?: true; seen?: Face["seen"] };
+const origins = new WeakMap<Drawing, Origin>();
+const from = (origin: Origin, made: Drawing) => (origins.set(made, origin), made);
 type Model = {
   drawing: Drawing;
   width: number;
@@ -57,7 +61,7 @@ export function stairSide(d: Pick<Drawing, "flight">): Model["stair"] {
 export function painted(d: Drawing, seen: Face["seen"]): Drawing {
   const brick = seen?.brick;
   if (!brick) return d;
-  return {
+  return from({ of: d, seen }, {
     ...d,
     brick,
     surface: seen.surface ?? d.surface,
@@ -71,7 +75,7 @@ export function painted(d: Drawing, seen: Face["seen"]): Drawing {
         ? (box.with(6, brick) as Drawing["boxes"][number])
         : box,
     ),
-  };
+  });
 }
 
 // The same home standing right on the sidewalk: no balconies, stairs or steps,
@@ -143,7 +147,7 @@ export function flush(m: Model): Model | undefined {
     ...m,
     reach: 0.3,
     stair: "none",
-    drawing: {
+    drawing: from({ of: d, flush: true }, {
       ...d,
       path: undefined,
       paths: undefined,
@@ -160,7 +164,7 @@ export function flush(m: Model): Model | undefined {
         0,
         ...rest,
       ]),
-    },
+    }),
   };
 }
 
@@ -431,6 +435,112 @@ export function typicals(
   }
   return result;
 }
+
+/** A home that lends: complete from the start or as far as it is known, by itself or changed. */
+type Lender = [home: number, complete: 0 | 1, flush: 0 | 1, brick: string, surface: number];
+/** What one wall borrows, in numbers. */
+export type Plan = [
+  building: number,
+  face: number,
+  brick: string,
+  mirrors: (0 | 1)[],
+  lender: Lender,
+  narrow: [role: string, room: number, brick: string, surface: number] | null,
+];
+const colours = (seen: Face["seen"]): [string, number] => [seen?.brick ?? "", seen?.surface ?? -1];
+const seenAs = (brick: string, surface: number): Face["seen"] =>
+  brick ? { brick, ...(surface < 0 ? {} : { surface }) } : undefined;
+
+/** Writes down who borrows what, so that nobody has to compare the homes again. */
+export function writePlans(
+  data: District,
+  plans: Typicals,
+  homes: Drawing[],
+  whole: Map<Drawing, Drawing>,
+): Plan[] {
+  const known = new Map<Drawing, [number, 0 | 1]>();
+  homes.forEach((d, i) => {
+    known.set(d, [i, 0]);
+    const complete = whole.get(d);
+    if (complete) known.set(complete, [i, 1]);
+  });
+  function lender(d: Drawing): Lender {
+    const home = known.get(d);
+    if (home) return [...home, 0, "", -1];
+    const { of, flush, seen } = origins.get(d)!;
+    const [i, complete, flat, ...paint] = lender(of);
+    return [i, complete, flush ? 1 : flat, ...(seen ? colours(seen) : paint)];
+  }
+  return data.buildings.flatMap((roof, b) =>
+    roof.faces.flatMap((face, k): Plan[] => {
+      const plan = plans.get(face);
+      if (!plan) return [];
+      const { sections, brick, narrow: thin } = plan;
+      const lent = lender(thin?.like ?? sections[0].model!.drawing);
+      return [[
+        b,
+        k,
+        brick,
+        sections.map(({ mirror }) => (mirror ? 1 : 0)),
+        lent,
+        thin ? [thin.role, thin.room, ...colours(thin.seen)] : null,
+      ]];
+    }),
+  );
+}
+
+/** Reads the plans back. The drawings are looked up when a wall is drawn, and may come later. */
+export function readPlans(
+  data: District,
+  plans: Plan[],
+  homes: Drawing[],
+  whole: Map<Drawing, Drawing>,
+): Typicals {
+  const made = new Map<string, Model>();
+  function model([i, complete, flat, ...paint]: Lender): Model {
+    const home = homes[i];
+    if (!complete) return { ...plain, width: span(home), drawing: painted(home, seenAs(...paint)) };
+    const key = [i, flat, ...paint].join();
+    let found = made.get(key);
+    if (!found) {
+      const drawing = whole.get(home);
+      if (!drawing) throw Error("Borrowed home unavailable: " + home.name);
+      const own: Model = { ...plain, width: span(home), drawing };
+      const stood = flat ? flush(own)! : own;
+      found = { ...stood, drawing: painted(stood.drawing, seenAs(...paint)) };
+      made.set(key, found);
+    }
+    return found;
+  }
+  return new Map(
+    plans.map(([b, k, brick, mirrors, lender, thin]): [Face, Typical] => [
+      data.buildings[b].faces[k],
+      {
+        brick,
+        sections: mirrors.map((mirror) => ({
+          mirror: mirror > 0,
+          get model() {
+            return thin ? undefined : model(lender);
+          },
+        })),
+        ...(thin
+          ? {
+              narrow: {
+                get like() {
+                  return model(lender).drawing;
+                },
+                role: thin[0] as Narrow["role"],
+                room: thin[1],
+                seen: seenAs(thin[2], thin[3]),
+              },
+            }
+          : {}),
+      },
+    ]),
+  );
+}
+// What only matters while homes are compared.
+const plain = { year: 0, reach: 0, stair: "none", middle: [0, 0] } satisfies Partial<Model>;
 
 const swapped: Record<string, number | string> = {
   left: "right",

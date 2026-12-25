@@ -42,6 +42,8 @@ export function streetLife(
   poised: (part: T.Object3D) => Promise<void>,
   work: Chores,
   signal: AbortSignal,
+  /** Where the view starts, which then need not wait for the rest of the district. */
+  first?: Point,
 ) {
   const group = new T.Group();
   const ground = (x: number, z: number) => pavementHeight(heights, x, z);
@@ -221,7 +223,9 @@ export function streetLife(
       phone,
       work,
     );
-    await road.lay();
+    const lying = road.lay(first);
+    lying.all.then(() => !signal.aborted && changed(false)).catch(() => {});
+    await lying.near;
     signal.throwIfAborted();
     pave(life.islands, life.gaps);
     road.setPaint(painted);

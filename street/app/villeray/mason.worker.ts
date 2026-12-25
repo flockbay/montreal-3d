@@ -1,7 +1,16 @@
 import { pack } from "./freight.ts";
 import { height } from "./geo.ts";
-import { surroundings, type Seen, type Square } from "./homes.ts";
-import { joinery, size } from "./joinery.ts";
+import {
+  blockOf,
+  blocksOf,
+  library,
+  surroundings,
+  type Seen,
+  type Shells,
+  type Square,
+} from "./homes.ts";
+import { bindDrawings, type Drawing } from "./facades.ts";
+import { joinery, size, span } from "./joinery.ts";
 import { masonry } from "./masonry.ts";
 import { carve } from "./landmarks/index.ts";
 import { adopt } from "./landmarks/signs.ts";
@@ -10,11 +19,10 @@ import type { MasonTasks } from "./mason.ts";
 import { observations } from "./observations.ts";
 import { chunksOf } from "./outfit.ts";
 import { frontSolids } from "./driving/frontSolids.ts";
-import { frontKey } from "./shops.ts";
 import { pavementHeight, sidewalkRise } from "./slabs.ts";
 import { serve } from "./tasks.ts";
-import { settleTown, sketch, type TownFiles } from "./town.ts";
-import { borrowed, borrowedShops, typicals } from "./typical.ts";
+import { settleTown, type TownFiles } from "./town.ts";
+import { borrowed, readPlans } from "./typical.ts";
 import { unpacked } from "./unpacked.ts";
 import * as T from "three";
 
@@ -25,29 +33,50 @@ const file = (name: keyof TownFiles) =>
 const files: TownFiles = {
   district: file("district"),
   shops: file("shops"),
-  parks: file("parks"),
+  grounds: file("grounds"),
   homes: file("homes"),
-  patterns: file("patterns"),
-  roofs: file("roofs"),
 };
 async function open(
   ...[records, phone, origin]: Parameters<MasonTasks["open"]>
 ) {
-  const town = await settleTown(files);
-  const { data, drawings, edges, patterns, outlines } = town;
+  const { data, town } = await settleTown(files);
+  const { homes, version } = town;
+  const drawings = bindDrawings(data.buildings, homes);
   const elevations = observations(data.buildings, records);
-  const guests = typicals(
-    data,
-    drawings,
-    (f) => elevations.has(f) || edges.has(frontKey(f.a, f.b)),
-    patterns,
+  const read = async (file: string) => {
+    const response = await fetch(origin + "/district/" + file + ".bin");
+    if (!response.ok) throw Error("Missing " + file);
+    return unpacked(response);
+  };
+  // The homes that others borrow from, complete.
+  const patterns = new Map<Drawing, Drawing>();
+  const lenders = library<[number, Partial<Drawing>][]>(read, (found) => {
+    for (const [i, more] of found) patterns.set(homes[i], { ...homes[i], ...more });
+  });
+  const lending = async () => {
+    if (town.plans.length) await lenders.bring("patterns");
+  };
+  lending().catch(() => {});
+  const guests = readPlans(data, town.plans, homes, patterns);
+  const roofs: Shells["roofs"] = {};
+  const blocks = new Set(town.blocks),
+    own = blocksOf(homes, data.buildings);
+  const shells = library<Shells>(
+    (key) => read(`shells/${version}-${key}`),
+    (found) => {
+      for (const [i, shell] of found.homes) Object.assign(homes[i], shell);
+      Object.assign(roofs, found.roofs);
+    },
   );
+  /** Brings the walls, stairs and roofs of some blocks of buildings. */
+  const shelled = (keys: Iterable<string>) =>
+    Promise.all([...new Set(keys)].filter((key) => blocks.has(key)).map(shells.bring));
   const step = (x: number, z: number) =>
     pavementHeight(data.heights, x, z) + sidewalkRise;
   const ground = (x: number, z: number) => height(data.heights, x, z);
   const found: Square[] = [];
   const nearby = surroundings(
-    outlines,
+    town,
     (square) => found.push(square),
     new AbortController().signal,
     async (file) => {
@@ -55,11 +84,21 @@ async function open(
       if (!response.ok) throw Error("Missing " + file);
       return unpacked(response);
     },
+    ({ homes }) => shelled(homes.map(([i]) => own[i])),
   );
   const drawn = [...new Set(drawings.values())],
     lent = borrowed(data, guests, step, ground);
+  // The blocks that hold the homes of each region of fronts.
+  const regions = new Map<string, Set<string>>();
+  homes.forEach(({ a }, i) => {
+    const region = regionOf(a);
+    if (!regions.has(region)) regions.set(region, new Set());
+    regions.get(region)!.add(own[i]);
+  });
   return {
-    homes: outlines.homes,
+    lending,
+    shelled,
+    regions,
     solids: (x: number, z: number) =>
       frontSolids(
         [
@@ -74,20 +113,15 @@ async function open(
         data,
         step,
       ),
-    guests,
     data,
     found,
     nearby,
-    shops: borrowedShops(data, guests, step, ground),
-    walls: masonry(data, town.records, elevations, drawings, guests, phone),
-    fronts: joinery(
-      drawn,
-      step,
-      data,
-      lent,
-    ),
+    walls: masonry(data, roofs, elevations, drawings, guests, phone),
+    fronts: joinery(drawn, step, data, lent),
   };
 }
+const regionOf = (a: readonly number[]) =>
+  a.map((n) => Math.floor(n / size / span)).join("/");
 let yard: ReturnType<typeof open> | undefined;
 /** What the photos show of shops in the squares that came since the last answer. */
 function shown(found: Square[]) {
@@ -107,37 +141,45 @@ const sent = (group: T.Object3D) => {
 };
 /** Waits for the details of the homes in and around a square of fronts. */
 async function furnished(x: number, z: number) {
-  const { nearby, fronts } = await yard!;
-  await nearby.approach((x + 0.5) * size, (z + 0.5) * size, size / 2 + 30);
+  const { nearby, fronts, lending } = await yard!;
+  await Promise.all([
+    nearby.approach((x + 0.5) * size, (z + 0.5) * size, size / 2 + 30),
+    lending(),
+  ]);
   return fronts;
 }
+/** The files of a block of buildings and of those around it. */
+const about = (key: string) => {
+  const [x, z] = key.split(" ").map(Number);
+  return [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => `${x + i}_${z + j}`));
+};
 
 serve<MasonTasks>({
   file: async (name, bytes) => [here[name]!(bytes)],
   async open(...args) {
     yard = open(...args);
-    const { walls, homes, shops, guests, data } = await yard;
-    return [
-      {
-        places: walls.places,
-        homes: homes.map(sketch),
-        shops: shops.map(sketch),
-        guests: data.buildings.flatMap((b, i) =>
-          b.faces.flatMap((f, k): [number, number][] =>
-            guests.has(f) ? [[i, k]] : [],
-          ),
-        ),
-      },
-    ];
+    const { walls, regions } = await yard;
+    return [{ places: walls.places, regions: [...regions.keys()] }];
   },
-  async fronts() {
-    const { group, ...rest } = (await yard!).fronts.outlines();
-    const [load, transfer] = sent(group);
-    return [{ load, ...rest }, transfer];
+  async outline(region) {
+    const { fronts, regions, shelled } = await yard!;
+    await shelled(regions.get(region) ?? []);
+    return sent(fronts.outline(region).group);
   },
-  solids: async (x, z) => [(await yard!).solids(x, z)],
-  plain: async (key) => sent((await yard!).walls.plain(key)),
-  municipal: async () => sent((await yard!).walls.municipal()),
+  async solids(x, z) {
+    await furnished(x, z);
+    return [(await yard!).solids(x, z)];
+  },
+  async plain(key) {
+    const { walls, shelled } = await yard!;
+    await shelled([key.replace(" ", "_")]);
+    return sent(walls.plain(key));
+  },
+  async municipal() {
+    const { walls, shelled, data } = await yard!;
+    await shelled(data.buildings.map((b) => blockOf(b.center)));
+    return sent(walls.municipal());
+  },
   async monument(site, level, signs) {
     adopt(signs);
     const { data } = await yard!;
@@ -145,7 +187,9 @@ serve<MasonTasks>({
     return sent(new T.Group().add(new T.Mesh(shape)));
   },
   async full(key) {
-    const { group, things } = (await yard!).walls.full(key);
+    const { walls, shelled, lending } = await yard!;
+    await Promise.all([shelled(about(key)), lending()]);
+    const { group, things } = walls.full(key);
     const [load, transfer] = sent(group);
     const chunks = chunksOf(things);
     for (const { packed } of chunks)

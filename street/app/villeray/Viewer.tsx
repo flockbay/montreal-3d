@@ -8,7 +8,8 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
-import { frontHeight, search, type Place } from "./geo";
+import { frontHeight, search, type Place, type Point } from "./geo";
+import { frontDoor, startSpot } from "./landing";
 import { start, type Scene } from "./scene";
 import {
   evidenceLabel,
@@ -44,6 +45,7 @@ const icons = {
   down: "M5 9l7 7 7-7",
   arrow: "M4 12h16 M14 6l6 6-6 6",
   car: "M3 17v-4l2.2-5.4A2 2 0 0 1 7 6.3h10a2 2 0 0 1 1.8 1.3L21 13v4z M3 13h18 M5 17v2 M19 17v2 M7 15h.5 M16.5 15h.5",
+  map: "M9 4 3 6.5v13.5L9 17.500l6 2.500 6-2.500V4l-6 2.500z M9 4v13.500 M15 6.500V20",
   leave: "M14 4h5v16h-5 M4 12h10 M10 8l4 4-4 4",
   info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 11v6 M12 7v.5",
 };
@@ -101,22 +103,33 @@ function BikeKey() {
   );
 }
 /** The controls of a car: a pad for one thumb, pedals for the other, or a reminder of the keys. */
-function Wheel({ scene, children }: { scene: Scene; children: ReactNode }) {
+function Wheel({ scene, children }: { scene?: Scene; children: ReactNode }) {
   const start = useRef(0);
   const [turn, setTurn] = useState(0);
+  // What is held before the car is there counts as soon as it is.
+  const held = useRef({ keys: new Set<"w" | "s" | " " | "h">(), turn: 0 });
+  useEffect(() => {
+    for (const key of held.current.keys) scene?.hold(key, true);
+    if (held.current.turn) scene?.steer(-held.current.turn);
+  }, [scene]);
   const steer = (to: number) => {
-    const held = Math.max(-1, Math.min(1, to));
-    setTurn(held);
+    const turned = (held.current.turn = Math.max(-1, Math.min(1, to)));
+    setTurn(turned);
     // The wheel turns to the left for a thumb that goes left.
-    scene.steer(-held);
+    scene?.steer(-turned);
+  };
+  const hold = (key: "w" | "s" | " " | "h", on: boolean) => {
+    if (on) held.current.keys.add(key);
+    else held.current.keys.delete(key);
+    scene?.hold(key, on);
   };
   const pedal = (key: "w" | "s" | " " | "h") => ({
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
       e.currentTarget.setPointerCapture(e.pointerId);
-      scene.hold(key, true);
+      hold(key, true);
     },
-    onLostPointerCapture: () => scene.hold(key, false),
-    onPointerCancel: () => scene.hold(key, false),
+    onLostPointerCapture: () => hold(key, false),
+    onPointerCancel: () => hold(key, false),
     onContextMenu: (e: MouseEvent) => e.preventDefault(),
   });
   return (
@@ -205,6 +218,8 @@ export default function Viewer() {
   // Each loss of the graphics chip starts the view over, on a canvas of its own.
   const [attempt, startOver] = useState(0);
   const [covered, cover] = useState(true);
+  // Where the car stood when the graphics chip was lost.
+  const seat = useRef<Point>(undefined);
   const chosen = useRef({ bikes, parking, markings, retail, green });
   chosen.current = { bikes, parking, markings, retail, green };
   useEffect(() => {
@@ -216,11 +231,15 @@ export default function Viewer() {
       attempt || root.dataset.opening === "kept"
         ? recall(sessionStorage)
         : undefined;
+    const waiting =
+      seat.current ?? (!resumed && frontDoor(location) ? startSpot : undefined);
+    drive(Boolean(waiting));
     setSeason(resumed?.season ?? seasonFrom(params.get("season")));
     // The cover waits for the whole view, or for whoever wants to move before that.
     const uncover = () => cover(false);
     canvas.current!.addEventListener("whole", uncover, { once: true, signal });
-    const lost = () => {
+    const lost = (at?: Point) => {
+      seat.current = at;
       const again = () => {
         if (document.visibilityState === "hidden") return;
         document.removeEventListener("visibilitychange", again);
@@ -257,7 +276,8 @@ export default function Viewer() {
           trial?.observations,
           city,
           lost,
-          resumed,
+          waiting ? undefined : resumed,
+          waiting,
         );
         if (!controller.signal.aborted) {
           const places = trialStops(api.rows, trial?.examples ?? api.drawings);
@@ -1008,15 +1028,29 @@ export default function Viewer() {
           Drive
         </button>
       )}
-      {scene && driving && (
+      {driving && !error && (
         <Wheel scene={scene}>
-          <output className={s.speed} aria-label="Speed">
+          <output className={s.speed} aria-label="Speed" aria-busy={!scene}>
             <b ref={speed}>{pace.current}</b> km/h
           </output>
           <button
+            title="See the neighbourhood from above"
+            aria-label="Map"
+            disabled={!scene}
+            onClick={() => {
+              pick(null);
+              show("");
+              scene?.rise();
+            }}
+          >
+            <Icon id="map" />
+            <span>Map</span>
+          </button>
+          <button
             title="Get out (E)"
             aria-label="Get out"
-            onClick={() => scene.getOut()}
+            disabled={!scene}
+            onClick={() => scene?.getOut()}
           >
             <Icon id="leave" />
             <span>Get out</span>

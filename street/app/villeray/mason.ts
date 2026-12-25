@@ -1,12 +1,12 @@
 import { unpack, type Load } from "./freight.ts";
-import type { Cut, Joiner, Patch } from "./facades.ts";
+import type { Drafter, Joiner } from "./facades.ts";
 import type { Seen } from "./homes.ts";
 import type { Observation } from "./observations.ts";
 import type { Chunk } from "./outfit.ts";
 import type { Portrait } from "./shopPortraits";
 import { layout, type Layout } from "./landmarks/signs.ts";
 import { crew } from "./tasks.ts";
-import type { Sketch, TownFiles } from "./town.ts";
+import type { TownFiles } from "./town.ts";
 import * as T from "three";
 
 export type MasonTasks = {
@@ -19,19 +19,11 @@ export type MasonTasks = {
   ) => {
     /** The blocks of buildings there are. */
     places: string[];
-    homes: Sketch[];
-    /** The borrowed drawings that have a shop at street level. */
-    shops: Sketch[];
-    /** The walls that borrow a drawing, by building and face. */
-    guests: [building: number, face: number][];
+    /** The regions of fronts there are. */
+    regions: string[];
   };
-  /** Every front in outline, with what its paths and driveways cut out of the ground. */
-  fronts: () => {
-    load: Load;
-    cuts: Cut[];
-    hedges: [number, number, number][];
-    walks: Patch[];
-  };
+  /** The fronts of a region in outline. */
+  outline: (region: string) => Load;
   /** Buildings by block, plainly or with everything on them. */
   /** Stairs, porches and fences in a square of fronts, as lines on the ground. */
   solids: (x: number, z: number) => [number, number, number, number][];
@@ -50,7 +42,7 @@ export type MasonTasks = {
   frontsFull: (x: number, z: number) => { full: Load; plants: Load };
   frontsPlain: (x: number, z: number) => Load;
 };
-const names = ["district", "shops", "parks", "homes", "patterns", "roofs"] as const;
+const names = ["district", "shops", "grounds", "homes"] as const;
 /** Makes the shapes of the buildings and their fronts outside the page's own thread. */
 export function mason(
   files: TownFiles,
@@ -71,24 +63,17 @@ export function mason(
     phone ? 8000 : 60000,
     signal,
   );
-  const join: Joiner = {
+  const join: Joiner & Drafter = {
     async full(x, z) {
       const { full, plants } = await ask("frontsFull", x, z);
       return { full: unpack(full), plants: unpack(plants) };
     },
     plain: async (x, z) => unpack(await ask("frontsPlain", x, z)),
+    outline: async (region) => unpack(await ask("outline", region)),
   };
   return {
     opened,
     join,
-    fronts: ask("fronts").then(({ load, cuts, ...rest }) => ({
-      ...rest,
-      outlines: unpack(load),
-      cuts: cuts.map(({ axis, span }) => ({
-        axis: new T.Vector4().copy(axis),
-        span: new T.Vector4().copy(span),
-      })),
-    })),
     solids: (x: number, z: number) => ask("solids", x, z),
     plain: (key: string) => ask("plain", key),
     full: (key: string) => ask("full", key),

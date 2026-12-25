@@ -129,6 +129,10 @@ export function carSound() {
       dent.start(now);
       dent.stop(now + 0.3);
     },
+    /** Phones only let a sound start as the finger leaves the glass. */
+    wake() {
+      if (at.state === "suspended" && document.visibilityState !== "hidden") void at.resume();
+    },
     stop() {
       document.removeEventListener("visibilitychange", hidden);
       set(all.gain, 0, 0.05);
@@ -137,3 +141,5 @@ export function carSound() {
   };
 }
 export type CarSound = ReturnType<typeof carSound>;
+/** The same car before anyone has touched the page: browsers keep it silent until then. */
+export const noSound = (): CarSound => ({ follow() {}, honk() {}, knock() {}, wake() {}, stop() {} });
