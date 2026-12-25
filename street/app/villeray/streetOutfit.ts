@@ -1,4 +1,5 @@
 import * as T from "three";
+import { emptySurface } from "./empty";
 import { Kit, type Vec } from "./kit";
 import * as make from "./furniture";
 import type { Chore, Chores } from "./chores";
@@ -14,6 +15,7 @@ import {
 } from "./placards";
 import { sidewalkRise } from "./slabs";
 import type { Reflections } from "./reflections";
+import type { Light, Spot as Place } from "./driving/loose";
 
 type Spot = [x: number, z: number, heading: number];
 export type Outfit = {
@@ -106,6 +108,32 @@ export class Strands {
 export const leaning = (p: number[], y: number) =>
   ((luckOf(p[0], p[1]) - 0.5) * make.poleLean * y) / make.poleTop;
 
+/** Draws one of the light things where the kit stands. */
+const lightly: Record<
+  Light,
+  (kit: Kit, plates: Placards, row: Place, turn: number, fine: boolean) => void
+> = {
+  bins: (kit, _, [x, z, , kind]) => make.bin(kit, kind, luckOf(x, z)),
+  bollards: (kit, _, [, , kind], __, fine) => make.bollard(kit, kind, fine),
+  stops(kit, plates, _, turn) {
+    make.post(kit, 2.62);
+    plates.plate(kit.world([0.045, 2.25, 0]), turn, 0.66, 0.66, stopArea, 1);
+    kit.of({ colour: "#777b7d", rough: 0.5, metal: 0.4 }).tube(
+      [
+        [0.028, 2.25, 0],
+        [0.04, 2.25, 0],
+      ],
+      0.335,
+      8,
+    );
+  },
+  bikeSigns(kit, plates, [, , , kind], turn) {
+    make.post(kit, 2.75);
+    const area = kind ? routeArea : laneArea;
+    plates.plate(kit.world([0.04, 2.4, 0]), turn, 0.45, 0.6, area);
+  },
+};
+
 /** Lamps, poles, signs, bins and the rest, built around the viewer. */
 export function outfit(
   data: Outfit,
@@ -159,11 +187,11 @@ export function outfit(
           ),
         );
   };
-  const objects = new T.Mesh(new T.BufferGeometry(), solid);
+  const objects = new T.Mesh(emptySurface(), solid);
   objects.castShadow = objects.receiveShadow = true;
   const sheet = placardSheet(data.names);
   const placards = new T.Mesh(
-    new T.BufferGeometry(),
+    emptySurface(),
     new T.MeshLambertMaterial({ map: sheet }),
   );
   placards.receiveShadow = true;
@@ -183,13 +211,15 @@ export function outfit(
       depthWrite: false,
     }),
   );
-  const panes = new T.Mesh(new T.BufferGeometry(), pane);
+  const panes = new T.Mesh(emptySurface(), pane);
   for (const m of [objects, placards, wires, panes]) {
     m.frustumCulled = false;
     group.add(m);
   }
   const reach = phone ? 85 : 125,
     far = phone ? 170 : 260;
+  // What was knocked over stands here no more.
+  const felled = new Set<Place>();
   // A pole's index in the wire list and its neighbours.
   const spans = data.wires;
 
@@ -203,7 +233,9 @@ export function outfit(
       plates = new Placards();
     const away = (x: number, z: number) => Math.hypot(x - cx, z - cz);
     const near = <R extends number[]>(rows: R[], limit = reach) =>
-      rows.filter(([x, z]) => away(x, z) < limit && !hidden?.(x, z));
+      rows
+        .filter(([x, z]) => away(x, z) < limit && !hidden?.(x, z))
+        .filter((row) => !felled.has(row));
     const stand = ([x, z, h = 0]: number[], rise = sidewalkRise) =>
       kit.stand(x, ground(x, z) + rise, z, h);
 
@@ -225,17 +257,7 @@ export function outfit(
     for (const s of near(data.stops)) {
       yield;
       stand(s);
-      make.post(kit, 2.62);
-      const c = kit.world([0.045, 2.25, 0]);
-      plates.plate(c, s[2], 0.66, 0.66, stopArea, 1);
-      kit.of({ colour: "#777b7d", rough: 0.5, metal: 0.4 }).tube(
-        [
-          [0.028, 2.25, 0],
-          [0.04, 2.25, 0],
-        ],
-        0.335,
-        8,
-      );
+      lightly.stops(kit, plates, s, s[2], true);
     }
     for (const [x, z, a, turnA, b, turnB] of near(data.plates)) {
       yield;
@@ -283,15 +305,13 @@ export function outfit(
       yield;
       if (b[2] === 2 || !winter) {
         stand([b[0], b[1]], b[2] === 2 ? sidewalkRise : 0);
-        make.bollard(kit, b[2], away(b[0], b[1]) < 30);
+        lightly.bollards(kit, plates, b, 0, away(b[0], b[1]) < 30);
       }
     }
     for (const s of near(data.bikeSigns)) {
       yield;
       stand(s);
-      make.post(kit, 2.75);
-      const area = s[3] ? routeArea : laneArea;
-      plates.plate(kit.world([0.04, 2.4, 0]), s[2], 0.45, 0.6, area);
+      lightly.bikeSigns(kit, plates, s, s[2], true);
     }
     for (const h of near(data.hydrants)) {
       yield;
@@ -404,7 +424,7 @@ export function outfit(
     for (const b of near(data.bins, reach * 0.7)) {
       yield;
       stand(b, 0.02);
-      make.bin(kit, b[3], luckOf(b[0], b[1]));
+      lightly.bins(kit, plates, b, b[2], true);
     }
     const strands = yield* strung(cx, cz);
     objects.geometry.dispose();
@@ -501,6 +521,23 @@ export function outfit(
       hiding = hidden;
       work.give("furniture", build(x, z, hidden));
     },
+    /** Takes a light thing off its place, and hands it over to be moved about. */
+    loosen(kind: Light, row: Place) {
+      felled.add(row);
+      centre[0] = Infinity;
+      const kit = new Kit(),
+        plates = new Placards();
+      const turn = kind === "bollards" ? 0 : row[2];
+      lightly[kind](kit.stand(0, 0, 0, turn), plates, row, turn, true);
+      const mesh = new T.Mesh(kit.geometry(), solid);
+      const signs = new T.Mesh(plates.geometry(), placards.material);
+      for (const m of [mesh, signs]) m.castShadow = m.receiveShadow = true;
+      return mesh.add(signs);
+    },
+    /** Whether something was knocked over at this very place. */
+    gone: (x: number, z: number) =>
+      felled.size > 0 &&
+      [...felled].some((row) => row[0] === x && row[1] === z),
     dispose() {
       sheet.dispose();
     },

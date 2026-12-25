@@ -9,6 +9,7 @@ import { pavementHeight, sidewalkGeometry, sidewalksAround } from "./slabs";
 import { pitGeometry, pitsAround, treePits } from "./treePits";
 import { bikeColors, type Streets } from "./curb";
 import * as T from "three";
+import { emptySurface } from "./empty";
 import { drawAgain, Pictures } from "./pictures.ts";
 import { ringBounds, type District, type Point } from "./geo";
 
@@ -59,7 +60,7 @@ export function pavement(
   lawn.anisotropy = 8;
   const concrete = new T.MeshLambertMaterial({ side: T.DoubleSide });
   concrete.shadowSide = T.BackSide;
-  const sidewalk = new T.Mesh(new T.BufferGeometry(), concrete);
+  const sidewalk = new T.Mesh(emptySurface(), concrete);
   const snow = { value: 0 };
   const grassTint = { value: new T.Color() };
   const ground = land(phone, material.map!, lawn, grassTint, snow, refresh);
@@ -75,7 +76,7 @@ export function pavement(
   );
   const yard = yardMaterials(scans, lawn, cover, snow, grassTint, refresh);
   const courts = new T.Mesh(
-    new T.BufferGeometry(),
+    emptySurface(),
     new T.MeshLambertMaterial({ side: T.DoubleSide }),
   );
   yard.apply(courts.material);

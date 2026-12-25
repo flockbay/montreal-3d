@@ -19,7 +19,7 @@ import { pieces } from "./pieces.ts";
 import { arrange } from "./planting.ts";
 
 type XYZ = [number, number, number];
-type Streets = Pick<District, "walk" | "road">;
+export type Streets = Pick<District, "walk" | "road">;
 type Height = (x: number, z: number) => number;
 
 const slats = 8;
@@ -367,8 +367,29 @@ export function yardSpans(left: number, right: number, d: Drawing) {
   return spans.filter(([a, b]) => b - a > 1);
 }
 
+type YardPart = NonNullable<Drawing["yard"]>[number];
+/** Both ends of each piece of a fence, wall or hedge along the sidewalk, on the ground. */
+export function yardRuns(
+  [, left, right]: YardPart,
+  d: Drawing,
+  frame: T.Matrix4,
+  streets: Streets,
+  height: Height,
+) {
+  const base = frame.elements[13];
+  return yardSpans(left, right, d).flatMap(([a, b]): [XYZ, XYZ][] => {
+    // It stands on the yard side of the sidewalk and follows both slopes.
+    const [p, q] = [a, b].map((u) => {
+      const out = firstContact(streets.walk, frame, u) - 0.16;
+      const p = new T.Vector3(u, 0, out).applyMatrix4(frame);
+      return [u, height(p.x, p.z) - base, out] as XYZ;
+    });
+    return [p, q].some(([, , out]) => !(out > 0.7 && out < 14)) ? [] : [[p, q]];
+  });
+}
+
 function yardFront(
-  [kind, left, right, tall, color]: NonNullable<Drawing["yard"]>[number],
+  part: YardPart,
   d: Drawing,
   frame: T.Matrix4,
   streets: Streets,
@@ -377,16 +398,8 @@ function yardFront(
   rod: Rod,
   hedges: XYZ[],
 ) {
-  const base = frame.elements[13];
-  for (const [a, b] of yardSpans(left, right, d)) {
-    // It stands on the yard side of the sidewalk and follows both slopes.
-    const ends = [a, b].map((u) => {
-      const out = firstContact(streets.walk, frame, u) - 0.16;
-      const p = new T.Vector3(u, 0, out).applyMatrix4(frame);
-      return [u, height(p.x, p.z) - base, out] as XYZ;
-    });
-    if (ends.some(([, , out]) => !(out > 0.7 && out < 14))) continue;
-    const [p, q] = ends;
+  const [kind, , , tall, color] = part;
+  for (const [p, q] of yardRuns(part, d, frame, streets, height)) {
     const at = (t: number, h: number): XYZ => [
       p[0] + (q[0] - p[0]) * t,
       p[1] + (q[1] - p[1]) * t + h,

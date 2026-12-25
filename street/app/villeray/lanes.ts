@@ -1,4 +1,5 @@
 import * as T from "three";
+import { emptySurface } from "./empty";
 import { breath } from "./breath.ts";
 import { bicycle } from "./furniture.ts";
 import type { Chore, Chores } from "./chores.ts";
@@ -790,7 +791,7 @@ export function backLanes(
         "#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.79,.86),snow*smoothstep(.5,.8,up));",
       );
   };
-  const objects = new T.Mesh(new T.BufferGeometry(), wood);
+  const objects = new T.Mesh(emptySurface(), wood);
   objects.castShadow = objects.receiveShadow = true;
   objects.frustumCulled = false;
   const picture = leafPicture();
@@ -1126,6 +1127,10 @@ export function backLanes(
   });
   const reach = phone ? 70 : 105;
   return Object.assign(group, {
+    /** The fences behind the houses, once they are there. */
+    fences() {
+      return data?.fences;
+    },
     /** Moves weeds, vines and yard things to the viewer. */
     follow(x: number, z: number, range: number) {
       fences.visible = range < 1100;

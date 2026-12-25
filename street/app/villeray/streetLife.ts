@@ -15,6 +15,10 @@ import { alongCar, clearing } from "./clearing";
 import type { Point } from "./geo";
 import { contactShadows, type Contact } from "./contacts";
 import { winterStreets } from "./winterStreets";
+import { carShade } from "./driving/shade";
+import type { Ride } from "./driving/ride";
+import { light, tumble, type Light, type Spot } from "./driving/loose";
+import type { Body } from "./driving/car";
 
 export type Life = Outfit & Surface & { cars: Car[] };
 type Cut = { axis: T.Vector4; span: T.Vector4 };
@@ -49,6 +53,13 @@ export function streetLife(
   let dark: Contact[] = [];
   const contacts = contactShadows(phone ? 500 : 1400);
   let winter: ReturnType<typeof winterStreets> | undefined;
+  let flying: { shape: T.Mesh; way: ReturnType<typeof tumble> }[] = [];
+  const axis = new T.Vector3();
+  // The car that someone drives, and what is dark under it and under those it pushes.
+  let ridden: Ride | undefined;
+  const beneath = contactShadows(24),
+    shade = carShade();
+  beneath.visible = shade.visible = false;
   // Where a walker was set down, and what is kept out of that first picture.
   let landed: ReturnType<typeof clearing> | undefined;
   // Someone on foot never stands inside a car.
@@ -60,7 +71,13 @@ export function streetLife(
     const walking = view?.[2] === 0;
     if (landed && (!walking || landed.left(eye.x, eye.z))) landed = undefined;
     if (sight)
-      cars?.follow(sight, eye, landed?.car ?? (walking ? crowded : undefined));
+      cars?.follow(
+        sight,
+        eye,
+        landed?.car ??
+          // A car left behind at speed is out of the way by itself.
+          (walking && Math.abs(ridden?.pace ?? 0) < 4 ? crowded : undefined),
+      );
     if (!things || !road || !view) return;
     const [x, z, range] = view;
     things.visible = road.details.visible = range < close;
@@ -72,6 +89,18 @@ export function streetLife(
     }
     touch(x, z);
   }
+  function underCar(c: Float32Array, strength: number): Contact {
+    const [long, wide] = cars!.halves[c[4]];
+    return [
+      ...c.slice(0, 4),
+      long - 0.12,
+      wide - 0.06,
+      c[6],
+      c[7],
+      0.86 * strength,
+      0.34,
+    ];
+  }
   // Where things meet the ground near the viewer.
   function touch(x: number, z: number) {
     contacts.visible = Boolean(cars) && view![2] < close * 1.6;
@@ -79,26 +108,17 @@ export function streetLife(
     const reach = phone ? 70 : 130;
     const strength = 1 - 0.3 * snow.value;
     contacts.set([
-      ...cars.around(x, z, reach).map((c) => {
-        const [long, wide] = cars!.halves[c[4]];
-        return [
-          ...c.slice(0, 4),
-          long - 0.12,
-          wide - 0.06,
-          c[6],
-          c[7],
-          0.86 * strength,
-          0.34,
-        ];
-      }),
+      ...cars.around(x, z, reach).map((c) => underCar(c, strength)),
       ...dark.filter(
         ([u, , v]) =>
           Math.abs(u - x) < reach * 0.6 &&
           Math.abs(v - z) < reach * 0.6 &&
-          !landed?.thing(u, v),
+          !landed?.thing(u, v) &&
+          !things?.gone(u, v),
       ),
     ]);
   }
+  let solid: Life | undefined;
   async function load() {
     const file = await fetch("/district/streetlife.bin", { signal });
     if (!file.ok) return;
@@ -192,10 +212,11 @@ export function streetLife(
     pave(life.islands, life.gaps);
     road.setPaint(painted);
     await mirror.first;
-    const parts = [cars, things, road, contacts, winter];
+    const parts = [cars, things, road, contacts, beneath, shade, winter];
     await Promise.all(parts.map(poised));
     signal.throwIfAborted();
     group.add(...parts);
+    solid = life;
     arrange();
     changed(true);
     return bikeStands(life);
@@ -229,6 +250,55 @@ export function streetLife(
     /** Keeps the sight clear from where a walker is set down to the front they came for. */
     land(at: Point, front?: [Point, Point]) {
       landed = clearing(at, front);
+    },
+    /** The cars, and the records of what stands on the sidewalks, once they are there. */
+    street() {
+      return cars && solid && { fleet: cars.fleet, things: solid };
+    },
+    /** Sends something light flying before a car. */
+    knockOver(kind: Light, row: Spot, by: Body) {
+      if (!things) return;
+      const shape = things.loosen(kind, row);
+      group.add(shape);
+      flying.push({
+        shape,
+        way: tumble(by, row[0], row[1], light[kind].thick),
+      });
+    },
+    /** Moves on what flies. Says how many things came to rest, or nothing without any. */
+    tumble(dt: number) {
+      const before = flying.length;
+      if (!before) return;
+      flying = flying.filter(({ shape, way }) => {
+        const moving = way.advance(dt);
+        axis.set(Math.sin(way.way), 0, Math.cos(way.way));
+        shape.position.set(
+          way.x,
+          ground(way.x, way.z) + 0.02 + way.lift,
+          way.z,
+        );
+        shape.quaternion.setFromAxisAngle(axis, -way.tilt);
+        shape.updateMatrixWorld(true);
+        return moving;
+      });
+      return before - flying.length;
+    },
+    /** Shows the car that someone drives where it is now, in the light of the sun, or nobody driving. */
+    drive(ride: Ride | undefined, sun: T.Vector3) {
+      if (!cars) return;
+      ridden = ride;
+      if (ride) landed = undefined;
+      cars.steer(ride?.car ?? -1, ride?.pushed.keys() ?? [], ride?.helm);
+      beneath.visible = shade.visible = Boolean(ride);
+      if (!ride) return;
+      const row = cars.fleet.row(ride.car);
+      shade.lay(row, cars.halves[row[4]], cars.heights[row[4]], sun);
+      const strength = 1 - 0.3 * snow.value;
+      beneath.set(
+        [ride.car, ...ride.pushed.keys()].map((n) =>
+          underCar(cars!.fleet.row(n), strength),
+        ),
+      );
     },
     setPaint(on: boolean) {
       painted = on;

@@ -992,3 +992,21 @@ Rooftop equipment is placed by its whole turned footprint, 0.5 m inside its own 
 **Limitations.** No real iPhone was measured. What remains of the opening is mostly the outlines of the homes (about 600 ms) and the plain blocks (about 475 ms), both in workers.
 
 **Next test.** The same drag on a real iPhone.
+
+<a id="driving"></a>
+
+## Driving a parked car
+
+**Question.** Can the map be played like a driving game in the browser, without an engine and without slowing it for those who only look?
+
+**Inputs.** The 19,332 parked cars, the outlines of buildings, streets and sidewalks, and the places of trees, poles, signs and bins that the viewer already had. The drawings of the homes gave the stairs, porches and low fences.
+
+**Method.** [The car](street/app/villeray/driving/car.ts) is flat: speed ahead, sideways slip and spin, with tyres that hold only so much. It touches things as [four circles against lines and posts](street/app/villeray/driving/obstacles.ts), 120 times a second. A parked car that is hit slides with locked wheels, and [light things](street/app/villeray/driving/loose.ts) tumble away. The shadow maps stay as they are, and the [shadow of the driven car](street/app/villeray/driving/shade.ts) is worked out for each point of the ground.
+
+**Outcome.** 370 m at up to 59 km/h in Chrome on the mini: no frame over 50 ms on the desktop view, two on the phone view with the processor slowed four times, the longest 62 ms. Memory did not grow. Setting off costs one pause of about 0.1 s.
+
+A by-product: three.js writes a separate program for a shape without normals. Meshes that wait for their shape asked for that one first, and two of winter's were invalid. They now [start with an empty normal](street/app/villeray/empty.ts).
+
+**Limitations.** No real iPhone was measured. Hedges, trees in back yards and bicycle racks let the car through. A thin tree stops a car as firmly as a thick one, and nothing shows damage. Without traffic or people the streets are quiet.
+
+**Next test.** Drive on a real iPhone, then decide about traffic.

@@ -33,6 +33,8 @@ export type MasonTasks = {
     walks: Patch[];
   };
   /** Buildings by block, plainly or with everything on them. */
+  /** Stairs, porches and fences in a square of fronts, as lines on the ground. */
+  solids: (x: number, z: number) => [number, number, number, number][];
   plain: (key: string) => Load;
   full: (key: string) => { load: Load; chunks: Chunk[] };
   municipal: () => Load;
@@ -87,6 +89,7 @@ export function mason(
         span: new T.Vector4().copy(span),
       })),
     })),
+    solids: (x: number, z: number) => ask("solids", x, z),
     plain: (key: string) => ask("plain", key),
     full: (key: string) => ask("full", key),
     municipal: () => ask("municipal"),

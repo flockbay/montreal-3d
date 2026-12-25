@@ -9,6 +9,7 @@ import { sites } from "./landmarks/sites.ts";
 import type { MasonTasks } from "./mason.ts";
 import { observations } from "./observations.ts";
 import { chunksOf } from "./outfit.ts";
+import { frontSolids } from "./driving/frontSolids.ts";
 import { frontKey } from "./shops.ts";
 import { pavementHeight, sidewalkRise } from "./slabs.ts";
 import { serve } from "./tasks.ts";
@@ -55,8 +56,24 @@ async function open(
       return unpacked(response);
     },
   );
+  const drawn = [...new Set(drawings.values())],
+    lent = borrowed(data, guests, step, ground);
   return {
     homes: outlines.homes,
+    solids: (x: number, z: number) =>
+      frontSolids(
+        [
+          ...drawn.filter(
+            ({ a, b }) =>
+              Math.floor((a[0] + b[0]) / 2 / size) === x &&
+              Math.floor((a[1] + b[1]) / 2 / size) === z,
+          ),
+          ...lent(x, z, size),
+        ],
+        step,
+        data,
+        step,
+      ),
     guests,
     data,
     found,
@@ -64,10 +81,10 @@ async function open(
     shops: borrowedShops(data, guests, step, ground),
     walls: masonry(data, town.records, elevations, drawings, guests, phone),
     fronts: joinery(
-      [...new Set(drawings.values())],
+      drawn,
       step,
       data,
-      borrowed(data, guests, step, ground),
+      lent,
     ),
   };
 }
@@ -118,6 +135,7 @@ serve<MasonTasks>({
     const [load, transfer] = sent(group);
     return [{ load, ...rest }, transfer];
   },
+  solids: async (x, z) => [(await yard!).solids(x, z)],
   plain: async (key) => sent((await yard!).walls.plain(key)),
   municipal: async () => sent((await yard!).walls.municipal()),
   async monument(site, level, signs) {

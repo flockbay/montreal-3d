@@ -33,6 +33,11 @@ import {
   type Pole,
 } from "./curb";
 import { pavementHeight, sidewalkRise } from "./slabs";
+import { solidPosts } from "./driving/posts";
+import { lightThings } from "./driving/loose";
+import { carToTake, ride, type Ride } from "./driving/ride";
+import { carSound, type CarSound } from "./driving/sound";
+import { drivenTown, type DrivenTown } from "./driving/town";
 import { pavement } from "./pavement";
 import * as T from "three";
 import { hangPictures, Pictures } from "./pictures.ts";
@@ -80,7 +85,8 @@ export async function start(
   canvas: HTMLCanvasElement,
   lettering: HTMLCanvasElement,
   select: (p: Place | null) => void,
-  position: (angle: number, flat: boolean, street: boolean) => void,
+  /** Hears about each new view. Whoever drives also has a speed, in metres per second. */
+  position: (angle: number, flat: boolean, street: boolean, pace?: number) => void,
   signal: AbortSignal,
   records: Observation[] = [],
   municipalOn = true,
@@ -429,6 +435,14 @@ export async function start(
     frame = 0,
     forward = 0;
   const keys = new Set<string>();
+  // Someone at the wheel. They count as walking, with their eye behind the car.
+  let wheel: { at: Ride; sound: CarSound } | undefined,
+    // A thumb on the wheel, from -1 to the right to 1 to the left.
+    thumb = 0,
+    jolt = 0,
+    roads: DrivenTown | undefined,
+    fenced = false,
+    things: ReturnType<typeof lightThings> | undefined;
   // Whether the view changed since a picture of it was kept.
   let unkept = true;
   const params = new URLSearchParams(location.search);
@@ -721,6 +735,8 @@ export async function start(
     },
   );
   const walkingAngle = () => (camera.aspect < 0.8 ? 94 : 71);
+  const drivingAngle = (pace: number) =>
+    (camera.aspect < 0.8 ? 72 : 54) + Math.min(12, Math.abs(pace) * 0.4);
   const sight = new Sight();
   // Whether the last frame drew a shadow map.
   let cast = false;
@@ -733,7 +749,8 @@ export async function start(
     const dt = Math.min(0.075, (time - last) / 1000);
     last = time;
     const key = (s: string) => Number(keys.has(s));
-    if (walking) {
+    if (wheel) driveOn(wheel, dt);
+    else if (walking) {
       const travel =
         (forward + key("w") + key("arrowup") - key("s") - key("arrowdown")) *
         dt *
@@ -812,7 +829,11 @@ export async function start(
     camera.updateMatrixWorld();
     if (monuments.view(camera.position)) light.renew();
     light.follow(t.x, t.y, t.z, walking ? 20 : r);
-    camera.fov = walking ? lensAngle || walkingAngle() : 48;
+    camera.fov = wheel
+      ? drivingAngle(wheel.at.pace)
+      : walking
+        ? lensAngle || walkingAngle()
+        : 48;
     lens.look.haze(r + 900, r * 2.6 + 7000);
     lens.look.corners = T.MathUtils.clamp(r * 0.022, 1.1, 14);
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
@@ -898,10 +919,142 @@ export async function start(
         .join();
       letter();
       lettering.dataset.names = labels.map((l) => l.name).join("|");
-      position(heading, !walking && orbit.getPolarAngle() < 0.05, walking);
+      position(
+        heading,
+        !walking && orbit.getPolarAngle() < 0.05,
+        walking,
+        wheel?.at.pace,
+      );
       dirty = false;
     }
     if (architecture.eager() || arrived || task || work.waiting()) turn();
+  }
+  /** One frame at the wheel. */
+  function driveOn({ at, sound }: NonNullable<typeof wheel>, dt: number) {
+    const held = (...names: string[]) =>
+      Number(names.some((name) => keys.has(name)));
+    const controls = {
+      pedal: held("w", "arrowup") - held("s", "arrowdown"),
+      wheel: thumb || held("a", "arrowleft") - held("d", "arrowright"),
+      handbrake: keys.has(" "),
+    };
+    const fences = !fenced && lanes.fences();
+    if (fences) {
+      fenced = true;
+      roads!.fence(fences.map(([a, b, c, d]) => [a, b, c, d]));
+    }
+    const { knock, rested, under } = at.advance(dt, controls);
+    let hit = knock;
+    for (const [kind, row] of things!.struck(at.me)) {
+      life.knockOver(kind, row, at.me);
+      hit = Math.max(hit, Math.abs(at.pace) * 0.35);
+      at.me.vx *= 0.95;
+      at.me.vz *= 0.95;
+      changed = true;
+    }
+    const fallen = life.tumble(dt);
+    if (rested.length || fallen) light.renew();
+    life.drive(at, light.direction);
+    sound.follow(
+      at.pace,
+      Math.max(0, controls.pedal * (at.pace < -0.5 ? -1 : 1)),
+      at.me.slide,
+      keys.has("h"),
+      under === "grass" || paths.snow.value > 0.5,
+    );
+    if (hit > 0.8) sound.knock(hit);
+    jolt = Math.max(jolt * Math.exp(-7 * dt), Math.min(0.16, hit * 0.012));
+    const from = camera.position.clone();
+    const { eye, at: aim } = at.chase(dt);
+    camera.position.fromArray(eye);
+    camera.position.y += jolt * Math.sin(last * 0.09);
+    const [dx, dy, dz] = aim.map((v, i) => v - eye[i]);
+    yaw = Math.atan2(-dx, -dz);
+    pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    camera.rotation.set(pitch, yaw, 0, "YXZ");
+    if (
+      at.moving ||
+      keys.size ||
+      thumb ||
+      fallen !== undefined ||
+      from.distanceTo(camera.position) > 0.001
+    )
+      turn();
+  }
+  /** Gets into the nearest parked car. Says whether there was one. */
+  async function drive(reach = 60) {
+    if (wheel) return true;
+    // Phones only play what was started by the tap itself.
+    const sound = carSound();
+    await life.bikes;
+    const street = life.street(),
+      { x, z } = target();
+    if (!street || signal.aborted || wheel) {
+      sound.stop();
+      return Boolean(wheel);
+    }
+    roads ??= drivenTown(
+      data,
+      (x, z) =>
+        (
+          around.get(Math.floor(x / cell) + "," + Math.floor(z / cell)) ?? []
+        ).map(({ b }) => b),
+      solidPosts(street.things, data.trees),
+      crew.solids,
+      (x, z) =>
+        inside([x, z], data.jarry.pond) ||
+        Boolean(park?.solid(x, z)) ||
+        arena.solid(x, z),
+    );
+    const onRoad = (x: number, z: number) => roads!.under(x, z) === "road";
+    const car =
+      carToTake(street.fleet, x, z, reach, onRoad) ??
+      (reach < 60
+        ? undefined
+        : carToTake(street.fleet, x, z, 500, onRoad));
+    if (car === undefined) {
+      sound.stop();
+      return false;
+    }
+    things ??= lightThings(street.things);
+    navigation.cancel();
+    keys.clear();
+    forward = thumb = jolt = 0;
+    walking = true;
+    orbit.enabled = false;
+    wheel = {
+      at: ride(street.fleet, car, roads, () =>
+        paths.snow.value > 0.5 ? 0.5 : 1,
+      ),
+      sound,
+    };
+    select(null);
+    light.renew();
+    refresh();
+    return true;
+  }
+  /** Leaves the car where it is. */
+  function leaveCar() {
+    if (!wheel) return;
+    wheel.sound.stop();
+    wheel = undefined;
+    thumb = 0;
+    keys.clear();
+    // Nothing stays in the air.
+    while (life.tumble(0.05) !== undefined);
+    life.drive(undefined, light.direction);
+    light.renew();
+  }
+  /** Gets out of the car and stands beside it. */
+  function getOut() {
+    if (!wheel) return;
+    const { at } = wheel;
+    const [x, z] = at.door(outside);
+    leaveCar();
+    yaw = at.me.heading - Math.PI / 2;
+    pitch = lensAngle = 0;
+    camera.position.set(x, y(x, z) + 1.67, z);
+    refresh();
   }
   function orbitAt(
     x: number,
@@ -911,6 +1064,7 @@ export async function start(
     tilt = 0.75,
   ) {
     navigation.cancel();
+    leaveCar();
     walking = false;
     orbit.enabled = true;
     keys.clear();
@@ -1066,6 +1220,7 @@ export async function start(
         }
     }
     navigation.cancel();
+    leaveCar();
     walking = true;
     orbit.enabled = false;
     camera.position.set(x, y(x, z) + 1.67, z);
@@ -1095,6 +1250,7 @@ export async function start(
     );
     if (!eye) return false;
     navigation.cancel();
+    leaveCar();
     walking = true;
     orbit.enabled = false;
     keys.clear();
@@ -1163,6 +1319,16 @@ export async function start(
     "pointermove",
     (e) => {
       if (!walking || down?.id !== e.pointerId) return;
+      if (wheel) {
+        wheel.at.look(
+          (down.dx - e.clientX) * 0.005,
+          (e.clientY - down.dy) * 0.004,
+        );
+        down.dx = e.clientX;
+        down.dy = e.clientY;
+        turn();
+        return;
+      }
       yaw -= (e.clientX - down.dx) * 0.005;
       pitch = T.MathUtils.clamp(
         pitch - (e.clientY - down.dy) * 0.005,
@@ -1188,6 +1354,7 @@ export async function start(
       const p = down;
       down = undefined;
       if (
+        wheel ||
         p?.id !== e.pointerId ||
         Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6
       )
@@ -1287,7 +1454,15 @@ export async function start(
         e.ctrlKey
       )
         return;
-      keys.add(e.key.toLowerCase());
+      const key = e.key.toLowerCase();
+      if (key === "e" && !e.repeat && walking) {
+        if (wheel) getOut();
+        else void drive(6);
+        return;
+      }
+      // The space bar is the handbrake, never a press on the last button.
+      if (wheel && key === " ") e.preventDefault();
+      keys.add(key);
       turn();
     },
     options,
@@ -1301,7 +1476,7 @@ export async function start(
     "blur",
     () => {
       keys.clear();
-      forward = 0;
+      forward = thumb = 0;
     },
     options,
   );
@@ -1373,6 +1548,7 @@ export async function start(
   } else if (location.hash === "#overview") overview();
   else orbitAt(165, 530, 365, -0.7, 0.91);
   signal.addEventListener("abort", () => {
+    wheel?.sound.stop();
     cancelAnimationFrame(frame);
     orbit.dispose();
     texture.dispose();
@@ -1475,6 +1651,19 @@ export async function start(
     nearest: () => {
       const p = nearestPole(streets.poles, target().x, target().z);
       if (p) focusPole(p);
+    },
+    drive,
+    getOut,
+    /** Holds a control of the car or lets it go, named after its key. */
+    hold: (key: "w" | "s" | " " | "h", on: boolean) => {
+      if (on) keys.add(key);
+      else keys.delete(key);
+      turn();
+    },
+    /** Turns the wheel, from -1 to the right to 1 to the left. */
+    steer: (to: number) => {
+      thumb = to;
+      turn();
     },
     move: (d: number) => {
       forward = d;

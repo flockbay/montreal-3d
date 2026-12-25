@@ -1,6 +1,13 @@
 "use client";
 import { recall } from "./keepsake";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { frontHeight, search, type Place } from "./geo";
 import { start, type Scene } from "./scene";
 import {
@@ -36,6 +43,8 @@ const icons = {
   up: "M5 15l7-7 7 7",
   down: "M5 9l7 7 7-7",
   arrow: "M4 12h16 M14 6l6 6-6 6",
+  car: "M3 17v-4l2.2-5.4A2 2 0 0 1 7 6.3h10a2 2 0 0 1 1.8 1.3L21 13v4z M3 13h18 M5 17v2 M19 17v2 M7 15h.5 M16.5 15h.5",
+  leave: "M14 4h5v16h-5 M4 12h10 M10 8l4 4-4 4",
   info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 11v6 M12 7v.5",
 };
 function Icon({ id }: { id: keyof typeof icons }) {
@@ -91,6 +100,68 @@ function BikeKey() {
     </div>
   );
 }
+/** The controls of a car: a pad for one thumb, pedals for the other, or a reminder of the keys. */
+function Wheel({ scene, children }: { scene: Scene; children: ReactNode }) {
+  const start = useRef(0);
+  const [turn, setTurn] = useState(0);
+  const steer = (to: number) => {
+    const held = Math.max(-1, Math.min(1, to));
+    setTurn(held);
+    // The wheel turns to the left for a thumb that goes left.
+    scene.steer(-held);
+  };
+  const pedal = (key: "w" | "s" | " " | "h") => ({
+    onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      scene.hold(key, true);
+    },
+    onLostPointerCapture: () => scene.hold(key, false),
+    onPointerCancel: () => scene.hold(key, false),
+    onContextMenu: (e: MouseEvent) => e.preventDefault(),
+  });
+  return (
+    <>
+      <div className={s.dash}>{children}</div>
+      <p className={s.keys}>
+        <kbd>W</kbd>
+        <kbd>A</kbd>
+        <kbd>S</kbd>
+        <kbd>D</kbd> drive <kbd>Space</kbd> handbrake <kbd>H</kbd> horn{" "}
+        <kbd>E</kbd> get out
+      </p>
+      <div
+        className={s.pad}
+        aria-label="Steering"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          start.current = e.clientX;
+        }}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId))
+            steer((e.clientX - start.current) / 52);
+        }}
+        onLostPointerCapture={() => steer(0)}
+        onPointerCancel={() => steer(0)}
+      >
+        <i style={{ transform: `translateX(${turn * 44}px)` }} />
+      </div>
+      <div className={s.pedals}>
+        <button aria-label="Handbrake" {...pedal(" ")}>
+          Drift
+        </button>
+        <button aria-label="Horn" {...pedal("h")}>
+          Horn
+        </button>
+        <button aria-label="Brake and reverse" {...pedal("s")}>
+          Brake
+        </button>
+        <button aria-label="Accelerate" {...pedal("w")}>
+          Gas
+        </button>
+      </div>
+    </>
+  );
+}
 const descriptions: Record<string, string> = {
   protected: "On-street cycle track",
   painted: "Painted bike lane",
@@ -123,6 +194,9 @@ export default function Viewer() {
   const [selection, pick] = useState<Place | null>(null),
     [walking, walk] = useState(false),
     [error, fail] = useState(false);
+  const [driving, drive] = useState(false);
+  const speed = useRef<HTMLElement>(null),
+    pace = useRef(0);
   const [bikes, ride] = useState(false),
     [parking, park] = useState(true),
     [markings, mark] = useState(true);
@@ -170,11 +244,14 @@ export default function Viewer() {
             show("");
             pick(p);
           },
-          (a, flat, street) => {
+          (a, flat, street, going) => {
             if (compass.current)
               compass.current.style.transform = "rotate(" + a + "rad)";
             setFlat(flat);
             walk(street);
+            drive(going !== undefined);
+            pace.current = Math.round(Math.abs(going ?? 0) * 3.6);
+            if (speed.current) speed.current.textContent = String(pace.current);
           },
           controller.signal,
           trial?.observations,
@@ -602,6 +679,12 @@ export default function Viewer() {
                 face north. Select a building for details.
               </p>
               <p>
+                Press Drive to take the nearest parked car. Use W, A, S and D or
+                the arrow keys, the space bar for the handbrake and H for the
+                horn. E gets you out, and into another car when you stand beside
+                it. On a phone, slide a thumb on the pad to steer.
+              </p>
+              <p>
                 These drafts use street photos by the Ville de Montréal and
                 volunteers on Mapillary, adapted under{" "}
                 <a href="https://creativecommons.org/licenses/by-sa/4.0/">
@@ -910,7 +993,37 @@ export default function Viewer() {
           </a>
         </div>
       )}
-      <div className={s.zoom}>
+      {scene && !driving && !review && (
+        <button
+          className={s.drive}
+          title="Get into the nearest car"
+          onClick={(e) => {
+            // The space bar is about to be the handbrake.
+            e.currentTarget.blur();
+            show("");
+            void scene.drive();
+          }}
+        >
+          <Icon id="car" />
+          Drive
+        </button>
+      )}
+      {scene && driving && (
+        <Wheel scene={scene}>
+          <output className={s.speed} aria-label="Speed">
+            <b ref={speed}>{pace.current}</b> km/h
+          </output>
+          <button
+            title="Get out (E)"
+            aria-label="Get out"
+            onClick={() => scene.getOut()}
+          >
+            <Icon id="leave" />
+            <span>Get out</span>
+          </button>
+        </Wheel>
+      )}
+      <div className={s.zoom} hidden={driving}>
         {!walking && (
           <>
             <button

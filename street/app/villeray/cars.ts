@@ -4,6 +4,8 @@ import { carModels, parts, scale, stride, type CarModel } from "./carModels.ts";
 import { licencePlates, plateGrid } from "./plates.ts";
 import type { Reflections } from "./reflections";
 import type { Sight } from "./sight.ts";
+import { axlesOf } from "./driving/axles.ts";
+import type { Fleet, Helm } from "./driving/ride.ts";
 
 /** x, z, heading, model, paint, moving. */
 export type Car = [number, number, number, number, number, number];
@@ -57,13 +59,16 @@ const vertexHead = `
   uniform float winter;
   uniform int vertexCount;
   uniform float cladding[MODELS];
+  uniform vec4 axles[MODELS];
+  uniform int driven;
+  uniform vec3 helm;
   attribute vec4 spot;
   attribute vec4 look;
   varying vec2 onSheet;
   varying vec4 paint;
   varying vec4 carPoint;
   varying float powder;
-  flat varying float part, clad;
+  flat varying float part, clad, braking;
   ivec4 stored(int n){ return texelFetch(shapes,ivec2(n%${storeWidth},n/${storeWidth}),0); }
   vec3 swing(vec3 p){
     p.xy=vec2(p.x-p.y*look.z,p.y+p.x*look.z);
@@ -91,6 +96,20 @@ const fetchVertex = `
   vec3 facing=vec3(fold.x,1.-abs(fold.x)-abs(fold.y),fold.y);
   if(facing.y<0.) facing.xz=(1.-abs(facing.zx))*vec2(facing.x<0.?-1.:1.,facing.z<0.?-1.:1.);
   facing=normalize(facing);
+  bool mine=gl_InstanceID==driven;
+  if(mine&&placed.w==${parts.wheel}){
+    vec4 axle=axles[int(look.x)];
+    vec3 hub=vec3(own.x>0.?axle.x:axle.y,axle.z,sign(own.z)*axle.w), arm=own-hub;
+    float c=cos(helm.y/axle.z), s=sin(helm.y/axle.z);
+    arm.xy=vec2(arm.x*c+arm.y*s,arm.y*c-arm.x*s);
+    facing.xy=vec2(facing.x*c+facing.y*s,facing.y*c-facing.x*s);
+    if(own.x>0.){
+      c=cos(helm.x); s=sin(helm.x);
+      arm.xz=vec2(arm.x*c+arm.z*s,arm.z*c-arm.x*s);
+      facing.xz=vec2(facing.x*c+facing.z*s,facing.z*c-facing.x*s);
+    }
+    own=hub+arm;
+  }
   float seed=fract(look.y);
   float open=placed.w==${parts.inside}||placed.w==${parts.wheel}?0.:1.;
   float cover=winter*open*smoothstep(.3,.8,facing.y)*step(.55,own.y)*step(seed*seed,.72);
@@ -107,7 +126,7 @@ function dress(
 ) {
   Object.assign(shader.uniforms, uniforms);
   shader.vertexShader =
-    vertexHead.replace("MODELS", String(models)) +
+    vertexHead.replaceAll("MODELS", String(models)) +
     shader.vertexShader
       .replace(
         "void main() {",
@@ -121,6 +140,7 @@ function dress(
           }
           paint=paintOf(int(look.y));
           carPoint=vec4(own,seed);
+          braking=mine&&own.x<0.?helm.z:0.;
           powder=cover; clad=cladding[int(look.x)];`,
       )
       .replace(
@@ -129,7 +149,10 @@ function dress(
       )
       .replace(
         "#include <begin_vertex>",
-        "vec3 transformed=swing(body)+spot.xyz;",
+        fragment
+          ? "vec3 transformed=swing(body)+spot.xyz;"
+          : // The shadow of a driven car goes with it, outside the shadow maps.
+            "vec3 transformed=mine?vec3(0.,-9999.,0.):swing(body)+spot.xyz;",
       );
   if (!fragment) return;
   const clear = fragment === "glass";
@@ -138,7 +161,7 @@ function dress(
     uniform sampler2D sheet, plates;
     uniform float winter;
     varying vec2 onSheet; varying vec4 paint; varying vec4 carPoint; varying float powder;
-    flat varying float part, clad;
+    flat varying float part, clad, braking;
     float dustNoise(vec3 p){
       vec3 q=sin(p*vec3(7.3,9.1,6.7)+carPoint.w*50.)+sin(p.yzx*vec3(17.1,13.3,19.7)+carPoint.w*20.)*.5;
       return .5+q.x*q.y*q.z*.18+q.x*.1;
@@ -182,6 +205,10 @@ function dress(
         metal=max(metal,painted*paint.a)*(1.-snowed)*(1.-grime);
         rough=mix(mix(rough,.42,painted),.9,snowed);
       `,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `if(kind==${parts.lamp}) totalEmissiveRadiance+=vec3(5.,.12,.05)*braking*smoothstep(.12,.4,drawn.r-drawn.g);`,
       )
       .replace(
         "#include <roughnessmap_fragment>",
@@ -248,6 +275,8 @@ export async function carFleet(
   const plates = licencePlates(phone);
   plates.flipY = false;
   const wagon = models.findIndex((m) => m.name === "wagon");
+  const helm = { value: new T.Vector3() },
+    axles = { value: models.map((m) => new T.Vector4(...axlesOf(m))) };
   const levels = models[0].levels.map((_, level) => {
     const { texture, glass, count } = shapesTexture(models, level);
     const uniforms = {
@@ -256,6 +285,10 @@ export async function carFleet(
       cladding: {
         value: models.map((m) => (m.name === "crossover" ? 0.4 : 0)),
       },
+      axles,
+      helm,
+      // Which of the cars of this level someone drives.
+      driven: { value: -1 },
       winter: snow,
       sheet: { value: sheet },
       plates: { value: plates },
@@ -318,7 +351,7 @@ export async function carFleet(
     const meshes = near
       ? [layer(glass, count, false), layer(0, glass, true)]
       : [layer(0, count, false)];
-    return { meshes, spot, look, texture, depth, counts };
+    return { meshes, spot, look, texture, depth, counts, driven: uniforms.driven };
   });
   let rows: Float32Array;
   function place(list: Car[]) {
@@ -352,25 +385,70 @@ export async function carFleet(
   place(cars);
   const reach = phone ? [10, 34, 110, 1800] : [20, 60, 220, 3400];
   const eye = new T.Vector3(Infinity, 0, 0);
+  // The one that is driven, those that moved, and where each of them is drawn.
+  let driven = -1;
+  const awake = new Map<number, [level: number, place: number]>();
+  const write = ({ spot, look }: (typeof levels)[0], n: number, i: number) => {
+    for (let k = 0; k < 4; k++) {
+      spot.array[n * 4 + k] = rows[i + k];
+      look.array[n * 4 + k] = rows[i + 4 + k];
+    }
+  };
+  function nearby(x: number, z: number, limit: number) {
+    const found: number[] = [];
+    for (let i = 0; i < rows.length; i += 8)
+      if (Math.abs(rows[i] - x) < limit && Math.abs(rows[i + 2] - z) < limit)
+        found.push(i / 8);
+    return found;
+  }
+  const halves = models.map(({ size, shape }): [number, number] => [
+    size[0] / 2,
+    shape.wide,
+  ]);
+  const fleet: Fleet = {
+    nearby,
+    row: (n) => rows.subarray(n * 8, n * 8 + 8),
+    halves,
+  };
   let hiding: ((x: number, z: number, heading: number) => boolean) | undefined,
     looked = -1;
   return Object.assign(group, {
     /** Half of the length and of the width of each model. */
-    halves: models.map(({ size, shape }): [number, number] => [
-      size[0] / 2,
-      shape.wide,
-    ]),
-    /** The cars within a distance: x, y, z, heading, model, seed and the slope both ways. */
-    around(x: number, z: number, limit: number) {
-      const found: Float32Array[] = [];
-      for (let i = 0; i < rows.length; i += 8)
-        if (
-          Math.abs(rows[i] - x) < limit &&
-          Math.abs(rows[i + 2] - z) < limit &&
-          !hiding?.(rows[i], rows[i + 2], rows[i + 3])
-        )
-          found.push(rows.subarray(i, i + 8));
-      return found;
+    halves,
+    /** How tall each model stands. */
+    heights: models.map(({ size }) => size[2]),
+    fleet,
+    /** The resting cars within a distance: x, y, z, heading, model, seed and the slope both ways. */
+    around: (x: number, z: number, limit: number) =>
+      nearby(x, z, limit)
+        .filter((n) => !awake.has(n))
+        .map(fleet.row)
+        .filter((row) => !hiding?.(row[0], row[2], row[3])),
+    /** Draws the cars that move where they are now. Nobody drives without a `car`. */
+    steer(car: number, moving: Iterable<number>, at?: Helm) {
+      if (at) helm.value.set(at.steer, at.rolled, Number(at.braking));
+      const stirring = new Set(moving);
+      if (car >= 0) stirring.add(car);
+      const others =
+        car !== driven ||
+        stirring.size !== awake.size ||
+        [...stirring].some((n) => !awake.has(n));
+      driven = car;
+      if (others) {
+        awake.clear();
+        for (const n of stirring) awake.set(n, [-1, 0]);
+        // Sorted anew with the next view.
+        looked = -1;
+        return;
+      }
+      for (const [car, [level, n]] of awake) {
+        if (level < 0) continue;
+        write(levels[level], n, car * 8);
+        for (const a of [levels[level].spot, levels[level].look]) {
+          a.addUpdateRange(n * 4, 4);
+          a.needsUpdate = true;
+        }
+      }
     },
     /**
      * Sorts the cars by their distance from the eye. Says whether other ones than before
@@ -388,6 +466,7 @@ export async function carFleet(
       looked = sight.turn;
       if (!same) eye.copy(at);
       hiding = hidden;
+      for (const n of awake.keys()) awake.set(n, [-1, 0]);
       const limits = reach.map((r) => r ** 2);
       const found = levels.map(() => ({
         seen: [] as number[],
@@ -406,15 +485,17 @@ export async function carFleet(
           i,
         );
       }
-      levels.forEach(({ meshes, spot, look, counts }, level) => {
+      levels.forEach((all, level) => {
+        const { meshes, spot, look, counts } = all;
         const { seen, rest } = found[level];
         counts.seen = seen.length;
         counts.all = seen.length + rest.length;
+        all.driven.value = -1;
         [...seen, ...rest].forEach((i, n) => {
-          for (let k = 0; k < 4; k++) {
-            spot.array[n * 4 + k] = rows[i + k];
-            look.array[n * 4 + k] = rows[i + 4 + k];
-          }
+          write(all, n, i);
+          if (!awake.size || !awake.has(i / 8)) return;
+          awake.set(i / 8, [level, n]);
+          if (i / 8 === driven) all.driven.value = n;
         });
         for (const mesh of meshes) {
           mesh.geometry.instanceCount = counts.all;

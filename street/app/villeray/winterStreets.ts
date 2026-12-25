@@ -1,4 +1,5 @@
 import * as T from "three";
+import { emptySurface } from "./empty.ts";
 import { axisPoint, lanesOf, lengthOf, passes } from "./axes.ts";
 import type { Chore, Chores } from "./chores.ts";
 import type { Point } from "./geo";
@@ -222,8 +223,8 @@ export function winterStreets(
         `,
       );
   };
-  const banks = new T.Mesh(new T.BufferGeometry(), heap),
-    lanes = new T.Mesh(new T.BufferGeometry(), slush);
+  const banks = new T.Mesh(emptySurface(), heap),
+    lanes = new T.Mesh(emptySurface(), slush);
   lanes.renderOrder = 4;
   for (const m of [banks, lanes]) {
     m.receiveShadow = true;

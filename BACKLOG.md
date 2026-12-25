@@ -32,6 +32,9 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] [Run the park method on the other Villeray parks without tracing anything by hand](LEARNINGS.md#second-pass).
 - [ ] Measure memory and frame time on a real iPhone.
 - [ ] Halve the draw calls of a close view: each holds up to 1.4 MB on the graphics chip ([why](LEARNINGS.md#moving-memory)).
+- [x] [Drive the parked cars in the browser](LEARNINGS.md#driving).
+- [ ] Traffic that follows the lanes and stops at the lights and signs. Not yet asked for.
+- [ ] A test of a few blocks and one car in Unreal, if driving in the browser is fun. It needs an Epic account and disk space.
 - [ ] Add a few people, if they can look right up close.
 - [x] [Read 804 more homes on six streets](LEARNINGS.md#six-streets). 733 drawn.
 - [x] [Read the remaining homes with five city panoramas without leaves](LEARNINGS.md#main-streets).
