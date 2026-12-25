@@ -2,7 +2,7 @@
 
 Usage: python -m neighbourhood.street_life FOLDER
 FOLDER keeps the open data that is fetched once: OpenStreetMap, the city's
-hydrants, drains, manholes, lanes, green lanes and traffic lights, and BIXI.
+hydrants, drains, manholes, lanes, green lanes and traffic lights.
 All coordinates are district metres: x grows east, z grows south.
 """
 
@@ -62,10 +62,6 @@ def fetch(folder):
             get(f"https://donnees.montreal.ca/api/3/action/package_show?id={name}")
         )["result"]["resources"]
         path.write_bytes(get(next(r["url"] for r in found if r["format"] == kind)))
-    if not (folder / "bixi.json").exists():
-        (folder / "bixi.json").write_bytes(
-            get("https://gbfs.velobixi.com/gbfs/fr/station_information.json")
-        )
     if not (folder / "osm.json").exists():
         query = """[out:json][timeout:120][bbox:45.515,-73.66,45.575,-73.585];
         (way[highway];node[highway];node[emergency=fire_hydrant];node[power];
@@ -1114,21 +1110,13 @@ def build(folder):
         hit = beside(q)
         if hit:
             boxes.append(r2(*q, bearing(-right_of(hit[0].line.heading(hit[1])) * hit[2])))
-    bikes = []
-    for b in json.loads((folder / "bixi.json").read_text())["data"]["stations"]:
-        q = src.local(b["lon"], b["lat"])
-        if src.edge.contains(sh.Point(q)):
-            hit = beside(q, 20)
-            d = hit[0].line.heading(hit[1]) if hit else np.array([1.0, 0])
-            out = -right_of(d) * (hit[2] if hit else 1)
-            bikes.append(r2(*q, bearing(out)) + [int(b["capacity"])])
     kerbed, bare = islands(src)
     inside = src.edge
     sh.prepare(inside)
     drawn = lambda rows: [r for r in rows if inside.contains(sh.Point(r[:2]))]
     return dict(
         cars=clear, lamps=drawn(lamps), stops=drawn(posts), signals=drawn(signals), names=names, plates=drawn(name_rows),
-        hydrants=drawn(hydrants), buses=drawn(stops), racks=drawn(racks), post=boxes, bixi=bikes, bins=bins,
+        hydrants=drawn(hydrants), buses=drawn(stops), racks=drawn(racks), post=boxes, bins=bins,
         poles=poles, wires=wires, drains=drawn(drains), holes=drawn(holes), paint=drawn(paint), alleys=alleys,
         axes=axes, lots=lots, islands=kerbed + medians, gaps=bare,
         bollards=drawn(bollards), bikeSigns=drawn(bike_signs),
