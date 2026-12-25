@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { centreLines, plainStreets } from "./app/villeray/plainStreets.ts";
 import { masses, relief, standingBeyond } from "./app/villeray/around.ts";
 import { ride } from "./app/villeray/driving/ride.ts";
 import { drivenTown } from "./app/villeray/driving/town.ts";
@@ -17,6 +18,27 @@ const box = [
 ];
 const square = zoneOf({ name: "Square", outline: box });
 const read = (path) => unpacked(new Response(readFileSync("public/" + path)));
+
+test("the plain streets keep out of the zone, and only those within reach are kept", async () => {
+  const record = await read("around/streets.bin");
+  const all = plainStreets(record, [2750, 2500]);
+  assert.ok(all.walks.length > 900 && all.lines.length > 300);
+  for (const rings of [...all.walks, ...all.roads])
+    for (const [x, z] of rings[0]) {
+      const deep = [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([a, b]) => inside([x + a, z + b], [villeray.outline]));
+      assert.ok(!deep, `${x} ${z}`);
+    }
+  assert.ok(plainStreets(record, [2190, 1990]).walks.length < all.walks.length);
+});
+
+test("a centre line lies on the ground, as wide everywhere", () => {
+  const { position } = centreLines([[[0, 0], [30, 40]]], (x) => x / 10).attributes;
+  for (let i = 0; i < position.count; i += 2) {
+    const [a, b] = [i, i + 1].map((k) => [position.getX(k), position.getY(k), position.getZ(k)]);
+    assert.ok(Math.abs(Math.hypot(a[0] - b[0], a[2] - b[2]) - 0.14) < 1e-5);
+    assert.ok(Math.abs(a[1] - (a[0] + b[0]) / 20 - 0.012) < 1e-5);
+  }
+});
 
 test("tells how far a place is from the outline, inside and outside", () => {
   assert.equal(square.away(200, 390), -10);

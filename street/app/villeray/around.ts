@@ -3,6 +3,7 @@ import { Pictures } from "./pictures.ts";
 import { motorway } from "./motorway.ts";
 import type { Point } from "./geo.ts";
 import { pieces } from "./pieces.ts";
+import { centreLines, linePaint, plainStreets, type StreetRecord } from "./plainStreets.ts";
 import { unpacked } from "./unpacked.ts";
 
 type Record_ = {
@@ -538,16 +539,20 @@ export async function around(
     map.anisotropy = 8;
     return map;
   };
-  const [file, near, far, water] = await Promise.all([
+  const [file, streetFile, near, far, water] = await Promise.all([
     fetch("/around/around.bin", { signal }),
+    fetch("/around/streets.bin", { signal }),
     picture("near"),
     picture("far"),
     new Pictures().loadAsync("/around/water.webp"),
   ]);
   const record: Record_ = await unpacked(file);
+  const drawn: StreetRecord = await unpacked(streetFile);
   signal.throwIfAborted();
   const group = new T.Group();
   const { shape, height } = relief(record, own);
+  const level = (x: number, z: number) =>
+    (Math.abs(x) <= inner[0] && Math.abs(z) <= inner[1] ? own : height)(x, z);
   for (const ground of pieces(
     shape,
     groundMaterial(near, far, water, record, snow),
@@ -559,6 +564,16 @@ export async function around(
   const material = facadeMaterial(snow);
   // Someone may go out as far as the low buildings are drawn.
   const reach: Point = phone ? [2190, 1990] : [2750, 2500];
+  const streets = plainStreets(drawn, reach);
+  const lines = pieces(centreLines(streets.lines, level), linePaint(snow), {
+    cell: 600,
+    size: () => 0.4,
+  });
+  for (const line of lines) {
+    line.receiveShadow = true;
+    line.renderOrder = 3;
+    group.add(line);
+  }
   const standing = standingBeyond();
   const blocks = new Map<string, number[][]>();
   for (const row of record.buildings) {
@@ -602,6 +617,6 @@ export async function around(
     group.add(crown(spots));
   }
   group.add(horizonMarks(height), motorway(record.roads));
-  return Object.assign(group, { ground: height, near: standing.near, reach });
+  return Object.assign(group, { ground: height, near: standing.near, reach, streets, level });
 }
 export type CityBeyond = Awaited<ReturnType<typeof around>>;

@@ -2087,6 +2087,7 @@ export async function start(
       city = beyond;
       wall = glow;
       world.add(city, wall);
+      paths.outside(beyond.streets, beyond.level);
       solids.push(city);
       canvas.dataset.city = "";
       light.renew();
