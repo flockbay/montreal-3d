@@ -4,6 +4,16 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="ground-materials"></a>
+## 2026-12-25 | Can shader detail alone make the ground and the trees hold up from behind the car?
+
+Nine spots were compared in summer, autumn and winter, seated in a car and on foot. Flat asphalt, vector-like cracks, clean gutters, lime leaves without depth, black trunks and foggy winter roads looked most artificial. The fixes are in the shared materials: `paving.ts`, `roadworks.ts`, `pavement.ts`, `leafage.ts` and `winterStreets.ts`. No tree, marking or piece of furniture moved.
+
+- *Outcome.* Asphalt has stones, wheel tracks and a low sheen, kerbs are worn, gutters hold sand and leaves, front lawns have blades, crowns are dark inside and glow at the edge, and a light wind moves the nearest leaves. GPU timers at two spots found no cost above the noise of the machine, on desktop and in a phone-sized window, with the same number of programs.
+- *Lesson.* A scan stretched along a road turns its fine grain into zigzags. Read it at a small mip level, then scale it by the contrast measured there: the asphalt scan keeps a third of its contrast at level 6.
+- *Limits.* Judged by eye. Wear, cracks and stains are invented, only their style is common to the city. Not seen on a real phone.
+- *Next test.* Compare the wear of one street with its panoramas, and check the wind on an iPhone.
+
 <a id="shop-portraits"></a>
 ## 2026-12-23 | Can street photos make each shop front recognisable?
 
