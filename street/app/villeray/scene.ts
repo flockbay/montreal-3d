@@ -7,10 +7,12 @@ import { Sight } from "./sight";
 import { castHidden, fixtures, screenOff } from "./screened";
 import { chores, type Chore } from "./chores";
 import { lighten } from "./uploads";
-import { cadence } from "./cadence";
+import { cadence, speck } from "./cadence";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
-import { around as cityAround } from "./around";
+import { around as cityAround, type CityBeyond } from "./around";
+import { border, villeray } from "./zone";
+import { zoneWall, type ZoneWall } from "./zoneWall";
 import { openGround } from "./landmarks/pit";
 import { gestures, glide } from "./navigation";
 import { watchOver } from "./survival";
@@ -339,7 +341,17 @@ export async function start(
     refresh();
     await made.monuments.first;
   }
-  const y = (x: number, z: number) => height(data.heights, x, z);
+  // The plain city beyond the map and the light around the zone built in detail, once they are there.
+  let city: CityBeyond | undefined,
+    wall: ZoneWall | undefined;
+  const offMap = (x: number, z: number) => Math.abs(x) > 2048 || Math.abs(z) > 1792;
+  const y = (x: number, z: number) =>
+    city && offMap(x, z) ? city.ground(x, z) : height(data.heights, x, z);
+  /** How far one can go from the middle of the map, or the reach known without the city around it. */
+  const within = (x: number, z: number, [u, v]: Point) => {
+    const [a, b] = city ? city.reach : [u, v];
+    return Math.abs(x) < a && Math.abs(z) < b;
+  };
   const bikeRoutes = network(streets.routes, y);
   const hits = data.buildings.map((b) => {
     let r = 0;
@@ -707,6 +719,7 @@ export async function start(
   const outside = (x: number, z: number) =>
     !inside([x, z], data.jarry.pond) &&
     !far?.solid(x, z) &&
+    !city?.near(x, z).some(({ rings }) => inside([x, z], rings)) &&
     !hits.some(
       ({ b, r }) =>
         Math.abs(b.center[0] - x) <= r &&
@@ -815,6 +828,33 @@ export async function start(
     }
   }
   const target = () => (walking ? camera.position : orbit.target);
+  const outline = border(villeray);
+  const beyondZone = (x: number, z: number) => villeray.away(x, z) > 0;
+  const notice = (words: string) =>
+    canvas.dispatchEvent(new CustomEvent<string>("notice", { detail: words }));
+  let atTheEnd = false;
+  /** Lights the wall around the zone where someone goes through it, and tells them what lies there. */
+  function watchBorder() {
+    const at = wheel ? wheel.at.me : walking ? camera.position : undefined;
+    if (!city) return;
+    const crossed = outline.follow(at?.x, at?.z);
+    if (!at) return;
+    wall?.part(at.x, y(at.x, at.z) + 0.7, at.z);
+    if (crossed) {
+      wall?.pulse(at.x, y(at.x, at.z) + 1, at.z);
+      heard?.pass(crossed.out);
+      if (crossed.tell)
+        notice(
+          crossed.out
+            ? `Beyond ${villeray.name}: buildings here are generic for now`
+            : villeray.name,
+        );
+    }
+    const [u, v] = city.reach,
+      left = Math.min(u - Math.abs(at.x), v - Math.abs(at.z));
+    if (left < 6 && !atTheEnd) notice("The map ends here for now");
+    if (left < 6 || left > 60) atTheEnd = left < 6;
+  }
   let close: (T.InstancedMesh & { approaches: Approach[] }) | undefined,
     center: Point = [Infinity, Infinity];
   const plateSheet = signSheet();
@@ -905,8 +945,9 @@ export async function start(
   // Keeps a moved map inside the district and level with its ground.
   function settle() {
     const t = orbit.target;
-    const x = T.MathUtils.clamp(t.x, -2010, 2010),
-      z = T.MathUtils.clamp(t.z, -1750, 1750);
+    const [u, v] = city?.reach ?? [2010, 1750];
+    const x = T.MathUtils.clamp(t.x, -u, u),
+      z = T.MathUtils.clamp(t.z, -v, v);
     const h = y(x, z) + Math.min(4, orbit.getDistance() * 0.08);
     camera.position.add(new T.Vector3(x - t.x, h - t.y, z - t.z));
     t.set(x, h, z);
@@ -944,10 +985,14 @@ export async function start(
   // How long the page worked on the last frame, in milliseconds.
   let busy = 0;
   const beat = cadence();
+  const stir = speck(canvas, signal);
   function draw(time: number) {
     const began = performance.now();
     frame = 0;
-    if (!beat.due(time, Boolean(wheel) && !paused && !opening)) return proceed();
+    if (!beat.due(time, Boolean(wheel) && !paused && !opening)) {
+      stir();
+      return proceed();
+    }
     const real = Math.min(0.075, (time - last) / 1000);
     last = time;
     // Whoever looks for a station keeps some of their eyes on the road.
@@ -978,8 +1023,7 @@ export async function start(
         z = p.z - travel * Math.cos(yaw) - side * Math.sin(yaw);
       if (
         (travel || side) &&
-        Math.abs(x) < 2047 &&
-        Math.abs(z) < 1791 &&
+        within(x, z, [2047, 1791]) &&
         outside(x, z)
       )
         p.set(x, y(x, z) + 1.67, z);
@@ -1003,6 +1047,7 @@ export async function start(
       }
     }
     if (life.playing() && !paused) bustle(dt);
+    watchBorder();
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
     // Whether the viewer reached a new place, which is then dressed a little in each frame.
@@ -1052,6 +1097,7 @@ export async function start(
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
     paths.grass.follow(camera, y(camera.position.x, camera.position.z));
+    wall?.view(camera, walking, r, render.domElement.height / render.getPixelRatio());
     const turned = sight.update(camera, walking && municipalOn);
     unscreened ||= turned;
     motion.moving =
@@ -1104,14 +1150,19 @@ export async function start(
         unscreened = overdue = false;
       } else overdue = unscreened;
       lens.reset();
-      if (lit) far?.water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
+      if (lit) far?.water?.reflect(render, world, camera, [
+        paths.grass,
+        bikeRoutes,
+        ...(wall ? [wall] : []),
+      ]);
     }
     lit = true;
     const casting = light.refresh(render, work.waiting(), motion.moving);
     if (casting) lens.reset();
     if (dirty || casting || cast) hideUnseen(knowing, camera, casting);
     cast = casting;
-    const flowing = far?.water?.flow(camera, time, dirty) ?? false;
+    const shining = wall?.flow(dt, time, dirty && !paused, walking ? outline.away : undefined) ?? false,
+      flowing = (far?.water?.flow(camera, time, dirty) ?? false) || shining;
     far?.water?.frame(lens.taken);
     const improving = lens.take(world, camera, light.frame, flowing, dirty, busy, beat.span);
     if (dirty) unkept = true;
@@ -1125,7 +1176,7 @@ export async function start(
       });
     }
     if (improving) {
-      if (flowing) setTimeout(proceed, far!.water!.beat);
+      if (flowing) setTimeout(proceed, far?.water?.beat ?? 1000 / 30);
       else proceed();
     }
     canvas.dataset.frames = String(lens.taken);
@@ -1329,10 +1380,10 @@ export async function start(
     }
     roads ??= drivenTown(
       data,
-      (x, z) =>
-        (
-          around.get(Math.floor(x / cell) + "," + Math.floor(z / cell)) ?? []
-        ).map(({ b }) => b),
+      (x, z) => [
+        ...(around.get(Math.floor(x / cell) + "," + Math.floor(z / cell)) ?? []).map(({ b }) => b),
+        ...(city?.near(x, z) ?? []),
+      ],
       [
         ...solidPosts(street.things, data.trees, forest.records.map(([, girth]) => girth)),
         ...stationPosts(() => paths.snow.value > 0.5),
@@ -1341,6 +1392,7 @@ export async function start(
       (x, z) =>
         inside([x, z], data.jarry.pond) ||
         Boolean(far?.solid(x, z)),
+      () => city && { ground: city.ground, reach: city.reach, holds: beyondZone },
     );
     const onRoad = (x: number, z: number) => roads!.under(x, z) === "road";
     if (!timber) {
@@ -2055,13 +2107,23 @@ export async function start(
       await new Promise((next) => setTimeout(next, 400));
       await furnishFar();
     }
-    return cityAround(phone, paths.snow, signal, trees.crowns);
+    return cityAround(
+      phone,
+      paths.snow,
+      signal,
+      (x, z) => pavementHeight(data.heights, x, z),
+      trees.crowns,
+    );
   };
   beyond()
-    .then(async (city) => {
-      await poised(city);
+    .then(async (beyond) => {
+      const glow = zoneWall(villeray, (x, z) => pavementHeight(data.heights, x, z), phone);
+      await poised(beyond);
+      await poised(glow);
       signal.throwIfAborted();
-      world.add(city);
+      city = beyond;
+      wall = glow;
+      world.add(city, wall);
       solids.push(city);
       canvas.dataset.city = "";
       light.renew();

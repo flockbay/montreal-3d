@@ -222,7 +222,7 @@ function Pause({
       <h2>Paused</h2>
       <dl>
         {deeds.map(([deed, keys, sign]) => (
-          <div key={deed}>
+          <div key={deed} className={s.deed}>
             <dt>{deed}</dt>
             <dd>
               {!held ? (
@@ -428,6 +428,8 @@ export default function Viewer() {
     city: boolean;
   }>();
   const [season, setSeason] = useState<Season>("summer");
+  // What someone hears on the way, for a few seconds. The number tells one from the next.
+  const [notice, tell] = useState<[words: string, count: number]>();
   const [review, reviewing] = useState(false);
   const [photo, setPhoto] = useState(false);
   const [flat, setFlat] = useState(false);
@@ -489,6 +491,11 @@ export default function Viewer() {
         setHelmed(detail);
         if (detail.device !== "keys") uncover();
       },
+      { signal },
+    );
+    canvas.current!.addEventListener(
+      "notice",
+      (e) => tell((last) => [(e as CustomEvent<string>).detail, (last?.[1] ?? 0) + 1]),
       { signal },
     );
     const lost = (at?: Point) => {
@@ -728,6 +735,16 @@ export default function Viewer() {
           <Icon id="info" />
         </button>
       </div>
+      {notice && walking && (
+        <p
+          key={notice[1]}
+          className={s.notice}
+          role="status"
+          onAnimationEnd={() => tell(undefined)}
+        >
+          {notice[0]}
+        </p>
+      )}
       {tour && current && review && !panel && !selection && (
         <div className={s.review} aria-label="Façade tour">
           <button
@@ -1353,7 +1370,18 @@ export default function Viewer() {
           >
             <Icon id="view" />
           </button>
+          {/* A finger has no key for it, and finds the map behind it. */}
           <button
+            className={s.halt}
+            aria-label="Pause"
+            disabled={!scene}
+            onClick={() => scene?.pause(true)}
+          >
+            <Icon id="pause" />
+            <span>Pause</span>
+          </button>
+          <button
+            className={s.above}
             title="See the neighbourhood from above"
             aria-label="Map"
             disabled={!scene}

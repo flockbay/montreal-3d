@@ -1185,3 +1185,44 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** Cars tip on two wheels and never roll over. Bumpers sag and do not come off. No real iPhone was measured.
 
 **Next test.** Drive on a real iPhone, and set the strength of the damage by playing.
+
+<a id="quebec-plates"></a>
+
+## 2026-12-25 | Can the plates pass for real ones from Québec?
+
+**Question.** The plates were Helvetica on white, sixteen in all, without the crest, the frame or the bolts. What does a real one look like, and can a phone show it without more memory?
+
+**Inputs.** Photographs of a 2025, a 2009 and a commercial plate on Wikimedia Commons, used only to measure. The [plate categories of the SAAQ](https://saaq.gouv.qc.ca/en/vehicle-registration/categories-licence-plates), [Wikipedia](https://en.wikipedia.org/wiki/Vehicle_registration_plates_of_Quebec) and [licenseplates.cc](https://www.licenseplates.cc/QC) for the series. Electric cars were 7.6 % of light vehicles in Québec in 2025 ([Institut de la statistique](https://statistique.quebec.ca/en/fichier/panorama-des-regions-du-quebec-2026-transport-electrique.pdf)).
+
+**Method.** [One picture](street/app/villeray/plates.ts) of 1024 by 512 with a single channel holds the empty plate and the 33 characters, drawn as strokes with the proportions of the dies. A table has 512 numbers, 128 for each of four kinds: passenger, electric, commercial and electric commercial. The shader stamps the characters on the plate, mixes white with blue or green, and tilts the light at their edges. The model decides how often a car is commercial or electric. Cabs wear F plates, because T plates ended in March 2021.
+
+**Outcome.** 0.67 MB with its smaller copies, as before on phones and 2 MB less than before on desktops, with four times the sharpness on phones. No draw is added. Plates on leaning tailgates were up to 6 % too tall and now measure 12 by 6 inches everywhere, at the back only.
+
+**What failed first.** Blue and white mixed as light made thin strokes fade with distance. The number of a plate would have changed whenever the brake lamps came on, because the lamps share a number with the seed, so seeds now come in whole steps.
+
+**Limitations.** Wikipedia mentions a pictogram on electric plates; the drawings of the SAAQ show none, so there is none. No photograph of a green plate was found, and its green comes from those small drawings. The shares of commercial plates are estimates.
+
+**Next test.** Count green and F plates on a few streets in the photos.
+
+## 2026-12-25 | Can every street sign look like the one that really stands there?
+
+**Question.** The rosette on the street-name plates was four red blobs, stops of every line shared one invented sign, and most road signs were missing. What do the real ones look like, and where do they stand?
+
+**Inputs.** Street photos (Mapillary, Commons), the city's own vector emblem, drawings of Transports Québec, 1,273 signs that Mapillary detected in the district, and the STM timetable. All are credited in `licenses.txt`.
+
+**Outcome.** [One baked sheet](street/sign-faces.mjs) with 179 faces replaces a sheet drawn in the page: 2.8 MB of graphics memory on a phone instead of 11.2. Names hang like flags on signals, lamps and stop posts, with the emblem beside the post. One-way arrows and the tabs of all-way stops follow from the street axes. [606 posts with road signs](neighbourhood/street_signs.py) come from the photos, and 204 of 220 bus stops show their real lines.
+
+**What failed.** The facing of a detection leans about 20 degrees towards the camera. Snapped to the street it was right for 65 of 74 stop signs. Detection classes have foreign names: "no parking" is a ban on lorries here, so each class was checked on photos first.
+
+**Limitations.** Older enamel plates, the yellow "Corridor scolaire" ovals and hours below turn signs are left out, because no record says where they are. The arrow below a cycle route always points ahead. The board of Parc Villeray stands at the nearest street, as its photo has no exact place.
+
+### The wall of light around the zone built in detail (2026-12-25)
+
+**Question.** How does someone see where the detailed part ends, and what happens to a car that goes on?
+
+- *Outline.* `neighbourhood/zone.py` starts from the boundary the map was cut out with. That line runs along the middle of the streets at the edge, where a wall would stand in the way of whoever drives along them. The outline moves out to the far kerb instead: every 4 m the drawn width of the street (over medians, with the motorway's decks) is measured, and the median over 48 m either way hides side streets. Closing and opening the shape with buffers left a bump at every crossing. The result is one ring of 108 corners, 10.4 km long, 5.75 km² inside, at least 1.7 m from any building. For a larger map: `python -m neighbourhood.zone <name>`.
+- *Light.* `zoneWall.ts` is one instanced drawing. Pure added light vanished on snow and against the sky, so it also takes a little of what shines through. From further than 720 m inside it is not drawn. On the map it is a line of constant width.
+- *Beyond.* A car could already leave the zone, but drove as on grass, went through every building and met an unseen wall 150 to 280 m later, at the edge of the map's rectangle. The ground outside had a ledge there of up to 4 m, because its cells are 64 m or wider. The first cells now lean on the district's own ground, the plain buildings stop a car, and one can go on to 2,750 by 2,500 m from the middle (2,190 by 1,990 m on phones, where low buildings end), where a line says that the map ends.
+- *Cost.* With and without the wall in turns: no difference beyond the noise of a shared machine (10.1 and 10.1 ms filling the screen on a desktop). Not measured on a real iPhone.
+
+**Limits.** Streets beyond are only painted, so grass there drives like asphalt. Trees and the motorway's columns out there are not solid.

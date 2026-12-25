@@ -70,7 +70,8 @@ export function pacing(steps: number) {
     last = travelling ? now : 0;
     if (!measured) return step;
     calm++;
-    if (spent > span * 1.44) {
+    // A fast screen is no reason to ask for more than sixty a second.
+    if (spent > Math.max(span, 1000 / 60) * 1.44) {
       if (busy < spent * 0.6) slow++;
       even = Math.max(0, even - 2);
     } else {

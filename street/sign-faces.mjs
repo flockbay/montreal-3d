@@ -147,7 +147,6 @@ const signs = {
   max40: ["P-070-2-40", [0.45, 0.6]],
   max50: ["P-070-2-50", [0.45, 0.6]],
   noEntry: ["P-040-1", [0.6, 0.6]],
-  bump: ["D-360", [0.82, 0.82], { shape: "diamond", under: "#fdc80b" }],
   bumpHere: ["D-240-P-10-D", [0.6, 0.3], { under: "#fdc80b" }],
   walkers: ["D-270-2-D", [0.82, 0.82], { shape: "diamond", under: "#fdc80b" }],
   players: ["D-270-3-D", [0.82, 0.82], { shape: "diamond", under: "#fdc80b" }],
@@ -255,6 +254,7 @@ await face(
 const diamond = (body) =>
   svg(850, 850, `<rect width="850" height="850" fill="#fdc80b"/><rect x="141" y="141" width="568" height="568" rx="36" transform="rotate(45 425 425)" fill="none" stroke="#111" stroke-width="13"/>${body}`);
 const car = `<path d="M232 392V350Q234 330 262 326L332 316Q372 270 398 262H494Q520 264 556 312L604 322Q622 328 622 350V392H584A34 34 0 0 0 516 392H338A34 34 0 0 0 270 392ZM358 314H432V278H402Q384 284 358 314ZM446 314H530Q508 284 490 278H446Z" fill="#111" fill-rule="evenodd"/><circle cx="304" cy="394" r="25" fill="#111"/><circle cx="550" cy="394" r="25" fill="#111"/>`;
+await face("bump", diamond(`<path d="M185 500V470C290 462 330 372 425 372C520 372 560 462 665 470V500Z" fill="#111"/>`), [0.82, 0.82], 192, { shape: "diamond", under: "#fdc80b" });
 await face("shareRoad", diamond(car + bicycle(287, 470, 2.75, "#111")), [0.82, 0.82], 192, { shape: "diamond", under: "#fdc80b" });
 await face(
   "lightsAhead",

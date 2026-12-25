@@ -706,6 +706,42 @@
   text-align: center;
   pointer-events: none;
 }
+.notice {
+  position: fixed;
+  left: 50%;
+  top: max(104px, calc(88px + env(safe-area-inset-top)));
+  translate: -50%;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 14px;
+  background: #0b1c33c4;
+  box-shadow:
+    0 0 0 1px #6fb4ff66,
+    0 0 26px #2f86ff55;
+  color: #eef6ff;
+  font-size: 15px;
+  font-weight: 560;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  animation: tell 5s both;
+}
+@keyframes tell {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  8%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 .map > .pause {
   left: 50%;
   top: 50%;
@@ -789,6 +825,9 @@
   }
 }
 /* With a mouse or a controller, the road before the car stays free. */
+.dash .halt {
+  display: none;
+}
 @media (pointer: fine) and (min-width: 761px) {
   .dash {
     left: auto;
@@ -820,6 +859,13 @@
   .map > .radio {
     right: max(14px, env(safe-area-inset-right));
     bottom: calc(max(20px, env(safe-area-inset-bottom)) + 220px);
+  }
+  .dash .halt {
+    display: flex;
+  }
+  .dash .above,
+  .pause .deed {
+    display: none;
   }
   .keys[data-pad="false"] {
     display: none;

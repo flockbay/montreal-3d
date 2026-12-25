@@ -81,6 +81,8 @@ those. Bicycles, docks and posters are drawn by this project, which BIXI has no 
 https://gbfs.velobixi.com/gbfs/gbfs.json
 Cars: eleven models, simplified, repainted, without badges, names, police and company
 markings, and given Québec plates. The makers of the real cars have no part in this.
+The plates are drawn by this project after photographs and the plate categories of the SAAQ.
+No photograph or typeface is in them, and their numbers are drawn by lot.
 Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/):
 "Mazda 3 Hatchback" by Antonis_zks
 https://sketchfab.com/3d-models/4a169a5dec9f4407a47aa9b74f6bf5e4
@@ -165,7 +167,7 @@ Emblem of Ville de Montréal: from the city's own vector file, public domain as 
 https://commons.wikimedia.org/wiki/File:Montreal_logo.svg
 Emblem of the Société de transport de Montréal: public domain as a drawing.
 https://commons.wikimedia.org/wiki/File:Société_de_transport_de_Montréal_Logo.svg
-Road signs P-010, P-010-P, P-020, P-040, P-070, P-080, D-010, D-240-P, D-270 and D-360:
+Road signs P-010, P-010-P, P-020, P-040, P-070, P-080, D-010, D-240-P and D-270:
 drawings of Transports Québec, public domain. The other signs are drawn by this project.
 https://commons.wikimedia.org/wiki/Category:SVG_regulatory_road_signs_of_Quebec
 https://commons.wikimedia.org/wiki/Category:SVG_warning_road_signs_of_Quebec

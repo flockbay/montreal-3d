@@ -1,7 +1,7 @@
 import { arch, between, circle, facing, Frame, inset, reach, rect, type Finish, type Kit, type P2, type P3 } from "./kit.ts";
 import { letters } from "./parts.ts";
 
-const blue: Finish = ["paint", "#1d3f8c"];
+const blue: Finish = ["paint", "#0d5cad"];
 const white: Finish = ["paint", "#eef0f2"];
 const black: Finish = ["paint", "#17181a"];
 const yellow: Finish = ["paint", "#e2ab1c"];
@@ -18,10 +18,10 @@ export function emblem(kit: Kit, wall: Frame, a: number, b: number, w: number, d
   kit.panel(wall, rect(...at(-0.56, 0.4), ...at(0.56, 1.46)), blue, d + 0.006);
   kit.panel(wall, rect(...at(-0.56, 0.04), ...at(0.56, 0.36)), kit.far ? blue : black, d + 0.006);
   const c = at(0, 0.93);
-  kit.panel(wall, circle(...c, 0.43 * k, kit.sides(40)), white, d + 0.012, [circle(...c, 0.335 * k, kit.sides(40))]);
-  kit.panel(wall, rect(...at(-0.055, 0.72), ...at(0.055, 1.27)), white, d + 0.013);
-  kit.panel(wall, [at(0, 0.6), at(0.27, 0.87), at(0.27, 1.01), at(0, 0.745), at(-0.27, 1.01), at(-0.27, 0.87)], white, d + 0.014);
-  letters(kit, wall, "METRO", a, b + 0.1 * k, 0.19 * k, d + 0.01, white, { weight: 0.17, spacing: 0.24, width: 1.15 });
+  kit.panel(wall, circle(...c, 0.47 * k, kit.sides(40)), white, d + 0.012, [circle(...c, 0.345 * k, kit.sides(40))]);
+  kit.panel(wall, rect(...at(-0.063, 0.7), ...at(0.063, 1.29)), white, d + 0.013);
+  kit.panel(wall, [at(0, 0.585), at(0.345, 0.93), at(0.26, 1.015), at(0, 0.755), at(-0.26, 1.015), at(-0.345, 0.93)], white, d + 0.014);
+  letters(kit, wall, "MÉTRO", a, b + 0.08 * k, 0.19 * k, d + 0.01, white, { weight: 0.17, spacing: 0.24, width: 1.15 });
 }
 
 /** The sign on its pole, seen from both sides. */
