@@ -1215,3 +1215,15 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **What failed.** The facing of a detection leans about 20 degrees towards the camera. Snapped to the street it was right for 65 of 74 stop signs. Detection classes have foreign names: "no parking" is a ban on lorries here, so each class was checked on photos first.
 
 **Limitations.** Older enamel plates, the yellow "Corridor scolaire" ovals and hours below turn signs are left out, because no record says where they are. The arrow below a cycle route always points ahead. The board of Parc Villeray stands at the nearest street, as its photo has no exact place.
+
+## 2026-12-25 | Why does a drive look choppy at sixty frames a second?
+
+**Question.** Xavier found the framerate a little choppy although the median frame took 14 ms. What does the eye see that the median hides?
+
+**Inputs.** The same drive along Saint-Denis on the live site and on each build, in a browser window that follows the 120 Hz beat of the screen, with the time that each frame took on the thread and on the chip.
+
+**Outcome.** On a fast screen each frame stayed for one, two or three refreshes at random, and its length changed by 9 ms from one frame to the next. [A cadence](street/app/villeray/cadence.ts) gives a drive the quickest even beat that the machine holds: every refresh, about sixty a second, or half of that. Sharpness now changes in steps of 6% and gives way before the beat does. The ground is drawn after what stands on it, which saves the chip about 2 ms of 22. Parked cars are sorted by the square, and the sharp shadow map leaves out those that cannot reach it (2.2 instead of 3.0 million triangles).
+
+**What failed.** A headless browser has no steady beat: frames of an empty page come 7 to 27 ms apart, so its p95 says little about evenness. Leaving out a refresh made Chrome miss every third one after it, until a faint speck changed on the page in between. Fewer samples for the dark corners, no smear and no light meter saved under 2 ms together. Most of the cost is the shading of surfaces, not triangles.
+
+**Limitations.** Never measured on a 60 Hz screen, in Safari or on a real phone. Other work kept the machine busy through most of the measurements, so compare builds only within one session.
