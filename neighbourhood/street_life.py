@@ -2,7 +2,7 @@
 
 Usage: python -m neighbourhood.street_life FOLDER
 FOLDER keeps the open data that is fetched once: OpenStreetMap, the city's
-hydrants, drains, manholes, lanes, green lanes and traffic lights, and BIXI.
+hydrants, drains, manholes, lanes, green lanes and traffic lights.
 All coordinates are district metres: x grows east, z grows south.
 """
 
@@ -18,7 +18,7 @@ import numpy as np
 import shapely as sh
 import shapely.ops
 
-from neighbourhood import cycle_lanes
+from neighbourhood import clear_ways, cycle_lanes
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "street/public/district"
@@ -62,10 +62,6 @@ def fetch(folder):
             get(f"https://donnees.montreal.ca/api/3/action/package_show?id={name}")
         )["result"]["resources"]
         path.write_bytes(get(next(r["url"] for r in found if r["format"] == kind)))
-    if not (folder / "bixi.json").exists():
-        (folder / "bixi.json").write_bytes(
-            get("https://gbfs.velobixi.com/gbfs/fr/station_information.json")
-        )
     if not (folder / "osm.json").exists():
         query = """[out:json][timeout:120][bbox:45.515,-73.66,45.575,-73.585];
         (way[highway];node[highway];node[emergency=fire_hydrant];node[power];
@@ -145,8 +141,10 @@ def asphalt(street, paved):
         if np.isfinite(found).mean() > 0.4 and np.nanmedian(found) < street.usual[side] - 3:
             edges[side] = float(np.nanmedian(found))
         # The kerb across both carriageways of a boulevard belongs to the other one.
-        if street.oneway and street.usual[side] > street.usual[-side] + 6:
+        if street.oneway and (street.shares(side) or street.usual[side] > street.usual[-side] + 6):
             edges[side] = min(edges.get(side, 99), street.usual[-side])
+        if street.shares(side):
+            edges[side] = min(edges[side], float(np.median(street.apart[side])) / 2)
     return edges
 
 
@@ -218,6 +216,8 @@ class Street:
         self.usual = {}
         # Sides where the roadway ends without a sidewalk, as at the middle of a boulevard.
         self.medians = set()
+        # How far away the axis of another carriageway lies, where one runs before the kerb of a side.
+        self.apart = {side: np.full(len(self.s), np.inf) for side in (1, -1)}
 
     def measure(self, tree, walks, paved):
         for side in (1, -1):
@@ -244,6 +244,26 @@ class Street:
                 if g.geom_type == "LineString" and g.distance(start) < 0.05 and g.length < 15.5:
                     found[n] = g.length
         return found
+
+    def part(self, streets):
+        """Finds where the kerb of a side belongs to a carriageway that runs along this one."""
+        for other in streets:
+            if other is self:
+                continue
+            line = sh.LineString(other.line.points)
+            for side in (1, -1):
+                k = np.nan_to_num(self.kerb[side], nan=self.usual[side] or 0)
+                # From 2 m on, clear of the next block of the same street, which starts where this one ends.
+                reach = right_of(self.d)[:, None] * side * np.stack([np.minimum(k, 2), k], 1)[..., None]
+                rays = sh.linestrings(self.p[:, None] + reach)
+                for n in np.flatnonzero(sh.intersects(rays, line)):
+                    hit = sh.intersection(rays[n], line).centroid
+                    if abs(np.dot(other.line.heading(float(line.project(hit))), self.d[n])) > 0.7:
+                        self.apart[side][n] = min(self.apart[side][n], hit.distance(sh.Point(self.p[n])))
+
+    def shares(self, side):
+        """Whether the kerb of a one-way street on this side is that of the other carriageway."""
+        return bool(self.oneway) and np.isfinite(self.apart[side]).mean() > 0.5
 
     def travel(self, side):
         """+1 when traffic beside this kerb follows the axis, -1 against it."""
@@ -336,7 +356,7 @@ def parking(street, blocked, beside=None):
         if side in street.medians:
             continue
         k = street.kerb[side]
-        ok = np.isfinite(k) & (np.abs(np.nan_to_num(k) - usual[0 if side == 1 else 1]) < 0.55)
+        ok = np.isfinite(k) & (np.abs(np.nan_to_num(k) - usual[0 if side == 1 else 1]) < 0.55) & np.isinf(street.apart[side])
         # A parking spot keeps five metres from a corner, less from a lane or a planted bulge.
         clear = np.zeros(len(ok), bool)
         for a, b in spans(ok, street.step):
@@ -597,6 +617,10 @@ def build(folder):
         s.measure(tree, walks, paved)
         streets.append(s)
     axis_tree = sh.STRtree([sh.LineString(s.line.points) for s in streets])
+
+    for i, s in enumerate(streets):
+        near = axis_tree.query(axis_tree.geometries[i], predicate="dwithin", distance=16)
+        s.part([streets[j] for j in near])
 
     def beside(p, reach=14):
         """The street next to a point: street, station, side."""
@@ -1114,21 +1138,13 @@ def build(folder):
         hit = beside(q)
         if hit:
             boxes.append(r2(*q, bearing(-right_of(hit[0].line.heading(hit[1])) * hit[2])))
-    bikes = []
-    for b in json.loads((folder / "bixi.json").read_text())["data"]["stations"]:
-        q = src.local(b["lon"], b["lat"])
-        if src.edge.contains(sh.Point(q)):
-            hit = beside(q, 20)
-            d = hit[0].line.heading(hit[1]) if hit else np.array([1.0, 0])
-            out = -right_of(d) * (hit[2] if hit else 1)
-            bikes.append(r2(*q, bearing(out)) + [int(b["capacity"])])
     kerbed, bare = islands(src)
     inside = src.edge
     sh.prepare(inside)
     drawn = lambda rows: [r for r in rows if inside.contains(sh.Point(r[:2]))]
     return dict(
         cars=clear, lamps=drawn(lamps), stops=drawn(posts), signals=drawn(signals), names=names, plates=drawn(name_rows),
-        hydrants=drawn(hydrants), buses=drawn(stops), racks=drawn(racks), post=boxes, bixi=bikes, bins=bins,
+        hydrants=drawn(hydrants), buses=drawn(stops), racks=drawn(racks), post=boxes, bins=bins,
         poles=poles, wires=wires, drains=drawn(drains), holes=drawn(holes), paint=drawn(paint), alleys=alleys,
         axes=axes, lots=lots, islands=kerbed + medians, gaps=bare,
         bollards=drawn(bollards), bikeSigns=drawn(bike_signs),
@@ -1143,3 +1159,4 @@ if __name__ == "__main__":
     out = PUBLIC / "streetlife.bin"
     out.write_bytes(gzip.compress(raw, 9, mtime=0))
     print({k: len(v) for k, v in life.items()}, out.stat().st_size // 1024, "KB")
+    clear_ways.main(folder)

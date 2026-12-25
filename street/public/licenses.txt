@@ -74,10 +74,15 @@ their condition, green lanes and traffic signals.
 https://donnees.montreal.ca
 Fences, gates, sheds, weeds and yard things along the back lanes are drawn by this
 project on the city's lot lines (assessment units, CC BY 4.0). No record shows their kind.
-BIXI Montréal, GBFS open data: station places and sizes.
+BIXI Montréal, GBFS open data: names, places and sizes of the stations of June, November and
+December 2026, from the copies that the Internet Archive kept. Where a row stands along its
+kerb was read from volunteers' street photographs on Mapillary (CC BY-SA 4.0) or follows from
+those. Bicycles, docks and posters are drawn by this project, which BIXI has no part in.
 https://gbfs.velobixi.com/gbfs/gbfs.json
 Cars: eleven models, simplified, repainted, without badges, names, police and company
 markings, and given Québec plates. The makers of the real cars have no part in this.
+The plates are drawn by this project after photographs and the plate categories of the SAAQ.
+No photograph or typeface is in them, and their numbers are drawn by lot.
 Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/):
 "Mazda 3 Hatchback" by Antonis_zks
 https://sketchfab.com/3d-models/4a169a5dec9f4407a47aa9b74f6bf5e4
@@ -152,6 +157,27 @@ https://creativecommons.org/publicdomain/zero/1.0/
 "Bicycle Bell Ringing" https://freesound.org/s/431320/
 "Footsteps - Stone, Rock, Concrete, Cement" https://freesound.org/s/813622/
 "Footsteps_Mountain_Boots_Snow_Walk_Mono.wav" https://freesound.org/s/613849/
+"wood breaking.aiff" https://freesound.org/s/109359/
+"bushhit.wav" https://freesound.org/s/106113/
+
+Street signs
+They depict the signs that stand in these streets. Neither the city, the Ministère des
+Transports nor the STM has a part in this site or endorses it, and their marks stay theirs.
+Emblem of Ville de Montréal: from the city's own vector file, public domain as a drawing.
+https://commons.wikimedia.org/wiki/File:Montreal_logo.svg
+Emblem of the Société de transport de Montréal: public domain as a drawing.
+https://commons.wikimedia.org/wiki/File:Société_de_transport_de_Montréal_Logo.svg
+Road signs P-010, P-010-P, P-020, P-040, P-070, P-080, D-010, D-240-P, D-270 and D-360:
+drawings of Transports Québec, public domain. The other signs are drawn by this project.
+https://commons.wikimedia.org/wiki/Category:SVG_regulatory_road_signs_of_Quebec
+https://commons.wikimedia.org/wiki/Category:SVG_warning_road_signs_of_Quebec
+Places of road signs: detections in street photos of Mapillary contributors, CC BY-SA 4.0.
+The table signs/wayside.bin that derives from them has the same licence.
+https://www.mapillary.com
+Lines at bus stops: timetable of the Société de transport de Montréal, CC BY 4.0.
+https://www.donneesquebec.ca/recherche/dataset/vmtl-stm-horaires-planifies-et-trajets-des-bus-et-du-metro
+Words and place of the board of Parc Villeray: photo by Ptaff, CC0.
+https://commons.wikimedia.org/wiki/File:Parc_Villeray_plaque_toponymique.jpg
 
 Skies
 Poly Haven, CC0. Resized HDR panoramas split into a picture and a brightness map.

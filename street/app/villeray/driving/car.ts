@@ -12,6 +12,8 @@ export type Body = {
   long: number;
   wide: number;
   mass: number;
+  /** How far its front, back, right and left are pushed in by earlier crashes. */
+  crush?: Float32Array;
 };
 export type Controls = {
   /** 1 full throttle, -1 full brake and then reverse. */
@@ -48,6 +50,8 @@ export type Driven = Body & {
   wheelspin: number;
   /** What the tyres do to the car: metres per second squared ahead and to the left. */
   pull: [ahead: number, left: number];
+  /** How much a blow has torn the tyres from their way, from 1 right after a hard one down to 0. */
+  dazed: number;
 };
 /** What is under the wheels. */
 export type Footing = { grip: number; drag: number; slope: number };
@@ -84,6 +88,7 @@ export function body(
   heading: number,
   long: number,
   wide: number,
+  tall = 1.5,
 ): Body {
   return {
     x,
@@ -94,8 +99,8 @@ export function body(
     spin: 0,
     long,
     wide,
-    // A small car weighs a tonne, a van more than two.
-    mass: long * wide * 0.75,
+    // A small car weighs little more than a tonne, a van three.
+    mass: long * wide * tall * 0.5,
   };
 }
 export const driven = (b: Body): Driven =>
@@ -114,6 +119,7 @@ export const driven = (b: Body): Driven =>
     load: 0,
     wheelspin: 0,
     pull: [0, 0] as [number, number],
+    dazed: 0,
   });
 
 /** Speed along the car, and sideways to its left. */
@@ -243,7 +249,9 @@ export function drive(b: Driven, to: Controls, on: Footing, dt: number) {
   );
 
   // Hardly rolling, the wheels simply go where they point.
-  const slow = 1 - clamp((fast - 1.2) / 2.8, 0, 1);
+  // After a blow they are dragged along until they hold again.
+  b.dazed = Math.max(0, b.dazed - dt * 1.3);
+  const slow = (1 - clamp((fast - 1.2) / 2.8, 0, 1)) * (1 - b.dazed);
   const pushed = fx * c - fy * s + rx,
     turned = fy * c + fx * s;
   b.pull = [pushed, (turned + ry) * (1 - slow) + slow * b.spin * ahead];
@@ -255,7 +263,8 @@ export function drive(b: Driven, to: Controls, on: Footing, dt: number) {
     dt;
   // Without the handbrake or a heavy foot, the car catches a tail that steps out.
   if (!to.handbrake && ahead > 2) {
-    const loose = clamp((Math.abs(rearAngle) - (kept ? 0.55 : 0.1)) * 5, 0, 1);
+    const loose =
+      clamp((Math.abs(rearAngle) - (kept ? 0.55 : 0.1)) * 5, 0, 1) * (1 - b.dazed);
     const bend = b.pull[1] / Math.max(4, ahead);
     b.spin +=
       (bend + clamp(rearAngle * 1.6, -1, 1) - b.spin) *
@@ -284,15 +293,32 @@ export function drive(b: Driven, to: Controls, on: Footing, dt: number) {
   advance(b, dt);
 }
 
-/** One short step of a car that was pushed, with its wheels locked. */
-export function coast(b: Body, dt: number) {
-  const pace = Math.hypot(b.vx, b.vz);
-  const kept = pace ? Math.max(0, pace - 3.8 * dt) / pace : 0;
-  b.vx *= kept;
-  b.vz *= kept;
-  b.spin = towards(b.spin, 0, 4.5 * dt);
+/**
+ * One short step of a car that nobody steers, with its wheels locked: it slides further ahead than
+ * to its side, and stops turning by itself. `grip` is 1 on a dry road.
+ */
+export function coast(b: Body, dt: number, grip = 1) {
+  const c = Math.cos(b.heading),
+    s = Math.sin(b.heading);
+  let ahead = b.vx * c - b.vz * s,
+    left = -b.vx * s - b.vz * c;
+  const arm = b.long * 0.6,
+    round = (b.long ** 2 + b.wide ** 2) / 3,
+    most = grip * dt * 0.5;
+  for (let axle = -1; axle < 2; axle += 2) {
+    // What would stop this pair of wheels, as far as its tyres can.
+    const along = -ahead * 0.5,
+      aside = -(left + axle * arm * b.spin) / (1 + (arm * arm) / round),
+      asked = Math.hypot(along / 4, aside / 7.4);
+    const given = asked > most ? most / asked : 1;
+    ahead += along * given;
+    left += aside * given;
+    b.spin += (axle * arm * aside * given) / round;
+  }
+  b.vx = ahead * c - left * s;
+  b.vz = -ahead * s - left * c;
   advance(b, dt);
-  return pace > 0.05 || Math.abs(b.spin) > 0.02;
+  return Math.hypot(b.vx, b.vz) > 0.05 || Math.abs(b.spin) > 0.02;
 }
 function advance(b: Body, dt: number) {
   b.x += b.vx * dt;
@@ -308,62 +334,15 @@ export function rounds(b: Body): [x: number, z: number][] {
   return [-1, -0.33, 0.33, 1].map((t) => [b.x + c * t, b.z + s * t]);
 }
 
-const turning = (b: Body) => (b.mass * (b.long ** 2 + b.wide ** 2)) / 3;
-/**
- * Two bodies touch at a point, or a body and something fixed. (nx, nz) points towards `a`, and
- * they overlap by `depth`. Returns how hard they met, in metres per second.
- */
-export function collide(
-  a: Body,
-  b: Body | undefined,
-  [x, z]: [number, number],
-  [nx, nz]: [number, number],
-  depth: number,
-) {
-  const share = b ? b.mass / (a.mass + b.mass) : 1;
-  a.x += nx * depth * share;
-  a.z += nz * depth * share;
-  if (b) {
-    b.x -= nx * depth * (1 - share);
-    b.z -= nz * depth * (1 - share);
-  }
-  // A turn to the left takes a point ahead of the middle towards -z.
-  const at = (o: Body): [number, number] => [
-    o.vx + o.spin * (z - o.z),
-    o.vz - o.spin * (x - o.x),
-  ];
-  const [ax, az] = at(a),
-    [bx, bz] = b ? at(b) : [0, 0];
-  const rx = ax - bx,
-    rz = az - bz;
-  const into = rx * nx + rz * nz;
-  if (into >= 0) return 0;
-  const along = (o: Body, ux: number, uz: number) => {
-    const arm = (z - o.z) * ux - (x - o.x) * uz;
-    return { arm, give: 1 / o.mass + arm ** 2 / turning(o) };
-  };
-  const push = (ux: number, uz: number, size: number) => {
-    for (const [o, sign] of [
-      [a, 1],
-      [b, -1],
-    ] as [Body | undefined, number][]) {
-      if (!o) continue;
-      const { arm } = along(o, ux, uz);
-      o.vx += (sign * size * ux) / o.mass;
-      o.vz += (sign * size * uz) / o.mass;
-      o.spin += (sign * size * arm) / turning(o);
-    }
-  };
-  const give = (ux: number, uz: number) =>
-    along(a, ux, uz).give + (b ? along(b, ux, uz).give : 0);
-  // Slow touches do not bounce.
-  const bounce = -into > 1.5 ? 0.22 : 0;
-  const size = (-(1 + bounce) * into) / give(nx, nz);
-  push(nx, nz, size);
-  const tx = -nz,
-    tz = nx;
-  const across = rx * tx + rz * tz;
-  const rub = clamp(-across / give(tx, tz), -0.28 * size, 0.28 * size);
-  push(tx, tz, rub);
-  return -into;
+/** How hard a body is to turn. */
+export const turning = (b: Body) => (b.mass * (b.long ** 2 + b.wide ** 2)) / 3;
+/** Something gives way at a point and takes some speed from a body, which turns towards that side. */
+export function snag(b: Body, [x, z]: [number, number], lost: number) {
+  const pace = Math.hypot(b.vx, b.vz);
+  if (!pace) return;
+  const [ux, uz] = [-b.vx / pace, -b.vz / pace];
+  const arm = (z - b.z) * ux - (x - b.x) * uz;
+  b.vx += ux * lost;
+  b.vz += uz * lost;
+  b.spin += (0.5 * b.mass * lost * arm) / turning(b);
 }

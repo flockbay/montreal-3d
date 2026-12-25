@@ -3,7 +3,16 @@ import type { Gauges } from "./ride.ts";
 /** Whose signs the buttons of a controller carry. */
 export type Make = "playstation" | "xbox";
 /** What a press asks for, once each time. */
-export type Press = "door" | "view" | "pause" | "cross" | "circle";
+export type Press =
+  | "door"
+  | "view"
+  | "pause"
+  | "cross"
+  | "circle"
+  | "up"
+  | "down"
+  | "less"
+  | "more";
 type Stick = [x: number, y: number];
 export type Hands = {
   make: Make;
@@ -40,6 +49,11 @@ export function stick(x: number, y: number, slack = 0.13): Stick {
 }
 /** Small pushes steer finely, and a full one all the way. */
 export const curved = (v: number) => Math.sign(v) * Math.abs(v) ** 1.55;
+/** Turns a camera slowly for a small push, whichever way it goes. */
+export function gazed([x, y]: Stick): Stick {
+  const share = Math.hypot(x, y) ** 0.7;
+  return [x * share, y * share];
+}
 const trigger = (v: number) => Math.max(0, Math.min(1, (v - 0.04) / 0.92));
 
 type Pad = Pick<Gamepad, "id" | "index" | "mapping" | "buttons" | "axes" | "connected">;
@@ -49,6 +63,10 @@ const wants: [button: number, press: Press][] = [
   [3, "door"],
   [5, "view"],
   [9, "pause"],
+  [12, "up"],
+  [13, "down"],
+  [14, "less"],
+  [15, "more"],
 ];
 
 /** Reads whichever controller was touched last. */
@@ -95,7 +113,7 @@ export function pads(all: () => readonly (Pad | null)[]) {
       horn: down(10),
       behind: down(11),
       presses: wants.flatMap(([n, press]) =>
-        held[n] && !last[n] ? [press] : [],
+        held[n] && !last[n] && !(plain && n > 11) ? [press] : [],
       ),
       busy:
         held.some(Boolean) ||
@@ -137,6 +155,10 @@ export function shakeOf(g: Gauges, winter = false): Shake | undefined {
   if (g.knock > 1.2) {
     const hard = Math.min(1, g.knock / 13);
     return { strong: 0.25 + 0.75 * hard, weak: 0.2 + 0.5 * hard, length: 110 + 260 * hard };
+  }
+  if (g.scrape > 2) {
+    const rough = Math.min(1, g.scrape / 14);
+    return { strong: 0.1 + 0.25 * rough, weak: 0.3 + 0.4 * rough, length: 120 };
   }
   if (g.kerb)
     return { strong: 0.42 * g.kerb, weak: 0.5 * g.kerb, length: 90 };

@@ -4,7 +4,7 @@
  * how far a decoder moved everything.
  */
 export const sheet = {
-  edition: "ed774062",
+  edition: "4849b267",
   mark: 0.100500,
   places: {
   "small-idle-850": [0.341031, 2.40125, 850],
@@ -62,5 +62,7 @@ export const sheet = {
   "chirp-1": [80.819469, 0.333875],
   "chirp-2": [81.213344, 0.599219],
   "cuckoo": [81.872563, 0.42],
+  "crack": [82.352563, 0.735781],
+  "rustle": [83.148344, 1.142219],
   },
 } as const;

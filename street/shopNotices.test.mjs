@@ -7,6 +7,7 @@ import { lentFronts, plainFront, withShops } from "./app/villeray/shopFronts.ts"
 import { tradeOf } from "./app/villeray/shopKinds.ts";
 import { prints } from "./app/villeray/shopNotices.ts";
 import { bikeStands } from "./app/villeray/streetStands.ts";
+import { layout, stations } from "./app/villeray/stationPlan.ts";
 
 const asset = (name) => JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
 const stores = asset("shops");
@@ -79,9 +80,9 @@ test("a shop without a name shows no price", () => {
   assert.ok(hours > 100);
 });
 test("racks and rows of rented bicycles are known along their whole length", () => {
-  const all = bikeStands({ racks: [[5, 6, 1]], bixi: [[0, 0, 0, 21]] });
+  const all = bikeStands({ racks: [[5, 6, 1]] });
   assert.deepEqual(all[0], [5, 6]);
-  const z = all.slice(1).map((p) => p[1]);
-  assert.ok(Math.min(...z) < -6 && Math.max(...z) > 6);
-  for (let i = 1; i < z.length; i++) assert.ok(z[i] - z[i - 1] < 2.2);
+  for (const s of stations)
+    for (const [x, z] of layout(s).docks)
+      assert.ok(all.some(([u, v]) => Math.hypot(u - x, v - z) < 1.6), s.name);
 });

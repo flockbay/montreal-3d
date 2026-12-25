@@ -1,10 +1,11 @@
 import * as T from "three";
 import { carModels, isWheel, parts, scale, stride, unit, type CarModel } from "./carModels.ts";
 import { shownOnce } from "./pictures.ts";
-import { licencePlates, plateGrid } from "./plates.ts";
+import { licencePlates, permits, plateChoice, plateReading } from "./plates.ts";
 import type { Reflections } from "./reflections";
 import type { Sight } from "./sight.ts";
 import { axlesOf } from "./driving/axles.ts";
+import { abreast, dents, grid, most } from "./driving/dents.ts";
 import type { Fleet, Helm } from "./driving/ride.ts";
 
 /** x, z, heading, model, paint, moving. */
@@ -87,7 +88,32 @@ const colours = (list: string[], share: (i: number) => number) =>
     )
     .join("\n");
 
+
+/** Where crashes moved a point of a car, and how worn the paint is there. */
+const dented = `
+  uniform highp sampler3D dents;
+  // Half the length and the width of each model, and its height.
+  uniform vec3 room[MODELS];
+  vec4 dentAt(vec3 p,int model,int scar){
+    vec3 share=clamp(vec3(p.x/room[model].x*.5+.5,p.y/room[model].z,p.z/room[model].y*.5+.5),0.,1.);
+    vec3 cell=share*vec3(${grid.long - 1}.,${grid.tall - 1}.,${grid.wide - 1}.)+.5;
+    cell+=vec3(float((scar-1)%${abreast})*${grid.long}.,0.,float((scar-1)/${abreast})*${grid.wide}.);
+    vec4 found=texture(dents,cell/vec3(textureSize(dents,0)));
+    return vec4(found.xyz*${most.toFixed(2)},max(found.w,0.));
+  }
+`;
+/** Folds of bent metal, as a height without a size. The same in the shape and in its shading. */
+const creases = `
+  float crease(vec3 p){
+    // One family of sharp folds that wander, fade out here and there, and a few softer ones across.
+    float a=abs(sin(p.x*5.9+p.z*2.1+p.y*2.4+2.1*sin(p.z*2.3+p.y*3.7+.8)+.9*sin(p.x*3.1-p.z*5.3)));
+    float b=.5+.5*sin(p.z*6.7-p.x*2.9+p.y*8.3+1.8*sin(p.x*2.7+1.9));
+    return a*(.5+.4*b)+.18*b;
+  }
+`;
+
 const vertexHead = `
+  ${dented}${creases}
   uniform highp isampler2D points;
   uniform highp usampler2D corners;
   uniform float winter;
@@ -96,19 +122,24 @@ const vertexHead = `
   uniform vec2 tints[MODELS];
   uniform vec4 axles[MODELS];
   uniform int driven, taxi;
+  // Which share of each model wears a commercial plate, and which a green one.
+  uniform vec2 permits[MODELS];
   // A car on its way has a fraction beside its model: how far its wheels have turned.
   uniform vec3 helm;
   // How far the rear wheels of the driven car have rolled, and how far each of its wheels moves up.
   uniform float rearRolled;
   uniform vec4 hop;
+  uniform float beat;
   attribute vec4 spot;
   attribute vec4 look;
   varying vec4 paint;
   varying vec4 carPoint;
   varying vec4 marks;
   varying vec3 arm;
+  // How worn the paint is, and how far the metal moved.
+  varying vec2 harm;
   flat varying vec4 rimPaint;
-  flat varying float part, clad, braking, lit;
+  flat varying float part, clad, braking, lit, blinking;
   ivec4 stored(int n){ return texelFetch(points,ivec2(n%${storeWidth},n/${storeWidth}),0); }
   vec3 swing(vec3 p){
     p.xy=vec2(p.x-p.y*look.z,p.y+p.x*look.z);
@@ -124,10 +155,12 @@ const vertexHead = `
     ${colours(rims, (i) => (i === rims.length - 1 ? 0.15 : 0.9))}
     return vec4(.5);
   }
+  ${plateChoice}
 `;
 const wheelParts = Object.values(parts).filter(isWheel);
 const fetchVertex = `
-  int model=int(look.x), corner=model*vertexCount+gl_VertexID;
+  // Behind the model comes the number of its record of dents.
+  int model=int(look.x)%32, scar=int(look.x)/32, corner=model*vertexCount+gl_VertexID;
   int slot=(firstVertex[model]+int(texelFetch(corners,ivec2(corner%${storeWidth},corner/${storeWidth}),0).r))*2;
   ivec4 placed=stored(slot),turned=stored(slot+1);
   vec3 own=vec3(placed.xyz)/${scale}.;
@@ -159,7 +192,30 @@ const fetchVertex = `
       own=hub+turning;
     }
   }
-  if(placed.w==${parts.taxi}&&!(model==taxi&&fract(seed*37.)<.12)) own=vec3(0.,.5,0.);
+  harm=vec2(0.);
+  if(scar>0){
+    if(wheel){
+      // A bent axle moves the whole wheel, and leans it.
+      vec4 bent=dentAt(still-reach,model,scar);
+      own.xz+=bent.xz*.45;
+      own.z-=sign(still.z)*(own.y-axles[model].z)*min(.35,length(bent.xz)*.8);
+      harm.x=dentAt(still,model,scar).w*.6;
+    } else {
+      vec4 bent=dentAt(still,model,scar);
+      const float e=.12;
+      mat3 turned=mat3(
+        vec3(1.,0.,0.)+(dentAt(still+vec3(e,0.,0.),model,scar).xyz-bent.xyz)/e,
+        vec3(0.,1.,0.)+(dentAt(still+vec3(0.,e,0.),model,scar).xyz-bent.xyz)/e,
+        vec3(0.,0.,1.)+(dentAt(still+vec3(0.,0.,e),model,scar).xyz-bent.xyz)/e);
+      facing=normalize(mat3(cross(turned[1],turned[2]),cross(turned[2],turned[0]),cross(turned[0],turned[1]))*facing);
+      harm=vec2(bent.w,length(bent.xyz));
+      own+=bent.xyz+vec3(.4,1.,.4)*(crease(still)-.55)*min(.11,harm.y*.42);
+      // A mirror breaks off.
+      if(abs(still.z)>room[model].y+.012&&still.y>room[model].z*.5&&bent.w>.32) own=vec3(still.x,.6,0.);
+    }
+  }
+  bool cab=model==taxi&&fract(seed*37.)<.12;
+  if(placed.w==${parts.taxi}&&!cab) own=vec3(0.,.5,0.);
   float open=placed.w==${parts.inside}||wheel?0.:1.;
   float cover=winter*open*smoothstep(.3,.8,facing.y)*step(.55,own.y)*step(seed*seed,.72);
   // The whole upper body rises with the snow, so no seam opens beside it.
@@ -170,9 +226,13 @@ const fetchVertex = `
 /** What each part is made of. Sets the colour, how rough it is, and what lies over it. */
 const surfaces = `
   int kind=int(part+.5);
+  vec2 spotOnPlate=vec2(marks.x,1.-marks.y)*vec2(512.,256.), plateX=dFdx(spotOnPlate), plateY=dFdy(spotOnPlate);
   vec3 body=paint.rgb;
   float metal=0., rough=.7, polish=0., painted=0., held=marks.x;
   float dust=dustNoise(carPoint.xyz);
+  bool scarred=harm.x+harm.y>.004;
+  // Lamps break where the car is bent.
+  float broken=scarred?smoothstep(.3,.42,harm.x+harm.y*.8):0., cracked=0., gone=0.;
   if(kind==${parts.paint}&&carPoint.y>=clad){ painted=1.; polish=1.; rough=.42; metal=paint.a; }
   else if(kind==${parts.paint}||kind==${parts.trim}){ body=vec3(.02); }
   else if(kind==${parts.glass}){ body=vec3(.004,.0055,.0055); rough=.04; polish=1.; }
@@ -195,7 +255,10 @@ const surfaces = `
     #endif
   }
   else if(kind==${parts.disc}){ body=vec3(.3,.29,.28); metal=.85; rough=.42; }
-  else if(kind==${parts.plate}){ body=texture2D(plates,marks.xy).rgb; rough=.4; polish=.15; held=1.; }
+  else if(kind==${parts.plate}){
+    int row=int(marks.z+.5);
+    body=plateColour(stamped(spotOnPlate,plateX,plateY,row),row); rough=.4; polish=.15; held=1.;
+  }
   else if(kind==${parts.inside}){ body=mix(vec3(.022,.022,.024),vec3(.12,.1,.08),step(.8,fract(carPoint.w*7.))*smoothstep(1.,.8,carPoint.y)); rough=.85; }
   else if(kind==${parts.gloss}){ body=vec3(.007); rough=.12; polish=1.; }
   else if(kind==${parts.chrome}){ body=vec3(.72,.73,.74); metal=1.; rough=.09; }
@@ -205,18 +268,41 @@ const surfaces = `
   else if(kind==${parts.amber}){ body=vec3(.55,.16,.012); rough=.2; polish=1.; }
   else if(kind==${parts.bulb}){ body=vec3(.28,.01,.012); rough=.2; polish=.7; }
   else if(kind==${parts.taxi}){ body=vec3(.85,.84,.78); rough=.35; }
+  if(scarred){
+    vec2 flatly=vec2(carPoint.x+carPoint.z,carPoint.y-carPoint.x*.35);
+    if(kind>=${parts.glass}&&kind<=${parts.red}){
+      // A web of cracks, whose pieces fall out where it is worst.
+      float worst=harm.x+harm.y*.6;
+      vec3 web=shatter(flatly*(kind==${parts.glass}?7.:16.));
+      cracked=smoothstep(.2,.32,worst)*(1.-smoothstep(.02,.05+.09*worst+fwidth(flatly.y)*7.,web.x))*(.55+.45*step(web.y,worst*1.6));
+      gone=step(web.y,(worst-.5)*1.5);
+      body=mix(body,vec3(.78,.83,.83),cracked); rough=mix(rough,.55,cracked);
+      if(gone>.5){ body=vec3(.012); polish=0.; rough=.9; cracked=0.; }
+    } else if(kind==${parts.lamp}||kind==${parts.glow}||kind==${parts.bulb}||kind==${parts.amber}){
+      body*=1.-.8*broken; polish*=1.-broken; rough=mix(rough,.8,broken); metal*=1.-broken;
+    } else if(kind!=${parts.inside}&&kind!=${parts.tyre}&&kind!=${parts.plate}){
+      // Long scratches the way it slid, and rubber or paint of the other one over them.
+      float along=lump(vec2(carPoint.y*85.,(carPoint.x+carPoint.z)*1.7)), wide=lump(vec2(carPoint.y*11.,(carPoint.x-carPoint.z)*2.3));
+      float bare=smoothstep(1.04-harm.x*.7,1.14-harm.x*.65,along*.55+wide*.45+harm.y*.35);
+      float smear=smoothstep(.95-harm.x*.75,1.15-harm.x*.6,wide*.8+along*.2);
+      body=mix(body,vec3(.018),smear*.75);
+      body=mix(body,mix(vec3(.13,.125,.12),vec3(.42,.42,.43),along),bare);
+      polish*=1.-max(bare,smear*.8); rough=mix(rough,.55,max(bare,smear)); metal=mix(metal,.7,bare);
+      painted*=1.-bare;
+    }
+  }
   // Strong colours are deeper than white and grey ones.
   body*=1.-.45*painted*(max(body.r,max(body.g,body.b))-min(body.r,min(body.g,body.b)))/max(.02,max(body.r,max(body.g,body.b)));
   // The back of a panel is the lining of the roof and the doors.
   if(!gl_FrontFacing&&painted>.5){ body=vec3(.035); painted=0.; polish=0.; metal=0.; rough=.9; }
-  bool within=kind==${parts.inside}||kind==${parts.plate};
+  bool within=kind==${parts.inside};
   // Dust from the road below, streaks of salt in winter.
   float low=smoothstep(.95,.18,carPoint.y);
   float grime=low*(.03+.5*carPoint.w*carPoint.w*carPoint.w)+.035*carPoint.w;
   float streak=.5+.5*sin(carPoint.x*61.+sin(carPoint.x*23.+carPoint.w*9.)*2.+carPoint.y*3.);
   grime*=.45+.9*dust;
   grime+=winter*low*(.25+.5*fract(carPoint.w*13.))*(.35+.4*dust+.35*streak);
-  grime=clamp(grime,0.,.8)*(within?0.:kind==${parts.rim}||kind==${parts.tyre}?.5:1.);
+  grime=clamp(grime,0.,.8)*(within?0.:kind==${parts.rim}||kind==${parts.tyre}||kind==${parts.plate}?.5:1.);
   body=mix(body,mix(vec3(.13,.115,.095),vec3(.42,.42,.41),winter),grime*mix(.5,.75,winter));
   float snowed=smoothstep(.25,.75,marks.w*1.25-.3*dustNoise(carPoint.xyz*.7));
   body=mix(body,vec3(.88,.905,.94),snowed);
@@ -243,10 +329,7 @@ function dress(
           ${fetchVertex}
           part=float(placed.w);
           marks=vec4(vec2(turned.zw)/${unit}.,tints[model].x>still.x?tints[model].y:.36,cover);
-          if(placed.w==${parts.plate}){
-            float n=floor(seed*16.);
-            marks.xy=(vec2(mod(n,4.),floor(n/4.))+vec2(marks.x,1.-marks.y))/vec2(${plateGrid.columns}.,${plateGrid.rows}.);
-          }
+          if(placed.w==${parts.plate}) marks.z=float(plateOf(seed,permits[model],cab));
           paint=paintOf(int(look.y)%32);
           float taste=fract(seed*23.);
           // Many drive on plain black steel in winter.
@@ -254,7 +337,9 @@ function dress(
           carPoint=vec4(still,seed);
           arm=vec3(reach.xy/axles[model].z,reach.z);
           lit=mine||going?1.:0.;
-          braking=still.x<0.?(mine?helm.z:look.y>31.9?1.:0.):0.;
+          float signs=floor(look.y/32.);
+          blinking=signs>1.5?step(.5,fract(beat*1.35+seed)):0.;
+          braking=still.x<0.?(mine?helm.z:signs>.5&&signs<1.5?1.:0.):0.;
           clad=cladding[model];`,
       )
       .replace(
@@ -272,11 +357,27 @@ function dress(
   const clear = fragment === "glass";
   shader.fragmentShader =
     `
-    uniform sampler2D plates;
+    ${plateReading}
     uniform float winter;
-    varying vec4 paint; varying vec4 carPoint; varying vec4 marks; varying vec3 arm;
+    varying vec4 paint; varying vec4 carPoint; varying vec4 marks; varying vec3 arm; varying vec2 harm;
     flat varying vec4 rimPaint;
-    flat varying float part, clad, braking, lit;
+    flat varying float part, clad, braking, lit, blinking;
+    ${creases}
+    float lump(vec2 p){
+      vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+      vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.55);
+      return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
+    }
+    // How far the edge between two splinters is, and a number of its own for the splinter.
+    vec3 shatter(vec2 p){
+      vec2 i=floor(p),f=fract(p); float a=9.,b=9.,own=0.;
+      for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){
+        vec2 g=vec2(x,y), h=fract(sin(vec2(dot(i+g,vec2(127.1,311.7)),dot(i+g,vec2(269.5,183.3))))*43758.55);
+        float d=length(g+h-f);
+        if(d<a){ b=a; a=d; own=h.x; } else b=min(b,d);
+      }
+      return vec3(b-a,own,a);
+    }
     float dustNoise(vec3 p){
       vec3 q=sin(p*vec3(7.3,9.1,6.7)+carPoint.w*50.)+sin(p.yzx*vec3(17.1,13.3,19.7)+carPoint.w*20.)*.5;
       return .5+q.x*q.y*q.z*.18+q.x*.1;
@@ -291,14 +392,35 @@ function dress(
         "#include <map_fragment>",
         surfaces +
           (clear
-            ? `diffuseColor.a=max(snowed,kind==${parts.lens}?.1:kind==${parts.red}?.72:marks.z);
+            ? `diffuseColor.a=gone>.5?.0:max(max(snowed,cracked*.8),kind==${parts.lens}?.1:kind==${parts.red}?.72:marks.z);
                diffuseColor.rgb*=diffuseColor.a;`
             : ""),
       )
       .replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
+        if(harm.y>.004){
+          // The folds between the corners of the shape, felt out a dot to the side and a dot up.
+          vec3 px=dFdx(carPoint.xyz), py=dFdy(carPoint.xyz), vx=dFdx(-vViewPosition), vy=dFdy(-vViewPosition);
+          float deep=min(.09,harm.y*.42)*(1.-smoothstep(.02,.09,length(px)+length(py)));
+          float here=crease(carPoint.xyz);
+          vec2 slope=vec2(crease(carPoint.xyz+px)-here,crease(carPoint.xyz+py)-here)*deep;
+          vec3 r1=cross(vy,normal), r2=cross(normal,vx);
+          float size=dot(vx,r1);
+          normal=normalize(abs(size)*normal-sign(size)*(slope.x*r1+slope.y*r2));
+          nonPerturbedNormal=normal;
+        }
         #ifdef USE_CLEARCOAT
+          if(kind==${parts.plate}){
+            // The frame and the characters are pressed out of the sheet: their edges catch the light.
+            int row=int(marks.z+.5);
+            const float e=1.6;
+            float near=1.-smoothstep(1.5,5.,length(plateX));
+            vec2 rise=vec2(stamped(spotOnPlate-vec2(e,0.),plateX,plateY,row)-stamped(spotOnPlate+vec2(e,0.),plateX,plateY,row),
+              stamped(spotOnPlate+vec2(0.,e),plateX,plateY,row)-stamped(spotOnPlate-vec2(0.,e),plateX,plateY,row));
+            vec3 up=normalize(viewMatrix[1].xyz-normal*dot(viewMatrix[1].xyz,normal));
+            normal=normalize(normal+(cross(up,normal)*rise.x+up*rise.y)*1.1*near);
+          }
           if(painted>.5){
             // Flakes of metal under the coat, each turned its own way, as long as they are wider than a dot.
             float fine=1.-smoothstep(.25,.9,length(fwidth(carPoint.xyz))*330.);
@@ -308,9 +430,10 @@ function dress(
       )
       .replace(
         "#include <emissivemap_fragment>",
-        `if(kind==${parts.bulb}||kind==${parts.red}) totalEmissiveRadiance+=vec3(1.,.008,.005)*(2.6*braking+.08*lit*step(carPoint.x,0.));
-         if(kind==${parts.glow}) totalEmissiveRadiance+=vec3(3.2,3.3,3.5)*lit;
-         if(kind==${parts.lamp}) totalEmissiveRadiance+=vec3(.3)*lit*step(0.,carPoint.x);`,
+        `if(kind==${parts.bulb}||kind==${parts.red}) totalEmissiveRadiance+=vec3(1.,.008,.005)*(2.6*max(braking,blinking*step(carPoint.x,0.))+.08*lit*step(carPoint.x,0.))*(1.-broken);
+         if(kind==${parts.glow}) totalEmissiveRadiance+=vec3(3.2,3.3,3.5)*lit*(1.-broken);
+         if(kind==${parts.lamp}) totalEmissiveRadiance+=vec3(.3)*lit*step(0.,carPoint.x)*(1.-broken);
+         if(blinking>.5&&(kind==${parts.amber}||kind==${parts.lamp}&&carPoint.x>0.&&abs(carPoint.z)>.55)) totalEmissiveRadiance+=vec3(2.6,.85,.04)*(1.-broken);`,
       )
       .replace(
         "#include <roughnessmap_fragment>",
@@ -376,8 +499,7 @@ export async function carFleet(
   const packed = await inflated(`/cars/models${phone ? "-phone" : ""}.bin`, signal);
   signal.throwIfAborted();
   const models = carModels(packed);
-  const plates = licencePlates(phone);
-  plates.flipY = false;
+  const plates = licencePlates();
   // Twice itself, and those that stand in for it.
   const standIns = models.map((m, own) => [
     own,
@@ -387,7 +509,26 @@ export async function carFleet(
   const helm = { value: new T.Vector3() },
     rearRolled = { value: 0 },
     hop = { value: new T.Vector4() },
-    axles = { value: models.map((m) => new T.Vector4(...axlesOf(m))) };
+    axles = { value: models.map((m) => new T.Vector4(...axlesOf(m))) },
+    beat = { value: 0 };
+  // What crashes did, as a small picture that is only sent again after another one.
+  const marks = dents(phone ? 32 : 48);
+  const scars = new T.Data3DTexture(marks.data as Int8Array<ArrayBuffer>, ...marks.size);
+  scars.format = T.RGBAFormat;
+  scars.type = T.ByteType;
+  scars.internalFormat = "RGBA8_SNORM";
+  scars.minFilter = scars.magFilter = T.LinearFilter;
+  scars.needsUpdate = true;
+  let shown = 0,
+    whole = 0;
+  /** Brings what is drawn up to date with what crashes did. */
+  function show() {
+    if (marks.version !== shown) scars.needsUpdate = true;
+    shown = marks.version;
+    // A record may have gone from a car that rests, which is only written when all are sorted.
+    if (marks.mended !== whole) looked = -1;
+    whole = marks.mended;
+  }
   const levels = models[0].levels.map((_, level) => {
     const { points, corners, first, clear: glass, count } = shapesTexture(models, level);
     const uniforms = {
@@ -405,10 +546,15 @@ export async function carFleet(
       helm,
       rearRolled,
       hop,
+      dents: { value: scars },
+      room: { value: models.map((m) => new T.Vector3(m.size[0] / 2, m.shape.wide, m.size[2])) },
+      beat,
       // Which of the cars of this level someone drives.
       driven: { value: -1 },
       winter: snow,
-      plates: { value: plates },
+      plates: { value: plates.drawn },
+      serials: { value: plates.numbers },
+      permits: { value: models.map((m) => new T.Vector2(...permits(m.name))) },
     };
     const near = level < 2;
     const spot = new T.InstancedBufferAttribute(
@@ -503,7 +649,8 @@ export async function carFleet(
           z,
           heading,
           shape,
-          paint + Math.min(0.999, seed),
+          // In whole steps, so that the lamps switched on beside it don't change it.
+          paint + (Math.floor(Math.min(0.999, seed) * 4096) + 0.5) / 4096,
           rise(c * 1.4, s * 1.4) / 1.4,
           rise(-s * 0.7, c * 0.7) / 0.7,
         ],
@@ -522,9 +669,9 @@ export async function carFleet(
       spot.array[n * 4 + k] = rows[i + k];
       look.array[n * 4 + k] = rows[i + 4 + k];
     }
+    if (marks.any()) look.array[n * 4] += 32 * marks.row(i / 8);
   };
-  function nearby(x: number, z: number, limit: number) {
-    const found: number[] = [];
+  function nearby(x: number, z: number, limit: number, found: number[] = []) {
     for (let i = 0; i < rows.length; i += 8)
       if (Math.abs(rows[i] - x) < limit && Math.abs(rows[i + 2] - z) < limit)
         found.push(i / 8);
@@ -534,9 +681,12 @@ export async function carFleet(
     size[0] / 2,
     shape.wide,
   ]);
+  // Asked for all the time, so each is made once.
+  const views: Float32Array[] = [];
   const fleet: Fleet = {
     nearby,
-    row: (n) => rows.subarray(n * 8, n * 8 + 8),
+    row: (n) => (views[n] ??= rows.subarray(n * 8, n * 8 + 8)),
+    marks,
     spruce(n) {
       const own = rows[n * 8 + 4],
         kinds = standIns.find((list) => list.includes(own))!;
@@ -574,6 +724,8 @@ export async function carFleet(
         rearRolled.value = at.rolledRear;
         hop.value.fromArray(at.hop);
       }
+      beat.value = (performance.now() / 1000) % 1000;
+      show();
       const stirring = new Set(moving);
       if (car >= 0) stirring.add(car);
       const others =
@@ -672,7 +824,9 @@ export async function carFleet(
       return !same;
     },
     dispose() {
-      plates.dispose();
+      scars.dispose();
+      plates.drawn.dispose();
+      plates.numbers.dispose();
       for (const l of levels) {
         for (const t of l.textures) t.dispose();
         l.depth.dispose();

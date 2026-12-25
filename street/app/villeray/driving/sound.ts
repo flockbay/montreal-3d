@@ -90,7 +90,8 @@ export function carSound(
   const muffler = filter("lowpass", 2500, car);
   const motorbox = gain(0, muffler);
   const tyres = filter("lowpass", 1200, car),
-    air = gain(1, car);
+    air = gain(1, car),
+    metal = filter("highpass", 420, car);
 
   let all: Sounds | undefined,
     paused = false,
@@ -148,8 +149,10 @@ export function carSound(
     gear = 1,
     revs = 0,
     lastKnock = 0,
+    lastRustle = 0,
+    lastClash = 0,
     lastHard = 0;
-  let road: Record<"road" | "loose" | "snow" | "wind" | "squeal", Loop> | undefined,
+  let road: Record<"road" | "loose" | "snow" | "wind" | "squeal" | "grind" | "shriek", Loop> | undefined,
     horn: Loop | undefined,
     quietened = 1;
 
@@ -168,6 +171,9 @@ export function carSound(
       snow: loop("snow", tyres),
       wind: loop("wind", air),
       squeal: loop("squeal", car),
+      // Metal along a wall: grit played fast, and a slow squeal under it.
+      grind: loop("loose", metal),
+      shriek: loop("squeal", metal),
     };
     shot("door-close", 0.5);
     shot(`start-${kind}`, 0.5, { wait: 0.32, dull: 4200 });
@@ -315,6 +321,11 @@ export function carSound(
         (slip.front > slip.rear ? 1.02 : 0.88) + Math.min(0.16, slide * 0.014),
         0.09,
       );
+      const scraping = between(now.scrape, 1, 10);
+      glide(r.grind.gain.gain, scraping ? 0.35 + scraping * 0.75 : 0, scraping ? 0.02 : 0.07);
+      glide(r.grind.source.playbackRate, 1.5 + scraping * 0.9, 0.05);
+      glide(r.shriek.gain.gain, scraping * 0.3, scraping ? 0.03 : 0.08);
+      glide(r.shriek.source.playbackRate, 0.42 + scraping * 0.2, 0.05);
       if (now.kerb) {
         const loud = 0.25 + now.kerb * 0.55;
         shot("kerb", loud, { rate: vary(0.1) });
@@ -448,11 +459,38 @@ export function carSound(
       if (speed > 6) shot("crash", 0.35 + hard * 0.55, { rate: rate * 0.96 });
       if (speed > 7.5) shot("glass", 0.3 + hard * 0.2, { rate, wait: 0.03 });
     },
+    /** Two others ran into each other somewhere, at this many metres per second. */
+    clash(by: Place, speed: number) {
+      const now = at.currentTime;
+      if (!all || over || speed < 1.5 || now - lastClash < 0.07) return;
+      lastClash = now;
+      const { gain: near, pan } = heardFrom(heard, { ...by, vx: 0, vz: 0 }),
+        hard = clamp((speed - 0.6) / 11) ** 0.7,
+        how = { pan, to: street, rate: vary(0.1), dull: 1200 + near * 9000 };
+      shot("thud", (0.3 + hard * 0.6) * near, how);
+      shot(speed > 5 ? "crash" : "knock", (0.25 + hard * 0.6) * near, how);
+      if (speed > 8) shot("glass", 0.35 * near, { ...how, wait: 0.03 });
+    },
     /** The car knocks a light thing over. */
     fell(kind: Light, speed: number) {
       const hard = clamp(Math.abs(speed) / 12) ** 0.6;
       shot(falls[kind], 0.25 + hard * 0.6, { rate: vary(0.08) });
       shot("thud", 0.1 + hard * 0.3, { rate: 1.25 });
+    },
+    /** A trunk of so many centimetres breaks, and its crown comes down. */
+    snap(girth: number, speed: number) {
+      const thick = clamp(girth / 20),
+        hard = clamp(Math.abs(speed) / 14);
+      shot("crack", 0.45 + 0.35 * thick + 0.15 * hard, { rate: vary(0.08) * (1.25 - 0.4 * thick) });
+      shot("rustle", 0.4 + 0.3 * hard, { rate: vary(0.1), wait: 0.05 });
+      shot("rustle", 0.35 + 0.3 * thick, { rate: vary(0.1) * 0.8, wait: 0.45 + 0.03 * girth });
+    },
+    /** Leaves brush along the car or shake above it. */
+    rustle(hard: number) {
+      const now = at.currentTime;
+      if (now - lastRustle < 0.12) return;
+      lastRustle = now;
+      shot("rustle", 0.2 + 0.4 * clamp(hard), { rate: vary(0.15) });
     },
     /** The engine goes off and the driver gets out. The street goes on. */
     park() {
@@ -498,7 +536,10 @@ export const noSound = (): CarSound => ({
   around() {},
   honk() {},
   knock() {},
+  clash() {},
   fell() {},
+  snap() {},
+  rustle() {},
   park() {},
   pause() {},
   wake() {},

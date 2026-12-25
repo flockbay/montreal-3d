@@ -111,7 +111,7 @@ async function run(browser, name, id, view) {
   assert.ok(Math.hypot(end[0] - start[0], end[1] - start[1]) > 5);
 
   await hold();
-  // The camera looks back while the car reverses, and turns round again a moment after it stops.
+  // The camera only turns by itself while the car moves.
   let before = NaN;
   for (let i = 0; i < 20; i++) {
     await page.waitForTimeout(3000);
@@ -124,12 +124,10 @@ async function run(browser, name, id, view) {
   await shot();
   assert.ok(Math.abs((await place())[2] - before) > 0.8, "looks around");
   await hold();
-  let off = 9;
-  for (let i = 0; i < 30 && off > 0.25; i++) {
-    await page.waitForTimeout(500);
-    off = Math.abs((await place())[2] - before);
-  }
-  assert.ok(off < 0.25, `and back, but ${off} aside`);
+  await page.waitForTimeout(1500);
+  const put = (await place())[2];
+  await page.waitForTimeout(2500);
+  assert.ok(Math.abs((await place())[2] - put) < 0.02, "stays while the car stands");
   await tap(5);
   await page.waitForTimeout(500);
   await shot();
@@ -140,7 +138,21 @@ async function run(browser, name, id, view) {
 
   await tap(9);
   await page.getByRole("dialog", { name: "Paused" }).waitFor();
+  const pace = (name) => page.getByRole("button", { name, exact: true });
+  await tap(14);
+  await pace("Slow").and(page.locator("[aria-pressed=true]")).waitFor();
+  await tap(15);
+  await tap(15);
+  await pace("Fast").and(page.locator("[aria-pressed=true]")).waitFor();
+  await tap(13);
+  await page.getByRole("switch", { name: "Invert up and down", checked: true }).waitFor();
   await shot();
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("gaze")),
+    '{"speed":"fast","flipped":true}',
+  );
+  await pace("Normal").click();
+  await page.getByRole("switch", { name: "Invert up and down" }).click();
   await page.waitForTimeout(1500);
   const frozen = await place();
   await page.waitForTimeout(600);

@@ -223,7 +223,7 @@ export function pavement(
         sidewalk.geometry = sidewalkGeometry(walks, data.heights, x, z, paved);
         pits.geometry.dispose();
         pits.geometry = pitGeometry(
-          atOnce(pitsAround(data.walk, data.trees, x, z)),
+          atOnce(pitsAround(walks, data.trees, x, z)),
           data.heights,
         );
       }

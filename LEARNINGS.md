@@ -4,6 +4,26 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="clear-ways"></a>
+## 2026-12-25 | Why does a city tree stand in the middle of a street?
+
+Every tree, sign, lamp, pole and piece of furniture was tested against the roadway, the traffic lanes, the cycle tracks, the back lanes and the buildings. The city's full tree list, which our extract had cut short, also says in words which side of which street a tree is on and how far from the pavement.
+
+- *Outcome.* The tree on De Castelnau has wrong coordinates at the source, by about 5 m: the same record puts it on the north sidewalk, 2.6 m from the pavement, and a 2023 photo shows it there. The words are the better witness: the distance agrees with our map for 10,213 trees with a median error of 2 cm, and the side for 10,194 of 10,206. [One step](neighbourhood/clear_ways.py) now corrects trees by their words and everything else to the nearest free ground: 83 trees moved, 3 left out.
+- *Counterexamples.* A tree on asphalt is not always misplaced. Twelve planted islands had been read as bare asphalt from a 2018 photo, and on Christophe-Colomb the traffic lane was wrong, running through the median. In both cases the trees were right.
+- *Trap.* `Coord_X` and `Coord_Y` of the list lie 1 m from its own longitude and latitude. The latter fit the map (41 trees on asphalt against 603).
+- *Limits.* De Castelnau was rebuilt in 2026 and no photo shows it since. The raised islands are paved with a pit around each tree, while the real ones are planted. The drawn track of Christophe-Colomb still passes within 0.7 m of three trees.
+- *Next test.* Compare the same words with the coordinates in another borough.
+
+<a id="bixi-stations"></a>
+## 2026-12-25 | Where along the kerb does a BIXI station stand, when the open feed only gives a point?
+
+The live feed knew 6 stations here, because it was fetched in winter. Copies in the Internet Archive from June and November 2026 give 41, and the one from December gives the 7 that stay for the winter. [The bake](neighbourhood/bixi.py) lays each as a row of its real number of docks; [the rows that dated photographs show](neighbourhood/bixi_seen.json) win over the rule.
+
+- *Outcome.* 25 of the 42 rows were read from Mapillary panoramas unrolled onto the ground. Docks stand 0.76 m apart. The row is on the street its name gives first, starts a few metres past the corner with the poster and runs away from it. Checked against those 25, that rule alone finds the right side of the street for 20 and the middle of the row to 5.5 m (median).
+- *Counterexamples.* The point of the feed can be 25 m from the row. The rule fails on Lajeunesse, where the station faces the cycle track from the other side, and where a station stands on a bulge or a small square.
+- *Limits.* 17 rows, one of them the winter place of a station seen in summer, follow the rule only. The bicycles in the docks are invented.
+- *Next test.* Look at those 17 when photographs from the summer of 2027 appear, and take the lists again each May and December.
 <a id="ground-materials"></a>
 ## 2026-12-25 | Can shader detail alone make the ground and the trees hold up from behind the car?
 
@@ -1034,6 +1054,22 @@ Rooftop equipment is placed by its whole turned footprint, 0.5 m inside its own 
 
 **Next test.** A DualSense by Bluetooth in Chrome and Safari on the Mac, and in Safari on an iPhone.
 
+## A camera that lets the car turn first (25 December 2026)
+
+**Question.** The camera followed every turn of the wheel, and the right stick threw it around. What does the camera of GTA do instead?
+
+**Inputs.** [Names of the settings](https://alexguirre.github.io/rage-parser-dumps/dumps/gta5/b2802.html) that modders read from GTA V, which come without values. The [camera](https://allthings.how/gta-6-driving-settings-explained/) and [controller](https://playday.one/2026/11/18/all-in-game-options-in-gta-6/) menus of GTA 6. Footage by players, in which far-off points tell how fast the camera turns. Two repositories that looked like leaked source code were left unopened.
+
+**What they do.** GTA V pulls the camera round between a lowest and a highest speed of the car, with a spring. A stick has a power curve, a gathering speed and a top speed. In a right-angle bend filmed from GTA V the car points an estimated 20 to 30 degrees into the bend while the camera turns at up to 43 degrees a second, and it settles in about 0.6 seconds without passing the car. Looking around beside a standing car, it turned at a steady 105 degrees a second in GTA V, and at 107 to 144 in GTA 6, and stayed there. GTA 6 lets the driver set the speed of the return and a delay, which is 0 unless changed.
+
+**Method.** [The camera](street/app/villeray/driving/follower.ts) keeps one direction of its own. While the car drives, it turns by twice the angle still missing each second, at most 100 degrees. The stick, the mouse and a finger turn that same direction, after which the pull rests for 1.3 seconds of driving and comes back over 0.9.
+
+**Outcome.** In a right angle at 25 km/h the camera is 22 degrees behind instead of 6, and never passes the car. Weaving 10 degrees left and right once a second moves it 0.9 degrees instead of 5.7. The stick used to reach 1,113 degrees a second, since it set a place and not a speed. It now turns at 120 all the way, about 31 half way, and 72 or 192 when set to slow or fast.
+
+**Limitations.** The angles of the car in the footage are read by eye. What GTA V does in reverse, its limits up and down, its slack in the stick and its delay were not found. Here the camera turns round after 0.7 seconds above 9 km/h backwards. No real controller was connected.
+
+**Next test.** Xavier drives with the DualSense and says which look speed feels right.
+
 <a id="driving"></a>
 
 ## Driving a parked car
@@ -1119,3 +1155,51 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** No old, rusty or damaged cars, and few makes. Doors do not open. Glass is opaque from 15 m on phones. No real iPhone was measured.
 
 **Next test.** Drive on a real iPhone, and count which kinds of cars stand on a few streets in the photos to set the mix.
+<a id="parked-the-right-way"></a>
+
+## 2026-12-25 | Do parked cars face the way traffic runs beside them?
+
+**Question.** Whole rows of cars stood against the traffic of their street. Is the direction of the street wrong, the side, the car, or the place?
+
+**Inputs.** The 14,599 cars parked along streets in `streetlife.bin`, OpenStreetMap, the Géobase of the city (`SENS_CIR`) and 28,287 Mapillary images. The bake from freshly fetched sources gave the shipped file again, record for record.
+
+**Outcome.** 171 cars faced against their lane, all on streets drawn as two carriageways: Esplanade 72, Jarry 69, Papineau 19, Jean-Talon 7, Saint-Laurent 4. The kerb of a side was measured straight across the other carriageway, so each half parked a second row at the far kerb, in its own direction, and that row often won the place. [`Street.part`](neighbourhood/street_life.py) now finds the axis that lies between, and nobody parks beyond it. None face against their lane now. The same mistake sent traffic onto the median of Christophe-Colomb and the wrong half of Villeray, and laid one cycle track twice. A test holds every shipped car against the lanes that traffic drives, and another checks that every model has its red lamps behind.
+
+**The directions themselves.** OpenStreetMap and the Géobase agree at 3,605 of 3,667 matched places. Most others are streets with two carriageways that the Géobase draws as one line. Of 356 passes of a camera at more than 18 km/h along one-way streets, 337 went with the arrow; the three photos opened from the other 19 show a cyclist. On Louis-Hébert, where the two sources are opposed, a photo of 2020 shows both rows facing as OpenStreetMap says.
+
+**Limitations.** No photo settles one block of Henri-Julien near (667, 981), where the sources are opposed, nor two blocks of De Liège Est and one each of De Castelnau Est and Saint-Urbain that only the Géobase calls one-way. They follow OpenStreetMap, as traffic does. Christophe-Colomb has two lanes each way in OpenStreetMap, but one fits beside the room kept for its cycle track.
+
+**Next test.** Read the arrow signs in photos of those blocks.
+<a id="crashes"></a>
+
+## 2026-12-25 | Can every car in the street be pushed, dented and wrecked at no cost to the others?
+
+**Question.** Only the driven car had a body, and it slid along the rest. Can parked cars and traffic crash like in Grand Theft Auto, and keep their damage, within a drawing scheme that has one shape per model?
+
+**Method.** [Bodies](street/app/villeray/driving/pile.ts) exist only while something moves them, with a mass by size and an outline of eight corners. [Contacts](street/app/villeray/driving/contact.ts) trade momentum by impulses with friction and bounce, in steps short enough for 120 km/h. [Damage](street/app/villeray/driving/dents.ts) is a lattice of 12 by 4 by 6 offsets per hurt car, 1.2 kB, that the shader of the cars reads to move metal, scratch paint and break glass and lamps. The outline shrinks with it.
+
+**Outcome.** Tests hold momentum, energy, chains of five and a pile of 24 cars that comes to rest. A pile of 30 takes 0.05 ms a frame on average and 0.17 ms at worst on the mini. Nine crashes in a row at 80 km/h show no longer frames than the same drive without them.
+
+**What failed first.** Two bumpers that meet flat have two contacts close together, and solving one before the other turned both cars. Such contacts are now merged into one in their middle. A regular pattern of creases looked like quilting, so folds follow noise. Cyclists who only steered away were still hit, and now also brake or hurry.
+
+**Limitations.** Cars tip on two wheels and never roll over. Bumpers sag and do not come off. No real iPhone was measured.
+
+**Next test.** Drive on a real iPhone, and set the strength of the damage by playing.
+
+<a id="quebec-plates"></a>
+
+## 2026-12-25 | Can the plates pass for real ones from Québec?
+
+**Question.** The plates were Helvetica on white, sixteen in all, without the crest, the frame or the bolts. What does a real one look like, and can a phone show it without more memory?
+
+**Inputs.** Photographs of a 2025, a 2009 and a commercial plate on Wikimedia Commons, used only to measure. The [plate categories of the SAAQ](https://saaq.gouv.qc.ca/en/vehicle-registration/categories-licence-plates), [Wikipedia](https://en.wikipedia.org/wiki/Vehicle_registration_plates_of_Quebec) and [licenseplates.cc](https://www.licenseplates.cc/QC) for the series. Electric cars were 7.6 % of light vehicles in Québec in 2025 ([Institut de la statistique](https://statistique.quebec.ca/en/fichier/panorama-des-regions-du-quebec-2026-transport-electrique.pdf)).
+
+**Method.** [One picture](street/app/villeray/plates.ts) of 1024 by 512 with a single channel holds the empty plate and the 33 characters, drawn as strokes with the proportions of the dies. A table has 512 numbers, 128 for each of four kinds: passenger, electric, commercial and electric commercial. The shader stamps the characters on the plate, mixes white with blue or green, and tilts the light at their edges. The model decides how often a car is commercial or electric. Cabs wear F plates, because T plates ended in March 2021.
+
+**Outcome.** 0.67 MB with its smaller copies, as before on phones and 2 MB less than before on desktops, with four times the sharpness on phones. No draw is added. Plates on leaning tailgates were up to 6 % too tall and now measure 12 by 6 inches everywhere, at the back only.
+
+**What failed first.** Blue and white mixed as light made thin strokes fade with distance. The number of a plate would have changed whenever the brake lamps came on, because the lamps share a number with the seed, so seeds now come in whole steps.
+
+**Limitations.** Wikipedia mentions a pictogram on electric plates; the drawings of the SAAQ show none, so there is none. No photograph of a green plate was found, and its green comes from those small drawings. The shares of commercial plates are estimates.
+
+**Next test.** Count green and F plates on a few streets in the photos.

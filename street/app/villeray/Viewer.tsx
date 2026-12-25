@@ -10,6 +10,7 @@ import {
 } from "react";
 import { frontHeight, search, type Place, type Point } from "./geo";
 import { frontDoor, startSpot } from "./landing";
+import { gazeNow } from "./driving/gaze";
 import { isQuiet, setQuiet } from "./driving/quiet";
 import { start, type Dials, type Helmed, type Scene } from "./scene";
 import {
@@ -189,15 +190,30 @@ const deeds: [deed: string, keys: string[], sign: string][] = [
   ["Horn", ["H"], "horn"],
   ["Get in or out", ["E"], "door"],
 ];
+const paces: [Helmed["gaze"]["speed"], string][] = [
+  ["slow", "Slow"],
+  ["normal", "Normal"],
+  ["fast", "Fast"],
+];
 /** The still streets, with what each key or button does. */
-function Pause({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
+function Pause({
+  scene,
+  device,
+  gaze,
+  hurt,
+}: {
+  scene: Scene;
+  device: Helmed["device"];
+  gaze: Helmed["gaze"];
+  hurt: boolean;
+}) {
   const held = device !== "keys";
   return (
     <div className={s.pause} role="dialog" aria-label="Paused">
       <h2>Paused</h2>
       <dl>
         {deeds.map(([deed, keys, sign]) => (
-          <div key={deed}>
+          <div key={deed} className={s.deed}>
             <dt>{deed}</dt>
             <dd>
               {!held ? (
@@ -210,6 +226,37 @@ function Pause({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
             </dd>
           </div>
         ))}
+        <div>
+          <dt>
+            Look speed {held && <kbd aria-label="Left and right arrows">◂ ▸</kbd>}
+          </dt>
+          <dd className={s.paces} role="group" aria-label="Look speed">
+            {paces.map(([speed, name]) => (
+              <button
+                key={speed}
+                aria-pressed={gaze.speed === speed}
+                onClick={() => scene.gaze({ speed })}
+              >
+                {name}
+              </button>
+            ))}
+          </dd>
+        </div>
+        <div>
+          <dt>
+            Invert up and down {held && <kbd aria-label="Up and down arrows">▴ ▾</kbd>}
+          </dt>
+          <dd className={s.paces}>
+            <button
+              role="switch"
+              aria-label="Invert up and down"
+              aria-checked={gaze.flipped}
+              onClick={() => scene.gaze({ flipped: !gaze.flipped })}
+            >
+              {gaze.flipped ? "On" : "Off"}
+            </button>
+          </dd>
+        </div>
       </dl>
       <div className={s.choices}>
         <button autoFocus onClick={() => scene.pause(false)}>
@@ -218,6 +265,11 @@ function Pause({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
         <button onClick={() => scene?.rise()}>
           {held && <Button on={device} sign="leave" />} To the map
         </button>
+        {hurt && (
+          <button onClick={() => scene.repair()}>
+            {held && <Button on={device} sign="view" />} Repair the car
+          </button>
+        )}
       </div>
     </div>
   );
@@ -225,7 +277,7 @@ function Pause({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
 /** The controls of a car: a pad for one thumb, pedals for the other, or a reminder of the keys. */
 function Wheel({
   scene,
-  helmed: { device, paused, silent },
+  helmed: { device, paused, silent, gaze, hurt },
   children,
 }: {
   scene?: Scene;
@@ -267,7 +319,7 @@ function Wheel({
         {children}
       </div>
       {scene && paused ? (
-        <Pause scene={scene} device={device} />
+        <Pause scene={scene} device={device} gaze={gaze} hurt={hurt} />
       ) : (
         <>
           <p className={s.keys} key={device} data-pad={held}>
@@ -380,7 +432,9 @@ export default function Viewer() {
   const [helmed, setHelmed] = useState<Helmed>({
     device: "keys",
     paused: false,
+    hurt: false,
     silent: false,
+    gaze: gazeNow(),
   });
   const [bikes, ride] = useState(false),
     [parking, park] = useState(true),
@@ -1017,6 +1071,34 @@ export default function Viewer() {
           </div>
         </div>
       )}
+      {selection?.station && (
+        <div className={s.card}>
+          <button
+            className={s.close}
+            aria-label="Dismiss station"
+            onClick={() => pick(null)}
+          >
+            <Icon id="close" />
+          </button>
+          <small>BIXI · Station {selection.station.id}</small>
+          <h2 lang="fr">{selection.station.name}</h2>
+          <strong>{selection.station.docks} docks</strong>
+          <p>
+            {!selection.station.winter
+              ? "Here from spring to autumn"
+              : selection.station.summer
+                ? "Here all year"
+                : "Here in winter only"}
+          </p>
+          <p className={s.credits}>
+            Name, size and place from BIXI Montréal&apos;s open feed of 2026.
+            The bicycles in the docks are invented.
+          </p>
+          <div className={s.actions}>
+            <button onClick={() => pick(null)}>Back to map</button>
+          </div>
+        </div>
+      )}
       {selection?.pole && (
         <div className={s.card}>
           <button
@@ -1252,7 +1334,18 @@ export default function Viewer() {
           >
             <Icon id="view" />
           </button>
+          {/* A finger has no key for it, and finds the map behind it. */}
           <button
+            className={s.halt}
+            aria-label="Pause"
+            disabled={!scene}
+            onClick={() => scene?.pause(true)}
+          >
+            <Icon id="pause" />
+            <span>Pause</span>
+          </button>
+          <button
+            className={s.above}
             title="See the neighbourhood from above"
             aria-label="Map"
             disabled={!scene}

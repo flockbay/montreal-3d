@@ -89,7 +89,7 @@ export function modelOf(form: Form, age: Age, index: number) {
 export const modelCount = nursery.reduce((n, [, , count]) => n + count, 0);
 if (modelCount > capacity) throw Error("Too many plants for the album");
 
-const stride = 18;
+const stride = 20;
 // Where each part of an instance starts in its numbers.
 const fields: [string, number, number][] = [
   ["place", 4, 0],
@@ -97,6 +97,7 @@ const fields: [string, number, number][] = [
   ["tintA", 3, 8],
   ["tintB", 3, 11],
   ["bark", 4, 14],
+  ["lean", 2, 18],
 ];
 function instances(
   shape: T.BufferGeometry,
@@ -120,6 +121,7 @@ function instances(
 }
 
 type Planting = {
+  /** Its place while it stands as it grew. */
   x: number;
   y: number;
   z: number;
@@ -131,6 +133,8 @@ type Planting = {
   tints: (season: Season) => [T.Color, T.Color, number?];
   bark: T.Color;
 };
+/** How a plant stands or lies: its foot, shares of its height and width, and its lean as in the shader. */
+export type Pose = { x: number; y: number; z: number; tall: number; wide: number; lean: [number, number] };
 let raised: Promise<Plant[]> | undefined;
 /** Grows every model for one view, which uses them up. Calling this early saves the wait later. */
 export const raise = () => (raised = grown(specimens));
@@ -224,6 +228,7 @@ function register(plants: Planting[], lonely = false) {
         b.toArray(table, i * stride + 11);
         table[i * stride + 17] = season === "winter" && !evergreen(p.model) ? 0 : full;
       });
+      rows.clearUpdateRanges();
       rows.needsUpdate = true;
     },
   };
@@ -404,6 +409,8 @@ export function gardens(
     result.add(frontage);
   }
 
+  /** The first of the low plants, which give way to anything. */
+  const lowest = plants.findIndex((p) => p.trunk === 0.013);
   const members = Array<number>(modelCount).fill(0);
   for (const p of plants) members[p.model]++;
   const all = register(plants);
@@ -557,6 +564,54 @@ export function gardens(
     seen = -1;
   }
 
+  // Plants that no longer stand as they grew.
+  const moved = new Map<number, Pose>();
+  function write(i: number, { x, y, z, tall, wide, lean }: Pose) {
+    const at = i * stride,
+      p = plants[i];
+    table.set([x, y, z], at);
+    table[at + 4] = p.radius * wide;
+    table[at + 5] = p.height * tall;
+    table.set(lean, at + 18);
+    all.rows.addUpdateRange(at, stride);
+    all.rows.needsUpdate = true;
+    seen = -1;
+  }
+  /** Bends, moves or lays down a plant until all of them stand again. */
+  function pose(i: number, change: Partial<Pose>) {
+    const { x, y, z } = plants[i];
+    const next = { x, y, z, tall: 1, wide: 1, lean: [0, 0] as Pose["lean"], ...moved.get(i), ...change };
+    moved.set(i, next);
+    write(i, next);
+  }
+  /** Every plant stands again as it grew. Says whether one did not. */
+  function stand() {
+    const some = moved.size > 0;
+    for (const i of moved.keys()) {
+      const { x, y, z } = plants[i];
+      write(i, { x, y, z, tall: 1, wide: 1, lean: [0, 0] });
+    }
+    moved.clear();
+    return some;
+  }
+  /** What someone who runs into a plant has to know. */
+  function plantAt(i: number) {
+    const { x, y, z, height, radius, trunk, bark } = plants[i];
+    const at = i * stride;
+    return {
+      x,
+      y,
+      z,
+      height,
+      radius,
+      trunk,
+      bark,
+      leaves: [8, 11].map((k) => new T.Color().fromArray(table, at + k)) as [T.Color, T.Color],
+      /** The share of its leaves that it has now. */
+      full: table[at + 17],
+    };
+  }
+
   let blown = 0;
   /**
    * Chooses the versions of every plant that show from around here. The wind blows as long as the
@@ -581,7 +636,9 @@ export function gardens(
     for (const { near, middle } of batches) near.count = middle.count = 0;
     const furthest = shared.middle.value.y,
       nearest = shared.near.value;
-    plants.forEach((p, i) => {
+    plants.forEach((grown, i) => {
+      const lying = moved.size ? moved.get(i) : undefined;
+      const p = lying ? { ...grown, x: lying.x, y: lying.y, z: lying.z } : grown;
       const reach = 1.2 + 0.8 * Math.max(p.radius, p.height * 0.4);
       const [dx, dz] = [p.x - eye.x, p.z - eye.z];
       const limit = furthest * reach + slack;
@@ -589,7 +646,7 @@ export function gardens(
       const off = Math.hypot(dx, p.y + p.height * 0.5 - eye.y, dz),
         far = (off - slack) / reach;
       if (far > furthest) return;
-      if (!sight.sees(p.x, p.y + p.height * 0.5, p.z, Math.max(p.radius, p.height * 0.5) * 1.3)) return;
+      if (!sight.sees(p.x, p.y + p.height * 0.5, p.z, Math.max(p.radius, p.height * (lying ? 0.8 : 0.5)) * 1.3)) return;
       const { near, middle } = batches[p.model];
       const row = table.subarray(i * stride, (i + 1) * stride);
       if (far < nearest.y) near.data.set(row, near.count++ * stride);
@@ -710,6 +767,19 @@ export function gardens(
     look,
     crowns,
     frontage,
+    pose,
+    stand,
+    plantAt,
+    /** Trees behind the houses: place, height, number and the thickness of the trunk in centimetres. */
+    yards: plants.slice(data.trees.length, lowest < 0 ? undefined : lowest).map((p, i) => ({
+      x: p.x,
+      z: p.z,
+      height: p.height,
+      index: data.trees.length + i,
+      girth: 8 + p.radius * 7,
+    })),
+    /** Shrubs, flowers and hedges: place, radius and number of each. */
+    low: lowest < 0 ? [] : plants.slice(lowest).map((p, i): [number, number, number, number] => [p.x, p.z, p.radius, lowest + i]),
     plants: plants.length,
     shrub: { shape: sprigs, leaves: sprigLeaves },
     dispose() {

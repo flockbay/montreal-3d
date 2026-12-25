@@ -24,7 +24,26 @@ async function run(browser, touch) {
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await page.getByLabel("Speed").waitFor();
   await page.waitForTimeout(800);
-  const [x, z] = await place();
+  const [x, z, yaw] = await place();
+  // A finger or the mouse on the picture turns the camera, which then stays while the car stands.
+  if (touch) {
+    const finger = await context.newCDPSession(page);
+    const at = (x) => [{ x, y: 300 }];
+    await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(100) });
+    for (let to = 120; to <= 300; to += 20)
+      await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(to) });
+    await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } else {
+    await page.mouse.move(400, 300);
+    await page.mouse.down();
+    await page.mouse.move(600, 300, { steps: 10 });
+    await page.mouse.up();
+  }
+  await page.waitForTimeout(700);
+  const put = (await place())[2];
+  assert.ok(Math.abs(put - yaw) > 0.7 && Math.abs(put - yaw) < 1.3, `turned by ${put - yaw}`);
+  await page.waitForTimeout(3000);
+  assert.ok(Math.abs((await place())[2] - put) < 0.02, "stays");
   if (touch) {
     const box = await page.getByLabel("Accelerate").boundingBox();
     const tap = await context.newCDPSession(page);

@@ -1,17 +1,53 @@
 import type { Point } from "../geo";
-import { collide, rounds, type Body } from "./car.ts";
+import { rounds, snag, type Body } from "./car.ts";
+import { outline, touches, trace, type Outline, type Touches } from "./contact.ts";
+import { paceLost, paceToBreak } from "./timber.ts";
 
-/** A straight piece of wall, or a post with its radius. */
+/** A tree among the posts: its number and the thickness of its trunk in centimetres. */
+export type Rooted = { index: number; girth: number };
+/** A tree that was hit, how hard, by what, and whether it broke. */
+export type Struck = Rooted & { broken: boolean; hard: number; by: Body };
+/** A straight piece of wall, or a post with its radius, which may not stand there all year. */
 export type Wall = [ax: number, az: number, bx: number, bz: number];
-export type Post = [x: number, z: number, radius: number];
+export type Post = [
+  x: number,
+  z: number,
+  radius: number,
+  tree?: Rooted,
+  standing?: () => boolean,
+];
 
 const cell = 16;
 const key = (i: number, j: number) => i * 4096 + j;
+
+const own = outline(),
+  other = outline(),
+  alone = touches(),
+  none: never[] = [];
 
 /** What a car cannot drive through, kept by the squares of the ground it touches. */
 export function obstacles() {
   const walls = new Map<number, Wall[]>(),
     posts = new Map<number, Post[]>();
+  // Trees that lie on the ground, and those hit since the last question.
+  const felled = new Set<Post>();
+  /** A felled tree, or something that is not there at this time of year. */
+  const gone = (p: Post) => felled.has(p) || p[4]?.() === false;
+  let hits: Struck[] = [];
+  /** Breaks a tree that a car runs into fast enough. Says how much speed that took. */
+  function snap(b: Body, post: Post, x: number, z: number) {
+    const [u, v, , tree] = post;
+    if (!tree) return;
+    const pace = Math.hypot(b.vx, b.vz),
+      away = Math.hypot(x - u, z - v) || 1;
+    const into = -(b.vx * (x - u) + b.vz * (z - v)) / away;
+    if (into <= 0 || Math.max(into, pace * 0.6) < paceToBreak(tree.girth)) return;
+    felled.add(post);
+    const lost = Math.min(pace * 0.6, paceLost(tree.girth));
+    hits.push({ ...tree, broken: true, hard: into, by: { ...b } });
+    snag(b, [u, v], lost);
+    return lost;
+  }
   function file<V>(
     map: Map<number, V[]>,
     value: V,
@@ -52,38 +88,48 @@ export function obstacles() {
     posted: (x: number, z: number, room: number) =>
       posts
         .get(key(Math.floor(x / cell), Math.floor(z / cell)))
-        ?.some(([u, v, r]) => Math.hypot(u - x, v - z) < r + room) ?? false,
+        ?.some((p) => Math.hypot(p[0] - x, p[1] - z) < p[2] + room && !gone(p)) ?? false,
+    /** The trees that were hit since this was last asked. */
+    struck() {
+      const all = hits;
+      if (all.length) hits = [];
+      return all;
+    },
+    /** Every felled tree stands again. */
+    stand() {
+      felled.clear();
+      hits = [];
+    },
+    /**
+     * Adds what a car touches here to a list. A young tree that breaks is not in it. Returns the
+     * speed that such trees took.
+     */
+    gather(b: Body, shape: Outline, list: Touches) {
+      const k = key(Math.floor(b.x / cell), Math.floor(b.z / cell));
+      let lost = 0;
+      for (const post of posts.get(k) ?? none) {
+        const [x, z, r, tree] = post;
+        if (Math.abs(x - b.x) + Math.abs(z - b.z) >= 9 || gone(post)) continue;
+        const before = list.count;
+        if (!list.post(b, shape, x, z, r) || !tree) continue;
+        const touch = list.all[before];
+        // The part of the car that meets it, as far from the trunk as the trunk is thick.
+        const taken = snap(b, post, touch.x + touch.nx * r, touch.z + touch.nz * r);
+        if (taken !== undefined) {
+          lost = Math.max(lost, taken);
+          list.keep(before);
+        } else if (touch.hard > 2) hits.push({ ...tree, broken: false, hard: touch.hard, by: { ...b } });
+      }
+      for (const w of walls.get(k) ?? none) list.wall(b, shape, w[0], w[1], w[2], w[3]);
+      return lost;
+    },
     /** Pushes a car out of all it touches. Returns the hardest knock. */
     meet(b: Body) {
-      const k = key(Math.floor(b.x / cell), Math.floor(b.z / cell));
-      let hardest = 0,
-        spots = rounds(b);
-      const touch = (n: number, x: number, z: number, radius: number) => {
-        const dx = spots[n][0] - x,
-          dz = spots[n][1] - z,
-          d = Math.hypot(dx, dz),
-          depth = b.wide + radius - d;
-        if (depth <= 0 || !d) return;
-        const knock = collide(b, undefined, [x, z], [dx / d, dz / d], depth);
-        hardest = Math.max(hardest, knock);
-        spots = rounds(b);
-      };
-      for (const [x, z, r] of posts.get(k) ?? [])
-        if (Math.abs(x - b.x) + Math.abs(z - b.z) < 9)
-          for (let n = 0; n < spots.length; n++) touch(n, x, z, r);
-      for (const [ax, az, bx, bz] of walls.get(k) ?? []) {
-        const ex = bx - ax,
-          ez = bz - az,
-          whole = ex * ex + ez * ez;
-        for (let n = 0; n < spots.length; n++) {
-          const [u, v] = spots[n];
-          const t = Math.max(
-            0,
-            Math.min(1, ((u - ax) * ex + (v - az) * ez) / whole),
-          );
-          touch(n, ax + ex * t, az + ez * t, 0);
-        }
-      }
+      trace(own, b);
+      alone.clear();
+      let hardest = this.gather(b, own, alone);
+      for (let i = 0; i < alone.count; i++) hardest = Math.max(hardest, alone.all[i].hard);
+      if (alone.count) alone.solve();
       return hardest;
     },
     /** The nearest place with so much room around it, for something light like a camera. */
@@ -95,7 +141,7 @@ export function obstacles() {
         x = u + ((x - u) / d) * least;
         z = v + ((z - v) / d) * least;
       };
-      for (const [u, v, r] of posts.get(k) ?? []) from(u, v, r + room);
+      for (const p of posts.get(k) ?? []) if (!gone(p)) from(p[0], p[1], p[2] + room);
       for (const [ax, az, bx, bz] of walls.get(k) ?? []) {
         const ex = bx - ax,
           ez = bz - az;
@@ -128,20 +174,10 @@ export type Obstacles = ReturnType<typeof obstacles>;
 
 /** Two cars that overlap push each other apart. Returns how hard they met. */
 export function bump(a: Body, b: Body) {
-  if (Math.hypot(a.x - b.x, a.z - b.z) > a.long + b.long) return 0;
-  let deepest = 0,
-    at: Point = [0, 0],
-    way: Point = [0, 0];
-  for (const [x, z] of rounds(a))
-    for (const [u, v] of rounds(b)) {
-      const dx = x - u,
-        dz = z - v,
-        d = Math.hypot(dx, dz),
-        depth = a.wide + b.wide - d;
-      if (depth <= deepest || !d) continue;
-      deepest = depth;
-      way = [dx / d, dz / d];
-      at = [u + way[0] * b.wide, v + way[1] * b.wide];
-    }
-  return deepest ? collide(a, b, at, way, deepest) : 0;
+  trace(own, a);
+  trace(other, b);
+  alone.clear();
+  if (!alone.cars(a, own, b, other)) return 0;
+  alone.solve();
+  return Math.max(alone.all[0].hard, alone.count > 1 ? alone.all[1].hard : 0);
 }

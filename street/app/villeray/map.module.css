@@ -720,8 +720,25 @@
 .pause dd {
   margin: 0;
 }
+.pause .paces {
+  display: flex;
+  gap: 2px;
+}
+.pause .paces button {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: none;
+  font-size: 13px;
+}
+.pause .paces button[aria-pressed="true"],
+.pause .paces button[aria-checked="true"] {
+  background: #dbe7da;
+  font-weight: 650;
+}
 .pause .choices {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .pause .choices button {
@@ -737,6 +754,9 @@
 .pause .choices button:first-child {
   background: var(--clay);
   color: #fffdf4;
+}
+.pause .choices button:nth-child(3) {
+  flex-basis: 100%;
 }
 @keyframes fade {
   to {
@@ -754,6 +774,9 @@
   }
 }
 /* With a mouse or a controller, the road before the car stays free. */
+.dash .halt {
+  display: none;
+}
 @media (pointer: fine) and (min-width: 761px) {
   .dash {
     left: auto;
@@ -782,6 +805,13 @@
   }
 }
 @media (pointer: coarse) {
+  .dash .halt {
+    display: flex;
+  }
+  .dash .above,
+  .pause .deed {
+    display: none;
+  }
   .keys[data-pad="false"] {
     display: none;
   }

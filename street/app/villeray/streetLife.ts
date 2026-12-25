@@ -3,6 +3,8 @@ import * as T from "three";
 import { unpacked } from "./unpacked";
 import { carFleet, type Car } from "./cars";
 import { outfit, type Outfit } from "./streetOutfit";
+import { signFaces } from "./placards";
+import { signPlan, type Wayside } from "./signPosts";
 import { roadworks, type Surface } from "./roadworks";
 import type { pavingScans } from "../paving";
 import { reflections } from "./reflections";
@@ -16,6 +18,7 @@ import type { Point } from "./geo";
 import { contactShadows, type Contact } from "./contacts";
 import { winterStreets } from "./winterStreets";
 import { carShade } from "./driving/shade";
+import type { Pile } from "./driving/pile";
 import type { Ride } from "./driving/ride";
 import { bustle, usual, type Bustle } from "./bustle/bustle";
 import { bicycles } from "./bustle/bicycles";
@@ -26,8 +29,15 @@ import { signalLamps } from "./bustle/lamps";
 import type { DrivenTown } from "./driving/town";
 import { light, tumble, type Light, type Spot } from "./driving/loose";
 import type { Body } from "./driving/car";
+import { bikeShare } from "./stations";
+import { crowds, onGround } from "./stationPlan";
 
-export type Life = Outfit & Surface & { cars: Car[] };
+export type Life = Outfit &
+  Surface & {
+    cars: Car[];
+    /** Posts that carry nothing but signs. */
+    signs?: [x: number, z: number][];
+  };
 type Cut = { axis: T.Vector4; span: T.Vector4 };
 
 /** Everything that stands or lies between the house fronts. Loads after the first view. */
@@ -56,6 +66,7 @@ export function streetLife(
   let cars: Awaited<ReturnType<typeof carFleet>> | undefined,
     things: ReturnType<typeof outfit> | undefined,
     road: ReturnType<typeof roadworks> | undefined,
+    rented: ReturnType<typeof bikeShare> | undefined,
     painted = true;
   // Where the viewer looks, and from how far; nothing is known before the first view.
   let view: [x: number, z: number, range: number] | undefined;
@@ -101,6 +112,7 @@ export function streetLife(
           // A car left behind at speed is out of the way by itself.
           (walking && Math.abs(ridden?.pace ?? 0) < 4 ? crowded : undefined),
       );
+    rented?.follow(eye);
     if (!things || !road || !view) return;
     const [x, z, range] = view;
     things.visible = road.details.visible = range < close;
@@ -147,7 +159,11 @@ export function streetLife(
   }
   let solid: Life | undefined;
   async function load() {
-    const file = await fetch("/district/streetlife.bin", { signal });
+    const [file, faces, sights] = await Promise.all([
+      fetch("/district/streetlife.bin", { signal }),
+      signFaces(phone, signal),
+      fetch("/signs/wayside.bin", { signal }).then((signs): Promise<Wayside> => unpacked(signs)),
+    ]);
     if (!file.ok) return;
     const life: Life = await unpacked(file);
     signal.throwIfAborted();
@@ -159,8 +175,9 @@ export function streetLife(
         ground(x, z + 2) - ground(x, z - 2),
       ) > 0.56;
     const free = life.cars.filter(
-      ([x, z]) =>
+      ([x, z, h]) =>
         !steep(x, z) &&
+        !crowds(x, z, h) &&
         !cuts.some(({ axis, span }) => {
           const u = (x - axis.x) * axis.z + (z - axis.y) * axis.w,
             v = (z - axis.y) * axis.z - (x - axis.x) * axis.w;
@@ -172,7 +189,9 @@ export function streetLife(
         }),
     );
     cars = await carFleet(free, ground, snow, mirror, phone, signal);
-    things = outfit(life, ground, snow, mirror, phone, work);
+    const plan = signPlan(life, sights);
+    things = outfit(life, { faces, plan }, ground, snow, mirror, phone, work);
+    rented = bikeShare(ground, snow, mirror, phone);
     const base = (
       rows: number[][],
       long: number,
@@ -211,6 +230,7 @@ export function streetLife(
           .around(x, z, phone ? 75 : 115)
           .map((c) => [c[0], c[2], c[3], ...cleared.halves[Math.floor(c[4])]]),
       (x, z) =>
+        onGround(x, z, 0.3, (s) => s.winter) ||
         cuts.some(({ axis, span }) => {
           const u = (x - axis.x) * axis.z + (z - axis.y) * axis.w,
             v = (z - axis.y) * axis.z - (x - axis.x) * axis.w;
@@ -244,6 +264,7 @@ export function streetLife(
     const parts = [
       cars,
       things,
+      rented,
       road,
       contacts,
       beneath,
@@ -254,7 +275,7 @@ export function streetLife(
     await Promise.all(parts.map(poised));
     signal.throwIfAborted();
     group.add(...parts);
-    solid = life;
+    solid = { ...life, signs: plan.posts };
     arrange();
     changed(true);
     return bikeStands(life);
@@ -266,6 +287,7 @@ export function streetLife(
   signal.addEventListener("abort", () => {
     cars?.dispose();
     things?.dispose();
+    rented?.dispose();
     road?.dispose();
     mirror.dispose();
     folk?.dispose();
@@ -308,6 +330,8 @@ export function streetLife(
     street() {
       return cars && solid && { fleet: cars.fleet, things: solid };
     },
+    /** The station of rented bicycles that a look meets first. */
+    rented: (ray: T.Ray, limit: number) => rented?.pick(ray, limit),
     /** Sends something light flying before a car. */
     knockOver(kind: Light, row: Spot, by: Body) {
       if (!things) return;
@@ -347,6 +371,8 @@ export function streetLife(
           town,
           many,
           () => snow.value > 0.5,
+          Math.random,
+          onGround,
         );
         const lit = signalLamps(about.turns.values(), kerb, phone ? 40 : 60);
         lit.visible = false;
@@ -419,21 +445,24 @@ export function streetLife(
       z: number,
       seen: Sight,
       sun: T.Vector3,
+      /** The cars that were hit and slide. */
+      pile: Pile,
     ) {
       if (!cars || !about || !playing) return [];
       ridden = ride;
       if (ride) landed = undefined;
-      const honks = about.advance(dt, x, z, ride, (...at) => seen.sees(...at));
+      const honks = about.advance(dt, x, z, ride, (...at) => seen.sees(...at), pile);
       const going = [
         ...new Set([
-          ...(ride ? [ride.car, ...ride.pushed.keys()] : []),
+          ...(ride ? [ride.car] : []),
+          ...pile.awake.keys(),
           ...about.moving(),
         ]),
       ];
       cars.steer(ride?.car ?? -1, going, ride?.helm);
       const { fleet, halves, heights } = cars;
       const near = going
-        .map((n) => (ride && n === ride.car ? ride.footing : fleet.row(n)))
+        .map((n) => (ride && n === ride.car ? ride.footing : (pile.awake.get(n)?.footing ?? fleet.row(n))))
         .filter((row) => Math.hypot(row[0] - x, row[2] - z) < (phone ? 70 : 130));
       shade.lay(
         near.map((row) => {
@@ -465,6 +494,7 @@ export function streetLife(
       mirror
         .show(sky, season === "winter" ? 1 : 0)
         .catch(() => console.warn("Reflections unavailable"));
+      rented?.follow(eye);
     },
   });
 }

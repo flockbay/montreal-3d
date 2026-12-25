@@ -3,18 +3,11 @@ import { emptySurface } from "./empty";
 import { Kit, type Vec } from "./kit";
 import * as make from "./furniture";
 import type { Chore, Chores } from "./chores";
-import {
-  Placards,
-  busArea,
-  laneArea,
-  nameArea,
-  placardSheet,
-  posterArea,
-  routeArea,
-  stopArea,
-} from "./placards";
+import { Placards, type signFaces } from "./placards";
+import { busPlate, faceAt, hangNames, hangSigns, parkBoard, type SignPlan } from "./signPosts";
 import { sidewalkRise } from "./slabs";
 import type { Reflections } from "./reflections";
+import { weathered } from "./weathered";
 import type { Light, Spot as Place } from "./driving/loose";
 
 type Spot = [x: number, z: number, heading: number];
@@ -28,7 +21,6 @@ export type Outfit = {
   buses: [...Spot, shelter: number][];
   racks: Spot[];
   post: Spot[];
-  bixi: [...Spot, docks: number][];
   /** 0 blue or 1 green ones that bend, 2 black ones that stay all winter. */
   bollards: [x: number, z: number, kind: number][];
   /** Plates for riders: 0 a cycle lane, 1 a street that is shared. */
@@ -109,34 +101,28 @@ export const leaning = (p: number[], y: number) =>
   ((luckOf(p[0], p[1]) - 0.5) * make.poleLean * y) / make.poleTop;
 
 /** Draws one of the light things where the kit stands. */
-const lightly: Record<
+const lightThings = ({ tabs }: SignPlan): Record<
   Light,
   (kit: Kit, plates: Placards, row: Place, turn: number, fine: boolean) => void
-> = {
+> => ({
   bins: (kit, _, [x, z, , kind]) => make.bin(kit, kind, luckOf(x, z)),
   bollards: (kit, _, [, , kind], __, fine) => make.bollard(kit, kind, fine),
-  stops(kit, plates, _, turn) {
-    make.post(kit, 2.62);
-    plates.plate(kit.world([0.045, 2.25, 0]), turn, 0.66, 0.66, stopArea, 1);
-    kit.of({ colour: "#777b7d", rough: 0.5, metal: 0.4 }).tube(
-      [
-        [0.028, 2.25, 0],
-        [0.04, 2.25, 0],
-      ],
-      0.335,
-      8,
-    );
+  stops(kit, plates, row, turn) {
+    make.post(kit, 2.92);
+    faceAt(plates, kit.world([0.042, 2.55, 0]), turn, "stop");
+    const tab = tabs.get(row);
+    if (tab) faceAt(plates, kit.world([0.042, 2.02, 0]), turn, "stops " + tab);
   },
   bikeSigns(kit, plates, [, , , kind], turn) {
     make.post(kit, 2.75);
-    const area = kind ? routeArea : laneArea;
-    plates.plate(kit.world([0.04, 2.4, 0]), turn, 0.45, 0.6, area);
+    faceAt(plates, kit.world([0.042, 2.4, 0]), turn, kind ? "bikeRoute" : "bikeLane");
   },
-};
+});
 
 /** Lamps, poles, signs, bins and the rest, built around the viewer. */
 export function outfit(
   data: Outfit,
+  { faces, plan }: { faces: Awaited<ReturnType<typeof signFaces>>; plan: SignPlan },
   ground: (x: number, z: number) => number,
   snow: { value: number },
   mirror: Reflections,
@@ -148,51 +134,12 @@ export function outfit(
     new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }),
   );
   solid.shadowSide = T.DoubleSide;
-  solid.onBeforeCompile = (shader) => {
-    shader.uniforms.snow = snow;
-    shader.vertexShader =
-      "attribute vec3 finish; varying vec3 stuff; varying float up; varying vec3 spotAt;\n" +
-      shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\nstuff=finish; up=normal.y; spotAt=position;",
-      );
-    shader.fragmentShader =
-      "uniform float snow; varying vec3 stuff; varying float up; varying vec3 spotAt;\n" +
-      shader.fragmentShader
-        .replace(
-          "#include <color_fragment>",
-          `#include <color_fragment>
-          vec3 lit=diffuseColor.rgb*stuff.z;
-          float wear=sin(spotAt.x*31.)*sin(spotAt.y*9.7+spotAt.x*3.)*sin(spotAt.z*29.);
-          diffuseColor.rgb*=1.+.09*wear*step(stuff.x,.99);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.81,.88),snow*smoothstep(.55,.8,up)*step(stuff.x,.99));`,
-        )
-        .replace(
-          "#include <roughnessmap_fragment>",
-          "float roughnessFactor=stuff.x;",
-        )
-        .replace(
-          "#include <metalnessmap_fragment>",
-          "float metalnessFactor=stuff.y;",
-        )
-        .replace(
-          "#include <emissivemap_fragment>",
-          "totalEmissiveRadiance+=lit;",
-        )
-        .replace(
-          "#include <lights_fragment_maps>",
-          T.ShaderChunk.lights_fragment_maps.replace(
-            "iblIrradiance += getIBLIrradiance( geometryNormal );",
-            "",
-          ),
-        );
-  };
+  weathered(solid, snow);
   const objects = new T.Mesh(emptySurface(), solid);
   objects.castShadow = objects.receiveShadow = true;
-  const sheet = placardSheet(data.names);
   const placards = new T.Mesh(
     emptySurface(),
-    new T.MeshLambertMaterial({ map: sheet }),
+    new T.MeshLambertMaterial({ map: faces.map }),
   );
   placards.receiveShadow = true;
   const cable = cableMaterial();
@@ -216,6 +163,7 @@ export function outfit(
     m.frustumCulled = false;
     group.add(m);
   }
+  const lightly = lightThings(plan);
   const reach = phone ? 85 : 125,
     far = phone ? 170 : 260;
   // What was knocked over stands here no more.
@@ -230,7 +178,7 @@ export function outfit(
   ): Chore {
     const winter = snow.value > 0.5;
     const kit = new Kit(),
-      plates = new Placards();
+      plates = new Placards(faces.list);
     const away = (x: number, z: number) => Math.hypot(x - cx, z - cz);
     const near = <R extends number[]>(rows: R[], limit = reach) =>
       rows
@@ -259,46 +207,23 @@ export function outfit(
       stand(s);
       lightly.stops(kit, plates, s, s[2], true);
     }
-    for (const [x, z, a, turnA, b, turnB] of near(data.plates)) {
+    const close = ([x, z]: number[]) => away(x, z) < reach && !hidden?.(x, z);
+    for (const post of plan.names.filter((n) => close(n.at))) {
       yield;
-      const lit = data.signals.find(
-        (s) => Math.hypot(s[0] - x, s[1] - z) < 2.6,
-      );
-      const [px, pz] = lit ?? [x, z];
-      kit.stand(px, ground(px, pz) + sidewalkRise, pz);
-      const base = lit ? 4.9 : 0;
-      if (!lit) make.post(kit, 3.3);
-      else
-        kit.of({ colour: "#17181a", rough: 0.5 }).tube(
-          [
-            [0, 4.85, 0],
-            [0, 5.35, 0],
-          ],
-          0.03,
-          6,
-        );
-      [
-        [a, turnA],
-        [b, turnB],
-      ].forEach(([name, turn], i) => {
-        const y = (lit ? base + 0.33 : 3.18) - i * 0.23;
-        // Along its own street, read from both sides.
-        for (const s of [1, -1]) {
-          const facing = turn + (s * Math.PI) / 2;
-          const shift = 0.36;
-          plates.plate(
-            kit.world([
-              Math.cos(turn) * shift + Math.cos(facing) * 0.012,
-              y,
-              -Math.sin(turn) * shift - Math.sin(facing) * 0.012,
-            ]),
-            facing,
-            0.86,
-            0.188,
-            nameArea(name),
-          );
-        }
-      });
+      stand([...post.at, 0]);
+      hangNames(kit, plates, post, away(...post.at) < 40);
+    }
+    for (const sign of plan.signs.filter(([x, z]) => close([x, z]))) {
+      yield;
+      const [x, z, on] = sign;
+      const signal = on === "signals" && data.signals.find((s) => s[0] === x && s[1] === z);
+      stand([x, z, 0]);
+      hangSigns(kit, plates, sign, signal ? signal[2] - Math.PI / 2 : 0);
+    }
+    for (const [x, z, facing, face] of plan.boards.filter(([x, z]) => close([x, z]))) {
+      yield;
+      stand([x, z, facing]);
+      parkBoard(kit, plates, facing, face);
     }
     // Ploughs need the room of the posts that bend, so those spend the winter indoors.
     for (const b of near(data.bollards)) {
@@ -322,22 +247,7 @@ export function outfit(
     for (const s of near(data.buses)) {
       yield;
       stand(s);
-      make.post(kit, 2.75, 0.035);
-      const c = kit.world([0, 2.42, 0]);
-      for (const turn of [0, Math.PI]) {
-        const across = s[2] + Math.PI / 2 + turn;
-        plates.plate(
-          [
-            c[0] + Math.cos(across) * 0.04,
-            c[1],
-            c[2] - Math.sin(across) * 0.04,
-          ],
-          across,
-          0.32,
-          0.55,
-          busArea,
-        );
-      }
+      busPlate(kit, plates, plan.calls.get(s) ?? [], s[2]);
       if (s[3]) {
         // Behind the sidewalk's middle, open to the road.
         kit.stand(...kit.world([-0.55, 0, 3.4]), s[2]);
@@ -347,9 +257,7 @@ export function outfit(
           plates.plate(
             kit.world([-0.72, 1.2, 1.82 + side * 0.075]),
             s[2] - (side * Math.PI) / 2,
-            1.12,
-            1.72,
-            posterArea,
+            "poster",
           );
       }
     }
@@ -379,48 +287,6 @@ export function outfit(
       stand(p);
       make.mailbox(kit);
     }
-    if (!winter)
-      for (const s of near(data.bixi)) {
-        yield;
-        // Stations stand on the road along the kerb.
-        const n = Math.min(23, s[3]);
-        const [x, z, h] = s;
-        const rx = Math.sin(h),
-          rz = Math.cos(h);
-        for (let i = 0; i < n; i++) {
-          yield;
-          const u = (i - n / 2) * 0.66;
-          const [px, pz] = [x + rx * u, z + rz * u];
-          kit.stand(px, ground(px, pz) + sidewalkRise, pz, h);
-          make.dock(kit);
-          if (luckOf(px, pz) < 0.6) {
-            kit.stand(
-              px - Math.cos(h) * 0.42,
-              ground(px, pz) + sidewalkRise + 0.03,
-              pz + Math.sin(h) * 0.42,
-              h,
-            );
-            make.bicycle(
-              kit,
-              {
-                colour: luckOf(pz, px) < 0.3 ? "#2a5f9e" : "#8c9295",
-                rough: 0.35,
-                metal: 0.3,
-              },
-              true,
-              0,
-            );
-          }
-        }
-        const u = (n / 2 + 0.8) * 0.66;
-        kit.stand(
-          x + rx * u,
-          ground(x + rx * u, z + rz * u) + sidewalkRise,
-          z + rz * u,
-          h,
-        );
-        make.kiosk(kit);
-      }
     for (const b of near(data.bins, reach * 0.7)) {
       yield;
       stand(b, 0.02);
@@ -529,7 +395,7 @@ export function outfit(
       felled.add(row);
       centre[0] = Infinity;
       const kit = new Kit(),
-        plates = new Placards();
+        plates = new Placards(faces.list);
       const turn = kind === "bollards" ? 0 : row[2];
       lightly[kind](kit.stand(0, 0, 0, turn), plates, row, turn, true);
       const mesh = new T.Mesh(kit.geometry(), solid);
@@ -542,7 +408,7 @@ export function outfit(
       felled.size > 0 &&
       [...felled].some((row) => row[0] === x && row[1] === z),
     dispose() {
-      sheet.dispose();
+      faces.map.dispose();
     },
   });
 }

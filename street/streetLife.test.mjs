@@ -23,6 +23,10 @@ const { axlesOf } = await import("./app/villeray/driving/axles.ts");
 const { across, bankDepth, bankEnd } =
   await import("./app/villeray/winterStreets.ts");
 const { axisPoint, lanesOf, lengthOf } = await import("./app/villeray/axes.ts");
+const { streets } = await import("./app/villeray/bustle/streets.ts");
+const { headingAt, pointAt } = await import("./app/villeray/bustle/path.ts");
+const { carToTake } = await import("./app/villeray/driving/ride.ts");
+const { startSpot } = await import("./app/villeray/landing.ts");
 const { Kit } = await import("./app/villeray/kit.ts");
 const { clearing } = await import("./app/villeray/clearing.ts");
 const make = await import("./app/villeray/furniture.ts");
@@ -93,6 +97,15 @@ test("each level keeps to its triangles, on phones to about half", () => {
   const limits = [44000, 11500, 3300, 1800, 40];
   limits.forEach((limit, level) => assert.ok(most(models, level) < limit, `${level}: ${most(models, level)}`));
   assert.ok(most(phoneModels, 0) < 22000, `${most(phoneModels, 0)}`);
+});
+
+test("every model faces ahead at every level: its red lamps are all behind", () => {
+  for (const { name, levels } of [...models, ...phoneModels])
+    levels.forEach((level, n) => {
+      const red = corners(level).filter((v) => v[3] === parts.red || v[3] === parts.bulb);
+      if (n < 3) assert.ok(red.length, `${name} ${n}`);
+      assert.ok(red.every((v) => v[0] < 0), `${name} ${n}`);
+    });
 });
 
 /** The normal of a vertex as the shader unfolds it. */
@@ -238,6 +251,65 @@ test("lanes stay on the road and axes are walked at true distance", () => {
   ];
   assert.equal(lengthOf(line), 7);
   assert.deepEqual(axisPoint(line, 5, 0), [3, 2]);
+});
+
+/** The traffic lane that runs closest to a place, and how it lies there. */
+const laneNear = (() => {
+  const { lanes } = streets({ axes: life.axes, signals: life.signals, stops: life.stops });
+  const cell = 10,
+    grid = new Map();
+  for (const { drive } of lanes)
+    for (let s = 0; s <= drive.long; s += 1) {
+      const [x, z] = pointAt(drive, s);
+      const key = `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+      if (!grid.has(key)) grid.set(key, []);
+      grid.get(key).push([x, z, headingAt(drive, s)]);
+    }
+  return (x, z) => {
+    let best;
+    for (let i = -1; i < 2; i++)
+      for (let j = -1; j < 2; j++)
+        for (const [u, v, heading] of grid.get(`${Math.floor(x / cell) + i},${Math.floor(z / cell) + j}`) ?? []) {
+          const away = Math.hypot(u - x, v - z);
+          if (!best || away < best.away) best = { away, heading };
+        }
+    return best;
+  };
+})();
+test("cars along a street are parked the way the traffic beside them drives", () => {
+  let along = 0;
+  const against = [];
+  for (const [x, z, heading, , , moving] of life.cars) {
+    const lane = laneNear(x, z);
+    // Farther away than the next lane are the lots and the yards behind the houses.
+    if (moving || !lane || lane.away > 5) continue;
+    const agree = Math.cos(heading - lane.heading);
+    // Cars in bays stand at an angle.
+    if (Math.abs(agree) < 0.8) continue;
+    along++;
+    if (agree < 0) against.push([x, z]);
+  }
+  assert.ok(along > 13000, `${along} cars along the streets`);
+  assert.deepEqual(against, []);
+});
+
+test("a visit starts in a car on the road that faces along the traffic, with free road ahead", () => {
+  const rows = life.cars.filter((c) => !c[5]).map(([x, z, heading, model]) => [x, 0, z, heading, model, 0, 0, 0]);
+  const near = (x, z, limit) => rows.flatMap((r, i) => (Math.hypot(r[0] - x, r[2] - z) < limit ? [i] : []));
+  const onRoad = (x, z) => (laneNear(x, z)?.away ?? Infinity) < 5;
+  const car = carToTake({ nearby: near, row: (i) => rows[i] }, ...startSpot, 60, onRoad);
+  const [x, , z, heading] = rows[car];
+  const lane = laneNear(x, z);
+  assert.ok(Math.cos(heading - lane.heading) > 0.9);
+  const ahead = near(x, z, 9).filter((i) => {
+    const [u, , v] = rows[i];
+    const [dx, dz] = [u - x, v - z];
+    return (
+      dx * Math.cos(heading) - dz * Math.sin(heading) > 2 &&
+      Math.abs(dx * Math.sin(heading) + dz * Math.cos(heading)) < 1.6
+    );
+  });
+  assert.deepEqual(ahead, []);
 });
 
 test("no two cars overlap", () => {
