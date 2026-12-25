@@ -39,7 +39,7 @@ import { carSound, noSound, type CarSound } from "./driving/sound";
 import { drivenTown, type DrivenTown } from "./driving/town";
 import { pavement } from "./pavement";
 import * as T from "three";
-import { hangPictures, Pictures } from "./pictures.ts";
+import { hangPictures, Pictures, sharpen } from "./pictures.ts";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { unpacked } from "./unpacked";
 import {
@@ -100,7 +100,6 @@ export async function start(
   live(sessionStorage, window, signal);
   raise();
   // A phone shows no more than a quarter of the full photograph's pixels.
-  const aerial = phone ? "ground-phone" : "ground";
   // Asked for at once, so that nothing waits for something it does not need.
   const packed = (path: string) =>
     fetch(path, { signal }).then((file) => {
@@ -112,7 +111,6 @@ export async function start(
     records.length ? undefined : spare(`/district/${name}.bin`);
   const district = packed("/district/district.bin"),
     stores = spare("/district/shops.bin"),
-    parks = packed("/district/parks.bin"),
     grounds = spare("/district/grounds.bin"),
     homes = drawn("homes");
   const crew = mason(
@@ -132,7 +130,7 @@ export async function start(
     yardTreeFile,
   ] = await Promise.all([
     settleTown({ district, shops: stores, grounds, homes }),
-    new Pictures().loadAsync(`/district/${aerial}.webp`).then((map) => {
+    new Pictures().loadAsync("/district/ground-first.webp").then((map) => {
       map.colorSpace = T.SRGBColorSpace;
       map.anisotropy = 8;
       return map;
@@ -242,7 +240,22 @@ export async function start(
   const [near, middle] = frail ? [40, 100] : phone ? [60, 160] : [90, 240];
   openGround(surface.material);
   const work = chores();
+  // What nobody misses in the first picture from the wheel comes after it.
+  let uncover!: () => void;
+  const shown = seat ? new Promise<void>((done) => (uncover = done)) : Promise.resolve();
+  const sharpened = shown.then(() => {
+    const { ground, cover } = paths.ground,
+      size = phone ? "-phone" : "";
+    return Promise.all([
+      sharpen(ground.value, `/district/ground${size}.webp`, signal).then(refresh),
+      sharpen(cover.value, `/district/cover${size}.webp`, signal).then(refresh),
+    ]);
+  });
+  sharpened.catch((error) => {
+    if (!signal.aborted) console.warn("The ground stays coarse", error);
+  });
   const lanes = backLanes(
+    shown,
     (x, z) => pavementHeight(data.heights, x, z),
     paths.snow,
     phone,
@@ -262,7 +275,8 @@ export async function start(
   async function furnishFar() {
     const [{ outskirts }, grounds] = await Promise.all([
       import("./outskirts"),
-      fields && parks.then((bytes): Promise<Park> => unpacked(new Response(bytes))),
+      fields &&
+        packed("/district/parks.bin").then((bytes): Promise<Park> => unpacked(new Response(bytes))),
     ]);
     signal.throwIfAborted();
     const made = await outskirts(
@@ -341,7 +355,7 @@ export async function start(
   /** Asks for what the photos show around a spot. */
   function approach(x: number, z: number) {
     crew
-      .approach(x, z, middle + 110)
+      .approach(x, z, opening ? near : middle + 110)
       .then(({ shops, seen }) => {
         if (signal.aborted) return;
         for (const [i, more] of seen) show(faces[i], more);
@@ -350,6 +364,11 @@ export async function start(
       .catch(() => {
         if (!signal.aborted) console.warn("Façade detail unavailable");
       });
+  }
+  /** Asks for the fronts around a spot. The first picture waits only for the nearest. */
+  function surround(x: number, z: number) {
+    approach(x, z);
+    architecture.focus(x, z, near, opening ? near : middle);
   }
   const showDrives = { value: municipalOn };
   for (const material of [surface.material, paths.courts.material])
@@ -799,8 +818,7 @@ export async function start(
       const place = { x: t.x, z: t.z };
       const [first, ...others] = dressing(place);
       first();
-      approach(t.x, t.z);
-      architecture.focus(t.x, t.z, near, middle);
+      surround(t.x, t.z);
       arrived = true;
       center = [t.x, t.z];
       const { approaches } = close!;
@@ -1631,13 +1649,17 @@ export async function start(
     }
   } else {
     blocks.approach(target().x, target().z, walking ? 0 : orbit.getDistance());
-    await Promise.all([blocks.first(), furnishFar(), prepared]);
+    await Promise.all([blocks.first(), furnishFar(), sharpened, prepared]);
   }
   signal.throwIfAborted();
   await lens.prepare(world, camera);
   signal.throwIfAborted();
   opening = false;
   ready = true;
+  if (seat) {
+    uncover();
+    surround(target().x, target().z);
+  }
   document.fonts.ready.then(() => {
     stamps.clear();
     refresh();

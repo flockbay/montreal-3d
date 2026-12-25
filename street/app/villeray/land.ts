@@ -21,7 +21,6 @@ export type Land = {
 };
 
 export function land(
-  phone: boolean,
   ground: T.Texture,
   lawn: T.Texture,
   grassTint: { value: T.Color },
@@ -31,7 +30,7 @@ export function land(
   const loader = new Pictures();
   const picture = (name: string) =>
     loader.load(`/district/${name}.webp`, refresh);
-  const cover = picture(phone ? "cover-phone" : "cover");
+  const cover = picture("cover-first");
   cover.anisotropy = 8;
   // Three distances that have little to do with each other: a shared line would move the edges.
   cover.userData.exact = true;
