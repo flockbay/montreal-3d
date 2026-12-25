@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { cadence } from "./app/villeray/cadence.ts";
+import { pacing, sharpness } from "./app/villeray/film.ts";
+
+/**
+ * Drives before a screen that refreshes `hertz` times a second. A frame costs the chip `fixed`
+ * milliseconds and `each` more at full sharpness, give or take a tenth. Says when each frame of
+ * the last ten seconds was due.
+ */
+function drive({ hertz, fixed, each, page = 5, secs = 30 }) {
+  const beat = cadence(),
+    pace = pacing(sharpness.length),
+    tick = 1000 / hertz,
+    dice = ((seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(77);
+  const shown = [];
+  let at = 1000,
+    step = 0,
+    busy = 0;
+  while (at < 1000 + secs * 1000) {
+    let cost = 0.3;
+    if (beat.due(at, true)) {
+      step = pace(at, true, busy, beat.span);
+      const chip = (fixed + each * sharpness[step] ** 2) * (0.9 + 0.2 * dice());
+      busy = page;
+      cost = Math.max(page, chip);
+      shown.push({ at, step });
+    }
+    at += tick * Math.max(1, Math.ceil(cost / tick - 1e-6));
+  }
+  const late = shown.filter((s) => s.at > at - 10000);
+  const gaps = late.slice(1).map((s, i) => s.at - late[i].at);
+  const usual = gaps.slice().sort((a, b) => a - b)[gaps.length >> 1];
+  return { usual, uneven: gaps.filter((g) => Math.abs(g - usual) > 1).length / gaps.length, step: late.at(-1).step };
+}
+const near = (a, b) => assert.ok(Math.abs(a - b) < 0.5, `${a} is not ${b}`);
+
+test("a fast screen gets an even sixty, not every refresh the chip happens to reach", () => {
+  const { usual, uneven } = drive({ hertz: 120, fixed: 6, each: 9 });
+  near(usual, 16.67);
+  assert.ok(uneven < 0.03, String(uneven));
+});
+
+test("a usual screen gets a frame at each refresh", () => {
+  const { usual, uneven, step } = drive({ hertz: 60, fixed: 5, each: 8 });
+  near(usual, 16.67);
+  assert.ok(uneven < 0.01, String(uneven));
+  assert.equal(step, 0);
+});
+
+test("a chip that has too much to do gives up sharpness and then keeps the beat", () => {
+  for (const hertz of [60, 120]) {
+    const { usual, uneven } = drive({ hertz, fixed: 6, each: 16 });
+    near(usual, 16.67);
+    assert.ok(uneven < 0.05, String(uneven));
+  }
+});
+
+test("a machine that cannot keep sixty holds an even thirty", () => {
+  for (const hertz of [60, 120]) {
+    const { usual, uneven } = drive({ hertz, fixed: 17.5, each: 10, secs: 38 });
+    near(usual, 33.33);
+    assert.ok(uneven < 0.08, String(uneven));
+  }
+});
+
+test("a screen that already refreshes thirty times a second is not halved again", () => {
+  near(drive({ hertz: 30, fixed: 32, each: 4 }).usual, 33.33);
+});
+
+test("anything but a drive is drawn whenever it can be", () => {
+  const beat = cadence();
+  for (let i = 0; i < 100; i++) assert.ok(beat.due(1000 + i * 8.33, false));
+});

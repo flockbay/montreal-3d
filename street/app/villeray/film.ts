@@ -44,11 +44,13 @@ const grain =
 
 // Frames averaged into a still picture.
 const still = 28;
-// Shares of the full resolution for a moving camera, from fast machines to slow ones.
-const sharpness = [1, 0.85, 0.7, 0.55];
+// Shares of the full resolution for a moving camera, from fast machines to slow ones. The steps
+// are too small to see one happen.
+export const sharpness = [1, 0.94, 0.88, 0.82, 0.76, 0.7, 0.65, 0.6, 0.55];
 
 /**
  * How far a moving picture gives up resolution to stay smooth: a step from 0 to `steps` - 1.
+ * A frame is meant to last `span` milliseconds. When one step less does not help, two follow.
  * It tries for a sharper one after a second of mostly even frames, and waits twice as long each
  * time that proves too much. Frames that are late because the page itself was `busy` for so many
  * milliseconds cost no resolution, as fewer pixels would not bring them sooner.
@@ -59,13 +61,16 @@ export function pacing(steps: number) {
     slow = 0,
     even = 0,
     patience = 60,
-    tried = 0;
-  return (now: number, travelling: boolean, busy = 0) => {
+    tried = 0,
+    // Frames since the last step down.
+    calm = 99;
+  return (now: number, travelling: boolean, busy = 0, span = 1000 / 60) => {
     const spent = now - last;
     const measured = travelling && last > 0 && spent < 400;
     last = travelling ? now : 0;
     if (!measured) return step;
-    if (spent > 24) {
+    calm++;
+    if (spent > span * 1.44) {
       if (busy < spent * 0.6) slow++;
       even = Math.max(0, even - 2);
     } else {
@@ -77,7 +82,8 @@ export function pacing(steps: number) {
       if (step < steps - 1) {
         // The step just tried was one too many.
         if (step < tried) patience = Math.min(960, patience * 2);
-        step++;
+        step = Math.min(steps - 1, step + (calm < 12 ? 2 : 1));
+        calm = 0;
       }
       slow = 0;
     } else if (even >= patience) {
@@ -414,8 +420,9 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       moving = false,
       travelling = false,
       busy = 0,
+      span?: number,
     ) {
-      const step = pace(performance.now(), travelling, busy);
+      const step = pace(performance.now(), travelling, busy, span);
       render.getDrawingBufferSize(size);
       const { x: wide, y: high } = size;
       if (picture.width !== wide || picture.height !== high) {
