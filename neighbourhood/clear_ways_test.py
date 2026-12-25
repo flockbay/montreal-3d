@@ -63,6 +63,19 @@ class ClearWaysTests(unittest.TestCase):
         self.assertEqual((len(raised), len(life["gaps"]), len(life["islands"]), life["cars"]), (1, 1, 1, []))
         self.assertGreater(len(life["islands"][0]), 1)
 
+    def test_a_platform_joins_the_island_that_it_reaches_into(self):
+        life = town(gaps=[band(0, 8, 3.6, 5.6)], islands=[band(6, 14, 3.6, 5.6)])[1]
+        tree = [round(v, 1) for v in at(2, 4.6)]
+        c.raise_islands(life, [tree], {c.key(*tree): record(spot="Terre-plein Aménagé")}, sh.LineString())
+        self.assertEqual((len(life["gaps"]), len(life["islands"])), (0, 1))
+        self.assertGreater(c.whole(life["islands"]).area, 25)
+
+    def test_a_tree_goes_to_a_drawn_island_before_a_hole(self):
+        life = town(gaps=[band(0, 6, 3.6, 5.6)], islands=[band(8, 14, 3.6, 5.6)])[1]
+        tree = [round(v, 1) for v in at(7.5, 4.6)]
+        found = c.raise_islands(life, [tree], {c.key(*tree): record(spot="Terre-plein Aménagé")}, sh.LineString())
+        self.assertEqual((found, len(life["gaps"])), ([], 1))
+
     def test_a_tree_deep_in_a_building_is_left_out(self):
         district, life = town()
         district["buildings"] = [dict(rings=band(-60, 60, 11, 60))]

@@ -252,26 +252,44 @@ def raise_islands(life, trees, records, ways_lanes):
         if known.contains(p):
             continue
         near = [k for k in tree.query(p, predicate="dwithin", distance=4) if holes[k].area >= 5]
-        if near:
-            planted.setdefault(int(min(near, key=lambda k: holes[k].distance(p))), []).append(i)
+        if not near:
+            continue
+        k = int(min(near, key=lambda k: holes[k].distance(p)))
+        # An island that is drawn apart from the hole and stands nearer is where it belongs.
+        if known.is_empty or known.distance(p) > holes[k].distance(p) or known.intersection(holes[k]).area > 0.3:
+            planted.setdefault(k, []).append(i)
     added = []
+    merged = set()
+    drawn = [outline(r[:1]) for r in life["islands"]]
+    drawn_tree = sh.STRtree(drawn)
     blue = [sh.LineString([r[:2], r[2:4]]).buffer(r[4] / 2 + 0.08) for r in life["paint"] if r[5] == 3]
     blue_tree = sh.STRtree(blue)
     for k, those in planted.items():
         keep_out = [blue[j] for j in blue_tree.query(holes[k], predicate="intersects")]
-        shape = holes[k].difference(sh.union_all([*keep_out, ways_lanes.buffer(1.25)]))
+        # A platform or a nose that reaches into the hole is part of the same island.
+        joined = [
+            int(j) for j in drawn_tree.query(holes[k], predicate="intersects")
+            if j not in merged and drawn[j].intersection(holes[k]).area > 0.3
+        ]
+        shape = sh.union_all([holes[k], *(drawn[j] for j in joined)]).difference(sh.union_all([*keep_out, ways_lanes.buffer(1.25)]))
         shape = max(sh.get_parts(shape.buffer(-0.2).buffer(0.2)), key=lambda g: g.area, default=sh.Polygon())
         if shape.is_empty or shape.area < 3:
             continue
         shape = shape.simplify(0.05)
         soil = [g.simplify(0.05) for g in sh.get_parts(shape.buffer(-0.35)) if g.area > 1]
+        merged.update(joined)
         life["islands"].append([corners(shape.exterior), *(corners(g.exterior) for g in soil)])
         added.append((k, shape, those))
     if not added:
         return []
     gone = {k for k, *_ in added}
+    life["islands"] = [r for j, r in enumerate(life["islands"]) if j not in merged]
     life["gaps"] = [g for k, g in enumerate(life["gaps"]) if k not in gone]
     raised = sh.union_all([s for _, s, _ in added])
+    # The strip of a hole that the island leaves is asphalt.
+    for k, shape, _ in added:
+        rest = holes[k].difference(shape.buffer(0.01))
+        life["gaps"] += [[corners(g.exterior)] for g in sh.get_parts(rest) if g.area > 0.02]
     sh.prepare(raised)
     # What the island covers is no longer painted, posted or parked on.
     paint = []
