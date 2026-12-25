@@ -49,6 +49,23 @@ export function standing(holes: Tear["holes"], length: number) {
   return rest;
 }
 
+/** Which of these lines a stretch lies on, or -1. */
+export function lineAt(lines: readonly (readonly number[])[], from: Point, to: Point) {
+  const x = (from[0] + to[0]) / 2,
+    z = (from[1] + to[1]) / 2;
+  let least = 0.05,
+    found = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const [ax, az, bx, bz] = lines[i];
+    if (x < Math.min(ax, bx) - 0.1 || x > Math.max(ax, bx) + 0.1 || z < Math.min(az, bz) - 0.1 || z > Math.max(az, bz) + 0.1) continue;
+    const long = Math.hypot(bx - ax, bz - az);
+    if (!long) continue;
+    const off = Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / long;
+    if (off < least) [least, found] = [off, i];
+  }
+  return found;
+}
+
 /** Takes broken things out of the picture, throws their pieces about and leaves the gap. */
 export function breaker(rubble: Rubble, luck: () => number = Math.random) {
   const torn = new Map<Barrier, Tear>(),
