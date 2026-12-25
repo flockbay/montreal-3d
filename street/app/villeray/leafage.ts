@@ -295,6 +295,8 @@ export const shared = {
   near: { value: new T.Vector2(6, 6.6) },
   middle: { value: new T.Vector2(25, 28) },
   snow: { value: 0 },
+  // Seconds that the wind has blown. It stands still while a still view gets its last polish.
+  wind: { value: 0 },
 };
 
 /** Where a plant stands, how big it is and its colours, once for each instance. */
@@ -347,16 +349,27 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
   float facing = dot( geometryViewDir, directLight.direction );
   float behind = max( 0., - facing );
   // Light that comes through a leaf is yellower than light that it throws back.
-  vec3 through = material.diffuseColor * vec3( 1.12, 1.2, .5 ) * ( 1. - leafWood );
+  vec3 through = material.diffuseColor * vec3( 1.08, 1.14, .46 ) * ( 1. - leafWood );
   #ifdef NEEDLES
   through *= .3;
   #endif
-  vec3 seen = material.diffuseColor * ( .46 + .2 * facing ) + through * ( .14 + .8 * pow( behind, 1.5 ) );
-  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( open * seen + .1 * mix( material.diffuseColor * vec3( .95, 1.1, .7 ), material.diffuseColor, leafWood ) );
+  // Leaves hang at every angle, so neighbours never catch the same light.
+  #ifdef EACH_LEAF
+  float tilt = mix( .62 + .76 * leafOwn, 1., leafWood );
+  #else
+  float tilt = 1.;
+  #endif
+  vec3 seen = tilt * ( material.diffuseColor * ( .46 + .2 * facing ) + through * ( .1 + .56 * pow( behind, 1.5 ) ) );
+  // A waxed leaf that faces the sun throws some of it back white.
+  #ifdef EACH_LEAF
+  seen += .055 * smoothstep( .62, .95, leafOwn ) * max( 0., facing ) * ( 1. - leafWood );
+  #endif
+  reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * ( open * seen + .06 * mix( material.diffuseColor * vec3( .95, 1.1, .7 ), material.diffuseColor, leafWood ) );
 }
 void RE_IndirectDiffuse_Leaf( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
   vec3 up = normalize( viewMatrix[ 1 ].xyz );
-  float open = clamp( leafLight.w * .8 + .5 * dot( leafLight.xyz, up ), .38, 1. );
+  // The heart of a crown is dark: what light gets there has passed many leaves.
+  float open = clamp( leafLight.w * 1.05 + .5 * dot( leafLight.xyz, up ) - .14, .13, 1. );
   reflectedLight.indirectDiffuse += irradiance * RECIPROCAL_PI * material.diffuseColor * mix( vec3( 1., 1.06, .85 ), vec3( 1. ), leafWood ) * open;
 }
 #undef RE_Direct
@@ -366,10 +379,11 @@ void RE_IndirectDiffuse_Leaf( const in vec3 irradiance, const in vec3 geometryPo
 `;
 const leafColour = /* glsl */ `
   vec3 leafPaint = mix( vTintA, vTintB, smoothstep( .2, .8, leafOwn * .65 + vOwn * .35 ) );
-  leafPaint *= .34 + .52 * sprayTone.r;
+  leafPaint *= diffuseColor.rgb;
+  leafPaint *= .2 + .3 * sprayTone.r + .56 * sprayTone.r * sprayTone.r;
   // City foliage is olive under its dust. Autumn colours keep their strength.
   leafPaint = mix( leafPaint, mix( vec3( dot( leafPaint, vec3( .3, .6, .1 ) ) ), leafPaint, .83 ) * vec3( 1.04, 1., .96 ), smoothstep( 1., 1.25, leafPaint.g / max( leafPaint.r, .001 ) ) );
-  diffuseColor.rgb *= mix( leafPaint, vec3( .075, .07, .066 ) * ( .6 + sprayTone.r ), leafWood );
+  diffuseColor.rgb = mix( leafPaint, diffuseColor.rgb * vec3( .075, .07, .066 ) * ( .6 + sprayTone.r ), leafWood );
   float caught = smoothstep( .1, .5, leafLight.w + dot( leafLight.xyz, normalize( viewMatrix[ 1 ].xyz ) ) - .35 * leafOwn );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .8, .84, .9 ), snow * caught * .85 * ( 1. - leafWood ) );
 `;
@@ -419,7 +433,12 @@ const span = (level: "near" | "middle") =>
 const nowhere = "gl_Position = vec4( 2., 2., 2., 1. );";
 // Small leaves average away in the distance, so far samples count for more.
 const cover = /* glsl */ `
+  // Edges are smoothed by the samples of each pixel, so a finer size of the picture keeps the leaves apart.
+  #ifdef TWIGS
   vec4 sprayTone = texture2D( map, vMapUv );
+  #else
+  vec4 sprayTone = texture2D( map, vMapUv, - .8 );
+  #endif
   sprayTone.rgb /= max( sprayTone.a, .02 );
   vec2 texels = vMapUv * vec2( textureSize( map, 0 ) );
   float worn = max( 0., .5 * log2( max( dot( dFdx( texels ), dFdx( texels ) ), dot( dFdy( texels ), dFdy( texels ) ) ) ) );
@@ -428,6 +447,9 @@ const cover = /* glsl */ `
   vec3 plane = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
   diffuseColor.a *= smoothstep( .02, .14, abs( dot( plane, normalize( vViewPosition ) ) ) );
   leafOwn = sprayTone.g; leafWood = sprayTone.b;
+  // Each spray arches: its foot lies in the shade of its own leaves, its middle catches the light.
+  vec2 bow = fract( vMapUv * 2. ) - vec2( .5, 0. );
+  sprayTone.r *= ( .58 + .62 * smoothstep( .1, .8, bow.y ) ) * ( 1.1 - 1.5 * bow.x * bow.x );
   leafLight = vLight;
   #ifdef TWIGS
   // Twigs are finer than a pixel, so they cover a part of it. No leaves shade them.
@@ -439,18 +461,26 @@ const cover = /* glsl */ `
 export function leafMaterial(map: T.Texture | null, level: "near" | "middle", kind: "leaves" | "needles" | "twigs" = "leaves") {
   const m = plantMaterial("leaves", map, (shader) => {
     shader.vertexShader = swap(shader.vertexShader, {
-      common: "#include <common>\nattribute vec4 reach, light;",
+      common: "#include <common>\nuniform float wind;\nattribute vec4 reach, light;",
       shadowmap_pars_vertex: "#include <shadowmap_pars_vertex>" + instance,
       beginnormal_vertex: `vec3 objectNormal = normalize( turned( light.xyz, place.w ) + vec3( 0., .45, 0. ) );`,
       begin_vertex: `
-        vec3 transformed = place.xyz + turned( position * build.xyx + reach.xyz * build.z, place.w );
+        vec3 spread = reach.xyz * build.z;
+        #if LEVEL == 0
+        // A breath of wind: gusts pass along the street, and each spray flutters on its twig.
+        float gust = .55 + .45 * sin( wind * .7 + place.x * .11 + place.z * .07 );
+        float beat = sin( wind * ( 2.1 + 1.7 * fract( reach.w * 5.3 ) ) + reach.w * 41. );
+        spread += gust * ( .09 * beat * vec3( spread.z, .6 * spread.x, - spread.x )
+          + .035 * position.y * vec3( sin( wind * 1.3 + position.x * 3. ), 0., cos( wind * 1.1 + position.z * 3. ) ) );
+        #endif
+        vec3 transformed = place.xyz + turned( position * build.xyx + spread, place.w );
         vLight = vec4( mat3( viewMatrix ) * turned( light.xyz, place.w ), light.w );
         vTintA = tintA; vTintB = tintB;
         vOwn = fract( reach.w + place.w );
         ${span(level)}
         float turn = fract( reach.w * 7.31 ), stay = fract( reach.w * 23.7 + place.w );
         bool gone = turn >= come || turn < leave || turn < within( cameraPosition ) || ( bark.w > 0. && stay > bark.w )
-          || distance( cameraPosition, place.xyz + turned( position * build.xyx, place.w ) ) < 1.1 + 1.3 * turn;`,
+          || distance( cameraPosition, place.xyz + turned( position * build.xyx, place.w ) ) < 1.5 + 2.4 * turn;`,
       project_vertex: `#include <project_vertex>
         if ( gone ) ${nowhere}`,
       shadowmap_vertex: pushed("transformed", false),
@@ -481,7 +511,7 @@ export function sprigMaterial(map: T.Texture | null) {
         vOwn = fract( instanceMatrix[ 3 ].x * 7.3 );
         #endif
         vLight = vec4( mat3( viewMatrix ) * slope, light.w );
-        vTintA = vec3( 1. ); vTintB = vec3( 1.25, 1.2, .9 );`,
+        vTintA = vec3( .92 ); vTintB = vec3( 1.12, 1.08, .92 );`,
     });
     shader.fragmentShader = swap(shader.fragmentShader, {
       common: "#include <common>" + common,
@@ -526,8 +556,10 @@ export function woodMaterial(bark: T.Texture | null, level: "near" | "middle") {
         float furrows = texture2D( map, vec2( vMapUv.x * 2. + .02 * sin( vMapUv.y * 1.7 ), vMapUv.y * .117 + .31 ) ).g;
         float plates = texture2D( map, vec2( vMapUv.x + .37, vMapUv.y * .43 + .13 ) ).g;
         float ridges = ( .3 * texture2D( map, vMapUv ).g + .4 * furrows + .3 * plates ) / .23;
-        ridges = 1. + ( ridges - 1. ) * 1.7;
-        diffuseColor.rgb *= vTintA * clamp( ridges * ridges * .5 + ridges * .4, .22, 1.8 );
+        ridges = 1. + ( ridges - 1. ) * 1.9;
+        // Lichen and weather leave some sides paler, and furrows hold the dark.
+        float weathered = texture2D( map, vMapUv * vec2( 1., .061 ) + .57 ).g / .23 - 1.;
+        diffuseColor.rgb *= vTintA * vec3( 1.32, 1.34, 1.34 ) * ( 1. + .22 * weathered ) * clamp( ridges * ridges * .5 + ridges * .42, .16, 1.9 );
         float settled = vOwn * smoothstep( .72, .9, dot( normalize( vNormal ), normalize( viewMatrix[ 1 ].xyz ) ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .8, .84, .9 ), snow * settled * .8 );`,
     });

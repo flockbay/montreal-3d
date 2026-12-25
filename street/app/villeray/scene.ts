@@ -856,7 +856,7 @@ export async function start(
         (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) /
           render.domElement.height,
       );
-    if (trees.visible) trees.look(camera);
+    if (trees.visible) trees.look(camera, dirty);
     if (dirty) {
       // The fronts and the street are dressed in turns, each within a frame.
       if (!arrived && !task) {

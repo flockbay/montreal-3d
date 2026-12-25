@@ -271,7 +271,7 @@ export function treePits(
           vec2 rim=(sign(slide)*opening.zw-opening.xy)/(sign(slide)*max(abs(slide),vec2(1e-4)));
           float down=min(abs(rim.x),abs(rim.y)), deep=${recess}*(1.-.45*snow);
           if(down<deep){
-            diffuseColor.rgb=vec3(.27,.255,.235)*mix(1.,.45,down/deep)*(.85+.3*soft(spotAt*37.));
+            diffuseColor.rgb=mix(vec3(.27,.255,.235)*mix(1.,.45,down/deep)*(.85+.3*soft(spotAt*37.)),vec3(.62,.65,.7),snow);
           } else {
             vec2 at=opening.xy+slide*deep;
             vec2 local=spotAt+(at-opening.xy);
