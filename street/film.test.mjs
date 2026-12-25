@@ -36,3 +36,13 @@ test("lone hitches cost no sharpness", () => {
     assert.equal(run(pace, 20, 16.7, clock), 0);
   }
 });
+
+test("a page too busy to draw in time keeps its sharpness, for fewer pixels would not help", () => {
+  const pace = pacing(3),
+    clock = { now: 1000 };
+  let step;
+  for (let i = 0; i < 200; i++) step = pace((clock.now += 34), true, 27);
+  assert.equal(step, 0);
+  for (let i = 0; i < 6; i++) step = pace((clock.now += 34), true, 6);
+  assert.equal(step, 1);
+});
