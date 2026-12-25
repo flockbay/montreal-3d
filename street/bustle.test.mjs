@@ -300,3 +300,141 @@ test("a walker jumps out of the way of a car on the sidewalk", () => {
     assert.ok(Math.hypot(w.dx, w.dz) < 1, "comes back");
   }
 });
+
+const { bustle } = await import("./app/villeray/bustle/bustle.ts");
+const { drivenTown } = await import("./app/villeray/driving/town.ts");
+const { ride } = await import("./app/villeray/driving/ride.ts");
+
+const { framesAt, peopleModels } = await import(
+  "./app/villeray/bustle/peopleModels.ts"
+);
+const packed = gunzipSync(readFileSync("public/people/people.bin"));
+const models = peopleModels(
+  packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.length),
+);
+
+test("the people fit their description", () => {
+  assert.equal(models.people.length, 16);
+  assert.equal(models.poses.length, 16 * models.frames * models.bones * 12);
+  for (const { count, store } of models.levels)
+    assert.equal(store.length, 16 * count * 12);
+  // Someone stands about as tall as people are.
+  let top = 0;
+  for (let i = 1; i < models.levels[2].count * 12; i += 12)
+    top = Math.max(top, models.levels[2].store[i] / 8000);
+  assert.ok(top > 1.5 && top < 2, `${top} m`);
+  const [a, b, share] = framesAt(models, "ride", 0.999);
+  assert.deepEqual([a, b], [models.starts.ride + 15, models.starts.ride]);
+  assert.ok(share > 0.9);
+});
+
+function lively(seed) {
+  const rows = new Float32Array(life.cars.length * 8);
+  life.cars.forEach(([x, z, h, model, paint], i) =>
+    rows.set([x, 0, z, h, model, paint + 0.5, 0, 0], i * 8),
+  );
+  const fleet = {
+    halves: Array.from({ length: 12 }, () => [2.3, 0.92]),
+    row: (n) => rows.subarray(n * 8, n * 8 + 8),
+    nearby(x, z, limit) {
+      const found = [];
+      for (let i = 0; i < rows.length; i += 8)
+        if (Math.abs(rows[i] - x) < limit && Math.abs(rows[i + 2] - z) < limit)
+          found.push(i / 8);
+      return found;
+    },
+  };
+  const ground = drivenTown(
+    plan,
+    () => [],
+    solidPosts(life, plan.trees),
+  );
+  const restless = life.cars.flatMap((c, n) => (c[5] ? [n] : []));
+  const before = rows.slice();
+  const all = bustle(
+    life,
+    fleet,
+    restless,
+    ground,
+    { cars: 44, bicycles: 10, people: 46 },
+    () => false,
+    dice(seed),
+  );
+  all.populateWith(models);
+  return { all, fleet, ground, restless, rows, before };
+}
+const unseen = () => false;
+
+test("the streets fill up around a driver, and are as before when the game ends", () => {
+  const { all, rows, before, fleet } = lively(9);
+  all.start(165, 554);
+  for (let t = 0; t < 20; t += 1 / 30) all.advance(1 / 30, 165, 554, undefined, unseen);
+  const cars = [...all.moving()];
+  assert.ok(cars.length > 38, `${cars.length} cars`);
+  const figures = all.figures();
+  assert.ok(figures.length > 40, `${figures.length} people`);
+  assert.equal(all.bicycles().length, figures.filter((f) => f.riding).length);
+  for (const n of cars) {
+    const [x, , z] = fleet.row(n);
+    assert.ok(Math.hypot(x - 165, z - 554) < 320);
+  }
+  all.rest();
+  assert.deepEqual([...rows], [...before]);
+});
+
+test("nobody appears where someone looks", () => {
+  const { all, fleet } = lively(13);
+  const sees = (x, y, z) => x > 165;
+  all.start(165, 554);
+  let last = new Map(),
+    popped = 0;
+  for (let t = 0; t < 60; t += 1 / 30) {
+    all.advance(1 / 30, 165, 554, undefined, sees);
+    const now = new Map();
+    for (const n of all.moving()) {
+      const [x, , z] = fleet.row(n);
+      now.set(n, [x, z]);
+      const p = last.get(n);
+      const far = Math.hypot(x - 165, z - 554);
+      if (t > 1 && x > 172 && far < 225 && (!p || Math.hypot(p[0] - x, p[1] - z) > 2))
+        popped++;
+    }
+    last = now;
+  }
+  assert.equal(popped, 0);
+});
+
+test("a car that the driver hits is pushed, and drives on later", () => {
+  const { all, fleet, ground } = lively(3);
+  const mine = fleet.nearby(165, 554, 60).find((n) => !life.cars[n][5]);
+  const at = ride(fleet, mine, ground, () => 1, all.speedOf);
+  all.start(at.me.x, at.me.z);
+  all.advance(1 / 60, at.me.x, at.me.z, at, unseen);
+  const target = [...all.moving()].find((n) => {
+    const v = all.speedOf(n);
+    return v && Math.hypot(...v) > 3;
+  });
+  const go = { pedal: 1, wheel: 0, handbrake: false };
+  // Set right behind it, at speed.
+  const [x, , z, h] = fleet.row(target);
+  const c = Math.cos(h),
+    s = -Math.sin(h);
+  Object.assign(at.me, { x: x - c * 5.2, z: z - s * 5.2, heading: h, vx: c * 16, vz: s * 16 });
+  let hard = 0;
+  for (let t = 0; t < 0.8; t += 1 / 60) {
+    hard = Math.max(hard, at.advance(1 / 60, go).knock);
+    all.advance(1 / 60, at.me.x, at.me.z, at, unseen);
+  }
+  assert.ok(hard > 3 && hard < 16, `hit at ${hard} m/s`);
+  assert.ok(at.pushed.has(target));
+  assert.equal(all.speedOf(target), undefined, "no longer drives by itself");
+  // The driver backs away for good.
+  Object.assign(at.me, { x: x - c * 40, z: z - s * 40, vx: 0, vz: 0 });
+  let again = false;
+  for (let t = 0; t < 40 && !again; t += 1 / 60) {
+    at.advance(1 / 60, { ...go, pedal: 0, handbrake: true });
+    all.advance(1 / 60, at.me.x, at.me.z, at, unseen);
+    again = Boolean(all.speedOf(target));
+  }
+  assert.ok(again, "drives on");
+});
