@@ -99,15 +99,22 @@ function strip({ lane, width }: Impact, road: number): [number, number] {
 
 /** Which streets cross at the ends of every block, and what each block is called. */
 export function streetNames(axes: readonly Axis[], names: readonly Named[]) {
+  const lined = names.flatMap(({ name, lines }) =>
+    lines.map((line) => {
+      const [xs, zs] = [0, 1].map((k) => line.map((p) => p[k]));
+      return { name, line, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] };
+    }),
+  );
   const called = axes.map(([points]) => {
     const middle = axisPoint(points, lengthOf(points) / 2, 0);
     let least = 12,
       best = "";
-    for (const { name, lines } of names)
-      for (const line of lines) {
-        const { away } = along(line, middle);
-        if (away < least) [least, best] = [away, name];
-      }
+    const [x, z] = middle;
+    for (const { name, line, box } of lined) {
+      if (x < box[0] - 12 || x > box[1] + 12 || z < box[2] - 12 || z > box[3] + 12) continue;
+      const { away } = along(line, middle);
+      if (away < least) [least, best] = [away, name];
+    }
     return best;
   });
   const key = ([x, z]: Point) => x.toFixed(1) + "," + z.toFixed(1);

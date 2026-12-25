@@ -28,6 +28,7 @@ import type { Park } from "./park";
 import type { Outskirts } from "./outskirts";
 import { streetLife } from "./streetLife";
 import { stationPosts } from "./stationPlan";
+import { inShort, tell } from "./works/tell";
 import { backLanes } from "./lanes";
 import {
   pickRoute,
@@ -478,6 +479,8 @@ export async function start(
     work,
     signal,
     seat,
+    streets.names,
+    light.direction,
   );
   world.add(life);
   const fronts = shopStreet(
@@ -835,6 +838,18 @@ export async function start(
     if (left < 6 && !atTheEnd) notice("The map ends here for now");
     if (left < 6 || left > 60) atTheEnd = left < 6;
   }
+  type Seen = Parameters<typeof tell>[0];
+  const toldPlace = (works: Seen) => ({ x: works.site.x, z: works.site.z, name: works.site.site.permits[0].impact.street, works: tell(works) });
+  const read = new Set<string>();
+  /** Says what the works are that someone in the streets comes up to, once for each. */
+  function watchWorks() {
+    if (!wheel && !walking) return;
+    const { x, z } = target();
+    const next = life.worksNear(x, z, wheel ? 26 : 14).find(({ site }) => !read.has(site.site.id));
+    if (!next) return;
+    read.add(next.site.site.id);
+    notice(inShort(tell(next)));
+  }
   let close: (T.InstancedMesh & { approaches: Approach[] }) | undefined,
     center: Point = [Infinity, Infinity];
   const plateSheet = signSheet();
@@ -1025,6 +1040,7 @@ export async function start(
     }
     if (life.playing() && !paused) bustle(dt);
     watchBorder();
+    watchWorks();
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
     // Whether the viewer reached a new place, which is then dressed a little in each frame.
@@ -1248,7 +1264,7 @@ export async function start(
     const { gauges } = at,
       winter = paths.snow.value > 0.5;
     let hit = knock;
-    for (const [kind, row] of things!.struck(at.me)) {
+    for (const [kind, row] of [...things!.struck(at.me), ...life.struck(at.me)]) {
       life.knockOver(kind, row, at.me);
       hit = Math.max(hit, Math.abs(at.pace) * 0.35);
       sound.fell(kind, at.pace);
@@ -1809,6 +1825,11 @@ export async function start(
           inspect(pole);
           return;
         }
+      }
+      const works = life.works(ray.ray, hit?.distance ?? Infinity);
+      if (works) {
+        select(toldPlace(works));
+        return;
       }
       const station = life.rented(ray.ray, hit?.distance ?? Infinity);
       if (station) {

@@ -8,7 +8,7 @@ export type Rooted = { index: number; girth: number };
 /** A tree that was hit, how hard, by what, and whether it broke. */
 export type Struck = Rooted & { broken: boolean; hard: number; by: Body };
 /** A straight piece of wall, or a post with its radius, which may not stand there all year. */
-export type Wall = [ax: number, az: number, bx: number, bz: number];
+export type Wall = [ax: number, az: number, bx: number, bz: number, standing?: () => boolean];
 export type Post = [
   x: number,
   z: number,
@@ -120,7 +120,7 @@ export function obstacles() {
           list.keep(before);
         } else if (touch.hard > 2) hits.push({ ...tree, broken: false, hard: touch.hard, by: { ...b } });
       }
-      for (const w of walls.get(k) ?? none) list.wall(b, shape, w[0], w[1], w[2], w[3]);
+      for (const w of walls.get(k) ?? none) if (w[4]?.() !== false) list.wall(b, shape, w[0], w[1], w[2], w[3]);
       return lost;
     },
     /** Pushes a car out of all it touches. Returns the hardest knock. */
@@ -142,7 +142,8 @@ export function obstacles() {
         z = v + ((z - v) / d) * least;
       };
       for (const p of posts.get(k) ?? []) if (!gone(p)) from(p[0], p[1], p[2] + room);
-      for (const [ax, az, bx, bz] of walls.get(k) ?? []) {
+      for (const [ax, az, bx, bz, standing] of walls.get(k) ?? []) {
+        if (standing?.() === false) continue;
         const ex = bx - ax,
           ez = bz - az;
         const t = ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez);
@@ -157,7 +158,8 @@ export function obstacles() {
       const dx = to[0] - from[0],
         dz = to[1] - from[1];
       const k = key(Math.floor(from[0] / cell), Math.floor(from[1] / cell));
-      for (const [ax, az, bx, bz] of walls.get(k) ?? []) {
+      for (const [ax, az, bx, bz, standing] of walls.get(k) ?? []) {
+        if (standing?.() === false) continue;
         const ex = bx - ax,
           ez = bz - az;
         const cross = dx * ez - dz * ex;

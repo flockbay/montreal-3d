@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { peopleModels } from "./app/villeray/bustle/peopleModels.ts";
+import { crews } from "./app/villeray/works/crew.ts";
+import { snowyDay, today, worksFor } from "./app/villeray/works/feed.ts";
+import { streets } from "./app/villeray/bustle/streets.ts";
+import { Vector3 } from "three";
+import * as shapes from "./app/villeray/works/shapes.ts";
 import { activeOn, permitsFrom, placed, tradeOf } from "./app/villeray/works/records.ts";
 import { axisPoint } from "./app/villeray/axes.ts";
 import { clears, heavy, inSite, layout, wallsOf } from "./app/villeray/works/layout.ts";
@@ -238,4 +246,115 @@ test("a closed street has barricades at both ends of every block", () => {
   const near = (x) => things.filter((t) => t.kind === "barricades" && Math.abs(t.x - x) < 1);
   for (const x of [12, 88, 112, 188]) assert.ok(near(x).length >= 2);
   assert.equal(things.filter((t) => t.board === "closed").length, 4);
+});
+
+test("every shape stands on the ground, faces outward and keeps to its room", () => {
+  const all = { ...shapes, standing: () => shapes.standing("closed"), diamond: () => shapes.standing("worker") };
+  for (const [name, make] of Object.entries(all)) {
+    const g = make();
+    const p = g.attributes.position,
+      n = g.attributes.normal,
+      index = g.index.array;
+    let wrong = 0;
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(p, index[i + k]));
+      const face = b.sub(a).cross(c.sub(a));
+      if (face.length() < 1e-9) continue;
+      const own = [0, 1, 2].reduce((sum, k) => sum.add(new Vector3().fromBufferAttribute(n, index[i + k])), new Vector3());
+      if (face.dot(own) < 0) wrong++;
+    }
+    assert.ok(wrong < index.length / 200, `${name}: ${wrong} of ${index.length / 3} face inward`);
+    g.computeBoundingBox();
+    assert.ok(g.boundingBox.min.y > -0.04 && g.boundingBox.min.y < 0.1, `${name} ${g.boundingBox.min.y}`);
+    assert.ok(index.length / 3 < 5200, `${name} has ${index.length / 3} triangles`);
+    assert.ok(![...n.array, ...g.attributes.uv.array].some(Number.isNaN), name);
+  }
+});
+
+const answers = (permits, impacts) => {
+  const asked = [];
+  const get = async (url) => {
+    const query = new URL(url).searchParams;
+    asked.push(JSON.parse(query.get("filters")));
+    return Response.json({ success: true, result: { records: asked.length === 1 ? permits : impacts } });
+  };
+  return { get, asked };
+};
+const never = new AbortController().signal;
+const kept = async (snowy) => ({ date: snowy ? "2026-02-01" : "2025-08-08", permits: [] });
+
+test("the present season asks the city, and only about the works that are on the map", async () => {
+  const { get, asked } = answers([permit, { ...permit, id: "far", longitude: "-73.9" }, { ...permit, id: "old", duration_end_date: "2026-12-01T18:59:59Z" }], [impact]);
+  const { listed, live } = await worksFor(true, kept, (x) => Math.abs(x) < 2000, never, { day: "2026-12-22", get });
+  assert.ok(live);
+  assert.deepEqual(listed.permits.map((p) => [p.id, p.impacts.length]), [["OCC-1", 1]]);
+  assert.deepEqual(asked[1].id_request, ["a1"]);
+});
+
+test("the other season, a slow city and a broken answer all get the works that were kept", async () => {
+  const all = () => true;
+  const { get, asked } = answers([permit], [impact]);
+  const other = await worksFor(false, kept, all, never, { day: "2026-12-22", get });
+  assert.deepEqual([other.live, other.listed.date, asked.length], [false, "2025-08-08", 0]);
+  const slow = (_, { signal }) => new Promise((_, no) => signal.addEventListener("abort", () => no(signal.reason)));
+  // Node lets go of a timer of this kind, so something else has to keep it awake.
+  const awake = setTimeout(() => {}, 2000);
+  assert.equal((await worksFor(true, kept, all, never, { day: "2026-12-22", get: slow, patience: 20 })).live, false);
+  clearTimeout(awake);
+  const broken = async () => new Response("<html>", { status: 200 });
+  assert.equal((await worksFor(true, kept, all, never, { day: "2026-12-22", get: broken })).listed.date, "2026-02-01");
+});
+
+test("the day is that of Montréal", () => {
+  assert.equal(today(new Date("2026-12-26T03:00:00Z")), "2026-12-25");
+  assert.ok(snowyDay("2026-12-25") && !snowyDay("2026-07-01"));
+});
+
+const grid = { axes: [
+  [[[0, 0], [100, 0]], 5, 5, undefined, undefined, 0, 1],
+  [[[100, 0], [200, 0]], 5, 5, undefined, undefined, 0, 1],
+  [[[200, 0], [300, 0]], 5, 5, undefined, undefined, 0, 1],
+  [[[0, -100], [0, 0]], 5, 5, undefined, undefined, 0, 1],
+  [[[0, 0], [0, 100]], 5, 5, undefined, undefined, 0, 1],
+  [[[200, 0], [200, 100]], 5, 5, undefined, undefined, 0, 1],
+], signals: [], stops: [] };
+const closing = (more) => ({ takes: () => false, at: () => false, shut: () => false, barred: () => false, ...more });
+
+test("nobody drives into a closed street, nor into one that only leads there", () => {
+  const all = streets(grid);
+  const some = streets(grid, undefined, closing({ shut: (axis) => axis === 1 }));
+  assert.equal(all.lanes.length, 6);
+  // The block before the closed one leads nowhere else.
+  assert.deepEqual(some.lanes.map((l) => l.id).sort(), [2, 3, 4, 5]);
+  for (const l of some.lanes) for (const t of l.turns) assert.ok(some.lanes.includes(t.into) && some.turnings.includes(t));
+  assert.ok(some.lanes.find((l) => l.id === 3).turns.length === 1);
+});
+
+test("cars steer around works that leave room", () => {
+  const takes = (x, z, room) => x > 40 - room && x < 60 + room && z > -0.5 - room && z < 5 + room;
+  const { lanes } = streets(grid, takes, closing({ takes, at: (axis) => axis === 0 }));
+  const { points } = lanes.find((l) => l.id === 0).drive;
+  assert.ok(points.every(([x, z]) => !takes(x, z, 1)));
+  assert.ok(points.some(([, z]) => z < -1.5));
+});
+
+test("the crews hold the tool of their job, and step out of the way of a car", () => {
+  const packed = gunzipSync(readFileSync(new URL("./public/people/crew.bin", import.meta.url)));
+  const models = peopleModels(packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength));
+  assert.equal(models.bones, 23);
+  for (const job of ["dig", "rake", "watch", "talk", "paddle"]) assert.ok(models.people.some((p) => p.job === job), job);
+  const mine = crews(models, () => 0);
+  const [s] = put({ reason: "Égouts et aqueducs - Excavation" }).sites;
+  const site = layout(s, plan);
+  mine.send([site]);
+  const before = mine.figures(site.x, site.z, 60);
+  assert.equal(before.length, site.crew.length);
+  const { x, z } = before[0];
+  const car = { x: x - 1, z: z + 0.4, heading: 0, long: 2.2, wide: 0.9 };
+  for (let i = 0; i < 60; i++) mine.advance(0.05, car);
+  const after = mine.figures(site.x, site.z, 60)[0];
+  assert.ok(Math.abs(after.z - car.z) > 2.9);
+  for (let i = 0; i < 60; i++) mine.advance(0.05);
+  const back = mine.figures(site.x, site.z, 60)[0];
+  assert.ok(Math.hypot(back.x - x, back.z - z) < 1e-6);
 });

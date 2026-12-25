@@ -22,6 +22,8 @@ export function footways(
   town: Pick<Streets, "nodes" | "arms" | "ends" | "parts" | "turns">,
   /** Whether a walker fits there: on a sidewalk, and clear of posts and bins. */
   open: (x: number, z: number) => boolean,
+  /** Whether a sidewalk is closed, so that people take the other one. */
+  barred: (axis: number, side: 1 | -1) => boolean = () => false,
 ) {
   const { nodes, arms, ends, parts, turns } = town;
   const corner = (axis: number, end: 0 | 1, side: 1 | -1) =>
@@ -135,6 +137,7 @@ export function footways(
           ),
         );
     }
+    if (barred(axis, side)) list.shift();
     onward.set(id, list);
     return list;
   }
@@ -148,7 +151,7 @@ export function footways(
         for (let s = 0; s <= long; s += 25) {
           const [u, v] = axisPoint(points, s, 0);
           if (Math.hypot(u - x, v - z) > reach) continue;
-          found.push({ axis, side: 1 }, { axis, side: -1 });
+          for (const side of [1, -1] as const) if (!barred(axis, side)) found.push({ axis, side });
           break;
         }
       });

@@ -8,7 +8,7 @@ import { gear, type Ridden } from "./bicycles.ts";
 import { footways, onWay, type Footway } from "./footways.ts";
 import { pointAt } from "./path.ts";
 import { framesAt, type PeopleModels } from "./peopleModels.ts";
-import { streets, type Lane, type StreetPlan } from "./streets.ts";
+import { streets, type Lane, type StreetPlan, type Works } from "./streets.ts";
 import { swerve, traffic, type Mover, type Round } from "./traffic.ts";
 import { seenAs, walkers, type Walker } from "./walkers.ts";
 
@@ -47,6 +47,7 @@ export function bustle(
   luck: () => number = Math.random,
   /** Whether rented bicycles stand within so many metres. */
   docked: (x: number, z: number, room: number) => boolean = () => false,
+  works?: Works,
 ) {
   const cell = 16;
   const key = (i: number, j: number) => i * 4096 + j;
@@ -60,9 +61,9 @@ export function bustle(
     if (here) here.push(row);
     else parked.set(k, [row]);
   }
-  /** Whether a parked car or a rented bicycle stands within so many metres. */
+  /** Whether a parked car, a rented bicycle or the works of a street stand within so many metres. */
   function taken(x: number, z: number, room: number) {
-    if (docked(x, z, room)) return true;
+    if (docked(x, z, room) || works?.takes(x, z, room)) return true;
     const reach = 2.8 + room;
     for (let u = Math.floor((x - reach) / cell); u <= Math.floor((x + reach) / cell); u++)
       for (let v = Math.floor((z - reach) / cell); v <= Math.floor((z + reach) / cell); v++)
@@ -79,11 +80,12 @@ export function bustle(
         }
     return false;
   }
-  const network = streets(plan, taken);
+  const network = streets(plan, taken, works);
   const ways = footways(
     plan,
     network,
-    (x, z) => town.under(x, z) === "walk" && !town.solid.posted(x, z, 0.35) && !docked(x, z, 0.3),
+    (x, z) => town.under(x, z) === "walk" && !town.solid.posted(x, z, 0.35) && !docked(x, z, 0.3) && !works?.takes(x, z, 0.3),
+    works?.barred,
   );
   const cars = traffic(
     network,

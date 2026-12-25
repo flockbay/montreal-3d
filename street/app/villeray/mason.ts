@@ -1,3 +1,4 @@
+import type { Wall } from "./driving/obstacles";
 import { unpack, type Load } from "./freight.ts";
 import type { Drafter, Joiner } from "./facades.ts";
 import type { Seen } from "./homes.ts";
@@ -26,7 +27,7 @@ export type MasonTasks = {
   /** The fronts of a region in outline. */
   outline: (region: string) => Load;
   /** Stairs, porches and fences in a square of fronts, as lines on the ground. */
-  solids: (x: number, z: number) => [number, number, number, number][];
+  solids: (x: number, z: number) => Wall[];
   /** Buildings by block, plainly or with everything on them. */
   plain: (key: string) => Load;
   full: (key: string) => { load: Load; chunks: Chunk[]; cover: Cover };

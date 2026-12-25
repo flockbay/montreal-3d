@@ -30,6 +30,10 @@ const falls: Record<Light, SoundName> = {
   stops: "post",
   bollards: "plastic",
   bikeSigns: "pole",
+  cones: "plastic",
+  drums: "bin",
+  barricades: "post",
+  boards: "pole",
 };
 
 /** Everything someone hears who drives or walks in the streets. Begins inside the tap that starts it. */

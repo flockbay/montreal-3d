@@ -3,26 +3,28 @@ import type { Move } from "./walkers.ts";
 /** How many texels hold one corner, and how its numbers are scaled. */
 export const texels = 3;
 export const fine = 8000;
-type Head = {
+type Head<M extends string> = {
   people: {
     name: string;
+    /** What someone of a street crew does, which decides the tool that they hold. */
+    job?: string;
     /** Metres that a person moves in one round of a movement, and its seconds. */
-    moves: Record<Exclude<Move, "ride">, [number, number]>;
+    moves: Record<Exclude<M, "ride">, [number, number]>;
     /** Where each bone starts in the shape at rest. */
     joints: [number, number, number][];
   }[];
   bones: number;
-  moves: Record<Move, number>;
+  moves: Record<M, number>;
   levels: [rows: number, corners: number][][];
 };
 
 /** The people as they come from the bake: their shapes in three levels, and how their bones move. */
-export function peopleModels(packed: ArrayBuffer) {
+export function peopleModels<M extends string = Move>(packed: ArrayBuffer) {
   const size = new DataView(packed).getUint32(0, true);
-  const head: Head = JSON.parse(
+  const head: Head<M> = JSON.parse(
     new TextDecoder().decode(new Uint8Array(packed, 4, size)),
   );
-  const frames = Object.values(head.moves).reduce((a, b) => a + b, 0);
+  const frames = Object.values<number>(head.moves).reduce((a, b) => a + b, 0);
   let at = 4 + size;
   const poses = new Uint16Array(
     packed,
@@ -57,8 +59,8 @@ export function peopleModels(packed: ArrayBuffer) {
   });
   let from = 0;
   const starts = Object.fromEntries(
-    Object.entries(head.moves).map(([move, n]) => [move, (from += n) - n]),
-  ) as Record<Move, number>;
+    Object.entries<number>(head.moves).map(([move, n]) => [move, (from += n) - n]),
+  ) as Record<M, number>;
   return {
     people: head.people,
     bones: head.bones,
@@ -70,12 +72,12 @@ export function peopleModels(packed: ArrayBuffer) {
     levels,
   };
 }
-export type PeopleModels = ReturnType<typeof peopleModels>;
+export type PeopleModels<M extends string = Move> = ReturnType<typeof peopleModels<M>>;
 
 /** The two frames between which a movement stands, and how far from the first to the second. */
-export function framesAt(
-  { starts, counts }: Pick<PeopleModels, "starts" | "counts">,
-  move: Move,
+export function framesAt<M extends string>(
+  { starts, counts }: Pick<PeopleModels<M>, "starts" | "counts">,
+  move: M,
   /** Rounds of the movement so far. */
   rounds: number,
 ): [number, number, number] {

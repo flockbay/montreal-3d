@@ -11,6 +11,11 @@ import type { Fleet, Helm } from "./driving/ride.ts";
 /** x, z, heading, model, paint, moving. */
 export type Car = [number, number, number, number, number, number];
 
+/** A vehicle of those who work in the streets. */
+export type CrewCar = { model: "pickup" | "van"; x: number; z: number; heading: number };
+/** How many of them there are at most. */
+const crewCars = { pickup: 26, van: 14 };
+
 const paints = [
   "#e4e4e1",
   "#0b0c0e",
@@ -488,7 +493,7 @@ async function inflated(address: string, signal: AbortSignal) {
 
 /** Every car of the district, each drawn with as much detail as its distance deserves. */
 export async function carFleet(
-  cars: Car[],
+  street: Car[],
   ground: (x: number, z: number) => number,
   snow: { value: number },
   mirror: Reflections,
@@ -499,6 +504,17 @@ export async function carFleet(
   const packed = await inflated(`/cars/models${phone ? "-phone" : ""}.bin`, signal);
   signal.throwIfAborted();
   const models = carModels(packed);
+  // The crews' white pickups and vans wait beyond the map.
+  const nowhere = 1e6,
+    cars = [...street];
+  const spares = { pickup: [] as number[], van: [] as number[] };
+  for (const kind of ["pickup", "van"] as const) {
+    const model = models.findIndex(({ name }) => name === kind);
+    for (let i = 0; i < crewCars[kind]; i++) {
+      spares[kind].push(cars.length);
+      cars.push([nowhere, nowhere + i * 7.3, 0, model, 0, 0]);
+    }
+  }
   const plates = licencePlates();
   // Twice itself, and those that stand in for it.
   const standIns = models.map((m, own) => [
@@ -695,6 +711,9 @@ export async function carFleet(
     halves,
     heights: models.map(({ size }) => size[2]),
   };
+  // Cars that make way for the works in the streets, with where they stand otherwise, and the
+  // vehicles of the crews, which are nowhere unless there is work.
+  const moved = new Map<number, number[]>();
   let sorted = 0,
     hiding: ((x: number, z: number, heading: number) => boolean) | undefined,
     looked = -1;
@@ -703,6 +722,29 @@ export async function carFleet(
   return Object.assign(group, {
     get stirs() {
       return stirs;
+    },
+    /** Takes some cars out of the streets, and sets up others, until this is asked again. */
+    makeWay(taken: Iterable<number>, crews: Pick<CrewCar, "model" | "x" | "z" | "heading">[]) {
+      for (const [n, row] of moved) fleet.row(n).set(row);
+      moved.clear();
+      for (const n of taken) {
+        moved.set(n, [...fleet.row(n)]);
+        rows[n * 8] = rows[n * 8 + 2] = nowhere;
+      }
+      const spare = { pickup: spares.pickup.slice(), van: spares.van.slice() };
+      for (const { model, x, z, heading } of crews) {
+        const n = spare[model].pop();
+        if (n === undefined) continue;
+        moved.set(n, [...fleet.row(n)]);
+        const c = Math.cos(heading) * 1.4,
+          s = -Math.sin(heading) * 1.4;
+        fleet.row(n).set([x, ground(x, z) + 0.004, z, heading]);
+        rows[n * 8 + 6] = (ground(x + c, z + s) - ground(x - c, z - s)) / 2.8;
+        rows[n * 8 + 7] = 0;
+      }
+      stirs++;
+      looked = -1;
+      eye.x = Infinity;
     },
     /** Half of the length and of the width of each model. */
     halves,

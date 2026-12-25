@@ -1,0 +1,10 @@
+[
+  { "name": "digger", "avatar": "Construction_Male_07", "vest": "orange", "tool": "shovel", "job": "dig" },
+  { "name": "raker", "avatar": "Construction_Male_08", "vest": "orange", "tool": "rake", "job": "rake" },
+  { "name": "foreman", "avatar": "Construction_Female_01", "vest": "orange", "tool": null, "job": "watch" },
+  { "name": "mason", "avatar": "Construction_Male_02", "vest": "jacket", "tool": null, "job": "talk" },
+  { "name": "signaller", "avatar": "Construction_Male_08", "vest": "lime", "tool": "paddle", "job": "paddle" },
+  { "name": "second digger", "avatar": "Construction_Male_05", "vest": "jacket", "tool": "shovel", "job": "dig" },
+  { "name": "second foreman", "avatar": "Construction_Male_07", "vest": "orange", "tool": null, "job": "watch" },
+  { "name": "engineer", "avatar": "Construction_Female_01", "vest": "lime", "tool": null, "job": "talk" }
+]

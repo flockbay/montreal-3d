@@ -1,6 +1,7 @@
 import * as T from "three";
 import { Pictures } from "../pictures.ts";
 import type { Sight } from "../sight.ts";
+import type { Move } from "./walkers.ts";
 import { fine, peopleModels, texels, type PeopleModels } from "./peopleModels.ts";
 
 /** One person where they are now, between two frames of their movements. */
@@ -19,13 +20,16 @@ export type Figure = {
   riding: boolean;
 };
 
+/** What drawing needs to know of the people, whatever they do. */
+type Bones = Pick<PeopleModels, "bones"> & { people: { joints: [number, number, number][] }[] };
+
 const storeWidth = 2048;
 /** People side by side in the picture of their clothes. */
 const across = 8;
 const limit = 80;
 
 /** Gives every corner its place on the moving body. */
-const posed = (models: PeopleModels) => `
+const posed = (models: Bones) => `
   uniform highp sampler2D poses;
   attribute vec4 spot;
   attribute vec4 look;
@@ -39,7 +43,7 @@ const posed = (models: PeopleModels) => `
     return a*(1.-look.w)+b*look.w;
   }
 `;
-const shapeHead = (models: PeopleModels) => `
+const shapeHead = (models: Bones) => `
   uniform highp isampler2D shapes;
   uniform int cornerCount;
   varying vec2 onSheet;
@@ -87,23 +91,28 @@ const limbs = [
 ];
 
 /** Walking people and cyclists, moved by their bones on the graphics chip. */
-export async function crowd(phone: boolean, signal: AbortSignal) {
+export async function crowd<M extends string = Move>(
+  phone: boolean,
+  signal: AbortSignal,
+  /** The file with their shapes and the picture of their clothes. */
+  [bodies, clothes] = ["people", "sheet"],
+) {
   const group = new T.Group();
   const [packed, sheet] = await Promise.all([
-    fetch("/people/people.bin", { signal }).then((file) => {
+    fetch(`/people/${bodies}.bin`, { signal }).then((file) => {
       if (!file.ok) throw new Error(`The people answered ${file.status}`);
       return new Response(
         file.body!.pipeThrough(new DecompressionStream("gzip")),
       ).arrayBuffer();
     }),
     new Pictures(false).loadAsync(
-      `/people/sheet${phone ? "-phone" : ""}.webp`,
+      `/people/${clothes}${phone ? "-phone" : ""}.webp`,
     ),
   ]);
   signal.throwIfAborted();
   sheet.anisotropy = phone ? 2 : 4;
   sheet.colorSpace = T.SRGBColorSpace;
-  const models = peopleModels(packed);
+  const models = peopleModels<M>(packed);
   const { people, bones, frames } = models;
   const cast = people.length;
   // The people side by side, and their frames below each other.
@@ -201,7 +210,7 @@ export async function crowd(phone: boolean, signal: AbortSignal) {
           diffuseColor.rgb=cloth.rgb;`,
         );
     };
-    material.customProgramCacheKey = () => "people";
+    material.customProgramCacheKey = () => `people ${wide} ${Math.ceil(cast / across)}`;
     const mesh = new T.Mesh(geometry, material);
     mesh.frustumCulled = false;
     mesh.receiveShadow = true;
@@ -249,14 +258,14 @@ export async function crowd(phone: boolean, signal: AbortSignal) {
     },
   });
 }
-export type Crowd = Awaited<ReturnType<typeof crowd>>;
+export type Crowd<M extends string = Move> = Awaited<ReturnType<typeof crowd<M>>>;
 
 /**
  * The shadows of people and their bicycles. The shadow maps stay as they are while people move,
  * so each point of the ground asks which limb stands between it and the sun.
  */
 function peopleShade(
-  models: PeopleModels,
+  models: Bones,
   poses: T.DataTexture,
   rows: Record<"spot" | "look" | "stance", T.InstancedBufferAttribute>,
 ) {
