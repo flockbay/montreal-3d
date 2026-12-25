@@ -16,17 +16,19 @@ export function lumber(trees: Trees, air: Air, ground: (x: number, z: number) =>
   const moving = new Map<number, Motion>();
 
   /** Leaves from the crown, or twigs and snow where there are none. */
-  function shed(index: number, by: Body, count: number, rush: number, small = false) {
+  function shed(index: number, by: Body, count: number, rush: number, kind: "falls" | "shakes" | "low" = "falls") {
     const p = trees.plantAt(index);
-    const bare = p.full <= 0;
+    const bare = p.full <= 0,
+      small = kind === "low";
     const shower: Shower = {
-      at: [p.x, p.y + p.height * (small ? 0.5 : 0.62), p.z],
-      spread: [p.radius * 0.9, p.height * 0.3],
+      // A shaken crown drops most from its lower boughs, where a driver sees it.
+      at: [p.x, p.y + p.height * { falls: 0.62, shakes: 0.45, low: 0.5 }[kind], p.z],
+      spread: [p.radius * 0.9, p.height * (kind === "shakes" ? 0.2 : 0.3)],
       way: [by.vx * rush, 0.4, by.vz * rush],
       wild: small ? 1.6 : 2.2,
       count: Math.round(count * (bare ? 0.35 : 0.5 + 0.5 * p.full)),
       colors: bare ? [p.bark] : p.leaves,
-      size: bare ? 0.05 : small ? 0.035 : 0.055,
+      size: bare ? 0.05 : { falls: 0.055, shakes: 0.07, low: 0.035 }[kind],
       chip: bare,
       floor: p.y + 0.02,
     };
@@ -69,8 +71,8 @@ export function lumber(trees: Trees, air: Air, ground: (x: number, z: number) =>
         } else if (!moving.has(index)) {
           const way = sway(by, hard, girth);
           moving.set(index, { falls: false, advance: (dt) => way.advance(dt), pose: () => ({ lean: way.lean }) });
-          shed(index, by, Math.min(90, 14 + hard * 7), 0);
-          chips(one, Math.min(18, 4 + hard));
+          shed(index, by, Math.min(260, 30 + hard * 20), 0, "shakes");
+          chips(one, Math.min(40, 6 + hard * 3));
           felt.rustle = Math.max(felt.rustle, Math.min(1, hard / 10));
         }
       }
@@ -81,7 +83,7 @@ export function lumber(trees: Trees, air: Air, ground: (x: number, z: number) =>
           advance: (dt) => way.advance(dt),
           pose: () => ({ tall: way.tall, wide: way.wide, lean: way.lean }),
         });
-        shed(index, car, 12, 0.3, true);
+        shed(index, car, 12, 0.3, "low");
         car.vx *= 0.985;
         car.vz *= 0.985;
         felt.rustle = Math.max(felt.rustle, 0.5);

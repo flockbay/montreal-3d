@@ -85,7 +85,7 @@ export function topple(
 
 /** How a tree that stops a car shakes, from how hard they met. */
 export function sway(by: Body, hard: number, girth: number) {
-  const most = Math.min(0.04, (hard * 0.09) / Math.max(15, girth));
+  const most = Math.min(0.05, (hard * 0.16) / Math.max(15, girth));
   const [vx, vz] = by.vx || by.vz ? [by.vx, by.vz] : [Math.cos(by.heading), -Math.sin(by.heading)];
   let time = 0,
     lean: Lean = [0, 0];
