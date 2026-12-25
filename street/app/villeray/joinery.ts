@@ -1,4 +1,5 @@
 import { directions, paired, tints } from "./snug.ts";
+import { glazed, marks } from "./tiles.ts";
 import * as T from "three";
 import { craft } from "./craft.ts";
 import {
@@ -544,6 +545,9 @@ export function joinery(
             h += drop;
             y -= drop / 2;
           }
+          // Walls are splashed where they meet the ground, and know how deep they reach into it.
+          if (surface !== undefined && surface < glazed)
+            surface += marks.footing + Math.min(0.99, Math.max(0, drop) / 4);
         }
         const local = new T.Matrix4().makeScale(w, h, depth);
         if (roll) local.premultiply(new T.Matrix4().makeRotationZ(roll));

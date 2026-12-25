@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { MeshLambertMaterial } from "three";
 import { shelves } from "./app/villeray/lettering.ts";
-import { surfaces } from "./app/villeray/surfaces.ts";
+import { surfaces, tileOf } from "./app/villeray/tiles.ts";
 import { facadeMeshes } from "./app/villeray/joinery.ts";
 const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
@@ -20,7 +20,7 @@ test("walls carry a surface the texture sheet holds", () => {
   for (const mesh of walls) {
     const tiles = mesh.geometry.getAttribute("surface");
     assert.equal(tiles.count, mesh.count);
-    for (const tile of tiles.array) used.add(tile);
+    for (const tile of tiles.array) used.add(tileOf(tile));
   }
   for (const tile of used) assert.ok(surfaces[tile], `tile ${tile}`);
   assert.ok(used.size > 4);

@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { MeshLambertMaterial } from "three";
-import { archParts, craft, doorParts, hangings } from "./app/villeray/craft.ts";
+import { archParts, craft, doorNumbers, doorParts, hangings } from "./app/villeray/craft.ts";
 import { bindDrawings } from "./app/villeray/facades.ts";
 import { narrow } from "./app/villeray/narrow.ts";
 import { fitted, flush, stairSide, typicals } from "./app/villeray/typical.ts";
 import { frontHeight } from "./app/villeray/geo.ts";
-import { glazed, surfaces } from "./app/villeray/surfaces.ts";
+import { glazed, marks, numbered, surfaces, tileOf } from "./app/villeray/tiles.ts";
 import { facadeMeshes } from "./app/villeray/joinery.ts";
 const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
@@ -29,7 +29,8 @@ test("a full drawing keeps sound shapes and known surfaces", () => {
       assert.match(color, /^#[0-9a-f]{6}$/i);
       assert.ok(
         surface == null ||
-          surfaces[surface] ||
+          surfaces[tileOf(surface)] ||
+          surface > numbered ||
           hangings[surface - glazed],
         `${d.name} surface ${surface}`,
       );
@@ -219,4 +220,24 @@ test("a door shows the sidelights and the shape of glass that its photo showed",
   const oval = lit(door("none", "oval")).map((p) => p.w);
   assert.ok(oval[0] < oval[6] && oval.at(-1) < oval[6]);
   assert.ok(door("none", "none", "flat").length < door("none", "none").length);
+});
+
+test("doors carry the numbers of their address", () => {
+  assert.deepEqual(doorNumbers("7478–7484 rue Saint-Denis", 4), [7478, 7480, 7482, 7484]);
+  assert.deepEqual(doorNumbers("7431–7433 avenue Henri-Julien", 1), [7431]);
+  assert.deepEqual(doorNumbers("7413 rue Drolet", 2), [7413, 7413]);
+  assert.deepEqual(doorNumbers("Parc Jarry", 2), []);
+});
+
+test("rain marks the wall of the home itself, under its windows", () => {
+  let washed = 0;
+  for (const d of named) {
+    const tints = new Set([d.brick, ...d.wall.map((w) => w[4])]);
+    for (const [, , , w, h, , color, , , surface] of craft(d).boxes) {
+      if (!(surface >= marks.washed && surface < marks.footing)) continue;
+      washed++;
+      assert.ok(tints.has(color) && w >= 0.3 && h >= 0.25, d.name);
+    }
+  }
+  assert.ok(washed > named.length);
 });

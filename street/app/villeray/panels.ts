@@ -1,6 +1,8 @@
 import * as T from "three";
 import { coverage } from "./roofSurface.ts";
-import { evenLight, joints, metres, surfaces } from "./surfaces.ts";
+import { relief } from "./relief.ts";
+import { evenLight, joints } from "./surfaces.ts";
+import { metres, surfaces } from "./tiles.ts";
 import type { Point } from "./geo";
 import { sides } from "./pieces.ts";
 import { Corners } from "./roofs.ts";
@@ -187,23 +189,29 @@ export class Panels {
 
 // The colour of a wall of the given material at a place in the world.
 const wallwork =
-  joints +
   `
 uniform mediump sampler2DArray tiles;
 uniform sampler2D noise;
 varying vec3 wallPlace;
 varying vec3 wallFacing;
+` +
+  relief +
+  joints +
+  `
 vec3 wallColor(vec3 tint, float tile, vec3 place, vec2 facing) {
   vec2 spot=vec2(dot(place.xz,vec2(-facing.y,facing.x)),-place.y);
-  vec3 texel=texture(tiles,vec3(spot/${metres},tile)).rgb;
-  vec3 c=2.*tint*texel;
+  vec3 c=tint*wallAt(spot/${metres},tile);
   if (tile<3.5) c=withJoints(c);
-  // Years of rain leave broad stains, and streaks below every edge.
-  vec4 wide=texture2D(noise,spot/23.+facing*.37), streak=texture2D(noise,vec2(spot.x/6.1,spot.y/71.)+.23);
   vec4 patch_=texture2D(noise,spot/5.3+.61);
-  return c*(1.+(wide.g-.5)*.34+(streak.g-.5)*.26+(patch_.b-.5)*.22);
+  return c*(1.+(patch_.b-.5)*.22);
 }
 `;
+const wallNormal = (share: string) => `#include <normal_fragment_maps>
+slope*=${share};
+{
+  vec2 facing=normalize(wallFacing.xz+vec2(1e-5));
+  normal=reliefOn(normal,(viewMatrix*vec4(-facing.y,0.,facing.x,0.)).xyz,-viewMatrix[1].xyz);
+}`;
 const place = `#include <uv_vertex>
 wallPlace=position;
 wallFacing=normal;`;
@@ -232,7 +240,8 @@ export function plainWalls(
         .replace(
           "#include <color_fragment>",
           "diffuseColor.rgb=wallColor(tint,tile,wallPlace,normalize(wallFacing.xz+vec2(1e-5)));",
-        );
+        )
+        .replace("#include <normal_fragment_maps>", wallNormal("1."));
   };
   return material;
 }
@@ -270,7 +279,7 @@ export function openingMaterial(
       flat varying vec4 kinds;
       flat varying float known;
       flat varying vec3 tint;
-      float glassy=0.;
+      float glassy=0., bare=1.;
       vec3 seenIn=vec3(0.);
       ` +
       coverage +
@@ -376,9 +385,11 @@ export function openingMaterial(
             inner=mix(reveal,inner,back);
             result=mix(result,inner,hole);
             glassy=glass*back*hole;
+            bare=(1.-hole)*(1.-head);
           }
           diffuseColor.rgb=result;`,
         )
+        .replace("#include <normal_fragment_maps>", wallNormal("bare"))
         .replace(
           "#include <opaque_fragment>",
           `if (glassy>0.) {

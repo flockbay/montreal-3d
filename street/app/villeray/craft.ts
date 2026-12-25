@@ -1,13 +1,14 @@
 import { strides, type Drawing } from "./facades.ts";
-import { glazed, surfaces } from "./surfaces.ts";
+import { glazed, marks, numbered, surfaces } from "./tiles.ts";
 
 type XYZ = [number, number, number];
 type Box = Drawing["boxes"][number];
 type Rod = Drawing["rods"][number];
 
 const tile = (name: string) => surfaces.indexOf(name);
-const stone = tile("concrete"),
-  wood = tile("boards");
+// Cut stone and planks, each with edges of its own.
+const stone = tile("concrete") + marks.dressed,
+  wood = tile("boards") + marks.dressed;
 // In the order the glass shader draws them.
 export const hangings = [
   "dark",
@@ -258,7 +259,7 @@ function lightParts(
     arched: [0.69, 0.62, 0.38],
     fan: [0.84, 0.62, 0.13],
   }[shape]!;
-  const n = 14;
+  const n = 30;
   for (const [out, grow, depth, color, surface] of [
     [-0.1, 0.05, 0.02, rim, undefined],
     [-0.088, 0, 0.012, pane, glass],
@@ -439,7 +440,7 @@ export function headParts(
         tall,
         0.03,
         tone(tint, 0.84 + 0.3 * random()),
-        undefined,
+        stone,
         -f * Math.min(0.24, (4 * rise) / across + 0.08),
       );
     }
@@ -553,7 +554,7 @@ export function archParts(
     ring(0.075, (u, v, slope, wide) =>
       put(
         u - Math.sin(slope) * 0.1, v + Math.cos(slope) * 0.1, 0.012, wide - 0.012, 0.2, 0.03,
-        tone(near(crown, color), 0.84 + 0.3 * random()), undefined, slope,
+        tone(near(crown, color), 0.84 + 0.3 * random()), stone, slope,
       ),
     );
 }
@@ -740,7 +741,7 @@ function capParts(
         put(w * ((i + 0.5) / n - 0.5), y - 0.075 * row, 0.02, 0.11, 0.07, 0.05, tone(brick, 1.12));
 }
 
-function fixtureParts(put: Place, h: number, kind: string, color: string) {
+function fixtureParts(put: Place, h: number, kind: string, color: string, number?: number) {
   const glow = "#f3e6c0";
   if (kind === "wall_lamp") {
     put(0, 0.05, 0.02, 0.09, 0.14, 0.04, color);
@@ -753,7 +754,8 @@ function fixtureParts(put: Place, h: number, kind: string, color: string) {
     put(0, 0.11, 0.065, 0.36, 0.03, 0.14, tone(color, 1.2));
     put(0, 0.03, 0.115, 0.22, 0.014, 0.008, tone(color, 0.5));
   } else if (kind === "number_plate") {
-    put(0, 0, 0.012, 0.24, 0.12, 0.024, color);
+    put(0, 0, 0.012, 0.24, 0.12, 0.024, color, number && numbered + number);
+    if (number) return;
     for (const u of [-0.07, -0.025, 0.025, 0.07])
       put(u, 0, 0.026, 0.024, 0.065, 0.006, tone(color, 0.25));
   } else if (kind === "downspout") {
@@ -795,6 +797,32 @@ function flightParts(b: Bench, d: Drawing) {
   }
 }
 
+/** The number of each door of a home, from left to right, as far as its address tells. */
+export function doorNumbers(name: string, doors: number) {
+  const [first, last = first] = (name.match(/^\d+(?:[–-]\d+)?/)?.[0].split(/[–-]/) ?? []).map(Number);
+  if (!first) return [];
+  const pairs = Math.max(0, (last - first) / 2);
+  return Array.from({ length: doors }, (_, i) => first + 2 * Math.round((pairs * i) / Math.max(1, doors - 1)));
+}
+
+/**
+ * What rain leaves on a wall below a ledge: a thin sheet with the brick of the wall itself, so that
+ * only the dirt tells them apart. `top` is where the ledge ends.
+ */
+function stain(d: Drawing, b: Bench, x: number, top: number, w: number, h: number, mark: number) {
+  for (const [l, r, low, high, tint, front = 0, , turn = 0, surface = d.surface ?? 0] of d.wall) {
+    const left = Math.max(l, x - w / 2),
+      right = Math.min(r, x + w / 2),
+      foot = Math.max(low, top - h),
+      head = Math.min(high, top);
+    if (turn || surface >= glazed || right - left < 0.3 || head < top - 0.12 || head - foot < 0.25) continue;
+    b.boxes.push([
+      (left + right) / 2, (foot + head) / 2, front + 0.003, right - left, head - foot, 0.004,
+      tint ?? d.brick, 0, 0, mark + surface,
+    ]);
+  }
+}
+
 // Draw a home's named parts in full. Boxes that no part stands for keep their shape
 // and take a surface that suits their colour.
 export function craft(d: Drawing): Drawing {
@@ -805,6 +833,10 @@ export function craft(d: Drawing): Drawing {
   const paths = new Set([d.path ?? -1, ...(d.paths ?? [])]);
   const usual = hanging(random);
   const plants: Drawing["plants"] = [];
+  const plates = (d.parts ?? []).filter((p) => p[0] === "fixture" && p[11] === "number_plate");
+  const across = (part: (typeof plates)[number]) => part[5] as number;
+  plates.sort((a, b) => across(a) - across(b));
+  const numbers = doorNumbers(d.name, plates.length);
   for (const part of d.parts ?? []) {
     const [kind, b0, b1, r0, r1, ...rest] = part;
     for (let i = b0; i < b1; i++) spent.add(i);
@@ -834,6 +866,8 @@ export function craft(d: Drawing): Drawing {
         division,
         [Number(across ?? 1), Number(down ?? 1)],
       );
+      if (sill !== "none" && Math.abs(yaw) < 0.01)
+        stain(d, b, x, y - h / 2 - 0.09, w + 0.2, 0.9 + 0.5 * Math.abs(Math.sin(x * 9)), marks.washed);
     } else if (kind === "door") {
       const [type, frame, leaf, division, behind, , , transom, , sidelights, glass, face] = look;
       doorParts(
@@ -856,7 +890,7 @@ export function craft(d: Drawing): Drawing {
     else if (kind === "arch")
       archParts(put, w, h, look[0], look[1], Number(look[2]), look[3], look[4], random);
     else if (kind === "crest") crestParts(put, w, h, look[0], look[1]);
-    else if (kind === "cap")
+    else if (kind === "cap") {
       capParts(
         put,
         w,
@@ -866,10 +900,12 @@ export function craft(d: Drawing): Drawing {
         d.brick,
         d.surface ?? 0,
       );
-    else if (kind === "cornice") corniceParts(put, w, look[0]);
+      if (Math.abs(yaw) < 0.01)
+        stain(d, b, x, y - 0.1 - 0.15 * Number(look[1] ?? 0), w, 1.1, marks.dripped);
+    } else if (kind === "cornice") corniceParts(put, w, look[0]);
     else if (kind === "deck")
       deckParts(put, w, h, Number(look[0]), look[1], look[2], look[3]);
-    else if (kind === "fixture") fixtureParts(put, h, look[0], look[1]);
+    else if (kind === "fixture") fixtureParts(put, h, look[0], look[1], numbers[plates.indexOf(part)]);
     else if (kind === "ivy") {
       // Leaves lie flat on the wall and thin out towards the edges.
       const leaves = Math.min(700, Math.round(w * h * 95));
