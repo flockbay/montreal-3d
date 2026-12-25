@@ -27,8 +27,8 @@ async function tour(browser, width, height, from, to) {
   });
   const errors = [];
   const watch = (view) => {
-    // A busy machine can take a minute to open a page that is sound.
-    view.setDefaultTimeout(120000);
+    // A busy machine can take minutes to open a page that is sound.
+    view.setDefaultTimeout(300000);
     view.on("pageerror", (e) => errors.push(e.message));
     view.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
@@ -97,20 +97,29 @@ async function tour(browser, width, height, from, to) {
 }
 (async () => {
   drawings = await stops();
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM,
-    args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
-  });
-  try {
-    // Two visitors share the route, one on a phone and one at a desk.
-    const half = drawings.length >> 1;
-    await Promise.all([
-      tour(browser, 390, 844, 0, half),
-      tour(browser, 1440, 900, half, drawings.length),
-    ]);
-  } finally {
-    await browser.close();
-  }
+  const launch = () =>
+    chromium.launch({
+      executablePath: process.env.CHROMIUM,
+      args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
+    });
+  // Two visitors share the route, one on a phone and one at a desk. Each walks
+  // it in legs with a browser of its own, so that memory stays bounded.
+  const half = drawings.length >> 1;
+  const leg = 150;
+  const walk = async (width, height, from, to) => {
+    for (let at = from; at < to; at += leg) {
+      const browser = await launch();
+      try {
+        await tour(browser, width, height, at, Math.min(at + leg, to));
+      } finally {
+        await browser.close();
+      }
+    }
+  };
+  await Promise.all([
+    walk(390, 844, 0, half),
+    walk(1440, 900, half, drawings.length),
+  ]);
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;

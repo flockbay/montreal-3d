@@ -176,9 +176,10 @@ export function walkers(
     for (const r of rounds) {
       const dx = home[0] + w.dx - r.x,
         dz = home[1] + w.dz - r.z,
-        d = Math.hypot(dx, dz),
-        room = r.radius + 0.3;
-      if (d >= room || r.of === w || !d) continue;
+        room = r.radius + 0.3,
+        square = dx * dx + dz * dz;
+      if (square >= room * room || r.of === w || !square) continue;
+      const d = Math.sqrt(square);
       // Two who meet pass each other on the right.
       const ux = dx / d + s * -0.35 * (pace ? 1 : 0),
         uz = dz / d + c * 0.35 * (pace ? 1 : 0);
@@ -265,22 +266,7 @@ export function walkers(
      */
     advance(dt: number, clock: number, street: Round[], threats: Round[]) {
       const rounds = [...street, ...[...all].map(partOf)];
-      const near = new Map<number, Round[]>();
-      const key = (x: number, z: number) =>
-        Math.floor(x / 8) * 8192 + Math.floor(z / 8);
-      for (const r of rounds)
-        for (const i of [-8, 0, 8])
-          for (const j of [-8, 0, 8]) {
-            const k = key(r.x + i, r.z + j);
-            const here = near.get(k);
-            if (here) here.push(r);
-            else near.set(k, [r]);
-          }
-      for (const w of all) {
-        // Before a street everything that comes counts, elsewhere only what is close.
-        const close = w.s > w.way.path.long - 1;
-        step(w, dt, clock, close ? rounds : (near.get(key(w.x, w.z)) ?? []), threats);
-      }
+      for (const w of all) step(w, dt, clock, rounds, threats);
     },
   };
 }

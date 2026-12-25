@@ -5,7 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { colourOf, cycle, turnsAt } from "./app/villeray/bustle/lights.ts";
 import { bend, headingAt, pointAt, path } from "./app/villeray/bustle/path.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
-import { roundsOf, traffic } from "./app/villeray/bustle/traffic.ts";
+import { traffic } from "./app/villeray/bustle/traffic.ts";
 
 const life = JSON.parse(
   gunzipSync(readFileSync("public/district/streetlife.bin")),
@@ -92,7 +92,7 @@ test("cars and bicycles keep moving and never touch", () => {
     looks = 0,
     longest = 0;
   watch(420, 11, (all, t) => {
-    const parts = [...all.movers].map((m) => [m, roundsOf(m)]);
+    const parts = [...all.movers].map((m) => [m, m.rounds]);
     parts.forEach(([m, a], i) => {
       looks++;
       if (m.pace > 0.5) moving++;
@@ -238,7 +238,7 @@ function stroll(seconds, seed, each) {
   }
   const dt = 1 / 30;
   for (let t = 0; t < seconds; t += dt) {
-    const rounds = [...cars.movers].flatMap(roundsOf);
+    const rounds = [...cars.movers].flatMap((m) => m.rounds);
     people.advance(dt, cars.clock, rounds, []);
     cars.advance(dt, [...people.all].flatMap(seenAs));
     each(people, cars, t);
@@ -261,7 +261,7 @@ test("people cross with the light, and cars let them", () => {
       if (p) jump = Math.max(jump, Math.hypot(w.x - p[0], w.z - p[1]));
       last.set(w, [w.x, w.z]);
       for (const m of cars.movers)
-        for (const r of roundsOf(m))
+        for (const r of m.rounds)
           if (m.pace > 0.3 && Math.hypot(r.x - w.x, r.z - w.z) < r.radius + 0.1) hit++;
     }
   });

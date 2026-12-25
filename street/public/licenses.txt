@@ -81,6 +81,22 @@ repainted, simplified and given Québec plates.
 https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5
 https://creativecommons.org/licenses/by/4.0/
 
+People and cyclists: Microsoft Rocketbox avatars and motions, MIT License. Sixteen of
+them, simplified, with smaller pictures and a riding pose made by this project.
+Copyright (c) 2020 Microsoft Corporation.
+https://github.com/microsoft/Microsoft-Rocketbox
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+and associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions: The above copyright notice and this
+permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 Skies
 Poly Haven, CC0. Resized HDR panoramas split into a picture and a brightness map.
 https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky

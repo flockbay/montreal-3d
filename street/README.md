@@ -67,6 +67,8 @@ The 20 most common species and two named hybrids account for 11,291 trees. We co
 
 Press Drive to take the nearest parked car. W, A, S and D or the arrow keys drive, the space bar is the handbrake, H the horn and E gets in and out. On a phone, slide a thumb on the pad to steer. Run `node drive-walk.cjs https://montreal3d.com` after a change to `app/villeray/driving`.
 
+While someone plays, `app/villeray/bustle` fills the streets around them with traffic, cyclists and people. `node --test bustle.test.mjs` watches them for some minutes. `neighbourhood/people_bake.py` and `people_sheet.sh` make `public/people` from the Rocketbox avatars.
+
 [Start a walk at Parc Jarry in autumn](https://montreal3d.com/?q=pique+nique+jarry&view=street&season=autumn). Use the season icon beside Search to change the scene without moving the camera. Links accept `season=spring`, `summer` (default), `autumn` or `winter`. The colours, sun angle and snow cover are artistic presets. The separate guided walk has fixed materials. Run `node seasons-walk.cjs https://montreal3d.com` from the street directory to check all four views and the façade tour.
 
 Rebuild after changing the district or façade geometry. On the mini, run these commands from the repository root before the Next.js build. The compiler checks each position against the public district file before joining records by their order. Keep the inventory and district files together.

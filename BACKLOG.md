@@ -33,9 +33,8 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [ ] Measure memory and frame time on a real iPhone.
 - [ ] Halve the draw calls of a close view: each holds up to 1.4 MB on the graphics chip ([why](LEARNINGS.md#moving-memory)).
 - [x] [Drive the parked cars in the browser](LEARNINGS.md#driving).
-- [ ] Traffic that follows the lanes and stops at the lights and signs. Not yet asked for.
+- [x] [Traffic, cyclists and people around the driver](LEARNINGS.md#street-life). Cars do not yet drive around something that blocks their lane.
 - [ ] A test of a few blocks and one car in Unreal, if driving in the browser is fun. It needs an Epic account and disk space.
-- [ ] Add a few people, if they can look right up close.
 - [x] [Read 804 more homes on six streets](LEARNINGS.md#six-streets). 733 drawn.
 - [x] [Read the remaining homes with five city panoramas without leaves](LEARNINGS.md#main-streets).
 - [ ] Read the fronts narrower than 4.4 m.

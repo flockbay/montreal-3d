@@ -683,6 +683,8 @@ export default function Viewer() {
                 the arrow keys, the space bar for the handbrake and H for the
                 horn. E gets you out, and into another car when you stand beside
                 it. On a phone, slide a thumb on the pad to steer.
+                Traffic, cyclists and people come out while you drive. They
+                are invented; the streets, lights and signs are not.
               </p>
               <p>
                 These drafts use street photos by the Ville de Montréal and

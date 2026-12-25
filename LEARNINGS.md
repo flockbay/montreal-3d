@@ -1009,4 +1009,22 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 
 **Limitations.** No real iPhone was measured. Hedges, trees in back yards and bicycle racks let the car through. A thin tree stops a car as firmly as a thick one, and nothing shows damage. Without traffic or people the streets are quiet.
 
-**Next test.** Drive on a real iPhone, then decide about traffic.
+**Next test.** Drive on a real iPhone.
+
+<a id="street-life"></a>
+
+## Traffic, cyclists and people
+
+*25 December 2026*
+
+**Question.** Can the streets fill with life while someone drives, on a phone too, without a collision that nobody meant?
+
+**Inputs.** The street axes with their widths, lanes and one-way directions, 435 traffic lights and 368 stop signs that the viewer already had. Sixteen people of Microsoft Rocketbox (MIT) with their walking, standing and running motions.
+
+**Method.** [Lanes](street/app/villeray/bustle/streets.ts) come from the axes and are joined by smooth bends. [Every mover](street/app/villeray/bustle/traffic.ts) looks along its own path for anything in the way and holds the bend it takes, so that crossing paths never fill together. [People](street/app/villeray/bustle/walkers.ts) follow a line along the sidewalk that avoids posts, cross with the light and jump aside. Everyone comes and goes where nobody looks. The 593 cars that stood in the lanes are the traffic. [People](street/app/villeray/bustle/crowd.ts) are three draws, one per level, moved by their bones in the vertex shader, and their shadows are thirteen bars worked out for each point of the ground.
+
+**Outcome.** In minutes of simulated traffic with 44 cars, 10 bicycles and 40 walkers nobody touched, ran a red light or passed a stop sign without halting. A moment of all this takes about 0.2 ms on the mini. The people add 1.4 MB, plus 0.3 MB of pictures on phones and 0.9 MB on desktops, fetched at the first drive.
+
+**What failed first.** A car and a bicycle turning right side by side blocked each other for minutes, and left turns waited through several lights. One of the two now waits, and left turns go when the others stop.
+
+**Limitations.** Traffic waits behind a car that blocks its lane instead of driving around it. Cyclists do not put a foot down at a light. There are no children, dogs or strollers. No real iPhone was measured.

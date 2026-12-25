@@ -8,7 +8,7 @@ import { footways, onWay, type Footway } from "./footways.ts";
 import { pointAt } from "./path.ts";
 import { framesAt, type PeopleModels } from "./peopleModels.ts";
 import { streets, type Lane, type StreetPlan } from "./streets.ts";
-import { roundsOf, traffic, type Mover, type Round } from "./traffic.ts";
+import { traffic, type Mover, type Round } from "./traffic.ts";
 import { seenAs, walkers, type Walker } from "./walkers.ts";
 
 type Sees = (x: number, y: number, z: number, radius: number) => boolean;
@@ -186,7 +186,8 @@ export function bustle(
       .sort((a, b) => a.seen - b.seen);
     return choice[0].who;
   }
-  let nextSlot = 0;
+  let nextSlot = 0,
+    beat = 1;
 
   function populate(x: number, z: number, sees: Sees | undefined) {
     const tries = sees ? 3 : 700;
@@ -310,9 +311,13 @@ export function bustle(
         // The first people are there when they are first drawn.
         populate(x, z, undefined);
       }
-      look(x, z);
-      populate(x, z, sees);
-      if (models) atStops(x, z);
+      // Newcomers can wait a moment.
+      if ((beat += dt) > 0.12) {
+        beat = 0;
+        look(x, z);
+        populate(x, z, sees);
+        if (models) atStops(x, z);
+      }
       const others: Round[] = [],
         threats: Round[] = [];
       const stands = (
@@ -363,8 +368,9 @@ export function bustle(
         }
       }
 
-      const bodies = [...cars.movers].flatMap(roundsOf);
-      people.advance(dt, cars.clock, [...others, ...bodies], threats);
+      const street = [...others];
+      for (const m of cars.movers) for (const r of m.rounds) street.push(r);
+      people.advance(dt, cars.clock, street, threats);
       for (const w of people.all) others.push(...seenAs(w));
       const gone = cars.advance(dt, others);
       const impatient: number[] = [];

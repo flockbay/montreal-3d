@@ -42,6 +42,8 @@ export type Mover = {
   x: number;
   z: number;
   heading: number;
+  /** The round parts that stand for it, moved along with it. */
+  rounds: Round[];
 };
 
 const habits = {
@@ -60,6 +62,8 @@ export function traffic(town: Streets, luck: () => number = Math.random) {
   const holders = new Map<Turning, Set<Mover>>();
   const waiting = new Map<number, Set<Mover>>();
   let clock = luck() * 40;
+  const near: Round[] = [],
+    rounds: Round[] = [];
 
   const hold = (t: Turning, m: Mover) => {
     if (!holders.has(t)) holders.set(t, new Set());
@@ -98,6 +102,7 @@ export function traffic(town: Streets, luck: () => number = Math.random) {
     m.x = (x + u) / 2;
     m.z = (z + v) / 2;
     m.heading = Math.atan2(z - v, u - x);
+    trace(m);
   }
   /** Metres from the front of a mover to the line at the end of its lane. */
   const toLine = (m: Mover) => m.leg.path.long - m.s - m.long;
@@ -106,6 +111,21 @@ export function traffic(town: Streets, luck: () => number = Math.random) {
   function clearAcross(m: Mover, t: Turning) {
     for (const other of t.crossed)
       for (const who of holders.get(other) ?? []) if (who !== m) return false;
+    // A car and a bicycle never turn side by side.
+    if (Math.abs(t.turn) > 0.4)
+      for (const who of holders.get(t) ?? [])
+        if (who !== m && who.kind !== m.kind) return false;
+    // A car that turns right lets the bicycles beside it go first.
+    if (m.kind === "car" && t.turn < -0.4)
+      for (const who of movers)
+        if (
+          who.kind === "bicycle" &&
+          who.leg.lane === t.from &&
+          who.pace > 1 &&
+          who.s > m.s - 12 &&
+          (who.next?.turn ?? 0) > t.turn + 0.4
+        )
+          return false;
     const rule = t.from.rule;
     for (const other of t.crossed) {
       const theirs = other.from.rule;
@@ -144,7 +164,10 @@ export function traffic(town: Streets, luck: () => number = Math.random) {
     if (rule.kind === "light") {
       const colour = colourOf(rule.turn, rule.group, clock);
       const reach = m.pace ** 2 / (2 * habits[m.kind].brake * 1.25);
-      if (colour === "red" || (colour === "yellow" && reach < far)) return false;
+      // Who waited to turn left goes when the others stop.
+      const last = m.halted > 1 && t.turn > 0.4;
+      if (colour === "red" || (colour === "yellow" && reach < far && !last))
+        return false;
     }
     if (rule.kind === "stop") {
       if (m.halted < 0.7) return false;
@@ -185,26 +208,29 @@ export function traffic(town: Streets, luck: () => number = Math.random) {
     const habit = habits[m.kind];
     const far = 4 + m.pace * 1.5 + m.pace ** 2 / (2 * habit.brake);
     const [cx, cz] = along(m, m.long + far / 2);
-    const near = rounds.filter(
-      (r) =>
-        r.of !== m &&
-        (r.x - cx) ** 2 + (r.z - cz) ** 2 < (far / 2 + r.radius + 6) ** 2,
-    );
+    const c = Math.cos(m.heading),
+      s = -Math.sin(m.heading);
+    const beside = Math.abs((m.leg.turning ?? m.next)?.turn ?? 0) > 0.4 ? -0.9 : 0.5;
+    near.length = 0;
+    for (const r of rounds) {
+      const reach = far / 2 + r.radius + 4;
+      if (r.of === m || (r.x - cx) ** 2 + (r.z - cz) ** 2 > reach * reach) continue;
+      // What stands right beside is no longer in the way, unless this one turns across it.
+      if ((r.x - m.x) * c + (r.z - m.z) * s > m.long * beside) near.push(r);
+    }
     if (!near.length) return;
     let last = along(m, m.long * 0.4);
     // Its own front end counts too, so that nobody drives into what stands beside it.
     for (let d = m.long - m.wide; d <= m.long + far; d += 0.9) {
       const here = along(m, d + m.wide * 0.2);
       for (const r of near) {
-        const off = Math.hypot(r.x - here[0], r.z - here[1]);
-        if (off > m.wide + r.radius + 0.16) continue;
+        const dx = r.x - here[0],
+          dz = r.z - here[1],
+          room = m.wide + r.radius + 0.16;
+        if (dx * dx + dz * dz > room * room) continue;
         const long = Math.hypot(here[0] - last[0], here[1] - last[1]) || 1;
         const same =
           ((here[0] - last[0]) * r.vx + (here[1] - last[1]) * r.vz) / long;
-        // What stands right beside and falls behind is no longer in the way.
-        const c = Math.cos(m.heading),
-          s = -Math.sin(m.heading);
-        if ((r.x - m.x) * c + (r.z - m.z) * s < m.long * 0.5) continue;
         return {
           gap: Math.max(0, d - m.long - Math.max(0, r.radius * 0.5)),
           pace: Math.max(0, same),
@@ -264,8 +290,8 @@ export function traffic(town: Streets, luck: () => number = Math.random) {
       const other = front.of as Partial<Mover>;
       if (
         movers.has(front.of as Mover) &&
-        m.stuck > 6 &&
-        other.stuck! > 3 &&
+        m.stuck > 4 &&
+        other.stuck! > 0.5 &&
         m.stuck > other.stuck! &&
         other.blocker === m
       )
@@ -340,6 +366,7 @@ export function traffic(town: Streets, luck: () => number = Math.random) {
         x: 0,
         z: 0,
         heading: 0,
+        rounds: [],
       };
       enter(m, m.leg, s);
       m.before = undefined;
@@ -391,8 +418,9 @@ export function traffic(town: Streets, luck: () => number = Math.random) {
      */
     advance(dt: number, others: Round[]) {
       clock += dt;
-      const rounds = [...others];
-      for (const m of movers) rounds.push(...roundsOf(m));
+      rounds.length = 0;
+      for (const r of others) rounds.push(r);
+      for (const m of movers) for (const r of m.rounds) rounds.push(r);
       const gone: Mover[] = [];
       for (const m of movers) if (!step(m, dt, rounds)) gone.push(m);
       gone.forEach(leave);
@@ -402,17 +430,17 @@ export function traffic(town: Streets, luck: () => number = Math.random) {
 }
 export type Traffic = ReturnType<typeof traffic>;
 
-/** The round parts that stand for a mover. */
-export function roundsOf(m: Mover): Round[] {
+const parts = { car: [-1, -0.33, 0.33, 1], bicycle: [-0.7, 0.7] } as const;
+/** Moves the round parts of a mover to where it is. */
+function trace(m: Mover) {
   const c = Math.cos(m.heading),
     s = -Math.sin(m.heading);
   const reach = m.long - m.wide;
-  return (m.kind === "car" ? [-1, -0.33, 0.33, 1] : [-0.7, 0.7]).map((t) => ({
-    x: m.x + c * reach * t,
-    z: m.z + s * reach * t,
-    radius: m.wide,
-    vx: c * m.pace,
-    vz: s * m.pace,
-    of: m,
-  }));
+  parts[m.kind].forEach((t, i) => {
+    const r = (m.rounds[i] ??= { x: 0, z: 0, radius: m.wide, vx: 0, vz: 0, of: m });
+    r.x = m.x + c * reach * t;
+    r.z = m.z + s * reach * t;
+    r.vx = c * m.pace;
+    r.vz = s * m.pace;
+  });
 }
