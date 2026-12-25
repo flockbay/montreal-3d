@@ -1170,3 +1170,18 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** No photo settles one block of Henri-Julien near (667, 981), where the sources are opposed, nor two blocks of De Liège Est and one each of De Castelnau Est and Saint-Urbain that only the Géobase calls one-way. They follow OpenStreetMap, as traffic does. Christophe-Colomb has two lanes each way in OpenStreetMap, but one fits beside the room kept for its cycle track.
 
 **Next test.** Read the arrow signs in photos of those blocks.
+<a id="crashes"></a>
+
+## 2026-12-25 | Can every car in the street be pushed, dented and wrecked at no cost to the others?
+
+**Question.** Only the driven car had a body, and it slid along the rest. Can parked cars and traffic crash like in Grand Theft Auto, and keep their damage, within a drawing scheme that has one shape per model?
+
+**Method.** [Bodies](street/app/villeray/driving/pile.ts) exist only while something moves them, with a mass by size and an outline of eight corners. [Contacts](street/app/villeray/driving/contact.ts) trade momentum by impulses with friction and bounce, in steps short enough for 120 km/h. [Damage](street/app/villeray/driving/dents.ts) is a lattice of 12 by 4 by 6 offsets per hurt car, 1.2 kB, that the shader of the cars reads to move metal, scratch paint and break glass and lamps. The outline shrinks with it.
+
+**Outcome.** Tests hold momentum, energy, chains of five and a pile of 24 cars that comes to rest. A pile of 30 takes 0.05 ms a frame on average and 0.17 ms at worst on the mini. Nine crashes in a row at 80 km/h show no longer frames than the same drive without them.
+
+**What failed first.** Two bumpers that meet flat have two contacts close together, and solving one before the other turned both cars. Such contacts are now merged into one in their middle. A regular pattern of creases looked like quilting, so folds follow noise. Cyclists who only steered away were still hit, and now also brake or hurry.
+
+**Limitations.** Cars tip on two wheels and never roll over. Bumpers sag and do not come off. No real iPhone was measured.
+
+**Next test.** Drive on a real iPhone, and set the strength of the damage by playing.

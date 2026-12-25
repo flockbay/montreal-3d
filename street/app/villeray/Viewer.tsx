@@ -200,10 +200,12 @@ function Pause({
   scene,
   device,
   gaze,
+  hurt,
 }: {
   scene: Scene;
   device: Helmed["device"];
   gaze: Helmed["gaze"];
+  hurt: boolean;
 }) {
   const held = device !== "keys";
   return (
@@ -263,6 +265,11 @@ function Pause({
         <button onClick={() => scene?.rise()}>
           {held && <Button on={device} sign="leave" />} To the map
         </button>
+        {hurt && (
+          <button onClick={() => scene.repair()}>
+            {held && <Button on={device} sign="view" />} Repair the car
+          </button>
+        )}
       </div>
     </div>
   );
@@ -270,7 +277,7 @@ function Pause({
 /** The controls of a car: a pad for one thumb, pedals for the other, or a reminder of the keys. */
 function Wheel({
   scene,
-  helmed: { device, paused, silent, gaze },
+  helmed: { device, paused, silent, gaze, hurt },
   children,
 }: {
   scene?: Scene;
@@ -312,7 +319,7 @@ function Wheel({
         {children}
       </div>
       {scene && paused ? (
-        <Pause scene={scene} device={device} gaze={gaze} />
+        <Pause scene={scene} device={device} gaze={gaze} hurt={hurt} />
       ) : (
         <>
           <p className={s.keys} key={device} data-pad={held}>
@@ -425,6 +432,7 @@ export default function Viewer() {
   const [helmed, setHelmed] = useState<Helmed>({
     device: "keys",
     paused: false,
+    hurt: false,
     silent: false,
     gaze: gazeNow(),
   });

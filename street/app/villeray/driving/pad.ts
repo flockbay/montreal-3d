@@ -156,6 +156,10 @@ export function shakeOf(g: Gauges, winter = false): Shake | undefined {
     const hard = Math.min(1, g.knock / 13);
     return { strong: 0.25 + 0.75 * hard, weak: 0.2 + 0.5 * hard, length: 110 + 260 * hard };
   }
+  if (g.scrape > 2) {
+    const rough = Math.min(1, g.scrape / 14);
+    return { strong: 0.1 + 0.25 * rough, weak: 0.3 + 0.4 * rough, length: 120 };
+  }
   if (g.kerb)
     return { strong: 0.42 * g.kerb, weak: 0.5 * g.kerb, length: 90 };
   const pace = Math.abs(g.pace);

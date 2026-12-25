@@ -39,6 +39,7 @@ import { solidPosts, trunkOf } from "./driving/posts";
 import { fallout } from "./driving/fallout";
 import { lumber, type Lumber } from "./driving/lumber";
 import { lightThings } from "./driving/loose";
+import { pileup, type Pile } from "./driving/pile";
 import { carToTake, ride, type Ride } from "./driving/ride";
 import { carSound, noSound, type CarSound } from "./driving/sound";
 import { views } from "./driving/follower";
@@ -54,6 +55,8 @@ import {
   type Make,
 } from "./driving/pad";
 import { whirl } from "./driving/whirl";
+import { aftermath, type Aftermath } from "./driving/aftermath";
+import { sparks, type Sparks } from "./driving/sparks";
 import { drivenTown, type DrivenTown } from "./driving/town";
 import { pavement } from "./pavement";
 import * as T from "three";
@@ -104,6 +107,8 @@ export type Helmed = {
   paused: boolean;
   /** The browser plays no sound before a key, a click or a tap. */
   silent: boolean;
+  /** The game is paused, and the car has been in a crash. */
+  hurt: boolean;
   gaze: Gaze;
 };
 /** The dials of the car: speed in metres per second, the gear and the share of the red line. */
@@ -508,7 +513,12 @@ export async function start(
     trail: ReturnType<typeof whirl> | undefined,
     // What a car does to trees and shrubs.
     timber: Lumber | undefined,
+    air: ReturnType<typeof fallout> | undefined,
     roads: DrivenTown | undefined,
+    pile: Pile | undefined,
+    // What crashes throw about.
+    embers: Sparks | undefined,
+    debris: Aftermath | undefined,
     fenced = false,
     things: ReturnType<typeof lightThings> | undefined;
   // A controller is only known by asking it, over and over.
@@ -527,12 +537,14 @@ export async function start(
     device: "keys",
     paused: false,
     silent: false,
+    hurt: false,
     gaze: gazeNow(),
   };
   /** Tells the page which signs to show, when that changes. */
   function tellHelm(device = helmed.device) {
     helmed.device = device;
     helmed.paused = paused;
+    helmed.hurt = paused && Boolean(wheel && life.street()?.fleet.marks?.harm(wheel.at.car));
     helmed.gaze = gazeNow();
     helmed.silent =
       device !== "keys" && navigator.userActivation?.hasBeenActive === false;
@@ -572,6 +584,7 @@ export async function start(
       } else if (!wheel) continue;
       else if (press === "pause") pause(!paused);
       else if (press === "view" && !paused) changeView();
+      else if (press === "view" && paused) repair();
       else if (press === "cross" && paused) pause(false);
       else if (press === "circle" && paused) rise();
       else if (paused && (press === "less" || press === "more"))
@@ -1133,8 +1146,19 @@ export async function start(
   /** The traffic and the people go on for a moment. */
   function bustle(dt: number) {
     const { x, z } = wheel?.at.me ?? camera.position;
+    // A car that someone jumped out of rolls on.
+    if (!wheel) {
+      if (pile!.advance(dt).length) light.renew();
+      trail!.drift(dt);
+    }
+    embers!.drift(dt);
+    debris!.advance(dt, x, z);
+    for (let i = 0; i < pile!.clashing; i++) {
+      const clash = pile!.clashes[i];
+      if (clash.a !== wheel?.at.car && clash.b !== wheel?.at.car) heard?.clash(clash, clash.hard);
+    }
     if (!wheel && timber?.advance(dt)) light.renew();
-    const honks = life.advance(dt, wheel?.at, x, z, sight, light.direction);
+    const honks = life.advance(dt, wheel?.at, x, z, sight, light.direction, pile!);
     for (const by of honks) heard?.honk(by);
     heard?.around(dt, { x: camera.position.x, z: camera.position.z, yaw }, {
       passers: life.passers(),
@@ -1234,6 +1258,12 @@ export async function start(
     tellHelm();
     turn();
   }
+  /** Makes the car at hand whole, and drives on. */
+  function repair() {
+    if (!wheel) return;
+    pile!.mend(wheel.at.car);
+    pause(false);
+  }
   /** Leaves the game for the map above. */
   function rise() {
     const { x, z } = target();
@@ -1294,7 +1324,7 @@ export async function start(
       for (const { x, z, height, index, girth } of trees.yards)
         if (height > 1.5 && !onRoad(x, z) && !street.fleet.nearby(x, z, 3.2).length)
           roads.solid.post([x, z, trunkOf(height), { index, girth }]);
-      const air = fallout(phone);
+      air = fallout(phone);
       timber = lumber(trees, air, roads.level);
       await poised(air);
       world.add(air);
@@ -1312,6 +1342,7 @@ export async function start(
     things ??= lightThings(street.things);
     if (!trail) {
       trail = whirl(phone);
+      trail.add((embers = sparks(phone)));
       await poised(trail);
       world.add(trail);
       changed = true;
@@ -1330,13 +1361,13 @@ export async function start(
     forward = thumb = 0;
     paused = false;
     trail.lift();
+    const hold = () => (paths.snow.value > 0.5 ? 0.5 : 1);
+    pile ??= pileup(street.fleet, roads, hold, life.speedOf);
+    debris ??= aftermath(street.fleet, pile, air!, embers!, roads.level, trail.puff);
     walking = true;
     orbit.enabled = false;
     wheel = {
-      at: ride(street.fleet, car, roads, () =>
-        paths.snow.value > 0.5 ? 0.5 : 1,
-        life.speedOf,
-      ),
+      at: ride(street.fleet, car, roads, hold, life.speedOf, pile),
       sound,
       mute,
     };
@@ -1352,6 +1383,7 @@ export async function start(
   function leaveCar() {
     if (!wheel) return;
     wheel.sound.park();
+    wheel.at.leave();
     motors.stop();
     lens.look.follow(undefined);
     wheel = undefined;
@@ -1371,8 +1403,10 @@ export async function start(
     roads?.solid.stand();
     if (timber?.stand()) light.renew();
     if (!life.playing()) return;
+    pile?.end();
     life.hush();
     trail?.clear();
+    embers?.clear();
     light.renew();
   }
   /** Gets out of the car and stands beside it. */
@@ -2060,6 +2094,7 @@ export async function start(
     drive,
     getOut,
     pause,
+    repair,
     gaze,
     rise,
     changeView,
