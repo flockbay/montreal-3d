@@ -24,9 +24,9 @@ export type MasonTasks = {
   };
   /** The fronts of a region in outline. */
   outline: (region: string) => Load;
-  /** Buildings by block, plainly or with everything on them. */
   /** Stairs, porches and fences in a square of fronts, as lines on the ground. */
   solids: (x: number, z: number) => [number, number, number, number][];
+  /** Buildings by block, plainly or with everything on them. */
   plain: (key: string) => Load;
   full: (key: string) => { load: Load; chunks: Chunk[] };
   municipal: () => Load;
@@ -50,31 +50,36 @@ export function mason(
   phone: boolean,
   signal: AbortSignal,
 ) {
-  // A mason holds every drawing, which a phone can hardly spare. One without work goes home, and
-  // the next task calls another.
-  const { ask, first: opened } = crew<MasonTasks, ReturnType<MasonTasks["open"]>>(
-    () => new Worker(new URL("./mason.worker.ts", import.meta.url), { type: "module" }),
-    (ask) => {
-      const built = ask("open", records, phone, location.origin);
-      // Each file is read there while the others are still on their way.
-      const handed = names.map(async (name) => ask("file", name, await files[name]));
-      return Promise.all([built, ...handed]).then(([answer]) => answer);
-    },
-    phone ? 8000 : 60000,
-    signal,
-  );
+  // A mason holds what it has read, which a phone can hardly spare. One without work goes home,
+  // and the next task calls another.
+  const hire = () =>
+    crew<MasonTasks, ReturnType<MasonTasks["open"]>>(
+      () => new Worker(new URL("./mason.worker.ts", import.meta.url), { type: "module" }),
+      (ask) => {
+        const built = ask("open", records, phone, location.origin);
+        // Each file is read there while the others are still on their way.
+        const handed = names.map(async (name) => ask("file", name, await files[name]));
+        return Promise.all([built, ...handed]).then(([answer]) => answer);
+      },
+      phone ? 8000 : 60000,
+      signal,
+    );
+  // One raises the buildings while the other makes their fronts, so neither waits for the other.
+  const { ask, first: opened } = hire(),
+    { ask: askJoiner, first: joining } = hire();
+  joining.catch(() => {});
   const join: Joiner & Drafter = {
     async full(x, z) {
-      const { full, plants } = await ask("frontsFull", x, z);
+      const { full, plants } = await askJoiner("frontsFull", x, z);
       return { full: unpack(full), plants: unpack(plants) };
     },
-    plain: async (x, z) => unpack(await ask("frontsPlain", x, z)),
-    outline: async (region) => unpack(await ask("outline", region)),
+    plain: async (x, z) => unpack(await askJoiner("frontsPlain", x, z)),
+    outline: async (region) => unpack(await askJoiner("outline", region)),
   };
   return {
     opened,
     join,
-    solids: (x: number, z: number) => ask("solids", x, z),
+    solids: (x: number, z: number) => askJoiner("solids", x, z),
     plain: (key: string) => ask("plain", key),
     full: (key: string) => ask("full", key),
     municipal: () => ask("municipal"),
@@ -83,7 +88,7 @@ export function mason(
       return (group.children[0] as T.Mesh).geometry;
     },
     approach: (x: number, z: number, near: number) =>
-      ask("approach", x, z, near),
+      askJoiner("approach", x, z, near),
   };
 }
 export type Mason = Awaited<ReturnType<typeof mason>>;
