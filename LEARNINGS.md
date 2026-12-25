@@ -1226,3 +1226,13 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 - *Cost.* With and without the wall in turns: no difference beyond the noise of a shared machine (10.1 and 10.1 ms filling the screen on a desktop). Not measured on a real iPhone.
 
 **Limits.** Streets beyond are only painted, so grass there drives like asphalt. Trees and the motorway's columns out there are not solid.
+
+### Windows and kerbs for the plain city beyond the zone (2026-12-25)
+
+**Question.** Why did the windows of the plain buildings dissolve into speckle up close, and what can the streets there have for little?
+
+- *Speckle.* The place along a wall was the product of world coordinates of 1 to 2 km and a direction taken from screen derivatives, whose tiny noise then moved a window by decimetres from pixel to pixel. The place is now the distance from the wall's own corner, which every triangle of the wall knows. The chance that gives a window its blind was noisy for a similar reason, and is now worked out once per corner. Each edge covers its exact share of a pixel. Colours are stored in half the space, which makes room for each wall's length and height, so windows are spread evenly and none is cut.
+- *Kerbs.* Finding kerbs in the painted ground gave wavy lines, worst on phones at 4 m per pixel. `neighbourhood/plain_streets.py` uses the OpenStreetMap lines the ground was painted from, so both agree. The district's own sidewalk code lays them within 90 m of the viewer.
+- *Cost.* 119 kB to download. Frame times and buffers before and after lie within the noise of a shared machine.
+
+**Limits.** Only primary, secondary and tertiary streets with traffic both ways have a centre line, always solid yellow. Sidewalks are 2.2 m wide everywhere and run on across lanes and driveways. A car does not feel these kerbs.

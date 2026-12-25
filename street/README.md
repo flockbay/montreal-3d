@@ -130,4 +130,4 @@ After the web build, stage only the blocks named in app/route-data.json and app/
 
 ## The zone built in detail
 
-`app/villeray/zone.json` holds its name and outline, which the wall of light follows. After the map grows, run `python -m neighbourhood.zone <name>` from the repository root (it needs numpy and shapely, and reads `public/district/district.bin` and `public/around/around.bin`).
+`app/villeray/zone.json` holds its name and outline, which the wall of light follows. After the map grows, run `python -m neighbourhood.zone <name>` from the repository root (it needs numpy and shapely, and reads `public/district/district.bin` and `public/around/around.bin`). Then run `python -m neighbourhood.plain_streets <folder with roads.json>` in the Python environment of the transfer notes: it writes the sidewalks, roadways and centre lines outside that outline to `public/around/streets.bin`.
