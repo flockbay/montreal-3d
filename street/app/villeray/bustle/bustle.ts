@@ -9,7 +9,7 @@ import { footways, onWay, type Footway } from "./footways.ts";
 import { pointAt } from "./path.ts";
 import { framesAt, type PeopleModels } from "./peopleModels.ts";
 import { streets, type Lane, type StreetPlan } from "./streets.ts";
-import { traffic, type Mover, type Round } from "./traffic.ts";
+import { swerve, traffic, type Mover, type Round } from "./traffic.ts";
 import { seenAs, walkers, type Walker } from "./walkers.ts";
 
 type Sees = (x: number, y: number, z: number, radius: number) => boolean;
@@ -401,6 +401,7 @@ export function bustle(
       for (const m of cars.movers) for (const r of m.rounds) street.push(r);
       people.advance(dt, cars.clock, street, threats);
       for (const w of people.all) others.push(...seenAs(w));
+      for (const m of cars.movers) if (m.kind === "bicycle") swerve(m, threats, dt);
       const gone = cars.advance(dt, others);
       const impatient: Mover[] = [];
       for (const m of [...cars.movers, ...gone]) {

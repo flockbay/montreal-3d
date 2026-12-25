@@ -5,7 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { colourOf, cycle, turnsAt } from "./app/villeray/bustle/lights.ts";
 import { bend, headingAt, pointAt, path } from "./app/villeray/bustle/path.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
-import { traffic } from "./app/villeray/bustle/traffic.ts";
+import { swerve, traffic } from "./app/villeray/bustle/traffic.ts";
 
 const life = JSON.parse(
   gunzipSync(readFileSync("public/district/streetlife.bin")),
@@ -335,6 +335,7 @@ test("a walker jumps out of the way of a car on the sidewalk", () => {
 const { bustle } = await import("./app/villeray/bustle/bustle.ts");
 const { drivenTown } = await import("./app/villeray/driving/town.ts");
 const { ride } = await import("./app/villeray/driving/ride.ts");
+const { pileup } = await import("./app/villeray/driving/pile.ts");
 
 const { framesAt, peopleModels } = await import(
   "./app/villeray/bustle/peopleModels.ts"
@@ -395,6 +396,62 @@ function lively(seed) {
   return { all, fleet, ground, restless, rows, before };
 }
 const unseen = () => false;
+const { dents } = await import("./app/villeray/driving/dents.ts");
+/** Someone at the wheel who runs into a car of the traffic from behind, this much faster than it goes. */
+function ram(seed, faster) {
+  const town = lively(seed),
+    { all, fleet, ground } = town;
+  fleet.marks = dents(16);
+  const mine = fleet.nearby(165, 554, 60).find((n) => !life.cars[n][5]);
+  const at = ride(fleet, mine, ground, () => 1, all.speedOf);
+  all.start(at.me.x, at.me.z);
+  all.advance(1 / 60, at.me.x, at.me.z, at, unseen);
+  const target = [...all.moving()].find((n) => Math.hypot(...(all.speedOf(n) ?? [0])) > 3);
+  const [x, , z, h] = fleet.row(target),
+    c = Math.cos(h),
+    s = -Math.sin(h),
+    pace = Math.hypot(...all.speedOf(target)) + faster;
+  Object.assign(at.me, { x: x - c * 5.2, z: z - s * 5.2, heading: h, vx: c * pace, vz: s * pace });
+  const go = (seconds, each = () => {}) => {
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      at.advance(1 / 60, { pedal: 0, wheel: 0, handbrake: true });
+      all.advance(1 / 60, at.me.x, at.me.z, at, unseen);
+      each(t);
+    }
+  };
+  return { ...town, at, target, go, away: () => Object.assign(at.me, { x: x - c * 45, z: z - s * 45, vx: 0, vz: 0 }) };
+}
+
+test("a car that is badly hit stays where it is with its hazard lights on, and is whole after the game", () => {
+  const { all, fleet, target, go, away, rows, before } = ram(3, 17);
+  go(3);
+  away();
+  assert.ok(fleet.marks.harm(target).total > 0.3);
+  let blinking = 0;
+  go(25, () => (blinking += fleet.row(target)[5] > 64 ? 1 : 0));
+  assert.ok(blinking > 1200, String(blinking));
+  assert.equal(all.speedOf(target), undefined, "never drives on");
+  all.rest();
+  fleet.marks.mendAll();
+  assert.deepEqual([...fleet.row(target)], [...before.subarray(target * 8, target * 8 + 8)]);
+});
+test("a parked car that was shoved is put back once nobody sees it", () => {
+  const { all, fleet, ground, restless, before } = lively(5);
+  fleet.marks = dents(16);
+  const far = fleet.nearby(165, 554, 400).find((n) => !life.cars[n][5] && Math.hypot(fleet.row(n)[0] - 165, fleet.row(n)[2] - 554) > 200);
+  const pile = pileup(fleet, ground, () => 1, all.speedOf);
+  all.start(165, 554);
+  const row = fleet.row(far);
+  pile.leave(far, { vx: 3, vz: 0, spin: 1 });
+  let moved = 0;
+  for (let t = 0; t < 8; t += 1 / 60) {
+    pile.advance(1 / 60);
+    if (pile.awake.size) moved = Math.max(moved, Math.abs(row[0] - before[far * 8]));
+    all.advance(1 / 60, 165, 554, undefined, unseen, pile);
+  }
+  assert.ok(moved > 0.3 && !restless.includes(far));
+  assert.deepEqual([...row], [...before.subarray(far * 8, far * 8 + 8)]);
+});
 
 test("the streets fill up around a driver, and are as before when the game ends", () => {
   const { all, rows, before, fleet } = lively(9);
@@ -435,6 +492,23 @@ test("nobody appears where someone looks", () => {
   assert.equal(popped, 0);
 });
 
+test("a cyclist swerves out of the way of a car, and comes back", () => {
+  for (const pace of [6, 14, 24])
+    for (const [way, off] of [[0, 0], [0, 0.6], [Math.PI, -0.3], [1.3, 0.2]]) {
+      const m = { x: -12.5, z: 0, heading: 0, pace: 5, aside: 0 };
+      const c = Math.cos(way), s = -Math.sin(way);
+      let closest = 9;
+      for (let t = -2.5; t < 5; t += 1 / 60) {
+        m.x += m.pace / 60;
+        m.z = m.aside;
+        const r = { x: c * pace * t - s * off, z: s * pace * t + c * off, radius: 0.9, vx: c * pace, vz: s * pace };
+        swerve(m, [r], 1 / 60);
+        closest = Math.min(closest, Math.hypot(m.x - r.x, m.z - r.z));
+      }
+      assert.ok(closest > 1.25, `${closest} m from a car at ${pace} m/s, way ${way}`);
+      assert.ok(Math.abs(m.aside) < 0.3, "comes back");
+    }
+});
 test("a car that the driver hits is pushed, and drives on later", () => {
   const { all, fleet, ground } = lively(3);
   const mine = fleet.nearby(165, 554, 60).find((n) => !life.cars[n][5]);

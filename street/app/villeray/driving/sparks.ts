@@ -44,14 +44,14 @@ export function sparks(phone: boolean) {
       s.vertexShader.replace("#include <project_vertex>", `
         float age=(clock-born.w)/way.w, t=clock-born.w;
         float alive=step(0.,age)*step(age,1.);
-        vec4 head=viewMatrix*vec4(flown(max(t,0.)),1.), tail=viewMatrix*vec4(flown(max(t-.022,0.)),1.);
+        vec4 head=viewMatrix*vec4(flown(max(t,0.)),1.), tail=viewMatrix*vec4(flown(max(t-.013,0.)),1.);
         vec2 along=head.xy/head.z-tail.xy/tail.z;
         vec2 aside=length(along)>1e-6?normalize(vec2(along.y,-along.x)):vec2(1.,0.);
         // Never thinner than a dot of the picture.
         float thick=max(.006,-head.z*.0011)*alive;
         vec4 mvPosition=mix(tail,head,position.y);
         mvPosition.xy+=aside*position.x*thick;
-        heat=mix(vec3(9.,5.2,2.),vec3(3.2,.55,.05),age)*(1.-age*age)*(.35+.65*position.y);
+        heat=mix(vec3(30.,17.,7.),vec3(10.,2.,.2),age)*(1.-age*age)*(.35+.65*position.y);
         gl_Position=projectionMatrix*mvPosition;`);
     s.fragmentShader =
       "varying vec3 heat;\n" +

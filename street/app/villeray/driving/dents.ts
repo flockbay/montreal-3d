@@ -35,7 +35,7 @@ const { long: I, tall: J, wide: K } = grid;
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
 
 /** How far the front gives way at a change of speed. */
-export const crumple = (speed: number) => clamp((speed - 1.2) * 0.036, 0, 0.46);
+export const crumple = (speed: number) => clamp((speed - 1.2) * 0.05, 0, 0.56);
 
 /**
  * The damage of up to so many cars. Each has a loose net of points around it, and a record of how
@@ -145,11 +145,11 @@ export function dents(cars: number) {
             press(n + 2, pushed * dz, limitZ);
             // What is shoved together from the front rises behind it, and the edge sags.
             const fold = Math.exp(-(((inward - 0.75) / 0.42) ** 2)) * clamp((y - 0.4) * 2, 0, 1) * clamp(1.9 - y, 0, 1);
-            press(n + 1, deep * near * along * (0.62 * fold - (inward < 0.2 && y < 0.3 ? 0.3 : 0)), 0.2);
-            wear(n + 3, near * low * Math.exp(-inward / 0.32) * (0.16 + speed * 0.045) * share);
+            press(n + 1, deep * near * along * (0.8 * fold - (inward < 0.2 && y < 0.3 ? 0.3 : 0)), 0.2);
+            wear(n + 3, near * low * Math.exp(-inward / 0.32) * (0.2 + speed * 0.06) * share);
             // Glass above it cracks from the jolt.
             if (speed > 7 && y > 0.8 && y < 1.6)
-              wear(n + 3, (speed - 6) * 0.05 * share * near * clamp(1 - inward / 2.2, 0, 1));
+              wear(n + 3, (speed - 5) * 0.075 * share * near * clamp(1 - inward / 2.2, 0, 1));
           }
       r.harm.total = Math.min(1, r.harm.total + Math.max(0, speed - 1.5) * 0.045 * share);
       weigh(r);

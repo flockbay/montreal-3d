@@ -105,8 +105,10 @@ const dented = `
 /** Folds of bent metal, as a height without a size. The same in the shape and in its shading. */
 const creases = `
   float crease(vec3 p){
-    float a=abs(sin(p.x*7.1+p.z*4.3+sin(p.y*6.+p.z*3.)*1.3)), b=abs(sin(p.z*8.7-p.x*5.3+p.y*7.9+sin(p.x*4.)*1.1));
-    return a*.6+b*.4;
+    // One family of sharp folds that wander, fade out here and there, and a few softer ones across.
+    float a=abs(sin(p.x*5.9+p.z*2.1+p.y*2.4+2.1*sin(p.z*2.3+p.y*3.7+.8)+.9*sin(p.x*3.1-p.z*5.3)));
+    float b=.5+.5*sin(p.z*6.7-p.x*2.9+p.y*8.3+1.8*sin(p.x*2.7+1.9));
+    return a*(.5+.4*b)+.18*b;
   }
 `;
 
@@ -204,7 +206,7 @@ const fetchVertex = `
         vec3(0.,0.,1.)+(dentAt(still+vec3(0.,0.,e),model,scar).xyz-bent.xyz)/e);
       facing=normalize(mat3(cross(turned[1],turned[2]),cross(turned[2],turned[0]),cross(turned[0],turned[1]))*facing);
       harm=vec2(bent.w,length(bent.xyz));
-      own+=bent.xyz+vec3(.4,1.,.4)*(crease(still)-.6)*min(.07,harm.y*.3);
+      own+=bent.xyz+vec3(.4,1.,.4)*(crease(still)-.55)*min(.11,harm.y*.42);
       // A mirror breaks off.
       if(abs(still.z)>room[model].y+.012&&still.y>room[model].z*.5&&bent.w>.32) own=vec3(still.x,.6,0.);
     }
@@ -264,16 +266,16 @@ const surfaces = `
       // A web of cracks, whose pieces fall out where it is worst.
       float worst=harm.x+harm.y*.6;
       vec3 web=shatter(flatly*(kind==${parts.glass}?7.:16.));
-      cracked=smoothstep(.2,.32,worst)*(1.-smoothstep(.0,.05+.05*worst,web.x))*(.55+.45*step(web.y,worst*1.6));
+      cracked=smoothstep(.2,.32,worst)*(1.-smoothstep(.02,.05+.09*worst+fwidth(flatly.y)*7.,web.x))*(.55+.45*step(web.y,worst*1.6));
       gone=step(web.y,(worst-.5)*1.5);
-      body=mix(body,vec3(.62,.66,.66),cracked); rough=mix(rough,.55,cracked);
+      body=mix(body,vec3(.78,.83,.83),cracked); rough=mix(rough,.55,cracked);
       if(gone>.5){ body=vec3(.012); polish=0.; rough=.9; cracked=0.; }
     } else if(kind==${parts.lamp}||kind==${parts.glow}||kind==${parts.bulb}||kind==${parts.amber}){
       body*=1.-.8*broken; polish*=1.-broken; rough=mix(rough,.8,broken); metal*=1.-broken;
     } else if(kind!=${parts.inside}&&kind!=${parts.tyre}&&kind!=${parts.plate}){
       // Long scratches the way it slid, and rubber or paint of the other one over them.
       float along=lump(vec2(carPoint.y*85.,(carPoint.x+carPoint.z)*1.7)), wide=lump(vec2(carPoint.y*11.,(carPoint.x-carPoint.z)*2.3));
-      float bare=smoothstep(1.02-harm.x*.8,1.12-harm.x*.75,along*.55+wide*.45+harm.y*.35);
+      float bare=smoothstep(1.04-harm.x*.7,1.14-harm.x*.65,along*.55+wide*.45+harm.y*.35);
       float smear=smoothstep(.95-harm.x*.75,1.15-harm.x*.6,wide*.8+along*.2);
       body=mix(body,vec3(.018),smear*.75);
       body=mix(body,mix(vec3(.13,.125,.12),vec3(.42,.42,.43),along),bare);
@@ -395,7 +397,7 @@ function dress(
         if(harm.y>.004){
           // The folds between the corners of the shape, felt out a dot to the side and a dot up.
           vec3 px=dFdx(carPoint.xyz), py=dFdy(carPoint.xyz), vx=dFdx(-vViewPosition), vy=dFdy(-vViewPosition);
-          float deep=min(.05,harm.y*.24)*(1.-smoothstep(.02,.09,length(px)+length(py)));
+          float deep=min(.09,harm.y*.42)*(1.-smoothstep(.02,.09,length(px)+length(py)));
           float here=crease(carPoint.xyz);
           vec2 slope=vec2(crease(carPoint.xyz+px)-here,crease(carPoint.xyz+py)-here)*deep;
           vec3 r1=cross(vy,normal), r2=cross(normal,vx);
