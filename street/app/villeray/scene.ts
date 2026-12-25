@@ -940,7 +940,9 @@ export async function start(
     let arrived = false;
     if (r < 165 && Math.hypot(t.x - center[0], t.z - center[1]) > 32) {
       dress(t.x, t.z);
-      surround(t.x, t.z);
+      // Fronts take a moment to make, so a car has them made where it will be by then.
+      const lead = wheel ? T.MathUtils.clamp(wheel.at.pace * 1.5, -30, 30) : 0;
+      surround(t.x - Math.sin(yaw) * lead, t.z - Math.cos(yaw) * lead);
       arrived = true;
       center = [t.x, t.z];
       light.renew();
