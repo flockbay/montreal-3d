@@ -76,7 +76,7 @@ Fences, gates, sheds, weeds and yard things along the back lanes are drawn by th
 project on the city's lot lines (assessment units, CC BY 4.0). No record shows their kind.
 BIXI Montréal, GBFS open data: station places and sizes.
 https://gbfs.velobixi.com/gbfs/gbfs.json
-Cars: twelve models, simplified, repainted, without badges, names, police and company
+Cars: eleven models, simplified, repainted, without badges, names, police and company
 markings, and given Québec plates. The makers of the real cars have no part in this.
 Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/):
 "Mazda 3 Hatchback" by Antonis_zks
@@ -95,8 +95,6 @@ BlenderKit Royalty Free (https://www.blenderkit.com/docs/licenses/):
 "NYPD Toyota Camry" and "Taxi" by Suzanne studio
 https://www.blenderkit.com/asset-gallery-detail/113a1553-9cbc-4d8a-a90c-3555a5da0e73/
 https://www.blenderkit.com/asset-gallery-detail/222f3511-34c3-4dee-bf5d-298cc0091434/
-"2004 Chevrolet Lumina SS PL" by Pierre-Louis Baril
-https://www.blenderkit.com/asset-gallery-detail/2dc512b1-e1f3-4e2c-8e94-bd90eecb35d9/
 "Toyota Land Cruiser 200" by Kentik khudosovtsev
 https://www.blenderkit.com/asset-gallery-detail/d3613434-6921-4062-b469-441363eba17d/
 "Ford Raptor 2020" by AmJViZ

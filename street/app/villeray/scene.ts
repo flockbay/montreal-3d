@@ -1251,6 +1251,8 @@ export async function start(
       world.add(trail);
       changed = true;
     }
+    // The first car of a visit is looked at the longest.
+    if (opening) street.fleet.spruce?.(car);
     const [u, , v] = street.fleet.row(car);
     await life.wake(roads, u, v, car);
     if (signal.aborted || wheel) {

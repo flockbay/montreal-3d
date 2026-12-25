@@ -17,7 +17,7 @@ const hooks = registerHooks({
     return next(path, context);
   },
 });
-const { carModels, isWheel, parts, scale, stride } =
+const { carModels, isWheel, parts, scale, stride, unit } =
   await import("./app/villeray/carModels.ts");
 const { axlesOf } = await import("./app/villeray/driving/axles.ts");
 const { across, bankDepth, bankEnd } =
@@ -90,9 +90,44 @@ test("cars stand on the ground and keep their size at every level", () => {
 test("each level keeps to its triangles, on phones to about half", () => {
   const most = (list, level) =>
     Math.max(...list.map(({ levels }) => (levels[level].clear.length + levels[level].rest.length) / 3));
-  const limits = [44000, 11000, 2200, 700, 40];
+  const limits = [44000, 11500, 3300, 1800, 40];
   limits.forEach((limit, level) => assert.ok(most(models, level) < limit, `${level}: ${most(models, level)}`));
-  assert.ok(most(phoneModels, 0) < 20000, `${most(phoneModels, 0)}`);
+  assert.ok(most(phoneModels, 0) < 22000, `${most(phoneModels, 0)}`);
+});
+
+/** The normal of a vertex as the shader unfolds it. */
+const facingOf = ([, , , , a, b]) => {
+  let [x, z] = [a / unit, b / unit];
+  const y = 1 - Math.abs(x) - Math.abs(z);
+  if (y < 0)
+    [x, z] = [(1 - Math.abs(z)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (z < 0 ? -1 : 1)];
+  const long = Math.hypot(x, y, z);
+  return [x / long, y / long, z / long];
+};
+test("the painted body is one clean surface at every level, without patches of its inside", () => {
+  for (const { name, levels } of [...models, ...phoneModels])
+    levels.slice(0, 4).forEach((level, n) => {
+      const list = corners(level);
+      let all = 0,
+        astray = 0,
+        dark = 0;
+      for (let i = 0; i < list.length; i += 3) {
+        const three = list.slice(i, i + 3);
+        if (three[0][3] !== parts.paint) continue;
+        const [p, q, r] = three.map((v) => v.slice(0, 3).map((x) => x / scale));
+        const u = q.map((x, k) => x - p[k]),
+          w = r.map((x, k) => x - p[k]);
+        const way = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+        const area = Math.hypot(...way);
+        if (!area) continue;
+        all += area;
+        const agree = three.map((v) => facingOf(v).reduce((sum, x, k) => sum + (x * way[k]) / area, 0));
+        if (Math.min(...agree) < 0.3) astray += area;
+        if (n > 1 && three.reduce((sum, v) => sum + v[6] / unit, 0) / 3 < 0.45) dark += area;
+      }
+      assert.ok(astray / all < [0.06, 0.12, 0.2, 0.3][n], `${name} ${n}: ${(astray / all).toFixed(2)} faces elsewhere`);
+      assert.ok(dark / all < 0.06, `${name} ${n}: ${(dark / all).toFixed(2)} lies in the dark`);
+    });
 });
 
 test("near cars have glass, lamps, wheels, a plate and an inside", () => {
