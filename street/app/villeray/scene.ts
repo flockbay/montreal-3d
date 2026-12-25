@@ -36,6 +36,7 @@ import { pavementHeight, sidewalkRise } from "./slabs";
 import { solidPosts } from "./driving/posts";
 import { lightThings } from "./driving/loose";
 import { carToTake, ride, type Ride } from "./driving/ride";
+import { gaugesOf } from "./driving/gauges";
 import { carSound, type CarSound } from "./driving/sound";
 import { drivenTown, type DrivenTown } from "./driving/town";
 import { pavement } from "./pavement";
@@ -436,7 +437,9 @@ export async function start(
     forward = 0;
   const keys = new Set<string>();
   // Someone at the wheel. They count as walking, with their eye behind the car.
-  let wheel: { at: Ride; sound: CarSound } | undefined,
+  let wheel: { at: Ride; sound: CarSound; gauges: ReturnType<typeof gaugesOf> } | undefined,
+    // What is heard in the streets, from the first drive until the game ends.
+    heard: CarSound | undefined,
     // A thumb on the wheel, from -1 to the right to 1 to the left.
     thumb = 0,
     jolt = 0,
@@ -934,11 +937,17 @@ export async function start(
   function bustle(dt: number) {
     const { x, z } = wheel?.at.me ?? camera.position;
     const honks = life.advance(dt, wheel?.at, x, z, sight, light.direction);
-    for (const away of honks) wheel?.sound.honk(away);
+    for (const by of honks) heard?.honk(by);
+    heard?.around(dt, { x: camera.position.x, z: camera.position.z, yaw }, {
+      passers: life.passers(),
+      season: current,
+      crossing: life.crossing(x, z),
+      foot: wheel ? undefined : roads!.under(x, z),
+    });
     turn();
   }
   /** One frame at the wheel. */
-  function driveOn({ at, sound }: NonNullable<typeof wheel>, dt: number) {
+  function driveOn({ at, sound, gauges }: NonNullable<typeof wheel>, dt: number) {
     const held = (...names: string[]) =>
       Number(names.some((name) => keys.has(name)));
     const controls = {
@@ -956,20 +965,24 @@ export async function start(
     for (const [kind, row] of things!.struck(at.me)) {
       life.knockOver(kind, row, at.me);
       hit = Math.max(hit, Math.abs(at.pace) * 0.35);
+      sound.fell(kind, at.pace);
       at.me.vx *= 0.95;
       at.me.vz *= 0.95;
       changed = true;
     }
     const fallen = life.tumble(dt);
     if (rested.length || fallen) light.renew();
-    sound.follow(
+    const now = gauges(
+      dt,
       at.pace,
-      Math.max(0, controls.pedal * (at.pace < -0.5 ? -1 : 1)),
+      Math.max(0, at.pace > 0.6 ? controls.pedal : Math.abs(controls.pedal)),
       at.me.slide,
-      keys.has("h"),
-      under === "grass" || paths.snow.value > 0.5,
+      under,
+      paths.snow.value > 0.5 ? 0.5 : 1,
+      knock,
     );
-    if (hit > 0.8) sound.knock(hit);
+    sound.follow(now, { honking: keys.has("h"), van: life.isVan(at.car) });
+    sound.knock(now.knock);
     jolt = Math.max(jolt * Math.exp(-7 * dt), Math.min(0.16, hit * 0.012));
     const from = camera.position.clone();
     const { eye, at: aim } = at.chase(dt);
@@ -992,12 +1005,19 @@ export async function start(
   async function drive(reach = 60) {
     if (wheel) return true;
     // Phones only play what was started by the tap itself.
-    const sound = carSound();
+    const sound = (heard ??= carSound());
+    sound.wake();
+    /** Nobody drives after all. */
+    const silence = () => {
+      if (life.playing()) return;
+      sound.stop();
+      heard = undefined;
+    };
     await life.bikes;
     const street = life.street(),
       { x, z } = target();
     if (!street || signal.aborted || wheel) {
-      sound.stop();
+      silence();
       return Boolean(wheel);
     }
     roads ??= drivenTown(
@@ -1020,14 +1040,14 @@ export async function start(
         ? undefined
         : carToTake(street.fleet, x, z, 500, onRoad));
     if (car === undefined) {
-      sound.stop();
+      silence();
       return false;
     }
     things ??= lightThings(street.things);
     const [u, , v] = street.fleet.row(car);
     await life.wake(roads, u, v, car);
     if (signal.aborted || wheel) {
-      sound.stop();
+      silence();
       return Boolean(wheel);
     }
     navigation.cancel();
@@ -1041,6 +1061,7 @@ export async function start(
         life.speedOf,
       ),
       sound,
+      gauges: gaugesOf(),
     };
     select(null);
     light.renew();
@@ -1050,7 +1071,7 @@ export async function start(
   /** Leaves the car where it is. */
   function leaveCar() {
     if (!wheel) return;
-    wheel.sound.stop();
+    wheel.sound.park();
     wheel = undefined;
     thumb = 0;
     keys.clear();
@@ -1061,6 +1082,8 @@ export async function start(
   /** Ends the game: the streets are as quiet as before. */
   function goHome() {
     leaveCar();
+    heard?.stop();
+    heard = undefined;
     if (!life.playing()) return;
     life.hush();
     light.renew();
@@ -1568,7 +1591,7 @@ export async function start(
   } else if (location.hash === "#overview") overview();
   else orbitAt(165, 530, 365, -0.7, 0.91);
   signal.addEventListener("abort", () => {
-    wheel?.sound.stop();
+    heard?.stop();
     cancelAnimationFrame(frame);
     orbit.dispose();
     texture.dispose();

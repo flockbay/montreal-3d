@@ -19,6 +19,8 @@ import { carShade } from "./driving/shade";
 import type { Ride } from "./driving/ride";
 import { bustle, usual, type Bustle } from "./bustle/bustle";
 import { bicycles } from "./bustle/bicycles";
+import { walkLeft } from "./bustle/lights";
+import type { Passer } from "./driving/passing";
 import { crowd, type Crowd } from "./bustle/crowd";
 import { signalLamps } from "./bustle/lamps";
 import type { DrivenTown } from "./driving/town";
@@ -76,6 +78,9 @@ export function streetLife(
   beneath.visible = shade.visible = false;
   // Where a walker was set down, and what is kept out of that first picture.
   let landed: ReturnType<typeof clearing> | undefined;
+  /** A tall car with a slower engine. */
+  const isVan = (car: number) =>
+    cars!.heights[Math.floor(cars!.fleet.row(car)[4])] > 1.8;
   // Someone on foot never stands inside a car.
   const crowded = (x: number, z: number, heading: number) =>
     alongCar(x, z, heading).some(
@@ -348,6 +353,37 @@ export function streetLife(
     },
     /** Whether the streets are alive. */
     playing: () => playing,
+    /** The cars on their way, for the ear. */
+    passers(): Passer[] {
+      if (!about || !cars || !playing) return [];
+      return [...about.movers].flatMap(({ kind, slot, x, z, heading, pace }) =>
+        kind === "car"
+          ? {
+              id: slot,
+              x,
+              z,
+              vx: Math.cos(heading) * pace,
+              vz: -Math.sin(heading) * pace,
+              van: isVan(slot),
+            }
+          : [],
+      );
+    },
+    isVan,
+    /** The nearest signals with a green light for people on foot. */
+    crossing(x: number, z: number) {
+      if (!about || !playing) return;
+      let least = 45,
+        best: { x: number; z: number } | undefined;
+      for (const turn of about.turns.values())
+        for (const [u, v, , , group] of turn.signals) {
+          const away = Math.hypot(u - x, v - z);
+          if (away > least || walkLeft(turn, group, about.clock()) < 6) continue;
+          least = away;
+          best = { x: u, z: v };
+        }
+      return best;
+    },
     /** How fast a car goes that someone else drives. */
     speedOf: (car: number) => about?.speedOf(car),
     /** Sends everyone home. */
@@ -361,8 +397,8 @@ export function streetLife(
       if (folk) folk.visible = false;
     },
     /**
-     * Moves everyone on around the viewer, with the car that they drive if they do. Says how far
-     * off someone honks.
+     * Moves everyone on around the viewer, with the car that they drive if they do. Says who honks
+     * or rings.
      */
     advance(
       dt: number,
@@ -407,7 +443,7 @@ export function streetLife(
       folk?.draw(figures, eye, seen, sun);
       bikesAbout.draw(folk ? about.bicycles() : []);
       lamps!.show(x, z, phone ? 85 : 125, about.clock());
-      return honks;
+      return honks.map(({ kind, slot, x, z }) => ({ id: slot, x, z, bell: kind === "bicycle" }));
     },
     setPaint(on: boolean) {
       painted = on;

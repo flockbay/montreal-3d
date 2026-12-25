@@ -10,6 +10,7 @@ import {
 } from "react";
 import { frontHeight, search, type Place } from "./geo";
 import { start, type Scene } from "./scene";
+import { isQuiet, setQuiet } from "./driving/quiet";
 import {
   evidenceLabel,
   loadTrial,
@@ -45,6 +46,8 @@ const icons = {
   arrow: "M4 12h16 M14 6l6 6-6 6",
   car: "M3 17v-4l2.2-5.4A2 2 0 0 1 7 6.3h10a2 2 0 0 1 1.8 1.3L21 13v4z M3 13h18 M5 17v2 M19 17v2 M7 15h.5 M16.5 15h.5",
   leave: "M14 4h5v16h-5 M4 12h10 M10 8l4 4-4 4",
+  sound: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z M15.5 9a4.2 4.2 0 0 1 0 6 M18 6.5a7.8 7.8 0 0 1 0 11",
+  silent: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z M16 9.5l5 5 M21 9.5l-5 5",
   info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 11v6 M12 7v.5",
 };
 function Icon({ id }: { id: keyof typeof icons }) {
@@ -98,6 +101,36 @@ function BikeKey() {
       <i />
       Shared
     </div>
+  );
+}
+/** Turns the sound off and on again. M does the same. */
+function Hush() {
+  const [quiet, hush] = useState(isQuiet);
+  const flip = () => {
+    setQuiet(!isQuiet());
+    hush(isQuiet());
+  };
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "m" || e.repeat || e.metaKey || e.ctrlKey) return;
+      if (!(e.target as HTMLElement).closest?.("input,select,textarea")) flip();
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, []);
+  const name = quiet ? "Sound on" : "Sound off";
+  return (
+    <button
+      aria-label={name}
+      title={name + " (M)"}
+      onClick={(e) => {
+        // The space bar is the handbrake.
+        e.currentTarget.blur();
+        flip();
+      }}
+    >
+      <Icon id={quiet ? "silent" : "sound"} />
+    </button>
   );
 }
 /** The controls of a car: a pad for one thumb, pedals for the other, or a reminder of the keys. */
@@ -195,6 +228,8 @@ export default function Viewer() {
     [walking, walk] = useState(false),
     [error, fail] = useState(false);
   const [driving, drive] = useState(false);
+  // Once someone has driven, the streets are heard on foot as well.
+  const [played, play] = useState(false);
   const speed = useRef<HTMLElement>(null),
     pace = useRef(0);
   const [bikes, ride] = useState(false),
@@ -250,6 +285,8 @@ export default function Viewer() {
             setFlat(flat);
             walk(street);
             drive(going !== undefined);
+            if (going !== undefined) play(true);
+            else if (!street) play(false);
             pace.current = Math.round(Math.abs(going ?? 0) * 3.6);
             if (speed.current) speed.current.textContent = String(pace.current);
           },
@@ -1023,6 +1060,7 @@ export default function Viewer() {
             <Icon id="leave" />
             <span>Get out</span>
           </button>
+          <Hush />
         </Wheel>
       )}
       <div className={s.zoom} hidden={driving}>
@@ -1053,6 +1091,7 @@ export default function Viewer() {
             </button>
           </>
         )}
+        {walking && played && !driving && <Hush />}
         {walking &&
           [1, -1].map((direction) => (
             <button

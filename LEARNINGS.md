@@ -1028,3 +1028,22 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **What failed first.** A car and a bicycle turning right side by side blocked each other for minutes, and left turns waited through several lights. One of the two now waits, and left turns go when the others stop.
 
 **Limitations.** Cyclists do not put a foot down at a light. There are no children, dogs or strollers. No real iPhone was measured.
+**Next test.** Drive on a real iPhone, then decide about traffic.
+
+<a id="street-sounds"></a>
+
+## 2026-12-25 | Can recordings that anyone may use make driving sound like a good game?
+
+**Question.** The first engine was three oscillators and sounded like a toy. Can free recordings replace it, small enough for a phone?
+
+**Inputs.** 31 recordings from Freesound, each marked CC0 on its own page (listed in `licenses.txt`). None gives an engine at steady speeds under load, but several have its speed rise and fall.
+
+**Method.** [The scripts](street/sounds/README.md) follow the firing of the cylinders through a recording, play it back at the pace that keeps the engine even, and join whole turns into loops of 1.2 to 2.4 seconds. The small car mixes contact microphones on a Mini with the exhaust of a Mazda; the van is a Mercedes diesel. [Seven recordings with the throttle open or at idle and three with it closed](street/app/villeray/driving/engineLoops.ts) blend by engine speed and load for the small car, fewer for the van. They begin with the same stroke, so the lines of a spectrogram run through every change of recording. Everything else hangs on [one mixer](street/app/villeray/driving/sound.ts): tyres by surface and slip, wind, knocks, horns, and up to six (three on phones) passing cars with place, distance and Doppler. A mark at the start of the sheet corrects for decoders that move the sound.
+
+**Outcome.** 82 seconds of sound in 470 kB of Opus or 589 kB of AAC, loaded after someone presses Drive. A scripted drive played by the same code against an offline clock measures -16.6 LUFS with a true peak of -4.5 dBFS; full throttle is about 9 LU louder than idle. Its spectrum lies between recordings of real cars.
+
+**What failed.** A loop cut from a rising engine swells once per round, although its pitch is even: each band of the spectrum needs its own steady level. A van under load at low speed was not found; those two loops are the pushed engine with a brighter tone. Distant voices and most recordings of audible signals had too much noise to use, so the crossing signal is two plain notes, as from its loudspeaker. Which crossings have one in Villeray is not known.
+
+**Limitations.** Judged by measurements and spectrograms, not by ear. No real iPhone was tried.
+
+**Next test.** Listen on an iPhone and with headphones, then set the balance between engine, tyres and street.
