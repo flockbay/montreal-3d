@@ -32,7 +32,9 @@ export function topple(
     s = -Math.sin(by.heading);
   // Off to the side of the car on which it stood.
   const aside = (tree.z - by.z) * c - (tree.x - by.x) * s;
-  const push = Math.max(-1, Math.min(1, aside / by.wide || Math.sign(slip))) * (0.4 + pace * 0.14);
+  // Even a tree right before the middle rolls off to one side.
+  const side = Math.sign(aside || slip || 1);
+  const push = side * Math.max(0.45, Math.min(1, Math.abs(aside) / by.wide)) * (0.5 + pace * 0.2);
   let vx = by.vx * 0.85 - s * push,
     vz = by.vz * 0.85 + c * push,
     vy = Math.min(2, pace * 0.1),

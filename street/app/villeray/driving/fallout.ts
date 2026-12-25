@@ -61,7 +61,8 @@ export function fallout(phone: boolean) {
         .replace("#include <beginnormal_vertex>", `${moving}
         vec3 objectNormal=normalize(vec3(-d*sin(tip),cos(tip)+.6,-c*sin(tip)));`)
         .replace("#include <begin_vertex>", `
-        vec3 transformed=flown+flat_*way.w*alive;
+        // Right before the lens a leaf would hide the street.
+        vec3 transformed=flown+flat_*way.w*alive*smoothstep(.9,3.2,distance(cameraPosition,flown));
         tint=hue.rgb; inLeaf=vec3(position.xz,chip);`);
     s.fragmentShader =
       "varying vec3 tint; varying vec3 inLeaf;\n" +

@@ -62,7 +62,7 @@ export function lumber(trees: Trees, air: Air, ground: (x: number, z: number) =>
             pose: () => ({ x: way.x, y: ground(way.x, way.z) + way.lift + p.trunk * 0.6 * Math.sin(way.tilt), z: way.z, lean: way.lean }),
           });
           air.stump(p.x, p.y, p.z, p.trunk);
-          shed(index, by, 110, 0.35);
+          shed(index, by, 170, 0.35);
           chips(one, 16);
           felt.broke = Math.max(felt.broke, girth);
           felt.jolt = Math.max(felt.jolt, paceLost(girth) * 2.2);
