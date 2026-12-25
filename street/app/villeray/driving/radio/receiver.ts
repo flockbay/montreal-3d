@@ -140,10 +140,12 @@ export function receiver({
       waiting = undefined;
       if (on) {
         noise.stop();
-        fade(0, 150, () => {
+        fade(0, 150);
+        // A busy page is late with every step of a fade, but only once with this.
+        waiting = later(() => {
           element.pause();
           waiting = later(drop, 6000);
-        });
+        }, 180);
         return;
       }
       if (!station) return;

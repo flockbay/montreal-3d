@@ -148,8 +148,7 @@ async function keys(browser) {
   await page.keyboard.press("m");
   await page.plays();
   await page.getByRole("button", { name: "Map", exact: true }).click();
-  await page.waitForTimeout(2000);
-  assert.ok((await heard(page)).paused, "silent above the map");
+  await page.waitForFunction(() => window.sets.at(-1).paused, null, { timeout: 8000 });
   // The next visit begins with the station that was left on, once the page is touched.
   await page.reload();
   await page.getByLabel("Speed").waitFor({ timeout: 60000 });
