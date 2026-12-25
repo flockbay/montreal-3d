@@ -570,26 +570,59 @@
 .dash {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   left: 50%;
   transform: translateX(-50%);
   bottom: max(24px, env(safe-area-inset-bottom));
-  padding: 5px 5px 5px 19px;
+  padding: 5px 5px 5px 16px;
 }
 .speed {
-  min-width: 106px;
-  font-size: 13px;
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  min-width: 128px;
+  padding-bottom: 5px;
   white-space: nowrap;
 }
+/* The turns of the engine, up to the red line. */
+.speed i {
+  position: absolute;
+  left: 2px;
+  right: 6px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #173e3726;
+}
+.speed i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 calc(100% - 100% * var(--revs, 0.13)) 0 0);
+  background: linear-gradient(90deg, var(--ink) 72%, var(--clay) 90%);
+}
 .speed b {
-  display: inline-block;
-  min-width: 54px;
-  margin-right: 3px;
+  min-width: 50px;
   text-align: right;
   font-size: 29px;
+  line-height: 1.1;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.5px;
+}
+.speed small {
+  margin-left: 4px;
+  font-size: 12px;
+}
+.speed em {
+  min-width: 15px;
+  margin: 0 7px 0 auto;
+  text-align: center;
+  font-style: normal;
+  font-size: 16px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 .dash button {
   padding: 0 14px;
@@ -612,19 +645,98 @@
   pointer-events: none;
   animation: fade 0.8s 9s forwards;
 }
-.keys kbd {
-  display: inline-block;
+.keys kbd,
+.pause kbd {
+  display: inline-grid;
+  place-items: center;
   min-width: 20px;
   margin: 0 1px;
   padding: 1px 5px;
-  border: 1px solid #fffdf466;
+  border: 1px solid currentColor;
   border-radius: 5px;
   font: inherit;
   font-weight: 650;
   text-align: center;
 }
-.keys kbd:nth-of-type(n + 5) {
+.keys > kbd:nth-of-type(n + 5) {
   margin-left: 12px;
+}
+.keys[data-pad="true"] {
+  display: flex;
+  gap: 6px 14px;
+}
+.keys kbd.sign,
+.pause kbd.sign,
+.drive kbd.sign {
+  display: inline-block;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  vertical-align: middle;
+}
+.drive kbd {
+  font: inherit;
+}
+.silent {
+  position: fixed;
+  left: 50%;
+  top: max(84px, calc(70px + env(safe-area-inset-top)));
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #10231fb8;
+  color: #fffdf4;
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+.map > .pause {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 20px 22px;
+  z-index: 3;
+}
+.pause h2 {
+  margin: 0 0 10px;
+  font-size: 21px;
+}
+.pause dl {
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+.pause dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 31px;
+  border-bottom: 1px solid #173e371f;
+}
+.pause dd {
+  margin: 0;
+}
+.pause .choices {
+  display: flex;
+  gap: 8px;
+}
+.pause .choices button {
+  flex: 1;
+  height: 48px;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 13px;
+  background: #dbe7da;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.pause .choices button:first-child {
+  background: var(--clay);
+  color: #fffdf4;
 }
 @keyframes fade {
   to {
@@ -641,11 +753,30 @@
     bottom: max(15px, env(safe-area-inset-bottom));
   }
 }
-@media (pointer: coarse) {
+/* With a mouse or a controller, the road before the car stays free. */
+@media (pointer: fine) and (min-width: 761px) {
+  .dash {
+    left: auto;
+    right: 24px;
+    transform: none;
+  }
   .keys {
+    bottom: max(24px, env(safe-area-inset-bottom));
+    left: 24px;
+    transform: none;
+  }
+}
+@media (max-width: 480px) {
+  .keys[data-pad="true"] {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+}
+@media (pointer: coarse) {
+  .keys[data-pad="false"] {
     display: none;
   }
-  .dash {
+  .dash[data-pad="false"] {
     bottom: calc(max(20px, env(safe-area-inset-bottom)) + 150px);
   }
   .map > .pad,
@@ -710,7 +841,7 @@
   }
 }
 @media (pointer: coarse) and (orientation: landscape) {
-  .dash {
+  .dash[data-pad="false"] {
     bottom: max(20px, env(safe-area-inset-bottom));
   }
   .map > .pad {

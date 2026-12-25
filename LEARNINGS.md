@@ -993,6 +993,26 @@ Rooftop equipment is placed by its whole turned footprint, 0.5 m inside its own 
 
 **Next test.** The same drag on a real iPhone.
 
+<a id="driving-feel"></a>
+
+## How driving feels, and a controller (25 December 2026)
+
+**Question.** What makes driving in a large commercial game feel heavy and precise, and how much of it does a flat car in the browser need?
+
+**Inputs.** Footage of GTA 6 and GTA 5 as players published it, looked at three frames a second. Nothing of it is in the project. The Gamepad specification, MDN's compatibility data, and the controller code of WebKit, Chromium and Firefox.
+
+**What the footage shows.** The eye is low, about two metres up and seven behind the middle of the car, and looks almost level: the horizon stands a little above the middle of the picture and the roof just under it. The car fills about a quarter of the width. In a bend the car swings to the outside of the picture and shows its flank, while the camera looks inward. In a slide the camera follows where the car goes, not its nose, so the car is seen from the side. Smoke is thin, in rags, and starts at the wheels. Only the edges of the picture smear. Brake lights are the brightest thing on the road.
+
+**Method.** [The car](street/app/villeray/driving/car.ts) has two axles whose tyres hold best at about eight degrees and share their grip between pushing and turning, five gears, and weight that moves to the nose or the tail. Below about 15 km/h the wheels simply go where they point, since the slip of a wheel that hardly rolls means nothing. Letting go of the wheel steers into a slide, and holding it with the throttle open keeps the slide going. [Springs](street/app/villeray/driving/suspension.ts) carry the body, and the wheels stay on the ground while it leans. The [camera](street/app/villeray/driving/follower.ts) hangs on springs too. [Smoke, snow and tyre marks](street/app/villeray/driving/whirl.ts) are two draw calls whose movement the graphics chip works out. The [controller](street/app/villeray/driving/pad.ts) is asked once a frame.
+
+**Found on the way.** The body used to lean into its bends. A camera that follows the nose makes a handbrake turn sickening, one that follows the way of the car does not. Smearing the picture when the camera turns is unpleasant as well, so only its travel smears.
+
+**Controllers.** Chrome and Safari give a DualSense the standard layout, and so does current Firefox. Older versions of Firefox list its buttons and axes as its cable tells them, which `pad.ts` reads too. According to the compatibility data, Safari on an iPhone has no vibration. A controller's button is no gesture for the browser: whoever starts with one hears nothing before a tap or a key, and the page says so.
+
+**Limitations.** No real controller was connected. Everything about it was tested with a made-up one, in Chrome alone. No real iPhone was used.
+
+**Next test.** A DualSense by Bluetooth in Chrome and Safari on the Mac, and in Safari on an iPhone.
+
 <a id="driving"></a>
 
 ## Driving a parked car

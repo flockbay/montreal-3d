@@ -1,6 +1,6 @@
 import type { Season } from "../seasons.ts";
 import { engineLoops, turnsOf, type Motor } from "./engineLoops.ts";
-import type { Gauges } from "./gauges.ts";
+import type { Gauges } from "./ride.ts";
 import type { Light } from "./loose.ts";
 import { heardFrom, nearestVoices, type Ear, type Passer } from "./passing.ts";
 import { isQuiet, onQuiet } from "./quiet.ts";

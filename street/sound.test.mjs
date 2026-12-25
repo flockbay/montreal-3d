@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
 import test from "node:test";
 import { engineLoops, turnsOf } from "./app/villeray/driving/engineLoops.ts";
-import { gaugesOf } from "./app/villeray/driving/gauges.ts";
 import { heardFrom, nearestVoices } from "./app/villeray/driving/passing.ts";
 import { sheet } from "./app/villeray/driving/soundSheet.ts";
 import { shiftOf } from "./app/villeray/driving/sounds.ts";
@@ -80,19 +79,4 @@ test("the nearest cars have the voices, and keep them", () => {
   assert.deepEqual(ids([car(1, 10), car(2, 20), car(3, 18)]), [1, 2]);
   assert.deepEqual(ids([car(1, 10), car(2, 20), car(3, 9)]), [1, 3]);
   assert.deepEqual(ids([car(3, 9), car(1, 200)]), [undefined, 3]);
-});
-
-test("the gauges rise and fall with every gear", () => {
-  const read = gaugesOf();
-  const gears = [];
-  let most = 0;
-  for (let i = 0; i < 600; i++) {
-    const now = read(1 / 60, i * 0.045, 1, 0, "road", 1, 0);
-    if (gears.at(-1) !== now.gear) gears.push(now.gear);
-    most = Math.max(most, now.turns);
-  }
-  assert.deepEqual(gears, [1, 2, 3, 4, 5]);
-  assert.ok(most < 6400 && most > 5000);
-  assert.ok(read(1 / 60, 10, 0, 0, "walk", 1, 0).kerb > 0.5);
-  assert.equal(read(1 / 60, 10, 0, 0, "walk", 1, 0).kerb, 0);
 });

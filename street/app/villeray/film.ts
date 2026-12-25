@@ -201,6 +201,10 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       adapt: { value: 0 },
       white: { value: new T.Vector3(1, 1, 1) },
       vivid: { value: 1.45 },
+      // How far the camera went since the last frame, and the car that goes along with it.
+      went: { value: new T.Vector3() },
+      along: { value: new T.Vector3() },
+      rush: { value: 0 },
     },
     `
     uniform sampler2D picture, corners, before;
@@ -208,6 +212,8 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     uniform vec3 white;
     uniform vec2 half_, cornerPart;
     uniform mat3 toWorld;
+    uniform vec3 went, along;
+    uniform float rush;
     uniform vec3 sunWay, air, glow;
     varying vec2 at;
     varying float metered;
@@ -234,8 +240,30 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       c = max( mix( vec3( dot( c, vec3( .2126, .7152, .0722 ) ) ), c, vivid ), 0. );
       return clamp( pow( max( back * c, 0. ), vec3( 2.2 ) ), 0., 1. );
     }
+    // The car itself is as sharp as when it stands.
+    bool ownCar( vec3 p ) { return dot( p - along, p - along ) < 7.8; }
+    // What goes by quickly smears along its way, as it does while a shutter is open. Turning the
+    // camera leaves the picture sharp, which is easier on the stomach.
+    vec3 smeared( vec3 c ) {
+      vec3 p = viewPoint( at );
+      if ( ownCar( p ) ) return c;
+      vec3 old = p + went;
+      vec2 way = ( ( old.xy / -old.z - lens.zw ) / lens.xy * .5 + .5 - at ) * rush;
+      float far = length( way );
+      if ( old.z > -.1 || far < .0016 ) return c;
+      way *= min( 1., .022 / far );
+      float noise = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ), sum = 1.;
+      for ( int i = 0; i < 5; i ++ ) {
+        vec2 uv = clamp( at + way * ( ( float( i ) + noise ) / 5. - .5 ), 0., 1. );
+        if ( ownCar( viewPoint( uv ) ) ) continue;
+        c += textureLod( picture, inPart( uv ), 0. ).rgb;
+        sum ++;
+      }
+      return c / sum;
+    }
     void main() {
       vec3 c = textureLod( picture, inPart( at ), 0. ).rgb;
+      if ( rush > 0. ) c = smeared( c );
       if ( textureLod( depth, inPart( at ), 0. ).r < 1. ) {
         vec3 p = viewPoint( at );
         float open = cornerShade( p.z );
@@ -276,6 +304,10 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     quad.render(render);
   };
   let taken = 0;
+  // The middle of the car that the camera follows, and how the camera stood a frame ago.
+  let followed: T.Vector3 | undefined;
+  const stood = new T.Vector3(),
+    here = new T.Vector3();
   const pace = pacing(sharpness.length);
   const u = develop.uniforms;
   return {
@@ -297,6 +329,10 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       haze(near: number, far: number) {
         u.hazeNear.value = near;
         u.hazeFar.value = far;
+      },
+      /** What goes by smears while the camera follows a car, whose middle is here. */
+      follow(car: T.Vector3 | undefined) {
+        followed = car;
       },
       set corners(v: number) {
         occlusion.uniforms.reach.value = v;
@@ -404,6 +440,15 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       occlusion.uniforms.span.value = camera.projectionMatrix.elements[5] * 0.5;
       occlusion.uniforms.turn.value = (n * 0.618034) % 1;
       u.toWorld.value.setFromMatrix4(camera.matrixWorld);
+      u.rush.value = followed && travelling && !phone ? 0.36 : 0;
+      if (u.rush.value) {
+        u.went.value
+          .copy(here.setFromMatrixPosition(camera.matrixWorld))
+          .sub(stood)
+          .applyMatrix3(new T.Matrix3().setFromMatrix4(camera.matrixWorldInverse));
+        u.along.value.copy(followed!).applyMatrix4(camera.matrixWorldInverse);
+      }
+      stood.setFromMatrixPosition(camera.matrixWorld);
       on(occlusion, corners);
       u.before.value = past.texture;
       u.weight.value = n ? Math.max(moving ? 0.12 : 0, 1 / (n + 1)) : 1;

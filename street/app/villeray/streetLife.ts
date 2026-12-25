@@ -83,6 +83,8 @@ export function streetLife(
     cars!.heights[Math.floor(cars!.fleet.row(car)[4])] > 1.8;
   // Someone on foot never stands inside a car.
   const crowded = (x: number, z: number, heading: number) =>
+    // The one that is driven stays, even with the eye above its bonnet.
+    !(ridden && Math.hypot(x - ridden.me.x, z - ridden.me.z) < 0.5) &&
     alongCar(x, z, heading).some(
       ([u, v]) => Math.hypot(u - eye.x, v - eye.z) < 1.3,
     );
