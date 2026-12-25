@@ -27,6 +27,11 @@ test("Fallen leaves lie around their tree and gather along the kerb", () => {
   for (const p of road) assert.ok(p.y < 0.03, `${p.y}`);
   for (const p of patches) if (Math.abs(p.z) > 4) assert.ok(p.y > 0.1);
 });
+test("The leaves on a roadway pile up within reach of a broom from the kerb", () => {
+  const swept = litter(street)(tree, 4).filter((p) => Math.abs(p.z) < 4);
+  assert.ok(swept.length > 14, `${swept.length}`);
+  assert.ok(swept.filter((p) => p.z > 3.3).length > swept.length * 0.8);
+});
 test("A tree that lost more leaves has more of them around it", () => {
   const lay = litter(street);
   assert.deepEqual(lay(tree, 4), lay(tree, 4));

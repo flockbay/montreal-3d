@@ -81,6 +81,57 @@ repainted, simplified and given Québec plates.
 https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5
 https://creativecommons.org/licenses/by/4.0/
 
+People and cyclists: Microsoft Rocketbox avatars and motions, MIT License. Sixteen of
+them, simplified, with smaller pictures and a riding pose made by this project.
+Copyright (c) 2020 Microsoft Corporation.
+https://github.com/microsoft/Microsoft-Rocketbox
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+and associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions: The above copyright notice and this
+permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+Sounds of the streets
+Freesound, CC0 1.0 (public domain), checked on the page of each recording on 25 December 2026.
+Cut, joined into loops, equalised and packed into two files; the notes of the crossing signal are made by this project.
+https://creativecommons.org/publicdomain/zero/1.0/
+"Car Engine Contact Recording-Mini Cooper S 2019_Gear Shift.wav" by : https://freesound.org/people//sounds/669623/
+"car revving.aif" by : https://freesound.org/people//sounds/18620/
+"Audio Peugeot 404 injection mixed mics focus on the front/bonnet.wav" by : https://freesound.org/people//sounds/647561/
+"Vehicle_Car_Peugeot_308_Idle_Exterior_Loop_Mono_02.wav" by : https://freesound.org/people//sounds/522225/
+"diesel mercedes 190 D.wav" by : https://freesound.org/people//sounds/173011/
+"In Car Driving with Open Window.wav" by : https://freesound.org/people//sounds/50911/
+"Tires on Gravel Road 2" by : https://freesound.org/people//sounds/251662/
+"tires_snow_ice_slow.wav" by : https://freesound.org/people//sounds/71099/
+"Wind Whipping By.wav" by : https://freesound.org/people//sounds/361487/
+"Chrysler LHS tire squeal 04 (04-25-2009).wav" by : https://freesound.org/people//sounds/71739/
+"Alley Balcony, City Ambience, Birds" by : https://freesound.org/people//sounds/512108/
+"121203_01 Winter city at night from the second floor, it is snowing, passing cars.wav" by : https://freesound.org/people//sounds/171047/
+"S63 AMG Horn Honking" by : https://freesound.org/people//sounds/505322/
+"Car Horn sound" by : https://freesound.org/people//sounds/545015/
+"Car Horn Mercury Marquis.mp3" by : https://freesound.org/people//sounds/558842/
+"VEHCar_Hyundai IX53 Start Stop Engine Run_ladako_MONO.wav" by : https://freesound.org/people//sounds/555319/
+"Van Engine Start then Idle" by : https://freesound.org/people//sounds/842194/
+"Shifting Lotus Elise 1-6-1 Engine Bay" by : https://freesound.org/people//sounds/697835/
+"Fast Collision" by : https://freesound.org/people//sounds/332056/
+"Car Crash (with Glass)" by : https://freesound.org/people//sounds/592388/
+"Car Door" by : https://freesound.org/people//sounds/433585/
+"Car Crash" by : https://freesound.org/people//sounds/237375/
+"Car Headlight Smashing Inside Garage" by : https://freesound.org/people//sounds/877216/
+"trash can plastic bin kick over angrily and bounce on pavement gritty garbage fall out.wav" by : https://freesound.org/people//sounds/450810/
+"Plastic Hit 3.wav" by : https://freesound.org/people//sounds/151468/
+"Street Sign Gong - 03" by : https://freesound.org/people//sounds/711881/
+"metal pole.wav" by : https://freesound.org/people//sounds/57918/
+"Car rolling on asphalt .wav" by : https://freesound.org/people//sounds/591079/
+"Bicycle Bell Ringing" by : https://freesound.org/people//sounds/431320/
+"Footsteps - Stone, Rock, Concrete, Cement" by : https://freesound.org/people//sounds/813622/
+"Footsteps_Mountain_Boots_Snow_Walk_Mono.wav" by : https://freesound.org/people//sounds/613849/
+
 Skies
 Poly Haven, CC0. Resized HDR panoramas split into a picture and a brightness map.
 https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky

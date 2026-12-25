@@ -86,6 +86,25 @@ export function obstacles() {
       }
       return hardest;
     },
+    /** The nearest place with so much room around it, for something light like a camera. */
+    clear(x: number, z: number, room: number): Point {
+      const k = key(Math.floor(x / cell), Math.floor(z / cell));
+      const from = (u: number, v: number, least: number) => {
+        const d = Math.hypot(x - u, z - v);
+        if (d >= least || !d) return;
+        x = u + ((x - u) / d) * least;
+        z = v + ((z - v) / d) * least;
+      };
+      for (const [u, v, r] of posts.get(k) ?? []) from(u, v, r + room);
+      for (const [ax, az, bx, bz] of walls.get(k) ?? []) {
+        const ex = bx - ax,
+          ez = bz - az;
+        const t = ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez);
+        const on = Math.max(0, Math.min(1, t));
+        from(ax + ex * on, az + ez * on, room);
+      }
+      return [x, z];
+    },
     /** How far a straight look goes before a wall ends it, as a share of its length. */
     sight(from: Point, to: Point) {
       let share = 1;

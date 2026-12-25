@@ -21,7 +21,6 @@ export type Land = {
 };
 
 export function land(
-  phone: boolean,
   ground: T.Texture,
   lawn: T.Texture,
   grassTint: { value: T.Color },
@@ -31,7 +30,7 @@ export function land(
   const loader = new Pictures();
   const picture = (name: string) =>
     loader.load(`/district/${name}.webp`, refresh);
-  const cover = picture(phone ? "cover-phone" : "cover");
+  const cover = picture("cover-first");
   cover.anisotropy = 8;
   // Three distances that have little to do with each other: a shared line would move the edges.
   cover.userData.exact = true;
@@ -121,6 +120,7 @@ vec3 hardColor( vec2 p, vec3 tone, float px, inout float relief ) {
 `;
 
 // The colour of the open ground at \`plane\`. Water lies in the openings it leaves out.
+// Where something is drawn over all of it, covered is 1 and nothing is worked out.
 export const landBody = `
  vec2 plane=groundPoint;
  float px=max(length(dFdx(plane)),length(dFdy(plane)));
@@ -136,7 +136,7 @@ export const landBody = `
  float fringe=soft+.09*open;
  float grassy=smoothstep(-fringe,fringe,lawnEdge);
  vec3 rgb=diffuseColor.rgb;
- if(grassy<1.){
+ if(grassy<1.&&covered<1.){
    // Colours near a lawn are read a little away from it, clear of its green.
    vec2 slide=vec2(coverAt(plane+vec2(1.,0.)).r-coverAt(plane-vec2(1.,0.)).r,coverAt(plane+vec2(0.,1.)).r-coverAt(plane-vec2(0.,1.)).r);
    vec2 off=slide/max(length(slide),.2)*clamp(1.7+region.r,0.,1.7);
@@ -145,11 +145,11 @@ export const landBody = `
    float verge=open*smoothstep(-1.1,-.35,lawnEdge);
    rgb=mix(rgb,soilColor(plane,1.-smoothstep(.1,.9,px))*vec3(.74,.8,.88),verge);
  }
- if(grassy>0.){
+ if(grassy>0.&&covered<1.){
    float trodden=(1.-smoothstep(0.,.9,lawnEdge))*.42*max(smoothstep(.45,.75,mottle(plane*.11+7.)),open*.8);
    rgb=mix(rgb,lawnColor(plane,trodden,px,relief),grassy);
  }
- if(region.g>-.4){
+ if(region.g>-.4&&covered<1.){
    // Beside water both distances are positive, and the lawn runs on to the bank.
    float blend=smoothstep(-soft,soft,region.g)*(1.-smoothstep(.1,.5,region.r));
    float bare=0.;
@@ -158,6 +158,7 @@ export const landBody = `
    vec3 way=mix(concreteColor(plane,plane.x*.8+plane.y*.6,0.,bare)*.78,asphaltColor(plane,bare)*clamp(dot(tone,vec3(.3,.6,.1))/.09,.75,1.3)*.82,roadway);
    // The curb throws a thin dark line along the gutter.
    way*=1.-.3*(1.-smoothstep(.08,.22+px,abs(region.b)))*step(.6,region.g);
+   polish*=blend*roadway;
    rgb=mix(rgb,way,blend);
    relief=mix(relief,bare,blend);
  }

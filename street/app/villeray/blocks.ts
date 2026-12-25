@@ -18,7 +18,8 @@ type Block = {
   z: number;
   plain?: T.Group;
   full?: T.Group;
-  /** Whether it has been asked for in full. */
+  /** Whether it has been asked for, plainly and in full. */
+  laid?: boolean;
   asked?: boolean;
 };
 
@@ -72,6 +73,56 @@ export function buildings(
     [...blocks.values()]
       .filter((p) => !p.full && !p.asked && away(p) < spot![2])
       .sort((a, b) => away(a) - away(b));
+  // Metres around the spot within which every building stands at least plainly.
+  let wide = 0,
+    laying = 0;
+  // Those about to come in full are not made plainly first, unless the whole map waits for them.
+  const bare = () =>
+    [...blocks.values()]
+      .filter(
+        (p) =>
+          !p.plain && !p.full && !p.laid && away(p) < wide && !(p.asked && wide < Infinity),
+      )
+      .sort((a, b) => away(a) - away(b));
+  let awaited: (() => void)[] = [];
+  // Metres around the street that has to stand in full before anything further away is made.
+  const close = 60;
+  const pressing = () =>
+    wide < Infinity && [...blocks.values()].some((p) => !p.full && away(p) < close);
+  /** Has the missing buildings made plainly, a few blocks at a time. */
+  function lay() {
+    while (spot && laying < 3) {
+      const [next] = bare();
+      if (!next || (away(next) > 300 && pressing())) break;
+      next.laid = true;
+      laying++;
+      mason
+        .plain(next.key)
+        .then((load) => {
+          if (signal.aborted) return;
+          next.plain = unpack(load, materials);
+          group.add(next.plain);
+        })
+        .catch((error) => {
+          next.laid = false;
+          throw error;
+        })
+        .finally(() => {
+          laying--;
+        })
+        .then(() => {
+          if (signal.aborted) return;
+          lay();
+          if (laying && laying + bare().length > 2) return;
+          show();
+          changed();
+          if (!laying && !pressing()) for (const done of awaited.splice(0)) done();
+        })
+        .catch(failed);
+    }
+    if (!laying && blocks.size && !pressing())
+      for (const done of awaited.splice(0)) done();
+  }
   let made: { place: Block; full: T.Group; chunks: Chunk[]; cover: Cover }[] = [],
     busy = 0;
   // Several blocks appear together, so the picture settles only a few times.
@@ -94,12 +145,14 @@ export function buildings(
       }
     show();
     changed();
+    ask();
+    lay();
   }
   // Asks for two blocks at a time, so that a new view never waits long for its turn.
   function ask() {
     while (busy < 2) {
       const [next] = lacking();
-      if (!next) break;
+      if (!next || (busy && away(next) > close && pressing())) break;
       next.asked = true;
       busy++;
       mason
@@ -111,7 +164,13 @@ export function buildings(
           busy--;
           made.push({ place: next, full, chunks, cover });
           const near = away(next) === 0;
-          if (made.length >= (near ? 4 : 8) || !(busy || lacking().length))
+          // The last block missing from the street itself is not kept back for others.
+          const complete =
+            pressing() &&
+            [...blocks.values()].every(
+              (p) => p.full || away(p) >= close || made.some(({ place }) => place === p),
+            );
+          if (made.length >= (near ? 4 : 8) || complete || !(busy || lacking().length))
             settled();
           ask();
         })
@@ -126,26 +185,25 @@ export function buildings(
   const failed = (error: unknown) => {
     if (!signal.aborted) console.error("Buildings unavailable", error);
   };
-  const first = mason.opened.then(async ({ places }) => {
-    for (const key of places) {
-      const [x, z] = key.split(" ").map(Number);
-      blocks.set(key, { key, x, z });
-    }
-    if (spot) ask();
-    await Promise.all(
-      [...blocks.values()].map(async (place) => {
-        place.plain = unpack(await mason.plain(place.key), materials);
-        group.add(place.plain);
-      }),
-    );
-    show();
-    changed();
-  });
-  first.catch(failed);
+  mason.opened
+    .then(({ places }) => {
+      for (const key of places) {
+        const [x, z] = key.split(" ").map(Number);
+        blocks.set(key, { key, x, z });
+      }
+      if (!spot) return;
+      ask();
+      lay();
+    })
+    .catch(failed);
   return Object.assign(group, {
     outfit: dressing,
-    /** Once every building stands. */
-    first,
+    /** Once every building around the last spot stands. */
+    first: () =>
+      new Promise<void>((done) => {
+        awaited.push(done);
+        lay();
+      }),
     /** Whether the view still lacks buildings in full detail within `near` metres. */
     waiting: (near: number) =>
       !blocks.size ||
@@ -153,15 +211,20 @@ export function buildings(
         [...blocks.values()].some((p) => !p.full && away(p) < near)),
     /** Asks for full detail around a place, seen from `range` metres. */
     approach(x: number, z: number, range: number) {
+      // From the street nobody sees further than this, and from above everything.
+      const across = range < 165 ? 1300 : Infinity;
       const reach = T.MathUtils.clamp(range * 2 + 220, 420, phone ? 950 : 1300);
       if (
         spot &&
         Math.hypot(x - spot[0], z - spot[1]) < 40 &&
-        Math.abs(reach - spot[2]) < 60
+        Math.abs(reach - spot[2]) < 60 &&
+        across === wide
       )
         return;
       spot = [x, z, reach];
+      wide = across;
       ask();
+      lay();
     },
     /** What the photographs showed or only the city's records, and fronts as seen from afar. */
     show(photographed: boolean, afar: boolean) {

@@ -1,7 +1,6 @@
-import { bindDrawings, type Drawing, type Drawings } from "./facades.ts";
 import { inside, type District } from "./geo.ts";
-import { complete, type Details, type Outlines } from "./homes.ts";
-import { clearDrawings, clearSites } from "./landmarks/index.ts";
+import type { Town } from "./homes.ts";
+import { clearSites } from "./landmarks/index.ts";
 import { unpacked } from "./unpacked.ts";
 import {
   attachFronts,
@@ -11,40 +10,23 @@ import {
   type Store,
 } from "./shops.ts";
 import type { Park } from "./park";
-import type { RoofRecords } from "./roofs.ts";
 
 type Arriving = Promise<ArrayBuffer | undefined>;
 /** The packed map files, on their way. Each is read as soon as it is here. */
 export type TownFiles = {
   district: Arriving;
   shops: Arriving;
-  parks?: Arriving;
+  grounds?: Arriving;
   homes?: Arriving;
-  patterns?: Arriving;
-  roofs?: Arriving;
 };
-/** A home without the parts that only its shape needs. */
-export type Sketch = Drawing;
-export function sketch(d: Drawing): Sketch {
-  const { name, roof, a, b, height, projection, survey, piece, side, read } = d;
-  const { hedges, paving, drive, drives, plaque, brick, iron, signs, fronts } = d;
-  return {
-    ...{ name, roof, a, b, height, projection, survey, piece, side, read },
-    ...{ hedges, paving, drive, drives, plaque, brick, iron, signs, fronts },
-    ...{ wall: [], boxes: [], rods: [], flight: [] },
-  };
-}
-export type Town = {
+/** What the parks and sports grounds take from the rest of the map. */
+export type Grounds = Pick<Park, "outlines" | "replaced" | "shore">;
+export type Settled = {
   data: District;
-  fields?: Park;
+  fields?: Grounds;
   shops: ShopPlace[];
   /** The walls that carry a shop. */
   edges: Set<string>;
-  outlines: Outlines;
-  /** The homes that others borrow their drawing from, complete from the start. */
-  patterns: Map<Drawing, Drawing>;
-  drawings: Drawings;
-  records: RoofRecords;
 };
 
 async function read<A>(file?: Arriving): Promise<A | undefined> {
@@ -69,16 +51,8 @@ const played = [
   "pool",
 ];
 
-/** Reads the map and fits its parts together: the same on the page as in its workers. */
-export async function settleTown(files: TownFiles): Promise<Town> {
-  const [data, stores, fields, homes, details, records] = await Promise.all([
-    needed<District>(files.district),
-    needed<Store[]>(files.shops),
-    read<Park>(files.parks),
-    read<Outlines>(files.homes),
-    read<Details>(files.patterns),
-    read<RoofRecords>(files.roofs),
-  ]);
+/** Fits the parts of the map together: the same on the page, in its workers and in a build. */
+export function settle(data: District, stores: Store[], fields?: Grounds): Settled {
   clearSites(data);
   if (fields) {
     // Stadiums and park shelters have their own drawing instead of a block.
@@ -96,23 +70,27 @@ export async function settleTown(files: TownFiles): Promise<Town> {
   const edges = new Set(shops.map((r) => r.shop.edge));
   for (const r of shops)
     if (r.shop.style === "raised") edges.add(frontKey(r.shop.faceB, r.shop.b));
-  // The homes are drawn with both of their files or not at all.
-  const outlines = (details && homes) ?? { version: "", squares: [], homes: [] };
-  const patterns = new Map(
-    ((homes && details) ?? []).map(([i, more]) => [
-      outlines.homes[i],
-      complete(outlines.homes[i], more),
-    ]),
-  );
-  clearDrawings(outlines.homes);
-  return {
-    data,
-    fields,
-    shops,
-    edges,
-    outlines,
-    patterns,
-    drawings: bindDrawings(data.buildings, outlines.homes),
-    records: records ?? {},
-  };
+  return { data, fields, shops, edges };
+}
+
+const nobody = (): Town => ({
+  version: "",
+  squares: [],
+  blocks: [],
+  homes: [],
+  lent: [],
+  plans: [],
+  cuts: [],
+  hedges: [],
+  walks: [],
+});
+/** Reads the map. Without their file the homes are not drawn. */
+export async function settleTown(files: TownFiles) {
+  const [data, stores, fields, town] = await Promise.all([
+    needed<District>(files.district),
+    needed<Store[]>(files.shops),
+    read<Grounds>(files.grounds),
+    read<Town>(files.homes),
+  ]);
+  return { ...settle(data, stores, fields), town: town ?? nobody() };
 }

@@ -1,6 +1,8 @@
 import * as T from "three";
 import { coverage } from "./roofSurface.ts";
-import { evenLight, joints, metres, surfaces } from "./surfaces.ts";
+import { relief } from "./relief.ts";
+import { evenLight, joints } from "./surfaces.ts";
+import { metres, surfaces } from "./tiles.ts";
 import type { Point } from "./geo";
 import { sides } from "./pieces.ts";
 import { Corners } from "./roofs.ts";
@@ -64,6 +66,10 @@ const margin = [0.13, 0.17, 0.13, 0.26];
 const channel = (c: number) =>
   Math.round(Math.sqrt(T.MathUtils.clamp(c, 0, 1)) * 255);
 
+// How far a wall that stands on the ground reaches into it, and what its lower corners say of that.
+export const sunk = 0.55;
+const grounded = 32;
+
 /** Plain stretches of wall, each with its colour and the tile that covers it. */
 export class Walls {
   corners = new Corners();
@@ -77,21 +83,24 @@ export class Walls {
     out: Point,
     color: T.Color,
     surface: number,
+    /** Whether its foot lies `sunk` metres under the ground. */
+    stands = false,
   ) {
     const r = channel(color.r),
       g = channel(color.g),
       b = channel(color.b);
     const x = Math.round(out[0] * 127),
       z = Math.round(out[1] * 127);
-    const corners: [number, number, number][] = [
-      [a[0], foot, a[1]],
-      [d[0], foot, d[1]],
-      [d[0], y2, d[1]],
-      [a[0], y1, a[1]],
+    const low = surface + (stands ? grounded : 0);
+    const corners: [number, number, number, number][] = [
+      [a[0], foot, a[1], low],
+      [d[0], foot, d[1], low],
+      [d[0], y2, d[1], surface],
+      [a[0], y1, a[1], surface],
     ];
     if ((d[1] - a[1]) * out[0] - (d[0] - a[0]) * out[1] > 0) corners.reverse();
     for (const p of corners)
-      this.corners.add(p[0], p[1], p[2], x, 0, z, r, g, b, surface);
+      this.corners.add(p[0], p[1], p[2], x, 0, z, r, g, b, p[3]);
     this.count++;
   }
   meshes(material: T.Material) {
@@ -187,28 +196,37 @@ export class Panels {
 
 // The colour of a wall of the given material at a place in the world.
 const wallwork =
-  joints +
   `
 uniform mediump sampler2DArray tiles;
 uniform sampler2D noise;
 varying vec3 wallPlace;
 varying vec3 wallFacing;
+` +
+  relief +
+  joints +
+  `
 vec3 wallColor(vec3 tint, float tile, vec3 place, vec2 facing) {
   vec2 spot=vec2(dot(place.xz,vec2(-facing.y,facing.x)),-place.y);
-  vec3 texel=texture(tiles,vec3(spot/${metres},tile)).rgb;
-  vec3 c=2.*tint*texel;
+  vec3 c=tint*wallAt(spot/${metres},tile);
   if (tile<3.5) c=withJoints(c);
-  // Years of rain leave broad stains, and streaks below every edge.
-  vec4 wide=texture2D(noise,spot/23.+facing*.37), streak=texture2D(noise,vec2(spot.x/6.1,spot.y/71.)+.23);
   vec4 patch_=texture2D(noise,spot/5.3+.61);
-  return c*(1.+(wide.g-.5)*.34+(streak.g-.5)*.26+(patch_.b-.5)*.22);
+  return c*(1.+(patch_.b-.5)*.22);
 }
 `;
+const wallNormal = (share: string) => `#include <normal_fragment_maps>
+slope*=${share};
+{
+  vec2 facing=normalize(wallFacing.xz+vec2(1e-5));
+  normal=reliefOn(normal,(viewMatrix*vec4(-facing.y,0.,facing.x,0.)).xyz,-viewMatrix[1].xyz);
+}`;
 const place = `#include <uv_vertex>
 wallPlace=position;
 wallFacing=normal;`;
 
-/** Plain walls. The fourth number of their colour names the tile that covers them. */
+/**
+ * Plain walls. The fourth number of their colour names the tile that covers them, and the corners
+ * that stand on the ground.
+ */
 export function plainWalls(
   tiles: T.DataArrayTexture | undefined,
   noise: T.Texture,
@@ -219,20 +237,27 @@ export function plainWalls(
     shader.uniforms.tiles = { value: tiles };
     shader.uniforms.noise = { value: noise };
     shader.vertexShader =
-      "attribute vec4 tone;\nvarying vec3 wallPlace;\nvarying vec3 wallFacing;\nflat varying float tile;\nflat varying vec3 tint;\n" +
+      "attribute vec4 tone;\nvarying vec3 wallPlace;\nvarying vec3 wallFacing;\nvarying vec2 footing;\nflat varying float tile;\nflat varying vec3 tint;\n" +
       shader.vertexShader.replace(
         "#include <uv_vertex>",
-        place + "\ntile=floor(tone.a*255.+.5);tint=tone.rgb*tone.rgb;",
+        place + `
+          tile=floor(tone.a*255.+.5);
+          float stands=step(${grounded}.,tile);
+          tile-=stands*${grounded}.;
+          footing=vec2(stands,stands*position.y);
+          tint=tone.rgb*tone.rgb;`,
       );
     shader.fragmentShader =
-      "precision mediump sampler2DArray;\nflat varying float tile;\nflat varying vec3 tint;\n" +
+      "precision mediump sampler2DArray;\nvarying vec2 footing;\nflat varying float tile;\nflat varying vec3 tint;\n" +
       wallwork +
       shader.fragmentShader
         .replace("#include <aomap_fragment>", evenLight)
         .replace(
           "#include <color_fragment>",
-          "diffuseColor.rgb=wallColor(tint,tile,wallPlace,normalize(wallFacing.xz+vec2(1e-5)));",
-        );
+          `diffuseColor.rgb=wallColor(tint,tile,wallPlace,normalize(wallFacing.xz+vec2(1e-5)));
+          if (footing.x>0.) diffuseColor.rgb=soiled(diffuseColor.rgb,splashed(wallPlace.y-footing.y/footing.x-${sunk}));`,
+        )
+        .replace("#include <normal_fragment_maps>", wallNormal("1."));
   };
   return material;
 }
@@ -270,7 +295,7 @@ export function openingMaterial(
       flat varying vec4 kinds;
       flat varying float known;
       flat varying vec3 tint;
-      float glassy=0.;
+      float glassy=0., bare=1.;
       vec3 seenIn=vec3(0.);
       ` +
       coverage +
@@ -376,9 +401,11 @@ export function openingMaterial(
             inner=mix(reveal,inner,back);
             result=mix(result,inner,hole);
             glassy=glass*back*hole;
+            bare=(1.-hole)*(1.-head);
           }
           diffuseColor.rgb=result;`,
         )
+        .replace("#include <normal_fragment_maps>", wallNormal("bare"))
         .replace(
           "#include <opaque_fragment>",
           `if (glassy>0.) {

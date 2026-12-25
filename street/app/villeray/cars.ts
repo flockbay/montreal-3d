@@ -63,6 +63,9 @@ const vertexHead = `
   uniform int driven;
   // A car on its way has a fraction beside its model: how far its wheels have turned.
   uniform vec3 helm;
+  // How far the rear wheels of the driven car have rolled, and how far each of its wheels moves up.
+  uniform float rearRolled;
+  uniform vec4 hop;
   attribute vec4 spot;
   attribute vec4 look;
   varying vec2 onSheet;
@@ -103,7 +106,7 @@ const fetchVertex = `
   if((mine||going)&&placed.w==${parts.wheel}){
     vec4 axle=axles[int(look.x)];
     vec3 hub=vec3(own.x>0.?axle.x:axle.y,axle.z,sign(own.z)*axle.w), arm=own-hub;
-    float rolled=mine?helm.y/axle.z:(stir-.01)/.98*6.2831853, c=cos(rolled), s=sin(rolled);
+    float rolled=mine?(own.x>0.?helm.y:rearRolled)/axle.z:(stir-.01)/.98*6.2831853, c=cos(rolled), s=sin(rolled);
     arm.xy=vec2(arm.x*c+arm.y*s,arm.y*c-arm.x*s);
     facing.xy=vec2(facing.x*c+facing.y*s,facing.y*c-facing.x*s);
     if(mine&&own.x>0.){
@@ -111,6 +114,7 @@ const fetchVertex = `
       arm.xz=vec2(arm.x*c+arm.z*s,arm.z*c-arm.x*s);
       facing.xz=vec2(facing.x*c+facing.z*s,facing.z*c-facing.x*s);
     }
+    if(mine) hub.y+=own.x>0.?(own.z>0.?hop.x:hop.y):(own.z>0.?hop.z:hop.w);
     own=hub+arm;
   }
   float seed=fract(look.y);
@@ -279,6 +283,8 @@ export async function carFleet(
   plates.flipY = false;
   const wagon = models.findIndex((m) => m.name === "wagon");
   const helm = { value: new T.Vector3() },
+    rearRolled = { value: 0 },
+    hop = { value: new T.Vector4() },
     axles = { value: models.map((m) => new T.Vector4(...axlesOf(m))) };
   const levels = models[0].levels.map((_, level) => {
     const { texture, glass, count } = shapesTexture(models, level);
@@ -290,6 +296,8 @@ export async function carFleet(
       },
       axles,
       helm,
+      rearRolled,
+      hop,
       // Which of the cars of this level someone drives.
       driven: { value: -1 },
       winter: snow,
@@ -422,6 +430,7 @@ export async function carFleet(
     nearby,
     row: (n) => rows.subarray(n * 8, n * 8 + 8),
     halves,
+    heights: models.map(({ size }) => size[2]),
   };
   let sorted = 0,
     hiding: ((x: number, z: number, heading: number) => boolean) | undefined,
@@ -442,7 +451,11 @@ export async function carFleet(
         .filter((row) => !hiding?.(row[0], row[2], row[3])),
     /** Draws the cars that move where they are now. Nobody drives without a `car`. */
     steer(car: number, moving: Iterable<number>, at?: Helm) {
-      if (at) helm.value.set(at.steer, at.rolled, Number(at.braking));
+      if (at) {
+        helm.value.set(at.steer, at.rolled, Number(at.braking));
+        rearRolled.value = at.rolledRear;
+        hop.value.fromArray(at.hop);
+      }
       const stirring = new Set(moving);
       if (car >= 0) stirring.add(car);
       const others =

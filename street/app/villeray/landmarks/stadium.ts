@@ -5,7 +5,6 @@ import {
   buildingMaterial,
   glassMaterial,
   seatMaterial,
-  sinkGround,
 } from "./arenaFinishes.ts";
 import { Panes, Prints, Solid, type Plan, type Vec } from "./solid.ts";
 import { sheet, type Sign } from "./signs.ts";
@@ -3551,7 +3550,6 @@ function weave(color: string, slanted: boolean) {
 export function stadium(
   heights: number[],
   snow: { value: number },
-  grounds: T.Material[],
   phone: boolean,
 ) {
   const [x, z, angle] = site;
@@ -3601,8 +3599,6 @@ export function stadium(
     fences = shown(sheets(drawn.mesh, 0.16), weave("#3a4142", true), false);
   const seating = new Seating(drawn.bays, seatMaterial(snow), phone);
   group.add(seating.group);
-  for (const m of grounds)
-    sinkGround(m, site, plan.sunk, plan.round as [number, number, number]);
   const eye = new T.Vector3();
   return Object.assign(group, {
     setWinter(on: boolean) {

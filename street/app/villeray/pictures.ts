@@ -136,6 +136,16 @@ export class Pictures extends T.Loader<T.Texture> {
   }
 }
 
+/** Puts a finer copy of the same picture in the place of one that is already shown. */
+export async function sharpen(texture: T.Texture, url: string, signal: AbortSignal) {
+  const picture = await unpackedPicture(url, texture.flipY);
+  if (signal.aborted) return picture.close();
+  texture.dispose();
+  texture.image = picture;
+  texture.needsUpdate = true;
+  shownOnce(texture);
+}
+
 /** Reads a picture away from the page's own thread. */
 async function unpackedPicture(url: string, flipped: boolean) {
   const file = await fetch(url);

@@ -189,7 +189,7 @@ function unnamed(
       both[1].offsetHSL(0, 0, lift);
       return both;
     },
-    bark: new T.Color(kind.bark).offsetHSL(0, 0.02, -0.07),
+    bark: new T.Color(kind.bark).offsetHSL(0, -0.03, -0.01),
   };
 }
 
@@ -272,8 +272,8 @@ export function gardens(
       tints: (season) => leafColors(kind, i, season),
       bark: new T.Color(kind.bark).offsetHSL(
         0,
-        0.02,
-        -0.07 + 0.04 * Math.sin(i * 7),
+        -0.03,
+        0.05 * Math.sin(i * 7),
       ),
     };
   });
@@ -557,9 +557,19 @@ export function gardens(
     seen = -1;
   }
 
-  /** Chooses the versions of every plant that show from around here. */
-  function look(sight: Sight) {
-    if (!ready || seen === sight.turn) return;
+  let blown = 0;
+  /**
+   * Chooses the versions of every plant that show from around here. The wind blows as long as the
+   * view is `alive`.
+   */
+  function look(sight: Sight, alive = false) {
+    if (!ready) return;
+    if (alive) {
+      const now = performance.now() / 1000;
+      shared.wind.value += Math.min(0.05, now - blown);
+      blown = now;
+    }
+    if (seen === sight.turn) return;
     seen = sight.turn;
     const { eye, slack } = sight;
     ground.follow(eye);

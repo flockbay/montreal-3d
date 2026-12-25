@@ -1,6 +1,7 @@
 import * as T from "three";
 import { edgeMetres, type Land } from "./land.ts";
 import { lawnSeen } from "./lawnView.ts";
+import { lawnMark, lawnTop } from "./yardLawns.ts";
 
 /** Heights of the terrain as a picture, so that the graphics card can stand things on it. */
 export function reliefMap(heights: number[]) {
@@ -164,10 +165,13 @@ export function blades(
           vec2 spot=p/vec2(4096.,-3584.)+.5;
           vec3 texel=textureLod(cover,spot,0.).rgb;
           vec2 edge=(${edgeMetres}).rg;
-          float bare=textureLod(pavement,(p-origin)/vec2(160.,-160.)+.5,0.).a;
+          vec4 paved=textureLod(pavement,(p-origin)/vec2(160.,-160.)+.5,0.);
+          float bare=paved.a;
+          // A front lawn is marked with its height above the terrain.
+          bool yard=abs(bare-${lawnMark})<.05;
           float away=distance(cameraPosition.xz,p);
           float share=smoothstep(grid.y,grid.y*1.3+.01,away+dice.z*.6)*(1.-smoothstep(grid.z*.55,grid.z,away+dice.w*grid.z*.2));
-          if(edge.r>.03 && min(edge.r,edge.g)<.6 && bare<.3 && share>0.){
+          if((yard || edge.r>.03 && min(edge.r,edge.g)<.6) && bare<.3 && share>0.){
             float turn=dice.z*6.2832,c=cos(turn),s=sin(turn);
             vec3 q=position;
             vec2 rough=vec2(sin(p.x*.9+sin(p.y*.7)*2.),sin(p.y*1.3+p.x*.4));
@@ -184,11 +188,11 @@ export function blades(
               t=q.y;
             }else{
               out_+=lean.xy*wide+vec2(sin(lean.z),cos(lean.z))*t*t*tall*(.35+.5*dice.y);
-              vec3 base=texture2D(turf,spot).rgb*grassTint;
+              vec3 base=(yard?vec3(.072,.1,.04):texture2D(turf,spot).rgb)*grassTint;
               vec3 hue=mix(vec3(.82,.97,1.),vec3(1.3,1.1,.95),fract(dice.y*7.+position.x*57.));
               blade=base*hue*mix(.42,1.55,t);
             }
-            transformed=vec3(p.x+c*out_.x-s*out_.y,level(p)+t*tall-.004,p.y+s*out_.x+c*out_.y);
+            transformed=vec3(p.x+c*out_.x-s*out_.y,level(p)+(yard?paved.r*${lawnTop.toFixed(3)}:0.)+t*tall-.004,p.y+s*out_.x+c*out_.y);
           }
           `,
           );

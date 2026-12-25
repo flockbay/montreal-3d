@@ -8,7 +8,7 @@ import { footways, onWay, type Footway } from "./footways.ts";
 import { pointAt } from "./path.ts";
 import { framesAt, type PeopleModels } from "./peopleModels.ts";
 import { streets, type Lane, type StreetPlan } from "./streets.ts";
-import { roundsOf, traffic, type Mover, type Round } from "./traffic.ts";
+import { traffic, type Mover, type Round } from "./traffic.ts";
 import { seenAs, walkers, type Walker } from "./walkers.ts";
 
 type Sees = (x: number, y: number, z: number, radius: number) => boolean;
@@ -79,7 +79,11 @@ export function bustle(
     network,
     (x, z) => town.under(x, z) === "walk" && !town.solid.posted(x, z, 0.35),
   );
-  const cars = traffic(network, luck);
+  const cars = traffic(
+    network,
+    luck,
+    (x, z) => town.under(x, z) === "road" && !taken(x, z, 1.02),
+  );
   const people = walkers(ways, luck, (a, b) => town.solid.sight(a, b) === 1);
 
   // Where the cars stood before anyone drove.
@@ -186,7 +190,8 @@ export function bustle(
       .sort((a, b) => a.seen - b.seen);
     return choice[0].who;
   }
-  let nextSlot = 0;
+  let nextSlot = 0,
+    beat = 1;
 
   function populate(x: number, z: number, sees: Sees | undefined) {
     const tries = sees ? 3 : 700;
@@ -302,17 +307,21 @@ export function bustle(
       return m && [Math.cos(m.heading) * m.pace, -Math.sin(m.heading) * m.pace];
     },
     /**
-     * Everyone goes on for a moment, around someone at the wheel or on foot. Says how near those
-     * are who lose their patience.
+     * Everyone goes on for a moment, around someone at the wheel or on foot. Says who loses their
+     * patience.
      */
     advance(dt: number, x: number, z: number, ride: Ride | undefined, sees: Sees) {
       if (models && people.all.size === 0 && !cyclists.size) {
         // The first people are there when they are first drawn.
         populate(x, z, undefined);
       }
-      look(x, z);
-      populate(x, z, sees);
-      if (models) atStops(x, z);
+      // Newcomers can wait a moment.
+      if ((beat += dt) > 0.12) {
+        beat = 0;
+        look(x, z);
+        populate(x, z, sees);
+        if (models) atStops(x, z);
+      }
       const others: Round[] = [],
         threats: Round[] = [];
       const stands = (
@@ -363,11 +372,12 @@ export function bustle(
         }
       }
 
-      const bodies = [...cars.movers].flatMap(roundsOf);
-      people.advance(dt, cars.clock, [...others, ...bodies], threats);
+      const street = [...others];
+      for (const m of cars.movers) for (const r of m.rounds) street.push(r);
+      people.advance(dt, cars.clock, street, threats);
       for (const w of people.all) others.push(...seenAs(w));
       const gone = cars.advance(dt, others);
-      const impatient: number[] = [];
+      const impatient: Mover[] = [];
       for (const m of [...cars.movers, ...gone]) {
         const away = Math.hypot(m.x - x, m.z - z);
         const left = gone.includes(m);
@@ -386,11 +396,11 @@ export function bustle(
           continue;
         }
         if (m.kind === "car") seat(m, dt);
-        if (m.blocker === "player" && m.stuck > 2.5 && m.kind === "car") {
+        if (m.blocker === "player" && m.stuck > (m.kind === "car" ? 2.5 : 1)) {
           const next = honked.get(m) ?? 0;
           if (cars.clock > next) {
             honked.set(m, cars.clock + 4 + luck() * 6);
-            impatient.push(away);
+            impatient.push(m);
           }
         }
       }
@@ -401,6 +411,8 @@ export function bustle(
         }
       return impatient;
     },
+    /** Those on their way through the streets. */
+    movers: cars.movers as ReadonlySet<Mover>,
     /** The cars to draw where they are now. */
     *moving() {
       yield* going.keys();

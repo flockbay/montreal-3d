@@ -9,7 +9,7 @@ export const metadata = {
 export const viewport = { viewportFit: "cover" };
 // What the view needs before anything else, asked for while its code is still on the way, which
 // goes first: reading the files begins as they arrive.
-const first = ["district", "shops", "parks", "homes", "patterns", "roofs"];
+const first = ["district", "shops", "grounds", "homes"];
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>

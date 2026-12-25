@@ -4,7 +4,7 @@ import { axisPoint, lanesOf, lengthOf, passes } from "./axes";
 import type { Point } from "./geo";
 import { laneWear } from "./lanes";
 import { pavementSymbols, symbolCells } from "./cycleSigns";
-import type { pavingScans } from "../paving";
+import { addSheen, sheenGlsl, type pavingScans } from "../paving";
 import { breath } from "./breath.ts";
 import type { Chore, Chores } from "./chores.ts";
 import { pieces } from "./pieces.ts";
@@ -450,13 +450,17 @@ export function roadworks(
           );
       shader.fragmentShader =
         `
+        ${sheenGlsl}
         uniform sampler2D aggregate,fractured,castStone,sign;
         uniform float snow,showPaint;
         varying vec4 spot; varying vec2 size; varying vec2 street;
         float rough(sampler2D scan,vec2 p,float mean){ return textureSize(scan,0).x<2?0.:texture2D(scan,p).r-mean; }
+        float blurred(sampler2D scan,vec2 p,float size,float mean){ return textureSize(scan,0).x<2?0.:textureLod(scan,p,size).r-mean; }
         float dice(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.55); }
         ` +
-        shader.fragmentShader.replace(
+        shader.fragmentShader
+          .replace("#include <opaque_fragment>", addSheen)
+          .replace(
           "#include <map_fragment>",
           `
           int kind=int(spot.x+.5);
@@ -467,15 +471,20 @@ export function roadworks(
                 blotch=rough(castStone,street*.081,.49),
                 broad=rough(aggregate,street*.031,.51);
           float soft=max(fwidth(street.x),fwidth(street.y));
+          // Across the line of sight, a pixel is much narrower than along it.
+          vec2 stepX=dFdx(street),stepY=dFdy(street);
+          float across=sqrt(max(1e-8,abs(stepX.x*stepY.y-stepX.y*stepY.x)));
           vec3 c=vec3(.1); float a=1.;
           // Distance to the edge of a band, in metres.
           float edge=(1.-abs(at.y))*size.y*.5;
           float rim=smoothstep(0.,.012+soft,edge+grain*.02);
           if(kind<=2||kind>=13&&kind<20){
-            c=kind==1?vec3(.56,.36,.055):kind==13?vec3(.05,.29,.52):kind==14?vec3(.06,.27,.12):kind==15?vec3(.15,.3,.085):vec3(.6,.6,.575);
+            c=kind==1?vec3(.56,.36,.055):kind==13?vec3(.055,.24,.4):kind==14?vec3(.06,.27,.12):kind==15?vec3(.15,.3,.085):vec3(.6,.6,.575);
             float fresh=.35+.65*fract(seed*7.7);
             // Paint survives between the stones and goes first where tyres roll.
-            float worn=smoothstep(-.17,.1,grain+fine*.9+blotch*1.1+fresh*.36-.2);
+            float worn=smoothstep(-.17,.1,grain+fine*.9+blotch*1.3+broad*1.1+fresh*.36-.2);
+            // Rubber and dust dull it in places.
+            c*=1.-.3*smoothstep(-.02,.12,broad*1.6-blotch*.5);
             a=rim*(.55*fresh+.25)*worn;
             float ends=min(at.x,size.x-at.x);
             a*=smoothstep(0.,.02+soft,ends+grain*.03);
@@ -494,20 +503,24 @@ export function roadworks(
             float w=.5+.5*rough(castStone,vec2(at.x*.21,seed*9.),.49)*3.;
             a=smoothstep(0.,.35,1.-abs(at.y)-.35+w*.4+grain*.8)*.86;
             c=vec3(.028,.028,.031)*(1.+fine*2.);
-            a*=1.-.5*snow;
+            a*=1.-.5*snow; polish=.55*(1.-snow);
           }else if(kind==4){
             float tone=.6+.75*fract(seed*3.31);
-            c=vec3(.121,.121,.121)*tone*(1.+grain*2.1+fine*1.1+blotch*.5);
+            c=vec3(.121,.121,.123)*tone*(1.+grain*2.4+fine*1.5+blotch*.9+broad*1.6);
+            c*=1.+max(-.12,rough(fractured,turned.yx*.64,.35))*1.2;
+            polish=.3*(1.-snow);
             float along=min(at.x,size.x-at.x);
-            float d=min(edge,along)+fine*.03;
+            float d=min(edge,along)+fine*.05+blotch*.12;
             a=smoothstep(0.,.02+soft,d)*.92;
             // The sealed joint around it.
             c=mix(vec3(.034),c,smoothstep(.03,.055+soft,d+fine*.03));
             a*=1.-.35*snow;
           }else if(kind==5){
-            a=pow(max(0.,1.-at.y*at.y),1.5)*(.1+.5*seed)*clamp(.75+broad*5.+blotch*1.5,.1,1.5);
+            // Tyres smooth the stone in long streaks and leave rubber and oil on it.
+            float streaks=rough(castStone,vec2(at.x*.017+seed*3.,at.y*.21+seed*5.),.49)+rough(aggregate,vec2(at.x*.031,at.y*.13+seed*7.),.51);
+            a=pow(max(0.,1.-at.y*at.y),2.4)*(.25+.95*seed)*clamp(.9+broad*4.+blotch*1.5+streaks*3.2,.15,1.6);
             a*=smoothstep(0.,7.,min(at.x,size.x-at.x));
-            c=vec3(.052,.052,.052); a=clamp(a,0.,.6);
+            c=vec3(.036,.036,.038)*(1.+grain*2.+fine); a=clamp(a,0.,.75); polish=.45*(1.-snow);
           }else if(kind==6){
             float r=length(at);
             float bump=step(.42,fract(at.x*4.5+.25))*step(.42,fract(at.y*4.5+.25));
@@ -545,10 +558,16 @@ export function roadworks(
             float leaf=dice(floor(street*38.));
             c=mix(vec3(.15,.115,.08)*(1.+grain),mix(vec3(.05,.078,.026),vec3(.095,.125,.045),leaf),smoothstep(-.12,.2,blotch+grain*.6+.1));
           }else if(kind==12){
-            // An open crack: sharp, ragged, and closed in places.
-            float open=.5+rough(castStone,vec2(at.x*.6,seed*17.),.49)*4.;
-            a=smoothstep(.05,.5,1.-abs(at.y)-.3+open*.55)*smoothstep(.1,.35,open+.2)*(.5+.4*seed)*(1.-.8*snow);
-            c=vec3(.02);
+            // An open crack wanders within its band, widens, closes, and frays into crumbled edges.
+            float open=.5+blurred(castStone,vec2(at.x*.6,seed*17.),3.,.49)*5.;
+            float bend=blurred(castStone,vec2(at.x*.19,seed*31.),5.,.49)*7.+blurred(aggregate,vec2(at.x*.43,seed*13.),4.,.51)*3.;
+            float off=abs(at.y-clamp(bend,-.7,.7))*size.y*.5;
+            float gap=(.0022+.0062*clamp(open,0.,1.2))*(.7+.6*seed);
+            float line=(1.-smoothstep(gap*.5,gap+across,off+fine*.004))*min(1.,gap*2.4/across);
+            float crumbs=(1.-smoothstep(gap,gap*3.+.016,off+fine*.018))*.34*(1.-smoothstep(.006,.03,across));
+            float shut=smoothstep(.02,.3,open);
+            a=max(line*.88,crumbs)*shut*(1.-.8*snow);
+            c=mix(vec3(.052,.049,.045),vec3(.013),clamp(line*1.4,0.,1.));
           }else{
             float r=length(at);
             a=smoothstep(1.,.15,r+grain*1.6+blotch*1.4)*.42*seed;
@@ -558,6 +577,7 @@ export function roadworks(
             float lay=clamp(.86+broad*2.+grain*.8-(kind==10?0.:.45*smoothstep(.5,.2,abs(abs(fract(at.y*.25)-.5)*4.-.8))),0.,1.);
             c=mix(c,vec3(.68,.73,.8)*(1.+blotch*.4),snow*lay);
           }
+          if(kind==9) polish=.25*(1.-snow);
           diffuseColor=vec4(max(c,0.),a);
           `,
         );
@@ -586,9 +606,33 @@ export function roadworks(
       );
     return row[order];
   };
-  async function lay() {
+  const tile = ([x, z]: readonly number[]) =>
+    Math.floor(x / block) + "," + Math.floor(z / block);
+  /** Paints the squares around a place first, and says once they lie there and once all do. */
+  function lay(first?: Point) {
+    const places = new Map<string, Point>();
+    const add = ([x, z]: readonly number[]) =>
+      places.set(tile([x, z]), [Math.floor(x / block) + 0.5, Math.floor(z / block) + 0.5]);
+    for (const [, , , ring] of data.alleys) add(ring[0]);
+    for (const [points] of data.axes) add(points[0]);
+    for (const row of [data.paint, data.holes, data.drains]) row.forEach(add);
+    if (!first) return { near: put(() => true), all: Promise.resolve() };
+    const [x, z] = first;
+    // How far a square lies from the place.
+    const away = (key: string) =>
+      Math.hypot(
+        ...[places.get(key)![0] * block - x, places.get(key)![1] * block - z].map((v) =>
+          Math.max(0, Math.abs(v) - block / 2),
+        ),
+      );
+    const close = new Set([...places.keys()].filter((key) => away(key) < 120));
+    const near = put((key) => close.has(key));
+    return { near, all: near.then(() => put((key) => !close.has(key))) };
+  }
+  async function put(chosen: (key: string) => boolean) {
     const turn = breath();
     for (const [asphalt, poor, leafy, ring] of data.alleys) {
+      if (!chosen(tile(ring[0]))) continue;
       if (turn.due()) await turn.take();
       const under = layer(...ring[0], 0);
       under.area(ring, asphalt ? "asphalt" : "concrete", 0.3 + poor * 0.23);
@@ -610,7 +654,7 @@ export function roadworks(
       i,
       [points, right, left, a, b, main, oneway, middles],
     ] of data.axes.entries()) {
-      if (a === null || b === null || b - a < 12) continue;
+      if (a === null || b === null || b - a < 12 || !chosen(tile(points[0]))) continue;
       if (turn.due()) await turn.take();
       const dice = random(i + 11);
       const under = layer(...points[0], 0);
@@ -668,6 +712,7 @@ export function roadworks(
       }
     }
     for (const [i, [x, z, u, v, w, kind]] of data.paint.entries()) {
+      if (!chosen(tile([x, z]))) continue;
       if (turn.due()) await turn.take();
       const over = layer(x, z, 1);
       const paint = paints[kind];
@@ -696,6 +741,7 @@ export function roadworks(
         );
     }
     for (const [x, z] of data.holes) {
+      if (!chosen(tile([x, z]))) continue;
       const over = layer(x, z, 1);
       if (Math.abs(x * 3.7) % 1 < 0.4)
         over.square(
@@ -710,7 +756,7 @@ export function roadworks(
       over.square(x, z, (x * 7) % 3, 0.76, 0.76, "hole", 0);
     }
     for (const [x, z, h] of data.drains)
-      layer(x, z, 1).square(x, z, h, 0.62, 0.42, "drain", 0);
+      if (chosen(tile([x, z]))) layer(x, z, 1).square(x, z, h, 0.62, 0.42, "drain", 0);
     for (const [key, row] of squares) {
       for (const [i, m] of row.entries()) {
         if (turn.due()) await turn.take();
@@ -767,7 +813,10 @@ export function roadworks(
         const p = dice() * 9;
         marks.band(
           path,
-          (t: number) => wide * (0.8 + 0.4 * Math.sin(t * 31 + p)),
+          // A crack wanders within a band several times its own width.
+          kind === "crack"
+            ? wide * 4.5
+            : (t: number) => wide * (0.8 + 0.4 * Math.sin(t * 31 + p)),
           kind,
           dice(),
           1,

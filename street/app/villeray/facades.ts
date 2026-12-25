@@ -5,6 +5,7 @@ import { finest } from "./light.ts";
 import { fineness, pixelAt } from "./pieces.ts";
 import { once } from "./uploads.ts";
 import { takeSnow } from "./snowfall.ts";
+import { enamel } from "./surfaces.ts";
 import type { Face, Roof, Point } from "./geo";
 import type { ShopFront } from "./shopFronts";
 
@@ -429,18 +430,24 @@ export type Joiner = {
   full: (x: number, z: number) => Made<{ full: T.Object3D; plants: T.Object3D }>;
   plain: (x: number, z: number) => Made<T.Object3D>;
 };
+/** What makes the outlines of a region of squares, named after its place. */
+export type Drafter = { outline: (region: string) => Made<T.Object3D> };
 type Made<A> = A | Promise<A>;
 
-/** Every front in outline, and those near the viewer in full as `focus` asks for them. */
+/**
+ * The fronts in outline, and those near the viewer in full as `focus` asks for them. Outlines that
+ * are not here yet come by `regions`, as `horizon` asks for them.
+ */
 export function frontages(
   outlines: T.Object3D,
-  join: Joiner,
+  join: Joiner & Partial<Drafter>,
   walks: Patch[],
   masonry: T.Material | undefined,
   // Whether the details of every home around a spot have arrived.
   ready: (x: number, z: number, near: number) => boolean = () => true,
   snow = { value: 0 },
   changed: () => void = () => {},
+  regions: string[] = [],
 ) {
   const group = new T.Group();
   const paved = walkways(walks);
@@ -449,7 +456,7 @@ export function frontages(
   if (masonry) takeSnow(masonry, snow);
   const painted = (side: T.Side) =>
     takeSnow(new T.MeshLambertMaterial({ vertexColors: true, side }), snow);
-  const solid = takeSnow(new T.MeshLambertMaterial(), snow);
+  const solid = takeSnow(enamel(new T.MeshLambertMaterial()), snow);
   const looks: Record<string, T.Material> = {
     solid,
     masonry: masonry ?? solid,
@@ -524,12 +531,71 @@ export function frontages(
     plants?: T.Object3D;
   };
   const blocks = new Map<string, Block>();
-  for (const made of [...finish(outlines).children]) {
-    group.add(made);
-    const place = (made.userData.note as Note | undefined)?.place;
-    if (!place) continue;
-    const [x, z] = place;
-    blocks.set(x + "/" + z, { x, z, outline: made });
+  /** Puts up outlines. Says which squares they show. */
+  function include(outlines: T.Object3D) {
+    const made = [...finish(outlines).children];
+    const shown: string[] = [];
+    for (const part of made) {
+      group.add(part);
+      const place = (part.userData.note as Note | undefined)?.place;
+      if (!place) continue;
+      const [x, z] = place,
+        key = x + "/" + z;
+      shown.push(key);
+      blocks.set(key, { ...blocks.get(key), x, z, outline: part });
+    }
+    return { made, shown };
+  }
+  include(outlines);
+  // Metres along each side of a region.
+  const wide = 320;
+  const lots = regions.map((key) => {
+    const [x, z] = key.split("/").map(Number);
+    return { key, x, z, here: undefined as ReturnType<typeof include> | undefined };
+  });
+  let view: [x: number, z: number, reach: number] | undefined;
+  const beyond = (lot: { x: number; z: number }, [x, z]: number[]) =>
+    Math.hypot(
+      Math.max(0, lot.x * wide - x, x - (lot.x + 1) * wide),
+      Math.max(0, lot.z * wide - z, z - (lot.z + 1) * wide),
+    );
+  /** The nearest region still without its outlines. */
+  function lacking(reach: number) {
+    let best: (typeof lots)[number] | undefined,
+      least = reach;
+    for (const lot of lots) {
+      if (lot.here || !view) continue;
+      const away = beyond(lot, view);
+      if (away < least) [best, least] = [lot, away];
+    }
+    return best;
+  }
+  const draft = (lot: (typeof lots)[number]) =>
+    order(join.outline!(lot.key), (made) => {
+      lot.here = include(made);
+    });
+  function horizon(x: number, z: number, reach: number) {
+    if (
+      view &&
+      Math.hypot(x - view[0], z - view[1]) < 40 &&
+      Math.abs(reach - view[2]) < 60
+    )
+      return;
+    view = [x, z, reach];
+    for (const lot of lots) {
+      if (!lot.here || beyond(lot, view) < reach * 1.4 + 100) continue;
+      for (const key of lot.here.shown) {
+        const block = blocks.get(key);
+        if (block) block.outline = undefined;
+      }
+      for (const part of lot.here.made) {
+        if (part instanceof T.Mesh) part.geometry.dispose();
+        else release(part);
+        group.remove(part);
+      }
+      lot.here = undefined;
+    }
+    idle = false;
   }
   function release(made: T.Object3D) {
     for (const o of made.children as T.Mesh[]) {
@@ -546,6 +612,8 @@ export function frontages(
   let spot: [x: number, z: number, near: number, middle: number] | undefined;
   // What another thread is making, and what it has made since the last picture.
   let asked = false,
+    // Whether every outline within view stands.
+    idle = false,
     arrived: (() => void) | undefined;
   // Homes within `near` metres of a spot are drawn in full, those within `middle`
   // metres as plain blocks and the others in outline.
@@ -566,7 +634,10 @@ export function frontages(
     made
       .then((made) => (arrived = () => place(made)))
       // The next visit to this spot tries again.
-      .catch(() => (spot = undefined))
+      .catch(() => {
+        spot = undefined;
+        idle = true;
+      })
       .finally(() => {
         asked = false;
         changed();
@@ -577,9 +648,16 @@ export function frontages(
    * keep their former look until their turn. Says whether there was something to do.
    */
   function advance() {
-    if (!spot || asked) return false;
+    if (asked) return false;
+    if (!spot && idle && !arrived) return false;
     arrived?.();
     arrived = undefined;
+    if (!spot) {
+      const next = view && lacking(view[2]);
+      if (next) draft(next);
+      idle = !next;
+      return !idle;
+    }
     const [x, z, near, middle] = spot;
     const rows = [...blocks.values()]
       .map((block) => ({
@@ -590,7 +668,12 @@ export function frontages(
         ),
       }))
       .sort((a, b) => a.away - b.away);
-    let built = false;
+    // The paths and steps of the homes close by come with their outlines.
+    const own =
+      lacking(near) ??
+      (rows.every(({ block, away }) => block.full || away >= near) ? lacking(middle) : undefined);
+    let built = Boolean(own);
+    if (own) draft(own);
     for (const { block, away } of rows) {
       const loaded =
         away < middle &&
@@ -633,11 +716,24 @@ export function frontages(
   }
   return Object.assign(group, {
     focus,
+    horizon,
     advance,
     /** Whether blocks are still to be drawn. */
-    waiting: () => Boolean(spot),
+    waiting: () => Boolean(spot) || (Boolean(view) && !idle),
     /** Whether the next picture can bring one closer. */
-    eager: () => Boolean(spot) && !asked,
+    eager: () => (Boolean(spot) || (Boolean(view) && !idle)) && !asked,
+    /** Whether the fronts within `near` metres of the last spot are drawn in full. */
+    settled: (near: number) =>
+      !spot ||
+      (!lacking(near) &&
+        [...blocks.values()].every(
+          (block) =>
+            block.full ||
+            Math.hypot(
+              Math.max(0, block.x * size - spot![0], spot![0] - (block.x + 1) * size),
+              Math.max(0, block.z * size - spot![1], spot![1] - (block.z + 1) * size),
+            ) >= near,
+        )),
     look,
     grow(shape: T.BufferGeometry, leaves: T.Material) {
       foliage = { shape, leaves };
