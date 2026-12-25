@@ -4,6 +4,17 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="car-radio"></a>
+## 2026-12-25 | Can the car play Montréal's real stations without slowing the drive?
+
+Guides to GTA VI agree on a row of logos along the top: hold the left arrow, step with L1 and R1, let go to tune. Seventeen stations play straight from their broadcasters in one audio element, with no library and no server of ours ([list](street/app/villeray/driving/radio/stations.ts)). [The check](street/radio-walk.cjs) turns the knob with a made-up controller, keys and a finger, and plays every stream.
+
+- *Outcome.* All 17 played in Chrome 159 and in Playwright's WebKit. Nothing of the radio is fetched before its first use. Four minutes of each stream gave its loudness, from -32 to -7 LUFS, and each is brought down to -17.
+- *What failed.* Playwright's Chromium has no AAC, so half the stations look dead in it. The AAC stream of 99.5 stalled in WebKit while its MP3 played. A run of 25 s misjudges loudness by up to 8 LUFS.
+- *Left out.* CBC/Radio-Canada allows links only, and Bell Media forbids framing "or similar means" without written consent. The terms of Cogeco could not be read behind a captcha.
+- *Limits.* Page code cannot set the volume on an iPhone, so there the radio is only on or off. Quiet stations (KIC, CKUT, CKVL) stay quieter, because an element goes no louder than full. No real iPhone, controller or pair of ears took part.
+- *Next test.* Drive with the radio on a real iPhone and a real DualSense, and listen to the balance with the engine.
+
 <a id="clear-ways"></a>
 ## 2026-12-25 | Why does a city tree stand in the middle of a street?
 

@@ -855,6 +855,10 @@
     grid-template-columns: auto auto;
   }
 }
+/* The row of stations takes the place of the panels along the top. */
+.map:has([aria-label="Radio"][data-open="true"]) > :is(.brand, .tools) {
+  visibility: hidden;
+}
 @media (pointer: coarse) {
   .map > .radio {
     right: max(14px, env(safe-area-inset-right));

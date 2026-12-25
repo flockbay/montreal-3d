@@ -33,6 +33,8 @@ export function dial({
     // Opened by a finger: it stays without being held.
     stays = false,
     moved = false,
+    // Another station was tuned to since the row opened.
+    turned = false,
     told = false,
     lastTap = -Infinity,
     // How to call off what each waits for.
@@ -58,14 +60,22 @@ export function dial({
     const same = on && around(set) === around(place);
     set = place;
     on = true;
-    if (!same) tune(around(place));
+    if (same) return;
+    turned = true;
+    tune(around(place));
   }
   function shut() {
     opening?.();
     closing?.();
     resting?.();
     opening = closing = resting = undefined;
-    open = stays = moved = false;
+    open = stays = moved = turned = false;
+  }
+  /** Settles on the station in the middle, and names it when it is another one. */
+  function finish() {
+    commit();
+    if (turned) tell();
+    shut();
   }
   function flip() {
     resting?.();
@@ -80,8 +90,7 @@ export function dial({
     closing?.();
     if (stays)
       closing = later(() => {
-        commit();
-        shut();
+        finish();
         changed();
       }, wait);
   }
@@ -135,16 +144,11 @@ export function dial({
         return tell();
       }
       if (!open || stays) return;
-      if (moved) tell();
-      commit();
-      shut();
+      finish();
     }),
     /** Opens the row for a finger, or closes it. */
     show: act(() => {
-      if (open) {
-        commit();
-        return shut();
-      }
+      if (open) return finish();
       open = stays = true;
       linger(9000);
     }),

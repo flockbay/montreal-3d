@@ -36,7 +36,7 @@ export const stations: Station[] = [
     kind: "Country",
     lang: "en",
     streams: ["https://ckkikicc.radioca.st/;"],
-    loudness: -24.6,
+    loudness: -31.9,
   },
   {
     id: "ckut",
@@ -49,7 +49,7 @@ export const stations: Station[] = [
       "https://delray.ckut.ca:8001/903fm-192-stereo",
       "https://ckut.out.airtime.pro/ckut_a",
     ],
-    loudness: -17.1,
+    loudness: -24.9,
   },
   {
     id: "vm",
@@ -59,7 +59,7 @@ export const stations: Station[] = [
     kind: "Classical, talk and faith",
     lang: "fr",
     streams: ["https://s5.radio.co/sec326ff8a/listen"],
-    loudness: -8.3,
+    loudness: -11.6,
   },
   {
     id: "bpm",
@@ -69,7 +69,7 @@ export const stations: Station[] = [
     kind: "Sports talk",
     lang: "fr",
     streams: [triton("CKLXFMAAC.aac"), triton("CKLXFM.mp3")],
-    loudness: -15.5,
+    loudness: -14.8,
   },
   {
     id: "beat",
@@ -79,7 +79,7 @@ export const stations: Station[] = [
     kind: "Hits",
     lang: "en",
     streams: [triton("CKBEFMAAC.aac"), triton("CKBEFM.mp3")],
-    loudness: -14,
+    loudness: -13.1,
     mount: "CKBEFMAAC",
   },
   {
@@ -90,7 +90,7 @@ export const stations: Station[] = [
     kind: "Hits",
     lang: "fr",
     streams: [triton("CKOIFMAAC.aac"), triton("CKOIFM.mp3")],
-    loudness: -12.2,
+    loudness: -13.3,
     mount: "CKOIFMAAC",
   },
   {
@@ -101,7 +101,7 @@ export const stations: Station[] = [
     kind: "News and talk",
     lang: "fr",
     streams: [triton("CHMPFMAAC.aac"), triton("CHMPFM.mp3")],
-    loudness: -11.3,
+    loudness: -11.8,
     mount: "CHMPFMAAC",
   },
   {
@@ -112,10 +112,11 @@ export const stations: Station[] = [
     kind: "Talk by day, rock by night",
     lang: "fr",
     streams: [
-      "https://stream-cjpx-rr01.leclerccom.com/cjpx.aac",
+      // Safari's engine was once left waiting by the AAC stream.
       "https://stream-cjpx-rr01.leclerccom.com/cjpx.mp3",
+      "https://stream-cjpx-rr01.leclerccom.com/cjpx.aac",
     ],
-    loudness: -14.6,
+    loudness: -14.1,
   },
   {
     id: "ckvl",
@@ -125,7 +126,7 @@ export const stations: Station[] = [
     kind: "Community radio, LaSalle",
     lang: "fr",
     streams: ["https://arcq.streamb.live/SB00260"],
-    loudness: -23.8,
+    loudness: -23.1,
   },
   {
     id: "cibl",
@@ -135,7 +136,7 @@ export const stations: Station[] = [
     kind: "Community radio",
     lang: "fr",
     streams: ["https://stream2.statsradio.com/8106/stream"],
-    loudness: -19.3,
+    loudness: -18.7,
   },
   {
     id: "k103",
@@ -148,7 +149,7 @@ export const stations: Station[] = [
       "https://stream2.statsradio.com/8092/stream",
       "https://stream.statsradio.com:8092/stream",
     ],
-    loudness: -14.5,
+    loudness: -13.7,
   },
   {
     id: "mike",
@@ -158,7 +159,7 @@ export const stations: Station[] = [
     kind: "Radio of many languages",
     lang: "en",
     streams: ["https://stream2.statsradio.com/8020/stream"],
-    loudness: -14,
+    loudness: -8.9,
   },
   {
     id: "rythme",
@@ -168,7 +169,7 @@ export const stations: Station[] = [
     kind: "Soft hits",
     lang: "fr",
     streams: [triton("CFGLFMAAC.aac"), triton("CFGLFM.mp3")],
-    loudness: -12.2,
+    loudness: -11.4,
     mount: "CFGLFMAAC",
   },
   {
@@ -179,7 +180,7 @@ export const stations: Station[] = [
     kind: "Traffic, all day long",
     lang: "fr",
     streams: [triton("CKACAMAAC.aac"), triton("CKACAM.mp3")],
-    loudness: -14.5,
+    loudness: -12.8,
   },
   {
     id: "cpam",
@@ -189,7 +190,7 @@ export const stations: Station[] = [
     kind: "Haitian and Caribbean Montréal",
     lang: "fr",
     streams: ["https://centova.radioservers.biz/proxy/groupem2/stream"],
-    loudness: -16.6,
+    loudness: -15.5,
   },
   {
     id: "cjlo",
@@ -199,7 +200,7 @@ export const stations: Station[] = [
     kind: "Campus radio, Concordia",
     lang: "en",
     streams: ["https://cjlo.radioca.st/stream"],
-    loudness: -13.1,
+    loudness: -12.3,
   },
 ];
 export const frequencyOf = ({ frequency, band }: Station) =>

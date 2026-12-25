@@ -83,10 +83,10 @@
   filter: brightness(1.15);
 }
 .radio[data-off="true"] .tile {
-  filter: grayscale(1) brightness(0.55);
+  filter: saturate(0.45) brightness(0.6);
 }
 .radio[data-off="true"] .tile[data-middle="true"] {
-  filter: grayscale(0.85) brightness(0.8);
+  filter: saturate(0.7) brightness(0.88);
 }
 .name {
   display: flex;
@@ -249,6 +249,11 @@
   }
   .rail {
     width: 88px;
+  }
+}
+@media (pointer: coarse) {
+  .hands .power kbd:not(:has(svg)) {
+    display: none;
   }
 }
 @media (max-height: 480px) {

@@ -136,6 +136,26 @@ test("a finger opens the row, which closes after a choice or when left alone", a
   assert.deepEqual(tuned, [4]);
 });
 
+test("a choice is named once the row is gone, and only looking is not", async () => {
+  const rested = hands({ at: 0, on: true });
+  rested.it.hold();
+  await rested.time.pass(300);
+  rested.it.step(1);
+  await rested.time.pass(5000);
+  rested.it.letGo();
+  assert.ok(rested.it.told, "after a rest on it");
+  const chosen = hands({ at: 0, on: true });
+  chosen.it.show();
+  chosen.it.choose(2);
+  await chosen.time.pass(2700);
+  assert.ok(!chosen.it.open && chosen.it.told, "after a tap on it");
+  const looked = hands({ at: 0, on: true });
+  looked.it.hold();
+  await looked.time.pass(300);
+  looked.it.letGo();
+  assert.ok(!looked.it.told);
+});
+
 test("closing without a choice forgets the steps", async () => {
   const { it, tuned, time } = hands({ at: 1, on: true });
   it.hold();
@@ -247,6 +267,19 @@ test("a stream that fails gives way to the next, and a dead station has no signa
   assert.equal(it.state, "silent");
   await time.pass(31000);
   assert.ok(asked.length > 4, "it is tried again later");
+});
+
+test("a short rest does not leave the station silent", async () => {
+  const { it, element, time } = set(() => "plays");
+  it.tune(one);
+  await time.pass(1500);
+  const loud = element.volume;
+  it.rest(true);
+  await time.pass(60);
+  it.rest(false);
+  await time.pass(9000);
+  assert.ok(!element.paused && element.src);
+  assert.equal(element.volume, loud);
 });
 
 test("a stream that never answers has no signal either", async () => {

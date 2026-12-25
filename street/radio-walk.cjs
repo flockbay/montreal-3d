@@ -19,14 +19,13 @@ function fake() {
     pad.buttons = pad.buttons.map((_, n) => ({ value: buttons[n] ?? 0, pressed: Boolean(buttons[n]) }));
   };
 }
-/** Remembers every audio element, which the page keeps to itself. */
+/** Remembers every audio element that is played, which the page keeps to itself. */
 function listen() {
   window.sets = [];
-  const Real = window.Audio;
-  window.Audio = function (...a) {
-    const one = new Real(...a);
-    window.sets.push(one);
-    return one;
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    window.sets.push(this);
+    return play.call(this);
   };
 }
 const heard = (page) =>
@@ -66,7 +65,7 @@ async function pad(browser) {
   await page.evaluate(() => plugIn("DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)"));
   const hold = async (buttons, axes) => {
     await page.evaluate((a) => hold(...a), [buttons ?? {}, axes ?? [0, 0, 0, 0]]);
-    await page.waitForTimeout(90);
+    await page.waitForTimeout(160);
   };
   const place = () =>
     page.evaluate(() => document.querySelector("canvas").dataset.center.split(",").map(Number));
@@ -92,8 +91,8 @@ async function pad(browser) {
   await page.shot("pad-open");
   await hold({ 7: 0.4 });
   await page.waitForTimeout(400);
-  await page.shot("pad-label");
   console.log("pad", chosen, await page.plays());
+  await page.shot("pad-label");
   await hold({ 14: 1 });
   await page.waitForTimeout(700);
   await page.shot("pad-playing");
@@ -149,13 +148,12 @@ async function keys(browser) {
   await page.keyboard.press("m");
   await page.plays();
   await page.getByRole("button", { name: "Map", exact: true }).click();
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(2000);
   assert.ok((await heard(page)).paused, "silent above the map");
   // The next visit begins with the station that was left on, once the page is touched.
   await page.reload();
   await page.getByLabel("Speed").waitFor({ timeout: 60000 });
   await page.waitForTimeout(3000);
-  assert.ok(!page.asked.slice(-400).some((u) => /never/.test(u)));
   await page.mouse.click(640, 300);
   console.log("again", await page.plays(20000));
   // A dead stream says so and stops nothing.

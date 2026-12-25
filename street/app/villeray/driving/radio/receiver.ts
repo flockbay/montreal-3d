@@ -148,8 +148,9 @@ export function receiver({
       }
       if (!station) return;
       attempt = 0;
-      if (element.src && state === "playing") play();
-      else begin();
+      if (!element.src || state !== "playing") return begin();
+      play();
+      fade(levelOf(station) * share, 450);
     },
     /** Tries again after a touch, when the browser waited for one. */
     wake() {
