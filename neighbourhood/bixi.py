@@ -258,7 +258,7 @@ def build(folder):
             x, z, heading, panel, stands = town.place(s["name"], p, s["capacity"], seen.get(key) if at_home else None)
             rows.append({
                 "id": key, "name": s["name"], "docks": s["capacity"], "x": round(x, 2), "z": round(z, 2),
-                "heading": round(heading, 3), "panel": panel, "raised": not town.road.contains(sh.Point(x, z)),
+                "heading": round(heading, 3), "panel": panel, "raised": stands == WALK and not town.road.contains(sh.Point(x, z)),
                 "summer": season == "summer", "winter": season == "winter", "seen": bool(at_home and key in seen), "point": p,
             })
     return rows

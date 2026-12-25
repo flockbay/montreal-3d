@@ -14,11 +14,13 @@ const plate: Stuff = { colour: "#7e8583", rough: 0.62, metal: 0.25 },
 
 type Area = [x: number, y: number, w: number, h: number];
 const sheet = 512;
+/** Colour goes past the edges of what is shown, so that nothing white bleeds in from afar. */
+const bleed = 7;
 const poster: Area = [0, 0, 256, 400],
   map: Area = [256, 0, 256, 400],
   screen: Area = [0, 404, 120, 104],
-  dark: Area = [128, 404, 150, 50],
-  warm: Area = [128, 458, 150, 50],
+  dark: Area = [135, 411, 136, 38],
+  warm: Area = [135, 467, 136, 38],
   sun: Area = [284, 404, 120, 104],
   blank: Area = [420, 420, 80, 80];
 
@@ -84,8 +86,9 @@ export function stationSheet() {
   write("Bonjour", 14, 444, 24, "#17303d");
   fill("#c5202a", [14, 462, 92, 28]);
   for (const [area, colour] of [[dark, "#202427"], [warm, "#dd4a27"]] as const) {
-    fill(colour, area);
-    write("bixi", area[0] + 32, area[1] + 38, 40, "#ffffff", "italic");
+    const [x, y, w, h] = area;
+    fill(colour, [x - bleed, y - bleed, w + 2 * bleed, h + 2 * bleed]);
+    write("bixi", x + 28, y + 31, 38, "#ffffff", "italic");
   }
   fill("#131c2b", sun);
   pen.strokeStyle = "#5d6c80";
