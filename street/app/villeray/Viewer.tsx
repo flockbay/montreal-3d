@@ -213,7 +213,7 @@ function Pause({
       <h2>Paused</h2>
       <dl>
         {deeds.map(([deed, keys, sign]) => (
-          <div key={deed}>
+          <div key={deed} className={s.deed}>
             <dt>{deed}</dt>
             <dd>
               {!held ? (
@@ -1334,7 +1334,18 @@ export default function Viewer() {
           >
             <Icon id="view" />
           </button>
+          {/* A finger has no key for it, and finds the map behind it. */}
           <button
+            className={s.halt}
+            aria-label="Pause"
+            disabled={!scene}
+            onClick={() => scene?.pause(true)}
+          >
+            <Icon id="pause" />
+            <span>Pause</span>
+          </button>
+          <button
+            className={s.above}
             title="See the neighbourhood from above"
             aria-label="Map"
             disabled={!scene}

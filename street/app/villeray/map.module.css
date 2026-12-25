@@ -774,6 +774,9 @@
   }
 }
 /* With a mouse or a controller, the road before the car stays free. */
+.dash .halt {
+  display: none;
+}
 @media (pointer: fine) and (min-width: 761px) {
   .dash {
     left: auto;
@@ -802,6 +805,13 @@
   }
 }
 @media (pointer: coarse) {
+  .dash .halt {
+    display: grid;
+  }
+  .dash .above,
+  .pause .deed {
+    display: none;
+  }
   .keys[data-pad="false"] {
     display: none;
   }
