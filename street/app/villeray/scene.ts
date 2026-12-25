@@ -7,6 +7,7 @@ import { Sight } from "./sight";
 import { castHidden, fixtures, screenOff } from "./screened";
 import { chores, type Chore } from "./chores";
 import { lighten } from "./uploads";
+import { cadence } from "./cadence";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
 import { around as cityAround } from "./around";
@@ -436,6 +437,9 @@ export async function start(
       if (o instanceof T.Mesh) {
         o.castShadow = o.parent !== surface.group;
         o.receiveShadow = true;
+        // The ground leaves holes for water and driveways, so the chip works out all of it that
+        // is not known to be hidden. After the rest, what stands before it spares that.
+        if (o.parent === surface.group && !(o.material as T.Material).transparent) o.renderOrder = 50;
       }
     });
   // A kerb is too low for the shadow map, which would draw it as teeth.
@@ -906,9 +910,11 @@ export async function start(
     faced = new T.Quaternion();
   // How long the page worked on the last frame, in milliseconds.
   let busy = 0;
+  const beat = cadence();
   function draw(time: number) {
     const began = performance.now();
     frame = 0;
+    if (!beat.due(time, Boolean(wheel) && !paused && !opening)) return proceed();
     const dt = Math.min(0.075, (time - last) / 1000);
     last = time;
     const key = (s: string) => Number(keys.has(s));
@@ -1071,7 +1077,7 @@ export async function start(
     cast = casting;
     const flowing = far?.water?.flow(camera, time, dirty) ?? false;
     far?.water?.frame(lens.taken);
-    const improving = lens.take(world, camera, light.frame, flowing, dirty, busy);
+    const improving = lens.take(world, camera, light.frame, flowing, dirty, busy, beat.span);
     if (dirty) unkept = true;
     // Copying the picture waits for the chip, so it is left until there is nothing more to draw.
     else if (unkept && whole && (!improving || (flowing && lens.taken > 12))) {
