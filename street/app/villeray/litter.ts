@@ -38,10 +38,10 @@ export function litter(data: Pick<District, "road" | "walk" | "heights">) {
       let level = walk.length ? sidewalkRise + 0.012 : 0.035;
       if (over(road, spot())) {
         // Cars blow the leaves to the kerb.
-        if (rand() < 0.45) continue;
+        if (rand() < 0.15) continue;
         while (d > 0 && over(road, spot())) d -= 0.25;
         if (d <= 0) continue;
-        d += 0.5 + 0.4 * rand();
+        d += 0.3 + 0.45 * rand() ** 2;
         level = 0.02;
       }
       const [u, v] = spot();

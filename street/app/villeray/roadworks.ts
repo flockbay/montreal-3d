@@ -455,6 +455,7 @@ export function roadworks(
         uniform float snow,showPaint;
         varying vec4 spot; varying vec2 size; varying vec2 street;
         float rough(sampler2D scan,vec2 p,float mean){ return textureSize(scan,0).x<2?0.:texture2D(scan,p).r-mean; }
+        float blurred(sampler2D scan,vec2 p,float size,float mean){ return textureSize(scan,0).x<2?0.:textureLod(scan,p,size).r-mean; }
         float dice(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.55); }
         ` +
         shader.fragmentShader
@@ -558,12 +559,12 @@ export function roadworks(
             c=mix(vec3(.15,.115,.08)*(1.+grain),mix(vec3(.05,.078,.026),vec3(.095,.125,.045),leaf),smoothstep(-.12,.2,blotch+grain*.6+.1));
           }else if(kind==12){
             // An open crack wanders within its band, widens, closes, and frays into crumbled edges.
-            float open=.5+rough(castStone,vec2(at.x*.6,seed*17.),.49)*4.;
-            float bend=rough(castStone,vec2(at.x*.19,seed*31.),.49)*3.2+rough(aggregate,vec2(at.x*.83,seed*13.),.51)*2.6;
+            float open=.5+blurred(castStone,vec2(at.x*.6,seed*17.),3.,.49)*5.;
+            float bend=blurred(castStone,vec2(at.x*.19,seed*31.),5.,.49)*7.+blurred(aggregate,vec2(at.x*.43,seed*13.),4.,.51)*3.;
             float off=abs(at.y-clamp(bend,-.7,.7))*size.y*.5;
             float gap=(.0022+.0062*clamp(open,0.,1.2))*(.7+.6*seed);
-            float line=(1.-smoothstep(gap*.5,gap+across,off+fine*.012))*min(1.,gap*2.4/across);
-            float crumbs=(1.-smoothstep(gap,gap*3.+.016,off+fine*.05))*.34*(1.-smoothstep(.006,.03,across));
+            float line=(1.-smoothstep(gap*.5,gap+across,off+fine*.004))*min(1.,gap*2.4/across);
+            float crumbs=(1.-smoothstep(gap,gap*3.+.016,off+fine*.018))*.34*(1.-smoothstep(.006,.03,across));
             float shut=smoothstep(.02,.3,open);
             a=max(line*.88,crumbs)*shut*(1.-.8*snow);
             c=mix(vec3(.052,.049,.045),vec3(.013),clamp(line*1.4,0.,1.));

@@ -195,18 +195,18 @@ export function winterStreets(
         "#include <map_fragment>",
         `
         // Two tracks for each lane, wandering a little.
-        float sway=blurred(aggregate,vec2(at.x*.011,at.z*.37),6.,.51)*2.5, aside=99.;
+        float sway=blurred(aggregate,vec2(at.x*.011,at.z*.37),6.,.51)*8., aside=99.;
         for(int i=0;i<4;i++) if(middles[i]<50.) aside=min(aside,abs(at.y+sway-middles[i]));
         float beside=abs(aside-.76);
         // Turned away from the axes. The scans even out by themselves where a pixel holds several clods.
         vec2 turned=mat2(.8,.6,-.6,.8)*street;
         float grain=read(aggregate,turned*.43,.51)*3.2, crumbs=read(fractured,turned.yx*.71,.35)*2.4;
         float clods=read(castStone,turned*.31,.49)*2.6+grain*.5, broad=read(aggregate,turned.yx*.047,.51)*3.4;
-        float streaks=blurred(aggregate,vec2(at.x*.031,at.y*.27),6.,.51)*3., long_=blurred(aggregate,vec2(at.x*.0091,at.y*.17+at.z),6.,.51)*3.;
+        float streaks=blurred(aggregate,vec2(at.x*.031,at.y*.27),5.,.51)*14., long_=blurred(aggregate,vec2(at.x*.0091,at.y*.17+at.z),6.,.51)*16.;
         // Tyres clear the asphalt down to its wet dark face, and leave crumbs of snow on it.
-        float edge_=beside+streaks*.12+long_*.12+clods*.07+crumbs*.04;
-        float track=1.-smoothstep(.22,.34,edge_);
-        float left=smoothstep(.16,.42,clods+crumbs*.6+broad*.3+smoothstep(.1,.3,beside)*.2-.1);
+        float edge_=beside+streaks*.17+long_*.15+clods*.34+crumbs*.1;
+        float track=1.-smoothstep(.17,.37,edge_);
+        float left=smoothstep(.16,.42,clods+crumbs*.6+broad*.3+long_*.5+streaks*.25+smoothstep(.1,.3,beside)*.2-.05);
         // Slush lies between the tracks and in a rim where they throw it.
         float heaped=1.-smoothstep(1.05,1.7,aside+clods*.3+broad*.4);
         float ridge=smoothstep(.2,.32,edge_)*(1.-smoothstep(.36,.66,edge_));
