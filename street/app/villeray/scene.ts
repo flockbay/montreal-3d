@@ -1041,7 +1041,9 @@ export async function start(
       blocks.waiting(90) ||
       owed.length > 0 ||
       work.waiting();
-    canvas.dataset.waiting = waiting ? "yes" : "no";
+    // Something missing right beside the viewer is worth telling apart.
+    const bare = waiting && (!architecture.settled(30) || blocks.waiting(30));
+    canvas.dataset.waiting = bare ? "beside" : waiting ? "yes" : "no";
     frames++;
     // The streets around a car never come to rest.
     if (!whole && (seat ? frames > 1 : !waiting && lens.taken > 1)) {

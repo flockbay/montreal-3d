@@ -9,7 +9,7 @@ async function photograph(browser, name, view, width) {
   const context = await browser.newContext(view);
   const page = await context.newPage();
   await page.goto(base + "/");
-  await page.waitForSelector("canvas[data-city][data-waiting=no]");
+  await page.waitForSelector("canvas[data-city][data-waiting=no]", { timeout: 180000 });
   await page.addStyleTag({
     content: "body * { visibility: hidden } canvas[data-range] { visibility: visible }",
   });
@@ -28,25 +28,23 @@ async function run() {
     args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
   });
   try {
-    await Promise.all([
-      photograph(
-        browser,
-        "phone",
-        {
-          viewport: { width: 500, height: 844 },
-          deviceScaleFactor: 2,
-          isMobile: true,
-          hasTouch: true,
-        },
-        780,
-      ),
-      photograph(
-        browser,
-        "desk",
-        { viewport: { width: 1900, height: 900 }, deviceScaleFactor: 1.5 },
-        1900,
-      ),
-    ]);
+    await photograph(
+      browser,
+      "phone",
+      {
+        viewport: { width: 500, height: 844 },
+        deviceScaleFactor: 2,
+        isMobile: true,
+        hasTouch: true,
+      },
+      780,
+    );
+    await photograph(
+      browser,
+      "desk",
+      { viewport: { width: 1900, height: 900 }, deviceScaleFactor: 1.5 },
+      1900,
+    );
   } finally {
     await browser.close();
   }
