@@ -1,0 +1,307 @@
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+MIT License
+
+Copyright (c) 2016-2026 Arseny Kapoulkine
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Roof colours, stains and rooftop equipment
+Colours and places measured on the 2018 orthophoto of the Government of Québec
+(CC BY 4.0) and on Ville de Montréal lots, buildings and laser survey (CC BY 4.0).
+The photograph itself is not included. All shapes are drawn by this project.
+
+Pavement materials
+Poly Haven, CC0. Grayscale conversions of the 1K diffuse maps.
+https://polyhaven.com/a/asphalt_04
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/concrete_floor_03
+https://polyhaven.com/license
+
+Entrance and garden surfaces
+Poly Haven, CC0. Resized 1K diffuse maps converted to WebP.
+https://polyhaven.com/a/tarred_gravel
+https://polyhaven.com/a/concrete_pavement_02
+https://polyhaven.com/a/gravel_floor
+https://polyhaven.com/a/concrete_pavers_02
+https://polyhaven.com/a/red_brick_pavers
+https://polyhaven.com/a/wood_chip_path
+https://polyhaven.com/a/grey_stone_path
+https://polyhaven.com/a/concrete_pavers
+
+Street furniture, road markings, back lanes and parked cars
+Placed from open data; every model, drawing and sign but the cars is original work.
+© OpenStreetMap contributors, ODbL 1.0: crossings, signals, stops, bicycle racks,
+mail boxes, lanes and parking lots.
+https://www.openstreetmap.org/copyright
+Ville de Montréal, CC BY 4.0: hydrants, storm drains, manholes, back lanes and
+their condition, green lanes and traffic signals.
+https://donnees.montreal.ca
+Fences, gates, sheds, weeds and yard things along the back lanes are drawn by this
+project on the city's lot lines (assessment units, CC BY 4.0). No record shows their kind.
+BIXI Montréal, GBFS open data: names, places and sizes of the stations of June, November and
+December 2026, from the copies that the Internet Archive kept. Where a row stands along its
+kerb was read from volunteers' street photographs on Mapillary (CC BY-SA 4.0) or follows from
+those. Bicycles, docks and posters are drawn by this project, which BIXI has no part in.
+https://gbfs.velobixi.com/gbfs/gbfs.json
+Cars: eleven models, simplified, repainted, without badges, names, police and company
+markings, and given Québec plates. The makers of the real cars have no part in this.
+The plates are drawn by this project after photographs and the plate categories of the SAAQ.
+No photograph or typeface is in them, and their numbers are drawn by lot.
+Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/):
+"Mazda 3 Hatchback" by Antonis_zks
+https://sketchfab.com/3d-models/4a169a5dec9f4407a47aa9b74f6bf5e4
+"Nissan Sentra B17" by Davidson741
+https://sketchfab.com/3d-models/4e261bd2d93a438ebdabf8cc6b41cf58
+"Mazda CX-5" by tnnv
+https://sketchfab.com/3d-models/0ca0354c7b2a41bbb84c835ff046e8e5
+"FedEx van" by movartD
+https://sketchfab.com/3d-models/554a6a4d30d342f2aca8735aaa69f954
+"2014 Fiat Ducato" by razor24
+https://sketchfab.com/3d-models/8a651ad182414bb0a8b6c6d8d5bd7c01
+"Fiat 500 Abarth" by attix84work
+https://sketchfab.com/3d-models/c14dac5368f94dc886dbdd78e0cd9644
+BlenderKit Royalty Free (https://www.blenderkit.com/docs/licenses/):
+"NYPD Toyota Camry" and "Taxi" by Suzanne studio
+https://www.blenderkit.com/asset-gallery-detail/113a1553-9cbc-4d8a-a90c-3555a5da0e73/
+https://www.blenderkit.com/asset-gallery-detail/222f3511-34c3-4dee-bf5d-298cc0091434/
+"Toyota Land Cruiser 200" by Kentik khudosovtsev
+https://www.blenderkit.com/asset-gallery-detail/d3613434-6921-4062-b469-441363eba17d/
+"Ford Raptor 2020" by AmJViZ
+https://www.blenderkit.com/asset-gallery-detail/e8511e0b-555f-471a-8e72-8dd2a64c0506/
+"Tesla Model 3" by 7K Studio
+https://www.blenderkit.com/asset-gallery-detail/1fc56739-2fd9-447e-b2c1-fee5d9e276b7/
+
+People and cyclists: Microsoft Rocketbox avatars and motions, MIT License. Sixteen of
+them, simplified, with smaller pictures and a riding pose made by this project.
+Copyright (c) 2020 Microsoft Corporation.
+https://github.com/microsoft/Microsoft-Rocketbox
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+and associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions: The above copyright notice and this
+permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+Sounds of the streets
+Freesound, CC0 1.0 (public domain), checked on the page of each recording on 25 December 2026.
+Cut, joined into loops, equalised and packed into two files; the notes of the crossing signal are made by this project.
+https://creativecommons.org/publicdomain/zero/1.0/
+"Car Engine Contact Recording-Mini Cooper S 2019_Gear Shift.wav" https://freesound.org/s/669623/
+"car revving.aif" https://freesound.org/s/18620/
+"Audio Peugeot 404 injection mixed mics focus on the front/bonnet.wav" https://freesound.org/s/647561/
+"Vehicle_Car_Peugeot_308_Idle_Exterior_Loop_Mono_02.wav" https://freesound.org/s/522225/
+"diesel mercedes 190 D.wav" https://freesound.org/s/173011/
+"In Car Driving with Open Window.wav" https://freesound.org/s/50911/
+"Tires on Gravel Road 2" https://freesound.org/s/251662/
+"tires_snow_ice_slow.wav" https://freesound.org/s/71099/
+"Wind Whipping By.wav" https://freesound.org/s/361487/
+"Chrysler LHS tire squeal 04 (04-25-2009).wav" https://freesound.org/s/71739/
+"Alley Balcony, City Ambience, Birds" https://freesound.org/s/512108/
+"121203_01 Winter city at night from the second floor, it is snowing, passing cars.wav" https://freesound.org/s/171047/
+"S63 AMG Horn Honking" https://freesound.org/s/505322/
+"Car Horn sound" https://freesound.org/s/545015/
+"Car Horn Mercury Marquis.mp3" https://freesound.org/s/558842/
+"VEHCar_Hyundai IX53 Start Stop Engine Run_ladako_MONO.wav" https://freesound.org/s/555319/
+"Van Engine Start then Idle" https://freesound.org/s/842194/
+"Shifting Lotus Elise 1-6-1 Engine Bay" https://freesound.org/s/697835/
+"Fast Collision" https://freesound.org/s/332056/
+"Car Crash (with Glass)" https://freesound.org/s/592388/
+"Car Door" https://freesound.org/s/433585/
+"Car Crash" https://freesound.org/s/237375/
+"Car Headlight Smashing Inside Garage" https://freesound.org/s/877216/
+"trash can plastic bin kick over angrily and bounce on pavement gritty garbage fall out.wav" https://freesound.org/s/450810/
+"Plastic Hit 3.wav" https://freesound.org/s/151468/
+"Street Sign Gong - 03" https://freesound.org/s/711881/
+"metal pole.wav" https://freesound.org/s/57918/
+"Car rolling on asphalt .wav" https://freesound.org/s/591079/
+"Bicycle Bell Ringing" https://freesound.org/s/431320/
+"Footsteps - Stone, Rock, Concrete, Cement" https://freesound.org/s/813622/
+"Footsteps_Mountain_Boots_Snow_Walk_Mono.wav" https://freesound.org/s/613849/
+"wood breaking.aiff" https://freesound.org/s/109359/
+"bushhit.wav" https://freesound.org/s/106113/
+
+Street signs
+They depict the signs that stand in these streets. Neither the city, the Ministère des
+Transports nor the STM has a part in this site or endorses it, and their marks stay theirs.
+Emblem of Ville de Montréal: from the city's own vector file, public domain as a drawing.
+https://commons.wikimedia.org/wiki/File:Montreal_logo.svg
+Emblem of the Société de transport de Montréal: public domain as a drawing.
+https://commons.wikimedia.org/wiki/File:Société_de_transport_de_Montréal_Logo.svg
+Road signs P-010, P-010-P, P-020, P-040, P-070, P-080, D-010, D-240-P and D-270:
+drawings of Transports Québec, public domain. The other signs are drawn by this project.
+https://commons.wikimedia.org/wiki/Category:SVG_regulatory_road_signs_of_Quebec
+https://commons.wikimedia.org/wiki/Category:SVG_warning_road_signs_of_Quebec
+Places of road signs: detections in street photos of Mapillary contributors, CC BY-SA 4.0.
+The table signs/wayside.bin that derives from them has the same licence.
+https://www.mapillary.com
+Lines at bus stops: timetable of the Société de transport de Montréal, CC BY 4.0.
+https://www.donneesquebec.ca/recherche/dataset/vmtl-stm-horaires-planifies-et-trajets-des-bus-et-du-metro
+Words and place of the board of Parc Villeray: photo by Ptaff, CC0.
+https://commons.wikimedia.org/wiki/File:Parc_Villeray_plaque_toponymique.jpg
+
+Skies
+Poly Haven, CC0. Resized HDR panoramas split into a picture and a brightness map.
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+https://polyhaven.com/a/syferfontein_18d_clear_puresky
+
+Trees of private yards
+Found in the 2015 aerial laser survey and the 2018 provincial orthophoto. Neither is included; only place, height, width and brightness of each crown are.
+The crown widths of public trees come from the same two surveys and the trunk widths of the city's inventory.
+Leaves, bark colours and boughs of all trees are drawn by this project.
+
+Shop sign lettering
+SIL Open Font License 1.1. Reduced to the letters of French and converted to WOFF2:
+Oswald, Pacifico, Bebas Neue, Archivo Black and Bitter.
+Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
+Copyright Holder. This restriction only applies to the primary font name as
+Copyright Holder(s) and the Author(s) or with their explicit written
+Copyright 2018 The Pacifico Project Authors (https://github.com/googlefonts/Pacifico)
+Copyright Holder. This restriction only applies to the primary font name as
+Copyright Holder(s) and the Author(s) or with their explicit written
+Copyright © 2010 by Dharma Type.
+Copyright Holder. This restriction only applies to the primary font name as
+Copyright Holder(s) and the Author(s) or with their explicit written
+Copyright 2017 The Archivo Black Project Authors (https://github.com/Omnibus-Type/ArchivoBlack)
+Copyright Holder. This restriction only applies to the primary font name as
+Copyright Holder(s) and the Author(s) or with their explicit written
+Copyright 2011 The Bitter Project Authors (https://github.com/solmatas/BitterPro)
+with Reserved Font Name "Bitter Pro".
+Copyright Holder. This restriction only applies to the primary font name as
+Copyright Holder(s) and the Author(s) or with their explicit written
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Shop fronts, window displays, terraces and sidewalk furniture
+All models and drawings are original work of this project. Shop names come from the
+commercial premises survey of Ville de Montréal (CC BY 4.0) or from signs read in the street.
+Where neither gives a name, the sign says only what kind of shop it is.
