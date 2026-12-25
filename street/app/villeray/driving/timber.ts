@@ -32,7 +32,9 @@ export function topple(
     s = -Math.sin(by.heading);
   // Off to the side of the car on which it stood.
   const aside = (tree.z - by.z) * c - (tree.x - by.x) * s;
-  const push = Math.max(-1, Math.min(1, aside / by.wide || Math.sign(slip))) * (0.4 + pace * 0.14);
+  // Even a tree right before the middle rolls off to one side.
+  const side = Math.sign(aside || slip || 1);
+  const push = side * Math.max(0.45, Math.min(1, Math.abs(aside) / by.wide)) * (0.5 + pace * 0.2);
   let vx = by.vx * 0.85 - s * push,
     vz = by.vz * 0.85 + c * push,
     vy = Math.min(2, pace * 0.1),
@@ -83,7 +85,7 @@ export function topple(
 
 /** How a tree that stops a car shakes, from how hard they met. */
 export function sway(by: Body, hard: number, girth: number) {
-  const most = Math.min(0.04, (hard * 0.09) / Math.max(15, girth));
+  const most = Math.min(0.05, (hard * 0.16) / Math.max(15, girth));
   const [vx, vz] = by.vx || by.vz ? [by.vx, by.vz] : [Math.cos(by.heading), -Math.sin(by.heading)];
   let time = 0,
     lean: Lean = [0, 0];
