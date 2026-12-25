@@ -487,6 +487,8 @@ function surfaced(
 
 // Metres of homes drawn in one call.
 export const size = 80;
+// Metres of neighbours that are drawn together close by.
+const stretch = 40;
 // Squares along each side of a region, whose outlines are made together.
 export const span = 4;
 const named = (name: string) => Object.assign(new T.Material(), { name });
@@ -684,17 +686,22 @@ export function joinery(
     return mesh;
   }
   type Row = [Drawing, T.Matrix4, Fit];
-  /** Fronts in full, a few neighbours at a time so that those out of sight are left out. */
-  function instances(rows: Row[], cell: number) {
-    const made = new T.Group();
+  /** Neighbours on one side of a street, so that those out of sight or behind other houses are left out. */
+  function sideBySide(rows: Row[], cell: number) {
     const places = new Map<string, Row[]>();
     for (const row of rows) {
       const { elements: e } = row[1];
-      const key = [e[12], e[14]].map((v) => Math.floor(v / cell)).join();
+      const facing = Math.round(Math.atan2(e[10], e[8]) / (Math.PI / 2)) & 3;
+      const key = [e[12], e[14]].map((v) => Math.floor(v / cell)).join() + "/" + facing;
       if (!places.has(key)) places.set(key, []);
       places.get(key)!.push(row);
     }
-    for (const neighbours of places.values()) {
+    return places.values();
+  }
+  /** Fronts in full. */
+  function instances(rows: Row[], cell: number) {
+    const made = new T.Group();
+    for (const neighbours of sideBySide(rows, cell)) {
       const objects: Part[] = [],
         walls: Part[] = [];
       for (const row of neighbours) {
@@ -920,6 +927,10 @@ export function joinery(
   function garden(rows: Row[]) {
     const plants = new T.Group();
     plants.name = "plants";
+    for (const neighbours of sideBySide(rows, stretch)) plantBefore(neighbours, plants);
+    return plants;
+  }
+  function plantBefore(rows: Row[], plants: T.Group) {
     const leafy: [T.Matrix4, string][] = [],
       plain: [T.Matrix4, string][] = [];
     for (const [d, frame] of rows) {
@@ -968,7 +979,6 @@ export function joinery(
     add(plain, unit, looks.solid);
     // The page has the shape of the leaves.
     add(leafy, unit, looks.leaf);
-    return plants;
   }
 
   const tiles = new Map<string, Drawing[]>();
@@ -1034,7 +1044,7 @@ export function joinery(
       const rows = [...fronts(x, z), ...guests].map(
         ([d, frame, fit]): Row => [craft(d), frame, fit],
       );
-      const full = instances(rows, size);
+      const full = instances(rows, stretch);
       const made = pave(own);
       if (made.length) full.add(...made);
       for (const o of full.children) o.castShadow = o.receiveShadow = true;

@@ -22,6 +22,7 @@ const hooks = registerHooks({
 });
 const { details } = await import("./app/villeray/model.ts");
 const { gardens, modelOf, nursery } = await import("./app/villeray/gardens.ts");
+const { Sight } = await import("./app/villeray/sight.ts");
 const { blades } = await import("./app/villeray/grass.ts");
 hooks.deregister();
 
@@ -40,11 +41,14 @@ const drawn = (garden) => {
 };
 test("only trees near the camera are drawn leaf by leaf", () => {
   const garden = gardens(read("district/district"), read("greenery/forest"));
-  const camera = new T.PerspectiveCamera(42, 1.5, 0.5, 6000);
+  const camera = new T.PerspectiveCamera(42, 1.5, 0.5, 6000),
+    sight = new Sight();
   const from = (x, y, z) => {
     camera.position.set(x, y, z);
     camera.lookAt(-250, 0, 1017);
-    garden.look(camera);
+    camera.updateMatrixWorld();
+    sight.update(camera);
+    garden.look(sight);
     return drawn(garden);
   };
   const edge = from(-268, 16, 1058);

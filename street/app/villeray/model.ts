@@ -1,4 +1,5 @@
 import type { Season } from "./seasons";
+import { atOnce, type Chore } from "./chores";
 import type { Drawings } from "./facades";
 import { furnish } from "./elevation";
 import { type Elevation, type Elevations } from "./observations";
@@ -245,7 +246,8 @@ export class Instances {
     return m;
   }
 }
-export function details(
+/** What has to be made up for the fronts around a place, a little at a time. */
+export function* detailing(
   data: District,
   x: number,
   z: number,
@@ -255,11 +257,12 @@ export function details(
   // Walls with a drawing borrowed from a similar home.
   borrowed?: ReadonlySet<Face>,
   material?: T.Material,
-) {
+): Chore<ReturnType<Instances["render"]> & { approaches: Approach[] }> {
   const pieces = new Instances();
   const approaches: Approach[] = [];
   for (const b of data.buildings) {
     if (Math.hypot(x - b.center[0], z - b.center[1]) > 320) continue;
+    yield;
     const base = height(data.heights, ...b.center);
     for (const f of facades(b)) {
       const [cx, cz] = atStreet(f.a, f.b, 0);
@@ -327,5 +330,7 @@ export function details(
         );
     }
   }
+  yield;
   return Object.assign(pieces.render(new T.BoxGeometry(), material), { approaches });
 }
+export const details = (...asked: Parameters<typeof detailing>) => atOnce(detailing(...asked));

@@ -4,7 +4,8 @@ import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight, skyDome, type Sky } from "./light";
 import { Sight } from "./sight";
-import { chores } from "./chores";
+import { castHidden, fixtures, screenOff } from "./screened";
+import { chores, type Chore } from "./chores";
 import { lighten } from "./uploads";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
@@ -31,7 +32,7 @@ import {
   type Streets,
   type Pole,
 } from "./curb";
-import { pavementHeight, sidewalkRise } from "./slabs";
+import { pavementHeight, sidewalkRise, type Approach } from "./slabs";
 import { solidPosts } from "./driving/posts";
 import { lightThings } from "./driving/loose";
 import { carToTake, ride, type Ride } from "./driving/ride";
@@ -80,7 +81,7 @@ import { touched } from "./touch";
 import { settleTown } from "./town";
 import { labelAnchors, placeLabels, type Label } from "./streetNames";
 import { buildings, frontsUpTo } from "./blocks";
-import { terrain, details, observedFronts } from "./model";
+import { terrain, detailing, observedFronts } from "./model";
 import { gardens, raise } from "./gardens";
 import { wallSurfaces } from "./surfaces";
 import { lettering as signLettering } from "./lettering";
@@ -213,6 +214,8 @@ export async function start(
   render.shadowMap.enabled = true;
   render.shadowMap.type = T.PCFShadowMap;
   render.shadowMap.autoUpdate = false;
+  castHidden(render);
+  const sight = new Sight();
   const camera = new T.PerspectiveCamera(48, 1, 0.2, 9500);
   // Whether the last frame moved. What is built in the background then makes way.
   const motion = { moving: false };
@@ -253,6 +256,7 @@ export async function start(
         refresh();
       },
       poised,
+      sight.skyline,
       signal,
     ),
     observed = observedFronts(data, elevations);
@@ -315,6 +319,7 @@ export async function start(
         signal.throwIfAborted();
       }
     world.add(...made.parts);
+    solids.push(...made.parts.filter((part) => part !== made.water));
     far = made;
     light.renew();
     refresh();
@@ -457,6 +462,7 @@ export async function start(
     dome.uniforms,
     words,
     phone,
+    work,
     () => {
       light.renew();
       refresh();
@@ -749,7 +755,7 @@ export async function start(
     }
   }
   const target = () => (walking ? camera.position : orbit.target);
-  let close: ReturnType<typeof details> | undefined,
+  let close: (T.InstancedMesh & { approaches: Approach[] }) | undefined,
     center: Point = [Infinity, Infinity];
   const plateSheet = signSheet();
   // What comes and goes with the view keeps its materials: a new one would need its program made again.
@@ -771,26 +777,31 @@ export async function start(
     close = undefined;
   }
   /** What stands around a place, seen from the street. */
-  const dressing = ({ x, z }: { x: number; z: number }) => [
-    () => {
-      discard();
-      close = details(
-        data,
-        x,
-        z,
-        retail ? edges : new Set(),
-        municipalOn ? elevations : undefined,
-        municipalOn ? drawings : undefined,
-        municipalOn ? borrowers : undefined,
-        trim,
-      );
-      close.castShadow = true;
-      close.receiveShadow = true;
-      poles = signs(plateSheet, streets.poles, y, x, z);
-      world.add(close, poles);
-    },
-    () => (retail ? fronts.focus(x, z, municipalOn) : fronts.clear()),
-  ];
+  function* dressing(x: number, z: number): Chore {
+    const made = yield* detailing(
+      data,
+      x,
+      z,
+      retail ? edges : new Set(),
+      municipalOn ? elevations : undefined,
+      municipalOn ? drawings : undefined,
+      municipalOn ? borrowers : undefined,
+      trim,
+    );
+    made.castShadow = made.receiveShadow = true;
+    const plates = yield* signs(plateSheet, streets.poles, y, x, z);
+    yield;
+    discard();
+    [close, poles] = [made, plates];
+    world.add(close, poles);
+    work.give("ground", paths.move(x, z, made.approaches));
+  }
+  /** Moves everything that is only there close by to a new place, a little in each frame. */
+  function dress(x: number, z: number) {
+    work.give("place", dressing(x, z));
+    if (retail) fronts.focus(x, z, municipalOn);
+    else fronts.clear();
+  }
   /**
    * The first way down to the street would wait for every program it draws with. While the view
    * rests high above, what stands there is put up out of sight, so that its programs are ready.
@@ -799,8 +810,7 @@ export async function start(
     const t = target().clone();
     const high = () => !signal.aborted && !Number.isFinite(center[0]);
     for (const step of [
-      ...dressing(t),
-      () => paths.lay(t.x, t.z, close!.approaches),
+      () => dress(t.x, t.z),
       () => life.follow(camera, sight, t.x, t.z, 100),
       () => lanes.follow(t.x, t.z, 100),
       () => void lens.prepare(world, camera),
@@ -857,14 +867,20 @@ export async function start(
     },
   );
   const walkingAngle = () => (camera.aspect < 0.8 ? 94 : 71);
-  const sight = new Sight();
   // Whether the last frame drew a shadow map.
   let cast = false;
-  let owed: (() => void)[] = [],
-    knowing = knowingIn(world);
+  let knowing = knowingIn(world);
+  // What stays in place and may be hidden by the houses.
+  const solids: T.Object3D[] = [lanes, blocks, architecture, fronts, paths.sidewalk, paths.courts, surface.group];
+  let fixed = fixtures(solids);
+  // Whether that has to be asked again.
+  let unscreened = true;
   const stood = new T.Vector3(),
     faced = new T.Quaternion();
+  // How long the page worked on the last frame, in milliseconds.
+  let busy = 0;
   function draw(time: number) {
+    const began = performance.now();
     frame = 0;
     const dt = Math.min(0.075, (time - last) / 1000);
     last = time;
@@ -920,27 +936,19 @@ export async function start(
     if (life.playing() && !paused) bustle(dt);
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
-    // A new place is dressed in turns: its homes, its sidewalks, its street, then its fronts.
+    // Whether the viewer reached a new place, which is then dressed a little in each frame.
     let arrived = false;
-    const task = owed.shift();
-    task?.();
-    if (task && !owed.length) light.renew();
     if (r < 165 && Math.hypot(t.x - center[0], t.z - center[1]) > 32) {
-      const place = { x: t.x, z: t.z };
-      const [first, ...others] = dressing(place);
-      first();
+      dress(t.x, t.z);
       surround(t.x, t.z);
       arrived = true;
       center = [t.x, t.z];
-      const { approaches } = close!;
-      owed = others;
-      work.give("ground", paths.move(place.x, place.z, approaches));
       light.renew();
     }
     architecture.visible = municipalOn && r < frontsUpTo;
     // From the street the homes further off hide behind those nearby.
     if (architecture.visible) architecture.horizon(t.x, t.z, r < 165 ? 520 : 420 + r * 4);
-    const building = !task && !arrived && architecture.advance();
+    const building = !arrived && architecture.advance();
     if (building && !architecture.waiting()) light.renew();
     blocks.show(municipalOn, r >= frontsUpTo);
     blocks.approach(t.x, t.z, r);
@@ -953,7 +961,6 @@ export async function start(
     if (trees.frontage)
       trees.frontage.visible = architecture.visible && !paths.snow.value;
     paths.courts.visible = paths.sidewalk.visible = r < 165;
-    paths.grass.follow(camera, y(camera.position.x, camera.position.z));
     if (close) close.visible = r < 165;
     fronts.visible = r < 165;
     if (poles) poles.visible = showSigns && r < 165;
@@ -973,7 +980,9 @@ export async function start(
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
-    const turned = sight.update(camera);
+    paths.grass.follow(camera, y(camera.position.x, camera.position.z));
+    const turned = sight.update(camera, walking && municipalOn);
+    unscreened ||= turned;
     motion.moving =
       !camera.position.equals(stood) || !camera.quaternion.equals(faced);
     stood.copy(camera.position);
@@ -989,10 +998,10 @@ export async function start(
         (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) /
           render.domElement.height,
       );
-    if (trees.visible) trees.look(camera, dirty);
+    if (trees.visible) trees.look(sight, dirty);
     if (dirty) {
       // The fronts and the street are dressed in turns, each within a frame.
-      if (!arrived && !task) {
+      if (!arrived) {
         life.follow(camera, sight, t.x, t.z, r);
         lanes.follow(t.x, t.z, r);
         // What stands on the street is built in the time a frame can spare.
@@ -1002,25 +1011,29 @@ export async function start(
         }
       }
       // Nothing in the world moves by itself, so only what came needs its place worked out.
-      if (changed || arrived || task || building) {
+      if (changed || arrived || building) {
         lighten(world);
         knowing = knowingIn(world);
         world.updateMatrixWorld();
+        fixed = fixtures(solids);
+        unscreened = true;
         changed = false;
       }
       // Nobody sees the frames under the cover, so they only gather what the first picture shows.
       if (opening) return proceed();
+      if (unscreened) screenOff(fixed, sight.skyline);
+      unscreened = false;
       lens.reset();
       if (lit) far?.water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
     lit = true;
-    const casting = light.refresh(render, owed.length > 0 || work.waiting());
+    const casting = light.refresh(render, work.waiting());
     if (casting) lens.reset();
     if (dirty || casting || cast) hideUnseen(knowing, camera, casting);
     cast = casting;
     const flowing = far?.water?.flow(camera, time, dirty) ?? false;
     far?.water?.frame(lens.taken);
-    const improving = lens.take(world, camera, light.frame, flowing, dirty);
+    const improving = lens.take(world, camera, light.frame, flowing, dirty, busy);
     if (dirty) unkept = true;
     // Copying the picture waits for the chip, so it is left until there is nothing more to draw.
     else if (unkept && whole && (!improving || (flowing && lens.taken > 12))) {
@@ -1039,7 +1052,6 @@ export async function start(
     const waiting =
       architecture.waiting() ||
       blocks.waiting(90) ||
-      owed.length > 0 ||
       work.waiting();
     canvas.dataset.waiting = waiting ? "yes" : "no";
     frames++;
@@ -1069,7 +1081,8 @@ export async function start(
       );
       dirty = false;
     }
-    if (architecture.eager() || arrived || task || work.waiting()) turn();
+    if (architecture.eager() || arrived || work.waiting()) turn();
+    busy = performance.now() - began;
   }
   /** The traffic and the people go on for a moment. */
   function bustle(dt: number) {
@@ -1859,7 +1872,6 @@ export async function start(
     while (
       !architecture.settled(near) ||
       blocks.waiting(60) ||
-      owed.length ||
       work.waiting()
     ) {
       await new Promise((next) => setTimeout(next, 16));
@@ -1884,6 +1896,10 @@ export async function start(
   });
   changed = dirty = true;
   if (!frame) draw(performance.now());
+  life.bikes.then(() => {
+    solids.push(...life.markings());
+    refresh();
+  });
   // The rest of the city follows the first picture.
   const beyond = async () => {
     if (seat) {
@@ -1897,6 +1913,7 @@ export async function start(
       await poised(city);
       signal.throwIfAborted();
       world.add(city);
+      solids.push(city);
       canvas.dataset.city = "";
       light.renew();
       refresh();

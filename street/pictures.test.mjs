@@ -1,20 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { drawAgain } from "./app/villeray/pictures.ts";
+import { easel } from "./app/villeray/pictures.ts";
 
 test("a picture painted again keeps its room on the chip until its size changes", () => {
-  const canvas = { width: 0, height: 0 };
-  const texture = new T.CanvasTexture(canvas);
+  const texture = new T.CanvasTexture({ width: 0, height: 0 });
   let released = 0;
   texture.addEventListener("dispose", () => released++);
-  drawAgain(texture, canvas, [64, 32]);
-  assert.deepEqual([canvas.width, canvas.height, released], [64, 32, 1]);
+  const paint = easel(texture, () => ({}));
+  const first = paint.begin(64, 32);
+  assert.notEqual(texture.image, first, "the former picture shows until the next is done");
+  paint.hang();
+  assert.deepEqual([texture.image, first.width, first.height, released], [first, 64, 32, 1]);
   const { version } = texture;
-  drawAgain(texture, canvas, [64, 32]);
+  texture.onUpdate(texture);
+  assert.deepEqual([first.width, first.height], [0, 0], "the page lets go of what the chip has");
+  paint.begin(64, 32);
+  paint.hang();
   assert.equal(released, 1);
   assert.ok(texture.version > version);
-  assert.equal(texture.image, canvas);
-  drawAgain(texture, canvas, [64, 64]);
+  paint.begin(64, 64);
+  paint.hang();
   assert.equal(released, 2);
 });

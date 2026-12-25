@@ -11,7 +11,8 @@ import {
   plateWidth,
   tallestPlate,
 } from "./parkingSigns";
-import { drawAgain } from "./pictures.ts";
+import type { Chore } from "./chores.ts";
+import { easel } from "./pictures.ts";
 type Elevation = (x: number, z: number) => number;
 
 export function network(routes: Route[], elevation: Elevation) {
@@ -52,12 +53,15 @@ export function network(routes: Route[], elevation: Elevation) {
 export function signSheet() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 0;
-  const texture = new T.CanvasTexture(canvas);
+  const texture = new T.CanvasTexture(canvas),
+    paint = easel(texture);
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 8;
   return {
-    canvas,
     texture,
+    paint,
+    /** How large the picture is, which only ever grows. */
+    size: [0, 0],
     looks: {
       board: new T.MeshStandardMaterial({ color: "#a4aeb3", roughness: 0.66 }),
       post: new T.MeshStandardMaterial({ color: "#90999c" }),
@@ -67,13 +71,14 @@ export function signSheet() {
 }
 export type SignSheet = ReturnType<typeof signSheet>;
 
-export function signs(
+/** The parking signs around a place, a few poles at a time. */
+export function* signs(
   sheet: SignSheet,
   poles: Pole[],
   elevation: Elevation,
   x: number,
   z: number,
-) {
+): Chore<T.Group> {
   const near = poles.filter((p) => Math.hypot(p.x - x, p.z - z) < 96);
   const group = new T.Group();
   const total = near.reduce((n, p) => n + p.signs.length, 0);
@@ -100,16 +105,16 @@ export function signs(
   const ratio = Math.min(1, 4096 / (cols * plateUnits), 4096 / (rows * cell));
   const cw = Math.floor(plateUnits * ratio),
     ch = Math.floor(cell * ratio);
-  const { canvas: atlas, texture } = sheet;
   const room = (used: number, now: number) => Math.max(now, 256 * Math.ceil(used / 256));
-  drawAgain(texture, atlas, [room(cw * cols, atlas.width), room(ch * rows, atlas.height)]);
+  sheet.size = [room(cw * cols, sheet.size[0]), room(ch * rows, sheet.size[1])];
+  const atlas = sheet.paint.begin(sheet.size[0], sheet.size[1]);
   const ctx = atlas.getContext("2d")!;
   const coords: number[] = [],
     uvs: number[] = [],
     owners: Pole[] = [];
   const matrix = new T.Matrix4();
   let i = 0;
-  near.forEach((p, index) => {
+  for (const [index, p] of near.entries()) {
     const ground = elevation(p.x, p.z),
       [dx, dz] = p.normal,
       angle = Math.atan2(dx, dz);
@@ -157,7 +162,9 @@ export function signs(
       }
       owners.push(p, p);
     });
-  });
+    yield;
+  }
+  sheet.paint.hang();
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(coords, 3));
   geo.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));

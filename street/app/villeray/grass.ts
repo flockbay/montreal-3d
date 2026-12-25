@@ -1,5 +1,6 @@
 import * as T from "three";
 import { edgeMetres, type Land } from "./land.ts";
+import { lawnSeen } from "./lawnView.ts";
 import { lawnMark, lawnTop } from "./yardLawns.ts";
 
 /** Heights of the terrain as a picture, so that the graphics card can stand things on it. */
@@ -103,7 +104,6 @@ export function blades(
 ) {
   const group = new T.Group();
   const relief = reliefMap(heights);
-  const middle = { value: new T.Vector2() };
   const rings = phone
     ? [
         { spacing: 0.13, near: 0, far: 3.6, g: tuft(6, 0.085, 2, true) },
@@ -113,9 +113,9 @@ export function blades(
         { spacing: 0.1, near: 0, far: 5.2, g: tuft(9, 0.075, 2, true) },
         { spacing: 0.2, near: 4, far: 19, g: tuft(6, 0.14, 1, false) },
       ];
-  for (const { spacing, near, far, g } of rings) {
-    const across = Math.ceil((far * 2) / spacing);
-    g.instanceCount = across * across;
+  const grown = rings.map(({ spacing, near, far, g }) => {
+    // The first of the lots that are in view, and how many lie side by side.
+    const lots = new T.Vector3();
     const material = new T.MeshLambertMaterial({ side: T.DoubleSide });
     material.customProgramCacheKey = () => "blades";
     material.onBeforeCompile = (shader) => {
@@ -126,16 +126,17 @@ export function blades(
         relief: { value: relief },
         pavement: { value: pavement },
         origin: { value: origin },
-        middle,
         wild: { value: wild },
-        grid: { value: new T.Vector4(spacing, across, near, far) },
+        grid: { value: new T.Vector3(spacing, near, far) },
+        lots: { value: lots },
       });
       shader.vertexShader =
         `attribute vec4 lean;
         uniform sampler2D cover, turf, pavement;
         uniform vec3 grassTint;
-        uniform vec2 origin, middle;
-        uniform vec4 grid, wild;
+        uniform vec2 origin;
+        uniform vec3 grid, lots;
+        uniform vec4 wild;
         varying vec3 blade;
         ${reliefGlsl}
         vec4 lot( vec2 p ) {
@@ -156,7 +157,7 @@ export function blades(
             "#include <begin_vertex>",
             `
           float n=float(gl_InstanceID);
-          vec2 cell=vec2(mod(n,grid.y),floor(n/grid.y))-floor(grid.y*.5)+floor(middle/grid.x);
+          vec2 cell=vec2(mod(n,lots.z),floor(n/lots.z))+lots.xy;
           vec4 dice=lot(cell);
           vec2 p=(cell+dice.xy)*grid.x;
           vec3 transformed=vec3(0.,-100.,0.);
@@ -169,7 +170,7 @@ export function blades(
           // A front lawn is marked with its height above the terrain.
           bool yard=abs(bare-${lawnMark})<.05;
           float away=distance(cameraPosition.xz,p);
-          float share=smoothstep(grid.z,grid.z*1.3+.01,away+dice.z*.6)*(1.-smoothstep(grid.w*.55,grid.w,away+dice.w*grid.w*.2));
+          float share=smoothstep(grid.y,grid.y*1.3+.01,away+dice.z*.6)*(1.-smoothstep(grid.z*.55,grid.z,away+dice.w*grid.z*.2));
           if((yard || edge.r>.03 && min(edge.r,edge.g)<.6) && bare<.3 && share>0.){
             float turn=dice.z*6.2832,c=cos(turn),s=sin(turn);
             vec3 q=position;
@@ -206,17 +207,18 @@ export function blades(
     mesh.receiveShadow = true;
     mesh.castShadow = false;
     group.add(mesh);
-  }
-  const ahead = new T.Vector3();
+    return { spacing, far, g, lots };
+  });
   return Object.assign(group, {
     /** Grows the lawn where this camera looks, when it is near enough to the ground. */
     follow(camera: T.Camera, ground: number) {
       group.visible = !land.snow.value && camera.position.y - ground < 9;
       if (!group.visible) return;
-      camera.getWorldDirection(ahead);
-      ahead.y = 0;
-      ahead.normalize();
-      middle.value.set(camera.position.x, camera.position.z);
+      for (const { spacing, far, g, lots } of grown) {
+        const [x0, z0, x1, z1] = lawnSeen(camera, far + 2 * spacing).map((at) => Math.floor(at / spacing));
+        lots.set(x0, z0, x1 - x0 + 1);
+        g.instanceCount = lots.z * (z1 - z0 + 1);
+      }
     },
     drain() {
       relief.dispose();

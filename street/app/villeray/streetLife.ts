@@ -281,6 +281,8 @@ export function streetLife(
   return Object.assign(group, {
     /** Where racks and rented bicycles stand. */
     bikes,
+    /** What is drawn and set into the pavement, once it is there. */
+    markings: () => (road ? [road] : []),
     /** Moves the detail to the viewer. Called before each new view is drawn. */
     follow(
       camera: T.PerspectiveCamera,

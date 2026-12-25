@@ -5,6 +5,7 @@ import { block } from "./geo.ts";
 import { outfit, type Chunk } from "./outfit";
 import { openingMaterial, plainWalls } from "./panels";
 import { grain, roofMaterial } from "./roofSurface";
+import type { Cover, Skyline } from "./skyline.ts";
 
 // Beyond this many metres the drawn fronts are replaced by their openings alone.
 export const frontsUpTo = 500;
@@ -35,6 +36,8 @@ export function buildings(
   changed: () => void,
   /** Readies the programs of a part before it is shown. */
   poised: (part: T.Object3D) => Promise<void>,
+  /** Hears which buildings hide what stands behind them. */
+  skyline: Skyline,
   signal: AbortSignal,
 ) {
   const noise = grain();
@@ -120,15 +123,16 @@ export function buildings(
     if (!laying && blocks.size && !pressing())
       for (const done of awaited.splice(0)) done();
   }
-  let made: { place: Block; full: T.Group; chunks: Chunk[] }[] = [],
+  let made: { place: Block; full: T.Group; chunks: Chunk[]; cover: Cover }[] = [],
     busy = 0;
   // Several blocks appear together, so the picture settles only a few times.
   function place() {
-    for (const { place, full, chunks } of made) {
+    for (const { place, full, chunks, cover } of made) {
       place.asked = false;
       place.full = full;
       group.add(place.full);
       dressing.keep(place.key, chunks);
+      skyline.keep(place.x, place.z, cover);
     }
     made = [];
     for (const place of blocks.values())
@@ -137,6 +141,7 @@ export function buildings(
         group.remove(place.full);
         place.full = undefined;
         dressing.keep(place.key, []);
+        skyline.keep(place.x, place.z);
       }
     show();
     changed();
@@ -152,12 +157,12 @@ export function buildings(
       busy++;
       mason
         .full(next.key)
-        .then(async ({ load, chunks }) => {
+        .then(async ({ load, chunks, cover }) => {
           const full = unpack(load, materials);
           await poised(full);
           if (signal.aborted) return;
           busy--;
-          made.push({ place: next, full, chunks });
+          made.push({ place: next, full, chunks, cover });
           const near = away(next) === 0;
           // The last block missing from the street itself is not kept back for others.
           const complete =

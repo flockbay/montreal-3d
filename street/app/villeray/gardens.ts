@@ -25,6 +25,7 @@ import {
 import { fallen } from "./litter";
 import { capacity, pageOf, portraits, type Portraits } from "./portraits";
 import type { Season } from "./seasons";
+import type { Sight } from "./sight";
 import { pavementHeight, sidewalkRise } from "./slabs";
 
 /** Every model: habit, age and how many different plants of it exist. */
@@ -537,7 +538,8 @@ export function gardens(
   const ground = fallen(data, phone);
   result.add(ground);
   const sheds = plants.map((p) => p.height > 2.5 && !["spruce", "pine"].includes(specimens[p.model][0]));
-  let seen = "";
+  // The look around that the plants were last sorted by.
+  let seen = -1;
   function setSeason(next: Season) {
     season = next;
     shared.snow.value = season === "winter" ? 1 : 0;
@@ -552,28 +554,24 @@ export function gardens(
           })
         : [],
     );
-    seen = "";
+    seen = -1;
   }
 
-  const frustum = new T.Frustum(),
-    matrix = new T.Matrix4(),
-    ball = new T.Sphere();
   let blown = 0;
-  /** Chooses the version of every plant for this view. The wind blows as long as the view is `alive`. */
-  function look(camera: T.PerspectiveCamera, alive = false) {
+  /**
+   * Chooses the versions of every plant that show from around here. The wind blows as long as the
+   * view is `alive`.
+   */
+  function look(sight: Sight, alive = false) {
     if (!ready) return;
     if (alive) {
       const now = performance.now() / 1000;
       shared.wind.value += Math.min(0.05, now - blown);
       blown = now;
     }
-    camera.updateMatrixWorld();
-    matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    const key = matrix.elements.join();
-    if (key === seen) return;
-    seen = key;
-    frustum.setFromProjectionMatrix(matrix);
-    const eye = camera.position;
+    if (seen === sight.turn) return;
+    seen = sight.turn;
+    const { eye, slack } = sight;
     ground.follow(eye);
     // From further away their hedge covers them.
     for (const bed of (frontage?.children ?? []) as T.InstancedMesh[]) {
@@ -586,17 +584,16 @@ export function gardens(
     plants.forEach((p, i) => {
       const reach = 1.2 + 0.8 * Math.max(p.radius, p.height * 0.4);
       const [dx, dz] = [p.x - eye.x, p.z - eye.z];
-      const limit = furthest * reach;
+      const limit = furthest * reach + slack;
       if (dx > limit || dx < -limit || dz > limit || dz < -limit) return;
-      const far = Math.hypot(dx, p.y + p.height * 0.5 - eye.y, dz) / reach;
+      const off = Math.hypot(dx, p.y + p.height * 0.5 - eye.y, dz),
+        far = (off - slack) / reach;
       if (far > furthest) return;
-      ball.center.set(p.x, p.y + p.height * 0.5, p.z);
-      ball.radius = Math.max(p.radius, p.height * 0.5) * 1.3;
-      if (!frustum.intersectsSphere(ball)) return;
+      if (!sight.sees(p.x, p.y + p.height * 0.5, p.z, Math.max(p.radius, p.height * 0.5) * 1.3)) return;
       const { near, middle } = batches[p.model];
       const row = table.subarray(i * stride, (i + 1) * stride);
       if (far < nearest.y) near.data.set(row, near.count++ * stride);
-      if (far > nearest.x) middle.data.set(row, middle.count++ * stride);
+      if ((off + slack) / reach > nearest.x) middle.data.set(row, middle.count++ * stride);
     });
     for (const { near, middle } of batches)
       for (const batch of [near, middle]) {

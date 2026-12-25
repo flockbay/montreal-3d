@@ -5,14 +5,14 @@ import { blades } from "./grass";
 import { land, landBody, landGlsl } from "./land";
 import { mottlingGlsl } from "./mottling";
 import { pavingScans, surfaceShader } from "../paving";
-import type { Chore } from "./chores";
+import { atOnce, type Chore } from "./chores";
 import { pavementHeight, sidewalkGeometry, sidewalksAround } from "./slabs";
 import { pitGeometry, pitsAround, treePits } from "./treePits";
 import { bikeColors, type Streets } from "./curb";
 import * as T from "three";
 import { emptySurface } from "./empty";
+import { easel, Pictures } from "./pictures.ts";
 import { markLawns } from "./yardLawns.ts";
-import { drawAgain, Pictures } from "./pictures.ts";
 import { ringBounds, type District, type Point } from "./geo";
 
 // Marks ground that has a drawing of its own, for the blades of grass alone. The marker
@@ -28,9 +28,8 @@ export function pavement(
   fields: Pick<Park, "outlines"> | undefined,
   phone: boolean,
 ) {
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d")!;
-  const texture = new T.CanvasTexture(canvas);
+  const texture = new T.CanvasTexture(document.createElement("canvas"));
+  const paint = easel(texture);
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 8;
   const center = new T.Vector2(10000, 10000);
@@ -237,12 +236,15 @@ export function pavement(
       yield;
       this.lay(x, z, approaches);
       yield;
-      this.update(x, z);
+      yield* this.painting(x, z);
     },
     update(x: number, z: number, approaches?: Approach[]) {
       this.lay(x, z, approaches);
-      center.set(x, z);
-      drawAgain(texture, canvas, [2048, 2048]);
+      atOnce(this.painting(x, z));
+    },
+    /** Paints the ground around a place, and shows it once all of it is there. */
+    *painting(x: number, z: number): Chore {
+      const ctx = paint.begin(2048, 2048).getContext("2d")!;
       ctx.setTransform(12.8, 0, 0, 12.8, 1024 - x * 12.8, 1024 - z * 12.8);
       ctx.save();
       ctx.lineJoin = "round";
@@ -252,6 +254,7 @@ export function pavement(
           ctx.fill(path, "evenodd");
       markLawns(ctx, yards, crossing, x, z, 95);
       ctx.restore();
+      yield;
       for (const layer of [roads, walk]) {
         const curb = layer === walk;
         ctx.fillStyle = curb ? "#cfcbc0" : "#696a6c";
@@ -280,6 +283,7 @@ export function pavement(
           }
           ctx.fill(path, "evenodd");
           ctx.globalCompositeOperation = "source-over";
+          yield;
         }
       }
       ctx.save();
@@ -301,6 +305,9 @@ export function pavement(
         }
       }
       ctx.restore();
+      yield;
+      center.set(x, z);
+      paint.hang();
     },
     /** Adds kerbed islands, and closes gaps in the roadway. */
     extend(islands: Point[][][], gaps: Point[][][]) {

@@ -189,7 +189,7 @@ serve<MasonTasks>({
   async full(key) {
     const { walls, shelled, lending } = await yard!;
     await Promise.all([shelled(about(key)), lending()]);
-    const { group, things } = walls.full(key);
+    const { group, things, cover } = walls.full(key);
     const [load, transfer] = sent(group);
     const chunks = chunksOf(things);
     for (const { packed } of chunks)
@@ -197,7 +197,8 @@ serve<MasonTasks>({
         packed.matrices.buffer as ArrayBuffer,
         packed.colors.buffer as ArrayBuffer,
       );
-    return [{ load, chunks }, transfer];
+    transfer.push(cover.buffer as ArrayBuffer);
+    return [{ load, chunks, cover }, transfer];
   },
   async approach(x, z, near) {
     const { nearby, found } = await yard!;

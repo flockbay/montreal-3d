@@ -1,3 +1,4 @@
+import type { Chore } from "./chores.ts";
 import * as T from "three";
 import { dice } from "./shopRooms.ts";
 import type { SignLook } from "./facades";
@@ -361,7 +362,7 @@ export function pack(sizes: [number, number][], wide: number) {
 }
 
 /** Draws every print on one empty sheet and hangs them all as one mesh. */
-export function printMesh(prints: Print[], canvas: HTMLCanvasElement, material: T.Material) {
+export function* printMesh(prints: Print[], canvas: HTMLCanvasElement, material: T.Material): Chore<T.Mesh> {
   const pad = 2;
   let scale = 1, sizes: [number, number][], fit: ReturnType<typeof pack>;
   for (;;) {
@@ -375,7 +376,8 @@ export function printMesh(prints: Print[], canvas: HTMLCanvasElement, material: 
   const position = new Float32Array(n * 12), normal = new Float32Array(n * 12), uv = new Float32Array(n * 8), glow = new Float32Array(n * 4);
   const index: number[] = [];
   const p = new T.Vector3();
-  prints.forEach((print, i) => {
+  for (const [i, print] of prints.entries()) {
+    yield;
     const [x, y] = fit.places[i], [w, h] = [sizes[i][0] - 2 * pad, sizes[i][1] - 2 * pad];
     ink.save();
     ink.beginPath(); ink.rect(x, y, w + 2 * pad, h + 2 * pad); ink.clip();
@@ -390,7 +392,7 @@ export function printMesh(prints: Print[], canvas: HTMLCanvasElement, material: 
       glow[i * 4 + k] = print.glow ?? 0;
     });
     index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
-  });
+  }
   const g = new T.BufferGeometry().setIndex(index);
   g.setAttribute("position", new T.BufferAttribute(position, 3));
   g.setAttribute("normal", new T.BufferAttribute(normal, 3));
