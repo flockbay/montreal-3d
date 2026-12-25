@@ -1,17 +1,40 @@
 import type { Point } from "./geo";
 
-/** What a vertex belongs to. The first seven come with the packed models. */
+/** What a triangle belongs to, by the numbers in the packed models. */
 export const parts = {
-  body: 0,
+  paint: 0,
+  /** Windows, clear covers of lamps and red ones let light through, from here … */
   glass: 1,
-  lamp: 2,
-  wheel: 3,
-  plate: 4,
-  panel: 5,
-  inside: 6,
-  paint: 7,
-  trim: 8,
+  lens: 2,
+  /** … to here. */
+  red: 3,
+  tyre: 4,
+  rim: 5,
+  disc: 6,
+  plate: 7,
+  /** Seats, the wheel and the dashboard. */
+  inside: 8,
+  /** Rough black plastic. */
+  trim: 9,
+  /** Polished black. */
+  gloss: 10,
+  chrome: 11,
+  /** The bright bowl of a lamp. */
+  lamp: 12,
+  /** White lights that are on by day. */
+  glow: 13,
+  amber: 14,
+  /** Red lights behind their lens. */
+  bulb: 15,
+  mirror: 16,
+  /** The lamp on the roof, which only some cars wear. */
+  taxi: 17,
 };
+/** Whether something lies behind this part that shows through it. */
+export const isClear = (part: number) => part >= parts.glass && part <= parts.red;
+/** Whether it turns with the wheels. */
+export const isWheel = (part: number) => part >= parts.tyre && part <= parts.disc;
+
 type Shape = {
   roof: Point;
   cabin: Point;
@@ -22,30 +45,43 @@ type Shape = {
   length: number;
   height: number;
 };
+type Stored = {
+  vertices: [at: number, count: number];
+  index: [at: number, count: number];
+};
+type Vec = [number, number, number];
 type Packed = {
   name: string;
   size: [length: number, width: number, height: number];
   shape: Shape;
-  levels: {
-    vertices: number;
-    fields: [at: number, count: number];
-    index: [at: number, count: number];
-  }[];
+  /** The middle of the right front wheel. */
+  hub: Vec;
+  /** How far ahead the front and the rear axle lie. */
+  axles: Point;
+  plate: { points: number[]; normal: Vec };
+  /** The model it stands in for, now and then. */
+  instead?: string;
+  /** Up to which height the sills and arches are of black plastic. */
+  cladding?: number;
+  /** Behind which place the windows are darker, and how dark. */
+  tint?: Point;
+  /** One half of what is the same on both sides, what is not, what is inside, and one wheel. */
+  levels: { half?: Stored; own?: Stored; inside?: Stored; wheel?: Stored }[];
 };
-export type CarModel = Omit<Packed, "levels"> & {
-  /** Three vertices for each triangle, eight whole numbers for each vertex. */
-  levels: { glass: Int16Array; rest: Int16Array }[];
+type Mesh = {
+  /** Eight whole numbers for each vertex: place, part, folded normal, and two of its own. */
+  vertices: Int16Array;
+  /** Three vertices for each triangle: first of what light passes through, then of the rest. */
+  clear: Uint16Array;
+  rest: Uint16Array;
 };
-/** Numbers of one vertex: place, part, folded normal and place on the sheet. */
+export type CarModel = Omit<Packed, "levels" | "plate"> & { levels: Mesh[] };
+/** Numbers of one vertex. The last two say how open it lies, or the place on the plate. */
 export const stride = 8;
 export const scale = 8000;
-
-function undone(steps: Int16Array, rows: number) {
-  const out = new Int16Array(steps.length);
-  for (let i = 0; i < steps.length; i++)
-    out[i] = steps[i] + (i % rows ? out[i - 1] : 0);
-  return out;
-}
+/** The largest number of a folded normal, and of a share. */
+export const unit = 32000;
+const fields = 7;
 
 /** A body and a cabin with plain faces, for cars a few pixels wide. */
 export function plainCar({
@@ -57,10 +93,11 @@ export function plainCar({
   trunk,
   length,
   height,
-}: Shape) {
+}: Shape): Mesh {
   const rest: number[] = [],
-    glass: number[] = [];
-  type V = [number, number, number];
+    clear: number[] = [],
+    vertices: number[] = [];
+  type V = Vec;
   function quad(list: number[], part: number, corners: V[]) {
     const [a, b, c] = corners;
     const u = b.map((v, i) => v - a[i]),
@@ -78,15 +115,17 @@ export function plainCar({
         (1 - Math.abs(q)) * (p < 0 ? -1 : 1),
         (1 - Math.abs(p)) * (q < 0 ? -1 : 1),
       ];
-    for (const i of [0, 1, 2, 0, 2, 3])
-      list.push(
-        ...corners[i].map((v) => Math.round(v * scale)),
+    const first = vertices.length / stride;
+    for (const corner of corners)
+      vertices.push(
+        ...corner.map((v) => Math.round(v * scale)),
         part,
-        Math.round(p * 127) * 256,
-        Math.round(q * 127) * 256,
-        0,
+        Math.round(p * unit),
+        Math.round(q * unit),
+        unit,
         0,
       );
+    list.push(...[0, 1, 2, 0, 2, 3].map((i) => first + i));
   }
   /** Four sides and a top between two rectangles: back, front, half width and height. */
   function frustum(
@@ -129,10 +168,97 @@ export function plainCar({
   frustum(
     [cabin[0] - 0.08, cabin[1] + 0.1, wide * 0.88, belt - 0.03, belt - 0.03],
     [roof[0] + 0.05, roof[1], wide * 0.7, height, height],
-    [glass, parts.glass],
+    [rest, parts.glass],
     parts.paint,
   );
-  return { glass: Int16Array.from(glass), rest: Int16Array.from(rest) };
+  return {
+    vertices: Int16Array.from(vertices),
+    clear: Uint16Array.from(clear),
+    rest: Uint16Array.from(rest),
+  };
+}
+
+/** Rows of numbers from their steps: first all low bytes, then all high ones. */
+function rowsOf(bytes: Uint8Array, [at, count]: [number, number], wide: number) {
+  const total = count * wide,
+    out = new Int16Array(total);
+  for (let k = 0, n = 0; k < wide; k++) {
+    let last = 0;
+    for (let i = 0; i < count; i++, n++) {
+      const step = bytes[at + n] | (bytes[at + total + n] << 8);
+      last = (last + ((step >> 1) ^ -(step & 1))) | 0;
+      out[i * wide + k] = last;
+    }
+  }
+  return out;
+}
+
+/** Puts a car together from its pieces. */
+function assembled({ hub, axles, plate }: Packed, level: Packed["levels"][0], bytes: Uint8Array, plated: boolean): Mesh {
+  const wheels = [1, -1].flatMap((side) => axles.map((x): [Vec, number] => [[x, hub[1], hub[2] * side], side]));
+  const middle: [Vec, number][] = [[[0, 0, 0], 1]];
+  const places = {
+    half: [...middle, [[0, 0, 0], -1] as [Vec, number]],
+    own: middle,
+    inside: middle,
+    wheel: wheels,
+  };
+  const pieces = (Object.keys(places) as (keyof typeof places)[]).flatMap((name) => {
+    const piece = level[name];
+    if (!piece) return [];
+    const rows = rowsOf(bytes, piece.vertices, fields),
+      index = new Uint16Array(rowsOf(bytes, piece.index, 1).buffer);
+    return places[name].map(([at, side]) => ({ rows, index, at, side }));
+  });
+  const count = pieces.reduce((n, p) => n + p.rows.length / fields, plated ? 4 : 0);
+  const vertices = new Int16Array(count * stride);
+  const clear: number[] = [],
+    rest: number[] = [];
+  let first = 0;
+  for (const { rows, index, at, side } of pieces) {
+    const own = rows.length / fields;
+    for (let i = 0; i < own; i++) {
+      const [x, y, z, a, b, open, part] = rows.subarray(i * fields, (i + 1) * fields);
+      vertices.set(
+        [
+          x * 2 + at[0] * scale,
+          y * 2 + at[1] * scale,
+          z * 2 * side + at[2] * scale,
+          part,
+          a * 64,
+          b * 64 * side,
+          (open / 60) * unit,
+          0,
+        ],
+        (first + i) * stride,
+      );
+    }
+    for (let k = 0; k < index.length; k += 3) {
+      const list = isClear(rows[index[k] * fields + 6]) ? clear : rest;
+      // In a mirror, triangles turn the other way.
+      list.push(first + index[k], first + index[k + (side > 0 ? 1 : 2)], first + index[k + (side > 0 ? 2 : 1)]);
+    }
+    first += own;
+  }
+  if (plated) {
+    const [x, y, z] = plate.normal,
+      l = Math.abs(x) + Math.abs(y) + Math.abs(z);
+    [0, 1, 2, 3].forEach((i) =>
+      vertices.set(
+        [
+          ...plate.points.slice(i * 3, i * 3 + 3).map((v) => v * scale),
+          parts.plate,
+          (x / l) * unit,
+          (z / l) * unit,
+          i % 3 ? unit : 0,
+          i > 1 ? unit : 0,
+        ],
+        (first + i) * stride,
+      ),
+    );
+    rest.push(...[0, 1, 2, 0, 2, 3].map((i) => first + i));
+  }
+  return { vertices, clear: Uint16Array.from(clear), rest: Uint16Array.from(rest) };
 }
 
 /** Reads the packed models. Each gets a last level made of plain faces. */
@@ -141,37 +267,15 @@ export function carModels(buffer: ArrayBuffer): CarModel[] {
   const head: { models: Packed[] } = JSON.parse(
     new TextDecoder().decode(new Uint8Array(buffer, 4, long)),
   );
-  const numbers = ([at, count]: [number, number]) =>
-    new Int16Array(buffer, 4 + long + at, count);
-  return head.models.map(({ name, size, shape, levels }) => ({
-    name,
-    size,
-    shape,
-    levels: [
-      ...levels.map(({ vertices, fields, index }) => {
-        const values = undone(numbers(fields), vertices),
-          ids = undone(numbers(index), index[1]);
-        const wide = fields[1] / vertices;
-        const lists: Record<"glass" | "rest", number[]> = {
-          glass: [],
-          rest: [],
-        };
-        for (let i = 0; i < ids.length; i += 3) {
-          const part = values[(wide - 1) * vertices + ids[i]];
-          const list = part === parts.glass ? lists.glass : lists.rest;
-          for (let k = 0; k < 3; k++) {
-            const v = ids[i + k],
-              field = (f: number) => values[f * vertices + v];
-            list.push(field(0), field(1), field(2), field(7));
-            list.push(field(3), field(4), field(5), field(6));
-          }
-        }
-        return {
-          glass: Int16Array.from(lists.glass),
-          rest: Int16Array.from(lists.rest),
-        };
-      }),
-      plainCar(shape),
-    ],
-  }));
+  const bytes = new Uint8Array(buffer, 4 + long);
+  return head.models.map((packed) => {
+    const { levels, plate, ...car } = packed;
+    return {
+      ...car,
+      levels: [
+        ...levels.map((level, n) => assembled(packed, level, bytes, n < 3)),
+        plainCar(car.shape),
+      ],
+    };
+  });
 }

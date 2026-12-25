@@ -20,7 +20,13 @@ export type Fleet = {
   halves: [long: number, wide: number][];
 };
 /** What the drawing of the driven car needs beside its place. */
-export type Helm = { steer: number; rolled: number; braking: boolean };
+export type Helm = {
+  steer: number;
+  rolled: number;
+  braking: boolean;
+  /** How far each wheel is pushed up, in metres: front right and left, rear right and left. */
+  travel?: [number, number, number, number];
+};
 
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 const turnBetween = (from: number, to: number) => {

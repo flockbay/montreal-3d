@@ -1,0 +1,14 @@
+[
+  { "name": "hatch", "length": 4.36, "plate": [0.78, 0], "wheel": "crossover", "inside": { "from": "escape", "grow": [0.93, 0.85, 0.88], "move": [-0.05, 0, 0] } },
+  { "name": "sedan", "length": 4.62, "plate": [0.82, 0] },
+  { "name": "crossover", "length": 4.5, "plate": [0.87, 0], "tint": [-0.3, 0.72], "inside": { "from": "escape", "grow": [0.96, 0.95, 0.93], "move": [-0.05, 0, 0] } },
+  { "name": "suv", "length": 4.88, "plate": [0.98, 0], "tint": [-0.1, 0.75] },
+  { "name": "minivan", "length": 4.7, "plate": [0.84, 0.25], "tint": [0.05, 0.78], "inside": { "from": "escape", "grow": [1.02, 1.06, 0.93], "move": [0.12, 0.06, 0] } },
+  { "name": "pickup", "length": 5.75, "plate": [0.66, 0], "tint": [0, 0.7] },
+  { "name": "van", "length": 5.4, "plate": [0.86, -0.45] },
+  { "name": "citycar", "length": 3.66, "plate": [0.72, 0] },
+  { "name": "camry", "instead": "sedan", "length": 4.8, "plate": [0.89, 0], "lamp": [-0.1, 1.47] },
+  { "name": "tesla", "instead": "sedan", "length": 4.69, "plate": [0.72, 0] },
+  { "name": "lumina", "instead": "sedan", "length": 4.7, "plate": [0.72, 0] },
+  { "name": "escape", "instead": "crossover", "length": 4.44, "plate": [0.94, 0], "tint": [-0.35, 0.72] }
+]
