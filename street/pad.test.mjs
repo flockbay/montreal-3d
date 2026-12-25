@@ -8,6 +8,7 @@ import {
   rumble,
   shakeOf,
   stick,
+  strolled,
 } from "./app/villeray/driving/pad.ts";
 
 const names = {
@@ -64,6 +65,16 @@ test("a press counts once, and again after the button was let go", () => {
   assert.deepEqual(it.read().presses, ["door", "view"]);
   down = { 14: 1 };
   assert.deepEqual(it.read().presses, ["less"]);
+});
+
+test("the cross of arrows walks and holds the radio, but does not steer", () => {
+  const now = pad(names.xbox, { down: { 14: 1, 4: 1 } });
+  const hands = pads(() => [now]).read();
+  assert.deepEqual(hands.left, [0, 0]);
+  assert.deepEqual(hands.cross, [-1, 0]);
+  assert.deepEqual(strolled(hands), [-1, 0]);
+  assert.deepEqual(hands.presses, ["back", "less"]);
+  assert.deepEqual(strolled({ left: [0.5, 0], cross: [-1, 0] }), [0.5, 0]);
 });
 
 test("the button in the middle of a bare DualSense is no arrow", () => {

@@ -630,6 +630,21 @@
   gap: 8px;
   background: #dbe7da;
 }
+.map > .radio {
+  position: fixed;
+  right: 24px;
+  bottom: max(92px, calc(68px + env(safe-area-inset-bottom)));
+  width: 48px;
+  height: 48px;
+  border: 1px solid #ffffffbd;
+  border-radius: 15px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 4px 18px #1f302733;
+}
+.map > .radio:hover {
+  background: #dbe7da;
+}
 .keys {
   position: fixed;
   left: 50%;
@@ -840,7 +855,15 @@
     grid-template-columns: auto auto;
   }
 }
+/* The row of stations takes the place of the panels along the top. */
+.map:has([aria-label="Radio"][data-open="true"]) > :is(.brand, .tools) {
+  visibility: hidden;
+}
 @media (pointer: coarse) {
+  .map > .radio {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 220px);
+  }
   .dash .halt {
     display: flex;
   }
@@ -916,6 +939,9 @@
   }
 }
 @media (pointer: coarse) and (orientation: landscape) {
+  .map > .radio {
+    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 130px);
+  }
   .dash[data-pad="false"] {
     bottom: max(20px, env(safe-area-inset-bottom));
   }
