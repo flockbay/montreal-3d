@@ -105,7 +105,8 @@ export function follower(me: Driven, tall: number, town: DrivenTown) {
       way.follow(
         way.at + turnBetween(way.at, along),
         dt,
-        5 + 2.6 * smooth(4, 22, pace),
+        // A narrow picture has no room for the car to swing aside.
+        (portrait ? 7.5 : 5) + 2.6 * smooth(4, 22, pace),
       );
       // Backing up for a moment turns it round.
       backing = ahead < -1.2 ? backing + dt : ahead > 0.4 ? 0 : backing;
@@ -122,7 +123,8 @@ export function follower(me: Driven, tall: number, town: DrivenTown) {
         tilt *= 1 - back;
       }
       const turned = reversed * Math.PI + (behind ? Math.PI : 0);
-      const bend = between(me.spin * 0.24, -0.2, 0.2) * smooth(1, 7, pace);
+      const bend =
+        between(me.spin * 0.24, -0.2, 0.2) * (portrait ? 0.3 : 1) * smooth(1, 7, pace);
       const inward = lead.follow(bend * (1 - 2 * reversed), dt) * (behind ? 0 : 1);
 
       const rush = 1 - Math.exp(-Math.max(0, ahead) / 15);

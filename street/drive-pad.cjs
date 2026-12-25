@@ -10,6 +10,12 @@ function fake() {
   let pad = null;
   window.felt = [];
   navigator.getGamepads = () => [null, pad];
+  // What a script does here counts as a gesture, where a controller's button does not.
+  let touched = false;
+  addEventListener("pointerdown", () => (touched = true), { capture: true });
+  Object.defineProperty(navigator, "userActivation", {
+    value: { get hasBeenActive() { return touched; } },
+  });
   const tell = (name) => window.dispatchEvent(new Event(name));
   window.plugIn = (id, mapping = "standard") => {
     pad = {

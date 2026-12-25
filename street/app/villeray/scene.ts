@@ -493,6 +493,11 @@ export async function start(
   }
   /** Asks the controller what the hands do, and acts on what was pressed. */
   function attend() {
+    // Behind another window the browser may go on telling what was held last.
+    if (!document.hasFocus()) {
+      hands = undefined;
+      return;
+    }
     const had = hands;
     hands = controller.read();
     if (!hands) {
@@ -1125,7 +1130,7 @@ export async function start(
     paused = on;
     keys.clear();
     motors.stop();
-    wheel.sound.rest(on);
+    wheel.sound.pause(on);
     tellHelm();
     turn();
   }

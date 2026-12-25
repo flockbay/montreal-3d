@@ -111,7 +111,7 @@ export function carSound() {
     /** Browsers play nothing before a key, a click or a tap, which this passes on. */
     wake: () => void (at.state === "suspended" && !resting && at.resume()),
     /** Falls silent while the game is paused. */
-    rest(on: boolean) {
+    pause(on: boolean) {
       resting = on;
       void (on ? at.suspend() : at.resume());
     },
