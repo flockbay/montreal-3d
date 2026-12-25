@@ -767,6 +767,15 @@
   }
 }
 @media (max-width: 480px) {
+  .dash {
+    padding-left: 12px;
+  }
+  .dash button {
+    padding: 0 12px;
+  }
+  .dash button span {
+    display: none;
+  }
   .keys[data-pad="true"] {
     display: grid;
     grid-template-columns: auto auto;
