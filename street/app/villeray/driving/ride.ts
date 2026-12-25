@@ -67,6 +67,8 @@ export type Gauges = {
   knock: number;
   /** How fast the car slides along a wall or another car, in metres per second. */
   scrape: number;
+  /** How much the car is still thrown about by a hit, from 0 to 1. */
+  shaken: number;
   /** How hard the wheels went over a kerb since the last frame, from 0 to 1. */
   kerb: number;
 };
@@ -159,6 +161,7 @@ export function ride(
     grip: 1,
     knock: 0,
     scrape: 0,
+    shaken: 0,
     kerb: 0,
   };
   let feet: [number, number, number][] = [];
@@ -317,6 +320,7 @@ export function ride(
         grip: footing.grip,
         knock,
         scrape: 0,
+        shaken: me.dazed,
       });
       for (let i = 0; i < pile.clashing; i++) {
         const { a, b, rub } = pile.clashes[i];

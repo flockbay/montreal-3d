@@ -64,7 +64,8 @@ export function trails(
         const kind: Kind = winter ? "snow" : g.surface === "grass" ? "dust" : "smoke";
         const rate = soft
           ? (i > 1 ? Math.min(1, Math.max(0, pace - 4) / 14) * 12 : 0) + pressed * 12
-          : Math.min(1, Math.max(0, scrub - 2.6) / 5) * 24;
+          : // A blow pushes the tyres aside for a moment, too short to heat them.
+            Math.min(1, Math.max(0, scrub - 2.6) / 5) * 24 * (1 - g.shaken);
         due[i] = rate ? due[i] + rate * dt : 0;
         for (; due[i] > 1; due[i]--)
           puffs.push({

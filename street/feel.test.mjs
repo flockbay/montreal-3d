@@ -429,6 +429,7 @@ test("sliding tyres smoke and mark the road, rolling ones leave nothing", () => 
     slip: { front: 0, rear: 0 },
     surface: "road",
     load: 0,
+    shaken: 0,
   };
   const count = (gauges, winter = false) => {
     const it = trails(0.24, 0.17, () => 0.5);
@@ -453,6 +454,9 @@ test("sliding tyres smoke and mark the road, rolling ones leave nothing", () => 
   const slide = count({ ...dials, slip: { front: 0, rear: 9 } });
   assert.ok(slide.puffs.length > 30 && slide.puffs[0].kind === "smoke");
   assert.ok(slide.marks.length > 50);
+  const struck = count({ ...dials, slip: { front: 9, rear: 9 }, shaken: 1 });
+  assert.equal(struck.puffs.length, 0, "a car that was just hit is not hidden in its own smoke");
+  assert.ok(struck.marks.length > 50);
   for (const m of slide.marks.slice(4))
     assert.ok(Math.abs(m.edges[0][2] - m.edges[1][2]) > 0.15, "as wide as a tyre");
   assert.ok(count(dials, true).puffs.every((p) => p.kind === "snow"));
