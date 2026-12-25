@@ -934,8 +934,11 @@ export function roadworks(
           0.35 + 0.65 * luck,
         );
     }
+    yield;
+    const shape = marks.geometry();
+    yield;
     details.geometry.dispose();
-    details.geometry = marks.geometry();
+    details.geometry = shape;
   }
   let centre: Point = [Infinity, Infinity];
   return Object.assign(group, {

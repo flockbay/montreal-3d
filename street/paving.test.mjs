@@ -5,6 +5,7 @@ import { gunzipSync } from "node:zlib";
 import sharp from "sharp";
 import { pavementHeight, sidewalkGeometry, treeBeds } from "./app/villeray/slabs.ts";
 import { inside } from "./app/villeray/geo.ts";
+import { atOnce } from "./app/villeray/chores.ts";
 import { pitGeometry, pitsAround } from "./app/villeray/treePits.ts";
 const district = JSON.parse(
   gunzipSync(readFileSync("public/district/district.bin")),
@@ -92,7 +93,7 @@ test("tree beds lie on the local sidewalk and exclude street trees outside it", 
   }
 });
 test("tree pits are cut inside the sidewalk, clear of its kerb", () => {
-  const pits = pitsAround(district.walk, district.trees, 120, 637);
+  const pits = atOnce(pitsAround(district.walk, district.trees, 120, 637));
   assert.ok(pits.length > 2);
   for (const { x, z, along, half } of pits) {
     assert.ok(Math.abs(Math.hypot(...along) - 1) < 1e-9);

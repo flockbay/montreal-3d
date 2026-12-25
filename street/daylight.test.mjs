@@ -68,3 +68,34 @@ test("shadows wait for what is still coming, unless their map was set down elsew
   light.follow(500, 0, 500, 100);
   assert.ok(light.refresh(render, true), "a map elsewhere cannot wait");
 });
+
+test("on the move the wide map gathers what changes, and shows it soon after", (t) => {
+  let now = 1000;
+  t.mock.method(performance, "now", () => now);
+  const light = daylight(1024),
+    render = { shadowMap: {} },
+    suns = light.group.children.filter((o) => o.isDirectionalLight),
+    drawn = [0, 0];
+  const frame = (moving) => {
+    light.refresh(render, false, moving);
+    suns.forEach((s, i) => {
+      drawn[i] += Number(s.shadow.needsUpdate);
+      s.shadow.needsUpdate = false;
+    });
+    now += 16;
+  };
+  light.follow(0, 0, 0, 20);
+  frame(true);
+  drawn.fill(0);
+  // Something comes every 200 ms for three seconds.
+  for (let i = 0; i < 188; i++) {
+    if (i % 12 === 0) light.renew();
+    frame(true);
+  }
+  assert.ok(drawn[0] >= 5 && drawn[0] <= 10, String(drawn));
+  assert.ok(drawn[1] >= 1 && drawn[1] <= 2, String(drawn));
+  light.renew();
+  drawn.fill(0);
+  for (let i = 0; i < 3; i++) frame(false);
+  assert.deepEqual(drawn, [1, 1], "a view at rest gets both at once");
+});

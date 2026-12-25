@@ -1,5 +1,6 @@
 import * as T from "three";
 import { inside, type Point } from "./geo.ts";
+import type { Chore } from "./chores.ts";
 import {
   pavementHeight,
   sidewalkRise,
@@ -49,14 +50,15 @@ function kerbBeside(outline: Point[][], x: number, z: number): Point {
 }
 
 /** Rectangles cut in the sidewalk around its trees, kept clear of the kerb. */
-export function pitsAround(
+export function* pitsAround(
   walks: Point[][][],
   trees: number[][],
   cx: number,
   cz: number,
-) {
+): Chore<Pit[]> {
   const pits: Pit[] = [];
   for (const { x, z, outline } of treeBeds(walks, trees, inside, cx, cz)) {
+    yield;
     if (pits.some((p) => Math.hypot(p.x - x, p.z - z) < 1.7)) continue;
     const along = kerbBeside(outline, x, z);
     const holds = (u: number, v: number) =>

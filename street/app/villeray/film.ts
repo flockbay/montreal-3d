@@ -49,7 +49,7 @@ const sharpness = [1, 0.85, 0.7, 0.55];
 
 /**
  * How far a moving picture gives up resolution to stay smooth: a step from 0 to `steps` - 1.
- * It tries for a sharper one after a second of even frames, and waits twice as long each
+ * It tries for a sharper one after a second of mostly even frames, and waits twice as long each
  * time that proves too much. Frames that are late because the page itself was `busy` for so many
  * milliseconds cost no resolution, as fewer pixels would not bring them sooner.
  */
@@ -67,23 +67,25 @@ export function pacing(steps: number) {
     if (!measured) return step;
     if (spent > 24) {
       if (busy < spent * 0.6) slow++;
-      even = 0;
+      even = Math.max(0, even - 2);
     } else {
       even++;
-      // A lone hitch says nothing about the pace.
-      if (even % 8 === 0) slow = 0;
+      // Late frames here and there say nothing about the pace.
+      slow = Math.max(0, slow - 0.75);
     }
-    if (slow > 3) {
+    if (slow > 4) {
       if (step < steps - 1) {
         // The step just tried was one too many.
         if (step < tried) patience = Math.min(960, patience * 2);
         step++;
       }
       slow = 0;
-    } else if (even >= patience && step) {
-      tried = step;
-      step--;
+    } else if (even >= patience) {
       even = 0;
+      // The step last tried has held.
+      if (step < tried) patience = Math.max(60, patience / 2);
+      tried = step;
+      if (step) step--;
     }
     return step;
   };

@@ -124,10 +124,14 @@ export function streetLife(
       0.34,
     ];
   }
-  // Where things meet the ground near the viewer.
+  let touched = "";
+  // Where things meet the ground near the viewer. It reaches far enough to stay for some metres.
   function touch(x: number, z: number) {
     contacts.visible = Boolean(cars) && view![2] < close * 1.6;
     if (!cars || !contacts.visible) return;
+    const now = [Math.round(x / 6), Math.round(z / 6), cars.stirs, snow.value, flying.length, landed ? 1 : 0].join();
+    if (now === touched) return;
+    touched = now;
     const reach = phone ? 70 : 130;
     const strength = 1 - 0.3 * snow.value;
     contacts.set([

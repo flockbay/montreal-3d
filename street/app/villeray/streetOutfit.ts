@@ -427,10 +427,13 @@ export function outfit(
       lightly.bins(kit, plates, b, b[2], true);
     }
     const strands = yield* strung(cx, cz);
+    yield;
+    const [furniture, lettered] = [kit.geometry(), plates.geometry()];
+    yield;
     objects.geometry.dispose();
-    objects.geometry = kit.geometry();
+    objects.geometry = furniture;
     placards.geometry.dispose();
-    placards.geometry = plates.geometry();
+    placards.geometry = lettered;
     panes.geometry.dispose();
     panes.geometry = new T.BufferGeometry();
     panes.geometry.setAttribute(

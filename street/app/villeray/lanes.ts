@@ -957,8 +957,8 @@ export function backLanes(
         8,
       );
     }
-    wires.geometry.dispose();
-    wires.geometry = strands.geometry();
+    const strung = strands.geometry();
+    yield;
     // Yards are less kempt than walls: fewer plants stand along a house.
     const edges = [...data!.edges, ...fronts, ...feet]
       .map((e) => ({ e, away: close(e[0], e[1], e[2], e[3]) }))
@@ -1024,6 +1024,7 @@ export function backLanes(
           random = numbers(Math.round(ax * 29 + bz * 31));
         if (l < 2 || random() > 0.13 || close(ax, az, bx, bz) > reach * 0.8)
           continue;
+        yield;
         const root = random() * l,
           tall = Math.min(h - 0.6, 1.6 + random() * 4.5),
           wide = Math.min(l / 2, 0.9 + random() * 1.6),
@@ -1077,9 +1078,14 @@ export function backLanes(
           );
         }
     }
+    yield;
+    const furniture = kit.geometry();
+    yield;
     leaves.count = n;
+    wires.geometry.dispose();
+    wires.geometry = strung;
     objects.geometry.dispose();
-    objects.geometry = kit.geometry();
+    objects.geometry = furniture;
   }
   let centre: [x: number, z: number, snow: number] = [Infinity, Infinity, 0];
   async function load() {
