@@ -664,8 +664,9 @@ export function bollard(kit: Kit, kind: number, fine: boolean) {
     );
 }
 
-export function post(kit: Kit, height: number, thick = 0.03) {
-  kit.of({ colour: "#2b2d2e", rough: 0.6 }).tube(
+const painted: Stuff = { colour: "#2b2d2e", rough: 0.6 };
+export function post(kit: Kit, height: number, thick = 0.03, stuff = painted) {
+  kit.of(stuff).tube(
     [
       [0, 0, 0],
       [0, height, 0],

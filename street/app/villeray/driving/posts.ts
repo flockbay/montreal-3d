@@ -4,7 +4,7 @@ type Rows = readonly (readonly number[])[];
 export type Sidewalks = Record<
   "lamps" | "poles" | "signals" | "hydrants" | "post" | "buses",
   Rows
->;
+> & { signs?: Rows };
 const thickness = {
   lamps: 0.12,
   poles: 0.17,
@@ -24,6 +24,7 @@ export function* solidPosts(things: Sidewalks, trees: Rows, girths?: readonly nu
     if (tall > 1.5) yield girths ? [x, z, trunkOf(tall), { index, girth: girths[index] }] : [x, z, trunkOf(tall)];
   for (const kind of Object.keys(thickness) as (keyof typeof thickness)[])
     for (const [x, z] of things[kind]) yield [x, z, thickness[kind]];
+  for (const [x, z] of things.signs ?? []) yield [x, z, 0.05];
   for (const [x, z, heading, shelter] of things.buses) {
     yield [x, z, 0.05];
     if (!shelter) continue;

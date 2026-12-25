@@ -3,6 +3,8 @@ import * as T from "three";
 import { unpacked } from "./unpacked";
 import { carFleet, type Car } from "./cars";
 import { outfit, type Outfit } from "./streetOutfit";
+import { signFaces } from "./placards";
+import { signPlan, type Wayside } from "./signPosts";
 import { roadworks, type Surface } from "./roadworks";
 import type { pavingScans } from "../paving";
 import { reflections } from "./reflections";
@@ -29,7 +31,12 @@ import type { Body } from "./driving/car";
 import { bikeShare } from "./stations";
 import { crowds, onGround } from "./stationPlan";
 
-export type Life = Outfit & Surface & { cars: Car[] };
+export type Life = Outfit &
+  Surface & {
+    cars: Car[];
+    /** Posts that carry nothing but signs. */
+    signs?: [x: number, z: number][];
+  };
 type Cut = { axis: T.Vector4; span: T.Vector4 };
 
 /** Everything that stands or lies between the house fronts. Loads after the first view. */
@@ -151,7 +158,11 @@ export function streetLife(
   }
   let solid: Life | undefined;
   async function load() {
-    const file = await fetch("/district/streetlife.bin", { signal });
+    const [file, faces, sights] = await Promise.all([
+      fetch("/district/streetlife.bin", { signal }),
+      signFaces(phone, signal),
+      fetch("/signs/wayside.bin", { signal }).then((signs): Promise<Wayside> => unpacked(signs)),
+    ]);
     if (!file.ok) return;
     const life: Life = await unpacked(file);
     signal.throwIfAborted();
@@ -177,7 +188,8 @@ export function streetLife(
         }),
     );
     cars = await carFleet(free, ground, snow, mirror, phone, signal);
-    things = outfit(life, ground, snow, mirror, phone, work);
+    const plan = signPlan(life, sights);
+    things = outfit(life, { faces, plan }, ground, snow, mirror, phone, work);
     rented = bikeShare(ground, snow, mirror, phone);
     const base = (
       rows: number[][],
@@ -262,7 +274,7 @@ export function streetLife(
     await Promise.all(parts.map(poised));
     signal.throwIfAborted();
     group.add(...parts);
-    solid = life;
+    solid = { ...life, signs: plan.posts };
     arrange();
     changed(true);
     return bikeStands(life);
