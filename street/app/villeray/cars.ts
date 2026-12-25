@@ -177,7 +177,7 @@ const surfaces = `
   else if(kind==${parts.paint}||kind==${parts.trim}){ body=vec3(.02); }
   else if(kind==${parts.glass}){ body=vec3(.004,.0055,.0055); rough=.04; polish=1.; }
   else if(kind==${parts.lens}){ body=vec3(.02); rough=.05; polish=1.; }
-  else if(kind==${parts.red}){ body=vec3(.12,.002,.003); rough=.08; polish=1.; }
+  else if(kind==${parts.red}){ body=vec3(.07,.001,.0015); rough=.08; polish=1.; }
   else if(kind==${parts.tyre}){
     float away=length(arm.xy);
     body=vec3(.0135); rough=.86;
@@ -308,7 +308,7 @@ function dress(
       )
       .replace(
         "#include <emissivemap_fragment>",
-        `if(kind==${parts.bulb}||kind==${parts.red}) totalEmissiveRadiance+=vec3(1.,.02,.012)*(4.5*braking+.22*lit*step(carPoint.x,0.));
+        `if(kind==${parts.bulb}||kind==${parts.red}) totalEmissiveRadiance+=vec3(1.,.008,.005)*(2.6*braking+.08*lit*step(carPoint.x,0.));
          if(kind==${parts.glow}) totalEmissiveRadiance+=vec3(3.2,3.3,3.5)*lit;
          if(kind==${parts.lamp}) totalEmissiveRadiance+=vec3(.3)*lit*step(0.,carPoint.x);`,
       )
