@@ -1,5 +1,6 @@
 import unittest
 
+import numpy as np
 import shapely as sh
 
 from neighbourhood import clear_ways as c
@@ -24,7 +25,7 @@ def town(**extra):
     life = {k: [] for k in ("islands", "gaps", "paint", "drains", "holes", "cars", "bollards", "racks", "poles")}
     life |= {k: [] for k in c.FURNITURE}
     life["axes"] = [[[at(-60, 0), at(60, 0)], 6, 6, 1, 119, 0, 0]]
-    return district, life | extra
+    return district | {k: v for k, v in extra.items() if k in district}, life | {k: v for k, v in extra.items() if k not in district}
 
 
 def record(side="N", away="2", spot="TRottoir"):
@@ -34,6 +35,63 @@ def record(side="N", away="2", spot="TRottoir"):
 class ClearWaysTests(unittest.TestCase):
     def north(self, p):
         return p.x * V[0] + p.y * V[1]
+
+    def test_pavement_on_an_island_belongs_to_no_block(self):
+        nose, square = band(-10, 10, -1, 1), band(20, 50, -3, 3)
+        district, life = town(walk=[*town()[0]["walk"], nose, square])
+        district["road"] = [band(-60, 60, -6, 6) + nose + square]
+        self.assertEqual(c.unwalked(district, life), [2, 3])
+        # A house or a park makes it a block.
+        district["parks"] = [["Square", *at(35, 0), 180]]
+        self.assertEqual(c.unwalked(district, life), [2])
+        district["buildings"].append(dict(rings=band(-2, 2, -0.5, 0.5)))
+        self.assertEqual(c.unwalked(district, life), [])
+
+    def test_no_car_stands_on_an_island(self):
+        _, life = town(islands=[band(-10, 10, -1, 1)], cars=[[*at(0, 0.6), 0.5, 0, 0, 0], [*at(0, 4), 0.5, 0, 0, 0]])
+        self.assertEqual(c.clear_cars(life), 1)
+        self.assertEqual(life["cars"], [[*at(0, 4), 0.5, 0, 0, 0]])
+
+    def test_a_kerb_is_no_sidewalk(self):
+        district, life = town(walk=[*town()[0]["walk"], band(-60, 60, 14, 14.4)])
+        self.assertEqual(c.unwalked(district, life), [2])
+
+    def zebra(self, along, a, b, wide=0.6):
+        """Stripes across the street from one side to the other."""
+        count = round((b - a) / 1.2) + 1
+        return [[*at(along - 1.45, a + 1.2 * i), *at(along + 1.45, a + 1.2 * i), wide, 0] for i in range(count)]
+
+    def test_a_crosswalk_runs_from_pavement_to_pavement(self):
+        district, life = town(paint=self.zebra(0, -4.8, 4.8) + [[*at(-20, 0), *at(20, 0), 0.6, 0]])
+        (line,) = c.crosswalks(district, life, dict(crossings=[]))
+        self.assertEqual([round(self.north(sh.Point(p))) for p in line], [-6, 6])
+
+    def test_crosswalks_that_meet_at_a_corner_stay_two(self):
+        turned = [[*at(1 + 1.2 * i, 4.4), *at(1 + 1.2 * i, 7.3), 0.6, 0] for i in range(6)]
+        rows = c.painted_crosswalks(dict(paint=self.zebra(0, -4.8, 4.8) + turned), dict(crossings=[]))
+        self.assertEqual(len(rows), 2)
+        # Some lie along their row, as those of the crosswalk that they meet do.
+        turned = [[*at(1.2 + 1.2 * i, 4.8), *at(-1.7 + 1.2 * i, 4.8), 0.6, 0] for i in range(6)]
+        rows = c.painted_crosswalks(dict(paint=self.zebra(0, -4.8, 4.8) + turned), dict(crossings=[]))
+        self.assertEqual(sorted(round(np.hypot(*(b - a))) for a, b in rows), [5, 10])
+
+    def test_a_crosswalk_measured_on_a_photo_counts_once(self):
+        painted = [[*at(-1.5, -5), *at(-1.5, 5), 0.3, 0], [*at(1.5, -5), *at(1.5, 5), 0.3, 0]]
+        district, life = town(paint=painted)
+        (line,) = c.crosswalks(district, life, dict(crossings=[dict(kind="parallel", lines=[p[:5] for p in painted])]))
+        self.assertAlmostEqual(sh.LineString(line).distance(sh.Point(at(0, 0))), 0, delta=0.05)
+
+    def test_a_crosswalk_halts_on_the_island_it_passes(self):
+        median = band(-30, 1, -1, 1)
+        # Mapped as one line over both carriageways, as one for each, and only as far as the island.
+        for paint in (
+            self.zebra(0, -4.8, 4.8),
+            self.zebra(0, -5, -1.4) + self.zebra(0.5, 1.4, 5),
+            self.zebra(0, 1.4, 5),
+        ):
+            district, life = town(paint=paint, islands=[median])
+            (line,) = c.crosswalks(district, life, dict(crossings=[]))
+            self.assertEqual(sorted(round(self.north(sh.Point(p))) for p in line), [-6, 0, 6])
 
     def test_a_tree_on_the_road_goes_where_its_record_says(self):
         ways = c.Ways(*town())
