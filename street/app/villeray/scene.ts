@@ -40,8 +40,10 @@ import { lightThings } from "./driving/loose";
 import { carToTake, ride, type Ride } from "./driving/ride";
 import { carSound, noSound, type CarSound } from "./driving/sound";
 import { views } from "./driving/follower";
+import { beside, gazedAt, gazeNow, setGaze, type Gaze } from "./driving/gaze";
 import {
   curved,
+  gazed,
   motorsOf,
   pads,
   rumble,
@@ -100,6 +102,7 @@ export type Helmed = {
   paused: boolean;
   /** The browser plays no sound before a key, a click or a tap. */
   silent: boolean;
+  gaze: Gaze;
 };
 /** The dials of the car: speed in metres per second, the gear and the share of the red line. */
 export type Dials = { pace: number; gear: number; revs: number };
@@ -515,17 +518,28 @@ export async function start(
   let hands: Hands | undefined,
     listening = 0,
     told = "";
-  const helmed: Helmed = { device: "keys", paused: false, silent: false };
+  const helmed: Helmed = {
+    device: "keys",
+    paused: false,
+    silent: false,
+    gaze: gazeNow(),
+  };
   /** Tells the page which signs to show, when that changes. */
   function tellHelm(device = helmed.device) {
     helmed.device = device;
     helmed.paused = paused;
+    helmed.gaze = gazeNow();
     helmed.silent =
       device !== "keys" && navigator.userActivation?.hasBeenActive === false;
     const now = JSON.stringify(helmed);
     if (now === told) return;
     told = now;
     canvas.dispatchEvent(new CustomEvent<Helmed>("helm", { detail: { ...helmed } }));
+  }
+  /** Changes how the camera turns in the hand. */
+  function gaze(to: Partial<Gaze>) {
+    setGaze(to);
+    tellHelm();
   }
   /** Asks the controller what the hands do, and acts on what was pressed. */
   function attend() {
@@ -555,6 +569,10 @@ export async function start(
       else if (press === "view" && !paused) changeView();
       else if (press === "cross" && paused) pause(false);
       else if (press === "circle" && paused) rise();
+      else if (paused && (press === "less" || press === "more"))
+        gaze({ speed: beside(gazeNow().speed, press === "less" ? -1 : 1) });
+      else if (paused && (press === "up" || press === "down"))
+        gaze({ flipped: !gazeNow().flipped });
     if (hands.busy || had?.busy) turn();
   }
   // While one is there, the page listens to it even when nothing needs drawing.
@@ -1174,8 +1192,10 @@ export async function start(
       if (shake) motors.shake(shake);
     }
     trail?.follow(dt, at, winter);
-    const [around, over] = hands?.right ?? [0, 0];
-    at.camera.lean(-curved(around), curved(over));
+    const [around, over] = gazed(hands?.right ?? [0, 0]);
+    at.camera.lean(...gazedAt(-around, over));
+    // It waits for as long as the picture is held.
+    if (down) at.camera.look(0, 0);
     at.camera.behind(lookingBack || Boolean(hands?.behind));
     const from = camera.position.clone();
     const { eye, at: aim, lens: angle, lean } = at.chase(dt, camera.aspect < 0.8);
@@ -1621,8 +1641,7 @@ export async function start(
       if (!walking || down?.id !== e.pointerId) return;
       if (wheel) {
         wheel.at.camera.look(
-          (down.dx - e.clientX) * 0.005,
-          (e.clientY - down.dy) * 0.004,
+          ...gazedAt((down.dx - e.clientX) * 0.005, (e.clientY - down.dy) * 0.004),
         );
         down.dx = e.clientX;
         down.dy = e.clientY;
@@ -2026,6 +2045,7 @@ export async function start(
     drive,
     getOut,
     pause,
+    gaze,
     rise,
     changeView,
     /** Holds a control of the car or lets it go, named after its key. */

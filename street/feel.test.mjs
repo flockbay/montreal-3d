@@ -9,6 +9,7 @@ import {
   speeds,
 } from "./app/villeray/driving/car.ts";
 import { follower } from "./app/villeray/driving/follower.ts";
+import { gazed, stick } from "./app/villeray/driving/pad.ts";
 import { ride } from "./app/villeray/driving/ride.ts";
 import { suspension } from "./app/villeray/driving/suspension.ts";
 import { drivenTown } from "./app/villeray/driving/town.ts";
@@ -209,38 +210,150 @@ test("the camera follows the way of a slide, not the nose", () => {
   assert.ok(looks(shot) < 0.45 * 0.9 * degrees, String(looks(shot)));
 });
 
-test("in a bend the camera looks to where the car goes", () => {
-  const car = rolling(12);
-  car.spin = 0.8;
-  const straight = watch(rolling(12)).after(1),
-    bend = watch(car).after(1);
-  assert.ok(looks(bend) > looks(straight) + 4);
-});
-
-test("backing up turns the camera round, and setting off brings it back", () => {
-  const car = rolling(-4),
+/** Turns a car by so many degrees at a steady rate. Returns how far behind its nose the camera looks, sixty times a second. */
+const bend = (pace, rate, whole, then = 3) => {
+  const car = rolling(pace),
     { after } = watch(car);
-  assert.ok(after(0.4).eye[0] < 0, "not at once");
-  assert.ok(after(2.5).eye[0] > 4);
-  car.vx = 0;
-  assert.ok(after(0.8).eye[0] > 4, "a short stop changes nothing");
-  assert.ok(after(3).eye[0] < -4, "a longer one does");
-  car.vx = -4;
-  after(3);
-  car.vx = 5;
-  assert.ok(after(2.5).eye[0] < -4);
+  after(1);
+  const behind = [];
+  let turned = 0;
+  const go = (dt) => {
+    if (turned < whole) {
+      turned += rate * dt;
+      car.heading = Math.min(turned, whole) / degrees;
+      car.vx = Math.cos(car.heading) * pace;
+      car.vz = -Math.sin(car.heading) * pace;
+    }
+  };
+  for (let i = 0; i < (whole / rate + then) * 60; i++)
+    behind.push(car.heading * degrees - looks(after(1 / 60, go)));
+  return behind;
+};
+
+test("in a right angle the car turns first, and the camera comes after without passing it", () => {
+  const behind = bend(7, 45, 90),
+    most = Math.max(...behind);
+  assert.ok(most > 18 && most < 28, `${most} degrees behind`);
+  // The bend lasts two seconds.
+  assert.ok(behind[120 + 90] < 4, `${behind[210]} after a second and a half`);
+  assert.ok(Math.min(...behind) > -0.6, `passes by ${-Math.min(...behind)}`);
 });
 
-test("a look aside comes back by itself while driving, a stick at once", () => {
-  const car = rolling(10),
+test("a long bend keeps the road in the picture", () => {
+  const behind = bend(14, 20, 160, 0);
+  assert.ok(Math.max(...behind) < 14, String(Math.max(...behind)));
+});
+
+test("quick steering left and right hardly moves the camera", () => {
+  const car = rolling(13),
+    { after } = watch(car);
+  let time = 0,
+    most = 0;
+  for (let i = 0; i < 300; i++) {
+    const shot = after(1 / 60, (dt) => {
+      time += dt;
+      car.heading = (10 / degrees) * Math.sin(time * 2 * Math.PI);
+    });
+    most = Math.max(most, Math.abs(looks(shot)));
+  }
+  assert.ok(most < 4, `${most} of 10 degrees`);
+});
+
+test("nothing turns the camera while the car stands", () => {
+  const car = rolling(0),
     { camera, after } = watch(car);
+  after(1);
+  car.heading = 0.5;
+  assert.ok(Math.abs(looks(after(5))) < 0.1);
   camera.look(1.5, 0);
-  assert.ok(Math.abs(looks(after(0.5))) > 60, "stays for a moment");
-  assert.ok(Math.abs(looks(after(4))) < 3);
+  const put = looks(after(0.1));
+  assert.ok(Math.abs(looks(after(20)) - put) < 0.1);
+});
+
+test("backing up turns the camera round, but not to leave a parking space", () => {
+  const car = rolling(-2),
+    { after } = watch(car);
+  assert.ok(after(4).eye[0] < -4, "slowly");
+  car.vx = -5;
+  assert.ok(after(0.6).eye[0] < 0, "not at once");
+  assert.ok(after(3).eye[0] > 4);
+  car.vx = 0;
+  assert.ok(after(5).eye[0] > 4, "a stop changes nothing");
+  car.vx = 6;
+  assert.ok(after(4).eye[0] < -4);
+});
+
+/** Degrees a second that a stick turns the camera, once it has gathered speed. */
+const swing = (x, y = 0) => {
+  const { camera, after } = watch(rolling(0));
+  camera.lean(...gazed(stick(x, y)));
+  const from = looks(after(1));
+  return (((looks(after(0.5)) - from + 540) % 360) - 180) * 2;
+};
+
+test("a stick turns the camera slowly when pushed a little, and comfortably when pushed all the way", () => {
+  assert.equal(swing(0.1), 0);
+  const little = swing(0.3),
+    half = swing(0.5),
+    full = swing(1);
+  assert.ok(little > 3 && little < 12, `${little} at three tenths`);
+  assert.ok(half > 24 && half < 38, `${half} half way`);
+  assert.ok(full > 110 && full < 130, `${full} all the way`);
+});
+
+test("a stick turns the camera all the way round, and it stays there", () => {
+  const { camera, after } = watch(rolling(0));
+  let round = 0,
+    last = looks(after(0.1));
   camera.lean(1, 0);
-  assert.ok(Math.abs(looks(after(1))) > 90);
+  for (let i = 0; i < 240; i++) {
+    const now = looks(after(1 / 60));
+    round += ((now - last + 540) % 360) - 180;
+    last = now;
+  }
+  assert.ok(round > 400, String(round));
   camera.lean(0, 0);
-  assert.ok(Math.abs(looks(after(2))) < 3);
+  const put = looks(after(0.3));
+  assert.ok(Math.abs(((put - last + 540) % 360) - 180) < 8, "stops soon");
+  assert.ok(Math.abs(looks(after(10)) - put) < 0.1);
+});
+
+test("where the driver looks stays for a while, then the camera comes back as the car drives on", () => {
+  for (const turn of [
+    (camera) => camera.look(1.2, 0.3),
+    (camera, after) => {
+      camera.lean(1, 0);
+      after(0.7);
+      camera.lean(0, 0);
+      after(0.2);
+    },
+  ]) {
+    const { camera, after } = watch(rolling(10));
+    after(1);
+    turn(camera, after);
+    const put = looks(after(1 / 60));
+    assert.ok(put > 50, String(put));
+    assert.ok(Math.abs(looks(after(1)) - put) < 1, "stays");
+    let last = put,
+      quickest = 0;
+    for (let i = 0; i < 240; i++) {
+      const now = looks(after(1 / 60));
+      quickest = Math.max(quickest, (last - now) * 60);
+      assert.ok(now > -1, "never passes the car");
+      last = now;
+    }
+    assert.ok(quickest < 101, `${quickest} degrees a second`);
+    assert.ok(Math.abs(last) < 3, String(last));
+  }
+});
+
+test("above the bonnet a stick looks aside as gently", () => {
+  const { camera, after } = watch(rolling(0));
+  camera.view = "bonnet";
+  camera.lean(1, 0);
+  const from = looks(after(0.5));
+  const turned = looks(after(0.5)) - from;
+  assert.ok(turned > 50 && turned < 65, String(turned));
 });
 
 test("the camera never stands in a wall, a trunk or a van", () => {
