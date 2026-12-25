@@ -1119,3 +1119,15 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** No old, rusty or damaged cars, and few makes. Doors do not open. Glass is opaque from 15 m on phones. No real iPhone was measured.
 
 **Next test.** Drive on a real iPhone, and count which kinds of cars stand on a few streets in the photos to set the mix.
+
+## 2026-12-25 | Can every street sign look like the one that really stands there?
+
+**Question.** The rosette on the street-name plates was four red blobs, stops of every line shared one invented sign, and most road signs were missing. What do the real ones look like, and where do they stand?
+
+**Inputs.** Street photos (Mapillary, Commons), the city's own vector emblem, drawings of Transports Québec, 1,273 signs that Mapillary detected in the district, and the STM timetable. All are credited in `licenses.txt`.
+
+**Outcome.** [One baked sheet](street/sign-faces.mjs) with 179 faces replaces a sheet drawn in the page: 2.8 MB of graphics memory on a phone instead of 11.2. Names hang like flags on signals, lamps and stop posts, with the emblem beside the post. One-way arrows and the tabs of all-way stops follow from the street axes. [606 posts with road signs](neighbourhood/street_signs.py) come from the photos, and 204 of 220 bus stops show their real lines.
+
+**What failed.** The facing of a detection leans about 20 degrees towards the camera. Snapped to the street it was right for 65 of 74 stop signs. Detection classes have foreign names: "no parking" is a ban on lorries here, so each class was checked on photos first.
+
+**Limitations.** Older enamel plates, the yellow "Corridor scolaire" ovals and hours below turn signs are left out, because no record says where they are. The arrow below a cycle route always points ahead. The board of Parc Villeray stands at the nearest street, as its photo has no exact place.
