@@ -17,8 +17,9 @@ const hooks = registerHooks({
     return next(path, context);
   },
 });
-const { carModels, parts, scale, stride } =
+const { carModels, isWheel, parts, scale, stride } =
   await import("./app/villeray/carModels.ts");
+const { axlesOf } = await import("./app/villeray/driving/axles.ts");
 const { across, bankDepth, bankEnd } =
   await import("./app/villeray/winterStreets.ts");
 const { axisPoint, lanesOf, lengthOf } = await import("./app/villeray/axes.ts");
@@ -35,36 +36,40 @@ const read = (name) =>
   );
 const life = read("streetlife");
 
-const pack = gunzipSync(
-  readFileSync(new URL("./public/cars/models.bin", import.meta.url)),
-);
-const models = carModels(
-  pack.buffer.slice(pack.byteOffset, pack.byteOffset + pack.byteLength),
-);
-/** Every vertex of one level as [x, y, z, part, a, b, u, v]. */
-function vertices({ glass, rest }) {
-  const out = [];
-  for (const list of [glass, rest])
-    for (let i = 0; i < list.length; i += stride)
-      out.push([...list.subarray(i, i + stride)]);
-  return out;
-}
+const modelsIn = (name) => {
+  const pack = gunzipSync(
+    readFileSync(new URL(`./public/cars/${name}.bin`, import.meta.url)),
+  );
+  return carModels(
+    pack.buffer.slice(pack.byteOffset, pack.byteOffset + pack.byteLength),
+  );
+};
+const models = modelsIn("models"),
+  phoneModels = modelsIn("models-phone");
+/** Every corner of the triangles of one level as [x, y, z, part, a, b, u, v]. */
+const corners = ({ vertices, clear, rest }) =>
+  [...clear, ...rest].map((i) => [...vertices.subarray(i * stride, (i + 1) * stride)]);
 
 test("cars stand on the ground and keep their size at every level", () => {
-  assert.equal(models.length, 9);
-  for (const { name, size, levels } of models) {
-    assert.equal(levels.length, models[0].levels.length);
+  assert.deepEqual(
+    models.slice(0, 8).map((m) => m.name),
+    ["hatch", "sedan", "crossover", "suv", "minivan", "pickup", "van", "citycar"],
+  );
+  for (const { name, size, levels } of [...models, ...phoneModels]) {
+    assert.equal(levels.length, 5);
     let finer = Infinity;
     for (const level of levels) {
-      const list = vertices(level);
-      assert.equal(level.glass.length % (3 * stride), 0, name);
-      assert.equal(level.rest.length % (3 * stride), 0, name);
+      const list = corners(level);
+      assert.equal(level.clear.length % 3, 0, name);
+      assert.equal(level.rest.length % 3, 0, name);
       assert.ok(list.length < finer, `${name} gets lighter with distance`);
       finer = list.length;
       const ends = [0, 1, 2].map((k) => {
         let low = Infinity,
           high = -Infinity;
         for (const v of list) {
+          // Only a taxi wears its lamp.
+          if (v[3] === parts.taxi) continue;
           low = Math.min(low, v[k] / scale);
           high = Math.max(high, v[k] / scale);
         }
@@ -72,27 +77,74 @@ test("cars stand on the ground and keep their size at every level", () => {
       });
       assert.ok(
         Math.abs(ends[0][1] - ends[0][0] - size[0]) < size[0] * 0.05,
-        name,
+        `${name} ${ends[0]}`,
       );
       assert.ok(Math.abs(ends[1][1] - size[2]) < size[2] * 0.08, name);
       assert.ok(ends[1][0] > -0.03 && ends[1][0] < 0.2, name);
-      assert.ok(ends[2][1] - ends[2][0] < size[1] + 0.5, name);
+      assert.ok(ends[2][1] - ends[2][0] < size[1] + 0.05, name);
     }
     assert.ok(finer <= 30 * 3, name);
   }
 });
 
+test("each level keeps to its triangles, on phones to about half", () => {
+  const most = (list, level) =>
+    Math.max(...list.map(({ levels }) => (levels[level].clear.length + levels[level].rest.length) / 3));
+  const limits = [44000, 11000, 2200, 700, 40];
+  limits.forEach((limit, level) => assert.ok(most(models, level) < limit, `${level}: ${most(models, level)}`));
+  assert.ok(most(phoneModels, 0) < 20000, `${most(phoneModels, 0)}`);
+});
+
 test("near cars have glass, lamps, wheels, a plate and an inside", () => {
-  for (const { name, levels } of models) {
-    const seen = new Set(vertices(levels[0]).map((v) => v[3]));
-    for (const part of ["body", "glass", "lamp", "wheel", "plate", "inside"])
-      assert.ok(seen.has(parts[part]), `${name} ${part}`);
+  for (const { name, levels } of [...models, ...phoneModels])
+    for (const level of levels.slice(0, 2)) {
+      const seen = new Set(corners(level).map((v) => v[3]));
+      for (const part of ["paint", "glass", "tyre", "rim", "plate", "inside"])
+        assert.ok(seen.has(parts[part]), `${name} ${part}`);
+      assert.ok(["red", "bulb"].some((part) => seen.has(parts[part])), `${name} has tail lamps`);
+      assert.ok(["lamp", "lens"].some((part) => seen.has(parts[part])), `${name} has head lamps`);
+    }
+});
+
+test("light passes only through windows and lenses, and only four wheels turn", () => {
+  for (const model of models) {
+    const [front, rear, radius, aside] = axlesOf(model);
+    assert.ok(front - rear > 2 && radius > 0.28 && radius < 0.45 && aside > 0.6, model.name);
+    const { vertices, clear } = model.levels[0];
+    for (let k = 0; k < clear.length; k += 3)
+      assert.ok([parts.glass, parts.lens, parts.red].includes(vertices[clear[k] * stride + 3]));
+    for (let i = 0; i < vertices.length; i += stride) {
+      if (!isWheel(vertices[i + 3])) continue;
+      const [x, y] = [vertices[i] / scale, vertices[i + 1] / scale];
+      const far = Math.hypot(x - (x > 0 ? front : rear), y - radius);
+      assert.ok(far < radius * 1.04, `${model.name}: ${far} from the axle`);
+    }
   }
+});
+
+test("a plate hangs only at the back", () => {
+  for (const { name, levels } of models)
+    for (const v of corners(levels[0]))
+      if (v[3] === parts.plate) assert.ok(v[0] < 0, name);
+});
+
+test("a car that stands in for another is as long and as wide, or a little less", () => {
+  for (const { name, instead, size } of models) {
+    if (!instead) continue;
+    const other = models.find((m) => m.name === instead);
+    assert.ok(size[0] < other.size[0] + 0.3 && size[1] < other.size[1] + 0.15, name);
+  }
+});
+
+test("the cars of a phone weigh about what they did", () => {
+  const bytes = (name) => readFileSync(new URL(`./public/cars/${name}.bin`, import.meta.url)).length;
+  assert.ok(bytes("models-phone") < 1700e3, `${bytes("models-phone")}`);
+  assert.ok(bytes("models") < 2700e3, `${bytes("models")}`);
 });
 
 test("plain faces of a far car look outwards", () => {
   for (const { name, levels, size } of models) {
-    const list = vertices(levels.at(-1)).map((v) => v.slice(0, 3));
+    const list = corners(levels.at(-1)).map((v) => v.slice(0, 3));
     const middle = [0, (size[2] / 2) * scale, 0];
     for (let i = 0; i < list.length; i += 3) {
       const [a, b, c] = list.slice(i, i + 3);
