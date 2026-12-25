@@ -53,6 +53,10 @@ export type Surface = {
   /** Outlines of kerbed islands with their planted holes, and of false gaps in the road. */
   islands: Point[][][];
   gaps: Point[][][];
+  /** Numbers of the sidewalks of the district that nobody walks along: on islands, and mere kerbs. */
+  unwalked: number[];
+  /** Painted crosswalks from pavement to pavement, with halts on the islands between. */
+  crosswalks: Point[][];
 };
 
 const kinds = {

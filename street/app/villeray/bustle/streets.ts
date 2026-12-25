@@ -40,6 +40,8 @@ export type StreetPlan = {
   axes: Surface["axes"];
   signals: readonly Signal[];
   stops: readonly (readonly number[])[];
+  /** Painted crosswalks from pavement to pavement, with halts on the islands between. */
+  crosswalks: Point[][];
 };
 export type Arm = {
   axis: number;
@@ -150,10 +152,10 @@ function cross(a: Path, b: Path) {
   );
 }
 
-const dodges = [0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8, -1.1, 1.1, -1.5, 1.5];
+const dodges = [0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8, -1.1, 1.1, -1.5, 1.5, -2, 2];
 /** Every traffic lane of the district and how they hang together. */
 export function streets(
-  { axes, signals, stops }: StreetPlan,
+  { axes, signals, stops }: Omit<StreetPlan, "crosswalks">,
   /** Whether something parked stands within so many metres of a place. */
   parked: (x: number, z: number, room: number) => boolean = () => false,
 ) {

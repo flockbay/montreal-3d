@@ -6,6 +6,7 @@ export type Make = "playstation" | "xbox";
 export type Press =
   | "door"
   | "view"
+  | "back"
   | "pause"
   | "cross"
   | "circle"
@@ -19,6 +20,8 @@ export type Hands = {
   /** Both sticks: 1 is to the right and towards the player, as the browser tells them. */
   left: Stick;
   right: Stick;
+  /** The cross of arrows, told the same way, where the layout is known. */
+  cross: Stick;
   /** From 0 to 1. */
   gas: number;
   brake: number;
@@ -54,6 +57,9 @@ export function gazed([x, y]: Stick): Stick {
   const share = Math.hypot(x, y) ** 0.7;
   return [x * share, y * share];
 }
+/** Where the hands go on foot and above the map: the stick, or the cross of arrows. */
+export const strolled = ({ left, cross }: Pick<Hands, "left" | "cross">): Stick =>
+  left[0] || left[1] ? left : cross;
 const trigger = (v: number) => Math.max(0, Math.min(1, (v - 0.04) / 0.92));
 
 type Pad = Pick<Gamepad, "id" | "index" | "mapping" | "buttons" | "axes" | "connected">;
@@ -61,6 +67,7 @@ const wants: [button: number, press: Press][] = [
   [0, "cross"],
   [1, "circle"],
   [3, "door"],
+  [4, "back"],
   [5, "view"],
   [9, "pause"],
   [12, "up"],
@@ -96,17 +103,16 @@ export function pads(all: () => readonly (Pad | null)[]) {
     before.set(pad.index, held);
     const left = stick(lx, ly),
       right = stick(rx, ry);
-    // The cross of arrows steers and walks too, where the layout is known.
-    if (!plain && !left[0] && !left[1]) {
-      left[0] = Number(down(15)) - Number(down(14));
-      left[1] = Number(down(13)) - Number(down(12));
-    }
+    const cross: Stick = plain
+      ? [0, 0]
+      : [Number(down(15)) - Number(down(14)), Number(down(13)) - Number(down(12))];
     const gas = pulled(7),
       brake = pulled(6);
     return {
       make: makeOf(pad.id),
       left,
       right,
+      cross,
       gas,
       brake,
       handbrake: down(0) || down(1),

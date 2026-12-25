@@ -1,4 +1,5 @@
 import * as T from "three";
+import { carLists } from "./carLists.ts";
 import { carModels, isWheel, parts, scale, stride, unit, type CarModel } from "./carModels.ts";
 import { shownOnce } from "./pictures.ts";
 import { licencePlates, permits, plateChoice, plateReading } from "./plates.ts";
@@ -8,6 +9,11 @@ import { axlesOf } from "./driving/axles.ts";
 import { buildOf } from "./driving/builds.ts";
 import { abreast, dents, grid, most } from "./driving/dents.ts";
 import type { Fleet, Helm } from "./driving/ride.ts";
+
+// Half the width of the sharp shadow map in the street, and how far from the viewer a car can be
+// that throws a shadow into it: a low sun stretches the map along the ground.
+const nearMap = 45,
+  besides = 150;
 
 /** x, z, heading, model, paint, moving. */
 export type Car = [number, number, number, number, number, number];
@@ -570,7 +576,7 @@ export async function carFleet(
         new Float32Array(cars.length * 4),
         4,
       );
-    const counts = { seen: 0, all: 0 };
+    const counts = { seen: 0, near: 0, all: 0 };
     // Places come from the store; three.js only counts these.
     const blank = new T.BufferAttribute(new Uint8Array(count * 3), 3);
     const depth = new T.MeshDepthMaterial();
@@ -614,7 +620,9 @@ export async function carFleet(
       if (clear) mesh.renderOrder = 5;
       // Those in sight come first. The others only cast shadows.
       mesh.onBeforeRender = () => void (geometry.instanceCount = counts.seen);
-      mesh.onBeforeShadow = () => void (geometry.instanceCount = counts.all);
+      // The sharp map only reaches those beside the viewer, which come next.
+      mesh.onBeforeShadow = (_render, _object, _camera, light) =>
+        void (geometry.instanceCount = light.userData.extent <= nearMap ? counts.near : counts.all);
       group.add(mesh);
       return mesh;
     };
@@ -665,6 +673,7 @@ export async function carFleet(
   }
   place(cars);
   const reach = phone ? [6, 15, 65, 150, 1800] : [9, 26, 75, 240, 3400];
+  const lists = carLists(rows!, reach);
   const eye = new T.Vector3(Infinity, 0, 0);
   // The one that is driven, those that moved, and where each of them is drawn.
   let driven = -1;
@@ -781,46 +790,29 @@ export async function carFleet(
       sorted = performance.now();
       if (!same) eye.copy(at);
       hiding = hidden;
-      for (const n of awake.keys()) awake.set(n, [-1, 0]);
-      const limits = reach.map((r) => r ** 2);
-      const found = levels.map(() => ({
-        going: [] as number[],
-        seen: [] as number[],
-        rest: [] as number[],
-      }));
-      for (let i = 0; i < rows.length; i += 8) {
-        const d =
-          (rows[i] - eye.x) ** 2 +
-          (rows[i + 1] - eye.y) ** 2 +
-          (rows[i + 2] - eye.z) ** 2;
-        // The driver looks at their own car all the time, from wherever the camera hangs.
-        const level = i / 8 === driven ? 0 : limits.findIndex((l) => d < l);
-        if (level < 0) continue;
-        if (d < 900 && hidden?.(rows[i], rows[i + 2], rows[i + 3])) continue;
-        const { going, seen, rest } = found[level];
-        if (awake.size && awake.has(i / 8)) {
-          // They cast no shadow into the maps, and may soon come into sight.
-          if (i / 8 === driven || sight.sees(rows[i], rows[i + 1], rows[i + 2], 12))
-            going.push(i);
-          continue;
-        }
-        (sight.sees(rows[i], rows[i + 1], rows[i + 2], 3) ? seen : rest).push(
-          i,
-        );
+      for (const n of awake.keys()) {
+        awake.set(n, [-1, 0]);
+        lists.stray(n);
       }
+      const street = sight.skyline.on;
+      // In the street nothing further off than the shadow maps reach throws a shadow into view.
+      lists.sort(eye, sight, awake, driven, hidden, street ? 700 : Infinity, street ? besides : Infinity);
       levels.forEach((all, level) => {
         const { meshes, spot, look, counts } = all;
-        const { going, seen, rest } = found[level];
-        counts.seen = going.length + seen.length;
-        counts.all = counts.seen + rest.length;
+        const { going, seen, beside, rest } = lists.levels[level];
+        counts.seen = going.count + seen.count;
+        counts.near = counts.seen + beside.count;
+        counts.all = counts.near + rest.count;
         all.driven.value = -1;
-        all.stirring.value = going.length;
-        [...going, ...seen, ...rest].forEach((i, n) => {
-          write(all, n, i);
-          if (!awake.size || !awake.has(i / 8)) return;
-          awake.set(i / 8, [level, n]);
-          if (i / 8 === driven) all.driven.value = n;
-        });
+        all.stirring.value = going.count;
+        let n = 0;
+        for (const { cars, count } of [going, seen, beside, rest])
+          for (let k = 0; k < count; k++, n++) write(all, n, cars[k] * 8);
+        for (let k = 0; k < going.count; k++) {
+          const car = going.cars[k];
+          awake.set(car, [level, k]);
+          if (car === driven) all.driven.value = k;
+        }
         for (const mesh of meshes) {
           mesh.geometry.instanceCount = counts.all;
           mesh.visible = counts.all > 0;
