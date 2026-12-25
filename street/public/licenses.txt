@@ -67,7 +67,7 @@ https://polyhaven.com/a/concrete_pavers
 Street furniture, road markings, back lanes and parked cars
 Placed from open data; every model, drawing and sign but the cars is original work.
 © OpenStreetMap contributors, ODbL 1.0: crossings, signals, stops, bicycle racks,
-mail boxes, lanes and parking lots.
+mail boxes, lanes, parking lots, and the plain streets around the district with their sidewalks.
 https://www.openstreetmap.org/copyright
 Ville de Montréal, CC BY 4.0: hydrants, storm drains, manholes, back lanes and
 their condition, green lanes and traffic signals.

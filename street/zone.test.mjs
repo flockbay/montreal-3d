@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { relief, standingBeyond } from "./app/villeray/around.ts";
+import { centreLines, plainStreets } from "./app/villeray/plainStreets.ts";
+import { masses, relief, standingBeyond } from "./app/villeray/around.ts";
 import { ride } from "./app/villeray/driving/ride.ts";
 import { drivenTown } from "./app/villeray/driving/town.ts";
 import { inside } from "./app/villeray/geo.ts";
@@ -17,6 +18,27 @@ const box = [
 ];
 const square = zoneOf({ name: "Square", outline: box });
 const read = (path) => unpacked(new Response(readFileSync("public/" + path)));
+
+test("the plain streets keep out of the zone, and only those within reach are kept", async () => {
+  const record = await read("around/streets.bin");
+  const all = plainStreets(record, [2750, 2500]);
+  assert.ok(all.walks.length > 900 && all.lines.length > 300);
+  for (const rings of [...all.walks, ...all.roads])
+    for (const [x, z] of rings[0]) {
+      const deep = [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([a, b]) => inside([x + a, z + b], [villeray.outline]));
+      assert.ok(!deep, `${x} ${z}`);
+    }
+  assert.ok(plainStreets(record, [2190, 1990]).walks.length < all.walks.length);
+});
+
+test("a centre line lies on the ground, as wide everywhere", () => {
+  const { position } = centreLines([[[0, 0], [30, 40]]], (x) => x / 10).attributes;
+  for (let i = 0; i < position.count; i += 2) {
+    const [a, b] = [i, i + 1].map((k) => [position.getX(k), position.getY(k), position.getZ(k)]);
+    assert.ok(Math.abs(Math.hypot(a[0] - b[0], a[2] - b[2]) - 0.14) < 1e-5);
+    assert.ok(Math.abs(a[1] - (a[0] + b[0]) / 20 - 0.012) < 1e-5);
+  }
+});
 
 test("tells how far a place is from the outline, inside and outside", () => {
   assert.equal(square.away(200, 390), -10);
@@ -148,5 +170,24 @@ test("the ground beyond the map meets that of the map, and is asked for as it is
     const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
     assert.ok(Math.abs(x) >= 2048 || Math.abs(z) >= 1792);
     assert.ok(Math.abs(height(x, z) - y) < 0.11, `${x} ${z}`);
+  }
+});
+
+test("each wall of a building beyond knows its own length and where it starts", () => {
+  const { shape } = masses([[90, 0x808080, 10000, 5000, 120, 0, 0, 80, -120, 0]], () => 0);
+  const { position, roof, wall, rise } = shape.attributes;
+  const at = (i) => [position.getX(i), position.getZ(i)];
+  const index = [...shape.index.array];
+  for (let side = 0; side < 4; side++) {
+    const [first, second] = [0, 3].map((k) => index.slice(6 * side + k, 6 * side + k + 3));
+    // A graphics card reads what is said once per triangle from its first corner, or its last.
+    assert.deepEqual(at(first[0]), at(second[0]));
+    assert.deepEqual(at(first[2]), at(second[2]));
+    const run = Math.hypot(...at(first[0]).map((v, k) => v - at(first[2])[k]));
+    for (const [a] of [first, second]) {
+      assert.ok(Math.abs(roof.getW(a) * 400 - run) < 0.01);
+      assert.ok(Math.abs(wall.getW(a) * 400 - 9) < 0.01);
+    }
+    assert.deepEqual(first.map((i) => rise.getX(i)), [-1.5, 9, -1.5]);
   }
 });
