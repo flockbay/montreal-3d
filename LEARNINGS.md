@@ -4,6 +4,16 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="wall-relief"></a>
+## 2026-12-25 | Can walls hold up from two metres away without a slower drive?
+
+Every wall was a flat colour picture that came back every 2.44 m. The tiles now carry their height in the fourth channel ([drawn here](neighbourhood/wall_textures.py)), and [one shader](street/app/villeray/relief.ts) for drawn homes and plain blocks turns the light by it, takes each brick from another place of the tile, and lays rain, soot and splashes over the whole wall. Doors show the numbers of their address.
+
+- *Outcome.* About 0.2 ms more of graphics time per frame on the desktop view (6.3 to 6.5 ms, three places, two turns each) and nothing measurable on the phone view. No further shader program, the same page memory, 28,500 more boxes on 1.28 million, and 225 KB more to download.
+- *Counterexamples.* The first tiles left their joints to the relief, which fades with distance, so walls 25 m away looked softer than before. The lit and shaded edges of each course had to stay in the colour. A helper function that saw the pixels of the tiles kept 14 MB alive for as long as the page was open, because the material's own function shared its scope.
+- *Limits.* Judged by eye, on the mini only. The weather is invented, not read from photos. A home with several doors spreads the numbers of its address evenly from left to right, which can be wrong for one of them.
+- *Next test.* The same walk on a real iPhone.
+
 <a id="shop-portraits"></a>
 ## 2026-12-23 | Can street photos make each shop front recognisable?
 

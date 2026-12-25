@@ -7,8 +7,12 @@ export { glazed, marks, metres, numbered, shopGlass, surfaces, tileOf } from "./
 // The figures of house numbers, on the tile after the last surface.
 const figures = surfaces.length;
 
-/** Reads the tiles of a picture, one under the other, a tile at a time. */
-async function tilesOf(url: string, each: (pixels: Uint8ClampedArray, at: number) => void) {
+/**
+ * Reads the tiles of a picture, one under the other, into `pixels` a tile at a time: their colours,
+ * or how bright they are as the fourth number of each point. No function made here may hold
+ * `pixels`: what the material keeps would hold it too, 15 MB for as long as the page is open.
+ */
+async function readTiles(url: string, pixels: Uint8Array, asFourth = false) {
   const image = await new T.ImageLoader().loadAsync(url);
   const { width, height } = image;
   const canvas = document.createElement("canvas");
@@ -16,7 +20,10 @@ async function tilesOf(url: string, each: (pixels: Uint8ClampedArray, at: number
   const ink = canvas.getContext("2d", { willReadFrequently: true })!;
   for (let y = 0; y < height; y += width) {
     ink.drawImage(image, 0, y, width, width, 0, 0, width, width);
-    each(ink.getImageData(0, 0, width, width).data, y * width * 4);
+    const tile = ink.getImageData(0, 0, width, width).data;
+    const at = y * width * 4;
+    if (asFourth) for (let i = 0; i < tile.length; i += 4) pixels[at + i + 3] = tile[i];
+    else pixels.set(tile, at);
   }
   canvas.width = canvas.height = 0;
 }
@@ -26,10 +33,8 @@ export async function wallSurfaces() {
   const side = 512,
     count = surfaces.length + 1;
   const pixels = new Uint8Array(side * side * 4 * count);
-  await tilesOf("/textures/walls.webp", (tile, at) => pixels.set(tile, at));
-  await tilesOf("/textures/relief.webp", (tile, at) => {
-    for (let i = 0; i < tile.length; i += 4) pixels[at + i + 3] = tile[i];
-  });
+  await readTiles("/textures/walls.webp", pixels);
+  await readTiles("/textures/relief.webp", pixels, true);
   const tiles = new T.DataArrayTexture(pixels, side, side, count);
   tiles.colorSpace = T.SRGBColorSpace;
   tiles.wrapS = tiles.wrapT = T.RepeatWrapping;
