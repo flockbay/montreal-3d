@@ -69,6 +69,29 @@ export function gameClock(hour: number) {
   };
 }
 
+const crowds: [hour: number, cars: number, people: number, bicycles: number][] = [
+  [0, 0.3, 0.2, 0.15],
+  [1, 0.18, 0.1, 0.1],
+  [3, 0.1, 0.04, 0.03],
+  [5, 0.2, 0.08, 0.06],
+  [7, 0.85, 0.6, 0.7],
+  [9, 1, 0.9, 1],
+  [16, 1, 1, 1],
+  [19, 0.95, 1, 0.9],
+  [21, 0.65, 0.7, 0.55],
+  [23, 0.42, 0.35, 0.3],
+  [24, 0.3, 0.2, 0.15],
+];
+/** The share of the daytime's traffic, walkers and riders who are about at an hour. */
+export function abroad(hour: number) {
+  const now = round(hour),
+    next = Math.max(1, crowds.findIndex(([h]) => h > now));
+  const [a, b] = [crowds[next - 1], crowds[next]],
+    t = (now - a[0]) / (b[0] - a[0]);
+  const [, cars, people, bicycles] = a.map((v, i) => v + (b[i] - v) * t);
+  return { cars, people, bicycles };
+}
+
 /** Reads « 21:30 », « 21.5 » or « 21 ». */
 export function hourFrom(text: string | null) {
   const found = /^(\d{1,2})(?::([0-5]\d)|(\.\d+))?$/.exec(text ?? "");

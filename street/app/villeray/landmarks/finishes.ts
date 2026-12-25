@@ -335,7 +335,19 @@ export function finishes(
             float open=smoothstep(skyline-.05,skyline+.06,mirrored.y);
             float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),4.);
             vec3 across=mix(vec3(.075,.085,.07),vec3(.36,.5,.64),open);
-            if (glass) outgoingLight=mix(outgoingLight,across,.24+.6*grazing);
+            across*=dayNow.rgb;
+            if (glass) {
+              outgoingLight=mix(outgoingLight,across,.24+.6*grazing);
+              // Schools, churches and halls keep a few rooms lit until late.
+              if (nightNow.y>0.) {
+                vec3 spot_=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz, out_=normalize((vec4(normal,0.)*viewMatrix).xyz);
+                float along=dot(spot_.xz,vec2(out_.z,-out_.x));
+                vec2 room_=floor(vec2(along/3.1,spot_.y/3.3));
+                float hour_=nightNow.z<12.?nightNow.z+24.:nightNow.z;
+                float lit_=step(cityDice(room_+floor(dot(spot_.xz,out_.xz)/9.)),.5-.42*smoothstep(20.,25.,hour_));
+                outgoingLight+=nightNow.y*lit_*(1.-.7*grazing)*vec3(.62,.47,.29)*(.55+.45*fract(spot_.y/3.3));
+              }
+            }
             else if (kind==${kindIndex.gilt}) outgoingLight=mix(outgoingLight,across*dye*3.2,.55);
             else if (kind==${kindIndex.metal} || kind==${kindIndex.tile}) outgoingLight=mix(outgoingLight,across,.07+.4*grazing);
           }

@@ -68,10 +68,13 @@ test("light from a shop window is added, and taken back", () => {
 
 test("the wide map shows every lamp where it stands", () => {
   const lamp = [-1200, 900, 0.3, 1, 0],
-    field = lampField([lamp], () => 0);
+    field = lampField([lamp], () => 5);
   for (const _ of field.survey());
   const { x, z } = headOf(lamp);
-  const best = field.far.reduce((top, v, i) => (v > field.far[top] ? i : top), 0);
+  let best = 0;
+  for (let i = 0; i < field.far.length / 2; i++) if (field.far[2 * i] > field.far[2 * best]) best = i;
   assert.ok(Math.abs((best % wide.width) - (x / wide.step + wide.width / 2)) < 1.5);
   assert.ok(Math.abs(Math.floor(best / wide.width) - (z / wide.step + wide.height / 2)) < 1.5);
+  // Beside it lies the height of the ground, which keeps the light off the roofs.
+  assert.ok(Math.abs((field.far[2 * best + 1] / 255 - 0.5) * wide.rise - 5) < 0.1);
 });

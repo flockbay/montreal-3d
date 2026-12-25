@@ -1,5 +1,6 @@
 import * as T from "three";
-import type { Daylight, skyDome } from "./light";
+import type { Daylight } from "./light";
+import type { SkyUniforms } from "./sky";
 import type { District } from "./geo";
 import type { Park } from "./park";
 import type { pavement } from "./pavement";
@@ -16,7 +17,7 @@ export function openWater(
   data: District,
   fields: Park,
   paths: ReturnType<typeof pavement>,
-  sky: ReturnType<typeof skyDome>["uniforms"],
+  sky: SkyUniforms,
   light: Daylight,
   phone: boolean,
 ) {

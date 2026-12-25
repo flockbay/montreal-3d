@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clockFace, gameClock, hourFrom, moonAt, openingHour, sunAt, sunTimes } from "./app/villeray/hours.ts";
+import { abroad, clockFace, gameClock, hourFrom, moonAt, openingHour, sunAt, sunTimes } from "./app/villeray/hours.ts";
 import { evening } from "./app/villeray/evening.ts";
 import skies from "./app/villeray/skies.ts";
 
@@ -112,4 +112,13 @@ test("lamps burn from dusk to dawn, and the night is darker than the day", () =>
     assert.ok(evening(season, rise + 0.5).lamps < 0.1);
     assert.ok(evening(season, 1).fill < 0.06);
   }
+});
+
+test("the streets are fullest by day and almost empty at three", () => {
+  const at = (hour) => abroad(hour);
+  assert.deepEqual(at(12), { cars: 1, people: at(12).people, bicycles: 1 });
+  assert.ok(at(3).cars < 0.15 && at(3).people < 0.06);
+  assert.ok(at(21).people < at(18).people && at(23.5).cars > at(3).cars);
+  // Midnight comes without a jump.
+  for (const k of ["cars", "people", "bicycles"]) assert.ok(Math.abs(at(23.999)[k] - at(0)[k]) < 0.01);
 });

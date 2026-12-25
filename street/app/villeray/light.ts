@@ -52,6 +52,9 @@ const pauses = [0.3, 2.4];
 const steady = (height: number, i: number) =>
   T.MathUtils.clamp(0.019 * height * height, 0.0009, 0.008) * (i ? 3.5 : 1);
 
+/** Where something stands along the horizon: clockwise from the north, as on a compass. */
+export const headingOf = ([x, , z]: readonly number[]) => Math.atan2(x, -z);
+
 /** Coefficients of light from all around, turned about the vertical. */
 export function turned(from: T.Vector3[], angle: number, to: T.Vector3[]) {
   const c = Math.cos(angle),
@@ -147,9 +150,14 @@ export function daylight(size: number) {
       lift: { normalBias: Math.max(0.03, texel * 1.3), bias: -0.35 * (texel / reach) - 0.00004 },
     };
   }
+  let photographed: number[] = [0, 1, 0];
   return {
     group,
     direction,
+    /** Where the sun stands in the photograph of the sky. */
+    get photographed() {
+      return photographed;
+    },
     color: suns[0].color,
     /** Something that casts a shadow changed. */
     renew() {
@@ -229,7 +237,8 @@ export function daylight(size: number) {
       suns.forEach((sun, i) => (sun.shadow.radius = softness[i] + 16 * n));
     },
     set(sky: Sky, elevation: number, color: string, sun: number, fill: number) {
-      const [x, , z] = skies[sky].sun;
+      photographed = skies[sky].sun;
+      const [x, , z] = photographed;
       const flat = Math.hypot(x, z);
       const up = T.MathUtils.degToRad(elevation);
       direction.set(
@@ -269,9 +278,11 @@ export function daylight(size: number) {
       if (way.angleTo(direction) > 0.2 && before) stale.fill(true);
       direction.copy(way);
       suns.forEach((s, i) => {
-        if (moonlit) s.color.setRGB(0.6, 0.74, 1);
+        // Its strength goes with the colour, which water flashes back.
+        const power = (0.13 * moon) / usual.power;
+        if (moonlit) s.color.setRGB(0.6 * power, 0.74 * power, power);
         else s.color.setRGB(usual.colour.r * sun[0], usual.colour.g * sun[1], usual.colour.b * sun[2]);
-        s.intensity = moonlit ? 0.13 * moon : usual.power;
+        s.intensity = usual.power;
         s.position.copy(s.target.position).addScaledVector(way, placed[i].reach);
         s.updateMatrixWorld();
       });

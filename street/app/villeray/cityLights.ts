@@ -1,5 +1,5 @@
 import * as T from "three";
-import { fieldSize, headHeight } from "./lampField.ts";
+import { fieldSize, headHeight, wide } from "./lampField.ts";
 
 /** One pixel that says no light falls anywhere, until the lamps are known. */
 function unlit() {
@@ -25,7 +25,7 @@ export const cityLights = {
   /** Where the light of the street lamps falls close by and everywhere. */
   lampNear: { value: sharedByAll(unlit()) as T.Texture },
   lampFar: { value: sharedByAll(unlit()) as T.Texture },
-  /** Around where the near one is good, and how much of the city beyond the map is there. */
+  /** Around where the near one is good, and how far. */
   lampAt: { value: new Float32Array([0, 0, 1, 0]) },
   /** Between the headlights of the car that someone drives, and how bright they are. */
   beamFrom: { value: new Float32Array(4) },
@@ -41,7 +41,7 @@ export function fillMap(
 ) {
   map.dispose();
   map.source = new T.Source({ data, width, height });
-  map.format = data instanceof Uint16Array ? T.RGBAFormat : T.RedFormat;
+  map.format = data instanceof Uint16Array ? T.RGBAFormat : T.RGFormat;
   map.type = data instanceof Uint16Array ? T.HalfFloatType : T.UnsignedByteType;
   map.magFilter = map.minFilter = T.LinearFilter;
   // The near one goes with the viewer like a carpet that is rolled out ahead and taken up behind.
@@ -52,6 +52,8 @@ export function fillMap(
 
 /** Reads those from any shader. Places are in the world. */
 export const cityLight = /* glsl */ `
+#ifndef CITY_LIGHT
+#define CITY_LIGHT
 uniform vec4 nightNow, dayNow, lampAt, beamFrom, beamAim;
 uniform sampler2D lampNear, lampFar;
 const vec3 lampColour = vec3( 1., .69, .4 );
@@ -61,10 +63,11 @@ vec3 lampFlow( vec3 p ) {
   float near = 1. - smoothstep( lampAt.z * .82, lampAt.z, away );
   vec4 found = near > 0. ? texture2D( lampNear, p.xz / ${fieldSize.toFixed(1)} ) : vec4( 0. );
   if ( near < 1. ) {
-    vec2 at = p.xz / vec2( 4096., 3584. ) + .5;
-    float all = texture2D( lampFar, at ).r;
-    all *= all * step( max( abs( at.x - .5 ), abs( at.y - .5 ) ), .5 );
-    found = mix( vec4( 0., all * 2., 0., p.y ), found, near );
+    vec2 at = p.xz / vec2( ${wide.width * wide.step}., ${wide.height * wide.step}. ) + .5;
+    vec2 all = texture2D( lampFar, at ).rg;
+    // The city around the map has its lamps too, though nobody counted them.
+    vec4 far = max( abs( at.x - .5 ), abs( at.y - .5 ) ) < .5 ? vec4( 0., all.r * all.r * 2., 0., ( all.g - .5 ) * ${wide.rise}. ) : vec4( 0., .16, 0., p.y );
+    found = mix( far, found, near );
   }
   // Nothing goes up past the lamps, which shine down only.
   float high = p.y - found.w;
@@ -111,10 +114,36 @@ vec4 homeLight( vec2 home, float room ) {
   return vec4( bulb * on * ( .55 + .75 * fract( d * 7. ) ), on > .5 ? 0. : flicker );
 }
 const vec3 screenBlue = vec3( .34, .58, 1. );
+// The light of the home to which a window belongs, from the middle of the window and the way it faces.
+vec4 windowLight( vec3 middle, vec3 facing ) {
+  if ( nightNow.y <= 0. ) return vec4( 0. );
+  float along = dot( middle.xz, vec2( facing.z, -facing.x ) ), row = floor( dot( middle.xz, facing.xz ) / 11. );
+  return homeLight( vec2( floor( along / 7.4 ) + row * 31., floor( middle.y / 3.2 ) ), floor( along / 2.4 ) );
+}
+// Whether a shop is open, each with its own hours.
+float shopOpen( float own ) {
+  float closes = 18.2 + 4.8 * own * own, opens = 7. + 2.5 * fract( own * 7. );
+  return step( opens, nightNow.z ) * step( nightNow.z, closes );
+}
+// Signs and plates send light back to where it came from, which is close by the eye.
+vec3 thrownBack( vec3 colour, vec3 view ) {
+  if ( beamFrom.w <= 0. ) return vec3( 0. );
+  vec3 way;
+  float beam = beamOn( cameraPosition + ( vec4( view, 0. ) * viewMatrix ).xyz, way );
+  return colour * 1.1 * ( 1. - exp( -beam * 22. ) );
+}
+#endif
 `;
 
 // All that is lit by the sun is lit by the lamps and the beams, in the same program by day and night.
 T.ShaderChunk.lights_pars_begin += cityLight;
+// What polished things mirror was painted by day.
+T.ShaderChunk.envmap_physical_pars_fragment =
+  cityLight +
+  T.ShaderChunk.envmap_physical_pars_fragment.replaceAll(
+    "* envMapIntensity",
+    "* envMapIntensity * ( dayNow.rgb + nightNow.x * vec3( .02, .014, .009 ) )",
+  );
 T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace(
   "#if defined( RE_IndirectDiffuse )",
   /* glsl */ `

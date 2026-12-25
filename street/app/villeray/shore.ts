@@ -1,4 +1,5 @@
 import * as T from "three";
+import { cityLights } from "./cityLights";
 import { inside, ringBounds, type Point } from "./geo";
 import { landGlsl, type Land } from "./land";
 import { skyward } from "./grass";
@@ -700,7 +701,7 @@ function fountain([x, z]: number[], level: number, time: { value: number }) {
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
-    uniforms: { waterTime: time },
+    uniforms: { waterTime: time, dayNow: cityLights.dayNow },
     vertexShader: `
       attribute vec4 flight;
       attribute float size;
@@ -728,11 +729,12 @@ function fountain([x, z]: number[], level: number, time: { value: number }) {
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
+      uniform vec4 dayNow;
       varying vec2 at;
       varying float thin;
       void main() {
         float body = 1. - smoothstep( .3, 1., length( at ) );
-        gl_FragColor = vec4( vec3( 1.55, 1.62, 1.7 ), body * thin );
+        gl_FragColor = vec4( dayNow.rgb * vec3( 1.55, 1.62, 1.7 ), body * thin );
       }`,
   });
   const spray = new T.Mesh(g, material);
@@ -746,11 +748,12 @@ function fountain([x, z]: number[], level: number, time: { value: number }) {
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { waterTime: time },
+      uniforms: { waterTime: time, dayNow: cityLights.dayNow },
       vertexShader:
         "varying vec2 at;void main(){at=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader: `
         uniform float waterTime;
+        uniform vec4 dayNow;
         varying vec2 at;
         float speck( vec2 p ) { return fract( sin( dot( floor( p ), vec2( 41.3, 289.1 ) ) ) * 43758.5 ); }
         void main() {
@@ -759,7 +762,7 @@ function fountain([x, z]: number[], level: number, time: { value: number }) {
           float rings = .5 + .5 * sin( r * 7. - waterTime * 5. + sin( a * 5. ) );
           float dots = .5 * speck( at * 13. + floor( waterTime * 9. ) ) + .5 * speck( at * 29. - floor( waterTime * 9. ) );
           float white = falls * dots * .8 + rings * .13 * smoothstep( 6.5, 2., r );
-          gl_FragColor = vec4( vec3( 1.25, 1.32, 1.36 ), clamp( white, 0., .75 ) );
+          gl_FragColor = vec4( dayNow.rgb * vec3( 1.25, 1.32, 1.36 ), clamp( white, 0., .75 ) );
         }`,
     }),
   );

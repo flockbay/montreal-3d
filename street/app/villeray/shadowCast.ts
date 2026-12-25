@@ -15,15 +15,26 @@ type Job = {
   done: number;
 };
 
-/** What casts a shadow in a world and lies in the light's view, in parts that take about as long. */
+/**
+ * What casts a shadow in a world and lies in the light's view, in parts that take about as long.
+ * Cars come last and together: they change places among their meshes from one frame to the next.
+ */
 export function castParts(world: T.Object3D, seen: (mesh: T.Mesh) => boolean, layers: T.Layers) {
-  const parts: T.Mesh[][] = [];
+  const parts: T.Mesh[][] = [],
+    cars: T.Mesh[] = [];
   let spent = Infinity;
   const look = (o: T.Object3D) => {
     if (o instanceof T.Mesh) {
       // Those that show nothing to the eye may still stand in the light.
       if (!o.visible && !(o as Partial<Showing>).shows) return;
       if (o.castShadow && o.layers.test(layers) && (!o.frustumCulled || seen(o))) {
+        if (o.name.startsWith("cars ")) cars.push(o);
+        else add(o);
+      }
+    } else if (!o.visible) return;
+    for (const child of o.children) look(child);
+  };
+  const add = (o: T.Mesh) => {
         const { index, attributes, drawRange } = o.geometry as T.BufferGeometry;
         const corners = Math.min(index?.count ?? attributes.position?.count ?? 0, drawRange.count);
         const cost = 1 + (corners / 3) * (o instanceof T.InstancedMesh ? o.count : 1) / bulk;
@@ -33,11 +44,9 @@ export function castParts(world: T.Object3D, seen: (mesh: T.Mesh) => boolean, la
         }
         parts.at(-1)!.push(o);
         spent += cost;
-      }
-    } else if (!o.visible) return;
-    for (const child of o.children) look(child);
   };
   look(world);
+  if (cars.length) parts.push(cars);
   return parts;
 }
 

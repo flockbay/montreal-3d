@@ -15,7 +15,8 @@ export const headHeight = 8.6;
 const reach = 30,
   spillReach = 9;
 // The map of the whole district, in points of four metres.
-export const wide = { width: 1024, height: 896, step: 4 };
+/** Its heights lie within so many metres, half of them below zero. */
+export const wide = { width: 1024, height: 896, step: 4, rise: 32 };
 
 /** Where the light of a lamp comes from. */
 export function headOf([x, z, heading, tall]: Lamp) {
@@ -86,7 +87,7 @@ export function lampField(
   ground: (x: number, z: number) => number,
 ) {
   const near = new Uint16Array(fieldSize * fieldSize * 4),
-    far = new Uint8Array(wide.width * wide.height);
+    far = new Uint8Array(2 * wide.width * wide.height);
   const cells = new Map<string, { lamps: Lamp[]; spills: Spill[] }>();
   const cell = (i: number, j: number) => {
     const key = `${i},${j}`;
@@ -94,11 +95,11 @@ export function lampField(
     if (!found) cells.set(key, (found = { lamps: [], spills: [] }));
     return found;
   };
-  const share = <R extends readonly number[]>(row: R, room: number, to: "lamps" | "spills") => {
+  const share = (row: Lamp | Spill, room: number, to: "lamps" | "spills") => {
     const [x, z] = row;
     for (let i = Math.floor((x - room) / tile); i * tile <= x + room; i++)
       for (let j = Math.floor((z - room) / tile); j * tile <= z + room; j++)
-        (cell(i, j)[to] as unknown as R[]).push(row);
+        (cell(i, j)[to] as (Lamp | Spill)[]).push(row);
   };
   for (const lamp of lamps) share(lamp, reach + 3, "lamps");
   // Which tile of the world lies in each place of the picture.
@@ -199,7 +200,15 @@ export function lampField(
         if (n % 60 === 59) yield;
       }
       // Squared again by the shader, which leaves more steps for the dark.
-      for (let i = 0; i < total.length; i++) far[i] = Math.min(255, Math.round(255 * Math.sqrt(total[i] / 2)));
+      for (let j = 0; j < height; j++) {
+        for (let i = 0; i < width; i++) {
+          const n = j * width + i,
+            y = ground((i + 0.5 - width / 2) * step, (j + 0.5 - height / 2) * step);
+          far[2 * n] = Math.min(255, Math.round(255 * Math.sqrt(total[n] / 2)));
+          far[2 * n + 1] = Math.max(0, Math.min(255, Math.round((y / wide.rise + 0.5) * 255)));
+        }
+        if (j % 16 === 15) yield;
+      }
     },
   };
 }

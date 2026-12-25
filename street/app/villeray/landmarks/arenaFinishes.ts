@@ -187,7 +187,8 @@ export function glassMaterial(snow: Snow) {
       heaven=mix(heaven,vec3(.62),.4*smoothstep(.45,.7,wear(mirrored.xz/(.3+abs(mirrored.y))*1.6))*smoothstep(.12,.4,mirrored.y));
       vec3 across=mix(vec3(.07,.085,.06),heaven,open);
       float grazing=pow(1.-clamp(abs(dot(eye,normal)),0.,1.),5.);
-      outgoingLight=mix(outgoingLight,across,.2+.55*grazing);`,
+      outgoingLight=mix(outgoingLight,across*dayNow.rgb,.2+.55*grazing);
+      if (nightNow.y>0.) outgoingLight+=nightNow.y*mix(.12,1.,step(7.,nightNow.z)*step(nightNow.z,23.))*vec3(.5,.44,.33)*(.6+.5*room);`,
   );
   return material;
 }
