@@ -1031,7 +1031,13 @@ export default function Viewer() {
       {driving && !error && (
         <Wheel scene={scene}>
           <output className={s.speed} aria-label="Speed" aria-busy={!scene}>
-            <b ref={speed}>{pace.current}</b> km/h
+            {scene ? (
+              <>
+                <b ref={speed}>{pace.current}</b> km/h
+              </>
+            ) : (
+              "Loading…"
+            )}
           </output>
           <button
             title="See the neighbourhood from above"
@@ -1107,7 +1113,7 @@ export default function Viewer() {
           <BikeKey />
         </div>
       )}
-      {!scene && (
+      {!scene && (error || !driving) && (
         <div className={s.loading} data-failed={error} role="status">
           {error ? (
             <>
