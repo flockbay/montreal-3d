@@ -46,3 +46,17 @@ test("a page too busy to draw in time keeps its sharpness, for fewer pixels woul
   for (let i = 0; i < 6; i++) step = pace((clock.now += 34), true, 6);
   assert.equal(step, 1);
 });
+
+test("late frames here and there cost no sharpness for long, a chip that is always late does", () => {
+  const drive = (late, seed) => {
+    const pace = pacing(4),
+      clock = { now: 1000 },
+      dice = ((seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(seed);
+    let sharp = 0;
+    for (let i = 0; i < 3000; i++) sharp += Number(pace((clock.now += dice() < late ? 34 : 14), true, 9) === 0);
+    return sharp / 3000;
+  };
+  const drives = (late) => Array.from({ length: 20 }, (_, i) => drive(late, 977 * (i + 1))).reduce((a, b) => a + b) / 20;
+  assert.ok(drives(0.16) > 0.9, String(drives(0.16)));
+  assert.ok(drives(0.9) < 0.05, String(drives(0.9)));
+});
