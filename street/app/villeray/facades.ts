@@ -5,6 +5,7 @@ import { finest } from "./light.ts";
 import { fineness, pixelAt } from "./pieces.ts";
 import { once } from "./uploads.ts";
 import { takeSnow } from "./snowfall.ts";
+import { enamel } from "./surfaces.ts";
 import type { Face, Roof, Point } from "./geo";
 import type { ShopFront } from "./shopFronts";
 
@@ -455,7 +456,7 @@ export function frontages(
   if (masonry) takeSnow(masonry, snow);
   const painted = (side: T.Side) =>
     takeSnow(new T.MeshLambertMaterial({ vertexColors: true, side }), snow);
-  const solid = takeSnow(new T.MeshLambertMaterial(), snow);
+  const solid = takeSnow(enamel(new T.MeshLambertMaterial()), snow);
   const looks: Record<string, T.Material> = {
     solid,
     masonry: masonry ?? solid,

@@ -1,7 +1,8 @@
 """Draw the seamless wall surfaces that the viewer tints with each home's own colour.
 
 Every surface is one square tile of `METRES`. Its average is mid-grey, so a tinted wall keeps the
-colour read from the photographs. Bricks and stones follow Montréal's usual sizes.
+colour read from the photographs. Bricks and stones follow Montréal's usual sizes. A second sheet
+holds the height of every point, from which the viewer works out how light falls on the relief.
 """
 
 import argparse
@@ -18,6 +19,9 @@ SURFACES = (
     "cut_stone", "rough_stone", "stucco", "siding", "panel",
     "concrete", "boards", "fieldstone",
 )
+# After the surfaces comes a tile with the figures of house numbers, four in a row.
+FIGURES = "0123456789"
+LETTERING = PUBLIC / "lettering/oswald.woff2"
 
 
 def grain(rng, sigma, amount):
@@ -62,17 +66,22 @@ def tinted(rng, label, count, tone, hue, outliers=0.0):
     return rgb[label].astype("f")
 
 
-def masonry(rng, courses, across, joint, tone, hue, mortar, rough, outliers=0.0, wobble=0.6, **bond):
+def masonry(rng, courses, across, joint, tone, hue, mortar, rough, outliers=0.0, wobble=0.35, pillow=2.6, **bond):
     label, inner, count = units(rng, courses, across, joint, **bond)
-    inner = inner + grain(rng, 2.2, wobble)
+    # Edges are worn a little, and here and there a corner is gone.
+    chips = np.clip(grain(rng, 2.0, 1.0) - 2.1, 0, 2) * 1.6
+    inner = inner + grain(rng, 2.6, wobble) - chips
     face = np.clip(inner / 1.4 + 0.5, 0, 1)[..., None]
-    colour = tinted(rng, label, count, tone, hue, outliers) * np.exp(
-        grain(rng, 0.7, rough) + grain(rng, 5, rough * 0.6)
-    )[..., None]
-    # Each unit catches light on its upper edge and shades its lower one.
-    relief = np.roll(face[..., 0], 1, 0) - np.roll(face[..., 0], -1, 0)
-    joints = mortar * np.exp(grain(rng, 0.8, 0.05))[..., None] * np.ones(3, "f")
-    return (colour * face + joints * (1 - face)) * (1 - 0.28 * relief[..., None])
+    fine = grain(rng, 0.7, rough)
+    colour = tinted(rng, label, count, tone, hue, outliers) * np.exp(fine + grain(rng, 5, rough * 0.6))[..., None]
+    # Dirt settles in the joints and along the edges of each unit.
+    colour = colour * (0.86 + 0.14 * np.clip(inner / 3.5, 0, 1))[..., None]
+    joints = mortar * np.exp(grain(rng, 0.8, 0.07))[..., None] * np.ones(3, "f")
+    # Each unit sits a little deeper or further out than the next, and its edges are rounded.
+    dome = np.sqrt(np.clip(inner / pillow, 0, 1))
+    sits = rng.normal(0, 0.07, count)[label]
+    height = dome * (0.8 + sits + grain(rng, 0.9, 0.6 * rough) + grain(rng, 6, 0.5 * rough)) + 0.05 * grain(rng, 0.9, 1.0)
+    return colour * face + joints * (1 - face), height
 
 
 def flagstones(rng, count, joint, wave):
@@ -99,34 +108,53 @@ def fibres():
     return np.exp(-((down * 7) ** 2) - (along * 160) ** 2)
 
 
+def figures():
+    """The figures of house numbers as white shapes on black, raised above their plate."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    wide, tall = SIZE // 4, SIZE // 3
+    page = Image.new("L", (SIZE, SIZE))
+    pen, font = ImageDraw.Draw(page), ImageFont.truetype(str(LETTERING), 150)
+    for i, figure in enumerate(FIGURES):
+        pen.text(((i % 4 + 0.5) * wide, (i // 4 + 0.5) * tall), figure, font=font, fill=255, anchor="mm")
+    shape = np.asarray(page, "f") / 255
+    return shape[..., None] * np.ones(3, "f"), shape
+
+
 def draw(name):
+    """The colour of a surface and its height, each a tile."""
     rng = np.random.default_rng(SURFACES.index(name) + 11)
     if name == "smooth_brick":
-        return masonry(rng, 36, 12, 2.0, 0.055, 0.018, 1.16, 0.03)
+        return masonry(rng, 36, 12, 2.0, 0.06, 0.018, 1.1, 0.035, wobble=0.25)
     if name == "rough_brick":
-        return masonry(rng, 36, 12, 2.3, 0.12, 0.035, 1.22, 0.085, outliers=0.05, wobble=0.9)
+        return masonry(rng, 36, 12, 2.3, 0.12, 0.035, 1.12, 0.085, outliers=0.05)
     if name == "mixed_brick":
-        return masonry(rng, 36, 12, 2.3, 0.21, 0.07, 1.12, 0.08, outliers=0.16, wobble=0.9)
+        return masonry(rng, 36, 12, 2.3, 0.21, 0.07, 1.04, 0.08, outliers=0.16)
     if name == "long_brick":
-        return masonry(rng, 40, 6, 1.7, 0.09, 0.03, 0.8, 0.035, shift=0.33)
+        return masonry(rng, 40, 6, 1.7, 0.09, 0.03, 0.8, 0.035, shift=0.33, wobble=0.2)
     if name == "painted_brick":
-        return masonry(rng, 36, 12, 1.9, 0.018, 0.004, 0.86, 0.02)
+        return masonry(rng, 36, 12, 1.9, 0.018, 0.004, 0.86, 0.02, wobble=0.25)
     if name == "cut_stone":
-        return masonry(rng, 8, 4, 2.2, 0.055, 0.014, 0.72, 0.045, wobble=0.3)
+        return masonry(rng, 8, 4, 2.2, 0.055, 0.014, 0.72, 0.045, wobble=0.3, pillow=4)
     if name == "rough_stone":
-        return masonry(rng, 14, 6, 3.4, 0.13, 0.03, 0.74, 0.13, wobble=1.8, jitter=0.3, uneven=0.3)
+        return masonry(rng, 14, 6, 3.4, 0.13, 0.03, 0.74, 0.13, wobble=1.0, pillow=13, jitter=0.3, uneven=0.3)
+    flat = np.ones(3, "f")
     if name == "stucco":
-        return np.exp(grain(rng, 1.1, 0.05) + grain(rng, 28, 0.03))[..., None] * np.ones(3, "f")
+        fine = grain(rng, 1.1, 1.0)
+        return np.exp(0.05 * fine + grain(rng, 28, 0.03))[..., None] * flat, 0.5 + 0.16 * fine
     if name == "siding":
-        # Boards of 12 cm, each shaded by the one above.
+        # Boards of 12 cm, each shaded by the one above and lapped over the one below.
         y = (np.arange(SIZE) / SIZE * 20) % 1
-        board = np.where(y < 0.1, 0.62 + 2.6 * y, 1.02 - 0.05 * y)[:, None] * np.exp(grain(rng, 0.9, 0.018))
-        return board[..., None] * np.ones(3, "f")
+        wood = np.fft.irfft2(np.fft.rfft2(rng.standard_normal((SIZE, SIZE))) * fibres(), s=(SIZE, SIZE))
+        wood = wood / wood.std()
+        board = np.where(y < 0.1, 0.62 + 2.6 * y, 1.02 - 0.05 * y)[:, None] * np.exp(grain(rng, 0.9, 0.018) + 0.018 * wood)
+        return board[..., None] * flat, (0.2 + 0.7 * y)[:, None] + 0.015 * wood
     if name == "concrete":
         # Cast stone and concrete: fine sand, soft stains and a few small pits.
-        field = grain(rng, 0.7, 0.045) + grain(rng, 9, 0.045) + grain(rng, 40, 0.05)
-        pits = grain(rng, 1.3, 1.0) > 2.6
-        return np.exp(field - 0.3 * pits)[..., None] * np.ones(3, "f")
+        sand = grain(rng, 0.7, 1.0)
+        field = 0.05 * sand + grain(rng, 9, 0.045) + grain(rng, 40, 0.05)
+        pits = np.clip(grain(rng, 1.3, 1.0) - 2.4, 0, 0.6) / 0.6
+        return np.exp(field - 0.3 * pits)[..., None] * flat, 0.62 + 0.09 * sand + grain(rng, 6, 0.05) - 0.5 * pits
     if name == "boards":
         # Planks of 14 cm that run along the part, each with its own tone and grain.
         count = round(METRES / 0.14)
@@ -135,20 +163,25 @@ def draw(name):
         tones = rng.normal(0, 0.075, count)[plank]
         joint = np.clip((np.minimum(across, 1 - across) - 0.03) / 0.04, 0, 1)
         streak = np.fft.irfft2(np.fft.rfft2(rng.standard_normal((SIZE, SIZE))) * fibres(), s=(SIZE, SIZE))
-        streak = 0.075 * streak / streak.std()
-        return (np.exp(tones[:, None] + streak) * (0.4 + 0.6 * joint[:, None]))[..., None] * np.ones(3, "f")
+        streak = streak / streak.std()
+        colour = np.exp(tones[:, None] + 0.075 * streak) * (0.4 + 0.6 * joint[:, None])
+        return colour[..., None] * flat, 0.8 * joint[:, None] + 0.06 * streak
     if name == "fieldstone":
         # Grey, pink and brown stones of 25 to 60 cm in a pale mortar.
         label, inner = flagstones(rng, 34, 5.5, 3.5)
-        face = np.clip((inner + grain(rng, 2.5, 0.8)) / 1.8 + 0.5, 0, 1)[..., None]
-        stones = tinted(rng, label, 34, 0.2, 0.06, outliers=0.1) * np.exp(grain(rng, 0.8, 0.07) + grain(rng, 7, 0.09))[..., None]
-        relief = np.roll(face[..., 0], 2, 0) - np.roll(face[..., 0], -2, 0)
-        joints = 1.28 * np.exp(grain(rng, 0.8, 0.05))[..., None] * np.ones(3, "f")
-        return (stones * face + joints * (1 - face)) * (1 - 0.2 * relief[..., None])
+        inner = inner + grain(rng, 2.5, 0.8)
+        face = np.clip(inner / 1.8 + 0.5, 0, 1)[..., None]
+        fine, broad = grain(rng, 0.8, 1.0), grain(rng, 7, 1.0)
+        stones = tinted(rng, label, 34, 0.2, 0.06, outliers=0.1) * np.exp(0.07 * fine + 0.09 * broad)[..., None]
+        joints = 1.34 * np.exp(grain(rng, 0.8, 0.05))[..., None] * flat
+        height = np.sqrt(np.clip(inner / 11, 0, 1)) * (0.75 + 0.03 * fine + 0.08 * broad)
+        stones = stones * (0.8 + 0.2 * np.clip(inner / 6, 0, 1))[..., None]
+        return stones * face + joints * (1 - face), height
     # Large panels with a dark open joint.
     label, inner, count = units(rng, 2, 2, 3, shift=0)
     face = np.clip(inner / 1.2 + 0.5, 0, 1)[..., None]
-    return (tinted(rng, label, count, 0.02, 0.004) * np.exp(grain(rng, 1.5, 0.012))[..., None]) * (0.45 + 0.55 * face)
+    colour = tinted(rng, label, count, 0.02, 0.004) * np.exp(grain(rng, 1.5, 0.012))[..., None]
+    return colour * (0.45 + 0.55 * face), 0.9 * np.clip(inner / 2 + 0.5, 0, 1)
 
 
 def encode(surface):
@@ -158,14 +191,22 @@ def encode(surface):
     return np.round(srgb * 255).astype("uint8")
 
 
-def sheet():
-    return np.vstack([encode(draw(name)) for name in SURFACES])
+def sheets():
+    """Every tile under the other: the colours, and the heights in grey."""
+    drawn = [draw(name) for name in SURFACES]
+    shapes, raised = figures()
+    colours = np.vstack([*(encode(colour) for colour, _ in drawn), np.round(shapes * 255).astype("uint8")])
+    heights = np.vstack([*(height for _, height in drawn), raised])
+    return colours, np.round(np.clip(heights, 0, 1) * 255).astype("uint8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, default=PUBLIC / "textures/walls.webp")
+    parser.add_argument("--out", type=Path, default=PUBLIC / "textures")
     args = parser.parse_args()
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    cv.imwrite(str(args.out), sheet()[..., ::-1], [cv.IMWRITE_WEBP_QUALITY, 72])
-    print(args.out.stat().st_size, "bytes")
+    args.out.mkdir(parents=True, exist_ok=True)
+    colours, heights = sheets()
+    for name, sheet, quality in (("walls", colours[..., ::-1], 72), ("relief", heights, 14)):
+        path = args.out / f"{name}.webp"
+        cv.imwrite(str(path), sheet, [cv.IMWRITE_WEBP_QUALITY, quality])
+        print(path.name, path.stat().st_size, "bytes")
