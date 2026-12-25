@@ -1,5 +1,5 @@
 import { tourFrames } from "./trial";
-import { addressOf, keep, live, type Keepsake, type Stance } from "./keepsake";
+import { addressOf, forget, keep, live, type Keepsake, type Stance } from "./keepsake";
 import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight, skyDome, type Sky } from "./light";
@@ -1257,6 +1257,7 @@ export async function start(
       mute,
     };
     wheel.at.camera.calm = calm;
+    forget(sessionStorage);
     select(null);
     light.renew();
     tellHelm();

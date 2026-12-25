@@ -7,12 +7,15 @@ import { bindDrawings } from "./app/villeray/facades.ts";
 import {
   complete,
   divide,
+  library,
+  shells,
+  sketch,
   square,
   squareOf,
   surroundings,
 } from "./app/villeray/homes.ts";
 import { withShops } from "./app/villeray/shopFronts.ts";
-import { models, typicals } from "./app/villeray/typical.ts";
+import { models, readPlans, typicalDrawings, typicals, writePlans } from "./app/villeray/typical.ts";
 import { facadeMeshes, yardSpans } from "./app/villeray/joinery.ts";
 const asset = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
@@ -130,4 +133,39 @@ test("undrawn homes borrow from the pattern homes before any square loads", () =
   const whole = typicals(district, bindDrawings(district.buildings, drawings));
   const early = typicals(district, bound, undefined, patterns);
   assert.ok(early.size >= 0.99 * whole.size, early.size + " of " + whole.size);
+});
+
+test("a sketch and its shell add up to the outline, each in the block of its building", () => {
+  const { outlines } = copy(divide(drawings, "v"));
+  const files = copy(shells(outlines.homes, district.buildings, {}));
+  const made = outlines.homes.map((d) => copy(sketch(d)));
+  for (const { homes } of Object.values(files)) for (const [i, shell] of homes) Object.assign(made[i], shell);
+  assert.deepEqual(made, outlines.homes);
+});
+
+test("written plans lend the same drawings as the plans themselves", () => {
+  const { outlines } = copy(divide(drawings, "v"));
+  const patterns = new Map(outlines.homes.map((d, i) => [d, drawings[i]]));
+  const plans = typicals(district, bindDrawings(district.buildings, outlines.homes), undefined, patterns);
+  const read = readPlans(district, copy(writePlans(district, plans, outlines.homes, patterns)), outlines.homes, patterns);
+  // Only walls that the map lists can be told apart from one reading to the next.
+  const listed = new Set(district.buildings.flatMap((b) => b.faces));
+  const kept = [...plans].filter(([face]) => listed.has(face));
+  assert.equal(read.size, kept.length);
+  for (const [face, plan] of kept.filter((_, i) => i % 40 === 0))
+    assert.deepEqual(copy(typicalDrawings(face, read.get(face), 9)), copy(typicalDrawings(face, plan, 9)));
+});
+
+test("a file is fetched once, and again only after it failed", async () => {
+  let asked = 0;
+  const found = [];
+  const files = library(async (key) => {
+    if (!asked++) throw Error("offline");
+    return key;
+  }, (key) => found.push(key));
+  await assert.rejects(files.bring("a"), /offline/);
+  assert.ok(!files.ready("a"));
+  await Promise.all([files.bring("a"), files.bring("a")]);
+  await files.bring("a");
+  assert.deepEqual([asked, found, files.ready("a")], [2, ["a"], true]);
 });

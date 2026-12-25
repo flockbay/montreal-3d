@@ -51,6 +51,8 @@ export function recall(shelf: Shelf): Keepsake | undefined {
     return;
   }
 }
+/** Drops the last view, once someone has driven away from it. */
+export const forget = (shelf: Shelf) => shelf.removeItem(shelfName);
 /** Marks the tab as alive until it is left in the usual way. */
 export function live(shelf: Shelf, window: EventTarget, signal: AbortSignal) {
   const mark = () => shelf.setItem(alive, "1");
