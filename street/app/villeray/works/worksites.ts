@@ -4,11 +4,10 @@ import type { Light, Spot, WorkThing } from "../driving/loose";
 import type { Wall } from "../driving/obstacles";
 import { Pictures } from "../pictures";
 import type { Reflections } from "../reflections";
-import type { Works } from "../bustle/streets";
 import { sidewalkRise } from "../slabs";
 import { weathered } from "../weathered";
-import { clears, heavy, onSite, overWalk, inSite, wallsOf, type Board, type Kind, type Worksite } from "./layout.ts";
-import { shuts } from "./places.ts";
+import { clears, heavy, wallsOf, type Board, type Kind, type Worksite } from "./setup.ts";
+import { nearTo, passing } from "./passing.ts";
 import * as shapes from "./shapes.ts";
 
 const boards = ["works", "worker", "closed", "detour", "passLeft", "passRight", "walkClosed"] as const satisfies Board[];
@@ -108,7 +107,7 @@ export async function worksites(
   phone: boolean,
 ) {
   const group = new T.Group();
-  const map = await new Pictures(false).loadAsync("/works/signs.webp");
+  const map = await new Pictures().loadAsync("/works/signs.webp");
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = phone ? 2 : 8;
   const material = weathered(mirror.use(new T.MeshStandardMaterial({ vertexColors: true, map })), snow);
@@ -185,12 +184,16 @@ export async function worksites(
         // Steel sheets keep the earth back, and stand out a little.
         for (const v of [-1, 1]) yield block(0, (v * (w + 0.06)) / 2, l + 0.12, 0.3, 0.06, "#6a4a36");
         for (const u of [-1, 1]) yield block((u * (l + 0.06)) / 2, 0, 0.06, 0.3, w, "#5e4433");
-      } else if (kind === "asphalt") {
-        yield block(0, 0, size![0], 0.028, size![1], "#1c1c1e");
-      } else if (kind === "concrete") {
-        yield block(0, 0, size![0], 0.02, size![1], "#aeaca4");
-        for (const v of [-1, 1]) yield block(0, (v * size![1]) / 2, size![0], 0.07, 0.04, "#b08a57");
-        for (let i = 1; i < size![0] / 1.5; i++) yield block(-size![0] / 2 + i * 1.5, 0, 0.02, 0.022, size![1], "#7e7c75");
+      } else if (kind === "asphalt" || kind === "concrete") {
+        // In pieces, which follow the ground both ways.
+        const [l, w] = size!;
+        const [rows, lines] = [Math.ceil(l / 2.2), Math.ceil(w / 1.3)];
+        for (let i = 0; i < rows; i++)
+          for (let k = 0; k < lines; k++)
+            yield block(((i + 0.5) / rows - 0.5) * l, ((k + 0.5) / lines - 0.5) * w, l / rows + 0.01, 0.035, w / lines + 0.01, kind === "asphalt" ? "#232325" : "#aeaca4", 0.006);
+        if (kind === "asphalt") continue;
+        for (const v of [-1, 1]) for (let i = 0; i < rows; i++) yield block(((i + 0.5) / rows - 0.5) * l, (v * w) / 2, l / rows, 0.09, 0.04, "#b08a57");
+        for (let i = 1; i < size![0] / 1.5; i++) yield block(-size![0] / 2 + i * 1.5, 0, 0.02, 0.043, size![1], "#7e7c75");
       } else if (kind === "plates") {
         for (const u of [-1.05, 1.05]) yield block(u, 0, 2, 0.03, 1.5, "#4d443d");
       } else if (kind === "boards") yield { kind: `board ${board!}`, at: matrix(x, z, heading, raised), row: rows.get(t) };
@@ -228,8 +231,6 @@ export async function worksites(
   for (const kind of [...Object.keys(made), ...boards.map((b) => `board ${b}`), "pits"] as Shown[]) meshFor(kind, 1);
 
   let light: Partial<Record<WorkThing, Spot[]>> = {};
-  const near = (x: number, z: number, room: number) =>
-    here.filter((w) => Math.abs(w.x - x) < w.reach + 14 + room && Math.abs(w.z - z) < w.reach + 14 + room);
   return Object.assign(group, {
     /** Sets up these works in place of those that were there. */
     show(sites: Worksite[]) {
@@ -270,30 +271,9 @@ export async function worksites(
       for (const w of mine) for (const [a, b, c, d] of wallsOf(w)) yield [a, b, c, d, () => here === mine];
     },
     /** What the works do to those who pass, for as long as they are there. */
-    passing(): Works {
-      const blocks = Map.groupBy(here, (w) => w.site.axis);
-      const shutBlocks = new Set(here.flatMap((w) => w.site.blocks));
-      return {
-        takes: (x, z, room) =>
-          near(x, z, room).some(({ site }) => {
-            if (onSite(site, x, z, room)) return true;
-            const { at, fromKerb } = inSite(site, x, z);
-            if (at < site.from - 1 || at > site.to + 1) return false;
-            const over = -fromKerb,
-              across = fromKerb - site.right - site.left;
-            return (
-              (over > 0 && over < overWalk(site, site.side) + room) ||
-              (across > 0 && across < overWalk(site, site.side > 0 ? -1 : 1) + room)
-            );
-          }),
-        at: (axis) => blocks.has(axis),
-        shut: (axis, way) => shutBlocks.has(axis) || (blocks.get(axis)?.some((w) => shuts(w.site, way)) ?? false),
-        barred: (axis, side) =>
-          blocks.get(axis)?.some(({ site }) => (side === site.side ? site.walk : site.far) === "closed") ?? false,
-      };
-    },
+    passing: () => passing(here),
     /** Whether a car that is parked there has to make way. */
-    clears: (x: number, z: number) => near(x, z, 6).some((w) => clears(w.site, x, z)),
+    clears: (x: number, z: number) => nearTo(here, x, z, 6).some((w) => clears(w.site, x, z)),
     /** Takes a light thing out of its place, to be sent flying. */
     loosen(kind: WorkThing, row: Spot) {
       felled.add(row);

@@ -84,6 +84,11 @@ const lengths: Record<Trade, number> = {
 /** What a car needs to get past, and two that meet. */
 export const single = 3.3,
   double = 5.8;
+/** Metres of cones before the works, and after them. */
+export const before = 10,
+  after = 4.5;
+/** The way that traffic beside the works goes: 1 along the axis, -1 against it. */
+export const flow = (s: Pick<Site, "oneway" | "side">): 1 | -1 => (s.oneway ? 1 : s.side);
 /** Metres kept free before a crossing street, where the block does not say where its corners end. */
 const corner = 13;
 
@@ -200,12 +205,14 @@ export function sitesOf(
       const { axis, off } = spot;
       const [points, right, leftward, a, b, , oneway] = axes[axis];
       const long = lengthOf(points);
-      const first = (a ?? corner) + 3,
-        last = (b ?? long - corner) - 3;
       // A point in the middle of the street tells no side.
       const side = off < -1.2 ? -1 : 1;
       const { trade, guessed } = tradeOf(permit);
       const [inner, outer] = strip(impact, right + leftward);
+      // The cones that lead around the works end before the crossings too.
+      const ahead = flow({ oneway: Boolean(oneway), side }) > 0;
+      const first = (a ?? corner) + (outer ? (ahead ? before : after) + 1.5 : 3),
+        last = (b ?? long - corner) - (outer ? (ahead ? after : before) + 1.5 : 3);
       const metres = Math.min(lengths[trade], last - first);
       if (metres < 8) {
         left.push({ permit, why: "no block" });
@@ -269,5 +276,6 @@ export const leftOver = (s: Site) => (s.closed ? 0 : s.right + s.left - s.outer)
 export function shuts(s: Site, way: 1 | -1) {
   if (s.closed) return true;
   // Where two cannot pass each other, those on the side of the works take another street.
-  return !s.oneway && s.outer > 0 && leftOver(s) < double && way === s.side;
+  const own = s.side > 0 ? s.right : s.left;
+  return !s.oneway && s.outer > 0 && way === s.side && (leftOver(s) < double || s.outer > own - 1);
 }

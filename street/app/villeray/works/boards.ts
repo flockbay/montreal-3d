@@ -1,4 +1,4 @@
-import type { Board } from "./layout.ts";
+import type { Board } from "./setup.ts";
 
 /** Where each board lies on the sheet of 1024 by 512 pixels, and a white spot for all that has no picture. */
 export const boardCells: Record<Board | "blank", [x: number, y: number, w: number, h: number]> = {

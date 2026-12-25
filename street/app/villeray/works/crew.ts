@@ -1,7 +1,7 @@
 import type { Figure } from "../bustle/crowd.ts";
 import { framesAt, type PeopleModels } from "../bustle/peopleModels.ts";
 import type { Body } from "../driving/car.ts";
-import type { Job, Worksite } from "./layout.ts";
+import type { Job, Worksite } from "./setup.ts";
 
 type Hand = { x: number; z: number; heading: number; raised: boolean; job: Job; who: number; phase: number; dx: number; dz: number };
 /** How close a car may come before someone gets out of its way, and how fast they do. */

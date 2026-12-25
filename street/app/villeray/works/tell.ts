@@ -1,4 +1,4 @@
-import type { Worksite } from "./layout.ts";
+import type { Worksite } from "./setup.ts";
 import { plainly, tradeOf, type Impact, type Permit } from "./records.ts";
 
 /** What the card and the short tag of a site say. */

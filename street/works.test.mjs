@@ -10,8 +10,11 @@ import { Vector3 } from "three";
 import * as shapes from "./app/villeray/works/shapes.ts";
 import { activeOn, permitsFrom, placed, tradeOf } from "./app/villeray/works/records.ts";
 import { axisPoint } from "./app/villeray/axes.ts";
-import { clears, heavy, inSite, layout, wallsOf } from "./app/villeray/works/layout.ts";
-import { leftOver, offOf, plainName, shuts, sitesOf } from "./app/villeray/works/places.ts";
+import { clears, heavy, inSite, layout, onSite, wallsOf } from "./app/villeray/works/setup.ts";
+import { passing } from "./app/villeray/works/passing.ts";
+import { onGround } from "./app/villeray/stationPlan.ts";
+import { villeray } from "./app/villeray/zone.ts";
+import { leftOver, offOf, plainName, shuts, sitesOf, streetNames } from "./app/villeray/works/places.ts";
 
 const PROJ = [
   [-73.62285621176679, 45.5502100208634, -92.706, -595.886],
@@ -358,3 +361,26 @@ test("the crews hold the tool of their job, and step out of the way of a car", (
   const back = mine.figures(site.x, site.z, 60)[0];
   assert.ok(Math.hypot(back.x - x, back.z - z) < 1e-6);
 });
+
+const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./public/district/${name}.bin`, import.meta.url))));
+const real = read("streetlife"),
+  called = read("streets").names;
+for (const [season, least] of [["summer", 60], ["winter", 6]])
+  test(`the ${season}'s real works stand in their streets, and the traffic keeps clear of them`, () => {
+    const listed = JSON.parse(readFileSync(new URL(`./app/villeray/works/${season}.json`, import.meta.url)));
+    const { sites, left } = sitesOf(listed, real.axes, called, (x, z) => villeray.away(x, z) < 0, (x, z, room) => onGround(x, z, room, (s) => s[season]));
+    assert.ok(sites.length >= least, `${sites.length}`);
+    assert.ok(left.length < listed.permits.length * 0.2, `${left.length} left`);
+    const known = streetNames(real.axes, called).plain;
+    for (const s of sites) for (const { impact } of s.permits) assert.equal(known[s.axis], plainName(impact.street));
+    const works = sites.map((s) => layout(s, real.axes));
+    const rules = passing(works);
+    const free = streets(real),
+      { lanes } = streets(real, rules.takes, rules);
+    // Only a few streets are lost, and each lane that is left leads on as before.
+    assert.ok(lanes.length > free.lanes.length * 0.93, `${lanes.length} of ${free.lanes.length}`);
+    for (const l of lanes) assert.ok(l.turns.length || !free.lanes[l.id].turns.length);
+    let touching = 0;
+    for (const l of lanes) for (const [x, z] of l.drive.points) if (sites.some((s) => onSite(s, x, z, 0.85))) touching++;
+    assert.equal(touching, 0);
+  });

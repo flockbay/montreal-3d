@@ -33,7 +33,7 @@ import { bikeShare } from "./stations";
 import { crowds, onGround } from "./stationPlan";
 import { worksOf, type SeasonWorks } from "./works/season";
 import { crews, type Crews } from "./works/crew";
-import type { Job } from "./works/layout";
+import type { Job } from "./works/setup";
 import { worksites, type Worksites } from "./works/worksites";
 import type { Named } from "./works/places";
 

@@ -1,6 +1,6 @@
 import { axisPoint, lengthOf } from "../axes.ts";
 import type { Point } from "../geo.ts";
-import { along, double, leftOver, offOf, shuts, single, type Site } from "./places.ts";
+import { after, along, before, double, flow, leftOver, offOf, shuts, single, type Site } from "./places.ts";
 
 /** Things that a car sends flying. */
 export type LightWork = "cones" | "drums" | "barricades" | "boards";
@@ -64,17 +64,12 @@ const chance = (id: string) => {
   };
 };
 
-/** Metres of cones before the works, and after them. */
-const before = 10,
-  after = 4.5;
 
 /** Where a place lies in a site: metres along the axis, and from the kerb on its side into the street. */
 export function inSite(s: Site, x: number, z: number) {
   const { s: at, off } = along(s.points, [x, z]);
   return { at, fromKerb: (s.side > 0 ? s.right : s.left) - s.side * off };
 }
-/** The way that traffic beside the works goes: 1 along the axis, -1 against it. */
-export const flow = (s: Site): 1 | -1 => (s.oneway ? 1 : s.side);
 
 /** Whether a place lies within so many metres of the part of the roadway that is taken. */
 export function onSite(s: Site, x: number, z: number, room: number) {

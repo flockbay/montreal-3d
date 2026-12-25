@@ -1,7 +1,7 @@
 import * as T from "three";
 import { Kit, type Stuff, type Vec } from "../kit.ts";
 import { boardCells, boardSizes } from "./boards.ts";
-import { heavy, type Board } from "./layout.ts";
+import { heavy, type Board } from "./setup.ts";
 
 const orange: Stuff = { colour: "#ff4f0a", rough: 0.55 },
   band: Stuff = { colour: "#f4f4ee", rough: 0.35 },

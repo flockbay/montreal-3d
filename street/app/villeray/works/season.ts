@@ -2,7 +2,7 @@ import type { Surface } from "../roadworks";
 import { onGround } from "../stationPlan.ts";
 import { villeray } from "../zone.ts";
 import { worksFor } from "./feed.ts";
-import { layout, type Worksite } from "./layout.ts";
+import { layout, type Worksite } from "./setup.ts";
 import { sitesOf, type Named } from "./places.ts";
 import type { Listed } from "./records.ts";
 
