@@ -785,6 +785,7 @@ export async function start(
         settle();
       }
     }
+    if (life.playing()) bustle(dt);
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
     // A new place is dressed in turns: its homes, its sidewalks, its street, then its fronts.
@@ -929,6 +930,13 @@ export async function start(
     }
     if (architecture.eager() || arrived || task || work.waiting()) turn();
   }
+  /** The traffic and the people go on for a moment. */
+  function bustle(dt: number) {
+    const { x, z } = wheel?.at.me ?? camera.position;
+    const honks = life.advance(dt, wheel?.at, x, z, sight, light.direction);
+    for (const away of honks) wheel?.sound.honk(away);
+    turn();
+  }
   /** One frame at the wheel. */
   function driveOn({ at, sound }: NonNullable<typeof wheel>, dt: number) {
     const held = (...names: string[]) =>
@@ -954,7 +962,6 @@ export async function start(
     }
     const fallen = life.tumble(dt);
     if (rested.length || fallen) light.renew();
-    life.drive(at, light.direction);
     sound.follow(
       at.pace,
       Math.max(0, controls.pedal * (at.pace < -0.5 ? -1 : 1)),
@@ -1017,6 +1024,12 @@ export async function start(
       return false;
     }
     things ??= lightThings(street.things);
+    const [u, , v] = street.fleet.row(car);
+    await life.wake(roads, u, v, car);
+    if (signal.aborted || wheel) {
+      sound.stop();
+      return Boolean(wheel);
+    }
     navigation.cancel();
     keys.clear();
     forward = thumb = jolt = 0;
@@ -1025,6 +1038,7 @@ export async function start(
     wheel = {
       at: ride(street.fleet, car, roads, () =>
         paths.snow.value > 0.5 ? 0.5 : 1,
+        life.speedOf,
       ),
       sound,
     };
@@ -1042,7 +1056,13 @@ export async function start(
     keys.clear();
     // Nothing stays in the air.
     while (life.tumble(0.05) !== undefined);
-    life.drive(undefined, light.direction);
+    light.renew();
+  }
+  /** Ends the game: the streets are as quiet as before. */
+  function goHome() {
+    leaveCar();
+    if (!life.playing()) return;
+    life.hush();
     light.renew();
   }
   /** Gets out of the car and stands beside it. */
@@ -1064,7 +1084,7 @@ export async function start(
     tilt = 0.75,
   ) {
     navigation.cancel();
-    leaveCar();
+    goHome();
     walking = false;
     orbit.enabled = true;
     keys.clear();
@@ -1220,7 +1240,7 @@ export async function start(
         }
     }
     navigation.cancel();
-    leaveCar();
+    goHome();
     walking = true;
     orbit.enabled = false;
     camera.position.set(x, y(x, z) + 1.67, z);
@@ -1250,7 +1270,7 @@ export async function start(
     );
     if (!eye) return false;
     navigation.cancel();
-    leaveCar();
+    goHome();
     walking = true;
     orbit.enabled = false;
     keys.clear();

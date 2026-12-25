@@ -1,14 +1,15 @@
 import * as T from "three";
 
+const fields = { spot: 4, size: 4, lie: 2 } as const;
+/** A car as its shadow sees it: its row in the fleet, half its length and width, and its height. */
+export type Shaded = [row: Float32Array, halves: [number, number], tall: number];
+
 /**
- * The shadow of the driven car. The shadow maps stay as they are while it moves, so its own is
- * worked out for each point of the ground, where the sun reaches it at all.
+ * The shadows of cars on the move. The shadow maps stay as they are while they drive, so theirs
+ * are worked out for each point of the ground, where the sun reaches it at all.
  */
-export function carShade() {
-  const uniforms = {
-    sunward: { value: new T.Vector3(0, 1, 0) },
-    room: { value: new T.Vector3(2.3, 0.9, 1.5) },
-  };
+export function carShade(limit: number) {
+  const sunward = { value: new T.Vector3(0, 1, 0) };
   const material = new T.ShadowMaterial({
     opacity: 0.8,
     depthWrite: false,
@@ -17,15 +18,24 @@ export function carShade() {
     polygonOffsetUnits: -14,
   });
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms);
+    s.uniforms.sunward = sunward;
     s.vertexShader =
-      "varying vec2 onGround;\n" +
+      `uniform vec3 sunward;
+      attribute vec4 spot, size; attribute vec2 lie;
+      varying vec2 onGround; flat varying vec3 light, room;
+      ` +
       s.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nonGround=position.xz;",
+        `
+        float c=cos(spot.w), si=sin(spot.w);
+        light=vec3(sunward.x*c-sunward.z*si,sunward.y,sunward.x*si+sunward.z*c);
+        room=size.xyz;
+        float reach=room.z/light.y*length(light.xz)+.3;
+        onGround=position.xz*(length(room.xy)+reach);
+        vec3 transformed=vec3(onGround.x*c+onGround.y*si,.02+dot(onGround,lie),onGround.y*c-onGround.x*si)+spot.xyz;`,
       );
     s.fragmentShader =
-      "uniform vec3 sunward, room; varying vec2 onGround;\n" +
+      "varying vec2 onGround; flat varying vec3 light, room;\n" +
       s.fragmentShader.replace(
         "opacity * ( 1.0 - getShadowMask() )",
         "opacity * under() * getShadowMask()",
@@ -42,7 +52,7 @@ export function carShade() {
         float d=1e3;
         for(int i=0;i<16;i++){
           float t=(float(i)+.5)/16., y=mix(.2,room.z,t);
-          vec2 p=onGround+sunward.xz*(y/sunward.y);
+          vec2 p=onGround+light.xz*(y/light.y);
           float cabin=smoothstep(.55,1.,t);
           vec2 halves=mix(vec2(room.x-.05,room.y-.02),vec2(room.x*.42,room.y*.72),t<.6?0.:cabin*.7+.3);
           d=min(d,plate(p,vec2(t<.6?0.:-room.x*.16,0.),halves));
@@ -52,48 +62,47 @@ export function carShade() {
       void main() {`,
     );
   };
-  const shape = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const shape = new T.InstancedBufferGeometry();
+  shape.setAttribute(
+    "position",
+    new T.Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1], 3),
+  );
+  shape.setAttribute(
+    "normal",
+    new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3),
+  );
+  shape.setIndex([0, 1, 2, 0, 2, 3]);
+  const rows = Object.entries(fields).map(([name, size]) => {
+    const a = new T.InstancedBufferAttribute(new Float32Array(limit * size), size);
+    a.setUsage(T.DynamicDrawUsage);
+    shape.setAttribute(name, a);
+    return a;
+  });
+  shape.instanceCount = 0;
   const mesh = new T.Mesh(shape, material);
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   mesh.renderOrder = 4;
   mesh.name = "car shade";
-  const basis = new T.Matrix4();
   return Object.assign(mesh, {
-    /** Lays it under a car, in the light of a sun in this direction. */
-    lay(
-      [x, y, z, heading, , , ahead, aside]: Float32Array,
-      [long, wide]: [number, number],
-      tall: number,
-      sun: T.Vector3,
-    ) {
-      const c = Math.cos(heading),
-        s = Math.sin(heading);
-      uniforms.sunward.value.set(
-        sun.x * c - sun.z * s,
-        sun.y,
-        sun.x * s + sun.z * c,
-      );
-      uniforms.room.value.set(long, wide, tall);
-      const reach = (tall / sun.y) * Math.hypot(sun.x, sun.z) + 0.3;
-      const across = 2 * (Math.hypot(long, wide) + reach);
-      if (shape.userData.across !== across) {
-        shape.userData.across = across;
-        const at = shape.getAttribute("position");
-        const half = across / 2;
-        [-half, half, -half, half].forEach((u, i) =>
-          at.setXYZ(i, u, 0, i < 2 ? -half : half),
-        );
-        at.needsUpdate = true;
+    /** Lays one under each of these cars, in the light of a sun in this direction. */
+    lay(cars: Shaded[], sun: T.Vector3) {
+      const count = Math.min(limit, cars.length);
+      const [spot, size, lie] = rows;
+      for (let i = 0; i < count; i++) {
+        const [[x, y, z, heading, , , ahead, aside], [long, wide], tall] = cars[i];
+        spot.setXYZW(i, x, y, z, heading);
+        size.setXYZW(i, long, wide, tall, 0);
+        lie.setXY(i, ahead, aside);
       }
-      basis.makeBasis(
-        new T.Vector3(c, ahead, -s),
-        new T.Vector3(0, 1, 0),
-        new T.Vector3(s, aside, c),
-      );
-      mesh.matrix.copy(basis).setPosition(x, y + 0.02, z);
-      mesh.matrixWorld.copy(mesh.matrix);
-      mesh.matrixAutoUpdate = false;
+      sunward.value.copy(sun);
+      for (const a of rows) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, count * a.itemSize);
+        a.needsUpdate = true;
+      }
+      shape.instanceCount = count;
+      mesh.visible = count > 0;
     },
   });
 }

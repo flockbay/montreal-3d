@@ -48,6 +48,11 @@ export function obstacles() {
       const r = p[2] + margin;
       file(posts, p, [p[0] - r, p[1] - r, p[0] + r, p[1] + r]);
     },
+    /** Whether a post stands within so many metres of a place. */
+    posted: (x: number, z: number, room: number) =>
+      posts
+        .get(key(Math.floor(x / cell), Math.floor(z / cell)))
+        ?.some(([u, v, r]) => Math.hypot(u - x, v - z) < r + room) ?? false,
     /** Pushes a car out of all it touches. Returns the hardest knock. */
     meet(b: Body) {
       const k = key(Math.floor(b.x / cell), Math.floor(b.z / cell));

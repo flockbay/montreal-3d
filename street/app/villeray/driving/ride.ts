@@ -71,10 +71,15 @@ export function ride(
   town: DrivenTown,
   /** 1 on a dry road. */
   hold: () => number,
+  /** The speed of a car that someone else drives. */
+  speedOf: (car: number) => readonly [number, number] | undefined = () =>
+    undefined,
 ) {
   const bodyOf = (n: number): Body => {
     const [x, , z, heading] = fleet.row(n);
-    return body(x, z, heading, ...roomOf(fleet, n));
+    const b = body(x, z, heading, ...roomOf(fleet, n));
+    [b.vx, b.vz] = speedOf(n) ?? [0, 0];
+    return b;
   };
   const me = driven(bodyOf(car));
   /** Other cars that were hit and still move. */
@@ -175,8 +180,9 @@ export function ride(
         }
         for (const [n, b] of parked)
           for (const mover of [me, ...pushed.values()]) {
+            const { vx, vz } = b;
             const hit = bump(mover, b);
-            if (!hit && !b.vx && !b.vz) continue;
+            if (!hit && b.vx === vx && b.vz === vz) continue;
             if (mover === me) knock = Math.max(knock, hit);
             parked.delete(n);
             pushed.set(n, b);

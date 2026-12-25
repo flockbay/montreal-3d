@@ -1,6 +1,6 @@
 # Montréal 3D
 
-[Open the public map](https://montreal3d.vercel.app/). The map opens in Villeray. Scroll or pinch to zoom. Links with `view=street` open at street level and links with `facades` open the tour. Zoom out to leave either. The previous host redirects to this domain. Run `node city-walk.cjs https://montreal3d.vercel.app` after deployment to test the map and catalogue.
+[Open the public map](https://montreal3d.com/). The map opens in Villeray. Scroll or pinch to zoom. Links with `view=street` open at street level and links with `facades` open the tour. Zoom out to leave either. The previous host redirects to this domain. Run `node city-walk.cjs https://montreal3d.com` after deployment to test the map and catalogue.
 
 ## Entrances and yards
 
@@ -26,11 +26,11 @@ The production project is peich/rue-drolet. Deploy only the contents of out/ and
 
 ## Villeray district
 
-The [district viewer](https://montreal3d.vercel.app/#overview) uses five generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all 13 files in public/greenery and the public catalogue. The complete staging area on the mini is runs/chateau/gardens/release. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
+The [district viewer](https://montreal3d.com/#overview) uses five generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all 13 files in public/greenery and the public catalogue. The complete staging area on the mini is runs/chateau/gardens/release. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
 
-[Look along Drolet](https://montreal3d.vercel.app/?q=7413+drolet&view=street&look=along) to inspect the asphalt and sidewalk materials shared by both viewers. The district uses municipal sidewalk outlines and estimates a 10.5 cm rise above the terrain. The cracks and slab joints are illustrative. Run `node paving-walk.cjs https://montreal3d.vercel.app` to check texture loading, road contrast, crossing paint and the mobile walk.
+[Look along Drolet](https://montreal3d.com/?q=7413+drolet&view=street&look=along) to inspect the asphalt and sidewalk materials shared by both viewers. The district uses municipal sidewalk outlines and estimates a 10.5 cm rise above the terrain. The cracks and slab joints are illustrative. Run `node paving-walk.cjs https://montreal3d.com` to check texture loading, road contrast, crossing paint and the mobile walk.
 
-The search accepts business names, for example [Huis Clos](https://montreal3d.vercel.app/?q=huis+clos). A link with `?shop=<key>` selects an exact survey record. Each storefront card distinguishes estimated designs from signs drawn with a photographic reference. The city survey describes past occupancy. The viewer does not confirm that a business is still open.
+The search accepts business names, for example [Huis Clos](https://montreal3d.com/?q=huis+clos). A link with `?shop=<key>` selects an exact survey record. Each storefront card distinguishes estimated designs from signs drawn with a photographic reference. The city survey describes past occupancy. The viewer does not confirm that a business is still open.
 
 ## Loading homes by area
 
@@ -38,7 +38,7 @@ The search accepts business names, for example [Huis Clos](https://montreal3d.ve
 
 ## Entrances and ground materials
 
-[View the corner from the sidewalk](https://montreal3d.vercel.app/?q=7479+drolet&view=street&look=entrance) or [look into the next garden](https://montreal3d.vercel.app/?q=7413+drolet&view=street&look=entrance). The entrance link aims across the setback for addresses with a mapped façade.
+[View the corner from the sidewalk](https://montreal3d.com/?q=7479+drolet&view=street&look=entrance) or [look into the next garden](https://montreal3d.com/?q=7413+drolet&view=street&look=entrance). The entrance link aims across the setback for addresses with a mapped façade.
 
 The district uses the municipal sidewalk and estimates the wall from the roof edge. The modeller clips the ground between them against streets, sidewalks and neighbouring buildings. It uses the colours in Québec’s 2018 aerial photography to suggest vegetation and paving. On the filmed block, seven frontage segments also have a consistent signal from at least two municipal panorama masks. Shadows, cars and trees obscure many yards. The exact material and joint pattern are estimates. Where the evidence is ambiguous the address selects a stable variation. The 12,234 patches in `greenery/yards.bin` include split polygons and fronts without civic numbers.
 
@@ -59,15 +59,15 @@ Each entry in `app/villeray/ground-materials.json` records a Poly Haven source I
 
 ## Trees and gardens
 
-Tap a public tree at close range, or choose **Map layers** and **Identify nearest tree**. Compare a [silver maple](https://montreal3d.vercel.app/?tree=134,636) with a [younger maple](https://montreal3d.vercel.app/?tree=126,633). The link uses the local stem coordinates in metres. A new survey may move a stem.
+Tap a public tree at close range, or choose **Map layers** and **Identify nearest tree**. Compare a [silver maple](https://montreal3d.com/?tree=134,636) with a [younger maple](https://montreal3d.com/?tree=126,633). The link uses the local stem coordinates in metres. A new survey may move a stem.
 
 The inventory lists 15,011 public trees. Botanical names include cultivars and some genus-only records. The city measured trunk diameters at different dates. We estimate height and crown width. For 6,581 trees, nearby 2015 canopy samples inform the estimates. We skip those samples for later plantings. Crowns can overlap in the survey. The 2018 aerial image suggests where vegetation grew. The shrubs and flowers in 3,125 possible planting strips are illustrative.
 
 The 20 most common species and two named hybrids account for 11,291 trees. We count cultivars with their parent species. The botanical profiles in `app/villeray/forest.ts` describe how the branches spread and which leaves grow on them. The other 3,720 trees use shared shapes. At a distance the renderer simplifies all crowns and keeps each tree’s seasonal colour.
 
-Press Drive to take the nearest parked car. W, A, S and D or the arrow keys drive, the space bar is the handbrake, H the horn and E gets in and out. On a phone, slide a thumb on the pad to steer. Run `node drive-walk.cjs https://montreal3d.vercel.app` after a change to `app/villeray/driving`.
+Press Drive to take the nearest parked car. W, A, S and D or the arrow keys drive, the space bar is the handbrake, H the horn and E gets in and out. On a phone, slide a thumb on the pad to steer. Run `node drive-walk.cjs https://montreal3d.com` after a change to `app/villeray/driving`.
 
-[Start a walk at Parc Jarry in autumn](https://montreal3d.vercel.app/?q=pique+nique+jarry&view=street&season=autumn). Use the season icon beside Search to change the scene without moving the camera. Links accept `season=spring`, `summer` (default), `autumn` or `winter`. The colours, sun angle and snow cover are artistic presets. The separate guided walk has fixed materials. Run `node seasons-walk.cjs https://montreal3d.vercel.app` from the street directory to check all four views and the façade tour.
+[Start a walk at Parc Jarry in autumn](https://montreal3d.com/?q=pique+nique+jarry&view=street&season=autumn). Use the season icon beside Search to change the scene without moving the camera. Links accept `season=spring`, `summer` (default), `autumn` or `winter`. The colours, sun angle and snow cover are artistic presets. The separate guided walk has fixed materials. Run `node seasons-walk.cjs https://montreal3d.com` from the street directory to check all four views and the façade tour.
 
 Rebuild after changing the district or façade geometry. On the mini, run these commands from the repository root before the Next.js build. The compiler checks each position against the public district file before joining records by their order. Keep the inventory and district files together.
 
@@ -77,15 +77,15 @@ runs/align-dec19/env/bin/python -m unittest neighbourhood.test_forest
 runs/align-dec19/env/bin/python -m neighbourhood.forest
 ```
 
-Run `node forest-walk.cjs https://montreal3d.vercel.app` from street with the browser settings below. Check the two tree cards and [Parc Jarry](https://montreal3d.vercel.app/?q=pique+nique+jarry) after publication.
+Run `node forest-walk.cjs https://montreal3d.com` from street with the browser settings below. Check the two tree cards and [Parc Jarry](https://montreal3d.com/?q=pique+nique+jarry) after publication.
 
 ## Municipal façade tour
 
-[Tour De Chateaubriand](https://montreal3d.vercel.app/?facades=47) visits the drawn homes. The first 46 stops cover Saint-Denis and Henri-Julien. The next 53 cover both sides of the De Chateaubriand study. The next 61 are De Lorimier, Casgrain and Papineau. The next 15 are single buildings from the block survey. The last 79 are on Boyer, Saint-Hubert, De Gaspé and Lajeunesse. These groups are drawn by the [house reader](../neighbourhood/house_reader.md). The arrows visit each address. Add `model=base` to the link to see the procedural façades from the same camera. Closing the tour leaves you in the street with the reconstructed façades visible. Some entrances, floors and stairs are missing. The two joined fronts share a simplified roof outline in both views.
+[Tour De Chateaubriand](https://montreal3d.com/?facades=47) visits the drawn homes. The first 46 stops cover Saint-Denis and Henri-Julien. The next 53 cover both sides of the De Chateaubriand study. The next 61 are De Lorimier, Casgrain and Papineau. The next 15 are single buildings from the block survey. The last 79 are on Boyer, Saint-Hubert, De Gaspé and Lajeunesse. These groups are drawn by the [house reader](../neighbourhood/house_reader.md). The arrows visit each address. Add `model=base` to the link to see the procedural façades from the same camera. Closing the tour leaves you in the street with the reconstructed façades visible. Some entrances, floors and stairs are missing. The two joined fronts share a simplified roof outline in both views.
 
 From the repository root, use the Python environment in [the transfer notes](../neighbourhood/transfer.md). Run `python -m neighbourhood.kit_triplex_trial --select` to reproduce the selected drawings and `python -m neighbourhood.kit_public` to write `street/public/district/facades.bin` and update the credits. Then run the [avenue export and release](../neighbourhood/avenue.md) to include De Chateaubriand. For the house-reader buildings, run `python -m neighbourhood.house_trim` on each reader run to list its [extra pieces](../neighbourhood/house_trim.md) and `python -m neighbourhood.house_inset` to find its [recesses](../neighbourhood/house_inset.md) and `python -m neighbourhood.house_site` to read its [roof, steps and front yard](../neighbourhood/house_site.md) and `python -m neighbourhood.house_depth <root> --images <panoramas>` to check its set-back walls, then `python -m neighbourhood.house_release runs/reader/new runs/reader/c runs/reader/u runs/reader/recess runs/reader/single runs/reader/streets2`. It replaces only those addresses and leaves out homes the photos mostly miss. Then run `python -m neighbourhood.home_heights`, `python -m neighbourhood.side_walls` and `python -m neighbourhood.house_facts` with the same folders to give the other homes their own height, side walls and brick, and `house_release` once more. Keep the committed `forest.bin`: regenerating it drops garden beds on De Chateaubriand. The exporter verifies the signatures and includes geometry and colours only. It centres each wall on its mapped span and compresses deep recesses to clear the municipal shell. The renderer fits the entry paths to terrain. Keep the local review photos and survey notes outside staging.
 
-Run `node facade-walk.cjs https://montreal3d.vercel.app` from street with the browser environment below to verify the route. Preserve all five district files and the catalogue when staging. The eight-stop photo study has its own deployment.
+Run `node facade-walk.cjs https://montreal3d.com` from street with the browser environment below to verify the route. Preserve all five district files and the catalogue when staging. The eight-stop photo study has its own deployment.
 
 ## District performance check
 
@@ -103,7 +103,7 @@ Each 390 × 844 viewport starts in a fresh browser context. The script saves the
 
 ## Street detail in the district
 
-[7413 Drolet](https://montreal3d.vercel.app/?q=7413+drolet&view=street) opens at walking height. Every detailed home comes from city photos through the [house reader](../neighbourhood/vision_reading.md) and lives in `public/district/facades.bin`. `neighbourhood/house_release.py` adds a street to it.
+[7413 Drolet](https://montreal3d.com/?q=7413+drolet&view=street) opens at walking height. Every detailed home comes from city photos through the [house reader](../neighbourhood/vision_reading.md) and lives in `public/district/facades.bin`. `neighbourhood/house_release.py` adds a street to it.
 
 Drag to pan, pinch or scroll to zoom around a point, and twist or right-drag to rotate. Slide two fingers up to tilt toward the horizon or down to return to an overhead view. The compass resets north. Run `node map-walk.cjs http://127.0.0.1:3169` with the Playwright environment above to exercise a served export.
 

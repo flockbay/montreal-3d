@@ -90,6 +90,21 @@ export function carSound() {
       );
       set(horn.gain, honking ? 0.2 : 0, 0.015);
     },
+    /** Someone else leans on the horn, so many metres away. */
+    honk(away: number) {
+      const loud = 0.16 / (1 + away / 9);
+      const now = at.currentTime,
+        long = 0.25 + Math.random() * 0.7;
+      const theirs = gain(0);
+      theirs.gain.setTargetAtTime(loud, now, 0.012);
+      theirs.gain.setTargetAtTime(0, now + long, 0.03);
+      const mouth = filter("lowpass", 1500, theirs);
+      const low = 340 + Math.random() * 130;
+      for (const f of [low, low * 1.26]) {
+        const o = tone("sawtooth", f, gain(0.4, mouth));
+        o.stop(now + long + 0.3);
+      }
+    },
     /** Two things met at this many metres per second. */
     knock(speed: number) {
       if (speed < 0.8) return;

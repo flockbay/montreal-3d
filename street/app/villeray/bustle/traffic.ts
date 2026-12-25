@@ -1,0 +1,418 @@
+import type { Point } from "../geo.ts";
+import { colourOf } from "./lights.ts";
+import { bend, headingAt, nearestOn, pointAt, turnBetween, type Path } from "./path.ts";
+import type { Lane, Streets, Turning } from "./streets.ts";
+
+/** Something on the street that nobody wants to touch: a round part of it and how it moves. */
+export type Round = {
+  x: number;
+  z: number;
+  radius: number;
+  vx: number;
+  vz: number;
+  /** What it belongs to. */
+  of: unknown;
+};
+export type Kind = "car" | "bicycle";
+type Leg = { path: Path; lane?: Lane; turning?: Turning; back?: [Lane, number] };
+export type Mover = {
+  kind: Kind;
+  /** Which car or bicycle it is. */
+  slot: number;
+  /** Half of its length and of its width. */
+  long: number;
+  wide: number;
+  leg: Leg;
+  before?: Path;
+  /** Metres along the leg, and metres per second. */
+  s: number;
+  pace: number;
+  next?: Turning;
+  /** Whether it goes across the next crossing now. */
+  committed: boolean;
+  /** Seconds since it stopped at the line, and seconds without getting on. */
+  halted: number;
+  stuck: number;
+  /** What it waits for. */
+  blocker?: unknown;
+  rolled: number;
+  braking: boolean;
+  /** How much of a hurry this one is in, around 1. */
+  temper: number;
+  x: number;
+  z: number;
+  heading: number;
+};
+
+const habits = {
+  car: { pace: 9, main: 12.5, gain: 2.1, brake: 3, gap: 1.8, bend: 2.3 },
+  bicycle: { pace: 5, main: 5.6, gain: 1, brake: 2.4, gap: 1, bend: 1.9 },
+} as const;
+const lineOf = (lane: Lane, kind: Kind) =>
+  kind === "car" ? lane.drive : lane.ride;
+const wayOf = (turning: Turning, kind: Kind) =>
+  kind === "car" ? turning.drive : turning.ride;
+
+/** The cars and bicycles that go their way through the streets. */
+export function traffic(town: Streets, luck: () => number = Math.random) {
+  const movers = new Set<Mover>();
+  /** Who is on each way across a crossing, or about to be. */
+  const holders = new Map<Turning, Set<Mover>>();
+  const waiting = new Map<number, Set<Mover>>();
+  let clock = luck() * 40;
+
+  const hold = (t: Turning, m: Mover) => {
+    if (!holders.has(t)) holders.set(t, new Set());
+    holders.get(t)!.add(m);
+  };
+  const letGo = (t: Turning | undefined, m: Mover) =>
+    t && holders.get(t)?.delete(m);
+  const choose = (lane: Lane): Turning | undefined => {
+    const weights = lane.turns.map(
+      (t) =>
+        (Math.abs(t.turn) < 0.5 ? 3 : 1) * (t.into.main ? 1.8 : 1),
+    );
+    let pick = luck() * weights.reduce((a, b) => a + b, 0);
+    return lane.turns.find((_, i) => (pick -= weights[i]) <= 0) ?? lane.turns[0];
+  };
+
+  /** A place on the way of a mover, `ahead` of its middle or behind it. */
+  function along(m: Mover, ahead: number): Point {
+    let s = m.s + ahead;
+    if (s < 0 && m.before) return pointAt(m.before, m.before.long + s);
+    if (s <= m.leg.path.long) return pointAt(m.leg.path, s);
+    s -= m.leg.path.long;
+    if (m.leg.turning) return pointAt(lineOf(m.leg.turning.into, m.kind), s);
+    if (m.leg.back)
+      return pointAt(lineOf(m.leg.back[0], m.kind), m.leg.back[1] + s);
+    if (!m.next) return pointAt(m.leg.path, m.leg.path.long + s);
+    const way = wayOf(m.next, m.kind);
+    return s <= way.long
+      ? pointAt(way, s)
+      : pointAt(lineOf(m.next.into, m.kind), s - way.long);
+  }
+  function pose(m: Mover) {
+    const reach = m.long * 0.55;
+    const [x, z] = along(m, -reach),
+      [u, v] = along(m, reach);
+    m.x = (x + u) / 2;
+    m.z = (z + v) / 2;
+    m.heading = Math.atan2(z - v, u - x);
+  }
+  /** Metres from the front of a mover to the line at the end of its lane. */
+  const toLine = (m: Mover) => m.leg.path.long - m.s - m.long;
+
+  /** Whether nobody would be cut off by going across now. */
+  function clearAcross(m: Mover, t: Turning) {
+    for (const other of t.crossed)
+      for (const who of holders.get(other) ?? []) if (who !== m) return false;
+    const rule = t.from.rule;
+    for (const other of t.crossed) {
+      const theirs = other.from.rule;
+      const first =
+        rule.kind === "light"
+          ? theirs.kind === "light" &&
+            Math.abs(other.turn) < Math.abs(t.turn) - 0.3 &&
+            colourOf(theirs.turn, theirs.group, clock) === "green"
+          : rule.kind !== "free"
+            ? theirs.kind === "free"
+            : Math.abs(other.turn) < Math.abs(t.turn) - 0.3 &&
+              theirs.kind === "free";
+      if (!first) continue;
+      for (const who of movers) {
+        if (who === m || who.next !== other || who.leg.lane !== other.from)
+          continue;
+        const far = toLine(who);
+        if (who.stuck < 3 && far < Math.max(3, who.pace * 4.5)) return false;
+      }
+    }
+    // Nobody stops in the middle of a crossing.
+    if (t.crossed.size)
+      for (const who of movers)
+        if (
+          who !== m &&
+          who.leg.lane === t.into &&
+          who.pace < 2 &&
+          who.s - who.long < 2 * m.long + 1.5
+        )
+          return false;
+    return true;
+  }
+  /** Whether a mover at the end of its lane goes on. */
+  function mayGo(m: Mover, t: Turning, far: number) {
+    const { rule, to } = t.from;
+    if (rule.kind === "light") {
+      const colour = colourOf(rule.turn, rule.group, clock);
+      const reach = m.pace ** 2 / (2 * habits[m.kind].brake * 1.25);
+      if (colour === "red" || (colour === "yellow" && reach < far)) return false;
+    }
+    if (rule.kind === "stop") {
+      if (m.halted < 0.7) return false;
+      // Whoever stopped first goes first.
+      for (const who of waiting.get(to) ?? [])
+        if (
+          who !== m &&
+          who.halted > m.halted &&
+          who.stuck < 9 &&
+          who.next &&
+          t.crossed.has(who.next)
+        )
+          return false;
+    }
+    return clearAcross(m, t);
+  }
+
+  function enter(m: Mover, leg: Leg, s: number) {
+    m.before = m.leg?.path;
+    m.leg = leg;
+    m.s = s;
+    if (leg.lane) {
+      m.next = choose(leg.lane);
+      m.committed = false;
+      m.halted = 0;
+    }
+  }
+  function leave(m: Mover) {
+    movers.delete(m);
+    letGo(m.next, m);
+    letGo(m.leg.turning, m);
+    for (const set of holders.values()) set.delete(m);
+    for (const set of waiting.values()) set.delete(m);
+  }
+
+  /** The first thing in the way of a mover: how far from its front, and how fast it goes the same way. */
+  function ahead(m: Mover, rounds: Round[]) {
+    const habit = habits[m.kind];
+    const far = 4 + m.pace * 1.5 + m.pace ** 2 / (2 * habit.brake);
+    const [cx, cz] = along(m, m.long + far / 2);
+    const near = rounds.filter(
+      (r) =>
+        r.of !== m &&
+        (r.x - cx) ** 2 + (r.z - cz) ** 2 < (far / 2 + r.radius + 6) ** 2,
+    );
+    if (!near.length) return;
+    let last = along(m, m.long * 0.4);
+    // Its own front end counts too, so that nobody drives into what stands beside it.
+    for (let d = m.long - m.wide; d <= m.long + far; d += 0.9) {
+      const here = along(m, d + m.wide * 0.2);
+      for (const r of near) {
+        const off = Math.hypot(r.x - here[0], r.z - here[1]);
+        if (off > m.wide + r.radius + 0.16) continue;
+        const long = Math.hypot(here[0] - last[0], here[1] - last[1]) || 1;
+        const same =
+          ((here[0] - last[0]) * r.vx + (here[1] - last[1]) * r.vz) / long;
+        // What stands right beside and falls behind is no longer in the way.
+        const c = Math.cos(m.heading),
+          s = -Math.sin(m.heading);
+        if ((r.x - m.x) * c + (r.z - m.z) * s < m.long * 0.5) continue;
+        return {
+          gap: Math.max(0, d - m.long - Math.max(0, r.radius * 0.5)),
+          pace: Math.max(0, same),
+          of: r.of,
+        };
+      }
+      last = here;
+    }
+  }
+
+  function step(m: Mover, dt: number, rounds: Round[]) {
+    const habit = habits[m.kind];
+    const lane = m.leg.lane ?? m.leg.turning?.into ?? m.leg.back![0];
+    let most = (lane.main ? habit.main : habit.pace) * m.temper;
+    const slowFor = (turn: number, far: number) => {
+      const bent = Math.min(1.7, Math.abs(turn));
+      if (bent < 0.25) return;
+      const pace = habit.bend * (1.2 + 1.3 / bent);
+      most = Math.min(most, Math.sqrt(pace ** 2 + 2 * habit.brake * 0.7 * Math.max(0, far)));
+    };
+    if (m.leg.turning) slowFor(m.leg.turning.turn, 0);
+    else if (m.leg.back) most = Math.min(most, 3);
+    else if (m.next) slowFor(m.next.turn, m.leg.path.long - m.s);
+    let push = habit.gain * (1 - (m.pace / most) ** 4);
+    if (m.pace > most) push = Math.max(-habit.brake, push);
+    let gap = Infinity,
+      theirs = 0;
+    m.blocker = undefined;
+    if (m.leg.lane && m.next && !m.committed) {
+      const far = toLine(m);
+      const reach = m.pace ** 2 / (2 * habit.brake);
+      if (far < reach + 9) {
+        const at = m.next.node;
+        if (m.pace < 0.25 && far < 2.2) {
+          m.halted += dt;
+          if (!waiting.has(at)) waiting.set(at, new Set());
+          waiting.get(at)!.add(m);
+        }
+        if (mayGo(m, m.next, far)) {
+          if (far < reach + 2.5) {
+            m.committed = true;
+            hold(m.next, m);
+            waiting.get(at)?.delete(m);
+          }
+        } else {
+          // Stops with its nose at the line.
+          gap = Math.max(0.01, far + habit.gap - 0.4);
+          m.blocker = m.next;
+        }
+      }
+    }
+    const front = ahead(m, rounds);
+    if (front && front.gap < gap) {
+      ({ gap, pace: theirs } = front);
+      m.blocker = front.of;
+      // When two wait for each other, one of them goes first.
+      const other = front.of as Partial<Mover>;
+      if (
+        movers.has(front.of as Mover) &&
+        m.stuck > 6 &&
+        other.stuck! > 3 &&
+        m.stuck > other.stuck! &&
+        other.blocker === m
+      )
+        gap = Infinity;
+    }
+    if (gap < Infinity) {
+      const wanted =
+        habit.gap +
+        Math.max(
+          0,
+          m.pace * 1.15 +
+            (m.pace * (m.pace - theirs)) /
+              (2 * Math.sqrt(habit.gain * habit.brake)),
+        );
+      push -= habit.gain * (wanted / Math.max(0.05, gap)) ** 2;
+      if (gap < habit.gap * 0.6 && theirs < m.pace) push = -8;
+    }
+    push = Math.max(-8, push);
+    const was = m.pace;
+    m.pace = Math.max(0, m.pace + push * dt);
+    if (m.pace < 0.06 && push <= 0.05) m.pace = 0;
+    m.braking = m.pace < 0.2 ? gap < Infinity : (was - m.pace) / dt > 0.7;
+    m.stuck = m.pace < 0.3 ? m.stuck + dt : 0;
+    m.s += m.pace * dt;
+    m.rolled += m.pace * dt;
+    // Clear of the crossing once its tail is.
+    if (m.leg.lane && m.s > m.long + 0.5)
+      for (const [t, set] of holders)
+        if (set.has(m) && t !== m.next) set.delete(m);
+    while (m.s > m.leg.path.long) {
+      const over = m.s - m.leg.path.long;
+      const { turning, back } = m.leg;
+      if (turning) enter(m, { path: lineOf(turning.into, m.kind), lane: turning.into }, over);
+      else if (back) enter(m, { path: lineOf(back[0], m.kind), lane: back[0] }, back[1] + over);
+      else if (m.next) {
+        hold(m.next, m);
+        enter(m, { path: wayOf(m.next, m.kind), turning: m.next }, over);
+      } else return false;
+    }
+    pose(m);
+    return true;
+  }
+
+  return {
+    movers,
+    get clock() {
+      return clock;
+    },
+    /** Sets one on its way along a lane. */
+    add(
+      kind: Kind,
+      slot: number,
+      [long, wide]: readonly [number, number],
+      lane: Lane,
+      s: number,
+      pace?: number,
+    ): Mover {
+      const m: Mover = {
+        kind,
+        slot,
+        long,
+        wide,
+        leg: { path: lineOf(lane, kind), lane },
+        s,
+        pace: 0,
+        committed: false,
+        halted: 0,
+        stuck: 0,
+        rolled: luck() * 10,
+        braking: false,
+        temper: 0.85 + luck() * 0.3,
+        x: 0,
+        z: 0,
+        heading: 0,
+      };
+      enter(m, m.leg, s);
+      m.before = undefined;
+      const { brake } = habits[kind];
+      m.pace =
+        pace ??
+        Math.min(
+          habits[kind].pace * 0.8,
+          Math.sqrt(Math.max(0, toLine(m) - 1) * brake),
+        );
+      pose(m);
+      movers.add(m);
+      return m;
+    },
+    leave,
+    /**
+     * Lets a car that was pushed away find back to its lane from where it stands. Says whether it
+     * can.
+     */
+    rejoin(m: Mover, x: number, z: number, heading: number) {
+      let best: { lane: Lane; s: number } | undefined,
+        least = 6;
+      for (const lane of town.lanes) {
+        const line = lineOf(lane, m.kind);
+        const { s, off } = nearestOn(line, x, z);
+        const on = s + 7 + off * 1.5;
+        if (off > least || on > line.long - 4) continue;
+        if (Math.abs(turnBetween(heading, headingAt(line, on))) > 1.1) continue;
+        least = off;
+        best = { lane, s: on };
+      }
+      if (!best) return false;
+      const line = lineOf(best.lane, m.kind);
+      m.leg = {
+        path: bend([x, z], heading, pointAt(line, best.s), headingAt(line, best.s)),
+        back: [best.lane, best.s],
+      };
+      m.before = undefined;
+      m.next = undefined;
+      m.committed = false;
+      m.s = m.pace = m.stuck = m.halted = 0;
+      pose(m);
+      movers.add(m);
+      return true;
+    },
+    /**
+     * Everyone goes on for a moment, past what else is on the street. Hands back those who left
+     * the district.
+     */
+    advance(dt: number, others: Round[]) {
+      clock += dt;
+      const rounds = [...others];
+      for (const m of movers) rounds.push(...roundsOf(m));
+      const gone: Mover[] = [];
+      for (const m of movers) if (!step(m, dt, rounds)) gone.push(m);
+      gone.forEach(leave);
+      return gone;
+    },
+  };
+}
+export type Traffic = ReturnType<typeof traffic>;
+
+/** The round parts that stand for a mover. */
+export function roundsOf(m: Mover): Round[] {
+  const c = Math.cos(m.heading),
+    s = -Math.sin(m.heading);
+  const reach = m.long - m.wide;
+  return (m.kind === "car" ? [-1, -0.33, 0.33, 1] : [-0.7, 0.7]).map((t) => ({
+    x: m.x + c * reach * t,
+    z: m.z + s * reach * t,
+    radius: m.wide,
+    vx: c * m.pace,
+    vz: s * m.pace,
+    of: m,
+  }));
+}

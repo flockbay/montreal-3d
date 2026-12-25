@@ -244,7 +244,7 @@ export function hydroPole(
   }
 }
 
-const signalLights = [
+export const signalLights = [
   { colour: "#c8160f", glow: 5 },
   { colour: "#d08a10", glow: 4 },
   { colour: "#13b06a", glow: 4 },
@@ -499,6 +499,39 @@ export function shelter(kit: Kit): [Vec, Vec, Vec, Vec][] {
   return panes.map((q) => q.map((p) => kit.world(p)) as [Vec, Vec, Vec, Vec]);
 }
 
+const steel: Stuff = { colour: "#8d9194", rough: 0.35, metal: 0.8 };
+const spoked = 0.335;
+/** A wheel around the origin, or wherever `at` puts it. */
+export function bicycleWheel(
+  kit: Kit,
+  thick: number,
+  at: (x: number, y: number, z?: number) => Vec = (x, y, z = 0) => [x, y, z],
+) {
+  const r = spoked;
+  const rubber: Stuff = { colour: "#141414", rough: 0.9 };
+  const rim: Vec[] = [];
+  for (let k = 0; k <= 18; k++) {
+    const a = (k / 18) * Math.PI * 2;
+    rim.push(at(Math.cos(a) * r, 0.01 + Math.sin(a) * r));
+  }
+  kit.of(rubber).tube(rim, thick, 5, false);
+  kit.of(steel);
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI;
+    kit.tube(
+      [
+        at(Math.cos(a) * r, Math.sin(a) * r),
+        at(-Math.cos(a) * r, -Math.sin(a) * r),
+      ],
+      0.0016,
+      3,
+      false,
+    );
+  }
+  kit.tube([at(0, 0, -0.05), at(0, 0, 0.05)], 0.02, 6);
+}
+/** Where the wheels and the pedals of a bicycle turn. */
+export const bicycleHubs = { rear: -0.52, front: 0.53, high: spoked, crank: [-0.08, 0.29] } as const;
 /** A bicycle leaning on its stand, along local x. */
 export function bicycle(kit: Kit, frame: Stuff, step: boolean, lean = 0.1) {
   const at = (x: number, y: number, z = 0): Vec => [
@@ -506,31 +539,20 @@ export function bicycle(kit: Kit, frame: Stuff, step: boolean, lean = 0.1) {
     y * Math.cos(lean),
     z + y * Math.sin(lean),
   ];
-  const r = 0.335;
-  const rubber: Stuff = { colour: "#141414", rough: 0.9 },
-    steel: Stuff = { colour: "#8d9194", rough: 0.35, metal: 0.8 };
-  for (const x of [-0.52, 0.53]) {
-    const rim: Vec[] = [];
-    for (let k = 0; k <= 18; k++) {
-      const a = (k / 18) * Math.PI * 2;
-      rim.push(at(x + Math.cos(a) * r, r + 0.01 + Math.sin(a) * r));
-    }
-    kit.of(rubber).tube(rim, step ? 0.026 : 0.018, 5, false);
-    kit.of(steel);
-    for (let k = 0; k < 7; k++) {
-      const a = (k / 7) * Math.PI;
-      kit.tube(
-        [
-          at(x + Math.cos(a) * r, r + Math.sin(a) * r),
-          at(x - Math.cos(a) * r, r - Math.sin(a) * r),
-        ],
-        0.0016,
-        3,
-        false,
-      );
-    }
-    kit.tube([at(x, r, -0.05), at(x, r, 0.05)], 0.02, 6);
-  }
+  for (const x of [bicycleHubs.rear, bicycleHubs.front])
+    bicycleWheel(kit, step ? 0.026 : 0.018, (u, v, z) =>
+      at(x + u, spoked + v, z),
+    );
+  bicycleFrame(kit, frame, step, at);
+}
+/** Everything of a bicycle but its wheels. */
+export function bicycleFrame(
+  kit: Kit,
+  frame: Stuff,
+  step: boolean,
+  at: (x: number, y: number, z?: number) => Vec = (x, y, z = 0) => [x, y, z],
+) {
+  const r = spoked;
   const crank = at(-0.08, 0.29),
     saddle = at(-0.26, 0.82),
     head = at(0.36, step ? 0.78 : 0.84);

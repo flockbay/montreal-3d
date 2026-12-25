@@ -61,6 +61,7 @@ const vertexHead = `
   uniform float cladding[MODELS];
   uniform vec4 axles[MODELS];
   uniform int driven;
+  // A car on its way has a fraction beside its model: how far its wheels have turned.
   uniform vec3 helm;
   attribute vec4 spot;
   attribute vec4 look;
@@ -97,13 +98,15 @@ const fetchVertex = `
   if(facing.y<0.) facing.xz=(1.-abs(facing.zx))*vec2(facing.x<0.?-1.:1.,facing.z<0.?-1.:1.);
   facing=normalize(facing);
   bool mine=gl_InstanceID==driven;
-  if(mine&&placed.w==${parts.wheel}){
+  float stir=fract(look.x);
+  bool going=stir>.005;
+  if((mine||going)&&placed.w==${parts.wheel}){
     vec4 axle=axles[int(look.x)];
     vec3 hub=vec3(own.x>0.?axle.x:axle.y,axle.z,sign(own.z)*axle.w), arm=own-hub;
-    float c=cos(helm.y/axle.z), s=sin(helm.y/axle.z);
+    float rolled=mine?helm.y/axle.z:(stir-.01)/.98*6.2831853, c=cos(rolled), s=sin(rolled);
     arm.xy=vec2(arm.x*c+arm.y*s,arm.y*c-arm.x*s);
     facing.xy=vec2(facing.x*c+facing.y*s,facing.y*c-facing.x*s);
-    if(own.x>0.){
+    if(mine&&own.x>0.){
       c=cos(helm.x); s=sin(helm.x);
       arm.xz=vec2(arm.x*c+arm.z*s,arm.z*c-arm.x*s);
       facing.xz=vec2(facing.x*c+facing.z*s,facing.z*c-facing.x*s);
@@ -138,9 +141,9 @@ function dress(
             float n=floor(seed*16.);
             onSheet=(vec2(mod(n,4.),floor(n/4.))+vec2(onSheet.x,1.-onSheet.y))/vec2(${plateGrid.columns}.,${plateGrid.rows}.);
           }
-          paint=paintOf(int(look.y));
+          paint=paintOf(int(look.y)%32);
           carPoint=vec4(own,seed);
-          braking=mine&&own.x<0.?helm.z:0.;
+          braking=own.x<0.?(mine?helm.z:look.y>31.9?1.:0.):0.;
           powder=cover; clad=cladding[int(look.x)];`,
       )
       .replace(
@@ -151,8 +154,8 @@ function dress(
         "#include <begin_vertex>",
         fragment
           ? "vec3 transformed=swing(body)+spot.xyz;"
-          : // The shadow of a driven car goes with it, outside the shadow maps.
-            "vec3 transformed=mine?vec3(0.,-9999.,0.):swing(body)+spot.xyz;",
+          : // The shadow of a car on its way goes with it, outside the shadow maps.
+            "vec3 transformed=mine||going?vec3(0.,-9999.,0.):swing(body)+spot.xyz;",
       );
   if (!fragment) return;
   const clear = fragment === "glass";
@@ -351,7 +354,17 @@ export async function carFleet(
     const meshes = near
       ? [layer(glass, count, false), layer(0, glass, true)]
       : [layer(0, count, false)];
-    return { meshes, spot, look, texture, depth, counts, driven: uniforms.driven };
+    return {
+      meshes,
+      spot,
+      look,
+      texture,
+      depth,
+      counts,
+      driven: uniforms.driven,
+      /** How many of those in sight are on their way. */
+      stirring: { value: 0 },
+    };
   });
   let rows: Float32Array;
   function place(list: Car[]) {
@@ -410,7 +423,8 @@ export async function carFleet(
     row: (n) => rows.subarray(n * 8, n * 8 + 8),
     halves,
   };
-  let hiding: ((x: number, z: number, heading: number) => boolean) | undefined,
+  let sorted = 0,
+    hiding: ((x: number, z: number, heading: number) => boolean) | undefined,
     looked = -1;
   return Object.assign(group, {
     /** Half of the length and of the width of each model. */
@@ -418,6 +432,8 @@ export async function carFleet(
     /** How tall each model stands. */
     heights: models.map(({ size }) => size[2]),
     fleet,
+    /** Those that are on the road, not parked. */
+    restless: cars.flatMap(([, , , , , moving], n) => (moving ? [n] : [])),
     /** The resting cars within a distance: x, y, z, heading, model, seed and the slope both ways. */
     around: (x: number, z: number, limit: number) =>
       nearby(x, z, limit)
@@ -441,11 +457,13 @@ export async function carFleet(
         looked = -1;
         return;
       }
-      for (const [car, [level, n]] of awake) {
-        if (level < 0) continue;
-        write(levels[level], n, car * 8);
-        for (const a of [levels[level].spot, levels[level].look]) {
-          a.addUpdateRange(n * 4, 4);
+      for (const [car, [level, n]] of awake)
+        if (level >= 0) write(levels[level], n, car * 8);
+      for (const { spot, look, stirring } of levels) {
+        if (!stirring.value) continue;
+        for (const a of [spot, look]) {
+          // They come first in every list.
+          a.addUpdateRange(0, stirring.value * 4);
           a.needsUpdate = true;
         }
       }
@@ -462,13 +480,17 @@ export async function carFleet(
       const moved = eye.distanceTo(at);
       const above = hidden ? 0.4 : Math.max(2, at.y * 0.05);
       const same = moved < above && hidden === hiding;
+      // Those on their way come closer and go away by themselves.
+      if (awake.size > 1 && performance.now() - sorted > 220) looked = -1;
       if (same && looked === sight.turn) return false;
       looked = sight.turn;
+      sorted = performance.now();
       if (!same) eye.copy(at);
       hiding = hidden;
       for (const n of awake.keys()) awake.set(n, [-1, 0]);
       const limits = reach.map((r) => r ** 2);
       const found = levels.map(() => ({
+        going: [] as number[],
         seen: [] as number[],
         rest: [] as number[],
       }));
@@ -480,18 +502,25 @@ export async function carFleet(
         const level = limits.findIndex((l) => d < l);
         if (level < 0) continue;
         if (d < 900 && hidden?.(rows[i], rows[i + 2], rows[i + 3])) continue;
-        const { seen, rest } = found[level];
+        const { going, seen, rest } = found[level];
+        if (awake.size && awake.has(i / 8)) {
+          // They cast no shadow into the maps, and may soon come into sight.
+          if (i / 8 === driven || sight.sees(rows[i], rows[i + 1], rows[i + 2], 12))
+            going.push(i);
+          continue;
+        }
         (sight.sees(rows[i], rows[i + 1], rows[i + 2], 3) ? seen : rest).push(
           i,
         );
       }
       levels.forEach((all, level) => {
         const { meshes, spot, look, counts } = all;
-        const { seen, rest } = found[level];
-        counts.seen = seen.length;
-        counts.all = seen.length + rest.length;
+        const { going, seen, rest } = found[level];
+        counts.seen = going.length + seen.length;
+        counts.all = counts.seen + rest.length;
         all.driven.value = -1;
-        [...seen, ...rest].forEach((i, n) => {
+        all.stirring.value = going.length;
+        [...going, ...seen, ...rest].forEach((i, n) => {
           write(all, n, i);
           if (!awake.size || !awake.has(i / 8)) return;
           awake.set(i / 8, [level, n]);

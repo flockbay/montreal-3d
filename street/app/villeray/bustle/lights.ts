@@ -1,0 +1,84 @@
+import type { Point } from "../geo.ts";
+
+/** x, z, heading of the lamps, on a main street, and which half of the turns it belongs to. */
+export type Signal = readonly number[];
+export type Colour = "green" | "yellow" | "red";
+export type Turn = {
+  /** Where in the cycle this crossing is when the clock starts. */
+  late: number;
+  signals: Signal[];
+};
+
+const green = 17,
+  yellow = 3,
+  pause = 2;
+const half = green + yellow + pause;
+/** How long a light takes until it is the same again. */
+export const cycle = half * 2;
+
+/** Seconds since the green of a group began. */
+const since = ({ late }: Turn, group: number, clock: number) =>
+  (((clock + late + (group ? 0 : half)) % cycle) + cycle) % cycle;
+
+export function colourOf(turn: Turn, group: number, clock: number): Colour {
+  const t = since(turn, group, clock);
+  return t < green ? "green" : t < green + yellow ? "yellow" : "red";
+}
+
+/** Seconds left for people to walk along with a green light. */
+export const walkLeft = (turn: Turn, group: number, clock: number) =>
+  Math.max(0, green + yellow + pause - since(turn, group, clock));
+
+/** Which half of the turns lets those pass who travel this way. */
+export function groupFor({ signals }: Turn, heading: number) {
+  let best = 0,
+    group = 1;
+  for (const [, , facing, , go] of signals) {
+    // Both ways along a street have their green together.
+    const along = Math.abs(Math.cos(heading - facing));
+    if (along > best) {
+      best = along;
+      group = go;
+    }
+  }
+  return group;
+}
+
+/** Gives every signal to its crossing. Crossings side by side take their turns together. */
+export function turnsAt(nodes: Point[], signals: readonly Signal[]) {
+  const turns = new Map<number, Turn>();
+  for (const s of signals) {
+    let best = -1,
+      least = 32;
+    nodes.forEach(([x, z], n) => {
+      const d = Math.hypot(x - s[0], z - s[1]);
+      if (d < least) {
+        least = d;
+        best = n;
+      }
+    });
+    if (best < 0) continue;
+    if (!turns.has(best)) turns.set(best, { late: 0, signals: [] });
+    turns.get(best)!.signals.push(s);
+  }
+  const lit = [...turns.keys()];
+  const settled = new Set<number>();
+  for (const n of lit) {
+    if (settled.has(n)) continue;
+    const late = (Math.abs(nodes[n][0] * 0.053 + nodes[n][1] * 0.071) * 10) % cycle;
+    const row = [n];
+    while (row.length) {
+      const m = row.pop()!;
+      if (settled.has(m)) continue;
+      settled.add(m);
+      turns.get(m)!.late = late;
+      for (const o of lit)
+        if (
+          !settled.has(o) &&
+          Math.hypot(nodes[o][0] - nodes[m][0], nodes[o][1] - nodes[m][1]) < 40
+        )
+          row.push(o);
+    }
+  }
+  return turns;
+}

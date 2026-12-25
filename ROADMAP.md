@@ -15,7 +15,7 @@ Each surprising building is a test case. Identify the cause, change a reusable r
 
 [The initial transfer study](LEARNINGS.md#automatic-reconstruction) documents why preserving each mapped wall matters. The longest-wall rule omitted 38.2% of mapped segment length on Casgrain.
 
-**Public baseline.** [Walk the 53 De Chateaubriand fronts](https://montreal3d.vercel.app/?facades=47) and see the [results and limits](neighbourhood/avenue.md). The inventory below records the starting point. The even side still needs a sidewalk conflict check.
+**Public baseline.** [Walk the 53 De Chateaubriand fronts](https://montreal3d.com/?facades=47) and see the [results and limits](neighbourhood/avenue.md). The inventory below records the starting point. The even side still needs a sidewalk conflict check.
 
 This is a proposed order of work. The [backlog](BACKLOG.md) tracks specific experiments. The [viewer guide](street/README.md) covers builds and releases.
 

@@ -3,7 +3,7 @@
   "redirects": [
     {
       "source": "/walk.html",
-      "destination": "https://montreal3d.vercel.app/",
+      "destination": "https://montreal3d.com/",
       "permanent": false
     },
     {
@@ -14,7 +14,7 @@
           "value": "rue-drolet.vercel.app"
         }
       ],
-      "destination": "https://montreal3d.vercel.app/",
+      "destination": "https://montreal3d.com/",
       "permanent": false
     },
     {
@@ -25,7 +25,29 @@
           "value": "rue-drolet.vercel.app"
         }
       ],
-      "destination": "https://montreal3d.vercel.app/:path*",
+      "destination": "https://montreal3d.com/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "montreal3d.vercel.app"
+        }
+      ],
+      "destination": "https://montreal3d.com/",
+      "permanent": false
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "montreal3d.vercel.app"
+        }
+      ],
+      "destination": "https://montreal3d.com/:path*",
       "permanent": false
     }
   ],
