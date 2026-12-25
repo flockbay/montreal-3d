@@ -188,21 +188,23 @@ export function winterStreets(
       `
       uniform sampler2D aggregate,fractured,castStone;
       float read(sampler2D scan,vec2 p,float mean){ return textureSize(scan,0).x<2?0.:texture2D(scan,p).r-mean; }
+      // Stretched along the road, a scan has to lose its fine grain first.
+      float blurred(sampler2D scan,vec2 p,float size,float mean){ return textureSize(scan,0).x<2?0.:textureLod(scan,p,size).r-mean; }
       ` +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         `
         // Two tracks for each lane, wandering a little.
-        float sway=read(castStone,vec2(at.x*.011,at.z*.37),.49)*2., aside=99.;
+        float sway=blurred(aggregate,vec2(at.x*.011,at.z*.37),6.,.51)*2.5, aside=99.;
         for(int i=0;i<4;i++) if(middles[i]<50.) aside=min(aside,abs(at.y+sway-middles[i]));
         float beside=abs(aside-.76);
         // Turned away from the axes. The scans even out by themselves where a pixel holds several clods.
         vec2 turned=mat2(.8,.6,-.6,.8)*street;
         float grain=read(aggregate,turned*.43,.51)*3.2, crumbs=read(fractured,turned.yx*.71,.35)*2.4;
         float clods=read(castStone,turned*.31,.49)*2.6+grain*.5, broad=read(aggregate,turned.yx*.047,.51)*3.4;
-        float streaks=read(castStone,vec2(at.x*.035,at.y*.33),.49)*3., long_=read(aggregate,vec2(at.x*.0091,at.y*.17+at.z),.51)*3.;
+        float streaks=blurred(aggregate,vec2(at.x*.031,at.y*.27),6.,.51)*3., long_=blurred(aggregate,vec2(at.x*.0091,at.y*.17+at.z),6.,.51)*3.;
         // Tyres clear the asphalt down to its wet dark face, and leave crumbs of snow on it.
-        float edge_=beside+streaks*.13+long_*.1+clods*.1+crumbs*.05;
+        float edge_=beside+streaks*.12+long_*.12+clods*.07+crumbs*.04;
         float track=1.-smoothstep(.22,.34,edge_);
         float left=smoothstep(.16,.42,clods+crumbs*.6+broad*.3+smoothstep(.1,.3,beside)*.2-.1);
         // Slush lies between the tracks and in a rim where they throw it.

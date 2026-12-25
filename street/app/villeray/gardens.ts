@@ -188,7 +188,7 @@ function unnamed(
       both[1].offsetHSL(0, 0, lift);
       return both;
     },
-    bark: new T.Color(kind.bark).offsetHSL(0, 0.02, -0.07),
+    bark: new T.Color(kind.bark).offsetHSL(0, -0.03, -0.01),
   };
 }
 
@@ -271,8 +271,8 @@ export function gardens(
       tints: (season) => leafColors(kind, i, season),
       bark: new T.Color(kind.bark).offsetHSL(
         0,
-        0.02,
-        -0.07 + 0.04 * Math.sin(i * 7),
+        -0.03,
+        0.05 * Math.sin(i * 7),
       ),
     };
   });

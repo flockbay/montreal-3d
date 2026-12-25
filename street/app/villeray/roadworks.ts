@@ -517,9 +517,9 @@ export function roadworks(
           }else if(kind==5){
             // Tyres smooth the stone in long streaks and leave rubber and oil on it.
             float streaks=rough(castStone,vec2(at.x*.017+seed*3.,at.y*.21+seed*5.),.49)+rough(aggregate,vec2(at.x*.031,at.y*.13+seed*7.),.51);
-            a=pow(max(0.,1.-at.y*at.y),1.2)*(.2+.8*seed)*clamp(.85+broad*4.+blotch*1.5+streaks*3.2,.15,1.6);
+            a=pow(max(0.,1.-at.y*at.y),2.4)*(.25+.95*seed)*clamp(.9+broad*4.+blotch*1.5+streaks*3.2,.15,1.6);
             a*=smoothstep(0.,7.,min(at.x,size.x-at.x));
-            c=vec3(.036,.036,.038)*(1.+grain*2.+fine); a=clamp(a,0.,.72); polish=.7*(1.-snow);
+            c=vec3(.036,.036,.038)*(1.+grain*2.+fine); a=clamp(a,0.,.75); polish=.45*(1.-snow);
           }else if(kind==6){
             float r=length(at);
             float bump=step(.42,fract(at.x*4.5+.25))*step(.42,fract(at.y*4.5+.25));

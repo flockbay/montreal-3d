@@ -559,7 +559,7 @@ export function woodMaterial(bark: T.Texture | null, level: "near" | "middle") {
         ridges = 1. + ( ridges - 1. ) * 1.9;
         // Lichen and weather leave some sides paler, and furrows hold the dark.
         float weathered = texture2D( map, vMapUv * vec2( 1., .061 ) + .57 ).g / .23 - 1.;
-        diffuseColor.rgb *= vTintA * vec3( 1.32, 1.34, 1.34 ) * ( 1. + .22 * weathered ) * clamp( ridges * ridges * .5 + ridges * .42, .16, 1.9 );
+        diffuseColor.rgb *= vTintA * vec3( 1.28, 1.3, 1.31 ) * ( 1. + .22 * weathered ) * clamp( ridges * ridges * .5 + ridges * .42, .26, 1.9 );
         float settled = vOwn * smoothstep( .72, .9, dot( normalize( vNormal ), normalize( viewMatrix[ 1 ].xyz ) ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .8, .84, .9 ), snow * settled * .8 );`,
     });

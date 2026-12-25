@@ -71,7 +71,7 @@ vec3 asphaltColor(vec2 p, out float relief) {
   float cracked=textureTone(fractured,uv.yx*vec2(.23,.29)+warp,.35);
   float open=smoothstep(.0,.1,wear-.45*patches+load*1.4);
   float chips=max(-.12,textureTone(fractured,uv*.64,.35));
-  float shade=.9+grain*2.75+wear*1.5+load*1.2+patches*.65+chips*.95+cracked*open*2.25;
+  float shade=.86+grain*2.75+wear*1.5+load*1.2+patches*.65+chips*.95+cracked*open*2.25;
   // Close by, single stones stand out of the tar: pale worn heads and dark gaps.
   float stones=0.;
   if(close>0.){
@@ -81,7 +81,7 @@ vec3 asphaltColor(vec2 p, out float relief) {
   relief=grain*.008+cracked*open*.006+chips*.004+stones*close*.005;
   // Tar that lies bare shines more than dusty stone.
   polish=clamp(.34-shade*.12+wear*.8,.06,.4);
-  vec3 stain=mix(vec3(.134,.134,.133),vec3(.127,.132,.139),clamp(.5+load*3.+patches*1.5,0.,1.));
+  vec3 stain=mix(vec3(.131,.134,.137),vec3(.123,.131,.142),clamp(.5+load*3.+patches*1.5,0.,1.));
   return stain*clamp(shade,.21,2.1);
 }
 
