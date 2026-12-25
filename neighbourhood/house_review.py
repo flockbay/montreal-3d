@@ -2,10 +2,12 @@
 
 import argparse
 import json
+import math
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2 as cv
+import numpy as np
 
 from neighbourhood import house_drawing, house_lane, house_reader, house_roofs
 from neighbourhood.blind_review import compile_mesh, photograph, save
@@ -34,6 +36,23 @@ CORRECT = """
 You already measured this building. Another reader compared your answer with the photos and lists possible errors below. Check each one against the photos yourself. Fix the ones that are right, ignore the ones that are wrong, and leave everything else exactly as it was. Return the complete reading."""
 
 
+def cut(row, notes):
+    """The parts of a mapped wall whose lower wing is drawn as a wall of its own."""
+    parts = [w for w in notes["walls"] if w[0] == row["id"] or w[0].rpartition("w")[0] == row["id"]]
+    if len(parts) < 2:
+        return {}
+    a, b = np.array(row["a"], float), np.array(row["b"], float)
+    start = parts[0][1]
+    whole = parts[-1][2] - start
+    result = {}
+    for name, left, right, _ in parts:
+        ends = [(b + (a - b) * (v - start) / whole).tolist() for v in (right, left)]
+        result[name] = {**row, "id": name, "a": ends[0], "b": ends[1], "width": math.dist(*ends)}
+        if name != row["id"]:
+            result[name] |= {"parent": row.get("parent") or row["id"], "piece": True}
+    return result
+
+
 def elevations(root, readings, lanes={}, shared={}, usual={}):
     """Draw every house of a street, with its cameras in their true `lanes`.
 
@@ -52,13 +71,15 @@ def elevations(root, readings, lanes={}, shared={}, usual={}):
             shapes[key] = house_drawing.extended(front, notes[key]["extended"])
             plan = walls[key]
             plan["body"] = max((abs(w[3] - front["out"]) for w in homes[key]["walls"]), default=0)
-            plans[key] = plan
+            plans.update(walls)
+            shapes |= cut(shapes[key], notes[key])
             for r in hidden:
                 shapes[r["id"]], plans[r["id"]] = r, house_drawing.blank(plan, r["width"])
             continue
         walls, notes[key] = house_drawing.draw(homes[key], reading, level)
         for r in groups[key]:
             shapes[r["id"]] = house_drawing.extended(r, notes[key]["extended"])
+            shapes |= cut(shapes[r["id"]], notes[key])
         for left, right, step in joins(groups[key]):
             if step > 0.1:
                 close_return(walls[left], walls[right], 2, step * 100)

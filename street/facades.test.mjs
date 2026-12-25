@@ -16,6 +16,7 @@ import {
   frontageFrame,
   countAbove,
   cutsNearby,
+  strides,
   wallRing,
 } from "./app/villeray/facades.ts";
 import {
@@ -573,4 +574,20 @@ test("only what is thick enough to show is counted", () => {
   assert.equal(countAbove(thick, 0), 5);
   assert.equal(countAbove(thick, 0.5), 4);
   assert.equal(countAbove(thick, 3), 0);
+});
+
+test("a second outside stair starts where the first one has ended", () => {
+  const edge = (y) => [
+    [0, y, 1],
+    [1, y, 1],
+  ];
+  const heights = [3, 2, 2, 0, 3.2, 1, 0];
+  const steps = strides({ flight: heights.map(edge) });
+  assert.deepEqual(
+    steps.map(({ a, b }) => [a[0][1], b[0][1]]),
+    [[3, 2], [2, 2], [2, 0], [3.2, 1], [1, 0]],
+  );
+  assert.deepEqual(steps.map((s) => s.first), [true, false, false, true, false]);
+  assert.deepEqual(steps.map((s) => s.last), [false, false, true, false, true]);
+  assert.deepEqual(strides({ flight: [] }), []);
 });

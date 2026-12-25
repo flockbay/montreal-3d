@@ -24,6 +24,10 @@ class Second(unittest.TestCase):
         plain = {k: v for k, v in FIRST.items() if k not in ("stairs", "steps")}
         self.assertEqual(house_second.opened(house_second.closed(plain)), {**plain, "steps": {}})
 
+    def test_a_second_stair_and_a_lower_wing_survive_the_trip(self):
+        both = {**FIRST, "other_stairs": [{"course": "curve"}], "wings": [{"left": 1, "right": 2, "top": 3}]}
+        self.assertEqual(house_second.opened(house_second.closed(both)), both)
+
     def test_the_request_asks_for_every_field_the_drawing_uses(self):
         asked = house_second.SCHEMA["properties"]
         for name in ("openings", "trim", "insets", "site", "parts", "surfaces", "detail", "doors", "stairs", "steps"):
@@ -47,6 +51,13 @@ class Second(unittest.TestCase):
         self.assertEqual(house_second.settled(first, again)["stairs"], near)
         self.assertEqual(house_second.settled({**first, "stairs": {**near, "sure": False}}, again)["stairs"], far)
         self.assertEqual(house_second.settled(first, {"upper_stairs": []}), {"upper_stairs": []})
+
+    def test_a_stair_the_reviewer_found_plainly_wrong_is_read_again(self):
+        near, far = {"course": "curve", "sure": True}, {"course": "corner", "sure": True}
+        first, again = ({"upper_stairs": [1], "stairs": v} for v in (near, far))
+        for weight, kept in ((3, far), (2, near)):
+            note = {"differences": [{"part": "stairs", "weight": weight}]}
+            self.assertEqual(house_second.settled(first, again, note)["stairs"], kept)
 
 
 class Faults(unittest.TestCase):

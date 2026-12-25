@@ -44,6 +44,13 @@ def over_bays(plan):
     return [[b["left"], top, b["right"], b["top"]] for b in plan.get("bays", []) if b["top"] > top]
 
 
+def ways(plan, left, right, level):
+    """Where stairs leave one balcony: its `left` or `right` end, or a stretch of its front rail."""
+    if "accessDeck" not in plan:
+        return [plan["access"]] if plan.get("access") else []
+    return [s["access"] for s in (plan, plan.get("otherStair", {})) if s.get("accessDeck") == [left, right, level]]
+
+
 def on_section(openings, left, right, bay=None):
     """The openings of one section of the front, without those on the wall over a bay."""
     return [

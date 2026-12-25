@@ -2,6 +2,9 @@
 
 import math
 
+import numpy as np
+import shapely as sh
+
 # Centimetres. The camera stands on the street, a little lower than most yards, so feet measure too near the wall.
 BIAS = 25
 # How far off a measured distance from the wall usually is, when the bottom step is in sight and when it is not.
@@ -11,6 +14,10 @@ PITCH, SPREAD = 0.95, 0.2
 SPAN = 80
 # Two fronts this close, in metres, are next door to each other.
 TOUCHING = 2.0
+# Where a neighbour's wall is in the way of a stair: metres beside the front and before it.
+BESIDE, BEFORE = 0.5, 0.8
+# How far a stair that turns back under its balcony swings out from the end of it.
+SWING = 85
 # What it costs to draw a stair in another shape than the photo shows.
 UNLIKE = 8
 SHAPES = {"along": "along", "out": "front", "curve": "bend", "corner": "corner"}
@@ -47,6 +54,19 @@ def free(walls, wall):
     return ends
 
 
+def walled(homes, roofs):
+    """The sides on which the building next door stands before the front, given like the homes of `shared`."""
+    tree, found = sh.STRtree(roofs), {}
+    for key, a, b in homes:
+        a, b = np.array(a, float), np.array(b, float)
+        along = (a - b) / np.linalg.norm(a - b)
+        street = np.array([-along[1], along[0]])
+        for side, corner in (("left", b - along * BESIDE), ("right", a + along * BESIDE)):
+            if len(tree.query(sh.Point(corner + street * BEFORE), predicate="within")):
+                found.setdefault(key, set()).add(side)
+    return found
+
+
 def shared(homes):
     """The sides on which each home with a stair touches another home with one.
 
@@ -74,8 +94,48 @@ def bend(edge, way, aside, z, ahead):
     return [(edge + way * aside * math.sin(t), z + ahead * (1 - math.cos(t))) for t in turns]
 
 
+def swing(edge, way, aside, z, ahead, foot):
+    """Out from the end of the balcony and back, towards a foot that lies before it."""
+    turns = [i / 8 for i in range(9)]
+    return [
+        (edge + way * aside * math.sin(math.pi * t) + (foot - edge) * t**2, z + ahead * (1 - math.cos(math.pi / 2 * t)))
+        for t in turns
+    ]
+
+
 def length(line):
     return sum(math.dist(p, q) for p, q in zip(line, line[1:]))
+
+
+def returning(landing, stair, at, measured, yard, ends, lots, way, near, rise, count):
+    """A stair that leaves one end of its balcony and comes down before it, or None where there is no room."""
+    a, b, level, _, _ = landing
+    edge = b if way > 0 else a
+    wall, own = ((v[way > 0] - edge) * way for v in (ends, lots))
+    # A balcony that passes the forward part stands before it, and so does its stair.
+    aside = min(SWING, min(math.inf if wall < 0 else wall, own) - SPAN / 2 - 5)
+    if aside < 45:
+        return None
+    slack = SEEN if stair["foot_seen"] else GUESSED
+    found = []
+    for z in range(int(near) + 90, int(yard) - 29, 10):
+        foot = min(max(at(z), a + SPAN / 2), b - SPAN / 2)
+        line = swing(edge, way, aside, near, z - near, foot)
+        miss = 0 if measured is None else (z - max(measured, near)) / slack
+        found.append((((length(line) / rise - PITCH) / SPREAD) ** 2 + miss**2, line))
+    if not found:
+        return None
+    line = min(found, key=lambda v: v[0])[1]
+    return {"access": "right" if way > 0 else "left", "flight": [count, SPAN, falling(line, level, rise)]}
+
+
+def falling(line, level, rise):
+    """A line on the ground as a route that comes down evenly."""
+    whole, run, route = length(line), 0, []
+    for i, (x, z) in enumerate(line):
+        run += math.dist(line[i - 1], line[i]) if i else 0
+        route.append([round(x, 1), round(level + rise * run / whole, 1), round(z, 1)])
+    return route
 
 
 def climb(landing, start, stair, at, measured, yard, ends, middle=True, lots=(-math.inf, math.inf)):
@@ -89,6 +149,11 @@ def climb(landing, start, stair, at, measured, yard, ends, middle=True, lots=(-m
     near = max(45, out - 45)
     count = max(6, round(rise / 20))
     way = {"left": -1, "right": 1}.get(stair["side"]) or (1 if at(near + 100) >= (a + b) / 2 else -1)
+    leaving = {"left_end": -1, "right_end": 1}.get(stair.get("leaves"), way)
+    if leaving != way and stair["course"] != "out":
+        back = returning(landing, stair, at, measured, yard, ends, lots, leaving, near, rise, count)
+        if back:
+            return back
     edge = b if way > 0 else a
     # A balcony that passes the forward part stands before it, and so does its stair.
     limit = (ends[way > 0] - edge) * way
@@ -137,8 +202,4 @@ def climb(landing, start, stair, at, measured, yard, ends, middle=True, lots=(-m
         head, turn, foot = line
         route = [[head[0], level, head[1]], [turn[0], level, turn[1]], [foot[0], 860, foot[1]]]
         return {"access": opening, "landingFlight": [count, SPAN, route]}
-    whole, run, route = length(line), 0, []
-    for i, (x, z) in enumerate(line):
-        run += math.dist(line[i - 1], line[i]) if i else 0
-        route.append([round(x, 1), round(level + rise * run / whole, 1), round(z, 1)])
-    return {"access": opening, "flight": [count, SPAN, route]}
+    return {"access": opening, "flight": [count, SPAN, falling(line, level, rise)]}

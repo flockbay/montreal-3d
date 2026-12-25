@@ -3,6 +3,7 @@ import unittest
 
 from neighbourhood import house_drawing as hd
 from neighbourhood.block_architect import construct
+from neighbourhood.house_review import cut
 
 HOUSE = {
     "origin": -4.0,
@@ -380,6 +381,56 @@ class EntranceStepsTest(unittest.TestCase):
         self.assertLessEqual(deck[0], x - width / 2)
         self.assertGreaterEqual(deck[1], x + width / 2)
 
+
+    def garage_beside(self, **wing):
+        found = [
+            opening("w", "window", "window", 1, 2, 4, 5.4, 2), opening("g", "garage", "garage", 6, 7.6, 0, 2.2),
+        ]
+        wing = {"left": px(5.6), "right": px(8), "top": py(3.2), "band": None, "band_bottom": None, **wing}
+        return hd.draw(HOUSE, reading(openings=found, wings=[wing]))
+
+    def test_lower_wing_has_a_wall_and_a_roof_of_its_own(self):
+        plans, notes = self.garage_beside(band="#aa4433")
+        self.assertEqual(notes["wings"], ["f1w0"])
+        self.assertEqual([w[0] for w in notes["walls"]], ["f1", "f1w0"])
+        self.assertEqual(plans["f1"]["wall"], [200, 60, 760, 860])
+        self.assertEqual(plans["f1w0"]["wall"], [200, 540, 440, 860])
+        self.assertEqual([o[0] for o in plans["f1w0"]["openings"]], ["garage"])
+        self.assertEqual([o[0] for o in plans["f1"]["openings"]], ["sash"])
+        self.assertEqual(plans["f1w0"]["eaves"][0][5], "#aa4433")
+        self.assertNotIn("eaves", plans["f1"])
+
+    def test_wing_never_cuts_its_own_door(self):
+        plans, _ = self.garage_beside(top=py(1))
+        self.assertLessEqual(plans["f1w0"]["wall"][1], 860 - 240)
+
+    def test_mapped_wall_is_cut_where_its_wing_begins(self):
+        _, notes = self.garage_beside()
+        parts = cut(dict(id="f1", a=[8.0, 0.0], b=[0.0, 0.0], width=8.0, roof=1, name="x"), notes)
+        self.assertEqual((parts["f1"]["b"], parts["f1"]["a"]), ([0.0, 0.0], [5.6, 0.0]))
+        self.assertEqual((parts["f1w0"]["a"], parts["f1w0"]["parent"], parts["f1w0"]["piece"]), ([8.0, 0.0], "f1", True))
+
+    def test_home_without_a_wing_keeps_its_wall(self):
+        _, notes = hd.draw(HOUSE, reading())
+        self.assertEqual(cut(dict(id="f1", a=[8.0, 0.0], b=[0.0, 0.0]), notes), {})
+
+    def test_two_balconies_each_get_their_stair(self):
+        decks = [platform(0.6, 2.4, 3.2, 1.2), platform(5.6, 7.4, 3.2, 1.2)]
+        stairs = [dict(head_x=px(x), level=py(3.2), foot_x=px(f), shape="straight", foot_direction="right") for x, f in ((2, 3.4), (6, 5))]
+        close = dict(foot_x=px(3.4), foot_y=py(-0.2), foot_seen=True, course="along", side="right", leaves="right_end", bend=0, treads="#888888", rails="#222222", closed=False, sure=True)
+        plans, _ = hd.draw(HOUSE, reading(balconies=decks, upper_stairs=stairs, stairs=close))
+        plan = plans["f1"]
+        self.assertEqual((plan["access"], plan["otherStair"]["access"]), ("right", "left"))
+        steps = construct(plan, 8)["flight"]
+        jumps = [i for i in range(1, len(steps)) if steps[i][0][1] > steps[i - 1][0][1] + 0.01]
+        self.assertEqual(len(jumps), 1)
+        self.assertAlmostEqual(steps[jumps[0]][0][1], 3.2, delta=0.1)
+
+    def test_stairs_that_meet_share_their_last_run(self):
+        first = {"landingFlight": [16, 80, [[250, 500, 75], [420, 500, 75], [420, 860, 300]]]}
+        other = {"landingFlight": [16, 80, [[640, 500, 75], [460, 500, 75], [460, 860, 280]]]}
+        hd.meeting(first, other)
+        self.assertEqual(other["landingFlight"][2], [[640, 500, 75], [420, 500, 75], [420, 860, 300]])
 
 if __name__ == "__main__":
     unittest.main()

@@ -137,18 +137,11 @@ export function sidewalkGeometry(
   cz: number,
   known = new Map<Point[][], Paved>(),
 ) {
-  const near = [...sidewalksAround(walks, heights, cx, cz, known)];
-  const g = new T.BufferGeometry();
-  ["position", "uv", "normal"].forEach((name, k) => {
-    const whole = new Float32Array(near.reduce((n, parts) => n + parts[k].length, 0));
-    let at = 0;
-    for (const parts of near) {
-      whole.set(parts[k], at);
-      at += parts[k].length;
-    }
-    g.setAttribute(name, new T.BufferAttribute(whole, name === "uv" ? 2 : 3));
+  return joined([...sidewalksAround(walks, heights, cx, cz, known)], {
+    position: 3,
+    uv: 2,
+    normal: 3,
   });
-  return g;
 }
 /** The sidewalks around a place, one by one. Those made before come from `known`. */
 export function* sidewalksAround(
@@ -270,6 +263,10 @@ function clip(poly: T.Vector2[], distance: (p: T.Vector2) => number) {
   return result;
 }
 
+/** The surface of one forecourt, with the approaches that cross it. */
+type Laid = { crossed: string; parts: Float32Array[] };
+
+/** The forecourts around a place. What is already `known` of a forecourt is used again. */
 export function forecourtGeometry(
   yards: Yard[],
   heights: number[],
@@ -277,75 +274,121 @@ export function forecourtGeometry(
   cz: number,
   range = 110,
   approaches: Approach[] = [],
+  known = new Map<Yard, Laid>(),
+) {
+  return joined(
+    [...forecourtsAround(yards, heights, cx, cz, range, approaches, known)],
+    { position: 3, uv: 2, finish: 1, normal: 3 },
+  );
+}
+/** The forecourts around a place, one by one. Those made before come from `known`. */
+export function* forecourtsAround(
+  yards: Yard[],
+  heights: number[],
+  cx: number,
+  cz: number,
+  range: number,
+  approaches: Approach[],
+  known: Map<Yard, Laid>,
+) {
+  for (const yard of yards) {
+    const [, , x, z] = yard;
+    if (Math.abs(x - cx) > range || Math.abs(z - cz) > range) {
+      known.delete(yard);
+      continue;
+    }
+    const own = approaches.filter(
+      (path) => Math.abs(x - path.x) <= 0.012 && Math.abs(z - path.z) <= 0.012,
+    );
+    const crossed = JSON.stringify(own);
+    let laid = known.get(yard);
+    if (laid?.crossed !== crossed)
+      known.set(yard, (laid = { crossed, parts: forecourt(yard, heights, own) }));
+    yield laid!.parts;
+  }
+}
+/** One geometry of many pieces, which list their attributes in the order of `sizes`. */
+function joined(pieces: Float32Array[][], sizes: Record<string, number>) {
+  const g = new T.BufferGeometry();
+  Object.entries(sizes).forEach(([name, size], k) => {
+    const whole = new Float32Array(pieces.reduce((n, parts) => n + parts[k].length, 0));
+    let at = 0;
+    for (const parts of pieces) {
+      whole.set(parts[k], at);
+      at += parts[k].length;
+    }
+    g.setAttribute(name, new T.BufferAttribute(whole, size));
+  });
+  return g;
+}
+function forecourt(
+  [id, angle, x, z, depth, rings]: Yard,
+  heights: number[],
+  approaches: Approach[],
 ) {
   const positions: number[] = [],
     uv: number[] = [],
     finish: number[] = [];
-  for (const [id, angle, x, z, depth, rings] of yards) {
-    if (Math.abs(x - cx) > range || Math.abs(z - cz) > range) continue;
-    const dx = Math.cos(angle),
-      dz = Math.sin(angle);
-    const contours = rings.map((r) => r.map(([x, z]) => new T.Vector2(x, z)));
-    const triangles = T.ShapeUtils.triangulateShape(
-      contours[0],
-      contours.slice(1),
-    );
-    const coords = contours.flat();
-    let material = id;
-    function vertex([a, b, y]: Vertex) {
-      positions.push(a, pavementHeight(heights, a, b) + y, b);
-      uv.push((a - x) * dx + (b - z) * dz, (a - x) * dz - (b - z) * dx);
-      finish.push(material);
-    }
-    function face(poly: Vertex[]) {
-      subdivide(poly, 0, (part) => {
-        for (let i = 2; i < part.length; i++) {
-          vertex(part[0]);
-          vertex(part[i]);
-          vertex(part[i - 1]);
-        }
-      });
-    }
-    function top(p: T.Vector2): Vertex {
-      const v = (p.x - x) * dz - (p.y - z) * dx;
-      return [p.x, p.y, v > depth * 0.5 ? sidewalkRise - 0.009 : 0.019, 0];
-    }
-    for (const tri of triangles) face(tri.map((i) => top(coords[i])));
-    for (const loop of contours)
-      for (const [i, p] of loop.entries()) {
-        const q = loop[(i + 1) % loop.length];
-        face([top(p), top(q), [q.x, q.y, -0.015, 0], [p.x, p.y, -0.015, 0]]);
+  const dx = Math.cos(angle),
+    dz = Math.sin(angle);
+  const contours = rings.map((r) => r.map(([x, z]) => new T.Vector2(x, z)));
+  const triangles = T.ShapeUtils.triangulateShape(
+    contours[0],
+    contours.slice(1),
+  );
+  const coords = contours.flat();
+  let material = id;
+  function vertex([a, b, y]: Vertex) {
+    positions.push(a, pavementHeight(heights, a, b) + y, b);
+    uv.push((a - x) * dx + (b - z) * dz, (a - x) * dz - (b - z) * dx);
+    finish.push(material);
+  }
+  function face(poly: Vertex[]) {
+    subdivide(poly, 0, (part) => {
+      for (let i = 2; i < part.length; i++) {
+        vertex(part[0]);
+        vertex(part[i]);
+        vertex(part[i - 1]);
       }
-    material = 9;
-    for (const path of approaches) {
-      if (Math.abs(x - path.x) > 0.012 || Math.abs(z - path.z) > 0.012)
-        continue;
-      const offset = (p: T.Vector2) => (p.x - x) * dx + (p.y - z) * dz - path.u;
-      const from = (p: T.Vector2) =>
-        (p.x - x) * dz - (p.y - z) * dx - path.start;
-      for (const tri of triangles) {
-        let poly = clip(
-          tri.map((i) => coords[i]),
-          from,
-        );
-        poly = clip(poly, (p) => path.width * 0.5 - offset(p));
-        poly = clip(poly, (p) => path.width * 0.5 + offset(p));
-        if (poly.length < 3) continue;
-        const surface = (p: T.Vector2): Vertex => [
-          p.x,
-          p.y,
-          sidewalkRise + 0.007,
-          0,
-        ];
-        face(poly.map(surface));
-        for (const [i, p] of poly.entries()) {
-          const q = poly[(i + 1) % poly.length];
-          if (
-            Math.abs(Math.abs(offset(p) + offset(q)) - path.width) < 0.001 ||
-            Math.abs(from(p) + from(q)) < 0.001
-          )
-            face([surface(p), surface(q), [q.x, q.y, 0, 0], [p.x, p.y, 0, 0]]);
-        }
+    });
+  }
+  function top(p: T.Vector2): Vertex {
+    const v = (p.x - x) * dz - (p.y - z) * dx;
+    return [p.x, p.y, v > depth * 0.5 ? sidewalkRise - 0.009 : 0.019, 0];
+  }
+  for (const tri of triangles) face(tri.map((i) => top(coords[i])));
+  for (const loop of contours)
+    for (const [i, p] of loop.entries()) {
+      const q = loop[(i + 1) % loop.length];
+      face([top(p), top(q), [q.x, q.y, -0.015, 0], [p.x, p.y, -0.015, 0]]);
+    }
+  material = 9;
+  for (const path of approaches) {
+    const offset = (p: T.Vector2) => (p.x - x) * dx + (p.y - z) * dz - path.u;
+    const from = (p: T.Vector2) =>
+      (p.x - x) * dz - (p.y - z) * dx - path.start;
+    for (const tri of triangles) {
+      let poly = clip(
+        tri.map((i) => coords[i]),
+        from,
+      );
+      poly = clip(poly, (p) => path.width * 0.5 - offset(p));
+      poly = clip(poly, (p) => path.width * 0.5 + offset(p));
+      if (poly.length < 3) continue;
+      const surface = (p: T.Vector2): Vertex => [
+        p.x,
+        p.y,
+        sidewalkRise + 0.007,
+        0,
+      ];
+      face(poly.map(surface));
+      for (const [i, p] of poly.entries()) {
+        const q = poly[(i + 1) % poly.length];
+        if (
+          Math.abs(Math.abs(offset(p) + offset(q)) - path.width) < 0.001 ||
+          Math.abs(from(p) + from(q)) < 0.001
+        )
+          face([surface(p), surface(q), [q.x, q.y, 0, 0], [p.x, p.y, 0, 0]]);
       }
     }
   }
@@ -354,5 +397,7 @@ export function forecourtGeometry(
   g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   g.setAttribute("finish", new T.Float32BufferAttribute(finish, 1));
   g.computeVertexNormals();
-  return g;
+  return ["position", "uv", "finish", "normal"].map(
+    (name) => g.attributes[name].array as Float32Array,
+  );
 }

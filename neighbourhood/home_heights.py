@@ -175,6 +175,7 @@ if __name__ == "__main__":
     argparse.ArgumentParser(description=__doc__).parse_args()
     district = json.loads(gzip.decompress(PUBLIC.read_bytes()))
     drawings = json.loads(gzip.decompress(PUBLIC.with_name("facades.bin").read_bytes()))
-    drawn = {d["name"]: d["height"] for d in drawings if not d.get("side")}
+    # A home's lower wings say nothing about the height of its main roof.
+    drawn = {d["name"]: d["height"] for d in sorted(drawings, key=lambda d: not d.get("piece")) if not d.get("side")}
     print(measure(district, Survey(), drawn), "homes get their own height")
     save(district)

@@ -5,6 +5,7 @@ import {
   driveSpecs,
   frontages,
   frontageFrame,
+  strides,
   walkways,
   type Cut,
   type Drawing,
@@ -574,9 +575,7 @@ export function joinery(
         yardFront(part, d, frame, streets, height, box, rod, planted);
       const lift = ([x, y, z]: XYZ, h: number): XYZ => [x, y + h, z];
       const iron = d.stair?.[2] ?? d.iron;
-      for (let i = 1; i < d.flight.length && !d.full; i++) {
-        const a = d.flight[i - 1],
-          b = d.flight[i];
+      for (const { a, b, first, last } of d.full ? [] : strides(d)) {
         for (const side of [0, 1]) {
           const p = a[side],
             q = b[side];
@@ -591,9 +590,9 @@ export function joinery(
             (p[1] + q[1]) / 2,
             (p[2] + q[2]) / 2,
           ];
-          rod(lift(p, -0.09), lift(p, 0.98), i === 1 ? 0.052 : 0.032, iron);
+          rod(lift(p, -0.09), lift(p, 0.98), first ? 0.052 : 0.032, iron);
           rod(lift(mid, -0.09), lift(mid, 0.98), 0.021, iron);
-          if (i === d.flight.length - 1) rod(q, lift(q, 0.98), 0.052, iron);
+          if (last) rod(q, lift(q, 0.98), 0.052, iron);
         }
       }
     }
@@ -791,9 +790,7 @@ export function joinery(
             sheetColors.push(paint.r, paint.g, paint.b);
           }
       }
-      for (let i = 1; i < d.flight.length; i++) {
-        const a = d.flight[i - 1],
-          b = d.flight[i];
+      for (const { a, b } of strides(d)) {
         const top = b[0][1] + (a[0][1] - b[0][1]) * 0.52;
         const outline = [a[0], a[1], b[1], b[0]];
         const vertices = [top, top - 0.048].flatMap((h) =>

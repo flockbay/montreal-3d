@@ -107,6 +107,21 @@ export type Sign = [
 export type SignLook = [font: string, small: string, edge: string];
 export type Drawings = Map<Face, Drawing>;
 
+/** The steps between the edges of the outside stairs. A second stair starts higher than the first one ended. */
+export function strides({ flight }: Pick<Drawing, "flight">) {
+  const higher = (i: number) => flight[i][0][1] > flight[i - 1][0][1] + 0.01;
+  return flight.slice(1).flatMap((b, k) =>
+    higher(k + 1)
+      ? []
+      : {
+          a: flight[k],
+          b,
+          first: !k || higher(k),
+          last: k + 2 === flight.length || higher(k + 2),
+        },
+  );
+}
+
 export const driveSpecs = (d: Drawing) =>
   d.drives ?? (d.drive ? [d.drive] : []);
 

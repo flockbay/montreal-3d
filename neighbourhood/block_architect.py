@@ -154,6 +154,13 @@ def flight(spec):
     ]
 
 
+def climbed(plan):
+    """The edges of a stair from top to foot. A second stair follows the first and starts higher than it ended."""
+    if "landingFlight" in plan:
+        return landing_flight(plan["landingFlight"])
+    return flight(plan["flight"]) if "flight" in plan else []
+
+
 DOORS = ("glazed", "small", "side", "double", "slider")
 
 
@@ -736,7 +743,7 @@ def construct(plan, width):
                     )
             continue
         height = plan.get("postHeight", 64) if low else plan.get("railHeight", 87)
-        access = plan.get("access") if style == "access" else None
+        ways = house_blocks.ways(plan, a, b, y) if style == "access" else []
         if plan.get("band") and style == "access":
             for j in range(a + 3, b, 9):
                 box(j, y + thick / 2, z, 1.6, thick, 2, "#625746")
@@ -751,7 +758,7 @@ def construct(plan, width):
                 continue
             if (aside == "left" and x == a + 4) or (aside == "right" and x == b - 4):
                 continue
-            if (access == "left" and x == a + 4) or (access == "right" and x == b - 4):
+            if ("left" in ways and x == a + 4) or ("right" in ways and x == b - 4):
                 continue
             rail(
                 (x, y, 3),
@@ -769,8 +776,9 @@ def construct(plan, width):
             continue
         if not low:
             guard = plan.get("guard", iron)
-            if isinstance(access, list):
-                for start, end in [(a + 4, access[0]), (access[1], b - 4)]:
+            gaps = sorted(w for w in ways if isinstance(w, list))
+            if gaps:
+                for start, end in zip([a + 4, *(g[1] for g in gaps)], [*(g[0] for g in gaps), b - 4]):
                     if end - start > 3:
                         rail(
                             (start, y, z - 3),
@@ -932,11 +940,7 @@ def construct(plan, width):
     return {
         "slender": plan.get("slender", False),
         "ashlar": plan.get("ashlar", False),
-        "flight": landing_flight(plan["landingFlight"])
-        if "landingFlight" in plan
-        else flight(plan["flight"])
-        if "flight" in plan
-        else None,
+        "flight": [edge for stair in (plan, plan.get("otherStair", {})) for edge in climbed(stair)] or None,
         **({"stair": plan["stair"]} if "stair" in plan else {}),
         "iron": iron,
         "brick": plan["brick"],

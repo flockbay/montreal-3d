@@ -1,6 +1,8 @@
 import math
 import unittest
 
+import shapely as sh
+
 from neighbourhood import house_climb
 
 DECK = [200, 600, 500, 1.2, "access"]
@@ -117,6 +119,27 @@ class ClimbTest(unittest.TestCase):
     def test_stair_without_room_is_refused(self):
         self.assertIsNone(house_climb.climb(DECK, 400, stair(), lambda z: 610, 100, 200, [-math.inf, 650]))
 
+
+    def test_stair_that_turns_back_leaves_the_end_the_photo_shows(self):
+        for leaves, x, way in (("left_end", 5.0, -1), ("right_end", 3.0, 1)):
+            made = self.climb(x, 2.6, leaves=leaves, side="right" if way < 0 else "left")
+            route = made["flight"][2]
+            self.assertEqual(made["access"], leaves.partition("_")[0])
+            edge = 200 if way < 0 else 600
+            self.assertGreater(max((p[0] - edge) * way for p in route), 30)
+            self.assertLess((route[-1][0] - edge) * way, 0)
+
+    def test_stair_turns_back_only_where_there_is_room_beside_the_balcony(self):
+        s = stair(**seen(5.0, 2.6, self.eye), leaves="left_end")
+        made = house_climb.climb(DECK, 400, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), 480, FREE, lots=[150, math.inf])
+        self.assertEqual(made["access"], "right")
+
+    def test_neighbour_standing_before_the_front_closes_that_side(self):
+        # The street lies towards positive z, and `b` is the left end of a front.
+        front = [("k", [0.0, 0.0], [-8.0, 0.0])]
+        a, b = front[0][1:]
+        self.assertEqual(house_climb.walled(front, [sh.box(-15, -9, -8, 3)]), {"k": {"left"}})
+        self.assertEqual(house_climb.walled(front, [sh.box(-15, -9, -8, 0), sh.box(0, -9, 6, 0)]), {})
 
 if __name__ == "__main__":
     unittest.main()

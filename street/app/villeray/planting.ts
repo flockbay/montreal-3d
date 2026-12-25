@@ -1,5 +1,5 @@
 import { Color, SRGBColorSpace } from "three";
-import type { Drawing } from "./facades";
+import { strides, type Drawing } from "./facades.ts";
 
 type XYZ = [number, number, number];
 // A leafy or stony lump: place before the front, width, height, colour and shape.
@@ -44,8 +44,8 @@ function obstacles(d: Drawing) {
     else if (y - h / 2 < 0.6 && depth > 0.12 && w > 0.3 && z + depth / 2 > 0.35)
       spots.push([x - w / 2, x + w / 2, z - depth / 2, z + depth / 2]);
   });
-  for (let i = 1; i < d.flight.length; i++) {
-    const corners = [...d.flight[i - 1], ...d.flight[i]];
+  for (const { a, b } of strides(d)) {
+    const corners = [...a, ...b];
     if (corners[0][1] > 2) continue;
     const xs = corners.map((p) => p[0]),
       zs = corners.map((p) => p[2]);

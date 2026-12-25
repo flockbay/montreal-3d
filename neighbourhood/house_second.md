@@ -10,6 +10,11 @@ This building was already measured, and a drawing was made from the answer. A re
 - An opening that is in the reading but absent from the drawing did not fit. See whether its box, its floor or the ground line is wrong.
 - Trees and cars were left out of the drawing on purpose. Its light and camera differ from the photo's.
 
+Two things the first reading could not say:
+
+- `wings`: a part of THIS building at its left or right end whose roof is clearly lower than the main roof, such as a one-storey garage beside a two-storey house, with open sky or another building seen above it. Without an entry the drawing carries the wall up to the main roof there. `left`, `right` and `top` are its box in `front`, `band` the colour of a sloping strip of shingles or metal along its top, or null, and `band_bottom` where that strip ends. The openings of a wing stay in `openings`. Most buildings have none.
+- `stairs`: one entry for each stair of `upper_stairs` that comes down to the ground, in the same order. Two balconies can each have a stair, or two stairs can meet at one landing and share the last run: give both, with the same foot. `leaves` decides on which end of the balcony the stair is drawn, even when its foot then turns back below the balcony.
+
 Return the complete reading, unchanged parts included. Every coordinate is in pixels of `front`. `large` shows the same wall bigger: look at it, but never measure in it.
 
 The reading also holds what was seen in closer photos. The notes below describe those fields. Where they speak of other pictures or of answering for one door only, that no longer applies: use the pictures you have, and keep an entry for every opening, door and flight of steps.

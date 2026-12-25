@@ -1,6 +1,6 @@
 import type { Park } from "./park";
 import { yardMaterials } from "./forecourts";
-import { forecourtGeometry, type Approach, type Yard } from "./slabs";
+import { forecourtGeometry, forecourtsAround, type Approach, type Yard } from "./slabs";
 import { blades } from "./grass";
 import { land, landBody, landGlsl } from "./land";
 import { pavingScans, surfaceShader } from "../paving";
@@ -157,8 +157,10 @@ export function pavement(
  `,
     );
   };
-  // What is known of each sidewalk around the last place.
+  // What is known of each sidewalk and forecourt around the last place.
   const paved: Parameters<typeof sidewalkGeometry>[4] = new Map();
+  const yarded: Parameters<typeof forecourtsAround>[6] = new Map();
+  const reach = 110;
   return {
     scans,
     sidewalk,
@@ -177,8 +179,9 @@ export function pavement(
           data.heights,
           x,
           z,
-          110,
+          reach,
           approaches,
+          yarded,
         );
       }
       if (laid.x !== x || laid.y !== z) {
@@ -195,6 +198,8 @@ export function pavement(
     /** Lays and paints the ground around a place, a little at a time. */
     *move(x: number, z: number, approaches: Approach[]): Chore {
       for (const _ of sidewalksAround(walks, data.heights, x, z, paved)) yield;
+      for (const _ of forecourtsAround(yards, data.heights, x, z, reach, approaches, yarded)) yield;
+      yield;
       this.lay(x, z, approaches);
       yield;
       this.update(x, z);

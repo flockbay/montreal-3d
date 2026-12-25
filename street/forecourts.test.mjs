@@ -132,3 +132,25 @@ test("each material has a source, scale, tint and relief", () => {
     assert.ok(readFileSync("public/greenery/" + name + ".webp").length > 0);
   }
 });
+
+test("a step uses the forecourts it knows, and makes again those with another path", () => {
+  const read = (file) => JSON.parse(gunzipSync(readFileSync("public/" + file)));
+  const { heights } = read("district/district.bin"),
+    yards = read("greenery/yards.bin");
+  const known = new Map(),
+    [, , x, z] = yards[0],
+    path = [{ x, z, u: 0, width: 1.2, start: 0 }];
+  const at = (cx, paths, memory) =>
+    forecourtGeometry(yards, heights, cx, z, 60, paths, memory).attributes;
+  at(x, [], known);
+  for (const [cx, paths] of [
+    [x + 30, []],
+    [x + 30, path],
+    [x, []],
+  ]) {
+    const stepped = at(cx, paths, known),
+      fresh = at(cx, paths);
+    for (const name of ["position", "uv", "finish", "normal"])
+      assert.deepEqual(stepped[name].array, fresh[name].array);
+  }
+});

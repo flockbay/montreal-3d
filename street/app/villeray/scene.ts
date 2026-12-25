@@ -272,6 +272,35 @@ export async function start(
   world.add(lanes);
   const dome = skyDome(phone, refresh);
   world.add(dome);
+  // What needs no homes is made while the worker opens them.
+  const water =
+    fields && openWater(data, fields, paths, dome.uniforms, light, phone);
+  const y = (x: number, z: number) => height(data.heights, x, z);
+  const bikeRoutes = network(streets.routes, y);
+  const hits = data.buildings.map((b) => {
+    let r = 0;
+    for (const a of b.rings[0])
+      r = Math.max(r, Math.hypot(a[0] - b.center[0], a[1] - b.center[1]));
+    return { b, r };
+  });
+  const standing = hits.map(({ b, r }) => ({
+    center: b.center,
+    reach: r,
+    base: y(...b.center),
+    parts: b.homes ?? [{ h: b.h, rings: b.rings }],
+  }));
+  const cell = 32;
+  const around = new Map<string, typeof hits>();
+  for (const hit of hits) {
+    const [x, z] = hit.b.center;
+    for (let i = Math.floor((x - hit.r) / cell); i * cell <= x + hit.r; i++)
+      for (let j = Math.floor((z - hit.r) / cell); j * cell <= z + hit.r; j++) {
+        const key = i + "," + j;
+        around.set(key, [...(around.get(key) ?? []), hit]);
+      }
+  }
+  const names = labelAnchors(streets.names);
+  const poisedEarly = [lens.develop(camera), lens.prepare(world, camera)];
   const { homes: faces, shops: lent, guests } = await crew.opened;
   signal.throwIfAborted();
   const drawings = bindDrawings(data.buildings, faces);
@@ -384,8 +413,6 @@ export async function start(
   life.bikes.then((places) => {
     if (places && !signal.aborted) fronts.avoid(places);
   });
-  const water =
-    fields && openWater(data, fields, paths, dome.uniforms, light, phone);
   if (water) world.add(water);
   const orbit = new OrbitControls(camera, canvas);
   orbit.disconnect();
@@ -404,7 +431,6 @@ export async function start(
   const keys = new Set<string>();
   // Whether the view changed since a picture of it was kept.
   let unkept = true;
-  const y = (x: number, z: number) => height(data.heights, x, z);
   const params = new URLSearchParams(location.search);
   const weather: Record<
     Season,
@@ -472,22 +498,9 @@ export async function start(
     refresh();
   }
   paths.bikes = params.get("bikes") === "1";
-  const bikeRoutes = network(streets.routes, y);
   world.add(bikeRoutes);
   let poles: T.Group | undefined,
     showSigns = true;
-  const hits = data.buildings.map((b) => {
-    let r = 0;
-    for (const a of b.rings[0])
-      r = Math.max(r, Math.hypot(a[0] - b.center[0], a[1] - b.center[1]));
-    return { b, r };
-  });
-  const standing = hits.map(({ b, r }) => ({
-    center: b.center,
-    reach: r,
-    base: y(...b.center),
-    parts: b.homes ?? [{ h: b.h, rings: b.rings }],
-  }));
   const outside = (x: number, z: number) =>
     !inside([x, z], data.jarry.pond) &&
     !park?.solid(x, z) &&
@@ -498,16 +511,6 @@ export async function start(
         Math.abs(b.center[1] - z) <= r &&
         inside([x, z], b.rings),
     );
-  const cell = 32;
-  const around = new Map<string, typeof hits>();
-  for (const hit of hits) {
-    const [x, z] = hit.b.center;
-    for (let i = Math.floor((x - hit.r) / cell); i * cell <= x + hit.r; i++)
-      for (let j = Math.floor((z - hit.r) / cell); j * cell <= z + hit.r; j++) {
-        const key = i + "," + j;
-        around.set(key, [...(around.get(key) ?? []), hit]);
-      }
-  }
   // A roof well above the line of sight covers this point of the road.
   function covered(x: number, z: number) {
     const dx = camera.position.x - x,
@@ -524,7 +527,6 @@ export async function start(
     }
     return false;
   }
-  const names = labelAnchors(streets.names);
   const pen = lettering.getContext("2d")!;
   const lettersFont = getComputedStyle(canvas).fontFamily;
   // Each name is drawn once, then stamped along its street on every frame.
@@ -1393,7 +1395,7 @@ export async function start(
   });
   setSeason(resumed?.season ?? seasonFrom(params.get("season")));
   // Every shader is asked for before the first picture, which then need not wait for any.
-  const prepared = Promise.all([lens.develop(camera), lens.prepare(world, camera)]);
+  const prepared = Promise.all([...poisedEarly, lens.prepare(world, camera)]);
   await Promise.all([blocks.first, monuments.first]);
   signal.throwIfAborted();
   await Promise.all([prepared, lens.prepare(world, camera)]);

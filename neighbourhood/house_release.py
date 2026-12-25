@@ -222,7 +222,9 @@ def drawings(root, readings, roofs, district=None, lanes={}, shared={}, usual={}
     """
     rows = {r["id"]: r for r in json.loads((root / "input.json").read_bytes())}
     plans, notes, shapes = elevations(root, readings, lanes, shared, usual)
-    skipped = half_read({k: p for k, p in plans.items() if "side" not in rows[k]}, {k: r.get("parent") or k for k, r in rows.items()})
+    rows |= {key: shape for key, shape in shapes.items() if key not in rows}
+    wings = {name for note in notes.values() for name in note["wings"]}
+    skipped = half_read({k: p for k, p in plans.items() if "side" not in rows[k] and k not in wings}, {k: r.get("parent") or k for k, r in rows.items()})
     if district:
         skipped |= held_back(root, readings, rows, plans, notes, roofs, district).keys()
     if skipped:
@@ -239,9 +241,10 @@ def drawings(root, readings, roofs, district=None, lanes={}, shared={}, usual={}
             shape = moved(shape, bump)
             plan["body"] = max(bump, plan.get("body", 0) + bump)
             limit = ((home.get("curb") or 9) - bump) * 100 - 40
-            for stair in {"flight", "landingFlight"} & plan.keys():
-                count, span, route = plan[stair]
-                plan[stair] = [count, span, shortened(route, limit)]
+            for stair in (plan, plan.get("otherStair", {})):
+                for shape_of in {"flight", "landingFlight"} & stair.keys():
+                    count, span, route = stair[shape_of]
+                    stair[shape_of] = [count, span, shortened(route, limit)]
         d = compile_mesh(shape, plan) | {"name": row["name"]}
         if plan.get("hidden"):
             # Another front stands before this mapped wall, which only keeps its colour.
@@ -400,7 +403,11 @@ def release(streets, refused=()):
     ]
     lanes = house_lane.lanes(homes, surveyed([root for root, _ in streets]))
     usual = house_lane.lanes(homes)
-    shared = house_climb.shared([v for root, readings in read.items() for v in climbing(root, readings)])
+    ends = [v for root, readings in read.items() for v in climbing(root, readings)]
+    shared = house_climb.shared(ends)
+    volumes = [sh.Polygon(b["rings"][0], b["rings"][1:]).buffer(0) for b in district["buildings"]]
+    for key, sides in house_climb.walled(ends, volumes).items():
+        shared.setdefault(key, set()).update(sides)
     for root, run in streets:
         readings = read[root]
         placed = {}

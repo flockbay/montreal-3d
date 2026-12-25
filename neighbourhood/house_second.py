@@ -8,7 +8,7 @@ from pathlib import Path
 import cv2 as cv
 
 from neighbourhood import house_detail, house_doors, house_stairs, house_steps, house_whole
-from neighbourhood.house_reader import MODEL, VIEWS, ask, many, photos, picture, text, thing
+from neighbourhood.house_reader import MAYBE, MODEL, NUMBER, VIEWS, ask, many, photos, picture, text, thing
 from neighbourhood.house_trim import merged
 
 HERE = Path(__file__).parent
@@ -18,6 +18,7 @@ SCHEMA = thing(
     doors=house_doors.SCHEMA["properties"]["doors"],
     stairs=many(house_stairs.SCHEMA),
     steps=house_steps.SCHEMA["properties"]["doors"],
+    wings=many(thing(left=NUMBER, right=NUMBER, top=NUMBER, band={"type": ["string", "null"]}, band_bottom=MAYBE)),
 )
 CLOSER = {"detail": house_detail, "doors": house_doors, "stairs": house_stairs, "steps": house_steps}
 
@@ -34,18 +35,26 @@ def faults(note):
 
 def closed(reading):
     """A reading as the request writes it, with lists where the drawing uses names."""
-    return {**reading, "stairs": [reading["stairs"]] if reading.get("stairs") else [], "steps": list(reading.get("steps", {}).values())}
+    stairs = [s for s in [reading.get("stairs"), *reading.get("other_stairs", ())] if s]
+    plain = {k: v for k, v in reading.items() if k != "other_stairs"}
+    return {**plain, "stairs": stairs, "steps": list(reading.get("steps", {}).values()), "wings": reading.get("wings", [])}
 
 
 def opened(answer):
-    reading = {k: v for k, v in answer.items() if k != "stairs"} | {"steps": {s["door"]: s for s in answer["steps"]}}
-    return reading | ({"stairs": answer["stairs"][0]} if answer["stairs"] else {})
+    reading = {k: v for k, v in answer.items() if k not in ("stairs", "wings")} | {"steps": {s["door"]: s for s in answer["steps"]}}
+    first, others = answer["stairs"][:1], answer["stairs"][1:]
+    more = {"stairs": first[0] if first else None, "other_stairs": others, "wings": answer.get("wings")}
+    return reading | {k: v for k, v in more.items() if v}
 
 
-def settled(first, again):
-    """The corrected reading with the stair of the first one, where a close photo showed it clearly."""
+def settled(first, again, note=None):
+    """The corrected reading with the stair of the first one, where a close photo showed it clearly.
+
+    A reviewer who found the stair itself plainly wrong opens it to correction.
+    """
     stair = first.get("stairs")
-    return {**again, "stairs": stair} if stair and stair["sure"] and again["upper_stairs"] else again
+    wrong = any(d["part"] == "stairs" and d["weight"] > 2 for d in note["differences"]) if note else False
+    return {**again, "stairs": stair} if stair and stair["sure"] and again["upper_stairs"] and not wrong else again
 
 
 def system():
@@ -65,17 +74,21 @@ def correct(root, key, reading, note, drawing, model=MODEL):
         text("Return the complete corrected reading."),
     ]
     answer, usage = ask(system(), content, SCHEMA, model)
-    return settled(reading, opened(answer)), usage
+    return settled(reading, opened(answer), note), usage
 
 
-def run(jobs, model=MODEL, workers=6):
-    """Correct homes given as (house folder, home, note, drawing)."""
+def run(jobs, model=MODEL, workers=6, again=False):
+    """Correct homes given as (house folder, home, note, drawing).
+
+    With `again`, a home corrected before is corrected once more from there, and that reading is set aside.
+    """
     before = {root: merged(root.with_name(root.name + "-run")) for root in {j[0] for j in jobs}}
 
     def one(job):
         root, key, note, drawing = job
         path = root.with_name(root.name + "-run") / "second" / f"{key}.json"
-        if path.exists():
+        earlier = path.parent.with_name("second-earlier") / f"{key}.json"
+        if path.exists() and (not again or earlier.exists()):
             return
         try:
             reading, usage = correct(root, key, before[root][key], note, drawing, model)
@@ -83,6 +96,9 @@ def run(jobs, model=MODEL, workers=6):
             print(root.name, key, "failed", str(err)[:200], flush=True)
             return
         path.parent.mkdir(exist_ok=True)
+        if path.exists():
+            earlier.parent.mkdir(exist_ok=True)
+            path.rename(earlier)
         path.write_text(json.dumps({"reading": reading, "usage": usage}, indent=1))
         print(root.name, key, usage["seconds"], usage["input"], usage["output"], flush=True)
 
@@ -95,6 +111,7 @@ if __name__ == "__main__":
     parser.add_argument("pairs", type=Path, help="the audited list of [address, photo, drawing]")
     parser.add_argument("notes", type=Path, help="the reviewer's notes, one file a drawing")
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--again", action="store_true", help="correct homes that were corrected before")
     args = parser.parse_args()
     jobs = []
     for _, photo, drawing in json.loads(args.pairs.read_bytes()):
@@ -103,4 +120,4 @@ if __name__ == "__main__":
             home = Path(photo).parent
             jobs.append((home.parent, home.name, json.loads(note.read_bytes()), Path(drawing)))
     print(len(jobs), "homes to correct", flush=True)
-    run(jobs, workers=args.workers)
+    run(jobs, workers=args.workers, again=args.again)
