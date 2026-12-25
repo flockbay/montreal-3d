@@ -17,7 +17,7 @@ async function photograph(browser, name, view, width) {
   await page.waitForTimeout(9000);
   await sharp(await page.screenshot())
     .resize({ width })
-    .webp({ quality: 74, effort: 6 })
+    .webp({ quality: 70, effort: 6 })
     .toFile(join(folder, name + ".webp"));
   await context.close();
 }
@@ -38,13 +38,13 @@ async function run() {
           isMobile: true,
           hasTouch: true,
         },
-        900,
+        780,
       ),
       photograph(
         browser,
         "desk",
         { viewport: { width: 1900, height: 900 }, deviceScaleFactor: 1.5 },
-        2400,
+        1900,
       ),
     ]);
   } finally {

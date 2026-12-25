@@ -1238,7 +1238,7 @@ export default function Viewer() {
           >
             <i aria-hidden />
             <b>0</b>
-            <small>km/h</small>
+            <small>{scene ? "km/h" : "Loading…"}</small>
             <em aria-label="Gear">1</em>
           </output>
           <button
@@ -1328,7 +1328,7 @@ export default function Viewer() {
           <BikeKey />
         </div>
       )}
-      {!scene && (
+      {!scene && (error || !driving) && (
         <div className={s.loading} data-failed={error} role="status">
           {error ? (
             <>
