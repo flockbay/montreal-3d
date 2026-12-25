@@ -41,6 +41,14 @@ test("a fast screen gets an even sixty, not every refresh the chip happens to re
   assert.ok(uneven < 0.03, String(uneven));
 });
 
+test("a machine that holds the whole beat of a fast screen keeps it, and full sharpness comes first", () => {
+  const quick = drive({ hertz: 120, fixed: 2, each: 4 });
+  near(quick.usual, 8.33);
+  assert.ok(quick.uneven < 0.01, String(quick.uneven));
+  assert.equal(quick.step, 0);
+  assert.equal(drive({ hertz: 120, fixed: 4, each: 8 }).step, 0);
+});
+
 test("a usual screen gets a frame at each refresh", () => {
   const { usual, uneven, step } = drive({ hertz: 60, fixed: 5, each: 8 });
   near(usual, 16.67);
