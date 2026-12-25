@@ -92,6 +92,8 @@ def layouts(streets):
                 sides[side_of(s, word)] = forms[entry[word]]
         if "both" in entry:
             sides = {1: forms[entry["both"]], -1: forms[entry["both"]]}
+        # The lane at the kerb of the other carriageway is laid with that one.
+        sides = {side: form for side, form in sides.items() if not s.shares(side)}
         found[id(s)] = dict(sides=sides, entry=entry, cleared=open_ == "year-round")
     return found
 

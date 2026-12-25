@@ -1135,3 +1135,18 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** No old, rusty or damaged cars, and few makes. Doors do not open. Glass is opaque from 15 m on phones. No real iPhone was measured.
 
 **Next test.** Drive on a real iPhone, and count which kinds of cars stand on a few streets in the photos to set the mix.
+<a id="parked-the-right-way"></a>
+
+## 2026-12-25 | Do parked cars face the way traffic runs beside them?
+
+**Question.** Whole rows of cars stood against the traffic of their street. Is the direction of the street wrong, the side, the car, or the place?
+
+**Inputs.** The 14,599 cars parked along streets in `streetlife.bin`, OpenStreetMap, the Géobase of the city (`SENS_CIR`) and 28,287 Mapillary images. The bake from freshly fetched sources gave the shipped file again, record for record.
+
+**Outcome.** 171 cars faced against their lane, all on streets drawn as two carriageways: Esplanade 72, Jarry 69, Papineau 19, Jean-Talon 7, Saint-Laurent 4. The kerb of a side was measured straight across the other carriageway, so each half parked a second row at the far kerb, in its own direction, and that row often won the place. [`Street.part`](neighbourhood/street_life.py) now finds the axis that lies between, and nobody parks beyond it. None face against their lane now. The same mistake sent traffic onto the median of Christophe-Colomb and the wrong half of Villeray, and laid one cycle track twice. A test holds every shipped car against the lanes that traffic drives, and another checks that every model has its red lamps behind.
+
+**The directions themselves.** OpenStreetMap and the Géobase agree at 3,605 of 3,667 matched places. Most others are streets with two carriageways that the Géobase draws as one line. Of 356 passes of a camera at more than 18 km/h along one-way streets, 337 went with the arrow; the three photos opened from the other 19 show a cyclist. On Louis-Hébert, where the two sources are opposed, a photo of 2020 shows both rows facing as OpenStreetMap says.
+
+**Limitations.** No photo settles one block of Henri-Julien near (667, 981), where the sources are opposed, nor two blocks of De Liège Est and one each of De Castelnau Est and Saint-Urbain that only the Géobase calls one-way. They follow OpenStreetMap, as traffic does. Christophe-Colomb has two lanes each way in OpenStreetMap, but one fits beside the room kept for its cycle track.
+
+**Next test.** Read the arrow signs in photos of those blocks.

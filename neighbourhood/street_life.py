@@ -145,8 +145,10 @@ def asphalt(street, paved):
         if np.isfinite(found).mean() > 0.4 and np.nanmedian(found) < street.usual[side] - 3:
             edges[side] = float(np.nanmedian(found))
         # The kerb across both carriageways of a boulevard belongs to the other one.
-        if street.oneway and street.usual[side] > street.usual[-side] + 6:
+        if street.oneway and (street.shares(side) or street.usual[side] > street.usual[-side] + 6):
             edges[side] = min(edges.get(side, 99), street.usual[-side])
+        if street.shares(side):
+            edges[side] = min(edges[side], float(np.median(street.apart[side])) / 2)
     return edges
 
 
@@ -218,6 +220,8 @@ class Street:
         self.usual = {}
         # Sides where the roadway ends without a sidewalk, as at the middle of a boulevard.
         self.medians = set()
+        # How far away the axis of another carriageway lies, where one runs before the kerb of a side.
+        self.apart = {side: np.full(len(self.s), np.inf) for side in (1, -1)}
 
     def measure(self, tree, walks, paved):
         for side in (1, -1):
@@ -244,6 +248,26 @@ class Street:
                 if g.geom_type == "LineString" and g.distance(start) < 0.05 and g.length < 15.5:
                     found[n] = g.length
         return found
+
+    def part(self, streets):
+        """Finds where the kerb of a side belongs to a carriageway that runs along this one."""
+        for other in streets:
+            if other is self:
+                continue
+            line = sh.LineString(other.line.points)
+            for side in (1, -1):
+                k = np.nan_to_num(self.kerb[side], nan=self.usual[side] or 0)
+                # From 2 m on, clear of the next block of the same street, which starts where this one ends.
+                reach = right_of(self.d)[:, None] * side * np.stack([np.minimum(k, 2), k], 1)[..., None]
+                rays = sh.linestrings(self.p[:, None] + reach)
+                for n in np.flatnonzero(sh.intersects(rays, line)):
+                    hit = sh.intersection(rays[n], line).centroid
+                    if abs(np.dot(other.line.heading(float(line.project(hit))), self.d[n])) > 0.7:
+                        self.apart[side][n] = min(self.apart[side][n], hit.distance(sh.Point(self.p[n])))
+
+    def shares(self, side):
+        """Whether the kerb of a one-way street on this side is that of the other carriageway."""
+        return bool(self.oneway) and np.isfinite(self.apart[side]).mean() > 0.5
 
     def travel(self, side):
         """+1 when traffic beside this kerb follows the axis, -1 against it."""
@@ -336,7 +360,7 @@ def parking(street, blocked, beside=None):
         if side in street.medians:
             continue
         k = street.kerb[side]
-        ok = np.isfinite(k) & (np.abs(np.nan_to_num(k) - usual[0 if side == 1 else 1]) < 0.55)
+        ok = np.isfinite(k) & (np.abs(np.nan_to_num(k) - usual[0 if side == 1 else 1]) < 0.55) & np.isinf(street.apart[side])
         # A parking spot keeps five metres from a corner, less from a lane or a planted bulge.
         clear = np.zeros(len(ok), bool)
         for a, b in spans(ok, street.step):
@@ -597,6 +621,10 @@ def build(folder):
         s.measure(tree, walks, paved)
         streets.append(s)
     axis_tree = sh.STRtree([sh.LineString(s.line.points) for s in streets])
+
+    for i, s in enumerate(streets):
+        near = axis_tree.query(axis_tree.geometries[i], predicate="dwithin", distance=16)
+        s.part([streets[j] for j in near])
 
     def beside(p, reach=14):
         """The street next to a point: street, station, side."""

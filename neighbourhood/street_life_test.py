@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 import shapely as sh
 
-from neighbourhood.street_life import Line, Street, bearing, one_way_lanes, parking, rectangle, right_of
+from neighbourhood.street_life import Line, Street, asphalt, bearing, one_way_lanes, park, parking, rectangle, right_of
 
 
 class StreetGeometryTest(unittest.TestCase):
@@ -32,6 +32,29 @@ class StreetGeometryTest(unittest.TestCase):
         self.assertEqual(street.medians, {-1})
         legal = parking(street, {1: [], -1: []}, {1: None, -1: None})
         self.assertEqual(set(legal), {1})
+
+    def test_nobody_parks_at_the_kerb_of_the_other_carriageway(self):
+        # Two carriageways of one street, 5.5 m apart, on one roadway: eastbound south of westbound.
+        walks = np.array([sh.box(0, 5, 100, 8), sh.box(0, -13.5, 100, -10.5)])
+        tags = {"highway": "secondary", "oneway": "yes", "name": "x"}
+        east = Street(Line(np.array([[0.0, 0.0], [100.0, 0.0]])), tags, "e")
+        west = Street(Line(np.array([[100.0, -5.5], [0.0, -5.5]])), tags, "w")
+        crossing = Street(Line(np.array([[50.0, -40.0], [50.0, 40.0]])), tags, "c")
+        onward = Street(Line(np.array([[100.0, 0.0], [200.0, 1.0]])), tags, "o")
+        for street in (east, west):
+            street.measure(sh.STRtree(walks), walks, sh.box(0, -10.5, 100, 5))
+            street.part([east, west, crossing, onward])
+        cars = []
+        for street in (east, west):
+            self.assertEqual((street.shares(1), street.shares(-1)), (False, True))
+            self.assertAlmostEqual(asphalt(street, sh.box(0, -10.5, 100, 5))[-1], 2.75)
+            legal = parking(street, {1: [], -1: []})
+            self.assertTrue(np.isinf(street.apart[1]).all())
+            self.assertTrue(legal[1][0])
+            self.assertEqual(legal[-1][0], [])
+            cars += park(street, legal)
+        for x, z, heading, *_ in cars:
+            self.assertGreater(math.cos(heading) * (1 if z > -2.75 else -1), 0.9)
 
     def test_moving_cars_stay_clear_of_parked_ones(self):
         for right, left in ((4.6, 4.9), (4, 4), (7, 7), (5, 3.4)):
