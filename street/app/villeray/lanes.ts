@@ -20,7 +20,7 @@ export const fenceKinds = [
   "vine",
   "iron",
 ] as const;
-const things = [
+export const yardThings = [
   "chair",
   "bicycle",
   "planter",
@@ -429,7 +429,7 @@ const palette = {
 const of = (list: string[], t: number) =>
   list[Math.floor(t * 0.999 * list.length)];
 
-function place(kit: Kit, kind: string, look: number, winter: boolean) {
+export function place(kit: Kit, kind: string, look: number, winter: boolean) {
   const more = (look * 7.31) % 1;
   const wood = { colour: "#75624c" },
     dark = { colour: "#26282a", rough: 0.5 };
@@ -1057,7 +1057,7 @@ export function backLanes(
     for (const [x, z, heading, kind, look] of data!.things) {
       if (Math.hypot(x - cx, z - cz) > reach) continue;
       yield;
-      const name = things[kind];
+      const name = yardThings[kind];
       if (winter && (name === "chair" || name === "table") && look < 0.6)
         continue;
       const loose =
