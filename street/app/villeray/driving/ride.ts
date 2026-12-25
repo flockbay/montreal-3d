@@ -1,7 +1,5 @@
 import {
   body,
-  coast,
-  collide,
   drive,
   driven,
   idling,
@@ -11,19 +9,23 @@ import {
   type Body,
   type Controls,
 } from "./car.ts";
+import type { Dents, Harm } from "./dents.ts";
 import { follower, type Bulk } from "./follower.ts";
-import { bump } from "./obstacles.ts";
-import { ease } from "./springs.ts";
+import { pileup, type Pile } from "./pile.ts";
 import { suspension, type Four } from "./suspension.ts";
+import { fall, lifted } from "./tilt.ts";
 import type { DrivenTown, Ground } from "./town.ts";
 
 /** The cars of the district, by their number. A row holds x, y, z, heading, model, look and two slopes. */
 export type Fleet = {
-  nearby(x: number, z: number, limit: number): number[];
+  /** The cars within a square around a place, added to a list if there is one. */
+  nearby(x: number, z: number, limit: number, found?: number[]): number[];
   row(car: number): Float32Array;
   halves: [long: number, wide: number][];
   /** How tall each model stands. */
   heights?: number[];
+  /** What crashes did to each of them. */
+  marks?: Dents;
   /** Makes a car the best looking one of its kind, for whoever sits behind it first. */
   spruce?(car: number): void;
 };
@@ -63,9 +65,22 @@ export type Gauges = {
   grip: number;
   /** How hard something was hit since the last frame, in metres per second. */
   knock: number;
+  /** How fast the car slides along a wall or another car, in metres per second. */
+  scrape: number;
   /** How hard the wheels went over a kerb since the last frame, from 0 to 1. */
   kerb: number;
 };
+
+/** What the driver asks for, less what the damage takes: some power, and a pull to the bent side. */
+export function hindered(to: Controls, harm: Harm | undefined, pace: number): Controls {
+  if (!harm || (harm.front < 0.15 && Math.abs(harm.bent) < 0.15)) return to;
+  const pull = -harm.bent * 0.09 * Math.min(1, Math.abs(pace) / 8);
+  return {
+    ...to,
+    pedal: to.pedal > 0 ? to.pedal * (1 - 0.25 * harm.front) : to.pedal,
+    wheel: Math.max(-1, Math.min(1, to.wheel + pull)),
+  };
+}
 
 const roomOf = (fleet: Fleet, car: number) =>
   fleet.halves[Math.floor(fleet.row(car)[4])];
@@ -113,22 +128,20 @@ export function ride(
   /** The speed of a car that someone else drives. */
   speedOf: (car: number) => readonly [number, number] | undefined = () =>
     undefined,
+  /** The cars that were hit and still move, which outlast the ride. */
+  pile: Pile = pileup(fleet, town, hold, speedOf),
 ) {
-  const bodyOf = (n: number): Body => {
-    const [x, , z, heading] = fleet.row(n);
-    const b = body(x, z, heading, ...roomOf(fleet, n));
-    [b.vx, b.vz] = speedOf(n) ?? [0, 0];
-    return b;
-  };
-  const me = driven(bodyOf(car));
-  /** Other cars that were hit and still move. */
-  const pushed = new Map<number, Body>();
+  const heightOf = (n: number) =>
+    fleet.heights?.[Math.floor(fleet.row(n)[4])] ?? 1.5;
+  const sliding = pile.take(car),
+    [startX, , startZ, facing] = fleet.row(car);
+  const me = driven(body(startX, startZ, facing, ...roomOf(fleet, car), heightOf(car)));
+  [me.vx, me.vz] = sliding ? [sliding.vx, sliding.vz] : (speedOf(car) ?? [0, 0]);
+  const pushed = pile.awake;
   const mine = fleet.row(car),
     half = me.long * 0.6,
     track = me.wide * 0.8;
   const springs = suspension(mine[1], mine[6], mine[7]);
-  const heightOf = (n: number) =>
-    fleet.heights?.[Math.floor(fleet.row(n)[4])] ?? 1.5;
   const camera = follower(me, heightOf(car), town);
   const gauges: Gauges = {
     turns: idling,
@@ -145,6 +158,7 @@ export function ride(
     surface: "road",
     grip: 1,
     knock: 0,
+    scrape: 0,
     kerb: 0,
   };
   let feet: [number, number, number][] = [];
@@ -168,20 +182,6 @@ export function ride(
     ].map(([p, q]): [number, number] => [b.x + c * p - s * q, b.z + s * p + c * q]);
   }
 
-  /** Sets a pushed car on its wheels where its body is. */
-  function seat(n: number, b: Body, dt: number) {
-    const row = fleet.row(n);
-    const u = b.long * 0.6,
-      v = b.wide * 0.8;
-    const [fr, fl, br, bl] = wheels(b, u, v).map((p) => town.level(...p));
-    const follow = ease(16, dt);
-    row[0] = b.x;
-    row[1] += ((fr + fl + br + bl) / 4 + 0.004 - row[1]) * follow;
-    row[2] = b.z;
-    row[3] = b.heading;
-    row[6] += ((fr + fl - br - bl) / (4 * u) - row[6]) * follow;
-    row[7] += ((fr + br - fl - bl) / (4 * v) - row[7]) * follow;
-  }
   /** Lets the driven car sink and lean on its springs. */
   function settle(dt: number, pull: [number, number], under: Ground) {
     const spots = wheels(me, half, track);
@@ -203,12 +203,22 @@ export function ride(
     grounded[6] = (fr + fl - br - bl) / (4 * half);
     grounded[7] = (fr + br - fl - bl) / (4 * track);
     [mine[1], mine[6], mine[7]] = springs.lie;
+    if (fall(pile.tilt, dt, half, track)) {
+      mine[1] += lifted(pile.tilt, half, track);
+      mine[6] += pile.tilt.pitch;
+      mine[7] += pile.tilt.roll;
+    }
   }
 
   return {
     car,
     me,
     pushed,
+    pile,
+    /** Gets out. A car that still moves goes on by itself. */
+    leave() {
+      pile.leave(car, me);
+    },
     get helm(): Helm {
       const { steer, rolled, rolledRear, braking } = me;
       return { steer, rolled, rolledRear, braking, hop: springs.hop };
@@ -240,7 +250,8 @@ export function ride(
       return speeds(me)[0];
     },
     /** Goes on for a moment. Says how hard something was hit and which cars came to rest. */
-    advance(dt: number, to: Controls) {
+    advance(dt: number, asked: Controls) {
+      const to = hindered(asked, fleet.marks?.harm(car), speeds(me)[0]);
       town.approach(me.x, me.z);
       const under = town.under(me.x, me.z);
       const grass = under === "grass";
@@ -257,11 +268,7 @@ export function ride(
       // A kerb is a bump, not a hill.
       footing.slope = Math.max(-0.12, Math.min(0.12, footing.slope));
       beside = fleet.nearby(me.x, me.z, 16);
-      const parked = new Map(
-        beside
-          .filter((n) => n !== car && !pushed.has(n))
-          .map((n) => [n, bodyOf(n)]),
-      );
+      pile.begin(me, car);
       const pull: [number, number] = [0, 0];
       const blow: [number, number] = [0, 0];
       let knock = 0;
@@ -273,11 +280,7 @@ export function ride(
         pull[0] += me.pull[0] / steps;
         pull[1] += me.pull[1] / steps;
         const [ahead, left] = speeds(me);
-        for (const b of pushed.values()) {
-          coast(b, step);
-          town.solid.meet(b);
-        }
-        knock = Math.max(knock, town.solid.meet(me));
+        knock = Math.max(knock, pile.step(step));
         const wet = rounds(me).find(([u, v]) => town.closed(u, v));
         if (wet) {
           const away = Math.hypot(me.x - wet[0], me.z - wet[1]) || 1;
@@ -285,25 +288,13 @@ export function ride(
             (me.x - wet[0]) / away,
             (me.z - wet[1]) / away,
           ];
+          const into = Math.max(0, -(me.vx * back[0] + me.vz * back[1]));
           me.x = x;
           me.z = z;
-          knock = Math.max(knock, collide(me, undefined, wet, back, 0.01));
+          me.vx += back[0] * into * 1.2;
+          me.vz += back[1] * into * 1.2;
+          knock = Math.max(knock, into);
         }
-        for (const [n, b] of parked)
-          for (const mover of [me, ...pushed.values()]) {
-            const { vx, vz } = b;
-            const hit = bump(mover, b);
-            if (!hit && b.vx === vx && b.vz === vz) continue;
-            if (mover === me) knock = Math.max(knock, hit);
-            parked.delete(n);
-            pushed.set(n, b);
-            break;
-          }
-        const movers = [...pushed.values()];
-        movers.forEach((b, k) => {
-          knock = Math.max(knock, bump(me, b));
-          for (const other of movers.slice(k + 1)) bump(b, other);
-        });
         const after = speeds(me);
         blow[0] += after[0] - ahead;
         blow[1] += after[1] - left;
@@ -325,21 +316,22 @@ export function ride(
         surface: under,
         grip: footing.grip,
         knock,
+        scrape: 0,
       });
-      [gauges.slip.front, gauges.slip.rear] = me.scrub;
-      const rested: number[] = [];
-      for (const [n, b] of pushed) {
-        seat(n, b, dt);
-        if (Math.hypot(b.vx, b.vz) > 0.03 || Math.abs(b.spin) > 0.02) continue;
-        pushed.delete(n);
-        rested.push(n);
+      for (let i = 0; i < pile.clashing; i++) {
+        const { a, b, rub } = pile.clashes[i];
+        if (a === car || b === car) gauges.scrape = Math.max(gauges.scrape, rub);
       }
+      [gauges.slip.front, gauges.slip.rear] = me.scrub;
+      const rested = pile.settle(dt);
       return { knock, rested, under };
     },
     /** Whether anything still moves. */
     get moving() {
       return (
         pushed.size > 0 ||
+        pile.tilt.roll !== 0 ||
+        pile.tilt.pitch !== 0 ||
         Math.hypot(me.vx, me.vz) > 0.02 ||
         Math.abs(me.steer) > 0.002 ||
         camera.moving

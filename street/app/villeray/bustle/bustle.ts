@@ -1,4 +1,5 @@
 import type { Fleet, Ride } from "../driving/ride.ts";
+import type { Pile } from "../driving/pile.ts";
 import { rounds, type Body } from "../driving/car.ts";
 import type { DrivenTown } from "../driving/town.ts";
 import type { Point } from "../geo.ts";
@@ -28,6 +29,8 @@ const lightly = new Set([
   "Male_Adult_08",
   "Male_Adult_16",
 ]);
+/** A car that is hurt this much, from 0 to 1, does not drive on. */
+const broken = 0.3;
 const nowhere = 1e6;
 const drivers = 260,
   strollers = 95;
@@ -90,7 +93,9 @@ export function bustle(
   const home = new Map(restless.map((n) => [n, [...fleet.row(n)]]));
   const going = new Map<number, Mover>(),
     /** Cars that were pushed off their way, or left standing, and for how long. */
-    dazed = new Map<number, { mover?: Mover; rested: number }>();
+    dazed = new Map<number, { mover?: Mover; rested: number; parked?: boolean }>();
+  // How many of the traffic stand around like that.
+  let standing = 0;
   let spare: number[] = [],
     lanes: { lane: Lane; weight: number }[] = [],
     walks: Footway[] = [],
@@ -127,6 +132,7 @@ export function bustle(
   }
   function hide(n: number) {
     const row = fleet.row(n);
+    fleet.marks?.mend(n);
     row[0] = row[2] = nowhere;
     row[4] = Math.floor(row[4]);
     row[5] %= 32;
@@ -195,7 +201,7 @@ export function bustle(
 
   function populate(x: number, z: number, sees: Sees | undefined) {
     const tries = sees ? 3 : 700;
-    for (let k = 0; k < tries && going.size + dazed.size < many.cars && spare.length; k++) {
+    for (let k = 0; k < tries && going.size + Math.min(8, standing) < many.cars && spare.length; k++) {
       const place = placeFor("car", x, z, sees);
       if (!place) continue;
       const n = spare.pop()!;
@@ -310,7 +316,15 @@ export function bustle(
      * Everyone goes on for a moment, around someone at the wheel or on foot. Says who loses their
      * patience.
      */
-    advance(dt: number, x: number, z: number, ride: Ride | undefined, sees: Sees) {
+    advance(
+      dt: number,
+      x: number,
+      z: number,
+      ride: Ride | undefined,
+      sees: Sees,
+      /** The cars that were hit and slide. */
+      pile: Pile | undefined = ride?.pile,
+    ) {
       if (models && people.all.size === 0 && !cyclists.size) {
         // The first people are there when they are first drawn.
         populate(x, z, undefined);
@@ -335,36 +349,47 @@ export function bustle(
           if (Math.hypot(vx, vz) > 1.6) threats.push(r);
         }
       };
+      for (const [n, b] of pile?.awake ?? []) {
+        stands(b, n);
+        const m = going.get(n),
+          state = dazed.get(n);
+        if (m) {
+          cars.leave(m);
+          going.delete(n);
+          dazed.set(n, { mover: m, rested: 0 });
+        } else if (state) state.rested = Math.min(0, state.rested);
+        else dazed.set(n, { parked: !roving.has(n), rested: 0 });
+      }
       if (ride) {
         stands(ride.me, "player");
-        for (const [n, b] of ride.pushed) {
-          stands(b, n);
-          const m = going.get(n);
-          if (m) {
-            cars.leave(m);
-            going.delete(n);
-            dazed.set(n, { mover: m, rested: 0 });
-          } else if (dazed.has(n)) dazed.get(n)!.rested = Math.min(0, dazed.get(n)!.rested);
-        }
+        if (!going.has(ride.car) && !dazed.has(ride.car))
+          dazed.set(ride.car, { parked: !roving.has(ride.car), rested: -Infinity });
         if (going.has(ride.car)) {
           cars.leave(going.get(ride.car)!);
           going.delete(ride.car);
           dazed.set(ride.car, { rested: -Infinity });
         }
       } else others.push({ x, z, radius: 0.35, vx: 0, vz: 0, of: "player" });
+      standing = 0;
       for (const [n, state] of dazed) {
         const row = fleet.row(n);
         const away = Math.hypot(row[0] - x, row[2] - z);
-        if (n === ride?.car || ride?.pushed.has(n)) continue;
+        if (!state.parked) standing++;
+        // Whoever cannot drive on puts the hazard lights on.
+        const hurt = Boolean(state.mover) && (fleet.marks?.harm(n)?.total ?? 0) > broken;
+        if (n !== ride?.car) row[5] = (row[5] % 32) + (state.mover ? (hurt && state.rested > 0.8 ? 64 : 32) : 0);
+        if (n === ride?.car || pile?.awake.has(n)) continue;
         const [long, wide] = fleet.halves[Math.floor(row[4])];
         stands({ x: row[0], z: row[2], heading: row[3], long, wide, vx: 0, vz: 0 }, n);
         state.rested += dt;
-        row[5] = (row[5] % 32) + (state.mover ? 32 : 0);
         if (away > 120 && !sees(row[0], row[1], row[2], 5)) {
           dazed.delete(n);
-          hide(n);
-          spare.unshift(n);
-        } else if (state.mover && state.rested > 3) {
+          if (state.parked) pile?.restore(n);
+          else {
+            hide(n);
+            spare.unshift(n);
+          }
+        } else if (state.mover && !hurt && state.rested > 3) {
           if (cars.rejoin(state.mover, row[0], row[2], row[3])) {
             going.set(n, state.mover);
             dazed.delete(n);
@@ -395,7 +420,15 @@ export function bustle(
           }
           continue;
         }
-        if (m.kind === "car") seat(m, dt);
+        if (m.kind === "car") {
+          seat(m, dt);
+          // It could not stop in time.
+          if (pile && m.pace > 0.4)
+            for (const n of dazed.keys()) {
+              const row = fleet.row(n);
+              if (n !== ride?.car && Math.abs(row[0] - m.x) < 6 && Math.abs(row[2] - m.z) < 6) pile.disturb(n, m.slot);
+            }
+        }
         if (m.blocker === "player" && m.stuck > (m.kind === "car" ? 2.5 : 1)) {
           const next = honked.get(m) ?? 0;
           if (cars.clock > next) {

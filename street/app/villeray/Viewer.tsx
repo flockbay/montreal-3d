@@ -190,7 +190,7 @@ const deeds: [deed: string, keys: string[], sign: string][] = [
   ["Get in or out", ["E"], "door"],
 ];
 /** The still streets, with what each key or button does. */
-function Pause({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
+function Pause({ scene, device, hurt }: { scene: Scene; device: Helmed["device"]; hurt: boolean }) {
   const held = device !== "keys";
   return (
     <div className={s.pause} role="dialog" aria-label="Paused">
@@ -218,6 +218,11 @@ function Pause({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
         <button onClick={() => scene?.rise()}>
           {held && <Button on={device} sign="leave" />} To the map
         </button>
+        {hurt && (
+          <button onClick={() => scene.repair()}>
+            {held && <Button on={device} sign="view" />} Repair the car
+          </button>
+        )}
       </div>
     </div>
   );
@@ -225,7 +230,7 @@ function Pause({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
 /** The controls of a car: a pad for one thumb, pedals for the other, or a reminder of the keys. */
 function Wheel({
   scene,
-  helmed: { device, paused, silent },
+  helmed: { device, paused, silent, hurt },
   children,
 }: {
   scene?: Scene;
@@ -267,7 +272,7 @@ function Wheel({
         {children}
       </div>
       {scene && paused ? (
-        <Pause scene={scene} device={device} />
+        <Pause scene={scene} device={device} hurt={hurt} />
       ) : (
         <>
           <p className={s.keys} key={device} data-pad={held}>
@@ -380,6 +385,7 @@ export default function Viewer() {
   const [helmed, setHelmed] = useState<Helmed>({
     device: "keys",
     paused: false,
+    hurt: false,
     silent: false,
   });
   const [bikes, ride] = useState(false),

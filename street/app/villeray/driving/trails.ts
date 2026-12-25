@@ -1,8 +1,8 @@
 import type { Gauges } from "./ride.ts";
 
 type Spot = [x: number, y: number, z: number];
-/** What flies up: tyre smoke, dust, snow or the breath of an exhaust. */
-export type Kind = "smoke" | "dust" | "snow" | "breath";
+/** What flies up: tyre smoke, dust, snow, the breath of an exhaust, or what a broken engine lets off. */
+export type Kind = "smoke" | "dust" | "snow" | "breath" | "steam" | "fumes";
 export type Puff = { kind: Kind; at: Spot; way: Spot; strength: number };
 /** A mark between two moments of a wheel: its left and right edge then and now. */
 export type Mark = { edges: [Spot, Spot, Spot, Spot]; strength: number };

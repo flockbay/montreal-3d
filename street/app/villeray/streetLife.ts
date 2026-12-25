@@ -16,6 +16,7 @@ import type { Point } from "./geo";
 import { contactShadows, type Contact } from "./contacts";
 import { winterStreets } from "./winterStreets";
 import { carShade } from "./driving/shade";
+import type { Pile } from "./driving/pile";
 import type { Ride } from "./driving/ride";
 import { bustle, usual, type Bustle } from "./bustle/bustle";
 import { bicycles } from "./bustle/bicycles";
@@ -419,21 +420,24 @@ export function streetLife(
       z: number,
       seen: Sight,
       sun: T.Vector3,
+      /** The cars that were hit and slide. */
+      pile: Pile,
     ) {
       if (!cars || !about || !playing) return [];
       ridden = ride;
       if (ride) landed = undefined;
-      const honks = about.advance(dt, x, z, ride, (...at) => seen.sees(...at));
+      const honks = about.advance(dt, x, z, ride, (...at) => seen.sees(...at), pile);
       const going = [
         ...new Set([
-          ...(ride ? [ride.car, ...ride.pushed.keys()] : []),
+          ...(ride ? [ride.car] : []),
+          ...pile.awake.keys(),
           ...about.moving(),
         ]),
       ];
       cars.steer(ride?.car ?? -1, going, ride?.helm);
       const { fleet, halves, heights } = cars;
       const near = going
-        .map((n) => (ride && n === ride.car ? ride.footing : fleet.row(n)))
+        .map((n) => (ride && n === ride.car ? ride.footing : (pile.awake.get(n)?.footing ?? fleet.row(n))))
         .filter((row) => Math.hypot(row[0] - x, row[2] - z) < (phone ? 70 : 130));
       shade.lay(
         near.map((row) => {
