@@ -8,6 +8,8 @@ export type TownPlan = {
   road: Rings[];
   junction: Rings[];
   heights: number[];
+  /** Numbers of the `walk` outlines that nobody walks along: on islands, and mere kerbs. */
+  unwalked?: number[];
 };
 export type Ground = "road" | "walk" | "grass";
 const cell = 16;
@@ -52,7 +54,19 @@ export function drivenTown(
   ].flatMap((p, i, all) => (i ? [[all[i - 1], p]] : [])))
     solid.wall([a[0], a[1], b[0], b[1]]);
   const onWalk = covers(plan.walk),
-    onRoad = covers([...plan.road, ...plan.junction]);
+    onRoad = covers([...plan.road, ...plan.junction]),
+    onIsland = covers((plan.unwalked ?? []).map((n) => plan.walk[n]));
+  const outer = new Map<Rings, ReturnType<typeof ringBounds>>();
+  /** Whether a building covers a place. */
+  const roofed = (x: number, z: number) => {
+    for (const { rings } of buildings(x, z)) {
+      let box = outer.get(rings);
+      if (!box) outer.set(rings, (box = ringBounds(rings)));
+      if (x < box[0] || z < box[1] || x > box[2] || z > box[3]) continue;
+      if (inside([x, z], rings)) return true;
+    }
+    return false;
+  };
   const built = new Set<unknown>(),
     asked = new Set<string>();
   const yard = 80;
@@ -87,6 +101,8 @@ export function drivenTown(
     under(x: number, z: number): Ground {
       return onWalk(x, z) ? "walk" : onRoad(x, z) ? "road" : "grass";
     },
+    /** Whether people walk there: on the pavement of a block, where no building covers it. */
+    paved: (x: number, z: number) => onWalk(x, z) && !onIsland(x, z) && !roofed(x, z),
     /** How high a wheel stands. */
     level: (x: number, z: number) =>
       pavementHeight(plan.heights, x, z) + (onWalk(x, z) ? sidewalkRise : 0),

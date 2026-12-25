@@ -1308,7 +1308,7 @@ export async function start(
       return Boolean(wheel);
     }
     roads ??= drivenTown(
-      data,
+      { ...data, unwalked: street.things.unwalked },
       (x, z) =>
         (
           around.get(Math.floor(x / cell) + "," + Math.floor(z / cell)) ?? []
