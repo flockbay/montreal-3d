@@ -39,7 +39,7 @@ T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment
 export type Sky = keyof typeof skies;
 const softness = [2.2, 1.5];
 // Milliseconds that a change waits for others before the near and the wide map show it.
-const patient = [300, 1500];
+const patient = [300, 3000];
 
 /** The width under which a thing falls between the points of a shadow map. */
 export const finest = (map: T.Camera) => 0.2 * (map.userData.texel ?? 0);
@@ -102,7 +102,7 @@ export function daylight(size: number) {
       near: 1,
       far: reach * 2,
     });
-    sun.shadow.camera.userData.texel = texel;
+    Object.assign(sun.shadow.camera.userData, { texel, extent });
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.normalBias = Math.max(0.03, texel * 1.3);
     sun.shadow.bias = -0.35 * (texel / reach) - 0.00004;

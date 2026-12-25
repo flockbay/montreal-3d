@@ -928,7 +928,7 @@ export async function start(
   function draw(time: number) {
     const began = performance.now();
     frame = 0;
-    if (!beat.due(time, Boolean(wheel) && !paused && !opening)) {
+    if (!beat.due(time, Boolean(wheel) && !paused && !opening, lens.softest || busy > 10)) {
       stir();
       return proceed();
     }

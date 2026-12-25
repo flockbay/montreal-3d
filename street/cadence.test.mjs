@@ -19,7 +19,7 @@ function drive({ hertz, fixed, each, page = 5, secs = 30 }) {
     busy = 0;
   while (at < 1000 + secs * 1000) {
     let cost = 0.3;
-    if (beat.due(at, true)) {
+    if (beat.due(at, true, step === sharpness.length - 1 || busy > 10)) {
       step = pace(at, true, busy, beat.span);
       const chip = (fixed + each * sharpness[step] ** 2) * (0.9 + 0.2 * dice());
       busy = page;
@@ -62,6 +62,19 @@ test("a chip that has too much to do gives up sharpness and then keeps the beat"
     near(usual, 16.67);
     assert.ok(uneven < 0.05, String(uneven));
   }
+});
+
+test("a drive falls below sixty only once there is no sharpness left to give", () => {
+  const after = (spent) => {
+    const beat = cadence();
+    let at = 1000;
+    for (let i = 0; i < 100; i++) beat.due((at += 16.67), true, spent);
+    for (let i = 0; i < 200; i++) beat.due((at += i % 2 ? 16.67 : 33.33), true, spent);
+    for (let i = 0; i < 100; i++) beat.due((at += 33.33), true, spent);
+    return beat.span;
+  };
+  near(after(false), 16.67);
+  near(after(true), 33.33);
 });
 
 test("a machine that cannot keep sixty holds an even thirty", () => {
