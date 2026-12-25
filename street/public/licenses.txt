@@ -152,6 +152,8 @@ https://creativecommons.org/publicdomain/zero/1.0/
 "Bicycle Bell Ringing" https://freesound.org/s/431320/
 "Footsteps - Stone, Rock, Concrete, Cement" https://freesound.org/s/813622/
 "Footsteps_Mountain_Boots_Snow_Walk_Mono.wav" https://freesound.org/s/613849/
+"wood breaking.aiff" https://freesound.org/s/109359/
+"bushhit.wav" https://freesound.org/s/106113/
 
 Skies
 Poly Haven, CC0. Resized HDR panoramas split into a picture and a brightness map.
