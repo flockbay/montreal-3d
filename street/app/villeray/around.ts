@@ -1,8 +1,9 @@
 import * as T from "three";
 import { Pictures } from "./pictures.ts";
-import { motorway } from "./motorway";
+import { motorway } from "./motorway.ts";
+import type { Point } from "./geo.ts";
 import { pieces } from "./pieces.ts";
-import { unpacked } from "./unpacked";
+import { unpacked } from "./unpacked.ts";
 
 type Record_ = {
   xs: number[];
@@ -28,26 +29,17 @@ const walls = [
   "#7a5f52",
 ].map((c) => new T.Color(c));
 
-/** Terrain outside the district's own rectangle, with the height at any place on it. */
-export function relief({ xs, zs, heights }: Record_) {
+/**
+ * Terrain outside the district's own rectangle, with the height at any place on it. Its cells are
+ * wide, so the first of them lean on the edge of the district step by step, or there would be a
+ * ledge between the two.
+ */
+export function relief(
+  { xs, zs, heights }: Pick<Record_, "xs" | "zs" | "heights">,
+  /** The height of the district's ground. */
+  own: (x: number, z: number) => number,
+) {
   const w = xs.length;
-  const position = new Float32Array(3 * w * zs.length);
-  for (let j = 0, k = 0; j < zs.length; j++)
-    for (let i = 0; i < w; i++, k++)
-      position.set([xs[i], heights[k] / 10, zs[j]], 3 * k);
-  const index: number[] = [];
-  for (let j = 0; j + 1 < zs.length; j++)
-    for (let i = 0; i + 1 < w; i++) {
-      const x = (xs[i] + xs[i + 1]) / 2,
-        z = (zs[j] + zs[j + 1]) / 2;
-      if (Math.abs(x) < inner[0] && Math.abs(z) < inner[1]) continue;
-      const a = j * w + i;
-      index.push(a, a + w, a + 1, a + w, a + w + 1, a + 1);
-    }
-  const shape = new T.BufferGeometry();
-  shape.setAttribute("position", new T.BufferAttribute(position, 3));
-  shape.setIndex(index);
-  shape.computeVertexNormals();
   const cell = (list: number[], v: number) => {
     let a = 0,
       b = list.length - 2;
@@ -58,18 +50,117 @@ export function relief({ xs, zs, heights }: Record_) {
     }
     return a;
   };
-  function height(x: number, z: number) {
+  /** The height as the wide cells have it, each two triangles. */
+  function wide(x: number, z: number) {
     const i = cell(xs, x),
       j = cell(zs, z);
     const u = T.MathUtils.clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1),
       v = T.MathUtils.clamp((z - zs[j]) / (zs[j + 1] - zs[j]), 0, 1);
     const at = (a: number, b: number) => heights[b * w + a] / 10;
-    return (
-      (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) +
-      (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
-    );
+    return u + v <= 1
+      ? at(i, j) * (1 - u - v) + at(i + 1, j) * u + at(i, j + 1) * v
+      : at(i + 1, j + 1) * (u + v - 1) + at(i + 1, j) * (1 - v) + at(i, j + 1) * (1 - u);
   }
+  // The lines of the grid around the rectangle.
+  const beside = [xs, zs].map((list, k) => [
+    list.findLast((v) => v < -inner[k])!,
+    list.find((v) => v > inner[k])!,
+  ]);
+  function height(x: number, z: number) {
+    const p = [x, z];
+    for (const k of [0, 1]) {
+      const [low, high] = beside[k];
+      if (Math.abs(p[k]) < inner[k] || p[k] < low || p[k] > high) continue;
+      if (Math.abs(p[1 - k]) > inner[1 - k]) break;
+      const edge = Math.sign(p[k]) * inner[k],
+        line = p[k] < 0 ? low : high;
+      const on = (v: number): Point => (k ? [x, v] : [v, z]);
+      const t = (p[k] - edge) / (line - edge);
+      return own(...on(edge)) * (1 - t) + wide(...on(line)) * t;
+    }
+    return wide(x, z);
+  }
+  const position: number[] = [],
+    index: number[] = [];
+  zs.forEach((z, j) => xs.forEach((x, i) => position.push(x, heights[j * w + i] / 10, z)));
+  /** Lays a grid over a part of the ground. */
+  function lay(along: number[], down: number[]) {
+    const from = position.length / 3,
+      n = along.length;
+    for (const z of down) for (const x of along) position.push(x, height(x, z), z);
+    for (let j = 0; j + 1 < down.length; j++)
+      for (let i = 0; i + 1 < n; i++) {
+        const a = from + j * n + i;
+        index.push(a, a + n, a + 1, a + n, a + n + 1, a + 1);
+      }
+  }
+  const every = (from: number, to: number, step: number) => {
+    const n = Math.round((to - from) / step);
+    return Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
+  };
+  const sides = beside.map(([low, high], k) => [
+    every(low, -inner[k], 32),
+    every(inner[k], high, 32),
+  ]);
+  for (const xs of sides[0]) lay(xs, every(-inner[1], inner[1], 8));
+  for (const zs of sides[1]) lay(every(-inner[0], inner[0], 8), zs);
+  const [[west, east], [north, south]] = beside;
+  for (let j = 0; j + 1 < zs.length; j++)
+    for (let i = 0; i + 1 < w; i++) {
+      const x = (xs[i] + xs[i + 1]) / 2,
+        z = (zs[j] + zs[j + 1]) / 2;
+      const across = Math.abs(x) < inner[0],
+        down = Math.abs(z) < inner[1];
+      if ((across && z > north && z < south) || (down && x > west && x < east)) continue;
+      const a = j * w + i;
+      index.push(a, a + w, a + 1, a + w, a + w + 1, a + 1);
+    }
+  const shape = new T.BufferGeometry();
+  shape.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+  shape.setIndex(index);
+  shape.computeVertexNormals();
   return { shape, height };
+}
+
+/** The corners of a building, whose record holds steps in decimetres. */
+function corners([, , ...steps]: number[]) {
+  const ring: Point[] = [];
+  let x = 0,
+    z = 0;
+  for (let i = 0; i < steps.length; i += 2)
+    ring.push([(x += steps[i]) / 10, (z += steps[i + 1]) / 10]);
+  return ring;
+}
+
+type Standing = { rings: Point[][] };
+/** Finds the buildings beyond the district around a place. The same one is always the same object. */
+export function standingBeyond() {
+  const cell = 64;
+  const squares = new Map<string, (Standing | number[])[]>(),
+    known = new Map<number[], Standing>();
+  return {
+    add(row: number[]) {
+      const ring = corners(row);
+      const [xs, zs] = [0, 1].map((k) => ring.map((p) => Math.floor(p[k] / cell)));
+      for (let i = Math.min(...xs); i <= Math.max(...xs); i++)
+        for (let j = Math.min(...zs); j <= Math.max(...zs); j++) {
+          const at = squares.get(i + " " + j);
+          if (at) at.push(row);
+          else squares.set(i + " " + j, [row]);
+        }
+    },
+    /** Those that may cover a point. */
+    near(x: number, z: number) {
+      const at = squares.get(Math.floor(x / cell) + " " + Math.floor(z / cell));
+      if (!at) return [];
+      at.forEach((row, i) => {
+        if (!Array.isArray(row)) return;
+        if (!known.has(row)) known.set(row, { rings: [corners(row)] });
+        at[i] = known.get(row)!;
+      });
+      return at as Standing[];
+    },
+  };
 }
 
 // Roofs this close to the district have a parapet, in metres from its rectangle of streets.
@@ -123,12 +214,9 @@ export function masses(
       skyward.push(above);
     }
   };
-  for (const [tall, color, ...steps] of rows) {
-    const ring: T.Vector2[] = [];
-    let x = 0,
-      z = 0;
-    for (let i = 0; i < steps.length; i += 2)
-      ring.push(new T.Vector2((x += steps[i]) / 10, (z += steps[i + 1]) / 10));
+  for (const row of rows) {
+    const [tall, color] = row;
+    const ring = corners(row).map((p) => new T.Vector2(...p));
     const ground = Math.min(...ring.map((p) => height(p.x, p.y)));
     const start = position.length / 3;
     c.setHex(color);
@@ -386,6 +474,8 @@ export async function around(
   phone: boolean,
   snow: { value: number },
   signal: AbortSignal,
+  /** The height of the district's ground. */
+  own: (x: number, z: number) => number,
   crown?: (spots: number[][]) => T.Object3D,
 ) {
   const suffix = phone ? "-phone" : "";
@@ -406,7 +496,7 @@ export async function around(
   const record: Record_ = await unpacked(file);
   signal.throwIfAborted();
   const group = new T.Group();
-  const { shape, height } = relief(record);
+  const { shape, height } = relief(record, own);
   for (const ground of pieces(
     shape,
     groundMaterial(near, far, water, record, snow),
@@ -416,6 +506,9 @@ export async function around(
     group.add(ground);
   }
   const material = facadeMaterial(snow);
+  // Someone may go out as far as the low buildings are drawn.
+  const reach: Point = phone ? [2190, 1990] : [3000, 2800];
+  const standing = standingBeyond();
   const blocks = new Map<string, number[][]>();
   for (const row of record.buildings) {
     const x = row[2] / 10,
@@ -429,6 +522,9 @@ export async function around(
     blocks.set(key, [...(blocks.get(key) ?? []), row]);
   }
   for (const rows of blocks.values()) {
+    for (const row of rows)
+      if (Math.abs(row[2]) < reach[0] * 10 + 900 && Math.abs(row[3]) < reach[1] * 10 + 900)
+        standing.add(row);
     const { shape, widths, skyward } = masses(rows, height);
     for (const mesh of pieces(shape, material, {
       cell: 600,
@@ -455,5 +551,6 @@ export async function around(
     group.add(crown(spots));
   }
   group.add(horizonMarks(height), motorway(record.roads));
-  return Object.assign(group, { ground: height });
+  return Object.assign(group, { ground: height, near: standing.near, reach });
 }
+export type CityBeyond = Awaited<ReturnType<typeof around>>;
