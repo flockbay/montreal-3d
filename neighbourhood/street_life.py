@@ -18,7 +18,7 @@ import numpy as np
 import shapely as sh
 import shapely.ops
 
-from neighbourhood import cycle_lanes
+from neighbourhood import clear_ways, cycle_lanes
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "street/public/district"
@@ -1143,3 +1143,4 @@ if __name__ == "__main__":
     out = PUBLIC / "streetlife.bin"
     out.write_bytes(gzip.compress(raw, 9, mtime=0))
     print({k: len(v) for k, v in life.items()}, out.stat().st_size // 1024, "KB")
+    clear_ways.main(folder)

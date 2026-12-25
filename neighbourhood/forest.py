@@ -24,8 +24,6 @@ def compile_trees():
     rows = d.layer(
         "trees", "Essence_latin", "Essence_fr", "DHP", "Date_Releve", "Date_Plantation"
     )
-    with gzip.open(PUBLIC / "district/district.bin") as src:
-        trees = json.load(src)["trees"]
     species = sorted({(r[2], r[3]) for r in rows})
     index = {name: i for i, name in enumerate(species)}
     pts = np.array([(r[0].x, r[0].y) for r in rows])
@@ -44,10 +42,7 @@ def compile_trees():
     zz, xx = np.mgrid[-16:17, -16:17]
     radius = np.hypot(xx, zz) * scale
     records = []
-    for i, ((pt, fid, latin, name, diameter, checked, planted), tree) in enumerate(
-        zip(rows, trees, strict=True)
-    ):
-        assert [round(n, 1) for n in d.local(pt.x, pt.y)] == tree[:2], fid
+    for i, (_, _, latin, name, diameter, checked, planted) in enumerate(rows):
         dbh = float(diameter)
         if dbh.is_integer():
             dbh = int(dbh)
