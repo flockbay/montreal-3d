@@ -1034,6 +1034,22 @@ Rooftop equipment is placed by its whole turned footprint, 0.5 m inside its own 
 
 **Next test.** A DualSense by Bluetooth in Chrome and Safari on the Mac, and in Safari on an iPhone.
 
+## A camera that lets the car turn first (25 December 2026)
+
+**Question.** The camera followed every turn of the wheel, and the right stick threw it around. What does the camera of GTA do instead?
+
+**Inputs.** [Names of the settings](https://alexguirre.github.io/rage-parser-dumps/dumps/gta5/b2802.html) that modders read from GTA V, which come without values. The [camera](https://allthings.how/gta-6-driving-settings-explained/) and [controller](https://playday.one/2026/11/18/all-in-game-options-in-gta-6/) menus of GTA 6. Footage by players, in which far-off points tell how fast the camera turns. Two repositories that looked like leaked source code were left unopened.
+
+**What they do.** GTA V pulls the camera round between a lowest and a highest speed of the car, with a spring. A stick has a power curve, a gathering speed and a top speed. In a right-angle bend filmed from GTA V the car points an estimated 20 to 30 degrees into the bend while the camera turns at up to 43 degrees a second, and it settles in about 0.6 seconds without passing the car. Looking around beside a standing car, it turned at a steady 105 degrees a second in GTA V, and at 107 to 144 in GTA 6, and stayed there. GTA 6 lets the driver set the speed of the return and a delay, which is 0 unless changed.
+
+**Method.** [The camera](street/app/villeray/driving/follower.ts) keeps one direction of its own. While the car drives, it turns by twice the angle still missing each second, at most 100 degrees. The stick, the mouse and a finger turn that same direction, after which the pull rests for 1.3 seconds of driving and comes back over 0.9.
+
+**Outcome.** In a right angle at 25 km/h the camera is 22 degrees behind instead of 6, and never passes the car. Weaving 10 degrees left and right once a second moves it 0.9 degrees instead of 5.7. The stick used to reach 1,113 degrees a second, since it set a place and not a speed. It now turns at 120 all the way, about 31 half way, and 72 or 192 when set to slow or fast.
+
+**Limitations.** The angles of the car in the footage are read by eye. What GTA V does in reverse, its limits up and down, its slack in the stick and its delay were not found. Here the camera turns round after 0.7 seconds above 9 km/h backwards. No real controller was connected.
+
+**Next test.** Xavier drives with the DualSense and says which look speed feels right.
+
 <a id="driving"></a>
 
 ## Driving a parked car

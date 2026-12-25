@@ -907,7 +907,7 @@ export async function start(
       if (!paused) driveOn(wheel, dt);
     } else if (walking) {
       const [across, down] = hands?.left ?? [0, 0],
-        [around, over] = hands?.right ?? [0, 0];
+        [around, over] = gazedAt(...gazed(hands?.right ?? [0, 0]));
       const travel =
         T.MathUtils.clamp(
           forward + key("w") + key("arrowup") - key("s") - key("arrowdown") - down,
@@ -920,8 +920,8 @@ export async function start(
         T.MathUtils.clamp(key("d") - key("a") + across, -1, 1) * dt * 4.4;
       yaw +=
         dt *
-        (1.5 * (key("arrowleft") - key("arrowright")) - 2.6 * curved(around));
-      pitch = T.MathUtils.clamp(pitch - dt * 1.7 * curved(over), -1.25, 1.25);
+        (1.5 * (key("arrowleft") - key("arrowright")) - 2.6 * around);
+      pitch = T.MathUtils.clamp(pitch - dt * 1.7 * over, -1.25, 1.25);
       const p = camera.position;
       const x = p.x - travel * Math.sin(yaw) + side * Math.cos(yaw),
         z = p.z - travel * Math.cos(yaw) - side * Math.sin(yaw);
