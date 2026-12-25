@@ -87,12 +87,12 @@ test("on the move the wide map gathers what changes, and shows it soon after", (
   light.follow(0, 0, 0, 20);
   frame(true);
   drawn.fill(0);
-  // Something comes every 200 ms for three seconds.
-  for (let i = 0; i < 188; i++) {
+  // Something comes every 200 ms for six seconds.
+  for (let i = 0; i < 375; i++) {
     if (i % 12 === 0) light.renew();
     frame(true);
   }
-  assert.ok(drawn[0] >= 5 && drawn[0] <= 10, String(drawn));
+  assert.ok(drawn[0] >= 10 && drawn[0] <= 20, String(drawn));
   assert.ok(drawn[1] >= 1 && drawn[1] <= 2, String(drawn));
   light.renew();
   drawn.fill(0);
