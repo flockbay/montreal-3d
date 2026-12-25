@@ -111,11 +111,6 @@ export function winterStreets(
   const group = new T.Group();
   const reach = phone ? 60 : 100,
     pace = phone ? 0.5 : 0.3;
-  const field = `
-    float lot(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-    float soft(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f);
-      return mix(mix(lot(i),lot(i+vec2(1,0)),f.x),mix(lot(i+vec2(0,1)),lot(i+1.),f.x),f.y); }
-  `;
   const heap = new T.MeshLambertMaterial();
   heap.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, scans);
@@ -181,6 +176,7 @@ export function winterStreets(
     polygonOffsetUnits: -10,
   });
   slush.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, scans);
     shader.vertexShader =
       "attribute vec4 trace; attribute vec4 rows; varying vec4 at; flat varying vec4 middles; varying vec2 street;\n" +
       shader.vertexShader.replace(
@@ -189,35 +185,44 @@ export function winterStreets(
       );
     shader.fragmentShader =
       "varying vec4 at; flat varying vec4 middles; varying vec2 street;\n" +
-      field +
+      `
+      uniform sampler2D aggregate,fractured,castStone;
+      float read(sampler2D scan,vec2 p,float mean){ return textureSize(scan,0).x<2?0.:texture2D(scan,p).r-mean; }
+      // Stretched along the road, a scan has to lose its fine grain first.
+      float blurred(sampler2D scan,vec2 p,float size,float mean){ return textureSize(scan,0).x<2?0.:textureLod(scan,p,size).r-mean; }
+      ` +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         `
         // Two tracks for each lane, wandering a little.
-        float sway=(soft(vec2(at.x*.05,at.z))-.5)*.35, aside=99.;
+        float sway=blurred(aggregate,vec2(at.x*.011,at.z*.37),6.,.51)*8., aside=99.;
         for(int i=0;i<4;i++) if(middles[i]<50.) aside=min(aside,abs(at.y+sway-middles[i]));
         float beside=abs(aside-.76);
-        // Turned away from the axes, and evened out where a pixel holds several clods.
+        // Turned away from the axes. The scans even out by themselves where a pixel holds several clods.
         vec2 turned=mat2(.8,.6,-.6,.8)*street;
-        float spread=length(fwidth(street));
-        float grain=mix(soft(turned*19.),.5,smoothstep(.015,.05,spread));
-        float clods=mix(soft(turned*6.1),.5,smoothstep(.05,.16,spread)), broad=soft(turned.yx*.7);
-        float streaks=soft(vec2(at.x*1.1,at.y*6.)), long_=soft(vec2(at.x*.12,at.y*2.3+at.z));
-        // Tyres clear the asphalt down to its wet dark face.
-        float track=1.-smoothstep(.2,.36,beside+(streaks-.5)*.14+(long_-.5)*.12+(clods-.5)*.06);
+        float grain=read(aggregate,turned*.43,.51)*3.2, crumbs=read(fractured,turned.yx*.71,.35)*2.4;
+        float clods=read(castStone,turned*.31,.49)*2.6+grain*.5, broad=read(aggregate,turned.yx*.047,.51)*3.4;
+        float streaks=blurred(aggregate,vec2(at.x*.031,at.y*.27),5.,.51)*14., long_=blurred(aggregate,vec2(at.x*.0091,at.y*.17+at.z),6.,.51)*16.;
+        // Tyres clear the asphalt down to its wet dark face, and leave crumbs of snow on it.
+        float edge_=beside+streaks*.17+long_*.15+clods*.34+crumbs*.1;
+        float track=1.-smoothstep(.17,.37,edge_);
+        float left=smoothstep(.16,.42,clods+crumbs*.6+broad*.3+long_*.5+streaks*.25+smoothstep(.1,.3,beside)*.2-.05);
         // Slush lies between the tracks and in a rim where they throw it.
-        float heaped=(1.-smoothstep(1.05,1.75,aside+(clods-.5)*.3+(broad-.5)*.5));
-        vec3 slush_=vec3(.4,.402,.4)*(.72+.34*clods+.2*grain)*(.9+.2*long_);
-        // Farther out the road has dried, white with salt.
-        float salt=clamp(.5+(broad-.5)*1.1+(streaks-.5)*.3+(long_-.5)*.35+(clods-.5)*.3,0.,1.);
-        vec3 dry=mix(vec3(.3,.3,.297),vec3(.66,.66,.65),salt);
+        float heaped=1.-smoothstep(1.05,1.7,aside+clods*.3+broad*.4);
+        float ridge=smoothstep(.2,.32,edge_)*(1.-smoothstep(.36,.66,edge_));
+        vec3 slush_=vec3(.42,.415,.405)*clamp(.86+clods*.62+crumbs*.34+long_*.25+ridge*.32,.3,1.6);
+        slush_=mix(slush_,vec3(.19,.182,.17),clamp(broad*.7-clods*.5+.12,0.,.55));
+        // Farther out the road has dried, white with salt, and old asphalt shows through it.
+        float salt=clamp(.42+broad*.9+streaks*.4+long_*.35+grain*.3,0.,1.);
+        vec3 dry=mix(vec3(.2,.2,.198),vec3(.56,.56,.55),salt)*(1.+crumbs*.35+grain*.25);
         vec3 c=mix(dry,slush_,heaped);
-        float cover=mix(.5+.4*salt,.72+.25*clods,heaped);
+        float cover=mix(.42+.45*salt,clamp(.8+clods*.4,.4,.96),heaped);
         // Seen low, the wet tracks shine with the sky.
         float low=pow(1.-clamp(abs(dot(normalize(vViewPosition),normalize(vNormal))),0.,1.),5.);
-        vec3 wet=vec3(.06,.062,.066)*(.8+.4*grain)+vec3(.2,.22,.25)*low;
+        vec3 wet=vec3(.058,.06,.064)*(1.+grain*.6+crumbs*.5)+vec3(.24,.265,.3)*low;
+        wet=mix(wet,slush_*.8,left*.6);
         c=mix(c,wet,track);
-        cover=mix(cover,.93-.12*long_,track);
+        cover=mix(cover,.93,track);
         float ends=smoothstep(0.,6.,at.w);
         diffuseColor=vec4(c,clamp(cover,0.,.96)*ends);
         `,
