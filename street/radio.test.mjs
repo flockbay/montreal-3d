@@ -282,6 +282,25 @@ test("a short rest does not leave the station silent", async () => {
   assert.equal(element.volume, loud);
 });
 
+test("a rest in the midst of a fade ends in silence", async () => {
+  for (let wait = 510; wait < 960; wait += 30) {
+    const { it, element, time } = set(() => "plays");
+    let volume = element.volume;
+    Object.defineProperty(element, "volume", {
+      get: () => volume,
+      set(to) {
+        assert.ok(to >= 0 && to <= 1, `a browser refuses a volume of ${to}`);
+        volume = to;
+      },
+    });
+    it.tune(one);
+    await time.pass(wait);
+    it.rest(true);
+    await time.pass(1000);
+    assert.ok(element.paused, `after ${wait} ms`);
+  }
+});
+
 test("a stream that never answers has no signal either", async () => {
   const { it, element, time } = set(() => "hangs");
   it.tune(two);
