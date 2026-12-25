@@ -10,6 +10,7 @@ import {
 } from "react";
 import { frontHeight, search, type Place, type Point } from "./geo";
 import { frontDoor, startSpot } from "./landing";
+import { gazeNow } from "./driving/gaze";
 import { isQuiet, setQuiet } from "./driving/quiet";
 import { start, type Dials, type Helmed, type Scene } from "./scene";
 import {
@@ -189,8 +190,23 @@ const deeds: [deed: string, keys: string[], sign: string][] = [
   ["Horn", ["H"], "horn"],
   ["Get in or out", ["E"], "door"],
 ];
+const paces: [Helmed["gaze"]["speed"], string][] = [
+  ["slow", "Slow"],
+  ["normal", "Normal"],
+  ["fast", "Fast"],
+];
 /** The still streets, with what each key or button does. */
-function Pause({ scene, device, hurt }: { scene: Scene; device: Helmed["device"]; hurt: boolean }) {
+function Pause({
+  scene,
+  device,
+  gaze,
+  hurt,
+}: {
+  scene: Scene;
+  device: Helmed["device"];
+  gaze: Helmed["gaze"];
+  hurt: boolean;
+}) {
   const held = device !== "keys";
   return (
     <div className={s.pause} role="dialog" aria-label="Paused">
@@ -210,6 +226,37 @@ function Pause({ scene, device, hurt }: { scene: Scene; device: Helmed["device"]
             </dd>
           </div>
         ))}
+        <div>
+          <dt>
+            Look speed {held && <kbd aria-label="Left and right arrows">◂ ▸</kbd>}
+          </dt>
+          <dd className={s.paces} role="group" aria-label="Look speed">
+            {paces.map(([speed, name]) => (
+              <button
+                key={speed}
+                aria-pressed={gaze.speed === speed}
+                onClick={() => scene.gaze({ speed })}
+              >
+                {name}
+              </button>
+            ))}
+          </dd>
+        </div>
+        <div>
+          <dt>
+            Invert up and down {held && <kbd aria-label="Up and down arrows">▴ ▾</kbd>}
+          </dt>
+          <dd className={s.paces}>
+            <button
+              role="switch"
+              aria-label="Invert up and down"
+              aria-checked={gaze.flipped}
+              onClick={() => scene.gaze({ flipped: !gaze.flipped })}
+            >
+              {gaze.flipped ? "On" : "Off"}
+            </button>
+          </dd>
+        </div>
       </dl>
       <div className={s.choices}>
         <button autoFocus onClick={() => scene.pause(false)}>
@@ -230,7 +277,7 @@ function Pause({ scene, device, hurt }: { scene: Scene; device: Helmed["device"]
 /** The controls of a car: a pad for one thumb, pedals for the other, or a reminder of the keys. */
 function Wheel({
   scene,
-  helmed: { device, paused, silent, hurt },
+  helmed: { device, paused, silent, gaze, hurt },
   children,
 }: {
   scene?: Scene;
@@ -272,7 +319,7 @@ function Wheel({
         {children}
       </div>
       {scene && paused ? (
-        <Pause scene={scene} device={device} hurt={hurt} />
+        <Pause scene={scene} device={device} gaze={gaze} hurt={hurt} />
       ) : (
         <>
           <p className={s.keys} key={device} data-pad={held}>
@@ -387,6 +434,7 @@ export default function Viewer() {
     paused: false,
     hurt: false,
     silent: false,
+    gaze: gazeNow(),
   });
   const [bikes, ride] = useState(false),
     [parking, park] = useState(true),

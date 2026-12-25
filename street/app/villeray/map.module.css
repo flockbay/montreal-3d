@@ -720,6 +720,22 @@
 .pause dd {
   margin: 0;
 }
+.pause .paces {
+  display: flex;
+  gap: 2px;
+}
+.pause .paces button {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: none;
+  font-size: 13px;
+}
+.pause .paces button[aria-pressed="true"],
+.pause .paces button[aria-checked="true"] {
+  background: #dbe7da;
+  font-weight: 650;
+}
 .pause .choices {
   display: flex;
   flex-wrap: wrap;
