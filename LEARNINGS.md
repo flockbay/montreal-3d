@@ -1135,3 +1135,21 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** No old, rusty or damaged cars, and few makes. Doors do not open. Glass is opaque from 15 m on phones. No real iPhone was measured.
 
 **Next test.** Drive on a real iPhone, and count which kinds of cars stand on a few streets in the photos to set the mix.
+
+<a id="quebec-plates"></a>
+
+## 2026-12-25 | Can the plates pass for real ones from Québec?
+
+**Question.** The plates were Helvetica on white, sixteen in all, without the crest, the frame or the bolts. What does a real one look like, and can a phone show it without more memory?
+
+**Inputs.** Photographs of a 2025, a 2009 and a commercial plate on Wikimedia Commons, used only to measure. The [plate categories of the SAAQ](https://saaq.gouv.qc.ca/en/vehicle-registration/categories-licence-plates), [Wikipedia](https://en.wikipedia.org/wiki/Vehicle_registration_plates_of_Quebec) and [licenseplates.cc](https://www.licenseplates.cc/QC) for the series. Electric cars were 7.6 % of light vehicles in Québec in 2025 ([Institut de la statistique](https://statistique.quebec.ca/en/fichier/panorama-des-regions-du-quebec-2026-transport-electrique.pdf)).
+
+**Method.** [One picture](street/app/villeray/plates.ts) of 1024 by 512 with a single channel holds the empty plate and the 33 characters, drawn as strokes with the proportions of the dies. A table has 512 numbers, 128 for each of four kinds: passenger, electric, commercial and electric commercial. The shader stamps the characters on the plate, mixes white with blue or green, and tilts the light at their edges. The model decides how often a car is commercial or electric. Cabs wear F plates, because T plates ended in March 2021.
+
+**Outcome.** 0.67 MB with its smaller copies, as before on phones and 2 MB less than before on desktops, with four times the sharpness on phones. No draw is added. Plates on leaning tailgates were up to 6 % too tall and now measure 12 by 6 inches everywhere, at the back only.
+
+**What failed first.** Blue and white mixed as light made thin strokes fade with distance. The number of a plate would have changed whenever the brake lamps came on, because the lamps share a number with the seed, so seeds now come in whole steps.
+
+**Limitations.** Wikipedia mentions a pictogram on electric plates; the drawings of the SAAQ show none, so there is none. No photograph of a green plate was found, and its green comes from those small drawings. The shares of commercial plates are estimates.
+
+**Next test.** Count green and F plates on a few streets in the photos.

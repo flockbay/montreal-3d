@@ -337,7 +337,9 @@ export const plateReading = `
     return ink;
   }
   vec3 plateColour(float ink,int row){
-    vec3 dye=texelFetch(serials,ivec2(7,row),0).r>0u?vec3(.004,.095,.018):vec3(.0095,.022,.1);
-    return ink>.5?mix(vec3(.76,.775,.77),dye,ink*2.-1.):mix(vec3(.012),vec3(.76,.775,.77),ink*2.);
+    vec3 dye=texelFetch(serials,ivec2(7,row),0).r>0u?vec3(.0035,.075,.014):vec3(.0085,.019,.08);
+    // Mixed as the eye sees it, or thin dark strokes on white would fade with distance.
+    float share=clamp(ink*2.-1.,0.,1.); share*=2.-share;
+    return ink>.5?mix(vec3(.76,.775,.77),dye,share):mix(vec3(.012),vec3(.76,.775,.77),ink*2.);
   }
 `;
