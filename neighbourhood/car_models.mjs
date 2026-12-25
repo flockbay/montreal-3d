@@ -834,7 +834,14 @@ for (const model of models) {
   if (model.inside) {
     const { from, grow, move } = model.inside;
     const other = lent(from).inside;
-    raw.inside = { ...other, points: other.points.map((v, i) => v * grow[i % 3] + move[i % 3]) };
+    const fitted = { ...other, points: other.points.map((v, i) => v * grow[i % 3] + move[i % 3]) };
+    // The frame of its own back door would stand out behind the car.
+    raw.inside = some(fitted, (t) =>
+      [0, 1, 2].every((k) => {
+        const [x, y] = fitted.points.subarray(fitted.index[t * 3 + k] * 3);
+        return x > -1.25 || y < 0.9;
+      }),
+    );
   }
   if (model.wheel) {
     const { wheel, hub } = lent(model.wheel);
