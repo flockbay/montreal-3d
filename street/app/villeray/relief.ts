@@ -40,6 +40,8 @@ const vec3 bondOf[${Object.keys(bonds).length}]=vec3[](${surfaces
   .map((name) => `vec3(${numbers(bonds[name])})`)
   .join()});
 vec2 slope=vec2(0.);
+// How much rain runs down here, around zero.
+float rain=0.;
 vec2 wallDice(vec2 p) {
   vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
   q+=dot(q,q.yzx+33.33);
@@ -78,10 +80,20 @@ vec3 wallAt(vec2 spot, float tile) {
   }
   // Years of rain and soot leave broad stains, and streaks that run down.
   float broad=texture(tiles,vec3(spot*.083+.19,${surfaces.indexOf("concrete")}.)).g, run=texture(tiles,vec3(spot.x*.31,spot.y*.021+.4,${surfaces.indexOf("concrete")}.)).g;
+  rain=run+broad-1.;
   return c*(1.+1.5*(broad-.5)+1.1*(run-.5));
 }
 // Turns a normal by the slope of the wall. \`along\` and \`down\` are the ways its tile runs.
 vec3 reliefOn(vec3 normal, vec3 along, vec3 down) {
   return normalize(normal-slope.x*along-slope.y*down);
+}
+// Dirt on a wall: grey, and darker than what it covers.
+vec3 soiled(vec3 c, float dirt) {
+  return mix(c,mix(vec3(dot(c,vec3(.3,.6,.1))),c,.55)*.42+vec3(.012,.011,.009),clamp(dirt,0.,.85));
+}
+// What splashes up from the ground on the first half metre of a wall.
+float splashed(float high) {
+  high+=rain*1.6;
+  return .7*smoothstep(.5,.0,high)+.32*smoothstep(1.3,.2,high);
 }
 `;

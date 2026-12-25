@@ -66,6 +66,10 @@ const margin = [0.13, 0.17, 0.13, 0.26];
 const channel = (c: number) =>
   Math.round(Math.sqrt(T.MathUtils.clamp(c, 0, 1)) * 255);
 
+// How far a wall that stands on the ground reaches into it, and what its lower corners say of that.
+export const sunk = 0.55;
+const grounded = 32;
+
 /** Plain stretches of wall, each with its colour and the tile that covers it. */
 export class Walls {
   corners = new Corners();
@@ -79,21 +83,24 @@ export class Walls {
     out: Point,
     color: T.Color,
     surface: number,
+    /** Whether its foot lies `sunk` metres under the ground. */
+    stands = false,
   ) {
     const r = channel(color.r),
       g = channel(color.g),
       b = channel(color.b);
     const x = Math.round(out[0] * 127),
       z = Math.round(out[1] * 127);
-    const corners: [number, number, number][] = [
-      [a[0], foot, a[1]],
-      [d[0], foot, d[1]],
-      [d[0], y2, d[1]],
-      [a[0], y1, a[1]],
+    const low = surface + (stands ? grounded : 0);
+    const corners: [number, number, number, number][] = [
+      [a[0], foot, a[1], low],
+      [d[0], foot, d[1], low],
+      [d[0], y2, d[1], surface],
+      [a[0], y1, a[1], surface],
     ];
     if ((d[1] - a[1]) * out[0] - (d[0] - a[0]) * out[1] > 0) corners.reverse();
     for (const p of corners)
-      this.corners.add(p[0], p[1], p[2], x, 0, z, r, g, b, surface);
+      this.corners.add(p[0], p[1], p[2], x, 0, z, r, g, b, p[3]);
     this.count++;
   }
   meshes(material: T.Material) {
@@ -216,7 +223,10 @@ const place = `#include <uv_vertex>
 wallPlace=position;
 wallFacing=normal;`;
 
-/** Plain walls. The fourth number of their colour names the tile that covers them. */
+/**
+ * Plain walls. The fourth number of their colour names the tile that covers them, and the corners
+ * that stand on the ground.
+ */
 export function plainWalls(
   tiles: T.DataArrayTexture | undefined,
   noise: T.Texture,
@@ -227,19 +237,25 @@ export function plainWalls(
     shader.uniforms.tiles = { value: tiles };
     shader.uniforms.noise = { value: noise };
     shader.vertexShader =
-      "attribute vec4 tone;\nvarying vec3 wallPlace;\nvarying vec3 wallFacing;\nflat varying float tile;\nflat varying vec3 tint;\n" +
+      "attribute vec4 tone;\nvarying vec3 wallPlace;\nvarying vec3 wallFacing;\nvarying vec2 footing;\nflat varying float tile;\nflat varying vec3 tint;\n" +
       shader.vertexShader.replace(
         "#include <uv_vertex>",
-        place + "\ntile=floor(tone.a*255.+.5);tint=tone.rgb*tone.rgb;",
+        place + `
+          tile=floor(tone.a*255.+.5);
+          float stands=step(${grounded}.,tile);
+          tile-=stands*${grounded}.;
+          footing=vec2(stands,stands*position.y);
+          tint=tone.rgb*tone.rgb;`,
       );
     shader.fragmentShader =
-      "precision mediump sampler2DArray;\nflat varying float tile;\nflat varying vec3 tint;\n" +
+      "precision mediump sampler2DArray;\nvarying vec2 footing;\nflat varying float tile;\nflat varying vec3 tint;\n" +
       wallwork +
       shader.fragmentShader
         .replace("#include <aomap_fragment>", evenLight)
         .replace(
           "#include <color_fragment>",
-          "diffuseColor.rgb=wallColor(tint,tile,wallPlace,normalize(wallFacing.xz+vec2(1e-5)));",
+          `diffuseColor.rgb=wallColor(tint,tile,wallPlace,normalize(wallFacing.xz+vec2(1e-5)));
+          if (footing.x>0.) diffuseColor.rgb=soiled(diffuseColor.rgb,splashed(wallPlace.y-footing.y/footing.x-${sunk}));`,
         )
         .replace("#include <normal_fragment_maps>", wallNormal("1."));
   };

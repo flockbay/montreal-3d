@@ -77,7 +77,7 @@ float figure(float number) {
 vec3 weathered(vec3 c) {
   float drop=(1.-pane.y)*paneSize.y;
   // Unlike the wall behind it, a run of dirty water is narrow and long.
-  float run=texture(tiles,vec3(wallSpot.x*1.9,wallSpot.y*.05+.7,10.)).g+texture(tiles,vec3(wallSpot.x*.7,wallSpot.y*.09+.2,10.)).g-1.;
+  float run=texture(tiles,vec3(wallSpot.x*3.1,wallSpot.y*.06+.7,10.)).g+texture(tiles,vec3(wallSpot.x*1.27,wallSpot.y*.11+.2,10.)).g-1.;
   float dirt=0.;
   if (wallMark<1.5) {
     // Water runs off a sill at its ends, and a little all along it.
@@ -86,13 +86,9 @@ vec3 weathered(vec3 c) {
     float side=smoothstep(0.,.07,end);
     dirt=side*(.28+.62*ends+3.2*run)*(1.-smoothstep(.1,1.,drop/paneSize.y+run*1.2));
     dirt+=.3*side*exp(-drop*22.);
-  } else if (wallMark<2.5) {
-    // Splashes and salt at the foot of a wall.
-    float high=pane.y*paneSize.y-buried+run*.9;
-    dirt=.7*smoothstep(.5,.0,high)+.32*smoothstep(1.3,.2,high);
-  } else if (wallMark>3.5) dirt=(.3+3.4*run)*exp(-drop/paneSize.y*2.6)*smoothstep(1.,.75,drop/paneSize.y);
-  float shade=dot(c,vec3(.3,.6,.1));
-  return mix(c,mix(vec3(shade),c,.55)*.42+vec3(.012,.011,.009),clamp(dirt,0.,.85));
+  } else if (wallMark<2.5) dirt=splashed(pane.y*paneSize.y-buried);
+  else if (wallMark>3.5) dirt=(.3+3.4*run)*exp(-drop/paneSize.y*2.6)*smoothstep(1.,.75,drop/paneSize.y);
+  return soiled(c,dirt);
 }
 // The edges of cut stone, planks and sills are rounded, which catches the light near by.
 vec3 chamfered(vec3 normal) {
@@ -194,11 +190,11 @@ export function enamel(material: T.MeshLambertMaterial) {
           vec3 eye=normalize(vViewPosition);
           #if NUM_DIR_LIGHTS > 0
             vec3 between=normalize(eye+directionalLights[0].direction);
-            outgoingLight+=sunOn(reflectedLight.directDiffuse,diffuseColor.rgb)*.11*pow(max(0.,dot(normal,between)),46.);
+            outgoingLight+=sunOn(reflectedLight.directDiffuse,diffuseColor.rgb)*.03*pow(max(0.,dot(normal,between)),70.);
           #endif
           vec3 sky=reflectedLight.indirectDiffuse*PI/max(diffuseColor.rgb,vec3(.004));
           float up=(vec4(reflect(-eye,normal),0.)*viewMatrix).y;
-          outgoingLight+=sky*vec3(.26,.3,.34)*(.05+.7*pow(1.-clamp(dot(eye,normal),0.,1.),5.))*smoothstep(-.15,.6,up);
+          outgoingLight+=sky*vec3(.26,.3,.34)*(.03+.6*pow(1.-clamp(dot(eye,normal),0.,1.),5.))*smoothstep(-.15,.6,up);
         }
         #include <opaque_fragment>`,
       );
