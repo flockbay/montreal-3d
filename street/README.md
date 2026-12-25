@@ -73,12 +73,13 @@ While someone plays, `app/villeray/bustle` fills the streets around them with tr
 
 [Start a walk at Parc Jarry in autumn](https://montreal3d.com/?q=pique+nique+jarry&view=street&season=autumn). Use the season icon beside Search to change the scene without moving the camera. Links accept `season=spring`, `summer` (default), `autumn` or `winter`. The colours, sun angle and snow cover are artistic presets. The separate guided walk has fixed materials. Run `node seasons-walk.cjs https://montreal3d.com` from the street directory to check all four views and the façade tour.
 
-Rebuild after changing the district or façade geometry. On the mini, run these commands from the repository root before the Next.js build. The compiler checks each position against the public district file before joining records by their order. Keep the inventory and district files together.
+Rebuild after changing the district or façade geometry. On the mini, run these commands from the repository root before the Next.js build. Records are joined to the trees of the district file by their order, so keep the inventory and district files together and correct both at once with the last command. It moves what the sources put on asphalt, in a lane or inside a building to the place the city's record describes, or the nearest free ground, and changes nothing when run again. Its folder keeps the city's tree list, 104 MB, fetched when absent. `street_life` runs the same step at its end.
 
 ```sh
 export PYTHONPATH="$PWD/runs/city-only/lib"
 runs/align-dec19/env/bin/python -m unittest neighbourhood.test_forest
 runs/align-dec19/env/bin/python -m neighbourhood.forest
+runs/align-dec19/env/bin/python -m neighbourhood.clear_ways runs/city
 ```
 
 Run `node forest-walk.cjs https://montreal3d.com` from street with the browser settings below. Check the two tree cards and [Parc Jarry](https://montreal3d.com/?q=pique+nique+jarry) after publication.
