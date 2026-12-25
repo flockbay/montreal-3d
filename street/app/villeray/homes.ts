@@ -1,6 +1,9 @@
 import type { Drawing, Sign } from "./facades";
 import type { Closer, Portrait } from "./shopPortraits";
-import type { SignLook } from "./facades";
+import type { Cut, Patch, SignLook } from "./facades";
+import { block, type Roof } from "./geo.ts";
+import type { RoofRecords } from "./roofs.ts";
+import type { Plan } from "./typical.ts";
 import { unpacked } from "./unpacked.ts";
 
 // The small pieces of a home, which only matter close by.
@@ -12,6 +15,72 @@ export type Detail = Pick<
   shops?: [number, Closer][];
   looks?: [number, SignLook][];
 };
+/** A home without its shape: where it stands, its colours, its shops and signs. */
+export type Sketch = Drawing;
+export function sketch(d: Drawing): Sketch {
+  const { name, roof, a, b, height, projection, survey, piece, side, read } = d;
+  const { hedges, paving, drive, drives, plaque, brick, iron, signs, fronts } = d;
+  return {
+    ...{ name, roof, a, b, height, projection, survey, piece, side, read },
+    ...{ hedges, paving, drive, drives, plaque, brick, iron, signs, fronts },
+    ...{ wall: [], boxes: [], rods: [], flight: [] },
+  };
+}
+/** What an outline adds to a sketch: walls, large boxes, stairs and the parts of its roof. */
+export type Shell = Partial<Drawing>;
+function shell(outline: Drawing): Shell {
+  const known = sketch(outline);
+  return Object.fromEntries(
+    Object.entries(outline).filter(
+      ([key]) => !(key in known) || ["wall", "boxes", "rods", "flight"].includes(key),
+    ),
+  );
+}
+/** One file: the shells of the homes of a block of buildings, and the records of its roofs. */
+export type Shells = { homes: [index: number, shell: Shell][]; roofs: RoofRecords };
+/** What everyone needs of all homes at once. */
+export type Town = {
+  version: string;
+  /** The files there are, of details and of shells. */
+  squares: string[];
+  blocks: string[];
+  homes: Sketch[];
+  /** The borrowed drawings that have a shop at street level. */
+  lent: Sketch[];
+  /** Who borrows the drawing of a similar home. */
+  plans: Plan[];
+  /** What the paths and driveways of all fronts cut out of the ground, and where they lie. */
+  cuts: { axis: Quad; span: Quad }[];
+  hedges: [number, number, number][];
+  walks: Patch[];
+};
+type Quad = [number, number, number, number];
+export const quads = ({ axis, span }: Cut) => ({
+  axis: axis.toArray() as Quad,
+  span: span.toArray() as Quad,
+});
+
+export const blockOf = ([x, z]: readonly number[]) =>
+  Math.floor(x / block) + "_" + Math.floor(z / block);
+/** The file that holds the shell of each home: that of the building it belongs to. */
+export function blocksOf(homes: Drawing[], buildings: Pick<Roof, "id" | "center">[]) {
+  const centers = new Map(buildings.map((b) => [b.id, b.center]));
+  return homes.map(({ roof, a }) => blockOf(centers.get(roof) ?? a));
+}
+/** Divides the outlines and the records of the roofs by blocks of buildings. */
+export function shells(
+  outlines: Drawing[],
+  buildings: Pick<Roof, "id" | "center">[],
+  records: RoofRecords,
+) {
+  const files: Record<string, Shells> = {};
+  const at = (key: string) => (files[key] ??= { homes: [], roofs: {} });
+  blocksOf(outlines, buildings).forEach((key, i) => at(key).homes.push([i, shell(outlines[i])]));
+  for (const b of buildings)
+    if (records[b.id]) at(blockOf(b.center)).roofs[b.id] = records[b.id];
+  return files;
+}
+
 // Every home in outline. `squares` lists the files that hold the rest.
 export type Outlines = {
   version: string;
@@ -23,7 +92,7 @@ export type Details = [index: number, detail: Detail][];
 export type Square = { homes: Details; shops: Record<string, Portrait> };
 
 // Metres along each side of one file of details.
-export const square = 320;
+export const square = 160;
 export const squareOf = ({ a, b }: Pick<Drawing, "a" | "b">) =>
   [0, 1].map((i) => Math.floor((a[i] + b[i]) / 2 / square)).join("_");
 
@@ -128,9 +197,37 @@ export const complete = (d: Drawing, more: Detail): Drawing =>
     more,
   );
 
+/** Fetches files by their key, each once. What fails is asked for again the next time. */
+export function library<A>(load: (key: string) => Promise<A>, arrived: (found: A) => void) {
+  const state = new Map<string, "loading" | "ready">();
+  const loads = new Map<string, Promise<void>>();
+  return {
+    ready: (key: string) => state.get(key) === "ready",
+    bring(key: string) {
+      if (!state.has(key)) {
+        state.set(key, "loading");
+        loads.set(
+          key,
+          load(key).then(
+            (found) => {
+              arrived(found);
+              state.set(key, "ready");
+            },
+            (error) => {
+              state.delete(key);
+              throw error;
+            },
+          ),
+        );
+      }
+      return loads.get(key)!;
+    },
+  };
+}
+
 /** Fetches the details around a spot and adds them to the homes they belong to. */
 export function surroundings(
-  { version, squares, homes }: Outlines,
+  { version, squares, homes }: Pick<Outlines, "version" | "squares" | "homes">,
   arrived: (found: Square) => void,
   signal: AbortSignal,
   load: (file: string) => Promise<Square> = async (file) => {
@@ -138,10 +235,21 @@ export function surroundings(
     if (!response.ok) throw Error("Missing " + file);
     return unpacked(response);
   },
+  /** Brings what the details are added to. */
+  shelled: (found: Square) => Promise<unknown> = async () => {},
 ) {
   const known = new Set(squares);
-  const state = new Map<string, "loading" | "ready">();
-  const loads = new Map<string, Promise<void>>();
+  const files = library(
+    async (key) => {
+      const found = await load(`/district/homes/${version}-${key}.bin`);
+      await shelled(found);
+      return found;
+    },
+    (found) => {
+      for (const [i, more] of found.homes) fill(homes[i], more);
+      if (!signal.aborted) arrived(found);
+    },
+  );
   const within = (x: number, z: number, near: number) => {
     const found: string[] = [];
     const at = (v: number) => Math.floor(v / square);
@@ -150,35 +258,11 @@ export function surroundings(
         if (known.has(i + "_" + j)) found.push(i + "_" + j);
     return found;
   };
-  /** Loads the squares around a spot. Answers once all have arrived, or fails with one of them. */
-  async function approach(x: number, z: number, near: number) {
-    await Promise.all(
-      within(x, z, near).map((key) => {
-        if (!state.has(key)) {
-          state.set(key, "loading");
-          loads.set(
-            key,
-            load(`/district/homes/${version}-${key}.bin`).then(
-              (found) => {
-                for (const [i, more] of found.homes) fill(homes[i], more);
-                state.set(key, "ready");
-                if (!signal.aborted) arrived(found);
-              },
-              (error) => {
-                // The next visit to this spot tries again.
-                state.delete(key);
-                throw error;
-              },
-            ),
-          );
-        }
-        return loads.get(key);
-      }),
-    );
-  }
   return {
-    approach,
-    ready: (x: number, z: number, near: number) =>
-      within(x, z, near).every((key) => state.get(key) === "ready"),
+    /** Loads the squares around a spot. Answers once all have arrived, or fails with one of them. */
+    async approach(x: number, z: number, near: number) {
+      await Promise.all(within(x, z, near).map(files.bring));
+    },
+    ready: (x: number, z: number, near: number) => within(x, z, near).every(files.ready),
   };
 }

@@ -77,7 +77,10 @@ export function masonry(
 ) {
   const step = (x: number, z: number) =>
     pavementHeight(data.heights, x, z) + sidewalkRise;
-  const byRoof: Volume[][] = data.buildings.map((b, owner) => {
+  const known: Volume[][] = [];
+  /** What the shell of a building is made of. Asked once the drawings of its homes are here. */
+  const volumes = (owner: number) => (known[owner] ??= volumesOf(data.buildings[owner], owner));
+  function volumesOf(b: Roof, owner: number): Volume[] {
     if (b.modelled) return [];
     const base = height(data.heights, ...b.center);
     const at = (
@@ -116,7 +119,7 @@ export function masonry(
         list.push(at(fit.levels?.[k] ?? b.h, rings, "read"));
     }
     return list;
-  });
+  }
   let above: ReturnType<typeof heights> | undefined;
   const modelled = overhung(data.buildings.filter((b) => b.modelled));
 
@@ -231,7 +234,7 @@ export function masonry(
       return d?.insets?.length ? [d] : [];
     });
     const gate = Math.floor(numbers(b.id)() * 4);
-    for (const v of byRoof[i]) {
+    for (const v of volumes(i)) {
       if (v.layer === "plain") continue;
       layRoof(v, records[b.id], set.roofs, {
         above: above!,
@@ -335,7 +338,7 @@ export function masonry(
     for (const [k, ring] of roomRings(b, records[b.id]).entries()) {
       const [x, z, , , , rise, level] = rooms[k];
       // The roof that the survey saw around the room; without it there is nothing to stand on.
-      const under = byRoof[i].find(
+      const under = volumes(i).find(
         (v) =>
           v.layer !== "plain" &&
           Math.abs(v.h - level) < 1.6 &&
@@ -502,23 +505,30 @@ export function masonry(
   /** The buildings of each block. */
   const places = new Map<string, number[]>();
   data.buildings.forEach((b, i) => {
-    if (!byRoof[i].length) return;
+    if (b.modelled) return;
     const key = b.center.map((n) => Math.floor(n / block)).join(" ");
     if (!places.has(key)) places.set(key, []);
     places.get(key)!.push(i);
   });
+  /** The buildings of a block and those around it, which its walls and roofs may meet. */
+  const beside = (key: string) => {
+    const [x, z] = key.split(" ").map(Number);
+    return [-1, 0, 1].flatMap((i) =>
+      [-1, 0, 1].flatMap((j) => places.get(`${x + i} ${z + j}`) ?? []),
+    );
+  };
   return {
     places: [...places.keys()],
     /** Plain walls under their true roofs. */
     plain(key: string) {
       const set = fresh();
       for (const i of places.get(key)!)
-        for (const v of byRoof[i]) if (v.layer !== "plain") plainly(i, set, v);
+        for (const v of volumes(i)) if (v.layer !== "plain") plainly(i, set, v);
       return meshes(set);
     },
     /** With parapets, windows, galleries and what stands on the roofs. */
     full(key: string) {
-      above ??= heights(byRoof.flat());
+      above = heights(beside(key).flatMap(volumes));
       const set = fresh(),
         things: Thing[] = [];
       for (const i of places.get(key)!) dress(i, set, things);
@@ -527,8 +537,8 @@ export function masonry(
     /** The city's own records, without anything read from photographs. */
     municipal() {
       const set = fresh();
-      byRoof.forEach((list, i) =>
-        list.forEach((v) => v.layer !== "read" && plainly(i, set, v)),
+      data.buildings.forEach((_, i) =>
+        volumes(i).forEach((v) => v.layer !== "read" && plainly(i, set, v)),
       );
       return meshes(set);
     },

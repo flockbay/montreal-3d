@@ -1,0 +1,50 @@
+import * as T from "three";
+import type { District } from "./geo";
+import { landmarks } from "./landmarks/index";
+import { stadium } from "./landmarks/stadium";
+import type { Daylight, skyDome } from "./light";
+import { parkScene, type Park } from "./park";
+import type { pavement } from "./pavement";
+import { openWater } from "./shoreline";
+
+/** What stands and lies away from the homes: landmarks, parks, the stadium and open water. */
+export async function outskirts(
+  stage: {
+    data: District;
+    fields?: Park;
+    render: T.WebGLRenderer;
+    paths: ReturnType<typeof pavement>;
+    sky: ReturnType<typeof skyDome>["uniforms"];
+    light: Daylight;
+    phone: boolean;
+  },
+  carve: (site: number, level: number) => Promise<T.BufferGeometry>,
+  changed: () => void,
+  /** Lets the page draw between two of them. */
+  pause: () => Promise<unknown>,
+) {
+  const { data, fields, render, paths, sky, light, phone } = stage;
+  const monuments = landmarks(data, render, phone, paths.snow, carve, changed);
+  await pause();
+  const park =
+    fields &&
+    parkScene(fields, data.heights, paths.ground, data.jarry.items, phone, paths.scans);
+  await pause();
+  const arena = stadium(data.heights, paths.snow, phone);
+  await pause();
+  const water = fields && openWater(data, fields, paths, sky, light, phone);
+  return {
+    monuments,
+    park,
+    arena,
+    water,
+    parts: [monuments, park, arena, water].filter((part) => part !== undefined),
+    setWinter(on: boolean) {
+      park?.setWinter(on);
+      arena.setWinter(on);
+      water?.setWinter(on);
+    },
+    solid: (x: number, z: number) => Boolean(park?.solid(x, z)) || arena.solid(x, z),
+  };
+}
+export type Outskirts = Awaited<ReturnType<typeof outskirts>>;

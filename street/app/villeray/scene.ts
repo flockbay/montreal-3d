@@ -9,7 +9,7 @@ import { lighten } from "./uploads";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
 import { around as cityAround } from "./around";
-import { landmarks } from "./landmarks/index";
+import { openGround } from "./landmarks/pit";
 import { gestures, glide } from "./navigation";
 import { watchOver } from "./survival";
 import {
@@ -20,11 +20,10 @@ import {
 } from "./shops";
 import { shopStreet } from "./storefront";
 import { network, signs, signSheet, pickPole } from "./streetFurniture";
-import { parkScene } from "./park";
-import { stadium } from "./landmarks/stadium";
+import type { Park } from "./park";
+import type { Outskirts } from "./outskirts";
 import { streetLife } from "./streetLife";
 import { backLanes } from "./lanes";
-import { openWater } from "./shoreline";
 import {
   pickRoute,
   routeCenter,
@@ -36,7 +35,7 @@ import { pavementHeight, sidewalkRise } from "./slabs";
 import { solidPosts } from "./driving/posts";
 import { lightThings } from "./driving/loose";
 import { carToTake, ride, type Ride } from "./driving/ride";
-import { carSound, type CarSound } from "./driving/sound";
+import { carSound, noSound, type CarSound } from "./driving/sound";
 import { views } from "./driving/follower";
 import {
   curved,
@@ -51,7 +50,7 @@ import { whirl } from "./driving/whirl";
 import { drivenTown, type DrivenTown } from "./driving/town";
 import { pavement } from "./pavement";
 import * as T from "three";
-import { hangPictures, Pictures } from "./pictures.ts";
+import { hangPictures, Pictures, sharpen } from "./pictures.ts";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { unpacked } from "./unpacked";
 import {
@@ -110,8 +109,11 @@ export async function start(
   signal: AbortSignal,
   records: Observation[] = [],
   municipalOn = true,
-  lost: () => void = () => {},
+  /** Hears that the graphics chip was lost, and where someone was driving. */
+  lost: (at?: Point) => void = () => {},
   resumed?: Keepsake,
+  /** Where to wait at the wheel of a parked car, for whoever asks for nothing else. */
+  seat?: Point,
 ) {
   const phone = Math.min(screen.width, screen.height) < 600;
   // Some people get sick from a picture that shakes.
@@ -120,7 +122,6 @@ export async function start(
   live(sessionStorage, window, signal);
   raise();
   // A phone shows no more than a quarter of the full photograph's pixels.
-  const aerial = phone ? "ground-phone" : "ground";
   // Asked for at once, so that nothing waits for something it does not need.
   const packed = (path: string) =>
     fetch(path, { signal }).then((file) => {
@@ -132,16 +133,10 @@ export async function start(
     records.length ? undefined : spare(`/district/${name}.bin`);
   const district = packed("/district/district.bin"),
     stores = spare("/district/shops.bin"),
-    parks = spare("/district/parks.bin");
+    grounds = spare("/district/grounds.bin"),
+    homes = drawn("homes");
   const crew = mason(
-    {
-      district: district.catch(() => undefined),
-      shops: stores,
-      parks,
-      homes: drawn("homes"),
-      patterns: drawn("patterns"),
-      roofs: spare("/district/roofs.bin"),
-    },
+    { district: district.catch(() => undefined), shops: stores, grounds, homes },
     records,
     phone,
     signal,
@@ -156,9 +151,8 @@ export async function start(
     facing,
     yardTreeFile,
   ] = await Promise.all([
-    // The homes come from the worker, without what only their shapes need.
-    settleTown({ district, shops: stores, parks }),
-    new Pictures().loadAsync(`/district/${aerial}.webp`).then((map) => {
+    settleTown({ district, shops: stores, grounds, homes }),
+    new Pictures().loadAsync("/district/ground-first.webp").then((map) => {
       map.colorSpace = T.SRGBColorSpace;
       map.anisotropy = 8;
       return map;
@@ -175,6 +169,7 @@ export async function start(
     fetch("/greenery/yard-trees.bin", { signal }).catch(() => undefined),
   ]);
   const { data, fields, shops, edges } = town;
+  const { homes: faces, lent, plans, hedges, walks } = town.town;
   const forest: Forest = await unpacked(forestFile);
   if (forest.records.length !== data.trees.length)
     throw Error("Tree inventory does not match the map");
@@ -208,7 +203,7 @@ export async function start(
     "webglcontextlost",
     () => {
       falter();
-      lost();
+      lost(wheel && [wheel.at.me.x, wheel.at.me.z]);
     },
     { signal },
   );
@@ -227,7 +222,10 @@ export async function start(
     // The reflection needs the shadows of a first full picture.
     lit = false,
     // Whether everything around the first view stands.
-    whole = false;
+    whole = false,
+    // Whether the first picture is still being put together.
+    opening = true,
+    frames = 0;
   const light = daylight(frail ? 1024 : phone ? 2048 : 4096);
   const lens = film(render, phone);
   const poised = (part: T.Object3D) => lens.prepare(part, camera, world);
@@ -262,30 +260,24 @@ export async function start(
     pavementHeight(data.heights, x, z) + sidewalkRise;
   // Fine ironwork is thinner than a phone's pixel well before a desktop's.
   const [near, middle] = frail ? [40, 100] : phone ? [60, 160] : [90, 240];
-  const monuments = landmarks(
-    data,
-    render,
-    phone,
-    paths.snow,
-    crew.monument,
-    refresh,
-  );
-  world.add(monuments);
-  const park =
-    fields &&
-    parkScene(
-      fields,
-      data.heights,
-      paths.ground,
-      data.jarry.items,
-      phone,
-      paths.scans,
-    );
-  if (park) world.add(park);
-  const arena = stadium(data.heights, paths.snow, [surface.material], phone);
-  world.add(arena);
+  openGround(surface.material);
   const work = chores();
+  // What nobody misses in the first picture from the wheel comes after it.
+  let uncover!: () => void;
+  const shown = seat ? new Promise<void>((done) => (uncover = done)) : Promise.resolve();
+  const sharpened = shown.then(() => {
+    const { ground, cover } = paths.ground,
+      size = phone ? "-phone" : "";
+    return Promise.all([
+      sharpen(ground.value, `/district/ground${size}.webp`, signal).then(refresh),
+      sharpen(cover.value, `/district/cover${size}.webp`, signal).then(refresh),
+    ]);
+  });
+  sharpened.catch((error) => {
+    if (!signal.aborted) console.warn("The ground stays coarse", error);
+  });
   const lanes = backLanes(
+    shown,
     (x, z) => pavementHeight(data.heights, x, z),
     paths.snow,
     phone,
@@ -300,9 +292,34 @@ export async function start(
   world.add(lanes);
   const dome = skyDome(phone, refresh);
   world.add(dome);
-  // What needs no homes is made while the worker opens them.
-  const water =
-    fields && openWater(data, fields, paths, dome.uniforms, light, phone);
+  // What lies away from the homes. At the wheel it comes after the first picture.
+  let far: Outskirts | undefined;
+  async function furnishFar() {
+    const [{ outskirts }, grounds] = await Promise.all([
+      import("./outskirts"),
+      fields &&
+        packed("/district/parks.bin").then((bytes): Promise<Park> => unpacked(new Response(bytes))),
+    ]);
+    signal.throwIfAborted();
+    const made = await outskirts(
+      { data, fields: grounds, render, paths, sky: dome.uniforms, light, phone },
+      crew.monument,
+      refresh,
+      () => new Promise((next) => setTimeout(next, seat ? 60 : 0)),
+    );
+    signal.throwIfAborted();
+    made.setWinter(current === "winter");
+    if (!opening)
+      for (const part of made.parts) {
+        await poised(part);
+        signal.throwIfAborted();
+      }
+    world.add(...made.parts);
+    far = made;
+    light.renew();
+    refresh();
+    await made.monuments.first;
+  }
   const y = (x: number, z: number) => height(data.heights, x, z);
   const bikeRoutes = network(streets.routes, y);
   const hits = data.buildings.map((b) => {
@@ -329,17 +346,19 @@ export async function start(
   }
   const names = labelAnchors(streets.names);
   const poisedEarly = [lens.develop(camera), lens.prepare(world, camera)];
-  const { homes: faces, shops: lent, guests } = await crew.opened;
-  signal.throwIfAborted();
   const drawings = bindDrawings(data.buildings, faces);
   const fitted = [...new Set(drawings.values())];
   const byName = tourFrames(fitted.filter((d) => !d.side));
   const activeShops = visibleStores(shops, fitted);
   const rows = [...shops, ...places(data, drawings)];
-  const { outlines, cuts, hedges, walks } = await crew.fronts;
+  const cuts = town.town.cuts.map(({ axis, span }) => ({
+    axis: new T.Vector4(...axis),
+    span: new T.Vector4(...span),
+  }));
+  const { regions } = await crew.opened;
   signal.throwIfAborted();
   const architecture = Object.assign(
-    frontages(outlines, crew.join, walks, facing, undefined, paths.snow, refresh),
+    frontages(new T.Group(), crew.join, walks, facing, undefined, paths.snow, refresh, regions),
     { cuts, hedges },
   );
   const words = signLettering(
@@ -354,11 +373,11 @@ export async function start(
   );
   if (words) architecture.add(words);
   // The walls that borrow the drawing of a similar home.
-  const borrowers = new Set(guests.map(([i, k]) => data.buildings[i].faces[k]));
+  const borrowers = new Set(plans.map(([i, k]) => data.buildings[i].faces[k]));
   /** Asks for what the photos show around a spot. */
   function approach(x: number, z: number) {
     crew
-      .approach(x, z, middle + 110)
+      .approach(x, z, opening ? near : middle + 110)
       .then(({ shops, seen }) => {
         if (signal.aborted) return;
         for (const [i, more] of seen) show(faces[i], more);
@@ -367,6 +386,11 @@ export async function start(
       .catch(() => {
         if (!signal.aborted) console.warn("Façade detail unavailable");
       });
+  }
+  /** Asks for the fronts around a spot. The first picture waits only for the nearest. */
+  function surround(x: number, z: number) {
+    approach(x, z);
+    architecture.focus(x, z, near, opening ? near : middle);
   }
   const showDrives = { value: municipalOn };
   for (const material of [surface.material, paths.courts.material])
@@ -421,6 +445,7 @@ export async function start(
     poised,
     work,
     signal,
+    seat,
   );
   world.add(life);
   const fronts = shopStreet(
@@ -441,7 +466,6 @@ export async function start(
   life.bikes.then((places) => {
     if (places && !signal.aborted) fronts.avoid(places);
   });
-  if (water) world.add(water);
   const orbit = new OrbitControls(camera, canvas);
   orbit.disconnect();
   orbit.minDistance = 4;
@@ -458,7 +482,7 @@ export async function start(
     forward = 0;
   const keys = new Set<string>();
   // Someone at the wheel. They count as walking, with their eye behind the car.
-  let wheel: { at: Ride; sound: CarSound } | undefined,
+  let wheel: { at: Ride; sound: CarSound; mute: boolean } | undefined,
     // What is heard in the streets, from the first drive until the game ends.
     heard: CarSound | undefined,
     // A thumb on the wheel, from -1 to the right to 1 to the left.
@@ -520,7 +544,7 @@ export async function start(
       else if (press === "pause") pause(!paused);
       else if (press === "view" && !paused) changeView();
       else if (press === "cross" && paused) pause(false);
-      else if (press === "circle" && paused) quit();
+      else if (press === "circle" && paused) rise();
     if (hands.busy || had?.busy) turn();
   }
   // While one is there, the page listens to it even when nothing needs drawing.
@@ -601,10 +625,8 @@ export async function start(
     paths.snow.value = season === "winter" ? 1 : 0;
     architecture.setWinter(season === "winter");
     fronts.setWinter(season === "winter");
-    park?.setWinter(season === "winter");
-    arena.setWinter(season === "winter");
+    far?.setWinter(season === "winter");
     life.setSeason(season, sky);
-    water?.setWinter(season === "winter");
     const turf = paths.grassTint.value;
     if (season === "autumn") turf.setRGB(1.16, 0.96, 0.82);
     else if (season === "spring") turf.setRGB(0.97, 1.08, 0.95);
@@ -618,8 +640,7 @@ export async function start(
     showSigns = true;
   const outside = (x: number, z: number) =>
     !inside([x, z], data.jarry.pond) &&
-    !park?.solid(x, z) &&
-    !arena.solid(x, z) &&
+    !far?.solid(x, z) &&
     !hits.some(
       ({ b, r }) =>
         Math.abs(b.center[0] - x) <= r &&
@@ -908,8 +929,7 @@ export async function start(
       const place = { x: t.x, z: t.z };
       const [first, ...others] = dressing(place);
       first();
-      approach(t.x, t.z);
-      architecture.focus(t.x, t.z, near, middle);
+      surround(t.x, t.z);
       arrived = true;
       center = [t.x, t.z];
       const { approaches } = close!;
@@ -918,15 +938,17 @@ export async function start(
       light.renew();
     }
     architecture.visible = municipalOn && r < frontsUpTo;
+    // From the street the homes further off hide behind those nearby.
+    if (architecture.visible) architecture.horizon(t.x, t.z, r < 165 ? 520 : 420 + r * 4);
     const building = !task && !arrived && architecture.advance();
     if (building && !architecture.waiting()) light.renew();
     blocks.show(municipalOn, r >= frontsUpTo);
     blocks.approach(t.x, t.z, r);
     if (blocks.outfit.focus(t.x, t.z, walking ? 60 : r, r < 165 ? near : 0))
       light.renew();
-    if (park?.setRange(r, t.x, t.z)) light.renew();
-    arena.follow(camera.position);
-    water?.setRange(r);
+    if (far?.park?.setRange(r, t.x, t.z)) light.renew();
+    far?.arena.follow(camera.position);
+    far?.water?.setRange(r);
     showDrives.value = architecture.visible;
     if (trees.frontage)
       trees.frontage.visible = architecture.visible && !paths.snow.value;
@@ -939,7 +961,7 @@ export async function start(
     bikeRoutes.material.linewidth = r > 1800 ? 2.8 : 4.5;
     bikeRoutes.material.depthTest = r < 430;
     camera.updateMatrixWorld();
-    if (monuments.view(camera.position)) light.renew();
+    if (far?.monuments.view(camera.position)) light.renew();
     light.follow(t.x, t.y, t.z, walking ? 20 : r);
     camera.fov = wheel
       ? drivingLens
@@ -974,7 +996,7 @@ export async function start(
         life.follow(camera, sight, t.x, t.z, r);
         lanes.follow(t.x, t.z, r);
         // What stands on the street is built in the time a frame can spare.
-        if (work.advance(motion.moving ? 4 : 9)) {
+        if (work.advance(opening ? 24 : motion.moving ? 4 : 9)) {
           light.renew();
           changed = true;
         }
@@ -986,16 +1008,18 @@ export async function start(
         world.updateMatrixWorld();
         changed = false;
       }
+      // Nobody sees the frames under the cover, so they only gather what the first picture shows.
+      if (opening) return proceed();
       lens.reset();
-      if (lit) water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
+      if (lit) far?.water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
     lit = true;
     const casting = light.refresh(render, owed.length > 0 || work.waiting());
     if (casting) lens.reset();
     if (dirty || casting || cast) hideUnseen(knowing, camera, casting);
     cast = casting;
-    const flowing = water?.flow(camera, time, dirty) ?? false;
-    water?.frame(lens.taken);
+    const flowing = far?.water?.flow(camera, time, dirty) ?? false;
+    far?.water?.frame(lens.taken);
     const improving = lens.take(world, camera, light.frame, flowing, dirty);
     if (dirty) unkept = true;
     // Copying the picture waits for the chip, so it is left until there is nothing more to draw.
@@ -1008,7 +1032,7 @@ export async function start(
       });
     }
     if (improving) {
-      if (flowing) setTimeout(proceed, water!.beat);
+      if (flowing) setTimeout(proceed, far!.water!.beat);
       else proceed();
     }
     canvas.dataset.frames = String(lens.taken);
@@ -1018,7 +1042,9 @@ export async function start(
       owed.length > 0 ||
       work.waiting();
     canvas.dataset.waiting = waiting ? "yes" : "no";
-    if (!whole && !waiting && lens.taken > 1) {
+    frames++;
+    // The streets around a car never come to rest.
+    if (!whole && (seat ? frames > 1 : !waiting && lens.taken > 1)) {
       whole = true;
       canvas.dispatchEvent(new Event("whole"));
       if (!Number.isFinite(center[0])) rehearse();
@@ -1141,9 +1167,9 @@ export async function start(
     turn();
   }
   /** Leaves the game for the map above. */
-  function quit() {
+  function rise() {
     const { x, z } = target();
-    orbitAt(x, z, 65, yaw, 1);
+    orbitAt(x, z, 365, yaw, 0.91);
   }
   /** Goes on to the next place to watch from. */
   function changeView() {
@@ -1152,11 +1178,19 @@ export async function start(
     camera.view = views[(views.indexOf(camera.view) + 1) % views.length];
     turn();
   }
+  /** Browsers play nothing before the first touch, so a car that waits at the start is heard from then on. */
+  function speak() {
+    if (!wheel) return;
+    if (wheel.mute) Object.assign(wheel, { sound: (heard ??= carSound()), mute: false });
+    else wheel.sound.wake();
+  }
+  for (const act of ["pointerdown", "pointerup", "keydown"])
+    window.addEventListener(act, speak, { capture: true, passive: true, signal });
   /** Gets into the nearest parked car. Says whether there was one. */
-  async function drive(reach = 60) {
+  async function drive(reach = 60, mute = false) {
     if (wheel) return true;
     // Phones only play what was started by the tap itself.
-    const sound = (heard ??= carSound());
+    const sound = mute ? noSound() : (heard ??= carSound());
     sound.wake();
     /** Nobody drives after all. */
     const silence = () => {
@@ -1181,8 +1215,7 @@ export async function start(
       crew.solids,
       (x, z) =>
         inside([x, z], data.jarry.pond) ||
-        Boolean(park?.solid(x, z)) ||
-        arena.solid(x, z),
+        Boolean(far?.solid(x, z)),
     );
     const onRoad = (x: number, z: number) => roads!.under(x, z) === "road";
     const car =
@@ -1208,7 +1241,8 @@ export async function start(
       return Boolean(wheel);
     }
     navigation.cancel();
-    keys.clear();
+    // At the start of a visit someone may already hold a key.
+    if (!opening) keys.clear();
     forward = thumb = 0;
     paused = false;
     trail.lift();
@@ -1220,6 +1254,7 @@ export async function start(
         life.speedOf,
       ),
       sound,
+      mute,
     };
     wheel.at.camera.calm = calm;
     select(null);
@@ -1749,7 +1784,13 @@ export async function start(
   };
   // Back and forward return to the view of each address.
   window.addEventListener("popstate", () => stand(new URLSearchParams(location.search)), { signal });
-  if (resumed) resume(resumed.stance);
+  if (seat) {
+    const [x, z] = seat;
+    orbitAt(x, z, 20);
+    walking = true;
+    orbit.enabled = false;
+    camera.position.set(x, y(x, z) + 1.67, z);
+  } else if (resumed) resume(resumed.stance);
   else if (stand(params)) refresh();
   else if (treeIndex >= 0) {
     const tree = publicTree(treeIndex);
@@ -1792,7 +1833,7 @@ export async function start(
     texture.dispose();
     plateSheet.texture.dispose();
     paths.dispose();
-    water?.drain();
+    far?.water?.drain();
     trees.dispose();
     fronts.dispose();
     world.traverse((m) => {
@@ -1810,17 +1851,48 @@ export async function start(
   setSeason(resumed?.season ?? seasonFrom(params.get("season")));
   // Every shader is asked for before the first picture, which then need not wait for any.
   const prepared = Promise.all([...poisedEarly, lens.prepare(world, camera)]);
-  await Promise.all([blocks.first, monuments.first]);
+  if (seat) {
+    ready = true;
+    draw(performance.now());
+    await Promise.all([drive(60, true), prepared]);
+    // The street close by has to stand before anyone sees it.
+    while (
+      !architecture.settled(near) ||
+      blocks.waiting(60) ||
+      owed.length ||
+      work.waiting()
+    ) {
+      await new Promise((next) => setTimeout(next, 16));
+      signal.throwIfAborted();
+    }
+  } else {
+    blocks.approach(target().x, target().z, walking ? 0 : orbit.getDistance());
+    await Promise.all([blocks.first(), furnishFar(), sharpened, prepared]);
+  }
   signal.throwIfAborted();
-  await Promise.all([prepared, lens.prepare(world, camera)]);
+  await lens.prepare(world, camera);
   signal.throwIfAborted();
+  opening = false;
   ready = true;
+  if (seat) {
+    uncover();
+    surround(target().x, target().z);
+  }
   document.fonts.ready.then(() => {
     stamps.clear();
     refresh();
   });
-  draw(performance.now());
-  cityAround(phone, paths.snow, signal, trees.crowns)
+  changed = dirty = true;
+  if (!frame) draw(performance.now());
+  // The rest of the city follows the first picture.
+  const beyond = async () => {
+    if (seat) {
+      await new Promise((next) => setTimeout(next, 400));
+      await furnishFar();
+    }
+    return cityAround(phone, paths.snow, signal, trees.crowns);
+  };
+  beyond()
     .then(async (city) => {
       await poised(city);
       signal.throwIfAborted();
@@ -1893,7 +1965,7 @@ export async function start(
     drive,
     getOut,
     pause,
-    quit,
+    rise,
     changeView,
     /** Holds a control of the car or lets it go, named after its key. */
     hold: (key: "w" | "s" | " " | "h", on: boolean) => {

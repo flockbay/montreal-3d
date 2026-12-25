@@ -486,6 +486,8 @@ function surfaced(
 
 // Metres of homes drawn in one call.
 export const size = 80;
+// Squares along each side of a region, whose outlines are made together.
+export const span = 4;
 const named = (name: string) => Object.assign(new T.Material(), { name });
 
 /** Makes the shapes of the fronts, by squares of `size` metres. */
@@ -979,30 +981,47 @@ export function joinery(
       squares.set(key, settle(tiles.get(key) ?? [], [], yards(), []));
     return squares.get(key)!;
   }
-  /** Every front in outline, with its paths, stairs and driveways. */
-  function outlines() {
+  // Four by four squares share their paths and stairs.
+  const regions = new Map<string, Point[]>();
+  for (const key of tiles.keys()) {
+    const place = key.split("/").map(Number) as Point;
+    const region = place.map((n) => Math.floor(n / span)).join("/");
+    if (!regions.has(region)) regions.set(region, []);
+    regions.get(region)!.push(place);
+  }
+  /** The fronts of a region in outline, with their paths, stairs and driveways. */
+  function outline(region: string) {
     const group = new T.Group();
     const cuts: Cut[] = [],
       hedges: XYZ[] = [],
-      walks: Patch[] = [];
-    // Four by four squares share their paths and stairs.
-    const regions = new Map<string, Yards>();
-    for (const [key, rows] of tiles) {
-      const place = key.split("/").map(Number) as Point;
-      const region = place.map((n) => Math.floor(n / 4)).join("/");
-      if (!regions.has(region)) regions.set(region, yards());
-      const fitted = settle(rows, walks, regions.get(region)!, cuts);
+      walks: Patch[] = [],
+      own = yards();
+    for (const place of regions.get(region) ?? []) {
+      const key = place.join("/");
+      const fitted = settle(tiles.get(key)!, walks, own, cuts);
       const outline = afar(fitted, hedges);
       outline.name = "outline";
       outline.userData.note = { place } satisfies Note;
       group.add(outline);
       squares.set(key, fitted);
     }
-    for (const region of regions.values())
-      for (const mesh of pave(region)) group.add(mesh);
+    for (const mesh of pave(own)) group.add(mesh);
     return { group, cuts, hedges, walks };
   }
+  /** Every front in outline. */
+  function outlines() {
+    const all = [...regions.keys()].map(outline);
+    const group = new T.Group();
+    for (const made of all) group.add(...made.group.children);
+    return {
+      group,
+      cuts: all.flatMap((made) => made.cuts),
+      hedges: all.flatMap((made) => made.hedges),
+      walks: all.flatMap((made) => made.walks),
+    };
+  }
   return {
+    outline,
     outlines,
     /** The fronts of a square in full, and what grows before them. */
     full(x: number, z: number) {
@@ -1038,7 +1057,8 @@ export function facadeMeshes(
 ) {
   const join = joinery(drawings, height, streets, others, Boolean(masonry));
   const { group, cuts, hedges, walks } = join.outlines();
-  return Object.assign(frontages(group, join, walks, masonry, ready), {
+  const { full, plain } = join;
+  return Object.assign(frontages(group, { full, plain }, walks, masonry, ready), {
     cuts,
     hedges,
   });

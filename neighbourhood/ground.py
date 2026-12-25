@@ -364,7 +364,8 @@ def bake(work, destination=OUT):
         ("cover", cover, 82),
         ("turf", display(turf), 90),
     ):
-        for suffix, size in (("", None), ("-phone", (W // 2, H // 2))):
+        # The first is what a page shows until the others have come.
+        for suffix, size in (("", None), ("-phone", (W // 2, H // 2)), ("-first", (768, 672))):
             if name == "turf" and suffix:
                 continue
             image = picture if size is None else cv.resize(picture, size, interpolation=cv.INTER_AREA)

@@ -491,3 +491,16 @@ export function carSound(
   };
 }
 export type CarSound = ReturnType<typeof carSound>;
+/** The same car before anyone has touched the page: browsers keep it silent until then. */
+export const noSound = (): CarSound => ({
+  loaded: Promise.resolve(),
+  follow() {},
+  around() {},
+  honk() {},
+  knock() {},
+  fell() {},
+  park() {},
+  pause() {},
+  wake() {},
+  stop() {},
+});

@@ -586,9 +586,33 @@ export function roadworks(
       );
     return row[order];
   };
-  async function lay() {
+  const tile = ([x, z]: readonly number[]) =>
+    Math.floor(x / block) + "," + Math.floor(z / block);
+  /** Paints the squares around a place first, and says once they lie there and once all do. */
+  function lay(first?: Point) {
+    const places = new Map<string, Point>();
+    const add = ([x, z]: readonly number[]) =>
+      places.set(tile([x, z]), [Math.floor(x / block) + 0.5, Math.floor(z / block) + 0.5]);
+    for (const [, , , ring] of data.alleys) add(ring[0]);
+    for (const [points] of data.axes) add(points[0]);
+    for (const row of [data.paint, data.holes, data.drains]) row.forEach(add);
+    if (!first) return { near: put(() => true), all: Promise.resolve() };
+    const [x, z] = first;
+    // How far a square lies from the place.
+    const away = (key: string) =>
+      Math.hypot(
+        ...[places.get(key)![0] * block - x, places.get(key)![1] * block - z].map((v) =>
+          Math.max(0, Math.abs(v) - block / 2),
+        ),
+      );
+    const close = new Set([...places.keys()].filter((key) => away(key) < 120));
+    const near = put((key) => close.has(key));
+    return { near, all: near.then(() => put((key) => !close.has(key))) };
+  }
+  async function put(chosen: (key: string) => boolean) {
     const turn = breath();
     for (const [asphalt, poor, leafy, ring] of data.alleys) {
+      if (!chosen(tile(ring[0]))) continue;
       if (turn.due()) await turn.take();
       const under = layer(...ring[0], 0);
       under.area(ring, asphalt ? "asphalt" : "concrete", 0.3 + poor * 0.23);
@@ -610,7 +634,7 @@ export function roadworks(
       i,
       [points, right, left, a, b, main, oneway, middles],
     ] of data.axes.entries()) {
-      if (a === null || b === null || b - a < 12) continue;
+      if (a === null || b === null || b - a < 12 || !chosen(tile(points[0]))) continue;
       if (turn.due()) await turn.take();
       const dice = random(i + 11);
       const under = layer(...points[0], 0);
@@ -668,6 +692,7 @@ export function roadworks(
       }
     }
     for (const [i, [x, z, u, v, w, kind]] of data.paint.entries()) {
+      if (!chosen(tile([x, z]))) continue;
       if (turn.due()) await turn.take();
       const over = layer(x, z, 1);
       const paint = paints[kind];
@@ -696,6 +721,7 @@ export function roadworks(
         );
     }
     for (const [x, z] of data.holes) {
+      if (!chosen(tile([x, z]))) continue;
       const over = layer(x, z, 1);
       if (Math.abs(x * 3.7) % 1 < 0.4)
         over.square(
@@ -710,7 +736,7 @@ export function roadworks(
       over.square(x, z, (x * 7) % 3, 0.76, 0.76, "hole", 0);
     }
     for (const [x, z, h] of data.drains)
-      layer(x, z, 1).square(x, z, h, 0.62, 0.42, "drain", 0);
+      if (chosen(tile([x, z]))) layer(x, z, 1).square(x, z, h, 0.62, 0.42, "drain", 0);
     for (const [key, row] of squares) {
       for (const [i, m] of row.entries()) {
         if (turn.due()) await turn.take();

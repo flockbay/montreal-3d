@@ -761,6 +761,8 @@ export function laneWear(ring: Point[], poor: number, leafy: boolean) {
 
 /** Fences behind every lot along the back lanes, and close by the weeds, vines and yard things. */
 export function backLanes(
+  /** Once what is needed first has been fetched. */
+  begin: Promise<unknown>,
   ground: Ground,
   snow: { value: number },
   phone: boolean,
@@ -1081,6 +1083,7 @@ export function backLanes(
   }
   let centre: [x: number, z: number, snow: number] = [Infinity, Infinity, 0];
   async function load() {
+    await begin;
     const file = await fetch("/district/lanes.bin", { signal });
     if (!file.ok) return;
     const read: Lanes = await unpacked(file);

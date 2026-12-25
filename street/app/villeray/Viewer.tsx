@@ -8,7 +8,8 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
-import { frontHeight, search, type Place } from "./geo";
+import { frontHeight, search, type Place, type Point } from "./geo";
+import { frontDoor, startSpot } from "./landing";
 import { isQuiet, setQuiet } from "./driving/quiet";
 import { start, type Dials, type Helmed, type Scene } from "./scene";
 import {
@@ -45,6 +46,7 @@ const icons = {
   down: "M5 9l7 7 7-7",
   arrow: "M4 12h16 M14 6l6 6-6 6",
   car: "M3 17v-4l2.2-5.4A2 2 0 0 1 7 6.3h10a2 2 0 0 1 1.8 1.3L21 13v4z M3 13h18 M5 17v2 M19 17v2 M7 15h.5 M16.5 15h.5",
+  map: "M9 4 3 6.5v13.5L9 17.500l6 2.500 6-2.500V4l-6 2.500z M9 4v13.500 M15 6.500V20",
   leave: "M14 4h5v16h-5 M4 12h10 M10 8l4 4-4 4",
   sound: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z M15.5 9a4.2 4.2 0 0 1 0 6 M18 6.5a7.8 7.8 0 0 1 0 11",
   silent: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z M16 9.5l5 5 M21 9.5l-5 5",
@@ -213,7 +215,7 @@ function Pause({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
         <button autoFocus onClick={() => scene.pause(false)}>
           {held && <Button on={device} sign="go" />} Drive on
         </button>
-        <button onClick={() => scene.quit()}>
+        <button onClick={() => scene?.rise()}>
           {held && <Button on={device} sign="leave" />} To the map
         </button>
       </div>
@@ -226,25 +228,36 @@ function Wheel({
   helmed: { device, paused, silent },
   children,
 }: {
-  scene: Scene;
+  scene?: Scene;
   helmed: Helmed;
   children: ReactNode;
 }) {
   const start = useRef(0);
   const [turn, setTurn] = useState(0);
+  // What is held before the car is there counts as soon as it is.
+  const early = useRef({ keys: new Set<"w" | "s" | " " | "h">(), turn: 0 });
+  useEffect(() => {
+    for (const key of early.current.keys) scene?.hold(key, true);
+    if (early.current.turn) scene?.steer(-early.current.turn);
+  }, [scene]);
   const steer = (to: number) => {
-    const held = Math.max(-1, Math.min(1, to));
-    setTurn(held);
+    const turned = (early.current.turn = Math.max(-1, Math.min(1, to)));
+    setTurn(turned);
     // The wheel turns to the left for a thumb that goes left, and finely near the middle.
-    scene.steer(-held * (0.45 + 0.55 * Math.abs(held)));
+    scene?.steer(-turned * (0.45 + 0.55 * Math.abs(turned)));
+  };
+  const hold = (key: "w" | "s" | " " | "h", on: boolean) => {
+    if (on) early.current.keys.add(key);
+    else early.current.keys.delete(key);
+    scene?.hold(key, on);
   };
   const pedal = (key: "w" | "s" | " " | "h") => ({
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
       e.currentTarget.setPointerCapture(e.pointerId);
-      scene.hold(key, true);
+      hold(key, true);
     },
-    onLostPointerCapture: () => scene.hold(key, false),
-    onPointerCancel: () => scene.hold(key, false),
+    onLostPointerCapture: () => hold(key, false),
+    onPointerCancel: () => hold(key, false),
     onContextMenu: (e: MouseEvent) => e.preventDefault(),
   });
   const held = device !== "keys";
@@ -253,7 +266,7 @@ function Wheel({
       <div className={s.dash} data-pad={held}>
         {children}
       </div>
-      {paused ? (
+      {scene && paused ? (
         <Pause scene={scene} device={device} />
       ) : (
         <>
@@ -377,6 +390,8 @@ export default function Viewer() {
   // Each loss of the graphics chip starts the view over, on a canvas of its own.
   const [attempt, startOver] = useState(0);
   const [covered, cover] = useState(true);
+  // Where the car stood when the graphics chip was lost.
+  const seat = useRef<Point>(undefined);
   const chosen = useRef({ bikes, parking, markings, retail, green });
   chosen.current = { bikes, parking, markings, retail, green };
   useEffect(() => {
@@ -388,6 +403,9 @@ export default function Viewer() {
       attempt || root.dataset.opening === "kept"
         ? recall(sessionStorage)
         : undefined;
+    const waiting =
+      seat.current ?? (!resumed && frontDoor(location) ? startSpot : undefined);
+    drive(Boolean(waiting));
     setSeason(resumed?.season ?? seasonFrom(params.get("season")));
     // The cover waits for the whole view, or for whoever wants to move before that.
     const uncover = () => cover(false);
@@ -395,12 +413,14 @@ export default function Viewer() {
     canvas.current!.addEventListener(
       "helm",
       (e) => {
-        setHelmed((e as CustomEvent<Helmed>).detail);
-        uncover();
+        const { detail } = e as CustomEvent<Helmed>;
+        setHelmed(detail);
+        if (detail.device !== "keys") uncover();
       },
       { signal },
     );
-    const lost = () => {
+    const lost = (at?: Point) => {
+      seat.current = at;
       const again = () => {
         if (document.visibilityState === "hidden") return;
         document.removeEventListener("visibilitychange", again);
@@ -446,7 +466,8 @@ export default function Viewer() {
           trial?.observations,
           city,
           lost,
-          resumed,
+          waiting ? undefined : resumed,
+          waiting,
         );
         if (!controller.signal.aborted) {
           const places = trialStops(api.rows, trial?.examples ?? api.drawings);
@@ -1207,9 +1228,14 @@ export default function Viewer() {
           Drive
         </button>
       )}
-      {scene && driving && (
+      {driving && !error && (
         <Wheel scene={scene} helmed={helmed}>
-          <output className={s.speed} aria-label="Speed" ref={dash}>
+          <output
+            className={s.speed}
+            aria-label="Speed"
+            aria-busy={!scene}
+            ref={dash}
+          >
             <i aria-hidden />
             <b>0</b>
             <small>km/h</small>
@@ -1218,17 +1244,32 @@ export default function Viewer() {
           <button
             title="Change camera (V)"
             aria-label="Change camera"
+            disabled={!scene}
             onClick={(e) => {
               e.currentTarget.blur();
-              scene.changeView();
+              scene?.changeView();
             }}
           >
             <Icon id="view" />
           </button>
           <button
+            title="See the neighbourhood from above"
+            aria-label="Map"
+            disabled={!scene}
+            onClick={() => {
+              pick(null);
+              show("");
+              scene?.rise();
+            }}
+          >
+            <Icon id="map" />
+            <span>Map</span>
+          </button>
+          <button
             title="Get out (E)"
             aria-label="Get out"
-            onClick={() => scene.getOut()}
+            disabled={!scene}
+            onClick={() => scene?.getOut()}
           >
             <Icon id="leave" />
             <span>Get out</span>
