@@ -10,7 +10,7 @@ void main() {
 // Opens up in the shade and closes in the sun, as a camera pointed there would.
 const meteredVertexShader = `
 uniform sampler2D brightness;
-uniform float adapt;
+uniform float adapt, coarse;
 varying vec2 at;
 varying float metered;
 void main() {
@@ -18,7 +18,7 @@ void main() {
   float sum = 0.;
   for ( int i = 0; i < 9; i ++ ) {
     vec2 spot = vec2( .22 + .28 * float( i % 3 ), .2 + .22 * float( i / 3 ) );
-    sum += log2( textureLod( brightness, spot, 0. ).r + .001 );
+    sum += log2( textureLod( brightness, spot, coarse ).r + .001 );
   }
   metered = clamp( pow( .4 / exp2( sum / 9. ), adapt ), .8, 1.9 );
   gl_Position = vec4( position.xy, 0., 1. );
@@ -113,8 +113,13 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     minFilter: T.NearestFilter,
     magFilter: T.NearestFilter,
   });
-  // How bright each sixth of the picture's width is, all the way up.
-  const brightness = new T.WebGLRenderTarget(6, 6, { ...plain, format: T.RedFormat });
+  // How bright the picture is in square patches, from which the coarser levels are averaged.
+  const brightness = new T.WebGLRenderTarget(1, 1, {
+    ...plain,
+    format: T.RedFormat,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  });
   let past = new T.WebGLRenderTarget(1, 1, plain),
     next = new T.WebGLRenderTarget(1, 1, plain);
   const shared = {
@@ -144,7 +149,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     uniform vec2 part, size;
     void main() {
       vec3 sum = vec3( 0. );
-      const int many = 32;
+      const int many = 16;
       for ( int i = 0; i < many; i ++ ) for ( int j = 0; j < many; j ++ )
         sum += textureLod( picture, ( gl_FragCoord.xy - .5 + ( vec2( i, j ) + .5 ) / float( many ) ) / size * part, 0. ).rgb;
       gl_FragColor = vec4( dot( sum, vec3( .2126, .7152, .0722 ) ) / float( many * many ) );
@@ -198,6 +203,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       ...shared,
       picture: { value: picture.texture },
       brightness: { value: brightness.texture },
+      coarse: { value: 0 },
       corners: { value: corners.texture },
       cornerPart: { value: new T.Vector2(1, 1) },
       before: { value: past.texture },
@@ -376,8 +382,12 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       const { x: wide, y: high } = size;
       if (picture.width !== wide || picture.height !== high) {
         for (const t of [picture, past, next]) t.setSize(wide, high);
-        brightness.setSize(6, Math.max(1, Math.round((6 * high) / wide)));
-        metering.uniforms.size.value.set(brightness.width, brightness.height);
+        // The level at which a pixel is about a sixth of the picture wide, and a sheet some levels below.
+        const level = Math.log2(wide) - 2.6,
+          patch = 2 ** (Math.floor(level) - 1);
+        brightness.setSize(Math.floor(wide / patch), Math.floor(high / patch));
+        metering.uniforms.size.value.set(wide / patch, high / patch);
+        u.coarse.value = level - Math.log2(patch);
         corners.setSize(Math.ceil(wide / 2), Math.ceil(high / 2));
         taken = 0;
       }
