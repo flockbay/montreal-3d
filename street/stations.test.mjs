@@ -14,6 +14,8 @@ import {
 import { obstacles } from "./app/villeray/driving/obstacles.ts";
 import { covers } from "./app/villeray/driving/town.ts";
 
+import { pointAt } from "./app/villeray/bustle/path.ts";
+import { streets } from "./app/villeray/bustle/streets.ts";
 import * as shapes from "./app/villeray/stationShapes.ts";
 
 const read = (name) =>
@@ -107,4 +109,20 @@ test("a parked bicycle stays within its station", () => {
     assert.ok(position.getY(i) > 0.02);
   }
   assert.ok(least > -0.4 && most > 1.2 && most < 1.55, `${least} ${most}`);
+});
+
+test("traffic keeps clear of the bicycles, on as many lanes as without them", () => {
+  const plain = streets(life),
+    town = streets(life, onGround);
+  assert.equal(town.lanes.length, plain.lanes.length);
+  const met = [];
+  for (const lane of town.lanes)
+    for (const [kind, line, wide] of [["car", lane.drive, 0.8], ["bicycle", lane.ride, 0.2]])
+      for (let s = 1; s < line.long - 1; s += 1) {
+        const [x, z] = pointAt(line, s);
+        const hit = stations.find((one) => onGround(x, z, wide, (o) => o === one));
+        if (hit) met.push(kind + " " + hit.name);
+      }
+  const where = Object.entries(Object.groupBy(met, (m) => m)).map(([k, v]) => `${k} ${v.length}`);
+  assert.deepEqual(where, []);
 });
