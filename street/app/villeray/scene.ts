@@ -7,7 +7,7 @@ import { Sight } from "./sight";
 import { castHidden, fixtures, screenOff } from "./screened";
 import { chores, type Chore } from "./chores";
 import { lighten } from "./uploads";
-import { cadence } from "./cadence";
+import { cadence, speck } from "./cadence";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
 import { around as cityAround } from "./around";
@@ -888,10 +888,14 @@ export async function start(
   // How long the page worked on the last frame, in milliseconds.
   let busy = 0;
   const beat = cadence();
+  const stir = speck(canvas, signal);
   function draw(time: number) {
     const began = performance.now();
     frame = 0;
-    if (!beat.due(time, Boolean(wheel) && !paused && !opening)) return proceed();
+    if (!beat.due(time, Boolean(wheel) && !paused && !opening)) {
+      stir();
+      return proceed();
+    }
     const dt = Math.min(0.075, (time - last) / 1000);
     last = time;
     const key = (s: string) => Number(keys.has(s));
