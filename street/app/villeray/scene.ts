@@ -1238,6 +1238,7 @@ export async function start(
       wheel: thumb || typed || stick,
       handbrake: keys.has(" ") || Boolean(hands?.handbrake),
       direct: Boolean(thumb || (!typed && stick)),
+      press: hands?.gas ? ("trigger" as const) : phone ? ("thumb" as const) : ("key" as const),
     };
     const fences = !fenced && lanes.fences();
     if (fences) {
@@ -1265,7 +1266,7 @@ export async function start(
     if (rested.length || fallen || felled) light.renew();
     sound.follow(gauges, {
       honking: keys.has("h") || Boolean(hands?.horn),
-      van: life.isVan(at.car),
+      build: at.build,
     });
     sound.knock(knock);
     if (hit > knock && !calm) at.camera.shake(hit * 0.7);

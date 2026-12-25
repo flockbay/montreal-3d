@@ -51,10 +51,10 @@ test("the gears go up one by one, and the engine drops back each time", () => {
   });
   assert.deepEqual(
     seen.map((s) => s.gear),
-    [1, 2, 3, 4],
+    [1, 2, 3, 4, 5],
   );
   assert.ok(highest > redline * 0.88 && highest <= redline * 1.03);
-  steps(4, (dt) => drive(car, { ...still, pedal: -1 }, road, dt));
+  steps(6, (dt) => drive(car, { ...still, pedal: -1 }, road, dt));
   assert.equal(car.gear, -1);
 });
 
@@ -411,7 +411,7 @@ test("the gauges tell what the car does", () => {
     nearby: () => [0],
   };
   const it = ride(fleet, 0, land(), () => 1);
-  for (let i = 0; i < 70; i++) it.advance(1 / 60, { ...still, pedal: 1 });
+  for (let i = 0; i < 140; i++) it.advance(1 / 60, { ...still, pedal: 1 });
   assert.ok(it.gauges.turns > 2000 && it.gauges.load > 0.8);
   assert.equal(it.gauges.surface, "grass");
   assert.ok(it.gauges.pace > 4);

@@ -1,5 +1,6 @@
 import type { Season } from "../seasons.ts";
 import { engineLoops, turnsOf, type Motor } from "./engineLoops.ts";
+import type { Build } from "./builds.ts";
 import type { Gauges } from "./ride.ts";
 import type { Light } from "./loose.ts";
 import { heardFrom, nearestVoices, type Ear, type Passer } from "./passing.ts";
@@ -8,7 +9,7 @@ import { sounds, type SoundName, type Sounds } from "./sounds.ts";
 import type { Ground } from "./town.ts";
 
 /** What else is heard at the wheel. */
-export type Hands = { honking: boolean; van: boolean };
+export type Hands = { honking: boolean; build: Build };
 /** What goes on around someone in the street. */
 export type Around = {
   passers: readonly Passer[];
@@ -143,8 +144,11 @@ export function carSound(
   const vary = (by: number) => 1 + (luck() * 2 - 1) * by;
 
   // The car at hand.
-  let motor: Motor | undefined,
+  let motor: Build["voice"]["motor"] | undefined,
     engine: { loops: Loop[]; voices: ReturnType<typeof engineLoops> } | undefined,
+    whine: { notes: OscillatorNode[]; gain: GainNode } | undefined,
+    beeper: { notes: OscillatorNode[]; gain: GainNode } | undefined,
+    seat: Build | undefined,
     ready = 0,
     gear = 1,
     revs = 0,
@@ -156,12 +160,37 @@ export function carSound(
     horn: Loop | undefined,
     quietened = 1;
 
-  function sitIn(kind: Motor) {
+  /** Plain notes, for what hums or beeps. */
+  function tones(to: AudioNode, ...kinds: OscillatorType[]) {
+    const g = gain(0, to);
+    const notes = kinds.map((type) => {
+      const note = at.createOscillator();
+      note.type = type;
+      note.connect(g);
+      note.start();
+      return note;
+    });
+    return { notes, gain: g };
+  }
+  const still = (tone: { notes: OscillatorNode[]; gain: GainNode }) => {
+    set(tone.gain.gain, 0, 0.05);
+    tone.notes.forEach((n) => n.stop(at.currentTime + 0.4));
+    tone.notes[0].onended = () => tone.gain.disconnect();
+  };
+  function sitIn({ voice, beeps }: Build) {
+    const kind = voice.motor;
     motor = kind;
     engine?.loops.forEach((l) => end(l));
-    const voices = engineLoops(kind);
-    // They all begin with the same stroke of the engine, so that they stay in step.
-    engine = { voices, loops: voices.names.map((n) => loop(n, motorbox)) };
+    if (whine) still(whine);
+    if (beeper) still(beeper);
+    engine = whine = undefined;
+    if (kind === "electric") whine = tones(car, "sine", "triangle", "sine");
+    else {
+      const voices = engineLoops(kind);
+      // They all begin with the same stroke of the engine, so that they stay in step.
+      engine = { voices, loops: voices.names.map((n) => loop(n, motorbox)) };
+    }
+    beeper = beeps ? tones(filter("lowpass", 3000, car), "square") : undefined;
     horn && end(horn);
     horn = loop(kind === "van" ? "horn-c" : "horn-a", mix);
     horn.source.playbackRate.value = kind === "van" ? 0.86 : 1.03;
@@ -176,7 +205,7 @@ export function carSound(
       shriek: loop("squeal", metal),
     };
     shot("door-close", 0.5);
-    shot(`start-${kind}`, 0.5, { wait: 0.32, dull: 4200 });
+    if (kind !== "electric") shot(`start-${kind}`, 0.5, { wait: 0.32, dull: 4200, rate: 0.5 + voice.pitch / 2 });
     ready = at.currentTime + (kind === "van" ? 1.15 : 1.3);
     told.delete(motorbox.gain);
     motorbox.gain.cancelScheduledValues(at.currentTime);
@@ -273,17 +302,18 @@ export function carSound(
     /** Done when the sounds are there. */
     loaded,
     /** Follows the car at hand, frame by frame. */
-    follow(now: Gauges, { honking, van }: Hands) {
+    follow(now: Gauges, { honking, build }: Hands) {
       if (!all || over) return;
-      const kind = van ? "van" : "small";
-      if (motor !== kind) sitIn(kind);
+      const { voice } = build,
+        kind = voice.motor;
+      if (seat !== build) sitIn((seat = build));
       const { turns, idling, redline, load, surface, slip, grip } = now;
       const pace = Math.abs(now.pace);
       revs = clamp((turns - idling) / (redline - idling), 0, 1.02);
       const t = at.currentTime;
       // An engine never idles quite evenly.
       const hunt = 1 + 0.012 * (1 - revs) * (Math.sin(t * 2.1) + Math.sin(t * 5.3) * 0.6);
-      engine!.voices.at(turnsOf(kind, revs) * hunt, load).forEach(({ gain, rate }, i) => {
+      if (kind !== "electric") engine!.voices.at(turnsOf(kind, revs) * hunt * voice.pitch, load).forEach(({ gain, rate }, i) => {
         const { source, gain: g } = engine!.loops[i];
         glide(source.playbackRate, rate, 0.025);
         glide(g.gain, gain, 0.035);
@@ -291,9 +321,22 @@ export function carSound(
       glide(muffler.frequency, 1500 + 2600 * revs + 7000 * load * (0.35 + revs), 0.06);
       // Louder with the throttle and with the speed of the engine, and hushed at rest.
       const effort = 0.3 + 0.34 * revs + (0.2 + 0.36 * revs) * load;
-      if (t > ready + 0.4) glide(motorbox.gain, effort * 1.5, now.shifting ? 0.03 : 0.07);
+      if (t > ready + 0.4) glide(motorbox.gain, effort * 1.5 * voice.loud, now.shifting ? 0.03 : 0.07);
+      if (whine) {
+        // The hum of the motor climbs with the speed, with the song of its gears above it.
+        const spin = pace + now.wheelspin;
+        [70 + spin * 26, 210 + spin * 78, 330 + spin * 171].forEach((pitch, i) =>
+          glide(whine!.notes[i].frequency, pitch, 0.03),
+        );
+        glide(whine.gain.gain, between(spin, 0.2, 6) * (0.012 + 0.03 * load + (now.braking ? 0.014 : 0)), 0.05);
+      }
+      if (beeper) {
+        beeper.notes[0].frequency.value = 1250;
+        const on = now.gear < 0 && now.pace < -0.2 && (t * 1.15) % 1 < 0.48;
+        glide(beeper.gain.gain, on ? 0.05 : 0, 0.006);
+      }
       if (now.gear !== gear) {
-        if (pace > 1 && now.gear > 0 && gear > 0)
+        if (pace > 1 && now.gear > 0 && gear > 0 && kind !== "electric")
           shot(luck() < 0.5 ? "shift-1" : "shift-2", 0.1 + revs * 0.05, { rate: vary(0.06) });
         gear = now.gear;
       }
@@ -511,14 +554,17 @@ export function carSound(
     },
     /** The engine goes off and the driver gets out. The street goes on. */
     park() {
-      if (!engine || over) return;
-      const now = at.currentTime;
-      for (const { source } of engine.loops)
+      if (!motor || over) return;
+      const now = at.currentTime,
+        loops = engine?.loops ?? [];
+      for (const { source } of loops)
         source.playbackRate.setTargetAtTime(0.35, now, 0.25);
       motorbox.gain.cancelScheduledValues(now);
       set(motorbox.gain, 0, 0.13);
-      for (const l of [...engine.loops, ...Object.values(road!), horn!]) end(l, 0.12);
-      engine = road = horn = motor = undefined;
+      for (const l of [...loops, ...Object.values(road!), horn!]) end(l, 0.12);
+      if (whine) still(whine);
+      if (beeper) still(beeper);
+      engine = road = horn = motor = seat = whine = beeper = undefined;
       shot("door-open", 0.4, { wait: 0.3 });
       shot("door-close", 0.45, { wait: 0.95 });
     },

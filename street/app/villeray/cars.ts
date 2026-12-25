@@ -5,6 +5,7 @@ import { licencePlates, permits, plateChoice, plateReading } from "./plates.ts";
 import type { Reflections } from "./reflections";
 import type { Sight } from "./sight.ts";
 import { axlesOf } from "./driving/axles.ts";
+import { buildOf } from "./driving/builds.ts";
 import { abreast, dents, grid, most } from "./driving/dents.ts";
 import type { Fleet, Helm } from "./driving/ride.ts";
 
@@ -31,6 +32,10 @@ const flakes = [0.05, 0.1, 0.5, 0.6, 0.55, 0.45, 0.3, 0.4, 0.4, 0.45, 0.35];
 const rims = ["#c9cbcd", "#a7a9ab", "#8b8d90", "#55575a", "#1b1c1e"];
 /** The model that wears a lamp on its roof when it is a taxi. */
 const taxi = "camry";
+
+/** Whether a car of that model is a cab, by the seed behind its paint. The same as in the shader. */
+const cabs = 0.12;
+export const isCab = (paint: number) => ((paint % 1) * 37) % 1 < cabs;
 
 const storeWidth = 2048;
 
@@ -214,7 +219,7 @@ const fetchVertex = `
       if(abs(still.z)>room[model].y+.012&&still.y>room[model].z*.5&&bent.w>.32) own=vec3(still.x,.6,0.);
     }
   }
-  bool cab=model==taxi&&fract(seed*37.)<.12;
+  bool cab=model==taxi&&fract(seed*37.)<${cabs};
   if(placed.w==${parts.taxi}&&!cab) own=vec3(0.,.5,0.);
   float open=placed.w==${parts.inside}||wheel?0.:1.;
   float cover=winter*open*smoothstep(.3,.8,facing.y)*step(.55,own.y)*step(seed*seed,.72);
@@ -694,6 +699,11 @@ export async function carFleet(
     },
     halves,
     heights: models.map(({ size }) => size[2]),
+    axles: models.map((m) => axlesOf(m)),
+    build(n) {
+      const { name } = models[Math.floor(rows[n * 8 + 4])];
+      return buildOf(name, name === taxi && isCab(rows[n * 8 + 5]));
+    },
   };
   let sorted = 0,
     hiding: ((x: number, z: number, heading: number) => boolean) | undefined,
