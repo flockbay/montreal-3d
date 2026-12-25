@@ -1,6 +1,14 @@
 /** Work that can stop at every `yield` and go on later. */
 export type Chore<R = void> = Generator<void, R>;
 
+/** Does some work without stopping. */
+export function atOnce<R>(work: Chore<R>) {
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value;
+  }
+}
+
 /**
  * Long work of the page, done a little in each frame. Work of the same name takes turns: what
  * runs is finished first, then only the latest of what was asked for meanwhile.

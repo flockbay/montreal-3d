@@ -79,15 +79,41 @@ export function shownOnce<M extends T.Texture>(texture: M) {
 }
 
 /**
- * Empties a canvas to draw its picture again. The chip takes the new one into the room of the
- * old, because room it is asked for again and again piles up faster than it is given back.
+ * Paints a picture again and again. The former one stays in view until the next is done, and the
+ * chip takes that into the room of the old, because room it is asked for again and again piles up
+ * faster than it is given back. What was painted leaves the page's memory once the chip has it.
  */
-export function drawAgain(texture: T.CanvasTexture, canvas: HTMLCanvasElement, [wide, tall]: number[]) {
-  if (canvas.width !== wide || canvas.height !== tall) texture.dispose();
-  canvas.width = wide;
-  canvas.height = tall;
-  texture.needsUpdate = true;
+export function easel(
+  texture: T.CanvasTexture,
+  blank: () => HTMLCanvasElement = () => document.createElement("canvas"),
+) {
+  let next: HTMLCanvasElement | undefined,
+    room = "";
+  texture.onUpdate = () => {
+    const { image } = texture;
+    image.width = image.height = 0;
+  };
+  return {
+    /** An empty canvas of this size. */
+    begin(wide: number, tall: number) {
+      next = blank();
+      next.width = wide;
+      next.height = tall;
+      return next;
+    },
+    /** Shows what was painted since. */
+    hang() {
+      if (!next) return;
+      const size = next.width + " " + next.height;
+      if (size !== room) texture.dispose();
+      room = size;
+      texture.image = next;
+      next = undefined;
+      texture.needsUpdate = true;
+    },
+  };
 }
+export type Easel = ReturnType<typeof easel>;
 
 /** Loads pictures that are only looked at, never drawn on or read again. */
 export class Pictures extends T.Loader<T.Texture> {

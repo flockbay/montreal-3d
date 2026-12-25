@@ -470,6 +470,8 @@ export function frontages(
         if (foliage) {
           mesh.geometry = foliage.shape;
           mesh.material = foliage.leaves;
+          // A shrub reaches further up than the box that stands for it.
+          mesh.boundingBox!.max.y += 1;
         }
         mesh.visible = Boolean(foliage);
       } else mesh.material = looks[name];

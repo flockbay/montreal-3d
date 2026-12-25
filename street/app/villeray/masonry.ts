@@ -19,6 +19,7 @@ import {
 } from "./geo.ts";
 import type { Elevations } from "./observations.ts";
 import { Panels, Walls } from "./panels.ts";
+import { coverOf } from "./skyline.ts";
 import {
   area,
   heights,
@@ -507,6 +508,14 @@ export function masonry(
     if (!places.has(key)) places.set(key, []);
     places.get(key)!.push(i);
   });
+  /** What stands in and around a block. */
+  function* solidsNear(i: number, j: number) {
+    for (let a = i - 1; a <= i + 1; a++)
+      for (let b = j - 1; b <= j + 1; b++)
+        for (const n of places.get(a + " " + b) ?? [])
+          for (const v of byRoof[n])
+            if (v.layer !== "plain") yield { rings: v.rings, top: (x: number, z: number) => top(v, [x, z]) };
+  }
   return {
     places: [...places.keys()],
     /** Plain walls under their true roofs. */
@@ -522,7 +531,8 @@ export function masonry(
       const set = fresh(),
         things: Thing[] = [];
       for (const i of places.get(key)!) dress(i, set, things);
-      return { group: meshes(set), things };
+      const [i, j] = key.split(" ").map(Number);
+      return { group: meshes(set), things, cover: coverOf(i, j, solidsNear(i, j)) };
     },
     /** The city's own records, without anything read from photographs. */
     municipal() {

@@ -145,7 +145,7 @@ serve<MasonTasks>({
     return sent(new T.Group().add(new T.Mesh(shape)));
   },
   async full(key) {
-    const { group, things } = (await yard!).walls.full(key);
+    const { group, things, cover } = (await yard!).walls.full(key);
     const [load, transfer] = sent(group);
     const chunks = chunksOf(things);
     for (const { packed } of chunks)
@@ -153,7 +153,8 @@ serve<MasonTasks>({
         packed.matrices.buffer as ArrayBuffer,
         packed.colors.buffer as ArrayBuffer,
       );
-    return [{ load, chunks }, transfer];
+    transfer.push(cover.buffer as ArrayBuffer);
+    return [{ load, chunks, cover }, transfer];
   },
   async approach(x, z, near) {
     const { nearby, found } = await yard!;

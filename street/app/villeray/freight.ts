@@ -29,7 +29,7 @@ type Item = {
   look?: string;
   cut?: Cut;
   /** The places and colours of a mesh that repeats its shape. */
-  rows?: { count: number; places: Numbers; tints?: Numbers; ball: T.Sphere };
+  rows?: { count: number; places: Numbers; tints?: Numbers; box: T.Box3; ball: T.Sphere };
   /** What the mesh says of itself. */
   note?: unknown;
 };
@@ -70,10 +70,12 @@ export function pack(root: T.Object3D): { load: Load; transfer: ArrayBuffer[] } 
   }
   function rowsOf(o: T.InstancedMesh) {
     if (!o.boundingSphere) o.computeBoundingSphere();
+    if (!o.boundingBox) o.computeBoundingBox();
     return {
       count: o.count,
       places: send(o.instanceMatrix.array),
       tints: o.instanceColor ? send(o.instanceColor.array) : undefined,
+      box: o.boundingBox!,
       ball: o.boundingSphere!,
     };
   }
@@ -123,12 +125,13 @@ export function unpack(
   function repeated(
     shape: T.BufferGeometry,
     look: T.Material,
-    { count, places, tints, ball }: NonNullable<Item["rows"]>,
+    { count, places, tints, box, ball }: NonNullable<Item["rows"]>,
   ) {
     const mesh = new T.InstancedMesh(shape, look, 0);
     mesh.instanceMatrix = new T.InstancedBufferAttribute(places, 16);
     if (tints) mesh.instanceColor = new T.InstancedBufferAttribute(tints, 3);
     mesh.count = count;
+    mesh.boundingBox = new T.Box3().copy(box);
     mesh.boundingSphere = new T.Sphere().copy(ball);
     return mesh;
   }

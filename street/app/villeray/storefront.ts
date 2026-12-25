@@ -10,7 +10,8 @@ import { blade, bladeWidth, prints } from "./shopNotices";
 import type { Portrait } from "./shopPortraits";
 import { shapeOf } from "./shopShapes";
 import { glassMaterial, mostRooms, roomMaterial, roomTable } from "./shopWindows";
-import { drawAgain } from "./pictures.ts";
+import type { Chore, Chores } from "./chores.ts";
+import { easel } from "./pictures.ts";
 import { loadLetters, printMaterial, printMesh, type Print } from "./shopPrint";
 import { doorSteps, setOut } from "./terraces";
 import { keepShape } from "./uploads";
@@ -105,6 +106,7 @@ export function shopStreet(
   sky: Record<string, T.IUniform>,
   words: { hide(signs: Set<Sign>): void } | undefined,
   phone: boolean,
+  work: Chores,
   changed: () => void,
 ) {
   const limits = settings(phone);
@@ -117,8 +119,8 @@ export function shopStreet(
   };
   shapes.forEach(shape);
   const rooms = roomTable();
-  const canvas = document.createElement("canvas");
-  const map = new T.CanvasTexture(canvas);
+  const map = new T.CanvasTexture(document.createElement("canvas")),
+    paint = easel(map);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
   const materials = {
@@ -320,9 +322,12 @@ export function shopStreet(
       group.remove(o);
     }
   }
+  /** Dresses the fronts around a place, a little in each frame. They stay as they were until all is there. */
   function focus(x: number, z: number, photographed: boolean) {
     last = [x, z, photographed];
-    clear();
+    work.give("fronts", dress(x, z, photographed));
+  }
+  function* dress(x: number, z: number, photographed: boolean): Chore {
     const winter = shared.warm.value > 0.5;
     const drawn = places(!photographed)
       .filter((p) => Math.hypot(p.x - x, p.z - z) < limits.signs)
@@ -340,7 +345,9 @@ export function shopStreet(
     const panes: [ShopFront, T.Matrix4][] = [];
     const near = new Set<Sign>();
     let row = 0;
+    const furnished: Parameters<typeof rooms.set>[] = [];
     for (const { shop, away } of list) {
+      yield;
       const { front, frame } = shop;
       const base = frame.elements[13];
       const p = new T.Vector3();
@@ -354,7 +361,7 @@ export function shopStreet(
       let boards: ReturnType<typeof setOut> = [];
       if (close && glazed) {
         const room = furnish(front, furniture.into(frame, glassDepth, row));
-        rooms.set(row++, frame, [front.opening[0] - 0.02, front.opening[1] + 0.02, front.opening[2], front.opening[3] + 0.02], [room.left, room.right, room.floor, room.top - room.floor]);
+        furnished.push([row++, frame, [front.opening[0] - 0.02, front.opening[1] + 0.02, front.opening[2], front.opening[3] + 0.02], [room.left, room.right, room.floor, room.top - room.floor]]);
         boards = setOut(front, { ...sidewalk(shop), winter }, solid.into(frame, 0, 0, rise));
         const outside = solid.into(frame, 0, 0, rise);
         for (const { u, z: d, yaw } of boards)
@@ -368,22 +375,29 @@ export function shopStreet(
       all.push(...prints(shop, away, close, boards, rise));
       for (const s of shop.signs) near.add(s);
     }
+    const letters = all.length ? yield* printMesh(all, paint.begin(limits.sheet[0], limits.sheet[1]), materials.print) : undefined;
+    yield;
+    const [inside, outside] = [furniture.meshes(materials.room), solid.meshes(materials.solid)];
+    yield;
+    // They were sent away in the meantime.
+    if (!last) return;
+    clear();
     words?.hide(near);
+    for (const room of furnished) rooms.set(...room);
     const add = (mesh: T.Mesh, order: number, shadow: boolean) => {
       mesh.renderOrder = order;
       mesh.castShadow = mesh.receiveShadow = shadow;
       group.add(mesh);
     };
-    for (const m of furniture.meshes(materials.room)) {
+    for (const m of inside) {
       m.frustumCulled = false;
       add(m, 0, false);
     }
-    for (const m of solid.meshes(materials.solid)) add(m, 0, true);
-    if (all.length) {
-      drawAgain(map, canvas, limits.sheet);
-      const mesh = printMesh(all, canvas, materials.print);
-      add(mesh, 1, false);
-      mesh.receiveShadow = true;
+    for (const m of outside) add(m, 0, true);
+    if (letters) {
+      paint.hang();
+      add(letters, 1, false);
+      letters.receiveShadow = true;
     }
     if (panes.length) add(glazing(panes), 2, false);
   }

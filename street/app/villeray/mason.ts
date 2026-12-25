@@ -6,6 +6,7 @@ import type { Chunk } from "./outfit.ts";
 import type { Portrait } from "./shopPortraits";
 import { layout, type Layout } from "./landmarks/signs.ts";
 import { crew } from "./tasks.ts";
+import type { Cover } from "./skyline.ts";
 import type { Sketch, TownFiles } from "./town.ts";
 import * as T from "three";
 
@@ -36,7 +37,7 @@ export type MasonTasks = {
   /** Stairs, porches and fences in a square of fronts, as lines on the ground. */
   solids: (x: number, z: number) => [number, number, number, number][];
   plain: (key: string) => Load;
-  full: (key: string) => { load: Load; chunks: Chunk[] };
+  full: (key: string) => { load: Load; chunks: Chunk[]; cover: Cover };
   municipal: () => Load;
   /** A finer model of a landmark, by its place in the list, with the signs where the page has them. */
   monument: (site: number, level: number, signs: Layout) => Load;
