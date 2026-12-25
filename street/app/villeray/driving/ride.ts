@@ -24,6 +24,8 @@ export type Fleet = {
   halves: [long: number, wide: number][];
   /** How tall each model stands. */
   heights?: number[];
+  /** Makes a car the best looking one of its kind, for whoever sits behind it first. */
+  spruce?(car: number): void;
 };
 /** What the drawing of the driven car needs beside its place. */
 export type Helm = {
