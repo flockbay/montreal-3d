@@ -65,7 +65,7 @@ The inventory lists 15,011 public trees. Botanical names include cultivars and s
 
 The 20 most common species and two named hybrids account for 11,291 trees. We count cultivars with their parent species. The botanical profiles in `app/villeray/forest.ts` describe how the branches spread and which leaves grow on them. The other 3,720 trees use shared shapes. At a distance the renderer simplifies all crowns and keeps each tree’s seasonal colour.
 
-Press Drive to take the nearest parked car. W, A, S and D or the arrow keys drive, the space bar is the handbrake, H the horn and E gets in and out. On a phone, slide a thumb on the pad to steer. Run `node drive-walk.cjs https://montreal3d.com` after a change to `app/villeray/driving`.
+Press Drive to take the nearest parked car. W, A, S and D or the arrow keys drive, the space bar is the handbrake, H the horn and E gets in and out. On a phone, slide a thumb on the pad to steer. M turns the sound off and on. How the sounds are made is in [sounds/README.md](sounds/README.md). Run `node drive-walk.cjs https://montreal3d.com` after a change to `app/villeray/driving`.
 
 [Start a walk at Parc Jarry in autumn](https://montreal3d.com/?q=pique+nique+jarry&view=street&season=autumn). Use the season icon beside Search to change the scene without moving the camera. Links accept `season=spring`, `summer` (default), `autumn` or `winter`. The colours, sun angle and snow cover are artistic presets. The separate guided walk has fixed materials. Run `node seasons-walk.cjs https://montreal3d.com` from the street directory to check all four views and the façade tour.
 

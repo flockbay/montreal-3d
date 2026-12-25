@@ -73,6 +73,15 @@ export function carSound(
   const set = (p: AudioParam, value: number, slow = 0.05) =>
     p.setTargetAtTime(value, at.currentTime, slow);
 
+  const told = new WeakMap<AudioParam, number>();
+  /** As `set`, for what is told anew with every frame: changes nobody hears are left out. */
+  const glide = (p: AudioParam, value: number, slow?: number) => {
+    const before = told.get(p);
+    if (before !== undefined && Math.abs(value - before) <= Math.abs(before) * 0.004) return;
+    told.set(p, value);
+    set(p, value, slow);
+  };
+
   const out = gain(0, at.destination);
   const limit = squeeze([-4, 0, 20, 0.002, 0.09], out);
   const mix = gain(0.62, squeeze([-20, 14, 2.6, 0.012, 0.24], limit));
@@ -163,6 +172,7 @@ export function carSound(
     shot("door-close", 0.5);
     shot(`start-${kind}`, 0.5, { wait: 0.32, dull: 4200 });
     ready = at.currentTime + (kind === "van" ? 1.15 : 1.3);
+    told.delete(motorbox.gain);
     motorbox.gain.cancelScheduledValues(at.currentTime);
     motorbox.gain.setTargetAtTime(0, at.currentTime, 0.02);
     motorbox.gain.setTargetAtTime(0.45, ready, 0.16);
@@ -269,13 +279,13 @@ export function carSound(
       const hunt = 1 + 0.012 * (1 - revs) * (Math.sin(t * 2.1) + Math.sin(t * 5.3) * 0.6);
       engine!.voices.at(turnsOf(kind, revs) * hunt, load).forEach(({ gain, rate }, i) => {
         const { source, gain: g } = engine!.loops[i];
-        set(source.playbackRate, rate, 0.025);
-        set(g.gain, gain, 0.035);
+        glide(source.playbackRate, rate, 0.025);
+        glide(g.gain, gain, 0.035);
       });
-      set(muffler.frequency, 1500 + 2600 * revs + 7000 * load * (0.35 + revs), 0.06);
+      glide(muffler.frequency, 1500 + 2600 * revs + 7000 * load * (0.35 + revs), 0.06);
       // Louder with the throttle and with the speed of the engine, and hushed at rest.
       const effort = 0.3 + 0.34 * revs + (0.2 + 0.36 * revs) * load;
-      if (t > ready + 0.4) set(motorbox.gain, effort * 1.5, now.shifting ? 0.03 : 0.07);
+      if (t > ready + 0.4) glide(motorbox.gain, effort * 1.5, now.shifting ? 0.03 : 0.07);
       if (now.gear !== gear) {
         if (pace > 1 && now.gear > 0 && gear > 0)
           shot(luck() < 0.5 ? "shift-1" : "shift-2", 0.1 + revs * 0.05, { rate: vary(0.06) });
@@ -288,19 +298,19 @@ export function carSound(
         crawl = Math.min(1, pace / 5) * (0.45 + Math.min(0.55, pace / 25));
       const slide = Math.max(slip.front, slip.rear);
       const r = road!;
-      set(r.road.gain.gain, roll * (loose || snowy ? 0.18 : 0.5));
-      set(r.road.source.playbackRate, 0.72 + Math.min(0.6, pace * 0.02), 0.1);
-      set(r.loose.gain.gain, loose * (crawl * 0.75 + Math.min(0.4, slide * 0.08)), 0.09);
-      set(r.loose.source.playbackRate, 0.7 + Math.min(0.5, pace * 0.03), 0.1);
-      set(r.snow.gain.gain, snowy * (crawl * 0.5 + Math.min(0.5, slide * 0.07)), 0.09);
-      set(r.snow.source.playbackRate, 0.8 + Math.min(0.5, pace * 0.025), 0.1);
-      set(tyres.frequency, 700 + pace * 260 + slide * 300, 0.08);
-      set(r.wind.gain.gain, Math.min(0.5, (pace / 32) ** 2), 0.15);
-      set(r.wind.source.playbackRate, 0.85 + Math.min(0.5, pace * 0.012), 0.2);
+      glide(r.road.gain.gain, roll * (loose || snowy ? 0.18 : 0.5));
+      glide(r.road.source.playbackRate, 0.72 + Math.min(0.6, pace * 0.02), 0.1);
+      glide(r.loose.gain.gain, loose * (crawl * 0.75 + Math.min(0.4, slide * 0.08)), 0.09);
+      glide(r.loose.source.playbackRate, 0.7 + Math.min(0.5, pace * 0.03), 0.1);
+      glide(r.snow.gain.gain, snowy * (crawl * 0.5 + Math.min(0.5, slide * 0.07)), 0.09);
+      glide(r.snow.source.playbackRate, 0.8 + Math.min(0.5, pace * 0.025), 0.1);
+      glide(tyres.frequency, 700 + pace * 260 + slide * 300, 0.08);
+      glide(r.wind.gain.gain, Math.min(0.5, (pace / 32) ** 2), 0.15);
+      glide(r.wind.source.playbackRate, 0.85 + Math.min(0.5, pace * 0.012), 0.2);
       const cry = snowy || loose ? 0 : between(slide, 1, 5.5);
-      set(r.squeal.gain.gain, cry * 0.62, cry ? 0.045 : 0.07);
+      glide(r.squeal.gain.gain, cry * 0.62, cry ? 0.045 : 0.07);
       // The front tyres cry higher than the rear ones, and faster slides higher too.
-      set(
+      glide(
         r.squeal.source.playbackRate,
         (slip.front > slip.rear ? 1.02 : 0.88) + Math.min(0.16, slide * 0.014),
         0.09,
@@ -310,10 +320,10 @@ export function carSound(
         shot("kerb", loud, { rate: vary(0.1) });
         shot("kerb", loud * 0.8, { rate: vary(0.1) * 1.08, wait: clamp(2.5 / Math.max(3, pace), 0.06, 0.5) });
       }
-      set(horn!.gain.gain, honking ? 0.75 : 0, honking ? 0.006 : 0.02);
+      glide(horn!.gain.gain, honking ? 0.75 : 0, honking ? 0.006 : 0.02);
       // At rest the street is heard better than at speed.
       quietened = 1 - 0.55 * between(pace, 2, 16) - 0.15 * load;
-      set(street.gain, quietened, 0.25);
+      glide(street.gain, quietened, 0.25);
     },
     /** What passes and stands around, for an ear at a place. */
     around(dt: number, { x, z, yaw }: Place & { yaw: number }, on: Around) {
@@ -328,7 +338,7 @@ export function carSound(
       const now = at.currentTime,
         winter = on.season === "winter";
       if (on.foot) {
-        set(street.gain, 1, 0.3);
+        glide(street.gain, 1, 0.3);
         walked = moved ? walked + far : 0;
         if (walked > (far / dt > 3 ? 1.15 : 0.74)) {
           walked = 0;
@@ -350,7 +360,7 @@ export function carSound(
         v.since += passed;
         if (p?.id !== v.id) {
           // It falls silent before it becomes another car.
-          set(v.loud.gain, 0, 0.04);
+          glide(v.loud.gain, 0, 0.04);
           if (v.since > 0.2) {
             v.id = p?.id;
             v.since = 0;
@@ -367,18 +377,18 @@ export function carSound(
         const mine = p.van ? "van" : "small",
           size = 0.92 + ((p.id * 0.37) % 1) * 0.16;
         for (const m of ["small", "van"] as const) {
-          set(v.engine[m].gain.gain, m === mine ? 0.42 + Math.min(0.2, pace * 0.02) : 0, fresh);
-          set(v.engine[m].source.playbackRate, v.pitch * size * doppler * (m === "van" ? 1.1 : 1), fresh);
+          glide(v.engine[m].gain.gain, m === mine ? 0.42 + Math.min(0.2, pace * 0.02) : 0, fresh);
+          glide(v.engine[m].source.playbackRate, v.pitch * size * doppler * (m === "van" ? 1.1 : 1), fresh);
         }
-        set(v.roll.gain.gain, Math.min(1, (pace / 11) ** 1.2) * 0.95, fresh);
-        set(v.roll.source.playbackRate, (0.75 + pace * 0.02) * size * doppler, fresh);
-        set(v.tone.frequency, 500 + 5200 * gain, fresh);
-        set(v.pan.pan, clamp(pan, -1, 1), fresh);
-        set(v.loud.gain, gain * 1.25, 0.09);
+        glide(v.roll.gain.gain, Math.min(1, (pace / 11) ** 1.2) * 0.95, fresh);
+        glide(v.roll.source.playbackRate, (0.75 + pace * 0.02) * size * doppler, fresh);
+        glide(v.tone.frequency, 500 + 5200 * gain, fresh);
+        glide(v.pan.pan, clamp(pan, -1, 1), fresh);
+        glide(v.loud.gain, gain * 1.25, 0.09);
       });
       const birds = { spring: 0.5, summer: 0.5, autumn: 0.34, winter: 0.0 }[on.season];
-      for (const b of beds!.birds) set(b.gain.gain, birds, 0.6);
-      for (const b of beds!.hush) set(b.gain.gain, winter ? 0.42 : 0, 0.6);
+      for (const b of beds!.birds) glide(b.gain.gain, birds, 0.6);
+      for (const b of beds!.hush) glide(b.gain.gain, winter ? 0.42 : 0, 0.6);
       chirp -= passed;
       if (chirp < 0) {
         chirp = 3 + luck() * 11;

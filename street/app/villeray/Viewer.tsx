@@ -228,6 +228,8 @@ export default function Viewer() {
     [walking, walk] = useState(false),
     [error, fail] = useState(false);
   const [driving, drive] = useState(false);
+  // Once someone has driven, the streets are heard on foot as well.
+  const [played, play] = useState(false);
   const speed = useRef<HTMLElement>(null),
     pace = useRef(0);
   const [bikes, ride] = useState(false),
@@ -283,6 +285,8 @@ export default function Viewer() {
             setFlat(flat);
             walk(street);
             drive(going !== undefined);
+            if (going !== undefined) play(true);
+            else if (!street) play(false);
             pace.current = Math.round(Math.abs(going ?? 0) * 3.6);
             if (speed.current) speed.current.textContent = String(pace.current);
           },
@@ -1085,6 +1089,7 @@ export default function Viewer() {
             </button>
           </>
         )}
+        {walking && played && !driving && <Hush />}
         {walking &&
           [1, -1].map((direction) => (
             <button
