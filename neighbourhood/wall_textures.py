@@ -77,11 +77,14 @@ def masonry(rng, courses, across, joint, tone, hue, mortar, rough, outliers=0.0,
     # Dirt settles in the joints and along the edges of each unit.
     colour = colour * (0.9 + 0.1 * np.clip(inner / 3, 0, 1))[..., None]
     joints = mortar * np.exp(grain(rng, 0.8, 0.07))[..., None] * np.ones(3, "f")
+    # Seen from across the street, a course shows by its lit upper edge and its shaded lower one.
+    edge = np.roll(face[..., 0], 1, 0) - np.roll(face[..., 0], -1, 0)
+    shaded = 1 - 0.2 * edge[..., None]
     # Each unit sits a little deeper or further out than the next, and its edges are rounded.
     dome = np.sqrt(np.clip(inner / pillow, 0, 1))
     sits = rng.normal(0, 0.07, count)[label]
     height = dome * (0.8 + sits + grain(rng, 0.9, 0.6 * rough) + grain(rng, 6, 0.5 * rough)) + 0.05 * grain(rng, 0.9, 1.0)
-    return colour * face + joints * (1 - face), height
+    return (colour * face + joints * (1 - face)) * shaded, height
 
 
 def flagstones(rng, count, joint, wave):
