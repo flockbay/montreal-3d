@@ -1102,3 +1102,20 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** Workers cannot be slowed in the measuring browser, so a real phone needs longer for the homes than the figures say. No real iPhone was measured.
 
 **Next test.** Split the car models by level, the forecourts by square and the borrowed homes by block, which together are 1.7 MB of what the first picture still waits for.
+<a id="real-cars"></a>
+
+## 2026-12-25 | Can parked cars and traffic pass for real ones, on a phone too?
+
+**Question.** The first cars were soft shapes from the early 2000s with lamps painted on. Can free models of real cars take their place without a heavier page?
+
+**Inputs.** Eleven models from Sketchfab (CC BY 4.0) and BlenderKit (Royalty Free), between 35,000 and 3.5 million triangles each, listed in `licenses.txt`. Badges and names are off, and only the back has a plate.
+
+**Method.** [Blender](neighbourhood/car_shapes.py) names what each part is made of. [The bake](neighbourhood/car_models.mjs) finds the plane between the two sides, keeps one half, one wheel and what differs, drops what nobody sees and makes five levels. From 26 m on (15 m on phones) the body is [one closed skin](neighbourhood/car_skin.mjs), carved out of a block by depth pictures from 90 sides and moved onto the real surface. Paint has a clear coat and flakes, glass shows the seats, and [the street in the reflections](street/app/villeray/reflections.ts) has houses, trees and parked cars. The driven car always has the finest level.
+
+**Outcome.** About 37,000 triangles for the finest level, 20,000 on phones. The file for phones is 1.32 MB, where the old one and its picture were 1.14 MB. At the middle level, the painted area whose faces disagree with their normals fell from 35 to 90 % to 6 % at most (the van, a plain model, had 1 %).
+
+**What failed.** Fewer triangles straight from the source made camouflage: walls of door gaps and the inner sides of panels came through the paint, and the coarse mode of the simplifier shredded what was left. A body 6 mm off the middle of its tyres counted as uneven and got a tenth of its triangles. An older sedan never came clean at its bumpers and was left out. A test now measures both faults at every level.
+
+**Limitations.** No old, rusty or damaged cars, and few makes. Doors do not open. Glass is opaque from 15 m on phones. No real iPhone was measured.
+
+**Next test.** Drive on a real iPhone, and count which kinds of cars stand on a few streets in the photos to set the mix.

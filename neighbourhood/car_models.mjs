@@ -970,7 +970,8 @@ for (const model of models) {
       large = some(mesh, (_, kind) => panels.includes(kind));
     const share = large.index.length ? 0.3 : 1;
     const trim = simpler(small, budget * share, error * 1.5, false, 9, ["Permissive", "Prune"]);
-    return joined([simpler(large, Math.max(budget * 0.6, budget - trim.index.length / 3), error, false, 3), trim]);
+    const body = simpler(large, Math.max(budget * 0.6, budget - trim.index.length / 3), error, false, 3);
+    return joined([error < 0.03 ? body : settled(body), trim]);
   };
   const level = (name) => {
     const [half, own, inside, wheel] = budgets[name];

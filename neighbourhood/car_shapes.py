@@ -126,8 +126,8 @@ AREAS = {
         ("chrome", (0, 0.1), (0, 1), (0, 1), None), ("chrome", (0.85, 1), (0, 1), (0, 0.2), None),
     ],
     "minivan": [("paint", (0, 0.055), (0.38, 0.62), (0.7, 1), "red+lamp")],
-    # The wall of ribs at the front of its box is dark and holds no dust.
-    "pickup": [("trim", (0.28, 0.36), (0.42, 0.8), (0, 1), "inside")],
+    # The ribs at the front of its box are finer than its triangles can show.
+    "pickup": [("trim", (0.285, 0.345), (0.42, 0.8), (0, 0.8), "flat")],
     "citycar": [("chrome", (0, 0.15), (0.645, 1), (0, 0.12), None), ("lens", (0, 0.4), (0, 1), (0, 1), "red")],
 }
 # Quarter turns for those that do not look along -y in their file.
@@ -274,7 +274,10 @@ def main(model, source, out):
         inside = kinds == number(name)
         for k, (least, most) in enumerate(box):
             inside &= (where[:, k] >= least) & (where[:, k] <= most)
-        if into:
+        if into == "flat":
+            points[inside, :, 0] = points[inside][..., 0].min()
+            normals[inside] = (-1, 0, 0)
+        elif into:
             kinds[inside] = number(into)
         else:
             keep &= ~inside
