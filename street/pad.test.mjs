@@ -62,6 +62,14 @@ test("a press counts once, and again after the button was let go", () => {
   it.read();
   down = { 3: 1, 5: 1 };
   assert.deepEqual(it.read().presses, ["door", "view"]);
+  down = { 14: 1 };
+  assert.deepEqual(it.read().presses, ["less"]);
+});
+
+test("the button in the middle of a bare DualSense is no arrow", () => {
+  const down = { 12: 1 };
+  const it = pads(() => [pad(names.firefox, { mapping: "", down })]);
+  assert.deepEqual(it.read().presses, []);
 });
 
 test("a DualSense without a standard layout is read the way its cable tells it", () => {
