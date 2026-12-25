@@ -9,10 +9,10 @@ import { pieces } from "./pieces.ts";
 import { numbers } from "./roofs.ts";
 import { cableMaterial, leaning, Strands } from "./streetOutfit.ts";
 import { unpacked } from "./unpacked.ts";
-import { lineAt, type Barrier, type Breaker } from "./driving/breaking.ts";
-import type { Wall } from "./driving/obstacles.ts";
+import { lineAt, type Barrier, type Breakables, type Breaker, type Holes } from "./driving/breaking.ts";
+import type { Post, Wall } from "./driving/obstacles.ts";
 import { blank, rewrite } from "./driving/patch.ts";
-import type { Frail, Stuff } from "./driving/strength.ts";
+import { frailKinds, type Stuff } from "./driving/strength.ts";
 
 export const fenceKinds = [
   "boards",
@@ -82,6 +82,23 @@ export type Lanes = {
   ][];
 };
 type Ground = (x: number, z: number) => number;
+/** How far from its middle each yard thing stops a car, what gives way and how tall it is. Low heaps stop nobody. */
+const yardStuff: Partial<Record<(typeof yardThings)[number], [radius: number, stuff: Stuff | undefined, tall: number]>> = {
+  chair: [0.38, "chair", 0.95],
+  bicycle: [0.35, "bicycle", 1],
+  planter: [0.4, "pots", 0.5],
+  barbecue: [0.35, "grill", 1.1],
+  table: [0.75, "grill", 0.9],
+  tyres: [0.32, "tyres", 0.6],
+  hoop: [0.06, undefined, 3],
+  clothesline: [0.08, undefined, 6],
+};
+/** Things without a front stand as they were left. */
+const turned = (kind: number, look: number) =>
+  yardThings[kind] === "clothesline" || yardThings[kind] === "hoop" ? 0 : (look - 0.5) * 1.4;
+/** Garden furniture that spends the winter indoors. */
+const stored = (kind: number, look: number, winter: boolean) =>
+  winter && (yardThings[kind] === "chair" || yardThings[kind] === "table") && look < 0.6;
 
 // How thick each kind stands, in metres. Those without depth are seen through.
 const depths = [0.04, 0, 0.05, 0.05, 0.2, 0.75, 0, 0];
@@ -898,6 +915,9 @@ export function backLanes(
   const fences = new T.Group();
   group.add(fences);
   // Where the points of each fence lie in its shape.
+  // What was knocked over, and the holes in fences.
+  const taken = new Set<number>(),
+    torn = new Map<number, Holes>();
   const drawnAt: [points: T.BufferAttribute, from: number, many: number][] = [];
   const matrix = new T.Matrix4(),
     turn = new T.Quaternion(),
@@ -1012,7 +1032,7 @@ export function backLanes(
       }
     }
     if (!winter)
-      for (const [ax, az, bx, bz, kind, tall, tone] of data!.fences) {
+      for (const [n, [ax, az, bx, bz, kind, tall, tone]] of data!.fences.entries()) {
         const vine = kind === 6,
           hedge = kind === 5;
         if (
@@ -1024,6 +1044,8 @@ export function backLanes(
         const l = Math.hypot(bx - ax, bz - az),
           random = numbers(Math.round(ax * 17 + bz * 3)),
           heading = Math.atan2(-(bz - az), bx - ax);
+        // Beside a hole the fence leans, so nothing hangs there either.
+        const step = bay * 0.9;
         const count = Math.round(l * tall * (vine ? 5 : hedge ? 4.5 : 4));
         for (let i = 0; i < count; i++) {
           const creeper = !hedge && !vine,
@@ -1033,6 +1055,7 @@ export function backLanes(
           const x = ax + (bx - ax) * t - ((bz - az) / l) * side,
             z = az + (bz - az) * t + ((bx - ax) / l) * side;
           // Vines spill over the top; on other fences they climb from one end.
+          if (torn.get(n)?.some(([p, q]) => t * l > p - step && t * l < q + step)) continue;
           const high = creeper ? random() ** 1.4 * (1 - t * 1.6) : random();
           put(
             x,
@@ -1083,15 +1106,12 @@ export function backLanes(
     leaves.instanceColor!.needsUpdate = true;
     cells.needsUpdate = true;
     const kit = new Kit();
-    for (const [x, z, heading, kind, look] of data!.things) {
-      if (Math.hypot(x - cx, z - cz) > reach) continue;
+    for (const [i, [x, z, heading, kind, look]] of data!.things.entries()) {
+      if (Math.hypot(x - cx, z - cz) > reach || taken.has(i)) continue;
       yield;
       const name = yardThings[kind];
-      if (winter && (name === "chair" || name === "table") && look < 0.6)
-        continue;
-      const loose =
-        name === "clothesline" || name === "hoop" ? 0 : (look - 0.5) * 1.4;
-      kit.stand(x, ground(x, z), z, heading + loose);
+      if (stored(kind, look, winter)) continue;
+      kit.stand(x, ground(x, z), z, heading + turned(kind, look));
       place(kit, name, look, winter);
       if (name === "planter" && !winter)
         for (const k of [-0.4, 0, 0.4]) {
@@ -1176,43 +1196,75 @@ export function backLanes(
       stuff: stuffOf[fenceKinds[f[4]]]!,
       bay,
       parts: (u, v) => [{ material: fence, shape: fenceGeometry([f], ground, [u, v]).shape }],
-      show: (on) =>
-        on
-          ? rewrite(points, from, fenceGeometry([f], ground).shape.attributes.position.array)
-          : blank(points, from, many),
+      show(on) {
+        if (!on) return blank(points, from, many);
+        rewrite(points, from, fenceGeometry([f], ground).shape.attributes.position.array);
+        torn.delete(i);
+        centre[0] = Infinity;
+      },
     };
   }
   return Object.assign(group, {
-    /** The fences behind the houses as walls that give way, once they are there. */
-    fences(breaker: Breaker): Wall[] | undefined {
+    /** Fences and yard things that give way, once they are there. */
+    breakables(breaker: Breaker): Breakables | undefined {
       if (!drawnAt.length || !fences.children.length) return;
-      const met = new Map<number, Barrier>(),
-        frail = new Map<string, Frail>();
-      const all = data!.fences;
-      const kindOf = (stuff: Stuff, tall: number) => {
-        const key = stuff + tall;
-        if (!frail.has(key))
-          frail.set(key, {
-            stuff,
-            tall,
-            bay,
-            fell(one) {
-              const i = lineAt(all, one.from, one.to);
-              if (i < 0) return;
-              if (!met.has(i)) met.set(i, barrier(i));
-              breaker.tear(met.get(i)!, one);
+      const { fences: all, things } = data!;
+      const met = new Map<number, Barrier>();
+      /** Whatever hung on it has to go as well. */
+      const again = () => (centre[0] = Infinity);
+      const frail = frailKinds((stuff, tall) => ({
+        stuff,
+        tall,
+        bay,
+        fell(one) {
+          const i = lineAt(all, one.from, one.to);
+          if (i < 0) return;
+          if (!met.has(i)) met.set(i, barrier(i));
+          torn.set(i, breaker.tear(met.get(i)!, one));
+          again();
+        },
+      }));
+      const yard = frailKinds((stuff, tall) => ({
+        stuff,
+        tall,
+        fell({ at: [x, z], ...one }) {
+          const i = things.findIndex((t) => t[0] === x && t[1] === z);
+          if (i < 0) return;
+          const [, , heading, kind, look] = things[i];
+          const kit = new Kit().stand(x, ground(x, z), z, heading + turned(kind, look));
+          place(kit, yardThings[kind], look, snow.value > 0.5);
+          breaker.fell(
+            {
+              key: things[i],
+              heading,
+              parts: () => [{ material: wood, shape: kit.geometry() }],
+              show(on) {
+                if (on) taken.delete(i);
+                else taken.add(i);
+                again();
+              },
             },
-          });
-        return frail.get(key)!;
+            { ...one, at: [x, z] },
+          );
+        },
+      }));
+      return {
+        walls: all.map((f): Wall => {
+          const stuff = stuffOf[fenceKinds[f[4]]];
+          return stuff ? [f[0], f[1], f[2], f[3], frail(stuff, f[5])] : [f[0], f[1], f[2], f[3]];
+        }),
+        posts: things.flatMap(([x, z, , kind, look]): Post[] => {
+          const found = yardStuff[yardThings[kind]];
+          if (!found) return [];
+          const [radius, stuff, tall] = found;
+          return [[x, z, radius, undefined, () => !stored(kind, look, snow.value > 0.5), stuff && yard(stuff, tall)]];
+        }),
+        samples: [
+          { material: fence, shape: fenceGeometry([[0, 0, 1, 0, 0, 1, 0, 0]], () => 0).shape },
+          { material: wood, shape: new Kit().box([0, 0, 0], [1, 1, 1]).geometry() },
+        ],
       };
-      return all.map((f) => {
-        const stuff = stuffOf[fenceKinds[f[4]]];
-        const line: Wall = [f[0], f[1], f[2], f[3]];
-        return stuff ? [...line, kindOf(stuff, Math.round(f[5] * 5) / 5)] as Wall : line;
-      });
     },
-    /** A sample of what falls, to ready its material. */
-    sample: () => ({ material: fence, shape: fenceGeometry([[0, 0, 1, 0, 0, 1, 0, 0]], () => 0).shape }),
     /** Moves weeds, vines and yard things to the viewer. */
     follow(x: number, z: number, range: number) {
       fences.visible = range < 1100;

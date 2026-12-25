@@ -8,8 +8,11 @@ import { paceLost, paceToBreak } from "./timber.ts";
 export type Rooted = { index: number; girth: number };
 /** A tree that was hit, how hard, by what, and whether it broke. */
 export type Struck = Rooted & { broken: boolean; hard: number; by: Body };
-/** A straight piece of wall, or a post with its radius, which may not stand there all year. */
-export type Wall = [ax: number, az: number, bx: number, bz: number, frail?: Frail];
+/**
+ * A straight piece of wall, or a post with its radius, which may not stand there all year. Someone on
+ * foot walks up what is `climbed`.
+ */
+export type Wall = [ax: number, az: number, bx: number, bz: number, frail?: Frail, climbed?: boolean];
 export type Post = [
   x: number,
   z: number,
@@ -46,11 +49,16 @@ export function obstacles() {
   // Trees that lie on the ground, and those hit since the last question.
   const felled = new Set<Post>();
   // Barriers of which some panels are gone, and what still stands of them.
-  const torn = new Set<Wall>(),
+  // Of a thing with several sides all go together, so that is known by what they share.
+  const torn = new Set<Wall | Frail>(),
     remnants: Wall[] = [];
   let broken: Broken[] = [];
   /** A felled tree, or something that is not there at this time of year. */
-  const gone = (p: Post) => felled.has(p) || p[4]?.() === false;
+  const gone = (p: Post) =>
+    felled.has(p) || (torn.size > 0 && p[5] !== undefined && torn.has(p[5])) || p[4]?.() === false;
+  /** A wall that is not there, or no more. */
+  const down = (w: Wall) =>
+    (torn.size > 0 && (torn.has(w) || (w[4] !== undefined && torn.has(w[4])))) || w[4]?.standing?.() === false;
   let hits: Struck[] = [];
   /** Breaks a tree that a car runs into fast enough. Says how much speed that took. */
   function snap(b: Body, post: Post, x: number, z: number) {
@@ -95,7 +103,7 @@ export function obstacles() {
       m = Math.max(n + 1, Math.min(many, Math.ceil((most - inner) * many)));
     const at = (t: number): Point => [ax + (bx - ax) * t, az + (bz - az) * t];
     const [from, to] = [at(n / many), at(m / many)];
-    torn.add(w);
+    torn.add(frail.whole ? frail : w);
     for (const [p, q, stands] of [[at(0), from, n > 0], [to, at(1), m < many]] as const) {
       if (!stands) continue;
       const rest: Wall = [...p, ...q, frail];
@@ -114,6 +122,7 @@ export function obstacles() {
     const pace = Math.max(touch.hard, Math.hypot(b.vx, b.vz) * 0.6);
     if (touch.hard <= 0 || pace < breaksAt(strength, b.mass)) return;
     felled.add(post);
+    if (frail.whole) torn.add(frail);
     const at: Point = [post[0], post[1]];
     broken.push({ frail, from: at, to: at, at, hard: touch.hard, by: { ...b } });
     const lost = slowedBy(strength, b.mass, pace);
@@ -148,7 +157,7 @@ export function obstacles() {
     };
     for (const p of posts.get(k) ?? none) if (!gone(p) && !passes(p[5])) from(p[0], p[1], p[2] + room);
     for (const w of walls.get(k) ?? none) {
-      if (passes(w[4]) || torn.has(w)) continue;
+      if (passes(w[4]) || down(w) || (tall === kneeHigh && w[5])) continue;
       const [ax, az, bx, bz] = w;
       const ex = bx - ax,
         ez = bz - az;
@@ -227,7 +236,7 @@ export function obstacles() {
       for (let i = 0, n = near.length; i < n; i++) {
         const w = near[i],
           before = list.count;
-        if (torn.size && torn.has(w)) continue;
+        if (down(w)) continue;
         if (!list.wall(b, shape, w[0], w[1], w[2], w[3]) || !w[4]) continue;
         const taken = tear(b, w, list, before);
         if (taken === undefined) continue;
@@ -258,7 +267,7 @@ export function obstacles() {
         dz = to[1] - from[1];
       const k = key(Math.floor(from[0] / cell), Math.floor(from[1] / cell));
       for (const w of walls.get(k) ?? []) {
-        if (overlooked(w[4]) || torn.has(w)) continue;
+        if (overlooked(w[4]) || down(w)) continue;
         const [ax, az, bx, bz] = w;
         const ex = bx - ax,
           ez = bz - az;

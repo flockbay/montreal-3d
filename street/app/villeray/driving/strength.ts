@@ -67,7 +67,21 @@ export type Frail = {
   tall: number;
   /** Metres from post to post. What has none breaks as a whole. */
   bay?: number;
+  /** All walls and posts with this record are one thing and go together. */
+  whole?: boolean;
+  /** Whether it is there at this time of year. */
+  standing?: () => boolean;
   fell: (one: Broken) => void;
 };
 /** How many panels stand between the ends of a barrier of this length. */
 export const baysIn = (length: number, bay: number) => Math.max(1, Math.round(length / bay));
+/** One and the same record for all things of a kind and about a height. */
+export function frailKinds(make: (stuff: Stuff, tall: number) => Frail) {
+  const known = new Map<string, Frail>();
+  return (stuff: Stuff, height: number) => {
+    const tall = Math.round(height * 5) / 5,
+      key = stuff + tall;
+    if (!known.has(key)) known.set(key, make(stuff, tall));
+    return known.get(key)!;
+  };
+}

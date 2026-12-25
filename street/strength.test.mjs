@@ -109,3 +109,25 @@ test("breaking something dents the car a little, through the same dents as a cra
   assert.ok(me.x > 4);
   assert.ok(blows.length >= 1 && blows[0].speed > 0.3 && blows[0].speed < 3 && blows[0].x > 1.5, JSON.stringify(blows[0]));
 });
+test("the sides of one thing go together, and what is put away in summer stops nobody", () => {
+  const solid = obstacles(),
+    felled = [];
+  let winter = true;
+  const goal = { stuff: "goal", tall: 2, whole: true, standing: () => winter, fell: (one) => felled.push(one) };
+  solid.wall([5, -2, 5, 2, goal]);
+  solid.wall([7, -2, 7, 2, goal]);
+  winter = false;
+  assert.deepEqual(solid.hold(4.9, 0, 0.5), [4.9, 0]);
+  winter = true;
+  assert.notDeepEqual(solid.hold(4.9, 0, 0.5), [4.9, 0]);
+  const b = Object.assign(body(3.5, 0, 0, 2.3, 0.9), { vx: 15 });
+  solid.meet(b);
+  assert.equal(solid.broken().length, 1);
+  assert.deepEqual(solid.hold(7.1, 0, 0.5), [7.1, 0]);
+});
+test("someone on foot walks up what is climbed, a car does not", () => {
+  const solid = obstacles();
+  solid.wall([5, -2, 5, 2, undefined, true]);
+  assert.deepEqual(solid.hold(4.9, 0, 0.5), [4.9, 0]);
+  assert.notDeepEqual(solid.clear(4.9, 0, 0.5), [4.9, 0]);
+});

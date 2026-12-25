@@ -1,4 +1,5 @@
 import type { Point } from "../geo.ts";
+import type { Post, Wall } from "./obstacles.ts";
 import type { Lot, Part, Rubble } from "./rubble.ts";
 import { baysIn, strengths, type Broken, type Strength, type Stuff } from "./strength.ts";
 
@@ -16,6 +17,8 @@ export type Barrier = {
 };
 /** Something that breaks as a whole. */
 export type Thing = {
+  /** Its record, by which it is known. */
+  key: unknown;
   /** The way its length runs. */
   heading: number;
   /** What flies off, each part by itself. */
@@ -23,14 +26,18 @@ export type Thing = {
   show: (on: boolean) => void;
 };
 
-type Tear = { holes: [from: number, to: number][]; lots: Lot[] };
+/** What some part of the scene adds to the town: walls and posts, some of which give way, and a sample of each material that breaks. */
+export type Breakables = { walls?: Iterable<Wall>; posts?: Iterable<Post>; samples: Part[] };
+
+export type Holes = [from: number, to: number][];
+type Tear = { holes: Holes; lots: Lot[] };
 /** Into how many pieces a panel falls. Wire and iron stay in one. */
 const pieces: Partial<Record<Stuff, number>> = { boards: 4, picket: 4, hedge: 3 };
 
 /** The holes of a barrier with one more, in order and without overlap. */
-export function opened(holes: Tear["holes"], from: number, to: number) {
-  const all = [...holes, [from, to] as [number, number]].sort((p, q) => p[0] - q[0]),
-    joined: Tear["holes"] = [];
+export function opened(holes: Holes, from: number, to: number) {
+  const all = [...holes, [from, to] as Holes[number]].sort((p, q) => p[0] - q[0]),
+    joined: Holes = [];
   for (const [p, q] of all) {
     const last = joined[joined.length - 1];
     if (last && p <= last[1] + 0.05) last[1] = Math.max(last[1], q);
@@ -39,7 +46,7 @@ export function opened(holes: Tear["holes"], from: number, to: number) {
   return joined;
 }
 /** What still stands of so many metres between the holes: from, to, and whether each end is torn. */
-export function standing(holes: Tear["holes"], length: number) {
+export function standing(holes: Holes, length: number) {
   const rest: { from: number; to: number; torn: [boolean, boolean] }[] = [];
   let from = 0;
   for (const [p, q] of [...holes, [length, length]]) {
@@ -69,9 +76,9 @@ export function lineAt(lines: readonly (readonly number[])[], from: Point, to: P
 /** Takes broken things out of the picture, throws their pieces about and leaves the gap. */
 export function breaker(rubble: Rubble, luck: () => number = Math.random) {
   const torn = new Map<Barrier, Tear>(),
-    gone = new Set<Thing>();
+    gone = new Map<unknown, Thing>();
   return {
-    /** Tears panels out of a barrier. What stands beside the hole leans the way of the car. */
+    /** Tears panels out of a barrier. What stands beside the hole leans the way of the car. Returns the holes. */
     tear(barrier: Barrier, one: Broken) {
       const { a, b, stuff, bay, parts } = barrier;
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]),
@@ -113,11 +120,12 @@ export function breaker(rubble: Rubble, luck: () => number = Math.random) {
         for (const part of parts(u, v)) rubble.fling(part, heading, one);
         u = v;
       }
+      return holes;
     },
     /** Knocks something off its feet. */
     fell(thing: Thing, one: Broken) {
-      if (gone.has(thing)) return;
-      gone.add(thing);
+      if (gone.has(thing.key)) return;
+      gone.set(thing.key, thing);
       const parts = thing.parts();
       thing.show(false);
       for (const part of parts) rubble.fling(part, thing.heading, one);
@@ -126,7 +134,7 @@ export function breaker(rubble: Rubble, luck: () => number = Math.random) {
     mend() {
       rubble.clear();
       for (const barrier of torn.keys()) barrier.show(true);
-      for (const thing of gone) thing.show(true);
+      for (const thing of gone.values()) thing.show(true);
       torn.clear();
       gone.clear();
     },

@@ -1,3 +1,5 @@
+import type { Breakables, Breaker } from "./driving/breaking";
+import { sidewalkThings } from "./driving/posts";
 import { bikeStands } from "./streetStands";
 import * as T from "three";
 import { unpacked } from "./unpacked";
@@ -329,6 +331,17 @@ export function streetLife(
     /** The cars, and the records of what stands on the sidewalks, once they are there. */
     street() {
       return cars && solid && { fleet: cars.fleet, things: solid };
+    },
+    /** What a car can knock over on the sidewalks, once it is there. */
+    breakables(breaker: Breaker): Breakables | undefined {
+      const outfit = things;
+      if (!solid || !outfit) return;
+      return {
+        ...sidewalkThings(solid, (kind, row, one) =>
+          breaker.fell({ key: kind + row.join(), heading: row[2] ?? 0, ...outfit.knock(kind, row) }, one),
+        ),
+        samples: outfit.samples(),
+      };
     },
     /** The station of rented bicycles that a look meets first. */
     rented: (ray: T.Ray, limit: number) => rented?.pick(ray, limit),
