@@ -211,6 +211,11 @@ test("backing up turns the camera round, and setting off brings it back", () => 
     { after } = watch(car);
   assert.ok(after(0.4).eye[0] < 0, "not at once");
   assert.ok(after(2.5).eye[0] > 4);
+  car.vx = 0;
+  assert.ok(after(0.8).eye[0] > 4, "a short stop changes nothing");
+  assert.ok(after(3).eye[0] < -4, "a longer one does");
+  car.vx = -4;
+  after(3);
   car.vx = 5;
   assert.ok(after(2.5).eye[0] < -4);
 });

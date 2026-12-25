@@ -5,7 +5,7 @@ import { trails, type Kind, type Mark, type Puff } from "./trails";
 /** Size at first and at last, how dense, how long it stays, and its colour. */
 const looks: Record<Kind, [number, number, number, number, string]> = {
   smoke: [0.2, 1.3, 0.36, 1.15, "#c9cbd0"],
-  dust: [0.22, 1.5, 0.3, 1.1, "#9b8a6c"],
+  dust: [0.22, 1.5, 0.3, 1.1, "#98907f"],
   snow: [0.12, 0.95, 0.4, 0.7, "#f4f8ff"],
   breath: [0.1, 0.85, 0.3, 1.5, "#dfe5ec"],
 };

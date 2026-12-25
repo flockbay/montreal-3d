@@ -181,7 +181,7 @@ function Pause({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
           {held && <Button on={device} sign="go" />} Drive on
         </button>
         <button onClick={() => scene.quit()}>
-          {held && <Button on={device} sign="leave" />} Back to the map
+          {held && <Button on={device} sign="leave" />} To the map
         </button>
       </div>
     </div>
@@ -1141,6 +1141,7 @@ export default function Viewer() {
         <button
           className={s.drive}
           title="Get into the nearest car"
+          aria-label="Drive"
           onClick={(e) => {
             // The space bar is about to be the handbrake.
             e.currentTarget.blur();

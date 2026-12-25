@@ -39,6 +39,7 @@ export function follower(me: Driven, tall: number, town: DrivenTown) {
     held: [aside: number, up: number] | undefined,
     behind = false,
     backing = 0,
+    rested = 0,
     trauma = 0,
     clock = 0,
     share = 1,
@@ -109,7 +110,9 @@ export function follower(me: Driven, tall: number, town: DrivenTown) {
         (portrait ? 7.5 : 5) + 2.6 * smooth(4, 22, pace),
       );
       // Backing up for a moment turns it round.
-      backing = ahead < -1.2 ? backing + dt : ahead > 0.4 ? 0 : backing;
+      rested = pace < 0.3 ? rested + dt : 0;
+      if (ahead < -1.2) backing += dt;
+      else if (ahead > 0.4 || rested > 1.2) backing = 0;
       const reversed = round.follow(Number(backing > 0.7), dt);
 
       idle += dt;
