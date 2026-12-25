@@ -221,7 +221,12 @@ await face(
 );
 await face(
   "keepRight",
-  frame(0.6, 0.75, `<path d="M95 640V470Q95 330 190 260Q285 330 285 470V640Z" fill="#111"/>` + arrow("M385 640C385 480 330 420 400 330C440 280 445 250 445 190", [445, 196, 0], 52)),
+  frame(
+    0.6,
+    0.75,
+    // The nose of the island, and an arrow that widens on its way past it.
+    `<path d="M85 165Q152 135 220 165V330Q212 440 152 505Q92 440 85 330Z" fill="#111"/><path d="M256 660V530C256 470 300 430 345 375C385 325 408 290 412 225H468C464 320 436 370 392 425C340 490 282 510 274 560V660Z" fill="#111"/><path d="M340 240L446 85L540 240Z" fill="#111"/>`,
+  ),
   [0.6, 0.75],
   168,
 );
@@ -249,7 +254,7 @@ await face(
 );
 const diamond = (body) =>
   svg(850, 850, `<rect width="850" height="850" fill="#fdc80b"/><rect x="141" y="141" width="568" height="568" rx="36" transform="rotate(45 425 425)" fill="none" stroke="#111" stroke-width="13"/>${body}`);
-const car = `<path d="M265 330Q275 300 300 268Q312 252 340 252H510Q538 252 550 268Q575 300 585 330Q600 336 600 356V410H565V436H522V410H328V436H285V410H250V356Q250 336 265 330ZM300 326H550Q540 298 526 284H324Q310 298 300 326Z" fill="#111" fill-rule="evenodd"/>`;
+const car = `<path d="M232 392V350Q234 330 262 326L332 316Q372 270 398 262H494Q520 264 556 312L604 322Q622 328 622 350V392H584A34 34 0 0 0 516 392H338A34 34 0 0 0 270 392ZM358 314H432V278H402Q384 284 358 314ZM446 314H530Q508 284 490 278H446Z" fill="#111" fill-rule="evenodd"/><circle cx="304" cy="394" r="25" fill="#111"/><circle cx="550" cy="394" r="25" fill="#111"/>`;
 await face("shareRoad", diamond(car + bicycle(287, 470, 2.75, "#111")), [0.82, 0.82], 192, { shape: "diamond", under: "#fdc80b" });
 await face(
   "lightsAhead",
@@ -260,9 +265,14 @@ await face(
 );
 await face(
   "noTrucks",
-  frame(0.6, 0.6, `<path d="M150 225H345V375H150ZM358 262H415L450 312V375H358Z" fill="#111"/><circle cx="205" cy="385" r="28" fill="#111" stroke="#fff" stroke-width="8"/><circle cx="400" cy="385" r="28" fill="#111" stroke="#fff" stroke-width="8"/>` + barred),
-  [0.6, 0.6],
-  138,
+  frame(
+    0.6,
+    0.9,
+    `<path d="M242 215H450V365H242ZM150 345V292L182 250H232V365H150Z" fill="#111"/>${[195, 395].map((x) => `<circle cx="${x}" cy="374" r="27" fill="#111" stroke="#fff" stroke-width="8"/>`).join("")}${barred}` +
+      ["EXCEPTÉ", "LIVRAISON", "LOCALE"].map((t, i) => `<text x="300" y="${632 + i * 92}" font-family="Avenir Next Condensed" font-stretch="condensed" font-weight="600" font-size="88" letter-spacing="6" text-anchor="middle" fill="#111">${t}</text>`).join(""),
+  ),
+  [0.6, 0.9],
+  207,
 );
 
 // The tab that shows which roads of a crossing stop, as the driver sees them.

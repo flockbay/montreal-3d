@@ -51,6 +51,8 @@ KINDS = {
     "regulatory--no-u-turn--g1": "noTurnBack",
     "regulatory--no-pedestrians--g2": "noWalkers",
     "regulatory--no-heavy-goods-vehicles--g2": "noTrucks",
+    # The bar over a lorry reads as one over a car.
+    "regulatory--no-parking--g9": "noTrucks",
     "information--bike-route--g2": "bikeRoute",
 }
 # From the top of a post down.
