@@ -1236,3 +1236,19 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 - *Cost.* 119 kB to download. Frame times and buffers before and after lie within the noise of a shared machine.
 
 **Limits.** Only primary, secondary and tertiary streets with traffic both ways have a centre line, always solid yellow. Sidewalks are 2.2 m wide everywhere and run on across lanes and driveways. A car does not feel these kerbs.
+
+<a id="kinds-of-cars"></a>
+
+## 2026-12-25 | Can each kind of car drive like itself, and slide under power, without punishing a beginner?
+
+**Question.** Every car drove alike, backed up at 32 km/h and never lost its rear wheels to the throttle.
+
+**Method.** [One table](street/app/villeray/driving/builds.ts) gives 17 classes their mass, power, drive wheels, height of weight, grip, brakes, gears and springs, from typical figures of real cars. Driving, crashes, springs and sound read the same numbers. A driven axle that is asked for more than its tyres hold spins, and [a spinning wheel](street/app/villeray/driving/car.ts) rubs against the way it slides, so little is left to hold the car in line. That alone gives rear-drive cars their slides and lets front-drive ones run wide.
+
+**Outcome.** From 0 to 50 km/h: 1.9 s for the supercar, 3.1 s for a compact, 4.5 s for a van, 10 s for a garbage truck. Full throttle in a bend steps the tail of the five strong rear-drive classes out by 30 to 37 degrees, and it is back in line 1.2 s after the wheel is let go. At 40 % of the trigger no class slides more than 11 degrees. Backwards, a compact reaches 28 km/h after a second and 51 at most; before it was 32.
+
+**What failed first.** Rear-drive cars backed up at a third of the pace of the others, because the weight leaves their rear wheels. In reverse all four wheels now push. A strong engine spun its wheels up to the red line, where the push ended and with it the friction, so that a sports car needed 5.9 s to 50 km/h.
+
+**Limitations.** A thumb on a button asks for everything at once, so there the throttle opens gradually and the wheels spin less. No real phone was tried. Top speeds end at 220 km/h.
+
+**Next test.** Xavier drives a pickup, an electric car and a compact with the DualSense.
