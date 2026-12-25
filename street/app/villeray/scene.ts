@@ -24,6 +24,7 @@ import { network, signs, signSheet, pickPole } from "./streetFurniture";
 import type { Park } from "./park";
 import type { Outskirts } from "./outskirts";
 import { streetLife } from "./streetLife";
+import { stationPosts } from "./stationPlan";
 import { backLanes } from "./lanes";
 import {
   pickRoute,
@@ -1228,7 +1229,10 @@ export async function start(
         (
           around.get(Math.floor(x / cell) + "," + Math.floor(z / cell)) ?? []
         ).map(({ b }) => b),
-      solidPosts(street.things, data.trees),
+      [
+        ...solidPosts(street.things, data.trees),
+        ...stationPosts(() => paths.snow.value > 0.5),
+      ],
       crew.solids,
       (x, z) =>
         inside([x, z], data.jarry.pond) ||
@@ -1657,6 +1661,11 @@ export async function start(
           inspect(pole);
           return;
         }
+      }
+      const station = life.rented(ray.ray, hit?.distance ?? Infinity);
+      if (station) {
+        select({ x: station.x, z: station.z, name: station.name, station });
+        return;
       }
       if (fronts.visible && hit) {
         const { x, y, z } = hit;

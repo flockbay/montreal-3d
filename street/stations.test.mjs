@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { gunzipSync } from "node:zlib";
+import {
+  crowds,
+  footprint,
+  layout,
+  onGround,
+  stationPosts,
+  stations,
+  within,
+} from "./app/villeray/stationPlan.ts";
+import { obstacles } from "./app/villeray/driving/obstacles.ts";
+import { covers } from "./app/villeray/driving/town.ts";
+
+import * as shapes from "./app/villeray/stationShapes.ts";
+
+const read = (name) =>
+  JSON.parse(gunzipSync(readFileSync(new URL(`./public/district/${name}.bin`, import.meta.url))));
+const life = read("streetlife"),
+  plan = read("district");
+const summer = stations.filter((s) => s.summer),
+  winter = stations.filter((s) => s.winter);
+
+test("every real station stands once, with its own number of docks", () => {
+  assert.equal(new Set(summer.map((s) => s.id)).size, summer.length);
+  assert.equal(new Set(winter.map((s) => s.id)).size, winter.length);
+  assert.ok(summer.length >= 40);
+  assert.ok(winter.length < summer.length / 3);
+  for (const s of stations) {
+    const { docks, kiosk, panel } = layout(s);
+    assert.equal(docks.length, s.docks, s.name);
+    const row = [...docks, kiosk, panel].map(([x, z]) => within(s, x, z)[1]).sort((a, b) => a - b);
+    for (let i = 1; i < row.length; i++) assert.ok(row[i] - row[i - 1] > 0.7, s.name);
+    // The panel is the first thing at the end that it belongs to.
+    assert.equal(Math.sign(within(s, ...panel)[1]), s.panel);
+  }
+});
+
+test("a known station has its name and size", () => {
+  const gary = summer.find((s) => s.id === "6321");
+  assert.equal(gary.name, "Gary-Carter / St-Laurent");
+  assert.equal(gary.docks, 42);
+});
+
+test("some docks are empty and some are not", () => {
+  for (const s of summer) {
+    const taken = layout(s).docks.filter(([, , bike]) => bike).length;
+    assert.ok(taken > 0 && taken < s.docks, s.name);
+  }
+});
+
+test("bicycles hang over the road and not over the sidewalk", () => {
+  const walk = covers(plan.walk);
+  for (const s of stations.filter((s) => !s.raised))
+    for (const [x, z] of footprint(s, -0.3)) assert.ok(!walk(x, z), s.name);
+});
+
+test("no hydrant, lamp or tree stands in a station", () => {
+  for (const kind of ["hydrants", "lamps", "poles", "signals", "stops", "buses", "racks", "post"])
+    for (const [x, z] of life[kind]) assert.ok(!onGround(x, z, 0), `${kind} ${x} ${z}`);
+  for (const [x, z] of plan.trees) assert.ok(!onGround(x, z, 0), `tree ${x} ${z}`);
+});
+
+test("parked cars leave room", () => {
+  const free = life.cars.filter(([x, z, h]) => !crowds(x, z, h));
+  assert.ok(free.length > life.cars.length - 120 && free.length < life.cars.length);
+  for (const [x, z, h] of free)
+    for (const u of [-2.2, 0, 2.2])
+      assert.ok(!onGround(x + Math.cos(h) * u, z - Math.sin(h) * u, 0));
+});
+
+test("a station stops a car only in its season", () => {
+  let snow = false;
+  const solid = obstacles();
+  for (const p of stationPosts(() => snow)) solid.post(p);
+  const only = summer.find((s) => !s.winter),
+    [x, z] = layout(only).docks[5];
+  const car = () => ({ x, z, heading: only.heading, vx: 3, vz: 0, spin: 0, long: 2.2, wide: 0.9, mass: 1400 });
+  const met = car();
+  solid.meet(met);
+  assert.ok(Math.hypot(met.x - x, met.z - z) > 0.1);
+  assert.ok(solid.posted(x, z, 0.1));
+  snow = true;
+  const free = car();
+  solid.meet(free);
+  assert.deepEqual([free.x, free.z], [x, z]);
+  assert.ok(!solid.posted(x, z, 0.1));
+  assert.deepEqual(solid.clear(x, z, 0.4), [x, z]);
+});
+
+test("the shapes are light, and lighter from afar", () => {
+  const cost = (g) => g.index.count / 3;
+  for (const g of [shapes.dock(), shapes.kiosk(), shapes.billboard()]) assert.ok(cost(g) < 200);
+  for (const electric of [false, true]) assert.ok(cost(shapes.bicycle(electric)) < 1700, cost(shapes.bicycle(electric)));
+  assert.ok(cost(shapes.farDock()) < 40);
+  assert.ok(cost(shapes.farBicycle()) < 220, cost(shapes.farBicycle()));
+});
+test("a parked bicycle stays within its station", () => {
+  const { position } = shapes.bicycle(true).attributes;
+  let least = Infinity,
+    most = -Infinity;
+  for (let i = 0; i < position.count; i++) {
+    least = Math.min(least, position.getX(i));
+    most = Math.max(most, position.getX(i));
+    assert.ok(position.getY(i) > 0.02);
+  }
+  assert.ok(least > -0.4 && most > 1.2 && most < 1.55, `${least} ${most}`);
+});

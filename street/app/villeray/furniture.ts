@@ -611,26 +611,6 @@ export function rack(kit: Kit) {
   kit.tube(ring, 0.016, 5, false);
 }
 
-export function dock(kit: Kit) {
-  kit.of({ colour: "#5b6063", rough: 0.45, metal: 0.5 });
-  kit
-    .box([0, 0.03, 0], [0.9, 0.06, 0.58])
-    .box([0.3, 0.42, 0], [0.16, 0.76, 0.17]);
-  kit
-    .of({ colour: "#b5161c", rough: 0.4 })
-    .box([0.3, 0.74, 0], [0.17, 0.08, 0.18]);
-}
-
-export function kiosk(kit: Kit) {
-  kit.of({ colour: "#2c2f31", rough: 0.4 }).box([0, 1.05, 0], [0.3, 2.1, 0.5]);
-  kit
-    .of({ colour: "#b5161c", rough: 0.4 })
-    .box([0, 2.12, 0], [0.31, 0.12, 0.51]);
-  kit
-    .of({ colour: "#5d86a5", rough: 0.15 })
-    .box([0.153, 1.3, 0], [0.006, 0.3, 0.3]);
-}
-
 /** Posts that keep cars off a cycle path: blue or green ones that bend, and black ones cast into a kerb. */
 export function bollard(kit: Kit, kind: number, fine: boolean) {
   const sides = fine ? 10 : 5;

@@ -1,9 +1,9 @@
 import type { Point } from "../geo";
 import { collide, rounds, type Body } from "./car.ts";
 
-/** A straight piece of wall, or a post with its radius. */
+/** A straight piece of wall, or a post with its radius, which may not stand there all year. */
 export type Wall = [ax: number, az: number, bx: number, bz: number];
-export type Post = [x: number, z: number, radius: number];
+export type Post = [x: number, z: number, radius: number, standing?: () => boolean];
 
 const cell = 16;
 const key = (i: number, j: number) => i * 4096 + j;
@@ -52,7 +52,10 @@ export function obstacles() {
     posted: (x: number, z: number, room: number) =>
       posts
         .get(key(Math.floor(x / cell), Math.floor(z / cell)))
-        ?.some(([u, v, r]) => Math.hypot(u - x, v - z) < r + room) ?? false,
+        ?.some(
+          ([u, v, r, standing]) =>
+            Math.hypot(u - x, v - z) < r + room && (!standing || standing()),
+        ) ?? false,
     /** Pushes a car out of all it touches. Returns the hardest knock. */
     meet(b: Body) {
       const k = key(Math.floor(b.x / cell), Math.floor(b.z / cell));
@@ -68,8 +71,8 @@ export function obstacles() {
         hardest = Math.max(hardest, knock);
         spots = rounds(b);
       };
-      for (const [x, z, r] of posts.get(k) ?? [])
-        if (Math.abs(x - b.x) + Math.abs(z - b.z) < 9)
+      for (const [x, z, r, standing] of posts.get(k) ?? [])
+        if (Math.abs(x - b.x) + Math.abs(z - b.z) < 9 && (!standing || standing()))
           for (let n = 0; n < spots.length; n++) touch(n, x, z, r);
       for (const [ax, az, bx, bz] of walls.get(k) ?? []) {
         const ex = bx - ax,
@@ -95,7 +98,8 @@ export function obstacles() {
         x = u + ((x - u) / d) * least;
         z = v + ((z - v) / d) * least;
       };
-      for (const [u, v, r] of posts.get(k) ?? []) from(u, v, r + room);
+      for (const [u, v, r, standing] of posts.get(k) ?? [])
+        if (!standing || standing()) from(u, v, r + room);
       for (const [ax, az, bx, bz] of walls.get(k) ?? []) {
         const ex = bx - ax,
           ez = bz - az;
