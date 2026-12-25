@@ -798,8 +798,9 @@ export async function start(
   /** Lights the wall around the zone where someone goes through it, and tells them what lies there. */
   function watchBorder() {
     const at = wheel ? wheel.at.me : walking ? camera.position : undefined;
+    if (!city) return;
     const crossed = outline.follow(at?.x, at?.z);
-    if (!at || !city) return;
+    if (!at) return;
     wall?.part(at.x, y(at.x, at.z) + 0.7, at.z);
     if (crossed) {
       wall?.pulse(at.x, y(at.x, at.z) + 1, at.z);

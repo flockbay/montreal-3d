@@ -507,7 +507,7 @@ export async function around(
   }
   const material = facadeMaterial(snow);
   // Someone may go out as far as the low buildings are drawn.
-  const reach: Point = phone ? [2190, 1990] : [3000, 2800];
+  const reach: Point = phone ? [2190, 1990] : [2750, 2500];
   const standing = standingBeyond();
   const blocks = new Map<string, number[][]>();
   for (const row of record.buildings) {

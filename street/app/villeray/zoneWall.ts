@@ -206,7 +206,7 @@ export function zoneWall(
   return Object.assign(mesh, {
     /** Shows it as seen from here: in the street, or on the map from so many metres. */
     view(camera: T.PerspectiveCamera, street: boolean, range: number, rows: number) {
-      const far = street ? 0 : T.MathUtils.smoothstep(range, 60, 420);
+      const far = street ? 0 : T.MathUtils.smoothstep(range, 25, 200);
       const { x, z } = camera.position;
       mesh.visible = far > 0 || zone.away(x, z) > -limit;
       uniforms.map.value = far;
