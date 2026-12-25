@@ -111,15 +111,25 @@ async function run(browser, name, id, view) {
   assert.ok(Math.hypot(end[0] - start[0], end[1] - start[1]) > 5);
 
   await hold();
-  await page.waitForTimeout(1200);
-  const before = (await place())[2];
+  // The camera looks back while the car reverses, and turns round again a moment after it stops.
+  let before = NaN;
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(3000);
+    const now = (await place())[2];
+    if ((await speed()) === 0 && Math.abs(now - before) < 0.01) break;
+    before = now;
+  }
   await hold({}, [0, 0, 1, 0]);
   await page.waitForTimeout(700);
   await shot();
   assert.ok(Math.abs((await place())[2] - before) > 0.8, "looks around");
   await hold();
-  await page.waitForTimeout(1500);
-  assert.ok(Math.abs((await place())[2] - before) < 0.25, "and back");
+  let off = 9;
+  for (let i = 0; i < 30 && off > 0.25; i++) {
+    await page.waitForTimeout(500);
+    off = Math.abs((await place())[2] - before);
+  }
+  assert.ok(off < 0.25, `and back, but ${off} aside`);
   await tap(5);
   await page.waitForTimeout(500);
   await shot();

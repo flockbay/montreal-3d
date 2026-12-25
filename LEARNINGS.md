@@ -1009,6 +1009,8 @@ Rooftop equipment is placed by its whole turned footprint, 0.5 m inside its own 
 
 **Controllers.** Chrome and Safari give a DualSense the standard layout, and so does current Firefox. Older versions of Firefox list its buttons and axes as its cable tells them, which `pad.ts` reads too. According to the compatibility data, Safari on an iPhone has no vibration. A controller's button is no gesture for the browser: whoever starts with one hears nothing before a tap or a key, and the page says so.
 
+**Cost.** Over the same 25 seconds on Jarry, the live site and this one take 14.9 to 15.6 and 10.9 to 12.5 ms a frame on a desktop. On a phone made four times slower they take 21.4 to 26.8 and 24.6 to 34.4 ms, the slowest of them while the machine was short of memory. The machine was busy throughout, so this shows no large cost, and cannot rule out a small one on a phone.
+
 **Limitations.** No real controller was connected. Everything about it was tested with a made-up one, in Chrome alone. No real iPhone was used.
 
 **Next test.** A DualSense by Bluetooth in Chrome and Safari on the Mac, and in Safari on an iPhone.
