@@ -1023,8 +1023,8 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 
 **Method.** [Lanes](street/app/villeray/bustle/streets.ts) come from the axes and are joined by smooth bends. [Every mover](street/app/villeray/bustle/traffic.ts) looks along its own path for anything in the way and holds the bend it takes, so that crossing paths never fill together. [People](street/app/villeray/bustle/walkers.ts) follow a line along the sidewalk that avoids posts, cross with the light and jump aside. Everyone comes and goes where nobody looks. The 593 cars that stood in the lanes are the traffic. [People](street/app/villeray/bustle/crowd.ts) are three draws, one per level, moved by their bones in the vertex shader, and their shadows are thirteen bars worked out for each point of the ground.
 
-**Outcome.** In minutes of simulated traffic with 44 cars, 10 bicycles and 40 walkers nobody touched, ran a red light or passed a stop sign without halting. A moment of all this takes about 0.2 ms on the mini. The people add 1.4 MB, plus 0.3 MB of pictures on phones and 0.9 MB on desktops, fetched at the first drive.
+**Outcome.** In minutes of simulated traffic with 44 cars, 10 bicycles and 40 walkers nobody touched, ran a red light or passed a stop sign without halting. A moment of all this takes about 0.2 ms on the mini. The people add 1.4 MB, plus 0.3 MB of pictures on phones and 0.9 MB on desktops, fetched at the first drive. Traffic drives around a car left in its lane once the road beside it is free.
 
 **What failed first.** A car and a bicycle turning right side by side blocked each other for minutes, and left turns waited through several lights. One of the two now waits, and left turns go when the others stop.
 
-**Limitations.** Traffic waits behind a car that blocks its lane instead of driving around it. Cyclists do not put a foot down at a light. There are no children, dogs or strollers. No real iPhone was measured.
+**Limitations.** Cyclists do not put a foot down at a light. There are no children, dogs or strollers. No real iPhone was measured.

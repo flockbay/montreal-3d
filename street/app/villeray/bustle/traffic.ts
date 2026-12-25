@@ -1,6 +1,14 @@
 import type { Point } from "../geo.ts";
 import { colourOf } from "./lights.ts";
-import { bend, headingAt, nearestOn, pointAt, turnBetween, type Path } from "./path.ts";
+import {
+  bend,
+  headingAt,
+  nearestOn,
+  path,
+  pointAt,
+  turnBetween,
+  type Path,
+} from "./path.ts";
 import type { Lane, Streets, Turning } from "./streets.ts";
 
 /** Something on the street that nobody wants to touch: a round part of it and how it moves. */
@@ -14,7 +22,13 @@ export type Round = {
   of: unknown;
 };
 export type Kind = "car" | "bicycle";
-type Leg = { path: Path; lane?: Lane; turning?: Turning; back?: [Lane, number] };
+type Leg = {
+  path: Path;
+  lane?: Lane;
+  turning?: Turning;
+  /** Where it comes back to its lane. */
+  back?: [Lane, number];
+};
 export type Mover = {
   kind: Kind;
   /** Which car or bicycle it is. */
@@ -56,7 +70,12 @@ const wayOf = (turning: Turning, kind: Kind) =>
   kind === "car" ? turning.drive : turning.ride;
 
 /** The cars and bicycles that go their way through the streets. */
-export function traffic(town: Streets, luck: () => number = Math.random) {
+export function traffic(
+  town: Streets,
+  luck: () => number = Math.random,
+  /** Whether a car can drive there: on the road, and clear of what is parked. */
+  open: (x: number, z: number) => boolean = () => true,
+) {
   const movers = new Set<Mover>();
   /** Who is on each way across a crossing, or about to be. */
   const holders = new Map<Turning, Set<Mover>>();
@@ -241,6 +260,54 @@ export function traffic(town: Streets, luck: () => number = Math.random) {
     }
   }
 
+  /** Finds a way around what stands in the lane. */
+  function goAround(m: Mover) {
+    const { lane, path: line } = m.leg;
+    if (!lane || m.committed) return;
+    let past = 0;
+    for (const r of rounds)
+      if (r.of === m.blocker)
+        past = Math.max(past, nearestOn(line, r.x, r.z).s + r.radius);
+    const end = past + m.long + 7;
+    if (end > line.long - 5 || end - m.s > 34) return;
+    const smooth = (t: number) => {
+      const u = Math.max(0, Math.min(1, t));
+      return u * u * (3 - 2 * u);
+    };
+    const c = Math.cos(m.heading),
+      d = -Math.sin(m.heading);
+    const others = rounds.filter(
+      (r) => r.of !== m && (r.x - m.x) * c + (r.z - m.z) * d > 0,
+    );
+    // Before the blocking car it needs to be beside it.
+    const start = Math.max(4.5, Math.min(7, past - m.s - m.long * 2));
+    for (const aside of [-2.3, 2.3, -2.8, 2.8, -3.3, 3.3]) {
+      const n = Math.ceil(end - m.s);
+      const spots = Array.from({ length: n + 1 }, (_, k): Point => {
+        const s = m.s + ((end - m.s) * k) / n;
+        const off = aside * smooth((s - m.s) / start) * smooth((end - s) / 7);
+        const [x, z] = pointAt(line, s),
+          h = headingAt(line, s);
+        return [x + Math.sin(h) * off, z + Math.cos(h) * off];
+      });
+      const free = spots.every(
+        ([x, z], k) =>
+          (k < 3 || open(x, z)) &&
+          others.every(
+            (r) =>
+              Math.hypot(r.x - x, r.z - z) > m.wide + r.radius + 0.17,
+          ),
+      );
+      if (!free) continue;
+      m.next = undefined;
+      m.leg = { path: path(spots), back: [lane, end] };
+      m.before = path([pointAt(line, m.s - 4), pointAt(line, m.s)]);
+      m.s = 0;
+      m.stuck = 0;
+      return;
+    }
+  }
+
   function step(m: Mover, dt: number, rounds: Round[]) {
     const habit = habits[m.kind];
     const lane = m.leg.lane ?? m.leg.turning?.into ?? m.leg.back![0];
@@ -252,7 +319,7 @@ export function traffic(town: Streets, luck: () => number = Math.random) {
       most = Math.min(most, Math.sqrt(pace ** 2 + 2 * habit.brake * 0.7 * Math.max(0, far)));
     };
     if (m.leg.turning) slowFor(m.leg.turning.turn, 0);
-    else if (m.leg.back) most = Math.min(most, 3);
+    else if (m.leg.back) most = Math.min(most, 3.5);
     else if (m.next) slowFor(m.next.turn, m.leg.path.long - m.s);
     let push = habit.gain * (1 - (m.pace / most) ** 4);
     if (m.pace > most) push = Math.max(-habit.brake, push);
@@ -285,6 +352,9 @@ export function traffic(town: Streets, luck: () => number = Math.random) {
     const front = ahead(m, rounds);
     if (front && front.gap < gap) {
       ({ gap, pace: theirs } = front);
+      // Room to steer around what does not belong to the traffic and stands.
+      if (m.kind === "car" && theirs < 0.3 && !movers.has(front.of as Mover) && m.leg.lane)
+        gap = Math.max(0.01, gap - 2.6);
       m.blocker = front.of;
       // When two wait for each other, one of them goes first.
       const other = front.of as Partial<Mover>;
@@ -315,6 +385,16 @@ export function traffic(town: Streets, luck: () => number = Math.random) {
     if (m.pace < 0.06 && push <= 0.05) m.pace = 0;
     m.braking = m.pace < 0.2 ? gap < Infinity : (was - m.pace) / dt > 0.7;
     m.stuck = m.pace < 0.3 ? m.stuck + dt : 0;
+    // Those who wait at a light are worth waiting for, a car left in the road is not.
+    if (
+      m.kind === "car" &&
+      m.stuck > 4 &&
+      m.stuck % 1.5 < dt &&
+      m.blocker !== undefined &&
+      m.blocker !== m.next &&
+      !movers.has(m.blocker as Mover)
+    )
+      goAround(m);
     m.s += m.pace * dt;
     m.rolled += m.pace * dt;
     // Clear of the crossing once its tail is.

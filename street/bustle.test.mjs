@@ -141,7 +141,7 @@ test("nobody drives through a red light or past a stop sign", () => {
 });
 
 test("traffic stops behind something in its lane and goes on when it is gone", () => {
-  const all = traffic(town, dice(3));
+  const all = traffic(town, dice(3), () => false);
   const lane = town.lanes.find((l) => l.drive.long > 120 && !l.main);
   const m = all.add("car", 0, car, lane, 10, 9);
   const [x, z] = pointAt(lane.drive, 60);
@@ -149,9 +149,40 @@ test("traffic stops behind something in its lane and goes on when it is gone", (
   for (let t = 0; t < 20; t += 1 / 30) all.advance(1 / 30, [block]);
   assert.equal(m.pace, 0);
   assert.equal(m.blocker, "player");
-  assert.ok(m.s + m.long < 59.2 && m.s + m.long > 54, `nose at ${m.s + m.long}`);
+  assert.ok(m.s + m.long < 59.2 && m.s + m.long > 51, `nose at ${m.s + m.long}`);
   for (let t = 0; t < 4; t += 1 / 30) all.advance(1 / 30, []);
   assert.ok(m.s > 65);
+});
+
+test("traffic drives around a car that was left in its lane", () => {
+  const lane = town.lanes.find((l) => l.drive.long > 120 && !l.main);
+  const parts = [-1.4, -0.45, 0.45, 1.4].map((d) => {
+    const [x, z] = pointAt(lane.drive, 60 + d);
+    return { x, z, radius: 0.9, vx: 0, vz: 0, of: "player" };
+  });
+  const all = traffic(town, dice(3));
+  const m = all.add("car", 0, car, lane, 10, 9);
+  let least = 9,
+    sharpest = 0,
+    past = false,
+    last = m.heading;
+  for (let t = 0; t < 30; t += 1 / 30) {
+    all.advance(1 / 30, parts);
+    for (const r of m.rounds)
+      for (const p of parts)
+        least = Math.min(least, Math.hypot(r.x - p.x, r.z - p.z) - 1.8);
+    sharpest = Math.max(sharpest, Math.abs(m.heading - last));
+    last = m.heading;
+    past ||= m.leg.lane === lane && m.s > 66;
+  }
+  assert.ok(past, `still at ${m.s}`);
+  assert.ok(least > 0, `touches by ${-least} m`);
+  assert.ok(sharpest < 0.12, `turned ${sharpest} at once`);
+  // Without room it stays behind.
+  const tight = traffic(town, dice(3), () => false);
+  const n = tight.add("car", 0, car, lane, 10, 9);
+  for (let t = 0; t < 30; t += 1 / 30) tight.advance(1 / 30, parts);
+  assert.ok(n.pace === 0 && n.s < 60);
 });
 
 test("a car that was pushed aside finds back to its lane", () => {

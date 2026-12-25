@@ -79,7 +79,11 @@ export function bustle(
     network,
     (x, z) => town.under(x, z) === "walk" && !town.solid.posted(x, z, 0.35),
   );
-  const cars = traffic(network, luck);
+  const cars = traffic(
+    network,
+    luck,
+    (x, z) => town.under(x, z) === "road" && !taken(x, z, 1.02),
+  );
   const people = walkers(ways, luck, (a, b) => town.solid.sight(a, b) === 1);
 
   // Where the cars stood before anyone drove.
