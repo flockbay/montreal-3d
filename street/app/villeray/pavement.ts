@@ -223,7 +223,7 @@ export function pavement(
         sidewalk.geometry = sidewalkGeometry(walks, data.heights, x, z, paved);
         pits.geometry.dispose();
         pits.geometry = pitGeometry(
-          pitsAround(data.walk, data.trees, x, z),
+          atOnce(pitsAround(data.walk, data.trees, x, z)),
           data.heights,
         );
       }
@@ -234,8 +234,19 @@ export function pavement(
       for (const _ of sidewalksAround(walks, data.heights, x, z, paved)) yield;
       for (const _ of forecourtsAround(yards, data.heights, x, z, reach, approaches, yarded)) yield;
       yield;
-      this.lay(x, z, approaches);
+      const courtyards = forecourtGeometry(yards, data.heights, x, z, reach, approaches, yarded);
       yield;
+      const slabs = sidewalkGeometry(walks, data.heights, x, z, paved);
+      yield;
+      const cut = yield* pitsAround(data.walk, data.trees, x, z);
+      const openings = pitGeometry(cut, data.heights);
+      yield;
+      crossing = approaches;
+      for (const [mesh, shape] of [[courts, courtyards], [sidewalk, slabs], [pits, openings]] as const) {
+        mesh.geometry.dispose();
+        mesh.geometry = shape;
+      }
+      laid.set(x, z);
       yield* this.painting(x, z);
     },
     update(x: number, z: number, approaches?: Approach[]) {
@@ -252,7 +263,8 @@ export function pavement(
       for (const { path, x0, x1, z0, z1 } of bare)
         if (x0 < x + 81 && x1 > x - 81 && z0 < z + 81 && z1 > z - 81)
           ctx.fill(path, "evenodd");
-      markLawns(ctx, yards, crossing, x, z, 95);
+      yield;
+      yield* markLawns(ctx, yards, crossing, x, z, 95);
       ctx.restore();
       yield;
       for (const layer of [roads, walk]) {

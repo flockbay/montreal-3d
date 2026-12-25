@@ -874,7 +874,11 @@ export async function start(
   const solids: T.Object3D[] = [lanes, blocks, architecture, fronts, paths.sidewalk, paths.courts, surface.group];
   let fixed = fixtures(solids);
   // Whether that has to be asked again.
-  let unscreened = true;
+  let unscreened = true,
+    overdue = false;
+  // For how many frames something that came has not been looked through, and how long the chores have paused.
+  let untidy = 0,
+    idled = 0;
   const stood = new T.Vector3(),
     faced = new T.Quaternion();
   // How long the page worked on the last frame, in milliseconds.
@@ -994,7 +998,7 @@ export async function start(
     const share = dirty ? 0.5 : 0.2,
       settled = share !== fineness.share;
     fineness.share = share;
-    if (architecture.visible && (dirty || turned || building || settled))
+    if (architecture.visible && (turned || changed || arrived || building || settled))
       architecture.look(
         sight,
         (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) /
@@ -1007,24 +1011,33 @@ export async function start(
         life.follow(camera, sight, t.x, t.z, r);
         lanes.follow(t.x, t.z, r);
         // What stands on the street is built in the time a frame can spare.
-        if (work.advance(opening ? 24 : motion.moving ? 4 : 9)) {
+        // A frame that sorts the view anew has none, unless that goes on for long.
+        idled = motion.moving && !opening && turned && idled < 3 ? idled + 1 : 0;
+        if (!idled && work.advance(opening ? 24 : motion.moving ? 4 : 9)) {
           light.renew();
           changed = true;
         }
       }
       // Nothing in the world moves by itself, so only what came needs its place worked out.
       if (changed || arrived || building) {
+        world.updateMatrixWorld();
+        untidy ||= 1;
+        changed = false;
+      } else if (untidy && (!turned || ++untidy > 6)) {
+        // The rest of what goes with it can wait for a quieter frame.
         lighten(world);
         knowing = knowingIn(world);
-        world.updateMatrixWorld();
         fixed = fixtures(solids);
         unscreened = true;
-        changed = false;
+        untidy = 0;
       }
       // Nobody sees the frames under the cover, so they only gather what the first picture shows.
       if (opening) return proceed();
-      if (unscreened) screenOff(fixed, sight.skyline);
-      unscreened = false;
+      // The margin of the view lasts until the frame after it was sorted anew.
+      if (unscreened && (!turned || sight.abrupt || !motion.moving || overdue)) {
+        screenOff(fixed, sight.skyline);
+        unscreened = overdue = false;
+      } else overdue = unscreened;
       lens.reset();
       if (lit) far?.water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
@@ -1085,7 +1098,7 @@ export async function start(
       );
       dirty = false;
     }
-    if (architecture.eager() || arrived || work.waiting()) turn();
+    if (architecture.eager() || arrived || turned || untidy || unscreened || work.waiting()) turn();
     busy = performance.now() - began;
   }
   /** The traffic and the people go on for a moment. */

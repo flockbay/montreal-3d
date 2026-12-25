@@ -1,4 +1,5 @@
 import { sidewalkRise, type Approach, type Yard } from "./slabs.ts";
+import type { Chore } from "./chores.ts";
 
 /** Yards of this finish are lawns. */
 const turf = 8;
@@ -13,7 +14,7 @@ const encoded = (height: number) => {
 };
 
 /** Paints how high the front lawns lie, for the blades of grass that stand on them. */
-export function markLawns(
+export function* markLawns(
   ctx: Pick<
     CanvasRenderingContext2D,
     | "beginPath" | "moveTo" | "lineTo" | "closePath" | "fill" | "createLinearGradient"
@@ -24,7 +25,7 @@ export function markLawns(
   cx: number,
   cz: number,
   reach: number,
-) {
+): Chore {
   for (const [id, angle, x, z, depth, rings] of yards) {
     if (id !== turf || Math.abs(x - cx) > reach || Math.abs(z - cz) > reach) continue;
     const dx = Math.cos(angle),
@@ -60,5 +61,6 @@ export function markLawns(
       ctx.fill();
     }
     ctx.globalCompositeOperation = "source-over";
+    yield;
   }
 }

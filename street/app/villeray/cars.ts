@@ -548,7 +548,12 @@ export async function carFleet(
   let sorted = 0,
     hiding: ((x: number, z: number, heading: number) => boolean) | undefined,
     looked = -1;
+  // How often other cars than before set off or came to rest.
+  let stirs = 0;
   return Object.assign(group, {
+    get stirs() {
+      return stirs;
+    },
     /** Half of the length and of the width of each model. */
     halves,
     /** How tall each model stands. */
@@ -577,6 +582,7 @@ export async function carFleet(
         [...stirring].some((n) => !awake.has(n));
       driven = car;
       if (others) {
+        stirs++;
         awake.clear();
         for (const n of stirring) awake.set(n, [-1, 0]);
         // Sorted anew with the next view.
@@ -604,12 +610,12 @@ export async function carFleet(
       hidden?: (x: number, z: number, heading: number) => boolean,
     ) {
       const moved = eye.distanceTo(at);
-      const above = hidden ? 0.4 : Math.max(2, at.y * 0.05);
+      const above = hidden ? 0.4 : Math.max(3, at.y * 0.05);
       const same = moved < above && hidden === hiding;
       // Those on their way come closer and go away by themselves.
       if (awake.size > 1 && performance.now() - sorted > 220) looked = -1;
-      if (same && looked === sight.turn) return false;
-      looked = sight.turn;
+      if (same && looked === sight.before) return false;
+      looked = sight.before;
       sorted = performance.now();
       if (!same) eye.copy(at);
       hiding = hidden;
