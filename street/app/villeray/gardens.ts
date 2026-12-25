@@ -188,7 +188,7 @@ function unnamed(
       both[1].offsetHSL(0, 0, lift);
       return both;
     },
-    bark: new T.Color(kind.bark).offsetHSL(0, 0.02, -0.07),
+    bark: new T.Color(kind.bark).offsetHSL(0, -0.03, -0.01),
   };
 }
 
@@ -271,8 +271,8 @@ export function gardens(
       tints: (season) => leafColors(kind, i, season),
       bark: new T.Color(kind.bark).offsetHSL(
         0,
-        0.02,
-        -0.07 + 0.04 * Math.sin(i * 7),
+        -0.03,
+        0.05 * Math.sin(i * 7),
       ),
     };
   });
@@ -558,9 +558,15 @@ export function gardens(
   const frustum = new T.Frustum(),
     matrix = new T.Matrix4(),
     ball = new T.Sphere();
-  /** Chooses the version of every plant for this view. */
-  function look(camera: T.PerspectiveCamera) {
+  let blown = 0;
+  /** Chooses the version of every plant for this view. The wind blows as long as the view is `alive`. */
+  function look(camera: T.PerspectiveCamera, alive = false) {
     if (!ready) return;
+    if (alive) {
+      const now = performance.now() / 1000;
+      shared.wind.value += Math.min(0.05, now - blown);
+      blown = now;
+    }
     camera.updateMatrixWorld();
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const key = matrix.elements.join();

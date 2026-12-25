@@ -18,7 +18,7 @@ import {
   type Roof,
 } from "./geo.ts";
 import type { Elevations } from "./observations.ts";
-import { Panels, Walls } from "./panels.ts";
+import { Panels, sunk, Walls } from "./panels.ts";
 import {
   area,
   heights,
@@ -184,8 +184,8 @@ export function masonry(
           v.base,
           height(data.heights, ...a),
           height(data.heights, ...d),
-        ) - 0.55;
-      set.walls.add(a, d, foot, top(v, a), top(v, d), out, color, surface);
+        ) - sunk;
+      set.walls.add(a, d, foot, top(v, a), top(v, d), out, color, surface, true);
     }
     layRoof(v, records[b.id], set.roofs);
   }
@@ -268,11 +268,11 @@ export function masonry(
               y,
               height(data.heights, ...p),
               height(data.heights, ...q),
-            ) - 0.55;
+            ) - sunk;
           // A recess in a drawn front needs the same opening in the solid building behind it.
           const holes = recessed.length ? shellHoles(p, q, recessed, step) : [];
           if (!holes.length)
-            set.walls.add(p, q, low, y1, y2, out, color, surface);
+            set.walls.add(p, q, low, y1, y2, out, color, surface, true);
           else
             for (const [u, w, bottom, left, right] of around(
               to - from,
@@ -290,6 +290,7 @@ export function masonry(
                 out,
                 color,
                 surface,
+                bottom === low,
               );
           if (front || run < 0.7) continue;
           const beyond = (n: number) =>
@@ -441,12 +442,13 @@ export function masonry(
       set.walls.add(
         wall.a,
         wall.b,
-        y - 0.12,
+        y - sunk,
         y + h - 0.15,
         y + h - 0.15,
         out,
         wall.color,
         wall.surface,
+        true,
       );
       if (plan) {
         for (const home of typicalDrawings(f, plan, y + h - wall.foot))

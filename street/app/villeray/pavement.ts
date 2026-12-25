@@ -3,6 +3,7 @@ import { yardMaterials } from "./forecourts";
 import { forecourtGeometry, forecourtsAround, type Approach, type Yard } from "./slabs";
 import { blades } from "./grass";
 import { land, landBody, landGlsl } from "./land";
+import { mottlingGlsl } from "./mottling";
 import { pavingScans, surfaceShader } from "../paving";
 import type { Chore } from "./chores";
 import { pavementHeight, sidewalkGeometry, sidewalksAround } from "./slabs";
@@ -10,6 +11,7 @@ import { pitGeometry, pitsAround, treePits } from "./treePits";
 import { bikeColors, type Streets } from "./curb";
 import * as T from "three";
 import { emptySurface } from "./empty";
+import { markLawns } from "./yardLawns.ts";
 import { drawAgain, Pictures } from "./pictures.ts";
 import { ringBounds, type District, type Point } from "./geo";
 
@@ -99,7 +101,9 @@ export function pavement(
   }
   concrete.onBeforeCompile = (shader) => {
     localLayer(shader);
+    shader.uniforms.patchy = ground.patchy;
     shader.fragmentShader =
+      mottlingGlsl +
       `
       float dimple(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f);
         vec4 r=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1,0),vec2(127.1,311.7)),dot(i+vec2(0,1),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5);
@@ -112,16 +116,27 @@ export function pavement(
       ${coverage}
       diffuseColor.rgb=concreteColor(groundPoint,slab.x,slab.y,relief);
       if(chroma>.14 || path.r>.85) diffuseColor.rgb=mix(diffuseColor.rgb,path.rgb,path.a*edge);
+      // Soil, moss and trodden grass creep over the edge that lies away from the roadway.
+      float inland=textureLod(upClose,uvLocal,3.4).a;
+      float ragged=mottles(groundPoint*2.3)*.6+mottles(groundPoint*11.)*.4-.5;
+      float creep=smoothstep(.86,.6,inland+ragged*.42)*edge;
+      if(slab.y<.5||slab.y>1.5){
+        vec3 earth=mix(vec3(.13,.108,.077),vec3(.078,.092,.036),smoothstep(.45,.62,mottles(groundPoint*1.1+31.)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,earth*(1.+textureTone(aggregate,groundPoint*.8,.51)*4.),creep*.8);
+      }
+      polish*=1.-snow;
       float dusting=clamp(.17+slab.y*.43+textureTone(aggregate,groundPoint*.6,.5)*.9,.06,.84);
       // Feet pack the snow into a grey crust that breaks open along the way.
       float crust=textureTone(castStone,groundPoint*.17,.49);
       vec2 bent=groundPoint+dimple(groundPoint*1.3)*.4;
       float soles=dimple(bent*vec2(3.4,3.1))*.6+dimple(bent*7.3+9.)*.4-.5, powder=textureTone(aggregate,groundPoint*.43,.51);
       float bared=smoothstep(.13,.3,dimple(groundPoint*.55+3.)*.6+soles*.5+crust*1.6-.3+slab.y*.05);
-      float packed_=mix(.96,.35,bared*.8);
+      float face=step(.5,slab.y)*step(slab.y,1.5);
+      // Snow does not hold on the face of a kerb.
+      float packed_=mix(.96,.35,bared*.8)*(1.-.75*face);
       vec3 trodden=mix(vec3(.55,.55,.55),vec3(.86,.88,.905),clamp(.66+crust*1.3+soles*.75+powder*.4,0.,1.));
       relief=mix(relief,soles*.03+crust*.02+powder*.003,snow*packed_);
-      diffuseColor.rgb=mix(diffuseColor.rgb,trodden,snow*max(dusting*.6,packed_)*(1.-step(.14,chroma)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,trodden,snow*max(dusting*.6*(1.-face),packed_)*(1.-step(.14,chroma)));
     `,
     );
   };
@@ -135,25 +150,42 @@ export function pavement(
       `
  #include <map_fragment>
  ${coverage}
+ float covered=path.a*edge>.995?1.:0.;
  ${landBody}
  // Close by, the streets' exact outlines and painted lines replace the coarser picture.
  if(path.a*edge>.01){
    vec3 near=path.rgb;
    if(chroma<.07 && path.r<.44){
+     // From 0 on the roadway to .64 against the kerb.
      float gutter=clamp((.142-path.r)*7.,0.,.64);
-     near=asphaltColor(plane,relief)*.82*(1.-gutter);
-     near=mix(near,vec3(.53,.57,.64),snow*gutter*clamp(.94+(texture2D(lawn,plane*.67).r-.268)*2.4,0.,1.45));
+     float across=pixelAcross(plane), grit=texture2D(lawn,plane*.67).r-.268;
+     near=asphaltColor(plane,relief)*.82;
+     // Rain and brooms leave sand along the kerb, with leaves and scraps in it.
+     float heaps=mottles(plane*.9+5.);
+     float sand=smoothstep(.02,.3,gutter+(heaps-.5)*.34+grit*.3-.06)*smoothstep(0.,.03,gutter);
+     float sharp=1.-smoothstep(.006,.05,across);
+     near=mix(near,vec3(.112,.1,.083)*clamp(1.+grit*2.6*sharp+(heaps-.5)*.9,.4,1.8),sand*.72);
+     float scraps=smoothstep(.2,.26,(texture2D(lawn,plane*.29+.4).r-.268)*(1.+sharp)+(heaps-.62)*.5)*sand;
+     near=mix(near,vec3(.17,.115,.052)*(.7+heaps*.8),scraps*.8);
+     // Damp and shadow in the joint itself.
+     near*=1.-.55*smoothstep(.36,.64,gutter);
+     polish*=1.-.8*sand;
+     near=mix(near,vec3(.53,.57,.64),snow*gutter*clamp(.94+grit*2.4,0.,1.45));
    }
    rgb=mix(rgb,near,edge*path.a);
+   if(chroma>=.07||path.r>=.44) polish*=1.-edge*path.a;
  }
  if(snow>0.){
    float street=smoothstep(-.1,.1,region.g)*(1.-smoothstep(.1,.5,region.r));
    float grain=texture2D(lawn,plane*.33).r-.268;
    float trails=mottles(plane*.21)-.5;
+   // Salt and ploughs leave a thin crust on the roadway, torn open to the asphalt.
+   float torn=textureTone(castStone,plane*.23,.49)*2.4+grain*1.1*(1.-smoothstep(.1,.5,px));
    vec3 powder=vec3(.87,.9,.94)*clamp(.97+grain*.4*(1.-smoothstep(.1,.5,px))+trails*.08,.76,1.05);
    relief=mix(relief,grain*.012+trails*.05,1.-street);
-   rgb=mix(rgb,powder,snow*mix(mix(.72+trails*.7,.97,grassy),.2+trails*.5,street));
+   rgb=mix(rgb,powder,snow*mix(mix(.72+trails*.7,.97,grassy),clamp(.22+trails*.6+torn*.5,.02,.8),street));
  }
+ polish*=1.-snow;
  diffuseColor.rgb=rgb;
  `,
     );
@@ -161,6 +193,7 @@ export function pavement(
   // What is known of each sidewalk and forecourt around the last place.
   const paved: Parameters<typeof sidewalkGeometry>[4] = new Map();
   const yarded: Parameters<typeof forecourtsAround>[6] = new Map();
+  let crossing: Approach[] = [];
   const reach = 110;
   return {
     scans,
@@ -174,6 +207,7 @@ export function pavement(
     /** Puts up the sidewalks, forecourts and tree pits around a place. */
     lay(x: number, z: number, approaches?: Approach[]) {
       if (approaches) {
+        crossing = approaches;
         courts.geometry.dispose();
         courts.geometry = forecourtGeometry(
           yards,
@@ -216,6 +250,7 @@ export function pavement(
       for (const { path, x0, x1, z0, z1 } of bare)
         if (x0 < x + 81 && x1 > x - 81 && z0 < z + 81 && z1 > z - 81)
           ctx.fill(path, "evenodd");
+      markLawns(ctx, yards, crossing, x, z, 95);
       ctx.restore();
       for (const layer of [roads, walk]) {
         const curb = layer === walk;
@@ -227,6 +262,7 @@ export function pavement(
           if (curb) {
             ctx.globalCompositeOperation = "source-atop";
             for (const [size, shade] of [
+              [1.7, "#666768"],
               [0.92, "#626264"],
               [0.43, "#555659"],
               [0.18, "#3b3a39"],

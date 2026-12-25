@@ -1,43 +1,36 @@
 import * as T from "three";
 import { shownOnce } from "./pictures.ts";
+import { relief } from "./relief.ts";
+import { glazed, metres, numbered, surfaces } from "./tiles.ts";
 
-// The order of the tiles in /textures/walls.webp.
-export const surfaces = [
-  "smooth_brick",
-  "rough_brick",
-  "mixed_brick",
-  "long_brick",
-  "painted_brick",
-  "cut_stone",
-  "rough_stone",
-  "stucco",
-  "siding",
-  "panel",
-  "concrete",
-  "boards",
-  "fieldstone",
-];
-// Glass comes after every tile. What hangs behind it is the rest of its number.
-export const glazed = 40;
-// The window of a shop, after the eight ways a home dresses its own.
-export const shopGlass = glazed + 8;
-export const metres = 2.44;
+export { glazed, marks, metres, numbered, shopGlass, surfaces, tileOf } from "./tiles.ts";
+// The figures of house numbers, on the tile after the last surface.
+const figures = surfaces.length;
 
-export async function wallSurfaces(url = "/textures/walls.webp") {
+/** Reads the tiles of a picture, one under the other, a tile at a time. */
+async function tilesOf(url: string, each: (pixels: Uint8ClampedArray, at: number) => void) {
   const image = await new T.ImageLoader().loadAsync(url);
+  const { width, height } = image;
   const canvas = document.createElement("canvas");
-  canvas.width = image.width;
-  canvas.height = image.height;
+  canvas.width = canvas.height = width;
   const ink = canvas.getContext("2d", { willReadFrequently: true })!;
-  ink.drawImage(image, 0, 0);
-  const pixels = ink.getImageData(0, 0, image.width, image.height).data;
+  for (let y = 0; y < height; y += width) {
+    ink.drawImage(image, 0, y, width, width, 0, 0, width, width);
+    each(ink.getImageData(0, 0, width, width).data, y * width * 4);
+  }
   canvas.width = canvas.height = 0;
-  const tiles = new T.DataArrayTexture(
-    new Uint8Array(pixels.buffer),
-    image.width,
-    image.width,
-    image.height / image.width,
-  );
+}
+
+/** The surfaces of walls: a colour, and beside it how far each point stands out. */
+export async function wallSurfaces() {
+  const side = 512,
+    count = surfaces.length + 1;
+  const pixels = new Uint8Array(side * side * 4 * count);
+  await tilesOf("/textures/walls.webp", (tile, at) => pixels.set(tile, at));
+  await tilesOf("/textures/relief.webp", (tile, at) => {
+    for (let i = 0; i < tile.length; i += 4) pixels[at + i + 3] = tile[i];
+  });
+  const tiles = new T.DataArrayTexture(pixels, side, side, count);
   tiles.colorSpace = T.SRGBColorSpace;
   tiles.wrapS = tiles.wrapT = T.RepeatWrapping;
   tiles.magFilter = T.LinearFilter;
@@ -66,7 +59,56 @@ vec3 withJoints(vec3 brick) {
 }
 `;
 
+// What the years do to the parts of a house.
+const weather = `
+float figure(float number) {
+  float count=number<10. ? 1. : number<100. ? 2. : number<1000. ? 3. : number<10000. ? 4. : 5.;
+  // Each figure is 128 by 170 points of its tile and stands in the middle of them.
+  float tall=min(paneSize.y*1.25,paneSize.x*1.66/count), wide=tall*.565;
+  float at=(pane.x-.5)*paneSize.x/wide+.5*count, place=floor(at);
+  vec2 dx=dFdx(pane)*paneSize, dy=dFdy(pane)*paneSize, small=vec2(.1875/wide,-.333/tall);
+  float high=(.5-pane.y)*paneSize.y/tall+.5;
+  if (place<0. || place>=count || high<0. || high>1.) return 0.;
+  float digit=mod(floor(number/pow(10.,count-1.-place)+.001),10.);
+  vec2 cell=vec2(mod(digit,4.),floor(digit/4.));
+  vec2 spot=(cell+vec2(.5+(fract(at)-.5)*.75,high))/vec2(4.,3.);
+  return textureGrad(tiles,vec3(spot,${figures}.),dx*small,dy*small).a;
+}
+vec3 weathered(vec3 c) {
+  float drop=(1.-pane.y)*paneSize.y;
+  // Unlike the wall behind it, a run of dirty water is narrow and long.
+  float run=texture(tiles,vec3(wallSpot.x*3.1,wallSpot.y*.06+.7,10.)).g+texture(tiles,vec3(wallSpot.x*1.27,wallSpot.y*.11+.2,10.)).g-1.;
+  float dirt=0.;
+  if (wallMark<1.5) {
+    // Water runs off a sill at its ends, and a little all along it.
+    float end=min(pane.x,1.-pane.x)*paneSize.x;
+    float ends=smoothstep(0.,.05,end)*smoothstep(.26,.09,end);
+    float side=smoothstep(0.,.07,end);
+    dirt=side*(.28+.62*ends+3.2*run)*(1.-smoothstep(.1,1.,drop/paneSize.y+run*1.2));
+    dirt+=.3*side*exp(-drop*22.);
+  } else if (wallMark<2.5) dirt=splashed(pane.y*paneSize.y-buried);
+  else if (wallMark>3.5) dirt=(.3+3.4*run)*exp(-drop/paneSize.y*2.6)*smoothstep(1.,.75,drop/paneSize.y);
+  return soiled(c,dirt);
+}
+// The edges of cut stone, planks and sills are rounded, which catches the light near by.
+vec3 chamfered(vec3 normal) {
+  vec2 from=pane*paneSize, to=paneSize-from;
+  vec2 pixel=fwidth(from);
+  float near=1.-smoothstep(.004,.014,max(pixel.x,pixel.y));
+  if (near<=0.) return normal;
+  vec2 lean=smoothstep(vec2(.011),vec2(0.),to)-smoothstep(vec2(.011),vec2(0.),from);
+  // The sides of a stair are many boxes, one behind the other, and read as one wall.
+  if (sideways>.5) lean.x=0.;
+  vec3 p=-vViewPosition, a=dFdx(p), b=dFdy(p);
+  vec2 u=dFdx(from), v=dFdy(from);
+  float turn=sign(u.x*v.y-u.y*v.x);
+  vec3 right=normalize(a*v.y-b*u.y)*turn, up=normalize(b*u.x-a*v.x)*turn;
+  return normalize(normal+near*.8*(lean.x*right+lean.y*up));
+}
+`;
+
 const behindGlass = `
+vec3 lamplight=vec3(0.);
 float paneDice(vec2 p) { return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453); }
 vec3 inWorld(vec3 v) { return (vec4(v,0.)*viewMatrix).xyz; }
 // The room behind a pane: walls, floor and ceiling where the line of sight meets them.
@@ -92,6 +134,10 @@ vec3 roomBehind(vec2 spot, vec3 out_, vec3 look, vec2 own) {
   // A sofa back or a table under the sill.
   float low_=step(at.y,-.25+.2*fract(dice*17.))*step(.8,at.z);
   tone=mix(tone,vec3(.13,.12,.12)+.1*fract(dice*vec3(11.,7.,5.)),low_*.8);
+  // Here and there somebody left a lamp on.
+  float lamp=step(.88,fract(dice*43.7));
+  vec2 bulb=vec2((at.x-low.x)/(high.x-low.x)-.3-.4*fract(dice*19.),at.y-1.15);
+  lamplight=lamp*tone*vec3(1.,.74,.44)*(.045+.4*exp(-6.*dot(bulb,bulb)));
   return tone*(.05+.34*exp(-at.z*.62));
 }
 vec3 behindGlass(int kind) {
@@ -106,12 +152,13 @@ vec3 behindGlass(int kind) {
   vec3 place=cameraPosition-inWorld(vViewPosition);
   vec3 room=abs(out_.y)>.3 ? vec3(.03) : roomBehind(spot,out_,normalize(inWorld(-vViewPosition)),floor((place.xz-(spot.x-.5*paneSize.x)*normalize(cross(vec3(0.,1.,0.),out_)).xz)*2.+.5)+floor(place.y-spot.y));
   room=mix(vec3(.032,.033,.033),room,1.-smoothstep(.02,.12,fwidth(spot.x)));
-  vec3 cloth=vec3(.52,.49,.44);
+  vec3 cloth=vec3(.52,.49,.44), lamps=lamplight;
+  lamplight=vec3(0.);
   if (kind==1) return shade*slats*vec3(.5,.49,.46);
-  if (kind==2) return p.y>.42 ? shade*slats*vec3(.5,.49,.46) : room;
-  if (kind==3) return abs(p.x-.5)>.27+.03*p.y ? shade*folds*cloth : room;
+  if (kind==2) { if (p.y>.42) return shade*slats*vec3(.5,.49,.46); lamplight=lamps; return room; }
+  if (kind==3) { if (abs(p.x-.5)>.27+.03*p.y) return shade*folds*cloth; lamplight=lamps; return room; }
   if (kind==4) return shade*folds*vec3(.47,.47,.46);
-  if (kind==5) return p.y>.6 ? shade*vec3(.55,.52,.46) : room;
+  if (kind==5) { if (p.y>.6) return shade*vec3(.55,.52,.46); lamplight=lamps; return room; }
   if (kind==6) return room*1.2;
   if (kind==7) return shade*vec3(.33,.35,.35);
   if (kind==8) {
@@ -123,9 +170,37 @@ vec3 behindGlass(int kind) {
     vec3 far=mix(vec3(.05,.045,.04),vec3(.13,.105,.075),smoothstep(.35,1.,p.y)*(.6+.4*step(.5,fract(spot.x/1.3))));
     return mix(far,goods*(.5+.7*pick),rows*.8)*(.6+.4*shade);
   }
+  lamplight=lamps;
   return room;
 }
 `;
+
+// The sunlight that falls on a point, worked out from what the point gives back of it.
+const sunlight = `
+vec3 sunOn(vec3 back, vec3 color) { return back*PI/max(color,vec3(.004)); }
+`;
+
+/** Lets painted wood and iron shine: a glint of the sun, and a pale sky where it is seen edge on. */
+export function enamel(material: T.MeshLambertMaterial) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader =
+      shader.fragmentShader.replace("void main() {", sunlight + "void main() {").replace(
+        "#include <opaque_fragment>",
+        `{
+          vec3 eye=normalize(vViewPosition);
+          #if NUM_DIR_LIGHTS > 0
+            vec3 between=normalize(eye+directionalLights[0].direction);
+            outgoingLight+=sunOn(reflectedLight.directDiffuse,diffuseColor.rgb)*.03*pow(max(0.,dot(normal,between)),70.);
+          #endif
+          vec3 sky=reflectedLight.indirectDiffuse*PI/max(diffuseColor.rgb,vec3(.004));
+          float up=(vec4(reflect(-eye,normal),0.)*viewMatrix).y;
+          outgoingLight+=sky*vec3(.26,.3,.34)*(.03+.6*pow(1.-clamp(dot(eye,normal),0.,1.),5.))*smoothstep(-.15,.6,up);
+        }
+        #include <opaque_fragment>`,
+      );
+  };
+  return material;
+}
 
 // Each box names its own tile, so one draw covers walls of every material.
 export function surfaceMaterial(tiles: T.DataArrayTexture) {
@@ -135,7 +210,7 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.tiles = { value: tiles };
     shader.vertexShader =
-      "attribute float surface;\nvarying vec2 wallSpot;\nvarying vec2 pane;\nflat varying vec2 paneSize;\nflat varying float wallTile;\n" +
+      "attribute float surface;\nvarying vec2 wallSpot;\nvarying vec2 pane;\nflat varying vec2 paneSize;\nflat varying float wallTile, wallMark, buried, sideways;\nflat varying vec3 wallAlong, wallDown;\n" +
       shader.vertexShader.replace(
         "#include <uv_vertex>",
         `#include <uv_vertex>
@@ -144,27 +219,46 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
         vec3 along=normalize(abs(normal.x)>.5 ? instanceMatrix[2].xyz : instanceMatrix[0].xyz);
         float rise=abs(normal.y)>.5 ? dot(spot,normalize(instanceMatrix[2].xyz)) : -spot.y;
         wallSpot=vec2(dot(spot,along),rise)/${metres};
-        wallTile=surface;
+        float code=floor(surface);
+        wallMark=code<${glazed}. || code>=${numbered}. ? 0. : code<100. ? 0. : floor(code/100.);
+        wallTile=code-100.*wallMark;
+        // How deep the foot of a wall lies in the ground, in units of four metres.
+        buried=4.*(surface-code);
+        sideways=abs(normal.x);
         pane=uv;
-        paneSize=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));`,
+        paneSize=vec2(length(abs(normal.x)>.5 ? instanceMatrix[2].xyz : instanceMatrix[0].xyz),length(abs(normal.y)>.5 ? instanceMatrix[2].xyz : instanceMatrix[1].xyz));
+        wallAlong=normalize((modelViewMatrix*vec4(along,0.)).xyz);
+        wallDown=normalize((modelViewMatrix*vec4(abs(normal.y)>.5 ? instanceMatrix[2].xyz : vec3(0.,-1.,0.),0.)).xyz);`,
       );
     shader.fragmentShader =
-      "precision mediump sampler2DArray;\nuniform sampler2DArray tiles;\nvarying vec2 wallSpot;\nvarying vec2 pane;\nflat varying vec2 paneSize;\nflat varying float wallTile;\n" +
+      "precision mediump sampler2DArray;\nuniform sampler2DArray tiles;\nvarying vec2 wallSpot;\nvarying vec2 pane;\nflat varying vec2 paneSize;\nflat varying float wallTile, wallMark, buried, sideways;\nflat varying vec3 wallAlong, wallDown;\n" +
+      relief +
       joints +
       shader.fragmentShader
-        .replace("void main() {", behindGlass + "void main() {")
+        .replace("void main() {", weather + sunlight + behindGlass + "void main() {")
         .replace(
           "#include <map_fragment>",
-          // A tile averages half of full scale, so twice its value keeps the wall's own colour.
-          `vec3 texel=texture(tiles,vec3(wallSpot,min(wallTile,${surfaces.length - 1}.))).rgb;
-          bool glass=wallTile>${glazed - 0.5};
-          diffuseColor.rgb*=glass ? behindGlass(int(wallTile+.5)-${glazed}) : 2.*texel;`,
+          `bool numbers=wallTile>${numbered - 0.5}, glass=!numbers && wallTile>${glazed - 0.5};
+          if (glass) diffuseColor.rgb*=behindGlass(int(wallTile+.5)-${glazed});
+          else if (!numbers) diffuseColor.rgb*=wallAt(wallSpot,wallTile);`,
         )
         .replace(
           "#include <color_fragment>",
           `#include <color_fragment>
           // Smooth, rough, mixed and long brick. Paint covers its joints.
-          if (wallTile<3.5) diffuseColor.rgb=withJoints(diffuseColor.rgb);`,
+          if (wallTile<3.5) diffuseColor.rgb=withJoints(diffuseColor.rgb);
+          if (numbers) {
+            // Dark figures on a pale plate, pale ones on a dark plate.
+            float pale=step(.12,dot(diffuseColor.rgb,vec3(.3,.6,.1)));
+            diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.62,.6,.55),vec3(.018),pale),figure(wallTile-${numbered}.));
+          }
+          if (wallMark>.5) diffuseColor.rgb=weathered(diffuseColor.rgb);`,
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `#include <normal_fragment_maps>
+          if (!glass && !numbers) normal=reliefOn(normal,wallAlong,wallDown);
+          if (wallMark>2.5 && wallMark<3.5) normal=chamfered(normal);`,
         )
         .replace("#include <aomap_fragment>", evenLight)
         .replace(
@@ -185,18 +279,22 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
             float level=8.4+2.6*dice+1.1*step(.7,fract(dice*7.));
             float soft=clamp(fwidth(up)*1.5,.05,.8);
             float open=smoothstep(level-soft,level+soft,up);
+            // The grain of cast stone, stretched over metres, serves as leaves and as clouds.
+            float ragged=texture(tiles,vec3(vec2(along,up)*.12,10.)).g-.5, cloudy=texture(tiles,vec3(mirrored.xz/max(.12,mirrored.y)*.16,10.)).g-.5;
             vec3 brick=mix(vec3(.2,.085,.06),mix(vec3(.24,.17,.12),vec3(.3,.27,.22),step(.72,dice)),step(.45,fract(dice*5.)));
             vec2 bay=abs(vec2(fract(along/2.55),fract((up-.6)/3.1))-.5);
             float hole=smoothstep(.2,.17,bay.x)*smoothstep(.3,.27,bay.y)*(1.-smoothstep(.3,1.6,fwidth(along)));
-            brick=mix(brick,vec3(.045,.05,.055),hole);
+            brick=mix(brick,vec3(.06,.065,.07),hole*.85)*(1.+3.*ragged);
+            vec3 sunFrom=vec3(0.,-1.,0.);
             #if NUM_DIR_LIGHTS > 0
+              sunFrom=normalize(inWorld(directionalLights[0].direction));
               float lit=max(0.,-dot(directionalLights[0].direction,normal));
             #else
               float lit=.3;
             #endif
             brick=mix(vec3(dot(brick,vec3(.34))),brick,.75)*(.3+1.9*lit);
             float crown=length((vec2(along,up)-vec2((floor(along/11.)+.3+.4*paneDice(vec2(floor(along/11.),9.)))*11.,6.))/vec2(3.6,3.9));
-            float leafy=smoothstep(1.02,.9,crown+.12*sin(along*4.1)*sin(up*3.7)+.07*sin(along*11.+up*9.));
+            float leafy=smoothstep(1.08,.86,crown+5.5*ragged);
             #ifdef SNOW_FALLS
               // Bare crowns let the houses through.
               leafy*=1.-.8*fallen;
@@ -204,12 +302,13 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
             #else
               vec3 leaf=vec3(.055,.095,.03);
             #endif
-            vec3 leaves=leaf*(.55+1.5*lit+.3*sin(along*9.)*sin(up*8.));
-            vec3 across=mix(brick,mix(vec3(.62,.74,.86),vec3(.3,.45,.66),smoothstep(.1,.8,mirrored.y)),open);
+            vec3 leaves=leaf*(.55+1.5*lit+6.*ragged);
+            vec3 across=mix(brick,mix(vec3(.62,.74,.86),vec3(.3,.45,.66),smoothstep(.1,.8,mirrored.y))+vec3(.3,.25,.18)*smoothstep(.0,.09,cloudy),open);
             across=mix(across,max(leaves,0.),leafy*.75);
             across=mix(vec3(.14,.14,.14),across,smoothstep(-.4,.2,up));
-            float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),4.);
-            outgoingLight=mix(outgoingLight,vec3(0.),grazing)+across*(.13+.75*grazing);
+            float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),5.);
+            outgoingLight=mix(outgoingLight,vec3(0.),grazing)+across*(.12+.75*grazing)+lamplight;
+            outgoingLight+=sunOn(reflectedLight.directDiffuse,diffuseColor.rgb)*pow(max(0.,dot(normalize(inWorld(eye)),reflect(-sunFrom,bent))),900.)*2.5;
           }
           #include <opaque_fragment>`,
         );
