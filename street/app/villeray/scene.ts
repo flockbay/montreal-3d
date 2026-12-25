@@ -1,5 +1,5 @@
 import { tourFrames } from "./trial";
-import { addressOf, keep, live, type Keepsake, type Stance } from "./keepsake";
+import { addressOf, forget, keep, live, type Keepsake, type Stance } from "./keepsake";
 import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight, skyDome, type Sky } from "./light";
@@ -940,7 +940,9 @@ export async function start(
     let arrived = false;
     if (r < 165 && Math.hypot(t.x - center[0], t.z - center[1]) > 32) {
       dress(t.x, t.z);
-      surround(t.x, t.z);
+      // Fronts take a moment to make, so a car has them made where it will be by then.
+      const lead = wheel ? T.MathUtils.clamp(wheel.at.pace * 1.5, -30, 30) : 0;
+      surround(t.x - Math.sin(yaw) * lead, t.z - Math.cos(yaw) * lead);
       arrived = true;
       center = [t.x, t.z];
       light.renew();
@@ -1053,7 +1055,9 @@ export async function start(
       architecture.waiting() ||
       blocks.waiting(90) ||
       work.waiting();
-    canvas.dataset.waiting = waiting ? "yes" : "no";
+    // Something missing right beside the viewer is worth telling apart.
+    const bare = waiting && (!architecture.settled(30) || blocks.waiting(30));
+    canvas.dataset.waiting = bare ? "beside" : waiting ? "yes" : "no";
     frames++;
     // The streets around a car never come to rest.
     if (!whole && (seat ? frames > 1 : !waiting && lens.taken > 1)) {
@@ -1247,6 +1251,8 @@ export async function start(
       world.add(trail);
       changed = true;
     }
+    // The first car of a visit is looked at the longest.
+    if (opening) street.fleet.spruce?.(car);
     const [u, , v] = street.fleet.row(car);
     await life.wake(roads, u, v, car);
     if (signal.aborted || wheel) {
@@ -1270,6 +1276,7 @@ export async function start(
       mute,
     };
     wheel.at.camera.calm = calm;
+    forget(sessionStorage);
     select(null);
     light.renew();
     tellHelm();

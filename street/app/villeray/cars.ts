@@ -186,7 +186,14 @@ const surfaces = `
     float groove=smoothstep(.35,.0,abs(fract(arm.z*26.)-.5))*smoothstep(.955,.975,away);
     held*=1.-.75*groove;
   }
-  else if(kind==${parts.rim}){ body=rimPaint.rgb*.8; metal=rimPaint.a; rough=.3; polish=.5; }
+  else if(kind==${parts.rim}){ body=rimPaint.rgb*.8; metal=rimPaint.a; rough=.3; polish=.5;
+    #ifndef USE_CLEARCOAT
+      // From farther away the wheel is a flat disc, with its spokes drawn on.
+      float away=length(arm.xy);
+      float open=smoothstep(.35,-.1,cos(atan(arm.y,arm.x)*5.))*smoothstep(.16,.2,away)*smoothstep(.62,.57,away);
+      body*=1.-.93*open; metal*=1.-open; rough=mix(rough,.9,open); polish*=1.-open;
+    #endif
+  }
   else if(kind==${parts.disc}){ body=vec3(.3,.29,.28); metal=.85; rough=.42; }
   else if(kind==${parts.plate}){ body=texture2D(plates,marks.xy).rgb; rough=.4; polish=.15; held=1.; }
   else if(kind==${parts.inside}){ body=mix(vec3(.022,.022,.024),vec3(.12,.1,.08),step(.8,fract(carPoint.w*7.))*smoothstep(1.,.8,carPoint.y)); rough=.85; }
@@ -505,7 +512,7 @@ export async function carFleet(
     });
   }
   place(cars);
-  const reach = phone ? [6, 15, 45, 130, 1800] : [9, 26, 75, 240, 3400];
+  const reach = phone ? [6, 15, 65, 150, 1800] : [9, 26, 75, 240, 3400];
   const eye = new T.Vector3(Infinity, 0, 0);
   // The one that is driven, those that moved, and where each of them is drawn.
   let driven = -1;
@@ -530,6 +537,11 @@ export async function carFleet(
   const fleet: Fleet = {
     nearby,
     row: (n) => rows.subarray(n * 8, n * 8 + 8),
+    spruce(n) {
+      const own = rows[n * 8 + 4],
+        kinds = standIns.find((list) => list.includes(own))!;
+      rows[n * 8 + 4] = kinds.find((k) => models[k].finest) ?? own;
+    },
     halves,
     heights: models.map(({ size }) => size[2]),
   };
@@ -613,7 +625,8 @@ export async function carFleet(
           (rows[i] - eye.x) ** 2 +
           (rows[i + 1] - eye.y) ** 2 +
           (rows[i + 2] - eye.z) ** 2;
-        const level = limits.findIndex((l) => d < l);
+        // The driver looks at their own car all the time, from wherever the camera hangs.
+        const level = i / 8 === driven ? 0 : limits.findIndex((l) => d < l);
         if (level < 0) continue;
         if (d < 900 && hidden?.(rows[i], rows[i + 2], rows[i + 3])) continue;
         const { going, seen, rest } = found[level];

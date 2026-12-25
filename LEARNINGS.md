@@ -4,6 +4,25 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="ground-materials"></a>
+## 2026-12-25 | Can shader detail alone make the ground and the trees hold up from behind the car?
+
+Nine spots were compared in summer, autumn and winter, seated in a car and on foot. Flat asphalt, vector-like cracks, clean gutters, lime leaves without depth, black trunks and foggy winter roads looked most artificial. The fixes are in the shared materials: `paving.ts`, `roadworks.ts`, `pavement.ts`, `leafage.ts` and `winterStreets.ts`. No tree, marking or piece of furniture moved.
+
+- *Outcome.* Asphalt has stones, wheel tracks and a low sheen, kerbs are worn, gutters hold sand and leaves, front lawns have blades, crowns are dark inside and glow at the edge, and a light wind moves the nearest leaves. GPU timers at two spots found no cost above the noise of the machine, on desktop and in a phone-sized window, with the same number of programs.
+- *Lesson.* A scan stretched along a road turns its fine grain into zigzags. Read it at a small mip level, then scale it by the contrast measured there: the asphalt scan keeps a third of its contrast at level 6.
+- *Limits.* Judged by eye. Wear, cracks and stains are invented, only their style is common to the city. Not seen on a real phone.
+- *Next test.* Compare the wear of one street with its panoramas, and check the wind on an iPhone.
+<a id="wall-relief"></a>
+## 2026-12-25 | Can walls hold up from two metres away without a slower drive?
+
+Every wall was a flat colour picture that came back every 2.44 m. The tiles now carry their height in the fourth channel ([drawn here](neighbourhood/wall_textures.py)), and [one shader](street/app/villeray/relief.ts) for drawn homes and plain blocks turns the light by it, takes each brick from another place of the tile, and lays rain, soot and splashes over the whole wall. Doors show the numbers of their address.
+
+- *Outcome.* About 0.2 ms more of graphics time per frame on the desktop view (6.3 to 6.5 ms, three places, two turns each) and nothing measurable on the phone view. No further shader program, the same page memory, 28,500 more boxes on 1.28 million, and 225 KB more to download.
+- *Counterexamples.* The first tiles left their joints to the relief, which fades with distance, so walls 25 m away looked softer than before. The lit and shaded edges of each course had to stay in the colour. A helper function that saw the pixels of the tiles kept 14 MB alive for as long as the page was open, because the material's own function shared its scope.
+- *Limits.* Judged by eye, on the mini only. The weather is invented, not read from photos. A home with several doors spreads the numbers of its address evenly from left to right, which can be wrong for one of them.
+- *Next test.* The same walk on a real iPhone.
+
 <a id="shop-portraits"></a>
 ## 2026-12-23 | Can street photos make each shop front recognisable?
 
@@ -1069,3 +1088,17 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** Judged by measurements and spectrograms, not by ear. No real iPhone was tried.
 
 **Next test.** Listen on an iPhone and with headphones, then set the balance between engine, tyres and street.
+
+<a id="opening-at-the-wheel"></a>
+
+## 2026-12-25 | How fast can a visit start on the street instead of above the district?
+
+**Question.** A visit opened on a map of the whole district, which needed every home, tree and landmark before the first picture. What does a view from behind a car need, and how much sooner can it stand there?
+
+**Method.** The build divides the homes by what they are needed for: a sketch of all of them, their shells by blocks of 300 m, their details by squares of 160 m, and a written list of who borrows whose drawing. Two workers then make the blocks and the fronts side by side, the nearest first. The page draws nothing until the street around the car stands, then fetches lanes, parks, landmarks, people and the fine maps of the ground.
+
+**What failed first.** Moving the work to a worker without ordering it made the opening slower: far blocks were made before the near ones. A block that was ready waited for three others to appear with it. The film counts still pictures, and a street with traffic never holds still, so the cover never lifted.
+
+**Limitations.** Workers cannot be slowed in the measuring browser, so a real phone needs longer for the homes than the figures say. No real iPhone was measured.
+
+**Next test.** Split the car models by level, the forecourts by square and the borrowed homes by block, which together are 1.7 MB of what the first picture still waits for.

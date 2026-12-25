@@ -61,6 +61,8 @@ type Packed = {
   plate: { points: number[]; normal: Vec };
   /** The model it stands in for, now and then. */
   instead?: string;
+  /** The one of its kind that looks best from the seat of its driver. */
+  finest?: boolean;
   /** Up to which height the sills and arches are of black plastic. */
   cladding?: number;
   /** Behind which place the windows are darker, and how dark. */

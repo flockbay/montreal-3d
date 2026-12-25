@@ -105,15 +105,6 @@ RULES = {
         (r"glass", "glass"), (r"paint", "paint"), (r"steel", "gloss"),
         (r"shiny|windowrim", "gloss"), (r".", "trim"),
     ],
-    "lumina": [
-        (r"badge|plane\.00[123]|calipers|bolt|^nut|screw|hinge|deckfl|^bow", None),
-        (r"^rim", "rim"), (r"tire|tyre|sidewall", "tyre"), (r"brake disk", "disc"),
-        (r"seat|headrest|torus|fabric|touched", "inside"),
-        (r"glass (wind|rear)|windows", "glass"),
-        (r"red", "red"), (r"glass hl", "lens"), (r"orange|amber", "amber"), (r"glow", "lamp"),
-        (r"carlight|chrome\.00[135678]|chrome\.011", "lamp"), (r"paint", "paint"),
-        (r"basemesh\.028", "mirror"), (r"chrome", "chrome"), (r"window frame", "gloss"), (r".", "trim"),
-    ],
     "citycar": [
         (r"logo|locknut", None), (r"tyre", "tyre"), (r"rims|cerchi", "rim"), (r"brakedisc", "disc"),
         (r"glass_windscreen", "glass"), (r"glass_red", "red"), (r"fari_vetri.*\|glass", "lens"), (r"\|glass", "lens"), (r"specchietti.*chrome", "mirror"), (r"red_chrome", "bulb"),
@@ -135,7 +126,8 @@ AREAS = {
         ("chrome", (0, 0.1), (0, 1), (0, 1), None), ("chrome", (0.85, 1), (0, 1), (0, 0.2), None),
     ],
     "minivan": [("paint", (0, 0.055), (0.38, 0.62), (0.7, 1), "red+lamp")],
-    "lumina": [("lens", (0, 0.2), (0, 1), (0, 1), "red")],
+    # The wall of ribs at the front of its box is dark and holds no dust.
+    "pickup": [("trim", (0.28, 0.36), (0.42, 0.8), (0, 1), "inside")],
     "citycar": [("chrome", (0, 0.15), (0.645, 1), (0, 0.12), None), ("lens", (0, 0.4), (0, 1), (0, 1), "red")],
 }
 # Quarter turns for those that do not look along -y in their file.

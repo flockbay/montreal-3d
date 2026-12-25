@@ -12,6 +12,7 @@ import { createRequire } from "node:module";
 import { deserialize, serialize } from "node:v8";
 import { gzipSync } from "node:zlib";
 import { parts } from "../street/app/villeray/carModels.ts";
+import { meshOf, skinOf } from "./car_skin.mjs";
 
 const street = new URL("../street/", import.meta.url);
 const require = createRequire(new URL("package.json", street));
@@ -27,10 +28,10 @@ const models = JSON.parse(
 /** Triangles of one half, of what has no other side, of the inside and of one wheel. */
 const budgets = {
   hero: [10500, 1400, 4600, 2700],
-  phone: [4700, 700, 1800, 1400],
-  near: [2300, 300, 500, 800],
-  middle: [620, 60, 0, 16],
-  far: [150, 0, 0, 8],
+  phone: [6200, 900, 1800, 1400],
+  near: [3100, 400, 500, 800],
+  middle: [1200, 0, 0, 16],
+  far: [650, 0, 0, 8],
 };
 const start = performance.now();
 const told = (what) => process.stderr.write(`${((performance.now() - start) / 1000).toFixed(0)} s ${what}\n`);
@@ -38,6 +39,9 @@ const [folder, ...only] = process.argv.slice(2);
 const isWheel = (k) => k === parts.tyre || k === parts.rim || k === parts.disc;
 const isClear = (k) =>
   k === parts.glass || k === parts.lens || k === parts.red;
+
+/** The parts that make the smooth outside. The others are small, or lie behind them. */
+const panels = [parts.paint, parts.glass, parts.lens, parts.red, parts.gloss];
 
 // ---------------------------------------------------------------- meshes
 
@@ -169,7 +173,7 @@ function simpler(mesh, triangles, error = 0.02, rough = false, tries = 9, loose 
     extra[i * 5 + 3] = Number(isClear(mesh.kinds[i]));
     extra[i * 5 + 4] = Number(mesh.kinds[i] === parts.paint);
   }
-  const weigh = rough ? 0.05 : 0.12;
+  const weigh = rough ? 0.2 : 0.12;
   const attempt = (error, flags) =>
     simplifier.simplifyWithAttributes(
       mesh.index,
@@ -190,11 +194,30 @@ function simpler(mesh, triangles, error = 0.02, rough = false, tries = 9, loose 
     if (process.env.TELL) told(`${triangles}: ${index.length / 3} to ${next.length / 3}`);
     if (next.length < index.length) index = next;
   }
-  // From far away only the outline counts.
-  const got = index.length / 3 / triangles;
-  if (rough && (got > 1.3 || got < 0.6))
-    [index] = simplifier.simplifySloppy(mesh.index, mesh.points, 3, null, Math.floor(triangles * 1.3) * 3, 1);
   return compact(mesh, index);
+}
+
+/** Where large triangles have left the slope of the surface they stand for, their own slope counts. */
+function settled(mesh) {
+  const { points, normals, index } = mesh,
+    sum = new Float32Array(points.length);
+  for (let k = 0; k < index.length; k += 3) {
+    const [a, b, c] = [index[k] * 3, index[k + 1] * 3, index[k + 2] * 3];
+    const [ux, uy, uz] = [0, 1, 2].map((n) => points[b + n] - points[a + n]),
+      [wx, wy, wz] = [0, 1, 2].map((n) => points[c + n] - points[a + n]);
+    const way = [uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx];
+    for (const i of [a, b, c]) for (let n = 0; n < 3; n++) sum[i + n] += way[n];
+  }
+  const out = normals.slice();
+  for (let i = 0; i < sum.length; i += 3) {
+    // The other half goes on straight across the middle.
+    if (points[i + 2] === 0) sum[i + 2] = 0;
+    const long = Math.hypot(sum[i], sum[i + 1], sum[i + 2]);
+    if (!long) continue;
+    const agree = (sum[i] * normals[i] + sum[i + 1] * normals[i + 1] + sum[i + 2] * normals[i + 2]) / long;
+    if (agree < 0.9) for (let n = 0; n < 3; n++) out[i + n] = sum[i + n] / long;
+  }
+  return { ...mesh, normals: out };
 }
 
 // ---------------------------------------------------------------- what is seen, and how open it lies
@@ -327,6 +350,21 @@ function turned({ points, normals, kind, triangles }) {
   }
   told(`turned ${count} of ${triangles}`);
 }
+/** Folds up the loose pieces of an object that lie within so much of the middle: the badges on a panel. */
+function unbadged({ points, owners, triangles }, object, wide) {
+  const own = [];
+  for (let t = 0; t < triangles; t++) if (owners[t] === object) own.push(t);
+  const places = new Float32Array(own.length * 9);
+  own.forEach((t, n) => places.set(points.subarray(t * 9, t * 9 + 9), n * 9));
+  const sheet = sheets(places, own.length),
+    far = new Float32Array(own.length);
+  own.forEach((_, n) => {
+    for (const c of [2, 5, 8]) far[sheet[n]] = Math.max(far[sheet[n]], Math.abs(places[n * 9 + c]));
+  });
+  own.forEach((t, n) => {
+    if (far[sheet[n]] < wide) points.fill(0.8, t * 9, t * 9 + 9);
+  });
+}
 /** The triangles that somebody outside can see, with their neighbours. `passes` hide nothing. */
 function seen(mesh, passes) {
   const size = 1200,
@@ -344,7 +382,9 @@ function seen(mesh, passes) {
   });
   return found.map((yes, t) => {
     const [a, b, c] = mesh.index.subarray(t * 3, t * 3 + 3);
-    return +(yes || passes?.(mesh.kinds[a]) || touched[a] + touched[b] + touched[c] > 1);
+    // Black linings right behind a panel would come through it once both have fewer triangles.
+    const beside = mesh.kinds[a] !== parts.trim && touched[a] + touched[b] + touched[c] > 1;
+    return +(yes || passes?.(mesh.kinds[a]) || beside);
   });
 }
 
@@ -412,6 +452,7 @@ function source(model) {
   const grow = model.length / (high[0] - low[0]);
   const middle = [(low[0] + high[0]) / 2, low[1], (wide[0] + wide[1]) / 2];
   for (let i = 0; i < n * 9; i++) points[i] = (points[i] - middle[i % 3]) * grow;
+  if (model.badge) unbadged({ points, kind, owners, triangles: n }, head.objects.indexOf(model.badge.object), model.badge.wide);
   const plane = mirrorPlane(points, kind);
   for (let i = 2; i < n * 9; i += 3) points[i] -= plane;
   const car = { points, normals, kind, owners, triangles: n };
@@ -856,9 +897,13 @@ for (const model of models) {
     wheel: simpler(raw.wheel, 30000, 0.0008),
   };
   /** Each piece without what nobody sees, whether through the windows or not. */
+  const all = built(dense),
+    outside = seen(all);
   const visible = (passes) => {
-    const mesh = built(dense),
-      yes = seen(mesh, passes);
+    const mesh = all,
+      through = passes ? seen(mesh, passes) : outside;
+    // The inner side of a panel lies so close to the outer one that it would come through it.
+    const yes = through.map((yes, t) => (mesh.kinds[mesh.index[t * 3]] === parts.paint ? outside[t] : yes));
     const [half, other, own, inside, ...wheels] = mesh.starts;
     return {
       ...dense,
@@ -882,6 +927,23 @@ for (const model of models) {
   const light = shaded(occluder),
     wheelLight = shaded(copied(dense.wheel, [0, 0.8, 0]));
   told("lit");
+  const outer = built(dense);
+  // Not from below, where a model has no floor.
+  const views = around(90, 0, 1).map((way) => {
+    const size = 900,
+      owner = new Int32Array(size * size);
+    return { ...pictured(outer, way, 145, size, owner), owner };
+  });
+  const seenAs = { [parts.lens]: parts.lamp, [parts.bulb]: parts.red, [parts.inside]: parts.trim, [parts.mirror]: parts.gloss };
+  const skin = meshOf(
+    skinOf(outer, views, [model.length, bounds.high, bounds.wide * 2], 0.02, 0.15),
+    (kind) => (isWheel(kind) ? parts.trim : (seenAs[kind] ?? kind)),
+  );
+  // Behind each wheel its arch is black.
+  skin.points.forEach((z, i) => {
+    if (i % 3 === 2 && skin.wheel[(i / 3) | 0]) skin.points[i] = Math.min(z, raw.hub[2] - 0.06);
+  });
+  told(`skin of ${skin.index.length / 3}`);
   const plate = plated(built(shut), model.plate);
   const withLamp = (own) => (model.lamp ? joined([own, roofLamp(model.lamp)]) : own);
   const sides = { hero: 56, phone: 32, near: 16 };
@@ -901,25 +963,25 @@ for (const model of models) {
     return joined([simpler(metal, budget - tyre.index.length / 3, error, name !== "hero"), tyre]);
   };
   // Grilles and other small black things would take their triangles from the panels.
-  const skin = [parts.paint, parts.glass, parts.lens, parts.red, parts.gloss];
   const shell = (mesh, budget, error, rough) => {
-    if (rough || !mesh.index.length) return simpler(mesh, budget, error, rough);
-    const small = some(mesh, (_, kind) => !skin.includes(kind)),
-      large = some(mesh, (_, kind) => skin.includes(kind));
+    if (!mesh.index.length) return mesh;
+    if (rough) return settled(simpler(mesh, budget, error, rough));
+    const small = some(mesh, (_, kind) => !panels.includes(kind)),
+      large = some(mesh, (_, kind) => panels.includes(kind));
     const share = large.index.length ? 0.3 : 1;
     const trim = simpler(small, budget * share, error * 1.5, false, 9, ["Permissive", "Prune"]);
     return joined([simpler(large, Math.max(budget * 0.6, budget - trim.index.length / 3), error, false, 3), trim]);
   };
   const level = (name) => {
     const [half, own, inside, wheel] = budgets[name];
-    const from = name === "middle" || name === "far" ? shut : open,
-      rough = name === "far" || name === "middle",
-      error = { hero: 0.006, phone: 0.012, near: 0.03, middle: 0.08, far: 0.4 }[name];
+    const rough = name === "far" || name === "middle",
+      from = rough ? { ...shut, half: skin, own: some(shut.own, () => false), inside: some(shut.inside, () => false) } : open,
+      error = { hero: 0.006, phone: 0.012, near: 0.03, middle: 0.03, far: 0.06 }[name];
     return {
       ...from,
       half: shell(from.half, half, error, rough),
       own: withLamp(shell(from.own, own, error, rough)),
-      inside: simpler(from.inside, inside, error * 3, true),
+      inside: simpler(from.inside, inside, error * 3, true, 14),
       wheel: rough ? plainWheel(dense.wheel, raw.hub[1], wheel) : wheelOf(name, wheel, error),
     };
   };
@@ -931,6 +993,7 @@ for (const model of models) {
       name: model.name,
       instead: model.instead,
       cladding: model.cladding,
+      finest: model.finest,
       tint: model.tint,
       size: [model.length, bounds.wide * 2, bounds.high],
       hub: raw.hub,
