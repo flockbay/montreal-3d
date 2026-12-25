@@ -1027,7 +1027,7 @@ export async function start(
       if (lit) far?.water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
     }
     lit = true;
-    const casting = light.refresh(render, work.waiting());
+    const casting = light.refresh(render, work.waiting(), motion.moving);
     if (casting) lens.reset();
     if (dirty || casting || cast) hideUnseen(knowing, camera, casting);
     cast = casting;

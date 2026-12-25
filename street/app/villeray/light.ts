@@ -38,6 +38,8 @@ T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment
 
 export type Sky = keyof typeof skies;
 const softness = [2.2, 1.5];
+// Milliseconds that a change waits for others before the near and the wide map show it.
+const patient = [300, 1500];
 
 /** The width under which a thing falls between the points of a shadow map. */
 export const finest = (map: T.Camera) => 0.2 * (map.userData.texel ?? 0);
@@ -76,7 +78,8 @@ export function daylight(size: number) {
   const stale = [true, true];
   // Which of them were set down elsewhere. These cannot wait.
   const moved = [true, true];
-  let since = Infinity;
+  // Since when each of them waits for what else changes.
+  const since = [Infinity, Infinity];
   const basis = new T.Matrix4();
   function place(i: number, x: number, y: number, z: number, extent: number) {
     const sun = suns[i];
@@ -117,13 +120,19 @@ export function daylight(size: number) {
     },
     /**
      * Readies the maps that have to be drawn again, one in each frame unless they start from
-     * nothing. While more is `coming`, what changed waits for it, though not for long. Says
-     * whether there was one.
+     * nothing. While more is `coming` or the view is `moving`, what changed waits for it, though
+     * not for long. The wide map waits longer: it takes the most work and only shows further off.
+     * Says whether there was one.
      */
-    refresh(render: T.WebGLRenderer, coming = false) {
+    refresh(render: T.WebGLRenderer, coming = false, moving = false) {
       const now = performance.now();
-      if (stale.includes(true)) since = Math.min(since, now);
-      const first = coming && now - since < 300 ? moved.indexOf(true) : stale.indexOf(true);
+      const due = stale.map((old, i) => {
+        if (!old) return false;
+        since[i] = Math.min(since[i], now);
+        const patience = moving ? patient[i] : coming ? patient[0] : 0;
+        return moved[i] || now - since[i] >= patience;
+      });
+      const first = due.indexOf(true);
       if (first < 0) return false;
       const empty = suns.some((s) => !s.shadow.map);
       suns.forEach(({ shadow }, i) => {
@@ -131,8 +140,8 @@ export function daylight(size: number) {
         shadow.map ??= shadowSheet(size);
         shadow.needsUpdate = true;
         stale[i] = moved[i] = false;
+        since[i] = Infinity;
       });
-      if (!stale.includes(true)) since = Infinity;
       return (render.shadowMap.needsUpdate = true);
     },
     /** Moves the shadow maps to the view. */
