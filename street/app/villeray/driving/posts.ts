@@ -13,10 +13,15 @@ const thickness = {
   post: 0.32,
 } as const;
 
-/** Everything thin that stops a car: trees by their height, poles and what else is bolted down. */
-export function* solidPosts(things: Sidewalks, trees: Rows): Generator<Post> {
-  for (const [x, z, tall] of trees)
-    if (tall > 1.5) yield [x, z, Math.min(0.36, 0.05 + tall * 0.018)];
+/** How far from its middle a tree stops a car, by its height. */
+export const trunkOf = (tall: number) => Math.min(0.36, 0.05 + tall * 0.018);
+/**
+ * Everything thin that stops a car: trees by their height, poles and what else is bolted down. Trees
+ * whose thickness in centimetres is known can break.
+ */
+export function* solidPosts(things: Sidewalks, trees: Rows, girths?: readonly number[]): Generator<Post> {
+  for (const [index, [x, z, tall]] of trees.entries())
+    if (tall > 1.5) yield girths ? [x, z, trunkOf(tall), { index, girth: girths[index] }] : [x, z, trunkOf(tall)];
   for (const kind of Object.keys(thickness) as (keyof typeof thickness)[])
     for (const [x, z] of things[kind]) yield [x, z, thickness[kind]];
   for (const [x, z, heading, shelter] of things.buses) {

@@ -367,3 +367,14 @@ export function collide(
   push(tx, tz, rub);
   return -into;
 }
+
+/** Something gives way at a point and takes some speed from a body, which turns towards that side. */
+export function snag(b: Body, [x, z]: [number, number], lost: number) {
+  const pace = Math.hypot(b.vx, b.vz);
+  if (!pace) return;
+  const [ux, uz] = [-b.vx / pace, -b.vz / pace];
+  const arm = (z - b.z) * ux - (x - b.x) * uz;
+  b.vx += ux * lost;
+  b.vz += uz * lost;
+  b.spin += (0.5 * b.mass * lost * arm) / turning(b);
+}

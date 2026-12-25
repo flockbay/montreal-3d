@@ -33,7 +33,9 @@ import {
   type Pole,
 } from "./curb";
 import { pavementHeight, sidewalkRise, type Approach } from "./slabs";
-import { solidPosts } from "./driving/posts";
+import { solidPosts, trunkOf } from "./driving/posts";
+import { fallout } from "./driving/fallout";
+import { lumber, type Lumber } from "./driving/lumber";
 import { lightThings } from "./driving/loose";
 import { carToTake, ride, type Ride } from "./driving/ride";
 import { carSound, noSound, type CarSound } from "./driving/sound";
@@ -496,6 +498,8 @@ export async function start(
     paused = false,
     lookingBack = false,
     trail: ReturnType<typeof whirl> | undefined,
+    // What a car does to trees and shrubs.
+    timber: Lumber | undefined,
     roads: DrivenTown | undefined,
     fenced = false,
     things: ReturnType<typeof lightThings> | undefined;
@@ -1104,6 +1108,7 @@ export async function start(
   /** The traffic and the people go on for a moment. */
   function bustle(dt: number) {
     const { x, z } = wheel?.at.me ?? camera.position;
+    if (!wheel && timber?.advance(dt)) light.renew();
     const honks = life.advance(dt, wheel?.at, x, z, sight, light.direction);
     for (const by of honks) heard?.honk(by);
     heard?.around(dt, { x: camera.position.x, z: camera.position.z, yaw }, {
@@ -1151,8 +1156,13 @@ export async function start(
       at.me.vz *= 0.95;
       changed = true;
     }
-    const fallen = life.tumble(dt);
-    if (rested.length || fallen) light.renew();
+    const felt = timber!.hit(roads!.solid.struck(), at.me);
+    if (felt.broke) sound.snap(felt.broke, at.pace);
+    else if (felt.rustle) sound.rustle(felt.rustle);
+    hit = Math.max(hit, felt.jolt);
+    const fallen = life.tumble(dt),
+      felled = timber!.advance(dt);
+    if (rested.length || fallen || felled) light.renew();
     sound.follow(gauges, {
       honking: keys.has("h") || Boolean(hands?.horn),
       van: life.isVan(at.car),
@@ -1182,6 +1192,7 @@ export async function start(
       thumb ||
       hands?.busy ||
       fallen !== undefined ||
+      felled !== undefined ||
       from.distanceTo(camera.position) > 0.001
     )
       turn();
@@ -1241,13 +1252,24 @@ export async function start(
         (
           around.get(Math.floor(x / cell) + "," + Math.floor(z / cell)) ?? []
         ).map(({ b }) => b),
-      solidPosts(street.things, data.trees),
+      solidPosts(street.things, data.trees, forest.records.map(([, girth]) => girth)),
       crew.solids,
       (x, z) =>
         inside([x, z], data.jarry.pond) ||
         Boolean(far?.solid(x, z)),
     );
     const onRoad = (x: number, z: number) => roads!.under(x, z) === "road";
+    if (!timber) {
+      // The photograph from above shows crowns, and one that hangs over the road has its trunk elsewhere.
+      for (const { x, z, height, index, girth } of trees.yards)
+        if (height > 1.5 && !onRoad(x, z) && !street.fleet.nearby(x, z, 3.2).length)
+          roads.solid.post([x, z, trunkOf(height), { index, girth }]);
+      const air = fallout(phone);
+      timber = lumber(trees, air, roads.level);
+      await poised(air);
+      world.add(air);
+      changed = true;
+    }
     const car =
       carToTake(street.fleet, x, z, reach, onRoad) ??
       (reach < 60
@@ -1316,6 +1338,8 @@ export async function start(
     leaveCar();
     heard?.stop();
     heard = undefined;
+    roads?.solid.stand();
+    if (timber?.stand()) light.renew();
     if (!life.playing()) return;
     life.hush();
     trail?.clear();

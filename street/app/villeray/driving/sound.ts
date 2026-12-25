@@ -148,6 +148,7 @@ export function carSound(
     gear = 1,
     revs = 0,
     lastKnock = 0,
+    lastRustle = 0,
     lastHard = 0;
   let road: Record<"road" | "loose" | "snow" | "wind" | "squeal", Loop> | undefined,
     horn: Loop | undefined,
@@ -454,6 +455,21 @@ export function carSound(
       shot(falls[kind], 0.25 + hard * 0.6, { rate: vary(0.08) });
       shot("thud", 0.1 + hard * 0.3, { rate: 1.25 });
     },
+    /** A trunk of so many centimetres breaks, and its crown comes down. */
+    snap(girth: number, speed: number) {
+      const thick = clamp(girth / 20),
+        hard = clamp(Math.abs(speed) / 14);
+      shot("crack", 0.45 + 0.35 * thick + 0.15 * hard, { rate: vary(0.08) * (1.25 - 0.4 * thick) });
+      shot("rustle", 0.4 + 0.3 * hard, { rate: vary(0.1), wait: 0.05 });
+      shot("rustle", 0.35 + 0.3 * thick, { rate: vary(0.1) * 0.8, wait: 0.45 + 0.03 * girth });
+    },
+    /** Leaves brush along the car or shake above it. */
+    rustle(hard: number) {
+      const now = at.currentTime;
+      if (now - lastRustle < 0.12) return;
+      lastRustle = now;
+      shot("rustle", 0.2 + 0.4 * clamp(hard), { rate: vary(0.15) });
+    },
     /** The engine goes off and the driver gets out. The street goes on. */
     park() {
       if (!engine || over) return;
@@ -499,6 +515,8 @@ export const noSound = (): CarSound => ({
   honk() {},
   knock() {},
   fell() {},
+  snap() {},
+  rustle() {},
   park() {},
   pause() {},
   wake() {},

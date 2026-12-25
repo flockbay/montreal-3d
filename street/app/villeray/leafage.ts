@@ -299,8 +299,18 @@ export const shared = {
   wind: { value: 0 },
 };
 
+// A plant that was run over leans around a line on the ground, by an angle as long as that line.
+const leaning = /* glsl */ `
+attribute vec2 lean;
+vec3 leaned( vec3 p, vec2 by ) {
+  float angle = length( by );
+  if ( angle == 0. ) return p;
+  vec3 k = vec3( by.x, 0., by.y ) / angle;
+  return p * cos( angle ) + cross( k, p ) * sin( angle ) + k * dot( k, p ) * ( 1. - cos( angle ) );
+}
+`;
 /** Where a plant stands, how big it is and its colours, once for each instance. */
-const instance = /* glsl */ `
+const instance = leaning + /* glsl */ `
 attribute vec4 place; // x, y, z and turn
 attribute vec4 build; // radius, height, scale of the leaves, radius of the trunk
 attribute vec3 tintA, tintB;
@@ -310,22 +320,25 @@ varying vec3 vTintA, vTintB;
 varying vec4 vLight;
 varying float vOwn;
 vec3 turned( vec3 p, float a ) { float c = cos( a ), s = sin( a ); return vec3( c * p.x + s * p.z, p.y, c * p.z - s * p.x ); }
+// A place in the world as it would be beside the same plant upright.
+vec3 beside( vec3 p ) { return place.xyz + leaned( p - place.xyz, - lean ); }
 // How deep inside the crown an eye is: 1 at the heart and 0 outside.
 float within( vec3 eye ) {
-  vec3 q = ( eye - place.xyz - vec3( 0., build.y * .6, 0. ) ) / vec3( build.x, build.y * .42, build.x );
+  vec3 q = ( beside( eye ) - place.xyz - vec3( 0., build.y * .6, 0. ) ) / vec3( build.x, build.y * .42, build.x );
   return 1. - smoothstep( .82, 1.02, length( q ) );
 }
-float farness( vec3 eye ) { return distance( eye, place.xyz + vec3( 0., build.y * .5, 0. ) ) / ( 1.2 + .8 * max( build.x, build.y * .4 ) ); }
+float farness( vec3 eye ) { return distance( beside( eye ), place.xyz + vec3( 0., build.y * .5, 0. ) ) / ( 1.2 + .8 * max( build.x, build.y * .4 ) ); }
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
 vec3 sunWay() { mat4 m = directionalShadowMatrix[ 0 ]; return - normalize( vec3( m[ 0 ][ 2 ], m[ 1 ][ 2 ], m[ 2 ][ 2 ] ) ); }
 // The way out of a plant's own crown towards the sun: inside it, light is worked out from the leaves.
 vec3 wayOut( vec3 from, bool wood ) {
   vec3 radii = vec3( build.x, build.y * .44, build.x ) * 1.12;
-  vec3 q = ( from - place.xyz - vec3( 0., build.y * .6, 0. ) ) / radii, d = sunWay(), s = d / radii;
+  vec3 d = sunWay(), own = beside( from );
+  vec3 q = ( own - place.xyz - vec3( 0., build.y * .6, 0. ) ) / radii, s = leaned( d, - lean ) / radii;
   float a = dot( s, s ), b = dot( q, s ), c = dot( q, q ) - 1., root = b * b - a * c;
   float out_ = root < 0. ? - b / a : ( - b + sqrt( root ) ) / a;
   // The picture that throws the shadow stands across the middle of the plant.
-  if ( wood ) out_ = max( root < 0. ? 0. : out_, dot( place.xyz + vec3( 0., build.y * .5, 0. ) - from, d ) + .4 );
+  if ( wood ) out_ = max( root < 0. ? 0. : out_, dot( place.xyz + vec3( 0., build.y * .5, 0. ) - own, leaned( d, - lean ) ) + .4 );
   return d * max( 0., out_ );
 }
 #endif
@@ -465,7 +478,7 @@ export function leafMaterial(map: T.Texture | null, level: "near" | "middle", ki
     shader.vertexShader = swap(shader.vertexShader, {
       common: "#include <common>\nuniform float wind;\nattribute vec4 reach, light;",
       shadowmap_pars_vertex: "#include <shadowmap_pars_vertex>" + instance,
-      beginnormal_vertex: `vec3 objectNormal = normalize( turned( light.xyz, place.w ) + vec3( 0., .45, 0. ) );`,
+      beginnormal_vertex: `vec3 objectNormal = normalize( leaned( turned( light.xyz, place.w ), lean ) + vec3( 0., .45, 0. ) );`,
       begin_vertex: `
         vec3 spread = reach.xyz * build.z;
         #if LEVEL == 0
@@ -475,14 +488,14 @@ export function leafMaterial(map: T.Texture | null, level: "near" | "middle", ki
         spread += gust * ( .09 * beat * vec3( spread.z, .6 * spread.x, - spread.x )
           + .035 * position.y * vec3( sin( wind * 1.3 + position.x * 3. ), 0., cos( wind * 1.1 + position.z * 3. ) ) );
         #endif
-        vec3 transformed = place.xyz + turned( position * build.xyx + spread, place.w );
-        vLight = vec4( mat3( viewMatrix ) * turned( light.xyz, place.w ), light.w );
+        vec3 transformed = place.xyz + leaned( turned( position * build.xyx + spread, place.w ), lean );
+        vLight = vec4( mat3( viewMatrix ) * leaned( turned( light.xyz, place.w ), lean ), light.w );
         vTintA = tintA; vTintB = tintB;
         vOwn = fract( reach.w + place.w );
         ${span(level)}
         float turn = fract( reach.w * 7.31 ), stay = fract( reach.w * 23.7 + place.w );
         bool gone = turn >= come || turn < leave || turn < within( cameraPosition ) || ( bark.w > 0. && stay > bark.w )
-          || distance( cameraPosition, place.xyz + turned( position * build.xyx, place.w ) ) < 1.5 + 2.4 * turn;`,
+          || distance( beside( cameraPosition ), place.xyz + turned( position * build.xyx, place.w ) ) < 1.5 + 2.4 * turn;`,
       project_vertex: `#include <project_vertex>
         if ( gone ) ${nowhere}`,
       shadowmap_vertex: pushed("transformed", false),
@@ -530,10 +543,10 @@ export function woodMaterial(bark: T.Texture | null, level: "near" | "middle") {
     shader.vertexShader = swap(shader.vertexShader, {
       common: "#include <common>\nattribute vec4 reach, light;",
       shadowmap_pars_vertex: "#include <shadowmap_pars_vertex>" + instance,
-      beginnormal_vertex: "vec3 objectNormal = turned( normal, place.w );",
+      beginnormal_vertex: "vec3 objectNormal = leaned( turned( normal, place.w ), lean );",
       begin_vertex: `
-        vec3 transformed = place.xyz + turned( position * build.xyx + reach.xyz * build.w, place.w );
-        vLight = vec4( mat3( viewMatrix ) * turned( light.xyz, place.w ), light.w );
+        vec3 transformed = place.xyz + leaned( turned( position * build.xyx + reach.xyz * build.w, place.w ), lean );
+        vLight = vec4( mat3( viewMatrix ) * leaned( turned( light.xyz, place.w ), lean ), light.w );
         vTintA = vTintB = bark.rgb;
         // Only limbs and trunks are wide enough to carry snow.
         vOwn = smoothstep( .035, .09, length( reach.xyz ) * build.w );
@@ -569,4 +582,4 @@ export function woodMaterial(bark: T.Texture | null, level: "near" | "middle") {
   m.defines = { LEVEL: level === "near" ? 0 : 1 };
   return m;
 }
-export const glsl = { dappled, instance, common, leafLighting, leafColour, pushed, swap };
+export const glsl = { leaning, dappled, instance, common, leafLighting, leafColour, pushed, swap };

@@ -1,9 +1,14 @@
 import type { Point } from "../geo";
-import { collide, rounds, type Body } from "./car.ts";
+import { collide, rounds, snag, type Body } from "./car.ts";
+import { paceLost, paceToBreak } from "./timber.ts";
 
+/** A tree among the posts: its number and the thickness of its trunk in centimetres. */
+export type Rooted = { index: number; girth: number };
+/** A tree that was hit, how hard, by what, and whether it broke. */
+export type Struck = Rooted & { broken: boolean; hard: number; by: Body };
 /** A straight piece of wall, or a post with its radius. */
 export type Wall = [ax: number, az: number, bx: number, bz: number];
-export type Post = [x: number, z: number, radius: number];
+export type Post = [x: number, z: number, radius: number, tree?: Rooted];
 
 const cell = 16;
 const key = (i: number, j: number) => i * 4096 + j;
@@ -12,6 +17,23 @@ const key = (i: number, j: number) => i * 4096 + j;
 export function obstacles() {
   const walls = new Map<number, Wall[]>(),
     posts = new Map<number, Post[]>();
+  // Trees that lie on the ground, and those hit since the last question.
+  const felled = new Set<Post>();
+  let hits: Struck[] = [];
+  /** Breaks a tree that a car runs into fast enough. Says how much speed that took. */
+  function snap(b: Body, post: Post, x: number, z: number) {
+    const [u, v, , tree] = post;
+    if (!tree) return;
+    const pace = Math.hypot(b.vx, b.vz),
+      away = Math.hypot(x - u, z - v) || 1;
+    const into = -(b.vx * (x - u) + b.vz * (z - v)) / away;
+    if (into <= 0 || Math.max(into, pace * 0.6) < paceToBreak(tree.girth)) return;
+    felled.add(post);
+    const lost = Math.min(pace * 0.6, paceLost(tree.girth));
+    hits.push({ ...tree, broken: true, hard: into, by: { ...b } });
+    snag(b, [u, v], lost);
+    return lost;
+  }
   function file<V>(
     map: Map<number, V[]>,
     value: V,
@@ -52,7 +74,18 @@ export function obstacles() {
     posted: (x: number, z: number, room: number) =>
       posts
         .get(key(Math.floor(x / cell), Math.floor(z / cell)))
-        ?.some(([u, v, r]) => Math.hypot(u - x, v - z) < r + room) ?? false,
+        ?.some((p) => Math.hypot(p[0] - x, p[1] - z) < p[2] + room && !felled.has(p)) ?? false,
+    /** The trees that were hit since this was last asked. */
+    struck() {
+      const all = hits;
+      if (all.length) hits = [];
+      return all;
+    },
+    /** Every felled tree stands again. */
+    stand() {
+      felled.clear();
+      hits = [];
+    },
     /** Pushes a car out of all it touches. Returns the hardest knock. */
     meet(b: Body) {
       const k = key(Math.floor(b.x / cell), Math.floor(b.z / cell));
@@ -67,10 +100,23 @@ export function obstacles() {
         const knock = collide(b, undefined, [x, z], [dx / d, dz / d], depth);
         hardest = Math.max(hardest, knock);
         spots = rounds(b);
+        return knock;
       };
-      for (const [x, z, r] of posts.get(k) ?? [])
-        if (Math.abs(x - b.x) + Math.abs(z - b.z) < 9)
-          for (let n = 0; n < spots.length; n++) touch(n, x, z, r);
+      for (const post of posts.get(k) ?? []) {
+        const [x, z, r, tree] = post;
+        if (Math.abs(x - b.x) + Math.abs(z - b.z) >= 9 || felled.has(post)) continue;
+        for (let n = 0; n < spots.length; n++) {
+          const [u, v] = spots[n];
+          const lost = tree && Math.hypot(u - x, v - z) < b.wide + r ? snap(b, post, u, v) : undefined;
+          if (lost !== undefined) {
+            hardest = Math.max(hardest, lost);
+            break;
+          }
+          const by = tree && { ...b },
+            knock = touch(n, x, z, r);
+          if (by && knock && knock > 2) hits.push({ ...tree, broken: false, hard: knock, by });
+        }
+      }
       for (const [ax, az, bx, bz] of walls.get(k) ?? []) {
         const ex = bx - ax,
           ez = bz - az,
@@ -95,7 +141,7 @@ export function obstacles() {
         x = u + ((x - u) / d) * least;
         z = v + ((z - v) / d) * least;
       };
-      for (const [u, v, r] of posts.get(k) ?? []) from(u, v, r + room);
+      for (const p of posts.get(k) ?? []) if (!felled.has(p)) from(p[0], p[1], p[2] + room);
       for (const [ax, az, bx, bz] of walls.get(k) ?? []) {
         const ex = bx - ax,
           ez = bz - az;

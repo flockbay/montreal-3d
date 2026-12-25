@@ -49,6 +49,7 @@ S("chirp-1",high(mono("512108",6.9,.6),2400),out=.3);S("chirp-2",high(mono("5121
 # The two notes of a crossing signal, the one tone here that comes from an electric speaker anyway.
 t=np.arange(int(.42*RATE))/RATE;note=lambda f,a,b:np.where((t>=a)&(t<b),np.sin(2*np.pi*f*(t-a))*np.clip((t-a)/.012,0,1)*np.clip((b-t)/.05,0,1),0)
 S("cuckoo",note(1100,0,.15)+note(880,.2,.4)+.12*note(2200,0,.15)+.12*note(1760,.2,.4),out=.03)
+S("crack",high(mono("109359",.97,.8),45),out=.3);S("rustle",high(mono("106113",0,1.15),120),out=.35)
 MARK=.1
 sheet=[np.zeros(int(MARK*RATE)),np.hanning(33)*.9,np.zeros(int(.15*RATE))];at=sum(map(len,sheet));places={}
 def add(*p):

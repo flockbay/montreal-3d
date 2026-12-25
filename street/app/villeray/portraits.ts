@@ -242,9 +242,9 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
         "#include <shadowmap_pars_vertex>" + glsl.instance + looking + "\nvarying vec2 vTurn, vShown;",
       beginnormal_vertex: "vec3 objectNormal = vec3( 0., 1., 0. );",
       begin_vertex: `
-        vec3 centre = place.xyz + vec3( 0., build.y * .5, 0. );
+        vec3 centre = place.xyz + leaned( vec3( 0., build.y * .5, 0. ), lean );
         float off = distance( cameraPosition, centre );
-        vec3 flat_ = facing( ( cameraPosition - centre ) / off );
+        vec3 flat_ = leaned( facing( leaned( ( cameraPosition - centre ) / off, - lean ) ), lean );
         // In front of whatever stands inside the crown, at the same place on the screen.
         vec3 transformed = mix( centre + flat_, cameraPosition, min( .5, build.x * .45 / off ) );
         vec3 real = centre + flat_;
@@ -308,11 +308,12 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
     vertexShader: `
       attribute vec4 place, build, bark;
       varying float vFull;
+      ${glsl.leaning}
       ${looking}
       void main() {
         vFull = bark.w > 0. ? mix( .25, 1.12, bark.w ) : 1.12;
         vec3 d = normalize( vec3( viewMatrix[ 0 ][ 2 ], viewMatrix[ 1 ][ 2 ], viewMatrix[ 2 ][ 2 ] ) );
-        vec3 p = place.xyz + vec3( 0., build.y * .5, 0. ) + facing( d );
+        vec3 p = place.xyz + leaned( vec3( 0., build.y * .5, 0. ) + facing( leaned( d, - lean ) ), lean );
         gl_Position = projectionMatrix * viewMatrix * vec4( p, 1. );
       }`,
     fragmentShader: `
