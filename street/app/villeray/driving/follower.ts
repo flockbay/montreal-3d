@@ -41,7 +41,8 @@ export function follower(me: Driven, tall: number, town: DrivenTown) {
     backing = 0,
     trauma = 0,
     clock = 0,
-    share = 1;
+    share = 1,
+    calm = false;
   const way = spring(me.heading, 6.2, 1),
     round = spring(0, 4.6, 1),
     lead = spring(0, 5, 1),
@@ -57,6 +58,10 @@ export function follower(me: Driven, tall: number, town: DrivenTown) {
     },
     set view(to: View) {
       view = to;
+    },
+    /** Without shaking, for those it makes sick. */
+    set calm(on: boolean) {
+      calm = on;
     },
     /** Turns the head, in radians to the left and upwards. It stays there for a while. */
     look(aside: number, up: number) {
@@ -79,6 +84,7 @@ export function follower(me: Driven, tall: number, town: DrivenTown) {
     },
     /** Shakes for a moment, more after a harder blow. */
     shake(speed: number) {
+      if (calm) return;
       trauma = Math.min(1, Math.max(trauma, speed * 0.062));
     },
     /** The next picture. `lie` is the body of the car: its height and its slope to the nose and the right. */
@@ -149,7 +155,7 @@ export function follower(me: Driven, tall: number, town: DrivenTown) {
 
       const near = view === "near";
       const facing = way.at + glance + turned;
-      const back = near ? 3.5 : portrait ? 5.9 : 4.7;
+      const back = near ? 3.1 : portrait ? 5.4 : 4.3;
       const far =
         back + long + pace * 0.03 + pull.follow(between(me.pull[0] * 0.1, -0.7, 0.75), dt);
       const up = tall + (near ? 0.42 : portrait ? 1.05 : 0.72) + Math.max(0, long - 2.6) * 0.15;
@@ -159,7 +165,8 @@ export function follower(me: Driven, tall: number, town: DrivenTown) {
         me.z + Math.sin(facing) * flat,
         0.4,
       );
-      const free = Math.max(0.2, town.solid.sight([me.x, me.z], spot) - 0.06);
+      const seen = town.solid.sight([me.x, me.z], spot);
+      const free = seen < 1 ? Math.max(0.2, seen - 0.06) : 1;
       share = free < share ? free : share + (free - share) * ease(3, dt);
       const x = me.x + (spot[0] - me.x) * share,
         z = me.z + (spot[1] - me.z) * share;

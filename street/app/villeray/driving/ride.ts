@@ -145,6 +145,7 @@ export function ride(
     knock: 0,
     kerb: 0,
   };
+  let feet: [number, number, number][] = [];
   let stood: Four | undefined,
     beside: number[] = [];
   /** Worn asphalt and turf are never quite even. */
@@ -179,11 +180,13 @@ export function ride(
   }
   /** Lets the driven car sink and lean on its springs. */
   function settle(dt: number, pull: [number, number], under: Ground) {
-    const ground = wheels(me, half, track).map(
+    const spots = wheels(me, half, track);
+    const ground = spots.map(
       ([x, z]) => town.level(x, z) + uneven(x, z, under) + 0.004,
     ) as Four;
     const steps = ground.map((h, i) => Math.abs(h - (stood?.[i] ?? h)));
     stood = ground;
+    feet = spots.map(([x, z], i) => [x, ground[i], z]);
     gauges.kerb =
       Math.max(...steps) > 0.05
         ? Math.min(1, 0.25 + Math.hypot(me.vx, me.vz) / 16)
@@ -203,6 +206,18 @@ export function ride(
     },
     gauges,
     camera,
+    /** Where the wheels touch the ground: front right, front left, rear right, rear left. */
+    get feet() {
+      return feet;
+    },
+    /** The end of the exhaust. */
+    get pipe(): [number, number, number] {
+      const c = Math.cos(me.heading),
+        s = -Math.sin(me.heading);
+      const u = -me.long - 0.05,
+        v = me.wide * 0.55;
+      return [me.x + c * u - s * v, mine[1] + 0.32, me.z + s * u + c * v];
+    },
     /** Speed ahead, in metres per second. */
     get pace() {
       return speeds(me)[0];

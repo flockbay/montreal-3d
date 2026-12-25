@@ -1,0 +1,330 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  bite,
+  body,
+  drive,
+  driven,
+  redline,
+  speeds,
+} from "./app/villeray/driving/car.ts";
+import { follower } from "./app/villeray/driving/follower.ts";
+import { ride } from "./app/villeray/driving/ride.ts";
+import { suspension } from "./app/villeray/driving/suspension.ts";
+import { drivenTown } from "./app/villeray/driving/town.ts";
+import { trails } from "./app/villeray/driving/trails.ts";
+
+const road = { grip: 1, drag: 0, slope: 0 };
+const still = { pedal: 0, wheel: 0, handbrake: false };
+const rolling = (speed) => {
+  const car = driven(body(0, 0, 0, 2.3, 0.9));
+  car.vx = speed;
+  return car;
+};
+const steps = (seconds, act) => {
+  for (let i = 0; i < seconds * 120; i++) act(1 / 120);
+};
+const degrees = 180 / Math.PI;
+const slip = (car) => {
+  const [ahead, left] = speeds(car);
+  return Math.atan2(left, Math.abs(ahead)) * degrees;
+};
+
+test("a tyre holds best at a small angle and keeps most of its grip when it slides", () => {
+  const angles = Array.from({ length: 90 }, (_, i) => bite(i / degrees));
+  const best = angles.indexOf(Math.max(...angles));
+  assert.ok(best > 4 && best < 13, String(best));
+  assert.ok(angles[60] > 0.7 && angles[60] < 0.95);
+  assert.equal(bite(-0.1), -bite(0.1));
+});
+
+test("the gears go up one by one, and the engine drops back each time", () => {
+  const car = rolling(0),
+    seen = [];
+  let highest = 0;
+  steps(12, (dt) => {
+    drive(car, { ...still, pedal: 1 }, road, dt);
+    highest = Math.max(highest, car.turns);
+    if (seen.at(-1)?.gear !== car.gear)
+      seen.push({ gear: car.gear, turns: car.turns });
+  });
+  assert.deepEqual(
+    seen.map((s) => s.gear),
+    [1, 2, 3, 4],
+  );
+  assert.ok(highest > redline * 0.88 && highest <= redline * 1.03);
+  steps(4, (dt) => drive(car, { ...still, pedal: -1 }, road, dt));
+  assert.equal(car.gear, -1);
+});
+
+test("a light foot changes up early", () => {
+  const car = rolling(0);
+  let most = 0;
+  steps(8, (dt) => {
+    drive(car, { ...still, pedal: 0.35 }, road, dt);
+    most = Math.max(most, car.turns);
+  });
+  assert.ok(car.gear > 1 && most < 4600, String(most));
+});
+
+test("a bend at 50 km/h is held without sliding away", () => {
+  const car = rolling(14);
+  steps(1.6, (dt) => {
+    drive(car, { ...still, pedal: 0.4, wheel: 1 }, road, dt);
+    assert.ok(Math.abs(slip(car)) < 8);
+  });
+  assert.ok(car.heading * degrees > 45);
+});
+
+test("a tap on a key steers less than holding it, and a stick is followed sooner", () => {
+  const turned = (seconds, direct) => {
+    const car = rolling(12);
+    steps(seconds, (dt) => drive(car, { ...still, wheel: 1, direct }, road, dt));
+    return car.steer;
+  };
+  assert.ok(turned(0.08) < turned(0.4) * 0.45);
+  assert.ok(turned(0.12, true) > turned(0.12) * 1.5);
+});
+
+test("a handbrake turn goes on under power, and ends when the wheel is let go", () => {
+  const car = rolling(15);
+  steps(0.6, (dt) => drive(car, { ...still, wheel: 1, handbrake: true }, road, dt));
+  let least = 90;
+  steps(0.8, (dt) => {
+    drive(car, { ...still, pedal: 1, wheel: 1 }, road, dt);
+    least = Math.min(least, -slip(car));
+  });
+  assert.ok(least > 9, `slides at ${least} degrees`);
+  steps(1.2, (dt) => drive(car, { ...still, pedal: 0.4 }, road, dt));
+  assert.ok(Math.abs(slip(car)) < 3, "caught");
+});
+
+test("braking hard in a bend does not spin the car", () => {
+  for (const grip of [1, 0.5]) {
+    const car = rolling(18);
+    steps(0.7, (dt) => drive(car, { ...still, wheel: 1 }, { ...road, grip }, dt));
+    steps(1, (dt) => {
+      drive(car, { ...still, wheel: 1, pedal: -1 }, { ...road, grip }, dt);
+      if (speeds(car)[0] > 4) assert.ok(Math.abs(slip(car)) < 22, String(slip(car)));
+    });
+  }
+});
+
+test("a car thrown sideways settles, whatever the pedals do", () => {
+  for (const pedal of [-1, 0, 1])
+    for (const spin of [-6, 3, 9]) {
+      const car = rolling(9);
+      car.vz = 12;
+      car.spin = spin;
+      steps(5, (dt) => {
+        drive(car, { ...still, pedal }, road, dt);
+        assert.ok([car.x, car.z, car.spin].every(Number.isFinite));
+        assert.ok(Math.abs(car.spin) < 12);
+      });
+      assert.ok(Math.abs(slip(car)) < 5 || Math.hypot(car.vx, car.vz) < 1);
+    }
+});
+
+const flatFour = [0, 0, 0, 0];
+test("the nose rises under power and dives under the brakes, and a bend leans the body outwards", () => {
+  const lean = (pull) => {
+    const it = suspension(0, 0, 0);
+    for (let i = 0; i < 120; i++) it.advance(1 / 60, flatFour, pull, 1.4, 0.7);
+    return it;
+  };
+  assert.ok(lean([6, 0]).lie[1] > 0.01);
+  assert.ok(lean([-10, 0]).lie[1] < -0.02);
+  // A bend to the left: the right side goes down, and its wheels go up into their arches.
+  const bend = lean([0, 9]);
+  assert.ok(bend.lie[2] < -0.03);
+  assert.ok(bend.hop[0] > 0.01 && bend.hop[1] < -0.01);
+});
+
+test("a kerb throws the body up a little, and it comes to rest on it", () => {
+  const it = suspension(0, 0, 0),
+    kerb = [0.14, 0.14, 0.14, 0.14];
+  let highest = 0;
+  for (let i = 0; i < 180; i++) {
+    it.advance(1 / 60, kerb, [0, 0], 1.4, 0.7);
+    highest = Math.max(highest, it.lie[0]);
+    assert.ok(it.hop.every((h) => Math.abs(h) < 0.09));
+  }
+  assert.ok(highest > 0.15 && highest < 0.24);
+  assert.ok(Math.abs(it.lie[0] - 0.14) < 0.002);
+});
+
+const nothing = Array(513 * 449).fill(0);
+const land = (buildings = [], posts = []) =>
+  drivenTown(
+    { walk: [], road: [], junction: [], heights: nothing },
+    () => buildings,
+    posts,
+  );
+const watch = (car, town = land(), portrait = false) => {
+  const camera = follower(car, 1.45, town);
+  return {
+    camera,
+    after(seconds, act = () => {}, around = () => []) {
+      let shot;
+      for (let i = 0; i < seconds * 60; i++) {
+        act(1 / 60);
+        shot = camera.follow(1 / 60, [0, 0, 0], portrait, around);
+      }
+      return shot;
+    },
+  };
+};
+const looks = ({ eye, at }) =>
+  Math.atan2(-(at[2] - eye[2]), at[0] - eye[0]) * degrees;
+
+test("the lens opens and the camera falls back with speed", () => {
+  const car = rolling(0),
+    { after } = watch(car);
+  const rest = after(1);
+  car.vx = 28;
+  const fast = after(3);
+  assert.ok(fast.lens > rest.lens + 8);
+  assert.ok(fast.eye[0] < rest.eye[0] - 0.4);
+  const down = (rest.eye[1] - rest.at[1]) / Math.hypot(rest.at[0] - rest.eye[0]);
+  assert.ok(down > 0.03 && down < 0.12, "nearly level");
+});
+
+test("the camera follows the way of a slide, not the nose", () => {
+  const car = rolling(12),
+    { after } = watch(car);
+  after(0.5);
+  car.heading = 0.9;
+  const shot = after(2);
+  assert.ok(looks(shot) < 0.45 * 0.9 * degrees, String(looks(shot)));
+});
+
+test("in a bend the camera looks to where the car goes", () => {
+  const car = rolling(12);
+  car.spin = 0.8;
+  const straight = watch(rolling(12)).after(1),
+    bend = watch(car).after(1);
+  assert.ok(looks(bend) > looks(straight) + 4);
+});
+
+test("backing up turns the camera round, and setting off brings it back", () => {
+  const car = rolling(-4),
+    { after } = watch(car);
+  assert.ok(after(0.4).eye[0] < 0, "not at once");
+  assert.ok(after(2.5).eye[0] > 4);
+  car.vx = 5;
+  assert.ok(after(2.5).eye[0] < -4);
+});
+
+test("a look aside comes back by itself while driving, a stick at once", () => {
+  const car = rolling(10),
+    { camera, after } = watch(car);
+  camera.look(1.5, 0);
+  assert.ok(Math.abs(looks(after(0.5))) > 60, "stays for a moment");
+  assert.ok(Math.abs(looks(after(4))) < 3);
+  camera.lean(1, 0);
+  assert.ok(Math.abs(looks(after(1))) > 90);
+  camera.lean(0, 0);
+  assert.ok(Math.abs(looks(after(2))) < 3);
+});
+
+test("the camera never stands in a wall, a trunk or a van", () => {
+  const wall = {
+    rings: [
+      [
+        [-9, -6],
+        [-4, -6],
+        [-4, 6],
+        [-9, 6],
+      ],
+    ],
+  };
+  const car = rolling(0);
+  const shut = land([wall]);
+  shut.approach(0, 0);
+  for (let turn = 0; turn < 6.3; turn += 0.3) {
+    const { camera, after } = watch(car, shut);
+    camera.look(turn, 0);
+    const [x, , z] = after(0.3).eye;
+    assert.ok(!(x > -9 && x < -4 && Math.abs(z) < 6), `${x}, ${z}`);
+  }
+  const usual = watch(car).after(1).eye;
+  const [x, , z] = watch(car, land([], [[usual[0], 0.1, 0.3]])).after(1).eye;
+  assert.ok(Math.hypot(x - usual[0], z - 0.1) > 0.6);
+  const van = () => [[usual[0], 0, 0, 2.8, 1, 2.4]];
+  assert.ok(watch(car).after(2, () => {}, van).eye[1] > 2.6);
+});
+
+test("a crash shakes the picture less than a degree or two, and never for those it makes sick", () => {
+  const shaken = (calm) => {
+    const { camera, after } = watch(rolling(0));
+    const rest = after(1);
+    camera.calm = calm;
+    camera.shake(20);
+    let most = 0;
+    for (let i = 0; i < 30; i++) {
+      const shot = after(1 / 60);
+      const tilt = (s) => Math.atan((s.at[1] - s.eye[1]) / 10);
+      most = Math.max(most, Math.abs(shot.lean), Math.abs(tilt(shot) - tilt(rest)));
+    }
+    assert.ok(Math.abs(after(1.5).lean) < 1e-3, "over soon");
+    return most * degrees;
+  };
+  assert.ok(shaken(false) > 0.2 && shaken(false) < 2);
+  assert.ok(shaken(true) < 0.05);
+});
+
+test("the gauges tell what the car does", () => {
+  const row = Float32Array.from([0, 0, 0, 0, 0, 0, 0, 0]);
+  const fleet = {
+    halves: [[2.3, 0.9]],
+    heights: [1.45],
+    row: () => row,
+    nearby: () => [0],
+  };
+  const it = ride(fleet, 0, land(), () => 1);
+  for (let i = 0; i < 70; i++) it.advance(1 / 60, { ...still, pedal: 1 });
+  assert.ok(it.gauges.turns > 2000 && it.gauges.load > 0.8);
+  assert.equal(it.gauges.surface, "grass");
+  assert.ok(it.gauges.pace > 4);
+  for (let i = 0; i < 20; i++) it.advance(1 / 60, { ...still, handbrake: true });
+  assert.ok(it.gauges.handbrake && it.gauges.slip.rear > 2);
+  assert.equal(it.feet.length, 4);
+  const { rolledRear, rolled } = it.helm;
+  it.advance(1 / 60, { ...still, handbrake: true });
+  assert.equal(it.helm.rolledRear, rolledRear, "locked");
+  assert.ok(it.helm.rolled > rolled);
+});
+
+test("sliding tyres smoke and mark the road, rolling ones leave nothing", () => {
+  const dials = {
+    slip: { front: 0, rear: 0 },
+    surface: "road",
+    load: 0,
+  };
+  const count = (gauges, winter = false) => {
+    const it = trails(0.24, 0.17, () => 0.5);
+    let puffs = [],
+      marks = [];
+    for (let i = 0; i < 60; i++) {
+      const x = i * 0.2;
+      const feet = [
+        [x + 1.4, 0, 0.7],
+        [x + 1.4, 0, -0.7],
+        [x - 1.4, 0, 0.7],
+        [x - 1.4, 0, -0.7],
+      ];
+      const made = it.advance(1 / 60, feet, [x - 2.3, 0.3, 0.5], [12, 0], gauges, winter);
+      puffs = puffs.concat(made.puffs);
+      marks = marks.concat(made.marks);
+    }
+    return { puffs, marks };
+  };
+  const calm = count(dials);
+  assert.equal(calm.puffs.length + calm.marks.length, 0);
+  const slide = count({ ...dials, slip: { front: 0, rear: 9 } });
+  assert.ok(slide.puffs.length > 30 && slide.puffs[0].kind === "smoke");
+  assert.ok(slide.marks.length > 50);
+  for (const m of slide.marks.slice(4))
+    assert.ok(Math.abs(m.edges[0][2] - m.edges[1][2]) > 0.15, "as wide as a tyre");
+  assert.ok(count(dials, true).puffs.every((p) => p.kind === "snow"));
+});

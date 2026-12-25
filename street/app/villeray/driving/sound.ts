@@ -59,8 +59,11 @@ export function carSound() {
   const set = (p: AudioParam, value: number, slow = 0.06) =>
     p.setTargetAtTime(value, at.currentTime, slow);
 
+  let resting = false;
   const hidden = () =>
-    void (document.visibilityState === "hidden" ? at.suspend() : at.resume());
+    void (document.visibilityState === "hidden" || resting
+      ? at.suspend()
+      : at.resume());
   document.addEventListener("visibilitychange", hidden);
   void at.resume();
   return {
@@ -104,6 +107,13 @@ export function carSound() {
         const o = tone("sawtooth", f, gain(0.4, mouth));
         o.stop(now + long + 0.3);
       }
+    },
+    /** Browsers play nothing before a key, a click or a tap, which this passes on. */
+    wake: () => void (at.state === "suspended" && !resting && at.resume()),
+    /** Falls silent while the game is paused. */
+    rest(on: boolean) {
+      resting = on;
+      void (on ? at.suspend() : at.resume());
     },
     /** Two things met at this many metres per second. */
     knock(speed: number) {

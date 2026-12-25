@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { frontHeight, search, type Place } from "./geo";
-import { start, type Scene } from "./scene";
+import { start, type Dials, type Helmed, type Scene } from "./scene";
 import {
   evidenceLabel,
   loadTrial,
@@ -45,6 +45,8 @@ const icons = {
   arrow: "M4 12h16 M14 6l6 6-6 6",
   car: "M3 17v-4l2.2-5.4A2 2 0 0 1 7 6.3h10a2 2 0 0 1 1.8 1.3L21 13v4z M3 13h18 M5 17v2 M19 17v2 M7 15h.5 M16.5 15h.5",
   leave: "M14 4h5v16h-5 M4 12h10 M10 8l4 4-4 4",
+  view: "M3 8.5h11v9H3z M14 11.5l7-3v9l-7-3",
+  pause: "M8 5v14 M16 5v14",
   info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 11v6 M12 7v.5",
 };
 function Icon({ id }: { id: keyof typeof icons }) {
@@ -100,15 +102,108 @@ function BikeKey() {
     </div>
   );
 }
+const signs = {
+  cross: "M8.3 8.3l7.4 7.4M15.7 8.3l-7.4 7.4",
+  circle: "M16.4 12a4.4 4.4 0 1 1-8.8 0 4.4 4.4 0 0 1 8.8 0",
+  triangle: "M12 7l4.7 8.3H7.3z",
+  options: "M8 9h8M8 12h8M8 15h8",
+};
+/** A button of a controller, with the sign it carries there. */
+function Button({ on, sign }: { on: Helmed["device"]; sign: string }) {
+  const [name, there] = {
+    door: ["triangle", "Y"],
+    go: ["cross", "A"],
+    leave: ["circle", "B"],
+    pause: ["options", "Menu"],
+    brake: ["L2", "LT"],
+    gas: ["R2", "RT"],
+    view: ["R1", "RB"],
+    horn: ["L3", "LS"],
+    behind: ["R3", "RS"],
+  }[sign]!;
+  if (on !== "playstation") return <kbd>{there}</kbd>;
+  if (!(name in signs)) return <kbd>{name}</kbd>;
+  return (
+    <kbd className={s.sign}>
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        role="img"
+        aria-label={name}
+      >
+        <circle cx="12" cy="12" r="10.6" strokeWidth="1.2" opacity=".55" />
+        <path d={signs[name as keyof typeof signs]} />
+      </svg>
+    </kbd>
+  );
+}
+const deeds: [deed: string, keys: string[], sign: string][] = [
+  ["Accelerate", ["W"], "gas"],
+  ["Brake and reverse", ["S"], "brake"],
+  ["Steer", ["A", "D"], "left stick"],
+  ["Look around", ["Drag"], "right stick"],
+  ["Handbrake", ["Space"], "go"],
+  ["Change camera", ["V"], "view"],
+  ["Look back", ["C"], "behind"],
+  ["Horn", ["H"], "horn"],
+  ["Get in or out", ["E"], "door"],
+];
+/** The still streets, with what each key or button does. */
+function Pause({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
+  const held = device !== "keys";
+  return (
+    <div className={s.pause} role="dialog" aria-label="Paused">
+      <h2>Paused</h2>
+      <dl>
+        {deeds.map(([deed, keys, sign]) => (
+          <div key={deed}>
+            <dt>{deed}</dt>
+            <dd>
+              {!held ? (
+                keys.map((k) => <kbd key={k}>{k}</kbd>)
+              ) : sign.includes(" ") ? (
+                sign[0].toUpperCase() + sign.slice(1)
+              ) : (
+                <Button on={device} sign={sign} />
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className={s.choices}>
+        <button autoFocus onClick={() => scene.pause(false)}>
+          {held && <Button on={device} sign="go" />} Drive on
+        </button>
+        <button onClick={() => scene.quit()}>
+          {held && <Button on={device} sign="leave" />} Back to the map
+        </button>
+      </div>
+    </div>
+  );
+}
 /** The controls of a car: a pad for one thumb, pedals for the other, or a reminder of the keys. */
-function Wheel({ scene, children }: { scene: Scene; children: ReactNode }) {
+function Wheel({
+  scene,
+  helmed: { device, paused, silent },
+  children,
+}: {
+  scene: Scene;
+  helmed: Helmed;
+  children: ReactNode;
+}) {
   const start = useRef(0);
   const [turn, setTurn] = useState(0);
   const steer = (to: number) => {
     const held = Math.max(-1, Math.min(1, to));
     setTurn(held);
-    // The wheel turns to the left for a thumb that goes left.
-    scene.steer(-held);
+    // The wheel turns to the left for a thumb that goes left, and finely near the middle.
+    scene.steer(-held * (0.45 + 0.55 * Math.abs(held)));
   };
   const pedal = (key: "w" | "s" | " " | "h") => ({
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
@@ -119,46 +214,74 @@ function Wheel({ scene, children }: { scene: Scene; children: ReactNode }) {
     onPointerCancel: () => scene.hold(key, false),
     onContextMenu: (e: MouseEvent) => e.preventDefault(),
   });
+  const held = device !== "keys";
   return (
     <>
       <div className={s.dash}>{children}</div>
-      <p className={s.keys}>
-        <kbd>W</kbd>
-        <kbd>A</kbd>
-        <kbd>S</kbd>
-        <kbd>D</kbd> drive <kbd>Space</kbd> handbrake <kbd>H</kbd> horn{" "}
-        <kbd>E</kbd> get out
-      </p>
-      <div
-        className={s.pad}
-        aria-label="Steering"
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          start.current = e.clientX;
-        }}
-        onPointerMove={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId))
-            steer((e.clientX - start.current) / 52);
-        }}
-        onLostPointerCapture={() => steer(0)}
-        onPointerCancel={() => steer(0)}
-      >
-        <i style={{ transform: `translateX(${turn * 44}px)` }} />
-      </div>
-      <div className={s.pedals}>
-        <button aria-label="Handbrake" {...pedal(" ")}>
-          Drift
-        </button>
-        <button aria-label="Horn" {...pedal("h")}>
-          Horn
-        </button>
-        <button aria-label="Brake and reverse" {...pedal("s")}>
-          Brake
-        </button>
-        <button aria-label="Accelerate" {...pedal("w")}>
-          Gas
-        </button>
-      </div>
+      {paused ? (
+        <Pause scene={scene} device={device} />
+      ) : (
+        <>
+          <p className={s.keys} key={device} data-pad={held}>
+            {held ? (
+              <>
+                <Button on={device} sign="brake" />
+                <Button on={device} sign="gas" /> drive
+                <Button on={device} sign="go" /> handbrake
+                <Button on={device} sign="view" /> camera
+                <Button on={device} sign="door" /> get out
+              </>
+            ) : (
+              <>
+                <kbd>W</kbd>
+                <kbd>A</kbd>
+                <kbd>S</kbd>
+                <kbd>D</kbd> drive <kbd>Space</kbd> handbrake <kbd>V</kbd>{" "}
+                camera <kbd>H</kbd> horn <kbd>E</kbd> get out
+              </>
+            )}
+          </p>
+          {silent && (
+            <p className={s.silent} role="status">
+              Tap the screen or press a key to hear the car
+            </p>
+          )}
+        </>
+      )}
+      {!held && !paused && (
+        <>
+          <div
+            className={s.pad}
+            aria-label="Steering"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              start.current = e.clientX;
+            }}
+            onPointerMove={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId))
+                steer((e.clientX - start.current) / 52);
+            }}
+            onLostPointerCapture={() => steer(0)}
+            onPointerCancel={() => steer(0)}
+          >
+            <i style={{ transform: `translateX(${turn * 44}px)` }} />
+          </div>
+          <div className={s.pedals}>
+            <button aria-label="Handbrake" {...pedal(" ")}>
+              Drift
+            </button>
+            <button aria-label="Horn" {...pedal("h")}>
+              Horn
+            </button>
+            <button aria-label="Brake and reverse" {...pedal("s")}>
+              Brake
+            </button>
+            <button aria-label="Accelerate" {...pedal("w")}>
+              Gas
+            </button>
+          </div>
+        </>
+      )}
     </>
   );
 }
@@ -195,8 +318,12 @@ export default function Viewer() {
     [walking, walk] = useState(false),
     [error, fail] = useState(false);
   const [driving, drive] = useState(false);
-  const speed = useRef<HTMLElement>(null),
-    pace = useRef(0);
+  const dash = useRef<HTMLOutputElement>(null);
+  const [helmed, setHelmed] = useState<Helmed>({
+    device: "keys",
+    paused: false,
+    silent: false,
+  });
   const [bikes, ride] = useState(false),
     [parking, park] = useState(true),
     [markings, mark] = useState(true);
@@ -220,6 +347,14 @@ export default function Viewer() {
     // The cover waits for the whole view, or for whoever wants to move before that.
     const uncover = () => cover(false);
     canvas.current!.addEventListener("whole", uncover, { once: true, signal });
+    canvas.current!.addEventListener(
+      "helm",
+      (e) => {
+        setHelmed((e as CustomEvent<Helmed>).detail);
+        uncover();
+      },
+      { signal },
+    );
     const lost = () => {
       const again = () => {
         if (document.visibilityState === "hidden") return;
@@ -244,14 +379,21 @@ export default function Viewer() {
             show("");
             pick(p);
           },
-          (a, flat, street, going) => {
+          (a, flat, street, going?: Dials) => {
             if (compass.current)
               compass.current.style.transform = "rotate(" + a + "rad)";
             setFlat(flat);
             walk(street);
             drive(going !== undefined);
-            pace.current = Math.round(Math.abs(going ?? 0) * 3.6);
-            if (speed.current) speed.current.textContent = String(pace.current);
+            if (!going || !dash.current) return;
+            const { pace, gear, revs } = going;
+            const [bar, speed, , cog] = dash.current.children;
+            speed.textContent = String(Math.round(Math.abs(pace) * 3.6));
+            cog.textContent = gear < 0 ? "R" : String(gear);
+            (bar as HTMLElement).style.setProperty(
+              "--revs",
+              Math.min(1, revs).toFixed(3),
+            );
           },
           controller.signal,
           trial?.observations,
@@ -680,9 +822,11 @@ export default function Viewer() {
               </p>
               <p>
                 Press Drive to take the nearest parked car. Use W, A, S and D or
-                the arrow keys, the space bar for the handbrake and H for the
-                horn. E gets you out, and into another car when you stand beside
-                it. On a phone, slide a thumb on the pad to steer.
+                the arrow keys, the space bar for the handbrake, V for another
+                camera and H for the horn. E gets you out, and into another car
+                when you stand beside it. P pauses and shows every key. On a
+                phone, slide a thumb on the pad to steer. A PS5 or Xbox
+                controller works too: connect it and press any button.
               </p>
               <p>
                 These drafts use street photos by the Ville de Montréal and
@@ -1004,15 +1148,32 @@ export default function Viewer() {
             void scene.drive();
           }}
         >
-          <Icon id="car" />
+          {helmed.device === "keys" ? (
+            <Icon id="car" />
+          ) : (
+            <Button on={helmed.device} sign="door" />
+          )}
           Drive
         </button>
       )}
       {scene && driving && (
-        <Wheel scene={scene}>
-          <output className={s.speed} aria-label="Speed">
-            <b ref={speed}>{pace.current}</b> km/h
+        <Wheel scene={scene} helmed={helmed}>
+          <output className={s.speed} aria-label="Speed" ref={dash}>
+            <i aria-hidden />
+            <b>0</b>
+            <small>km/h</small>
+            <em aria-label="Gear">1</em>
           </output>
+          <button
+            title="Change camera (V)"
+            aria-label="Change camera"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              scene.changeView();
+            }}
+          >
+            <Icon id="view" />
+          </button>
           <button
             title="Get out (E)"
             aria-label="Get out"
