@@ -80,6 +80,13 @@ test("a camera flies over a low fence, not through a tall one", () => {
   assert.equal(fence("wire", { tall: 2.4 }).sight([-3, 0], [3, 0]), 0.5);
   assert.deepEqual(fence("wire", { tall: 1.2 }).clear(0.1, 0, 0.4), [0.1, 0]);
 });
+test("someone on foot is held by a low fence until it is gone, and steps over a kerb", () => {
+  const town = fence("wire", { tall: 1.2 });
+  assert.deepEqual(town.hold(0.1, 0, 0.4), [0.4, 0]);
+  roll(town, car(12));
+  assert.deepEqual(town.hold(0.1, 0, 0.4), [0.1, 0]);
+  assert.deepEqual(fence("wire", { tall: 0.3 }).hold(0.1, 0, 0.4), [0.1, 0]);
+});
 test("breaking something dents the car a little, through the same dents as a crash", () => {
   const plan = { walk: [], road: [], junction: [], heights: new Array(4096).fill(0) };
   const town = drivenTown(plan, () => [], []);

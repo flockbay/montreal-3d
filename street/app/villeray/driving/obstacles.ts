@@ -28,6 +28,8 @@ const own = outline(),
   none: never[] = [];
 /** A walker sees over what is lower, and a camera flies over it. */
 const eyeLevel = 1.45;
+/** Someone on foot steps over what is lower. */
+const kneeHigh = 0.45;
 const overlooked = (frail?: Frail) => frail !== undefined && frail.tall < eyeLevel;
 
 /** The hardest of the touches from `first` on. */
@@ -134,6 +136,28 @@ export function obstacles() {
   // Wider than any car and as far as the camera stays behind it, so that one look at the square
   // under its middle is enough.
   const margin = 9;
+  /** The nearest place with so much room around it, among all that is at least so tall. */
+  function roomAt(x: number, z: number, room: number, tall: number): Point {
+    const k = key(Math.floor(x / cell), Math.floor(z / cell));
+    const passes = (frail?: Frail) => frail !== undefined && frail.tall < tall;
+    const from = (u: number, v: number, least: number) => {
+      const d = Math.hypot(x - u, z - v);
+      if (d >= least || !d) return;
+      x = u + ((x - u) / d) * least;
+      z = v + ((z - v) / d) * least;
+    };
+    for (const p of posts.get(k) ?? none) if (!gone(p) && !passes(p[5])) from(p[0], p[1], p[2] + room);
+    for (const w of walls.get(k) ?? none) {
+      if (passes(w[4]) || torn.has(w)) continue;
+      const [ax, az, bx, bz] = w;
+      const ex = bx - ax,
+        ez = bz - az;
+      const t = ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez);
+      const on = Math.max(0, Math.min(1, t));
+      from(ax + ex * on, az + ez * on, room);
+    }
+    return [x, z];
+  }
   return {
     outline(ring: Point[]) {
       ring.forEach((a, i) => {
@@ -223,27 +247,10 @@ export function obstacles() {
       if (alone.count) alone.solve();
       return hardest;
     },
-    /** The nearest place with so much room around it, for something light like a camera. */
-    clear(x: number, z: number, room: number): Point {
-      const k = key(Math.floor(x / cell), Math.floor(z / cell));
-      const from = (u: number, v: number, least: number) => {
-        const d = Math.hypot(x - u, z - v);
-        if (d >= least || !d) return;
-        x = u + ((x - u) / d) * least;
-        z = v + ((z - v) / d) * least;
-      };
-      for (const p of posts.get(k) ?? []) if (!gone(p) && !overlooked(p[5])) from(p[0], p[1], p[2] + room);
-      for (const w of walls.get(k) ?? []) {
-        if (overlooked(w[4]) || torn.has(w)) continue;
-        const [ax, az, bx, bz] = w;
-        const ex = bx - ax,
-          ez = bz - az;
-        const t = ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez);
-        const on = Math.max(0, Math.min(1, t));
-        from(ax + ex * on, az + ez * on, room);
-      }
-      return [x, z];
-    },
+    /** The nearest place with so much room around it, for something light like a camera, which flies over low things. */
+    clear: (x: number, z: number, room: number) => roomAt(x, z, room, eyeLevel),
+    /** The nearest place with so much room around it for someone on foot, whom low barriers stop too. */
+    hold: (x: number, z: number, room: number) => roomAt(x, z, room, kneeHigh),
     /** How far a straight look goes before a wall ends it, as a share of its length. */
     sight(from: Point, to: Point) {
       let share = 1;
