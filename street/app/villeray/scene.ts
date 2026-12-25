@@ -929,7 +929,9 @@ export async function start(
       const place = { x: t.x, z: t.z };
       const [first, ...others] = dressing(place);
       first();
-      surround(t.x, t.z);
+      // Fronts take a moment to make, so a car has them made where it will be by then.
+      const lead = wheel ? T.MathUtils.clamp(wheel.at.pace * 1.5, -30, 30) : 0;
+      surround(t.x - Math.sin(yaw) * lead, t.z - Math.cos(yaw) * lead);
       arrived = true;
       center = [t.x, t.z];
       const { approaches } = close!;
