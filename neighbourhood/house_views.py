@@ -31,6 +31,7 @@ PORCH = 2.6
 BESIDE = 0.2
 ENOUGH = 0.7  # share of the photos that settles which one the others follow
 SHRUNK = 2  # photos are matched at half size
+ASTRAY = 10  # metres between the solved place of a photo and its GPS that leave neither to trust
 
 
 def houses(rows):
@@ -146,9 +147,17 @@ def oriented(paths):
     return oriented_records({k: json.loads(p.read_bytes()) for k, p in paths.items()})
 
 
+def astray(meta):
+    """Whether a photo was solved far from where its own GPS put it, as happens at street corners."""
+    if "geometry" not in meta or not projection.solved(meta):
+        return False
+    recorded = projection.MTM.transform(*json.loads(meta["geometry"])["coordinates"])
+    return math.dist(recorded, projection.MTM.transform(meta["lon"], meta["lat"])) > ASTRAY
+
+
 def oriented_records(records):
-    """Camera records, borrowing a tilt from the same drive where one is an outlier."""
-    records = dict(records)
+    """Camera records in a known place, borrowing a tilt from the same drive where one is an outlier."""
+    records = {k: m for k, m in records.items() if not astray(m)}
     pilots = {k: m for k, m in records.items() if m.get("model") == "Pilot Era"}
     tilts = {k: projection.camera_rotation(m) for k, m in pilots.items()}
     for key, m in pilots.items():
