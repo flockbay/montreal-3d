@@ -28,6 +28,9 @@ BUILD = os.environ.get("BUILD_FOLDER")
 WORK = Path(BUILD) / "work" if BUILD else ROOT / "runs/district" if PILOT else AREA_RUNS / "work"
 # What visitors download. Each area has the same files under its own `base`.
 PUBLIC = Path(BUILD) / "public" if BUILD else ROOT / ("street/public" + HERE["base"])
+# The homes drawn from photos and the photos' credits. Outside the pilot, `build_area` carries the drawings to the viewer.
+DRAWN = PUBLIC / "district/facades.bin" if PILOT else WORK / "drawn.bin"
+CREDITS = PUBLIC / "district-sources.txt"
 # Facts about the place that the viewer reads on arrival: its outline, stations and street works.
 PLACE = PUBLIC / "place"
 # Files that cover the whole city, shared by every area.

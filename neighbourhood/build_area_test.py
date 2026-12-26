@@ -1,4 +1,8 @@
+import gzip
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -80,6 +84,33 @@ class Code(unittest.TestCase):
         self.assertLessEqual({"crown_sizes.py", "yard_trees.py", "area.py"}, names)
         self.assertNotIn("roofs.py", names)
         self.assertIn("facades.ts", {p.name for p in code_files("street/homes.mjs")})
+
+
+class Publish(unittest.TestCase):
+    """The step that carries drawn homes to the viewer, in an area and a folder of their own."""
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (self.root / "work/public").mkdir(parents=True)
+        for name in ("district", "streets", "shops"):
+            (self.root / f"work/public/{name}.bin").write_bytes(b"map")
+
+    def published(self):
+        code = "from neighbourhood.build_area import *; publish(); print(next(s.reads[-1].name for s in steps() if s.name == 'publish'))"
+        env = os.environ | {"AREA": "petite-patrie", "BUILD_FOLDER": str(self.root)}
+        last = subprocess.run([sys.executable, "-c", code], env=env, check=True, capture_output=True, text=True).stdout.strip()
+        return json.loads(gzip.decompress((self.root / "public/district/facades.bin").read_bytes())), last
+
+    def test_an_area_without_drawn_homes_gets_an_empty_list_and_a_place_for_credits(self):
+        self.assertEqual(self.published(), ([], "shops.bin"))
+        self.assertIn("La Petite-Patrie", (self.root / "public/district-sources.txt").read_text())
+
+    def test_drawn_homes_and_their_credits_outlast_another_build(self):
+        self.published()
+        (self.root / "work/drawn.bin").write_bytes(gzip.compress(b'[{"name": "1 rue A"}]'))
+        (self.root / "public/district-sources.txt").write_text("someone")
+        self.assertEqual(self.published(), ([{"name": "1 rue A"}], "drawn.bin"))
+        self.assertEqual((self.root / "public/district-sources.txt").read_text(), "someone")
 
 
 if __name__ == "__main__":

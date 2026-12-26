@@ -76,12 +76,13 @@ if __name__ == "__main__":
     import gzip
 
     from neighbourhood.home_heights import PUBLIC as DISTRICT, save
-    from neighbourhood.house_release import PUBLIC
+    from neighbourhood.area import DRAWN
+    from neighbourhood.house_release import earlier
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("roots", type=Path, nargs="+", help="house folders, each with a matching `-run` folder")
     args = parser.parse_args()
-    drawn = {d["name"] for d in json.loads(gzip.decompress((PUBLIC / "district/facades.bin").read_bytes()))}
+    drawn = {d["name"] for d in earlier(DRAWN)}
     for root in args.roots:
         run(root, drawn)
     district = json.loads(gzip.decompress(DISTRICT.read_bytes()))

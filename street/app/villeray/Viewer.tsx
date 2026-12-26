@@ -1252,7 +1252,17 @@ export default function Viewer() {
                 <a href="https://creativecommons.org/licenses/by-sa/4.0/">
                   CC BY-SA 4.0
                 </a>
-                . See the <a href="/district-sources.txt">image credits</a>.
+                . See the <a href="/district-sources.txt">image credits</a>
+                {area.base && (
+                  <>
+                    {" "}
+                    and{" "}
+                    <a href={`${area.base}/district-sources.txt`}>
+                      those of {area.name}
+                    </a>
+                  </>
+                )}
+                .
               </p>
               <p className={s.credits}>
                 Adapted from Ville de Montréal, CMM and © Gouvernement du

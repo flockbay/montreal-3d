@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import shapely as sh
 
-from neighbourhood import house_climb, house_lane
+from neighbourhood import area, house_climb, house_lane
 from neighbourhood.avenue_release import driveways, rings, upper_floor
 from neighbourhood.avenue_seams import end_returns, footprint
 from neighbourhood.blind_review import compile_mesh
@@ -23,7 +23,6 @@ from neighbourhood.house_review import elevations
 from neighbourhood.house_roofs import cover
 from neighbourhood.house_trim import merged
 
-PUBLIC = Path(__file__).resolve().parents[1] / "street/public"
 # Homes reach the back of their lot, so each one keeps its own height to the lane.
 LOT = 26
 WING = 90
@@ -364,6 +363,11 @@ def published(drawings, refused):
     return [d for d in drawings if d["name"] not in refused]
 
 
+def earlier(path):
+    """The homes drawn before, none in an area that has no drawn home yet."""
+    return json.loads(gzip.decompress(path.read_bytes())) if path.exists() else []
+
+
 def kept(drawings, asked, drawn):
     """Earlier drawings that stay: homes nobody asked for, and hand-checked ones the photos could not replace."""
     return [d for d in drawings if d["name"] not in asked or not d.get("read") and d["name"] not in drawn]
@@ -398,10 +402,9 @@ def surveyed(roots):
 
 
 def release(streets, refused=()):
-    district = json.loads(gzip.decompress((PUBLIC / "district/district.bin").read_bytes()))
+    district = json.loads(gzip.decompress((area.PUBLIC / "district/district.bin").read_bytes()))
     roofs = {r["id"]: r for r in district["buildings"]}
     streetside = District(district)
-    target, credits = PUBLIC / "district/facades.bin", PUBLIC / "district-sources.txt"
     added, ids, names = [], {}, []
     fronts, houses = set(), {}
     read = {root: merged(run) for root, run in streets}
@@ -451,7 +454,7 @@ def release(streets, refused=()):
     asked = {
         r["name"] for root, _ in streets for r in json.loads((root / "input.json").read_bytes())
     }
-    current = kept(json.loads(gzip.decompress(target.read_bytes())), asked, {d["name"] for d in added})
+    current = kept(earlier(area.DRAWN), asked, {d["name"] for d in added})
     for d in current:
         if d["roof"] in groups:
             groups[d["roof"]].append(d)
@@ -466,8 +469,8 @@ def release(streets, refused=()):
     if cuts > CUTS:
         raise ValueError(f"{cuts} driveways and wells below grade, and the viewer can cut {CUTS}")
     combined = json.dumps(rounded([without_slivers(d) for d in current + added]), allow_nan=False, separators=(",", ":")).encode()
-    target.write_bytes(gzip.compress(combined, mtime=0))
-    credits.write_text(attribution(credits.read_text(), names, ids))
+    area.DRAWN.write_bytes(gzip.compress(combined, mtime=0))
+    area.CREDITS.write_text(attribution(area.CREDITS.read_text(), names, ids))
     print(len(current), "kept,", len(added), "walls added at", len({d["name"] for d in added}), "addresses")
 
 
