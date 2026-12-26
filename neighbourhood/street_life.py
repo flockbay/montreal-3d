@@ -17,7 +17,7 @@ import numpy as np
 import shapely as sh
 import shapely.ops
 
-from neighbourhood import area, clear_ways, cycle_lanes
+from neighbourhood import area, clear_ways, cycle_lanes, seam
 from neighbourhood.area import E, N
 
 PUBLIC = area.PUBLIC / "district"
@@ -118,7 +118,7 @@ class Sources:
         self.transform = Transformer.from_crs(4326, 2950, always_xy=True).transform
         read = lambda n: json.loads(gzip.open(PUBLIC / f"{n}.bin").read())
         self.map, self.streets = read("district"), read("streets")
-        self.edge = sh.Polygon(self.map["boundary"][0]).buffer(10)
+        self.edge = seam.local(seam.reach())
         self.osm = json.loads((folder / "osm.json").read_text())["elements"]
         self.foot = json.loads(
             (area.PARKS / "district-osm.json").read_text()
@@ -1074,7 +1074,7 @@ def build(folder):
 
     # No two cars share the same ground, wherever they came from.
     clear = []
-    within = sh.Polygon(src.map["boundary"][0])
+    within = seam.local(seam.view())
     prints = [rectangle(np.array(c[:2]), c[2], MODELS[c[3]][1], MODELS[c[3]][2]) for c in cars]
     print_tree = sh.STRtree(prints)
     # Nor does one stand or drive on a cycle lane; a mirror may hang over its line.
