@@ -124,6 +124,8 @@ export function relief(
   shape.setAttribute("position", new T.Float32BufferAttribute(position, 3));
   shape.setIndex(index);
   shape.computeVertexNormals();
+  // `height` stays as long as the page, and would keep these lists with it.
+  position.length = index.length = 0;
   return { shape, height };
 }
 

@@ -263,6 +263,8 @@ function bankMesh(
     const side = facing.getY(i) < 0 ? -1 : 1;
     if (n) facing.setXYZ(i, n[0] * side, n[1] * side, n[2] * side);
   });
+  // The material's shader function would keep these lists with it.
+  position.length = uv.length = slopes.length = 0;
   const material = new T.MeshLambertMaterial({ side: T.DoubleSide });
   material.customProgramCacheKey = () => "bank";
   material.onBeforeCompile = (shader) => {

@@ -16,20 +16,35 @@ const cell = 16;
 
 /** Finds which outlines cover a point. */
 export function covers(outlines: Rings[]) {
-  const squares = new Map<number, Rings[]>();
-  const key = (i: number, j: number) => i * 4096 + j;
-  for (const rings of outlines) {
-    const [x0, z0, x1, z1] = ringBounds(rings);
-    for (let i = Math.floor(x0 / cell); i * cell <= x1; i++)
-      for (let j = Math.floor(z0 / cell); j * cell <= z1; j++) {
-        const k = key(i, j);
-        squares.set(k, [...(squares.get(k) ?? []), rings]);
-      }
-  }
-  return (x: number, z: number) =>
-    squares
-      .get(key(Math.floor(x / cell), Math.floor(z / cell)))
-      ?.some((rings) => inside([x, z], rings)) ?? false;
+  if (!outlines.length) return () => false;
+  const spans = outlines.map((rings) => ringBounds(rings).map((v) => Math.floor(v / cell)));
+  const least = (k: number) => spans.reduce((v, s) => Math.min(v, s[k]), Infinity),
+    most = (k: number) => spans.reduce((v, s) => Math.max(v, s[k]), -Infinity);
+  const west = least(0),
+    north = least(1),
+    wide = most(2) - west + 1,
+    deep = most(3) - north + 1;
+  // The outlines of all squares in one list, square after square, and where each square's begin.
+  const from = new Uint32Array(wide * deep + 1);
+  const each = (use: (square: number, n: number) => void) =>
+    spans.forEach(([x0, z0, x1, z1], n) => {
+      for (let i = x0; i <= x1; i++)
+        for (let j = z0; j <= z1; j++) use((i - west) * deep + j - north, n);
+    });
+  each((square) => from[square + 1]++);
+  for (let i = 1; i < from.length; i++) from[i] += from[i - 1];
+  const list = new Uint32Array(from[wide * deep]),
+    next = from.slice();
+  each((square, n) => (list[next[square]++] = n));
+  return (x: number, z: number) => {
+    const i = Math.floor(x / cell) - west,
+      j = Math.floor(z / cell) - north;
+    if (!(i >= 0 && j >= 0 && i < wide && j < deep)) return false;
+    const square = i * deep + j;
+    for (let k = from[square]; k < from[square + 1]; k++)
+      if (inside([x, z], outlines[list[k]])) return true;
+    return false;
+  };
 }
 
 /** The plain city around the map, which has no outlines of streets. */
