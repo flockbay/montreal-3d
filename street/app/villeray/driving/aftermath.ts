@@ -1,17 +1,22 @@
 import * as T from "three";
 import type { Fallout } from "./fallout.ts";
+import { sternEngined } from "./faults.ts";
 import type { Pile } from "./pile.ts";
-import type { Fleet } from "./ride.ts";
+import type { Fleet, Ride } from "./ride.ts";
 import type { Sparks } from "./sparks.ts";
 import type { Puff } from "./trails.ts";
 
 const splinters = ["#dfe9e6", "#a9c0ba", "#f4faf8"].map((c) => new T.Color(c)),
   scraps = ["#0c0d0f", "#17181a", "#8d9093", "#2a2c2f"].map((c) => new T.Color(c));
-/** From here on a pushed-in front lets off steam, and further on smoke. */
-const steams = 0.5,
-  smokes = 0.85;
+/** From here on a radiator lets off steam, and an engine smoke. */
+const steams = 0.4,
+  smokes = 0.6;
 /** So many seconds after the last hit the steam begins, and takes as long again to thicken. */
 const calm = 1.5;
+
+const still = { vx: 0, vz: 0 };
+/** The car that someone drives. */
+type Driver = Pick<Ride, "car" | "me" | "feet" | "gauges">;
 
 /** What crashes throw about: sparks, glass, scraps of plastic, and the steam of a broken engine. */
 export function aftermath(
@@ -28,6 +33,7 @@ export function aftermath(
     now = 0;
   // When each car was last hit.
   const struck = new Map<number, number>();
+  let mine: Driver | undefined;
   function throwAbout(dt: number) {
     for (let i = 0; i < pile.clashing; i++) {
       const { x, y, z, nx, nz, hard, rub, vx, vz, glass, a, b } = pile.clashes[i];
@@ -60,42 +66,75 @@ export function aftermath(
       if (glass) throwOff(Math.round(Math.min(70, hard * 4)), splinters, 0.018, 0.95);
     }
   }
-  /** Steam or smoke over the bonnets of the worst ones nearby. */
+  /** A bare rim strikes sparks from the road. */
+  function strike(dt: number, { car, me, feet, gauges }: Driver) {
+    const pace = Math.hypot(me.vx, me.vz),
+      faults = fleet.marks?.harm(car)?.faults;
+    if (!gauges.ails?.flat || !faults || pace < 7 || gauges.surface === "grass" || gauges.grip < 0.75) return;
+    faults.tyres.forEach((t, i) => {
+      const many = t >= 1 ? Math.min(3, pace * dt * 1.6) : 0,
+        count = Math.floor(many) + Number(luck() < many % 1);
+      if (count && feet[i]) fire.fly(count, feet[i], [me.vx * 0.45, 0.9, me.vz * 0.45], 1.6, feet[i][1]);
+    });
+  }
+  /** Steam, smoke or fire over the bonnets of the worst ones nearby. */
   function smoulder(dt: number, x: number, z: number) {
     due += dt * 9;
     if (due < 1) return;
     due = Math.min(due - 1, 1);
     let most = 3;
     for (const [car, { harm }] of fleet.marks?.each() ?? []) {
-      if (harm.front < steams || !most) continue;
+      const { radiator, engine, heat, fire: burns } = harm.faults;
+      if (burns) harm.faults.fire = Math.max(0, burns - 1 / 9);
+      const steamy = radiator >= steams,
+        smoky = engine >= smokes;
+      if (!(steamy || smoky || burns) || !most) continue;
       const [u, v, w, heading, model] = fleet.row(car);
       if (Math.abs(u - x) > 70 || Math.abs(w - z) > 70) continue;
       const since = now - (struck.get(car) ?? -Infinity);
       if (since < calm) continue;
       most--;
       // Each has its turn, and the worse it is the more often.
-      if ((turn + car) % 3 && harm.front < smokes) continue;
+      if (!burns && car !== mine?.car && (turn + car) % 3 && heat < 0.7 && engine < 0.85) continue;
+      const stern = smoky && Boolean(fleet.build && sternEngined(fleet.build(car)));
       const m = Math.floor(model),
-        reach = fleet.halves[m][0] * 0.6,
+        reach = fleet.halves[m][0] * (stern ? -0.55 : 0.6),
         tall = (fleet.heights?.[m] ?? 1.5) * 0.6;
       const by = pile.awake.get(car);
-      puff({
-        kind: harm.front > smokes && luck() < 0.6 ? "fumes" : "steam",
-        at: [
-          u + Math.cos(heading) * reach + (luck() - 0.5) * 0.6,
-          v + tall,
-          w - Math.sin(heading) * reach + (luck() - 0.5) * 0.6,
-        ],
-        way: [(by?.vx ?? 0) * 0.6 + (luck() - 0.5) * 0.3, 1.1 + luck() * 0.7, (by?.vz ?? 0) * 0.6 + (luck() - 0.5) * 0.3],
-        strength: (0.35 + harm.front * 0.6) * Math.min(1, since / calm - 0.9),
-      });
+      const { vx, vz } = by ?? (car === mine?.car ? mine.me : still);
+      const pace = Math.hypot(vx, vz);
+      const rise = (kind: Puff["kind"], strength: number, lift: number, wide = 0.6, late = 0) =>
+        puff({
+          kind,
+          at: [
+            u + Math.cos(heading) * reach + (luck() - 0.5) * wide - vx * late,
+            v + tall,
+            w - Math.sin(heading) * reach + (luck() - 0.5) * wide - vz * late,
+          ],
+          way: [vx * 0.85 + (luck() - 0.5) * 0.3, lift + luck() * 0.7, vz * 0.85 + (luck() - 0.5) * 0.3],
+          strength,
+        });
+      const begins = Math.min(1, since / calm - 0.9);
+      if (burns) {
+        // It catches, burns low under the bonnet and goes out by itself.
+        const high = Math.min(1, burns / 7, since / calm / 2);
+        for (let n = 0; n < 4; n++) rise("flame", 0.5 + 0.5 * high, 0.15 + 0.5 * high, 0.6 * high + 0.1);
+      }
+      // At speed the wind draws it out into a plume over the roof.
+      const many = Math.min(3, 1 + Math.floor(pace / 6));
+      for (let n = 0; n < many; n++) {
+        const dark = burns || (smoky && (!steamy || luck() < 0.2 + engine));
+        rise(dark ? "fumes" : "steam", (0.35 + 0.65 * (dark ? engine : Math.max(0.4, heat))) * begins, 1.1 + pace * 0.09, 0.6, n / many / 9);
+      }
     }
     turn++;
   }
   return {
     /** Goes on for a moment around a viewer. */
-    advance(dt: number, x: number, z: number) {
+    advance(dt: number, x: number, z: number, driver?: Driver) {
       now += dt;
+      mine = driver;
+      if (driver) strike(dt, driver);
       throwAbout(dt);
       smoulder(dt, x, z);
     },

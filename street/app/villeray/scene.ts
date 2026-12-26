@@ -52,7 +52,7 @@ import { lumber, type Lumber } from "./driving/lumber";
 import { lightThings } from "./driving/loose";
 import { pileup, type Pile } from "./driving/pile";
 import { carToTake, ride, roofAt, type Ride } from "./driving/ride";
-import { notches, radio, turnRadio } from "./driving/radio/knob";
+import { notches, radio, roughen, turnRadio } from "./driving/radio/knob";
 import { carSound, noSound, type CarSound } from "./driving/sound";
 import { views, type Bulk, type Shot } from "./driving/follower";
 import { turnBetween } from "./driving/springs";
@@ -129,6 +129,9 @@ export type Helmed = {
   silent: boolean;
   /** The game is paused, and the car has been in a crash. */
   hurt: boolean;
+  /** The hurt parts of the car as one number, and whether it will never run again. */
+  sign: number;
+  dead: boolean;
   gaze: Gaze;
   /** The player goes on foot, and whether there is a car to get into. */
   afoot: boolean;
@@ -604,6 +607,8 @@ export async function start(
     paused: false,
     silent: false,
     hurt: false,
+    sign: 0,
+    dead: false,
     gaze: gazeNow(),
     afoot: false,
     offered: false,
@@ -613,6 +618,8 @@ export async function start(
     helmed.device = device;
     helmed.paused = paused;
     helmed.hurt = paused && Boolean(wheel && life.street()?.fleet.marks?.harm(wheel.at.car));
+    helmed.sign = wheel?.at.sign ?? 0;
+    helmed.dead = wheel?.at.dead ?? false;
     helmed.gaze = gazeNow();
     helmed.afoot = Boolean(foot);
     helmed.offered = Boolean(foot && !foot.doing) && offer !== undefined;
@@ -1337,7 +1344,7 @@ export async function start(
       trail!.drift(dt);
     }
     embers!.drift(dt);
-    debris!.advance(dt, x, z);
+    debris!.advance(dt, x, z, wheel?.at);
     crumble(dt);
     for (let i = 0; i < pile!.clashing; i++) {
       const clash = pile!.clashes[i];
@@ -1497,7 +1504,7 @@ export async function start(
     if (wheel) return getOut();
     if (!foot || foot.doing) return;
     // Without one at hand it is the nearest a few steps away.
-    offer ??= foot.near(5);
+    if (offer === undefined || (life.street()?.fleet.marks?.harm(offer)?.faults.engine ?? 0) >= 1) offer = foot.near(5);
     if (offer !== undefined && foot.enter(offer)) life.halt(offer);
   }
   /** One frame at the wheel. */
@@ -1525,6 +1532,8 @@ export async function start(
     }
     climb(at.me.x, at.me.z);
     const { knock, rested } = at.advance(dt, controls);
+    if (at.sign !== helmed.sign || at.dead !== helmed.dead) tellHelm();
+    roughen(Math.round((life.street()?.fleet.marks?.harm(at.car)?.faults.radio ?? 0) * 4) / 4);
     const { gauges } = at,
       winter = paths.snow.value > 0.5;
     let hit = knock;

@@ -153,7 +153,9 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
         // Rather the one ahead than the one behind.
         const [x, , z] = fleet.row(car);
         const off = Math.abs(turnBetween(me.heading, Math.atan2(me.z - z, x - me.x)));
-        const cost = far + off * 0.25;
+        // And one that runs before one that never will again.
+        const dead = (fleet.marks?.harm(car)?.faults.engine ?? 0) >= 1;
+        const cost = far + off * 0.25 + (dead ? 20 : 0);
         if (cost > least || doors.pace(car) > rolling || Math.abs(fleet.row(car)[1] - me.y) > 1.2 || !doorOf(car)) continue;
         least = cost;
         best = car;

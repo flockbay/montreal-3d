@@ -2,7 +2,7 @@ import type { Gauges } from "./ride.ts";
 
 type Spot = [x: number, y: number, z: number];
 /** What flies up: tyre smoke, dust, snow, the breath of an exhaust, or what a broken engine lets off. */
-export type Kind = "smoke" | "dust" | "snow" | "breath" | "steam" | "fumes";
+export type Kind = "smoke" | "dust" | "snow" | "breath" | "steam" | "fumes" | "flame";
 export type Puff = { kind: Kind; at: Spot; way: Spot; strength: number };
 /** A mark between two moments of a wheel: its left and right edge then and now. */
 export type Mark = { edges: [Spot, Spot, Spot, Spot]; strength: number };
@@ -81,7 +81,7 @@ export function trails(
           });
       });
       // Warm breath in the cold, until the car outruns it.
-      if (winter && pace < 9) due[4] += (3.5 + 9 * g.load) * dt;
+      if (winter && pace < 9 && g.ails?.running !== false) due[4] += (3.5 + 9 * g.load) * dt;
       for (; due[4] > 1; due[4]--)
         puffs.push({
           kind: "breath",

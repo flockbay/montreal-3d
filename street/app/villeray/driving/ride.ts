@@ -10,7 +10,8 @@ import {
   type Controls,
 } from "./car.ts";
 import { builds, type Build } from "./builds.ts";
-import type { Dents, Harm } from "./dents.ts";
+import type { Dents } from "./dents.ts";
+import { ailing, sag, signOf, type Ails } from "./faults.ts";
 import { follower, type Bulk } from "./follower.ts";
 import { pileup, type Pile } from "./pile.ts";
 import { suspension, type Four } from "./suspension.ts";
@@ -76,18 +77,9 @@ export type Gauges = {
   shaken: number;
   /** How hard the wheels went over a kerb since the last frame, from 0 to 1. */
   kerb: number;
+  /** What is wrong with the car, once something is. */
+  ails?: Ails;
 };
-
-/** What the driver asks for, less what the damage takes: some power, and a pull to the bent side. */
-export function hindered(to: Controls, harm: Harm | undefined, pace: number): Controls {
-  if (!harm || (harm.front < 0.15 && Math.abs(harm.bent) < 0.15)) return to;
-  const pull = -harm.bent * 0.09 * Math.min(1, Math.abs(pace) / 8);
-  return {
-    ...to,
-    pedal: to.pedal > 0 ? to.pedal * (1 - 0.25 * harm.front) : to.pedal,
-    wheel: Math.max(-1, Math.min(1, to.wheel + pull)),
-  };
-}
 
 const roomOf = (fleet: Fleet, car: number) =>
   fleet.halves[Math.floor(fleet.row(car)[4])];
@@ -132,7 +124,8 @@ export function carToTake(
         aside = (q - v) * c - (p - u) * s;
       return other !== car && ahead > 2 && ahead < 9 && Math.abs(aside) < 1.6;
     });
-    const cost = away + (blocked ? 25 : 0) + (onRoad(u, v) ? 0 : 80);
+    const dead = (fleet.marks?.harm(car)?.faults.engine ?? 0) >= 1;
+    const cost = away + (blocked ? 25 : 0) + (onRoad(u, v) ? 0 : 80) + (dead ? 200 : 0);
     if (cost < least) {
       least = cost;
       best = car;
@@ -192,6 +185,11 @@ export function ride(
     shaken: 0,
     kerb: 0,
   };
+  let ails: Ails | undefined;
+  const faults = () => fleet.marks?.harm(car)?.faults;
+  const wrong = faults();
+  if (wrong) ails = ailing(build, Math.random, wrong.engine < 1);
+  let lastKnock = 0;
   let feet: [number, number, number][] = [];
   // The row of the car as it would be without springs.
   let grounded = mine.slice();
@@ -222,11 +220,16 @@ export function ride(
     const steps = ground.map((h, i) => Math.abs(h - (stood?.[i] ?? h)));
     stood = ground;
     feet = spots.map(([x, z], i) => [x, ground[i], z]);
-    gauges.kerb =
-      Math.max(...steps) > 0.05
-        ? Math.min(1, 0.25 + Math.hypot(me.vx, me.vz) / 16)
-        : 0;
-    springs.advance(dt, ground, pull, half, track);
+    const pace = Math.hypot(me.vx, me.vz);
+    gauges.kerb = Math.max(...steps) > 0.05 ? Math.min(1, 0.25 + pace / 16) : 0;
+    if (gauges.kerb && pace > 13)
+      steps.forEach((step, i) => step > 0.05 && fleet.marks?.kerb(car, i, pace, build));
+    const f = ails && faults();
+    // A flat tyre is lower, and thumps where it is folded.
+    const stands = f
+      ? (ground.map((h, i) => h - sag(f, i) + (f.tyres[i] >= 1 ? 0.022 * Math.max(0, Math.cos((me.rolled + i) * 3)) * Math.min(1, pace) : 0)) as Four)
+      : ground;
+    springs.advance(dt, stands, pull, half, track);
     [mine[0], mine[2], mine[3]] = [me.x, me.z, me.heading];
     const [fr, fl, br, bl] = ground;
     grounded = mine.slice();
@@ -269,6 +272,14 @@ export function ride(
     get feet() {
       return feet;
     },
+    /** Its hurt parts as a number for the bar, and whether it will never run again. */
+    get sign() {
+      const f = faults();
+      return f ? signOf(f) : 0;
+    },
+    get dead() {
+      return Boolean(ails && !ails.running && (faults()?.engine ?? 0) >= 1);
+    },
     /** The end of the exhaust. */
     get pipe(): [number, number, number] {
       const c = Math.cos(me.heading),
@@ -283,7 +294,12 @@ export function ride(
     },
     /** Goes on for a moment. Says how hard something was hit and which cars came to rest. */
     advance(dt: number, asked: Controls) {
-      const to = hindered(asked, fleet.marks?.harm(car), speeds(me)[0]);
+      const f = faults();
+      if (!f) ails = undefined;
+      else ails ??= ailing(build);
+      gauges.ails = ails;
+      const to = f && ails ? ails.advance(dt, f, asked, speeds(me)[0], me.rolled, lastKnock) : asked;
+      me.limp = ails?.limp;
       town.approach(me.x, me.z);
       const under = town.under(me.x, me.z);
       const grass = under === "grass";
@@ -335,6 +351,7 @@ export function ride(
         springs.blow(...blow);
         camera.shake(knock);
       }
+      lastKnock = knock;
       settle(dt, pull, under);
       Object.assign(gauges, {
         turns: me.turns,
