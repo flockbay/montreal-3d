@@ -44,7 +44,8 @@ async function show(canvas: HTMLCanvasElement) {
   const counted = { near: 0, middle: 0, bytes: 0, nearBytes: 0, triangles: { near: 0, middle: 0, far: 0 }, buildings: 0, slowest: 0 };
   const picture = (tile: ReturnType<typeof tileOf>, plan: Plan, high: number, across: number) => {
     const sheet = new OffscreenCanvas(across, high);
-    paint(sheet.getContext("2d")!, tile, plan, across, high);
+    // The graphics chip would count four points in each square, and kerbs would wave.
+    paint(sheet.getContext("2d", { willReadFrequently: true })!, tile, plan, across, high);
     const map = new T.CanvasTexture(sheet);
     map.flipY = false;
     map.colorSpace = T.NoColorSpace;
@@ -64,8 +65,10 @@ async function show(canvas: HTMLCanvasElement) {
     mesh.receiveShadow = true;
     world.add(mesh);
   };
-  const leafy = (list: Uint8Array, w: number, h: number) => {
-    const map = new T.DataTexture(Uint8Array.from(list), w, h, T.RedFormat);
+  const leafy = ({ leaves, built }: ReturnType<typeof tileOf>, w: number, h: number) => {
+    const shares = new Uint8Array(w * h * 2);
+    for (let i = 0; i < w * h; i++) shares.set([leaves[i], built[i] ?? 0], i * 2);
+    const map = new T.DataTexture(shares, w, h, T.RGFormat);
     map.magFilter = map.minFilter = T.LinearFilter;
     map.unpackAlignment = 1;
     map.needsUpdate = true;
@@ -85,8 +88,9 @@ async function show(canvas: HTMLCanvasElement) {
     const replaced = new Set(
       kind === "near" ? [] : nearHere.filter(([a, b]) => a >> 2 === i && b >> 2 === j).map(([a, b]) => (a & 3) + 4 * (b & 3)),
     );
-    const sheet = kind === "near" ? (phone ? 512 : 1024) : 1024;
-    add(ground(tile, plan), groundLook(picture(tile, plan, sheet, sheet), plan, snow, kind === "middle" ? leafy(tile.leaves, 64, 64) : undefined), corner, kind, replaced);
+    // The kerbs underfoot need a finer picture than those a few streets away.
+    const sheet = kind === "near" ? (phone ? 512 : 1024) * (away(i, j, 512) < 60 ? 2 : 1) : 1024;
+    add(ground(tile, plan), groundLook(picture(tile, plan, sheet, sheet), plan, snow, kind === "middle" ? leafy(tile, 64, 64) : undefined), corner, kind, replaced);
     add(bodies(tile, plan), look, corner, kind, replaced);
     // Bridges of a middle tile belong to no part of it, so they stay unless all of it is replaced.
     if (tile.deckPoints.length && (kind === "near" || !replaced.size)) add(decks(tile, plan), look, corner, kind);
@@ -110,8 +114,9 @@ async function show(canvas: HTMLCanvasElement) {
     const [w, h] = index.farCells;
     const tile = tileOf(await unzipped(await fetch(folder + "far.bin")), w + 1);
     const replaced = new Set(middleHere.map(([i, j]) => i - index.corner[0] / 2048 + (j - index.corner[1] / 2048) * (w / 16)));
-    add(ground(tile, plans.far), groundLook(picture(tile, plans.far, Math.round((4096 * h) / w), 4096), plans.far, snow, leafy(tile.leaves, w, h)), index.corner, "far", replaced);
+    add(ground(tile, plans.far), groundLook(picture(tile, plans.far, Math.round((4096 * h) / w), 4096), plans.far, snow, leafy(tile, w, h)), index.corner, "far", replaced);
     add(bodies(tile, plans.far), look, index.corner, "far", replaced);
+    if (tile.deckPoints.length) add(decks(tile, plans.far), look, index.corner, "far");
   }
   const camera = new T.PerspectiveCamera(street ? 62 : 48, innerWidth / innerHeight, street ? 0.2 : Math.max(0.5, range / 100), 60000);
   const target = new T.Vector3(x, standing + (street ? 1.65 : 0), z);

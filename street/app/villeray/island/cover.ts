@@ -56,5 +56,11 @@ export function paint(brush: Brush, tile: Tile, { size, unit }: Plan, wide: numb
       brush.closePath();
     }
     brush.fill("evenodd");
+    if (kind === "walk") {
+      // The street is painted over the sidewalk's edge. If both ended there, ground would show between them.
+      brush.strokeStyle = corners.walk;
+      brush.lineWidth = 1.4;
+      brush.stroke();
+    }
   }
 }

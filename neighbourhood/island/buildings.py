@@ -19,6 +19,7 @@ import shapely as sh
 from numba import njit
 from rasterio import features
 from scipy import ndimage
+from shapely import affinity
 
 from neighbourhood import city
 from neighbourhood.island import openmap
@@ -230,9 +231,10 @@ def cut(shapes, places):
 
 
 @njit(cache=True)
-def shape_of(starts, order, values, across, along):
-    """For each roof: cells, 10th, 50th and 95th percentile, how it falls away from its middle lines, and how evenly."""
-    out = np.zeros((len(starts) - 1, 7), np.float32)
+def shape_of(starts, order, values, across, along, steep):
+    """For each roof: cells, 10th, 50th and 95th percentile, how it falls away from its middle lines, how evenly,
+    and how steep it is at most of its cells, whatever way they fall."""
+    out = np.zeros((len(starts) - 1, 8), np.float32)
     for k in range(len(starts) - 1):
         ids = order[starts[k] : starts[k + 1]]
         n = len(ids)
@@ -250,13 +252,28 @@ def shape_of(starts, order, values, across, along):
         if spread > 0 and p.std() > 0:
             r = ((h - h.mean()) * (p - p.mean())).mean() / (spread * p.std())
             out[k, 6] = r * r
+        known = steep[ids]
+        known = np.sort(known[known >= 0])
+        if len(known) > 5:
+            out[k, 7] = known[len(known) // 2]
     return out
+
+
+def slopes(owner, above, v, u):
+    """Rise per metre at each cell between its neighbours on the same roof, -1 where it has not all four."""
+    fall, own = np.zeros(len(v), "f"), np.ones(len(v), bool)
+    for dv, du in ((1, 0), (0, 1)):
+        one = np.minimum(v + dv, above.shape[0] - 1), np.minimum(u + du, above.shape[1] - 1)
+        two = np.maximum(v - dv, 0), np.maximum(u - du, 0)
+        own &= (owner[one] == owner[v, u]) & (owner[two] == owner[v, u])
+        fall += ((above[one] - above[two]) / 2) ** 2
+    return np.where(own & np.isfinite(fall), np.sqrt(fall), -1).astype("f")
 
 
 def measured(shapes, box, above, left, top):
     """The numbers of `shape_of` for the roofs that touch this grid of cells of a metre."""
     height, width = above.shape
-    out = np.zeros((len(shapes), 7), "f")
+    out = np.zeros((len(shapes), 8), "f")
     inside = np.flatnonzero((box[:, 0] > left) & (box[:, 0] < left + width) & (box[:, 1] < top) & (box[:, 1] > top - height))
     cores = sh.buffer(shapes[inside], -RIM, quad_segs=1)
     some = ~sh.is_empty(cores)
@@ -272,7 +289,7 @@ def measured(shapes, box, above, left, top):
     along, across = np.abs(x * b[:, 2] + y * b[:, 3]), np.abs(y * b[:, 2] - x * b[:, 3])
     order = np.argsort(own, kind="stable")
     starts = np.searchsorted(own[order], np.arange(len(inside) + 1))
-    out[inside] = shape_of(starts, order, values, across.astype("f"), along.astype("f"))
+    out[inside] = shape_of(starts, order, values, across.astype("f"), along.astype("f"), slopes(owner, above, v, u))
     return out
 
 
@@ -325,19 +342,49 @@ def levels(shape, above, left, top, least, depth=3, step=5):
 
 
 def tidy(mask, place, within):
-    """The outline of cells as an architect would have drawn it: a turned rectangle where one fits."""
+    """The outline of cells as an architect would have drawn it: a turned rectangle where one fits, or right
+    angles along the walls of the building it stands on."""
     rings = [sh.geometry.shape(g) for g, v in features.shapes(mask.astype("u1"), mask, transform=place) if v]
-    raw = max(rings, key=lambda g: g.area).buffer(0.6, join_style="mitre")
-    box = raw.minimum_rotated_rectangle
-    out = box if raw.area > 0.82 * box.area else sh.Polygon(raw.exterior).simplify(1.8)
+    raw = max(rings, key=lambda g: g.area)
+    box = raw.buffer(0.5, join_style="mitre").minimum_rotated_rectangle
+    if raw.area > 0.78 * box.area:
+        # A disc fills 79 % of the square around it, and its corners are what is missing.
+        out = raw.buffer(-0.5).convex_hull.buffer(0.5).simplify(0.8) if raw.area < 0.9 * box.area and rounded(raw, box) else box
+    elif raw.area > 0.88 * raw.convex_hull.area:
+        # It fills its hull but not its box, so it is no angle or cross of wings but an oval or a polygon.
+        out = raw.convex_hull.simplify(0.8)
+    elif raw.area > 0.85 * within.area:
+        out = within
+    else:
+        ends = sh.get_coordinates(within.minimum_rotated_rectangle)
+        turn = np.arctan2(*(ends[1] - ends[0])[::-1])
+        out = squared(affinity.rotate(raw, -turn, origin=(0, 0), use_radians=True))
+        out = affinity.rotate(out, turn, origin=(0, 0), use_radians=True)
     if within.area:
         out = largest(out.intersection(within))
     return out if out.area > 9 else None
 
 
+def rounded(raw, box):
+    """Whether the outline stays away from all four corners of the box around it."""
+    reach = 0.1 * (box.length / 4)
+    return all(raw.distance(sh.Point(c)) > reach for c in box.exterior.coords[:4])
+
+
+def squared(raw):
+    """An outline of right angles alone: the squares of a coarse grid that are at least half covered."""
+    x0, y0, x1, y1 = raw.bounds
+    cell = max(2.5, raw.area**0.5 / 9)
+    many = [max(1, round((b - a) / cell)) for a, b in ((x0, x1), (y0, y1))]
+    x, y = np.linspace(x0, x1, many[0] + 1), np.linspace(y0, y1, many[1] + 1)
+    grid = sh.box(*(a.ravel() for a in (*np.meshgrid(x[:-1], y[:-1]), *np.meshgrid(x[1:], y[1:]))))
+    kept = grid[sh.area(sh.intersection(grid, raw)) > 0.5 * sh.area(grid)]
+    return largest(sh.simplify(sh.union_all(kept, grid_size=0.01), 0.02)) if len(kept) else raw
+
+
 def heights(shapes, box, least):
     """Stats of every roof, and what stands on the uneven ones."""
-    stats, uneven = np.zeros((len(shapes), 7), "f"), {}
+    stats, uneven = np.zeros((len(shapes), 8), "f"), {}
     for part in PARTS:
         with rasterio.open(ELEVATION / f"{part}.tif") as src:
             above, (left, top) = src.read(1).astype("f") / 10, (src.transform.c, src.transform.f)
@@ -410,14 +457,18 @@ def kind_of(use, homes, floors, area, tall, attached, tags, year, wide):
 
 def pitched(stats, box, kind, area):
     """Eaves, rise and whether the ends slope too, for roofs that fall away from a ridge."""
-    n, low, middle, high, fall, end, even = stats
+    n, low, _, high, fall, end, even, steep = stats
     if n < 12 or area > (2500 if kind == CHURCH else 700) or kind in (TOWER, OFFICES, SHOP, WORKS, PART):
         return None
     wide, long = box[5], box[4]
-    rise = min(fall * wide / 2, wide * 0.7, 14 if kind == CHURCH else 5)
-    if fall < 0.17 or even < 0.33 or rise < 0.8:
+    plain = fall >= 0.17 and even >= 0.33
+    # A roof with wings or several ridges slopes everywhere without falling away from one line.
+    if not plain and not 0.14 <= steep <= 1.4:
         return None
-    return max(2.2, middle - rise / 2), rise, bool(end > 0.12 or long < 1.25 * wide)
+    rise = min(fall * wide / 2 if plain else min(steep * wide / 2, 1.7 * (high - low)), wide * 0.7, 14 if kind == CHURCH else 5)
+    if rise < 0.7:
+        return None
+    return max(2.0 if kind == SHED else 2.2, min(high, 4.2 if kind == SHED else high) + 0.1 - rise), rise, bool(not plain or end > 0.12 or long < 1.25 * wide)
 
 
 def dice(x, y):
@@ -517,6 +568,15 @@ def belongs(shapes, areas):
     return home, touch
 
 
+def in_yards(area, of, lot):
+    """Small buildings that share their lot with a larger one: sheds and garages, which the roll does not describe."""
+    order = np.lexsort((-area, lot))
+    first = np.r_[True, np.diff(lot[order]) != 0]
+    main = np.zeros(len(lot), int)
+    main[order] = order[np.maximum.accumulate(np.where(first, np.arange(len(lot)), 0))]
+    return (lot >= 0) & (area < 60) & (area < 0.6 * area[main]) & (of != of[main])
+
+
 def build():
     shapes, source, notes = outlines()
     table, places = lots()
@@ -532,9 +592,12 @@ def build():
     church = np.array([notes[k].get("amenity") == "place_of_worship" or notes[k].get("building") in ("church", "cathedral") for k in of]) | (known[:, 3] == 6911)
     stats, uneven = heights(pieces, box, np.where(church, 20, 70))
     faces = sides(pieces, roads_on_ground())
+    yard = in_yards(area, of, lot)
     rows = []
     for k, piece in enumerate(pieces):
         year, floors, homes, use = known[k]
+        if yard[k]:
+            floors = homes = 0
         tags = notes[of[k]]
         said = number(tags.get("height")) or STOREY * number(tags.get("building:levels")) and STOREY * number(tags.get("building:levels")) + 0.8
         told = 0.8 + STOREY * floors if floors else 0
@@ -542,7 +605,10 @@ def build():
         measured_ = bool(seen) and not (year > SURVEY and (said or told) > 1.35 * seen)
         tall = seen if measured_ else said or told or (3 if area[k] < 60 else 6.5 if area[k] < 300 else 8)
         attached = (faces[k] == BLANK).sum() > 0
-        kind = kind_of(use, homes, floors or 2, area[k], tall, attached, tags, year, box[k, 5])
+        kind = SHED if yard[k] else kind_of(use, homes, floors or 2, area[k], tall, attached, tags, year, box[k, 5])
+        if kind == SHED:
+            # A tree above a shed, or the house beside it, makes it look taller than it is.
+            tall, floors = min(tall, 2.8 if area[k] < 15 else 3.6 if area[k] < 30 else 5.5), 1
         slope = pitched(stats[k], box[k], kind, area[k]) if measured_ else None
         if not measured_ and kind == HOUSE:
             slope = (max(2.6, tall - 1.2), min(2.6, box[k, 5] * 0.22), True)

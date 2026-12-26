@@ -79,13 +79,14 @@ def outline_lists(shapes, corner, scale):
 
 def ground_lists(shapes, box, corner, scale, slack, least):
     """One kind of ground within a square, as rings that are filled together, odd ones out."""
-    part = sh.intersection(shapes, box)
+    part = sh.intersection(sh.make_valid(shapes), box)
     part = part[~sh.is_empty(part)]
     if not len(part):
         return [], [], []
     whole = sh.union_all(part, grid_size=0.01)
     whole = sh.simplify(whole.buffer(slack / 2, join_style="mitre").buffer(-slack / 2, join_style="mitre"), slack)
-    whole = sh.intersection(whole, box)
+    # Corners taken out one by one can make two outlines cross.
+    whole = sh.intersection(sh.make_valid(whole), box)
     parts = [p for g in sh.get_parts(whole) for p in sh.get_parts(g) if p.geom_type == "Polygon" and p.area > least]
     if not parts:
         return [], [], []
@@ -211,8 +212,8 @@ class Island:
             out |= {"axisName": index if len(which) else [], "names": np.frombuffer("\n".join(names).encode(), "u1")}
         return out
 
-    def decks_in(self, square, corner, scale, kinds=(0, 1, 2, 3)):
-        which = [k for k in np.flatnonzero(within(self.deck_middle, square)) if self.decks[k][0] in kinds]
+    def decks_in(self, where, corner, scale, kinds=(0, 1, 2, 3)):
+        which = [k for k in np.flatnonzero(where) if self.decks[k][0] in kinds]
         points = np.concatenate([self.decks[k][2] for k in which]) if which else np.zeros((0, 4))
         return {
             "deckPoints": [len(self.decks[k][2]) for k in which], "deckX": steps(np.round((points[:, 0] - corner[0]) * scale)),
@@ -236,7 +237,7 @@ class Island:
         return {
             "heights": self.relief(i, j, NEAR), "quarter": self.quarter[v : v + CELLS, u : u + CELLS],
             **self.bodies_in(which, corner, 10), **self.grounds_in(box, corner, 10, 0.2, 2),
-            **self.axes_in(square, corner, 10, 0.3), **self.decks_in(square, corner, 10),
+            **self.axes_in(square, corner, 10, 0.3), **self.decks_in(within(self.deck_middle, square), corner, 10),
             "treeX": steps(np.round((at[:, 0] - corner[0]) * 10)), "treeZ": steps(np.round((corner[1] - at[:, 1]) * 10)),
             "treeTall": np.clip(np.round(t["tall"][spots] * 5), 0, 255), "treeKind": t["conifer"][spots] + 2 * t["listed"][spots], "treeHome": t["home"][spots],
         }  # fmt: skip
@@ -252,7 +253,7 @@ class Island:
             "heights": self.relief(i, j, FAR), "quarter": cells(self.quarter)[2::4, 2::4],
             "leaves": np.round(cells(self.leaves).reshape(CELLS, 4, CELLS, 4).mean((1, 3))),
             **self.bodies_in(which, corner, 10, shapes, faces), **self.grounds_in(box, corner, 10, 2.5, 300, ["park", "paved", "water"]),
-            **self.axes_in(square, corner, 10, 2, False), **self.decks_in(square, corner, 10, (0, 1, 2)),
+            **self.axes_in(square, corner, 10, 2, False), **self.decks_in(within(self.deck_middle, square), corner, 10, (0, 1, 2)),
         }  # fmt: skip
 
     def joined(self, which):
@@ -298,11 +299,14 @@ class Island:
         boxes = sh.orient_polygons(sh.minimum_rotated_rectangle(self.shapes[which]), exterior_cw=False)
         faces = [np.full(len(s.exterior.coords) - 1, buildings.STREET, "u1") for s in boxes]
         roofs = land.drawn(self.shapes[area > 60])[:-1, :-1]
+        # Bridges that no nearer tile has: the far half of those over the river.
+        beyond = ~np.any([within(self.deck_middle, square_of(i, j, FAR)) for i, j in squares(FAR, buildings.agglomeration())], 0)
         # Tenths of a metre do not fit 45 km, so places here count in steps of two metres.
         return {
             "heights": np.diff(level, axis=1, prepend=np.r_[0, level[:-1, 0]][:, None]), "quarter": self.quarter[step // 2 :: step, step // 2 :: step],
             "leaves": np.round(cells(self.leaves)), "built": np.round(cells(roofs.astype("f")) * 255), **self.bodies_in(which, corner, 0.5, boxes, faces),
             **self.grounds_in(land.FRAME, corner, 0.5, 16, 20000, ["park", "water"]), **self.axes_in(land.FRAME.bounds, corner, 0.5, 12, False, 5),
+            **self.decks_in(beyond, corner, 0.5, (0, 1, 2)),
         }  # fmt: skip
 
 

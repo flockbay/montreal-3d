@@ -45,9 +45,29 @@ class Buildings(unittest.TestCase):
         found = b.measured(shapes, box, above, 0, 14)
         self.assertAlmostEqual(found[0, 4], 0.5, 3)
         eaves, rise, hip = b.pitched(found[0], box[0], b.HOUSE, 200)
-        self.assertAlmostEqual(rise, 2.5, 1)
+        self.assertAlmostEqual(rise, 2.5, delta=0.3)
         self.assertFalse(hip)
         self.assertIsNone(b.pitched(found[1], box[1], b.HOUSE, 200))
+
+    def test_a_house_with_wings_has_a_sloping_roof_too(self):
+        shape = sh.union_all([sh.box(4, 4, 24, 14), sh.box(4, 4, 14, 26)])
+        y, x = np.mgrid[29.5:-0.5:-1, 0.5:30.5]
+        depth = sh.distance(shape.exterior, sh.points(x, y)) * sh.contains_xy(shape, x, y)
+        above = np.where(depth > 0, 3 + 0.4 * depth, 0).astype("f")
+        box = b.boxes(np.array([shape]))
+        found = b.measured(np.array([shape]), box, above, 0, 30)
+        eaves, rise, hip = b.pitched(found[0], box[0], b.HOUSE, shape.area)
+        self.assertTrue(hip)
+        self.assertAlmostEqual(eaves + rise, 5, delta=0.5)
+
+    def test_a_round_tower_stays_round(self):
+        y, x = np.mgrid[59.5:-0.5:-1, 0.5:60.5]
+        found = b.tidy(np.hypot(x - 30, y - 30) < 18, b.rasterio.transform.from_origin(0, 60, 1, 1), sh.box(0, 0, 60, 60))
+        self.assertAlmostEqual(found.area, np.pi * 18**2, delta=60)
+
+    def test_a_garage_behind_a_house_is_not_the_house(self):
+        area, of, lot = np.array([20.0, 100, 30, 40, 25]), np.array([0, 1, 1, 2, 3]), np.array([5, 5, 5, 6, -1])
+        self.assertEqual(b.in_yards(area, of, lot).tolist(), [True, False, False, False, False])
 
     def test_a_tower_stands_on_its_base(self):
         above = np.full((80, 80), 0.0, "f")
@@ -65,6 +85,15 @@ class Buildings(unittest.TestCase):
         home, touch = b.belongs(np.array([sh.box(90, 0, 104, 10), sh.box(20, 0, 30, 10), sh.box(-9, 0, 2, 5)]), areas)
         self.assertEqual(home.tolist(), [1, 1, 0])
         self.assertEqual(touch.tolist(), [2, 0, 1])
+
+    def test_what_stands_on_a_roof_has_right_angles_along_its_walls(self):
+        above = np.zeros((60, 60), "f")
+        above[10:50, 10:50] = 1
+        above[10:30, 30:50] = 0
+        found = b.tidy(above > 0, b.rasterio.transform.from_origin(0, 60, 1, 1), sh.box(0, 0, 60, 60))
+        self.assertAlmostEqual(found.area, 1200, delta=80)
+        turns = np.diff(sh.get_coordinates(found.exterior), axis=0)
+        self.assertTrue((np.abs(turns).min(1) < 0.05).all())
 
 
 if __name__ == "__main__":

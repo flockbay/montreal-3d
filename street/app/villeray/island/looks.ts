@@ -7,8 +7,8 @@ import type { Plan } from "./shapes.ts";
 
 /** Brick, stone, siding and glass, as light itself: `buildings.py` stores the number. */
 const walls = [
-  "#7c4335", "#8a5a42", "#6a4a3e", "#a58c68", "#4d3a34", "#8f8b82", "#aaa294", "#a58a6c", "#b9ab8e", "#bdb9ae",
-  "#4a4a4c", "#96928a", "#b3afa5", "#4f6675", "#2f3840", "#56706a", "#9aa0a2", "#93695b", "#a0613f",
+  "#6d4439", "#7b5a49", "#624a41", "#978469", "#4b3c37", "#87847c", "#a19a8d", "#978369", "#aba087", "#b2afa5",
+  "#4a4a4c", "#908d86", "#aaa79e", "#52636e", "#343b41", "#586b67", "#959a9c", "#846760", "#8c614a",
 ]; // prettier-ignore
 const roofs = ["#7d7a73", "#4b4a49", "#c3c1ba", "#6a6865", "#66564a", "#3d3c3d", "#5f8a78", "#8b9092", "#55585c", "#9a958a"];
 const list = (colours: string[]) =>
@@ -45,7 +45,7 @@ const vec3 decks[ 4 ] = vec3[]( vec3( .075 ), vec3( .08 ), vec3( .13, .115, .1 )
         /* glsl */ `#include <begin_vertex>
         float kind = mod( look.x, 16. ), faces = floor( look.x / 16. );
         float seed = fract( normal.w_ * .618034 );
-        float long = run.y * .1, tall = run.w * .1, up = run.z * .1 - 10.;
+        float wide = run.y * .1, tall = run.w * .1, up = run.z * .1 - 10.;
         at_ = vec2( run.x * .1, up );
         flatAt = ( modelMatrix * vec4( position, 1. ) ).xz;
         wallTone = walls[ int( look.y ) ] * ( .9 + .2 * fract( seed * 7.3 ) );
@@ -68,10 +68,10 @@ const vec3 decks[ 4 ] = vec3[]( vec3( .075 ), vec3( .08 ), vec3( .13, .115, .1 )
         float room = max( .1, tall - .7 );
         plan.y = room / floors;
         plan.w = min( plan.w, plan.y * .36 );
-        float bays = max( 1., floor( ( long - .7 ) / plan.x ) );
+        float bays = max( 1., floor( ( wide - .7 ) / plan.x ) );
         // A side wall has fewer windows, and one against a neighbour none.
-        float open_ = faces < .5 || faces > 2.5 || long < 1.7 || tall < 2.1 ? 0. : 1.;
-        cut = vec4( ( long - .7 ) / bays, plan.y, bays, floors );
+        float open_ = faces < .5 || faces > 2.5 || wide < 1.7 || tall < 2.1 ? 0. : 1.;
+        cut = vec4( ( wide - .7 ) / bays, plan.y, bays, floors );
         frame = vec4( min( plan.z, cut.x * .47 ), plan.w, open_, street );
         own = vec4( kind, seed, tall, faces );
         if ( tall < .05 && faces < .5 ) {
@@ -234,9 +234,12 @@ export function geometryOf(shape: Shape) {
   return geometry;
 }
 
-/** The colours of the ground, sharpened from the small picture that `paint` makes. */
+/** The colours of the ground, sharpened from the small picture that `paint` makes. `leaves` holds the share of
+ * each square under trees in its red and, where no buildings are drawn, the share under roofs in its green. */
 export function groundLook(cover: T.Texture, { size }: Plan, snow: { value: number }, leaves?: T.Texture) {
   const material = new T.MeshLambertMaterial();
+  // three.js tells programs apart by the text of the function below, which is the same with and without leaves.
+  material.customProgramCacheKey = () => (leaves ? "ground under leaves" : "ground");
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       cover: { value: cover },
@@ -272,21 +275,24 @@ ${noise}` +
         float park = o.r * c.g * c.b, bare = c.r * o.g * c.b, path = c.r * c.g * o.b;
         wet = c.r * c.g * c.b;
         float near = 1. - smoothstep( .3, 2.5, pixel );
-        float broad = patchy( place * .021 ) * .6 + patchy( place * .09 ) * .4, fine = patchy( place * .9 ) * .5 + patchy( place * 3.1 ) * .5;
-        vec3 grass = mix( vec3( .085, .115, .035 ), vec3( .13, .145, .055 ), broad ) * mix( 1., .75 + .5 * fine, near );
+        // Turned, so that the squares of the noise do not weave a cloth.
+        vec2 turned = place * mat2( .8, .6, -.6, .8 );
+        float broad = patchy( place * .021 ) * .6 + patchy( place * .09 ) * .4, fine = .3 + .4 * ( patchy( turned * .9 ) * .5 + patchy( place * 3.1 ) * .5 );
+        vec3 grass = mix( vec3( .066, .084, .032 ), vec3( .1, .108, .048 ), broad ) * mix( 1., .75 + .5 * fine, near );
         // Between houses lie lawns, drives, sheds and what grows.
-        float worn = smoothstep( .46, .62, patchy( place * .16 + 7. ) );
-        vec3 garden = mix( grass * .92, vec3( .16, .15, .135 ) * mix( 1., .85 + .3 * fine, near ), .55 * worn );
+        float worn = smoothstep( .35, .8, patchy( turned * .16 + 7. ) * .6 + patchy( place * .047 ) * .4 );
+        vec3 garden = mix( grass * .92, vec3( .16, .15, .135 ) * mix( 1., .85 + .3 * fine, near ), .5 * worn );
         vec3 asphalt = vec3( .066, .066, .069 ) * ( .85 + .3 * broad ) * mix( 1., .85 + .3 * fine, near );
         vec3 slab = vec3( .3, .29, .27 ) * ( .88 + .2 * broad ) * mix( 1., .92 + .16 * fine, near );
         vec3 tone = yard * garden + road * asphalt + walk * slab + paved * ( asphalt * 1.35 + .012 ) + park * grass * 1.04 + bare * vec3( .25, .225, .185 ) * ( .8 + .3 * fine ) + path * vec3( .22, .205, .18 );
-        ${leaves ? "tone = mix( tone, vec3( .045, .075, .022 ) * ( .7 + .6 * patchy( place * .12 ) ), ( 1. - snow ) * ( 1. - wet ) * .85 * smoothstep( .05, .8, texture2D( leaves, spot ).r ) );" : ""}
+        ${leaves ? "tone = mix( tone, vec3( .018, .028, .008 ) * ( .7 + .6 * patchy( place * .12 ) ), ( 1. - snow ) * ( 1. - wet ) * .85 * smoothstep( .05, .8, texture2D( leaves, spot ).r ) );" : ""}
+        ${leaves ? "tone = mix( tone, vec3( .25, .235, .215 ) * ( .8 + .4 * patchy( place * .02 ) ), ( 1. - wet ) * .8 * texture2D( leaves, spot ).g );" : ""}
         // Ploughs clear the streets and the sidewalks, and leave a little of it.
         float cleared = road * .86 + walk * .6 + paved * .7;
         vec3 white = vec3( .72, .77, .84 ) * ( .93 + .1 * broad );
         tone = mix( tone, mix( white, tone * .9 + .05, cleared ), snow * .95 );
         ${leaves ? "tone = mix( tone, vec3( .2, .18, .165 ), snow * ( 1. - wet ) * .5 * smoothstep( .1, .9, texture2D( leaves, spot ).r ) );" : ""}
-        diffuseColor.rgb = mix( tone, mix( vec3( .02, .03, .032 ), vec3( .55, .6, .66 ), snow * .8 ), wet );`,
+        diffuseColor.rgb = mix( tone, mix( vec3( .02, .03, .032 ), vec3( .5, .56, .63 ), snow * ( .3 + .5 * smoothstep( .3, .7, patchy( place * .006 ) ) ) ), wet );`,
         )
         .replace(
           "#include <opaque_fragment>",
@@ -300,9 +306,12 @@ ${noise}` +
   return material;
 }
 
+/** Half the width of a trunk, in widths of its crown. */
+const trunk = 0.022;
+
 /** A crown that every tree of a tile shares, and the trunk below it. */
 export function crowns(tile: Tile, level: (x: number, z: number) => number, snow: { value: number }, stands: (home: number) => boolean, every = 1) {
-  const round = new T.IcosahedronGeometry(0.5, 1).toNonIndexed();
+  const round = new T.IcosahedronGeometry(0.5, 1);
   const p = round.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
@@ -310,25 +319,60 @@ export function crowns(tile: Tile, level: (x: number, z: number) => number, snow
     const f = 0.86 + 0.28 * Math.abs(Math.sin(x * 91.7 + y * 47.3 + z * 23.1));
     p.setXYZ(i, x * f, y * f, z * f);
   }
-  const shape = round;
-  shape.computeVertexNormals();
+  // Lit as a ball, so that the few faces do not show.
+  const facing: number[] = [];
+  for (let i = 0; i < p.count; i++) facing.push(...new T.Vector3().fromBufferAttribute(p, i).normalize().toArray());
+  const spots = [...(p.array as Float32Array)];
+  // The trunk: three faces, thin enough that the shader knows them by that.
+  const corner = (k: number) => [trunk * Math.sin((k * Math.PI * 2) / 3), trunk * Math.cos((k * Math.PI * 2) / 3)];
+  for (let k = 0; k < 3; k++) {
+    const [[ax, az], [bx, bz]] = [corner(k), corner(k + 1)];
+    for (const [x, y, z] of [[ax, -0.95, az], [bx, -0.95, bz], [bx, 0, bz], [ax, -0.95, az], [bx, 0, bz], [ax, 0, az]]) {
+      spots.push(x, y, z);
+      facing.push((ax + bx) / trunk, 0, (az + bz) / trunk);
+    }
+  }
+  round.setAttribute("position", new T.Float32BufferAttribute(spots, 3));
+  round.setAttribute("normal", new T.Float32BufferAttribute(facing, 3));
+  round.deleteAttribute("uv");
   const material = new T.MeshLambertMaterial();
   material.onBeforeCompile = (shader) => {
     shader.uniforms.snow = snow;
-    shader.vertexShader = "varying vec3 leaf; varying float over;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nleaf = position * 9. + instanceMatrix[ 3 ].xyz;\nover = normal.y;");
+    shader.vertexShader = "varying vec3 leaf; varying float over, wood;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        leaf = ( instanceMatrix * vec4( position, 1. ) ).xyz;
+        over = normal.y;
+        wood = 1. - step( ${(trunk * 1.5).toFixed(3)}, length( position.xz ) );`,
+      );
     shader.fragmentShader =
-      `uniform float snow; varying vec3 leaf; varying float over;\n${noise}` +
+      `uniform float snow; varying vec3 leaf; varying float over, wood;\n${noise}` +
       shader.fragmentShader
         .replace("#include <color_fragment>", `#include <color_fragment>
-          float leaves_ = patchy( leaf.xz * 1.7 + leaf.y ) * .6 + patchy( leaf.xy * 4.1 + leaf.z ) * .4;
-          // Bare branches let two thirds of the light through.
+          float leaves_ = patchy( leaf.xz * 1.1 + leaf.y * .7 ) * .5 + patchy( leaf.xy * 2.9 + leaf.z ) * .5;
+          bool trunk = wood > .99;
+          // Twigs stand out of the round edge, and the sky shows between them.
+          float edge = abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) );
+          float close_ = 1. - smoothstep( .1, .5, length( fwidth( leaf ) ) );
+          if ( ! trunk && close_ > 0. && patchy( leaf.xy * 5.3 + leaf.zx * 3.1 ) * .7 > edge * 1.6 + 1. - close_ ) discard;
+          // Bare branches let two thirds of the light through: twigs close by, a haze from afar.
           float bare = snow * step( diffuseColor.b, .5 );
-          if ( bare > .5 && fract( 52.98 * fract( dot( gl_FragCoord.xy, vec2( .0671, .00584 ) ) ) ) > .2 + .3 * leaves_ ) discard;
-          vec3 green = mix( vec3( .04, .068, .018 ), vec3( .1, .135, .04 ), leaves_ ) * diffuseColor.g;
+          if ( ! trunk && bare > .5 ) {
+            vec3 thread = vec3( patchy( leaf.xy * 1.1 + leaf.z ), patchy( leaf.zy * 2.3 + leaf.x * .8 ), patchy( leaf.xz * 4.3 + leaf.y * 3. ) );
+            // How far off the middle of a twig lies, in metres.
+            vec3 off = abs( thread - .5 ) * length( fwidth( leaf ) ) / max( fwidth( thread ), 1e-5 );
+            float twig = min( off.x * .5, min( off.y, off.z * 1.6 ) );
+            float haze = fract( 52.98 * fract( dot( gl_FragCoord.xy, vec2( .0671, .00584 ) ) ) );
+            if ( close_ > .5 ? twig > .035 : haze > .2 + .3 * leaves_ ) discard;
+          }
+          vec3 green = mix( vec3( .026, .042, .014 ), vec3( .068, .088, .03 ), leaves_ ) * diffuseColor.g;
           if ( diffuseColor.b > .5 ) green = mix( vec3( .02, .04, .022 ), vec3( .05, .075, .045 ), leaves_ );
-          diffuseColor.rgb = mix( mix( green, vec3( .16, .14, .125 ), bare ), vec3( .7, .75, .82 ), snow * step( .5, diffuseColor.b ) * .6 * smoothstep( .2, .7, over ) );`);
+          diffuseColor.rgb = mix( mix( green, vec3( .16, .14, .125 ), bare ), vec3( .7, .75, .82 ), snow * step( .5, diffuseColor.b ) * .6 * smoothstep( .2, .7, over ) );
+          if ( trunk ) diffuseColor.rgb = vec3( .085, .068, .055 );
+          else diffuseColor.rgb *= .72 + .28 * smoothstep( -.9, .6, over );`);
   };
-  const mesh = new T.InstancedMesh(shape, material, Math.ceil(tile.treeX.length / every));
+  const mesh = new T.InstancedMesh(round, material, Math.ceil(tile.treeX.length / every));
   const m = new T.Matrix4(),
     turn = new T.Quaternion(),
     up = new T.Vector3(0, 1, 0),

@@ -7,12 +7,16 @@ and the parks of the municipalities are OpenStreetMap's. Beyond the river the re
 elevation tiles. Each part writes one pickle in `work/`.
 """
 
+import gzip
 import heapq
+import json
 import math
+import os
 import pickle
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import cv2 as cv
 import numpy as np
@@ -24,6 +28,7 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 from neighbourhood import city
+from neighbourhood.area import AREAS, ROOT
 from neighbourhood.island import buildings, openmap
 from neighbourhood.island.frame import E, EAST, FAR, N, NODE, NORTH, PARTS, RUNS, SOUTH, WEST, WORK, ZERO
 
@@ -131,6 +136,35 @@ def spread(level, known, sigma=(6, 24, 96, 384)):
     return out
 
 
+def published():
+    """The map of every listed area that is built: its quarter, and the heights at its nodes above the zero.
+
+    ISLAND_AREAS is the public folder to read them from, where that is not this checkout's.
+    """
+    folder = Path(os.environ.get("ISLAND_AREAS", ROOT / "street/public"))
+    names, outlines = buildings.quarters()
+    for a in AREAS.values():
+        path = folder / a["base"].strip("/") / "district/district.bin"
+        if not path.exists():
+            continue
+        (w, h), (east, north) = a["size"], a["origin"]
+        heights = np.array(json.loads(gzip.decompress(path.read_bytes()))["heights"], "f") / 100
+        yield outlines[names.index(a["quartier"])], (east - w / 2, north + h / 2), heights.reshape(h // NODE + 1, w // NODE + 1)
+
+
+def agreed(level, areas, corner):
+    """The relief with every area's own heights within its quarter and along the edge, where the two meet.
+    `corner` is the place of the first node, west and north."""
+    out = level.copy()
+    for quarter, (west, north), heights in areas:
+        rows, cols = heights.shape
+        x, y = np.meshgrid(west + np.arange(cols) * NODE, north - np.arange(rows) * NODE)
+        own = sh.dwithin(quarter, sh.points(x, y), 1.5 * NODE) & np.isfinite(heights)
+        r, c = round((corner[1] - north) / NODE), round((west - corner[0]) / NODE)
+        out[r : r + rows, c : c + cols][own] = heights[own]
+    return out
+
+
 def relief():
     """The ground at every node, the river flat at the height of its banks."""
     level = without_spikes(surveyed())
@@ -153,7 +187,8 @@ def relief():
     edge = hole & (near > 0) & (near < 40)
     share = np.clip(near / 40, 0, 1)
     out = np.where(edge, spread(level, land) * (1 - share) + out * share, out)
-    keep("relief", (np.round(out - ZERO, 2).astype("f"), wet, land))
+    out = agreed(out - ZERO, published(), FRAME.bounds[0:4:3])
+    keep("relief", (np.round(out, 2).astype("f"), wet, land))
     return {"land": int(land.sum()), "wet": int(wet.sum()), "low": float(out.min()), "high": float(out.max()), "off": off}
 
 
@@ -205,20 +240,24 @@ def streets():
     paths = sh.buffer(ways[paths], 1.2, cap_style="flat")
     table, places = buildings.lots()
     use = table["use"].to_numpy()
-    paved = ((use >= 2000) & (use < 5000) | (use >= 5000) & (use < 6700)) & (table["year"].to_numpy() > 0)
+    # Shops, works and offices stand on pavement. Of those numbers 624 are cemeteries.
+    paved = ((use >= 2000) & (use < 5000) | (use >= 5000) & (use < 6700) & (use // 10 != 624)) & (table["year"].to_numpy() > 0)
     paved = places[paved]
     parks = pyogrio.read_dataframe(str(city.CITY / "espace_vert.json"), columns=[]).to_crs(2950).geometry.values
     green = [t.get("leisure") not in ("swimming_pool", "marina", "stadium", "track") and t.get("natural") not in ("sand", "beach") and t.get("golf") != "bunker" for t in kinds["parks"][0]]
     sandy = [t.get("natural") in ("sand", "beach") or t.get("golf") == "bunker" or t.get("surface") in ("clay", "sand", "dirt") for t in kinds["parks"][0]]
     rails = kinds["rails"]
+    said, yards = kinds["yards"]
+    aprons = np.array([t.get("aeroway") in ("apron", "helipad") for t in said])
+    dug = np.array([t.get("landuse") in ("quarry", "construction", "railway") for t in said])
     on_ground = np.array([t["railway"] == "rail" and "tunnel" not in t and "bridge" not in t for t in rails[0]])
     found = {
         "road": flat_parts(all_roads),
         "walk": flat_parts(walks),
-        "paved": flat_parts(np.concatenate([paved, kinds["lots"][1], aisles, sh.buffer(kinds["strips"][1], [22 if t.get("aeroway") == "runway" else 11 for t in kinds["strips"][0]], cap_style="flat")])),
+        "paved": flat_parts(np.concatenate([paved, kinds["lots"][1], yards[aprons], aisles, sh.buffer(kinds["strips"][1], [22 if t.get("aeroway") == "runway" else 11 for t in kinds["strips"][0]], cap_style="flat")])),
         "park": flat_parts(np.concatenate([parks, kinds["parks"][1][np.array(green)]])),
         "water": flat_parts(kinds["water"][1]),
-        "bare": flat_parts(np.concatenate([sh.buffer(rails[1][on_ground], 2.3, cap_style="flat"), kinds["parks"][1][np.array(sandy)]])),
+        "bare": flat_parts(np.concatenate([sh.buffer(rails[1][on_ground], 2.3, cap_style="flat"), kinds["parks"][1][np.array(sandy)], yards[dug]])),
         "path": flat_parts(np.concatenate([paths, kinds["squares"][1]])),
     }
     keep("streets", ({k: sh.to_wkb(sh.make_valid(v)) for k, v in found.items()}, axes | {"shape": sh.to_wkb(axes["shape"])}))
@@ -305,6 +344,13 @@ def deck_heights(lines, layers, floor, clear=5.6, slope=0.045, step=14):
     return out
 
 
+def lengths(points, longest=400):
+    """A deck in stretches no longer than that, each from the last corner of the one before."""
+    gone = np.r_[0, np.cumsum(np.hypot(*np.diff(points[:, :2], axis=0).T))]
+    ends = np.unique(np.r_[0, np.searchsorted(gone, np.arange(longest, gone[-1], longest)), len(points) - 1])
+    return [points[a : b + 1] for a, b in zip(ends[:-1], ends[1:])]
+
+
 def raised():
     """Every bridge with its deck: motorways, streets, rails and paths."""
     level, _, _ = kept("relief")
@@ -328,7 +374,7 @@ def raised():
             layer = int(t["layer"]) if t.get("layer", "").lstrip("-").isdigit() else 1
             found.append((kind, wide, max(1, min(layer, 4)), sh.get_coordinates(s)))
     points = deck_heights([f[3] for f in found], [f[2] for f in found], floor)
-    keep("raised", [(kind, wide, p) for (kind, wide, _, _), p in zip(found, points)])
+    keep("raised", [(kind, wide, part) for (kind, wide, _, _), p in zip(found, points) for part in lengths(p)])
     return {"bridges": len(found), "km": round(sum(np.hypot(*np.diff(p[:, :2], axis=0).T).sum() for p in points) / 1000, 1)}
 
 

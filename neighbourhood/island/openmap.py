@@ -56,6 +56,45 @@ def kind_of_line(tags):
     return None
 
 
+def closed(lines, islands, known, frame):
+    """Water whose outline leaves the extract: the faces between its lines and the frame that go on from known water."""
+    inside = sh.get_parts(sh.intersection(lines, frame))
+    faces = sh.get_parts(sh.polygonize([sh.node(sh.union_all([*inside, frame.boundary]))]))
+    around, shores = sh.union_all(known), sh.union_all(islands)
+    across = sh.union_all(inside).intersection(around.boundary)
+    found = []
+    for f in faces:
+        # The land beyond the banks has lakes of its own, where a river has only reeds, and an island has no line but its shore.
+        land = f.intersection(around).area > 0.07 * f.area or f.boundary.difference(shores.buffer(0.1)).length < 1
+        if not land and f.boundary.intersection(across).length > 10:
+            found.append(f)
+    return found
+
+
+def broken(path, frame, known, turn):
+    """The large waters that have some of their lines outside the extract."""
+    relations = {}
+    for thing in osmium.FileProcessor(str(path), osmium.osm.RELATION):
+        tags = dict(thing.tags)
+        if tags.get("type") == "multipolygon" and kind_of_area(tags) == "water":
+            relations[thing.id] = (tags, {m.ref: m.role for m in thing.members if m.type == "w"})
+    wanted = {w for _, ways in relations.values() for w in ways}
+    make, lines = osmium.geom.WKBFactory(), {}
+    for thing in osmium.FileProcessor(str(path)).with_locations():
+        if thing.is_way() and thing.id in wanted:
+            try:
+                lines[thing.id] = turn(sh.from_wkb(bytes.fromhex(make.create_linestring(thing))))
+            except RuntimeError:
+                continue
+    out = []
+    for ident, (tags, ways) in relations.items():
+        there = {w: lines[w] for w in ways if w in lines}
+        islands = np.array([g for w, g in there.items() if ways[w] == "inner"], object)
+        if len(there) < len(ways) and there:
+            out += [({k: tags[k] for k in TAGS if k in tags} | {"id": ident}, f) for f in closed(np.array([*there.values()]), islands, known, frame)]
+    return out
+
+
 def read(path=EXTRACT):
     to_metres = Transformer.from_crs(4326, 2950, always_xy=True)
     west, east = E + WEST * FAR, E + EAST * FAR
@@ -88,6 +127,10 @@ def read(path=EXTRACT):
         # Whole squares only: what touches the frame stays.
         some = sh.intersects(shapes, sh.box(west, south, east, north))
         out[kind] = ([t for (t, _), s in zip(rows, some) if s], shapes[some])
+    turn = lambda g: sh.transform(g, lambda p: np.column_stack(to_metres.transform(p[:, 0], p[:, 1])))
+    tags, shapes = out["water"]
+    added = broken(path, sh.box(west, south, east, north), shapes[sh.area(shapes) > 60000], turn)
+    out["water"] = (tags + [t for t, _ in added], np.concatenate([shapes, np.array([s for _, s in added], object)]))
     return out
 
 
