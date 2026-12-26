@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { audit } from "./clashes/audit.mjs";
+import { area, areas } from "./here.mjs";
+import { tangled } from "./clashes/neighbours.mjs";
 import { besideWalls, reach } from "./clashes/crowns.mjs";
 import { onTheWay } from "./clashes/traffic.mjs";
 import { read, world } from "./clashes/world.mjs";
@@ -88,4 +90,11 @@ test("a tree beside a wall leans away from it and keeps its leaves outside", () 
     if (reach(inside, [x, map.ground(x, z), z], tall, wide * (1 - lost / 20), [-b / 50, a / 50]).deep > 1) within++;
   });
   assert.ok(within <= 25, `${within} crowns more than a metre in a wall`);
+});
+
+test("a drawing that is lent to another area has nothing standing in its own stairs", { skip: area === areas[0] }, () => {
+  const { homes } = read("district/homes"),
+    lent = read("district/patterns").map(([i, more]) => ({ ...homes[i], ...more }));
+  assert.ok(lent.length > 50);
+  assert.deepEqual(lent.filter((d) => d.roof === -1 && tangled(d)).map((d) => d.name), []);
 });

@@ -1,4 +1,4 @@
-import { files } from "./here.mjs";
+import { files, pilot } from "./here.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ const read = (name) =>
 const park = read("parks.bin");
 const district = read("district.bin");
 
-test("the park has every kind of field that the city lists", () => {
+test("the park has every kind of field that the city lists", { skip: !pilot }, () => {
   for (const kind of [
     "asphalt",
     "gravel",
@@ -31,7 +31,7 @@ test("the park has every kind of field that the city lists", () => {
   assert.equal(park.items.net.length, 12);
   assert.equal(park.items.hoop.length, 16);
 });
-test("the stadium's forecourt is paved between kerbed lawns", () => {
+test("the stadium's forecourt is paved between kerbed lawns", { skip: !pilot }, () => {
   const paved = (x, z) =>
     park.outlines.asphalt.some((rings) => geo.inside([x, z], rings));
   assert.ok(paved(-440, 1246) && paved(-520, 1262));
@@ -46,7 +46,7 @@ test("the stadium's forecourt is paved between kerbed lawns", () => {
   assert.ok(park.fences.filter(([kind]) => kind === "kerb").length > 8);
   assert.ok(park.items.planter.length > 10 && park.items.sign.length > 3);
 });
-test("every park outside Parc Jarry has its own fields and furniture", () => {
+test("every park outside Parc Jarry has its own fields and furniture", { skip: !pilot }, () => {
   const near = (kind, x, z, reach) =>
     (park.items[kind] ?? []).filter(
       (p) => Math.hypot(p[0] - x, p[1] - z) < reach,
@@ -67,8 +67,8 @@ test("every park outside Parc Jarry has its own fields and furniture", () => {
 test("nothing that people play with stands in the pond or on a road", () => {
   const roads = [...district.road, ...district.junction];
   for (const kind of ["tower", "swings", "slide", "dome", "pingpong", "plot"])
-    for (const [x, z] of park.items[kind]) {
-      assert.ok(!geo.inside([x, z], district.jarry.pond), kind);
+    for (const [x, z] of park.items[kind] ?? []) {
+      assert.ok(!district.jarry || !geo.inside([x, z], district.jarry.pond), kind);
       assert.ok(!roads.some((r) => geo.inside([x, z], r)), `${kind} ${x} ${z}`);
     }
 });
@@ -76,7 +76,7 @@ test("the drawing replaces buildings that exist", () => {
   const ids = new Set(district.buildings.map((b) => b.id));
   for (const id of park.replaced) assert.ok(ids.has(id));
 });
-test("no bench stands on a playing field once it is filtered", () => {
+test("no bench stands on a playing field once it is filtered", { skip: !pilot }, () => {
   const rings = ["clay", "rink", "pool"].flatMap((k) => park.outlines[k]);
   const pond = district.jarry.pond;
   assert.ok(rings.every(([outer]) => outer.every((p) => !geo.inside(p, pond))));

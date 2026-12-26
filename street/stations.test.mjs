@@ -1,4 +1,4 @@
-import { files } from "./here.mjs";
+import { files, pilot } from "./here.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -41,7 +41,7 @@ test("every real station stands once, with its own number of docks", () => {
   }
 });
 
-test("a known station has its name and size", () => {
+test("a known station has its name and size", { skip: !pilot }, () => {
   const gary = summer.find((s) => s.id === "6321");
   assert.equal(gary.name, "Gary-Carter / St-Laurent");
   assert.equal(gary.docks, 42);

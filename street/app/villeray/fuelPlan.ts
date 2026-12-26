@@ -161,7 +161,7 @@ function laid(s: FuelStation) {
     door = doorOf(front.long);
   const against = (kind: "ice" | "cage", along: number) => {
     const at = before(front, along, 0.55);
-    if (along > 0.9 && along < front.long - 0.7 && Math.abs(along - door) > 1.9 && clear(at, 1.2)) put(kind, at, front.heading);
+    if (along > 0.9 && along < front.long - 0.7 && Math.abs(along - door) > 1.9 && clear(at, 1.2) && columns.every((c) => Math.hypot(c[0] - at[0], c[1] - at[1]) > 0.6)) put(kind, at, front.heading);
   };
   against("ice", door - 2.6);
   against("cage", front.long - 1.1);

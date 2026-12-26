@@ -41,6 +41,8 @@ const read = (name) =>
     ),
   );
 const life = read("streetlife");
+/** How many streets there are, beside the first area, where the counts below were taken. */
+const share = life.axes.length / 679;
 
 const packed = (name) => {
   const pack = gunzipSync(
@@ -390,7 +392,7 @@ test("cars along a street are parked the way the traffic beside them drives", ()
     along++;
     if (agree < 0) against.push([x, z]);
   }
-  assert.ok(along > 13000, `${along} cars along the streets`);
+  assert.ok(along > 13000 * share, `${along} cars along the streets`);
   assert.deepEqual(against, []);
 });
 
@@ -427,7 +429,7 @@ test("no two cars overlap", () => {
 });
 
 test("street data points at things that exist", () => {
-  assert.ok(life.cars.length > 15000);
+  assert.ok(life.cars.length > 15000 * share);
   for (const car of life.cars) assert.ok(models[car[3]]);
   for (const wire of life.wires) {
     assert.ok(life.poles[wire[0]]);

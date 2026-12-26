@@ -20,7 +20,7 @@ import { settle } from "./app/villeray/town.ts";
 import { clearStairs } from "./app/villeray/stairways.ts";
 import { abroad, borrowed, borrowedShops, models, typicalDrawings, typicals, writePlans } from "./app/villeray/typical.ts";
 import { roofWithinLot, withinLot } from "./app/villeray/withinLot.ts";
-import { crowded } from "./clashes/neighbours.mjs";
+import { crowded, tangled } from "./clashes/neighbours.mjs";
 import { all } from "./clashes/world.mjs";
 
 const folder = fileURLToPath(new URL("district/", files));
@@ -45,7 +45,7 @@ function neighbours() {
   const read = readIn(fileURLToPath(new URL(`public${areas[0].base}/district/`, import.meta.url)));
   const stores = read("shops"),
     { buildings } = read("district");
-  const drawn = read("facades").map((d) => roofWithinLot(clearStairs(withShops(d, stores))));
+  const drawn = read("facades").map((d) => roofWithinLot(clearStairs(withShops(d, stores)))).filter((d) => !tangled(d));
   return abroad(models(buildings, bindDrawings(buildings, drawn)), shiftOf(areas[0], area));
 }
 let guests = neighbours();

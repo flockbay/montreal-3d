@@ -8,8 +8,11 @@ import { resolve } from "node:path";
 import { areas, factsOf, settleIn } from "./app/villeray/place.ts";
 
 const slug = process.env.AREA ?? areas[0].slug;
+export { areas };
 export const area = areas.find((a) => a.slug === slug);
 if (!area) throw Error(`areas.json has no area "${slug}"`);
+/** Whether this is the first area, which some checks know street by street. */
+export const pilot = area === areas[0];
 /** The folder of the area's files: FILES, or its place below public. */
 export const files = process.env.FILES
   ? pathToFileURL(`${resolve(process.env.FILES)}/`)

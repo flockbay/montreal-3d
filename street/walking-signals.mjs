@@ -119,9 +119,26 @@ function grid() {
   };
 }
 
+/**
+ * The rows of one crossing whose lights all agree: both ways along a street have their green together,
+ * and the street across it the other one. Where a boulevard meets a street its two halves are crossings
+ * of their own, and a light that stands closer to the other half may have come with the wrong group.
+ */
+export function agreed(rows) {
+  const along = (a, b) => Math.abs(Math.cos(a[2] - b[2])) > 0.7;
+  const groupBy = (lead) => (row) => (along(lead, row) ? lead[4] : 1 - lead[4]);
+  const votes = (lead) => rows.filter((row) => groupBy(lead)(row) === row[4]).length + lead[3] / 2;
+  const lead = rows.reduce((best, row) => (votes(row) > votes(best) ? row : best));
+  return rows.map((row) => row.with(4, groupBy(lead)(row)));
+}
+
 /** The rows of `signals` with a walking signal for every way over a street with lights. */
 export function withWalkingSignals(life, plan, listed) {
   const signals = life.signals.filter((row) => !walkingOnly(row)).map((row) => row.slice(0, 5));
+  for (const turn of streets({ ...life, signals }).turns.values()) {
+    const rows = agreed(turn.signals);
+    turn.signals.forEach((row, i) => (row[4] = rows[i][4]));
+  }
   const own = { ...life, signals };
   const posts = [...trunks(plan.trees), ...sidewalkThings(own).posts];
   const houses = grid(),

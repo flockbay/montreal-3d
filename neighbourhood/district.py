@@ -65,6 +65,17 @@ def setback(a, b, sidewalks):
     )
 
 
+def torn_down(roof, streets):
+    """Whether a street runs through a roof: the city laid it after the outline was drawn.
+
+    Roofs that merely hang over the edge of a street never cover a strip of it four metres wide.
+    """
+    return any(
+        not roof.intersection(streets.geometries[i]).buffer(-2).is_empty
+        for i in streets.query(roof, predicate="intersects")
+    )
+
+
 def raster(file, step):
     with rasterio.open(DATA / file) as f:
         a = f.read(1)
@@ -132,8 +143,13 @@ def build():
     ).items():
         fronts.setdefault(fid, []).extend(dict(f, projected=True) for f in proposals)
     pitches = json.loads((WORK / "elevation/pitched.json").read_text())
+    streets = sh.STRtree(
+        [g for name in ("roads", "intersections") for g, _ in layer(name)]
+    )
     buildings = []
     for g, i, estimate in layer("roofs", "height_m"):
+        if torn_down(g, streets):
+            continue
         shape = loops(g)
         sides = shape[0]
         x, z = local(g.centroid.x, g.centroid.y)

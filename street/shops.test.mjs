@@ -1,4 +1,4 @@
-import { files } from "./here.mjs";
+import { files, pilot } from "./here.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -8,7 +8,7 @@ import { search } from "./app/villeray/geo.ts";
 const path = new URL("district/shops.bin", files);
 test(
   "street address lookup and sign face use the same building",
-  { skip: !existsSync(path) },
+  { skip: !existsSync(path) || !pilot },
   () => {
     const stores = JSON.parse(gunzipSync(readFileSync(path)));
     const roofs = JSON.parse(
@@ -60,7 +60,7 @@ test("the view of a shop takes in its whole front, on a phone too", async () => 
   assert.ok(shopRange(3, 1.5) >= 9);
 });
 
-test("an inferred storefront cannot cover a reconstructed entrance", async () => {
+test("an inferred storefront cannot cover a reconstructed entrance", { skip: !pilot }, async () => {
   const { visibleStores } = await import("./app/villeray/shops.ts");
   const asset = (key) =>
     JSON.parse(gunzipSync(readFileSync(new URL(`district/${key}.bin`, files))));
@@ -92,7 +92,7 @@ test("a shop front read from photos replaces the generic one", async () => {
   assert.deepEqual(visibleStores(shops, [wall]), [shops[1]]);
   assert.deepEqual(visibleStores(shops, [{ ...wall, read: false }]), shops);
 });
-test("a sign above an observed shop door stays clear of the apartment canopy", async () => {
+test("a sign above an observed shop door stays clear of the apartment canopy", { skip: !pilot }, async () => {
   const { visibleStores } = await import("./app/villeray/shops.ts");
   const asset = (key) =>
     JSON.parse(gunzipSync(readFileSync(new URL(`district/${key}.bin`, files))));

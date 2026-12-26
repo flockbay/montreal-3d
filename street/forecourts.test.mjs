@@ -1,4 +1,4 @@
-import { files } from "./here.mjs";
+import { files, pilot } from "./here.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -82,7 +82,7 @@ test("door paths follow grade up to the sidewalk, stay in the yard and avoid gap
   assert.ok(ys.length > 3);
   assert.ok(Math.abs(Math.max(...ys) - 0.112) < 0.001);
 });
-test("entrance links put the eye on the sidewalk facing the setback", async () => {
+test("entrance links put the eye on the sidewalk facing the setback", { skip: !pilot }, async () => {
   const { entranceView, inside } = await import("./app/villeray/geo.ts");
   const d = JSON.parse(
     gunzipSync(readFileSync(new URL("district/district.bin", files))),

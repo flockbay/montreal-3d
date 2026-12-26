@@ -32,6 +32,37 @@ The [district viewer](https://montreal3d.com/#overview) uses five generated publ
 
 The search accepts business names, for example [Huis Clos](https://montreal3d.com/?q=huis+clos). A link with `?shop=<key>` selects an exact survey record. Each storefront card distinguishes estimated designs from signs drawn with a photographic reference. The city survey describes past occupancy. The viewer does not confirm that a business is still open.
 
+## Build another neighbourhood
+
+`app/villeray/areas.json` lists the neighbourhoods: a slug, the name that visitors see, the name in the city's list of [sociological neighbourhoods](https://donnees.montreal.ca/dataset/quartiers-sociologiques) (`quartier`), its boroughs, the middle of the map in EPSG:2950 (`origin`), where a visit begins and the folder of its files (`base`). With an entry there, one command from the repository root builds everything that the viewer shows of it:
+
+```sh
+AREA=petite-patrie python -m neighbourhood.build_area            # all of it
+AREA=petite-patrie python -m neighbourhood.build_area --list     # the steps, and which are due
+AREA=petite-patrie python -m neighbourhood.build_area roofs      # up to and including one step
+```
+
+It needs numpy, scipy, shapely, pyproj, rasterio, opencv and Pillow in that Python, `uv` for the steps that use geopandas, `opj_decompress`, and `npm ci` done here. La Petite-Patrie takes about 15 minutes on the mini. A step runs again only when its code or a file that it reads has changed. Each says what it wrote and how long it took, and writes its own log to `runs/areas/<slug>/work/log/`. Outputs go to `public/areas/<slug>/`, of which `district/` stays out of git. Inputs and what lies between go to `runs/areas/<slug>/`. Files of the whole city stay in `runs/areas/city/` for the next area.
+
+| Source | How it arrives |
+|---|---|
+| Boundary, roofs, spot heights, roads, sidewalks, parks, trees, surface, ground and canopy grids | `extract.py`, from the city's portal. See [the notes on Villeray's extract](../data/README.md) for each rule. |
+| Assessment units, establishments, parking signs, cycling network, hydrants, sewers, traffic lights, green lanes | Fetched from the portal by the step that reads them, one file at a time and ten seconds apart |
+| Streets, paths, poles, playgrounds, the city around | `gather.py`, from OpenStreetMap |
+| Bus lines | `gather.py`, from the STM's timetable |
+| Traffic signs that photos show | `gather.py`, from Mapillary. Needs the token that `photo_download.py` finds |
+| Orthophoto of 2018 | By hand: `runs/lidar/quebec.jp2`, sheet 31H12 SE of the province. An area outside that sheet needs its own |
+| Drawings of the parking signs | By hand: `runs/areas/city/faces/`, the city's sign catalogue |
+| Street works of a summer and a winter day | By hand: `runs/areas/city/works/{summer,winter}/{permits,impacts}.csv` |
+
+When one is missing, the build stops and names it. `shops_seen.json` and `boards_seen.json` hold what somebody saw in photos of Villeray. Another area works without them, or keeps its own in `neighbourhood/areas/<slug>/`.
+
+A home without a drawing borrows one by type, width, storeys and year. An area with few drawings of its own borrows from Villeray's too, except those whose parts stand in their own stairs.
+
+`node --test rules.test.mjs` runs the rules of the map (cars that face along the traffic, nobody on a median, nothing standing in anything) in every other area whose files are on the machine. `AREA=<slug> node --test clashes.test.mjs` runs one file of it. Tests about one known house or park run in Villeray only.
+
+Villeray itself was gathered file by file, so the driver refuses it. To see what a change does to it, run one script into a folder of its own, which starts as a copy of `runs/district` (as `work`) and `public`: `BUILD_FOLDER=/tmp/compare python -m neighbourhood.lanes`.
+
 ## Loading homes by area
 
 `npm run build` first runs `homes.mjs`, which divides `public/district/facades.bin` into what the viewer downloads. `homes.bin` has where every drawn home stands, its colours, shops and signs, and who borrows whose drawing. `shells/` has walls, panes, balconies, stairs and the parts of the roofs, by blocks of 300 m. `homes/` has the remaining pieces in squares of 160 m, and `patterns.bin` the 200 homes that others borrow most from. `grounds.bin` has the outlines of the parks. The names in both folders carry a hash of the drawings. A home shows its outline until its square arrives. Leave `facades.bin` out of the release.
@@ -40,7 +71,7 @@ The search accepts business names, for example [Huis Clos](https://montreal3d.co
 
 ## Fuel stations
 
-`python -m neighbourhood.fuel <cache> <assessments.gpkg> <surface.tif> <ground.tif>`, run from the repository root, writes `app/villeray/fuelStations.json`: every open station of the province's register on the map and in the ring around it, with its canopy, shop, pump islands, price sign, entrances and the prices of the day. The cache folder keeps the register and the OpenStreetMap answer. Delete them there to fetch today's. Then run `npm run build`, because the homes are divided without the stations' roofs. `node --test fuel.test.mjs` checks that everything on a forecourt keeps its distance.
+`python -m neighbourhood.fuel <cache> <assessments.gpkg> <surface.tif> <ground.tif>`, run from the repository root, writes `place/fuelStations.json` in the folder of the area: every open station of the province's register on the map and in the ring around it, with its canopy, shop, pump islands, price sign, entrances and the prices of the day. The cache folder keeps the register and the OpenStreetMap answer. Delete them there to fetch today's. Then run `npm run build`, because the homes are divided without the stations' roofs. `node --test fuel.test.mjs` checks that everything on a forecourt keeps its distance.
 
 ## Entrances and ground materials
 
@@ -167,4 +198,4 @@ After the web build, stage only the blocks named in app/route-data.json and app/
 
 ## The zone built in detail
 
-`app/villeray/zone.json` holds its name and outline, which the wall of light follows. After the map grows, run `python -m neighbourhood.zone <name>` from the repository root (it needs numpy and shapely, and reads `public/district/district.bin` and `public/around/around.bin`). Then run `python -m neighbourhood.plain_streets <folder with roads.json>` in the Python environment of the transfer notes: it writes the sidewalks, roadways and centre lines outside that outline to `public/around/streets.bin`.
+`public/place/zone.json` holds its name and outline, which the wall of light follows. After the map grows, run `python -m neighbourhood.zone <name>` from the repository root (it needs numpy and shapely, and reads `public/district/district.bin` and `public/around/around.bin`). Then run `python -m neighbourhood.plain_streets <folder with roads.json>` in the Python environment of the transfer notes: it writes the sidewalks, roadways and centre lines outside that outline to `public/around/streets.bin`.

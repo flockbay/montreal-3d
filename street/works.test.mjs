@@ -1,4 +1,4 @@
-import { area, files } from "./here.mjs";
+import { area, files, pilot } from "./here.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -45,7 +45,7 @@ const impact = {
   bikepath_blockedtype: "Aucun impact / non applicable",
 };
 
-test("a place in degrees lands where the city's own grid has it", () => {
+test("a place in degrees lands where the city's own grid has it", { skip: !pilot }, () => {
   // Worked out with PROJ, from EPSG:4617 to EPSG:2950, less 295300 east and from 5045000 north.
   for (const [lon, lat, x, z] of PROJ) {
     const [u, v] = placed(lon, lat, area.origin);

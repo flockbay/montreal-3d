@@ -1,4 +1,4 @@
-import { files } from "./here.mjs";
+import { files, pilot } from "./here.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { arrow, nearestPole } from "./app/villeray/curb.ts";
@@ -63,8 +63,9 @@ test("every resident permit sign names a sector and no other sign does", () => {
   const { poles } = JSON.parse(gunzipSync(readFileSync(new URL("district/streets.bin", files))));
   const signs = poles.flatMap((p) => p.signs);
   const permits = signs.filter((s) => plateDesign(s.text).permit);
-  assert.equal(permits.length, 1340);
-  assert.ok(permits.every((s) => s.sector > 0));
+  if (pilot) assert.equal(permits.length, 1340);
+  // Some boroughs do not publish the sectors.
+  assert.ok(permits.every((s) => s.sector > 0) || (!pilot && permits.every((s) => !s.sector)));
   assert.ok(signs.every((s) => !s.sector || plateDesign(s.text).permit));
 });
 test("arrow codes stay as recorded", () => {

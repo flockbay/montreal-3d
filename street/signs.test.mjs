@@ -101,7 +101,7 @@ test("every sign of the district has its face, and every post stands", () => {
   for (const b of life.buses) busPlate(kit.stand(b[0], 0, b[1], b[2]), plates, plan.calls.get(b) ?? [], b[2]);
   for (const tab of plan.tabs.values()) assert.ok(faces["stops " + tab], tab);
   assert.ok(plates.positions.every(Number.isFinite) && plates.uvs.every((v) => v >= 0 && v <= 1));
-  assert.ok(plan.calls.size > 190, "most stops know their lines");
+  assert.ok(plan.calls.size > 0.85 * life.buses.length, "most stops know their lines");
 });
 
 test("both faces of a name plate can be read, and hang over the same place", () => {

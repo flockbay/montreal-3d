@@ -26,3 +26,11 @@ export function crowded(fronts, map) {
   }
   return found;
 }
+
+/** Whether parts of a home stand in its own stairs, on flat ground. Such a drawing is not lent on. */
+export function tangled(drawing) {
+  const solids = new Solids();
+  front(solids, drawing, 0, { data: { heights: [], walk: [], road: [], junction: [], buildings: [] }, step: () => 0, ground: () => 0 });
+  const own = (a, b) => (parts.has(a) && parts.has(b) ? allowed(a, b, true) : undefined);
+  return !clashes(solids, own).next().done;
+}

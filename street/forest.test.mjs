@@ -1,4 +1,4 @@
-import { files } from "./here.mjs";
+import { files, pilot } from "./here.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -17,7 +17,7 @@ const read = (name) =>
   JSON.parse(gunzipSync(readFileSync(new URL(name + ".bin", files))));
 const data = read("district/district"),
   forest = read("greenery/forest");
-test("Tree identities, dimensions and sources stay paired with mapped stems", () => {
+test("Tree identities, dimensions and sources stay paired with mapped stems", { skip: !pilot }, () => {
   assert.equal(forest.records.length, data.trees.length);
   assert.equal(forest.species.length, 304);
   const index = data.trees.findIndex(([x, z]) => x === 134 && z === 636);
@@ -107,7 +107,7 @@ test("Leaves inside a crown see less of the sky than those at its top", () => {
   const of = (list) => list.reduce((a, b) => a + b, 0) / list.length;
   assert.ok(of(mean.top) > 1.5 * of(mean.middle), `${of(mean.top)} ${of(mean.middle)}`);
 });
-test("Selecting a tree respects intervening walls", () => {
+test("Selecting a tree respects intervening walls", { skip: !pilot }, () => {
   const i = data.trees.findIndex(([x, z]) => x === 134 && z === 636);
   const ray = new T.Ray(new T.Vector3(134, 1, 632), new T.Vector3(0, 0, 1));
   assert.equal(

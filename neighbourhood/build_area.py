@@ -286,9 +286,9 @@ if __name__ == "__main__":
     parser.add_argument("last", nargs="?", help="stop after this step")
     parser.add_argument("--list", action="store_true", help="show the steps and which are due")
     asked = parser.parse_args()
-    if area.PILOT and not area.BUILD:
-        # Its homes are drawn from photos, and its files were corrected by hand on the way.
-        raise SystemExit("Villeray is only built into a folder of its own: set BUILD_FOLDER")
+    if area.PILOT:
+        # Its sources were gathered one by one, and its homes are drawn from photos.
+        raise SystemExit("Villeray is built step by step: set BUILD_FOLDER and run one script at a time")
     plan = steps()
     names = [s.name for s in plan]
     if asked.last:

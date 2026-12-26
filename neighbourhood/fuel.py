@@ -114,6 +114,20 @@ def islands(middle, turn, long, wide):
     return [(*(middle + along * r + across * s), turn + math.pi / 2) for r in spread(rows, long / rows) for s in spread(count, min(PITCH + 0.4, wide / count))]
 
 
+def outer_row(middle, turn, long, wide, shop):
+    """The islands of a canopy that is part of its shop: one row along the side where the cars pass."""
+    ways = [(turn, long, wide), (turn + math.pi / 2, wide, long)]
+    spots = []
+    for way, along, across in ways:
+        for side in (1, -1):
+            out = np.array([-math.sin(way), math.cos(way)]) * side
+            spots.append((sh.Point(middle + out * (across / 2 - 1)).distance(shop), along, tuple(middle + out * (across / 2 - 1)), way))
+    gap, along, at, way = max(spots)
+    count = max(1, min(3, round((along - 1) / PITCH)))
+    step = np.array([math.cos(way), math.sin(way)]) * min(PITCH + 0.8, along / count)
+    return [(*(np.array(at) + step * (i - (count - 1) / 2)), way) for i in range(count)] if gap > 2.6 else []
+
+
 def edges(ring):
     points = np.array(ring)
     return [(points[i], points[(i + 1) % len(points)]) for i in range(len(points))]
@@ -376,7 +390,7 @@ def lay(station, canopy, shop, lot, street, walks, lines, others, roofs, tall, w
     if booth:
         long -= 3.6
         middle = middle - np.array([math.cos(turn), math.sin(turn)]) * 1.8
-    pumps = [p for p in islands(middle, turn, long, wide) if sh.Point(p[:2]).distance(shop) > (5 if not booth else 2.6)]
+    pumps = [p for p in islands(middle, turn, long, wide) if sh.Point(p[:2]).distance(shop) > (5 if not booth else 2.6)] or outer_row(middle, turn, long, wide, shop)
     if lot is None:
         hull = sh.union_all([canopy, shop]).convex_hull.buffer(APRON, join_style="mitre")
         lot = hull
@@ -458,6 +472,9 @@ def build(folder, roll=None, surface=None, terrain=None):
         others = sh.union_all([g for t, g in built if t["building"] != "roof" and g.intersection(station).area < 0.3 * g.area] + [g.difference(station.buffer(0.8)) for _, g in survey if g.distance(spot) < 60 and not (lot is not None and g.intersection(lot).area > 0.6 * g.area)])
         rest = [rest_of(b, station, lot) for b, _ in roofs]
         rows.append(lay(s, canopy, shop, lot, street.intersection(spot.buffer(95)), walks.intersection(spot.buffer(95)), lines, others, rest, tall, wash, bay))
+        if not rows[-1]["islands"]:
+            print("no room for pumps at", s["brand"], s["address"])
+            rows.pop()
     return day, rows
 
 

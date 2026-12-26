@@ -1,4 +1,4 @@
-import { files } from "./here.mjs";
+import { files, pilot } from "./here.mjs";
 import { atOnce } from "./app/villeray/chores.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -108,7 +108,7 @@ test("trees on paved islands stand in a pit", () => {
   const paved = life.islands.filter((rings) => rings.length === 1);
   const island = covers(paved);
   const planted = district.trees.filter(([x, z]) => island(x, z));
-  assert.ok(planted.length > 8, String(planted.length));
+  assert.ok(planted.length > (pilot ? 8 : 0), String(planted.length));
   const bare = planted.filter(
     ([x, z]) =>
       !atOnce(pitsAround(paved, district.trees, x, z)).some((p) => Math.hypot(p.x - x, p.z - z) < 1.7),

@@ -1,4 +1,4 @@
-import { files } from "./here.mjs";
+import { files, pilot } from "./here.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -32,7 +32,7 @@ const plan = read("district/district");
 const at = (address) => fuelStations.find((s) => s.address === address);
 const middle = (ring) => [0, 1].map((k) => ring.reduce((sum, p) => sum + p[k], 0) / ring.length);
 
-test("the stations of the pilot stand where the province lists them", () => {
+test("the stations of the pilot stand where the province lists them", { skip: !pilot }, () => {
   for (const address of ["7700 Papineau", "7205 Saint-Laurent", "1055 rue Jarry est", "790 boul. Crémazie est", "8067 boul. Saint-Laurent", "180 boul. Crémazie ouest"])
     assert.ok(at(address), address);
   // The register no longer lists the one at 535 rue Jarry Ouest.
@@ -113,8 +113,8 @@ test("the canopy of the survey is no longer a house, and its neighbours stay", (
     if (cut.has(b.id)) assert.ok(b.faces.length > 0, String(b.id));
   }
   const lost = plan.buildings.length - data.buildings.length;
-  assert.ok(lost > 4 && lost < 20, String(lost));
-  assert.ok(kept.some((s) => s.name === "Chocolat chocolat Inc"));
+  assert.ok(lost > (pilot ? 4 : 0) && lost < 20, String(lost));
+  assert.ok(!pilot || kept.some((s) => s.name === "Chocolat chocolat Inc"));
   assert.ok(!kept.some((s) => s.name === "Petro-Canada" && s.address.startsWith("7700")));
   shopPlaces(kept, data.buildings);
 });
@@ -168,7 +168,7 @@ test("prices are written in the way of Québec", () => {
   for (const s of fuelStations) assert.ok(brands.includes(s.brand), s.brand);
 });
 
-test("no drawing of a neighbour brings the canopy back as a part of its roof", () => {
+test("no drawing of a neighbour brings the canopy back as a part of its roof", { skip: !pilot }, () => {
   const drawings = read("district/facades").filter((d) => d.remaining);
   const over = () => fuelStations.filter((s) => drawings.some((d) => d.remaining.some((rings) => inside(middle(s.canopy), rings))));
   assert.ok(over().length > 0);

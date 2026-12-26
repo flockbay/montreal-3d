@@ -1,4 +1,4 @@
-import { files } from "./here.mjs";
+import { area, files, pilot } from "./here.mjs";
 import { body as carBody } from "./app/villeray/driving/car.ts";
 import test from "node:test";
 import { atOnce } from "./app/villeray/chores.ts";
@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import * as T from "three";
 import { signalLamps } from "./app/villeray/bustle/lamps.ts";
-import { crossingsAtLights } from "./walking-signals.mjs";
+import { agreed, crossingsAtLights } from "./walking-signals.mjs";
 import { blind, colourOf, cycle, figureOf, groupFor, turnsAt, walkingOnly, walkLeft } from "./app/villeray/bustle/lights.ts";
 import { bend, headingAt, nearestOn, pointAt, path } from "./app/villeray/bustle/path.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
@@ -25,6 +25,11 @@ const dice = (seed = 7) => () => {
   seed = (seed * 16807) % 2147483647;
   return seed / 2147483647;
 };
+/** A block of homes, and a busy corner. Other areas are looked at from where a visit begins. */
+const block = pilot ? [264, -267] : area.start,
+  corner = pilot ? [165, 554] : area.start;
+/** How many streets there are, beside the first area. The counts below were taken there. */
+const share = life.axes.length / 679;
 const car = [2.3, 0.9],
   bicycle = [0.9, 0.3];
 
@@ -60,8 +65,17 @@ test("streets that cross never go together, also where signals face along only o
   const [one, other] = turnsAt([[0, 0], [20, 0]], [[1, 1, 0, 1, 1], [19, 1, Math.PI, 1, 0]]).values();
   for (let t = 0; t < cycle; t += 0.5) assert.equal(colourOf(one, 1, t), colourOf(other, 0, t));
 });
+test("the lights of one crossing agree on whose turn it is, whichever half of a boulevard they came with", () => {
+  const groups = (rows) => agreed(rows).map((row) => row[4]);
+  // Two along the cross street, and one on each side of the boulevard, of which the last is wrong.
+  assert.deepEqual(groups([[0, 0, 0.98, 0, 1], [9, 9, 0.98, 0, 1], [0, 9, -0.59, 0, 0], [9, 0, 2.52, 1, 1]]), [1, 1, 0, 0]);
+  // Between two that disagree, the main street decides.
+  assert.deepEqual(groups([[0, 0, 2.52, 0, 1], [9, 9, -0.59, 1, 0]]), [0, 0]);
+  assert.deepEqual(groups([[0, 0, 0, 1, 1], [9, 9, 1.57, 0, 0]]), [1, 0]);
+});
+
 test("lanes hang together and follow the one-way streets", () => {
-  assert.ok(town.lanes.length > 900);
+  assert.ok(town.lanes.length > 900 * share);
   for (const t of town.turnings) {
     const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     assert.ok(
@@ -79,7 +93,7 @@ function watch(seconds, seed, each = () => {}) {
   const all = traffic(town, luck);
   const near = town.lanes.filter((l) => {
     const [x, z] = pointAt(l.drive, l.drive.long / 2);
-    return Math.hypot(x - 264, z + 267) < 260 && l.drive.long > 20;
+    return Math.hypot(x - block[0], z - block[1]) < 260 && l.drive.long > 20;
   });
   const enter = (kind, slot) => {
     for (let k = 0; k < 60; k++) {
@@ -97,7 +111,7 @@ function watch(seconds, seed, each = () => {}) {
   for (let t = 0; t < seconds; t += dt) {
     for (const m of all.advance(dt, [])) enter(m.kind, m.slot);
     for (const m of [...all.movers])
-      if (Math.hypot(m.x - 264, m.z + 267) > 330) {
+      if (Math.hypot(m.x - block[0], m.z - block[1]) > 330) {
         all.leave(m);
         enter(m.kind, m.slot);
       }
@@ -269,18 +283,18 @@ const onIsland = covers([
 
 test("the sidewalks around a place are laid out one at a time", () => {
   const own = footways(life, town, paved, (x, z) => !post(x, z, 0.35), undefined, roadway);
-  const work = own.laid(264, -267, 95);
+  const work = own.laid(...block, 95);
   let parts = 0,
     step = work.next();
   for (; !step.done; step = work.next()) parts++;
   assert.ok(parts > 6, parts + " parts");
-  assert.deepEqual(step.value, feet.near(264, -267, 95));
+  assert.deepEqual(step.value, feet.near(...block, 95));
 });
 test("sidewalks are walked beside the road and around what stands there", () => {
   let off = 0,
     hit = 0,
     all = 0;
-  for (const way of feet.near(264, -267, 500)) {
+  for (const way of feet.near(...block, 500)) {
     for (let s = 0; s < way.path.long; s += 1) {
       const [x, z] = onWay(way, s, false);
       all++;
@@ -305,7 +319,7 @@ test("no sidewalk runs along an island in the roadway", () => {
       if (!paved(x, z)) bare++;
     }
   if (process.env.SHOW) console.log({ along, island, bare });
-  assert.ok(along > 140000, `${along} m of sidewalk`);
+  assert.ok(along > 140000 * share, `${along} m of sidewalk`);
   assert.ok(island < 60, `${island} m on islands`);
   assert.ok(bare / along < 0.01, `${bare} m without pavement`);
 });
@@ -338,7 +352,7 @@ function stroll(seconds, seed, each) {
   const people = walkers(feet, luck);
   const near = town.lanes.filter((l) => {
     const [x, z] = pointAt(l.drive, l.drive.long / 2);
-    return Math.hypot(x - 264, z + 267) < 220 && l.drive.long > 20;
+    return Math.hypot(x - block[0], z - block[1]) < 220 && l.drive.long > 20;
   });
   for (let i = 0; i < 40; i++) {
     const lane = near[Math.floor(luck() * near.length)],
@@ -347,7 +361,7 @@ function stroll(seconds, seed, each) {
     if ([...cars.movers].every((m) => Math.hypot(m.x - x, m.z - z) > 11))
       cars.add("car", i, car, lane, s);
   }
-  const walks = feet.near(264, -267, 110);
+  const walks = feet.near(...block, 110);
   for (let i = 0; i < 40; i++) {
     const way = walks[Math.floor(luck() * walks.length)];
     people.add(i, i % 16, way, luck() * way.path.long, luck() < 0.5);
@@ -418,7 +432,7 @@ test("walkers run or step out of the way of a car, only the way their feet go", 
     for (let seed = 1; seed <= 24; seed++)
       for (const safe of [true, false]) {
         const people = walkers(feet, dice(seed));
-        const [way] = feet.near(264, -267, 100);
+        const [way] = feet.near(...block, 100);
         const w = people.add(0, 0, way, way.path.long * 0.5, seed % 2 === 0);
         w.safe = safe;
         // Some cars pass just ahead of them.
@@ -539,7 +553,7 @@ function ram(seed, faster) {
   const town = lively(seed),
     { all, fleet, ground } = town;
   fleet.marks = dents(16);
-  const mine = fleet.nearby(165, 554, 60).find((n) => !life.cars[n][5]);
+  const mine = fleet.nearby(...corner, 60).find((n) => !life.cars[n][5]);
   const at = ride(fleet, mine, ground, () => 1, all.speedOf);
   all.start(at.me.x, at.me.z);
   all.advance(1 / 60, at.me.x, at.me.z, at, unseen);
@@ -575,16 +589,16 @@ test("a car that is badly hit stays where it is with its hazard lights on, and i
 test("a parked car that was shoved is put back once nobody sees it", () => {
   const { all, fleet, ground, restless, before } = lively(5);
   fleet.marks = dents(16);
-  const far = fleet.nearby(165, 554, 400).find((n) => !life.cars[n][5] && Math.hypot(fleet.row(n)[0] - 165, fleet.row(n)[2] - 554) > 200);
+  const far = fleet.nearby(...corner, 400).find((n) => !life.cars[n][5] && Math.hypot(fleet.row(n)[0] - corner[0], fleet.row(n)[2] - corner[1]) > 200);
   const pile = pileup(fleet, ground, () => 1, all.speedOf);
-  all.start(165, 554);
+  all.start(...corner);
   const row = fleet.row(far);
   pile.leave(far, { vx: 3, vz: 0, spin: 1 });
   let moved = 0;
   for (let t = 0; t < 8; t += 1 / 60) {
     pile.advance(1 / 60);
     if (pile.awake.size) moved = Math.max(moved, Math.abs(row[0] - before[far * 8]));
-    all.advance(1 / 60, 165, 554, undefined, unseen, pile);
+    all.advance(1 / 60, ...corner, undefined, unseen, pile);
   }
   assert.ok(moved > 0.3 && !restless.includes(far));
   assert.deepEqual([...row], [...before.subarray(far * 8, far * 8 + 8)]);
@@ -592,8 +606,8 @@ test("a parked car that was shoved is put back once nobody sees it", () => {
 
 test("the streets fill up around a driver, and are as before when the game ends", () => {
   const { all, rows, before, fleet } = lively(9);
-  all.start(165, 554);
-  for (let t = 0; t < 20; t += 1 / 30) all.advance(1 / 30, 165, 554, undefined, unseen);
+  all.start(...corner);
+  for (let t = 0; t < 20; t += 1 / 30) all.advance(1 / 30, ...corner, undefined, unseen);
   const cars = [...all.moving()];
   assert.ok(cars.length > 38, `${cars.length} cars`);
   const figures = all.figures();
@@ -601,7 +615,7 @@ test("the streets fill up around a driver, and are as before when the game ends"
   assert.equal(all.bicycles().length, figures.filter((f) => f.move === "ride").length);
   for (const n of cars) {
     const [x, , z] = fleet.row(n);
-    assert.ok(Math.hypot(x - 165, z - 554) < 320);
+    assert.ok(Math.hypot(x - corner[0], z - corner[1]) < 320);
   }
   all.rest();
   assert.deepEqual([...rows], [...before]);
@@ -610,14 +624,14 @@ test("the streets fill up around a driver, and are as before when the game ends"
 test("a child holds the hand of who they walk with, and nobody's feet leave the ground", () => {
   const { all } = lively(21);
   const moved = bearing(moves, shapes);
-  all.start(165, 554);
+  all.start(...corner);
   const foot = ["L Foot", "R Foot"].map(moves.bone);
   let led = 0,
     held = 0,
     kinds = new Set();
   for (let t = 0; t < 40; t += 1 / 30) {
-    all.advance(1 / 30, 165, 554, undefined, unseen);
-    const drawn = moved.advance(all.figures(), 1 / 30, { x: 165, z: 554 });
+    all.advance(1 / 30, ...corner, undefined, unseen);
+    const drawn = moved.advance(all.figures(), 1 / 30, { x: corner[0], z: corner[1] });
     const of = new Map(drawn.map((d) => [d.of.slot, d]));
     for (const { of: p, person } of drawn) {
       kinds.add(p.move);
@@ -850,7 +864,7 @@ test("nobody waits on the road, however full the corner is", () => {
   assert.equal(on, 0, `${on} of ${stood} wait on the road`);
 });
 test("someone whose company was left behind waits for them on the sidewalk", () => {
-  const way = feet.near(264, -267, 95).find(({ path }) => path.long > 50);
+  const way = feet.near(...block, 95).find(({ path }) => path.long > 50);
   const people = walkers(feet, dice(3));
   const w = people.add(0, 0, way, 20, false),
     friend = people.join(1, 1, w, 0.7, 0);
@@ -873,7 +887,8 @@ test("nobody waits for a signal where a crosswalk leads over an island", () => {
           if (across?.turn && across.kerbs[0] + across.kerbs[1] >= path.long) legs.add(on.way);
         }
   });
-  assert.ok(legs.size > 0);
+  // Not every area has a light at an island.
+  assert.ok(legs.size > 0 || !pilot);
   for (const way of legs) {
     const { turn, group } = way.across;
     let clock = 0;
@@ -1036,7 +1051,8 @@ test("nobody walks or rides on a median or in the roadway", () => {
         for (; on; on = on.then) ways.push({ path: on.way.path, room: on.way.across ? 1.6 : 0.8 });
   });
   // Saint-Laurent twice, Crémazie, Papineau, Christophe-Colomb.
-  for (const [x, z] of [[-600, 720], [120, 1040], [40, -1060], [-1840, 1010], [-240, -360]]) {
+  const wide = pilot ? [[-600, 720], [120, 1040], [40, -1060], [-1840, 1010], [-240, -360]] : litPlaces.slice(0, 5);
+  for (const [x, z] of wide) {
     const { all } = lively(17);
     all.start(x, z);
     const near = ways.filter(({ path }) => path.points.some(([u, v]) => Math.hypot(u - x, v - z) < 130));
@@ -1064,18 +1080,18 @@ test("nobody walks or rides on a median or in the roadway", () => {
 
 test("nobody appears where someone looks", () => {
   const { all, fleet } = lively(13);
-  const sees = (x, y, z) => x > 165;
-  all.start(165, 554);
+  const sees = (x, y, z) => x > corner[0];
+  all.start(...corner);
   let last = new Map(),
     popped = 0;
   for (let t = 0; t < 60; t += 1 / 30) {
-    all.advance(1 / 30, 165, 554, undefined, sees);
+    all.advance(1 / 30, ...corner, undefined, sees);
     const now = new Map();
     for (const n of all.moving()) {
       const [x, , z] = fleet.row(n);
       now.set(n, [x, z]);
       const p = last.get(n);
-      const far = Math.hypot(x - 165, z - 554);
+      const far = Math.hypot(x - corner[0], z - corner[1]);
       if (t > 1 && x > 172 && far < 225 && (!p || Math.hypot(p[0] - x, p[1] - z) > 2))
         popped++;
     }
@@ -1142,7 +1158,7 @@ test("a cyclist who stops puts a foot down", () => {
 });
 test("a car that the driver hits is pushed, and drives on later", () => {
   const { all, fleet, ground } = lively(3);
-  const mine = fleet.nearby(165, 554, 60).find((n) => !life.cars[n][5]);
+  const mine = fleet.nearby(...corner, 60).find((n) => !life.cars[n][5]);
   const at = ride(fleet, mine, ground, () => 1, all.speedOf);
   all.start(at.me.x, at.me.z);
   all.advance(1 / 60, at.me.x, at.me.z, at, unseen);
@@ -1202,14 +1218,14 @@ test("buses begin where they have a stop, and what is large keeps to the main st
 
 test("a car of the traffic waits for someone at its door, and its driver walks away", () => {
   const { all, fleet } = lively(6);
-  all.start(165, 554);
+  all.start(...corner);
   const go = (seconds) => {
-    for (let t = 0; t < seconds; t += 1 / 60) all.advance(1 / 60, 165, 554, undefined, unseen);
+    for (let t = 0; t < seconds; t += 1 / 60) all.advance(1 / 60, ...corner, undefined, unseen);
   };
   go(1);
   const near = [...all.movers]
     .filter(({ kind }) => kind === "car")
-    .sort((a, b) => Math.hypot(a.x - 165, a.z - 554) - Math.hypot(b.x - 165, b.z - 554))
+    .sort((a, b) => Math.hypot(a.x - corner[0], a.z - corner[1]) - Math.hypot(b.x - corner[0], b.z - corner[1]))
     .slice(0, 2)
     .map(({ slot }) => slot);
   const [taken, left] = near;
@@ -1222,7 +1238,7 @@ test("a car of the traffic waits for someone at its door, and its driver walks a
   go(20);
   assert.ok(Math.hypot(fleet.row(taken)[0] - x, fleet.row(taken)[2] - z) < 0.01, "it waits");
   assert.ok(all.speedOf(left), "the other one drives on");
-  assert.equal(all.oust(fleet.nearby(165, 554, 60).find((n) => !life.cars[n][5]), [0, 0]), false, "nobody sits in a parked car");
+  assert.equal(all.oust(fleet.nearby(...corner, 60).find((n) => !life.cars[n][5]), [0, 0]), false, "nobody sits in a parked car");
 });
 
 test("where a signal lies on the ground, every car stops first and nobody is stuck", () => {
@@ -1280,10 +1296,10 @@ test("dogs walk on the ground beside whoever leads them, without sliding", () =>
   const pack = castFrom(unzipped("dogs.bin"));
   const { all } = lively(6),
     trot = kennel(pack);
-  all.start(165, 554);
+  all.start(...corner);
   const seen = [];
   for (let t = 0; t < 30; t += 1 / 60) {
-    all.advance(1 / 60, 165, 554, undefined, unseen);
+    all.advance(1 / 60, ...corner, undefined, unseen);
     const walkers = new Map(all.figures().map((f) => [f.slot, f]));
     for (const { from, person } of trot.advance(all.dogs(), 1 / 60)) {
       const at = person.own.places(person.pose),
@@ -1363,8 +1379,8 @@ function mown(seed, pace, seconds, pick) {
     me.z += me.vz / 60;
     fleet.row(0).set([me.x, 0, me.z, me.heading]);
   };
-  all.start(165, 554);
-  const me = carBody(165, 554, 0, 2.3, 0.9);
+  all.start(...corner);
+  const me = carBody(...corner, 0, 2.3, 0.9);
   const wheel = { me, car: 0, pile: undefined };
   const seen = { fell: new Map(), knocks: [], figures: [] };
   let target;
@@ -1445,7 +1461,7 @@ test("a player on foot is run down by a car that slides, once, and the others lo
   const { all, fleet, ground } = lively(3);
   fleet.marks = dents(16);
   const pile = pileup(fleet, ground, () => 1, all.speedOf);
-  const mine = fleet.nearby(165, 554, 60).find((n) => !life.cars[n][5]);
+  const mine = fleet.nearby(...corner, 60).find((n) => !life.cars[n][5]);
   const [x, , z, h] = fleet.row(mine);
   const at = [x + Math.cos(h) * 6, z - Math.sin(h) * 6];
   all.start(...at);
@@ -1464,8 +1480,8 @@ test("a player on foot is run down by a car that slides, once, and the others lo
 test("whoever has left a bicycle no longer casts the shadow of one", () => {
   const moved = bearing(moves, shapes);
   const { all } = lively(3);
-  all.start(165, 554);
-  all.advance(1 / 60, 165, 554, undefined, unseen);
+  all.start(...corner);
+  all.advance(1 / 60, ...corner, undefined, unseen);
   const rider = all.figures().find(({ move }) => move === "ride");
   const shown = (p) => moved.advance([p], 1 / 60, { x: p.x, z: p.z })[0].person.riding;
   assert.equal(shown(rider), true);

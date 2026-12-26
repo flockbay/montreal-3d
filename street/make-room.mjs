@@ -13,10 +13,18 @@ import { read, world } from "./clashes/world.mjs";
 const map = world(),
   forest = read("greenery/forest");
 const { lists, told } = room(map, placed());
-// A long truck or a bus swings wide in a turn. Whoever parked in its way is gone.
-const hit = new Set(onTheWay(lists).flatMap(({ kind, name }) => (kind === "car" ? [name.split(" ").at(-1)] : [])));
-lists.life.cars = lists.life.cars.filter(([x, z]) => !hit.has(`${x},${z}`));
-if (hit.size) told["car in the way of traffic left out"] = hit.size;
+// A long truck or a bus swings wide in a turn. Whoever parked in its way is gone, and a bin with them.
+// Without them the lanes lie a little differently, so the traffic drives once more.
+for (let round = 0; round < 4; round++) {
+  const hit = new Set(onTheWay(lists).flatMap(({ kind, name }) => (["car", "bin"].includes(kind) ? [name.split(" ").at(-1)] : [])));
+  if (!hit.size) break;
+  for (const kind of ["cars", "bins"]) {
+    const before = lists.life[kind];
+    lists.life[kind] = before.filter(([x, z]) => !hit.has(`${x},${z}`));
+    const gone = before.length - lists.life[kind].length;
+    if (gone) told[`${kind} in the way of traffic left out`] = (told[`${kind} in the way of traffic left out`] ?? 0) + gone;
+  }
+}
 const write = (name, value) => {
   const file = new URL(`${name}.bin`, files),
     bytes = gzipSync(JSON.stringify(value), { level: 9 });
