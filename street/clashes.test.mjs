@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { audit } from "./clashes/audit.mjs";
+import { onTheWay } from "./clashes/traffic.mjs";
 import { clashes, Solids, Space, sunk } from "./clashes/solids.mjs";
 
 test("two boxes are as deep in each other as one must move to come clear", () => {
@@ -62,4 +63,9 @@ test("over the whole map, what the rules settle stays settled", () => {
   assert.deepEqual(over, []);
   const all = [...found.values()].reduce((sum, list) => sum + list.length, 0);
   assert.ok(all > 0 && all < 580, `${all} pairs in all`);
+});
+
+test("cars, trucks and buses find their way free, in the lanes and in the turns", () => {
+  const met = onTheWay().map(({ vehicle, on, name, deep }) => `${vehicle} in a ${on}: ${name}, ${deep.toFixed(2)} m`);
+  assert.ok(met.length <= 4, met.join("\n"));
 });

@@ -5,9 +5,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { room } from "./clashes/room.mjs";
 import { placed } from "./clashes/things.mjs";
+import { onTheWay } from "./clashes/traffic.mjs";
 import { read, world } from "./clashes/world.mjs";
 
 const { lists, told } = room(world(), placed());
+// A long truck or a bus swings wide in a turn. Whoever parked in its way is gone.
+const hit = new Set(onTheWay(lists).flatMap(({ kind, name }) => (kind === "car" ? [name.split(" ").at(-1)] : [])));
+lists.life.cars = lists.life.cars.filter(([x, z]) => !hit.has(`${x},${z}`));
+if (hit.size) told["car in the way of traffic left out"] = hit.size;
 const write = (name, value) => {
   const file = new URL(`public/${name}.bin`, import.meta.url),
     bytes = gzipSync(JSON.stringify(value), { level: 9 });

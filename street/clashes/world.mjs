@@ -31,6 +31,8 @@ export const code = {
   stations: await load("stationPlan"),
   streets: (await load("bustle/streets")).streets,
   path: await load("bustle/path"),
+  ...(await load("bustle/routes")),
+  ...(await load("chores")),
   covers: (await load("driving/town")).covers,
   ...(await load("masonry")),
   sites: (await load("landmarks/sites")).sites,
