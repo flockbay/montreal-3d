@@ -49,7 +49,7 @@ export function sidewalkThings(
       s = Math.sin(heading);
     const at = (u: number, v: number) => [x + u * c + v * s, z - u * s + v * c] as const;
     const frail: Frail = { stuff: "shelter", tall: 2.45, whole: true, fell: (one) => fell("shelters", row, one) };
-    const [back, front, from, to] = [-2, -0.55, 1.6, 5.2];
+    const [back, front, from, to] = [-2, -0.55, shelter - 1.8, shelter + 1.8];
     walls.push([...at(back, from), ...at(back, to), frail]);
     // People who look for a way around things find posts.
     for (let v = from; v <= to; v += 0.9) posts.push([...at(back, v), 0.12, undefined, undefined, frail]);

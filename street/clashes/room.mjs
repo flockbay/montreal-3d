@@ -4,7 +4,7 @@
 // does, and only what finds none is left out. Asking again changes nothing.
 import { allowed, isLine } from "./audit.mjs";
 import { doubled, Space } from "./solids.mjs";
-import { front, isHedge, rears, shapes, street, walls } from "./things.mjs";
+import { front, isHedge, rears, shapes, street, turned, walls } from "./things.mjs";
 import { code } from "./world.mjs";
 
 const cm = (v) => Math.round(v * 100) / 100;
@@ -91,6 +91,28 @@ export function room(map, lists) {
       for (const [u, v] of around(ahead, aside, step)) yield [cm(x + c * u + s * v), cm(z - s * u + c * v), heading, ...rest];
     };
   const same = ([x, z], [a, b]) => surface(x, z) === surface(a, b);
+
+  // A shelter stands ahead of the post of its stop, or as near to that as it finds room on the sidewalk.
+  const usual = 3.4;
+  const floorOf = ([x, z, h, along]) => [-2, -0.5].flatMap((u) => [-1.7, 0, 1.7].map((v) => surface(...turned(x, z, h, u, along + v))));
+  const shelters = settle(
+    "shelter",
+    lists.life.buses.filter((stop) => stop[3]).map((stop) => stop.with(3, usual)),
+    draw.shelter,
+    function* (stop) {
+      const spots = [];
+      for (let along = 2.2; along < 9; along += 0.4) spots.push(cm(along), cm(-along));
+      for (const along of spots.sort((p, q) => Math.abs(p - usual) - Math.abs(q - usual))) yield stop.with(3, along);
+    },
+    (spot, stop) => {
+      const allowed = floorOf(stop);
+      return floorOf(spot).every((ground) => allowed.includes(ground));
+    },
+    true,
+  );
+  const sheltered = new Map(shelters.map((stop) => [stop.slice(0, 2).join(), stop]));
+  const buses = lists.life.buses.map((stop) => (stop[3] && sheltered.get(stop.slice(0, 2).join())) || stop);
+  const bollards = [...new Map(lists.life.bollards.map((row) => [row.slice(0, 2).join(), row])).values()];
 
   // The poles first: their heading looks across the lane, so they slide along it.
   const before = life.poles.map((p) => p.slice(0, 2).join());
@@ -182,5 +204,5 @@ export function room(map, lists) {
     tell(best ? "bed cut" : "bed left out");
     return best ? part(...best) : [x, z, angle, 0];
   });
-  return { lists: { life: { ...lists.life, poles, wires, cars, bins }, lanes: { ...lists.lanes, fences, things, drops }, yardTrees, beds }, told };
+  return { lists: { life: { ...lists.life, buses, bollards, poles, wires, cars, bins }, lanes: { ...lists.lanes, fences, things, drops }, yardTrees, beds }, told };
 }

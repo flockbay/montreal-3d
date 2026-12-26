@@ -101,7 +101,7 @@ export function rears(solids, { data, bound, plans }) {
   }
 }
 
-const turned = (x, z, heading, u, v) => [x + Math.cos(heading) * u + Math.sin(heading) * v, z - Math.sin(heading) * u + Math.cos(heading) * v];
+export const turned = (x, z, heading, u, v) => [x + Math.cos(heading) * u + Math.sin(heading) * v, z - Math.sin(heading) * u + Math.cos(heading) * v];
 /** A round foot, as a square of the same area. */
 const round = (solids, kind, owner, x, z, y, radius, tall, more = "") =>
   solids.upright(kind, owner, [x, y, z], [radius * 1.77, tall, radius * 1.77], 0, `${owner}${more}`);
@@ -122,12 +122,16 @@ const fenceDepths = [0.04, 0.03, 0.05, 0.05, 0.2, 0.75, 0.03, 0.03];
 export const isHedge = (kind) => code.lanes.fenceKinds[kind] === "hedge";
 
 /** What a row of the published lists fills, for those that the map itself has placed. */
-export const shapes = ({ ground, road }) => {
+export const shapes = ({ ground, road, step }) => {
   const cars = carsOf();
   return {
     car(solids, [x, z, heading, model, , moving], owner) {
       const { name, long, wide, tall } = cars[Math.floor(model)];
       solids.upright(moving ? "car on the road" : "car", owner, [x, road(x, z) + 0.2, z], [long - 0.15, tall * 0.6, wide - 0.05], heading, `${name} ${x},${z}`);
+    },
+    shelter(solids, [x, z, heading, along], owner) {
+      const [u, v] = turned(x, z, heading, -0.55 - 0.72, along);
+      solids.upright("shelter", owner, [u, step(u, v), v], [1.5, 2.45, 3.65], heading, `shelter ${x},${z}`);
     },
     bin(solids, [x, z, heading, kind], owner) {
       solids.upright("bin", owner, [x, road(x, z) + 0.05, z], kind === 2 ? [0.44, 0.6, 0.4] : [0.68, 1, 0.6], heading, `bin ${x},${z}`);
@@ -177,6 +181,7 @@ export function drawPlaced(solids, { life, lanes, yardTrees, beds }, world) {
   const each = (rows, kind, how) => rows.forEach((row, i) => how(solids, row, `${kind} ${i}`));
   each(yardTrees, "yard tree", draw.yardTree);
   each(life.cars.filter(([x, z, h]) => !code.stations.crowds(x, z, h) && !blocks(cuts, x, z)), "car", draw.car);
+  each(life.buses.filter((stop) => stop[3]), "shelter", draw.shelter);
   each(life.poles, "pole", draw.pole);
   each(life.bins, "bin", draw.bin);
   each(lanes.fences, "lane fence", draw.fence);
@@ -221,12 +226,7 @@ export function street(solids, { data, parks, life, ground, road, step }) {
   for (const [x, z] of life.hydrants) stand("hydrant", x, z, step(x, z), 0.14, 0.75);
   for (const [x, z] of life.post) stand("mailbox", x, z, step(x, z), 0.3, 1.1);
   for (const [x, z, kind] of life.bollards) stand("bollard", x, z, road(x, z) + (kind === 2 ? code.sidewalkRise : 0), 0.05, 0.9);
-  for (const [x, z, heading, shelter] of life.buses) {
-    stand("sign", x, z, step(x, z), 0.05, 2.9);
-    if (!shelter) continue;
-    const [u, v] = turned(x, z, heading, -0.55 - 0.72, 3.4);
-    solids.upright("shelter", own("shelter"), [u, step(u, v), v], [1.5, 2.45, 3.65], heading, `shelter ${x},${z}`);
-  }
+  for (const [x, z] of life.buses) stand("sign", x, z, step(x, z), 0.05, 2.9);
   for (const [x, z, heading] of life.racks) {
     stand("rack", x, z, step(x, z), 0.04, 1.05);
     const luck = Math.abs(Math.sin(z * 12.9898 + x * 78.233) * 43758.5453) % 1;

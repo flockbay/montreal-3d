@@ -22,7 +22,7 @@ import { trimKey, trimmed, trimsOf, within, type Trims } from "./trims.ts";
 import { fenceBars, runKey, sorted, type Rows, type YardRun } from "./yardBars.ts";
 
 type XYZ = [number, number, number];
-export type Streets = Pick<District, "walk" | "road">;
+export type Streets = Pick<District, "walk" | "road"> & Partial<Pick<District, "trees">>;
 type Height = (x: number, z: number) => number;
 
 const slats = 8;
@@ -367,6 +367,17 @@ function stairways(d: Drawing, out: (u: number) => number, foot: (u: number) => 
   });
 }
 
+/** Where a tree of the city grows in the line of a fence that stands at `out(u)`. */
+function trunks(trees: District["trees"], frame: T.Matrix4, half: number, out: (u: number) => number) {
+  const e = frame.elements;
+  return trees.flatMap(([x, z]): Point[] => {
+    const [dx, dz] = [x - e[12], z - e[14]],
+      u = e[0] * dx + e[2] * dz,
+      v = e[8] * dx + e[10] * dz;
+    return Math.abs(u) < half && v > 0 && v < 14 && Math.abs(v - out(u)) < 0.4 ? [[u - 0.4, u + 0.4]] : [];
+  });
+}
+
 /** Both ends of each piece of a fence, wall or hedge along the sidewalk, on the ground. */
 export function yardRuns(
   [kind, left, right, tall]: YardPart,
@@ -383,6 +394,8 @@ export function yardRuns(
     return height(p.x, p.z) - base;
   };
   const ways = stairways(d, out, foot, tall, kind === "hedge" ? 0.7 : 0.15);
+  // A hedge grows around a trunk, a fence stops before it.
+  if (kind !== "hedge") ways.push(...trunks(streets.trees ?? [], frame, Math.max(-left, right), out));
   return yardSpans(left, right, d, ways).flatMap(([a, b]): [XYZ, XYZ][] => {
     const [p, q] = [a, b].map((u) => [u, foot(u), out(u)] as XYZ);
     return [p, q].some(([, , out]) => !(out > 0.7 && out < 14)) ? [] : [[p, q]];

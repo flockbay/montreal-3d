@@ -478,6 +478,7 @@ test("a recess opens every wall that stands in it, however far it runs", () => {
 
 test("a section wall counts as covered only along the same rear wall", () => {
   assert.ok(along([0, 0], [10, 0], [2, 0.01], [7, 0]));
+  assert.ok(along([0, 0], [10, 0], [-0.07, 0.07], [10.05, -0.05]), "corners kept to a tenth of a metre");
   assert.ok(!along([0, 0], [10, 0], [2, 0], [2, 5]));
   assert.ok(!along([0, 0], [10, 0], [8, 0], [14, 0]));
 });

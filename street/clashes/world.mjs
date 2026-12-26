@@ -32,7 +32,7 @@ export const code = {
   streets: (await load("bustle/streets")).streets,
   path: await load("bustle/path"),
   covers: (await load("driving/town")).covers,
-  masonry: (await load("masonry")).masonry,
+  ...(await load("masonry")),
   sites: (await load("landmarks/sites")).sites,
   siteSpruces: (await load("landmarks/index")).siteSpruces,
   clearDrawings: (await load("landmarks/index")).clearDrawings,

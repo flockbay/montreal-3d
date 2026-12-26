@@ -23,6 +23,7 @@ export type Outfit = {
   names: string[];
   plates: [x: number, z: number, number, number, number, number][];
   hydrants: Spot[];
+  /** The metres along the sidewalk from the post of a stop to the middle of its shelter, or 0. */
   buses: [...Spot, shelter: number][];
   racks: Spot[];
   post: Spot[];
@@ -234,7 +235,7 @@ export function outfit(
   /** The shelter beside the post of a bus stop. Its panes go to a list of corners. */
   function busShelter(kit: Kit, plates: Placards, s: Place, glass: number[]) {
     // Behind the sidewalk's middle, open to the road.
-    kit.stand(...kit.world([-0.55, 0, 3.4]), s[2]);
+    kit.stand(...kit.world([-0.55, 0, s[3]!]), s[2]);
     for (const q of make.shelter(kit))
       for (const i of [0, 1, 2, 0, 2, 3]) glass.push(...q[i]);
     for (const side of [1, -1])

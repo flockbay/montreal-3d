@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { arrange, inLeaf, muted } from "./app/villeray/planting.ts";
 
 const home = (plants, extra = {}) => ({
-  name: "1 rue", a: [0, 0], boxes: [], rods: [], flight: [], plants, ...extra,
+  name: "1 rue", a: [6, 0], b: [-6, 0], wall: [], boxes: [], rods: [], flight: [], plants, ...extra,
 });
 const yard = (d, depth = 4) => arrange(d, () => depth, () => 0);
 
@@ -31,6 +31,24 @@ test("a way stays open from a door at ground level to the sidewalk", () => {
   const near = (d) => yard(d).filter((c) => Math.abs(c.at[0] - 1) < 0.6).length;
   assert.equal(near(home(plants, { parts: parts(0.4) })), 0);
   assert.ok(near(home(plants, { parts: parts(3) })) > 0);
+});
+
+test("plants make way for a bay and for a railing, and grow before them where the yard goes on", () => {
+  const plants = [["shrub", 0, 6, 1, "#446633", "wall"]];
+  const bay = yard(home(plants, { wall: [[-1, 1, 0, 6, "#aa5533", 0.6]] }));
+  assert.ok(bay.some((c) => Math.abs(c.at[0]) < 1), "some grow before the bay");
+  assert.ok(bay.every((c) => Math.abs(c.at[0]) > 1 || c.at[2] > 0.6));
+  const rail = [["rail", 0, 0, 0, 0, 1.5, 0.5, 0, 1.5, 0.5, 1.4, 0.9]];
+  assert.ok(yard(home(plants, { parts: rail })).every((c) => Math.abs(c.at[0] - 1.5) > 0.05 || c.at[2] > 1.4));
+  const high = [["deck", 0, 0, 0, 0, 0, 4, 0, 6, 0.2, 0, 1.2]];
+  assert.deepEqual(yard(home(plants, { parts: high })), yard(home(plants)), "a balcony overhead takes nothing");
+});
+
+test("nothing grows over the line to the next yard", () => {
+  const plants = [["shrub", 1, 6, 1, "#446633", "yard"]];
+  const clumps = yard(home(plants, { a: [2, 0], b: [-2, 0] }));
+  assert.ok(clumps.length > 0);
+  assert.ok(clumps.every((c) => c.at[0] < 1.95));
 });
 
 test("the same garden grows the same way every time, and lawns add no plants", () => {

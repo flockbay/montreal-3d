@@ -26,6 +26,13 @@ function within({ corners }: Step, x: number, z: number) {
   return least;
 }
 
+/** The step without the edges that its own railing stands on. */
+function narrowed({ corners: [a, b, c, d], y }: Step): Step {
+  const share = Math.min(0.4, 0.05 / Math.max(0.01, Math.hypot(a[0] - b[0], a[1] - b[1])));
+  const toward = (p: [number, number], q: [number, number]): [number, number] => [p[0] + (q[0] - p[0]) * share, p[1] + (q[1] - p[1]) * share];
+  return { corners: [toward(a, b), toward(b, a), toward(c, d), toward(d, c)], y };
+}
+
 /** How far below a balcony a step still belongs to the way onto it. */
 const head = 0.45,
   slice = 0.04;
@@ -36,8 +43,8 @@ function opened(part: Part, steps: Step[]): Part[] {
     [x, y, z, u, v, w, tall] = rest as number[];
   const long = Math.hypot(u - x, w - z);
   if (Math.abs(v - y) > 0.05 || long < 0.2) return [part];
-  const near = steps.filter((s) => s.y > y - head && s.y < y + tall);
-  const barred = (t: number) => near.some((s) => within(s, x + ((u - x) * t) / long, z + ((w - z) * t) / long) > 0.05);
+  const near = steps.filter((s) => s.y > y - head && s.y < y + tall).map(narrowed);
+  const barred = (t: number) => near.some((s) => within(s, x + ((u - x) * t) / long, z + ((w - z) * t) / long) > 0);
   const runs: [number, number][] = [];
   const count = Math.ceil(long / slice);
   for (let i = 0; i <= count; i++) {

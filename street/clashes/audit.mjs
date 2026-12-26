@@ -5,8 +5,7 @@ import { world } from "./world.mjs";
 
 const line = new Set(["lane fence", "lane hedge", "yard fence", "yard hedge", "park fence"]);
 export const isLine = (kind) => line.has(kind);
-const
-  leaves = new Set(["shrub", "bed", "lane hedge", "yard hedge"]),
+const leaves = new Set(["shrub", "bed", "lane hedge", "yard hedge"]),
   opening = new Set(["window", "door"]),
   edge = new Set(["cap", "cornice"]);
 const pair = (a, b) => [a, b].sort().join(" x ");
@@ -29,7 +28,7 @@ const within = new Map(
     "door x tread": 0.05,
     "deck x window": 0.05,
     "deck x door": 0.05,
-    "door x rail": 0.05,
+    "door x rail": 0.1,
     "post x tread": 0.09,
     "porch x tread": 0.12,
     "porch x shrub": 0.12,
@@ -50,7 +49,7 @@ export function allowed(a, b, own) {
   if (!(line.has(a) && line.has(b)) && (leaves.has(a) || leaves.has(b))) {
     const other = leaves.has(a) ? b : a;
     if (a === "bed" || b === "bed" || a === "shrub" || b === "shrub") return ["tree", "yard tree", "sign", "lane fence", "yard fence", "park fence", "park thing"].includes(other) ? undefined : 0.12;
-    return 0.1;
+    return (a === "yard hedge" || b === "yard hedge") && ["tree", "yard tree", "sign"].includes(other) ? undefined : 0.1;
   }
   // Fences meet at their corners, and must only not stand in each other along their length.
   if (line.has(a) && line.has(b)) return 0.02;
