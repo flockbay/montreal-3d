@@ -1472,7 +1472,7 @@ export async function start(
     if (wheel) return getOut();
     if (!foot || foot.doing) return;
     // Without one at hand it is the nearest a few steps away.
-    offer ??= foot.near(5);
+    if (offer === undefined || (life.street()?.fleet.marks?.harm(offer)?.faults.engine ?? 0) >= 1) offer = foot.near(5);
     if (offer !== undefined && foot.enter(offer)) life.halt(offer);
   }
   /** One frame at the wheel. */
