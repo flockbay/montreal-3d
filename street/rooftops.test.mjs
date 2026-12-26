@@ -219,3 +219,16 @@ test("a drawn door keeps the colour of its leaf from afar", () => {
   new Dresser(panels, []).drawn({ a: [0, 0], b: [8, 0], wall: [], boxes: [], parts: [door("#33312f")] }, wall, false);
   assert.equal(panels.corners.shape().attributes.tone.array[3], frameOf("#33312f"));
 });
+
+test("a borrowed front stays between its plain wall and the windows drawn over it", () => {
+  const wall = { a: [0, 0], b: [8, 0], out: [0, -1], foot: 0, top: 9, clear: 0, color: new Color("#884433"), surface: 1, owner: 0, seed: 3, room: 5 };
+  const openings = Array.from({ length: 12 }, (_, i) => ["window", 0, 0, 0, 0, i / 2.5 - 3, 1.5, 0, 0.4, 1.2, 0, "sash", "#d6d5cf"]);
+  const panels = new Panels();
+  new Dresser(panels, []).drawn({ a: [0, 0], b: [8, 0], brick: "#884433", wall: [[-4, 4, 0, 3, "#ffffff"]], boxes: [], parts: openings }, wall, true);
+  const { array } = panels.corners.shape().attributes.position;
+  const depths = Array.from({ length: panels.count }, (_, i) => -array[12 * i + 2]);
+  // The plain wall stands 6 cm behind the front, and the glass drawn in full 5 cm before it.
+  assert.ok(Math.min(...depths) > -0.03 && Math.max(...depths) < 0.03);
+  const windows = depths.slice(0, 12);
+  assert.ok(windows.every((d, i) => i === 0 || Math.abs(d - windows[i - 1]) > 0.001), windows.join());
+});

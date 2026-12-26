@@ -913,8 +913,12 @@ export class Dresser {
       }
     }
   }
-  /** What a drawn front shows from far away: its openings and balconies as they were read. */
+  /**
+   * What a drawn front shows from far away: its openings and balconies as they were read.
+   * A borrowed front stays there up close, between the plain wall and the windows drawn in full.
+   */
   drawn(d: Drawing, w: Wall, balconies: boolean) {
+    const back = balconies ? 0.04 : 0;
     const run = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]);
     const wall = { ...w, a: d.a, b: d.b };
     const base = w.foot;
@@ -958,7 +962,7 @@ export class Dresser {
           // A pane down to the floor shows as such.
           behind: long ? 1 : (n * 7 + Math.abs(w.seed)) % 6,
           style: 1,
-          lift: 0.045,
+          lift: 0.045 - back,
         },
       );
     };
@@ -996,7 +1000,7 @@ export class Dresser {
           r - l,
           top - bottom,
           "band",
-          { color: weathered(tint, 0.6), lift: 0.03 },
+          { color: weathered(tint, 0.6), lift: 0.03 - back },
         );
     if (balconies)
       for (const p of decks) {

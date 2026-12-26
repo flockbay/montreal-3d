@@ -9,7 +9,9 @@ const near = 0.0006;
 export function triangles(mesh, look = () => "") {
   const { index, attributes } = mesh.geometry,
     p = attributes.position,
-    many = (index?.count ?? p.count) / 3,
+    { start, count } = mesh.geometry.drawRange,
+    all = index?.count ?? p.count,
+    many = Math.min(all - start, count) / 3,
     out = [];
   mesh.updateMatrixWorld();
   const forms = mesh.isInstancedMesh ? mesh.count : 1,
@@ -19,7 +21,7 @@ export function triangles(mesh, look = () => "") {
     else m.copy(mesh.matrixWorld);
     for (let t = 0; t < many; t++) {
       const at = [0, 1, 2].map((k) => {
-        const v = index ? index.getX(3 * t + k) : 3 * t + k;
+        const v = index ? index.getX(start + 3 * t + k) : start + 3 * t + k;
         return new T.Vector3().fromBufferAttribute(p, v).applyMatrix4(m);
       });
       out.push({ at, look: look(i, t), who: i });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { apart, lifted } from "./app/villeray/apart.ts";
+import { apart, lifted, stagger } from "./app/villeray/apart.ts";
 
 const slab = (x, y, z, w, h, depth, look, turn = 0) => ({ x, y, z, w, h, depth, look, turn });
 const front = (s) => s.z + s.depth / 2;
@@ -39,4 +39,22 @@ test("boxes of a turned wall come apart along that wall", () => {
 test("without a look, two boxes always count as different", () => {
   const [a, b] = apart([slab(0, 0, 0, 5, 3, 0.2), slab(0, 0, 0, 1, 1, 0.2)]);
   assert.ok(front(b) > front(a));
+});
+
+const house = (x, w) => ({ rings: [[[x, 0], [x + w, 0], [x + w, 10], [x, 10]]] });
+test("walls that two houses share stand at depths of their own", () => {
+  const row = [house(0, 6), house(6, 6), house(12, 6), house(40, 6)];
+  stagger(row);
+  const [a, b, c, alone] = row.map((h) => h.proud);
+  assert.ok(a > 0 && b > 0 && Math.abs(a - b) > 0.0005 && Math.abs(b - c) > 0.0005);
+  assert.equal(alone, a);
+});
+test("a house that comes later leaves its neighbours where they stand", () => {
+  const first = [house(0, 6), house(12, 6)];
+  stagger(first);
+  const before = first.map((h) => h.proud),
+    between = house(6, 6);
+  stagger([...first, between]);
+  assert.deepEqual(first.map((h) => h.proud), before);
+  assert.ok(!before.includes(between.proud));
 });

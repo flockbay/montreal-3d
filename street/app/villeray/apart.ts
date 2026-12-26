@@ -1,3 +1,4 @@
+import type { Point } from "./geo";
 /** A box of a front: its middle, its size, and how it is turned about the vertical, in metres. */
 export type Slab = {
   x: number;
@@ -115,4 +116,47 @@ export function apart<S extends Slab>(slabs: S[]) {
     Object.assign(slab, { x: u * c + v * s, y, z: v * c - u * s, w, h, depth });
   }
   return slabs;
+}
+
+/** Metres between two walls that the city drew in one plane. */
+const parting = 0.0012;
+type House = { rings: Point[][]; proud?: number };
+/** Whether a corner of one outline lies within the other or on its edge. */
+const meets = (one: Point[], other: Point[]) =>
+  one.some(([x, z]) => {
+    let within = false;
+    for (let i = 0; i < other.length; i++) {
+      const [ax, az] = other[i],
+        [bx, bz] = other[(i + 1) % other.length];
+      const dx = bx - ax,
+        dz = bz - az;
+      const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(ax + dx * t - x, az + dz * t - z) < 0.08) return true;
+      if (az > z !== bz > z && x < ax + (dx * (z - az)) / dz) within = !within;
+    }
+    return within;
+  });
+/**
+ * Says of every house how far its walls stand out of the outline the city drew, and its roof above
+ * its height: a little more or less than those of the houses it touches. Those that already know keep to it.
+ */
+export function stagger(houses: House[]) {
+  const reach = houses.map(({ rings }) => {
+    const xs = rings[0].map((p) => p[0]),
+      zs = rings[0].map((p) => p[1]);
+    return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+  });
+  houses.forEach((house, i) => {
+    if (house.proud !== undefined) return;
+    const [x0, z0, x1, z1] = reach[i];
+    const taken = new Set<number>();
+    houses.forEach((other, j) => {
+      const [u0, v0, u1, v1] = reach[j];
+      if (other.proud === undefined || u0 > x1 + 0.1 || x0 > u1 + 0.1 || v0 > z1 + 0.1 || z0 > v1 + 0.1) return;
+      if (house.rings.some((a) => other.rings.some((b) => meets(a, b) || meets(b, a)))) taken.add(other.proud);
+    });
+    let k = 1;
+    while (taken.has(k * parting)) k++;
+    house.proud = k * parting;
+  });
 }

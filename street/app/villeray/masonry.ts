@@ -1,4 +1,5 @@
 import * as T from "three";
+import { stagger } from "./apart.ts";
 import { wallRing, type Drawing, type Drawings } from "./facades.ts";
 import {
   along,
@@ -162,6 +163,11 @@ export function masonry(
         ];
       });
     });
+  /** Places along an edge of a volume, on the face of its wall. Walls meet at the corners. */
+  const wallOf = ({ proud = 0 }: Volume, { a, d, run, out }: Edge) => (t: number): Point => {
+    const along = t <= 0 ? -proud : t >= run ? run + proud : t;
+    return [0, 1].map((i) => a[i] + ((d[i] - a[i]) * along) / run + out[i] * proud) as Point;
+  };
   const top = (v: Volume, p: Point) =>
     v.base + (v.roof.pitch ? roofY(v.roof, p) : v.h);
 
@@ -175,7 +181,9 @@ export function masonry(
       : home
         ? rearTone(usual.color, b.id * 101)
         : usual;
-    for (const { a, d, out } of edges(b, v.rings)) {
+    for (const edge of edges(b, v.rings)) {
+      const { a, d, run, out } = edge,
+        at = wallOf(v, edge);
       const { color, surface } = looks ?? {
         color: beside((a[0] + d[0]) / 2, (a[1] + d[1]) / 2),
         surface: usual.surface,
@@ -186,7 +194,7 @@ export function masonry(
           height(data.heights, ...a),
           height(data.heights, ...d),
         ) - sunk;
-      set.walls.add(a, d, foot, top(v, a), top(v, d), out, color, surface, true);
+      set.walls.add(at(0), at(run), foot, top(v, a), top(v, d), out, color, surface, true);
     }
     layRoof(v, records[b.id], set.roofs);
   }
@@ -248,11 +256,8 @@ export function masonry(
           (f) => along(f.a, f.b, a, d) || along(a, d, f.a, f.b),
         );
         const back = use === "home" && run > 1.3 && backWall(a, d, out, faces);
+        const at = wallOf(v, edge);
         for (const [from, to, unit] of front ? [[0, run, 0]] : homes(edge)) {
-          const at = (t: number): Point => [
-            a[0] + ((d[0] - a[0]) * t) / run,
-            a[1] + ((d[1] - a[1]) * t) / run,
-          ];
           const p = at(from),
             q = at(to),
             [mx, mz] = at((from + to) / 2);
@@ -530,13 +535,16 @@ export function masonry(
     /** Plain walls under their true roofs. */
     plain(key: string) {
       const set = fresh();
+      stagger(places.get(key)!.flatMap(volumes));
       for (const i of places.get(key)!)
         for (const v of volumes(i)) if (v.layer !== "plain") plainly(i, set, v);
       return meshes(set);
     },
     /** With parapets, windows, galleries and what stands on the roofs. */
     full(key: string) {
-      above = heights(beside(key).flatMap(volumes));
+      const solids = beside(key).flatMap(volumes);
+      above = heights(solids);
+      stagger(solids);
       const set = fresh(),
         things: Thing[] = [];
       for (const i of places.get(key)!) dress(i, set, things);
@@ -546,6 +554,7 @@ export function masonry(
     /** The city's own records, without anything read from photographs. */
     municipal() {
       const set = fresh();
+      stagger(data.buildings.flatMap((_, i) => volumes(i)));
       data.buildings.forEach((_, i) =>
         volumes(i).forEach((v) => v.layer !== "read" && plainly(i, set, v)),
       );

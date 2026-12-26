@@ -45,6 +45,8 @@ export type Volume = {
   h: number;
   rings: Point[][];
   layer: "always" | "read" | "plain";
+  /** How far its walls stand out of its outline and its roof above `h`, so that none shares a plane with a neighbour's. */
+  proud?: number;
 };
 export const materials = {
   gravel: 0,
@@ -596,9 +598,11 @@ export function layRoof(
     return;
   }
   const rise = v.rim ?? parapet(b, v.h);
-  const y = base + v.h - rise;
-  const flat = (shape: Point[], look: (typeof looks)[number]) => {
-    const points = shape.map(([x, z]): [number, number, number] => [x, y, z]);
+  const y = base + v.h - rise + (v.proud ?? 0);
+  // The city's outlines of two homes may overlap: each roof lies at a height of its own, under its stains.
+  const raised = (unit: number) => (unit % 4) * 0.002;
+  const flat = (shape: Point[], look: (typeof looks)[number], lift = 0) => {
+    const points = shape.map(([x, z]): [number, number, number] => [x, y + lift, z]);
     if (area(shape) > 0) points.reverse();
     sheet.fan(points, up, look.color, look.material, place, owner, Infinity);
   };
@@ -619,7 +623,7 @@ export function layRoof(
   const main = holds.findIndex((f) => f(...middleOf));
   if (rings.length === 1 && rings[0] === b.rings[0] && whole.length)
     whole.forEach((ring, i) =>
-      triangles([ring]).forEach((t) => flat(t, looks[i])),
+      triangles([ring]).forEach((t) => flat(t, looks[i], raised(i))),
     );
   // A part of a row that is about as large as one home is that home.
   else if (
@@ -642,7 +646,7 @@ export function layRoof(
           if (part.length < 3 || Math.abs(area(part)) < 0.02) return;
           if (area(part) > 0) part.reverse();
           sheet.fan(
-            part.map(([x, z]) => [x, y + 0.012, z]),
+            part.map(([x, z]) => [x, y + 0.012 + raised(i), z]),
             up,
             looks[i].color,
             looks[i].material,
