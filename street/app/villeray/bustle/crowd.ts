@@ -264,7 +264,7 @@ export type Crowd<M extends string = Move> = Awaited<ReturnType<typeof crowd<M>>
  * The shadows of people and their bicycles. The shadow maps stay as they are while people move,
  * so each point of the ground asks which limb stands between it and the sun.
  */
-function peopleShade(
+export function peopleShade(
   models: Bones,
   poses: T.DataTexture,
   rows: Record<"spot" | "look" | "stance", T.InstancedBufferAttribute>,

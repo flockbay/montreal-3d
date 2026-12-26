@@ -629,3 +629,28 @@ test("a car that the driver hits is pushed, and drives on later", () => {
   }
   assert.ok(again, "drives on");
 });
+
+test("a car of the traffic waits for someone at its door, and its driver walks away", () => {
+  const { all, fleet } = lively(6);
+  all.start(165, 554);
+  const go = (seconds) => {
+    for (let t = 0; t < seconds; t += 1 / 60) all.advance(1 / 60, 165, 554, undefined, unseen);
+  };
+  go(1);
+  const near = [...all.movers]
+    .filter(({ kind }) => kind === "car")
+    .sort((a, b) => Math.hypot(a.x - 165, a.z - 554) - Math.hypot(b.x - 165, b.z - 554))
+    .slice(0, 2)
+    .map(({ slot }) => slot);
+  const [taken, left] = near;
+  near.forEach(all.halt);
+  const [x, , z] = fleet.row(taken);
+  const before = new Set(all.figures().map((f) => `${f.x},${f.z}`));
+  assert.ok(all.oust(taken, [x + 1.4, z]));
+  const out = all.figures().find((f) => Math.hypot(f.x - x - 1.4, f.z - z) < 0.01);
+  assert.ok(out && !before.has(`${out.x},${out.z}`), "the driver stands beside the car");
+  go(20);
+  assert.ok(Math.hypot(fleet.row(taken)[0] - x, fleet.row(taken)[2] - z) < 0.01, "it waits");
+  assert.ok(all.speedOf(left), "the other one drives on");
+  assert.equal(all.oust(fleet.nearby(165, 554, 60).find((n) => !life.cars[n][5]), [0, 0]), false, "nobody sits in a parked car");
+});

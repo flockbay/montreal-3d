@@ -25,6 +25,7 @@ import { bicycles } from "./bustle/bicycles";
 import { walkLeft } from "./bustle/lights";
 import type { Passer } from "./driving/passing";
 import { crowd, type Crowd } from "./bustle/crowd";
+import { hero, type Hero, type Person } from "./bustle/folk";
 import { signalLamps } from "./bustle/lamps";
 import { covers, type DrivenTown } from "./driving/town";
 import { light, lightThings, tumble, type Light, type Spot, type StreetThing } from "./driving/loose";
@@ -91,6 +92,9 @@ export function streetLife(
   // The traffic and the people, who only go about while someone plays.
   let about: Bustle | undefined,
     folk: Crowd | undefined,
+    // The one whom the player moves on foot, and where they are.
+    star: Hero | undefined,
+    self: Person | undefined,
     lamps: ReturnType<typeof signalLamps> | undefined,
     playing = false;
   const many = usual(phone),
@@ -104,6 +108,8 @@ export function streetLife(
     cars!.heights[Math.floor(cars!.fleet.row(car)[4])] > 1.8;
   // Someone on foot never stands inside a car.
   const crowded = (x: number, z: number, heading: number) =>
+    // Nor does the player, who walks around it.
+    !(self && !self.within) &&
     // The one that is driven stays, even with the eye above its bonnet.
     !(ridden && Math.hypot(x - ridden.me.x, z - ridden.me.z) < 0.5) &&
     alongCar(x, z, heading).some(
@@ -411,11 +417,18 @@ export function streetLife(
     road?.dispose();
     mirror.dispose();
     folk?.dispose();
+    star?.dispose();
     lamps?.dispose();
     bikesAbout.dispose();
   });
-  /** Fetches the people the first time that someone plays. */
+  /** Fetches the one whom the player moves, and then the people, the first time that someone plays. */
   async function invite() {
+    const one = await hero(phone, signal);
+    await poised(one);
+    signal.throwIfAborted();
+    group.add(one);
+    one.visible = false;
+    star = one;
     const mine = await crowd(phone, signal);
     await poised(mine);
     signal.throwIfAborted();
@@ -512,6 +525,14 @@ export function streetLife(
       lamps!.visible = bikesAbout.visible = true;
       if (folk) folk.visible = true;
     },
+    /** The recordings and the shape of the one whom the player moves, once they are there. */
+    star: () => star,
+    /** What the shape of a car says about its seats, and its doors. */
+    cabin: (car: number) => cars!.cabin(car),
+    open: (...to: Parameters<NonNullable<typeof cars>["open"]>) => cars!.open(...to),
+    /** A car in the traffic waits for the player, and is theirs once they open its door. */
+    halt: (car: number) => about?.halt(car),
+    oust: (car: number, spot: Point) => about?.oust(car, spot),
     /** Whether the streets are alive. */
     playing: () => playing,
     /** The cars on their way, for the ear. */
@@ -555,6 +576,9 @@ export function streetLife(
       cars!.steer(-1, []);
       beneath.visible = shade.visible = bikesAbout.visible = false;
       lamps!.visible = false;
+      cars!.open(-1, 0);
+      self = undefined;
+      if (star) star.visible = false;
       if (folk) folk.visible = false;
     },
     /**
@@ -570,11 +594,14 @@ export function streetLife(
       sun: T.Vector3,
       /** The cars that were hit and slide. */
       pile: Pile,
+      /** The player, on foot or at the wheel. */
+      who?: Person,
     ) {
       if (!cars || !about || !playing) return [];
       ridden = ride;
       Object.assign(last, { x, z, car: ride?.car });
-      if (ride) landed = undefined;
+      self = who;
+      if (ride || who) landed = undefined;
       const honks = about.advance(dt, x, z, ride, (...at) => seen.sees(...at), pile);
       const going = [
         ...new Set([
@@ -604,10 +631,17 @@ export function streetLife(
             ? [x, y, z, heading, 0.8, 0.02, 0, 0, 0.45 * strength, 0.16]
             : [x, y, z, heading, 0.17, 0.13, 0, 0, 0.6 * strength, 0.2],
         ),
+        ...(who && !who.within && !who.unseen
+          ? [[who.x, who.y, who.z, who.heading, 0.17, 0.13, 0, 0, 0.6 * strength, 0.2] as Contact]
+          : []),
       ]);
       folk?.draw(figures, eye, seen, sun);
       gangs?.advance(dt, ride?.me);
       gather();
+      if (star) {
+        star.visible = Boolean(who);
+        if (who) star.draw([who], eye, seen, sun);
+      }
       bikesAbout.draw(folk ? about.bicycles() : []);
       lamps!.show(x, z, phone ? 85 : 125, about.clock());
       return honks.map(({ kind, slot, x, z }) => ({ id: slot, x, z, bell: kind === "bicycle" }));

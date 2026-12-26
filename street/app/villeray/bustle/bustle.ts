@@ -107,7 +107,7 @@ export function bustle(
   const home = new Map(restless.map((n) => [n, [...fleet.row(n)]]));
   const going = new Map<number, Mover>(),
     /** Cars that were pushed off their way, or left standing, and for how long. */
-    dazed = new Map<number, { mover?: Mover; rested: number; parked?: boolean }>();
+    dazed = new Map<number, { mover?: Mover; rested: number; parked?: boolean; kept?: boolean }>();
   // How many of the traffic stand around like that.
   let standing = 0;
   let spare: number[] = [],
@@ -326,6 +326,40 @@ export function bustle(
       const m = going.get(n);
       return m && [Math.cos(m.heading) * m.pace, -Math.sin(m.heading) * m.pace];
     },
+    /** A car in the traffic stops for someone who comes to its door. It drives on when they don't. */
+    halt(n: number) {
+      const mover = going.get(n);
+      if (!mover) return;
+      cars.leave(mover);
+      going.delete(n);
+      dazed.set(n, { mover, rested: -4 });
+    },
+    /** The driver of a car gets out at a place, and walks away. Says whether there was one. */
+    oust(n: number, [x, z]: Point) {
+      this.halt(n);
+      const state = dazed.get(n);
+      if (!state?.mover) return false;
+      state.mover = undefined;
+      state.rested = -Infinity;
+      if (!models) return true;
+      let least = Infinity,
+        best: { way: Footway; s: number; back: boolean } | undefined;
+      for (const way of ways.near(x, z, 40))
+        for (const back of [false, true])
+          for (let s = 0; s < way.path.long; s += 1.5) {
+            const [u, v] = onWay(way, s, back);
+            const away = Math.hypot(u - x, v - z);
+            if (way.across || away >= least) continue;
+            least = away;
+            best = { way, s, back };
+          }
+      if (!best) return true;
+      const w = people.add(nextSlot++, someone(x, z), best.way, best.s, best.back);
+      w.dx = x - w.hx;
+      w.dz = z - w.hz;
+      Object.assign(w, { x, z, waits: 0, move: "idle", before: "idle" });
+      return true;
+    },
     /**
      * Everyone goes on for a moment, around someone at the wheel or on foot. Says who loses their
      * patience.
@@ -378,19 +412,20 @@ export function bustle(
       }
       if (ride) {
         stands(ride.me, "player");
-        if (!going.has(ride.car) && !dazed.has(ride.car))
-          dazed.set(ride.car, { parked: !roving.has(ride.car), rested: -Infinity });
-        if (going.has(ride.car)) {
-          cars.leave(going.get(ride.car)!);
+        const mover = going.get(ride.car);
+        if (mover) {
+          cars.leave(mover);
           going.delete(ride.car);
-          dazed.set(ride.car, { rested: -Infinity });
         }
+        // It stays where its driver leaves it, for as long as the game goes on.
+        if (!dazed.get(ride.car)?.kept)
+          dazed.set(ride.car, { parked: !roving.has(ride.car), rested: -Infinity, kept: true });
       } else others.push({ x, z, radius: 0.35, vx: 0, vz: 0, of: "player" });
       standing = 0;
       for (const [n, state] of dazed) {
         const row = fleet.row(n);
         const away = Math.hypot(row[0] - x, row[2] - z);
-        if (!state.parked) standing++;
+        if (!state.parked && !state.kept) standing++;
         // Whoever cannot drive on puts the hazard lights on.
         const hurt = Boolean(state.mover) && (fleet.marks?.harm(n)?.total ?? 0) > broken;
         if (n !== ride?.car) row[5] = (row[5] % 32) + (state.mover ? (hurt && state.rested > 0.8 ? 64 : 32) : 0);
@@ -398,7 +433,7 @@ export function bustle(
         const [long, wide] = fleet.halves[Math.floor(row[4])];
         stands({ x: row[0], z: row[2], heading: row[3], long, wide, vx: 0, vz: 0 }, n);
         state.rested += dt;
-        if (away > 120 && !sees(row[0], row[1], row[2], 5)) {
+        if (!state.kept && away > 120 && !sees(row[0], row[1], row[2], 5)) {
           dazed.delete(n);
           if (state.parked) pile?.restore(n);
           else {

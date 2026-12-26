@@ -264,7 +264,7 @@ export async function worksites(
     /** What stops a car, for as long as these works are there. */
     *walls(): Generator<Wall> {
       const mine = here;
-      for (const w of mine) for (const [a, b, c, d] of wallsOf(w)) yield [a, b, c, d, () => here === mine];
+      for (const w of mine) for (const [a, b, c, d] of wallsOf(w)) yield [a, b, c, d, undefined, false, () => here === mine];
     },
     /** What the works do to those who pass, for as long as they are there. */
     passing: () => passing(here),

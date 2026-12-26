@@ -8,7 +8,17 @@ export type Rooted = { index: number; girth: number };
 /** A tree that was hit, how hard, by what, and whether it broke. */
 export type Struck = Rooted & { broken: boolean; hard: number; by: Body };
 /** A straight piece of wall, or a post with its radius, which may not stand there all year. */
-export type Wall = [ax: number, az: number, bx: number, bz: number, standing?: () => boolean];
+export type Wall = [
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  frail?: undefined,
+  /** The side of a stair or a porch, which someone on foot climbs. */
+  climbed?: boolean,
+  /** Whether it is there now. */
+  standing?: () => boolean,
+];
 export type Post = [
   x: number,
   z: number,
@@ -64,6 +74,26 @@ export function obstacles() {
   // Wider than any car and as far as the camera stays behind it, so that one look at the square
   // under its middle is enough.
   const margin = 9;
+  /** The nearest place with so much room around it, for someone on foot or for a camera. */
+  function roomAt(x: number, z: number, room: number, onFoot: boolean): Point {
+    const k = key(Math.floor(x / cell), Math.floor(z / cell));
+    const from = (u: number, v: number, least: number) => {
+      const d = Math.hypot(x - u, z - v);
+      if (d >= least || !d) return;
+      x = u + ((x - u) / d) * least;
+      z = v + ((z - v) / d) * least;
+    };
+    for (const p of posts.get(k) ?? []) if (!gone(p)) from(p[0], p[1], p[2] + room);
+    for (const [ax, az, bx, bz, , climbed, standing] of walls.get(k) ?? []) {
+      if ((onFoot && climbed) || standing?.() === false) continue;
+      const ex = bx - ax,
+        ez = bz - az;
+      const t = ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez);
+      const on = Math.max(0, Math.min(1, t));
+      from(ax + ex * on, az + ez * on, room);
+    }
+    return [x, z];
+  }
   return {
     outline(ring: Point[]) {
       ring.forEach((a, i) => {
@@ -120,7 +150,7 @@ export function obstacles() {
           list.keep(before);
         } else if (touch.hard > 2) hits.push({ ...tree, broken: false, hard: touch.hard, by: { ...b } });
       }
-      for (const w of walls.get(k) ?? none) if (w[4]?.() !== false) list.wall(b, shape, w[0], w[1], w[2], w[3]);
+      for (const w of walls.get(k) ?? none) if (w[6]?.() !== false) list.wall(b, shape, w[0], w[1], w[2], w[3]);
       return lost;
     },
     /** Pushes a car out of all it touches. Returns the hardest knock. */
@@ -133,33 +163,17 @@ export function obstacles() {
       return hardest;
     },
     /** The nearest place with so much room around it, for something light like a camera. */
-    clear(x: number, z: number, room: number): Point {
-      const k = key(Math.floor(x / cell), Math.floor(z / cell));
-      const from = (u: number, v: number, least: number) => {
-        const d = Math.hypot(x - u, z - v);
-        if (d >= least || !d) return;
-        x = u + ((x - u) / d) * least;
-        z = v + ((z - v) / d) * least;
-      };
-      for (const p of posts.get(k) ?? []) if (!gone(p)) from(p[0], p[1], p[2] + room);
-      for (const [ax, az, bx, bz, standing] of walls.get(k) ?? []) {
-        if (standing?.() === false) continue;
-        const ex = bx - ax,
-          ez = bz - az;
-        const t = ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez);
-        const on = Math.max(0, Math.min(1, t));
-        from(ax + ex * on, az + ez * on, room);
-      }
-      return [x, z];
-    },
+    clear: (x: number, z: number, room: number) => roomAt(x, z, room, false),
+    /** The nearest place where someone on foot has so much room. They climb stairs and porches. */
+    hold: (x: number, z: number, room: number) => roomAt(x, z, room, true),
     /** How far a straight look goes before a wall ends it, as a share of its length. */
-    sight(from: Point, to: Point) {
+    sight(from: Point, to: Point, onFoot = false) {
       let share = 1;
       const dx = to[0] - from[0],
         dz = to[1] - from[1];
       const k = key(Math.floor(from[0] / cell), Math.floor(from[1] / cell));
-      for (const [ax, az, bx, bz, standing] of walls.get(k) ?? []) {
-        if (standing?.() === false) continue;
+      for (const [ax, az, bx, bz, , climbed, standing] of walls.get(k) ?? []) {
+        if ((onFoot && climbed) || standing?.() === false) continue;
         const ex = bx - ax,
           ez = bz - az;
         const cross = dx * ez - dz * ex;

@@ -9,6 +9,7 @@ import {
   type Body,
   type Controls,
 } from "./car.ts";
+import { builds, type Build } from "./builds.ts";
 import type { Dents, Harm } from "./dents.ts";
 import { follower, type Bulk } from "./follower.ts";
 import { pileup, type Pile } from "./pile.ts";
@@ -24,6 +25,10 @@ export type Fleet = {
   halves: [long: number, wide: number][];
   /** How tall each model stands. */
   heights?: number[];
+  /** Where the wheels of each model turn: front and rear axle, height of the hubs and half the track. */
+  axles?: (readonly [front: number, rear: number, hub: number, track: number])[];
+  /** How a car is built and drives. */
+  build?(car: number): Build;
   /** What crashes did to each of them. */
   marks?: Dents;
   /** Makes a car the best looking one of its kind, for whoever sits behind it first. */
@@ -137,13 +142,20 @@ export function ride(
     fleet.heights?.[Math.floor(fleet.row(n)[4])] ?? 1.5;
   const sliding = pile.take(car),
     [startX, , startZ, facing] = fleet.row(car);
-  const me = driven(body(startX, startZ, facing, ...roomOf(fleet, car), heightOf(car)));
+  const build = fleet.build?.(car) ?? builds.sedan,
+    [long, wide] = roomOf(fleet, car),
+    axles = fleet.axles?.[Math.floor(fleet.row(car)[4])] ?? [long * 0.6, long * -0.6, 0.33, wide * 0.8];
+  const me = driven(
+    body(startX, startZ, facing, long, wide, heightOf(car), build.mass),
+    build,
+    axles[0] - axles[1],
+  );
   [me.vx, me.vz] = sliding ? [sliding.vx, sliding.vz] : (speedOf(car) ?? [0, 0]);
   const pushed = pile.awake;
   const mine = fleet.row(car),
-    half = me.long * 0.6,
-    track = me.wide * 0.8;
-  const springs = suspension(mine[1], mine[6], mine[7]);
+    half = me.base / 2,
+    track = axles[3];
+  const springs = suspension(mine[1], mine[6], mine[7], build);
   const camera = follower(me, heightOf(car), town);
   const gauges: Gauges = {
     turns: idling,
@@ -216,6 +228,7 @@ export function ride(
   return {
     car,
     me,
+    build,
     pushed,
     pile,
     /** Gets out. A car that still moves goes on by itself. */
@@ -261,8 +274,8 @@ export function ride(
       const c = Math.cos(me.heading),
         s = -Math.sin(me.heading);
       const footing = {
-        grip: hold() * (grass ? 0.62 : 1),
-        drag: grass ? 1.6 : 0,
+        grip: hold() * (grass ? 0.7 : 1),
+        drag: grass ? 0.9 : 0,
         slope:
           (town.level(me.x + c * 1.4, me.z + s * 1.4) -
             town.level(me.x - c * 1.4, me.z - s * 1.4)) /

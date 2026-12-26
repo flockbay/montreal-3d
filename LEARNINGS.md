@@ -24,6 +24,17 @@ Every source was fetched, not read about. Only one is usable here, and it is goo
 - *Limits.* The length of a site comes from the kind of work, the side from a point that is often mid-street (then the right side), and the trade from the contractor's name when the reason is "Autre". Cones, machines and crews are arranged by rule. The pattern of drums and barricades was not checked against Tome V.
 - *Next test.* Keep a copy of both lists every month, then compare a site with a dated street photo.
 
+<a id="on-foot"></a>
+## 2026-12-25 | Can the driver get out, walk about and take any parked car, without a pop or a sliding foot?
+
+The player is one Rocketbox avatar with every corner of the shape, drawn by bones whose pose is worked out on the page for each picture ([`folk.ts`](street/app/villeray/bustle/folk.ts)). Recorded walks, a jog and a sprint flow into each other with their steps in time ([`gait.ts`](street/app/villeray/onfoot/gait.ts)), feet stay where they are put down, and each stands on what is under it: road, sidewalk, porch or tread. The front door of the car opens on its hinge while the driver sits down or gets up, and any car on the street can be taken, each with its own class of driving.
+
+- *Outcome.* The whole round works with a simulated DualSense, a simulated Xbox controller, keys and touch at 390 px ([the check](street/drive-pad.cjs)). On the phone view 321 frames had a median of 10.8 ms and none over 50 ms. The figure adds 200 KB to download on a desktop and 140 KB on a phone, only once someone drives.
+- *Counterexample.* A test with invented stairs passed while the player walked under the steps of a real porch. Steep outdoor stairs are a `flight` in the drawings, but the few steps of a porch are plain boxes, as shallow as a window sill, and were left out. Test on a real house first.
+- *Lesson.* The view has to follow where the player gets out. With the camera across the car the car hid the player, so it now swings along it.
+- *Limits.* Railings stop nobody. The jump is drawn, not recorded, because the library has none. Controllers and phone were simulated, no real one took part.
+- *Next test.* A real DualSense and a real iPhone: the feel of the stick, and the sticks of the touch screen under two thumbs.
+
 <a id="car-radio"></a>
 ## 2026-12-25 | Can the car play Montréal's real stations without slowing the drive?
 
@@ -1247,6 +1258,18 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 
 **Limitations.** Older enamel plates, the yellow "Corridor scolaire" ovals and hours below turn signs are left out, because no record says where they are. The arrow below a cycle route always points ahead. The board of Parc Villeray stands at the nearest street, as its photo has no exact place.
 
+## 2026-12-25 | Why does a drive look choppy at sixty frames a second?
+
+**Question.** Xavier found the framerate a little choppy although the median frame took 14 ms. What does the eye see that the median hides?
+
+**Inputs.** The same drive along Saint-Denis on the live site and on each build, in a browser window that follows the 120 Hz beat of the screen, with the time that each frame took on the thread and on the chip.
+
+**Outcome.** On a fast screen each frame stayed for one, two or three refreshes at random, and its length changed by 9 ms from one frame to the next. [A cadence](street/app/villeray/cadence.ts) gives a drive the quickest even beat that the machine holds: every refresh, about sixty a second, or half of that. Sharpness now changes in steps of 6% and gives way before the beat does. The ground is drawn after what stands on it, which saves the chip about 2 ms of 22. Parked cars are sorted by the square, and the sharp shadow map leaves out those that cannot reach it (2.2 instead of 3.0 million triangles).
+
+**What failed.** A headless browser has no steady beat: frames of an empty page come 7 to 27 ms apart, so its p95 says little about evenness. Leaving out a refresh made Chrome miss every third one after it, until a faint speck changed on the page in between. Fewer samples for the dark corners, no smear and no light meter saved under 2 ms together. Most of the cost is the shading of surfaces, not triangles.
+
+**Limitations.** Never measured on a 60 Hz screen, in Safari or on a real phone. Other work kept the machine busy through most of the measurements, so compare builds only within one session.
+
 ### The wall of light around the zone built in detail (2026-12-25)
 
 **Question.** How does someone see where the detailed part ends, and what happens to a car that goes on?
@@ -1284,3 +1307,19 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** People still walk through parked cars that stand on a crosswalk. Some wait at the edge of the kerb, just over the roadway. On a refuge island they stand at the level of the road. The first second of street life has a few steps of about 5 ms more.
 
 **Next test.** Keep parked cars off the painted crosswalks, and raise people on refuge islands.
+
+<a id="kinds-of-cars"></a>
+
+## 2026-12-25 | Can each kind of car drive like itself, and slide under power, without punishing a beginner?
+
+**Question.** Every car drove alike, backed up at 32 km/h and never lost its rear wheels to the throttle.
+
+**Method.** [One table](street/app/villeray/driving/builds.ts) gives 17 classes their mass, power, drive wheels, height of weight, grip, brakes, gears and springs, from typical figures of real cars. Driving, crashes, springs and sound read the same numbers. A driven axle that is asked for more than its tyres hold spins, and [a spinning wheel](street/app/villeray/driving/car.ts) rubs against the way it slides, so little is left to hold the car in line. That alone gives rear-drive cars their slides and lets front-drive ones run wide.
+
+**Outcome.** From 0 to 50 km/h: 1.9 s for the supercar, 3.1 s for a compact, 4.5 s for a van, 10 s for a garbage truck. Full throttle in a bend steps the tail of the five strong rear-drive classes out by 30 to 37 degrees, and it is back in line 1.2 s after the wheel is let go. At 40 % of the trigger no class slides more than 11 degrees. Backwards, a compact reaches 28 km/h after a second and 51 at most; before it was 32.
+
+**What failed first.** Rear-drive cars backed up at a third of the pace of the others, because the weight leaves their rear wheels. In reverse all four wheels now push. A strong engine spun its wheels up to the red line, where the push ended and with it the friction, so that a sports car needed 5.9 s to 50 km/h.
+
+**Limitations.** A thumb on a button asks for everything at once, so there the throttle opens gradually and the wheels spin less. No real phone was tried. Top speeds end at 220 km/h.
+
+**Next test.** Xavier drives a pickup, an electric car and a compact with the DualSense.

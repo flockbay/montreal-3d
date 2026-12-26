@@ -51,10 +51,10 @@ test("the gears go up one by one, and the engine drops back each time", () => {
   });
   assert.deepEqual(
     seen.map((s) => s.gear),
-    [1, 2, 3, 4],
+    [1, 2, 3, 4, 5],
   );
   assert.ok(highest > redline * 0.88 && highest <= redline * 1.03);
-  steps(4, (dt) => drive(car, { ...still, pedal: -1 }, road, dt));
+  steps(6, (dt) => drive(car, { ...still, pedal: -1 }, road, dt));
   assert.equal(car.gear, -1);
 });
 
@@ -199,6 +199,30 @@ test("the lens opens and the camera falls back with speed", () => {
   assert.ok(fast.eye[0] < rest.eye[0] - 0.4);
   const down = (rest.eye[1] - rest.at[1]) / Math.hypot(rest.at[0] - rest.eye[0]);
   assert.ok(down > 0.03 && down < 0.12, "nearly level");
+});
+
+test("frames that come unevenly do not shake the car against the camera", () => {
+  // Through a bend at a steady pace, with frames of 8 to 33 ms.
+  const steps = [8, 25, 17, 33, 8, 17].map((ms) => ms / 1000);
+  const car = rolling(14),
+    { camera } = watch(car);
+  const seen = [];
+  for (let i = 0, at = 0; i < 900; i++) {
+    const dt = steps[i % steps.length];
+    at += dt;
+    car.heading = 0.25 * at;
+    [car.vx, car.vz] = [14 * Math.cos(car.heading), -14 * Math.sin(car.heading)];
+    car.x += car.vx * dt;
+    car.z += car.vz * dt;
+    const { eye } = camera.follow(dt, [0, 0, 0], false, () => []);
+    const facing = Math.atan2(-(car.z - eye[2]), car.x - eye[0]) - car.heading;
+    seen.push([Math.hypot(car.x - eye[0], car.z - eye[2]), Math.atan2(Math.sin(facing), Math.cos(facing))]);
+  }
+  const settled = seen.slice(500);
+  for (const [k, most] of [[0, 0.005], [1, 0.002]]) {
+    const jumps = settled.slice(1).map((s, i) => Math.abs(s[k] - settled[i][k]));
+    assert.ok(Math.max(...jumps) < most, String(Math.max(...jumps)));
+  }
 });
 
 test("the camera follows the way of a slide, not the nose", () => {
@@ -411,7 +435,7 @@ test("the gauges tell what the car does", () => {
     nearby: () => [0],
   };
   const it = ride(fleet, 0, land(), () => 1);
-  for (let i = 0; i < 70; i++) it.advance(1 / 60, { ...still, pedal: 1 });
+  for (let i = 0; i < 140; i++) it.advance(1 / 60, { ...still, pedal: 1 });
   assert.ok(it.gauges.turns > 2000 && it.gauges.load > 0.8);
   assert.equal(it.gauges.surface, "grass");
   assert.ok(it.gauges.pace > 4);

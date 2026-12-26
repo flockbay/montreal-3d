@@ -8,6 +8,7 @@ export type Press =
   | "view"
   | "back"
   | "pause"
+  | "jump"
   | "cross"
   | "circle"
   | "up"
@@ -28,6 +29,8 @@ export type Hands = {
   handbrake: boolean;
   horn: boolean;
   behind: boolean;
+  /** Runs as fast as someone on foot can. */
+  sprint: boolean;
   presses: Press[];
   /** Whether anything is held or pushed. */
   busy: boolean;
@@ -66,6 +69,7 @@ type Pad = Pick<Gamepad, "id" | "index" | "mapping" | "buttons" | "axes" | "conn
 const wants: [button: number, press: Press][] = [
   [0, "cross"],
   [1, "circle"],
+  [2, "jump"],
   [3, "door"],
   [4, "back"],
   [5, "view"],
@@ -118,6 +122,7 @@ export function pads(all: () => readonly (Pad | null)[]) {
       handbrake: down(0) || down(1),
       horn: down(10),
       behind: down(11),
+      sprint: down(0),
       presses: wants.flatMap(([n, press]) =>
         held[n] && !last[n] && !(plain && n > 11) ? [press] : [],
       ),
