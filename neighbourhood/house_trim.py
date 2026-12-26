@@ -4,6 +4,7 @@ import argparse
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from statistics import median
 
 import cv2 as cv
 import numpy as np
@@ -190,6 +191,7 @@ def with_porch_gables(reading):
 
 
 # Two colours closer than this pass for the same wall in one photo.
+FINIAL = 36  # the most a finial of a cornice is wide, in centimetres
 ALIKE = 10
 
 
@@ -312,11 +314,16 @@ def fit(plan, trim, x, height, eye, doors):
         if s and rise >= 8:
             steps.append(dict(left=s[0], right=s[1], rise=min(260, rise), shape=step["shape"], **({"color": step["color"]} if "color" in step else {})))
     piers = []
+    # Slender piers over a cornice are its finials, made of the same metal or stone.
+    finials = plan.get("cornice") and trim["roofline"]["piers"] and median(
+        x(p["x"] + p["width"]) - x(p["x"]) for p in trim["roofline"]["piers"]
+    ) <= FINIAL
+    look = {"color": plan["corniceColor"]} if finials else {}
     for pier in trim["roofline"]["piers"]:
         rise, width = t - height(pier["top"]), max(25, min(160, x(pier["x"] + pier["width"]) - x(pier["x"])))
         middle = max(l + width / 2, min(r - width / 2, x(pier["x"])))
         if l - 60 < x(pier["x"]) < r + 60 and rise >= 6:
-            piers.append(dict(x=round(middle), width=round(width), rise=min(200, rise)))
+            piers.append(dict(x=round(middle), width=round(width), rise=min(200, rise), **look))
     if steps or piers:
         plan["roofline"] = dict(steps=steps, piers=piers, cap=trim["roofline"]["cap"])
 

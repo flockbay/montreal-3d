@@ -673,6 +673,8 @@ def draw(house, reading, level=None):
             "plainLintel": True,
             "lintel": finish["stone_lintels"] and not reading.get("detail"),
             "cornice": finish["roof_edge"] == "bracketed_cornice" and name not in lower,
+            "corniceColor": finish["roof_edge_color"],
+            "cap": reading["trim"]["roofline"]["cap"] if reading.get("trim") else finish["roof_edge_color"],
             "garage": finish["garage"] or finish["door"],
             "mailboxes": False,
             "handrail": railing(finish),

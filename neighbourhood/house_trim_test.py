@@ -99,6 +99,18 @@ class HouseTrimTest(unittest.TestCase):
         self.assertGreater(bay["gable"]["eave"] - bay["gable"]["top"], 40)
         self.assertFalse(plan.get("roofline", {}).get("steps"))
 
+    def test_slender_piers_over_a_cornice_are_its_finials(self):
+        def colours(edge, *widths):
+            piers = [dict(x=px(2 + i), width=px(w) - px(0), top=py(8.6)) for i, w in enumerate(widths)]
+            told = reading(trim={**EMPTY, "roofline": dict(raised=[], piers=piers, cap="#dddddd")})
+            told["finish"] = {**told["finish"], "roof_edge": edge, "roof_edge_color": "#667077"}
+            plans, _ = hd.draw(HOUSE, told)
+            return [p.get("color") for p in plans["f1"]["roofline"]["piers"]]
+
+        self.assertEqual(colours("bracketed_cornice", 0.3, 0.5, 0.3), ["#667077"] * 3)
+        self.assertEqual(colours("bracketed_cornice", 0.5, 0.5, 0.3), [None] * 3)
+        self.assertEqual(colours("plain", 0.3, 0.3), [None] * 2)
+
     def test_a_low_porch_gable_stays_low_when_its_tip_is_measured_at_the_front(self):
         cover = dict(over="door", kind="gable", left=px(2), right=px(6), wall_y=py(3.8), front_y=py(3.4), depth_m=2,
                      posts=False, color="#eeeeee", post_color="#ffffff")

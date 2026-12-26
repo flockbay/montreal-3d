@@ -15,6 +15,7 @@ DARK = "#2b2a28"
 COVERS = ("flat", "sloped", "curved", "gable")
 SHAPES = ("flat", "arch", "peak")
 STEEP = 0.9  # the most a peak over a roof band rises for each part of its width
+REACHES = 40  # a bay that ends this close below the roof line, in centimetres, carries the cornice
 HEADS = ("flat_stone", "keystone_and_ends", "raised_centre", "brick_arch", "frame")
 STEP_SIDES = ("front", "left", "right")
 SKIRTS = ("solid", "open", "lattice")
@@ -181,6 +182,28 @@ def slant_at(plan, x, y):
     return next((s for s in slants(plan) if s.left <= x < s.right and y >= s.top), None)
 
 
+def crowned(plan):
+    """The stretches of a cornice along the roof line and round the bays that reach it.
+
+    Each is (left, right, top, projection, turned wall). A turned stretch is measured along its own wall.
+    """
+    l, t, r, _ = plan["wall"]
+    start = l
+    for a, b, top, bay in segments(plan):
+        if not bay or top > t + REACHES or "gable" in bay:
+            continue
+        if a > start:
+            yield start, a, t, 0, None
+        if "slant" in bay:
+            side = Turned(a, b, bay)
+            yield 200, 200 + side.length, top, 0, side
+        else:
+            yield a, b, top, bay["projection"], None
+        start = b
+    if r > start:
+        yield start, r, t, 0, None
+
+
 def cut(rect, zones):
     """Divide a wall rectangle along zones, as (rect, (colour, material) or None). The last one wins."""
     pieces = [(rect, None)]
@@ -255,7 +278,7 @@ def outline(plan):
         x, half, rise = pier["x"], pier["width"] / 2, pier["rise"]
         if half <= 0 or rise <= 0:
             raise ValueError("Invalid roof pier")
-        yield (x - half, top - rise, x + half, top + 45), 7, 9, None
+        yield (x - half, top - rise, x + half, top + 45), 7, 9, pier.get("color")
 
 
 def gable_zones(bay):
