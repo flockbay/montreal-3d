@@ -338,6 +338,8 @@ export function entranceView({ a, b, setback }: Face) {
     ),
   };
 }
+/** The outlines of homes are kept to a tenth of a metre, so a corner lies this far from its place at most. */
+const rounding = 0.08;
 /** Whether the segment ab lies on the longer wall pq. */
 export function along(p: Point, q: Point, a: Point, b: Point) {
   const x = q[0] - p[0],
@@ -346,7 +348,7 @@ export function along(p: Point, q: Point, a: Point, b: Point) {
   return [a, b].every(([u, v]) => {
     const t = ((u - p[0]) * x + (v - p[1]) * z) / length;
     const off = ((u - p[0]) * z - (v - p[1]) * x) / length;
-    return Math.abs(off) < 0.05 && t > -0.03 && t < length + 0.03;
+    return Math.abs(off) < rounding && t > -rounding && t < length + rounding;
   });
 }
 

@@ -142,7 +142,7 @@ export function* drawnThings(map, share = 1) {
       life.buses.filter((b) => b[3]),
       sidewalkRise,
       (k, r) => {
-        k.stand(...k.world([-0.55, 0, 3.4]), r[2]);
+        k.stand(...k.world([-0.55, 0, r[3]]), r[2]);
         for (const q of make.shelter(k)) for (const i of [0, 1, 2, 0, 2, 3]) k.indices.push(k.positions.push(...q[i]) / 3 - 1);
       },
     ],

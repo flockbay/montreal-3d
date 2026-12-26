@@ -1492,3 +1492,20 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** The number of pumps, the front of the shop and the place of the sign are inferred. Plans were compared with the 2018 aerial, not with today's street. Prices are those of one day. Traffic does not stop for fuel.
 
 **Next test.** Compare the pump islands and signs of the six stations in Villeray with recent street photos, and count how many are off by more than one island.
+<a id="room-for-each-other"></a>
+
+## 2026-12-26 | Can everything on the map stand clear of everything else, by rule and without a browser?
+
+**Question.** Xavier saw buildings, cars and street things standing inside each other all over the map, and flickering from it.
+
+**Method.** [An audit](street/clashes/audit.mjs) turns the published map into about 850,000 boxes and bars and lists every pair deeper in each other than it may be, by class. Each class was then settled in the rule that places the thing. The homes and the city's own lists stay, and what the map placed by itself gives way: see [the README](street/README.md#things-standing-inside-each-other).
+
+**Outcome.** From 9,984 pairs to about 525 with the same audit on the same data. The largest classes are gone: back galleries through lane fences (2,405), parked cars in back stairs (1,473), bins in fences (1,138). 345 of 19,235 parked cars found no free place and left.
+
+**What the audit found beyond placing.** 1,500 walls, a fifth of those kept home by home, carried a generated back wall with windows and balconies in the plane of their drawn front, because their corners are rounded to a tenth of a metre and the comparison allowed half of that.
+
+**What failed first.** An audit that worked out the borrowed homes again did not match the page, which borrows from at most 200 lenders, so it now reads the published files. Cutting flower beds was not stable on a second run until the pieces were tested without tolerance.
+
+**Limitations.** Rails and porches that end inside the wall of the house next door (83 pairs) are hidden in it and were left. About 50 porches, balconies and railings still touch a trunk that the city measured there. Crowns, awnings, shop terraces, landmarks, snow banks and moving traffic are not in the audit.
+
+**Next test.** Add crowns and what shops put on the sidewalk, and see whether any class there passes a hundred.

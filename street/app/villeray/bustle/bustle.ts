@@ -369,7 +369,7 @@ export function* gathered(
         const c = Math.cos(heading),
           s = -Math.sin(heading);
         const a = shelter ? -0.5 : -0.35 - 0.3 * k,
-          b = shelter ? 2 + k * 1.3 : 1 + k * 0.85;
+          b = shelter ? shelter - 1.4 + k * 1.3 : 1 + k * 0.85;
         const spot: Point = [u + c * a - s * b, v + s * a + c * b];
         if (town.under(...spot) !== "walk" || !town.paved(...spot) || town.solid.posted(...spot, 0.3)) continue;
         const own = chance(v + k, u);

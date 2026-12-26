@@ -361,6 +361,20 @@ test("ramp rails move with their own side of the slab", () => {
   assert.ok(end.distanceTo(new Vector3(1, 1 + slope(1, 5) + 0.007, 5)) < 0.001);
 });
 
+test("the posts of a balcony and a stair reach the ground of a sloping street", () => {
+  const falling = (x) => -0.1 * x;
+  const foot = (lowest) => {
+    const matrix = new Matrix4();
+    facadeMeshes([{ ...entry, path: undefined, paths: undefined, boxes: [], rods: [[[3, 2.5, 1], [3, lowest, 1], 0.04, "#000000"]] }], falling, undefined, { walk: [walk], road: [] })
+      .children[0].children[0].getMatrixAt(0, matrix);
+    return [-0.5, 0.5].map((y) => new Vector3(0, y, 0).applyMatrix4(matrix)).sort((p, q) => p.y - q.y)[0];
+  };
+  const low = foot(0);
+  assert.ok(low.y < falling(low.x) - 0.05);
+  assert.ok(low.y > falling(low.x) - 0.1);
+  assert.ok(foot(1).y > 0.5, "the post of an upper balcony stays there");
+});
+
 test("a divided landing has two terrain-following walks and retains its survey match", () => {
   const d = front("7469"),
     neighbour = front("7465");
@@ -478,6 +492,7 @@ test("a recess opens every wall that stands in it, however far it runs", () => {
 
 test("a section wall counts as covered only along the same rear wall", () => {
   assert.ok(along([0, 0], [10, 0], [2, 0.01], [7, 0]));
+  assert.ok(along([0, 0], [10, 0], [-0.07, 0.07], [10.05, -0.05]), "corners kept to a tenth of a metre");
   assert.ok(!along([0, 0], [10, 0], [2, 0], [2, 5]));
   assert.ok(!along([0, 0], [10, 0], [8, 0], [14, 0]));
 });
