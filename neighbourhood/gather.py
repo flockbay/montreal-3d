@@ -11,19 +11,17 @@ import io
 import json
 import math
 import os
-import shutil
 import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import cv2 as cv
 import numpy as np
 from pyproj import Transformer
 
 from neighbourhood import city
-from neighbourhood.area import AREA_RUNS, AREAS, E, N, PHOTO, PILOT, PARKS, ROOT, SLUG, WORK
+from neighbourhood.area import AREA_RUNS, E, N, PHOTO, PILOT, PARKS, WORK
 from neighbourhood.district import layer
 from neighbourhood import photo_download
 from neighbourhood.outskirts import EAST, NORTH, SOUTH, WEST
@@ -35,7 +33,6 @@ TIMETABLE = "https://www.stm.info/sites/default/files/gtfs/gtfs_stm.zip"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 TERRAIN = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 SPACE = "https://tiles.maps.eox.at/wms?service=WMS&version=1.1.1&request=GetMap&layers=s2cloudless_3857&styles=&srs=EPSG:3857&bbox={},{},{},{}&width={}&height={}&format=image/jpeg"
-SHEET = ROOT / "runs/lidar/quebec.jp2"
 AROUND = AREA_RUNS / "around"
 STREET = WORK / "street"
 # Files of the whole city that the streets are drawn from.
@@ -217,39 +214,27 @@ def space(parts=3, size=900):
 
 
 def pictures():
-    """The photo of the area, and the wider view, from what other areas have of the same sheet.
+    """The photo of the area at 20 cm and the wider view, from the sheet of the province."""
+    from neighbourhood.orthophoto import DISTRICT, REGION, SHEET, photo, view
 
-    To read the sheet itself takes 5 GB of memory, so that is done by hand, once for an area and with nothing else
-    running: `python -m neighbourhood.orthophoto <sheet> runs/areas/<slug>/sheet.tif`. The next build takes that."""
-    from neighbourhood.orthophoto import DISTRICT, assembled
-
-    folders = [ROOT / "runs/areas" / slug for slug in AREAS if slug != SLUG]
-    views = [f / "around/ortho.npz" for f in folders if (f / "around/ortho.npz").exists()]
-    if (AREA_RUNS / "sheet.tif").exists():
-        PHOTO.unlink(missing_ok=True)
-        shutil.copy(AREA_RUNS / "sheet.tif", PHOTO)
-    elif not PHOTO.exists():
-        cuts = [ROOT / "runs/lidar/district.tif", *(f / "photo.tif" for f in folders)]
-        x0, z0, x1, z1 = DISTRICT
-        share = assembled(PHOTO, (E + x0, N - z1, E + x1, N - z0), [c for c in cuts if c.exists()], views)
-        print(f"{PHOTO.name}: {share:.0%} at 20 cm, the rest at 1.6 m. {SHEET.name} holds it all.", flush=True)
-    AROUND.mkdir(parents=True, exist_ok=True)
-    if not (AROUND / "ortho.npz").exists():
-        # Of the wider view, the nearest there is. Beyond it the picture from space serves.
-        west, south, east, north = E - 4096, N - 4352, E + 4096, N + 3840
-        held = lambda b: max(0, min(b[2], east) - max(b[0], west)) * max(0, min(b[3], north) - max(b[1], south))
-        best = max(views, key=lambda v: held(np.load(v)["b"]), default=None)
-        if best is None:
-            raise SystemExit(f"No area has a wider view of {SHEET.name} yet")
-        link(AROUND / "ortho.npz", best)
+    box = lambda rim: (E + rim[0], N - rim[3], E + rim[2], N - rim[1])
+    wide = AROUND / "ortho.npz"
+    if not SHEET.exists() and not (PHOTO.exists() and wide.exists()):
+        raise SystemExit(f"{SHEET} is missing: the 2018 orthophoto of the province, as street/README.md says")
+    if not PHOTO.exists():
+        PHOTO.parent.mkdir(parents=True, exist_ok=True)
+        print(f"The sheet shows {photo(SHEET, PHOTO, box(DISTRICT)):.0%} of the map", flush=True)
+    if not wide.exists():
+        AROUND.mkdir(parents=True, exist_ok=True)
+        view(SHEET, wide, box(REGION))
 
 
 if __name__ == "__main__":
     if PILOT:
         raise SystemExit("The files of Villeray were gathered one by one and stay where they are.")
-    pictures()
     city_files()
     open_map()
     road_signs()
     terrain()
     space()
+    pictures()
