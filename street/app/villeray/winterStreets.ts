@@ -250,6 +250,8 @@ export function winterStreets(
     const cleared = [
       ...data.hydrants.map(([x, z]) => [x, z, 1.5]),
       ...data.buses.map(([x, z]) => [x, z, 6]),
+      // The way into a shelter is dug free too, wherever along the sidewalk it stands.
+      ...data.buses.flatMap(([x, z, heading, along]) => (along ? [[x + Math.sin(heading) * along, z + Math.cos(heading) * along, 3.6]] : [])),
     ].filter(([x, z]) => Math.hypot(x - cx, z - cz) < reach + 20);
     for (const [
       n,

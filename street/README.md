@@ -95,16 +95,19 @@ Run `node forest-walk.cjs https://montreal3d.com` from street with the browser s
 ```sh
 node clashes.mjs                      # how many pairs overlap, by class
 node clashes.mjs "car x gallery" 5    # five examples of one class, with links
-node clashes.test.mjs                 # fails when a class grows past its ceiling
+node clashes.mjs traffic              # what a car, a truck and a bus touch in every lane and turn
+node --test clashes.test.mjs          # fails when a class grows past its ceiling
 ```
 
-The audit in `clashes/` turns the published map into boxes and bars (homes with their stairs, balconies and plants, the galleries behind them, trees, posts, wires, fences, cars, bins, park furniture) and lists every pair deeper in each other than `allowed` in `clashes/audit.mjs` lets them be. It reads what `homes.mjs` wrote, so run that first. It measures from the ground and needs no browser. Crowns, awnings and what shops put out, landmarks, snow banks, moving traffic and the parts of the car models are not in it.
+The audit in `clashes/` turns the published map into boxes and bars (homes with their stairs, balconies and plants, the galleries behind them, trees, posts, wires, fences, cars, bins, park furniture, awnings, fuel stations, landmarks, street works) and lists every pair deeper in each other than `allowed` in `clashes/audit.mjs` lets them be. It reads what `homes.mjs` wrote, so run that first. It measures from the ground and needs no browser. Crowns against walls and the swept path of moving traffic have tests of their own. Shop terraces and snow banks ask the page's lists for room when they are placed (`stands.test.mjs`), and the parts inside a car model are not checked except for the seat of its driver (`onfoot.test.mjs`).
 
 What gives way, in this order:
 
 - `homes.mjs` keeps stairs, balconies and porches on their own lot (`withinLot.ts`), opens railings where steps go through them (`stairways.ts`) and mirrors a borrowed home where that leaves its neighbour freer.
+- `joinery.ts` ends a stair that would hang above falling ground on stones that lead down to it.
+- `withinLot.ts` ends the edge of a roof with its wall, so that two roofs in a row do not share a strip.
 - `masonry.ts` hangs no gallery where another home shows its street front.
-- `make-room.mjs` runs right after `homes.mjs` in the build. It moves shelters, poles, yard trees, lane things, parked cars and bins to the nearest free place on the same kind of ground, cuts fences, hedges and flower beds, and leaves out what finds no place. It rewrites `public/district/{streetlife,lanes}.bin` and `public/greenery/{yard-trees,forest}.bin`, and a second run changes nothing. To place everything afresh, first write these files again from `neighbourhood/`.
+- `make-room.mjs` runs right after `homes.mjs` in the build. It moves shelters, poles, yard trees, lane things, parked cars and bins to the nearest free place on the same kind of ground (a shelter first looks for one wholly on the sidewalk), leaves out parked cars that a turning truck or bus would hit, cuts fences, hedges and flower beds, and leaves out what finds no place. A tree beside a wall gets a lean and a narrower crown (`besideWalls` in `forest.bin`), while its trunk stays where the city measured it. It rewrites `public/district/{streetlife,lanes}.bin` and `public/greenery/{yard-trees,forest}.bin`, and a second run changes nothing. To place everything afresh, first write these files again from `neighbourhood/`.
 
 ## Municipal façade tour
 

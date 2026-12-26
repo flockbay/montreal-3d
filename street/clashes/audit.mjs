@@ -1,6 +1,6 @@
 // Which solids are compared, and how deep one may stand in the other before anybody sees it.
 import { clashes, doubled, Solids } from "./solids.mjs";
-import { drawPlaced, front, placed, rears, street, walls } from "./things.mjs";
+import { drawPlaced, front, landmarks, placed, rears, stationsOfFuel, street, walls, works } from "./things.mjs";
 import { world } from "./world.mjs";
 
 const line = new Set(["lane fence", "lane hedge", "yard fence", "yard hedge", "park fence"]);
@@ -44,6 +44,11 @@ const within = new Map(
 /** Metres that one may stand in the other, or nothing where the two may meet as they like. */
 export function allowed(a, b, own) {
   if (own) return within.get(pair(a, b));
+  if (a === "works" || b === "works") {
+    // Both seasons are here at once, and parked cars leave before the works come.
+    const other = a === "works" ? b : a;
+    return ["works", "car", "car on the road", "bixi", "shrub", "bed"].includes(other) ? undefined : 0.08;
+  }
   // Leaves grow into leaves and around whatever stands among them.
   if (leaves.has(a) && leaves.has(b) && !(line.has(a) && line.has(b))) return;
   if (!(line.has(a) && line.has(b)) && (leaves.has(a) || leaves.has(b))) {
@@ -53,9 +58,10 @@ export function allowed(a, b, own) {
   }
   // Fences meet at their corners, and must only not stand in each other along their length.
   if (line.has(a) && line.has(b)) return 0.02;
-  // The edges of two roofs in a row overlap, and a wire hangs on its poles.
-  if (edge.has(a) && edge.has(b)) return;
+  // The edges of two roofs in a row end where they meet.
+  if (edge.has(a) && edge.has(b)) return 0.03;
   if ((edge.has(a) || edge.has(b)) && (a === "porch" || b === "porch")) return;
+  // A wire hangs on its poles.
   if (pair(a, b) === "pole x wire" || pair(a, b) === "wire x wire" || a === "wire" || b === "wire") return opening.has(a) || opening.has(b) ? 0.02 : undefined;
   if (a === b && a === "gallery") return;
   if (a === "park thing" && b === a) return 0.1;
@@ -64,7 +70,7 @@ export function allowed(a, b, own) {
 
 /** How deep each kind may stand in a building. What hangs on a front begins inside its wall. */
 const inWalls = { tread: 0.35, rail: 0.35, deck: 0.35, porch: 0.35, cooler: 0.5, post: 0.2 };
-const unwalled = new Set(["cap", "cornice", "window", "door", "bay", "hand", "gallery", "shrub", "bed", "lane fence", "lane hedge", "yard fence", "yard hedge"]);
+const unwalled = new Set(["awning", "cap", "cornice", "window", "door", "bay", "hand", "gallery", "shrub", "bed", "lane fence", "lane hedge", "yard fence", "yard hedge", "fuel shop", "fuel roof", "landmark", "works"]);
 
 /** Every clash by its class: how deep, the names of the two, and where on the map. */
 export function audit(lists = placed()) {
@@ -73,6 +79,9 @@ export function audit(lists = placed()) {
   map.shown.forEach((d, i) => front(solids, d, `home ${i}`, map));
   map.lent.forEach((d, i) => front(solids, d, `lent ${i}`, map));
   street(solids, map);
+  stationsOfFuel(solids, map);
+  landmarks(solids, map);
+  for (const season of ["summer", "winter"]) works(solids, map, season);
   rears(solids, map);
   drawPlaced(solids, lists, map);
   const worst = new Map();

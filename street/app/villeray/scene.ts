@@ -524,6 +524,7 @@ export async function start(
     seat,
     streets.names,
     light.direction,
+    data.trees,
   );
   world.add(life);
   const fronts = shopStreet(

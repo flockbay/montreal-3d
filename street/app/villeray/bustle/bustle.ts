@@ -108,7 +108,11 @@ export function* gathered(
     raised(x - room, z) ||
     raised(x, z + room) ||
     raised(x, z - room);
-  const network = yield* laidStreets(plan, (x, z, room) => taken(x, z, room) || kerbed(x, z, room), works);
+  const network = yield* laidStreets(
+    plan,
+    (x, z, room) => taken(x, z, room) || kerbed(x, z, room) || town.solid.posted(x, z, room),
+    works,
+  );
   const ways = footways(
     plan,
     network,

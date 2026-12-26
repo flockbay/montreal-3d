@@ -1527,7 +1527,9 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 
 **What failed first.** An audit that worked out the borrowed homes again did not match the page, which borrows from at most 200 lenders, so it now reads the published files. Cutting flower beds was not stable on a second run until the pieces were tested without tolerance.
 
-**Limitations.** Rails and porches that end inside the wall of the house next door (83 pairs) are hidden in it and were left. About 50 porches, balconies and railings still touch a trunk that the city measured there. Crowns, awnings, shop terraces, landmarks, snow banks and moving traffic are not in the audit.
+**Limitations.** Rails and porches that end inside the wall of the house next door (83 pairs) are hidden in it and were left. About 50 porches, balconies and railings still touch a trunk that the city measured there. Crowns, awnings, shop terraces, landmarks, snow banks and moving traffic were not in the audit.
+
+**Second round.** 749 of 1,928 outside stairs ended more than 10 cm above the ground (worst 58 cm) and now end on stones. Crowns more than about half a metre inside a wall went from 1,923 to 253 of 15,008 trees by a lean of at most a sixth of a radian and up to 40% less width (4 KB). Traffic touched 26 things in its lanes and turns, now 3. Roof edges shared by two homes went from 822 to 54, 21 of them level with each other: the drawings let each edge run 2.5 cm past its wall. In the car models, wheels against arches turned out clean once only what can be seen counted. The interior lent to two cars came out through their roof by up to 8 cm, and the light bar of the police car was read as its roof, which put the driver half a metre too far back.
 
 **Next test.** Add crowns and what shops put on the sidewalk, and see whether any class there passes a hundred.
 

@@ -1,6 +1,6 @@
 // Turns the map into solid boxes, each with its kind and whose it is.
 import * as T from "three";
-import { inflateSync } from "node:zlib";
+import { readFileSync } from "node:fs";
 import { bytes, code, read } from "./world.mjs";
 
 const { frontageFrame, strides, yardRuns, yardRun, firstContact } = code;
@@ -46,7 +46,14 @@ export function front(solids, d, owner, { data, ground, step }) {
     }
   }
   d.boxes.forEach(([x, y, z, w, h, deep, , tilt, turn], i) => {
-    if (spent.has(i) || paths.has(i) || tilt || Math.min(w, h, deep) < thin || z + deep / 2 < 0.25) return;
+    if (spent.has(i) || paths.has(i) || Math.min(w, deep) < thin || z + deep / 2 < 0.25) return;
+    if (tilt) {
+      // The cloth over a shop falls to the street, from as high as its back is to as low as its front.
+      const [c, k] = [Math.cos(tilt), Math.abs(Math.sin(tilt))];
+      for (const end of [-0.25, 0.25]) box("awning", x, y - Math.sin(tilt) * end * deep, z + c * end * deep, w, h * c + (deep * k) / 2, (deep * c) / 2, turn || 0, `awning ${i}`);
+      return;
+    }
+    if (h < thin) return;
     box("porch", x, y, z, w, h, deep, turn || 0, `box ${i}`);
   });
   for (const [l, r, b, t, , far, back, turn] of d.wall)
@@ -317,4 +324,56 @@ export function depth([x, z], rings) {
       if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) within = !within;
     }
   return within ? least : -least;
+}
+
+const fuelSizes = { pump: [1.1, 2, 0.6], bin: [0.45, 1.1, 0.45], bollard: [0.16, 0.95, 0.16], ice: [0.8, 1.9, 1.6], cage: [0.7, 1.7, 1.4], air: [0.5, 1.5, 0.5], sign: [0.3, 6.5, 2.2] };
+/** Fuel stations: what stands on their lots, the feet of the canopy, the shop and the car wash. */
+export function stationsOfFuel(solids, { road }) {
+  code.fuel.fuelStations.forEach((s, n) => {
+    const own = `fuel ${n}`;
+    for (const { kind, x, z, heading } of code.fuel.thingsOf(s)) solids.upright("fuel thing", own, [x, road(x, z) + 0.05, z], fuelSizes[kind], heading, `${kind} ${s.address}`);
+    for (const [x, z] of code.fuel.columnsOf(s)) round(solids, "fuel thing", own, x, z, road(x, z), 0.16, s.top - 0.6, ` column ${s.address}`);
+    for (const ring of [s.shop, s.wash])
+      ring?.forEach(([x, z], i) => {
+        const [u, v] = ring[(i + 1) % ring.length],
+          up = (a, b) => [a, road(a, b) + 1.4, b];
+        solids.bar("fuel shop", own, up(x, z), up(u, v), 0.1, 2.6, `shop ${s.address}`);
+      });
+    // Its roof hangs over the lot, and trees and lamps reach up to it.
+    const e = s.canopy,
+      [a, b, , d] = e;
+    if (e.length === 4) {
+      const mid = code.fuel.middleOf(e),
+        long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      solids.upright("fuel roof", own, [mid[0], road(...mid) + s.top - 0.9, mid[1]], [long, 0.9, Math.hypot(d[0] - a[0], d[1] - a[1])], Math.atan2(a[1] - b[1], b[0] - a[0]), `canopy ${s.address}`);
+    }
+  });
+}
+
+/** The walls, stairs and fences of the churches and public buildings, a metre and a half high. */
+export function landmarks(solids, { data, road }) {
+  for (let i = -8; i < 8; i++)
+    for (let j = -7; j < 7; j++) {
+      const { walls, posts, fences } = code.siteSolids(i, j, 256, data.heights);
+      const line = (kind, [a, b, c, d], tall) => solids.bar(kind, "landmark", [a, road(a, b) + 0.15 + tall / 2, b], [c, road(c, d) + 0.15 + tall / 2, d], 0.06, tall, `${kind} ${a.toFixed(1)},${b.toFixed(1)}`);
+      for (const w of walls) line("landmark", w, 1.2);
+      for (const f of fences) line("landmark", f.line, f.tall - 0.1);
+      for (const [x, z, r] of posts) round(solids, "landmark", "landmark", x, z, road(x, z) + 0.15, r, 1.2, ` post ${x.toFixed(1)},${z.toFixed(1)}`);
+    }
+}
+
+const lightSizes = { cones: [0.36, 0.7, 0.36], drums: [0.5, 1, 0.5], barricades: [0.4, 1, 1.2], boards: [0.4, 1.3, 0.8] };
+/** The street works of a season, from the city's list that the page keeps. */
+export function works(solids, { data, life, road, step }, season) {
+  const { sitesOf, layout, aroundPosts, heavy } = code.works;
+  const posts = [...code.stands.uprights(life), ...data.trees.map(([x, z]) => [x, z, 0.3])];
+  const listed = JSON.parse(readFileSync(new URL(`../app/villeray/works/${season}.json`, import.meta.url)));
+  const raised = code.covers(life.islands.map(([kerb]) => [kerb]));
+  const { sites } = sitesOf(listed, life.axes, read("district/streets").names, (x, z) => code.villeray.away(x, z) < 0, (x, z, room) => code.stations.onGround(x, z, room, (s) => s[season]), raised);
+  sites.forEach((site, n) => {
+    for (const { kind, x, z, heading, raised } of aroundPosts(layout(site, life.axes), posts).things) {
+      const size = lightSizes[kind] ?? (heavy[kind] && [heavy[kind][0] * 2, 1.2, heavy[kind][1] * 2]);
+      if (size) solids.upright("works", `works ${n}`, [x, (raised ? step : road)(x, z) + 0.05, z], size, heading, `${kind} ${x.toFixed(1)},${z.toFixed(1)}`);
+    }
+  });
 }

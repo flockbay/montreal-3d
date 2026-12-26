@@ -2,7 +2,7 @@ import { apart, type Slab } from "./apart.ts";
 import { directions, paired, tints } from "./snug.ts";
 import { glazed, marks } from "./tiles.ts";
 import * as T from "three";
-import { craft } from "./craft.ts";
+import { craft, stone } from "./craft.ts";
 import {
   driveSpecs,
   frontages,
@@ -645,8 +645,33 @@ export function joinery(
       };
       for (const part of d.yard ?? [])
         yardFront(part, d, frame, streets, height, fence, planted);
+      /** Where the street falls away under a stair, it ends on stones that lead down to the ground. */
+      function footing({ a, b }: { a: XYZ[]; b: XYZ[] }) {
+        const [x, y, z] = b[0].map((v, k) => (v + b[1][k]) / 2),
+          wide = Math.hypot(b[1][0] - b[0][0], b[1][2] - b[0][2]);
+        const [dx, dz] = [0, 2].map((k) => (b[0][k] + b[1][k] - a[0][k] - a[1][k]) / 2),
+          long = Math.hypot(dx, dz);
+        if (long < 0.05 || wide < 0.3) return;
+        const [ux, uz] = [dx / long, dz / long];
+        const gap = y - lowest(frame, x, wide * Math.abs(uz), z);
+        if (gap < 0.06 || gap > 0.9) return;
+        const stones = Math.ceil(gap / 0.24);
+        for (let i = 0; i < stones; i++) {
+          // None lies on the sidewalk, unless the stair itself ends there.
+          const back = -Math.min(0.12, long / 2);
+          let front = 0.08 + 0.28 * (i + 1);
+          const [u, v] = [x + ux * front, z + uz * front],
+            over = v - firstContact(streets.walk, frame, u);
+          if (uz > 0.3 && over > 0) front = Math.max(0.08 + 0.03 * i, front - over / uz);
+          const top = y - 0.005 - (gap * i) / stones,
+            low = y - gap - 0.08,
+            middle = (back + front) / 2;
+          box(x + ux * middle, (top + low) / 2, z + uz * middle, wide + 0.12 + 0.04 * i, top - low, front - back, "#a39d90", 0, Math.atan2(ux, uz), stone);
+        }
+      }
       const lift = ([x, y, z]: XYZ, h: number): XYZ => [x, y + h, z];
       const iron = d.stair?.[2] ?? d.iron;
+      for (const step of strides(d)) if (step.last) footing(step);
       for (const { a, b, first, last } of d.full ? [] : strides(d)) {
         for (const side of [0, 1]) {
           const p = a[side],

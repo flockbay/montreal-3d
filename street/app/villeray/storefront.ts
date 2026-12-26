@@ -1,6 +1,7 @@
 import type { SkyUniforms } from "./sky.ts";
 import type { Spill } from "./lampField.ts";
 import * as T from "three";
+import type { Upright } from "./streetStands";
 import { frontHeight, height, inside, type District, type Place } from "./geo";
 import { frontageFrame, type Drawing, type Drawings, type Sign } from "./facades";
 import { tone } from "./craft";
@@ -182,7 +183,7 @@ export function shopStreet(
     }
   }
   // Where the street already has bicycles.
-  let stands: number[][] = [];
+  let stands: { bikes: number[][]; posts: Upright[] } = { bikes: [], posts: [] };
   const plain = new Map<string, Shopfront | undefined>();
   function surveyed(place: ShopPlace): Shopfront | undefined {
     const { roof, shop: s, x, z } = place;
@@ -231,13 +232,15 @@ export function shopStreet(
       ...near(data.trees.map(([x, z]): [number, number] => [x, z])),
       ...near(poles.map((p): [number, number] => [p.x, p.z])),
     ];
-    const bikes = near(stands.map(([x, z]): [number, number] => [x, z]));
+    const bikes = near(stands.bikes.map(([x, z]): [number, number] => [x, z]));
+    const posts = stands.posts.filter(([x, z]) => Math.hypot(x - shop.at.x, z - shop.at.z) < 14);
     return {
       width: width >= 9 ? 0 : width,
       taken: (u: number, z: number, radius: number) => {
         const p = point(u, z);
         return (
           things.some(([x, y]) => Math.hypot(x - p.x, y - p.z) < radius + 0.45) ||
+          posts.some(([x, y, foot]) => Math.hypot(x - p.x, y - p.z) < radius + foot + 0.15) ||
           bikes.some(([x, y]) => Math.hypot(x - p.x, y - p.z) < radius + 1.1)
         );
       },
@@ -566,9 +569,9 @@ export function shopStreet(
       words?.hide(new Set());
     },
     /** Keeps the sidewalk things clear of the bicycles of the street, once they are known. */
-    avoid(places: number[][]) {
+    avoid(places: typeof stands) {
       stands = places;
-      if (!last || !places.length) return;
+      if (!last || !(places.bikes.length || places.posts.length)) return;
       focus(...last);
       changed();
     },

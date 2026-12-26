@@ -375,6 +375,30 @@ test("the posts of a balcony and a stair reach the ground of a sloping street", 
   assert.ok(foot(1).y > 0.5, "the post of an upper balcony stays there");
 });
 
+test("a stair ends on stones where the street falls away under it, and on the ground where it does not", () => {
+  const flight = [[[2, 0.4, 0.8], [3, 0.4, 0.8]], [[2, 0.2, 1], [3, 0.2, 1]], [[2, 0, 1.2], [3, 0, 1.2]]];
+  const stones = (height) => {
+    const found = [];
+    const group = facadeMeshes([{ ...entry, full: true, path: undefined, paths: undefined, wall: [], yard: [], boxes: [], rods: [], flight }], height, undefined, { walk: [walk], road: [] });
+    group.traverse((mesh) => {
+      if (!mesh.isInstancedMesh) return;
+      for (let i = 0; i < mesh.count; i++) {
+        const matrix = new Matrix4();
+        mesh.getMatrixAt(i, matrix);
+        const [low, high] = [-0.5, 0.5].map((y) => new Vector3(0, y, 0).applyMatrix4(matrix).y);
+        found.push([low, high]);
+      }
+    });
+    return found;
+  };
+  assert.deepEqual(stones(() => 0), []);
+  const falling = (x) => -0.15 * x;
+  const found = stones(falling).sort((p, q) => q[1] - p[1]);
+  assert.equal(found.length, 2, "two steps down where one is too high");
+  assert.ok(found.every(([low]) => low < falling(3)));
+  assert.ok(found[0][1] > -0.02 && found[0][1] <= 0);
+});
+
 test("a divided landing has two terrain-following walks and retains its survey match", () => {
   const d = front("7469"),
     neighbour = front("7465");

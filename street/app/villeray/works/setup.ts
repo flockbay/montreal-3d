@@ -309,6 +309,33 @@ export function layout(s: Site, axes: readonly (readonly [Point[], ...unknown[]]
   return { site: s, things, cars, crew, x, z, reach: long / 2 + before };
 }
 
+/** Half the length and half the width of what a car sends flying, with some air around it. */
+const light = { cones: [0.25, 0.25], drums: [0.32, 0.32], barricades: [0.3, 0.68], boards: [0.3, 0.5] } as const;
+/** The same works with nothing in a post, a tree or a hydrant: each thing moves a little along its row, or stays away. */
+export function aroundPosts(works: Worksite, posts: readonly (readonly [x: number, z: number, radius: number])[]): Worksite {
+  const near = posts.filter(([x, z]) => Math.hypot(x - works.x, z - works.z) < works.reach + 8);
+  if (!near.length) return works;
+  const things = works.things.flatMap((thing): Thing[] => {
+    const { kind, x, z, heading } = thing;
+    const [long, wide] = kind in heavy ? heavy[kind as Heavy] : kind in light ? light[kind as LightWork] : [0, 0];
+    if (!long) return [thing];
+    const c = Math.cos(heading),
+      s = Math.sin(heading);
+    const free = (u: number, v: number) =>
+      near.every(([a, b, radius]) => {
+        const ahead = Math.max(0, Math.abs((a - u) * c - (b - v) * s) - long),
+          aside = Math.max(0, Math.abs((a - u) * s + (b - v) * c) - wide);
+        return Math.hypot(ahead, aside) >= radius;
+      });
+    for (const by of [0, 0.5, -0.5, 1, -1]) {
+      const [u, v] = [x + s * by, z + c * by];
+      if (free(u, v)) return [by ? { ...thing, x: u, z: v } : thing];
+    }
+    return [];
+  });
+  return { ...works, things };
+}
+
 /** The sides of everything that stops a car, as straight walls, and what each belongs to. */
 export function* wallsOf({ things }: Pick<Worksite, "things">): Generator<[number, number, number, number, Worksite["things"][number]]> {
   for (const thing of things) {

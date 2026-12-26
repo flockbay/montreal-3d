@@ -4,7 +4,7 @@
 // does, and only what finds none is left out. Asking again changes nothing.
 import { allowed, isLine } from "./audit.mjs";
 import { doubled, Space } from "./solids.mjs";
-import { front, isHedge, rears, shapes, street, turned, walls } from "./things.mjs";
+import { front, isHedge, landmarks, rears, shapes, stationsOfFuel, street, turned, walls } from "./things.mjs";
 import { code } from "./world.mjs";
 
 const cm = (v) => Math.round(v * 100) / 100;
@@ -38,6 +38,8 @@ export function room(map, lists) {
     map.shown.forEach((d, i) => front(solids, d, `home ${i}`, map));
     map.lent.forEach((d, i) => front(solids, d, `lent ${i}`, map));
     street(solids, map);
+    stationsOfFuel(solids, map);
+    landmarks(solids, map);
     rears(solids, map);
   });
   const onRoad = code.covers([...data.road, ...data.junction]),
@@ -64,12 +66,12 @@ export function room(map, lists) {
   }
   /**
    * Settles each row where it is or close by. `spots` gives its other places, `fits` says whether one
-   * lies on ground of the right kind.
+   * lies on ground of the right kind, and `stands` whether it may stay where it is if nothing is in it.
    */
-  function settle(kind, rows, shape, spots, fits, must = false) {
+  function settle(kind, rows, shape, spots, fits, must = false, stands = () => true) {
     return rows.flatMap((row, i) => {
       const owner = `${kind} ${i}`;
-      let found = met(kind, (s) => shape(s, row, owner)) ? undefined : row;
+      let found = !stands(row) || met(kind, (s) => shape(s, row, owner)) ? undefined : row;
       if (!found)
         for (const spot of spots(row))
           if (fits(spot, row) && !met(kind, (s) => shape(s, spot, owner), true)) {
@@ -95,6 +97,7 @@ export function room(map, lists) {
   // A shelter stands ahead of the post of its stop, or as near to that as it finds room on the sidewalk.
   const usual = 3.4;
   const floorOf = ([x, z, h, along]) => [-2, -0.5].flatMap((u) => [-1.7, 0, 1.7].map((v) => surface(...turned(x, z, h, u, along + v))));
+  const onWalkOnly = (stop) => floorOf(stop).every((ground) => ground === 3);
   const shelters = settle(
     "shelter",
     lists.life.buses.filter((stop) => stop[3]).map((stop) => stop.with(3, usual)),
@@ -102,13 +105,18 @@ export function room(map, lists) {
     function* (stop) {
       const spots = [];
       for (let along = 2.2; along < 9; along += 0.4) spots.push(cm(along), cm(-along));
-      for (const along of spots.sort((p, q) => Math.abs(p - usual) - Math.abs(q - usual))) yield stop.with(3, along);
+      const all = [usual, ...spots.sort((p, q) => Math.abs(p - usual) - Math.abs(q - usual))].map((along) => stop.with(3, along));
+      // Where the whole of it stands on the sidewalk first.
+      yield* all.filter(onWalkOnly);
+      yield* all.filter((spot) => !onWalkOnly(spot));
     },
+    // All of it stands on the sidewalk, or no more of it beside than usual.
     (spot, stop) => {
       const allowed = floorOf(stop);
-      return floorOf(spot).every((ground) => allowed.includes(ground));
+      return onWalkOnly(spot) || floorOf(spot).every((ground) => allowed.includes(ground));
     },
     true,
+    (stop) => floorOf(stop).every((ground) => ground !== 2),
   );
   const sheltered = new Map(shelters.map((stop) => [stop.slice(0, 2).join(), stop]));
   const buses = lists.life.buses.map((stop) => (stop[3] && sheltered.get(stop.slice(0, 2).join())) || stop);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { left, right, withinLot } from "./app/villeray/withinLot.ts";
+import { left, right, roofWithinLot, withinLot } from "./app/villeray/withinLot.ts";
 
 const home = {
   a: [0, 0],
@@ -35,4 +35,12 @@ test("a side that nobody asks for, or that keeps to its own lot, stays as it is"
   assert.deepEqual(withinLot(home, left).flight, home.flight);
   const inside = { ...home, flight: [], boxes: [], parts: [] };
   assert.equal(withinLot(inside, left | right), inside);
+});
+test("the edge of a roof ends with its wall, and a short one stays where it is", () => {
+  const roofed = { ...home, boxes: [[0, 7, -0.4, 8.05, 0.07, 0.96, "#888888"], [2, 6, 0, 1, 0.1, 0.4, "#888888"]], parts: [["cap", 0, 1, 0, 0, 0, 7, 0, 8.05, 0.07, 0, "#888888"], ["cornice", 1, 2, 0, 0, 2, 6, 0, 1, 0.1, 0, "#888888"]] };
+  const d = roofWithinLot(roofed);
+  assert.deepEqual([d.parts[0][5], d.parts[0][8], d.boxes[0][3]], [0, 8, 8]);
+  assert.equal(d.parts[1], roofed.parts[1]);
+  assert.equal(d.boxes[1], roofed.boxes[1]);
+  assert.equal(roofWithinLot(d), d);
 });

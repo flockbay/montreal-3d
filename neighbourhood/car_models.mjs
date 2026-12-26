@@ -14,6 +14,7 @@ import { createRequire } from "node:module";
 import { deserialize, serialize } from "node:v8";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { carModels, parts } from "../street/app/villeray/carModels.ts";
+import { tucked } from "./car_inside.mjs";
 import { meshOf, skinOf } from "./car_skin.mjs";
 import { heavies } from "./heavy_models.mjs";
 
@@ -806,6 +807,8 @@ function roofLamp([x, y]) {
 /** A body and a cabin of plain faces, as wide and as high as the model. */
 function blocks(mesh, length, box) {
   const { points, kinds } = mesh;
+  // What stands on a roof does not say where the roof is: signs, and lights with their covers.
+  const upon = [parts.taxi, parts.beacon, parts.lens];
   const each = (f) => {
     for (let i = 0; i < kinds.length; i++)
       if (!isWheel(kinds[i])) f(points[i * 3], points[i * 3 + 1], points[i * 3 + 2], kinds[i]);
@@ -814,7 +817,7 @@ function blocks(mesh, length, box) {
   const tops = xs.map((at) => {
     let top = 0;
     each((x, y, z, k) => {
-      if (Math.abs(x - at) < 0.16 && Math.abs(z) < 0.6 && k !== parts.taxi && k !== parts.beacon) top = Math.max(top, y);
+      if (Math.abs(x - at) < 0.16 && Math.abs(z) < 0.6 && !upon.includes(k)) top = Math.max(top, y);
     });
     return top;
   });
@@ -1062,6 +1065,8 @@ for (const model of models) {
         return x > -1.25 || y < 0.9;
       }),
     );
+    const body = joined([raw.half, copied(raw.half, undefined, true), raw.own]);
+    raw.inside.points = tucked(raw.inside.points, body, (i) => body.kinds[i] === parts.glass);
   }
   if (model.wheel) {
     const { wheel, hub } = lent(model.wheel);
