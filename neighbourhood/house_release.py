@@ -16,6 +16,7 @@ from neighbourhood.avenue_release import driveways, rings, upper_floor
 from neighbourhood.avenue_seams import end_returns, footprint
 from neighbourhood.blind_review import compile_mesh
 from neighbourhood.home_heights import Survey
+from neighbourhood.drawn import CREDITS, DRAWN, earlier
 from neighbourhood.house_check import doubts
 from neighbourhood.house_corners import District, side_walls
 from neighbourhood.house_drawing import unread
@@ -363,11 +364,6 @@ def published(drawings, refused):
     return [d for d in drawings if d["name"] not in refused]
 
 
-def earlier(path):
-    """The homes drawn before, none in an area that has no drawn home yet."""
-    return json.loads(gzip.decompress(path.read_bytes())) if path.exists() else []
-
-
 def kept(drawings, asked, drawn):
     """Earlier drawings that stay: homes nobody asked for, and hand-checked ones the photos could not replace."""
     return [d for d in drawings if d["name"] not in asked or not d.get("read") and d["name"] not in drawn]
@@ -454,7 +450,7 @@ def release(streets, refused=()):
     asked = {
         r["name"] for root, _ in streets for r in json.loads((root / "input.json").read_bytes())
     }
-    current = kept(earlier(area.DRAWN), asked, {d["name"] for d in added})
+    current = kept(earlier(), asked, {d["name"] for d in added})
     for d in current:
         if d["roof"] in groups:
             groups[d["roof"]].append(d)
@@ -469,8 +465,8 @@ def release(streets, refused=()):
     if cuts > CUTS:
         raise ValueError(f"{cuts} driveways and wells below grade, and the viewer can cut {CUTS}")
     combined = json.dumps(rounded([without_slivers(d) for d in current + added]), allow_nan=False, separators=(",", ":")).encode()
-    area.DRAWN.write_bytes(gzip.compress(combined, mtime=0))
-    area.CREDITS.write_text(attribution(area.CREDITS.read_text(), names, ids))
+    DRAWN.write_bytes(gzip.compress(combined, mtime=0))
+    CREDITS.write_text(attribution(CREDITS.read_text(), names, ids))
     print(len(current), "kept,", len(added), "walls added at", len({d["name"] for d in added}), "addresses")
 
 

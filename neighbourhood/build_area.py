@@ -28,6 +28,7 @@ from typing import Callable
 
 from neighbourhood import area
 from neighbourhood.area import AREA_RUNS, CITY, DATA, MAP, PHOTO, PLACE, PUBLIC, ROOT, WORK
+from neighbourhood.drawn import CREDITS, DRAWN
 
 GEO = ["geopandas", "rasterio", "scipy", "opencv-python-headless"]
 STREET = WORK / "street"
@@ -205,12 +206,12 @@ def publish():
     """The first form of the files that later steps correct, the homes drawn from photos and a place for their credits."""
     for name in ("district", "streets", "shops"):
         put(WORK / f"public/{name}.bin", DISTRICT / f"{name}.bin")
-    if area.DRAWN.exists():
-        put(area.DRAWN, DISTRICT / "facades.bin")
+    if DRAWN.exists():
+        put(DRAWN, DISTRICT / "facades.bin")
     else:
         (DISTRICT / "facades.bin").write_bytes(gzip.compress(b"[]", 9, mtime=0))
-    if not area.CREDITS.exists():
-        area.CREDITS.write_text(f"{area.NAME} | Homes drawn from street photos\n")
+    if not CREDITS.exists():
+        CREDITS.write_text(f"{area.NAME} | Homes drawn from street photos\n")
 
 
 def steps():
@@ -255,7 +256,7 @@ def steps():
     step("markings", [MAP], [WORK / "markings/markings.json"])
     step("signs", [MAP, WORK / "cycling/routes.json", WORK / "markings/markings.json"], [first[1]])
     step("shops", [outlines], [first[2]])
-    step("publish", first + [area.DRAWN] * area.DRAWN.exists(), [district, streets, shops, facades], act=publish)
+    step("publish", first + [DRAWN] * DRAWN.exists(), [district, streets, shops, facades], act=publish)
     step("street_names", [MAP, streets], [streets], geo=True)
     step("home_heights", [district, facades, surface, ground], [district])
     step("side_walls", [district, facades], [district])
