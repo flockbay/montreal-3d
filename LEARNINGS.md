@@ -4,6 +4,26 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="facing-figures"></a>
+
+## 2026-12-26 | Does everyone who crosses at a light see a figure of their own?
+
+**Question.** At 149 of 512 ways over a street with lights, no pole faced the people who crossed. What does the real corner have there?
+
+**Method.** The city's list of [signals for people on foot](https://donnees.montreal.ca/dataset/feux-pietons) (CC BY 4.0) covers 2,235 of its 2,357 crossings with lights, and all but one of the 97 here. It names crossings, not corners. The city's [own guide](https://montreal.ca/articles/comprendre-les-feux-de-circulation-14736) plans a figure at every crosswalk with lights. [`walking-signals.mjs`](street/walking-signals.mjs) therefore walks every way over such a street, both ways, and looks for a figure in front. A [test](street/bustle.test.mjs) reads the drawn lamps: their place, facing and colour.
+
+**Outcome.** With a stricter rule (at the far corner, square to the walker, and of the same turn), 187 of 558 ways had none. Of these, 92 now have one more housing on a traffic light at that corner. The other 95 are served by 63 low posts, each with one or two figures, at corners that had no pole. All 558 now show the figure that people there obey. They are drawn with the same two instanced meshes, and at most 35 housings are near enough to light up.
+
+**Cars in the way.** People used to squeeze through a car that stood on the crossing. They now walk around it, up to 4 m aside. In 24 places, 150 seconds each, someone was inside a car for 18 of 12,881 seconds before, and nobody is now.
+
+**Late starts.** Some waited on the road at a full or skew corner, and some crossed alone, long after their company. Over 24 places, 300 seconds each, late starts fell from 49 of 1,144 to 27 of 1,132, and time against the signal from 126 to 27 seconds. Most that remain cut the corner itself and cross no street.
+
+**What failed first.** A post near a small side street became the light of that street. Posts with only a figure now join the lights that are there and never make new ones.
+
+**Limitations.** The place of each post is worked out, not surveyed. Lamp and power poles carry no figures yet. The counter below the figure is a lit field without digits.
+
+**Next test.** Compare ten corners with street photos: which pole carries the figure, and is there a post?
+
 <a id="remembered-size"></a>
 ## 2026-12-26 | Why do benches in a park come and go while someone looks around?
 
