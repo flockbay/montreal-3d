@@ -62,13 +62,15 @@ class HouseViewsTest(unittest.TestCase):
         for other in (piece("b", 200, [0, 0, 0]), piece("b", 9000, [51, 0, 0])):
             self.assertEqual(hv.oriented_records(whole | other), whole | other)
 
-    def test_a_photo_solved_far_from_its_own_gps_is_left_out(self):
+    def test_a_photo_solved_far_from_its_own_gps_only_serves_a_home_without_better_ones(self):
         def shot(north):
             place = {"geometry": json.dumps({"type": "Point", "coordinates": [-73.6, 45.54]})}
             return {**frame(1, 30, 0), "model": "none", "camera_type": "spherical", **place, "lon": -73.6, "lat": 45.54 + north / 111_200}
 
         records = {"good": shot(6), "lost": shot(14)}
-        self.assertEqual(list(hv.oriented_records(records)), ["good"])
+        good, lost = {"id": "good"}, {"id": "lost"}
+        self.assertEqual(hv.trusted([lost, good], records), [good])
+        self.assertEqual(hv.trusted([lost], records), [lost])
 
     def test_a_drive_without_a_steady_lean_keeps_its_records(self):
         records = {f"u{i}": frame(i, 30, 0) for i in range(24)}

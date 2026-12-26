@@ -175,6 +175,7 @@ def ask(system, content, schema, model=MODEL, effort="medium"):
                 "model": model,
                 "seconds": round(time.monotonic() - start, 1),
                 "input": sum(v for k, v in usage.items() if k.endswith("input_tokens")),
+                "cached": usage.get("cache_read_input_tokens", 0),
                 "output": usage["output_tokens"],
                 "list_price": round(result["total_cost_usd"], 4),
             }

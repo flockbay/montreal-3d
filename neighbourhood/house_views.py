@@ -31,7 +31,7 @@ PORCH = 2.6
 BESIDE = 0.2
 ENOUGH = 0.7  # share of the photos that settles which one the others follow
 SHRUNK = 2  # photos are matched at half size
-ASTRAY = 10  # metres between the solved place of a photo and its GPS that leave neither to trust
+ASTRAY = 10  # metres between the solved place of a photo and its GPS that leave both in doubt
 
 
 def houses(rows):
@@ -156,8 +156,8 @@ def astray(meta):
 
 
 def oriented_records(records):
-    """Camera records in a known place, borrowing a tilt from the same drive where one is an outlier."""
-    records = {k: m for k, m in records.items() if not astray(m)}
+    """Camera records, borrowing a tilt from the same drive where one is an outlier."""
+    records = dict(records)
     pilots = {k: m for k, m in records.items() if m.get("model") == "Pilot Era"}
     tilts = {k: projection.camera_rotation(m) for k, m in pilots.items()}
     for key, m in pilots.items():
@@ -440,6 +440,11 @@ def placed(rows, groups, paths):
     return records | matched(flat, paths, known, paths, walls)
 
 
+def trusted(cameras, records):
+    """The photos in a sure place, or all of them where a home has no such photo."""
+    return [c for c in cameras if not astray(records[c["id"]])] or cameras
+
+
 def run(rows, folders, out, only=None):
     _, paths = inventory(folders)
     groups = {k: w for k, w in houses(rows).items() if not only or k in only}
@@ -447,7 +452,7 @@ def run(rows, folders, out, only=None):
     reach = Reach(records)
     held = {r["reserved"]["id"] for r in rows if r["reserved"]}
     failures = {}
-    views = {k: [c for c in reach.views(w[0]) if c["id"] not in held][:LIMIT] for k, w in groups.items()}
+    views = {k: trusted([c for c in reach.views(w[0]) if c["id"] not in held], records)[:LIMIT] for k, w in groups.items()}
     keys = list(groups)
     with ProcessPoolExecutor(6) as pool:
         # A few homes at a time, so their pictures never fill the memory.
