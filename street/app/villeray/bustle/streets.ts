@@ -282,15 +282,11 @@ export function* laidStreets(
       lanes.push(lane);
       if (works?.shut(i, way)) shut.add(lane);
     };
-    if (oneway)
-      rows.forEach((off, k) =>
-        lay(oneway * off, 1, oneway > 0 ? k === rows.length - 1 : !k),
-      );
-    else {
-      const back = Math.floor(rows.length / 2);
-      rows.forEach((off, k) =>
-        lay(off, k < back ? -1 : 1, k === 0 || k === rows.length - 1),
-      );
+    const back = Math.floor(rows.length / 2);
+    for (const [k, off] of rows.entries()) {
+      yield;
+      if (oneway) lay(oneway * off, 1, oneway > 0 ? k === rows.length - 1 : !k);
+      else lay(off, k < back ? -1 : 1, k === 0 || k === rows.length - 1);
     }
   }
 

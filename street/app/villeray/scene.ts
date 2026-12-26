@@ -5,6 +5,7 @@ import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight, skyDome, type Sky } from "./light";
 import { Sight } from "./sight";
 import { castHidden, fixtures, screenOff } from "./screened";
+import { breath } from "./breath";
 import { chores, type Chore } from "./chores";
 import { trimmed } from "./lean";
 import { lighten } from "./uploads";
@@ -1602,6 +1603,40 @@ export async function start(
   }
   for (const act of ["pointerdown", "pointerup", "keydown"])
     window.addEventListener(act, speak, { capture: true, passive: true, signal });
+  let equipped: Promise<void> | undefined;
+  /** Readies what a car can meet and break, a little at a time. */
+  async function equip(roads: DrivenTown, street: NonNullable<ReturnType<typeof life.street>>) {
+    const turn = breath();
+    roads.ask((i, j) =>
+      crew.solids(i, j).then(({ walls, yards, posts }) => ({ posts, walls: [...walls, ...architecture.fences(yards, wreck!.breaker)] })),
+    );
+    roads.ask((i, j) => city && Promise.resolve({ posts: city.posts(i, j, 80) }));
+    roads.ask((i, j) => {
+      const park = far?.park;
+      if (!park) return;
+      return new Promise((done) => {
+        work.give(`playground ${i} ${j}`, (function* () {
+          done(yield* park.structures(i, j));
+        })());
+      });
+    });
+    // The photograph from above shows crowns, and one that hangs over the road has its trunk elsewhere.
+    for (const { x, z, height, index, girth } of trees.yards) {
+      if (turn.due()) await turn.take();
+      if (height > 1.5 && roads.under(x, z) !== "road" && !street.fleet.nearby(x, z, 3.2).length)
+        roads.solid.post([x, z, trunkOf(height), { index, girth }]);
+    }
+    air = fallout(phone);
+    timber = lumber(trees, air, roads.level, architecture.shrubs);
+    await poised(air);
+    world.add(air);
+    wreck = wreckage(phone, roads.level, air);
+    gatherBreakables();
+    wreck.expect([architecture.sample()]);
+    await poised(wreck);
+    world.add(wreck);
+    changed = true;
+  }
   /** Gets into the nearest parked car. Says whether there was one. */
   async function drive(reach = 60, mute = false) {
     if (me()) return true;
@@ -1637,38 +1672,8 @@ export async function start(
         Boolean(far?.solid(x, z)),
       () => city && { ground: city.ground, reach: city.reach, holds: beyondZone },
     );
-    if (!timber) {
-      roads.ask((i, j) =>
-        crew.solids(i, j).then(({ walls, yards, posts }) => ({ posts, walls: [...walls, ...architecture.fences(yards, wreck!.breaker)] })),
-      );
-      roads.ask((i, j) => city && Promise.resolve({ posts: city.posts(i, j, 80) }));
-      roads.ask((i, j) => {
-        const park = far?.park;
-        if (!park) return;
-        return new Promise((done) => {
-          work.give(`playground ${i} ${j}`, (function* () {
-            done(yield* park.structures(i, j));
-          })());
-        });
-      });
-    }
     const onRoad = (x: number, z: number) => roads!.under(x, z) === "road";
-    if (!timber) {
-      // The photograph from above shows crowns, and one that hangs over the road has its trunk elsewhere.
-      for (const { x, z, height, index, girth } of trees.yards)
-        if (height > 1.5 && !onRoad(x, z) && !street.fleet.nearby(x, z, 3.2).length)
-          roads.solid.post([x, z, trunkOf(height), { index, girth }]);
-      air = fallout(phone);
-      timber = lumber(trees, air, roads.level, architecture.shrubs);
-      await poised(air);
-      world.add(air);
-      wreck = wreckage(phone, roads.level, air);
-      gatherBreakables();
-      wreck.expect([architecture.sample()]);
-      await poised(wreck);
-      world.add(wreck);
-      changed = true;
-    }
+    await (equipped ??= equip(roads, street));
     const car =
       carToTake(street.fleet, x, z, reach, onRoad) ??
       (reach < 60
