@@ -675,6 +675,7 @@ export async function quarter(
     /** Takes it down, after its signal: gives back all that nothing else in the `world` uses. */
     dispose(world: T.Object3D) {
       for (const go of leave) go();
+      work.drop(`${slug} `);
       discard();
       goOut(slug);
       far?.water?.drain();
