@@ -1,4 +1,5 @@
 import * as T from "three";
+import { pieceOf } from "./gathered.ts";
 import type { Vec } from "./kit";
 import { Pictures } from "./pictures.ts";
 
@@ -88,6 +89,12 @@ export class Placards {
       point(outline[i - 1]);
       point(outline[i]);
     }
+  }
+  /** How many numbers of each kind a point has. */
+  static readonly kinds = { position: 3, normal: 3, uv: 2 };
+  /** What was hung, to be laid beside other pieces. */
+  piece() {
+    return pieceOf({ position: [this.positions, 3], normal: [this.normals, 3], uv: [this.uvs, 2] });
   }
   geometry() {
     const g = new T.BufferGeometry();
