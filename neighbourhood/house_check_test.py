@@ -95,6 +95,13 @@ class CheckTest(unittest.TestCase):
         below = {**gable, "box": opening("g", "window", "window", 3, 4, 6.5, 7.5)["box"]}
         self.assertIn("too few openings", check(whole(openings=[*ROW[:2], *upper, below])))
 
+    def test_a_window_over_the_eaves_waits_for_its_gable(self):
+        plans, notes = hd.draw(HOUSE, reading(openings=ROW))
+        gable = opening("g", "window", "window", 3, 4, 8.5, 9.5, floor=2)
+        for dropped, held in ((["g"], True), ([], False)):
+            found = doubts(whole(openings=[*ROW, gable]), plans, {**notes, "dropped": dropped})
+            self.assertEqual("its gable is missing" in found, held)
+
     def test_an_upper_front_door_needs_a_stair(self):
         up = opening("u", "solid_door", "entrance", 3, 4, 3.4, 5.4, floor=2)
         self.assertIn("upper door without a stair", check(whole(openings=[*ROW, up])))
