@@ -15,6 +15,8 @@ function drawnWith(render: T.WebGLRenderer, part: T.Object3D): Drawn {
   for (const material of all.materials) for (const picture of picturesOf(render, material)) all.pictures.add(picture);
   return all;
 }
+const listOf = (held: T.BufferAttribute | T.InterleavedBufferAttribute) => (held instanceof T.InterleavedBufferAttribute ? held.data : held);
+const listsOf = ({ index, attributes }: T.BufferGeometry) => [...(index ? [index] : []), ...Object.values(attributes).map(listOf)];
 /** The pictures that a material was drawn with, also those that only its program knows. */
 export function picturesOf(render: T.WebGLRenderer, material: T.Material) {
   const { uniforms = {} } = render.properties.get(material) as { uniforms?: Record<string, T.IUniform> };
@@ -36,7 +38,14 @@ export function letGoOf(render: T.WebGLRenderer, part: T.Object3D, world: T.Obje
     }
   }
   for (const mesh of mine.meshes) if (mesh instanceof T.InstancedMesh || mesh instanceof T.BatchedMesh) mesh.dispose();
-  for (const shape of mine.shapes) if (!others.shapes.has(shape)) shape.dispose();
+  // Shapes may share lists of numbers, which go from the chip with the first of them.
+  const shared = new Set([...others.shapes].flatMap(listsOf));
+  for (const shape of mine.shapes) {
+    if (others.shapes.has(shape)) continue;
+    for (const [name, list] of Object.entries(shape.attributes)) if (shared.has(listOf(list))) shape.deleteAttribute(name);
+    if (shape.index && shared.has(shape.index)) shape.setIndex(null);
+    shape.dispose();
+  }
   for (const picture of mine.pictures) if (!others.pictures.has(picture)) picture.dispose();
   for (const material of mine.materials) if (!others.materials.has(material)) material.dispose();
 }

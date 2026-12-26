@@ -81,3 +81,17 @@ test("a part that goes gives back what nothing else is drawn with", () => {
   letGoOf(render, new T.Group().add(new T.Mesh(shape, paint), new T.Mesh(common, brick)), world, [album]);
   assert.deepEqual(gone.sort(), ["brick", "own", "paint", "shape"]);
 });
+
+test("numbers that shapes of two parts share stay on the chip while one of them stands", () => {
+  const corners = new T.BufferAttribute(new Float32Array(9), 3),
+    order = new T.BufferAttribute(new Uint16Array(3), 1);
+  const shape = (own) => new T.BufferGeometry().setAttribute("position", corners).setAttribute("own", own).setIndex(order);
+  const [a, b] = [1, 2].map(() => shape(new T.BufferAttribute(new Float32Array(3), 1)));
+  const gone = [];
+  a.addEventListener("dispose", () => gone.push(...Object.keys(a.attributes), a.index));
+  const paint = new T.MeshBasicMaterial(),
+    render = { properties: { get: () => ({}) } };
+  letGoOf(render, new T.Group().add(new T.Mesh(a, paint)), new T.Group().add(new T.Mesh(b, paint)));
+  assert.deepEqual(gone, ["own", null]);
+  assert.ok(b.attributes.position && b.index);
+});

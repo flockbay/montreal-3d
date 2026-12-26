@@ -145,7 +145,10 @@ type Dye = {
 /** How a plant stands or lies: its foot, shares of its height and width, and its lean as in the shader. */
 export type Pose = { x: number; y: number; z: number; tall: number; wide: number; lean: [number, number] };
 let raised: Promise<Plant[]> | undefined;
-/** Grows every model for one view, which uses them up. Calling this early saves the wait later. */
+/**
+ * Grows every model for one view, which uses them up: the gardens of all its areas are drawn with
+ * the same ones, so none of them may give these back. Calling this early saves the wait later.
+ */
 export const raise = () => (raised = grown(specimens));
 
 /** Kinds that people plant behind their houses. The photograph from above does not tell them apart. */
@@ -811,9 +814,6 @@ export function gardens(
       ground.drain();
       for (const map of [...sheets.values(), ...boughs.values()]) map.dispose();
       for (const m of materials) m.dispose();
-      for (const { near, middle } of models)
-        for (const g of [near.leaves, near.wood, middle.leaves, middle.wood])
-          g.dispose();
     },
   });
 }
