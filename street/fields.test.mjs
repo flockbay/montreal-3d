@@ -1,3 +1,4 @@
+import { files } from "./here.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -5,7 +6,7 @@ import { gunzipSync } from "node:zlib";
 import * as geo from "./app/villeray/geo.ts";
 
 const read = (name) =>
-  JSON.parse(gunzipSync(readFileSync(`public/district/${name}`)));
+  JSON.parse(gunzipSync(readFileSync(new URL(`district/${name}`, files))));
 const park = read("parks.bin");
 const district = read("district.bin");
 

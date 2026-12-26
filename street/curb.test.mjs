@@ -1,3 +1,4 @@
+import { files } from "./here.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { arrow, nearestPole } from "./app/villeray/curb.ts";
@@ -48,7 +49,7 @@ test("time limits, deliveries and school days read as posted", () => {
   assert.deepEqual(rows("\\P 7h30-16h JOURS D'ECOLE"), ["7h30 - 16h", "JOURS", "D'ÉCOLE"]);
 });
 test("every sign in Villeray has a design that fits its plate", () => {
-  const { poles } = JSON.parse(gunzipSync(readFileSync("public/district/streets.bin")));
+  const { poles } = JSON.parse(gunzipSync(readFileSync(new URL("district/streets.bin", files))));
   const texts = new Set(poles.flatMap((p) => p.signs.map((s) => s.text)));
   for (const text of texts) {
     const d = plateDesign(text);
@@ -59,7 +60,7 @@ test("every sign in Villeray has a design that fits its plate", () => {
   }
 });
 test("every resident permit sign names a sector and no other sign does", () => {
-  const { poles } = JSON.parse(gunzipSync(readFileSync("public/district/streets.bin")));
+  const { poles } = JSON.parse(gunzipSync(readFileSync(new URL("district/streets.bin", files))));
   const signs = poles.flatMap((p) => p.signs);
   const permits = signs.filter((s) => plateDesign(s.text).permit);
   assert.equal(permits.length, 1340);

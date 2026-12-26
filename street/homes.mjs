@@ -156,5 +156,5 @@ console.log(
   `${drawings.length} fronts: ${write("homes", { version, ...town })} bytes for all,`,
   `${lending.length} patterns of ${uses.size} homes borrowed from ${borrowedFrom} bytes,`,
   `${shelled.length} blocks of shells ${total(shelled)} bytes,`,
-  `${sizes.length} squares, largest ${Math.max(...sizes)} of ${total(sizes)} bytes`,
+  `${sizes.length} squares, largest ${Math.max(0, ...sizes)} of ${total(sizes)} bytes`,
 );

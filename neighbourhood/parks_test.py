@@ -1,3 +1,4 @@
+import math
 import unittest
 
 import numpy as np
@@ -24,6 +25,11 @@ class ParkTest(unittest.TestCase):
         x, z = shapes.offset((5, 6, np.pi / 2), 2, 1)
         self.assertAlmostEqual(x, 6)
         self.assertAlmostEqual(z, 4)
+
+    def test_a_foul_line_reaches_the_fence_of_a_large_field(self):
+        for side in (40, 150):
+            field = sh.box(0, 0, side, side)
+            self.assertAlmostEqual(parks.foul_line(field, (2, side / 2, 0), 1), (side / 2) * math.sqrt(2) - 0.5, 1)
 
     def test_paving_keeps_a_lawn_but_covers_a_parked_car(self):
         def paint(rgb):

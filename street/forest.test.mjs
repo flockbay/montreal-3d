@@ -1,3 +1,4 @@
+import { files } from "./here.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,7 +14,7 @@ import {
 import { growPlant, stature } from "./app/villeray/growth.ts";
 import * as T from "three";
 const read = (name) =>
-  JSON.parse(gunzipSync(readFileSync("public/" + name + ".bin")));
+  JSON.parse(gunzipSync(readFileSync(new URL(name + ".bin", files))));
 const data = read("district/district"),
   forest = read("greenery/forest");
 test("Tree identities, dimensions and sources stay paired with mapped stems", () => {

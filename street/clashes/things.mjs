@@ -2,7 +2,7 @@
 import { files } from "../here.mjs";
 import * as T from "three";
 import { readFileSync } from "node:fs";
-import { bytes, code, read } from "./world.mjs";
+import { shared, code, read } from "./world.mjs";
 
 const { frontageFrame, strides, yardRuns, yardRun, firstContact } = code;
 /** A colour that stands for glass or a mark on a wall is no thing of its own. */
@@ -264,7 +264,7 @@ export function street(solids, { data, parks, life, ground, road, step }) {
 
 /** How long, wide and tall each model of a car is. */
 export function carsOf() {
-  const raw = bytes("cars/models");
+  const raw = shared("cars/models");
   const models = code.carModels.carModels(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
   return models.map(({ name, size, shape }) => ({ name, long: size[0], wide: shape.wide * 2, tall: size[2] }));
 }

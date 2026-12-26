@@ -1,4 +1,4 @@
-import "./here.mjs";
+import { files } from "./here.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,7 +18,7 @@ const box = [
   [0, 400],
 ];
 const square = zoneOf({ name: "Square", outline: box });
-const read = (path) => unpacked(new Response(readFileSync("public/" + path)));
+const read = (path) => unpacked(new Response(readFileSync(new URL(path, files))));
 
 test("the plain streets keep out of the zone, and only those within reach are kept", async () => {
   const record = await read("around/streets.bin");

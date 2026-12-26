@@ -1,17 +1,18 @@
+import { files } from "./here.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { shopPlaces, frontKey } from "./app/villeray/shops.ts";
 import { search } from "./app/villeray/geo.ts";
-const path = "public/district/shops.bin";
+const path = new URL("district/shops.bin", files);
 test(
   "street address lookup and sign face use the same building",
   { skip: !existsSync(path) },
   () => {
     const stores = JSON.parse(gunzipSync(readFileSync(path)));
     const roofs = JSON.parse(
-      gunzipSync(readFileSync("public/district/district.bin")),
+      gunzipSync(readFileSync(new URL("district/district.bin", files))),
     ).buildings;
     const rows = shopPlaces(stores, roofs);
     assert.equal(rows.length, stores.length);
@@ -62,7 +63,7 @@ test("the view of a shop takes in its whole front, on a phone too", async () => 
 test("an inferred storefront cannot cover a reconstructed entrance", async () => {
   const { visibleStores } = await import("./app/villeray/shops.ts");
   const asset = (key) =>
-    JSON.parse(gunzipSync(readFileSync("public/district/" + key + ".bin")));
+    JSON.parse(gunzipSync(readFileSync(new URL(`district/${key}.bin`, files))));
   const shops = shopPlaces(asset("shops"), asset("district").buildings);
   const fitted = asset("facades");
   const visible = visibleStores(shops, fitted);
@@ -94,7 +95,7 @@ test("a shop front read from photos replaces the generic one", async () => {
 test("a sign above an observed shop door stays clear of the apartment canopy", async () => {
   const { visibleStores } = await import("./app/villeray/shops.ts");
   const asset = (key) =>
-    JSON.parse(gunzipSync(readFileSync("public/district/" + key + ".bin")));
+    JSON.parse(gunzipSync(readFileSync(new URL(`district/${key}.bin`, files))));
   const shops = shopPlaces(asset("shops"), asset("district").buildings);
   const front = {
     a: [462.119, 443.961],

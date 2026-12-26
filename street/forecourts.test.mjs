@@ -1,3 +1,4 @@
+import { files } from "./here.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,10 +8,10 @@ import { forecourtGeometry, pavementHeight } from "./app/villeray/slabs.ts";
 
 test("district ground covers entrances and follows every terrain triangle", () => {
   const d = JSON.parse(
-    gunzipSync(readFileSync("public/district/district.bin")),
+    gunzipSync(readFileSync(new URL("district/district.bin", files))),
   );
   const yards = JSON.parse(
-    gunzipSync(readFileSync("public/greenery/yards.bin")),
+    gunzipSync(readFileSync(new URL("greenery/yards.bin", files))),
   );
   assert.ok(yards.length > 9500);
   const g = forecourtGeometry(yards, d.heights, 0, 0, Infinity);
@@ -84,7 +85,7 @@ test("door paths follow grade up to the sidewalk, stay in the yard and avoid gap
 test("entrance links put the eye on the sidewalk facing the setback", async () => {
   const { entranceView, inside } = await import("./app/villeray/geo.ts");
   const d = JSON.parse(
-    gunzipSync(readFileSync("public/district/district.bin")),
+    gunzipSync(readFileSync(new URL("district/district.bin", files))),
   );
   const faces = d.buildings
     .flatMap((b) => b.faces)
@@ -101,10 +102,10 @@ test("entrance links put the eye on the sidewalk facing the setback", async () =
 test("buildings without parcel cuts keep paths to mapped sidewalks", async () => {
   const { facades, atStreet } = await import("./app/villeray/geo.ts");
   const d = JSON.parse(
-    gunzipSync(readFileSync("public/district/district.bin")),
+    gunzipSync(readFileSync(new URL("district/district.bin", files))),
   );
   const yards = JSON.parse(
-    gunzipSync(readFileSync("public/greenery/yards.bin")),
+    gunzipSync(readFileSync(new URL("greenery/yards.bin", files))),
   );
   const centers = d.buildings
     .filter((b) => !b.faces.length)
@@ -134,7 +135,7 @@ test("each material has a source, scale, tint and relief", () => {
 });
 
 test("a step uses the forecourts it knows, and makes again those with another path", () => {
-  const read = (file) => JSON.parse(gunzipSync(readFileSync("public/" + file)));
+  const read = (file) => JSON.parse(gunzipSync(readFileSync(new URL(file, files))));
   const { heights } = read("district/district.bin"),
     yards = read("greenery/yards.bin");
   const known = new Map(),

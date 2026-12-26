@@ -428,6 +428,15 @@ def court(park, polygon, sport):
     park.paint(site, template(*size), 0.06)
 
 
+def foul_line(polygon, site, side):
+    """How far a foul line runs from home plate before it meets the fence."""
+    # Long enough to cross the fence of the largest field.
+    reach = polygon.length * math.sqrt(0.5)
+    ray = sh.LineString([site[:2], offset(site, reach, side * reach)])
+    hit = ray.intersection(polygon.exterior)
+    return max((sh.Point(site[:2]).distance(g) for g in sh.get_parts(hit) if not g.is_empty), default=60) - 0.5
+
+
 def ballfield(park, polygon, backstops, kind="clay", test=clay):
     site, base, ground, agreement = fenced_diamond(park.photo, polygon, backstops, test)
     park.report.append(("baseball", base, round(agreement, 2)))
@@ -446,11 +455,8 @@ def ballfield(park, polygon, backstops, kind="clay", test=clay):
         for piece in sh.get_parts(sh.line_merge(part.difference(home.buffer(34)))):
             if piece.length > 1:
                 park.fence("mesh", 1.6, piece.coords)
-    reach = 90
     for side in (-1, 1):
-        ray = sh.LineString([site[:2], offset(site, reach * 0.7071, side * reach * 0.7071)])
-        hit = ray.intersection(ring)
-        far = max((home.distance(g) for g in sh.get_parts(hit)), default=60) - 0.5
+        far = foul_line(polygon, site, side)
         k = math.sqrt(0.5)
         park.paint(site, [[(1.6, side * 1.6), (far * k, side * far * k)]], 0.1)
         park.add("pole", *offset(site, far * k, side * far * k))
@@ -797,7 +803,7 @@ def build():
     }
     # No grass grows under the stadium either.
     record["outlines"]["arena"] = [rings(g) for g in sh.get_parts(arena.simplify(0.1)) if not g.is_empty]
-    raw = json.dumps(record, separators=(",", ":")).encode()
+    raw = json.dumps(record, separators=(",", ":"), allow_nan=False).encode()
     OUT.write_bytes(gzip.compress(raw, 9, mtime=0))
     for row in park.report:
         print(*row)

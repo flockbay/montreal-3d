@@ -1,3 +1,4 @@
+import { files } from "./here.mjs";
 import { atOnce } from "./app/villeray/chores.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -9,7 +10,7 @@ import { covers } from "./app/villeray/driving/town.ts";
 import { pitsAround } from "./app/villeray/treePits.ts";
 
 const read = (name) =>
-  JSON.parse(gunzipSync(readFileSync("public/" + name + ".bin")));
+  JSON.parse(gunzipSync(readFileSync(new URL(name + ".bin", files))));
 const district = read("district/district"),
   life = read("district/streetlife"),
   signs = read("district/streets"),

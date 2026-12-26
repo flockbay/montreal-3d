@@ -16,8 +16,7 @@ import gzip
 import json
 import math
 import sys
-import urllib.parse
-import urllib.request
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -244,8 +243,9 @@ def settled(canopy, roof):
 def fetch(path, url, data=None):
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        body = urllib.parse.urlencode({"data": data}).encode() if data else None
-        found = urllib.request.urlopen(urllib.request.Request(url, body, {"User-Agent": "open-map-reader/1.0"}), timeout=120).read()
+        # curl trusts what the system trusts, which includes the province's certificate.
+        body = ["--data-urlencode", f"data={data}"] if data else []
+        found = subprocess.run(["curl", "-fsSL", "--max-time", "120", "-A", "open-map-reader/1.0", *body, url], capture_output=True, check=True).stdout
         path.write_bytes(gzip.decompress(found) if found[:2] == b"\x1f\x8b" else found)
     return json.loads(path.read_text())
 

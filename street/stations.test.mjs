@@ -1,4 +1,4 @@
-import "./here.mjs";
+import { files } from "./here.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -20,7 +20,7 @@ import { streets } from "./app/villeray/bustle/streets.ts";
 import * as shapes from "./app/villeray/stationShapes.ts";
 
 const read = (name) =>
-  JSON.parse(gunzipSync(readFileSync(new URL(`./public/district/${name}.bin`, import.meta.url))));
+  JSON.parse(gunzipSync(readFileSync(new URL(`district/${name}.bin`, files))));
 const life = read("streetlife"),
   plan = read("district");
 const summer = stations.filter((s) => s.summer),

@@ -1,4 +1,4 @@
 [
   { "slug": "villeray", "name": "Villeray", "quartier": "Villeray", "origin": [295300, 5045000], "size": [4096, 3584], "base": "", "start": [165, 530], "boroughs": ["Villeray-Saint-Michel-Parc-Extension", "Rosemont-La Petite-Patrie", "Ahuntsic-Cartierville"] },
-  { "slug": "petite-patrie", "name": "La Petite-Patrie", "quartier": "Petite-Patrie", "origin": [297156, 5044344], "size": [4096, 3584], "base": "/areas/petite-patrie", "start": [0, 0], "boroughs": ["Villeray-Saint-Michel-Parc-Extension", "Rosemont-La Petite-Patrie", "Le Plateau-Mont-Royal"] }
+  { "slug": "petite-patrie", "name": "La Petite-Patrie", "quartier": "Petite-Patrie", "origin": [297156, 5044344], "size": [4096, 3584], "base": "/areas/petite-patrie", "start": [-106, -153], "boroughs": ["Villeray-Saint-Michel-Parc-Extension", "Rosemont-La Petite-Patrie", "Le Plateau-Mont-Royal"] }
 ]

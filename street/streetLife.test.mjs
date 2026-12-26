@@ -27,7 +27,7 @@ const { axisPoint, lanesOf, lengthOf } = await import("./app/villeray/axes.ts");
 const { streets } = await import("./app/villeray/bustle/streets.ts");
 const { headingAt, pointAt } = await import("./app/villeray/bustle/path.ts");
 const { carToTake } = await import("./app/villeray/driving/ride.ts");
-const { area } = await import("./here.mjs");
+const { area, files } = await import("./here.mjs");
 const { Kit } = await import("./app/villeray/kit.ts");
 const { clearing } = await import("./app/villeray/clearing.ts");
 const { stutters } = await import("./app/villeray/cityLamps.ts");
@@ -37,7 +37,7 @@ hooks.deregister();
 const read = (name) =>
   JSON.parse(
     gunzipSync(
-      readFileSync(new URL(`./public/district/${name}.bin`, import.meta.url)),
+      readFileSync(new URL(`district/${name}.bin`, files)),
     ),
   );
 const life = read("streetlife");

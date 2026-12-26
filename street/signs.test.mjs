@@ -1,7 +1,9 @@
+import { files } from "./here.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { longestName, nameLines, plate, plateStrips } from "./app/villeray/nameplates.ts";
 import { allWayStops, crossingsOf, oneWayAt } from "./app/villeray/crossroads.ts";
@@ -19,10 +21,10 @@ const { Kit } = await import("./app/villeray/kit.ts");
 const { busPlate, hangNames, hangSigns, parkBoard, signPlan } = await import("./app/villeray/signPosts.ts");
 hooks.deregister();
 
-const read = (name) => JSON.parse(gunzipSync(readFileSync(`public/${name}.bin`)));
+const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`${name}.bin`, files))));
 const life = read("district/streetlife"),
   wayside = read("signs/wayside"),
-  faces = JSON.parse(readFileSync("public/signs/faces.json"));
+  faces = JSON.parse(readFileSync(new URL("signs/faces.json", files)));
 
 test("a plate says the kind of way, its particle and its side above the name", () => {
   const said = {
@@ -126,7 +128,7 @@ test("both faces of a name plate can be read, and hang over the same place", () 
 
 test("the sheet takes no more of the graphics memory than it is worth", async () => {
   for (const [name, most] of [["faces", 2048], ["faces-phone", 1448]]) {
-    const { width, height } = await sharp(`public/signs/${name}.webp`).metadata();
+    const { width, height } = await sharp(fileURLToPath(new URL(`signs/${name}.webp`, files))).metadata();
     assert.ok(width === most && height === most);
   }
 });

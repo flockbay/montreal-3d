@@ -1,3 +1,4 @@
+import { files } from "./here.mjs";
 import { body as carBody } from "./app/villeray/driving/car.ts";
 import test from "node:test";
 import { atOnce } from "./app/villeray/chores.ts";
@@ -16,7 +17,7 @@ import { traffic } from "./app/villeray/bustle/traffic.ts";
 import { ringBounds } from "./app/villeray/geo.ts";
 
 const life = JSON.parse(
-  gunzipSync(readFileSync("public/district/streetlife.bin")),
+  gunzipSync(readFileSync(new URL("district/streetlife.bin", files))),
 );
 const town = streets(life);
 /** The same luck in every run. */
@@ -223,7 +224,7 @@ test("a car that was pushed aside finds back to its lane", () => {
   assert.equal(all.rejoin(m, x, z, headingAt(lane.drive, 34) + 3), false);
 });
 
-const plan = JSON.parse(gunzipSync(readFileSync("public/district/district.bin")));
+const plan = JSON.parse(gunzipSync(readFileSync(new URL("district/district.bin", files))));
 const { covers, drivenTown } = await import("./app/villeray/driving/town.ts");
 const { footways, onWay } = await import("./app/villeray/bustle/footways.ts");
 const { seenAs, walkers } = await import("./app/villeray/bustle/walkers.ts");

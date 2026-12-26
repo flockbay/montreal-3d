@@ -1,4 +1,4 @@
-import "./here.mjs";
+import { files } from "./here.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -27,7 +27,7 @@ import { atOnce } from "./app/villeray/chores.ts";
 import { shopPlaces } from "./app/villeray/shops.ts";
 import { settle } from "./app/villeray/town.ts";
 
-const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./public/${name}.bin`, import.meta.url))));
+const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`${name}.bin`, files))));
 const plan = read("district/district");
 const at = (address) => fuelStations.find((s) => s.address === address);
 const middle = (ring) => [0, 1].map((k) => ring.reduce((sum, p) => sum + p[k], 0) / ring.length);

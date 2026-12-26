@@ -1,0 +1,24 @@
+{
+  "explore": [
+    {
+      "name": "Parc du Père-Marquette",
+      "x": 312,
+      "z": 16,
+      "scale": 470
+    },
+    {
+      "name": "Parc linéaire du Réseau Vert",
+      "x": 43,
+      "z": 798,
+      "scale": 250
+    },
+    {
+      "name": "Parc Molson",
+      "x": 403,
+      "z": -1118,
+      "scale": 170
+    }
+  ],
+  "also": [],
+  "about": []
+}

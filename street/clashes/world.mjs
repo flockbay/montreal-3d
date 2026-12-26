@@ -50,7 +50,9 @@ export const code = {
 hooks.deregister();
 
 const here = new URL("../", import.meta.url);
-export const bytes = (name) => gunzipSync(readFileSync(new URL(`${name}.bin`, files)));
+const bytes = (name) => gunzipSync(readFileSync(new URL(`${name}.bin`, files)));
+/** What every area has in common, such as the cars. */
+export const shared = (name) => gunzipSync(readFileSync(new URL(`public/${name}.bin`, here)));
 export const read = (name) => JSON.parse(bytes(name));
 
 /** Every home with its details, and the complete homes that others borrow, as the page puts them together. */

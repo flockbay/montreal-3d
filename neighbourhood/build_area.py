@@ -111,7 +111,7 @@ class Build:
 
     def source(self, step, path):
         if not path.exists():
-            raise SystemExit(f"{step.name} needs {path}, which no step makes. See neighbourhood/README.md for where it comes from.")
+            raise SystemExit(f"{step.name} needs {path}, which no step makes. street/README.md says where it comes from.")
         stat = path.stat()
         known = self.done.get("sources", {}).get(str(path))
         if not path.is_dir() and known and known[:2] == [stat.st_size, stat.st_mtime_ns]:
@@ -184,7 +184,7 @@ def call(command, folder=ROOT, env=None):
         done = subprocess.run(command, cwd=folder, env=env, stdout=out, stderr=subprocess.STDOUT)
     if done.returncode:
         tail = (log / f"{name}.log").read_text().splitlines()[-12:]
-        raise SystemExit("\n".join([f"{name} stopped. The end of {log / f'{name}.log'}:", *tail]))
+        raise SystemExit("\n".join([f"{name} stopped. The end of {log / f'{name}.log'}:", *(line[:300] for line in tail)]))
 
 
 def python(module, *arguments, geo=False):

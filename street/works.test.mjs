@@ -377,7 +377,7 @@ test("the crews hold the tool of their job, and step out of the way of a car", (
   assert.ok(Math.hypot(back.x - x, back.z - z) < 1e-6);
 });
 
-const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./public/district/${name}.bin`, import.meta.url))));
+const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`district/${name}.bin`, files))));
 const real = read("streetlife"),
   called = read("streets").names;
 const raised = covers(real.islands.map(([kerb]) => [kerb]));
