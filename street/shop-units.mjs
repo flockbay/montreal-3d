@@ -1,10 +1,11 @@
 // List every shop front of the map to photograph and read: those of the drawn walls,
 // each with its opening, and those that only the survey knows, each with its share of the wall.
+import { files } from "./here.mjs";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { withShops } from "./app/villeray/shopFronts.ts";
 
-const folder = new URL("public/district/", import.meta.url);
+const folder = new URL("district/", files);
 const load = (name) => JSON.parse(gunzipSync(readFileSync(new URL(name + ".bin", folder))));
 const stores = load("shops");
 const read = new Set();

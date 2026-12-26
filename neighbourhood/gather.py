@@ -41,6 +41,7 @@ CITY = {
     "regards-egouts": "JSON",
     "ruelles-vertes": "GeoJSON",
     "feux-tous": "GeoJSON",
+    "feux-pietons": "GeoJSON",
     "indicateurs-de-condition-des-ruelles": "GeoJSON",
 }
 
@@ -140,6 +141,9 @@ def road_signs(step=0.005, most=2000):
     corners = [(x, y) for x in np.arange(west, east, step) for y in np.arange(south, north, step)]
     with ThreadPoolExecutor(4) as pool:
         found = {f["id"]: f for page in pool.map(inside, corners) for f in page}
+    for f in found.values():
+        # How often it was seen is all that a sign needs of the photos, which are most of the file.
+        f["seen"] = len(f.pop("images", {}).get("data", []))
     keep(STREET / "features.json", json.dumps(list(found.values())).encode())
 
 

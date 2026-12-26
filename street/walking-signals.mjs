@@ -11,6 +11,7 @@
  * heading and a group for each walking signal more that it carries. On a post of its own (main is
  * -1) the first heading and group are those of its walking signal, which is all it has.
  */
+import { area, files } from "./here.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -209,11 +210,12 @@ export function withWalkingSignals(life, plan, listed) {
 const around = (r) => Array.from({ length: 16 }, (_, k) => [r * Math.cos((k * Math.PI) / 8), r * Math.sin((k * Math.PI) / 8)]);
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const file = (name) => new URL(`public/district/${name}.bin`, import.meta.url);
+  const file = (name) => new URL(`district/${name}.bin`, files);
   const read = (name) => JSON.parse(gunzipSync(readFileSync(file(name))));
   const life = read("streetlife");
-  // The city gives metres in its own grid; the district begins at 295300, 5045000.
-  const listed = JSON.parse(readFileSync(process.argv[2])).features.map(({ properties: p }) => [p.LOC_X - 295300, 5045000 - p.LOC_Y]);
+  // The city gives metres in its own grid.
+  const [east, north] = area.origin;
+  const listed = JSON.parse(readFileSync(process.argv[2])).features.map(({ properties: p }) => [p.LOC_X - east, north - p.LOC_Y]);
   const { signals, report } = withWalkingSignals(life, read("district"), listed);
   console.log(report);
   writeFileSync(file("streetlife"), gzipSync(JSON.stringify({ ...life, signals }), { level: 9 }));

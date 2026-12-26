@@ -6,7 +6,7 @@ import { MeshLambertMaterial } from "three";
 import { archParts, craft, doorNumbers, doorParts, hangings } from "./app/villeray/craft.ts";
 import { bindDrawings } from "./app/villeray/facades.ts";
 import { narrow } from "./app/villeray/narrow.ts";
-import { fitted, flush, stairSide, typicals } from "./app/villeray/typical.ts";
+import { abroad, fitted, flush, models, readPlans, stairSide, typicals, writePlans } from "./app/villeray/typical.ts";
 import { frontHeight } from "./app/villeray/geo.ts";
 import { glazed, marks, numbered, surfaces, tileOf } from "./app/villeray/tiles.ts";
 import { facadeMeshes } from "./app/villeray/joinery.ts";
@@ -90,6 +90,23 @@ test("homes nobody has read borrow a similar one that fits before the sidewalk",
     [...typicals(district, bound).values()].map((p) => p.sections[0].model?.drawing.name),
     [...plans.values()].map((p) => p.sections[0].model?.drawing.name),
   );
+});
+
+test("an area without drawn homes borrows from another, and draws none of the lenders", () => {
+  const district = asset("district");
+  const lenders = models(district.buildings, bindDrawings(district.buildings, drawings));
+  const guests = abroad(lenders, [-1856, -656]);
+  assert.deepEqual(guests[0].middle, [lenders[0].middle[0] - 1856, lenders[0].middle[1] - 656]);
+  const homes = guests.map((m) => ({ ...m.drawing })),
+    whole = new Map(homes.map((d, i) => [d, guests[i].drawing]));
+  const bound = bindDrawings(district.buildings, homes);
+  assert.equal(bound.size, 0);
+  const plans = typicals(district, bound, undefined, undefined, guests);
+  assert.ok(plans.size > 6000);
+  const back = readPlans(district, writePlans(district, plans, homes, whole), homes, whole);
+  assert.ok(back.size > 6000);
+  for (const [face, { sections }] of back)
+    plans.get(face).sections.forEach(({ model }, i) => assert.equal(sections[i].model?.drawing.name, model?.drawing.name));
 });
 
 test("a borrowed home wears the brick and keeps the stair side its photos show", () => {

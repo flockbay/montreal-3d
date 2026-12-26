@@ -1,6 +1,6 @@
 // The published map as the page builds it: the settled town, every drawn and borrowed front, and
 // what stands on the streets. Nothing here needs a browser.
-import "../here.mjs";
+import { files } from "../here.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { gunzipSync } from "node:zlib";
@@ -50,14 +50,14 @@ export const code = {
 hooks.deregister();
 
 const here = new URL("../", import.meta.url);
-export const bytes = (name) => gunzipSync(readFileSync(new URL(`public/${name}.bin`, here)));
+export const bytes = (name) => gunzipSync(readFileSync(new URL(`${name}.bin`, files)));
 export const read = (name) => JSON.parse(bytes(name));
 
 /** Every home with its details, and the complete homes that others borrow, as the page puts them together. */
 function published() {
   const { homes, plans, version } = read("district/homes");
   const patterns = new Map();
-  const folder = (name) => readdirSync(new URL(`public/district/${name}/`, here)).filter((f) => f.startsWith(version)).map((f) => read(`district/${name}/${f.slice(0, -4)}`));
+  const folder = (name) => readdirSync(new URL(`district/${name}/`, files)).filter((f) => f.startsWith(version)).map((f) => read(`district/${name}/${f.slice(0, -4)}`));
   for (const { homes: shells } of folder("shells")) for (const [i, shell] of shells) Object.assign(homes[i], shell);
   for (const [i, more] of read("district/patterns")) patterns.set(homes[i], { ...homes[i], ...more });
   const full = new Map(folder("homes").flatMap((square) => square.homes.map(([i, more]) => [homes[i], code.homes.complete(homes[i], more)])));

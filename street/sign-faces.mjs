@@ -5,14 +5,16 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import sharp from "sharp";
+import { files } from "./here.mjs";
 import { longestName, nameLines, plate, plateParts } from "./app/villeray/nameplates.ts";
 import { allWayStops, crossingsOf } from "./app/villeray/crossroads.ts";
 import { busParts } from "./app/villeray/busSign.ts";
 
 const folder = process.argv[2];
-const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`public/${name}.bin`, import.meta.url))));
+const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`${name}.bin`, files))));
 const life = read("district/streetlife"),
   wayside = read("signs/wayside");
 const sheet = 2048,
@@ -398,6 +400,6 @@ for (const f of [...faces].sort((a, b) => b.h - a.h || a.name.localeCompare(b.na
 const whole = await sharp({ create: { width: sheet, height: sheet, channels: 3, background: "#777" } }).composite(layers).png().toBuffer();
 const painted = await sharp(whole).linear(outdoors, 0).png().toBuffer();
 for (const [name, size] of [["faces", sheet], ["faces-phone", 1448]])
-  await sharp(painted).resize(size, size).webp({ quality: 90, effort: 6 }).toFile(`public/signs/${name}.webp`);
-writeFileSync("public/signs/faces.json", JSON.stringify(areas));
+  await sharp(painted).resize(size, size).webp({ quality: 90, effort: 6 }).toFile(fileURLToPath(new URL(`signs/${name}.webp`, files)));
+writeFileSync(new URL("signs/faces.json", files), JSON.stringify(areas));
 console.log(`${faces.length} faces, ${Math.round(((y + shelf) / sheet) * 100)} percent of the sheet`);

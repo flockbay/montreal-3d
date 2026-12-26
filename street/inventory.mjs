@@ -1,6 +1,6 @@
 // What is drawn near the ground, kind by kind, and whether a car is stopped by it, breaks it or
 // feels it. Goes over the whole zone: `node inventory.mjs`.
-import "./here.mjs";
+import { files } from "./here.mjs";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { gunzipSync } from "node:zlib";
@@ -93,7 +93,7 @@ export function atBumper(positions, index, level, matrix) {
   return [...found.values()];
 }
 
-const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL("public/" + name + ".bin", import.meta.url))));
+const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(name + ".bin", files))));
 const box = new T.BoxGeometry();
 box.deleteAttribute("uv");
 

@@ -15,7 +15,7 @@ type XYZ = [number, number, number];
 type Origin = { of: Drawing; flush?: true; seen?: Face["seen"] };
 const origins = new WeakMap<Drawing, Origin>();
 const from = (origin: Origin, made: Drawing) => (origins.set(made, origin), made);
-type Model = {
+export type Model = {
   drawing: Drawing;
   width: number;
   year: number;
@@ -234,6 +234,16 @@ export function models(
   return result;
 }
 
+/** Homes of another area whose map lies `shift` metres from this one. They lend, and stand on no wall here. */
+export function abroad(lenders: Model[], [dx, dz]: readonly [number, number]): Model[] {
+  const at = ([x, z]: [number, number]): [number, number] => [x + dx, z + dz];
+  return lenders.map(({ drawing: d, ...m }) => ({
+    ...m,
+    middle: at(m.middle),
+    drawing: { ...d, a: at(d.a), b: at(d.b), roof: -1, survey: undefined },
+  }));
+}
+
 function numbers(text: string) {
   let state = 11;
   for (const c of text) state = (state * 31 + c.charCodeAt(0)) % 2147483647;
@@ -304,8 +314,10 @@ export function typicals(
   // Fronts that already show a shop.
   taken: (face: Face) => boolean = () => false,
   whole?: Map<Drawing, Drawing>,
+  /** Homes of another area that lend too, as `abroad` gives them. */
+  more: Model[] = [],
 ): Typicals {
-  const open = models(data.buildings, drawings, whole);
+  const open = [...models(data.buildings, drawings, whole), ...more];
   const options = [...open, ...open.flatMap((m) => flush(m) ?? [])];
   const result: Typicals = new Map();
   if (!options.length) return result;

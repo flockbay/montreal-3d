@@ -1,8 +1,9 @@
 // first-ground.mjs : makes the small maps of the ground that a page shows until the full ones come.
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { files } from "./here.mjs";
 
-const folder = fileURLToPath(new URL("public/district/", import.meta.url));
+const folder = fileURLToPath(new URL("district/", files));
 for (const [name, quality] of [
   ["cover", 82],
   ["ground", 68],

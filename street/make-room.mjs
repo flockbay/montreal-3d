@@ -1,6 +1,7 @@
 // Lets nothing that the map places by itself stand inside something else. It corrects the published
 // lists in their place and changes nothing the second time. It asks the homes that `homes.mjs` wrote
 // for their driveways, so it runs after it.
+import { files } from "./here.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { besideWalls } from "./clashes/crowns.mjs";
@@ -17,7 +18,7 @@ const hit = new Set(onTheWay(lists).flatMap(({ kind, name }) => (kind === "car" 
 lists.life.cars = lists.life.cars.filter(([x, z]) => !hit.has(`${x},${z}`));
 if (hit.size) told["car in the way of traffic left out"] = hit.size;
 const write = (name, value) => {
-  const file = new URL(`public/${name}.bin`, import.meta.url),
+  const file = new URL(`${name}.bin`, files),
     bytes = gzipSync(JSON.stringify(value), { level: 9 });
   if (!bytes.equals(readFileSync(file))) writeFileSync(file, bytes);
 };

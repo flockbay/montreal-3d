@@ -2,29 +2,32 @@
 // once, their shells by blocks of buildings, the homes that others borrow from, and the details of
 // each square. What only the drawings decide is worked out here: who borrows from whom, and what
 // their paths and driveways take from the ground.
-import "./here.mjs";
+import { area, files } from "./here.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { bindDrawings } from "./app/villeray/facades.ts";
 import { height } from "./app/villeray/geo.ts";
-import { complete, divide, quads, shells, sketch } from "./app/villeray/homes.ts";
+import { complete, divide, outline, quads, shells, sketch } from "./app/villeray/homes.ts";
 import { joinery } from "./app/villeray/joinery.ts";
+import { areas, shiftOf } from "./app/villeray/place.ts";
 import { clearDrawings } from "./app/villeray/landmarks/index.ts";
 import { withShops } from "./app/villeray/shopFronts.ts";
 import { frontKey } from "./app/villeray/shops.ts";
 import { pavementHeight, sidewalkRise } from "./app/villeray/slabs.ts";
 import { settle } from "./app/villeray/town.ts";
 import { clearStairs } from "./app/villeray/stairways.ts";
-import { borrowed, borrowedShops, typicalDrawings, typicals, writePlans } from "./app/villeray/typical.ts";
+import { abroad, borrowed, borrowedShops, models, typicalDrawings, typicals, writePlans } from "./app/villeray/typical.ts";
 import { roofWithinLot, withinLot } from "./app/villeray/withinLot.ts";
 import { crowded } from "./clashes/neighbours.mjs";
 import { all } from "./clashes/world.mjs";
 
-const folder = "public/district/";
+const folder = fileURLToPath(new URL("district/", files));
 // More patterns would slow the first visit and hardly change a street.
 const most = 200;
-const read = (name) => JSON.parse(gunzipSync(readFileSync(folder + name + ".bin")));
+const readIn = (from) => (name) => JSON.parse(gunzipSync(readFileSync(from + name + ".bin")));
+const read = readIn(folder);
 const packed = readFileSync(folder + "facades.bin");
 const stores = read("shops");
 const portraits = JSON.parse(gunzipSync(readFileSync("shop-portraits.bin")));
@@ -36,13 +39,25 @@ const records = read("roofs");
 const { outlines: grounds, replaced, shore } = read("parks");
 clearDrawings(drawings);
 
+/** The drawn homes of the first area, which lend to every other. */
+function neighbours() {
+  if (area === areas[0]) return [];
+  const read = readIn(fileURLToPath(new URL(`public${areas[0].base}/district/`, import.meta.url)));
+  const stores = read("shops"),
+    { buildings } = read("district");
+  const drawn = read("facades").map((d) => roofWithinLot(clearStairs(withShops(d, stores))));
+  return abroad(models(buildings, bindDrawings(buildings, drawn)), shiftOf(areas[0], area));
+}
+let guests = neighbours();
+
 const uses = new Map();
-for (const { sections } of typicals({ buildings }, bindDrawings(buildings, common)).values())
+for (const { sections } of typicals({ buildings }, bindDrawings(buildings, common), undefined, undefined, guests).values())
   for (const { model } of sections)
     if (model) uses.set(model.drawing.name, (uses.get(model.drawing.name) ?? 0) + 1);
 const lenders = new Set(
   [...uses].sort((p, q) => q[1] - p[1]).slice(0, most).map(([name]) => name),
 );
+guests = guests.filter(({ drawing }) => lenders.has(drawing.name));
 
 const { data, edges, fields } = settle(read("district"), stores, { outlines: grounds, replaced, shore });
 const step = (x, z) => pavementHeight(data.heights, x, z) + sidewalkRise,
@@ -50,14 +65,20 @@ const step = (x, z) => pavementHeight(data.heights, x, z) + sidewalkRise,
 /** The files of these homes, and who borrows what of them. */
 function lay(drawings) {
   const { outlines, squares } = divide(drawings, "", stores, portraits.plain);
-  const { homes } = outlines;
+  const own = outlines.homes;
+  // Guests come after the homes that stand here.
+  const homes = [...own, ...guests.map(({ drawing }) => outline(drawing))];
   const lending = Object.values(squares)
     .flatMap((s) => s.homes)
     .filter(([i]) => lenders.has(drawings[i].name));
   const patterns = new Map(lending.map(([i, more]) => [homes[i], complete(homes[i], more)]));
+  guests.forEach(({ drawing }, i) => {
+    lending.push([own.length + i]);
+    patterns.set(homes[own.length + i], drawing);
+  });
   const bound = bindDrawings(data.buildings, homes);
-  const plans = typicals(data, bound, (f) => edges.has(frontKey(f.a, f.b)), patterns);
-  return { squares, homes, lending, patterns, bound, plans };
+  const plans = typicals(data, bound, (f) => edges.has(frontKey(f.a, f.b)), patterns, guests);
+  return { squares, own, homes, lending, patterns, bound, plans };
 }
 /** A borrowed home is known by where it stands. */
 const place = ({ a }) => a.map((v) => v.toFixed(3)).join();
@@ -87,14 +108,14 @@ const turn = ({ plan, i }) => {
 turned.forEach(turn);
 const after = count(meeting(drawn, laid));
 turned.filter(({ key }) => (after.get(key) ?? 0) >= tight.get(key)).forEach(turn);
-const { squares, homes, lending, patterns, bound, plans } = laid;
+const { squares, own, homes, lending, patterns, bound, plans } = laid;
 const { cuts, hedges, walks } = joinery(
   [...new Set(bound.values())],
   step,
   data,
   borrowed(data, plans, step, ground),
 ).outlines();
-const blocks = shells(homes, data.buildings, records);
+const blocks = shells(own, data.buildings, records);
 // Tenths of a millimetre are fine enough for the edge of a path.
 const fine = (value) =>
   JSON.parse(JSON.stringify(value, (_, v) => (typeof v === "number" ? Math.round(v * 1e4) / 1e4 : v)));

@@ -213,7 +213,7 @@ def build(folder):
         # The city's record of cycle routes already has this one.
         if kind == "bikeRoute" and any(np.hypot(x - at[0], z - at[1]) < AGAIN for x, z, _, route in life["bikeSigns"] if route):
             continue
-        found.append((kind, at, seen, len(f.get("images", {}).get("data", []))))
+        found.append((kind, at, seen, f["seen"] if "seen" in f else len(f.get("images", {}).get("data", []))))
     stands = {"signals": (life["signals"], 4.5), "lamps": (life["lamps"], 4), "poles": (life["poles"], 3.5)}
     # The arrow below the sign of a bump points at the road.
     named = lambda kind, spot, h: "bumpLeft" if kind == "bump" and not on_right(streets, spot, h) else kind

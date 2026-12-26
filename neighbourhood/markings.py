@@ -74,7 +74,7 @@ def crop(entries):
                     "-d",
                     ",".join(map(str, box)),
                     "-threads",
-                    "1",
+                    "4",
                     "-quiet",
                 ],
                 check=True,
