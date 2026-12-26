@@ -160,7 +160,8 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       vec3 sum = vec3( 0. );
       const int many = 16;
       for ( int i = 0; i < many; i ++ ) for ( int j = 0; j < many; j ++ )
-        sum += textureLod( picture, ( gl_FragCoord.xy - .5 + ( vec2( i, j ) + .5 ) / float( many ) ) / size * part, 0. ).rgb;
+        // The sun flashing off a dented door for one frame must not dim the whole picture.
+        sum += clamp( textureLod( picture, ( gl_FragCoord.xy - .5 + ( vec2( i, j ) + .5 ) / float( many ) ) / size * part, 0. ).rgb, 0., 12. );
       gl_FragColor = vec4( dot( sum, vec3( .2126, .7152, .0722 ) ) / float( many * many ) );
     }`,
   );
