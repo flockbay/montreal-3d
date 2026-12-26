@@ -508,6 +508,10 @@ export function streetLife(
         samples: outfit.samples(),
       };
     },
+    /** What a car can knock over at the stations of rented bicycles, once they are there. */
+    rentals: (breaker: Breaker) => rented?.breakables(breaker),
+    /** The fences around the works in the streets. */
+    worksites: (breaker: Breaker) => yards?.breakables(breaker),
     /** Lets the wires that others hang on the poles move along with them. */
     wired: (others: Wiring) => things?.wired(others),
     /** Where cables tore since this was last asked. */

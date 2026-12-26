@@ -10,6 +10,7 @@ const colors = (...all: string[]) => all.map((c) => new T.Color(c));
 /** The small stuff that bursts off, by what one hears. */
 const bits: Partial<Record<Strength["sound"], { colors: T.Color[]; count: number; size: number; chip: boolean }>> = {
   wood: { colors: colors("#8a7a66", "#b39a78", "#5f5346"), count: 16, size: 0.045, chip: true },
+  stone: { colors: colors("#8f8a80", "#a89c8c", "#6e675d", "#b9b2a6"), count: 60, size: 0.05, chip: true },
   leaves: { colors: colors("#3f5a24", "#5c7a35", "#2c4419"), count: 90, size: 0.05, chip: false },
   glass: { colors: colors("#dfe9e6", "#a9c0ba", "#f4faf8"), count: 150, size: 0.03, chip: true },
 };

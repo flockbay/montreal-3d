@@ -329,18 +329,6 @@ export function flatTriangles(points: T.Vector3[]) {
 }
 
 type Rod = (a: XYZ, b: XYZ, size: number, color: string, tall?: number) => void;
-type Box = (
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  depth: number,
-  color: string,
-  tilt?: number,
-  turn?: number,
-) => void;
-
 // Open the front of the yard where a path or a driveway crosses it.
 export function yardSpans(left: number, right: number, d: Drawing) {
   const gaps: Point[] = [d.path ?? [], d.paths ?? []]
@@ -390,11 +378,10 @@ function yardFront(
   frame: T.Matrix4,
   streets: Streets,
   height: Height,
-  box: Box,
   fence: (run: YardRun) => void,
   hedges: XYZ[],
 ) {
-  const [kind, , , tall, color] = part;
+  const [kind, , , tall] = part;
   for (const [p, q] of yardRuns(part, d, frame, streets, height)) {
     const at = (t: number, h: number): XYZ => [
       p[0] + (q[0] - p[0]) * t,
@@ -402,7 +389,6 @@ function yardFront(
       p[2] + (q[2] - p[2]) * t,
     ];
     const run = Math.hypot(q[0] - p[0], q[2] - p[2]);
-    const turn = -Math.atan2(q[2] - p[2], q[0] - p[0]);
     if (kind === "hedge") {
       const n = Math.max(1, Math.round(run / 0.42));
       for (let i = 0; i <= n; i++) {
@@ -410,15 +396,6 @@ function yardFront(
         v.z -= 0.3;
         v.applyMatrix4(frame);
         hedges.push([v.x, v.z, tall]);
-      }
-      continue;
-    }
-    if (kind === "low_wall") {
-      const n = Math.max(1, Math.ceil(run / 1.5));
-      for (let i = 0; i < n; i++) {
-        const [x, y, z] = at((i + 0.5) / n, 0);
-        box(x, y + tall / 2 - 0.1, z, run / n, tall + 0.2, 0.2, color, 0, turn);
-        box(x, y + tall + 0.03, z, run / n, 0.06, 0.27, "#c2bbad", 0, turn);
       }
       continue;
     }
@@ -610,7 +587,7 @@ export function joinery(
         for (const [place, color] of fenceBars(run)) objects.push([place, color, 0, key]);
       };
       for (const part of d.yard ?? [])
-        yardFront(part, d, frame, streets, height, box, fence, planted);
+        yardFront(part, d, frame, streets, height, fence, planted);
       const lift = ([x, y, z]: XYZ, h: number): XYZ => [x, y + h, z];
       const iron = d.stair?.[2] ?? d.iron;
       for (const { a, b, first, last } of d.full ? [] : strides(d)) {

@@ -44,7 +44,7 @@ export type Breakables = { walls?: Iterable<Wall>; posts?: Iterable<Post>; sampl
 export type Holes = [from: number, to: number][];
 type Tear = { holes: Holes; lots: Lot[] };
 /** Into how many pieces a panel falls. Wire and iron stay in one. */
-const pieces: Partial<Record<Stuff, number>> = { boards: 4, picket: 4, hedge: 3 };
+const pieces: Partial<Record<Stuff, number>> = { boards: 4, picket: 4, hedge: 3, blocks: 6, lowWall: 5 };
 
 /** The holes of a barrier with one more, in order and without overlap. */
 export function opened(holes: Holes, from: number, to: number) {
@@ -99,7 +99,7 @@ export function breaker(rubble: Rubble, luck: () => number = Math.random) {
     const long = Math.hypot(x, z) || 1;
     return [x / long, z / long];
   };
-  return {
+  const breaks = {
     /** Tears panels out of a barrier. What stands beside the hole leans the way of the car. Returns the holes. */
     tear(barrier: Barrier, one: Broken) {
       const { a, b, stuff, bay, parts } = barrier;
@@ -151,6 +151,13 @@ export function breaker(rubble: Rubble, luck: () => number = Math.random) {
       const parts = thing.parts();
       thing.show(false);
       for (const part of parts) rubble.fling(part, thing.heading, one);
+    },
+    /** Has a mast fall over, and throws about what hung on it. */
+    uproot(thing: Tall & { heading: number; hung: () => Part[] }, one: Broken) {
+      if (gone.has(thing.key)) return;
+      const hung = thing.hung();
+      breaks.topple(thing, one);
+      for (const part of hung) rubble.fling(part, thing.heading, one);
     },
     /** Has something tall fall over, or lean a little further each time that it is only dented. */
     topple(thing: Tall, one: Broken) {
@@ -212,5 +219,6 @@ export function breaker(rubble: Rubble, luck: () => number = Math.random) {
       lies = undefined;
     },
   };
+  return breaks;
 }
 export type Breaker = ReturnType<typeof breaker>;

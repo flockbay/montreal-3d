@@ -64,7 +64,7 @@ export function obstacles() {
   let broken: Broken[] = [];
   /** A felled tree, or something that is not there at this time of year. */
   const gone = (p: Post) =>
-    felled.has(p) || (torn.size > 0 && p[5] !== undefined && torn.has(p[5])) || p[4]?.() === false;
+    felled.has(p) || (torn.size > 0 && p[5] !== undefined && torn.has(p[5])) || p[4]?.() === false || p[5]?.standing?.() === false;
   /** A wall that is not there, or no more. */
   const down = (w: Wall) =>
     (torn.size > 0 && (torn.has(w) || (w[4] !== undefined && torn.has(w[4])))) ||

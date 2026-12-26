@@ -27,7 +27,6 @@ import { network, signs, signSheet, pickPole } from "./streetFurniture";
 import type { Park } from "./park";
 import type { Outskirts } from "./outskirts";
 import { streetLife } from "./streetLife";
-import { stationPosts } from "./stationPlan";
 import { inShort, tell } from "./works/tell";
 import { backLanes } from "./lanes";
 import type { Breakables, Breaker } from "./driving/breaking";
@@ -1273,6 +1272,8 @@ export async function start(
     lanes.breakables,
     (breaker) => far?.park?.breakables(breaker),
     life.breakables,
+    life.rentals,
+    life.worksites,
   ]);
   /** Puts what gives way in the path of the cars as soon as each part of the scene knows its own. */
   function gatherBreakables() {
@@ -1612,7 +1613,6 @@ export async function start(
       ],
       [
         ...trunks(data.trees, forest.records.map(([, girth]) => girth)),
-        ...stationPosts(() => paths.snow.value > 0.5),
       ],
       undefined,
       (x, z) =>

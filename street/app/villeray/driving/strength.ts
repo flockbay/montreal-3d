@@ -9,7 +9,7 @@ import type { Body } from "./car.ts";
 export type Strength = {
   energy: number;
   weight: number;
-  sound: "wood" | "wire" | "iron" | "glass" | "hollow" | "leaves";
+  sound: "wood" | "wire" | "iron" | "glass" | "hollow" | "leaves" | "stone";
   bend?: number;
   /** From this energy on it gives way a little and still stands. */
   dents?: number;
@@ -45,6 +45,21 @@ export const strengths = {
   lamp: { energy: 32, weight: 0.17, sound: "iron" },
   signal: { energy: 24, weight: 0.12, sound: "iron" },
   pole: { energy: 700, weight: 0.4, sound: "wood", dents: 40 },
+  mast: { energy: 34, weight: 0.3, sound: "iron" },
+  hoop: { energy: 14, weight: 0.09, sound: "iron" },
+  // Masonry, for each stretch between two joints.
+  blocks: { energy: 32, weight: 0.35, sound: "stone" },
+  lowWall: { energy: 22, weight: 0.3, sound: "stone" },
+  // Larger things, which fall apart.
+  frame: { energy: 34, weight: 0.3, sound: "iron" },
+  toy: { energy: 10, weight: 0.1, sound: "hollow" },
+  slab: { energy: 26, weight: 0.4, sound: "stone" },
+  roof: { energy: 34, weight: 0.3, sound: "wood" },
+  bleacher: { energy: 32, weight: 0.32, sound: "iron" },
+  dock: { energy: 4, weight: 0.05, sound: "iron" },
+  kiosk: { energy: 14, weight: 0.12, sound: "hollow" },
+  rental: { energy: 0.8, weight: 0.024, sound: "iron" },
+  barrier: { energy: 1.2, weight: 0.03, sound: "wire" },
   pathLamp: { energy: 12, weight: 0.06, sound: "iron" },
 } as const satisfies Record<string, Strength>;
 export type Stuff = keyof typeof strengths;
@@ -78,7 +93,7 @@ export type Frail = {
   bay?: number;
   /** All walls and posts with this record are one thing and go together. */
   whole?: boolean;
-  /** Whether it is there at this time of year. */
+  /** Whether it is there at this time of year, and was not taken along by something else. */
   standing?: () => boolean;
   fell: (one: Broken) => void;
 };

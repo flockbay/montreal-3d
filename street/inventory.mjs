@@ -319,7 +319,7 @@ export function standing(map) {
     line.flatMap((_, i) => (i % 2 || i < 2 || Math.hypot(line[i] - line[i - 2], line[i + 1] - line[i - 1]) < 0.02
       ? [] : [{ kind, h, a: [line[i - 2], line[i - 1]], b: [line[i], line[i + 1]] }])));
   const spots = Object.entries(parks.items).flatMap(([kind, sites]) => sites.map((site) => ({ kind, site })));
-  add(parkSolids({ runs, spots, shelters: parks.shelters }, {}, {}));
+  add(parkSolids({ runs, spots, shelters: parks.shelters.map(([, , , ring]) => ({ ring })) }, {}, {}));
   add(fittingSolids(items, () => {}));
   for (const [kind, draw] of Object.entries(play.playthings))
     for (const row of items[kind] ?? []) {
