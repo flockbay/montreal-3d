@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PerspectiveCamera } from "three";
+import { Sight } from "./app/villeray/sight.ts";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { inView, openGround } from "./app/villeray/openCity.ts";
@@ -57,3 +59,12 @@ test("what houses hide is left out, but not so near that water may show it", () 
   assert.deepEqual(inView({ ...tile_, corner: [1100, 0] }, four, all, 4000), [[0, 30]]);
 });
 
+test("a camera that looks east draws the squares to the east", () => {
+  const camera = new PerspectiveCamera(60, 0.5, 0.1, 4000);
+  camera.position.set(1000, 2, 250);
+  camera.lookAt(2000, 2, 250);
+  camera.updateMatrixWorld();
+  const sight = new Sight();
+  sight.update(camera);
+  assert.deepEqual(inView({ ...tile_, corner: [0, 0] }, four, sight, 4000), [[30, 90]]);
+});
