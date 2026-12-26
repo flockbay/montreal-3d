@@ -166,7 +166,7 @@ export function tumble(
   function ease(k: number, most: number) {
     last[k * 3 + 1] = Math.max(last[k * 3 + 1], spots[k * 3 + 1] - most * beat);
   }
-  function meet(k: number, { x, z, heading, long, wide, tall: roof = 1.45, vx, vz }: Block) {
+  function meet(k: number, { x, z, heading, long, wide, tall: roof = 1.45, vx, vz }: Block, side: number) {
     const c = Math.cos(heading),
       s = -Math.sin(heading),
       r = girth[k];
@@ -183,7 +183,7 @@ export function tumble(
       spots[k * 3 + 1] -= floor;
       ease(k, 2.4);
       // Sheet metal is slippery, and roofs are round.
-      const off = Math.sign(b || 1) * 0.05 * beat;
+      const off = side * 0.05 * beat;
       last[k * 3] += s * off;
       last[k * 3 + 2] -= c * off;
       return grip(k, Math.min(0.03, -floor) * 0.15, vx * beat, vz * beat);
@@ -199,6 +199,12 @@ export function tumble(
     const now = ((spots[k * 3] - last[k * 3]) * nx + (spots[k * 3 + 2] - last[k * 3 + 2]) * nz) / deep;
     last[k * 3] += (nx / deep) * (now - out);
     last[k * 3 + 2] += (nz / deep) * (now - out);
+    // Whoever is pushed along by the front rolls off to the nearer side.
+    if (p <= q) {
+      const off = side * 0.06 * beat;
+      last[k * 3] += s * off;
+      last[k * 3 + 2] -= c * off;
+    }
   }
 
   function step(world: Obstacles, cars: readonly Block[]) {
@@ -245,8 +251,14 @@ export function tumble(
         }
       }
     }
-    for (const car of cars)
-      if (Math.hypot(car.x - mean(hip, 0), car.z - mean(hip, 2)) < car.long + 2.5) for (let k = 0; k < points; k++) meet(k, car);
+    for (const car of cars) {
+      const dx = mean(hip, 0) - car.x,
+        dz = mean(hip, 2) - car.z;
+      if (Math.hypot(dx, dz) > car.long + 2.5) continue;
+      // All of the body goes to the side that is nearer to its hips.
+      const side = dz * Math.cos(car.heading) + dx * Math.sin(car.heading) < 0 ? -1 : 1;
+      for (let k = 0; k < points; k++) meet(k, car, side);
+    }
     // Joints take the swing out of every limb.
     for (const [a, b] of bony)
       for (let j = 0; j < 3; j++) {

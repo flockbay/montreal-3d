@@ -91,6 +91,16 @@ test("nobody who is run over flies high, rides along or ends up inside the car",
           }
 });
 
+test("a car that drives on does not push someone ahead of it for long", () => {
+  for (const speed of [5, 9])
+    for (const aside of [-0.3, 0, 0.3]) {
+      const car = { x: -2.5, z: aside, heading: 0, long: 2.3, wide: 0.95, vx: speed, vz: 0 };
+      const body = tumble(joints, stood, "rides", [0, 0], { vx: speed, vz: 0, high: 0.55 });
+      run(body, { ...flat, cars: () => [car] }, 5, () => (car.x += car.vx / 60));
+      assert.ok(body.middle()[0] < car.x, `${speed} m/s, ${aside}: still ${body.middle()[0] - car.x} m ahead`);
+    }
+});
+
 test("the pose of a fallen body has its bones where the body lies", () => {
   const own = worn(moves, shapes[7]);
   const body = tumble(joints, { ...stood, heading: 0.8 }, "rides", [3, 1], { vx: 5, vz: 2, high: 0.8 });
