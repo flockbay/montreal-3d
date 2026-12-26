@@ -411,7 +411,8 @@ test("furniture is sound and rises from the ground", () => {
   const things = {
     lamp: (k) => make.lamp(k, true, true, true),
     pole: (k) => make.hydroPole(k, true, 0.4, true),
-    signal: (k) => make.trafficLight(k, true, true),
+    signal: (k) => make.signalPole((h) => k.stand(0, 0, 0, h), [0, 0, 0, 1, 1, 1.6, 0], true),
+    "walking signal": (k) => make.signalPole((h) => k.stand(0, 0, 0, h), [0, 0, 0, -1, 1], true),
     hydrant: (k) => make.hydrant(k),
     bin: (k) => make.bin(k, 1, 0.3),
     mailbox: (k) => make.mailbox(k),

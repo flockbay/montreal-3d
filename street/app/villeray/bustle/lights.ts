@@ -1,17 +1,32 @@
 import type { Point } from "../geo.ts";
 
-/** x, z, heading of the lamps, on a main street, and which half of the turns it belongs to. */
+/**
+ * x, z, heading of the lamps, on a main street, and which half of the turns it belongs to. Then
+ * a heading and a half of the turns for each walking signal more that hangs on the pole.
+ * On a main street of -1 it is a post with nothing but a walking signal.
+ */
 export type Signal = readonly number[];
+/** Whether a signal is only for people on foot. */
+export const walkingOnly = (signal: Signal) => signal[3] < 0;
+/** The walking signals on a pole: which way each faces, and which half of the turns it belongs to. */
+export function walkingSignals(signal: Signal) {
+  const all: [heading: number, group: number][] = [[signal[2], signal[4]]];
+  for (let i = 5; i + 1 < signal.length; i += 2) all.push([signal[i], signal[i + 1]]);
+  return all;
+}
 export type Colour = "green" | "yellow" | "red";
 export type Turn = {
   /** Where in the cycle this crossing is when the clock starts. */
   late: number;
   signals: Signal[];
-  /** Those that were knocked over. With one of them gone, everyone stops at the line and takes turns. */
+  /** Those that were knocked over. With a light for drivers gone, everyone stops at the line and takes turns. */
   dark?: ReadonlySet<Signal>;
 };
 /** Whether the lights of a crossing no longer tell who goes. */
-export const blind = ({ dark }: Turn) => Boolean(dark?.size);
+export function blind({ dark }: Turn) {
+  for (const signal of dark ?? []) if (!walkingOnly(signal)) return true;
+  return false;
+}
 
 const green = 17,
   yellow = 3,
@@ -49,7 +64,9 @@ export function figureOf(turn: Turn, group: number, clock: number): Figure {
 export function groupFor({ signals }: Turn, heading: number) {
   let best = 0,
     group = 1;
-  for (const [, , facing, , go] of signals) {
+  for (const signal of signals) {
+    if (walkingOnly(signal)) continue;
+    const [, , facing, , go] = signal;
     // Both ways along a street have their green together, and the street across it the other one.
     const along = Math.abs(Math.cos(heading - facing)),
       over = Math.abs(Math.sin(heading - facing));
@@ -65,8 +82,9 @@ export function groupFor({ signals }: Turn, heading: number) {
 /** Whether two crossings side by side name the two halves of their turns the other way round. */
 function swapped(a: Turn, b: Turn) {
   let votes = 0;
-  for (const [, , one, , group] of a.signals)
-    for (const [, , other, , theirs] of b.signals) {
+  const drivers = ({ signals }: Turn) => signals.filter((s) => !walkingOnly(s));
+  for (const [, , one, , group] of drivers(a))
+    for (const [, , other, , theirs] of drivers(b)) {
       const along = Math.abs(Math.cos(one - other));
       if (along > 0.9 || along < 0.3) votes += along > 0.9 === (group === theirs) ? -1 : 1;
     }
@@ -76,12 +94,15 @@ function swapped(a: Turn, b: Turn) {
 /** Gives every signal to its crossing. Crossings side by side take their turns together. */
 export function turnsAt(nodes: Point[], signals: readonly Signal[]) {
   const turns = new Map<number, Turn>();
-  for (const s of signals) {
+  // Posts with only a walking signal go with the lights that are there.
+  const drivers = signals.filter((s) => !walkingOnly(s)),
+    walkers = signals.filter(walkingOnly);
+  for (const s of [...drivers, ...walkers]) {
     let best = -1,
       least = 32;
     nodes.forEach(([x, z], n) => {
       const d = Math.hypot(x - s[0], z - s[1]);
-      if (d < least) {
+      if (d < least && (!walkingOnly(s) || turns.has(n))) {
         least = d;
         best = n;
       }
