@@ -26,7 +26,15 @@ export const piece = (at: Vec, half: Vec, heading = 0): Piece => ({
 });
 
 /** A point of the piece, measured from its middle, as it lies in the world. */
-export function placed({ at, turn: [x, y, z, w] }: Pick<Piece, "at" | "turn">, [u, v, s]: Readonly<Vec>, to: Vec = [0, 0, 0]): Vec {
+export function placed({ at, turn }: Pick<Piece, "at" | "turn">, point: Readonly<Vec>, to: Vec = [0, 0, 0]): Vec {
+  // Read one by one: this runs for every point in the air, and unpacking a list is several times slower.
+  const x = turn[0],
+    y = turn[1],
+    z = turn[2],
+    w = turn[3],
+    u = point[0],
+    v = point[1],
+    s = point[2];
   // Twice the cross product of the axis and the point.
   const a = 2 * (y * s - z * v),
     b = 2 * (z * u - x * s),

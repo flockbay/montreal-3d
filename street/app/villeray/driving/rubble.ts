@@ -148,22 +148,29 @@ export function rubble(
   function write({ lot, points, normals }: Motion, move: (p: Vec, i: number, to: Vec) => void, turn?: (n: Vec, to: Vec) => void) {
     const { position, normal } = lot.heap.geometry.attributes as Record<string, T.BufferAttribute>;
     const own: Vec = [0, 0, 0],
-      to: Vec = [0, 0, 0];
+      to: Vec = [0, 0, 0],
+      places = position.array as Numbers,
+      faces = turn && (normal?.array as Numbers | undefined);
     for (let i = 0; i < lot.many; i++) {
+      const at = (lot.at + i) * 3;
       own[0] = points[3 * i];
       own[1] = points[3 * i + 1];
       own[2] = points[3 * i + 2];
       move(own, i, to);
-      (position.array as Numbers).set(to, (lot.at + i) * 3);
-      if (!turn || !normal) continue;
+      places[at] = to[0];
+      places[at + 1] = to[1];
+      places[at + 2] = to[2];
+      if (!faces) continue;
       own[0] = normals[3 * i];
       own[1] = normals[3 * i + 1];
       own[2] = normals[3 * i + 2];
-      turn(own, to);
-      (normal.array as Numbers).set(to, (lot.at + i) * 3);
+      turn!(own, to);
+      faces[at] = to[0];
+      faces[at + 1] = to[1];
+      faces[at + 2] = to[2];
     }
     lot.heap.sent(position, lot);
-    if (turn && normal) lot.heap.sent(normal, lot);
+    if (faces) lot.heap.sent(normal, lot);
   }
   const origin: Vec = [0, 0, 0];
 
