@@ -172,9 +172,10 @@ const { aroundCar, placeOf } = await import("./app/villeray/onfoot/seat.ts");
 const { obstacles } = await import("./app/villeray/driving/obstacles.ts");
 const sedan = { roof: [-1.2, 0.3], cabin: [-1.9, 1.1], belt: 0.95, wide: 0.9, height: 1.45 };
 /** A street with some cars, given as x, z and heading. */
-function kerb(cars, ways = {}) {
+function kerb(cars, ways = {}, marks) {
   const rows = cars.map(([x, z, h]) => Float32Array.from([x, 0, z, h, 0, 0, 0, 0]));
   const fleet = {
+    marks,
     row: (n) => rows[n],
     halves: [[2.3, 0.9]],
     heights: [1.45],
@@ -260,6 +261,19 @@ test("a car knocks the player over, who falls onto the ground, gets up and walks
       assert.ok(far < most * 1.15, `${far} m in frame ${i}`);
     }
   }
+});
+
+test("someone beside a dead car is led to another one, and back to it when there is none", () => {
+  const dead = new Set([0]);
+  const marks = { harm: (car) => (dead.has(car) ? { faults: { engine: 1 } } : undefined) };
+  const out = (cars) => {
+    const { who: one } = kerb(cars, {}, marks);
+    assert.ok(one.leave(0, from, 0));
+    while (one.doing) one.advance(1 / 60, rest, false, none);
+    return one.near(5);
+  };
+  assert.equal(out([[0, 0, 0], [6, 0, 0]]), 1);
+  assert.equal(out([[0, 0, 0]]), 0);
 });
 
 test("a wall beside the driver sends them out of the other door", () => {

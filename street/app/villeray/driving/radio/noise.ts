@@ -1,10 +1,11 @@
 import type { Noise } from "./receiver.ts";
 
 /** The hiss and whistle between two stations, made on the spot. */
-export function tuningNoise(): Noise {
+export function tuningNoise(): Noise & { under(loud: number): void } {
   let at: AudioContext | undefined,
     out: GainNode | undefined,
-    playing = false;
+    playing = false,
+    below = 0;
   function make() {
     at = new AudioContext();
     const long = 3 * at.sampleRate,
@@ -43,15 +44,25 @@ export function tuningNoise(): Noise {
       // A station that takes its time is waited for more quietly.
       out!.gain.setTargetAtTime(0.05, at!.currentTime + 0.7, 0.4);
     },
+    /** Lies under a station for as long as the radio is broken. */
+    under(loud) {
+      if (loud === below) return;
+      below = loud;
+      if (loud && !at) make();
+      if (playing) return;
+      if (loud) void at!.resume().catch(() => {});
+      to(loud, 0.2);
+      if (!loud) setTimeout(() => !playing && !below && void at?.suspend().catch(() => {}), 700);
+    },
     stop() {
       if (!playing) return;
       playing = false;
       out?.gain.cancelScheduledValues(at!.currentTime);
-      to(0, 0.09);
-      setTimeout(() => !playing && void at?.suspend().catch(() => {}), 700);
+      to(below, 0.09);
+      setTimeout(() => !playing && !below && void at?.suspend().catch(() => {}), 700);
     },
     wake() {
-      if (playing) void at?.resume().catch(() => {});
+      if (playing || below) void at?.resume().catch(() => {});
     },
     end() {
       playing = false;

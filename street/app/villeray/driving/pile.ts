@@ -1,6 +1,7 @@
 import { body, coast, type Body, type Driven } from "./car.ts";
 import { outline, touches, trace, type Outline, type Touch } from "./contact.ts";
 import type { Blow } from "./dents.ts";
+import { sag, type Faults } from "./faults.ts";
 import type { Fleet } from "./ride.ts";
 import { ease } from "./springs.ts";
 import { fall, lifted, tilt, toss, type Tilt } from "./tilt.ts";
@@ -38,6 +39,20 @@ export type Clash = {
   glass: boolean;
 };
 
+/** How a body lies on wheels of which some let it down: its height and its slopes to the nose and to the right. */
+function leaning(f: Faults | undefined, u: number, v: number, by: [number, number, number]) {
+  by[0] = by[1] = by[2] = 0;
+  if (!f) return by;
+  const fr = sag(f, 0),
+    fl = sag(f, 1),
+    br = sag(f, 2),
+    bl = sag(f, 3);
+  by[0] = -(fr + fl + br + bl) / 4;
+  by[1] = -(fr + fl - br - bl) / (4 * u);
+  by[2] = -(fr + br - fl - bl) / (4 * v);
+  return by;
+}
+
 /** The cars that push each other about, around someone at the wheel or without anyone. */
 export function pileup(
   fleet: Fleet,
@@ -63,6 +78,7 @@ export function pileup(
   const clashes: Clash[] = [];
   let clashing = 0;
   const myTilt = tilt();
+  const lean: [number, number, number] = [0, 0, 0];
   let me: Driven | undefined,
     myCar = -1,
     grip = 1;
@@ -106,6 +122,11 @@ export function pileup(
       still: 0,
       footing: fleet.row(car).slice(),
     });
+    // It may already lie on a flat tyre.
+    const [low, pitch, roll] = leaning(fleet.marks?.harm(car)?.faults, w.long * 0.6, w.wide * 0.8, lean);
+    w.footing[1] -= low;
+    w.footing[6] -= pitch;
+    w.footing[7] -= roll;
     trace(w.shape, w);
     awake.set(car, w);
     all.push(w);
@@ -163,7 +184,7 @@ export function pileup(
     blow.flat = !t.b;
     blow.round = t.round;
     const car = carOf(b);
-    fleet.marks.hit(car, sizeOf(car), blow);
+    fleet.marks.hit(car, sizeOf(car), blow, fleet.build?.(car));
     b.crush = fleet.marks.harm(car)?.crush;
   }
   /** What breaks before a car dents it, by the speed that it took. */
@@ -358,12 +379,13 @@ export function pileup(
         foot[6] += ((fr + fl - br - bl) / (4 * u) - foot[6]) * follow;
         foot[7] += ((fr + br - fl - bl) / (4 * v) - foot[7]) * follow;
         const tilted = fall(w.tilt, dt, u, v);
+        const [low, pitch, roll] = leaning(fleet.marks?.harm(w.car)?.faults, u, v, lean);
         row[0] = foot[0];
-        row[1] = foot[1] + lifted(w.tilt, u, v);
+        row[1] = foot[1] + low + lifted(w.tilt, u, v);
         row[2] = foot[2];
         row[3] = foot[3];
-        row[6] = foot[6] + w.tilt.pitch;
-        row[7] = foot[7] + w.tilt.roll;
+        row[6] = foot[6] + pitch + w.tilt.pitch;
+        row[7] = foot[7] + roll + w.tilt.roll;
         const moves = w.vx * w.vx + w.vz * w.vz > 0.003 || Math.abs(w.spin) > 0.03 || tilted;
         w.still = moves ? 0 : w.still + dt;
         if (w.still < 0.25) continue;

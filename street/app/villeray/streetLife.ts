@@ -30,6 +30,7 @@ import type { Passer } from "./driving/passing";
 import { crowd, type Crowd } from "./bustle/crowd";
 import { company, hero, type Company, type Dress, type Hero, type Person } from "./bustle/folk";
 import { signalLamps } from "./bustle/lamps";
+import { shining } from "./driving/faults";
 import { aimBeams, carLights, type Lit } from "./carLights";
 import { cityLamps, type CityLamps, type Spill } from "./cityLamps";
 import { abroad } from "./hours";
@@ -697,17 +698,19 @@ export function streetLife(
       const riders = folk ? about.bicycles() : [];
       bikesAbout.draw(riders);
       const own = ride?.footing;
-      const carLit = (row: Float32Array): Lit => {
+      const now = about.clock();
+      const carLit = (row: Float32Array, car: number): Lit => {
+        const lamps = fleet.marks?.harm(car)?.faults.lamps;
         const model = Math.floor(row[4]),
           [long, wide] = halves[model];
         const braking = row === own ? Boolean(ride!.helm.braking) : Math.floor(row[5] / 32) === 1;
-        return { x: row[0], y: row[1], z: row[2], heading: row[3], slope: row[6], long, wide, tall: heights[model], braking, own: row === own };
+        return { x: row[0], y: row[1], z: row[2], heading: row[3], slope: row[6], long, wide, tall: heights[model], braking, own: row === own, shine: lamps?.map((f) => shining(f, now)) };
       };
       beams.draw([
-        ...going.map((n) => carLit(ride && n === ride.car ? ride.footing : (pile.awake.get(n)?.footing ?? fleet.row(n)))),
+        ...going.map((n) => carLit(ride && n === ride.car ? ride.footing : (pile.awake.get(n)?.footing ?? fleet.row(n)), n)),
         ...riders.map(({ x, y, z, heading, slope }): Lit => ({ x, y, z, heading, slope, long: 0.62, wide: 0, tall: 1.7, braking: false })),
       ]);
-      aimBeams(own && carLit(own));
+      aimBeams(own && carLit(own, ride!.car));
       lamps!.show(x, z, phone ? 85 : 125, about.clock());
       return honks.map(({ kind, slot, x, z }) => ({ id: slot, x, z, bell: kind === "bicycle" }));
     },

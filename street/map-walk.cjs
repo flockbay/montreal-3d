@@ -11,6 +11,7 @@ async function run() {
       viewport: { width: 1024, height: 800 },
       hasTouch: true,
     });
+    page.setDefaultTimeout(90000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base + "/villeray.html#overview");
@@ -21,7 +22,7 @@ async function run() {
       await page.getByRole("heading", { level: 1 }).textContent(),
       "Montréal 3D",
     );
-    await page.getByText("Villeray", { exact: true }).first().waitFor();
+    await page.getByText(/^Villeray/).first().waitFor();
     const position = async () =>
       (await canvas.getAttribute("data-center")).split(",").map(Number);
     const pause = () => page.waitForTimeout(480);

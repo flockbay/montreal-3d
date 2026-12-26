@@ -1395,3 +1395,19 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** Lamps stand where a rule puts them along the streets, not where the city's inventory has them, and all are drawn as 3000 K LED. Light from lamps passes through trees and cars. A moon that is almost full rises every night. The mini was so busy that drives in a window went from sixty to thirty frames a second with and without this work, so how even a drive through dusk is stays open. No real phone was tried.
 
 **Next test.** Xavier drives through dusk on a phone.
+
+<a id="broken-cars"></a>
+
+## 2026-12-25 | Can crashes break a car part by part, each with its own way to drive, until it stops for good?
+
+**Question.** A crash dented a car and little else. Xavier wants the kind of accident to decide how it drives afterwards, up to a car that no longer runs.
+
+**Method.** [`faults.ts`](street/app/villeray/driving/faults.ts) reads where, how hard and against what a car was hit, and shares the blow among radiator, engine or battery, four wheels with their tyres, four lamps, steering, brakes, gearbox, drive shaft, horn and radio. Below 3 m/s nothing breaks. A heavier class takes more. What is broken then changes the numbers that [the car](street/app/villeray/driving/car.ts) already drives by, such as power, grip per wheel, play and pull, and sound, rumble and smoke read the same record. Any car on the street keeps its record, so one that is taken over keeps its faults.
+
+**Outcome.** A sedan is dead after 8 head-on hits against a wall at 29 km/h, 3 at 50, 2 at 72 or 1 at 119. A truck needs 7 at 50 km/h. A flat tyre pulls and thumps, a worn engine misses and stalls, a dead one lets the car roll to a stop. At night a hit corner loses its lamp and that half of the beam. A hint then offers another car or a repair.
+
+**What failed first.** An engine killed by the first blow never coughed, because only a running engine could die. Electric cars were nearly immune to hits from the front. Steam looked right beside a standing car and vanished at speed, where the wind has to draw it into a plume. Someone who left a dead car was offered the same car again.
+
+**Limitations.** The shares and thresholds were tuned in simulation and by looking. Nobody has yet listened to the sounds, felt the rumble or tried a real phone.
+
+**Next test.** Xavier wrecks a compact, an electric car and a truck with the DualSense and says which fault was unclear.
