@@ -28,6 +28,7 @@ from typing import Callable
 
 from neighbourhood import area, seam
 from neighbourhood.area import AREA_RUNS, BESIDE, CITY, DATA, MAP, PHOTO, PLACE, PUBLIC, ROOT, WORK
+from neighbourhood.drawn import CREDITS, DRAWN, credits, earlier
 
 GEO = ["geopandas", "rasterio", "scipy", "opencv-python-headless"]
 STREET = WORK / "street"
@@ -203,11 +204,22 @@ def node(script, *arguments):
     return lambda: call(["node", script, *map(str, arguments)], ROOT / "street", across)
 
 
+def keep_drawn():
+    """Drawn homes that only the viewer's folder has, as in a fresh work folder, become the build's own again."""
+    facades = DISTRICT / "facades.bin"
+    if not DRAWN.exists() and earlier(facades):
+        put(facades, DRAWN)
+
+
 def publish():
-    """The first form of the files that later steps correct, and an empty list of drawn homes."""
+    """The first form of the files that later steps correct, the homes drawn from photos and a place for their credits."""
     for name in ("district", "streets", "shops"):
         put(WORK / f"public/{name}.bin", DISTRICT / f"{name}.bin")
-    (DISTRICT / "facades.bin").write_bytes(gzip.compress(b"[]", 9, mtime=0))
+    if DRAWN.exists():
+        put(DRAWN, DISTRICT / "facades.bin")
+    else:
+        (DISTRICT / "facades.bin").write_bytes(gzip.compress(b"[]", 9, mtime=0))
+    CREDITS.write_text(credits())
 
 
 def steps():
@@ -257,7 +269,7 @@ def steps():
     step("markings", [MAP, BESIDE], [WORK / "markings/markings.json"])
     step("signs", [MAP, BESIDE, WORK / "cycling/routes.json", WORK / "markings/markings.json"], [first[1]])
     step("shops", [outlines], [first[2]])
-    step("publish", first, [district, streets, shops, facades], act=publish)
+    step("publish", first + [DRAWN] * DRAWN.exists(), [district, streets, shops, facades], act=publish)
     step("street_names", [MAP, streets], [streets], geo=True)
     step("home_heights", [district, facades, surface, ground], [district])
     step("side_walls", [district, facades], [district])
@@ -300,6 +312,7 @@ if __name__ == "__main__":
     if area.PILOT:
         # Its sources were gathered one by one, and its homes are drawn from photos.
         raise SystemExit("Villeray is built step by step: set BUILD_FOLDER and run one script at a time")
+    keep_drawn()
     plan = steps()
     names = [s.name for s in plan]
     if asked.last:
