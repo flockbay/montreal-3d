@@ -583,9 +583,6 @@ export function streetLife(
       const site = yards?.pick(ray, limit);
       return site && { site, date: listed!.date, live: listed!.live };
     },
-    /** The street works within so many metres, nearest first. */
-    worksNear: (x: number, z: number, reach: number) =>
-      (yards?.around(x, z, reach) ?? []).map((site) => ({ site, date: listed!.date, live: listed!.live })),
     /** Takes what a car touches of the street works out of its way. */
     struck: (by: Body) => loose?.struck(by) ?? [],
     /** Sends something light flying before a car. */
