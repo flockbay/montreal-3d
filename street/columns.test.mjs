@@ -37,3 +37,21 @@ test("the map comes back number for number in far fewer bytes", () => {
     assert.ok(share < 0.85, `${name} ${share}`);
   }
 });
+
+test("keeps fractions as plain doubles beside records of mixed values", async () => {
+  const { setFlagsFromString } = await import("node:v8");
+  setFlagsFromString("--allow-natives-syntax");
+  const doubles = new Function("a", "return %HasDoubleElements(a)");
+  const value = {
+    mixed: Array.from({ length: 2000 }, (_, i) => ["name " + i, i / 4, null]),
+    points: Array.from({ length: 2000 }, (_, i) => [i / 10 + 0.1, i / 8]),
+    counts: [[1, 2], [3, 4]],
+    heights: Array.from({ length: 200 }, (_, i) => i / 10),
+  };
+  const read = fromColumns(toColumns(value));
+  // Comparing comes last: code that reads lists of both sorts may turn one into the other.
+  assert.deepEqual(read.points.flatMap((point, i) => (doubles(point) ? [] : [i])), []);
+  assert.ok(doubles(read.heights));
+  assert.ok(!doubles(read.counts[0]));
+  assert.deepEqual(read, value);
+});

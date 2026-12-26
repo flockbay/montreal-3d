@@ -62,10 +62,26 @@ function numbersOf(bytes: Uint8Array, [at, size, count, back, planes]: Run) {
   return out;
 }
 
+/**
+ * Fills a list with fractions alone. Chrome settles how the lists made and filled by one piece of
+ * code keep their items. Lists of fractions made here, away from those that also hold words, keep
+ * the bare numbers. Elsewhere each fraction would be an object of its own.
+ */
+function fractions(length: number, read: (i: number) => unknown): unknown[] {
+  const list = new Array(length);
+  for (let i = 0; i < length; i++) list[i] = read(i);
+  return list;
+}
+
 export function fromColumns(bytes: Uint8Array): unknown {
   const size = new DataView(bytes.buffer, bytes.byteOffset).getUint32(4, true);
   const places: Place[] = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + size)));
   const body = bytes.subarray(8 + size);
+  const lone = ({ shapes }: Place) => shapes.length === 1 && shapes[0] === "number";
+  // Whole numbers take half the room of fractions, so a few fractions among them stay objects.
+  const mostly = (items: number[]) =>
+    items.every((at) => lone(places[at])) &&
+    items.filter((at) => places[at].decimals || places[at].odd).length * 3 >= Math.max(1, items.length);
   const readers = places.map((place) => {
     const { shapes, words, odd, item, name } = place;
     const run = (r?: Run) => r && numbersOf(body, r);
@@ -80,6 +96,9 @@ export function fromColumns(bytes: Uint8Array): unknown {
       t = 0;
     const known = shapes.map((shape) =>
       typeof shape === "object" && !Array.isArray(shape) ? Object.entries(shape) : [],
+    );
+    const fractional = shapes.map((shape) =>
+      Array.isArray(shape) ? mostly(shape) : shape === "list" && item !== undefined && mostly([item]),
     );
     return (): unknown => {
       const which = kinds ? kinds[k++] : 0,
@@ -96,6 +115,7 @@ export function fromColumns(bytes: Uint8Array): unknown {
         case "false":
           return false;
         case "list": {
+          if (fractional[which]) return fractions(sizes[s++], readers[item!]);
           const list = new Array(sizes[s++]),
             read = readers[item!];
           for (let i = 0; i < list.length; i++) list[i] = read();
@@ -108,6 +128,7 @@ export function fromColumns(bytes: Uint8Array): unknown {
         }
       }
       if (Array.isArray(shape)) {
+        if (fractional[which]) return fractions(shape.length, (i) => readers[shape[i]]());
         const tuple = new Array(shape.length);
         for (let i = 0; i < shape.length; i++) tuple[i] = readers[shape[i]]();
         return tuple;
