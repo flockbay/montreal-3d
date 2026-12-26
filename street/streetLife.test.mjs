@@ -168,6 +168,7 @@ test("heavy vehicles stand on twin rear wheels under the back, with their headli
       assert.ok(model, name);
       const [length, , height] = model.size;
       assert.ok(length > 6 && height > 2.7, `${name} ${model.size}`);
+      assert.equal(model.cab.entry, name.endsWith("bus") ? "right" : undefined, name);
       assert.ok(model.lamps > 0.6 && model.lamps < 1.2, `${name} ${model.lamps}`);
       const back = corners(model.levels[1]).filter((v) => v[3] === parts.tyre && v[0] < 0);
       const sides = back.map((v) => Math.abs(v[2]) / metre(model));

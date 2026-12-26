@@ -105,7 +105,7 @@ type Packed = {
   /** The model it stands in for, now and then. */
   instead?: string;
   /** The place of the driver, where the roof of the whole does not tell. */
-  cab?: Pick<Shape, "roof" | "cabin" | "belt" | "height">;
+  cab?: Pick<Shape, "roof" | "cabin" | "belt" | "height"> & { entry?: "right" };
   /** The one of its kind that looks best from the seat of its driver. */
   finest?: boolean;
   /** Up to which height the sills and arches are of black plastic. */
