@@ -21,9 +21,10 @@ const beside = 5;
 function start(changed: () => void) {
   const kept = keptRadio(),
     before = stations.findIndex(({ id }) => id === kept?.station);
+  const noise = tuningNoise();
   const set = receiver({
     element: new Audio(),
-    noise: tuningNoise(),
+    noise,
     active: () => navigator.userActivation?.hasBeenActive !== false,
     changed: () => {
       radio.heard = set.state === "playing";
@@ -45,7 +46,7 @@ function start(changed: () => void) {
     now: () => performance.now(),
     later,
   });
-  return { set, knob };
+  return { set, knob, noise };
 }
 const turns: Record<Turn, (knob: Dial) => void> = {
   hold: (k) => k.hold(),
@@ -80,7 +81,7 @@ export default function Radio({
     const forget = heedKnob((turn) => {
       set.wake();
       turns[turn](knob);
-    });
+    }, () => !left && redraw((n) => n + 1));
     const wake = () => set.wake();
     const touches = ["pointerup", "touchend", "keydown"];
     for (const act of touches)
@@ -123,6 +124,9 @@ export default function Radio({
   const station = stations[knob?.at ?? usual],
     open = Boolean(driving && knob?.open),
     playing = set?.state === "playing";
+  // A radio that was knocked about crackles under the music.
+  const grit = driving && playing ? radio.rough * 0.09 : 0;
+  useEffect(() => parts.current?.noise.under(grit), [grit]);
   const mount = open || playing ? station.mount : undefined;
   useEffect(() => {
     sing(undefined);

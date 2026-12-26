@@ -7,7 +7,7 @@ import { Placards, type signFaces } from "./placards";
 import { busPlate, faceAt, hangNames, hangSigns, parkBoard, type SignPlan } from "./signPosts";
 import { sidewalkRise } from "./slabs";
 import type { Reflections } from "./reflections";
-import { weathered } from "./weathered";
+import { beaded, weathered } from "./weathered";
 import type { StreetThing, Spot as Place } from "./driving/loose";
 import type { Knocked } from "./driving/posts";
 import type { Part } from "./driving/rubble";
@@ -141,7 +141,7 @@ export function outfit(
   objects.castShadow = objects.receiveShadow = true;
   const placards = new T.Mesh(
     emptySurface(),
-    new T.MeshLambertMaterial({ map: faces.map }),
+    beaded(new T.MeshLambertMaterial({ map: faces.map })),
   );
   placards.receiveShadow = true;
   const cable = cableMaterial();

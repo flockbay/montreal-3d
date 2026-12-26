@@ -114,6 +114,7 @@ vec3 chamfered(vec3 normal) {
 
 const behindGlass = `
 vec3 lamplight=vec3(0.);
+vec4 homeNow=vec4(0.);
 float paneDice(vec2 p) { return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453); }
 vec3 inWorld(vec3 v) { return (vec4(v,0.)*viewMatrix).xyz; }
 // The room behind a pane: walls, floor and ceiling where the line of sight meets them.
@@ -142,7 +143,10 @@ vec3 roomBehind(vec2 spot, vec3 out_, vec3 look, vec2 own) {
   // Here and there somebody left a lamp on.
   float lamp=step(.88,fract(dice*43.7));
   vec2 bulb=vec2((at.x-low.x)/(high.x-low.x)-.3-.4*fract(dice*19.),at.y-1.15);
-  lamplight=lamp*tone*vec3(1.,.74,.44)*(.045+.4*exp(-6.*dot(bulb,bulb)));
+  float glow=exp(-6.*dot(bulb,bulb));
+  lamplight=lamp*tone*vec3(1.,.74,.44)*(.045+.4*glow);
+  // After dark a home is lit when somebody is in, and a screen flickers low on a wall.
+  if (nightNow.y>0.) lamplight=mix(lamplight,vec3(0.),nightNow.y)+tone*(homeNow.rgb*(.5+1.5*glow)+homeNow.a*screenBlue*(.16+.5*exp(-3.*dot(bulb+vec2(0.,.7),bulb+vec2(0.,.7)))));
   return tone*(.05+.34*exp(-at.z*.62));
 }
 vec3 behindGlass(int kind) {
@@ -155,17 +159,21 @@ vec3 behindGlass(int kind) {
   float shade=.45+.55*smoothstep(0.,.16,edge);
   vec3 out_=normalize(inWorld(cross(dFdx(-vViewPosition),dFdy(-vViewPosition))));
   vec3 place=cameraPosition-inWorld(vViewPosition);
+  vec3 beside=normalize(cross(vec3(0.,1.,0.),out_)+1e-5);
+  homeNow=windowLight(place-(spot.x-.5*paneSize.x)*beside-vec3(0.,spot.y-.5*paneSize.y,0.),out_);
+  // What hangs in a window lets some of the light through.
+  vec3 through=.42*shade*(homeNow.rgb+.5*homeNow.a*screenBlue);
   vec3 room=abs(out_.y)>.3 ? vec3(.03) : roomBehind(spot,out_,normalize(inWorld(-vViewPosition)),floor((place.xz-(spot.x-.5*paneSize.x)*normalize(cross(vec3(0.,1.,0.),out_)).xz)*2.+.5)+floor(place.y-spot.y));
   room=mix(vec3(.032,.033,.033),room,1.-smoothstep(.02,.12,fwidth(spot.x)));
   vec3 cloth=vec3(.52,.49,.44), lamps=lamplight;
   lamplight=vec3(0.);
-  if (kind==1) return shade*slats*vec3(.5,.49,.46);
-  if (kind==2) { if (p.y>.42) return shade*slats*vec3(.5,.49,.46); lamplight=lamps; return room; }
-  if (kind==3) { if (abs(p.x-.5)>.27+.03*p.y) return shade*folds*cloth; lamplight=lamps; return room; }
-  if (kind==4) return shade*folds*vec3(.47,.47,.46);
-  if (kind==5) { if (p.y>.6) return shade*vec3(.55,.52,.46); lamplight=lamps; return room; }
+  if (kind==1) { lamplight=through*slats*slats; return shade*slats*vec3(.5,.49,.46); }
+  if (kind==2) { if (p.y>.42) { lamplight=through*slats*slats; return shade*slats*vec3(.5,.49,.46); } lamplight=lamps; return room; }
+  if (kind==3) { if (abs(p.x-.5)>.27+.03*p.y) { lamplight=through*folds*folds; return shade*folds*cloth; } lamplight=lamps; return room; }
+  if (kind==4) { lamplight=1.3*through*folds*folds; return shade*folds*vec3(.47,.47,.46); }
+  if (kind==5) { if (p.y>.6) { lamplight=through; return shade*vec3(.55,.52,.46); } lamplight=lamps; return room; }
   if (kind==6) return room*1.2;
-  if (kind==7) return shade*vec3(.33,.35,.35);
+  if (kind==7) { lamplight=.8*through; return shade*vec3(.33,.35,.35); }
   if (kind==8) {
     // Seen from across the street: goods along the bottom, a lit ceiling at the back.
     float rows=smoothstep(.75,.0,spot.y);
@@ -173,7 +181,10 @@ vec3 behindGlass(int kind) {
     float pick=fract(sin(dot(cell+floor(paneSize*37.),vec2(12.99,78.23)))*43758.5);
     vec3 goods=mix(vec3(.17,.12,.08),mix(vec3(.2,.21,.2),vec3(.21,.08,.06),step(.6,pick)),pick);
     vec3 far=mix(vec3(.05,.045,.04),vec3(.13,.105,.075),smoothstep(.35,1.,p.y)*(.6+.4*step(.5,fract(spot.x/1.3))));
-    return mix(far,goods*(.5+.7*pick),rows*.8)*(.6+.4*shade);
+    vec3 seen=mix(far,goods*(.5+.7*pick),rows*.8)*(.6+.4*shade);
+    float own=paneDice(floor(place.xz/9.));
+    lamplight=nightNow.y*mix(.12,1.,shopOpen(own))*(seen*2.6+.05)*vec3(1.,.86,.66);
+    return seen;
   }
   lamplight=lamps;
   return room;
@@ -312,7 +323,7 @@ export function surfaceMaterial(tiles: T.DataArrayTexture) {
             across=mix(across,max(leaves,0.),leafy*.75);
             across=mix(vec3(.14,.14,.14),across,smoothstep(-.4,.2,up));
             float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),5.);
-            outgoingLight=mix(outgoingLight,vec3(0.),grazing)+across*(.12+.75*grazing)+lamplight;
+            outgoingLight=mix(outgoingLight,vec3(0.),grazing)+across*dayNow.rgb*(.12+.75*grazing)+lamplight;
             outgoingLight+=sunOn(reflectedLight.directDiffuse,diffuseColor.rgb)*pow(max(0.,dot(normalize(inWorld(eye)),reflect(-sunFrom,bent))),900.)*2.5;
           }
           #include <opaque_fragment>`,

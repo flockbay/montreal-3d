@@ -9,6 +9,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { frontHeight, search, type Place, type Point } from "./geo";
 import { frontDoor, startSpot } from "./landing";
@@ -16,6 +17,7 @@ import { gazeNow } from "./driving/gaze";
 import Afoot from "./onfoot/Afoot";
 import { isQuiet, setQuiet } from "./driving/quiet";
 import { keptRadio, onRadio, turnRadio } from "./driving/radio/knob";
+import { namesOf, type Part } from "./driving/faults";
 import { start, type Dials, type Helmed, type Scene } from "./scene";
 import {
   evidenceLabel,
@@ -33,6 +35,7 @@ import {
   plateUnits,
   plateWidth,
 } from "./parkingSigns";
+import { Clock, PausedHour, TimeOfDay } from "./TimeOfDay";
 import { seasonalLink, seasons, seasonFrom, type Season } from "./seasons";
 import s from "./map.module.css";
 
@@ -53,7 +56,7 @@ const icons = {
   down: "M5 9l7 7 7-7",
   arrow: "M4 12h16 M14 6l6 6-6 6",
   car: "M3 17v-4l2.2-5.4A2 2 0 0 1 7 6.3h10a2 2 0 0 1 1.8 1.3L21 13v4z M3 13h18 M5 17v2 M19 17v2 M7 15h.5 M16.5 15h.5",
-  map: "M9 4 3 6.5v13.5L9 17.500l6 2.500 6-2.500V4l-6 2.500z M9 4v13.500 M15 6.500V20",
+  map: "M9 4 3 6.5v13.5L9 17.500l6 2.5 6-2.500V4l-6 2.500z M9 4v13.5 M15 6.500V20",
   leave: "M14 4h5v16h-5 M4 12h10 M10 8l4 4-4 4",
   sound: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z M15.5 9a4.2 4.2 0 0 1 0 6 M18 6.5a7.8 7.8 0 0 1 0 11",
   silent: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z M16 9.5l5 5 M21 9.5l-5 5",
@@ -222,9 +225,11 @@ function Pause({
   device,
   gaze,
   hurt,
+  canvas,
   afoot = false,
 }: {
   scene: Scene;
+  canvas: RefObject<HTMLCanvasElement | null>;
   device: Helmed["device"];
   gaze: Helmed["gaze"];
   hurt: boolean;
@@ -280,6 +285,21 @@ function Pause({
             </button>
           </dd>
         </div>
+        <PausedHour
+          canvas={canvas}
+          scene={scene}
+          sides={
+            held ? (
+              <>
+                <Button on={device} sign="brake" />
+                <Button on={device} sign="gas" />
+              </>
+            ) : (
+              <kbd>T</kbd>
+            )
+          }
+          middle={held && <Button on={device} sign="back" />}
+        />
       </dl>
       <div className={s.choices}>
         <button autoFocus onClick={() => scene.pause(false)}>
@@ -297,13 +317,54 @@ function Pause({
     </div>
   );
 }
+/** A small car from above with its hurt parts. */
+function Damage({ sign }: { sign: number }) {
+  const hurt = namesOf(sign),
+    how = (part: Part) => ({ "data-bad": hurt.find((h) => h.part === part)?.bad ?? 0 });
+  return (
+    <svg
+      className={s.damage}
+      viewBox="0 0 22 34"
+      role="img"
+      aria-label={`Damage: ${hurt.map(({ part, bad }) => `${part} ${bad > 1 ? "broken" : "hurt"}`).join(", ")}`}
+    >
+      <path d="M6.5 5.5Q7 2 11 2t4.5 3.5L16 11v18q0 3-5 3t-5-3V11Z" />
+      <path d="M8 25.500h6M7.5 14.500q3.5-1.8 7 0" />
+      <rect {...how("engine")} x="7.8" y="4.2" width="6.4" height="6.2" rx="1.6" />
+      <path {...how("steering")} d="M3.5 7.800h3M15.5 7.800h3" />
+      <path {...how("gearbox")} d="M11 16.500v7" />
+      <path {...how("brakes")} d="M3.5 26h3M15.5 26h3" />
+      <rect {...how("front left wheel")} x="1" y="5" width="3.2" height="6.6" rx="1.3" />
+      <rect {...how("front right wheel")} x="17.8" y="5" width="3.2" height="6.6" rx="1.3" />
+      <rect {...how("rear left wheel")} x="1" y="22.8" width="3.2" height="6.6" rx="1.3" />
+      <rect {...how("rear right wheel")} x="17.8" y="22.8" width="3.2" height="6.6" rx="1.3" />
+    </svg>
+  );
+}
+/** What someone can still do in a car that will never run again. */
+function Dead({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
+  const held = device !== "keys";
+  return (
+    <div className={s.dead} role="status">
+      <strong>The engine is dead</strong>
+      <button onClick={() => scene.door()}>
+        {held ? <Button on={device} sign="door" /> : <kbd>E</kbd>} Take another car
+      </button>
+      <button onClick={() => scene.repair()}>
+        {held ? <Button on={device} sign="pause" /> : <kbd>P</kbd>} Repair it
+      </button>
+    </div>
+  );
+}
 /** The controls of a car: a pad for one thumb, pedals for the other, or a reminder of the keys. */
 function Wheel({
   scene,
-  helmed: { device, paused, silent, gaze, hurt },
+  helmed: { device, paused, silent, gaze, hurt, dead },
+  canvas,
   children,
 }: {
   scene?: Scene;
+  canvas: RefObject<HTMLCanvasElement | null>;
   helmed: Helmed;
   children: ReactNode;
 }) {
@@ -342,7 +403,7 @@ function Wheel({
         {children}
       </div>
       {scene && paused ? (
-        <Pause scene={scene} device={device} gaze={gaze} hurt={hurt} />
+        <Pause scene={scene} device={device} gaze={gaze} hurt={hurt} canvas={canvas} />
       ) : (
         <>
           <p className={s.keys} key={device} data-pad={held}>
@@ -375,6 +436,7 @@ function Wheel({
               </>
             )}
           </p>
+          {scene && dead && <Dead scene={scene} device={device} />}
           {silent && (
             <p className={s.silent} role="status">
               Tap the screen or press a key to hear the car
@@ -467,6 +529,8 @@ export default function Viewer() {
     device: "keys",
     paused: false,
     hurt: false,
+    sign: 0,
+    dead: false,
     silent: false,
     gaze: gazeNow(),
     afoot: false,
@@ -739,7 +803,9 @@ export default function Viewer() {
         </svg>
         <div>
           <h1>Montréal 3D</h1>
-          <small>Villeray</small>
+          <small>
+            Villeray <Clock canvas={canvas} scene={scene} />
+          </small>
         </div>
       </div>
       <div className={s.tools}>
@@ -880,6 +946,7 @@ export default function Viewer() {
           ) : panel === "layers" ? (
             <>
               <h2>Map layers</h2>
+              {scene && <TimeOfDay canvas={canvas} scene={scene} />}
               {tour?.trial && (
                 <button
                   className={s.nearest}
@@ -1442,7 +1509,7 @@ export default function Viewer() {
         </button>
       )}
       {driving && !error && (
-        <Wheel scene={scene} helmed={helmed}>
+        <Wheel scene={scene} helmed={helmed} canvas={canvas}>
           <output
             className={s.speed}
             aria-label="Speed"
@@ -1454,6 +1521,7 @@ export default function Viewer() {
             <small>{scene ? "km/h" : "Loading…"}</small>
             <em aria-label="Gear">1</em>
           </output>
+          {helmed.sign > 0 && <Damage sign={helmed.sign} />}
           {controls}
           <button
             title="Get out (E)"
@@ -1474,7 +1542,7 @@ export default function Viewer() {
             <Hush />
           </div>
           {helmed.paused ? (
-            <Pause scene={scene} device={helmed.device} gaze={helmed.gaze} hurt={false} afoot />
+            <Pause scene={scene} canvas={canvas} device={helmed.device} gaze={helmed.gaze} hurt={false} afoot />
           ) : (
             <Afoot
               scene={scene}

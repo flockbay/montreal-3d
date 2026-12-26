@@ -2,7 +2,11 @@ import { tourFrames } from "./trial";
 import { addressOf, forget, keep, live, type Keepsake, type Stance } from "./keepsake";
 import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
-import { daylight, skyDome, type Sky } from "./light";
+import { daylight } from "./light";
+import { skyDome } from "./sky";
+import { daytime } from "./daytime";
+import { clockFace, hourFrom } from "./hours";
+import type { Told } from "./TimeOfDay";
 import { Sight } from "./sight";
 import { castHidden, fixtures, screenOff } from "./screened";
 import { breath } from "./breath";
@@ -48,7 +52,7 @@ import { lumber, type Lumber } from "./driving/lumber";
 import { lightThings } from "./driving/loose";
 import { pileup, type Pile } from "./driving/pile";
 import { carToTake, ride, type Ride } from "./driving/ride";
-import { notches, radio, turnRadio } from "./driving/radio/knob";
+import { notches, radio, roughen, turnRadio } from "./driving/radio/knob";
 import { carSound, noSound, type CarSound } from "./driving/sound";
 import { views, type Bulk, type Shot } from "./driving/follower";
 import { turnBetween } from "./driving/springs";
@@ -125,6 +129,9 @@ export type Helmed = {
   silent: boolean;
   /** The game is paused, and the car has been in a crash. */
   hurt: boolean;
+  /** The hurt parts of the car as one number, and whether it will never run again. */
+  sign: number;
+  dead: boolean;
   gaze: Gaze;
   /** The player goes on foot, and whether there is a car to get into. */
   afoot: boolean;
@@ -246,7 +253,6 @@ export async function start(
   render.shadowMap.enabled = true;
   render.shadowMap.type = T.PCFShadowMap;
   render.shadowMap.autoUpdate = false;
-  castHidden(render);
   const sight = new Sight();
   const camera = new T.PerspectiveCamera(48, 1, 0.2, 9500);
   // Whether the last frame moved. What is built in the background then makes way.
@@ -262,6 +268,7 @@ export async function start(
     opening = true,
     frames = 0;
   const light = daylight(frail ? 1024 : phone ? 2048 : 4096);
+  castHidden(render, light.cast);
   const lens = film(render, phone);
   const poised = (part: T.Object3D) => {
     part.traverse((o) => {
@@ -519,6 +526,7 @@ export async function start(
       light.renew();
       refresh();
     },
+    life.spill,
   );
   world.add(fronts);
   life.bikes.then((places) => {
@@ -586,7 +594,8 @@ export async function start(
   // Whether a button holds the radio open, and how slowly time runs meanwhile.
   let tuning = false,
     lull = 1;
-  const leaned = notches();
+  const leaned = notches(),
+    pedalled = notches();
   /** The radio follows the hands: the arrow to the left holds it open, as in Grand Theft Auto. */
   function tuneBy(now: Hands | undefined) {
     const held = Boolean(wheel && !paused && now && now.cross[0] < 0);
@@ -602,6 +611,8 @@ export async function start(
     paused: false,
     silent: false,
     hurt: false,
+    sign: 0,
+    dead: false,
     gaze: gazeNow(),
     afoot: false,
     offered: false,
@@ -611,6 +622,8 @@ export async function start(
     helmed.device = device;
     helmed.paused = paused;
     helmed.hurt = paused && Boolean(wheel && life.street()?.fleet.marks?.harm(wheel.at.car));
+    helmed.sign = wheel?.at.sign ?? 0;
+    helmed.dead = wheel?.at.dead ?? false;
     helmed.gaze = gazeNow();
     helmed.afoot = Boolean(foot);
     helmed.offered = Boolean(foot && !foot.doing) && offer !== undefined;
@@ -667,6 +680,10 @@ export async function start(
         gaze({ speed: beside(gazeNow().speed, press === "less" ? -1 : 1) });
       else if (paused && (press === "up" || press === "down"))
         gaze({ flipped: !gazeNow().flipped });
+      else if (paused && press === "back") hour.hold(!day.clock.still);
+    // While the streets stand still, the pedals turn the clock.
+    const pressed = pedalled(paused ? hands.gas - hands.brake : 0);
+    if (pressed) hour.turn(pressed === "next" ? 1 : -1);
     if (hands.busy || had?.busy) turn();
   }
   // While one is there, the page listens to it even when nothing needs drawing.
@@ -693,62 +710,48 @@ export async function start(
   // Whether the view changed since a picture of it was kept.
   let unkept = true;
   const params = new URLSearchParams(location.search);
-  const weather: Record<
-    Season,
-    { sky: Sky; sun: string; height: number; power: number; fill: number }
-  > = {
-    spring: {
-      sky: "summer",
-      sun: "#fff6ea",
-      height: 44,
-      power: 6.2,
-      fill: 0.62,
+  const day = daytime(light, dome, lens.look, hourFrom(params.get("hour")) ?? resumed?.hour);
+  day.clock.still = params.get("clock") === "off";
+  let minute = "";
+  /** Tells the page the time in the streets, each minute of it. */
+  function tellHour() {
+    life.keepHours(day.clock.hour);
+    const now = clockFace(day.clock.hour) + day.clock.still;
+    if (now === minute) return;
+    minute = now;
+    canvas.dispatchEvent(new CustomEvent<Told>("hour", { detail: hour.now() }));
+  }
+  const hour = {
+    now: (): Told => ({ hour: day.clock.hour, still: day.clock.still }),
+    choose(to: number) {
+      day.choose(to);
+      light.renew();
+      tellHour();
+      refresh();
     },
-    summer: {
-      sky: "summer",
-      sun: "#fff4e4",
-      height: 48,
-      power: 8.5,
-      fill: 0.37,
+    /** Goes some hours on or back, to a full one. */
+    turn(by: number) {
+      const at = day.clock.hour;
+      this.choose(by > 0 ? Math.floor(at + 1e-6) + by : Math.ceil(at - 1e-6) + by);
     },
-    autumn: {
-      sky: "winter",
-      sun: "#ffdcb0",
-      height: 29,
-      power: 6.9,
-      fill: 0.4,
-    },
-    winter: {
-      sky: "winter",
-      sun: "#ffe9d2",
-      height: 23,
-      power: 4.6,
-      fill: 0.55,
+    /** Stops the clock or lets it run. */
+    hold(still: boolean) {
+      day.clock.still = still;
+      tellHour();
     },
   };
   let current: Season = "summer";
   function setSeason(season: Season) {
     current = season;
-    const { sky, sun, height, power, fill } = weather[season];
-    light.set(sky, height, sun, power, fill);
-    dome.show(sky).catch(() => console.warn("Sky unavailable"));
-    dome.uniforms.strength.value = 1.15;
-    lens.look.sunWay.copy(light.direction);
-    // Far things take on the colour of the sky low above them.
-    if (sky === "summer") lens.look.air.setRGB(0.66, 0.79, 0.95);
-    else lens.look.air.set("#cfd6da");
-    lens.look.glow.set(sky === "summer" ? "#f1ecdf" : "#ffe9c8");
-    lens.look.exposure = 1.42;
-    lens.look.adapt = 0.85;
-    if (season === "winter") lens.look.white.set(1.0, 1.0, 1.01);
-    else lens.look.white.set(1.01, 1.0, 0.975);
+    day.set(season);
+    tellHour();
     center = [Infinity, Infinity];
     trees.setSeason(season);
     paths.snow.value = season === "winter" ? 1 : 0;
     architecture.setWinter(season === "winter");
     fronts.setWinter(season === "winter");
     far?.setWinter(season === "winter");
-    life.setSeason(season, sky);
+    life.setSeason(season, day.sky);
     const turf = paths.grassTint.value;
     if (season === "autumn") turf.setRGB(1.16, 0.96, 0.82);
     else if (season === "spring") turf.setRGB(0.97, 1.08, 0.95);
@@ -1175,6 +1178,8 @@ export async function start(
           render.domElement.height,
       );
     if (trees.visible) trees.look(sight, dirty);
+    // The light of the lamps has its own small share of a frame, as it leaves no shadow to renew.
+    if (life.lightUp(t.x, t.z, opening ? 6 : day.light.lamps > 0 ? 1.2 : 0.5)) lens.reset();
     if (dirty) {
       // The fronts and the street are dressed in turns, each within a frame.
       if (!arrived) {
@@ -1216,7 +1221,7 @@ export async function start(
       ]);
     }
     lit = true;
-    const casting = light.refresh(render, work.waiting(), motion.moving);
+    const casting = light.refresh(render, work.waiting(), motion.moving || (life.playing() && !paused));
     if (casting) lens.reset();
     if (dirty || casting || cast) hideUnseen(knowing, camera, casting);
     cast = casting;
@@ -1231,6 +1236,7 @@ export async function start(
       keep(sessionStorage, canvas, {
         address: addressOf(location),
         season: current,
+        hour: day.clock.hour,
         stance: stance(),
       });
     }
@@ -1314,22 +1320,24 @@ export async function start(
       trail!.drift(dt);
     }
     embers!.drift(dt);
-    debris!.advance(dt, x, z);
+    debris!.advance(dt, x, z, wheel?.at);
     crumble(dt);
     for (let i = 0; i < pile!.clashing; i++) {
       const clash = pile!.clashes[i];
       if (clash.a !== wheel?.at.car && clash.b !== wheel?.at.car) heard?.clash(clash, clash.hard);
     }
     if (!wheel && timber?.advance(dt)) light.renew();
-    const honks = life.advance(dt, wheel?.at, x, z, sight, light.direction, pile!, here());
+    const honks = life.advance(dt, wheel?.at, x, z, sight, light, pile!, here());
     for (const by of honks) heard?.honk(by);
     heard?.around(dt, { x: camera.position.x, z: camera.position.z, yaw }, {
       passers: life.passers(),
       season: current,
+      night: day.light.night,
       crossing: life.crossing(x, z),
       foot: wheel || foot?.doing === "enter" ? undefined : roads!.under(x, z),
       steps: foot?.footfalls,
     });
+    if (day.advance(dt)) tellHour();
     turn();
   }
   let gameLens = 54;
@@ -1472,7 +1480,7 @@ export async function start(
     if (wheel) return getOut();
     if (!foot || foot.doing) return;
     // Without one at hand it is the nearest a few steps away.
-    offer ??= foot.near(5);
+    if (offer === undefined || (life.street()?.fleet.marks?.harm(offer)?.faults.engine ?? 0) >= 1) offer = foot.near(5);
     if (offer !== undefined && foot.enter(offer)) life.halt(offer);
   }
   /** One frame at the wheel. */
@@ -1500,6 +1508,8 @@ export async function start(
     }
     climb(at.me.x, at.me.z);
     const { knock, rested } = at.advance(dt, controls);
+    if (at.sign !== helmed.sign || at.dead !== helmed.dead) tellHelm();
+    roughen(Math.round((life.street()?.fleet.marks?.harm(at.car)?.faults.radio ?? 0) * 4) / 4);
     const { gauges } = at,
       winter = paths.snow.value > 0.5;
     let hit = knock;
@@ -2236,6 +2246,7 @@ export async function start(
         if (!e.repeat) pause(!paused);
         return;
       }
+      if (key === "t") return hour.turn(e.shiftKey ? -1 : 1);
       if (paused) return;
       if (me() && key === "v") {
         if (!e.repeat) changeView();
@@ -2527,6 +2538,7 @@ export async function start(
     pause,
     repair,
     gaze,
+    hour,
     rise,
     changeView,
     /** Holds a control of the car or lets it go, named after its key. */

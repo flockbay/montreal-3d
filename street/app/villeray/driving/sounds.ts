@@ -31,33 +31,47 @@ async function decoded(packed: ArrayBuffer, rate: number, at: BaseAudioContext) 
   });
 }
 
+/** A recording in the first of its two formats that this browser plays. */
+async function recording(at: BaseAudioContext, rate: number, from: string, edition: string) {
+  const opus = new Audio().canPlayType('audio/webm; codecs="opus"');
+  let failure: unknown;
+  for (const kind of opus ? ["webm", "m4a"] : ["m4a", "webm"])
+    try {
+      const answer = await fetch(`${from}.${kind}?${edition}`);
+      if (!answer.ok) throw Error(`Sounds: ${answer.status}`);
+      return await decoded(await answer.arrayBuffer(), rate, at);
+    } catch (e) {
+      failure = e;
+    }
+  throw failure;
+}
+
 let kept: Promise<Sounds> | undefined;
 /** All sounds, loaded once. */
 export function sounds(at: BaseAudioContext, rate: number, from = "/sounds/street") {
   const load = async (): Promise<Sounds> => {
-    const opus = new Audio().canPlayType('audio/webm; codecs="opus"');
-    let failure: unknown;
-    for (const kind of opus ? ["webm", "m4a"] : ["m4a", "webm"])
-      try {
-        const answer = await fetch(`${from}.${kind}?${sheet.edition}`);
-        if (!answer.ok) throw Error(`Sounds: ${answer.status}`);
-        const buffer = await decoded(await answer.arrayBuffer(), rate, at);
-        const shift = shiftOf(buffer.getChannelData(0), buffer.sampleRate);
-        return {
-          buffer,
-          at(name) {
-            const [start, long] = sheet.places[name];
-            return [start + shift, long];
-          },
-        };
-      } catch (e) {
-        failure = e;
-      }
-    throw failure;
+    const buffer = await recording(at, rate, from, sheet.edition);
+    const shift = shiftOf(buffer.getChannelData(0), buffer.sampleRate);
+    return {
+      buffer,
+      at(name) {
+        const [start, long] = sheet.places[name];
+        return [start + shift, long];
+      },
+    };
   };
   kept ??= load().catch((e) => {
     kept = undefined;
     throw e;
   });
   return kept;
+}
+
+/** Crickets go round every so many seconds. The file has a little more at both ends, so any start will do. */
+export const cricketRound = [0.125, 12] as const;
+let singing: Promise<AudioBuffer> | undefined;
+/** The crickets of a summer night, loaded when the first of them falls. */
+export function crickets(at: BaseAudioContext) {
+  singing ??= recording(at, 24000, "/sounds/crickets", "479041");
+  return singing;
 }

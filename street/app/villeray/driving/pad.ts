@@ -173,6 +173,8 @@ export function shakeOf(g: Gauges, winter = false): Shake | undefined {
   }
   if (g.kerb)
     return { strong: 0.42 * g.kerb, weak: 0.5 * g.kerb, length: 90 };
+  if (g.ails?.thump) return { strong: 0.32, weak: 0.12, length: 70 };
+  if (g.ails?.cue === "pop" || g.ails?.cue === "cough") return { strong: 0.3, weak: 0.35, length: 110 };
   const pace = Math.abs(g.pace);
   const sliding = Math.max(g.slip.front * 0.6, g.slip.rear) - 1.3;
   const slide = Math.min(1, Math.max(0, sliding) / 7) * (winter ? 0.45 : 1);

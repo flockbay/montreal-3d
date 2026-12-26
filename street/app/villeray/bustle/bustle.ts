@@ -17,7 +17,7 @@ import { swerve, traffic, type Mover, type Round } from "./traffic.ts";
 import { seenAs, walkers, type Move, type Walker } from "./walkers.ts";
 
 type Sees = (x: number, y: number, z: number, radius: number) => boolean;
-/** How many go about at once around the viewer. */
+/** How many go about at once around the viewer. Read again and again, so they may change with the hour. */
 export type Bustling = { cars: number; bicycles: number; people: number };
 export const usual = (phone: boolean): Bustling =>
   phone

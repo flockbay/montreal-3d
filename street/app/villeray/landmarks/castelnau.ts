@@ -1,6 +1,6 @@
 import type { Site } from "./index.ts";
 import { between, facing, reach, rect, type Finish, type Frame, type Kit, type P2, type P3 } from "./kit.ts";
-import { bed, emblem, floor, shade, swingDoors } from "./metro.ts";
+import { bed, emblem, floor, lobby, swingDoors } from "./metro.ts";
 import { row, shrunk, vent } from "./parts.ts";
 
 const buff: Finish = ["yellowbrick", "#988a72"];
@@ -48,7 +48,7 @@ function brickWall(kit: Kit, p: P2, q: P2, windows: { a: number; w: number; n: n
   const holes = windows.map(({ a, w, n }, i) => ({
     loop: rect(a, sill, a + w, eave - 0.05),
     depth: 0.2,
-    glass: shade(seed + i, panes),
+    glass: lobby(seed + i, panes),
     frame: dark,
     frameWidth: 0.05,
     columns: n,
@@ -120,7 +120,7 @@ function pavilion(kit: Kit) {
     l = reach(g0, g1);
   kit.panel(glass, rect(0, low, l, eave), dark);
   const n = kit.far ? 1 : 7;
-  for (let i = 0; i < n; i++) kit.panel(glass, rect((l * i) / n + 0.05, 0.3, (l * (i + 1)) / n - 0.05, eave - 0.05), shade(20 + i, panes), 0.015);
+  for (let i = 0; i < n; i++) kit.panel(glass, rect((l * i) / n + 0.05, 0.3, (l * (i + 1)) / n - 0.05, eave - 0.05), lobby(20 + i, panes), 0.015);
   if (!kit.far) for (let i = 0; i <= n; i++) kit.block(glass, (l * i) / n, 0.07, 0.2, eave, 0, 0.16, dark, 0.01);
   kit.slab(glass, rect(0, low, l, 0.25), 0, 0.1, concrete, { bevel: 0.02 });
   ivy(kit, between([-6.45, 4.5], [-2.55, 8.9]), 0.15, 2, -0.1, top - 0.05, 1);
@@ -203,7 +203,7 @@ function east(kit: Kit) {
       l = reach(p, q),
       wall = between(p, q);
     if (i !== 1) {
-      kit.wall(wall, rect(0, low, l, h), block, [{ loop: i ? rect(0.35, 0.1, 1.5, 3) : rect(1.2, 0.1, 2.35, 3), depth: 0.12, glass: shade(i + 60, panes), frame: dark }]);
+      kit.wall(wall, rect(0, low, l, h), block, [{ loop: i ? rect(0.35, 0.1, 1.5, 3) : rect(1.2, 0.1, 2.35, 3), depth: 0.12, glass: lobby(i + 60, panes), frame: dark }]);
       return;
     }
     kit.wall(wall, rect(0, low, l, h), block, doors.map((a) => ({ loop: rect(a - 0.85, 0.1, a + 0.85, 2.58), depth: 0.12, open: true })));

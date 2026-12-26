@@ -1,6 +1,6 @@
 import type { Site } from "./index.ts";
 import { between, facing, rect, type Finish, type Frame, type Kit, type Opening, type P2, type P3 } from "./kit.ts";
-import { bed, emblem, floor, shade, swingDoors } from "./metro.ts";
+import { bed, emblem, floor, lobby, shade, swingDoors } from "./metro.ts";
 import { box, letters, parapet, plot, row, shell, vent } from "./parts.ts";
 
 const red: Finish = ["brick", "#6f564b"];
@@ -182,7 +182,7 @@ function groundFloor(kit: Kit) {
     const wall = facing(m, inside);
     kit.panel(wall, rect((a - b) / 2, low, (b - a) / 2, ceiling), dark);
     swingDoors(kit, wall, 0, kit.ground(m, inside) + 0.1, 3.9, 2.5, 0.02, "JARRY", { leaves: 4 });
-    for (const s of [-1, 1]) kit.panel(wall, rect(s * 2.78 - 0.68, 0.2, s * 2.78 + 0.68, 2.7), shade(n * 2 + s, panes), 0.02);
+    for (const s of [-1, 1]) kit.panel(wall, rect(s * 2.78 - 0.68, 0.2, s * 2.78 + 0.68, 2.7), lobby(n * 2 + s, panes), 0.02);
     if (!kit.far) for (const s of [-1, 1]) box(kit, [m + s * 1.05, kit.ground(m, 15.6) + 0.05, 15.6], [0.14, 1.15, 1.5], yellow);
   }
   // Side toward rue Jarry: a restaurant, the door of the flats and three shuttered windows.

@@ -330,6 +330,7 @@ varying vec3 roofTone, spot;
 varying float up;
 flat varying vec3 wallTone, anchor, bays;
 flat varying vec2 storeys;
+vec3 seenIn=vec3(0.);
 // The share of a pixel, as wide as \`px\`, that lies within \`reach\` of the middle.
 vec2 within( vec2 p, vec2 reach, vec2 px ) { return clamp( ( min( p + px * .5, reach ) - max( p - px * .5, -reach ) ) / px, 0., 1. ); }
 float box( vec2 p, vec2 reach, vec2 px ) { vec2 w = within( p, reach, px ); return w.x * w.y; }
@@ -381,6 +382,13 @@ float patchy( vec2 p ) {
           vec3 glass=mix(vec3(.035,.045,.055),vec3(.13,.16,.19),smoothstep(-1.,1.,q.y));
           // Some have a blind, pulled down as far as someone liked.
           glass=mix(glass,vec3(.34,.33,.3),step(.6,dice)*smoothstep(-px.y,px.y,q.y-half_.y*(3.-4.*dice)));
+          if(nightNow.y>0.) {
+            // Seen from outside the zone, a home is two windows of a storey.
+            vec4 home=homeLight(vec2(floor(cell.x*.5)+floor(bays.z*997.),cell.y+floor(anchor.x)),cell.x);
+            vec3 lit=(home.rgb*mix(.55,.3,step(.2,glass.r))+home.a*screenBlue*.16)*kept;
+            float blur=smoothstep(.5,1.1,max(px.x/size.x,px.y/size.y));
+            seenIn=mix(lit*sash*deep*open_,vec3(1.,.62,.32)*.018*nightNow.y,blur);
+          }
           float tone=.88+.24*patchy(vec2(along*.4+bays.z*50.,up*.7))+.06*near*(patchy(vec2(along*3.,up*9.))-.5);
           vec3 stone=vec3(.5,.48,.44);
           vec3 front=wallTone*tone*(1.-.35*shade);
@@ -395,7 +403,8 @@ float patchy( vec2 p ) {
           // Rain and splashes darken the foot of a wall.
           diffuseColor.rgb*=.72+.28*smoothstep(-.2,1.1,up);
         }`,
-      );
+      )
+      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance+=seenIn;");
   };
   return material;
 }
@@ -446,7 +455,7 @@ function groundMaterial(
           `vec3 eye=normalize(vViewPosition);
           float grazing=pow(1.-abs(dot(eye,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))),4.);
           float ripple=.92+.08*sin(place.x*.021+3.*sin(place.y*.013))*sin(place.y*.027+2.*sin(place.x*.017));
-          outgoingLight+=wet*mix(vec3(.045,.075,.085),mix(vec3(.5,.62,.74),vec3(.75,.78,.82),snow),grazing)*ripple;
+          outgoingLight+=wet*dayNow.rgb*mix(vec3(.045,.075,.085),mix(vec3(.5,.62,.74),vec3(.75,.78,.82),snow),grazing)*ripple;
           #include <opaque_fragment>`,
         );
   };

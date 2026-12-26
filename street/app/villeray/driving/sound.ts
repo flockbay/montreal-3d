@@ -1,12 +1,14 @@
 import type { Season } from "../seasons.ts";
 import { engineLoops, turnsOf, type Motor } from "./engineLoops.ts";
 import type { Build } from "./builds.ts";
+import type { Ails } from "./faults.ts";
 import type { Gauges } from "./ride.ts";
 import type { Light } from "./loose.ts";
+import { nature } from "./nature.ts";
 import { heardFrom, nearestVoices, type Ear, type Passer } from "./passing.ts";
 import { isQuiet, onQuiet } from "./quiet.ts";
 import { radio } from "./radio/knob.ts";
-import { sounds, type SoundName, type Sounds } from "./sounds.ts";
+import { cricketRound, crickets, sounds, type SoundName, type Sounds } from "./sounds.ts";
 import { strengths, type Strength, type Stuff } from "./strength.ts";
 import type { Ground } from "./town.ts";
 
@@ -16,6 +18,8 @@ export type Hands = { honking: boolean; build: Build };
 export type Around = {
   passers: readonly Passer[];
   season: Season;
+  /** From day (0) to night (1). */
+  night: number;
   /** The nearest crossing whose light lets people walk. */
   crossing?: { x: number; z: number };
   /** What someone on foot walks on. Nothing while they drive. */
@@ -195,10 +199,12 @@ export function carSound(
     revs = 0,
     lastKnock = 0,
     lastRustle = 0,
+    lastThump = 0,
     lastClash = 0,
     lastHard = 0;
   let road: Record<"road" | "loose" | "snow" | "wind" | "squeal" | "grind" | "shriek", Loop> | undefined,
     horn: Loop | undefined,
+    leak: Loop | undefined,
     quietened = 1;
 
   /** Plain notes, for what hums or beeps. */
@@ -254,6 +260,33 @@ export function carSound(
     motorbox.gain.setTargetAtTime(0.45, ready, 0.16);
   }
 
+  /** What a broken car lets hear: a boiling radiator, a folded tyre, an engine that misses, dies or will not start. */
+  function ail({ hiss, thump, cue }: Ails, pace: number, kind: Build["voice"]["motor"]) {
+    if (hiss) {
+      leak ??= loop("wind", car);
+      glide(leak.source.playbackRate, 2.4, 0.1);
+    }
+    if (leak) glide(leak.gain.gain, hiss * 0.3, 0.3);
+    const now = at.currentTime;
+    if (thump && now - lastThump > 0.085) {
+      lastThump = now;
+      shot("thud", 0.12 + 0.22 * between(pace, 1, 14), { rate: vary(0.05) * 1.35, dull: 900 });
+    }
+    if (!cue) return;
+    const quiet = kind === "electric",
+      bang = (loud: number, wait = 0) =>
+        shot(quiet ? "tap" : "knock", loud, { rate: vary(0.12) * (quiet ? 1.5 : 0.62), dull: quiet ? 5000 : 1100, wait });
+    const starter = (loud: number, rate: number, dull: number) =>
+      quiet ? bang(0.3) : shot(kind === "van" ? "start-van" : "start-small", loud, { rate, dull });
+    if (cue === "pop") bang(0.32);
+    else if (cue === "cough") [0, 0.24, 0.41, 0.8, 1.15].forEach((wait, n) => bang(0.5 - n * 0.05, wait));
+    else if (cue === "stall") bang(0.4);
+    else if (cue === "die") shot("thud", 0.3, { rate: 0.6, dull: 700 });
+    else if (cue === "start") starter(0.45, 1, 4200);
+    // Only the starter turns, slower than it should.
+    else starter(0.34, 0.74, 1500);
+  }
+
   // The street around.
   const voices = nearestVoices(phone ? 3 : 6);
   type Voice = {
@@ -268,6 +301,7 @@ export function carSound(
   };
   let others: Voice[] | undefined;
   let beds: Record<"birds" | "hush", Loop[]> | undefined,
+    singers: GainNode | undefined,
     chirp = 4,
     tick = 0,
     walked = 0,
@@ -304,6 +338,29 @@ export function carSound(
         return loop(name, pan, i / 2 + 0.03);
       });
     beds = { birds: wide("birds"), hush: wide("hush") };
+  }
+
+  /** Crickets on both sides. They stay silent when their recording cannot be had. */
+  function callCrickets() {
+    const choir = (singers = gain(0, street));
+    crickets(at)
+      .then((buffer) => {
+        if (over) return;
+        [-0.7, 0.7].forEach((side, i) => {
+          const pan = at.createStereoPanner();
+          pan.pan.value = side;
+          pan.connect(choir);
+          const source = at.createBufferSource(),
+            [from, long] = cricketRound;
+          source.buffer = buffer;
+          source.loop = true;
+          source.loopStart = from;
+          source.loopEnd = from + long;
+          source.connect(pan);
+          source.start(at.currentTime, from + i * long * 0.43);
+        });
+      })
+      .catch((e) => console.warn("Crickets unavailable", e));
   }
 
   const loudness = () => (isQuiet() || over ? 0 : volume);
@@ -363,14 +420,18 @@ export function carSound(
       glide(muffler.frequency, 1500 + 2600 * revs + 7000 * load * (0.35 + revs), 0.06);
       // Louder with the throttle and with the speed of the engine, and hushed at rest.
       const effort = 0.3 + 0.34 * revs + (0.2 + 0.36 * revs) * load;
-      if (t > ready + 0.4) glide(motorbox.gain, effort * 1.5 * voice.loud, now.shifting ? 0.03 : 0.07);
+      const { ails } = now;
+      const beats = !ails ? 1 : !ails.running ? 0 : ails.cut ? 0.12 : 1;
+      if (t > ready + 0.4) glide(motorbox.gain, effort * 1.5 * voice.loud * beats, now.shifting || ails?.cut ? 0.03 : 0.07);
+      if (ails) ail(ails, pace, kind);
+      else if (leak) glide(leak.gain.gain, 0);
       if (whine) {
         // The hum of the motor climbs with the speed, with the song of its gears above it.
         const spin = pace + now.wheelspin;
         [70 + spin * 26, 210 + spin * 78, 330 + spin * 171].forEach((pitch, i) =>
           glide(whine!.notes[i].frequency, pitch, 0.03),
         );
-        glide(whine.gain.gain, between(spin, 0.2, 6) * (0.012 + 0.03 * load + (now.braking ? 0.014 : 0)), 0.05);
+        glide(whine.gain.gain, between(spin, 0.2, 6) * (0.012 + 0.03 * load + (now.braking ? 0.014 : 0)) * beats, 0.05);
       }
       if (beeper) {
         beeper.notes[0].frequency.value = 1250;
@@ -406,7 +467,9 @@ export function carSound(
         (slip.front > slip.rear ? 1.02 : 0.88) + Math.min(0.16, slide * 0.014),
         0.09,
       );
-      const scraping = between(now.scrape, 1, 10);
+      // A bare rim grinds along the road.
+      const rim = ails?.flat && !snowy && !loose ? 0.4 * between(pace, 5, 20) : 0;
+      const scraping = Math.max(between(now.scrape, 1, 10), rim);
       glide(r.grind.gain.gain, scraping ? 0.35 + scraping * 0.75 : 0, scraping ? 0.02 : 0.07);
       glide(r.grind.source.playbackRate, 1.5 + scraping * 0.9, 0.05);
       glide(r.shriek.gain.gain, scraping * 0.3, scraping ? 0.03 : 0.08);
@@ -416,7 +479,9 @@ export function carSound(
         shot("kerb", loud, { rate: vary(0.1) });
         shot("kerb", loud * 0.8, { rate: vary(0.1) * 1.08, wait: clamp(2.5 / Math.max(3, pace), 0.06, 0.5) });
       }
-      glide(horn!.gain.gain, honking ? 0.75 : 0, honking ? 0.006 : 0.02);
+      const blare = ails?.horn ?? 1;
+      glide(horn!.gain.gain, honking ? 0.75 * blare : 0, honking ? 0.006 : 0.02);
+      glide(horn!.source.playbackRate, (kind === "van" ? 0.86 : 1.03) * (0.72 + 0.28 * blare), 0.05);
       // At rest the street is heard better than at speed.
       quietened = 1 - 0.55 * between(pace, 2, 16) - 0.15 * load;
       // The radio is heard above the car, and most above a car that idles.
@@ -486,13 +551,15 @@ export function carSound(
         glide(v.pan.pan, clamp(pan, -1, 1), fresh);
         glide(v.loud.gain, gain * 1.25, 0.09);
       });
-      const birds = { spring: 0.5, summer: 0.5, autumn: 0.34, winter: 0.0 }[on.season];
-      for (const b of beds!.birds) glide(b.gain.gain, birds, 0.6);
-      for (const b of beds!.hush) glide(b.gain.gain, winter ? 0.42 : 0, 0.6);
+      const alive = nature(on.season, on.night);
+      for (const b of beds!.birds) glide(b.gain.gain, alive.birds, 0.6);
+      for (const b of beds!.hush) glide(b.gain.gain, alive.hush, 0.6);
+      if (alive.crickets && !singers) callCrickets();
+      if (singers) glide(singers.gain, alive.crickets * 0.16, 0.8);
       chirp -= passed;
       if (chirp < 0) {
         chirp = 3 + luck() * 11;
-        if (!winter && luck() < (on.season === "autumn" ? 0.3 : 1))
+        if (luck() < alive.chirps)
           shot(luck() < 0.5 ? "chirp-1" : "chirp-2", 0.02 + luck() * 0.06, {
             rate: 0.9 + luck() * 0.3,
             pan: luck() * 1.8 - 0.9,
@@ -616,10 +683,10 @@ export function carSound(
         source.playbackRate.setTargetAtTime(0.35, now, 0.25);
       motorbox.gain.cancelScheduledValues(now);
       set(motorbox.gain, 0, 0.13);
-      for (const l of [...loops, ...Object.values(road!), horn!]) end(l, 0.12);
+      for (const l of [...loops, ...Object.values(road!), horn!, ...(leak ? [leak] : [])]) end(l, 0.12);
       if (whine) still(whine);
       if (beeper) still(beeper);
-      engine = road = horn = motor = seat = whine = beeper = undefined;
+      engine = road = horn = leak = motor = seat = whine = beeper = undefined;
       shot("door-open", 0.4, { wait: Math.min(0.3, shut * 0.1) });
       shot("door-close", 0.45, { wait: shut });
     },
