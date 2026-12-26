@@ -1,4 +1,5 @@
 import * as T from "three";
+import { unsent } from "./uploads.ts";
 
 /** The world as a level sheet of water shows it, drawn from below the surface. */
 export function mirror(phone: boolean) {
@@ -15,17 +16,39 @@ export function mirror(phone: boolean) {
     ahead = new T.Vector3(),
     up = new T.Vector3();
   const view = { value: new T.Matrix4() };
+  const frustum = new T.Frustum(),
+    sorted = new T.Matrix4();
+  /** Hides what the graphics chip has not got yet, beyond so many bytes. Gives what it hid. */
+  function withhold(world: T.Scene, most: number) {
+    const late: T.Mesh[] = [];
+    let bytes = 0;
+    frustum.setFromProjectionMatrix(sorted);
+    world.traverseVisible((o) => {
+      if (!(o instanceof T.Mesh)) return;
+      const more = unsent(o);
+      if (!more || (o.frustumCulled && !frustum.intersectsObject(o))) return;
+      if (bytes && bytes + more > most) late.push(o);
+      else bytes += more;
+    });
+    for (const o of late) o.visible = false;
+    return late;
+  }
   let drawn = false;
   return {
     map: { value: target.texture },
     view,
-    /** Draws the reflection for this camera, leaving out what `hidden` lists. */
+    /**
+     * Draws the reflection for this camera, leaving out what `hidden` lists. The first one shows
+     * much that no picture showed before. With a limit, only so many bytes of that go to the
+     * graphics chip in one frame, and the rest waits. Says whether everything is there.
+     */
     draw(
       render: T.WebGLRenderer,
       world: T.Scene,
       camera: T.PerspectiveCamera,
       level: number,
       hidden: T.Object3D[],
+      most = Infinity,
     ) {
       render.getDrawingBufferSize(size);
       const scale = Math.min(phone ? 0.4 : 0.6, 1100 / Math.max(size.x, size.y));
@@ -70,6 +93,9 @@ export function mirror(phone: boolean) {
       p[14] = cut.w;
       const shown = hidden.filter((o) => o.visible);
       for (const o of shown) o.visible = false;
+      // The renderer sorts out what is in view by the tilted plane.
+      sorted.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
+      const late = most < Infinity ? withhold(world, most) : [];
       const shadows = render.shadowMap.needsUpdate,
         before = render.getRenderTarget();
       render.shadowMap.needsUpdate = false;
@@ -77,8 +103,9 @@ export function mirror(phone: boolean) {
       render.render(world, eye);
       render.setRenderTarget(before);
       render.shadowMap.needsUpdate = shadows;
-      for (const o of shown) o.visible = true;
+      for (const o of [...shown, ...late]) o.visible = true;
       drawn = true;
+      return !late.length;
     },
     get drawn() {
       return drawn;

@@ -294,6 +294,9 @@ export function waters(
         ),
       )
       .intersectsSphere(ball);
+  // How much of the reflection shows. One that is not complete yet waits, and then comes up softly.
+  let strength = 1,
+    fresh = true;
   return Object.assign(group, {
     uniforms,
     /** Whether ripples are large enough on screen to be worth moving. */
@@ -302,18 +305,28 @@ export function waters(
     frame(n: number) {
       uniforms.turn.value = n;
     },
+    /** Draws what the pond mirrors. Says whether another picture would show more of it. */
     reflect(
       render: T.WebGLRenderer,
       world: T.Scene,
       camera: T.PerspectiveCamera,
       hidden: T.Object3D[],
+      /** Whether someone moves through the streets, where no frame may take long. */
+      travelling = false,
     ) {
       const away = camera.position.distanceTo(ball.center) - ball.radius;
       uniforms.near.value = 0;
-      if (snow.value || !inView(camera, mirrorReach)) return;
-      glass.draw(render, world, camera, pond.level, [group, ...hidden]);
+      if (snow.value || !inView(camera, mirrorReach)) {
+        fresh = true;
+        return false;
+      }
+      const whole = glass.draw(render, world, camera, pond.level, [group, ...hidden], travelling ? 4e5 : undefined);
+      if (!travelling || fresh) strength = whole ? 1 : 0;
+      else if (whole) strength = Math.min(1, strength + 0.06);
+      fresh = false;
       uniforms.near.value =
-        1 - T.MathUtils.smoothstep(away, mirrorReach * 0.7, mirrorReach);
+        strength * (1 - T.MathUtils.smoothstep(away, mirrorReach * 0.7, mirrorReach));
+      return strength < 1;
     },
     drain() {
       glass.dispose();

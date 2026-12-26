@@ -1117,7 +1117,8 @@ export async function start(
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
     // Whether the viewer reached a new place, which is then dressed a little in each frame.
-    let arrived = false;
+    let arrived = false,
+      mirroring = false;
     if (r < 165 && Math.hypot(t.x - center[0], t.z - center[1]) > 32) {
       dress(t.x, t.z);
       // Fronts take a moment to make, so a car has them made where it will be by then.
@@ -1218,11 +1219,11 @@ export async function start(
         unscreened = overdue = false;
       } else overdue = unscreened;
       lens.reset();
-      if (lit) far?.water?.reflect(render, world, camera, [
+      mirroring = lit && Boolean(far?.water?.reflect(render, world, camera, [
         paths.grass,
         bikeRoutes,
         ...(wall ? [wall] : []),
-      ]);
+      ], walking));
     }
     lit = true;
     const casting = light.refresh(render, work.waiting(), motion.moving || (life.playing() && !paused));
@@ -1283,7 +1284,7 @@ export async function start(
       );
       dirty = false;
     }
-    if (architecture.eager() || arrived || turned || untidy || unscreened || work.waiting()) turn();
+    if (architecture.eager() || arrived || turned || untidy || unscreened || mirroring || work.waiting()) turn();
     busy = performance.now() - began;
   }
   /** The parts of the scene that were not asked yet for what gives way in them. */

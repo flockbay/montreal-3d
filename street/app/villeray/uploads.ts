@@ -13,12 +13,26 @@ for (const kind of [T.BufferAttribute, T.InterleavedBuffer])
 /** Whether the graphics chip has these numbers already, in the form they had then. */
 export const sent = (numbers: object) => uploaded.has(numbers);
 function forget(this: { array: unknown }) {
+  uploaded.add(this);
   this.array = null;
 }
 /** Lets go of an attribute's numbers once the graphics chip has its own copy. */
 export function once(attribute: T.BufferAttribute | T.InterleavedBuffer) {
   if (uploaded.has(attribute)) forget.call(attribute);
   else attribute.onUpload(forget as () => void);
+}
+
+const listOf = (held: T.BufferAttribute | T.InterleavedBufferAttribute) =>
+  held instanceof T.InterleavedBufferAttribute ? held.data : held;
+/** How many bytes of a mesh the graphics chip still has to get. */
+export function unsent(mesh: T.Mesh) {
+  const { index, attributes } = mesh.geometry;
+  // Asking for the array of the places could write it out.
+  let bytes = mesh instanceof T.InstancedMesh && !uploaded.has(mesh.instanceMatrix) ? mesh.instanceMatrix.count * 64 : 0;
+  // All of a shape goes at once, so its points tell for the rest.
+  if (!attributes.position || uploaded.has(listOf(attributes.position))) return bytes;
+  for (const list of [index, ...Object.values(attributes).map(listOf)]) if (list && !uploaded.has(list)) bytes += list.array?.byteLength ?? 0;
+  return bytes;
 }
 
 /** Keeps the numbers of a shape whose attributes outlive the meshes drawn with them. */
