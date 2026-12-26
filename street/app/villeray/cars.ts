@@ -667,7 +667,7 @@ export async function carFleet(
   }
   let sent = -1;
   // Metres in the window of a laptop. In a small window the same car looks smaller.
-  const limits = [11, 34, 100, 240, phone ? 1800 : 3400];
+  const limits = [phone ? 7 : 9, 30, 90, 240, phone ? 1800 : 3400];
   const crowds = crowded(cars, limits.map((l, level) => (level < sized ? l * 1.6 : l)));
   const levels = models[0].rooms.map((_, level) => {
     const store = shapeStore(models, level);
