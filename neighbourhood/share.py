@@ -39,6 +39,16 @@ def outline(rings):
     return shape if shape.is_valid else sh.make_valid(shape)
 
 
+# Where each thing on the streets is.
+PLACES = {name: lambda r: r[:2] for name in POINTS} | {
+    "poles": lambda p: p[:2],
+    "paint": lambda r: r[:2] if r[5] in SYMBOLS else ((r[0] + r[2]) / 2, (r[1] + r[3]) / 2),
+    "axes": lambda a: half_way(a[0]),
+    "alleys": lambda a: centre(a[3]),
+    "crosswalks": half_way,
+} | {name: lambda r: centre(r[0] if isinstance(r[0][0], list) else r) for name in RINGS}
+
+
 def split(rows, places):
     """Which rows are this area's, by the place of each."""
     return seam.mine_local([places(r) for r in rows]) if len(rows) else np.zeros(0, bool)
@@ -78,20 +88,13 @@ def share_ground(district, forest, yard, unwalked):
 
 def share_life(life):
     """Everything on the streets: this area's own, and what stands across the edge."""
-    places = {name: lambda r: r[:2] for name in POINTS} | {
-        "paint": lambda r: r[:2] if r[5] in SYMBOLS else ((r[0] + r[2]) / 2, (r[1] + r[3]) / 2),
-        "axes": lambda a: half_way(a[0]),
-        "alleys": lambda a: centre(a[3]),
-        "crosswalks": half_way,
-    } | {name: lambda r: centre(r[0] if isinstance(r[0][0], list) else r) for name in RINGS}
-    kept = {name: split(life[name], place) for name, place in places.items()}
+    kept = {name: split(life[name], place) for name, place in PLACES.items()}
     other = {name: pick(life[name], ~keep) for name, keep in kept.items()}
     own = life | {name: pick(life[name], keep) for name, keep in kept.items()}
 
     # A wire goes with its first pole. One that ends at a pole across the edge goes to a place.
-    keep = split(life["poles"], lambda p: p[:2])
+    keep = kept["poles"]
     number = np.cumsum(keep) - 1
-    own["poles"], other["poles"] = pick(life["poles"], keep), pick(life["poles"], ~keep)
     own["wires"] = [
         [int(number[w[0]]), int(number[w[1]])] if len(w) == 2 else [int(number[w[0]]), *w[1:]]
         for w in life["wires"]

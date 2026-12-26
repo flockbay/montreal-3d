@@ -198,7 +198,9 @@ def python(module, *arguments, geo=False):
 
 
 def node(script, *arguments):
-    return lambda: call(["node", script, *map(str, arguments)], ROOT / "street")
+    # `clashes/world.mjs` reads what stands across the edge.
+    across = {**os.environ, "ACROSS": str(WORK / "beside.json")}
+    return lambda: call(["node", script, *map(str, arguments)], ROOT / "street", across)
 
 
 def publish():
@@ -232,6 +234,9 @@ def steps():
     town = [district, shops, roofs, parks]
     signs = [PUBLIC / "signs" / n for n in ("faces.webp", "faces-phone.webp", "faces.json")]
 
+    # An area that joins the list becomes a neighbour of others.
+    listed = ROOT / "street/app/villeray/areas.json"
+
     found = []
 
     def step(name, reads, writes, act=None, arguments=(), geo=False, script=None):
@@ -242,7 +247,7 @@ def steps():
 
     step("extract", [], [MAP, surface, ground, canopy], geo=True)
     step("gather", [MAP], [PHOTO, osm, STREET / "features.json", STREET / "gtfs.zip", parks_map, LANDMARKS, *city, trees, crossings, *wider], geo=True)
-    step("beside", [seam.QUARTERS], [BESIDE], geo=True)
+    step("beside", [seam.QUARTERS, listed], [BESIDE], geo=True)
     step("elevation", [MAP, surface, ground], [aerial, WORK / "elevation/roofs.json"])
     step("lots", [MAP], [*lots, roll], geo=True)
     step("strip", [MAP, surface, ground, *lots, roll], [WORK / "strip/district.json"], arguments=["--surface"], geo=True)
@@ -264,7 +269,7 @@ def steps():
     step("walking-signals", [life, district, crossings], [life], arguments=[crossings], script="street/walking-signals.mjs")
     step("street_signs", [life, STREET / "features.json", STREET / "gtfs.zip"], [wayside], arguments=[STREET])
     step("bixi", [district, life, streets], [bikes], arguments=[STREET / "bixi"])
-    step("share", [seam.QUARTERS, life, district, streets, forest, yard_trees, wayside], [life, district, streets, forest, yard_trees, wayside, across])
+    step("share", [seam.QUARTERS, listed, life, district, streets, forest, yard_trees, wayside], [life, district, streets, forest, yard_trees, wayside, across])
     step("roofs", [district, life, roll, PHOTO, surface, ground], [roofs])
     step("lanes", [district, life, roll, STREET / "indicateurs-de-condition-des-ruelles.json"], [lanes])
     step("ground", [MAP, BESIDE, district, parks, surface, ground, PHOTO, wider[0]], [DISTRICT / n for n in ("ground.webp", "ground-phone.webp", "cover.webp", "cover-phone.webp", "turf.webp")], arguments=[AROUND])
@@ -278,9 +283,9 @@ def steps():
         lists = [CITY / "works" / season / f"{n}.csv" for n in ("permits", "impacts")]
         step(f"works {season}", lists, [PLACE / f"{season}.json"], arguments=[season, day, *lists], script="street/works.mjs")
     places = [bikes, fuel, PLACE / "summer.json", PLACE / "winter.json"]
-    step("share_places", [seam.QUARTERS, *places], places)
+    step("share_places", [seam.QUARTERS, listed, *places], places)
     step("homes", [facades, *town, fuel, bikes, zone], homes, script="street/homes.mjs")
-    step("make-room", [*homes, *town, life, lanes, yard_trees, forest, yards, streets, wayside, fuel, bikes, zone], [life, lanes, yard_trees, forest], script="street/make-room.mjs")
+    step("make-room", [*homes, *town, life, lanes, yard_trees, forest, yards, streets, wayside, fuel, bikes, zone, across], [life, lanes, yard_trees, forest], script="street/make-room.mjs")
     step("sign-faces", [life, streets, wayside, CITY / "faces"], signs, arguments=[CITY / "faces"], script="street/sign-faces.mjs")
     step("first-ground", [DISTRICT / "ground.webp", DISTRICT / "cover.webp"], [DISTRICT / "ground-first.webp", DISTRICT / "cover-first.webp"], script="street/first-ground.mjs")
     return found

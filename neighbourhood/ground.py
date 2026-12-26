@@ -35,6 +35,8 @@ CITY = 1.4
 GROUND = 0.92
 ROOFS = 0.9
 LAWN = np.array([0.072, 0.125, 0.040], "f")
+# The middle colour of the lawns in the photograph. One for the whole city, so that areas agree where they meet.
+PLAIN_LAWN = np.array([0.07805659, 0.0986892, 0.06772459], "f")
 ASPHALT = np.array([0.088, 0.089, 0.092], "f")
 CONCRETE = np.array([0.33, 0.315, 0.285], "f")
 # What an unmapped lot, lane or yard may be made of, and how bright its photograph is then.
@@ -331,8 +333,6 @@ def bake(work, destination=OUT):
     # Nothing is a lawn and a street at once, so where both are set the ground is open for water.
     cover = np.dstack([np.maximum(away, holes), np.maximum(coded(street), holes), road])
 
-    print("typical lawn", np.median(linear(lawn[::7, ::7][green[::7, ::7] > 200]), 0))
-    typical = TYPICAL
     drives, walks, lanes = drawn_mask(drives), drawn_mask(walks), drawn_mask(lanes)
     # Roofs stay clear of the ground beside their walls.
     covered = cv.erode(roofs, np.ones((7, 7), np.uint8))
@@ -345,7 +345,7 @@ def bake(work, destination=OUT):
     for top in range(0, H, 256):
         row = np.s_[top : top + 256]
         part = lambda m: m[row][..., None].astype("f") / 255
-        grass = LAWN * np.clip(linear(lawn[row]) / typical, 0.45, 2.2) ** 0.7
+        grass = LAWN * np.clip(linear(lawn[row]) / PLAIN_LAWN, 0.45, 2.2) ** 0.7
         turf[top // 8 : top // 8 + 32] = cv.resize(grass, (W // 8, 32), interpolation=cv.INTER_AREA)
         grass = grass * stripes[row][..., None]
         grass = grass * (1 - WORN * part(worn)) + SOIL * WORN * part(worn)

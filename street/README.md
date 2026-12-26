@@ -78,6 +78,32 @@ A home without a drawing borrows one by type, width, storeys and year. An area w
 
 Villeray itself was gathered file by file, so the driver refuses it. To see what a change does to it, run one script into a folder of its own, which starts as a copy of `runs/district` (as `work`) and `public`: `BUILD_FOLDER=/tmp/compare python -m neighbourhood.lanes`.
 
+When an area beside Villeray joins the list, Villeray's streets along that edge have to be drawn again. With `AREA=villeray` and `BUILD_FOLDER` set to such a copy, run `beside`, `cycling`, `markings`, `signs`, `street_names`, `widen`, `street_life`, `walking-signals.mjs`, `street_signs`, `bixi` and `share` in that order. `python -m neighbourhood.graft <that copy>/public`, with `BUILD_FOLDER` set to a second copy of what is published, then takes the 30 m along the edge from the new build and leaves everything else as it is published, less what is now the neighbour's. Finish there with `share_places`, `ground`, `make-room.mjs` with `ACROSS=<first copy>/work/beside.json`, `sign-faces.mjs` and `first-ground.mjs`. The homes do not change.
+
+### Where two areas meet
+
+Every area follows one rule, in `neighbourhood/seam.py`, so that together they hold each thing of the city once:
+
+1. A thing belongs to the area whose quarter holds its middle: the point itself, the centre of an outline, or half way along a line.
+2. When no listed quarter holds its middle but its outline touches one, it belongs to the listed area nearest to its middle. A sidewalk that sticks out over the edge stays whole.
+3. Everything else belongs to nobody, and only the light layer of the island draws it.
+
+What hangs on a building goes with it, the fences and things of a back lane go with their lot, and a wire goes with its first pole. A place on a street that no listed quarter holds, such as the lamps on the far side of an outer street, belongs to the nearest listed area.
+
+The quarters meet in the middle of Jean-Talon, Bélanger and Papineau, and a street can only be furnished when both its kerbs are known. So an area is built with 150 m of its neighbours in view and gives their part back at the end:
+
+| Step | What it does |
+|---|---|
+| `beside` | cuts the outlines and the ground of every listed neighbour within 150 m to `runs/areas/<slug>/beside/`, on the neighbour's own grid, so both have the same height at every node |
+| `cycling`, `markings`, `signs`, `street_names`, `ground`, `zone` | read the neighbours' streets with their own |
+| `widen` | adds the neighbours' outlines, houses and trees before `street_life` |
+| `share`, `share_places` | keep only what is this area's own. What stands across the edge goes to `work/beside.json` |
+| `make-room` | keeps its things clear of those across the edge (`ACROSS`), and leaves those where they are |
+
+Nothing names one area: a third one joins by its entry in `areas.json`. The areas that touch it are then due again, because their `beside` changes.
+
+`node border.mjs` reports what does not fit between every two areas on the machine: things in both files, things on the wrong side, streets that stop, traffic along the edge, heights and ground pictures. `node border.mjs villeray=/tmp/compare/public` takes the files of one of them from elsewhere. `node --test border.test.mjs` holds them to it.
+
 ## Loading homes by area
 
 `npm run build` first runs `homes.mjs`, which divides `public/district/facades.bin` into what the viewer downloads. `homes.bin` has where every drawn home stands, its colours, shops and signs, and who borrows whose drawing. `shells/` has walls, panes, balconies, stairs and the parts of the roofs, by blocks of 300 m. `homes/` has the remaining pieces in squares of 160 m, and `patterns.bin` the 200 homes that others borrow most from. `grounds.bin` has the outlines of the parks. The names in both folders carry a hash of the drawings. A home shows its outline until its square arrives. Leave `facades.bin` out of the release.

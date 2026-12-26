@@ -2,7 +2,7 @@
 // in their way. They go as the page moves them: on two points of their way, one ahead and one behind.
 import { Space } from "./solids.mjs";
 import { drawPlaced, front, placed, shapes, street, walls } from "./things.mjs";
-import { code, read, world } from "./world.mjs";
+import { code, joined, read, world } from "./world.mjs";
 
 const { pointAt } = code.path;
 /** Length, width and height, and which lanes each of them uses. */
@@ -37,8 +37,10 @@ export function laid(life, lists) {
 }
 
 /** Every thing that a vehicle touches on its way: which vehicle, what, how deep, and where. */
-export function onTheWay(lists = placed()) {
-  const map = world(),
+export function onTheWay(own = placed()) {
+  const here = world(),
+    map = { ...here, life: joined(here.life) },
+    lists = { ...own, life: joined(own.life) },
     space = new Space();
   space.put((solids) => {
     map.shown.forEach((d, i) => front(solids, d, `home ${i}`, map));

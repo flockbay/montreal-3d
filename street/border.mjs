@@ -150,6 +150,9 @@ async function picture(side, name, places) {
 /** Within which distance two rows of a kind are one thing drawn twice. */
 const same = { cars: 1.5, bins: 0.4, paint: 0.05, "painted crossings": 0.3, plates: 0.05, signals: 0.1, fences: 0.1, "things in lanes": 0.1, "flower beds": 0.3, "yard trees": 0.8, trees: 0.15, "bus lines": 0.05, axes: 3, buildings: 1 };
 
+/** What goes with the lot it stands on, wherever its own middle is. */
+const ofLots = ["fences", "things in lanes"];
+
 export async function measure(p, q) {
   const edge = sharedEdge(p, q);
   if (edge.length < 20) return undefined;
@@ -164,7 +167,7 @@ export async function measure(p, q) {
     if (both.length) report.twice[kind] = both.map(({ at }) => at);
     // The published outline of a quarter is simplified by up to 14 cm.
     const lost = [[a, q], [b, p]].flatMap(([rows, side]) => rows.filter(({ at }) => holds(side, at) && !near(at, 1.2)));
-    if (lost.length) report.astray[kind] = lost.map(({ at }) => at);
+    if (lost.length && !ofLots.includes(kind)) report.astray[kind] = lost.map(({ at }) => at);
     report.beside[kind] = [a, b].map((rows) => rows.filter(({ at }) => near(at)).length);
   }
   // Every street that ends beside the edge goes on from there, at a crossroads or as itself.
