@@ -4,12 +4,33 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="facing-figures"></a>
+
+## 2026-12-26 | Does everyone who crosses at a light see a figure of their own?
+
+**Question.** At 149 of 512 ways over a street with lights, no pole faced the people who crossed. What does the real corner have there?
+
+**Method.** The city's list of [signals for people on foot](https://donnees.montreal.ca/dataset/feux-pietons) (CC BY 4.0) covers 2,235 of its 2,357 crossings with lights, and all but one of the 97 here. It names crossings, not corners. The city's [own guide](https://montreal.ca/articles/comprendre-les-feux-de-circulation-14736) plans a figure at every crosswalk with lights. [`walking-signals.mjs`](street/walking-signals.mjs) therefore walks every way over such a street, both ways, and looks for a figure in front. A [test](street/bustle.test.mjs) reads the drawn lamps: their place, facing and colour.
+
+**Outcome.** With a stricter rule (at the far corner, square to the walker, and of the same turn), 186 of 558 ways had none. Of these, 93 now have one more housing on a traffic light at that corner. The other 93 are served by 61 low posts, each with one or two figures, at corners that had no pole. All 558 now show the figure that people there obey. They are drawn with the same two instanced meshes, and at most 35 housings are near enough to light up.
+
+**Cars in the way.** People used to squeeze through a car that stood on the crossing. They now walk around it, up to 4 m aside. In 24 places, 150 seconds each, someone was inside a car for 18 of 12,881 seconds before, and nobody is now.
+
+**Late starts.** Some waited on the road at a full or skew corner, and some crossed alone, long after their company. Over 24 places, 300 seconds each, late starts fell from 49 of 1,144 to 27 of 1,132, and time against the signal from 126 to 27 seconds. Most that remain cut the corner itself and cross no street.
+
+**What failed first.** The far side was measured from the end of the path, often 8 m behind the kerb, so a post went up beside a traffic light that already showed the figure. A post near a small side street became the light of that street. Posts with only a figure now join the lights that are there and never make new ones.
+
+**Limitations.** The place of each post is worked out, not surveyed. Lamp and power poles carry no figures yet. The counter below the figure is a lit field without digits.
+
+**Next test.** Compare ten corners with street photos: which pole carries the figure, and is there a post?
+
 <a id="remembered-size"></a>
 ## 2026-12-26 | Why do benches in a park come and go while someone looks around?
 
 What the houses hide is not drawn ([`screened.ts`](street/app/villeray/screened.ts)). The space of a mesh was worked out once and kept for as long as its shape stayed the same. Park furniture is one shape set out anew every 25 m, so its space stayed where the benches of the first look had stood, and houses in that direction hid the ones at hand. The space is now worked out again whenever the places are written ([test](street/screened.test.mjs)).
 
 - *Same class.* Two layers of the cars share their points. The first let go of the numbers once the graphics chip had them, so the second could not be measured, and the frame in which that happened was lost ([`uploads.ts`](street/app/villeray/uploads.ts)).
+- *A freeze for good.* Numbers that changed between their upload and the moment they were let go of could never be sent, and every later frame failed. They now stay until the chip has their last version.
 - *Lesson.* Walks that began inside the park never showed it. Checks of what depends on an earlier look have to begin somewhere else.
 
 <a id="knocked-over"></a>
@@ -1474,3 +1495,54 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** The 126 seconds are mostly steps over the kerb at a corner, and skew corners where the judge cannot tell which street someone crosses. At 149 of 512 ways over a street with signals, no pole faces those who cross, so nobody sees the figure that they obey. Refuge islands still lie level with the road.
 
 **Next test.** Add walking signals of their own where the data has no pole that faces a crosswalk.
+
+<a id="fuel-stations"></a>
+
+## 2026-12-25 | Why do fuel stations look like empty lots, and which open data puts them back?
+
+**Question.** Xavier found the lots of fuel stations empty and wants each station in its real place, with detail, as a part of the game.
+
+**Class of failure.** The city's roof layer records a canopy as a roof like any other, so the viewer closed it with brick walls, doors and windows. The rest of the lot has no layer at all: no pumps, no sign, no asphalt, only the ground around a house with its grass, weeds and garden trees. Any structure without walls that the roof survey holds (canopies, shelters, car ports) fails in the same way.
+
+**Method.** [`fuel.py`](neighbourhood/fuel.py) takes the open stations from the province's price register, and their canopies, shops and car washes from the city's roofs, the property roll and OpenStreetMap. Pump islands follow from the size and heading of the canopy, entrances and the price sign from the sides of the lot along a street. [`fuelPlan.ts`](street/app/villeray/fuelPlan.ts) takes the stations out of the surveyed roofs, out of the roof parts that neighbours' drawings carry and out of the plain city, and gives their lots the ground of a street. [`fuelShapes.ts`](street/app/villeray/fuelShapes.ts) draws each one in a single shape, within 420 m on a desktop and 240 m on a phone, over plain shapes that are always there.
+
+**Outcome.** 35 stations stand on the map and in its ring, with 98 pump islands. All 14 open lots with fuel as their use on the property roll were found. One station of OpenStreetMap is closed and is left out, and six carry another brand than there. A station takes at most 466 KB while someone is near.
+
+**What failed first.** The first bake took the nearest large building for the shop, which was a neighbour four times. One canopy came back as brick walls because the drawing of a home on the same surveyed roof carried it along. Signs on a lit band showed as pale rectangles at night until band and letters shone alike.
+
+**Limitations.** The number of pumps, the front of the shop and the place of the sign are inferred. Plans were compared with the 2018 aerial, not with today's street. Prices are those of one day. Traffic does not stop for fuel.
+
+**Next test.** Compare the pump islands and signs of the six stations in Villeray with recent street photos, and count how many are off by more than one island.
+<a id="room-for-each-other"></a>
+
+## 2026-12-26 | Can everything on the map stand clear of everything else, by rule and without a browser?
+
+**Question.** Xavier saw buildings, cars and street things standing inside each other all over the map, and flickering from it.
+
+**Method.** [An audit](street/clashes/audit.mjs) turns the published map into about 850,000 boxes and bars and lists every pair deeper in each other than it may be, by class. Each class was then settled in the rule that places the thing. The homes and the city's own lists stay, and what the map placed by itself gives way: see [the README](street/README.md#things-standing-inside-each-other).
+
+**Outcome.** From 9,984 pairs to about 525 with the same audit on the same data. The largest classes are gone: back galleries through lane fences (2,405), parked cars in back stairs (1,473), bins in fences (1,138). 345 of 19,235 parked cars found no free place and left.
+
+**What the audit found beyond placing.** 1,500 walls, a fifth of those kept home by home, carried a generated back wall with windows and balconies in the plane of their drawn front, because their corners are rounded to a tenth of a metre and the comparison allowed half of that.
+
+**What failed first.** An audit that worked out the borrowed homes again did not match the page, which borrows from at most 200 lenders, so it now reads the published files. Cutting flower beds was not stable on a second run until the pieces were tested without tolerance.
+
+**Limitations.** Rails and porches that end inside the wall of the house next door (83 pairs) are hidden in it and were left. About 50 porches, balconies and railings still touch a trunk that the city measured there. Crowns, awnings, shop terraces, landmarks, snow banks and moving traffic are not in the audit.
+
+**Next test.** Add crowns and what shops put on the sidewalk, and see whether any class there passes a hundred.
+
+<a id="heavy-vehicles"></a>
+
+## 2026-12-25 | Can the buses and trucks look like those of Montréal, at the weight they had?
+
+**Question.** Xavier found the trucks, buses and garbage trucks in need of polish, and asked to look at how they look in Montréal.
+
+**Method.** Freely licensed photographs of a city bus, a school bus, an ambulance of Urgences-santé, pumpers of the fire brigade, refuse trucks, dump trucks and delivery trucks gave the proportions, colours and details. Seven vehicles are now [drawn by a script](neighbourhood/heavy_models.mjs) from [one kit](neighbourhood/heavy_kit.mjs): a hull around rounded corners that windows, stripes and seams are cut into without overlaps, and [shared parts](neighbourhood/heavy_parts.mjs) such as twin rear wheels, arches, lamps, mirrors, reflective tape and words. A vertex can carry one of 21 fixed colours and can belong to one of four variants, so one model shows four bus lines of the neighbourhood or several companies without another draw call or program. The bus lines come from the city's timetable. No logo is drawn.
+
+**What was wrong before.** The bus was an American one with a blue skirt and no destination. The garbage truck and the fire engine dated from the 1970s, the ambulance had the front of a European van and the school bus had no words. Rear wheels were single. There was no dump truck.
+
+**What failed first.** The flat of the roof of a short cab folded over itself, because the reach from both ends was longer than the cab, and a hood drawn only up to the windshield showed a notch. Headlight bowls lay behind the skin of the front. Words with every point of their outlines took a third of the triangles at middle distance; they are now simplified there.
+
+**Limitations.** The dimensions are estimated from photographs and published lengths, not measured. Every ambulance and fire engine carries the same number. The doors of a bus open as one panel, and its driver gets in at the front right. The postal van and the white van are as they were.
+
+**Next test.** Xavier drives the bus and the garbage truck and says what still looks wrong beside a photograph.

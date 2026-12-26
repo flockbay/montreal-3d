@@ -1,7 +1,7 @@
 import { axisPoint, lengthOf } from "../axes.ts";
 import { atOnce, type Chore } from "../chores.ts";
 import type { Point } from "../geo.ts";
-import { groupFor, type Turn } from "./lights.ts";
+import { groupFor, walkingOnly, type Turn } from "./lights.ts";
 import { bend, path, pointAt, type Path } from "./path.ts";
 import { around, type Arm, type StreetPlan, type Streets } from "./streets.ts";
 
@@ -189,7 +189,9 @@ export function footways(
     let least = 14,
       found: Turn | undefined;
     for (const turn of turns.values())
-      for (const [x, z] of turn.signals) {
+      for (const signal of turn.signals) {
+        if (walkingOnly(signal)) continue;
+        const [x, z] = signal;
         const off = Math.min(apart(a, [x, z]), apart(b, [x, z]));
         if (off < least) [least, found] = [off, turn];
       }

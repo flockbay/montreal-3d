@@ -8,6 +8,7 @@ import {
 } from "./geo.ts";
 import { narrow, type Narrow } from "./narrow.ts";
 import { lentFronts } from "./shopFronts.ts";
+import { withinLot } from "./withinLot.ts";
 
 type XYZ = [number, number, number];
 /** How a drawing that somebody borrows came about. */
@@ -27,7 +28,13 @@ type Model = {
 // Without a model the section is a narrow stretch of wall beside a wider front.
 type Section = { model?: Model; mirror: boolean };
 // A home nobody has read yet borrows the drawing of a similar home that was.
-export type Typical = { sections: Section[]; brick: string; narrow?: Narrow };
+export type Typical = {
+  sections: Section[];
+  brick: string;
+  narrow?: Narrow;
+  /** On which sides each section keeps clear of what stands before the neighbours. */
+  sides?: number[];
+};
 export type Typicals = Map<Face, Typical>;
 
 const span = (f: { a: number[]; b: number[] }) =>
@@ -446,6 +453,7 @@ export type Plan = [
   mirrors: (0 | 1)[],
   lender: Lender,
   narrow: [role: string, room: number, brick: string, surface: number] | null,
+  sides?: number[],
 ];
 const colours = (seen: Face["seen"]): [string, number] => [seen?.brick ?? "", seen?.surface ?? -1];
 const seenAs = (brick: string, surface: number): Face["seen"] =>
@@ -475,7 +483,7 @@ export function writePlans(
     roof.faces.flatMap((face, k): Plan[] => {
       const plan = plans.get(face);
       if (!plan) return [];
-      const { sections, brick, narrow: thin } = plan;
+      const { sections, brick, narrow: thin, sides } = plan;
       const lent = lender(thin?.like ?? sections[0].model!.drawing);
       return [[
         b,
@@ -484,7 +492,8 @@ export function writePlans(
         sections.map(({ mirror }) => (mirror ? 1 : 0)),
         lent,
         thin ? [thin.role, thin.room, ...colours(thin.seen)] : null,
-      ]];
+        ...(sides ? [sides] : []),
+      ] as Plan];
     }),
   );
 }
@@ -513,7 +522,7 @@ export function readPlans(
     return found;
   }
   return new Map(
-    plans.map(([b, k, brick, mirrors, lender, thin]): [Face, Typical] => [
+    plans.map(([b, k, brick, mirrors, lender, thin, sides]): [Face, Typical] => [
       data.buildings[b].faces[k],
       {
         brick,
@@ -535,6 +544,7 @@ export function readPlans(
               },
             }
           : {}),
+        ...(sides ? { sides } : {}),
       },
     ]),
   );
@@ -661,7 +671,7 @@ export function typicalDrawings(face: Face, plan: Typical, height: number) {
       at((i + 1) / n),
       height,
     ] as const;
-    return model
+    const drawing = model
       ? fitted(model, mirror, ...place)
       : narrow(
           {
@@ -670,6 +680,7 @@ export function typicalDrawings(face: Face, plan: Typical, height: number) {
           },
           ...place,
         );
+    return withinLot(drawing, plan.sides?.[i] ?? 0);
   });
 }
 

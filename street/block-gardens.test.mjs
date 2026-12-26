@@ -14,7 +14,7 @@ const hooks = registerHooks({
     if (
       context.parentURL?.startsWith(root) &&
       path.startsWith("./") &&
-      !path.endsWith(".ts")
+      !/\.(ts|json)$/.test(path)
     )
       return next(path + ".ts", context);
     return next(path, context);

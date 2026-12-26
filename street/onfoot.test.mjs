@@ -168,7 +168,7 @@ test("stairs are climbed to the balcony, and nobody walks off its edge", () => {
 });
 
 const { player } = await import("./app/villeray/onfoot/player.ts");
-const { aroundCar, placeOf } = await import("./app/villeray/onfoot/seat.ts");
+const { aroundCar, doorsOf, placeOf } = await import("./app/villeray/onfoot/seat.ts");
 const { obstacles } = await import("./app/villeray/driving/obstacles.ts");
 const sedan = { roof: [-1.2, 0.3], cabin: [-1.9, 1.1], belt: 0.95, wide: 0.9, height: 1.45 };
 /** A street with some cars, given as x, z and heading. */
@@ -290,6 +290,11 @@ test("whoever pushes the stick on the way to a door stays outside", () => {
   assert.ok(one.enter(0));
   for (let i = 0; i < 40; i++) one.advance(1 / 60, { way: -1.5, push: 1, sprint: false }, false, none);
   assert.equal(one.doing, undefined);
+});
+
+test("the driver of a bus gets in where the passengers do, unless something stands there", () => {
+  assert.deepEqual(doorsOf(sedan), [-1, 1]);
+  assert.deepEqual(doorsOf({ ...sedan, entry: "right" }), [1, -1]);
 });
 
 test("the way to a door goes round the car", () => {

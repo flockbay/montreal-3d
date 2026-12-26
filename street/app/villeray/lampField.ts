@@ -84,22 +84,25 @@ export function half(value: number) {
 export function lampField(
   lamps: readonly Lamp[],
   ground: (x: number, z: number) => number,
+  /** Other light that always burns at night. */
+  fixed: readonly Spill[] = [],
 ) {
   const picture = new Uint16Array(fieldSize * fieldSize * 2 * 4);
-  const cells = new Map<string, { lamps: Lamp[]; spills: Spill[] }>();
+  const cells = new Map<string, { lamps: Lamp[]; spills: Spill[]; fixed: Spill[] }>();
   const cell = (i: number, j: number) => {
     const key = `${i},${j}`;
     let found = cells.get(key);
-    if (!found) cells.set(key, (found = { lamps: [], spills: [] }));
+    if (!found) cells.set(key, (found = { lamps: [], spills: [], fixed: [] }));
     return found;
   };
-  const share = (row: Lamp | Spill, room: number, to: "lamps" | "spills") => {
+  const share = (row: Lamp | Spill, room: number, to: "lamps" | "spills" | "fixed") => {
     const [x, z] = row;
     for (let i = Math.floor((x - room) / tile); i * tile <= x + room; i++)
       for (let j = Math.floor((z - room) / tile); j * tile <= z + room; j++)
         (cell(i, j)[to] as (Lamp | Spill)[]).push(row);
   };
   for (const lamp of lamps) share(lamp, reach + 3, "lamps");
+  for (const row of fixed) share(row, spillReach, "fixed");
   // Which tile of the world lies in each place of the picture.
   const held = new Map<string, string>();
   // Lamps that are out, and the tiles whose light changed since they were worked out.
@@ -110,7 +113,7 @@ export function lampField(
     flow = new Float32Array(tile * tile * 3);
   /** Works out one tile, a light at a time. */
   function* fill(i: number, j: number): Chore<readonly [left: number, top: number]> {
-    const { lamps, spills } = cell(i, j),
+    const { lamps, spills, fixed } = cell(i, j),
       left = place(i) * tile,
       top = place(j) * tile;
     const spot = `${place(i)},${place(j)}`;
@@ -119,7 +122,7 @@ export function lampField(
     flow.fill(0);
     const all = [
       ...lamps.filter((lamp) => !out.has(lamp)).map((lamp) => ({ ...headOf(lamp), room: reach, add: (x: number, z: number) => shed(lamp, x, z, sum) })),
-      ...spills.map((spill) => ({ x: spill[0], z: spill[1], room: spillReach, add: (x: number, z: number) => spread(spill, x, z, sum) })),
+      ...[...fixed, ...spills].map((spill) => ({ x: spill[0], z: spill[1], room: spillReach, add: (x: number, z: number) => spread(spill, x, z, sum) })),
     ];
     for (const { x, z, room, add } of all) {
       const from = (at: number, start: number) => Math.max(0, Math.floor(at - room - start * tile)),

@@ -122,15 +122,15 @@ export function* drawnThings(map, share = 1) {
   const pave = (x, z) => pavementHeight(data.heights, x, z);
   const kit = (row, rise, draw, turn = row[2] ?? 0) => {
     const k = new Kit();
-    k.stand(row[0], pave(row[0], row[1]) + rise, row[1], turn);
-    draw(k);
+    const stand = (heading) => k.stand(row[0], pave(row[0], row[1]) + rise, row[1], heading);
+    draw(stand(turn), stand);
     return atBumper(k.positions, k.indices, (x, z) => pave(x, z) + rise);
   };
   const plan = signPlan(life, read("signs/wayside"));
   const outfit = [
     ["street lamps", life.lamps, sidewalkRise, (k, r) => make.lamp(k, r[3] > 0, r[4] > 0, true)],
     ["power poles", life.poles, 0, (k, r) => make.hydroPole(k, false, 0.5, true)],
-    ["traffic signals", life.signals, sidewalkRise, (k, r) => make.trafficLight(k, r[4] > 0, true)],
+    ["traffic signals", life.signals, sidewalkRise, (k, r, stand) => make.signalPole(stand, r, true)],
     ["stop signs", life.stops, sidewalkRise, (k) => make.post(k, 2.92)],
     ["sign posts", plan.posts.map(([x, z]) => [x, z, 0]), sidewalkRise, (k) => make.post(k, 2.7)],
     ["bollards", life.bollards.map(([x, z, kind]) => [x, z, 0, kind]), 0, (k, r) => make.bollard(k, r[3], true)],
@@ -142,7 +142,7 @@ export function* drawnThings(map, share = 1) {
       life.buses.filter((b) => b[3]),
       sidewalkRise,
       (k, r) => {
-        k.stand(...k.world([-0.55, 0, 3.4]), r[2]);
+        k.stand(...k.world([-0.55, 0, r[3]]), r[2]);
         for (const q of make.shelter(k)) for (const i of [0, 1, 2, 0, 2, 3]) k.indices.push(k.positions.push(...q[i]) / 3 - 1);
       },
     ],
@@ -151,7 +151,7 @@ export function* drawnThings(map, share = 1) {
     ["bins", life.bins, 0.02, (k, r) => make.bin(k, r[3], 0.5)],
   ];
   for (const [kind, rows, rise, draw] of outfit)
-    for (const row of rows) yield { kind, row, cells: kit(row, rise, (k) => draw(k, row)) };
+    for (const row of rows) yield { kind, row, cells: kit(row, rise, (k, stand) => draw(k, row, stand)) };
 
   for (const s of stations.filter((s) => s.summer)) {
     const cells = layout(s).docks.flatMap(([x, z, bike]) => {

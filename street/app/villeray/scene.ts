@@ -48,7 +48,8 @@ import {
   type Streets,
   type Pole,
 } from "./curb";
-import { pavementHeight, sidewalkRise, type Approach } from "./slabs";
+import { pavementHeight, sidewalkRise, type Approach, type Yard } from "./slabs";
+import { middleOf, onForecourt } from "./fuelPlan";
 import { trunkOf, trunks } from "./driving/posts";
 import { fallout } from "./driving/fallout";
 import { lumber, type Lumber } from "./driving/lumber";
@@ -220,7 +221,7 @@ export async function start(
   const turf = fields?.outlines.turf ?? [];
   forest.records.forEach((record, i) => {
     const [x, z] = data.trees[i];
-    if (turf.some((rings) => inside([x, z], rings)))
+    if (turf.some((rings) => inside([x, z], rings)) || onForecourt(x, z))
       record[4] = record[5] = 0.01;
     data.trees[i][2] = record[4];
   });
@@ -289,7 +290,8 @@ export async function start(
     return lens.prepare(part, camera, world);
   };
   world.add(light.group);
-  const yards = await unpacked(yardFile);
+  // The lot of a fuel station has no lawns, gardens or trees of a home.
+  const yards = ((await unpacked(yardFile)) as Yard[]).filter(([, , , , , rings]) => !onForecourt(...middleOf(rings[0])));
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, records),
     paths = pavement(
@@ -482,7 +484,7 @@ export async function start(
       },
       poised,
     },
-    yardTreeFile?.ok ? await unpacked(yardTreeFile) : [],
+    yardTreeFile?.ok ? ((await unpacked(yardTreeFile)) as number[][]).filter(([x, z]) => !onForecourt(x / 10, z / 10)) : [],
   );
   architecture.grow(trees.shrub.shape, trees.shrub.leaves);
   function showMunicipal(on: boolean) {
@@ -1295,6 +1297,7 @@ export async function start(
     () => far?.monuments.fences.breakables(),
     life.breakables,
     life.rentals,
+    life.fuel,
     life.worksites,
     (breaker) => fronts.breakables(breaker, architecture.sample().material, (post) => roads!.solid.post(post)),
   ]);
@@ -2516,6 +2519,7 @@ export async function start(
       wall = glow;
       world.add(city, wall);
       paths.outside(beyond.streets, beyond.level);
+      life.beyond(beyond.level);
       solids.push(city);
       canvas.dataset.city = "";
       light.renew();

@@ -4,6 +4,7 @@ Usage: python -m neighbourhood.street_life FOLDER
 FOLDER keeps the open data that is fetched once: OpenStreetMap, the city's
 hydrants, drains, manholes, lanes, green lanes and traffic lights.
 All coordinates are district metres: x grows east, z grows south.
+Afterwards, `node walking-signals.mjs` in street/ puts up the signals for people on foot.
 """
 
 import gzip
@@ -666,7 +667,7 @@ def build(folder):
         halting[id(s)][side].append((at, s.travel(side)))
         out = -right_of(s.line.heading(at)) * side
         kerb, _ = s.at(at, side, -0.55)
-        stops.append(r2(*kerb, bearing(out)) + [int(t.get("shelter") == "yes")])
+        stops.append(r2(*kerb, bearing(out)) + [3.4 if t.get("shelter") == "yes" else 0])
     for c in drives + lanes:
         line = sh.LineString(c["track"])
         for i in axis_tree.query(line.buffer(12), predicate="intersects"):
