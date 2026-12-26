@@ -124,7 +124,7 @@ def outlines():
     # Tags of the drawn building that covers most of a city roof.
     a, b = sh.STRtree(shapes).query(own, predicate="intersects")
     share = sh.area(sh.intersection(own[a], shapes[b]))
-    told = np.array([any(k in t for k in ("height", "building:levels", "amenity")) or t["building"] not in ("yes", "residential", "house") for t in tags])
+    told = np.array([any(k in t for k in ("height", "building:levels", "amenity", "shop")) or t["building"] not in ("yes", "residential", "house") for t in tags])
     keep = told[b] & (share > 0.4 * sh.area(own[a]))
     said = dict(zip(a[keep], (tags[k] for k in b[keep])))
     found = np.concatenate([own, shapes[more]])
@@ -577,6 +577,15 @@ def in_yards(area, of, lot):
     return (lot >= 0) & (area < 60) & (area < 0.6 * area[main]) & (of != of[main])
 
 
+def with_shops(shapes, spots):
+    """Which outlines hold a shop, or stand within 4 m of one that was put on the sidewalk."""
+    out = np.zeros(len(shapes), bool)
+    if len(spots):
+        _, near = sh.STRtree(shapes).query_nearest(spots, max_distance=4, all_matches=False)
+        out[near] = True
+    return out
+
+
 def build():
     shapes, source, notes = outlines()
     table, places = lots()
@@ -593,6 +602,7 @@ def build():
     stats, uneven = heights(pieces, box, np.where(church, 20, 70))
     faces = sides(pieces, roads_on_ground())
     yard = in_yards(area, of, lot)
+    trade = with_shops(pieces, openmap.load()["shops"][1]) | np.array([openmap.is_shop(notes[k]) for k in of])
     rows = []
     for k, piece in enumerate(pieces):
         year, floors, homes, use = known[k]
@@ -621,13 +631,13 @@ def build():
         wall, roof = colours(kind, year, top, pick, second, bool(slope))
         storeys = floors if floors and 2.3 < eaves / floors < 5.5 else max(1, round((eaves - 0.5) / (STOREY if kind not in (WORKS, SHOP, CHURCH) else 4.6)))
         angle = np.arctan2(-box[k, 3], box[k, 2]) % np.pi
-        common = {"home": home[of[k]], "touch": touch[of[k]], "year": year, "wall": wall, "roof": roof, "angle": angle, "measured": measured_, "source": source[of[k]]}
+        common = {"home": home[of[k]], "touch": touch[of[k]], "year": year, "wall": wall, "roof": roof, "angle": angle, "measured": measured_, "source": source[of[k]], "trade": trade[k] and not yard[k]}
         rows.append(common | {"shape": piece, "faces": faces[k], "from": 0.0, "tall": eaves, "rise": rise, "hip": hip, "kind": kind, "storeys": storeys})
         for shape, low, high in masses[1] if masses and not slope else []:
             shape = sh.orient_polygons(shape, exterior_cw=False)
             n = len(shape.exterior.coords) - 1
             rows.append(common | {
-                "shape": shape, "faces": np.full(n, STREET, "u1"), "from": low, "tall": high, "rise": 0.0, "hip": False,
+                "shape": shape, "faces": np.full(n, STREET, "u1"), "from": low, "tall": high, "rise": 0.0, "hip": False, "trade": False,
                 "kind": PART if kind not in (TOWER, OFFICES, CHURCH) else kind, "storeys": max(1, round((high - low) / STOREY)), "of": k,
             })  # fmt: skip
     found = pd.DataFrame(rows)

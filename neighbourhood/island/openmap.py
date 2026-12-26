@@ -21,11 +21,17 @@ OUT = WORK / "openmap.pickle"
 TAGS = [
     "building", "building:levels", "height", "min_height", "roof:shape", "building:part", "start_date", "name", "amenity", "highway",
     "lanes", "oneway", "bridge", "tunnel", "layer", "service", "footway", "sidewalk", "railway", "natural", "water", "waterway", "landuse", "leisure",
-    "man_made", "aeroway", "surface", "golf", "tourism", "historic", "width", "building:material", "building:colour", "location", "covered",
+    "man_made", "aeroway", "surface", "golf", "tourism", "historic", "width", "building:material", "building:colour", "location", "covered", "shop",
 ]  # fmt: skip
+# What has a shop window on the street.
+OPEN_TO_ALL = {"restaurant", "cafe", "fast_food", "bar", "pub", "bank", "pharmacy", "ice_cream", "nightclub", "cinema", "theatre", "bureau_de_change"}
 WET = {"water", "wetland"}
 GREEN = {"grass", "cemetery", "recreation_ground", "meadow", "village_green", "farmland", "forest", "orchard"}
 OPEN = {"park", "pitch", "garden", "playground", "golf_course", "dog_park", "nature_reserve", "track", "stadium", "swimming_pool", "marina"}
+
+
+def is_shop(tags):
+    return tags.get("shop", "vacant") != "vacant" or tags.get("amenity") in OPEN_TO_ALL
 
 
 def kind_of_area(tags):
@@ -118,6 +124,8 @@ def read(path=EXTRACT):
                     put(kind, tags, make.create_linestring(thing), thing.id)
             elif thing.is_node() and thing.tags.get("natural") == "tree":
                 put("trees", dict(thing.tags), make.create_point(thing), thing.id)
+            elif thing.is_node() and is_shop(thing.tags):
+                put("shops", dict(thing.tags), make.create_point(thing), thing.id)
         except RuntimeError:
             # A way whose nodes lie outside the extract.
             continue

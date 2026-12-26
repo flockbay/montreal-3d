@@ -7,6 +7,8 @@ export const kinds = ["row", "house", "walkup", "tower", "offices", "shop", "wor
 /** What a face is: a wall against a neighbour, to the yard, to the street, or a roof. */
 export const side = { blank: 0, yard: 1, street: 2, roof: 3 } as const;
 const hip = 1;
+/** The flag of a building with a shop on the street. */
+export const trade = 4;
 
 /** A stretch of the index whose triangles come and go together. */
 export type Part = {
@@ -32,15 +34,15 @@ export type Shape = {
   high: number;
 };
 
-const keyOf = (square: number, home: number, touch: number) => square * 65536 + home * 256 + touch;
-const partOf = (key: number, start: number, count: number): Part => ({
+export const keyOf = (square: number, home: number, touch: number) => square * 65536 + home * 256 + touch;
+export const partOf = (key: number, start: number, count: number): Part => ({
   square: Math.floor(key / 65536),
   home: (key >> 8) & 255,
   touch: key & 255,
   start,
   count,
 });
-const indexOf = (list: number[] | Uint32Array, points: number) =>
+export const indexOf = (list: number[] | Uint32Array, points: number) =>
   points > 65535 ? Uint32Array.from(list) : Uint16Array.from(list);
 
 /** The stretches to draw, joined where they follow each other. */
@@ -150,7 +152,7 @@ export function bodies(tile: Tile, { size, unit, finer }: Plan): Shape {
       eaves = floor + tile.tall[i],
       rise = tile.rise[i];
     tall = tile.tall[i];
-    paint = [tile.kind[i], tile.wall[i], tile.roof[i], tile.storeys[i]];
+    paint = [tile.kind[i] + (tile.flags[i] & trade ? 64 : 0), tile.wall[i], tile.roof[i], tile.storeys[i]];
     const from = firstCorner[firstRing[i]],
       to = firstCorner[firstRing[i] + 1],
       until = firstCorner[firstRing[i + 1]];

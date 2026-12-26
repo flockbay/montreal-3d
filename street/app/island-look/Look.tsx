@@ -7,7 +7,8 @@ import { countsDown } from "../villeray/depths";
 import { film } from "../villeray/film";
 import { skyDome } from "../villeray/sky";
 import { paint } from "../villeray/island/cover";
-import { buildingLook, crowns, geometryOf, groundLook } from "../villeray/island/looks";
+import { dressing } from "../villeray/island/dressing";
+import { buildingLook, crowns, dressingLook, geometryOf, groundLook } from "../villeray/island/looks";
 import { bodies, decks, ground, levelAt, plans, shownParts, type Plan, type Shape } from "../villeray/island/shapes";
 import { tileOf, unzipped, type Index } from "../villeray/island/tiles";
 
@@ -40,7 +41,8 @@ async function show(canvas: HTMLCanvasElement) {
   const day = daytime(light, dome, lens.look, hour ? Number(hour) : undefined);
   day.set(winter ? "winter" : "summer");
   const snow = { value: Number(winter) };
-  const look = buildingLook(snow);
+  const look = buildingLook(snow),
+    dressed = dressingLook(snow);
   const counted = { near: 0, middle: 0, bytes: 0, nearBytes: 0, triangles: { near: 0, middle: 0, far: 0 }, buildings: 0, slowest: 0 };
   const picture = (tile: ReturnType<typeof tileOf>, plan: Plan, high: number, across: number) => {
     const sheet = new OffscreenCanvas(across, high);
@@ -61,7 +63,7 @@ async function show(canvas: HTMLCanvasElement) {
     const mesh = new T.Mesh(geometry, [material]);
     mesh.position.set(corner[0], 0, corner[1]);
     mesh.scale.set(...shape.scale);
-    mesh.castShadow = material === look;
+    mesh.castShadow = material === look || material === dressed;
     mesh.receiveShadow = true;
     world.add(mesh);
   };
@@ -95,7 +97,8 @@ async function show(canvas: HTMLCanvasElement) {
     // Bridges of a middle tile belong to no part of it, so they stay unless all of it is replaced.
     if (tile.deckPoints.length && (kind === "near" || !replaced.size)) add(decks(tile, plan), look, corner, kind);
     if (kind === "near") {
-      const wood = crowns(tile, (u, v) => levelAt(tile, plan, u, v), snow, (home) => !detailed.has(home), phone ? 2 : 1);
+      if (away(i, j, 512) < (phone ? 60 : 260)) add(dressing(tile, plan), dressed, corner, kind);
+      const wood = crowns(tile, (u, v) => levelAt(tile, plan, u, v), snow, (home) => !detailed.has(home), phone ? 2 : 1, away(i, j, 512) < (phone ? 40 : 160));
       wood.position.set(corner[0], 0, corner[1]);
       wood.castShadow = wood.receiveShadow = true;
       counted.triangles.near += (wood.count * wood.geometry.attributes.position.count) / 3;

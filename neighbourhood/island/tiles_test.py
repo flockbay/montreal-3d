@@ -22,7 +22,7 @@ def example():
     return {
         "heights": np.diff(level, axis=1, prepend=np.r_[0, level[:-1, 0]][:, None]), "quarter": np.repeat([[0] * 32 + [5] * 32], 64, 0),
         "floor": [10, 12], "low": [-8, -8], "tall": [70, 60], "rise": [0, 25], "angle": [0, 0], "kind": [buildings.ROW, buildings.HOUSE], "wall": [0, 5], "roof": [0, 3],
-        "storeys": [2, 2], "flags": [2, 2], "home": [0, 5], "touch": [5, 0], "rings": [1, 1], "corners": count, "x": tiles.steps(x), "z": tiles.steps(z), "faces": [2, 0, 1, 1] * 2,
+        "storeys": [2, 2], "flags": [2, 6], "home": [0, 5], "touch": [5, 0], "rings": [1, 1], "corners": count, "x": tiles.steps(x), "z": tiles.steps(z), "faces": [2, 0, 1, 1] * 2,
         "roadRings": road, "roadX": x1, "roadZ": z1, "waterRings": pond, "waterX": x2, "waterZ": z2,
         "axisPoints": [2], "axisX": tiles.steps([0, 5120]), "axisZ": tiles.steps([950, 950]), "axisClass": [6], "axisWay": [1], "axisWidth": [50], "axisName": [0], "names": np.frombuffer("Rue Émile".encode(), "u1"),
         "deckPoints": [3], "deckX": tiles.steps([100, 600, 1100]), "deckZ": tiles.steps([3000, 3000, 3000]), "deckY": [20, 80, 20], "deckRise": [0, 28, 0], "deckKind": [0], "deckWidth": [60], "deckHome": [0], "deckTouch": [0],

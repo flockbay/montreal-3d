@@ -80,6 +80,11 @@ class Buildings(unittest.TestCase):
         self.assertEqual((low, high), (12, 90))
         self.assertAlmostEqual(shape.area, 625, delta=80)
 
+    def test_a_shop_belongs_to_the_building_that_holds_it_or_stands_right_beside_it(self):
+        homes = np.array([sh.box(0, 0, 10, 10), sh.box(10, 0, 20, 10), sh.box(40, 0, 50, 10)])
+        self.assertEqual(b.with_shops(homes, sh.points([(12, 5), (30, 5), (45, 12)])).tolist(), [False, True, True])
+        self.assertEqual(b.with_shops(homes, sh.points(np.empty((0, 2)))).tolist(), [False] * 3)
+
     def test_owner_and_neighbour_quarter(self):
         areas = np.array([sh.box(0, 0, 100, 100), sh.box(100, 0, 200, 100)])
         home, touch = b.belongs(np.array([sh.box(90, 0, 104, 10), sh.box(20, 0, 30, 10), sh.box(-9, 0, 2, 5)]), areas)

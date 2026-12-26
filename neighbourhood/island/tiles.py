@@ -35,7 +35,9 @@ LISTS = [
     ("deckPoints", "u2"), ("deckX", "i2"), ("deckZ", "i2"), ("deckY", "i2"), ("deckRise", "u1"), ("deckKind", "u1"), ("deckWidth", "u1"), ("deckHome", "u1"), ("deckTouch", "u1"),
     ("treeX", "i2"), ("treeZ", "i2"), ("treeTall", "u1"), ("treeKind", "u1"), ("treeHome", "u1"),
 ]  # fmt: skip
-HIP, MEASURED = 1, 2
+HIP, MEASURED, TRADE = 1, 2, 4
+# Added to the class of a street whose middle lies in another tile, which lists it as well.
+GUEST = 128
 CELLS = 64
 FAR_STEP = 128
 
@@ -107,6 +109,7 @@ class Island:
         self.trees_of = {k: sh.STRtree(v) for k, v in self.grounds.items()}
         axes["shape"] = sh.from_wkb(axes["shape"])
         self.axes = axes
+        self.tree_of_axes = sh.STRtree(axes["shape"])
         self.axis_middle = sh.get_coordinates(sh.line_interpolate_point(axes["shape"], 0.5, normalized=True))
         self.trees = land.kept("trees")
         self.decks = land.kept("raised")
@@ -186,7 +189,7 @@ class Island:
             "floor": np.round(self.floor[which] * 10), "low": np.round(self.low[which] * 10), "tall": np.round(b["tall"][which] * 10),
             "rise": np.minimum(255, np.round(b["rise"][which] * 10)), "angle": np.round(b["angle"][which] / np.pi * 256).astype(int) % 256,
             "kind": b["kind"][which], "wall": b["wall"][which], "roof": b["roof"][which], "storeys": np.minimum(255, b["storeys"][which]),
-            "flags": b["hip"][which] * HIP + b["measured"][which] * MEASURED, "home": b["home"][which], "touch": b["touch"][which],
+            "flags": b["hip"][which] * HIP + b["measured"][which] * MEASURED + b["trade"][which] * TRADE, "home": b["home"][which], "touch": b["touch"][which],
             "rings": rings, "corners": count, "x": steps(x), "z": steps(z), "faces": sides,
         }  # fmt: skip
 
@@ -198,14 +201,18 @@ class Island:
             out |= {f"{kind}Rings": count, f"{kind}X": x, f"{kind}Z": z}
         return out
 
-    def axes_in(self, square, corner, scale, slack, named=True, least=0):
+    def axes_in(self, square, corner, scale, slack, named=True, least=0, guests=False):
         a = self.axes
-        which = np.flatnonzero(within(self.axis_middle, square) & (a["class"] >= least))
+        own = within(self.axis_middle, square) & (a["class"] >= least)
+        which = np.flatnonzero(own)
+        if guests:
+            crossing = np.sort(self.tree_of_axes.query(sh.box(*square), predicate="intersects"))
+            which = np.r_[which, crossing[~own[crossing]]]
         lines = sh.simplify(a["shape"][which], slack)
         points = sh.get_coordinates(lines)
         out = {
             "axisPoints": sh.get_num_points(lines), "axisX": steps(np.round((points[:, 0] - corner[0]) * scale)), "axisZ": steps(np.round((corner[1] - points[:, 1]) * scale)),
-            "axisClass": a["class"][which], "axisWay": a["oneway"][which] + 1, "axisWidth": np.minimum(255, np.round(a["width"][which] * 5)),
+            "axisClass": a["class"][which] + GUEST * ~own[which], "axisWay": a["oneway"][which] + 1, "axisWidth": np.minimum(255, np.round(a["width"][which] * 5)),
         }  # fmt: skip
         if named:
             names, index = np.unique([a["name"][k] for k in which] or [""], return_inverse=True)
@@ -237,7 +244,7 @@ class Island:
         return {
             "heights": self.relief(i, j, NEAR), "quarter": self.quarter[v : v + CELLS, u : u + CELLS],
             **self.bodies_in(which, corner, 10), **self.grounds_in(box, corner, 10, 0.2, 2),
-            **self.axes_in(square, corner, 10, 0.3), **self.decks_in(within(self.deck_middle, square), corner, 10),
+            **self.axes_in(square, corner, 10, 0.3, guests=True), **self.decks_in(within(self.deck_middle, square), corner, 10),
             "treeX": steps(np.round((at[:, 0] - corner[0]) * 10)), "treeZ": steps(np.round((corner[1] - at[:, 1]) * 10)),
             "treeTall": np.clip(np.round(t["tall"][spots] * 5), 0, 255), "treeKind": t["conifer"][spots] + 2 * t["listed"][spots], "treeHome": t["home"][spots],
         }  # fmt: skip
