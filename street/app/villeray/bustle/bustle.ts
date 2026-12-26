@@ -115,6 +115,7 @@ export function* gathered(
     town.paved,
     (x, z) => !town.solid.posted(x, z, 0.35) && !docked(x, z, 0.3) && !works?.takes(x, z, 0.3),
     works?.barred,
+    (x, z) => town.under(x, z) === "road",
   );
   const cars = traffic(
     network,

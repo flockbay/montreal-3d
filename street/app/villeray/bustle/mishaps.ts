@@ -193,7 +193,7 @@ export function mishaps(
       sight.z = victim.z;
       if (sight.t < 0.4) continue;
       for (const w of all) {
-        if (sight.seen.has(w) || w.down || w.safe || w.alarm || w.watch || w.reel || w.rest === "sit" || w.way.across) continue;
+        if (sight.seen.has(w) || w.down || w.safe || w.alarm || w.watch || w.reel || w.rest === "sit" || w.goes) continue;
         const far = Math.hypot(w.x - sight.x, w.z - sight.z);
         if (far > (sight.hard ? 22 : 13) || luck() < 0.35) continue;
         sight.seen.add(w);

@@ -1,5 +1,5 @@
 import type { Point } from "../geo.ts";
-import { blind, walkLeft } from "./lights.ts";
+import { blind, crossingTime, figureOf, walkLeft } from "./lights.ts";
 import { onWay, type Footway, type Footways, type Onward } from "./footways.ts";
 import { turnBetween } from "./path.ts";
 import type { Round } from "./traffic.ts";
@@ -26,8 +26,14 @@ export type Walker = {
   who: number;
   way: Footway;
   back: boolean;
-  /** The crossing that it waits for. */
-  next?: Onward;
+  /** Whether it goes over the crossing that it is on, instead of still being before the road. */
+  goes?: boolean;
+  /** Where it waits to cross, how far that is to the right of the way and behind the kerb, and the road before it. */
+  stand?: { x: number; z: number; aside: number; behind: number; heading: number; there: boolean; road: Point[] };
+  /** Where on the road it does not get on, and for how many seconds. */
+  held?: { x: number; z: number; t: number };
+  /** How far to the right it walks where it does not cross. */
+  usual?: number;
   /** The rest of a crossing in several legs. */
   then?: Onward;
   /** Metres along the way, and metres per second when nothing hinders. */
@@ -110,23 +116,81 @@ export function walkers(
     let pick = luck() * choices.reduce((sum, c) => sum + c.weight, 0);
     return choices.find((c) => (pick -= c.weight) <= 0) ?? choices[0];
   }
-  /** Whether a walker sets out across a street now. */
-  function crosses({ way, pace }: Walker, back: boolean, clock: number, rounds: Round[]) {
+  /** Metres along a crossing at which the road begins and ends for a walker. */
+  function roadOf({ way, back }: Walker): [number, number] {
+    const [a, b] = way.across!.kerbs;
+    return back ? [b, way.path.long - a] : [a, way.path.long - b];
+  }
+  const paceOver = (w: Walker) => w.pace * 1.15 * (w.limps ? 0.62 : 1);
+  /** Whether a walker sets out across a street now. Someone who comes from the other half of it goes on. */
+  function crosses(w: Walker, onwards: boolean, clock: number, rounds: Round[]) {
+    const { way, back } = w;
     const { turn, group } = way.across!;
-    const long = way.path.long;
-    if (turn && !blind(turn)) return walkLeft(turn, 1 - group, clock) > long / (pace * 1.1);
-    const [ax, az] = onWay(way, 0, back),
-      [bx, bz] = onWay(way, long, back);
+    const [from, to] = roadOf(w),
+      long = to - from;
+    // Some parts of a crosswalk only lead over an island.
+    if (long <= 0) return true;
+    const lit = turn && !blind(turn);
+    if (lit) {
+      const left = walkLeft(turn, 1 - group, clock);
+      const fits = long / (paceOver(w) * 1.1) < left - 1;
+      // The figure still shows when they are on the road.
+      const soon = 0.6 + (1.6 + (w.stand?.behind ?? 0)) / w.pace;
+      const starts = figureOf(turn, 1 - group, clock + soon) === "walk" && left > 0 && (fits || left > crossingTime - 3);
+      if (!starts && !(onwards && fits)) return false;
+    }
+    const [ax, az] = onWay(way, from, back),
+      [bx, bz] = onWay(way, to, back);
     return rounds.every((r) => {
       const pace = Math.hypot(r.vx, r.vz);
-      if (pace < 1.2) return true;
+      if (pace < (lit ? 3 : 1.2)) return true;
       // How soon it reaches the line that the walker takes.
       const cross = r.vx * (bz - az) - r.vz * (bx - ax);
       if (Math.abs(cross) < 1e-6) return true;
       const t = ((ax - r.x) * (bz - az) - (az - r.z) * (bx - ax)) / cross,
         at = ((ax - r.x) * r.vz - (az - r.z) * r.vx) / cross;
-      return t < 0 || t > 3.2 + (long / 1.4) * 0.6 || at < -0.25 || at > 1.25;
+      return t < 0 || t > (lit ? 1.2 : 3.2 + (long / 1.4) * 0.6) || at < -0.25 || at > 1.25;
     });
+  }
+  /** A free place behind the kerb for someone who has to wait, and for those with them. */
+  function standFor(w: Walker, line: number): NonNullable<Walker["stand"]> {
+    const { way, back } = w;
+    const [from, to] = roadOf(w);
+    const [x, z] = onWay(way, line, back),
+      [u, v] = onWay(way, line + 0.5, back);
+    const heading = Math.atan2(z - v, u - x),
+      c = Math.cos(heading),
+      s = -Math.sin(heading);
+    const at = (aside: number, behind: number): Point => [x - s * aside - c * behind, z + c * aside - s * behind];
+    // An island has less room than a sidewalk.
+    const wide = ways.stands(x, z);
+    const mates = [...all].filter((o) => o.mate === w);
+    const others = [...all].filter((o) => o !== w && o.mate !== w && Math.hypot(o.x - x, o.z - z) < 5);
+    const fits = (aside: number, behind: number) => {
+      const [p, q] = at(aside, behind);
+      if (wide ? !ways.stands(p, q) : ways.road(p, q)) return false;
+      return others.every((o) => Math.hypot((o.stand ?? o).x - p, (o.stand ?? o).z - q) > 0.68);
+    };
+    const places = (wide ? [0, 0.75, 1.5] : [0, 0.6]).flatMap((behind) =>
+      (wide ? [0, 0.7, -0.7, 1.3, -1.3] : [0, 0.7, -0.7]).map((aside) => ({
+        aside,
+        behind: behind + luck() * 0.15,
+        cost: behind + Math.abs(aside) * 0.5 + luck() * 0.9,
+      })),
+    );
+    places.sort((a, b) => a.cost - b.cost);
+    // Where it is full, they stand as far from the others as they can.
+    const roomAt = ({ aside, behind }: (typeof places)[number]) => {
+      const [p, q] = at(aside, behind);
+      return Math.min(...others.map((o) => Math.hypot((o.stand ?? o).x - p, (o.stand ?? o).z - q)));
+    };
+    const { aside, behind } =
+      places.find((p) => fits(p.aside, p.behind) && mates.every((o) => Math.abs(p.aside - o.abreast) < 1.5 && fits(p.aside - o.abreast, p.behind + o.behind))) ??
+      places.reduce((a, b) => (roomAt(b) > roomAt(a) ? b : a));
+    const road: Point[] = [];
+    for (let d = from + 0.8; d < to; d += 2) road.push(onWay(way, d, back));
+    const [p, q] = at(aside, behind);
+    return { x: p, z: q, aside, behind, heading, there: false, road };
   }
   function go(w: Walker, move: Move) {
     if (w.move === move) return;
@@ -166,31 +230,60 @@ export function walkers(
       pace = 0;
     }
     // The way does not go on alone: who was held up comes back to it first.
-    if (w.strays || Math.hypot(w.dx, w.dz) > 2) pace = 0;
-    // Hurries when still on the road.
-    if (w.way.across) pace *= 1.15;
+    // On the road the way goes on, so that they get past a car that stands across it.
+    if (!w.stand && (w.strays || Math.hypot(w.dx, w.dz) > (w.goes ? 4.5 : 2))) pace = 0;
+    const { across } = w.way;
+    if (pace && across && w.goes) {
+      pace *= 1.15;
+      const { turn, group } = across;
+      if (turn && !blind(turn)) {
+        // Whoever is still on the road when the hand blinks makes haste.
+        const left = walkLeft(turn, 1 - group, clock);
+        if (figureOf(turn, 1 - group, clock) !== "walk") pace *= 1.12;
+        pace = Math.max(pace, Math.min(2.1, (roadOf(w)[1] - w.s) / Math.max(0.5, left - 1)));
+      }
+    }
     const long = w.way.path.long;
     const { mate } = w;
     if (mate) {
       // Goes where the other one goes.
-      Object.assign(w, { way: mate.way, back: mate.back, s: Math.max(0, mate.s - w.behind), side: mate.side - w.abreast });
+      const { way, back, goes, stand } = mate;
+      Object.assign(w, { way, back, goes, s: Math.max(0, mate.s - w.behind), side: mate.side - w.abreast });
       pace = mate.went;
+      if (!stand) w.stand = undefined;
+      else if (w.stand?.road !== stand.road) {
+        const c = Math.cos(stand.heading),
+          s = -Math.sin(stand.heading);
+        w.stand = { ...stand, x: stand.x + s * w.abreast - c * w.behind, z: stand.z - c * w.abreast - s * w.behind, there: false };
+      }
     } else if (pace && w.s + pace * dt > long) {
-      const next = w.next ?? onwards(w);
-      const over = w.s + pace * dt - long;
-      const was = { way: w.way, back: w.back };
-      w.way = next.way;
-      w.back = next.back;
-      if (w.way.across && !crosses(w, w.back, clock, rounds)) {
-        Object.assign(w, was);
-        w.next = next;
-        w.s = long;
-        w.waits = 0.4 + luck() * 0.5;
-        pace = 0;
+      const next = onwards(w);
+      const crossed = w.goes && across && roadOf(w)[1] > roadOf(w)[0];
+      w.s += pace * dt - long;
+      Object.assign(w, { way: next.way, back: next.back, then: next.then });
+      // Halfway over a street, they go on when there is time.
+      w.goes = Boolean(crossed && w.way.across && crosses(w, true, clock, rounds));
+      if (!w.way.across && w.usual !== undefined) {
+        w.side = w.usual;
+        w.usual = undefined;
+      }
+    } else if (pace && across && !w.goes) {
+      const line = Math.max(0, roadOf(w)[0] - 0.55);
+      if (w.s + pace * dt < line) w.s += pace * dt;
+      else if (crosses(w, false, clock, rounds)) {
+        w.goes = true;
+        w.usual ??= w.side;
+        // They go straight on from where they stand.
+        if (w.stand?.there) {
+          w.s = line - w.stand.behind;
+          w.side = w.stand.aside;
+        }
+        w.stand = undefined;
       } else {
-        w.next = undefined;
-        w.then = next.then;
-        w.s = over;
+        w.s = line;
+        w.stand ??= standFor(w, line);
+        w.waits = 0.3 + luck() * 0.6;
+        pace = 0;
       }
     } else w.s += pace * dt;
 
@@ -288,6 +381,25 @@ export function walkers(
         way = Math.atan2(z - watch.z, watch.x - x);
         does = watch.how;
       }
+    } else if (w.stand) {
+      const { stand } = w;
+      const dx = stand.x - x,
+        dz = stand.z - z,
+        far = Math.hypot(dx, dz);
+      if (far < 0.12) {
+        stand.there = true;
+        w.strays = false;
+      } else if (far > 0.4) stand.there = false;
+      if (stand.there) {
+        // They face the other side and its signal, and shift now and then.
+        way = stand.heading + Math.sin(clock * 0.31 + w.slot * 2.4) * 0.22;
+        turns = 3;
+        does = w.rest;
+      } else {
+        way = Math.atan2(-dz, dx);
+        along(w.heading, Math.min(far, w.pace * dt) * Math.max(0, Math.cos(turnBetween(w.heading, way))));
+        does = "walk";
+      }
     } else {
       const off = Math.hypot(w.dx, w.dz);
       if (off < 0.3) w.strays = false;
@@ -309,7 +421,8 @@ export function walkers(
     for (const r of rounds) {
       const dx = home[0] + w.dx - r.x,
         dz = home[1] + w.dz - r.z,
-        room = r.radius + 0.3,
+        // Between two that stand close, someone on the road turns sideways and squeezes through.
+        room = r.radius + 0.3 - (Math.hypot(r.vx, r.vz) > 0.5 ? 0 : Math.max(0, Math.min(r.radius + 0.3, ((w.held?.t ?? 0) - 1.5) * 0.3))),
         square = dx * dx + dz * dz;
       if (square >= room * room || r.of === w || !square) continue;
       // A car that comes too fast is not walked around.
@@ -335,6 +448,9 @@ export function walkers(
     w.went = does ? 0 : pace;
     const [mx, mz] = [w.x - ox, w.z - oz],
       fast = dt > 0 ? Math.hypot(mx, mz) / dt : 0;
+    if (!w.goes) w.held = undefined;
+    else if (w.held && Math.hypot(w.x - w.held.x, w.z - w.held.z) < 1.5) w.held.t += dt;
+    else w.held = { x: w.x, z: w.z, t: 0 };
     // The feet point where the body really goes.
     if (!does && !w.strays && pace > 0.1 && fast > 0.4 && fast < 4)
       way += Math.max(-1.2, Math.min(1.2, turnBetween(way, Math.atan2(-mz, mx))));
@@ -464,8 +580,8 @@ const roundOf = (circle: readonly Walker[]): Round => {
 export function seenAs(w: Walker): Round[] {
   const c = Math.cos(w.heading) * w.pace,
     s = -Math.sin(w.heading) * w.pace;
-  const moving = w.way.across && w.move === "walk";
-  return (moving ? [0, 0.8, 1.6] : [0]).map((t) => ({
+  const moving = w.way.across && w.goes && w.move === "walk";
+  const seen = (moving ? [0, 0.8, 1.6, 2.4] : [0]).map((t): Round => ({
     x: w.x + c * t,
     z: w.z + s * t,
     radius: 0.35,
@@ -473,4 +589,9 @@ export function seenAs(w: Walker): Round[] {
     vz: moving ? s : 0,
     of: w,
   }));
+  // Without a light, drivers let whoever waits at a painted crossing go first.
+  const { across } = w.way;
+  if (w.stand && !w.mate && across && (across.turn ? blind(across.turn) : across.marked))
+    for (const [x, z] of w.stand.road) seen.push({ x, z, radius: 0.35, vx: 0, vz: 0, of: w, asks: true });
+  return seen;
 }
