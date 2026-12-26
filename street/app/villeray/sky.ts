@@ -79,7 +79,12 @@ export function skyDome(phone: boolean, changed: () => void) {
         void main() {
           way = position;
           vec4 p = projectionMatrix * vec4( mat3( viewMatrix ) * position, 1. );
-          gl_Position = p.xyww;
+          // As far away as anything can be.
+          #ifdef USE_REVERSED_DEPTH_BUFFER
+            gl_Position = vec4( p.xy, 0., p.w );
+          #else
+            gl_Position = p.xyww;
+          #endif
         }`,
       fragmentShader: `
         ${skyLight}

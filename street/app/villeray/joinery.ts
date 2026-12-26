@@ -1,3 +1,4 @@
+import { apart, type Slab } from "./apart.ts";
 import { directions, paired, tints } from "./snug.ts";
 import { glazed, marks } from "./tiles.ts";
 import * as T from "three";
@@ -491,6 +492,7 @@ export function joinery(
         boxKeys.fill(key, b0, b1);
         rodKeys.fill(key, r0, r1);
       }
+      const slabs: (Slab & { color: string; tilt: number; roll: number; surface?: number; key?: string })[] = [];
       function box(
         x: number,
         y: number,
@@ -517,16 +519,14 @@ export function joinery(
           if (surface !== undefined && surface < glazed)
             surface += marks.footing + Math.min(0.99, Math.max(0, drop) / 4);
         }
-        const local = new T.Matrix4().makeScale(w, h, depth);
-        if (roll) local.premultiply(new T.Matrix4().makeRotationZ(roll));
-        if (tilt) local.premultiply(new T.Matrix4().makeRotationX(-tilt));
-        if (turn) local.premultiply(new T.Matrix4().makeRotationY(turn));
-        local.setPosition(x, y, z);
-        local.premultiply(frame);
         // The glass of a window goes with its thin bars, and the leaf of a door. Deep frames and sills are part of the wall.
         if (key && (surface === undefined ? depth > 0.09 && /^[wd]/.test(key) : surface < glazed || surface >= marks.washed)) key = undefined;
-        if (surface === undefined) objects.push([local, color, 0, key]);
-        else walls.push([local, color, surface, key]);
+        slabs.push({
+          x, y, z, w, h, depth, turn, color, tilt, roll, surface, key,
+          leans: Boolean(tilt || roll),
+          // Dressed stones and planks each begin their pattern at an edge of their own.
+          look: surface !== undefined && surface >= marks.dressed ? undefined : color + "/" + Math.floor(surface ?? -1),
+        });
       }
       for (const piece of d.wall) {
         const [
@@ -575,6 +575,14 @@ export function joinery(
           length = axis.length();
         if (length < 0.0001) return;
         axis.normalize();
+        // Most stand upright or run level, as boxes do.
+        const way = axis.toArray().findIndex((v) => Math.abs(v) > 0.999999);
+        if (way >= 0) {
+          const [w, h, depth] = [0, 1, 2].map((k) => (k === way ? length : k === 1 ? (tall ?? size) : size));
+          p.lerp(q, 0.5);
+          slabs.push({ x: p.x, y: p.y, z: p.z, w, h, depth, turn: 0, color, tilt: 0, roll: 0, key, look: color + "/-1" });
+          return;
+        }
         const turn = new T.Quaternion();
         if (tall === undefined) turn.setFromUnitVectors(up, axis);
         else {
@@ -624,6 +632,16 @@ export function joinery(
           rod(lift(mid, -0.09), lift(mid, 0.98), 0.021, iron);
           if (last) rod(q, lift(q, 0.98), 0.052, iron);
         }
+      }
+      for (const { x, y, z, w, h, depth, turn, color, tilt, roll, surface, key } of apart(slabs)) {
+        const local = new T.Matrix4().makeScale(w, h, depth);
+        if (roll) local.premultiply(new T.Matrix4().makeRotationZ(roll));
+        if (tilt) local.premultiply(new T.Matrix4().makeRotationX(-tilt));
+        if (turn) local.premultiply(new T.Matrix4().makeRotationY(turn));
+        local.setPosition(x, y, z);
+        local.premultiply(frame);
+        if (surface === undefined) objects.push([local, color, 0, key]);
+        else walls.push([local, color, surface, key]);
       }
     }
     return { objects, walls };

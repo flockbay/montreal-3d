@@ -14,6 +14,7 @@ import { chores, type Chore } from "./chores";
 import { trimmed } from "./lean";
 import { lighten } from "./uploads";
 import { cadence, speck } from "./cadence";
+import { countsDown, leaning } from "./depths";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
 import { around as cityAround, type CityBeyond } from "./around";
@@ -233,7 +234,10 @@ export async function start(
     antialias: false,
     alpha: false,
     powerPreference: "high-performance",
+    reversedDepthBuffer: true,
   });
+  const downward = countsDown(render);
+  leaning(render.getContext() as WebGL2RenderingContext, downward);
   // A shader's `flat` values come from the last corner of a triangle, where Apple's chips take the
   // first. Unless told that either will do, the browser writes the triangles of every such drawing
   // anew in each frame, and holds on to a gigabyte of them.
@@ -270,7 +274,7 @@ export async function start(
     // Whether the first picture is still being put together.
     opening = true,
     frames = 0;
-  const light = daylight(frail ? 1024 : phone ? 2048 : 4096);
+  const light = daylight(frail ? 1024 : phone ? 2048 : 4096, downward);
   castHidden(render, light.cast);
   const lens = film(render, phone);
   const poised = (part: T.Object3D) => {
@@ -852,7 +856,7 @@ export async function start(
           v.set(x, y(x, z), z);
           if (v.distanceTo(camera.position) > nameLimit) return;
           v.project(camera);
-          if (v.z > 1) return;
+          if (v.z < 0 || v.z > 1) return;
           return [((v.x + 1) * width) / 2, ((1 - v.y) * height) / 2];
         },
         measure: (name, rank) => stamp(name, rank).width,

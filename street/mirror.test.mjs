@@ -9,6 +9,7 @@ function fakeRender() {
   return {
     pictures,
     shadowMap: { needsUpdate: false },
+    capabilities: { reversedDepthBuffer: false },
     getDrawingBufferSize: (size) => size.set(400, 800),
     getRenderTarget: () => null,
     setRenderTarget() {},

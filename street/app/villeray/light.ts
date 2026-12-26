@@ -1,6 +1,7 @@
 import * as T from "three";
 import "./cityLights.ts";
 import type { Evening } from "./evening.ts";
+import { facing } from "./depths.ts";
 import { shadowSheets } from "./shadowCast.ts";
 import skies from "./skies.ts";
 
@@ -28,7 +29,16 @@ T.ShaderChunk.lights_fragment_begin =
   );
 // The shadow radius also carries the number of the frame, so that still views
 // average many different sampling patterns into a smooth edge.
+// Of all its shadows, three.js forgets for these alone that a bias turns around with the depths.
 T.ShaderChunk.shadowmap_pars_fragment = T.ShaderChunk.shadowmap_pars_fragment
+  .replace(
+    "shadowCoord.z += shadowBias;",
+    `#ifdef USE_REVERSED_DEPTH_BUFFER
+      shadowCoord.z -= shadowBias;
+    #else
+      shadowCoord.z += shadowBias;
+    #endif`,
+  )
   .replace(
     "float radius = shadowRadius * texelSize.x;",
     "float radius = mod( shadowRadius, 16. ) * texelSize.x;",
@@ -83,13 +93,14 @@ export function turned(from: T.Vector3[], angle: number, to: T.Vector3[]) {
 }
 
 /** The sun with its shadow maps, and the light of the sky measured from its photograph. */
-export function daylight(size: number) {
+export function daylight(size: number, down = false) {
   const group = new T.Group();
   const suns = [0, 1].map(() => {
     const sun = new T.DirectionalLight();
     sun.castShadow = true;
     sun.shadow.mapSize.set(size, size);
     sun.shadow.autoUpdate = false;
+    facing(sun.shadow.camera, down);
     group.add(sun, sun.target);
     return sun;
   });
@@ -102,7 +113,7 @@ export function daylight(size: number) {
     reach: 1,
     lift: { normalBias: 0.03, bias: 0 },
   }));
-  const sheets = shadowSheets(size);
+  const sheets = shadowSheets(size, down);
   // Where the sun stood when each map was last asked for, and when that was.
   const shown = suns.map(() => ({ way: new T.Vector3(), at: -Infinity }));
   // Which maps show nothing of the place where the viewer is now.
