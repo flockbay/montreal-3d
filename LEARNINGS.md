@@ -4,6 +4,17 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="car-radio"></a>
+## 2026-12-25 | Can the car play Montréal's real stations without slowing the drive?
+
+Guides to GTA VI agree on a row of logos along the top: hold the left arrow, step with L1 and R1, let go to tune. Seventeen stations play straight from their broadcasters in one audio element, with no library and no server of ours ([list](street/app/villeray/driving/radio/stations.ts)). [The check](street/radio-walk.cjs) turns the knob with a made-up controller, keys and a finger, and plays every stream.
+
+- *Outcome.* All 17 played in Chrome 159 and in Playwright's WebKit. Nothing of the radio is fetched before its first use. Four minutes of each stream gave its loudness, from -32 to -7 LUFS, and each is brought down to -17.
+- *What failed.* Playwright's Chromium has no AAC, so half the stations look dead in it. The AAC stream of 99.5 stalled in WebKit while its MP3 played. A run of 25 s misjudges loudness by up to 8 LUFS.
+- *Left out.* CBC/Radio-Canada allows links only, and Bell Media forbids framing "or similar means" without written consent. The terms of Cogeco could not be read behind a captcha.
+- *Limits.* Page code cannot set the volume on an iPhone, so there the radio is only on or off. Quiet stations (KIC, CKUT, CKVL) stay quieter, because an element goes no louder than full. No real iPhone, controller or pair of ears took part.
+- *Next test.* Drive with the radio on a real iPhone and a real DualSense, and listen to the balance with the engine.
+
 <a id="clear-ways"></a>
 ## 2026-12-25 | Why does a city tree stand in the middle of a street?
 
@@ -1227,3 +1238,24 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **What failed.** A headless browser has no steady beat: frames of an empty page come 7 to 27 ms apart, so its p95 says little about evenness. Leaving out a refresh made Chrome miss every third one after it, until a faint speck changed on the page in between. Fewer samples for the dark corners, no smear and no light meter saved under 2 ms together. Most of the cost is the shading of surfaces, not triangles.
 
 **Limitations.** Never measured on a 60 Hz screen, in Safari or on a real phone. Other work kept the machine busy through most of the measurements, so compare builds only within one session.
+
+### The wall of light around the zone built in detail (2026-12-25)
+
+**Question.** How does someone see where the detailed part ends, and what happens to a car that goes on?
+
+- *Outline.* `neighbourhood/zone.py` starts from the boundary the map was cut out with. That line runs along the middle of the streets at the edge, where a wall would stand in the way of whoever drives along them. The outline moves out to the far kerb instead: every 4 m the drawn width of the street (over medians, with the motorway's decks) is measured, and the median over 48 m either way hides side streets. Closing and opening the shape with buffers left a bump at every crossing. The result is one ring of 108 corners, 10.4 km long, 5.75 km² inside, at least 1.7 m from any building. For a larger map: `python -m neighbourhood.zone <name>`.
+- *Light.* `zoneWall.ts` is one instanced drawing. Pure added light vanished on snow and against the sky, so it also takes a little of what shines through. From further than 720 m inside it is not drawn. On the map it is a line of constant width.
+- *Beyond.* A car could already leave the zone, but drove as on grass, went through every building and met an unseen wall 150 to 280 m later, at the edge of the map's rectangle. The ground outside had a ledge there of up to 4 m, because its cells are 64 m or wider. The first cells now lean on the district's own ground, the plain buildings stop a car, and one can go on to 2,750 by 2,500 m from the middle (2,190 by 1,990 m on phones, where low buildings end), where a line says that the map ends.
+- *Cost.* With and without the wall in turns: no difference beyond the noise of a shared machine (10.1 and 10.1 ms filling the screen on a desktop). Not measured on a real iPhone.
+
+**Limits.** Streets beyond are only painted, so grass there drives like asphalt. Trees and the motorway's columns out there are not solid.
+
+### Windows and kerbs for the plain city beyond the zone (2026-12-25)
+
+**Question.** Why did the windows of the plain buildings dissolve into speckle up close, and what can the streets there have for little?
+
+- *Speckle.* The place along a wall was the product of world coordinates of 1 to 2 km and a direction taken from screen derivatives, whose tiny noise then moved a window by decimetres from pixel to pixel. The place is now the distance from the wall's own corner, which every triangle of the wall knows. The chance that gives a window its blind was noisy for a similar reason, and is now worked out once per corner. Each edge covers its exact share of a pixel. Colours are stored in half the space, which makes room for each wall's length and height, so windows are spread evenly and none is cut.
+- *Kerbs.* Finding kerbs in the painted ground gave wavy lines, worst on phones at 4 m per pixel. `neighbourhood/plain_streets.py` uses the OpenStreetMap lines the ground was painted from, so both agree. The district's own sidewalk code lays them within 90 m of the viewer.
+- *Cost.* 119 kB to download. Frame times and buffers before and after lie within the noise of a shared machine.
+
+**Limits.** Only primary, secondary and tertiary streets with traffic both ways have a centre line, always solid yellow. Sidewalks are 2.2 m wide everywhere and run on across lanes and driveways. A car does not feel these kerbs.

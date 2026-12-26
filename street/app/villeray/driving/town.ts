@@ -8,6 +8,8 @@ export type TownPlan = {
   road: Rings[];
   junction: Rings[];
   heights: number[];
+  /** Numbers of the `walk` outlines that nobody walks along: on islands, and mere kerbs. */
+  unwalked?: number[];
 };
 export type Ground = "road" | "walk" | "grass";
 const cell = 16;
@@ -30,6 +32,18 @@ export function covers(outlines: Rings[]) {
       ?.some((rings) => inside([x, z], rings)) ?? false;
 }
 
+/** The plain city around the map, which has no outlines of streets. */
+export type Beyond = {
+  /** Whether a place lies out there. */
+  holds(x: number, z: number): boolean;
+  ground(x: number, z: number): number;
+  /** How far one can go from the middle of the map, east and south. */
+  reach: Point;
+};
+// Metres from its middle within which the map knows the height of the ground, and where it ends.
+const mapped: Point = [2048, 1792],
+  edge: Point = [2040, 1784];
+
 /** The town as a driver meets it: what is under the wheels and what stands in the way. */
 export function drivenTown(
   plan: TownPlan,
@@ -40,25 +54,32 @@ export function drivenTown(
   fronts: (x: number, z: number) => Promise<Wall[]> = async () => [],
   /** Water, closed grounds and whatever else has no outline here. */
   closed: (x: number, z: number) => boolean = () => false,
+  /** The city around the map, once it is there. */
+  beyond: () => Beyond | undefined = () => undefined,
 ) {
   const solid = obstacles();
   for (const p of posts) solid.post(p);
-  for (const [a, b] of [
-    [-2040, -1784],
-    [2040, -1784],
-    [2040, 1784],
-    [-2040, 1784],
-    [-2040, -1784],
-  ].flatMap((p, i, all) => (i ? [[all[i - 1], p]] : [])))
-    solid.wall([a[0], a[1], b[0], b[1]]);
   const onWalk = covers(plan.walk),
-    onRoad = covers([...plan.road, ...plan.junction]);
+    onRoad = covers([...plan.road, ...plan.junction]),
+    onIsland = covers((plan.unwalked ?? []).map((n) => plan.walk[n]));
+  const outer = new Map<Rings, ReturnType<typeof ringBounds>>();
+  /** Whether a building covers a place. */
+  const roofed = (x: number, z: number) => {
+    for (const { rings } of buildings(x, z)) {
+      let box = outer.get(rings);
+      if (!box) outer.set(rings, (box = ringBounds(rings)));
+      if (x < box[0] || z < box[1] || x > box[2] || z > box[3]) continue;
+      if (inside([x, z], rings)) return true;
+    }
+    return false;
+  };
   const built = new Set<unknown>(),
     asked = new Set<string>();
   const yard = 80;
+  const over = (x: number, z: number, [u, v]: Point) => Math.abs(x) > u || Math.abs(z) > v;
   return {
     solid,
-    closed,
+    closed: (x: number, z: number) => over(x, z, beyond()?.reach ?? edge) || closed(x, z),
     fence(walls: Iterable<Wall>) {
       for (const w of walls) solid.wall(w);
     },
@@ -85,11 +106,19 @@ export function drivenTown(
         }
     },
     under(x: number, z: number): Ground {
-      return onWalk(x, z) ? "walk" : onRoad(x, z) ? "road" : "grass";
+      if (onWalk(x, z)) return "walk";
+      // Its streets are only painted, so the car rolls everywhere as on asphalt.
+      return onRoad(x, z) || beyond()?.holds(x, z) ? "road" : "grass";
     },
+    /** Whether people walk there: on the pavement of a block, where no building covers it. */
+    paved: (x: number, z: number) => onWalk(x, z) && !onIsland(x, z) && !roofed(x, z),
     /** How high a wheel stands. */
-    level: (x: number, z: number) =>
-      pavementHeight(plan.heights, x, z) + (onWalk(x, z) ? sidewalkRise : 0),
+    level(x: number, z: number) {
+      const land = over(x, z, mapped) ? beyond() : undefined;
+      return land
+        ? land.ground(x, z)
+        : pavementHeight(plan.heights, x, z) + (onWalk(x, z) ? sidewalkRise : 0);
+    },
   };
 }
 export type DrivenTown = ReturnType<typeof drivenTown>;

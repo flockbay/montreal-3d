@@ -342,3 +342,23 @@ test("a pile-up of thirty cars takes less than a third of a millisecond a frame"
   console.log(`# ${best.map((v) => v.toFixed(3)).join(" ms on average, at most ")} ms`);
   assert.ok(best[0] < 0.3, String(best));
 });
+
+const { aftermath } = await import("./app/villeray/driving/aftermath.ts");
+test("a broken engine steams once the crash is over, from its bonnet and never over the cabin", () => {
+  const fleet = parking([0, 0], [40, 40]);
+  const blow = { x: 2, y: 0.5, z: 0, nx: -1, nz: 0, hard: 12, rub: 0, a: 0, b: -1, vx: 0, vz: 0, glass: false };
+  const pile = { awake: new Map(), clashes: [blow], clashing: 1 };
+  for (let i = 0; i < 6; i++) fleet.marks.hit(0, [2.3, 0.9, 1.5], headOn(12));
+  assert.ok(fleet.marks.harm(0).front > 0.5);
+  const puffs = [];
+  const nothing = { shower() {}, fly() {} };
+  const after = aftermath(fleet, pile, nothing, nothing, () => 0, (p) => puffs.push(p), dice());
+  after.advance(1 / 60, 0, 0);
+  pile.clashing = 0;
+  for (let t = 0; t < 1; t += 1 / 60) after.advance(1 / 60, 0, 0);
+  assert.equal(puffs.length, 0, "nothing hides the car right after the hit");
+  for (let t = 0; t < 6; t += 1 / 60) after.advance(1 / 60, 0, 0);
+  assert.ok(puffs.length > 8);
+  assert.ok(puffs.every((p) => p.at[0] > 1 && Math.hypot(p.way[0], p.way[2]) < 0.4), "it stays over the bonnet");
+  assert.ok(puffs[0].strength < puffs.at(-1).strength, "it begins thin");
+});

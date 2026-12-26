@@ -1,8 +1,10 @@
 import * as T from "three";
 import { Pictures } from "./pictures.ts";
-import { motorway } from "./motorway";
+import { motorway } from "./motorway.ts";
+import type { Point } from "./geo.ts";
 import { pieces } from "./pieces.ts";
-import { unpacked } from "./unpacked";
+import { centreLines, linePaint, plainStreets, type StreetRecord } from "./plainStreets.ts";
+import { unpacked } from "./unpacked.ts";
 
 type Record_ = {
   xs: number[];
@@ -27,27 +29,20 @@ const walls = [
   "#b3a68f",
   "#7a5f52",
 ].map((c) => new T.Color(c));
+/** The cap of a parapet, paler than the roof. */
+const metal = new T.Color(0.42, 0.42, 0.41);
 
-/** Terrain outside the district's own rectangle, with the height at any place on it. */
-export function relief({ xs, zs, heights }: Record_) {
+/**
+ * Terrain outside the district's own rectangle, with the height at any place on it. Its cells are
+ * wide, so the first of them lean on the edge of the district step by step, or there would be a
+ * ledge between the two.
+ */
+export function relief(
+  { xs, zs, heights }: Pick<Record_, "xs" | "zs" | "heights">,
+  /** The height of the district's ground. */
+  own: (x: number, z: number) => number,
+) {
   const w = xs.length;
-  const position = new Float32Array(3 * w * zs.length);
-  for (let j = 0, k = 0; j < zs.length; j++)
-    for (let i = 0; i < w; i++, k++)
-      position.set([xs[i], heights[k] / 10, zs[j]], 3 * k);
-  const index: number[] = [];
-  for (let j = 0; j + 1 < zs.length; j++)
-    for (let i = 0; i + 1 < w; i++) {
-      const x = (xs[i] + xs[i + 1]) / 2,
-        z = (zs[j] + zs[j + 1]) / 2;
-      if (Math.abs(x) < inner[0] && Math.abs(z) < inner[1]) continue;
-      const a = j * w + i;
-      index.push(a, a + w, a + 1, a + w, a + w + 1, a + 1);
-    }
-  const shape = new T.BufferGeometry();
-  shape.setAttribute("position", new T.BufferAttribute(position, 3));
-  shape.setIndex(index);
-  shape.computeVertexNormals();
   const cell = (list: number[], v: number) => {
     let a = 0,
       b = list.length - 2;
@@ -58,18 +53,117 @@ export function relief({ xs, zs, heights }: Record_) {
     }
     return a;
   };
-  function height(x: number, z: number) {
+  /** The height as the wide cells have it, each two triangles. */
+  function wide(x: number, z: number) {
     const i = cell(xs, x),
       j = cell(zs, z);
     const u = T.MathUtils.clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1),
       v = T.MathUtils.clamp((z - zs[j]) / (zs[j + 1] - zs[j]), 0, 1);
     const at = (a: number, b: number) => heights[b * w + a] / 10;
-    return (
-      (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) +
-      (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
-    );
+    return u + v <= 1
+      ? at(i, j) * (1 - u - v) + at(i + 1, j) * u + at(i, j + 1) * v
+      : at(i + 1, j + 1) * (u + v - 1) + at(i + 1, j) * (1 - v) + at(i, j + 1) * (1 - u);
   }
+  // The lines of the grid around the rectangle.
+  const beside = [xs, zs].map((list, k) => [
+    list.findLast((v) => v < -inner[k])!,
+    list.find((v) => v > inner[k])!,
+  ]);
+  function height(x: number, z: number) {
+    const p = [x, z];
+    for (const k of [0, 1]) {
+      const [low, high] = beside[k];
+      if (Math.abs(p[k]) < inner[k] || p[k] < low || p[k] > high) continue;
+      if (Math.abs(p[1 - k]) > inner[1 - k]) break;
+      const edge = Math.sign(p[k]) * inner[k],
+        line = p[k] < 0 ? low : high;
+      const on = (v: number): Point => (k ? [x, v] : [v, z]);
+      const t = (p[k] - edge) / (line - edge);
+      return own(...on(edge)) * (1 - t) + wide(...on(line)) * t;
+    }
+    return wide(x, z);
+  }
+  const position: number[] = [],
+    index: number[] = [];
+  zs.forEach((z, j) => xs.forEach((x, i) => position.push(x, heights[j * w + i] / 10, z)));
+  /** Lays a grid over a part of the ground. */
+  function lay(along: number[], down: number[]) {
+    const from = position.length / 3,
+      n = along.length;
+    for (const z of down) for (const x of along) position.push(x, height(x, z), z);
+    for (let j = 0; j + 1 < down.length; j++)
+      for (let i = 0; i + 1 < n; i++) {
+        const a = from + j * n + i;
+        index.push(a, a + n, a + 1, a + n, a + n + 1, a + 1);
+      }
+  }
+  const every = (from: number, to: number, step: number) => {
+    const n = Math.round((to - from) / step);
+    return Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
+  };
+  const sides = beside.map(([low, high], k) => [
+    every(low, -inner[k], 32),
+    every(inner[k], high, 32),
+  ]);
+  for (const xs of sides[0]) lay(xs, every(-inner[1], inner[1], 8));
+  for (const zs of sides[1]) lay(every(-inner[0], inner[0], 8), zs);
+  const [[west, east], [north, south]] = beside;
+  for (let j = 0; j + 1 < zs.length; j++)
+    for (let i = 0; i + 1 < w; i++) {
+      const x = (xs[i] + xs[i + 1]) / 2,
+        z = (zs[j] + zs[j + 1]) / 2;
+      const across = Math.abs(x) < inner[0],
+        down = Math.abs(z) < inner[1];
+      if ((across && z > north && z < south) || (down && x > west && x < east)) continue;
+      const a = j * w + i;
+      index.push(a, a + w, a + 1, a + w, a + w + 1, a + 1);
+    }
+  const shape = new T.BufferGeometry();
+  shape.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+  shape.setIndex(index);
+  shape.computeVertexNormals();
   return { shape, height };
+}
+
+/** The corners of a building, whose record holds steps in decimetres. */
+function corners([, , ...steps]: number[]) {
+  const ring: Point[] = [];
+  let x = 0,
+    z = 0;
+  for (let i = 0; i < steps.length; i += 2)
+    ring.push([(x += steps[i]) / 10, (z += steps[i + 1]) / 10]);
+  return ring;
+}
+
+type Standing = { rings: Point[][] };
+/** Finds the buildings beyond the district around a place. The same one is always the same object. */
+export function standingBeyond() {
+  const cell = 64;
+  const squares = new Map<string, (Standing | number[])[]>(),
+    known = new Map<number[], Standing>();
+  return {
+    add(row: number[]) {
+      const ring = corners(row);
+      const [xs, zs] = [0, 1].map((k) => ring.map((p) => Math.floor(p[k] / cell)));
+      for (let i = Math.min(...xs); i <= Math.max(...xs); i++)
+        for (let j = Math.min(...zs); j <= Math.max(...zs); j++) {
+          const at = squares.get(i + " " + j);
+          if (at) at.push(row);
+          else squares.set(i + " " + j, [row]);
+        }
+    },
+    /** Those that may cover a point. */
+    near(x: number, z: number) {
+      const at = squares.get(Math.floor(x / cell) + " " + Math.floor(z / cell));
+      if (!at) return [];
+      at.forEach((row, i) => {
+        if (!Array.isArray(row)) return;
+        if (!known.has(row)) known.set(row, { rings: [corners(row)] });
+        at[i] = known.get(row)!;
+      });
+      return at as Standing[];
+    },
+  };
 }
 
 // Roofs this close to the district have a parapet, in metres from its rectangle of streets.
@@ -106,6 +200,8 @@ export function inset(ring: T.Vector2[], d: number) {
  * Walls and roofs of many buildings in one shape. Faces find their own direction while drawing.
  * Also the width of the part each triangle belongs to, and whether it only shows from above.
  */
+/** The longest wall and the tallest building that `masses` can tell the paint about, in metres. */
+const longest = 400;
 export function masses(
   rows: number[][],
   height: (x: number, z: number) => number,
@@ -113,32 +209,36 @@ export function masses(
   const position: number[] = [],
     roof: number[] = [],
     wall: number[] = [],
+    rise: number[] = [],
     index: number[] = [],
     widths: number[] = [],
     skyward: boolean[] = [];
   const c = new T.Color();
+  /** A corner's colours, the length of the wall that starts there and its height above ground. */
+  const paint = (over: T.Color, tone: T.Color, run: number, tall: number, up: number) => {
+    roof.push(over.r, over.g, over.b, Math.min(1, run / longest));
+    wall.push(tone.r, tone.g, tone.b, Math.min(1, tall / longest));
+    rise.push(up);
+  };
   const known = (width: number, above: boolean) => {
     while (widths.length < index.length / 3) {
       widths.push(width);
       skyward.push(above);
     }
   };
-  for (const [tall, color, ...steps] of rows) {
-    const ring: T.Vector2[] = [];
-    let x = 0,
-      z = 0;
-    for (let i = 0; i < steps.length; i += 2)
-      ring.push(new T.Vector2((x += steps[i]) / 10, (z += steps[i + 1]) / 10));
+  for (const row of rows) {
+    const [tall, color] = row;
+    const ring = corners(row).map((p) => new T.Vector2(...p));
     const ground = Math.min(...ring.map((p) => height(p.x, p.y)));
     const start = position.length / 3;
     c.setHex(color);
     const tone =
       tall > 280 ? walls[5 + (rows.length % 2)] : walls[(color ^ tall) & 7];
-    ring.forEach((p) => {
+    ring.forEach((p, i) => {
+      const run = p.distanceTo(ring[(i + 1) % ring.length]);
       for (const up of [-1.5, tall / 10]) {
         position.push(p.x, ground + up, p.y);
-        roof.push(c.r, c.g, c.b);
-        wall.push(tone.r, tone.g, tone.b, up);
+        paint(c, tone, run, tall / 10, up);
       }
     });
     const n = ring.length;
@@ -159,10 +259,7 @@ export function masses(
       for (const p of inner)
         for (const down of [0, 0.5]) {
           position.push(p.x, ground + tall / 10 - down, p.y);
-          // The metal cap is paler than the roof.
-          if (down) roof.push(c.r, c.g, c.b);
-          else roof.push(0.42, 0.42, 0.41);
-          wall.push(tone.r, tone.g, tone.b, -1);
+          paint(down ? c : metal, tone, 0, tall / 10, -1);
         }
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n;
@@ -181,8 +278,11 @@ export function masses(
   }
   const shape = new T.BufferGeometry();
   shape.setAttribute("position", new T.Float32BufferAttribute(position, 3));
-  shape.setAttribute("roof", new T.Float32BufferAttribute(roof, 3));
-  shape.setAttribute("wall", new T.Float32BufferAttribute(wall, 4));
+  const shares = (of: number[]) =>
+    new T.BufferAttribute(Uint16Array.from(of, (v) => Math.round(v * 65535)), 4, true);
+  shape.setAttribute("roof", shares(roof));
+  shape.setAttribute("wall", shares(wall));
+  shape.setAttribute("rise", new T.Float32BufferAttribute(rise, 1));
   // The light finds each face's own direction; shadows only need to be lifted off the roofs.
   const up = new Int8Array((position.length / 3) * 4);
   for (let i = 1; i < up.length; i += 4) up[i] = 127;
@@ -196,18 +296,39 @@ function facadeMaterial(snow: { value: number }) {
     side: T.DoubleSide,
     flatShading: true,
   });
-  material.onBeforeCompile = (shader) => {
+  material.onBeforeCompile = (shader, render) => {
     shader.uniforms.snow = snow;
+    // Without this a triangle speaks for its last corner, where the next wall starts.
+    const starts = render.getContext().getExtension("WEBGL_provoking_vertex");
     shader.vertexShader =
-      "attribute vec3 roof;\nattribute vec4 wall;\nvarying vec3 roofTone, spot;\nvarying vec4 wallTone;\n" +
+      `attribute vec4 roof, wall;
+attribute float rise;
+varying vec3 roofTone, spot;
+varying float up;
+flat varying vec3 wallTone, anchor, bays;
+flat varying vec2 storeys;
+` +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nroofTone=roof; wallTone=wall; spot=position;",
+        `#include <begin_vertex>
+        roofTone=roof.rgb; wallTone=wall.rgb; up=rise; spot=anchor=position;
+        // Each building has its own rhythm of windows, spread evenly over each wall.
+        float own=fract(dot(wall.rgb,vec3(37.1,91.7,17.3))+dot(roof.rgb,vec3(53.,29.,71.)));
+        float run=roof.a*${longest}.-.9, tall=wall.a*${longest}.-1.1;
+        float wide=2.4+1.4*own;
+        bays=${starts ? "vec3(run/max(1.,floor(run/wide)),run<1.6?0.:max(1.,floor(run/wide)),own)" : "vec3(wide,1e4,own)"};
+        float count=max(1.,floor(tall/3.+.4));
+        storeys=vec2(tall/count,tall<1.6?0.:count);`,
       );
     shader.fragmentShader =
       `uniform float snow;
 varying vec3 roofTone, spot;
-varying vec4 wallTone;
+varying float up;
+flat varying vec3 wallTone, anchor, bays;
+flat varying vec2 storeys;
+// The share of a pixel, as wide as \`px\`, that lies within \`reach\` of the middle.
+vec2 within( vec2 p, vec2 reach, vec2 px ) { return clamp( ( min( p + px * .5, reach ) - max( p - px * .5, -reach ) ) / px, 0., 1. ); }
+float box( vec2 p, vec2 reach, vec2 px ) { vec2 w = within( p, reach, px ); return w.x * w.y; }
 float dot2( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float patchy( vec2 p ) {
   vec2 i = floor( p ), f = fract( p );
@@ -228,28 +349,47 @@ float patchy( vec2 p ) {
           float seam=smoothstep(.06+px,.0,abs(fract(p.x/2.)-.5)*2.);
           vec3 flat_=mix(vec3(dot(roofTone,vec3(.3,.6,.1))),roofTone,.45)*vec3(.95,.98,1.04)*(.78+.36*worn)*(1.-.14*seam*near);
           diffuseColor.rgb=mix(flat_,vec3(.74,.79,.85),snow*.93);
-        } else if(wallTone.a<-.99) diffuseColor.rgb=roofTone*.7;
+        } else if(up<-.99) diffuseColor.rgb=roofTone*.7;
         else {
-          float along=dot(spot.xz,normalize(vec2(-face.z,face.x)));
-          // Each building has its own rhythm of windows.
-          float own=fract(dot(wallTone.rgb,vec3(37.1,91.7,17.3))+dot(roofTone,vec3(53.,29.,71.)));
-          float each=2.3+1.5*own;
-          vec2 bay=vec2(along/each,(wallTone.a-.5)/3.);
-          vec2 soft=fwidth(bay)*1.1+.012;
-          vec2 at_=fract(bay)-vec2(.5,.52);
-          vec2 half_=vec2(own>.55?.3:.2,.27);
-          vec2 pane=smoothstep(half_+soft,half_-soft,abs(at_));
-          vec2 cell=floor(bay);
-          float dice=fract(sin(dot(cell,vec2(12.99,78.23))+own*40.)*43758.55);
-          float kept=step(.12,dice)*step(-.2,bay.y);
-          float glass=mix(pane.x*pane.y*kept,.24,smoothstep(.35,1.1,max(soft.x,soft.y)));
-          vec2 rim=smoothstep(half_+vec2(.045,.06)+soft,half_+vec2(.045,.06)-soft,abs(at_));
-          float trim=max(0.,rim.x*rim.y*kept-glass)*near;
-          float tone=.88+.24*patchy(vec2(along*.4,wallTone.a*.7))+.06*near*(patchy(vec2(along*3.,wallTone.a*9.))-.5);
-          vec3 pane_=mix(vec3(.035,.045,.055),vec3(.3,.34,.37),step(.66,dice)*.55+.12*smoothstep(-.3,.3,at_.y));
-          diffuseColor.rgb=mix(mix(wallTone.rgb*tone,vec3(.5,.48,.44),trim*.8),pane_,glass*.95);
-          // Rain and splashes darken the foot of a wall, and a cornice throws a line below it.
-          diffuseColor.rgb*=.72+.28*smoothstep(-.2,1.1,wallTone.a);
+          // From the wall's own corner, because places in the city are too large to tell millimetres.
+          vec2 run=spot.xz-anchor.xz;
+          float along=length(run);
+          vec2 dir=run/max(along,1e-3);
+          vec2 at_=vec2(along-.45,up-.6);
+          vec2 size=vec2(bays.x,storeys.x);
+          vec2 px=max(fwidth(at_),1e-4);
+          vec2 cell=floor(at_/size);
+          vec2 p=at_-(cell+.5)*size;
+          float kept=step(0.,cell.x)*step(cell.x+.5,bays.y)*step(0.,cell.y)*step(cell.y+.5,storeys.y);
+          vec2 half_=vec2(bays.z>.55?min(.95,size.x*.32):.5,min(.8,size.y*.29));
+          // The glass lies deeper than the wall, so the eye sees one cheek of the opening.
+          vec3 sight=spot-cameraPosition;
+          vec2 q=p+.13*vec2(dot(sight.xz,dir),sight.y)/max(abs(dot(sight.xz,vec2(-dir.y,dir.x))),.05*length(sight));
+          float open_=box(p,half_,px);
+          float deep=box(q,half_,px);
+          float sash=box(q,half_-.07,px)*(1.-within(q-vec2(0.,.05),vec2(.03),px).y);
+          if(bays.z>.55) sash*=1.-within(q,vec2(.03),px).x;
+          float surround=box(p,half_+.07,px);
+          float lintel=box(p-vec2(0.,half_.y+.11),vec2(half_.x+.2,.11),px);
+          float sill=box(p+vec2(0.,half_.y+.05),vec2(half_.x+.14,.05),px);
+          float shade=box(p+vec2(0.,half_.y+.14),vec2(half_.x+.14,.04),px);
+          float dice=fract(sin(dot(cell,vec2(12.99,78.23))+bays.z*40.)*4375.85);
+          vec3 glass=mix(vec3(.035,.045,.055),vec3(.13,.16,.19),smoothstep(-1.,1.,q.y));
+          // Some have a blind, pulled down as far as someone liked.
+          glass=mix(glass,vec3(.34,.33,.3),step(.6,dice)*smoothstep(-px.y,px.y,q.y-half_.y*(3.-4.*dice)));
+          float tone=.88+.24*patchy(vec2(along*.4+bays.z*50.,up*.7))+.06*near*(patchy(vec2(along*3.,up*9.))-.5);
+          vec3 stone=vec3(.5,.48,.44);
+          vec3 front=wallTone*tone*(1.-.35*shade);
+          front=mix(front,stone,.8*max(max(lintel,sill),surround));
+          vec3 cheek=mix(stone*.55,stone*.3,step(half_.y,q.y));
+          vec3 inside_=mix(cheek,mix(vec3(.45,.45,.43),glass,sash),deep);
+          // Windows smaller than a pixel leave only their share of the colour.
+          vec2 share=half_*2./size;
+          float far_=smoothstep(.5,1.1,max(px.x/size.x,px.y/size.y));
+          vec3 plain=mix(wallTone*tone,vec3(.13,.14,.15),share.x*share.y);
+          diffuseColor.rgb=mix(wallTone*tone,mix(mix(front,inside_,open_),plain,far_),kept);
+          // Rain and splashes darken the foot of a wall.
+          diffuseColor.rgb*=.72+.28*smoothstep(-.2,1.1,up);
         }`,
       );
   };
@@ -386,6 +526,8 @@ export async function around(
   phone: boolean,
   snow: { value: number },
   signal: AbortSignal,
+  /** The height of the district's ground. */
+  own: (x: number, z: number) => number,
   crown?: (spots: number[][]) => T.Object3D,
 ) {
   const suffix = phone ? "-phone" : "";
@@ -397,16 +539,20 @@ export async function around(
     map.anisotropy = 8;
     return map;
   };
-  const [file, near, far, water] = await Promise.all([
+  const [file, streetFile, near, far, water] = await Promise.all([
     fetch("/around/around.bin", { signal }),
+    fetch("/around/streets.bin", { signal }),
     picture("near"),
     picture("far"),
     new Pictures().loadAsync("/around/water.webp"),
   ]);
   const record: Record_ = await unpacked(file);
+  const drawn: StreetRecord = await unpacked(streetFile);
   signal.throwIfAborted();
   const group = new T.Group();
-  const { shape, height } = relief(record);
+  const { shape, height } = relief(record, own);
+  const level = (x: number, z: number) =>
+    (Math.abs(x) <= inner[0] && Math.abs(z) <= inner[1] ? own : height)(x, z);
   for (const ground of pieces(
     shape,
     groundMaterial(near, far, water, record, snow),
@@ -416,6 +562,19 @@ export async function around(
     group.add(ground);
   }
   const material = facadeMaterial(snow);
+  // Someone may go out as far as the low buildings are drawn.
+  const reach: Point = phone ? [2190, 1990] : [2750, 2500];
+  const streets = plainStreets(drawn, reach);
+  const lines = pieces(centreLines(streets.lines, level), linePaint(snow), {
+    cell: 600,
+    size: () => 0.4,
+  });
+  for (const line of lines) {
+    line.receiveShadow = true;
+    line.renderOrder = 3;
+    group.add(line);
+  }
+  const standing = standingBeyond();
   const blocks = new Map<string, number[][]>();
   for (const row of record.buildings) {
     const x = row[2] / 10,
@@ -429,6 +588,9 @@ export async function around(
     blocks.set(key, [...(blocks.get(key) ?? []), row]);
   }
   for (const rows of blocks.values()) {
+    for (const row of rows)
+      if (Math.abs(row[2]) < reach[0] * 10 + 900 && Math.abs(row[3]) < reach[1] * 10 + 900)
+        standing.add(row);
     const { shape, widths, skyward } = masses(rows, height);
     for (const mesh of pieces(shape, material, {
       cell: 600,
@@ -455,5 +617,6 @@ export async function around(
     group.add(crown(spots));
   }
   group.add(horizonMarks(height), motorway(record.roads));
-  return Object.assign(group, { ground: height });
+  return Object.assign(group, { ground: height, near: standing.near, reach, streets, level });
 }
+export type CityBeyond = Awaited<ReturnType<typeof around>>;

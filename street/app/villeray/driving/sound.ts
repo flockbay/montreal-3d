@@ -4,6 +4,7 @@ import type { Gauges } from "./ride.ts";
 import type { Light } from "./loose.ts";
 import { heardFrom, nearestVoices, type Ear, type Passer } from "./passing.ts";
 import { isQuiet, onQuiet } from "./quiet.ts";
+import { radio } from "./radio/knob.ts";
 import { sounds, type SoundName, type Sounds } from "./sounds.ts";
 import type { Ground } from "./town.ts";
 
@@ -334,7 +335,9 @@ export function carSound(
       glide(horn!.gain.gain, honking ? 0.75 : 0, honking ? 0.006 : 0.02);
       // At rest the street is heard better than at speed.
       quietened = 1 - 0.55 * between(pace, 2, 16) - 0.15 * load;
-      glide(street.gain, quietened, 0.25);
+      // The radio is heard above the car, and most above a car that idles.
+      glide(car.gain, radio.heard ? 0.56 : 1, 0.35);
+      glide(street.gain, quietened * (radio.heard ? 0.7 : 1), 0.25);
     },
     /** What passes and stands around, for an ear at a place. */
     around(dt: number, { x, z, yaw }: Place & { yaw: number }, on: Around) {
@@ -492,6 +495,23 @@ export function carSound(
       lastRustle = now;
       shot("rustle", 0.2 + 0.4 * clamp(hard), { rate: vary(0.15) });
     },
+    /** Someone goes through the light around the zone: a soft swell, up on the way out and down on the way in. */
+    pass(out: boolean) {
+      if (over || (live && live.state !== "running")) return;
+      const now = at.currentTime,
+        g = gain(0, filter("lowpass", 1800, mix));
+      g.gain.setTargetAtTime(0.055, now, 0.09);
+      g.gain.setTargetAtTime(0, now + 0.32, 0.28);
+      for (const tone of [220, 330, 495]) {
+        const o = at.createOscillator();
+        o.frequency.setValueAtTime(tone * (out ? 1 : 1.335), now);
+        o.frequency.exponentialRampToValueAtTime(tone * (out ? 1.335 : 1), now + 0.6);
+        o.connect(g);
+        o.start(now);
+        o.stop(now + 1.9);
+        if (tone === 495) o.onended = () => g.disconnect();
+      }
+    },
     /** The engine goes off and the driver gets out. The street goes on. */
     park() {
       if (!engine || over) return;
@@ -540,6 +560,7 @@ export const noSound = (): CarSound => ({
   fell() {},
   snap() {},
   rustle() {},
+  pass() {},
   park() {},
   pause() {},
   wake() {},

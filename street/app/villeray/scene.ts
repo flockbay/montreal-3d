@@ -10,7 +10,9 @@ import { lighten } from "./uploads";
 import { cadence, speck } from "./cadence";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
-import { around as cityAround } from "./around";
+import { around as cityAround, type CityBeyond } from "./around";
+import { border, villeray } from "./zone";
+import { zoneWall, type ZoneWall } from "./zoneWall";
 import { openGround } from "./landmarks/pit";
 import { gestures, glide } from "./navigation";
 import { watchOver } from "./survival";
@@ -41,6 +43,7 @@ import { lumber, type Lumber } from "./driving/lumber";
 import { lightThings } from "./driving/loose";
 import { pileup, type Pile } from "./driving/pile";
 import { carToTake, ride, type Ride } from "./driving/ride";
+import { notches, radio, turnRadio } from "./driving/radio/knob";
 import { carSound, noSound, type CarSound } from "./driving/sound";
 import { views } from "./driving/follower";
 import { beside, gazedAt, gazeNow, setGaze, type Gaze } from "./driving/gaze";
@@ -49,6 +52,7 @@ import {
   gazed,
   motorsOf,
   pads,
+  strolled,
   rumble,
   shakeOf,
   type Hands,
@@ -337,7 +341,17 @@ export async function start(
     refresh();
     await made.monuments.first;
   }
-  const y = (x: number, z: number) => height(data.heights, x, z);
+  // The plain city beyond the map and the light around the zone built in detail, once they are there.
+  let city: CityBeyond | undefined,
+    wall: ZoneWall | undefined;
+  const offMap = (x: number, z: number) => Math.abs(x) > 2048 || Math.abs(z) > 1792;
+  const y = (x: number, z: number) =>
+    city && offMap(x, z) ? city.ground(x, z) : height(data.heights, x, z);
+  /** How far one can go from the middle of the map, or the reach known without the city around it. */
+  const within = (x: number, z: number, [u, v]: Point) => {
+    const [a, b] = city ? city.reach : [u, v];
+    return Math.abs(x) < a && Math.abs(z) < b;
+  };
   const bikeRoutes = network(streets.routes, y);
   const hits = data.buildings.map((b) => {
     let r = 0;
@@ -530,6 +544,17 @@ export async function start(
       ? undefined
       : motorsOf(inHand().find((p) => p?.index === controller.chosen)),
   );
+  // Whether a button holds the radio open, and how slowly time runs meanwhile.
+  let tuning = false,
+    lull = 1;
+  const leaned = notches();
+  /** The radio follows the hands: the arrow to the left holds it open, as in Grand Theft Auto. */
+  function tuneBy(now: Hands | undefined) {
+    const held = Boolean(wheel && !paused && now && now.cross[0] < 0);
+    if (held !== tuning) turnRadio((tuning = held) ? "hold" : "letGo");
+    const turned = leaned(radio.open && now ? now.right[0] : 0);
+    if (turned) turnRadio(turned);
+  }
   let hands: Hands | undefined,
     listening = 0,
     told = "";
@@ -570,12 +595,14 @@ export async function start(
     if (!hands) {
       if (!had) return;
       motors.stop();
+      tuneBy(undefined);
       if (wheel && helmed.device !== "keys") pause(true);
       tellHelm("keys");
       turn();
       return;
     }
     if (hands.busy) tellHelm(hands.make);
+    tuneBy(hands);
     for (const press of hands.presses)
       if (press === "door") {
         if (paused) pause(false);
@@ -583,6 +610,11 @@ export async function start(
         else void drive(walking ? 6 : 60);
       } else if (!wheel) continue;
       else if (press === "pause") pause(!paused);
+      else if (radio.open) {
+        if (press === "back") turnRadio("previous");
+        else if (press === "view") turnRadio("next");
+        else if (press === "cross") turnRadio("flip");
+      }
       else if (press === "view" && !paused) changeView();
       else if (press === "view" && paused) repair();
       else if (press === "cross" && paused) pause(false);
@@ -687,6 +719,7 @@ export async function start(
   const outside = (x: number, z: number) =>
     !inside([x, z], data.jarry.pond) &&
     !far?.solid(x, z) &&
+    !city?.near(x, z).some(({ rings }) => inside([x, z], rings)) &&
     !hits.some(
       ({ b, r }) =>
         Math.abs(b.center[0] - x) <= r &&
@@ -795,6 +828,33 @@ export async function start(
     }
   }
   const target = () => (walking ? camera.position : orbit.target);
+  const outline = border(villeray);
+  const beyondZone = (x: number, z: number) => villeray.away(x, z) > 0;
+  const notice = (words: string) =>
+    canvas.dispatchEvent(new CustomEvent<string>("notice", { detail: words }));
+  let atTheEnd = false;
+  /** Lights the wall around the zone where someone goes through it, and tells them what lies there. */
+  function watchBorder() {
+    const at = wheel ? wheel.at.me : walking ? camera.position : undefined;
+    if (!city) return;
+    const crossed = outline.follow(at?.x, at?.z);
+    if (!at) return;
+    wall?.part(at.x, y(at.x, at.z) + 0.7, at.z);
+    if (crossed) {
+      wall?.pulse(at.x, y(at.x, at.z) + 1, at.z);
+      heard?.pass(crossed.out);
+      if (crossed.tell)
+        notice(
+          crossed.out
+            ? `Beyond ${villeray.name}: buildings here are generic for now`
+            : villeray.name,
+        );
+    }
+    const [u, v] = city.reach,
+      left = Math.min(u - Math.abs(at.x), v - Math.abs(at.z));
+    if (left < 6 && !atTheEnd) notice("The map ends here for now");
+    if (left < 6 || left > 60) atTheEnd = left < 6;
+  }
   let close: (T.InstancedMesh & { approaches: Approach[] }) | undefined,
     center: Point = [Infinity, Infinity];
   const plateSheet = signSheet();
@@ -885,8 +945,9 @@ export async function start(
   // Keeps a moved map inside the district and level with its ground.
   function settle() {
     const t = orbit.target;
-    const x = T.MathUtils.clamp(t.x, -2010, 2010),
-      z = T.MathUtils.clamp(t.z, -1750, 1750);
+    const [u, v] = city?.reach ?? [2010, 1750];
+    const x = T.MathUtils.clamp(t.x, -u, u),
+      z = T.MathUtils.clamp(t.z, -v, v);
     const h = y(x, z) + Math.min(4, orbit.getDistance() * 0.08);
     camera.position.add(new T.Vector3(x - t.x, h - t.y, z - t.z));
     t.set(x, h, z);
@@ -932,13 +993,16 @@ export async function start(
       stir();
       return proceed();
     }
-    const dt = Math.min(0.075, (time - last) / 1000);
+    const real = Math.min(0.075, (time - last) / 1000);
     last = time;
+    // Whoever looks for a station keeps some of their eyes on the road.
+    lull += ((wheel && radio.open ? 0.4 : 1) - lull) * Math.min(1, real * 9);
+    const dt = real * lull;
     const key = (s: string) => Number(keys.has(s));
     if (wheel) {
       if (!paused) driveOn(wheel, dt);
     } else if (walking) {
-      const [across, down] = hands?.left ?? [0, 0],
+      const [across, down] = hands ? strolled(hands) : [0, 0],
         [around, over] = gazedAt(...gazed(hands?.right ?? [0, 0]));
       const travel =
         T.MathUtils.clamp(
@@ -959,8 +1023,7 @@ export async function start(
         z = p.z - travel * Math.cos(yaw) - side * Math.sin(yaw);
       if (
         (travel || side) &&
-        Math.abs(x) < 2047 &&
-        Math.abs(z) < 1791 &&
+        within(x, z, [2047, 1791]) &&
         outside(x, z)
       )
         p.set(x, y(x, z) + 1.67, z);
@@ -973,7 +1036,7 @@ export async function start(
       camera.rotation.set(pitch, yaw, 0, "YXZ");
       if (forward || keys.size || hands?.busy) turn();
     } else {
-      const [across, down] = hands?.left ?? [0, 0];
+      const [across, down] = hands ? strolled(hands) : [0, 0];
       const ahead = key("w") - key("s") - curved(down),
         right = key("d") - key("a") + curved(across);
       if (ahead || right) {
@@ -984,6 +1047,7 @@ export async function start(
       }
     }
     if (life.playing() && !paused) bustle(dt);
+    watchBorder();
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
     // Whether the viewer reached a new place, which is then dressed a little in each frame.
@@ -1033,6 +1097,7 @@ export async function start(
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
     paths.grass.follow(camera, y(camera.position.x, camera.position.z));
+    wall?.view(camera, walking, r, render.domElement.height / render.getPixelRatio());
     const turned = sight.update(camera, walking && municipalOn);
     unscreened ||= turned;
     motion.moving =
@@ -1085,14 +1150,19 @@ export async function start(
         unscreened = overdue = false;
       } else overdue = unscreened;
       lens.reset();
-      if (lit) far?.water?.reflect(render, world, camera, [paths.grass, bikeRoutes]);
+      if (lit) far?.water?.reflect(render, world, camera, [
+        paths.grass,
+        bikeRoutes,
+        ...(wall ? [wall] : []),
+      ]);
     }
     lit = true;
     const casting = light.refresh(render, work.waiting(), motion.moving);
     if (casting) lens.reset();
     if (dirty || casting || cast) hideUnseen(knowing, camera, casting);
     cast = casting;
-    const flowing = far?.water?.flow(camera, time, dirty) ?? false;
+    const shining = wall?.flow(dt, time, dirty && !paused, walking ? outline.away : undefined) ?? false,
+      flowing = (far?.water?.flow(camera, time, dirty) ?? false) || shining;
     far?.water?.frame(lens.taken);
     const improving = lens.take(world, camera, light.frame, flowing, dirty, busy, beat.span);
     if (dirty) unkept = true;
@@ -1106,7 +1176,7 @@ export async function start(
       });
     }
     if (improving) {
-      if (flowing) setTimeout(proceed, far!.water!.beat);
+      if (flowing) setTimeout(proceed, far?.water?.beat ?? 1000 / 30);
       else proceed();
     }
     canvas.dataset.frames = String(lens.taken);
@@ -1189,7 +1259,7 @@ export async function start(
         1,
       ),
       wheel: thumb || typed || stick,
-      handbrake: keys.has(" ") || Boolean(hands?.handbrake),
+      handbrake: keys.has(" ") || Boolean(hands?.handbrake && !radio.open),
       direct: Boolean(thumb || (!typed && stick)),
     };
     const fences = !fenced && lanes.fences();
@@ -1227,7 +1297,7 @@ export async function start(
       if (shake) motors.shake(shake);
     }
     trail?.follow(dt, at, winter);
-    const [around, over] = gazed(hands?.right ?? [0, 0]);
+    const [around, over] = gazed((!radio.open && hands?.right) || [0, 0]);
     at.camera.lean(...gazedAt(-around, over));
     // It waits for as long as the picture is held.
     if (down) at.camera.look(0, 0);
@@ -1256,6 +1326,7 @@ export async function start(
   function pause(on: boolean) {
     if (!wheel || paused === on) return;
     paused = on;
+    turnRadio("close");
     keys.clear();
     motors.stop();
     wheel.sound.pause(on);
@@ -1308,11 +1379,11 @@ export async function start(
       return Boolean(wheel);
     }
     roads ??= drivenTown(
-      data,
-      (x, z) =>
-        (
-          around.get(Math.floor(x / cell) + "," + Math.floor(z / cell)) ?? []
-        ).map(({ b }) => b),
+      { ...data, unwalked: street.things.unwalked },
+      (x, z) => [
+        ...(around.get(Math.floor(x / cell) + "," + Math.floor(z / cell)) ?? []).map(({ b }) => b),
+        ...(city?.near(x, z) ?? []),
+      ],
       [
         ...solidPosts(street.things, data.trees, forest.records.map(([, girth]) => girth)),
         ...stationPosts(() => paths.snow.value > 0.5),
@@ -1321,6 +1392,7 @@ export async function start(
       (x, z) =>
         inside([x, z], data.jarry.pond) ||
         Boolean(far?.solid(x, z)),
+      () => city && { ground: city.ground, reach: city.reach, holds: beyondZone },
     );
     const onRoad = (x: number, z: number) => roads!.under(x, z) === "road";
     if (!timber) {
@@ -1386,6 +1458,7 @@ export async function start(
   /** Leaves the car where it is. */
   function leaveCar() {
     if (!wheel) return;
+    turnRadio("close");
     wheel.sound.park();
     wheel.at.leave();
     motors.stop();
@@ -1853,6 +1926,16 @@ export async function start(
         if (!e.repeat) changeView();
         return;
       }
+      if (wheel && key === "q") {
+        if (!e.repeat) turnRadio("hold");
+        return;
+      }
+      if (radio.open && ["arrowleft", "arrowright", "enter"].includes(key)) {
+        e.preventDefault();
+        if (key !== "enter") turnRadio(key === "arrowleft" ? "previous" : "next");
+        else if (!e.repeat) turnRadio("flip");
+        return;
+      }
       if (key === "c") lookingBack = true;
       // The space bar is the handbrake, never a press on the last button.
       if (wheel && key === " ") e.preventDefault();
@@ -1866,6 +1949,7 @@ export async function start(
     (e) => {
       const key = e.key.toLowerCase();
       keys.delete(key);
+      if (key === "q") turnRadio("letGo");
       if (key === "c") lookingBack = false;
     },
     options,
@@ -1875,7 +1959,8 @@ export async function start(
     () => {
       keys.clear();
       forward = thumb = 0;
-      lookingBack = false;
+      lookingBack = tuning = false;
+      turnRadio("close");
       motors.stop();
     },
     options,
@@ -2022,13 +2107,24 @@ export async function start(
       await new Promise((next) => setTimeout(next, 400));
       await furnishFar();
     }
-    return cityAround(phone, paths.snow, signal, trees.crowns);
+    return cityAround(
+      phone,
+      paths.snow,
+      signal,
+      (x, z) => pavementHeight(data.heights, x, z),
+      trees.crowns,
+    );
   };
   beyond()
-    .then(async (city) => {
-      await poised(city);
+    .then(async (beyond) => {
+      const glow = zoneWall(villeray, (x, z) => pavementHeight(data.heights, x, z), phone);
+      await poised(beyond);
+      await poised(glow);
       signal.throwIfAborted();
-      world.add(city);
+      city = beyond;
+      wall = glow;
+      world.add(city, wall);
+      paths.outside(beyond.streets, beyond.level);
       solids.push(city);
       canvas.dataset.city = "";
       light.renew();
