@@ -1,0 +1,66 @@
+import * as T from "three";
+import { breaker, type Breaker } from "./breaking.ts";
+import type { Fallout } from "./fallout.ts";
+import { fountain } from "./fountain.ts";
+import { rubble, type Part } from "./rubble.ts";
+import { strengths, type Broken, type Strength, type Stuff } from "./strength.ts";
+
+const colors = (...all: string[]) => all.map((c) => new T.Color(c));
+/** The small stuff that bursts off, by what one hears. */
+const bits: Partial<Record<Strength["sound"], { colors: T.Color[]; count: number; size: number; chip: boolean }>> = {
+  wood: { colors: colors("#8a7a66", "#b39a78", "#5f5346"), count: 16, size: 0.045, chip: true },
+  leaves: { colors: colors("#3f5a24", "#5c7a35", "#2c4419"), count: 90, size: 0.05, chip: false },
+  glass: { colors: colors("#dfe9e6", "#a9c0ba", "#f4faf8"), count: 150, size: 0.03, chip: true },
+};
+
+/** All that gives way before a car: what flies, what is heard of it and what is left. */
+export function wreckage(phone: boolean, ground: (x: number, z: number) => number, air: Pick<Fallout, "shower">) {
+  const group = new T.Group();
+  const heap = rubble(phone, ground),
+    water = fountain(phone);
+  group.add(heap, water);
+  return Object.assign(group, {
+    breaker: breaker(heap) as Breaker,
+    /** Readies what may break, so that nothing has to be made at the first blow. */
+    expect(parts: Iterable<Part>) {
+      for (const part of parts) heap.expect(part);
+    },
+    /**
+     * Takes away what gave way and throws its pieces about. Returns the loudest of it with its speed.
+     */
+    strike(all: readonly Broken[], bare: boolean): { stuff: Stuff; hard: number } | undefined {
+      let loudest: { stuff: Stuff; hard: number } | undefined;
+      for (const one of all) {
+        const { stuff, tall } = one.frail,
+          [x, z] = one.at;
+        one.frail.fell(one);
+        if (!loudest || strengths[stuff].energy > strengths[loudest.stuff].energy) loudest = { stuff, hard: one.hard };
+        const floor = ground(x, z);
+        if (stuff === "hydrant") water.burst(x, floor + 0.1, z);
+        const small = bits[strengths[stuff].sound];
+        if (!small || (small === bits.leaves && bare)) continue;
+        air.shower({
+          at: [x, floor + tall * 0.55, z],
+          spread: [0.8, tall * 0.4],
+          way: [one.by.vx * 0.45, 1.2, one.by.vz * 0.45],
+          wild: 1.4 + one.hard * 0.1,
+          floor: floor + 0.01,
+          ...small,
+        });
+      }
+      return loudest;
+    },
+    /** Goes on for a moment. Says how much came to rest, or nothing while all lies still. */
+    advance(dt: number) {
+      const flows = water.advance(dt),
+        rested = heap.advance(dt);
+      return rested ?? (flows ? 0 : undefined);
+    },
+    /** Everything stands again as it did. */
+    mend() {
+      this.breaker.mend();
+      water.clear();
+    },
+  });
+}
+export type Wreckage = ReturnType<typeof wreckage>;

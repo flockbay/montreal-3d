@@ -61,7 +61,9 @@ async function run(browser, touch) {
   const [u, v] = await place();
   assert.ok(Math.hypot(u - x, v - z) > 3, "moves along");
   await page.getByRole("button", { name: "Get out" }).click();
-  await page.getByRole("button", { name: "Drive", exact: true }).waitFor();
+  // On foot beside the car, which takes one back in.
+  await page.getByText(/Get in$/).filter({ visible: true }).waitFor();
+  await page.getByLabel("Speed").waitFor({ state: "detached" });
   assert.deepEqual(faults, []);
   console.log(touch ? "Thumbs" : "Keys", "drive at", speed, "km/h");
   await context.close();

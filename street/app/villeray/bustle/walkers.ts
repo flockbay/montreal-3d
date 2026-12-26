@@ -109,6 +109,8 @@ export function walkers(
       w.waits -= dt;
       pace = 0;
     }
+    // The way does not go on alone: who was held up comes back to it first.
+    if (Math.hypot(w.dx, w.dz) > 2) pace = 0;
     // Hurries when still on the road.
     if (w.way.across) pace *= 1.15;
     const long = w.way.path.long;
@@ -191,6 +193,7 @@ export function walkers(
         w.dz -= w.dz * back;
       }
     }
+    const astray = !flee && Math.hypot(w.dx, w.dz) > 0.7;
     // Nobody walks through a car or through someone else.
     for (const r of rounds) {
       const dx = home[0] + w.dx - r.x,
@@ -208,6 +211,11 @@ export function walkers(
         uz = dz / d + c * 0.35 * (pace ? 1 : 0);
       w.dx += ux * (room - d);
       w.dz += uz * (room - d);
+      // Who was left behind on the other side of a car walks around it.
+      if (astray) {
+        w.dx -= (dz / d) * 1.3 * dt;
+        w.dz += (dx / d) * 1.3 * dt;
+      }
     }
     w.x = home[0] + w.dx;
     w.z = home[1] + w.dz;

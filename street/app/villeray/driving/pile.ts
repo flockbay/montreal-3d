@@ -1,5 +1,5 @@
 import { body, coast, type Body, type Driven } from "./car.ts";
-import { outline, touches, trace, type Outline } from "./contact.ts";
+import { outline, touches, trace, type Outline, type Touch } from "./contact.ts";
 import type { Blow } from "./dents.ts";
 import type { Fleet } from "./ride.ts";
 import { ease } from "./springs.ts";
@@ -139,9 +139,8 @@ export function pileup(
     }
   }
   /** Leaves on a body what a touch did to it. */
-  function mark(b: Body, i: number, whole: number, sign: number) {
-    const t = list.all[i],
-      speed = whole / b.mass;
+  function mark(b: Body, t: Touch, whole: number, sign: number) {
+    const speed = whole / b.mass;
     if (speed < 0.3) return;
     const c = Math.cos(b.heading),
       s = Math.sin(b.heading);
@@ -167,6 +166,11 @@ export function pileup(
     fleet.marks.hit(car, sizeOf(car), blow);
     b.crush = fleet.marks.harm(car)?.crush;
   }
+  /** What breaks before a car dents it, by the speed that it took. */
+  const broke = (t: Touch, lost: number) => {
+    t.push = lost * t.a.mass;
+    mark(t.a, t, t.push, 1);
+  };
   /** Paint comes off where a side slides along something. */
   function rub(b: Body, i: number, two: boolean, much: number) {
     if (!fleet.marks) return;
@@ -265,12 +269,12 @@ export function pileup(
       let knock = 0;
       if (me) {
         trace(mine, me);
-        knock = town.solid.gather(me, mine, list);
+        knock = town.solid.gather(me, mine, list, broke);
       }
       for (const w of all) {
         coast(w, dt, grip);
         trace(w.shape, w);
-        town.solid.gather(w, w.shape, list);
+        town.solid.gather(w, w.shape, list, broke);
       }
       for (let i = 0; i < all.length; i++) {
         const w = all[i];
@@ -290,8 +294,8 @@ export function pileup(
           const slide = Math.abs(t.rub);
           if (t.a === me || t.b === me) knock = Math.max(knock, t.hard, two ? list.all[i + 1].hard : 0);
           for (let n = i; n <= i + Number(two); n++) {
-            mark(t.a, n, whole, 1);
-            if (t.b) mark(t.b, n, whole, -1);
+            mark(t.a, list.all[n], whole, 1);
+            if (t.b) mark(t.b, list.all[n], whole, -1);
           }
           if (slide > 1.5) {
             const much = Math.min(0.05, slide * dt * 0.35);

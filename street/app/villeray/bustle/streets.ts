@@ -51,6 +51,18 @@ export type Arm = {
   heading: number;
 };
 
+/** What street works do to those on their way. */
+export type Works = {
+  /** Whether they take a place, or come within so many metres of it. */
+  takes(x: number, z: number, room: number): boolean;
+  /** Whether a block has any, so that lanes may have to move far aside. */
+  at(axis: number): boolean;
+  /** Whether nobody can drive along a block that way. */
+  shut(axis: number, way: 1 | -1): boolean;
+  /** Whether nobody can walk along one side of a block. */
+  barred(axis: number, side: 1 | -1): boolean;
+};
+
 /** Where the paths of a street end before its crossings, from the first and the last point. */
 export function clearPart(
   [points, right, left, a, b]: Surface["axes"][number],
@@ -152,12 +164,14 @@ function cross(a: Path, b: Path) {
   );
 }
 
-const dodges = [0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8, -1.1, 1.1, -1.5, 1.5, -2, 2];
+const dodges = [0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8, -1.1, 1.1, -1.5, 1.5, -2, 2],
+  farther = [...dodges, -2.5, 2.5, -3, 3, -3.6, 3.6, -4.3, 4.3];
 /** Every traffic lane of the district and how they hang together. */
 export function streets(
   { axes, signals, stops }: Omit<StreetPlan, "crosswalks">,
   /** Whether something parked stands within so many metres of a place. */
   parked: (x: number, z: number, room: number) => boolean = () => false,
+  works?: Works,
 ) {
   /** A line beside an axis that keeps clear of what is parked there. */
   const clear = (
@@ -166,6 +180,7 @@ export function streets(
     to: number,
     off: number,
     room: number,
+    asides: number[],
   ) => {
     const straight = slice(points, from, to, () => off);
     const n = Math.max(1, Math.ceil(straight.long / 2.5));
@@ -176,7 +191,7 @@ export function streets(
     let free = true;
     for (let i = 0; i <= n && free; i++) free = !taken(i, 0);
     if (free) return straight;
-    const aside = around(n + 1, taken, dodges);
+    const aside = around(n + 1, taken, asides);
     return path(aside.map((v, i) => spot(i, v)));
   };
   const nodes: Point[] = [],
@@ -226,7 +241,8 @@ export function streets(
     ]),
   );
 
-  const lanes: Lane[] = [];
+  let lanes: Lane[] = [];
+  const shut = new Set<Lane>();
   axes.forEach((row, i) => {
     const [points, right, left, , , main, oneway, middles] = row;
     const [from, to] = parts[i];
@@ -237,14 +253,15 @@ export function streets(
       const [s, t] = way > 0 ? [from, to] : [to, from];
       const [u, v] = way > 0 ? ends[i] : [ends[i][1], ends[i][0]];
       const beside = outer ? cycling(row, way, off) : off + way * 0.9;
-      const drive = clear(points, s, t, off, 1.05);
+      const asides = works?.at(i) ? farther : dodges;
+      const drive = clear(points, s, t, off, 1.05, asides);
       const lane: Lane = {
         id: lanes.length,
         from: u,
         to: v,
         main: main > 0,
         drive,
-        ride: clear(points, s, t, beside, 0.45),
+        ride: clear(points, s, t, beside, 0.45, asides),
         rule: { kind: "free" },
         turns: [],
       };
@@ -261,6 +278,7 @@ export function streets(
         lane.rule = { kind: "light", turn, group: groupFor(turn, heading) };
       else if (halts) lane.rule = { kind: "stop" };
       lanes.push(lane);
+      if (works?.shut(i, way)) shut.add(lane);
     };
     if (oneway)
       rows.forEach((off, k) =>
@@ -287,7 +305,7 @@ export function streets(
     for (const l of here)
       if (!l.main && l.rule.kind === "free") l.rule = { kind: "yield" };
   });
-  const turnings: Turning[] = [];
+  let turnings: Turning[] = [];
   nodes.forEach((_, n) => {
     const across: Turning[] = [];
     for (const from of arriving[n]) {
@@ -338,6 +356,20 @@ export function streets(
       }),
     );
   });
+  if (shut.size) {
+    // Nobody goes into a street that they could only leave through a closed one.
+    const open = (l: Lane) => l.turns.some((t) => !shut.has(t.into));
+    for (let before = 0; before < shut.size; ) {
+      before = shut.size;
+      for (const l of lanes) if (l.turns.length && !open(l)) shut.add(l);
+    }
+    const kept = (t: Turning) => !shut.has(t.from) && !shut.has(t.into);
+    turnings = turnings.filter(kept);
+    for (const t of turnings) t.crossed = new Set([...t.crossed].filter(kept));
+    lanes = lanes.filter((l) => !shut.has(l));
+    for (const l of lanes) l.turns = l.turns.filter(kept);
+    arriving.forEach((here, n) => (arriving[n] = here.filter((l) => !shut.has(l))));
+  }
   return { nodes, arms, ends, parts, turns, lanes, turnings, arriving };
 }
 export type Streets = ReturnType<typeof streets>;

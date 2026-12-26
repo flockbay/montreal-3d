@@ -3,6 +3,13 @@ import { inside, parkOffset, type Point } from "./geo";
 import { Instances } from "./model";
 import { pavementHeight } from "./slabs";
 import { around, fittings } from "./fittings";
+import type { Barrier, Breakables, Breaker } from "./driving/breaking";
+import { merged } from "./driving/merged";
+import { blank, rewrite } from "./driving/patch";
+import { bayOf, parkSolids, type Drawn, type FenceKind, type Recorded, type Run } from "./driving/parkSolids";
+import type { Part } from "./driving/rubble";
+import type { Wall } from "./driving/obstacles";
+import { baysIn, type Frail } from "./driving/strength";
 import { landGlsl, type Land } from "./land";
 import { pavingScans, surfaceShader } from "../paving";
 
@@ -167,7 +174,7 @@ class Sheets {
       this.uv.push(u, v);
     }
   }
-  mesh(map: T.Texture, metres: number) {
+  geometry(metres: number) {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(this.position, 3));
     g.setAttribute(
@@ -178,17 +185,34 @@ class Sheets {
       ),
     );
     g.computeVertexNormals();
-    return new T.Mesh(
-      g,
-      new T.MeshLambertMaterial({
-        map,
-        transparent: true,
-        side: T.DoubleSide,
-        depthWrite: false,
-      }),
-    );
+    return g;
   }
 }
+const sheetMaterial = (map: T.Texture) =>
+  new T.MeshLambertMaterial({ map, transparent: true, side: T.DoubleSide, depthWrite: false });
+const sheetKinds = ["wire", "pickets", "netting"] as const;
+type SheetKind = (typeof sheetKinds)[number];
+/** Metres after which the picture of each sheet repeats. */
+const weave = { wire: 0.16, pickets: 0.5, netting: 0.13 };
+
+/** The pieces that equipment is made of. */
+const collection = () => ({
+  boxes: new Instances(),
+  poles: new Instances(),
+  drums: new Instances(),
+  wire: new Sheets(),
+  pickets: new Sheets(),
+  netting: new Sheets(),
+});
+type Collection = ReturnType<typeof collection>;
+const counts = (c: Collection) => [
+  ...[c.boxes, c.poles, c.drums].map((all) => all.matrix.length),
+  ...sheetKinds.map((kind) => c[kind].position.length / 3),
+];
+
+/** Repeated shapes as one that can fly. */
+const joined = (all: [T.BufferGeometry, Instances][]) =>
+  merged(all.map(([shape, { matrix, colors }]) => [shape, matrix.map((m, i) => [m, colors[i]] as const)] as const));
 
 function groundMesh(
   park: Park,
@@ -314,13 +338,19 @@ function paintMesh(park: Park, y: (x: number, z: number) => number) {
 
 function equipment(park: Park, y: (x: number, z: number) => number) {
   const group = new T.Group();
-  const boxes = new Instances(),
-    poles = new Instances(),
-    drums = new Instances(),
-    wire = new Sheets(),
-    pickets = new Sheets(),
-    netting = new Sheets(),
-    solid: number[] = [],
+  const all = collection();
+  // Where the pieces go that are being drawn.
+  let into = all;
+  /** What some drawing makes, by itself. */
+  function apart(draw: () => void) {
+    const before = into;
+    into = collection();
+    draw();
+    const made = into;
+    into = before;
+    return made;
+  }
+  const solid: number[] = [],
     solidTint: number[] = [];
   const point = (x: number, h: number, z: number) => new T.Vector3(x, h, z);
   // Tools for one piece of equipment, measured from its own place and direction.
@@ -345,7 +375,7 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
         slope = 0,
       ) {
         const p = spot(u, h, v);
-        boxes.add(p.x, p.y, p.z, w, t, d, color, place[2] + turn, slope);
+        into.boxes.add(p.x, p.y, p.z, w, t, d, color, place[2] + turn, slope);
       },
       pole(
         u: number,
@@ -356,7 +386,7 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
         from = 0,
       ) {
         const p = spot(u, from + height / 2, v);
-        (r > 0.12 ? drums : poles).add(
+        (r > 0.12 ? into.drums : into.poles).add(
           p.x,
           p.y,
           p.z,
@@ -367,13 +397,13 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
         );
       },
       sheet(
-        sheets: Sheets,
+        sheets: SheetKind,
         a: [number, number, number],
         b: [number, number, number],
         c: [number, number, number],
         d: [number, number, number],
       ) {
-        sheets.add(spot(...a), spot(...b), spot(...c), spot(...d));
+        into[sheets].add(spot(...a), spot(...b), spot(...c), spot(...d));
       },
     };
   }
@@ -389,7 +419,7 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
         pole(0, v, h, r, color);
         box(-deep / 2, 0.05, v, deep, 0.07, 0.07, color);
         sheet(
-          netting,
+          "netting",
           [0, 0, v],
           [-deep, 0, v],
           [-deep * 0.45, h, v],
@@ -399,14 +429,14 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
       box(0, h, 0, r * 2, r * 2, w + r * 2, color);
       box(-deep, 0.05, 0, 0.07, 0.07, w, color);
       sheet(
-        netting,
+        "netting",
         [-deep, 0, -k],
         [-deep, 0, k],
         [-deep * 0.45, h, k],
         [-deep * 0.45, h, -k],
       );
       sheet(
-        netting,
+        "netting",
         [0, h, -k],
         [0, h, k],
         [-deep * 0.45, h, k],
@@ -418,7 +448,7 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
         k = w / 2,
         low = h > 2 ? h - 1 : 0.05;
       for (const v of [-k, k]) pole(0, v, h + 0.05, 0.045, enamel);
-      sheet(netting, [0, low, -k], [0, low, k], [0, h, k], [0, h, -k]);
+      sheet("netting", [0, low, -k], [0, low, k], [0, h, k], [0, h, -k]);
       box(0, h, 0, 0.05, 0.07, w, "#f2f2ee");
     },
     hoop(site) {
@@ -494,7 +524,7 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
     },
     cage([x, z, angle, l, w]) {
       bench([x, z, angle]).sheet(
-        netting,
+        "netting",
         [-l / 2, 3.6, -w / 2],
         [l / 2, 3.6, -w / 2],
         [l / 2, 3.6, w / 2],
@@ -584,8 +614,15 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
       }
     });
   }
+  const spots: Drawn[] = [];
+  /** Draws something and remembers which pieces are its own. */
+  function record(draw: () => void) {
+    const from = counts(all);
+    draw();
+    return { draw, from, to: counts(all) };
+  }
   for (const [kind, sites] of Object.entries(park.items))
-    for (const site of sites) draw[kind]?.(site);
+    for (const site of sites) if (draw[kind]) spots.push({ kind, site, ...record(() => draw[kind](site)) });
 
   for (const [, h, color, ring] of park.shelters) {
     const x = ring.reduce((n, p) => n + p[0], 0) / ring.length,
@@ -601,9 +638,9 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
       const [c, d] = ring[(i + 1) % ring.length];
       const u = x + (a - x) * 0.94,
         v = z + (b - z) * 0.94;
-      poles.add(u, ground + eave / 2, v, 0.2, eave, 0.2, "#dcdcd4");
+      into.poles.add(u, ground + eave / 2, v, 0.2, eave, 0.2, "#dcdcd4");
       const length = Math.hypot(c - a, d - b);
-      boxes.add(
+      into.boxes.add(
         (a + c) / 2,
         ground + eave,
         (b + d) / 2,
@@ -616,106 +653,108 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
     });
   }
 
+  /** One straight stretch of a fence, between two points with its posts evenly along it. */
+  function stretch(kind: FenceKind, h: number, a: Point, b: Point, tint: number, last: boolean, [cx, cz]: Point) {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const angle = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+    const bays = baysIn(length, bayOf(kind));
+    for (let k = 0; k < bays; k++) {
+      const p = [
+          a[0] + ((b[0] - a[0]) * k) / bays,
+          a[1] + ((b[1] - a[1]) * k) / bays,
+        ],
+        q = [
+          a[0] + ((b[0] - a[0]) * (k + 1)) / bays,
+          a[1] + ((b[1] - a[1]) * (k + 1)) / bays,
+        ];
+      const low = y(p[0], p[1]),
+        high = y(q[0], q[1]),
+        run = length / bays,
+        mx = (p[0] + q[0]) / 2,
+        mz = (p[1] + q[1]) / 2,
+        my = (low + high) / 2;
+      if (kind === "board") {
+        into.boxes.add(mx, my + h / 2, mz, run + 0.05, h, 0.08, "#e8eae9", angle);
+        into.boxes.add(mx, my + 0.12, mz, run + 0.06, 0.2, 0.1, "#d9b93b", angle);
+        into.boxes.add(mx, my + h, mz, run + 0.05, 0.06, 0.14, "#2b5f9e", angle);
+        continue;
+      }
+      if (kind === "wall") {
+        const color = murals[(tint + k) % murals.length];
+        into.boxes.add(
+          mx,
+          my + h / 2 - 0.05,
+          mz,
+          run + 0.06,
+          h + 0.1,
+          0.42,
+          color,
+          angle,
+        );
+        into.boxes.add(mx, my + h, mz, run + 0.08, 0.09, 0.55, "#c4c5bf", angle);
+        continue;
+      }
+      if (kind === "kerb") {
+        into.boxes.add(
+          mx,
+          my + h / 2 - 0.1,
+          mz,
+          run + 0.02,
+          h + 0.2,
+          0.16,
+          "#b3b1a9",
+          angle,
+        );
+        continue;
+      }
+      if (kind === "timber") {
+        into.boxes.add(mx, my + h / 2, mz, run + 0.08, h, 0.13, "#8a6f52", angle);
+        continue;
+      }
+      const sheets = kind === "picket" ? into.pickets : into.wire,
+        color = kind === "picket" ? "#1f7f80" : steel,
+        thick = kind === "backstop" ? 0.13 : 0.06;
+      sheets.add(
+        point(p[0], low, p[1]),
+        point(q[0], high, q[1]),
+        point(q[0], high + h, q[1]),
+        point(p[0], low + h, p[1]),
+      );
+      into.poles.add(p[0], low + h / 2, p[1], thick, h, thick, color);
+      if (last && k === bays - 1)
+        into.poles.add(q[0], high + h / 2, q[1], thick, h, thick, color);
+      for (const rail of kind === "backstop" ? [0.1, h / 2, h] : [h])
+        into.boxes.add(mx, my + rail, mz, run, 0.05, 0.05, color, angle);
+      if (kind === "backstop") {
+        // The hood leans over home plate and catches pop flies.
+        const lean = ([u, v]: number[]) => {
+          const d = Math.hypot(cx - u, cz - v) || 1;
+          return point(
+            u + ((cx - u) / d) * 2.4,
+            my + h + 0.5,
+            v + ((cz - v) / d) * 2.4,
+          );
+        };
+        into.wire.add(
+          point(p[0], low + h, p[1]),
+          point(q[0], high + h, q[1]),
+          lean(q),
+          lean(p),
+        );
+      }
+    }
+  }
+  const runs: Run[] = [];
   for (const [kind, h, line] of park.fences) {
     const points: Point[] = [];
     for (let i = 0; i < line.length; i += 2)
       points.push([line[i], line[i + 1]]);
-    const cx = points.reduce((n, p) => n + p[0], 0) / points.length,
-      cz = points.reduce((n, p) => n + p[1], 0) / points.length;
+    const middle: Point = [0, 1].map((k) => points.reduce((n, p) => n + p[k], 0) / points.length) as Point;
     for (let i = 1; i < points.length; i++) {
       const [a, b] = [points[i - 1], points[i]];
-      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (length < 0.02) continue;
-      const angle = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
-      const bays = Math.max(
-        1,
-        Math.round(length / (kind === "backstop" ? 4 : 3)),
-      );
-      for (let k = 0; k < bays; k++) {
-        const p = [
-            a[0] + ((b[0] - a[0]) * k) / bays,
-            a[1] + ((b[1] - a[1]) * k) / bays,
-          ],
-          q = [
-            a[0] + ((b[0] - a[0]) * (k + 1)) / bays,
-            a[1] + ((b[1] - a[1]) * (k + 1)) / bays,
-          ];
-        const low = y(p[0], p[1]),
-          high = y(q[0], q[1]),
-          run = length / bays,
-          mx = (p[0] + q[0]) / 2,
-          mz = (p[1] + q[1]) / 2,
-          my = (low + high) / 2;
-        if (kind === "board") {
-          boxes.add(mx, my + h / 2, mz, run + 0.05, h, 0.08, "#e8eae9", angle);
-          boxes.add(mx, my + 0.12, mz, run + 0.06, 0.2, 0.1, "#d9b93b", angle);
-          boxes.add(mx, my + h, mz, run + 0.05, 0.06, 0.14, "#2b5f9e", angle);
-          continue;
-        }
-        if (kind === "wall") {
-          const color = murals[(i * 3 + k) % murals.length];
-          boxes.add(
-            mx,
-            my + h / 2 - 0.05,
-            mz,
-            run + 0.06,
-            h + 0.1,
-            0.42,
-            color,
-            angle,
-          );
-          boxes.add(mx, my + h, mz, run + 0.08, 0.09, 0.55, "#c4c5bf", angle);
-          continue;
-        }
-        if (kind === "kerb") {
-          boxes.add(
-            mx,
-            my + h / 2 - 0.1,
-            mz,
-            run + 0.02,
-            h + 0.2,
-            0.16,
-            "#b3b1a9",
-            angle,
-          );
-          continue;
-        }
-        if (kind === "timber") {
-          boxes.add(mx, my + h / 2, mz, run + 0.08, h, 0.13, "#8a6f52", angle);
-          continue;
-        }
-        const sheets = kind === "picket" ? pickets : wire,
-          color = kind === "picket" ? "#1f7f80" : steel,
-          thick = kind === "backstop" ? 0.13 : 0.06;
-        sheets.add(
-          point(p[0], low, p[1]),
-          point(q[0], high, q[1]),
-          point(q[0], high + h, q[1]),
-          point(p[0], low + h, p[1]),
-        );
-        poles.add(p[0], low + h / 2, p[1], thick, h, thick, color);
-        if (i === points.length - 1 && k === bays - 1)
-          poles.add(q[0], high + h / 2, q[1], thick, h, thick, color);
-        for (const rail of kind === "backstop" ? [0.1, h / 2, h] : [h])
-          boxes.add(mx, my + rail, mz, run, 0.05, 0.05, color, angle);
-        if (kind === "backstop") {
-          // The hood leans over home plate and catches pop flies.
-          const lean = ([u, v]: number[]) => {
-            const d = Math.hypot(cx - u, cz - v) || 1;
-            return point(
-              u + ((cx - u) / d) * 2.4,
-              my + h + 0.5,
-              v + ((cz - v) / d) * 2.4,
-            );
-          };
-          wire.add(
-            point(p[0], low + h, p[1]),
-            point(q[0], high + h, q[1]),
-            lean(q),
-            lean(p),
-          );
-        }
-      }
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.02) continue;
+      const part = (p: Point, q: Point, last: boolean) => stretch(kind, h, p, q, i * 3, last, middle);
+      runs.push({ kind, h, a, b, part, ...record(() => part(a, b, i === points.length - 1)) });
     }
   }
 
@@ -741,17 +780,19 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
     c.strokeRect(0, 0, n, n);
   });
   const sheets = new T.Group();
-  if (wire.position.length) sheets.add(wire.mesh(lattice, 0.16));
-  if (pickets.position.length) sheets.add(pickets.mesh(bars, 0.5));
-  if (netting.position.length) sheets.add(netting.mesh(cords, 0.13));
+  const woven = {} as Record<SheetKind, T.Mesh<T.BufferGeometry, T.Material>>;
+  for (const [kind, map] of [["wire", lattice], ["pickets", bars], ["netting", cords]] as const) {
+    woven[kind] = new T.Mesh(all[kind].geometry(weave[kind]), sheetMaterial(map));
+    if (all[kind].position.length) sheets.add(woven[kind]);
+  }
   group.add(sheets);
   // Six sides and a top are enough for a post; its foot is in the ground.
   const post = new T.CylinderGeometry(0.5, 0.5, 1, 6);
   post.setDrawRange(0, 54);
   const parts = [
-    { all: boxes, mesh: boxes.render(new T.BoxGeometry()) },
-    { all: poles, mesh: poles.render(post) },
-    { all: drums, mesh: drums.render(new T.CylinderGeometry(0.5, 0.5, 1, 14)) },
+    { all: all.boxes, hidden: new Set<number>(), mesh: all.boxes.render(new T.BoxGeometry()) },
+    { all: all.poles, hidden: new Set<number>(), mesh: all.poles.render(post) },
+    { all: all.drums, hidden: new Set<number>(), mesh: all.drums.render(new T.CylinderGeometry(0.5, 0.5, 1, 14)) },
   ];
   for (const { mesh } of parts) {
     mesh.castShadow = mesh.receiveShadow = true;
@@ -759,10 +800,13 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
     group.add(mesh);
   }
   /** Leaves out thin things far from the target; what is tall or wide always stays. */
+  let last: [x: number, z: number, reach: number] = [0, 0, Infinity];
   function gather(x: number, z: number, reach: number) {
-    for (const { all, mesh } of parts) {
+    last = [x, z, reach];
+    for (const { all, hidden, mesh } of parts) {
       mesh.count = 0;
       all.matrix.forEach((matrix, i) => {
+        if (hidden.has(i)) return;
         const e = matrix.elements;
         const large =
           Math.hypot(e[4], e[5], e[6]) > 5 || Math.hypot(e[0], e[2]) > 5;
@@ -786,13 +830,74 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
     m.castShadow = true;
     group.add(m);
   }
-  return { group, sheets, gather };
+  // What breaks shows its own colours, without a texture.
+  const paint = new T.MeshLambertMaterial({ vertexColors: true });
+  /** The pieces of some drawing as shapes that can fly. */
+  function shapes(made: Collection): Part[] {
+    const found: Part[] = [];
+    const stiff = joined(parts.map(({ mesh }, i) => [mesh.geometry, [made.boxes, made.poles, made.drums][i]]));
+    if (stiff) found.push({ material: paint, shape: stiff });
+    for (const kind of sheetKinds)
+      if (made[kind].position.length)
+        found.push({ material: woven[kind].material, shape: made[kind].geometry(weave[kind]) });
+    return found;
+  }
+  /** Takes the pieces of a drawing out of the picture or brings them back. */
+  function show({ from, to, draw }: Recorded, on: boolean) {
+    parts.forEach(({ hidden }, i) => {
+      for (let k = from[i]; k < to[i]; k++) if (on) hidden.delete(k);
+      else hidden.add(k);
+    });
+    const made = on ? apart(draw) : undefined;
+    sheetKinds.forEach((kind, i) => {
+      const [first, many] = [from[3 + i], to[3 + i] - from[3 + i]];
+      if (!many) return;
+      const points = woven[kind].geometry.attributes.position as T.BufferAttribute;
+      if (made) rewrite(points, first, made[kind].position);
+      else blank(points, first, many);
+    });
+    gather(...last);
+  }
+  return {
+    group,
+    sheets,
+    gather,
+    /** Fences, goals, nets and benches that give way, and the posts and stands that do not. */
+    breakables: (breaker: Breaker): Breakables => ({
+      ...parkSolids({ runs, spots, shelters: park.shelters }, breaker, {
+        parts: (draw) => shapes(apart(draw)),
+        show,
+      }),
+      samples: [
+        ...shapes(apart(() => into.boxes.add(0, 0, 0, 1, 1, 1, steel))),
+        ...sheetKinds.map((kind) => {
+          const one = new Sheets();
+          one.add(point(0, 0, 0), point(1, 0, 0), point(1, 1, 0), point(0, 1, 0));
+          return { material: woven[kind].material, shape: one.geometry(1) };
+        }),
+      ],
+    }),
+  };
+}
+
+/** A straight or bent piece of the boards around a rink, whose ice lies at a level. */
+type Side = { a: Point; b: Point; level: number };
+/** Draws the boards between two points: white, with a kick plate below and a rail on top. */
+function side(boards: Instances, [p, q]: Point, [s, t]: Point, level: number) {
+  const length = Math.hypot(s - p, t - q),
+    turn = Math.atan2(-(t - q), s - p);
+  const at = (h: number, tall: number, thick: number, color: string) =>
+    boards.add((p + s) / 2, level + h, (q + t) / 2, length + 0.05, tall, thick, color, turn);
+  at(0.45, 1.4, 0.07, "#e4e6e4");
+  at(0.02, 0.2, 0.09, "#d3b338");
+  at(1.17, 0.07, 0.12, "#2b5f9e");
 }
 
 /** Boards around a sheet of ice, on fields that become rinks. */
 function winterRinks(park: Park, y: (x: number, z: number) => number) {
   const boards = new Instances(),
-    ice: number[] = [];
+    ice: number[] = [],
+    sides: Side[] = [];
   for (const [x, z, angle, length, width] of park.winter ?? []) {
     const site: Site = [x, z, angle],
       a = length / 2,
@@ -813,26 +918,45 @@ function winterRinks(park: Park, y: (x: number, z: number) => number) {
     const level = Math.max(...ring.map(([p, q]) => y(p, q)), y(x, z)) + 0.06;
     ring.forEach(([p, q], i) => {
       const [s, t] = ring[(i + 1) % ring.length];
+      sides.push({ a: [p, q], b: [s, t], level });
       ice.push(x, level, z, s, level, t, p, level, q);
-      const length = Math.hypot(s - p, t - q),
-        turn = Math.atan2(-(t - q), s - p);
-      const at = (h: number, tall: number, thick: number, color: string) =>
-        boards.add(
-          (p + s) / 2,
-          level + h,
-          (q + t) / 2,
-          length + 0.05,
-          tall,
-          thick,
-          color,
-          turn,
-        );
-      at(0.45, 1.4, 0.07, "#e4e6e4");
-      at(0.02, 0.2, 0.09, "#d3b338");
-      at(1.17, 0.07, 0.12, "#2b5f9e");
+      side(boards, [p, q], [s, t], level);
     });
   }
-  const group = new T.Group();
+  const fence = boards.render(new T.BoxGeometry());
+  const group = Object.assign(new T.Group(), {
+    /** The boards give way too, while there is ice. */
+    breakables(breaker: Breaker, paint: T.Material): Wall[] {
+      const nowhere = new T.Matrix4().makeScale(0, 0, 0);
+      return sides.map(({ a, b, level }, i): Wall => {
+        const long = Math.hypot(b[0] - a[0], b[1] - a[1]),
+          at = (u: number): Point => [a[0] + ((b[0] - a[0]) * u) / long, a[1] + ((b[1] - a[1]) * u) / long];
+        const barrier: Barrier = {
+          a,
+          b,
+          stuff: "boards",
+          bay: 2.4,
+          parts(u, v) {
+            const piece = new Instances();
+            side(piece, at(u), at(v), level);
+            return [{ material: paint, shape: joined([[fence.geometry, piece]])! }];
+          },
+          show(on) {
+            for (let k = 3 * i; k < 3 * i + 3; k++) fence.setMatrixAt(k, on ? boards.matrix[k] : nowhere);
+            fence.instanceMatrix.needsUpdate = true;
+          },
+        };
+        const frail: Frail = {
+          stuff: "boards",
+          tall: 1.2,
+          bay: barrier.bay,
+          standing: () => group.visible,
+          fell: (one) => void breaker.tear(barrier, one),
+        };
+        return [...a, ...b, frail];
+      });
+    },
+  });
   if (!ice.length) return group;
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(ice, 3));
@@ -841,7 +965,6 @@ function winterRinks(park: Park, y: (x: number, z: number) => number) {
     g,
     new T.MeshLambertMaterial({ color: "#c3d3da", side: T.DoubleSide }),
   );
-  const fence = boards.render(new T.BoxGeometry());
   fence.castShadow = true;
   sheet.receiveShadow = fence.receiveShadow = true;
   group.add(sheet, fence);
@@ -857,7 +980,7 @@ export function parkScene(
   scans: ReturnType<typeof pavingScans>,
 ) {
   const y = (x: number, z: number) => pavementHeight(heights, x, z);
-  const { group, sheets, gather } = equipment(park, y);
+  const { group, sheets, gather, breakables } = equipment(park, y);
   const paint = paintMesh(park, y),
     rinks = winterRinks(park, y);
   const items = { ...park.items };
@@ -878,6 +1001,16 @@ export function parkScene(
       if (moved) gather(x, z, around(range));
       return moved;
     },
+    /** What gives way in the parks and around the schools. */
+    breakables(breaker: Breaker): Breakables {
+      const [fixed, small] = [breakables(breaker), placed.breakables(breaker)];
+      return {
+        walls: [...fixed.walls!, ...small.walls!, ...rinks.breakables(breaker, fixed.samples[0].material)],
+        posts: [...fixed.posts!, ...small.posts!],
+        samples: [...fixed.samples, ...small.samples],
+      };
+    },
+    structures: placed.structures,
     // Where a walker cannot stand: in the water.
     solid(x: number, z: number) {
       return pools.some((rings) => inside([x, z], rings));
