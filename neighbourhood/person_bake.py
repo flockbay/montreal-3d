@@ -1,7 +1,8 @@
-"""Bakes the shapes of people from Microsoft Rocketbox for the viewer, a file for each.
+"""Bakes the shapes of people from Microsoft Rocketbox for the viewer, all in one file.
 
 Blender -b --factory-startup -P person_bake.py -- <rocketbox folder> <output folder> <name>…
-A name with a + keeps every corner of the shape, for someone who is seen from close by.
+A name with a + gets a file of its own that keeps every corner of the shape, for someone who is seen
+from close by. For the others it also draws which part of the clothes can be dyed: `dyes/<name>.png`.
 """
 import sys
 from pathlib import Path
@@ -10,7 +11,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from people_rig import bones, clear, frame_of, load, pack, quaternions, resting, turned
+from people_rig import bones, clear, frame_of, load, pack, planes, quaternions, resting, shapes, shared, turned
 
 source, out = map(Path, sys.argv[sys.argv.index("--") + 1 :][:2])
 names = sys.argv[sys.argv.index("--") + 3 :]
@@ -18,21 +19,8 @@ triangles = [2600, 800, 220]
 reference = "Male_Adult_20"
 
 
-def kept(name):
-    return name[6:] in bones
-
-
 def fingers(rig):
     return [b.name for b in rig.data.bones if "Finger" in b.name and "Nub" not in b.name]
-
-
-def folded(n):
-    n = n / np.abs(n).sum(1, keepdims=True)
-    p = n[:, [0, 2]].copy()
-    low = n[:, 1] < 0
-    q = p[low]
-    p[low] = (1 - np.abs(q[:, ::-1])) * np.where(q < 0, -1, 1)
-    return np.clip(np.round(p * 127), -127, 127).astype(int)
 
 
 def curl(body, rig, held):
@@ -67,91 +55,59 @@ def curl(body, rig, held):
         v.co = back[:3, :3] @ q + back[:3, 3]
 
 
-def shapes(body, rig, name, levels):
-    """The body in each level, as numbers for the viewer."""
-    groups = {g.index: g.name for g in body.vertex_groups}
-    home = {}
-    for k, n in groups.items():
-        bone = rig.data.bones.get(n)
-        while bone and not kept(bone.name):
-            # Fingers go with the hand and the face with the head.
-            bone = bone.parent
-        home[k] = bones.index(bone.name[6:]) if bone else 0
-    rows = []
-    for most in levels:
-        copy = body.copy()
-        copy.data = body.data.copy()
-        bpy.context.collection.objects.link(copy)
-        for m in list(copy.modifiers):
-            copy.modifiers.remove(m)
-        whole = sum(len(p.vertices) - 2 for p in copy.data.polygons)
-        if most and most < whole:
-            thin = copy.modifiers.new("thin", "DECIMATE")
-            thin.ratio = most / whole
-            thin.use_collapse_triangulate = True
-        mesh = copy.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
-        mesh.calc_loop_triangles()
-        world = np.array(body.matrix_world)
-        where = np.array([v.co for v in mesh.vertices]) @ world[:3, :3].T + world[:3, 3]
-        where = where @ turned.T
-        weights = np.zeros((len(mesh.vertices), len(bones)))
-        for v in mesh.vertices:
-            for g in v.groups:
-                weights[v.index, home[g.group]] += g.weight
-        order = np.argsort(-weights, 1)[:, :4]
-        held = np.take_along_axis(weights, order, 1)
-        held /= held.sum(1, keepdims=True)
-        held = np.round(held * 127).astype(int)
-        held[:, 0] += 127 - held.sum(1)
-        way = np.linalg.inv(world[:3, :3]).T
-        ids = np.array([t.loops for t in mesh.loop_triangles]).ravel()
-        corner = np.array([l.vertex_index for l in mesh.loops])[ids]
-        normal = np.array([n.vector for n in mesh.corner_normals])[ids] @ way.T @ turned.T
-        fold = folded(normal)
-        uv = np.array([l.uv for l in mesh.uv_layers.active.data])[ids]
-        part = np.array([mesh.materials[t.material_index].name.split(".")[0] for t in mesh.loop_triangles]).repeat(3)
-        cell = np.zeros_like(uv)
-        kind = np.zeros(len(ids), int)
-        # Each person has a sheet of two by three: the clothes above, the head and the hair below.
-        for word, (x, y, w, h) in {"body": (0, 0, 1, 2 / 3), "head": (0, 2 / 3, 0.5, 1 / 3), "opacity": (0.5, 2 / 3, 0.5, 1 / 3)}.items():
-            mine = np.char.find(part, word) >= 0
-            u, v = uv[mine, 0] % 1.000001, 1 - uv[mine, 1] % 1.000001
-            cell[mine] = np.stack([x + np.clip(u, 0.004, 0.996) * w, y + np.clip(v, 0.004, 0.996) * h], 1)
-            kind[mine] = word == "opacity"
-        pair = lambda a, b: (a.astype(int) & 255) << 8 | (b.astype(int) & 255)
-        o, w = order[corner], held[corner]
-        fields = np.stack(
-            [
-                *np.round(where[corner] * 8000).astype(int).T,
-                pair(fold[:, 0], fold[:, 1]),
-                *np.round(cell * 32767).astype(int).T,
-                pair(o[:, 0], o[:, 1]),
-                pair(o[:, 2], o[:, 3]),
-                pair(w[:, 0], w[:, 1]),
-                pair(w[:, 2], w[:, 3]),
-                kind,
-                np.zeros(len(ids), int),
-            ],
-            1,
-        )
-        rows.append(fields.astype(np.uint16).astype(np.int16))
-        print("SHAPE", name, most, len(ids) // 3, "of", whole, "tall", round(float(where[:, 1].max()), 2))
-        copy.to_mesh_clear()
-        clear([copy])
-    return rows
+def crown(body, rig):
+    """The bare skull above the brow, without hair: its middle, its top, and half its length and width."""
+    world = np.array(body.matrix_world)
+    skull = {v for p in body.data.polygons if "head" in body.data.materials[p.material_index].name for v in p.vertices}
+    p = (np.array([body.data.vertices[v].co for v in skull]) @ world[:3, :3].T + world[:3, 3]) @ turned.T
+    top = p[:, 1].max()
+    p = p[(p[:, 1] > top - 0.1) & (p[:, 1] < top - 0.05)]
+    low, high = p.min(0), p.max(0)
+    return [round(float(v), 4) for v in ((low[0] + high[0]) / 2, top, (low[2] + high[2]) / 2, (high[0] - low[0]) / 2, (high[2] - low[2]) / 2)]
 
 
-def shared(rows):
-    """Corners that are alike are written once, in the order they are first used."""
-    _, first, which = np.unique(rows, axis=0, return_index=True, return_inverse=True)
-    rank = np.argsort(np.argsort(first))
-    return rows[np.sort(first)], rank[which.ravel()][:, None]
+def lab(rgb):
+    c = np.where(rgb > 0.04045, ((rgb + 0.055) / 1.055) ** 2.4, rgb / 12.92)
+    x = c @ np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]]).T / [0.9505, 1, 1.089]
+    f = np.where(x > 0.008856, np.cbrt(x), 7.787 * x + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
 
 
-def planes(rows):
-    """Like numbers side by side, each less the one before, which packs well."""
-    steps = np.diff(rows.astype(int), axis=0, prepend=0)
-    return steps.astype(np.uint16).T.tobytes()
+def dyed(body, name):
+    """Draws how much of the cloth around the chest each point of the picture has. Gives its usual light."""
+    path = next(p for p in sorted((source / "raw" / name).glob("*body*.png")))
+    picture = bpy.data.images.load(str(path))
+    picture.scale(512, 512)
+    rgb = np.array(picture.pixels[:], np.float32).reshape(512, 512, 4)[..., :3]
+    seen = lab(rgb)
+    groups = {g.index: g.name[6:] for g in body.vertex_groups}
+    uv = np.array([l.uv for l in body.data.uv_layers.active.data])
+    found = {"cloth": [], "skin": []}
+    for p in body.data.polygons:
+        if "body" not in body.data.materials[p.material_index].name:
+            continue
+        for l in p.loop_indices:
+            v = body.data.vertices[body.data.loops[l].vertex_index]
+            held = max(v.groups, key=lambda g: g.weight)
+            bone = groups[held.group]
+            kind = "cloth" if bone in ("Spine1", "Spine2") else "skin" if "Hand" in bone or "Finger" in bone else None
+            if kind:
+                x, y = (np.clip(uv[l] % 1.000001, 0, 0.999) * 512).astype(int)
+                found[kind].append(seen[y, x])
+    cloth, skin = (np.median(np.array(found[k]), 0) for k in ("cloth", "skin"))
+    # Folds are lighter and darker, but keep their colour.
+    off = lambda c: np.sqrt((((seen - c) * [0.45, 1, 1]) ** 2).sum(-1))
+    much = np.clip((26 - off(cloth)) / 12, 0, 1) * np.clip((off(skin) - 7) / 6, 0, 1)
+    light = (((rgb + 0.055) / 1.055) ** 2.4) @ [0.3, 0.59, 0.11]
+    usual = float((light * much).sum() / max(1, much.sum()))
+    sheet = bpy.data.images.new("dye", 512, 512)
+    sheet.colorspace_settings.name = "Non-Color"
+    sheet.pixels = np.repeat(much[..., None], 4, 2).ravel().tolist()
+    sheet.alpha_mode = "NONE"
+    sheet.filepath_raw, sheet.file_format = str(out / "dyes" / f"{name}.png"), "PNG"
+    sheet.save()
+    print("DYE", name, "share", round(float(much.mean()), 2), "light", round(usual, 3), "cloth", cloth.round(), "skin", skin.round())
+    return round(usual, 4)
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -163,7 +119,8 @@ new, rig = load(source / "anim" / "m_idle_neutral_01.max.fbx")
 bpy.context.scene.frame_set(int(rig.animation_data.action.frame_range[0]))
 eased = {n: frame_of(rig.matrix_world @ rig.pose.bones[n].matrix)[0] for n in [*fingers(rig), "Bip01 L Hand", "Bip01 R Hand"]}
 clear(new)
-out.mkdir(parents=True, exist_ok=True)
+(out / "dyes").mkdir(parents=True, exist_ok=True)
+heads, parts = [], []
 for name in names:
     fine = name.endswith("+")
     name = name.rstrip("+")
@@ -176,7 +133,9 @@ for name in names:
         hand = n[:8] + "Hand"
         held[n] = (eased[hand] @ lie(hand).T).T @ eased[n] @ lie(n).T
     curl(body, rig, held)
-    levels = [shared(rows) for rows in shapes(body, rig, name, [0] if fine else triangles)]
+    if not fine:
+        top, light = crown(body, rig), dyed(body, name)
+    levels = [shared(rows) for rows in shapes(body, rig, name, [0] if fine else triangles, bones, len("Bip01 "))]
     head = {
         "name": name,
         "joints": np.round(rest_place, 4).tolist(),
@@ -184,7 +143,16 @@ for name in names:
         "bind": np.round(quaternions(usual @ rest_turn.transpose(0, 2, 1)), 5).tolist(),
         "levels": [[len(r), len(k)] for r, k in levels],
     }
-    file = out / f"{name}{'-fine' if fine else ''}.bin"
-    file.write_bytes(pack(head, *(planes(part) for level in levels for part in level)))
-    print("FILE", file.name, file.stat().st_size, "bind", round(float(np.degrees(2 * np.arccos(np.clip(np.abs(np.array(head["bind"])[:, 3]).min(), 0, 1)))), 1))
+    mine = [planes(part) for level in levels for part in level]
+    if fine:
+        file = out / f"{name}-fine.bin"
+        file.write_bytes(pack(head, *mine))
+        print("FILE", file.name, file.stat().st_size)
+    else:
+        heads.append({**head, "crown": top, "light": light})
+        parts += mine
     clear(new)
+if heads:
+    file = out / "cast.bin"
+    file.write_bytes(pack({"people": heads}, *parts))
+    print("FILE", file.name, file.stat().st_size, len(heads))

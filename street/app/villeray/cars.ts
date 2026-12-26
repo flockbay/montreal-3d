@@ -1,5 +1,5 @@
 import * as T from "three";
-import { carLists } from "./carLists.ts";
+import { carLists, crowded } from "./carLists.ts";
 import { carModels, isWheel, lateShapes, parts, scale, stride, unit, type CarModel } from "./carModels.ts";
 import { liveries, modelOf } from "./carMix.ts";
 import { shownOnce } from "./pictures.ts";
@@ -67,49 +67,53 @@ function numbers(data: Int16Array | Uint16Array, wide: 1 | 4) {
   made.needsUpdate = true;
   return made;
 }
-/** Every model of a level: its vertices, and its triangles padded to the same number. */
+/** Every model of a level: its vertices, and which three make each triangle. */
 function shapeStore(models: CarModel[], level: number) {
   const rooms = models.map((m) => m.rooms[level]);
+  /** As many as the one with the most: what light passes through comes first. */
   const clear = Math.max(...rooms.map((r) => r[1])),
     count = clear + Math.max(...rooms.map((r) => r[2]));
   const rowsFor = (texels: number) => Math.ceil(texels / storeWidth);
-  /** From the triangles of one model to those of the next, in whole rows. */
-  const pace = rowsFor(count) * storeWidth;
-  // A model that comes later has rows of its own.
-  const first: number[] = [];
-  let at = 0;
-  models.forEach((m, n) => {
-    if (!m.levels) at = rowsFor(at * 2) * (storeWidth / 2);
-    first.push(at);
-    at += rooms[n][0];
-  });
-  const points = new Int16Array(rowsFor(at * 2) * storeWidth * 4),
-    corners = new Uint16Array(pace * models.length);
+  /** Where each model begins. One that comes later has rows of its own. */
+  const laid = (size: (room: (typeof rooms)[0]) => number) => {
+    let at = 0;
+    const starts = models.map(({ levels }, m) => {
+      if (!levels) at = rowsFor(at) * storeWidth;
+      const start = at;
+      at += size(rooms[m]);
+      return start;
+    });
+    return { starts, rows: rowsFor(at) };
+  };
+  const spots = laid((r) => r[0] * 2),
+    lists = laid((r) => r[1] + r[2]);
+  const points = new Int16Array(spots.rows * storeWidth * 4),
+    corners = new Uint16Array(lists.rows * storeWidth);
   const listed = (shape: Mesh, into: Uint16Array, from: number) => {
     into.set(shape.clear, from);
-    into.set(shape.rest, from + clear);
+    into.set(shape.rest, from + shape.clear.length);
   };
   models.forEach(({ levels }, m) => {
     if (!levels) return;
-    points.set(levels[level].vertices, first[m] * stride);
-    listed(levels[level], corners, m * pace);
+    points.set(levels[level].vertices, spots.starts[m] * 4);
+    listed(levels[level], corners, lists.starts[m]);
   });
   const kept = { points: shownOnce(numbers(points, 4)), corners: shownOnce(numbers(corners, 1)) };
   return {
     ...kept,
-    first,
     clear,
     count,
-    pace,
+    first: spots.starts.map((start) => start / 2),
+    spans: lists.starts.flatMap((start, m) => [start, rooms[m][1], rooms[m][2]]),
     /** What has to be sent for a model that has come. */
     parcels(m: number, shape: Mesh): Parcel[] {
-      const own = new Int16Array(rowsFor((shape.vertices.length / stride) * 2) * storeWidth * 4),
-        list = new Uint16Array(pace);
+      const own = new Int16Array(rowsFor(rooms[m][0] * 2) * storeWidth * 4),
+        list = new Uint16Array(rowsFor(rooms[m][1] + rooms[m][2]) * storeWidth);
       own.set(shape.vertices);
       listed(shape, list, 0);
       return [
-        { from: numbers(own, 4), into: kept.points, row: (first[m] * 2) / storeWidth },
-        { from: numbers(list, 1), into: kept.corners, row: (m * pace) / storeWidth },
+        { from: numbers(own, 4), into: kept.points, row: spots.starts[m] / storeWidth },
+        { from: numbers(list, 1), into: kept.corners, row: lists.starts[m] / storeWidth },
       ];
     },
   };
@@ -154,8 +158,10 @@ const vertexHead = `
   uniform highp isampler2D points;
   uniform highp usampler2D corners;
   uniform float winter;
-  uniform int pace, firstVertex[MODELS];
-  uniform float grow[MODELS];
+  uniform int glass, firstVertex[MODELS];
+  // Where the corners of a model begin, and how many are of glass and how many of the rest.
+  uniform ivec3 spans[MODELS];
+  uniform float grow[MODELS], tandem[MODELS];
   // The body of a livery, and in the last number whether its lights are red or also blue.
   uniform vec4 liveries[MODELS];
   uniform vec3 coats[MODELS];
@@ -201,7 +207,10 @@ const vertexHead = `
 const wheelParts = Object.values(parts).filter(isWheel);
 const fetchVertex = `
   // Behind the model comes the number of its record of dents.
-  int model=int(look.x)%32, scar=int(look.x)/32, corner=model*pace+gl_VertexID;
+  int model=int(look.x)%32, scar=int(look.x)/32, glassy=spans[model].y, solid=gl_VertexID-glass;
+  // All corners beyond the last triangle of a model lie in one place.
+  bool absent=solid<0?gl_VertexID>=glassy:solid>=spans[model].z;
+  int corner=absent?spans[model].x:spans[model].x+(solid<0?gl_VertexID:glassy+solid);
   int slot=(firstVertex[model]+int(texelFetch(corners,ivec2(corner%${storeWidth},corner/${storeWidth}),0).r))*2;
   ivec4 placed=stored(slot),turned=stored(slot+1);
   vec3 own=vec3(placed.xyz)*grow[model]/${scale}.;
@@ -218,6 +227,7 @@ const fetchVertex = `
   if(wheel){
     vec4 axle=axles[model];
     vec3 hub=vec3(own.x>0.?axle.x:axle.y,axle.z,sign(own.z)*axle.w);
+    if(tandem[model]>0.&&own.x<axle.y-tandem[model]*.5) hub.x-=tandem[model];
     reach=own-hub;
     if(mine||going){
       vec3 turning=reach;
@@ -632,15 +642,19 @@ export async function carFleet(
     whole = marks.mended;
   }
   let sent = -1;
+  const limits = phone ? [6, 15, 65, 150, 1800] : [9, 26, 75, 240, 3400];
+  const crowds = crowded(cars, limits);
   const levels = models[0].rooms.map((_, level) => {
     const store = shapeStore(models, level);
-    const { points, corners, first, clear: glass, count, pace } = store;
+    const { points, corners, first, clear: glass, count, spans } = store;
     const uniforms = {
       points: { value: points },
       corners: { value: corners },
       firstVertex: { value: first },
-      pace: { value: pace },
+      glass: { value: glass },
+      spans: { value: spans },
       grow: { value: models.map((m) => m.grow ?? 1) },
+      tandem: { value: models.map((m) => m.tandem ?? 0) },
       liveries: {
         value: models.map(({ name }) => {
           const worn = liveries[name];
@@ -671,11 +685,11 @@ export async function carFleet(
     };
     const near = level < 2;
     const spot = new T.InstancedBufferAttribute(
-        new Float32Array(cars.length * 4),
+        new Float32Array(crowds[level] * 4),
         4,
       ),
       look = new T.InstancedBufferAttribute(
-        new Float32Array(cars.length * 4),
+        new Float32Array(crowds[level] * 4),
         4,
       );
     const counts = { seen: 0, near: 0, all: 0 };
@@ -819,8 +833,7 @@ export async function carFleet(
     });
   }
   place(cars);
-  const reach = phone ? [6, 15, 65, 150, 1800] : [9, 26, 75, 240, 3400];
-  const lists = carLists(rows!, reach);
+  const lists = carLists(rows!, limits);
   const eye = new T.Vector3(Infinity, 0, 0);
   // The one that is driven, those that moved, and where each of them is drawn.
   let driven = -1;
@@ -918,8 +931,8 @@ export async function carFleet(
     fleet,
     /** What the shape of a car says about the place of its driver. */
     cabin(car: number): Cabin {
-      const { shape, tint, size } = models[Math.floor(rows[car * 8 + 4])];
-      return { ...shape, height: size[2], pillar: tint?.[0] };
+      const { shape, tint, size, cab } = models[Math.floor(rows[car * 8 + 4])];
+      return cab ? { wide: shape.wide, ...cab } : { ...shape, height: size[2], pillar: tint?.[0] };
     },
     /** Opens a front door, from 0 to 1. Only one car has an open door at a time. */
     open(car: number, wide: number, place?: Pick<Place, "hinge" | "edge" | "side">) {
@@ -928,9 +941,9 @@ export async function carFleet(
       ajar.car = now;
       for (const m of ajar.meshes) m.visible = now >= 0;
       if (now < 0) return;
-      const { shape, size } = models[Math.floor(rows[car * 8 + 4])];
-      ajar.span.value.set(place!.edge, place!.hinge, shape.wide, size[2]);
-      ajar.sill.value.set(shape.belt, (shape.cabin[1] - shape.roof[1]) / Math.max(0.2, size[2] - shape.belt));
+      const { roof, cabin, belt, wide: aside, height } = this.cabin(car);
+      ajar.span.value.set(place!.edge, place!.hinge, aside, height);
+      ajar.sill.value.set(belt, (cabin[1] - roof[1]) / Math.max(0.2, height - belt));
       ajar.side.value = place!.side;
       ajar.swung.value = 1.15 * wide * place!.side;
       const [spot, look] = ajar.at;
@@ -1010,14 +1023,15 @@ export async function carFleet(
       levels.forEach((all, level) => {
         const { meshes, spot, look, counts } = all;
         const { going, seen, beside, rest } = lists.levels[level];
-        counts.seen = going.count + seen.count;
-        counts.near = counts.seen + beside.count;
-        counts.all = counts.near + rest.count;
+        const upTo = (many: number) => Math.min(many, crowds[level]);
+        counts.seen = upTo(going.count + seen.count);
+        counts.near = upTo(counts.seen + beside.count);
+        counts.all = upTo(counts.near + rest.count);
         all.driven.value = -1;
         all.stirring.value = going.count;
         let n = 0;
         for (const { cars, count } of [going, seen, beside, rest])
-          for (let k = 0; k < count; k++, n++) write(all, n, cars[k] * 8);
+          for (let k = 0; k < count && n < crowds[level]; k++, n++) write(all, n, cars[k] * 8);
         for (let k = 0; k < going.count; k++) {
           const car = going.cars[k];
           awake.set(car, [level, k]);

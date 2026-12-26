@@ -3,17 +3,25 @@
  * The map keeps the length of every bay, so a kind only takes models that fit the same bay.
  */
 export const mix: Record<string, Record<string, number>> = {
-  hatch: { hatch: 100 },
-  sedan: { sedan: 50, camry: 25, tesla: 25 },
-  crossover: { crossover: 67, escape: 33 },
-  suv: { suv: 100 },
+  hatch: { hatch: 73, micra: 26.3, beetle: 0.7 },
+  sedan: { sedan: 34, civic: 26, camry: 20, tesla: 13, executive: 5.5, coupe: 1, fastback: 0.35, supercar: 0.15 },
+  crossover: { crossover: 40, tucson: 29, escape: 24, "coupe-suv": 7 },
+  suv: { suv: 88, offroad: 12 },
   minivan: { minivan: 100 },
-  pickup: { pickup: 100 },
-  van: { van: 100 },
-  citycar: { citycar: 100 },
+  pickup: { pickup: 80, oldpickup: 20 },
+  van: { van: 60, cargo: 40 },
+  citycar: { citycar: 75, micra: 25 },
 };
 /** How many of a thousand cars on the road are one of these instead. None of them fits a bay. */
-export const onTheRoad: Record<string, number> = {};
+export const onTheRoad: Record<string, number> = {
+  bus: 60,
+  boxtruck: 22,
+  police: 14,
+  schoolbus: 12,
+  garbage: 8,
+  ambulance: 6,
+  firetruck: 4,
+};
 
 const share = (list: [string, number][], luck: number) => {
   let left = luck * list.reduce((sum, [, many]) => sum + many, 0);
@@ -27,7 +35,7 @@ export function modelOf(kind: string, moving: boolean, luck: number, there: (mod
     const one = share([...large, ["", rest]], (luck * 131) % 1);
     if (one) return one;
   }
-  return share(Object.entries(mix[kind]).filter(([model]) => there(model)), (luck * 53) % 1) ?? kind;
+  return share(Object.entries(mix[kind] ?? {}).filter(([model]) => there(model)), (luck * 53) % 1) ?? kind;
 }
 
 /** Vehicles that always wear the same colours: body, second colour and the lights on the roof. */
@@ -37,5 +45,6 @@ export const liveries: Record<string, { body: string; coat: string; beacons?: "r
   police: { body: "#eceeef", coat: "#12336e", beacons: "both" },
   ambulance: { body: "#e8c21a", coat: "#e9ecee", beacons: "red" },
   firetruck: { body: "#a30d0d", coat: "#e9ecee", beacons: "red" },
+  boxtruck: { body: "#e3e5e4", coat: "#e3e5e4" },
   garbage: { body: "#17573a", coat: "#e4e6e6" },
 };

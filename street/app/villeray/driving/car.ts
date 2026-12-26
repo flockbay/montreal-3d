@@ -329,9 +329,9 @@ export function drive(b: Driven, to: Controls, on: Footing, dt: number) {
     ry = (-0.7 * rearHold * aside) / over;
   }
   // A thumb on a button cannot ease off, so there the wheels never spin far.
-  const wildest = thumb ? 2.4 : 9;
-  const spin = (axle: 0 | 1, push: number, hold: number, still: boolean) => {
-    const spare = Math.abs(push) - 0.93 * hold;
+  const wildest = thumb ? 3.2 : 9;
+  const spin = (axle: 0 | 1, push: number, hold: number, still: boolean, bend = 0) => {
+    const spare = Math.hypot(push, bend) - 0.93 * hold;
     const most = Math.min(wildest, 1.5 + spare * 1.1);
     b.whirl[axle] =
       spare > 0 && !still
@@ -339,7 +339,8 @@ export function drive(b: Driven, to: Controls, on: Footing, dt: number) {
         : Math.max(0, b.whirl[axle] - 14 * dt);
   };
   spin(0, frontPush, frontHold, false);
-  spin(1, rearPush, rearHold, locked);
+  // In a bend part of the grip is spoken for, so a wide open throttle breaks the rear wheels loose sooner.
+  spin(1, rearPush, rearHold, locked, gas > 0.6 ? 0.8 * bite(rearAngle) * rearHold : 0);
   b.wheelspin = Math.max(...b.whirl);
 
   // Hardly rolling, the wheels simply go where they point.
@@ -357,7 +358,7 @@ export function drive(b: Driven, to: Controls, on: Footing, dt: number) {
     dt;
   // Without the handbrake or a heavy foot, the car catches a tail that steps out.
   if (!to.handbrake && Math.abs(ahead) > 2) {
-    const free = (kept ? 0.55 : 0.1 + 0.32 * loose) * (thumb ? 0.6 : 1);
+    const free = (kept ? 0.55 : 0.1 + 0.32 * loose) * (thumb ? 0.75 : 1);
     const caught = clamp((Math.abs(rearAngle) - free) * 5, 0, 1) * (1 - b.dazed);
     const bend = b.pull[1] / (Math.max(4, Math.abs(ahead)) * Math.sign(ahead));
     b.spin +=

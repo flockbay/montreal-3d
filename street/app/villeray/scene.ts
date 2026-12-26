@@ -50,6 +50,7 @@ import { notches, radio, roughen, turnRadio } from "./driving/radio/knob";
 import { carSound, noSound, type CarSound } from "./driving/sound";
 import { views, type Bulk, type Shot } from "./driving/follower";
 import { turnBetween } from "./driving/springs";
+import { benches, stoops } from "./bustle/seats";
 import { floors } from "./onfoot/floors";
 import { flow, sights } from "./onfoot/over";
 import { player, type Player } from "./onfoot/player";
@@ -1355,6 +1356,10 @@ export async function start(
   // Stairs, porches and balconies come by the square of the yards they stand in.
   const treads = floors((x, z) => roads!.level(x, z)),
     trodden = new Set<string>();
+  /** Benches, and the steps of stairs that are there so far. */
+  const sat = benches(data.jarry.items.BNC ?? []);
+  const seats = (x: number, z: number, room: number) =>
+    sat.filter((s) => Math.abs(s.x - x) < room && Math.abs(s.z - z) < room);
   function climb(x: number, z: number) {
     for (const dx of [-30, 30])
       for (const dz of [-30, 30]) {
@@ -1362,7 +1367,13 @@ export async function start(
           key = i + "," + j;
         if (trodden.has(key)) continue;
         trodden.add(key);
-        crew.floors(i, j).then(treads.lay, () => trodden.delete(key));
+        crew.floors(i, j).then(
+          (found) => {
+            treads.lay(found);
+            sat.push(...stoops(found, treads.under));
+          },
+          () => trodden.delete(key),
+        );
       }
   }
   let walker: Player | undefined;
@@ -1387,7 +1398,7 @@ export async function start(
       star.moves,
       star.shape,
       ways,
-      { clear: roads!.solid.hold, sight: (from, to) => roads!.solid.sight(from, to, true) },
+      { clear: roads!.solid.hold, sight: (from, to) => roads!.solid.sight(from, to, true), open: treads.open },
       {
         fleet,
         cabin: life.cabin,
@@ -1487,6 +1498,7 @@ export async function start(
       Object.assign(controls, { pedal: at.pace > 0.6 ? -1 : 0, handbrake: true, wheel: 0 });
       if ((stopping += dt) > 5 || (Math.hypot(at.me.vx, at.me.vz) < 0.25 && !at.pushed.has(at.car))) return stepOut();
     }
+    climb(at.me.x, at.me.z);
     const { knock, rested } = at.advance(dt, controls);
     if (at.sign !== helmed.sign || at.dead !== helmed.dead) tellHelm();
     roughen(Math.round((life.street()?.fleet.marks?.harm(at.car)?.faults.radio ?? 0) * 4) / 4);
@@ -1680,7 +1692,7 @@ export async function start(
     // The first car of a visit is looked at the longest.
     if (opening) street.fleet.spruce?.(car);
     const [u, , v] = street.fleet.row(car);
-    await life.wake(roads, u, v, car);
+    await life.wake(roads, u, v, car, seats);
     if (signal.aborted || wheel) {
       silence();
       return Boolean(wheel);
@@ -2438,6 +2450,11 @@ export async function start(
     })
     .catch((error) => {
       if (!signal.aborted) console.warn("City beyond unavailable", error);
+    })
+    // Then come the models of cars that are rare enough to wait.
+    .then(() => life.complete())
+    .then(refresh, (error) => {
+      if (!signal.aborted) console.warn("Some cars unavailable", error);
     });
   return {
     setSeason,
