@@ -3,6 +3,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from neighbourhood import handover
 
@@ -39,6 +40,11 @@ class HandoverTest(unittest.TestCase):
         written(self.root, "arbres-publics.csv", "sheet-2018.tif", "sheet/0-0.tif", "mnt2015x.zip", "datasets/a.json", "terrarium/13/1/2.png", ".last-request", "faces/x.svg")
         found = {str(p.relative_to(self.root)) for p in handover.whole_city(self.root)}
         self.assertEqual(found, {"arbres-publics.csv", "datasets/a.json", "terrarium/13/1/2.png"})
+
+    def test_a_pack_of_open_data_holds_no_street_photo(self):
+        with mock.patch.object(handover, "neighbours", return_value=[]):
+            self.assertIn(handover.EXAMPLES, handover.needed())
+            self.assertNotIn(handover.EXAMPLES, handover.needed(photos=False))
 
     def test_a_missing_input_stops_the_pack(self):
         with self.assertRaises(SystemExit):

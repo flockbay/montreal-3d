@@ -1,6 +1,7 @@
 """Carry the files that git does not hold from one machine to another, as one archive.
 
     AREA=outremont .venv/bin/python -m neighbourhood.handover pack <file.zip>      what a contributor needs to build an area
+    AREA=outremont .venv/bin/python -m neighbourhood.handover open <file.zip>      the same for a build from open data alone, without any street photo
     .venv/bin/python -m neighbourhood.handover city <file.zip>                     the open data of the whole city, for a machine that would fetch it anew each time
     .venv/bin/python -m neighbourhood.handover unpack <file.zip>                   put any of these in its place
     AREA=outremont .venv/bin/python -m neighbourhood.handover results <file.zip>   what a contributor sends back beside a pull request
@@ -53,9 +54,9 @@ def neighbours():
     return [folder for folder in folders.values() if (folder / "homes.bin").exists()]
 
 
-def needed():
-    """What a build of this area asks for and cannot fetch."""
-    return [CITY / "faces", CITY / "works", EXAMPLES, PHOTO, AREA_RUNS / "around/ortho.npz", *(p for folder in neighbours() for p in current(folder))]
+def needed(photos=True):
+    """What a build of this area asks for and cannot fetch, and the worked examples for the reader unless `photos` is off."""
+    return [CITY / "faces", CITY / "works", *([EXAMPLES] if photos else []), PHOTO, AREA_RUNS / "around/ortho.npz", *(p for folder in neighbours() for p in current(folder))]
 
 
 def whole_city(city=CITY):
@@ -97,7 +98,7 @@ def unpack(source, root=ROOT):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=["pack", "city", "unpack", "results"])
+    parser.add_argument("what", choices=["pack", "open", "city", "unpack", "results"])
     parser.add_argument("file", type=Path)
     asked = parser.parse_args()
     if asked.what == "unpack":
@@ -106,8 +107,8 @@ if __name__ == "__main__":
         pack(whole_city(), asked.file)
     elif area.PILOT:
         raise SystemExit("Set AREA=<slug>")
-    elif asked.what == "pack":
-        pack(files(needed()), asked.file)
+    elif asked.what in ("pack", "open"):
+        pack(files(needed(photos=asked.what == "pack")), asked.file)
     else:
         drawn = [WORK / "drawn.bin"] if (WORK / "drawn.bin").exists() else []
         pack([*current(PUBLIC / "district"), *drawn, *readings(AREA_RUNS / "reader")], asked.file)
