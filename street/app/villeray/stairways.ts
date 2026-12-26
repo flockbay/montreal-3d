@@ -37,14 +37,17 @@ function narrowed({ corners: [a, b, c, d], y }: Step): Step {
 const head = 0.45,
   slice = 0.04;
 
-/** Opens a level railing where the steps of a stair go through it. */
+/** Opens a railing where the steps of a stair go through it: that of a balcony, or that of the steps to a door. */
 function opened(part: Part, steps: Step[]): Part[] {
   const [kind, b0, b1, r0, r1, ...rest] = part,
     [x, y, z, u, v, w, tall] = rest as number[];
   const long = Math.hypot(u - x, w - z);
-  if (Math.abs(v - y) > 0.05 || long < 0.2) return [part];
-  const near = steps.filter((s) => s.y > y - head && s.y < y + tall).map(narrowed);
-  const barred = (t: number) => near.some((s) => within(s, x + ((u - x) * t) / long, z + ((w - z) * t) / long) > 0);
+  if (long < 0.2) return [part];
+  const inner = steps.map(narrowed);
+  const barred = (t: number) => {
+    const high = y + ((v - y) * t) / long;
+    return inner.some((s) => s.y > high - head && s.y < high + tall && within(s, x + ((u - x) * t) / long, z + ((w - z) * t) / long) > 0);
+  };
   const runs: [number, number][] = [];
   const count = Math.ceil(long / slice);
   for (let i = 0; i <= count; i++) {

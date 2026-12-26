@@ -16,7 +16,7 @@ import { pavementHeight, sidewalkRise } from "./app/villeray/slabs.ts";
 import { settle } from "./app/villeray/town.ts";
 import { clearStairs } from "./app/villeray/stairways.ts";
 import { borrowed, borrowedShops, typicalDrawings, typicals, writePlans } from "./app/villeray/typical.ts";
-import { withinLot } from "./app/villeray/withinLot.ts";
+import { roofWithinLot, withinLot } from "./app/villeray/withinLot.ts";
 import { crowded } from "./clashes/neighbours.mjs";
 import { all } from "./clashes/world.mjs";
 
@@ -27,9 +27,9 @@ const read = (name) => JSON.parse(gunzipSync(readFileSync(folder + name + ".bin"
 const packed = readFileSync(folder + "facades.bin");
 const stores = read("shops");
 const portraits = JSON.parse(gunzipSync(readFileSync("shop-portraits.bin")));
-const drawings = JSON.parse(gunzipSync(packed)).map((d) => clearStairs(withShops(d, stores, portraits.drawn)));
+const drawings = JSON.parse(gunzipSync(packed)).map((d) => roofWithinLot(clearStairs(withShops(d, stores, portraits.drawn))));
 // The same walls with plain shop fronts, which decide who lends to whom.
-const common = JSON.parse(gunzipSync(packed)).map((d) => withShops(d, stores));
+const common = JSON.parse(gunzipSync(packed)).map((d) => roofWithinLot(withShops(d, stores)));
 const { buildings } = read("district");
 const records = read("roofs");
 const { outlines: grounds, replaced, shore } = read("parks");

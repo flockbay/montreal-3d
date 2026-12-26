@@ -23,6 +23,13 @@ test("a railing opens where the stair goes through it", () => {
     [1.3, 2],
   ]);
 });
+test("the railing of the steps to a door ends where a stair from above crosses them", () => {
+  // It falls to the front beside the crossing stair and enters it on the way.
+  const across = { ...home(["rail", 0, 0, 0, 0, 1.6, 1, 1.05, 0.9, 0.2, 2.17, 0.64, "#222222", "plain"]), flight: flight.map((step) => step.map(([x, y, z]) => [x, y - 2.2, z])) };
+  const [[from, to]] = railsOf(clearStairs(across));
+  assert.equal(from, 1.6);
+  assert.ok(to >= 1.2 && to < 1.6, to);
+});
 test("a railing beside, over or far under the steps stays whole", () => {
   for (const one of [rail(-2, 1.1, 0.4, 1.1), rail(-2, 1.1, 2, 1.1, 6), rail(-2, 1.1, 2, 1.1, 0.5), rail(0.5, 1, 0.5, 3)])
     assert.equal(clearStairs(home(one)).parts[1], one);
