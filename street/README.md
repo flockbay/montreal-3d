@@ -57,7 +57,7 @@ AREA=petite-patrie python -m neighbourhood.build_area --list     # the steps, an
 AREA=petite-patrie python -m neighbourhood.build_area roofs      # up to and including one step
 ```
 
-It needs numpy, scipy, shapely, pyproj, rasterio, opencv and Pillow in that Python, `uv` for the steps that use geopandas, `opj_decompress`, and `npm ci` done here. La Petite-Patrie takes about 15 minutes on the mini. A step runs again only when its code or a file that it reads has changed. Each says what it wrote and how long it took, and writes its own log to `runs/areas/<slug>/work/log/`. Outputs go to `public/areas/<slug>/`, of which `district/` stays out of git. Inputs and what lies between go to `runs/areas/<slug>/`. Files of the whole city stay in `runs/areas/city/` for the next area.
+It needs numpy, scipy, shapely, pyproj, rasterio, opencv and Pillow in that Python, `uv` for the steps that use geopandas, and `npm ci` done here. La Petite-Patrie takes about 15 minutes on the mini. A step runs again only when its code or a file that it reads has changed. Each says what it wrote and how long it took, and writes its own log to `runs/areas/<slug>/work/log/`. Outputs go to `public/areas/<slug>/`, of which `district/` stays out of git. Inputs and what lies between go to `runs/areas/<slug>/`. Files of the whole city stay in `runs/areas/city/` for the next area.
 
 | Source | How it arrives |
 |---|---|
