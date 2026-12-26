@@ -2,7 +2,7 @@ import unittest
 
 from neighbourhood import house_drawing as hd
 from neighbourhood.house_check import doubts
-from neighbourhood.house_drawing_test import HOUSE, opening, px, reading
+from neighbourhood.house_drawing_test import HOUSE, opening, px, py, reading
 
 
 def whole(**changes):
@@ -44,6 +44,18 @@ class CheckTest(unittest.TestCase):
         # A home wider than its mapped wall reaches over one end.
         self.assertFalse(moved(0, 15, room=[4, 4]))
 
+    def test_an_end_through_both_a_door_and_its_balcony_belongs_to_two_homes(self):
+        def cut(door, porch):
+            seen = lambda x: px(4 + (x - 4) * 15 / (15 - 1.2))
+            corners = dict(front=[seen(porch), seen(3)], left=[None, None], right=[None, None])
+            deck = dict(left=px(0), right=px(3), level=py(3), raised_patio=False, front_corners=corners)
+            up = opening("u", "glass_door", "balcony", door, door + 1, 3, 5.1, floor=2)
+            return "an end cuts through a balcony" in check(whole(openings=[*ROW, up], balconies=[deck]))
+
+        self.assertTrue(cut(-0.5, -1.5))
+        self.assertFalse(cut(0.2, -1.5))
+        self.assertFalse(cut(-0.5, -0.5))
+
     def test_a_wall_grown_far_beyond_the_map_needs_both_ends_in_the_picture(self):
         r = whole(openings=ROW)
         for right, held in ((10.3, False), (10.45, True), (None, True)):
@@ -64,6 +76,8 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(check(third), [])
         short = {**third, "edges": {**third["edges"], "right": px(7.05)}}
         self.assertEqual(check(short), ["mostly hidden"])
+        cut = {**third, "edges": {**third["edges"], "right": None}}
+        self.assertIn("mostly hidden", check(cut))
 
     def test_openings_seen_through_leaves_still_count(self):
         partly = [{**o, "seen": "partly"} for o in ROW]

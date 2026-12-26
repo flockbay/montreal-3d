@@ -51,6 +51,8 @@ LEVEL_WITH, SHARED = 45, 130
 DOOR, SHOWN, STEP_DOWN = 200, 60, 20
 # A lower wing narrower than this many metres is not drawn on its own.
 NARROW, SLIVER = 1.2, 0.8
+# An end belongs to two homes when it leaves out this share of an opening and this many metres of a balcony.
+SEVERED, OVERHANG = 0.25, 1
 # An end read this close to the edge of the picture, in metres, is only where the picture stops.
 BORDER = 0.15
 
@@ -264,6 +266,25 @@ def depth(corners, views, frame):
         # A railing fixed to the wall in front of a door.
         return FLUSH
     return round(d, 2) if 0.4 <= d <= 3 and error < 0.2 else None
+
+
+def severed(house, reading, frame):
+    """Whether one end of the home cuts through both an opening and a balcony, as between two halves of other homes."""
+    eye = eyes(house).get("front")
+    if not eye:
+        return False
+    for i, (key, way) in enumerate((("left", 1), ("right", -1))):
+        if reading["edges"][key] is None:
+            continue
+        end = frame.raw(reading["edges"][key])
+        spans = [[frame.raw(o["box"][j]) for j in (0, 2)] for o in reading["openings"]]
+        opening = max(((end - s[i]) * way / max(s[1] - s[0], 0.01) for s in spans), default=0)
+        # The railing stands before the wall, so it looks farther out than it is.
+        rails = [frame.raw(c[i]) for b in reading["balconies"] if (c := b["front_corners"].get("front")) and c[i] is not None]
+        rails = [x + (eye["x_left"] - x) * DEPTH / eye["z"] for x in rails]
+        if opening > SEVERED and max(((end - x) * way for x in rails), default=0) > OVERHANG:
+            return True
+    return False
 
 
 def eyes(house):
@@ -960,7 +981,7 @@ def draw(house, reading, level=None):
     }
     for plan in plans.values():
         meet_doors(plan, yard, entrances, (house.get("curb") or 9) * 100 - 30)
-    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.wider, "aside": frame.aside, "ends": frame.ends, "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
+    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.wider, "aside": frame.aside, "ends": frame.ends, "severed": severed(house, reading, frame), "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
 
 
 # Most of a sidewalk lies between the yard and the curb, and no stair lands on it.
