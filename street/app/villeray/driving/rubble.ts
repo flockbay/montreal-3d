@@ -80,6 +80,11 @@ class Heap extends T.Mesh<T.BufferGeometry, T.Material> {
 }
 
 const flat = (shape: T.BufferGeometry) => (shape.index ? shape.toNonIndexed() : shape);
+/** The numbers of an attribute as a shader reads them. Colours are often kept as bytes that stand for shares. */
+const read = (a: T.BufferAttribute | T.InterleavedBufferAttribute) =>
+  a.normalized
+    ? Float32Array.from({ length: a.count * a.itemSize }, (_, i) => a.getComponent(Math.floor(i / a.itemSize), i % a.itemSize))
+    : (a.array as Numbers);
 
 /** What is to be drawn of something broken: its material and its shape as it stood in the world. */
 export type Part = { material: T.Material; shape: T.BufferGeometry };
@@ -116,7 +121,7 @@ export function rubble(phone: boolean, ground: (x: number, z: number) => number,
     if (!lot) return;
     for (const [name, a] of Object.entries(heap.geometry.attributes)) {
       const given = shape.attributes[name];
-      if (given) (a.array as Numbers).set(given.array as Numbers, lot.at * a.itemSize);
+      if (given) (a.array as Numbers).set(read(given), lot.at * a.itemSize);
       heap.sent(a as T.BufferAttribute, lot);
     }
     return { lot, shape };
@@ -159,7 +164,7 @@ export function rubble(phone: boolean, ground: (x: number, z: number) => number,
       if (!laid) return;
       const { lot, shape } = laid;
       const points = Float32Array.from(shape.attributes.position.array),
-        normals = Float32Array.from(shape.attributes.normal?.array ?? []);
+        normals = Float32Array.from(shape.attributes.normal ? read(shape.attributes.normal) : []);
       // Its own axes: along the length, up and across.
       const c = Math.cos(heading),
         s = Math.sin(heading);

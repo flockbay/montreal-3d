@@ -375,22 +375,37 @@ export function prober({ solid, frail, loose, low }) {
   };
 }
 
-/** Tells whether a place that meets nothing itself lies within something whose edge stops a car, like the middle of a table. */
-function enclosed(probe, [x, z]) {
-  const seen = new Set(["0,0"]),
-    queue = [[0, 0]];
-  for (const [u, v] of queue) {
-    if (Math.hypot(u, v) * cell > 3) return;
-    for (const [du, dv] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const next = [u + du, v + dv];
-      if (seen.has(next.join())) continue;
-      seen.add(next.join());
-      const met = probe([x + next[0] * cell, z + next[1] * cell]);
-      if (!met || met === "soft") queue.push(next);
-      else queue.edge = met;
+/**
+ * Tells what stops a car before it gets to a place that meets nothing itself, like the middle of a table or
+ * the steps behind the lowest of a church. The places of one thing share what was found.
+ */
+function enclosing(probe) {
+  const known = new Map();
+  return ([x, z]) => {
+    const start = [Math.round(x / cell), Math.round(z / cell)];
+    if (known.has(start.join())) return known.get(start.join());
+    const reached = new Set([start.join()]),
+      queue = [start];
+    let edge,
+      out = false;
+    for (const [u, v] of queue) {
+      if (Math.hypot(u - start[0], v - start[1]) * cell > 14) {
+        out = true;
+        break;
+      }
+      for (const [du, dv] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const key = u + du + "," + (v + dv);
+        if (reached.has(key)) continue;
+        reached.add(key);
+        const met = probe([(u + du) * cell, (v + dv) * cell]);
+        if (!met || met === "soft") queue.push([u + du, v + dv]);
+        else edge = met;
+      }
     }
-  }
-  return queue.edge;
+    const found = out ? undefined : edge;
+    for (const [u, v] of queue) known.set(u + "," + v, found);
+    return found;
+  };
 }
 
 /** Counts, for each kind, the things and the squares of a quarter metre that let a car through. */
@@ -401,9 +416,10 @@ export function inventory(map, share = 1, stands = standing(map)) {
     if (!cells.length) continue;
     const row = kinds.get(kind) ?? { things: 0, open: 0, cells: 0, through: 0, solid: 0, breaks: 0, soft: 0 };
     kinds.set(kind, row);
+    const within = enclosing(probe);
     let through = 0;
     for (const c of cells) {
-      const met = probe(c) ?? (bends?.(c) ? "soft" : enclosed(probe, c));
+      const met = probe(c) ?? (bends?.(c) ? "soft" : within(c));
       if (met) row[met]++;
       else through++;
     }

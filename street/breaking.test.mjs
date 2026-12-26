@@ -76,3 +76,13 @@ test("a full heap gives up what came first", () => {
   while (heap.moving()) heap.advance(1 / 30);
   assert.ok(drawn(heap.children[0]).length <= 9000);
 });
+
+test("what flies keeps the colours it had, also those kept as bytes", () => {
+  const heap = rubble(true, () => 0, dice(5)),
+    shape = new T.BoxGeometry().toNonIndexed(),
+    many = shape.attributes.position.count;
+  shape.setAttribute("color", new T.BufferAttribute(new Uint8Array(many * 3).fill(51), 3, true));
+  heap.put({ material: new T.MeshLambertMaterial({ vertexColors: true }), shape });
+  const { color } = heap.children[0].geometry.attributes;
+  assert.ok(Math.abs(color.getX(0) - 0.2) < 1e-6, String(color.getX(0)));
+});
