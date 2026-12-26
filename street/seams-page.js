@@ -14,6 +14,8 @@
     if (detail.isScene) return made.worlds.push(detail);
     if (!detail.isWebGLRenderer || made.render) return;
     made.render = detail;
+    const sorted = detail.setOpaqueSort;
+    detail.setOpaqueSort = (order) => sorted((made.order = order));
     const { render } = detail;
     detail.render = function (world, camera) {
       const target = detail.getRenderTarget();
@@ -176,11 +178,15 @@
     const many = wide * high,
       a = new Uint16Array(many * 4),
       b = new Uint16Array(many * 4);
+    // three.js turns the whole list around where depths are counted down.
+    const way = camera.reversedDepth ? -1 : 1;
     const order = (turned) => (p, q) =>
-      p.groupOrder - q.groupOrder ||
-      p.renderOrder - q.renderOrder ||
-      p.material.id - q.material.id ||
-      turned * (p.z - q.z || p.id - q.id);
+      way *
+      (p.groupOrder - q.groupOrder ||
+        p.renderOrder - q.renderOrder ||
+        p.material.id - q.material.id ||
+        turned * (p.z - q.z || p.id - q.id));
+    const kept = made.order ?? null;
     nearer(1);
     for (const [turned, raw] of [[1, a], [-1, b]]) {
       render.setOpaqueSort(order(turned));
@@ -188,7 +194,7 @@
       render.plain.call(render, world, camera);
       render.readRenderTargetPixels(seen, 0, 0, wide, high, raw);
     }
-    render.setOpaqueSort(null);
+    render.setOpaqueSort(kept);
     const change = new Float32Array(many);
     for (let i = 0; i < many; i++)
       for (let k = 0; k < 3; k++) change[i] = Math.max(change[i], Math.abs(even[a[4 * i + k]] - even[b[4 * i + k]]));

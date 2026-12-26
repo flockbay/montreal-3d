@@ -28,6 +28,23 @@ export function leaning(gl: Pick<WebGL2RenderingContext, "polygonOffset">, down:
   gl.polygonOffset = (factor, units) => offset(factor, -units * lift);
 }
 
+type Drawn = { groupOrder: number; renderOrder: number; material: { id: number }; materialVariant?: number; z: number; id: number };
+/**
+ * The orders to draw things in where depths are counted down. three.js turns a whole list around
+ * after it has sorted it, `renderOrder` and all, so these sort from the last to the first.
+ */
+export function turns(down: boolean) {
+  if (!down) return undefined;
+  const asked = (a: Drawn, b: Drawn) => b.groupOrder - a.groupOrder || b.renderOrder - a.renderOrder;
+  return {
+    /** One material after the other, and what is near before what it hides. */
+    opaque: (a: Drawn, b: Drawn) =>
+      asked(a, b) || b.material.id - a.material.id || (b.materialVariant ?? 0) - (a.materialVariant ?? 0) || a.z - b.z || b.id - a.id,
+    /** What is far before what is seen through. */
+    clear: (a: Drawn, b: Drawn) => asked(a, b) || b.z - a.z || b.id - a.id,
+  };
+}
+
 /** What turns a depth `d` of a picture into metres from the eye: 1 / ( d * x + y ), and the depth where nothing was drawn. */
 export function lensDepths({ projectionMatrixInverse: { elements: back } }: T.Camera, down: boolean) {
   return down ? { x: back[11], y: back[15], none: 0 } : { x: 2 * back[11], y: back[15] - back[11], none: 1 };

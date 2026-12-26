@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as T from "three";
-import { cutBy, facing, leaning, lensDepths } from "./app/villeray/depths.ts";
+import { WebGLRenderLists } from "./node_modules/three/src/renderers/webgl/WebGLRenderLists.js";
+import { cutBy, facing, leaning, lensDepths, turns } from "./app/villeray/depths.ts";
 
 const eye = (down) => {
   const camera = facing(new T.PerspectiveCamera(54, 1.6, 0.07, 4000), down);
@@ -77,4 +78,25 @@ test("shadows keep their bias whichever way depths are counted", async () => {
   const chunk = T.ShaderChunk.shadowmap_pars_fragment;
   const pcf = chunk.slice(chunk.indexOf("float getShadow("), chunk.indexOf("SHADOWMAP_TYPE_VSM"));
   assert.match(pcf, /#ifdef USE_REVERSED_DEPTH_BUFFER\s+shadowCoord\.z -= shadowBias/);
+});
+
+test("things are drawn in the order they ask for whichever way depths are counted", () => {
+  for (const down of [false, true]) {
+    const camera = eye(down);
+    const depth = (away) => new T.Vector4(0, 0, -away, 1).applyMatrix4(camera.projectionMatrix).z;
+    const drawn = (transparent) => {
+      const list = new WebGLRenderLists().get(new T.Scene(), 0);
+      const materials = [0, 1].map(() => Object.assign(new T.MeshBasicMaterial({ transparent })));
+      list.init();
+      for (const [id, renderOrder, away, m] of [[1, 0, 5, 0], [2, 0, 5, 0], [3, 0, 50, 0], [4, -1, 9, 0], [5, 4, 9, 0], [6, 0, 1, 1]])
+        list.push({ id, renderOrder }, {}, materials[m], 0, depth(away), null);
+      const { opaque, clear } = turns(down) ?? {};
+      list.sort(opaque, clear, camera.reversedDepth);
+      return list[transparent ? "transparent" : "opaque"].map((i) => i.id).join(" ");
+    };
+    // From far to near, and things at one place in the order they were made.
+    assert.equal(drawn(true), "4 3 1 2 6 5", `clear ${down}`);
+    // One material after the other, and what is near first.
+    assert.equal(drawn(false), "4 1 2 3 6 5", `opaque ${down}`);
+  }
 });

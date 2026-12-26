@@ -14,7 +14,7 @@ import { chores, type Chore } from "./chores";
 import { trimmed } from "./lean";
 import { lighten } from "./uploads";
 import { cadence, speck } from "./cadence";
-import { countsDown, leaning } from "./depths";
+import { countsDown, facing as counting, leaning, turns } from "./depths";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
 import { around as cityAround, type CityBeyond } from "./around";
@@ -238,6 +238,11 @@ export async function start(
   });
   const downward = countsDown(render);
   leaning(render.getContext() as WebGL2RenderingContext, downward);
+  const order = turns(downward);
+  if (order) {
+    render.setOpaqueSort(order.opaque);
+    render.setTransparentSort(order.clear);
+  }
   // A shader's `flat` values come from the last corner of a triangle, where Apple's chips take the
   // first. Unless told that either will do, the browser writes the triangles of every such drawing
   // anew in each frame, and holds on to a gigabyte of them.
@@ -261,7 +266,7 @@ export async function start(
   render.shadowMap.type = T.PCFShadowMap;
   render.shadowMap.autoUpdate = false;
   const sight = new Sight();
-  const camera = new T.PerspectiveCamera(48, 1, 0.2, 9500);
+  const camera = counting(new T.PerspectiveCamera(48, 1, 0.2, 9500), downward);
   // Whether the last frame moved. What is built in the background then makes way.
   const motion = { moving: false };
   let ready = false,
