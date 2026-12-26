@@ -4,6 +4,52 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="petite-patrie-fifty"></a>
+## 2026-12-26 | Can Sonnet read and judge the homes of another neighbourhood as well as Opus?
+
+**Question.** On homes that nobody chose, does Opus 5.6 read better than Sonnet 5.6, can Sonnet also judge the drawings, and what does each cost? Can a single photo be enough?
+
+**Inputs.** 50 homes of La Petite-Patrie drawn by lot, by the number of Mapillary photos in front of them: ten with one, ten with two to four, thirty with five or more. 793 photos. Both models got the same pictures, prompts and six worked examples. Code: the commits of 26 December on `photo-reader`.
+
+**Method.** One reviewer (an Opus 5.6 agent) counted openings, balconies, stairs and storeys on each photo and wrote the wall material down before any reading: 243 answers, with nothing noted where the photo hides it. Each model then ran the whole pipeline. Ten homes were read a second time. Both sets were drawn and pictured from the sidewalk. Opus and Sonnet each judged the 31 homes drawn by both, twice, with the order swapped, and both judges did it all again. The reviewer judged the same pairs without knowing which was which, before seeing a verdict.
+
+**Outcome.** The models read equally well.
+
+| | Opus | Sonnet |
+| --- | ---: | ---: |
+| Homes with a usable picture | 43 of 50 | the same 43 |
+| Exact answers, one photo | 19/19 | 18/19 |
+| Exact answers, two to four | 29/29 | 29/29 |
+| Exact answers, five or more | 192/195 | 191/195 |
+| Ten homes, first and second reading | 44/46, 43/46 | 44/46, 44/46 |
+| Opening edges against its own second reading, median | 1.4 cm | 1.4 cm |
+| Drawn after the automatic checks | 30 | 30 |
+| Also sound for at least one judge | 27 | 27 |
+| Closer, reviewer (20 even) | 9 | 2 |
+| Closer, Opus as judge (4 even) | 17 | 10 |
+| Closer, Sonnet as judge (11 even) | 9 | 11 |
+| Tokens per home read | 64,000 | 66,000 |
+| List price per home read | $0.45 | $0.25 |
+
+Sonnet made one real mistake: it read two halves of neighbouring homes as one, and the width check held it back. The rest of the differences are trim. Sonnet gave one porch fat columns and one plain front a bakery window.
+
+**Judging.** What matters is which drawings to refuse. The reviewer refused 9 of 62. Sonnet caught all 9 and refused 6 others, Opus caught 8 and refused 10 others. Asked again, Opus gave the same answer on 61 of 62 and Sonnet on 58. On which drawing is closer, the judges agree with each other on 15 of 31 and pick opposite ones on 3, so that question mostly has no answer here. A judged pair costs $0.042 with Sonnet and $0.065 with Opus.
+
+**One photo.** Of the ten, four are flat phone photos that look down the road and never show the home, and two stand where nothing can be seen. One shows leaves. Three could be read, all their counts right, and one drawing (6251-6255 rue de Bordeaux) is good. The other two came out with half a wall of blank brick with Opus.
+
+**What changed for every home.**
+
+- A photo that Mapillary placed more than 10 m from its own GPS now only serves a home that has nothing better. There are 22 of them here and none in Villeray.
+- Short pieces of one outing share the camera's lean. One front leaned 35 degrees without it.
+- A home that the photo shows much narrower than the map is held back. The check never heard about these, and that is where the blank half walls came from. 56 of 3,125 Villeray readings have such a width. Those that no other check on the scale explains will drop out at the next rebuild.
+- Drawn homes and photo credits are kept for each neighbourhood, and another build of the map no longer erases them.
+
+**Cost at scale.** 4,945 of 6,574 homes in La Petite-Patrie have at least one photo that should show them. At about $29 of list price for 1% of a week of the plan (measured on 804 homes in Villeray), reading them takes about 43% of a week with Sonnet and 77% with Opus. For 50,000 homes that is about 4 weeks or 8. Judging each home once adds about a sixth to either.
+
+**Limits.** The reviewer is the same model as one of the readers, which can favour Opus in the counts and in the blind look. That balconies at ground level do not count was settled after the readings, for both models alike: neither the counts nor the readings had said so. 50 homes cannot show a difference of a few percent. The share of the plan is an estimate from list prices.
+
+**Next test.** Straighten the scale of homes with one photo by their surveyed height instead of holding them back, and see how many of the 99 in La Petite-Patrie come through.
+
 <a id="another-neighbourhood"></a>
 ## 2026-12-26 | Does what was worked out for Villeray build another neighbourhood from open data alone?
 
