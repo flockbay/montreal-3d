@@ -14,6 +14,8 @@ export const radio = {
   open: false,
   /** A station is heard. */
   heard: false,
+  /** How much it crackles after a crash, from 0 to 1. */
+  rough: 0,
 };
 const place = "radio";
 let hand: ((turn: Turn) => void) | undefined,
@@ -30,12 +32,20 @@ export function turnRadio(turn: Turn) {
     caller?.();
   }
 }
+let grated: (() => void) | undefined;
+/** The radio took a knock, or is whole again. */
+export function roughen(much: number) {
+  if (much === radio.rough) return;
+  radio.rough = much;
+  grated?.();
+}
 /** The radio listens to the knob. Gives back how it stops. */
-export function heedKnob(to: (turn: Turn) => void) {
+export function heedKnob(to: (turn: Turn) => void, worse?: () => void) {
   hand = to;
+  grated = worse;
   early.splice(0).forEach(to);
   return () => {
-    hand = undefined;
+    hand = grated = undefined;
     radio.open = radio.heard = false;
   };
 }
