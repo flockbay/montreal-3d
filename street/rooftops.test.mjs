@@ -232,3 +232,20 @@ test("a borrowed front stays between its plain wall and the windows drawn over i
   const windows = depths.slice(0, 12);
   assert.ok(windows.every((d, i) => i === 0 || Math.abs(d - windows[i - 1]) > 0.001), windows.join());
 });
+
+test("the posts of a gallery share no face with its deck", () => {
+  const wall = { a: [0, 0], b: [8, 0], out: [0, -1], foot: 0, top: 9, clear: 0, color: new Color("#884433"), surface: 1, room: 6 };
+  let met = 0;
+  for (let seed = 1; seed < 30; seed++) {
+    const things = [];
+    new Dresser({ add() {} }, things).rear({ ...wall, seed }, true);
+    for (const p of things.filter((t) => t.kind === "post"))
+      for (const d of things.filter((t) => t.kind === "deck" && t.y < p.y + p.size[1] && t.y + t.size[1] > p.y))
+        for (const s of [-1, 1]) {
+          assert.ok(Math.abs(p.x + s * 0.05 - (d.x + (s * d.size[0]) / 2)) > 0.001, `${seed}`);
+          assert.ok(Math.abs(p.z + s * 0.05 - (d.z + (s * d.size[2]) / 2)) > 0.001, `${seed}`);
+          met++;
+        }
+  }
+  assert.ok(met > 20);
+});

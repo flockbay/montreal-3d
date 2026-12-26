@@ -154,6 +154,9 @@ export type Wall = {
 const white = ["#d6d5cf", "#cfc7b6"],
   metalFrames = ["#8b8f90", "#33312f", "#a7a294", "#5a4a40"];
 
+/** Metres from the end of a deck to the middle of its post, which stands a little proud of the deck. */
+const inset = 0.038;
+
 export class Dresser {
   panels: Panels;
   things: Thing[];
@@ -300,7 +303,7 @@ export class Dresser {
         this.stand(
           w,
           "post",
-          u + s * (wide / 2 - 0.05),
+          u + s * (wide / 2 - inset),
           deep - 0.06,
           y - look.posts,
           [1, look.posts, 1],
@@ -332,7 +335,7 @@ export class Dresser {
       this.stand(
         w,
         "post",
-        u + s * (long / 2 - 0.05),
+        u + s * (long / 2 - inset),
         deep + wide - 0.06,
         w.foot - 0.1,
         [1, y - w.foot + 0.1, 1],
