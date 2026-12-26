@@ -58,7 +58,7 @@ AREA=petite-patrie python -m neighbourhood.build_area roofs      # up to and inc
 AREA=petite-patrie python -m neighbourhood.build_area --whole    # also the steps that ignore what changed
 ```
 
-It needs numpy, scipy, shapely, pyproj, rasterio, opencv and Pillow in that Python, `uv` for the steps that use geopandas, `opj_decompress`, and `npm ci` done here. La Petite-Patrie takes about 15 minutes on the mini. A step runs again only when its code or a file that it reads has changed. Each says what it wrote and how long it took, and writes its own log to `runs/areas/<slug>/work/log/`. Outputs go to `public/areas/<slug>/`, of which `district/` stays out of git. Inputs and what lies between go to `runs/areas/<slug>/`. Files of the whole city stay in `runs/areas/city/` for the next area.
+It needs numpy, scipy, shapely, pyproj, rasterio, opencv and Pillow in that Python, `uv` for the steps that use geopandas, and `npm ci` done here. La Petite-Patrie takes about 15 minutes on the mini. A step runs again only when its code or a file that it reads has changed. Each says what it wrote and how long it took, and writes its own log to `runs/areas/<slug>/work/log/`. Outputs go to `public/areas/<slug>/`, of which `district/` stays out of git. Inputs and what lies between go to `runs/areas/<slug>/`. Files of the whole city stay in `runs/areas/city/` for the next area.
 
 | Source | How it arrives |
 |---|---|
@@ -66,8 +66,9 @@ It needs numpy, scipy, shapely, pyproj, rasterio, opencv and Pillow in that Pyth
 | Assessment units, establishments, parking signs, cycling network, hydrants, sewers, traffic lights, green lanes | Fetched from the portal by the step that reads them, one file at a time and ten seconds apart |
 | Streets, paths, poles, playgrounds, the city around | `gather.py`, from OpenStreetMap |
 | Bus lines | `gather.py`, from the STM's timetable |
-| Traffic signs that photos show | `gather.py`, from Mapillary. Needs the token that `photo_download.py` finds |
-| Orthophoto of 2018 | By hand: `runs/lidar/quebec.jp2`, sheet 31H12 SE of the province. An area outside that sheet needs its own |
+| Traffic signs that photos show | `gather.py`, from Mapillary, with a key in `MAPILLARY_KEY`. Without one the area has none of these signs |
+| Houses newer than the city's roofs of 2016 | `newer.py`, from OpenStreetMap. Their storeys, and those of what was rebuilt since the survey of 2015, come from the assessment roll |
+| Orthophoto of 2018 | By hand, once: `runs/areas/city/sheet-2018.tif`, sheet 31H12 SE of the province (CC BY 4.0) as a tiled file. Never read the JPEG 2000 file itself in a build, it takes 5 GB each time. What lies beyond the sheet is black |
 | Drawings of the parking signs | By hand: `runs/areas/city/faces/`, the city's sign catalogue |
 | Street works of a summer and a winter day | By hand: `runs/areas/city/works/{summer,winter}/{permits,impacts}.csv` |
 
@@ -82,6 +83,8 @@ A home without a drawing borrows one by type, width, storeys and year. An area w
 Villeray itself was gathered file by file, so the driver refuses it. To see what a change does to it, run one script into a folder of its own, which starts as a copy of `runs/district` (as `work`) and `public`: `BUILD_FOLDER=/tmp/compare python -m neighbourhood.lanes`.
 
 When an area beside Villeray joins the list, Villeray's streets along that edge have to be drawn again. With `AREA=villeray` and `BUILD_FOLDER` set to such a copy, run `beside`, `cycling`, `markings`, `signs`, `street_names`, `widen`, `street_life`, `walking-signals.mjs`, `street_signs`, `bixi` and `share` in that order. `python -m neighbourhood.graft <that copy>/public`, with `BUILD_FOLDER` set to a second copy of what is published, then takes the 30 m along the edge from the new build and leaves everything else as it is published, less what is now the neighbour's. Finish there with `share_places`, `ground`, `around`, `plain_streets`, `make-room.mjs` with `ACROSS=<first copy>/work/beside.json`, `sign-faces.mjs` and `first-ground.mjs`. The homes do not change.
+
+A quarter larger than the map (4096 by 3584 m, with 150 m around it) is built as several areas. [`quarters.py`](../neighbourhood/quarters.py) cuts it along its streets, and `quarters.json` keeps the cuts, because the edge of a built area must not move. `python -m neighbourhood.quarters` lists every part of the city, and `python -m neighbourhood.quarters "Rosemont 1"` prints its entry for `areas.json`. The map keeps one size because the viewer, its shaders and the grid of heights count on it, and because a phone loads and drops an area as a whole.
 
 ### Where two areas meet
 

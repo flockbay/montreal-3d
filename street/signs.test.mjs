@@ -36,11 +36,14 @@ test("a plate says the kind of way, its particle and its side above the name", (
     "Rue du Mile End": [["Rue du"], "Mile End"],
     "Rue Le Gardeur": [["Rue"], "Le Gardeur"],
     "Rue D'Iberville": [["Rue"], "D'Iberville"],
+    "Croissant Robert": [["Croissant"], "Robert"],
+    "Côte du Vésinet": [["Côte du"], "Vésinet"],
+    "Autoroute Métropolitaine Est": [[], "Autoroute Métropolitaine Est"],
   };
   for (const [name, lines] of Object.entries(said)) assert.deepEqual(nameLines(name), lines);
   for (const name of life.names) {
     const [small, large] = nameLines(name);
-    assert.equal([small[0], large, ...small.slice(1)].join(" ").toLowerCase().replace("' ", "'"), name.toLowerCase());
+    assert.equal([...small.slice(0, 1), large, ...small.slice(1)].join(" ").toLowerCase().replace("' ", "'"), name.toLowerCase());
   }
 });
 

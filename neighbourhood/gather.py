@@ -10,28 +10,29 @@ the provincial orthophoto. What is on disk already stays; delete a file to fetch
 import io
 import json
 import math
+import os
 import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import cv2 as cv
 import numpy as np
 from pyproj import Transformer
 
 from neighbourhood import city
-from neighbourhood.area import AREA_RUNS, E, N, PHOTO, PILOT, PARKS, ROOT, WORK
+from neighbourhood.area import AREA_RUNS, E, N, PHOTO, PILOT, PARKS, WORK
 from neighbourhood.district import layer
 from neighbourhood import photo_download
 from neighbourhood.outskirts import EAST, NORTH, SOUTH, WEST
 
-AGENT = {"User-Agent": "open-map-reader/1.0"}
+AGENT = {"User-Agent": city.AGENT}
+# Seconds between two requests to one server.
+APART = 10
 TIMETABLE = "https://www.stm.info/sites/default/files/gtfs/gtfs_stm.zip"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 TERRAIN = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 SPACE = "https://tiles.maps.eox.at/wms?service=WMS&version=1.1.1&request=GetMap&layers=s2cloudless_3857&styles=&srs=EPSG:3857&bbox={},{},{},{}&width={}&height={}&format=image/jpeg"
-SHEET = ROOT / "runs/lidar/quebec.jp2"
 AROUND = AREA_RUNS / "around"
 STREET = WORK / "street"
 # Files of the whole city that the streets are drawn from.
@@ -103,7 +104,7 @@ def open_map():
         if "remark" in json.loads(found):
             raise SystemExit(f"OpenStreetMap gave up on {path.name}: {json.loads(found)['remark']}")
         keep(path, found)
-        time.sleep(5)
+        time.sleep(APART)
 
 
 def city_files():
@@ -122,11 +123,16 @@ def city_files():
 
 
 def road_signs(step=0.005, most=2000):
-    """Each traffic sign that Mapillary recognised in photos of any contributor."""
+    """Each traffic sign that Mapillary recognised in photos of any contributor.
+
+    That list is only given to who has a key. Without one in MAPILLARY_KEY the area has no such signs, and keeps
+    those that the city lists. Delete features.json to ask again."""
     if (STREET / "features.json").exists():
         return
+    key = os.environ.get("MAPILLARY_KEY")
+    if not key:
+        return keep(STREET / "features.json", b"[]")
     south, west, north, east = outline_box()
-    key = photo_download.token()
     fields = "id,object_value,object_type,geometry,aligned_direction,first_seen_at,last_seen_at,images"
 
     def inside(corner):
@@ -149,13 +155,22 @@ def road_signs(step=0.005, most=2000):
 
 def link(path, target):
     path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.exists():
+    if not path.exists() and not path.is_symlink():
         path.symlink_to(target)
 
 
 def tile(lon, lat, zoom):
     n = 2**zoom
     return int((lon + 180) / 360 * n), int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)
+
+
+def terrain_tile(zoom, x, y):
+    """A square of the open terrain, kept for every area whose view reaches it."""
+    path = city.CITY / f"terrarium/{zoom}/{x}/{y}.png"
+    if not path.exists():
+        keep(path, ask(TERRAIN.format(z=zoom, x=x, y=y)))
+        time.sleep(APART)
+    return path
 
 
 def terrain(zoom=13):
@@ -167,7 +182,7 @@ def terrain(zoom=13):
     heights = np.zeros(((y1 - y0 + 1) * 256, (x1 - x0 + 1) * 256), "f")
     for x in range(x0, x1 + 1):
         for y in range(y0, y1 + 1):
-            pixels = cv.imdecode(np.frombuffer(ask(TERRAIN.format(z=zoom, x=x, y=y)), np.uint8), 1)[..., ::-1].astype(float)
+            pixels = cv.imread(str(terrain_tile(zoom, x, y)))[..., ::-1].astype(float)
             heights[(y - y0) * 256 : (y - y0 + 1) * 256, (x - x0) * 256 : (x - x0 + 1) * 256] = pixels @ [256, 1, 1 / 256] - 32768
     out = io.BytesIO()
     np.savez(out, H=heights, x0=x0, y0=y0, z=zoom)
@@ -182,9 +197,13 @@ def space(parts=3, size=900):
     xs, ys = to_web.transform([E - 10400, E + 9900] * 2, [N + 9300, N + 9300, N - 11000, N - 11000])
     x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
     x, y = np.linspace(x0, x1, parts + 1), np.linspace(y1, y0, parts + 1)
+    def square(*box):
+        time.sleep(APART)
+        return ask(SPACE.format(*box, size, size))
+
     rows = [
         cv.hconcat([
-            cv.imdecode(np.frombuffer(ask(SPACE.format(x[i], y[j + 1], x[i + 1], y[j], size, size)), np.uint8), 1)
+            cv.imdecode(np.frombuffer(square(x[i], y[j + 1], x[i + 1], y[j]), np.uint8), 1)
             for i in range(parts)
         ])
         for j in range(parts)
@@ -195,26 +214,27 @@ def space(parts=3, size=900):
 
 
 def pictures():
-    """The district at 20 cm and the wider view, from the sheet of the province."""
-    from neighbourhood.orthophoto import region, strips
+    """The photo of the area at 20 cm and the wider view, from the sheet of the province."""
+    from neighbourhood.orthophoto import DISTRICT, REGION, SHEET, photo, view
 
-    if not SHEET.exists() and not (PHOTO.exists() and (AROUND / "ortho.npz").exists()):
-        raise SystemExit(f"{SHEET} is missing: the 2018 orthophoto of the province, sheet 31H12 SE")
-    if not (AROUND / "ortho.npz").exists():
-        AROUND.mkdir(parents=True, exist_ok=True)
-        region(SHEET, AROUND / "ortho.npz")
+    box = lambda rim: (E + rim[0], N - rim[3], E + rim[2], N - rim[1])
+    wide = AROUND / "ortho.npz"
+    if not SHEET.exists() and not (PHOTO.exists() and wide.exists()):
+        raise SystemExit(f"{SHEET} is missing: the 2018 orthophoto of the province, as street/README.md says")
     if not PHOTO.exists():
-        part = PHOTO.with_suffix(".part.tif")
-        strips(SHEET, part)
-        Path(part).replace(PHOTO)
+        PHOTO.parent.mkdir(parents=True, exist_ok=True)
+        print(f"The sheet shows {photo(SHEET, PHOTO, box(DISTRICT)):.0%} of the map", flush=True)
+    if not wide.exists():
+        AROUND.mkdir(parents=True, exist_ok=True)
+        view(SHEET, wide, box(REGION))
 
 
 if __name__ == "__main__":
     if PILOT:
         raise SystemExit("The files of Villeray were gathered one by one and stay where they are.")
-    pictures()
     city_files()
     open_map()
     road_signs()
     terrain()
     space()
+    pictures()

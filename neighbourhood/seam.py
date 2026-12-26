@@ -5,25 +5,22 @@
    nearest to its middle. A sidewalk that sticks out over the edge stays whole that way.
 3. Everything else belongs to nobody: only the light layer of the island draws it.
 
-The quarters are the city's sociological neighbourhoods, which share their edges and cover the island.
+The quarters are the city's sociological neighbourhoods, which share their edges and cover the island. One that is
+larger than a map counts as several (`quarters.py`).
 Every area is built with a strip of its neighbours in view (`strip`), so that a street along the edge
 has both its kerbs in either build, and keeps what is its own at the end (`share.py`).
 Places are in EPSG:2950 here, except where a name says local.
 """
 
-import json
 from functools import cache
 
 import numpy as np
 import shapely as sh
-from pyproj import Transformer
 
 from neighbourhood import area
-from neighbourhood.area import AREAS, CITY, E, N, SLUG
+from neighbourhood.area import AREAS, E, N, SLUG
+from neighbourhood.quarters import PARTS, QUARTERS, STRIP, outlines
 
-QUARTERS = CITY / "quartiers-sociologiques.geojson"
-# How far an area looks over the edge into its neighbours: the whole street there and the corners behind it.
-STRIP = 150
 # What a street keeps on its far side where no neighbour is built.
 VERGE = 10
 SLUGS = list(AREAS)
@@ -34,10 +31,8 @@ FIRST = 1_000_000
 @cache
 def quarters():
     """The outline of every listed area, in the order of the list."""
-    rows = {f["properties"]["Q_sociologique"]: f["geometry"] for f in json.loads(QUARTERS.read_text())["features"]}
-    turn = Transformer.from_crs(4326, 2950, always_xy=True).transform
-    found = [sh.transform(sh.geometry.shape(rows[a["quartier"]]), lambda c: np.stack(turn(c[:, 0], c[:, 1]), 1)) for a in AREAS.values()]
-    found = [q if q.is_valid else sh.make_valid(q) for q in found]
+    known = outlines()
+    found = [known[a["quartier"]] for a in AREAS.values()]
     for q in found:
         sh.prepare(q)
     return found

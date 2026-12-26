@@ -9,6 +9,10 @@ class StreetNames(unittest.TestCase):
     def test_labels_shorten_the_type_and_keep_the_name(self):
         self.assertEqual(label("avenue", "Avenue De Gaspé"), "Av. De Gaspé")
         self.assertEqual(label("boulevard", "Boulevard Crémazie Est"), "Boul. Crémazie Est")
+        self.assertEqual(label("croissant", "Croissant Robert"), "Croissant Robert")
+        self.assertEqual(label("chemin", "Chemin de la Côte-Sainte-Catherine"), "Ch. de la Côte-Sainte-Catherine")
+        self.assertEqual(label("avenue", "1re Avenue"), "1re Av.")
+        self.assertEqual(label("avenue", "10e Avenue Longue-Pointe"), "10e Av. Longue-Pointe")
         with self.assertRaises(ValueError):
             label("rue", "Avenue De Gaspé")
 
