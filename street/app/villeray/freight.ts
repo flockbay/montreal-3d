@@ -1,4 +1,5 @@
 import * as T from "three";
+import { trimmed } from "./lean.ts";
 import { cutMesh, cutOf, type Cut } from "./pieces.ts";
 import { boxOf, sphereOf } from "./uploads.ts";
 
@@ -50,6 +51,7 @@ export function pack(root: T.Object3D): { load: Load; transfer: ArrayBuffer[] } 
     let at = known.get(g);
     if (at !== undefined) return at;
     known.set(g, (at = shapes.length));
+    trimmed(g);
     const { position } = g.attributes;
     const box = boxOf(position);
     shapes.push({

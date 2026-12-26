@@ -6,6 +6,7 @@ import { daylight, skyDome, type Sky } from "./light";
 import { Sight } from "./sight";
 import { castHidden, fixtures, screenOff } from "./screened";
 import { chores, type Chore } from "./chores";
+import { trimmed } from "./lean";
 import { lighten } from "./uploads";
 import { cadence, speck } from "./cadence";
 import { film } from "./film";
@@ -261,7 +262,12 @@ export async function start(
     frames = 0;
   const light = daylight(frail ? 1024 : phone ? 2048 : 4096);
   const lens = film(render, phone);
-  const poised = (part: T.Object3D) => lens.prepare(part, camera, world);
+  const poised = (part: T.Object3D) => {
+    part.traverse((o) => {
+      if (o instanceof T.Mesh && !o.userData.poles) trimmed(o.geometry);
+    });
+    return lens.prepare(part, camera, world);
+  };
   world.add(light.group);
   const yards = await unpacked(yardFile);
   const surface = terrain(data, texture),
@@ -390,7 +396,7 @@ export async function start(
       }
   }
   const names = labelAnchors(streets.names);
-  const poisedEarly = [lens.develop(camera), lens.prepare(world, camera)];
+  const poisedEarly = [lens.develop(camera), poised(world)];
   const drawings = bindDrawings(data.buildings, faces);
   const fitted = [...new Set(drawings.values())];
   const byName = tourFrames(fitted.filter((d) => !d.side));
@@ -2373,7 +2379,7 @@ export async function start(
   });
   setSeason(resumed?.season ?? seasonFrom(params.get("season")));
   // Every shader is asked for before the first picture, which then need not wait for any.
-  const prepared = Promise.all([...poisedEarly, lens.prepare(world, camera)]);
+  const prepared = Promise.all([...poisedEarly, poised(world)]);
   if (seat) {
     ready = true;
     draw(performance.now());

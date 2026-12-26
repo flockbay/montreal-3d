@@ -87,18 +87,24 @@ function shapeStore(models: CarModel[], level: number) {
   };
   const spots = laid((r) => r[0] * 2),
     lists = laid((r) => r[1] + r[2]);
-  const points = new Int16Array(spots.rows * storeWidth * 4),
-    corners = new Uint16Array(lists.rows * storeWidth);
   const listed = (shape: Mesh, into: Uint16Array, from: number) => {
     into.set(shape.clear, from);
     into.set(shape.rest, from + shape.clear.length);
   };
-  models.forEach(({ levels }, m) => {
-    if (!levels) return;
-    points.set(levels[level].vertices, spots.starts[m] * 4);
-    listed(levels[level], corners, lists.starts[m]);
-  });
-  const kept = { points: shownOnce(numbers(points, 4)), corners: shownOnce(numbers(corners, 1)) };
+  // The numbers stay in here: `parcels` lives as long as the cars, and would hold on to them.
+  function filled() {
+    const points = new Int16Array(spots.rows * storeWidth * 4),
+      corners = new Uint16Array(lists.rows * storeWidth);
+    models.forEach(({ levels }, m) => {
+      if (!levels) return;
+      points.set(levels[level].vertices, spots.starts[m] * 4);
+      listed(levels[level], corners, lists.starts[m]);
+    });
+    return { points: shownOnce(numbers(points, 4)), corners: shownOnce(numbers(corners, 1)) };
+  }
+  const kept = filled(),
+    begins = spots.starts.map((start) => start / storeWidth),
+    lines = lists.starts.map((start) => start / storeWidth);
   return {
     ...kept,
     clear,
@@ -112,8 +118,8 @@ function shapeStore(models: CarModel[], level: number) {
       own.set(shape.vertices);
       listed(shape, list, 0);
       return [
-        { from: numbers(own, 4), into: kept.points, row: spots.starts[m] / storeWidth },
-        { from: numbers(list, 1), into: kept.corners, row: lists.starts[m] / storeWidth },
+        { from: numbers(own, 4), into: kept.points, row: begins[m] },
+        { from: numbers(list, 1), into: kept.corners, row: lines[m] },
       ];
     },
   };
@@ -608,7 +614,8 @@ export async function carFleet(
   const plates = licencePlates();
   const numberOf = new Map(models.map((m, n) => [m.name, n]));
   // Until its shape has come, a car looks like a common one of its kind.
-  const drawnAs = models.map((m, n) => (m.levels ? n : numberOf.get(m.instead!)!));
+  const drawnAs = models.map((m, n) => (m.levels ? n : numberOf.get(m.instead!)!)),
+    lacking = models.some((m) => !m.levels);
   const parcels: (Parcel | (() => void))[] = [];
   /** Sends one more piece to the graphics chip, so that no picture waits for a whole car. */
   function unpack(renderer: T.WebGLRenderer) {
@@ -764,6 +771,8 @@ export async function carFleet(
       stirring: { value: 0 },
     };
   });
+  // The graphics chip has the shapes from here on.
+  for (const model of models) model.levels = undefined;
   // The one car whose door stands open is drawn by itself.
   const ajar = {
     car: -1,
@@ -881,7 +890,7 @@ export async function carFleet(
   const moved = new Map<number, number[]>();
   /** Fetches the models that the street can begin without. */
   async function complete() {
-    if (models.every((m) => m.levels)) return;
+    if (!lacking) return;
     const more = await inflated(`/cars/more${phone ? "-phone" : ""}.bin`, signal);
     for (const { name, levels: shapes } of lateShapes(more)) {
       if (signal.aborted) return;

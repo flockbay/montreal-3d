@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
-import { carve, clearDrawings, clearSites, placed, siteSpruces } from "./app/villeray/landmarks/index.ts";
+import { carve, clearDrawings, clearSites, placed, siteSpruces, spent } from "./app/villeray/landmarks/index.ts";
+import { welded } from "./app/villeray/lean.ts";
 import { sites } from "./app/villeray/landmarks/sites.ts";
 
 const read = () => JSON.parse(gunzipSync(readFileSync("public/district/district.bin")));
@@ -110,4 +111,31 @@ test("the spruces of a modelled lot stand on its lawn, clear of its walls", () =
   assert.equal(mine.length, bellarmin.spruces.length);
   // Jarry runs along the south-east side of the lawn.
   assert.ok(mine.every(({ x }) => x > bellarmin.origin[0]));
+});
+
+test("a fine model goes once its building lies well behind, and only then", () => {
+  const reach = [75, 320];
+  assert.ok(!spent(0, 75 * 1.4, reach), "it is asked for from here on");
+  assert.ok(!spent(1, 320 * 1.2, reach), "it is asked for from here on");
+  assert.ok(spent(0, 200, reach));
+  assert.ok(!spent(1, 200, reach));
+  assert.ok(spent(1, 600, reach));
+  assert.ok(!spent(2, 5000, reach), "something always stands there");
+});
+
+test("a landmark keeps each corner once and looks the same", () => {
+  const soup = carve(sites.find((s) => s.name.startsWith("Caserne")), 1, mapped.heights).geometry();
+  const names = Object.keys(soup.attributes);
+  const before = names.map((name) => soup.attributes[name].array.slice());
+  const { count } = soup.attributes.position;
+  const g = welded(soup);
+  assert.equal(g.index.count, count);
+  assert.ok(g.attributes.position.count < 0.7 * count);
+  assert.ok(g.index.array instanceof Uint16Array);
+  names.forEach((name, n) => {
+    const { array, itemSize } = g.attributes[name];
+    for (let i = 0; i < count; i++)
+      for (let k = 0; k < itemSize; k++)
+        if (array[g.index.array[i] * itemSize + k] !== before[n][i * itemSize + k]) assert.fail(`${name} of corner ${i} changed`);
+  });
 });

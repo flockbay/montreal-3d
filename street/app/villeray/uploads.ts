@@ -6,15 +6,18 @@ const least = 16384;
 
 // Those the graphics chip holds already. three tells every attribute of its upload.
 const uploaded = new WeakSet<object>();
-T.BufferAttribute.prototype.onUploadCallback = function () {
-  uploaded.add(this);
-};
+for (const kind of [T.BufferAttribute, T.InterleavedBuffer])
+  kind.prototype.onUploadCallback = function () {
+    uploaded.add(this);
+  };
+/** Whether the graphics chip has these numbers already, in the form they had then. */
+export const sent = (numbers: object) => uploaded.has(numbers);
 function forget(this: { array: unknown }) {
   this.array = null;
 }
 /** Lets go of an attribute's numbers once the graphics chip has its own copy. */
-export function once(attribute: T.BufferAttribute) {
-  if (uploaded.has(attribute)) forget.call(attribute as { array: unknown });
+export function once(attribute: T.BufferAttribute | T.InterleavedBuffer) {
+  if (uploaded.has(attribute)) forget.call(attribute);
   else attribute.onUpload(forget as () => void);
 }
 
@@ -91,16 +94,18 @@ export function lightenShape(geometry: T.BufferGeometry, traced = false) {
     if (!geometry.boundingSphere)
       geometry.boundingSphere = sphereOf(position, geometry.boundingBox);
   }
-  for (const [name, a] of Object.entries({ index, ...attributes }))
+  for (const [name, held] of Object.entries({ index, ...attributes })) {
+    const a = held instanceof T.InterleavedBufferAttribute ? held.data : held;
     if (
       !(traced && /^(index|position|normal|uv)$/.test(name)) &&
-      a instanceof T.BufferAttribute &&
+      a &&
       !kept.has(a) &&
-      !(a instanceof T.InstancedBufferAttribute) &&
+      !(a instanceof T.InstancedBufferAttribute || a instanceof T.InstancedInterleavedBuffer) &&
       a.usage === T.StaticDrawUsage &&
       a.array?.byteLength >= least
     )
       once(a);
+  }
 }
 
 export function lighten(world: T.Object3D) {

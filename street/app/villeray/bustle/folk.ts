@@ -105,6 +105,32 @@ const plain: Dress = {},
 /** The joints that the shadow of a person hangs on, as `peopleShade` counts them. */
 const standing = Array.from({ length: 22 }, (): [number, number, number] => [0, 0, 0]);
 
+/** One level of every body as pictures of numbers, and where each begins. */
+function stored(own: Level[]) {
+  const count = Math.max(...own.map(({ order }) => order.length)),
+    kept = own.reduce((n, l) => n + l.rows.length / 4, 0);
+  const whole = new Int16Array(Math.ceil(kept / storeWidth) * storeWidth * 4),
+    turns = new Uint16Array(Math.ceil((count * own.length) / orderWidth) * orderWidth);
+  const first: number[] = [];
+  let at = 0;
+  own.forEach((l, k) => {
+    first.push(at / 4 / texels);
+    whole.set(l.rows, at);
+    at += l.rows.length;
+    // Those with fewer corners end in triangles without a size.
+    turns.set(l.order, k * count);
+  });
+  const store = new T.DataTexture(whole, storeWidth, whole.length / 4 / storeWidth, T.RGBAIntegerFormat, T.ShortType),
+    order = new T.DataTexture(turns, orderWidth, turns.length / orderWidth, T.RedIntegerFormat, T.UnsignedShortType);
+  store.internalFormat = "RGBA16I";
+  order.internalFormat = "R16UI";
+  for (const t of [store, order]) {
+    t.needsUpdate = true;
+    shownOnce(t);
+  }
+  return { store, order, first, count };
+}
+
 /**
  * People drawn by their bones on the graphics chip. Every one has a pose of their own, which is
  * worked out where they are moved and handed over with each picture.
@@ -140,28 +166,7 @@ export function folk(
       Partial<Record<"dye" | "coat" | "build" | "crown", T.InstancedBufferAttribute>>;
   type Rows = ReturnType<typeof rows>;
   const levels = reach.map((_, level) => {
-    const own = shapes.map((s) => s.levels[level]);
-    const count = Math.max(...own.map(({ order }) => order.length)),
-      kept = own.reduce((n, l) => n + l.rows.length / 4, 0);
-    const whole = new Int16Array(Math.ceil(kept / storeWidth) * storeWidth * 4),
-      turns = new Uint16Array(Math.ceil((count * own.length) / orderWidth) * orderWidth);
-    const first: number[] = [];
-    let at = 0;
-    own.forEach((l, k) => {
-      first.push(at / 4 / texels);
-      whole.set(l.rows, at);
-      at += l.rows.length;
-      // Those with fewer corners end in triangles without a size.
-      turns.set(l.order, k * count);
-    });
-    const store = new T.DataTexture(whole, storeWidth, whole.length / 4 / storeWidth, T.RGBAIntegerFormat, T.ShortType),
-      order = new T.DataTexture(turns, orderWidth, turns.length / orderWidth, T.RedIntegerFormat, T.UnsignedShortType);
-    store.internalFormat = "RGBA16I";
-    order.internalFormat = "R16UI";
-    for (const t of [store, order]) {
-      t.needsUpdate = true;
-      shownOnce(t);
-    }
+    const { store, order, first, count } = stored(shapes.map((s) => s.levels[level]));
     const lists = rows(["dye", "coat", "build", "crown"]);
     const geometry = new T.InstancedBufferGeometry();
     // Places come from the store; three.js only counts these.
@@ -294,6 +299,8 @@ export function folk(
     group.add(mesh);
     return { mesh, geometry, rows: lists, pictures: [store, order], count: 0 };
   });
+  // The graphics chip has the bodies from here on.
+  for (const s of shapes) s.levels = [];
   const shade = peopleShade({ bones, people: [{ joints: standing.slice(0, bones) }] }, joints, rows());
   group.add(shade.mesh);
   const send = (own: Rows, count: number) => {

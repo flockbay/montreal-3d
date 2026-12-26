@@ -9,7 +9,7 @@ const near = 2.3,
   hurry = 5.5;
 
 /** The people who work at the sites, each with the tool of their job. */
-export function crews(models: PeopleModels<Job>, level: (x: number, z: number, raised: boolean) => number) {
+export function crews(models: Omit<PeopleModels<Job>, "poses" | "levels">, level: (x: number, z: number, raised: boolean) => number) {
   const casts = Map.groupBy(
     models.people.map(({ job }, who) => ({ job, who })),
     ({ job }) => job,

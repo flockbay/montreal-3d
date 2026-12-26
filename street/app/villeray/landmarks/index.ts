@@ -147,6 +147,13 @@ export function clearDrawings(drawings: Drawing[]) {
   }
 }
 
+/**
+ * Whether the model of a level can go, for a building so many metres away. `reach` tells where the
+ * finest and the middle one take over. The plainest always stays, to stand in for the others.
+ */
+export const spent = (level: number, away: number, reach: readonly number[]) =>
+  level < reach.length && away > reach[level] * 1.6 + 60;
+
 /** Churches, public buildings and métro entrances, each modelled after its own photographs. */
 export function landmarks(
   data: District,
@@ -215,6 +222,12 @@ export function landmarks(
         const soon = away < close * 1.4 ? 0 : away < middle * 1.2 ? 1 : 2;
         for (const i of [wanted, soon])
           if (!place.levels[i]) finer.push({ place, i, away });
+        place.levels.forEach((mesh, i) => {
+          if (!mesh || i === place.shown || !spent(i, away, [close, middle])) return;
+          place.spot.remove(mesh);
+          mesh.geometry.dispose();
+          place.levels[i] = undefined;
+        });
         if (place.shown === wanted || !place.levels[wanted]) continue;
         place.levels.forEach((mesh, i) => mesh && (mesh.visible = i === wanted));
         place.shown = wanted;

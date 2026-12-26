@@ -15,6 +15,7 @@ import { masonry } from "./masonry.ts";
 import { carve } from "./landmarks/index.ts";
 import { adopt } from "./landmarks/signs.ts";
 import { sites } from "./landmarks/sites.ts";
+import { welded } from "./lean.ts";
 import type { MasonTasks } from "./mason.ts";
 import { observations } from "./observations.ts";
 import { chunksOf } from "./outfit.ts";
@@ -191,7 +192,7 @@ serve<MasonTasks>({
   async monument(site, level, signs) {
     adopt(signs);
     const { data } = await yard!;
-    const shape = carve(sites[site], level, data.heights).geometry();
+    const shape = welded(carve(sites[site], level, data.heights).geometry());
     return sent(new T.Group().add(new T.Mesh(shape)));
   },
   async full(key) {

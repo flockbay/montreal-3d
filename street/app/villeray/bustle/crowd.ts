@@ -1,5 +1,5 @@
 import * as T from "three";
-import { Pictures } from "../pictures.ts";
+import { Pictures, shownOnce } from "../pictures.ts";
 import type { Sight } from "../sight.ts";
 import type { Move } from "./walkers.ts";
 import { fine, peopleModels, texels, type PeopleModels } from "./peopleModels.ts";
@@ -90,6 +90,17 @@ const limbs = [
   [14, 15, 0.055],
 ];
 
+/** Numbers as a picture that a shader can look them up in. */
+function pictureOf(store: Int16Array) {
+  const height = Math.ceil(store.length / 4 / storeWidth);
+  const whole = new Int16Array(height * storeWidth * 4);
+  whole.set(store);
+  const picture = new T.DataTexture(whole, storeWidth, height, T.RGBAIntegerFormat, T.ShortType);
+  picture.internalFormat = "RGBA16I";
+  picture.needsUpdate = true;
+  return shownOnce(picture);
+}
+
 /** Walking people and cyclists, moved by their bones on the graphics chip. */
 export async function crowd<M extends string = Move>(
   phone: boolean,
@@ -112,7 +123,8 @@ export async function crowd<M extends string = Move>(
   signal.throwIfAborted();
   sheet.anisotropy = phone ? 2 : 4;
   sheet.colorSpace = T.SRGBColorSpace;
-  const models = peopleModels<M>(packed);
+  // Only what the movements ask for stays. The graphics chip has the rest.
+  const { poses: bends, levels: bodiesAt, ...models } = peopleModels<M>(packed);
   const { people, bones, frames } = models;
   const cast = people.length;
   // The people side by side, and their frames below each other.
@@ -122,7 +134,7 @@ export async function crowd<M extends string = Move>(
     for (let f = 0; f < frames; f++) {
       const from = (who * frames + f) * wide * 4;
       moves.set(
-        models.poses.subarray(from, from + wide * 4),
+        bends.subarray(from, from + wide * 4),
         (f * cast + who) * wide * 4,
       );
     }
@@ -134,6 +146,7 @@ export async function crowd<M extends string = Move>(
     T.HalfFloatType,
   );
   poses.needsUpdate = true;
+  shownOnce(poses);
 
   const instanced = () => {
     const [spot, look, stance] = [0, 1, 2].map(() => {
@@ -156,19 +169,8 @@ export async function crowd<M extends string = Move>(
       a.needsUpdate = true;
     }
   };
-  const levels = models.levels.map(({ count, store }, level) => {
-    const height = Math.ceil(store.length / 4 / storeWidth);
-    const whole = new Int16Array(height * storeWidth * 4);
-    whole.set(store);
-    const shapes = new T.DataTexture(
-      whole,
-      storeWidth,
-      height,
-      T.RGBAIntegerFormat,
-      T.ShortType,
-    );
-    shapes.internalFormat = "RGBA16I";
-    shapes.needsUpdate = true;
+  const levels = bodiesAt.map(({ count, store }, level) => {
+    const shapes = pictureOf(store);
     const rows = instanced();
     const geometry = new T.InstancedBufferGeometry();
     // Places come from the store; three.js only counts these.
