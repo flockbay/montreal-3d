@@ -193,7 +193,7 @@ rm outremont-handover.zip city.zip
 
 These lines can be the setup script of the environment, which is kept for later sessions when it ends within five minutes. The environment's variables are not set while it runs, so write `AREA` in it. The Mapillary key goes into the variables of the environment as `MAPILLARY_KEY`. Whoever uses the environment can read it, so do not share the environment.
 
-Start a build in the background with a log, since a command may run for ten minutes at most. Building and the rules need no graphics chip. The processor draws the pictures of the map, several times slower. Straightening photos also runs on the processor there. Read the homes on your own computer, where `claude` is signed in with your subscription.
+Start a build in the background with a log, since a command may run for ten minutes at most. Building and the rules need no graphics chip. The processor draws the pictures of the map there: the same picture, at half the size, in about five minutes each (tried on a Mac with the graphics chip switched off). That is fine for a few views and far too slow for `batch pictures`, so draw, photograph and judge the homes on a Mac. Straightening photos also runs on the processor there, and nobody has timed it. Read the homes on your own computer, where `claude` is signed in with your subscription.
 
 ## Never
 

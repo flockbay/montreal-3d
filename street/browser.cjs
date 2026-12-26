@@ -5,8 +5,13 @@ const { createServer } = require("node:http");
 const { extname, join, normalize } = require("node:path");
 const { chromium } = require("playwright");
 
-// Without a graphics chip, as in a cloud machine, the processor draws: slower, and the same picture.
-const graphics = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"];
+// Without a graphics chip, as in a cloud machine, the processor draws: minutes for a view instead of seconds, and the same picture.
+const chip = process.platform === "darwin";
+const graphics = chip ? ["--use-angle=metal", "--enable-gpu"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"];
+
+/** The window for a picture of the map, and the milliseconds after which all that belongs in it has been drawn. */
+const viewport = chip ? { width: 1440, height: 900 } : { width: 720, height: 450 };
+const settling = chip ? 12000 : 300000;
 
 const open = () => chromium.launch({ executablePath: process.env.CHROMIUM || process.env.CHROME_PATH || undefined, args: graphics });
 
@@ -23,6 +28,6 @@ function served() {
   return new Promise((ready) => server.listen(0, "127.0.0.1", () => ready(server)));
 }
 
-module.exports = { graphics, open, served };
+module.exports = { graphics, open, served, settling, viewport };
 
 if (require.main === module) open().then((browser) => browser.close()).then(() => console.log("yes"));
