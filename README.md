@@ -19,7 +19,7 @@ The map is built one neighbourhood at a time. Villeray came first, then La Petit
 AREA=outremont ./setup.sh
 ```
 
-It installs the packages and ends with a list of what this machine still lacks. To look at the viewer afterwards, run `npm run build` in `street/` and serve `street/out`.
+It installs the packages and ends with a list of what this machine still lacks. To look at the viewer afterwards, run `AREA=outremont npm run build` in `street/` and serve `street/out`.
 
 ## Before you change how buildings are drawn
 

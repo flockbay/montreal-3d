@@ -54,10 +54,10 @@ The first run downloads about 1 GB from donnees.montreal.ca, the STM, OpenStreet
 Look at it:
 
 ```sh
-(cd street && npm run build && python3 -m http.server 3170 --bind 127.0.0.1 --directory out)
+(cd street && AREA=outremont npm run build && python3 -m http.server 3170 --bind 127.0.0.1 --directory out)
 ```
 
-and open `http://127.0.0.1:3170/?area=outremont`. Every home stands at its real place and height, with a borrowed front.
+and open `http://127.0.0.1:3170/?area=outremont`. Without `AREA` the build prepares Villeray. Every home stands at its real place and height, with a borrowed front.
 
 ## 4. Hold it to the rules
 

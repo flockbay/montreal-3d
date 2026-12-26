@@ -11,6 +11,8 @@ the first has small straightened ones: the worked examples (CC BY-SA 4.0, credit
 """
 
 import argparse
+import gzip
+import json
 import re
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -34,6 +36,12 @@ def files(paths):
     return found
 
 
+def current(district):
+    """The files of a built area, without the pieces of homes that earlier builds left."""
+    version = json.loads(gzip.decompress((district / "homes.bin").read_bytes()))["version"]
+    return [p for p in files([district]) if p.parent == district or p.name.startswith(f"{version}-")]
+
+
 def neighbours():
     """The built areas that this one meets, and the first area, whose homes lend their drawings to every other."""
     from neighbourhood import seam
@@ -46,7 +54,7 @@ def neighbours():
 
 def needed():
     """What a build of this area asks for and cannot fetch."""
-    return [CITY / "faces", CITY / "works", EXAMPLES, PHOTO, AREA_RUNS / "around/ortho.npz", *neighbours()]
+    return [CITY / "faces", CITY / "works", EXAMPLES, PHOTO, AREA_RUNS / "around/ortho.npz", *(p for folder in neighbours() for p in current(folder))]
 
 
 def readings(reader):
@@ -92,4 +100,4 @@ if __name__ == "__main__":
         pack(files(needed()), asked.file)
     else:
         drawn = [WORK / "drawn.bin"] if (WORK / "drawn.bin").exists() else []
-        pack([*files([PUBLIC / "district", *drawn]), *readings(AREA_RUNS / "reader")], asked.file)
+        pack([*current(PUBLIC / "district"), *drawn, *readings(AREA_RUNS / "reader")], asked.file)

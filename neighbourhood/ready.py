@@ -59,7 +59,7 @@ def needs():
     from neighbourhood.photo_download import written
 
     free = shutil.disk_usage(ROOT).free // 10**9
-    browser = said("node", "-e", f"process.chdir({json.dumps(str(STREET))});console.log(require(require.resolve('playwright',{{paths:['.']}})).chromium.executablePath())")
+    browser = said("node", "-e", f"require({json.dumps(str(STREET / 'node_modules/playwright'))}).chromium.launch().then((b) => b.close()).then(() => console.log('yes'))")
     packed = [CITY / "faces", CITY / "works/summer/permits.csv", CITY / "works/winter/permits.csv", STREET / "public/district/facades.bin"]
     return [
         Need("machine", f"{DISK} GB free on the disk (there are {free})", free >= DISK, "make room, or delete the photos of batches that are done"),
@@ -74,7 +74,7 @@ def needs():
         Need("photos", "a Mapillary key", bool(written()), "create a free one at https://www.mapillary.com/dashboard/developers and write MAPILLARY_KEY=<key> in .env"),
         Need("reading", "claude, signed in", signed_in(), "install Claude Code, then run: claude auth login"),
         Need("reading", "the worked examples", (ROOT / "runs/reader/examples").exists(), PACK),
-        Need("pictures", "a browser for pictures of the map", bool(browser) and os.path.exists(browser), SETUP),
+        Need("pictures", "a browser for pictures of the map", browser == "yes", SETUP),
         Need("sending", "gh, signed in", bool(said("gh", "auth", "token")), "brew install gh, then run: gh auth login"),
     ]
 

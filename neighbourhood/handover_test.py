@@ -1,3 +1,4 @@
+import gzip
 import tempfile
 import unittest
 import zipfile
@@ -26,6 +27,13 @@ class HandoverTest(unittest.TestCase):
         there.mkdir()
         self.assertEqual(handover.unpack(pack, there), 2)
         self.assertEqual((there / "street/public/district/facades.bin").read_text(), "street/public/district/facades.bin")
+
+    def test_a_neighbour_comes_without_the_pieces_of_earlier_builds(self):
+        district = self.root / "district"
+        written(district, "facades.bin", "homes/aaa-1.bin", "homes/bbb-1.bin", "shells/aaa-1.bin", "shells/bbb-1.bin")
+        (district / "homes.bin").write_bytes(gzip.compress(b'{"version": "bbb"}'))
+        found = {str(p.relative_to(district)) for p in handover.current(district)}
+        self.assertEqual(found, {"facades.bin", "homes.bin", "homes/bbb-1.bin", "shells/bbb-1.bin"})
 
     def test_a_missing_input_stops_the_pack(self):
         with self.assertRaises(SystemExit):
