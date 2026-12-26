@@ -81,7 +81,7 @@ export function cityLamps(lamps: readonly Lamp[], ground: (x: number, z: number)
       float away = length( to );
       // The lens looks down: from above one only sees what the road gives back.
       float below = mix( .16, 1., smoothstep( .25, -.35, to.y / away ) );
-      shine( head, 1.5, .16, vec3( 1., .74, .47 ) * 3.2 * nightNow.x * below * exp( -away / 5200. ) );
+      shine( head, 1.5, .16, vec3( 1., .82, .6 ) * 4. * nightNow.x * below * exp( -away / 5200. ) );
     }`);
   const mesh = new T.Mesh(shape, material);
   measured(mesh, material);

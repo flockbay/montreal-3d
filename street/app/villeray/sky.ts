@@ -50,7 +50,7 @@ vec3 skyLight( vec3 d, out float clouds ) {
   }
   light = mix( haze, light, smoothstep( -.004, .075, d.y ) );
   // The lamps of the city light the air from below.
-  light += skyNow.w * vec3( .062, .041, .026 ) * ( exp( -max( d.y, 0. ) * 6.5 ) + .1 + .16 * clouds );
+  light += skyNow.w * vec3( .05, .037, .027 ) * ( exp( -max( d.y, 0. ) * 6.5 ) + .1 + .16 * clouds );
   return light * strength;
 }
 vec3 skyLight( vec3 d ) { float clouds; return skyLight( d, clouds ); }

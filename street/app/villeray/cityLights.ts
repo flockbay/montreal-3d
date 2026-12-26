@@ -50,7 +50,7 @@ export const cityLight = /* glsl */ `
 #define CITY_LIGHT
 uniform vec4 nightNow, dayNow, lampAt, beamFrom, beamAim;
 uniform sampler2D lampMap;
-const vec3 lampColour = vec3( 1., .69, .4 );
+const vec3 lampColour = vec3( 1., .77, .52 );
 // The flow of the lamps' light at a place, as strong as what falls on a sheet that faces it.
 vec3 lampFlow( vec3 p ) {
   float away = max( abs( p.x - lampAt.x ), abs( p.z - lampAt.y ) );
@@ -178,6 +178,6 @@ if ( nightNow.x + beamFrom.w > 0. ) {
   #if defined( RE_Direct )
     irradiance += lampBounce;
   #endif`,
-).replaceAll("LAMP_POWER", "1.7");
+).replaceAll("LAMP_POWER", "3.4");
 for (const kind of ["lambert", "phong", "standard", "physical", "shadow"] as const)
   Object.assign(T.ShaderLib[kind].uniforms, cityLights);
