@@ -22,11 +22,13 @@ Cyclists used to slide aside when a car came near. They now steer: they look bac
 
 **Method.** Heap snapshots sorted by who holds each byte, and a hook on WebGL that adds up what the page asked the graphics chip for. Fixed spot on Rue Saint-Denis, 390 px, 4 s after Drive, plus 40 s of driving.
 
-**Result.** 276 to 279 MB at the wheel in five of six runs (one read 291), 252 to 254 before Drive, 263 to 276 after 40 s of driving. The graphics chip went from 442 to 403 MB. Shapes kept on both sides fell from 106 to 13 MB. In the first seconds of a drive, tasks of 903, 638 and 123 ms became one of 90 to 130 ms, most of it the browser starting its sound, which has to happen in the tap.
+**Result.** With the day's other work merged on both sides and the same tool: 470 to 475 MB before, 280 after. Before Drive 439 to 444, then 253. It stays level over 40 s of driving. The graphics chip went from 449 to 403 MB. Shapes kept on both sides fell from about 100 to 13 MB. In the first seconds of a drive, tasks of 736 and 1068 ms became the start of the browser's sound, which has to happen in the tap (90 to 250 ms by how busy the machine is), and a few of 50 to 110 ms on a busy machine.
 
 **What held the most.** Shapes drawn before their arrays could be dropped. Instance matrices of parts nobody has drawn yet (now 8 to 12 numbers and a palette, `folded.ts`). Playgrounds, street markings and landmark models far away (now built as someone comes near). Fractions read from the map files, each an object of its own in Chrome because one line of code filled lists of every sort (`columns.ts`).
 
 **Counterexample.** The first try at the fractions gave the lists their own `new Array` and changed nothing: the line that fills them counts as well. A test that compared the lists before it looked at them failed too, because comparing turned them back.
+
+**Wrong turn.** One frame of 6 MB beside Parc Jarry looked like the pond's first reflection. It was the camera jumping to the seat. The reflection itself sends 1.3 MB on a phone and 1.8 on a computer in its worst frame. It now takes in a few shapes per frame, 1 MB at most.
 
 **Limitations.** Measured in Chrome with a phone's screen. Safari never makes an object of a fraction, so the 15 to 20 MB of that step do not count there. No iPhone was tried. Frame times were not measured on this busy machine.
 
