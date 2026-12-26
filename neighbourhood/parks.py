@@ -20,6 +20,7 @@ from scipy.optimize import minimize
 from neighbourhood import area
 from neighbourhood import park_shapes as shapes
 from neighbourhood.district import E, N, ROOT, layer
+from neighbourhood.measure import measure
 from neighbourhood.park_shapes import offset
 
 WORK = area.PARKS
@@ -593,7 +594,7 @@ def compile_park(name, bounds, photo, facilities, roofs):
             if t.get("area") == "yes" and g:
                 walks.setdefault(kind, []).append(g)
             elif t.get("footway") not in ("sidewalk", "crossing"):
-                width = float(t.get("width") or PATHS[t["highway"]])
+                width = measure(t.get("width")) or PATHS[t["highway"]]
                 walks.setdefault(kind, []).append(sh.LineString(rounded(p)).buffer(width / 2, 6))
     # A path keeps its drawn edge and takes the material that the map gives its middle.
     lit = []

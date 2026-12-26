@@ -83,7 +83,7 @@ test("arrows follow one-way streets only", () => {
 test("the district has crossings where everyone stops and one-way streets", () => {
   const crossings = crossingsOf(life.axes);
   const tabs = allWayStops(life.stops, crossings);
-  assert.ok(tabs.filter(Boolean).length > 100);
+  assert.ok(tabs.filter(Boolean).length > life.axes.length / 10, `${tabs.filter(Boolean).length} on ${life.axes.length} blocks`);
 });
 
 test("a bus plate stacks its lines without gaps and keeps room for three", () => {

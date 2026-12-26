@@ -2,7 +2,7 @@
 
     uv run --with geopandas python -m neighbourhood.quarters cut          work out the parts again
     python -m neighbourhood.quarters                                       every part, its size and whether it is listed
-    python -m neighbourhood.quarters "Rosemont 1"                          its entry for areas.json
+    uv run --with geopandas python -m neighbourhood.quarters "Rosemont 1"  its entry for areas.json
 
 A map has room for 4096 by 3584 m, and an area is built with a strip of its neighbours in view. A quarter that
 does not fit is cut along its streets into as few parts of like size as do, and they are numbered. The cuts are kept in

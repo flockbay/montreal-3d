@@ -7,12 +7,12 @@ it. `district.py` takes the storeys of the assessment roll for a house that is n
 """
 
 import json
-import re
 
 import numpy as np
 import shapely as sh
 
 from neighbourhood.area import AREA_RUNS, MAP
+from neighbourhood.measure import measure
 
 METRIC = 2950
 # The survey of heights is from 2015. Metres from floor to floor, and of what stands on the last one.
@@ -24,15 +24,10 @@ KNOWN, LEAST = 0.3, 20
 UNREAL = {"no", "roof", "canopy", "tent", "ruins", "construction"}
 
 
-def number(text):
-    found = re.match(r"\s*(\d+(?:[.,]\d+)?)\s*m?\s*$", str(text or ""))
-    return float(found[1].replace(",", ".")) if found else 0
-
-
 def told(tags):
     """The height that the map gives a house, or nan."""
-    levels = number(tags.get("building:levels"))
-    return number(tags.get("height")) or (TOP + STOREY * levels if levels else np.nan)
+    levels = measure(tags.get("building:levels"))
+    return measure(tags.get("height")) or (TOP + STOREY * levels if levels else np.nan)
 
 
 def storeys(seen, year, floors):

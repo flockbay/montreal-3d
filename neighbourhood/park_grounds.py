@@ -13,6 +13,7 @@ from neighbourhood import park_games as games
 from neighbourhood import park_shapes as shapes
 from neighbourhood import parks as P
 from neighbourhood.district import E, N, layer
+from neighbourhood.measure import measure
 from neighbourhood.park_shapes import offset
 
 PHOTO = area.PHOTO
@@ -214,7 +215,7 @@ def compile_grounds(park, known, source):
             walks.setdefault(kind, []).append(shape)
             continue
         line = rounded(points)
-        width = float(tags.get("width") or P.PATHS[tags["highway"]])
+        width = measure(tags.get("width")) or P.PATHS[tags["highway"]]
         walks.setdefault(kind, []).append(sh.LineString(line).buffer(width / 2, 6))
         paths.append(sh.LineString(points))
         if tags.get("lit") == "yes":
