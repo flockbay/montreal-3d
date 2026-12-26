@@ -201,6 +201,30 @@ test("the lens opens and the camera falls back with speed", () => {
   assert.ok(down > 0.03 && down < 0.12, "nearly level");
 });
 
+test("frames that come unevenly do not shake the car against the camera", () => {
+  // Through a bend at a steady pace, with frames of 8 to 33 ms.
+  const steps = [8, 25, 17, 33, 8, 17].map((ms) => ms / 1000);
+  const car = rolling(14),
+    { camera } = watch(car);
+  const seen = [];
+  for (let i = 0, at = 0; i < 900; i++) {
+    const dt = steps[i % steps.length];
+    at += dt;
+    car.heading = 0.25 * at;
+    [car.vx, car.vz] = [14 * Math.cos(car.heading), -14 * Math.sin(car.heading)];
+    car.x += car.vx * dt;
+    car.z += car.vz * dt;
+    const { eye } = camera.follow(dt, [0, 0, 0], false, () => []);
+    const facing = Math.atan2(-(car.z - eye[2]), car.x - eye[0]) - car.heading;
+    seen.push([Math.hypot(car.x - eye[0], car.z - eye[2]), Math.atan2(Math.sin(facing), Math.cos(facing))]);
+  }
+  const settled = seen.slice(500);
+  for (const [k, most] of [[0, 0.005], [1, 0.002]]) {
+    const jumps = settled.slice(1).map((s, i) => Math.abs(s[k] - settled[i][k]));
+    assert.ok(Math.max(...jumps) < most, String(Math.max(...jumps)));
+  }
+});
+
 test("the camera follows the way of a slide, not the nose", () => {
   const car = rolling(12),
     { after } = watch(car);

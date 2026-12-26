@@ -1227,6 +1227,18 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 
 **Limitations.** Older enamel plates, the yellow "Corridor scolaire" ovals and hours below turn signs are left out, because no record says where they are. The arrow below a cycle route always points ahead. The board of Parc Villeray stands at the nearest street, as its photo has no exact place.
 
+## 2026-12-25 | Why does a drive look choppy at sixty frames a second?
+
+**Question.** Xavier found the framerate a little choppy although the median frame took 14 ms. What does the eye see that the median hides?
+
+**Inputs.** The same drive along Saint-Denis on the live site and on each build, in a browser window that follows the 120 Hz beat of the screen, with the time that each frame took on the thread and on the chip.
+
+**Outcome.** On a fast screen each frame stayed for one, two or three refreshes at random, and its length changed by 9 ms from one frame to the next. [A cadence](street/app/villeray/cadence.ts) gives a drive the quickest even beat that the machine holds: every refresh, about sixty a second, or half of that. Sharpness now changes in steps of 6% and gives way before the beat does. The ground is drawn after what stands on it, which saves the chip about 2 ms of 22. Parked cars are sorted by the square, and the sharp shadow map leaves out those that cannot reach it (2.2 instead of 3.0 million triangles).
+
+**What failed.** A headless browser has no steady beat: frames of an empty page come 7 to 27 ms apart, so its p95 says little about evenness. Leaving out a refresh made Chrome miss every third one after it, until a faint speck changed on the page in between. Fewer samples for the dark corners, no smear and no light meter saved under 2 ms together. Most of the cost is the shading of surfaces, not triangles.
+
+**Limitations.** Never measured on a 60 Hz screen, in Safari or on a real phone. Other work kept the machine busy through most of the measurements, so compare builds only within one session.
+
 ### The wall of light around the zone built in detail (2026-12-25)
 
 **Question.** How does someone see where the detailed part ends, and what happens to a car that goes on?
@@ -1247,6 +1259,23 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 - *Cost.* 119 kB to download. Frame times and buffers before and after lie within the noise of a shared machine.
 
 **Limits.** Only primary, secondary and tertiary streets with traffic both ways have a centre line, always solid yellow. Sidewalks are 2.2 m wide everywhere and run on across lanes and driveways. A car does not feel these kerbs.
+<a id="walkers-off-the-medians"></a>
+
+## 2026-12-25 | Do people walk only where there is a sidewalk?
+
+**Question.** Xavier saw people stroll along the median of Saint-Laurent. Is that one street, or how every walk is laid?
+
+**Inputs.** The outlines of roadway, junctions and pavement of the city, 665 crosswalks rebuilt from their painted stripes, the street axes, and 107 places over the whole district, simulated for 180 seconds each.
+
+**Cause.** Every street axis got a sidewalk on both sides, whether pavement was there or not. A street drawn as two carriageways has two axes, and the inner side of both is the median. The pavement layer of the city does not help by itself, because it draws traffic islands and bare kerbs like the pavement of a block.
+
+**Outcome.** A piece of ground that the roadway closes around, without a house or a park on it, is an island. [`unwalked`](neighbourhood/clear_ways.py) lists those and [`footways`](street/app/villeray/bustle/footways.ts) lays walks only on the rest. People cross over painted crosswalks, with a halt on the islands in between, and unpainted corners keep a crossing only where another street meets. Walks along islands went from 8,223 m to 2 m and in the roadway from 4,856 m to 133 m. The same number of people is out. Crémazie, Christophe-Colomb, Papineau, Jarry Est and Villeray had the same fault. Two parked cars stood on islands, and traffic near Saint-Laurent and Villeray cut the edge of a median.
+
+**What failed.** Stripes of two crosswalks that meet at a corner merged into diagonals until a row had to keep one direction. Asking for pavement under every step made the first look around four times slower, until straight walks without obstacles took a short way.
+
+**Limitations.** People still walk through parked cars that stand on a crosswalk. Some wait at the edge of the kerb, just over the roadway. On a refuge island they stand at the level of the road. The first second of street life has a few steps of about 5 ms more.
+
+**Next test.** Keep parked cars off the painted crosswalks, and raise people on refuge islands.
 
 <a id="kinds-of-cars"></a>
 

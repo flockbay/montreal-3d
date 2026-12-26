@@ -41,7 +41,7 @@ function thrown(kind, from, { seconds = 1.5, on = road, ...hands } = {}) {
   });
   return { b, most };
 }
-const strong = ["electric", "pickup", "classic", "sports", "supercar"],
+const strong = ["crossover", "electric", "pickup", "classic", "sports", "supercar"],
   pulled = ["city", "compact", "sedan", "taxi", "family", "van"];
 
 test("each class takes its own time to 50 km/h", () => {

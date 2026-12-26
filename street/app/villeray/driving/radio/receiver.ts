@@ -51,7 +51,8 @@ export function receiver({
       steps = Math.max(1, Math.round(long / 30));
     let n = 0;
     const next = () => {
-      element.volume = from + ((to - from) * ++n) / steps;
+      // The last step is exact, as a rounding below zero is refused.
+      element.volume = ++n < steps ? from + ((to - from) * n) / steps : to;
       fading = n < steps ? later(next, 30) : undefined;
       if (!fading) then?.();
     };
@@ -140,12 +141,10 @@ export function receiver({
       waiting = undefined;
       if (on) {
         noise.stop();
-        fade(0, 150);
-        // A busy page is late with every step of a fade, but only once with this.
-        waiting = later(() => {
+        fade(0, 150, () => {
           element.pause();
           waiting = later(drop, 6000);
-        }, 180);
+        });
         return;
       }
       if (!station) return;
