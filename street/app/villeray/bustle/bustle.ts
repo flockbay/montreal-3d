@@ -621,7 +621,8 @@ export function* gathered(
     },
     /** Lets go of cars. Hands back those that stay for now, since they are on their way. */
     release(some: Iterable<number>): number[] {
-      const busy: number[] = [];
+      const busy: number[] = [],
+        parted = new Set<number>();
       for (const n of some) {
         if (going.has(n) || dazed.has(n)) {
           busy.push(n);
@@ -631,8 +632,9 @@ export function* gathered(
         }
         roving.delete(n);
         home.delete(n);
-        spare = spare.filter((other) => other !== n);
+        parted.add(n);
       }
+      spare = spare.filter((n) => !parted.has(n));
       return busy;
     },
     /** Life begins around a place. */

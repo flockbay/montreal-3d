@@ -13,6 +13,7 @@ const { together } = await import("./app/villeray/works/passing.ts");
 const { streets } = await import("./app/villeray/bustle/streets.ts");
 const { across, Skyline } = await import("./app/villeray/skyline.ts");
 const { wholeGround } = await import("./app/villeray/wholeGround.ts");
+const { atOnce } = await import("./app/villeray/chores.ts");
 const { letGoOf } = await import("./app/villeray/discard.ts");
 hooks.deregister();
 
@@ -78,6 +79,6 @@ test("a part that goes gives back what nothing else is drawn with", () => {
     paint = named("paint", new T.MeshBasicMaterial({ map: own, alphaMap: album })),
     stone = named("stone", new T.MeshBasicMaterial({ map: shared }));
   const world = new T.Group().add(new T.Mesh(common, stone));
-  letGoOf(render, new T.Group().add(new T.Mesh(shape, paint), new T.Mesh(common, brick)), world, [album]);
+  atOnce(letGoOf(render, new T.Group().add(new T.Mesh(shape, paint), new T.Mesh(common, brick)), world, () => [album]));
   assert.deepEqual(gone.sort(), ["brick", "own", "paint", "shape"]);
 });

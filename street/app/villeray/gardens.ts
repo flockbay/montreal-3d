@@ -1,29 +1,20 @@
 import * as T from "three";
-import { shownOnce } from "./pictures.ts";
 import { height, type District } from "./geo";
 import { siteSpruces } from "./landmarks/index";
 import { ageOf, leafColors, profile, trunkRadius, type Forest } from "./forest";
 import { grown } from "./gardener.ts";
 import {
   growPlant,
-  needled,
-  onWood,
   stature,
   type Age,
   type Form,
   type Leaf,
   type Plant,
 } from "./growth";
-import {
-  boughSheet,
-  leafMaterial,
-  leafSheet,
-  shared,
-  sprigMaterial,
-  woodMaterial,
-} from "./leafage";
+import { foliage, twigShare, type Foliage } from "./foliage";
+import { shared, sprigMaterial } from "./leafage";
 import { fallen } from "./litter";
-import { capacity, pageOf, portraits, type Portraits } from "./portraits";
+import { capacity, pageOf, type Portraits } from "./portraits";
 import type { Season } from "./seasons";
 import type { Sight } from "./sight";
 import { pavementHeight, sidewalkRise } from "./slabs";
@@ -270,7 +261,7 @@ type Register = ReturnType<typeof register>;
 export function gardens(
   data: District,
   forest: Forest,
-  bark?: T.Texture,
+  worn: Foliage = foliage(null, false),
   hedges: [number, number, number][] = [],
   canPlant?: (x: number, z: number) => boolean,
   stage?: {
@@ -462,32 +453,6 @@ export function gardens(
 
   const materials: T.Material[] = [];
   const keep = <M extends T.Material>(m: M) => (materials.push(m), m);
-  const painted = typeof document !== "undefined" && Boolean(bark);
-  const sheets = new Map<Leaf | "twigs", T.CanvasTexture>();
-  // Trees further off wear whole boughs on each card, and bare twigs keep their sheet.
-  const boughs = new Map<Leaf | "twigs", T.CanvasTexture>();
-  function draw(leaf: Leaf | "twigs") {
-    if (sheets.has(leaf)) return;
-    const sprays = leafSheet(leaf, phone ? 768 : 1024);
-    sheets.set(leaf, sprays);
-    boughs.set(
-      leaf,
-      leaf === "twigs" ? sprays : shownOnce(boughSheet(sprays, 512)),
-    );
-    shownOnce(sprays);
-  }
-  const sheet = (leaf: Leaf | "twigs") => {
-    if (!painted) return null;
-    draw(leaf);
-    return sheets.get(leaf)!;
-  };
-  const bough = (leaf: Leaf | "twigs") => {
-    if (!painted) return null;
-    draw(leaf);
-    return boughs.get(leaf)!;
-  };
-  const cards = (leaf: Leaf | "twigs", level: "near" | "middle") =>
-    level === "near" ? sheet(leaf) : bough(leaf);
   type Version = {
     mesh: T.Mesh<T.InstancedBufferGeometry, T.MeshLambertMaterial>;
     leaf?: Leaf;
@@ -503,33 +468,17 @@ export function gardens(
   close.name = "close";
   result.add(close);
   const models: Plant[] = [];
-  const timber = (["near", "middle"] as const).map((level) =>
-    keep(woodMaterial(bark ?? null, level)),
-  );
-  const foliage = new Map<string, T.MeshLambertMaterial>();
-  function leaves(leaf: Leaf, level: "near" | "middle") {
-    const key = leaf + level;
-    if (!foliage.has(key))
-      foliage.set(key, keep(leafMaterial(cards(leaf, level), level, needled(leaf) ? "needles" : "leaves")));
-    return foliage.get(key)!;
-  }
-  const wintry = new Map<string, T.MeshLambertMaterial>();
-  function bare(level: "near" | "middle") {
-    if (!wintry.has(level))
-      wintry.set(level, keep(leafMaterial(cards("twigs", level), level, "twigs")));
-    return wintry.get(level)!;
-  }
   function plant(model: Plant, n: number) {
     models[n] = model;
     const room = members[n];
-    const made = (["near", "middle"] as const).map((level, k): Batch => {
+    const made = (["near", "middle"] as const).map((level): Batch => {
       const data = new Float32Array(room * stride);
       const buffer = new T.InstancedInterleavedBuffer(data, stride);
       buffer.setUsage(T.DynamicDrawUsage);
       const versions = (["leaves", "wood"] as const).map((part): Version => {
         const mesh = new T.Mesh(
           instances(model[level][part], buffer),
-          part === "wood" ? timber[k] : leaves(model.leaf, level),
+          part === "wood" ? worn.timber[level] : worn.leaves(model.leaf, level),
         );
         mesh.name = `${part} ${level}`;
         mesh.frustumCulled = false;
@@ -544,11 +493,7 @@ export function gardens(
   }
 
   let season: Season = "summer",
-    album: Portraits | undefined,
-    pictured: boolean | undefined,
     ready = false;
-  // Most sprays of a larch sit on its boughs.
-  const twigShare = (leaf: Leaf) => (leaf === "larch" ? 0.6 : onWood);
   function dress() {
     const winter = season === "winter";
     batches.forEach(({ near, middle }, n) => {
@@ -564,7 +509,7 @@ export function gardens(
             continue;
           }
           const naked = winter && !evergreen(n);
-          mesh.material = naked ? bare(level) : leaves(leaf, level);
+          mesh.material = naked ? worn.bare(level) : worn.leaves(leaf, level);
           mesh.geometry.setDrawRange(
             0,
             naked
@@ -573,17 +518,7 @@ export function gardens(
           );
         }
     });
-    if (album && ready && pictured !== winter) {
-      pictured = winter;
-      album.shoot(models, (p) => {
-        const naked = winter && !["spruce", "pine"].includes(p.form);
-        return {
-          map: sheet(naked ? "twigs" : p.leaf)!,
-          share: naked ? twigShare(p.leaf) : 1,
-          naked,
-        };
-      });
-    }
+    if (ready) worn.shoot(models, winter);
   }
   const ground = fallen(data, phone);
   result.add(ground);
@@ -765,23 +700,23 @@ export function gardens(
 
   const small = growPlant("shrub", "young", 3).middle.leaves;
   const sprigs = sprig(small);
-  const sprigLeaves = keep(sprigMaterial(sheet("small")));
+  const sprigLeaves = keep(sprigMaterial(worn.sheet("small")));
   async function grow() {
     if (!stage) return;
     const { render, changed, signal, poised } = stage;
     const pause = () => new Promise((next) => setTimeout(next));
     for (const [n, model] of (await (raised ?? raise())).entries()) {
       if (signal.aborted) return;
+      // Drawing the leaves of a kind takes a frame by itself.
+      if (!worn.drawn(model.leaf)) {
+        worn.sheet(model.leaf);
+        await pause();
+      }
       plant(model, n);
-      if (sheets.has(model.leaf)) continue;
-      sheet(model.leaf);
-      await pause();
     }
     if (signal.aborted) return;
-    const pages = portraits(render, phone);
-    await pages.prepare();
-    if (signal.aborted) return pages.dispose();
-    album = pages;
+    const pages = await worn.portraits(render);
+    if (signal.aborted) return;
     const far = waiting.map(([list, into]) => {
       const made = new T.Group();
       hang(pages, list, made);
@@ -821,9 +756,7 @@ export function gardens(
     plants: plants.length,
     shrub: { shape: sprigs, leaves: sprigLeaves },
     dispose() {
-      album?.dispose();
       ground.drain();
-      for (const map of [...sheets.values(), ...boughs.values()]) map.dispose();
       for (const m of materials) m.dispose();
     },
   });

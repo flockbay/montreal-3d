@@ -1,6 +1,7 @@
 import { tourFrames } from "./trial";
 import { addressOf, forget, keep, live, type Resumed, type Stance } from "./keepsake";
 import { seasonFrom, type Season } from "./seasons";
+import { foliage } from "./foliage";
 import { pickTree } from "./forest";
 import { daylight } from "./light";
 import { skyDome } from "./sky";
@@ -10,7 +11,7 @@ import type { Told } from "./TimeOfDay";
 import { Sight } from "./sight";
 import { castHidden, fixtures, screenOff } from "./screened";
 import { breath } from "./breath";
-import { chores } from "./chores";
+import { atOnce, chores } from "./chores";
 import { crossings } from "./crossings";
 import { trimmed } from "./lean";
 import { lighten, sender } from "./uploads";
@@ -264,7 +265,7 @@ export async function start(
     near,
     middle,
     records,
-    bark,
+    foliage: foliage(bark, phone),
     facing,
     plates: plateSheet,
     shown,
@@ -651,7 +652,7 @@ export async function start(
     const others = zones.filter(({ plot }) => plot.slug !== slug);
     const glow = zoneWall(zone, land.at, phone, (x, z) => !goesOn(others, x, z));
     await poised(glow);
-    if (signal.aborted || !up.some((q) => q.slug === slug)) return letGoOf(render, glow, world);
+    if (signal.aborted || !up.some((q) => q.slug === slug)) return atOnce(letGoOf(render, glow, world));
     walls.set(slug, glow);
     world.add(glow);
   }
@@ -674,7 +675,10 @@ export async function start(
       part.group.visible = true;
       world.add(part.group);
       for (const one of part.parts) {
-        // Each brings much to the graphics chip, so it gets a frame of its own.
+        // Each brings much to the graphics chip, so it gets there a little at a time first.
+        lighten(one);
+        for (const _ of sendOff(one, atATime)) await new Promise((next) => setTimeout(next, 40));
+        signal.throwIfAborted();
         part.group.add(one);
         refresh();
         await new Promise((next) => setTimeout(next, 40));
@@ -712,7 +716,7 @@ export async function start(
     if (wall) {
       walls.delete(part.slug);
       world.remove(wall);
-      letGoOf(render, wall, world);
+      atOnce(letGoOf(render, wall, world));
     }
     wreck?.leave(part.slug, materialsOf(world.children.filter((one) => one !== wreck)));
     part.dispose(world);
@@ -773,14 +777,16 @@ export async function start(
       changed = true;
     }
   }
-  const sendOff = sender(render);
+  const sendOff = sender(render),
+    // Bytes that go to the graphics chip at once.
+    atATime = phone ? 1 << 20 : 1 << 21;
   let sending: ReturnType<typeof sendOff> | undefined,
     newer = false;
   /** Has the graphics chip get what no picture showed yet, a little at a time, once the city stands. */
   function sendSoon() {
     if (!city || sending) return void (newer = true);
     newer = false;
-    sending = sendOff(world, phone ? 1 << 20 : 1 << 21);
+    sending = sendOff(world, atATime);
     const step = () => {
       if (signal.aborted) return;
       if (!sending!.next().done) return void setTimeout(step, 40);
@@ -2182,6 +2188,7 @@ export async function start(
     orbit.dispose();
     plateSheet.texture.dispose();
     soil.dispose();
+    stage.foliage.dispose();
     for (const { texture, paths, far, trees, fronts } of up) {
       texture.dispose();
       paths.dispose();

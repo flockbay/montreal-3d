@@ -25,6 +25,7 @@ import { backLanes } from "./lanes";
 import { network, signs, type signSheet } from "./streetFurniture";
 import { visibleStores } from "./shops";
 import { shopStreet } from "./storefront";
+import type { Foliage } from "./foliage";
 import { gardens } from "./gardens";
 import { lettering as signLettering } from "./lettering";
 import { streetSide } from "./streetSide";
@@ -75,7 +76,7 @@ export type Stage = {
   near: number;
   middle: number;
   records: Observation[];
-  bark: T.Texture;
+  foliage: Foliage;
   facing: T.Material | undefined;
   plates: ReturnType<typeof signSheet>;
   /** What is shown, as the page asked for it. */
@@ -276,7 +277,7 @@ export async function quarter(
   const trees = gardens(
     data,
     forest,
-    stage.bark,
+    stage.foliage,
     [...fitted.flatMap((d) => d.hedges ?? []), ...hedges],
     architecture.canPlant,
     { render, phone, signal, changed: renew, poised },
@@ -684,7 +685,7 @@ export async function quarter(
       paths.dispose();
       texture.dispose();
       stage.skyline.forget(slug);
-      letGoOf(render, group, world, [stage.bark, ...(facing ? [facing] : [])]);
+      work.give(`gone ${slug}`, letGoOf(render, group, world, () => [...stage.foliage.kept(), ...(facing ? [facing] : [])]));
     },
   };
 }

@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { Chore } from "./chores.ts";
 
 type Drawn = { meshes: T.Mesh[]; shapes: Set<T.BufferGeometry>; materials: Set<T.Material>; pictures: Set<T.Texture> };
 
@@ -31,20 +32,32 @@ export function picturesOf(render: T.WebGLRenderer, material: T.Material) {
 }
 
 /**
- * Gives back what a part of the scene took on the graphics chip once it is out of the `world`: all
+ * Gives back what a part of the scene took on the graphics chip once it is out of the `world`, a little at a time: all
  * but what others there are drawn with too, and what is `kept` for the next part.
  */
-export function letGoOf(render: T.WebGLRenderer, part: T.Object3D, world: T.Object3D, kept: readonly (T.Material | T.Texture)[] = []) {
-  const [mine, others] = [drawnWith(render, part), drawnWith(render, world)];
-  for (const one of kept) {
+export function* letGoOf(render: T.WebGLRenderer, part: T.Object3D, world: T.Object3D, kept: () => readonly (T.Material | T.Texture)[] = () => []): Chore {
+  const mine = drawnWith(render, part);
+  yield;
+  const { shapes } = drawnWith(render, world);
+  yield;
+  for (const mesh of mine.meshes) {
+    if (!(mesh instanceof T.InstancedMesh || mesh instanceof T.BatchedMesh)) continue;
+    mesh.dispose();
+    yield;
+  }
+  for (const shape of mine.shapes) {
+    if (!shapes.has(shape)) shape.dispose();
+    yield;
+  }
+  // The world may have changed meanwhile, so who still uses the rest is asked last.
+  const others = drawnWith(render, world);
+  for (const one of kept()) {
     if (one instanceof T.Texture) others.pictures.add(one);
     else {
       others.materials.add(one);
       for (const picture of picturesOf(render, one)) others.pictures.add(picture);
     }
   }
-  for (const mesh of mine.meshes) if (mesh instanceof T.InstancedMesh || mesh instanceof T.BatchedMesh) mesh.dispose();
-  for (const shape of mine.shapes) if (!others.shapes.has(shape)) shape.dispose();
   for (const picture of mine.pictures) if (!others.pictures.has(picture)) picture.dispose();
   for (const material of mine.materials) if (!others.materials.has(material)) material.dispose();
 }
