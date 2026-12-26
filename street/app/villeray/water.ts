@@ -1,5 +1,6 @@
 import * as T from "three";
 import { mirror } from "./mirror";
+import { skyLight, type SkyUniforms } from "./sky";
 import { rippleGlsl, rippleTexture } from "./waves";
 import type { Point } from "./geo";
 
@@ -49,23 +50,19 @@ varying vec3 spot;
 `;
 const surface = `
 ${rippleGlsl}
-uniform sampler2D photo, mirrored, banks;
-uniform float peak, strength, snow, near, turn, lively;
-uniform vec3 haze, sunWay, sunLight;
+${skyLight}
+uniform sampler2D mirrored, banks;
+uniform float snow, near, turn, lively;
+uniform vec3 sunWay, sunLight;
 uniform mat4 mirrorView;
 uniform vec4 bankFrame;
 varying vec4 swim;
 varying vec3 spot;
-vec3 skyLight( vec3 d ) {
-  vec2 uv = vec2( atan( d.x, -d.z ) / 6.2831853 + .5, clamp( asin( clamp( d.y, 0., 1. ) ) / 1.5707963, .002, .998 ) );
-  vec3 light = pow( textureLod( photo, uv, 0. ).rgb, vec3( 2.2 ) ) * peak;
-  return mix( haze, light, smoothstep( -.004, .075, d.y ) ) * strength;
-}
 // Trees stand all around, so a low glance off the water ends in their leaves.
 vec3 across( vec3 d ) {
   float a = atan( d.x, d.z );
   float crowns = .13 + .05 * sin( a * 7. ) + .035 * sin( a * 17. + 1. ) + .02 * sin( a * 41. );
-  return mix( mix( vec3( .035, .05, .022 ), vec3( .11, .16, .06 ), clamp( d.y / crowns, 0., 1. ) ), skyLight( d ), smoothstep( crowns - .03, crowns + .05, d.y ) );
+  return mix( dayNow.rgb * mix( vec3( .035, .05, .022 ), vec3( .11, .16, .06 ), clamp( d.y / crowns, 0., 1. ) ), skyLight( d ), smoothstep( crowns - .03, crowns + .05, d.y ) );
 }
 float grain( float n ) { return fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) + turn * .618034 + n * .37 ); }
 `;
@@ -224,7 +221,7 @@ function sheet(basins: Basin[]) {
 export function waters(
   pond: Basin,
   pools: Basin[],
-  sky: Shared,
+  sky: SkyUniforms,
   sun: { way: T.Vector3; light: T.Color },
   snow: { value: number },
   phone: boolean,
@@ -242,10 +239,7 @@ export function waters(
   banks.needsUpdate = true;
   const ripples = rippleTexture();
   const uniforms: Shared = {
-    photo: sky.photo,
-    peak: sky.peak,
-    strength: sky.strength,
-    haze: sky.haze,
+    ...sky,
     sunWay: { value: sun.way },
     sunLight: { value: sun.light },
     snow,
@@ -272,8 +266,8 @@ export function waters(
           "#include <begin_vertex>\nswim=lane;spot=(modelMatrix*vec4(position,1.)).xyz;",
         );
       shader.fragmentShader =
-        surface +
         shader.fragmentShader
+          .replace("#include <lights_pars_begin>", "#include <lights_pars_begin>\n" + surface)
           .replace("#include <map_fragment>", look(deep))
           .replace("#include <opaque_fragment>", finish(deep));
     };

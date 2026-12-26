@@ -9,6 +9,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { frontHeight, search, type Place, type Point } from "./geo";
 import { frontDoor, startSpot } from "./landing";
@@ -34,6 +35,7 @@ import {
   plateUnits,
   plateWidth,
 } from "./parkingSigns";
+import { Clock, PausedHour, TimeOfDay } from "./TimeOfDay";
 import { seasonalLink, seasons, seasonFrom, type Season } from "./seasons";
 import s from "./map.module.css";
 
@@ -223,9 +225,11 @@ function Pause({
   device,
   gaze,
   hurt,
+  canvas,
   afoot = false,
 }: {
   scene: Scene;
+  canvas: RefObject<HTMLCanvasElement | null>;
   device: Helmed["device"];
   gaze: Helmed["gaze"];
   hurt: boolean;
@@ -281,6 +285,21 @@ function Pause({
             </button>
           </dd>
         </div>
+        <PausedHour
+          canvas={canvas}
+          scene={scene}
+          sides={
+            held ? (
+              <>
+                <Button on={device} sign="brake" />
+                <Button on={device} sign="gas" />
+              </>
+            ) : (
+              <kbd>T</kbd>
+            )
+          }
+          middle={held && <Button on={device} sign="back" />}
+        />
       </dl>
       <div className={s.choices}>
         <button autoFocus onClick={() => scene.pause(false)}>
@@ -341,9 +360,11 @@ function Dead({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
 function Wheel({
   scene,
   helmed: { device, paused, silent, gaze, hurt, dead },
+  canvas,
   children,
 }: {
   scene?: Scene;
+  canvas: RefObject<HTMLCanvasElement | null>;
   helmed: Helmed;
   children: ReactNode;
 }) {
@@ -382,7 +403,7 @@ function Wheel({
         {children}
       </div>
       {scene && paused ? (
-        <Pause scene={scene} device={device} gaze={gaze} hurt={hurt} />
+        <Pause scene={scene} device={device} gaze={gaze} hurt={hurt} canvas={canvas} />
       ) : (
         <>
           <p className={s.keys} key={device} data-pad={held}>
@@ -782,7 +803,9 @@ export default function Viewer() {
         </svg>
         <div>
           <h1>Montréal 3D</h1>
-          <small>Villeray</small>
+          <small>
+            Villeray <Clock canvas={canvas} scene={scene} />
+          </small>
         </div>
       </div>
       <div className={s.tools}>
@@ -923,6 +946,7 @@ export default function Viewer() {
           ) : panel === "layers" ? (
             <>
               <h2>Map layers</h2>
+              {scene && <TimeOfDay canvas={canvas} scene={scene} />}
               {tour?.trial && (
                 <button
                   className={s.nearest}
@@ -1485,7 +1509,7 @@ export default function Viewer() {
         </button>
       )}
       {driving && !error && (
-        <Wheel scene={scene} helmed={helmed}>
+        <Wheel scene={scene} helmed={helmed} canvas={canvas}>
           <output
             className={s.speed}
             aria-label="Speed"
@@ -1518,7 +1542,7 @@ export default function Viewer() {
             <Hush />
           </div>
           {helmed.paused ? (
-            <Pause scene={scene} device={helmed.device} gaze={helmed.gaze} hurt={false} afoot />
+            <Pause scene={scene} canvas={canvas} device={helmed.device} gaze={helmed.gaze} hurt={false} afoot />
           ) : (
             <Afoot
               scene={scene}

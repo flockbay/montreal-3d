@@ -3,8 +3,9 @@ import { readFileSync, statSync } from "node:fs";
 import test from "node:test";
 import { engineLoops, turnsOf } from "./app/villeray/driving/engineLoops.ts";
 import { heardFrom, nearestVoices } from "./app/villeray/driving/passing.ts";
+import { nature } from "./app/villeray/driving/nature.ts";
 import { sheet } from "./app/villeray/driving/soundSheet.ts";
-import { shiftOf } from "./app/villeray/driving/sounds.ts";
+import { cricketRound, shiftOf } from "./app/villeray/driving/sounds.ts";
 
 test("an engine keeps its pitch and its loudness from one recording to the next", () => {
   for (const motor of ["small", "van"]) {
@@ -79,4 +80,21 @@ test("the nearest cars have the voices, and keep them", () => {
   assert.deepEqual(ids([car(1, 10), car(2, 20), car(3, 18)]), [1, 2]);
   assert.deepEqual(ids([car(1, 10), car(2, 20), car(3, 9)]), [1, 3]);
   assert.deepEqual(ids([car(3, 9), car(1, 200)]), [undefined, 3]);
+});
+
+test("birds sing by day and crickets on a summer night", () => {
+  assert.deepEqual(nature("summer", 0), { birds: 0.5, chirps: 1, hush: 0, crickets: 0 });
+  assert.deepEqual(nature("summer", 1), { birds: 0, chirps: 0, hush: 0, crickets: 1 });
+  for (const season of ["spring", "autumn", "winter"]) {
+    const { birds, chirps, crickets } = nature(season, 1);
+    assert.deepEqual([birds, chirps, crickets], [0, 0, 0], season);
+  }
+  assert.equal(nature("winter", 0).hush, nature("winter", 1).hush);
+});
+
+test("the crickets are small and their page is on the list of licences", () => {
+  for (const kind of ["webm", "m4a"])
+    assert.ok(statSync(`public/sounds/crickets.${kind}`).size < 110e3);
+  assert.ok(cricketRound[0] + cricketRound[1] < 12.5, "they end before the file does");
+  assert.match(readFileSync("public/licenses.txt", "utf8"), /freesound\.org\/s\/479041\//);
 });
