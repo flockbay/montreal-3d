@@ -155,7 +155,7 @@ def road_signs(step=0.005, most=2000):
 
 def link(path, target):
     path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.exists():
+    if not path.exists() and not path.is_symlink():
         path.symlink_to(target)
 
 
