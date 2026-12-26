@@ -60,6 +60,11 @@ export const strengths = {
   kiosk: { energy: 14, weight: 0.12, sound: "hollow" },
   rental: { energy: 0.8, weight: 0.024, sound: "iron" },
   barrier: { energy: 1.2, weight: 0.03, sound: "wire" },
+  // What hangs on a house, which itself takes the blow.
+  pane: { energy: 3, weight: 0.02, sound: "glass" },
+  door: { energy: 60, weight: 0.05, sound: "wood", dents: 14 },
+  railing: { energy: 8, weight: 0.04, sound: "iron" },
+  column: { energy: 14, weight: 0.05, sound: "iron" },
   pathLamp: { energy: 12, weight: 0.06, sound: "iron" },
 } as const satisfies Record<string, Strength>;
 export type Stuff = keyof typeof strengths;

@@ -174,6 +174,11 @@ serve<MasonTasks>({
     await furnished(x, z);
     return [(await yard!).solids(x, z)];
   },
+  async trims(x, z) {
+    const trims = (await furnished(x, z)).trims(x, z),
+      { places, colors, surfaces } = trims;
+    return [trims, [places, colors, surfaces].map((a) => a.buffer as ArrayBuffer)];
+  },
   async floors(x, z) {
     await furnished(x, z);
     return [(await yard!).floors(x, z)];

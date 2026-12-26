@@ -65,6 +65,17 @@ export function wreckage(
       }
       return loudest;
     },
+    /** Chips of brick that come off a wall. `out` points away from it. */
+    crumbs(at: readonly [number, number, number], out: readonly [number, number], hard: number) {
+      air.shower({
+        at,
+        spread: [0.6, 0.4],
+        way: [out[0] * hard * 0.25, 1.2, out[1] * hard * 0.25],
+        wild: 1.2 + hard * 0.1,
+        floor: ground(at[0], at[2]) + 0.01,
+        ...bits.stone!,
+      });
+    },
     /** Goes on for a moment. Says how much came to rest, or nothing while all lies still. */
     advance(dt: number) {
       const flows = water.advance(dt),

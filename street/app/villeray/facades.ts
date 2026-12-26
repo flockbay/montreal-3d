@@ -6,6 +6,7 @@ import { fineness, pixelAt } from "./pieces.ts";
 import { once } from "./uploads.ts";
 import { takeSnow } from "./snowfall.ts";
 import { frontShrubs } from "./driving/frontShrubs.ts";
+import { frontTrims } from "./driving/frontTrims.ts";
 import { yardFences } from "./driving/yardFences.ts";
 import type { Breaker } from "./driving/breaking.ts";
 import type { Rows, YardKind, YardRun } from "./yardBars.ts";
@@ -14,6 +15,8 @@ import type { Face, Roof, Point } from "./geo";
 import type { ShopFront } from "./shopFronts";
 
 type XYZ = [number, number, number];
+/** Parts of a front that a blow can take. A hand is what one holds along a stair. */
+export type Loose = "window" | "door" | "rail" | "post" | "hand";
 export type Drive = [x: number, width: number, floor: number, run?: number];
 export type Drawing = {
   name: string;
@@ -92,6 +95,8 @@ export type Drawing = {
   plants?: [string, number, number, number, string, string][];
   // Drawn in full, stairs included.
   full?: boolean;
+  /** What a blow can take: a kind, its number, and its first and last box and rod. */
+  loose?: [Loose, number, number, number, number, number][];
   flight: [XYZ, XYZ][];
   // The colour of the treads, whether boards close the gaps between them, and the colour of the rails.
   stair?: [string, boolean, string?];
@@ -378,8 +383,8 @@ export type Note = {
   place?: Point;
   /** The thickness of each box, from the thickest down. */
   thick?: Float32Array;
-  /** Where the bars of each yard fence lie. */
-  fences?: Rows;
+  /** Where the bars of each yard fence lie, and those of what a blow can take off a front. */
+  bars?: Rows;
   /** Whether it is drawn without the feet of its boxes. */
   footless?: boolean;
   side?: { planes: Plane[]; crest: number; all: number };
@@ -469,6 +474,7 @@ export function frontages(
     both: painted(T.DoubleSide),
   };
   const torn = yardFences(looks.treads),
+    trims = frontTrims(looks.treads),
     shrubs = frontShrubs();
   // Leaves of the shrubs along the fronts, once the gardens have grown them.
   let foliage: { shape: T.BufferGeometry; leaves: T.Material } | undefined,
@@ -490,8 +496,11 @@ export function frontages(
       } else mesh.material = looks[name];
       if (mesh.isInstancedMesh)
         for (const a of [mesh.instanceMatrix, mesh.instanceColor!]) once(a);
-      const { thick, footless, side, fences } = (mesh.userData.note ?? {}) as Note;
-      if (fences) torn.watch(mesh, fences);
+      const { thick, footless, side, bars } = (mesh.userData.note ?? {}) as Note;
+      if (bars) {
+        torn.watch(mesh, bars);
+        trims.watch(mesh, bars);
+      }
       if (thick) {
         thicknesses.set(mesh, thick);
         mesh.onBeforeShadow = skipFinest;
@@ -735,6 +744,7 @@ export function frontages(
     /** A piece of what falls from them. */
     sample: torn.sample,
     shrubs,
+    trims,
     focus,
     horizon,
     advance,

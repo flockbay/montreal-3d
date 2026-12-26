@@ -90,7 +90,8 @@ export function breaker(rubble: Rubble, luck: () => number = Math.random) {
   const torn = new Map<Barrier, Tear>(),
     gone = new Map<unknown, Pick<Thing, "show">>(),
     leaning = new Map<unknown, { fall: Fall; lots: Lot[] }>(),
-    fallen = new Map<unknown, Fall>();
+    fallen = new Map<unknown, Fall>(),
+    bent = new Map<unknown, () => void>();
   let lies: Round[] | undefined;
   /** The way a car pushes what it met, one metre long. */
   const wayOf = ({ by, at }: Broken): Point => {
@@ -143,6 +144,12 @@ export function breaker(rubble: Rubble, luck: () => number = Math.random) {
         u = v;
       }
       return holes;
+    },
+    /** Whether something was knocked off its feet. */
+    gone: (key: unknown) => gone.has(key),
+    /** Keeps that something was bent, and how it is straightened for a new game. Later it can still break. */
+    bend(key: unknown, mend: () => void) {
+      bent.set(key, mend);
     },
     /** Knocks something off its feet. */
     fell(thing: Thing, one: Broken) {
@@ -212,8 +219,10 @@ export function breaker(rubble: Rubble, luck: () => number = Math.random) {
       rubble.clear();
       for (const barrier of torn.keys()) barrier.show(true);
       for (const thing of gone.values()) thing.show(true);
+      for (const mend of bent.values()) mend();
       torn.clear();
       gone.clear();
+      bent.clear();
       leaning.clear();
       fallen.clear();
       lies = undefined;
