@@ -90,3 +90,16 @@ test("shapes that share their points know their size, whichever of them comes la
   assert.deepEqual(second.boundingSphere, first.boundingSphere);
   assert.ok(second.boundingBox.equals(first.boundingBox));
 });
+
+test("numbers that changed since their upload stay until the graphics chip has them too", () => {
+  const mesh = new T.Mesh(plate());
+  const { position } = mesh.geometry.attributes;
+  upload(mesh.geometry);
+  position.setX(0, 99);
+  position.needsUpdate = true;
+  lighten(mesh);
+  assert.ok(position.array, "the change is still to be sent");
+  assert.equal(mesh.geometry.attributes.uv.array, null, "nothing else waits");
+  position.onUploadCallback();
+  assert.equal(position.array, null);
+});
