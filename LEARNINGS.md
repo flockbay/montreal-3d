@@ -76,7 +76,7 @@ Within 20 m of the edge both builds work out the same axes, crosswalks, islands,
 
 **What changed in Villeray.** No home and no drawing. Beyond 30 m from the edge, only what stands in La Petite-Patrie left: 536 bins, 106 poles and their wires. The ground pictures were encoded again, and shades spread up to a few hundred metres from the edge mostly by a level or two of 255. The surroundings (`around.bin`, `streets.bin`) were built again, since they meet the ground of the map at its border.
 
-**Limitations.** In a viewer that shows one area at a time the far side of Jean-Talon now has the plain houses of the surroundings and none of its lamps, cars or signals: the files are made to be shown together. Only one pair of areas exists, and a corner where three meet is tested on made-up squares. The two ways without a walking signal lead over Jean-Talon beside Saint-Denis. One more pole stands in a rear gallery in La Petite-Patrie.
+**Limitations.** In a viewer that shows one area at a time the far side of Jean-Talon now has the plain houses of the surroundings and none of its lamps, cars or signals: the files are made to be shown together. Only one pair of areas exists, and a corner where three meet is tested on made-up squares. The two ways without a walking signal lead over Jean-Talon beside Saint-Denis. Three more poles stand in a rear gallery in La Petite-Patrie, 16 together with the homes drawn there from photos (`leftovers.mjs`).
 
 **Next test.** Build a third area that touches both, and see whether the corner fits without a change to the code.
 
