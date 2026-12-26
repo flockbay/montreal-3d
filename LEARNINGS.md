@@ -1385,6 +1385,8 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 
 **Next test.** Xavier drives through dusk on a phone.
 
+**Two flickers, seen in a recording of the live site on 25 December 2026.** Right across from the sun a rounding gave the sky a point that is no number, and the light meter darkened the whole picture for a frame. After dark the lamps went out for a frame or two: three.js sent the chip only the tiles added before the first frame, so the wide map stayed empty, and light of shops that changed threw out the tiles close by before new ones were ready. A drive of 40 seconds in WebKit that measures every frame had 214 leaps of brightness before and none by day, at dusk and at dawn after. At night three were left, all of a wall passing before the camera.
+
 <a id="broken-cars"></a>
 
 ## 2026-12-25 | Can crashes break a car part by part, each with its own way to drive, until it stops for good?
