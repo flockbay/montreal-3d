@@ -1,3 +1,5 @@
+import type { Post } from "./driving/obstacles";
+import type { Fronts } from "./driving/frontSolids";
 import { unpack, type Load } from "./freight.ts";
 import type { Drafter, Joiner } from "./facades.ts";
 import type { Seen } from "./homes.ts";
@@ -6,7 +8,6 @@ import type { Chunk } from "./outfit.ts";
 import type { Portrait } from "./shopPortraits";
 import { layout, type Layout } from "./landmarks/signs.ts";
 import { crew } from "./tasks.ts";
-import type { Wall } from "./driving/obstacles.ts";
 import type { Floor } from "./onfoot/frontFloors.ts";
 import type { Cover } from "./skyline.ts";
 import type { TownFiles } from "./town.ts";
@@ -28,7 +29,7 @@ export type MasonTasks = {
   /** The fronts of a region in outline. */
   outline: (region: string) => Load;
   /** Stairs, porches and fences in a square of fronts, as lines on the ground. */
-  solids: (x: number, z: number) => Wall[];
+  solids: (x: number, z: number) => Fronts & { posts: Post[] };
   /** What someone can stand on before the fronts of a square: treads, porches and balconies. */
   floors: (x: number, z: number) => Floor[];
   /** Buildings by block, plainly or with everything on them. */

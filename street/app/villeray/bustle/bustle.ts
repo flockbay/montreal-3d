@@ -9,7 +9,7 @@ import { busLanes, suits } from "./routes.ts";
 import { footways, onWay, type Footway } from "./footways.ts";
 import { pointAt } from "./path.ts";
 import { framesAt, type PeopleModels } from "./peopleModels.ts";
-import { streets, type Lane, type StreetPlan } from "./streets.ts";
+import { streets, type Lane, type StreetPlan, type Works } from "./streets.ts";
 import { swerve, traffic, type Mover, type Round } from "./traffic.ts";
 import { seenAs, walkers, type Walker } from "./walkers.ts";
 
@@ -48,6 +48,7 @@ export function bustle(
   luck: () => number = Math.random,
   /** Whether rented bicycles stand within so many metres. */
   docked: (x: number, z: number, room: number) => boolean = () => false,
+  works?: Works,
 ) {
   const cell = 16;
   const key = (i: number, j: number) => i * 4096 + j;
@@ -61,9 +62,9 @@ export function bustle(
     if (here) here.push(row);
     else parked.set(k, [row]);
   }
-  /** Whether a parked car or a rented bicycle stands within so many metres. */
+  /** Whether a parked car, a rented bicycle or the works of a street stand within so many metres. */
   function taken(x: number, z: number, room: number) {
-    if (docked(x, z, room)) return true;
+    if (docked(x, z, room) || works?.takes(x, z, room)) return true;
     const reach = 2.8 + room;
     for (let u = Math.floor((x - reach) / cell); u <= Math.floor((x + reach) / cell); u++)
       for (let v = Math.floor((z - reach) / cell); v <= Math.floor((z + reach) / cell); v++)
@@ -88,12 +89,13 @@ export function bustle(
     raised(x - room, z) ||
     raised(x, z + room) ||
     raised(x, z - room);
-  const network = streets(plan, (x, z, room) => taken(x, z, room) || kerbed(x, z, room));
+  const network = streets(plan, (x, z, room) => taken(x, z, room) || kerbed(x, z, room), works);
   const ways = footways(
     plan,
     network,
     town.paved,
-    (x, z) => !town.solid.posted(x, z, 0.35) && !docked(x, z, 0.3),
+    (x, z) => !town.solid.posted(x, z, 0.35) && !docked(x, z, 0.3) && !works?.takes(x, z, 0.3),
+    works?.barred,
   );
   const cars = traffic(
     network,
@@ -265,7 +267,7 @@ export function bustle(
           const a = shelter ? -0.5 : -0.35 - 0.3 * k,
             b = shelter ? 2 + k * 1.3 : 1 + k * 0.85;
           const spot: Point = [u + c * a - s * b, v + s * a + c * b];
-          if (town.under(...spot) !== "walk" || town.solid.posted(...spot, 0.3)) continue;
+          if (town.under(...spot) !== "walk" || !town.paved(...spot) || town.solid.posted(...spot, 0.3)) continue;
           w = people.post(nextSlot++, someone(...spot), spot, heading + (luck() - 0.5) * 1.2);
           w.gone = luck() * 20;
         }

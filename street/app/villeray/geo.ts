@@ -76,6 +76,7 @@ export type Place = {
   shop?: Shop;
   pole?: Pole;
   station?: import("./stationPlan").Station;
+  works?: import("./works/tell").Told;
   route?: Route;
   name: string;
   x: number;

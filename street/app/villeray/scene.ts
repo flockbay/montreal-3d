@@ -28,7 +28,10 @@ import type { Park } from "./park";
 import type { Outskirts } from "./outskirts";
 import { streetLife } from "./streetLife";
 import { stationPosts } from "./stationPlan";
+import { inShort, tell } from "./works/tell";
 import { backLanes } from "./lanes";
+import type { Breakables, Breaker } from "./driving/breaking";
+import { wreckage } from "./driving/wreckage";
 import {
   pickRoute,
   routeCenter,
@@ -490,6 +493,8 @@ export async function start(
     work,
     signal,
     seat,
+    streets.names,
+    light.direction,
   );
   world.add(life);
   const fronts = shopStreet(
@@ -557,7 +562,7 @@ export async function start(
     // What crashes throw about.
     embers: Sparks | undefined,
     debris: Aftermath | undefined,
-    fenced = false,
+    wreck: ReturnType<typeof wreckage> | undefined,
     things: ReturnType<typeof lightThings> | undefined;
   /** Where the player is, at the wheel or on foot. */
   const me = () => wheel?.at.me ?? foot?.me;
@@ -886,6 +891,18 @@ export async function start(
     if (left < 6 && !atTheEnd) notice("The map ends here for now");
     if (left < 6 || left > 60) atTheEnd = left < 6;
   }
+  type Seen = Parameters<typeof tell>[0];
+  const toldPlace = (works: Seen) => ({ x: works.site.x, z: works.site.z, name: works.site.site.permits[0].impact.street, works: tell(works) });
+  const read = new Set<string>();
+  /** Says what the works are that someone in the streets comes up to, once for each. */
+  function watchWorks() {
+    if (!wheel && !walking) return;
+    const { x, z } = target();
+    const next = life.worksNear(x, z, wheel ? 26 : 14).find(({ site }) => !read.has(site.site.id));
+    if (!next) return;
+    read.add(next.site.site.id);
+    notice(inShort(tell(next)));
+  }
   let close: (T.InstancedMesh & { approaches: Approach[] }) | undefined,
     center: Point = [Infinity, Infinity];
   const plateSheet = signSheet();
@@ -1081,6 +1098,7 @@ export async function start(
     }
     if (life.playing() && !paused) bustle(dt);
     watchBorder();
+    watchWorks();
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
     // Whether the viewer reached a new place, which is then dressed a little in each frame.
@@ -1250,6 +1268,35 @@ export async function start(
     if (architecture.eager() || arrived || turned || untidy || unscreened || work.waiting()) turn();
     busy = performance.now() - began;
   }
+  /** The parts of the scene that were not asked yet for what gives way in them. */
+  const unasked = new Set<(breaker: Breaker) => Breakables | undefined>([
+    lanes.breakables,
+    (breaker) => far?.park?.breakables(breaker),
+    life.breakables,
+  ]);
+  /** Puts what gives way in the path of the cars as soon as each part of the scene knows its own. */
+  function gatherBreakables() {
+    for (const part of unasked) {
+      const found = part(wreck!.breaker);
+      if (!found) continue;
+      unasked.delete(part);
+      roads!.fence(found.walls ?? []);
+      for (const post of found.posts ?? []) roads!.solid.post(post);
+      wreck!.expect(found.samples);
+      void poised(wreck!);
+    }
+  }
+  /** What was broken flies about and comes to rest. */
+  function crumble(dt: number) {
+    if (unasked.size) gatherBreakables();
+    const blow = wreck!.strike(roads!.solid.broken(), paths.snow.value > 0.5);
+    if (blow) {
+      heard?.breaks(blow.stuff, blow.hard);
+      if (!calm) wheel?.at.camera.shake(Math.min(9, blow.hard * 0.45));
+      changed = true;
+    }
+    if (wreck!.advance(dt)) light.renew();
+  }
   /** The traffic and the people go on for a moment. */
   function bustle(dt: number) {
     const { x, z } = me() ?? camera.position;
@@ -1260,6 +1307,7 @@ export async function start(
     }
     embers!.drift(dt);
     debris!.advance(dt, x, z);
+    crumble(dt);
     for (let i = 0; i < pile!.clashing; i++) {
       const clash = pile!.clashes[i];
       if (clash.a !== wheel?.at.car && clash.b !== wheel?.at.car) heard?.clash(clash, clash.hard);
@@ -1363,7 +1411,6 @@ export async function start(
     const { x, z } = who.me;
     roads!.approach(x, z);
     climb(x, z);
-    fenceYards();
     const [around, over] = gazed(hands?.right ?? [0, 0]);
     who.camera.lean(...gazedAt(-around, over));
     if (down) who.camera.look(0, 0);
@@ -1410,12 +1457,6 @@ export async function start(
     offer ??= foot.near(5);
     if (offer !== undefined && foot.enter(offer)) life.halt(offer);
   }
-  function fenceYards() {
-    const fences = !fenced && lanes.fences();
-    if (!fences) return;
-    fenced = true;
-    roads!.fence(fences.map(([a, b, c, d]) => [a, b, c, d]));
-  }
   /** One frame at the wheel. */
   function driveOn({ at, sound }: NonNullable<typeof wheel>, dt: number) {
     const held = (...names: string[]) =>
@@ -1439,12 +1480,11 @@ export async function start(
       Object.assign(controls, { pedal: at.pace > 0.6 ? -1 : 0, handbrake: true, wheel: 0 });
       if ((stopping += dt) > 5 || (Math.hypot(at.me.vx, at.me.vz) < 0.25 && !at.pushed.has(at.car))) return stepOut();
     }
-    fenceYards();
     const { knock, rested } = at.advance(dt, controls);
     const { gauges } = at,
       winter = paths.snow.value > 0.5;
     let hit = knock;
-    for (const [kind, row] of things!.struck(at.me)) {
+    for (const [kind, row] of [...things!.struck(at.me), ...life.struck(at.me)]) {
       life.knockOver(kind, row, at.me);
       hit = Math.max(hit, Math.abs(at.pace) * 0.35);
       sound.fell(kind, at.pace);
@@ -1573,12 +1613,27 @@ export async function start(
         ...solidPosts(street.things, data.trees, forest.records.map(([, girth]) => girth)),
         ...stationPosts(() => paths.snow.value > 0.5),
       ],
-      crew.solids,
+      undefined,
       (x, z) =>
         inside([x, z], data.jarry.pond) ||
         Boolean(far?.solid(x, z)),
       () => city && { ground: city.ground, reach: city.reach, holds: beyondZone },
     );
+    if (!timber) {
+      roads.ask((i, j) =>
+        crew.solids(i, j).then(({ walls, yards, posts }) => ({ posts, walls: [...walls, ...architecture.fences(yards, wreck!.breaker)] })),
+      );
+      roads.ask((i, j) => city && Promise.resolve({ posts: city.posts(i, j, 80) }));
+      roads.ask((i, j) => {
+        const park = far?.park;
+        if (!park) return;
+        return new Promise((done) => {
+          work.give(`playground ${i} ${j}`, (function* () {
+            done(yield* park.structures(i, j));
+          })());
+        });
+      });
+    }
     const onRoad = (x: number, z: number) => roads!.under(x, z) === "road";
     if (!timber) {
       // The photograph from above shows crowns, and one that hangs over the road has its trunk elsewhere.
@@ -1586,9 +1641,14 @@ export async function start(
         if (height > 1.5 && !onRoad(x, z) && !street.fleet.nearby(x, z, 3.2).length)
           roads.solid.post([x, z, trunkOf(height), { index, girth }]);
       air = fallout(phone);
-      timber = lumber(trees, air, roads.level);
+      timber = lumber(trees, air, roads.level, architecture.shrubs);
       await poised(air);
       world.add(air);
+      wreck = wreckage(phone, roads.level, air);
+      gatherBreakables();
+      wreck.expect([architecture.sample()]);
+      await poised(wreck);
+      world.add(wreck);
       changed = true;
     }
     const car =
@@ -1680,6 +1740,7 @@ export async function start(
     heard?.stop();
     heard = undefined;
     roads?.solid.stand();
+    wreck?.mend();
     if (timber?.stand()) light.renew();
     if (!life.playing()) return;
     pile?.end();
@@ -2060,6 +2121,11 @@ export async function start(
           inspect(pole);
           return;
         }
+      }
+      const works = life.works(ray.ray, hit?.distance ?? Infinity);
+      if (works) {
+        select(toldPlace(works));
+        return;
       }
       const station = life.rented(ray.ray, hit?.distance ?? Infinity);
       if (station) {

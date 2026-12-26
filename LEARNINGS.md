@@ -19,6 +19,42 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Next test.** Give the taxi stand and the bus stops their own waiting vehicles, and measure a real iPhone.
 
+<a id="things-that-give-way"></a>
+## 2026-12-25 | What can a car still drive through, and what should break instead?
+
+**Question.** Xavier drove through benches, hedges and school fences. Which drawn things stop nothing, and which should give way?
+
+**Method.** [`inventory.mjs`](street/inventory.mjs) samples everything drawn between 0.3 and 1 m above the ground in squares of 25 cm, and asks the solids of the game what a bumper meets there. A place that no car can reach counts as what surrounds it. Homes are sampled on one square of the map in four, the rest whole.
+
+**Outcome.** Before, 194 playgrounds, 322 park benches, 851 garden beds and all 63 wire fences of schools and parks were air. Now each kind has a strength in [`strength.ts`](street/app/villeray/driving/strength.ts): an energy that breaks it and a weight that the car has to carry along. A car breaks it when it is fast enough for that energy, and keeps the speed that is left. Fences go bay by bay, and the bays beside a hole lean over. The pieces keep their own material in [`rubble.ts`](street/app/villeray/driving/rubble.ts), one drawing for each material, whose points move on the processor and cost nothing once they lie still. Landmark stairs and playground frames get their solids traced from the drawn triangles ([`traced.ts`](street/app/villeray/driving/traced.ts)).
+
+**What failed.** Heavy tubs slid 86 m until the ground scraped 7 m/s² off them. Thin boards stood balanced on an edge until they were tipped over. Flying park benches were glaring white, because their colours are bytes that stand for shares and were copied as plain numbers. Tracing every hollow block gave 28 walls, so only what can be reached from outside counts.
+
+**Cost.** While a car rams a pool fence, 0.13 ms a frame on average on the mini, and about 0.5 ms with the processor slowed four times. JavaScript memory of a phone at the wheel grows by about 10 MB, buffers of the graphics chip by nothing.
+
+**Limitations.** Iron fences of the landmarks stand like walls. Church stairs stop someone on foot too, because nobody can climb them yet. The outer 40 cm of a deep hedge lets a bumper in. What lies about does not stop anyone. The water jet is silent, for want of a licensed sound. No real phone took part.
+
+**Next test.** Let the landmark fences break, and drive this on a real iPhone.
+<a id="street-works"></a>
+## 2026-12-25 | Which street works does open data really give, and is it enough to build them?
+
+Every source was fetched, not read about. Only one is usable here, and it is good: [Entraves et travaux en cours](https://donnees.montreal.ca/dataset/info-travaux) of the city (CC BY 4.0, daily, open to browsers), two lists joined by permit number. They give a point, dates, hours, a reason, the contractor, and per street the stretch, the lane and sidewalks closed and a width in steps of 3 m. Private works, Hydro-Québec, Énergir and the CSEM ask for the same permits, so they are in it.
+
+| Source | State on 25 December 2026 |
+|---|---|
+| City permits, in the built zone | 6 active in December 2026, 27 in February 2026, 70 in August 2025, 97 in June 2024 |
+| City feed in real time (CIFS) | answers 404 |
+| Québec 511, ministry works | 48 in the province, none in the zone |
+| 311 requests, building permits | large and open, but say nothing about a closed street |
+| Water main repairs, Escouade mobilité | stopped in 2018 and 2021 |
+| Hydro-Québec, Énergir, CSEM | outages, or nothing in machine form |
+
+- *Outcome.* [Shared rules](street/app/villeray/works/places.ts) put 66 sites from the 70 permits of 8 August 2025 on their block and side, and 8 from the 6 of today. Four permits for a back lane, and seven stretches of other permits that the map does not have as a block, are left out. Lanes, parked cars, bicycles and walkers go around by the same shapes that are drawn. In winter the page asks the city for today's list and falls back on the kept one after 4 s.
+- *Traps.* The dates are local days written as UTC, 4 to 5 h early. The portal keeps no past lists: only three copies exist in the Internet Archive, none from summer 2026, so summer shows 2025 and says so.
+- *Cost.* In turns with and without the works: no difference in graphics time beyond the noise (about 8 ms on the desktop, 5 ms in a phone-sized window), three more shader programs, 5 to 10 MB. A change of season while driving stops the picture for up to a second, because the traffic is laid out again. A getter handed to `Object.assign` is read once and never again: it hid the crews and the walls of the works until a picture was looked at.
+- *Limits.* The length of a site comes from the kind of work, the side from a point that is often mid-street (then the right side), and the trade from the contractor's name when the reason is "Autre". Cones, machines and crews are arranged by rule. The pattern of drums and barricades was not checked against Tome V.
+- *Next test.* Keep a copy of both lists every month, then compare a site with a dated street photo.
+
 <a id="on-foot"></a>
 ## 2026-12-25 | Can the driver get out, walk about and take any parked car, without a pop or a sliding foot?
 

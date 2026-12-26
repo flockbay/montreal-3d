@@ -44,6 +44,9 @@ export type Beyond = {
 const mapped: Point = [2048, 1792],
   edge: Point = [2040, 1784];
 
+/** What stands in a square of the map, asked for as a car gets near. Nothing means that it is not known yet. */
+export type Source = (i: number, j: number) => Promise<{ walls?: Wall[]; posts?: Post[] }> | undefined;
+
 /** The town as a driver meets it: what is under the wheels and what stands in the way. */
 export function drivenTown(
   plan: TownPlan,
@@ -74,11 +77,14 @@ export function drivenTown(
     return false;
   };
   const built = new Set<unknown>(),
-    asked = new Set<string>();
+    asked = new Set<string>(),
+    sources: Source[] = [async (i, j) => ({ walls: await fronts(i, j) })];
   const yard = 80;
   const over = (x: number, z: number, [u, v]: Point) => Math.abs(x) > u || Math.abs(z) > v;
   return {
     solid,
+    /** Has the car ask here too for what stands in the squares around it. */
+    ask: (source: Source) => void sources.push(source),
     closed: (x: number, z: number) => over(x, z, beyond()?.reach ?? edge) || closed(x, z),
     fence(walls: Iterable<Wall>) {
       for (const w of walls) solid.wall(w);
@@ -95,14 +101,21 @@ export function drivenTown(
       for (const dx of [-30, 30])
         for (const dz of [-30, 30]) {
           const i = Math.floor((x + dx) / yard),
-            j = Math.floor((z + dz) / yard),
-            key = i + "," + j;
-          if (asked.has(key)) continue;
-          asked.add(key);
-          fronts(i, j).then(
-            (walls) => walls.forEach((w) => solid.wall(w)),
-            () => asked.delete(key),
-          );
+            j = Math.floor((z + dz) / yard);
+          sources.forEach((source, n) => {
+            const key = [i, j, n].join();
+            if (asked.has(key)) return;
+            const answer = source(i, j);
+            if (!answer) return;
+            asked.add(key);
+            answer.then(
+              ({ walls, posts }) => {
+                walls?.forEach((w) => solid.wall(w));
+                posts?.forEach((p) => solid.post(p));
+              },
+              () => asked.delete(key),
+            );
+          });
         }
     },
     under(x: number, z: number): Ground {

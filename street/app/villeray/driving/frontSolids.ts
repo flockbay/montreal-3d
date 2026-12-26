@@ -1,6 +1,7 @@
 import * as T from "three";
 import { frontageFrame, strides, type Drawing } from "../facades.ts";
-import { yardRuns, type Streets } from "../joinery.ts";
+import { yardRun, yardRuns, type Streets } from "../joinery.ts";
+import type { YardRun } from "../yardBars.ts";
 import type { Wall } from "./obstacles.ts";
 
 type Height = (x: number, z: number) => number;
@@ -8,16 +9,20 @@ type Height = (x: number, z: number) => number;
 const hood = 1.1,
   floor = 0.35;
 
+/** Stairs and porches, which stand, and the fences, low walls and hedges of the yards. */
+export type Fronts = { walls: Wall[]; yards: YardRun[] };
+
 /** What stands before these fronts and stops a car, as lines on the ground: stairs, porches and fences. */
 export function frontSolids(
   drawings: Drawing[],
   ground: Height,
   streets: Streets,
   height: Height,
-): Wall[] {
+): Fronts {
   const p = new T.Vector3(),
     q = new T.Vector3();
-  return drawings.flatMap((d) => {
+  const found: Fronts = { walls: [], yards: [] };
+  for (const d of drawings) {
     const frame = frontageFrame(
       d,
       ground((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2),
@@ -45,11 +50,9 @@ export function frontSolids(
         edge([right, 0, 0], [right, 0, front]),
       ];
     });
-    const fences = (d.yard ?? []).flatMap((part) =>
-      part[0] === "hedge"
-        ? []
-        : yardRuns(part, d, frame, streets, height).map(([a, b]) => line(a, b)),
-    );
-    return [...steps, ...porches, ...fences];
-  });
+    found.walls.push(...steps, ...porches);
+    for (const part of d.yard ?? [])
+      for (const [a, b] of yardRuns(part, d, frame, streets, height)) found.yards.push(yardRun(part, frame, a, b));
+  }
+  return found;
 }

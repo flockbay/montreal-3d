@@ -34,6 +34,8 @@ export function footways(
   paved: (x: number, z: number) => boolean,
   /** Whether a walker fits there, clear of posts and bins. */
   clear: (x: number, z: number) => boolean,
+  /** Whether a sidewalk is closed, so that people take the other one. */
+  barred: (axis: number, side: 1 | -1) => boolean = () => false,
 ) {
   const { nodes, arms, ends, parts, turns } = town;
   const corner = (axis: number, end: 0 | 1, side: 1 | -1) =>
@@ -313,9 +315,9 @@ export function footways(
     onward.set(id, list);
     const along = id < 0 ? undefined : startingAt(id);
     if (!along) return list;
-    list.push({ way: along, back: along.ends[1] === id });
     const axis = id >> 2,
       end = ((id >> 1) & 1) as 0 | 1;
+    if (!barred(axis, id & 1 ? 1 : -1)) list.push({ way: along, back: along.ends[1] === id });
     const node = nodeOf(id);
     const marked = paintedBy(endOf(id));
     for (const { ways } of marked) {
@@ -390,7 +392,7 @@ export function footways(
         for (let s = 0; s <= long; s += 25) {
           const [u, v] = axisPoint(points, s, 0);
           if (Math.hypot(u - x, v - z) <= reach)
-            return [...sidewalk(axis, 1).ways, ...sidewalk(axis, -1).ways];
+            return ([1, -1] as const).flatMap((side) => (barred(axis, side) ? [] : sidewalk(axis, side).ways));
         }
         return [];
       });

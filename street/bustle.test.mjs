@@ -210,9 +210,9 @@ const plan = JSON.parse(gunzipSync(readFileSync("public/district/district.bin"))
 const { covers, drivenTown } = await import("./app/villeray/driving/town.ts");
 const { footways, onWay } = await import("./app/villeray/bustle/footways.ts");
 const { seenAs, walkers } = await import("./app/villeray/bustle/walkers.ts");
-const { solidPosts } = await import("./app/villeray/driving/posts.ts");
+const { sidewalkThings, solidPosts } = await import("./app/villeray/driving/posts.ts");
 const onWalk = covers(plan.walk);
-const posts = [...solidPosts(life, plan.trees)];
+const posts = [...solidPosts(life, plan.trees), ...sidewalkThings(life).posts];
 const cells = new Map();
 for (const p of posts) {
   const k = `${Math.floor(p[0] / 8)},${Math.floor(p[1] / 8)}`;
@@ -238,7 +238,7 @@ const city = () =>
   drivenTown(
     { ...plan, unwalked: life.unwalked },
     (x, z) => houses.get(`${Math.floor(x / 32)},${Math.floor(z / 32)}`) ?? [],
-    solidPosts(life, plan.trees),
+    posts,
   );
 const { paved } = city();
 const feet = footways(life, town, paved, (x, z) => !post(x, z, 0.35));

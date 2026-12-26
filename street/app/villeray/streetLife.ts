@@ -1,3 +1,5 @@
+import type { Breakables, Breaker } from "./driving/breaking";
+import { sidewalkThings } from "./driving/posts";
 import { bikeStands } from "./streetStands";
 import * as T from "three";
 import { unpacked } from "./unpacked";
@@ -27,11 +29,16 @@ import type { Passer } from "./driving/passing";
 import { crowd, type Crowd } from "./bustle/crowd";
 import { hero, type Hero, type Person } from "./bustle/folk";
 import { signalLamps } from "./bustle/lamps";
-import type { DrivenTown } from "./driving/town";
-import { light, tumble, type Light, type Spot } from "./driving/loose";
+import { covers, type DrivenTown } from "./driving/town";
+import { light, lightThings, tumble, type Light, type Spot, type StreetThing } from "./driving/loose";
 import type { Body } from "./driving/car";
 import { bikeShare } from "./stations";
 import { crowds, onGround } from "./stationPlan";
+import { worksOf, type SeasonWorks } from "./works/season";
+import { crews, type Crews } from "./works/crew";
+import type { Job } from "./works/setup";
+import { worksites, type Worksites } from "./works/worksites";
+import type { Named } from "./works/places";
 
 export type Life = Outfit &
   Surface & {
@@ -57,6 +64,9 @@ export function streetLife(
   signal: AbortSignal,
   /** Where the view starts, which then need not wait for the rest of the district. */
   first?: Point,
+  /** What the streets are called, to find those that the city names. */
+  names: Named[] = [],
+  sun = new T.Vector3(0, 1, 0),
 ) {
   const group = new T.Group();
   const ground = (x: number, z: number) => pavementHeight(heights, x, z);
@@ -119,6 +129,8 @@ export function streetLife(
           (walking && Math.abs(ridden?.pace ?? 0) < 4 ? crowded : undefined),
       );
     rented?.follow(eye);
+    yards?.follow(eye);
+    gather();
     if (!things || !road || !view) return;
     const [x, z, range] = view;
     things.visible = road.details.visible = range < close;
@@ -147,14 +159,14 @@ export function streetLife(
   function touch(x: number, z: number) {
     contacts.visible = Boolean(cars) && view![2] < close * 1.6;
     if (!cars || !contacts.visible) return;
-    const now = [Math.round(x / 6), Math.round(z / 6), cars.stirs, snow.value, flying.length, landed ? 1 : 0].join();
+    const now = [Math.round(x / 6), Math.round(z / 6), cars.stirs(), snow.value, flying.length, landed ? 1 : 0].join();
     if (now === touched) return;
     touched = now;
     const reach = phone ? 70 : 130;
     const strength = 1 - 0.3 * snow.value;
     contacts.set([
       ...cars.around(x, z, reach).map((c) => underCar(c, strength)),
-      ...dark.filter(
+      ...[...dark, ...under].filter(
         ([u, , v]) =>
           Math.abs(u - x) < reach * 0.6 &&
           Math.abs(v - z) < reach * 0.6 &&
@@ -164,6 +176,110 @@ export function streetLife(
     ]);
   }
   let solid: Life | undefined;
+  // The works in the streets, for the snowy and for the green half of the year.
+  let yards: Worksites | undefined,
+    snowy: boolean | undefined,
+    listed: SeasonWorks | undefined,
+    loose: ReturnType<typeof lightThings> | undefined,
+    around: DrivenTown | undefined,
+    walled: unknown;
+  // Those who work there, fetched when someone first comes near.
+  let bodies: Promise<void> | undefined,
+    workers: Crowd<Job> | undefined,
+    gangs: Crews | undefined;
+  /** Draws the crews near the eye, who only move while someone plays. */
+  function gather() {
+    if (!yards || !sight || !view) return;
+    const seen = view[2] < close * 1.6 && yards.around(eye.x, eye.z, workersFar).length > 0;
+    if (workers) {
+      workers.visible = seen;
+      if (seen) workers.draw(gangs!.figures(eye.x, eye.z, workersFar), eye, sight, sun);
+      return;
+    }
+    if (!seen) return;
+    bodies ??= crowd<Job>(phone, signal, ["crew", "crew"])
+      .then(async (made) => {
+        await poised(made);
+        signal.throwIfAborted();
+        group.add((workers = made));
+        gangs = crews(made.models, (x, z, raised) => (raised ? kerb : ground)(x, z));
+        gangs.send(yards!.sites());
+        gather();
+        changed(false);
+      })
+      .catch((e) => {
+        if (!signal.aborted) console.warn("Street crews unavailable", e);
+      });
+  }
+  const workersFar = phone ? 90 : 150;
+  const known = new Map<boolean, Promise<SeasonWorks>>();
+  const last: { x: number; z: number; car?: number } = { x: 0, z: 0 };
+  /** Shows the works of the season, once the streets are there. */
+  async function dress(winter: boolean) {
+    snowy = winter;
+    if (!solid || !cars) return;
+    if (!known.has(winter)) {
+      const raised = covers(solid.islands.map(([kerb]) => [kerb]));
+      known.set(winter, worksOf(winter, solid.axes, names, raised, signal));
+    }
+    const now = await known.get(winter)!;
+    if (!yards) {
+      const made = await worksites(ground, snow, mirror, phone);
+      if (signal.aborted) return made.dispose();
+      await poised(made);
+      if (yards) made.dispose();
+      else group.add((yards = made));
+    }
+    if (signal.aborted || snowy !== winter || listed === now) return;
+    listed = now;
+    // Those on their way stop, and set out again around the works.
+    about?.rest();
+    yards.show(now.sites);
+    gangs?.send(now.sites);
+    const { fleet } = cars;
+    // Those that made way for the other season's works stand in their places again first.
+    cars.makeWay([], []);
+    const taken = new Set(now.sites.flatMap((w) => fleet.nearby(w.x, w.z, w.reach + 14)));
+    cars.makeWay(
+      [...taken].filter((n) => {
+        const [x, , z] = fleet.row(n);
+        return n !== ridden?.car && yards!.clears(x, z);
+      }),
+      now.sites.flatMap((w) => w.cars),
+    );
+    loose = lightThings(yards.light());
+    under = yards.contacts();
+    touched = "";
+    if (about) {
+      about = undefined;
+      live();
+      if (playing) about!.start(last.x, last.z, last.car);
+    }
+    arrange();
+    changed(true);
+  }
+  let under: Contact[] = [];
+  /** Sets everyone on the streets as they are now. */
+  function live() {
+    const town = around!;
+    if (yards && walled !== yards.sites()) {
+      walled = yards.sites();
+      town.fence(yards.walls());
+    }
+    about = bustle(
+      solid!,
+      cars!.fleet,
+      cars!.restless,
+      town,
+      many,
+      () => snow.value > 0.5,
+      Math.random,
+      onGround,
+      yards?.passing(),
+    );
+    if (folk) about.populateWith(folk.models);
+    return about;
+  }
   async function load() {
     const [file, faces, sights] = await Promise.all([
       fetch("/district/streetlife.bin", { signal }),
@@ -284,6 +400,10 @@ export function streetLife(
     solid = { ...life, signs: plan.posts };
     arrange();
     changed(true);
+    if (snowy !== undefined)
+      dress(snowy).catch((e) => {
+        if (!signal.aborted) console.warn("Street works unavailable", e);
+      });
     return bikeStands(life);
   }
   const bikes = load().catch((e) => {
@@ -294,6 +414,8 @@ export function streetLife(
     cars?.dispose();
     things?.dispose();
     rented?.dispose();
+    yards?.dispose();
+    workers?.dispose();
     road?.dispose();
     mirror.dispose();
     folk?.dispose();
@@ -343,12 +465,33 @@ export function streetLife(
     street() {
       return cars && solid && { fleet: cars.fleet, things: solid };
     },
+    /** What a car can knock over on the sidewalks, once it is there. */
+    breakables(breaker: Breaker): Breakables | undefined {
+      const outfit = things;
+      if (!solid || !outfit) return;
+      return {
+        ...sidewalkThings(solid, (kind, row, one) =>
+          breaker.fell({ key: kind + row.join(), heading: row[2] ?? 0, ...outfit.knock(kind, row) }, one),
+        ),
+        samples: outfit.samples(),
+      };
+    },
     /** The station of rented bicycles that a look meets first. */
     rented: (ray: T.Ray, limit: number) => rented?.pick(ray, limit),
+    /** The street works that a look meets first. */
+    works: (ray: T.Ray, limit: number) => {
+      const site = yards?.pick(ray, limit);
+      return site && { site, date: listed!.date, live: listed!.live };
+    },
+    /** The street works within so many metres, nearest first. */
+    worksNear: (x: number, z: number, reach: number) =>
+      (yards?.around(x, z, reach) ?? []).map((site) => ({ site, date: listed!.date, live: listed!.live })),
+    /** Takes what a car touches of the street works out of its way. */
+    struck: (by: Body) => loose?.struck(by) ?? [],
     /** Sends something light flying before a car. */
     knockOver(kind: Light, row: Spot, by: Body) {
       if (!things) return;
-      const shape = things.loosen(kind, row);
+      const shape = yards?.holds(kind) ? yards.loosen(kind, row) : things.loosen(kind as StreetThing, row);
       group.add(shape);
       flying.push({
         shape,
@@ -380,18 +523,11 @@ export function streetLife(
     /** Fills the streets around a place with traffic and people, who then go about by themselves. */
     async wake(town: DrivenTown, x: number, z: number, car: number) {
       if (!cars || !solid || playing) return;
-      if (!about) {
-        about = bustle(
-          solid,
-          cars.fleet,
-          cars.restless,
-          town,
-          many,
-          () => snow.value > 0.5,
-          Math.random,
-          onGround,
-        );
-        const lit = signalLamps(about.turns.values(), kerb, phone ? 40 : 60);
+      around = town;
+      Object.assign(last, { x, z, car });
+      if (!about) live();
+      if (!lamps) {
+        const lit = signalLamps(about!.turns.values(), kerb, phone ? 40 : 60);
         lit.visible = false;
         lamps = lit;
         await poised(lit);
@@ -402,7 +538,7 @@ export function streetLife(
         });
       }
       playing = true;
-      about.start(x, z, car);
+      about!.start(x, z, car);
       lamps!.visible = bikesAbout.visible = true;
       if (folk) folk.visible = true;
     },
@@ -480,6 +616,7 @@ export function streetLife(
     ) {
       if (!cars || !about || !playing) return [];
       ridden = ride;
+      Object.assign(last, { x, z, car: ride?.car });
       self = who;
       if (ride || who) landed = undefined;
       const honks = about.advance(dt, x, z, ride, (...at) => seen.sees(...at), pile);
@@ -516,6 +653,8 @@ export function streetLife(
           : []),
       ]);
       folk?.draw(figures, eye, seen, sun);
+      gangs?.advance(dt, ride?.me);
+      gather();
       if (star) {
         star.visible = Boolean(who);
         if (who) star.draw([who], eye, seen, sun);
@@ -533,6 +672,11 @@ export function streetLife(
         .show(sky, season === "winter" ? 1 : 0)
         .catch(() => console.warn("Reflections unavailable"));
       rented?.follow(eye);
+      const winter = season === "winter";
+      if (winter !== snowy)
+        dress(winter).catch((e) => {
+          if (!signal.aborted) console.warn("Street works unavailable", e);
+        });
     },
   });
 }

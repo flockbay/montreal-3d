@@ -1165,6 +1165,43 @@ export default function Viewer() {
           </div>
         </div>
       )}
+      {selection?.works && (
+        <div className={s.card}>
+          <button
+            className={s.close}
+            aria-label="Dismiss street works"
+            onClick={() => pick(null)}
+          >
+            <Icon id="close" />
+          </button>
+          <small>Street works</small>
+          <h2 lang="fr">{selection.works.street}</h2>
+          <strong>{selection.works.what}</strong>
+          <p>{selection.works.when}</p>
+          {selection.works.by && <p lang="fr">{selection.works.by}</p>}
+          {selection.works.closes && <p>{selection.works.closes}</p>}
+          {selection.works.between && <p lang="fr">{selection.works.between}</p>}
+          <p className={s.credits}>
+            {selection.works.guessed &&
+              "The city does not say what kind of work it is; the name of the firm suggests this. "}
+            {selection.works.permits.length > 1 ? "Permits " : "Permit "}
+            {selection.works.permits.join(", ")}, from{" "}
+            <a
+              href="https://donnees.montreal.ca/dataset/info-travaux"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Ville de Montréal, street works
+            </a>{" "}
+            (CC BY 4.0): {selection.works.source}. Place, dates and closure are
+            the city&apos;s. The people, the machines and how they stand are
+            invented.
+          </p>
+          <div className={s.actions}>
+            <button onClick={() => pick(null)}>Back to map</button>
+          </div>
+        </div>
+      )}
       {selection?.station && (
         <div className={s.card}>
           <button
