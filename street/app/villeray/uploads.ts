@@ -92,6 +92,8 @@ export function sphereOf(points: Points, box: T.Box3) {
   return new T.Sphere(center, Math.sqrt(far));
 }
 
+/** The size of points that several shapes may share, and which only the first of them can still read. */
+const sizes = new WeakMap<Points, { box: T.Box3; sphere: T.Sphere }>();
 /**
  * Shapes that never change need no second copy in memory. Those that do change say so
  * with a dynamic usage. A lost graphics context cannot be filled again after this.
@@ -107,6 +109,11 @@ export function lightenShape(geometry: T.BufferGeometry, traced = false) {
     if (!geometry.boundingBox) geometry.boundingBox = boxOf(position);
     if (!geometry.boundingSphere)
       geometry.boundingSphere = sphereOf(position, geometry.boundingBox);
+    sizes.set(position, { box: geometry.boundingBox, sphere: geometry.boundingSphere });
+  } else {
+    const size = sizes.get(position);
+    geometry.boundingBox ??= size?.box.clone() ?? null;
+    geometry.boundingSphere ??= size?.sphere.clone() ?? null;
   }
   for (const [name, held] of Object.entries({ index, ...attributes })) {
     const a = held instanceof T.InterleavedBufferAttribute ? held.data : held;
