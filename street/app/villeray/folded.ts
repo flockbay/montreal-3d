@@ -59,20 +59,25 @@ function later(count: number, size: number, open: () => Float32Array) {
   });
   return attribute;
 }
-export const placesOf = ({ places, held }: Folded) =>
-  later(places.length / held.length, 16, () => {
-    const many = held.length,
-      count = places.length / many,
-      full = new Float32Array(count * 16);
-    for (let i = 0; i < count; i++) {
-      full.set(plain, 16 * i);
-      for (let k = 0; k < many; k++) full[16 * i + held[k]] = places[i * many + k];
-    }
-    return full;
-  });
-export const tintsOf = ({ all, which }: NonNullable<Folded["tints"]>) =>
-  later(which.length, 3, () => {
-    const full = new Float32Array(which.length * 3);
-    for (let i = 0; i < which.length; i++) for (let k = 0; k < 3; k++) full[3 * i + k] = all[3 * which[i] + k];
-    return full;
-  });
+/** Writes out some of the places, from the `at`th place of a list on. */
+export function writePlaces({ places, held }: Folded, from: number, count: number, into: Float32Array, at = 0) {
+  const many = held.length;
+  for (let i = 0; i < count; i++) {
+    const to = 16 * (at + i),
+      own = many * (from + i);
+    for (let k = 0; k < 16; k++) into[to + k] = plain[k];
+    for (let k = 0; k < many; k++) into[to + held[k]] = places[own + k];
+  }
+  return into;
+}
+type Tints = NonNullable<Folded["tints"]>;
+export function writeTints({ all, which }: Tints, from: number, count: number, into: Float32Array, at = 0) {
+  for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) into[3 * (at + i) + k] = all[3 * which[from + i] + k];
+  return into;
+}
+export function placesOf(folded: Folded) {
+  const count = folded.places.length / folded.held.length;
+  return later(count, 16, () => writePlaces(folded, 0, count, new Float32Array(count * 16)));
+}
+export const tintsOf = (tints: Tints) =>
+  later(tints.which.length, 3, () => writeTints(tints, 0, tints.which.length, new Float32Array(tints.which.length * 3)));

@@ -201,11 +201,10 @@ serve<MasonTasks>({
     const { group, things, cover } = walls.full(key);
     const [load, transfer] = sent(group);
     const chunks = chunksOf(things);
-    for (const { packed } of chunks)
-      transfer.push(
-        packed.matrices.buffer as ArrayBuffer,
-        packed.colors.buffer as ArrayBuffer,
-      );
+    if (chunks.length) {
+      const { places, tints } = chunks[0].packed.block;
+      transfer.push(...[places, tints.all, tints.which].map((list) => list.buffer as ArrayBuffer));
+    }
     transfer.push(cover.buffer as ArrayBuffer);
     return [{ load, chunks, cover }, transfer];
   },

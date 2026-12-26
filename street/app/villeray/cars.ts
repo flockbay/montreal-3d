@@ -53,7 +53,7 @@ export const isCab = (paint: number) => ((paint % 1) * 37) % 1 < cabs;
 const storeWidth = 1024;
 type Mesh = NonNullable<CarModel["levels"]>[0];
 /** A few rows of a picture that go into a larger one. */
-type Parcel = { from: T.DataTexture; into: T.DataTexture; row: number };
+type Parcel = { from: () => T.DataTexture; into: T.DataTexture; row: number };
 
 function numbers(data: Int16Array | Uint16Array, wide: 1 | 4) {
   const made = new T.DataTexture(
@@ -114,13 +114,20 @@ function shapeStore(models: CarModel[], level: number) {
     spans: lists.starts.flatMap((start, m) => [start, rooms[m][1], rooms[m][2]]),
     /** What has to be sent for a model that has come. */
     parcels(m: number, shape: Mesh): Parcel[] {
-      const own = new Int16Array(rowsFor(rooms[m][0] * 2) * storeWidth * 4),
-        list = new Uint16Array(rowsFor(rooms[m][1] + rooms[m][2]) * storeWidth);
-      own.set(shape.vertices);
-      listed(shape, list, 0);
+      // Laid out when their turn comes, so that few numbers wait twice.
+      const points = () => {
+        const own = new Int16Array(rowsFor(rooms[m][0] * 2) * storeWidth * 4);
+        own.set(shape.vertices);
+        return numbers(own, 4);
+      };
+      const corners = () => {
+        const own = new Uint16Array(rowsFor(rooms[m][1] + rooms[m][2]) * storeWidth);
+        listed(shape, own, 0);
+        return numbers(own, 1);
+      };
       return [
-        { from: numbers(own, 4), into: kept.points, row: begins[m] },
-        { from: numbers(list, 1), into: kept.corners, row: lines[m] },
+        { from: points, into: kept.points, row: begins[m] },
+        { from: corners, into: kept.corners, row: lines[m] },
       ];
     },
   };
@@ -623,8 +630,9 @@ export async function carFleet(
     const next = parcels.shift();
     if (typeof next === "function") return next();
     if (!next) return;
-    renderer.copyTextureToTexture(next.from, next.into, null, new T.Vector2(0, next.row));
-    next.from.dispose();
+    const picture = next.from();
+    renderer.copyTextureToTexture(picture, next.into, null, new T.Vector2(0, next.row));
+    picture.dispose();
   }
   const helm = { value: new T.Vector3() },
     rearRolled = { value: 0 },

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as T from "three";
 import { rewrite } from "./app/villeray/driving/patch.ts";
-import { folded, placesOf, tintsOf } from "./app/villeray/folded.ts";
+import { folded, placesOf, tintsOf, writePlaces, writeTints } from "./app/villeray/folded.ts";
+import { chunksOf } from "./app/villeray/outfit.ts";
 import { once } from "./app/villeray/uploads.ts";
 
 const turn = new T.Matrix4();
@@ -49,4 +50,38 @@ test("opened places can be changed, and leave once the graphics chip has them", 
   assert.equal(other.array.length, 800);
   other.onUploadCallback();
   assert.equal(other.array, null);
+});
+
+test("what stands on a roof is drawn where it stands, in its colour", () => {
+  const things = Array.from({ length: 60 }, (_, i) => ({
+    kind: i % 3 ? "vent" : "pipe",
+    x: i * 2.7,
+    y: 9,
+    z: -i,
+    turn: i / 9,
+    size: [0.3, 1 + i / 60, 0.3],
+    color: i % 2 ? "#aa8866" : "#444444",
+  }));
+  const chunks = structuredClone(chunksOf(things));
+  assert.ok(chunks.every(({ packed }) => packed.block === chunks[0].packed.block));
+  let count = 0;
+  const [at, tint] = [new T.Matrix4(), new T.Color()];
+  for (const { kind, packed } of chunks) {
+    const places = writePlaces(packed.block, packed.from, packed.count, new Float32Array(packed.count * 16)),
+      tints = writeTints(packed.block.tints, packed.from, packed.count, new Float32Array(packed.count * 3));
+    for (let i = 0; i < packed.count; i++, count++) {
+      at.fromArray(places, 16 * i);
+      const [x, y, z] = at.elements.slice(12);
+      const thing = things.find((t) => Math.hypot(t.x - x, t.y - y, t.z - z) < 1e-4);
+      assert.equal(thing.kind, kind);
+      const own = new T.Matrix4().compose(
+        new T.Vector3(x, y, z),
+        new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), thing.turn),
+        new T.Vector3(...thing.size),
+      );
+      own.elements.forEach((v, k) => assert.ok(Math.abs(v - at.elements[k]) < 1e-6));
+      assert.equal(tint.fromArray(tints, 3 * i).getHexString(), thing.color.slice(1));
+    }
+  }
+  assert.equal(count, things.length);
 });

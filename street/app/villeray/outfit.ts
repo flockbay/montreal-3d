@@ -1,5 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { folded, writePlaces, writeTints, type Folded } from "./folded.ts";
 import type { Thing } from "./roofs.ts";
 import type { Sight } from "./sight.ts";
 import { finest } from "./light.ts";
@@ -419,15 +420,14 @@ export type Chunk = {
   packed: Packed;
 };
 type Packed = {
+  /** The places and tints of the block, and which of them are of this kind and square. */
+  block: Required<Folded>;
+  from: number;
   count: number;
-  matrices: Float32Array;
-  colors: Float32Array;
   ball: T.Sphere;
 };
 type Drawn = T.InstancedMesh<T.BufferGeometry, T.Material>;
 
-/** Sorts the things of one block of buildings into squares, as numbers. */
-export function chunksOf(things: Thing[]): Chunk[] {
 const colors = new Map<string, T.Color>();
 const colorOf = (name: string) => {
   let color = colors.get(name);
@@ -439,31 +439,25 @@ const turn = new T.Quaternion(),
   at = new T.Vector3(),
   size = new T.Vector3(),
   matrix = new T.Matrix4();
-// Tens of thousands of things stay in memory, so only their numbers do.
-function pack(things: Thing[]): Packed {
-  const matrices = new Float32Array(things.length * 16),
-    tints = new Float32Array(things.length * 3),
-    box = new T.Box3();
+/** Writes where the things stand from place number `from` on, and says around where that is. */
+function lay(things: Thing[], places: Float32Array, tints: Float32Array, from: number) {
+  const box = new T.Box3();
   things.forEach((t, i) => {
     turn.setFromAxisAngle(up, t.turn);
     matrix
       .compose(at.set(t.x, t.y, t.z), turn, size.set(...t.size))
-      .toArray(matrices, i * 16);
-    colorOf(t.color).toArray(tints, i * 3);
+      .toArray(places, (from + i) * 16);
+    colorOf(t.color).toArray(tints, (from + i) * 3);
     const wide = Math.max(t.size[0], t.size[2]);
     box.expandByPoint(at.subScalar(wide));
     box.expandByPoint(
       at.set(t.x + wide, t.y + Math.max(wide, t.size[1] * 1.3), t.z + wide),
     );
   });
-  const ball = box.getBoundingSphere(new T.Sphere());
-  return {
-    count: things.length,
-    matrices,
-    colors: tints,
-    ball,
-  };
+  return box.getBoundingSphere(new T.Sphere());
 }
+/** Sorts the things of one block of buildings into squares, as numbers. */
+export function chunksOf(things: Thing[]): Chunk[] {
   const chunks = new Map<
     string,
     Omit<Chunk, "packed"> & { things: Thing[] }
@@ -490,10 +484,19 @@ function pack(things: Thing[]): Packed {
     add(t.kind, t);
     if (t.kind === "rail") for (const bar of bars(t)) add("balusters", bar);
   }
-  return Array.from(chunks.values(), ({ things, ...chunk }) => ({
-    ...chunk,
-    packed: pack(things),
-  }));
+  // Tens of thousands of things stay in memory, so those of a block share their lists of numbers.
+  const all = [...chunks.values()],
+    many = all.reduce((n, { things }) => n + things.length, 0),
+    places = new Float32Array(many * 16),
+    tints = new Float32Array(many * 3);
+  let from = 0;
+  const laid = all.map(({ things, ...chunk }) => {
+    const row = { chunk, from, count: things.length, ball: lay(things, places, tints, from) };
+    from += things.length;
+    return row;
+  });
+  const block = folded(places, tints) as Required<Folded>;
+  return laid.map(({ chunk, ...own }) => ({ ...chunk, packed: { block, ...own } }));
 }
 
 /** What stands on roofs and hangs on walls. Small things are only drawn around the view. */
@@ -540,8 +543,8 @@ export function outfit(snow: { value: number }) {
         const { instanceMatrix: places, instanceColor: tints } = mesh;
         let n = 0;
         for (const c of chunks) {
-          (places.array as Float32Array).set(c.matrices, n * 16);
-          (tints!.array as Float32Array).set(c.colors, n * 3);
+          writePlaces(c.block, c.from, c.count, places.array as Float32Array, n);
+          writeTints(c.block.tints, c.from, c.count, tints!.array as Float32Array, n);
           n += c.count;
         }
         mesh.count = n;
