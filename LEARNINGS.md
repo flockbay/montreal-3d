@@ -21,6 +21,17 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Next test.** Let the landmark fences break, and drive this on a real iPhone.
 
+<a id="on-foot"></a>
+## 2026-12-25 | Can the driver get out, walk about and take any parked car, without a pop or a sliding foot?
+
+The player is one Rocketbox avatar with every corner of the shape, drawn by bones whose pose is worked out on the page for each picture ([`folk.ts`](street/app/villeray/bustle/folk.ts)). Recorded walks, a jog and a sprint flow into each other with their steps in time ([`gait.ts`](street/app/villeray/onfoot/gait.ts)), feet stay where they are put down, and each stands on what is under it: road, sidewalk, porch or tread. The front door of the car opens on its hinge while the driver sits down or gets up, and any car on the street can be taken, each with its own class of driving.
+
+- *Outcome.* The whole round works with a simulated DualSense, a simulated Xbox controller, keys and touch at 390 px ([the check](street/drive-pad.cjs)). On the phone view 321 frames had a median of 10.8 ms and none over 50 ms. The figure adds 200 KB to download on a desktop and 140 KB on a phone, only once someone drives.
+- *Counterexample.* A test with invented stairs passed while the player walked under the steps of a real porch. Steep outdoor stairs are a `flight` in the drawings, but the few steps of a porch are plain boxes, as shallow as a window sill, and were left out. Test on a real house first.
+- *Lesson.* The view has to follow where the player gets out. With the camera across the car the car hid the player, so it now swings along it.
+- *Limits.* Railings stop nobody. The jump is drawn, not recorded, because the library has none. Controllers and phone were simulated, no real one took part.
+- *Next test.* A real DualSense and a real iPhone: the feel of the stick, and the sticks of the touch screen under two thumbs.
+
 <a id="car-radio"></a>
 ## 2026-12-25 | Can the car play Montréal's real stations without slowing the drive?
 
