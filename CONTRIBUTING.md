@@ -8,8 +8,8 @@ You end with a pull request. Xavier checks the edges, joins it to the map and pu
 
 | | |
 | --- | --- |
-| Computer | A Mac with Apple silicon and 16 GB of memory. Linux should work and nobody has tried it. Windows will not |
-| Disk | 60 GB free. City files take about 1.5 GB, packages 2 GB, photos of a neighbourhood 15 to 40 GB. The photos of a finished batch can go |
+| Computer | A Mac with Apple silicon and 16 GB of memory. Ubuntu on x86 is prepared for (see section 8) and not tried yet. Windows is not |
+| Disk | At least 20 GB free for the build and one batch at a time. City files and the build take about 3 GB, packages 1.5 GB, a batch of 260 homes 2.5 GB. All photos of a neighbourhood come to 15 to 40 GB, and those of a finished batch can go |
 | Programs | `brew install uv node git gh`, and [Claude Code](https://claude.com/claude-code) |
 | Claude | Your own subscription. Run `claude auth login` once |
 | GitHub | `gh auth login`, with the account that Xavier invited |
@@ -28,7 +28,7 @@ AREA=outremont ./setup.sh ~/Downloads/outremont-handover.zip
 AREA=outremont .venv/bin/python -m neighbourhood.ready
 ```
 
-It lists what is there and what is missing by stage. You can start building while the photo and reading stages still miss something.
+It lists what is there and what is missing by stage. You can build once the `build` stage is complete. Do not build before the Mapillary key is there: the build keeps an empty list of traffic signs without it. (If that happened, delete `runs/areas/outremont/work/street/features.json` and build again.)
 
 ## 2. Claim it
 

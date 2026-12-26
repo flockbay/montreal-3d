@@ -21,7 +21,7 @@ Need = namedtuple("Need", "stage what there how")
 STREET = ROOT / "street"
 PACKAGES = ("cv2", "geopandas", "lightglue", "mapbox_vector_tile", "numpy", "PIL", "pyproj", "rasterio", "scipy", "shapely", "torch")
 NODE = (22, 18)
-DISK, MEMORY = 60, 16
+DISK, MEMORY = 20, 15  # what a build and one batch of photos take; a machine of 16 GB may count as 15
 SETUP, PACK = "run ./setup.sh", "unpack the archive from Xavier: .venv/bin/python -m neighbourhood.handover unpack <file.zip>"
 
 
@@ -59,7 +59,7 @@ def needs():
     from neighbourhood.photo_download import written
 
     free = shutil.disk_usage(ROOT).free // 10**9
-    browser = said("node", "-e", f"require({json.dumps(str(STREET / 'node_modules/playwright'))}).chromium.launch().then((b) => b.close()).then(() => console.log('yes'))")
+    browser = said("node", str(STREET / "browser.cjs"))
     packed = [CITY / "faces", CITY / "works/summer/permits.csv", CITY / "works/winter/permits.csv", STREET / "public/district/facades.bin"]
     return [
         Need("machine", f"{DISK} GB free on the disk (there are {free})", free >= DISK, "make room, or delete the photos of batches that are done"),
@@ -71,7 +71,7 @@ def needs():
         Need("build", "the files that Xavier hands over", all(p.exists() for p in packed), PACK),
         Need("build", f"the 2018 orthophoto of {area.NAME}", PHOTO.exists() and (AREA_RUNS / "around/ortho.npz").exists(), PACK),
         Need("build", f"a claim on {area.NAME}", bool(claimed()), "write one in neighbourhood/claims.json, as CONTRIBUTING.md says"),
-        Need("photos", "a Mapillary key", bool(written()), "create a free one at https://www.mapillary.com/dashboard/developers and write MAPILLARY_KEY=<key> in .env"),
+        Need("build", "a Mapillary key, for traffic signs and later for the photos", bool(written()), "create a free one at https://www.mapillary.com/dashboard/developers and write MAPILLARY_KEY=<key> in .env"),
         Need("reading", "claude, signed in", signed_in(), "install Claude Code, then run: claude auth login"),
         Need("reading", "the worked examples", (ROOT / "runs/reader/examples").exists(), PACK),
         Need("pictures", "a browser for pictures of the map", browser == "yes", SETUP),

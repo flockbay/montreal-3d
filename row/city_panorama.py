@@ -186,12 +186,13 @@ def segment(folder, frames, cache):
     from transformers import SegformerForSemanticSegmentation
 
     torch.set_num_threads(4)
+    device = "mps" if torch.backends.mps.is_available() else "cpu"
     model = (
         SegformerForSemanticSegmentation.from_pretrained(
             cache / "ade", local_files_only=True, weights_only=True
         )
         .eval()
-        .to("mps")
+        .to(device)
     )
     cv.setNumThreads(2)
     y, x = np.mgrid[-1:1:512j, -1:1:512j].astype("f")
@@ -219,7 +220,7 @@ def segment(folder, frames, cache):
         ) / np.float32([0.229, 0.224, 0.225])
         with torch.inference_mode():
             probs = (
-                model(pixel_values=torch.tensor(x0.transpose(0, 3, 1, 2), device="mps"))
+                model(pixel_values=torch.tensor(x0.transpose(0, 3, 1, 2), device=device))
                 .logits.softmax(1)
                 .cpu()
                 .numpy()

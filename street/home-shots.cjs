@@ -4,7 +4,7 @@ const { existsSync, readFileSync } = require("node:fs");
 const { createServer } = require("node:http");
 const { extname, join, normalize } = require("node:path");
 const { gunzipSync, gzipSync } = require("node:zlib");
-const { chromium } = require("playwright");
+const { open } = require("./browser.cjs");
 
 const area = process.env.AREA;
 const files = `public/areas/${area}`;
@@ -37,7 +37,7 @@ async function main() {
   };
   const server = await served();
   const base = `http://127.0.0.1:${server.address().port}`;
-  const browser = await chromium.launch({ args: process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu"] : ["--enable-gpu"] });
+  const browser = await open();
   const context = await browser.newContext({ viewport: { width: 1100, height: 900 } });
   for (const [name, body] of Object.entries(cleared))
     await context.route(`**/${name}`, (route) => route.fulfill({ body, contentType: "application/octet-stream" }));
