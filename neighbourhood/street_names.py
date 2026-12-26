@@ -17,7 +17,7 @@ import shapely as sh
 
 from neighbourhood import area
 from neighbourhood.cycling import dataset, local
-from neighbourhood.lots import MAP
+from neighbourhood import seam
 
 PUBLIC = area.PUBLIC / "district/streets.bin"
 OUT = area.WORK / "street_names.json"
@@ -47,9 +47,11 @@ def lines(parts):
 
 def build():
     roads = gp.read_file(dataset("geobase", "geobase.zip")).to_crs(2950)
-    boundary = gp.read_file(MAP, layer="boundary").geometry.union_all().buffer(25)
+    parts = gp.clip(roads[roads.TYP_VOIE.isin(KINDS)], seam.own().buffer(25))
+    # The names along a street between two areas come once.
+    parts = parts[seam.nearest(seam.middle(parts.geometry.values)) == seam.SLUGS.index(seam.SLUG)]
     groups = defaultdict(list)
-    for road in gp.clip(roads[roads.TYP_VOIE.isin(KINDS)], boundary).itertuples():
+    for road in parts.itertuples():
         groups[label(road.TYP_VOIE, road.ODONYME)].append(road)
     streets = []
     for name, members in sorted(groups.items()):

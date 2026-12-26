@@ -21,6 +21,8 @@ W, H = HERE["size"]
 PILOT = SLUG == "villeray"
 # Outlines and elevation grids from the city, and what is worked out on the way to the viewer.
 AREA_RUNS = ROOT / "runs/areas" / SLUG
+# The outlines and the ground of the neighbours within sight, from `beside.py`.
+BESIDE = AREA_RUNS / "beside"
 DATA = ROOT / "data" if PILOT else AREA_RUNS / "data"
 MAP = DATA / ("Villeray.gpkg" if PILOT else "area.gpkg")
 # BUILD_FOLDER=<folder> reads and writes everything that a build makes in a folder of its own.
@@ -42,8 +44,8 @@ def local(x, y):
     return x - E, N - y
 
 
-def hand(name, empty):
+def hand(name, empty, slug=SLUG):
     """What somebody noted by hand about this place, or `empty` where nobody has."""
-    folder = ROOT / "neighbourhood" if PILOT else ROOT / "neighbourhood/areas" / SLUG
+    folder = ROOT / "neighbourhood" if slug == "villeray" else ROOT / "neighbourhood/areas" / slug
     path = folder / name
     return json.loads(path.read_text()) if path.exists() else empty

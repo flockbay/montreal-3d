@@ -6,8 +6,10 @@ import geopandas as gp
 import numpy as np
 import shapely as sh
 
-from neighbourhood.area import E, MAP, N, WORK
+from neighbourhood import seam
+from neighbourhood.area import E, N, WORK
 from neighbourhood.city import fetch
+from neighbourhood.district import in_view
 from neighbourhood.lots import save
 
 OUT = WORK / "cycling"
@@ -153,9 +155,9 @@ def build():
     OUT.mkdir(exist_ok=True, parents=True)
     data = gp.read_file(dataset("pistes-cyclables", "reseau_cyclable.geojson")).to_crs(2950)
     roads = gp.read_file(dataset("geobase", "geobase.zip")).to_crs(2950).set_index("ID_TRC")
-    boundary = gp.read_file(MAP, layer="boundary").geometry.union_all()
-    walks = sh.STRtree(gp.read_file(MAP, layer="sidewalks", where="CATEGORIET='Trottoir'").geometry)
-    clipped = gp.clip(data[data.AVANCEMENT_CODE == "E"], boundary)
+    seen = seam.view()
+    walks = sh.STRtree([g for g, _, kind in in_view("sidewalks", "CATEGORIET") if kind == "Trottoir"])
+    clipped = gp.clip(data[data.AVANCEMENT_CODE == "E"], seen)
     unique = defaultdict(list)
     for row in clipped.sort_values("ID_CYCL").itertuples():
         for piece in sh.get_parts(row.geometry):

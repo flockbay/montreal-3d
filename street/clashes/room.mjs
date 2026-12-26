@@ -4,8 +4,8 @@
 // does, and only what finds none is left out. Asking again changes nothing.
 import { allowed, isLine } from "./audit.mjs";
 import { doubled, Space } from "./solids.mjs";
-import { front, isHedge, landmarks, rears, shapes, stationsOfFuel, street, turned, walls } from "./things.mjs";
-import { code } from "./world.mjs";
+import { drawPlaced, front, furniture, isHedge, landmarks, rears, shapes, stationsOfFuel, street, turned, walls } from "./things.mjs";
+import { across, code } from "./world.mjs";
 
 const cm = (v) => Math.round(v * 100) / 100;
 
@@ -38,6 +38,11 @@ export function room(map, lists) {
     map.shown.forEach((d, i) => front(solids, d, `home ${i}`, map));
     map.lent.forEach((d, i) => front(solids, d, `lent ${i}`, map));
     street(solids, map);
+    // The neighbours see to what stands across the edge. Here it only takes its place.
+    if (across) {
+      furniture(solids, across, map, "across ");
+      drawPlaced(solids, { life: { ...across, wires: [] }, lanes: { fences: [], things: [] }, yardTrees: [], beds: [] }, map, "across ");
+    }
     stationsOfFuel(solids, map);
     landmarks(solids, map);
     rears(solids, map);

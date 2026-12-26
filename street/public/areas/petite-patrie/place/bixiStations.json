@@ -28,10 +28,8 @@
 {"id": "6273", "name": "Cartier / Bélanger", "docks": 23, "x": -383.28, "z": -869.05, "heading": 0.985, "panel": -1, "raised": true, "summer": true, "winter": false, "seen": false},
 {"id": "6276", "name": "de la Roche / Bélanger", "docks": 23, "x": -746.91, "z": -289.5, "heading": -2.134, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
 {"id": "6278", "name": "Louis-Hémon / St-Zotique", "docks": 15, "x": 63.52, "z": -1071.8, "heading": 0.985, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
-{"id": "6279", "name": "Louis-Hébert / Bélanger", "docks": 19, "x": -72.74, "z": -1382.92, "heading": -2.151, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
 {"id": "6311", "name": "Drolet / St-Zotique", "docks": 31, "x": -912.91, "z": 448.93, "heading": 0.995, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
 {"id": "6343", "name": "Papineau / Jean-Talon", "docks": 27, "x": -702.09, "z": -975.73, "heading": 1.0, "panel": -1, "raised": true, "summer": true, "winter": true, "seen": false},
-{"id": "6344", "name": "St-Dominique / Jean-Talon", "docks": 35, "x": -1502.89, "z": 441.69, "heading": 0.999, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
 {"id": "6367", "name": "Jourdain / D'Iberville", "docks": 19, "x": 1254.49, "z": -654.7, "heading": -2.104, "panel": -1, "raised": true, "summer": true, "winter": false, "seen": false},
 {"id": "6421", "name": "Cartier / Rosemont", "docks": 18, "x": 517.12, "z": -261.4, "heading": -2.153, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
 {"id": "6711", "name": "Mozart / Waverly", "docks": 15, "x": -1496.27, "z": 833.62, "heading": 2.567, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
@@ -61,7 +59,6 @@
 {"id": "8250", "name": "Marquette / des Carrières", "docks": 27, "x": 716.5, "z": 29.2, "heading": 0.988, "panel": 1, "raised": true, "summer": true, "winter": true, "seen": false},
 {"id": "8251", "name": "Dandurand / de Lorimier", "docks": 19, "x": 1076.37, "z": -199.62, "heading": 2.572, "panel": -1, "raised": true, "summer": true, "winter": true, "seen": false},
 {"id": "8266", "name": "Parc du Père-Marquette (de Bellechasse)", "docks": 37, "x": 236.92, "z": -68.97, "heading": 2.5, "panel": -1, "raised": true, "summer": true, "winter": false, "seen": false},
-{"id": "8276", "name": "de Lanaudière / Jean-Talon", "docks": 23, "x": -885.08, "z": -695.72, "heading": 1.007, "panel": -1, "raised": false, "summer": true, "winter": true, "seen": false},
 {"id": "8301", "name": "Parc des Gorilles (Beaubien / St-Urbain)", "docks": 21, "x": -1010.95, "z": 1075.92, "heading": -0.572, "panel": -1, "raised": true, "summer": true, "winter": true, "seen": false},
 {"id": "8344", "name": "Boyer / St-Zotique (sud)", "docks": 21, "x": -520.94, "z": 111.9, "heading": 1.004, "panel": -1, "raised": true, "summer": true, "winter": true, "seen": false}
 ]

@@ -12,7 +12,7 @@ import numpy as np
 import shapely as sh
 import rasterio
 
-from neighbourhood.district import E, N, layer, WORK, local
+from neighbourhood.district import E, N, in_view, WORK, local
 from neighbourhood.elevation import MOSAIC
 
 DEST = WORK / "markings"
@@ -21,7 +21,7 @@ STEP = 0.20
 
 
 def crossings():
-    geom, ids = zip(*layer("intersections"))
+    geom, ids = zip(*in_view("intersections"))
     index = sh.STRtree(sh.point_on_surface(geom))
     entries = []
     with rasterio.open(MOSAIC) as src:
@@ -46,7 +46,7 @@ def point(entry, i, j):
 
 
 def photo(entry):
-    return DEST / f"{entry['ids'][0]}.png"
+    return DEST / f"{entry['row']}-{entry['col']}.png"
 
 
 def crop(entries):
@@ -96,7 +96,7 @@ def crop(entries):
 @lru_cache(None)
 def pavements():
     return sh.STRtree(
-        [g for name in ("roads", "intersections") for g, _ in layer(name)]
+        [g for name in ("roads", "intersections") for g, _ in in_view(name)]
     )
 
 
@@ -246,7 +246,7 @@ def parallel(img, mask, scale=0.8, quant=2.0):
 
 @lru_cache(None)
 def junctions():
-    return {fid: geom for geom, fid in layer("intersections")}
+    return {fid: geom for geom, fid in in_view("intersections")}
 
 
 def segment(e, stroke):
