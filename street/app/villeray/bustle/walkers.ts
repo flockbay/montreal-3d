@@ -41,6 +41,8 @@ export type Walker = {
   pace: number;
   /** Metres to the right of the middle of the way. */
   side: number;
+  /** The same before it went around a car that stands on the crossing. */
+  line?: number;
   /** Where its way was, and how far it was driven off it. */
   hx: number;
   hz: number;
@@ -85,10 +87,16 @@ export type Walker = {
   circle?: readonly Walker[];
   /** How fast it went a moment ago. */
   went: number;
+  /** Someone who walks along with it is far behind. */
+  misses?: boolean;
 };
 
 /** Whoever is touched by a car that is faster than this falls, in metres a second. */
 export const struck = 2.4;
+/** How far apart those who walk together get before one waits for the other, in metres. */
+const together = 4;
+/** How far beside a crossing people walk to get around a car, in metres. */
+const widest = 4;
 const strides: ReadonlySet<Move> = new Set(["walk", "run", "back", "bruised"]);
 
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -184,13 +192,45 @@ export function walkers(
       const [p, q] = at(aside, behind);
       return Math.min(...others.map((o) => Math.hypot((o.stand ?? o).x - p, (o.stand ?? o).z - q)));
     };
+    // Never on the road, though, but further back if need be.
+    const dry = [...places, ...[2.2, 3, 4].map((behind) => ({ aside: 0, behind, cost: 9 }))].filter((p) => !ways.road(...at(p.aside, p.behind)));
     const { aside, behind } =
       places.find((p) => fits(p.aside, p.behind) && mates.every((o) => Math.abs(p.aside - o.abreast) < 1.5 && fits(p.aside - o.abreast, p.behind + o.behind))) ??
-      places.reduce((a, b) => (roomAt(b) > roomAt(a) ? b : a));
+      (dry.length ? dry : places).reduce((a, b) => (roomAt(b) > roomAt(a) ? b : a));
     const road: Point[] = [];
     for (let d = from + 0.8; d < to; d += 2) road.push(onWay(way, d, back));
     const [p, q] = at(aside, behind);
     return { x: p, z: q, aside, behind, heading, there: false, road };
+  }
+  /**
+   * How far to the right someone on the road walks to get around the cars that stand there, and
+   * whether they are far enough aside to go on.
+   */
+  function around(w: Walker, line: number, rounds: Round[]) {
+    const [x, z] = onWay(w.way, w.s, w.back),
+      [u, v] = onWay(w.way, w.s + 0.6, w.back);
+    const long = Math.hypot(u - x, v - z) || 1,
+      c = (u - x) / long,
+      s = (v - z) / long;
+    const taken: [from: number, to: number][] = [];
+    let near = false;
+    for (const r of rounds) {
+      // People step aside for each other, and nobody walks around what moves.
+      if (r.radius < 0.4 || r.asks || Math.hypot(r.vx, r.vz) > 0.5) continue;
+      const ahead = (r.x - x) * c + (r.z - z) * s,
+        aside = (r.z - z) * c - (r.x - x) * s,
+        room = r.radius + 0.36;
+      if (ahead < -room || ahead > room + 1.8 || Math.abs(aside) > widest + room) continue;
+      taken.push([aside - room, aside + room]);
+      if (ahead < room + 0.25 && Math.abs(aside - w.side) < room - 0.05) near = true;
+    }
+    if (!taken.length) return { side: line, near };
+    const free = (side: number) => taken.every(([from, to]) => side <= from + 1e-6 || side >= to - 1e-6);
+    const cost = (side: number) => Math.abs(side - w.side) + 0.3 * Math.abs(side - line);
+    const places = [line, ...taken.flat()].filter((side) => Math.abs(side) <= widest && free(side));
+    // Where there is no way around, they squeeze through.
+    if (!places.length) return { side: w.side, near: false };
+    return { side: places.reduce((a, b) => (cost(b) < cost(a) ? b : a)), near };
   }
   function go(w: Walker, move: Move) {
     if (w.move === move) return;
@@ -225,6 +265,7 @@ export function walkers(
     const [ox, oz] = [w.x, w.z];
     let pace = w.stays ? 0 : w.pace * (w.limps ? 0.62 : 1);
     if (w.alarm || w.watch || w.reel) pace = 0;
+    if (w.misses && !w.goes) w.waits = Math.max(w.waits, 0.4);
     if (w.waits > 0) {
       w.waits -= dt;
       pace = 0;
@@ -245,24 +286,47 @@ export function walkers(
     }
     const long = w.way.path.long;
     const { mate } = w;
+    /** Metres a second along the way, of all that they walk. */
+    let onward = pace;
+    const past = pace && across && w.goes && !mate ? around(w, w.line ?? w.side, rounds) : undefined;
+    if (past && (past.side !== w.side || w.line !== undefined)) {
+      w.line ??= w.side;
+      const aside = past.side - w.side;
+      w.side += Math.max(-1, Math.min(1, aside / (pace * dt))) * pace * dt * (past.near ? 1 : 0.7);
+      if (past.near) onward = 0;
+      else if (Math.abs(aside) > 0.02) onward *= 0.7;
+      else if (past.side === w.line) w.line = undefined;
+    }
     if (mate) {
       // Goes where the other one goes.
       const { way, back, goes, stand } = mate;
-      Object.assign(w, { way, back, goes, s: Math.max(0, mate.s - w.behind), side: mate.side - w.abreast });
+      const same = way === w.way && back === w.back;
+      const at = Math.max(0, mate.s - w.behind),
+        beside = mate.side - w.abreast;
       pace = mate.went;
+      const past = same && goes && pace && way.across ? around(w, beside, rounds) : undefined;
+      if (past && past.side !== beside) {
+        const most = Math.max(1, pace) * 1.3 * dt;
+        w.side += Math.max(-most, Math.min(most, past.side - w.side));
+        if (!past.near) w.s = Math.min(at, w.s + most);
+      } else Object.assign(w, { s: at, side: beside });
+      Object.assign(w, { way, back, goes });
       if (!stand) w.stand = undefined;
       else if (w.stand?.road !== stand.road) {
         const c = Math.cos(stand.heading),
           s = -Math.sin(stand.heading);
-        w.stand = { ...stand, x: stand.x + s * w.abreast - c * w.behind, z: stand.z - c * w.abreast - s * w.behind, there: false };
+        const at = (left: number, behind: number) => ({ x: stand.x + s * left - c * behind, z: stand.z - c * left - s * behind });
+        const beside = at(w.abreast, w.behind);
+        w.stand = { ...stand, ...(ways.road(beside.x, beside.z) ? at(0, 0.7) : beside), there: false };
       }
-    } else if (pace && w.s + pace * dt > long) {
+    } else if (pace && w.s + onward * dt > long) {
       const next = onwards(w);
       const crossed = w.goes && across && roadOf(w)[1] > roadOf(w)[0];
-      w.s += pace * dt - long;
+      w.s += onward * dt - long;
       Object.assign(w, { way: next.way, back: next.back, then: next.then });
       // Halfway over a street, they go on when there is time.
       w.goes = Boolean(crossed && w.way.across && crosses(w, true, clock, rounds));
+      w.line = undefined;
       if (!w.way.across && w.usual !== undefined) {
         w.side = w.usual;
         w.usual = undefined;
@@ -285,7 +349,7 @@ export function walkers(
         w.waits = 0.3 + luck() * 0.6;
         pace = 0;
       }
-    } else w.s += pace * dt;
+    } else w.s += onward * dt;
 
     const here = onWay(w.way, w.s, w.back),
       there = onWay(w.way, w.s + 0.6, w.back);
@@ -422,7 +486,7 @@ export function walkers(
       const dx = home[0] + w.dx - r.x,
         dz = home[1] + w.dz - r.z,
         // Between two that stand close, someone on the road turns sideways and squeezes through.
-        room = r.radius + 0.3 - (Math.hypot(r.vx, r.vz) > 0.5 ? 0 : Math.max(0, Math.min(r.radius + 0.3, ((w.held?.t ?? 0) - 1.5) * 0.3))),
+        room = r.radius + 0.3 - (Math.hypot(r.vx, r.vz) > 0.5 ? 0 : Math.max(0, Math.min(r.radius + 0.3, ((w.held?.t ?? 0) - 5) * 0.3))),
         square = dx * dx + dz * dz;
       if (square >= room * room || r.of === w || !square) continue;
       // A car that comes too fast is not walked around.
@@ -555,6 +619,8 @@ export function walkers(
     advance(dt: number, clock: number, street: Round[], threats: Round[]) {
       const circles = new Set([...all].flatMap(({ circle }) => (circle ? [circle] : [])));
       const rounds = [...street, ...[...all].map(partOf), ...[...circles].map(roundOf)];
+      for (const w of all) w.misses = false;
+      for (const { mate, x, z } of all) if (mate && Math.hypot(x - mate.x, z - mate.z) > together) mate.misses = true;
       for (const w of all) if (!w.down) step(w, dt, clock, rounds, threats);
     },
   };

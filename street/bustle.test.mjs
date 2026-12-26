@@ -828,6 +828,40 @@ test("people wait behind the kerb in a loose group that faces the signal, and se
   });
   assert.deepEqual([...set.values()], Array(5).fill("walk"));
 });
+test("nobody waits on the road, however full the corner is", () => {
+  let on = 0,
+    stood = 0;
+  for (const way of crossings().filter(({ across, path }) => across.turn && Math.min(...across.kerbs) > 0.8 && path.long > 8).filter((_, i) => i % 5 === 0))
+    for (const back of [false, true]) {
+      const { turn, group } = way.across;
+      const people = walkers(feet, dice(9));
+      let clock = 0;
+      while (walkLeft(turn, 1 - group, clock) > 0 || walkLeft(turn, 1 - group, clock - 0.2) === 0) clock += 0.1;
+      for (let i = 0; i < 9; i++) people.add(i, i, way, 0, back);
+      for (let t = 0; t < 12; t += 1 / 15) people.advance(1 / 15, (clock += 1 / 15), [], []);
+      for (const { stand } of people.all) {
+        if (!stand) continue;
+        stood++;
+        if (roadway(stand.x, stand.z)) on++;
+      }
+    }
+  assert.ok(stood > 300, stood + " wait");
+  assert.equal(on, 0, `${on} of ${stood} wait on the road`);
+});
+test("someone whose company was left behind waits for them on the sidewalk", () => {
+  const way = feet.near(264, -267, 95).find(({ path }) => path.long > 50);
+  const people = walkers(feet, dice(3));
+  const w = people.add(0, 0, way, 20, false),
+    friend = people.join(1, 1, w, 0.7, 0);
+  Object.assign(friend, { x: friend.x - 9, dx: friend.dx - 9, strays: true });
+  let most = 0;
+  for (let t = 0; t < 14; t += 1 / 30) {
+    people.advance(1 / 30, t, [], []);
+    if (t > 1) most = Math.max(most, Math.hypot(w.x - friend.x, w.z - friend.z));
+  }
+  assert.ok(w.s < 36 && w.s > 21, "waits, and goes on: " + w.s);
+  assert.ok(Math.hypot(w.x - friend.x, w.z - friend.z) < 2, "together again");
+});
 test("nobody waits for a signal where a crosswalk leads over an island", () => {
   const legs = new Set();
   life.axes.forEach((_, axis) => {
@@ -924,6 +958,71 @@ test("nobody steps onto the road against the walking signal", () => {
   assert.ok(tally.late <= 0.09 * tally.starts, `${tally.late} of ${tally.starts} set out late`);
   assert.ok(tally.against < 0.02 * tally.on, `${tally.against} of ${tally.on} s against the signal`);
   assert.ok(tally.facing < 0.03 * tally.on, `${tally.facing} of ${tally.on} s before cars with a green light`);
+});
+
+/** Where a car touches the ground around a place, as those who walk see it. */
+const carRound = (x, z, heading) => [-1.38, -0.46, 0.46, 1.38].map((t) => ({ x: x + Math.cos(heading) * t, z: z - Math.sin(heading) * t, radius: 0.92, vx: 0, vz: 0, of: "car" + x + z }));
+test("whoever crosses walks around a car that stands in the way, not through it", () => {
+  for (const [name, cars] of [
+    ["in the middle", [[9, 0.2]]],
+    ["further to the left", [[9, -1.4]]],
+    ["further to the right", [[9, 1.4]]],
+    ["askew", [[9, 0.6, 1.2]]],
+    ["in two lanes", [[6.5, 1.2], [10, -1.2]]],
+    ["bumper to bumper", [[9, -2.1], [9, 3.6]]],
+  ])
+    for (const together of [false, true]) {
+      const way = {
+        path: { points: [[0, 0], [18, 0]], at: [0, 18], long: 18 },
+        ends: [-1, -1],
+        across: { group: 0, kerbs: [2, 2] },
+      };
+      const people = walkers(feet, dice(4));
+      const w = people.add(0, 0, way, 3, false);
+      w.goes = true;
+      const all = together ? [w, people.join(1, 1, w, 0.7, 0)] : [w];
+      const street = cars.flatMap(([x, z, h = Math.PI / 2]) => carRound(x, z, h));
+      let deepest = 0,
+        aside = 0,
+        t = 0;
+      for (; t < 30 && w.way === way && w.x < 16; t += 1 / 30) {
+        people.advance(1 / 30, t, street, []);
+        for (const o of all) {
+          for (const r of street) deepest = Math.max(deepest, r.radius - Math.hypot(o.x - r.x, o.z - r.z));
+          aside = Math.max(aside, Math.abs(o.z));
+        }
+      }
+      const what = `${name}${together ? ", two together" : ""}`;
+      if (process.env.SHOW) console.log(what, "deepest", deepest.toFixed(2), "aside", aside.toFixed(1), "after", t.toFixed(1));
+      assert.ok(deepest < 0.12, `${what}: ${deepest.toFixed(2)} m inside the car`);
+      assert.ok(t < 22, `${what}: gets over`);
+      assert.ok(aside < 4.6, `${what}: ${aside.toFixed(1)} m aside`);
+    }
+});
+test("hardly anyone on foot is inside a car", () => {
+  const tally = { on: 0, inside: 0, who: new Set() };
+  for (const [x, z] of litPlaces.slice(0, Number(process.env.PLACES ?? 4))) {
+    const { all } = lively(31);
+    all.start(x, z);
+    for (let t = 0; t < Number(process.env.SECONDS ?? 150); t += 1 / 15) {
+      all.advance(1 / 15, x, z, undefined, unseen);
+      const cars = [...all.movers].filter((m) => m.kind === "car");
+      for (const f of all.figures()) {
+        if (f.move === "ride" || f.fall || !roadway(f.x, f.z)) continue;
+        tally.on += 1 / 15;
+        const within = cars.some((m) => {
+          const [dx, dz, c, s] = [f.x - m.x, f.z - m.z, Math.cos(m.heading), -Math.sin(m.heading)];
+          return Math.abs(dx * c + dz * s) < m.long - 0.1 && Math.abs(dz * c - dx * s) < m.wide - 0.1;
+        });
+        if (within) {
+          tally.inside += 1 / 15;
+          tally.who.add(x + "," + f.slot);
+        }
+      }
+    }
+  }
+  if (process.env.SHOW) console.log("inside", tally.inside.toFixed(1), "of", tally.on.toFixed(0), "s", tally.who.size, "people");
+  assert.ok(tally.inside < 0.002 * tally.on, `${tally.inside.toFixed(1)} of ${tally.on.toFixed(0)} s`);
 });
 
 test("nobody walks or rides on a median or in the roadway", () => {

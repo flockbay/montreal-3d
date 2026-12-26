@@ -4,6 +4,7 @@ Usage: python -m neighbourhood.street_life FOLDER
 FOLDER keeps the open data that is fetched once: OpenStreetMap, the city's
 hydrants, drains, manholes, lanes, green lanes and traffic lights.
 All coordinates are district metres: x grows east, z grows south.
+Afterwards, `node walking-signals.mjs` in street/ puts up the signals for people on foot.
 """
 
 import gzip
