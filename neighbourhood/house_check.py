@@ -4,9 +4,12 @@ from collections import Counter
 
 from neighbourhood import house_drawing, house_inset
 
-GUESSED = 0.2
+# Share of the openings that may be guessed, and the share where both ends show and the width agrees this well
+# with the map.
+GUESSED, HALF_SEEN, AGREES = 0.2, 1 / 3, 0.12
 STRETCH = 0.16
 MISSING_END = 2.2
+HALFWAY = 0.45
 PER_STOREY = 2
 EXTRA_STEPS = 4
 
@@ -21,7 +24,8 @@ def doubts(reading, plans, notes, floors=None, corner=False, side=False):
         return ["nothing read"]
     found = []
     seen = Counter(o["seen"] for o in openings)
-    if seen["inferred"] > GUESSED * len(openings):
+    guessed = HALF_SEEN if notes["ends"] and abs(notes["stretch"] - 1) < AGREES else GUESSED
+    if seen["inferred"] > guessed * len(openings):
         found.append("mostly hidden")
     entrances = [o for o in openings if o["role"] == "entrance"]
     # A corner home may have its door on the other street.
@@ -43,7 +47,13 @@ def doubts(reading, plans, notes, floors=None, corner=False, side=False):
     seen = notes["stretch"] * notes.get("lane", 1)
     if all(abs(v - 1) > STRETCH for v in (notes["stretch"], seen, seen / notes.get("usual", 1))):
         found.append("width differs from the map")
-    if max(notes["extended"][:2]) > MISSING_END:
+    # The home next door is the nearer one from half a width.
+    if not side and notes["aside"] > HALFWAY:
+        found.append("may be the home next door")
+    if notes["severed"]:
+        found.append("an end cuts through a balcony")
+    # A home wider than its mapped wall is sure once both its ends show.
+    if max(notes["extended"][:2]) > MISSING_END and not notes["ends"]:
         found.append("an end is out of sight")
     if reading["edges"]["left"] is None and reading["edges"]["right"] is None:
         found.append("no end in sight")
@@ -55,8 +65,12 @@ def doubts(reading, plans, notes, floors=None, corner=False, side=False):
         found.append("steps do not reach the door")
     if floors and abs(max(o["floor"] for o in openings) - floors) > 1:
         found.append("storeys differ from the city's records")
-    storeys = max(o["floor"] for o in openings)
-    if not side and storeys > 1 and len(openings) < PER_STOREY * storeys:
+    # A window in a gable stands over the eaves, on no storey of its own.
+    under = [o for o in openings if reading["edges"]["roof"] is None or o["box"][3] > reading["edges"]["roof"]]
+    if any(o["id"] in notes["dropped"] and o not in under for o in openings):
+        found.append("its gable is missing")
+    storeys = max((o["floor"] for o in under), default=0)
+    if not side and storeys > 1 and len(under) < PER_STOREY * storeys:
         found.append("too few openings")
     widest = max(plans.values(), key=lambda p: p["wall"][2] - p["wall"][0])
     if not side and not widest.get("hidden") and house_drawing.unread(widest) > max(3, (widest["wall"][2] - widest["wall"][0]) / 200):

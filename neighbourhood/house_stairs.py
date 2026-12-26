@@ -70,8 +70,8 @@ def pictures(root, paths, only=None, factor=2):
         return
     out.mkdir(exist_ok=True)
     ids = {key: home["views"]["front"]["id"] for key, home in wanted.items()}
-    records = house_views.located(house_views.oriented(paths), paths, set(ids.values()))
-    with ProcessPoolExecutor(5) as pool:
+    records = house_views.cameras(root, paths, set(ids.values()))
+    with ProcessPoolExecutor(house_views.workers(5)) as pool:
         jobs = {
             key: pool.submit(widen, groups[key], home, paths[ids[key]], records[ids[key]], root / key / "front.jpg", factor)
             for key, home in wanted.items()

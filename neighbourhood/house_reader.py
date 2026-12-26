@@ -3,7 +3,9 @@
 import argparse
 import base64
 import json
+import re
 import subprocess
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -155,6 +157,27 @@ def resized(reading, factor):
     return r
 
 
+class UsageLimit(Exception):
+    """The plan has nothing left for now. Asking again only fails again."""
+
+
+# Set by the first refused request, so that no other one is sent.
+stopped = threading.Event()
+
+
+def refused(lines, result):
+    limits = [v["rate_limit_info"] for v in lines if v.get("type") == "rate_limit_event"]
+    said = str(result.get("result") or "")
+    return any(v.get("status") == "rejected" for v in limits) or bool(re.search(r"hit your .*limit|usage limit", said, re.I))
+
+
+def share(lines):
+    """How much of the week's plan is used, as the last answer tells it."""
+    limits = [v["rate_limit_info"] for v in lines if v.get("type") == "rate_limit_event"]
+    week = limits[-1].get("unifiedWindows", {}).get("seven_day", {}) if limits else {}
+    return week.get("utilization")
+
+
 def ask(system, content, schema, model=MODEL, effort="medium"):
     """One isolated request: no tools, no project files, no saved session."""
     message = {"type": "user", "message": {"role": "user", "content": content}}
@@ -163,10 +186,17 @@ def ask(system, content, schema, model=MODEL, effort="medium"):
     command += ["--no-session-persistence", "--setting-sources", "", "--strict-mcp-config"]
     command += ["--tools", "", "--system-prompt", system, "--json-schema", json.dumps(schema)]
     start = time.monotonic()
+    problem = ""
     for attempt in range(3):
-        run = subprocess.run(
-            command, input=json.dumps(message) + "\n", capture_output=True, text=True, timeout=600
-        )
+        if stopped.is_set():
+            raise UsageLimit("stopped")
+        try:
+            run = subprocess.run(
+                command, input=json.dumps(message) + "\n", capture_output=True, text=True, timeout=600
+            )
+        except subprocess.TimeoutExpired:
+            problem = "no answer in ten minutes"
+            continue
         lines = [json.loads(v) for v in run.stdout.splitlines() if v.startswith("{")]
         result = next((v for v in lines if v.get("type") == "result"), {})
         if result.get("structured_output"):
@@ -178,9 +208,14 @@ def ask(system, content, schema, model=MODEL, effort="medium"):
                 "cached": usage.get("cache_read_input_tokens", 0),
                 "output": usage["output_tokens"],
                 "list_price": round(result["total_cost_usd"], 4),
+                "week": share(lines),
             }
+        problem = result.get("result") or run.stderr[-300:]
+        if refused(lines, result):
+            stopped.set()
+            raise UsageLimit(problem)
         time.sleep(5 * (attempt + 1))
-    raise RuntimeError(f"No reading: {result.get('result') or run.stderr[-300:]}")
+    raise RuntimeError(f"No reading: {problem}")
 
 
 def examples(folder):
@@ -196,6 +231,9 @@ def examples(folder):
         note = path.with_name("note.txt")
         if note.exists():
             parts.append(text("Why: " + note.read_text().strip()))
+    if parts:
+        # Every home is asked about after the same examples, which are kept for an hour and cost a tenth from then on.
+        parts[-1] = {**parts[-1], "cache_control": {"type": "ephemeral", "ttl": "1h"}}
     return parts
 
 

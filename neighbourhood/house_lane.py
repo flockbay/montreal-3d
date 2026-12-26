@@ -3,6 +3,9 @@
 A drive recorded 1.2 m too far from the houses makes one side of the street look 10% too large and the
 other 10% too small, in width and in height alike. The map gives the true widths
 and the laser survey the true heights.
+
+A home with few neighbours in the same drive gives its own distance. Its width, its roof and its doors, whose
+usual height is known, each measure it, and two of the three have to agree.
 """
 
 import re
@@ -16,6 +19,11 @@ FEWEST = 5
 FARTHEST = 0.5
 # The edge of a flat roof stands about this much above the roof the laser saw.
 PARAPET = 0.3
+# Usual heights of a door in metres, measured on 1,700 homes of Villeray whose width and roof agree.
+TALL = {"glass_door": 2.1, "solid_door": 2.07, "door_with_sidelight": 2.28, "double_door": 2.29, "sliding_door": 2.04}
+UPSTAIRS = 0.95
+# Measures of one home agree within this ratio.
+AGREE = 1.12
 
 
 def width_ratio(house, reading):
@@ -30,6 +38,31 @@ def height_ratio(house, reading, roof):
     """Surveyed height over the height seen."""
     seen = (reading["edges"]["ground"] - reading["edges"]["roof"]) / house["scale"]
     return (roof + PARAPET) / seen if roof and seen > 2 else None
+
+
+def door_ratio(house, reading):
+    """Usual height of the doors of a home over the height seen."""
+    ratios = [
+        TALL[o["kind"]] * (UPSTAIRS if o["floor"] > 1 else 1) * house["scale"] / (o["box"][3] - o["box"][1])
+        for o in reading["openings"]
+        if o["kind"] in TALL and o["floor"] > 0 and o["seen"] != "inferred" and o["box"][3] - o["box"][1] > house["scale"]
+    ]
+    return median(ratios) if ratios else None
+
+
+def own_lane(house, reading, roof):
+    """How much farther than recorded a home by itself says its camera stood, and whether all it shows agrees.
+
+    None where two of its measures contradict each other and there is no third.
+    """
+    ratios = [width_ratio(house, reading), height_ratio(house, reading, roof), door_ratio(house, reading)]
+    ratios = [v for v in ratios if v]
+    if len(ratios) < 2:
+        return None
+    agreed = max(ratios) < AGREE * min(ratios)
+    if len(ratios) == 2 and not agreed:
+        return None
+    return round(median(ratios), 3), agreed and len(ratios) == 3
 
 
 def side(house):
@@ -65,6 +98,22 @@ def lanes(homes, roofs={}):
         if len(near) >= FEWEST:
             result[key] = round(min(1 + FARTHEST, max(1 - FARTHEST, median(v for _, ratios in near for v in ratios))), 3)
     return result
+
+
+def true_lanes(homes, roofs):
+    """The lane of each home: the one of its neighbours, unless there are none or all the home shows says otherwise."""
+    homes = list(homes)
+    found = lanes(homes, roofs)
+    for key, house, reading in homes:
+        roof = roofs.get(house["name"])
+        own = own_lane(house, reading, roof)
+        if not roof:
+            # A tower behind its wider base has two roofs for the laser. The map's height counts when all else agrees with it.
+            mapped = own_lane(house, reading, house.get("height"))
+            own = mapped if mapped and mapped[1] else own
+        if own and (key not in found or own[1] and max(own[0] / found[key], found[key] / own[0]) > AGREE):
+            found[key] = own[0]
+    return found
 
 
 def corrected(house, lane):

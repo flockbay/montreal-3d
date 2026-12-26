@@ -57,6 +57,7 @@ What an area draws from its streets depends on a few things over its edge: the o
 AREA=petite-patrie python -m neighbourhood.build_area            # all of it
 AREA=petite-patrie python -m neighbourhood.build_area --list     # the steps, and which are due
 AREA=petite-patrie python -m neighbourhood.build_area roofs      # up to and including one step
+AREA=petite-patrie python -m neighbourhood.build_area --whole    # also the steps that ignore what changed
 ```
 
 It needs numpy, scipy, shapely, pyproj, rasterio, opencv and Pillow in that Python, `uv` for the steps that use geopandas, `opj_decompress`, and `npm ci` done here. La Petite-Patrie takes about 15 minutes on the mini. A step runs again only when its code or a file that it reads has changed. Each says what it wrote and how long it took, and writes its own log to `runs/areas/<slug>/work/log/`. Outputs go to `public/areas/<slug>/`, of which `district/` stays out of git. Inputs and what lies between go to `runs/areas/<slug>/`. Files of the whole city stay in `runs/areas/city/` for the next area.
@@ -71,6 +72,8 @@ It needs numpy, scipy, shapely, pyproj, rasterio, opencv and Pillow in that Pyth
 | Orthophoto of 2018 | By hand: `runs/lidar/quebec.jp2`, sheet 31H12 SE of the province. An area outside that sheet needs its own |
 | Drawings of the parking signs | By hand: `runs/areas/city/faces/`, the city's sign catalogue |
 | Street works of a summer and a winter day | By hand: `runs/areas/city/works/{summer,winter}/{permits,impacts}.csv` |
+
+Homes that `house_release` draws change the height and walls of those homes and the flower beds beside them, and nothing else on the map. Steps that ignore these do not run again: `build_area` puts the new heights and beds into their last result. `views` in `build_area.py` says what such a step uses of a file.
 
 When one is missing, the build stops and names it. `shops_seen.json` and `boards_seen.json` hold what somebody saw in photos of Villeray. Another area works without them, or keeps its own in `neighbourhood/areas/<slug>/`.
 

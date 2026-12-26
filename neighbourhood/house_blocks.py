@@ -154,6 +154,18 @@ class Turned:
         self.out = (-self.along[1], self.along[0])
         self.yaw = -math.atan2(rise, right - left)
 
+    def widened(self, x, eye):
+        """How much wider a mark around `x` is along the front than a photo from `eye` shows it.
+
+        Edge-on, a side wall looks narrower than it is. One that faces the camera looks wider.
+        """
+        if not eye:
+            return 1
+        slope = self.along[1] / self.along[0]
+        depth = (self.start[1] + (x - self.left) * slope) / 100
+        away = (x - 200) / 100 - eye["x"]
+        return (1 - depth / eye["z"]) / max(1 / 3, 1 + away * slope / eye["z"])
+
     def spread(self, x):
         return (x - self.left) * self.length / (self.right - self.left)
 
