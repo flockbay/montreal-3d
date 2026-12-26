@@ -48,7 +48,7 @@ def ways(plan, left, right, level):
     """Where stairs leave one balcony: its `left` or `right` end, or a stretch of its front rail."""
     if "accessDeck" not in plan:
         return [plan["access"]] if plan.get("access") else []
-    return [s["access"] for s in (plan, plan.get("otherStair", {})) if s.get("accessDeck") == [left, right, level]]
+    return [s["access"] for s in (plan, *plan.get("otherStairs", ())) if s.get("accessDeck") == [left, right, level]]
 
 
 def on_section(openings, left, right, bay=None):

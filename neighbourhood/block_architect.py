@@ -940,7 +940,7 @@ def construct(plan, width):
     return {
         "slender": plan.get("slender", False),
         "ashlar": plan.get("ashlar", False),
-        "flight": [edge for stair in (plan, plan.get("otherStair", {})) for edge in climbed(stair)] or None,
+        "flight": [edge for stair in (plan, *plan.get("otherStairs", ())) for edge in climbed(stair)] or None,
         **({"stair": plan["stair"]} if "stair" in plan else {}),
         "iron": iron,
         "brick": plan["brick"],

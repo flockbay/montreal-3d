@@ -435,11 +435,28 @@ class EntranceStepsTest(unittest.TestCase):
         close = dict(foot_x=px(3.4), foot_y=py(-0.2), foot_seen=True, course="along", side="right", leaves="right_end", bend=0, treads="#888888", rails="#222222", closed=False, sure=True)
         plans, _ = hd.draw(HOUSE, reading(balconies=decks, upper_stairs=stairs, stairs=close))
         plan = plans["f1"]
-        self.assertEqual((plan["access"], plan["otherStair"]["access"]), ("right", "left"))
+        self.assertEqual((plan["access"], plan["otherStairs"][0]["access"]), ("right", "left"))
         steps = construct(plan, 8)["flight"]
         jumps = [i for i in range(1, len(steps)) if steps[i][0][1] > steps[i - 1][0][1] + 0.01]
         self.assertEqual(len(jumps), 1)
         self.assertAlmostEqual(steps[jumps[0]][0][1], 3.2, delta=0.1)
+
+    def test_every_stair_of_one_long_balcony_is_drawn(self):
+        stairs = [dict(head_x=px(x), level=py(3.2), foot_x=px(f), shape="straight", foot_direction="toward_street") for x, f in ((0.8, 0.4), (4, 4.3), (7.2, 7.6))]
+        close = dict(foot_x=px(0.4), foot_y=py(-0.2), foot_seen=True, course="out", side="ahead", leaves="front", bend=0, treads="#888888", rails="#222222", closed=False, sure=True)
+        plans, notes = hd.draw(HOUSE, reading(balconies=[platform(0.4, 7.6, 3.2, 1.2)], upper_stairs=stairs, stairs=close))
+        plan = plans["f1"]
+        self.assertEqual(notes["dropped"], [])
+        ways = [plan["access"], *(s["access"] for s in plan["otherStairs"])]
+        self.assertEqual(len(ways), 3)
+        for (_, end), (start, _) in zip(ways, ways[1:]):
+            self.assertGreater(start - end, 100)
+        steps = construct(plan, 8)["flight"]
+        self.assertEqual(sum(q[0][1] > p[0][1] + 0.01 for p, q in zip(steps, steps[1:])), 2)
+
+    def test_stairs_to_balconies_a_few_steps_apart_are_of_one_storey(self):
+        level = lambda y: dict(head_x=px(1), level=py(y), foot_x=px(1), shape="straight", foot_direction="toward_street")
+        self.assertEqual(len(hd.climbs([level(3.2), level(4), level(6.2)], 50)), 2)
 
     def test_stairs_that_meet_share_their_last_run(self):
         first = {"landingFlight": [16, 80, [[250, 500, 75], [420, 500, 75], [420, 860, 300]]]}

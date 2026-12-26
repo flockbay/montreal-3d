@@ -249,7 +249,7 @@ def drawings(root, readings, roofs, district=None, lanes={}, shared={}, usual={}
             shape = moved(shape, bump)
             plan["body"] = max(bump, plan.get("body", 0) + bump)
             limit = ((home.get("curb") or 9) - bump) * 100 - 40
-            for stair in (plan, plan.get("otherStair", {})):
+            for stair in (plan, *plan.get("otherStairs", ())):
                 for shape_of in {"flight", "landingFlight"} & stair.keys():
                     count, span, route = stair[shape_of]
                     stair[shape_of] = [count, span, shortened(route, limit)]

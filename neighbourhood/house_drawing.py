@@ -46,7 +46,9 @@ YARD = 480
 NARROWEST, WIDEST = 60, 450
 SUNKEN = 150
 # Two stairs start level with each other within this many pixels, and share a landing within these centimetres.
-LEVEL_WITH, SHARED = 45, 130
+SHARED = 130
+# Balconies of one storey lie within this many metres of each other. Two stairs leave one balcony this many centimetres apart.
+LEVEL_WITH, APART = 1.3, 90
 # A door below the yard: its height, the least of it that shows above, and the least it stands below, in centimetres.
 DOOR, SHOWN, STEP_DOWN = 200, 60, 20
 # A lower wing narrower than this many metres is not drawn on its own.
@@ -570,18 +572,21 @@ def dress(plan, finish, height, surfaces):
                 details.append([(a + c) / 2, h - 15, c - a + 41, 29, 2 + lift, 10, plan["stone"]])
 
 
-def climbs(stairs):
-    """The outside stairs that come down to the ground: the first one, and one more that starts level with it."""
-    return stairs[:1] + [s for s in stairs[1:] if abs(s["level"] - stairs[0]["level"]) < LEVEL_WITH][:1]
+def climbs(stairs, scale):
+    """The outside stairs that come down to the ground: the first one, and those that start from the same storey."""
+    return stairs[:1] + [s for s in stairs[1:] if abs(s["level"] - stairs[0]["level"]) < LEVEL_WITH * scale]
 
 
-def alike(stair, first):
-    """A close look at a second stair that only the wide photo shows, in the finish of the first."""
+def alike(stair, first, between):
+    """A close look at a second stair that only the wide photo shows, in the finish of the first.
+
+    It leaves the end of its balcony, or its front where its head is `between` the ends.
+    """
     if not first:
         return None
     course = {"curved": "curve", "turning": "corner"}.get(stair["shape"], "out" if stair["foot_direction"] == "toward_street" else "along")
     side = "right" if stair["foot_x"] > stair["head_x"] else "left"
-    return {**first, "foot_x": stair["foot_x"], "course": course, "side": side, "leaves": f"{side}_end", "sure": False}
+    return {**first, "foot_x": stair["foot_x"], "course": course, "side": side, "leaves": "front" if between else f"{side}_end", "sure": False}
 
 
 def meeting(plan, other):
@@ -809,7 +814,7 @@ def draw(house, reading, level=None):
         found = [
             n for n in reading.get("insets", []) if owner(house, frame, frame.x((n["left"] + n["right"]) / 2)) == name
         ]
-        stairs = [height(s["level"]) for s in climbs(outside)]
+        stairs = [height(s["level"]) for s in climbs(outside, frame.scale)]
         house_inset.fit(plan, found, lambda px, n=name: local(n, frame.x(px)), height, eye_at(name), stairs, fitted)
         if plan.get("insets"):
             kept = [id(o) for o in plan["openings"]]
@@ -887,18 +892,26 @@ def draw(house, reading, level=None):
         dress(plan, low_finish(finish, lower[name]) if name in lower else finish, height, surfaces)
 
     closer = [reading.get("stairs"), *reading.get("other_stairs", ())]
-    for i, s in enumerate(climbs(outside)):
+    left = []
+    for i, s in enumerate(climbs(outside, frame.scale)):
         level = height(s["level"])
 
         def aside(name, deck):
             head = local(name, frame.x(s["head_x"]))
             return max(deck[0] - head, head - deck[1], 0)
 
+        def start_on(name, deck):
+            return min(deck[1] - 45, max(deck[0] + 45, local(name, frame.x(s["head_x"]))))
+
+        def taken(name, deck):
+            """Whether another stair already leaves this balcony where this one does."""
+            return any(d is deck and abs(start_on(name, deck) - x) < APART for d, x in left)
+
         landings = [
             (abs(d[2] - level) > 45, aside(name, d), abs(d[2] - level), name, d)
             for name, plan in plans.items()
             for d in plan["decks"]
-            if d[4] == "plain" and d[2] < 860 - 190
+            if d[4] in ("plain", "access") and d[2] < 860 - 190 and not taken(name, d)
         ]
         if not landings:
             dropped.append("second stair" if i else "upper stair")
@@ -917,15 +930,18 @@ def draw(house, reading, level=None):
             if where[key] == name and o[0] in DOORS and abs(o[4] - level) < 30 and o[1] - 20 < head < o[3] + 20 and apart < SHARED:
                 landing[0], landing[1] = min(landing[0], o[1]), max(landing[1], o[3])
                 o[4] = level
-        start = min(landing[1] - 45, max(landing[0] + 45, local(name, frame.x(s["head_x"]))))
+        start = start_on(name, landing)
+        left.append((landing, start))
         end = max(out + 60, min(out + 275, yard - 20))
         seen, eye = local(name, frame.x(s["foot_x"])), eye_at(name)
         landing[4] = "access"
         # A second stair may start from a balcony of another wall, or share the one of the first.
-        plan = plans[name]
-        stair = plan if "accessDeck" not in plan else plan.setdefault("otherStair", {})
+        plan = stair = plans[name]
+        if "accessDeck" in plan:
+            stair = {}
+            plan.setdefault("otherStairs", []).append(stair)
         stair["accessDeck"] = landing[:3]
-        close = closer[i] if i < len(closer) else alike(s, closer[0])
+        close = closer[i] if i < len(closer) else alike(s, closer[0], min(start - landing[0], landing[1] - start) > APART)
         if close:
             wall = next(w for w in house["walls"] if w[0] == name)
             climbed = house_climb.climb(
