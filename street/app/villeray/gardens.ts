@@ -27,6 +27,7 @@ import { capacity, pageOf, portraits, type Portraits } from "./portraits";
 import type { Season } from "./seasons";
 import type { Sight } from "./sight";
 import { pavementHeight, sidewalkRise } from "./slabs";
+import { bySquare, yard } from "./driving/town";
 
 /** Every model: habit, age and how many different plants of it exist. */
 export const nursery: [Form, Age, number][] = [
@@ -655,6 +656,12 @@ export function gardens(
     };
   }
 
+  // A big plant shows its leaves from further away.
+  const reachOf = (p: Planting) => 1.2 + 0.8 * Math.max(p.radius, p.height * 0.4),
+    widest = plants.reduce((most, p) => Math.max(most, reachOf(p)), 0),
+    /** How far a plant may lie from where it grew. */
+    thrown = 20,
+    planted = bySquare(plants.map((_, i) => i), (i) => [plants[i].x, plants[i].z]);
   let blown = 0;
   /**
    * Chooses the versions of every plant that show from around here. The wind blows as long as the
@@ -679,10 +686,14 @@ export function gardens(
     for (const { near, middle } of batches) near.count = middle.count = 0;
     const furthest = shared.middle.value.y,
       nearest = shared.near.value;
-    plants.forEach((grown, i) => {
+    const about = furthest * widest + slack + thrown;
+    const [west, east, north, south] = [eye.x - about, eye.x + about, eye.z - about, eye.z + about].map((v) => Math.floor(v / yard));
+    for (let u = west; u <= east; u++) for (let v = north; v <= south; v++) planted(u, v).forEach(choose);
+    function choose(i: number) {
+      const grown = plants[i];
       const lying = moved.size ? moved.get(i) : undefined;
       const p = lying ? { ...grown, x: lying.x, y: lying.y, z: lying.z } : grown;
-      const reach = 1.2 + 0.8 * Math.max(p.radius, p.height * 0.4);
+      const reach = reachOf(p);
       const [dx, dz] = [p.x - eye.x, p.z - eye.z];
       const limit = furthest * reach + slack;
       if (dx > limit || dx < -limit || dz > limit || dz < -limit) return;
@@ -694,7 +705,7 @@ export function gardens(
       const row = table.subarray(i * stride, (i + 1) * stride);
       if (far < nearest.y) near.data.set(row, near.count++ * stride);
       if ((off + slack) / reach > nearest.x) middle.data.set(row, middle.count++ * stride);
-    });
+    }
     for (const { near, middle } of batches)
       for (const batch of [near, middle]) {
         if (batch.count) {

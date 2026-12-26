@@ -60,7 +60,7 @@ export type Beyond = {
 const edge = 8;
 
 /** Metres along a side of the squares by which the town learns what stands in them. */
-const yard = 80;
+export const yard = 80;
 /** The things of a list by the square that their middle lies in. */
 export function bySquare<K>(things: K[], middle: (thing: K) => Point) {
   const squares = new Map<string, number[]>();
