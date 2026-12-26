@@ -308,6 +308,18 @@ All models and drawings are original work of this project. Shop names come from 
 commercial premises survey of Ville de Montréal (CC BY 4.0) or from signs read in the street.
 Where neither gives a name, the sign says only what kind of shop it is.
 
+Street works
+Where, when, by whom and why a street is dug up or narrowed: "Entraves et travaux en cours" of
+Ville de Montréal, CC BY 4.0, https://donnees.montreal.ca/dataset/info-travaux, read live in the
+browser. The lists kept with the site are those of August 8, 2025 (a copy of the city's files in the
+Internet Archive) and of December 25, 2026. How cones, machines and people stand within a site is
+drawn by this project and not on record.
+The orange "works" sign: drawing T-050-1 of Transports Québec, public domain, from Wikimedia
+Commons (CA-QC road sign T-050-1.svg). The other boards, the cones, machines and materials are
+original work of this project.
+Workers: Microsoft Rocketbox avatars and motions, MIT License, with recoloured clothes and motions
+of work made for this project. https://github.com/microsoft/Microsoft-Rocketbox
+
 Radio stations
 The logos in /radio/ are trademarks of their stations. They are shown only to name the station
 that plays, and their owners neither made nor approved this site. Each is the logo its owner used

@@ -101,11 +101,11 @@ export class Kit {
         for (let k = 0; k < sides; k++)
           this.indices.push(
             before[k],
+            ring[k + 1],
             before[k + 1],
-            ring[k + 1],
             before[k],
-            ring[k + 1],
             ring[k],
+            ring[k + 1],
           );
       before = ring;
       if (closed && (i === 0 || i === path.length - 1) && r > 0.012) {
@@ -120,8 +120,8 @@ export class Kit {
           return this.positions.length / 3 - 1;
         });
         for (let k = 0; k < sides; k++)
-          if (i) this.indices.push(hub, cap[k], cap[k + 1]);
-          else this.indices.push(hub, cap[k + 1], cap[k]);
+          if (i) this.indices.push(hub, cap[k + 1], cap[k]);
+          else this.indices.push(hub, cap[k], cap[k + 1]);
       }
     });
     return this;
@@ -228,6 +228,30 @@ export class Kit {
     for (const [n, q] of faces) {
       const [a, b, c, d] = q.map((e) => this.add(corner(...e), n));
       this.indices.push(a, b, c, a, c, d);
+    }
+    return this;
+  }
+
+  /** A solid with the same outline, given against the clock as x and height, from one z to another. */
+  prism(outline: [x: number, height: number][], from: number, to: number) {
+    outline.forEach((a, i) => {
+      const b = outline[(i + 1) % outline.length];
+      const n = unit([b[1] - a[1], a[0] - b[0], 0]);
+      const [p, q, r, s] = [
+        this.add([a[0], a[1], to], n),
+        this.add([b[0], b[1], to], n),
+        this.add([b[0], b[1], from], n),
+        this.add([a[0], a[1], from], n),
+      ];
+      this.indices.push(p, r, q, p, s, r);
+    });
+    const flat = T.ShapeUtils.triangulateShape(outline.map(([x, y]) => new T.Vector2(x, y)), []);
+    for (const [z, way] of [
+      [from, -1],
+      [to, 1],
+    ]) {
+      const ids = outline.map(([x, y]) => this.add([x, y, z], [0, 0, way]));
+      for (const [a, b, c] of flat) this.indices.push(ids[a], ids[way > 0 ? b : c], ids[way > 0 ? c : b]);
     }
     return this;
   }

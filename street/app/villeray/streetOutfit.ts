@@ -8,7 +8,7 @@ import { busPlate, faceAt, hangNames, hangSigns, parkBoard, type SignPlan } from
 import { sidewalkRise } from "./slabs";
 import type { Reflections } from "./reflections";
 import { weathered } from "./weathered";
-import type { Light, Spot as Place } from "./driving/loose";
+import type { StreetThing, Spot as Place } from "./driving/loose";
 import type { Knocked } from "./driving/posts";
 import type { Part } from "./driving/rubble";
 
@@ -104,7 +104,7 @@ export const leaning = (p: number[], y: number) =>
 
 /** Draws one of the light things where the kit stands. */
 const lightThings = ({ tabs }: SignPlan): Record<
-  Light,
+  StreetThing,
   (kit: Kit, plates: Placards, row: Place, turn: number, fine: boolean) => void
 > => ({
   bins: (kit, _, [x, z, , kind]) => make.bin(kit, kind, luckOf(x, z)),
@@ -391,7 +391,7 @@ export function outfit(
       work.give("furniture", build(x, z, hidden));
     },
     /** Takes a light thing off its place, and hands it over to be moved about. */
-    loosen(kind: Light, row: Place) {
+    loosen(kind: StreetThing, row: Place) {
       felled.add(row);
       centre[0] = Infinity;
       const kit = new Kit(),

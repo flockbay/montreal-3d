@@ -7,17 +7,24 @@ export const light = {
   stops: { radius: 0.06, thick: 0.18 },
   bollards: { radius: 0.07, thick: 0.05 },
   bikeSigns: { radius: 0.06, thick: 0.15 },
+  cones: { radius: 0.12, thick: 0.1 },
+  drums: { radius: 0.28, thick: 0.27 },
+  barricades: { radius: 0.75, thick: 0.05 },
+  boards: { radius: 0.3, thick: 0.12 },
 } as const;
 export type Light = keyof typeof light;
+/** The light things of the works in the streets, and those that always stand there. */
+export type WorkThing = "cones" | "drums" | "barricades" | "boards";
+export type StreetThing = Exclude<Light, WorkThing>;
 export type Spot = readonly number[];
 
 /** Finds the light things that a car runs into. */
-export function lightThings(things: Record<Light, readonly Spot[]>) {
+export function lightThings(things: Partial<Record<Light, readonly Spot[]>>) {
   const cell = 8;
   const key = (i: number, j: number) => i * 4096 + j;
   const squares = new Map<number, [Light, Spot][]>();
   for (const kind of Object.keys(light) as Light[])
-    for (const row of things[kind]) {
+    for (const row of things[kind] ?? []) {
       const k = key(Math.floor(row[0] / cell), Math.floor(row[1] / cell));
       if (!squares.has(k)) squares.set(k, []);
       squares.get(k)!.push([kind, row]);

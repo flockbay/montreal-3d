@@ -12,7 +12,16 @@ export type Struck = Rooted & { broken: boolean; hard: number; by: Body };
  * A straight piece of wall, or a post with its radius, which may not stand there all year. Someone on
  * foot walks up what is `climbed`.
  */
-export type Wall = [ax: number, az: number, bx: number, bz: number, frail?: Frail, climbed?: boolean];
+export type Wall = [
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  frail?: Frail,
+  climbed?: boolean,
+  /** Whether it is there now. */
+  standing?: () => boolean,
+];
 export type Post = [
   x: number,
   z: number,
@@ -58,7 +67,9 @@ export function obstacles() {
     felled.has(p) || (torn.size > 0 && p[5] !== undefined && torn.has(p[5])) || p[4]?.() === false;
   /** A wall that is not there, or no more. */
   const down = (w: Wall) =>
-    (torn.size > 0 && (torn.has(w) || (w[4] !== undefined && torn.has(w[4])))) || w[4]?.standing?.() === false;
+    (torn.size > 0 && (torn.has(w) || (w[4] !== undefined && torn.has(w[4])))) ||
+    w[4]?.standing?.() === false ||
+    w[6]?.() === false;
   let hits: Struck[] = [];
   /** Breaks a tree that a car runs into fast enough. Says how much speed that took. */
   function snap(b: Body, post: Post, x: number, z: number) {

@@ -1,5 +1,5 @@
 import type { Post } from "./driving/obstacles";
-import { trunkOf } from "./driving/posts";
+import { trunkOf } from "./driving/posts.ts";
 import * as T from "three";
 import { Pictures } from "./pictures.ts";
 import { motorway } from "./motorway.ts";

@@ -35,6 +35,10 @@ const falls: Record<Light, SoundName> = {
   stops: "post",
   bollards: "plastic",
   bikeSigns: "pole",
+  cones: "plastic",
+  drums: "bin",
+  barricades: "post",
+  boards: "pole",
 };
 
 /** What one hears of each kind that gives way: how loud, how fast it plays and after how long. */
