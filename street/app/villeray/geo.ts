@@ -61,10 +61,10 @@ export type District = {
   jarry: {
     pond: Point[][];
     paths: Point[][];
-    items: Record<
+    items: Partial<Record<
       "BNC" | "TPN" | "FAB" | "SUV" | "POU",
       [number, number, number][]
-    >;
+    >>;
   };
   parks: [string, number, number, number][];
   heights: number[];
@@ -225,6 +225,8 @@ export function facades(b: Roof): Face[] {
 export function places(
   data: District,
   drawings?: ReadonlyMap<Face, unknown>,
+  /** Names that the map itself does not have. */
+  spots: readonly Place[] = [],
 ): Place[] {
   const rows: Place[] = data.parks
     .slice()
@@ -235,11 +237,7 @@ export function places(
       z,
       scale: Math.sqrt(area) * 1.35,
     }));
-  if (data.jarry)
-    rows.push(
-      { name: "Étang du parc Jarry", x: -252, z: 1041, scale: 240 },
-      { name: "Pique-nique au parc Jarry", x: -255, z: 1019, scale: 33 },
-    );
+  rows.push(...spots);
   for (const roof of data.buildings) {
     const faces = facades(roof);
     roof.addresses.forEach((name, i) => {

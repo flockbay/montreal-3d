@@ -1,6 +1,7 @@
 import type { Post } from "./driving/obstacles";
 import { trunkOf } from "./driving/posts.ts";
 import * as T from "three";
+import { bring, fileOf } from "./files.ts";
 import { Pictures } from "./pictures.ts";
 import { motorway } from "./motorway.ts";
 import { onForecourt, standsAsStation } from "./fuelPlan.ts";
@@ -547,18 +548,18 @@ export async function around(
   const suffix = phone ? "-phone" : "";
   const picture = async (name: string) => {
     const map = await new Pictures().loadAsync(
-      `/around/${name}${suffix}.webp`,
+      fileOf(`/around/${name}${suffix}.webp`),
     );
     map.colorSpace = T.SRGBColorSpace;
     map.anisotropy = 8;
     return map;
   };
   const [file, streetFile, near, far, water] = await Promise.all([
-    fetch("/around/around.bin", { signal }),
-    fetch("/around/streets.bin", { signal }),
+    bring(fileOf("/around/around.bin"), { signal }),
+    bring(fileOf("/around/streets.bin"), { signal }),
     picture("near"),
     picture("far"),
-    new Pictures().loadAsync("/around/water.webp"),
+    new Pictures().loadAsync(fileOf("/around/water.webp")),
   ]);
   const record: Record_ = await unpacked(file);
   const drawn: StreetRecord = await unpacked(streetFile);

@@ -1,4 +1,5 @@
 import { openingScript } from "./villeray/keepsake";
+import { earlyScript } from "./villeray/opening";
 import "./style.css";
 export const metadata = {
   title: "Montréal 3D",
@@ -7,24 +8,12 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 export const viewport = { viewportFit: "cover" };
-// What the view needs before anything else, asked for while its code is still on the way, which
-// goes first: reading the files begins as they arrive.
-const first = ["district", "shops", "grounds", "homes"];
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: openingScript }} />
-        {first.map((name) => (
-          <link
-            key={name}
-            rel="preload"
-            as="fetch"
-            fetchPriority="low"
-            crossOrigin="anonymous"
-            href={`/district/${name}.bin`}
-          />
-        ))}
+        <script dangerouslySetInnerHTML={{ __html: earlyScript }} />
       </head>
       <body>{children}</body>
     </html>

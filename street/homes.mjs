@@ -2,6 +2,7 @@
 // once, their shells by blocks of buildings, the homes that others borrow from, and the details of
 // each square. What only the drawings decide is worked out here: who borrows from whom, and what
 // their paths and driveways take from the ground.
+import "./here.mjs";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";

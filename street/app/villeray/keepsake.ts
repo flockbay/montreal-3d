@@ -13,6 +13,8 @@ export type Keepsake = {
   stance: Stance;
   picture: string;
 };
+/** What a view goes on with that was left before. */
+export type Resumed = Pick<Keepsake, "season" | "hour"> & { stance?: Stance };
 type Shelf = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const shelfName = "villeray-keepsake",

@@ -12,9 +12,8 @@ import {
 import { bindDrawings, type Drawing } from "./facades.ts";
 import { joinery, size, span } from "./joinery.ts";
 import { masonry } from "./masonry.ts";
-import { carve } from "./landmarks/index.ts";
+import { carve, models } from "./landmarks/index.ts";
 import { adopt } from "./landmarks/signs.ts";
-import { sites } from "./landmarks/sites.ts";
 import { welded } from "./lean.ts";
 import type { MasonTasks } from "./mason.ts";
 import { observations } from "./observations.ts";
@@ -22,6 +21,7 @@ import { chunksOf } from "./outfit.ts";
 import { frontSolids } from "./driving/frontSolids.ts";
 import { siteSolids } from "./driving/siteSolids.ts";
 import { frontFloors } from "./onfoot/frontFloors.ts";
+import type { Facts } from "./place.ts";
 import { pavementHeight, sidewalkRise } from "./slabs.ts";
 import { serve } from "./tasks.ts";
 import { settleTown, type TownFiles } from "./town.ts";
@@ -30,24 +30,25 @@ import { unpacked } from "./unpacked.ts";
 import * as T from "three";
 
 /** The map files, each promised until the page hands it over. */
-const here: Partial<Record<keyof TownFiles, (bytes?: ArrayBuffer) => void>> = {};
-const file = (name: keyof TownFiles) =>
-  new Promise<ArrayBuffer | undefined>((come) => (here[name] = come));
+const here: Partial<Record<keyof TownFiles, (content?: never) => void>> = {};
+const file = <A = ArrayBuffer>(name: keyof TownFiles) =>
+  new Promise<A | undefined>((come) => (here[name] = come));
 const files: TownFiles = {
+  facts: file<Facts>("facts"),
   district: file("district"),
   shops: file("shops"),
   grounds: file("grounds"),
   homes: file("homes"),
 };
 async function open(
-  ...[records, phone, origin]: Parameters<MasonTasks["open"]>
+  ...[records, phone, folder]: Parameters<MasonTasks["open"]>
 ) {
   const { data, town } = await settleTown(files);
   const { homes, version } = town;
   const drawings = bindDrawings(data.buildings, homes);
   const elevations = observations(data.buildings, records);
   const read = async (file: string) => {
-    const response = await fetch(origin + "/district/" + file + ".bin");
+    const response = await fetch(folder + "/district/" + file + ".bin");
     if (!response.ok) throw Error("Missing " + file);
     return unpacked(response);
   };
@@ -83,7 +84,7 @@ async function open(
     (square) => found.push(square),
     new AbortController().signal,
     async (file) => {
-      const response = await fetch(origin + file);
+      const response = await fetch(folder + file);
       if (!response.ok) throw Error("Missing " + file);
       return unpacked(response);
     },
@@ -160,7 +161,7 @@ const about = (key: string) => {
 };
 
 serve<MasonTasks>({
-  file: async (name, bytes) => [here[name]!(bytes)],
+  file: async (name, content) => [here[name]!(content as never)],
   async open(...args) {
     yard = open(...args);
     const { walls, regions } = await yard;
@@ -197,7 +198,7 @@ serve<MasonTasks>({
   async monument(site, level, signs) {
     adopt(signs);
     const { data } = await yard!;
-    const shape = welded(carve(sites[site], level, data.heights).geometry());
+    const shape = welded(carve(models.sites[site], level, data.heights).geometry());
     return sent(new T.Group().add(new T.Mesh(shape)));
   },
   async full(key) {

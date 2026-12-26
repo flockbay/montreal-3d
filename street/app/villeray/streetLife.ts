@@ -46,6 +46,9 @@ import { bikeShare } from "./stations";
 import { crowds, onGround } from "./stationPlan";
 import { forecourts } from "./fuel";
 import { carsAtPumps, fuelStations, lightsOf, onEntrance, onForecourt } from "./fuelPlan";
+import { bring, fileOf } from "./files";
+import type { Area } from "./place";
+import type { Look } from "./arrival";
 import { worksOf, type SeasonWorks } from "./works/season";
 import { crews, type Crews } from "./works/crew";
 import type { Job } from "./works/setup";
@@ -68,6 +71,7 @@ const detailed = (x: number, z: number) => Math.abs(x) < 2030 && Math.abs(z) < 1
 
 /** Everything that stands or lies between the house fronts. Loads after the first view. */
 export function streetLife(
+  area: Area,
   render: T.WebGLRenderer,
   heights: number[],
   snow: { value: number },
@@ -88,6 +92,8 @@ export function streetLife(
   sun = new T.Vector3(0, 1, 0),
   /** Where the trees of the city grow. */
   trees: readonly (readonly number[])[] = [],
+  /** A car that comes from elsewhere. */
+  visitor?: Look & { x: number; z: number; heading: number },
 ) {
   const group = new T.Group();
   const ground = (x: number, z: number) => pavementHeight(heights, x, z);
@@ -258,7 +264,7 @@ export function streetLife(
     if (!solid || !cars) return;
     if (!known.has(winter)) {
       const raised = covers(solid.islands.map(([kerb]) => [kerb]));
-      known.set(winter, worksOf(winter, solid.axes, names, raised, signal, [...uprights(solid), ...trees.map(([x, z]): Upright => [x, z, 0.3])]));
+      known.set(winter, worksOf(winter, solid.axes, names, raised, area, signal, [...uprights(solid), ...trees.map(([x, z]): Upright => [x, z, 0.3])]));
     }
     const now = await known.get(winter)!;
     if (!yards) {
@@ -281,7 +287,7 @@ export function streetLife(
     cars.makeWay(
       [...taken].filter((n) => {
         const [x, , z] = fleet.row(n);
-        return n !== ridden?.car && yards!.clears(x, z);
+        return n !== ridden?.car && n !== guest && yards!.clears(x, z);
       }),
       now.sites.flatMap((w) => w.cars),
     );
@@ -295,7 +301,8 @@ export function streetLife(
     arrange();
     changed(true);
   }
-  let under: Contact[] = [];
+  let under: Contact[] = [],
+    guest: number | undefined;
   const aside = (e: unknown) => {
     if (!signal.aborted) console.warn("The streets stay empty", e);
   };
@@ -337,9 +344,9 @@ export function streetLife(
   }
   async function load() {
     const [file, faces, sights] = await Promise.all([
-      fetch("/district/streetlife.bin", { signal }),
+      bring(fileOf("/district/streetlife.bin"), { signal }),
       signFaces(phone, signal),
-      fetch("/signs/wayside.bin", { signal }).then((signs): Promise<Wayside> => unpacked(signs)),
+      bring(fileOf("/signs/wayside.bin"), { signal }).then((signs): Promise<Wayside> => unpacked(signs)),
     ]);
     if (!file.ok) return;
     const life: Life = await unpacked(file);
@@ -356,6 +363,8 @@ export function streetLife(
         !steep(x, z) &&
         !crowds(x, z, h) &&
         !onForecourt(x, z, 1) &&
+        // Whoever comes from elsewhere finds the road free.
+        !(visitor && Math.hypot(x - visitor.x, z - visitor.z) < 6) &&
         !cuts.some(({ axis, span }) => {
           const u = (x - axis.x) * axis.z + (z - axis.y) * axis.w,
             v = (z - axis.y) * axis.z - (x - axis.x) * axis.w;
@@ -367,7 +376,13 @@ export function streetLife(
         }),
     );
     free.push(...carsAtPumps().filter(([x, z]) => detailed(x, z)));
-    cars = await carFleet(free, ground, snow, mirror, phone, crossings, signal);
+    const own: Car[] = visitor ? [[visitor.x, visitor.z, visitor.heading, 0, 0, 0]] : [];
+    cars = await carFleet([...free, ...own], ground, snow, mirror, phone, crossings, signal);
+    if (visitor) {
+      guest = free.length;
+      cars.fleet.row(guest).set([visitor.shape, visitor.paint], 4);
+      if (visitor.worn) cars.fleet.marks?.wear(guest, visitor.worn);
+    }
     const plan = signPlan(life, sights);
     things = outfit(life, { faces, plan }, ground, snow, mirror, phone, work, crossings);
     rented = bikeShare(ground, snow, mirror, phone);
@@ -562,6 +577,8 @@ export function streetLife(
     street() {
       return cars && solid && { fleet: cars.fleet, things: solid };
     },
+    /** The number of the car that came from elsewhere, once it is there. */
+    guest: () => guest,
     /** What a car can knock over on the sidewalks, once it is there. */
     breakables(breaker: Breaker): Breakables | undefined {
       const outfit = things;

@@ -1,3 +1,4 @@
+import type { Hung } from "../arrival.ts";
 import { speeds, type Driven } from "./car.ts";
 import { ease, spring, turnBetween } from "./springs.ts";
 import type { DrivenTown } from "./town.ts";
@@ -109,6 +110,13 @@ export function follower(me: Driven, tall: number, town: DrivenTown) {
     set view(to: View) {
       view = to;
       glance = 0;
+    },
+    /** Which way it looks, to go on the same way in another place. */
+    get hung(): Hung<View> {
+      return { view, way, tilt, glance };
+    },
+    set hung(to: Hung<View>) {
+      ({ view, way, tilt, glance } = to);
     },
     /** Without shaking, for those it makes sick. */
     set calm(on: boolean) {

@@ -37,10 +37,10 @@ const words = (v: Row[string]) => String(v ?? "").replace(/\s+/g, " ").trim();
 
 const radians = Math.PI / 180;
 /**
- * A place in the metres of the map, which are those of the city's own grid (MTM zone 8) from a
- * corner of its own, with z to the south.
+ * A place in the metres of a map, which are those of the city's own grid (MTM zone 8) from the
+ * middle of that map, with z to the south.
  */
-export function placed(longitude: number, latitude: number): Point {
+export function placed(longitude: number, latitude: number, [x, y]: Point): Point {
   const a = 6378137,
     f = 1 / 298.257222101,
     e2 = f * (2 - f),
@@ -61,7 +61,7 @@ export function placed(longitude: number, latitude: number): Point {
   const east = 304800 + k0 * n * (l + ((1 - t + q) * l ** 3) / 6 + ((5 - 18 * t + t * t + 72 * q) * l ** 5) / 120);
   const north =
     k0 * (m + n * Math.tan(p) * (l ** 2 / 2 + ((5 - t + 9 * q + 4 * q * q) * l ** 4) / 24));
-  return [east - 295300, 5045000 - north];
+  return [east - x, y - north];
 }
 
 /**
@@ -84,7 +84,7 @@ function laneOf(v: Row[string]): Impact["lane"] {
 }
 
 /** Joins the two lists of the city: the permits, and what each takes of which street. */
-export function permitsFrom(permits: readonly Row[], impacts: readonly Row[]): Permit[] {
+export function permitsFrom(permits: readonly Row[], impacts: readonly Row[], origin: Point): Permit[] {
   const taken = new Map<string, Impact[]>();
   for (const r of impacts) {
     const lane = laneOf(r.streetimpacttype);
@@ -102,7 +102,7 @@ export function permitsFrom(permits: readonly Row[], impacts: readonly Row[]): P
     taken.set(id, [...(taken.get(id) ?? []), own]);
   }
   return permits.flatMap((r) => {
-    const [x, z] = placed(Number(r.longitude), Number(r.latitude));
+    const [x, z] = placed(Number(r.longitude), Number(r.latitude), origin);
     const start = dayOf(r.duration_start_date, 5),
       end = dayOf(r.duration_end_date, 4);
     if (!r.longitude || !Number.isFinite(x + z) || !start || !end) return [];

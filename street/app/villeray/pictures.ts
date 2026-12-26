@@ -1,4 +1,5 @@
 import * as T from "three";
+import { bring } from "./files.ts";
 import { squeezer, type Size, type Squeezer } from "./squeeze.ts";
 
 // Smaller pictures gain too little to be worth a turn.
@@ -148,7 +149,7 @@ export async function sharpen(texture: T.Texture, url: string, signal: AbortSign
 
 /** Reads a picture away from the page's own thread. */
 async function unpackedPicture(url: string, flipped: boolean) {
-  const file = await fetch(url);
+  const file = await bring(url);
   if (!file.ok) throw new Error(`${url} answered ${file.status}`);
   return createImageBitmap(await file.blob(), {
     imageOrientation: flipped ? "flipY" : "from-image",

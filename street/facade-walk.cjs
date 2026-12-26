@@ -7,6 +7,7 @@ const read = (name) =>
   JSON.parse(gunzipSync(readFileSync("public/district/" + name + ".bin")));
 // Fronts of buildings that a modelled landmark takes over have no stop.
 async function stops() {
+  await import("./here.mjs");
   const { clearSites } = await import("./app/villeray/landmarks/index.ts");
   const { bindDrawings } = await import("./app/villeray/facades.ts");
   const map = read("district");

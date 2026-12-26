@@ -1,5 +1,5 @@
 import { tourFrames } from "./trial";
-import { addressOf, forget, keep, live, type Keepsake, type Stance } from "./keepsake";
+import { addressOf, forget, keep, live, type Resumed, type Stance } from "./keepsake";
 import { seasonFrom, type Season } from "./seasons";
 import { treeInfo, pickTree, type Forest } from "./forest";
 import { daylight } from "./light";
@@ -19,9 +19,13 @@ import { countsDown, facing as counting, leaning, turns } from "./depths";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
 import { around as cityAround, type CityBeyond } from "./around";
-import { border, villeray } from "./zone";
+import { border, zone } from "./zone";
 import { zoneWall, type ZoneWall } from "./zoneWall";
-import { openGround } from "./landmarks/pit";
+import { models } from "./landmarks/index";
+import { areaOf, factsOf, type Area } from "./place";
+import { bring, bringAhead, fileOf, filesIn, kitOf, letGo } from "./files";
+import { heldMeanwhile, motionOf, type Arrival, type Departure } from "./arrival";
+import { entered, goesOn, nearest as nearestOf, neighboursOf, type Neighbour } from "./neighbours";
 import { gestures, glide } from "./navigation";
 import { watchOver } from "./survival";
 import {
@@ -143,9 +147,13 @@ export type Helmed = {
   afoot: boolean;
   offered: boolean;
 };
+/** Names of an area that its map does not have, and those to suggest. */
+export type Spots = { explore: Place[]; also: Place[]; about: string[] };
 /** The dials of the car: speed in metres per second, the gear and the share of the red line. */
 export type Dials = { pace: number; gear: number; revs: number };
+/** Shows an area of the city, until the signal. */
 export async function start(
+  area: Area,
   canvas: HTMLCanvasElement,
   lettering: HTMLCanvasElement,
   select: (p: Place | null) => void,
@@ -156,23 +164,38 @@ export async function start(
   municipalOn = true,
   /** Hears that the graphics chip was lost, and where someone was driving. */
   lost: (at?: Point) => void = () => {},
-  resumed?: Keepsake,
+  resumed?: Resumed,
   /** Where to wait at the wheel of a parked car, for whoever asks for nothing else. */
   seat?: Point,
+  /** Who comes from the area beside this one, instead of either. */
+  arrival?: Arrival,
 ) {
+  if (arrival) resumed = arrival;
+  if (arrival && !arrival.stance) seat = arrival.spot;
+  // What someone holds down on the way counts as soon as the streets are there.
+  const settled = new AbortController();
+  const keys = arrival?.keys ?? new Set<string>();
+  if (arrival) heldMeanwhile(keys, window, AbortSignal.any([signal, settled.signal]));
   const phone = Math.min(screen.width, screen.height) < 600;
   // Some people get sick from a picture that shakes.
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const { frail, falter } = watchOver(sessionStorage, document, window, signal);
   live(sessionStorage, window, signal);
   raise();
+  filesIn(area.base);
   // A phone shows no more than a quarter of the full photograph's pixels.
   // Asked for at once, so that nothing waits for something it does not need.
   const packed = (path: string) =>
-    fetch(path, { signal }).then((file) => {
+    bring(fileOf(path), { signal }).then((file) => {
       if (!file.ok) throw Error("Missing " + path);
       return file.arrayBuffer();
     });
+  const noted = async (path: string) => {
+    const file = await bring(path, { signal });
+    return file.ok ? file.json() : undefined;
+  };
+  const facts = factsOf(area, noted),
+    spots: Promise<Partial<Spots> | undefined> = noted(fileOf("/place/spots.json")).catch(() => undefined);
   const spare = (path: string) => packed(path).catch(() => undefined);
   const drawn = (name: string) =>
     records.length ? undefined : spare(`/district/${name}.bin`);
@@ -181,10 +204,11 @@ export async function start(
     grounds = spare("/district/grounds.bin"),
     homes = drawn("homes");
   const crew = mason(
-    { district: district.catch(() => undefined), shops: stores, grounds, homes },
+    { facts, district: district.catch(() => undefined), shops: stores, grounds, homes },
     records,
     phone,
     signal,
+    location.origin + area.base,
   );
   const [
     town,
@@ -196,22 +220,22 @@ export async function start(
     facing,
     yardTreeFile,
   ] = await Promise.all([
-    settleTown({ district, shops: stores, grounds, homes }),
-    new Pictures().loadAsync("/district/ground-first.webp").then((map) => {
+    settleTown({ facts, district, shops: stores, grounds, homes }),
+    new Pictures().loadAsync(fileOf("/district/ground-first.webp")).then((map) => {
       map.colorSpace = T.SRGBColorSpace;
       map.anisotropy = 8;
       return map;
     }),
-    fetch("/district/streets.bin", { signal }),
-    fetch("/greenery/forest.bin", { signal }),
+    bring(fileOf("/district/streets.bin"), { signal }),
+    bring(fileOf("/greenery/forest.bin"), { signal }),
     new Pictures().loadAsync("/greenery/bark.webp").then((map) => {
       map.wrapS = map.wrapT = T.RepeatWrapping;
       map.repeat.set(1, 3);
       return map;
     }),
-    fetch("/greenery/yards.bin", { signal }),
+    bring(fileOf("/greenery/yards.bin"), { signal }),
     wallSurfaces().catch(() => undefined),
-    fetch("/greenery/yard-trees.bin", { signal }).catch(() => undefined),
+    bring(fileOf("/greenery/yard-trees.bin"), { signal }).catch(() => undefined),
   ]);
   const { data, fields, shops, edges } = town;
   const { homes: faces, lent, plans, hedges, walks } = town.town;
@@ -257,7 +281,7 @@ export async function start(
     () => {
       falter();
       const at = me();
-      lost(at && [at.x, at.z]);
+      lost(at ? [at.x, at.z] : opening ? seat : undefined);
     },
     { signal },
   );
@@ -323,7 +347,7 @@ export async function start(
     pavementHeight(data.heights, x, z) + sidewalkRise;
   // Fine ironwork is thinner than a phone's pixel well before a desktop's.
   const [near, middle] = frail ? [40, 100] : phone ? [60, 160] : [90, 240];
-  openGround(surface.material);
+  models.openGround?.(surface.material);
   const work = chores(),
     takeovers = crossings();
   // What nobody misses in the first picture from the wheel comes after it.
@@ -333,8 +357,8 @@ export async function start(
     const { ground, cover } = paths.ground,
       size = phone ? "-phone" : "";
     return Promise.all([
-      sharpen(ground.value, `/district/ground${size}.webp`, signal).then(refresh),
-      sharpen(cover.value, `/district/cover${size}.webp`, signal).then(refresh),
+      sharpen(ground.value, fileOf(`/district/ground${size}.webp`), signal).then(refresh),
+      sharpen(cover.value, fileOf(`/district/cover${size}.webp`), signal).then(refresh),
     ]);
   });
   sharpened.catch((error) => {
@@ -425,7 +449,8 @@ export async function start(
   const fitted = [...new Set(drawings.values())];
   const byName = tourFrames(fitted.filter((d) => !d.side));
   const activeShops = visibleStores(shops, fitted);
-  const rows = [...shops, ...places(data, drawings)];
+  const { explore = [], also = [], about = [] } = (await spots) ?? {};
+  const rows = [...shops, ...places(data, drawings, also)];
   const cuts = town.town.cuts.map(({ axis, span }) => ({
     axis: new T.Vector4(...axis),
     span: new T.Vector4(...span),
@@ -509,6 +534,7 @@ export async function start(
   paths.sidewalk.castShadow = false;
   world.add(trees, paths.grass);
   const life = streetLife(
+    area,
     render,
     data.heights,
     paths.snow,
@@ -528,6 +554,7 @@ export async function start(
     streets.names,
     light.direction,
     data.trees,
+    arrival?.car && { ...arrival.car.look, x: arrival.car.motion.x, z: arrival.car.motion.z, heading: arrival.car.motion.heading },
   );
   world.add(life);
   const fronts = shopStreet(
@@ -565,7 +592,6 @@ export async function start(
     last = 0,
     frame = 0,
     forward = 0;
-  const keys = new Set<string>();
   // Someone at the wheel. They count as walking, with their eye behind the car.
   let wheel: { at: Ride; sound: CarSound; mute: boolean } | undefined,
     // Where the player stands or runs. They count as walking too, with their eye behind the shoulder.
@@ -583,7 +609,7 @@ export async function start(
     // What a thumb on the glass asks for on foot: aside, ahead and whether to sprint.
     stride: { aside: number; ahead: number; sprint: boolean } = { aside: 0, ahead: 0, sprint: false },
     // What is heard in the streets, from the first drive until the game ends.
-    heard: CarSound | undefined,
+    heard = arrival?.sound,
     // A thumb on the wheel, from -1 to the right to 1 to the left.
     thumb = 0,
     paused = false,
@@ -730,8 +756,8 @@ export async function start(
   // Whether the view changed since a picture of it was kept.
   let unkept = true;
   const params = new URLSearchParams(location.search);
-  const day = daytime(light, dome, lens.look, hourFrom(params.get("hour")) ?? resumed?.hour);
-  day.clock.still = params.get("clock") === "off";
+  const day = daytime(light, dome, lens.look, arrival?.hour ?? hourFrom(params.get("hour")) ?? resumed?.hour);
+  day.clock.still = arrival?.still ?? params.get("clock") === "off";
   let minute = "";
   /** Tells the page the time in the streets, each minute of it. */
   function tellHour() {
@@ -895,26 +921,78 @@ export async function start(
     }
   }
   const target = () => (walking ? camera.position : orbit.target);
-  const outline = border(villeray);
-  const beyondZone = (x: number, z: number) => villeray.away(x, z) > 0;
+  const outline = border(zone);
+  const beyondZone = (x: number, z: number) => zone.away(x, z) > 0;
   const notice = (words: string) =>
     canvas.dispatchEvent(new CustomEvent<string>("notice", { detail: words }));
   let atTheEnd = false;
+  // The areas beside this one that are built too, and the one that someone is on the way into.
+  let neighbours: Neighbour[] = [],
+    bound: Neighbour | undefined,
+    gone = false;
+  const packing = new Set<Area>();
+  let furthest = 0;
+  /** Fetches what the next area needs while someone comes closer to it, and drops it if they turn away. */
+  function packAhead(x: number, z: number) {
+    const next = nearestOf(neighbours, x, z);
+    if (!next) return;
+    const { area: other } = next.neighbour;
+    furthest = Math.max(furthest, next.away);
+    // Whoever only just came from there has no need of it.
+    if (next.away < Math.min(300, furthest - 25) && !packing.has(other)) {
+      packing.add(other);
+      void bringAhead(kitOf(other.base, phone));
+    } else if (next.away > 700 && packing.size) {
+      packing.clear();
+      letGo();
+    }
+  }
+  /** Leaves for the area beside this one, from the picture that was just drawn. */
+  function depart({ area: other, shift }: Neighbour) {
+    gone = true;
+    const [u, v] = shift,
+      from = me() ?? target();
+    const going: Arrival = {
+      spot: [from.x + u, from.z + v],
+      hour: day.clock.hour,
+      still: day.clock.still,
+      season: current,
+      keys: new Set(keys),
+      sound: wheel?.mute ? undefined : heard,
+    };
+    if (wheel) {
+      const { car, me, camera } = wheel.at,
+        { fleet } = life.street()!,
+        [, , , , shape, paint] = fleet.row(car);
+      going.car = { look: { shape, paint, worn: fleet.marks?.worn(car) }, motion: motionOf(me, shift), camera: camera.hung };
+    } else if (foot) going.foot = { heading: foot.me.heading, camera: foot.camera.hung };
+    else if (walking) going.stance = { eye: [from.x + u, camera.position.y, from.z + v], yaw, pitch };
+    // The sound goes along, and waits.
+    heard = undefined;
+    going.sound?.pause(true);
+    motors.stop();
+    canvas.dispatchEvent(new CustomEvent<Departure>("depart", { detail: { area: other, arrival: going } }));
+  }
   /** Lights the wall around the zone where someone goes through it, and tells them what lies there. */
   function watchBorder() {
     const at = me() ?? (walking ? camera.position : undefined);
+    if (at && !opening && neighbours.length) {
+      packAhead(at.x, at.z);
+      // Nobody is taken along halfway through a door.
+      if (!foot?.doing && !stopping && !paused) bound ??= entered(zone, neighbours, at.x, at.z);
+    }
     if (!city) return;
     const crossed = outline.follow(at?.x, at?.z);
     if (!at) return;
     wall?.part(at.x, y(at.x, at.z) + 0.7, at.z);
-    if (crossed) {
+    if (crossed && !goesOn(neighbours, at.x, at.z)) {
       wall?.pulse(at.x, y(at.x, at.z) + 1, at.z);
       heard?.pass(crossed.out);
       if (crossed.tell)
         notice(
           crossed.out
-            ? `Beyond ${villeray.name}: buildings here are generic for now`
-            : villeray.name,
+            ? `Beyond ${zone.name}: buildings here are generic for now`
+            : zone.name,
         );
     }
     const [u, v] = city.reach,
@@ -1068,6 +1146,7 @@ export async function start(
   function draw(time: number) {
     const began = performance.now();
     frame = 0;
+    if (gone) return;
     if (!beat.due(time, Boolean(me()) && !paused && !opening, lens.softest || busy > 10)) {
       stir();
       return proceed();
@@ -1077,7 +1156,8 @@ export async function start(
     takeovers.step(time);
     // Whoever looks for a station keeps some of their eyes on the road.
     lull += ((wheel && radio.open ? 0.4 : 1) - lull) * Math.min(1, real * 9);
-    const dt = real * lull;
+    // Time stands almost still for someone who arrives, until they see where they are.
+    const dt = arrival && opening ? 1e-4 : real * lull;
     const key = (s: string) => Number(keys.has(s));
     if (wheel) {
       if (!paused) driveOn(wheel, dt);
@@ -1164,7 +1244,7 @@ export async function start(
       light.renew();
       unscreened = true;
     }
-    far?.arena.follow(camera.position);
+    far?.arena?.follow(camera.position);
     far?.water?.setRange(r);
     showDrives.value = architecture.visible;
     if (trees.frontage)
@@ -1260,6 +1340,7 @@ export async function start(
       flowing = (far?.water?.flow(camera, time, dirty) ?? false) || shining;
     far?.water?.frame(lens.taken);
     const improving = lens.take(world, camera, light.frame, flowing, dirty, busy, beat.span);
+    if (bound) return depart(bound);
     if (dirty) unkept = true;
     // Copying the picture waits for the chip, so it is left until there is nothing more to draw.
     else if (unkept && whole && (!improving || (flowing && lens.taken > 12))) {
@@ -1440,7 +1521,7 @@ export async function start(
   const treads = floors((x, z) => roads!.level(x, z)),
     trodden = new Set<string>();
   /** Benches, and the steps of stairs that are there so far. */
-  const sat = benches(data.jarry.items.BNC ?? []);
+  const sat = benches(data.jarry.items?.BNC ?? []);
   const seats = (x: number, z: number, room: number) =>
     sat.filter((s) => Math.abs(s.x - x) < room && Math.abs(s.z - z) < room);
   function climb(x: number, z: number) {
@@ -1737,6 +1818,14 @@ export async function start(
     // Phones only play what was started by the tap itself.
     const sound = mute ? noSound() : (heard ??= carSound());
     sound.wake();
+    if (!opening) {
+      const { x, z } = target();
+      // The car is taken on the map where the streets around it are.
+      if ((bound = entered(zone, neighbours, x, z))) {
+        turn();
+        return true;
+      }
+    }
     /** Nobody drives after all. */
     const silence = () => {
       if (life.playing()) return;
@@ -1752,6 +1841,31 @@ export async function start(
       silence();
       return Boolean(wheel);
     }
+    await enliven(street);
+    const onRoad = (x: number, z: number) => roads!.under(x, z) === "road";
+    const car =
+      life.guest() ??
+      carToTake(street.fleet, x, z, reach, onRoad) ??
+      (reach < 60
+        ? undefined
+        : carToTake(street.fleet, x, z, 500, onRoad));
+    if (car === undefined) {
+      silence();
+      return false;
+    }
+    // The first car of a visit is looked at the longest.
+    if (opening && !arrival) street.fleet.spruce?.(car);
+    const [u, , v] = street.fleet.row(car);
+    await life.wake(roads!, u, v, car, seats);
+    if (signal.aborted || wheel) {
+      silence();
+      return Boolean(wheel);
+    }
+    sit(car, sound, mute);
+    return true;
+  }
+  /** Readies the streets for someone who plays. */
+  async function enliven(street: NonNullable<ReturnType<typeof life.street>>) {
     roads ??= drivenTown(
       { ...data, unwalked: street.things.unwalked },
       (x, z) => [
@@ -1767,17 +1881,7 @@ export async function start(
         Boolean(far?.solid(x, z)),
       () => city && { ground: city.ground, reach: city.reach, holds: beyondZone },
     );
-    const onRoad = (x: number, z: number) => roads!.under(x, z) === "road";
     await (equipped ??= equip(roads, street));
-    const car =
-      carToTake(street.fleet, x, z, reach, onRoad) ??
-      (reach < 60
-        ? undefined
-        : carToTake(street.fleet, x, z, 500, onRoad));
-    if (car === undefined) {
-      silence();
-      return false;
-    }
     things ??= lightThings(street.things);
     if (!trail) {
       trail = whirl(phone);
@@ -1786,16 +1890,41 @@ export async function start(
       world.add(trail);
       changed = true;
     }
-    // The first car of a visit is looked at the longest.
-    if (opening) street.fleet.spruce?.(car);
-    const [u, , v] = street.fleet.row(car);
-    await life.wake(roads, u, v, car, seats);
-    if (signal.aborted || wheel) {
-      silence();
-      return Boolean(wheel);
+  }
+  // Snow and ice take half of the grip.
+  const hold = () => (paths.snow.value > 0.5 ? 0.5 : 1);
+  /** What crashes do from now on. */
+  function brace({ fleet }: NonNullable<ReturnType<typeof life.street>>) {
+    pile ??= pileup(fleet, roads!, hold, life.speedOf);
+    debris ??= aftermath(fleet, pile, air!, embers!, roads!.level, trail!.puff);
+  }
+  /** Goes on with the car, or on foot, as someone was in the other area. */
+  async function goOn({ car, foot: walked, spot, sound }: Arrival) {
+    if (walked) {
+      await life.bikes;
+      const street = life.street();
+      if (!street || signal.aborted) return;
+      await enliven(street);
+      await life.wake(roads!, ...spot, -1, seats);
+      signal.throwIfAborted();
+      brace(street);
+      // Their shape comes with the people, a moment later.
+      for (const until = performance.now() + 15_000; !life.star() && performance.now() < until; signal.throwIfAborted())
+        await new Promise((next) => setTimeout(next, 30));
+      const who = rouse();
+      if (!who) return;
+      foot = who;
+      who.land(spot, walked.heading);
+      who.camera.hung = walked.camera;
+      tellHelm();
+    } else {
+      await drive(60, !sound);
+      if (!car || !wheel) return;
+      Object.assign(wheel.at.me, structuredClone(car.motion));
+      wheel.at.camera.hung = car.camera;
     }
-    sit(car, sound, mute);
-    return true;
+    sound?.pause(false);
+    refresh();
   }
   /** Someone is at the wheel of a car from now on. */
   function sit(car: number, sound: CarSound, mute: boolean) {
@@ -1808,9 +1937,7 @@ export async function start(
     forward = thumb = 0;
     paused = false;
     trail!.lift();
-    const hold = () => (paths.snow.value > 0.5 ? 0.5 : 1);
-    pile ??= pileup(street.fleet, roads!, hold, life.speedOf);
-    debris ??= aftermath(street.fleet, pile, air!, embers!, roads!.level, trail!.puff);
+    brace(street);
     walking = true;
     orbit.enabled = false;
     wheel = {
@@ -2384,7 +2511,8 @@ export async function start(
   );
   resize();
   const query = new URLSearchParams(location.search).get("q");
-  const result = query ? search(rows, query)[0] : undefined;
+  // Not every number of a street is on the map.
+  const result = query ? [query, query.replace(/^\s*\d+\S*\s+/, "")].flatMap((words) => search(rows, words))[0] : undefined;
   const specific = streets.poles.find(
     (p) => p.id === Number(params.get("pole")),
   );
@@ -2414,14 +2542,14 @@ export async function start(
     return true;
   };
   // Back and forward return to the view of each address.
-  window.addEventListener("popstate", () => stand(new URLSearchParams(location.search)), { signal });
+  window.addEventListener("popstate", () => areaOf(location.search) === area && stand(new URLSearchParams(location.search)), { signal });
   if (seat) {
     const [x, z] = seat;
     orbitAt(x, z, 20);
     walking = true;
     orbit.enabled = false;
     camera.position.set(x, y(x, z) + 1.67, z);
-  } else if (resumed) resume(resumed.stance);
+  } else if (resumed?.stance) resume(resumed.stance);
   else if (stand(params)) refresh();
   else if (treeIndex >= 0) {
     const tree = publicTree(treeIndex);
@@ -2454,7 +2582,7 @@ export async function start(
       }
     }
   } else if (location.hash === "#overview") overview();
-  else orbitAt(165, 530, 365, -0.7, 0.91);
+  else orbitAt(...area.start, 365, -0.7, 0.91);
   signal.addEventListener("abort", () => {
     heard?.stop();
     motors.stop();
@@ -2478,6 +2606,8 @@ export async function start(
     lens.dispose();
     hanging.dispose();
     render.dispose();
+    // The chip gives back what it holds at once, not when the page tidies up some day.
+    render.forceContextLoss();
   });
   setSeason(resumed?.season ?? seasonFrom(params.get("season")));
   // Every shader is asked for before the first picture, which then need not wait for any.
@@ -2485,7 +2615,7 @@ export async function start(
   if (seat) {
     ready = true;
     draw(performance.now());
-    await Promise.all([drive(60, true), prepared]);
+    await Promise.all([arrival ? goOn(arrival) : drive(60, true), prepared]);
     // The street close by has to stand before anyone sees it.
     while (
       !architecture.settled(near) ||
@@ -2504,6 +2634,7 @@ export async function start(
   signal.throwIfAborted();
   opening = false;
   ready = true;
+  settled.abort();
   if (seat) {
     uncover();
     surround(target().x, target().z);
@@ -2524,6 +2655,7 @@ export async function start(
       await new Promise((next) => setTimeout(next, 400));
       await furnishFar();
     }
+    neighbours = await neighboursOf(area, noted);
     return cityAround(
       phone,
       paths.snow,
@@ -2534,7 +2666,7 @@ export async function start(
   };
   beyond()
     .then(async (beyond) => {
-      const glow = zoneWall(villeray, (x, z) => pavementHeight(data.heights, x, z), phone);
+      const glow = zoneWall(zone, (x, z) => pavementHeight(data.heights, x, z), phone, (x, z) => !goesOn(neighbours, x, z));
       await poised(beyond);
       await poised(glow);
       signal.throwIfAborted();
@@ -2551,6 +2683,7 @@ export async function start(
     .catch((error) => {
       if (!signal.aborted) console.warn("City beyond unavailable", error);
     })
+    .then(() => letGo(kitOf(area.base, phone)))
     // Then come the models of cars that are rare enough to wait.
     .then(() => life.complete())
     .then(refresh, (error) => {
@@ -2559,6 +2692,12 @@ export async function start(
   return {
     setSeason,
     rows,
+    /** Places worth a look, for whoever searches for nothing yet. */
+    explore,
+    /** Where the drawing of particular places comes from. */
+    about,
+    /** Metres of bike routes. */
+    bikeLength: streets.routes.reduce((sum, r) => sum + r.length, 0),
     drawings: [...byName.keys()],
     go,
     startedWalking: walking,

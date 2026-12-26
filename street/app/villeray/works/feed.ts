@@ -1,9 +1,8 @@
 import { activeOn, permitsFrom, type Listed, type Row } from "./records.ts";
+import type { Area } from "../place.ts";
 
 const city = "https://donnees.montreal.ca/api/3/action/datastore_search";
 const lists = { permits: "cc41b532-f12d-40fb-9f55-eb58c9a2b12b", impacts: "a2bc8014-488c-495d-941b-e7ae1999d1bd" };
-/** The boroughs that the map touches, as the list writes them. */
-const boroughs = ["Villeray-Saint-Michel-Parc-Extension", "Rosemont-La Petite-Patrie", "Ahuntsic-Cartierville"];
 
 async function ask(list: string, filters: Record<string, string[]>, fields: string[], signal: AbortSignal, get: typeof fetch) {
   const query = new URLSearchParams({
@@ -26,6 +25,7 @@ export const today = (now = new Date()) =>
 /** Asks the city for the works of a day within a part of the map. */
 export async function cityWorks(
   day: string,
+  { origin, boroughs }: Pick<Area, "origin" | "boroughs">,
   within: (x: number, z: number) => boolean,
   signal: AbortSignal,
   get: typeof fetch = fetch,
@@ -38,7 +38,7 @@ export async function cityWorks(
     get,
   );
   if (!permits.length) throw new Error("The city lists no works at all");
-  const ours = permits.filter((r) => permitsFrom([r], []).some((p) => activeOn(p, day) && within(p.x, p.z)));
+  const ours = permits.filter((r) => permitsFrom([r], [], origin).some((p) => activeOn(p, day) && within(p.x, p.z)));
   const impacts = ours.length
     ? await ask(
         lists.impacts,
@@ -48,7 +48,7 @@ export async function cityWorks(
         get,
       )
     : [];
-  return { date: day, permits: permitsFrom(ours, impacts) };
+  return { date: day, permits: permitsFrom(ours, impacts, origin) };
 }
 
 /** Whether the streets of the map have snow on a day, so that the works of that day belong there. */
@@ -61,13 +61,14 @@ export const snowyDay = (day: string) => [11, 12, 1, 2, 3, 4].includes(Number(da
 export async function worksFor(
   snowy: boolean,
   kept: (snowy: boolean) => Promise<Listed>,
+  area: Pick<Area, "origin" | "boroughs">,
   within: (x: number, z: number) => boolean,
   signal: AbortSignal,
   { day = today(), patience = 4000, get = fetch }: { day?: string; patience?: number; get?: typeof fetch } = {},
 ): Promise<{ listed: Listed; live: boolean }> {
   if (snowyDay(day) === snowy)
     try {
-      const listed = await cityWorks(day, within, AbortSignal.any([signal, AbortSignal.timeout(patience)]), get);
+      const listed = await cityWorks(day, area, within, AbortSignal.any([signal, AbortSignal.timeout(patience)]), get);
       return { listed, live: true };
     } catch {
       signal.throwIfAborted();

@@ -66,7 +66,9 @@ export function pavement(
   const grassTint = { value: new T.Color() };
   const ground = land(material.map!, lawn, grassTint, snow, refresh);
   const cover = ground.cover.value;
-  const [px0, pz0, px1, pz1] = ringBounds(data.jarry.pond);
+  // Grass grows wild around the pond, if there is one.
+  const nowhere = 1e6,
+    [px0, pz0, px1, pz1] = data.jarry.pond.length ? ringBounds(data.jarry.pond) : [nowhere, nowhere, nowhere, nowhere];
   const grass = blades(
     data.heights,
     ground,

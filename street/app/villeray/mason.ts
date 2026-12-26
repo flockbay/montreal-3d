@@ -11,17 +11,19 @@ import { layout, type Layout } from "./landmarks/signs.ts";
 import { crew } from "./tasks.ts";
 import type { Floor } from "./onfoot/frontFloors.ts";
 import type { Cover } from "./skyline.ts";
+import type { Facts } from "./place.ts";
 import type { TownFiles } from "./town.ts";
 import type { Trims } from "./trims.ts";
 import * as T from "three";
 
 export type MasonTasks = {
-  /** Hands over one of the map files, or tells that it does not come. */
-  file: (name: keyof TownFiles, bytes?: ArrayBuffer) => void;
+  /** Hands over one of the map files or what is known about the area, or tells that it does not come. */
+  file: (name: keyof TownFiles, content?: ArrayBuffer | Facts) => void;
   open: (
     records: Observation[],
     phone: boolean,
-    origin: string,
+    /** The address below which the files of the area lie. */
+    folder: string,
   ) => {
     /** The blocks of buildings there are. */
     places: string[];
@@ -52,13 +54,14 @@ export type MasonTasks = {
   frontsFull: (x: number, z: number) => { full: Load; plants: Load };
   frontsPlain: (x: number, z: number) => Load;
 };
-const names = ["district", "shops", "grounds", "homes"] as const;
+const names = ["facts", "district", "shops", "grounds", "homes"] as const;
 /** Makes the shapes of the buildings and their fronts outside the page's own thread. */
 export function mason(
   files: TownFiles,
   records: Observation[],
   phone: boolean,
   signal: AbortSignal,
+  folder: string,
 ) {
   // A mason holds what it has read, which a phone can hardly spare. One without work goes home,
   // and the next task calls another.
@@ -66,7 +69,7 @@ export function mason(
     crew<MasonTasks, ReturnType<MasonTasks["open"]>>(
       () => new Worker(new URL("./mason.worker.ts", import.meta.url), { type: "module" }),
       (ask) => {
-        const built = ask("open", records, phone, location.origin);
+        const built = ask("open", records, phone, folder);
         // Each file is read there while the others are still on their way.
         const handed = names.map(async (name) => ask("file", name, await files[name]));
         return Promise.all([built, ...handed]).then(([answer]) => answer);

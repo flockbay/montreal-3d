@@ -1,4 +1,5 @@
 import * as T from "three";
+import { fileOf } from "./files.ts";
 import { Pictures } from "./pictures.ts";
 import { mottling, mottlingGlsl } from "./mottling.ts";
 
@@ -29,7 +30,7 @@ export function land(
 ): Land {
   const loader = new Pictures();
   const picture = (name: string) =>
-    loader.load(`/district/${name}.webp`, refresh);
+    loader.load(fileOf(`/district/${name}.webp`), refresh);
   const cover = picture("cover-first");
   cover.anisotropy = 8;
   // Three distances that have little to do with each other: a shared line would move the edges.

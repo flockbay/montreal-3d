@@ -1,8 +1,7 @@
 import * as T from "three";
 import type { Chores } from "./chores";
 import type { District } from "./geo";
-import { landmarks } from "./landmarks/index";
-import { stadium } from "./landmarks/stadium";
+import { landmarks, models } from "./landmarks/index";
 import type { Daylight } from "./light";
 import type { SkyUniforms } from "./sky";
 import { parkScene, type Park } from "./park";
@@ -33,7 +32,7 @@ export async function outskirts(
     fields &&
     parkScene(fields, data.heights, paths.ground, data.jarry.items, phone, paths.scans, work);
   await pause();
-  const arena = stadium(data.heights, paths.snow, phone);
+  const arena = (await models.arena?.())?.(data.heights, paths.snow, phone);
   await pause();
   const water = fields && openWater(data, fields, paths, sky, light, phone);
   return {
@@ -44,10 +43,10 @@ export async function outskirts(
     parts: [monuments, park, arena, water].filter((part) => part !== undefined),
     setWinter(on: boolean) {
       park?.setWinter(on);
-      arena.setWinter(on);
+      arena?.setWinter(on);
       water?.setWinter(on);
     },
-    solid: (x: number, z: number) => Boolean(park?.solid(x, z)) || arena.solid(x, z),
+    solid: (x: number, z: number) => Boolean(park?.solid(x, z)) || Boolean(arena?.solid(x, z)),
   };
 }
 export type Outskirts = Awaited<ReturnType<typeof outskirts>>;

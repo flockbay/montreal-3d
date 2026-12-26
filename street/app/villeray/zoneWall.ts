@@ -18,6 +18,8 @@ export function wallShape(
   { outline }: Pick<ZoneOutline, "outline">,
   ground: (x: number, z: number) => number,
   stretch = 6,
+  /** Whether there is light at a place. */
+  lit: (x: number, z: number) => boolean = () => true,
 ) {
   const n = outline.length;
   const way = outline.map(([x, z], i) => {
@@ -75,6 +77,7 @@ export function wallShape(
       lowA[3 * i + k] += Math.max(rises[i], rises[(i + pieces - 1) % pieces]);
       lowB[3 * i + k] += Math.max(rises[i], rises[(i + 1) % pieces]);
     }
+  const shines = Array.from({ length: pieces }, (_, i) => lit((ends[4 * i] + ends[4 * i + 2]) / 2, (ends[4 * i + 1] + ends[4 * i + 3]) / 2));
   const shape = new T.InstancedBufferGeometry();
   // How far along the stretch, to which side, and how high. What lies on the ground is below zero.
   shape.setAttribute(
@@ -95,8 +98,8 @@ export function wallShape(
     ["lowA", lowA, 3],
     ["lowB", lowB, 3],
   ] as const)
-    shape.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(list), size));
-  shape.instanceCount = run.length / 2;
+    shape.setAttribute(name, new T.InstancedBufferAttribute(new Float32Array(list.filter((_, i) => shines[Math.floor(i / size)])), size));
+  shape.instanceCount = shines.filter(Boolean).length;
   return shape;
 }
 
@@ -108,6 +111,7 @@ export function zoneWall(
   zone: ZoneOutline,
   ground: (x: number, z: number) => number,
   phone: boolean,
+  lit?: (x: number, z: number) => boolean,
 ) {
   const uniforms = {
     clock: { value: 0 },
@@ -212,7 +216,7 @@ export function zoneWall(
       }`,
   });
   material.forceSinglePass = true;
-  const mesh = new T.Mesh(wallShape(zone, ground), material);
+  const mesh = new T.Mesh(wallShape(zone, ground, undefined, lit), material);
   mesh.name = "zone wall";
   mesh.frustumCulled = false;
   // After the paint on the road, before the glass and the smoke in front of it.

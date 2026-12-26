@@ -2,6 +2,7 @@ import { inside, type District } from "./geo.ts";
 import type { Town } from "./homes.ts";
 import { clearStations } from "./fuelPlan.ts";
 import { clearSites } from "./landmarks/index.ts";
+import { settleIn, type Facts } from "./place.ts";
 import { unpacked } from "./unpacked.ts";
 import {
   attachFronts,
@@ -15,6 +16,8 @@ import type { Park } from "./park";
 type Arriving = Promise<ArrayBuffer | undefined>;
 /** The packed map files, on their way. Each is read as soon as it is here. */
 export type TownFiles = {
+  /** What is known about the area. Without it, that of the area one is in already holds. */
+  facts?: Promise<Facts | undefined>;
   district: Arriving;
   shops: Arriving;
   grounds?: Arriving;
@@ -54,6 +57,7 @@ const played = [
 
 /** Fits the parts of the map together: the same on the page, in its workers and in a build. */
 export function settle(data: District, stores: Store[], fields?: Grounds): Settled {
+  data.jarry ??= { pond: [], paths: [], items: {} };
   clearSites(data);
   const kept = clearStations(data, stores);
   if (fields) {
@@ -63,7 +67,7 @@ export function settle(data: District, stores: Store[], fields?: Grounds): Settl
     const courts = played.flatMap((kind) => fields.outlines[kind] ?? []);
     const { items } = data.jarry;
     for (const kind of Object.keys(items) as (keyof typeof items)[])
-      items[kind] = items[kind].filter(
+      items[kind] = items[kind]!.filter(
         ([x, z]) => !courts.some((rings) => inside([x, z], rings)),
       );
   }
@@ -90,9 +94,10 @@ const nobody = (): Town => ({
 export async function settleTown(files: TownFiles) {
   const [data, stores, fields, town] = await Promise.all([
     needed<District>(files.district),
-    needed<Store[]>(files.shops),
+    read<Store[]>(files.shops),
     read<Grounds>(files.grounds),
     read<Town>(files.homes),
+    files.facts?.then((facts) => facts && settleIn(facts)),
   ]);
-  return { ...settle(data, stores, fields), town: town ?? nobody() };
+  return { ...settle(data, stores ?? [], fields), town: town ?? nobody() };
 }

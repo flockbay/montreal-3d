@@ -12,7 +12,7 @@ import { waters, type Basin } from "./water";
 const lull = 24_000,
   beat = [1000 / 30, 1000 / 20];
 
-/** Parc Jarry's pond and the district's pools, with their banks. */
+/** The pond of the area, if it has one, and its pools, with their banks. */
 export function openWater(
   data: District,
   fields: Park,
@@ -22,19 +22,22 @@ export function openWater(
   phone: boolean,
 ) {
   const y = (x: number, z: number) => pavementHeight(data.heights, x, z);
-  const pond: Basin = { rings: data.jarry.pond, level: fields.shore.level };
+  const pond: Basin | undefined = data.jarry.pond.length
+    ? { rings: data.jarry.pond, level: fields.shore.level }
+    : undefined;
   const pools: Basin[] = (fields.outlines.pool ?? []).map((rings) => ({
     rings,
     level: Math.min(...rings[0].map(([x, z]) => y(x, z))) - 0.09,
   }));
+  if (!pond && !pools.length) return;
   const sun = { way: light.direction, light: light.color };
   const water = waters(pond, pools, sky, sun, paths.snow, phone);
   const banks = shore(
     pond,
     pools,
     {
-      reeds: fields.shore.reeds,
-      stones: fields.shore.stones,
+      reeds: fields.shore?.reeds ?? [],
+      stones: fields.shore?.stones ?? [],
       fountain: fields.items.fountain ?? [],
     },
     ["concrete", "asphalt"].flatMap((kind) => fields.outlines[kind] ?? []),

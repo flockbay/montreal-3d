@@ -156,7 +156,7 @@ const always = () => true;
 
 /** The ground between the lawn and the water, with concrete where a paved edge meets it. */
 function bankMesh(
-  pond: Basin,
+  pond: Basin | undefined,
   pools: Basin[],
   paved: (x: number, z: number) => boolean,
   y: Ground,
@@ -205,7 +205,7 @@ function bankMesh(
         }
       });
   };
-  strip(pond, 0.4, paved, (x, z, nx, nz) => {
+  if (pond) strip(pond, 0.4, paved, (x, z, nx, nz) => {
     const hard = paved(x - nx * 1.1, z - nz * 1.1);
     const top = Math.max(y(x, z), pond.level + 0.09);
     const at = (d: number, h: number): Row => [x + nx * d, h, z + nz * d];
@@ -908,9 +908,9 @@ function birds(water: (p: Point) => boolean, pond: Basin) {
   return group;
 }
 
-/** Everything that grows, stands or swims along the water. */
+/** Everything that grows, stands or swims along the water. Pools have a rim and nothing else. */
 export function shore(
-  pond: Basin,
+  pond: Basin | undefined,
   pools: Basin[],
   plan: { reeds: Point[][]; stones: Point[][]; fountain: number[][] },
   paved: Point[][][],
@@ -927,6 +927,7 @@ export function shore(
         x > a && x < c && z > b && z < d && inside([x, z], rings),
     );
   const bank = bankMesh(pond, pools, hard, y, land, scans);
+  if (!pond) return Object.assign(group.add(bank), { setWinter() {}, setRange() {} });
   const beds = reedBeds(plan.reeds, pond, y, time);
   const reedy = (p: Point) => plan.reeds.some((ring) => inside(p, [ring]));
   // Where the lawn itself runs down to the water: grass hangs over, and boulders lie in groups.

@@ -1,3 +1,4 @@
+import type { Hung } from "../arrival.ts";
 import { follows, type Bulk, type Shot } from "../driving/follower.ts";
 import { ease, turnBetween } from "../driving/springs.ts";
 import type { Point } from "../geo.ts";
@@ -58,6 +59,13 @@ export function overShoulder(
     set view(to: Seen) {
       view = to;
       tilt = to === "eyes" ? 0.03 : 0.12;
+    },
+    /** Which way it looks, to go on the same way in another place. */
+    get hung(): Hung<Seen> {
+      return { view, way, tilt, glance: 0 };
+    },
+    set hung(to: Hung<Seen>) {
+      ({ view, way, tilt } = to);
     },
     /** Turns it, in radians to the left and upwards over the head. */
     look(left: number, higher: number) {

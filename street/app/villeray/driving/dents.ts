@@ -34,6 +34,8 @@ export type Harm = {
   /** What broke behind the metal. */
   faults: Faults;
 };
+/** The whole record of a car, to go along with it. */
+export type Worn = { harm: Harm; points: Int8Array };
 type Size = readonly [long: number, wide: number, tall: number];
 
 const { long: I, tall: J, wide: K } = grid;
@@ -185,6 +187,29 @@ export function dents(cars: number) {
           }
         }
       r.harm.total = Math.min(1, r.harm.total + much * 0.02);
+      version++;
+    },
+    /** What there is to take along of a damaged car. */
+    worn(car: number): Worn | undefined {
+      const r = records.get(car);
+      if (!r) return;
+      const points = new Int8Array(I * J * K * 4);
+      for (let k = 0; k < K; k++)
+        for (let j = 0; j < J; j++) {
+          const n = at(r.slot, 0, j, k);
+          points.set(data.subarray(n, n + I * 4), (k * J + j) * I * 4);
+        }
+      return { harm: structuredClone(r.harm), points };
+    },
+    /** Gives a car the record that another one had. */
+    wear(car: number, { harm, points }: Worn) {
+      const r = record(car);
+      Object.assign(r.harm, structuredClone(harm));
+      for (let k = 0; k < K; k++)
+        for (let j = 0; j < J; j++) {
+          const n = (k * J + j) * I * 4;
+          data.set(points.subarray(n, n + I * 4), at(r.slot, 0, j, k));
+        }
       version++;
     },
     /** Makes a car whole. */

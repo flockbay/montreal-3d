@@ -217,9 +217,9 @@ function sheet(basins: Basin[]) {
   return g;
 }
 
-/** Open water: a murky pond that mirrors its banks, and clear blue pools. */
+/** Open water: a murky pond that mirrors its banks, and clear blue pools. There is at least one of them. */
 export function waters(
-  pond: Basin,
+  pond: Basin | undefined,
   pools: Basin[],
   sky: SkyUniforms,
   sun: { way: T.Vector3; light: T.Color },
@@ -227,7 +227,7 @@ export function waters(
   phone: boolean,
 ) {
   const glass = mirror(phone);
-  const { x0, z0, w, h, far, reach } = bankDistances(pond.rings);
+  const { x0, z0, w, h, far, reach } = pond ? bankDistances(pond.rings) : { x0: 0, z0: 0, w: 1, h: 1, far: [0], reach: 1 };
   const banks = new T.DataTexture(
     Uint8Array.from(far, (d) => (d / reach) * 255),
     w,
@@ -276,8 +276,9 @@ export function waters(
     group.add(mesh);
     return mesh;
   };
-  const open = water([pond], true);
-  if (pools.length) water(pools, false);
+  const lake = pond && water([pond], true),
+    basins = pools.length ? water(pools, false) : undefined,
+    open = lake ?? basins!;
   open.geometry.computeBoundingSphere();
   const ball = open.geometry.boundingSphere!;
   const frustum = new T.Frustum(),
@@ -316,7 +317,7 @@ export function waters(
     ) {
       const away = camera.position.distanceTo(ball.center) - ball.radius;
       uniforms.near.value = 0;
-      if (snow.value || !inView(camera, mirrorReach)) {
+      if (!pond || snow.value || !inView(camera, mirrorReach)) {
         fresh = true;
         return false;
       }

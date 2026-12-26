@@ -1,3 +1,4 @@
+import { read as noted } from "./here.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -23,8 +24,8 @@ test("survey furniture is on land and all five kinds are present", () => {
     assert.ok(!geo.inside([x, z], pond));
   }
 });
-test("Jarry destinations lead to pond and a mapped picnic site", () => {
-  const rows = geo.places(data);
+test("Jarry destinations lead to pond and a mapped picnic site", async () => {
+  const rows = geo.places(data, undefined, (await noted("/place/spots.json")).also);
   const [lake] = geo.search(rows, "etang jarry");
   const [picnic] = geo.search(rows, "pique nique jarry");
   assert.ok(lake && geo.inside([lake.x, lake.z], data.jarry.pond));

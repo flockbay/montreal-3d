@@ -1,3 +1,4 @@
+import "./here.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,7 +8,7 @@ import { ride } from "./app/villeray/driving/ride.ts";
 import { drivenTown } from "./app/villeray/driving/town.ts";
 import { inside } from "./app/villeray/geo.ts";
 import { unpacked } from "./app/villeray/unpacked.ts";
-import { border, villeray, zoneOf } from "./app/villeray/zone.ts";
+import { border, zone, zoneOf } from "./app/villeray/zone.ts";
 import { wallShape } from "./app/villeray/zoneWall.ts";
 
 const box = [
@@ -25,7 +26,7 @@ test("the plain streets keep out of the zone, and only those within reach are ke
   assert.ok(all.walks.length > 900 && all.lines.length > 300);
   for (const rings of [...all.walks, ...all.roads])
     for (const [x, z] of rings[0]) {
-      const deep = [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([a, b]) => inside([x + a, z + b], [villeray.outline]));
+      const deep = [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([a, b]) => inside([x + a, z + b], [zone.outline]));
       assert.ok(!deep, `${x} ${z}`);
     }
   assert.ok(plainStreets(record, [2190, 1990]).walks.length < all.walks.length);
@@ -83,7 +84,7 @@ test("a jump to another place crosses nothing", () => {
 
 test("the outline of Villeray holds every home drawn in detail and none of the city beyond", async () => {
   const [{ buildings }, city] = await Promise.all([read("district/district.bin"), read("around/around.bin")]);
-  const within = ([x, z]) => inside([x, z], [villeray.outline]);
+  const within = ([x, z]) => inside([x, z], [zone.outline]);
   for (const { rings } of buildings) assert.ok(rings[0].every(within));
   for (const [, , ...steps] of city.buildings) {
     let x = 0,

@@ -12,7 +12,10 @@ import {
   type RefObject,
 } from "react";
 import { frontHeight, search, type Place, type Point } from "./geo";
-import { frontDoor, startSpot } from "./landing";
+import { frontDoor, linkTo } from "./landing";
+import { areaOf, areas, type Area } from "./place";
+import type { Arrival, Departure } from "./arrival";
+import { unpacked } from "./unpacked";
 import { gazeNow } from "./driving/gaze";
 import Afoot from "./onfoot/Afoot";
 import { isQuiet, setQuiet } from "./driving/quiet";
@@ -488,15 +491,13 @@ const descriptions: Record<string, string> = {
   shared: "Shared street",
   velorue: "Vélorue",
 };
-const stops: Place[] = [
-  { name: "Parc Jarry", x: -563, z: 1039, scale: 650 },
-  { name: "Parc Villeray", x: 28, z: -307, scale: 345 },
-  { name: "Nicolas-Tillemont", x: 742, z: -1117, scale: 250 },
-];
+/** The streets of an area, for whoever looks for one from elsewhere. */
+type Abroad = { area: Area; streets: { name: string }[] };
 export default function Viewer() {
   const canvas = useRef<HTMLCanvasElement>(null),
     lettering = useRef<HTMLCanvasElement>(null);
-  const compass = useRef<SVGSVGElement>(null);
+  const compass = useRef<SVGSVGElement>(null),
+    veil = useRef<HTMLCanvasElement>(null);
   const [tour, setTour] = useState<{
     trial?: Trial;
     places: Place[];
@@ -543,8 +544,16 @@ export default function Viewer() {
     [markings, mark] = useState(true);
   const [retail, shops] = useState(true);
   const [green, trees] = useState(true);
-  // Each loss of the graphics chip starts the view over, on a canvas of its own.
+  // Each loss of the graphics chip and each way into another area starts the view over, on a canvas
+  // of its own.
   const [attempt, startOver] = useState(0);
+  const losses = useRef(0);
+  // The address says which area one is in.
+  const [area, settleIn] = useState(areas[0]);
+  // Who is on the way into another area, and whether the last picture of the one before still shows.
+  const arriving = useRef<Arrival>(undefined);
+  const [passing, pass] = useState<{ name: string; under: boolean }>();
+  const [abroad, lookAbroad] = useState<Abroad[]>([]);
   const [covered, cover] = useState(true);
   // Where the car stood when the graphics chip was lost.
   const seat = useRef<Point>(undefined);
@@ -555,16 +564,72 @@ export default function Viewer() {
       { signal } = controller;
     const params = new URLSearchParams(location.search);
     const root = document.documentElement;
-    const resumed =
-      attempt || root.dataset.opening === "kept"
+    const here = areaOf(location.search);
+    settleIn(here);
+    delete root.dataset.elsewhere;
+    if (here !== areas[0] || attempt) document.title = `Montréal 3D · ${here.name}`;
+    const arrival = arriving.current;
+    arriving.current = undefined;
+    const kept =
+      !arrival && (attempt || root.dataset.opening === "kept")
         ? recall(sessionStorage)
         : undefined;
+    // A view that was kept may be one of another area.
+    const resumed = kept && areaOf(new URL(kept.address, location.href).search) === here ? kept : undefined;
     const waiting =
-      seat.current ?? (!resumed && frontDoor(location) ? startSpot : undefined);
-    drive(Boolean(waiting));
-    setSeason(resumed?.season ?? seasonFrom(params.get("season")));
+      seat.current ?? (!arrival && !resumed && frontDoor(location) ? here.start : undefined);
+    seat.current = undefined;
+    drive(Boolean(waiting || (arrival && !arrival.foot && !arrival.stance)));
+    setSeason(arrival?.season ?? resumed?.season ?? seasonFrom(params.get("season")));
     // The cover waits for the whole view, or for whoever wants to move before that.
     const uncover = () => cover(false);
+    canvas.current!.addEventListener(
+      "whole",
+      () => pass((last) => last && { ...last, under: false }),
+      { once: true, signal },
+    );
+    /** Goes on in another area, whose address is set already. */
+    const moveOn = () => {
+      set(undefined);
+      pick(null);
+      show("");
+      setTour(undefined);
+      reviewing(false);
+      lookAbroad([]);
+      startOver(attempt + 1);
+    };
+    canvas.current!.addEventListener(
+      "depart",
+      (e) => {
+        const { area: next, arrival } = (e as CustomEvent<Departure>).detail;
+        const from = canvas.current!,
+          to = veil.current!;
+        // The picture is only there until the browser shows it.
+        const share = Math.min(1, 1100 / Math.max(from.width, from.height));
+        to.width = Math.round(from.width * share);
+        to.height = Math.round(from.height * share);
+        to.getContext("2d")!.drawImage(from, 0, 0, to.width, to.height);
+        arriving.current = arrival;
+        history.replaceState(history.state, "", linkTo(next, location.href));
+        pass({ name: next.name, under: true });
+        tell(undefined);
+        moveOn();
+      },
+      { signal },
+    );
+    // Back and forward may lead into another area.
+    window.addEventListener(
+      "popstate",
+      () => {
+        const next = areaOf(location.search);
+        if (next === here) return;
+        root.dataset.opening = "linked";
+        cover(true);
+        pass({ name: next.name, under: true });
+        moveOn();
+      },
+      { signal },
+    );
     canvas.current!.addEventListener("whole", uncover, { once: true, signal });
     canvas.current!.addEventListener(
       "helm",
@@ -586,7 +651,7 @@ export default function Viewer() {
         if (document.visibilityState === "hidden") return;
         document.removeEventListener("visibilitychange", again);
         if (signal.aborted) return;
-        if (attempt > 3) return fail(true);
+        if (++losses.current > 4) return fail(true);
         set(undefined);
         startOver(attempt + 1);
       };
@@ -599,6 +664,7 @@ export default function Viewer() {
     loadTrial(controller.signal)
       .then(async (trial) => {
         const api = await start(
+          here,
           canvas.current!,
           lettering.current!,
           (p) => {
@@ -629,6 +695,7 @@ export default function Viewer() {
           lost,
           waiting ? undefined : resumed,
           waiting,
+          arrival,
         );
         if (!controller.signal.aborted) {
           const places = trialStops(api.rows, trial?.examples ?? api.drawings);
@@ -732,9 +799,40 @@ export default function Viewer() {
     route = selection?.route,
     roof = selection?.roof,
     face = selection?.face;
+  const explore = scene?.explore ?? [];
   const results = query.trim()
     ? search(scene?.rows ?? [], query)
-    : [...stops, ...(scene?.samples ?? [])];
+    : [...explore, ...(scene?.samples ?? [])];
+  // Streets of the other areas, with the number that was asked for.
+  const [, number = "", wanted = ""] = query.trim().match(/^(\d+\S*\s+)?(.*)$/) ?? [];
+  const elsewhere =
+    wanted.length > 2
+      ? abroad.flatMap(({ area, streets }) =>
+          search(streets, wanted)
+            .slice(0, 4)
+            .map(({ name }) => ({ area, name: number + name })),
+        )
+      : [];
+  useEffect(() => {
+    if (panel !== "search" || abroad.length) return;
+    const others = areas.filter((a) => a !== area).map(async (other): Promise<Abroad[]> => {
+      const file = await fetch(other.base + "/district/streets.bin");
+      if (!file.ok) return [];
+      const { names }: { names: Abroad["streets"] } = await unpacked(file);
+      return [{ area: other, streets: names }];
+    });
+    Promise.allSettled(others).then((found) =>
+      lookAbroad(found.flatMap((f) => (f.status === "fulfilled" ? f.value : []))),
+    );
+  }, [panel, area]);
+  /** Goes to an address in another area. */
+  const travel = (to: Area, name: string) => {
+    const url = new URL(linkTo(to, location.href));
+    url.searchParams.set("q", name);
+    history.pushState(null, "", url);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    write("");
+  };
   const controls = (
     <>
       <button
@@ -785,7 +883,7 @@ export default function Viewer() {
         }
       }}
     >
-      <canvas key={attempt} ref={canvas} aria-label="Villeray 3D map" />
+      <canvas key={attempt} ref={canvas} aria-label={`${area.name} 3D map`} />
       <canvas ref={lettering} className={s.lettering} aria-hidden />
       <figure className={s.cover} data-gone={!covered} aria-hidden>
         <picture>
@@ -794,6 +892,19 @@ export default function Viewer() {
         </picture>
         <span />
       </figure>
+      <aside
+        className={s.veil}
+        data-on={passing?.under ?? false}
+        aria-live="polite"
+        onTransitionEnd={(e) => {
+          if (e.target !== e.currentTarget || passing?.under) return;
+          veil.current!.width = veil.current!.height = 0;
+          pass(undefined);
+        }}
+      >
+        <canvas ref={veil} aria-hidden />
+        <p>{passing?.name}</p>
+      </aside>
       <div className={s.brand}>
         <svg width="39" height="36" viewBox="0 0 39 36" aria-hidden>
           <path
@@ -804,7 +915,7 @@ export default function Viewer() {
         <div>
           <h1>Montréal 3D</h1>
           <small>
-            Villeray <Clock canvas={canvas} scene={scene} />
+            <span className={s.here}>{area.name}</span> <Clock canvas={canvas} scene={scene} />
           </small>
         </div>
       </div>
@@ -928,7 +1039,7 @@ export default function Viewer() {
               <small>{query ? "Matches" : "Places to explore"}</small>
               {results.map((p, i) => (
                 <div key={i}>
-                  {!query && i === stops.length && (
+                  {!query && i === explore.length && (
                     <small className={s.samples}>
                       Storefronts with photo references
                     </small>
@@ -939,7 +1050,15 @@ export default function Viewer() {
                   </button>
                 </div>
               ))}
-              {!results.length && (
+              {elsewhere.map(({ area, name }) => (
+                <button key={area.slug + name} className={s.result} onClick={() => travel(area, name)}>
+                  <span>
+                    {name} <small>{area.name}</small>
+                  </span>
+                  <Icon id="arrow" />
+                </button>
+              ))}
+              {!results.length && !elsewhere.length && (
                 <p>Try just the street name or civic number.</p>
               )}
             </>
@@ -986,7 +1105,7 @@ export default function Viewer() {
                     scene?.toggleBikes(!bikes);
                   }}
                 />
-                Bike network · 26.8 km
+                Bike network{scene && ` · ${(scene.bikeLength / 1000).toFixed(1)} km`}
               </label>
               {bikes && (
                 <>
@@ -1070,12 +1189,15 @@ export default function Viewer() {
                 </p>
               )}
               <p>
-                Our Villeray pilot covers 5.67 km², with 4,128 roof outlines and
-                15,011 trees. Terrain, roof colours and heights come from public
+                {scene &&
+                  `${area.name} covers ${scene.stats.area.toFixed(2)} km², with ${scene.stats.roofs.toLocaleString("en")} roof outlines and ${scene.stats.trees.toLocaleString("en")} trees. `}
+                Terrain, roof colours and heights come from public
                 maps, aerial photographs and laser surveys.
               </p>
               <p>
-                We drew the façades of about 2,900 homes from city panoramas.
+                {scene &&
+                  scene.drawings.length > 99 &&
+                  `We drew the façades of about ${(Math.round(scene.drawings.length / 100) * 100).toLocaleString("en")} homes from city panoramas. `}
                 Some entrances and stairs are missing or misplaced.
               </p>
               <p>
@@ -1085,10 +1207,8 @@ export default function Viewer() {
                 inventory record. We estimated heights and crown widths using
                 trunk diameters and the 2015 canopy survey where available.
                 Aerial imagery guides the placement of grass and garden beds.
-                Individual garden plants are illustrative. Parc Jarry paths and
-                pond follow the 2017–2022 base map. Its fields and courts follow
-                OpenStreetMap and the 2018 aerial, its stadium the 2015 laser
-                survey. Playground pieces and light masts are approximate. Most
+                Individual garden plants are illustrative. {scene?.about.join(" ")}{" "}
+                Playground pieces and light masts are approximate. Most
                 furniture records date to 2013. Shapes and orientations are
                 estimates. Parked cars, shop interiors, terraces, sheds and
                 fences are illustrative. Fuel stations stand where they are,
@@ -1127,8 +1247,8 @@ export default function Viewer() {
               <p className={s.credits}>
                 Adapted from Ville de Montréal, CMM and © Gouvernement du
                 Québec, 2018 imagery. Fuel stations and their prices on 26
-                December 2026: Régie de l’énergie du Québec. Parc Jarry, the
-                motorway, the fuel stations and the city beyond Villeray contain
+                December 2026: Régie de l’énergie du Québec. Large parks, the
+                motorway, the fuel stations and the city beyond {area.name} contain
                 data ©{" "}
                 <a href="https://www.openstreetmap.org/copyright">
                   OpenStreetMap contributors
@@ -1517,12 +1637,12 @@ export default function Viewer() {
           <output
             className={s.speed}
             aria-label="Speed"
-            aria-busy={!scene}
+            aria-busy={!scene && !passing}
             ref={dash}
           >
             <i aria-hidden />
             <b>0</b>
-            <small>{scene ? "km/h" : "Loading…"}</small>
+            <small>{scene || passing ? "km/h" : "Loading…"}</small>
             <em aria-label="Gear">1</em>
           </output>
           {helmed.sign > 0 && <Damage sign={helmed.sign} />}
@@ -1572,7 +1692,7 @@ export default function Viewer() {
       {tuned && (
         <Suspense>
           <Radio
-            driving={driving && Boolean(scene) && !helmed.paused}
+            driving={driving && Boolean(scene || passing) && !helmed.paused}
             held={helmed.device !== "keys"}
             sign={(name) => <Button on={helmed.device} sign={name} />}
           />
@@ -1629,7 +1749,7 @@ export default function Viewer() {
           <BikeKey />
         </div>
       )}
-      {!scene && (error || !driving) && (
+      {!scene && (error || (!driving && !passing)) && (
         <div className={s.loading} data-failed={error} role="status">
           {error ? (
             <>

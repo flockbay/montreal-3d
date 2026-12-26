@@ -1,3 +1,4 @@
+import { area, files } from "./here.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -14,7 +15,7 @@ import { clears, heavy, inSite, layout, onSite, wallsOf } from "./app/villeray/w
 import { passing } from "./app/villeray/works/passing.ts";
 import { covers } from "./app/villeray/driving/town.ts";
 import { onGround } from "./app/villeray/stationPlan.ts";
-import { villeray } from "./app/villeray/zone.ts";
+import { zone } from "./app/villeray/zone.ts";
 import { leftOver, offOf, plainName, shuts, sitesOf, streetNames } from "./app/villeray/works/places.ts";
 
 const PROJ = [
@@ -47,13 +48,13 @@ const impact = {
 test("a place in degrees lands where the city's own grid has it", () => {
   // Worked out with PROJ, from EPSG:4617 to EPSG:2950, less 295300 east and from 5045000 north.
   for (const [lon, lat, x, z] of PROJ) {
-    const [u, v] = placed(lon, lat);
+    const [u, v] = placed(lon, lat, area.origin);
     assert.ok(Math.hypot(u - x, v - z) < 0.02, `${u} ${v} for ${x} ${z}`);
   }
 });
 
 test("a permit and what it takes of the street become one record", () => {
-  const [p] = permitsFrom([permit], [impact, { ...impact, id_request: "other" }]);
+  const [p] = permitsFrom([permit], [impact, { ...impact, id_request: "other" }], area.origin);
   assert.equal(p.id, "OCC-1");
   assert.equal(p.by, "Telecon");
   assert.deepEqual(p.impacts, [
@@ -71,11 +72,12 @@ test("a permit and what it takes of the street become one record", () => {
 });
 
 test("the first and last days are those of Montréal, in winter and in summer", () => {
-  const [p] = permitsFrom([permit], []);
+  const [p] = permitsFrom([permit], [], area.origin);
   assert.deepEqual([p.start, p.end], ["2026-12-21", "2026-12-24"]);
   const [s] = permitsFrom(
     [{ ...permit, duration_start_date: "2025-08-04T20:00:00Z", duration_end_date: "2025-08-08T19:59:59Z" }],
     [],
+    area.origin,
   );
   assert.deepEqual([s.start, s.end], ["2025-08-05", "2025-08-08"]);
   assert.ok(activeOn(s, "2025-08-05") && activeOn(s, "2025-08-08"));
@@ -83,7 +85,7 @@ test("the first and last days are those of Montréal, in winter and in summer", 
 });
 
 test("a record without a place or dates is left out", () => {
-  assert.deepEqual(permitsFrom([{ ...permit, longitude: null }, { ...permit, duration_end_date: "" }], []), []);
+  assert.deepEqual(permitsFrom([{ ...permit, longitude: null }, { ...permit, duration_end_date: "" }], [], area.origin), []);
 });
 
 test("the kind of work comes from the city's words, and only then from the firm's name", () => {
@@ -301,7 +303,7 @@ const kept = async (snowy) => ({ date: snowy ? "2026-02-01" : "2025-08-08", perm
 
 test("the present season asks the city, and only about the works that are on the map", async () => {
   const { get, asked } = answers([permit, { ...permit, id: "far", longitude: "-73.9" }, { ...permit, id: "old", duration_end_date: "2026-12-01T18:59:59Z" }], [impact]);
-  const { listed, live } = await worksFor(true, kept, (x) => Math.abs(x) < 2000, never, { day: "2026-12-22", get });
+  const { listed, live } = await worksFor(true, kept, area, (x) => Math.abs(x) < 2000, never, { day: "2026-12-22", get });
   assert.ok(live);
   assert.deepEqual(listed.permits.map((p) => [p.id, p.impacts.length]), [["OCC-1", 1]]);
   assert.deepEqual(asked[1].id_request, ["a1"]);
@@ -310,15 +312,15 @@ test("the present season asks the city, and only about the works that are on the
 test("the other season, a slow city and a broken answer all get the works that were kept", async () => {
   const all = () => true;
   const { get, asked } = answers([permit], [impact]);
-  const other = await worksFor(false, kept, all, never, { day: "2026-12-22", get });
+  const other = await worksFor(false, kept, area, all, never, { day: "2026-12-22", get });
   assert.deepEqual([other.live, other.listed.date, asked.length], [false, "2025-08-08", 0]);
   const slow = (_, { signal }) => new Promise((_, no) => signal.addEventListener("abort", () => no(signal.reason)));
   // Node lets go of a timer of this kind, so something else has to keep it awake.
   const awake = setTimeout(() => {}, 2000);
-  assert.equal((await worksFor(true, kept, all, never, { day: "2026-12-22", get: slow, patience: 20 })).live, false);
+  assert.equal((await worksFor(true, kept, area, all, never, { day: "2026-12-22", get: slow, patience: 20 })).live, false);
   clearTimeout(awake);
   const broken = async () => new Response("<html>", { status: 200 });
-  assert.equal((await worksFor(true, kept, all, never, { day: "2026-12-22", get: broken })).listed.date, "2026-02-01");
+  assert.equal((await worksFor(true, kept, area, all, never, { day: "2026-12-22", get: broken })).listed.date, "2026-02-01");
 });
 
 test("the day is that of Montréal", () => {
@@ -381,8 +383,8 @@ const real = read("streetlife"),
 const raised = covers(real.islands.map(([kerb]) => [kerb]));
 for (const [season, least] of [["summer", 60], ["winter", 6]])
   test(`the ${season}'s real works stand in their streets, and the traffic keeps clear of them`, () => {
-    const listed = JSON.parse(readFileSync(new URL(`./app/villeray/works/${season}.json`, import.meta.url)));
-    const { sites, left } = sitesOf(listed, real.axes, called, (x, z) => villeray.away(x, z) < 0, (x, z, room) => onGround(x, z, room, (s) => s[season]), raised);
+    const listed = JSON.parse(readFileSync(new URL(`place/${season}.json`, files)));
+    const { sites, left } = sitesOf(listed, real.axes, called, (x, z) => zone.away(x, z) < 0, (x, z, room) => onGround(x, z, room, (s) => s[season]), raised);
     for (const s of sites)
       for (let u = s.from; u <= s.to; u++)
         for (let d = s.inner + 0.2; d < s.outer; d += 0.4) assert.ok(!raised(...axisPoint(s.points, u, offOf(s, d))), s.id);

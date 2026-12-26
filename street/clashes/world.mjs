@@ -1,5 +1,6 @@
 // The published map as the page builds it: the settled town, every drawn and borrowed front, and
 // what stands on the streets. Nothing here needs a browser.
+import "../here.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { gunzipSync } from "node:zlib";
@@ -35,7 +36,7 @@ export const code = {
   ...(await load("chores")),
   covers: (await load("driving/town")).covers,
   ...(await load("masonry")),
-  sites: (await load("landmarks/sites")).sites,
+  sites: (await load("landmarks/index")).models.sites,
   siteSpruces: (await load("landmarks/index")).siteSpruces,
   clearDrawings: (await load("landmarks/index")).clearDrawings,
   withShops: (await load("shopFronts")).withShops,
@@ -43,7 +44,7 @@ export const code = {
   siteSolids: (await load("driving/siteSolids")).siteSolids,
   works: { ...(await load("works/places")), ...(await load("works/setup")) },
   stands: await load("streetStands"),
-  villeray: (await load("zone")).villeray,
+  zone: (await load("zone")).zone,
   carModels: await load("carModels"),
 };
 hooks.deregister();

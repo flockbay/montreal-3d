@@ -11,7 +11,7 @@ const hooks = registerHooks({
     if (
       context.parentURL?.startsWith(root) &&
       path.startsWith(".") &&
-      !path.endsWith(".ts")
+      !/\.\w+$/.test(path)
     )
       return next(path + ".ts", context);
     return next(path, context);
@@ -27,7 +27,7 @@ const { axisPoint, lanesOf, lengthOf } = await import("./app/villeray/axes.ts");
 const { streets } = await import("./app/villeray/bustle/streets.ts");
 const { headingAt, pointAt } = await import("./app/villeray/bustle/path.ts");
 const { carToTake } = await import("./app/villeray/driving/ride.ts");
-const { startSpot } = await import("./app/villeray/landing.ts");
+const { area } = await import("./here.mjs");
 const { Kit } = await import("./app/villeray/kit.ts");
 const { clearing } = await import("./app/villeray/clearing.ts");
 const { stutters } = await import("./app/villeray/cityLamps.ts");
@@ -398,7 +398,7 @@ test("a visit starts in a car on the road that faces along the traffic, with fre
   const rows = life.cars.filter((c) => !c[5]).map(([x, z, heading, model]) => [x, 0, z, heading, model, 0, 0, 0]);
   const near = (x, z, limit) => rows.flatMap((r, i) => (Math.hypot(r[0] - x, r[2] - z) < limit ? [i] : []));
   const onRoad = (x, z) => (laneNear(x, z)?.away ?? Infinity) < 5;
-  const car = carToTake({ nearby: near, row: (i) => rows[i] }, ...startSpot, 60, onRoad);
+  const car = carToTake({ nearby: near, row: (i) => rows[i] }, ...area.start, 60, onRoad);
   const [x, , z, heading] = rows[car];
   const lane = laneNear(x, z);
   assert.ok(Math.cos(heading - lane.heading) > 0.9);

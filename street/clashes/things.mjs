@@ -1,4 +1,5 @@
 // Turns the map into solid boxes, each with its kind and whose it is.
+import { files } from "../here.mjs";
 import * as T from "three";
 import { readFileSync } from "node:fs";
 import { bytes, code, read } from "./world.mjs";
@@ -367,9 +368,9 @@ const lightSizes = { cones: [0.36, 0.7, 0.36], drums: [0.5, 1, 0.5], barricades:
 export function works(solids, { data, life, road, step }, season) {
   const { sitesOf, layout, aroundPosts, heavy } = code.works;
   const posts = [...code.stands.uprights(life), ...data.trees.map(([x, z]) => [x, z, 0.3])];
-  const listed = JSON.parse(readFileSync(new URL(`../app/villeray/works/${season}.json`, import.meta.url)));
+  const listed = JSON.parse(readFileSync(new URL(`place/${season}.json`, files)));
   const raised = code.covers(life.islands.map(([kerb]) => [kerb]));
-  const { sites } = sitesOf(listed, life.axes, read("district/streets").names, (x, z) => code.villeray.away(x, z) < 0, (x, z, room) => code.stations.onGround(x, z, room, (s) => s[season]), raised);
+  const { sites } = sitesOf(listed, life.axes, read("district/streets").names, (x, z) => code.zone.away(x, z) < 0, (x, z, room) => code.stations.onGround(x, z, room, (s) => s[season]), raised);
   sites.forEach((site, n) => {
     for (const { kind, x, z, heading, raised } of aroundPosts(layout(site, life.axes), posts).things) {
       const size = lightSizes[kind] ?? (heavy[kind] && [heavy[kind][0] * 2, 1.2, heavy[kind][1] * 2]);

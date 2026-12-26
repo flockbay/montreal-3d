@@ -1,5 +1,4 @@
 import { inside, type Point } from "./geo.ts";
-import villerayZone from "./zone.json" with { type: "json" };
 
 /** A part of the city that is built in detail, and the closed line around it. */
 export type Zone = { name: string; outline: Point[] };
@@ -27,7 +26,13 @@ export function zoneOf({ name, outline }: Zone) {
   };
 }
 export type ZoneOutline = ReturnType<typeof zoneOf>;
-export const villeray = zoneOf(villerayZone as Zone);
+/** The zone of the area. */
+export let zone = zoneOf({ name: "", outline: [] });
+/** Puts the zone of an area in the place of that of another. Without an outline it is the whole map. */
+export function outlineHere({ name, size: [w, h] }: { name: string; size: Point }, drawn?: Zone) {
+  const [u, v] = [w / 2, h / 2];
+  zone = zoneOf(drawn ?? { name, outline: [[-u, -v], [u, -v], [u, v], [-u, v]] });
+}
 
 /** Whoever goes this far from the outline has really left, or really come. */
 const settled = 45,

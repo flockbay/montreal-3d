@@ -1,7 +1,4 @@
-import type { Point } from "./geo";
-
-/** Where a visit without an address starts: beside the car that waits there. */
-export const startSpot: Point = [165, 530];
+import { areas, type Area } from "./place.ts";
 
 // What a link can ask to see. Everything else in an address only changes how it looks.
 const sights = ["q", "at", "tree", "shop", "route", "pole", "crossing", "facades", "trial"];
@@ -10,3 +7,12 @@ export const frontDoor = ({ search, hash }: Pick<Location, "search" | "hash">) =
   const params = new URLSearchParams(search);
   return !hash && !sights.some((name) => params.has(name));
 };
+/** The address of the present view in another area. What a link asked to see stays behind. */
+export function linkTo(area: Pick<Area, "slug">, href: string) {
+  const url = new URL(href);
+  for (const name of [...sights, "view", "look"]) url.searchParams.delete(name);
+  url.hash = "";
+  if (area.slug === areas[0].slug) url.searchParams.delete("area");
+  else url.searchParams.set("area", area.slug);
+  return url.href;
+}

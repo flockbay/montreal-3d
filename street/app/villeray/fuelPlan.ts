@@ -3,7 +3,6 @@ import type { Frail, Stuff } from "./driving/strength.ts";
 import { inside, ringBounds, type District, type Point } from "./geo.ts";
 import type { Spill } from "./lampField.ts";
 import type { Store } from "./shops.ts";
-import baked from "./fuelStations.json" with { type: "json" };
 
 /** A place and the way it faces: forward is (cos, -sin). */
 type Spot = readonly [x: number, z: number, heading: number];
@@ -39,9 +38,22 @@ export type FuelStation = {
   mouths: [x: number, z: number, heading: number, wide: number, over: number][];
   roofs: Remains[];
 };
-export const fuelStations = baked.stations as unknown as readonly FuelStation[];
-/** The day of the prices. */
-export const pricesOf = baked.day;
+export type FuelList = {
+  /** The day of the prices. */
+  day: string;
+  stations: FuelStation[];
+};
+/** The stations of the area. */
+export let fuelStations: readonly FuelStation[] = [];
+const bounds = new Map<FuelStation, ReturnType<typeof ringBounds>>();
+const made = new Map<FuelStation, { things: FuelThing[]; columns: Point[] }>();
+/** Puts the stations of an area in the place of those of another. */
+export function openFuel(list?: FuelList) {
+  fuelStations = list?.stations ?? [];
+  bounds.clear();
+  made.clear();
+  for (const s of fuelStations) bounds.set(s, ringBounds([s.ground]));
+}
 
 /** Half the length and half the width of a pump island. */
 export const halfIsland = 2.2,
@@ -106,7 +118,6 @@ export type FuelThing = {
   z: number;
   heading: number;
 };
-const made = new Map<FuelStation, { things: FuelThing[]; columns: Point[] }>();
 function laid(s: FuelStation) {
   let found = made.get(s);
   if (found) return found;
@@ -174,7 +185,6 @@ export const thingsOf = (s: FuelStation): readonly FuelThing[] => laid(s).things
 /** The feet of the canopy. */
 export const columnsOf = (s: FuelStation): readonly Point[] => laid(s).columns;
 
-const bounds = new Map(fuelStations.map((s) => [s, ringBounds([s.ground])]));
 /** The station on whose lot a place lies, or that lies within so many metres of it. */
 export function forecourtAt(x: number, z: number, room = 0) {
   return fuelStations.find((s) => {

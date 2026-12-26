@@ -6,7 +6,6 @@ import type { Drawing } from "../facades.ts";
 import { clearRoofParts } from "../fuelPlan.ts";
 import { finishes } from "./finishes.ts";
 import { Kit } from "./kit.ts";
-import { sites } from "./sites.ts";
 
 export type Site = {
   name: string;
@@ -28,6 +27,24 @@ export type Site = {
   };
   build: (kit: Kit) => void;
 };
+
+/** What is modelled by hand in an area. */
+export type Models = {
+  sites: readonly Site[];
+  /** Opens the ground where something lies below it. */
+  openGround?: (material: T.Material) => void;
+  arena?: () => Promise<typeof import("./stadium.ts").stadium>;
+};
+// Fetched only by whoever goes there.
+const modelled: Record<string, () => Promise<{ models: Models }>> = {
+  villeray: () => import("./villeray.ts"),
+};
+export const modelsOf = async (slug: string): Promise<Models> => (await modelled[slug]?.())?.models ?? { sites: [] };
+export let models: Models = { sites: [] };
+/** Puts the models of an area in the place of those of another. */
+export function modelHere(here: Models) {
+  models = here;
+}
 
 /** From a building's own plan to the map. */
 export function placed({ origin, degrees }: Site) {
@@ -70,7 +87,7 @@ function clipped(ring: Point[], inside: (p: Point) => number) {
 
 /** The spruces of the modelled buildings on the map. */
 export const siteSpruces = () =>
-  sites.flatMap(({ origin: [ox, oz], degrees, spruces = [] }) => {
+  models.sites.flatMap(({ origin: [ox, oz], degrees, spruces = [] }) => {
     const t = (degrees * Math.PI) / 180,
       [c, s] = [Math.cos(t), Math.sin(t)];
     return spruces.map(([u, v, tall, radius, colour]) => ({
@@ -84,7 +101,7 @@ export const siteSpruces = () =>
 
 /** Leaves the mapped blocks of these buildings to their own model. */
 export function clearSites(data: District) {
-  const owners = new Map(sites.flatMap((s) => s.roofs.map((id) => [id, s] as const)));
+  const owners = new Map(models.sites.flatMap((s) => s.roofs.map((id) => [id, s] as const)));
   for (const b of data.buildings) {
     const site = owners.get(b.id);
     if (!site) continue;
@@ -138,7 +155,7 @@ function share(b: Roof, site: Site, party: NonNullable<Site["party"]>) {
 /** Leaves the modelled buildings and the fuel stations out of the roof parts that a neighbour's drawing carries. */
 export function clearDrawings(drawings: Drawing[]) {
   clearRoofParts(drawings);
-  for (const site of sites) {
+  for (const site of models.sites) {
     if (!site.party) continue;
     const { cut, lower } = neighbours(site, site.party);
     for (const d of drawings) {
@@ -171,7 +188,7 @@ export function landmarks(
   const material = finishes(render, phone, snow);
   // Metres from the eye to the nearest wall where a finer model takes over.
   const [close, middle] = phone ? [75, 320] : [130, 520];
-  const places = sites.map((site) => {
+  const places = models.sites.map((site) => {
     const [x, z] = site.origin;
     const spot = new T.Group();
     spot.position.set(x, height(data.heights, x, z), z);

@@ -23,7 +23,7 @@ const { SEASON = "summer", KIND = "desk", SHOTS, SWAPS, DRIVE, PLAIN, VIEWS = "1
 function sample(many) {
   const read = (name) => JSON.parse(gunzipSync(readFileSync(join(__dirname, "public/district", name))));
   const { names } = read("streets.bin");
-  const { outline } = JSON.parse(readFileSync(join(__dirname, "app/villeray/zone.json")));
+  const { outline } = JSON.parse(readFileSync(join(__dirname, "public/place/zone.json")));
   const inside = ([x, z]) => {
     let odd = false;
     for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {

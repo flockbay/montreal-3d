@@ -1,5 +1,6 @@
 // What is drawn near the ground, kind by kind, and whether a car is stopped by it, breaks it or
 // feels it. Goes over the whole zone: `node inventory.mjs`.
+import "./here.mjs";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { gunzipSync } from "node:zlib";
@@ -27,8 +28,8 @@ const { borrowed, readPlans } = await from("typical");
 const { settle } = await from("town");
 const { Solids } = await from("solids");
 const play = await from("playthings");
-const { carve, clearDrawings, placed } = await from("landmarks/index");
-const { sites } = await from("landmarks/sites");
+const { carve, clearDrawings, models, placed } = await from("landmarks/index");
+const { sites } = models;
 const { stations, layout, stationPosts } = await from("stationPlan");
 const { gardens } = await from("gardens");
 const { signPlan } = await from("signPosts");

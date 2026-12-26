@@ -1,7 +1,6 @@
 import type { Post } from "./driving/obstacles.ts";
 import type { Frail } from "./driving/strength.ts";
 import type { Point } from "./geo.ts";
-import rows from "./bixiStations.json" with { type: "json" };
 
 /** A BIXI station: the middle of its row of docks, and the way its bicycles back out. */
 export type Station = {
@@ -18,7 +17,12 @@ export type Station = {
   summer: boolean;
   winter: boolean;
 };
-export const stations: readonly Station[] = rows;
+/** The stations of the area. */
+export let stations: readonly Station[] = [];
+/** Puts the stations of an area in the place of those of another. */
+export function dock(rows: readonly Station[] = []) {
+  stations = rows;
+}
 
 /** Metres along the row for a dock, the pay station and the poster, as neighbourhood/bixi.py has them. */
 export const pitch = 0.76,

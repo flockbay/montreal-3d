@@ -1,11 +1,13 @@
 import type { Surface } from "../roadworks";
 import { onGround } from "../stationPlan.ts";
-import { villeray } from "../zone.ts";
+import { zone } from "../zone.ts";
+import { bring } from "../files.ts";
 import { worksFor } from "./feed.ts";
 import { aroundPosts, layout, type Worksite } from "./setup.ts";
 import { sitesOf, type Named } from "./places.ts";
 import type { Upright } from "../streetStands.ts";
 import type { Listed } from "./records.ts";
+import type { Area } from "../place.ts";
 
 export type SeasonWorks = {
   sites: Worksite[];
@@ -13,21 +15,23 @@ export type SeasonWorks = {
   date: string;
   live: boolean;
 };
-const kept = async (snowy: boolean) =>
-  (await (snowy ? import("./winter.json") : import("./summer.json"))).default as unknown as Listed;
-
 /** The works of the snowy or of the green streets, each set up in its own place. */
 export async function worksOf(
   snowy: boolean,
   axes: Surface["axes"],
   names: readonly Named[],
   raised: (x: number, z: number) => boolean,
+  area: Pick<Area, "base" | "origin" | "boroughs">,
   signal: AbortSignal,
   /** Trees, lamps and whatever else stays where it is. */
   posts: readonly Upright[] = [],
 ): Promise<SeasonWorks> {
-  const within = (x: number, z: number) => villeray.away(x, z) < 0;
-  const { listed, live } = await worksFor(snowy, kept, within, signal);
+  const within = (x: number, z: number) => zone.away(x, z) < 0;
+  const kept = async (snowy: boolean): Promise<Listed> => {
+    const file = await bring(`${area.base}/place/${snowy ? "winter" : "summer"}.json`, { signal });
+    return file.ok ? file.json() : { date: "", permits: [] };
+  };
+  const { listed, live } = await worksFor(snowy, kept, area, within, signal);
   const { sites } = sitesOf(
     listed,
     axes,
