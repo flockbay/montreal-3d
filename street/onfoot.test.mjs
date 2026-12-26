@@ -379,3 +379,12 @@ test("whoever drives sits under the roof of the car", () => {
     assert.ok(top - y > 0.8, `${name}: ${(top - y).toFixed(2)} m over the seat`);
   }
 });
+
+test("the lining of another car is drawn in under the roof, and its seats stay", async () => {
+  const { tucked } = await import("../neighbourhood/car_inside.mjs");
+  // A roof 1.4 m high and as wide as the car, two metres long.
+  const body = { points: Float32Array.of(-1, 1.4, -0.7, 1, 1.4, -0.7, 1, 1.4, 0.7, -1, 1.4, 0.7), index: [0, 1, 2, 0, 2, 3] };
+  const [, over, , ...seat] = tucked(Float32Array.of(0.1, 1.5, 0.2, 0.1, 1.2, 0.3), body);
+  assert.ok(over < 1.4 && over > 1.33, over);
+  assert.deepEqual(seat, [...Float32Array.of(0.1, 1.2, 0.3)]);
+});

@@ -14,6 +14,7 @@ import { createRequire } from "node:module";
 import { deserialize, serialize } from "node:v8";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { carModels, parts } from "../street/app/villeray/carModels.ts";
+import { tucked } from "./car_inside.mjs";
 import { meshOf, skinOf } from "./car_skin.mjs";
 import { heavies } from "./heavy_models.mjs";
 
@@ -1064,6 +1065,7 @@ for (const model of models) {
         return x > -1.25 || y < 0.9;
       }),
     );
+    raw.inside.points = tucked(raw.inside.points, joined([raw.half, copied(raw.half, undefined, true), raw.own]));
   }
   if (model.wheel) {
     const { wheel, hub } = lent(model.wheel);
