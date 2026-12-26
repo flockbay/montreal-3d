@@ -4,6 +4,23 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="things-that-give-way"></a>
+## 2026-12-25 | What can a car still drive through, and what should break instead?
+
+**Question.** Xavier drove through benches, hedges and school fences. Which drawn things stop nothing, and which should give way?
+
+**Method.** [`inventory.mjs`](street/inventory.mjs) samples everything drawn between 0.3 and 1 m above the ground in squares of 25 cm, and asks the solids of the game what a bumper meets there. A place that no car can reach counts as what surrounds it. Homes are sampled on one square of the map in four, the rest whole.
+
+**Outcome.** Before, 194 playgrounds, 322 park benches, 851 garden beds and all 63 wire fences of schools and parks were air. Now each kind has a strength in [`strength.ts`](street/app/villeray/driving/strength.ts): an energy that breaks it and a weight that the car has to carry along. A car breaks it when it is fast enough for that energy, and keeps the speed that is left. Fences go bay by bay, and the bays beside a hole lean over. The pieces keep their own material in [`rubble.ts`](street/app/villeray/driving/rubble.ts), one drawing for each material, whose points move on the processor and cost nothing once they lie still. Landmark stairs and playground frames get their solids traced from the drawn triangles ([`traced.ts`](street/app/villeray/driving/traced.ts)).
+
+**What failed.** Heavy tubs slid 86 m until the ground scraped 7 m/s² off them. Thin boards stood balanced on an edge until they were tipped over. Flying park benches were glaring white, because their colours are bytes that stand for shares and were copied as plain numbers. Tracing every hollow block gave 28 walls, so only what can be reached from outside counts.
+
+**Cost.** While a car rams a pool fence, 0.13 ms a frame on average on the mini, and about 0.5 ms with the processor slowed four times. JavaScript memory of a phone at the wheel grows by about 10 MB, buffers of the graphics chip by nothing.
+
+**Limitations.** Iron fences of the landmarks stand like walls. Church stairs stop someone on foot too, because nobody can climb them yet. The outer 40 cm of a deep hedge lets a bumper in. What lies about does not stop anyone. The water jet is silent, for want of a licensed sound. No real phone took part.
+
+**Next test.** Let the landmark fences break, and drive this on a real iPhone.
+
 <a id="car-radio"></a>
 ## 2026-12-25 | Can the car play Montréal's real stations without slowing the drive?
 
