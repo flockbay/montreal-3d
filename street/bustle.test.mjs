@@ -717,6 +717,16 @@ const litPlaces = [...town.turns.keys()]
 const crossings = () =>
   [...new Set(life.axes.flatMap((_, axis) => [0, 1, 2, 3].flatMap((k) => feet.from(axis * 4 + k).filter(({ way, then }) => way.across && !then).map(({ way }) => way))))];
 
+test("the road of a crossing begins at its kerb, not at a gap in the pavement", () => {
+  let early = 0;
+  for (const { path, across } of crossings())
+    for (const back of [false, true]) {
+      const at = (s) => paved(...pointAt(path, back ? path.long - s : s));
+      const kerb = across.kerbs[back ? 1 : 0];
+      for (let s = kerb + 0.1; s < Math.min(kerb + 1.8, path.long / 2); s += 0.2) if (at(s)) early++;
+    }
+  assert.equal(early, 0);
+});
 test("people wait behind the kerb in a loose group that faces the signal, and set out when the white figure shows", () => {
   const way = crossings().find(({ across, path }) => across.turn && path.long < 16 && across.kerbs[0] > 1);
   const { turn, group } = way.across;

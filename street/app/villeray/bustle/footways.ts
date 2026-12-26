@@ -173,9 +173,11 @@ export function footways(
   };
   const kerbsOf = (line: Path): [number, number] => {
     const before = (from: number, way: 1 | -1) => {
-      let s = 0;
-      while (s < line.long / 2 && paved(...pointAt(line, from + way * s))) s += 0.2;
-      return s;
+      // A gap in the pavement, like a strip of grass, is no road yet.
+      let kerb = 0;
+      for (let s = 0; s < line.long / 2 && s - kerb < 2; s += 0.2)
+        if (paved(...pointAt(line, from + way * s))) kerb = s + 0.2;
+      return kerb;
     };
     return [before(0, 1), before(line.long, -1)];
   };
