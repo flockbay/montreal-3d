@@ -20,19 +20,21 @@ export function castHidden(
   };
 }
 
-type Known = { shape: T.BufferGeometry; box: T.Box3 };
+/** `set` counts how often the places of a repeated shape were written, which moves its box. */
+type Known = { shape: T.BufferGeometry; set: number; box: T.Box3 };
 const known = new WeakMap<T.Mesh, Known>();
 /** The space that a mesh which stays in place takes up. */
 function boxOf(mesh: T.Mesh) {
-  const had = known.get(mesh);
-  if (had?.shape === mesh.geometry) return had.box;
+  const had = known.get(mesh),
+    set = mesh instanceof T.InstancedMesh ? mesh.instanceMatrix.version : 0;
+  if (had?.shape === mesh.geometry && had.set === set) return had.box;
   const own =
     mesh instanceof T.InstancedMesh
       ? (mesh.boundingBox ?? mesh.boundingSphere?.getBoundingBox(new T.Box3()))
       : (cutOf(mesh)?.box ?? mesh.geometry.boundingBox);
   if (!own) return;
   const box = new T.Box3().copy(own).applyMatrix4(mesh.matrixWorld);
-  known.set(mesh, { shape: mesh.geometry, box });
+  known.set(mesh, { shape: mesh.geometry, set, box });
   return box;
 }
 
