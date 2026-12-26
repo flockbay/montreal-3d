@@ -7,6 +7,9 @@
 The area comes from street/app/villeray/areas.json. A step runs again when its code or a file that it
 reads has changed. Several steps correct a file that an earlier one wrote, so each step's files are
 kept as it left them, and a step starts from those instead of from its own last result.
+
+Newly drawn homes change the height and the walls of a few homes. A step that ignores those (`views`) does
+not run again for them: its last result gets the homes of today. `--whole` runs it all the same.
 """
 
 import argparse
@@ -28,7 +31,7 @@ from typing import Callable
 
 from neighbourhood import area, seam
 from neighbourhood.area import AREA_RUNS, BESIDE, CITY, DATA, MAP, PHOTO, PLACE, PUBLIC, ROOT, WORK
-from neighbourhood.drawn import CREDITS, DRAWN, credits, earlier
+from neighbourhood.drawn import CREDITS, DRAWN, carried, credits, earlier, undrawn, walled
 
 GEO = ["geopandas", "rasterio", "scipy", "opencv-python-headless"]
 STREET = WORK / "street"
@@ -44,6 +47,8 @@ class Step:
     version: str
     reads: list = field(default_factory=list)
     writes: list = field(default_factory=list)
+    # What the step uses of a file, by path, where that is not all of it.
+    views: dict = field(default_factory=dict)
 
 
 @cache
@@ -70,8 +75,13 @@ def code_files(script):
     return frozenset(found)
 
 
+def placeless(argument):
+    """An argument without the folder of this checkout or build, which has no influence on a result."""
+    return str(argument).replace(str(WORK), "work").replace(str(ROOT), "")
+
+
 def version(script, *arguments):
-    digest = hashlib.sha256(repr(arguments).encode())
+    digest = hashlib.sha256(repr(tuple(map(placeless, arguments))).encode())
     for path in sorted(code_files(script)):
         digest.update(path.read_bytes())
     return digest.hexdigest()
@@ -95,9 +105,17 @@ def put(source, dest):
     subprocess.run(["cp", "-cR" if sys.platform == "darwin" else "-R", str(source), str(dest)], check=True)
 
 
+def unpacked(path):
+    return json.loads(gzip.decompress(path.read_bytes()))
+
+
+def packed(data, ascii_=False):
+    return gzip.compress(json.dumps(data, separators=(",", ":"), ensure_ascii=ascii_).encode(), 9, mtime=0)
+
+
 class Build:
-    def __init__(self, folder, steps, say=print):
-        self.folder, self.steps, self.say = folder, steps, say
+    def __init__(self, folder, steps, say=print, whole=False):
+        self.folder, self.steps, self.say, self.whole = folder, steps, say, whole
         self.log = folder / "build.json"
         self.done = json.loads(self.log.read_text()) if self.log.exists() else {}
         self.sources = {}
@@ -127,8 +145,48 @@ class Build:
         found = [step.version]
         for path in step.reads:
             maker = self.writer(step, path)
-            found.append(self.done[maker.name]["files"][maker.writes.index(path)] if maker else self.source(step, path))
+            print_of = self.done[maker.name]["files"][maker.writes.index(path)] if maker else self.source(step, path)
+            if path in step.views and not self.whole:
+                print_of = self.seen(step.views[path], self.kept(maker, path) if maker else path, print_of)
+            found.append(print_of)
         return hashlib.sha256(json.dumps(found).encode()).hexdigest()
+
+    def seen(self, view, path, print_of):
+        """What tells the used part of a file from that of another one."""
+        known = self.done.setdefault("views", {}).setdefault(view.__name__, {})
+        if print_of not in known:
+            known[print_of] = hashlib.sha256(json.dumps(view(unpacked(path))).encode()).hexdigest()
+        return known[print_of]
+
+    def before(self, step):
+        """The files that a step corrects while it ignores a part of them, as they reach it."""
+        found = {}
+        for path in step.writes:
+            maker = path in step.views and self.writer(step, path)
+            if maker:
+                found[path.name] = self.done[maker.name]["files"][maker.writes.index(path)]
+        return found
+
+    def carry(self, step):
+        """Bring the ignored part of a step's results up to date. False where that cannot be done, so that the step has to run."""
+        last = self.done[step.name]
+        for path in step.writes:
+            now = self.before(step).get(path.name)
+            if not now or last.get("before", {}).get(path.name) == now:
+                continue
+            kept = self.kept(step, path)
+            result = unpacked(kept)
+            how = next((a for a in (False, True) if packed(result, a) == kept.read_bytes()), None)
+            fresh = carried(result, unpacked(self.kept(self.writer(step, path), path)))
+            if how is None or fresh is None:
+                return False
+            # A new file, since the old one may share its place on the disk.
+            kept.unlink()
+            kept.write_bytes(packed(fresh, how))
+            last["files"][step.writes.index(path)] = digest(kept)
+            last.setdefault("before", {})[path.name] = now
+            self.save()
+        return True
 
     def due(self, step):
         """Whether a step has to run, as far as the steps before it are done."""
@@ -149,7 +207,7 @@ class Build:
                 put(self.kept(maker, path), path)
         for path in step.writes:
             path.parent.mkdir(parents=True, exist_ok=True)
-        key, began = self.key(step), time.time()
+        key, before, began = self.key(step), self.before(step), time.time()
         step.act()
         lost = [p for p in step.writes if not p.exists()]
         if lost:
@@ -157,13 +215,13 @@ class Build:
         for path in step.writes:
             put(path, self.kept(step, path))
         took = time.time() - began
-        self.done[step.name] = {"key": key, "files": [digest(p) for p in step.writes], "seconds": round(took, 1)}
+        self.done[step.name] = {"key": key, "files": [digest(p) for p in step.writes], "seconds": round(took, 1), "before": before}
         self.save()
         self.say(f"{step.name}: {took:.0f} s, " + ", ".join(f"{p.name} {size(p) / 1000:,.0f} KB" for p in step.writes), flush=True)
 
     def run(self):
         for step in self.steps:
-            if self.due(step):
+            if self.due(step) or not self.carry(step):
                 self.perform(step)
         # Every file ends as the last step that wrote it left it.
         last = {path: step for step in self.steps for path in step.writes}
@@ -250,12 +308,13 @@ def steps():
     listed = ROOT / "street/app/villeray/areas.json"
 
     found = []
+    town_only = {district: undrawn}
 
-    def step(name, reads, writes, act=None, arguments=(), geo=False, script=None):
+    def step(name, reads, writes, act=None, arguments=(), geo=False, script=None, views={}):
         script = script or f"neighbourhood/{name}.py"
         run = act or (node(script.split("/", 1)[1], *arguments) if script.endswith(".mjs") else python(Path(script).stem, *arguments, geo=geo))
-        code = hashlib.sha256(inspect.getsource(act).encode()).hexdigest() if act else version(script, *map(str, arguments))
-        found.append(Step(name, run, code, reads, writes))
+        code = hashlib.sha256(inspect.getsource(act).encode()).hexdigest() if act else version(script, *arguments)
+        found.append(Step(name, run, code, reads, writes, views))
 
     step("extract", [], [MAP, surface, ground, canopy], geo=True)
     step("gather", [MAP], [PHOTO, osm, STREET / "features.json", STREET / "gtfs.zip", parks_map, LANDMARKS, *city, trees, crossings, *wider], geo=True)
@@ -272,24 +331,24 @@ def steps():
     step("street_names", [MAP, streets], [streets], geo=True)
     step("home_heights", [district, facades, surface, ground], [district])
     step("side_walls", [district, facades], [district])
-    step("parks", [district, parks_map, LANDMARKS, surface, ground, PHOTO], [parks])
+    step("parks", [district, parks_map, LANDMARKS, surface, ground, PHOTO], [parks], views=town_only)
     step("forest", [district, facades, canopy, ground, aerial], [forest, GREENERY / "cover.webp"])
-    step("crown_sizes", [district, forest, canopy, ground, PHOTO], [forest], arguments=[DATA, PHOTO])
-    step("yard_trees", [MAP, district, forest, canopy, ground, PHOTO], [yard_trees], arguments=[DATA, PHOTO])
+    step("crown_sizes", [district, forest, canopy, ground, PHOTO], [forest], arguments=[DATA, PHOTO], views=town_only | {forest: undrawn})
+    step("yard_trees", [MAP, district, forest, canopy, ground, PHOTO], [yard_trees], arguments=[DATA, PHOTO], views=town_only | {forest: undrawn})
     step("widen", [district, forest, BESIDE, ground], [district, forest])
-    step("street_life", [MAP, *city, osm, parks_map, LANDMARKS, trees, PHOTO, district, streets, forest, yard_trees], [life, district, streets, forest, yard_trees], arguments=[STREET])
-    step("walking-signals", [life, district, crossings], [life], arguments=[crossings], script="street/walking-signals.mjs")
+    step("street_life", [MAP, *city, osm, parks_map, LANDMARKS, trees, PHOTO, district, streets, forest, yard_trees], [life, district, streets, forest, yard_trees], arguments=[STREET], views=town_only | {forest: undrawn})
+    step("walking-signals", [life, district, crossings], [life], arguments=[crossings], script="street/walking-signals.mjs", views=town_only)
     step("street_signs", [life, STREET / "features.json", STREET / "gtfs.zip"], [wayside], arguments=[STREET])
-    step("bixi", [district, life, streets], [bikes], arguments=[STREET / "bixi"])
+    step("bixi", [district, life, streets], [bikes], arguments=[STREET / "bixi"], views=town_only)
     step("share", [seam.QUARTERS, listed, life, district, streets, forest, yard_trees, wayside], [life, district, streets, forest, yard_trees, wayside, across])
-    step("roofs", [district, life, roll, PHOTO, surface, ground], [roofs])
-    step("lanes", [district, life, roll, STREET / "indicateurs-de-condition-des-ruelles.json"], [lanes])
-    step("ground", [MAP, BESIDE, district, parks, surface, ground, PHOTO, wider[0]], [DISTRICT / n for n in ("ground.webp", "ground-phone.webp", "cover.webp", "cover-phone.webp", "turf.webp")], arguments=[AROUND])
+    step("roofs", [district, life, roll, PHOTO, surface, ground], [roofs], views={district: walled})
+    step("lanes", [district, life, roll, STREET / "indicateurs-de-condition-des-ruelles.json"], [lanes], views=town_only)
+    step("ground", [MAP, BESIDE, district, parks, surface, ground, PHOTO, wider[0]], [DISTRICT / n for n in ("ground.webp", "ground-phone.webp", "cover.webp", "cover-phone.webp", "turf.webp")], arguments=[AROUND], views=town_only)
     step("forecourts", [district, aerial], [yards])
-    step("around", [district, *wider], [around, *views], arguments=[AROUND])
-    step("zone", [district, around], [zone], arguments=[area.NAME])
+    step("around", [district, *wider], [around, *views], arguments=[AROUND], views=town_only)
+    step("zone", [district, around], [zone], arguments=[area.NAME], views=town_only)
     step("spots", [MAP], [PLACE / "spots.json"])
-    step("plain_streets", [district, around, zone, wider[0]], [plain], arguments=[AROUND])
+    step("plain_streets", [district, around, zone, wider[0]], [plain], arguments=[AROUND], views=town_only)
     step("fuel", [district, plain, roll, surface, ground], [fuel], arguments=[STREET / "fuel", roll, surface, ground])
     for season, day in {"summer": "2025-08-08", "winter": "2026-12-25"}.items():
         lists = [CITY / "works" / season / f"{n}.csv" for n in ("permits", "impacts")]
@@ -306,6 +365,7 @@ def steps():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("last", nargs="?", help="stop after this step")
+    parser.add_argument("--whole", action="store_true", help="also run the steps that ignore what changed")
     parser.add_argument("--list", action="store_true", help="show the steps and which are due")
     asked = parser.parse_args()
     if area.PILOT:
@@ -318,7 +378,7 @@ if __name__ == "__main__":
         if asked.last not in names:
             raise SystemExit(f"No step {asked.last}. The steps are {', '.join(names)}")
         plan = plan[: names.index(asked.last) + 1]
-    build = Build(WORK / "steps", plan)
+    build = Build(WORK / "steps", plan, whole=asked.whole)
     if asked.list:
         for s in plan:
             print("due " if build.due(s) else "done", s.name)
