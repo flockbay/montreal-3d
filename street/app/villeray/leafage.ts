@@ -259,7 +259,7 @@ export function boughSheet(sprays: T.CanvasTexture, size: number) {
     const own = rand();
     const level = (v: number) => Math.round(255 * v);
     brush.globalCompositeOperation = "multiply";
-    brush.fillStyle = `rgb(${level(0.62 + 0.38 * rand())},${level(Math.min(1, own * 1.7 + 0.1))},255)`;
+    brush.fillStyle = `rgb(${level(0.9 + 0.1 * rand())},${level(Math.min(1, own * 1.7 + 0.1))},255)`;
     brush.fillRect(...whole);
     brush.globalCompositeOperation = "screen";
     brush.fillStyle = `rgb(0,${level(Math.max(0, own * 1.6 - 0.75))},0)`;
@@ -275,7 +275,8 @@ export function boughSheet(sprays: T.CanvasTexture, size: number) {
     for (let i = 0; i < count; i++) {
       const t = (i + 0.4) / count;
       const side = i % 2 ? 1 : -1;
-      const wide = half * (0.2 + 0.07 * rand());
+      // Wider ones would close the gaps that show the sky between real sprays.
+      const wide = half * (0.165 + 0.06 * rand());
       const spread = side * Math.sin(Math.PI * (0.12 + 0.8 * t)) * (0.08 + 0.92 * rand());
       const x = half * (0.5 + 0.33 * spread),
         y = half * (0.93 - 0.6 * t - 0.04 * rand());
@@ -474,6 +475,10 @@ const cover = /* glsl */ `
   // Each spray arches: its foot lies in the shade of its own leaves, its middle catches the light.
   vec2 bow = fract( vMapUv * 2. ) - vec2( .5, 0. );
   sprayTone.r *= ( .58 + .62 * smoothstep( .1, .8, bow.y ) ) * ( 1.1 - 1.5 * bow.x * bow.x );
+  // The sprays painted on a bough shade each other there already, so a bough is lit like the sprays close by.
+  #if defined( LEVEL ) && LEVEL == 1
+  sprayTone.r *= 1.14;
+  #endif
   leafLight = vLight;
   #ifdef TWIGS
   // Twigs are finer than a pixel, so they cover a part of it. No leaves shade them.

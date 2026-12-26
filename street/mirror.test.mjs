@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as T from "three";
 import { mirror } from "./app/villeray/mirror.ts";
+import { screenOff } from "./app/villeray/screened.ts";
 
 /** Draws nothing, but hands every shape in sight to the chip as three does. */
 function fakeRender() {
@@ -13,10 +14,10 @@ function fakeRender() {
     getDrawingBufferSize: (size) => size.set(400, 800),
     getRenderTarget: () => null,
     setRenderTarget() {},
-    render(world) {
+    render(world, eye) {
       const drawn = [];
       world.traverseVisible((o) => {
-        if (!o.isMesh || o.name === "behind") return;
+        if (!o.isMesh || o.name === "behind" || !o.layers.test(eye.layers)) return;
         drawn.push(o.name);
         for (const a of [o.geometry.index, ...Object.values(o.geometry.attributes)]) a?.onUploadCallback();
         if (o.isInstancedMesh) o.instanceMatrix.onUploadCallback();
@@ -69,4 +70,17 @@ test("a still picture reflects all there is", () => {
     render = fakeRender();
   assert.equal(mirror(false).draw(render, world, camera, 0, []), true);
   assert.equal(render.pictures[0].length, 13);
+});
+
+test("water mirrors houses that stand above the top of the picture", () => {
+  const { world, camera } = banks(),
+    render = fakeRender();
+  const houses = world.children.filter((o) => o.name.startsWith("house"));
+  for (const o of houses) o.geometry.computeBoundingBox();
+  screenOff(houses, { reaches: () => false, skyline: { on: false, hidesBox: () => false } });
+  const glass = mirror(false);
+  for (const picture of [0, 1]) {
+    glass.draw(render, world, camera, 0, []);
+    assert.equal(render.pictures[picture].length, 13);
+  }
 });

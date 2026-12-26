@@ -110,6 +110,14 @@ export class Sight {
     return ahead > 0.05 ? Math.min(Math.PI, Math.atan2(side, ahead) + 0.05) : Math.PI;
   }
 
+  /** Whether any of a box may come into view before the next look, even behind a building. */
+  reaches({ min, max }: T.Box3) {
+    return this.frustum.planes.every(
+      ({ normal: { x, y, z }, constant }) =>
+        x * (x > 0 ? max.x : min.x) + y * (y > 0 ? max.y : min.y) + z * (z > 0 ? max.z : min.z) + constant >= -this.slack,
+    );
+  }
+
   sees(x: number, y: number, z: number, radius: number) {
     this.ball.center.set(x, y, z);
     this.ball.radius = radius + this.slack;

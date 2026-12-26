@@ -1,4 +1,5 @@
 import * as T from "three";
+import { unseen } from "./screened.ts";
 import { countsDown, cutBy, facing } from "./depths.ts";
 import { unsent } from "./uploads.ts";
 
@@ -89,6 +90,8 @@ export function mirror(phone: boolean) {
         before = render.getRenderTarget();
       render.shadowMap.needsUpdate = false;
       render.setRenderTarget(target);
+      // A mirror shows what lies above the top of the picture too. Drawing shadows takes this layer away.
+      eye.layers.enable(unseen);
       render.render(world, eye);
       render.setRenderTarget(before);
       render.shadowMap.needsUpdate = shadows;

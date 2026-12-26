@@ -1,9 +1,9 @@
 import * as T from "three";
 import { cutOf } from "./pieces.ts";
-import type { Skyline } from "./skyline.ts";
+import type { Sight } from "./sight.ts";
 
-// What the buildings hide moves to a layer that only the shadow maps draw.
-const hidden = 1;
+/** What the camera cannot see moves to this layer, for shadow maps and mirrors to draw. */
+export const unseen = 1;
 
 type Cast = T.WebGLRenderer["shadowMap"]["render"];
 /** Lets the shadow maps draw what houses hide from the camera, in the way that `by` does it. */
@@ -14,9 +14,9 @@ export function castHidden(
   const { shadowMap } = render,
     cast = shadowMap.render;
   shadowMap.render = (lights, scene, camera) => {
-    camera.layers.enable(hidden);
+    camera.layers.enable(unseen);
     by(render, cast, lights, scene, camera);
-    camera.layers.disable(hidden);
+    camera.layers.disable(unseen);
   };
 }
 
@@ -38,18 +38,30 @@ function boxOf(mesh: T.Mesh) {
   return box;
 }
 
-/** The meshes that stay in place, of which the buildings may hide some. */
+/** Has the place of something that stays there worked out at the next walk through the world, and never again. */
+function settle(o: T.Object3D) {
+  if (!o.matrixAutoUpdate) return;
+  o.updateMatrix();
+  o.matrixAutoUpdate = false;
+}
+/** The meshes that stay in place, so that they are looked for only when the view changes. */
 export function fixtures(parts: T.Object3D[]) {
   const found: T.Mesh[] = [];
   for (const part of parts)
     part.traverse((o) => {
-      if (o instanceof T.Mesh && o.frustumCulled && !(o.geometry instanceof T.InstancedBufferGeometry)) found.push(o);
+      if (!(o instanceof T.Mesh)) settle(o);
+      if (o instanceof T.Mesh && o.frustumCulled && !(o.geometry instanceof T.InstancedBufferGeometry)) {
+        settle(o);
+        found.push(o);
+      }
     });
   return found;
 }
-export function screenOff(meshes: T.Mesh[], skyline: Skyline) {
+/** Leaves out what lies outside the view, or behind buildings. */
+export function screenOff(meshes: T.Mesh[], sight: Pick<Sight, "reaches"> & { skyline: Pick<Sight["skyline"], "on" | "hidesBox"> }) {
+  const { skyline } = sight;
   for (const mesh of meshes) {
-    const box = skyline.on && boxOf(mesh);
-    mesh.layers.set(box && skyline.hidesBox(box) ? hidden : 0);
+    const box = boxOf(mesh);
+    mesh.layers.set(box && (!sight.reaches(box) || (skyline.on && skyline.hidesBox(box))) ? unseen : 0);
   }
 }
