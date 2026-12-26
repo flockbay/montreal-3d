@@ -123,6 +123,18 @@ class HouseTrimTest(unittest.TestCase):
         self.assertEqual(made["y"], low[2] - 6)
         self.assertNotIn("covers", drawn(dict(covers=[cover]))[0])
 
+    def test_a_balcony_on_a_projecting_section_stands_before_it(self):
+        def depth(left, right, **extra):
+            section = dict(left=px(2), right=px(6), top=py(8), projection_m=1.5, color="#804030")
+            floor = dict(left=px(left), right=px(right), level=py(4), raised_patio=False, front_corners=dict(front=None, left=None, right=None))
+            door = opening("d", "glass_door", "entrance", 3.4, 4.4, 4, 6.2, 2)
+            plans, _ = hd.draw(HOUSE, {**reading(openings=[door], trim={**EMPTY, "projecting": [section]}), "balconies": [floor]})
+            return plans["f1"]["decks"][0][3]
+
+        self.assertAlmostEqual(depth(3, 5), hd.DEPTH + 1.5)
+        # One that runs past the section is measured from the wall.
+        self.assertAlmostEqual(depth(0.5, 7.5), hd.DEPTH)
+
     def test_a_cover_on_a_projecting_section_starts_at_its_front(self):
         section = dict(left=px(2), right=px(6), top=py(8), projection_m=0.8, color="#804030")
         def start(left, right, depth=0.5):

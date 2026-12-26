@@ -613,6 +613,15 @@ def meeting(plan, other):
         other["landingFlight"] = [count, span, [[head[0], head[1], turn[2]], [turn[0], head[1], turn[2]], foot]]
 
 
+def before(plan, left, right, level, depth):
+    """How far a balcony reaches from the main wall. One that a projecting section would hide stands before it."""
+    for bay in plan.get("bays", []):
+        held = min(right, bay["right"]) - max(left, bay["left"]) > 0.8 * (right - left)
+        if held and level > bay["top"] + 20 and depth * 100 < bay["projection"] + 40:
+            return depth + bay["projection"] / 100
+    return depth
+
+
 def draw(house, reading, level=None):
     """Return a kit plan for every wall and the marks the kit could not hold."""
     reading = house_trim.prepared(reading)
@@ -820,7 +829,7 @@ def draw(house, reading, level=None):
             continue
         for o in on:
             o[4] = level
-        deck = [a, c, level, measured[i] or DEPTH, "plain"]
+        deck = [a, c, level, before(plans[name], a, c, level, measured[i] or DEPTH), "plain"]
         plans[name]["decks"].append(deck)
         if ground:
             plans[name].setdefault("patios", []).append(deck)
