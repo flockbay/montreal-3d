@@ -283,7 +283,7 @@ export function streetLife(
       sitting,
       yards?.passing(),
     );
-    if (folk) about.populateWith(folk.shapes);
+    if (folk) about.populateWith(folk.shapes, folk.lies);
     return about;
   }
   async function load() {
@@ -443,7 +443,7 @@ export function streetLife(
     group.add(mine);
     mine.visible = playing;
     folk = mine;
-    about?.populateWith(mine.shapes);
+    about?.populateWith(mine.shapes, mine.lies);
   }
   return Object.assign(group, {
     /** Where racks and rented bicycles stand. */
@@ -597,6 +597,8 @@ export function streetLife(
         }
       return best;
     },
+    /** Who was hit since the last question. */
+    knocks: () => about?.knocks() ?? [],
     /** How fast a car goes that someone else drives. */
     speedOf: (car: number) => about?.speedOf(car),
     /** Sends everyone home. */

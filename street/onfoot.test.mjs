@@ -180,7 +180,7 @@ function kerb(cars, ways = {}) {
     heights: [1.45],
     nearby: (x, z, far) => rows.flatMap((r, n) => (Math.abs(r[0] - x) < far && Math.abs(r[2] - z) < far ? [n] : [])),
   };
-  const doors = { fleet, cabin: () => sedan, opened: [], open: (car, wide, place) => doors.opened.push([car, wide, place?.side]), pace: () => 0 };
+  const doors = { fleet, cabin: () => sedan, opened: [], open: (car, wide, place) => doors.opened.push([car, wide, place?.side]), speed: () => [0, 0] };
   const all = { ...open, ...ways, cars: () => rows.map((r) => [r[0], r[2], r[3], 2.3, 0.9]) };
   const clearing = { clear: (x, z) => [x, z], sight: () => 1 };
   return { doors, who: player(moves, { ...who, name: "", levels: [] }, all, clearing, doors, () => 0) };
@@ -223,6 +223,42 @@ test("someone gets out, walks round the car and gets in again without a jump", (
     let worst = 0;
     for (let i = 1; i < hips.length; i++) worst = Math.max(worst, Math.hypot(...hips[i].map((v, j) => v - hips[i - 1][j])));
     assert.ok(worst < 0.09, `moved ${worst} m in a frame`);
+  }
+});
+
+test("a car knocks the player over, who falls onto the ground, gets up and walks on without a jump", () => {
+  for (const [vx, vz] of [[6, 0], [0, 9], [-12, 3]]) {
+    const { who: one } = kerb([]);
+    one.land([0, 0], 0.4);
+    const hips = [];
+    let low = 9;
+    const step = (wish = rest) => {
+      one.advance(1 / 60, wish, false, none);
+      const { person } = one,
+        at = person.own.places(person.pose),
+        c = Math.cos(person.heading),
+        s = Math.sin(person.heading);
+      hips.push([person.x + at[0] * c + at[2] * s, person.y + at[1], person.z + at[2] * c - at[0] * s]);
+      for (let k = 0; k < 22; k++) assert.ok(person.y + at[k * 3 + 1] > -0.12, `bone ${k} at ${at[k * 3 + 1]} m`);
+      low = Math.min(low, hips.at(-1)[1]);
+    };
+    for (let i = 0; i < 30; i++) step({ way: 0.4, push: 0.5, sprint: false });
+    one.fall({ vx, vz, high: 0.55 });
+    assert.equal(one.doing, "fall");
+    assert.ok(!one.enter(0) && one.near() === undefined);
+    let t = 0;
+    for (; one.doing && t < 14; t += 1 / 60) step();
+    assert.ok(t > 3 && t < 12, `${t} s`);
+    assert.ok(low < 0.3, `hips no lower than ${low} m`);
+    const [x, , z] = hips.at(-1);
+    assert.ok((x * vx + z * vz) / Math.hypot(vx, vz) > 0.8, `lands at ${x}, ${z}`);
+    for (let i = 0; i < 60; i++) step({ way: 0, push: 0.6, sprint: false });
+    assert.ok(hips.at(-1)[1] > 0.75 && one.me.pace > 1);
+    const most = 0.045 + Math.hypot(vx, vz) / 60;
+    for (let i = 1; i < hips.length; i++) {
+      const far = Math.hypot(...hips[i].map((v, j) => v - hips[i - 1][j]));
+      assert.ok(far < most * 1.15, `${far} m in frame ${i}`);
+    }
   }
 });
 

@@ -137,8 +137,8 @@ https://www.blenderkit.com/asset-gallery-detail/e8a58537-3114-4962-a5c5-60fdb034
 
 People, cyclists and dogs: Microsoft Rocketbox avatars and motions, MIT License. Forty people and
 two dogs, simplified, with smaller pictures, and Male_Adult_20, who gets out of the car. The captured
-motions of everyone (idle, walk, jog, sprint, talk, wait, phone, sit, in and out of a car) come from
-the same library. The riding pose, the gait of the dogs, the dyes of the clothes, the winter coats,
+motions of everyone (idle, walk, jog, sprint, talk, wait, phone, sit, in and out of a car, dust off,
+limp, scold, call, film, crouch) come from the same library. The riding pose, the gait of the dogs, the dyes of the clothes, the winter coats,
 the hats and what people carry or push were made by this project.
 Copyright (c) 2020 Microsoft Corporation.
 https://github.com/microsoft/Microsoft-Rocketbox
@@ -153,6 +153,14 @@ NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPO
 NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+Getting up from the ground
+Recordings 140_01 and 140_08 of the Carnegie Mellon University motion capture database, cut and
+told on the bones of the people above. BVH files by Bruce Hahne (cgspeed.com).
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+"This data is free for use in research projects. You may include this data in commercially-sold
+products, but you may not resell this data directly, even in converted form."
+
 Sounds of the streets
 Freesound, CC0 1.0 (public domain), checked on the page of each recording on 25 December 2026.
 Cut, joined into loops, equalised and packed into two files; the notes of the crossing signal are made by this project.
@@ -190,6 +198,24 @@ https://creativecommons.org/publicdomain/zero/1.0/
 "Footsteps_Mountain_Boots_Snow_Walk_Mono.wav" https://freesound.org/s/613849/
 "wood breaking.aiff" https://freesound.org/s/109359/
 "bushhit.wav" https://freesound.org/s/106113/
+
+Voices, falls and bicycles
+Freesound, CC0 1.0 (public domain), checked on the page of each recording on 25 December 2026.
+Cut, set to one loudness and packed into two files.
+https://creativecommons.org/publicdomain/zero/1.0/
+"Ow.wav" https://freesound.org/s/362335/
+"Hurt 2 - (Male)" https://freesound.org/s/342230/
+"Fast pain grunt, male" https://freesound.org/s/790832/
+"VA FR - Mom - Pack rapide - Onomatopées - Aie - NT5" https://freesound.org/s/874431/
+"Ouch !" https://freesound.org/s/547344/
+"Woman getting pain" https://freesound.org/s/796094/
+"gasp HOH!.wav" https://freesound.org/s/242606/
+"Male_Heyyy_01" https://freesound.org/s/345431/
+"HEY VERY LOW 4.WAV" https://freesound.org/s/345083/
+"Body falling on the ground 1" https://freesound.org/s/395331/
+"Body falling" https://freesound.org/s/504617/
+"bicycle crash 5.wav" https://freesound.org/s/534161/
+"Bike falling over.wav" https://freesound.org/s/707010/
 
 Street signs
 They depict the signs that stand in these streets. Neither the city, the Ministère des

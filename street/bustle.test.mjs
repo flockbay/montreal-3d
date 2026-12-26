@@ -1,3 +1,4 @@
+import { body as carBody } from "./app/villeray/driving/car.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -6,7 +7,8 @@ import { colourOf, cycle, turnsAt } from "./app/villeray/bustle/lights.ts";
 import { bend, headingAt, nearestOn, pointAt, path } from "./app/villeray/bustle/path.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { busLanes, liking, suits } from "./app/villeray/bustle/routes.ts";
-import { swerve, traffic } from "./app/villeray/bustle/traffic.ts";
+import { steer, upright } from "./app/villeray/bustle/cyclist.ts";
+import { traffic } from "./app/villeray/bustle/traffic.ts";
 import { ringBounds } from "./app/villeray/geo.ts";
 
 const life = JSON.parse(
@@ -383,32 +385,45 @@ test("a walker goes around people who talk, never between them", () => {
   }
 });
 
-test("a walker jumps out of the way of a car on the sidewalk", () => {
-  for (const pace of [6, 14, 22]) {
-    const people = walkers(feet, dice(4));
-    const [way] = feet.near(264, -267, 100);
-    const w = people.add(0, 0, way, way.path.long * 0.5, false);
-    const from = [w.x, w.z],
-      c = Math.cos(w.heading),
-      s = -Math.sin(w.heading);
-    let closest = 9;
-    const dt = 1 / 60;
-    for (let t = 0; t < 5; t += dt) {
-      const at = t * pace - pace * 2.2;
-      const round = {
-        x: from[0] + c * at,
-        z: from[1] + s * at,
-        radius: 0.9,
-        vx: c * pace,
-        vz: s * pace,
-        of: "player",
-      };
-      people.advance(dt, 0, [round], [round]);
-      closest = Math.min(closest, Math.hypot(w.x - round.x, w.z - round.z));
-    }
-    assert.ok(closest > 1.1, `${closest} m from a car at ${pace} m/s`);
-    assert.ok(Math.hypot(w.dx, w.dz) < 1, "comes back");
-  }
+test("walkers run or step out of the way of a car, only the way their feet go", () => {
+  const hit = { child: 0, grown: 0 };
+  let backed = 0, leapt = 0;
+  for (const pace of [5, 9, 14, 22])
+    for (let seed = 1; seed <= 24; seed++)
+      for (const safe of [true, false]) {
+        const people = walkers(feet, dice(seed));
+        const [way] = feet.near(264, -267, 100);
+        const w = people.add(0, 0, way, way.path.long * 0.5, seed % 2 === 0);
+        w.safe = safe;
+        // Some cars pass just ahead of them.
+        const past = seed % 3 === 2 ? 0.9 : 0,
+          from = [w.x + Math.cos(w.heading) * past, w.z - Math.sin(w.heading) * past],
+          turn = [0, 0.5, 1.5][seed % 3],
+          c = Math.cos(w.heading + turn),
+          s = -Math.sin(w.heading + turn);
+        let closest = 9;
+        const dt = 1 / 60;
+        for (let t = 0; t < 14; t += dt) {
+          const at = t * pace - pace * 2.5;
+          const round = { x: from[0] + c * at, z: from[1] + s * at, radius: 0.9, vx: c * pace, vz: s * pace, of: "player" };
+          const { x, z, heading } = w;
+          people.advance(dt, 0, [], [round]);
+          const [dx, dz] = [w.x - x, w.z - z];
+          const across = Math.abs(dz * Math.cos(heading) + dx * Math.sin(heading)) / dt;
+          if (t > 0.3 && t < 5) assert.ok(across < 1.6, `slides sideways at ${across} m/s`);
+          if (w.move === "back") backed++;
+          if (w.leap) {
+            leapt++;
+            w.leap = undefined;
+          }
+          closest = Math.min(closest, Math.hypot(w.x - round.x, w.z - round.z));
+        }
+        if (closest < 0.95) hit[safe ? "child" : "grown"]++;
+        assert.ok(Math.hypot(w.dx, w.dz) < 1, "comes back");
+      }
+  assert.equal(hit.child, 0);
+  assert.ok(hit.grown > 3 && hit.grown < 40, `${hit.grown} of 96 hit`);
+  assert.ok(backed && leapt, `${backed} steps back, ${leapt} leaps`);
 });
 
 const { bustle } = await import("./app/villeray/bustle/bustle.ts");
@@ -653,22 +668,47 @@ test("nobody appears where someone looks", () => {
   assert.equal(popped, 0);
 });
 
-test("a cyclist swerves out of the way of a car, and comes back", () => {
-  for (const pace of [6, 14, 24])
+test("a cyclist only goes where the wheels point, leans, looks back and gets out of the way in time", () => {
+  let hits = 0,
+    runs = 0;
+  for (const pace of [6, 9, 14, 24])
     for (const [way, off] of [[0, 0], [0, 0.6], [Math.PI, -0.3], [1.3, 0.2]]) {
-      const m = { x: -12.5, z: 0, heading: 0, pace: 5, aside: 0 };
+      const m = { x: -12.5, z: 0, heading: 0, pace: 5, rolled: 0, aside: 0, rider: upright() };
       const c = Math.cos(way), s = -Math.sin(way);
-      let closest = 9;
-      for (let t = -2.5; t < 5; t += 1 / 60) {
-        m.x += m.pace / 60;
+      let closest = 9, leant = 0, looked = 0;
+      for (let t = -2.5; t < 9; t += 1 / 60) {
+        const from = [m.x, m.z];
+        m.x += Math.cos(m.rider.yaw) * m.pace / 60;
+        m.heading = m.rider.yaw;
         m.z = m.aside;
         const r = { x: c * pace * t - s * off, z: s * pace * t + c * off, radius: 0.9, vx: c * pace, vz: s * pace };
-        swerve(m, [r], 1 / 60);
+        const heading = m.heading;
+        steer(m, m.rider, [r], 1 / 60, 0.8);
+        const [dx, dz] = [m.x - from[0], m.z - from[1]];
+        const across = dz * Math.cos(heading) + dx * Math.sin(heading);
+        if (t > -2.4) assert.ok(Math.abs(across) < 0.03, `slides ${across * 60} m/s sideways`);
         closest = Math.min(closest, Math.hypot(m.x - r.x, m.z - r.z));
+        leant = Math.max(leant, Math.abs(m.rider.lean));
+        looked = Math.max(looked, Math.abs(m.rider.look));
       }
-      assert.ok(closest > 1.25, `${closest} m from a car at ${pace} m/s, way ${way}`);
-      assert.ok(Math.abs(m.aside) < 0.3, "comes back");
+      runs++;
+      if (closest < 1.2) hits++;
+      if (pace === 9) {
+        assert.ok(closest > 1.2, `${closest} m from a car at ${pace} m/s, way ${way}`);
+        if (way === 0) assert.ok(leant > 0.12 && looked > 0.5, `leans ${leant}, looks ${looked}`);
+      }
+      assert.ok(Math.abs(m.aside) < 0.4, `comes back, but is ${m.aside} m off`);
     }
+  assert.ok(hits <= 5, `${hits} of ${runs} hit`);
+});
+
+test("a cyclist who stops puts a foot down", () => {
+  const m = { x: 0, z: 0, heading: 0, pace: 0, rolled: 0, aside: 0, rider: upright() };
+  for (let t = 0; t < 1; t += 1 / 60) steer(m, m.rider, [], 1 / 60, 0.8);
+  assert.ok(m.rider.foot > 0.9 && m.rider.lean < -0.05);
+  m.pace = 3;
+  for (let t = 0; t < 1; t += 1 / 60) steer(m, m.rider, [], 1 / 60, 0.8);
+  assert.ok(m.rider.foot < 0.05 && Math.abs(m.rider.lean) < 0.05);
 });
 test("a car that the driver hits is pushed, and drives on later", () => {
   const { all, fleet, ground } = lively(3);
@@ -757,7 +797,7 @@ test("a car of the traffic waits for someone at its door, and its driver walks a
 
 test("dogs walk on the ground beside whoever leads them, without sliding", () => {
   const pack = castFrom(unzipped("dogs.bin"));
-  const { all } = lively(5),
+  const { all } = lively(6),
     trot = kennel(pack);
   all.start(165, 554);
   const seen = [];
@@ -816,4 +856,96 @@ test("nobody in a long robe sits down", () => {
   const seated = outdoors(shapes, ["teen", "adult", "elder"], true).map((n) => shapes[n].name);
   assert.ok(seated.length > 30 && !seated.includes("Male_Adult_17") && !seated.includes("Female_Adult_06"));
   assert.ok(outdoors(shapes, ["adult"]).some((n) => shapes[n].name === "Male_Adult_17"));
+});
+
+/** A car driven at people on purpose, and what becomes of them. */
+function mown(seed, pace, seconds, pick) {
+  const { all, ground } = lively(seed);
+  all.start(165, 554);
+  const me = carBody(165, 554, 0, 2.3, 0.9);
+  const wheel = { me, car: 0, pile: undefined };
+  const seen = { fell: new Map(), knocks: [], figures: [] };
+  let target;
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    all.advance(1 / 60, me.x, me.z, wheel, unseen);
+    seen.knocks.push(...all.knocks());
+    const figures = all.figures();
+    if (!seen.knocks.length && t > 0.5) {
+      target = figures.find((f) => f.slot === target?.slot && !f.fall) ?? figures.filter((f) => pick(f, figures)).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
+      if (target) {
+        // It comes out of nowhere, close by.
+        const far = Math.hypot(target.x - me.x, target.z - me.z);
+        if (far > 12) [me.x, me.z] = [target.x - 7, target.z];
+        me.heading = Math.atan2(me.z - target.z, target.x - me.x);
+        me.vx = Math.cos(me.heading) * pace;
+        me.vz = -Math.sin(me.heading) * pace;
+      }
+    } else {
+      const slower = Math.max(0, 1 - (8 / 60) / (Math.hypot(me.vx, me.vz) || 1));
+      me.vx *= slower;
+      me.vz *= slower;
+    }
+    me.x += me.vx / 60;
+    me.z += me.vz / 60;
+    for (const f of figures) {
+      assert.ok(Number.isFinite(f.x + f.z + f.heading), "somewhere");
+      if (f.fall) {
+        assert.notEqual(f.who.age, "child");
+        assert.notEqual(f.with, "stroller");
+        seen.fell.set(f.slot, [...(seen.fell.get(f.slot) ?? []), f.fall.clip ? f.fall.share : -1]);
+      }
+    }
+    seen.figures = figures;
+  }
+  return { ...seen, all, ground, me };
+}
+
+test("whoever is hit by a car falls, gets up and walks on shaken", () => {
+  const { fell, knocks, figures } = mown(3, 6, 16, (f) => f.move === "walk" && f.who.age === "adult" && !f.with && !f.led);
+  assert.ok(knocks.some(({ what, speed }) => what === "body" && speed > 2.4 && speed < 8.5), JSON.stringify(knocks.map((k) => k.what)));
+  const [slot, shares] = [...fell][0];
+  assert.ok(shares[0] === -1 && Math.max(...shares) > 0.9, "falls first, and then gets up");
+  const after = figures.find((f) => f.slot === slot);
+  assert.ok(after && !after.fall && ["bruised", "idle", "angry", "dust"].includes(after.move), after?.move);
+});
+
+test("after a hard hit someone stays on the ground, and others come to help", () => {
+  const { fell, knocks, figures } = mown(3, 14, 22, (f, all) =>
+    f.move === "walk" && f.who.age === "adult" && !f.with && !f.led &&
+    all.filter((g) => g !== f && g.move === "walk" && g.who.age !== "child" && Math.hypot(g.x - f.x, g.z - f.z) < 14).length > 1);
+  const hard = knocks.find(({ speed }) => speed > 8.5);
+  assert.ok(hard, "hit hard");
+  const victim = figures.find((f) => f.slot === hard.slot);
+  assert.ok(victim?.fall?.clip && victim.fall.share < 0.4, "sits on the ground");
+  assert.ok(fell.get(hard.slot).length > 60);
+  const near = figures.filter((f) => f !== victim && Math.hypot(f.x - victim.x, f.z - victim.z) < 4);
+  assert.ok(near.some(({ move }) => ["crouch", "call", "film", "idle"].includes(move)), near.map((f) => f.move).join());
+});
+
+test("a player on foot is run down by a car that slides, once, and the others look up", () => {
+  const { all, fleet, ground } = lively(3);
+  fleet.marks = dents(16);
+  const pile = pileup(fleet, ground, () => 1, all.speedOf);
+  const mine = fleet.nearby(165, 554, 60).find((n) => !life.cars[n][5]);
+  const [x, , z, h] = fleet.row(mine);
+  const at = [x + Math.cos(h) * 6, z - Math.sin(h) * 6];
+  all.start(...at);
+  all.advance(1 / 60, ...at, undefined, unseen, pile);
+  pile.leave(mine, { vx: Math.cos(h) * 9, vz: -Math.sin(h) * 9, spin: 0 });
+  const knocks = [];
+  for (let t = 0; t < 1.8; t += 1 / 60) {
+    pile.advance(1 / 60);
+    all.advance(1 / 60, ...at, undefined, unseen, pile);
+    knocks.push(...all.knocks().filter(({ what }) => what === "player"));
+  }
+  assert.equal(knocks.length, 1);
+  assert.ok(knocks[0].speed > 4 && Math.hypot(knocks[0].vx, knocks[0].vz) > 4);
+});
+
+test("a cyclist who is hit falls off, and the bicycle lies in the street", () => {
+  const { knocks, all, fell } = mown(3, 9, 9, (f) => f.move === "ride");
+  const hit = knocks.find(({ what }) => what === "bicycle");
+  assert.ok(hit && fell.has(hit.slot));
+  const lies = all.bicycles().filter(({ roll }) => Math.abs(roll ?? 0) > 1.2);
+  assert.ok(lies.length && Math.hypot(lies[0].x - hit.x, lies[0].z - hit.z) < 14);
 });

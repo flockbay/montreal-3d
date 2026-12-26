@@ -4,6 +4,7 @@ import test from "node:test";
 import { engineLoops, turnsOf } from "./app/villeray/driving/engineLoops.ts";
 import { heardFrom, nearestVoices } from "./app/villeray/driving/passing.ts";
 import { sheet } from "./app/villeray/driving/soundSheet.ts";
+import { voiceSheet } from "./app/villeray/bustle/voiceSheet.ts";
 import { shiftOf } from "./app/villeray/driving/sounds.ts";
 
 test("an engine keeps its pitch and its loudness from one recording to the next", () => {
@@ -47,6 +48,17 @@ test("the sounds lie one after another and stay small", () => {
   for (const motor of ["small", "van"]) assert.ok(`start-${motor}` in sheet.places);
   for (const step of [1, 2, 3, 4])
     for (const kind of ["step", "snowstep"]) assert.ok(`${kind}-${step}` in sheet.places);
+});
+
+test("the voices of those who are hit lie one after another and stay small", () => {
+  let end = voiceSheet.mark;
+  for (const [name, [from, long]] of Object.entries(voiceSheet.places)) {
+    assert.ok(from > end + 0.05, `${name} keeps its distance`);
+    end = from + long;
+  }
+  for (const kind of ["webm", "m4a"]) assert.ok(statSync(`public/sounds/people.${kind}`).size < 100e3);
+  for (const [kind, count] of Object.entries({ man: 3, woman: 3, hey: 2, body: 2, bicycle: 2 }))
+    for (let n = 1; n <= count; n++) assert.ok(`${kind}-${n}` in voiceSheet.places, `${kind}-${n}`);
 });
 
 test("the mark tells how far a decoder moved the sheet", () => {

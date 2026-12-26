@@ -1,6 +1,7 @@
-"""Bakes how people move, from Microsoft Rocketbox: every movement on one skeleton for the viewer.
+"""Bakes how people move, from Microsoft Rocketbox and, for getting up from the ground, from the motion
+capture library of Carnegie Mellon University: every movement on one skeleton for the viewer.
 
-Blender -b --factory-startup -P moves_bake.py -- <rocketbox folder> <output folder>
+Blender -b --factory-startup -P moves_bake.py -- <rocketbox folder> <folder of BVH files> <output folder>
 """
 import sys
 from pathlib import Path
@@ -9,9 +10,10 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
+import bvh
 from people_rig import bones, clear, frame_of, load, pack, parents, quaternions, resting, riding
 
-source, out = map(Path, sys.argv[sys.argv.index("--") + 1 :])
+source, captured, out = map(Path, sys.argv[sys.argv.index("--") + 1 :])
 # Which recording each movement is, how many pictures a second it keeps, and whether it goes round.
 # Of a long one, the seconds from which and for how long it is kept. Its end flows into its start.
 moves = {
@@ -37,7 +39,16 @@ moves = {
     "listen": ("f_gestic_listen_neutral_01", 6, True, 1, 9),
     "phone": ("m_cell_phone_textmessage", 6, True, 4, 7),
     "seated f": ("f_sit_chair_breathe_01", 4, True, 0, 6),
+    # Around a fall.
+    "bruised": ("m_walk_bruised", 20, True),
+    "dust": ("m_idle_dust_01", 12, True, 0, 5),
+    "angry": ("m_gestic_listen_angry_01", 12, True, 0, 6),
+    "call": ("m_cell_phone_talk_01", 8, True, 3, 6),
+    "film": ("m_take_picture", 12, False),
+    "crouch": ("m_crouch_idle", 6, True, 0, 6),
 }
+# Getting up: the recording, and the seconds between which it is kept.
+rises = {"rise front": ("140_01", 1.3, 5.1), "rise back": ("140_08", 1.0, 5.8)}
 reference = "Male_Adult_20"
 still = 0.45
 fade = 1
@@ -100,6 +111,58 @@ def read(path, rate, loops, begin=0, most=None):
     return turns, places, travel, seconds, stands
 
 
+twins = {
+    **{"Pelvis": "Hips", "Spine": "LowerBack", "Spine1": "Spine", "Spine2": "Spine1", "Neck": "Neck", "Head": "Head"},
+    **{
+        f"{side[0]} {b}": f"{side}{twin}"
+        for side in ("Left", "Right")
+        for b, twin in [("Clavicle", "Shoulder"), ("UpperArm", "Arm"), ("Forearm", "ForeArm"), ("Hand", "Hand")]
+        + [("Thigh", "UpLeg"), ("Calf", "Leg"), ("Foot", "Foot"), ("Toe0", "ToeBase")]
+    },
+}
+
+
+def least(a, b):
+    """The least turn from one direction to another."""
+    a, b = a / np.linalg.norm(a), b / np.linalg.norm(b)
+    v, c = np.cross(a, b), a @ b
+    m = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + m + m @ m / (1 + c)
+
+
+def rise(path, begin, end, rate):
+    """Someone who gets up from the ground. At the end they stand at the middle and look ahead."""
+    names, against, at, speed = bvh.read(path)
+    own = [names.index(twins[b]) for b in bones]
+    frames = 1 + np.round(np.arange(begin, end, 1 / rate) * speed).astype(int)
+    turns = against[frames][:, own]
+    for k, b in enumerate(bones):
+        tip = {"UpperArm": "Forearm", "Forearm": "Hand", "Thigh": "Calf", "Calf": "Foot"}.get(b[2:])
+        if tip:
+            # Both libraries rest with their arms and legs in other places.
+            t = bones.index(f"{b[0]} {tip}")
+            turns[:, k] = turns[:, k] @ least(rest_place[t] - rest_place[k], at[0, own[t]] - at[0, own[k]])
+        elif b[2:] == "Hand":
+            turns[:, k] = turns[:, k - 1]
+    ahead = turns[-1, 0] @ [1, 0, 0]
+    a = np.arctan2(ahead[2], ahead[0])
+    level = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+    size = rest_place[0][1] / at[frames[-1], own[0], 1] * 0.97
+    places = (at[frames, own[0]] - at[frames[-1], own[0]] * [1, 0, 1]) * size @ level.T
+    turns = level @ turns
+    # The lowest joint of every picture touches the ground.
+    low = []
+    for t, place in zip(turns, places):
+        spots = [place]
+        for k, b in enumerate(bones[1:], 1):
+            c = bones.index(parents[b])
+            spots.append(spots[c] + t[c] @ (rest_place[k] - rest_place[c]))
+        low.append(min(p[1] for p in spots))
+    low = np.convolve(np.pad(low, 3, "edge"), np.ones(7) / 7, "valid")
+    places[:, 1] -= low - np.minimum(low.max(), 0.05)
+    return turns @ rest_turn, places, len(frames) / rate
+
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 new, rig = load(source / "raw" / reference / f"{reference}.fbx")
 rest_turn, rest_place = resting(rig)
@@ -125,6 +188,9 @@ def keep(name, turns, places, seconds, travel=(0, 0, 0), stands=None, loops=True
 for name, (clip, rate, loops, *window) in moves.items():
     turns, places, travel, seconds, stands = read(source / "anim" / f"{clip}.max.fbx", rate, loops, *window)
     keep(name, turns, places, seconds, travel, stands, loops)
+for name, (file, begin, end) in rises.items():
+    turns, places, seconds = rise(captured / f"{file}.bvh", begin, end, 20)
+    keep(name, turns, places, seconds, loops=False)
 rows = riding(rest_turn, rest_place, 16)
 keep("ride", np.array([r for r, _ in rows]), np.array([p[0] for _, p in rows]), 1)
 head = {

@@ -50,6 +50,7 @@ import { notches, radio, turnRadio } from "./driving/radio/knob";
 import { carSound, noSound, type CarSound } from "./driving/sound";
 import { views, type Bulk, type Shot } from "./driving/follower";
 import { turnBetween } from "./driving/springs";
+import type { Knock } from "./bustle/mishaps";
 import { benches, stoops } from "./bustle/seats";
 import { floors } from "./onfoot/floors";
 import { flow, sights } from "./onfoot/over";
@@ -1298,6 +1299,20 @@ export async function start(
     }
     if (wreck!.advance(dt)) light.renew();
   }
+  /** Someone was hit: it is heard, and felt by whoever did it or was hit. */
+  function feel(knock: Knock) {
+    const { what, vx, vz, speed, car } = knock;
+    if (what === "player") {
+      if (!foot || foot.doing === "fall") return;
+      foot.fall({ vx, vz, high: 0.55 });
+    }
+    heard?.struck(knock);
+    if (what === "shoulder") foot?.bump();
+    else if (what !== "player" && car !== wheel?.at.me) return;
+    if (!calm) wheel?.at.camera.shake(Math.min(5, speed * 0.4));
+    const hard = Math.min(1, speed / 13);
+    if (helmed.device !== "keys") motors.shake({ strong: 0.2 + 0.6 * hard, weak: 0.3 + 0.4 * hard, length: 110 + 160 * hard });
+  }
   /** The traffic and the people go on for a moment. */
   function bustle(dt: number) {
     const { x, z } = me() ?? camera.position;
@@ -1316,6 +1331,7 @@ export async function start(
     if (!wheel && timber?.advance(dt)) light.renew();
     const honks = life.advance(dt, wheel?.at, x, z, sight, light.direction, pile!, here());
     for (const by of honks) heard?.honk(by);
+    for (const knock of life.knocks()) feel(knock);
     heard?.around(dt, { x: camera.position.x, z: camera.position.z, yaw }, {
       passers: life.passers(),
       season: current,
@@ -1396,9 +1412,9 @@ export async function start(
         fleet,
         cabin: life.cabin,
         open: life.open,
-        pace: (car) => {
+        speed: (car) => {
           const slid = pile?.awake.get(car);
-          return Math.hypot(...(slid ? [slid.vx, slid.vz] : (life.speedOf(car) ?? [0, 0])));
+          return slid ? [slid.vx, slid.vz] : (life.speedOf(car) ?? [0, 0]);
         },
       },
       (x, z) => roads!.level(x, z),
