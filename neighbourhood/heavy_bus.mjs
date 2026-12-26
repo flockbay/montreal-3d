@@ -212,6 +212,5 @@ export const bus = {
   draw: drawBus,
   axles,
   hub: [axles[0], r, 1.12],
-  lamps: 0.96,
   shape: { roof: [-5.8, 5.4], cabin: [-5.95, 5.85], belt: 1.3, wide: 1.285, hood: 1.3, trunk: 1.3, length: 12.19, height: 3.05 },
 };

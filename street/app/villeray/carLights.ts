@@ -1,8 +1,9 @@
 import * as T from "three";
 import { cityLights } from "./cityLights.ts";
+import type { CarLamps } from "./carLamps.ts";
 import { corners, glowMaterial, measured } from "./cityLamps.ts";
 
-/** Something on its way with its lamps on. `wide` is 0 for a bicycle, which has one lamp at each end. */
+/** Something on its way with its lamps on. */
 export type Lit = {
   x: number;
   y: number;
@@ -10,9 +11,10 @@ export type Lit = {
   heading: number;
   /** How the road rises ahead. */
   slope: number;
-  long: number;
-  wide: number;
-  tall: number;
+  /** How it rises to the right. */
+  lean: number;
+  /** Those of its right side. A bicycle has one at each end, in the middle. */
+  lamps: CarLamps;
   braking: boolean;
   /** The one whose beams every surface knows about. */
   own?: boolean;
@@ -20,12 +22,18 @@ export type Lit = {
   shine?: readonly number[];
 };
 
+/** On the handlebar and under the saddle. */
+export const bicycleLamps: CarLamps = { front: [0.62, 0.95, 0, 0], rear: [-0.62, 0.71, 0, 0] };
+
 /** The lamps of the traffic as one sees them, and the light that they throw on the road. */
 export function carLights(limit: number, snow: { value: number }) {
   const place = new T.InstancedBufferAttribute(new Float32Array(limit * 4), 4),
-    kind = new T.InstancedBufferAttribute(new Float32Array(limit * 4), 4);
-  const alight = new T.InstancedBufferAttribute(new Float32Array(limit * 4), 4);
-  for (const a of [place, kind, alight]) a.setUsage(T.DynamicDrawUsage);
+    pose = new T.InstancedBufferAttribute(new Float32Array(limit * 4), 4),
+    front = new T.InstancedBufferAttribute(new Float32Array(limit * 4), 4),
+    rear = new T.InstancedBufferAttribute(new Float32Array(limit * 4), 4),
+    alight = new T.InstancedBufferAttribute(new Float32Array(limit * 4), 4);
+  const each = { place, pose, front, rear, alight };
+  for (const a of Object.values(each)) a.setUsage(T.DynamicDrawUsage);
   const glow = corners();
   // Four lamps for each: which end and which side.
   const ends = [
@@ -41,38 +49,39 @@ export function carLights(limit: number, snow: { value: number }) {
   );
   glow.setAttribute("end", new T.Float32BufferAttribute(ends.flatMap((e) => [e, e, e, e].flat()), 2));
   glow.setIndex(ends.flatMap((_, n) => [0, 1, 2, 0, 2, 3].map((k) => n * 4 + k)));
-  glow.setAttribute("place", place);
-  glow.setAttribute("kind", kind);
-  glow.setAttribute("alight", alight);
+  for (const [name, a] of Object.entries(each)) glow.setAttribute(name, a);
   const spots = glowMaterial(`
-    attribute vec4 place, kind, alight;
+    attribute vec4 place, pose, front, rear, alight;
     attribute vec2 end;
     void main() {
-      vec2 ahead = vec2( cos( place.w ), -sin( place.w ) );
-      bool bicycle = kind.y < .1;
-      float tall = fract( kind.w ) * 10. * ( bicycle ? ( end.x > 0. ? .56 : .42 ) : end.x > 0. ? .44 : .55 );
-      // Lamps wrap around corners that are rounder than the box around a car.
-      vec2 out_ = ahead * end.x * ( bicycle ? kind.x : kind.x - ( end.x > 0. ? .2 : .12 ) ) + vec2( -ahead.y, ahead.x ) * end.y * kind.y * .74;
-      vec3 where = place.xyz + vec3( out_.x, tall + kind.z * end.x * kind.x, out_.y );
+      vec4 lamp = end.x > 0. ? front : rear;
+      bool bicycle = lamp.z < .1;
+      vec3 p = lamp.xyz * vec3( 1., 1., end.y );
+      // Leans with the road the way the body does.
+      p.xy = vec2( p.x - p.y * pose.x, p.y + p.x * pose.x );
+      p.zy = vec2( p.z - p.y * pose.y, p.y + p.z * pose.y );
+      vec2 ahead = vec2( cos( place.w ), -sin( place.w ) ), aside = vec2( -ahead.y, ahead.x );
+      vec2 flat_ = ahead * p.x + aside * p.z;
+      vec3 where = place.xyz + vec3( flat_.x, p.y, flat_.y );
       vec3 to = normalize( cameraPosition - where );
       float seen = max( 0., dot( to.xz, ahead * end.x ) );
-      float braking = step( .99, mod( kind.w, 2. ) );
+      // Its glass faces out and wraps around the corner. The body hides it from the other side.
+      vec2 facing = ahead * end.x * cos( lamp.w ) + aside * end.y * sin( lamp.w );
+      float open = smoothstep( 0., .6, dot( to.xz, facing ) );
       vec3 colour = end.x > 0.
         ? vec3( 1., .95, .87 ) * ( bicycle ? 1.6 : 5. ) * ( .12 + .88 * pow( seen, 6. ) )
-        : vec3( 1., .035, .02 ) * ( bicycle ? 1.4 * step( .4, fract( nightNow.w * 1.6 ) ) : .9 + 2.2 * braking ) * seen;
+        : vec3( 1., .035, .02 ) * ( bicycle ? 1.4 * step( .4, fract( nightNow.w * 1.6 ) ) : .9 + 2.2 * pose.z );
       vec2 pair = end.x > 0. ? alight.xy : alight.zw;
-      colour *= end.y > 0. ? pair.x : pair.y;
+      colour *= open * ( end.y > 0. ? pair.x : pair.y );
       shine( where, ( bicycle ? .5 : end.x > 0. ? 1.5 : .75 ), bicycle ? .035 : .07, colour * nightNow.x );
-    }`);
+    }`, true);
   const lamps = new T.Mesh(glow, spots);
   measured(lamps, spots);
   lamps.renderOrder = 111;
   lamps.name = "car lamps";
 
   const ground = corners();
-  ground.setAttribute("place", place);
-  ground.setAttribute("kind", kind);
-  ground.setAttribute("alight", alight);
+  for (const name of ["place", "pose", "front", "alight"] as const) ground.setAttribute(name, each[name]);
   const pool = new T.ShaderMaterial({
     uniforms: { ...cityLights, snow },
     transparent: true,
@@ -84,19 +93,19 @@ export function carLights(limit: number, snow: { value: number }) {
     polygonOffsetFactor: -4,
     polygonOffsetUnits: -16,
     vertexShader: `
-      attribute vec4 place, kind, alight;
+      attribute vec4 place, pose, front, alight;
       varying vec2 at;
       varying float half_;
       varying vec2 fronts;
       void main() {
-        float reach = kind.y < .1 ? 7. : 27.;
+        float reach = front.z < .1 ? 7. : 27.;
         at = vec2( .4 + ( position.x * .5 + .5 ) * reach, position.y * reach * .28 );
-        half_ = kind.y * .76;
+        half_ = front.z;
         fronts = alight.xy;
         vec2 ahead = vec2( cos( place.w ), -sin( place.w ) );
-        vec2 out_ = ahead * ( kind.x + at.x ) + vec2( -ahead.y, ahead.x ) * at.y;
+        vec2 out_ = ahead * ( front.x + at.x ) + vec2( -ahead.y, ahead.x ) * at.y;
         // Whoever drives the first one sees its light on everything instead.
-        gl_Position = kind.w > 1.99 ? vec4( 2., 2., 2., 1. ) : projectionMatrix * viewMatrix * vec4( place.xyz + vec3( out_.x, kind.z * ( kind.x + at.x ) + .03, out_.y ), 1. );
+        gl_Position = pose.w > .5 ? vec4( 2., 2., 2., 1. ) : projectionMatrix * viewMatrix * vec4( place.xyz + vec3( out_.x, pose.x * ( front.x + at.x ) + .03, out_.y ), 1. );
       }`,
     fragmentShader: `
       uniform vec4 nightNow;
@@ -127,13 +136,14 @@ export function carLights(limit: number, snow: { value: number }) {
       glow.instanceCount = ground.instanceCount = count;
       if (!count) return;
       for (let i = 0; i < count; i++) {
-        const { x, y, z, heading, slope, long, wide, tall, braking, own, shine } = all[i];
+        const { x, y, z, heading, slope, lean, lamps: at, braking, own, shine } = all[i];
         place.setXYZW(i, x, y, z, heading);
-        // Its height takes the place behind the point, in tens of metres.
-        kind.setXYZW(i, long, wide, slope, Number(braking) + (own ? 2 : 0) + Math.min(0.9, tall / 10));
+        pose.setXYZW(i, slope, lean, Number(braking), Number(own ?? false));
+        front.setXYZW(i, ...at.front);
+        rear.setXYZW(i, ...at.rear);
         alight.setXYZW(i, shine?.[0] ?? 1, shine?.[1] ?? 1, shine?.[2] ?? 1, shine?.[3] ?? 1);
       }
-      for (const a of [place, kind, alight]) {
+      for (const a of Object.values(each)) {
         a.clearUpdateRanges();
         a.addUpdateRange(0, count * 4);
         a.needsUpdate = true;
@@ -151,13 +161,13 @@ export function aimBeams(at?: Omit<Lit, "braking">) {
   beamFrom.value[3] = nightNow.value[0] * (right + left) * 0.5;
   if (!at || !beamFrom.value[3]) return;
   // A single lamp throws both spots from where it sits.
-  const half = at.wide * 0.76,
+  const [ahead, up, half] = at.lamps.front,
     off = right && left ? 0 : right ? half : -half;
   const c = Math.cos(at.heading),
     s = -Math.sin(at.heading),
     flat = 1 / Math.hypot(1, at.slope);
-  beamFrom.value[0] = at.x + c * at.long - s * off;
-  beamFrom.value[1] = at.y + at.tall * 0.44 + at.slope * at.long;
-  beamFrom.value[2] = at.z + s * at.long + c * off;
+  beamFrom.value[0] = at.x + c * ahead - s * off;
+  beamFrom.value[1] = at.y + up + at.slope * ahead;
+  beamFrom.value[2] = at.z + s * ahead + c * off;
   beamAim.value.set([c * flat, at.slope * flat, s * flat, off ? 0 : half]);
 }
