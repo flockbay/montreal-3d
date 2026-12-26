@@ -1,4 +1,4 @@
-// Starts the browser that photographs the map, and serves the built map in out/ to it. CHROMIUM names one that is installed, else Playwright's own is used.
+// Starts the browser that photographs the map, and serves the built map in out/ to it. CHROMIUM or CHROME_PATH names one that is installed, else Playwright's own is used.
 // `node browser.cjs` says whether it starts.
 const { existsSync, readFileSync } = require("node:fs");
 const { createServer } = require("node:http");
@@ -8,7 +8,7 @@ const { chromium } = require("playwright");
 // Without a graphics chip, as in a cloud machine, the processor draws: slower, and the same picture.
 const graphics = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"];
 
-const open = () => chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: graphics });
+const open = () => chromium.launch({ executablePath: process.env.CHROMIUM || process.env.CHROME_PATH || undefined, args: graphics });
 
 const KINDS = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".woff2": "font/woff2" };
 

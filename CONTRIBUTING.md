@@ -99,7 +99,7 @@ The first three rows look like faults of the map. The others probably count on V
 
 `border.mjs` lists 3 buildings, 1 road piece, 2 racks and a few signs that both files hold, and the ground differs by up to 1.25 m. La Petite-Patrie was built before Outremont was a neighbour and gives up its share at its next build, which is Xavier's part. `border.test.mjs` therefore fails three times for this edge until then. Anything beyond that list is yours.
 
-Also different here: the city lists 3 public trees, so nearly all trees come from the crowns of the 2015 laser survey. The slope of the mountain is steeper than anything in Villeray. About 1,950 homes are wide enough to draw, and 1,940 of them have a photo within 30 m, nearly all from panoramas of 2023 to 2025. Nobody has checked yet whether a tree or a car stands between.
+Also different here: the city lists 3 public trees, so nearly all trees come from the crowns of the 2015 laser survey. The slope of the mountain is steeper than anything in Villeray. 2,807 of the 3,063 homes have a photo that may show them, nearly all from panoramas of 2023 to 2025. Nobody has checked yet whether a tree or a car stands between.
 
 `npm test` in `street` runs everything. In a fresh clone `trial.test.mjs` and one test about "measured and filled bays" fail because they read private files of the pilot street.
 
@@ -120,7 +120,7 @@ export AREA=outremont
 
 Do one batch to the end of section 6 before you start the second. `photos` and `read` run for a long time (the reading of 260 homes took about 50 minutes), so start them in the background with a log. Every command goes on where it stopped.
 
-**What it uses.** The first batch of La Petite-Patrie, 260 homes with `claude-sonnet-5-6`, took 1,253 requests, 17.2 million tokens in (8 million of them from the cache) and 3 million out. For 1,000 homes that makes about 66 million in and 11.5 million out, $262 at list price. On the largest plan (Max 20x) it was about 9% of a week per 1,000 homes. A smaller plan has several times less room, so expect to spread the batches over weeks. The report of a batch shows the share of your week at its first and last request. When the plan is empty the command stops and says so. Run it again when the plan has room. Leave the model as it is, so that all neighbourhoods are read alike.
+**What it uses.** The first batch of La Petite-Patrie, 260 homes with `claude-sonnet-5-6`, took 1,253 requests, 17.2 million tokens in (8 million of them from the cache) and 3 million out. For 1,000 homes that makes about 66 million in and 11.5 million out, $262 at list price. On the largest plan (Max 20x) it was about 9% of a week per 1,000 homes. Outremont has 3,063 homes in 8 batches, 2,807 of them with a photo, so count on 185 million in, 32 million out and about a quarter of such a week, plus a sixth for judging. A smaller plan has several times less room, so expect to spread the batches over weeks. The report of a batch shows the share of your week at its first and last request. When the plan is empty the command stops and says so. Run it again when the plan has room. Leave the model as it is, so that all neighbourhoods are read alike.
 
 **What to look at.** `check` prints the reasons that hold homes back, for the whole batch. It also takes 40 homes by lot and draws their readings on their photos, eight to a sheet. Open all five sheets. A reason above 3% of the batch, or the same fault on two of the 40, is a fault of the method: find its class, write a test, repair the shared code. A home that is held back keeps its borrowed front, and that is fine.
 
@@ -161,9 +161,9 @@ The pull request says: homes in the area, homes drawn from photos, what the rule
 
 ## 8. On Linux, or in a Claude Code cloud session
 
-`setup.sh` knows Ubuntu 24.04 on x86_64. It takes the torch without graphics card support, installs fonts for the street signs and uses the Chrome that `CHROMIUM` names. **Nobody has run it there yet**, so expect to repair something, and write here what it was.
+`setup.sh` knows Ubuntu 24.04 on x86_64. It takes the torch without graphics card support, installs fonts for the street signs and uses Chrome where `CHROMIUM` or `CHROME_PATH` names it. **Nobody has run it there yet**, so expect to repair something, and write here what it was. The first suspects are the LightGlue package, which comes from another GitHub repository, and the fonts of the signs.
 
-A cloud session has 30 GB of disk, no graphics chip and a list of hosts that it may reach. Add these to its allowed domains:
+A cloud session has 30 GB of disk, no graphics chip and a list of hosts that it may reach. One neighbourhood takes about 9 GB there: 1.5 of packages, 3.5 of city files and the build, 0.6 of archives and 2.5 for one batch of photos. Add these hosts to the environment and keep the default list ticked:
 
 ```text
 donnees.montreal.ca
@@ -180,13 +180,20 @@ tiles.mapillary.com
 *.fbcdn.net
 ```
 
-The last three are only for photos. `npm`, PyPI, Ubuntu, GitHub and `*.amazonaws.com` (terrain) are on the default list. In the session, give the archives of the release to the setup, the open data of the whole city included, so that no session asks the city for the same gigabyte again:
+The last three are for Mapillary. `npm`, PyPI, Ubuntu, GitHub and `*.amazonaws.com` (terrain) are on the default list.
+
+**The archives** come from a release of this private repository, once Xavier has put them there. `city.zip` (about 410 MB) is the open data of the whole city, so that no session asks the city for it again. `gh release` may be refused in a cloud session, where only the REST part of GitHub answers, so take them by number:
 
 ```sh
+gh api repos/<owner>/<repo>/releases --jq '.[].assets[] | "\(.id) \(.name)"'
+gh api repos/<owner>/<repo>/releases/assets/<id> -H "Accept: application/octet-stream" > city.zip
 AREA=outremont ./setup.sh outremont-handover.zip city.zip
+rm outremont-handover.zip city.zip
 ```
 
-Start a build in the background with a log, since it runs longer than a command may. Building and the rules need no graphics chip. Pictures are drawn by the processor and take several times longer. Keep reading homes on your own computer: it needs `claude` signed in with your subscription.
+These lines can be the setup script of the environment, which is kept for later sessions when it ends within five minutes. The environment's variables are not set while it runs, so write `AREA` in it. The Mapillary key goes into the variables of the environment as `MAPILLARY_KEY`. Whoever uses the environment can read it, so do not share the environment.
+
+Start a build in the background with a log, since a command may run for ten minutes at most. Building and the rules need no graphics chip. The processor draws the pictures of the map, several times slower. Straightening photos also runs on the processor there. Read the homes on your own computer, where `claude` is signed in with your subscription.
 
 ## Never
 
