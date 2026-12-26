@@ -4,6 +4,34 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="knocked-over"></a>
+## 2026-12-25 | Can people in the street be knocked over by a car, and be believed?
+
+Cyclists used to slide aside when a car came near. They now steer: they look back, lean into the bend, move only along their wheels, brake for what crosses and put a foot down ([`cyclist.ts`](street/app/villeray/bustle/cyclist.ts)). Walkers step back, run or leap, late or not at all when a car is too fast. Whoever is hit becomes sixteen points held together by bones, with weight and momentum ([`tumble.ts`](street/app/villeray/bustle/tumble.ts)), rolls over the bonnet, slides, lies still, and is taken over by a recording of someone getting up. From 30 km/h they stay seated, one kneels beside them, one calls, others watch or film ([`mishaps.ts`](street/app/villeray/bustle/mishaps.ts)). The player on foot falls the same way ([`knocked.ts`](street/app/villeray/onfoot/knocked.ts)). Children, and whoever leads one, cannot be hit.
+
+- *Outcome.* Four bodies falling at once take 0.10 ms a frame at the median and 0.15 ms at p95 on the mini, and nothing while nobody falls. The recordings weigh 225 KB (143 before), the voices 57 KB (webm) or 71 KB (m4a), loaded after the other sounds.
+- *Counterexample.* The first body that a car pushed up was thrown four metres into a tree and then rode along inside the boot. A position that is corrected becomes a speed in this kind of physics, so what lifts a point must not throw it. A car is now a slope from bonnet to roof, slippery and round. A test runs over two poses at three speeds, three offsets, three heights of car and two headings.
+- *Lesson.* The fall needs no recording and the rise needs one. Pose, place and heading of the recording's first moment are read from the file, so the body turns towards it and nobody jumps.
+- *Limits.* The library holds no dive, so a leap aside is physics. Legs of someone lying on their back can cross a door mirror. A bag vanishes from the hand of whoever falls. The recordings of getting up come from Carnegie Mellon, free in products but not to be resold as data. Sounds were chosen by title, description and pitch, and nobody has listened to them yet.
+- *Next test.* Xavier drives into a corner full of people on a real phone and with a controller, with the sound on.
+
+<a id="lighter-memory"></a>
+## 2026-12-25 | Where does the memory of a phone at the wheel go, and how much of it can leave with the same picture?
+
+**Question.** A day of additions took the page to 467 to 472 MB of JavaScript memory at the wheel (phone build, snapshot after a full collection). Can it hold 280?
+
+**Method.** Heap snapshots sorted by who holds each byte, and a hook on WebGL that adds up what the page asked the graphics chip for. Fixed spot on Rue Saint-Denis, 390 px, 4 s after Drive, plus 40 s of driving.
+
+**Result.** 276 to 279 MB at the wheel in five of six runs (one read 291), 252 to 254 before Drive, 263 to 276 after 40 s of driving. The graphics chip went from 442 to 403 MB. Shapes kept on both sides fell from 106 to 13 MB. In the first seconds of a drive, tasks of 903, 638 and 123 ms became one of 90 to 130 ms, most of it the browser starting its sound, which has to happen in the tap.
+
+**What held the most.** Shapes drawn before their arrays could be dropped. Instance matrices of parts nobody has drawn yet (now 8 to 12 numbers and a palette, `folded.ts`). Playgrounds, street markings and landmark models far away (now built as someone comes near). Fractions read from the map files, each an object of its own in Chrome because one line of code filled lists of every sort (`columns.ts`).
+
+**Counterexample.** The first try at the fractions gave the lists their own `new Array` and changed nothing: the line that fills them counts as well. A test that compared the lists before it looked at them failed too, because comparing turned them back.
+
+**Limitations.** Measured in Chrome with a phone's screen. Safari never makes an object of a fraction, so the 15 to 20 MB of that step do not count there. No iPhone was tried. Frame times were not measured on this busy machine.
+
+**Next test.** An iPhone drives for ten minutes and the page does not reload.
+
 <a id="street-people"></a>
 ## 2026-12-25 | Can the people of the street hold up close, and differ, at the cost of the old crowd?
 
@@ -1385,6 +1413,8 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 
 **Next test.** Xavier drives through dusk on a phone.
 
+**Two flickers, seen in a recording of the live site on 25 December 2026.** Right across from the sun a rounding gave the sky a point that is no number, and the light meter darkened the whole picture for a frame. After dark the lamps went out for a frame or two: three.js sent the chip only the tiles added before the first frame, so the wide map stayed empty, and light of shops that changed threw out the tiles close by before new ones were ready. A drive of 40 seconds in WebKit that measures every frame had 214 leaps of brightness before and none by day, at dusk and at dawn after. At night three were left, all of a wall passing before the camera.
+
 <a id="broken-cars"></a>
 
 ## 2026-12-25 | Can crashes break a car part by part, each with its own way to drive, until it stops for good?
@@ -1400,3 +1430,19 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** The shares and thresholds were tuned in simulation and by looking. Nobody has yet listened to the sounds, felt the rumble or tried a real phone.
 
 **Next test.** Xavier wrecks a compact, an electric car and a truck with the DualSense and says which fault was unclear.
+
+<a id="felled-street"></a>
+
+## 2026-12-25 | Can lamps, poles, shops and porches give way by weight and speed, without a slower drive?
+
+**Question.** Xavier wants far more of the street to break, lamp posts first. Fences and hedges already did. The rest was either solid or not there for the car.
+
+**Method.** Each kind of thing has [an energy it takes to break it](street/app/villeray/driving/strength.ts), so the mass of the car counts as well as its speed. A street lamp shears off its base and falls [as a stiff pole](street/app/villeray/driving/falling.ts) that comes to rest on roofs, walls and the ground. A Hydro pole leans under a compact and falls under a 14 t truck, with its wires. A felled lamp flickers, goes out and takes its pool of light off the ground. Felled signals leave an all-way stop. Terraces, stalls, planters, low walls, railings, doors and ground-floor windows [scatter](street/app/villeray/driving/shopThings.ts), shift, dent or shatter. Outside stairs [bend](street/app/villeray/driving/bends.ts) and house walls keep a scar. The town learns of these things square by square around the car, and all of it stands again at a new game.
+
+**Outcome.** On the mini, half the frames of a crash take 11 to 16 ms and 95 % take under 27 ms on ordinary streets. Sixty pieces in the air at once cost 0.21 ms a frame on the busy mini, against 0.53 ms before the loop over their points was tightened. At the wheel, the phone version holds 385 MB of JavaScript memory against 391 MB in production.
+
+**What failed first.** A pole felled close to a house leapt backwards through its wall. A pot of soil flew like a chair until weight entered the launch. The whole picture went dark for single frames after a crash, because the exposure took one flash of sun on dented metal for a brighter street. Late shader programs held up the first drive in a new place for 150 to 400 ms. One cause was a placeholder mesh without a position attribute, for which three.js writes another program. The other was house outlines that arrived during the drive without having their programs made.
+
+**Limitations.** The energies are estimates checked against how a crash looks. At most six stairs stay bent, and a bend is hard to see from the car. A felled lamp still counts in the wide map of light beyond about 200 m. No garden sheds are drawn anywhere, so none break. The first drive past the pond in Parc Jarry still has single long frames, 412 to 1,276 ms under the profiler on an overloaded mini, while the reflection loads shapes it has not drawn before. No real phone was tried.
+
+**Next test.** Xavier rams the same lamp, pole and porch with a compact and a truck, and says which one gave way too easily or not at all.

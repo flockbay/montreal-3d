@@ -5,7 +5,9 @@ import { trimmed } from "./lean";
 import { Solids, solidMaterial } from "./solids";
 import type { Breakables, Breaker } from "./driving/breaking";
 import type { Post, Wall } from "./driving/obstacles";
-import { fittingSolids } from "./driving/parkSolids";
+import { blank, rewrite } from "./driving/patch";
+import type { Frail } from "./driving/strength";
+import { broken, fittingSolids } from "./driving/parkSolids";
 import { traced } from "./driving/traced";
 import type { Part } from "./driving/rubble";
 
@@ -99,6 +101,9 @@ export function fittings(
         leaves,
       );
   }
+  // Which points of the shape of its square belong to each piece of play equipment that is drawn.
+  const places = new Map<number[], { points: T.BufferAttribute; from: number; many: number }>(),
+    felled = new Set<number[]>();
   const grounds = new Map<string, { place: T.Vector2; things: [kind: string, item: number[]][] }>();
   for (const kind of Object.keys(playthings))
     for (const item of items[kind] ?? []) {
@@ -127,17 +132,27 @@ export function fittings(
     /** Builds it as someone comes near, and lets go of it once they are far away again. */
     function* build(): Chore {
       if (near === stands) return;
-      const s = new Solids();
+      const s = new Solids(),
+        spans: [item: number[], from: number, many: number][] = [];
       if (near)
         for (const [kind, item] of things) {
           yield;
+          const from = s.position.length;
           s.place = standing(item, y(item[0], item[1]));
           playthings[kind](s, item);
+          spans.push([item, from / 3, (s.position.length - from) / 3]);
         }
       yield;
+      // What fell while nobody was near takes no room in the picture: all its points fall together.
+      for (const [item, from, many] of spans)
+        if (felled.has(item))
+          for (let i = 3 * from; i < 3 * (from + many); i++) s.position[i] = s.position[3 * from + (i % 3)];
       m.geometry.dispose();
       m.geometry = trimmed(s.geometry());
       m.geometry.computeBoundingSphere();
+      const points = m.geometry.attributes.position as T.BufferAttribute;
+      for (const [, item] of things) places.delete(item);
+      for (const [item, from, many] of spans) places.set(item, { points, from, many });
       stands = near;
       show();
     }
@@ -169,27 +184,65 @@ export function fittings(
       const key = `${Math.floor(item[0] / yard)},${Math.floor(item[1] / yard)}`;
       played.set(key, [...(played.get(key) ?? []), [kind, item]]);
     }
-  return Object.assign(group, {
-    /** Benches, tables, bins and beds that give way, and lamps that do not. */
-    breakables: (breaker: Breaker): Breakables => ({
-      ...fittingSolids(items, (kind, site, one) => {
-        const draw = kind === "plot" ? (s: Solids) => plot(s, site[5] % 3, phone) : furniture[kind];
+  /** A swing, a slide or a climbing frame gives way and falls apart. */
+  function topples(kind: string, item: number[], breaker: Breaker): Frail {
+    const large = ["tower", "dome", "climber", "swings", "arch"].includes(kind);
+    const draw = (s: Solids) => playthings[kind](s, item);
+    return {
+      stuff: large ? "frame" : "toy",
+      tall: large ? 2.5 : 1.2,
+      whole: true,
+      fell: (one) =>
         breaker.fell(
           {
-            key: site,
-            heading: site[2] ?? 0,
-            parts: () => alone(draw, site),
+            key: item,
+            heading: item[2] ?? 0,
+            parts: () => broken(alone(draw, item), large ? 10 : 3),
             show(on) {
-              if (on) taken.delete(site);
-              else taken.add(site);
-              if (last) for (const refill of refills) refill(last[1], last[2], last[0]);
+              if (on) felled.delete(item);
+              else felled.add(item);
+              const drawn = places.get(item);
+              if (!drawn) return;
+              const { points, from, many } = drawn;
+              if (on) rewrite(points, from, alone(draw, item)[0].shape.attributes.position.array);
+              else blank(points, from, many);
             },
           },
           one,
-        );
-      }),
-      samples: alone((s) => s.box([0, 0, 0], [1, 1, 1], "#888888"), [0, 0, 0]),
-    }),
+        ),
+    };
+  }
+  // Who breaks things, once someone drives.
+  let breaking: Breaker | undefined;
+  return Object.assign(group, {
+    /** Benches, tables, bins, beds and lamps, which give way. */
+    breakables(breaker: Breaker): Breakables {
+      breaking = breaker;
+      return {
+        ...fittingSolids(items, (kind, site, one) => {
+          const draw = kind === "plot" ? (s: Solids) => plot(s, site[5] % 3, phone) : furniture[kind];
+          const show = (on: boolean) => {
+            if (on) taken.delete(site);
+            else taken.add(site);
+            if (last) for (const refill of refills) refill(last[1], last[2], last[0]);
+          };
+          if (kind === "lamp") {
+            const [x, z] = site;
+            return breaker.topple({ key: site, foot: [x, y(x, z), z], tall: 4.7, parts: () => alone(draw, site), show }, one);
+          }
+          breaker.fell(
+            {
+              key: site,
+              heading: site[2] ?? 0,
+              parts: () => alone(draw, site),
+              show,
+            },
+            one,
+          );
+        }),
+        samples: alone((s) => s.box([0, 0, 0], [1, 1, 1], "#888888"), [0, 0, 0]),
+      };
+    },
     /** Swings, slides and climbing frames of a square of so many metres, as a car meets them. */
     *structures(i: number, j: number): Chore<{ walls: Wall[]; posts: Post[] }> {
       const found: { walls: Wall[]; posts: Post[] } = { walls: [], posts: [] };
@@ -199,9 +252,10 @@ export function fittings(
           level = y(item[0], item[1]);
         s.place = standing(item, level);
         playthings[kind](s, item);
-        const { walls, posts } = traced(s.position, undefined, () => level);
-        found.walls.push(...walls);
-        found.posts.push(...posts);
+        const { walls, posts } = traced(s.position, undefined, () => level),
+          frail = breaking && topples(kind, item, breaking);
+        for (const [a, b, c, d] of walls) found.walls.push([a, b, c, d, frail]);
+        for (const [a, b, r] of posts) found.posts.push([a, b, r, undefined, undefined, frail]);
       }
       return found;
     },

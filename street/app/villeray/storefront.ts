@@ -6,6 +6,14 @@ import { frontageFrame, type Drawing, type Drawings, type Sign } from "./facades
 import { tone } from "./craft";
 import { evenLight } from "./surfaces";
 import { frontKey, type ShopPlace } from "./shops";
+import type { Breakables, Breaker } from "./driving/breaking";
+import type { Blow } from "./driving/frontTrims";
+import { merged } from "./driving/merged";
+import type { Post } from "./driving/obstacles";
+import { rewrite } from "./driving/patch";
+import { shards } from "./driving/shards";
+import { postsIn, shopThings, type Laid, type ShopThing } from "./driving/shopThings";
+import { breaksAt, strengths, type Broken, type Frail } from "./driving/strength";
 import { glassDepth, plainFront, type ShopFront } from "./shopFronts";
 import { dice, finishes, furnish, shapes, type Put, type Shape } from "./shopRooms";
 import { blade, bladeWidth, prints } from "./shopNotices";
@@ -66,6 +74,11 @@ function evenly(material: T.MeshLambertMaterial) {
   return material;
 }
 
+/** A part as it is drawn: the how manieth of its shape, where and in what colour. */
+type Held = { shape: Shape; n: number; at: T.Matrix4; color: T.Color };
+/** Something on the sidewalk that a car can take along. */
+type Outside = { key: string; frame: T.Matrix4; thing: ShopThing; held: Held[] };
+
 /** Collects parts of a few shapes and draws each shape once. */
 class Parts {
   list = new Map<Shape, { at: T.Matrix4; color: T.Color; trait: [number, number, number] }[]>();
@@ -81,6 +94,11 @@ class Parts {
       this.list.get(shape)!.push({ at, color: new T.Color(color), trait: [row, finishes[finish], glow] });
       this.triangles += this.shape(shape).attributes.position.count / 3;
     };
+  }
+  /** The last part that came in. */
+  latest(shape: Shape): Held {
+    const rows = this.list.get(shape)!;
+    return { shape, n: rows.length - 1, ...rows[rows.length - 1] };
   }
   meshes(material: T.Material) {
     return [...this.list].map(([shape, rows]) => {
@@ -319,7 +337,45 @@ export function shopStreet(
   }
   const glassLike = (color: string) => color === "#59646a" || color === "#2b2a28";
 
+  /** What stands before the shops now, by its key, and the meshes that draw it. */
+  let standing: { things: Map<string, Outside>; meshes: Map<Shape, T.InstancedMesh> } | undefined;
+  // What cars took along, and who hears of what is set out once a car drives.
+  const taken = new Set<string>();
+  let guard: (() => void) | undefined;
+  const outsideKey = ({ elements: e }: T.Matrix4, { stuff, room: [l, r, n, f] }: ShopThing, winter: boolean) =>
+    [stuff, winter, ...[e[12], e[14], (l + r) / 2, (n + f) / 2].map((v) => Math.round(v * 10))].join();
+  /** What a car does to one of them. */
+  function outsideFrail({ key, frame, thing: { stuff, tall } }: Outside, breaker: Breaker, material: T.Material): Frail {
+    const show = (on: boolean) => {
+      const own = standing?.things.get(key);
+      if (on) taken.delete(key);
+      else {
+        taken.add(key);
+        for (const { shape, n } of own?.held ?? []) rewrite(standing!.meshes.get(shape)!.instanceMatrix, n, new Float32Array(16));
+      }
+      // The words on a board go with it.
+      if (last && (on || stuff === "sign")) focus(...last);
+      changed();
+    };
+    const parts = () => {
+      const { held } = standing!.things.get(key)!;
+      // Of a heap of small things a few are enough to see it scatter.
+      const small = held.filter(({ shape: s }) => s === "fruit" || s === "bottle");
+      const some = held.filter((one) => !small.includes(one) || small.indexOf(one) % Math.ceil(small.length / 24) === 0);
+      const whole = merged(some.map(({ shape: s, at, color }) => [shape(s), [[at, color]]] as const));
+      return whole ? shards(whole, stuff === "stall" ? 8 : stuff === "bistro" ? 3 : stuff === "pots" ? 2 : 1).map((shape) => ({ material, shape })) : [];
+    };
+    return {
+      stuff,
+      tall,
+      whole: true,
+      standing: () => !taken.has(key) && !!standing?.things.has(key),
+      fell: (one) => breaker.fell({ key, heading: Math.atan2(-frame.elements[2], frame.elements[0]), parts, show }, one),
+    };
+  }
+
   function clear() {
+    glazed = standing = undefined;
     for (const o of [...group.children] as T.Mesh[]) {
       o.geometry.dispose();
       if (o instanceof T.InstancedMesh) o.dispose();
@@ -347,6 +403,7 @@ export function shopStreet(
       solid = new Parts(shape);
     const all: Print[] = [];
     const panes: [ShopFront, T.Matrix4][] = [];
+    const out: Outside[] = [];
     const near = new Set<Sign>();
     let row = 0;
     const furnished: Parameters<typeof rooms.set>[] = [];
@@ -366,11 +423,33 @@ export function shopStreet(
       if (close && glazed) {
         const room = furnish(front, furniture.into(frame, glassDepth, row));
         furnished.push([row++, frame, [front.opening[0] - 0.02, front.opening[1] + 0.02, front.opening[2], front.opening[3] + 0.02], [room.left, room.right, room.floor, room.top - room.floor]]);
-        boards = setOut(front, { ...sidewalk(shop), winter }, solid.into(frame, 0, 0, rise));
         const outside = solid.into(frame, 0, 0, rise);
-        for (const { u, z: d, yaw } of boards)
+        const laid: (Laid & { put: () => void })[] = [];
+        const lay: Put = (...part) => {
+          const [shape, u, v, z, w, h, d] = part;
+          laid.push({ shape, u, v, z, w, h, d, put: () => outside(...part) });
+        };
+        boards = setOut(front, { ...sidewalk(shop), winter }, lay);
+        const things = shopThings(laid);
+        boards = boards.filter((board) => {
+          const { u, z: d, yaw } = board,
+            [c, s] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))],
+            [x, y] = [0.3 * c + 0.15 * s, 0.3 * s + 0.15 * c];
+          const thing: ShopThing = { stuff: "sign", parts: [laid.length, laid.length + 1], room: [u - x, u + x, d - y, d + y], tall: 1 };
           for (const s of [-1, 1])
-            outside("box", u + s * 0.13 * Math.sin(yaw), 0.03, d + s * 0.13 * Math.cos(yaw), 0.6, 1.0, 0.03, "#4a3a2c", { yaw, pitch: -s * 0.17 });
+            lay("box", u + s * 0.13 * Math.sin(yaw), 0.03, d + s * 0.13 * Math.cos(yaw), 0.6, 1.0, 0.03, "#4a3a2c", { yaw, pitch: -s * 0.17 });
+          things.push(thing);
+          return !taken.has(outsideKey(frame, thing, winter));
+        });
+        for (const thing of things) {
+          const key = outsideKey(frame, thing, winter);
+          if (taken.has(key)) continue;
+          const held = thing.parts.map((n) => {
+            laid[n].put();
+            return solid.latest(laid[n].shape);
+          });
+          out.push({ key, frame, thing, held });
+        }
       }
       if (close || shop.boxes) {
         if (front.panes.length) panes.push([front, frame]);
@@ -398,12 +477,17 @@ export function shopStreet(
       add(m, 0, false);
     }
     for (const m of outside) add(m, 0, true);
+    standing = { things: new Map(out.map((one) => [one.key, one])), meshes: new Map([...solid.list.keys()].map((shape, i) => [shape, outside[i]])) };
+    guard?.();
     if (letters) {
       paint.hang();
       add(letters, 1, false);
       letters.receiveShadow = true;
     }
-    if (panes.length) add(glazing(panes), 2, false);
+    if (panes.length) {
+      glazed = { rows: panes, mesh: glazing(panes) };
+      add(glazed.mesh, 2, false);
+    }
     lighten(
       list
         .filter(({ shop }) => shop.front.panes.length)
@@ -413,21 +497,58 @@ export function shopStreet(
         }),
     );
   }
+  /** The glass of the shops that are dressed now. */
+  let glazed: { rows: [ShopFront, T.Matrix4][]; mesh: T.Mesh } | undefined;
+  const smashed = new Set<string>();
+  const paneKey = ({ elements: e }: T.Matrix4, [l, , b]: readonly number[]) => ["pane", e[12] * 10, e[14] * 10, l * 100, b * 100].map((v) => (typeof v === "number" ? Math.round(v) : v)).join();
+  /** Splinters that stick in the frame of a broken pane, each as three corners. */
+  function* splinters([l, r, b, t]: readonly number[]) {
+    const [w, h] = [r - l, t - b],
+      many = Math.max(8, Math.round((2 * (w + h)) / 0.22));
+    const edge = (s: number): [number, number] => {
+      const at = (((s % 1) + 1) % 1) * 2 * (w + h);
+      return at < w ? [l + at, b] : at < w + h ? [r, b + at - w] : at < 2 * w + h ? [r - (at - w - h), t] : [l, t - (at - 2 * w - h)];
+    };
+    for (let i = 0; i < many; i++) {
+      const luck = Math.abs(Math.sin((l + b * 7 + i) * 91.7));
+      if (luck < 0.25) continue;
+      const [p, q] = [edge(i / many), edge((i + 0.9) / many)],
+        deep = 0.05 + 0.3 * luck * luck;
+      const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2],
+        c = [(l + r) / 2, (b + t) / 2],
+        away = Math.hypot(c[0] - m[0], c[1] - m[1]) || 1;
+      yield [p, q, [m[0] + ((c[0] - m[0]) * deep) / away, m[1] + ((c[1] - m[1]) * deep) / away]];
+    }
+  }
+  /** Draws the glass again after a pane broke or came back. */
+  function reglaze() {
+    if (!glazed) return;
+    const { rows, mesh } = glazed,
+      { geometry } = glazing(rows);
+    mesh.geometry.dispose();
+    mesh.geometry = geometry;
+  }
   function glazing(rows: [ShopFront, T.Matrix4][]) {
     const position: number[] = [], normal: number[] = [], uv: number[] = [], ground: number[] = [], index: number[] = [];
     const p = new T.Vector3();
     for (const [f, frame] of rows) {
       const e = frame.elements;
-      for (const [l, r, b, t] of f.panes) {
-        const first = position.length / 3;
-        for (const [u, v, s, q] of [[l, b, 0, 0], [r, b, 1, 0], [r, t, 1, 1], [l, t, 0, 1]]) {
+      for (const pane of f.panes) {
+        const [l, r, b, t] = pane,
+          first = position.length / 3,
+          broken = smashed.has(paneKey(frame, pane));
+        const corners = broken
+          ? [...splinters(pane)].flat().map(([u, v]) => [u, v, (u - l) / (r - l), (v - b) / (t - b)])
+          : [[l, b, 0, 0], [r, b, 1, 0], [r, t, 1, 1], [l, t, 0, 1]];
+        for (const [u, v, s, q] of corners) {
           p.set(u, v, glassDepth + 0.008).applyMatrix4(frame);
           position.push(p.x, p.y, p.z);
           normal.push(e[8], e[9], e[10]);
           uv.push(s, q);
           ground.push(e[13] - 0.1);
         }
-        index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+        if (broken) for (let i = 0; i < corners.length; i++) index.push(first + i);
+        else index.push(first, first + 1, first + 2, first, first + 2, first + 3);
       }
     }
     const g = new T.BufferGeometry().setIndex(index);
@@ -450,6 +571,52 @@ export function shopStreet(
       if (!last || !places.length) return;
       focus(...last);
       changed();
+    },
+    /** What stands on the sidewalk gives way. `post` puts it in the path of cars, as shops are dressed. */
+    breakables(breaker: Breaker, material: T.Material, post: (post: Post) => void): Breakables {
+      const known = new Set<string>(),
+        p = new T.Vector3();
+      guard = () => {
+        for (const one of standing?.things.values() ?? []) {
+          if (known.has(one.key)) continue;
+          known.add(one.key);
+          const frail = outsideFrail(one, breaker, material);
+          for (const [u, z, radius] of postsIn(one.thing.room)) {
+            p.set(u, 0, z).applyMatrix4(one.frame);
+            post([p.x, p.z, radius, undefined, undefined, frail]);
+          }
+        }
+      };
+      guard();
+      return { samples: [] };
+    },
+    /** Breaks the shop windows that a blow against a house reaches. */
+    smash({ at: [x, z], floor, hard, by }: Blow, breaker: Breaker): Broken[] {
+      const broken: Broken[] = [];
+      if (!glazed || hard < breaksAt(strengths.pane, by.mass)) return broken;
+      const p = new T.Vector3();
+      for (const [f, frame] of glazed.rows) {
+        const e = frame.elements;
+        if (Math.hypot(e[12] - x, e[14] - z) > 25) continue;
+        for (const pane of f.panes) {
+          const [l, r, b, t] = pane,
+            key = paneKey(frame, pane);
+          if (smashed.has(key) || e[13] + b - floor > 1.5) continue;
+          // The nearest place of its foot to the blow.
+          const along = Math.max(l, Math.min(r, (x - e[12]) * e[0] + (z - e[14]) * e[2]));
+          p.set(along, b, 0).applyMatrix4(frame);
+          if (Math.hypot(p.x - x, p.z - z) > 1 + hard * 0.05) continue;
+          smashed.add(key);
+          breaker.bend(key, () => {
+            smashed.delete(key);
+            reglaze();
+          });
+          const at: Broken["at"] = [p.x + e[8] * 0.2, p.z + e[10] * 0.2];
+          broken.push({ frail: { stuff: "pane", tall: Math.min(2.2, t - b), fell() {} }, from: at, to: at, at, hard, by });
+        }
+      }
+      if (broken.length) reglaze();
+      return broken;
     },
     setWinter(on: boolean) {
       shared.warm.value = on ? 1 : 0;

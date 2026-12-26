@@ -104,3 +104,38 @@ test("a rail with a single post under one end comes to lie on the ground, whatev
     assert.ok(Math.max(...heights) < 0.45, `${seed} stands ${Math.max(...heights)} high`);
   }
 });
+
+test("something tall falls over its foot, what is only dented leans further with each hit", () => {
+  const heap = rubble(true, () => 0, dice(5)),
+    { topple, mend } = breaker(heap, dice(9)),
+    shown = [],
+    moves = [];
+  const lamp = {
+    key: "lamp",
+    foot: [0, 0, 0],
+    tall: 9,
+    parts: () => [part(0, 0.2, 9)],
+    show: (on) => shown.push(on),
+    moved: (fall) => moves.push(fall?.angle),
+  };
+  const hit = { from: [0, 0], to: [0, 0], at: [0, 0], hard: 8, by };
+  const rest = () => {
+    while (heap.moving()) heap.advance(1 / 60);
+  };
+  topple(lamp, { ...hit, dented: true });
+  rest();
+  const once = moves.at(-1);
+  assert.ok(once > 0.05 && once < 0.4);
+  topple(lamp, { ...hit, dented: true });
+  rest();
+  assert.ok(moves.at(-1) > once);
+  assert.deepEqual(shown, [false]);
+  topple(lamp, hit);
+  rest();
+  const points = drawn(heap.children[0]);
+  assert.ok(Math.max(...points.map((p) => p[1])) < 0.6, "it lies");
+  assert.ok(Math.max(...points.map((p) => p[2])) > 8, "ahead of the car");
+  mend();
+  assert.deepEqual(shown, [false, true]);
+  assert.equal(moves.at(-1), undefined);
+});

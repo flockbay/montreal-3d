@@ -240,6 +240,28 @@ export function pileup(
   }
 
   return {
+    /** Someone was hit at a place by a car, at so many metres per second. It loses a little of its speed. */
+    touched(b: Body, x: number, z: number, speed: number, weight: number) {
+      const c = Math.cos(b.heading),
+        s = Math.sin(b.heading);
+      const dx = x - b.x,
+        dz = z - b.z;
+      const ahead = Math.max(-b.long, Math.min(b.long, dx * c - dz * s)),
+        right = Math.max(-b.wide, Math.min(b.wide, dx * s + dz * c));
+      const lost = (speed * weight) / (b.mass + weight),
+        pace = Math.hypot(b.vx, b.vz) || 1,
+        kept = Math.max(0, 1 - lost / pace);
+      b.vx *= kept;
+      b.vz *= kept;
+      // Bodies are soft, and sheet metal gives in only under a hard one.
+      if (!fleet.marks || speed < 6) return;
+      const front = b.long - Math.abs(ahead) < b.wide - Math.abs(right);
+      Object.assign(blow, { x: ahead, z: right, dx: front ? -Math.sign(ahead) : 0, dz: front ? 0 : -Math.sign(right) });
+      Object.assign(blow, { speed: 1.2 + (speed - 6) * 0.2, share: 1, flat: false, round: 0.4 });
+      const car = carOf(b);
+      fleet.marks.hit(car, sizeOf(car), blow);
+      b.crush = fleet.marks.harm(car)?.crush;
+    },
     awake: awake as ReadonlyMap<number, Wreck>,
     clashes,
     /** How many of the clashes are of this frame. */

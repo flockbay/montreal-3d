@@ -59,6 +59,20 @@ export type Beyond = {
 const mapped: Point = [2048, 1792],
   edge: Point = [2040, 1784];
 
+/** Metres along a side of the squares by which the town learns what stands in them. */
+const yard = 80;
+/** The things of a list by the square that their middle lies in. */
+export function bySquare<K>(things: K[], middle: (thing: K) => Point) {
+  const squares = new Map<string, number[]>();
+  things.forEach((thing, n) => {
+    const key = middle(thing).map((v) => Math.floor(v / yard)).join(),
+      own = squares.get(key);
+    if (own) own.push(n);
+    else squares.set(key, [n]);
+  });
+  return (i: number, j: number) => (squares.get([i, j].join()) ?? []).map((n) => things[n]);
+}
+
 /** What stands in a square of the map, asked for as a car gets near. Nothing means that it is not known yet. */
 export type Source = (i: number, j: number) => Promise<{ walls?: Wall[]; posts?: Post[] }> | undefined;
 
@@ -94,7 +108,6 @@ export function drivenTown(
   const built = new Set<unknown>(),
     asked = new Set<string>(),
     sources: Source[] = [async (i, j) => ({ walls: await fronts(i, j) })];
-  const yard = 80;
   const over = (x: number, z: number, [u, v]: Point) => Math.abs(x) > u || Math.abs(z) > v;
   return {
     solid,

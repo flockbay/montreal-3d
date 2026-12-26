@@ -1,6 +1,6 @@
 import * as T from "three";
 import { signalLights } from "../furniture.ts";
-import { colourOf, walkLeft, type Signal, type Turn } from "./lights.ts";
+import { blind, colourOf, walkLeft, type Signal, type Turn } from "./lights.ts";
 
 const order = ["red", "yellow", "green"] as const;
 const dark = ["#2a0b0a", "#2c2008", "#08261a"].map((c) => new T.Color(c));
@@ -47,7 +47,7 @@ export function signalLamps(
       if (Math.hypot(x - centre.x, z - centre.z) > 8) {
         Object.assign(centre, { x, z });
         near = all
-          .filter(([, s]) => Math.hypot(s[0] - x, s[1] - z) < reach + 8)
+          .filter(([turn, s]) => !turn.dark?.has(s) && Math.hypot(s[0] - x, s[1] - z) < reach + 8)
           .slice(0, limit);
         near.forEach(([, [u, v, heading]], i) => {
           const y = ground(u, v);
@@ -67,6 +67,8 @@ export function signalLamps(
       }
       const flash = clock % 1 < 0.5;
       const state = near.map(([turn, s]) => {
+        // Where one lies on the ground, the others blink red.
+        if (blind(turn)) return [flash ? 0 : -1, 0];
         const left = walkLeft(turn, s[4], clock);
         return [
           order.indexOf(colourOf(turn, s[4], clock)),
@@ -86,6 +88,10 @@ export function signalLamps(
       });
       if (lamps.instanceColor) lamps.instanceColor.needsUpdate = true;
       if (figures.instanceColor) figures.instanceColor.needsUpdate = true;
+    },
+    /** Some were knocked over, or stand again. */
+    renew() {
+      centre.x = Infinity;
     },
     dispose() {
       for (const m of [lamps, figures]) {

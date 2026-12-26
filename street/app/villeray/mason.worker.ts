@@ -113,11 +113,11 @@ async function open(
     regions,
     solids(x: number, z: number) {
       const found = frontSolids(within(x, z), step, data, step);
-      const { walls, posts } = siteSolids(x, z, size, data.heights);
+      const { walls, posts, fences } = siteSolids(x, z, size, data.heights);
       found.walls.push(...walls);
-      return { ...found, posts };
+      return { ...found, posts, fences };
     },
-    floors: (x: number, z: number) => frontFloors(within(x, z), step),
+    floors: (x: number, z: number) => [...frontFloors(within(x, z), step), ...siteSolids(x, z, size, data.heights).floors],
     data,
     found,
     nearby,
@@ -174,6 +174,11 @@ serve<MasonTasks>({
   async solids(x, z) {
     await furnished(x, z);
     return [(await yard!).solids(x, z)];
+  },
+  async trims(x, z) {
+    const trims = (await furnished(x, z)).trims(x, z),
+      { places, colors, surfaces } = trims;
+    return [trims, [places, colors, surfaces].map((a) => a.buffer as ArrayBuffer)];
   },
   async floors(x, z) {
     await furnished(x, z);

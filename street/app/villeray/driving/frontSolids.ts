@@ -1,6 +1,7 @@
 import * as T from "three";
 import { frontageFrame, strides, type Drawing } from "../facades.ts";
 import { yardRun, yardRuns, type Streets } from "../joinery.ts";
+import { trimKey } from "../trims.ts";
 import type { YardRun } from "../yardBars.ts";
 import type { Wall } from "./obstacles.ts";
 
@@ -9,8 +10,10 @@ type Height = (x: number, z: number) => number;
 const hood = 1.1,
   floor = 0.35;
 
-/** Stairs and porches, which stand, and the fences, low walls and hedges of the yards. */
-export type Fronts = { walls: Wall[]; yards: YardRun[] };
+/** A railing or a post that stands on the ground, by the name of what a blow takes off its front. */
+export type Low = { key: string; kind: "rail" | "post"; line: [number, number, number, number]; tall: number };
+/** Stairs and porches, which stand, the fences, low walls and hedges of the yards, and low railings and posts. */
+export type Fronts = { walls: Wall[]; yards: YardRun[]; low: Low[] };
 
 /** What stands before these fronts and stops a car, as lines on the ground: stairs, porches and fences. */
 export function frontSolids(
@@ -21,7 +24,7 @@ export function frontSolids(
 ): Fronts {
   const p = new T.Vector3(),
     q = new T.Vector3();
-  const found: Fronts = { walls: [], yards: [] };
+  const found: Fronts = { walls: [], yards: [], low: [] };
   for (const d of drawings) {
     const frame = frontageFrame(
       d,
@@ -51,6 +54,12 @@ export function frontSolids(
       ];
     });
     found.walls.push(...steps, ...porches);
+    for (const [n, [kind, , , , , ...rest]] of (d.parts ?? []).entries()) {
+      if (kind !== "rail" && kind !== "post") continue;
+      const [x, y, z, u, v, w, tall] = rest as number[];
+      if (Math.min(y, v) > floor) continue;
+      found.low.push({ key: trimKey(frame, [kind, n]), kind, line: line([x, y, z], [u, v, w]), tall: kind === "rail" ? tall : 2 });
+    }
     for (const part of d.yard ?? [])
       for (const [a, b] of yardRuns(part, d, frame, streets, height)) found.yards.push(yardRun(part, frame, a, b));
   }

@@ -9,11 +9,11 @@ export function merged(all: readonly (readonly [T.BufferGeometry, readonly (read
     turn = new T.Matrix3();
   for (const [shape, places] of all) {
     const { index, attributes } = shape,
-      end = Math.min(index!.count, shape.drawRange.count);
+      end = Math.min(index?.count ?? attributes.position.count, shape.drawRange.count);
     for (const [place, tint] of places) {
       turn.getNormalMatrix(place);
       for (let k = 0; k < end; k++) {
-        const at = index!.getX(k);
+        const at = index ? index.getX(k) : k;
         position.push(...p.fromBufferAttribute(attributes.position, at).applyMatrix4(place));
         normal.push(...p.fromBufferAttribute(attributes.normal, at).applyMatrix3(turn).normalize());
         color.push(tint.r, tint.g, tint.b);

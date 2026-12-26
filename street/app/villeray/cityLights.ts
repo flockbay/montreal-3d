@@ -40,6 +40,8 @@ export function fillLampMap(data: Uint16Array<ArrayBuffer>) {
   map.magFilter = map.minFilter = T.LinearFilter;
   // It goes with the viewer like a carpet that is rolled out ahead and taken up behind.
   map.wrapS = T.RepeatWrapping;
+  // Named row by row, or three.js would send only the tiles that are added before the first frame.
+  for (let row = 0; row < 2 * fieldSize; row++) map.addUpdateRange(row * fieldSize * 4, fieldSize * 4);
   map.needsUpdate = true;
   return map;
 }

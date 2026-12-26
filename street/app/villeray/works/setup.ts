@@ -309,9 +309,10 @@ export function layout(s: Site, axes: readonly (readonly [Point[], ...unknown[]]
   return { site: s, things, cars, crew, x, z, reach: long / 2 + before };
 }
 
-/** The sides of everything that stops a car, as straight walls. */
-export function* wallsOf({ things }: Pick<Worksite, "things">): Generator<[number, number, number, number]> {
-  for (const { kind, x, z, heading, size } of things) {
+/** The sides of everything that stops a car, as straight walls, and what each belongs to. */
+export function* wallsOf({ things }: Pick<Worksite, "things">): Generator<[number, number, number, number, Worksite["things"][number]]> {
+  for (const thing of things) {
+    const { kind, x, z, heading, size } = thing;
     const half = kind === "pits" ? [size![0] / 2, size![1] / 2] : (heavy as Record<string, readonly [number, number]>)[kind];
     if (!half) continue;
     const c = Math.cos(heading),
@@ -321,7 +322,7 @@ export function* wallsOf({ things }: Pick<Worksite, "things">): Generator<[numbe
     const ring = kind === "fence" ? [at(-l, 0), at(l, 0)] : [at(-l, -w), at(l, -w), at(l, w), at(-l, w)];
     for (let i = 0; i < (ring.length > 2 ? ring.length : 1); i++) {
       const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
-      yield [a[0], a[1], b[0], b[1]];
+      yield [a[0], a[1], b[0], b[1], thing];
     }
   }
 }

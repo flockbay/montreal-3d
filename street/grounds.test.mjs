@@ -120,6 +120,47 @@ test("play equipment stands around whoever comes near, and takes no room when th
   placed.setRange(0, x + 5000, z);
   assert.equal(held().length, 0);
 });
+test("a swing that fell stays down while its playground goes and comes back", () => {
+  const { items } = JSON.parse(gunzipSync(readFileSync("public/district/parks.bin")));
+  const placed = fittings(items, () => 0, { value: 0 }, true, now);
+  const falls = [];
+  placed.breakables({ fell: (one) => falls.push(one), topple() {} });
+  const [x, z] = items.swings[0];
+  // What stands within a metre of the middle of the swing, by the room its triangles take.
+  const stands = () => {
+    let sum = 0;
+    for (const m of placed.children) {
+      if (m.isInstancedMesh || !m.visible) continue;
+      const p = m.geometry.attributes.position;
+      for (let i = 0; i < p.count; i += 3) {
+        if (p.getY(i) < 0 || Math.hypot(p.getX(i) - x, p.getZ(i) - z) > 1) continue;
+        sum += new Vector3().fromBufferAttribute(p, i).distanceTo(new Vector3().fromBufferAttribute(p, i + 1));
+      }
+    }
+    return sum;
+  };
+  placed.setRange(0, x, z);
+  const whole = stands();
+  assert.ok(whole > 0);
+  let frail;
+  for (let i = -300; i < 300 && !frail; i++)
+    for (let j = -300; j < 300 && !frail; j++) {
+      const { walls, posts } = atOnce(placed.structures(i, j));
+      const near = [...walls.map((w) => [w[0], w[1], w[4]]), ...posts.map((p) => [p[0], p[1], p[5]])];
+      frail = near.find(([a, b]) => (Array.isArray(a) ? Math.hypot(a[0] - x, a[1] - z) : Math.hypot(a - x, b - z)) < 3)?.[2];
+    }
+  assert.ok(frail, "the swing gives way");
+  frail.fell({});
+  const [{ key, show }] = falls;
+  assert.deepEqual(key, items.swings[0]);
+  show(false);
+  assert.ok(stands() < whole * 0.1, "down");
+  placed.setRange(0, x + 5000, z);
+  placed.setRange(0, x, z);
+  assert.ok(stands() < whole * 0.1, "still down");
+  show(true);
+  assert.ok(Math.abs(stands() - whole) < whole * 0.01, "stands again");
+});
 test("only the park furniture around the target is drawn, and simply from afar", () => {
   const read = (name) =>
     JSON.parse(gunzipSync(readFileSync(`public/district/${name}.bin`)));

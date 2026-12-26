@@ -6,6 +6,8 @@ import { Pictures } from "../pictures";
 import type { Reflections } from "../reflections";
 import { sidewalkRise } from "../slabs";
 import { weathered } from "../weathered";
+import type { Breakables, Breaker } from "../driving/breaking.ts";
+import type { Broken } from "../driving/strength.ts";
 import { clears, heavy, wallsOf, type Board, type Kind, type Worksite } from "./setup.ts";
 import { nearTo, passing } from "./passing.ts";
 import * as shapes from "./shapes.ts";
@@ -119,6 +121,9 @@ export async function worksites(
   let parts: Part[] = [],
     here: Worksite[] = [];
   const felled = new Set<Spot>();
+  let knocks: Breaker | undefined;
+  /** Where each fence of the works stands, which a car knocks over. */
+  const fences = new Map<object, Spot>();
   const eye = new T.Vector3(Infinity, 0, 0);
 
   const shapeOf = (kind: Shown) => {
@@ -230,17 +235,41 @@ export async function worksites(
   // One of each, so that every program can be made ready before anything is shown.
   for (const kind of [...Object.keys(made), ...boards.map((b) => `board ${b}`), "pits"] as Shown[]) meshFor(kind, 1);
 
+  /** Knocks a fence of the works over. */
+  function fell(row: Spot, one: Broken) {
+    const at = parts.find((p) => p.row === row)?.at;
+    if (!at) return;
+    knocks?.fell(
+      {
+        key: row,
+        heading: row[2],
+        parts: () => [{ material, shape: meshes.get("fence")!.geometry.clone().applyMatrix4(at) }],
+        show(on) {
+          if (on) felled.delete(row);
+          else felled.add(row);
+          sort();
+        },
+      },
+      one,
+    );
+  }
   let light: Partial<Record<WorkThing, Spot[]>> = {};
   return Object.assign(group, {
     /** Sets up these works in place of those that were there. */
     show(sites: Worksite[]) {
       here = sites;
       felled.clear();
+      fences.clear();
       light = {};
       const rows = new Map<object, Spot>();
       for (const { things } of sites)
         for (const t of things) {
           const kind = lightKinds.find((k) => k === t.kind);
+          if (t.kind === "fence") {
+            const row = [t.x, t.z, t.heading, 0];
+            rows.set(t, row);
+            fences.set(t, row);
+          }
           if (!kind) continue;
           const row = [t.x, t.z, t.heading, t.board ? boards.indexOf(t.board as (typeof boards)[number]) : 0];
           rows.set(t, row);
@@ -264,7 +293,15 @@ export async function worksites(
     /** What stops a car, for as long as these works are there. */
     *walls(): Generator<Wall> {
       const mine = here;
-      for (const w of mine) for (const [a, b, c, d] of wallsOf(w)) yield [a, b, c, d, undefined, false, () => here === mine];
+      for (const w of mine) for (const [a, b, c, d, thing] of wallsOf(w)) {
+        const row = fences.get(thing);
+        yield [a, b, c, d, row && { stuff: "barrier", tall: 1.9, whole: true, fell: (one) => fell(row, one) }, false, () => here === mine];
+      }
+    },
+    /** The fences, of which a car sends each flying by itself. */
+    breakables(breaker: Breaker): Breakables {
+      knocks = breaker;
+      return { samples: [{ material, shape: meshes.get("fence")!.geometry }] };
     },
     /** What the works do to those who pass, for as long as they are there. */
     passing: () => passing(here),

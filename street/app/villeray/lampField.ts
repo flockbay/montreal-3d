@@ -102,7 +102,7 @@ export function lampField(
   for (const lamp of lamps) share(lamp, reach + 3, "lamps");
   // Which tile of the world lies in each place of the picture.
   const held = new Map<string, string>();
-  // Lamps that are out, and the tiles that still show them otherwise.
+  // Lamps that are out, and the tiles whose light changed since they were worked out.
   const out = new Set<Lamp>(),
     stale = new Set<string>();
   const place = (n: number) => ((n % across) + across) % across;
@@ -179,13 +179,13 @@ export function lampField(
     missing,
     /** Works out one tile, and says at last where in the picture it went. */
     fill,
-    /** Other light than that of the lamps. The tiles it falls on are worked out anew. */
+    /** Other light than that of the lamps. The tiles it falls on are worked out anew, and show what they had until then. */
     spill(rows: readonly Spill[]) {
       const old = [...cells].filter(([, { spills }]) => spills.length);
       for (const [, c] of old) c.spills = [];
       for (const row of rows) share(row, spillReach, "spills");
       const touched = new Set([...old.map(([key]) => key), ...[...cells].filter(([, { spills }]) => spills.length).map(([key]) => key)]);
-      for (const [spot, key] of held) if (touched.has(key)) held.delete(spot);
+      for (const key of held.values()) if (touched.has(key)) stale.add(key);
     },
     /**
      * Puts out the lamps with these places in the list, and lights all others. Their tiles are worked

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { pavementHeight } from "../slabs.ts";
 import { height, type District, type Point, type Roof } from "../geo.ts";
+import { siteFences } from "../driving/siteFences.ts";
 import type { Drawing } from "../facades.ts";
 import { finishes } from "./finishes.ts";
 import { Kit } from "./kit.ts";
@@ -183,8 +184,10 @@ export function landmarks(
     mesh.visible = i === place.shown;
     place.levels[i] = mesh;
     place.spot.add(mesh);
-    mesh.updateMatrixWorld();
+    mesh.updateWorldMatrix(true, false);
+    fences.watch(places.indexOf(place), mesh);
   }
+  const fences = siteFences();
   // One at a time, the nearest first.
   let waiting = false,
     busy = false;
@@ -203,6 +206,7 @@ export function landmarks(
     places.map(async (place, i) => stand(place, 2, await make(i, 2))),
   );
   return Object.assign(group, {
+    fences,
     /** Once every building stands. */
     first,
     /** Whether models are still to be made. */

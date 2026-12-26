@@ -7,7 +7,7 @@ import { around, fittings } from "./fittings";
 import type { Barrier, Breakables, Breaker } from "./driving/breaking";
 import { merged } from "./driving/merged";
 import { blank, rewrite } from "./driving/patch";
-import { bayOf, parkSolids, type Drawn, type FenceKind, type Recorded, type Run } from "./driving/parkSolids";
+import { bayOf, parkSolids, type Drawn, type FenceKind, type Recorded, type Run, type Shelter } from "./driving/parkSolids";
 import type { Part } from "./driving/rubble";
 import type { Wall } from "./driving/obstacles";
 import { baysIn, type Frail } from "./driving/strength";
@@ -625,6 +625,16 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
   for (const [kind, sites] of Object.entries(park.items))
     for (const site of sites) if (draw[kind]) spots.push({ kind, site, ...record(() => draw[kind](site)) });
 
+  const shelters: Shelter[] = [];
+  let roofs: T.Mesh | undefined;
+  /** Posts and the beams on them, from corner to corner. */
+  function carry(ring: Point[], x: number, z: number, ground: number, eave: number) {
+    ring.forEach(([a, b], i) => {
+      const [c, d] = ring[(i + 1) % ring.length];
+      into.poles.add(x + (a - x) * 0.94, ground + eave / 2, z + (b - z) * 0.94, 0.2, eave, 0.2, "#dcdcd4");
+      into.boxes.add((a + c) / 2, ground + eave, (b + d) / 2, Math.hypot(d - b, c - a), 0.22, 0.12, "#dcdcd4", Math.atan2(-(d - b), c - a));
+    });
+  }
   for (const [, h, color, ring] of park.shelters) {
     const x = ring.reduce((n, p) => n + p[0], 0) / ring.length,
       z = ring.reduce((n, p) => n + p[1], 0) / ring.length,
@@ -634,23 +644,24 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
     const rim = ring.map(([a, b]) =>
       point(x + (a - x) * 1.12, ground + eave, z + (b - z) * 1.12),
     );
+    const first = solid.length / 3;
     cone(rim, point(x, ground + peak, z), color);
-    ring.forEach(([a, b], i) => {
-      const [c, d] = ring[(i + 1) % ring.length];
-      const u = x + (a - x) * 0.94,
-        v = z + (b - z) * 0.94;
-      into.poles.add(u, ground + eave / 2, v, 0.2, eave, 0.2, "#dcdcd4");
-      const length = Math.hypot(c - a, d - b);
-      into.boxes.add(
-        (a + c) / 2,
-        ground + eave,
-        (b + d) / 2,
-        length,
-        0.22,
-        0.12,
-        "#dcdcd4",
-        Math.atan2(-(d - b), c - a),
-      );
+    const [from, to] = [first * 3, solid.length];
+    const points = () => roofs!.geometry.attributes.position as T.BufferAttribute;
+    shelters.push({
+      ring,
+      ...record(() => carry(ring, x, z, ground, eave)),
+      roof() {
+        const g = new T.BufferGeometry();
+        g.setAttribute("position", new T.Float32BufferAttribute(solid.slice(from, to), 3));
+        g.setAttribute("color", new T.Float32BufferAttribute(solidTint.slice(from, to), 3));
+        g.computeVertexNormals();
+        return [{ material: roofs!.material as T.Material, shape: g }];
+      },
+      showRoof(on) {
+        if (on) rewrite(points(), first, solid.slice(from, to));
+        else blank(points(), first, (to - from) / 3);
+      },
     });
   }
 
@@ -824,12 +835,12 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
     g.setAttribute("position", new T.Float32BufferAttribute(solid, 3));
     g.setAttribute("color", new T.Float32BufferAttribute(solidTint, 3));
     g.computeVertexNormals();
-    const m = new T.Mesh(
+    roofs = new T.Mesh(
       g,
       new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
     );
-    m.castShadow = true;
-    group.add(m);
+    roofs.castShadow = true;
+    group.add(roofs);
   }
   // What breaks shows its own colours, without a texture.
   const paint = new T.MeshLambertMaterial({ vertexColors: true });
@@ -863,14 +874,16 @@ function equipment(park: Park, y: (x: number, z: number) => number) {
     group,
     sheets,
     gather,
-    /** Fences, goals, nets and benches that give way, and the posts and stands that do not. */
+    /** Fences, goals, benches, hoops, masts, stands and shelters, which give way. */
     breakables: (breaker: Breaker): Breakables => ({
-      ...parkSolids({ runs, spots, shelters: park.shelters }, breaker, {
+      ...parkSolids({ runs, spots, shelters }, breaker, {
+        level: y,
         parts: (draw) => shapes(apart(draw)),
         show,
       }),
       samples: [
         ...shapes(apart(() => into.boxes.add(0, 0, 0, 1, 1, 1, steel))),
+        ...(shelters[0]?.roof() ?? []),
         ...sheetKinds.map((kind) => {
           const one = new Sheets();
           one.add(point(0, 0, 0), point(1, 0, 0), point(1, 1, 0), point(0, 1, 0));

@@ -1,5 +1,6 @@
 import type { Post } from "./driving/obstacles";
 import type { Fronts } from "./driving/frontSolids";
+import type { SiteFence } from "./driving/siteFences";
 import { unpack, type Load } from "./freight.ts";
 import type { Drafter, Joiner } from "./facades.ts";
 import type { Seen } from "./homes.ts";
@@ -11,6 +12,7 @@ import { crew } from "./tasks.ts";
 import type { Floor } from "./onfoot/frontFloors.ts";
 import type { Cover } from "./skyline.ts";
 import type { TownFiles } from "./town.ts";
+import type { Trims } from "./trims.ts";
 import * as T from "three";
 
 export type MasonTasks = {
@@ -29,7 +31,9 @@ export type MasonTasks = {
   /** The fronts of a region in outline. */
   outline: (region: string) => Load;
   /** Stairs, porches and fences in a square of fronts, as lines on the ground. */
-  solids: (x: number, z: number) => Fronts & { posts: Post[] };
+  solids: (x: number, z: number) => Fronts & { posts: Post[]; fences: SiteFence[] };
+  /** What a blow can take off the fronts of a square. */
+  trims: (x: number, z: number) => Trims;
   /** What someone can stand on before the fronts of a square: treads, porches and balconies. */
   floors: (x: number, z: number) => Floor[];
   /** Buildings by block, plainly or with everything on them. */
@@ -87,6 +91,7 @@ export function mason(
     join,
     solids: (x: number, z: number) => askJoiner("solids", x, z),
     floors: (x: number, z: number) => askJoiner("floors", x, z),
+    trims: (x: number, z: number) => askJoiner("trims", x, z),
     plain: (key: string) => ask("plain", key),
     full: (key: string) => ask("full", key),
     municipal: () => ask("municipal"),

@@ -2,23 +2,20 @@ import type { Post, Wall } from "./obstacles.ts";
 import type { Broken, Frail, Stuff } from "./strength.ts";
 
 type Rows = readonly (readonly number[])[];
-export type Sidewalks = Record<"lamps" | "poles" | "signals", Rows>;
 /** What a car can knock over on the sidewalks. */
-export type Knocked = "hydrants" | "post" | "signs" | "buses" | "racks" | "shelters";
-export type Furniture = Record<"hydrants" | "post" | "buses", Rows> & { signs?: Rows; racks?: Rows };
-const thickness = { lamps: 0.12, poles: 0.17, signals: 0.13 } as const;
+export type Knocked = "hydrants" | "post" | "signs" | "buses" | "racks" | "shelters" | Upright;
+/** Tall things, which fall over their foot. */
+export type Upright = "lamps" | "poles" | "signals";
+export type Furniture = Record<"hydrants" | "post" | "buses" | Upright, Rows> & { signs?: Rows; racks?: Rows };
 
 /** How far from its middle a tree stops a car, by its height. */
 export const trunkOf = (tall: number) => Math.min(0.36, 0.05 + tall * 0.018);
 /**
- * Everything thin that stops a car: trees by their height, lamps, poles and signals. Trees
- * whose thickness in centimetres is known can break.
+ * The trees as posts, by their height. Those whose thickness in centimetres is known can break.
  */
-export function* solidPosts(things: Sidewalks, trees: Rows, girths?: readonly number[]): Generator<Post> {
+export function* trunks(trees: Rows, girths?: readonly number[]): Generator<Post> {
   for (const [index, [x, z, tall]] of trees.entries())
     if (tall > 1.5) yield girths ? [x, z, trunkOf(tall), { index, girth: girths[index] }] : [x, z, trunkOf(tall)];
-  for (const kind of Object.keys(thickness) as (keyof typeof thickness)[])
-    for (const [x, z] of things[kind]) yield [x, z, thickness[kind]];
 }
 
 /** How thick each thing on the sidewalk is, what breaks and how tall it stands. */
@@ -28,8 +25,11 @@ const knocked: Record<Exclude<Knocked, "shelters">, [radius: number, stuff: Stuf
   signs: [0.05, "sign", 2.6],
   buses: [0.05, "sign", 2.9],
   racks: [0.1, "rack", 1.05],
+  lamps: [0.12, "lamp", 9],
+  poles: [0.17, "pole", 10.6],
+  signals: [0.13, "signal", 4.9],
 };
-/** Hydrants, mailboxes, signs, bicycle racks and bus shelters, which give way. */
+/** Hydrants, mailboxes, signs, bicycle racks, bus shelters, lamps, signals and poles, which give way. */
 export function sidewalkThings(
   things: Furniture,
   fell: (kind: Knocked, row: readonly number[], one: Broken) => void = () => {},

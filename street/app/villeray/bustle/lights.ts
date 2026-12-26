@@ -7,7 +7,11 @@ export type Turn = {
   /** Where in the cycle this crossing is when the clock starts. */
   late: number;
   signals: Signal[];
+  /** Those that were knocked over. With one of them gone, everyone stops at the line and takes turns. */
+  dark?: ReadonlySet<Signal>;
 };
+/** Whether the lights of a crossing no longer tell who goes. */
+export const blind = ({ dark }: Turn) => Boolean(dark?.size);
 
 const green = 17,
   yellow = 3,

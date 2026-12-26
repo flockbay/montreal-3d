@@ -178,11 +178,16 @@ export type Opening = Glazing & {
 
 const crease = Math.cos(38 * rad);
 
+/** A stretch of fence between two posts, and its corners among those of the model. */
+export type Stretch = { a: P2; b: P2; tall: number; stuff: "iron" | "boards"; first: number; many: number };
+
 /** Collects the surfaces of one building at one level of detail: 0 close by, 1 across a park, 2 from the air. */
 export class Kit {
   level: number;
   /** Height of the ground above the building's own zero. */
   ground: (u: number, v: number) => number;
+  /** The fences that a car can break out of the model. */
+  fences: Stretch[] = [];
   #size = 0;
   #position = new Float32Array(1 << 16);
   #normal = new Int8Array(1 << 16);
@@ -201,6 +206,12 @@ export class Kit {
   }
   get triangles() {
     return this.#size / 3;
+  }
+  /** Draws a stretch of fence that can break out of the model by itself. */
+  fence(a: P2, b: P2, tall: number, stuff: Stretch["stuff"], draw: () => void) {
+    const first = this.#size;
+    draw();
+    if (this.#size > first) this.fences.push({ a, b, tall, stuff, first, many: this.#size - first });
   }
   /** Fewer sides from further away. */
   sides(n: number) {
@@ -805,6 +816,7 @@ export class Kit {
     g.setAttribute("normal", new T.BufferAttribute(this.#normal.slice(0, 4 * n), 4, true));
     g.setAttribute("uv", new T.BufferAttribute(this.#uv.slice(0, 2 * n), 2));
     g.setAttribute("finish", new T.BufferAttribute(this.#finish.slice(0, 4 * n), 4, true));
+    if (this.fences.length) g.userData.fences = this.fences;
     return g;
   }
 }

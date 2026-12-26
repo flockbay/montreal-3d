@@ -117,3 +117,22 @@ test("a lamp that is knocked over goes out, and its light stays until the new pi
   settle(field, 0, 0);
   assert.equal(read(field, x, z)[1], lit);
 });
+
+test("the light of the whole district reaches the chip even when nearer light is ready first", async () => {
+  const { fillLampMap } = await import("./app/villeray/cityLights.ts");
+  const map = fillLampMap(new Uint16Array(fieldSize * 2 * fieldSize * 4));
+  map.addUpdateRange(0, 64 * 4);
+  const rows = new Set(map.updateRanges.filter(({ count }) => count === fieldSize * 4).map(({ start }) => start / 4 / fieldSize));
+  assert.equal(rows.size, 2 * fieldSize);
+});
+
+test("light of shops that changes keeps showing until the new one is worked out", () => {
+  const field = lampField([], () => 0);
+  for (let next; (next = field.missing(0, 0)); ) for (const _ of field.fill(...next.tile));
+  field.spill([[5, 5, 0, 1]]);
+  const next = field.missing(0, 0);
+  assert.ok(next, "the tile is worked out anew");
+  assert.equal(next.away, Infinity, "and what is there stays good meanwhile");
+  for (let more; (more = field.missing(0, 0)); ) for (const _ of field.fill(...more.tile));
+  assert.equal(field.missing(0, 0), undefined);
+});

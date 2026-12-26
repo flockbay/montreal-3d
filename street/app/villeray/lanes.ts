@@ -11,7 +11,9 @@ import { cableMaterial, leaning, Strands } from "./streetOutfit.ts";
 import { unpacked } from "./unpacked.ts";
 import { lineAt, type Barrier, type Breakables, type Breaker, type Holes } from "./driving/breaking.ts";
 import type { Post, Wall } from "./driving/obstacles.ts";
+import { bySquare } from "./driving/town.ts";
 import { blank, rewrite } from "./driving/patch.ts";
+import { shards } from "./driving/shards.ts";
 import { frailKinds, type Frail, type Stuff } from "./driving/strength.ts";
 
 export const fenceKinds = [
@@ -83,15 +85,15 @@ export type Lanes = {
 };
 type Ground = (x: number, z: number) => number;
 /** How far from its middle each yard thing stops a car, what gives way and how tall it is. Low heaps stop nobody. */
-const yardStuff: Partial<Record<(typeof yardThings)[number], [radius: number, stuff: Stuff | undefined, tall: number]>> = {
+const yardStuff: Partial<Record<(typeof yardThings)[number], [radius: number, stuff: Stuff, tall: number]>> = {
   chair: [0.38, "chair", 0.95],
   bicycle: [0.35, "bicycle", 1],
   planter: [0.4, "pots", 0.5],
   barbecue: [0.35, "grill", 1.1],
   table: [0.75, "grill", 0.9],
   tyres: [0.32, "tyres", 0.6],
-  hoop: [0.06, undefined, 3],
-  clothesline: [0.08, undefined, 6],
+  hoop: [0.06, "hoop", 3],
+  clothesline: [0.08, "lamp", 6.3],
 };
 /** Things without a front stand as they were left. */
 const turned = (kind: number, look: number) =>
@@ -104,13 +106,13 @@ const stored = (kind: number, look: number, winter: boolean) =>
 const depths = [0.04, 0, 0.05, 0.05, 0.2, 0.75, 0, 0];
 const airy = (kind: number) => !depths[kind];
 
-/** What gives way when a car runs into each kind. Blocks stand. */
-const stuffOf: Record<(typeof fenceKinds)[number], Stuff | undefined> = {
+/** What gives way when a car runs into each kind. */
+const stuffOf: Record<(typeof fenceKinds)[number], Stuff> = {
   boards: "boards",
   mesh: "wire",
   planks: "boards",
   lattice: "boards",
-  blocks: undefined,
+  blocks: "blocks",
   hedge: "hedge",
   vine: "wire",
   iron: "iron",
@@ -813,7 +815,7 @@ export function laneSolids(
   return {
     walls: fences.map(([ax, az, bx, bz, kind, tall]): Wall => {
       const stuff = stuffOf[fenceKinds[kind]];
-      return stuff ? [ax, az, bx, bz, fence(stuff, tall)] : [ax, az, bx, bz];
+      return [ax, az, bx, bz, fence(stuff, tall)];
     }),
     posts: things.flatMap(([x, z, heading, kind, look]): Post[] => {
       const found = yardStuff[yardThings[kind]];
@@ -822,7 +824,7 @@ export function laneSolids(
       // The post of a hoop stands behind its board.
       const back = yardThings[kind] === "hoop" ? 0.48 : 0,
         [px, pz] = [x - Math.cos(heading) * back, z + Math.sin(heading) * back];
-      return [[px, pz, radius, undefined, () => !stored(kind, look, winter()), stuff && thing(stuff, tall)]];
+      return [[px, pz, radius, undefined, () => !stored(kind, look, winter()), thing(stuff, tall)]];
     }),
   };
 }
@@ -942,6 +944,16 @@ export function backLanes(
   // What was knocked over, and the holes in fences.
   const taken = new Set<number>(),
     torn = new Map<number, Holes>();
+  // The poles whose wires someone else moves, and where the points of each wire start.
+  const loosened = new Set<string>();
+  let lines: [pole: string, from: number][] = [];
+  function unhang(pole: string) {
+    const points = wires.geometry.attributes.position as T.BufferAttribute | undefined;
+    if (!points) return;
+    lines.forEach(([own, from], i) => own === pole && blank(points, from, (lines[i + 1]?.[1] ?? points.count) - from));
+  }
+  // Which points of the drawing belong to each yard thing.
+  let seats: [thing: number, from: number, many: number][] = [];
   const drawnAt: [points: T.BufferAttribute, from: number, many: number][] = [];
   const matrix = new T.Matrix4(),
     turn = new T.Quaternion(),
@@ -1018,9 +1030,11 @@ export function backLanes(
       );
       dirt.geometry.setIndex(into.index);
     }
-    const strands = new Strands();
+    const strands = new Strands(),
+      hung: typeof lines = [];
     for (const [px, pz, h, x, z, high] of data!.drops) {
-      if (Math.hypot(px - cx, pz - cz) > reach * 1.9) continue;
+      if (Math.hypot(px - cx, pz - cz) > reach * 1.9 || loosened.has(`${px},${pz}`)) continue;
+      hung.push([`${px},${pz}`, strands.many]);
       const out = 0.17 + leaning([px, pz], 8.1);
       strands.hang(
         [px + Math.cos(h) * out, ground(px, pz) + 8.1, pz - Math.sin(h) * out],
@@ -1129,14 +1143,17 @@ export function backLanes(
     leaves.instanceMatrix.needsUpdate = true;
     leaves.instanceColor!.needsUpdate = true;
     cells.needsUpdate = true;
-    const kit = new Kit();
+    const kit = new Kit(),
+      placed: typeof seats = [];
     for (const [i, [x, z, heading, kind, look]] of data!.things.entries()) {
       if (Math.hypot(x - cx, z - cz) > reach || taken.has(i)) continue;
       yield;
       const name = yardThings[kind];
       if (stored(kind, look, winter)) continue;
       kit.stand(x, ground(x, z), z, heading + turned(kind, look));
+      const from = kit.positions.length / 3;
       place(kit, name, look, winter);
+      placed.push([i, from, kit.positions.length / 3 - from]);
       if (name === "planter" && !winter)
         for (const k of [-0.4, 0, 0.4]) {
           const [px, , pz] = kit.world([0, 0, k]);
@@ -1157,8 +1174,12 @@ export function backLanes(
     leaves.count = n;
     wires.geometry.dispose();
     wires.geometry = strung;
+    lines = hung;
+    for (const pole of loosened) unhang(pole);
     objects.geometry.dispose();
     objects.geometry = furniture;
+    seats = placed;
+    for (const [i, from, many] of placed) if (taken.has(i)) blank(furniture.attributes.position as T.BufferAttribute, from, many);
   }
   let centre: [x: number, z: number, snow: number] = [Infinity, Infinity, 0];
   async function load() {
@@ -1217,7 +1238,7 @@ export function backLanes(
     return {
       a: [f[0], f[1]],
       b: [f[2], f[3]],
-      stuff: stuffOf[fenceKinds[f[4]]]!,
+      stuff: stuffOf[fenceKinds[f[4]]],
       bay,
       parts: (u, v) => [{ material: fence, shape: fenceGeometry([f], ground, [u, v]).shape }],
       show(on) {
@@ -1229,6 +1250,20 @@ export function backLanes(
     };
   }
   return Object.assign(group, {
+    /** Where the wires of a pole meet the houses. */
+    dropsAt: (x: number, z: number) =>
+      (data?.drops ?? []).filter((d) => d[0] === x && d[1] === z).map(([, , , hx, hz, high]): [number, number, number] => [hx, hz, high]),
+    /** Leaves the wires of a pole to whoever moves them, or takes them back. */
+    loosen(x: number, z: number, loose: boolean) {
+      const pole = `${x},${z}`;
+      if (loose) {
+        loosened.add(pole);
+        unhang(pole);
+      } else {
+        loosened.delete(pole);
+        centre[0] = Infinity;
+      }
+    },
     /** Fences and yard things that give way, once they are there. */
     breakables(breaker: Breaker): Breakables | undefined {
       if (!drawnAt.length || !fences.children.length) return;
@@ -1252,28 +1287,47 @@ export function backLanes(
         stuff,
         tall,
         fell({ at: [x, z], ...one }) {
-          const i = things.findIndex((t) => t[0] === x && t[1] === z);
+          // The post of a hoop stands behind the place of the whole.
+          const i = things.findIndex((t) => Math.hypot(t[0] - x, t[1] - z) < 0.5 && yardStuff[yardThings[t[3]]]?.[1] === stuff);
           if (i < 0) return;
           const [, , heading, kind, look] = things[i];
           const kit = new Kit().stand(x, ground(x, z), z, heading + turned(kind, look));
           place(kit, yardThings[kind], look, snow.value > 0.5);
-          breaker.fell(
-            {
-              key: things[i],
-              heading,
-              parts: () => [{ material: wood, shape: kit.geometry() }],
-              show(on) {
-                if (on) taken.delete(i);
-                else taken.add(i);
-                again();
-              },
-            },
-            { ...one, at: [x, z] },
+          const show = (on: boolean) => {
+            if (on) taken.delete(i);
+            else {
+              taken.add(i);
+              const seat = seats.find(([own]) => own === i),
+                points = objects.geometry.attributes.position as T.BufferAttribute | undefined;
+              if (seat && points) blank(points, seat[1], seat[2]);
+            }
+            again();
+          };
+          const hit = { ...one, at: [x, z] as Point };
+          if (tall < 2.5)
+            return breaker.fell({ key: things[i], heading, parts: () => [{ material: wood, shape: kit.geometry() }], show }, hit);
+          // The mast is the tallest of its parts, and the rest hangs on it.
+          const parts = shards(kit.geometry(), 10).map((shape) => {
+            shape.computeBoundingBox();
+            return { material: wood, shape, high: shape.boundingBox!.max.y - shape.boundingBox!.min.y };
+          });
+          parts.sort((a, b) => b.high - a.high);
+          breaker.uproot(
+            { key: things[i], heading, foot: [x, ground(x, z), z], tall, parts: () => parts.slice(0, 1), hung: () => parts.slice(1), show },
+            hit,
           );
         },
       }));
+      const fencesOf = bySquare(all, ([ax, az, bx, bz]) => [(ax + bx) / 2, (az + bz) / 2]),
+        thingsOf = bySquare(things, ([x, z]) => [x, z]);
       return {
-        ...laneSolids(data!, frail, yard, () => snow.value > 0.5),
+        near: async (i, j) =>
+          laneSolids(
+            { fences: fencesOf(i, j), things: thingsOf(i, j) },
+            frail,
+            yard,
+            () => snow.value > 0.5,
+          ),
         samples: [
           { material: fence, shape: fenceGeometry([[0, 0, 1, 0, 0, 1, 0, 0]], () => 0).shape },
           { material: wood, shape: new Kit().box([0, 0, 0], [1, 1, 1]).geometry() },
