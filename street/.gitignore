@@ -8,3 +8,5 @@ next-env.d.ts
 public/district/
 public/areas/*/district/
 public/plots/
+# The light layer of the whole island, made by neighbourhood/island
+public/island/

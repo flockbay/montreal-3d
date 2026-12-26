@@ -11,7 +11,7 @@ import { treeInfo, type Forest } from "./forest";
 import { nearestPole, type Pole, type Streets } from "./curb";
 import type { Approach, Yard } from "./slabs";
 import { pavementHeight, sidewalkRise } from "./slabs";
-import { covers } from "./grid";
+import { cellsInside, owns } from "./grid";
 import { middleOf, onForecourt } from "./fuelPlan";
 import { distance, facades, height, inside, places, type Face, type Place, type Point, type Roof } from "./geo";
 import { bindDrawings, cutDriveways, frontageFrame, frontages, type Sign } from "./facades";
@@ -174,6 +174,7 @@ export async function quarter(
     if (turf.some((rings) => inside([x, z], rings)) || onForecourt(x, z)) record[4] = record[5] = 0.01;
     data.trees[i][2] = record[4];
   });
+  data.heights.own = cellsInside(data.heights, data.boundary);
   const leave: (() => void)[] = [stage.land.join(data.heights)];
   await pause();
   const group = new T.Group();
@@ -484,8 +485,8 @@ export async function quarter(
     get poles() {
       return poles;
     },
-    /** Whether its map knows the ground there. */
-    holds: (x: number, z: number) => covers(data.heights, x, z),
+    /** Whether the ground there is on its map. */
+    holds: (x: number, z: number) => owns(data.heights, x, z),
     corners: (words: string) => cornersOf(streets.names, words),
     /** Whether someone can stand there, as far as its houses and its water go. */
     open: (x: number, z: number) =>

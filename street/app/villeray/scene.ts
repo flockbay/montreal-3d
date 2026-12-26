@@ -18,7 +18,7 @@ import { cadence, speck } from "./cadence";
 import { countsDown, facing as counting, leaning, turns } from "./depths";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
-import { around as cityAround, type CityBeyond } from "./around";
+import { openCity, type OpenCity } from "./openCity";
 import { border } from "./zone";
 import { zoneWall, type ZoneWall } from "./zoneWall";
 import { areaOf, areas, plotOf, plots, startOf, type Area, type Plot } from "./place";
@@ -283,13 +283,13 @@ export async function start(
   /** The part whose map knows a place, or else the first. */
   const partAt = (x: number, z: number) => up.find((q) => q.zone.away(x, z) <= 0) ?? up.find((q) => q.holds(x, z)) ?? up[0];
   // The plain city beyond the parts, once it is there.
-  let city: CityBeyond | undefined;
+  let city: OpenCity | undefined;
   const y = (x: number, z: number) => {
     const part = up.find((q) => q.holds(x, z));
-    return part || !city ? height((part ?? up[0]).data.heights, x, z) : city.ground(x, z);
+    return part ? height(part.data.heights, x, z) : land.beyond(x, z);
   };
   /** Whether one can go there. */
-  const within = (x: number, z: number) => up.some((q) => q.holds(x, z)) || Boolean(city && Math.abs(x) < city.reach[0] && Math.abs(z) < city.reach[1]);
+  const within = (x: number, z: number) => up.some((q) => q.holds(x, z)) || Boolean(city && !city.closed(x, z));
   const orbit = new OrbitControls(camera, canvas);
   orbit.disconnect();
   orbit.minDistance = 4;
@@ -641,10 +641,9 @@ export async function start(
       heard?.pass(crossed.out);
       if (crossed.tell) notice(crossed.out ? `Beyond ${place.name}: buildings here are generic for now` : place.name);
     }
-    const [u, v] = city.reach,
-      left = up.some((q) => q.holds(at.x, at.z)) ? Infinity : Math.min(u - Math.abs(at.x), v - Math.abs(at.z));
-    if (left < 6 && !atTheEnd) notice("The map ends here for now");
-    if (left < 6 || left > 60) atTheEnd = left < 6;
+    const ends = [-8, 8].some((d) => !city!.on(at.x + d, at.z) || !city!.on(at.x, at.z + d));
+    if (ends && !atTheEnd) notice("The map ends here for now");
+    atTheEnd = ends;
   }
   /** Lights the wall around a part, as far as no other area goes on there. */
   async function enwall({ slug, zone }: Quarter) {
@@ -720,7 +719,11 @@ export async function start(
     changes(true);
     tellParts();
   }
-  const tellParts = () => canvas.dispatchEvent(new Event("parts"));
+  function tellParts() {
+    canvas.dispatchEvent(new Event("parts"));
+    city?.detail(up.map(({ plot, data }) => ({ quarter: city!.quarter(plot.area.quartier), heights: data.heights })));
+    openStreets();
+  }
   /** Has the areas come up that someone gets close to, and those go that they left behind. */
   function tend(x: number, z: number) {
     const near = zones.map(({ plot, zone }) => ({ plot, away: zone.away(x, z) })).sort((a, b) => a.away - b.away);
@@ -786,8 +789,11 @@ export async function start(
   // Keeps a moved map inside the district and level with its ground.
   function settle() {
     const t = orbit.target;
-    // The rectangle around everything that stands.
-    const [[west, east], [north, south]] = [0, 1].map((k) => [-1, 1].map((side) => side * Math.max(...(city ? [city.reach[k]] : []), ...up.map(({ plot }) => side * plot.middle[k] + plot.size[k] / 2 - 40))));
+    // The rectangle around the whole city, or around what stands of it so far.
+    const all = up.map(({ plot: { middle: [x, z], size: [w, d] } }) => ({ west: x - w / 2 + 40, east: x + w / 2 - 40, north: z - d / 2 + 40, south: z + d / 2 - 40 }));
+    if (city) all.push(city.bounds);
+    const [west, north] = (["west", "north"] as const).map((side) => Math.min(...all.map((one) => one[side]))),
+      [east, south] = (["east", "south"] as const).map((side) => Math.max(...all.map((one) => one[side])));
     const x = T.MathUtils.clamp(t.x, west, east),
       z = T.MathUtils.clamp(t.z, north, south);
     const h = y(x, z) + Math.min(4, orbit.getDistance() * 0.08);
@@ -814,7 +820,7 @@ export async function start(
   let cast = false;
   let knowing = knowingIn(world);
   // What stays in place and may be hidden by the houses.
-  const solids = () => [...up.flatMap((q) => q.solids), ...(city ? [city] : [])];
+  const solids = () => [...up.flatMap((q) => q.solids), ...(city ? [city.group] : [])];
   let fixed = fixtures(solids());
   // Whether that has to be asked again.
   let unscreened = true,
@@ -902,6 +908,7 @@ export async function start(
       tended = 0;
       const { x, z } = target();
       tend(x, z);
+      city?.follow(x, z, walking ? 0 : orbit.getDistance());
     }
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
@@ -1482,14 +1489,24 @@ export async function start(
     sit(car, sound, mute);
     return true;
   }
+  let leaveOpen: (() => void) | undefined;
+  /** The plain city is a map without any ground of its own, which stands beside the others and is told anew when one of them comes or goes. */
+  function openStreets() {
+    if (!roads) return;
+    leaveOpen?.();
+    const heights = Object.assign([], { cells: [-9, -9] as Point });
+    const plain = drivenTown({ heights, walk: [], road: [], junction: [] }, (x, z) => city?.near(x, z) ?? [], [], undefined, undefined, undefined, roads.solid);
+    plain.ask((i, j) => {
+      const posts = city?.posts(i, j, 80);
+      return posts && Promise.resolve({ posts });
+    });
+    leaveOpen = roads.join({ town: plain, heights, closed: () => false });
+  }
   /** Readies the streets for someone who plays. */
   async function enliven(street: NonNullable<ReturnType<typeof life.street>>) {
     if (!roads) {
-      roads = wholeTown(obstacles(), () => city && { ground: city.ground, reach: city.reach, holds: beyondZone });
-      // The plain city is a map without any ground of its own, which stands beside the others.
-      const plain = drivenTown({ heights: Object.assign([], { cells: [-9, -9] as Point }), walk: [], road: [], junction: [] }, (x, z) => city?.near(x, z) ?? [], [], undefined, undefined, undefined, roads.solid);
-      plain.ask((i, j) => city && Promise.resolve({ posts: city.posts(i, j, 80) }));
-      roads.join({ town: plain, heights: Object.assign([], { cells: [-9, -9] as Point }), closed: () => false });
+      roads = wholeTown(obstacles(), () => city && { ground: city.ground, closed: city.closed, holds: beyondZone });
+      openStreets();
     }
     await (equipped ??= equip(roads, street));
     if (!trail) {
@@ -2218,16 +2235,17 @@ export async function start(
     });
     signal.throwIfAborted();
     outline = border(wholeZone(() => zones));
-    return cityAround(areas[0].base, phone, snow, signal, land.known, first.trees.crowns);
+    return openCity("/island", { snow, phone, signal, poised, changed: changes });
   };
   beyond()
     .then(async (beyond) => {
-      await poised(beyond);
-      signal.throwIfAborted();
       city = beyond;
-      world.add(city);
-      for (const part of up) if (part.plot.area === areas[0]) part.paths.outside(beyond.streets, beyond.level);
-      land.surround(beyond.ground);
+      land.surround(city.ground);
+      city.detail(up.map(({ plot, data }) => ({ quarter: beyond.quarter(plot.area.quartier), heights: data.heights })));
+      world.add(city.group);
+      const { x, z } = target();
+      city.follow(x, z, walking ? 0 : orbit.getDistance());
+      openStreets();
       for (const part of up) {
         part.side.settle();
         void enwall(part);

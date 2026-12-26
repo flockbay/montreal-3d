@@ -748,21 +748,6 @@ export function gardens(
     into.add(seen, bare, caster);
   }
   const waiting: [Register, T.Object3D][] = [[all, result]];
-  /** Trees outside the district, seen only from afar: x, y, z and height of each. */
-  function crowns(spots: number[][]) {
-    const group = new T.Group();
-    const list = register(
-      spots.map(([x, y, z, tall], i) =>
-        unnamed(x, y, z, tall, tall * (0.3 + 0.1 * Math.sin(i * 7.7)), i),
-      ),
-      true,
-    );
-    list.dye(season);
-    registers.push(list);
-    if (album) hang(album, list, group);
-    else waiting.push([list, group]);
-    return group;
-  }
 
   const small = growPlant("shrub", "young", 3).middle.leaves;
   const sprigs = sprig(small);
@@ -805,7 +790,6 @@ export function gardens(
   return Object.assign(result, {
     setSeason,
     look,
-    crowns,
     frontage,
     pose,
     stand,

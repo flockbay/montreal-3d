@@ -6,7 +6,7 @@ import { land, landBody, landGlsl } from "./land";
 import { mottlingGlsl } from "./mottling";
 import { surfaceShader } from "../paving";
 import type { Chore } from "./chores";
-import { pavementHeight, sidewalkGeometry, sidewalksAround, type Level } from "./slabs";
+import { pavementHeight, sidewalkGeometry, sidewalksAround } from "./slabs";
 import { pitGeometry, pitsAround, treePits } from "./treePits";
 import type { Streets } from "./curb";
 import { inked, type Sheet, type Soil } from "./soil";
@@ -177,7 +177,6 @@ export function pavement(
   };
   // What is known of each sidewalk and forecourt around the last place.
   const paved: Parameters<typeof sidewalkGeometry>[4] = new Map();
-  let level: Level | undefined;
   const yarded: Parameters<typeof forecourtsAround>[6] = new Map();
   const reach = 110;
   return {
@@ -190,12 +189,12 @@ export function pavement(
     ground,
     /** Lays the ground around a place, a little at a time. */
     *move(x: number, z: number, approaches: Approach[]): Chore {
-      for (const _ of sidewalksAround(walks, data.heights, x, z, paved, level)) yield;
+      for (const _ of sidewalksAround(walks, data.heights, x, z, paved)) yield;
       for (const _ of forecourtsAround(yards, data.heights, x, z, reach, approaches, yarded)) yield;
       yield;
       const courtyards = forecourtGeometry(yards, data.heights, x, z, reach, approaches, yarded);
       yield;
-      const slabs = sidewalkGeometry(walks, data.heights, x, z, paved, level);
+      const slabs = sidewalkGeometry(walks, data.heights, x, z, paved);
       yield;
       const cut = yield* pitsAround(data.walk, data.trees, x, z);
       const openings = pitGeometry(cut, data.heights);
@@ -217,11 +216,6 @@ export function pavement(
       const { x, y } = laid;
       if (!added.flat().some((p) => p.x0 < x + 90 && p.x1 > x - 90 && p.z0 < y + 90 && p.z1 > y - 90)) return;
       relaid(this.move(x, y, crossing));
-    },
-    /** Adds the streets outside the district, on the ground that is there. */
-    outside(streets: { walks: Point[][][]; roads: Point[][][] }, ground: Level) {
-      level = ground;
-      this.extend(streets.walks, streets.roads);
     },
     dispose() {
       leave();

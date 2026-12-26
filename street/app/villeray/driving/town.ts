@@ -1,6 +1,6 @@
 import { inside, ringBounds, type Point } from "../geo.ts";
 import { pavementHeight, sidewalkRise } from "../slabs.ts";
-import { covers as onGrid, type Heights } from "../grid.ts";
+import { covers as onGrid, owns, type Heights } from "../grid.ts";
 import { obstacles, type Obstacles, type Post, type Wall } from "./obstacles.ts";
 
 type Rings = Point[][];
@@ -53,8 +53,8 @@ export type Beyond = {
   /** Whether a place lies out there. */
   holds(x: number, z: number): boolean;
   ground(x: number, z: number): number;
-  /** How far one can go from the middle of the map, east and south. */
-  reach: Point;
+  /** Whether nobody can go there: open water, or the end of the city. */
+  closed(x: number, z: number): boolean;
 };
 // Metres before its end where a car stops if there is nothing beyond the map.
 const edge = 8;
@@ -114,7 +114,7 @@ export function drivenTown(
   /** Whether nothing is known of a place. */
   const off = (x: number, z: number) => {
     const land = beyond();
-    return land ? Math.abs(x) > land.reach[0] || Math.abs(z) > land.reach[1] : !onGrid(plan.heights, x, z, edge);
+    return land ? !onGrid(plan.heights, x, z) && land.closed(x, z) : !onGrid(plan.heights, x, z, edge);
   };
   return {
     solid,
@@ -195,9 +195,9 @@ export function wholeTown(
 ) {
   type Sheet = { town: DrivenTown; heights: Heights; closed: (x: number, z: number) => boolean };
   const maps = new Set<Sheet>();
-  const onMap = (x: number, z: number) => {
-    for (const { heights } of maps) if (onGrid(heights, x, z)) return true;
-    return false;
+  /** The heights of the map whose ground a place is on, or that at least knows them. */
+  const mapAt = (x: number, z: number, has = owns) => {
+    for (const { heights } of maps) if (has(heights, x, z)) return heights;
   };
   const some = (ask: (map: Sheet) => boolean) => {
     for (const map of maps) if (ask(map)) return true;
@@ -217,7 +217,7 @@ export function wholeTown(
     },
     closed(x: number, z: number) {
       const land = beyond();
-      const off = !some(({ heights }) => onGrid(heights, x, z, edge)) && (!land || Math.abs(x) > land.reach[0] || Math.abs(z) > land.reach[1]);
+      const off = land ? !mapAt(x, z) && land.closed(x, z) : !some(({ heights }) => onGrid(heights, x, z, edge));
       return off || some(({ closed }) => closed(x, z));
     },
     approach(x: number, z: number) {
@@ -230,15 +230,12 @@ export function wholeTown(
     roofed: (x: number, z: number) => some(({ town }) => town.roofed(x, z)),
     paved: (x: number, z: number) => some(({ town }) => town.paved(x, z)) && !some(({ town }) => town.roofed(x, z)),
     level(x: number, z: number) {
-      const land = onMap(x, z) ? undefined : beyond();
-      if (land) return land.ground(x, z);
-      let ground = 0;
-      for (const { heights } of maps)
-        if (onGrid(heights, x, z)) {
-          ground = pavementHeight(heights, x, z);
-          break;
-        }
-      return ground + (walk(x, z) ? sidewalkRise : 0);
+      const rise = walk(x, z) ? sidewalkRise : 0,
+        own = mapAt(x, z),
+        land = own ? undefined : beyond();
+      if (land) return land.ground(x, z) + rise;
+      const map = own ?? mapAt(x, z, onGrid);
+      return (map ? pavementHeight(map, x, z) : 0) + rise;
     },
   };
 }

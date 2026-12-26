@@ -1,4 +1,4 @@
-import { covers, type Heights } from "./grid.ts";
+import { covers, owns, type Heights } from "./grid.ts";
 import { pavementHeight } from "./slabs.ts";
 
 /** Metres from the edge of a map up to which its ground is known in detail. */
@@ -8,11 +8,15 @@ const edge = 18;
 export function wholeGround() {
   const maps: Heights[] = [];
   let outer: ((x: number, z: number) => number) | undefined;
-  /** Where nothing is known, the nearest height of a map that is up. */
-  const beyond = (x: number, z: number) => (outer ? outer(x, z) : maps.length ? pavementHeight(maps[0], x, z) : 0);
-  /** The height where a map that is up knows it. */
+  /** Outside the ground of the maps that are up. Without a plain city, the nearest height that one of them knows. */
+  const beyond = (x: number, z: number) => {
+    if (outer) return outer(x, z);
+    const map = maps.find((one) => covers(one, x, z, edge)) ?? maps[0];
+    return map ? pavementHeight(map, x, z) : 0;
+  };
+  /** The height of ground that is on a map that is up. */
   const known = (x: number, z: number) => {
-    const map = maps.find((one) => covers(one, x, z, edge));
+    const map = maps.find((one) => owns(one, x, z));
     return map && pavementHeight(map, x, z);
   };
   return {

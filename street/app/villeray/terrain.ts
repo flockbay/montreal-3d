@@ -3,12 +3,13 @@ import { cellsOf, middleOf, step, type Heights } from "./grid.ts";
 
 const span = 32;
 
-/** The corners of a square of `wide` by `high` cells of the grid. */
-function cells(wide: number, high: number, stride: number) {
+/** The corners of a square of `wide` by `high` cells of the grid, or of those among them that are `kept`. */
+function cells(wide: number, high: number, stride: number, kept: (i: number, j: number) => boolean = () => true) {
   const index = new Uint32Array(wide * high * 6);
   let at = 0;
   for (let j = 0; j < high; j++)
     for (let i = 0; i < wide; i++) {
+      if (!kept(i, j)) continue;
       const a = j * stride + i,
         b = a + stride;
       index[at++] = a;
@@ -18,11 +19,11 @@ function cells(wide: number, high: number, stride: number) {
       index[at++] = b + 1;
       index[at++] = a + 1;
     }
-  return index;
+  return index.subarray(0, at);
 }
 
 /**
- * The ground in tiles that share one grid. Each reads it from its own first corner on, so the
+ * The ground in tiles that share one grid, as far as it belongs to its map. Each reads it from its own first corner on, so the
  * same short list of corners serves them all.
  */
 export function terrainTiles(heights: Heights) {
@@ -55,7 +56,12 @@ export function terrainTiles(heights: Heights) {
   for (let z = 0; z < rows; z += span)
     for (let x = 0; x < columns; x += span) {
       const first = z * stride + x;
-      const tile = new T.BufferGeometry().setIndex(corners);
+      const { own } = heights;
+      let many = span * span;
+      if (own) for (let j = many = 0; j < span; j++) for (let i = 0; i < span; i++) many += own[(z + j) * columns + x + i];
+      if (!many) continue;
+      const mine = many === span * span ? corners : new T.BufferAttribute(Uint16Array.from(cells(span, span, stride, (i, j) => own![(z + j) * columns + x + i] === 1)), 1);
+      const tile = new T.BufferGeometry().setIndex(mine);
       for (const [name, buffer] of Object.entries(shared))
         tile.setAttribute(name, new T.InterleavedBufferAttribute(buffer, buffer.stride, first * buffer.stride));
       const bounds = new T.Box3();

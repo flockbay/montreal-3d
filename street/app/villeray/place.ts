@@ -9,6 +9,8 @@ import type { Point } from "./geo.ts";
 export type Area = {
   slug: string;
   name: string;
+  /** The quarter that it covers, as the city names it. */
+  quartier: string;
   /** The middle of its map in the city's grid (EPSG:2950): metres east and north. */
   origin: Point;
   /** Metres from west to east and from north to south. */
