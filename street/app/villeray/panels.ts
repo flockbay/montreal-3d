@@ -296,7 +296,7 @@ export function openingMaterial(
 ) {
   // They lie before their own wall, but behind the windows of a front that is drawn in full: a lean
   // that grows with the slant of the wall would bring them through those.
-  const material = new T.MeshLambertMaterial({ polygonOffset: true, polygonOffsetUnits: -6 });
+  const material = new T.MeshLambertMaterial({ polygonOffset: true, polygonOffsetUnits: -2 });
   if (!tiles) return material;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.tiles = { value: tiles };

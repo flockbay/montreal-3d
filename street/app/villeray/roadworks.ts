@@ -431,9 +431,10 @@ export function roadworks(
     const m = new T.MeshLambertMaterial({
       transparent: true,
       depthWrite: false,
+      // Between its steps a mark is straight, and the ground may stand out by a centimetre.
       polygonOffset: true,
       polygonOffsetFactor: -2,
-      polygonOffsetUnits: -8,
+      polygonOffsetUnits: -40,
     });
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, scans, {

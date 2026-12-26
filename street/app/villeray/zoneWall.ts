@@ -114,9 +114,10 @@ export function zoneWall(
     blending: T.CustomBlending,
     blendSrc: T.OneFactor,
     blendDst: T.OneMinusSrcAlphaFactor,
+    // Its glow lies on the street and has to show on the raised sidewalks too.
     polygonOffset: true,
     polygonOffsetFactor: -2,
-    polygonOffsetUnits: -8,
+    polygonOffsetUnits: -60,
     vertexShader: `
       uniform float high, map, pixel;
       attribute vec4 ends, outs; attribute vec2 run; attribute vec3 lowA, lowB;
