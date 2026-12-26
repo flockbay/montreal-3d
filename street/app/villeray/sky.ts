@@ -40,7 +40,8 @@ vec3 skyLight( vec3 d, out float clouds ) {
     float bright = smoothstep( .16, 1.25, light.g );
     light = min( light, vec3( mix( 9., 1.45, skyNow.y ) ) );
     vec2 low = normalize( sunAt.xz + 1e-4 );
-    float towards = .5 + .5 * dot( normalize( d.xz + 1e-4 ), low ), up = clamp( d.y, 0., 1. );
+    // Right across from the sun a rounding below zero has no power, and one such point would blind the light meter.
+    float towards = max( 0., .5 + .5 * dot( normalize( d.xz + 1e-4 ), low ) ), up = clamp( d.y, 0., 1. );
     vec3 own = mix( tones[ 1 ], tones[ 0 ], pow( up, .5 ) );
     own += tones[ 2 ] * pow( towards, 3.5 ) * exp( -up * 5.5 );
     // The sun reaches the clouds on its own side of the sky longest.

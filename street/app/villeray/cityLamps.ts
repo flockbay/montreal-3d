@@ -72,7 +72,9 @@ export function cityLamps(lamps: readonly Lamp[], ground: (x: number, z: number)
     const { x, z, up } = headOf(lamp);
     heads.set([x, ground(lamp[0], lamp[1]) + rise + up - 0.1, z], i * 3);
   });
-  shape.setAttribute("head", new T.InstancedBufferAttribute(heads, 3));
+  const head = new T.InstancedBufferAttribute(heads, 3),
+    heights = heads.filter((_, k) => k % 3 === 1);
+  shape.setAttribute("head", head);
   shape.instanceCount = lamps.length;
   const material = glowMaterial(`
     attribute vec3 head;
@@ -90,6 +92,13 @@ export function cityLamps(lamps: readonly Lamp[], ground: (x: number, z: number)
   mesh.name = "lamp glow";
   return Object.assign(mesh, {
     spill: field.spill,
+    /** Puts out the lamps with these places in the list, such as those that were knocked over. */
+    darken(numbers: ReadonlySet<number>) {
+      if (!field.darken(numbers)) return;
+      // Their glow goes far below the ground.
+      heights.forEach((up, i) => (heads[i * 3 + 1] = numbers.has(i) ? -1e4 : up));
+      head.needsUpdate = true;
+    },
     /**
      * Rolls the light out around the viewer, for some milliseconds at the most. Says whether more
      * of it shows now.

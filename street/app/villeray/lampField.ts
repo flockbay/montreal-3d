@@ -102,6 +102,9 @@ export function lampField(
   for (const lamp of lamps) share(lamp, reach + 3, "lamps");
   // Which tile of the world lies in each place of the picture.
   const held = new Map<string, string>();
+  // Lamps that are out, and the tiles that still show them otherwise.
+  const out = new Set<Lamp>(),
+    stale = new Set<string>();
   const place = (n: number) => ((n % across) + across) % across;
   const sum = new Float64Array(3),
     flow = new Float32Array(tile * tile * 3);
@@ -110,10 +113,12 @@ export function lampField(
     const { lamps, spills } = cell(i, j),
       left = place(i) * tile,
       top = place(j) * tile;
-    held.delete(`${place(i)},${place(j)}`);
+    const spot = `${place(i)},${place(j)}`;
+    if (held.get(spot) !== `${i},${j}`) held.delete(spot);
+    stale.delete(`${i},${j}`);
     flow.fill(0);
     const all = [
-      ...lamps.map((lamp) => ({ ...headOf(lamp), room: reach, add: (x: number, z: number) => shed(lamp, x, z, sum) })),
+      ...lamps.filter((lamp) => !out.has(lamp)).map((lamp) => ({ ...headOf(lamp), room: reach, add: (x: number, z: number) => shed(lamp, x, z, sum) })),
       ...spills.map((spill) => ({ x: spill[0], z: spill[1], room: spillReach, add: (x: number, z: number) => spread(spill, x, z, sum) })),
     ];
     for (const { x, z, room, add } of all) {
@@ -149,10 +154,10 @@ export function lampField(
         picture[to + 3] = half((low[at] * (1 - p) + low[at + 1] * p) * (1 - q) + (low[at + steps] * (1 - p) + low[at + steps + 1] * p) * q);
       }
     }
-    held.set(`${place(i)},${place(j)}`, `${i},${j}`);
+    held.set(spot, `${i},${j}`);
     return [left, top];
   }
-  /** The nearest tile that is missing around a place. */
+  /** The nearest tile that is missing around a place, or else one whose lamps changed, which can wait. */
   function missing(x: number, z: number) {
     const [i0, j0] = [Math.round(x / tile) - across / 2, Math.round(z / tile) - across / 2];
     let best: [number, number] | undefined,
@@ -163,7 +168,9 @@ export function lampField(
         const away = Math.max(Math.abs((i + 0.5) * tile - x), Math.abs((j + 0.5) * tile - z));
         if (away < least) [best, least] = [[i, j], away];
       }
-    return best && { tile: best, away: least - tile / 2 };
+    if (best) return { tile: best, away: least - tile / 2 };
+    for (let i = i0; i < i0 + across; i++)
+      for (let j = j0; j < j0 + across; j++) if (stale.has(`${i},${j}`)) return { tile: [i, j] as [number, number], away: Infinity };
   }
   return {
     /** The near map above the wide one: light flowing east, falling on the ground, flowing south, and the ground's height. */
@@ -179,6 +186,20 @@ export function lampField(
       for (const row of rows) share(row, spillReach, "spills");
       const touched = new Set([...old.map(([key]) => key), ...[...cells].filter(([, { spills }]) => spills.length).map(([key]) => key)]);
       for (const [spot, key] of held) if (touched.has(key)) held.delete(spot);
+    },
+    /**
+     * Puts out the lamps with these places in the list, and lights all others. Their tiles are worked
+     * out anew. The map of the whole district keeps them all: from that far nobody misses one.
+     */
+    darken(numbers: ReadonlySet<number>) {
+      const now = new Set([...numbers].map((n) => lamps[n]));
+      const changed = [...new Set([...now, ...out])].filter((lamp) => now.has(lamp) !== out.has(lamp));
+      for (const lamp of changed) {
+        if (now.has(lamp)) out.add(lamp);
+        else out.delete(lamp);
+        for (const [key, c] of cells) if (c.lamps.includes(lamp)) stale.add(key);
+      }
+      return changed.length > 0;
     },
     /** The map of the whole district, a few lamps at a time. */
     *survey(): Chore {

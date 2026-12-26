@@ -80,3 +80,40 @@ test("the wide map shows every lamp where it stands", () => {
   // The height of the ground keeps the light off the roofs.
   assert.equal(at(best)[3], half(5));
 });
+
+test("a lamp that is knocked over goes out, and its light stays until the new picture is there", () => {
+  const lamps = [
+    [10, 20, 0, 0, 1],
+    [10, 60, 0, 0, 1],
+  ];
+  const field = lampField(lamps, () => 0),
+    { x, z } = headOf(lamps[0]),
+    other = headOf(lamps[1]);
+  settle(field, 0, 0);
+  const lit = read(field, x, z)[1],
+    away = field.missing(500, 0).away;
+  const out = new Set([0]);
+  assert.equal(field.darken(out), true);
+  assert.equal(field.darken(out), false, "nothing new");
+  assert.equal(field.missing(0, 0).away, Infinity, "the picture still reaches as far");
+  assert.equal(field.missing(500, 0).away, away);
+  assert.equal(read(field, x, z)[1], lit);
+  const tiles = settle(field, 0, 0);
+  assert.ok(tiles >= 1 && tiles <= 4, `${tiles} tiles`);
+  assert.ok(read(field, x, z)[1] < 0.1);
+  assert.ok(read(field, other.x, other.z)[1] > 0.95);
+  // A lamp that falls while its tile is being worked out is not forgotten.
+  out.clear();
+  field.darken(out);
+  const half_ = field.fill(...field.missing(0, 0).tile);
+  half_.next();
+  out.add(0);
+  field.darken(out);
+  while (!half_.next().done);
+  settle(field, 0, 0);
+  assert.ok(read(field, x, z)[1] < 0.1);
+  out.clear();
+  field.darken(out);
+  settle(field, 0, 0);
+  assert.equal(read(field, x, z)[1], lit);
+});
