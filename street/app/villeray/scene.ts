@@ -1241,7 +1241,7 @@ export async function start(
       if (opening) return proceed();
       // The margin of the view lasts until the frame after it was sorted anew.
       if (unscreened && (!turned || sight.abrupt || !motion.moving || overdue)) {
-        screenOff(fixed, sight.skyline);
+        screenOff(fixed, sight);
         unscreened = overdue = false;
       } else overdue = unscreened;
       lens.reset();
