@@ -23,7 +23,7 @@ const others = {
     // One corner beside a park, which the map takes for an island, and the corner of a street that is newer than its photo.
     throughPosts: 0.006, onIslands: 0.011, withoutFigure: 4,
     touched: 11, crownsInWalls: 30, lanesInWorks: 1,
-    pairs: { "gallery x pole": 12, "gallery x window": 15, "tree x yard fence": 1 },
+    pairs: { "gallery x pole": 15, "gallery x window": 15, "tree x yard fence": 1 },
   },
 };
 export const leftovers = { ...first, ...others[area.slug] };

@@ -50,6 +50,28 @@ class HouseViewsTest(unittest.TestCase):
         self.assertAlmostEqual(put["computed_compass_angle"], 132, 0)
         self.assertAlmostEqual(np.degrees(np.arccos(camera_rotation(put)[2, 2])), 50, 1)
 
+    def test_a_short_piece_of_a_drive_takes_the_lean_of_the_pieces_around_it(self):
+        def piece(name, start, tilts):
+            return {f"{name}{i}": {**frame(start + i, 30, t), "sequence": name} for i, t in enumerate(tilts)}
+
+        whole = piece("a", 0, [50] * 9)
+        put = hv.oriented_records(whole | piece("b", 200, [51, 0, 0]))
+        for key in ("b1", "b2"):
+            self.assertAlmostEqual(np.degrees(np.arccos(camera_rotation(put[key])[2, 2])), 50, 0)
+        # A piece with no leant photo of its own may belong to an upright camera.
+        for other in (piece("b", 200, [0, 0, 0]), piece("b", 9000, [51, 0, 0])):
+            self.assertEqual(hv.oriented_records(whole | other), whole | other)
+
+    def test_a_photo_solved_far_from_its_own_gps_only_serves_a_home_without_better_ones(self):
+        def shot(north):
+            place = {"geometry": json.dumps({"type": "Point", "coordinates": [-73.6, 45.54]})}
+            return {**frame(1, 30, 0), "model": "none", "camera_type": "spherical", **place, "lon": -73.6, "lat": 45.54 + north / 111_200}
+
+        records = {"good": shot(6), "lost": shot(14)}
+        good, lost = {"id": "good"}, {"id": "lost"}
+        self.assertEqual(hv.trusted([lost, good], records), [good])
+        self.assertEqual(hv.trusted([lost], records), [lost])
+
     def test_a_drive_without_a_steady_lean_keeps_its_records(self):
         records = {f"u{i}": frame(i, 30, 0) for i in range(24)}
         records |= {f"t{i}": frame(100 + i, 30, 30) for i in range(3)}

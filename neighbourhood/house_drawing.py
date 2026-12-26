@@ -116,6 +116,8 @@ class Frame:
                 right = max(marks) + 0.4
         self.extended = [0.0, 0.0]
         self.start, self.stretch = 0.0, 1.0
+        # How much wider the map has this home than the photo.
+        self.wider = 1.0
         if left is not None and right is not None:
             # Grow onto unmapped wall beside the house before squeezing it.
             missing = max(0, right - left - width)
@@ -125,8 +127,9 @@ class Frame:
                 share = min(room[0], max(grown - room[1], min(grown, max(0, -left))))
                 self.extended = [round(share, 2), round(grown - share, 2)]
             total = width + sum(self.extended)
-            if 0.5 < total / (right - left) < 1.25:
-                self.stretch = total / (right - left)
+            self.wider = total / (right - left)
+            if 0.5 < self.wider < 1.25:
+                self.stretch = self.wider
                 self.start = left + self.extended[0] / self.stretch
         elif left is not None and abs(left) < 1.6:
             self.start = left
@@ -948,7 +951,7 @@ def draw(house, reading, level=None):
     }
     for plan in plans.values():
         meet_doors(plan, yard, entrances, (house.get("curb") or 9) * 100 - 30)
-    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.stretch, "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
+    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.wider, "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
 
 
 # Most of a sidewalk lies between the yard and the curb, and no stair lands on it.

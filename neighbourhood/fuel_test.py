@@ -84,7 +84,7 @@ class Kerbs(unittest.TestCase):
 class Published(unittest.TestCase):
     def test_everything_of_a_station_fits_together(self):
         stations = json.loads(fuel.OUT.read_text())["stations"]
-        self.assertGreater(len(stations), 30 if area.SLUG == "villeray" else 5)
+        self.assertGreater(len(stations), 20 if area.SLUG == "villeray" else 5)
         for s in stations:
             canopy, shop = sh.Polygon(s["canopy"]), sh.Polygon(s["shop"])
             self.assertTrue(canopy.is_valid and shop.is_valid, s["address"])

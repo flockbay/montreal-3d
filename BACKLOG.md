@@ -9,7 +9,8 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] [Survey about 150 corners, shops, recent condos, apartment blocks, schools and churches for missing blocks](LEARNINGS.md#corner-survey).
 - [x] Build the common ones, with dormers, arcades and vestibules.
 - [ ] Warm up orange, tan and golden brick. [Four shared corrections failed](LEARNINGS.md#wall-colour) against the phone footage. Try several drives per home next.
-- [ ] Read 50 homes of La Petite-Patrie, drawn by lot, with Opus and with Sonnet: ten with one photo, ten with two to four, thirty with five or more. Compare counts, held-back homes, drawings judged without the model's name, and tokens per home.
+- [x] [Read 50 homes of La Petite-Patrie](LEARNINGS.md#petite-patrie-fifty), drawn by lot, with Opus and with Sonnet: ten with one photo, ten with two to four, thirty with five or more. Compare counts, held-back homes, drawings judged without the model's name, and tokens per home.
+- [ ] Correct the scale of homes with one photo by their surveyed height, so that a width far from the map no longer holds them back.
 - [ ] Check that each drawing shows its own house: score it against its reserved photo and both neighbours.
 - [ ] Draw stairs inside a passage. The survey found one in 135 buildings.
 - [x] [Draw the second façade of corner buildings](LEARNINGS.md#corner-sides) where city photos show it. Cut and rounded corners are still drawn square.

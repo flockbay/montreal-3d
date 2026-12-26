@@ -13,7 +13,7 @@ import shapely as sh
 from scipy.ndimage import distance_transform_edt
 from shapely.affinity import affine_transform
 
-from neighbourhood.area import DATA, E, H, MAP, N, ROOT, W, WORK, local
+from neighbourhood.area import BESIDE, DATA, E, H, MAP, N, ROOT, W, WORK, local
 
 OUT = WORK / "public"
 
@@ -22,9 +22,24 @@ def pixel(x, z):
     return x + W // 2, z + H // 2
 
 
-@lru_cache(None)
 def layer(name, *columns):
-    with sqlite3.connect(f"file:{MAP}?mode=ro", uri=True) as db:
+    """The outlines of the area with their numbers and `columns`."""
+    return rows(MAP, name, *columns)
+
+
+def beside(name, *columns):
+    """The same of the neighbours within sight, for those that do not touch the area."""
+    path = BESIDE / "map.gpkg"
+    return rows(path, name, *columns) if path.exists() else []
+
+
+def in_view(name, *columns):
+    return [*layer(name, *columns), *beside(name, *columns)]
+
+
+@lru_cache(None)
+def rows(path, name, *columns):
+    with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
 
         def unpack(blob):
             offset = 8 + [0, 32, 48, 48, 64][(blob[3] >> 1) & 7]
@@ -76,8 +91,9 @@ def torn_down(roof, streets):
     )
 
 
-def raster(file, step):
-    with rasterio.open(DATA / file) as f:
+def cells(path, step):
+    """The value of a grid at every node of the map, and where it has none."""
+    with rasterio.open(path) as f:
         a = f.read(1)
         px = np.clip(
             (
@@ -95,12 +111,44 @@ def raster(file, step):
         )
         block = a[np.ix_(pz, px)].astype("f")
         bad = (block == f.nodata) | ~np.isfinite(block)
-        if bad.any():
-            nearest = distance_transform_edt(
-                bad, return_distances=False, return_indices=True
-            )
-            block[bad] = block[tuple(nearest[:, bad])]
-        return block
+        if path.parent == BESIDE:
+            # A cut of a neighbour's grid says nothing about what lies past its rim.
+            x, z = np.arange(-W // 2, W // 2 + 1, step) + E, N - np.arange(-H // 2, H // 2 + 1, step)
+            bad |= (x < f.bounds.left) | (x > f.bounds.right)
+            bad |= ((z < f.bounds.bottom) | (z > f.bounds.top))[:, None]
+        return block, bad
+
+
+def ground_at_nodes(step):
+    """The ground at every node: that of the area whose quarter holds the node, else the nearest known.
+
+    Every area has a grid of its own, whose cells lie elsewhere within a metre. A node takes its height
+    from the same grid in every area that shows it, so that two of them meet without a step.
+    """
+    from neighbourhood import seam
+
+    x, z = np.meshgrid(np.arange(-W // 2, W // 2 + 1, step), np.arange(-H // 2, H // 2 + 1, step))
+    block, bad = cells(DATA / "ground.tif", step)
+    others = {p.stem.removeprefix("ground-"): cells(p, step) for p in sorted(BESIDE.glob("ground-*.tif"))}
+    if others:
+        holder = seam.nearest(sh.points(E + x, N - z))
+        # The grid of the quarter that holds a node comes first, then the others in the order of the list.
+        turns = [(slug, holder == i) for i, slug in enumerate(seam.SLUGS)] + [(slug, True) for slug in seam.SLUGS]
+        out, left = np.zeros(x.shape, "f"), np.ones(x.shape, bool)
+        for slug, where in turns:
+            for values, none in ([(block, bad)] if slug == seam.SLUG else []) + ([others[slug]] if slug in others else []):
+                use = left & ~none & where
+                out[use], left[use] = values[use], False
+        block, bad = out, left
+    if bad.any():
+        nearest = distance_transform_edt(bad, return_distances=False, return_indices=True)
+        block[bad] = block[tuple(nearest[:, bad])]
+    return block
+
+
+def as_heights(ground):
+    """Whole centimetres above 50 m, row by row, as the viewer reads them."""
+    return np.round((ground.ravel() - 50) * 100).astype(int).tolist()
 
 
 def canopy_at(coords):
@@ -118,7 +166,7 @@ def canopy_at(coords):
 def build():
     OUT.mkdir(exist_ok=True, parents=True)
     boundary = layer("boundary")[0][0]
-    ground = raster("ground.tif", 8)
+    ground = ground_at_nodes(8)
     tree_data = layer("trees", "DHP", "Essence_fr")
     canopy = canopy_at([(p.x, p.y) for p, *_ in tree_data])
 
@@ -248,7 +296,7 @@ def build():
     }
     record = {
         "buildings": buildings,
-        "heights": np.round((ground.ravel() - 50) * 100).astype(int).tolist(),
+        "heights": as_heights(ground),
         "trees": trees,
         "benches": benches,
         "parks": parks,

@@ -5,6 +5,8 @@ import geopandas as gp
 import shapely as sh
 
 from neighbourhood import cycling as cycle
+from neighbourhood import seam
+from neighbourhood.area import MAP
 
 
 class CyclingTests(unittest.TestCase):
@@ -15,7 +17,7 @@ class CyclingTests(unittest.TestCase):
 
     def test_clipped_lengths_and_dual_directions(self):
         data = gp.read_file(cycle.OUT / "reseau_cyclable.geojson").to_crs(2950)
-        boundary = gp.read_file(cycle.MAP, layer="boundary").geometry.union_all()
+        boundary = seam.view()
         edges = gp.clip(data[data.AVANCEMENT_CODE == "E"], boundary)
         self.assertAlmostEqual(sum(self.stats["metres"].values()), edges.union_all().length, delta=0.1)
         self.assertEqual(len({i for r in self.routes for i in r["ids"]}), len(edges))
@@ -66,7 +68,7 @@ class CyclingTests(unittest.TestCase):
         self.assertEqual(self.by_id[27777]["name"], "Route verte")
 
     def test_display_avoids_roof_interiors(self):
-        roofs = gp.read_file(cycle.MAP, layer="roofs")
+        roofs = gp.read_file(MAP, layer="roofs")
         for row in self.routes:
             path = sh.LineString([(x + 295300, 5045000 - z) for x, z in row["displayPoints"]])
             selected = roofs.iloc[roofs.sindex.query(path, predicate="intersects")]

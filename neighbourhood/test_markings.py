@@ -1,11 +1,18 @@
 import unittest
+from unittest.mock import patch
+
 from neighbourhood import markings as m
+from neighbourhood.district import layer
 import numpy as np
 
 
 class MarkingsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # The crossings of the pilot alone, whether or not a neighbour's are there beside them.
+        cls.enterClassContext(patch.object(m, "in_view", layer))
+        m.pavements.cache_clear()
+        m.junctions.cache_clear()
         cls.junctions = {e["ids"][0]: e for e in m.crossings()}
         m.crop([cls.junctions[i] for i in (509, 609, 229, 343, 344)])
 

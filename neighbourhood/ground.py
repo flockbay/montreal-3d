@@ -21,7 +21,7 @@ from rasterio.windows import Window, from_bounds
 
 from neighbourhood import area
 from neighbourhood.around import clear
-from neighbourhood.district import OUT, E, H, N, W, layer
+from neighbourhood.district import OUT, E, H, N, W, in_view
 from neighbourhood.outskirts import outskirts
 
 PUBLIC = area.PUBLIC
@@ -35,6 +35,8 @@ CITY = 1.4
 GROUND = 0.92
 ROOFS = 0.9
 LAWN = np.array([0.072, 0.125, 0.040], "f")
+# The middle colour of the lawns in the photograph. One for the whole city, so that areas agree where they meet.
+PLAIN_LAWN = np.array([0.07805659, 0.0986892, 0.06772459], "f")
 ASPHALT = np.array([0.088, 0.089, 0.092], "f")
 CONCRETE = np.array([0.33, 0.315, 0.285], "f")
 # What an unmapped lot, lane or yard may be made of, and how bright its photograph is then.
@@ -143,19 +145,20 @@ def photograph(src, x0, z0, x1, z1, scale):
 
 def crowns():
     """Where the laser survey found something tall, on the ground picture's own metres."""
-    with (
-        rasterio.open(area.DATA / "surface.tif") as top,
-        rasterio.open(area.DATA / "ground.tif") as low,
-    ):
-        out = np.zeros((H, W), np.uint8)
-        x = round(top.bounds.left - E + W / 2)
-        z = round(N - top.bounds.top + H / 2)
-        across = slice(max(0, -x), min(top.width, W - x))
-        for row in range(max(0, -z), min(top.height, H - z), 256):
-            window = Window(across.start, row, across.stop - across.start, min(256, top.height - row, H - z - row))
-            part = (top.read(1, window=window) - low.read(1, window=window)) > 2.2
-            put = np.s_[z + row : z + row + part.shape[0], x + across.start : x + across.stop]
-            out[put] = part
+    out = np.zeros((H, W), np.uint8)
+    for folder, tail in [(area.DATA, ""), *((area.BESIDE, p.stem.removeprefix("ground")) for p in sorted(area.BESIDE.glob("ground-*.tif")) if p.stem != f"ground-{area.SLUG}")]:
+        with (
+            rasterio.open(folder / f"surface{tail}.tif") as top,
+            rasterio.open(folder / f"ground{tail}.tif") as low,
+        ):
+            x = round(top.bounds.left - E + W / 2)
+            z = round(N - top.bounds.top + H / 2)
+            across = slice(max(0, -x), min(top.width, W - x))
+            for row in range(max(0, -z), min(top.height, H - z), 256):
+                window = Window(across.start, row, across.stop - across.start, min(256, top.height - row, H - z - row))
+                part = (top.read(1, window=window) - low.read(1, window=window)) > 2.2
+                put = np.s_[z + row : z + row + part.shape[0], x + across.start : x + across.stop]
+                out[put] |= part
     return out
 
 
@@ -296,14 +299,14 @@ def tended(green, hard, parks, drawn, built, known):
 
 def bake(work, destination=OUT):
     around = outskirts(work)
-    lanes = [g for g, _, t in layer("roads", "CATEGORIEC") if t == "Ruelle"]
-    drives = [g for g, _, t in layer("roads", "CATEGORIEC") if t != "Ruelle"]
-    drives += [g for g, _ in layer("intersections")] + around["drives"] + around["lots"]
-    walks = [g for g, _ in layer("sidewalks")] + around["walks"]
+    lanes = [g for g, _, t in in_view("roads", "CATEGORIEC") if t == "Ruelle"]
+    drives = [g for g, _, t in in_view("roads", "CATEGORIEC") if t != "Ruelle"]
+    drives += [g for g, _ in in_view("intersections")] + around["drives"] + around["lots"]
+    walks = [g for g, _ in in_view("sidewalks")] + around["walks"]
     lanes += around["lanes"]
-    roofs = drawn_mask([*(g for g, _ in layer("roofs")), *around["roofs"]])
+    roofs = drawn_mask([*(g for g, _ in in_view("roofs")), *around["roofs"]])
     streets = drawn_mask([*drives, *walks, *lanes])
-    parks = drawn_mask([*(g for g, _ in layer("parks")), *around["parks"]])
+    parks = drawn_mask([*(g for g, _ in in_view("parks")), *around["parks"]])
     lawn, hard, green, seen = survey(streets, roofs, parks, crowns())
 
     # Small scraps of lawn or of pavement are flowerpots, cars and noise.
@@ -330,7 +333,6 @@ def bake(work, destination=OUT):
     # Nothing is a lawn and a street at once, so where both are set the ground is open for water.
     cover = np.dstack([np.maximum(away, holes), np.maximum(coded(street), holes), road])
 
-    typical = np.median(linear(lawn[::7, ::7][green[::7, ::7] > 200]), 0)
     drives, walks, lanes = drawn_mask(drives), drawn_mask(walks), drawn_mask(lanes)
     # Roofs stay clear of the ground beside their walls.
     covered = cv.erode(roofs, np.ones((7, 7), np.uint8))
@@ -343,7 +345,7 @@ def bake(work, destination=OUT):
     for top in range(0, H, 256):
         row = np.s_[top : top + 256]
         part = lambda m: m[row][..., None].astype("f") / 255
-        grass = LAWN * np.clip(linear(lawn[row]) / typical, 0.45, 2.2) ** 0.7
+        grass = LAWN * np.clip(linear(lawn[row]) / PLAIN_LAWN, 0.45, 2.2) ** 0.7
         turf[top // 8 : top // 8 + 32] = cv.resize(grass, (W // 8, 32), interpolation=cv.INTER_AREA)
         grass = grass * stripes[row][..., None]
         grass = grass * (1 - WORN * part(worn)) + SOIL * WORN * part(worn)

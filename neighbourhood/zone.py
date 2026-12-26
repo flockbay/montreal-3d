@@ -15,7 +15,8 @@ import sys
 import numpy as np
 import shapely as sh
 
-from neighbourhood import area
+from neighbourhood import area, seam
+from neighbourhood.district import in_view
 
 DISTRICT = area.PUBLIC / "district/district.bin"
 AROUND = area.PUBLIC / "around/around.bin"
@@ -116,6 +117,8 @@ def build(name, district=DISTRICT, around=AROUND):
     data = read(district)
     boundary = sh.union_all([sh.Polygon(p) for p in data["boundary"]])
     paving = [polygon(r) for kind in ("road", "junction", "walk") for r in data[kind]]
+    # The far half of a street that two areas share is in the files of the other one.
+    paving += [sh.make_valid(seam.local(g)) for table in ("roads", "intersections", "sidewalks") for g, _ in in_view(table)]
     beyond = read(around)
     shape = outline(
         boundary,

@@ -13,7 +13,7 @@ import math
 import numpy as np
 import shapely as sh
 
-from neighbourhood.area import ROOT, WORK, hand
+from neighbourhood.area import AREAS, E, N, ROOT, WORK, hand
 
 # Kinds of paint, as the viewer numbers them.
 KINDS = {
@@ -34,11 +34,23 @@ BAY, EDGE = 2.2, 0.3
 ONE_LANE, TWO_LANES = 2.7, 5.4
 
 
+def noted(kind):
+    """What photographs showed in any area. The numbers of the routes are those of the whole city."""
+    found = []
+    for slug, there in AREAS.items():
+        for note in hand("cycling_seen.json", {}, slug).get(kind, []):
+            if "at" in note:
+                x, z = note["at"]
+                note = note | {"at": [x + there["origin"][0] - E, z + N - there["origin"][1]]}
+            found.append(note)
+    return found
+
+
 def evidence():
     """The cross-sections, and for each route of this area the entry that tells which it has."""
     measured = json.loads((ROOT / "neighbourhood/cycling_seen.json").read_text())
     forms = measured["forms"]
-    seen = hand("cycling_seen.json", {}).get("seen", [])
+    seen = noted("seen")
     known = {i for g in seen for i in g["ids"]}
     return forms, seen + [supposed(r, measured["seen"], forms) for r in routes() if r["id"] not in known]
 
@@ -406,7 +418,7 @@ def crossings(ends):
 def turn_boxes():
     """Green ground in a crossing where riders wait to turn left in two steps, where photographs show it."""
     paint = []
-    for box in hand("cycling_seen.json", {}).get("turns", []):
+    for box in noted("turns"):
         (x, z), h, (long, wide) = box["at"], box["heading"], box["size"]
         c, s = math.cos(h), -math.sin(h)
         paint.append([x - c * long / 2, z - s * long / 2, x + c * long / 2, z + s * long / 2, wide, KINDS["surface"]])

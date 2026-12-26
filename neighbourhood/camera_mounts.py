@@ -18,6 +18,8 @@ SAVED = Path(__file__).with_name("camera_mounts.json")
 STEADY = 20  # leant photos that settle how a camera sits on its car
 AGREED = 0.6  # share of them that must sit alike
 SWAY = 9  # degrees a car leans or turns within one drive
+OUTING = 3_600_000  # milliseconds within which one car keeps its camera as it is
+FEW = 8  # leant photos that settle it over a whole outing
 
 
 def turn(heading):
@@ -26,18 +28,18 @@ def turn(heading):
     return np.array([[c, -s, 0], [0, 0, -1], [s, c, 0]])
 
 
-def mount(drive, tilts):
+def mount(drive, tilts, steady=STEADY):
     """How the camera sits on its car, and how far its measured heading is from the car's compass.
 
     None where too few records of the drive agree.
     """
     leant = [k for k in drive if tilts[k][2, 2] < 0.9]
-    if len(leant) < STEADY:
+    if len(leant) < steady:
         return None
     turns = np.stack([tilts[k] for k in leant])
-    apart = np.degrees(np.arccos(((np.einsum("aij,bij->ab", turns, turns) - 1) / 2).clip(-1, 1)))
-    centre = int(np.argmin(np.median(apart, axis=1)))
-    held = apart[centre] < SWAY
+    between = np.degrees(np.arccos(((np.einsum("aij,bij->ab", turns, turns) - 1) / 2).clip(-1, 1)))
+    centre = int(np.argmin(np.median(between, axis=1)))
+    held = between[centre] < SWAY
     if held.mean() < AGREED:
         return None
     gaps = [
@@ -59,18 +61,34 @@ def by_drive(records):
     return drives
 
 
+def apart(one, other):
+    """Degrees between two rotations."""
+    return math.degrees(math.acos(np.clip((np.sum(one * other) - 1) / 2, -1, 1)))
+
+
+def shared(drive, drives, tilts):
+    """The mount of all the pieces a car recorded around this one, if a photo of its own confirms it."""
+    times = [int(m["captured_at"]) for m in drive.values()]
+    outing = {
+        k: m for d in drives.values() for k, m in d.items()
+        if min(times) - OUTING < int(m["captured_at"]) < max(times) + OUTING
+    }
+    seat = mount(outing, tilts, FEW)
+    return seat if seat and any(apart(tilts[k], seat[0]) <= SWAY for k in drive) else None
+
+
 def remounted(records, seats=None):
     """Give each photo whose recorded tilt left its drive's steady one that tilt back."""
     seats, put = saved() if seats is None else seats, {}
-    for name, drive in by_drive(records).items():
-        tilts = {k: camera_rotation(m) for k, m in drive.items()}
-        seat = seats.get(name) or mount(drive, tilts)
+    drives = by_drive(records)
+    tilts = {k: camera_rotation(m) for d in drives.values() for k, m in d.items()}
+    for name, drive in drives.items():
+        seat = seats.get(name) or mount(drive, tilts) or shared(drive, drives, tilts)
         if not seat:
             continue
         lean, gap = seat
         for k, m in drive.items():
-            off = math.degrees(math.acos(np.clip((np.sum(tilts[k] * lean) - 1) / 2, -1, 1)))
-            if off > SWAY:
+            if apart(tilts[k], lean) > SWAY:
                 heading = (float(m["compass_angle"]) + gap) % 360
                 rotation = cv.Rodrigues(lean.astype(float) @ turn(heading))[0].ravel().tolist()
                 put[k] = {**m, "computed_rotation": json.dumps(rotation), "computed_compass_angle": heading}
