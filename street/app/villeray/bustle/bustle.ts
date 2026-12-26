@@ -1,7 +1,7 @@
 import type { Fleet, Ride } from "../driving/ride.ts";
 import type { Pile } from "../driving/pile.ts";
 import { rounds, type Body } from "../driving/car.ts";
-import type { DrivenTown } from "../driving/town.ts";
+import { covers, type DrivenTown } from "../driving/town.ts";
 import type { Point } from "../geo.ts";
 import type { Figure } from "./crowd.ts";
 import { gear, type Ridden } from "./bicycles.ts";
@@ -37,7 +37,7 @@ const drivers = 260,
 
 /** The life in the streets around someone who drives: traffic, bicycles and people on foot. */
 export function bustle(
-  plan: StreetPlan & { buses: readonly (readonly number[])[] },
+  plan: StreetPlan & { buses: readonly (readonly number[])[]; islands: Point[][][] },
   fleet: Fleet,
   /** The cars that are on their way, not parked. */
   restless: number[],
@@ -80,11 +80,20 @@ export function bustle(
         }
     return false;
   }
-  const network = streets(plan, taken, works);
+  const raised = covers(plan.islands.map(([kerb]) => [kerb]));
+  /** Whether a kerbed island is within so many metres. */
+  const kerbed = (x: number, z: number, room: number) =>
+    raised(x, z) ||
+    raised(x + room, z) ||
+    raised(x - room, z) ||
+    raised(x, z + room) ||
+    raised(x, z - room);
+  const network = streets(plan, (x, z, room) => taken(x, z, room) || kerbed(x, z, room), works);
   const ways = footways(
     plan,
     network,
-    (x, z) => town.under(x, z) === "walk" && !town.solid.posted(x, z, 0.35) && !docked(x, z, 0.3) && !works?.takes(x, z, 0.3),
+    town.paved,
+    (x, z) => !town.solid.posted(x, z, 0.35) && !docked(x, z, 0.3) && !works?.takes(x, z, 0.3),
     works?.barred,
   );
   const cars = traffic(
@@ -104,6 +113,8 @@ export function bustle(
   let spare: number[] = [],
     lanes: { lane: Lane; weight: number }[] = [],
     walks: Footway[] = [],
+    /** Corners nearby whose ways on are still to be worked out. */
+    corners: number[] = [],
     whole = 0,
     started = false;
   const centre = { x: Infinity, z: Infinity };
@@ -159,10 +170,8 @@ export function bustle(
       whole += weight;
       lanes.push({ lane, weight });
     }
-    walks = ways
-      .near(x, z, strollers)
-      .map(({ axis, side }) => ways.beside(axis, side))
-      .filter(({ path }) => path.long > 6);
+    walks = ways.near(x, z, strollers).filter(({ path }) => path.long > 6);
+    corners = walks.flatMap(({ ends }) => ends);
   }
   /** Finds a place on the road that nobody looks at, or any place when life begins. */
   function placeFor(kind: "car" | "bicycle", x: number, z: number, sees: Sees | undefined) {
@@ -341,6 +350,8 @@ export function bustle(
         populate(x, z, sees);
         if (models) atStops(x, z);
       }
+      // One corner at a time, so that no frame waits for all of them.
+      if (corners.length) ways.from(corners.pop()!);
       const others: Round[] = [],
         threats: Round[] = [];
       const stands = (

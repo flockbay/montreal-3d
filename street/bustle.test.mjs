@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { colourOf, cycle, turnsAt } from "./app/villeray/bustle/lights.ts";
-import { bend, headingAt, pointAt, path } from "./app/villeray/bustle/path.ts";
+import { bend, headingAt, nearestOn, pointAt, path } from "./app/villeray/bustle/path.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { swerve, traffic } from "./app/villeray/bustle/traffic.ts";
+import { ringBounds } from "./app/villeray/geo.ts";
 
 const life = JSON.parse(
   gunzipSync(readFileSync("public/district/streetlife.bin")),
@@ -205,7 +206,7 @@ test("a car that was pushed aside finds back to its lane", () => {
 });
 
 const plan = JSON.parse(gunzipSync(readFileSync("public/district/district.bin")));
-const { covers } = await import("./app/villeray/driving/town.ts");
+const { covers, drivenTown } = await import("./app/villeray/driving/town.ts");
 const { footways, onWay } = await import("./app/villeray/bustle/footways.ts");
 const { seenAs, walkers } = await import("./app/villeray/bustle/walkers.ts");
 const { solidPosts } = await import("./app/villeray/driving/posts.ts");
@@ -225,15 +226,32 @@ const post = (x, z, room) =>
         ?.some(([u, v, r]) => Math.hypot(u - x, v - z) < r + room),
     ),
   );
-const open = (x, z) => onWalk(x, z) && !post(x, z, 0.35);
-const feet = footways(life, town, open);
+const houses = new Map();
+for (const b of plan.buildings) {
+  const [x0, z0, x1, z1] = ringBounds(b.rings);
+  for (let i = Math.floor(x0 / 32); i * 32 <= x1; i++)
+    for (let j = Math.floor(z0 / 32); j * 32 <= z1; j++)
+      houses.set(`${i},${j}`, [...(houses.get(`${i},${j}`) ?? []), b]);
+}
+const city = () =>
+  drivenTown(
+    { ...plan, unwalked: life.unwalked },
+    (x, z) => houses.get(`${Math.floor(x / 32)},${Math.floor(z / 32)}`) ?? [],
+    solidPosts(life, plan.trees),
+  );
+const { paved } = city();
+const feet = footways(life, town, paved, (x, z) => !post(x, z, 0.35));
+/** Medians, traffic islands and what else the roadway closes around. */
+const onIsland = covers([
+  ...life.islands.map(([kerb]) => [kerb]),
+  ...life.unwalked.map((n) => plan.walk[n]),
+]);
 
 test("sidewalks are walked beside the road and around what stands there", () => {
   let off = 0,
     hit = 0,
     all = 0;
-  for (const { axis, side } of feet.near(264, -267, 500)) {
-    const way = feet.beside(axis, side);
+  for (const way of feet.near(264, -267, 500)) {
     for (let s = 0; s < way.path.long; s += 1) {
       const [x, z] = onWay(way, s, false);
       all++;
@@ -242,8 +260,47 @@ test("sidewalks are walked beside the road and around what stands there", () => 
     }
   }
   if (process.env.SHOW) console.log({ all, off, hit });
-  assert.ok(off / all < 0.06, `${off} of ${all} metres off the sidewalk`);
+  assert.ok(off / all < 0.01, `${off} of ${all} metres off the sidewalk`);
   assert.ok(hit / all < 0.004, `${hit} of ${all} through a post`);
+});
+
+test("no sidewalk runs along an island in the roadway", () => {
+  let along = 0,
+    island = 0,
+    bare = 0;
+  for (const { path: line } of feet.near(0, 0, 5000))
+    for (let s = 0; s < line.long; s += 1) {
+      const [x, z] = pointAt(line, s);
+      along++;
+      if (onIsland(x, z)) island++;
+      if (!paved(x, z)) bare++;
+    }
+  if (process.env.SHOW) console.log({ along, island, bare });
+  assert.ok(along > 140000, `${along} m of sidewalk`);
+  assert.ok(island < 60, `${island} m on islands`);
+  assert.ok(bare / along < 0.01, `${bare} m without pavement`);
+});
+
+test("people cross over a painted crosswalk, and halt only on the islands it passes", () => {
+  const ends = new Set(life.crosswalks.flatMap((c) => [c[0], c.at(-1)]).map(String));
+  const legs = new Set();
+  let ways = 0;
+  life.axes.forEach((_, axis) => {
+    for (let k = 0; k < 4; k++)
+      for (let on of feet.from(axis * 4 + k)) {
+        if (!on.way.across) continue;
+        ways++;
+        const first = on.way;
+        for (; on.then; on = on.then)
+          assert.ok(on.way.ends[on.back ? 0 : 1] === -1 && on.then.way.across);
+        const last = on.way.ends[on.back ? 0 : 1];
+        assert.ok(last >= 0, "ends on a sidewalk");
+        for (const p of [...first.path.points, ...on.way.path.points])
+          if (ends.has(String(p))) legs.add(String(p));
+      }
+  });
+  assert.ok(ways > 1500, `${ways} ways across`);
+  assert.ok(legs.size / ends.size > 0.9, `${legs.size} of ${ends.size} ends in use`);
 });
 
 function stroll(seconds, seed, each) {
@@ -263,8 +320,7 @@ function stroll(seconds, seed, each) {
   }
   const walks = feet.near(264, -267, 110);
   for (let i = 0; i < 40; i++) {
-    const { axis, side } = walks[Math.floor(luck() * walks.length)],
-      way = feet.beside(axis, side);
+    const way = walks[Math.floor(luck() * walks.length)];
     people.add(i, i % 16, way, luck() * way.path.long, luck() < 0.5);
   }
   const dt = 1 / 30;
@@ -306,8 +362,7 @@ test("people cross with the light, and cars let them", () => {
 test("a walker jumps out of the way of a car on the sidewalk", () => {
   for (const pace of [6, 14, 22]) {
     const people = walkers(feet, dice(4));
-    const { axis, side } = feet.near(264, -267, 100)[0];
-    const way = feet.beside(axis, side);
+    const [way] = feet.near(264, -267, 100);
     const w = people.add(0, 0, way, way.path.long * 0.5, false);
     const from = [w.x, w.z],
       c = Math.cos(w.heading),
@@ -333,7 +388,6 @@ test("a walker jumps out of the way of a car on the sidewalk", () => {
 });
 
 const { bustle } = await import("./app/villeray/bustle/bustle.ts");
-const { drivenTown } = await import("./app/villeray/driving/town.ts");
 const { ride } = await import("./app/villeray/driving/ride.ts");
 const { pileup } = await import("./app/villeray/driving/pile.ts");
 
@@ -376,11 +430,7 @@ function lively(seed) {
       return found;
     },
   };
-  const ground = drivenTown(
-    plan,
-    () => [],
-    solidPosts(life, plan.trees),
-  );
+  const ground = city();
   const restless = life.cars.flatMap((c, n) => (c[5] ? [n] : []));
   const before = rows.slice();
   const all = bustle(
@@ -468,6 +518,42 @@ test("the streets fill up around a driver, and are as before when the game ends"
   }
   all.rest();
   assert.deepEqual([...rows], [...before]);
+});
+
+test("nobody walks or rides on a median or in the roadway", () => {
+  const road = covers([...plan.road, ...plan.junction]);
+  // Crossings, and the sidewalks that go on after the mouth of a lane.
+  const ways = feet.near(0, 0, 5000).map(({ path }) => path);
+  life.axes.forEach((_, axis) => {
+    for (let k = 0; k < 4; k++)
+      for (let on of feet.from(axis * 4 + k))
+        for (; on; on = on.then) ways.push(on.way.path);
+  });
+  // Saint-Laurent twice, Crémazie, Papineau, Christophe-Colomb.
+  for (const [x, z] of [[-600, 720], [120, 1040], [40, -1060], [-1840, 1010], [-240, -360]]) {
+    const { all } = lively(17);
+    all.start(x, z);
+    const near = ways.filter(({ points }) => points.some(([u, v]) => Math.hypot(u - x, v - z) < 130));
+    let seen = 0,
+      island = 0,
+      roadway = 0;
+    for (let t = 0; t < 90; t += 1 / 15) {
+      all.advance(1 / 15, x, z, undefined, unseen);
+      if (Math.round(t * 15) % 15) continue;
+      for (const f of all.figures()) {
+        seen++;
+        const raised = onIsland(f.x, f.z);
+        if (!raised && (f.riding || !road(f.x, f.z) || paved(f.x, f.z))) continue;
+        if (!f.riding && near.some((way) => nearestOn(way, f.x, f.z).off < 0.8)) continue;
+        if (raised) island++;
+        else roadway++;
+      }
+    }
+    if (process.env.SHOW) console.log({ x, z, seen, island, roadway });
+    assert.ok(seen > 2500, `${seen} looks at people around ${x}, ${z}`);
+    assert.ok(island / seen < 0.004, `${island} of ${seen} on islands around ${x}, ${z}`);
+    assert.ok(roadway / seen < 0.01, `${roadway} of ${seen} in the roadway around ${x}, ${z}`);
+  }
 });
 
 test("nobody appears where someone looks", () => {

@@ -26,7 +26,7 @@ import { walkLeft } from "./bustle/lights";
 import type { Passer } from "./driving/passing";
 import { crowd, type Crowd } from "./bustle/crowd";
 import { signalLamps } from "./bustle/lamps";
-import type { DrivenTown } from "./driving/town";
+import { covers, type DrivenTown } from "./driving/town";
 import { light, lightThings, tumble, type Light, type Spot, type StreetThing } from "./driving/loose";
 import type { Body } from "./driving/car";
 import { bikeShare } from "./stations";
@@ -210,7 +210,10 @@ export function streetLife(
   async function dress(winter: boolean) {
     snowy = winter;
     if (!solid || !cars) return;
-    if (!known.has(winter)) known.set(winter, worksOf(winter, solid.axes, names, signal));
+    if (!known.has(winter)) {
+      const raised = covers(solid.islands.map(([kerb]) => [kerb]));
+      known.set(winter, worksOf(winter, solid.axes, names, raised, signal));
+    }
     const now = await known.get(winter)!;
     if (!yards) {
       const made = await worksites(ground, snow, mirror, phone);

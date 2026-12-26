@@ -38,6 +38,8 @@ REACH = 12.0
 FELLED = 3.0
 # A tree or a pole at the edge of a back lane leaves room to pass.
 VERGE = 1.0
+# Pavement that is nowhere wider than this is the kerb of a verge or a ramp.
+KERB = 0.9
 
 
 def outline(rings):
@@ -111,6 +113,133 @@ def single_lanes(axes, islands):
             axis[7:8] = [kept]
             narrowed += 1
     return narrowed
+
+
+def unwalked(district, life):
+    """Numbers of the sidewalk outlines along which nobody walks: on islands, and mere kerbs.
+
+    The city draws the pavement of a median or a traffic island like that of a block. The roadway
+    closes around both, but only a block has a house or a park.
+    """
+    road = union(district["road"] + district["junction"] + life["gaps"]).buffer(0.05).buffer(-0.05)
+    walks = [outline(r) for r in district["walk"]]
+    frame = sh.box(*sh.union_all([road, *walks]).bounds).buffer(50)
+    homes = sh.STRtree(
+        [outline(b["rings"]).representative_point() for b in district["buildings"]]
+        + [sh.Point(p[1:3]) for p in district.get("parks", [])]
+    )
+    islands = [
+        g for g in sh.get_parts(frame.difference(road))
+        if not g.intersects(frame.exterior) and not len(homes.query(g, predicate="contains"))
+    ]
+    tree = sh.STRtree(islands)
+    kerb = lambda w: 2 * sh.maximum_inscribed_circle(w, tolerance=0.02).length < KERB
+    return [
+        i for i, w in enumerate(walks)
+        if w.area and kerb(w) or sum(w.intersection(islands[j]).area for j in tree.query(w, predicate="intersects")) > max(w.area, 0.01) / 2
+    ]
+
+
+def painted_crosswalks(life, signs):
+    """The middle lines of the painted crosswalks, from the first stripe to the last."""
+    middle = lambda r: ((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)
+    lines, seen = [], []
+    for c in signs["crossings"]:
+        seen += [middle(r) for r in c["lines"]]
+        if c["kind"] == "parallel":
+            (a, b), (p, q) = (np.array(r[:4]).reshape(2, 2) for r in c["lines"])
+            if np.dot(b - a, q - p) < 0:
+                p, q = q, p
+            lines.append(((a + p) / 2, (b + q) / 2))
+        else:
+            rows = np.array([middle(r) for r in c["lines"]])
+            far = np.abs((rows[:, None] - rows[None])).sum(-1)
+            i, j = np.unravel_index(far.argmax(), far.shape)
+            lines.append((rows[i], rows[j]))
+    # Stripes 1.2 m apart that lie the same way, in one straight row, belong to one crosswalk.
+    stripes = [r for r in life["paint"] if r[4] == 0.6 and 2.6 < np.hypot(r[2] - r[0], r[3] - r[1]) < 3.2]
+    ways = [np.subtract(r[2:4], r[:2]) / np.hypot(r[2] - r[0], r[3] - r[1]) for r in stripes]
+    spots = [sh.Point(middle(r)) for r in stripes]
+    tree = sh.STRtree(spots)
+    free = set(range(len(spots)))
+    while free:
+        row, queue, along = [], [min(free)], None
+        free.remove(queue[0])
+        while queue:
+            i = queue.pop()
+            row.append(i)
+            for j in tree.query(spots[i], predicate="dwithin", distance=1.3):
+                gap = spots[i].distance(spots[j])
+                if j not in free or gap < 1.1 or abs(ways[i] @ ways[j]) < 0.95:
+                    continue
+                link = np.subtract(spots[j].coords[0], spots[i].coords[0]) / gap
+                if along is None or abs(link @ along) > 0.95:
+                    along = link
+                    free.remove(j)
+                    queue.append(int(j))
+        if len(row) > 2:
+            rows = np.array([spots[i].coords[0] for i in row])
+            far = np.hypot(*(rows[:, None] - rows[None]).T)
+            i, j = np.unravel_index(far.argmax(), far.shape)
+            lines.append((rows[i], rows[j]))
+    # Two thin lines side by side.
+    thin = [np.array(r[:4]).reshape(2, 2) for r in life["paint"] if r[4] == 0.2 and np.hypot(r[2] - r[0], r[3] - r[1]) > 3]
+    for (a, b), (p, q) in zip(thin, thin[1:]):
+        if 2.5 < np.hypot(*(p - a)) < 2.9 and 2.5 < np.hypot(*(q - b)) < 2.9:
+            lines.append(((a + p) / 2, (b + q) / 2))
+    return lines
+
+
+def crosswalks(district, life, signs):
+    """Where people cross at a painted crosswalk: from pavement to pavement, with halts on islands."""
+    out = set(unwalked(district, life))
+    islands = whole(life["islands"])
+    asphalt = union(district["road"] + district["junction"] + life["gaps"]).buffer(0.05).buffer(-0.05).difference(islands)
+    pavement = union([r for i, r in enumerate(district["walk"]) if i not in out]).difference(islands)
+    sh.prepare(asphalt), sh.prepare(pavement)
+
+    def reach(a, b, most):
+        """The first place on the pavement beyond the end of a line, or nothing."""
+        way = (b - a) / np.hypot(*(b - a))
+        for t in np.arange(-1.5, most, 0.1):
+            if pavement.contains(sh.Point(b + way * t)):
+                return b + way * (t + 0.3)
+        return None
+
+    def halts(a, b):
+        """The middles of the islands between two places on the pavement."""
+        n = max(1, int(np.hypot(*(b - a)) / 0.1))
+        spots = a + (b - a) * np.linspace(0, 1, n + 1)[:, None]
+        rows = sh.points(spots)
+        raised = np.flatnonzero(~(sh.contains(asphalt, rows) | sh.contains(pavement, rows)))
+        groups = np.split(raised, np.flatnonzero(np.diff(raised) > 1) + 1)
+        return [spots[g].mean(0) for g in groups if len(g) > 6]
+
+    whole_ones, halves = [], []
+    for a, b in painted_crosswalks(life, signs):
+        if np.hypot(*(b - a)) < 2:
+            continue
+        near = [reach(b, a, 5), reach(a, b, 5)]
+        if near[0] is not None and near[1] is not None:
+            whole_ones.append([near[0], *halts(*near), near[1]])
+        elif near[0] is not None:
+            halves.append((near[0], a, b))
+        elif near[1] is not None:
+            halves.append((near[1], b, a))
+    joined = set()
+    for i, (start, _, end) in enumerate(halves):
+        for j, (last, _, other) in enumerate(halves[:i]):
+            if np.hypot(*(end - other)) < 9 and np.hypot(*(start - last)) > 8:
+                joined |= {i, j}
+                whole_ones.append([start, (end + other) / 2, last])
+    # Painted on one carriageway only, it goes straight on over the other.
+    for i, (start, a, end) in enumerate(halves):
+        if i in joined or asphalt.contains(sh.Point(end + (end - a) / np.hypot(*(end - a)) * 1.5)):
+            continue
+        last = reach(a, end, 22)
+        if last is not None:
+            whole_ones.append([start, *halts(start, last), last])
+    return [[[round(float(v), 2) for v in p] for p in line] for line in whole_ones]
 
 
 class Ways:
@@ -318,6 +447,14 @@ def footprint(car, long=4.5, wide=1.8):
     return sh.Polygon([p + u + v, p + u - v, p - u - v, p - u + v])
 
 
+def clear_cars(life):
+    """Leaves out the cars that would stand on an island, and says how many."""
+    islands = whole(life["islands"])
+    kept = [r for r in life["cars"] if footprint(r).intersection(islands).area <= 1]
+    out, life["cars"] = len(life["cars"]) - len(kept), kept
+    return out
+
+
 def clear_trees(trees, records, ways, raised=()):
     """New places, and the numbers of the trees that have none."""
     beds = {i: shape for shape, those in raised for i in those}
@@ -412,6 +549,7 @@ def correct(district, life, signs, forest, yard, records):
     lanes = sh.union_all([lane(a, v) for a in life["axes"] for v in middles(a)])
     raised = raise_islands(life, district["trees"], records, lanes)
     report["islands"] = len(raised)
+    report["cars"] = clear_cars(life)
     ways = Ways(district, life)
     moved, out = clear_trees(district["trees"], records, ways, raised)
     for i, (_, q) in moved.items():
@@ -457,6 +595,10 @@ def correct(district, life, signs, forest, yard, records):
     report["bollards"] = dict(out=len(life["bollards"]) - len(posts))
     life["bollards"] = posts
     report["poles"] = dict(moved=tally(w for _, w, _ in clear_poles(life["poles"], ways)))
+    life["unwalked"] = unwalked(district, life)
+    report["unwalked"] = len(life["unwalked"])
+    life["crosswalks"] = crosswalks(district, life, signs)
+    report["crosswalks"] = len(life["crosswalks"])
     return report
 
 

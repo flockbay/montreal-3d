@@ -1,6 +1,8 @@
 "use client";
 import { recall } from "./keepsake";
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -12,6 +14,7 @@ import { frontHeight, search, type Place, type Point } from "./geo";
 import { frontDoor, startSpot } from "./landing";
 import { gazeNow } from "./driving/gaze";
 import { isQuiet, setQuiet } from "./driving/quiet";
+import { keptRadio, onRadio, turnRadio } from "./driving/radio/knob";
 import { start, type Dials, type Helmed, type Scene } from "./scene";
 import {
   evidenceLabel,
@@ -32,6 +35,8 @@ import {
 import { seasonalLink, seasons, seasonFrom, type Season } from "./seasons";
 import s from "./map.module.css";
 
+const Radio = lazy(() => import("./driving/radio/Radio"));
+
 const icons = {
   summer:
     "M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
@@ -51,6 +56,7 @@ const icons = {
   leave: "M14 4h5v16h-5 M4 12h10 M10 8l4 4-4 4",
   sound: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z M15.5 9a4.2 4.2 0 0 1 0 6 M18 6.5a7.8 7.8 0 0 1 0 11",
   silent: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z M16 9.5l5 5 M21 9.5l-5 5",
+  radio: "M4 9h16v10.5H4z M7 9l9.5-5 M17 14.2a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0 M7 12.5h2.5 M7 16h2.5",
   view: "M3 8.5h11v9H3z M14 11.5l7-3v9l-7-3",
   pause: "M8 5v14 M16 5v14",
   info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 11v6 M12 7v.5",
@@ -154,6 +160,8 @@ function Button({ on, sign }: { on: Helmed["device"]; sign: string }) {
     brake: ["L2", "LT"],
     gas: ["R2", "RT"],
     view: ["R1", "RB"],
+    back: ["L1", "LB"],
+    radio: ["◂", "◂"],
     horn: ["L3", "LS"],
     behind: ["R3", "RS"],
   }[sign]!;
@@ -188,6 +196,7 @@ const deeds: [deed: string, keys: string[], sign: string][] = [
   ["Change camera", ["V"], "view"],
   ["Look back", ["C"], "behind"],
   ["Horn", ["H"], "horn"],
+  ["Hold for the radio", ["Q"], "radio"],
   ["Get in or out", ["E"], "door"],
 ];
 const paces: [Helmed["gaze"]["speed"], string][] = [
@@ -336,6 +345,9 @@ function Wheel({
                   <Button on={device} sign="view" /> camera
                 </span>
                 <span>
+                  <Button on={device} sign="radio" /> radio
+                </span>
+                <span>
                   <Button on={device} sign="door" /> get out
                 </span>
               </>
@@ -345,7 +357,7 @@ function Wheel({
                 <kbd>A</kbd>
                 <kbd>S</kbd>
                 <kbd>D</kbd> drive <kbd>Space</kbd> handbrake <kbd>V</kbd>{" "}
-                camera <kbd>H</kbd> horn <kbd>E</kbd> get out
+                camera <kbd>H</kbd> horn <kbd>Q</kbd> radio <kbd>E</kbd> get out
               </>
             )}
           </p>
@@ -430,6 +442,12 @@ export default function Viewer() {
   const [driving, drive] = useState(false);
   // Once someone has driven, the streets are heard on foot as well.
   const [played, play] = useState(false);
+  // The radio is only fetched for whoever turns it on, or left it on.
+  const [tuned, tune] = useState(false);
+  useEffect(() => {
+    if (keptRadio()?.on) tune(true);
+    return onRadio(() => tune(true));
+  }, []);
   const dash = useRef<HTMLOutputElement>(null);
   const [helmed, setHelmed] = useState<Helmed>({
     device: "keys",
@@ -964,7 +982,8 @@ export default function Viewer() {
                 the arrow keys, the space bar for the handbrake, V for another
                 camera and H for the horn. E gets you out, and into another car
                 when you stand beside it. P pauses and shows every key. On a
-                phone, slide a thumb on the pad to steer. A PS5 or Xbox
+                phone, slide a thumb on the pad to steer. Hold Q, or the left
+                arrow of a controller, for live radio from Montréal. A PS5 or Xbox
                 controller works too: connect it and press any button. M turns
                 the sound off and on. Traffic, cyclists and people come out
                 while you drive. They are invented; the streets, lights and
@@ -1423,6 +1442,28 @@ export default function Viewer() {
           </button>
           <Hush />
         </Wheel>
+      )}
+      {driving && scene && !error && !helmed.paused && (
+        <button
+          className={s.radio}
+          title="Radio (hold Q)"
+          aria-label="Radio"
+          onClick={(e) => {
+            e.currentTarget.blur();
+            turnRadio("show");
+          }}
+        >
+          <Icon id="radio" />
+        </button>
+      )}
+      {tuned && (
+        <Suspense>
+          <Radio
+            driving={driving && Boolean(scene) && !helmed.paused}
+            held={helmed.device !== "keys"}
+            sign={(name) => <Button on={helmed.device} sign={name} />}
+          />
+        </Suspense>
       )}
       <div className={s.zoom} hidden={driving}>
         {!walking && (

@@ -507,20 +507,27 @@ export function frontages(
   }
   /** Leaves out what is far thinner than a pixel. `pixel` is its width a metre away. */
   function look(sight: Sight, pixel: number) {
-    for (const { outline, plain, full } of blocks.values())
-      for (const made of [outline, plain, full]) {
-        if (!made?.visible) continue;
-        for (const o of made.children as T.InstancedMesh[]) {
-          const thick = thicknesses.get(o);
-          if (!thick) continue;
-          const { center, radius } = o.boundingSphere!;
-          const least =
-            fineness.share *
-            pixel *
-            Math.max(0, center.distanceTo(sight.eye) - radius);
-          o.count = countAbove(thick, least);
-        }
+    const { x, y, z } = sight.eye,
+      share = fineness.share * pixel;
+    const thin = (made?: T.Object3D) => {
+      if (!made?.visible) return;
+      for (const o of made.children as T.InstancedMesh[]) {
+        const thick = thicknesses.get(o);
+        if (!thick) continue;
+        const { center, radius } = o.boundingSphere!;
+        const dx = center.x - x,
+          dy = center.y - y,
+          dz = center.z - z;
+        const away = Math.sqrt(dx * dx + dy * dy + dz * dz) - radius;
+        const count = countAbove(thick, share * Math.max(0, away));
+        if (count !== o.count) o.count = count;
       }
+    };
+    for (const block of blocks.values()) {
+      thin(block.outline);
+      thin(block.plain);
+      thin(block.full);
+    }
   }
   type Block = {
     x: number;

@@ -125,6 +125,9 @@ function across(contours: T.Vector2[][], p: T.Vector2, m: T.Vector2) {
   return nearest;
 }
 
+/** The height of the ground at a place. */
+export type Level = (x: number, z: number) => number;
+
 type Paved = { box: [x0: number, x1: number, z0: number, z1: number]; parts?: Float32Array[] };
 /**
  * The sidewalks around a place, with their kerbs. What is already `known` of a sidewalk is used
@@ -136,8 +139,9 @@ export function sidewalkGeometry(
   cx: number,
   cz: number,
   known = new Map<Point[][], Paved>(),
+  level?: Level,
 ) {
-  return joined([...sidewalksAround(walks, heights, cx, cz, known)], {
+  return joined([...sidewalksAround(walks, heights, cx, cz, known, level)], {
     position: 3,
     uv: 2,
     normal: 3,
@@ -150,6 +154,7 @@ export function* sidewalksAround(
   cx: number,
   cz: number,
   known: Map<Point[][], Paved>,
+  level: Level = (x, z) => pavementHeight(heights, x, z),
 ) {
   for (const rings of walks) {
     let walk = known.get(rings);
@@ -164,11 +169,11 @@ export function* sidewalksAround(
       walk.parts = undefined;
       continue;
     }
-    yield (walk.parts ??= sidewalk(rings, heights));
+    yield (walk.parts ??= sidewalk(rings, level));
   }
 }
 /** The points of one sidewalk, their place along it and the way they face. */
-function sidewalk(rings: Point[][], heights: number[]) {
+function sidewalk(rings: Point[][], level: Level) {
   const positions: number[] = [],
     uv: number[] = [];
   const outer = rings[0];
@@ -180,7 +185,7 @@ function sidewalk(rings: Point[][], heights: number[]) {
   const points = contours.flat();
   const [dx, dz] = direction(outer);
   function vertex([x, z, rise, kind]: Vertex) {
-    positions.push(x, pavementHeight(heights, x, z) + rise, z);
+    positions.push(x, level(x, z) + rise, z);
     uv.push(x * dx + z * dz, kind);
   }
   function face(poly: Vertex[]) {

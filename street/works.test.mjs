@@ -12,6 +12,7 @@ import { activeOn, permitsFrom, placed, tradeOf } from "./app/villeray/works/rec
 import { axisPoint } from "./app/villeray/axes.ts";
 import { clears, heavy, inSite, layout, onSite, wallsOf } from "./app/villeray/works/setup.ts";
 import { passing } from "./app/villeray/works/passing.ts";
+import { covers } from "./app/villeray/driving/town.ts";
 import { onGround } from "./app/villeray/stationPlan.ts";
 import { villeray } from "./app/villeray/zone.ts";
 import { leftOver, offOf, plainName, shuts, sitesOf, streetNames } from "./app/villeray/works/places.ts";
@@ -144,6 +145,14 @@ test("names of streets agree however they are written", () => {
   ])
     assert.equal(plainName(a), plainName(b));
   assert.notEqual(plainName("Rue Saint-André"), plainName("Rue Saint-Denis"));
+});
+
+test("works beside a kerbed island end there, and close that side to cars", () => {
+  const wall = (x, z) => Math.abs(z) < 1.2;
+  const { sites } = sitesOf(listed({ impacts: [{ width: 6, lane: "traffic" }] }), plan, names, () => true, () => false, wall);
+  const [s] = sites;
+  assert.ok(s.outer <= s.right - 1.2 && s.outer > 0, `${s.outer}`);
+  assert.ok(shuts(s, s.side));
 });
 
 test("a site stands on the side of the street where the record has its point", () => {
@@ -365,10 +374,14 @@ test("the crews hold the tool of their job, and step out of the way of a car", (
 const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./public/district/${name}.bin`, import.meta.url))));
 const real = read("streetlife"),
   called = read("streets").names;
+const raised = covers(real.islands.map(([kerb]) => [kerb]));
 for (const [season, least] of [["summer", 60], ["winter", 6]])
   test(`the ${season}'s real works stand in their streets, and the traffic keeps clear of them`, () => {
     const listed = JSON.parse(readFileSync(new URL(`./app/villeray/works/${season}.json`, import.meta.url)));
-    const { sites, left } = sitesOf(listed, real.axes, called, (x, z) => villeray.away(x, z) < 0, (x, z, room) => onGround(x, z, room, (s) => s[season]));
+    const { sites, left } = sitesOf(listed, real.axes, called, (x, z) => villeray.away(x, z) < 0, (x, z, room) => onGround(x, z, room, (s) => s[season]), raised);
+    for (const s of sites)
+      for (let u = s.from; u <= s.to; u++)
+        for (let d = s.inner + 0.2; d < s.outer; d += 0.4) assert.ok(!raised(...axisPoint(s.points, u, offOf(s, d))), s.id);
     assert.ok(sites.length >= least, `${sites.length}`);
     assert.ok(left.length < listed.permits.length * 0.2, `${left.length} left`);
     const known = streetNames(real.axes, called).plain;

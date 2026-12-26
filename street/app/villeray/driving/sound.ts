@@ -4,6 +4,7 @@ import type { Gauges } from "./ride.ts";
 import type { Light } from "./loose.ts";
 import { heardFrom, nearestVoices, type Ear, type Passer } from "./passing.ts";
 import { isQuiet, onQuiet } from "./quiet.ts";
+import { radio } from "./radio/knob.ts";
 import { sounds, type SoundName, type Sounds } from "./sounds.ts";
 import type { Ground } from "./town.ts";
 
@@ -338,7 +339,9 @@ export function carSound(
       glide(horn!.gain.gain, honking ? 0.75 : 0, honking ? 0.006 : 0.02);
       // At rest the street is heard better than at speed.
       quietened = 1 - 0.55 * between(pace, 2, 16) - 0.15 * load;
-      glide(street.gain, quietened, 0.25);
+      // The radio is heard above the car, and most above a car that idles.
+      glide(car.gain, radio.heard ? 0.56 : 1, 0.35);
+      glide(street.gain, quietened * (radio.heard ? 0.7 : 1), 0.25);
     },
     /** What passes and stands around, for an ear at a place. */
     around(dt: number, { x, z, yaw }: Place & { yaw: number }, on: Around) {

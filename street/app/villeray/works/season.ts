@@ -20,12 +20,18 @@ export async function worksOf(
   snowy: boolean,
   axes: Surface["axes"],
   names: readonly Named[],
+  raised: (x: number, z: number) => boolean,
   signal: AbortSignal,
 ): Promise<SeasonWorks> {
   const within = (x: number, z: number) => villeray.away(x, z) < 0;
   const { listed, live } = await worksFor(snowy, kept, within, signal);
-  const { sites } = sitesOf(listed, axes, names, within, (x, z, room) =>
-    onGround(x, z, room, (s) => (snowy ? s.winter : s.summer)),
+  const { sites } = sitesOf(
+    listed,
+    axes,
+    names,
+    within,
+    (x, z, room) => onGround(x, z, room, (s) => (snowy ? s.winter : s.summer)),
+    raised,
   );
   return { sites: sites.map((s) => layout(s, axes)), date: listed.date, live };
 }

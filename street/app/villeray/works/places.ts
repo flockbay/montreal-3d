@@ -23,6 +23,8 @@ export type Site = {
   /** The part of the roadway that is taken, in metres from the kerb of its side. */
   inner: number;
   outer: number;
+  /** An island of the street ends the works, so no car gets past on their side. */
+  island: boolean;
   /** The whole street is closed, and in which blocks. */
   closed: boolean;
   blocks: number[];
@@ -144,6 +146,8 @@ export function sitesOf(
   inZone: (x: number, z: number) => boolean,
   /** Whether something else has its place there, such as rented bicycles. */
   held: (x: number, z: number, room: number) => boolean = () => false,
+  /** Whether a kerbed island is there. */
+  raised: (x: number, z: number) => boolean = () => false,
 ) {
   const { plain, beyond } = streetNames(axes, names);
   const sites: Site[] = [];
@@ -225,12 +229,12 @@ export function sitesOf(
           for (let d = inner; d <= outer; d += 1.2) if (held(...axisPoint(points, s, side * (kerb - d)), 0.4)) return true;
         return false;
       };
-      const free = (m: number) =>
+      const roomy = (m: number) =>
         !sites.some((o) => o.axis === axis && m - metres / 2 < o.to + 14 && m + metres / 2 > o.from - 14);
       let at: number | undefined;
       for (let k = 0; k <= 40 && at === undefined; k++) {
         const m = middle + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 3;
-        if (m - metres / 2 >= first - 0.01 && m + metres / 2 <= last + 0.01 && free(m) && !taken(m)) at = m;
+        if (m - metres / 2 >= first - 0.01 && m + metres / 2 <= last + 0.01 && roomy(m) && !taken(m)) at = m;
       }
       if (at === undefined) {
         // No room of its own: it shares the nearest site of the block.
@@ -242,6 +246,16 @@ export function sitesOf(
         continue;
       }
       const closed = impact.lane === "closed";
+      const kerb = side > 0 ? right : leftward;
+      let free = inner;
+      const start = at - metres / 2;
+      const bare = (d: number) => {
+        for (let u = 0; u <= metres; u++)
+          if (raised(...axisPoint(points, start + u, side * (kerb - d)))) return false;
+        return true;
+      };
+      while (free < outer && bare(free + 0.2)) free += 0.2;
+      const island = free < outer;
       sites.push({
         id: permit.id + (permit.impacts.length > 1 ? "/" + permit.impacts.indexOf(impact) : ""),
         axis,
@@ -253,7 +267,8 @@ export function sitesOf(
         to: at + metres / 2,
         side,
         inner,
-        outer,
+        outer: island ? free : outer,
+        island,
         closed,
         blocks: closed ? (stretch(axis, impact) ?? [axis]) : [],
         walk: impact.walk,
@@ -275,6 +290,7 @@ export const leftOver = (s: Site) => (s.closed ? 0 : s.right + s.left - s.outer)
 /** Whether cars going along the axis (1) or against it (-1) cannot get through. */
 export function shuts(s: Site, way: 1 | -1) {
   if (s.closed) return true;
+  if (s.island && way === flow(s)) return true;
   // Where two cannot pass each other, those on the side of the works take another street.
   const own = s.side > 0 ? s.right : s.left;
   return !s.oneway && s.outer > 0 && way === s.side && (leftOver(s) < double || s.outer > own - 1);
