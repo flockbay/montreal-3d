@@ -128,6 +128,7 @@ export function streetSide(
     view: Outlook | undefined;
   /** Builds what is near the viewer, or shows it. */
   function follow(at: Outlook) {
+    if (signal.aborted) return;
     view = at;
     const { x, z, range, eye, facing, lead, landed } = at;
     rented?.follow(eye);

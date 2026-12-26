@@ -367,13 +367,14 @@ export function* laidStreets(
       turnings.push(t);
     }
     if (arms[n].length < 3) continue;
-    across.forEach((a, i) =>
-      across.slice(i + 1).forEach((b) => {
-        if (a.from === b.from || !cross(a.drive, b.drive)) return;
+    for (const [i, a] of across.entries()) {
+      yield;
+      for (const b of across.slice(i + 1)) {
+        if (a.from === b.from || !cross(a.drive, b.drive)) continue;
         a.crossed.add(b);
         b.crossed.add(a);
-      }),
-    );
+      }
+    }
   }
   if (shut.size) {
     // Nobody goes into a street that they could only leave through a closed one.

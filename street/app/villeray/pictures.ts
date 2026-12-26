@@ -38,10 +38,14 @@ export function hangPictures(render: T.WebGLRenderer) {
   };
 }
 
-/** A smaller copy of a drawing that this renderer made, for the caller to throw away. */
+/** A smaller copy of a drawing that this renderer made, for the caller to dispose of. */
 export function smallCopy(render: T.WebGLRenderer, drawing: T.Texture, width: number, height: number, layers = 0) {
   const made = chip?.render === render && chip.press?.copy(drawing, width, height, layers);
-  return made ? new T.ExternalTexture(made) : undefined;
+  if (!made) return;
+  const small = new T.ExternalTexture(made);
+  // three leaves pictures that it did not make itself on the chip.
+  small.addEventListener("dispose", () => render.getContext().deleteTexture(made));
+  return small;
 }
 
 function forget(texture: T.Texture) {

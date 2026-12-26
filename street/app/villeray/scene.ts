@@ -716,6 +716,7 @@ export async function start(
     controls.delete(part.slug);
     for (const [one, of] of unasked) if (of === part) unasked.delete(one);
     world.remove(part.group);
+    part.side.visible = false;
     const wall = walls.get(part.slug);
     walls.delete(part.slug);
     if (wall) world.remove(wall);

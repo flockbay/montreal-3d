@@ -12,7 +12,7 @@ import { carShade } from "./driving/shade";
 import type { Pile } from "./driving/pile";
 import type { Ride } from "./driving/ride";
 import type { Seat } from "./bustle/seats";
-import { inTurns } from "./breath";
+import { breath, inTurns } from "./breath";
 import { mostFallen } from "./bustle/mishaps";
 import { gathered, usual, type Bustle, type StreetsHere } from "./bustle/bustle";
 import { bicycles } from "./bustle/bicycles";
@@ -296,7 +296,13 @@ export function streetLife(
       return { cars: made, numbers: list.map((_, n) => n) };
     }
     const made = await fetching;
-    return { cars: made, numbers: made.add(list) };
+    const numbers: number[] = [],
+      turn = breath();
+    for (let k = 0; k < list.length; k += 300) {
+      if (turn.due()) await turn.take();
+      numbers.push(...made.add(list.slice(k, k + 300)));
+    }
+    return { cars: made, numbers };
   }
   signal.addEventListener("abort", () => {
     (cars as Fleet | undefined)?.dispose();
