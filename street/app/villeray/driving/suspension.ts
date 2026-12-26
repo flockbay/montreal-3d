@@ -1,15 +1,20 @@
+import { builds, type Build } from "./builds.ts";
 import { spring } from "./springs.ts";
 
 /** What stands on the ground at each wheel: front right, front left, rear right, rear left. */
 export type Four = [number, number, number, number];
-/** How far a wheel moves in its arch. */
-const travel = 0.085;
-
 /** The body of a car on the springs of its four wheels. */
-export function suspension(height: number, pitch: number, roll: number) {
-  const heave = spring(height, 9.6, 0.36),
-    nose = spring(pitch, 9, 0.38),
-    side = spring(roll, 8.6, 0.42);
+export function suspension(height: number, pitch: number, roll: number, build: Build = builds.compact) {
+  const { travel, soft } = build;
+  // Soft springs swing slowly and long. A high weight leans further on them.
+  const pace = soft ** -0.35,
+    calm = soft ** -0.25,
+    lean = soft * (build.high / 0.54);
+  const heave = spring(height, 9.6 * pace, 0.36 * calm),
+    nose = spring(pitch, 9 * pace, 0.38 * calm),
+    side = spring(roll, 8.6 * pace, 0.42 * calm);
+  // As far as the springs let the body tip, along the car and across it.
+  const furthest = (most: number) => most * Math.max(0.6, Math.min(1.45, lean));
   const wheels = [
     spring(height, 45),
     spring(height, 45),
@@ -41,10 +46,12 @@ export function suspension(height: number, pitch: number, roll: number) {
         bank = (fr + br - fl - bl) / (4 * track);
       heave.follow(level, dt);
       // The tail squats under power, the nose dives under the brakes, and the outer side goes down.
-      nose.follow(slope + Math.max(-16, Math.min(12, ahead)) * 0.0024, dt);
-      side.follow(bank - Math.max(-14, Math.min(14, left)) * 0.0066, dt);
-      nose.within(slope - 0.075, slope + 0.075);
-      side.within(bank - 0.11, bank + 0.11);
+      nose.follow(slope + Math.max(-16, Math.min(12, ahead)) * 0.0024 * lean * (1.4 / half), dt);
+      side.follow(bank - Math.max(-14, Math.min(14, left)) * 0.0066 * lean, dt);
+      const dip = furthest(0.075) * Math.min(1, 1.4 / half),
+        tip = furthest(0.11);
+      nose.within(slope - dip, slope + dip);
+      side.within(bank - tip, bank + tip);
       // The body rests on the wheel that has gone all the way up into its arch.
       const lowest = Math.max(
         ...[fr, fl, br, bl].map(

@@ -1,11 +1,13 @@
 import * as T from "three";
 import { carLists } from "./carLists.ts";
-import { carModels, isWheel, parts, scale, stride, unit, type CarModel } from "./carModels.ts";
+import { carModels, isWheel, lateShapes, parts, scale, stride, unit, type CarModel } from "./carModels.ts";
+import { liveries, modelOf } from "./carMix.ts";
 import { shownOnce } from "./pictures.ts";
 import { licencePlates, permits, plateChoice, plateReading } from "./plates.ts";
 import type { Reflections } from "./reflections";
 import type { Sight } from "./sight.ts";
 import { axlesOf } from "./driving/axles.ts";
+import { buildOf } from "./driving/builds.ts";
 import { abreast, dents, grid, most } from "./driving/dents.ts";
 import type { Fleet, Helm } from "./driving/ride.ts";
 
@@ -38,49 +40,72 @@ const rims = ["#c9cbcd", "#a7a9ab", "#8b8d90", "#55575a", "#1b1c1e"];
 /** The model that wears a lamp on its roof when it is a taxi. */
 const taxi = "camry";
 
-const storeWidth = 2048;
+/** Whether a car of that model is a cab, by the seed behind its paint. The same as in the shader. */
+const cabs = 0.12;
+export const isCab = (paint: number) => ((paint % 1) * 37) % 1 < cabs;
 
+const storeWidth = 1024;
+type Mesh = NonNullable<CarModel["levels"]>[0];
+/** A few rows of a picture that go into a larger one. */
+type Parcel = { from: T.DataTexture; into: T.DataTexture; row: number };
+
+function numbers(data: Int16Array | Uint16Array, wide: 1 | 4) {
+  const made = new T.DataTexture(
+    data as Int16Array<ArrayBuffer>,
+    storeWidth,
+    data.length / wide / storeWidth,
+    wide > 1 ? T.RGBAIntegerFormat : T.RedIntegerFormat,
+    wide > 1 ? T.ShortType : T.UnsignedShortType,
+  );
+  made.internalFormat = wide > 1 ? "RGBA16I" : "R16UI";
+  made.needsUpdate = true;
+  return made;
+}
 /** Every model of a level: its vertices, and its triangles padded to the same number. */
-function shapesTexture(models: CarModel[], level: number) {
-  const shapes = models.map((m) => m.levels[level]);
-  const clear = Math.max(...shapes.map((s) => s.clear.length)),
-    count = clear + Math.max(...shapes.map((s) => s.rest.length));
-  const vertices = shapes.reduce((n, s) => n + s.vertices.length / stride, 0);
-  const points = new Int16Array(Math.ceil((vertices * 2) / storeWidth) * storeWidth * 4),
-    corners = new Uint16Array(Math.ceil((count * shapes.length) / storeWidth) * storeWidth);
+function shapeStore(models: CarModel[], level: number) {
+  const rooms = models.map((m) => m.rooms[level]);
+  const clear = Math.max(...rooms.map((r) => r[1])),
+    count = clear + Math.max(...rooms.map((r) => r[2]));
+  const rowsFor = (texels: number) => Math.ceil(texels / storeWidth);
+  /** From the triangles of one model to those of the next, in whole rows. */
+  const pace = rowsFor(count) * storeWidth;
+  // A model that comes later has rows of its own.
   const first: number[] = [];
   let at = 0;
-  shapes.forEach((s, m) => {
+  models.forEach((m, n) => {
+    if (!m.levels) at = rowsFor(at * 2) * (storeWidth / 2);
     first.push(at);
-    points.set(s.vertices, at * stride);
-    corners.set(s.clear, m * count);
-    corners.set(s.rest, m * count + clear);
-    at += s.vertices.length / stride;
+    at += rooms[n][0];
   });
-  const texture = (
-    data: Int16Array | Uint16Array,
-    wide: number,
-    format: T.PixelFormat,
-    type: T.TextureDataType,
-    inside: T.PixelFormatGPU,
-  ) => {
-    const made = new T.DataTexture(
-      data as Int16Array<ArrayBuffer>,
-      storeWidth,
-      data.length / wide / storeWidth,
-      format,
-      type,
-    );
-    made.internalFormat = inside;
-    made.needsUpdate = true;
-    return shownOnce(made);
+  const points = new Int16Array(rowsFor(at * 2) * storeWidth * 4),
+    corners = new Uint16Array(pace * models.length);
+  const listed = (shape: Mesh, into: Uint16Array, from: number) => {
+    into.set(shape.clear, from);
+    into.set(shape.rest, from + clear);
   };
+  models.forEach(({ levels }, m) => {
+    if (!levels) return;
+    points.set(levels[level].vertices, first[m] * stride);
+    listed(levels[level], corners, m * pace);
+  });
+  const kept = { points: shownOnce(numbers(points, 4)), corners: shownOnce(numbers(corners, 1)) };
   return {
-    points: texture(points, 4, T.RGBAIntegerFormat, T.ShortType, "RGBA16I"),
-    corners: texture(corners, 1, T.RedIntegerFormat, T.UnsignedShortType, "R16UI"),
+    ...kept,
     first,
     clear,
     count,
+    pace,
+    /** What has to be sent for a model that has come. */
+    parcels(m: number, shape: Mesh): Parcel[] {
+      const own = new Int16Array(rowsFor((shape.vertices.length / stride) * 2) * storeWidth * 4),
+        list = new Uint16Array(pace);
+      own.set(shape.vertices);
+      listed(shape, list, 0);
+      return [
+        { from: numbers(own, 4), into: kept.points, row: (first[m] * 2) / storeWidth },
+        { from: numbers(list, 1), into: kept.corners, row: (m * pace) / storeWidth },
+      ];
+    },
   };
 }
 
@@ -123,7 +148,11 @@ const vertexHead = `
   uniform highp isampler2D points;
   uniform highp usampler2D corners;
   uniform float winter;
-  uniform int vertexCount, firstVertex[MODELS];
+  uniform int pace, firstVertex[MODELS];
+  uniform float grow[MODELS];
+  // The body of a livery, and in the last number whether its lights are red or also blue.
+  uniform vec4 liveries[MODELS];
+  uniform vec3 coats[MODELS];
   uniform float cladding[MODELS];
   uniform vec2 tints[MODELS];
   uniform vec4 axles[MODELS];
@@ -145,7 +174,7 @@ const vertexHead = `
   // How worn the paint is, and how far the metal moved.
   varying vec2 harm;
   flat varying vec4 rimPaint;
-  flat varying float part, clad, braking, lit, blinking;
+  flat varying float part, clad, braking, lit, blinking, flash;
   ivec4 stored(int n){ return texelFetch(points,ivec2(n%${storeWidth},n/${storeWidth}),0); }
   vec3 swing(vec3 p){
     p.xy=vec2(p.x-p.y*look.z,p.y+p.x*look.z);
@@ -166,10 +195,10 @@ const vertexHead = `
 const wheelParts = Object.values(parts).filter(isWheel);
 const fetchVertex = `
   // Behind the model comes the number of its record of dents.
-  int model=int(look.x)%32, scar=int(look.x)/32, corner=model*vertexCount+gl_VertexID;
+  int model=int(look.x)%32, scar=int(look.x)/32, corner=model*pace+gl_VertexID;
   int slot=(firstVertex[model]+int(texelFetch(corners,ivec2(corner%${storeWidth},corner/${storeWidth}),0).r))*2;
   ivec4 placed=stored(slot),turned=stored(slot+1);
-  vec3 own=vec3(placed.xyz)/${scale}.;
+  vec3 own=vec3(placed.xyz)*grow[model]/${scale}.;
   vec2 fold=vec2(turned.xy)/${unit}.;
   vec3 facing=vec3(fold.x,1.-abs(fold.x)-abs(fold.y),fold.y);
   if(facing.y<0.) facing.xz=(1.-abs(facing.zx))*vec2(facing.x<0.?-1.:1.,facing.z<0.?-1.:1.);
@@ -220,7 +249,7 @@ const fetchVertex = `
       if(abs(still.z)>room[model].y+.012&&still.y>room[model].z*.5&&bent.w>.32) own=vec3(still.x,.6,0.);
     }
   }
-  bool cab=model==taxi&&fract(seed*37.)<.12;
+  bool cab=model==taxi&&fract(seed*37.)<${cabs};
   if(placed.w==${parts.taxi}&&!cab) own=vec3(0.,.5,0.);
   float open=placed.w==${parts.inside}||wheel?0.:1.;
   float cover=winter*open*smoothstep(.3,.8,facing.y)*step(.55,own.y)*step(seed*seed,.72);
@@ -239,7 +268,7 @@ const surfaces = `
   bool scarred=harm.x+harm.y>.004;
   // Lamps break where the car is bent.
   float broken=scarred?smoothstep(.3,.42,harm.x+harm.y*.8):0., cracked=0., gone=0.;
-  if(kind==${parts.paint}&&carPoint.y>=clad){ painted=1.; polish=1.; rough=.42; metal=paint.a; }
+  if(kind==${parts.paint}&&carPoint.y>=clad||kind==${parts.coat}){ painted=1.; polish=1.; rough=.42; metal=paint.a; }
   else if(kind==${parts.paint}||kind==${parts.trim}){ body=vec3(.02); }
   else if(kind==${parts.glass}){ body=vec3(.004,.0055,.0055); rough=.04; polish=1.; }
   else if(kind==${parts.lens}){ body=vec3(.02); rough=.05; polish=1.; }
@@ -273,6 +302,7 @@ const surfaces = `
   else if(kind==${parts.glow}){ body=vec3(.75); rough=.25; }
   else if(kind==${parts.amber}){ body=vec3(.55,.16,.012); rough=.2; polish=1.; }
   else if(kind==${parts.bulb}){ body=vec3(.28,.01,.012); rough=.2; polish=.7; }
+  else if(kind==${parts.beacon}){ body=paint.rgb*.6; rough=.12; polish=1.; }
   else if(kind==${parts.taxi}){ body=vec3(.85,.84,.78); rough=.35; }
   if(scarred){
     vec2 flatly=vec2(carPoint.x+carPoint.z,carPoint.y-carPoint.x*.35);
@@ -284,7 +314,7 @@ const surfaces = `
       gone=step(web.y,(worst-.5)*1.5);
       body=mix(body,vec3(.78,.83,.83),cracked); rough=mix(rough,.55,cracked);
       if(gone>.5){ body=vec3(.012); polish=0.; rough=.9; cracked=0.; }
-    } else if(kind==${parts.lamp}||kind==${parts.glow}||kind==${parts.bulb}||kind==${parts.amber}){
+    } else if(kind==${parts.lamp}||kind==${parts.glow}||kind==${parts.bulb}||kind==${parts.amber}||kind==${parts.beacon}){
       body*=1.-.8*broken; polish*=1.-broken; rough=mix(rough,.8,broken); metal*=1.-broken;
     } else if(kind!=${parts.inside}&&kind!=${parts.tyre}&&kind!=${parts.plate}){
       // Long scratches the way it slid, and rubber or paint of the other one over them.
@@ -337,6 +367,9 @@ function dress(
           marks=vec4(vec2(turned.zw)/${unit}.,tints[model].x>still.x?tints[model].y:.36,cover);
           if(placed.w==${parts.plate}) marks.z=float(plateOf(seed,permits[model],cab));
           paint=paintOf(int(look.y)%32);
+          if(liveries[model].w>.5) paint=vec4(liveries[model].rgb,.05);
+          if(placed.w==${parts.coat}) paint=vec4(coats[model],.05);
+          if(placed.w==${parts.beacon}) paint=liveries[model].w>2.5&&still.z>0.?vec4(.01,.05,.6,0.):vec4(.6,.01,.01,0.);
           float taste=fract(seed*23.);
           // Many drive on plain black steel in winter.
           rimPaint=rimOf(winter>.5&&fract(seed*61.)<.4?${rims.length - 1}:int(taste*taste*${rims.length}.));
@@ -346,6 +379,7 @@ function dress(
           float signs=floor(look.y/32.);
           blinking=signs>1.5?step(.5,fract(beat*1.35+seed)):0.;
           braking=still.x<0.?(mine?helm.z:signs>.5&&signs<1.5?1.:0.):0.;
+          flash=mine?step(.5,fract(beat*2.3+(still.z>0.?.5:0.))):0.;
           clad=cladding[model];`,
       )
       .replace(
@@ -367,7 +401,7 @@ function dress(
     uniform float winter;
     varying vec4 paint; varying vec4 carPoint; varying vec4 marks; varying vec3 arm; varying vec2 harm;
     flat varying vec4 rimPaint;
-    flat varying float part, clad, braking, lit, blinking;
+    flat varying float part, clad, braking, lit, blinking, flash;
     ${creases}
     float lump(vec2 p){
       vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -437,6 +471,7 @@ function dress(
       .replace(
         "#include <emissivemap_fragment>",
         `if(kind==${parts.bulb}||kind==${parts.red}) totalEmissiveRadiance+=vec3(1.,.008,.005)*(2.6*max(braking,blinking*step(carPoint.x,0.))+.08*lit*step(carPoint.x,0.))*(1.-broken);
+         if(kind==${parts.beacon}) totalEmissiveRadiance+=paint.rgb*9.*flash*(1.-broken);
          if(kind==${parts.glow}) totalEmissiveRadiance+=vec3(3.2,3.3,3.5)*lit*(1.-broken);
          if(kind==${parts.lamp}) totalEmissiveRadiance+=vec3(.3)*lit*step(0.,carPoint.x)*(1.-broken);
          if(blinking>.5&&(kind==${parts.amber}||kind==${parts.lamp}&&carPoint.x>0.&&abs(carPoint.z)>.55)) totalEmissiveRadiance+=vec3(2.6,.85,.04)*(1.-broken);`,
@@ -506,12 +541,18 @@ export async function carFleet(
   signal.throwIfAborted();
   const models = carModels(packed);
   const plates = licencePlates();
-  // Twice itself, and those that stand in for it.
-  const standIns = models.map((m, own) => [
-    own,
-    own,
-    ...models.flatMap((other, n) => (other.instead === m.name ? [n] : [])),
-  ]);
+  const numberOf = new Map(models.map((m, n) => [m.name, n]));
+  // Until its shape has come, a car looks like a common one of its kind.
+  const drawnAs = models.map((m, n) => (m.levels ? n : numberOf.get(m.instead!)!));
+  const parcels: (Parcel | (() => void))[] = [];
+  /** Sends one more piece to the graphics chip, so that no picture waits for a whole car. */
+  function unpack(renderer: T.WebGLRenderer) {
+    const next = parcels.shift();
+    if (typeof next === "function") return next();
+    if (!next) return;
+    renderer.copyTextureToTexture(next.from, next.into, null, new T.Vector2(0, next.row));
+    next.from.dispose();
+  }
   const helm = { value: new T.Vector3() },
     rearRolled = { value: 0 },
     hop = { value: new T.Vector4() },
@@ -535,13 +576,24 @@ export async function carFleet(
     if (marks.mended !== whole) looked = -1;
     whole = marks.mended;
   }
-  const levels = models[0].levels.map((_, level) => {
-    const { points, corners, first, clear: glass, count } = shapesTexture(models, level);
+  let sent = -1;
+  const levels = models[0].rooms.map((_, level) => {
+    const store = shapeStore(models, level);
+    const { points, corners, first, clear: glass, count, pace } = store;
     const uniforms = {
       points: { value: points },
       corners: { value: corners },
       firstVertex: { value: first },
-      vertexCount: { value: count },
+      pace: { value: pace },
+      grow: { value: models.map((m) => m.grow ?? 1) },
+      liveries: {
+        value: models.map(({ name }) => {
+          const worn = liveries[name];
+          const { r, g, b } = new T.Color(worn?.body);
+          return new T.Vector4(r, g, b, worn ? (worn.beacons === "both" ? 3 : 1) : 0);
+        }),
+      },
+      coats: { value: models.map(({ name }) => new T.Color(liveries[name]?.coat)) },
       cladding: { value: models.map((m) => m.cladding ?? 0) },
       // Behind the front doors of the larger ones the windows are darker.
       tints: {
@@ -614,7 +666,12 @@ export async function carFleet(
       mesh.name = `cars ${level}${clear ? " glass" : ""}`;
       if (clear) mesh.renderOrder = 5;
       // Those in sight come first. The others only cast shadows.
-      mesh.onBeforeRender = () => void (geometry.instanceCount = counts.seen);
+      mesh.onBeforeRender = (renderer) => {
+        geometry.instanceCount = counts.seen;
+        if (sent === renderer.info.render.frame) return;
+        sent = renderer.info.render.frame;
+        unpack(renderer);
+      };
       // The sharp map only reaches those beside the viewer, which come next.
       mesh.onBeforeShadow = (_render, _object, _camera, light) =>
         void (geometry.instanceCount = light.userData.extent <= nearMap ? counts.near : counts.all);
@@ -626,6 +683,7 @@ export async function carFleet(
       : [layer(0, count, false)];
     return {
       meshes,
+      parcels: store.parcels,
       spot,
       look,
       textures: [points, corners],
@@ -648,8 +706,7 @@ export async function carFleet(
         Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
       // Snow rests on cars with a low seed, never on one that is driven.
       const seed = moving ? 0.87 + luck * 0.12 : luck;
-      const kinds = standIns[model];
-      const shape = kinds[Math.floor(((luck * 53) % 1) * kinds.length)];
+      const shape = numberOf.get(modelOf(models[model].name, Boolean(moving), luck, (name) => numberOf.has(name)))!;
       rows.set(
         [
           x,
@@ -678,6 +735,8 @@ export async function carFleet(
       spot.array[n * 4 + k] = rows[i + k];
       look.array[n * 4 + k] = rows[i + 4 + k];
     }
+    const model = Math.floor(rows[i + 4]);
+    look.array[n * 4] += drawnAs[model] - model;
     if (marks.any()) look.array[n * 4] += 32 * marks.row(i / 8);
   };
   function nearby(x: number, z: number, limit: number, found: number[] = []) {
@@ -697,13 +756,33 @@ export async function carFleet(
     row: (n) => (views[n] ??= rows.subarray(n * 8, n * 8 + 8)),
     marks,
     spruce(n) {
-      const own = rows[n * 8 + 4],
-        kinds = standIns.find((list) => list.includes(own))!;
-      rows[n * 8 + 4] = kinds.find((k) => models[k].finest) ?? own;
+      const { name, instead } = models[Math.floor(rows[n * 8 + 4])];
+      const best = models.findIndex((m) => m.finest && (m.instead ?? m.name) === (instead ?? name));
+      if (best >= 0) rows[n * 8 + 4] = best;
     },
     halves,
     heights: models.map(({ size }) => size[2]),
+    axles: models.map((m) => axlesOf(m)),
+    build(n) {
+      const { name } = models[Math.floor(rows[n * 8 + 4])];
+      return buildOf(name, name === taxi && isCab(rows[n * 8 + 5]));
+    },
   };
+  /** Fetches the models that the street can begin without. */
+  async function complete() {
+    if (models.every((m) => m.levels)) return;
+    const more = await inflated(`/cars/more${phone ? "-phone" : ""}.bin`, signal);
+    for (const { name, levels: shapes } of lateShapes(more)) {
+      if (signal.aborted) return;
+      const m = numberOf.get(name)!;
+      parcels.push(...levels.flatMap((level, n) => level.parcels(m, shapes[n])), () => {
+        drawnAs[m] = m;
+        looked = -1;
+      });
+      // Each is read in a moment of its own.
+      await new Promise((done) => setTimeout(done, 60));
+    }
+  }
   let sorted = 0,
     hiding: ((x: number, z: number, heading: number) => boolean) | undefined,
     looked = -1;
@@ -718,6 +797,7 @@ export async function carFleet(
     /** How tall each model stands. */
     heights: models.map(({ size }) => size[2]),
     fleet,
+    complete,
     /** Those that are on the road, not parked. */
     restless: cars.flatMap(([, , , , , moving], n) => (moving ? [n] : [])),
     /** The resting cars within a distance: x, y, z, heading, model, seed and the slope both ways. */
