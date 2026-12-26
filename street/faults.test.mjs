@@ -246,7 +246,7 @@ test("a hit corner puts out its own lamp, which flickers before that", () => {
 });
 test("the beams of a car with one lamp come from that lamp, and none from a car with neither", () => {
   cityLights.nightNow.value[0] = 1;
-  const car = { x: 0, y: 0, z: 0, heading: 0, slope: 0, long: 2.3, wide: 0.9, tall: 1.5 };
+  const car = { x: 0, y: 0, z: 0, heading: 0, slope: 0, lean: 0, lamps: { front: [2.1, 0.7, 0.68, 0], rear: [-2.1, 0.8, 0.68, 0] } };
   const { beamFrom, beamAim } = cityLights;
   aimBeams(car);
   const [, , middle, both] = beamFrom.value;

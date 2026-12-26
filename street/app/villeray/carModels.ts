@@ -114,8 +114,6 @@ type Packed = {
   tint?: Point;
   /** How many times smaller than the car its stored places are: whole numbers end at four metres. */
   grow?: number;
-  /** How high the headlights sit, where the height of the whole does not tell. */
-  lamps?: number;
   /** One half of what is the same on both sides, what is not, what is inside, and one wheel. */
   levels: Level[];
 };
