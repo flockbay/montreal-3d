@@ -3,6 +3,7 @@ import { emptySurface } from "./empty";
 import { breath } from "./breath.ts";
 import { bicycle } from "./furniture.ts";
 import type { Chore, Chores } from "./chores.ts";
+import { onForecourt } from "./fuelPlan.ts";
 import type { Point } from "./geo.ts";
 import { Kit } from "./kit.ts";
 import { pieces } from "./pieces.ts";
@@ -1054,6 +1055,8 @@ export function backLanes(
     for (const { e } of edges) {
       yield;
       for (const [x, z, size] of clumps(e)) {
+        // Nobody lets weeds grow on the lot of a fuel station.
+        if (onForecourt(x, z)) continue;
         const seed = Math.abs(x * 7.13 + z * 3.77) % 1;
         if (winter && seed > 0.3) continue;
         if (!e[6] && (seed * 7) % 1 > 0.55) continue;

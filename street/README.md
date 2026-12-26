@@ -38,6 +38,10 @@ The search accepts business names, for example [Huis Clos](https://montreal3d.co
 
 `first-ground.mjs`, also part of the build, makes `cover-first.webp` and `ground-first.webp` from `cover.webp` and `ground.webp`: the same two maps of the ground, 768 pixels wide. The page shows them until the full ones have come (0.35 MB instead of 4.1 MB on a desktop and 1.6 MB on a phone). After the opening view changes, run `node opening.cjs <base>` to photograph it again for the page to show while it builds.
 
+## Fuel stations
+
+`python -m neighbourhood.fuel <cache> <assessments.gpkg> <surface.tif> <ground.tif>`, run from the repository root, writes `app/villeray/fuelStations.json`: every open station of the province's register on the map and in the ring around it, with its canopy, shop, pump islands, price sign, entrances and the prices of the day. The cache folder keeps the register and the OpenStreetMap answer. Delete them there to fetch today's. Then run `npm run build`, because the homes are divided without the stations' roofs. `node --test fuel.test.mjs` checks that everything on a forecourt keeps its distance.
+
 ## Entrances and ground materials
 
 [View the corner from the sidewalk](https://montreal3d.com/?q=7479+drolet&view=street&look=entrance) or [look into the next garden](https://montreal3d.com/?q=7413+drolet&view=street&look=entrance). The entrance link aims across the setback for addresses with a mapped façade.

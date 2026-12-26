@@ -1448,3 +1448,21 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** The energies are estimates checked against how a crash looks. At most six stairs stay bent, and a bend is hard to see from the car. A felled lamp still counts in the wide map of light beyond about 200 m. No garden sheds are drawn anywhere, so none break. The first drive past the pond in Parc Jarry still has single long frames, 412 to 1,276 ms under the profiler on an overloaded mini, while the reflection loads shapes it has not drawn before. No real phone was tried.
 
 **Next test.** Xavier rams the same lamp, pole and porch with a compact and a truck, and says which one gave way too easily or not at all.
+
+<a id="fuel-stations"></a>
+
+## 2026-12-25 | Why do fuel stations look like empty lots, and which open data puts them back?
+
+**Question.** Xavier found the lots of fuel stations empty and wants each station in its real place, with detail, as a part of the game.
+
+**Class of failure.** The city's roof layer records a canopy as a roof like any other, so the viewer closed it with brick walls, doors and windows. The rest of the lot has no layer at all: no pumps, no sign, no asphalt, only the ground around a house with its grass, weeds and garden trees. Any structure without walls that the roof survey holds (canopies, shelters, car ports) fails in the same way.
+
+**Method.** [`fuel.py`](neighbourhood/fuel.py) takes the open stations from the province's price register, and their canopies, shops and car washes from the city's roofs, the property roll and OpenStreetMap. Pump islands follow from the size and heading of the canopy, entrances and the price sign from the sides of the lot along a street. [`fuelPlan.ts`](street/app/villeray/fuelPlan.ts) takes the stations out of the surveyed roofs, out of the roof parts that neighbours' drawings carry and out of the plain city, and gives their lots the ground of a street. [`fuelShapes.ts`](street/app/villeray/fuelShapes.ts) draws each one in a single shape, within 420 m on a desktop and 240 m on a phone, over plain shapes that are always there.
+
+**Outcome.** 35 stations stand on the map and in its ring, with 98 pump islands. All 14 open lots with fuel as their use on the property roll were found. One station of OpenStreetMap is closed and is left out, and six carry another brand than there. A station takes at most 466 KB while someone is near.
+
+**What failed first.** The first bake took the nearest large building for the shop, which was a neighbour four times. One canopy came back as brick walls because the drawing of a home on the same surveyed roof carried it along. Signs on a lit band showed as pale rectangles at night until band and letters shone alike.
+
+**Limitations.** The number of pumps, the front of the shop and the place of the sign are inferred. Plans were compared with the 2018 aerial, not with today's street. Prices are those of one day. Traffic does not stop for fuel.
+
+**Next test.** Compare the pump islands and signs of the six stations in Villeray with recent street photos, and count how many are off by more than one island.
