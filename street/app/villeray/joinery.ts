@@ -600,6 +600,11 @@ export function joinery(
       function rod(a: XYZ, b: XYZ, size: number, color: string, tall?: number, key?: string) {
         const p = new T.Vector3(...a),
           q = new T.Vector3(...b);
+        // An upright bar on the ground reaches down to it where the street slopes.
+        if (Math.abs(a[0] - b[0]) + Math.abs(a[2] - b[2]) < 0.01) {
+          const foot = p.y < q.y ? p : q;
+          if (Math.abs(foot.y) < 0.09) foot.y = Math.min(foot.y, lowest(frame, foot.x, 0, foot.z) - 0.06);
+        }
         const axis = q.clone().sub(p),
           length = axis.length();
         if (length < 0.0001) return;

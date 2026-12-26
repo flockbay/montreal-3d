@@ -86,6 +86,22 @@ runs/align-dec19/env/bin/python -m neighbourhood.clear_ways runs/city
 
 Run `node forest-walk.cjs https://montreal3d.com` from street with the browser settings below. Check the two tree cards and [Parc Jarry](https://montreal3d.com/?q=pique+nique+jarry) after publication.
 
+## Things standing inside each other
+
+```sh
+node clashes.mjs                      # how many pairs overlap, by class
+node clashes.mjs "car x gallery" 5    # five examples of one class, with links
+node clashes.test.mjs                 # fails when a class grows past its ceiling
+```
+
+The audit in `clashes/` turns the published map into boxes and bars (homes with their stairs, balconies and plants, the galleries behind them, trees, posts, wires, fences, cars, bins, park furniture) and lists every pair deeper in each other than `allowed` in `clashes/audit.mjs` lets them be. It reads what `homes.mjs` wrote, so run that first. It measures from the ground and needs no browser. Crowns, awnings and what shops put out, landmarks, snow banks, moving traffic and the parts of the car models are not in it.
+
+What gives way, in this order:
+
+- `homes.mjs` keeps stairs, balconies and porches on their own lot (`withinLot.ts`), opens railings where steps go through them (`stairways.ts`) and mirrors a borrowed home where that leaves its neighbour freer.
+- `masonry.ts` hangs no gallery where another home shows its street front.
+- `make-room.mjs` runs right after `homes.mjs` in the build. It moves shelters, poles, yard trees, lane things, parked cars and bins to the nearest free place on the same kind of ground, cuts fences, hedges and flower beds, and leaves out what finds no place. It rewrites `public/district/{streetlife,lanes}.bin` and `public/greenery/{yard-trees,forest}.bin`, and a second run changes nothing. To place everything afresh, first write these files again from `neighbourhood/`.
+
 ## Municipal façade tour
 
 [Tour De Chateaubriand](https://montreal3d.com/?facades=47) visits the drawn homes. The first 46 stops cover Saint-Denis and Henri-Julien. The next 53 cover both sides of the De Chateaubriand study. The next 61 are De Lorimier, Casgrain and Papineau. The next 15 are single buildings from the block survey. The last 79 are on Boyer, Saint-Hubert, De Gaspé and Lajeunesse. These groups are drawn by the [house reader](../neighbourhood/house_reader.md). The arrows visit each address. Add `model=base` to the link to see the procedural façades from the same camera. Closing the tour leaves you in the street with the reconstructed façades visible. Some entrances, floors and stairs are missing. The two joined fronts share a simplified roof outline in both views.

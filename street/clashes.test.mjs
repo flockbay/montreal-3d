@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { audit } from "./clashes/audit.mjs";
 import { clashes, Solids, Space, sunk } from "./clashes/solids.mjs";
 
 test("two boxes are as deep in each other as one must move to come clear", () => {
@@ -42,4 +43,23 @@ test("a space tells what something would stand in, and keeps only what is put th
   assert.equal(space.met(box(3), () => undefined).length, 0);
   space.take(first);
   assert.equal(space.met(box(3), () => 0).length, 0);
+});
+
+/** Pairs that may still stand in each other over the whole map, for the classes that rules settle. */
+const ceilings = {
+  "car x gallery": 0, "gallery x lane fence": 0, "gallery x lane hedge": 0, "gallery x lane thing": 0, "bin x lane fence": 0,
+  "bin x gallery": 0, "car x lane fence": 0, "car x yard tree": 0, "gallery x yard tree": 0, "lane fence x pole": 0,
+  "bin x lane hedge": 0, "bin x pole": 0, "bed x porch": 0, "lane thing x lane thing": 0, "porch x yard tree": 0, "shelter x signal": 0,
+  "tree x yard fence": 0, "gallery x pole": 3, "wire x building": 2, "gallery x window": 12, "deck x gallery": 2,
+  "bay x shrub of one home": 0, "porch x shrub of one home": 6, "rail x shrub of one home": 2, "tread x yard fence of one home": 0,
+  "hand x rail of one home": 32, "post x tread of one home": 6, "porch x porch": 15, "porch x rail": 14, "rail x rail": 6, "hand x hand": 6,
+};
+
+test("over the whole map, what the rules settle stays settled", () => {
+  const found = audit(),
+    count = (name) => found.get(name)?.length ?? 0;
+  const over = Object.entries(ceilings).filter(([name, most]) => count(name) > most).map(([name, most]) => `${name}: ${count(name)}, at most ${most}`);
+  assert.deepEqual(over, []);
+  const all = [...found.values()].reduce((sum, list) => sum + list.length, 0);
+  assert.ok(all > 0 && all < 580, `${all} pairs in all`);
 });
