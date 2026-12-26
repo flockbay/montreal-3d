@@ -1,8 +1,44 @@
 import * as T from "three";
+import { standsIn } from "./discard.ts";
 
 const known = new WeakSet<T.BufferGeometry>();
 const kept = new WeakSet<object>();
 const least = 16384;
+
+type Held = T.BufferAttribute | T.InterleavedBufferAttribute;
+const listOf = (held: Held) => (held instanceof T.InterleavedBufferAttribute ? held.data : held);
+// How many shapes use a list of numbers. three takes all lists of a shape that is given back off the
+// graphics chip, also those that another shape is drawn with, and the page may have no copy left.
+const users = new WeakMap<object, number>();
+const count = (held: Held | null | undefined, more: 1 | -1) => {
+  if (held) users.set(listOf(held), (users.get(listOf(held)) ?? 0) + more);
+};
+const { setAttribute, deleteAttribute, setIndex, dispose } = T.BufferGeometry.prototype;
+Object.assign(T.BufferGeometry.prototype, {
+  setAttribute(this: T.BufferGeometry, name: string, held: Held) {
+    count(held, 1);
+    count(this.attributes[name], -1);
+    return setAttribute.call(this, name, held);
+  },
+  deleteAttribute(this: T.BufferGeometry, name: string) {
+    count(this.attributes[name], -1);
+    return deleteAttribute.call(this, name);
+  },
+  setIndex(this: T.BufferGeometry, index: T.BufferAttribute | number[] | null) {
+    const before = this.index;
+    setIndex.call(this, index);
+    count(this.index, 1);
+    count(before, -1);
+    return this;
+  },
+  dispose(this: T.BufferGeometry) {
+    const shared = (held: Held) => !listOf(held).array && users.get(listOf(held))! > 1;
+    for (const [name, held] of Object.entries(this.attributes)) if (shared(held)) this.deleteAttribute(name);
+    if (this.index && shared(this.index)) this.setIndex(null);
+    dispose.call(this);
+    for (const held of [this.index, ...Object.values(this.attributes)]) if (held) uploaded.delete(listOf(held));
+  },
+});
 
 // Those the graphics chip holds already, and in which version. three tells every attribute of its upload.
 const uploaded = new WeakMap<object, number>();
@@ -21,9 +57,6 @@ export function once(attribute: T.BufferAttribute | T.InterleavedBuffer) {
   if (uploaded.get(attribute) === attribute.version) forget.call(attribute);
   else attribute.onUpload(forget as () => void);
 }
-
-const listOf = (held: T.BufferAttribute | T.InterleavedBufferAttribute) =>
-  held instanceof T.InterleavedBufferAttribute ? held.data : held;
 /** How many bytes of a mesh the graphics chip still has to get. */
 export function unsent(mesh: T.Mesh) {
   const { index, attributes } = mesh.geometry;
@@ -174,16 +207,15 @@ export function sender(render: Pick<T.WebGLRenderer, "render" | "getRenderTarget
       const { geometry } = o as T.Mesh;
       if (o instanceof T.Mesh && !(geometry instanceof T.InstancedBufferGeometry) && leaving(geometry)) owed.set(geometry, o);
     });
-    const there = (o: T.Object3D | null): boolean => o === world || (o !== null && there(o.parent));
     let bytes = 0;
     for (const [shape, mesh] of owed) {
       const more = leaving(shape);
-      if (!more || !there(mesh)) continue;
+      if (!more || !standsIn(world, mesh)) continue;
       if (bytes && bytes + more > most) {
         yield;
         bytes = 0;
         // It may have been drawn or taken down since.
-        if (!leaving(shape) || !there(mesh)) continue;
+        if (!leaving(shape) || !standsIn(world, mesh)) continue;
       }
       bytes += more;
       send(shape);

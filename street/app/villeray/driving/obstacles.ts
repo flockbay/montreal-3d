@@ -127,6 +127,7 @@ export function obstacles() {
       if (!stands) continue;
       const rest: Wall = [...p, ...q, frail];
       remnants.push(rest);
+      for (const all of owned.values()) if (all.has(w)) all.add(rest);
       file(walls, rest, boundsOf(rest));
     }
     broken.push({ frail, from, to, at: [x, z], hard, by: { ...b } });
@@ -248,7 +249,10 @@ export function obstacles() {
       for (const thing of all) {
         felled.delete(thing as Post);
         torn.delete(thing as Wall);
+        // What they share: a wall has it fifth, a post sixth.
+        for (const frail of [thing[4], thing[5]]) torn.delete(frail as Frail);
       }
+      remnants.splice(0, Infinity, ...remnants.filter((rest) => !all.has(rest)));
     },
     /** Whether a post stands within so many metres of a place. */
     posted: (x: number, z: number, room: number) =>
