@@ -11,11 +11,13 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Method.** Models came from Sketchfab (CC BY 4.0, five authors) and BlenderKit (Royalty Free, nine models), each licence read at its source and noted in `street/public/licenses.txt`. `car_shapes.py` finds the parts by name, by the colour of a shared texture (`SWATCHES`) or by shape (wheels). `car_models.mjs` packs them as before. The start file only holds the first eleven models and the sizes of the rest. Their shapes come in a second file after the city beyond the district, are read one every 60 ms and reach the graphics chip a few rows per frame. Until then a car looks like a common one of its kind. `carMix.ts` says how many of each stand at the kerb, and `routes.ts` keeps buses to lanes with a stop and trucks to main streets.
 
-**Result.** Thirty models on a desktop, 24 on a phone. The start files keep their size (1822 and 1321 KB). The later ones are 2557 and 1125 KB. Shapes take 26.8 MB of graphics memory on a desktop (10.7 before) and 14.6 MB on a phone (7.6 before). Buffers sized by how many cars can really stand near each other give 2.4 MB back. One parked car in about 400 is a classic, a beetle or a supercar.
+**Result.** Thirty models on a desktop, 24 on a phone. The start files keep their size (1822 and 1321 KB). The later ones are 2554 and 1124 KB. Shapes take 26.8 MB of graphics memory on a desktop (10.7 before) and 14.6 MB on a phone (7.6 before). Buffers sized by how many cars can really stand near each other give 2.4 MB back. The graphics chip takes as long for a picture as before (median 6.8 to 7.9 ms on a desktop, 5.3 to 5.7 ms at 390 px). One parked car in about 400 is a classic, a beetle or a supercar.
 
 **What failed first.** Drawn from few large triangles, trucks showed black wedges: the baked shade of one dark corner ran over a whole door, and simplification stretched thin black gaps. Such models now keep their triangles near the viewer and a floor under their shade (`coarse`). three.js hands an array of `ivec3` to the graphics chip as it is, so vectors in it arrive as nothing and every car vanished: it needs plain numbers. Numbers of 16 bits end at 4.1 m, so vehicles longer than 8 m are stored at half size.
 
 **Limitations.** Buses follow lanes that have a stop, never a real line with its number. Badges are off, but shapes stay recognisable. Large vehicles never park. No real phone was tried.
+
+**The slide.** The tail now also steps out at speed: in a bend part of the grip is spoken for, so a wide open throttle breaks the rear wheels loose sooner. Under a thumb the starting car reaches 27 degrees and catches itself.
 
 **Next test.** Give the taxi stand and the bus stops their own waiting vehicles, and measure a real iPhone.
 
