@@ -94,7 +94,7 @@ export function bearing(moves: Moves, shapes: readonly Shape[]) {
     if (state && state.person.shape === p.who.shape) return state;
     const person: Person = {
       ...{ x: p.x, y: p.y, z: p.z, heading: p.heading },
-      ...{ shape: p.who.shape, tall: p.who.tall, slope: [0, 0] as const, riding: p.move === "ride" },
+      ...{ shape: p.who.shape, tall: p.who.tall, slope: [0, 0] as const },
       ...{ pose: moves.pose(), own: bodies[p.who.shape], dress: p.who.dress },
     };
     state = { person, shown: moves.pose(), before: moves.pose(), clip: "", faded: 1, turn: 0, seen: 0 };
@@ -230,7 +230,7 @@ export function bearing(moves: Moves, shapes: readonly Shape[]) {
       for (const p of all) {
         const state = stateOf(p),
           { person } = state;
-        Object.assign(person, { x: p.x, y: p.y, z: p.z, heading: p.heading, dress: p.who.dress });
+        Object.assign(person, { x: p.x, y: p.y, z: p.z, heading: p.heading, dress: p.who.dress, riding: p.move === "ride" });
         const away = Math.hypot(p.x - eye.x, p.z - eye.z);
         state.turn += dt;
         if (!state.seen || away < 30 || p.fall || (frame + p.slot) % 2 === 0) {

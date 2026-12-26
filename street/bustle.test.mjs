@@ -978,6 +978,17 @@ test("a player on foot is run down by a car that slides, once, and the others lo
   assert.ok(knocks[0].speed > 4 && Math.hypot(knocks[0].vx, knocks[0].vz) > 4);
 });
 
+test("whoever has left a bicycle no longer casts the shadow of one", () => {
+  const moved = bearing(moves, shapes);
+  const { all } = lively(3);
+  all.start(165, 554);
+  all.advance(1 / 60, 165, 554, undefined, unseen);
+  const rider = all.figures().find(({ move }) => move === "ride");
+  const shown = (p) => moved.advance([p], 1 / 60, { x: p.x, z: p.z })[0].person.riding;
+  assert.equal(shown(rider), true);
+  assert.equal(shown({ ...rider, move: "idle", balance: undefined }), false);
+});
+
 test("a cyclist who is hit falls off, and the bicycle lies in the street", () => {
   const { knocks, all, fell, me } = mown(3, 9, 9, (f) => f.move === "ride");
   const hit = knocks.find(({ what }) => what === "bicycle");

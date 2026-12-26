@@ -43,6 +43,8 @@ type Sight = { x: number; z: number; t: number; hard: boolean; victim: Victim; s
 const gravity = 9.81;
 /** Metres a second from which someone stays on the ground. */
 export const heavy = 8.5;
+/** How many bicycles stay in the street after a fall. */
+export const mostFallen = 8;
 /** Where in the recording of getting up from the back someone sits. */
 const sitting = 0.34;
 const flat: Lying = { ahead: 0, right: 0, high: 0.1, way: 0, up: 0 };
@@ -248,7 +250,7 @@ export function mishaps(
         ...{ vx, vz, spin: (luck() - 0.5) * (1 + hard * 0.5), fall: side * (0.6 + hard * 0.12), whirl: m.pace },
         ...{ roll: side * 0.2 + (m.rider?.lean ?? 0), bent: Math.min(1, Math.max(0, hard - 3) * 0.12) },
       });
-      if (toppled.length > 8) toppled.shift();
+      if (toppled.length > mostFallen) toppled.shift();
     },
     bicycles: () => toppled as readonly Ridden[],
     /** Someone's fall, to be drawn. */
