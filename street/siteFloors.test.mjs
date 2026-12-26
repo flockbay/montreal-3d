@@ -1,4 +1,4 @@
-import "./here.mjs";
+import { pilot } from "./here.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -36,13 +36,13 @@ function climb({ origin: [ox, oz], degrees }, u, from) {
   }
   return best;
 }
-test("someone on foot climbs the steps before a church", () => {
+test("someone on foot climbs the steps before a church", { skip: !pilot }, () => {
   for (const [name, high] of [["Saint-Vincent-Ferrier", 1.7], ["St. George", 1.9], ["Bellarmin", 2.1]]) {
     const best = Math.max(...[-1, 0, 1].map((u) => climb(sites.find((s) => s.name.includes(name)), u, 40)));
     assert.ok(best > high && best < 6, name + " " + best);
   }
 });
-test("the floors of a square are few enough to be handed over", () => {
+test("the floors of a square are few enough to be handed over", { skip: !pilot }, () => {
   let most = 0;
   for (const { origin } of sites) most = Math.max(most, siteSolids(...origin.map((v) => Math.floor(v / 80)), 80, heights).floors.length);
   assert.ok(most > 50 && most < 4000, String(most));

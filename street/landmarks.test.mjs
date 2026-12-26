@@ -1,4 +1,4 @@
-import "./here.mjs";
+import { pilot } from "./here.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -42,7 +42,7 @@ test("each landmark stands for its own mapped roofs", () => {
   for (const id of roofs) assert.ok(known.has(id), "no mapped roof " + id);
 });
 
-test("mapped blocks give way to the landmarks and neighbours stay", () => {
+test("mapped blocks give way to the landmarks and neighbours stay", { skip: !pilot }, () => {
   const data = read();
   clearSites(data);
   const roofs = new Map(data.buildings.map((b) => [b.id, b]));
@@ -69,7 +69,7 @@ test("mapped blocks give way to the landmarks and neighbours stay", () => {
   assert.deepEqual(others(data), others(mapped));
 });
 
-test("a neighbour's drawing loses the roof over the landmark", () => {
+test("a neighbour's drawing loses the roof over the landmark", { skip: !pilot }, () => {
   const site = sites.find((s) => s.party?.next);
   const { side, at, next } = site.party;
   const way = side === "left" ? -1 : 1;
@@ -89,7 +89,7 @@ test("a neighbour's drawing loses the roof over the landmark", () => {
   assert.equal(other.remaining.length, 1);
 });
 
-test("a shop in a landmark on a shared roof leaves its front to the landmark", () => {
+test("a shop in a landmark on a shared roof leaves its front to the landmark", { skip: !pilot }, () => {
   const data = read();
   clearSites(data);
   const stores = JSON.parse(gunzipSync(readFileSync("public/district/shops.bin")));
@@ -104,7 +104,7 @@ test("a shop in a landmark on a shared roof leaves its front to the landmark", (
   }
 });
 
-test("the spruces of a modelled lot stand on its lawn, clear of its walls", () => {
+test("the spruces of a modelled lot stand on its lawn, clear of its walls", { skip: !pilot }, () => {
   const bellarmin = sites.find((s) => s.name === "Maison Bellarmin");
   const trees = siteSpruces();
   assert.equal(trees.length, sites.flatMap((s) => s.spruces ?? []).length);

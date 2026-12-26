@@ -1,4 +1,4 @@
-import "./here.mjs";
+import { pilot } from "./here.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,7 +18,7 @@ const [i, j] = origin.map((v) => Math.floor(v / 80));
 const around = [-1, 0, 1].flatMap((u) => [-1, 0, 1].map((v) => siteSolids(i + u, j + v, 80, heights)));
 const all = around.flatMap((s) => s.fences);
 
-test("the iron fence of a church gives way between two posts and comes back", () => {
+test("the iron fence of a church gives way between two posts and comes back", { skip: !pilot }, () => {
   assert.ok(all.length >= 6, String(all.length));
   const spot = new Group();
   spot.position.set(origin[0], 0, origin[1]);
