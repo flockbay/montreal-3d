@@ -31,6 +31,7 @@ import { covers as onGrid, type Heights } from "./grid";
 import { areas, type Plot } from "./place";
 import type { ZoneOutline } from "./zone";
 import { worksOf, type SeasonWorks } from "./works/season";
+import type { Worksite } from "./works/setup";
 import { worksites, type Worksites } from "./works/worksites";
 import type { Named } from "./works/places";
 
@@ -52,6 +53,8 @@ export type StreetStage = {
   park(cars: Car[]): Promise<{ cars: Fleet; numbers: number[] }>;
   /** The light of all street lamps. */
   lamps: CityLamps;
+  /** Whether another part of the city has some of these permits at work. The city lists those on a shared street for both. */
+  atWork(permits: string[], here: string): boolean;
   /** The height of the ground where no detailed map is. */
   outer(x: number, z: number): number;
   changed(shadows: boolean): void;
@@ -119,6 +122,7 @@ export function streetSide(
     under: Contact[] = [],
     loose: ReturnType<typeof lightThings> | undefined,
     listed: SeasonWorks | undefined,
+    working: Worksite[] = [],
     snowy: boolean | undefined,
     view: Outlook | undefined;
   /** Builds what is near the viewer, or shows it. */
@@ -166,20 +170,21 @@ export function streetSide(
     }
     if (signal.aborted || snowy !== wintry || listed === now) return false;
     listed = now;
-    yards.show(now.sites);
+    working = now.sites.filter(({ site }) => !stage.atWork(site.permits.map(({ permit }) => permit.id), plot.slug));
+    yards.show(working);
     town?.fence(yards.walls());
     const { fleet } = cars;
     // Those that made way for the other season's works stand in their places again first.
     cars.makeWay(plot.slug, [], []);
     const mine = new Set(numbers),
-      taken = new Set(now.sites.flatMap((w) => fleet.nearby(w.x, w.z, w.reach + 14)));
+      taken = new Set(working.flatMap((w) => fleet.nearby(w.x, w.z, w.reach + 14)));
     cars.makeWay(
       plot.slug,
       [...taken].filter((n) => {
         const [x, , z] = fleet.row(n);
         return mine.has(n) && !spared(n) && yards!.clears(x, z);
       }),
-      now.sites.flatMap((w) => w.cars),
+      working.flatMap((w) => w.cars),
     );
     loose = lightThings(yards.light());
     under = yards.contacts();
@@ -409,6 +414,8 @@ export function streetSide(
     rentals: (breaker: Breaker) => rented?.breakables(breaker),
     /** What a car can knock over at the fuel stations, once they are there. */
     fuel: (breaker: Breaker) => pumps?.breakables(breaker),
+    /** The numbers of the permits that are at work here. */
+    permits: () => working.flatMap(({ site }) => site.permits.map(({ permit }) => permit.id)),
     /** The fences around the works in the streets. */
     worksites: (breaker: Breaker) => yards?.breakables(breaker),
     /** Puts the fences of the works in the way of those who drive on this map, now and as they change. */

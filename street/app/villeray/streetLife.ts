@@ -268,6 +268,7 @@ export function streetLife(
     left = numbers.filter((n) => busy.has(n));
     cars?.remove(numbers.filter((n) => !busy.has(n)));
   }
+  const atWork = (permits: string[], here: string) => [...sides].some((side) => side.slug !== here && side.permits().some((id) => permits.includes(id)));
   /** Gives cars their numbers in the city. The first bring the fleet along. */
   async function park(list: Car[]) {
     if (!fetching) {
@@ -313,7 +314,7 @@ export function streetLife(
   }
   return Object.assign(group, {
     /** What the street sides of each part of the city draw on. */
-    stage: { snow, phone, mirror, crossings, park, lamps: lit, outer: land.beyond, changed, poised },
+    stage: { snow, phone, mirror, crossings, park, lamps: lit, outer: land.beyond, changed, poised, atWork },
     /** The streets of a part of the city come up. Gives a way to take them down again. */
     join(side: StreetSide) {
       sides.add(side);

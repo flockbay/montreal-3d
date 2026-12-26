@@ -53,6 +53,8 @@ export type StreetsHere = StreetPlan & { buses: readonly (readonly number[])[]; 
 const chance = (u: number, v: number) => Math.abs(Math.sin(u * 7.1 + v * 3.3) * 43758.5453) % 1;
 const drivers = 260,
   strollers = 95;
+/** Work that is done already. */
+function* nothing(): Chore {}
 
 /**
  * The life in the streets around someone who drives: traffic, bicycles and people on foot. The
@@ -150,6 +152,7 @@ export function* gathered(
     walks: Footway[] = [],
     /** Corners nearby whose ways on are still to be worked out. */
     corners: number[] = [],
+    opening: Chore = nothing(),
     whole = 0,
     started = false;
   const centre = { x: Infinity, z: Infinity };
@@ -592,6 +595,7 @@ export function* gathered(
       yield* next.ways.laid(x, z, strollers + 80);
       return () => {
         streets = next;
+        opening = nothing();
         Object.assign(centre, { x: Infinity, z: Infinity });
         for (const m of cars.relay(next.network)) sendOff(m);
         for (const w of people.relay(next.ways, 60)) {
@@ -703,8 +707,8 @@ export function* gathered(
         populate(x, z, sees);
         if (shapes) atRest(x, z, sees);
       }
-      // One corner at a time, so that no frame waits for all of them.
-      if (corners.length) streets.ways.from(corners.pop()!);
+      // One sidewalk at a time, so that no frame waits for all of them.
+      if (opening.next().done && corners.length) opening = streets.ways.opened(corners.pop()!);
       const others: Round[] = [],
         threats: Round[] = [];
       const stands = (

@@ -228,7 +228,10 @@ export function wholeTown(
       return some(({ town }) => town.under(x, z) === "road") || beyond()?.holds(x, z) ? "road" : "grass";
     },
     roofed: (x: number, z: number) => some(({ town }) => town.roofed(x, z)),
-    paved: (x: number, z: number) => some(({ town }) => town.paved(x, z)) && !some(({ town }) => town.roofed(x, z)),
+    paved(x: number, z: number) {
+      for (const one of maps) if (one.town.paved(x, z)) return !some((other) => other !== one && other.town.roofed(x, z));
+      return false;
+    },
     level(x: number, z: number) {
       const rise = walk(x, z) ? sidewalkRise : 0,
         own = mapAt(x, z),

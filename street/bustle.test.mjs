@@ -292,6 +292,24 @@ test("the sidewalks around a place are laid out one at a time", () => {
   assert.ok(parts > 6, parts + " parts");
   assert.deepEqual(step.value, feet.near(...block, 95));
 });
+test("the ways on from a corner are worked out a sidewalk at a time", () => {
+  let asked = 0;
+  const own = footways(life, town, (x, z) => (asked++, paved(x, z)), (x, z) => !post(x, z, 0.35), undefined, roadway);
+  const ids = feet.near(...block, 95).flatMap(({ ends }) => ends).filter((id) => id >= 0);
+  let most = 0,
+    whole = 0;
+  for (const id of ids) {
+    const work = own.opened(id);
+    for (let step = {}; !step.done; ) {
+      const before = asked;
+      step = work.next();
+      most = Math.max(most, asked - before);
+      whole += asked - before;
+    }
+    assert.deepEqual(own.from(id), feet.from(id));
+  }
+  assert.ok(most * 5 < whole, `${most} of ${whole} places at once`);
+});
 test("sidewalks are walked beside the road and around what stands there", () => {
   let off = 0,
     hit = 0,

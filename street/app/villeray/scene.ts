@@ -13,7 +13,7 @@ import { breath } from "./breath";
 import { chores } from "./chores";
 import { crossings } from "./crossings";
 import { trimmed } from "./lean";
-import { lighten } from "./uploads";
+import { lighten, sender } from "./uploads";
 import { cadence, speck } from "./cadence";
 import { countsDown, facing as counting, leaning, turns } from "./depths";
 import { film } from "./film";
@@ -772,6 +772,22 @@ export async function start(
       changed = true;
     }
   }
+  const sendOff = sender(render);
+  let sending: ReturnType<typeof sendOff> | undefined,
+    newer = false;
+  /** Has the graphics chip get what no picture showed yet, a little at a time, once the city stands. */
+  function sendSoon() {
+    if (!city || sending) return void (newer = true);
+    newer = false;
+    sending = sendOff(world, phone ? 1 << 20 : 1 << 21);
+    const step = () => {
+      if (signal.aborted) return;
+      if (!sending!.next().done) return void setTimeout(step, 40);
+      sending = undefined;
+      if (newer) sendSoon();
+    };
+    setTimeout(step, 40);
+  }
   function proceed() {
     if (!frame) frame = requestAnimationFrame(draw);
   }
@@ -994,6 +1010,7 @@ export async function start(
       } else if (untidy && (!turned || ++untidy > 6)) {
         // The rest of what goes with it can wait for a quieter frame.
         lighten(world);
+        sendSoon();
         knowing = knowingIn(world);
         fixed = fixtures(solids());
         unscreened = true;

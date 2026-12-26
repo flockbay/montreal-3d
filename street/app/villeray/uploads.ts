@@ -136,3 +136,57 @@ export function lighten(world: T.Object3D) {
       lightenShape(geometry, Boolean(userData.poles));
   });
 }
+
+/** How many bytes of a shape the page lets go of once the graphics chip has them. */
+export function leaving({ index, attributes }: T.BufferGeometry) {
+  let bytes = 0;
+  for (const list of [index, ...Object.values(attributes).map(listOf)]) if (list?.array && list.onUploadCallback === forget) bytes += list.array.byteLength;
+  return bytes;
+}
+
+/**
+ * Sends shapes that no picture showed yet to the graphics chip. The page keeps no copy of them
+ * then, and the picture that first shows them does not wait for them.
+ */
+export function sender(render: Pick<T.WebGLRenderer, "render" | "getRenderTarget" | "setRenderTarget">) {
+  const spot = new T.WebGLRenderTarget(1, 1, { depthBuffer: false }),
+    empty = new T.BufferGeometry(),
+    stand = new T.Mesh(empty, new T.MeshBasicMaterial()),
+    stage = new T.Scene().add(stand),
+    eye = new T.PerspectiveCamera();
+  stand.frustumCulled = false;
+  function send(shape: T.BufferGeometry) {
+    const { start, count } = shape.drawRange,
+      before = render.getRenderTarget();
+    stand.geometry = shape;
+    // The chip gets all of the shape and draws none of it.
+    shape.setDrawRange(0, 0);
+    render.setRenderTarget(spot);
+    render.render(stage, eye);
+    render.setRenderTarget(before);
+    shape.setDrawRange(start, count);
+    stand.geometry = empty;
+  }
+  /** All that is in the `world` now, up to `most` bytes at each step. */
+  return function* (world: T.Object3D, most: number): Generator<void, void> {
+    const owed = new Map<T.BufferGeometry, T.Object3D>();
+    world.traverse((o) => {
+      const { geometry } = o as T.Mesh;
+      if (o instanceof T.Mesh && !(geometry instanceof T.InstancedBufferGeometry) && leaving(geometry)) owed.set(geometry, o);
+    });
+    const there = (o: T.Object3D | null): boolean => o === world || (o !== null && there(o.parent));
+    let bytes = 0;
+    for (const [shape, mesh] of owed) {
+      const more = leaving(shape);
+      if (!more || !there(mesh)) continue;
+      if (bytes && bytes + more > most) {
+        yield;
+        bytes = 0;
+        // It may have been drawn or taken down since.
+        if (!leaving(shape) || !there(mesh)) continue;
+      }
+      bytes += more;
+      send(shape);
+    }
+  };
+}

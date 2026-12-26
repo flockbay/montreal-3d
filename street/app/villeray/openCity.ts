@@ -5,6 +5,7 @@ import { inside, type Point } from "./geo.ts";
 import { boxOf, owns, step, type Heights } from "./grid.ts";
 import { pavementHeight } from "./slabs.ts";
 import { trunkOf } from "./driving/posts.ts";
+import { lightenShape } from "./uploads.ts";
 import type { Post } from "./driving/obstacles.ts";
 import { buildingLook, crowns, geometryOf, groundLook } from "./island/looks.ts";
 import { levelAt, plans, shownParts, type Part, type Shape } from "./island/shapes.ts";
@@ -230,14 +231,16 @@ export async function openCity(
     const plan = plans[kind],
       all = new T.Group();
     all.position.set(corner[0], 0, corner[1]);
-    const cover = new T.Texture(made.cover);
+    // What a tile holds on to must not hold the rest of what the worker sent.
+    const { cover: picture } = made;
+    const cover = new T.Texture(picture);
     cover.flipY = false;
     cover.colorSpace = T.NoColorSpace;
     cover.anisotropy = 8;
     cover.generateMipmaps = true;
     cover.minFilter = T.LinearMipmapLinearFilter;
     cover.needsUpdate = true;
-    cover.onUpdate = () => made.cover.close();
+    cover.onUpdate = () => picture.close();
     let leaves: T.DataTexture | undefined;
     if (made.leaves) {
       const wide = kind === "far" ? farWide : 64;
@@ -265,6 +268,7 @@ export async function openCity(
     const bodies = [made.bodies, made.decks].flatMap((shape) => {
       if (!shape?.index.length) return [];
       const mesh = add(new T.Mesh(geometryOf(shape), front), shape);
+      lightenShape(mesh.geometry);
       mesh.castShadow = kind === "near";
       return [{ mesh, parts: shape.parts }];
     });

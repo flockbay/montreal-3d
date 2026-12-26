@@ -103,3 +103,34 @@ test("numbers that changed since their upload stay until the graphics chip has t
   position.onUploadCallback();
   assert.equal(position.array, null);
 });
+
+test("what no picture showed yet goes to the chip a little at a time, and leaves the page", async () => {
+  const { sender, lighten, leaving } = await import("./app/villeray/uploads.ts");
+  const world = new T.Scene(),
+    shape = () => new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(new Float32Array(30000), 3)),
+    meshes = [shape(), shape(), shape(), shape()].map((g) => new T.Mesh(g));
+  world.add(...meshes);
+  meshes[2].geometry.setDrawRange(3, 60);
+  lighten(world);
+  assert.equal(leaving(meshes[0].geometry), 120000);
+  const drawn = [];
+  const chip = {
+    getRenderTarget: () => null,
+    setRenderTarget() {},
+    render(stage) {
+      const { geometry } = stage.children[0];
+      drawn.push([meshes.findIndex((m) => m.geometry === geometry), geometry.drawRange.count]);
+      geometry.attributes.position.onUploadCallback();
+    },
+  };
+  const work = sender(chip)(world, 250000);
+  assert.equal(work.next().done, false);
+  assert.deepEqual(drawn, [[0, 0], [1, 0]]);
+  // Whatever was taken down meanwhile stays out.
+  world.remove(meshes[3]);
+  while (!work.next().done);
+  assert.deepEqual(drawn, [[0, 0], [1, 0], [2, 0]]);
+  assert.deepEqual({ ...meshes[2].geometry.drawRange }, { start: 3, count: 60 });
+  assert.equal(meshes[2].geometry.attributes.position.array, null);
+  assert.equal(leaving(meshes[2].geometry), 0);
+});

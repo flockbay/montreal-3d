@@ -232,8 +232,17 @@ export async function quarter(
         else around.set(key, [hit]);
       }
   }
+  const none: typeof hits = [];
   /** The buildings that may cover a place. */
-  const over = (x: number, z: number) => around.get(Math.floor(x / cell) + "," + Math.floor(z / cell)) ?? [];
+  const over = (x: number, z: number) => around.get(Math.floor(x / cell) + "," + Math.floor(z / cell)) ?? none;
+  const alone = new Map<unknown, Roof[]>();
+  /** The same without how far they reach. Whoever moves asks for them all the time. */
+  const roofs = (x: number, z: number) => {
+    const here = over(x, z);
+    let known = alone.get(here);
+    if (!known) alone.set(here, (known = here.map(({ b }) => b)));
+    return known;
+  };
   await pause();
   const names = labelAnchors(streets.names);
   // Asked for early, so that the programs are made while the rest is worked out.
@@ -608,7 +617,7 @@ export async function quarter(
       const closed = (x: number, z: number) => inside([x, z], data.jarry.pond) || Boolean(far?.solid(x, z));
       const own = (roads = drivenTown(
         { ...data, unwalked: side.life.unwalked },
-        (x, z) => over(x, z).map(({ b }) => b),
+        roofs,
         trunks(data.trees, forest.records.map(([, girth]) => girth), slug),
         undefined,
         closed,
