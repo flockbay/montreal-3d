@@ -709,6 +709,7 @@
 }
 @media (pointer: coarse) {
   .map > .dead {
+    max-width: 300px;
     bottom: calc(max(20px, env(safe-area-inset-bottom)) + 284px);
     padding-top: 11px;
   }
@@ -987,6 +988,19 @@
   }
   .dash button span {
     display: none;
+  }
+  .dash:has(.damage) {
+    gap: 4px;
+    padding-left: 10px;
+  }
+  .dash:has(.damage) .speed {
+    min-width: 112px;
+  }
+  .dash:has(.damage) button {
+    padding: 0 10px;
+  }
+  .damage {
+    margin-right: 4px;
   }
   .keys[data-pad="true"] {
     display: grid;

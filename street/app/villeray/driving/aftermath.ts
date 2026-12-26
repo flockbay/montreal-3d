@@ -95,32 +95,37 @@ export function aftermath(
       if (since < calm) continue;
       most--;
       // Each has its turn, and the worse it is the more often.
-      if (!burns && (turn + car) % 3 && heat < 0.7 && engine < 0.85) continue;
+      if (!burns && car !== mine?.car && (turn + car) % 3 && heat < 0.7 && engine < 0.85) continue;
       const stern = smoky && Boolean(fleet.build && sternEngined(fleet.build(car)));
       const m = Math.floor(model),
         reach = fleet.halves[m][0] * (stern ? -0.55 : 0.6),
         tall = (fleet.heights?.[m] ?? 1.5) * 0.6;
       const by = pile.awake.get(car);
       const { vx, vz } = by ?? (car === mine?.car ? mine.me : still);
-      const rise = (kind: Puff["kind"], strength: number, lift: number, wide = 0.6) =>
+      const pace = Math.hypot(vx, vz);
+      const rise = (kind: Puff["kind"], strength: number, lift: number, wide = 0.6, late = 0) =>
         puff({
           kind,
           at: [
-            u + Math.cos(heading) * reach + (luck() - 0.5) * wide,
+            u + Math.cos(heading) * reach + (luck() - 0.5) * wide - vx * late,
             v + tall,
-            w - Math.sin(heading) * reach + (luck() - 0.5) * wide,
+            w - Math.sin(heading) * reach + (luck() - 0.5) * wide - vz * late,
           ],
-          way: [vx * 0.6 + (luck() - 0.5) * 0.3, lift + luck() * 0.7, vz * 0.6 + (luck() - 0.5) * 0.3],
+          way: [vx * 0.85 + (luck() - 0.5) * 0.3, lift + luck() * 0.7, vz * 0.85 + (luck() - 0.5) * 0.3],
           strength,
         });
       const begins = Math.min(1, since / calm - 0.9);
       if (burns) {
         // It catches, burns low under the bonnet and goes out by itself.
         const high = Math.min(1, burns / 7, since / calm / 2);
-        for (let n = 0; n < 3; n++) rise("flame", 0.5 + 0.5 * high, 0.5 + high, 0.75 * high + 0.1);
+        for (let n = 0; n < 4; n++) rise("flame", 0.5 + 0.5 * high, 0.15 + 0.5 * high, 0.6 * high + 0.1);
       }
-      const dark = burns || (smoky && (!steamy || luck() < 0.35 + engine * 0.5));
-      rise(dark ? "fumes" : "steam", (0.3 + 0.65 * (dark ? engine : Math.max(0.4, heat))) * begins, 1.1);
+      // At speed the wind draws it out into a plume over the roof.
+      const many = Math.min(3, 1 + Math.floor(pace / 6));
+      for (let n = 0; n < many; n++) {
+        const dark = burns || (smoky && (!steamy || luck() < 0.2 + engine));
+        rise(dark ? "fumes" : "steam", (0.35 + 0.65 * (dark ? engine : Math.max(0.4, heat))) * begins, 1.1 + pace * 0.09, 0.6, n / many / 9);
+      }
     }
     turn++;
   }

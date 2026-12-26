@@ -8,9 +8,9 @@ const looks: Record<Kind, [number, number, number, number, string]> = {
   dust: [0.22, 1.5, 0.3, 1.1, "#98907f"],
   snow: [0.12, 0.95, 0.4, 0.7, "#f4f8ff"],
   breath: [0.1, 0.85, 0.3, 1.5, "#dfe5ec"],
-  steam: [0.1, 0.6, 0.3, 1.7, "#d9dde0"],
-  fumes: [0.12, 0.95, 0.42, 2.3, "#26272a"],
-  flame: [0.17, 0.05, 0.9, 0.5, "#ff8a2a"],
+  steam: [0.2, 1.05, 0.55, 1.7, "#d9dde0"],
+  fumes: [0.22, 1.3, 0.62, 2.3, "#26272a"],
+  flame: [0.24, 0.07, 0.8, 0.45, "#ff7a1f"],
 };
 /** How much brighter than its colour a flame shines by itself. */
 const blaze = 5;
@@ -60,16 +60,19 @@ export function whirl(phone: boolean) {
         float alive=step(0.,age)*step(age,1.);
         float size=mix(growth.x,growth.y,sqrt(clamp(age,0.,1.)))*alive;
         seed=growth.w;
-        float turn=seed*6.283+age*(seed-.5)*1.4;
+        // Flames stand upright, tall and yellow at first, and end small and red.
+        bool burns=hue.r>1.01;
+        float turn=burns?(seed-.5)*.5:seed*6.283+age*(seed-.5)*1.4;
         inPuff=position.xy;
         vec2 leaf=vec2(position.x*cos(turn)-position.y*sin(turn),position.x*sin(turn)+position.y*cos(turn))*size;
+        if(burns) leaf*=vec2(.8,1.7);
         // Air slows what flies up, and it goes on rising a little.
         vec3 middle=born.xyz+way.xyz*(1.-exp(-age*way.w*2.2))/2.2+vec3(0.,size*.45+age*age*.25,0.);
         vec3 transformed=middle
           +vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*leaf.x
           +vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*leaf.y;
         above=transformed.y-born.y+.1;
-        tint=hue;
+        tint=burns?hue*mix(vec3(1.,1.35,1.6),vec3(.7,.35,.3),age):hue;
         // It thins out as it spreads, and right before the lens.
         float near=-(viewMatrix*vec4(middle,1.)).z;
         thick=growth.z*smoothstep(0.,.08,age)*pow(1.-clamp(age,0.,1.),1.6)*smoothstep(1.2,3.6,near);`,
