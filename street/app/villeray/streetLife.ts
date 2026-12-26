@@ -502,13 +502,14 @@ export function streetLife(
       bikesAbout.draw(riders);
       const own = ride?.footing;
       const carLit = (row: Float32Array): Lit => {
-        const [long, wide] = halves[Math.floor(row[4])];
+        const model = Math.floor(row[4]),
+          [long, wide] = halves[model];
         const braking = row === own ? Boolean(ride!.helm.braking) : Math.floor(row[5] / 32) === 1;
-        return { x: row[0], y: row[1], z: row[2], heading: row[3], slope: row[6], long, wide, braking, own: row === own };
+        return { x: row[0], y: row[1], z: row[2], heading: row[3], slope: row[6], long, wide, tall: heights[model], braking, own: row === own };
       };
       beams.draw([
         ...going.map((n) => carLit(ride && n === ride.car ? ride.footing : (pile.awake.get(n)?.footing ?? fleet.row(n)))),
-        ...riders.map(({ x, y, z, heading, slope }): Lit => ({ x, y, z, heading, slope, long: 0.62, wide: 0, braking: false })),
+        ...riders.map(({ x, y, z, heading, slope }): Lit => ({ x, y, z, heading, slope, long: 0.62, wide: 0, tall: 1.7, braking: false })),
       ]);
       aimBeams(own && carLit(own));
       lamps!.show(x, z, phone ? 85 : 125, about.clock());

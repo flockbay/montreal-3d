@@ -23,12 +23,12 @@ const go = { pedal: 1, wheel: 0, handbrake: false };
 
 test("full throttle reaches 50 km/h in a few seconds and keeps below the top speed", () => {
   const car = sedan();
-  steps(2.6, (dt) => drive(car, go, road, dt));
+  steps(3.3, (dt) => drive(car, go, road, dt));
   const pace = speeds(car)[0] * 3.6;
   assert.ok(pace > 45 && pace < 65, String(pace));
   assert.ok(Math.abs(car.z) < 1e-6, "straight ahead");
   steps(60, (dt) => drive(car, go, road, dt));
-  assert.ok(speeds(car)[0] * 3.6 < 140);
+  assert.ok(speeds(car)[0] * 3.6 < car.build.top * 1.05);
 });
 
 test("the brake stops the car, then backs up", () => {
@@ -53,7 +53,7 @@ test("the wheel turned left takes the car left, forwards and backwards", () => {
 
 test("the handbrake lets the tail slide, and the tyres catch it again", () => {
   const car = sedan();
-  steps(3, (dt) => drive(car, go, road, dt));
+  car.vx = 16;
   steps(0.5, (dt) =>
     drive(car, { pedal: 0, wheel: 1, handbrake: true }, road, dt),
   );

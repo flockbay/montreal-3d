@@ -12,6 +12,7 @@ export type Lit = {
   slope: number;
   long: number;
   wide: number;
+  tall: number;
   braking: boolean;
   /** The one whose beams every surface knows about. */
   own?: boolean;
@@ -45,13 +46,13 @@ export function carLights(limit: number, snow: { value: number }) {
     void main() {
       vec2 ahead = vec2( cos( place.w ), -sin( place.w ) );
       bool bicycle = kind.y < .1;
-      float tall = bicycle ? ( end.x > 0. ? .95 : .72 ) : ( end.x > 0. ? .68 : .86 );
+      float tall = fract( kind.w ) * 10. * ( bicycle ? ( end.x > 0. ? .56 : .42 ) : end.x > 0. ? .44 : .55 );
       // Lamps wrap around corners that are rounder than the box around a car.
       vec2 out_ = ahead * end.x * ( bicycle ? kind.x : kind.x - ( end.x > 0. ? .2 : .12 ) ) + vec2( -ahead.y, ahead.x ) * end.y * kind.y * .74;
       vec3 where = place.xyz + vec3( out_.x, tall + kind.z * end.x * kind.x, out_.y );
       vec3 to = normalize( cameraPosition - where );
       float seen = max( 0., dot( to.xz, ahead * end.x ) );
-      float braking = step( .5, mod( kind.w, 2. ) );
+      float braking = step( .99, mod( kind.w, 2. ) );
       vec3 colour = end.x > 0.
         ? vec3( 1., .95, .87 ) * ( bicycle ? 1.6 : 5. ) * ( .12 + .88 * pow( seen, 6. ) )
         : vec3( 1., .035, .02 ) * ( bicycle ? 1.4 * step( .4, fract( nightNow.w * 1.6 ) ) : .9 + 2.2 * braking ) * seen;
@@ -86,7 +87,7 @@ export function carLights(limit: number, snow: { value: number }) {
         vec2 ahead = vec2( cos( place.w ), -sin( place.w ) );
         vec2 out_ = ahead * ( kind.x + at.x ) + vec2( -ahead.y, ahead.x ) * at.y;
         // Whoever drives the first one sees its light on everything instead.
-        gl_Position = kind.w > 1.5 ? vec4( 2., 2., 2., 1. ) : projectionMatrix * viewMatrix * vec4( place.xyz + vec3( out_.x, kind.z * ( kind.x + at.x ) + .03, out_.y ), 1. );
+        gl_Position = kind.w > 1.99 ? vec4( 2., 2., 2., 1. ) : projectionMatrix * viewMatrix * vec4( place.xyz + vec3( out_.x, kind.z * ( kind.x + at.x ) + .03, out_.y ), 1. );
       }`,
     fragmentShader: `
       uniform vec4 nightNow;
@@ -116,9 +117,10 @@ export function carLights(limit: number, snow: { value: number }) {
       glow.instanceCount = ground.instanceCount = count;
       if (!count) return;
       for (let i = 0; i < count; i++) {
-        const { x, y, z, heading, slope, long, wide, braking, own } = all[i];
+        const { x, y, z, heading, slope, long, wide, tall, braking, own } = all[i];
         place.setXYZW(i, x, y, z, heading);
-        kind.setXYZW(i, long, wide, slope, Number(braking) + (own ? 2 : 0));
+        // Its height takes the place behind the point, in tens of metres.
+        kind.setXYZW(i, long, wide, slope, Number(braking) + (own ? 2 : 0) + Math.min(0.9, tall / 10));
       }
       for (const a of [place, kind]) {
         a.clearUpdateRanges();
@@ -140,7 +142,7 @@ export function aimBeams(at?: Omit<Lit, "braking">) {
     s = -Math.sin(at.heading),
     flat = 1 / Math.hypot(1, at.slope);
   beamFrom.value[0] = at.x + c * at.long;
-  beamFrom.value[1] = at.y + 0.68 + at.slope * at.long;
+  beamFrom.value[1] = at.y + at.tall * 0.44 + at.slope * at.long;
   beamFrom.value[2] = at.z + s * at.long;
   beamAim.value.set([c * flat, at.slope * flat, s * flat, at.wide * 0.76]);
 }

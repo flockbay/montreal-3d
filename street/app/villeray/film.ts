@@ -77,7 +77,7 @@ export function pacing(steps: number) {
     } else {
       even++;
       // Late frames here and there say nothing about the pace.
-      slow = Math.max(0, slow - 0.75);
+      slow = Math.max(0, slow - 0.25);
     }
     if (slow > 4) {
       if (step < steps - 1) {
