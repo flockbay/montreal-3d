@@ -138,6 +138,10 @@ export function streetLife(
     gather();
     if (!things || !road || !view) return;
     const [x, z, range] = view;
+    road
+      .follow([x, z], range)
+      ?.then((came) => came && !signal.aborted && changed(false))
+      .catch((e) => console.warn("Marks on the streets unavailable", e));
     things.visible = road.details.visible = range < close;
     if (things.visible) road.focus(x, z);
     if (things.visible) things.focus(x, z, landed?.thing);
@@ -397,9 +401,8 @@ export function streetLife(
       phone,
       work,
     );
-    const lying = road.lay(first);
-    lying.all.then(() => !signal.aborted && changed(false)).catch(() => {});
-    await lying.near;
+    // The squares close by first, and the others as soon as someone looks.
+    await road.follow(first ?? [0, 0], 0, first ? 120 : Infinity);
     signal.throwIfAborted();
     pave(life.islands, life.gaps);
     road.setPaint(painted);

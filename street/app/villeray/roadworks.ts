@@ -612,16 +612,19 @@ export function roadworks(
   };
   const tile = ([x, z]: readonly number[]) =>
     Math.floor(x / block) + "," + Math.floor(z / block);
-  /** Paints the squares around a place first, and says once they lie there and once all do. */
-  function lay(first?: Point) {
-    const places = new Map<string, Point>();
-    const add = ([x, z]: readonly number[]) =>
-      places.set(tile([x, z]), [Math.floor(x / block) + 0.5, Math.floor(z / block) + 0.5]);
-    for (const [, , , ring] of data.alleys) add(ring[0]);
-    for (const [points] of data.axes) add(points[0]);
-    for (const row of [data.paint, data.holes, data.drains]) row.forEach(add);
-    if (!first) return { near: put(() => true), all: Promise.resolve() };
-    const [x, z] = first;
+  const places = new Map<string, Point>();
+  for (const spot of [
+    ...data.alleys.map(([, , , ring]) => ring[0]),
+    ...data.axes.map(([points]) => points[0]),
+    ...data.paint,
+    ...data.holes,
+    ...data.drains,
+  ])
+    places.set(tile(spot), [spot[0], spot[1]].map((v) => Math.floor(v / block) + 0.5) as Point);
+  // The squares that are painted, or soon will be.
+  const laid = new Map<string, T.Mesh[]>();
+  /** Paints the squares within `reach` metres of a place, and lets go of those far beyond. */
+  async function lay([x, z]: Point, reach: number) {
     // How far a square lies from the place.
     const away = (key: string) =>
       Math.hypot(
@@ -629,15 +632,22 @@ export function roadworks(
           Math.max(0, Math.abs(v) - block / 2),
         ),
       );
-    const close = new Set([...places.keys()].filter((key) => away(key) < 120));
-    const near = put((key) => close.has(key));
-    return { near, all: near.then(() => put((key) => !close.has(key))) };
+    for (const [key, meshes] of laid) {
+      if (!meshes.length || away(key) < reach * 1.4 + 200) continue;
+      for (const mesh of meshes) mesh.geometry.dispose();
+      group.remove(...meshes);
+      laid.delete(key);
+    }
+    const lacking = new Set([...places.keys()].filter((key) => !laid.has(key) && away(key) < reach));
+    for (const key of lacking) laid.set(key, []);
+    if (lacking.size) await put((key) => lacking.has(key));
+    return lacking.size > 0;
   }
   async function put(chosen: (key: string) => boolean) {
     const turn = breath();
     for (const [asphalt, poor, leafy, ring] of data.alleys) {
-      if (!chosen(tile(ring[0]))) continue;
       if (turn.due()) await turn.take();
+      if (!chosen(tile(ring[0]))) continue;
       const under = layer(...ring[0], 0);
       under.area(ring, asphalt ? "asphalt" : "concrete", 0.3 + poor * 0.23);
       const over = layer(...ring[0], 1);
@@ -658,8 +668,8 @@ export function roadworks(
       i,
       [points, right, left, a, b, main, oneway, middles],
     ] of data.axes.entries()) {
-      if (a === null || b === null || b - a < 12 || !chosen(tile(points[0]))) continue;
       if (turn.due()) await turn.take();
+      if (a === null || b === null || b - a < 12 || !chosen(tile(points[0]))) continue;
       const dice = random(i + 11);
       const under = layer(...points[0], 0);
       const lanes = lanesOf(right, left, main, oneway, middles);
@@ -716,8 +726,8 @@ export function roadworks(
       }
     }
     for (const [i, [x, z, u, v, w, kind]] of data.paint.entries()) {
-      if (!chosen(tile([x, z]))) continue;
       if (turn.due()) await turn.take();
+      if (!chosen(tile([x, z]))) continue;
       const over = layer(x, z, 1);
       const paint = paints[kind];
       if (paint === "path" || paint === "ground")
@@ -765,8 +775,8 @@ export function roadworks(
       for (const [i, m] of row.entries()) {
         if (turn.due()) await turn.take();
         if (m.indices.length)
-          for (const mesh of m.meshes(flat, 450))
-            add(mesh, 1 + i * 2);
+          for (const mesh of m.meshes(flat, block))
+            laid.get(key)!.push(add(mesh, 1 + i * 2));
       }
       squares.delete(key);
     }
@@ -944,10 +954,21 @@ export function roadworks(
     details.geometry.dispose();
     details.geometry = shape;
   }
-  let centre: Point = [Infinity, Infinity];
+  let centre: Point = [Infinity, Infinity],
+    laying: Promise<unknown> = Promise.resolve(),
+    round = { at: centre, reach: 0 };
   return Object.assign(group, {
-    /** Lays the marks of the whole district, a little at a time. */
-    lay,
+    /**
+     * Has the marks painted that someone sees who looks at a place from so far, a little at a time.
+     * Says once they lie there whether any came.
+     */
+    follow(at: Point, range: number, reach = 700 + range * 4) {
+      if (Math.hypot(at[0] - round.at[0], at[1] - round.at[1]) < 40 && Math.abs(reach - round.reach) < 60) return;
+      round = { at, reach };
+      const next = laying.then(() => lay(at, reach));
+      laying = next.catch(() => {});
+      return next;
+    },
     details,
     focus(x: number, z: number) {
       if (Math.hypot(x - centre[0], z - centre[1]) < 32) return;
