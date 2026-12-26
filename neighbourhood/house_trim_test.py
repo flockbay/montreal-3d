@@ -123,7 +123,7 @@ class HouseTrimTest(unittest.TestCase):
         gable = dict(kind="wall_gable", apex=[px(3.8), py(9)], left_foot=[px(3), py(6)], right_foot=[px(5), py(7)],
                      edge="#eeeeee", face="#112233", sure=True)
         line = dict(raised=[raised], piers=[], cap="#dddddd")
-        for sections, color in (([section], "#804030"), ([], "#112233")):
+        for sections, color in (([section], "#804030"), ([], reading()["finish"]["wall"])):
             plan, _ = drawn(dict(projecting=sections, roofline=line), gables=[gable])
             (bay,) = plan["bays"]
             slopes = bay["gable"]
@@ -131,7 +131,28 @@ class HouseTrimTest(unittest.TestCase):
             self.assertAlmostEqual((860 - slopes["eaves"][1]) / 100, 7, delta=0.2)
             self.assertAlmostEqual((slopes["peak"] - 200) / 100, 3.8, delta=0.1)
             self.assertEqual(bay["color"], color)
+            self.assertEqual(slopes["face"], "#112233")
             self.assertFalse(plan.get("roofline", {}).get("steps"))
+
+    def test_facing_of_a_gable_ends_at_its_feet(self):
+        gable = dict(kind="wall_gable", apex=[px(4), py(9)], left_foot=[px(3), py(7)], right_foot=[px(5), py(7)],
+                     edge="#eeeeee", face="#e4e4de", sure=True)
+        siding = dict(box=[px(3), py(9), px(5), py(7)], material="stucco", color="#e0e0e0")
+        for zones, material in (([siding], "stucco"), ([], "siding")):
+            plan, _ = drawn(dict(zones=zones), gables=[gable])
+            self.assertEqual(plan["bays"][0]["gable"]["material"], material)
+            cells = compile_mesh(ROW, plan)["wall"]
+            faced = [c for c in cells if c[4] == "#e4e4de"]
+            self.assertTrue(faced)
+            self.assertGreaterEqual(min(c[2] for c in faced), 6.8)
+            self.assertIn(reading()["finish"]["wall"], {c[4] for c in cells if c[3] <= 7.2})
+
+    def test_gable_in_the_colour_of_the_wall_is_of_the_same_brick(self):
+        wall = reading()["finish"]["wall"]
+        gable = dict(kind="wall_gable", apex=[px(4), py(9)], left_foot=[px(3), py(7)], right_foot=[px(5), py(7)],
+                     edge="#eeeeee", face=wall, sure=True)
+        plan, _ = drawn({}, gables=[gable])
+        self.assertNotIn("face", plan["bays"][0]["gable"])
 
     def test_pointed_porch_ends_at_its_tip(self):
         porch = dict(door="d", left=300, right=400, top=500, depth_m=1.3, roof="gable", color="#804030")

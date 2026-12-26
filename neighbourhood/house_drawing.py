@@ -610,7 +610,7 @@ def draw(house, reading, level=None):
     if trim:
         gables = reading.get("gables")
         trim = house_trim.one_peak(trim)
-        trim = house_trim.with_gables(trim, reading["edges"], gables) if gables else house_trim.gabled(trim)
+        trim = house_trim.with_gables(trim, reading["edges"], gables, reading["finish"]["wall"]) if gables else house_trim.gabled(trim)
     frame = Frame(house, reading, level)
     frame.ground = door_ground(reading, frame) or frame.ground
     walls = [list(w) for w in house["walls"]]

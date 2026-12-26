@@ -6,10 +6,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2 as cv
+import numpy as np
 
 from neighbourhood import house_blocks
 from neighbourhood.house_overlay import draw as overlay
-from neighbourhood.house_colour import painted
+from neighbourhood.house_colour import lab, painted
 from neighbourhood.house_reader import MAYBE, NUMBER, ask, choice, many, photos, picture, text, thing
 
 COLOR = {"type": "string", "description": "#rrggbb"}
@@ -188,8 +189,24 @@ def with_porch_gables(reading):
     return {**reading, "parts": {**parts, "porches": kept}, "trim": {**trim, "projecting": sections}}
 
 
-def with_gables(trim, edges, gables):
-    """Make a projecting section of every measured gable that rises from the wall, down to its own feet."""
+# Two colours closer than this pass for the same wall in one photo.
+ALIKE = 10
+
+
+def gable_facing(gable, wall, zones):
+    """The colour and material of a gable above its feet where they differ from the `wall` below it, or nothing."""
+    left, right, low = gable["left_foot"][0], gable["right_foot"][0], max(gable["left_foot"][1], gable["right_foot"][1])
+    material = next((
+        z["material"] for z in zones
+        if min(z["box"][2], right) - max(z["box"][0], left) > 0.4 * (right - left) and (z["box"][1] + z["box"][3]) / 2 < low
+    ), None)
+    if not material and np.linalg.norm(lab(gable["face"]) - lab(wall)) < ALIKE:
+        return {}
+    return {"face": gable["face"], "material": material or "siding"}
+
+
+def with_gables(trim, edges, gables, wall):
+    """Make a projecting section of every measured gable that rises from the `wall`, down to its own feet."""
     front = (edges["right"] or max(g["right_foot"][0] for g in gables)) - (edges["left"] or 0)
     line, covers, raised = trim["roofline"], trim["covers"], trim["roofline"]["raised"]
     sections = list(trim["projecting"])
@@ -207,9 +224,11 @@ def with_gables(trim, edges, gables):
         low, high = g["apex"][1], max(g["left_foot"][1], g["right_foot"][1])
         if high - low < 0.12 * wide:
             continue
+        color = own["color"] if own else wall
         found.append(dict(
-            **part, top=high, projection_m=max(FLUSH, own["projection_m"] if own else 0), color=own["color"] if own else g["face"],
+            **part, top=high, projection_m=max(FLUSH, own["projection_m"] if own else 0), color=color,
             peak=low, peak_x=g["apex"][0], eaves=(g["left_foot"][1], g["right_foot"][1]), peak_color=g["edge"],
+            facing=gable_facing(g, color, trim["zones"]),
         ))
         sections = [s for s in sections if shared(s, part) < 0.3 or "side" in s]
         raised = [r for r in raised if r["shape"] != "peak" or shared(r, part) < 0.3]
@@ -251,7 +270,7 @@ def bays(plan, trim, x, height, marks, eye=None):
                 min(top, max(bay["top"], round(860 - forward(eye, 0, (860 - height(y)) / 100, out / 100)[1] * 100)))
                 for y in p.get("eaves", ())
             ] or [top, top]
-            bay["gable"] = dict(left=a, right=b, peak=peak, eave=top, eaves=eaves, top=bay["top"], color=p["peak_color"])
+            bay["gable"] = dict(left=a, right=b, peak=peak, eave=top, eaves=eaves, top=bay["top"], color=p["peak_color"], **p.get("facing", {}))
         result.append(bay)
     return result
 

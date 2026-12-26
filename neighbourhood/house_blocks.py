@@ -258,6 +258,13 @@ def outline(plan):
         yield (x - half, top - rise, x + half, top + 45), 7, 9, None
 
 
+def gable_zones(bay):
+    """The facing of a gable over a projecting section, which ends at the feet of the gable."""
+    gable = (bay or {}).get("gable", {})
+    if "face" in gable:
+        yield dict(box=[gable["left"], gable["top"], gable["right"], gable["eave"]], color=gable["face"], material=gable["material"])
+
+
 def wall(plan, cells):
     """Wall rectangles in metres: [left, right, bottom, top, colour, front, back, turn, surface]."""
     zones = [z for z in plan.get("zones", []) if z["material"].endswith("brick")]
@@ -288,7 +295,7 @@ def wall(plan, cells):
         }
         for x0, x1, y0, y1 in cells(part):
             rect = (x0 * 100 + 200, 860 - y1 * 100, x1 * 100 + 200, 860 - y0 * 100)
-            for piece, tint in cut(rect, zones):
+            for piece, tint in cut(rect, [*gable_zones(bay), *zones]):
                 front = bay["projection"] / 100 if bay else 0.0
                 gable = (bay or {}).get("gable") or plan.get("gable")
                 for strip in house_roofs.under_gable(piece, gable) if gable else [piece]:
@@ -635,7 +642,7 @@ def sheets(plan):
                 low = (860 - foot) / 100
                 faces.append([plan.get("cap", "#b7b4a7"), [[x, low, back], [x, low, out], [middle, high, out], [middle, high, back]]])
                 if back:
-                    faces.append([bay["color"], [[x, min(roof, low), back], [x, low, back], [middle, high, back], [middle, min(roof, low), back]]])
+                    faces.append([gable.get("face", bay["color"]), [[x, min(roof, low), back], [x, low, back], [middle, high, back], [middle, min(roof, low), back]]])
                     if low > roof:
                         faces.append([bay["color"], [[x, roof, back], [x, roof, 0], [x, low, 0], [x, low, back]]])
             continue
