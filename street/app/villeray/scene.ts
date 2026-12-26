@@ -1133,9 +1133,9 @@ export async function start(
     // full lie ahead. While the car waits they stay where they are.
     const pace = wheel ? wheel.at.pace : 0;
     if (!wheel) lead = 0;
-    else if (Math.abs(pace) > 4) lead = near * (pace > 0 ? 0.7 : -0.3);
+    else if (Math.abs(pace) > 4) lead = near * (pace > 0 ? 0.4 : -0.3);
     const aim: Point = [t.x - Math.sin(yaw) * lead, t.z - Math.cos(yaw) * lead];
-    if (arrived || (r < 165 && Math.hypot(aim[0] - aimed[0], aim[1] - aimed[1]) > 24)) {
+    if (arrived || (r < 165 && Math.hypot(aim[0] - aimed[0], aim[1] - aimed[1]) > 32)) {
       surround(...aim);
       aimed = aim;
     }
