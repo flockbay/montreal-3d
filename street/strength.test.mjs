@@ -59,9 +59,10 @@ test("stronger things need more speed and take more of it", () => {
     assert.ok(slowedBy(order[i], mass, 12) > slowedBy(order[i - 1], mass, 12));
   }
   for (const [kind, s] of Object.entries(strengths)) {
-    assert.ok(breaksAt(s, mass) < 7, `${kind} gives way at town speed`);
+    // What a car only dents takes a truck.
+    assert.ok(breaksAt(s, s.dents ? 9 : mass) < (s.dents ? 13 : 7), `${kind} gives way at town speed`);
     const lost = slowedBy(s, mass, 13);
-    assert.ok(lost > 0 && lost < 4, `${kind} takes ${lost}`);
+    assert.ok(lost > 0 && (lost < 4 || s.dents), `${kind} takes ${lost}`);
   }
   assert.ok(breaksAt(strengths.iron, 3) < breaksAt(strengths.iron, 1), "a van breaks more than a small car");
 });
@@ -130,4 +131,23 @@ test("someone on foot walks up what is climbed, a car does not", () => {
   solid.wall([5, -2, 5, 2, undefined, true]);
   assert.deepEqual(solid.hold(4.9, 0, 0.5), [4.9, 0]);
   assert.notDeepEqual(solid.clear(4.9, 0, 0.5), [4.9, 0]);
+});
+test("a wooden pole is dented by a car that a truck breaks", () => {
+  const told = [];
+  const pole = () => {
+    const town = obstacles();
+    town.post([0, 0, 0.17, undefined, undefined, { stuff: "pole", tall: 10, fell: () => {} }]);
+    return town;
+  };
+  const hit = (mass, speed) => {
+    const town = pole(),
+      b = Object.assign(body(-2.4, 0, 0, 2.3, 0.9, 1.5, mass), { vx: speed });
+    town.meet(b);
+    told.push(town.broken().map(({ dented }) => Boolean(dented)));
+    return b.vx;
+  };
+  assert.ok(hit(1.45, 15) < 2, "a car stops");
+  assert.ok(hit(6.5, 16) > 6, "a truck goes on");
+  hit(1.45, 3);
+  assert.deepEqual(told, [[true], [false], []]);
 });

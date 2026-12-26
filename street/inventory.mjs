@@ -32,7 +32,7 @@ const { sites } = await from("landmarks/sites");
 const { stations, layout, stationPosts } = await from("stationPlan");
 const { gardens } = await from("gardens");
 const { signPlan } = await from("signPosts");
-const { sidewalkThings, solidPosts } = await from("driving/posts");
+const { sidewalkThings, trunks } = await from("driving/posts");
 const { siteSolids } = await from("driving/siteSolids");
 const { yardFences } = await from("driving/yardFences");
 const { fittingSolids, parkSolids } = await from("driving/parkSolids");
@@ -307,7 +307,7 @@ export function standing(map) {
     for (const p of posts) (p[5] ? frail : solid).post(p);
   };
   for (const b of data.buildings) for (const ring of b.rings) solid.outline(ring);
-  add({ posts: solidPosts(life, data.trees, forest.records.map(([, girth]) => girth)) });
+  add({ posts: trunks(data.trees, forest.records.map(([, girth]) => girth)) });
   add(sidewalkThings({ ...life, signs: plan.posts }));
   add({ posts: stationPosts(() => false) });
   const any = (stuff, tall) => ({ stuff, tall, fell() {} });
@@ -338,7 +338,7 @@ export function standing(map) {
     const { walls, yards } = frontSolids(own, step, data, step);
     add({ walls: [...walls, ...fences.walls(yards, {})] });
   }
-  const loose = Object.keys(light).flatMap((kind) => life[kind].map(([x, z]) => [x, z, light[kind].radius]));
+  const loose = Object.keys(light).flatMap((kind) => (life[kind] ?? []).map(([x, z]) => [x, z, light[kind].radius]));
   return { solid, frail, loose, low: gardens(data, forest, undefined, [...drawn.flatMap((d) => d.hedges ?? []), ...map.hedges]).low };
 }
 

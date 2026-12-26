@@ -1,11 +1,18 @@
 import * as T from "three";
 import type { Point } from "../geo.ts";
 import { flyOn, launch, piece, placed, type Piece, type Vec } from "./tumbling.ts";
+import type { Fall } from "./falling.ts";
 import type { Broken } from "./strength.ts";
 
 type Numbers = Float32Array;
 /** A part of a heap: where its points and corners start, and how many there are. */
-type Lot = { heap: Heap; at: number; many: number };
+type Lot = {
+  heap: Heap;
+  at: number;
+  many: number;
+  /** Hears that its room went to something else. */
+  lost?: () => void;
+};
 type Motion = {
   lot: Lot;
   /** The points and the normals, measured from where they are moved from. */
@@ -51,8 +58,11 @@ class Heap extends T.Mesh<T.BufferGeometry, T.Material> {
     if (this.next + many > this.room) this.next = 0;
     const from = this.next,
       to = from + many;
-    for (const lot of this.lots.filter((l) => l.at < to && l.at + l.many > from)) this.drop(lot);
-    const lot = { heap: this, at: from, many };
+    for (const lot of this.lots.filter((l) => l.at < to && l.at + l.many > from)) {
+      this.drop(lot);
+      lot.lost?.();
+    }
+    const lot: Lot = { heap: this, at: from, many };
     this.lots.push(lot);
     this.next = to;
     this.visible = true;
@@ -95,7 +105,16 @@ export type Lean = { from: Point; to: Point; angle: number; way: Point; at: numb
  * Everything broken that flies about, lies on the ground or leans over. A part keeps the look it had
  * while it stood, because it is drawn with the same material.
  */
-export function rubble(phone: boolean, ground: (x: number, z: number) => number, luck: () => number = Math.random) {
+export function rubble(
+  phone: boolean,
+  ground: (x: number, z: number) => number,
+  luck: () => number = Math.random,
+  /** How high the ground or whatever lies on it is, and how far a house is that way. */
+  under: { level: (x: number, z: number) => number; wall: (from: Point, way: Point, reach: number) => number } = {
+    level: ground,
+    wall: () => Infinity,
+  },
+) {
   const group = new T.Group();
   const heaps = new Map<T.Material, Heap>();
   let moving: Motion[] = [];
@@ -236,6 +255,33 @@ export function rubble(phone: boolean, ground: (x: number, z: number) => number,
       moving.push(one);
       if (at > 0.55) settle(one);
       return lot;
+    },
+    /**
+     * Has something tall fall over its foot, or lean on it. Returns its parts, so that they can be
+     * dropped. `moved` hears of every move.
+     */
+    topple(parts: Part[], fall: Fall, moved?: () => void) {
+      const wall = () => under.wall([fall.foot[0], fall.foot[2]], fall.way, fall.tall);
+      let goes = true;
+      return parts.flatMap((part, i) => {
+        const laid = lay(part);
+        if (!laid) return [];
+        const { lot, shape } = laid;
+        const one: Motion = {
+          lot,
+          points: Float32Array.from(shape.attributes.position.array),
+          normals: Float32Array.from(shape.attributes.normal ? read(shape.attributes.normal) : []),
+          go(dt) {
+            // The first part moves the whole.
+            if (!i) goes = fall.go(dt, under.level, wall);
+            write(one, (p, _, to) => fall.carry(p, to), (n, to) => fall.face(n, to));
+            if (!i) moved?.();
+            return goes;
+          },
+        };
+        moving.push(one);
+        return [lot];
+      });
     },
     /** Goes on for a moment. Says how many pieces came to rest, or nothing while none moved. */
     advance(dt: number) {

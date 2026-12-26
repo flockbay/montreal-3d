@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { body, coast, drive, driven, speeds } from "./app/villeray/driving/car.ts";
 import { obstacles } from "./app/villeray/driving/obstacles.ts";
-import { solidPosts } from "./app/villeray/driving/posts.ts";
+import { trunks } from "./app/villeray/driving/posts.ts";
 import { lowPlants, paceLost, paceToBreak, squash, sway, topple } from "./app/villeray/driving/timber.ts";
 
 const road = { grip: 1, drag: 0, slope: 0 };
@@ -73,8 +73,7 @@ test("traffic pushed into a young tree breaks it too", () => {
   assert.ok(town.struck()[0].broken);
 });
 test("trees bring their girth along to the solid posts", () => {
-  const none = { lamps: [], poles: [], signals: [], hydrants: [], post: [], buses: [] };
-  const posts = [...solidPosts(none, [[1, 2, 4], [3, 4, 0.01], [5, 6, 12]], [5, 5, 40])];
+  const posts = [...trunks([[1, 2, 4], [3, 4, 0.01], [5, 6, 12]], [5, 5, 40])];
   assert.deepEqual(posts.map((p) => p[3]), [{ index: 0, girth: 5 }, { index: 2, girth: 40 }]);
 });
 

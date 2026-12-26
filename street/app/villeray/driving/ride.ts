@@ -92,6 +92,22 @@ export function hindered(to: Controls, harm: Harm | undefined, pace: number): Co
 const roomOf = (fleet: Fleet, car: number) =>
   fleet.halves[Math.floor(fleet.row(car)[4])];
 
+/** How high the roof of a car is above the ground at a place, or nothing. */
+export function roofAt(fleet: Fleet, x: number, z: number) {
+  for (const car of fleet.nearby(x, z, 3.2)) {
+    const [u, , v, heading, model] = fleet.row(car),
+      [long, wide] = fleet.halves[Math.floor(model)];
+    const c = Math.cos(heading),
+      s = -Math.sin(heading),
+      ahead = (x - u) * c + (z - v) * s,
+      aside = (z - v) * c - (x - u) * s;
+    if (Math.abs(aside) > wide || Math.abs(ahead) > long) continue;
+    // The bonnet is lower than the roof.
+    return (fleet.heights?.[Math.floor(model)] ?? 1.5) * (Math.abs(ahead) < long * 0.5 ? 1 : 0.65);
+  }
+  return 0;
+}
+
 /** The car to take from a place: a near one, sooner with free road ahead of it. */
 export function carToTake(
   fleet: Fleet,

@@ -4,7 +4,7 @@ import { bikeStands } from "./streetStands";
 import * as T from "three";
 import { unpacked } from "./unpacked";
 import { carFleet, type Car } from "./cars";
-import { outfit, type Outfit } from "./streetOutfit";
+import { outfit, type Outfit, type Wiring } from "./streetOutfit";
 import { signFaces } from "./placards";
 import { signPlan, type Wayside } from "./signPosts";
 import { roadworks, type Surface } from "./roadworks";
@@ -24,7 +24,8 @@ import type { Pile } from "./driving/pile";
 import type { Ride } from "./driving/ride";
 import { bustle, usual, type Bustle } from "./bustle/bustle";
 import { bicycles } from "./bustle/bicycles";
-import { walkLeft } from "./bustle/lights";
+import { blind, walkLeft, type Signal } from "./bustle/lights";
+import type { Round } from "./bustle/traffic";
 import type { Passer } from "./driving/passing";
 import { crowd, type Crowd } from "./bustle/crowd";
 import { hero, type Hero, type Person } from "./bustle/folk";
@@ -278,6 +279,7 @@ export function streetLife(
       yards?.passing(),
     );
     if (folk) about.populateWith(folk.models);
+    about.darken(signalsOut);
     return about;
   }
   async function load() {
@@ -439,6 +441,19 @@ export function streetLife(
     folk = mine;
     about?.populateWith(mine.models);
   }
+  const lampsOut = new Set<number>();
+  function putOut(lamp: number, out: boolean) {
+    if (out) lampsOut.add(lamp);
+    else lampsOut.delete(lamp);
+  }
+  // The signals that lie on the ground, whose crossings are everyone's turn to stop.
+  const signalsOut = new Set<Signal>();
+  function darken(signal: Signal, out: boolean) {
+    if (out) signalsOut.add(signal);
+    else signalsOut.delete(signal);
+    about?.darken(signalsOut);
+    lamps?.renew();
+  }
   return Object.assign(group, {
     /** Where racks and rented bicycles stand. */
     bikes,
@@ -469,13 +484,36 @@ export function streetLife(
     breakables(breaker: Breaker): Breakables | undefined {
       const outfit = things;
       if (!solid || !outfit) return;
+      const { lamps } = solid;
       return {
-        ...sidewalkThings(solid, (kind, row, one) =>
-          breaker.fell({ key: kind + row.join(), heading: row[2] ?? 0, ...outfit.knock(kind, row) }, one),
-        ),
+        ...sidewalkThings(solid, (kind, row, one) => {
+          const key = kind + row.join();
+          if (kind !== "lamps" && kind !== "poles" && kind !== "signals")
+            return breaker.fell({ key, heading: row[2] ?? 0, ...outfit.knock(kind, row) }, one);
+          const { show, moved, ...rest } = outfit.upright(kind, row);
+          breaker.topple(
+            {
+              ...rest,
+              key,
+              show(on) {
+                show(on);
+                if (kind === "lamps") putOut(lamps.indexOf(row as Life["lamps"][number]), !on);
+                else if (kind === "signals") darken(row, !on);
+              },
+              moved,
+            },
+            one,
+          );
+        }),
         samples: outfit.samples(),
       };
     },
+    /** Lets the wires that others hang on the poles move along with them. */
+    wired: (others: Wiring) => things?.wired(others),
+    /** Where cables tore since this was last asked. */
+    torn: () => things?.torn() ?? [],
+    /** The street lamps that lie on the ground, by their number in the list. */
+    lampsOut,
     /** The station of rented bicycles that a look meets first. */
     rented: (ray: T.Ray, limit: number) => rented?.pick(ray, limit),
     /** The street works that a look meets first. */
@@ -573,7 +611,7 @@ export function streetLife(
       for (const turn of about.turns.values())
         for (const [u, v, , , group] of turn.signals) {
           const away = Math.hypot(u - x, v - z);
-          if (away > least || walkLeft(turn, group, about.clock()) < 6) continue;
+          if (away > least || blind(turn) || walkLeft(turn, group, about.clock()) < 6) continue;
           least = away;
           best = { x: u, z: v };
         }
@@ -609,13 +647,15 @@ export function streetLife(
       pile: Pile,
       /** The player, on foot or at the wheel. */
       who?: Person,
+      /** What fell over and lies about. */
+      lying: readonly Round[] = [],
     ) {
       if (!cars || !about || !playing) return [];
       ridden = ride;
       Object.assign(last, { x, z, car: ride?.car });
       self = who;
       if (ride || who) landed = undefined;
-      const honks = about.advance(dt, x, z, ride, (...at) => seen.sees(...at), pile);
+      const honks = about.advance(dt, x, z, ride, (...at) => seen.sees(...at), pile, lying);
       const going = [
         ...new Set([
           ...(ride ? [ride.car] : []),

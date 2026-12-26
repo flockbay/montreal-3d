@@ -40,12 +40,12 @@ import {
   type Pole,
 } from "./curb";
 import { pavementHeight, sidewalkRise, type Approach } from "./slabs";
-import { solidPosts, trunkOf } from "./driving/posts";
+import { trunkOf, trunks } from "./driving/posts";
 import { fallout } from "./driving/fallout";
 import { lumber, type Lumber } from "./driving/lumber";
 import { lightThings } from "./driving/loose";
 import { pileup, type Pile } from "./driving/pile";
-import { carToTake, ride, type Ride } from "./driving/ride";
+import { carToTake, ride, roofAt, type Ride } from "./driving/ride";
 import { notches, radio, turnRadio } from "./driving/radio/knob";
 import { carSound, noSound, type CarSound } from "./driving/sound";
 import { views, type Bulk, type Shot } from "./driving/follower";
@@ -1296,6 +1296,7 @@ export async function start(
       changed = true;
     }
     if (wreck!.advance(dt)) light.renew();
+    for (const at of life.torn()) embers!.fly(phone ? 18 : 40, at, [0, 0.6, 0], 2.4, roads!.level(at[0], at[2]));
   }
   /** The traffic and the people go on for a moment. */
   function bustle(dt: number) {
@@ -1313,7 +1314,7 @@ export async function start(
       if (clash.a !== wheel?.at.car && clash.b !== wheel?.at.car) heard?.clash(clash, clash.hard);
     }
     if (!wheel && timber?.advance(dt)) light.renew();
-    const honks = life.advance(dt, wheel?.at, x, z, sight, light.direction, pile!, here());
+    const honks = life.advance(dt, wheel?.at, x, z, sight, light.direction, pile!, here(), wreck!.breaker.lying());
     for (const by of honks) heard?.honk(by);
     heard?.around(dt, { x: camera.position.x, z: camera.position.z, yaw }, {
       passers: life.passers(),
@@ -1610,7 +1611,7 @@ export async function start(
         ...(city?.near(x, z) ?? []),
       ],
       [
-        ...solidPosts(street.things, data.trees, forest.records.map(([, girth]) => girth)),
+        ...trunks(data.trees, forest.records.map(([, girth]) => girth)),
         ...stationPosts(() => paths.snow.value > 0.5),
       ],
       undefined,
@@ -1644,7 +1645,11 @@ export async function start(
       timber = lumber(trees, air, roads.level, architecture.shrubs);
       await poised(air);
       world.add(air);
-      wreck = wreckage(phone, roads.level, air);
+      wreck = wreckage(phone, roads.level, air, () => embers, {
+        level: (x, z) => roads!.level(x, z) + roofAt(street.fleet, x, z),
+        wall: ([x, z], [u, v], reach) => roads!.solid.house([x, z], [x + u * reach, z + v * reach]) * reach,
+      });
+      life.wired(lanes);
       gatherBreakables();
       wreck.expect([architecture.sample()]);
       await poised(wreck);

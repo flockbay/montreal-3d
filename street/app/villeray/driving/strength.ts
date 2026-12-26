@@ -11,8 +11,10 @@ export type Strength = {
   weight: number;
   sound: "wood" | "wire" | "iron" | "glass" | "hollow" | "leaves";
   bend?: number;
+  /** From this energy on it gives way a little and still stands. */
+  dents?: number;
 };
-/** Everything that gives way before a car. What is not here stands: walls, stairs, lamps, old trees. */
+/** Everything that gives way before a car. What is not here stands: houses, stairs, old trees. */
 export const strengths = {
   // Barriers, for each panel between two posts.
   wire: { energy: 3.5, weight: 0.03, sound: "wire", bend: 0.75 },
@@ -39,11 +41,16 @@ export const strengths = {
   net: { energy: 2, weight: 0.03, sound: "wire" },
   goal: { energy: 5, weight: 0.12, sound: "wire" },
   bed: { energy: 7, weight: 0.12, sound: "wood" },
+  // Tall things, which fall over their foot. A street lamp shears off its bolts, as it is made to.
+  lamp: { energy: 32, weight: 0.17, sound: "iron" },
+  signal: { energy: 24, weight: 0.12, sound: "iron" },
+  pole: { energy: 700, weight: 0.4, sound: "wood", dents: 40 },
+  pathLamp: { energy: 12, weight: 0.06, sound: "iron" },
 } as const satisfies Record<string, Strength>;
 export type Stuff = keyof typeof strengths;
 
 /** The slowest speed at which a car of so many tonnes breaks it, in metres per second. */
-export const breaksAt = ({ energy }: Strength, mass: number) => Math.sqrt((2 * energy) / mass);
+export const breaksAt = ({ energy }: Pick<Strength, "energy">, mass: number) => Math.sqrt((2 * energy) / mass);
 /** The speed that breaking it takes from a car. */
 export function slowedBy({ energy, weight }: Strength, mass: number, pace: number) {
   const left = Math.sqrt(Math.max(0, pace * pace - (2 * energy) / mass));
@@ -59,6 +66,8 @@ export type Broken = {
   at: Point;
   hard: number;
   by: Body;
+  /** It only gave way a little, and still stands. */
+  dented?: boolean;
 };
 /** Things of one kind that give way, and who takes them out of the picture. */
 export type Frail = {

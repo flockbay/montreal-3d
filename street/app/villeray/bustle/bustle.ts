@@ -5,6 +5,7 @@ import { covers, type DrivenTown } from "../driving/town.ts";
 import type { Point } from "../geo.ts";
 import type { Figure } from "./crowd.ts";
 import { gear, type Ridden } from "./bicycles.ts";
+import type { Signal } from "./lights.ts";
 import { footways, onWay, type Footway } from "./footways.ts";
 import { pointAt } from "./path.ts";
 import { framesAt, type PeopleModels } from "./peopleModels.ts";
@@ -302,6 +303,10 @@ export function bustle(
   return {
     clock: () => cars.clock,
     turns: network.turns,
+    /** The signals that lie on the ground. Whoever comes to their crossings stops and takes turns. */
+    darken(out: ReadonlySet<Signal>) {
+      for (const turn of network.turns.values()) turn.dark = new Set(turn.signals.filter((s) => out.has(s)));
+    },
     /** People come out once their shapes are there. */
     populateWith(shapes: PeopleModels) {
       models = shapes;
@@ -372,6 +377,8 @@ export function bustle(
       sees: Sees,
       /** The cars that were hit and slide. */
       pile: Pile | undefined = ride?.pile,
+      /** What fell over and lies about. */
+      lying: readonly Round[] = [],
     ) {
       if (models && people.all.size === 0 && !cyclists.size) {
         // The first people are there when they are first drawn.
@@ -399,6 +406,7 @@ export function bustle(
           if (Math.hypot(vx, vz) > 1.6) threats.push(r);
         }
       };
+      for (const r of lying) if (Math.hypot(r.x - x, r.z - z) < drivers) others.push(r);
       for (const [n, b] of pile?.awake ?? []) {
         stands(b, n);
         const m = going.get(n),

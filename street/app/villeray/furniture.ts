@@ -10,10 +10,36 @@ const bronze: Stuff = { colour: "#3a3430", rough: 0.55, metal: 0.3 },
     { colour: "#6a5745", rough: 0.95 },
     { colour: "#857c6e", rough: 0.95 },
   ],
+  splinter: Stuff = { colour: "#c3a375", rough: 0.9 },
   porcelain: Stuff = { colour: "#7d8a92", rough: 0.35 },
   can: Stuff = { colour: "#a3aaae", rough: 0.5, metal: 0.2 },
   red: Stuff = { colour: "#a5121a", rough: 0.42 },
   lens: Stuff = { colour: "#d9dcd6", rough: 0.25, glow: 0.12 };
+
+/** What stays in the ground of something tall that broke off: a plate with its bolts and wires, or splintered wood. */
+export function stump(kit: Kit, kind: "metal" | "wood", luck: number) {
+  if (kind === "wood") {
+    kit.of(wood[Math.floor(luck * 2.99)]).tube([[0, -0.1, 0], [0, 0.42, 0]], [0.165, 0.16], 10);
+    for (let k = 0; k < 9; k++) {
+      const a = k * 0.698 + luck,
+        r = 0.05 + 0.085 * ((k * 0.37 + luck) % 1),
+        [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
+      kit.of(splinter).tube([[x, 0.4, z], [x * 1.15, 0.55 + 0.4 * ((k * 0.61 + luck) % 1), z * 1.15]], [0.034, 0.004], 4);
+    }
+    return;
+  }
+  kit.of(zinc).turned([[0.2, 0], [0.2, 0.04], [0, 0.04]], 10);
+  for (let k = 0; k < 4; k++) {
+    const a = k * (Math.PI / 2) + 0.7;
+    kit.turned([[0.016, 0.03], [0.016, 0.1], [0, 0.1]], 5, Math.cos(a) * 0.15, Math.sin(a) * 0.15);
+  }
+  // The mains that fed it stick out of the pipe.
+  ["#1b1b1d", "#8e1f1b", "#d8d6cf"].forEach((colour, k) => {
+    const a = k * 2.1 + luck * 6;
+    const [x, z] = [Math.cos(a), Math.sin(a)];
+    kit.of({ colour, rough: 0.6 }).tube([[x * 0.02, 0.03, z * 0.02], [x * 0.05, 0.2, z * 0.05], [x * 0.17, 0.24 + k * 0.04, z * 0.17]], 0.011, 5);
+  });
+}
 
 /** A street lamp with its arm over the road: an LED slab or the older cobra head. */
 export function lamp(kit: Kit, tall: boolean, led: boolean, fine: boolean) {
@@ -250,7 +276,8 @@ export const signalLights = [
   { colour: "#13b06a", glow: 4 },
 ];
 /** Lights on a black post at the corner, facing the traffic, with a walking signal below. */
-export function trafficLight(kit: Kit, go: boolean, fine: boolean) {
+/** Without a colour its lights are out. */
+export function trafficLight(kit: Kit, go: boolean | undefined, fine: boolean) {
   const housing: Stuff = { colour: "#17181a", rough: 0.5 };
   kit.of(housing);
   if (fine)
@@ -272,7 +299,7 @@ export function trafficLight(kit: Kit, go: boolean, fine: boolean) {
     [0.075, 0.062],
     fine ? 9 : 5,
   );
-  const lit = go ? 2 : 0;
+  const lit = go === undefined ? -1 : go ? 2 : 0;
   const z = 0.3;
   for (const y of [3.32, 4.42])
     kit.of(housing).box([0, y, z / 2], [0.05, 0.05, z]);
@@ -315,7 +342,9 @@ export function trafficLight(kit: Kit, go: boolean, fine: boolean) {
   // Walking signal with its counter.
   kit.of(housing).box([0.02, 2.87, z], [0.2, 0.66, 0.34]);
   kit.of(
-    go
+    go === undefined
+      ? { colour: "#0b0b0c", rough: 0.4 }
+      : go
       ? { colour: "#e9efe9", rough: 0.4, glow: 1.6 }
       : { colour: "#d8480f", rough: 0.4, glow: 3 },
   );

@@ -942,6 +942,14 @@ export function backLanes(
   // What was knocked over, and the holes in fences.
   const taken = new Set<number>(),
     torn = new Map<number, Holes>();
+  // The poles whose wires someone else moves, and where the points of each wire start.
+  const loosened = new Set<string>();
+  let lines: [pole: string, from: number][] = [];
+  function unhang(pole: string) {
+    const points = wires.geometry.attributes.position as T.BufferAttribute | undefined;
+    if (!points) return;
+    lines.forEach(([own, from], i) => own === pole && blank(points, from, (lines[i + 1]?.[1] ?? points.count) - from));
+  }
   const drawnAt: [points: T.BufferAttribute, from: number, many: number][] = [];
   const matrix = new T.Matrix4(),
     turn = new T.Quaternion(),
@@ -1018,9 +1026,11 @@ export function backLanes(
       );
       dirt.geometry.setIndex(into.index);
     }
-    const strands = new Strands();
+    const strands = new Strands(),
+      hung: typeof lines = [];
     for (const [px, pz, h, x, z, high] of data!.drops) {
-      if (Math.hypot(px - cx, pz - cz) > reach * 1.9) continue;
+      if (Math.hypot(px - cx, pz - cz) > reach * 1.9 || loosened.has(`${px},${pz}`)) continue;
+      hung.push([`${px},${pz}`, strands.many]);
       const out = 0.17 + leaning([px, pz], 8.1);
       strands.hang(
         [px + Math.cos(h) * out, ground(px, pz) + 8.1, pz - Math.sin(h) * out],
@@ -1157,6 +1167,8 @@ export function backLanes(
     leaves.count = n;
     wires.geometry.dispose();
     wires.geometry = strung;
+    lines = hung;
+    for (const pole of loosened) unhang(pole);
     objects.geometry.dispose();
     objects.geometry = furniture;
   }
@@ -1229,6 +1241,20 @@ export function backLanes(
     };
   }
   return Object.assign(group, {
+    /** Where the wires of a pole meet the houses. */
+    dropsAt: (x: number, z: number) =>
+      (data?.drops ?? []).filter((d) => d[0] === x && d[1] === z).map(([, , , hx, hz, high]): [number, number, number] => [hx, hz, high]),
+    /** Leaves the wires of a pole to whoever moves them, or takes them back. */
+    loosen(x: number, z: number, loose: boolean) {
+      const pole = `${x},${z}`;
+      if (loose) {
+        loosened.add(pole);
+        unhang(pole);
+      } else {
+        loosened.delete(pole);
+        centre[0] = Infinity;
+      }
+    },
     /** Fences and yard things that give way, once they are there. */
     breakables(breaker: Breaker): Breakables | undefined {
       if (!drawnAt.length || !fences.children.length) return;
