@@ -23,7 +23,7 @@ function plainly(rows, eye, sight, awake, driven, hidden, casting, close) {
     if (level < 0 || (d < 900 && hidden?.(x, z, h))) continue;
     if (awake.has(n)) {
       if (n === driven || sight.sees(x, y, z, 12)) found[level].going.push(n);
-    } else if (sight.sees(x, y, z, 3)) found[level].seen.push(n);
+    } else if (sight.sees(x, y, z, 6)) found[level].seen.push(n);
     else if (d < casting * casting) found[level][d < close * close ? "beside" : "rest"].push(n);
   }
   return found;
