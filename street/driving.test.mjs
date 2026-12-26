@@ -9,7 +9,7 @@ import {
 } from "./app/villeray/driving/car.ts";
 import { bump, obstacles } from "./app/villeray/driving/obstacles.ts";
 import { frontSolids } from "./app/villeray/driving/frontSolids.ts";
-import { lightThings, tumble } from "./app/villeray/driving/loose.ts";
+import { knockedOver, light, lightThings, tumble } from "./app/villeray/driving/loose.ts";
 import { carToTake, ride } from "./app/villeray/driving/ride.ts";
 import { drivenTown } from "./app/villeray/driving/town.ts";
 
@@ -274,6 +274,25 @@ test("a bin is knocked over once, and ends on its side", () => {
   assert.ok(it.x > 5);
   assert.ok(Math.abs(Math.cos(it.tilt)) < 1e-6, "lies down");
   assert.ok(Math.abs(it.lift - 0.3) < 1e-6);
+});
+
+test("light things slow a car by their weight, so a row of cones brakes nobody", () => {
+  for (const kind of Object.keys(light)) {
+    const car = sedan();
+    Object.assign(car, { vx: 12, vz: -5 });
+    const heavier = { ...car, mass: car.mass * 4 };
+    const felt = knockedOver(kind, car);
+    assert.ok(Math.abs(car.vx / 12 - car.vz / -5) < 1e-12, "it goes on the same way");
+    const lost = 13 - Math.hypot(car.vx, car.vz);
+    assert.ok(lost > 0 && lost < 0.4, `${kind}: ${lost}`);
+    knockedOver(kind, heavier);
+    assert.ok(13 - Math.hypot(heavier.vx, heavier.vz) < lost * 0.3);
+    assert.ok(felt > lost && felt < 3, `${kind}: ${felt}`);
+  }
+  const car = sedan();
+  car.vx = 14;
+  for (let i = 0; i < 13; i++) knockedOver("cones", car);
+  assert.ok(car.vx > 13.3, String(car.vx));
 });
 
 test("stairs, porches and low fences before a front stop a car, balconies do not", () => {

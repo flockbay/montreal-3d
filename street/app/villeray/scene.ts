@@ -52,7 +52,7 @@ import { middleOf, onForecourt } from "./fuelPlan";
 import { trunkOf, trunks } from "./driving/posts";
 import { fallout } from "./driving/fallout";
 import { lumber, type Lumber } from "./driving/lumber";
-import { lightThings } from "./driving/loose";
+import { knockedOver, lightThings } from "./driving/loose";
 import { pileup, type Pile } from "./driving/pile";
 import { carToTake, ride, roofAt, type Ride } from "./driving/ride";
 import { notches, radio, roughen, turnRadio } from "./driving/radio/knob";
@@ -1555,10 +1555,8 @@ export async function start(
     let hit = knock;
     for (const [kind, row] of [...things!.struck(at.me), ...life.struck(at.me)]) {
       life.knockOver(kind, row, at.me);
-      hit = Math.max(hit, Math.abs(at.pace) * 0.35);
       sound.fell(kind, at.pace);
-      at.me.vx *= 0.95;
-      at.me.vz *= 0.95;
+      hit = Math.max(hit, knockedOver(kind, at.me));
       changed = true;
     }
     const felt = timber!.hit(roads!.solid.struck(), at.me);
