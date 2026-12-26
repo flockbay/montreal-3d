@@ -413,6 +413,7 @@ export async function company(phone: boolean, moves: Moves, signal: AbortSignal)
     group = new T.Group().add(crowd, dogs, has);
   return Object.assign(group, {
     shapes,
+    lies: moved.lies,
     /** Moves everyone on, and draws those who are in sight in the light of the sun. */
     draw(all: readonly Passing[], leashed: Iterable<Dog>, dt: number, eye: T.Vector3, sight: Pick<Sight, "sees">, sun: T.Vector3) {
       const seen = all.filter(({ x, y, z }) => sight.sees(x, y + 1, z, 4));

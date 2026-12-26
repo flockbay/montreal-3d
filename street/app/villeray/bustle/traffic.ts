@@ -1,3 +1,4 @@
+import { upright, type Balance } from "./cyclist.ts";
 import { liking } from "./routes.ts";
 import type { Point } from "../geo.ts";
 import { blind, colourOf } from "./lights.ts";
@@ -63,6 +64,8 @@ export type Mover = {
   x: number;
   z: number;
   heading: number;
+  /** How a cyclist holds the bicycle. */
+  rider?: Balance;
   /** The round parts that stand for it, moved along with it. */
   rounds: Round[];
 };
@@ -131,6 +134,7 @@ export function traffic(
     m.heading = Math.atan2(z - v, u - x);
     m.x += Math.sin(m.heading) * m.aside;
     m.z += Math.cos(m.heading) * m.aside;
+    m.heading += m.rider?.yaw ?? 0;
     trace(m);
   }
   /** Metres from the front of a mover to the line at the end of its lane. */
@@ -418,7 +422,7 @@ export function traffic(
       !movers.has(m.blocker as Mover)
     )
       goAround(m);
-    m.s += m.pace * dt;
+    m.s += m.pace * dt * Math.cos(m.rider?.yaw ?? 0);
     m.rolled += m.pace * dt;
     // Clear of the crossing once its tail is.
     if (m.leg.lane && m.s > m.long + 0.5)
@@ -470,6 +474,7 @@ export function traffic(
         x: 0,
         z: 0,
         heading: 0,
+        rider: kind === "bicycle" ? upright() : undefined,
         rounds: [],
       };
       enter(m, m.leg, s);
@@ -533,40 +538,6 @@ export function traffic(
   };
 }
 export type Traffic = ReturnType<typeof traffic>;
-
-/** A cyclist swerves out of the way of whatever comes at them, and back when it is gone. */
-export function swerve(m: Mover, threats: Round[], dt: number) {
-  const c = Math.cos(m.heading),
-    s = -Math.sin(m.heading);
-  let to = 0,
-    haste = 0,
-    soonest = 1.3;
-  for (const r of threats) {
-    const dx = m.x - r.x,
-      dz = m.z - r.z;
-    if (dx * dx + dz * dz > 1600) continue;
-    const vx = r.vx - c * m.pace,
-      vz = r.vz - s * m.pace,
-      fast = vx * vx + vz * vz;
-    const when = fast ? Math.max(0, (dx * vx + dz * vz) / fast) : 0;
-    if (when > soonest) continue;
-    // Where it passes, seen from the side of the cyclist.
-    const px = dx - vx * when,
-      pz = dz - vz * when,
-      room = r.radius + 1.1;
-    if (px * px + pz * pz > room * room) continue;
-    soonest = when;
-    const side = pz * c - px * s,
-      ahead = px * c + pz * s;
-    // Before one that crosses they brake, or hurry on.
-    haste = Math.abs(r.vz * c - r.vx * s) > 0.6 * Math.hypot(r.vx, r.vz) ? (ahead > 0.2 ? 6 : -9) : 0;
-    to = m.aside + (side < -0.05 ? -1 : 1) * (room - Math.abs(side) + 0.2);
-  }
-  if (haste) m.pace = Math.max(0, Math.min(9, m.pace + haste * dt));
-  to = Math.max(-3, Math.min(3, to));
-  const step = (to ? 6.5 : 1.2) * dt;
-  m.aside += Math.max(-step, Math.min(step, to - m.aside));
-}
 
 const parts = { car: [-1, -0.33, 0.33, 1], bicycle: [-0.7, 0.7] } as const;
 /** Moves the round parts of a mover to where it is. */

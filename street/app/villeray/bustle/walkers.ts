@@ -4,7 +4,22 @@ import { onWay, type Footway, type Footways, type Onward } from "./footways.ts";
 import { turnBetween } from "./path.ts";
 import type { Round } from "./traffic.ts";
 
-export type Move = "walk" | "idle" | "run" | "ride" | "sit" | "talk" | "phone";
+export type Move =
+  | ("walk" | "idle" | "run" | "ride" | "sit" | "talk" | "phone")
+  // Around a car that comes too close, or a fall.
+  | ("back" | "bruised" | "dust" | "angry" | "call" | "film" | "crouch");
+/** What someone does about a car that comes at them. */
+type Alarm = {
+  /** Seconds since they could see it, and since it is no danger any more. */
+  t: number;
+  calm: number;
+  /** The way out, as a heading. */
+  out: number;
+  /** Steps back with the eyes on the car, instead of running. */
+  back: boolean;
+  dash: number;
+  leapt?: boolean;
+};
 export type Walker = {
   slot: number;
   /** Which of the people it is. */
@@ -35,8 +50,23 @@ export type Walker = {
   /** Metres or seconds into the movement. */
   gone: number;
   waits: number;
-  /** Seconds that a fright still lasts. */
-  fright: number;
+  /** How long it takes them to act, in seconds. */
+  nerve: number;
+  /** Children, and whoever has one with them, see a car in time and are quick. */
+  safe?: boolean;
+  alarm?: Alarm;
+  /** Throws themselves out of the way, this fast. */
+  leap?: Point;
+  /** Pushed this way by someone, for so many seconds since. */
+  reel?: { x: number; z: number; t: number; hard: number };
+  /** Lies on the ground or gets up, and is moved by the fall. */
+  down?: boolean;
+  /** Something to look at, and what to do meanwhile, for so many seconds. They may walk closer to it. */
+  watch?: { x: number; z: number; how: Move; left: number; to?: Point };
+  /** Left their way, and walks straight back to it. */
+  strays?: boolean;
+  /** Walks this way since a fall. */
+  limps?: boolean;
   /** Stands there for good, like at a bus stop. */
   stays: boolean;
   /** What it does while it stays or waits. */
@@ -50,6 +80,10 @@ export type Walker = {
   /** How fast it went a moment ago. */
   went: number;
 };
+
+/** Whoever is touched by a car that is faster than this falls, in metres a second. */
+export const struck = 2.4;
+const strides: ReadonlySet<Move> = new Set(["walk", "run", "back", "bruised"]);
 
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
@@ -102,15 +136,37 @@ export function walkers(
     w.gone = 0;
   }
 
+  /**
+   * What comes at a place within so many seconds: on which side of its way that is, in how many
+   * seconds it is there, how far it is to get clear, and the direction that it comes along.
+   */
+  function comes(x: number, z: number, threats: Round[], within: number) {
+    let found: { side: 1 | -1; soon: number; need: number; from: Point } | undefined;
+    for (const r of threats) {
+      const fast = Math.hypot(r.vx, r.vz),
+        ux = r.vx / fast,
+        uz = r.vz / fast;
+      const ahead = (x - r.x) * ux + (z - r.z) * uz,
+        aside = (z - r.z) * ux - (x - r.x) * uz,
+        soon = Math.max(0, ahead - r.radius) / fast;
+      const need = r.radius + 0.75 - Math.abs(aside);
+      if (ahead < -0.5 || ahead > fast * within + 1.5 || need < 0 || (found && found.soon <= soon)) continue;
+      found = { side: aside < 0 ? (-1 as const) : (1 as const), soon, need, from: [ux, uz] };
+    }
+    return found;
+  }
+
   function step(w: Walker, dt: number, clock: number, rounds: Round[], threats: Round[]) {
     w.since += dt;
-    let pace = w.stays ? 0 : w.pace;
+    const [ox, oz] = [w.x, w.z];
+    let pace = w.stays ? 0 : w.pace * (w.limps ? 0.62 : 1);
+    if (w.alarm || w.watch || w.reel) pace = 0;
     if (w.waits > 0) {
       w.waits -= dt;
       pace = 0;
     }
     // The way does not go on alone: who was held up comes back to it first.
-    if (Math.hypot(w.dx, w.dz) > 2) pace = 0;
+    if (w.strays || Math.hypot(w.dx, w.dz) > 2) pace = 0;
     // Hurries when still on the road.
     if (w.way.across) pace *= 1.15;
     const long = w.way.path.long;
@@ -155,45 +211,100 @@ export function walkers(
     [w.hx, w.hz] = home;
     const x = home[0] + w.dx,
       z = home[1] + w.dz;
-    let flee: Point | undefined;
-    for (const r of threats) {
-      const fast = Math.hypot(r.vx, r.vz);
-      const ux = r.vx / fast,
-        uz = r.vz / fast;
-      const ahead = (x - r.x) * ux + (z - r.z) * uz,
-        aside = (z - r.z) * ux - (x - r.x) * uz;
-      if (ahead < -0.5 || ahead > fast * 1.5 + 1.5) continue;
-      if (Math.abs(aside) > r.radius + 0.85) continue;
-      const sign = aside < 0 ? -1 : 1;
-      const out: Point = [-uz * sign, ux * sign];
-      flee = free([x, z], [x + out[0] * 1.4, z + out[1] * 1.4])
-        ? out
-        : [-out[0], -out[1]];
-      break;
-    }
-    if (flee) {
-      w.dx += flee[0] * 4.6 * dt;
-      w.dz += flee[1] * 4.6 * dt;
-      w.fright = 0.7;
-      way = Math.atan2(-flee[1], flee[0]);
-      if (!w.stays) w.s = Math.max(0, w.s - pace * dt);
-    } else if (w.fright > 0) {
-      w.fright -= dt;
-      if (!w.stays) w.s = Math.max(0, w.s - pace * dt);
-      pace = 0;
+    // Everything here moves someone along the way their feet point, never sideways.
+    const along = (heading: number, metres: number) => {
+      w.dx += Math.cos(heading) * metres;
+      w.dz -= Math.sin(heading) * metres;
+    };
+    let turns = 7,
+      does: Move | undefined;
+    const danger = comes(x, z, threats, w.safe ? 3 : 1.6);
+    if (danger && !w.alarm) w.alarm = { t: 0, calm: 0, out: w.heading, back: false, dash: 0 };
+    const { alarm, watch } = w;
+    if (alarm || watch) w.strays = true;
+    if (alarm) {
+      alarm.t += dt;
+      const acts = alarm.t > (w.safe ? 0.05 : w.nerve);
+      if (danger) {
+        const { side, soon, need, from } = danger;
+        alarm.calm = 0;
+        if (acts && !alarm.dash) {
+          const out = (sign: number) => Math.atan2(-from[0] * sign, -from[1] * sign);
+          let sign: number = side;
+          const to = (sign: number): Point => [x - from[1] * sign * 1.4, z + from[0] * sign * 1.4];
+          if (!free([x, z], to(sign)) && free([x, z], to(-sign))) sign = -sign;
+          alarm.out = out(sign);
+          // Whoever already looks at it from its side only steps back.
+          alarm.back = need < 1.1 && soon > 0.5 && Math.cos(turnBetween(w.heading, alarm.out)) < -0.2;
+        }
+        if (acts) {
+          alarm.dash = Math.min(alarm.back ? 2 : w.safe ? 5.4 : 4.4, alarm.dash + (w.safe ? 14 : 6.5) * dt);
+          if (!w.safe && !alarm.leapt && need > 0.35 && soon < 0.5 && soon > 0.12) {
+            alarm.leapt = true;
+            if (w.nerve < 1) w.leap = [Math.cos(alarm.out) * 4, -Math.sin(alarm.out) * 4];
+          }
+        }
+      } else {
+        alarm.calm += dt;
+        alarm.dash = Math.max(0, alarm.dash - 7 * dt);
+        if (alarm.calm > 1 + w.nerve * 0.5) w.alarm = undefined;
+      }
+      if (alarm.dash > 0) {
+        way = alarm.back ? alarm.out + Math.PI : alarm.out;
+        turns = 15;
+        const eases = Math.max(0, Math.cos(turnBetween(w.heading, way)));
+        along(w.heading, alarm.dash * eases * dt * (alarm.back ? -1 : 1));
+        does = alarm.back ? "back" : "run";
+      } else {
+        // Startled, they look at what comes, or after it.
+        const near = threats.reduce<Round | undefined>(
+          (best, r) => (!best || Math.hypot(r.x - x, r.z - z) < Math.hypot(best.x - x, best.z - z) ? r : best),
+          undefined,
+        );
+        way = near ? Math.atan2(z - near.z, near.x - x) : w.heading;
+        does = "idle";
+      }
+    } else if (w.reel) {
+      const { reel } = w;
+      reel.t += dt;
+      // A few quick steps catch the push.
+      const share = Math.max(0, 1 - reel.t / 0.55);
+      w.dx += reel.x * reel.hard * share * dt;
+      w.dz += reel.z * reel.hard * share * dt;
+      way = w.heading;
+      does = share ? "bruised" : "idle";
+      w.strays = true;
+      if (reel.t > 0.8) w.reel = undefined;
+    } else if (watch) {
+      watch.left -= dt;
+      if (watch.left <= 0) w.watch = undefined;
+      const [tx, tz] = watch.to ?? [x, z],
+        far = Math.hypot(tx - x, tz - z);
+      if (far > 0.3) {
+        way = Math.atan2(z - tz, tx - x);
+        along(w.heading, Math.min(far, 1.7 * dt) * Math.max(0, Math.cos(turnBetween(w.heading, way))));
+        does = "walk";
+      } else {
+        way = Math.atan2(z - watch.z, watch.x - x);
+        does = watch.how;
+      }
     } else {
       const off = Math.hypot(w.dx, w.dz);
+      if (off < 0.3) w.strays = false;
       if (off > 0.02) {
-        const back = Math.min(off, (off > 0.7 ? 1.1 : 0.5) * dt) / off;
-        if (off > 0.7) {
-          way = Math.atan2(w.dz + s * pace * -1, -w.dx + c * pace);
-          pace = Math.max(pace, 1.1);
+        let by = off > 0.7 ? 1.1 : 0.4;
+        if (w.strays && off > 0.3) {
+          // They first turn round, and then walk straight back.
+          way = Math.atan2(w.dz, -w.dx);
+          by = 1.25 * Math.max(0, Math.cos(turnBetween(w.heading, way)));
         }
+        if (off > 0.7 || w.strays) pace = Math.max(pace, 1.1);
+        const back = Math.min(1, (by * dt) / off);
         w.dx -= w.dx * back;
         w.dz -= w.dz * back;
       }
     }
-    const astray = !flee && Math.hypot(w.dx, w.dz) > 0.7;
+    const astray = !w.alarm && Math.hypot(w.dx, w.dz) > 0.7;
     // Nobody walks through a car or through someone else.
     for (const r of rounds) {
       const dx = home[0] + w.dx - r.x,
@@ -201,6 +312,8 @@ export function walkers(
         room = r.radius + 0.3,
         square = dx * dx + dz * dz;
       if (square >= room * room || r.of === w || !square) continue;
+      // A car that comes too fast is not walked around.
+      if (!w.safe && Math.hypot(r.vx, r.vz) > struck) continue;
       if (w.circle && (r.of === w.circle || w.circle.includes(r.of as Walker))) continue;
       // Those who go together walk close to each other.
       const theirs = (r.of as Walker | undefined)?.mate;
@@ -219,13 +332,18 @@ export function walkers(
     }
     w.x = home[0] + w.dx;
     w.z = home[1] + w.dz;
-    w.went = w.fright > 0 ? 0 : pace;
-    w.heading += turnBetween(w.heading, way) * ease(flee ? 14 : 7, dt);
-    if (flee) go(w, "run");
-    else if (pace > 0.1) go(w, "walk");
+    w.went = does ? 0 : pace;
+    const [mx, mz] = [w.x - ox, w.z - oz],
+      fast = dt > 0 ? Math.hypot(mx, mz) / dt : 0;
+    // The feet point where the body really goes.
+    if (!does && !w.strays && pace > 0.1 && fast > 0.4 && fast < 4)
+      way += Math.max(-1.2, Math.min(1.2, turnBetween(way, Math.atan2(-mz, mx))));
+    w.heading += turnBetween(w.heading, way) * ease(turns, dt);
+    if (does) go(w, does);
+    else if (pace > 0.1) go(w, w.limps ? "bruised" : "walk");
     // A short pause in one's stride is no stop.
-    else if (w.waits > 0.25 || w.stays || w.fright > 0) go(w, w.fright > 0 ? "idle" : w.rest);
-    w.gone += w.move === "run" ? 4.6 * dt : w.move === "walk" ? pace * dt : dt;
+    else if (w.waits > 0.25 || w.stays) go(w, w.rest);
+    w.gone += strides.has(w.move) ? Math.min(6, fast) * dt : dt;
   }
 
   return {
@@ -263,7 +381,8 @@ export function walkers(
         since: 9,
         gone: luck() * 9,
         waits: 0,
-        fright: 0,
+        // Most are quick, and a few have their mind elsewhere.
+        nerve: 0.18 + luck() ** 2 * 1.5,
         stays: false,
         rest: "idle",
         abreast: 0,
@@ -320,7 +439,7 @@ export function walkers(
     advance(dt: number, clock: number, street: Round[], threats: Round[]) {
       const circles = new Set([...all].flatMap(({ circle }) => (circle ? [circle] : [])));
       const rounds = [...street, ...[...all].map(partOf), ...[...circles].map(roundOf)];
-      for (const w of all) step(w, dt, clock, rounds, threats);
+      for (const w of all) if (!w.down) step(w, dt, clock, rounds, threats);
     },
   };
 }

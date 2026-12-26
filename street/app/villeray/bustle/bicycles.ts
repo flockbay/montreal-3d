@@ -15,6 +15,9 @@ export type Ridden = {
   /** How the road rises ahead. */
   slope: number;
   rolled: number;
+  /** How far it leans to the right, and how far its front wheel is bent, from 0 to 1. */
+  roll?: number;
+  bent?: number;
 };
 
 function cranks(kit: Kit) {
@@ -70,20 +73,26 @@ export function bicycles(limit: number) {
   const place = new T.Matrix4(),
     own = new T.Matrix4(),
     all = new T.Matrix4(),
+    buckle = new T.Matrix4(),
     turn = new T.Euler(0, 0, 0, "YXZ"),
     paint = new T.Color();
   return Object.assign(group, {
     draw(rows: Ridden[]) {
       const count = Math.min(limit, rows.length);
       for (let i = 0; i < count; i++) {
-        const { slot, x, y, z, heading, slope, rolled } = rows[i];
-        turn.set(0, heading, Math.atan(slope));
+        const { slot, x, y, z, heading, slope, rolled, roll = 0, bent = 0 } = rows[i];
+        turn.set(roll, heading, Math.atan(slope));
         place.makeRotationFromEuler(turn).setPosition(x, y, z);
         frame.setMatrixAt(i, place);
         frame.setColorAt(i, paint.set(frames[slot % frames.length]));
         const { rear, front, high, crank: axle } = bicycleHubs;
         [rear, front].forEach((at, k) => {
           own.makeRotationZ(-(rolled / high) % (2 * Math.PI)).setPosition(at, high, 0);
+          if (k && bent) {
+            // To the side that lies on top.
+            const by = bent * 0.7 * (roll < 0 ? -1 : 1);
+            own.premultiply(buckle.makeRotationY(by).setPosition(at - Math.cos(by) * at, 0, Math.sin(by) * at));
+          }
           wheel.setMatrixAt(i * 2 + k, all.multiplyMatrices(place, own));
         });
         own

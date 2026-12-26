@@ -319,6 +319,24 @@ test("someone who leans on a parked car at a walk leaves no dent", () => {
   for (let i = 0; i < 60; i++) it.advance(1 / 60, { ...idle, pedal: 0.15 });
   assert.ok(!fleet.marks.any());
 });
+test("someone who is hit slows a car a little and leaves a small dent where they were", () => {
+  const fleet = parking([0, 0]);
+  const it = ride(fleet, 0, open(), () => 1);
+  it.advance(1 / 60, idle);
+  it.me.vx = 13;
+  it.pile.touched(it.me, 2.4, 0.4, 13, 0.075);
+  assert.ok(it.me.vx > 11.8 && it.me.vx < 12.8, `${it.me.vx} m/s`);
+  const { crush } = fleet.marks.harm(0);
+  assert.ok(crush[0] > 0.01 && crush[0] < 0.15, `${crush[0]} m`);
+  assert.equal(crush[1], 0);
+  // At a walking pace nothing is dented.
+  const other = parking([0, 0]),
+    slow = ride(other, 0, open(), () => 1);
+  slow.advance(1 / 60, idle);
+  slow.me.vx = 3;
+  slow.pile.touched(slow.me, 2.4, 0, 3, 0.075);
+  assert.ok(!other.marks.any());
+});
 test("a pile-up of thirty cars takes less than a third of a millisecond a frame", () => {
   const cars = Array.from({ length: 30 }, (_, n) => [(n % 6) * 4.9, Math.floor(n / 6) * 2.1, 0]);
   const town = open();

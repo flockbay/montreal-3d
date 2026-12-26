@@ -1,20 +1,22 @@
 import { sheet } from "./soundSheet.ts";
 
+/** What lies where on a file of sounds. */
+type Sheet = { edition: string; mark: number; places: Readonly<Record<string, readonly number[]>> };
 export type SoundName = keyof typeof sheet.places;
-export type Sounds = {
+export type Sounds<Name = SoundName> = {
   buffer: AudioBuffer;
   /** The second at which a sound begins, and how long it lasts. */
-  at(name: SoundName): readonly [from: number, long: number];
+  at(name: Name): readonly [from: number, long: number];
 };
 
 /** How far a decoder moved the sheet, found by the mark near its start. */
-export function shiftOf(data: Float32Array, rate: number) {
+export function shiftOf(data: Float32Array, rate: number, mark: number = sheet.mark) {
   let loudest = 0;
   const end = Math.min(data.length, Math.floor(rate * 0.25));
   for (let i = 1; i < end; i++)
     if (Math.abs(data[i]) > Math.abs(data[loudest])) loudest = i;
   // A silent start says nothing.
-  return Math.abs(data[loudest]) > 0.2 ? loudest / rate - sheet.mark : 0;
+  return Math.abs(data[loudest]) > 0.2 ? loudest / rate - mark : 0;
 }
 
 /** Decodes at a lower rate than the speakers have, which takes less memory. */
@@ -46,25 +48,33 @@ async function recording(at: BaseAudioContext, rate: number, from: string, editi
   throw failure;
 }
 
-let kept: Promise<Sounds> | undefined;
-/** All sounds, loaded once. */
-export function sounds(at: BaseAudioContext, rate: number, from = "/sounds/street") {
-  const load = async (): Promise<Sounds> => {
-    const buffer = await recording(at, rate, from, sheet.edition);
-    const shift = shiftOf(buffer.getChannelData(0), buffer.sampleRate);
+const kept = new Map<string, Promise<Sounds<never>>>();
+/** All sounds of a sheet, loaded once. */
+export function sounds<S extends Sheet = typeof sheet>(
+  at: BaseAudioContext,
+  rate: number,
+  from = "/sounds/street",
+  { edition, mark, places }: S = sheet as unknown as S,
+) {
+  type Ones = Sounds<keyof S["places"]>;
+  const load = async (): Promise<Ones> => {
+    const buffer = await recording(at, rate, from, edition);
+    const shift = shiftOf(buffer.getChannelData(0), buffer.sampleRate, mark);
     return {
       buffer,
       at(name) {
-        const [start, long] = sheet.places[name];
+        const [start, long] = places[name as string];
         return [start + shift, long];
       },
     };
   };
-  kept ??= load().catch((e) => {
-    kept = undefined;
-    throw e;
-  });
-  return kept;
+  const loading = (kept.get(from) as Promise<Ones> | undefined) ??
+    load().catch((e) => {
+      kept.delete(from);
+      throw e;
+    });
+  kept.set(from, loading);
+  return loading;
 }
 
 /** Crickets go round every so many seconds. The file has a little more at both ends, so any start will do. */

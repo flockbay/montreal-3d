@@ -1,6 +1,6 @@
 import type { Fleet, Ride } from "../driving/ride.ts";
 import type { Pile } from "../driving/pile.ts";
-import { rounds, type Body } from "../driving/car.ts";
+import { body, rounds, type Body } from "../driving/car.ts";
 import { covers, type DrivenTown } from "../driving/town.ts";
 import type { Point } from "../geo.ts";
 import type { Passing } from "./bearing.ts";
@@ -12,9 +12,15 @@ import { footways, onWay, type Footway } from "./footways.ts";
 import { pointAt, turnBetween } from "./path.ts";
 import { cast, outdoors, persona, type Persona } from "./persona.ts";
 import type { Seat } from "./seats.ts";
+import { heavy, mishaps } from "./mishaps.ts";
 import { streets, type Lane, type StreetPlan, type Works } from "./streets.ts";
-import { swerve, traffic, type Mover, type Round } from "./traffic.ts";
+import { steer } from "./cyclist.ts";
+import { traffic, type Mover, type Round } from "./traffic.ts";
+import type { Block, Blow, Lying } from "./tumble.ts";
 import { seenAs, walkers, type Move, type Walker } from "./walkers.ts";
+
+/** What has to be known of a shape to send someone out with it. */
+type Known = Pick<Shape, "name" | "light" | "joints">;
 
 type Sees = (x: number, y: number, z: number, radius: number) => boolean;
 /** How many go about at once around the viewer. Read again and again, so they may change with the hour. */
@@ -134,7 +140,7 @@ export function bustle(
   const dogs = new Map<number, Dog>();
   const honked = new Map<Mover, number>();
   const cyclists = new Set<number>();
-  let shapes: readonly Pick<Shape, "name" | "light">[] | undefined;
+  let shapes: readonly Known[] | undefined;
   let waiting = new Map<string, Walker>();
 
   /** Sets a car on the road where its mover is. */
@@ -206,6 +212,15 @@ export function bustle(
     }
     return { lane, s };
   }
+  const falls = mishaps(luck, {
+    level: town.level,
+    hold: town.solid.hold,
+    joints: (shape) => shapes![shape].joints,
+  });
+  /** Where the one on foot was a moment ago. */
+  let stroll: Point | undefined,
+    /** Until when a fallen player is not hit again. */
+    sore = 0;
   /** Someone new at a place, who does not look like those nearby. Gives their number. */
   function meet(x: number, z: number, ages: readonly Persona["age"][] = ["teen", "adult", "adult", "elder"], sits = false) {
     const near = new Map<number, number>();
@@ -231,6 +246,7 @@ export function bustle(
         looks.delete(o.slot);
         dogs.delete(o.slot);
       }
+    falls.forget(w.slot);
     people.leave(w);
   }
   /** Gives someone who sets out a child, a friend, a dog or a stroller to go with. */
@@ -242,14 +258,15 @@ export function bustle(
       const { slot, shape } = meet(w.x, w.z, ages);
       w.side += room;
       w.pace = Math.min(w.pace, pace);
-      people.join(slot, shape, w, abreast, luck() * 0.12);
+      return people.join(slot, shape, w, abreast, luck() * 0.12);
     };
     if (age === "teen") {
       if (pick < 0.5) beside(["teen"], 0.66, 1.3, 0.25);
-    } else if (pick < 0.11) beside(["child"], 0.5, 1.02, 0.15);
+    } else if (pick < 0.11) beside(["child"], 0.5, 1.02, 0.15).safe = w.safe = true;
     else if (pick < 0.17 && age === "adult") {
       look.with = "stroller";
-      if (luck() < 0.5) beside(["adult"], 0.72, 1.15, 0.3);
+      w.safe = true;
+      if (luck() < 0.5) beside(["adult"], 0.72, 1.15, 0.3).safe = true;
     } else if (pick < 0.27) {
       look.with = "dog";
       const { x, z, heading } = w;
@@ -391,6 +408,118 @@ export function bustle(
     }
   }
 
+  /** The nearest place of a sidewalk, and the way along it. */
+  function wayBeside(x: number, z: number) {
+    let least = Infinity,
+      best: { way: Footway; s: number; back: boolean } | undefined;
+    for (const way of ways.near(x, z, 40))
+      for (const back of [false, true])
+        for (let s = 0; s < way.path.long; s += 1.5) {
+          const [u, v] = onWay(way, s, back);
+          const away = Math.hypot(u - x, v - z);
+          if (way.across || away >= least) continue;
+          least = away;
+          best = { way, s, back };
+        }
+    return best;
+  }
+  /** Someone falls, because of a car or by themselves. */
+  function knockOver(w: Walker, from: "stands" | "rides", velocity: readonly [number, number], blow: Blow, speed: number, by?: Body) {
+    for (const o of people.all) if (o.mate === w) o.mate = undefined;
+    const look = looks.get(w.slot)!;
+    look.high = undefined;
+    if (w.rest === "sit") w.rest = "idle";
+    const hard = speed > heavy;
+    falls.fall(w, lookOf(w.slot).tall, from, velocity, blow, hard, by && { x: by.x, z: by.z });
+    if (by) falls.show(w, hard);
+  }
+  /** Someone on a bicycle comes off it, and goes on on foot later. */
+  function unseat(m: Mover, blow: Blow, speed: number, by?: Body) {
+    const best = wayBeside(m.x, m.z);
+    if (!best) return;
+    const { slot, x, z, heading } = m;
+    const speeds = [Math.cos(heading) * m.pace, -Math.sin(heading) * m.pace] as const;
+    falls.topple(m, town.level(x, z), by ? [by.vx * 0.9, by.vz * 0.9] : speeds, speed);
+    cars.leave(m);
+    cyclists.delete(slot);
+    const w = people.add(slot, looks.get(slot)!.shape, best.way, best.s, best.back);
+    Object.assign(w, { x, z, heading });
+    knockOver(w, "rides", speeds, blow, speed, by);
+  }
+  const womanly = (slot: number) => lookOf(slot).sex === "f";
+  /** Whether a bicycle can go somewhere. */
+  const rideable = (x: number, z: number) => town.under(x, z) === "road" && !taken(x, z, 0.4) && !town.solid.posted(x, z, 0.4);
+  /** Whoever is touched by a fast car is knocked over, and the car feels it. */
+  function collide(strikers: readonly Body[], pile?: Pile) {
+    for (const b of strikers) {
+      const reach = b.long + 1.2;
+      for (const w of [...people.all]) {
+        if (w.down || w.safe || Math.abs(w.x - b.x) > reach || Math.abs(w.z - b.z) > reach) continue;
+        const c = Math.cos(w.heading) * w.went,
+          s = -Math.sin(w.heading) * w.went;
+        const hit = falls.hit(b, w.x, w.z, c, s);
+        if (!hit) continue;
+        const { x, z, slot } = w;
+        knockOver(w, "stands", [c, s], hit.blow, hit.speed, b);
+        falls.tell({ what: "body", x, z, speed: hit.speed, vx: b.vx, vz: b.vz, slot, woman: womanly(slot), car: b });
+        pile?.touched(b, x, z, hit.speed, 0.075);
+      }
+      for (const m of [...cars.movers]) {
+        if (m.kind !== "bicycle" || Math.abs(m.x - b.x) > reach || Math.abs(m.z - b.z) > reach) continue;
+        const c = Math.cos(m.heading),
+          s = -Math.sin(m.heading);
+        for (const end of [0.5, 0, -0.5]) {
+          const hit = falls.hit(b, m.x + c * end, m.z + s * end, c * m.pace, s * m.pace);
+          if (!hit) continue;
+          const { x, z, slot } = m;
+          unseat(m, hit.blow, hit.speed, b);
+          falls.tell({ what: "bicycle", x, z, speed: hit.speed, vx: b.vx, vz: b.vz, slot, woman: womanly(slot), car: b });
+          pile?.touched(b, x, z, hit.speed, 0.09);
+          break;
+        }
+      }
+    }
+  }
+  /** A car that cannot stop in time, or slides, hits the one whom the player moves on foot. */
+  function runDown(x: number, z: number, pile?: Pile) {
+    if (cars.clock < sore) return;
+    const hits = (b: Body) => {
+      if (Math.hypot(b.x - x, b.z - z) > b.long + 1.5) return false;
+      const hit = falls.hit(b, x, z, 0, 0, 0.45);
+      if (!hit) return false;
+      sore = cars.clock + 2;
+      falls.show({ x, z, slot: -1 }, false);
+      falls.tell({ what: "player", x, z, speed: hit.speed, vx: b.vx, vz: b.vz, slot: 0, car: b });
+      return true;
+    };
+    for (const b of pile?.awake.values() ?? [])
+      if (hits(b)) return pile!.touched(b, x, z, Math.hypot(b.vx, b.vz), 0.075);
+    for (const m of cars.movers) {
+      if (m.kind !== "car") continue;
+      const c = Math.cos(m.heading) * m.pace,
+        s = -Math.sin(m.heading) * m.pace;
+      if (hits({ ...body(m.x, m.z, m.heading, m.long, m.wide), vx: c, vz: s })) return;
+    }
+  }
+  /** Someone on foot runs into others with the shoulder. */
+  function shove(x: number, z: number, dt: number) {
+    const [vx, vz] = stroll && dt ? [(x - stroll[0]) / dt, (z - stroll[1]) / dt] : [0, 0];
+    stroll = [x, z];
+    const fast = Math.hypot(vx, vz);
+    if (fast < 2 || fast > 9 || cars.clock < sore) return;
+    for (const w of people.all) {
+      const dx = w.x - x,
+        dz = w.z - z,
+        far = Math.hypot(dx, dz) || 1;
+      if (far > 0.66 || w.down || w.reel || w.safe) continue;
+      const speed = (vx * dx + vz * dz) / far;
+      if (speed < 1.6) continue;
+      w.reel = { x: dx / far, z: dz / far, t: 0, hard: Math.min(2.6, speed * 0.5) };
+      w.watch = { x, z, how: speed > 4 ? "angry" : "idle", left: 1.6 + speed * 0.3 };
+      falls.tell({ what: "shoulder", x: w.x, z: w.z, speed, vx, vz, slot: w.slot, woman: womanly(w.slot) });
+    }
+  }
+
   function passing(w: Walker): Passing {
     const { with: along, high } = looks.get(w.slot)!,
       who = lookOf(w.slot);
@@ -398,6 +527,10 @@ export function bustle(
       ...{ slot: w.slot, who, x: w.x, z: w.z, heading: w.heading, move: w.move, gone: w.gone },
       y: high ?? town.level(w.x, w.z),
       with: along,
+      fall: falls.of(w.slot),
+      reel: w.reel,
+      dropped: w.down || w.limps,
+      holds: w.limps && w.slot % 2 === 0,
       led: who.age === "child" ? w.mate?.slot : undefined,
     };
   }
@@ -410,8 +543,9 @@ export function bustle(
       for (const turn of network.turns.values()) turn.dark = new Set(turn.signals.filter((s) => out.has(s)));
     },
     /** People come out once their shapes are there. */
-    populateWith(all: readonly Pick<Shape, "name" | "light">[]) {
+    populateWith(all: readonly Known[], how?: Record<"front" | "back", Lying>) {
       shapes = all;
+      if (how) falls.learn(how);
     },
     /** Life begins around a place. */
     start(x: number, z: number, driven?: number) {
@@ -449,17 +583,7 @@ export function bustle(
       state.mover = undefined;
       state.rested = -Infinity;
       if (!shapes) return true;
-      let least = Infinity,
-        best: { way: Footway; s: number; back: boolean } | undefined;
-      for (const way of ways.near(x, z, 40))
-        for (const back of [false, true])
-          for (let s = 0; s < way.path.long; s += 1.5) {
-            const [u, v] = onWay(way, s, back);
-            const away = Math.hypot(u - x, v - z);
-            if (way.across || away >= least) continue;
-            least = away;
-            best = { way, s, back };
-          }
+      const best = wayBeside(x, z);
       if (!best) return true;
       const { slot, shape } = meet(x, z, ["adult", "elder"]);
       const w = people.add(slot, shape, best.way, best.s, best.back);
@@ -560,11 +684,39 @@ export function bustle(
         }
       }
 
+      const strikers = [...(ride ? [ride.me] : []), ...(pile?.awake.values() ?? [])].filter(({ vx, vz }) => Math.hypot(vx, vz) > 1.2);
+      if (shapes && strikers.length) collide(strikers, pile);
+      if (ride) stroll = undefined;
+      else {
+        runDown(x, z, pile);
+        shove(x, z, dt);
+      }
+      others.push(...falls.rounds());
       const street = [...others];
       for (const m of cars.movers) for (const r of m.rounds) street.push(r);
       people.advance(dt, cars.clock, street, threats);
-      for (const w of people.all) others.push(...seenAs(w));
-      for (const m of cars.movers) if (m.kind === "bicycle") swerve(m, threats, dt);
+      for (const w of [...people.all]) {
+        if (w.leap) {
+          const [vx, vz] = w.leap;
+          knockOver(w, "stands", [0, 0], { vx, vz, high: 0.9, up: 1.9 }, 0);
+        }
+        others.push(...seenAs(w));
+      }
+      falls.advance(dt, people.all, (u, v) =>
+        fleet.nearby(u, v, 7).map((n): Block => {
+          const [p, , q, heading, model] = fleet.row(n),
+            [long, wide] = fleet.halves[Math.floor(model)],
+            tall = fleet.heights?.[Math.floor(model)];
+          const b = n === ride?.car ? ride.me : pile?.awake.get(n);
+          if (b) return { ...b, tall };
+          const pace = going.get(n)?.pace ?? 0;
+          return { x: p, z: q, heading, long, wide, tall, vx: Math.cos(heading) * pace, vz: -Math.sin(heading) * pace };
+        }),
+      );
+      falls.clear((u, y, v) => Math.hypot(u - x, v - z) > 30 && !sees(u, y + 0.4, v, 1));
+      for (const m of [...cars.movers])
+        if (m.rider && steer(m, m.rider, threats, dt, chance(m.slot, 3), rideable) && shapes)
+          unseat(m, { vx: Math.cos(m.heading) * m.pace, vz: -Math.sin(m.heading) * m.pace, high: 0.9, up: 0.4 }, 0);
       const gone = cars.advance(dt, others);
       const impatient: Mover[] = [];
       for (const m of [...cars.movers, ...gone]) {
@@ -605,10 +757,17 @@ export function bustle(
       }
       const kept = new Set(waiting.values());
       for (const w of people.all)
-        if (!w.mate && !kept.has(w) && Math.hypot(w.x - x, w.z - z) > strollers + 25) leave(w);
+        if (
+          (!w.mate && !kept.has(w) && Math.hypot(w.x - x, w.z - z) > strollers + 25) ||
+          // Whoever stayed on the ground was helped by the time someone comes back.
+          (falls.downs.get(w.slot)?.stage === "sits" && Math.hypot(w.x - x, w.z - z) > 25 && !sees(w.x, town.level(w.x, w.z) + 0.6, w.z, 1.5))
+        )
+          leave(w);
       lead(dt);
       return impatient;
     },
+    /** Who and what was hit since the last question. */
+    knocks: falls.knocks,
     /** Those on their way through the streets. */
     movers: cars.movers as ReadonlySet<Mover>,
     /** The cars to draw where they are now. */
@@ -623,7 +782,7 @@ export function bustle(
       for (const m of cars.movers) {
         if (m.kind !== "bicycle") continue;
         const { slot, x, z, heading, rolled } = m;
-        all.push({ slot, x, z, heading, who: lookOf(slot), y: town.level(x, z), move: "ride", gone: rolled / gear });
+        all.push({ slot, x, z, heading, who: lookOf(slot), y: town.level(x, z), move: "ride", gone: rolled / gear, balance: m.rider });
       }
       return all;
     },
@@ -643,8 +802,10 @@ export function bustle(
           heading,
           slope: town.level(x + c, z + s) - town.level(x - c, z - s),
           rolled,
+          roll: m.rider?.lean,
         });
       }
+      all.push(...falls.bicycles());
       return all;
     },
     /** Everyone goes home, and the cars are where they were. */
@@ -660,6 +821,8 @@ export function bustle(
       looks.clear();
       dogs.clear();
       honked.clear();
+      falls.rest();
+      stroll = undefined;
       centre.x = Infinity;
       for (const [n, row] of home) fleet.row(n).set(row);
     },

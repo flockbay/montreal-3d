@@ -1,10 +1,12 @@
 import { reachFor, type Moves } from "../bustle/moves.ts";
 import type { Person, Shape } from "../bustle/folk.ts";
 import type { Bulk, Shot } from "../driving/follower.ts";
+import type { Blow, Obstacles } from "../bustle/tumble.ts";
 import type { Fleet } from "../driving/ride.ts";
 import { ease, turnBetween } from "../driving/springs.ts";
 import type { Point } from "../geo.ts";
 import { gait } from "./gait.ts";
+import { knocked, type Knocked } from "./knocked.ts";
 import { flow, overShoulder, type Clearing } from "./over.ts";
 import { aroundCar, doorAt, placeOf, seating, takes, type Cabin, type Place } from "./seat.ts";
 import { stroller, type Ways, type Wish } from "./stroll.ts";
@@ -14,8 +16,8 @@ export type Doors = {
   fleet: Fleet;
   cabin(car: number): Cabin;
   open(car: number, wide: number, place?: Place): void;
-  /** How fast a car goes that someone else drives, in metres per second. */
-  pace(car: number): number;
+  /** How fast a car goes over the ground that someone else drives, in metres per second. */
+  speed(car: number): readonly [number, number];
 };
 type Door = { car: number; place: Place; spot: Point; heading: number };
 type Act = Door & { what: "leave" | "walk" | "enter"; t: number; before: number };
@@ -36,6 +38,7 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
   let walker = stroller(0, 0, 0, ways),
     camera = overShoulder(walker.me, clearing, ground),
     act: Act | undefined,
+    fallen: Knocked | undefined,
     seat: ReturnType<typeof seating> | undefined,
     // How far the pose is still that of getting out.
     left = 0,
@@ -95,6 +98,17 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
     camera.view = view;
     body.lift();
   }
+  /** What stops the player who falls. */
+  const world: Obstacles = {
+    ground: (x, z) => ways.floor(x, z, walker.me.y),
+    hold: ways.hold,
+    cars: () =>
+      fleet.nearby(walker.me.x, walker.me.z, 7).map((car) => {
+        const [x, z, heading, long, wide] = boxOf(car),
+          [vx, vz] = doors.speed(car);
+        return { x, z, heading, long, wide, tall: fleet.heights?.[Math.floor(fleet.row(car)[4])], vx, vz };
+      }),
+  };
   function finish() {
     if (act && act.what !== "walk") doors.open(act.car, 0);
     act = undefined;
@@ -113,12 +127,26 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
     },
     /** What someone is about: getting out, on the way to a door, or getting in. */
     get doing() {
-      return act?.what;
+      return fallen ? "fall" : act?.what;
+    },
+    /** Is hit by a car. */
+    fall(blow: Blow) {
+      if (fallen || (act && act.what !== "walk")) return;
+      const { me } = walker;
+      finish();
+      left = 0;
+      const { x, y, z, heading, pace } = me;
+      fallen = knocked(moves, body.own, { x, y, z, heading }, [Math.cos(heading) * pace, -Math.sin(heading) * pace], blow);
+      if (camera.view === "eyes") camera.view = "shoulder";
+    },
+    /** Runs into someone with the shoulder. */
+    bump() {
+      walker.me.pace *= 0.45;
     },
     /** Whether anything still moves. */
     get moving() {
       const { me } = walker;
-      return Boolean(act || flowing || left || me.pace || me.airborne || camera.moving);
+      return Boolean(act || fallen || flowing || left || me.pace || me.airborne || camera.moving);
     },
     /** Gets out of a car, seen from where its driver was. Says no when there is no room beside it. */
     leave(car: number, from: Shot, way: number) {
@@ -137,13 +165,14 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
     /** Is somewhere at once. */
     land(spot: Point, heading: number, from?: Shot) {
       finish();
+      fallen = undefined;
       stand(spot, heading);
       left = 0;
       flowing = from && flow(from, 0.9);
     },
     /** The car that someone here could get into, with its side at most so many metres away. */
     near(reach = 2) {
-      if (act) return;
+      if (act || fallen) return;
       const { me } = walker;
       let best: number | undefined,
         least = Infinity;
@@ -156,7 +185,7 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
         // And one that runs before one that never will again.
         const dead = (fleet.marks?.harm(car)?.faults.engine ?? 0) >= 1;
         const cost = far + off * 0.25 + (dead ? 20 : 0);
-        if (cost > least || doors.pace(car) > rolling || Math.abs(fleet.row(car)[1] - me.y) > 1.2 || !doorOf(car)) continue;
+        if (cost > least || Math.hypot(...doors.speed(car)) > rolling || Math.abs(fleet.row(car)[1] - me.y) > 1.2 || !doorOf(car)) continue;
         least = cost;
         best = car;
       }
@@ -164,13 +193,13 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
     },
     /** Walks to the door of a car and gets in. */
     enter(car: number) {
-      const door = act ? undefined : doorOf(car);
+      const door = act || fallen ? undefined : doorOf(car);
       if (!door) return false;
       act = { ...door, what: "walk", t: 0, before: 0 };
       return true;
     },
     jump() {
-      if (!act) walker.jump();
+      if (!act && !fallen) walker.jump();
     },
     /** Goes on for a moment. Tells the camera, and the car once someone sits at its wheel. */
     advance(dt: number, wish: Wish, portrait: boolean, around: () => readonly Bulk[]): { shot: Shot; seated?: number; landed: number } {
@@ -178,7 +207,18 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
       let seated: number | undefined;
       let held: { pose: typeof acting; share: number } | undefined;
       if (act) act.t += dt;
-      if (act?.what === "walk") {
+      if (fallen) {
+        const up = fallen.advance(dt, world, wish.push > 0.5);
+        Object.assign(me, fallen.place, { pace: 0, turning: 0, rise: 0, airborne: false });
+        held = fallen;
+        if (up) {
+          acting.turns.set(fallen.pose.turns);
+          acting.seat.set(fallen.pose.seat);
+          fallen = undefined;
+          left = 1;
+          body.lift();
+        }
+      } else if (act?.what === "walk") {
         const [x, z] = aroundCar([me.x, me.z], act.spot, boxOf(act.car), act.place.side);
         const far = Math.hypot(act.spot[0] - me.x, act.spot[1] - me.z);
         // Whoever pushes the stick has changed their mind, and nobody walks against a wall for long.
@@ -230,9 +270,9 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
       Object.assign(person, body.advance(dt, me, held), { within: false });
       // The head turns towards what the camera looks at, when that is not behind.
       const off = turnBetween(me.heading, camera.way);
-      const wanted = act || Math.abs(off) > 1.9 ? 0 : off;
+      const wanted = act || fallen || Math.abs(off) > 1.9 ? 0 : off;
       glance += (wanted - glance) * ease(5, dt);
-      if (!act) body.look(glance, -camera.tilt * 0.4, 0.6 * (1 - left));
+      if (!act && !fallen) body.look(glance, -camera.tilt * 0.4, 0.6 * (1 - left));
       const rise = (dx: number, dz: number) =>
         Math.max(-0.4, Math.min(0.4, (ground(me.x + dx, me.z + dz) - ground(me.x - dx, me.z - dz)) / (2 * Math.hypot(dx, dz))));
       person.slope = me.airborne ? [0, 0] : [rise(0.3, 0), rise(0, 0.3)];

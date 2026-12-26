@@ -23,6 +23,7 @@ import { carShade } from "./driving/shade";
 import type { Pile } from "./driving/pile";
 import type { Ride } from "./driving/ride";
 import type { Seat } from "./bustle/seats";
+import { mostFallen } from "./bustle/mishaps";
 import { bustle, usual, type Bustle } from "./bustle/bustle";
 import { bicycles } from "./bustle/bicycles";
 import { blind, walkLeft, type Signal } from "./bustle/lights";
@@ -115,7 +116,7 @@ export function streetLife(
   let lit: CityLamps | undefined,
     spilled: Spill[] = [];
   beams.visible = false;
-  const bikesAbout = bicycles(most.bicycles);
+  const bikesAbout = bicycles(most.bicycles + mostFallen);
   bikesAbout.visible = false;
   beneath.visible = shade.visible = false;
   // Where a walker was set down, and what is kept out of that first picture.
@@ -294,7 +295,7 @@ export function streetLife(
       sitting,
       yards?.passing(),
     );
-    if (folk) about.populateWith(folk.shapes);
+    if (folk) about.populateWith(folk.shapes, folk.lies);
     about.darken(signalsOut);
     return about;
   }
@@ -461,7 +462,7 @@ export function streetLife(
     group.add(mine);
     mine.visible = playing;
     folk = mine;
-    about?.populateWith(mine.shapes);
+    about?.populateWith(mine.shapes, mine.lies);
   }
   const lampsOut = new Set<number>();
   // Those that flicker, and since when.
@@ -671,6 +672,8 @@ export function streetLife(
         }
       return best;
     },
+    /** Who was hit since the last question. */
+    knocks: () => about?.knocks() ?? [],
     /** How fast a car goes that someone else drives. */
     speedOf: (car: number) => about?.speedOf(car),
     /** Sends everyone home. */
@@ -734,6 +737,7 @@ export function streetLife(
       );
       const strength = 1 - 0.3 * snow.value;
       const figures = about.figures();
+      const riders = folk ? about.bicycles() : [];
       beneath.set([
         ...near.map((row) => underCar(row, strength)),
         ...figures.map(({ x, y, z, heading, move }) =>
@@ -741,6 +745,13 @@ export function streetLife(
             ? [x, y, z, heading, 0.8, 0.02, 0, 0, 0.45 * strength, 0.16]
             : [x, y, z, heading, 0.17, 0.13, 0, 0, 0.6 * strength, 0.2],
         ),
+        // Bicycles that lie in the street.
+        ...riders
+          .filter(({ roll = 0 }) => Math.abs(roll) > 1)
+          .map(({ x, y, z, heading, roll = 0 }): Contact => {
+            const aside = Math.sign(roll) * 0.4;
+            return [x + Math.sin(heading) * aside, y, z + Math.cos(heading) * aside, heading, 0.75, 0.3, 0, 0, 0.4 * strength, 0.25];
+          }),
         ...(who && !who.within && !who.unseen
           ? [[who.x, who.y, who.z, who.heading, 0.17, 0.13, 0, 0, 0.6 * strength, 0.2] as Contact]
           : []),
@@ -755,7 +766,6 @@ export function streetLife(
           star.draw([who], eye, seen, sun);
         }
       }
-      const riders = folk ? about.bicycles() : [];
       bikesAbout.draw(riders);
       const own = ride?.footing;
       const now = about.clock();

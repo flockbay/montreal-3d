@@ -1,3 +1,5 @@
+import type { Knock } from "../bustle/mishaps.ts";
+import { voiceSheet } from "../bustle/voiceSheet.ts";
 import type { Season } from "../seasons.ts";
 import { engineLoops, turnsOf, type Motor } from "./engineLoops.ts";
 import type { Build } from "./builds.ts";
@@ -28,6 +30,8 @@ export type Around = {
   steps?: number;
 };
 type Place = { x: number; z: number };
+type Cry = keyof typeof voiceSheet.places;
+type How = { rate?: number; pan?: number; to?: AudioNode; dull?: number; wait?: number };
 type Loop = { source: AudioBufferSourceNode; gain: GainNode };
 
 const clamp = (v: number, low = 0, high = 1) => Math.max(low, Math.min(high, v));
@@ -146,6 +150,7 @@ export function carSound(
     metal = filter("highpass", 420, car);
 
   let all: Sounds | undefined,
+    voicesOf: Sounds<Cry> | undefined,
     paused = false,
     over = false;
   const loop = (name: SoundName, to: AudioNode, start = 0): Loop => {
@@ -169,12 +174,20 @@ export function carSound(
   const shot = (
     name: SoundName,
     loud: number,
-    { rate = 1, pan = 0, to = mix as AudioNode, dull = 0, wait = 0 } = {},
-  ) => {
-    if (!all || loud < 0.004 || (live && live.state !== "running")) return;
-    const [from, long] = all.at(name);
+    how?: How,
+  ) => all && play(all.buffer, all.at(name), loud, how);
+  /** What people and bicycles sound like when something runs into them. */
+  const cry = (name: Cry, loud: number, how?: How) =>
+    voicesOf && play(voicesOf.buffer, voicesOf.at(name), loud, how);
+  function play(
+    buffer: AudioBuffer,
+    [from, long]: readonly [number, number],
+    loud: number,
+    { rate = 1, pan = 0, to = mix, dull = 0, wait = 0 }: How = {},
+  ) {
+    if (loud < 0.004 || (live && live.state !== "running")) return;
     const s = at.createBufferSource();
-    s.buffer = all.buffer;
+    s.buffer = buffer;
     s.playbackRate.value = rate;
     const ends: AudioNode[] = [s];
     let last = to;
@@ -191,7 +204,7 @@ export function carSound(
     s.connect(g);
     s.start(at.currentTime + wait, from, long);
     s.onended = () => ends.forEach((n) => n.disconnect());
-  };
+  }
   const vary = (by: number) => 1 + (luck() * 2 - 1) * by;
 
   // The car at hand.
@@ -402,6 +415,11 @@ export function carSound(
       if (!over) all = ones;
     })
     .catch((e) => console.warn("Sounds unavailable", e));
+  // Those who are hit can only be hit once the street is there.
+  loaded
+    .then(() => sounds(at, phone ? 24000 : 32000, "/sounds/people", voiceSheet))
+    .then((ones) => (voicesOf = ones))
+    .catch((e) => console.warn("Voices unavailable", e));
 
   return {
     /** Done when the sounds are there. */
@@ -639,6 +657,27 @@ export function carSound(
       shot(falls[kind], 0.25 + hard * 0.6, { rate: vary(0.08) });
       shot("thud", 0.1 + hard * 0.3, { rate: 1.25 });
     },
+    /** Something ran into someone, who cries out. */
+    struck({ what, x, z, speed, woman, slot }: Knock) {
+      if (!all || over) return;
+      const { gain: near, pan } = heardFrom(heard, { x, z }),
+        hard = clamp(speed / 12) ** 0.6;
+      const how = { pan, to: street, dull: 1500 + near * 12000 },
+        any = (count: number) => 1 + Math.floor(luck() * count);
+      // Everyone keeps a voice of their own.
+      const voice = { ...how, rate: 0.95 + ((slot * 0.37) % 1) * 0.12 };
+      if (what === "shoulder") {
+        cry("body-1", 0.12 * near, { ...how, rate: vary(0.1), dull: 900 });
+        if (luck() < 0.7) cry(woman ? "gasp" : `hey-${any(2) as 1 | 2}`, 0.5 * near, { ...voice, wait: 0.12 });
+        return;
+      }
+      cry(`body-${any(2) as 1 | 2}`, (0.4 + hard * 0.6) * near, { ...how, rate: vary(0.08) });
+      shot("thud", (0.2 + hard * 0.5) * near, { ...how, rate: 1.15 * vary(0.08) });
+      if (what === "bicycle") cry(`bicycle-${any(2) as 1 | 2}`, (0.45 + hard * 0.4) * near, { ...how, rate: vary(0.08), wait: 0.03 });
+      cry(`${woman ? "woman" : "man"}-${any(3) as 1 | 2 | 3}`, (0.55 + hard * 0.3) * near, { ...voice, wait: 0.07 });
+      // And then they come down on the ground.
+      if (speed > 4) cry("body-1", 0.4 * hard * near, { ...how, rate: 0.85 * vary(0.08), wait: 0.4 + hard * 0.35 });
+    },
     /** Something gives way at this speed. */
     breaks(stuff: Stuff, speed: number) {
       const hard = clamp(Math.abs(speed) / 14) ** 0.6;
@@ -729,6 +768,7 @@ export const noSound = (): CarSound => ({
   knock() {},
   clash() {},
   fell() {},
+  struck() {},
   breaks() {},
   snap() {},
   rustle() {},
