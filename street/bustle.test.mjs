@@ -818,3 +818,19 @@ test("nobody in a long robe sits down", () => {
   assert.ok(seated.length > 30 && !seated.includes("Male_Adult_17") && !seated.includes("Female_Adult_06"));
   assert.ok(outdoors(shapes, ["adult"]).some((n) => shapes[n].name === "Male_Adult_17"));
 });
+test("a path keeps only the points where it turns, and leads the same way", () => {
+  const long = Array.from({ length: 40 }, (_, k) => [3 + k * 2.3, 7 - k * 1.1]),
+    corner = long.at(-1);
+  const points = [...long, ...Array.from({ length: 30 }, (_, k) => [corner[0] + (k + 1) * 1.7, corner[1] + 0.002 * k ** 2])];
+  const p = path(points);
+  assert.deepEqual(p.points.slice(0, 2), [long[0], corner]);
+  assert.ok(p.points.length > 4 && p.points.length < 36);
+  let s = 0;
+  points.forEach(([x, z], i) => {
+    if (i) s += Math.hypot(x - points[i - 1][0], z - points[i - 1][1]);
+    const [u, v] = pointAt(p, s);
+    assert.ok(Math.hypot(u - x, v - z) < 2e-3);
+  });
+  assert.ok(Math.abs(s - p.long) < 1e-3);
+  assert.deepEqual(path([[0, 0], [1, 0], [0, 0]]).points, [[0, 0], [1, 0], [0, 0]]);
+});

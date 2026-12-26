@@ -962,7 +962,7 @@ export function roadworks(
      * Has the marks painted that someone sees who looks at a place from so far, a little at a time.
      * Says once they lie there whether any came.
      */
-    follow(at: Point, range: number, reach = 700 + range * 4) {
+    follow(at: Point, range: number, reach = 540 + range * 4) {
       if (Math.hypot(at[0] - round.at[0], at[1] - round.at[1]) < 40 && Math.abs(reach - round.reach) < 60) return;
       round = { at, reach };
       const next = laying.then(() => lay(at, reach));

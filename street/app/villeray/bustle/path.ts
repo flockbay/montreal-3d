@@ -8,11 +8,27 @@ export type Path = {
   long: number;
 };
 
+/** Whether a point lies on the straight line between two others, to a millimetre. */
+function between([x, z]: Point, [ax, az]: Point, [bx, bz]: Point) {
+  const dx = bx - ax,
+    dz = bz - az,
+    long = Math.hypot(dx, dz),
+    along = ((x - ax) * dx + (z - az) * dz) / long;
+  return along > 0 && along < long && Math.abs((x - ax) * dz - (z - az) * dx) < 1e-3 * long;
+}
+/** A line through some points, of which those that a straight stretch does without are left out. */
 export function path(points: Point[]): Path {
-  const kept = points.filter(
-    (p, i) =>
-      !i || Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) > 1e-3,
-  );
+  const kept: Point[] = [];
+  // Those left out since the last one that was kept.
+  let passed: Point[] = [];
+  for (const p of points) {
+    const from = kept[kept.length - 2],
+      last = kept[kept.length - 1];
+    if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) <= 1e-3) continue;
+    if (from && [...passed, last].every((q) => between(q, from, p))) passed.push(kept.pop()!);
+    else passed = [];
+    kept.push(p);
+  }
   const at = [0];
   for (let i = 1; i < kept.length; i++)
     at.push(
