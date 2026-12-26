@@ -104,7 +104,7 @@ function instances(
   buffer: T.InstancedInterleavedBuffer,
 ) {
   const g = new T.InstancedBufferGeometry();
-  g.index = shape.index;
+  g.setIndex(shape.index);
   for (const [name, value] of Object.entries(shape.attributes))
     g.setAttribute(name, value);
   for (const [name, size, offset] of fields)
