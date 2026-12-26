@@ -230,7 +230,7 @@ export async function start(
   signal.throwIfAborted();
   let retail = true;
   const world = new T.Scene();
-  world.matrixWorldAutoUpdate = false;
+  world.matrixWorldAutoUpdate = world.matrixAutoUpdate = false;
   const render = new T.WebGLRenderer({
     canvas,
     antialias: false,

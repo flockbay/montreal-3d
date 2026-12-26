@@ -73,3 +73,34 @@ test("what lies outside the view and its margin is left to the shadow maps, and 
   }
   assert.ok(fewest < walls.length / 2, `${fewest} of ${walls.length} are looked at`);
 });
+
+test("the places of fixed things are worked out once, and of what comes later when it comes", () => {
+  const world = new T.Scene(),
+    street = new T.Group(),
+    house = (x) => {
+      const mesh = new T.Mesh(new T.BoxGeometry(2, 2, 2), new T.MeshBasicMaterial());
+      mesh.position.x = x;
+      return mesh;
+    };
+  const first = house(5),
+    later = house(9);
+  street.position.z = 3;
+  // Places are passed on from the world down, which stays where it is.
+  world.matrixAutoUpdate = false;
+  world.add(street.add(first));
+  fixtures([street]);
+  world.updateMatrixWorld();
+  assert.deepEqual(first.getWorldPosition(new T.Vector3()).toArray(), [5, 0, 3]);
+  street.add(later);
+  world.updateMatrixWorld();
+  assert.deepEqual(new T.Vector3().setFromMatrixPosition(later.matrixWorld).toArray(), [9, 0, 3]);
+  let worked = 0;
+  for (const o of [street, first]) {
+    const { updateMatrix } = o;
+    o.updateMatrix = () => (worked++, updateMatrix.call(o));
+    o.matrixWorld.multiplyMatrices = () => assert.fail("worked out again");
+  }
+  fixtures([street]);
+  world.updateMatrixWorld();
+  assert.equal(worked, 0);
+});

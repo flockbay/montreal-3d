@@ -38,12 +38,22 @@ function boxOf(mesh: T.Mesh) {
   return box;
 }
 
+/** Has the place of something that stays there worked out at the next walk through the world, and never again. */
+function settle(o: T.Object3D) {
+  if (!o.matrixAutoUpdate) return;
+  o.updateMatrix();
+  o.matrixAutoUpdate = false;
+}
 /** The meshes that stay in place, so that they are looked for only when the view changes. */
 export function fixtures(parts: T.Object3D[]) {
   const found: T.Mesh[] = [];
   for (const part of parts)
     part.traverse((o) => {
-      if (o instanceof T.Mesh && o.frustumCulled && !(o.geometry instanceof T.InstancedBufferGeometry)) found.push(o);
+      if (!(o instanceof T.Mesh)) settle(o);
+      if (o instanceof T.Mesh && o.frustumCulled && !(o.geometry instanceof T.InstancedBufferGeometry)) {
+        settle(o);
+        found.push(o);
+      }
     });
   return found;
 }
