@@ -128,6 +128,16 @@ test("the light of the wall lies on the ground where it folds between two corner
       }
 });
 
+test("the wall leaves out the side where another area goes on", () => {
+  const all = wallShape(square, () => 0, 12),
+    open = wallShape(square, () => 0, 12, (x) => x < 395);
+  assert.equal(open.instanceCount, all.instanceCount - Math.ceil(400 / 12));
+  const { ends } = open.attributes;
+  for (let i = 0; i < open.instanceCount; i++)
+    assert.ok((ends.array[i * 4] + ends.array[i * 4 + 2]) / 2 < 395);
+  assert.equal(wallShape(square, () => 0, 12, () => false).instanceCount, 0);
+});
+
 const fleet = (row) => ({ nearby: () => [], row: () => row, halves: [[2.3, 0.9]] });
 const flat = { walk: [], road: [], junction: [], heights: Array(513 * 449).fill(300) };
 const go = { pedal: 1, wheel: 0, handbrake: false };

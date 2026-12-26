@@ -215,6 +215,19 @@ test("a touch leaves nothing, a scrape takes off paint along its way without a d
   assert.ok(worn > 0.3 && Math.hypot(x, y, z) < 0.05, `${worn}`);
   assert.equal(moved(marks, 1, 0.2, 0.5, -0.9)[3], 0);
 });
+test("a car takes its damage along to another fleet", () => {
+  const [here, there] = [dents(4), dents(3)];
+  assert.equal(here.worn(1), undefined, "a whole car has nothing to take along");
+  here.hit(1, size, headOn(10));
+  here.scrape(1, size, -1, 0.9, 1.5, 0.9, 0.5);
+  there.hit(2, size, { ...headOn(10), x: -2.3, dx: 1 });
+  there.wear(6, here.worn(1));
+  assert.deepEqual(there.harm(6), here.harm(1));
+  for (const spot of [[2.3, 0.5, 0], [0.2, 0.5, 0.9], [-2.3, 0.5, 0]])
+    assert.deepEqual(moved(there, 6, ...spot), moved(here, 1, ...spot));
+  there.hit(6, size, headOn(10));
+  assert.ok(there.harm(6).total > here.harm(1).total, "each goes on by itself");
+});
 test("a mended car is whole, and records are used again, the oldest first", () => {
   const marks = dents(3);
   for (const car of [1, 2, 3]) marks.hit(car, size, headOn(10));

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bring, bringAhead, fileOf, filesIn, letGo } from "./app/villeray/files.ts";
+import { heldMeanwhile, motionOf } from "./app/villeray/arrival.ts";
+import { bring, bringAhead, fileOf, filesIn, kitOf, letGo } from "./app/villeray/files.ts";
 import { fuelStations, onForecourt } from "./app/villeray/fuelPlan.ts";
 import { models, siteSpruces } from "./app/villeray/landmarks/index.ts";
 import { entered, goesOn, nearest, neighboursOf } from "./app/villeray/neighbours.ts";
 import { areaOf, areas, factsOf, settleIn, shiftOf } from "./app/villeray/place.ts";
+import { askEarly } from "./app/villeray/opening.ts";
 import { stations } from "./app/villeray/stationPlan.ts";
 import { zone, zoneOf } from "./app/villeray/zone.ts";
 
@@ -113,4 +115,49 @@ test("the light stands where the detail ends, and not between two areas", async 
   assert.ok(goesOn(beside, 0, 0));
   assert.ok(!goesOn(beside, -500, 0));
   assert.ok(!goesOn(beside, -250, -500));
+});
+
+test("a car goes on as it moved, on the map it comes to", () => {
+  const car = { x: 700, z: 200, yaw: 1, vx: 9, wheels: [{ spin: 3 }], build: { mass: 1 }, limp: {}, crush: [], long: 2, wide: 1, mass: 9, base: 2 };
+  const motion = motionOf(car, [-1856, -656]);
+  assert.deepEqual(motion, { x: -1156, z: -456, yaw: 1, vx: 9, wheels: [{ spin: 3 }] });
+  car.wheels[0].spin = 4;
+  assert.equal(motion.wheels[0].spin, 3);
+});
+
+test("keys pressed and let go of under the veil count behind it", () => {
+  const window = new EventTarget(),
+    done = new AbortController(),
+    keys = new Set(["w", "a"]);
+  const press = (type, key, more) => window.dispatchEvent(Object.assign(new Event(type), { key, ...more }));
+  heldMeanwhile(keys, window, done.signal);
+  press("keyup", "A");
+  press("keydown", "D");
+  press("keydown", "r", { metaKey: true });
+  assert.deepEqual([...keys], ["w", "d"]);
+  done.abort();
+  press("keyup", "w");
+  assert.ok(keys.has("w"));
+});
+
+test("what is brought ahead for an area lies in its folder and holds all that the page asks for early", () => {
+  const kit = kitOf("/areas/petite-patrie", true);
+  assert.ok(kit.every((path) => path.startsWith("/areas/petite-patrie/")));
+  const asked = [];
+  const old = [globalThis.location, globalThis.document];
+  const root = { dataset: {} };
+  globalThis.location = { search: "?area=petite-patrie" };
+  globalThis.document = { documentElement: root, createElement: () => ({}), head: { append: (link) => asked.push(link.href) } };
+  try {
+    askEarly({ "petite-patrie": "/areas/petite-patrie" }, ["/district/district.bin", "/place/zone.json"]);
+    assert.equal(root.dataset.elsewhere, "");
+    globalThis.location = { search: "?area=atlantis" };
+    delete root.dataset.elsewhere;
+    askEarly({ "petite-patrie": "/areas/petite-patrie" }, ["/district/homes.bin"]);
+    assert.equal(root.dataset.elsewhere, undefined);
+  } finally {
+    [globalThis.location, globalThis.document] = old;
+  }
+  assert.equal(asked.pop(), "/district/homes.bin");
+  assert.ok(asked.length === 2 && asked.every((path) => kit.includes(path)));
 });
