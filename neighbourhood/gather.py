@@ -10,6 +10,8 @@ the provincial orthophoto. What is on disk already stays; delete a file to fetch
 import io
 import json
 import math
+import os
+import shutil
 import time
 import urllib.parse
 import urllib.request
@@ -21,12 +23,14 @@ import numpy as np
 from pyproj import Transformer
 
 from neighbourhood import city
-from neighbourhood.area import AREA_RUNS, E, N, PHOTO, PILOT, PARKS, ROOT, WORK
+from neighbourhood.area import AREA_RUNS, AREAS, E, N, PHOTO, PILOT, PARKS, ROOT, SLUG, WORK
 from neighbourhood.district import layer
 from neighbourhood import photo_download
 from neighbourhood.outskirts import EAST, NORTH, SOUTH, WEST
 
-AGENT = {"User-Agent": "open-map-reader/1.0"}
+AGENT = {"User-Agent": city.AGENT}
+# Seconds between two requests to one server.
+APART = 10
 TIMETABLE = "https://www.stm.info/sites/default/files/gtfs/gtfs_stm.zip"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 TERRAIN = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
@@ -103,7 +107,7 @@ def open_map():
         if "remark" in json.loads(found):
             raise SystemExit(f"OpenStreetMap gave up on {path.name}: {json.loads(found)['remark']}")
         keep(path, found)
-        time.sleep(5)
+        time.sleep(APART)
 
 
 def city_files():
@@ -122,11 +126,16 @@ def city_files():
 
 
 def road_signs(step=0.005, most=2000):
-    """Each traffic sign that Mapillary recognised in photos of any contributor."""
+    """Each traffic sign that Mapillary recognised in photos of any contributor.
+
+    That list is only given to who has a key. Without one in MAPILLARY_KEY the area has no such signs, and keeps
+    those that the city lists. Delete features.json to ask again."""
     if (STREET / "features.json").exists():
         return
+    key = os.environ.get("MAPILLARY_KEY")
+    if not key:
+        return keep(STREET / "features.json", b"[]")
     south, west, north, east = outline_box()
-    key = photo_download.token()
     fields = "id,object_value,object_type,geometry,aligned_direction,first_seen_at,last_seen_at,images"
 
     def inside(corner):
@@ -158,6 +167,15 @@ def tile(lon, lat, zoom):
     return int((lon + 180) / 360 * n), int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)
 
 
+def terrain_tile(zoom, x, y):
+    """A square of the open terrain, kept for every area whose view reaches it."""
+    path = city.CITY / f"terrarium/{zoom}/{x}/{y}.png"
+    if not path.exists():
+        keep(path, ask(TERRAIN.format(z=zoom, x=x, y=y)))
+        time.sleep(APART)
+    return path
+
+
 def terrain(zoom=13):
     """Heights of the wider city, to where the picture of it ends."""
     if (AROUND / "dem.npz").exists():
@@ -167,7 +185,7 @@ def terrain(zoom=13):
     heights = np.zeros(((y1 - y0 + 1) * 256, (x1 - x0 + 1) * 256), "f")
     for x in range(x0, x1 + 1):
         for y in range(y0, y1 + 1):
-            pixels = cv.imdecode(np.frombuffer(ask(TERRAIN.format(z=zoom, x=x, y=y)), np.uint8), 1)[..., ::-1].astype(float)
+            pixels = cv.imread(str(terrain_tile(zoom, x, y)))[..., ::-1].astype(float)
             heights[(y - y0) * 256 : (y - y0 + 1) * 256, (x - x0) * 256 : (x - x0 + 1) * 256] = pixels @ [256, 1, 1 / 256] - 32768
     out = io.BytesIO()
     np.savez(out, H=heights, x0=x0, y0=y0, z=zoom)
@@ -182,9 +200,13 @@ def space(parts=3, size=900):
     xs, ys = to_web.transform([E - 10400, E + 9900] * 2, [N + 9300, N + 9300, N - 11000, N - 11000])
     x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
     x, y = np.linspace(x0, x1, parts + 1), np.linspace(y1, y0, parts + 1)
+    def square(*box):
+        time.sleep(APART)
+        return ask(SPACE.format(*box, size, size))
+
     rows = [
         cv.hconcat([
-            cv.imdecode(np.frombuffer(ask(SPACE.format(x[i], y[j + 1], x[i + 1], y[j], size, size)), np.uint8), 1)
+            cv.imdecode(np.frombuffer(square(x[i], y[j + 1], x[i + 1], y[j]), np.uint8), 1)
             for i in range(parts)
         ])
         for j in range(parts)
@@ -195,18 +217,31 @@ def space(parts=3, size=900):
 
 
 def pictures():
-    """The district at 20 cm and the wider view, from the sheet of the province."""
-    from neighbourhood.orthophoto import region, strips
+    """The photo of the area, and the wider view, from what other areas have of the same sheet.
 
-    if not SHEET.exists() and not (PHOTO.exists() and (AROUND / "ortho.npz").exists()):
-        raise SystemExit(f"{SHEET} is missing: the 2018 orthophoto of the province, sheet 31H12 SE")
+    To read the sheet itself takes 5 GB of memory, so that is done by hand, once for an area and with nothing else
+    running: `python -m neighbourhood.orthophoto <sheet> runs/areas/<slug>/sheet.tif`. The next build takes that."""
+    from neighbourhood.orthophoto import DISTRICT, assembled
+
+    folders = [ROOT / "runs/areas" / slug for slug in AREAS if slug != SLUG]
+    views = [f / "around/ortho.npz" for f in folders if (f / "around/ortho.npz").exists()]
+    if (AREA_RUNS / "sheet.tif").exists():
+        PHOTO.unlink(missing_ok=True)
+        shutil.copy(AREA_RUNS / "sheet.tif", PHOTO)
+    elif not PHOTO.exists():
+        cuts = [ROOT / "runs/lidar/district.tif", *(f / "photo.tif" for f in folders)]
+        x0, z0, x1, z1 = DISTRICT
+        share = assembled(PHOTO, (E + x0, N - z1, E + x1, N - z0), [c for c in cuts if c.exists()], views)
+        print(f"{PHOTO.name}: {share:.0%} at 20 cm, the rest at 1.6 m. {SHEET.name} holds it all.", flush=True)
+    AROUND.mkdir(parents=True, exist_ok=True)
     if not (AROUND / "ortho.npz").exists():
-        AROUND.mkdir(parents=True, exist_ok=True)
-        region(SHEET, AROUND / "ortho.npz")
-    if not PHOTO.exists():
-        part = PHOTO.with_suffix(".part.tif")
-        strips(SHEET, part)
-        Path(part).replace(PHOTO)
+        # Of the wider view, the nearest there is. Beyond it the picture from space serves.
+        west, south, east, north = E - 4096, N - 4352, E + 4096, N + 3840
+        held = lambda b: max(0, min(b[2], east) - max(b[0], west)) * max(0, min(b[3], north) - max(b[1], south))
+        best = max(views, key=lambda v: held(np.load(v)["b"]), default=None)
+        if best is None:
+            raise SystemExit(f"No area has a wider view of {SHEET.name} yet")
+        link(AROUND / "ortho.npz", best)
 
 
 if __name__ == "__main__":

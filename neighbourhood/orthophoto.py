@@ -4,8 +4,10 @@ The sheet is one JPEG 2000 tile of 98,145 by 70,066 pixels, 2 GB on disk. Reader
 that ask for it block by block go through all of it every time. `strips` decodes the
 district at 20 cm in a few passes. `region` gives a wider view at 1.6 m from the
 start of the file alone, because the file stores coarse detail before fine detail.
+Either takes 4 to 5 GB of memory, so a build does neither on its own: `assembled` puts
+an area together from the cuts of its neighbours, and says how much of it is at 20 cm.
 
-    python -m neighbourhood.orthophoto runs/lidar/quebec.jp2 runs/lidar/district.tif <ortho.npz>
+    python -m neighbourhood.orthophoto runs/lidar/quebec.jp2 <photo.tif> [<ortho.npz>]
 """
 
 import subprocess
@@ -50,6 +52,55 @@ def strips(source, out, rows=3900):
                 sheet.write(d.read([1, 2, 3]), window=Window(0, y - top, right - left, d.height))
 
 
+def assembled(out, box, cuts, views):
+    """A photo of a box (west, south, east, north) from what is decoded already; returns the share at 20 cm.
+
+    The cuts of other areas come first. The rest comes from their wider views at 1.6 m, which is the same photo and shows
+    colours but no lines. What no picture holds stays black. The share is noted in the file, and a cut that was filled
+    in like this is no source for another."""
+    import rasterio
+    from rasterio.transform import from_origin
+    from rasterio.windows import Window
+
+    west, south, east, north = box
+    wide, tall = round((east - west) / METRES), round((north - south) / METRES)
+    fine = np.zeros((tall, wide), bool)
+    look = dict(tiled=True, blockxsize=512, blockysize=512, compress="JPEG", jpeg_quality=92, photometric="YCBCR")
+    sheets = []
+    for path in cuts:
+        with rasterio.open(path) as src:
+            if float(src.tags().get("FINE", 1)) == 1:
+                sheets.append((path, round((src.bounds.left - west) / METRES), round((north - src.bounds.top) / METRES), src.width, src.height))
+    held = [(d["b"], d["a"]) for d in map(np.load, views)]
+    part = Path(out).with_suffix(".part.tif")
+    with rasterio.open(part, "w", driver="GTiff", width=wide, height=tall, count=3, dtype="uint8", crs="EPSG:2950", transform=from_origin(west, north, METRES, METRES), **look) as photo:
+        for y in range(0, tall, 512):
+            deep = min(512, tall - y)
+            strip, done = np.zeros((3, deep, wide), "uint8"), fine[y : y + deep]
+            for (x0, y0, x1, y1), shades in held:
+                step = (x1 - x0) / shades.shape[2]
+                across = (west + (np.arange(wide) + 0.5) * METRES - x0) / step - 0.5
+                down = (y1 - north + (np.arange(y, y + deep) + 0.5) * METRES) / step - 0.5
+                inside = np.logical_and.outer((down >= 0) & (down <= shades.shape[1] - 1), (across >= 0) & (across <= shades.shape[2] - 1))
+                u, v = np.meshgrid(across.astype("f"), down.astype("f"))
+                top = max(0, int(down[0]) - 2)
+                some = shades[:, top : int(down[-1]) + 4].transpose(1, 2, 0)
+                if some.shape[0] and inside.any():
+                    drawn = cv.remap(np.ascontiguousarray(some), u, v - top, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
+                    strip[:, inside & ~strip.any(0)] = drawn[inside & ~strip.any(0)].T
+            for path, left, top, w, h in sheets:
+                a, b, c, d = max(0, left), max(y, top), min(wide, left + w), min(y + deep, top + h)
+                if a < c and b < d:
+                    with rasterio.open(path) as src:
+                        strip[:, b - y : d - y, a:c] = src.read([1, 2, 3], window=Window(a - left, b - top, c - a, d - b))
+                    done[b - y : d - y, a:c] = True
+            photo.write(strip, window=Window(0, y, wide, deep))
+        share = float(fine.mean())
+        photo.update_tags(FINE=f"{share:.4f}", SOURCE="© Gouvernement du Québec, 2018. CC BY 4.0.")
+    part.replace(out)
+    return share
+
+
 def beginning(source, size):
     """The first `size` bytes of the sheet, closed with empty packets so that it decodes."""
     with open(source, "rb") as f:
@@ -68,5 +119,8 @@ def region(source, out, size=200_000_000):
 
 
 if __name__ == "__main__":
-    strips(sys.argv[1], sys.argv[2])
-    region(sys.argv[1], sys.argv[3])
+    part = Path(sys.argv[2]).with_suffix(".part.tif")
+    strips(sys.argv[1], part)
+    part.replace(sys.argv[2])
+    if sys.argv[3:]:
+        region(sys.argv[1], sys.argv[3])
