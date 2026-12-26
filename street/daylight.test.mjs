@@ -180,7 +180,9 @@ test("shadows follow the sun of the hour, and the light goes with it", (t) => {
   }
   assert.ok(drawn[0] >= 1 && drawn[0] <= 6, String(drawn));
   const noon = light.group.children.at(-1).intensity;
+  assert.ok(light.share > 0.95, "by day shadows drawn by hand are as dark as ever");
   at(1);
+  assert.ok(light.share < 0.35, `moonlight among lamps hardly draws any: ${light.share}`);
   assert.ok(light.group.children.at(-1).intensity < noon * 0.05);
   assert.ok(light.direction.y > 0, "the moon stands over the streets");
 });

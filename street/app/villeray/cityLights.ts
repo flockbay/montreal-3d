@@ -87,7 +87,7 @@ float beamOn( vec3 p, out vec3 way ) {
   // A little light strays above the edge, or signs overhead would stay black.
   float stray = .012 * exp( -turn * turn * 3. ) * exp( -max( up, 0. ) * 5. );
   float away2 = dot( to, to );
-  return beamFrom.w * ( ( hot * 520. + wide * 62. ) * under + stray * 520. ) / ( away2 + 9. );
+  return beamFrom.w * ( ( hot * 2600. + wide * 420. ) * under + stray * 700. ) / ( away2 + 9. );
 }
 float cityDice( vec2 p ) { return fract( sin( dot( p, vec2( 41.3, 289.1 ) ) ) * 45758.5453 ); }
 // The light behind a window: each home gets up and goes to bed at its own hour, and is not in every

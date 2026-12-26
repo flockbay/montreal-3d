@@ -1231,11 +1231,12 @@ export async function start(
       if (clash.a !== wheel?.at.car && clash.b !== wheel?.at.car) heard?.clash(clash, clash.hard);
     }
     if (!wheel && timber?.advance(dt)) light.renew();
-    const honks = life.advance(dt, wheel?.at, x, z, sight, light.direction, pile!);
+    const honks = life.advance(dt, wheel?.at, x, z, sight, light, pile!);
     for (const by of honks) heard?.honk(by);
     heard?.around(dt, { x: camera.position.x, z: camera.position.z, yaw }, {
       passers: life.passers(),
       season: current,
+      night: day.light.night,
       crossing: life.crossing(x, z),
       foot: wheel ? undefined : roads!.under(x, z),
     });

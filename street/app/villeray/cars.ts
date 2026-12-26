@@ -436,7 +436,7 @@ function dress(
       )
       .replace(
         "#include <emissivemap_fragment>",
-        `if(kind==${parts.bulb}||kind==${parts.red}) totalEmissiveRadiance+=vec3(1.,.008,.005)*(2.6*max(braking,blinking*step(carPoint.x,0.))+mix(.08,.75,nightNow.x)*lit*step(carPoint.x,0.))*(1.-broken);
+        `if(kind==${parts.bulb}||kind==${parts.red}) totalEmissiveRadiance+=vec3(1.,.008,.005)*(2.6*max(braking,blinking*step(carPoint.x,0.))+mix(.08,.4,nightNow.x)*lit*step(carPoint.x,0.))*(1.-broken);
          if(kind==${parts.glow}) totalEmissiveRadiance+=vec3(3.2,3.3,3.5)*lit*(1.-broken);
          if(kind==${parts.lamp}) totalEmissiveRadiance+=vec3(1.,.96,.9)*mix(.3,3.4,nightNow.x)*lit*step(0.,carPoint.x)*(1.-broken);
          if(kind==${parts.plate}) totalEmissiveRadiance+=thrownBack(diffuseColor.rgb,-vViewPosition)+diffuseColor.rgb*.12*nightNow.x*lit*step(carPoint.x,0.);

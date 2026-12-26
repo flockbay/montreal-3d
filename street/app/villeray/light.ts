@@ -110,7 +110,8 @@ export function daylight(size: number) {
   // What a visit opens with, before the hour does anything to it.
   const usual = { colour: new T.Color(1, 1, 1), power: 1, fill: 1, light: Array.from({ length: 9 }, () => new T.Vector3()) };
   const around = Array.from({ length: 9 }, () => new T.Vector3());
-  let casts = true;
+  let casts = true,
+    beside = 1;
   // Which of the maps no longer show what casts a shadow.
   const stale = [true, true];
   // Which of them were set down elsewhere. These cannot wait.
@@ -298,12 +299,14 @@ export function daylight(size: number) {
         c.z = (c.z + own * mean * (i > 1 ? 0.5 : 1)) * tint[2];
       });
       probe.intensity = usual.fill * hour.fill;
+      // By day four fifths of the light on a street are the sun's, and lamps fill its shadows.
+      const grey = (c: T.Color) => c.r * 0.3 + c.g * 0.6 + c.b * 0.1,
+        sunny = (4 * grey(suns[0].color)) / grey(usual.colour) / Math.max(hour.fill, 1e-4);
+      beside = Math.min(1, (1.25 * sunny) / (sunny + 1)) * (1 - 0.75 * hour.lamps);
     },
-    /** How much of the light comes from the sun or the moon, for shadows that are drawn by hand. */
+    /** How strong the sun or the moon is beside the rest, next to the opening's: for shadows drawn by hand. */
     get share() {
-      const c = suns[0].color,
-        straight = suns[0].intensity * (c.r * 0.3 + c.g * 0.6 + c.b * 0.1);
-      return Math.min(1, straight / (4 * probe.intensity + 0.0001));
+      return beside;
     },
   };
 }

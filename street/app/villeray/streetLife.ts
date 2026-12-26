@@ -459,7 +459,7 @@ export function streetLife(
       x: number,
       z: number,
       seen: Sight,
-      sun: T.Vector3,
+      { direction: sun, share }: { direction: T.Vector3; share: number },
       /** The cars that were hit and slide. */
       pile: Pile,
     ) {
@@ -485,6 +485,7 @@ export function streetLife(
           return [row, halves[model], heights[model]];
         }),
         sun,
+        share,
       );
       const strength = 1 - 0.3 * snow.value;
       const figures = about.figures();
