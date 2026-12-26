@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { deserialize, serialize } from "node:v8";
 import { gzipSync } from "node:zlib";
-import { parts } from "../street/app/villeray/carModels.ts";
+import { carModels, parts } from "../street/app/villeray/carModels.ts";
 import { meshOf, skinOf } from "./car_skin.mjs";
 
 const street = new URL("../street/", import.meta.url);
@@ -24,7 +24,17 @@ await Promise.all([simplifier.ready, encoder.ready]);
 /** The order is that of the numbers in the street's list of cars; those after the wagon stand in for others. */
 const models = JSON.parse(
   readFileSync(new URL("car_models.json", import.meta.url)),
-);
+).map((model) => {
+  // Whole numbers end at four metres, so a long vehicle is made and stored at half its size.
+  const grow = model.length > 8 ? 2 : 1;
+  return {
+    ...model,
+    grow,
+    length: model.length / grow,
+    plate: model.plate.map((v) => v / grow),
+    tandem: model.tandem && model.tandem / grow,
+  };
+});
 /** Triangles of one half, of what has no other side, of the inside and of one wheel. */
 const budgets = {
   hero: [10500, 1400, 4600, 2700],
@@ -549,7 +559,9 @@ function pieces(model) {
   }
   const mid = (k) => (tyre.low[k] + tyre.high[k]) / 2;
   const hub = [mid(0), mid(1), mid(2)],
-    axles = [hub[0], (rear.low + rear.high) / 2];
+    middle = (rear.low + rear.high) / 2,
+    // Of two rear axles, the first one counts.
+    axles = [hub[0], middle + (model.tandem ?? 0) / 2];
 
   const list = { points: [], normals: [], kinds: [] };
   const add = (to, corner, k) => {
@@ -580,17 +592,17 @@ function pieces(model) {
       compact(welded(list.points, list.normals, list.kinds, own)),
     ]),
   );
-  return { ...made, hub, axles };
+  return { ...made, hub, axles, places: model.tandem ? [...axles, axles[1] - model.tandem] : axles };
 }
 /** The whole car out of its pieces, each with the number of the piece. */
-const built = ({ half, own, inside, wheel, hub, axles }) =>
+const built = ({ half, own, inside, wheel, hub, places }) =>
   joined([
     half,
     copied(half, undefined, true),
     own,
     inside,
     ...[0, 1].flatMap((side) =>
-      axles.map((x) => copied(wheel, [x, hub[1], side ? -hub[2] : hub[2]], Boolean(side))),
+      places.map((x) => copied(wheel, [x, hub[1], side ? -hub[2] : hub[2]], Boolean(side))),
     ),
   ]);
 
@@ -760,7 +772,7 @@ function roofLamp([x, y]) {
 // ---------------------------------------------------------------- the simplest car
 
 /** A body and a cabin of plain faces, as wide and as high as the model. */
-function blocks(mesh, length, height) {
+function blocks(mesh, length, height, box) {
   const { points, kinds } = mesh;
   const each = (f) => {
     for (let i = 0; i < kinds.length; i++)
@@ -775,10 +787,11 @@ function blocks(mesh, length, height) {
     return top;
   });
   const roof = xs.filter((_, i) => tops[i] > height * 0.93);
-  const belt = height * 0.62;
+  const belt = height * (box ? 0.93 : 0.62);
   // The cabin is what rises above the belt without a break around the roof.
   const reach = (step) => {
     let i = xs.indexOf(step < 0 ? roof[0] : roof.at(-1));
+    if (box) return xs[i];
     while (tops[i + step] > belt * 1.12 && tops[i + step] < tops[i] + 0.02) i += step;
     return xs[i];
   };
@@ -800,12 +813,23 @@ function blocks(mesh, length, height) {
 
 // ---------------------------------------------------------------- pack them
 
+/** Lengths in metres again. */
+const grown = (value, grow) =>
+  typeof value === "number"
+    ? value * grow
+    : Array.isArray(value)
+      ? value.map((v) => grown(v, grow))
+      : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, grown(v, grow)]));
+/** Where a model goes that the street can begin without. */
+const lateIn = { "models.bin": "more.bin", "models-phone.bin": "more-phone.bin" };
 const files = { "models.bin": ["hero", "near", "middle", "far"], "models-phone.bin": ["phone", "near", "middle", "far"] };
 const packs = Object.fromEntries(
-  Object.keys(files).map((name) => [name, { models: [], chunks: [], offset: 0 }]),
+  [...Object.keys(files), ...Object.values(lateIn)].map((name) => [name, { models: [], chunks: [], offset: 0 }]),
 );
 /** Adds a finished model to a pack. Its places count from its own first number. */
-function append(pack, { head, chunks }) {
+function append(name, { head, chunks }, { later, phone = true }) {
+  if (!phone && name.includes("phone")) return;
+  const pack = packs[later ? lateIn[name] : name];
   for (const level of head.levels)
     for (const piece of Object.values(level)) {
       if (!piece) continue;
@@ -865,7 +889,7 @@ for (const model of models) {
   const kept = `${folder}/${model.name}.baked`;
   if (only.length && !only.includes(model.name)) {
     if (!existsSync(kept)) continue;
-    for (const [name, made] of Object.entries(deserialize(readFileSync(kept)))) append(packs[name], made);
+    for (const [name, made] of Object.entries(deserialize(readFileSync(kept)))) append(name, made, model);
     continue;
   }
   const finished = {};
@@ -981,13 +1005,14 @@ for (const model of models) {
     return {
       ...from,
       half: shell(from.half, half, error, rough),
-      own: withLamp(shell(from.own, own, error, rough)),
+      // One whose sides differ everywhere has the room of both halves.
+      own: withLamp(shell(from.own, from.half.index.length ? own : half * 2 + own, error, rough)),
       inside: simpler(from.inside, inside, error * 3, true, 14),
       wheel: rough ? plainWheel(dense.wheel, raw.hub[1], wheel) : wheelOf(name, wheel, error),
     };
   };
   const levels = Object.fromEntries(Object.keys(budgets).map((name) => [name, level(name)]));
-  const shape = blocks(built(shut), model.length, bounds.high);
+  const shape = blocks(built(shut), model.length, bounds.high, model.box);
   for (const [file, names] of Object.entries(files)) {
     const pack = { chunks: [], offset: 0 };
     const head = {
@@ -996,11 +1021,13 @@ for (const model of models) {
       cladding: model.cladding,
       finest: model.finest,
       tint: model.tint,
-      size: [model.length, bounds.wide * 2, bounds.high],
-      hub: raw.hub,
-      axles: raw.axles,
-      shape,
-      plate: { points: [...plate.points], normal: [...plate.normals.subarray(0, 3)] },
+      grow: model.grow > 1 ? model.grow : undefined,
+      tandem: model.tandem && model.tandem * model.grow,
+      size: grown([model.length, bounds.wide * 2, bounds.high], model.grow),
+      hub: grown(raw.hub, model.grow),
+      axles: grown(raw.axles, model.grow),
+      shape: grown(shape, model.grow),
+      plate: { points: grown([...plate.points], model.grow), normal: [...plate.normals.subarray(0, 3)] },
       levels: names.map((name) => {
         const l = levels[name];
         l.open ??= Object.fromEntries(
@@ -1015,7 +1042,7 @@ for (const model of models) {
     finished[file] = { head, chunks: pack.chunks };
   }
   writeFileSync(kept, serialize(finished));
-  for (const [name, made] of Object.entries(finished)) append(packs[name], made);
+  for (const [name, made] of Object.entries(finished)) append(name, made, model);
   const count = (l) =>
     (l.half.index.length * 2 + l.own.index.length + l.inside.index.length + l.wheel.index.length * 4) / 3;
   console.log(
@@ -1029,12 +1056,23 @@ for (const model of models) {
 }
 const out = new URL("public/cars/", street);
 mkdirSync(out, { recursive: true });
-for (const [name, { models, chunks }] of Object.entries(packs)) {
+const filed = ({ models, chunks }) => {
   const text = Buffer.from(JSON.stringify({ models }));
   const front = Buffer.alloc(4 + Math.ceil(text.length / 4) * 4, 32);
   front.writeUInt32LE(front.length - 4);
   text.copy(front, 4);
-  const packed = gzipSync(Buffer.concat([front, ...chunks]), { level: 9 });
+  return Buffer.concat([front, ...chunks]);
+};
+for (const [name, more] of Object.entries(lateIn)) {
+  const late = Uint8Array.from(filed(packs[more])).buffer;
+  // The street knows from the start how large they are and how much room they need.
+  carModels(late).forEach(({ rooms }, n) => {
+    const { levels: _, plate: _plate, ...head } = packs[more].models[n];
+    packs[name].models.push({ ...head, rooms });
+  });
+}
+for (const [name, pack] of Object.entries(packs)) {
+  const packed = gzipSync(filed(pack), { level: 9 });
   writeFileSync(new URL(name, out), packed);
   console.log(name, Math.round(packed.length / 1024), "KB");
 }

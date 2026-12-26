@@ -5,6 +5,7 @@ import { covers, type DrivenTown } from "../driving/town.ts";
 import type { Point } from "../geo.ts";
 import type { Figure } from "./crowd.ts";
 import { gear, type Ridden } from "./bicycles.ts";
+import { busLanes, suits } from "./routes.ts";
 import { footways, onWay, type Footway } from "./footways.ts";
 import { pointAt } from "./path.ts";
 import { framesAt, type PeopleModels } from "./peopleModels.ts";
@@ -99,6 +100,7 @@ export function bustle(
     luck,
     (x, z) => town.under(x, z) === "road" && !taken(x, z, 1.02),
   );
+  const served = busLanes(network.lanes, plan.buses);
   const people = walkers(ways, luck, (a, b) => town.solid.sight(a, b) === 1);
 
   // Where the cars stood before anyone drove.
@@ -138,7 +140,7 @@ export function bustle(
     row[6] += ((front - back) / (2 * u) - (m.braking && m.pace > 0.5 ? 0.012 : 0) - row[6]) * follow;
     row[7] += ((right - left) / (2 * v) - row[7]) * follow;
     // The wheels turn and the lamps at the back light up.
-    const turned = (m.rolled / (2 * Math.PI * 0.33)) % 1;
+    const turned = (m.rolled / (2 * Math.PI * (fleet.axles?.[Math.floor(row[4])][2] ?? 0.33))) % 1;
     row[4] = Math.floor(row[4]) + 0.01 + 0.98 * turned;
     row[5] = (row[5] % 32) + (m.braking ? 32 : 0);
   }
@@ -213,9 +215,12 @@ export function bustle(
     for (let k = 0; k < tries && going.size + Math.min(8, standing) < many.cars && spare.length; k++) {
       const place = placeFor("car", x, z, sees);
       if (!place) continue;
-      const n = spare.pop()!;
+      const sizeOf = (n: number) => fleet.halves[Math.floor(fleet.row(n)[4])];
+      const next = Math.floor(luck() * spare.length);
+      if (!suits(sizeOf(spare[next]), place.lane, served)) continue;
+      const [n] = spare.splice(next, 1);
       const row = fleet.row(n);
-      const m = cars.add("car", n, fleet.halves[Math.floor(row[4])], place.lane, place.s);
+      const m = cars.add("car", n, sizeOf(n), place.lane, place.s);
       going.set(n, m);
       row[1] = town.level(m.x, m.z);
       row[6] = row[7] = 0;

@@ -82,6 +82,19 @@ export const permits = (model: string): [commercial: number, electric: number] =
     camry: [0.04, 0],
     escape: [0.04, 0.12],
     minivan: [0.12, 0.06],
+    cargo: [0.96, 0.02],
+    boxtruck: [1, 0.02],
+    bus: [1, 0.05],
+    schoolbus: [1, 0.3],
+    garbage: [1, 0],
+    firetruck: [1, 0],
+    ambulance: [1, 0],
+    police: [1, 0],
+    oldpickup: [0.2, 0],
+    coupe: [0, 0],
+    fastback: [0, 0],
+    beetle: [0, 0],
+    supercar: [0, 0],
   })[model] as [number, number] ?? [0.04, 0.06];
 
 // Shades of the one channel: a hole, a bolt, the white sheeting, ink.

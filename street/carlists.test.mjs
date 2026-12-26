@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { carLists } from "./app/villeray/carLists.ts";
+import { carLists, crowded } from "./app/villeray/carLists.ts";
 
 const dice = ((seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(5);
 const town = (many) => {
@@ -70,4 +70,19 @@ test("few squares are looked at by the car", () => {
   const { sees } = ahead(eye);
   lists.sort(eye, { sees: (...a) => (asked++, sees(...a)) }, new Map(), -1, undefined, 700, 120);
   assert.ok(asked < 4000, String(asked));
+});
+
+test("a level has room for every car that can come within its distance", () => {
+  const rows = town(9000);
+  const cars = Array.from({ length: 9000 }, (_, n) => [rows[n * 8], rows[n * 8 + 2]]);
+  const rooms = crowded(cars, limits);
+  assert.equal(rooms.at(-1), 9000);
+  assert.ok(rooms[2] < 900, `${rooms}`);
+  for (let k = 0; k < 400; k++) {
+    const [x, z] = cars[Math.floor(dice() * 9000)];
+    limits.forEach((limit, l) => {
+      const here = cars.filter(([u, v]) => Math.hypot(u - x, v - z) < limit).length;
+      assert.ok(here <= rooms[l], `${here} within ${limit} m, room for ${rooms[l]}`);
+    });
+  }
 });

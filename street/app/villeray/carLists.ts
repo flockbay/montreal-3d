@@ -6,6 +6,31 @@ const side = 64;
 const reach = 3,
   roaming = 12;
 
+/**
+ * The most cars that can stand within each distance of anyone, or a little more: those in the
+ * squares around, and some that drive by.
+ */
+export function crowded(cars: readonly (readonly number[])[], limits: number[]) {
+  const squares = new Map<number, number>();
+  const row = 4096;
+  for (const [x, z] of cars) {
+    const key = Math.floor(x / side) * row + Math.floor(z / side);
+    squares.set(key, (squares.get(key) ?? 0) + 1);
+  }
+  return limits.map((limit) => {
+    const steps = Math.ceil(limit / side);
+    if (steps * 2 + 1 > 20) return cars.length;
+    let most = 0;
+    for (const key of squares.keys()) {
+      let here = 0;
+      for (let a = -steps; a <= steps; a++)
+        for (let b = -steps; b <= steps; b++) here += squares.get(key + a * row + b) ?? 0;
+      most = Math.max(most, here);
+    }
+    return Math.min(cars.length, most + 100);
+  });
+}
+
 type Awake = { has(car: number): boolean };
 type List = { cars: Int32Array; count: number };
 const put = (list: List, car: number) => void (list.cars[list.count++] = car);

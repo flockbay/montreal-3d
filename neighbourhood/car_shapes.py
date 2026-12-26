@@ -17,6 +17,7 @@ import numpy as np
 PARTS = [
     "paint", "glass", "lens", "red", "tyre", "rim", "plate", "inside", "trim",
     "gloss", "chrome", "lamp", "glow", "amber", "taxi", "disc", "mirror", "bulb",
+    "coat", "beacon",
 ]
 
 # A source without telling names: its materials are shown one by one.
@@ -117,7 +118,100 @@ RULES = {
         (r"mirror_", "mirror"), (r"\|glass", "glass"), (r"sits|interior|panel", "inside"),
         (r"varnish", "paint"), (r"chrome", "chrome"), (r".", "trim"),
     ],
+    "tucson": [
+        (r"wheel_rubber", "tyre"), (r"driving_wheel", "inside"), (r"wheel_(brakes|black)", None), (r"wheel_metal_dark", "disc"), (r"_wheel_", "rim"),
+        (r"frontlights_glass", "lens"), (r"front_lamps|(back|front)lights_chrome|rearlights_white", "lamp"),
+        (r"blinker", "amber"), (r"backlights_glass|brakelights", "red"), (r"mirror_(left|right)$", "mirror"),
+        (r"\|glass", "glass"), (r"interior", "inside"), (r"varnish", "paint"), (r"chrome|\|metal", "chrome"), (r".", "trim"),
+    ],
+    "micra": [
+        (r"ground|brakes_and|glassclear|pot_pot", None), (r"tire_group", "tyre"), (r"jante", "rim"),
+        (r"lightglassred", "red"), (r"lightglass", "lens"), (r"light_rear", "bulb"), (r"light_orange", "amber"),
+        (r"light_(chev|fog)|\|lights", "lamp"), (r"light_black", "trim"), (r"mirror_chromes", "mirror"), (r"interior|retroviseur", "inside"),
+        (r"\|glass", "glass"), (r"chromes", "chrome"), (r"glossy|secondary", "gloss"), (r"\|material", "paint"), (r".", "trim"),
+    ],
+    "civic": [
+        (r"rem_0|plane\.031", None), (r"cylinder(\.0(19|21|28|06|13|20|27))?_black", "tyre"), (r"cylinder\.0(32|25|18|01)_chrom", "disc"),
+        (r"cylinder\.(00[789]|01[012])_(black|chrom)", "trim"), (r"emiter back", "bulb"), (r"emiter", "glow"), (r"cylinder", "rim"),
+        (r"spion", "mirror"), (r"kaca lampu", "lens"), (r"kuning", "amber"), (r"lampu bel", "red"), (r"kaca", "glass"),
+        (r"plane\.0(02|36|39|25|27|19)_chrom", "lamp"), (r"black.chrom", "gloss"), (r"main.material", "paint"), (r"chrom", "chrome"), (r".", "trim"),
+    ],
+    "executive": [
+        (r"logo|material\.004|\|plate$|backlights\|headlightglass", None), (r"\|tire", "tyre"), (r"\|disk", "disc"), (r"^wheel", "rim"),
+        (r"exhust", "chrome"), (r"miror\|chrome", "mirror"), (r"(miror|door)\|carbon", "paint"), (r"windows\|", "glass"),
+        (r"headlightglass", "lens"), (r"neon-zard", "amber"), (r"neon", "bulb"), (r"red-glass", "red"), (r"headlight\|(halo|m_light)", "glow"),
+        (r"headlight\|(body|material|chrome)|backlights\|material|cheraq\|(halo|chrome|em)", "lamp"),
+        (r"seat|dash|steel|barfpakon", "inside"), (r"body-new", "paint"), (r"carbon", "chrome"), (r".", "trim"),
+    ],
+    "coupe-suv": [
+        (r"\|plate|circle\.0(07|10)|metal-red|^cube(\.001)?\|", None), (r"^tires\.001\|tyre", "tyre"), (r"plane\.0(62|38)\|", "rim"),
+        (r"^tires|backights\.grey", "glow"), (r"backights|glass_back", "red"), (r"glass_head", "lens"), (r"\|headlights|plane\.067", "lamp"),
+        (r"mirror", "mirror"), (r"glass", "glass"), (r"cylinder\.004|cube\.023\|plastic\.black", "inside"), (r"carpaint", "paint"),
+        (r"metal-gray", "chrome"), (r"plane\.077\|plastic\.reflective$", "gloss"), (r".", "trim"),
+    ],
+    "offroad": [
+        (r"logo", None), (r"tire", "tyre"), (r"17\.005\|", "trim"), (r"17.*\|rough chrome", "chrome"), (r"17", "rim"), (r"glass windows", "glass"), (r"interior|rubber inter", "inside"),
+        (r"red light", "bulb"), (r"back-light", "red"), (r"headlight_glass|lens$", "lens"), (r"orange|lens t2", "amber"), (r"daylight", "glow"),
+        (r"purewhite|06\|chrome", "lamp"), (r"carpaint", "paint"), (r"co07\|", "chrome"), (r".", "trim"),
+    ],
+    "oldpickup": [
+        (r"beam light|undercarriage\.003", None), (r"^we?h?h?e?e?l", "round"), (r"\|windows", "glass"), (r"\|lights", "@lights"),
+        (r"\|body|armor", "paint"), (r"windshield", "trim"), (r"part\.0(16|26|17)|bolts", "chrome"), (r"metal", "gloss"), (r".", "trim"),
+    ],
+    "fastback": [
+        (r"wheel\|", "@alloy"), (r"\|maincolor", "paint"), (r"\|glass", "glass"), (r".", "@fastback"),
+    ],
+    "coupe": [
+        (r"material\.043|plane\.022|paint_new|emiter lights|material\.041", "gloss"), (r"rubber", "tyre"), (r"^wheel", "rim"), (r"cylinder\.00[45]", "disc"),
+        (r"interior|mat_black", "inside"), (r"red light", "bulb"), (r"back_lamp", "red"), (r"glass\.010", "glass"), (r"glass", "lens"),
+        (r"material\.037|material\.040", "lamp"), (r"material\.047", "chrome"), (r"black|material\.045", "gloss"), (r"car paint", "paint"), (r".", "trim"),
+    ],
+    "beetle": [
+        (r"engine|exhaust", None), (r"^tires", "tyre"), (r"^wheels", "rim"), (r"glass windows", "glass"), (r"glass lights", "@lights"),
+        (r"^interior", "inside"), (r"extensions", "@extensions"), (r"under", "@under"), (r".", "paint"),
+    ],
+    "supercar": [
+        (r"plane\.07[78]\|", None), (r"tire", "tyre"), (r"circle\.0(04|14)", "rim"), (r"\|disk", "disc"), (r"plane\.029", "bulb"), (r"headlight_glass|\|lens", "lens"),
+        (r"daylight", "glow"), (r"circle\.010", "lamp"), (r"plane\.065\|chrome", "mirror"), (r"glass windows", "glass"),
+        (r"interior|leather|red color|circle|rekab.*leather|plane(\.0(76|75|71|69|68|56|52|51|50|47|43|41|4|39|38|34|33|32|27|24|13|10|07|01|54|53))?\||cube\.00[45]", "inside"),
+        (r"carpaint", "paint"), (r"chrome", "chrome"), (r"glossy", "gloss"), (r".", "trim"),
+    ],
+    "police": [
+        (r"logo|plate|^cube(\.001)?\||swish|suspension", None), (r"tyer", "tyre"), (r"^rim|nut_", "rim"), (r"red_glass|blue_glass", "beacon"),
+        (r"white_glass|lightsholher", "lens"), (r"glassred", "red"), (r"redlight", "bulb"), (r"orange", "amber"), (r"\|glass", "lens"), (r"windows", "glass"),
+        (r"\|mirror", "mirror"), (r"head-light|tial|back_park", "lamp"), (r"car_paint", "paint"), (r"seet|stear|consol|consoal|body_inside|dash|bsck|giar|main_car_body\|plastic", "inside"),
+        (r"exhaust\|metal", "chrome"), (r".", "trim"),
+    ],
+    "ambulance": [
+        (r"carid|wheel_rear_mat.*z", None), (r"wheel_", "@alloy"), (r"\|glass", "glass"), (r"interior", "inside"), (r"sirene|toplight", "beacon"),
+        (r"pcube(17|18|16|32|33|40|38|39)_", "beacon"), (r"pcube45_", "red"), (r"blinker", "amber"), (r"window", "gloss"), (r"backmirror|group2|pcube(2[6-9]|3|4)|backstep|bottom", "trim"), (r".", "@service"),
+    ],
 }
+# The low ones of a set that share a sheet of colours.
+for name, thing in {"bus": "citybus", "schoolbus": "school_bus", "garbage": "garbage_truck", "firetruck": "fire_truck", "cargo": "postvan", "boxtruck": "towtruck"}.items():
+    RULES[name] = [(rf"^(?!{thing})", None), (r"decal", None), (r"glass", "glass"), (r"optics", "@lights"), (r".", "@service")]
+
+# What a colour of a texture stands for, for objects that hold several parts.
+SWATCHES = {
+    "service": [
+        ("#c8c8c8", "paint"), ("#f4f4f4", "paint"), ("#003a80", "paint"), ("#fa0000", "paint"), ("#b08c00", "paint"), ("#ffa800", "paint"),
+        ("#17402f", "paint"), ("#ffe800", "paint"), ("#0a2f6e", "paint"), ("#202020", "trim"), ("#000000", "trim"), ("#6c6c6c", "trim"),
+    ],
+    "lights": [
+        ("#b01010", "red+lamp"), ("#d02020", "red+lamp"), ("#600000", "red+lamp"), ("#e07010", "amber"), ("#ffb030", "amber"), ("#904000", "amber"),
+        ("#b0b8bc", "lens+lamp"), ("#e8e8e8", "lens+lamp"), ("#707478", "lens+lamp"), ("#101010", "trim"), ("#0000c0", "beacon"),
+    ],
+    "alloy": [("#101010", "tyre"), ("#2a2a2a", "tyre"), ("#c8d2d6", "rim"), ("#9fb4b8", "rim"), ("#8c8c8c", "rim")],
+    "fastback": [
+        ("#003c28", "paint"), ("#0c0c0c", "trim"), ("#202020", "trim"), ("#7a4a14", "inside"), ("#a06a10", "inside"), ("#b8c4c4", "chrome"), ("#8c9898", "chrome"),
+        ("#c01010", "red"), ("#d8d8a0", "lens"),
+    ],
+    "extensions": [("#e0e0e0", "chrome"), ("#909090", "chrome"), ("#101010", "trim"), ("#202030", "trim"), ("#241c14", "trim")],
+    "under": [("#f0f0f0", "chrome"), ("#6a0000", "paint"), ("#202020", "trim"), ("#50505a", "trim"), ("#706c10", None)],
+}
+# Wheels that hang on a larger object are found by their shape.
+SET = {"bus", "schoolbus", "garbage", "firetruck", "cargo", "boxtruck"}
+ROUND = SET | {"oldpickup"}
 # The same for a place on the car, where one object holds several parts: the part, the least and the
 # most of its length from the back, of its height and of its half width, and what that is.
 AREAS = {
@@ -128,10 +222,143 @@ AREAS = {
     "minivan": [("paint", (0, 0.055), (0.38, 0.62), (0.7, 1), "red+lamp")],
     # The ribs at the front of its box are finer than its triangles can show.
     "pickup": [("trim", (0.285, 0.345), (0.42, 0.8), (0, 0.8), "flat")],
+    "coupe-suv": [("lens", (0, 0.4), (0, 1), (0, 1), "red")],
+    "bus": [("paint", (0, 1), (0, 0.45), (0, 1), "coat")],
+    "police": [("paint", (0.02, 0.97), (0.42, 0.5), (0.6, 1), "coat")],
+    "ambulance": [("paint", (0, 1), (0.36, 0.44), (0, 1), "coat")],
+    "firetruck": [("paint", (0.6, 1), (0.52, 1), (0, 1), "coat"), ("paint", (0, 0.6), (0.44, 0.5), (0, 1), "coat")],
+    "garbage": [("paint", (0.78, 1), (0, 0.78), (0, 1), "coat")],
+    "boxtruck": [("glass", (0.6, 1), (0.93, 1), (0, 1), None), ("beacon", (0, 1), (0, 1), (0, 1), None)],
     "citycar": [("chrome", (0, 0.15), (0.645, 1), (0, 0.12), None), ("lens", (0, 0.4), (0, 1), (0, 1), "red")],
 }
 # Quarter turns for those that do not look along -y in their file.
-TURNS = {"hatch": 1, "sedan": 1, "tesla": 2}
+TURNS = {
+    "hatch": 1, "sedan": 1, "tesla": 2, "micra": 1, "civic": 1, "executive": 1, "ambulance": 1,
+    "bus": 2, "garbage": 2, "cargo": 2,
+}
+# Boxes that a chassis carries: the part, and shares of its length, height and half width.
+LOADS = {
+    "boxtruck": [
+        ("paint", (0.005, 0.735), (0.46, 1.32), (0, 0.93)), ("trim", (0, 0.74), (0.42, 0.46), (0, 0.94)),
+        ("chrome", (-0.004, 0.004), (0.5, 1.27), (0, 0.84)), ("red", (-0.006, 0.004), (1.28, 1.305), (0.1, 0.2)),
+        ("trim", (-0.006, 0.004), (0.84, 0.87), (0, 0.84)), ("trim", (0.735, 0.75), (0.5, 1.3), (0, 0.9)),
+    ],
+}
+
+
+def sheet_of(material):
+    """The picture that gives a material its colour, as rows of dots from the bottom up."""
+    for node in material.node_tree.nodes:
+        if node.type != "BSDF_PRINCIPLED":
+            continue
+        waiting, met = [link.from_node for link in node.inputs["Base Color"].links], set()
+        while waiting:
+            one = waiting.pop()
+            if one in met:
+                continue
+            met.add(one)
+            if one.type == "TEX_IMAGE" and one.image:
+                one.image.scale(1024, 1024)
+                dots = np.empty(1024 * 1024 * 4, np.float32)
+                one.image.pixels.foreach_get(dots)
+                return dots.reshape(1024, 1024, 4)[..., :3]
+            waiting += [link.from_node for each in one.inputs for link in each.links]
+    raise SystemExit(f"{material.name} has no picture")
+
+
+def by_colour(spots, dots, swatches):
+    """For each triangle the part whose colour most of it wears."""
+    colours = np.array([[int(tone[k : k + 2], 16) / 255 for k in (1, 3, 5)] for tone, _ in swatches])
+    kinds = np.array([number(part) if part else -1 for _, part in swatches])
+    shares = [(1 / 3, 1 / 3), (0.6, 0.2), (0.2, 0.6), (0.2, 0.2), (0.45, 0.45), (0.45, 0.1), (0.1, 0.45)]
+    votes = np.zeros((len(spots), len(kinds)))
+    for a, b in shares:
+        u, v = (spots[:, 0] * a + spots[:, 1] * b + spots[:, 2] * (1 - a - b)).T
+        seen = dots[(v % 1 * 1023).astype(int), (u % 1 * 1023).astype(int)]
+        votes[np.arange(len(spots)), ((seen[:, None] - colours) ** 2).sum(2).argmin(1)] += 1
+    # Several colours can stand for one part.
+    totals = np.stack([votes[:, kinds == kind].sum(1) for kind in np.unique(kinds)], 1)
+    return np.unique(kinds)[totals.argmax(1)]
+
+
+def wheels(points, kinds):
+    """Finds the loose round pieces that stand on the ground, and tells tyre from rim."""
+    spots = np.round(points.reshape(-1, 3) * 2000).astype(np.int64)
+    _, at = np.unique(spots, axis=0, return_inverse=True)
+    at = at.reshape(-1, 3)
+    label = np.arange(at.max() + 1)
+    while True:
+        least = label[at].min(1)
+        before = label.copy()
+        for k in range(3):
+            np.minimum.at(label, at[:, k], least)
+        label = label[label]
+        if (label == before).all():
+            break
+    own = label[at[:, 0]]
+    ground, tall = points[..., 1].min(), np.ptp(points[..., 1])
+    round_ones = []
+    for one in np.unique(own):
+        piece = points[own == one].reshape(-1, 3)
+        low, size = piece.min(0), np.ptp(piece, 0)
+        if low[1] < ground + tall * 0.03 and tall * 0.18 < size[1] < tall * 0.5 and abs(size[0] - size[1]) < size[1] * 0.06:
+            round_ones.append((low + size / 2, size))
+    if len(round_ones) < 4:
+        raise SystemExit(f"Only {len(round_ones)} wheels")
+    centre = points.mean(1)
+    for middle, size in round_ones:
+        reach = size[1] / 2
+        far = np.hypot(points[..., 0] - middle[0], points[..., 1] - middle[1])
+        near = (far.max(1) < reach * 1.01) & (np.abs(centre[:, 2] - middle[2]) < size[2] * 0.7)
+        kinds[near] = np.where(far[near].mean(1) > reach * 0.66, PARTS.index("tyre"), PARTS.index("rim"))
+
+
+def straightened(points, normals):
+    """Turns a vehicle that stands at an angle along the shortest box around it."""
+    flat = points.reshape(-1, 3)[:, [0, 2]]
+    best = None
+    for degrees in np.arange(0, 180, 0.25):
+        c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
+        long, wide = np.ptp(flat @ np.array([[c, -s], [s, c]]), 0)
+        if long > wide and (best is None or long * wide < best[0]):
+            best = long * wide, np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]], np.float32)
+    return points @ best[1], normals @ best[1]
+
+
+def loaded(points, normals, kinds, owners, loads):
+    """Adds the boxes that a chassis carries."""
+    low, size = points.min((0, 1)), np.ptp(points, (0, 1))
+    middle = low[2] + size[2] / 2
+    made, turned, parts = [], [], []
+    for part, long, tall, wide in loads:
+        ends = [
+            [low[0] + share * size[0] for share in long],
+            [low[1] + share * size[1] for share in tall],
+            None,
+        ]
+        sides = [(-wide[1], wide[1])] if wide[0] == 0 else [(-wide[1], -wide[0]), wide]
+        for side in sides:
+            ends[2] = [middle + share * size[2] / 2 for share in side]
+            for axis in range(3):
+                for sign in (0, 1):
+                    a, b = (axis + 1) % 3, (axis + 2) % 3
+                    corners = []
+                    for u, v in ((0, 0), (1, 0), (1, 1), (0, 1)) if sign else ((0, 0), (0, 1), (1, 1), (1, 0)):
+                        corner = np.zeros(3)
+                        corner[axis], corner[a], corner[b] = ends[axis][sign], ends[a][u], ends[b][v]
+                        corners.append(corner)
+                    facing = np.zeros(3)
+                    facing[axis] = sign * 2 - 1
+                    for three in ((0, 1, 2), (0, 2, 3)):
+                        made.append([corners[k] for k in three])
+                        turned.append([facing] * 3)
+                        parts.append(number(part))
+    return (
+        np.concatenate([points, np.array(made, points.dtype)]),
+        np.concatenate([normals, np.array(turned, normals.dtype)]),
+        np.concatenate([kinds, np.array(parts, kinds.dtype)]),
+        np.concatenate([owners, np.full(len(parts), owners.max() + 1, owners.dtype)]),
+    )
 
 
 def number(name):
@@ -225,6 +452,9 @@ def main(model, source, out):
         turned = facing.reshape(-1, 3) @ np.linalg.inv(world[:3, :3])
         turned /= np.maximum(1e-9, np.linalg.norm(turned, axis=1, keepdims=True))
         part = np.full(len(mesh.materials) + 1, -1, np.int32)
+        spots, pictured = np.zeros((len(mesh.loops), 2), np.float32), []
+        if mesh.uv_layers:
+            mesh.uv_layers.active.uv.foreach_get("vector", spots.ravel())
         for k in range(max(1, len(mesh.materials))):
             m = mesh.materials[k] if k < len(mesh.materials) else None
             name = f"{thing.name}|{m.name if m else ''}"
@@ -237,9 +467,17 @@ def main(model, source, out):
             found, kind = part_of(name, rules)
             if not found:
                 lost[name] = count
+            elif kind == "round":
+                part[k] = PARTS.index("tyre")
+            elif kind and kind[0] == "@":
+                own = np.flatnonzero(np.clip(stuff, 0, len(part) - 1) == k)
+                if len(own):
+                    pictured.append((own, by_colour(spots[corners.reshape(-1, 3)[own]], sheet_of(m), SWATCHES[kind[1:]])))
             elif kind:
                 part[k] = number(kind)
         kind = part[np.clip(stuff, 0, len(part) - 1)]
+        for own, found in pictured:
+            kind[own] = found
         keep = kind >= 0
         flipped = np.linalg.det(world[:3, :3]) < 0
         corners = corners.reshape(-1, 3)[keep]
@@ -260,6 +498,10 @@ def main(model, source, out):
     kinds, owners = np.concatenate(kinds), np.concatenate(owners)
     for _ in range(TURNS.get(model, 0)):
         points, normals = (np.stack([a[..., 2], a[..., 1], -a[..., 0]], -1) for a in (points, normals))
+    if model in SET:
+        points, normals = straightened(points, normals)
+    if model in ROUND:
+        wheels(points, kinds)
     low, size = points.min((0, 1)), np.ptp(points, (0, 1))
     for name, *box, _ in AREAS.get(model, []):
         for axis in (0, 1):
@@ -281,12 +523,16 @@ def main(model, source, out):
             kinds[inside] = number(into)
         else:
             keep &= ~inside
+    points, normals, kinds, owners = points[keep], normals[keep], kinds[keep], owners[keep]
+    if model in LOADS:
+        points, normals, kinds, owners = loaded(points, normals, kinds, owners, LOADS[model])
+        names.append("load")
     # What lies behind a lens without a bowl of its own is the lens again, farther in.
-    double = keep & (kinds >= 100)
-    points = np.concatenate([points[keep], points[double] - normals[double] * size[0] * 0.007])
-    normals = np.concatenate([normals[keep], normals[double]])
-    owners = np.concatenate([owners[keep], owners[double]])
-    kinds = np.concatenate([kinds[keep] % 100, kinds[double] // 100 - 1])
+    double = kinds >= 100
+    points = np.concatenate([points, points[double] - normals[double] * size[0] * 0.007])
+    normals = np.concatenate([normals, normals[double]])
+    owners = np.concatenate([owners, owners[double]])
+    kinds = np.concatenate([kinds % 100, kinds[double] // 100 - 1])
     # One wheel stands for all four; of the others only the tyres say where they are.
     centre = points.mean(1)
     middle = (points.min((0, 1)) + points.max((0, 1))) / 2
