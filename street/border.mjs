@@ -103,8 +103,34 @@ function things(area, folder) {
   return { area, folder, lists, shift: [dx, dz], heights: map.heights, quarter: map.boundary.map((r) => r.map(move)) };
 }
 
+/** The streets, people's ways and trees of several areas as one map, in the metres of the first area. */
+export function together(folders = {}) {
+  const life = { cars: [], lamps: [], stops: [], signals: [], hydrants: [], buses: [], racks: [], post: [], bins: [], poles: [], bollards: [], bikeSigns: [], axes: [], crosswalks: [], islands: [], unwalked: [] },
+    plan = { road: [], walk: [], junction: [], trees: [], buildings: [], boundary: [] };
+  for (const area of areas) {
+    const folder = folders[area.slug] ?? here + area.base,
+      read = (name) => JSON.parse(gunzipSync(readFileSync(`${folder}/district/${name}.bin`)));
+    const [dx, dz] = [area.origin[0] - areas[0].origin[0], areas[0].origin[1] - area.origin[1]];
+    const at = ([x, z, ...more]) => [x + dx, z + dz, ...more],
+      line = (points) => points.map(at),
+      rings = (all) => all.map(line);
+    const [streets, map] = [read("streetlife"), read("district")];
+    const first = plan.walk.length;
+    life.unwalked.push(...streets.unwalked.map((n) => n + first));
+    for (const name of ["cars", "lamps", "stops", "signals", "hydrants", "buses", "racks", "post", "bins", "poles", "bollards", "bikeSigns"]) life[name].push(...streets[name].map(at));
+    life.axes.push(...streets.axes.map(([points, ...more]) => [line(points), ...more]));
+    life.crosswalks.push(...streets.crosswalks.map(line));
+    life.islands.push(...streets.islands.map(rings));
+    for (const name of ["road", "walk", "junction"]) plan[name].push(...map[name].map(rings));
+    plan.trees.push(...map.trees.map(at));
+    plan.buildings.push(...map.buildings.map((b) => ({ rings: b.rings.map(line) })));
+    plan.boundary.push(rings(map.boundary));
+  }
+  return { life, plan };
+}
+
 /** The stretches of the outline of one quarter that the other one shares, in steps of two metres. */
-function sharedEdge(p, q) {
+export function sharedEdge(p, q) {
   const near = [],
     ring = [...q.quarter[0], q.quarter[0][0]];
   for (const outline of p.quarter)
@@ -117,6 +143,15 @@ function sharedEdge(p, q) {
       }
     });
   return near;
+}
+
+/** Places every two metres along the edges that an area shares with others on this machine, in its own metres. */
+export function edgesOf(slug) {
+  const own = areas.find((area) => area.slug === slug);
+  const quarter = ({ base, origin: [e, n] }) =>
+    JSON.parse(gunzipSync(readFileSync(`${here}${base}/district/district.bin`))).boundary.map((ring) => ring.map(([x, z]) => [x + e - own.origin[0], z + own.origin[1] - n]));
+  const others = areas.filter((area) => area !== own && existsSync(`${here}${area.base}/district/district.bin`));
+  return others.flatMap((area) => sharedEdge({ quarter: quarter(own) }, { quarter: quarter(area) }));
 }
 
 /** A square net that answers how far the nearest of some places is. */

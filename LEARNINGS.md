@@ -4,6 +4,34 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="where-areas-meet"></a>
+## 2026-12-26 | Can two neighbourhoods that are built apart fit together along the street they share?
+
+**Question.** Villeray and La Petite-Patrie meet in the middle of Jean-Talon, Bélanger and Papineau. What is missing, doubled or cut along those 3.3 km, and does one rule settle it for every area to come?
+
+**Method.** [`border.mjs`](street/border.mjs) puts the files of both areas in one frame and compares them. The rule is in [`seam.py`](neighbourhood/seam.py): a thing belongs to the area whose quarter holds its middle, and an outline that only touches a listed quarter to the nearest one. Each area is built with 150 m of its neighbours in view and gives their part back ([README](street/README.md#where-two-areas-meet)). Villeray was gathered by hand, so only the 30 m along the edge come from the new build ([`graft.py`](neighbourhood/graft.py)).
+
+**Result.**
+
+| Along the edge | before | after |
+|---|---|---|
+| in both files | 43 road pieces, 75 crossings, 102 painted lines, 59 drains, 59 covers, 29 racks, 26 bins, 12 cars and more | nothing |
+| in the file of the wrong side | 1,192 bins, 768 painted lines, 245 poles, 74 crossings, 53 road signs and more | nothing |
+| traffic drawn by both | 1,316 m | 150 m, the last metre or two of side streets that end at one point |
+| height of the ground, 2,492 nodes within 24 m | 2,051 differ, by up to 5.87 m | equal |
+| ground picture within 10 m, mean difference of 255 | 6.8 | 2.2 |
+| lawn and street edges, the same | 20.5 | 1.5 |
+
+Within 20 m of the edge both builds work out the same axes, crosswalks, islands, hydrants and racks. Of some 200 lamps and 450 parked cars, 3 lamps and 17 cars stand elsewhere in the other build, so a gap or a tight pair is possible there. On the joined map no two cars overlap, and 153 of 155 ways over a street with lights see their walking signal.
+
+**What was wrong at the root.** A street along the edge had one kerb. Its width was measured to a sidewalk on one side and guessed on the other, so lanes, parked cars, lamps and signals of the two files disagreed even where both had them. Sorting the published lists by side would have kept that. The heights differed because each file filled the ground beyond its quarter from the nearest known metre, and the lawns because each area took its own middle colour.
+
+**What changed in Villeray.** No home and no drawing. Beyond 30 m from the edge, only what stands in La Petite-Patrie left: 536 bins, 106 poles and their wires. The ground pictures were encoded again, and shades spread up to a few hundred metres from the edge mostly by a level or two of 255. The surroundings (`around.bin`, `streets.bin`) were built again, since they meet the ground of the map at its border.
+
+**Limitations.** In a viewer that shows one area at a time the far side of Jean-Talon now has the plain houses of the surroundings and none of its lamps, cars or signals: the files are made to be shown together. Only one pair of areas exists, and a corner where three meet is tested on made-up squares. The two ways without a walking signal lead over Jean-Talon beside Saint-Denis. One more pole stands in a rear gallery in La Petite-Patrie.
+
+**Next test.** Build a third area that touches both, and see whether the corner fits without a change to the code.
+
 <a id="another-neighbourhood"></a>
 ## 2026-12-26 | Does what was worked out for Villeray build another neighbourhood from open data alone?
 

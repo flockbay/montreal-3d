@@ -2,7 +2,12 @@
 // neighbour's, streets that go on, one ground. `neighbourhood/seam.py` has the rule.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { away, borders, halfWay, middle, within } from "./border.mjs";
+import { away, borders, halfWay, middle, sharedEdge, together, within } from "./border.mjs";
+import { footways } from "./app/villeray/bustle/footways.ts";
+import { streets } from "./app/villeray/bustle/streets.ts";
+import { sidewalkThings, trunks } from "./app/villeray/driving/posts.ts";
+import { drivenTown } from "./app/villeray/driving/town.ts";
+import { crossingsAtLights, facingThem } from "./walking-signals.mjs";
 
 const found = await borders();
 const counts = (lists) => Object.fromEntries(Object.entries(lists).map(([kind, at]) => [kind, at.length]));
@@ -32,3 +37,30 @@ for (const { between, twice, astray, ends, traffic, heights, pictures } of found
     assert.ok(pictures.cover.mean < 5, `cover ${pictures.cover.mean}`);
   });
 }
+
+test("on the joined map the streets along the edge work as one", { skip: found.length === 0 }, () => {
+  const { life, plan } = together();
+  const [p, q] = plan.boundary.map((quarter) => ({ quarter }));
+  const edge = sharedEdge(p, q),
+    near = ([x, z], reach) => edge.some(([a, b]) => Math.hypot(a - x, b - z) < reach);
+  const town = streets(life);
+  // Whoever crosses there sees a walking signal that tells of their own crossing.
+  const { paved, under } = drivenTown({ ...plan, unwalked: life.unwalked }, () => [], [...trunks(plan.trees), ...sidewalkThings(life).posts]);
+  const feet = footways(life, town, paved, paved, undefined, (x, z) => under(x, z) === "road");
+  const ways = crossingsAtLights(feet, life.axes).filter(({ from, to }) => near(from, 20) || near(to, 20));
+  const poles = [...town.turns.values()].flatMap((turn) => turn.signals.map((row) => ({ row, turn })));
+  const lost = ways.filter((way) => !facingThem(way, poles).includes(true));
+  assert.ok(ways.length > 100);
+  // A way over Jean-Talon beside Saint-Denis, 35 m from its lights, has no place for a post.
+  assert.ok(lost.length <= 2, lost.map(({ from, to }) => [...from, ...to].map(Math.round).join()).join("  "));
+  // No car stands in another one, or at a lamp, a signal or a hydrant.
+  const cars = life.cars.filter((c) => near(c, 24));
+  const touching = cars.flatMap((c, i) => [
+    ...cars.slice(i + 1).filter((o) => Math.hypot(o[0] - c[0], o[1] - c[1]) < 2),
+    ...["lamps", "signals", "hydrants", "stops"].flatMap((kind) => life[kind].filter((o) => Math.hypot(o[0] - c[0], o[1] - c[1]) < 0.9)),
+  ]);
+  assert.deepEqual(touching, []);
+  // Drivers find a way on from every lane, but where the street leaves both areas.
+  const dead = town.lanes.filter((l) => !l.turns.length && near(l.drive.points?.at(-1) ?? [1e9, 0], 12));
+  assert.ok(dead.length <= 4, `${dead.length} lanes end`);
+});

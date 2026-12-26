@@ -1,4 +1,5 @@
 import { area, files, pilot } from "./here.mjs";
+import { edgesOf } from "./border.mjs";
 import { leftovers } from "./leftovers.mjs";
 import { body as carBody } from "./app/villeray/driving/car.ts";
 import test from "node:test";
@@ -749,9 +750,13 @@ const litPlaces = [...town.turns.keys()]
       }
   });
 
+/** Whether the crossroads of these places is in this area's own files. Along the edge half of it is in the neighbour's, and `border.test.mjs` looks there. */
+const edge = edgesOf(area.slug);
+const ours = (...places) => places.every(([x, z]) => edge.every(([u, v]) => Math.hypot(u - x, v - z) > 40));
+
 /** Crossings of one leg, from one corner to another. */
 const crossings = () =>
-  [...new Set(life.axes.flatMap((_, axis) => [0, 1, 2, 3].flatMap((k) => feet.from(axis * 4 + k).filter(({ way, then }) => way.across && !then).map(({ way }) => way))))];
+  [...new Set(life.axes.flatMap((_, axis) => [0, 1, 2, 3].flatMap((k) => feet.from(axis * 4 + k).filter(({ way, then }) => way.across && !then).map(({ way }) => way))))].filter(({ path }) => ours(path.points[0], path.points.at(-1)));
 
 /** The walking signals as they are drawn around a place: where, which way they face, and their colour. */
 function drawnFigures(x, z, clock) {
@@ -768,7 +773,7 @@ function drawnFigures(x, z, clock) {
   });
 }
 test("everyone who crosses at a light sees a walking signal on the other side that tells of their own crossing", () => {
-  const ways = crossingsAtLights(feet, life.axes);
+  const ways = crossingsAtLights(feet, life.axes).filter(({ from, to }) => ours(from, to));
   assert.ok(ways.length > 500);
   const blind = [],
     wrong = [];
