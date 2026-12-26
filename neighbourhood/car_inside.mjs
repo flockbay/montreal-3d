@@ -3,9 +3,10 @@ const room = 0.025;
 
 /**
  * Seats and linings that came from another car, drawn in where they would stand out through the body.
- * Both are lists of places; `index` names the corners of the triangles of the body.
+ * Both are lists of places; `index` names the corners of the triangles of the body, and `clear` says
+ * which corners are of glass. A lining over the windscreen slides back to where the roof begins.
  */
-export function tucked(points, { points: body, index }) {
+export function tucked(points, { points: body, index }, clear = () => false) {
   const out = Float32Array.from(points);
   // The body in slices of a tenth of a metre, so that each place asks only a few of its triangles.
   const slices = new Map();
@@ -16,16 +17,10 @@ export function tucked(points, { points: body, index }) {
       slices.get(s).push(t);
     }
   }
-  for (let i = 0; i < out.length; i += 3) {
-    const [x, y, z] = out.subarray(i, i + 3);
-    // Below the windows, a car has walls of its own inside its doors.
-    if (y < 0.75) continue;
-    // Seen from the middle of the cabin, in the same slice of the car.
-    const [low, wide] = [Math.min(0.95, y), z * 0.25];
-    const [dy, dz] = [y - low, z - wide],
-      long = Math.hypot(dy, dz);
-    if (long < 0.05) continue;
-    let first = Infinity;
+  /** How far on its way from the middle of the cabin to this place the body ends, as a share of it. What lies closer is within it. */
+  function met(x, [low, wide], [dy, dz]) {
+    let last = 0,
+      glass = false;
     for (const t of slices.get(Math.floor(x * 10)) ?? []) {
       const [a, b, c] = [0, 1, 2].map((k) => body.subarray(index[t + k] * 3, index[t + k] * 3 + 3));
       // Where the triangle crosses this slice, as a line, and where that line crosses the look.
@@ -39,12 +34,37 @@ export function tucked(points, { points: body, index }) {
       if (Math.abs(cross) < 1e-9) continue;
       const far = ((py - low) * ez - (pz - wide) * ey) / cross,
         along = ((py - low) * dz - (pz - wide) * dy) / cross;
-      if (far > 0.05 && along >= 0 && along <= 1) first = Math.min(first, far);
+      if (far > 0.05 && along >= 0 && along <= 1 && far > last) {
+        last = far;
+        glass = clear(index[t]);
+      }
     }
-    const share = first - room / long;
-    if (share >= 1 || first === Infinity) continue;
-    out[i + 1] = low + dy * Math.max(0, share);
-    out[i + 2] = wide + dz * Math.max(0, share);
+    return { last, glass };
+  }
+  for (let i = 0; i < out.length; i += 3) {
+    const [x, y, z] = out.subarray(i, i + 3);
+    // Below the windows, a car has walls of its own inside its doors.
+    if (y < 0.75) continue;
+    // Seen from the middle of the cabin, in the same slice of the car.
+    const from = [Math.min(0.95, y), z * 0.25];
+    const way = [y - from[0], z - from[1]],
+      long = Math.hypot(...way);
+    if (long < 0.05) continue;
+    let at = x,
+      { last, glass } = met(x, from, way);
+    // One that meets nothing is ahead of the cabin or behind it.
+    const over = () => last > 0 && last - room / long < 1;
+    if (!over()) continue;
+    for (let back = 0.03; back < 0.9 && x > 0 && y > 1.05 && over() && glass; back += 0.03) {
+      at = x - back;
+      ({ last, glass } = met(at, from, way));
+    }
+    if (glass && at !== x) ({ last } = met((at = x), from, way));
+    out[i] = at;
+    if (!over()) continue;
+    const share = Math.max(0, last - room / long);
+    out[i + 1] = from[0] + way[0] * share;
+    out[i + 2] = from[1] + way[1] * share;
   }
   return out;
 }

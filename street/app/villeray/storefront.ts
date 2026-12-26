@@ -571,7 +571,7 @@ export function shopStreet(
     /** Keeps the sidewalk things clear of the bicycles of the street, once they are known. */
     avoid(places: typeof stands) {
       stands = places;
-      if (!last || !places.length) return;
+      if (!last || !(places.bikes.length || places.posts.length)) return;
       focus(...last);
       changed();
     },

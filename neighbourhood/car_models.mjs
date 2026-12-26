@@ -1065,7 +1065,8 @@ for (const model of models) {
         return x > -1.25 || y < 0.9;
       }),
     );
-    raw.inside.points = tucked(raw.inside.points, joined([raw.half, copied(raw.half, undefined, true), raw.own]));
+    const body = joined([raw.half, copied(raw.half, undefined, true), raw.own]);
+    raw.inside.points = tucked(raw.inside.points, body, (i) => body.kinds[i] === parts.glass);
   }
   if (model.wheel) {
     const { wheel, hub } = lent(model.wheel);
