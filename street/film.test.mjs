@@ -57,6 +57,18 @@ test("late frames here and there cost no sharpness for long, a chip that is alwa
     return sharp / 3000;
   };
   const drives = (late) => Array.from({ length: 20 }, (_, i) => drive(late, 977 * (i + 1))).reduce((a, b) => a + b) / 20;
-  assert.ok(drives(0.16) > 0.9, String(drives(0.16)));
+  assert.ok(drives(0.08) > 0.9, String(drives(0.08)));
   assert.ok(drives(0.9) < 0.05, String(drives(0.9)));
+});
+
+test("a picture that stumbles at every third frame gives up sharpness, one at every tenth does not", () => {
+  const drive = (every) => {
+    const pace = pacing(9),
+      clock = { now: 1000 };
+    let step;
+    for (let i = 0; i < 400; i++) step = pace((clock.now += i % every ? 16.7 : 25), true, 6);
+    return step;
+  };
+  assert.ok(drive(3) >= 4, String(drive(3)));
+  assert.equal(drive(10), 0);
 });

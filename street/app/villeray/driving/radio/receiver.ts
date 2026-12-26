@@ -51,7 +51,8 @@ export function receiver({
       steps = Math.max(1, Math.round(long / 30));
     let n = 0;
     const next = () => {
-      element.volume = from + ((to - from) * ++n) / steps;
+      // The last step is exact, as a rounding below zero is refused.
+      element.volume = ++n < steps ? from + ((to - from) * n) / steps : to;
       fading = n < steps ? later(next, 30) : undefined;
       if (!fading) then?.();
     };

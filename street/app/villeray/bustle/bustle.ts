@@ -111,6 +111,8 @@ export function bustle(
   let spare: number[] = [],
     lanes: { lane: Lane; weight: number }[] = [],
     walks: Footway[] = [],
+    /** Corners nearby whose ways on are still to be worked out. */
+    corners: number[] = [],
     whole = 0,
     started = false;
   const centre = { x: Infinity, z: Infinity };
@@ -167,6 +169,7 @@ export function bustle(
       lanes.push({ lane, weight });
     }
     walks = ways.near(x, z, strollers).filter(({ path }) => path.long > 6);
+    corners = walks.flatMap(({ ends }) => ends);
   }
   /** Finds a place on the road that nobody looks at, or any place when life begins. */
   function placeFor(kind: "car" | "bicycle", x: number, z: number, sees: Sees | undefined) {
@@ -379,6 +382,8 @@ export function bustle(
         populate(x, z, sees);
         if (models) atStops(x, z);
       }
+      // One corner at a time, so that no frame waits for all of them.
+      if (corners.length) ways.from(corners.pop()!);
       const others: Round[] = [],
         threats: Round[] = [];
       const stands = (

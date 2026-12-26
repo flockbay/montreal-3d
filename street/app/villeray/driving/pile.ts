@@ -37,7 +37,6 @@ export type Clash = {
   /** Whether glass broke. */
   glass: boolean;
 };
-const longest = 3.2;
 
 /** The cars that push each other about, around someone at the wheel or without anyone. */
 export function pileup(
@@ -71,6 +70,8 @@ export function pileup(
   const sizes = fleet.halves.map(
     ([long, wide], m) => [long, wide, fleet.heights?.[m] ?? 1.5] as const,
   );
+  // No car reaches further from its middle.
+  const longest = Math.max(...sizes.map(([long, wide]) => Math.hypot(long, wide)));
   const sizeOf = (car: number) => sizes[Math.floor(fleet.row(car)[4])];
 
   /** Writes into a body how a car of the fleet stands or drives. */
@@ -82,7 +83,7 @@ export function pileup(
     b.heading = row[3];
     b.long = long;
     b.wide = wide;
-    b.mass = long * wide * tall * 0.5;
+    b.mass = fleet.build?.(car).mass ?? long * wide * tall * 0.5;
     b.crush = fleet.marks?.harm(car)?.crush;
     const speed = speedOf(car);
     b.vx = speed ? speed[0] : 0;
@@ -149,7 +150,7 @@ export function pileup(
       ahead = nx * c - nz * s,
       right = nx * s + nz * c;
     const share = t.push / whole;
-    toss(b === me ? myTilt : (b as Wreck).tilt, ahead * speed * share, -right * speed * share, (b.mass / b.long / b.wide) * 2);
+    toss(b === me ? myTilt : (b as Wreck).tilt, ahead * speed * share, -right * speed * share, sizeOf(carOf(b))[2]);
     if (b === me) me.dazed = Math.min(1, Math.max(me.dazed, (speed - 1.5) * 0.16));
     if (!fleet.marks) return;
     const dx = t.x - b.x,
@@ -256,7 +257,7 @@ export function pileup(
       grip = hold();
       let wide = 0;
       for (const w of all) wide = Math.max(wide, Math.abs(w.x - first.x), Math.abs(w.z - first.z));
-      near = fleet.nearby(first.x, first.z, Math.min(90, wide + 12), near);
+      near = fleet.nearby(first.x, first.z, Math.min(90, wide + 14), near);
     },
     /** One short step of everyone, after the driven car made its own. Returns the hardest knock it felt. */
     step(dt: number) {
