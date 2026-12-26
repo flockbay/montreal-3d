@@ -212,7 +212,11 @@ def offsets(records, paths, wanted=None):
 
 def settled(found, order):
     """Trust well-supported fits, lend them to weaker neighbours and leave small errors alone."""
-    sure = [k for k in order if found[k]["gain"] >= SUPPORT and found[k]["from_recorded"] >= SUPPORT]
+    sure = [
+        k for k in order
+        # The best fit is only known to be one when the search went past it.
+        if found[k]["gain"] >= SUPPORT and found[k]["from_recorded"] >= SUPPORT and abs(found[k]["along"]) < ALONG[-1]
+    ]
     result = {}
     for i, key in enumerate(order):
         f = found[key]
