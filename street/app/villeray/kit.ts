@@ -58,7 +58,7 @@ export class Kit {
     const [x, y, z] = this.turn(p);
     return [x + this.at[0], y + this.at[1], z + this.at[2]];
   }
-  private add(p: Vec, n: Vec) {
+  protected add(p: Vec, n: Vec) {
     this.positions.push(...this.world(p));
     this.normals.push(...this.turn(n));
     this.colours.push(...tone(this.stuff.colour));

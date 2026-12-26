@@ -1475,6 +1475,41 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 
 **Next test.** Add walking signals of their own where the data has no pole that faces a crosswalk.
 
+<a id="fuel-stations"></a>
+
+## 2026-12-25 | Why do fuel stations look like empty lots, and which open data puts them back?
+
+**Question.** Xavier found the lots of fuel stations empty and wants each station in its real place, with detail, as a part of the game.
+
+**Class of failure.** The city's roof layer records a canopy as a roof like any other, so the viewer closed it with brick walls, doors and windows. The rest of the lot has no layer at all: no pumps, no sign, no asphalt, only the ground around a house with its grass, weeds and garden trees. Any structure without walls that the roof survey holds (canopies, shelters, car ports) fails in the same way.
+
+**Method.** [`fuel.py`](neighbourhood/fuel.py) takes the open stations from the province's price register, and their canopies, shops and car washes from the city's roofs, the property roll and OpenStreetMap. Pump islands follow from the size and heading of the canopy, entrances and the price sign from the sides of the lot along a street. [`fuelPlan.ts`](street/app/villeray/fuelPlan.ts) takes the stations out of the surveyed roofs, out of the roof parts that neighbours' drawings carry and out of the plain city, and gives their lots the ground of a street. [`fuelShapes.ts`](street/app/villeray/fuelShapes.ts) draws each one in a single shape, within 420 m on a desktop and 240 m on a phone, over plain shapes that are always there.
+
+**Outcome.** 35 stations stand on the map and in its ring, with 98 pump islands. All 14 open lots with fuel as their use on the property roll were found. One station of OpenStreetMap is closed and is left out, and six carry another brand than there. A station takes at most 466 KB while someone is near.
+
+**What failed first.** The first bake took the nearest large building for the shop, which was a neighbour four times. One canopy came back as brick walls because the drawing of a home on the same surveyed roof carried it along. Signs on a lit band showed as pale rectangles at night until band and letters shone alike.
+
+**Limitations.** The number of pumps, the front of the shop and the place of the sign are inferred. Plans were compared with the 2018 aerial, not with today's street. Prices are those of one day. Traffic does not stop for fuel.
+
+**Next test.** Compare the pump islands and signs of the six stations in Villeray with recent street photos, and count how many are off by more than one island.
+<a id="room-for-each-other"></a>
+
+## 2026-12-26 | Can everything on the map stand clear of everything else, by rule and without a browser?
+
+**Question.** Xavier saw buildings, cars and street things standing inside each other all over the map, and flickering from it.
+
+**Method.** [An audit](street/clashes/audit.mjs) turns the published map into about 850,000 boxes and bars and lists every pair deeper in each other than it may be, by class. Each class was then settled in the rule that places the thing. The homes and the city's own lists stay, and what the map placed by itself gives way: see [the README](street/README.md#things-standing-inside-each-other).
+
+**Outcome.** From 9,984 pairs to about 525 with the same audit on the same data. The largest classes are gone: back galleries through lane fences (2,405), parked cars in back stairs (1,473), bins in fences (1,138). 345 of 19,235 parked cars found no free place and left.
+
+**What the audit found beyond placing.** 1,500 walls, a fifth of those kept home by home, carried a generated back wall with windows and balconies in the plane of their drawn front, because their corners are rounded to a tenth of a metre and the comparison allowed half of that.
+
+**What failed first.** An audit that worked out the borrowed homes again did not match the page, which borrows from at most 200 lenders, so it now reads the published files. Cutting flower beds was not stable on a second run until the pieces were tested without tolerance.
+
+**Limitations.** Rails and porches that end inside the wall of the house next door (83 pairs) are hidden in it and were left. About 50 porches, balconies and railings still touch a trunk that the city measured there. Crowns, awnings, shop terraces, landmarks, snow banks and moving traffic are not in the audit.
+
+**Next test.** Add crowns and what shops put on the sidewalk, and see whether any class there passes a hundred.
+
 <a id="heavy-vehicles"></a>
 
 ## 2026-12-25 | Can the buses and trucks look like those of Montréal, at the weight they had?

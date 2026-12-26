@@ -3,6 +3,7 @@ import { pavementHeight } from "../slabs.ts";
 import { height, type District, type Point, type Roof } from "../geo.ts";
 import { siteFences } from "../driving/siteFences.ts";
 import type { Drawing } from "../facades.ts";
+import { clearRoofParts } from "../fuelPlan.ts";
 import { finishes } from "./finishes.ts";
 import { Kit } from "./kit.ts";
 import { sites } from "./sites.ts";
@@ -134,8 +135,9 @@ function share(b: Roof, site: Site, party: NonNullable<Site["party"]>) {
   });
 }
 
-/** Leaves the modelled building out of the roof parts that a neighbour's drawing carries. */
+/** Leaves the modelled buildings and the fuel stations out of the roof parts that a neighbour's drawing carries. */
 export function clearDrawings(drawings: Drawing[]) {
+  clearRoofParts(drawings);
   for (const site of sites) {
     if (!site.party) continue;
     const { cut, lower } = neighbours(site, site.party);

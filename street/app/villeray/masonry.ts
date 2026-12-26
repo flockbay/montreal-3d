@@ -67,6 +67,46 @@ const fresh = (): Set => ({
   far: new Panels(),
 });
 
+/** Finds how far from a wall the nearest street front of any home stands before it: 10 m where there is none. */
+export function frontsBefore(buildings: Roof[]) {
+  const cell = 16,
+    far = 10,
+    squares = new Map<number, Face[]>();
+  const key = (x: number, z: number) => Math.floor(x / cell) * 4096 + Math.floor(z / cell);
+  for (const b of buildings)
+    if (!b.modelled)
+      for (const f of facades(b)) {
+        const at = key((f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2);
+        squares.set(at, [...(squares.get(at) ?? []), f]);
+      }
+  return (p: Point, q: Point, out: Point) => {
+    const run = Math.hypot(q[0] - p[0], q[1] - p[1]),
+      way = [(q[0] - p[0]) / run, (q[1] - p[1]) / run];
+    const [mx, mz] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    let least = far;
+    for (const i of [-1, 0, 1])
+      for (const j of [-1, 0, 1])
+        for (const f of squares.get(key(mx + i * cell, mz + j * cell)) ?? []) {
+          // Along the wall and away from it, for both ends of the front.
+          const [[u1, v1], [u2, v2]] = [f.a, f.b].map(([x, z]) => [
+            (x - p[0]) * way[0] + (z - p[1]) * way[1],
+            (x - p[0]) * out[0] + (z - p[1]) * out[1],
+          ]);
+          // A front around the corner looks away from what stands before this wall.
+          if (Math.max(v1, v2) < 0.3 && Math.min(u1, u2) < 0.15) continue;
+          if (Math.max(v1, v2) < 0.3 && Math.max(u1, u2) > run - 0.15) continue;
+          const at = (u: number) => (u2 === u1 ? undefined : (u - u1) / (u2 - u1));
+          const cuts = [0, 1, at(0), at(run)].filter((t): t is number => t !== undefined && t >= 0 && t <= 1);
+          for (const t of cuts) {
+            const u = u1 + (u2 - u1) * t,
+              v = v1 + (v2 - v1) * t;
+            if (u > -0.05 && u < run + 0.05 && v > -0.05) least = Math.min(least, Math.max(0, v));
+          }
+        }
+    return least;
+  };
+}
+
 /** Builds the walls, roofs and openings of buildings, by their place in the district. */
 export function masonry(
   data: District,
@@ -191,6 +231,9 @@ export function masonry(
     layRoof(v, records[b.id], set.roofs);
   }
 
+  /** How far open ground goes before a wall until the first street front that a home shows there. */
+  let nearFronts: ReturnType<typeof frontsBefore> | undefined;
+
   function dress(i: number, set: Set, things: Thing[]) {
     const b = data.buildings[i];
     const y = height(data.heights, ...b.center);
@@ -313,10 +356,12 @@ export function masonry(
             top: Math.min(y1, y2),
             clear: next > foot ? next + 0.4 : -Infinity,
             seed: seed * 7 + j,
-            room:
+            room: Math.min(
               [0.7, 1.3, 1.9, 2.6, 3.5, 5, 7].find(
                 (n) => beyond(n) > foot + 1.4,
               ) ?? 10,
+              back || use === "tower" ? (nearFronts ??= frontsBefore(data.buildings))(p, q, out) : 10,
+            ),
           };
           if (use === "shed") {
             // Garages open on the lane behind them.

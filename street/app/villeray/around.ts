@@ -3,6 +3,7 @@ import { trunkOf } from "./driving/posts.ts";
 import * as T from "three";
 import { Pictures } from "./pictures.ts";
 import { motorway } from "./motorway.ts";
+import { onForecourt, standsAsStation } from "./fuelPlan.ts";
 import type { Point } from "./geo.ts";
 import { pieces } from "./pieces.ts";
 import { centreLines, linePaint, plainStreets, type StreetRecord } from "./plainStreets.ts";
@@ -597,6 +598,8 @@ export async function around(
       Math.max(0, Math.abs(z) - 1500),
     );
     if (phone && row[0] < 240 && away > 500) continue;
+    // A fuel station has its own drawing.
+    if (standsAsStation(corners(row))) continue;
     const key = `${Math.floor(x / 1200)} ${Math.floor(z / 1200)}`;
     blocks.set(key, [...(blocks.get(key) ?? []), row]);
   }
@@ -626,7 +629,7 @@ export async function around(
       x += record.trees[i];
       z += record.trees[i + 1];
       tall += record.trees[i + 2];
-      if (phone && i % 9) continue;
+      if ((phone && i % 9) || onForecourt(x, z)) continue;
       spots.push([x, height(x, z), z, tall / 10]);
     }
     trunks = Float32Array.from(spots.flatMap(([x, , z, tall]) => [x, z, tall]));

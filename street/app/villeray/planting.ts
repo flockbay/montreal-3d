@@ -68,6 +68,35 @@ function obstacles(d: Drawing) {
   return spots;
 }
 
+/** How wide the leaves of one plant spread. */
+const leafWidth = (kind: string, tall: number) =>
+  kind === "planter"
+    ? 0.42
+    : ["flowers", "grasses", "ground_cover"].includes(kind)
+      ? 0.3
+      : Math.max(0.38, tall * (kind === "conifer" ? 0.28 : 0.4));
+
+type Stand = [left: number, right: number, back: number, front: number, low: number, high: number];
+/** What stands in the yard, or low over it: bays, balconies with their posts and railings, and boxes. */
+function standing(d: Drawing): Stand[] {
+  const walks = new Set([d.path ?? -1, ...(d.paths ?? [])]);
+  const spots = d.boxes.flatMap(([x, y, z, w, h, deep], i): Stand[] =>
+    walks.has(i) || z + deep / 2 < 0.35 || Math.min(w, h, deep) < 0.03 ? [] : [[x - w / 2, x + w / 2, z - deep / 2, z + deep / 2, y - h / 2, y + h / 2]],
+  );
+  for (const [l, r, b, t, , out] of d.wall) if ((out ?? 0) > 0.1) spots.push([l, r, 0, out!, b, t]);
+  for (const [kind, , , , , ...rest] of d.parts ?? []) {
+    const [x, y, z, u, v, w, tall] = rest.map(Number);
+    if (kind === "deck") spots.push([x - u / 2, x + u / 2, 0, tall, y - v, y]);
+    else if (kind === "rail" || kind === "post")
+      spots.push([Math.min(x, u), Math.max(x, u), Math.min(z, w), Math.max(z, w), Math.min(y, v), Math.max(y, v) + (kind === "rail" ? tall : 0)]);
+  }
+  for (const { a, b } of strides(d)) {
+    const [xs, ys, zs] = [0, 1, 2].map((k) => [...a, ...b].map((p) => p[k]));
+    spots.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), Math.min(...ys), Math.max(...ys) + 0.9]);
+  }
+  return spots;
+}
+
 // Spread the plants a photo showed over the yard, between the wall and the sidewalk.
 export function arrange(
   d: Drawing,
@@ -75,7 +104,11 @@ export function arrange(
   ground: (u: number, v: number) => number,
 ): Clump[] {
   const result: Clump[] = [];
-  const blocked = obstacles(d);
+  if (!d.plants?.length) return result;
+  // The yard ends where the next one begins.
+  const edge = Math.hypot(d.a[0] - d.b[0], d.a[1] - d.b[1]) / 2;
+  const blocked = obstacles(d),
+    stands = standing(d);
   let state = 17 + d.name.length * 131 + Math.round(Math.abs(d.a[0]) * 10);
   const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
   const free = (u: number, v: number, room: number) =>
@@ -83,7 +116,13 @@ export function arrange(
       ([l, r, near, far]) =>
         u > l - room && u < r + room && v > near - room && v < far + room,
     );
-  for (const [kind, x, w, h, seen, depth] of d.plants ?? []) {
+  /** Whether a plant so wide and tall has its place to itself, but for the tips of its leaves. */
+  const clear = (u: number, v: number, half: number, foot: number, tall: number) =>
+    !stands.some(
+      ([l, r, near, far, low, high]) =>
+        u > l - half && u < r + half && v > near - half && v < far + half && foot + tall > low && foot < high,
+    );
+  for (const [kind, x, w, h, seen, depth] of d.plants) {
     if (["lawn", "gravel", "paving"].includes(kind)) continue;
     const color = ["planter", "flowers"].includes(kind)
       ? seen
@@ -113,16 +152,23 @@ export function arrange(
             : depth === "sidewalk"
               ? room - 0.2
               : room * 0.55;
-        const v = Math.min(
+        const wished = Math.min(
           room,
           Math.max(0.4, middle + (row - (rows - 1) / 2) * step),
         );
-        if (!free(u, v, 0.18)) continue;
-        const y = ground(u, v);
+        if (!free(u, wished, 0.18)) continue;
         const tall = Math.max(
           0.12,
           height * (0.8 + 0.35 * random()) * (row ? 0.85 : 1),
         );
+        const half = Math.max(0.05, leafWidth(kind, tall) * 0.4 - 0.07);
+        if (Math.abs(u) > edge - half) continue;
+        // It moves toward the sidewalk where a bay or a balcony has its place, as far as the yard goes.
+        const v = [0, 0.2, 0.4, 0.6, 0.8, 1, 1.2]
+          .map((more) => wished + more)
+          .find((v) => v <= Math.max(room, wished) && free(u, v, 0.18) && clear(u, v, half, ground(u, v), tall));
+        if (v === undefined) continue;
+        const y = ground(u, v);
         const turn = random() * 6.3;
         const add = (
           shape: Clump["shape"],
@@ -184,9 +230,7 @@ export function arrange(
         } else
           add(
             "leaf",
-            kind === "ground_cover"
-              ? 0.3
-              : Math.max(0.38, tall * (kind === "conifer" ? 0.28 : 0.4)),
+            leafWidth(kind, tall),
             tall,
             muted(color),
           );

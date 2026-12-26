@@ -38,6 +38,10 @@ The search accepts business names, for example [Huis Clos](https://montreal3d.co
 
 `first-ground.mjs`, also part of the build, makes `cover-first.webp` and `ground-first.webp` from `cover.webp` and `ground.webp`: the same two maps of the ground, 768 pixels wide. The page shows them until the full ones have come (0.35 MB instead of 4.1 MB on a desktop and 1.6 MB on a phone). After the opening view changes, run `node opening.cjs <base>` to photograph it again for the page to show while it builds.
 
+## Fuel stations
+
+`python -m neighbourhood.fuel <cache> <assessments.gpkg> <surface.tif> <ground.tif>`, run from the repository root, writes `app/villeray/fuelStations.json`: every open station of the province's register on the map and in the ring around it, with its canopy, shop, pump islands, price sign, entrances and the prices of the day. The cache folder keeps the register and the OpenStreetMap answer. Delete them there to fetch today's. Then run `npm run build`, because the homes are divided without the stations' roofs. `node --test fuel.test.mjs` checks that everything on a forecourt keeps its distance.
+
 ## Entrances and ground materials
 
 [View the corner from the sidewalk](https://montreal3d.com/?q=7479+drolet&view=street&look=entrance) or [look into the next garden](https://montreal3d.com/?q=7413+drolet&view=street&look=entrance). The entrance link aims across the setback for addresses with a mapped façade.
@@ -85,6 +89,22 @@ runs/align-dec19/env/bin/python -m neighbourhood.clear_ways runs/city
 ```
 
 Run `node forest-walk.cjs https://montreal3d.com` from street with the browser settings below. Check the two tree cards and [Parc Jarry](https://montreal3d.com/?q=pique+nique+jarry) after publication.
+
+## Things standing inside each other
+
+```sh
+node clashes.mjs                      # how many pairs overlap, by class
+node clashes.mjs "car x gallery" 5    # five examples of one class, with links
+node clashes.test.mjs                 # fails when a class grows past its ceiling
+```
+
+The audit in `clashes/` turns the published map into boxes and bars (homes with their stairs, balconies and plants, the galleries behind them, trees, posts, wires, fences, cars, bins, park furniture) and lists every pair deeper in each other than `allowed` in `clashes/audit.mjs` lets them be. It reads what `homes.mjs` wrote, so run that first. It measures from the ground and needs no browser. Crowns, awnings and what shops put out, landmarks, snow banks, moving traffic and the parts of the car models are not in it.
+
+What gives way, in this order:
+
+- `homes.mjs` keeps stairs, balconies and porches on their own lot (`withinLot.ts`), opens railings where steps go through them (`stairways.ts`) and mirrors a borrowed home where that leaves its neighbour freer.
+- `masonry.ts` hangs no gallery where another home shows its street front.
+- `make-room.mjs` runs right after `homes.mjs` in the build. It moves shelters, poles, yard trees, lane things, parked cars and bins to the nearest free place on the same kind of ground, cuts fences, hedges and flower beds, and leaves out what finds no place. It rewrites `public/district/{streetlife,lanes}.bin` and `public/greenery/{yard-trees,forest}.bin`, and a second run changes nothing. To place everything afresh, first write these files again from `neighbourhood/`.
 
 ## Municipal façade tour
 

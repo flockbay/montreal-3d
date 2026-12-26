@@ -1,6 +1,7 @@
 import * as T from "three";
 import { bicycleWheel, bicycleHubs } from "./furniture.ts";
-import { Kit, type Stuff, type Vec } from "./kit.ts";
+import { Drawn, type Area } from "./drawn.ts";
+import type { Kit, Stuff, Vec } from "./kit.ts";
 import { pitch, posterRoom } from "./stationPlan.ts";
 
 // Real sizes in metres. Every piece stands on the row of docks and faces the way bicycles back out.
@@ -12,7 +13,6 @@ const plate: Stuff = { colour: "#7e8583", rough: 0.62, metal: 0.25 },
   steel: Stuff = { colour: "#9a9fa2", rough: 0.35, metal: 0.7 },
   red: Stuff = { colour: "#c0161d", rough: 0.35, glow: 0.12 };
 
-type Area = [x: number, y: number, w: number, h: number];
 const sheet = 512;
 /** Colour goes past the edges of what is shown, so that nothing white bleeds in from afar. */
 const bleed = 7;
@@ -103,37 +103,8 @@ export function stationSheet() {
   return texture;
 }
 
-/** A kit whose surfaces are plain unless they are drawn on. */
-class Drawn extends Kit {
-  private drawn = new Map<number, [number, number]>();
-  /** A flat picture around a middle, with the ways to its right and to its top. */
-  picture([x, y, z]: Vec, right: Vec, up: Vec, area: Area, stuff: Stuff = { colour: "#fff" }) {
-    const from = this.positions.length / 3;
-    const point = (a: number, b: number): Vec => [
-      x + right[0] * a + up[0] * b,
-      y + right[1] * a + up[1] * b,
-      z + right[2] * a + up[2] * b,
-    ];
-    this.of(stuff).sheet([-0.5, 0.5].map((b) => [-0.5, 0.5].map((a) => point(a, b))));
-    [0, 1].forEach((b) =>
-      [0, 1].forEach((a) =>
-        this.drawn.set(from + b * 2 + a, [
-          (area[0] + 1 + a * (area[2] - 2)) / sheet,
-          1 - (area[1] + 1 + (1 - b) * (area[3] - 2)) / sheet,
-        ]),
-      ),
-    );
-    return this;
-  }
-  geometry() {
-    const g = super.geometry();
-    const plain = [(blank[0] + 40) / sheet, 1 - (blank[1] + 40) / sheet];
-    const uv = Array.from({ length: this.positions.length / 3 }, (_, i) => this.drawn.get(i) ?? plain);
-    return g.setAttribute("uv", new T.Float32BufferAttribute(uv.flat(), 2));
-  }
-}
 const make = (draw: (kit: Drawn) => void) => {
-  const kit = new Drawn();
+  const kit = new Drawn(sheet, [blank[0] + 40, blank[1] + 40]);
   draw(kit);
   return kit.geometry();
 };
