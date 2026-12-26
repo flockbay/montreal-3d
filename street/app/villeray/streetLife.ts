@@ -151,7 +151,7 @@ export function streetLife(
   function touch(x: number, z: number) {
     contacts.visible = Boolean(cars) && view![2] < close * 1.6;
     if (!cars || !contacts.visible) return;
-    const now = [Math.round(x / 6), Math.round(z / 6), cars.stirs, snow.value, flying.length, landed ? 1 : 0].join();
+    const now = [Math.round(x / 6), Math.round(z / 6), cars.stirs(), snow.value, flying.length, landed ? 1 : 0].join();
     if (now === touched) return;
     touched = now;
     const reach = phone ? 70 : 130;
@@ -229,6 +229,8 @@ export function streetLife(
     yards.show(now.sites);
     gangs?.send(now.sites);
     const { fleet } = cars;
+    // Those that made way for the other season's works stand in their places again first.
+    cars.makeWay([], []);
     const taken = new Set(now.sites.flatMap((w) => fleet.nearby(w.x, w.z, w.reach + 14)));
     cars.makeWay(
       [...taken].filter((n) => {

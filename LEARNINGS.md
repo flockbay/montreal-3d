@@ -18,8 +18,9 @@ Every source was fetched, not read about. Only one is usable here, and it is goo
 | Water main repairs, Escouade mobilité | stopped in 2018 and 2021 |
 | Hydro-Québec, Énergir, CSEM | outages, or nothing in machine form |
 
-- *Outcome.* [Shared rules](street/app/villeray/works/places.ts) put 66 sites from the 70 permits of 8 August 2025 on their block and side, and 8 from the 6 of today. Four permits for a back lane have no street and are left out. Lanes, parked cars, bicycles and walkers go around by the same shapes that are drawn. In winter the page asks the city for today's list and falls back on the kept one after 4 s.
+- *Outcome.* [Shared rules](street/app/villeray/works/places.ts) put 66 sites from the 70 permits of 8 August 2025 on their block and side, and 8 from the 6 of today. Four permits for a back lane, and five streets of other permits that the map does not have as a block, are left out. Lanes, parked cars, bicycles and walkers go around by the same shapes that are drawn. In winter the page asks the city for today's list and falls back on the kept one after 4 s.
 - *Traps.* The dates are local days written as UTC, 4 to 5 h early. The portal keeps no past lists: only three copies exist in the Internet Archive, none from summer 2026, so summer shows 2025 and says so.
+- *Cost.* In turns with and without the works: no difference in graphics time beyond the noise (about 8 ms on the desktop, 5 ms in a phone-sized window), three more shader programs, 5 to 10 MB. A change of season while driving stops the picture for up to a second, because the traffic is laid out again. A getter handed to `Object.assign` is read once and never again: it hid the crews and the walls of the works until a picture was looked at.
 - *Limits.* The length of a site comes from the kind of work, the side from a point that is often mid-street (then the right side), and the trade from the contractor's name when the reason is "Autre". Cones, machines and crews are arranged by rule. The pattern of drums and barricades was not checked against Tome V.
 - *Next test.* Keep a copy of both lists every month, then compare a site with a dated street photo.
 

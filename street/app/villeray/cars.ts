@@ -729,9 +729,7 @@ export async function carFleet(
   // How often other cars than before set off or came to rest.
   let stirs = 0;
   return Object.assign(group, {
-    get stirs() {
-      return stirs;
-    },
+    stirs: () => stirs,
     /** Takes some cars out of the streets, and sets up others, until this is asked again. */
     makeWay(taken: Iterable<number>, crews: Pick<CrewCar, "model" | "x" | "z" | "heading">[]) {
       for (const [n, row] of moved) fleet.row(n).set(row);
