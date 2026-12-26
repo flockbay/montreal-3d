@@ -722,8 +722,7 @@ def compile_park(name, bounds, photo, facilities, roofs):
         if t.get("barrier") == "fence" and not any(
             f.buffer(3).contains(sh.LineString(p)) or f.exterior.distance(sh.LineString(p).centroid) < 2 for f in fenced
         ):
-            # Railway fences are drawn right across the streets that pass over or under the tracks.
-            line = sh.LineString(p).difference(sh.union_all([built.buffer(0.3), streets]))
+            line = sh.LineString(p).difference(built.buffer(0.3))
             line = line.intersection(near).difference(sh.union_all(fenced).buffer(1))
             for piece in sh.get_parts(sh.line_merge(line)):
                 if piece.length > 2:

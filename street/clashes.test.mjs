@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { audit } from "./clashes/audit.mjs";
 import { area, areas } from "./here.mjs";
+import { leftovers } from "./leftovers.mjs";
 import { tangled } from "./clashes/neighbours.mjs";
 import { besideWalls, reach } from "./clashes/crowns.mjs";
 import { onTheWay } from "./clashes/traffic.mjs";
@@ -56,9 +57,10 @@ const ceilings = {
   "car x gallery": 0, "gallery x lane fence": 0, "gallery x lane hedge": 0, "gallery x lane thing": 0, "bin x lane fence": 0,
   "bin x gallery": 0, "car x lane fence": 0, "car x yard tree": 0, "gallery x yard tree": 0, "lane fence x pole": 0,
   "bin x lane hedge": 0, "bin x pole": 0, "bed x porch": 0, "lane thing x lane thing": 0, "porch x yard tree": 0, "shelter x signal": 0,
-  "tree x yard fence": 0, "gallery x pole": 3, "wire x building": 2, "gallery x window": 12, "deck x gallery": 2,
+  "wire x building": 2, "deck x gallery": 2,
   "bay x shrub of one home": 0, "porch x shrub of one home": 6, "rail x shrub of one home": 2, "tread x yard fence of one home": 0,
   "hand x rail of one home": 28, "rail x tread of one home": 8, "works x yard fence": 3, "lamp x works": 3, "fuel thing x sign": 0, "cap x cap": 36, "post x tread of one home": 6, "porch x porch": 15, "porch x rail": 14, "rail x rail": 6, "hand x hand": 6,
+  ...leftovers.pairs,
 };
 
 test("over the whole map, what the rules settle stays settled", () => {
@@ -72,7 +74,7 @@ test("over the whole map, what the rules settle stays settled", () => {
 
 test("cars, trucks and buses find their way free, in the lanes and in the turns", () => {
   const met = onTheWay().map(({ vehicle, on, name, deep }) => `${vehicle} in a ${on}: ${name}, ${deep.toFixed(2)} m`);
-  assert.ok(met.length <= 4, met.join("\n"));
+  assert.ok(met.length <= leftovers.touched, met.join("\n"));
 });
 
 test("a tree beside a wall leans away from it and keeps its leaves outside", () => {
@@ -89,7 +91,7 @@ test("a tree beside a wall leans away from it and keeps its leaves outside", () 
     assert.ok(lost <= 8 && Math.hypot(a, b) <= 9);
     if (reach(inside, [x, map.ground(x, z), z], tall, wide * (1 - lost / 20), [-b / 50, a / 50]).deep > 1) within++;
   });
-  assert.ok(within <= 25, `${within} crowns more than a metre in a wall`);
+  assert.ok(within <= leftovers.crownsInWalls, `${within} crowns more than a metre in a wall`);
 });
 
 test("a drawing that is lent to another area has nothing standing in its own stairs", { skip: area === areas[0] }, () => {

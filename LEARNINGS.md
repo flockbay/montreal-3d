@@ -4,6 +4,23 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="another-neighbourhood"></a>
+## 2026-12-26 | Does what was worked out for Villeray build another neighbourhood from open data alone?
+
+**Question.** Can one command build La Petite-Patrie by the rules of Villeray, and which of them only held because of where they were found?
+
+**Inputs.** City files of the whole of Montréal (outlines, trees, roll, signs, hydrants), OpenStreetMap, the STM timetable, Mapillary's list of recognised signs and the 2018 orthophoto. No photo was read and nothing was corrected by hand. Code: the commits of 26 December on `look-data`.
+
+**Method.** [`extract.py`](neighbourhood/extract.py) was first checked on Villeray, then [`build_area.py`](neighbourhood/build_area.py) ran every step for La Petite-Patrie. Each changed script ran beside its earlier version on the same inputs. The tests about people, traffic, signs and overlaps then ran on the new area ([`rules.test.mjs`](street/rules.test.mjs)).
+
+**Outcome.** Villeray's extract came back with the same counts, roof samples and heights, and its files are byte for byte the same with every changed script except the walking signals. NUMBERS
+
+**What only held in Villeray.** A foul line was never longer than 90 m. No railway fence crossed a street. No street was laid through a roof after its outline was drawn. No fuel canopy leaned against its shop. No BIXI rack stood on a curved kerb. Rosemont publishes no permit sectors. At boulevards a traffic light could take the turn of the wrong half, which also happened at two crossings in Villeray. Each is now a general rule.
+
+**Limitations.** Every front here is borrowed, by type, width, storeys and year: plausible, not observed. The photo is from 2018 and the surface from 2015, so newer buildings are missing or low. Businesses and signs come from lists, without the photo check that Villeray had. LEFT
+
+**Next test.** Build a neighbourhood that shares no borough with these two, and count which rules break.
+
 <a id="one-plane"></a>
 ## 2026-12-26 | Why does the picture flicker as the camera moves, and can a machine find every spot?
 

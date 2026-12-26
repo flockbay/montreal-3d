@@ -52,6 +52,13 @@ class Around(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertAlmostEqual(rows[0][2] / 10, 500, delta=21)
 
+    def test_a_building_that_stands_in_detail_across_the_border_is_not_there_twice(self):
+        ring = [(500, 0), (520, 0), (520, 20), (500, 20), (500, 0)]
+        path = self.save(way(ring, building="yes"))
+        photo, district = np.full((8, 8, 3), 120, np.uint8), sh.box(-100, -100, 100, 100)
+        self.assertEqual(len(around.masses([(path, True)], district, photo, 1000, [sh.box(515, -30, 560, 60)])), 1)
+        self.assertEqual(around.masses([(path, True)], district, photo, 1000, [sh.box(490, -30, 560, 60)]), [])
+
     def test_a_ramp_comes_down_where_its_bridge_ends(self):
         path = self.save(
             way([(0, 0), (400, 0)], highway="motorway", bridge="yes", lanes="3"),

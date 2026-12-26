@@ -1,4 +1,4 @@
-import { files } from "./here.mjs";
+import { files, pilot } from "./here.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -82,15 +82,18 @@ test("a jump to another place crosses nothing", () => {
   assert.equal(follow(200, 398), undefined);
 });
 
-test("the outline of Villeray holds every home drawn in detail and none of the city beyond", async () => {
+test("the outline of the area holds every home drawn in detail and none of the city beyond", async () => {
   const [{ buildings }, city] = await Promise.all([read("district/district.bin"), read("around/around.bin")]);
   const within = ([x, z]) => inside([x, z], [zone.outline]);
   for (const { rings } of buildings) assert.ok(rings[0].every(within));
   for (const [, , ...steps] of city.buildings) {
     let x = 0,
       z = 0;
-    for (let i = 0; i < steps.length; i += 2)
-      assert.ok(!within([(x += steps[i]) / 10, (z += steps[i + 1]) / 10]));
+    for (let i = 0; i < steps.length; i += 2) {
+      const at = [(x += steps[i]) / 10, (z += steps[i + 1]) / 10];
+      // A building newer than the city's outlines of roofs stands there as a plain one, in nobody's home.
+      assert.ok(!within(at) || (!pilot && !buildings.some(({ rings }) => inside(at, rings))), String(at));
+    }
   }
 });
 

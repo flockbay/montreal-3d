@@ -3,7 +3,7 @@ Villeray 3D | Sources and adaptations
 Ville de Montréal, CC BY 4.0
 https://creativecommons.org/licenses/by/4.0/
 
-Villeray sociological boundary (2014)
+Boundaries of the sociological neighbourhoods (2014)
 https://donnees.montreal.ca/fr/dataset/quartiers-sociologiques
 Roof outlines and elevation marks (2016). Aerial photography credited to Communauté métropolitaine de Montréal.
 https://donnees.montreal.ca/fr/dataset/batiment-2d

@@ -239,9 +239,13 @@ def storey_height(tags, area):
     return 10.5 if kind in ("apartments", "residential", "school") else 8
 
 
-def masses(sources, district, photo, near_only):
-    """Building outlines as decimetres with a height and the colour of the roof."""
+def masses(sources, district, photo, near_only, roofs=()):
+    """Building outlines as decimetres with a height and the colour of the roof.
+
+    What mostly stands on one of `roofs` is there in detail already, across the border of the district.
+    """
     result = {}
+    detailed = sh.STRtree(roofs)
     hole = district.buffer(2)
     x0, z0, x1, z1 = NEAR
     for path, everywhere in sources:
@@ -253,6 +257,8 @@ def masses(sources, district, photo, near_only):
             shape = max(parts, key=lambda g: g.area).simplify(0.7)
             c = shape.centroid
             if shape.area < 28 or hole.contains(c) or not everywhere and district.distance(c) > near_only:
+                continue
+            if sum(shape.intersection(detailed.geometries[i]).area for i in detailed.query(shape)) > shape.area / 2:
                 continue
             tall = storey_height(tags, shape.area)
             key = (round(c.x / 3), round(c.y / 3))
@@ -324,7 +330,7 @@ def prepare(work):
             img = cv.resize(shown, None, fx=1 / scale, fy=1 / scale, interpolation=cv.INTER_AREA)
             cv.imwrite(str(OUT / f"{name}{suffix}.webp"), img[..., ::-1], [cv.IMWRITE_WEBP_QUALITY, quality])
     cv.imwrite(str(OUT / "water.webp"), water(work / "water.json", FAR, 2048), [cv.IMWRITE_WEBP_QUALITY, 60])
-    buildings = masses([(work / "tall.json", True), (work / "near.json", False)], district, pictures["near"], 1700)
+    buildings = masses([(work / "tall.json", True), (work / "near.json", False)], district, pictures["near"], 1700, [sh.Polygon(b["rings"][0]).buffer(0) for b in data["buildings"]])
     woods = trees(pictures["near"], district)
     order = np.lexsort((woods[:, 0], woods[:, 1] // 200))
     woods = woods[order]

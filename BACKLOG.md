@@ -138,6 +138,14 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [ ] Check panorama alignment and visibility before processing a whole street. Try the [smaller photo budget](neighbourhood/block_trial.md) first. Revisit Berri where trees or camera drift hide the façades.
 - [ ] Once entrances line up, compare brick colour, cornices, glazing and ironwork under consistent lighting. Test the cost of streaming a second detailed street on a phone.
 
+## Next · Other neighbourhoods
+
+- [ ] Build one that shares no borough with [the first two](LEARNINGS.md#another-neighbourhood), and fix the rules that break. It may need another sheet of the orthophoto.
+- [ ] Read a few photos of La Petite-Patrie to see how often a borrowed front has the wrong type, stair or height.
+- [ ] Tell a grass wedge beside a park from a traffic island: people walk on one and not on the other.
+- [ ] Slide a pole further along its lane where a back gallery takes its place (8 poles in La Petite-Patrie, 3 in Villeray).
+- [ ] Place Villeray's lights afresh: two crossings beside boulevards show green to both streets.
+
 ## Later · Utilities and street details
 
 - [ ] Resume the Villeray utility study from the mini’s local files in `runs/utilities/`. The 20 December extract contains 1,075 wooden sign supports and 484 hydrants. Check the six De Chateaubriand pole examples first. Join signs by municipal pole ID and use photos to verify overhead wires and fixtures. Keep electrical connections unknown unless the evidence identifies them.

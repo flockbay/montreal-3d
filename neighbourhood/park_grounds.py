@@ -302,7 +302,8 @@ def compile_grounds(park, known, source):
             line = sh.LineString(points)
             if any(f.exterior.distance(line.centroid) < 2 for f in fields):
                 continue
-            for piece in sh.get_parts(sh.line_merge(line.difference(built.buffer(0.3)))):
+            # Railway fences are drawn right across the streets that pass over or under the tracks.
+            for piece in sh.get_parts(sh.line_merge(line.difference(blocked).difference(built.buffer(0.3)))):
                 if piece.length > 2:
                     park.fence("mesh", 1.2, piece.coords)
     shelters = []
