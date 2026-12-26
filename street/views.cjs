@@ -1,5 +1,5 @@
 // AREA=<slug> node views.cjs <folder> <name> <link> [<name> <link>...]: photographs places on the built map in out/.
-// A link is what follows the address of the map, such as "q=780+bernard&view=street". "" shows the whole area.
+// A link is what follows the address of the map, such as "q=780+bernard&view=street". "#overview" shows the whole area, "" the street where a visit begins.
 const { mkdirSync } = require("node:fs");
 const { join } = require("node:path");
 const { open, served } = require("./browser.cjs");

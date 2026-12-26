@@ -49,7 +49,7 @@ AREA=outremont .venv/bin/python -m neighbourhood.build_area --list    # the step
 AREA=outremont .venv/bin/python -m neighbourhood.build_area           # all of them
 ```
 
-The first run downloads about 1 GB from donnees.montreal.ca, the STM, OpenStreetMap and others. It asks the city for one file every ten seconds, so give it an hour in the background and leave that pace alone. After that a full build takes 11 to 20 minutes on a Mac mini. A step runs again only when its code or its input changed. Every step writes a log in `runs/areas/outremont/work/log/`.
+The first run downloads about 1 GB from donnees.montreal.ca, the STM, OpenStreetMap and others. It asks the city for one file every ten seconds, so give it an hour in the background and leave that pace alone (it took 35 minutes on a Mac mini, download included). A step runs again only when its code or its input changed. Every step writes a log in `runs/areas/outremont/work/log/`.
 
 Look at it:
 
@@ -60,7 +60,7 @@ Look at it:
 (without `AREA` it prepares Villeray) and open `http://127.0.0.1:3170/?area=outremont`. For pictures without a window, `views.cjs` photographs any link of the built map. An address, a business or a park can be searched with `q`, and `at=<x>,<z>,<metres up>,<heading>` stands anywhere:
 
 ```sh
-(cd street && AREA=outremont node views.cjs ../runs/views all "" bernard "q=1200+bernard&view=street")
+(cd street && AREA=outremont node views.cjs ../runs/views all "#overview" bernard "q=1200+bernard&view=street")
 ```
 
 Every home stands at its real place and height, with a borrowed front.
@@ -82,13 +82,26 @@ node --test border.test.mjs
 
 La Petite-Patrie has to pass as before, because the same code draws it.
 
-**What is known about Outremont.** A trial build in December 2026 broke 24 rules. The numbers are of that build, so measure again before you start:
+**What is known about Outremont.** A build from a clean clone on 26 December 2026, without a Mapillary key and before any home was read, passed all rules but these. La Petite-Patrie passed them all.
 
-- *Counted on Villeray's size:* metres of sidewalk, crossings (1,038), walking signals (13), parked cars (6,252), yards, summer bike stations, cycle lanes, street works (52 in summer, 5 in winter). Outremont is 3.8 km² with 2,300 roofs.
-- *Asked for something only Villeray has:* its fuel stations, one pushed car, two people hit.
-- *Wrong on the map:* back lanes through buildings 1247 (2.8 m deep), 2193, 2160 and 492 and through 195 chemin de la Côte-Sainte-Catherine, lamps and signs in lanes, 162 people who wait on the road, a parking sign without a design, a street name that begins with a space, 10 of 12 cars that miss the pumps, a gallery post counted eight times.
-- *Different city data:* Outremont was a town of its own. The city lists 3 public trees there, so nearly all trees come from the crowns of the 2015 laser survey. The slope of the mountain is steeper than anything in Villeray.
-- *Photos:* about 1,950 homes are wide enough to draw. 1,940 have a photo within 30 m, nearly all of them panoramas of 2023 to 2025. That does not check whether a tree or a car stands between.
+| Rule | What it said |
+| --- | --- |
+| `clashes`: vehicles find their way free | Back lanes run through buildings 1247 (2.8 m deep), 2193, 2160 and 492 and through 195 chemin de la Côte-Sainte-Catherine. Lamps and bollards stand in lanes and turns |
+| `clashes`: what is settled stays settled | 8 posts of galleries in poles, at most 3 allowed |
+| `bustle`: a walking signal for everyone who crosses | 3 crossings have none facing them |
+| `bustle`: nobody steps onto the road against the signal | 13 of 80 set out late |
+| `bustle`: everyone sets out with the white figure | only 15 set out, the rule wants more |
+| `bustle`: a child holds a hand | no child near the place that it looks at |
+| `bustle`: a car waits at a door; sidewalks laid out one at a time | the example place does not fit Outremont |
+| `stations`: a station stops a car only in its season | the example station does not fit Outremont |
+
+The first three rows look like faults of the map. The others probably count on Villeray's size or streets, but find out before you change a rule.
+
+`border.mjs` lists 3 buildings, 1 road piece, 2 racks and a few signs that both files hold, and the ground differs by up to 1.25 m. La Petite-Patrie was built before Outremont was a neighbour and gives up its share at its next build, which is Xavier's part. `border.test.mjs` therefore fails three times for this edge until then. Anything beyond that list is yours.
+
+Also different here: the city lists 3 public trees, so nearly all trees come from the crowns of the 2015 laser survey. The slope of the mountain is steeper than anything in Villeray. About 1,950 homes are wide enough to draw, and 1,940 of them have a photo within 30 m, nearly all from panoramas of 2023 to 2025. Nobody has checked yet whether a tree or a car stands between.
+
+`npm test` in `street` runs everything. In a fresh clone `trial.test.mjs` and one test about "measured and filled bays" fail because they read private files of the pilot street.
 
 The Python tests run one file at a time: `.venv/bin/python -m unittest neighbourhood.seam_test`. Those of the pilot street read private downloads and end with `No such file` in a fresh clone. For a file that you change, compare the result before and after.
 
