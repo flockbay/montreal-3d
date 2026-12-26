@@ -3,6 +3,7 @@ import { lightThings, type Light, type Spot, type StreetThing } from "./driving/
 import { sidewalkThings } from "./driving/posts";
 import { bikeStands, uprights, type Upright } from "./streetStands";
 import * as T from "three";
+import { breath } from "./breath";
 import { perhaps, unpacked } from "./unpacked";
 import type { Car, carFleet } from "./cars";
 import { outfit, type Outfit, type Wiring } from "./streetOutfit";
@@ -201,6 +202,12 @@ export function streetSide(
     if (!file.ok) return;
     const life: Life = await unpacked(file);
     signal.throwIfAborted();
+    const turn = breath();
+    const pause = async () => {
+      if (!turn.due()) return;
+      await turn.take();
+      signal.throwIfAborted();
+    };
     // A car never blocks the driveway of a drawn home.
     // Nor does one stand on the bank beside a sunken road.
     const steep = (x: number, z: number) =>
@@ -208,8 +215,7 @@ export function streetSide(
         ground(x + 2, z) - ground(x - 2, z),
         ground(x, z + 2) - ground(x, z - 2),
       ) > 0.56;
-    const free = life.cars.filter(
-      ([x, z, h]) =>
+    const fits = ([x, z, h]: Car) =>
         !steep(x, z) &&
         !crowds(x, z, h) &&
         !onForecourt(x, z, 1) &&
@@ -221,17 +227,26 @@ export function streetSide(
             v > 0 &&
             v < Math.max(span.z, span.w) + 3
           );
-        }),
-    );
+        });
+    const free: Car[] = [];
+    for (const car of life.cars) {
+      if (fits(car)) free.push(car);
+      await pause();
+    }
     free.push(...carsAtPumps(fuelStations).filter(([x, z]) => detailed(x, z)));
     ({ cars, numbers } = await stage.park(free));
     restless = numbers.filter((_, i) => free[i][5]);
     signal.throwIfAborted();
+    await pause();
     const plan = signPlan(life, sights, around);
+    await pause();
     const drives = [...cuts, ...around.cuts.map(({ axis, span }): Cut => ({ axis: new T.Vector4(...axis), span: new T.Vector4(...span) }))];
     things = outfit(life, { faces, plan }, ground, snow, mirror, phone, work, crossings);
+    await pause();
     rented = bikeShare(stations, ground, snow, mirror, phone);
+    await pause();
     pumps = forecourts(fuelStations, (x, z) => (detailed(x, z) ? ground : stage.outer)(x, z), detailed, snow, mirror, phone, work);
+    await pause();
     const base = (
       rows: number[][],
       long: number,
@@ -261,6 +276,7 @@ export function streetSide(
       ...base(life.post, 0.26, 0.26, 0.7, 0.22),
       ...base(life.bins, 0.33, 0.27, 0.75, 0.2, 0.02),
     ];
+    await pause();
     const cleared = cars!;
     winter = winterStreets(
       { ...withBeyond(life, around), others: around.axes },
@@ -286,6 +302,7 @@ export function streetSide(
       phone,
       work,
     );
+    await pause();
     road = roadworks(
       life,
       heights,
@@ -298,6 +315,8 @@ export function streetSide(
     );
     // The squares close by first, and the others as soon as someone looks.
     await road.follow(first ?? [0, 0], 0, first ? 120 : Infinity);
+    signal.throwIfAborted();
+    await turn.take();
     signal.throwIfAborted();
     pave(life.islands, life.gaps);
     road.setPaint(painted);

@@ -81,8 +81,8 @@ export type StationPart = { kind: "kiosk" | "panel" | "dock" | "bicycle"; statio
 
 type Among = (s: Station) => boolean;
 /** Whether a place lies within so many metres of a station of any season. */
-export function onGround(x: number, z: number, room: number, among: Among = () => true) {
-  return stations.some((s) => {
+export function onGround(x: number, z: number, room: number, among: Among = () => true, of = stations) {
+  return of.some((s) => {
     if (Math.abs(x - s.x) > 24 || Math.abs(z - s.z) > 24 || !among(s)) return false;
     const [ahead, along] = within(s, x, z);
     return ahead > -back - room && ahead < front + room && Math.abs(along) < halfOf(s) + room;
@@ -92,7 +92,8 @@ export function onGround(x: number, z: number, room: number, among: Among = () =
 export function crowds(x: number, z: number, heading: number) {
   const c = Math.cos(heading),
     s = -Math.sin(heading);
-  return [-2.6, -1.3, 0, 1.3, 2.6].some((u) => onGround(x + c * u, z + s * u, 1));
+  const near = stations.filter((one) => Math.abs(x - one.x) < 27 && Math.abs(z - one.z) < 27);
+  return near.length > 0 && [-2.6, -1.3, 0, 1.3, 2.6].some((u) => onGround(x + c * u, z + s * u, 1, undefined, near));
 }
 
 /** Points along every row, for whoever keeps the view of a station open. */

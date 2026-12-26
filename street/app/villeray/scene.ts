@@ -10,7 +10,7 @@ import { clockFace, hourFrom } from "./hours";
 import type { Told } from "./TimeOfDay";
 import { Sight } from "./sight";
 import { castHidden, fixtures, screenOff } from "./screened";
-import { breath } from "./breath";
+import { breath, inTurns, spare } from "./breath";
 import { atOnce, chores } from "./chores";
 import { crossings } from "./crossings";
 import { trimmed } from "./lean";
@@ -202,6 +202,7 @@ export async function start(
   render.shadowMap.type = T.PCFShadowMap;
   render.shadowMap.autoUpdate = false;
   const sight = new Sight();
+  spare.share = 1;
   const camera = counting(new T.PerspectiveCamera(48, 1, 0.2, 9500), downward);
   // Whether the last frame moved. What is built in the background then makes way.
   const motion = { moving: false };
@@ -650,7 +651,7 @@ export async function start(
   async function enwall({ slug, zone }: Quarter) {
     if (walls.has(slug)) return;
     const others = zones.filter(({ plot }) => plot.slug !== slug);
-    const glow = zoneWall(zone, land.at, phone, (x, z) => !goesOn(others, x, z));
+    const glow = await inTurns(zoneWall(zone, land.at, phone, (x, z) => !goesOn(others, x, z)), signal);
     await poised(glow);
     if (signal.aborted || !up.some((q) => q.slug === slug)) return atOnce(letGoOf(render, glow, world));
     walls.set(slug, glow);
@@ -662,6 +663,8 @@ export async function start(
   // The parts that are on their way, and the one that someone wants to visit.
   const rising = new Map<string, Promise<Quarter | undefined>>();
   let visited: string | undefined;
+  // Those that still give back what they took.
+  const leaving = new Map<string, Promise<void>>();
   /** Puts up a part of the city beside those that stand, while the page goes on drawing. */
   function raisePart(plot: Plot) {
     const standing = up.find((q) => q.slug === plot.slug);
@@ -669,6 +672,7 @@ export async function start(
     const known = rising.get(plot.slug);
     if (known) return known;
     const coming = (async () => {
+      await leaving.get(plot.slug);
       const whileThere = untilGone(plot);
       const part = await quarter(stage, filesOf(plot, records, phone, whileThere), whileThere);
       up.push(part);
@@ -705,7 +709,7 @@ export async function start(
       })
       .finally(() => rising.delete(plot.slug));
   }
-  /** Takes a part of the city down. */
+  /** Takes a part of the city down: out of sight at once, and off the page and the chip a little at a time. */
   function takeDown(part: Quarter) {
     up.splice(up.indexOf(part), 1);
     controls.get(part.slug)?.abort();
@@ -713,13 +717,21 @@ export async function start(
     for (const [one, of] of unasked) if (of === part) unasked.delete(one);
     world.remove(part.group);
     const wall = walls.get(part.slug);
-    if (wall) {
-      walls.delete(part.slug);
-      world.remove(wall);
-      atOnce(letGoOf(render, wall, world));
-    }
-    wreck?.leave(part.slug, materialsOf(world.children.filter((one) => one !== wreck)));
-    part.dispose(world);
+    walls.delete(part.slug);
+    if (wall) world.remove(wall);
+    leaving.set(
+      part.slug,
+      new Promise((left) =>
+        work.give(`leaving ${part.slug}`, (function* () {
+          if (wall) yield* letGoOf(render, wall, world);
+          wreck?.leave(part.slug, materialsOf(world.children.filter((one) => one !== wreck)));
+          yield;
+          yield* part.leave(world);
+          leaving.delete(part.slug);
+          left();
+        })()),
+      ),
+    );
     unscreened = true;
     changes(true);
     tellParts();
@@ -2237,6 +2249,7 @@ export async function start(
   await lens.prepare(world, camera);
   signal.throwIfAborted();
   opening = false;
+  spare.share = 0.33;
   ready = true;
   if (hasty) {
     uncover();

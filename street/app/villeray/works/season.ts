@@ -1,4 +1,5 @@
 import type { Surface } from "../roadworks";
+import { breath } from "../breath.ts";
 import { onGround } from "../stationPlan.ts";
 import type { ZoneOutline } from "../zone.ts";
 import { worksFor } from "./feed.ts";
@@ -43,6 +44,8 @@ export async function worksOf(
     return { date, permits: [...permits, ...beyond[snowy ? "winter" : "summer"]] };
   };
   const { listed, live } = await worksFor(snowy, kept, area, within, signal);
+  const turn = breath();
+  await turn.take();
   const { sites, closed } = sitesOf(
     listed,
     axes,
@@ -52,5 +55,11 @@ export async function worksOf(
     raised,
     beyond.axes,
   );
-  return { sites: sites.map((s) => aroundPosts(layout(s, [...axes, ...beyond.axes]), posts)), closed, date: listed.date, live };
+  const placed: Worksite[] = [];
+  for (const site of sites) {
+    if (turn.due()) await turn.take();
+    placed.push(aroundPosts(layout(site, [...axes, ...beyond.axes]), posts));
+  }
+  signal.throwIfAborted();
+  return { sites: placed, closed, date: listed.date, live };
 }

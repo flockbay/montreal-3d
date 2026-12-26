@@ -26,7 +26,7 @@ import { network, signs, type signSheet } from "./streetFurniture";
 import { visibleStores } from "./shops";
 import { shopStreet } from "./storefront";
 import type { Foliage } from "./foliage";
-import { gardens } from "./gardens";
+import { planting } from "./gardens";
 import { lettering as signLettering } from "./lettering";
 import { streetSide } from "./streetSide";
 import type { StreetLife } from "./streetLife";
@@ -38,7 +38,7 @@ import type { Season } from "./seasons";
 import type { Sight } from "./sight";
 import type { Skyline } from "./skyline";
 import type { Crossings } from "./crossings";
-import type { Chore, Chores } from "./chores";
+import { atOnce, type Chore, type Chores } from "./chores";
 import { labelAnchors } from "./streetNames";
 import { tourFrames } from "./trial";
 import { cornersOf } from "./corners";
@@ -50,7 +50,7 @@ import { lightThings } from "./driving/loose";
 import { drivenTown, type DrivenTown, type WholeTown } from "./driving/town";
 import { benches, stoops, type Seat } from "./bustle/seats";
 import type { floors } from "./onfoot/floors";
-import { breath } from "./breath";
+import { breath, inTurns } from "./breath";
 import { touched } from "./touch";
 import { letGoOf } from "./discard";
 
@@ -160,6 +160,8 @@ export async function quarter(
     await turn.take();
     signal.throwIfAborted();
   };
+  /** Does long work, with time for the page to draw in between. */
+  const piecemeal = <R>(long: Chore<R>) => (hurry ? atOnce(long) : inTurns(long, signal, 5));
   const [town, texture, streets, forest, yardRecords, yardTrees, spots] = await all;
   signal.throwIfAborted();
   // Its part of the page's work goes by its own name.
@@ -182,7 +184,7 @@ export async function quarter(
   group.name = slug;
   // The lot of a fuel station has no lawns, gardens or trees of a home.
   const yards = (yardRecords ?? []).filter(([, , , , , rings]) => !onForecourt(...middleOf(rings[0])));
-  const surface = terrain(data, texture);
+  const surface = await piecemeal(terrain(data, texture));
   await pause();
   const elevations = observations(data.buildings, stage.records);
   /** The ground close by is painted anew, once what was laid is there. */
@@ -274,7 +276,7 @@ export async function quarter(
   const showDrives = { value: shown.municipal };
   for (const material of [surface.material, paths.courts.material]) cutDriveways(material, cuts, showDrives);
   await pause();
-  const trees = gardens(
+  const trees = await piecemeal(planting(
     data,
     forest,
     stage.foliage,
@@ -282,7 +284,8 @@ export async function quarter(
     architecture.canPlant,
     { render, phone, signal, changed: renew, poised },
     (yardTrees ?? []).filter(([x, z]) => !onForecourt(x / 10, z / 10)),
-  );
+    shown.season,
+  ));
   architecture.grow(trees.shrub.shape, trees.shrub.leaves);
   await pause();
   const solid = [paths.sidewalk, paths.courts, surface.group, blocks, blocks.outfit, observed, architecture];
@@ -673,19 +676,25 @@ export async function quarter(
       side.worksites,
       (breaker) => fronts.breakables(breaker, architecture.sample().material, (post) => roads?.post(post)),
     ],
-    /** Takes it down, after its signal: gives back all that nothing else in the `world` uses. */
-    dispose(world: T.Object3D) {
-      for (const go of leave) go();
+    /** Takes it down, after its signal, a little at a time: gives back all that nothing else in the `world` uses. */
+    *leave(world: T.Object3D): Chore {
+      for (const go of leave) {
+        go();
+        yield;
+      }
       work.drop(`${slug} `);
       discard();
       goOut(slug);
       far?.water?.drain();
+      yield;
       trees.dispose();
+      yield;
       fronts.dispose();
+      yield;
       paths.dispose();
       texture.dispose();
       stage.skyline.forget(slug);
-      work.give(`gone ${slug}`, letGoOf(render, group, world, () => [...stage.foliage.kept(), ...(facing ? [facing] : [])]));
+      yield* letGoOf(render, group, world, () => [...stage.foliage.kept(), ...(facing ? [facing] : [])]);
     },
   };
 }

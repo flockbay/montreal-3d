@@ -19,6 +19,7 @@ import type { Season } from "./seasons";
 import type { Sight } from "./sight";
 import { pavementHeight, sidewalkRise } from "./slabs";
 import { bySquare, yard } from "./driving/town";
+import { atOnce, type Chore } from "./chores";
 
 /** Every model: habit, age and how many different plants of it exist. */
 export const nursery: [Form, Age, number][] = [
@@ -215,10 +216,10 @@ function unnamed(
 }
 
 /** The numbers of many plants, in one table that the graphics card reads. */
-function register(plants: Planting[], lonely = false) {
+function* register(plants: Planting[], lonely = false): Chore<Register> {
   const table = new Float32Array(plants.length * stride);
   const pages = new Float32Array(plants.length * 3);
-  plants.forEach((p, i) => {
+  for (const [i, p] of plants.entries()) {
     const [form, age] = specimens[p.model];
     const [R, H] = stature(form, age);
     // Sprays grow with the tree, but never by more than a quarter.
@@ -232,33 +233,42 @@ function register(plants: Planting[], lonely = false) {
     table.set(p.dye.bark(p.n).toArray(), i * stride + 14);
     if (p.lean) table.set(p.lean, i * stride + 18);
     pages.set([...pageOf(p.model), lonely ? 1 : 0], i * 3);
-  });
+    yield;
+  }
   const rows = new T.InstancedInterleavedBuffer(table, stride);
   return {
     plants,
     table,
     rows,
     pages: new T.InstancedBufferAttribute(pages, 3),
-    dye(season: Season) {
-      plants.forEach((p, i) => {
+    *dye(season: Season) {
+      for (const [i, p] of plants.entries()) {
         const [a, b, full = 1] = p.dye.leaves(p.n, season, p.lift);
         a.toArray(table, i * stride + 8);
         b.toArray(table, i * stride + 11);
         table[i * stride + 17] = season === "winter" && !evergreen(p.model) ? 0 : full;
-      });
+        yield;
+      }
       rows.clearUpdateRanges();
       rows.needsUpdate = true;
     },
   };
 }
 const evergreen = (model: number) => ["spruce", "pine"].includes(specimens[model][0]);
-type Register = ReturnType<typeof register>;
+type Register = {
+  plants: Planting[];
+  table: Float32Array;
+  rows: T.InstancedInterleavedBuffer;
+  pages: T.InstancedBufferAttribute;
+  /** Gives every plant the colours of a season. */
+  dye(season: Season): Chore;
+};
 
 /**
  * Everything that grows, in three versions by distance. `yards` lists private
  * trees as x, z, height and radius in decimetres, brightness, and 1 when slim.
  */
-export function gardens(
+export function* planting(
   data: District,
   forest: Forest,
   worn: Foliage = foliage(null, false),
@@ -273,6 +283,7 @@ export function gardens(
     signal: AbortSignal;
   },
   yards: number[][] = [],
+  first: Season = "summer",
 ) {
   const result = new T.Group();
   const phone = Boolean(stage?.phone);
@@ -312,13 +323,15 @@ export function gardens(
   const spruces = siteSpruces();
   for (const { x, z, height: tall, radius, species } of spruces)
     plants.push(unnamed(x, height(data.heights, x, z), z, tall, radius, plants.length, 100, false, profile(species)));
-  yards.forEach(([x, z, tall, wide, bright, slim], i) => {
+  yield;
+  for (const [i, [x, z, tall, wide, bright, slim]] of yards.entries()) {
+    yield;
     const [a, b] = [x / 10, z / 10];
-    if (spruces.some((s) => Math.hypot(s.x - a, s.z - b) < s.radius + 1)) return;
+    if (spruces.some((s) => Math.hypot(s.x - a, s.z - b) < s.radius + 1)) continue;
     plants.push(
       unnamed(a, height(data.heights, a, b), b, tall / 10, wide / 8.2, i, bright, slim > 0),
     );
-  });
+  }
   const greens = [
     "#56713a",
     "#456033",
@@ -370,7 +383,8 @@ export function gardens(
     n,
     lift: 0,
   });
-  forest.beds.forEach(([x, z, angle, w], i) => {
+  for (const [i, [x, z, angle, w]] of forest.beds.entries()) {
+    yield;
     const n = Math.ceil(w / 0.55);
     for (let j = 0; j < n; j++) {
       const wobble = Math.sin(i * 3.7 + j * 9.1);
@@ -392,7 +406,7 @@ export function gardens(
         ),
       );
     }
-  });
+  }
   let frontage: T.Group | undefined;
   if (hedges.length) {
     frontage = new T.Group();
@@ -447,7 +461,8 @@ export function gardens(
   const lowest = plants.findIndex((p) => p.trunk === 0.013);
   const members = Array<number>(modelCount).fill(0);
   for (const p of plants) members[p.model]++;
-  const all = register(plants);
+  yield;
+  const all = yield* register(plants);
   const registers = [all];
   const { table } = all;
 
@@ -492,7 +507,7 @@ export function gardens(
     batches[n] = { near: made[0], middle: made[1] };
   }
 
-  let season: Season = "summer",
+  let season: Season | undefined,
     ready = false;
   function dress() {
     const winter = season === "winter";
@@ -525,16 +540,18 @@ export function gardens(
   const sheds = plants.map((p) => p.height > 2.5 && !["spruce", "pine"].includes(specimens[p.model][0]));
   // The look around that the plants were last sorted by.
   let seen = -1;
-  function setSeason(next: Season) {
+  function* turn(next: Season): Chore {
+    if (next === season) return;
     season = next;
     shared.snow.value = season === "winter" ? 1 : 0;
-    for (const list of registers) list.dye(season);
+    for (const list of registers) yield* list.dye(next);
     dress();
+    yield;
     ground.shed(
-      season === "autumn"
+      next === "autumn"
         ? plants.map((p, i) => {
             if (!sheds[i]) return;
-            const [a, b, full = 1] = p.dye.leaves(p.n, season, p.lift);
+            const [a, b, full = 1] = p.dye.leaves(p.n, next, p.lift);
             return { x: p.x, z: p.z, radius: p.radius, lost: 1.7 - full, colors: [a, b] };
           })
         : [],
@@ -698,7 +715,9 @@ export function gardens(
   }
   const waiting: [Register, T.Object3D][] = [[all, result]];
 
+  yield;
   const small = growPlant("shrub", "young", 3).middle.leaves;
+  yield;
   const sprigs = sprig(small);
   const sprigLeaves = keep(sprigMaterial(worn.sheet("small")));
   async function grow() {
@@ -735,9 +754,9 @@ export function gardens(
     ready = true;
   }
 
-  setSeason("summer");
+  yield* turn(first);
   return Object.assign(result, {
-    setSeason,
+    setSeason: (next: Season) => atOnce(turn(next)),
     look,
     frontage,
     pose,
@@ -761,6 +780,7 @@ export function gardens(
     },
   });
 }
+export const gardens = (...how: Parameters<typeof planting>) => atOnce(planting(...how));
 const specimens = nursery.flatMap(([form, age, count]) =>
   Array.from({ length: count }, (_, i): [Form, Age, number] => [
     form,
