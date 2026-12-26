@@ -4,6 +4,14 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="remembered-size"></a>
+## 2026-12-26 | Why do benches in a park come and go while someone looks around?
+
+What the houses hide is not drawn ([`screened.ts`](street/app/villeray/screened.ts)). The space of a mesh was worked out once and kept for as long as its shape stayed the same. Park furniture is one shape set out anew every 25 m, so its space stayed where the benches of the first look had stood, and houses in that direction hid the ones at hand. The space is now worked out again whenever the places are written ([test](street/screened.test.mjs)).
+
+- *Same class.* Two layers of the cars share their points. The first let go of the numbers once the graphics chip had them, so the second could not be measured, and the frame in which that happened was lost ([`uploads.ts`](street/app/villeray/uploads.ts)).
+- *Lesson.* Walks that began inside the park never showed it. Checks of what depends on an earlier look have to begin somewhere else.
+
 <a id="knocked-over"></a>
 ## 2026-12-25 | Can people in the street be knocked over by a car, and be believed?
 
@@ -1448,6 +1456,24 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** The energies are estimates checked against how a crash looks. At most six stairs stay bent, and a bend is hard to see from the car. A felled lamp still counts in the wide map of light beyond about 200 m. No garden sheds are drawn anywhere, so none break. The first drive past the pond in Parc Jarry still has single long frames, 412 to 1,276 ms under the profiler on an overloaded mini, while the reflection loads shapes it has not drawn before. No real phone was tried.
 
 **Next test.** Xavier rams the same lamp, pole and porch with a compact and a truck, and says which one gave way too easily or not at all.
+
+<a id="walking-signal"></a>
+
+## 2026-12-25 | Do people on foot obey the signal that is drawn?
+
+**Question.** Xavier saw pedestrians cross on red. Is that a few careless walkers, or a fault in how crossings learn about their light?
+
+**Method.** 24 places with signals all over the district, 300 seconds each. A judge in [the tests](street/bustle.test.mjs) reads the lamps of the nearest pole, not the rule that the walkers follow. It counts the seconds that people spend on the road after they set out without a white figure, and in front of cars that have a green light.
+
+**Cause.** Where a boulevard parts, 57 arms only had signals along the other street, and [`groupFor`](street/app/villeray/bustle/lights.ts) gave them the light of that street. Cars and people there went on red. Pairs of crossings side by side named their halves of the turn in opposite ways. Some crosswalks did not know the signal beside them. Everywhere else people set out while the hand blinked.
+
+**Outcome.** Of the time on the road at signals, 2,151 of 8,374 seconds were against the signal before and 126 of 9,930 are now. Time in front of cars with a green light fell from 2,011 to 58 seconds. By the signal of their own crossing, nobody sets out without the white figure. People set out only with the white figure, wait apart behind the kerb and hurry when the hand blinks. Without a light, drivers who can still stop let those at a painted crossing go. Traffic runs a little better, at 4.8 instead of 4.5 m/s on average.
+
+**What failed first.** Grass before the road counted as road, so people waited 8 m from the kerb. The first judge stood in the middle of the junction and held up all traffic, and took people at a corner for people on the other street. Someone caught between a waiting car and a bicycle stood there for over a minute until they could squeeze through.
+
+**Limitations.** The 126 seconds are mostly steps over the kerb at a corner, and skew corners where the judge cannot tell which street someone crosses. At 149 of 512 ways over a street with signals, no pole faces those who cross, so nobody sees the figure that they obey. Refuge islands still lie level with the road.
+
+**Next test.** Add walking signals of their own where the data has no pole that faces a crosswalk.
 
 <a id="fuel-stations"></a>
 

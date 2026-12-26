@@ -17,6 +17,8 @@ const green = 17,
   yellow = 3,
   pause = 2;
 const half = green + yellow + pause;
+/** Seconds from the moment that people may set out until the cars across get their green. */
+export const crossingTime = half;
 /** How long a light takes until it is the same again. */
 export const cycle = half * 2;
 
@@ -33,19 +35,42 @@ export function colourOf(turn: Turn, group: number, clock: number): Colour {
 export const walkLeft = (turn: Turn, group: number, clock: number) =>
   Math.max(0, green + yellow + pause - since(turn, group, clock));
 
+/** Seconds at the end of it during which the hand blinks, so that nobody sets out any more, and the last with a hand that stays. */
+const blinking = 9,
+  over = 2;
+export type Figure = "walk" | "blinking" | "hand";
+/** What the walking signal beside a light shows. */
+export function figureOf(turn: Turn, group: number, clock: number): Figure {
+  const left = walkLeft(turn, group, clock);
+  return left > blinking ? "walk" : left > over ? "blinking" : "hand";
+}
+
 /** Which half of the turns lets those pass who travel this way. */
 export function groupFor({ signals }: Turn, heading: number) {
   let best = 0,
     group = 1;
   for (const [, , facing, , go] of signals) {
-    // Both ways along a street have their green together.
-    const along = Math.abs(Math.cos(heading - facing));
-    if (along > best) {
-      best = along;
-      group = go;
+    // Both ways along a street have their green together, and the street across it the other one.
+    const along = Math.abs(Math.cos(heading - facing)),
+      over = Math.abs(Math.sin(heading - facing));
+    const most = Math.max(along, over);
+    if (most > best) {
+      best = most;
+      group = along > over ? go : 1 - go;
     }
   }
   return group;
+}
+
+/** Whether two crossings side by side name the two halves of their turns the other way round. */
+function swapped(a: Turn, b: Turn) {
+  let votes = 0;
+  for (const [, , one, , group] of a.signals)
+    for (const [, , other, , theirs] of b.signals) {
+      const along = Math.abs(Math.cos(one - other));
+      if (along > 0.9 || along < 0.3) votes += along > 0.9 === (group === theirs) ? -1 : 1;
+    }
+  return votes > 0;
 }
 
 /** Gives every signal to its crossing. Crossings side by side take their turns together. */
@@ -69,19 +94,21 @@ export function turnsAt(nodes: Point[], signals: readonly Signal[]) {
   const settled = new Set<number>();
   for (const n of lit) {
     if (settled.has(n)) continue;
-    const late = (Math.abs(nodes[n][0] * 0.053 + nodes[n][1] * 0.071) * 10) % cycle;
+    turns.get(n)!.late = (Math.abs(nodes[n][0] * 0.053 + nodes[n][1] * 0.071) * 10) % cycle;
     const row = [n];
     while (row.length) {
       const m = row.pop()!;
       if (settled.has(m)) continue;
       settled.add(m);
-      turns.get(m)!.late = late;
       for (const o of lit)
         if (
           !settled.has(o) &&
           Math.hypot(nodes[o][0] - nodes[m][0], nodes[o][1] - nodes[m][1]) < 40
-        )
+        ) {
+          const [mine, theirs] = [turns.get(m)!, turns.get(o)!];
+          theirs.late = swapped(mine, theirs) ? (mine.late + half) % cycle : mine.late;
           row.push(o);
+        }
     }
   }
   return turns;
