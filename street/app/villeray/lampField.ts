@@ -14,9 +14,8 @@ export const headHeight = 8.6;
 /** Metres from its pole at which nothing is left of a lamp. */
 const reach = 30,
   spillReach = 9;
-// The map of the whole district, in points of four metres.
-/** Its heights lie within so many metres, half of them below zero. */
-export const wide = { width: 1024, height: 896, step: 4, rise: 32 };
+/** The map of the whole district lies below the near one: so many points each way, so many metres apart. */
+export const wide = { size: fieldSize, steps: [8, 7] } as const;
 
 /** Where the light of a lamp comes from. */
 export function headOf([x, z, heading, tall]: Lamp) {
@@ -79,15 +78,14 @@ export function half(value: number) {
 }
 
 /**
- * The light of all street lamps on the ground, as pictures that every shader reads once for each
+ * The light of all street lamps on the ground, as a picture that every shader reads once for each
  * point, however many lamps there are. The near one follows the viewer a tile at a time.
  */
 export function lampField(
   lamps: readonly Lamp[],
   ground: (x: number, z: number) => number,
 ) {
-  const near = new Uint16Array(fieldSize * fieldSize * 4),
-    far = new Uint8Array(2 * wide.width * wide.height);
+  const picture = new Uint16Array(fieldSize * fieldSize * 2 * 4);
   const cells = new Map<string, { lamps: Lamp[]; spills: Spill[] }>();
   const cell = (i: number, j: number) => {
     const key = `${i},${j}`;
@@ -145,10 +143,10 @@ export function lampField(
           at = (v >> 3) * steps + (u >> 3),
           from = (v * tile + u) * 3,
           to = ((top + v) * fieldSize + left + u) * 4;
-        near[to] = half(flow[from]);
-        near[to + 1] = half(flow[from + 1]);
-        near[to + 2] = half(flow[from + 2]);
-        near[to + 3] = half((low[at] * (1 - p) + low[at + 1] * p) * (1 - q) + (low[at + steps] * (1 - p) + low[at + steps + 1] * p) * q);
+        picture[to] = half(flow[from]);
+        picture[to + 1] = half(flow[from + 1]);
+        picture[to + 2] = half(flow[from + 2]);
+        picture[to + 3] = half((low[at] * (1 - p) + low[at + 1] * p) * (1 - q) + (low[at + steps] * (1 - p) + low[at + steps + 1] * p) * q);
       }
     }
     held.set(`${place(i)},${place(j)}`, `${i},${j}`);
@@ -168,8 +166,8 @@ export function lampField(
     return best && { tile: best, away: least - tile / 2 };
   }
   return {
-    near,
-    far,
+    /** The near map above the wide one: light flowing east, falling on the ground, flowing south, and the ground's height. */
+    picture,
     tile,
     missing,
     /** Works out one tile, and says at last where in the picture it went. */
@@ -184,28 +182,27 @@ export function lampField(
     },
     /** The map of the whole district, a few lamps at a time. */
     *survey(): Chore {
-      const { width, height, step } = wide,
-        total = new Float32Array(width * height);
+      const { size, steps } = wide,
+        [dx, dz] = steps,
+        total = new Float32Array(size * size * 3);
       for (const [n, lamp] of lamps.entries()) {
         const { x, z } = headOf(lamp);
-        const c = Math.floor(x / step + width / 2),
-          r = Math.floor(z / step + height / 2),
-          room = Math.ceil(reach / step);
-        for (let j = Math.max(0, r - room); j <= Math.min(height - 1, r + room); j++)
-          for (let i = Math.max(0, c - room); i <= Math.min(width - 1, c + room); i++) {
+        const c = x / dx + size / 2,
+          r = z / dz + size / 2;
+        for (let j = Math.max(0, Math.floor(r - reach / dz)); j <= Math.min(size - 1, r + reach / dz); j++)
+          for (let i = Math.max(0, Math.floor(c - reach / dx)); i <= Math.min(size - 1, c + reach / dx); i++) {
             sum.fill(0);
-            shed(lamp, (i + 0.5 - width / 2) * step, (j + 0.5 - height / 2) * step, sum);
-            total[j * width + i] += sum[1];
+            shed(lamp, (i + 0.5 - size / 2) * dx, (j + 0.5 - size / 2) * dz, sum);
+            for (let k = 0; k < 3; k++) total[(j * size + i) * 3 + k] += sum[k];
           }
         if (n % 60 === 59) yield;
       }
-      // Squared again by the shader, which leaves more steps for the dark.
-      for (let j = 0; j < height; j++) {
-        for (let i = 0; i < width; i++) {
-          const n = j * width + i,
-            y = ground((i + 0.5 - width / 2) * step, (j + 0.5 - height / 2) * step);
-          far[2 * n] = Math.min(255, Math.round(255 * Math.sqrt(total[n] / 2)));
-          far[2 * n + 1] = Math.max(0, Math.min(255, Math.round((y / wide.rise + 0.5) * 255)));
+      for (let j = 0; j < size; j++) {
+        for (let i = 0; i < size; i++) {
+          const from = (j * size + i) * 3,
+            to = ((fieldSize + j) * fieldSize + i) * 4;
+          for (let k = 0; k < 3; k++) picture[to + k] = half(total[from + k]);
+          picture[to + 3] = half(ground((i + 0.5 - size / 2) * dx, (j + 0.5 - size / 2) * dz));
         }
         if (j % 16 === 15) yield;
       }

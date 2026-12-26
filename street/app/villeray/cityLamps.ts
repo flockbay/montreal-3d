@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { Chore } from "./chores.ts";
-import { cityLights, fillMap } from "./cityLights.ts";
-import { fieldSize, headOf, lampField, wide, type Lamp, type Spill } from "./lampField.ts";
+import { cityLights, fillLampMap } from "./cityLights.ts";
+import { fieldSize, headOf, lampField, type Lamp, type Spill } from "./lampField.ts";
 
 /** Spots of light that never get smaller than a point of the picture, with a soft ring around them. */
 export function glowMaterial(vertex: string) {
@@ -63,11 +63,9 @@ export function measured(mesh: T.Mesh, material: T.ShaderMaterial) {
 /** The street lamps of the district: their light on everything around, and the lamps themselves from afar. */
 export function cityLamps(lamps: readonly Lamp[], ground: (x: number, z: number) => number, rise: number) {
   const field = lampField(lamps, ground);
-  const near = cityLights.lampNear.value,
-    far = cityLights.lampFar.value;
   let survey: Chore | undefined = field.survey(),
     tile: ReturnType<typeof field.fill> | undefined,
-    begun = false;
+    map: T.Texture | undefined;
   const shape = corners();
   const heads = new Float32Array(lamps.length * 3);
   lamps.forEach((lamp, i) => {
@@ -105,7 +103,7 @@ export function cityLamps(lamps: readonly Lamp[], ground: (x: number, z: number)
         if (survey) {
           if (!survey.next().done) continue;
           survey = undefined;
-          fillMap(far, field.far, wide.width, wide.height);
+          map = fillLampMap(field.picture);
           more = true;
           continue;
         }
@@ -116,14 +114,9 @@ export function cityLamps(lamps: readonly Lamp[], ground: (x: number, z: number)
         if (!done) continue;
         tile = undefined;
         more = true;
-        if (!begun) {
-          begun = true;
-          fillMap(near, field.near, fieldSize, fieldSize);
-          continue;
-        }
         const [left, top] = value;
-        for (let v = 0; v < field.tile; v++) near.addUpdateRange(((top + v) * fieldSize + left) * 4, field.tile * 4);
-        near.needsUpdate = true;
+        for (let v = 0; v < field.tile; v++) map!.addUpdateRange(((top + v) * fieldSize + left) * 4, field.tile * 4);
+        map!.needsUpdate = true;
       } while (performance.now() < until);
       at[0] = x;
       at[1] = z;

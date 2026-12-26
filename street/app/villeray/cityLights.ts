@@ -22,9 +22,8 @@ export const cityLights = {
   nightNow: { value: new Float32Array([0, 0, 15, 0]) },
   /** The daylight that glass mirrors, 1 when a visit opens. The fourth is how high the lamps' light reaches. */
   dayNow: { value: new Float32Array([1, 1, 1, headHeight]) },
-  /** Where the light of the street lamps falls close by and everywhere. */
-  lampNear: { value: sharedByAll(unlit()) as T.Texture },
-  lampFar: { value: sharedByAll(unlit()) as T.Texture },
+  /** Where the light of the street lamps falls, close by and in the whole district. */
+  lampMap: { value: sharedByAll(unlit()) as T.Texture },
   /** Around where the near one is good, and how far. */
   lampAt: { value: new Float32Array([0, 0, 1, 0]) },
   /** Between the headlights of the car that someone drives, and how bright they are. */
@@ -32,22 +31,17 @@ export const cityLights = {
   /** Which way they shine, and half the distance between them. */
   beamAim: { value: new Float32Array([1, 0, 0, 0.6]) },
 };
-/** Gives a map its points. Materials hold on to the map itself, so it is filled, never replaced. */
-export function fillMap(
-  map: T.Texture,
-  data: Uint16Array<ArrayBuffer> | Uint8Array<ArrayBuffer>,
-  width: number,
-  height: number,
-) {
+/** Gives the map of the lamps its points. Materials hold on to it, so it is filled, never replaced. */
+export function fillLampMap(data: Uint16Array<ArrayBuffer>) {
+  const map = cityLights.lampMap.value;
   map.dispose();
-  map.source = new T.Source({ data, width, height });
-  map.format = data instanceof Uint16Array ? T.RGBAFormat : T.RGFormat;
-  map.type = data instanceof Uint16Array ? T.HalfFloatType : T.UnsignedByteType;
+  map.source = new T.Source({ data, width: fieldSize, height: 2 * fieldSize });
+  map.type = T.HalfFloatType;
   map.magFilter = map.minFilter = T.LinearFilter;
-  // The near one goes with the viewer like a carpet that is rolled out ahead and taken up behind.
-  map.wrapS = map.wrapT = data instanceof Uint16Array ? T.RepeatWrapping : T.ClampToEdgeWrapping;
-  map.unpackAlignment = 1;
+  // It goes with the viewer like a carpet that is rolled out ahead and taken up behind.
+  map.wrapS = T.RepeatWrapping;
   map.needsUpdate = true;
+  return map;
 }
 
 /** Reads those from any shader. Places are in the world. */
@@ -55,18 +49,22 @@ export const cityLight = /* glsl */ `
 #ifndef CITY_LIGHT
 #define CITY_LIGHT
 uniform vec4 nightNow, dayNow, lampAt, beamFrom, beamAim;
-uniform sampler2D lampNear, lampFar;
+uniform sampler2D lampMap;
 const vec3 lampColour = vec3( 1., .69, .4 );
 // The flow of the lamps' light at a place, as strong as what falls on a sheet that faces it.
 vec3 lampFlow( vec3 p ) {
   float away = max( abs( p.x - lampAt.x ), abs( p.z - lampAt.y ) );
   float near = 1. - smoothstep( lampAt.z * .82, lampAt.z, away );
-  vec4 found = near > 0. ? texture2D( lampNear, p.xz / ${fieldSize.toFixed(1)} ) : vec4( 0. );
+  vec4 found = vec4( 0. );
+  // Both halves of the map keep half a point away from each other.
+  if ( near > 0. ) {
+    vec2 at = p.xz / ${fieldSize}.;
+    found = texture2D( lampMap, vec2( at.x, clamp( fract( at.y ), .5 / ${fieldSize}., 1. - .5 / ${fieldSize}. ) * .5 ) );
+  }
   if ( near < 1. ) {
-    vec2 at = p.xz / vec2( ${wide.width * wide.step}., ${wide.height * wide.step}. ) + .5;
-    vec2 all = texture2D( lampFar, at ).rg;
+    vec2 at = p.xz / ( ${fieldSize}. * vec2( ${wide.steps.map((s) => s + ".").join()} ) ) + .5;
     // The city around the map has its lamps too, though nobody counted them.
-    vec4 far = max( abs( at.x - .5 ), abs( at.y - .5 ) ) < .5 ? vec4( 0., all.r * all.r * 2., 0., ( all.g - .5 ) * ${wide.rise}. ) : vec4( 0., .16, 0., p.y );
+    vec4 far = max( abs( at.x - .5 ), abs( at.y - .5 ) ) < .499 ? texture2D( lampMap, vec2( at.x, .5 + at.y * .5 ) ) : vec4( 0., .16, 0., p.y );
     found = mix( far, found, near );
   }
   // Nothing goes up past the lamps, which shine down only.

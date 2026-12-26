@@ -7,7 +7,7 @@ import { fieldSize, half, headOf, lampField, poolOf, wide } from "./app/villeray
 const read = (field, x, z) => {
   const at = (v) => ((Math.floor(v) % fieldSize) + fieldSize) % fieldSize;
   const i = (at(z) * fieldSize + at(x)) * 4;
-  return [0, 1, 2, 3].map((k) => DataUtils.fromHalfFloat(field.near[i + k]));
+  return [0, 1, 2, 3].map((k) => DataUtils.fromHalfFloat(field.picture[i + k]));
 };
 const settle = (field, x, z) => {
   let n = 0;
@@ -71,10 +71,12 @@ test("the wide map shows every lamp where it stands", () => {
     field = lampField([lamp], () => 5);
   for (const _ of field.survey());
   const { x, z } = headOf(lamp);
+  const { size, steps } = wide,
+    at = (n) => field.picture.subarray((fieldSize * fieldSize + n) * 4);
   let best = 0;
-  for (let i = 0; i < field.far.length / 2; i++) if (field.far[2 * i] > field.far[2 * best]) best = i;
-  assert.ok(Math.abs((best % wide.width) - (x / wide.step + wide.width / 2)) < 1.5);
-  assert.ok(Math.abs(Math.floor(best / wide.width) - (z / wide.step + wide.height / 2)) < 1.5);
-  // Beside it lies the height of the ground, which keeps the light off the roofs.
-  assert.ok(Math.abs((field.far[2 * best + 1] / 255 - 0.5) * wide.rise - 5) < 0.1);
+  for (let i = 0; i < size * size; i++) if (at(i)[1] > at(best)[1]) best = i;
+  assert.ok(Math.abs((best % size) + 0.5 - (x / steps[0] + size / 2)) < 1);
+  assert.ok(Math.abs(Math.floor(best / size) + 0.5 - (z / steps[1] + size / 2)) < 1);
+  // The height of the ground keeps the light off the roofs.
+  assert.equal(at(best)[3], half(5));
 });
