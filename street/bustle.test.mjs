@@ -1392,6 +1392,8 @@ test("a path keeps only the points where it turns, and leads the same way", () =
 });
 
 /** A car driven at people on purpose, and what becomes of them. */
+/** These are staged at one corner whose people are known, and tell how people behave and nothing of the map. */
+const staged = { skip: !pilot };
 function mown(seed, pace, seconds, pick) {
   const { all, ground, fleet } = lively(seed);
   const drive = () => {
@@ -1437,7 +1439,7 @@ function mown(seed, pace, seconds, pick) {
   return { ...seen, all, ground, me, drive };
 }
 
-test("whoever is hit by a car falls, gets up and walks on shaken", () => {
+test("whoever is hit by a car falls, gets up and walks on shaken", staged, () => {
   const { fell, knocks, figures } = mown(3, 6, 16, (f) => f.move === "walk" && f.who.age === "adult" && !f.with && !f.led);
   assert.ok(knocks.some(({ what, speed }) => what === "body" && speed > 2.4 && speed < 8.5), JSON.stringify(knocks.map((k) => k.what)));
   const [slot, shares] = [...fell][0];
@@ -1446,7 +1448,7 @@ test("whoever is hit by a car falls, gets up and walks on shaken", () => {
   assert.ok(after && !after.fall && ["bruised", "idle", "angry", "dust"].includes(after.move), after?.move);
 });
 
-test("after a hard hit someone stays on the ground, and others come to help", () => {
+test("after a hard hit someone stays on the ground, and others come to help", staged, () => {
   const { fell, knocks, figures } = mown(3, 14, 22, (f, all) =>
     f.move === "walk" && f.who.age === "adult" && !f.with && !f.led &&
     all.filter((g) => g !== f && g.move === "walk" && g.who.age !== "child" && Math.hypot(g.x - f.x, g.z - f.z) < 14).length > 1);
@@ -1459,7 +1461,7 @@ test("after a hard hit someone stays on the ground, and others come to help", ()
   assert.ok(near.some(({ move }) => ["crouch", "call", "film", "idle"].includes(move)), near.map((f) => f.move).join());
 });
 
-test("whoever sits in the street is pushed along by the next car, not driven through", () => {
+test("whoever sits in the street is pushed along by the next car, not driven through", staged, () => {
   const { all, me, drive, figures, knocks } = mown(3, 14, 12, (f) => f.move === "walk" && f.who.age === "adult" && !f.with && !f.led);
   const { slot } = knocks[0];
   const victim = () => all.figures().find((f) => f.slot === slot);
@@ -1477,7 +1479,7 @@ test("whoever sits in the street is pushed along by the next car, not driven thr
   assert.ok(figures.length);
 });
 
-test("a player on foot is run down by a car that slides, once, and the others look up", () => {
+test("a player on foot is run down by a car that slides, once, and the others look up", staged, () => {
   const { all, fleet, ground } = lively(3);
   fleet.marks = dents(16);
   const pile = pileup(fleet, ground, () => 1, all.speedOf);
