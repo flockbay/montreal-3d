@@ -329,7 +329,16 @@ float within( vec3 eye ) {
 }
 float farness( vec3 eye ) { return distance( beside( eye ), place.xyz + vec3( 0., build.y * .5, 0. ) ) / ( 1.2 + .8 * max( build.x, build.y * .4 ) ); }
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-vec3 sunWay() { mat4 m = directionalShadowMatrix[ 0 ]; return - normalize( vec3( m[ 0 ][ 2 ], m[ 1 ][ 2 ], m[ 2 ][ 2 ] ) ); }
+// Towards the sun, along which the depths of its map rise or fall.
+vec3 sunWay() {
+  mat4 m = directionalShadowMatrix[ 0 ];
+  vec3 rise = normalize( vec3( m[ 0 ][ 2 ], m[ 1 ][ 2 ], m[ 2 ][ 2 ] ) );
+  #ifdef USE_REVERSED_DEPTH_BUFFER
+  return rise;
+  #else
+  return - rise;
+  #endif
+}
 // The way out of a plant's own crown towards the sun: inside it, light is worked out from the leaves.
 vec3 wayOut( vec3 from, bool wood ) {
   vec3 radii = vec3( build.x, build.y * .44, build.x ) * 1.12;

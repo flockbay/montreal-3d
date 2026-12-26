@@ -1,4 +1,5 @@
 import * as T from "three";
+import { standsOut, type Step } from "./folds.ts";
 import { subdivide, type Vertex } from "./slabs";
 import { axisPoint, lanesOf, lengthOf, passes } from "./axes";
 import type { Point } from "./geo";
@@ -145,6 +146,13 @@ class Marks {
     this.traits.add(half(kinds[kind]), half(v), half(seed), half(w));
     return this.positions.length / 3 - 1;
   }
+  /** Raises a step of a band to where no fold of the ground stands out of it. */
+  private raise(a: number, b: number) {
+    const p = this.positions.data;
+    const corners = [a, a + 1, b, b + 1].map((i) => 3 * i);
+    const rise = standsOut(corners.map((c) => [p[c], p[c + 1] - this.lift, p[c + 2]]) as Step, this.ground);
+    if (rise > 0.001) for (const c of corners) p[c + 1] += rise;
+  }
   /** Tells of the last triangles which mark they belong to. */
   private tell(width: number, kind: Kind, x: number, z: number, under: boolean) {
     const part = {
@@ -283,6 +291,7 @@ class Marks {
           total,
           w * 2,
         );
+        if (pairs.length) this.raise(pairs[pairs.length - 1], at);
         before = at;
         pairs.push(at);
         if (u - this.marks.data[2 * pairs[0]] > stretch) finish();

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { standsOut, type Step } from "./folds.ts";
 import { emptySurface } from "./empty.ts";
 import { axisPoint, lanesOf, lengthOf, passes } from "./axes.ts";
 import type { Chore, Chores } from "./chores.ts";
@@ -262,7 +263,7 @@ export function winterStreets(
       const middles = lanesOf(right, left, main, oneway, known);
       const from = Math.max(0, a - 7),
         to = Math.min(long, b + 7),
-        parts = Math.max(1, Math.ceil((to - from) / 6));
+        parts = Math.max(1, Math.ceil((to - from) / 3));
       for (let i = 0; i <= parts; i++) {
         const s = from + ((to - from) * i) / parts;
         const at = flat.length / 3;
@@ -274,15 +275,12 @@ export function winterStreets(
           rows.push(...[0, 1, 2, 3].map((k) => middles[k] ?? 99));
         });
         if (i)
-          for (const k of [0, 1])
-            ids.push(
-              at - 3 + k,
-              at - 2 + k,
-              at + k,
-              at + k,
-              at - 2 + k,
-              at + 1 + k,
-            );
+          for (const k of [0, 1]) {
+            const step = [at - 3 + k, at - 2 + k, at + k, at + 1 + k];
+            ids.push(step[0], step[1], step[2], step[2], step[1], step[3]);
+            const rise = standsOut(step.map((v) => [flat[3 * v], flat[3 * v + 1] - 0.013, flat[3 * v + 2]]) as Step, ground);
+            for (const v of step) flat[3 * v + 1] += rise;
+          }
       }
       // The bank stands beyond the path that is ploughed for bicycles along the kerb.
       for (const [side, half, kerb] of [
