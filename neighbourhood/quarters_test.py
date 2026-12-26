@@ -6,7 +6,7 @@ import numpy as np
 import shapely as sh
 
 from neighbourhood import quarters
-from neighbourhood.quarters import FIT, STRIP, cut, entry, fits, merged, outlines
+from neighbourhood.quarters import FIT, STRIP, among_homes, cut, entry, fits, merged, outlines
 
 
 def grid(west, south, east, north, turn, wide=100, deep=250):
@@ -79,7 +79,7 @@ class City(unittest.TestCase):
             self.assertAlmostEqual(sum(p.area for p in parts), shape.area, delta=20)
 
     def test_an_entry_of_the_list_is_worked_out_from_the_outline(self):
-        found = entry("Parc-Extension")
+        found = entry("Parc-Extension", [outlines()["Parc-Extension"].representative_point().buffer(5).boundary])
         x0, y0, x1, y1 = outlines()["Parc-Extension"].bounds
         east, north = found["origin"]
         # Every map shares one lattice of 8 m.
@@ -91,11 +91,17 @@ class City(unittest.TestCase):
         self.assertNotIn("Verdun", found["boroughs"])
         json.dumps(found)
 
+    def test_a_visit_begins_among_homes_and_not_in_a_quarry(self):
+        town = [line for x in range(0, 3000, 100) for y in range(0, 3000, 100) for line in [sh.LineString([(x, y), (x + 80, y)])] if not (700 < x < 2300 and 700 < y < 2300)]
+        begins = among_homes(sh.box(0, 0, 3000, 3000), town)
+        self.assertGreater(begins.distance(sh.Point(1500, 1500)), 750)
+        self.assertLess(begins.distance(sh.Point(1500, 1500)), 1300)
+
     def test_boroughs_are_written_as_the_list_of_street_works_writes_them(self):
         with open(quarters.CITY / "works/summer/permits.csv", encoding="utf-8-sig") as rows:
             written = {row["boroughid"] for row in csv.DictReader(rows)}
         for name in ("Rosemont 2", "Le Plateau-Mont-Royal 1", "Ahuntsic 3", "Côte-des-Neiges 1"):
-            self.assertLessEqual(set(entry(name)["boroughs"]), written)
+            self.assertLessEqual(set(entry(name, [outlines()[name].representative_point().buffer(5).boundary])["boroughs"]), written)
 
 
 if __name__ == "__main__":

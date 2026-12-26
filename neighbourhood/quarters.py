@@ -230,12 +230,32 @@ def boroughs(shape):
     return list(dict.fromkeys(held[name].replace("–", "-") for away, name in near if away < STRIP and held[name]))
 
 
-def entry(name):
-    """What areas.json says of a part: its map lies around it, on the lattice that all maps share."""
+def among_homes(shape, blocks):
+    """Where a visit begins: the block nearest to the middle that has as many others around it as most have."""
+    middles = sh.line_interpolate_point(np.asarray(blocks, object), 0.5, normalized=True)
+    middles = middles[sh.contains(shape, middles)]
+    around = np.bincount(sh.STRtree(middles).query(middles, predicate="dwithin", distance=250)[0], minlength=len(middles))
+    usual = middles[around >= np.median(around)]
+    return usual[sh.distance(usual, shape.centroid).argmin()]
+
+
+def local_streets():
+    """The blocks of the streets that only lead to homes, without the lanes, ramps and private ways."""
+    import geopandas as gp
+
+    from neighbourhood.city import fetch
+
+    roads = gp.read_file(fetch("geobase", "geobase.zip")).to_crs(2950)
+    return roads[(roads.CLASSE.astype(int) == 0) & roads.TYP_VOIE.isin(["rue", "avenue"])].geometry.values
+
+
+def entry(name, blocks):
+    """What areas.json says of a part: its map lies around it, on the lattice that all maps share. `blocks` are its
+    local streets."""
     shape = outlines()[name]
     x0, y0, x1, y1 = shape.bounds
     east, north = (c + STEP * round((m - c) / STEP) for m, c in zip(((x0 + x1) / 2, (y0 + y1) / 2), LATTICE))
-    middle = shape.centroid if shape.contains(shape.centroid) else shape.representative_point()
+    middle = among_homes(shape, blocks)
     slug = plain(name)
     return {
         "slug": slug,
@@ -272,7 +292,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["cut"]:
         work_out()
     elif sys.argv[1:]:
-        print(json.dumps(entry(sys.argv[1]), ensure_ascii=False))
+        print(json.dumps(entry(sys.argv[1], local_streets()), ensure_ascii=False))
     else:
         listed = {a["quartier"]: a["slug"] for a in AREAS.values()}
         for name, shape in outlines().items():
