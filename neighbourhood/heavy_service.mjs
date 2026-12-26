@@ -158,7 +158,6 @@ export const schoolbus = {
   draw: drawSchoolbus,
   axles: [3.98, -2.5],
   hub: [3.98, 0.5, 1.03],
-  lamps: 0.99,
   shape: { roof: [-4.8, 2.6], cabin: [-4.95, 2.85], belt: 1.78, wide: 1.2, hood: 1.55, trunk: 1.78, length: 10.2, height: 3.05 },
 };
 
@@ -306,7 +305,6 @@ export const ambulance = {
   draw: drawAmbulance,
   axles: [2.36, -1.62],
   hub: [2.36, 0.39, 0.85],
-  lamps: 0.86,
   shape: { roof: [-3.0, 1.3], cabin: [-3.15, 1.6], belt: 1.9, wide: 1.13, hood: 1.15, trunk: 1.9, length: 6.6, height: 2.8 },
 };
 
@@ -471,6 +469,5 @@ export const firetruck = {
   draw: drawFiretruck,
   axles: [3.0, -2.26],
   hub: [3.0, 0.53, 1.04],
-  lamps: 1.07,
   shape: { roof: [-4.5, 4.2], cabin: [-4.7, 4.55], belt: 2.3, wide: 1.2, hood: 2.2, trunk: 2.3, length: 10.2, height: 2.95 },
 };
