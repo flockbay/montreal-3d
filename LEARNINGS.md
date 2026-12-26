@@ -9,7 +9,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Question.** In the [test on 50 homes of La Petite-Patrie](#petite-patrie-fifty), 13 of 43 readable homes were held back and three more were refused by judges. Which of these were good readings, and what shared rule tells them from the bad ones?
 
-**Inputs.** The same 50 homes with both models' readings, 260 homes of avenue Christophe-Colomb read by Sonnet afterwards, and Villeray's 3,970 readings (2,907 drawn homes) as a check. New requests: 18 to read four held-back homes a second time, and Sonnet as judge of the recovered drawings.
+**Inputs.** The same 50 homes with both models' readings, 260 homes of avenue Christophe-Colomb read by Sonnet afterwards, and Villeray's 3,970 readings (2,907 drawn homes) as a check. New requests: 18 to read four held-back homes a second time, and 40 for Sonnet to judge twenty drawings twice.
 
 **The held-back homes, by cause.**
 
@@ -45,7 +45,7 @@ Some homes count under two causes, as the two models failed on them differently.
 | Drawn, of 43 with a picture | 30 | 37 | 30 | 35 |
 | Of these, wrong against the photo | 2 | 2 | 2 | 2 |
 
-Still wrong and let through: 5855-5865 rue Saint-André with both models (a spiral stair drawn as a long straight one), 6857-6859 rue Chabot with Opus (mostly leaves, layout uncertain) and a shop front that Sonnet invented. Before, one of Opus's two was the stair of 5956-5960 avenue Christophe-Colomb, which now lands at its door. Of the fifteen drawings that Sonnet judged among the recovered and refused ones, it also refuses Opus's 6545-6547 rue des Écores for one arched window and is split over Sonnet's 6595-6597 rue des Écores for its stair. Both look right to the reviewer.
+Still wrong and let through: 5855-5865 rue Saint-André with both models (a spiral stair drawn as a long straight one), 6857-6859 rue Chabot with Opus (mostly leaves, layout uncertain) and a shop front that Sonnet invented. Before, one of Opus's two was the stair of 5956-5960 avenue Christophe-Colomb, which now lands at its door. Of the twenty drawings that Sonnet judged twice (recovered, or refused before), it also refuses Opus's 6545-6547 rue des Écores for one arched window and is split over Sonnet's 6595-6597 rue des Écores for its stair. Both look right to the reviewer.
 
 On Christophe-Colomb 19 of 260 homes were held back and 10 are now, once the gables of nine homes are measured.
 
