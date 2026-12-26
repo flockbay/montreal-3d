@@ -34,6 +34,7 @@ const ready = async (fronts) => {
   fronts.follow((x + 0.5) * size, (z + 0.5) * size, size, async () => trims);
   await new Promise((done) => setTimeout(done));
 };
+const { bends } = await import("./app/villeray/driving/bends.ts");
 const middle = ({ a, b }) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 const blow = (trim, hard, mass = 1.5) => ({ at: middle(trim), floor: 0, out: [0, 1], hard, by: { ...body(...middle(trim), 0, 2, 1, 1.4, mass), vx: 0, vz: 0 } });
 
@@ -90,4 +91,18 @@ test("a railing that stands on the ground gives way under a car", async () => {
   assert.ok(post.standing());
   post.fell({ ...blow(trims.list[0], 9), frail: post });
   assert.ok(!post.standing());
+});
+test("a hard blow bends a stair, which stays and is straight again in a new game", async () => {
+  const stairs = bends(),
+    fronts = frontTrims(new Material(), stairs),
+    breaks = breaker(heap());
+  await ready(fronts);
+  const hand = trims.list.find((t) => t.kind === "hand");
+  fronts.smash(blow(hand, 5), breaks);
+  assert.equal(stairs.count.value, 0, "a light one leaves it");
+  fronts.smash(blow(hand, 11), breaks);
+  assert.equal(stairs.count.value, 1);
+  assert.ok(stairs.pushes[0].z < -0.1 && stairs.pushes[0].z > -0.31, "away from the car, not far");
+  breaks.mend();
+  assert.equal(stairs.count.value, 0);
 });

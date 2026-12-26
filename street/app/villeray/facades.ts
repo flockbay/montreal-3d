@@ -4,6 +4,7 @@ import type { Sight } from "./sight.ts";
 import { finest } from "./light.ts";
 import { fineness, pixelAt } from "./pieces.ts";
 import { once } from "./uploads.ts";
+import { bends } from "./driving/bends.ts";
 import { takeSnow } from "./snowfall.ts";
 import { frontShrubs } from "./driving/frontShrubs.ts";
 import { frontTrims } from "./driving/frontTrims.ts";
@@ -465,16 +466,17 @@ export function frontages(
   if (masonry) takeSnow(masonry, snow);
   const painted = (side: T.Side) =>
     takeSnow(new T.MeshLambertMaterial({ vertexColors: true, side }), snow);
-  const solid = takeSnow(enamel(new T.MeshLambertMaterial()), snow);
+  const bent = bends();
+  const solid = bent.take(takeSnow(enamel(new T.MeshLambertMaterial()), snow));
   const looks: Record<string, T.Material> = {
     solid,
     masonry: masonry ?? solid,
     paths: painted(T.FrontSide),
-    treads: painted(T.DoubleSide),
+    treads: bent.take(painted(T.DoubleSide)),
     both: painted(T.DoubleSide),
   };
   const torn = yardFences(looks.treads),
-    trims = frontTrims(looks.treads),
+    trims = frontTrims(looks.treads, bent),
     shrubs = frontShrubs();
   // Leaves of the shrubs along the fronts, once the gardens have grown them.
   let foliage: { shape: T.BufferGeometry; leaves: T.Material } | undefined,

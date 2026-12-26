@@ -3,6 +3,7 @@ import type { Loose } from "../facades.ts";
 import { surfaces } from "../tiles.ts";
 import type { Trim, Trims } from "../trims.ts";
 import type { Rows } from "../yardBars.ts";
+import { bentBy, type Bends } from "./bends.ts";
 import type { Breaker } from "./breaking.ts";
 import type { Fronts } from "./frontSolids.ts";
 import { merged } from "./merged.ts";
@@ -31,7 +32,7 @@ export type Blow = { at: [x: number, z: number]; floor: number; out: [x: number,
  * Windows, doors, railings and posts of the homes, which a car takes with it when it runs into the
  * front. The house itself stands.
  */
-export function frontTrims(material: T.Material) {
+export function frontTrims(material: T.Material, stairs?: Bends) {
   const unit = new T.BoxGeometry();
   const meshes = new Map<T.InstancedMesh, Rows>(),
     looks = new Map<string, Look>();
@@ -182,6 +183,10 @@ export function frontTrims(material: T.Material) {
     /** Takes off what a blow against a house reaches. Returns what gave way, for the ear and the dust. */
     smash({ at, floor, out, hard, by }: Blow, breaker: Breaker, luck: () => number = Math.random): Broken[] {
       const broken: Broken[] = [];
+      const deep = bentBy(hard, by.mass);
+      // The railing goes, and what it stood on is pushed in.
+      if (stairs && deep && squares.some(({ list }) => list.some((t) => t.kind === "hand" && away(t, at) < 0.9)))
+        breaker.bend({}, stairs.push(at[0], floor + 0.45, at[1], [-out[0], -out[1]], deep));
       for (const square of squares)
         for (const trim of square.list) {
           if (trim.foot - floor > reach || trim.top - floor < 0.1) continue;
