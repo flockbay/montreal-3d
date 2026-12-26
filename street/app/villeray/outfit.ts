@@ -700,7 +700,7 @@ export function outfit(snow: { value: number }) {
   }
   /** Draws only what the camera sees, and what the fronts do not bring. */
   function look(sight: Sight, fronts: Fronts) {
-    shared.share = fronts.passing?.share ?? 1;
+    shared.share = fronts.passing()?.share ?? 1;
     const stirs = fronts.stirs();
     if (looked === sight.turn && stirred === stirs) return;
     looked = sight.turn;

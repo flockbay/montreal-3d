@@ -449,7 +449,7 @@ type Form = "outline" | "plain" | "full";
 /** Whether a square of homes is drawn in full. */
 export type Whole = "no" | "coming" | "yes" | "leaving";
 /** The fronts, as far as others have to know them. */
-export type Fronts = { passing?: Pick<Crossing, "share">; stirs: () => number; whole: (square: string) => Whole };
+export type Fronts = { passing: () => Pick<Crossing, "share"> | undefined; stirs: () => number; whole: (square: string) => Whole };
 /** Metres that a square goes beyond its reach before it is plainer again. */
 const slack = 24;
 /** The most squares that change at a time. */
@@ -596,7 +596,7 @@ export function frontages(
   /** Gives squares another form: at once where nobody looks, and a few at a time elsewhere. Says whether some still wait. */
   function change(due: [block: Block, form: Form][]) {
     const seen = due.filter(([block, form]) => {
-      if (crossings && block.form && inSight(block)) return true;
+      if (crossings && partsOf(block, block.form).length && inSight(block)) return true;
       show(block, form);
       return false;
     });
@@ -855,9 +855,7 @@ export function frontages(
         )),
     look,
     /** What the squares that change share the picture by. */
-    get passing() {
-      return passing?.crossing;
-    },
+    passing: () => passing?.crossing,
     stirs: () => stirs,
     /** Whether a square brings the balconies of its homes itself. */
     whole(square: string): Whole {

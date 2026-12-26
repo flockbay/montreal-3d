@@ -35,7 +35,7 @@ test("what is in the picture is always seen, what lies behind is not", () => {
 });
 
 // No front brings anything itself.
-const alone = { stirs: () => 0, whole: () => "no" };
+const alone = { passing: () => undefined, stirs: () => 0, whole: () => "no" };
 test("vents behind the camera only cast shadows", () => {
   const things = outfit({ value: 0 });
   things.keep(
@@ -72,7 +72,7 @@ test("the balconies of a square give way as its fronts come, and come back when 
   sight.update(camera);
   let state = "no",
     stirs = 0;
-  const fronts = { passing: { share: 0.25 }, stirs: () => stirs, whole: (square) => (square === "0/-1" ? state : "no") };
+  const fronts = { passing: () => ({ share: 0.25 }), stirs: () => stirs, whole: (square) => (square === "0/-1" ? state : "no") };
   const counts = (now) => {
     state = now;
     stirs++;
