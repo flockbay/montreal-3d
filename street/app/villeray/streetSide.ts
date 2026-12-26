@@ -288,12 +288,13 @@ export function streetSide(
     );
     road = roadworks(
       life,
-      ground,
+      heights,
       () => free.map(([x, z, h]): [number, number, number] => [x, z, h]),
       snow,
       scans,
       phone,
       work,
+      signal,
     );
     // The squares close by first, and the others as soon as someone looks.
     await road.follow(first ?? [0, 0], 0, first ? 120 : Infinity);
