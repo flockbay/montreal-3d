@@ -72,6 +72,16 @@ class HouseLaneTest(unittest.TestCase):
         hidden["edges"]["right"] = hidden["edges"]["left"] + 3 * HOUSE["scale"]
         self.assertAlmostEqual(true_lanes([*homes, (119, home(119), hidden)], roofs)[119], 0.9, delta=0.04)
 
+    def test_a_tower_behind_its_wider_base_takes_the_height_on_the_map(self):
+        # The laser sees two roofs over one address, so it gives none.
+        homes = [(n, home(n), seen(1)) for n in range(101, 115, 2)] + [("tower", home(121), seen(1.24))]
+        roofs = {h["name"]: HOUSE["height"] - 0.3 for key, h, _ in homes if key != "tower"}
+        found = true_lanes(homes, roofs)
+        self.assertAlmostEqual(found["tower"], 1.24, delta=0.06)
+        self.assertAlmostEqual(found[101], 1, delta=0.02)
+        homes[-1] = ("tower", {**home(121), "height": HOUSE["height"] * 1.4}, homes[-1][2])
+        self.assertAlmostEqual(true_lanes(homes, roofs)["tower"], 1, delta=0.02)
+
     def test_homes_share_a_ground_line_whatever_the_drive(self):
         size = {"size": [900, 900]}
         level = hd.street_level({"a": HOUSE | size}, {"a": seen(1)})
