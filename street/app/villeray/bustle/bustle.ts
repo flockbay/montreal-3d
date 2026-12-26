@@ -551,8 +551,8 @@ export function* gathered(
       shapes = all;
       if (how) falls.learn(how);
     },
-    /** Lays out the sidewalks that life needs to begin around a place. */
-    settle: (x: number, z: number) => ways.laid(x, z, strollers),
+    /** Lays out the sidewalks that life needs to begin around a place, and those across the streets where they end. */
+    settle: (x: number, z: number) => ways.laid(x, z, strollers + 80),
     /** Life begins around a place. */
     start(x: number, z: number, driven?: number) {
       if (started) return;
