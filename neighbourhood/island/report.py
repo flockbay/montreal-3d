@@ -12,7 +12,7 @@ import numpy as np
 import shapely as sh
 
 from neighbourhood.island import buildings, land
-from neighbourhood.island.frame import PUBLIC, WORK
+from neighbourhood.island.frame import DRAFT, WORK
 
 
 def inside(tree, shape):
@@ -67,13 +67,13 @@ def show(rows):
 if __name__ == "__main__":
     rows = build()
     found = {"places": rows}
-    index = PUBLIC / "index.json"
+    index = DRAFT / "index.json"
     if index.exists():
         tiles = json.loads(index.read_text())
         for kind in ("near", "middle"):
             sizes = np.array([t[2] for t in tiles[kind]["tiles"]]) / 1000
             found[kind] = {"tiles": len(sizes), "MB": round(float(sizes.sum() / 1000), 1), "median KB": round(float(np.median(sizes)), 1), "over 60 KB": int((sizes > 60).sum()), "largest KB": round(float(sizes.max()), 1)}
-        found["far KB"] = (PUBLIC / "far.bin").stat().st_size // 1000
+        found["far KB"] = (DRAFT / "far.bin").stat().st_size // 1000
     (WORK / "report.json").write_text(json.dumps(found, indent=1, ensure_ascii=False))
     show(rows)
     print({k: v for k, v in found.items() if k != "places"})

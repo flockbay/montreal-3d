@@ -291,14 +291,14 @@ ${noise}` +
         // Turned, so that the squares of the noise do not weave a cloth.
         vec2 turned = place * mat2( .8, .6, -.6, .8 );
         float broad = patchy( place * .021 ) * .6 + patchy( place * .09 ) * .4, fine = .3 + .4 * ( patchy( turned * .9 ) * .5 + patchy( place * 3.1 ) * .5 );
-        vec3 grass = mix( vec3( .066, .084, .032 ), vec3( .1, .108, .048 ), broad ) * mix( 1., .75 + .5 * fine, near );
+        vec3 grass = mix( vec3( .051, .084, .03 ), vec3( .077, .107, .045 ), broad ) * mix( 1., .75 + .5 * fine, near );
         // Between houses lie lawns, drives, sheds and what grows.
         float worn = smoothstep( .35, .8, patchy( turned * .16 + 7. ) * .6 + patchy( place * .047 ) * .4 );
         vec3 garden = mix( grass * .92, vec3( .16, .15, .135 ) * mix( 1., .85 + .3 * fine, near ), .5 * worn );
         vec3 asphalt = vec3( .066, .066, .069 ) * ( .85 + .3 * broad ) * mix( 1., .85 + .3 * fine, near );
         vec3 slab = vec3( .3, .29, .27 ) * ( .88 + .2 * broad ) * mix( 1., .92 + .16 * fine, near );
         vec3 tone = yard * garden + road * asphalt + walk * slab + paved * ( asphalt * 1.35 + .012 ) + park * grass * 1.04 + bare * vec3( .25, .225, .185 ) * ( .8 + .3 * fine ) + path * vec3( .22, .205, .18 );
-        ${leaves ? "tone = mix( tone, vec3( .018, .028, .008 ) * ( .7 + .6 * patchy( place * .12 ) ), ( 1. - snow ) * ( 1. - wet ) * .85 * smoothstep( .05, .8, texture2D( leaves, spot ).r ) );" : ""}
+        ${leaves ? "tone = mix( tone, vec3( .015, .028, .009 ) * ( .7 + .6 * patchy( place * .12 ) ), ( 1. - snow ) * ( 1. - wet ) * .85 * smoothstep( .05, .8, texture2D( leaves, spot ).r ) );" : ""}
         ${leaves ? "tone = mix( tone, vec3( .25, .235, .215 ) * ( .8 + .4 * patchy( place * .02 ) ), ( 1. - wet ) * .8 * texture2D( leaves, spot ).g );" : ""}
         // Ploughs clear the streets and the sidewalks, and leave a little of it.
         float cleared = road * .86 + walk * .6 + paved * .7;
@@ -343,7 +343,8 @@ export function dressingLook(snow: { value: number }) {
         vec3 tone = paint;
         if ( stuff == ${glsl(stuffs.rail)} ) {
           float along = dot( spot.xz, normalize( vec2( - facing.z, facing.x ) ) ) / .12, wide = fwidth( along );
-          float haze = fract( 52.98 * fract( dot( gl_FragCoord.xy, vec2( .0671, .00584 ) ) ) );
+          // From afar a share of the points is missing, others in each of the pictures that a still view is made of.
+          float haze = dot2( spot.xz * 7.3 + spot.y * 3.1 );
           if ( wide < .5 ? abs( fract( along ) - .5 ) > .15 : haze > .3 ) discard;
         }
         // Paint wears off under wheels.
@@ -437,10 +438,10 @@ export function crowns(tile: Tile, level: (x: number, z: number) => number, snow
             // How far off the middle of a twig lies, in metres.
             vec3 off = abs( thread - .5 ) * length( fwidth( leaf ) ) / max( fwidth( thread ), 1e-5 );
             float twig = min( off.x * .5, min( off.y, off.z * 1.6 ) );
-            float haze = fract( 52.98 * fract( dot( gl_FragCoord.xy, vec2( .0671, .00584 ) ) ) );
+            float haze = dot2( leaf.xz * 7.3 + leaf.y * 3.1 );
             if ( close_ > .5 ? twig > .035 : haze > .2 + .3 * leaves_ ) discard;
           }
-          vec3 green = mix( vec3( .026, .042, .014 ), vec3( .068, .088, .03 ), leaves_ ) * diffuseColor.g;
+          vec3 green = mix( vec3( .021, .042, .014 ), vec3( .053, .087, .031 ), leaves_ ) * diffuseColor.g;
           if ( diffuseColor.b > .5 ) green = mix( vec3( .02, .04, .022 ), vec3( .05, .075, .045 ), leaves_ );
           diffuseColor.rgb = mix( mix( green, vec3( .16, .14, .125 ), bare ), vec3( .7, .75, .82 ), snow * step( .5, diffuseColor.b ) * .6 * smoothstep( .2, .7, over ) );
           if ( trunk ) diffuseColor.rgb = vec3( .085, .068, .055 );

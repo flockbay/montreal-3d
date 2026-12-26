@@ -19,7 +19,8 @@ WEST, NORTH, EAST, SOUTH = -15, -10, 7, 9
 
 RUNS = ROOT / "runs/areas/island"
 WORK = Path(os.environ.get("ISLAND_WORK", RUNS / "work"))
-PUBLIC = Path(os.environ.get("ISLAND_PUBLIC", ROOT / "street/public/island"))
+# Where the files for the page are made, until `publish` gives them out.
+DRAFT = Path(os.environ.get("ISLAND_DRAFT", RUNS / "draft"))
 
 # Boroughs and municipalities, by the words that name their files. Each has its own elevation files.
 PARTS = {

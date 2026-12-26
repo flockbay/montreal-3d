@@ -12,6 +12,7 @@ import type { Lamp } from "./lampField.ts";
 import { labelAnchors, merged, middleOf, type Candidates, type NamedStreet } from "./streetNames.ts";
 import { unpacked } from "./unpacked.ts";
 import type { Standing as Street } from "./island/dressing.ts";
+import { clear, furnish, type Furnished, type Furnishers } from "./island/furnish.ts";
 import { buildingLook, crowns, dressingLook, geometryOf, groundLook } from "./island/looks.ts";
 import { boroughs, gazetteer, type Boroughs } from "./island/places.ts";
 import { levelAt, plans, shownParts, type Part, type Shape } from "./island/shapes.ts";
@@ -102,7 +103,8 @@ type Up = {
   wood?: { mesh: T.InstancedMesh; places: Float32Array; tones: Float32Array; homes: Uint8Array };
   /** What stands along its streets, while someone is close. */
   dressed?: { mesh: T.Mesh; parts: Part[] };
-  street?: Furnished;
+  /** Its streets in the metres of the page. */
+  street?: Furnished & { names: Candidates[] };
   outlines?: Outlines;
   squares?: Map<string, number[]>;
   known: Map<number, Standing>;
@@ -115,17 +117,6 @@ type Up = {
   replaced: Set<number>;
 };
 const cell = 64;
-/** The streets of a tile in the metres of the page, and what of them stands. */
-type Furnished = {
-  cars: Car[];
-  lamps: Lamp[];
-  names: Candidates[];
-  parked: Set<Car>;
-  leave: ((which: (car: Car) => boolean) => void)[];
-  lit: Lamp[];
-  darken?: () => void;
-};
-
 /**
  * The whole island in light tiles: finer ones around the viewer, coarser ones beyond, and one file
  * for all the rest. What belongs to a part of the city that stands in detail is left out.
@@ -148,11 +139,7 @@ export async function openCity(
     poised: (part: T.Object3D) => Promise<void>;
     /** Something came or went, which casts shadows or not. */
     changed: (shadows: boolean) => void;
-    /** Parks cars among those of the whole city. Gives a way to take some of them away. */
-    park: (cars: Car[]) => (which: (car: Car) => boolean) => void;
-    /** Lights lamps, and gives a way to put them out. */
-    light: (lamps: Lamp[]) => () => void;
-  },
+  } & Furnishers,
 ) {
   const reach = phone ? { near: 600, middle: 2600 } : { near: 1000, middle: 5000 };
   // Metres up to which the streets are dressed, the ground is painted finely and trees have boughs.
@@ -269,20 +256,6 @@ export async function openCity(
     tile.squares = undefined;
   }
   const free = (x: number, z: number) => !detailed.some(({ heights }) => owns(heights, x, z));
-  /** Parks the cars and lights the lamps of a tile where no detailed part of the city does. */
-  function furnish({ street }: Up) {
-    if (!street) return;
-    for (const leave of street.leave) leave(([x, z]) => !free(x, z));
-    const now = new Set(street.cars.filter(([x, z]) => free(x, z))),
-      more = [...now].filter((car) => !street.parked.has(car));
-    if (more.length) street.leave.push(park(more));
-    street.parked = now;
-    const lit = street.lamps.filter(([x, z]) => free(x, z));
-    if (lit.length === street.lit.length) return;
-    street.darken?.();
-    street.darken = lit.length ? light(lit) : undefined;
-    street.lit = lit;
-  }
   /** Gives a picture of the ground to the graphics chip, in place of the one before. */
   function show(cover: T.Texture, picture: ImageBitmap) {
     cover.dispose();
@@ -369,8 +342,7 @@ export async function openCity(
     tile.cover.dispose();
     tile.wood?.mesh.dispose();
     undress(tile);
-    for (const leave of tile.street?.leave ?? []) leave(() => true);
-    tile.street?.darken?.();
+    if (tile.street) clear(tile.street);
     relieve(tile, false);
   }
   /** Tells the coarser tile that a finer one took over a square of it, or left it. */
@@ -447,7 +419,7 @@ export async function openCity(
     arrange(tile);
     up.set(key, tile);
     // Cars and lamps ask how high the ground is, which this tile knows from now on.
-    furnish(tile);
+    if (tile.street) furnish(tile.street, free, { park, light });
     group.add(tile.group);
     relieve(tile, true);
     changed(kind === "near");
@@ -584,7 +556,7 @@ export async function openCity(
       const other = [...before, ...now].filter((one) => before.includes(one) !== now.includes(one));
       for (const tile of up.values()) if (other.some(({ heights }) => touches(heights, ...tile.corner, ...(plans[tile.kind].size as Point)))) {
         arrange(tile);
-        furnish(tile);
+        if (tile.street) furnish(tile.street, free, { park, light });
       }
       looked = "";
       changed(true);

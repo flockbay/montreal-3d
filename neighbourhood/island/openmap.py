@@ -45,7 +45,7 @@ def kind_of_area(tags):
         return "lots"
     if tags.get("landuse") in ("industrial", "railway", "port", "commercial", "retail", "quarry", "construction") or tags.get("aeroway") in ("aerodrome", "apron", "helipad"):
         return "yards"
-    if tags.get("aeroway") in ("runway", "taxiway") or tags.get("highway") in ("pedestrian", "service") or tags.get("man_made") in ("bridge", "pier"):
+    if tags.get("aeroway") in ("runway", "taxiway") or tags.get("highway") in ("pedestrian", "service") or tags.get("man_made") == "pier":
         return "squares"
     return None
 

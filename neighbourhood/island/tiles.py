@@ -20,7 +20,7 @@ import numpy as np
 import shapely as sh
 
 from neighbourhood.island import buildings, land
-from neighbourhood.island.frame import E, EAST, FAR, N, NEAR, NODE, NORTH, PUBLIC, SOUTH, WEST, WORK
+from neighbourhood.island.frame import DRAFT, E, EAST, FAR, N, NEAR, NODE, NORTH, SOUTH, WEST, WORK
 
 MAGIC = 0x314C494D
 # Drawn one over the other in this order.
@@ -366,7 +366,7 @@ def build():
     limits = buildings.agglomeration()
     index = {"origin": [E, N], "zero": 50, "node": NODE, "quarters": buildings.quarters()[0], "corner": [WEST * FAR, NORTH * FAR], "farStep": FAR_STEP, "farCells": [(EAST - WEST) * FAR // FAR_STEP, (SOUTH - NORTH) * FAR // FAR_STEP]}
     for name, size, make in (("near", NEAR, island.near), ("middle", FAR, island.middle_tile)):
-        folder = PUBLIC / f"{name}.part"
+        folder = DRAFT / f"{name}.part"
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
         began, rows = time.time(), []
@@ -377,14 +377,14 @@ def build():
             top = np.cumsum(np.asarray(lists["heights"])[:, 0])[:, None] + np.cumsum(np.asarray(lists["heights"])[:, 1:], 1)
             high = max([0, *(np.asarray(lists["floor"]) + np.asarray(lists["tall"]) + np.asarray(lists["rise"]))]) / 10
             rows.append([i, j, len(content), int(np.floor(top.min() / 100)), int(np.ceil(max(top.max() / 100, high)))])
-        shutil.rmtree(PUBLIC / name, ignore_errors=True)
-        folder.rename(PUBLIC / name)
+        shutil.rmtree(DRAFT / name, ignore_errors=True)
+        folder.rename(DRAFT / name)
         index[name] = {"size": size, "tiles": rows}
         sizes = np.array([r[2] for r in rows]) / 1000
         print(name, len(rows), "tiles", f"{sizes.sum() / 1000:.1f} MB, middle one {np.median(sizes):.0f} KB, largest {sizes.max():.0f} KB, {time.time() - began:.0f} s", flush=True)
-    (PUBLIC / "far.bin").write_bytes(packed(island.far()))
-    (PUBLIC / "index.json").write_text(json.dumps(index, separators=(",", ":"), ensure_ascii=False))
-    print("far", (PUBLIC / "far.bin").stat().st_size // 1000, "KB")
+    (DRAFT / "far.bin").write_bytes(packed(island.far()))
+    (DRAFT / "index.json").write_text(json.dumps(index, separators=(",", ":"), ensure_ascii=False))
+    print("far", (DRAFT / "far.bin").stat().st_size // 1000, "KB")
 
 
 if __name__ == "__main__":
@@ -392,8 +392,8 @@ if __name__ == "__main__":
         kind, i, j = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
         island = Island()
         content = packed(island.near(i, j) if kind == "near" else island.middle_tile(i, j))
-        (PUBLIC / kind).mkdir(parents=True, exist_ok=True)
-        (PUBLIC / kind / f"{i}_{j}.bin").write_bytes(content)
+        (DRAFT / kind).mkdir(parents=True, exist_ok=True)
+        (DRAFT / kind / f"{i}_{j}.bin").write_bytes(content)
         print(len(content))
     else:
         build()

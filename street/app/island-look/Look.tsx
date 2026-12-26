@@ -11,8 +11,9 @@ import { dressing } from "../villeray/island/dressing";
 import { buildingLook, crowns, dressingLook, geometryOf, groundLook } from "../villeray/island/looks";
 import { bodies, decks, ground, levelAt, plans, shownParts, type Plan, type Shape } from "../villeray/island/shapes";
 import { tileOf, unzipped, type Index } from "../villeray/island/tiles";
+import version from "../villeray/island/version.json";
 
-const folder = "/island/";
+const folder = `/island/${version.folder}/`;
 
 async function show(canvas: HTMLCanvasElement) {
   const params = new URLSearchParams(location.search);

@@ -19,6 +19,7 @@ import { countsDown, facing as counting, leaning, turns } from "./depths";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
 import { openCity, type OpenCity } from "./openCity";
+import island from "./island/version.json";
 import { areaOf, areas, plotOf, plots, startOf, type Area, type Plot, type Whereabouts } from "./place";
 import { zonesOf, type ZoneThere } from "./neighbours";
 import { filesOf, quarter, type Quarter, type Stage, type View } from "./quarter";
@@ -2240,7 +2241,7 @@ export async function start(
       return file.ok ? file.json() : undefined;
     });
     signal.throwIfAborted();
-    return openCity("/island", { snow, phone, signal, poised, changed: cityChanged, park: life.parkBeyond, light: life.lightBeyond });
+    return openCity("/island/" + island.folder, { snow, phone, signal, poised, changed: cityChanged, park: life.parkBeyond, light: life.lightBeyond });
   };
   function cityChanged(shadows: boolean) {
     if (city) standAgain();

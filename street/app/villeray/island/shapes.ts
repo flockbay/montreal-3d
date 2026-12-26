@@ -406,8 +406,27 @@ export function levelAt(
         at(i, j + 1) * (1 - s);
 }
 
-/** Decks of bridges and viaducts: a slab with sides, and a pillar wherever it is high above the ground. */
-export function decks(tile: Tile, { unit }: Plan): Shape {
+/** The place half way along a line. */
+function halfway(x: ArrayLike<number>, z: ArrayLike<number>): [number, number] {
+  const long = (i: number) => Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]);
+  let left = 0;
+  for (let i = 1; i < x.length; i++) left += long(i) / 2;
+  for (let i = 1; i < x.length; i++) {
+    const step = long(i);
+    if (step && left <= step) {
+      const t = left / step;
+      return [x[i - 1] + (x[i] - x[i - 1]) * t, z[i - 1] + (z[i] - z[i - 1]) * t];
+    }
+    left -= step;
+  }
+  return [x[0], z[0]];
+}
+
+/**
+ * Decks of bridges and viaducts: a slab with sides, and a pillar wherever it is high above the ground.
+ * The detailed areas have none of their own, so no quarter owns them.
+ */
+export function decks(tile: Tile, { size, unit, finer }: Plan): Shape {
   const position: number[] = [],
     normal: number[] = [],
     look: number[] = [],
@@ -433,13 +452,22 @@ export function decks(tile: Tile, { unit }: Plan): Shape {
   };
   const quad = (a: number, b: number, c: number, d: number) =>
     index.push(a, b, c, a, c, d);
-  const order = Array.from(tile.deckPoints.keys()).sort(
-    (a, b) =>
-      keyOf(0, tile.deckHome[a], tile.deckTouch[a]) -
-      keyOf(0, tile.deckHome[b], tile.deckTouch[b]),
-  );
   const first = new Uint32Array(tile.deckPoints.length + 1);
   tile.deckPoints.forEach((n, i) => (first[i + 1] = first[i] + n));
+  const across = finer ? Math.ceil(size[0] / finer) : 1;
+  /** The finer tile that has the deck too: the one around its middle. */
+  const squareOf = (k: number) => {
+    if (!finer) return 0;
+    const [x, z] = halfway(
+      tile.deckX.subarray(first[k], first[k + 1]),
+      tile.deckZ.subarray(first[k], first[k + 1]),
+    ).map((v) => Math.max(0, Math.floor((v * unit) / finer)));
+    return Math.min(across - 1, x) + across * z;
+  };
+  const keys = Array.from(tile.deckPoints.keys(), (k) =>
+    keyOf(squareOf(k), 0, 0),
+  );
+  const order = Array.from(keys.keys()).sort((a, b) => keys[a] - keys[b]);
   for (const k of order) {
     const start = index.length;
     const from = first[k],
@@ -504,9 +532,9 @@ export function decks(tile: Tile, { unit }: Plan): Shape {
         }
       }
     }
-    const key = keyOf(0, tile.deckHome[k], tile.deckTouch[k]),
+    const key = keys[k],
       before = parts.at(-1);
-    if (before && keyOf(0, before.home, before.touch) === key)
+    if (before && keyOf(before.square, 0, 0) === key)
       before.count += index.length - start;
     else parts.push(partOf(key, start, index.length - start));
   }

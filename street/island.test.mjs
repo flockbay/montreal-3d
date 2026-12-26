@@ -87,6 +87,20 @@ test("a deck hangs together, faces up and stands on pillars where it is high", (
   assert.ok(shape.low < 1);
 });
 
+test("a deck stays where a detailed area stands, which has none of its own", () => {
+  const shape = decks({ ...tile, deckHome: tile.deckHome.map(() => 5), deckTouch: tile.deckTouch.map(() => 3) }, near);
+  assert.deepEqual(shownParts(shape.parts, new Set([3, 5])), [[0, shape.index.length]]);
+});
+
+test("a deck of a coarse tile leaves when the finer tile around its middle stands", () => {
+  // 100 m long from the second square of 512 m into the third, most of it in the third.
+  const one = { deckPoints: Uint16Array.of(2), deckX: Int16Array.of(10000, 11000), deckZ: Int16Array.of(6000, 6000), deckY: Int16Array.of(80, 80), deckRise: Uint8Array.of(0, 0), deckKind: Uint8Array.of(0), deckWidth: Uint8Array.of(60), deckHome: Uint8Array.of(0), deckTouch: Uint8Array.of(0) };
+  const shape = decks({ ...tile, ...one }, plans.middle);
+  const none = new Set();
+  assert.equal(shownParts(shape.parts, none, new Set([0, 1, 5])).length, 1);
+  assert.equal(shownParts(shape.parts, none, new Set([6])).length, 0);
+});
+
 test("the ground is painted from the lowest to the uppermost, holes left open", () => {
   const said = [];
   const brush = new Proxy({}, {

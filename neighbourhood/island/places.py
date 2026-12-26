@@ -21,7 +21,7 @@ import pyogrio
 import shapely as sh
 
 from neighbourhood.island import buildings, land
-from neighbourhood.island.frame import E, EAST, FAR, N, NORTH, PUBLIC, SOUTH, WEST
+from neighbourhood.island.frame import DRAFT, E, EAST, FAR, N, NORTH, SOUTH, WEST
 
 STEP = 64
 # Between two house numbers that are kept, the others lie at most so many metres from the line.
@@ -95,7 +95,7 @@ def build():
     shapes = limits.geometry.values
     wide, deep = (EAST - WEST) * FAR // STEP, (SOUTH - NORTH) * FAR // STEP
     grid = features.rasterize(zip(shapes, range(1, len(names) + 1)), (deep, wide), transform=from_origin(E + WEST * FAR, N - NORTH * FAR, STEP, STEP), dtype="u1")
-    (PUBLIC / "places.json").write_text(json.dumps({"names": names, "corner": [WEST * FAR, NORTH * FAR], "step": STEP, "wide": wide, "runs": runs(grid)}, ensure_ascii=False, separators=(",", ":")))
+    (DRAFT / "places.json").write_text(json.dumps({"names": names, "corner": [WEST * FAR, NORTH * FAR], "step": STEP, "wide": wide, "runs": runs(grid)}, ensure_ascii=False, separators=(",", ":")))
 
     _, axes = land.kept("streets")
     lines = sh.from_wkb(axes["shape"])
@@ -128,8 +128,8 @@ def build():
                 lots = whole(thinned(np.column_stack([rows["number"][close], at[:, 0] - E, N - at[:, 1]])))
         streets.append([name, int(where), int(np.bincount(axes["class"][members]).argmax()), [whole(p) for p in paths], lots])
     body = gzip.compress(json.dumps(streets, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0)
-    (PUBLIC / "streets.bin").write_bytes(body)
-    print(len(names), "places,", (PUBLIC / "places.json").stat().st_size // 1000, "KB;", len(streets), "streets,", sum(len(s[4]) // 3 for s in streets), "numbers kept of", matched, "matched among", len(found), "-", len(body) // 1000, "KB")
+    (DRAFT / "streets.bin").write_bytes(body)
+    print(len(names), "places,", (DRAFT / "places.json").stat().st_size // 1000, "KB;", len(streets), "streets,", sum(len(s[4]) // 3 for s in streets), "numbers kept of", matched, "matched among", len(found), "-", len(body) // 1000, "KB")
 
 
 if __name__ == "__main__":

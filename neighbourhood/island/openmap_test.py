@@ -16,6 +16,10 @@ class OpenMap(unittest.TestCase):
         self.assertEqual([f.area for f in found], [50 * 20 - 100])
 
 
+    def test_the_outline_of_a_bridge_is_no_ground(self):
+        said = [{"man_made": "bridge", "layer": "1"}, {"man_made": "pier"}, {"highway": "pedestrian"}]
+        self.assertEqual([openmap.kind_of_area(t) for t in said], [None, "squares", "squares"])
+
     def test_an_empty_shop_is_no_shop(self):
         said = [{"shop": "books"}, {"shop": "vacant"}, {"amenity": "cafe"}, {"amenity": "bench"}, {}]
         self.assertEqual([openmap.is_shop(t) for t in said], [True, False, True, False, False])
