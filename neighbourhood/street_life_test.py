@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 import shapely as sh
 
-from neighbourhood.street_life import Line, Street, asphalt, bearing, one_way_lanes, park, parking, rectangle, right_of
+from neighbourhood.street_life import Line, Street, along_traffic, asphalt, bearing, one_way_lanes, park, parking, rectangle, right_of
 
 
 class StreetGeometryTest(unittest.TestCase):
@@ -21,6 +21,15 @@ class StreetGeometryTest(unittest.TestCase):
         x0, z0, x1, z1 = box.bounds
         self.assertAlmostEqual(x1 - x0, 1.8, delta=0.35)
         self.assertAlmostEqual(z1 - z0, 4.6, delta=0.35)
+
+    def test_a_way_drawn_against_its_traffic_is_turned_around(self):
+        way = dict(id=1, nodes=[7, 8, 9], track=np.array([[0.0, 0.0], [5.0, 0.0], [9.0, 1.0]]), tags={"highway": "residential", "oneway": "-1", "cycleway:left": "track", "sidewalk:both": "yes"})
+        turned = along_traffic(way)
+        self.assertEqual(turned["nodes"], [9, 8, 7])
+        np.testing.assert_array_equal(turned["track"], [[9, 1], [5, 0], [0, 0]])
+        self.assertEqual(turned["tags"], {"highway": "residential", "oneway": "yes", "cycleway:right": "track", "sidewalk:both": "yes"})
+        straight = way | {"tags": {"highway": "residential", "oneway": "yes"}}
+        self.assertIs(along_traffic(straight), straight)
 
     def test_a_boulevard_ends_at_its_median_and_nobody_parks_there(self):
         # Heading east: sidewalk 5 m to the right (south), asphalt ends 4 m to the left.
