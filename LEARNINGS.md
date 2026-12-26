@@ -52,6 +52,22 @@ What the houses hide is not drawn ([`screened.ts`](street/app/villeray/screened.
 - *A freeze for good.* Numbers that changed between their upload and the moment they were let go of could never be sent, and every later frame failed. They now stay until the chip has their last version.
 - *Lesson.* Walks that began inside the park never showed it. Checks of what depends on an earlier look have to begin somewhere else.
 
+<a id="gradual-detail"></a>
+
+## 2026-12-26 | Can finer shapes take over without being seen, at the same frame rate?
+
+**Question.** Xavier saw houses and cars jump to a more detailed shape as he came close.
+
+**Method.** The same view was drawn just before and after every switch, and the dots that changed were counted. A finer shape now [takes over in shares of each pixel](street/app/villeray/crossings.ts): the picture already keeps four samples per pixel, so the coming shape gets one, two, three and then all of them in 420 ms, and the leaving one exactly the others. That needs no other shader program, no sorting and no noise. At most 16 cars and three squares of fronts are drawn twice at a time, nearest first. A level holds until the distance is 12 % past its limit, and limits grow with the size of the picture. Balconies leave with the plain front that they belong to. Trees turn leaf by leaf over a band four times as wide.
+
+**Outcome.** The worst switches were a phone's cars losing wheels and grille at 15 m (0.62 % of the picture at once) and whole squares of fronts (up to 1.7 %). On the same walk, pictures with a jump of over 0.05 % went from 8 to 2 beside homes, from 14 to 3 on a shop street and from 21 to 16 beside Parc Jarry, on desktop in winter. On a phone they hardly changed, 22 to 21 and 4 to 3, but the largest jump on the shop street halved. Four runs of each build, in turns: 53.3 frames a second before and 53.0 after on desktop at a sharpness of 0.81 and 0.77, 43.8 and 43.0 in the phone profile. The phone holds 2 MB more JavaScript memory and 4 MB more in buffers. No program is made for it during a drive.
+
+**What failed first.** Finest cars from 11 m, and fronts drawn in full 60 m further ahead of a car, cost a quarter of the sharpness on desktop. A finest car weighs 84,000 triangles, so its limit went back to 9 m. The first comparison blamed trees that were only swaying to another clock: the wind has to stand still in both pictures.
+
+**Limitations.** Each frame costs the processor about 0.6 ms more. The walks stand still between pictures, so they do not show how late a busy phone gets its fronts. Cars and people of the traffic differ between two films. No real phone was tried.
+
+**Next test.** Xavier drives the same streets and says what he still sees change.
+
 <a id="knocked-over"></a>
 ## 2026-12-25 | Can people in the street be knocked over by a car, and be believed?
 
