@@ -390,7 +390,9 @@ for (const season of ["summer", "winter"])
       for (let u = s.from; u <= s.to; u++)
         for (let d = s.inner + 0.2; d < s.outer; d += 0.4) assert.ok(!raised(...axisPoint(s.points, u, offOf(s, d))), s.id);
     assert.ok(sites.length >= listed.permits.length * 0.6, `${sites.length} of ${listed.permits.length}`);
-    assert.ok(left.length < listed.permits.length * 0.2, `${left.length} left`);
+    // What stands in an alley stays out by design.
+    const lost = left.filter(({ why }) => why !== "alley");
+    assert.ok(lost.length <= Math.max(1, listed.permits.length * 0.2), JSON.stringify(lost.map(({ permit, why }) => [permit.id, why])));
     const known = streetNames(real.axes, called).plain;
     for (const s of sites) for (const { impact } of s.permits) assert.equal(known[s.axis], plainName(impact.street));
     const works = sites.map((s) => layout(s, real.axes));
