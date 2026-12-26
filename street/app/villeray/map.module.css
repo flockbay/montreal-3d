@@ -624,6 +624,108 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
+/* A small car from above, whose parts turn amber and then red. */
+.damage {
+  flex: none;
+  width: 22px;
+  height: 34px;
+  margin-right: 8px;
+  fill: none;
+  stroke: #173e3799;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  animation: arrive 0.3s;
+}
+.damage [data-bad] {
+  fill: none;
+  stroke: #173e3759;
+}
+.damage path[data-bad="0"] {
+  stroke: none;
+}
+.damage [data-bad="1"] {
+  stroke: #b97a12;
+}
+.damage rect[data-bad="1"] {
+  fill: #eab14d;
+}
+.damage [data-bad="2"] {
+  stroke: #a32a1c;
+}
+.damage path[data-bad="1"],
+.damage path[data-bad="2"] {
+  stroke-width: 2.2;
+}
+.damage rect[data-bad="2"] {
+  fill: #d8432f;
+}
+.map > .dead {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  bottom: max(150px, calc(126px + env(safe-area-inset-bottom)));
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  padding: 8px 8px 8px 16px;
+  border-radius: 15px;
+  background: #10231fd9;
+  color: #fffdf4;
+  font-size: 15px;
+  animation: arrive 0.4s;
+}
+.dead strong {
+  margin-right: 6px;
+  font-weight: 650;
+}
+.map > .dead button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #fffdf41f;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+.dead kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  font: inherit;
+}
+.dead kbd.sign {
+  border: 0;
+}
+@media (pointer: coarse) {
+  .map > .dead {
+    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 284px);
+    padding-top: 11px;
+  }
+  .dead strong {
+    flex-basis: 100%;
+    margin: 0;
+    text-align: center;
+  }
+  .dead kbd:not(.sign) {
+    display: none;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
 .dash button {
   padding: 0 14px;
   white-space: nowrap;

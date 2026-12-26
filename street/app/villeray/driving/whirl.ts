@@ -10,7 +10,10 @@ const looks: Record<Kind, [number, number, number, number, string]> = {
   breath: [0.1, 0.85, 0.3, 1.5, "#dfe5ec"],
   steam: [0.1, 0.6, 0.3, 1.7, "#d9dde0"],
   fumes: [0.12, 0.95, 0.42, 2.3, "#26272a"],
+  flame: [0.17, 0.05, 0.9, 0.5, "#ff8a2a"],
 };
+/** How much brighter than its colour a flame shines by itself. */
+const blaze = 5;
 
 /** Smoke, dust, snow and the marks of tyres, drawn in two calls. */
 export function whirl(phone: boolean) {
@@ -79,13 +82,16 @@ export function whirl(phone: boolean) {
         return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
       }
       ` +
-      s.fragmentShader.replace(
+      s.fragmentShader
+        // Only flames have a colour beyond white, which is their own light.
+        .replace("#include <emissivemap_fragment>", "if(tint.r>1.01) totalEmissiveRadiance+=tint;")
+        .replace(
         "#include <map_fragment>",
         `
         float round_=1.-dot(inPuff,inPuff);
         if(round_<=0.||thick<=.002) discard;
         float torn=lump(inPuff*2.1+seed*37.)*.65+lump(inPuff*4.7+seed*91.)*.35;
-        diffuseColor=vec4(tint,thick*round_*smoothstep(.36,.95,torn+round_*.3)*smoothstep(0.,.22,above));`,
+        diffuseColor=vec4(min(tint,vec3(1.)),thick*round_*smoothstep(.36,.95,torn+round_*.3)*smoothstep(0.,.22,above));`,
       );
   };
   cloud.customProgramCacheKey = () => "whirl";
@@ -162,8 +168,9 @@ export function whirl(phone: boolean) {
     born.setXYZW(n, ...at, clock.value);
     way.setXYZW(n, ...go, life * vary);
     growth.setXYZW(n, from, to * vary, dense * Math.min(1, strength), Math.random());
-    const { r, g, b } = colours[kind];
-    hue.setXYZ(n, r, g, b);
+    const { r, g, b } = colours[kind],
+      shine = kind === "flame" ? 1 + blaze : 1;
+    hue.setXYZ(n, r * shine, g * shine, b * shine);
     for (const a of [born, way, growth, hue]) {
       a.addUpdateRange(n * a.itemSize, a.itemSize);
       a.needsUpdate = true;

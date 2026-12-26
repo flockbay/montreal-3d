@@ -1,3 +1,6 @@
+import { builds, type Build } from "./builds.ts";
+import { faultless, kerbed, wound, type Faults } from "./faults.ts";
+
 /** How many points of a car are remembered along it, upwards and across. */
 export const grid = { long: 12, tall: 4, wide: 6 } as const;
 /** The furthest that a point can move, in metres, which is 127 in the record. */
@@ -28,6 +31,8 @@ export type Harm = {
   bent: number;
   /** Metres that its front, back, right and left are pushed in. */
   crush: Float32Array;
+  /** What broke behind the metal. */
+  faults: Faults;
 };
 type Size = readonly [long: number, wide: number, tall: number];
 
@@ -63,7 +68,7 @@ export function dents(cars: number) {
             marks.mend(other);
             break;
           }
-      r = { slot: free.pop()!, harm: { total: 0, front: 0, bent: 0, crush: new Float32Array(4) } };
+      r = { slot: free.pop()!, harm: { total: 0, front: 0, bent: 0, crush: new Float32Array(4), faults: faultless() } };
     } else records.delete(car);
     records.set(car, r);
     return r;
@@ -115,7 +120,7 @@ export function dents(cars: number) {
     any: () => records.size > 0,
     /** Every damaged car. */
     each: () => records.entries() as Iterable<[number, { harm: Harm }]>,
-    hit(car: number, [long, half, tall]: Size, blow: Blow) {
+    hit(car: number, [long, half, tall]: Size, blow: Blow, build: Build = builds.sedan) {
       const { dx, dz, speed, share, flat, round } = blow;
       const deep = crumple(speed) * Math.min(1, share * 1.2) * (round ? 1.35 : 1);
       if (deep <= 0) return;
@@ -153,7 +158,12 @@ export function dents(cars: number) {
           }
       r.harm.total = Math.min(1, r.harm.total + Math.max(0, speed - 1.5) * 0.045 * share);
       weigh(r);
+      wound(r.harm.faults, blow, [long, half], build);
       version++;
+    },
+    /** A wheel goes over a kerb at so many metres per second. */
+    kerb(car: number, wheel: number, pace: number, build: Build) {
+      if (Math.abs(pace) > 13) kerbed(record(car).harm.faults, wheel, pace, build);
     },
     /** Rubs off paint on a line along a side. */
     scrape(car: number, [long, half, tall]: Size, x0: number, z0: number, x1: number, z1: number, much: number) {

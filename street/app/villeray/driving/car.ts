@@ -28,7 +28,22 @@ export type Controls = {
   /** What gives the gas: a trigger is followed at once, a key opens it quickly, a button under a thumb gently. */
   press?: "trigger" | "key" | "thumb";
 };
+/** What damage leaves of a car, as shares of what it had. */
+export type Limp = {
+  running: boolean;
+  power: number;
+  brakes: number;
+  hold: [front: number, rear: number];
+  /** What holds it back, in metres per second squared. */
+  drag: number;
+  /** The gear that it cannot leave, or 0. */
+  stuck: number;
+  /** How much of the push goes to the front wheels. */
+  front: number;
+};
 export type Driven = Body & {
+  /** Only for a car that something is wrong with. */
+  limp?: Limp;
   build: Build;
   /** From axle to axle. */
   base: number;
@@ -195,14 +210,16 @@ function throttle(b: Driven, gas: number, press: Controls["press"], dt: number) 
 function pullOf(b: Driven, gas: number, ahead: number, backing: boolean, dt: number) {
   const { power, back, shift, gears } = b.build,
     { tops } = drivetrain(b.build);
+  const { limp } = b;
   if (backing || ahead < -0.5) b.gear = -1;
+  else if (limp?.stuck) b.gear = limp.stuck;
   else if (b.gear < 0) b.gear = 1;
   const span = () => (b.gear < 0 ? back / 3.6 : tops[b.gear - 1]);
   const pace = Math.abs(ahead) + b.wheelspin;
   const share = () => pace / span();
   b.shifting = Math.max(0, b.shifting - dt);
   b.settled += dt;
-  if (b.gear > 0 && !b.shifting && b.settled > 0.55) {
+  if (b.gear > 0 && !limp?.stuck && !b.shifting && b.settled > 0.55) {
     // A light foot changes up early, a braking one never. Flooring it calls
     // for a lower gear. Wheels that spin are no reason to change.
     const up =
@@ -215,6 +232,11 @@ function pullOf(b: Driven, gas: number, ahead: number, backing: boolean, dt: num
     }
   }
   const electric = gears === 1;
+  if (limp && !limp.running) {
+    b.turns = towards(b.turns, 0, dt * 2600);
+    b.load = towards(b.load, 0, dt * 9);
+    return 0;
+  }
   // The clutch slips while the car sets off.
   const pulling = gas > 0 && !b.shifting;
   const turns = Math.max(
@@ -225,7 +247,7 @@ function pullOf(b: Driven, gas: number, ahead: number, backing: boolean, dt: num
   b.load = towards(b.load, pulling ? gas : 0, dt * 9);
   if (!pulling) return 0;
   // A strong engine answers the first half of the pedal gently.
-  const strength = (gas ** (power / b.mass > 120 ? 1.6 : 1) * power) / b.mass;
+  const strength = ((gas ** (power / b.mass > 120 ? 1.6 : 1) * power) / b.mass) * (limp?.power ?? 1);
   if (electric)
     return share() > 1 ? 0 : (strength / Math.max(even, pace)) * (b.gear < 0 ? -0.7 : 1);
   const force = (strength * 1.2 * torque(Math.max(0.3, share()))) / span();
@@ -234,7 +256,7 @@ function pullOf(b: Driven, gas: number, ahead: number, backing: boolean, dt: num
 
 /** One short step of a car with someone at the wheel. */
 export function drive(b: Driven, to: Controls, on: Footing, dt: number) {
-  const { build, base } = b;
+  const { build, base, limp } = b;
   let [ahead, left] = speeds(b);
   steerTo(b, to, ahead, left, dt);
   const backing = to.pedal < 0 && ahead < 0.6;
@@ -242,7 +264,7 @@ export function drive(b: Driven, to: Controls, on: Footing, dt: number) {
   b.braking = (to.pedal < 0 && !backing) || against;
   const gas = throttle(b, b.braking ? 0 : Math.abs(to.pedal), to.press, dt);
   const drivePush = pullOf(b, gas, ahead, backing, dt);
-  const brake = b.braking ? build.brakes * on.grip * Math.abs(to.pedal) * -Math.sign(ahead) : 0;
+  const brake = b.braking ? build.brakes * (limp?.brakes ?? 1) * on.grip * Math.abs(to.pedal) * -Math.sign(ahead) : 0;
 
   const nose = base * build.nose,
     tail = base - nose;
@@ -280,12 +302,13 @@ export function drive(b: Driven, to: Controls, on: Footing, dt: number) {
   // With the wheel held into a slide and the throttle open, the rear tyres spin on and hold less.
   const loose = Math.min(1, b.whirl[1] / 3);
   const kept = gas > 0.6 && Math.abs(rearAngle) > 0.12 && rearAngle * b.hand < 0;
-  const frontHold = mu * frontLoad,
-    rearHold = mu * rearLoad * (kept ? 0.8 : 1);
+  const frontHold = mu * frontLoad * (limp?.hold[0] ?? 1),
+    rearHold = mu * rearLoad * (kept ? 0.8 : 1) * (limp?.hold[1] ?? 1);
   // The rear wheels brake less, which keeps the tail in line.
   const rearBrake = (0.7 * rearLoad) / gravity;
   // Backwards the weight leaves the rear wheels. All four help then, so that any car backs up willingly.
-  const share = backing ? clamp(build.front, 0.5, 0.62) : build.front;
+  const front = limp?.front ?? build.front;
+  const share = backing ? clamp(front, 0.5, 0.62) : front;
   const frontPush = drivePush * share,
     rearPush = drivePush * (1 - share);
   // Someone who turns and pushes with the same wheels keeps a little for the bend.
@@ -347,9 +370,9 @@ export function drive(b: Driven, to: Controls, on: Footing, dt: number) {
   left += (b.spin * tail - left) * settle;
 
   const pace = Math.abs(ahead);
-  const free = !to.pedal && !to.handbrake;
+  const free = (!to.pedal || limp?.running === false) && !to.handbrake;
   const resist =
-    (0.25 + (free ? 0.75 : 0) + on.drag) * Math.min(1, pace * 2) +
+    (0.25 + (free ? 0.75 : 0) + on.drag + (limp?.drag ?? 0)) * Math.min(1, pace * 2) +
     drivetrain(build).air * pace * pace +
     (to.handbrake && !locked ? 6 : 0);
   if (pace > 0.4 || to.pedal) ahead -= gravity * on.slope * dt;
