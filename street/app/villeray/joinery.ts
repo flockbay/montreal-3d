@@ -69,7 +69,7 @@ function around(polygons: Polygons, x: number, z: number) {
 
 // Project the polygon boundaries into the façade frame. A ray beginning
 // inside the sidewalk has no yard, even if it next hits the opposite curb.
-function firstContact(polygons: Polygons, frame: T.Matrix4, u: number) {
+export function firstContact(polygons: Polygons, frame: T.Matrix4, u: number) {
   const [ux, , uz, , , , , , vx, , vz, , ox, , oz] = frame.elements;
   let first = Infinity;
   const px = ox + u * ux,
