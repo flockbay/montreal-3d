@@ -1617,6 +1617,7 @@ export async function start(
   /** Readies what a car can meet and break, a little at a time. */
   async function equip(roads: DrivenTown, street: NonNullable<ReturnType<typeof life.street>>) {
     const turn = breath();
+    await turn.take();
     roads.ask((i, j) =>
       crew.solids(i, j).then(({ walls, yards, posts }) => ({ posts, walls: [...walls, ...architecture.fences(yards, wreck!.breaker)] })),
     );
