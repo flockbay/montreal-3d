@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { body, coast, drive, driven, speeds } from "./app/villeray/driving/car.ts";
 import { obstacles } from "./app/villeray/driving/obstacles.ts";
-import { solidPosts } from "./app/villeray/driving/posts.ts";
+import { trunks } from "./app/villeray/driving/posts.ts";
 import { lowPlants, paceLost, paceToBreak, squash, sway, topple } from "./app/villeray/driving/timber.ts";
 
 const road = { grip: 1, drag: 0, slope: 0 };
@@ -43,6 +43,12 @@ test("a thicker tree takes more speed to break, and an old one never does", () =
   assert.ok(old.hits[0].hard > 10, "it is felt by the tree");
   for (let g = 3; g < 30; g++) assert.ok(paceToBreak(g + 1) >= paceToBreak(g));
   assert.ok(paceLost(20) > paceLost(6));
+  // Weight counts: a truck fells what stops a small car.
+  assert.ok(paceToBreak(20, 6.5) < paceToBreak(20, 1.6) && paceToBreak(20, 1.6) < paceToBreak(20, 1.1));
+  assert.equal(paceToBreak(25, 1.6), Infinity);
+  assert.ok(paceToBreak(25, 2.75) < 15 && paceToBreak(25, 14) < 7);
+  assert.equal(paceToBreak(40, 14), Infinity);
+  assert.ok(paceLost(20, 6.5) < paceLost(20, 1.6));
 });
 test("a car that only leans on a young tree is held by it", () => {
   const { car, hits } = meetTree(12, 1.2);
@@ -73,8 +79,7 @@ test("traffic pushed into a young tree breaks it too", () => {
   assert.ok(town.struck()[0].broken);
 });
 test("trees bring their girth along to the solid posts", () => {
-  const none = { lamps: [], poles: [], signals: [], hydrants: [], post: [], buses: [] };
-  const posts = [...solidPosts(none, [[1, 2, 4], [3, 4, 0.01], [5, 6, 12]], [5, 5, 40])];
+  const posts = [...trunks([[1, 2, 4], [3, 4, 0.01], [5, 6, 12]], [5, 5, 40])];
   assert.deepEqual(posts.map((p) => p[3]), [{ index: 0, girth: 5 }, { index: 2, girth: 40 }]);
 });
 

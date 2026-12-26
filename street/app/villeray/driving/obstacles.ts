@@ -1,7 +1,7 @@
 import type { Point } from "../geo";
 import { rounds, snag, type Body } from "./car.ts";
 import { outline, touches, trace, type Outline, type Touch, type Touches } from "./contact.ts";
-import { baysIn, breaksAt, slowedBy, strengths, type Broken, type Frail } from "./strength.ts";
+import { baysIn, breaksAt, slowedBy, strengths, type Broken, type Frail, type Strength } from "./strength.ts";
 import { paceLost, paceToBreak } from "./timber.ts";
 
 /** A tree among the posts: its number and the thickness of its trunk in centimetres. */
@@ -64,7 +64,7 @@ export function obstacles() {
   let broken: Broken[] = [];
   /** A felled tree, or something that is not there at this time of year. */
   const gone = (p: Post) =>
-    felled.has(p) || (torn.size > 0 && p[5] !== undefined && torn.has(p[5])) || p[4]?.() === false;
+    felled.has(p) || (torn.size > 0 && p[5] !== undefined && torn.has(p[5])) || p[4]?.() === false || p[5]?.standing?.() === false;
   /** A wall that is not there, or no more. */
   const down = (w: Wall) =>
     (torn.size > 0 && (torn.has(w) || (w[4] !== undefined && torn.has(w[4])))) ||
@@ -78,9 +78,9 @@ export function obstacles() {
     const pace = Math.hypot(b.vx, b.vz),
       away = Math.hypot(x - u, z - v) || 1;
     const into = -(b.vx * (x - u) + b.vz * (z - v)) / away;
-    if (into <= 0 || Math.max(into, pace * 0.6) < paceToBreak(tree.girth)) return;
+    if (into <= 0 || Math.max(into, pace * 0.6) < paceToBreak(tree.girth, b.mass)) return;
     felled.add(post);
-    const lost = Math.min(pace * 0.6, paceLost(tree.girth));
+    const lost = Math.min(pace * 0.6, paceLost(tree.girth, b.mass));
     hits.push({ ...tree, broken: true, hard: into, by: { ...b } });
     snag(b, [u, v], lost);
     return lost;
@@ -96,7 +96,7 @@ export function obstacles() {
     const frail = w[4]!,
       strength = strengths[frail.stuff],
       { x, z, hard } = hardest(list, first);
-    if (hard < breaksAt(strength, b.mass)) return;
+    if (hard < breaksAt(strength, b.mass)) return dent(b, frail, [x, z], hard);
     const [ax, az, bx, bz] = w,
       length = Math.hypot(bx - ax, bz - az),
       many = frail.bay ? baysIn(length, frail.bay) : 1;
@@ -126,12 +126,19 @@ export function obstacles() {
     snag(b, [x, z], lost);
     return lost;
   }
+  /** Keeps a hit that something withstands with a dent. */
+  function dent(b: Body, frail: Frail, at: Point, hard: number) {
+    const { dents } = strengths[frail.stuff] as Strength;
+    if (dents === undefined || hard < breaksAt({ energy: dents }, b.mass)) return;
+    broken.push({ frail, from: at, to: at, at, hard, by: { ...b }, dented: true });
+  }
   /** Knocks over something that stands by itself. */
   function topple(b: Body, post: Post, touch: Touch) {
     const frail = post[5]!,
       strength = strengths[frail.stuff];
     const pace = Math.max(touch.hard, Math.hypot(b.vx, b.vz) * 0.6);
-    if (touch.hard <= 0 || pace < breaksAt(strength, b.mass)) return;
+    if (touch.hard <= 0) return;
+    if (pace < breaksAt(strength, b.mass)) return dent(b, frail, [post[0], post[1]], touch.hard);
     felled.add(post);
     if (frail.whole) torn.add(frail);
     const at: Point = [post[0], post[1]];
@@ -177,6 +184,25 @@ export function obstacles() {
       from(ax + ex * on, az + ez * on, room);
     }
     return [x, z];
+  }
+  /** How far a straight line goes before a wall ends it, as a share of its length. */
+  function look(from: Point, to: Point, skips: (w: Wall) => boolean) {
+    let share = 1;
+    const dx = to[0] - from[0],
+      dz = to[1] - from[1];
+    const k = key(Math.floor(from[0] / cell), Math.floor(from[1] / cell));
+    for (const w of walls.get(k) ?? []) {
+      if (skips(w) || down(w)) continue;
+      const [ax, az, bx, bz] = w;
+      const ex = bx - ax,
+        ez = bz - az;
+      const cross = dx * ez - dz * ex;
+      if (Math.abs(cross) < 1e-9) continue;
+      const t = ((ax - from[0]) * ez - (az - from[1]) * ex) / cross,
+        s = ((ax - from[0]) * dz - (az - from[1]) * dx) / cross;
+      if (t > 0 && t < share && s >= 0 && s <= 1) share = t;
+    }
+    return share;
   }
   return {
     outline(ring: Point[]) {
@@ -272,24 +298,9 @@ export function obstacles() {
     /** The nearest place with so much room around it for someone on foot, whom low barriers stop too. */
     hold: (x: number, z: number, room: number) => roomAt(x, z, room, kneeHigh),
     /** How far a straight look goes before a wall ends it, as a share of its length. */
-    sight(from: Point, to: Point, onFoot = false) {
-      let share = 1;
-      const dx = to[0] - from[0],
-        dz = to[1] - from[1];
-      const k = key(Math.floor(from[0] / cell), Math.floor(from[1] / cell));
-      for (const w of walls.get(k) ?? []) {
-        if (overlooked(w[4]) || down(w) || (onFoot && w[5])) continue;
-        const [ax, az, bx, bz] = w;
-        const ex = bx - ax,
-          ez = bz - az;
-        const cross = dx * ez - dz * ex;
-        if (Math.abs(cross) < 1e-9) continue;
-        const t = ((ax - from[0]) * ez - (az - from[1]) * ex) / cross,
-          s = ((ax - from[0]) * dz - (az - from[1]) * dx) / cross;
-        if (t > 0 && t < share && s >= 0 && s <= 1) share = t;
-      }
-      return share;
-    },
+    sight: (from: Point, to: Point, onFoot = false) => look(from, to, (w) => overlooked(w[4]) || (onFoot && w[5] === true)),
+    /** The same up to the first house, over everything that gives way or is climbed. */
+    house: (from: Point, to: Point) => look(from, to, (w) => w[4] !== undefined || w[5] === true),
   };
 }
 export type Obstacles = ReturnType<typeof obstacles>;

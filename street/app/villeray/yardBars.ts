@@ -48,6 +48,19 @@ export function fenceBars({ p, q, kind, tall, color }: YardRun, from = 0, to = 1
       color,
     ]);
   };
+  if (kind === "low_wall") {
+    // Slabs of a wall with a coping, as long as they fit.
+    const n = Math.max(1, Math.ceil((run * (to - from)) / 1.5));
+    for (let i = 0; i < n; i++) {
+      const place = (h: number, high: number, wide: number) =>
+        new T.Matrix4()
+          .makeScale((run * (to - from)) / n, high, wide)
+          .premultiply(new T.Matrix4().makeRotationY(turn))
+          .setPosition(...at(from + ((to - from) * (i + 0.5)) / n, h));
+      bars.push([place(tall / 2 - 0.1, tall + 0.2, 0.2), color], [place(tall + 0.03, 0.06, 0.27), "#c2bbad"]);
+    }
+    return bars;
+  }
   const within = (t: number) => t >= from - 1e-6 && t <= to + 1e-6;
   const white = kind === "picket_fence";
   const posts = Math.max(1, Math.round(run / 2));

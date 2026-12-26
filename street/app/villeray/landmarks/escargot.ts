@@ -1,7 +1,7 @@
 import type { Site } from "./index.ts";
 import { facade, holes, ribbon, strip } from "./frontage.ts";
 import { between, reach, rect, type Finish, type Frame, type Kit, type P2, type P3 } from "./kit.ts";
-import { door, flatRoof, letters, vent } from "./parts.ts";
+import { door, flatRoof, letters, stretches, vent } from "./parts.ts";
 
 const brick: Finish = ["brick", "#695d54"];
 const soldier: Finish = ["brick", "#64534a"];
@@ -36,9 +36,8 @@ function canopy(kit: Kit, line: P2[]) {
 /** Coloured boards with round heads that close off the terrace. */
 function fence(kit: Kit, line: P2[]) {
   let k = 0;
-  line.slice(1).forEach((q, i) => {
-    const p = line[i],
-      l = reach(p, q),
+  for (const [p, q] of stretches(line, 2)) kit.fence(p, q, 1.1, "boards", () => {
+    const l = reach(p, q),
       wall = between(p, q);
     const [y0, y1] = [kit.ground(...p), kit.ground(...q)];
     if (kit.far) return kit.panel(wall, rect(0, y0, l, y0 + 1.1), pickets[0]);

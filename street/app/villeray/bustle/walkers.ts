@@ -1,5 +1,5 @@
 import type { Point } from "../geo.ts";
-import { walkLeft } from "./lights.ts";
+import { blind, walkLeft } from "./lights.ts";
 import { onWay, type Footway, type Footways, type Onward } from "./footways.ts";
 import { turnBetween } from "./path.ts";
 import type { Round } from "./traffic.ts";
@@ -80,7 +80,7 @@ export function walkers(
   function crosses({ way, pace }: Walker, back: boolean, clock: number, rounds: Round[]) {
     const { turn, group } = way.across!;
     const long = way.path.long;
-    if (turn) return walkLeft(turn, 1 - group, clock) > long / (pace * 1.1);
+    if (turn && !blind(turn)) return walkLeft(turn, 1 - group, clock) > long / (pace * 1.1);
     const [ax, az] = onWay(way, 0, back),
       [bx, bz] = onWay(way, long, back);
     return rounds.every((r) => {

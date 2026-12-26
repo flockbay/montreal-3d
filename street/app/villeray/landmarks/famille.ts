@@ -11,7 +11,7 @@ import {
   type P2,
   type P3,
 } from "./kit.ts";
-import { box, cross, handrail, letters, parapet, pave, plot, row, shell, steps, vent } from "./parts.ts";
+import { box, cross, handrail, letters, parapet, pave, plot, row, shell, steps, stretches, vent } from "./parts.ts";
 
 const brick: Finish = ["brick", "#654f45"];
 const siding: Finish = ["paint", "#a9a198"];
@@ -492,17 +492,17 @@ function tower(kit: Kit) {
 /** The low iron fence around the garden at the corner. */
 function fence(kit: Kit) {
   if (kit.far) return;
-  const line: P2[] = [[-19.4, 15.2], [-19.4, 23.6], [-14.6, 23.6]];
-  for (let i = 0; i < 2; i++) {
-    const [p, q] = [line[i], line[i + 1]];
+  for (const [p, q] of stretches([[-19.4, 15.2], [-19.4, 23.6], [-14.6, 23.6]], 2.1)) {
     const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
     const at = (s: number, y: number): P3 => {
       const [a, b] = [p[0] + ((q[0] - p[0]) * s) / l, p[1] + ((q[1] - p[1]) * s) / l];
       return [a, kit.ground(a, b) + y, b];
     };
-    for (const y of [0.15, 0.85, 1.05]) kit.tube([at(0, y), at(l / 2, y), at(l, y)], 0.02, iron, 4);
-    row(0, l, 2.1, (s) => kit.tube([at(s, 0), at(s, 1.2)], 0.035, iron, 6), true);
-    if (kit.fine) row(0, l, 0.14, (s) => kit.tube([at(s, 0.15), at(s, 1.12)], 0.01, iron, 3));
+    kit.fence(p, q, 1.1, "iron", () => {
+      for (const y of [0.15, 0.85, 1.05]) kit.tube([at(0, y), at(l, y)], 0.02, iron, 4);
+      for (const s of [0, l]) kit.tube([at(s, 0), at(s, 1.2)], 0.035, iron, 6);
+      if (kit.fine) row(0, l, 0.14, (s) => kit.tube([at(s, 0.15), at(s, 1.12)], 0.01, iron, 3));
+    });
   }
 }
 

@@ -32,7 +32,7 @@ const { sites } = await from("landmarks/sites");
 const { stations, layout, stationPosts } = await from("stationPlan");
 const { gardens } = await from("gardens");
 const { signPlan } = await from("signPosts");
-const { sidewalkThings, solidPosts } = await from("driving/posts");
+const { sidewalkThings, trunks } = await from("driving/posts");
 const { siteSolids } = await from("driving/siteSolids");
 const { yardFences } = await from("driving/yardFences");
 const { fittingSolids, parkSolids } = await from("driving/parkSolids");
@@ -307,7 +307,7 @@ export function standing(map) {
     for (const p of posts) (p[5] ? frail : solid).post(p);
   };
   for (const b of data.buildings) for (const ring of b.rings) solid.outline(ring);
-  add({ posts: solidPosts(life, data.trees, forest.records.map(([, girth]) => girth)) });
+  add({ posts: trunks(data.trees, forest.records.map(([, girth]) => girth)) });
   add(sidewalkThings({ ...life, signs: plan.posts }));
   add({ posts: stationPosts(() => false) });
   const any = (stuff, tall) => ({ stuff, tall, fell() {} });
@@ -319,7 +319,7 @@ export function standing(map) {
     line.flatMap((_, i) => (i % 2 || i < 2 || Math.hypot(line[i] - line[i - 2], line[i + 1] - line[i - 1]) < 0.02
       ? [] : [{ kind, h, a: [line[i - 2], line[i - 1]], b: [line[i], line[i + 1]] }])));
   const spots = Object.entries(parks.items).flatMap(([kind, sites]) => sites.map((site) => ({ kind, site })));
-  add(parkSolids({ runs, spots, shelters: parks.shelters }, {}, {}));
+  add(parkSolids({ runs, spots, shelters: parks.shelters.map(([, , , ring]) => ({ ring })) }, {}, {}));
   add(fittingSolids(items, () => {}));
   for (const [kind, draw] of Object.entries(play.playthings))
     for (const row of items[kind] ?? []) {
@@ -329,7 +329,10 @@ export function standing(map) {
       draw(s, row);
       add(traced(s.position, undefined, () => level));
     }
-  for (let i = -26; i < 26; i++) for (let j = -23; j < 23; j++) add(siteSolids(i, j, 80, data.heights));
+  for (let i = -26; i < 26; i++) for (let j = -23; j < 23; j++) {
+    const { walls, posts, fences: iron } = siteSolids(i, j, 80, data.heights);
+    add({ posts, walls: [...walls, ...iron.map(({ line, tall, stuff }) => [...line, { stuff, tall }])] });
+  }
   const fences = yardFences(new T.MeshLambertMaterial());
   const squares = new Set(drawn.map((d) => [0, 1].map((k) => Math.floor((d.a[k] + d.b[k]) / 160)).join()));
   for (const key of squares) {
@@ -338,7 +341,7 @@ export function standing(map) {
     const { walls, yards } = frontSolids(own, step, data, step);
     add({ walls: [...walls, ...fences.walls(yards, {})] });
   }
-  const loose = Object.keys(light).flatMap((kind) => life[kind].map(([x, z]) => [x, z, light[kind].radius]));
+  const loose = Object.keys(light).flatMap((kind) => (life[kind] ?? []).map(([x, z]) => [x, z, light[kind].radius]));
   return { solid, frail, loose, low: gardens(data, forest, undefined, [...drawn.flatMap((d) => d.hedges ?? []), ...map.hedges]).low };
 }
 

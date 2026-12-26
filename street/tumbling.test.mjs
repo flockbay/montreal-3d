@@ -52,3 +52,21 @@ test("sixty pieces in the air take little time", () => {
   assert.ok(each < 0.6, `${each} ms`);
   console.log(`# ${each.toFixed(3)} ms a frame`);
 });
+
+test("a heavy tub is shoved along the ground where a chair flies off", () => {
+  const thrown = (weight) => {
+    let far = 0,
+      high = 0;
+    for (let seed = 1; seed < 20; seed++) {
+      const luck = dice(seed * 99),
+        p = piece([0, 0.3, 0], [0.35, 0.3, 0.35]);
+      launch(p, Object.assign(body(-2, 0, 0, 2.3, 0.9), { vx: 11 }), 11, luck, weight);
+      for (let t = 0; t < 6 && flyOn(p, 1 / 60, 0); t += 1 / 60) high = Math.max(high, p.at[1]);
+      far += Math.hypot(p.at[0], p.at[2]) / 19;
+    }
+    return { far, high };
+  };
+  const [chair, tub] = [thrown(0.006), thrown(0.25)];
+  assert.ok(tub.far > 0.5 && tub.far < chair.far * 0.5, `${tub.far} and ${chair.far} m`);
+  assert.ok(tub.high * 2 < chair.high, `${tub.high} and ${chair.high} m`);
+});

@@ -592,7 +592,17 @@ export function hedge(kit: Kit, line: P2[], w: number, h: number, f: Finish) {
 export function pickets(kit: Kit, line: P2[], h: number, f: Finish, every = 0.14) {
   if (kit.far) return;
   const stand = ([u, v]: P2): P3 => [u, kit.ground(u, v), v];
-  handrail(kit, line.map(stand), h, f, { every: 2.2, bars: kit.fine ? every : 0, r: 0.018 });
+  for (const [p, q] of stretches(line, 2.2))
+    kit.fence(p, q, h, "iron", () => handrail(kit, [stand(p), stand(q)], h, f, { every: 3, bars: kit.fine ? every : 0, r: 0.018 }));
+}
+/** The posts of a fence along a line in plan, about so far from each other, two by two. */
+export function* stretches(line: P2[], step: number): Generator<[P2, P2]> {
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [p, q] = [line[i], line[i + 1]],
+      n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / step));
+    const at = (t: number): P2 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    for (let k = 0; k < n; k++) yield [at(k / n), at((k + 1) / n)];
+  }
 }
 
 export type DoorStyle = {

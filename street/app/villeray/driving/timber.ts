@@ -1,10 +1,14 @@
 import { rounds, speeds, type Body } from "./car.ts";
 
-/** The slowest speed at which a trunk breaks, in metres per second, from its thickness in centimetres. */
-export const paceToBreak = (girth: number) =>
-  girth <= 12 ? 1 + girth / 6 : girth <= 22 ? 3 + (girth - 12) * 1.1 : Infinity;
+/** Tonnes of an ordinary car, for which the speeds below hold. */
+const usual = 1.6;
+/** The thickest trunk that a car of so many tonnes fells at any speed, in centimetres. */
+const thickest = (mass: number) => (mass < 2.4 ? 22 : 26);
+/** The slowest speed at which a car breaks a trunk, in metres per second, from its thickness in centimetres. */
+export const paceToBreak = (girth: number, mass = usual) =>
+  girth > thickest(mass) ? Infinity : (girth <= 12 ? 1 + girth / 6 : 3 + (girth - 12) * 1.1) * Math.sqrt(usual / mass);
 /** The speed that breaking a trunk takes from a car. */
-export const paceLost = (girth: number) => 0.35 + 1.3 * (girth / 12) ** 2;
+export const paceLost = (girth: number, mass = usual) => 0.35 + (1.3 * (girth / 12) ** 2 * usual) / mass;
 
 /** Which way a plant leans: a line on the ground (x and z) to turn around, as long as the angle. */
 export type Lean = [number, number];

@@ -1,6 +1,10 @@
 import type { Point } from "../geo.ts";
+import type { Round } from "../bustle/traffic.ts";
 import type { Post, Wall } from "./obstacles.ts";
+import type { Source } from "./town.ts";
+import { falls, type Fall } from "./falling.ts";
 import type { Lot, Part, Rubble } from "./rubble.ts";
+import type { Vec } from "./tumbling.ts";
 import { baysIn, strengths, type Broken, type Strength, type Stuff } from "./strength.ts";
 
 /** A straight barrier in the picture. */
@@ -25,14 +29,23 @@ export type Thing = {
   parts: () => Part[];
   show: (on: boolean) => void;
 };
+/** Something tall that falls over its foot. */
+export type Tall = Omit<Thing, "heading"> & {
+  foot: Vec;
+  tall: number;
+  /** The heading of what sticks out on one side. */
+  arm?: number;
+  /** Hears how it falls, for whatever hangs on it, and nothing once it stands again. */
+  moved?: (fall?: Fall) => void;
+};
 
-/** What some part of the scene adds to the town: walls and posts, some of which give way, and a sample of each material that breaks. */
-export type Breakables = { walls?: Iterable<Wall>; posts?: Iterable<Post>; samples: Part[] };
+/** What some part of the scene adds to the town: walls and posts, some of which give way, a sample of each material that breaks, and `near` for what it tells a square at a time. */
+export type Breakables = { walls?: Iterable<Wall>; posts?: Iterable<Post>; samples: Part[]; near?: Source };
 
 export type Holes = [from: number, to: number][];
 type Tear = { holes: Holes; lots: Lot[] };
 /** Into how many pieces a panel falls. Wire and iron stay in one. */
-const pieces: Partial<Record<Stuff, number>> = { boards: 4, picket: 4, hedge: 3 };
+const pieces: Partial<Record<Stuff, number>> = { boards: 4, picket: 4, hedge: 3, blocks: 6, lowWall: 5 };
 
 /** The holes of a barrier with one more, in order and without overlap. */
 export function opened(holes: Holes, from: number, to: number) {
@@ -76,8 +89,19 @@ export function lineAt(lines: readonly (readonly number[])[], from: Point, to: P
 /** Takes broken things out of the picture, throws their pieces about and leaves the gap. */
 export function breaker(rubble: Rubble, luck: () => number = Math.random) {
   const torn = new Map<Barrier, Tear>(),
-    gone = new Map<unknown, Thing>();
-  return {
+    gone = new Map<unknown, Pick<Thing, "show">>(),
+    leaning = new Map<unknown, { fall: Fall; lots: Lot[] }>(),
+    fallen = new Map<unknown, Fall>(),
+    bent = new Map<unknown, () => void>();
+  let lies: Round[] | undefined;
+  /** The way a car pushes what it met, one metre long. */
+  const wayOf = ({ by, at }: Broken): Point => {
+    const pace = Math.hypot(by.vx, by.vz);
+    const [x, z] = pace > 1 ? [by.vx, by.vz] : [at[0] - by.x, at[1] - by.z];
+    const long = Math.hypot(x, z) || 1;
+    return [x / long, z / long];
+  };
+  const breaks = {
     /** Tears panels out of a barrier. What stands beside the hole leans the way of the car. Returns the holes. */
     tear(barrier: Barrier, one: Broken) {
       const { a, b, stuff, bay, parts } = barrier;
@@ -122,22 +146,90 @@ export function breaker(rubble: Rubble, luck: () => number = Math.random) {
       }
       return holes;
     },
+    /** Whether something was knocked off its feet. */
+    gone: (key: unknown) => gone.has(key),
+    /** Keeps that something was bent, and how it is straightened for a new game. Later it can still break. */
+    bend(key: unknown, mend: () => void) {
+      bent.set(key, mend);
+    },
     /** Knocks something off its feet. */
     fell(thing: Thing, one: Broken) {
       if (gone.has(thing.key)) return;
       gone.set(thing.key, thing);
       const parts = thing.parts();
       thing.show(false);
-      for (const part of parts) rubble.fling(part, thing.heading, one);
+      const weight = strengths[one.frail.stuff].weight / parts.length;
+      for (const part of parts) rubble.fling(part, thing.heading, one, 1, weight);
+    },
+    /** Has a mast fall over, and throws about what hung on it. */
+    uproot(thing: Tall & { heading: number; hung: () => Part[] }, one: Broken) {
+      if (gone.has(thing.key)) return;
+      const hung = thing.hung();
+      breaks.topple(thing, one);
+      for (const part of hung) rubble.fling(part, thing.heading, one);
+    },
+    /** Has something tall fall over, or lean a little further each time that it is only dented. */
+    topple(thing: Tall, one: Broken) {
+      const { key, foot, tall, arm, moved } = thing,
+        before = leaning.get(key);
+      if (gone.has(key) && !before) return;
+      const from = before?.fall.angle ?? 0;
+      if (one.dented && from > 0.4) return;
+      const stands = () => {
+        thing.show(true);
+        moved?.();
+      };
+      if (!before) {
+        gone.set(key, { show: (on) => (on ? stands() : thing.show(false)) });
+        thing.show(false);
+      }
+      before?.lots.forEach((lot) => rubble.drop(lot));
+      leaning.delete(key);
+      const way = before && one.dented ? before.fall.way : wayOf(one),
+        lean = one.dented ? Math.min(0.45, from + 0.05 + one.hard * 0.012 * (0.8 + 0.4 * luck())) : undefined;
+      const fall = falls({ foot, tall, way, hard: one.hard, arm, lean, from });
+      const lots = rubble.topple(thing.parts(), fall, () => {
+        lies = undefined;
+        moved?.(fall);
+      });
+      if (!one.dented) fallen.set(key, fall);
+      if (!one.dented) return;
+      leaning.set(key, { fall, lots });
+      // What leans is not rubble: rather than vanish it stands upright again.
+      if (lots[0])
+        lots[0].lost = () => {
+          lots.forEach((lot) => rubble.drop(lot));
+          leaning.delete(key);
+          gone.delete(key);
+          stands();
+        };
+    },
+    /** Where tall things lie, for whoever has to go around them. */
+    lying(): readonly Round[] {
+      lies ??= [...fallen.values()].flatMap((of) => {
+        const { foot, way, tall, angle } = of;
+        if (angle < 1) return [];
+        return Array.from({ length: Math.ceil(tall) }, (_, i) => {
+          const s = (i + 0.5) * Math.sin(angle);
+          return { x: foot[0] + way[0] * s, z: foot[2] + way[1] * s, radius: 0.35, vx: 0, vz: 0, of, low: true };
+        });
+      });
+      return lies;
     },
     /** All stands again. */
     mend() {
       rubble.clear();
       for (const barrier of torn.keys()) barrier.show(true);
       for (const thing of gone.values()) thing.show(true);
+      for (const mend of bent.values()) mend();
       torn.clear();
       gone.clear();
+      bent.clear();
+      leaning.clear();
+      fallen.clear();
+      lies = undefined;
     },
   };
+  return breaks;
 }
 export type Breaker = ReturnType<typeof breaker>;

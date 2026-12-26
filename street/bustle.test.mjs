@@ -210,9 +210,9 @@ const plan = JSON.parse(gunzipSync(readFileSync("public/district/district.bin"))
 const { covers, drivenTown } = await import("./app/villeray/driving/town.ts");
 const { footways, onWay } = await import("./app/villeray/bustle/footways.ts");
 const { seenAs, walkers } = await import("./app/villeray/bustle/walkers.ts");
-const { sidewalkThings, solidPosts } = await import("./app/villeray/driving/posts.ts");
+const { sidewalkThings, trunks } = await import("./app/villeray/driving/posts.ts");
 const onWalk = covers(plan.walk);
-const posts = [...solidPosts(life, plan.trees), ...sidewalkThings(life).posts];
+const posts = [...trunks(plan.trees), ...sidewalkThings(life).posts];
 const cells = new Map();
 for (const p of posts) {
   const k = `${Math.floor(p[0] / 8)},${Math.floor(p[1] / 8)}`;
@@ -753,6 +753,57 @@ test("a car of the traffic waits for someone at its door, and its driver walks a
   assert.ok(Math.hypot(fleet.row(taken)[0] - x, fleet.row(taken)[2] - z) < 0.01, "it waits");
   assert.ok(all.speedOf(left), "the other one drives on");
   assert.equal(all.oust(fleet.nearby(165, 554, 60).find((n) => !life.cars[n][5]), [0, 0]), false, "nobody sits in a parked car");
+});
+
+test("where a signal lies on the ground, every car stops first and nobody is stuck", () => {
+  const all = traffic(town, dice(77));
+  const turns = [...town.turns.values()];
+  for (const turn of turns) turn.dark = new Set([turn.signals[0]]);
+  for (let i = 0; i < 60; i++) {
+    const lane = town.lanes[Math.floor((i * 7919) % town.lanes.length)];
+    if (lane.drive.long > 24) all.add("car", i, [2.2, 0.9], lane, 8);
+  }
+  const was = new Map();
+  let crossed = 0,
+    ran = 0;
+  for (let t = 0; t < 180 * 20; t++) {
+    all.advance(1 / 20, []);
+    for (const m of all.movers) {
+      const before = was.get(m);
+      if (before?.lane?.rule.kind === "light" && m.leg.turning) {
+        crossed++;
+        if (before.halted < 0.6) ran++;
+      }
+      was.set(m, { lane: m.leg.lane, halted: m.halted });
+    }
+  }
+  for (const turn of turns) delete turn.dark;
+  assert.ok(crossed > 20, `${crossed} crossings`);
+  assert.equal(ran, 0);
+  assert.ok([...all.movers].filter((m) => m.stuck > 60).length < 3);
+});
+
+test("a lamp that lies across the road stops a car, which goes around it, or slowly over it in the end", () => {
+  const lane = town.lanes.find((l) => l.drive.long > 120 && !l.main);
+  const [x, z] = pointAt(lane.drive, 60),
+    of = {};
+  const lying = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((d) => {
+    const h = headingAt(lane.drive, 60);
+    return { x: x + Math.sin(h) * d, z: z + Math.cos(h) * d, radius: 0.3, vx: 0, vz: 0, of, low: true };
+  });
+  const all = traffic(town, dice(3), () => false);
+  const m = all.add("car", 0, car, lane, 10, 9);
+  for (let t = 0; t < 14; t += 1 / 30) all.advance(1 / 30, lying);
+  assert.ok(m.pace === 0 && m.s < 60, `it waits: ${m.s}, ${m.pace}`);
+  let fastest = 0;
+  for (let t = 0; t < 30 && m.s < 63; t += 1 / 30) {
+    all.advance(1 / 30, lying);
+    fastest = Math.max(fastest, m.pace);
+  }
+  assert.ok(m.s >= 63, `still at ${m.s}`);
+  assert.ok(fastest < 3, `${fastest} m/s`);
+  for (let t = 0; t < 4; t += 1 / 30) all.advance(1 / 30, lying);
+  assert.ok(m.pace > 4 || m.leg.lane !== lane, "and drives on");
 });
 
 test("dogs walk on the ground beside whoever leads them, without sliding", () => {

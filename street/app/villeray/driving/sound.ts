@@ -68,6 +68,12 @@ const collapse: Record<Strength["sound"], [name: SoundName, loud: number, rate: 
     ["crash", 0.4, 1.1],
     ["post", 0.4, 0.75, 0.3],
   ],
+  stone: [
+    ["thud", 0.95, 0.8],
+    ["knock", 0.6, 0.65, 0.04],
+    ["tap", 0.5, 0.6, 0.28],
+    ["knock", 0.3, 0.9, 0.42],
+  ],
   hollow: [
     ["bin", 0.6, 1.05],
     ["plastic", 0.5, 0.8],

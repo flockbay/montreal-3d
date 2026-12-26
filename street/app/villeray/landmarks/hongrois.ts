@@ -394,11 +394,12 @@ function yard(kit: Kit) {
     const n = Math.max(1, Math.round((v1 - v0) / 2.4));
     for (let i = 0; i < n; i++) {
       const [p, q] = [v0 + ((v1 - v0) * i) / n, v0 + ((v1 - v0) * (i + 1)) / n];
-      for (const y of [0.15, 0.95]) kit.tube([at(p, y), at(q, y)], 0.018, iron, 4);
-      kit.tube([at(p, 0), at(p, 1.2)], 0.035, iron, 5);
-      if (kit.fine) row(p, q, 0.16, (v) => kit.tube([at(v, 0.1), at(v, 1.1)], 0.009, iron, 3));
+      kit.fence([-28.8, p], [-28.8, q], 1.1, "iron", () => {
+        for (const y of [0.15, 0.95]) kit.tube([at(p, y), at(q, y)], 0.018, iron, 4);
+        for (const v of [p, q]) kit.tube([at(v, 0), at(v, 1.2)], 0.035, iron, 5);
+        if (kit.fine) row(p, q, 0.16, (v) => kit.tube([at(v, 0.1), at(v, 1.1)], 0.009, iron, 3));
+      });
     }
-    kit.tube([at(v1, 0), at(v1, 1.2)], 0.035, iron, 5);
   };
   fence(-36, heart - 2.4);
   fence(heart + 2.4, 8.8);

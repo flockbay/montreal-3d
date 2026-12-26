@@ -1,4 +1,4 @@
-import { strides, type Drawing } from "./facades.ts";
+import { strides, type Drawing, type Loose } from "./facades.ts";
 import { glazed, marks, numbered, surfaces } from "./tiles.ts";
 
 type XYZ = [number, number, number];
@@ -775,11 +775,14 @@ function fixtureParts(put: Place, h: number, kind: string, color: string, number
   }
 }
 
-function flightParts(b: Bench, d: Drawing) {
+/** So many treads of a stair lose their railing together. */
+const treadsTogether = 4;
+function flightParts(b: Bench, d: Drawing, loose: NonNullable<Drawing["loose"]>) {
   const lift = ([x, y, z]: XYZ, h: number): XYZ => [x, y + h, z];
   const iron = d.stair?.[2] ?? d.iron;
-  for (const { a, b: c, first, last } of strides(d)) {
+  for (const [n, { a, b: c, first, last }] of strides(d).entries()) {
     for (const side of [0, 1]) {
+      const start = [b.boxes.length, b.rods.length];
       const p = a[side],
         q = c[side];
       b.rod(lift(p, -0.1), lift(q, -0.1), 0.022, iron, 0.2);
@@ -793,6 +796,7 @@ function flightParts(b: Bench, d: Drawing) {
         b.rod(q, lift(q, 1.03), 0.036, iron);
         b.boxes.push([q[0], q[1] + 1.06, q[2], 0.055, 0.05, 0.055, iron]);
       }
+      loose.push(["hand", -1 - 2 * Math.floor(n / treadsTogether) - side, start[0], b.boxes.length, start[1], b.rods.length]);
     }
   }
 }
@@ -837,14 +841,17 @@ export function craft(d: Drawing): Drawing {
   const spent = new Set<number>(),
     gone = new Set<number>();
   const paths = new Set([d.path ?? -1, ...(d.paths ?? [])]);
+  const loose: NonNullable<Drawing["loose"]> = [];
   const usual = hanging(random);
   const plants: Drawing["plants"] = [];
   const plates = (d.parts ?? []).filter((p) => p[0] === "fixture" && p[11] === "number_plate");
   const across = (part: (typeof plates)[number]) => part[5] as number;
   plates.sort((a, b) => across(a) - across(b));
   const numbers = doorNumbers(d.name, plates.length);
-  for (const part of d.parts ?? []) {
+  for (const [n, part] of (d.parts ?? []).entries()) {
     const [kind, b0, b1, r0, r1, ...rest] = part;
+    const start = [b.boxes.length, b.rods.length];
+    const gives = (kind: Loose) => loose.push([kind, n, start[0], b.boxes.length, start[1], b.rods.length]);
     for (let i = b0; i < b1; i++) spent.add(i);
     for (let i = r0; i < r1; i++) gone.add(i);
     if (kind === "rail" || kind === "post") {
@@ -854,6 +861,7 @@ export function craft(d: Drawing): Drawing {
       const look = rest.slice(6) as string[];
       if (kind === "rail") railParts(b, p, q, v[6], look[1], look[2]);
       else postParts(b, p, q, look[0], look[1]);
+      gives(kind);
       continue;
     }
     const [x, y, z, w, h, yaw] = rest as number[];
@@ -872,6 +880,7 @@ export function craft(d: Drawing): Drawing {
         division,
         [Number(across ?? 1), Number(down ?? 1)],
       );
+      gives(kind);
       if (sill !== "none" && Math.abs(yaw) < 0.01)
         stain(d, b, x, y - h / 2 - 0.09, w + 0.2, 0.9 + 0.5 * Math.abs(Math.sin(x * 9)), marks.washed);
     } else if (kind === "door") {
@@ -891,6 +900,7 @@ export function craft(d: Drawing): Drawing {
         glass,
         face,
       );
+      gives(kind);
     } else if (kind === "head")
       headParts(put, w, h, look[0], look[1], d.brick, random);
     else if (kind === "arch")
@@ -957,10 +967,11 @@ export function craft(d: Drawing): Drawing {
     if (ramp && i === ramp[0]) rampRails = [b.rods.length, b.rods.length + ramp[1] - ramp[0]];
     b.rods.push(r);
   });
-  flightParts(b, d);
+  flightParts(b, d, loose);
   return {
     ...d,
     full: true,
+    loose,
     plants,
     boxes: b.boxes,
     rods: b.rods,

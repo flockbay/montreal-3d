@@ -18,6 +18,7 @@ import {
 import type { District, Point } from "./geo";
 import { pieces } from "./pieces.ts";
 import { arrange } from "./planting.ts";
+import { trimKey, trimmed, trimsOf, within, type Trims } from "./trims.ts";
 import { fenceBars, runKey, sorted, type Rows, type YardRun } from "./yardBars.ts";
 
 type XYZ = [number, number, number];
@@ -329,18 +330,6 @@ export function flatTriangles(points: T.Vector3[]) {
 }
 
 type Rod = (a: XYZ, b: XYZ, size: number, color: string, tall?: number) => void;
-type Box = (
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  h: number,
-  depth: number,
-  color: string,
-  tilt?: number,
-  turn?: number,
-) => void;
-
 // Open the front of the yard where a path or a driveway crosses it.
 export function yardSpans(left: number, right: number, d: Drawing) {
   const gaps: Point[] = [d.path ?? [], d.paths ?? []]
@@ -390,11 +379,10 @@ function yardFront(
   frame: T.Matrix4,
   streets: Streets,
   height: Height,
-  box: Box,
   fence: (run: YardRun) => void,
   hedges: XYZ[],
 ) {
-  const [kind, , , tall, color] = part;
+  const [kind, , , tall] = part;
   for (const [p, q] of yardRuns(part, d, frame, streets, height)) {
     const at = (t: number, h: number): XYZ => [
       p[0] + (q[0] - p[0]) * t,
@@ -402,7 +390,6 @@ function yardFront(
       p[2] + (q[2] - p[2]) * t,
     ];
     const run = Math.hypot(q[0] - p[0], q[2] - p[2]);
-    const turn = -Math.atan2(q[2] - p[2], q[0] - p[0]);
     if (kind === "hedge") {
       const n = Math.max(1, Math.round(run / 0.42));
       for (let i = 0; i <= n; i++) {
@@ -410,15 +397,6 @@ function yardFront(
         v.z -= 0.3;
         v.applyMatrix4(frame);
         hedges.push([v.x, v.z, tall]);
-      }
-      continue;
-    }
-    if (kind === "low_wall") {
-      const n = Math.max(1, Math.ceil(run / 1.5));
-      for (let i = 0; i < n; i++) {
-        const [x, y, z] = at((i + 0.5) / n, 0);
-        box(x, y + tall / 2 - 0.1, z, run / n, tall + 0.2, 0.2, color, 0, turn);
-        box(x, y + tall + 0.03, z, run / n, 0.06, 0.27, "#c2bbad", 0, turn);
       }
       continue;
     }
@@ -497,11 +475,22 @@ export function joinery(
     return Math.max(-1.2, Math.min(...ends));
   }
   // Everything that repeats a unit box: walls name a surface, the rest only a colour.
-  type Part = [place: T.Matrix4, color: string, surface: number, fence?: string];
+  type Part = [place: T.Matrix4, color: string, surface: number, bar?: string];
   function collect(rows: [Drawing, T.Matrix4, Fit][], planted: XYZ[]) {
     const objects: Part[] = [];
     const walls: Part[] = [];
     for (const [d, frame, fit] of rows) {
+      const boxKeys: (string | undefined)[] = [],
+        rodKeys: (string | undefined)[] = [];
+      for (const one of d.loose ?? []) {
+        if (!within(d, one)) continue;
+        const [, , b0, b1, r0, r1] = one,
+          key = trimKey(frame, one);
+        boxKeys.length = Math.max(boxKeys.length, b1);
+        rodKeys.length = Math.max(rodKeys.length, r1);
+        boxKeys.fill(key, b0, b1);
+        rodKeys.fill(key, r0, r1);
+      }
       function box(
         x: number,
         y: number,
@@ -514,6 +503,7 @@ export function joinery(
         turn = 0,
         surface?: number,
         roll = 0,
+        key?: string,
       ) {
         // What stands on the ground reaches down to it where the street slopes.
         const foot = y - h / 2;
@@ -533,8 +523,10 @@ export function joinery(
         if (turn) local.premultiply(new T.Matrix4().makeRotationY(turn));
         local.setPosition(x, y, z);
         local.premultiply(frame);
-        if (surface === undefined) objects.push([local, color, 0]);
-        else walls.push([local, color, surface]);
+        // The glass of a window goes with its thin bars, and the leaf of a door. Deep frames and sills are part of the wall.
+        if (key && (surface === undefined ? depth > 0.09 && /^[wd]/.test(key) : surface < glazed || surface >= marks.washed)) key = undefined;
+        if (surface === undefined) objects.push([local, color, 0, key]);
+        else walls.push([local, color, surface, key]);
       }
       for (const piece of d.wall) {
         const [
@@ -575,8 +567,8 @@ export function joinery(
         );
       }
       for (const [i, b] of d.boxes.entries())
-        if (i !== d.path && !d.paths?.includes(i)) box(...b);
-      function rod(a: XYZ, b: XYZ, size: number, color: string, tall?: number) {
+        if (i !== d.path && !d.paths?.includes(i)) box(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], boxKeys[i]);
+      function rod(a: XYZ, b: XYZ, size: number, color: string, tall?: number, key?: string) {
         const p = new T.Vector3(...a),
           q = new T.Vector3(...b);
         const axis = q.clone().sub(p),
@@ -598,19 +590,19 @@ export function joinery(
           turn,
           new T.Vector3(size, length, tall ?? size),
         );
-        objects.push([local.premultiply(frame), color, 0]);
+        objects.push([local.premultiply(frame), color, 0, key]);
       }
       for (const [i, r] of d.rods.entries()) {
         if (d.rampRails && i >= d.rampRails[0] && i < d.rampRails[1]) {
           if (fit) rod(fit(r[0]), fit(r[1]), r[2], r[3]);
-        } else rod(...r);
+        } else rod(r[0], r[1], r[2], r[3], r[4], rodKeys[i]);
       }
       const fence = (run: YardRun) => {
         const key = runKey(run.p, run.q);
         for (const [place, color] of fenceBars(run)) objects.push([place, color, 0, key]);
       };
       for (const part of d.yard ?? [])
-        yardFront(part, d, frame, streets, height, box, fence, planted);
+        yardFront(part, d, frame, streets, height, fence, planted);
       const lift = ([x, y, z]: XYZ, h: number): XYZ => [x, y + h, z];
       const iron = d.stair?.[2] ?? d.iron;
       for (const { a, b, first, last } of d.full ? [] : strides(d)) {
@@ -656,16 +648,16 @@ export function joinery(
       order.map(({ bar }) => bar),
       textured,
     );
-    const fences: Rows = {};
+    const bars: Rows = {};
     order.forEach(({ bar: [, , , key] }, i) => {
       if (key === undefined) return;
-      const rows = (fences[key] ??= []);
+      const rows = (bars[key] ??= []);
       if (rows.length && rows[rows.length - 2] + rows[rows.length - 1] === i) rows[rows.length - 1]++;
       else rows.push(i, 1);
     });
     mesh.userData.note = {
       thick: Float32Array.from(order, (o) => o.thick),
-      fences,
+      bars,
     } satisfies Note;
     return mesh;
   }
@@ -1021,6 +1013,18 @@ export function joinery(
   return {
     outline,
     outlines,
+    /** What a blow can take off the fronts of a square: the same bars, in the order of `full`. */
+    trims(x: number, z: number): Trims {
+      const rows = [...fronts(x, z), ...settle(others(x, z, size), [], yards(), [])];
+      return trimsOf(
+        rows.flatMap(([d, frame, fit]) => {
+          const full = craft(d),
+            { objects, walls } = collect([[full, frame, fit]], []);
+          return trimmed(full, frame, objects, walls);
+        }),
+        rows,
+      );
+    },
     /** The fronts of a square in full, and what grows before them. */
     full(x: number, z: number) {
       const own = yards();

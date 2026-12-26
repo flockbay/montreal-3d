@@ -1,4 +1,5 @@
 import type { Post } from "./driving/obstacles.ts";
+import type { Frail } from "./driving/strength.ts";
 import type { Point } from "./geo.ts";
 import rows from "./bixiStations.json" with { type: "json" };
 
@@ -69,6 +70,9 @@ export const footprint = (s: Station, room = 0): Point[] => {
   ];
 };
 
+/** One of the things of a station, by its number, which a car can knock off its feet. */
+export type StationPart = { kind: "kiosk" | "panel" | "dock" | "bicycle"; station: number; dock?: number };
+
 type Among = (s: Station) => boolean;
 /** Whether a place lies within so many metres of a station of any season. */
 export function onGround(x: number, z: number, room: number, among: Among = () => true) {
@@ -90,23 +94,25 @@ export const stationPoints = () =>
   stations.flatMap((s) => layout(s).docks.filter((_, i) => !(i % 3) || i === s.docks - 1).map(([x, z]) => [x, z]));
 
 /** What stops a car, while the station is there. */
-export function* stationPosts(winter: () => boolean): Generator<Post> {
-  for (const s of stations) {
+export function* stationPosts(winter: () => boolean, frail: (part: StationPart) => Frail | undefined = () => undefined): Generator<Post> {
+  for (const [n, s] of stations.entries()) {
     const here = s.summer && s.winter ? undefined : () => winter() === s.winter;
     const { panel, kiosk, docks } = layout(s);
-    const post = ([x, z]: readonly [number, number, ...unknown[]], ahead: number, radius: number): Post => [
+    const post = ([x, z]: readonly [number, number, ...unknown[]], ahead: number, radius: number, gives?: Frail): Post => [
       x + Math.cos(s.heading) * ahead,
       z - Math.sin(s.heading) * ahead,
       radius,
       undefined,
       here,
+      gives,
     ];
-    yield post(kiosk, 0, 0.3);
-    yield post(panel, 0, 0.3);
-    yield post(panel, 0.5, 0.3);
-    for (const dock of docks) {
-      yield post(dock, 0, 0.3);
-      if (dock[2]) yield post(dock, 0.9, 0.38);
+    yield post(kiosk, 0, 0.3, frail({ kind: "kiosk", station: n }));
+    const poster = frail({ kind: "panel", station: n });
+    yield post(panel, 0, 0.3, poster);
+    yield post(panel, 0.5, 0.3, poster);
+    for (const [i, dock] of docks.entries()) {
+      yield post(dock, 0, 0.3, frail({ kind: "dock", station: n, dock: i }));
+      if (dock[2]) yield post(dock, 0.9, 0.38, frail({ kind: "bicycle", station: n, dock: i }));
     }
   }
 }

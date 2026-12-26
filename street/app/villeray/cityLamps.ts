@@ -44,6 +44,9 @@ export function glowMaterial(vertex: string) {
       }`,
   });
 }
+/** Whether a lamp shines so many seconds after it was knocked over: it flickers twice and goes out. */
+export const stutters = (age: number) => (age > 0.14 && age < 0.27) || (age > 0.4 && age < 0.48);
+
 export const corners = () => {
   const shape = new T.InstancedBufferGeometry();
   shape.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));

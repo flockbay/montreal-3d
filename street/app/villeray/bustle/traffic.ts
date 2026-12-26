@@ -1,6 +1,6 @@
 import { liking } from "./routes.ts";
 import type { Point } from "../geo.ts";
-import { colourOf } from "./lights.ts";
+import { blind, colourOf } from "./lights.ts";
 import {
   bend,
   headingAt,
@@ -21,6 +21,8 @@ export type Round = {
   vz: number;
   /** What it belongs to. */
   of: unknown;
+  /** It lies so flat that a car can roll over it when there is no way around. */
+  low?: boolean;
 };
 export type Kind = "car" | "bicycle";
 type Leg = {
@@ -50,6 +52,8 @@ export type Mover = {
   stuck: number;
   /** What it waits for. */
   blocker?: unknown;
+  /** What it rolls over, after it waited long enough. */
+  over?: unknown;
   rolled: number;
   braking: boolean;
   /** How much of a hurry this one is in, around 1. */
@@ -71,6 +75,10 @@ const lineOf = (lane: Lane, kind: Kind) =>
   kind === "car" ? lane.drive : lane.ride;
 const wayOf = (turning: Turning, kind: Kind) =>
   kind === "car" ? turning.drive : turning.ride;
+
+const halt = { kind: "stop" } as const;
+/** What holds at the end of a lane now: a dark crossing is a stop for all. */
+const ruleOf = ({ rule }: Lane) => (rule.kind === "light" && blind(rule.turn) ? halt : rule);
 
 /** The cars and bicycles that go their way through the streets. */
 export function traffic(
@@ -147,9 +155,9 @@ export function traffic(
           (who.next?.turn ?? 0) > t.turn + 0.4
         )
           return false;
-    const rule = t.from.rule;
+    const rule = ruleOf(t.from);
     for (const other of t.crossed) {
-      const theirs = other.from.rule;
+      const theirs = ruleOf(other.from);
       const first =
         rule.kind === "light"
           ? theirs.kind === "light" &&
@@ -181,7 +189,8 @@ export function traffic(
   }
   /** Whether a mover at the end of its lane goes on. */
   function mayGo(m: Mover, t: Turning, far: number) {
-    const { rule, to } = t.from;
+    const { to } = t.from,
+      rule = ruleOf(t.from);
     if (rule.kind === "light") {
       const colour = colourOf(rule.turn, rule.group, clock);
       const reach = m.pace ** 2 / (2 * habits[m.kind].brake * 1.25);
@@ -235,7 +244,7 @@ export function traffic(
     near.length = 0;
     for (const r of rounds) {
       const reach = far / 2 + r.radius + 4;
-      if (r.of === m || (r.x - cx) ** 2 + (r.z - cz) ** 2 > reach * reach) continue;
+      if (r.of === m || (m.over !== undefined && r.of === m.over) || (r.x - cx) ** 2 + (r.z - cz) ** 2 > reach * reach) continue;
       // What stands right beside is no longer in the way, unless this one turns across it.
       if ((r.x - m.x) * c + (r.z - m.z) * s > m.long * beside) near.push(r);
     }
@@ -256,6 +265,7 @@ export function traffic(
           gap: Math.max(0, d - m.long - Math.max(0, r.radius * 0.5)),
           pace: Math.max(0, same),
           of: r.of,
+          low: r.low,
         };
       }
       last = here;
@@ -323,6 +333,16 @@ export function traffic(
     if (m.leg.turning) slowFor(m.leg.turning.turn, 0);
     else if (m.leg.back) most = Math.min(most, 3.5);
     else if (m.next) slowFor(m.next.turn, m.leg.path.long - m.s);
+    if (m.over !== undefined) {
+      most = Math.min(most, 2);
+      // It is over once the last of it lies behind.
+      const c = Math.cos(m.heading),
+        s = -Math.sin(m.heading);
+      const under = rounds.some(
+        (r) => r.of === m.over && Math.hypot(r.x - m.x, r.z - m.z) < m.long + 8 && (r.x - m.x) * c + (r.z - m.z) * s > -m.long - 0.4,
+      );
+      if (!under) m.over = undefined;
+    }
     let push = habit.gain * (1 - (m.pace / most) ** 4);
     if (m.pace > most) push = Math.max(-habit.brake, push);
     let gap = Infinity,
@@ -352,6 +372,7 @@ export function traffic(
       }
     }
     const front = ahead(m, rounds);
+    if (front?.low && m.stuck > 11) m.over = front.of;
     if (front && front.gap < gap) {
       ({ gap, pace: theirs } = front);
       // Room to steer around what does not belong to the traffic and stands.

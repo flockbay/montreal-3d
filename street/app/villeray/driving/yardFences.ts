@@ -7,11 +7,12 @@ import { rewrite } from "./patch.ts";
 import type { Part } from "./rubble.ts";
 import type { Stuff } from "./strength.ts";
 
-const stuffOf: Partial<Record<YardKind, Stuff>> = {
+const stuffOf: Record<YardKind, Stuff> = {
   iron_fence: "iron",
   picket_fence: "picket",
   chain_link: "wire",
   hedge: "hedge",
+  low_wall: "lowWall",
 };
 
 /** The fences before the homes, whose bars are among those of many fronts and come and go with them. */
@@ -46,7 +47,6 @@ export function yardFences(material: T.Material) {
         const { p, q, kind, tall } = run,
           stuff = stuffOf[kind];
         const line = [p[0], p[2], q[0], q[2]] as const;
-        if (!stuff) return [...line];
         // The leaves of a hedge are plants, which bend under a car by themselves.
         if (kind === "hedge") return [...line, { stuff, tall, bay: 2, fell() {} }];
         const long = Math.hypot(q[0] - p[0], q[2] - p[2]),

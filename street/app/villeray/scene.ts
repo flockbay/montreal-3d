@@ -31,11 +31,13 @@ import { network, signs, signSheet, pickPole } from "./streetFurniture";
 import type { Park } from "./park";
 import type { Outskirts } from "./outskirts";
 import { streetLife } from "./streetLife";
-import { stationPosts } from "./stationPlan";
 import { inShort, tell } from "./works/tell";
 import { backLanes } from "./lanes";
 import type { Breakables, Breaker } from "./driving/breaking";
 import { wreckage } from "./driving/wreckage";
+import { body } from "./driving/car";
+import { scars, type Scars } from "./driving/scars";
+import type { Broken } from "./driving/strength";
 import {
   pickRoute,
   routeCenter,
@@ -44,12 +46,12 @@ import {
   type Pole,
 } from "./curb";
 import { pavementHeight, sidewalkRise, type Approach } from "./slabs";
-import { solidPosts, trunkOf } from "./driving/posts";
+import { trunkOf, trunks } from "./driving/posts";
 import { fallout } from "./driving/fallout";
 import { lumber, type Lumber } from "./driving/lumber";
 import { lightThings } from "./driving/loose";
 import { pileup, type Pile } from "./driving/pile";
-import { carToTake, ride, type Ride } from "./driving/ride";
+import { carToTake, ride, roofAt, type Ride } from "./driving/ride";
 import { notches, radio, roughen, turnRadio } from "./driving/radio/knob";
 import { carSound, noSound, type CarSound } from "./driving/sound";
 import { views, type Bulk, type Shot } from "./driving/follower";
@@ -410,7 +412,7 @@ export async function start(
   const { regions } = await crew.opened;
   signal.throwIfAborted();
   const architecture = Object.assign(
-    frontages(new T.Group(), crew.join, walks, facing, undefined, paths.snow, refresh, regions),
+    frontages(new T.Group(), crew.join, walks, facing, undefined, paths.snow, refresh, regions, poised),
     { cuts, hedges },
   );
   const words = signLettering(
@@ -572,6 +574,7 @@ export async function start(
     embers: Sparks | undefined,
     debris: Aftermath | undefined,
     wreck: ReturnType<typeof wreckage> | undefined,
+    wounds: Scars | undefined,
     things: ReturnType<typeof lightThings> | undefined;
   /** Where the player is, at the wheel or on foot. */
   const me = () => wheel?.at.me ?? foot?.me;
@@ -1279,7 +1282,11 @@ export async function start(
   const unasked = new Set<(breaker: Breaker) => Breakables | undefined>([
     lanes.breakables,
     (breaker) => far?.park?.breakables(breaker),
+    () => far?.monuments.fences.breakables(),
     life.breakables,
+    life.rentals,
+    life.worksites,
+    (breaker) => fronts.breakables(breaker, architecture.sample().material, (post) => roads!.solid.post(post)),
   ]);
   /** Puts what gives way in the path of the cars as soon as each part of the scene knows its own. */
   function gatherBreakables() {
@@ -1289,20 +1296,44 @@ export async function start(
       unasked.delete(part);
       roads!.fence(found.walls ?? []);
       for (const post of found.posts ?? []) roads!.solid.post(post);
+      if (found.near) roads!.ask(found.near);
       wreck!.expect(found.samples);
       void poised(wreck!);
     }
   }
+  /** What cars that ran into a house since the last frame took off it. They leave a scar on its wall. */
+  function runInto() {
+    const taken: Broken[] = [];
+    for (let i = 0; i < pile!.clashing; i++) {
+      const { x, z, nx, nz, vx, vz, hard, a, b } = pile!.clashes[i];
+      if (b >= 0 || hard < 2.5) continue;
+      const out: Point = [nx, nz],
+        floor = roads!.level(x, z);
+      const mass = wheel?.at.car === a ? wheel.at.me.mass : 1.5;
+      const by = { ...body(x + nx * 1.5, z + nz * 1.5, 0, 2, 1, 1.4, mass), vx, vz };
+      const blow = { at: [x, z] as Point, floor, out, hard, by };
+      for (const part of [architecture.trims, fronts]) taken.push(...part.smash(blow, wreck!.breaker));
+      if (hard < 5 || roads!.solid.house([x + nx * 0.4, z + nz * 0.4], [x - nx * 0.6, z - nz * 0.6]) === 1) continue;
+      const [u, w] = architecture.trims.front([x, z], out) ?? [x, z];
+      wounds!.leave([u + nx * 0.02, floor + 0.62, w + nz * 0.02], out, hard);
+      wreck!.crumbs([u, floor + 0.7, w], out, hard);
+      for (let k = 0; k < (phone ? 3 : 6); k++)
+        trail!.puff({ kind: "dust", at: [u + nx * 0.3, floor + 0.3 + k * 0.2, w + nz * 0.3], way: [nx * 1.2 + (k % 3) - 1, 0.7, nz * 1.2 + (k % 2) - 0.5], strength: Math.min(1, hard * 0.07) });
+    }
+    return taken;
+  }
   /** What was broken flies about and comes to rest. */
   function crumble(dt: number) {
     if (unasked.size) gatherBreakables();
-    const blow = wreck!.strike(roads!.solid.broken(), paths.snow.value > 0.5);
+    if (wheel) architecture.trims.follow(wheel.at.me.x, wheel.at.me.z, 80, crew.trims);
+    const blow = wreck!.strike([...roads!.solid.broken(), ...runInto()], paths.snow.value > 0.5);
     if (blow) {
       heard?.breaks(blow.stuff, blow.hard);
       if (!calm) wheel?.at.camera.shake(Math.min(9, blow.hard * 0.45));
       changed = true;
     }
     if (wreck!.advance(dt)) light.renew();
+    for (const at of life.torn()) embers!.fly(phone ? 18 : 40, at, [0, 0.6, 0], 2.4, roads!.level(at[0], at[2]));
   }
   /** The traffic and the people go on for a moment. */
   function bustle(dt: number) {
@@ -1320,7 +1351,7 @@ export async function start(
       if (clash.a !== wheel?.at.car && clash.b !== wheel?.at.car) heard?.clash(clash, clash.hard);
     }
     if (!wheel && timber?.advance(dt)) light.renew();
-    const honks = life.advance(dt, wheel?.at, x, z, sight, light, pile!, here());
+    const honks = life.advance(dt, wheel?.at, x, z, sight, light, pile!, here(), wreck!.breaker.lying());
     for (const by of honks) heard?.honk(by);
     heard?.around(dt, { x: camera.position.x, z: camera.position.z, yaw }, {
       passers: life.passers(),
@@ -1632,8 +1663,7 @@ export async function start(
         ...(city?.near(x, z) ?? []),
       ],
       [
-        ...solidPosts(street.things, data.trees, forest.records.map(([, girth]) => girth)),
-        ...stationPosts(() => paths.snow.value > 0.5),
+        ...trunks(data.trees, forest.records.map(([, girth]) => girth)),
       ],
       undefined,
       (x, z) =>
@@ -1643,7 +1673,10 @@ export async function start(
     );
     if (!timber) {
       roads.ask((i, j) =>
-        crew.solids(i, j).then(({ walls, yards, posts }) => ({ posts, walls: [...walls, ...architecture.fences(yards, wreck!.breaker)] })),
+        far?.monuments && crew.solids(i, j).then(({ walls, yards, posts, low, fences }) => {
+          const rails = architecture.trims.low(low, wreck!.breaker);
+          return { posts: [...posts, ...rails.posts], walls: [...walls, ...architecture.fences(yards, wreck!.breaker), ...rails.walls, ...far!.monuments.fences.walls(fences, wreck!.breaker)] };
+        }),
       );
       roads.ask((i, j) => city && Promise.resolve({ posts: city.posts(i, j, 80) }));
       roads.ask((i, j) => {
@@ -1666,7 +1699,14 @@ export async function start(
       timber = lumber(trees, air, roads.level, architecture.shrubs);
       await poised(air);
       world.add(air);
-      wreck = wreckage(phone, roads.level, air);
+      wreck = wreckage(phone, roads.level, air, () => embers, {
+        level: (x, z) => roads!.level(x, z) + roofAt(street.fleet, x, z),
+        wall: ([x, z], [u, v], reach) => roads!.solid.house([x, z], [x + u * reach, z + v * reach]) * reach,
+      });
+      wounds = scars(phone);
+      await poised(wounds);
+      world.add(wounds);
+      life.wired(lanes);
       gatherBreakables();
       wreck.expect([architecture.sample()]);
       await poised(wreck);
@@ -1763,6 +1803,7 @@ export async function start(
     heard = undefined;
     roads?.solid.stand();
     wreck?.mend();
+    wounds?.clear();
     if (timber?.stand()) light.renew();
     if (!life.playing()) return;
     pile?.end();

@@ -1,6 +1,8 @@
 import * as T from "three";
 import * as shapes from "./stationShapes.ts";
-import { back, front, halfOf, layout, stations, within, type Station } from "./stationPlan.ts";
+import type { Breakables, Breaker } from "./driving/breaking.ts";
+import type { Broken, Frail } from "./driving/strength.ts";
+import { back, front, halfOf, layout, stationPosts, stations, within, type Station, type StationPart } from "./stationPlan.ts";
 import { sidewalkRise } from "./slabs.ts";
 import { weathered } from "./weathered.ts";
 import type { Reflections } from "./reflections";
@@ -65,6 +67,8 @@ export function bikeShare(
     }),
   ) as unknown as Record<Kind, T.InstancedMesh>;
   const eye = new T.Vector3(Infinity, 0, 0);
+  // What was knocked over stands here no more.
+  const gone = new Set<unknown>();
   let wintry: boolean | undefined;
 
   const put = (kind: Kind, at: T.Matrix4) => {
@@ -72,7 +76,49 @@ export function bikeShare(
     mesh.setMatrixAt(mesh.count, at);
     return mesh.count++;
   };
-  return Object.assign(group, {
+  /** Knocks something of a station over. A dock takes the bicycle that it holds along. */
+  function fell(breaker: Breaker, { kind, station, dock }: StationPart, one: Broken) {
+    const { station: s, kiosk, panel, docks } = all[station],
+      held = dock === undefined ? undefined : docks[dock];
+    const throwOff = (key: unknown, shape: T.BufferGeometry, at: T.Matrix4) =>
+      breaker.fell(
+        {
+          key,
+          heading: s.heading,
+          parts: () => [{ material, shape: shape.clone().applyMatrix4(at) }],
+          show(on) {
+            if (on) gone.delete(key);
+            else gone.add(key);
+            wintry = undefined;
+            made.follow(eye);
+          },
+        },
+        one,
+      );
+    if (kind === "kiosk") return throwOff(kiosk, kinds.kiosks, kiosk);
+    if (kind === "panel") return throwOff(panel, kinds.billboards, panel);
+    if (held!.bike) throwOff(held, kinds[held!.bike], held!.at);
+    if (kind === "dock") throwOff(held!.at, kinds.docks, held!.at);
+  }
+  const made = Object.assign(group, {
+    /** Docks, bicycles, pay stations and posters, which a car sends flying. */
+    breakables(breaker: Breaker): Breakables {
+      const stuff = { kiosk: "kiosk", panel: "kiosk", dock: "dock", bicycle: "rental" } as const,
+        tall = { kiosk: 1.6, panel: 2.1, dock: 0.9, bicycle: 1 };
+      return {
+        posts: stationPosts(
+          () => snow.value > 0.5,
+          (part): Frail => ({
+            stuff: stuff[part.kind],
+            tall: tall[part.kind],
+            whole: true,
+            standing: part.kind === "bicycle" ? () => !gone.has(all[part.station].docks[part.dock!]) : undefined,
+            fell: (one) => fell(breaker, part, one),
+          }),
+        ),
+        samples: [{ material, shape: kinds.docks }],
+      };
+    },
     /** Draws what is near a viewer who moved on. */
     follow(to: T.Vector3) {
       const now = snow.value > 0.5;
@@ -83,13 +129,14 @@ export function bikeShare(
       for (const { station: s, y, docks, kiosk, panel } of all) {
         const away = Math.hypot(s.x - eye.x, y - eye.y, s.z - eye.z);
         if (away > far + 20 || !here(s)) continue;
-        put("kiosks", kiosk);
-        put("billboards", panel);
-        for (const { at, bike } of docks) {
+        if (!gone.has(kiosk)) put("kiosks", kiosk);
+        if (!gone.has(panel)) put("billboards", panel);
+        for (const dock of docks) {
+          const { at, bike } = dock;
           const e = at.elements;
           const close = Math.hypot(e[12] - eye.x, e[13] - eye.y, e[14] - eye.z) < near;
-          put(close ? "docks" : "farDocks", at);
-          if (!bike) continue;
+          if (!gone.has(at)) put(close ? "docks" : "farDocks", at);
+          if (!bike || gone.has(dock)) continue;
           if (close) put(bike, at);
           else meshes.farBicycles.setColorAt(put("farBicycles", at), bike === "grey" ? grey : blue);
         }
@@ -132,4 +179,5 @@ export function bikeShare(
       map.dispose();
     },
   });
+  return made;
 }
