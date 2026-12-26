@@ -58,9 +58,10 @@ export function allowed(a, b, own) {
   }
   // Fences meet at their corners, and must only not stand in each other along their length.
   if (line.has(a) && line.has(b)) return 0.02;
-  // The edges of two roofs in a row overlap, and a wire hangs on its poles.
-  if (edge.has(a) && edge.has(b)) return;
+  // The edges of two roofs in a row end where they meet.
+  if (edge.has(a) && edge.has(b)) return 0.03;
   if ((edge.has(a) || edge.has(b)) && (a === "porch" || b === "porch")) return;
+  // A wire hangs on its poles.
   if (pair(a, b) === "pole x wire" || pair(a, b) === "wire x wire" || a === "wire" || b === "wire") return opening.has(a) || opening.has(b) ? 0.02 : undefined;
   if (a === b && a === "gallery") return;
   if (a === "park thing" && b === a) return 0.1;

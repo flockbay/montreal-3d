@@ -56,7 +56,7 @@ const ceilings = {
   "bin x lane hedge": 0, "bin x pole": 0, "bed x porch": 0, "lane thing x lane thing": 0, "porch x yard tree": 0, "shelter x signal": 0,
   "tree x yard fence": 0, "gallery x pole": 3, "wire x building": 2, "gallery x window": 12, "deck x gallery": 2,
   "bay x shrub of one home": 0, "porch x shrub of one home": 6, "rail x shrub of one home": 2, "tread x yard fence of one home": 0,
-  "hand x rail of one home": 28, "rail x tread of one home": 8, "works x yard fence": 3, "post x tread of one home": 6, "porch x porch": 15, "porch x rail": 14, "rail x rail": 6, "hand x hand": 6,
+  "hand x rail of one home": 28, "rail x tread of one home": 8, "works x yard fence": 3, "lamp x works": 3, "fuel thing x sign": 0, "cap x cap": 36, "post x tread of one home": 6, "porch x porch": 15, "porch x rail": 14, "rail x rail": 6, "hand x hand": 6,
 };
 
 test("over the whole map, what the rules settle stays settled", () => {
@@ -65,7 +65,7 @@ test("over the whole map, what the rules settle stays settled", () => {
   const over = Object.entries(ceilings).filter(([name, most]) => count(name) > most).map(([name, most]) => `${name}: ${count(name)}, at most ${most}`);
   assert.deepEqual(over, []);
   const all = [...found.values()].reduce((sum, list) => sum + list.length, 0);
-  assert.ok(all > 0 && all < 540, `${all} pairs in all`);
+  assert.ok(all > 0 && all < 575, `${all} pairs in all`);
 });
 
 test("cars, trucks and buses find their way free, in the lanes and in the turns", () => {
