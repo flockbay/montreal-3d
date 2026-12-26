@@ -27,7 +27,7 @@ const sliver = 0.002;
  * something different. The smaller of two faces comes out by a millimetre or two, so a part always
  * shows on what carries it. The other faces of a box stay where they are.
  */
-export function apart(slabs: Slab[]) {
+export function apart<S extends Slab>(slabs: S[]) {
   const many = slabs.length;
   // From and to along the three ways each slab is turned to.
   const box = new Float64Array(many * 6),
