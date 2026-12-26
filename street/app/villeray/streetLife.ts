@@ -38,6 +38,7 @@ import { aimBeams, carLights, type Lit } from "./carLights";
 import { cityLights } from "./cityLights";
 import { cityLamps, stutters, type CityLamps, type Spill } from "./cityLamps";
 import { abroad } from "./hours";
+import { viewScale, type Crossings } from "./crossings";
 import { covers, type DrivenTown } from "./driving/town";
 import { light, lightThings, tumble, type Light, type Spot, type StreetThing } from "./driving/loose";
 import type { Body } from "./driving/car";
@@ -73,6 +74,7 @@ export function streetLife(
   /** Readies the programs of a part before it is shown. */
   poised: (part: T.Object3D) => Promise<void>,
   work: Chores,
+  crossings: Crossings,
   signal: AbortSignal,
   /** Where the view starts, which then need not wait for the rest of the district. */
   first?: Point,
@@ -84,8 +86,10 @@ export function streetLife(
   const ground = (x: number, z: number) => pavementHeight(heights, x, z);
   const kerb = (x: number, z: number) => ground(x, z) + sidewalkRise;
   const mirror = reflections(render, () => changed(false));
-  const eye = new T.Vector3();
-  let sight: Sight | undefined;
+  const eye = new T.Vector3(),
+    facing = new T.Vector3();
+  let sight: Sight | undefined,
+    enlarged = 1;
   let cars: Awaited<ReturnType<typeof carFleet>> | undefined,
     things: ReturnType<typeof outfit> | undefined,
     road: ReturnType<typeof roadworks> | undefined,
@@ -144,6 +148,7 @@ export function streetLife(
         landed?.car ??
           // A car left behind at speed is out of the way by itself.
           (walking && Math.abs(ridden?.pace ?? 0) < 4 ? crowded : undefined),
+        enlarged,
       );
     rented?.follow(eye);
     yards?.follow(eye);
@@ -156,7 +161,9 @@ export function streetLife(
       .catch((e) => console.warn("Marks on the streets unavailable", e));
     things.visible = road.details.visible = range < close;
     if (things.visible) road.focus(x, z);
-    if (things.visible) things.focus(x, z, landed?.thing);
+    // Whoever drives gets what lies ahead in time.
+    const lead = (ridden?.pace ?? 0) > 4 ? 20 : 0;
+    if (things.visible) things.focus(x + facing.x * lead, z + facing.z * lead, landed?.thing);
     if (winter) {
       if (things.visible) winter.focus(x, z);
       else winter.visible = false;
@@ -349,9 +356,9 @@ export function streetLife(
           );
         }),
     );
-    cars = await carFleet(free, ground, snow, mirror, phone, signal);
+    cars = await carFleet(free, ground, snow, mirror, phone, crossings, signal);
     const plan = signPlan(life, sights);
-    things = outfit(life, { faces, plan }, ground, snow, mirror, phone, work);
+    things = outfit(life, { faces, plan }, ground, snow, mirror, phone, work, crossings);
     rented = bikeShare(ground, snow, mirror, phone);
     const base = (
       rows: number[][],
@@ -526,7 +533,9 @@ export function streetLife(
       range: number,
     ) {
       eye.copy(camera.position);
+      camera.getWorldDirection(facing).setY(0).normalize();
       sight = seen;
+      enlarged = viewScale(render.domElement.height / render.getPixelRatio(), camera.fov);
       view = [x, z, range];
       arrange();
     },

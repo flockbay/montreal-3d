@@ -11,6 +11,7 @@ import { Sight } from "./sight";
 import { castHidden, fixtures, screenOff } from "./screened";
 import { breath } from "./breath";
 import { chores, type Chore } from "./chores";
+import { crossings } from "./crossings";
 import { trimmed } from "./lean";
 import { lighten } from "./uploads";
 import { cadence, speck } from "./cadence";
@@ -312,7 +313,8 @@ export async function start(
   // Fine ironwork is thinner than a phone's pixel well before a desktop's.
   const [near, middle] = frail ? [40, 100] : phone ? [60, 160] : [90, 240];
   openGround(surface.material);
-  const work = chores();
+  const work = chores(),
+    takeovers = crossings();
   // What nobody misses in the first picture from the wheel comes after it.
   let uncover!: () => void;
   const shown = seat ? new Promise<void>((done) => (uncover = done)) : Promise.resolve();
@@ -420,7 +422,7 @@ export async function start(
   const { regions } = await crew.opened;
   signal.throwIfAborted();
   const architecture = Object.assign(
-    frontages(new T.Group(), crew.join, walks, facing, undefined, paths.snow, refresh, regions, poised),
+    frontages(new T.Group(), crew.join, walks, facing, undefined, paths.snow, refresh, regions, poised, takeovers),
     { cuts, hedges },
   );
   const words = signLettering(
@@ -509,6 +511,7 @@ export async function start(
     },
     poised,
     work,
+    takeovers,
     signal,
     seat,
     streets.names,
@@ -525,6 +528,7 @@ export async function start(
     words,
     phone,
     work,
+    takeovers,
     () => {
       light.renew();
       refresh();
@@ -952,8 +956,14 @@ export async function start(
   /** Moves everything that is only there close by to a new place, a little in each frame. */
   function dress(x: number, z: number) {
     work.give("place", dressing(x, z));
-    if (retail) fronts.focus(x, z, municipalOn);
+    furnish(x, z);
+  }
+  /** Rooms behind shop windows only show from close by, so more of them are furnished ahead. */
+  function furnish(x: number, z: number) {
+    const ahead = Math.min(20, Math.max(0, lead));
+    if (retail) fronts.focus(x - Math.sin(yaw) * ahead, z - Math.cos(yaw) * ahead, municipalOn);
     else fronts.clear();
+    furnished = [x, z];
   }
   /**
    * The first way down to the street would wait for every program it draws with. While the view
@@ -1030,6 +1040,10 @@ export async function start(
   // Whether that has to be asked again.
   let unscreened = true,
     overdue = false;
+  // How far ahead of the viewer the fronts are drawn in full, and around which place.
+  let lead = 0,
+    aimed: Point = [Infinity, Infinity],
+    furnished: Point = [Infinity, Infinity];
   // For how many frames something that came has not been looked through, and how long the chores have paused.
   let untidy = 0,
     idled = 0;
@@ -1048,6 +1062,7 @@ export async function start(
     }
     const real = Math.min(0.075, (time - last) / 1000);
     last = time;
+    takeovers.step(time);
     // Whoever looks for a station keeps some of their eyes on the road.
     lull += ((wheel && radio.open ? 0.4 : 1) - lull) * Math.min(1, real * 9);
     const dt = real * lull;
@@ -1110,12 +1125,19 @@ export async function start(
       mirroring = false;
     if (r < 165 && Math.hypot(t.x - center[0], t.z - center[1]) > 32) {
       dress(t.x, t.z);
-      // Fronts take a moment to make, so a car has them made where it will be by then.
-      const lead = wheel ? T.MathUtils.clamp(wheel.at.pace * 1.5, -30, 30) : 0;
-      surround(t.x - Math.sin(yaw) * lead, t.z - Math.cos(yaw) * lead);
       arrived = true;
       center = [t.x, t.z];
       light.renew();
+    } else if (walking && !wheel && Math.hypot(t.x - furnished[0], t.z - furnished[1]) > 14) furnish(t.x, t.z);
+    // Fronts take a moment to make, and nobody in a car looks back at them: most of those drawn in
+    // full lie ahead. While the car waits they stay where they are.
+    const pace = wheel ? wheel.at.pace : 0;
+    if (!wheel) lead = 0;
+    else if (Math.abs(pace) > 4) lead = near * (pace > 0 ? 0.7 : -0.3);
+    const aim: Point = [t.x - Math.sin(yaw) * lead, t.z - Math.cos(yaw) * lead];
+    if (arrived || (r < 165 && Math.hypot(aim[0] - aimed[0], aim[1] - aimed[1]) > 24)) {
+      surround(...aim);
+      aimed = aim;
     }
     architecture.visible = municipalOn && r < frontsUpTo;
     // From the street the homes further off hide behind those nearby.
@@ -1124,7 +1146,7 @@ export async function start(
     if (building && !architecture.waiting()) light.renew();
     blocks.show(municipalOn, r >= frontsUpTo);
     blocks.approach(t.x, t.z, r);
-    if (blocks.outfit.focus(t.x, t.z, walking ? 60 : r, r < 165 ? near : 0))
+    if (blocks.outfit.focus(t.x, t.z, walking ? 60 : r, architecture))
       light.renew();
     if (far?.park?.setRange(r, t.x, t.z)) light.renew();
     far?.arena.follow(camera.position);
@@ -1160,7 +1182,7 @@ export async function start(
       !camera.position.equals(stood) || !camera.quaternion.equals(faced);
     stood.copy(camera.position);
     faced.copy(camera.quaternion);
-    blocks.outfit.look(sight);
+    blocks.outfit.look(sight, architecture);
     // A view that comes to rest gets back the parts a moving one can spare.
     const share = dirty ? 0.5 : 0.2,
       settled = share !== fineness.share;
@@ -1273,7 +1295,7 @@ export async function start(
       );
       dirty = false;
     }
-    if (architecture.eager() || arrived || turned || untidy || unscreened || mirroring || work.waiting()) turn();
+    if (architecture.eager() || arrived || turned || untidy || unscreened || mirroring || work.waiting() || takeovers.busy) turn();
     busy = performance.now() - began;
   }
   /** The parts of the scene that were not asked yet for what gives way in them. */

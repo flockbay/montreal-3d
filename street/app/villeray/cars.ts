@@ -1,10 +1,11 @@
 import * as T from "three";
-import { carLists, crowded } from "./carLists.ts";
+import { carLists, crowded, sized } from "./carLists.ts";
 import { carModels, isWheel, lateShapes, parts, scale, stride, unit, type CarModel } from "./carModels.ts";
 import { liveries, modelOf } from "./carMix.ts";
 import { shownOnce } from "./pictures.ts";
 import { licencePlates, permits, plateChoice, plateReading } from "./plates.ts";
 import type { Reflections } from "./reflections";
+import type { Crossing, Crossings } from "./crossings.ts";
 import type { Sight } from "./sight.ts";
 import { axlesOf } from "./driving/axles.ts";
 import { buildOf } from "./driving/builds.ts";
@@ -16,6 +17,8 @@ import type { Cabin, Place } from "./onfoot/seat.ts";
 // that throws a shadow into it: a low sun stretches the map along the ground.
 const nearMap = 45,
   besides = 150;
+// The most cars that go over to another level of detail at a time.
+const together = 16;
 
 /** x, z, heading, model, paint, moving. */
 export type Car = [number, number, number, number, number, number];
@@ -606,6 +609,7 @@ export async function carFleet(
   snow: { value: number },
   mirror: Reflections,
   phone: boolean,
+  crossings: Crossings,
   signal: AbortSignal,
 ) {
   const group = new T.Group();
@@ -662,8 +666,9 @@ export async function carFleet(
     whole = marks.mended;
   }
   let sent = -1;
-  const limits = phone ? [6, 15, 65, 150, 1800] : [9, 26, 75, 240, 3400];
-  const crowds = crowded(cars, limits);
+  // Metres in the window of a laptop. In a small window the same car looks smaller.
+  const limits = [11, 34, 100, 240, phone ? 1800 : 3400];
+  const crowds = crowded(cars, limits.map((l, level) => (level < sized ? l * 1.6 : l)));
   const levels = models[0].rooms.map((_, level) => {
     const store = shapeStore(models, level);
     const { points, corners, first, clear: glass, count, spans } = store;
@@ -718,6 +723,14 @@ export async function carFleet(
     const depth = new T.MeshDepthMaterial();
     depth.onBeforeCompile = (s) => dress(s, uniforms, models.length);
     depth.customProgramCacheKey = () => "car depth";
+    const [leaving, coming] = [0, 1].map(() => ({
+      meshes: [] as T.Mesh[],
+      ...Object.fromEntries(
+        ["spot", "look"].map((name) => [name, new T.InstancedBufferAttribute(new Float32Array(together * 4), 4)]),
+      ) as Record<"spot" | "look", T.InstancedBufferAttribute>,
+      cars: [] as number[],
+    }));
+    const sides = [leaving, coming];
     const layer = (from: number, to: number, clear: boolean) => {
       const geometry = new T.InstancedBufferGeometry();
       geometry.setAttribute("position", blank);
@@ -754,6 +767,29 @@ export async function carFleet(
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.name = `cars ${level}${clear ? " glass" : ""}`;
       if (clear) mesh.renderOrder = 5;
+      if (level < sized)
+        for (const side of sides) {
+          // Nobody drives one of these, and no shadow map is drawn with them.
+          const twin = mirror.use(material.clone());
+          twin.onBeforeCompile = (s) =>
+            dress(s, { ...uniforms, driven: { value: -1 } }, models.length, clear ? "glass" : "body");
+          twin.customProgramCacheKey = material.customProgramCacheKey;
+          const shape = new T.InstancedBufferGeometry();
+          for (const name of ["position", "normal"]) shape.setAttribute(name, blank);
+          shape.setAttribute("spot", side.spot);
+          shape.setAttribute("look", side.look);
+          shape.setDrawRange(from, to - from);
+          shape.instanceCount = 0;
+          // The places on the chip are not kept here, so three.js cannot work this out later.
+          shape.boundingSphere = new T.Sphere();
+          const part = new T.Mesh(shape, twin);
+          part.frustumCulled = part.visible = false;
+          part.receiveShadow = true;
+          part.renderOrder = mesh.renderOrder;
+          part.name = `${mesh.name} crossing`;
+          side.meshes.push(part);
+          group.add(part);
+        }
       // Those in sight come first. The others only cast shadows.
       mesh.onBeforeRender = (renderer) => {
         geometry.instanceCount = counts.seen;
@@ -780,6 +816,9 @@ export async function carFleet(
       depth,
       counts,
       driven: uniforms.driven,
+      /** Those that go over to another level, and those that come from one. */
+      leaving,
+      coming,
       /** How many of those in sight are on their way. */
       stirring: { value: 0 },
     };
@@ -859,6 +898,49 @@ export async function carFleet(
   const eye = new T.Vector3(Infinity, 0, 0);
   // The one that is driven, those that moved, and where each of them is drawn.
   let driven = -1;
+  // Those that go from one level to another at the moment.
+  const between = new Set<number>();
+  let crossing: Crossing | undefined;
+  /** Writes the places of the cars between two levels. */
+  function writeBetween() {
+    for (const { leaving, coming } of levels)
+      for (const side of [leaving, coming]) {
+        side.cars.forEach((car, n) => write(side, n, car * 8));
+        if (side.cars.length) side.spot.needsUpdate = side.look.needsUpdate = true;
+      }
+  }
+  /** Lets the cars that are due take on their next shape, the nearest first. */
+  function cross() {
+    const away = (car: number) => Math.hypot(rows[car * 8] - eye.x, rows[car * 8 + 2] - eye.z);
+    const due = lists.turning.sort((a, b) => away(a) - away(b)).slice(0, together);
+    if (!due.length) return false;
+    for (const car of due) {
+      const [from, to] = lists.cross(car);
+      between.add(car);
+      levels[from].leaving.cars.push(car);
+      levels[to].coming.cars.push(car);
+    }
+    const taking = (side: "leaving" | "coming") =>
+      levels.flatMap((level) => {
+        const { cars, meshes } = level[side];
+        for (const m of meshes) (m.geometry as T.InstancedBufferGeometry).instanceCount = cars.length;
+        return cars.length ? meshes : [];
+      });
+    crossing = crossings.start(taking("leaving"), taking("coming"), () => void (looked = -1));
+    writeBetween();
+    return true;
+  }
+  /** Hands those that have crossed over to the lists of their level. */
+  function arrive() {
+    if (!crossing?.over) return;
+    crossing = undefined;
+    between.clear();
+    for (const { leaving, coming } of levels)
+      for (const side of [leaving, coming]) {
+        side.cars.length = 0;
+        for (const m of side.meshes) m.visible = false;
+      }
+  }
   const awake = new Map<number, [level: number, place: number]>();
   const write = ({ spot, look }: Pick<(typeof levels)[0], "spot" | "look">, n: number, i: number) => {
     for (let k = 0; k < 4; k++) {
@@ -1007,6 +1089,7 @@ export async function carFleet(
       }
       for (const [car, [level, n]] of awake)
         if (level >= 0) write(levels[level], n, car * 8);
+      if (crossing) writeBetween();
       for (const { spot, look, stirring } of levels) {
         if (!stirring.value) continue;
         for (const a of [spot, look]) {
@@ -1024,6 +1107,8 @@ export async function carFleet(
       sight: Sight,
       at: T.Vector3,
       hidden?: (x: number, z: number, heading: number) => boolean,
+      /** How much larger than in a laptop's window everything looks. */
+      enlarged = 1,
     ) {
       const moved = eye.distanceTo(at);
       const above = hidden ? 0.4 : Math.max(3, at.y * 0.05);
@@ -1041,7 +1126,11 @@ export async function carFleet(
       }
       const street = sight.skyline.on;
       // In the street nothing further off than the shadow maps reach throws a shadow into view.
-      lists.sort(eye, sight, awake, driven, hidden, street ? 700 : Infinity, street ? besides : Infinity, ajar.car);
+      arrive();
+      const sort = () =>
+        lists.sort(eye, sight, awake, driven, hidden, street ? 700 : Infinity, street ? besides : Infinity, ajar.car, enlarged, between);
+      sort();
+      if (!crossing && cross()) sort();
       levels.forEach((all, level) => {
         const { meshes, spot, look, counts } = all;
         const { going, seen, beside, rest } = lists.levels[level];

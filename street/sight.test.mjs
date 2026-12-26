@@ -34,6 +34,8 @@ test("what is in the picture is always seen, what lies behind is not", () => {
   assert.ok(!sight.sees(0, 2, -50, 1));
 });
 
+// No front brings anything itself.
+const alone = { stirs: () => 0, whole: () => "no" };
 test("vents behind the camera only cast shadows", () => {
   const things = outfit({ value: 0 });
   things.keep(
@@ -48,16 +50,40 @@ test("vents behind the camera only cast shadows", () => {
       color: "#ffffff",
     }))),
   );
-  assert.ok(things.focus(0, 0, 60, 0));
+  assert.ok(things.focus(0, 0, 60, alone));
   camera.position.set(0, 2, 0);
   lookAt(0, 2, -50);
   const sight = new Sight();
   sight.update(camera);
-  things.look(sight);
+  things.look(sight, alone);
   const counts = Object.fromEntries(
     things.children.map((m) => [m.name, [m.count, m.castShadow]]),
   );
   assert.deepEqual(counts, { "vent shade": [2, true], vent: [1, false] });
+});
+
+test("the balconies of a square give way as its fronts come, and come back when they leave", () => {
+  const things = outfit({ value: 0 });
+  const rail = (x) => ({ kind: "post", x, y: 3, z: -30, turn: 0, size: [1, 1, 1], color: "#ffffff", street: true });
+  things.keep("block", chunksOf([rail(65), rail(95)]));
+  camera.position.set(80, 2, 20);
+  lookAt(80, 2, -50);
+  const sight = new Sight();
+  sight.update(camera);
+  let state = "no",
+    stirs = 0;
+  const fronts = { passing: { share: 0.25 }, stirs: () => stirs, whole: (square) => (square === "0/-1" ? state : "no") };
+  const counts = (now) => {
+    state = now;
+    stirs++;
+    things.look(sight, fronts);
+    return Object.fromEntries(things.children.filter((m) => m.visible).map((m) => [m.name, m.count]));
+  };
+  things.focus(60, 0, 60, fronts);
+  assert.deepEqual(counts("no"), { "post shade": 2, post: 2 });
+  assert.deepEqual(counts("coming"), { "post shade": 1, post: 1, "post leaving": 1 });
+  assert.deepEqual(counts("yes"), { "post shade": 1, post: 1 });
+  assert.deepEqual(counts("leaving"), { "post shade": 2, post: 1, "post coming": 1 });
 });
 
 test("on the way the margin lies ahead, so it lasts twice as long, and what is in the picture stays seen", () => {

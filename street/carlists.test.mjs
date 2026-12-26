@@ -95,3 +95,46 @@ test("a car that is drawn by itself still casts its shadow with the others", () 
   const [{ going, seen, beside }] = lists.levels;
   assert.deepEqual([going.count, seen.count, beside.count], [0, 0, 1]);
 });
+
+/** One parked car straight ahead, and an eye that drives towards it. */
+const approach = () => {
+  const lists = carLists(Float32Array.from([100, 0, 0, 0, 0, 0, 0, 0]), limits);
+  const at = (away, crossing) => {
+    lists.sort({ x: 100 - away, y: 0, z: 0 }, { sees: () => true }, new Map(), -1, undefined, 700, 120, -1, 1, crossing);
+    return { seen: lists.levels.findIndex(({ seen }) => seen.count), casts: lists.levels.findIndex(({ beside }) => beside.count), turning: [...lists.turning] };
+  };
+  return { lists, at };
+};
+test("a car in sight keeps its shape until its crossing starts, and is drawn apart meanwhile", () => {
+  const { lists, at } = approach();
+  assert.deepEqual(at(27), { seen: 2, casts: -1, turning: [] });
+  assert.deepEqual(at(25), { seen: 2, casts: -1, turning: [0] });
+  assert.deepEqual(lists.cross(0), [2, 1]);
+  const crossing = new Set([0]);
+  assert.deepEqual(at(24.5, crossing), { seen: -1, casts: 1, turning: [] });
+  assert.deepEqual(at(24, new Set()), { seen: 1, casts: -1, turning: [] });
+});
+test("a car goes back to its plainer shape only when it is well out of reach", () => {
+  const { at } = approach();
+  assert.equal(at(25).seen, 1);
+  assert.deepEqual(at(28), { seen: 1, casts: -1, turning: [] });
+  assert.deepEqual(at(30).turning, [0]);
+});
+test("after a jump every car has its own level at once", () => {
+  const { at } = approach();
+  at(90);
+  assert.deepEqual(at(20), { seen: 1, casts: -1, turning: [] });
+});
+test("out of sight a car changes at once", () => {
+  const lists = carLists(Float32Array.from([100, 0, 0, 0, 0, 0, 0, 0]), limits);
+  const look = (away, seen) => lists.sort({ x: 100 - away, y: 0, z: 0 }, { sees: () => seen }, new Map(), -1, undefined, 700, 120);
+  look(27, false);
+  look(25, false);
+  assert.equal(lists.turning.length, 0);
+  assert.equal(lists.levels[1].beside.count, 1);
+});
+test("cars look as large from further away in a taller picture", () => {
+  const lists = carLists(Float32Array.from([30, 0, 0, 0, 0, 0, 0, 0]), limits);
+  lists.sort({ x: 0, y: 0, z: 0 }, { sees: () => true }, new Map(), -1, undefined, 700, 120, -1, 1.5);
+  assert.equal(lists.levels[1].seen.count, 1);
+});

@@ -280,18 +280,16 @@ export const signalLights = [
 /** Without a colour its lights are out. */
 export function trafficLight(kit: Kit, go: boolean | undefined, fine: boolean) {
   const housing: Stuff = { colour: "#17181a", rough: 0.5 };
-  kit.of(housing);
-  if (fine)
-    kit.turned(
-      [
-        [0.19, 0],
-        [0.19, 0.05],
-        [0.13, 0.12],
-        [0.1, 0.9],
-        [0.075, 1],
-      ],
-      10,
-    );
+  kit.of(housing).turned(
+    [
+      [0.19, 0],
+      [0.19, 0.05],
+      [0.13, 0.12],
+      [0.1, 0.9],
+      [0.075, 1],
+    ],
+    fine ? 10 : 5,
+  );
   kit.tube(
     [
       [0, 0, 0],

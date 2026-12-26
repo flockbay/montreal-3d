@@ -1,5 +1,6 @@
 import * as T from "three";
 import { shownOnce } from "./pictures.ts";
+import type { Crossing, Crossings } from "./crossings.ts";
 import type { Sight } from "./sight.ts";
 import { finest } from "./light.ts";
 import { fineness, pixelAt } from "./pieces.ts";
@@ -443,6 +444,16 @@ export type Joiner = {
 /** What makes the outlines of a region of squares, named after its place. */
 export type Drafter = { outline: (region: string) => Made<T.Object3D> };
 type Made<A> = A | Promise<A>;
+/** What the homes of a square are drawn as. */
+type Form = "outline" | "plain" | "full";
+/** Whether a square of homes is drawn in full. */
+export type Whole = "no" | "coming" | "yes" | "leaving";
+/** The fronts, as far as others have to know them. */
+export type Fronts = { passing?: Pick<Crossing, "share">; stirs: () => number; whole: (square: string) => Whole };
+/** Metres that a square goes beyond its reach before it is plainer again. */
+const slack = 24;
+/** The most squares that change at a time. */
+const together = 3;
 
 /**
  * The fronts in outline, and those near the viewer in full as `focus` asks for them. Outlines that
@@ -460,6 +471,8 @@ export function frontages(
   regions: string[] = [],
   // Has the programs made that a part is drawn with, so that the picture need not wait for them.
   poised: (part: T.Object3D) => Promise<void> = async () => {},
+  // Without these a square changes from one picture to the next.
+  crossings?: Crossings,
 ) {
   const group = new T.Group();
   const paved = walkways(walks);
@@ -527,6 +540,7 @@ export function frontages(
   }
   /** Leaves out what is far thinner than a pixel. `pixel` is its width a metre away. */
   function look(sight: Sight, pixel: number) {
+    lastSight = sight;
     const { x, y, z } = sight.eye,
       share = fineness.share * pixel;
     const thin = (made?: T.Object3D) => {
@@ -556,8 +570,51 @@ export function frontages(
     plain?: T.Object3D;
     full?: T.Object3D;
     plants?: T.Object3D;
+    /** The one that is drawn, or on its way in. */
+    form?: Form;
   };
   const blocks = new Map<string, Block>();
+  const partsOf = ({ outline, plain, full, plants }: Block, form?: Form) =>
+    (form === "full" ? [full, winter ? undefined : plants] : form === "plain" ? [plain] : form ? [outline] : []).filter(
+      (part): part is T.Object3D => Boolean(part),
+    );
+  function show(block: Block, form: Form) {
+    for (const part of [block.outline, block.plain, block.full, block.plants]) if (part) part.visible = false;
+    for (const part of partsOf(block, form)) part.visible = true;
+    block.form = form;
+    stirs++;
+  }
+  // The squares that go from one form to another at the moment, and which one they leave.
+  let passing: { crossing: Crossing; from: Map<Block, Form> } | undefined,
+    // Whether some have done so since the last call.
+    passed = false,
+    // How often any square changed.
+    stirs = 0,
+    lastSight: Sight | undefined;
+  const inSight = ({ x, z }: Block) =>
+    !lastSight || lastSight.sees((x + 0.5) * size, lastSight.eye.y, (z + 0.5) * size, size);
+  /** Gives squares another form: at once where nobody looks, and a few at a time elsewhere. Says whether some still wait. */
+  function change(due: [block: Block, form: Form][]) {
+    const seen = due.filter(([block, form]) => {
+      if (crossings && block.form && inSight(block)) return true;
+      show(block, form);
+      return false;
+    });
+    if (!seen.length || passing) return seen.length > 0;
+    const now = seen.slice(0, together),
+      from = new Map(now.map(([block]) => [block, block.form!]));
+    const leaving = now.flatMap(([block]) => partsOf(block, block.form));
+    for (const [block, form] of now) block.form = form;
+    const coming = now.flatMap(([block]) => partsOf(block, block.form));
+    const crossing = crossings!.start(leaving, coming, () => {
+      passing = undefined;
+      passed = true;
+      for (const block of from.keys()) show(block, block.form!);
+    });
+    passing = { crossing, from };
+    stirs++;
+    return seen.length > now.length;
+  }
   /** Puts up finished outlines. Says which squares they show. */
   function include(outlines: T.Object3D) {
     const made = [...outlines.children];
@@ -569,7 +626,11 @@ export function frontages(
       const [x, z] = place,
         key = x + "/" + z;
       shown.push(key);
-      blocks.set(key, { ...blocks.get(key), x, z, outline: part });
+      const block = blocks.get(key) ?? { x, z };
+      blocks.set(key, block);
+      block.outline = part;
+      block.form ??= "outline";
+      part.visible = block.form === "outline";
     }
     return { made, shown };
   }
@@ -688,6 +749,10 @@ export function frontages(
    * keep their former look until their turn. Says whether there was something to do.
    */
   function advance() {
+    if (passed) {
+      passed = false;
+      return true;
+    }
     if (asked) return false;
     if (!spot && idle && !arrived) return false;
     arrived?.();
@@ -714,9 +779,10 @@ export function frontages(
       (rows.every(({ block, away }) => block.full || away >= near) ? lacking(middle) : undefined);
     let built = Boolean(own);
     if (own) draft(own);
+    const due: [Block, Form][] = [];
     for (const { block, away } of rows) {
       const loaded =
-        away < middle &&
+        away < middle + (block.form && block.form !== "outline" ? slack : 0) &&
         ready((block.x + 0.5) * size, (block.z + 0.5) * size, size / 2 + 30);
       const close = loaded && away < near;
       if (!built && close && !block.full) {
@@ -724,17 +790,13 @@ export function frontages(
         order(join.full(block.x, block.z), ({ full, plants }) => {
           full.name = "full";
           plants.name = "plants";
-          plants.visible = !winter;
+          full.visible = plants.visible = false;
           block.full = finish(full);
           for (const o of plants.children) shrubs.watch(o as T.InstancedMesh);
           block.plants = finish(plants);
           group.add(plants, full);
         });
       }
-      if (block.full && away > near + size) drop(block);
-      const whole = close && Boolean(block.full);
-      if (block.full) block.full.visible = whole;
-      if (block.plants) block.plants.visible = whole && !winter;
       if (block.outline) {
         if (!built && loaded && !close && !block.plain) {
           built = true;
@@ -742,21 +804,27 @@ export function frontages(
             join.plain(block.x, block.z),
             (plain) => {
               plain.name = "plain";
+              plain.visible = false;
               group.add((block.plain = plain));
             },
             finish,
           );
         }
-        if (block.plain && away > middle + size) {
-          release(block.plain);
-          block.plain = undefined;
-        }
-        const plainly = loaded && !whole && Boolean(block.plain);
-        if (block.plain) block.plain.visible = plainly;
-        block.outline.visible = !whole && !plainly;
+      }
+      const kept = close || (loaded && block.form === "full" && away < near + slack);
+      const form = kept && block.full ? "full" : loaded && block.plain ? "plain" : "outline";
+      if (form !== block.form) due.push([block, form]);
+    }
+    const late = change(due);
+    for (const { block, away } of rows) {
+      const free = !passing?.from.has(block);
+      if (block.full && away > near + size && block.form !== "full" && free) drop(block);
+      if (block.plain && away > middle + size && block.form !== "plain" && free) {
+        release(block.plain);
+        block.plain = undefined;
       }
     }
-    if (!built) spot = undefined;
+    if (!built && !late) spot = undefined;
     return true;
   }
   return Object.assign(group, {
@@ -786,13 +854,25 @@ export function frontages(
             ) >= near,
         )),
     look,
+    /** What the squares that change share the picture by. */
+    get passing() {
+      return passing?.crossing;
+    },
+    stirs: () => stirs,
+    /** Whether a square brings the balconies of its homes itself. */
+    whole(square: string): Whole {
+      const block = group.visible ? blocks.get(square) : undefined;
+      if (!block) return "no";
+      if (block.form === "full") return passing?.from.has(block) ? "coming" : "yes";
+      return passing?.from.get(block) === "full" ? "leaving" : "no";
+    },
     grow(shape: T.BufferGeometry, leaves: T.Material) {
       foliage = { shape, leaves };
     },
     setWinter(on: boolean) {
       winter = on;
-      for (const { full, plants } of blocks.values())
-        if (plants) plants.visible = Boolean(full?.visible) && !on;
+      passing?.crossing.finish();
+      for (const block of blocks.values()) if (block.plants) block.plants.visible = block.form === "full" && !on;
     },
     canPlant: (x: number, z: number) => !paved(x, z),
   });

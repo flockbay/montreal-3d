@@ -1,3 +1,4 @@
+import { levelAt } from "./crossings.ts";
 import type { Sight } from "./sight.ts";
 
 // Metres along each side of the squares in which parked cars are looked at together.
@@ -5,6 +6,10 @@ const side = 64;
 // How far a car reaches around its middle, and one on its way until the lists are sorted again.
 const reach = 6,
   roaming = 12;
+// Whoever moved so many metres at once came from elsewhere, and has not seen the cars before.
+const jump = 30;
+/** Up to this level the size of the picture decides how far each one reaches. */
+export const sized = 4;
 
 /**
  * The most cars that can stand within each distance of anyone, or a little more: those in the
@@ -39,13 +44,18 @@ const put = (list: List, car: number) => void (list.cars[list.count++] = car);
  * Sorts cars into levels by their distance from the eye, and in each level into those on their
  * way, the resting ones in sight, and the others, which only cast shadows: those `beside` the
  * viewer, and the `rest`. `rows` holds eight numbers for each car, of which the first four are its
- * place and heading.
+ * place and heading. One in sight keeps its level until it is told to `cross`.
  */
 export function carLists(rows: Float32Array, limits: number[]) {
   const many = rows.length / 8;
   const list = (): List => ({ cars: new Int32Array(many), count: 0 });
   const levels = limits.map(() => ({ going: list(), seen: list(), beside: list(), rest: list() }));
-  const far = limits.map((l) => l * l);
+  // The level at which each car was drawn last.
+  const shown = new Int8Array(many).fill(-1),
+    due = new Int8Array(many),
+    turning: number[] = [];
+  let reaches = limits,
+    last = { x: Infinity, z: 0 };
   // Cars that left their place are looked at one by one from then on.
   const strayed = new Uint8Array(many),
     strays: number[] = [];
@@ -67,6 +77,13 @@ export function carLists(rows: Float32Array, limits: number[]) {
   });
   return {
     levels,
+    /** Those in sight that are due for another level, in the order they were found. */
+    turning,
+    /** Gives a car the level it is due for. Says which it had, and which it has. */
+    cross(car: number): [from: number, to: number] {
+      const from = shown[car];
+      return [from, (shown[car] = due[car])];
+    },
     /** A car leaves the place where it was parked. */
     stray(car: number) {
       if (strayed[car]) return;
@@ -75,7 +92,8 @@ export function carLists(rows: Float32Array, limits: number[]) {
     },
     /**
      * Those out of sight are kept as far as `casting` metres, and count as beside the viewer up to
-     * `close` metres. The `driven` car always counts as close. The one drawn `apart` is never in sight.
+     * `close` metres. The `driven` car always counts as close. The one drawn `apart` is never in sight,
+     * nor are those `crossing` from one level to another. The nearer levels reach `scale` times as far.
      */
     sort(
       eye: { x: number; y: number; z: number },
@@ -86,12 +104,19 @@ export function carLists(rows: Float32Array, limits: number[]) {
       casting: number,
       close: number,
       apart = -1,
+      scale = 1,
+      crossing?: Awake,
     ) {
       for (const { going, seen, beside, rest } of levels)
         going.count = seen.count = beside.count = rest.count = 0;
       const { x: ex, y: ey, z: ez } = eye;
       const cast = casting * casting,
         near = close * close;
+      reaches = limits.map((l, level) => (level < sized ? l * scale : l));
+      const furthest = reaches[reaches.length - 1];
+      if (Math.hypot(ex - last.x, ez - last.z) > jump) shown.fill(-1);
+      last = { x: ex, z: ez };
+      turning.length = 0;
       // `known` says that the whole square is out of sight.
       const one = (n: number, known: boolean) => {
         const i = n * 8,
@@ -100,20 +125,31 @@ export function carLists(rows: Float32Array, limits: number[]) {
           z = rows[i + 2];
         const d = (x - ex) * (x - ex) + (y - ey) * (y - ey) + (z - ez) * (z - ez);
         // The driver looks at their own car all the time, from wherever the camera hangs.
-        let level = 0;
-        if (n !== driven) while (level < far.length && d >= far[level]) level++;
-        if (level === far.length || (d < 900 && hidden?.(x, z, rows[i + 3]))) return;
-        if (n === apart) put(levels[level].beside, n);
-        else if (awake.has(n)) {
-          // They cast no shadow into the maps, and may soon come into sight.
-          if (n === driven || sight.sees(x, y, z, roaming)) put(levels[level].going, n);
-        } else if (!known && sight.sees(x, y, z, reach)) put(levels[level].seen, n);
+        const had = shown[n];
+        let level = n === driven ? 0 : levelAt(Math.sqrt(d), reaches, had < 0 ? undefined : had);
+        if (level === reaches.length || (d < 900 && hidden?.(x, z, rows[i + 3]))) {
+          shown[n] = -1;
+          return;
+        }
+        const going = awake.has(n),
+          seen = n === driven || (!known && sight.sees(x, y, z, going ? roaming : reach));
+        if (seen && had >= 0 && level !== had && Math.min(level, had) < sized - 1 && n !== driven && n !== apart) {
+          due[n] = level;
+          level = had;
+          if (!crossing?.has(n)) turning.push(n);
+        }
+        shown[n] = level;
+        if (n === apart || crossing?.has(n)) put(levels[level].beside, n);
+        // Those on their way cast no shadow into the maps, and may soon come into sight.
+        else if (going) {
+          if (seen) put(levels[level].going, n);
+        } else if (seen) put(levels[level].seen, n);
         else if (d < cast) put(d < near ? levels[level].beside : levels[level].rest, n);
       };
       for (const n of strays) one(n, false);
       for (const { cars, x, y, z, around } of balls) {
         const away = Math.sqrt((x - ex) * (x - ex) + (z - ez) * (z - ez)) - around;
-        if (away > limits[limits.length - 1]) continue;
+        if (away > furthest) continue;
         const known = !sight.sees(x, y, z, around + reach);
         if (known && away > casting) continue;
         for (const n of cars) if (!strayed[n]) one(n, known);

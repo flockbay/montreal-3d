@@ -2,6 +2,8 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { folded, writePlaces, writeTints, type Folded } from "./folded.ts";
 import type { Thing } from "./roofs.ts";
+import { shareOut } from "./crossings.ts";
+import type { Fronts, Whole } from "./facades.ts";
 import type { Sight } from "./sight.ts";
 import { finest } from "./light.ts";
 
@@ -425,6 +427,8 @@ type Packed = {
   from: number;
   count: number;
   ball: T.Sphere;
+  /** The square of fronts that it belongs to, if any. */
+  square?: string;
 };
 type Drawn = T.InstancedMesh<T.BufferGeometry, T.Material>;
 
@@ -559,23 +563,35 @@ export function outfit(snow: { value: number }) {
   }
   type Kind = {
     chunks: Packed[];
+    /** Those that cast a shadow. */
+    thrown: Packed[];
     /** One for each distance, the nearest first. */
-    seen: { from: number; pile: ReturnType<typeof pile> }[];
+    seen: {
+      from: number;
+      pile: ReturnType<typeof pile>;
+      /** What gives way to a square of fronts, and what takes its place. */
+      passing: ReturnType<typeof pile>[];
+    }[];
     shade?: ReturnType<typeof pile>;
     thin: number;
   };
   const kinds = new Map<string, Kind>();
+  const piles = (geometry: T.BufferGeometry, name: string) => ({
+    pile: pile(geometry, name),
+    passing: [pile(geometry, `${name} leaving`), pile(geometry, `${name} coming`)],
+  });
   function kindOf(name: string) {
     let kind = kinds.get(name);
     if (!kind) {
       const geometry = mergeGeometries(shapes[name]())!;
       kind = {
         chunks: [],
+        thrown: [],
         seen: [
-          { from: 0, pile: pile(geometry, name) },
+          { from: 0, ...piles(geometry, name) },
           ...(distant[name] ?? []).map(([from, shape]) => ({
             from,
-            pile: pile(mergeGeometries(shape())!, `${name} from ${from} m`),
+            ...piles(mergeGeometries(shape())!, `${name} from ${from} m`),
           })),
         ],
         shade:
@@ -616,7 +632,7 @@ export function outfit(snow: { value: number }) {
       // Chunks lie in the order of their distance.
       let n = 0,
         last = 0;
-      for (const c of kind.chunks) {
+      for (const c of kind.thrown) {
         n += c.count;
         if (frustum.intersectsSphere(c.ball)) last = n;
       }
@@ -625,38 +641,38 @@ export function outfit(snow: { value: number }) {
     mesh.onAfterShadow = () => void (mesh.count = all);
   };
 
-  let spot: [x: number, z: number, reach: number, full: number] = [
-      Infinity,
-      Infinity,
-      0,
-      0,
-    ],
+  let spot: [x: number, z: number, reach: number] = [Infinity, Infinity, 0],
     stale = false,
-    looked = -1;
+    looked = -1,
+    stirred = -1;
+  // What the fronts and the things that stand in for them share the picture by.
+  const shared = { share: 1 };
   /** Holds what belongs to one block of buildings, until it is given another list. */
   function keep(place: string, chunks: Chunk[]) {
-    for (const { packed } of chunks) packed.ball = new T.Sphere().copy(packed.ball);
+    for (const { packed, street, x, z } of chunks) {
+      packed.ball = new T.Sphere().copy(packed.ball);
+      if (street) packed.square = Math.floor(x / 80) + "/" + Math.floor(z / 80);
+    }
     held.set(place, chunks);
     stale = true;
   }
   /**
-   * Moves the small things to the view. Says whether they changed. Homes within `full` metres
+   * Moves the small things to the view. Says whether they changed. Homes that are drawn in full
    * bring their own balconies.
    */
-  function focus(x: number, z: number, range: number, full: number) {
+  function focus(x: number, z: number, range: number, fronts: Fronts) {
     const reach = range < 1000 ? T.MathUtils.clamp(range * 1.9, 200, 800) : 0;
     if (
       !stale &&
       Math.hypot(x - spot[0], z - spot[1]) < Math.max(32, spot[2] * 0.15) &&
       reach <= spot[2] * 1.2 &&
-      reach >= spot[2] * 0.6 &&
-      full === spot[3]
+      reach >= spot[2] * 0.6
     )
       return false;
     if (!stale && !reach && !spot[2]) return false;
     stale = false;
-    spot = [x, z, reach, full];
-    looked = -1;
+    spot = [x, z, reach];
+    looked = stirred = -1;
     const near = [...held.values()]
       .flat()
       .map((chunk) => ({ chunk, away: Math.hypot(chunk.x - x, chunk.z - z) }))
@@ -672,38 +688,48 @@ export function outfit(snow: { value: number }) {
       for (const { chunk, away } of near) {
         if (!all && (away > far || count > crowd)) break;
         if (chunk.kind !== name) continue;
-        if (chunk.street && full && tileAway(chunk, x, z) < full) continue;
         const { packed } = chunk;
         chunks.push(packed);
-        count += packed.count;
+        if (!packed.square || fronts.whole(packed.square) !== "yes") count += packed.count;
       }
       if (!count && !kinds.has(name)) continue;
       const kind = kindOf(name);
       kind.chunks = chunks;
-      kind.shade?.fill(chunks, shadeOnly(kind));
     }
     return true;
   }
-  /** Draws only what the camera sees. */
-  function look(sight: Sight) {
-    if (looked === sight.turn) return;
+  /** Draws only what the camera sees, and what the fronts do not bring. */
+  function look(sight: Sight, fronts: Fronts) {
+    shared.share = fronts.passing?.share ?? 1;
+    const stirs = fronts.stirs();
+    if (looked === sight.turn && stirred === stirs) return;
     looked = sight.turn;
     const plain = () => {};
+    const passes = ["leaving", "coming"].map((_, side) => (mesh: Drawn) => void shareOut(mesh, shared, !side));
+    // These leave as the fronts come, and the other way round.
+    const turns = ["coming", "leaving"] as const;
+    const whole = ({ square }: Packed) => (square ? fronts.whole(square) : "no");
     for (const kind of kinds.values()) {
+      if (stirred !== stirs) {
+        kind.thrown = kind.chunks.filter((c) => whole(c) === "no" || whole(c) === "leaving");
+        kind.shade?.fill(kind.thrown, shadeOnly(kind));
+      }
       const seen = kind.chunks.filter(({ ball: { center: c, radius } }) =>
         sight.sees(c.x, c.y, c.z, radius),
       );
       const away = seen.map(
         ({ ball }) => ball.center.distanceTo(sight.eye) - ball.radius,
       );
-      kind.seen.forEach(({ from, pile }, i) => {
+      const states = seen.map(whole);
+      kind.seen.forEach(({ from, pile, passing }, i) => {
         const to = kind.seen[i + 1]?.from ?? Infinity;
-        pile.fill(
-          seen.filter((_, k) => (away[k] >= from || !i) && away[k] < to),
-          plain,
-        );
+        const own = (state: Whole) =>
+          seen.filter((_, k) => states[k] === state && (away[k] >= from || !i) && away[k] < to);
+        pile.fill(own("no"), plain);
+        passing.forEach((p, side) => p.fill(own(turns[side]), passes[side]));
       });
     }
+    stirred = stirs;
   }
   return Object.assign(group, { focus, keep, look });
 }
@@ -726,13 +752,4 @@ function bars(rail: Thing): Thing[] {
       street,
     };
   });
-}
-
-// Fronts are drawn in full by squares of 80 m.
-function tileAway(t: { x: number; z: number }, x: number, z: number) {
-  const gap = (v: number, at: number) => {
-    const from = Math.floor(v / 80) * 80;
-    return Math.max(0, from - at, at - from - 80);
-  };
-  return Math.hypot(gap(t.x, x), gap(t.z, z));
 }

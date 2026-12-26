@@ -14,6 +14,7 @@ import { rewrite } from "./driving/patch";
 import { shards } from "./driving/shards";
 import { postsIn, shopThings, type Laid, type ShopThing } from "./driving/shopThings";
 import { breaksAt, strengths, type Broken, type Frail } from "./driving/strength";
+import type { Crossing, Crossings } from "./crossings";
 import { glassDepth, plainFront, type ShopFront } from "./shopFronts";
 import { dice, finishes, furnish, shapes, type Put, type Shape } from "./shopRooms";
 import { blade, bladeWidth, prints } from "./shopNotices";
@@ -127,6 +128,7 @@ export function shopStreet(
   words: { hide(signs: Set<Sign>): void } | undefined,
   phone: boolean,
   work: Chores,
+  crossings: Crossings,
   changed: () => void,
   /** Hears where the light of shop windows falls on the sidewalk. */
   lighten: (rows: Spill[]) => void,
@@ -374,14 +376,21 @@ export function shopStreet(
     };
   }
 
-  function clear() {
-    glazed = standing = undefined;
-    for (const o of [...group.children] as T.Mesh[]) {
+  function release(parts: T.Object3D[]) {
+    for (const o of parts as T.Mesh[]) {
       o.geometry.dispose();
       if (o instanceof T.InstancedMesh) o.dispose();
       group.remove(o);
     }
   }
+  function clear() {
+    passing?.finish();
+    glazed = standing = undefined;
+    release([...group.children]);
+  }
+  // The drawing that takes over from the last one, and which half of the table its rooms are in.
+  let passing: Crossing | undefined,
+    half = 0;
   /** Dresses the fronts around a place, a little in each frame. They stay as they were until all is there. */
   function focus(x: number, z: number, photographed: boolean) {
     last = [x, z, photographed];
@@ -405,6 +414,8 @@ export function shopStreet(
     const panes: [ShopFront, T.Matrix4][] = [];
     const out: Outside[] = [];
     const near = new Set<Sign>();
+    // Half of the table is still read by the rooms that are drawn now.
+    const first = half ? 0 : mostRooms;
     let row = 0;
     const furnished: Parameters<typeof rooms.set>[] = [];
     for (const { shop, away } of list) {
@@ -421,8 +432,8 @@ export function shopStreet(
       const glazed = front.panes.length || front.closer?.recesses.length;
       let boards: ReturnType<typeof setOut> = [];
       if (close && glazed) {
-        const room = furnish(front, furniture.into(frame, glassDepth, row));
-        furnished.push([row++, frame, [front.opening[0] - 0.02, front.opening[1] + 0.02, front.opening[2], front.opening[3] + 0.02], [room.left, room.right, room.floor, room.top - room.floor]]);
+        const room = furnish(front, furniture.into(frame, glassDepth, first + row));
+        furnished.push([first + row++, frame, [front.opening[0] - 0.02, front.opening[1] + 0.02, front.opening[2], front.opening[3] + 0.02], [room.left, room.right, room.floor, room.top - room.floor]]);
         const outside = solid.into(frame, 0, 0, rise);
         const laid: (Laid & { put: () => void })[] = [];
         const lay: Put = (...part) => {
@@ -464,7 +475,13 @@ export function shopStreet(
     yield;
     // They were sent away in the meantime.
     if (!last) return;
-    clear();
+    passing?.finish();
+    half = first;
+    // Every drawing has its letters on the same sheet, so those change at once.
+    const former = [...group.children] as T.Mesh[];
+    release(former.filter((o) => o.material === materials.print));
+    const leaving = former.filter((o) => o.material !== materials.print);
+    glazed = standing = undefined;
     words?.hide(near);
     for (const room of furnished) rooms.set(...room);
     const add = (mesh: T.Mesh, order: number, shadow: boolean) => {
@@ -488,6 +505,8 @@ export function shopStreet(
       glazed = { rows: panes, mesh: glazing(panes) };
       add(glazed.mesh, 2, false);
     }
+    const coming = group.children.filter((o) => !leaving.includes(o as T.Mesh) && o !== letters);
+    passing = crossings.start(leaving, coming, () => release(leaving));
     lighten(
       list
         .filter(({ shop }) => shop.front.panes.length)

@@ -5,10 +5,12 @@ import { skyLight, type SkyUniforms } from "./sky.ts";
 
 /** Shops furnished at once, one row each in the table the shaders read. */
 export const mostRooms = 40;
+// The rooms that leave keep their rows while others come.
+const sets = 2;
 
 export function roomTable() {
-  const values = new Float32Array(mostRooms * 4 * 4);
-  const table = new T.DataTexture(values, 4, mostRooms, T.RGBAFormat, T.FloatType);
+  const values = new Float32Array(sets * mostRooms * 4 * 4);
+  const table = new T.DataTexture(values, 4, sets * mostRooms, T.RGBAFormat, T.FloatType);
   return {
     table,
     /** The wall's origin and direction, the opening that shows the room, and the room's own size. */

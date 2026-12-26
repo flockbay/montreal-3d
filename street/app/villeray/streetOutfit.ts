@@ -10,6 +10,7 @@ import type { Reflections } from "./reflections";
 import { beaded, weathered } from "./weathered";
 import type { StreetThing, Spot as Place } from "./driving/loose";
 import type { Tall } from "./driving/breaking";
+import type { Crossing, Crossings } from "./crossings";
 import { falls, type Fall } from "./driving/falling";
 import { blank } from "./driving/patch";
 import type { Knocked, Upright } from "./driving/posts";
@@ -154,6 +155,7 @@ export function outfit(
   mirror: Reflections,
   phone: boolean,
   work: Chores,
+  crossings: Crossings,
 ) {
   const group = new T.Group();
   const solid = mirror.use(
@@ -212,6 +214,8 @@ export function outfit(
   const pointsOf = (mesh: T.Mesh) => mesh.geometry.attributes.position as T.BufferAttribute | undefined;
   /** Takes something out of the drawing at once, before the next one is ready. */
   function vanish(key: unknown) {
+    // It must not stay in what the last drawing leaves.
+    passing?.finish();
     seats.forEach(([own, from, plate], i) => {
       if (own !== key) return;
       for (const [mesh, start, end] of [
@@ -255,6 +259,25 @@ export function outfit(
     return g;
   };
 
+  let passing: Crossing | undefined;
+  /** Gives meshes other shapes, which take over from those they had. */
+  function renew(shapes: [T.Mesh, T.BufferGeometry][]) {
+    passing?.finish();
+    const former = shapes.map(([{ geometry, material, renderOrder, receiveShadow, onBeforeRender }]) => {
+      const mesh = new T.Mesh(geometry, material);
+      Object.assign(mesh, { renderOrder, receiveShadow, onBeforeRender, frustumCulled: false });
+      return mesh;
+    });
+    group.add(...former);
+    for (const [mesh, shape] of shapes) mesh.geometry = shape;
+    passing = crossings.start(former, shapes.map(([mesh]) => mesh), () => {
+      for (const mesh of former) {
+        mesh.geometry.dispose();
+        group.remove(mesh);
+      }
+    });
+  }
+
   function* build(
     cx: number,
     cz: number,
@@ -287,17 +310,17 @@ export function outfit(
     for (const l of near(data.lamps, far)) {
       yield;
       stand(l);
-      make.lamp(kit, l[3] > 0, l[4] > 0, away(l[0], l[1]) < 60);
+      make.lamp(kit, l[3] > 0, l[4] > 0, away(l[0], l[1]) < 100);
     }
     for (const p of near(data.poles, far)) {
       yield;
       stand(p, 0);
-      make.hydroPole(kit, p[3] > 0, luckOf(p[0], p[1]), away(p[0], p[1]) < 70);
+      make.hydroPole(kit, p[3] > 0, luckOf(p[0], p[1]), away(p[0], p[1]) < 110);
     }
     for (const s of near(data.signals)) {
       yield;
       stand(s);
-      make.trafficLight(kit, s[4] > 0, away(s[0], s[1]) < 45);
+      make.trafficLight(kit, s[4] > 0, away(s[0], s[1]) < 90);
     }
     for (const s of near(data.stops)) {
       yield;
@@ -309,7 +332,7 @@ export function outfit(
       yield;
       stand([...post.at, 0]);
       drawn[drawn.length - 1][0] = post;
-      hangNames(kit, plates, post, away(...post.at) < 40);
+      hangNames(kit, plates, post, away(...post.at) < 70);
     }
     for (const sign of plan.signs.filter((s) => close([s[0], s[1]]) && !felled.has(s))) {
       yield;
@@ -331,7 +354,7 @@ export function outfit(
       if (b[2] === 2 || !winter) {
         stand([b[0], b[1]], b[2] === 2 ? sidewalkRise : 0);
         drawn[drawn.length - 1][0] = b;
-        lightly.bollards(kit, plates, b, 0, away(b[0], b[1]) < 30);
+        lightly.bollards(kit, plates, b, 0, away(b[0], b[1]) < 60);
       }
     }
     for (const s of near(data.bikeSigns)) {
@@ -376,15 +399,7 @@ export function outfit(
     yield;
     const [furniture, lettered] = [kit.geometry(), plates.geometry()];
     yield;
-    objects.geometry.dispose();
-    objects.geometry = furniture;
-    placards.geometry.dispose();
-    placards.geometry = lettered;
-    panes.geometry.dispose();
-    panes.geometry = paned(glass);
-    panes.visible = glass.length > 0;
-    wires.geometry.dispose();
-    wires.geometry = strands;
+    renew([[objects, furniture], [placards, lettered], [panes, glass.length ? paned(glass) : emptySurface()], [wires, strands]]);
     seats = drawn;
     lines = hung;
     // What fell while this was in the making.
