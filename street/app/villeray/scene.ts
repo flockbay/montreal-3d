@@ -1279,6 +1279,7 @@ export async function start(
     life.breakables,
     life.rentals,
     life.worksites,
+    (breaker) => fronts.breakables(breaker, architecture.sample().material, (post) => roads!.solid.post(post)),
   ]);
   /** Puts what gives way in the path of the cars as soon as each part of the scene knows its own. */
   function gatherBreakables() {

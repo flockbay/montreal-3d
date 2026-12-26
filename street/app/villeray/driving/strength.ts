@@ -37,6 +37,8 @@ export const strengths = {
   chair: { energy: 0.15, weight: 0.006, sound: "wood" },
   grill: { energy: 0.6, weight: 0.04, sound: "iron" },
   pots: { energy: 0.8, weight: 0.04, sound: "hollow" },
+  bistro: { energy: 0.7, weight: 0.02, sound: "iron" },
+  stall: { energy: 4, weight: 0.09, sound: "wood" },
   tyres: { energy: 0.4, weight: 0.03, sound: "hollow" },
   net: { energy: 2, weight: 0.03, sound: "wire" },
   goal: { energy: 5, weight: 0.12, sound: "wire" },

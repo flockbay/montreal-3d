@@ -465,6 +465,7 @@ export function streetLife(
   function putOut(lamp: number, out: boolean) {
     if (out) lampsOut.add(lamp);
     else lampsOut.delete(lamp);
+    lit?.darken(lampsOut);
   }
   // The signals that lie on the ground, whose crossings are everyone's turn to stop.
   const signalsOut = new Set<Signal>();

@@ -6,9 +6,14 @@ import { frontageFrame, type Drawing, type Drawings, type Sign } from "./facades
 import { tone } from "./craft";
 import { evenLight } from "./surfaces";
 import { frontKey, type ShopPlace } from "./shops";
-import type { Breaker } from "./driving/breaking";
+import type { Breakables, Breaker } from "./driving/breaking";
 import type { Blow } from "./driving/frontTrims";
-import { breaksAt, strengths, type Broken } from "./driving/strength";
+import { merged } from "./driving/merged";
+import type { Post } from "./driving/obstacles";
+import { rewrite } from "./driving/patch";
+import { shards } from "./driving/shards";
+import { postsIn, shopThings, type Laid, type ShopThing } from "./driving/shopThings";
+import { breaksAt, strengths, type Broken, type Frail } from "./driving/strength";
 import { glassDepth, plainFront, type ShopFront } from "./shopFronts";
 import { dice, finishes, furnish, shapes, type Put, type Shape } from "./shopRooms";
 import { blade, bladeWidth, prints } from "./shopNotices";
@@ -69,6 +74,11 @@ function evenly(material: T.MeshLambertMaterial) {
   return material;
 }
 
+/** A part as it is drawn: the how manieth of its shape, where and in what colour. */
+type Held = { shape: Shape; n: number; at: T.Matrix4; color: T.Color };
+/** Something on the sidewalk that a car can take along. */
+type Outside = { key: string; frame: T.Matrix4; thing: ShopThing; held: Held[] };
+
 /** Collects parts of a few shapes and draws each shape once. */
 class Parts {
   list = new Map<Shape, { at: T.Matrix4; color: T.Color; trait: [number, number, number] }[]>();
@@ -84,6 +94,11 @@ class Parts {
       this.list.get(shape)!.push({ at, color: new T.Color(color), trait: [row, finishes[finish], glow] });
       this.triangles += this.shape(shape).attributes.position.count / 3;
     };
+  }
+  /** The last part that came in. */
+  latest(shape: Shape): Held {
+    const rows = this.list.get(shape)!;
+    return { shape, n: rows.length - 1, ...rows[rows.length - 1] };
   }
   meshes(material: T.Material) {
     return [...this.list].map(([shape, rows]) => {
@@ -322,8 +337,45 @@ export function shopStreet(
   }
   const glassLike = (color: string) => color === "#59646a" || color === "#2b2a28";
 
+  /** What stands before the shops now, by its key, and the meshes that draw it. */
+  let standing: { things: Map<string, Outside>; meshes: Map<Shape, T.InstancedMesh> } | undefined;
+  // What cars took along, and who hears of what is set out once a car drives.
+  const taken = new Set<string>();
+  let guard: (() => void) | undefined;
+  const outsideKey = ({ elements: e }: T.Matrix4, { stuff, room: [l, r, n, f] }: ShopThing, winter: boolean) =>
+    [stuff, winter, ...[e[12], e[14], (l + r) / 2, (n + f) / 2].map((v) => Math.round(v * 10))].join();
+  /** What a car does to one of them. */
+  function outsideFrail({ key, frame, thing: { stuff, tall } }: Outside, breaker: Breaker, material: T.Material): Frail {
+    const show = (on: boolean) => {
+      const own = standing?.things.get(key);
+      if (on) taken.delete(key);
+      else {
+        taken.add(key);
+        for (const { shape, n } of own?.held ?? []) rewrite(standing!.meshes.get(shape)!.instanceMatrix, n, new Float32Array(16));
+      }
+      // The words on a board go with it.
+      if (last && (on || stuff === "sign")) focus(...last);
+      changed();
+    };
+    const parts = () => {
+      const { held } = standing!.things.get(key)!;
+      // Of a heap of small things a few are enough to see it scatter.
+      const small = held.filter(({ shape: s }) => s === "fruit" || s === "bottle");
+      const some = held.filter((one) => !small.includes(one) || small.indexOf(one) % Math.ceil(small.length / 24) === 0);
+      const whole = merged(some.map(({ shape: s, at, color }) => [shape(s), [[at, color]]] as const));
+      return whole ? shards(whole, stuff === "stall" ? 8 : stuff === "bistro" ? 3 : stuff === "pots" ? 2 : 1).map((shape) => ({ material, shape })) : [];
+    };
+    return {
+      stuff,
+      tall,
+      whole: true,
+      standing: () => !taken.has(key) && !!standing?.things.has(key),
+      fell: (one) => breaker.fell({ key, heading: Math.atan2(-frame.elements[2], frame.elements[0]), parts, show }, one),
+    };
+  }
+
   function clear() {
-    glazed = undefined;
+    glazed = standing = undefined;
     for (const o of [...group.children] as T.Mesh[]) {
       o.geometry.dispose();
       if (o instanceof T.InstancedMesh) o.dispose();
@@ -351,6 +403,7 @@ export function shopStreet(
       solid = new Parts(shape);
     const all: Print[] = [];
     const panes: [ShopFront, T.Matrix4][] = [];
+    const out: Outside[] = [];
     const near = new Set<Sign>();
     let row = 0;
     const furnished: Parameters<typeof rooms.set>[] = [];
@@ -370,11 +423,33 @@ export function shopStreet(
       if (close && glazed) {
         const room = furnish(front, furniture.into(frame, glassDepth, row));
         furnished.push([row++, frame, [front.opening[0] - 0.02, front.opening[1] + 0.02, front.opening[2], front.opening[3] + 0.02], [room.left, room.right, room.floor, room.top - room.floor]]);
-        boards = setOut(front, { ...sidewalk(shop), winter }, solid.into(frame, 0, 0, rise));
         const outside = solid.into(frame, 0, 0, rise);
-        for (const { u, z: d, yaw } of boards)
+        const laid: (Laid & { put: () => void })[] = [];
+        const lay: Put = (...part) => {
+          const [shape, u, v, z, w, h, d] = part;
+          laid.push({ shape, u, v, z, w, h, d, put: () => outside(...part) });
+        };
+        boards = setOut(front, { ...sidewalk(shop), winter }, lay);
+        const things = shopThings(laid);
+        boards = boards.filter((board) => {
+          const { u, z: d, yaw } = board,
+            [c, s] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))],
+            [x, y] = [0.3 * c + 0.15 * s, 0.3 * s + 0.15 * c];
+          const thing: ShopThing = { stuff: "sign", parts: [laid.length, laid.length + 1], room: [u - x, u + x, d - y, d + y], tall: 1 };
           for (const s of [-1, 1])
-            outside("box", u + s * 0.13 * Math.sin(yaw), 0.03, d + s * 0.13 * Math.cos(yaw), 0.6, 1.0, 0.03, "#4a3a2c", { yaw, pitch: -s * 0.17 });
+            lay("box", u + s * 0.13 * Math.sin(yaw), 0.03, d + s * 0.13 * Math.cos(yaw), 0.6, 1.0, 0.03, "#4a3a2c", { yaw, pitch: -s * 0.17 });
+          things.push(thing);
+          return !taken.has(outsideKey(frame, thing, winter));
+        });
+        for (const thing of things) {
+          const key = outsideKey(frame, thing, winter);
+          if (taken.has(key)) continue;
+          const held = thing.parts.map((n) => {
+            laid[n].put();
+            return solid.latest(laid[n].shape);
+          });
+          out.push({ key, frame, thing, held });
+        }
       }
       if (close || shop.boxes) {
         if (front.panes.length) panes.push([front, frame]);
@@ -402,6 +477,8 @@ export function shopStreet(
       add(m, 0, false);
     }
     for (const m of outside) add(m, 0, true);
+    standing = { things: new Map(out.map((one) => [one.key, one])), meshes: new Map([...solid.list.keys()].map((shape, i) => [shape, outside[i]])) };
+    guard?.();
     if (letters) {
       paint.hang();
       add(letters, 1, false);
@@ -494,6 +571,24 @@ export function shopStreet(
       if (!last || !places.length) return;
       focus(...last);
       changed();
+    },
+    /** What stands on the sidewalk gives way. `post` puts it in the path of cars, as shops are dressed. */
+    breakables(breaker: Breaker, material: T.Material, post: (post: Post) => void): Breakables {
+      const known = new Set<string>(),
+        p = new T.Vector3();
+      guard = () => {
+        for (const one of standing?.things.values() ?? []) {
+          if (known.has(one.key)) continue;
+          known.add(one.key);
+          const frail = outsideFrail(one, breaker, material);
+          for (const [u, z, radius] of postsIn(one.thing.room)) {
+            p.set(u, 0, z).applyMatrix4(one.frame);
+            post([p.x, p.z, radius, undefined, undefined, frail]);
+          }
+        }
+      };
+      guard();
+      return { samples: [] };
     },
     /** Breaks the shop windows that a blow against a house reaches. */
     smash({ at: [x, z], floor, hard, by }: Blow, breaker: Breaker): Broken[] {
