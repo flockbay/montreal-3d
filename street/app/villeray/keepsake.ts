@@ -8,6 +8,8 @@ export type Stance =
 export type Keepsake = {
   address: string;
   season: Season;
+  /** On the clock of the streets. */
+  hour?: number;
   stance: Stance;
   picture: string;
 };

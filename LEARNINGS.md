@@ -4,6 +4,34 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="street-people"></a>
+## 2026-12-25 | Can the people of the street hold up close, and differ, at the cost of the old crowd?
+
+Forty Rocketbox people replace sixteen, from children to elders, each with a pose of their own worked out on the page, so that hands can meet: a child holds the hand of the adult, a stroller has its handle held, a leash runs from wrist to collar ([`bearing.ts`](street/app/villeray/bustle/bearing.ts)). A number decides who someone is: gait, height, girth, dyes, and in winter coat, boots, gloves, tuque and scarf ([`persona.ts`](street/app/villeray/bustle/persona.ts)). They talk in small circles, wait for the bus, sit on stairs and park benches, and lead two kinds of dogs.
+
+- *Outcome.* Looked at from three metres in summer and winter, on a desktop and at 390 px. Moving 56 people takes 0.2 ms at the median and 1.4 ms at p95 on the mini. The pictures and shapes weigh 4.2 MB for a desktop and 2.8 MB for a phone, loaded once someone drives.
+- *Counterexample.* Greying every elder painted a grey patch on a bald man and grey strands on a blond head. The dark hair painted on the scalp is now told from skin, and fair heads keep their colour.
+- *Lesson.* Dyes, coats and belongings on few bodies gave more variety for each megabyte than more bodies would. A look from three metres in the real street found what line-ups in an empty scene did not: feet that hung above a stair, and a walker who squeezed through a conversation.
+- *Limits.* Coats are the body made thicker, so a long skirt under one stays narrow. There is no wheelchair: the library has no motion for it. Raised front walks are not known as floors, so the feet of someone on the stairs behind one sink a little into it. The gait of the dogs is drawn, not recorded. The mix of people is a judgement, not a census.
+- *Next test.* Someone who lives in Villeray looks at ten people and says who does not belong.
+
+<a id="more-cars"></a>
+## 2026-12-25 | Can nineteen more vehicles join the street without a slower start or a heavier phone?
+
+**Question.** Eleven models stood for every car. Can hatchbacks, family cars, pickups, vans, trucks, a bus, emergency vehicles and a few rare ones join them at the same quality?
+
+**Method.** Models came from Sketchfab (CC BY 4.0, five authors) and BlenderKit (Royalty Free, nine models), each licence read at its source and noted in `street/public/licenses.txt`. `car_shapes.py` finds the parts by name, by the colour of a shared texture (`SWATCHES`) or by shape (wheels). `car_models.mjs` packs them as before. The start file only holds the first eleven models and the sizes of the rest. Their shapes come in a second file after the city beyond the district, are read one every 60 ms and reach the graphics chip a few rows per frame. Until then a car looks like a common one of its kind. `carMix.ts` says how many of each stand at the kerb, and `routes.ts` keeps buses to lanes with a stop and trucks to main streets.
+
+**Result.** Thirty models on a desktop, 24 on a phone. The start files keep their size (1822 and 1321 KB). The later ones are 2554 and 1124 KB. Shapes take 26.8 MB of graphics memory on a desktop (10.7 before) and 14.6 MB on a phone (7.6 before). Buffers sized by how many cars can really stand near each other give 2.4 MB back. The graphics chip takes as long for a picture as before (median 6.8 to 7.9 ms on a desktop, 5.3 to 5.7 ms at 390 px). One parked car in about 400 is a classic, a beetle or a supercar.
+
+**What failed first.** Drawn from few large triangles, trucks showed black wedges: the baked shade of one dark corner ran over a whole door, and simplification stretched thin black gaps. Such models now keep their triangles near the viewer and a floor under their shade (`coarse`). three.js hands an array of `ivec3` to the graphics chip as it is, so vectors in it arrive as nothing and every car vanished: it needs plain numbers. Numbers of 16 bits end at 4.1 m, so vehicles longer than 8 m are stored at half size.
+
+**Limitations.** Buses follow lanes that have a stop, never a real line with its number. Badges are off, but shapes stay recognisable. Large vehicles never park. No real phone was tried.
+
+**The slide.** The tail now also steps out at speed: in a bend part of the grip is spoken for, so a wide open throttle breaks the rear wheels loose sooner. Under a thumb the starting car reaches 27 degrees and catches itself.
+
+**Next test.** Give the taxi stand and the bus stops their own waiting vehicles, and measure a real iPhone.
+
 <a id="things-that-give-way"></a>
 ## 2026-12-25 | What can a car still drive through, and what should break instead?
 
@@ -20,6 +48,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 **Limitations.** Iron fences of the landmarks stand like walls. Church stairs stop someone on foot too, because nobody can climb them yet. The outer 40 cm of a deep hedge lets a bumper in. What lies about does not stop anyone. The water jet is silent, for want of a licensed sound. No real phone took part.
 
 **Next test.** Let the landmark fences break, and drive this on a real iPhone.
+
 <a id="street-works"></a>
 ## 2026-12-25 | Which street works does open data really give, and is it enough to build them?
 
@@ -1339,3 +1368,19 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** A thumb on a button asks for everything at once, so there the throttle opens gradually and the wheels spin less. No real phone was tried. Top speeds end at 220 km/h.
 
 **Next test.** Xavier drives a pickup, an electric car and a compact with the DualSense.
+
+<a id="day-and-night"></a>
+
+## 2026-12-25 | Can a day pass in 24 minutes, with hundreds of lamps at night, without a hitch or a second set of shaders?
+
+**Question.** Xavier asked for a real cycle of night and day, one minute for each hour. The light was one afternoon, and part of it was painted into photographs of the sky.
+
+**Method.** [The sun and the moon](street/app/villeray/hours.ts) follow Montréal's latitude on one date for each season. [A table by height of the sun](street/app/villeray/evening.ts) gives sky, clouds, exposure and fill as shares of the hour at which a visit opens, so that the opening picture stays the same. Shadows are drawn [a part per frame](street/app/villeray/shadowCast.ts) into a spare map that takes over when it is whole. The light of all 2,975 street lamps lies in [one small picture](street/app/villeray/lampField.ts): how much arrives at each place and from where. [Every lit surface reads it](street/app/villeray/cityLights.ts), together with the beams of the car at hand, in the same program by day and by night. Homes and shops keep hours that follow from their place, never from their address.
+
+**Outcome.** Nothing is compiled at dusk (no program was linked in any measured drive). In a film from 19:38 to 20:32 the middle of the picture never changes by more than 1.4 % of full brightness between two shots 0.7 s apart. On the mini, from a parked car at 2400 x 1500, a frame takes the graphics chip 12.5 ms by day against 12.1 ms before, and about 0.4 to 1.1 ms more at night. In a phone-sized picture the day is the same within the noise and the night takes 0.2 to 0.7 ms more.
+
+**What failed.** Two maps of the lamps, near and wide, took one program past the 16 pictures that a shader may read; they now share one. Full gloss from every lamp on rough asphalt cost more than all other night light and could not be seen. Dawn and dusk first came out darker than midnight under the lamps, until the exposure opened up before they lit.
+
+**Limitations.** Lamps stand where a rule puts them along the streets, not where the city's inventory has them, and all are drawn as 3000 K LED. Light from lamps passes through trees and cars. A moon that is almost full rises every night. The mini was so busy that drives in a window went from sixty to thirty frames a second with and without this work, so how even a drive through dusk is stays open. No real phone was tried.
+
+**Next test.** Xavier drives through dusk on a phone.

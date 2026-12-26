@@ -1,5 +1,7 @@
 import * as T from "three";
+import { cityLight, cityLights } from "./cityLights.ts";
 import { finishes } from "./shopRooms.ts";
+import { skyLight, type SkyUniforms } from "./sky.ts";
 
 /** Shops furnished at once, one row each in the table the shaders read. */
 export const mostRooms = 40;
@@ -30,7 +32,7 @@ const wallOf = `
  */
 export function roomMaterial(rooms: T.Texture, shared: Record<string, T.IUniform>, depth: number) {
   return new T.ShaderMaterial({
-    uniforms: { rooms: { value: rooms }, ...shared },
+    uniforms: { rooms: { value: rooms }, ...shared, ...cityLights },
     side: T.DoubleSide,
     vertexShader: `
       ${wallOf}
@@ -61,6 +63,7 @@ export function roomMaterial(rooms: T.Texture, shared: Record<string, T.IUniform
         gl_Position=clip;
       }`,
     fragmentShader: `
+      ${cityLight}
       ${wallOf}
       uniform float warm;
       varying vec3 spot, facing, tint, local;
@@ -164,7 +167,9 @@ export function roomMaterial(rooms: T.Texture, shared: Record<string, T.IUniform
         float corner=min(min(across-room.x,room.y-across),min(high+.02,room.w-high));
         float shut=.45+.55*smoothstep(0.,.45,corner);
         shut*=.6+.4*smoothstep(0.,.5,abs(deep-look.y*0.)*.0+corner);
-        vec3 light=vec3(.78,.86,.95)*day*mix(.62,.4,warm)+mix(vec3(1.,.9,.74),vec3(1.,.78,.5),warm)*lamps*mix(.3,.52,warm);
+        // After closing one lamp stays on at the back.
+        lamps*=mix(.1+.12*smoothstep(1.,4.,deep),1.,shopOpen(cityDice(floor(origin.xz))));
+        vec3 light=dayNow.rgb*vec3(.78,.86,.95)*day*mix(.62,.4,warm)+mix(vec3(1.,.9,.74),vec3(1.,.78,.5),warm)*lamps*mix(.3,.52,warm);
         vec3 seen=c*light*shut;
         if(look.y>0.) seen=mix(seen,c*mix(vec3(1.),vec3(1.05,.86,.62),warm*.6)*look.y,min(1.,look.y));
         gl_FragColor=vec4(seen,1.);
@@ -173,9 +178,9 @@ export function roomMaterial(rooms: T.Texture, shared: Record<string, T.IUniform
 }
 
 /** Clear glass that mirrors the sky, the houses across the street and the road, most of all edge on. */
-export function glassMaterial(shared: Record<string, T.IUniform>) {
+export function glassMaterial(shared: Record<string, T.IUniform>, sky: SkyUniforms) {
   return new T.ShaderMaterial({
-    uniforms: shared,
+    uniforms: { ...shared, ...sky, ...cityLights },
     transparent: true,
     depthWrite: false,
     blending: T.CustomBlending,
@@ -186,7 +191,9 @@ export function glassMaterial(shared: Record<string, T.IUniform>) {
       varying vec3 spot, facing; varying vec2 rim; varying float road;
       void main(){ spot=position; facing=normal; rim=uv; road=ground; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
     fragmentShader: `
-      uniform sampler2D photo; uniform float peak, warm;
+      ${cityLight}
+      ${skyLight}
+      uniform float warm;
       varying vec3 spot, facing; varying vec2 rim; varying float road;
       float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       float soft(vec2 p){ vec2 i=floor(p),f=fract(p); f*=f*(3.-2.*f);
@@ -200,27 +207,28 @@ export function glassMaterial(shared: Record<string, T.IUniform>) {
         float u=dot(hit,side), v=hit.y-road;
         float lot=floor(u/7.6), pick=hash(vec2(lot,3.));
         float roof=6.8+3.6*pick;
-        vec2 uv=vec2(atan(way.x,-way.z)/6.2831853+.5,clamp(asin(clamp(way.y,0.,1.))/1.5707963,.002,.998));
-        vec3 sky=min(pow(textureLod(photo,uv,1.).rgb,vec3(2.2))*peak,vec3(1.7));
+        vec3 sky=min(skyLight(way),vec3(1.7));
         vec3 wall=mix(vec3(.24,.115,.08),vec3(.36,.31,.25),step(.6,hash(vec2(lot,9.))))*(.75+.6*hash(vec2(lot,5.)));
         vec2 cell=vec2(fract(u/7.6*3.),fract((v-.4)/3.1));
         float pane=step(.28,cell.x)*step(cell.x,.72)*step(.28,cell.y)*step(cell.y,.8);
         wall=mix(wall,vec3(.12,.15,.18),pane*.85);
-        vec3 c=mix(wall,sky,smoothstep(-.25,.25,v-roof));
+        // What is not the sky is as bright as the day, or has a window lit after dark.
+        vec3 lit=homeLight(vec2(lot,floor((v-.4)/3.1)),floor(u/2.53)).rgb*pane;
+        vec3 c=mix(wall*dayNow.rgb+lit*.7+lampColour*wall*.12*nightNow.x,sky,smoothstep(-.25,.25,v-roof));
         // Street trees stand before them.
         float near=11./out_; vec3 t=spot+way*near; float a=dot(t,side);
         float crown=soft(vec2(a*.17,2.))*1.3+.35*soft(vec2(a,t.y)*1.1)-.12*abs(t.y-road-5.2);
-        c=mix(c,mix(vec3(.09,.15,.05),vec3(.16,.13,.11),warm)*(.6+.8*soft(vec2(a,t.y)*3.)),smoothstep(.62,.8,crown)*(1.-.65*warm));
+        c=mix(c,mix(vec3(.09,.15,.05),vec3(.16,.13,.11),warm)*dayNow.rgb*(.6+.8*soft(vec2(a,t.y)*3.)),smoothstep(.62,.8,crown)*(1.-.65*warm));
         float car=8./out_; vec3 k=spot+way*car; float b=dot(k,side), h=k.y-road;
         float bay=floor(b/5.6), x=abs(fract(b/5.6)-.5)*5.6;
         float body=step(x,2.15)*step(h,.95)+step(x,1.2-.5*(h-.95))*step(h,1.45)*step(.95,h);
         if(way.y<-.005){
           float floor_=(road-spot.y)/way.y; vec3 g=spot+way*floor_; float d=dot(g-spot,n);
           vec3 stone=mix(d<4.?vec3(.48,.46,.43):vec3(.2,.2,.21),vec3(.72,.76,.82),warm*.8);
-          c=mix(c,stone,step(d,17.));
+          c=mix(c,stone*(dayNow.rgb+lampColour*.14*nightNow.x),step(d,17.));
           if(d<car*out_) body=0.;
         }
-        c=mix(c,mix(vec3(.05,.055,.06),vec3(.45,.46,.47),hash(vec2(bay,1.)))*(h>.95?.5:1.),clamp(body,0.,1.)*step(.42,hash(vec2(bay,6.)))*step(0.,h));
+        c=mix(c,(dayNow.rgb+lampColour*.12*nightNow.x)*mix(vec3(.05,.055,.06),vec3(.45,.46,.47),hash(vec2(bay,1.)))*(h>.95?.5:1.),clamp(body,0.,1.)*step(.42,hash(vec2(bay,6.)))*step(0.,h));
         return c;
       }
       void main(){
@@ -232,7 +240,7 @@ export function glassMaterial(shared: Record<string, T.IUniform>) {
         vec3 way=reflect(-eye,bent);
         float mirror=.12+.86*pow(1.-face,4.2);
         float dust=.012+.02*smoothstep(.35,0.,rim.y);
-        vec3 c=across(way,n)*mirror+vec3(.6,.62,.62)*dust;
+        vec3 c=across(way,n)*mirror+dayNow.rgb*vec3(.6,.62,.62)*dust;
         gl_FragColor=vec4(c,clamp(mirror+dust+.05,0.,1.));
       }`,
   });

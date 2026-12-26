@@ -31,7 +31,8 @@ export function weathered<M extends T.MeshStandardMaterial>(material: M, snow: {
         )
         .replace(
           "#include <emissivemap_fragment>",
-          "totalEmissiveRadiance+=lit;",
+          // Faint lamps by day are plain ones at night.
+          "totalEmissiveRadiance+=lit*(1.+7.*nightNow.x*step(stuff.z,.99));",
         )
         .replace(
           "#include <lights_fragment_maps>",
@@ -41,5 +42,17 @@ export function weathered<M extends T.MeshStandardMaterial>(material: M, snow: {
           ),
         );
   };
+  return material;
+}
+
+/** The sheet of a road sign, whose beads of glass throw headlights back at the driver. */
+export function beaded(material: T.MeshLambertMaterial) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <emissivemap_fragment>",
+      "totalEmissiveRadiance+=thrownBack(diffuseColor.rgb,-vViewPosition);",
+    );
+  };
+  material.customProgramCacheKey = () => "beaded";
   return material;
 }

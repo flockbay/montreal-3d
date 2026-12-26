@@ -5,6 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { colourOf, cycle, turnsAt } from "./app/villeray/bustle/lights.ts";
 import { bend, headingAt, nearestOn, pointAt, path } from "./app/villeray/bustle/path.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
+import { busLanes, liking, suits } from "./app/villeray/bustle/routes.ts";
 import { swerve, traffic } from "./app/villeray/bustle/traffic.ts";
 import { ringBounds } from "./app/villeray/geo.ts";
 
@@ -359,6 +360,29 @@ test("people cross with the light, and cars let them", () => {
   assert.ok(jump < 0.45, `someone jumped ${jump} m`);
 });
 
+test("a walker goes around people who talk, never between them", () => {
+  const way = {
+    path: { points: [[0, 0], [30, 0]], at: [0, 30], long: 30 },
+    ends: [-1, -1],
+  };
+  for (const side of [-0.3, 0, 0.1, 0.35]) {
+    const people = walkers(feet, dice(4));
+    const spots = [[15, -0.44], [15, 0.44]];
+    const talkers = spots.map((spot, k) => people.post(k, k, spot, k ? Math.PI / 2 : -Math.PI / 2, "talk"));
+    people.gather(talkers);
+    const w = people.add(2, 2, way, 9, false);
+    w.side = side;
+    let passed = 9;
+    for (let t = 0; t < 14 && w.x < 20; t += 1 / 30) {
+      people.advance(1 / 30, t, [], []);
+      if (Math.abs(w.x - 15) < 0.1) passed = Math.min(passed, Math.abs(w.z));
+    }
+    assert.ok(w.x >= 20, `gets past from ${side}, but only to ${w.x}`);
+    assert.ok(passed > 0.75, `passes ${passed} m from the middle`);
+    talkers.forEach(({ x, z }, k) => assert.ok(Math.hypot(x - spots[k][0], z - spots[k][1]) < 0.15));
+  }
+});
+
 test("a walker jumps out of the way of a car on the sidewalk", () => {
   for (const pace of [6, 14, 22]) {
     const people = walkers(feet, dice(4));
@@ -391,27 +415,49 @@ const { bustle } = await import("./app/villeray/bustle/bustle.ts");
 const { ride } = await import("./app/villeray/driving/ride.ts");
 const { pileup } = await import("./app/villeray/driving/pile.ts");
 
-const { framesAt, peopleModels } = await import(
-  "./app/villeray/bustle/peopleModels.ts"
-);
-const packed = gunzipSync(readFileSync("public/people/people.bin"));
-const models = peopleModels(
-  packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.length),
-);
+const { castFrom } = await import("./app/villeray/bustle/folk.ts");
+const { kennel } = await import("./app/villeray/bustle/dogs.ts");
+const { benches, stoops } = await import("./app/villeray/bustle/seats.ts");
+const { bearing } = await import("./app/villeray/bustle/bearing.ts");
+const { movesFrom } = await import("./app/villeray/bustle/moves.ts");
+const { cast, outdoors, persona } = await import("./app/villeray/bustle/persona.ts");
+const { floors } = await import("./app/villeray/onfoot/floors.ts");
+const unzipped = (name) => {
+  const packed = gunzipSync(readFileSync("public/people/" + name));
+  return packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.length);
+};
+const shapes = castFrom(unzipped("cast.bin"));
+const moves = movesFrom(unzipped("moves.bin"));
 
-test("the people fit their description", () => {
-  assert.equal(models.people.length, 16);
-  assert.equal(models.poses.length, 16 * models.frames * models.bones * 12);
-  for (const { count, store } of models.levels)
-    assert.equal(store.length, 16 * count * 12);
-  // Someone stands about as tall as people are.
-  let top = 0;
-  for (let i = 1; i < models.levels[2].count * 12; i += 12)
-    top = Math.max(top, models.levels[2].store[i] / 8000);
-  assert.ok(top > 1.5 && top < 2, `${top} m`);
-  const [a, b, share] = framesAt(models, "ride", 0.999);
-  assert.deepEqual([a, b], [models.starts.ride + 15, models.starts.ride]);
-  assert.ok(share > 0.9);
+test("everyone of the cast has a body, and every age and both sexes are there", () => {
+  assert.deepEqual(shapes.map(({ name }) => name).sort(), Object.keys(cast).sort());
+  for (const { name, levels, crown } of shapes) {
+    const [near, , far] = levels;
+    assert.ok(near.order.length > 7000 && far.order.length < 700, name);
+    assert.ok(near.order.every((n) => n < near.rows.length / 12), name);
+    let top = 0;
+    for (let i = 1; i < near.rows.length; i += 12) top = Math.max(top, near.rows[i] / 8000);
+    const [low, high] = cast[name].age === "child" ? [1.3, 1.5] : [1.65, 1.95];
+    assert.ok(top > low && top < high, `${name} is ${top} m tall`);
+    assert.ok(crown[1] > top - 0.12 && crown[1] <= top + 0.01, `${name} has a crown at ${crown[1]} m`);
+  }
+});
+
+test("what someone looks like follows from a number, and coats come out with the snow", () => {
+  const all = Array.from({ length: 400 }, (_, k) => [k % shapes.length, k * 7919]);
+  const [summer, winter] = [false, true].map((snow) => all.map(([n, seed]) => persona(shapes, n, seed, snow)));
+  assert.deepEqual(persona(shapes, 3, 17, true), persona(shapes, 3, 17, true));
+  assert.ok(summer.every(({ dress, scarf }) => !dress.coat && !scarf));
+  assert.ok(winter.every(({ dress, shape }) => dress.warm && Boolean(dress.coat) !== Boolean(cast[shapes[shape].name].wrapped)));
+  // The same person comes back in the other season.
+  all.forEach((_, k) => assert.equal(summer[k].tall, winter[k].tall));
+  for (const who of [...summer, ...winter]) {
+    const { age, hatted } = cast[shapes[who.shape].name];
+    if (age === "elder") assert.ok(who.pace < 1.1);
+    if (hatted) assert.ok(!who.hat);
+    for (const clip of [who.walk, who.idle]) assert.ok(moves.clips[clip], clip);
+  }
+  assert.ok(new Set(winter.map(({ dress }) => dress.coat?.join())).size > 12);
 });
 
 function lively(seed) {
@@ -438,11 +484,11 @@ function lively(seed) {
     fleet,
     restless,
     ground,
-    { cars: 44, bicycles: 10, people: 46 },
+    { cars: 44, bicycles: 10, people: 56 },
     () => false,
     dice(seed),
   );
-  all.populateWith(models);
+  all.populateWith(shapes);
   return { all, fleet, ground, restless, rows, before };
 }
 const unseen = () => false;
@@ -511,13 +557,42 @@ test("the streets fill up around a driver, and are as before when the game ends"
   assert.ok(cars.length > 38, `${cars.length} cars`);
   const figures = all.figures();
   assert.ok(figures.length > 40, `${figures.length} people`);
-  assert.equal(all.bicycles().length, figures.filter((f) => f.riding).length);
+  assert.equal(all.bicycles().length, figures.filter((f) => f.move === "ride").length);
   for (const n of cars) {
     const [x, , z] = fleet.row(n);
     assert.ok(Math.hypot(x - 165, z - 554) < 320);
   }
   all.rest();
   assert.deepEqual([...rows], [...before]);
+});
+
+test("a child holds the hand of who they walk with, and nobody's feet leave the ground", () => {
+  const { all } = lively(21);
+  const moved = bearing(moves, shapes);
+  all.start(165, 554);
+  const foot = ["L Foot", "R Foot"].map(moves.bone);
+  let led = 0,
+    held = 0,
+    kinds = new Set();
+  for (let t = 0; t < 40; t += 1 / 30) {
+    all.advance(1 / 30, 165, 554, undefined, unseen);
+    const drawn = moved.advance(all.figures(), 1 / 30, { x: 165, z: 554 });
+    const of = new Map(drawn.map((d) => [d.of.slot, d]));
+    for (const { of: p, person } of drawn) {
+      kinds.add(p.move);
+      const at = person.own.places(person.pose);
+      const low = Math.min(...foot.map((k) => at[k * 3 + 1])) * person.tall;
+      if (p.move !== "ride" && p.move !== "run") assert.ok(low > 0 && low < 0.2, `${p.move} with a foot at ${low} m`);
+      const mate = of.get(p.led);
+      if (!mate || p.move !== "walk" || mate.of.move !== "walk") continue;
+      led++;
+      const a = moved.hand(person, 1),
+        b = moved.hand(mate.person, 0);
+      if (Math.hypot(...a.map((v, k) => v - b[k])) < 0.12) held++;
+    }
+  }
+  assert.ok(led > 100 && held / led > 0.8, `${held} of ${led}`);
+  for (const move of ["walk", "idle", "talk", "ride"]) assert.ok(kinds.has(move), move);
 });
 
 test("nobody walks or rides on a median or in the roadway", () => {
@@ -543,8 +618,8 @@ test("nobody walks or rides on a median or in the roadway", () => {
       for (const f of all.figures()) {
         seen++;
         const raised = onIsland(f.x, f.z);
-        if (!raised && (f.riding || !road(f.x, f.z) || paved(f.x, f.z))) continue;
-        if (!f.riding && near.some((way) => nearestOn(way, f.x, f.z).off < 0.8)) continue;
+        if (!raised && (f.move === "ride" || !road(f.x, f.z) || paved(f.x, f.z))) continue;
+        if (f.move !== "ride" && near.some((way) => nearestOn(way, f.x, f.z).off < 0.8)) continue;
         if (raised) island++;
         else roadway++;
       }
@@ -630,6 +705,31 @@ test("a car that the driver hits is pushed, and drives on later", () => {
   assert.ok(again, "drives on");
 });
 
+test("buses begin where they have a stop, and what is large keeps to the main streets", () => {
+  const bus = [5.6, 1.2],
+    truck = [3.6, 1.15],
+    served = busLanes(town.lanes, life.buses);
+  assert.ok(served.size > 20 && served.size < 200, `${served.size} lanes with a stop`);
+  const main = [...served].filter((l) => l.main).length;
+  assert.ok(main > served.size * 0.6, `${main} of ${served.size} along main streets`);
+  for (const lane of town.lanes) {
+    assert.equal(suits(bus, lane, served), served.has(lane));
+    assert.equal(suits(truck, lane, served), lane.main);
+    assert.ok(suits(car, lane, served));
+  }
+  // Where it can go on along a main street, a truck nearly always does.
+  let on = 0,
+    all = 0;
+  for (const { main, turns } of town.lanes) {
+    if (!main || !turns.some((t) => t.into.main && Math.abs(t.turn) < 0.5)) continue;
+    const likes = turns.map((t) => liking(t, truck)),
+      sum = likes.reduce((a, b) => a + b, 0);
+    turns.forEach((t, i) => t.into.main && (on += likes[i] / sum));
+    all++;
+  }
+  assert.ok(on / all > 0.95, `${on / all}`);
+});
+
 test("a car of the traffic waits for someone at its door, and its driver walks away", () => {
   const { all, fleet } = lively(6);
   all.start(165, 554);
@@ -704,4 +804,67 @@ test("a lamp that lies across the road stops a car, which goes around it, or slo
   assert.ok(fastest < 3, `${fastest} m/s`);
   for (let t = 0; t < 4; t += 1 / 30) all.advance(1 / 30, lying);
   assert.ok(m.pace > 4 || m.leg.lane !== lane, "and drives on");
+});
+
+test("dogs walk on the ground beside whoever leads them, without sliding", () => {
+  const pack = castFrom(unzipped("dogs.bin"));
+  const { all } = lively(5),
+    trot = kennel(pack);
+  all.start(165, 554);
+  const seen = [];
+  for (let t = 0; t < 30; t += 1 / 60) {
+    all.advance(1 / 60, 165, 554, undefined, unseen);
+    const walkers = new Map(all.figures().map((f) => [f.slot, f]));
+    for (const { from, person } of trot.advance(all.dogs(), 1 / 60)) {
+      const at = person.own.places(person.pose),
+        owner = walkers.get(from);
+      // The ends of the four legs, in the street.
+      const c = Math.cos(person.heading),
+        s = Math.sin(person.heading);
+      const feet = [9, 12, 17, 20].map((k) => {
+        const [u, h, v] = [0, 1, 2].map((j) => at[k * 3 + j] * person.tall);
+        return [person.x + u * c + v * s, h, person.z + v * c - u * s];
+      });
+      if (t > 3) assert.ok(Math.hypot(person.x - owner.x, person.z - owner.z) < 2.2, "keeps to its owner");
+      seen.push({ from, t, feet, x: person.x, z: person.z });
+    }
+  }
+  assert.ok(new Set(seen.map(({ from }) => from)).size > 1);
+  let slid = 0,
+    went = 0;
+  const last = new Map();
+  for (const s of seen) {
+    const p = last.get(s.from);
+    if (p) {
+      const step = s.feet.map(([x, , z], k) => Math.hypot(x - p.feet[k][0], z - p.feet[k][2]));
+      slid += Math.min(...step);
+      went += Math.hypot(s.x - p.x, s.z - p.z);
+    }
+    last.set(s.from, s);
+  }
+  assert.ok(went > 20 && slid / went < 0.35, `${slid} of ${went} m`);
+});
+
+test("people sit on benches and on the steps of stairs, looking out", () => {
+  const [left, right] = benches([[10, 20, 0]]);
+  assert.ok(Math.abs(left.x - right.x) > 0.7);
+  // An angle of 0 looks along z.
+  assert.ok(Math.abs(-Math.sin(left.heading) - 1) < 1e-9);
+  const step = (top, z) => [top, top - 0.1, 0, z, 1, z, 1, z + 0.26, 0, z + 0.26];
+  const seats = stoops([step(0.9, 0), step(0.7, 0.26), step(0.5, 0.52), step(0.3, 0.78), [0.5, 0.3, 0, 0, 4, 0, 4, 1.5, 0, 1.5]], () => 0);
+  assert.equal(seats.length, 1);
+  assert.ok(Math.abs(seats[0].z - 0.65) < 1e-9 && Math.abs(-Math.sin(seats[0].heading) - 1) < 1e-9);
+  // The feet rest on a raised walk before the stairs.
+  const treads = floors(() => 0),
+    laid = [step(0.86, 0), step(0.68, 0.26), step(0.48, 0.52), [0.24, 0, -1, 0.78, 2, 0.78, 2, 4, -1, 4]];
+  treads.lay(laid);
+  const [above, ...more] = stoops(laid, treads.under);
+  assert.equal(more.length, 0);
+  assert.ok(Math.abs(above.y - 0.22) < 1e-9 && Math.abs(above.z - 0.39) < 1e-9);
+});
+
+test("nobody in a long robe sits down", () => {
+  const seated = outdoors(shapes, ["teen", "adult", "elder"], true).map((n) => shapes[n].name);
+  assert.ok(seated.length > 30 && !seated.includes("Male_Adult_17") && !seated.includes("Female_Adult_06"));
+  assert.ok(outdoors(shapes, ["adult"]).some((n) => shapes[n].name === "Male_Adult_17"));
 });

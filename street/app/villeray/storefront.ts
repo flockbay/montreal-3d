@@ -1,3 +1,5 @@
+import type { SkyUniforms } from "./sky.ts";
+import type { Spill } from "./lampField.ts";
 import * as T from "three";
 import { frontHeight, height, inside, type District, type Place } from "./geo";
 import { frontageFrame, type Drawing, type Drawings, type Sign } from "./facades";
@@ -106,11 +108,13 @@ export function shopStreet(
   places: (all: boolean) => ShopPlace[],
   step: (x: number, z: number) => number,
   poles: { x: number; z: number }[],
-  sky: Record<string, T.IUniform>,
+  sky: SkyUniforms,
   words: { hide(signs: Set<Sign>): void } | undefined,
   phone: boolean,
   work: Chores,
   changed: () => void,
+  /** Hears where the light of shop windows falls on the sidewalk. */
+  lighten: (rows: Spill[]) => void,
 ) {
   const limits = settings(phone);
   const group = new T.Group();
@@ -128,7 +132,7 @@ export function shopStreet(
   map.anisotropy = 8;
   const materials = {
     room: roomMaterial(rooms.table, shared, glassDepth + 0.004),
-    glass: glassMaterial({ ...shared, photo: sky.photo, peak: sky.peak }),
+    glass: glassMaterial(shared, sky),
     print: printMaterial(map),
     solid: evenly(new T.MeshLambertMaterial({ side: T.DoubleSide })),
   };
@@ -403,9 +407,18 @@ export function shopStreet(
       add(letters, 1, false);
       letters.receiveShadow = true;
     }
-    if (!panes.length) return;
-    glazed = { rows: panes, mesh: glazing(panes) };
-    add(glazed.mesh, 2, false);
+    if (panes.length) {
+      glazed = { rows: panes, mesh: glazing(panes) };
+      add(glazed.mesh, 2, false);
+    }
+    lighten(
+      list
+        .filter(({ shop }) => shop.front.panes.length)
+        .map(({ shop: { front, frame, at } }): Spill => {
+          const wide = Math.min(1, (front.opening[1] - front.opening[0]) / 5);
+          return [at.x, at.z, Math.atan2(-frame.elements[10], frame.elements[8]), 0.35 + 0.3 * wide];
+        }),
+    );
   }
   /** The glass of the shops that are dressed now. */
   let glazed: { rows: [ShopFront, T.Matrix4][]; mesh: T.Mesh } | undefined;

@@ -1,6 +1,6 @@
 import type { Site } from "./index.ts";
 import { between, facing, rect, type Finish, type Frame, type Kit, type Opening, type P2, type P3 } from "./kit.ts";
-import { floor, shade, signpost, swingDoors } from "./metro.ts";
+import { floor, lobby, shade, signpost, swingDoors } from "./metro.ts";
 import { balcony, box, letters, parapet, plot, reach, row, shell, vent } from "./parts.ts";
 
 const brown: Finish = ["brick", "#5f5653"];
@@ -195,8 +195,8 @@ function stationBlock(kit: Kit) {
   const h = kit.ground(12.5, -30) + 0.1;
   kit.panel(rear, rect(0, low, 17.6, under), grey, 0.04);
   swingDoors(kit, rear, 10.1, h, 3.3, 2.5, 0.05, "JEAN-TALON", { leaves: 4 });
-  for (const x of [9.3, 10.9]) kit.panel(rear, rect(x - 0.76, h + 2.6, x + 0.76, under - 0.1), shade(x, shopPanes), 0.055);
-  for (const [a0, a1] of [[1.2, 7.4], [12.8, 16.6]]) kit.panel(rear, rect(a0, 0.6, a1, 2.6), shade(a0, shopPanes), 0.05);
+  for (const x of [9.3, 10.9]) kit.panel(rear, rect(x - 0.76, h + 2.6, x + 0.76, under - 0.1), lobby(x, shopPanes), 0.055);
+  for (const [a0, a1] of [[1.2, 7.4], [12.8, 16.6]]) kit.panel(rear, rect(a0, 0.6, a1, 2.6), lobby(a0, shopPanes), 0.05);
   kit.wall(between(plan[3], plan[4]), rect(0, 14.8, 16.1, roof), pale, rows.slice(3).flatMap((y, i) => [4, 8, 12].map((a, j) => wide(a - 0.8, a + 0.8, y + 0.6, y + 2.1, 2, 220 + i * 3 + j))));
   kit.wall(between(plan[4], plan[5]), rect(0, low, 8.9, roof), pale, rows.flatMap((y, i) => [2.2, 6.4].map((a, j) => wide(a - 0.8, a + 0.8, y, y + 1.8, 2, 230 + i * 2 + j))));
   kit.face(plan.map(([u, v]): P3 => [u, roof - 0.1, v]), membrane);
@@ -268,9 +268,9 @@ function shopfront(kit: Kit, p: P2, q: P2, seed: number, each = 1.7) {
   const n = Math.max(1, Math.round(l / (kit.far ? each * 3 : each)));
   for (let i = 0; i < n; i++) {
     const [a, b] = [(l * i) / n + 0.05, (l * (i + 1)) / n - 0.05];
-    kit.panel(wall, rect(a, 0.83, b, 2.35), shade(seed + i, shopPanes), 0.012);
-    kit.panel(wall, rect(a, 2.52, b, 3.42), shade(seed + i + 30, shopPanes), 0.012);
-    kit.panel(wall, rect(a, 3.5, b, under - 0.05), shade(seed + i + 60, shopPanes), 0.012);
+    kit.panel(wall, rect(a, 0.83, b, 2.35), lobby(seed + i, shopPanes), 0.012);
+    kit.panel(wall, rect(a, 2.52, b, 3.42), lobby(seed + i + 30, shopPanes), 0.012);
+    kit.panel(wall, rect(a, 3.5, b, under - 0.05), lobby(seed + i + 60, shopPanes), 0.012);
   }
   if (!kit.far) kit.block(wall, l / 2, l, 2.36, 2.52, 0, 0.12, frame, 0.02);
   return wall;
@@ -299,8 +299,8 @@ function groundFloor(kit: Kit) {
   const doors = between(turn[1], turn[2]),
     w = reach(turn[1], turn[2]);
   kit.panel(doors, rect(0, low, w, under), frame);
-  kit.panel(doors, rect(0.1, 2.6, w - 0.1, under - 0.1), shade(7, shopPanes), 0.012);
-  for (let i = 0; i < 4; i++) kit.panel(doors, rect(0.12 + (i * (w - 0.2)) / 4, 0.2, 0.04 + ((i + 1) * (w - 0.2)) / 4, 2.35), shade(i, ["#49565a", "#5a686b"]), 0.012);
+  kit.panel(doors, rect(0.1, 2.6, w - 0.1, under - 0.1), lobby(7, shopPanes), 0.012);
+  for (let i = 0; i < 4; i++) kit.panel(doors, rect(0.12 + (i * (w - 0.2)) / 4, 0.2, 0.04 + ((i + 1) * (w - 0.2)) / 4, 2.35), lobby(i, ["#49565a", "#5a686b"]), 0.012);
   if (!kit.far) {
     for (const i of [0.5, 3.5]) kit.panel(doors, rect(w * i / 4 - 0.22, 0.45, w * i / 4 + 0.22, 0.95), ["paint", "#5c3a86"], 0.02);
     logo(kit, doors, w / 2, 2.62, 1.75, 0.15);
@@ -321,8 +321,8 @@ function groundFloor(kit: Kit) {
   kit.panel(block, rect(0, low, 14.3, under), grey);
   const g = kit.ground(22, -16) + 0.1;
   swingDoors(kit, block, 1.95, g, 3.3, 2.5, 0.01, "JEAN-TALON", { leaves: 4 });
-  for (const x of [1.15, 2.75]) kit.panel(block, rect(x - 0.76, g + 2.6, x + 0.76, under - 0.1), shade(x, shopPanes), 0.015);
-  kit.panel(block, rect(6.2, 0.6, 13.9, 2.4), shade(3, shopPanes), 0.015);
+  for (const x of [1.15, 2.75]) kit.panel(block, rect(x - 0.76, g + 2.6, x + 0.76, under - 0.1), lobby(x, shopPanes), 0.015);
+  kit.panel(block, rect(6.2, 0.6, 13.9, 2.4), lobby(3, shopPanes), 0.015);
   if (!kit.far) {
     kit.block(block, 10, 7.9, 2.45, 2.62, 0, 0.1, frame, 0.01);
     row(6.2, 13.9, 1.54, (x) => kit.block(block, x, 0.06, 2.62, under, 0, 0.05, frame, 0));

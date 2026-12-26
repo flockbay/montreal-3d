@@ -292,3 +292,11 @@ test("the narrow steps of a porch lead up to it", () => {
     walker.advance(1 / 60, { ...straight, way: (out * Math.PI) / 2 });
   assert.ok(Math.abs(walker.me.y - 1.18) < 0.01, `at ${walker.me.y} m`);
 });
+
+test("a look meets the floor of a porch above it", () => {
+  const step = floors(() => 0);
+  step.lay([[2.4, 2.2, 2, -2, 5, -2, 5, 2, 2, 2]]);
+  assert.equal(step.open([0, 1.4, 0], [4, 1.9, 0]), 1);
+  const share = step.open([0, 1.4, 0], [4, 3.4, 0]);
+  assert.ok(share > 0.4 && share < 0.56, `${share}`);
+});

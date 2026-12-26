@@ -7,7 +7,7 @@ const black: Finish = ["paint", "#17181a"];
 const yellow: Finish = ["paint", "#e2ab1c"];
 const steel: Finish = ["metal", "#b3b2ad"];
 const pole: Finish = ["metal", "#9b9a94"];
-const dim: Finish = ["glass", "#27323a"];
+const dim: Finish = ["hall", "#27323a"];
 const concrete: Finish = ["limestone", "#a8a296"];
 
 /** The face of the blue sign with the white arrow, w metres wide, with its middle at a and its foot at b. */
@@ -73,6 +73,8 @@ export function swingDoors(kit: Kit, wall: Frame, a: number, y: number, w: numbe
 /** Panes that differ a little: the sky, the hall behind or the street. */
 const chance = (n: number) => Math.abs((Math.sin(n * 91.7 + 5.3) * 24634.6) % 1);
 export const shade = (n: number, colors: string[]): Finish => ["glass", colors[Math.floor(chance(n) * colors.length)]];
+/** The same for a hall that travellers go through. */
+export const lobby = (n: number, colors: string[]): Finish => ["hall", shade(n, colors)[1]];
 
 /** A leaning plane given by its lower corners and one point above the left one. */
 export function leaning(left: P3, right: P3, above: P3) {

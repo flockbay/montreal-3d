@@ -11,7 +11,7 @@ const hooks = registerHooks({
 });
 const { allowed, characters, permits, series, serials, serialTable, tileOf } =
   await import("./app/villeray/plates.ts");
-const { carModels, parts, scale, stride } = await import("./app/villeray/carModels.ts");
+const { carModels, lateShapes, parts, scale, stride } = await import("./app/villeray/carModels.ts");
 hooks.deregister();
 
 const lists = serials();
@@ -59,14 +59,17 @@ test("the table holds the place of every character in the picture", () => {
 
 for (const file of ["models", "models-phone"])
   test(`plates of ${file} measure 12 by 6 inches, at the back only`, () => {
-    const pack = gunzipSync(readFileSync(new URL(`./public/cars/${file}.bin`, import.meta.url)));
-    const models = carModels(pack.buffer.slice(pack.byteOffset, pack.byteOffset + pack.byteLength));
-    for (const { name, levels } of models) {
+    const packed = (name) => {
+      const pack = gunzipSync(readFileSync(new URL(`./public/cars/${name}.bin`, import.meta.url)));
+      return pack.buffer.slice(pack.byteOffset, pack.byteOffset + pack.byteLength);
+    };
+    const late = new Map([...lateShapes(packed(file.replace("models", "more")))].map(({ name, levels }) => [name, levels]));
+    for (const { name, grow = 1, levels = late.get(name) } of carModels(packed(file))) {
       assert.ok(permits(name).every((share) => share >= 0 && share <= 1), name);
       levels.slice(0, 3).forEach(({ vertices }) => {
         const corners = [];
         for (let i = 0; i < vertices.length; i += stride)
-          if (vertices[i + 3] === parts.plate) corners.push([...vertices.subarray(i, i + 3)].map((v) => v / scale));
+          if (vertices[i + 3] === parts.plate) corners.push([...vertices.subarray(i, i + 3)].map((v) => (v * grow) / scale));
         assert.equal(corners.length, 4, name);
         assert.ok(corners.every(([x]) => x < 0), name);
         const side = (a, b) => Math.hypot(...corners[a].map((v, k) => v - corners[b][k]));

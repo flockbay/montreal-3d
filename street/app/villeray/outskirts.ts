@@ -2,7 +2,8 @@ import * as T from "three";
 import type { District } from "./geo";
 import { landmarks } from "./landmarks/index";
 import { stadium } from "./landmarks/stadium";
-import type { Daylight, skyDome } from "./light";
+import type { Daylight } from "./light";
+import type { SkyUniforms } from "./sky";
 import { parkScene, type Park } from "./park";
 import type { pavement } from "./pavement";
 import { openWater } from "./shoreline";
@@ -14,7 +15,7 @@ export async function outskirts(
     fields?: Park;
     render: T.WebGLRenderer;
     paths: ReturnType<typeof pavement>;
-    sky: ReturnType<typeof skyDome>["uniforms"];
+    sky: SkyUniforms;
     light: Daylight;
     phone: boolean;
   },

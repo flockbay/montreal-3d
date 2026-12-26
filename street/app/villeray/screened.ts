@@ -5,13 +5,17 @@ import type { Skyline } from "./skyline.ts";
 // What the buildings hide moves to a layer that only the shadow maps draw.
 const hidden = 1;
 
-/** Lets the shadow maps draw what houses hide from the camera. */
-export function castHidden(render: T.WebGLRenderer) {
+type Cast = T.WebGLRenderer["shadowMap"]["render"];
+/** Lets the shadow maps draw what houses hide from the camera, in the way that `by` does it. */
+export function castHidden(
+  render: T.WebGLRenderer,
+  by: (render: T.WebGLRenderer, cast: Cast, ...what: Parameters<Cast>) => void,
+) {
   const { shadowMap } = render,
     cast = shadowMap.render;
   shadowMap.render = (lights, scene, camera) => {
     camera.layers.enable(hidden);
-    cast.call(shadowMap, lights, scene, camera);
+    by(render, cast, lights, scene, camera);
     camera.layers.disable(hidden);
   };
 }

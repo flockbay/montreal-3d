@@ -394,7 +394,15 @@ export function openingMaterial(
             // Whatever hangs inside is lit through the pane; frames shade its edges.
             vec2 q=clamp(p/s,0.,1.);
             vec3 inside=hung(behind,q,s,turn);
-            inside*=.4+.6*smoothstep(0.,.14,min(min(edge.x,s.y-p.y),.2));
+            float rim_=.4+.6*smoothstep(0.,.14,min(min(edge.x,s.y-p.y),.2));
+            if (nightNow.y>0.) {
+              vec2 off=at-.5*s;
+              vec4 home=windowLight(wallPlace-off.x*across-vec3(0.,off.y,0.),front);
+              float cloth=smoothstep(.12,.24,inside.r);
+              seenIn=rim_*(home.rgb*mix(.34+.3*q.y,.95*inside.r,cloth)+home.a*screenBlue*mix(.2,.12,cloth));
+              if (kind==4 || kind==6) seenIn*=.35;
+            }
+            inside*=rim_;
             inner=mix(inner,inside,glass);
             inner*=mix(.34,1.,lit);
             vec3 reveal=mix(wall*.8,vec3(.4,.39,.36),step(p.y,0.));
@@ -417,7 +425,7 @@ export function openingMaterial(
             float open=smoothstep(skyline-.05,skyline+.06,mirrored.y);
             vec3 across=mix(vec3(.075,.085,.07),vec3(.36,.5,.64),open);
             float grazing=pow(1.-clamp(dot(look,normal),0.,1.),4.);
-            outgoingLight=mix(outgoingLight,across,(.17+.63*grazing)*glassy);
+            outgoingLight=mix(outgoingLight,across*dayNow.rgb,(.17+.63*grazing)*glassy)+seenIn*glassy;
           }
           #include <opaque_fragment>`,
         );

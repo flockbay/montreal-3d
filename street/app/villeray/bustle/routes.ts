@@ -1,0 +1,32 @@
+import { nearestOn } from "./path.ts";
+import type { Lane, Turning } from "./streets.ts";
+
+type Halves = readonly [long: number, wide: number];
+/** Trucks, buses and ambulances. They keep to the main streets. */
+export const isLarge = ([long]: Halves) => long > 3;
+/** Nothing else on the road is as long as a city bus. */
+const isBus = ([long]: Halves) => long > 5.2;
+
+/** The lanes along which a bus has a stop. */
+export function busLanes(lanes: Lane[], stops: readonly (readonly number[])[]) {
+  const served = new Set<Lane>();
+  for (const [x, z] of stops) {
+    let best: Lane | undefined,
+      least = 8;
+    for (const lane of lanes) {
+      const far = nearestOn(lane.drive, x, z).off;
+      if (far < least) [best, least] = [lane, far];
+    }
+    if (best) served.add(best);
+  }
+  return served;
+}
+/** Whether something of that size begins its way in a lane. */
+export const suits = (size: Halves, lane: Lane, served: Set<Lane>) =>
+  isBus(size) ? served.has(lane) : !isLarge(size) || lane.main;
+
+/** How gladly someone takes a turn: straight on and along main streets, above all in a truck. */
+export const liking = ({ turn, into }: Turning, size: Halves) => {
+  const straight = Math.abs(turn) < 0.5;
+  return isLarge(size) ? (straight ? 8 : 1) * (into.main ? 10 : 0.2) : (straight ? 3 : 1) * (into.main ? 1.8 : 1);
+};

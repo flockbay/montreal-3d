@@ -1,3 +1,4 @@
+import { liking } from "./routes.ts";
 import type { Point } from "../geo.ts";
 import { blind, colourOf } from "./lights.ts";
 import {
@@ -100,11 +101,8 @@ export function traffic(
   };
   const letGo = (t: Turning | undefined, m: Mover) =>
     t && holders.get(t)?.delete(m);
-  const choose = (lane: Lane): Turning | undefined => {
-    const weights = lane.turns.map(
-      (t) =>
-        (Math.abs(t.turn) < 0.5 ? 3 : 1) * (t.into.main ? 1.8 : 1),
-    );
+  const choose = (lane: Lane, { long, wide }: Mover): Turning | undefined => {
+    const weights = lane.turns.map((t) => liking(t, [long, wide]));
     let pick = luck() * weights.reduce((a, b) => a + b, 0);
     return lane.turns.find((_, i) => (pick -= weights[i]) <= 0) ?? lane.turns[0];
   };
@@ -222,7 +220,7 @@ export function traffic(
     m.leg = leg;
     m.s = s;
     if (leg.lane) {
-      m.next = choose(leg.lane);
+      m.next = choose(leg.lane, m);
       m.committed = false;
       m.halted = 0;
     }
