@@ -15,7 +15,7 @@ import type { Season } from "./seasons";
 import type { Sky } from "./light";
 import type { Sight } from "./sight";
 import type { Chores } from "./chores";
-import { alongCar, clearing } from "./clearing";
+import { inCar, clearing } from "./clearing";
 import type { Point } from "./geo";
 import { contactShadows, type Contact } from "./contacts";
 import { winterStreets } from "./winterStreets";
@@ -145,9 +145,7 @@ export function streetLife(
     !(self && !self.within) &&
     // The one that is driven stays, even with the eye above its bonnet.
     !(ridden && Math.hypot(x - ridden.me.x, z - ridden.me.z) < 0.5) &&
-    alongCar(x, z, heading).some(
-      ([u, v]) => Math.hypot(u - eye.x, v - eye.z) < 1.3,
-    );
+    inCar(eye, x, z, heading);
   function arrange() {
     const walking = view?.[2] === 0;
     if (landed && (!walking || landed.left(eye.x, eye.z))) landed = undefined;
@@ -558,7 +556,7 @@ export function streetLife(
     },
     /** Keeps the sight clear from where a walker is set down to the front they came for. */
     land(at: Point, front?: [Point, Point]) {
-      landed = clearing(at, front);
+      landed = clearing(at, front, eye);
     },
     /** The cars, and the records of what stands on the sidewalks, once they are there. */
     street() {

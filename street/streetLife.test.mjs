@@ -482,6 +482,14 @@ test("a visitor set down before a front sees it past the parked cars", () => {
   assert.ok(view.left(12, 12));
 });
 
+test("a visitor who walks on from where they were set down never sees the inside of a car", () => {
+  const eye = { x: 0, z: 0 };
+  const view = clearing([0, 0], undefined, eye);
+  assert.ok(!view.car(8, 0, 0), "a car further on stays");
+  eye.x = 6.5;
+  assert.ok(view.car(8, 0, 0), "until they walk into it");
+});
+
 test("islands are outlines with area, and gaps never overlap them", () => {
   assert.ok(life.islands.length > 10 && life.gaps.length > 50);
   const area = (ring) =>
