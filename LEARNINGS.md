@@ -4,6 +4,23 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="spirals-towers-rows"></a>
+## 2026-12-26 | Can rows of homes settle a displaced photo, and what do spiral stairs and towers need?
+
+**Inputs.** Villeray's readings, the 50 homes of La Petite-Patrie and 260 homes of avenue Christophe-Colomb. No new requests. Private builds only.
+
+**Rows: not good enough, nothing added.** The prepared pictures of two neighbours were matched with the matcher already used between photos, which tells how far one lies from the other on the map. The trial ran on 90 of 110 drawn pairs of next-door homes whose place is known, and stopped there on a time limit. 73 gave a match. Without a limit on the distance, 25 of them are off by more than 1.2 m, often by whole homes, because the fronts of a row repeat. Of the 53 that place the neighbour within 5 m, 48 are right. The five others miss by 1.5 to 4.8 m, which includes the half home the method had to settle. Requiring many matches over a wide strip does not help (17 of 19). One neighbour is therefore no ground to release a held home, and few of the displaced ones have two that overlap. Villeray has 28 such readings, but many of those homes are already drawn from another reading. Among the 260 homes of Christophe-Colomb there is one, 6973.
+
+**Spiral stairs.** [`spiral`](neighbourhood/house_climb.py) winds a curved stair round a pole when it comes down 6.2 m or more and its foot stands within 0.3 of that height from its head. The numbers separate well: in 1,928 readings with a measured stair, no other curved stair from that high has its foot nearer than half its height. The stair stands beside the end of the balcony, or before it where the lot leaves no room. Five homes have one, and all five show a spiral in their photo: 2457, 2469 and 2473 Jean-Talon Est, 8476 Saint-Hubert and 5855-5865 Saint-André. The last one was wrong in the [test on 50 homes](#petite-patrie-fifty). 8476 Saint-Hubert had been refused beside its photo for this very stair. 2473 Jean-Talon Est stays held back for its width. Christophe-Colomb has none, so the rule has no fresh confirmation yet.
+
+**Towers.** The tower at 502-514 Jarry Est is not narrower than its base. It is as wide, and stands behind it. Width, doors and mapped height each say that it is 1.20 to 1.25 times farther than the base, and the model of the station built by hand is 37.6 m wide as well. The laser sees two roofs over the address and gives no height, so only two measures were left and three are needed to overrule the neighbours. The height on the map now stands in for the laser when all three agree. Four homes of Villeray take another scale: this one, 8259-8269 Saint-Hubert, 8150 Lajeunesse and 8267 De Chateaubriand.
+
+**Outcome.** Villeray goes from 2,940 to 2,941 drawn homes with none lost, and 2,942 once 8476 Saint-Hubert is no longer refused. About 160 homes change, half of them by a centimetre or less: homes read together share the height of their ground, and it moved.
+
+**Limits.** A spiral from the first upper floor, such as 2363 Bélanger, has the same numbers as a stair that turns back under its balcony and is still drawn like one. The number of turns is a usual one, not a measured one. The tower's ground floor takes the scale of the tower, so its openings come out about a fifth too large. The viewer shows the station's own model there.
+
+**Next test.** Look at the spirals that the 5,200 homes of La Petite-Patrie bring. Ask the reader for a spiral by name if those from the first floor turn out to be common.
+
 <a id="single-photo-homes"></a>
 ## 2026-12-26 | How many more homes can be drawn from one or few photos without letting wrong drawings through?
 
@@ -51,7 +68,7 @@ On Christophe-Colomb 19 of 260 homes were held back and 10 are now, once the gab
 
 **Villeray.** Rebuilt in a private folder with these rules, 45 homes come in and 12 go, from 2,907 to 2,940 (the 11 drawn by hand included). 1,169 drawings change, mostly by a few centimetres at the ground: the height moves more than 5% in 86 homes and more than 10% in 34. Eight of the twelve that go may be the home next door.
 
-The stricter width check of this morning would by itself drop four homes. Two were right and are back, 7540-7544 avenue Papineau and 955 rue Jarry Est: their roof, doors and width agree that the camera stood 1.8 and 1.2 times farther away. Two stay out, as their mapped wall is much wider than what is drawn on it: the tower at 502-514 rue Jarry Est stands on a wider base and was stretched by 26%, and 8025-8027 rue Boyer was stretched by 28 to 49%.
+The stricter width check of this morning would by itself drop four homes. Two were right and are back, 7540-7544 avenue Papineau and 955 rue Jarry Est: their roof, doors and width agree that the camera stood 1.8 and 1.2 times farther away. Two stay out, as their mapped wall is much wider than what is drawn on it: the tower at 502-514 rue Jarry Est by 26% ([it stands behind its base](#spirals-towers-rows)), and 8025-8027 rue Boyer by 28 to 49%.
 
 **Reading a held-back home again is not a way out.** Four homes were read a second time by Sonnet. Three were held back again. The fourth, two half homes, came back fitted to the marks of the map and passed every check of that moment. The rule about ends that cut through a balcony comes from it.
 
