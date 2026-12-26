@@ -250,9 +250,10 @@ function lamp(pieces: Pieces, wooden: boolean) {
     tall = wooden ? 10.5 : 8.2;
   pieces.box(-w, w, -0.3, tall, -w, w, wooden ? colours.wood : colours.steel);
   if (wooden) pieces.box(-0.06, 0.06, 9.5, 9.62, -1.2, 1.2, colours.wood);
-  pieces.box(w, 2.1, 7.9, 7.98, -0.035, 0.035, colours.steel);
-  pieces.box(1.75, 2.45, 7.88, 8.02, -0.14, 0.14, colours.steel);
-  pieces.face([[1.8, 7.87, -0.12], [2.4, 7.87, -0.12], [2.4, 7.87, 0.12], [1.8, 7.87, 0.12]], colours.lit, stuffs.lamp);
+  pieces.box(w, 2.4, 7.72, 7.8, -0.035, 0.035, colours.steel);
+  // Its lens hangs where `lampField.ts` has the light come from.
+  pieces.box(2.05, 2.75, 7.7, 7.84, -0.14, 0.14, colours.steel);
+  pieces.face([[2.1, 7.69, -0.12], [2.7, 7.69, -0.12], [2.7, 7.69, 0.12], [2.1, 7.69, 0.12]], colours.lit, stuffs.lamp);
 } // prettier-ignore
 
 /** The rail round a balcony: forward is away from the wall. */
@@ -321,15 +322,123 @@ function* stations(
   }
 }
 
-export function dressing(tile: Tile, plan: Plan): Shape {
+/** Models of cars by the numbers that `cars.ts` gives them, with their share of what is parked. */
+const models = [0.22, 0.25, 0.25, 0.12, 0.05, 0.035, 0.025, 0.05];
+/** The share of each paint, by the numbers of `cars.ts`. */
+const painted = [0.27, 0.2, 0.13, 0.115, 0.09, 0.065, 0.06, 0.035, 0.012, 0.018, 0.005];
+const pick = (shares: number[], luck: number) => {
+  let left = luck;
+  const found = shares.findIndex((share) => (left -= share) < 0);
+  return found < 0 ? 0 : found;
+};
+/** The way that a heading turns someone: `cos` east and `-sin` south, as all cars and lamps count it. */
+const headingOf = (ux: number, uz: number) => Math.atan2(-uz, ux);
+
+/** A parked car as the fleet takes it, and a lamp as the light does. `wooden` ones carry wires. */
+export type Parked = [x: number, z: number, heading: number, model: number, paint: number, moving: number];
+export type Standing = { cars: Parked[]; lamps: [x: number, z: number, heading: number, tall: number][]; wooden: boolean[] };
+
+/** What the streets of a tile are like: its roadway, and how to walk along each of its streets. */
+function streetsOf(tile: Tile, { size, unit }: Plan) {
+  const wide = size[0],
+    road = new Area(tile.roadRings, tile.roadX, tile.roadZ, unit, wide);
+  const here = (x: number, z: number) => x >= 0 && z >= 0 && x < wide && z < wide;
+  let [rows, houses] = [0, 0];
+  for (const kind of tile.kind) {
+    if (kind === row || kind === walkup || kind === old) rows++;
+    if (kind === house) houses++;
+  }
+  let from = 0;
+  const all = Array.from(tile.axisPoints, (many, k) => {
+    const start = from;
+    from += many;
+    let long = 0;
+    for (let i = start + 1; i < from; i++)
+      long += Math.hypot(tile.axisX[i] - tile.axisX[i - 1], tile.axisZ[i] - tile.axisZ[i - 1]) * unit;
+    return {
+      k,
+      start,
+      end: from - 1,
+      long,
+      rank: tile.axisClass[k] % guest,
+      both: tile.axisWay[k] === 1,
+      along: (first: number, gap: number, last = long) => stations(tile.axisX, tile.axisZ, start, many, unit, first, gap, last),
+    };
+  });
+  /** Metres to the kerbs on the left and the right. */
+  const banks = (p: { x: number; z: number; ux: number; uz: number }) =>
+    [road.reach(p.x, p.z, p.uz, -p.ux, 14), road.reach(p.x, p.z, -p.uz, p.ux, 14)] as const;
+  /** The sides on which cars may stand. */
+  const parked = (width: number, both: boolean) => {
+    const least = both ? 4.5 : 3.2;
+    return width - 4.4 >= least ? [1, 1] : width - 2.2 >= least ? [0, 1] : [0, 0];
+  };
+  return {
+    road,
+    here,
+    banks,
+    parked,
+    // Where every house has a drive of its own, few cars stand in the street.
+    taken: 0.16 + 0.6 * (rows / Math.max(1, rows + houses)),
+    suburb: houses > rows,
+    // Neither paths nor motorways, on which nobody parks and nothing is marked.
+    streets: all.filter(({ rank }) => rank === 0 || (rank > 3 && rank < 8)),
+  };
+}
+type Streets = ReturnType<typeof streetsOf>;
+
+/** The cars parked along the streets of a tile and the lamps that light them, in metres from its corner. */
+export function standing(tile: Tile, plan: Plan, { road, here, banks, parked, taken, suburb, streets }: Streets = streetsOf(tile, plan)): Standing {
+  const found: Standing = { cars: [], lamps: [], wooden: [] };
+  for (const { start, long, rank, both, along } of streets) {
+    for (const p of along(10, 6.1, long - 10)) {
+      if (!here(p.x, p.z)) continue;
+      const kerb = banks(p),
+        width = kerb[0] + kerb[1];
+      if (width > 22) continue;
+      const free = parked(width, both);
+      for (const s of [0, 1]) {
+        const luck = chance(p.x, p.z, s);
+        if (!free[s] || luck > taken) continue;
+        const sign = s ? 1 : -1;
+        const off = kerb[s] - 1.12;
+        // The kerb has to run straight past the whole car: corners and bays end the row.
+        const [cx, cz] = [p.x - sign * p.uz * off, p.z + sign * p.ux * off];
+        const ends = [-2.7, 2.7].map((d) => road.reach(p.x + p.ux * d, p.z + p.uz * d, -sign * p.uz, sign * p.ux, 14));
+        if (!here(cx, cz) || ends.some((d) => Math.abs(d - kerb[s]) > 0.35)) continue;
+        // On a street with traffic both ways the cars on the left look the other way.
+        const turn = both && !s ? -1 : 1;
+        found.cars.push([cx, cz, headingOf(p.ux * turn, p.uz * turn), pick(models, luck / taken), pick(painted, chance(cx, cz, 3)), 0]);
+      }
+    }
+    let turn = Math.floor(chance(tile.axisX[start], tile.axisZ[start]) * 2);
+    for (const p of along(14, suburb ? 38 : 30, long - 8)) {
+      if (!here(p.x, p.z)) continue;
+      // Poles of wood stand in one row, lamps of steel on both sides in turn.
+      const wooden = suburb && rank < 6;
+      const s = wooden ? Number(chance(tile.axisX[start], tile.axisZ[start]) > 0.5) : turn++ % 2;
+      const kerb = banks(p)[s];
+      if (kerb === Infinity) continue;
+      const sign = s ? 1 : -1,
+        off = kerb + 0.6;
+      const [cx, cz] = [p.x - sign * p.uz * off, p.z + sign * p.ux * off];
+      if (!here(cx, cz) || road.holds(cx, cz)) continue;
+      found.lamps.push([cx, cz, headingOf(sign * p.uz, -sign * p.ux), 0]);
+      found.wooden.push(wooden);
+    }
+  }
+  return found;
+}
+
+/** Everything along the streets of a tile as one shape. The page may draw the cars by itself. */
+export function dressing(tile: Tile, plan: Plan, { cars = true } = {}): Shape {
   const { size, unit, cell } = plan;
   const wide = size[0];
   const pieces = new Pieces();
-  const road = new Area(tile.roadRings, tile.roadX, tile.roadZ, unit, wide),
-    walk = new Area(tile.walkRings, tile.walkX, tile.walkZ, unit, wide);
+  const ways = streetsOf(tile, plan),
+    { road, here, banks, parked } = ways;
+  const walk = new Area(tile.walkRings, tile.walkX, tile.walkZ, unit, wide);
   const level = (x: number, z: number) => levelAt(tile, plan, x, z);
-  const here = (x: number, z: number) =>
-    x >= 0 && z >= 0 && x < wide && z < wide;
   const quarter = (x: number, z: number) =>
     tile.quarter[
       Math.min(wide / cell - 1, Math.floor(z / cell)) * (wide / cell) +
@@ -337,14 +446,19 @@ export function dressing(tile: Tile, plan: Plan): Shape {
     ];
   kerbs(pieces, road, walk, level, quarter, here);
 
-  let [rows, houses] = [0, 0];
-  for (const kind of tile.kind) {
-    if (kind === row || kind === walkup || kind === old) rows++;
-    if (kind === house) houses++;
-  }
-  // Where every house has a drive of its own, few cars stand in the street.
-  const taken = 0.16 + 0.6 * (rows / Math.max(1, rows + houses));
-  const suburb = houses > rows;
+  const stood = standing(tile, plan, ways);
+  if (cars)
+    for (const [x, z, heading] of stood.cars) {
+      const [ux, uz] = [Math.cos(heading), -Math.sin(heading)];
+      pieces.of(quarter(x, z), 0);
+      pieces.stand(x, (level(x - 1.4 * ux, z - 1.4 * uz) + level(x + 1.4 * ux, z + 1.4 * uz)) / 2, z, ux, uz);
+      car(pieces, chance(x, z, 4));
+    }
+  stood.lamps.forEach(([x, z, heading], n) => {
+    pieces.of(quarter(x, z), 0);
+    pieces.stand(x, level(x, z), z, Math.cos(heading), -Math.sin(heading));
+    lamp(pieces, stood.wooden[n]);
+  });
 
   // How many streets meet at a place, and the largest of them.
   const meets = new Map<number, [number, number]>();
@@ -361,85 +475,7 @@ export function dressing(tile: Tile, plan: Plan): Shape {
     from += many;
   });
 
-  from = 0;
-  tile.axisPoints.forEach((many, k) => {
-    const start = from;
-    from += many;
-    const rank = tile.axisClass[k] % guest,
-      both = tile.axisWay[k] === 1;
-    if (rank === 1 || rank === 2 || rank === 3 || rank > 7) return;
-    let long = 0;
-    for (let i = start + 1; i < from; i++)
-      long +=
-        Math.hypot(
-          tile.axisX[i] - tile.axisX[i - 1],
-          tile.axisZ[i] - tile.axisZ[i - 1],
-        ) * unit;
-    const along = (first: number, gap: number, last = long) =>
-      stations(tile.axisX, tile.axisZ, start, many, unit, first, gap, last);
-    /** Metres to the kerbs on the left and the right. */
-    const banks = (p: { x: number; z: number; ux: number; uz: number }) =>
-      [
-        road.reach(p.x, p.z, p.uz, -p.ux, 14),
-        road.reach(p.x, p.z, -p.uz, p.ux, 14),
-      ] as const;
-    const least = both ? 4.5 : 3.2;
-    /** The sides on which cars may stand. */
-    const parked = (width: number) =>
-      width - 4.4 >= least ? [1, 1] : width - 2.2 >= least ? [0, 1] : [0, 0];
-
-    for (const p of along(10, 6.1, long - 10)) {
-      if (!here(p.x, p.z)) continue;
-      const kerb = banks(p),
-        width = kerb[0] + kerb[1];
-      if (width > 22) continue;
-      const free = parked(width);
-      for (const s of [0, 1]) {
-        const luck = chance(p.x, p.z, s);
-        if (!free[s] || luck > taken) continue;
-        const sign = s ? 1 : -1;
-        const off = kerb[s] - 1.12;
-        // The kerb has to run straight past the whole car: corners and bays end the row.
-        const [cx, cz] = [p.x - sign * p.uz * off, p.z + sign * p.ux * off];
-        const ends = [-2.7, 2.7].map((d) =>
-          road.reach(
-            p.x + p.ux * d,
-            p.z + p.uz * d,
-            -sign * p.uz,
-            sign * p.ux,
-            14,
-          ),
-        );
-        if (!here(cx, cz) || ends.some((d) => Math.abs(d - kerb[s]) > 0.35))
-          continue;
-        // On a street with traffic both ways the cars on the left look the other way.
-        const turn = both && !s ? -1 : 1;
-        const y = [-1.4, 1.4].map((d) => level(cx + p.ux * d, cz + p.uz * d));
-        pieces.of(quarter(cx, cz), 0);
-        pieces.stand(cx, (y[0] + y[1]) / 2, cz, p.ux * turn, p.uz * turn);
-        car(pieces, luck / taken);
-      }
-    }
-
-    let turn = Math.floor(chance(tile.axisX[start], tile.axisZ[start]) * 2);
-    for (const p of along(14, suburb ? 38 : 30, long - 8)) {
-      if (!here(p.x, p.z)) continue;
-      // Poles of wood stand in one row, lamps of steel on both sides in turn.
-      const s =
-        suburb && rank < 6
-          ? Number(chance(tile.axisX[start], tile.axisZ[start]) > 0.5)
-          : turn++ % 2;
-      const kerb = banks(p)[s];
-      if (kerb === Infinity) continue;
-      const sign = s ? 1 : -1,
-        off = kerb + 0.6;
-      const [cx, cz] = [p.x - sign * p.uz * off, p.z + sign * p.ux * off];
-      if (!here(cx, cz) || road.holds(cx, cz)) continue;
-      pieces.of(quarter(cx, cz), 0);
-      pieces.stand(cx, level(cx, cz), cz, sign * p.uz, -sign * p.ux);
-      lamp(pieces, suburb && rank < 6);
-    }
-
+  for (const { k, start, end: last, long, rank, both, along } of ways.streets) {
     /** A painted strip from one end to the other, `right` of the middle. */
     const strip = (p: { x: number; z: number; ux: number; uz: number }, a0: number, a1: number, right: number, thick: number, colour: Tone) => {
       if (!here(p.x, p.z)) return;
@@ -458,7 +494,7 @@ export function dressing(tile: Tile, plan: Plan): Shape {
         const later = banks({ ...p, x: p.x + 4 * p.ux, z: p.z + 4 * p.uz });
         if (Math.abs(later[0] - kerb[0]) + Math.abs(later[1] - kerb[1]) > 0.8)
           continue;
-        const free = parked(width);
+        const free = parked(width, both);
         const [left, right] = [
           -kerb[0] + 2.2 * free[0],
           kerb[1] - 2.2 * free[1],
@@ -478,7 +514,7 @@ export function dressing(tile: Tile, plan: Plan): Shape {
 
     // Crossings, where a street that carries traffic meets others.
     for (const end of [0, 1]) {
-      const [n, top] = meets.get(placeOf(end ? from - 1 : start))!;
+      const [n, top] = meets.get(placeOf(end ? last : start))!;
       if (n < 3 || top < 5 || long < 34) continue;
       const width = tile.axisWidth[k] / 5;
       if (width < 5) continue;
@@ -503,7 +539,7 @@ export function dressing(tile: Tile, plan: Plan): Shape {
         break;
       }
     }
-  });
+  }
 
   fronts(pieces, tile, plan, road, walk, level);
   return pieces.shape();

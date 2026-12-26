@@ -4,7 +4,7 @@ import { gunzipSync } from "node:zlib";
 import test from "node:test";
 import { bodies, decks, ground, levelAt, plans, shownParts, side } from "./app/villeray/island/shapes.ts";
 import { namesOf, ownerOf, tileOf } from "./app/villeray/island/tiles.ts";
-import { dressing, stuffs } from "./app/villeray/island/dressing.ts";
+import { dressing, standing, stuffs } from "./app/villeray/island/dressing.ts";
 import { corners, paint } from "./app/villeray/island/cover.ts";
 
 const read = () => {
@@ -162,4 +162,19 @@ test("what stands along the streets steps aside with the quarter it stands in", 
   assert.deepEqual([...new Set(shape.parts.map((p) => p.home))].sort(), [0, 5]);
   const [[start, count]] = shownParts(shape.parts, new Set([5]));
   for (let k = start; k < start + count; k++) assert.ok(shape.position[shape.index[k] * 4] * shape.scale[0] < 262);
+});
+
+test("the page gets the parked cars and the lamps as its own lists, and then draws no cars twice", () => {
+  const some = street(),
+    { cars, lamps } = standing(some, near);
+  assert.ok(cars.length > 20 && lamps.length > 10, `${cars.length} ${lamps.length}`);
+  for (const [x, z, heading, model, paint, moving] of cars) {
+    assert.ok(x > 0 && x < 512 && ((z > 100 && z < 102.4) || (z > 106.6 && z < 109)), String(z));
+    // On a street for both ways each looks along its own side.
+    assert.ok(Math.abs(Math.cos(heading) - (z > 104.5 ? 1 : -1)) < 1e-6);
+    assert.ok(model >= 0 && model < 8 && paint >= 0 && paint < 11 && moving === 0);
+  }
+  // Every lamp stands beside the roadway and reaches over it.
+  for (const [, z, heading] of lamps) assert.ok(z < 100 ? -Math.sin(heading) > 0.99 : z > 109 && -Math.sin(heading) < -0.99);
+  assert.equal(placesOf(dressing(some, near, { cars: false }), (s) => s === stuffs.glass).length, 0);
 });

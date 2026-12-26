@@ -45,8 +45,18 @@ class Tiles(unittest.TestCase):
     def test_no_pillar_stands_on_a_roadway(self):
         deck = np.array([[0, 0, 8, 7], [30, 0, 8, 7], [60, 0, 8, 7.0]])
         roads = sh.STRtree([sh.box(26, 2, 34, 50)])
-        self.assertEqual(tiles.over_road(deck, 12, roads).tolist(), [False, True, False])
-        self.assertEqual(tiles.over_road(deck, 3, roads).tolist(), [False, False, False])
+        nowhere = sh.STRtree([sh.LineString([(0, 900), (9, 900)])])
+        self.assertEqual(tiles.over_road(deck, 12, roads, nowhere, np.array([10])).tolist(), [False, True, False])
+        self.assertEqual(tiles.over_road(deck, 3, roads, nowhere, np.array([10])).tolist(), [False, False, False])
+
+    def test_no_pillar_stands_on_a_street_that_is_only_a_line(self):
+        deck = np.array([[0, 0, 8, 7], [30, 0, 8, 7], [60, 0, 8, 7.0]])
+        surfaces = sh.STRtree([sh.box(0, 900, 1, 901)])
+        crossing, own = sh.LineString([(34, -50), (34, 50)]), sh.LineString([(-20, 0), (90, 0)])
+        said = lambda width: tiles.over_road(deck, 3, surfaces, sh.STRtree([own, crossing]), np.array([12, width])).tolist()
+        self.assertEqual(said(10), [False, True, False])
+        # A narrow one passes beside the pillar, and the street on the deck itself counts for nothing.
+        self.assertEqual(said(5), [False, False, False])
 
     def test_ground_is_joined_and_clipped(self):
         box = sh.box(0, 0, 512, 512)

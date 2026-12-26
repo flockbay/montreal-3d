@@ -7,7 +7,13 @@ import { pavementHeight } from "./slabs.ts";
 import { trunkOf } from "./driving/posts.ts";
 import { lightenShape } from "./uploads.ts";
 import type { Post } from "./driving/obstacles.ts";
-import { buildingLook, crowns, geometryOf, groundLook } from "./island/looks.ts";
+import type { Car } from "./cars.ts";
+import type { Lamp } from "./lampField.ts";
+import { labelAnchors, merged, middleOf, type Candidates, type NamedStreet } from "./streetNames.ts";
+import { unpacked } from "./unpacked.ts";
+import type { Standing as Street } from "./island/dressing.ts";
+import { buildingLook, crowns, dressingLook, geometryOf, groundLook } from "./island/looks.ts";
+import { boroughs, gazetteer, type Boroughs } from "./island/places.ts";
 import { levelAt, plans, shownParts, type Part, type Shape } from "./island/shapes.ts";
 import { ownerOf, type Index, type Tile } from "./island/tiles.ts";
 
@@ -20,11 +26,18 @@ export type Opened = {
   decks?: Shape;
   cover: ImageBitmap;
   heights: Int16Array;
-  leaves?: Uint8Array;
+  /** The share of each square under trees and under roofs, by turns. */
+  shares?: Uint8Array;
   trees?: { places: Float32Array; tones: Float32Array; homes: Uint8Array };
   outlines?: Outlines;
+  /** The cars, the lamps and the names of its streets, in metres from its corner. */
+  street?: Street & { names: NamedStreet[] };
 };
 export type IslandTasks = {
+  /** What stands along the streets of a near tile, for those who are close to it. */
+  dress(address: string): Shape;
+  /** The picture of the ground of a near tile, so many points wide. */
+  paint(address: string, wide: number): ImageBitmap;
   open(address: string, kind: Kind, how: { wide: number; high: number; across?: number; every: number }): Opened;
 };
 
@@ -87,16 +100,31 @@ type Up = {
   level: Int16Array;
   bodies: { mesh: T.Mesh; parts: Part[] }[];
   wood?: { mesh: T.InstancedMesh; places: Float32Array; tones: Float32Array; homes: Uint8Array };
+  /** What stands along its streets, while someone is close. */
+  dressed?: { mesh: T.Mesh; parts: Part[] };
+  street?: Furnished;
   outlines?: Outlines;
   squares?: Map<string, number[]>;
   known: Map<number, Standing>;
   /** The shores of its waters, from its corner. */
   shores?: Point[][];
   cover: T.Texture;
+  /** Whether its ground is painted as fine as those need it who stand on it. */
+  sharp: boolean;
   /** The squares of it that finer tiles draw. */
   replaced: Set<number>;
 };
 const cell = 64;
+/** The streets of a tile in the metres of the page, and what of them stands. */
+type Furnished = {
+  cars: Car[];
+  lamps: Lamp[];
+  names: Candidates[];
+  parked: Set<Car>;
+  leave: ((which: (car: Car) => boolean) => void)[];
+  lit: Lamp[];
+  darken?: () => void;
+};
 
 /**
  * The whole island in light tiles: finer ones around the viewer, coarser ones beyond, and one file
@@ -110,6 +138,8 @@ export async function openCity(
     signal,
     poised,
     changed,
+    park,
+    light,
   }: {
     snow: { value: number };
     phone: boolean;
@@ -118,9 +148,16 @@ export async function openCity(
     poised: (part: T.Object3D) => Promise<void>;
     /** Something came or went, which casts shadows or not. */
     changed: (shadows: boolean) => void;
+    /** Parks cars among those of the whole city. Gives a way to take some of them away. */
+    park: (cars: Car[]) => (which: (car: Car) => boolean) => void;
+    /** Lights lamps, and gives a way to put them out. */
+    light: (lamps: Lamp[]) => () => void;
   },
 ) {
   const reach = phone ? { near: 600, middle: 2600 } : { near: 1000, middle: 5000 };
+  // Metres up to which the streets are dressed, the ground is painted finely and trees have boughs.
+  const care = phone ? { dress: 100, paint: 60, boughs: 60, range: 260 } : { dress: 300, paint: 80, boughs: 180, range: 600 };
+  const coarse = phone ? 512 : 1024;
   const index: Index = await (await fetch(folder + "/index.json", { signal })).json();
   const [farWide, farDeep] = index.farCells;
   const listed = { near: new Set<string>(), middle: new Set<string>() };
@@ -128,9 +165,13 @@ export async function openCity(
   const ask = client<IslandTasks>(new Worker(new URL("./island.worker.ts", import.meta.url), { type: "module" }), signal);
   const group = new T.Group();
   group.name = "island";
-  const front = [buildingLook(snow)];
-  // One shape and one material serve the trees of all tiles.
-  const crown = crowns({ treeX: new Int16Array(), treeZ: new Int16Array(), treeTall: new Uint8Array(), treeKind: new Uint8Array(), treeHome: new Uint8Array() } as Tile, () => 0, snow, () => true);
+  const front = [buildingLook(snow)],
+    along = [dressingLook(snow)];
+  // Two shapes, for far and near, and one material serve the trees of all tiles.
+  const [crown, boughs] = [false, true].map((fine) =>
+    crowns({ treeX: new Int16Array(), treeZ: new Int16Array(), treeTall: new Uint8Array(), treeKind: new Uint8Array(), treeHome: new Uint8Array() } as Tile, () => 0, snow, () => true, 1, fine),
+  );
+  const placeAt = boroughs((await (await fetch(folder + "/places.json", { signal })).json()) as Boroughs);
   const up = new Map<string, Up>();
   let detailed: Detailed[] = [];
   const quarters = () => new Set(detailed.map(({ quarter }) => quarter));
@@ -206,7 +247,7 @@ export async function openCity(
     ground.geometry.setDrawRange(0, many);
     ground.visible = many > 0;
     const known = quarters();
-    for (const { mesh, parts } of tile.bodies) {
+    for (const { mesh, parts } of [...tile.bodies, ...(tile.dressed ? [tile.dressed] : [])]) {
       mesh.geometry.clearGroups();
       const shown = shownParts(parts, known, replaced);
       for (const [start, count] of shown) mesh.geometry.addGroup(start, count, 0);
@@ -227,24 +268,45 @@ export async function openCity(
     }
     tile.squares = undefined;
   }
+  const free = (x: number, z: number) => !detailed.some(({ heights }) => owns(heights, x, z));
+  /** Parks the cars and lights the lamps of a tile where no detailed part of the city does. */
+  function furnish({ street }: Up) {
+    if (!street) return;
+    for (const leave of street.leave) leave(([x, z]) => !free(x, z));
+    const now = new Set(street.cars.filter(([x, z]) => free(x, z))),
+      more = [...now].filter((car) => !street.parked.has(car));
+    if (more.length) street.leave.push(park(more));
+    street.parked = now;
+    const lit = street.lamps.filter(([x, z]) => free(x, z));
+    if (lit.length === street.lit.length) return;
+    street.darken?.();
+    street.darken = lit.length ? light(lit) : undefined;
+    street.lit = lit;
+  }
+  /** Gives a picture of the ground to the graphics chip, in place of the one before. */
+  function show(cover: T.Texture, picture: ImageBitmap) {
+    cover.dispose();
+    cover.source = new T.Source(picture);
+    cover.onUpdate = () => picture.close();
+    cover.needsUpdate = true;
+  }
   function build(kind: Kind, i: number, j: number, corner: Point, made: Opened): Up {
     const plan = plans[kind],
       all = new T.Group();
     all.position.set(corner[0], 0, corner[1]);
     // What a tile holds on to must not hold the rest of what the worker sent.
     const { cover: picture } = made;
-    const cover = new T.Texture(picture);
+    const cover = new T.Texture();
     cover.flipY = false;
     cover.colorSpace = T.NoColorSpace;
     cover.anisotropy = 8;
     cover.generateMipmaps = true;
     cover.minFilter = T.LinearMipmapLinearFilter;
-    cover.needsUpdate = true;
-    cover.onUpdate = () => picture.close();
+    show(cover, picture);
     let leaves: T.DataTexture | undefined;
-    if (made.leaves) {
+    if (made.shares) {
       const wide = kind === "far" ? farWide : 64;
-      leaves = new T.DataTexture(made.leaves as Uint8Array<ArrayBuffer>, wide, made.leaves.length / wide, T.RedFormat);
+      leaves = new T.DataTexture(made.shares as Uint8Array<ArrayBuffer>, wide, made.shares.length / wide / 2, T.RGFormat);
       leaves.magFilter = leaves.minFilter = T.LinearFilter;
       leaves.unpackAlignment = 1;
       leaves.needsUpdate = true;
@@ -283,7 +345,16 @@ export async function openCity(
       all.add(mesh);
       wood = { mesh, places, tones, homes };
     }
+    const [west, north] = corner,
+      { street } = made;
     return {
+      sharp: false,
+      street: street && {
+        cars: street.cars.map(([x, z, ...rest]): Car => [x + west, z + north, ...rest]),
+        lamps: street.lamps.map(([x, z, ...rest]): Lamp => [x + west, z + north, ...rest]),
+        names: labelAnchors(street.names.map(({ lines, ...one }) => ({ ...one, lines: lines.map((line) => line.map(([x, z]): Point => [x + west, z + north])) }))),
+        parked: new Set(), leave: [], lit: [],
+      },
       kind, i, j, corner, group: all, ground, bodies, wood, cover,
       shape: { index: made.ground.index, parts: made.ground.parts },
       heights: made.heights, level: made.heights.slice(), outlines: made.outlines, known: new Map(), replaced: new Set(),
@@ -297,6 +368,9 @@ export async function openCity(
     tile.ground.material.dispose();
     tile.cover.dispose();
     tile.wood?.mesh.dispose();
+    undress(tile);
+    for (const leave of tile.street?.leave ?? []) leave(() => true);
+    tile.street?.darken?.();
     relieve(tile, false);
   }
   /** Tells the coarser tile that a finer one took over a square of it, or left it. */
@@ -310,12 +384,51 @@ export async function openCity(
     arrange(coarse);
   }
   const every = phone ? 2 : 1;
+  const address = (key: string) => new URL(`${folder}/${key}.bin`, location.href).href;
+  function undress(tile: Up) {
+    if (!tile.dressed) return;
+    tile.group.remove(tile.dressed.mesh);
+    tile.dressed.mesh.geometry.dispose();
+    tile.dressed = undefined;
+  }
+  /** Brings what stands along the streets of a tile, and has it drawn. */
+  async function dress(key: string) {
+    const shape = await ask("dress", address(key)),
+      tile = up.get(key);
+    if (!tile || tile.dressed || !shape.index.length) return;
+    const mesh = new T.Mesh(geometryOf(shape), along);
+    lightenShape(mesh.geometry);
+    mesh.scale.set(...shape.scale);
+    mesh.castShadow = mesh.receiveShadow = true;
+    const [west, north] = tile.corner;
+    const box = (mesh.geometry.boundingBox = new T.Box3(new T.Vector3(0, shape.low, 0), new T.Vector3(512, shape.high, 512)));
+    for (const end of [box.min, box.max]) end.divide(mesh.scale);
+    mesh.geometry.boundingSphere = box.getBoundingSphere(new T.Sphere());
+    const waiting = new T.Group();
+    waiting.position.set(west, 0, north);
+    waiting.add(mesh);
+    await poised(waiting);
+    signal.throwIfAborted();
+    if (up.get(key) !== tile || tile.dressed) return mesh.geometry.dispose();
+    tile.dressed = { mesh, parts: shape.parts };
+    tile.group.add(mesh);
+    arrange(tile);
+    changed(true);
+  }
+  async function repaint(key: string, sharp: boolean) {
+    const picture = await ask("paint", address(key), sharp ? coarse * 2 : coarse),
+      tile = up.get(key);
+    if (!tile) return picture.close();
+    tile.sharp = sharp;
+    show(tile.cover, picture);
+    changed(false);
+  }
   async function open(kind: Kind, i = 0, j = 0) {
     const plan = plans[kind],
       far = kind === "far",
       key = far ? "far" : keyOf(kind, i, j);
-    const wide = far ? (phone ? 2048 : 4096) : kind === "near" && phone ? 512 : 1024;
-    const made = await ask("open", new URL(`${folder}/${key}.bin`, location.href).href, kind, {
+    const wide = far ? (phone ? 2048 : 4096) : kind === "near" ? coarse : 1024;
+    const made = await ask("open", address(key), kind, {
       wide,
       high: Math.round((wide * plan.size[1]) / plan.size[0]),
       across: far ? farWide + 1 : undefined,
@@ -333,6 +446,8 @@ export async function openCity(
     await breath().take();
     arrange(tile);
     up.set(key, tile);
+    // Cars and lamps ask how high the ground is, which this tile knows from now on.
+    furnish(tile);
     group.add(tile.group);
     relieve(tile, true);
     changed(kind === "near");
@@ -351,7 +466,7 @@ export async function openCity(
   };
   let looked = "",
     opening = 0,
-    around: { x: number; z: number; near: number } | undefined;
+    around: { x: number; z: number; near: number; close: boolean } | undefined;
   const failed = new Set<string>(),
     coming = new Set<string>();
   function wanted(kind: "near" | "middle", x: number, z: number, far: number) {
@@ -365,25 +480,53 @@ export async function openCity(
     return found.sort((a, b) => a.away - b.away);
   }
   let queue: ReturnType<typeof wanted> = [];
+  /** What the tiles around the viewer still lack or have too much of, the nearest first. */
+  function lacking() {
+    if (!around) return;
+    const { x, z, close } = around;
+    let first: { key: string; away: number; bring: () => Promise<unknown> } | undefined;
+    for (const [key, tile] of up) {
+      if (tile.kind !== "near") continue;
+      const far = close ? away("near", tile.i, tile.j, x, z) : Infinity;
+      if (far > care.dress * 1.4) undress(tile);
+      if (tile.wood) {
+        const { mesh } = tile.wood,
+          fine = mesh.geometry === boughs.geometry;
+        if (far < care.boughs && !fine) mesh.geometry = boughs.geometry;
+        else if (far > care.boughs * 1.4 && fine) mesh.geometry = crown.geometry;
+      }
+      const sharp = far < care.paint || (tile.sharp && far < care.paint * 1.4);
+      const bring = far < care.dress && !tile.dressed ? () => dress(key) : sharp !== tile.sharp ? () => repaint(key, sharp) : undefined;
+      if (bring && !coming.has("care " + key) && !failed.has("care " + key) && far < (first?.away ?? Infinity) + 1) first = { key: "care " + key, away: far, bring };
+    }
+    return first;
+  }
   function next() {
     while (opening < 2) {
       const one = queue.shift();
-      if (!one) return;
+      if (!one) {
+        const lack = lacking();
+        if (lack) begin(lack.key, lack.bring());
+        return;
+      }
       const key = keyOf(one.kind, one.i, one.j);
       if (up.has(key) || coming.has(key) || failed.has(key)) continue;
-      opening++;
-      coming.add(key);
-      open(one.kind, one.i, one.j)
-        .catch((error) => {
-          failed.add(key);
-          if (!signal.aborted) console.warn(`A part of the island is missing: ${key}`, error);
-        })
-        .finally(() => {
-          opening--;
-          coming.delete(key);
-          if (!signal.aborted) next();
-        });
+      begin(key, open(one.kind, one.i, one.j));
     }
+  }
+  function begin(key: string, work: Promise<unknown>) {
+    opening++;
+    coming.add(key);
+    work
+      .catch((error) => {
+        failed.add(key);
+        if (!signal.aborted) console.warn(`A part of the island is missing: ${key}`, error);
+      })
+      .finally(() => {
+        opening--;
+        coming.delete(key);
+        if (!signal.aborted) next();
+      });
   }
   function tend() {
     if (!around) return;
@@ -428,6 +571,8 @@ export async function openCity(
     return squares;
   }
 
+  let lettered: { now: string; names: Candidates[] } = { now: "", names: [] },
+    learnt: Promise<ReturnType<typeof gazetteer>> | undefined;
   return {
     group,
     /** The number of a quarter by the name the city gives it. */
@@ -437,16 +582,19 @@ export async function openCity(
       const before = detailed;
       detailed = now;
       const other = [...before, ...now].filter((one) => before.includes(one) !== now.includes(one));
-      for (const tile of up.values()) if (other.some(({ heights }) => touches(heights, ...tile.corner, ...(plans[tile.kind].size as Point)))) arrange(tile);
+      for (const tile of up.values()) if (other.some(({ heights }) => touches(heights, ...tile.corner, ...(plans[tile.kind].size as Point)))) {
+        arrange(tile);
+        furnish(tile);
+      }
       looked = "";
       changed(true);
     },
     /** Has the tiles around a viewer come, and those left behind go. */
     follow(x: number, z: number, range: number) {
-      const now = [Math.round(x / 64), Math.round(z / 64), range < 1200].join();
+      const now = [Math.round(x / 64), Math.round(z / 64), range < 1200, range < care.range].join();
       if (now === looked) return;
       looked = now;
-      around = { x, z, near: range < 1200 ? reach.near : 0 };
+      around = { x, z, near: range < 1200 ? reach.near : 0, close: range < care.range };
       tend();
     },
     ground(x: number, z: number) {
@@ -490,7 +638,7 @@ export async function openCity(
       }
       return all;
     },
-    /** The trees in a square of so many metres, as a car meets them, once their tile is there. */
+    /** The trees and lamps in a square of so many metres, as a car meets them, once their tile is there. */
     posts(i: number, j: number, size: number): Post[] | undefined {
       const middle: Point = [(i + 0.5) * size, (j + 0.5) * size];
       if (on(...middle) && !nearAt(...middle) && spared("near", ...(middle.map((v) => Math.floor(v / 512)) as Point))) return;
@@ -500,6 +648,7 @@ export async function openCity(
         [j * size, (j + 1) * size],
       ];
       for (const tile of new Set(u.flatMap((x) => v.map((z) => nearAt(x, z))))) {
+        for (const [x, z] of tile?.street?.lit ?? []) if (x >= u[0] && x < u[1] && z >= v[0] && z < v[1]) found.push([x, z, 0.12]);
         if (!tile?.wood) continue;
         const { array } = tile.wood.mesh.instanceMatrix;
         for (let k = 0; k < tile.wood.mesh.count; k++) {
@@ -510,6 +659,21 @@ export async function openCity(
       }
       return found;
     },
+    /** The borough or town that a place is in. */
+    place: placeAt,
+    /** The names of the streets within so many metres of a place. The same list for as long as nothing changes. */
+    names(x: number, z: number, room: number) {
+      const here = [...up.values()].filter((tile) => tile.street && away("near", tile.i, tile.j, x, z) < room);
+      const now = [...here.map(({ i, j }) => i + "_" + j), ...detailed.map(({ quarter }) => quarter)].join();
+      if (now !== lettered.now)
+        lettered = {
+          now,
+          names: merged(here.map(({ street }) => street!.names.map(({ anchors, ...one }) => ({ ...one, anchors: anchors.filter((anchor) => free(...middleOf(anchor))) })))),
+        };
+      return lettered.names;
+    },
+    /** Learns the streets and house numbers of the island, for whoever searches. */
+    learn: () => (learnt ??= fetch(folder + "/streets.bin", { signal }).then(unpacked).then((rows) => gazetteer(rows, placeAt.all))),
     /** Whether something is still on its way. */
     waiting: () => opening > 0 || queue.length > 0,
     tiles: () => [...up.keys()],

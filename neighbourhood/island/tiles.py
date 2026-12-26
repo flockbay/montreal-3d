@@ -40,6 +40,8 @@ HIP, MEASURED, TRADE = 1, 2, 4
 GUEST = 128
 CELLS = 64
 FAR_STEP = 128
+# No roadway between two kerbs is taken for wider than that, in metres.
+WIDEST = 30
 
 
 def packed(lists):
@@ -113,8 +115,9 @@ class Island:
         self.axis_middle = sh.get_coordinates(sh.line_interpolate_point(axes["shape"], 0.5, normalized=True))
         self.trees = land.kept("trees")
         self.decks = land.kept("raised")
+        widths = np.minimum(np.where(axes["width"] > 0, axes["width"], np.where(axes["class"] >= 5, 11, 8)), WIDEST)
         for _, wide, points in self.decks:
-            points[over_road(points, wide, self.trees_of["road"]), 3] = 0
+            points[over_road(points, wide, self.trees_of["road"], self.tree_of_axes, widths), 3] = 0
         lines = np.array([sh.LineString(p[:, :2]) for _, _, p in self.decks], object)
         self.deck_middle = sh.get_coordinates(sh.line_interpolate_point(lines, 0.5, normalized=True))
         areas = buildings.quarters()[1]
@@ -319,13 +322,24 @@ class Island:
         }  # fmt: skip
 
 
-def over_road(points, wide, roads):
-    """Points of a deck whose pillars would stand on a roadway below. The page sets them half way to the sides of a wide one."""
+def over_road(points, wide, roads, lines, widths):
+    """Points of a deck whose pillars would stand on a roadway below, which is mapped as a surface or only as
+    a line that crosses the deck. The page sets them half way to the sides of a wide one."""
     way = np.gradient(points[:, :2], axis=0)
-    side = np.column_stack([-way[:, 1], way[:, 0]]) / np.maximum(np.hypot(*way.T), 1e-9)[:, None]
+    way = way / np.maximum(np.hypot(*way.T), 1e-9)[:, None]
+    side = np.column_stack([-way[:, 1], way[:, 0]])
     out = np.zeros(len(points), bool)
     for off in (-0.55, 0.55) if wide > 9 else (0,):
-        out[roads.query(sh.buffer(sh.points(points[:, :2] + off * wide / 2 * side), 0.6), predicate="intersects")[0]] = True
+        at = sh.points(points[:, :2] + off * wide / 2 * side)
+        out[roads.query(sh.buffer(at, 0.6), predicate="intersects")[0]] = True
+        k, n = lines.query(at, predicate="dwithin", distance=WIDEST / 2 + 0.6)
+        near = sh.distance(at[k], lines.geometries[n]) < widths[n] / 2 + 0.6
+        k, n = k[near], n[near]
+        along = sh.line_locate_point(lines.geometries[n], at[k])
+        a, b = (sh.get_coordinates(sh.line_interpolate_point(lines.geometries[n], np.maximum(0, along + d))) for d in (-3, 3))
+        turn = b - a
+        # The street that the deck itself carries runs along it.
+        out[k[np.abs(np.sum(turn * side[k], 1)) > 0.42 * np.hypot(*turn.T)]] = True
     return out
 
 

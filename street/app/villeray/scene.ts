@@ -19,10 +19,8 @@ import { countsDown, facing as counting, leaning, turns } from "./depths";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
 import { openCity, type OpenCity } from "./openCity";
-import { border } from "./zone";
-import { zoneWall, type ZoneWall } from "./zoneWall";
-import { areaOf, areas, plotOf, plots, startOf, type Area, type Plot } from "./place";
-import { goesOn, wholeZone, zonesOf, type ZoneThere } from "./neighbours";
+import { areaOf, areas, plotOf, plots, startOf, type Area, type Plot, type Whereabouts } from "./place";
+import { zonesOf, type ZoneThere } from "./neighbours";
 import { filesOf, quarter, type Quarter, type Stage, type View } from "./quarter";
 import { soil as soilOf } from "./soil";
 import { wholeGround } from "./wholeGround";
@@ -77,7 +75,7 @@ import { hangPictures, Pictures } from "./pictures.ts";
 import { raise } from "./gardens";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { atStreet, entranceView, frontHeight, height, inside, search, type Place, type Point } from "./geo";
-import { placeLabels, type Label } from "./streetNames";
+import { merged, placeLabels, type Candidates, type Label } from "./streetNames";
 import { wallSurfaces } from "./surfaces";
 import { mainFace, framing, type Observation } from "./observations";
 /** What the hands are on, and what the driver sees of it. */
@@ -556,6 +554,14 @@ export async function start(
   // Metres from the camera where a street name starts to fade, then disappears.
   const nameFade = 170,
     nameLimit = 250;
+  let named: { from: readonly (readonly Candidates[])[]; all: Candidates[] } = { from: [], all: [] };
+  /** The names of all streets that are close enough to be read. */
+  function streetsNamed() {
+    const { x, z } = target();
+    const from = [...up.map(({ names }) => names), ...(city ? [city.names(x, z, nameLimit)] : [])];
+    if (from.length !== named.from.length || from.some((list, k) => list !== named.from[k])) named = { from, all: merged(from) };
+    return named.all;
+  }
   function letter() {
     const width = canvas.clientWidth,
       height = canvas.clientHeight,
@@ -575,7 +581,7 @@ export async function start(
     }
     const v = new T.Vector3();
     labels = placeLabels(
-      up.flatMap(({ names }) => names),
+      streetsNamed(),
       {
         width,
         height,
@@ -613,47 +619,29 @@ export async function start(
   const notice = (words: string) =>
     canvas.dispatchEvent(new CustomEvent<string>("notice", { detail: words }));
   let atTheEnd = false;
-  // Where each area lies that is built in detail, and the line around all of them.
-  let zones: ZoneThere[] = plots.filter(({ area: a }) => a === area).map((plot) => ({ plot, zone: up[0].zone })),
-    outline = border(wholeZone(() => zones));
-  // The light where the detail ends, around each part that stands.
-  const walls = new Map<string, ZoneWall>();
+  // Where each area lies that is built in detail.
+  let zones: ZoneThere[] = plots.filter(({ area: a }) => a === area).map((plot) => ({ plot, zone: up[0].zone }));
   const beyondZone = (x: number, z: number) => up.every(({ zone }) => zone.away(x, z) > 0);
-  // The area someone is in, or was in last.
-  let place = area;
-  /** Lights the wall around the detailed city where someone goes through it, and tells them what lies there. */
-  function watchBorder() {
+  // The area someone is in, or was in last, and what they call the place where they are.
+  let place = area,
+    called = area.name;
+  /** Tells when someone comes to another part of the city, and where the map ends. */
+  function watchPlace() {
     const eye = me() ?? target();
     // The street between two areas belongs to both, so nobody goes to and fro in it.
     const holding = zones.filter(({ zone }) => zone.away(eye.x, eye.z) <= 0),
-      here = holding.find(({ plot }) => plot.area === place) ?? holding[0];
-    if (here && here.plot.area !== place && !opening) {
-      place = here.plot.area;
-      canvas.dispatchEvent(new CustomEvent<Area>("place", { detail: place }));
+      here = (holding.find(({ plot }) => plot.area === place) ?? holding[0])?.plot.area;
+    const name = here?.name ?? city?.place(eye.x, eye.z) ?? called;
+    if (!opening && ((here && here !== place) || name !== called)) {
+      place = here ?? place;
+      called = name;
+      canvas.dispatchEvent(new CustomEvent<Whereabouts>("place", { detail: { area: place, name } }));
     }
     const at = me() ?? (walking ? camera.position : undefined);
-    if (!city) return;
-    const crossed = outline.follow(at?.x, at?.z);
-    if (!at) return;
-    for (const wall of walls.values()) wall.part(at.x, y(at.x, at.z) + 0.7, at.z);
-    if (crossed) {
-      for (const wall of walls.values()) wall.pulse(at.x, y(at.x, at.z) + 1, at.z);
-      heard?.pass(crossed.out);
-      if (crossed.tell) notice(crossed.out ? `Beyond ${place.name}: buildings here are generic for now` : place.name);
-    }
+    if (!city || !at) return;
     const ends = [-8, 8].some((d) => !city!.on(at.x + d, at.z) || !city!.on(at.x, at.z + d));
     if (ends && !atTheEnd) notice("The map ends here for now");
     atTheEnd = ends;
-  }
-  /** Lights the wall around a part, as far as no other area goes on there. */
-  async function enwall({ slug, zone }: Quarter) {
-    if (walls.has(slug)) return;
-    const others = zones.filter(({ plot }) => plot.slug !== slug);
-    const glow = zoneWall(zone, land.at, phone, (x, z) => !goesOn(others, x, z));
-    await poised(glow);
-    if (signal.aborted || !up.some((q) => q.slug === slug)) return letGoOf(render, glow, world);
-    walls.set(slug, glow);
-    world.add(glow);
   }
   // Metres from an area at which it comes up, and at which it goes.
   const ahead = 650,
@@ -687,7 +675,6 @@ export async function start(
       }
       if (roads) await enterPart(part);
       await part.furnishFar(false);
-      if (city) await enwall(part);
       unscreened = true;
       changes(true);
       tellParts();
@@ -708,12 +695,6 @@ export async function start(
     controls.delete(part.slug);
     for (const [one, of] of unasked) if (of === part) unasked.delete(one);
     world.remove(part.group);
-    const wall = walls.get(part.slug);
-    if (wall) {
-      walls.delete(part.slug);
-      world.remove(wall);
-      letGoOf(render, wall, world);
-    }
     wreck?.leave(part.slug, materialsOf(world.children.filter((one) => one !== wreck)));
     part.dispose(world);
     unscreened = true;
@@ -920,7 +901,7 @@ export async function start(
       }
     }
     if (life.playing() && !paused) bustle(dt);
-    watchBorder();
+    watchPlace();
     if (!opening && (tended += real) > 0.4) {
       tended = 0;
       const { x, z } = target();
@@ -975,7 +956,6 @@ export async function start(
       if (paths === below.paths) paths.grass.follow(camera, y(camera.position.x, camera.position.z));
       else paths.grass.visible = false;
     }
-    for (const wall of walls.values()) wall.view(camera, walking, r, render.domElement.height / render.getPixelRatio());
     const turned = sight.update(camera, walking && shown.municipal);
     unscreened ||= turned;
     motion.moving =
@@ -1025,7 +1005,7 @@ export async function start(
         unscreened = overdue = false;
       } else overdue = unscreened;
       lens.reset();
-      const others = [...up.flatMap(({ paths, bikeRoutes }) => [paths.grass, bikeRoutes]), ...walls.values()];
+      const others = [...up.flatMap(({ paths, bikeRoutes }) => [paths.grass, bikeRoutes])];
       mirroring = lit && up.map(({ far }) => Boolean(far?.water?.reflect(render, world, camera, others, walking))).some(Boolean);
     }
     lit = true;
@@ -1033,9 +1013,7 @@ export async function start(
     if (casting) lens.reset();
     if (dirty || casting || cast) hideUnseen(knowing, camera, casting);
     cast = casting;
-    const glowing = [...walls.values()].map((wall) => wall.flow(dt, time, dirty && !paused, walking ? outline.away : undefined)).some(Boolean),
-      rippling = up.map(({ far }) => far?.water?.flow(camera, time, dirty) ?? false).some(Boolean),
-      flowing = rippling || glowing;
+    const flowing = up.map(({ far }) => far?.water?.flow(camera, time, dirty) ?? false).some(Boolean);
     for (const { far } of up) far?.water?.frame(lens.taken);
     const improving = lens.take(world, camera, light.frame, flowing, dirty, busy, beat.span);
     if (dirty) unkept = true;
@@ -2252,10 +2230,17 @@ export async function start(
       return file.ok ? file.json() : undefined;
     });
     signal.throwIfAborted();
-    outline = border(wholeZone(() => zones));
-    return openCity("/island", { snow, phone, signal, poised, changed: changes });
+    return openCity("/island", { snow, phone, signal, poised, changed: changes, park: life.parkBeyond, light: life.lightBeyond });
   };
-  beyond()
+  const around = beyond();
+  let streetsBeyond: Awaited<ReturnType<OpenCity["learn"]>> | undefined;
+  /** What some words ask for in the city around the areas that are built in detail, once its streets are learnt. */
+  const soughtBeyond = (words: string) =>
+    streetsBeyond?.(words, [target().x, target().z], (x, z) => zones.some(({ zone }) => zone.away(x, z) <= 0)) ?? [];
+  const learnStreets = async () => {
+    streetsBeyond = await (await around).learn();
+  };
+  around
     .then(async (beyond) => {
       city = beyond;
       land.surround(city.ground);
@@ -2266,10 +2251,14 @@ export async function start(
       openStreets();
       for (const part of up) {
         part.side.settle();
-        void enwall(part);
       }
       canvas.dataset.city = "";
       changes(true);
+      // A link may ask for a street that the area it opens with does not have.
+      if (!query || result) return;
+      await learnStreets();
+      const [found] = soughtBeyond(query);
+      if (found) go(found);
     })
     .catch((error) => {
       if (!signal.aborted) console.warn("City beyond unavailable", error);
@@ -2291,6 +2280,8 @@ export async function start(
     /** The street corners that some words ask for. */
     corners: (words: string) => up.flatMap((q) => q.corners(words)),
     travel,
+    learnStreets,
+    soughtBeyond,
     /** Places worth a look, for whoever searches for nothing yet. */
     get explore() {
       return up.flatMap(({ explore }) => explore);
