@@ -64,7 +64,11 @@ What the houses hide is not drawn ([`screened.ts`](street/app/villeray/screened.
 
 **What failed first.** Finest cars from 11 m, and fronts drawn in full 60 m further ahead of a car, cost a quarter of the sharpness on desktop. A finest car weighs 84,000 triangles, so its limit went back to 9 m. The first comparison blamed trees that were only swaying to another clock: the wind has to stand still in both pictures.
 
-**Limitations.** Each frame costs the processor about 0.6 ms more. The walks stand still between pictures, so they do not show how late a busy phone gets its fronts. Cars and people of the traffic differ between two films. No real phone was tried.
+**Second round, for phones.** The same walk was drawn with one kind of thing at a time at its finest. Cars and fronts added almost nothing any more. Trees did: their middle level was 13 to 17 grey levels darker than the near one, because [the sprays painted on its boughs](street/app/villeray/leafage.ts) overlapped into solid clumps. With sprays a sixth narrower, painted evenly and lit 14 % stronger, the difference is 1 to 4 levels and the leaves cover the same area. The pictures of trees far away were already made from the near level. On a phone, patches that are more than 12 levels off the finest picture went from 4.5 to 2.6 % beside homes and from 3.5 to 2.2 % in Parc Jarry. Counted dot by dot, the leaps within one picture hardly changed, 11 to 9 and 8 to 7.
+
+The processor time came back from the walk through the scene. [What stays in place](street/app/villeray/screened.ts) and lies outside the view is now left out of it, as what houses hide already was, and its place is worked out once. A frame takes the phone profile 5.2 ms instead of 5.8, and a desktop 6.2 instead of 6.9. Frame rate, sharpness and memory stayed the same. The sharpness that the first round cost was not won back.
+
+**Limitations.** The walks stand still between pictures, so they do not show how late a busy phone gets its fronts. Cars and people of the traffic differ between two films. No real phone was tried.
 
 **Next test.** Xavier drives the same streets and says what he still sees change.
 
