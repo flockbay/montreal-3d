@@ -186,10 +186,13 @@ export function tape(pen, [x0, x1], y, z, long = 0.3, tall = 0.05) {
 export function tapeAcross(pen, x, y, [z0, z1], long = 0.3, tall = 0.05) {
   if (pen.detail < 2) return;
   const n = Math.round((z1 - z0) / long);
-  for (let i = 0; i < n; i++) {
-    const [a, b] = [mix(z0, z1, i / n), mix(z0, z1, (i + 1) / n)];
-    pen.face([[x, y, a], [x, y, b], [x, y + tall, b], [x, y + tall, a]], i % 2 ? K.whiteTape : K.redTape);
-  }
+  // It reaches over both sides, whose colours do not mirror each other.
+  pen.on("own", () => {
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [mix(z0, z1, i / n), mix(z0, z1, (i + 1) / n)];
+      pen.face([[x, y, a], [x, y, b], [x, y + tall, b], [x, y + tall, a]], i % 2 ? K.whiteTape : K.redTape);
+    }
+  });
 }
 /** What is under a truck between its wheels: two long beams, a shaft, axles and springs. */
 export function frame(pen, [x0, x1], y, axles, { half = 0.42, tall = 0.24, r = 0.5 } = {}) {

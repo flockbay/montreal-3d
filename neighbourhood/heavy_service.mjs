@@ -460,7 +460,7 @@ function drawFiretruck(detail) {
     });
   }
   pen.box([end - 0.42, end + 0.02], [0.52, 0.62], [0, 1.16], K.steel, { cut: 0.02, without: "zX" });
-  tapeAcross(pen, end - 0.421, 0.55, [-1.12, 1.12], 0.28, 0.045);
+  tapeAcross(pen, end - 0.423, 0.55, [-1.12, 1.12], 0.28, 0.045);
   pen.box([end + 0.1, 1.5], [0.56, 0.64], [0, 0.5], K.trim, { without: "zxX" });
   frame(pen, [end, 4.7], 0.66, firetruck.axles, { r });
   flap(pen, x1 - 0.72, [0.2, 0.66], [0.62, 1.14]);

@@ -5,6 +5,7 @@
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { parts } from "../street/app/villeray/carModels.ts";
+import { unstack } from "../street/app/villeray/unstack.ts";
 
 const require = createRequire(new URL("../street/package.json", import.meta.url));
 const { ShapeUtils, Vector2 } = await import(require.resolve("three"));
@@ -442,8 +443,31 @@ export class Drawing {
         }
     return wide;
   }
+  /** Brings faces of different parts apart that lie in one plane, where they would flicker. */
+  settle() {
+    const { half, own, inside, wheel, rear } = this.pieces;
+    // The other side stands here too, so that what lies across the middle meets both.
+    const other = half.map(({ corners, kind }) => ({ corners: [0, 2, 1].map((k) => [corners[k][0], corners[k][1], -corners[k][2]]), kind }));
+    for (const list of [[...half, ...own, ...inside, ...other], wheel, rear]) {
+      const at = Float32Array.from(list.flatMap(({ corners }) => corners.flat())),
+        from = at.slice();
+      unstack(at, list.length, (t) => list[t].kind);
+      const moved = (t, k) => [0, 1, 2].map((i) => at[9 * t + 3 * k + i] - from[9 * t + 3 * k + i]);
+      list.forEach((one, t) => {
+        one.corners = one.corners.map((p, k) => add(p, moved(t, k)));
+      });
+      if (list === wheel || list === rear) continue;
+      // Both sides are stored as one, which stands out as far as the further of the two.
+      half.forEach((one, t) => {
+        const mine = moved(t, 0),
+          [x, y, z] = moved(list.length - other.length + t, 0);
+        if (Math.hypot(x, y, z) > Math.hypot(...mine) + 1e-5) one.corners = one.corners.map((p) => add(add(p, mine, -1), [x, y, -z]));
+      });
+    }
+  }
   /** The pieces as meshes. Corners that share a place, a normal and a part are one. */
   meshes() {
+    this.settle();
     return Object.fromEntries(
       Object.entries(this.pieces).map(([name, list]) => {
         const at = new Map(),
