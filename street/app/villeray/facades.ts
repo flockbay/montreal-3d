@@ -458,6 +458,8 @@ export function frontages(
   snow = { value: 0 },
   changed: () => void = () => {},
   regions: string[] = [],
+  // Has the programs made that a part is drawn with, so that the picture need not wait for them.
+  poised: (part: T.Object3D) => Promise<void> = async () => {},
 ) {
   const group = new T.Group();
   const paved = walkways(walks);
@@ -556,9 +558,9 @@ export function frontages(
     plants?: T.Object3D;
   };
   const blocks = new Map<string, Block>();
-  /** Puts up outlines. Says which squares they show. */
+  /** Puts up finished outlines. Says which squares they show. */
   function include(outlines: T.Object3D) {
-    const made = [...finish(outlines).children];
+    const made = [...outlines.children];
     const shown: string[] = [];
     for (const part of made) {
       group.add(part);
@@ -571,7 +573,7 @@ export function frontages(
     }
     return { made, shown };
   }
-  include(outlines);
+  include(finish(outlines));
   // Metres along each side of a region.
   const wide = 320;
   const lots = regions.map((key) => {
@@ -596,9 +598,13 @@ export function frontages(
     return best;
   }
   const draft = (lot: (typeof lots)[number]) =>
-    order(join.outline!(lot.key), (made) => {
-      lot.here = include(made);
-    });
+    order(
+      join.outline!(lot.key),
+      (made) => {
+        lot.here = include(made);
+      },
+      finish,
+    );
   function horizon(x: number, z: number, reach: number) {
     if (
       view &&
@@ -652,12 +658,21 @@ export function frontages(
         if (!blocks.has(key)) blocks.set(key, { x: i, z: j });
       }
   }
-  /** Has something made. It appears at once, or with the first picture after it arrives. */
-  function order<A>(made: Made<A>, place: (made: A) => void) {
-    if (!(made instanceof Promise)) return place(made);
+  /**
+   * Has something made. It appears at once, or with the first picture after it arrives. What is
+   * finished here first also has its programs before it appears.
+   */
+  function order<A>(made: Made<A>, place: (made: A) => void, finished?: (made: A) => T.Object3D) {
+    if (!(made instanceof Promise)) {
+      finished?.(made);
+      return place(made);
+    }
     asked = true;
     made
-      .then((made) => (arrived = () => place(made)))
+      .then(async (made) => {
+        if (finished) await poised(finished(made));
+        arrived = () => place(made);
+      })
       // The next visit to this spot tries again.
       .catch(() => {
         spot = undefined;
@@ -723,10 +738,14 @@ export function frontages(
       if (block.outline) {
         if (!built && loaded && !close && !block.plain) {
           built = true;
-          order(join.plain(block.x, block.z), (plain) => {
-            plain.name = "plain";
-            group.add((block.plain = finish(plain)));
-          });
+          order(
+            join.plain(block.x, block.z),
+            (plain) => {
+              plain.name = "plain";
+              group.add((block.plain = plain));
+            },
+            finish,
+          );
         }
         if (block.plain && away > middle + size) {
           release(block.plain);

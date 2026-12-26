@@ -1400,3 +1400,19 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** The shares and thresholds were tuned in simulation and by looking. Nobody has yet listened to the sounds, felt the rumble or tried a real phone.
 
 **Next test.** Xavier wrecks a compact, an electric car and a truck with the DualSense and says which fault was unclear.
+
+<a id="felled-street"></a>
+
+## 2026-12-25 | Can lamps, poles, shops and porches give way by weight and speed, without a slower drive?
+
+**Question.** Xavier wants far more of the street to break, lamp posts first. Fences and hedges already did. The rest was either solid or not there for the car.
+
+**Method.** Each kind of thing has [an energy it takes to break it](street/app/villeray/driving/strength.ts), so the mass of the car counts as well as its speed. A street lamp shears off its base and falls [as a stiff pole](street/app/villeray/driving/falling.ts) that comes to rest on roofs, walls and the ground. A Hydro pole leans under a compact and falls under a 14 t truck, with its wires. A felled lamp flickers, goes out and takes its pool of light off the ground. Felled signals leave an all-way stop. Terraces, stalls, planters, low walls, railings, doors and ground-floor windows [scatter](street/app/villeray/driving/shopThings.ts), shift, dent or shatter. Outside stairs [bend](street/app/villeray/driving/bends.ts) and house walls keep a scar. The town learns of these things square by square around the car, and all of it stands again at a new game.
+
+**Outcome.** On the mini, half the frames of a crash take 11 to 16 ms and 95 % take under 27 ms on ordinary streets. In the heaviest ram tried, fences beside Parc Jarry, breaking and flying pieces cost about 0.19 ms a frame. At the wheel, the phone version holds 385 MB of JavaScript memory against 391 MB in production.
+
+**What failed first.** A pole felled close to a house leapt backwards through its wall. A pot of soil flew like a chair until weight entered the launch. The whole picture went dark for single frames after a crash, because the exposure took one flash of sun on dented metal for a brighter street. Late shader programs held up the first drive in a new place for 150 to 400 ms. One cause was a placeholder mesh without a position attribute, for which three.js writes another program. The other was house outlines that arrived during the drive without having their programs made.
+
+**Limitations.** The energies are estimates checked against how a crash looks. At most six stairs stay bent, and a bend is hard to see from the car. A felled lamp still counts in the wide map of light beyond about 200 m. No garden sheds are drawn anywhere, so none break. No real phone was tried.
+
+**Next test.** Xavier rams the same lamp, pole and porch with a compact and a truck, and says which one gave way too easily or not at all.

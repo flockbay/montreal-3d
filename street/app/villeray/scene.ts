@@ -412,7 +412,7 @@ export async function start(
   const { regions } = await crew.opened;
   signal.throwIfAborted();
   const architecture = Object.assign(
-    frontages(new T.Group(), crew.join, walks, facing, undefined, paths.snow, refresh, regions),
+    frontages(new T.Group(), crew.join, walks, facing, undefined, paths.snow, refresh, regions, poised),
     { cuts, hedges },
   );
   const words = signLettering(
