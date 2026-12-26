@@ -4,7 +4,7 @@
 // does, and only what finds none is left out. Asking again changes nothing.
 import { allowed, isLine } from "./audit.mjs";
 import { doubled, Space } from "./solids.mjs";
-import { front, isHedge, rears, shapes, street, turned, walls } from "./things.mjs";
+import { front, isHedge, landmarks, rears, shapes, stationsOfFuel, street, turned, walls } from "./things.mjs";
 import { code } from "./world.mjs";
 
 const cm = (v) => Math.round(v * 100) / 100;
@@ -38,6 +38,8 @@ export function room(map, lists) {
     map.shown.forEach((d, i) => front(solids, d, `home ${i}`, map));
     map.lent.forEach((d, i) => front(solids, d, `lent ${i}`, map));
     street(solids, map);
+    stationsOfFuel(solids, map);
+    landmarks(solids, map);
     rears(solids, map);
   });
   const onRoad = code.covers([...data.road, ...data.junction]),

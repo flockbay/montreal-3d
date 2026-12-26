@@ -39,6 +39,11 @@ export const code = {
   siteSpruces: (await load("landmarks/index")).siteSpruces,
   clearDrawings: (await load("landmarks/index")).clearDrawings,
   withShops: (await load("shopFronts")).withShops,
+  fuel: await load("fuelPlan"),
+  siteSolids: (await load("driving/siteSolids")).siteSolids,
+  works: { ...(await load("works/places")), ...(await load("works/setup")) },
+  stands: await load("streetStands"),
+  villeray: (await load("zone")).villeray,
   carModels: await load("carModels"),
 };
 hooks.deregister();

@@ -1,6 +1,6 @@
 import type { Breakables, Breaker } from "./driving/breaking";
 import { sidewalkThings } from "./driving/posts";
-import { bikeStands } from "./streetStands";
+import { bikeStands, uprights, type Upright } from "./streetStands";
 import * as T from "three";
 import { unpacked } from "./unpacked";
 import { carFleet, type Car } from "./cars";
@@ -84,6 +84,8 @@ export function streetLife(
   /** What the streets are called, to find those that the city names. */
   names: Named[] = [],
   sun = new T.Vector3(0, 1, 0),
+  /** Where the trees of the city grow. */
+  trees: readonly (readonly number[])[] = [],
 ) {
   const group = new T.Group();
   const ground = (x: number, z: number) => pavementHeight(heights, x, z);
@@ -251,7 +253,7 @@ export function streetLife(
     if (!solid || !cars) return;
     if (!known.has(winter)) {
       const raised = covers(solid.islands.map(([kerb]) => [kerb]));
-      known.set(winter, worksOf(winter, solid.axes, names, raised, signal));
+      known.set(winter, worksOf(winter, solid.axes, names, raised, signal, [...uprights(solid), ...trees.map(([x, z]): Upright => [x, z, 0.3])]));
     }
     const now = await known.get(winter)!;
     if (!yards) {
@@ -460,7 +462,7 @@ export function streetLife(
       dress(snowy).catch((e) => {
         if (!signal.aborted) console.warn("Street works unavailable", e);
       });
-    return bikeStands(life);
+    return { bikes: bikeStands(life), posts: uprights(life) };
   }
   const bikes = load().catch((e) => {
     if (!signal.aborted) console.warn("Street life unavailable", e);

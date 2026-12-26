@@ -2,8 +2,9 @@ import type { Surface } from "../roadworks";
 import { onGround } from "../stationPlan.ts";
 import { villeray } from "../zone.ts";
 import { worksFor } from "./feed.ts";
-import { layout, type Worksite } from "./setup.ts";
+import { aroundPosts, layout, type Worksite } from "./setup.ts";
 import { sitesOf, type Named } from "./places.ts";
+import type { Upright } from "../streetStands.ts";
 import type { Listed } from "./records.ts";
 
 export type SeasonWorks = {
@@ -22,6 +23,8 @@ export async function worksOf(
   names: readonly Named[],
   raised: (x: number, z: number) => boolean,
   signal: AbortSignal,
+  /** Trees, lamps and whatever else stays where it is. */
+  posts: readonly Upright[] = [],
 ): Promise<SeasonWorks> {
   const within = (x: number, z: number) => villeray.away(x, z) < 0;
   const { listed, live } = await worksFor(snowy, kept, within, signal);
@@ -33,5 +36,5 @@ export async function worksOf(
     (x, z, room) => onGround(x, z, room, (s) => (snowy ? s.winter : s.summer)),
     raised,
   );
-  return { sites: sites.map((s) => layout(s, axes)), date: listed.date, live };
+  return { sites: sites.map((s) => aroundPosts(layout(s, axes), posts)), date: listed.date, live };
 }
