@@ -1718,6 +1718,24 @@ export async function start(
     } else orbitAt(row.x, row.z, row.scale ?? 55);
     select(row.roof ? row : null);
   }
+  /** The nearest place to one where someone can stand, or the same if there is none. */
+  function openAt(x: number, z: number): Point {
+    if (outside(x, z)) return [x, z];
+    for (let r = 1; r < 90; r++)
+      for (let a = 0; a < 6.28; a += 0.32) {
+        const at: Point = [x + r * Math.cos(a), z + r * Math.sin(a)];
+        if (outside(...at)) return at;
+      }
+    return [x, z];
+  }
+  /** Stands a viewer around the detailed areas on the ground anew, which gets finer as they come close to it. */
+  function standAgain() {
+    const { x, z } = target();
+    if (me() || up.some((q) => q.holds(x, z))) return;
+    if (!walking) return settle();
+    const [u, v] = openAt(x, z);
+    camera.position.set(u, y(u, v) + 1.67, v);
+  }
   function walk(place?: Place | null) {
     const t = target(),
       px = t.x,
@@ -1737,20 +1755,12 @@ export async function start(
     }
     if (!outside(x, z)) {
       const atPond = up.some(({ data }) => inside([x, z], data.jarry.pond));
-      outer: for (let r = 1; r < 90; r++)
-        for (let a = 0; a < 6.28; a += 0.32) {
-          const u = x + r * Math.cos(a),
-            v = z + r * Math.sin(a);
-          if (outside(u, v)) {
-            if (atPond) {
-              yaw = Math.atan2(u - x, v - z);
-              pitch = -0.09;
-            }
-            x = u;
-            z = v;
-            break outer;
-          }
-        }
+      const [u, v] = openAt(x, z);
+      if (atPond && (u !== x || v !== z)) {
+        yaw = Math.atan2(u - x, v - z);
+        pitch = -0.09;
+      }
+      [x, z] = [u, v];
     }
     navigation.cancel();
     goHome();
@@ -2230,8 +2240,12 @@ export async function start(
       return file.ok ? file.json() : undefined;
     });
     signal.throwIfAborted();
-    return openCity("/island", { snow, phone, signal, poised, changed: changes, park: life.parkBeyond, light: life.lightBeyond });
+    return openCity("/island", { snow, phone, signal, poised, changed: cityChanged, park: life.parkBeyond, light: life.lightBeyond });
   };
+  function cityChanged(shadows: boolean) {
+    if (city) standAgain();
+    changes(shadows);
+  }
   const around = beyond();
   let streetsBeyond: Awaited<ReturnType<OpenCity["learn"]>> | undefined;
   /** What some words ask for in the city around the areas that are built in detail, once its streets are learnt. */
@@ -2249,9 +2263,8 @@ export async function start(
       const { x, z } = target();
       city.follow(x, z, walking ? 0 : orbit.getDistance());
       openStreets();
-      for (const part of up) {
-        part.side.settle();
-      }
+      standAgain();
+      for (const part of up) part.side.settle();
       canvas.dataset.city = "";
       changes(true);
       // A link may ask for a street that the area it opens with does not have.

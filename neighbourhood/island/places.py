@@ -5,7 +5,7 @@
 `places.json` tells the borough or town of every square of 64 m, row by row from the north-west corner, as
 pairs of how many squares follow and which name they carry (0 is water). `streets.bin` is gzip around JSON:
 for each street of a borough its name, the borough's number, its class, its lines and a few of its house
-numbers with where they are, enough to find the others between them. Lines and numbers count in metres, each
+numbers with where on it they are, enough to find the others between them. Lines and numbers count in metres, each
 from the one before it. Streets come from the city's Géobase, numbers from the lots of its property roll.
 """
 
@@ -25,7 +25,7 @@ from neighbourhood.island.frame import E, EAST, FAR, N, NORTH, PUBLIC, SOUTH, WE
 
 STEP = 64
 # Between two house numbers that are kept, the others lie at most so many metres from the line.
-SLACK = 18
+SLACK = 25
 # Where one borough unites places whose own names carry hyphens, a dash stands between them.
 UNITED = {
     "Côte-des-Neiges-Notre-Dame-de-Grâce": "Côte-des-Neiges–Notre-Dame-de-Grâce",
@@ -113,16 +113,19 @@ def build():
     known = {key: rows for key, rows in found.sort_values("number").groupby(["street", "home"])}
     streets, matched = [], 0
     for (name, where), members in sorted(groups.items()):
-        merged = sh.simplify(sh.get_parts(sh.line_merge(sh.union_all(lines[members]))), 4)
+        merged = sh.simplify(sh.get_parts(sh.line_merge(sh.union_all(lines[members]))), 5)
         paths = [np.column_stack([p[:, 0] - E, N - p[:, 1]]) for p in map(sh.get_coordinates, merged)]
         rows = known.get((plain(name), where))
         lots = []
         if rows is not None:
             # A lot whose middle lies far from its street says little about the number.
-            own = rows[sh.distance(sh.points(rows[["x", "y"]].to_numpy()), sh.multilinestrings(list(merged))) < 90]
-            if len(own):
-                matched += len(own)
-                lots = whole(thinned(np.column_stack([own["number"], own["x"] - E, N - own["y"]])))
+            street, middles = sh.multilinestrings(list(merged)), sh.points(rows[["x", "y"]].to_numpy())
+            close = sh.distance(middles, street) < 90
+            if close.any():
+                matched += close.sum()
+                # Both sides of the street count along its middle.
+                at = sh.get_coordinates(sh.shortest_line(street, middles[close]))[::2]
+                lots = whole(thinned(np.column_stack([rows["number"][close], at[:, 0] - E, N - at[:, 1]])))
         streets.append([name, int(where), int(np.bincount(axes["class"][members]).argmax()), [whole(p) for p in paths], lots])
     body = gzip.compress(json.dumps(streets, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0)
     (PUBLIC / "streets.bin").write_bytes(body)
