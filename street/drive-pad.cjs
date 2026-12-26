@@ -170,7 +170,8 @@ async function run(browser, name, id, view) {
   await page.getByText(/Get in$/).last().waitFor();
   await shot();
   const [x, z] = await place();
-  await hold({}, [0, -1, 0, 0]);
+  // Towards the camera, because the car stands on the other side.
+  await hold({}, [0, 1, 0, 0]);
   await page.waitForTimeout(1200);
   await shot();
   const [u, v] = await place();
@@ -184,12 +185,14 @@ async function run(browser, name, id, view) {
   await hold();
   const turned = (await place())[2];
   assert.ok(Math.abs(turned - faced) > 0.3, `turned from ${faced} to ${turned}`);
-  await hold({ 0: 1 }, [0, 1, 0, 0]);
+  await hold({ 0: 1 }, [0, -1, 0, 0]);
   await page.waitForTimeout(600);
   await shot();
   await tap(2);
   await tap(9);
-  await page.getByRole("dialog", { name: "Paused" }).getByText("Get into a car").waitFor();
+  await page.getByRole("dialog", { name: "Paused" }).waitFor();
+  // Phones have no room for the list of keys.
+  if (name === "desk") await page.getByText("Get into a car").waitFor();
   await shot();
   await tap(0);
   await page.getByRole("dialog", { name: "Paused" }).waitFor({ state: "detached" });

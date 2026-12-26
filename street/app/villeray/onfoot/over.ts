@@ -102,7 +102,8 @@ export function overShoulder(
       // It looks past the right shoulder.
       const px = me.x - s * beside,
         pz = me.z + c * beside,
-        py = height + 1.42;
+        // The buttons of a phone cover the lower part of the picture.
+        py = height + (portrait ? 1.05 : 1.42);
       const flat = far * Math.cos(tilt);
       const spot = world.clear(px - c * flat, pz - s * flat, 0.25);
       const seen = world.sight([me.x, me.z], spot);
