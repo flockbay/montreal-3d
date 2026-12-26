@@ -12,6 +12,8 @@ export type Faults = {
   /** The wheels with their axles, and their tyres: front right, front left, rear right, rear left. */
   corners: [number, number, number, number];
   tyres: [number, number, number, number];
+  /** The headlights and tail lights, in the same order. */
+  lamps: [number, number, number, number];
   steering: number;
   brakes: number;
   /** To which side the car goes under the brakes, from -1 to the right to 1 to the left. */
@@ -33,6 +35,7 @@ export const faultless = (): Faults => ({
   heat: 0,
   corners: [0, 0, 0, 0],
   tyres: [0, 0, 0, 0],
+  lamps: [0, 0, 0, 0],
   steering: 0,
   brakes: 0,
   brakePull: 0,
@@ -87,6 +90,9 @@ export function wound(f: Faults, { x, z, dx, dz, speed, share }: Blow, [long, wi
     const near = Math.exp(-(u * u + v * v) / 0.56);
     f.corners[i] = Math.min(1, f.corners[i] + hard * 0.035 * near);
     f.tyres[i] = Math.min(1, f.tyres[i] + hard * 0.07 * near);
+    const past = x - (i < 2 ? long : -long),
+      beside = z - (i % 2 ? -0.74 : 0.74) * wide;
+    f.lamps[i] = Math.min(1, f.lamps[i] + hard * 0.06 * Math.exp(-(past * past + beside * beside) / 0.56));
     wheels += near;
     if (i < 2) ahead += near;
     turned += i % 2 ? near : -near;
@@ -112,6 +118,10 @@ export function kerbed(f: Faults, wheel: number, pace: number, build: Build) {
   f.corners[wheel] = Math.min(1, f.corners[wheel] + hard * 0.006);
   f.tyres[wheel] = Math.min(1, f.tyres[wheel] + hard * 0.012);
 }
+
+/** How bright a lamp still is at a moment: a loose one flickers. */
+export const shining = (fault: number, clock: number) =>
+  fault >= 1 ? 0 : fault > 0.5 && Math.sin(clock * 23) * Math.sin(clock * 7.3) > 0.9 - fault ? 0.15 : 1;
 
 /** How far a wheel lets the body down, in metres. */
 export const sag = (f: Faults, wheel: number) =>

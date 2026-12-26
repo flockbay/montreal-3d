@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { builds } from "./app/villeray/driving/builds.ts";
 import { body, drive, driven, speeds } from "./app/villeray/driving/car.ts";
-import { ailing, faultless, kerbed, namesOf, signOf, wound } from "./app/villeray/driving/faults.ts";
+import { aimBeams } from "./app/villeray/carLights.ts";
+import { cityLights } from "./app/villeray/cityLights.ts";
+import { ailing, faultless, kerbed, namesOf, shining, signOf, wound } from "./app/villeray/driving/faults.ts";
 
 const size = [2.3, 0.9, 1.5];
 const dry = { grip: 1, drag: 0, slope: 0 };
@@ -233,4 +235,26 @@ test("a bare rim strikes sparks at speed", () => {
   };
   assert.ok(roll(18) > 5);
   assert.equal(roll(3), 0);
+});
+test("a hit corner puts out its own lamp, which flickers before that", () => {
+  const right = after(builds.sedan, nose(16, 0.7));
+  assert.equal(shining(right.lamps[0], 0), 0);
+  assert.equal(shining(right.lamps[1], 0), 1);
+  assert.ok(right.lamps[2] < 0.05 && right.lamps[3] < 0.05);
+  const loose = Array.from({ length: 200 }, (_, i) => shining(0.7, i / 20));
+  assert.ok(loose.some((v) => v === 1) && loose.some((v) => v < 0.5));
+});
+test("the beams of a car with one lamp come from that lamp, and none from a car with neither", () => {
+  cityLights.nightNow.value[0] = 1;
+  const car = { x: 0, y: 0, z: 0, heading: 0, slope: 0, long: 2.3, wide: 0.9, tall: 1.5 };
+  const { beamFrom, beamAim } = cityLights;
+  aimBeams(car);
+  const [, , middle, both] = beamFrom.value;
+  aimBeams({ ...car, shine: [0, 1, 1, 1] });
+  assert.ok(beamFrom.value[2] < middle - 0.5, "on the left");
+  assert.ok(beamFrom.value[3] < both * 0.7 && beamAim.value[3] === 0);
+  aimBeams({ ...car, shine: [0, 0, 1, 1] });
+  assert.equal(beamFrom.value[3], 0);
+  aimBeams();
+  cityLights.nightNow.value[0] = 0;
 });

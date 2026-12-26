@@ -94,7 +94,7 @@ export function whirl(phone: boolean) {
         float round_=1.-dot(inPuff,inPuff);
         if(round_<=0.||thick<=.002) discard;
         float torn=lump(inPuff*2.1+seed*37.)*.65+lump(inPuff*4.7+seed*91.)*.35;
-        diffuseColor=vec4(min(tint,vec3(1.)),thick*round_*smoothstep(.36,.95,torn+round_*.3)*smoothstep(0.,.22,above));`,
+        diffuseColor=vec4(min(tint,vec3(1.)),thick*round_*smoothstep(.36,.95,torn+round_*.3)*smoothstep(0.,tint.r>1.01?.55:.22,above));`,
       );
   };
   cloud.customProgramCacheKey = () => "whirl";
