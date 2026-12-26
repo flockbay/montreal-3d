@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import cv2 as cv
 import numpy as np
@@ -82,6 +83,31 @@ class HouseViewsTest(unittest.TestCase):
     def test_every_photo_serves_a_home_whose_listed_ones_miss_it(self):
         near = [{"id": f"p{i}"} for i in range(9)]
         self.assertEqual(hv.preferred(near, {"p1", "gone", "lost"}), near)
+
+    def test_the_place_of_a_camera_is_measured_once_for_the_whole_list(self):
+        level, asked = {k: {"camera_type": "spherical"} for k in "abc"}, []
+
+        class Seen:
+            def __init__(self, metas):
+                pass
+
+            def near(self, wall):
+                return [{"id": k} for k in wall["near"]]
+
+        def measured(rows, records, reach, near, paths):
+            asked.append(set(near))
+            return {k: {**m, "shift": [1, 0]} for k, m in records.items()}
+
+        with (
+            tempfile.TemporaryDirectory() as folder, mock.patch.object(hv, "Reach", Seen),
+            mock.patch.object(hv, "oriented", lambda paths: level), mock.patch.object(hv, "measured", measured),
+        ):
+            saved = Path(folder) / hv.CAMERAS
+            first = hv.placed([], {"x": [{"near": "ab"}]}, {}, saved)
+            second = hv.placed([], {"y": [{"near": "bc"}]}, {}, saved)
+        self.assertEqual(asked, [{"a", "b"}, {"c"}])
+        self.assertNotIn("shift", first["c"])
+        self.assertTrue(all("shift" in second[k] for k in "abc"))
 
     def test_later_steps_read_the_camera_places_the_pictures_were_cut_with(self):
         with tempfile.TemporaryDirectory() as folder:
