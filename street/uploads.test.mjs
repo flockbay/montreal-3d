@@ -68,3 +68,13 @@ test("bounds are those that three measures itself", () => {
   );
   assert.ok(boxOf(woven).equals(shape.boundingBox));
 });
+
+test("a shape that was drawn before anyone looked at it leaves memory too", () => {
+  const mesh = new T.Mesh(plate());
+  upload(mesh.geometry);
+  assert.ok(mesh.geometry.attributes.position.array, "the numbers went before the shape was measured");
+  lighten(mesh);
+  assert.equal(mesh.geometry.attributes.position.array, null);
+  assert.equal(mesh.geometry.index.array, null);
+  assert.ok(mesh.geometry.boundingSphere.radius > 6);
+});

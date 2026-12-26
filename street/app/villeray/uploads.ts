@@ -4,12 +4,19 @@ const known = new WeakSet<T.BufferGeometry>();
 const kept = new WeakSet<object>();
 const least = 16384;
 
+// Those the graphics chip holds already. three tells every attribute of its upload.
+const uploaded = new WeakSet<object>();
+T.BufferAttribute.prototype.onUploadCallback = function () {
+  uploaded.add(this);
+};
 function forget(this: { array: unknown }) {
   this.array = null;
 }
 /** Lets go of an attribute's numbers once the graphics chip has its own copy. */
-export const once = (attribute: T.BufferAttribute) =>
-  attribute.onUpload(forget as () => void);
+export function once(attribute: T.BufferAttribute) {
+  if (uploaded.has(attribute)) forget.call(attribute as { array: unknown });
+  else attribute.onUpload(forget as () => void);
+}
 
 /** Keeps the numbers of a shape whose attributes outlive the meshes drawn with them. */
 export function keepShape(geometry: T.BufferGeometry) {
