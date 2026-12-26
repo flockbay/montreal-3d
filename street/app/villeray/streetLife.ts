@@ -739,7 +739,7 @@ export function streetLife(
         ]),
       ];
       cars.steer(ride?.car ?? -1, going, ride?.helm);
-      const { fleet, halves, heights } = cars;
+      const { fleet, halves, heights, lampHeights } = cars;
       const near = going
         .map((n) => (ride && n === ride.car ? ride.footing : (pile.awake.get(n)?.footing ?? fleet.row(n))))
         .filter((row) => Math.hypot(row[0] - x, row[2] - z) < (phone ? 70 : 130));
@@ -790,7 +790,7 @@ export function streetLife(
         const model = Math.floor(row[4]),
           [long, wide] = halves[model];
         const braking = row === own ? Boolean(ride!.helm.braking) : Math.floor(row[5] / 32) === 1;
-        return { x: row[0], y: row[1], z: row[2], heading: row[3], slope: row[6], long, wide, tall: heights[model], braking, own: row === own, shine: lamps?.map((f) => shining(f, now)) };
+        return { x: row[0], y: row[1], z: row[2], heading: row[3], slope: row[6], long, wide, tall: lampHeights[model], braking, own: row === own, shine: lamps?.map((f) => shining(f, now)) };
       };
       beams.draw([
         ...going.map((n) => carLit(ride && n === ride.car ? ride.footing : (pile.awake.get(n)?.footing ?? fleet.row(n)), n)),

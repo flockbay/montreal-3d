@@ -87,6 +87,7 @@ export const permits = (model: string): [commercial: number, electric: number] =
     bus: [1, 0.05],
     schoolbus: [1, 0.3],
     garbage: [1, 0],
+    dump: [1, 0],
     firetruck: [1, 0],
     ambulance: [1, 0],
     police: [1, 0],

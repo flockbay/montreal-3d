@@ -85,6 +85,7 @@ const classes: Record<string, Class> = {
   bus: "heavy",
   boxtruck: "truck",
   garbage: "heavy",
+  dump: "heavy",
   firetruck: "heavy",
   ambulance: "ambulance",
   schoolbus: "heavy",

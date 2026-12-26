@@ -4,7 +4,7 @@ import { indoors, tones } from "../street/app/villeray/carModels.ts";
 
 const P = parts;
 const tone = Object.fromEntries(
-  ["white", "sky", "leaf", "lemon", "grey", "black", "red", "aluminium", "orange", "blue", "dark", "display", "school", "rust", "steel", "lamp", "ceiling", "seats", "poles", "panels", "floor"].map((n, i) => [n, i + 1]),
+  ["white", "sky", "leaf", "lemon", "grey", "black", "red", "aluminium", "orange", "blue", "dark", "display", "school", "earth", "steel", "lamp", "ceiling", "seats", "poles", "panels", "floor"].map((n, i) => [n, i + 1]),
 );
 if (tone.ceiling !== indoors || tone.floor !== tones.length) throw new Error("The names of the colours do not fit their list");
 /** The parts as they are used, by name. */
@@ -25,7 +25,7 @@ export const kinds = {
   cab: toned(P.coat, 31),
   aluminium: toned(P.metal, tone.aluminium),
   steel: toned(P.metal, tone.steel),
-  rust: toned(P.metal, tone.rust),
+  earth: toned(P.coat, tone.earth),
   display: toned(P.sign, tone.display),
   shine: toned(P.sign, tone.lamp),
   whiteTape: toned(P.tape, tone.white),
@@ -46,7 +46,7 @@ const rim = (name) => toned(P.rim, tone[name]);
  * a deep middle. Their place is the middle of the outer tyre.
  */
 export function truckWheels(pen, { r = 0.5, wide = 0.28, metal = "aluminium", hub = metal, twins = true, holes = 10 }) {
-  const n = pen.by(8, 12, 18, 28, 40),
+  const n = pen.by(8, 12, 16, 28, 40),
     w = wide / 2,
     s = r * 0.575,
     round_ = pen.detail > 1;
@@ -86,7 +86,9 @@ export function truckWheels(pen, { r = 0.5, wide = 0.28, metal = "aluminium", hu
   if (!twins) return;
   pen.on("rear", () => {
     pen.lathe(tyre(0), [0, 0, 0], 2, n);
-    pen.lathe(tyre(-wide * 1.16), [0, 0, 0], 2, n);
+    // Of the inner tyre only the tread shows.
+    const inner = -wide * 1.16;
+    pen.lathe(pen.detail > 2 ? tyre(inner) : [[inner - w, r * 0.94, P.tyre], [inner - w * 0.6, r, P.tyre], [inner + w, r]], [0, 0, 0], 2, pen.by(8, 10, 12, n, n));
     if (!round_) {
       pen.lathe([[w * 0.9, s, face], [-w * 0.6, s * 0.8, middle], [w * 0.2, 0]], [0, 0, 0], 2, n);
       return;

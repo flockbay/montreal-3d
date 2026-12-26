@@ -19,6 +19,7 @@ export const onTheRoad: Record<string, number> = {
   police: 14,
   schoolbus: 12,
   garbage: 8,
+  dump: 8,
   ambulance: 6,
   firetruck: 4,
 };
@@ -41,12 +42,13 @@ export function modelOf(kind: string, moving: boolean, luck: number, there: (mod
 /** Vehicles that always wear the same colours: body, second colour and the lights on the roof. */
 export const liveries: Record<string, { body: string; coat: string; beacons?: "red" | "both" }> = {
   bus: { body: "#e9ecee", coat: "#0b63ad" },
-  schoolbus: { body: "#d99a06", coat: "#0b0b0b" },
+  schoolbus: { body: "#e0a008", coat: "#0b0b0b" },
   police: { body: "#eceeef", coat: "#12336e", beacons: "both" },
-  ambulance: { body: "#e8c21a", coat: "#e9ecee", beacons: "red" },
-  firetruck: { body: "#a30d0d", coat: "#e9ecee", beacons: "red" },
+  ambulance: { body: "#d3dc22", coat: "#e9ecee", beacons: "red" },
+  firetruck: { body: "#b0100f", coat: "#e9ecee", beacons: "red" },
   boxtruck: { body: "#e3e5e4", coat: "#e3e5e4" },
   garbage: { body: "#17573a", coat: "#e4e6e6" },
+  dump: { body: "#c9601c", coat: "#e4e6e6" },
 };
 
 /** The two colours of the companies that own the trucks: of the load, and of the cab. */

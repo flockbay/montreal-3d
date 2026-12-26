@@ -55,7 +55,7 @@ export const tones = [
   "#303336", // 11 dark grey
   "#ff8a1c", // 12 the amber of a display
   "#e2a60c", // 13 the yellow of school buses
-  "#8a2f1d", // 14 rust
+  "#5b4634", // 14 earth
   "#5e6266", // 15 steel
   "#ffffff", // 16 the white of a lamp
   // From here on, what a bus holds. Its lamps shine on it after dark.

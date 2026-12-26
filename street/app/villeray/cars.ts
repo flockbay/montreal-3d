@@ -976,6 +976,8 @@ export async function carFleet(
     halves,
     /** How tall each model stands. */
     heights: models.map(({ size }) => size[2]),
+    /** The same for its lamps, which sit at 0.44 of it: those of a truck are lower than its height tells. */
+    lampHeights: models.map(({ size, lamps }) => (lamps ? lamps / 0.44 : size[2])),
     fleet,
     /** What the shape of a car says about the place of its driver. */
     cabin(car: number): Cabin {

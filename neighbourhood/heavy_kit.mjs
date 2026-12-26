@@ -389,7 +389,8 @@ export class Drawing {
     let along = place === "middle" ? -wide / 2 : place === "right" ? -wide : 0;
     const n = unit(cross(right, up));
     for (const c of words) {
-      const [step, rings] = letters[c] ?? letters[" "];
+      const [step, drawn] = letters[c] ?? letters[" "];
+      const rings = this.detail > 2 ? drawn : drawn.map((ring) => coarser(ring, 0.014));
       const outer = rings.filter((r) => areaOf(r) < 0),
         inner = rings.filter((r) => areaOf(r) > 0);
       for (const ring of outer) {
@@ -470,6 +471,26 @@ export class Drawing {
       }),
     );
   }
+}
+
+/** A closed outline without the points that lie within `off` of a line between their neighbours. */
+function coarser(ring, off) {
+  const keep = (from, to) => {
+    const [a, b] = [ring[from], ring[to % ring.length]];
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    let far = off,
+      at = 0;
+    for (let i = from + 1; i < to; i++) {
+      const [x, y] = [ring[i][0] - a[0], ring[i][1] - a[1]];
+      const away = Math.abs(x * (b[1] - a[1]) - y * (b[0] - a[0])) / long;
+      if (away > far) [far, at] = [away, i];
+    }
+    return at ? [...keep(from, at), ...keep(at, to)] : [a];
+  };
+  const away = ring.map(([x, y]) => Math.hypot(x - ring[0][0], y - ring[0][1]));
+  const half = away.indexOf(Math.max(...away));
+  const line = [...keep(0, half), ...keep(half, ring.length)];
+  return line.length > 2 ? line : ring;
 }
 
 /** Letters of a display, five dots wide and seven tall, one row below the line. */
@@ -577,7 +598,11 @@ export function hull({ front, back, half, bottom, eaves, bulge = 0, behind = 0, 
       if (!lid) return;
       // The flat of the roof, from the wall to the middle.
       const rim = cut.map((u) => map(u, top));
-      const [low, up] = [map(e, top)[0] + H * 0.7, map(0, top)[0] - H * 0.7];
+      const [tail, nose] = [map(e, top)[0], map(0, top)[0]];
+      const reach = Math.min(H * 0.7, (nose - tail) * 0.45);
+      // A wall that ends along the side keeps its roof up to there.
+      const low = to <= c ? map(to, top)[0] : tail + reach,
+        up = from >= b ? map(from, top)[0] : Math.max(low, nose - reach);
       const rows = pen.by(1, 1, 2, 2, 3);
       const spot = ([x, y, z], k) => {
         const share = k / rows,
