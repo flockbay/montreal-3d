@@ -46,7 +46,8 @@ export function carLights(limit: number, snow: { value: number }) {
       vec2 ahead = vec2( cos( place.w ), -sin( place.w ) );
       bool bicycle = kind.y < .1;
       float tall = bicycle ? ( end.x > 0. ? .95 : .72 ) : ( end.x > 0. ? .68 : .86 );
-      vec2 out_ = ahead * end.x * ( kind.x + .03 ) + vec2( -ahead.y, ahead.x ) * end.y * kind.y * .76;
+      // Lamps wrap around corners that are rounder than the box around a car.
+      vec2 out_ = ahead * end.x * ( bicycle ? kind.x : kind.x - ( end.x > 0. ? .2 : .12 ) ) + vec2( -ahead.y, ahead.x ) * end.y * kind.y * .74;
       vec3 where = place.xyz + vec3( out_.x, tall + kind.z * end.x * kind.x, out_.y );
       vec3 to = normalize( cameraPosition - where );
       float seen = max( 0., dot( to.xz, ahead * end.x ) );

@@ -164,7 +164,8 @@ if ( nightNow.x + beamFrom.w > 0. ) {
     vec3 way;
     float beam = beamOn( cityPlace, way );
     if ( beam > .0005 ) {
-      directLight.direction = ( viewMatrix * vec4( way, 0. ) ).xyz;
+      // Rough asphalt sends back more of a beam that skims it than a flat plane would.
+      directLight.direction = normalize( ( viewMatrix * vec4( way + vec3( 0., .1, 0. ), 0. ) ).xyz );
       directLight.color = vec3( 1., .93, .82 ) * beam;
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     }
