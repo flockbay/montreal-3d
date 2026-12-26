@@ -21,6 +21,21 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Next test.** Build a neighbourhood that shares no borough with these two, and count which rules break.
 
+<a id="next-area"></a>
+## 2026-12-26 | Can someone drive from one neighbourhood into the next, on a phone that cannot hold two?
+
+**Question.** Each area has its own map, files and origin. What does it take to cross a border at speed without a reload, and does the memory of the first area come back?
+
+**Method.** The page keeps the last picture as a veil with the name of the next area, lets go of the scene and its graphics context, and builds the next one around the same car, camera, keys, hour, season and sound. The files are fetched, still packed, on the way to the border. A script crosses the real border between Villeray and La Petite-Patrie ten times, on foot one way and at the wheel the other, and reads the heap after each.
+
+**Result.** At the wheel the veil stays 3.5 to 3.7 s on a desktop, once 5.7 s, and 9.3 to 10 s on a phone profile (processor four times slower). Opening the page takes 4.3 to 4.6 s and 10.1 to 10.9 s. Someone who only looks about waits 1.5 to 2.8 s and 2.8 to 4.5 s. Half a minute after each of four crossings the heap was back at 169 to 171 MB in La Petite-Patrie and 223 to 225 MB in Villeray.
+
+**Counterexample.** A heap that is read once everything has settled hides the peak. The first version looked clean on that count, yet a phone held both areas for 15 s, near 500 MB. three.js puts a listener on every texture, and textures that a module keeps for the whole page led through it to the whole former scene. The scene now disposes of every texture that its materials use, before anything else: the heap falls to 66 MB under the veil and peaks at 284 MB.
+
+**Limits.** Measured in headless Chrome with a phone's screen and a slowed processor, not on an iPhone.
+
+**Next test.** Cross ten times on a real iPhone, at the wheel, with the radio on.
+
 <a id="one-plane"></a>
 ## 2026-12-26 | Why does the picture flicker as the camera moves, and can a machine find every spot?
 
