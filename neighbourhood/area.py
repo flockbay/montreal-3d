@@ -21,6 +21,8 @@ W, H = HERE["size"]
 PILOT = SLUG == "villeray"
 # Outlines and elevation grids from the city, and what is worked out on the way to the viewer.
 AREA_RUNS = ROOT / "runs/areas" / SLUG
+# The outlines and the ground of the neighbours within sight, from `beside.py`.
+BESIDE = AREA_RUNS / "beside"
 DATA = ROOT / "data" if PILOT else AREA_RUNS / "data"
 MAP = DATA / ("Villeray.gpkg" if PILOT else "area.gpkg")
 # BUILD_FOLDER=<folder> reads and writes everything that a build makes in a folder of its own.
