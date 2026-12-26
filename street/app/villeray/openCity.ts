@@ -6,6 +6,7 @@ import { boxOf, owns, step, type Heights } from "./grid.ts";
 import { pavementHeight } from "./slabs.ts";
 import { trunkOf } from "./driving/posts.ts";
 import { lightenShape } from "./uploads.ts";
+import type { Skyline } from "./skyline.ts";
 import type { Post } from "./driving/obstacles.ts";
 import { buildingLook, crowns, geometryOf, groundLook } from "./island/looks.ts";
 import { levelAt, plans, shownParts, type Part, type Shape } from "./island/shapes.ts";
@@ -36,7 +37,7 @@ const under = { near: 0, middle: 1.5, far: 5 };
 
 /**
  * Which triangles of the ground of a tile are drawn: those whose cell no detailed map has, nor a
- * finer tile. Fills `into` and gives their number.
+ * finer tile. Fills `into` and gives what each square of the tile has in it.
  */
 export function openGround(
   { index, parts }: Pick<Shape, "index" | "parts">,
@@ -48,16 +49,16 @@ export function openGround(
   covered: (square: number) => ((i: number, j: number) => boolean) | undefined,
 ) {
   let many = 0;
+  const found: Stretch[] = [];
   const nodes = (wide + 1) * (deep + 1);
   for (const { square, start, count } of parts) {
     if (replaced.has(square)) continue;
-    const hides = covered(square);
+    const hides = covered(square),
+      from = many;
     if (!hides) {
       into.set(index.subarray(start, start + count), many);
       many += count;
-      continue;
-    }
-    for (let t = start; t < start + count; t += 3) {
+    } else for (let t = start; t < start + count; t += 3) {
       let i = wide - 1,
         j = deep - 1;
       for (let k = t; k < t + 3; k++) {
@@ -69,8 +70,39 @@ export function openGround(
       if (hides(i, j)) continue;
       for (let k = t; k < t + 3; k++) into[many++] = index[k];
     }
+    if (many === from) continue;
+    const last = found.at(-1);
+    if (last?.[0] === square) last[2] += many - from;
+    else found.push([square, from, many - from]);
   }
-  return many;
+  return found;
+}
+
+/** A square of a tile, and the stretch of an index that draws something of it. */
+export type Stretch = [square: number, start: number, count: number];
+/** How the squares of a tile lie, and between which heights. */
+type Laid = { corner: Point; side: number; across: number; low: number; high: number };
+type Look = { eye: { x: number; z: number }; reaches: (box: T.Box3) => boolean; skyline: Pick<Skyline, "on" | "hidesBox"> };
+// Metres that a building may stand out of the square it is counted in.
+const over = 60;
+// Water shows what lies this near, also where houses hide it from the eye.
+const mirrored = 1500;
+const box = new T.Box3();
+/** What a look shows of a tile up to so many metres away, joined where one stretch follows another. */
+export function inView({ corner, side, across, low, high }: Laid, stretches: readonly Stretch[], { eye, reaches, skyline }: Look, far: number) {
+  const shown: [start: number, count: number][] = [];
+  for (const [square, start, count] of stretches) {
+    const x = corner[0] + (square % across) * side,
+      z = corner[1] + Math.floor(square / across) * side;
+    box.min.set(x - over, low, z - over);
+    box.max.set(x + side + over, high, z + side + over);
+    const away = Math.hypot(Math.max(0, box.min.x - eye.x, eye.x - box.max.x), Math.max(0, box.min.z - eye.z, eye.z - box.max.z));
+    if (away > far || !reaches(box) || (away > mirrored && skyline.on && skyline.hidesBox(box))) continue;
+    const last = shown.at(-1);
+    if (last && last[0] + last[1] === start) last[1] += count;
+    else shown.push([start, count]);
+  }
+  return shown;
 }
 
 type Standing = { rings: Point[][] };
@@ -80,12 +112,14 @@ type Up = {
   j: number;
   corner: Point;
   group: T.Group;
-  ground: T.Mesh<T.BufferGeometry, T.Material>;
+  ground: T.Mesh<T.BufferGeometry, T.Material[]>;
   shape: Pick<Shape, "index" | "parts">;
   /** The heights as the island has them, and as they are drawn: sewn to the detailed ground beside. */
   heights: Int16Array;
   level: Int16Array;
-  bodies: { mesh: T.Mesh; parts: Part[] }[];
+  bodies: { mesh: T.Mesh; squares: Part[][] }[];
+  /** What each mesh has to draw, by the squares of the tile. */
+  drawn: { mesh: T.Mesh; laid: Laid; stretches: Stretch[] }[];
   wood?: { mesh: T.InstancedMesh; places: Float32Array; tones: Float32Array; homes: Uint8Array };
   outlines?: Outlines;
   squares?: Map<string, number[]>;
@@ -180,7 +214,7 @@ export async function openCity(
     const near = (square: number) =>
       maps.some((one) => touches(one, corner[0] + (square % across) * side, corner[1] + Math.floor(square / across) * side, side, side));
     const into = ground.geometry.index!;
-    const many = openGround(shape, wide, deep, into.array as Uint16Array, replaced, (square) =>
+    const stretches = openGround(shape, wide, deep, into.array as Uint16Array, replaced, (square) =>
       near(square)
         ? (i, j) => {
             const own = shares(i, j);
@@ -203,15 +237,13 @@ export async function openCity(
         : undefined,
     );
     into.needsUpdate = true;
-    ground.geometry.setDrawRange(0, many);
-    ground.visible = many > 0;
+    tile.drawn[0].stretches = stretches;
     const known = quarters();
-    for (const { mesh, parts } of tile.bodies) {
-      mesh.geometry.clearGroups();
-      const shown = shownParts(parts, known, replaced);
-      for (const [start, count] of shown) mesh.geometry.addGroup(start, count, 0);
-      mesh.visible = shown.length > 0;
-    }
+    tile.bodies.forEach(({ squares }, k) => {
+      tile.drawn[k + 1].stretches = squares.flatMap((parts) =>
+        shownParts(parts, known, replaced).map(([start, count]): Stretch => [parts[0].square, start, count]),
+      );
+    });
     if (tile.wood) {
       const { mesh, places, tones, homes } = tile.wood;
       let n = 0;
@@ -226,6 +258,17 @@ export async function openCity(
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
     }
     tile.squares = undefined;
+    pick(tile);
+  }
+  let seen: { sight: Look; far: number } | undefined;
+  /** Draws of a tile the squares that the view reaches. One without squares also casts shadows into the view. */
+  function pick(tile: Up) {
+    for (const { mesh, laid, stretches } of tile.drawn) {
+      const shown = seen && tile.kind !== "near" ? inView(laid, stretches, seen.sight, seen.far) : stretches.map(([, start, count]) => [start, count]);
+      mesh.geometry.clearGroups();
+      for (const [start, count] of shown) mesh.geometry.addGroup(start, count, 0);
+      mesh.visible = shown.length > 0;
+    }
   }
   function build(kind: Kind, i: number, j: number, corner: Point, made: Opened): Up {
     const plan = plans[kind],
@@ -258,19 +301,23 @@ export async function openCity(
       all.add(mesh);
       return mesh;
     };
+    const side = (plan as { finer?: number }).finer ?? plan.size[0];
+    const laid = ({ low, high }: Shape): Laid => ({ corner, side, across: plan.size[0] / side, low, high });
     const land = geometryOf(made.ground);
     // Written again whenever a neighbour comes or goes, so three.js keeps these numbers.
     const drawn = new T.BufferAttribute(made.ground.index.slice(), 1).setUsage(T.DynamicDrawUsage);
     land.setIndex(drawn);
     (land.attributes.position as T.InterleavedBufferAttribute).data.setUsage(T.DynamicDrawUsage);
-    const ground = add(new T.Mesh(land, groundLook(cover, plan, snow, leaves) as T.Material), made.ground);
+    const ground = add(new T.Mesh(land, [groundLook(cover, plan, snow, leaves) as T.Material]), made.ground);
     ground.renderOrder = 50;
     const bodies = [made.bodies, made.decks].flatMap((shape) => {
       if (!shape?.index.length) return [];
       const mesh = add(new T.Mesh(geometryOf(shape), front), shape);
       lightenShape(mesh.geometry);
       mesh.castShadow = kind === "near";
-      return [{ mesh, parts: shape.parts }];
+      const squares = new Map<number, Part[]>();
+      for (const part of shape.parts) squares.set(part.square, [...(squares.get(part.square) ?? []), part]);
+      return [{ mesh, laid: laid(shape), squares: [...squares.values()] }];
     });
     let wood: Up["wood"];
     if (made.trees?.homes.length) {
@@ -285,6 +332,7 @@ export async function openCity(
     }
     return {
       kind, i, j, corner, group: all, ground, bodies, wood, cover,
+      drawn: [{ mesh: ground, laid: laid(made.ground), stretches: [] }, ...bodies.map(({ mesh, laid }) => ({ mesh, laid, stretches: [] }))],
       shape: { index: made.ground.index, parts: made.ground.parts },
       heights: made.heights, level: made.heights.slice(), outlines: made.outlines, known: new Map(), replaced: new Set(),
     }; // prettier-ignore
@@ -294,7 +342,7 @@ export async function openCity(
     up.delete(key);
     group.remove(tile.group);
     for (const mesh of [tile.ground, ...tile.bodies.map(({ mesh }) => mesh)]) mesh.geometry.dispose();
-    tile.ground.material.dispose();
+    tile.ground.material[0].dispose();
     tile.cover.dispose();
     tile.wood?.mesh.dispose();
     relieve(tile, false);
@@ -448,6 +496,11 @@ export async function openCity(
       looked = now;
       around = { x, z, near: range < 1200 ? reach.near : 0 };
       tend();
+    },
+    /** Leaves out what a look does not reach within so many metres. Holds until the next one. */
+    look(sight: Look, far: number) {
+      seen = { sight, far };
+      for (const tile of up.values()) pick(tile);
     },
     ground(x: number, z: number) {
       const tile = tileAt(x, z)!;

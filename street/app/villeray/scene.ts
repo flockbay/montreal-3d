@@ -984,6 +984,7 @@ export async function start(
     for (const wall of walls.values()) wall.view(camera, walking, r, render.domElement.height / render.getPixelRatio());
     const turned = sight.update(camera, walking && shown.municipal);
     unscreened ||= turned;
+    if (turned) city?.look(sight, camera.far);
     motion.moving =
       !camera.position.equals(stood) || !camera.quaternion.equals(faced);
     stood.copy(camera.position);
