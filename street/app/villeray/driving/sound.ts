@@ -19,6 +19,8 @@ export type Around = {
   crossing?: { x: number; z: number };
   /** What someone on foot walks on. Nothing while they drive. */
   foot?: Ground;
+  /** How many steps they have made, where that is known. */
+  steps?: number;
 };
 type Place = { x: number; z: number };
 type Loop = { source: AudioBufferSourceNode; gain: GainNode };
@@ -231,6 +233,7 @@ export function carSound(
     chirp = 4,
     tick = 0,
     walked = 0,
+    stepped: number | undefined,
     foot = 0;
   const heard: Ear = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0 };
   let placed = -1;
@@ -397,7 +400,9 @@ export function carSound(
       if (on.foot) {
         glide(street.gain, 1, 0.3);
         walked = moved ? walked + far : 0;
-        if (walked > (far / dt > 3 ? 1.15 : 0.74)) {
+        const falls = on.steps === undefined ? walked > (far / dt > 3 ? 1.15 : 0.74) : stepped !== undefined && on.steps > stepped;
+        stepped = on.steps;
+        if (falls) {
           walked = 0;
           foot = (foot + 1 + Math.floor(luck() * 2)) % 4;
           const step = foot + 1;
@@ -555,8 +560,10 @@ export function carSound(
         if (tone === 495) o.onended = () => g.disconnect();
       }
     },
-    /** The engine goes off and the driver gets out. The street goes on. */
-    park() {
+    /** Someone opens a door of a car. */
+    open: () => shot("door-open", 0.4),
+    /** The engine goes off and the driver gets out, who shuts the door after so many seconds. The street goes on. */
+    park(shut = 0.95) {
       if (!motor || over) return;
       const now = at.currentTime,
         loops = engine?.loops ?? [];
@@ -568,8 +575,8 @@ export function carSound(
       if (whine) still(whine);
       if (beeper) still(beeper);
       engine = road = horn = motor = seat = whine = beeper = undefined;
-      shot("door-open", 0.4, { wait: 0.3 });
-      shot("door-close", 0.45, { wait: 0.95 });
+      shot("door-open", 0.4, { wait: Math.min(0.3, shut * 0.1) });
+      shot("door-close", 0.45, { wait: shut });
     },
     /** Holds everything still, or goes on. */
     pause(on: boolean) {
@@ -607,6 +614,7 @@ export const noSound = (): CarSound => ({
   snap() {},
   rustle() {},
   pass() {},
+  open() {},
   park() {},
   pause() {},
   wake() {},

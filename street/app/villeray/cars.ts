@@ -10,6 +10,7 @@ import { axlesOf } from "./driving/axles.ts";
 import { buildOf } from "./driving/builds.ts";
 import { abreast, dents, grid, most } from "./driving/dents.ts";
 import type { Fleet, Helm } from "./driving/ride.ts";
+import type { Cabin, Place } from "./onfoot/seat.ts";
 
 // Half the width of the sharp shadow map in the street, and how far from the viewer a car can be
 // that throws a shadow into it: a low sun stretches the map along the ground.
@@ -349,11 +350,29 @@ const surfaces = `
   held=mix(held,1.,snowed*.6);
 `;
 
+/** Which part of a car is one of its front doors. */
+const doorway = `
+  // Where the door ends and is hinged, half the width of the car, and its height.
+  uniform vec4 doorSpan;
+  // The height of the sill of the window, and how far the pillar before it leans back over each metre.
+  uniform vec2 doorSill;
+  // 1 for the door itself, and how far it is open.
+  uniform float leaf, swung;
+  // -1 for the door on the left, 1 for the one on the right.
+  uniform float doorSide;
+  bool ofDoor(vec3 p){
+    float over=max(0.,p.y-doorSill.x);
+    return p.x>doorSpan.x&&p.x<doorSpan.y-over*doorSill.y&&p.y>.3&&p.y<doorSpan.w-.09
+      &&p.z*doorSide>doorSpan.z-.2-over*.55;
+  }
+`;
 function dress(
   shader: T.WebGLProgramParametersWithUniforms,
   uniforms: Record<string, T.IUniform>,
   models: number,
   fragment?: "body" | "glass",
+  /** Draws a single car whose door is open: all but the door, and the door itself. */
+  ajar = false,
 ) {
   Object.assign(shader.uniforms, uniforms);
   shader.vertexShader =
@@ -395,8 +414,28 @@ function dress(
       );
   if (!fragment) return;
   const clear = fragment === "glass";
+  if (ajar) {
+    shader.vertexShader =
+      doorway +
+      shader.vertexShader.replace(
+        "vec3 objectNormal=swing(facing);",
+        `if(leaf>.5){
+          // The door turns about its hinge.
+          float c=cos(swung),s=sin(swung);
+          vec3 hung=vec3(doorSpan.y,0.,doorSide*(doorSpan.z-.04));
+          body-=hung; body.xz=vec2(body.x*c+body.z*s,body.z*c-body.x*s); body+=hung;
+          facing.xz=vec2(facing.x*c+facing.z*s,facing.z*c-facing.x*s);
+        }
+        vec3 objectNormal=swing(facing);`,
+      );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "void main() {",
+      "void main() { if(ofDoor(carPoint.xyz)!=(leaf>.5)) discard;",
+    );
+  }
   shader.fragmentShader =
     `
+    ${ajar ? doorway : ""}
     ${plateReading}
     uniform float winter;
     varying vec4 paint; varying vec4 carPoint; varying vec4 marks; varying vec3 arm; varying vec2 harm;
@@ -683,6 +722,7 @@ export async function carFleet(
       : [layer(0, count, false)];
     return {
       meshes,
+      uniforms,
       parcels: store.parcels,
       spot,
       look,
@@ -694,6 +734,45 @@ export async function carFleet(
       stirring: { value: 0 },
     };
   });
+  // The one car whose door stands open is drawn by itself.
+  const ajar = {
+    car: -1,
+    meshes: [] as T.Mesh[],
+    at: [0, 1].map(() => new T.InstancedBufferAttribute(new Float32Array(4), 4)),
+    swung: { value: 0 },
+    span: { value: new T.Vector4() },
+    sill: { value: new T.Vector2() },
+    side: { value: -1 },
+  };
+  for (const door of [0, 1])
+    for (const mesh of levels[0].meshes) {
+      const clear = mesh.renderOrder > 0;
+      const geometry = new T.InstancedBufferGeometry();
+      for (const name of ["position", "normal"]) geometry.setAttribute(name, mesh.geometry.attributes[name]);
+      geometry.setAttribute("spot", ajar.at[0]);
+      geometry.setAttribute("look", ajar.at[1]);
+      geometry.setDrawRange(mesh.geometry.drawRange.start, mesh.geometry.drawRange.count);
+      geometry.instanceCount = 1;
+      const material = mirror.use((mesh.material as T.MeshPhysicalMaterial).clone());
+      const uniforms = {
+        ...levels[0].uniforms,
+        driven: { value: -1 },
+        doorSpan: ajar.span,
+        doorSill: ajar.sill,
+        leaf: { value: door },
+        swung: ajar.swung,
+        doorSide: ajar.side,
+      };
+      material.onBeforeCompile = (s) => dress(s, uniforms, models.length, clear ? "glass" : "body", true);
+      material.customProgramCacheKey = () => `car ajar ${clear}`;
+      const shown = new T.Mesh(geometry, material);
+      shown.frustumCulled = shown.visible = false;
+      shown.receiveShadow = true;
+      shown.renderOrder = mesh.renderOrder;
+      shown.name = `car ajar${clear ? " glass" : ""}`;
+      ajar.meshes.push(shown);
+      group.add(shown);
+    }
   let rows: Float32Array;
   function place(list: Car[]) {
     rows = new Float32Array(list.length * 8);
@@ -730,7 +809,7 @@ export async function carFleet(
   // The one that is driven, those that moved, and where each of them is drawn.
   let driven = -1;
   const awake = new Map<number, [level: number, place: number]>();
-  const write = ({ spot, look }: (typeof levels)[0], n: number, i: number) => {
+  const write = ({ spot, look }: Pick<(typeof levels)[0], "spot" | "look">, n: number, i: number) => {
     for (let k = 0; k < 4; k++) {
       spot.array[n * 4 + k] = rows[i + k];
       look.array[n * 4 + k] = rows[i + 4 + k];
@@ -797,6 +876,27 @@ export async function carFleet(
     /** How tall each model stands. */
     heights: models.map(({ size }) => size[2]),
     fleet,
+    /** What the shape of a car says about the place of its driver. */
+    cabin(car: number): Cabin {
+      const { shape, tint, size } = models[Math.floor(rows[car * 8 + 4])];
+      return { ...shape, height: size[2], pillar: tint?.[0] };
+    },
+    /** Opens a front door, from 0 to 1. Only one car has an open door at a time. */
+    open(car: number, wide: number, place?: Pick<Place, "hinge" | "edge" | "side">) {
+      const now = wide > 0 && place ? car : -1;
+      if (now !== ajar.car) looked = -1;
+      ajar.car = now;
+      for (const m of ajar.meshes) m.visible = now >= 0;
+      if (now < 0) return;
+      const { shape, size } = models[Math.floor(rows[car * 8 + 4])];
+      ajar.span.value.set(place!.edge, place!.hinge, shape.wide, size[2]);
+      ajar.sill.value.set(shape.belt, (shape.cabin[1] - shape.roof[1]) / Math.max(0.2, size[2] - shape.belt));
+      ajar.side.value = place!.side;
+      ajar.swung.value = 1.15 * wide * place!.side;
+      const [spot, look] = ajar.at;
+      write({ spot, look }, 0, car * 8);
+      spot.needsUpdate = look.needsUpdate = true;
+    },
     complete,
     /** Those that are on the road, not parked. */
     restless: cars.flatMap(([, , , , , moving], n) => (moving ? [n] : [])),
@@ -866,7 +966,7 @@ export async function carFleet(
       }
       const street = sight.skyline.on;
       // In the street nothing further off than the shadow maps reach throws a shadow into view.
-      lists.sort(eye, sight, awake, driven, hidden, street ? 700 : Infinity, street ? besides : Infinity);
+      lists.sort(eye, sight, awake, driven, hidden, street ? 700 : Infinity, street ? besides : Infinity, ajar.car);
       levels.forEach((all, level) => {
         const { meshes, spot, look, counts } = all;
         const { going, seen, beside, rest } = lists.levels[level];
