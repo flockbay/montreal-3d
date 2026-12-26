@@ -567,7 +567,11 @@ export default function Viewer() {
     const here = areaOf(location.search);
     settleIn(here);
     delete root.dataset.elsewhere;
-    if (here !== areas[0] || attempt) document.title = `Montréal 3D · ${here.name}`;
+    // Next writes the title of the page itself, now or a little later.
+    const entitle = () => {
+      if (here !== areas[0] || attempt) document.title = `Montréal 3D · ${here.name}`;
+    };
+    entitle();
     const arrival = arriving.current;
     arriving.current = undefined;
     const kept =
@@ -585,7 +589,10 @@ export default function Viewer() {
     const uncover = () => cover(false);
     canvas.current!.addEventListener(
       "whole",
-      () => pass((last) => last && { ...last, under: false }),
+      () => {
+        entitle();
+        pass((last) => last && { ...last, under: false });
+      },
       { once: true, signal },
     );
     /** Goes on in another area, whose address is set already. */

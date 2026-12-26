@@ -39,8 +39,8 @@ function plateOutline([w, h]: [number, number]) {
 /** Fetches the sheet with the faces of all signs. */
 export async function signFaces(phone: boolean, signal: AbortSignal) {
   const [list, map] = await Promise.all([
-    bring(fileOf("/signs/faces.json"), { signal }).then((file) => file.json() as Promise<Faces>),
-    new Pictures().loadAsync(fileOf(`/signs/faces${phone ? "-phone" : ""}.webp`)),
+    bring(fileOf("/signs/faces.json"), { signal }).then((file): Faces | Promise<Faces> => (file.ok ? file.json() : {})),
+    new Pictures().loadAsync(fileOf(`/signs/faces${phone ? "-phone" : ""}.webp`)).catch(() => new T.Texture()),
   ]);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
@@ -56,8 +56,9 @@ export class Placards {
   constructor(faces: Faces) {
     this.faces = faces;
   }
-  sizeOf(name: string) {
-    return this.faces[name].size;
+  // An area may lack the picture of a sign, or have no sheet at all. Nothing hangs in that place.
+  sizeOf(name: string): [w: number, h: number] {
+    return this.faces[name]?.size ?? [0.3, 0.3];
   }
   /**
    * A plate centred on `c` that faces the heading `turn`, in its own size unless told another.
@@ -65,10 +66,12 @@ export class Placards {
    */
   plate([x, y, z]: Vec, turn: number, name: string, { mirrored = false, size }: { mirrored?: boolean; size?: [number, number] } = {}) {
     const face = this.faces[name];
+    if (!face) return;
     this.shape([x, y, z], turn, face, face.shape ?? "plate", size ?? face.size, mirrored);
   }
   /** The bare metal behind a plate that only one side can read. */
   back(c: Vec, turn: number, name: string) {
+    if (!this.faces[name]) return;
     const { size, shape = "plate" } = this.faces[name];
     this.shape(c, turn, this.faces.back, shape, size, false);
   }

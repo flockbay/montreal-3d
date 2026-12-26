@@ -130,3 +130,11 @@ test("the sheet takes no more of the graphics memory than it is worth", async ()
     assert.ok(width === most && height === most);
   }
 });
+
+test("a sign whose picture is not on the sheet of its area leaves its post bare", () => {
+  const plates = new Placards({});
+  hangSigns(new Kit().stand(0, 0, 0), plates, [0, 0, "own", [["stop", 0]]], 1);
+  hangNames(new Kit().stand(0, 0, 0), plates, { at: [0, 0], on: "own", flags: [{ name: "Rue Boyer", out: 0, way: 0 }] }, false);
+  busPlate(new Kit().stand(0, 0, 0), plates, [], 0);
+  assert.equal(plates.positions.length, 0);
+});

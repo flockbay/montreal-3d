@@ -92,7 +92,7 @@ import { pavement } from "./pavement";
 import * as T from "three";
 import { hangPictures, Pictures, sharpen } from "./pictures.ts";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { unpacked } from "./unpacked";
+import { perhaps, unpacked } from "./unpacked";
 import {
   atStreet,
   entranceView,
@@ -172,6 +172,8 @@ export async function start(
 ) {
   if (arrival) resumed = arrival;
   if (arrival && !arrival.stance) seat = arrival.spot;
+  // What nobody misses in the first picture then comes after it.
+  const hasty = Boolean(seat ?? arrival);
   // What someone holds down on the way counts as soon as the streets are there.
   const settled = new AbortController();
   const keys = arrival?.keys ?? new Set<string>();
@@ -216,9 +218,9 @@ export async function start(
     streetFile,
     forestFile,
     bark,
-    yardFile,
+    yardRecords,
     facing,
-    yardTreeFile,
+    yardTrees,
   ] = await Promise.all([
     settleTown({ facts, district, shops: stores, grounds, homes }),
     new Pictures().loadAsync(fileOf("/district/ground-first.webp")).then((map) => {
@@ -233,9 +235,9 @@ export async function start(
       map.repeat.set(1, 3);
       return map;
     }),
-    bring(fileOf("/greenery/yards.bin"), { signal }),
+    perhaps("/greenery/yards.bin", signal),
     wallSurfaces().catch(() => undefined),
-    bring(fileOf("/greenery/yard-trees.bin"), { signal }).catch(() => undefined),
+    perhaps("/greenery/yard-trees.bin", signal).catch(() => undefined),
   ]);
   const { data, fields, shops, edges } = town;
   const { homes: faces, lent, plans, hedges, walks } = town.town;
@@ -316,7 +318,7 @@ export async function start(
   };
   world.add(light.group);
   // The lot of a fuel station has no lawns, gardens or trees of a home.
-  const yards = ((await unpacked(yardFile)) as Yard[]).filter(([, , , , , rings]) => !onForecourt(...middleOf(rings[0])));
+  const yards = ((yardRecords ?? []) as Yard[]).filter(([, , , , , rings]) => !onForecourt(...middleOf(rings[0])));
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, records),
     paths = pavement(
@@ -350,9 +352,8 @@ export async function start(
   models.openGround?.(surface.material);
   const work = chores(),
     takeovers = crossings();
-  // What nobody misses in the first picture from the wheel comes after it.
   let uncover!: () => void;
-  const shown = seat ? new Promise<void>((done) => (uncover = done)) : Promise.resolve();
+  const shown = hasty ? new Promise<void>((done) => (uncover = done)) : Promise.resolve();
   const sharpened = shown.then(() => {
     const { ground, cover } = paths.ground,
       size = phone ? "-phone" : "";
@@ -386,14 +387,14 @@ export async function start(
     const [{ outskirts }, grounds] = await Promise.all([
       import("./outskirts"),
       fields &&
-        packed("/district/parks.bin").then((bytes): Promise<Park> => unpacked(new Response(bytes))),
+        (perhaps("/district/parks.bin", signal) as Promise<Park | undefined>),
     ]);
     signal.throwIfAborted();
     const made = await outskirts(
       { data, fields: grounds, render, paths, sky: dome.uniforms, light, phone, work },
       crew.monument,
       refresh,
-      () => new Promise((next) => setTimeout(next, seat ? 60 : 0)),
+      () => new Promise((next) => setTimeout(next, hasty ? 60 : 0)),
     );
     signal.throwIfAborted();
     made.setWinter(current === "winter");
@@ -511,7 +512,7 @@ export async function start(
       },
       poised,
     },
-    yardTreeFile?.ok ? ((await unpacked(yardTreeFile)) as number[][]).filter(([x, z]) => !onForecourt(x / 10, z / 10)) : [],
+    ((yardTrees ?? []) as number[][]).filter(([x, z]) => !onForecourt(x / 10, z / 10)),
   );
   architecture.grow(trees.shrub.shape, trees.shrub.leaves);
   function showMunicipal(on: boolean) {
@@ -1366,7 +1367,7 @@ export async function start(
     canvas.dataset.waiting = bare ? "beside" : waiting ? "yes" : "no";
     frames++;
     // The streets around a car never come to rest.
-    if (!whole && (seat ? frames > 1 : !waiting && lens.taken > 1)) {
+    if (!whole && (hasty ? frames > 1 : !waiting && lens.taken > 1)) {
       whole = true;
       canvas.dispatchEvent(new Event("whole"));
       if (!Number.isFinite(center[0])) rehearse();
@@ -1899,7 +1900,8 @@ export async function start(
     debris ??= aftermath(fleet, pile, air!, embers!, roads!.level, trail!.puff);
   }
   /** Goes on with the car, or on foot, as someone was in the other area. */
-  async function goOn({ car, foot: walked, spot, sound }: Arrival) {
+  async function goOn({ car, foot: walked, spot, sound, stance }: Arrival) {
+    if (stance) return sound?.pause(false);
     if (walked) {
       await life.bikes;
       const street = life.street();
@@ -2595,14 +2597,19 @@ export async function start(
     far?.water?.drain();
     trees.dispose();
     fronts.dispose();
+    // three.js keeps this table for the whole page, and through it every chip that ever had it.
+    const tables = new Set<T.Texture>();
     world.traverse((m) => {
       if (m instanceof T.Mesh) {
+        const known = render.properties.get(m.material) as { uniforms?: Record<string, T.IUniform> };
+        if (known.uniforms?.dfgLUT?.value) tables.add(known.uniforms.dfgLUT.value);
         m.geometry.dispose();
         m.material.map?.dispose();
         m.material.dispose();
         if (m instanceof T.InstancedMesh) m.dispose();
       }
     });
+    for (const table of tables) table.dispose();
     lens.dispose();
     hanging.dispose();
     render.dispose();
@@ -2612,7 +2619,7 @@ export async function start(
   setSeason(resumed?.season ?? seasonFrom(params.get("season")));
   // Every shader is asked for before the first picture, which then need not wait for any.
   const prepared = Promise.all([...poisedEarly, poised(world)]);
-  if (seat) {
+  if (hasty) {
     ready = true;
     draw(performance.now());
     await Promise.all([arrival ? goOn(arrival) : drive(60, true), prepared]);
@@ -2635,7 +2642,7 @@ export async function start(
   opening = false;
   ready = true;
   settled.abort();
-  if (seat) {
+  if (hasty) {
     uncover();
     surround(target().x, target().z);
   }
@@ -2651,7 +2658,7 @@ export async function start(
   });
   // The rest of the city follows the first picture.
   const beyond = async () => {
-    if (seat) {
+    if (hasty) {
       await new Promise((next) => setTimeout(next, 400));
       await furnishFar();
     }
