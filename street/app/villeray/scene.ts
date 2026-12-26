@@ -2441,6 +2441,11 @@ export async function start(
     })
     .catch((error) => {
       if (!signal.aborted) console.warn("City beyond unavailable", error);
+    })
+    // Then come the models of cars that are rare enough to wait.
+    .then(() => life.complete())
+    .then(refresh, (error) => {
+      if (!signal.aborted) console.warn("Some cars unavailable", error);
     });
   return {
     setSeason,

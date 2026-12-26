@@ -5,6 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { colourOf, cycle, turnsAt } from "./app/villeray/bustle/lights.ts";
 import { bend, headingAt, nearestOn, pointAt, path } from "./app/villeray/bustle/path.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
+import { busLanes, liking, suits } from "./app/villeray/bustle/routes.ts";
 import { swerve, traffic } from "./app/villeray/bustle/traffic.ts";
 import { ringBounds } from "./app/villeray/geo.ts";
 
@@ -702,6 +703,31 @@ test("a car that the driver hits is pushed, and drives on later", () => {
     again = Boolean(all.speedOf(target));
   }
   assert.ok(again, "drives on");
+});
+
+test("buses begin where they have a stop, and what is large keeps to the main streets", () => {
+  const bus = [5.6, 1.2],
+    truck = [3.6, 1.15],
+    served = busLanes(town.lanes, life.buses);
+  assert.ok(served.size > 20 && served.size < 200, `${served.size} lanes with a stop`);
+  const main = [...served].filter((l) => l.main).length;
+  assert.ok(main > served.size * 0.6, `${main} of ${served.size} along main streets`);
+  for (const lane of town.lanes) {
+    assert.equal(suits(bus, lane, served), served.has(lane));
+    assert.equal(suits(truck, lane, served), lane.main);
+    assert.ok(suits(car, lane, served));
+  }
+  // Where it can go on along a main street, a truck nearly always does.
+  let on = 0,
+    all = 0;
+  for (const { main, turns } of town.lanes) {
+    if (!main || !turns.some((t) => t.into.main && Math.abs(t.turn) < 0.5)) continue;
+    const likes = turns.map((t) => liking(t, truck)),
+      sum = likes.reduce((a, b) => a + b, 0);
+    turns.forEach((t, i) => t.into.main && (on += likes[i] / sum));
+    all++;
+  }
+  assert.ok(on / all > 0.95, `${on / all}`);
 });
 
 test("a car of the traffic waits for someone at its door, and its driver walks away", () => {

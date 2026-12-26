@@ -522,6 +522,10 @@ export function streetLife(
       });
       return before - flying.length;
     },
+    /** Fetches what the streets could begin without. */
+    async complete() {
+      await cars?.complete();
+    },
     /** Fills the streets around a place with traffic and people, who then go about by themselves. */
     async wake(
       town: DrivenTown,
