@@ -230,6 +230,17 @@ export function clearStations(data: Pick<District, "buildings" | "road">, stores
   });
 }
 
+/** Leaves the stations out of the roof parts that a neighbour's drawing carries. */
+export function clearRoofParts(drawings: { roof: number; remaining?: Point[][][]; levels?: number[] }[]) {
+  const cut = new Set(fuelStations.flatMap((s) => s.roofs.map((r) => r.id)));
+  for (const d of drawings) {
+    if (!cut.has(d.roof) || !d.remaining) continue;
+    const kept = d.remaining.map((rings) => !standsAsStation(rings[0]));
+    d.remaining = d.remaining.filter((_, i) => kept[i]);
+    d.levels &&= d.levels.filter((_, i) => kept[i]);
+  }
+}
+
 /** Cars that are being filled: place, heading, kind, paint, and that they stand. */
 export function carsAtPumps() {
   const cars: [number, number, number, number, number, number][] = [];
@@ -287,8 +298,8 @@ export function lightsOf(s: FuelStation): Spill[] {
   const [x, z] = before(front, front.long / 2, 0.2);
   return [
     ...s.islands.flatMap((island) =>
-      [1, -1].map((side): Spill => [island[0], island[1], island[2] + (side * Math.PI) / 2, 0.95]),
+      [1, -1].map((side): Spill => [island[0], island[1], island[2] + (side * Math.PI) / 2, 2.4]),
     ),
-    [x, z, front.heading, 0.6],
+    [x, z, front.heading, 1.1],
   ];
 }

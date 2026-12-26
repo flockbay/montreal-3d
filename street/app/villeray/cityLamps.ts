@@ -64,8 +64,8 @@ export function measured(mesh: T.Mesh, material: T.ShaderMaterial) {
 }
 
 /** The street lamps of the district: their light on everything around, and the lamps themselves from afar. */
-export function cityLamps(lamps: readonly Lamp[], ground: (x: number, z: number) => number, rise: number) {
-  const field = lampField(lamps, ground);
+export function cityLamps(lamps: readonly Lamp[], ground: (x: number, z: number) => number, rise: number, fixed: readonly Spill[] = []) {
+  const field = lampField(lamps, ground, fixed);
   let survey: Chore | undefined = field.survey(),
     tile: ReturnType<typeof field.fill> | undefined,
     map: T.Texture | undefined;

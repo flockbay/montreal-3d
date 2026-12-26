@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
+import { body } from "./app/villeray/driving/car.ts";
 import { obstacles } from "./app/villeray/driving/obstacles.ts";
 import { covers } from "./app/villeray/driving/town.ts";
 import { inside } from "./app/villeray/geo.ts";
 import {
   carsAtPumps,
+  clearRoofParts,
   clearStations,
   columnsOf,
   fuelSolids,
@@ -18,6 +20,8 @@ import {
   standsAsStation,
   thingsOf,
 } from "./app/villeray/fuelPlan.ts";
+import { brands, cutOut, priced, station } from "./app/villeray/fuelShapes.ts";
+import { atOnce } from "./app/villeray/chores.ts";
 import { shopPlaces } from "./app/villeray/shops.ts";
 import { settle } from "./app/villeray/town.ts";
 
@@ -131,4 +135,68 @@ test("a plain block beyond the map makes room for a station, and a mall that hol
 test("a canopy throws light to both sides of every island", () => {
   for (const s of fuelStations) assert.ok(lightsOf(s).length >= 2 * s.islands.length);
   assert.ok(halfIsland > 1.5);
+});
+
+test("a station is drawn once in pieces that a car can take away, within a few hundred kilobytes", () => {
+  let most = 0;
+  for (const s of fuelStations) {
+    const { shape, pieces, level } = atOnce(station(s, (x, z) => 40 + x * 0.004 - z * 0.006, true));
+    const { position, normal, uv } = shape.attributes,
+      { index } = shape;
+    const bytes = [index, ...Object.values(shape.attributes)].reduce((n, a) => n + a.array.byteLength, 0);
+    most = Math.max(most, bytes);
+    assert.ok(Math.max(...index.array) < position.count);
+    assert.ok(position.array.every(Number.isFinite) && uv.array.every(Number.isFinite), s.address);
+    assert.ok(normal.normalized);
+    assert.equal(pieces.size, thingsOf(s).length);
+    for (const [thing, piece] of pieces) {
+      const part = cutOut(shape, piece, index.array, { x: s.x, y: level, z: s.z });
+      part.computeBoundingSphere();
+      const { center, radius } = part.boundingSphere;
+      assert.ok(Math.hypot(center.x - thing.x, center.z - thing.z) < 0.6, `${s.address} ${thing.kind}`);
+      assert.ok(radius < 4, thing.kind);
+    }
+  }
+  assert.ok(most < 500_000, `${most} bytes`);
+  console.log(most);
+});
+
+test("prices are written in the way of Québec", () => {
+  assert.equal(priced(154.9), "154,9");
+  for (const s of fuelStations) assert.ok(brands.includes(s.brand), s.brand);
+});
+
+test("no drawing of a neighbour brings the canopy back as a part of its roof", () => {
+  const drawings = read("district/facades").filter((d) => d.remaining);
+  const over = () => fuelStations.filter((s) => drawings.some((d) => d.remaining.some((rings) => inside(middle(s.canopy), rings))));
+  assert.ok(over().length > 0);
+  const parts = drawings.reduce((n, d) => n + d.remaining.length, 0);
+  clearRoofParts(drawings);
+  assert.equal(over().length, 0);
+  const left = drawings.reduce((n, d) => n + d.remaining.length, 0);
+  assert.ok(left < parts && left > parts - 4);
+  for (const d of drawings) if (d.levels) assert.equal(d.levels.length, d.remaining.length);
+});
+
+test("a fast car knocks a pump down, a slow one does not, and a column stands", () => {
+  const s = at("1055 rue Jarry est");
+  const meet = ([x, z], heading, pace) => {
+    const solid = obstacles(),
+      heard = [];
+    for (const p of fuelSolids((_, thing) => () => heard.push(thing)).posts) solid.post(p);
+    const car = { ...body(x - Math.cos(heading) * 4, z + Math.sin(heading) * 4, heading, 2.2, 0.9, 1.4, 1.5), vx: Math.cos(heading) * pace, vz: -Math.sin(heading) * pace };
+    for (let i = 0; i < 240; i++) {
+      car.x += car.vx / 120;
+      car.z += car.vz / 120;
+      solid.meet(car);
+    }
+    return { car, broken: solid.broken() };
+  };
+  const pump = thingsOf(s).find((t) => t.kind === "pump"),
+    aside = pump.heading + Math.PI / 2;
+  assert.equal(meet([pump.x, pump.z], aside, 15).broken[0]?.frail.stuff, "pump");
+  assert.equal(meet([pump.x, pump.z], aside, 2).broken.length, 0);
+  const { car, broken } = meet(columnsOf(s)[0], aside, 15);
+  assert.equal(broken.filter(({ frail }) => !["bin", "bollard", "pump"].includes(frail.stuff)).length, 0);
+  assert.ok(Math.hypot(car.x - columnsOf(s)[0][0], car.z - columnsOf(s)[0][1]) > 1);
 });
