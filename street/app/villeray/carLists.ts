@@ -3,7 +3,7 @@ import type { Sight } from "./sight.ts";
 // Metres along each side of the squares in which parked cars are looked at together.
 const side = 64;
 // How far a car reaches around its middle, and one on its way until the lists are sorted again.
-const reach = 3,
+const reach = 6,
   roaming = 12;
 
 /**
