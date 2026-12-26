@@ -900,6 +900,13 @@ def draw(house, reading, level=None):
         level = landing[2]
         landing[3] = max(landing[3], 0.9)
         out = landing[3] * 100
+        # The stair may climb to a door just beside the balcony. The landing then reaches that door.
+        head = local(name, frame.x(s["head_x"]))
+        for key, o in placed.items():
+            apart = max(landing[0] - o[3], o[1] - landing[1])
+            if where[key] == name and o[0] in DOORS and abs(o[4] - level) < 30 and o[1] - 20 < head < o[3] + 20 and apart < SHARED:
+                landing[0], landing[1] = min(landing[0], o[1]), max(landing[1], o[3])
+                o[4] = level
         start = min(landing[1] - 45, max(landing[0] + 45, local(name, frame.x(s["head_x"]))))
         end = max(out + 60, min(out + 275, yard - 20))
         seen, eye = local(name, frame.x(s["foot_x"])), eye_at(name)
