@@ -24,12 +24,12 @@ const looks: {
   cloud: Colour;
   shade: Colour;
 }[] = [
-  { height: -18, fill: 0.034, tint: [0.72, 0.86, 1.24], exposure: 1.42, zenith: [0.0026, 0.0056, 0.0145], horizon: [0.0085, 0.0125, 0.0215], glow: [0, 0, 0], cloud: [0.03, 0.026, 0.026], shade: [0.012, 0.0118, 0.0145] },
-  { height: -12, fill: 0.038, tint: [0.68, 0.86, 1.28], exposure: 1.42, zenith: [0.0036, 0.0092, 0.027], horizon: [0.0125, 0.021, 0.041], glow: [0.012, 0.008, 0.007], cloud: [0.032, 0.029, 0.032], shade: [0.014, 0.0148, 0.02] },
-  { height: -8, fill: 0.064, tint: [0.66, 0.86, 1.3], exposure: 1.42, zenith: [0.01, 0.03, 0.092], horizon: [0.036, 0.062, 0.122], glow: [0.12, 0.05, 0.026], cloud: [0.07, 0.066, 0.095], shade: [0.03, 0.036, 0.06] },
-  { height: -4, fill: 0.15, tint: [0.72, 0.88, 1.24], exposure: 1.36, zenith: [0.034, 0.083, 0.225], horizon: [0.125, 0.165, 0.275], glow: [0.62, 0.22, 0.085], cloud: [0.42, 0.2, 0.2], shade: [0.1, 0.11, 0.17] },
-  { height: 0, fill: 0.34, tint: [0.86, 0.93, 1.12], exposure: 1.26, zenith: [0.11, 0.19, 0.42], horizon: [0.46, 0.39, 0.43], glow: [1.45, 0.55, 0.17], cloud: [1.25, 0.6, 0.36], shade: [0.24, 0.23, 0.31] },
-  { height: 5, fill: 0.55, tint: [0.96, 0.97, 1.05], exposure: 1.17, zenith: [0.17, 0.3, 0.62], horizon: [0.78, 0.68, 0.63], glow: [1.35, 0.72, 0.3], cloud: [1.5, 1.02, 0.66], shade: [0.38, 0.38, 0.45] },
+  { height: -18, fill: 0.055, tint: [0.72, 0.86, 1.24], exposure: 1.42, zenith: [0.0026, 0.0056, 0.0145], horizon: [0.0085, 0.0125, 0.0215], glow: [0, 0, 0], cloud: [0.03, 0.026, 0.026], shade: [0.012, 0.0118, 0.0145] },
+  { height: -12, fill: 0.062, tint: [0.68, 0.86, 1.28], exposure: 1.42, zenith: [0.0036, 0.0092, 0.027], horizon: [0.0125, 0.021, 0.041], glow: [0.012, 0.008, 0.007], cloud: [0.032, 0.029, 0.032], shade: [0.014, 0.0148, 0.02] },
+  { height: -8, fill: 0.096, tint: [0.66, 0.86, 1.3], exposure: 1.42, zenith: [0.01, 0.03, 0.092], horizon: [0.036, 0.062, 0.122], glow: [0.12, 0.05, 0.026], cloud: [0.07, 0.066, 0.095], shade: [0.03, 0.036, 0.06] },
+  { height: -4, fill: 0.2, tint: [0.72, 0.88, 1.24], exposure: 1.47, zenith: [0.034, 0.083, 0.225], horizon: [0.125, 0.165, 0.275], glow: [0.62, 0.22, 0.085], cloud: [0.42, 0.2, 0.2], shade: [0.1, 0.11, 0.17] },
+  { height: 0, fill: 0.47, tint: [0.86, 0.93, 1.12], exposure: 1.45, zenith: [0.11, 0.19, 0.42], horizon: [0.46, 0.39, 0.43], glow: [1.45, 0.55, 0.17], cloud: [1.25, 0.6, 0.36], shade: [0.24, 0.23, 0.31] },
+  { height: 5, fill: 0.66, tint: [0.96, 0.97, 1.05], exposure: 1.26, zenith: [0.17, 0.3, 0.62], horizon: [0.78, 0.68, 0.63], glow: [1.35, 0.72, 0.3], cloud: [1.5, 1.02, 0.66], shade: [0.38, 0.38, 0.45] },
   { height: 12, fill: 0.76, tint: [1, 1, 1], exposure: 1.08, zenith: [0.22, 0.39, 0.82], horizon: [0.86, 0.88, 0.9], glow: [0.72, 0.5, 0.28], cloud: [1.5, 1.28, 1.02], shade: [0.48, 0.5, 0.57] },
   { height: 23, fill: 0.93, tint: [1, 1, 1], exposure: 1, zenith: [0.26, 0.45, 0.97], horizon: [0.88, 0.97, 1.14], glow: [0.25, 0.2, 0.13], cloud: [1.5, 1.44, 1.32], shade: [0.52, 0.56, 0.66] },
   { height: 48, fill: 1, tint: [1, 1, 1], exposure: 1, zenith: [0.28, 0.48, 1.03], horizon: [0.88, 1, 1.17], glow: [0.05, 0.05, 0.04], cloud: [1.5, 1.5, 1.45], shade: [0.55, 0.59, 0.68] },
@@ -97,7 +97,7 @@ export function evening(season: Season, hour: number) {
     tint: look.tint.map((v, i) => v / normal.tint[i]) as Colour,
     exposure: look.exposure / normal.exposure,
     /** How far the street lamps are up, and how dark it is indoors without a lamp. */
-    lamps: smooth(-0.5, -3.2, height),
+    lamps: smooth(1.2, -2.2, height),
     dark: smooth(9, -4, height),
     stars: smooth(-6, -13, height),
     night: dark,
