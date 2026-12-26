@@ -3,10 +3,11 @@ import { engineLoops, turnsOf, type Motor } from "./engineLoops.ts";
 import type { Build } from "./builds.ts";
 import type { Gauges } from "./ride.ts";
 import type { Light } from "./loose.ts";
+import { nature } from "./nature.ts";
 import { heardFrom, nearestVoices, type Ear, type Passer } from "./passing.ts";
 import { isQuiet, onQuiet } from "./quiet.ts";
 import { radio } from "./radio/knob.ts";
-import { sounds, type SoundName, type Sounds } from "./sounds.ts";
+import { cricketRound, crickets, sounds, type SoundName, type Sounds } from "./sounds.ts";
 import { strengths, type Strength, type Stuff } from "./strength.ts";
 import type { Ground } from "./town.ts";
 
@@ -16,6 +17,8 @@ export type Hands = { honking: boolean; build: Build };
 export type Around = {
   passers: readonly Passer[];
   season: Season;
+  /** From day (0) to night (1). */
+  night: number;
   /** The nearest crossing whose light lets people walk. */
   crossing?: { x: number; z: number };
   /** What someone on foot walks on. Nothing while they drive. */
@@ -268,6 +271,7 @@ export function carSound(
   };
   let others: Voice[] | undefined;
   let beds: Record<"birds" | "hush", Loop[]> | undefined,
+    singers: GainNode | undefined,
     chirp = 4,
     tick = 0,
     walked = 0,
@@ -304,6 +308,29 @@ export function carSound(
         return loop(name, pan, i / 2 + 0.03);
       });
     beds = { birds: wide("birds"), hush: wide("hush") };
+  }
+
+  /** Crickets on both sides. They stay silent when their recording cannot be had. */
+  function callCrickets() {
+    const choir = (singers = gain(0, street));
+    crickets(at)
+      .then((buffer) => {
+        if (over) return;
+        [-0.7, 0.7].forEach((side, i) => {
+          const pan = at.createStereoPanner();
+          pan.pan.value = side;
+          pan.connect(choir);
+          const source = at.createBufferSource(),
+            [from, long] = cricketRound;
+          source.buffer = buffer;
+          source.loop = true;
+          source.loopStart = from;
+          source.loopEnd = from + long;
+          source.connect(pan);
+          source.start(at.currentTime, from + i * long * 0.43);
+        });
+      })
+      .catch((e) => console.warn("Crickets unavailable", e));
   }
 
   const loudness = () => (isQuiet() || over ? 0 : volume);
@@ -486,13 +513,15 @@ export function carSound(
         glide(v.pan.pan, clamp(pan, -1, 1), fresh);
         glide(v.loud.gain, gain * 1.25, 0.09);
       });
-      const birds = { spring: 0.5, summer: 0.5, autumn: 0.34, winter: 0.0 }[on.season];
-      for (const b of beds!.birds) glide(b.gain.gain, birds, 0.6);
-      for (const b of beds!.hush) glide(b.gain.gain, winter ? 0.42 : 0, 0.6);
+      const alive = nature(on.season, on.night);
+      for (const b of beds!.birds) glide(b.gain.gain, alive.birds, 0.6);
+      for (const b of beds!.hush) glide(b.gain.gain, alive.hush, 0.6);
+      if (alive.crickets && !singers) callCrickets();
+      if (singers) glide(singers.gain, alive.crickets * 0.16, 0.8);
       chirp -= passed;
       if (chirp < 0) {
         chirp = 3 + luck() * 11;
-        if (!winter && luck() < (on.season === "autumn" ? 0.3 : 1))
+        if (luck() < alive.chirps)
           shot(luck() < 0.5 ? "chirp-1" : "chirp-2", 0.02 + luck() * 0.06, {
             rate: 0.9 + luck() * 0.3,
             pan: luck() * 1.8 - 0.9,
