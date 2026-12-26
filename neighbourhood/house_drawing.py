@@ -51,6 +51,8 @@ SHARED = 130
 LEVEL_WITH, APART = 1.3, 90
 # A door below the yard: its height, the least of it that shows above, and the least it stands below, in centimetres.
 DOOR, SHOWN, STEP_DOWN = 200, 60, 20
+# A basement door on the ground is drawn at least this high, and this far below what is over it.
+LOW_DOOR, UNDER = 150, 15
 # A lower wing narrower than this many metres is not drawn on its own.
 NARROW, SLIVER = 1.2, 0.8
 # An end belongs to two homes when it leaves out this share of an opening and this many metres of a balcony.
@@ -326,6 +328,18 @@ def snapped(values, tolerance):
         level = round(median(v for _, v in group))
         result.update({k: level for k, _ in group})
     return result
+
+
+def low_door(head, sill, over, ground):
+    """The top of a basement door that stands on the ground, tall enough to go through, or None where it cannot.
+
+    `sill` is where its own bottom was measured, `over` the bottom of what is above it and `ground`
+    where the ground was measured before this home, which may lie below the yards of its street.
+    """
+    if not SHOWN < 860 - head < LOW_DOOR or sill >= max(860, ground) + LIFT:
+        return None
+    raised = max(860 - LOW_DOOR, min(head, over + UNDER))
+    return raised if 860 - raised >= 120 else None
 
 
 def basement(kind, head, foot, sill):
@@ -727,7 +741,13 @@ def draw(house, reading, level=None):
             sunk[o["id"]] = kind
             kind, head, foot = "sash", min(head, 860 - SHOWN), 860
         elif o["floor"] == 0:
-            kind, head, foot = basement(kind, head, foot, height(b))
+            above = [levels["sill", v["id"]] for v in reading["openings"] if v["floor"] > 0 and v["box"][0] < r and v["box"][2] > l]
+            above += [height(v["level"]) for v in reading["balconies"] if v["left"] < r and v["right"] > l]
+            raised = low_door(head, height(b), max(above, default=0), height(reading["edges"]["ground"]))
+            if kind in DOORS and raised and not too_small([kind, local(name, frame.x(l)), raised, local(name, frame.x(r)), 860]):
+                head, foot = raised, 860
+            else:
+                kind, head, foot = basement(kind, head, foot, height(b))
         box = [kind, local(name, frame.x(l)), head, local(name, frame.x(r)), foot]
         marks[name].append((o["id"], box))
     dropped = []

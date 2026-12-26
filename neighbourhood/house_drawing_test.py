@@ -130,6 +130,25 @@ class HouseDrawingTest(unittest.TestCase):
         self.assertEqual((plans["f1"]["openings"], info["dropped"]), ([["sash", 300, 780, 400, 856]], []))
         self.assertEqual(deep("solid_door")[1]["dropped"], ["b"])
 
+    def test_a_low_basement_door_that_stands_on_the_ground_stays_a_door(self):
+        for kind, name in (("glass_door", "glazed"), ("solid_door", "small")):
+            low = opening("b", kind, "entrance", 1, 2, -0.1, 1, 0)
+            plans, info = hd.draw(HOUSE, reading(openings=[low]))
+            self.assertEqual((plans["f1"]["openings"], info["dropped"]), ([[name, 300, 710, 400, 860]], []))
+            # It stays below the window over it, and gives way where that leaves too little.
+            for sill, head in ((1.45, 730), (1.2, None)):
+                over = opening("w", "window", "window", 1, 2, sill, 3)
+                plans, _ = hd.draw(HOUSE, reading(openings=[low, over]))
+                doors = [o[2] for o in plans["f1"]["openings"] if o[0] == name]
+                self.assertEqual(doors, [head] if head else [])
+        # A sliver of glass is a window.
+        plans, _ = hd.draw(HOUSE, reading(openings=[opening("b", "glass_door", "unsure", 1, 1.4, -0.1, 1, 0)]))
+        self.assertEqual(plans["f1"]["openings"][0][0], "sash")
+
+    def test_a_basement_door_stands_on_the_ground_of_a_home_below_its_street(self):
+        self.assertEqual(hd.low_door(760, 930, 0, 930), 710)
+        self.assertIsNone(hd.low_door(760, 930, 0, 860))
+
     def test_measured_size_reaches_the_drawing(self):
         plans, _ = hd.draw(HOUSE, reading(openings=[opening("a", "window", "window", 1, 1.7, 1, 2.8)]))
         self.assertEqual(plans["f1"]["openings"], [["sash", 300, 580, 370, 760]])
