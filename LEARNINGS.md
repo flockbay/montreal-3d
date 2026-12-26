@@ -1459,10 +1459,10 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 
 **Cause.** Where a boulevard parts, 57 arms only had signals along the other street, and [`groupFor`](street/app/villeray/bustle/lights.ts) gave them the light of that street. Cars and people there went on red. Pairs of crossings side by side named their halves of the turn in opposite ways. Some crosswalks did not know the signal beside them. Everywhere else people set out while the hand blinked.
 
-**Outcome.** Of the time on the road at signals, 2,471 of 8,796 seconds were against the signal before and 25 of about 10,500 are now. Time in front of cars with a green light fell from 2,184 to 44 seconds. People set out only with the white figure, wait apart behind the kerb and hurry when the hand blinks. Without a light, drivers who can still stop let those at a painted crossing go. Traffic runs a little better, at 4.8 instead of 4.5 m/s on average.
+**Outcome.** Of the time on the road at signals, 2,151 of 8,374 seconds were against the signal before and 132 of 10,182 are now. Time in front of cars with a green light fell from 2,011 to 57 seconds. By the signal of their own crossing, nobody sets out without the white figure. People set out only with the white figure, wait apart behind the kerb and hurry when the hand blinks. Without a light, drivers who can still stop let those at a painted crossing go. Traffic runs a little better, at 4.8 instead of 4.5 m/s on average.
 
-**What failed first.** The first judge stood in the middle of the junction and held up all traffic, and took people at a corner for people on the other street. Someone caught between a waiting car and a bicycle stood there for over a minute until they could squeeze through.
+**What failed first.** Grass before the road counted as road, so people waited 8 m from the kerb. The first judge stood in the middle of the junction and held up all traffic, and took people at a corner for people on the other street. Someone caught between a waiting car and a bicycle stood there for over a minute until they could squeeze through.
 
-**Limitations.** The rest are mostly steps over the kerb at a corner. At 149 of 512 ways over a street with signals, no pole faces those who cross, so nobody sees the figure that they obey. Refuge islands still lie level with the road.
+**Limitations.** The 132 seconds are mostly steps over the kerb at a corner, and skew corners where the judge cannot tell which street someone crosses. At 149 of 512 ways over a street with signals, no pole faces those who cross, so nobody sees the figure that they obey. Refuge islands still lie level with the road.
 
 **Next test.** Add walking signals of their own where the data has no pole that faces a crosswalk.

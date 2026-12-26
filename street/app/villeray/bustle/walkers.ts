@@ -132,7 +132,9 @@ export function walkers(
     if (lit) {
       const left = walkLeft(turn, 1 - group, clock);
       const fits = long / (paceOver(w) * 1.1) < left - 1;
-      const starts = figureOf(turn, 1 - group, clock + 1.6) === "walk" && left > 0 && (fits || left > crossingTime - 3);
+      // The figure still shows when they are on the road.
+      const soon = 0.6 + (1.6 + (w.stand?.behind ?? 0)) / w.pace;
+      const starts = figureOf(turn, 1 - group, clock + soon) === "walk" && left > 0 && (fits || left > crossingTime - 3);
       if (!starts && !(onwards && fits)) return false;
     }
     const [ax, az] = onWay(way, from, back),
@@ -158,25 +160,31 @@ export function walkers(
       c = Math.cos(heading),
       s = -Math.sin(heading);
     const at = (aside: number, behind: number): Point => [x - s * aside - c * behind, z + c * aside - s * behind];
+    // An island has less room than a sidewalk.
+    const wide = ways.stands(x, z);
     const mates = [...all].filter((o) => o.mate === w);
     const others = [...all].filter((o) => o !== w && o.mate !== w && Math.hypot(o.x - x, o.z - z) < 5);
     const fits = (aside: number, behind: number) => {
       const [p, q] = at(aside, behind);
-      if (from > 0.3 && !ways.stands(p, q)) return false;
+      if (wide ? !ways.stands(p, q) : ways.road(p, q)) return false;
       return others.every((o) => Math.hypot((o.stand ?? o).x - p, (o.stand ?? o).z - q) > 0.68);
     };
-    // An island has less room than a sidewalk.
-    const places = (from > 0.3 ? [0, 0.75, 1.5] : [0]).flatMap((behind) =>
-      (from > 0.3 ? [0, 0.7, -0.7, 1.3, -1.3] : [0, 0.7, -0.7]).map((aside) => ({
+    const places = (wide ? [0, 0.75, 1.5] : [0, 0.6]).flatMap((behind) =>
+      (wide ? [0, 0.7, -0.7, 1.3, -1.3] : [0, 0.7, -0.7]).map((aside) => ({
         aside,
         behind: behind + luck() * 0.15,
         cost: behind + Math.abs(aside) * 0.5 + luck() * 0.9,
       })),
     );
     places.sort((a, b) => a.cost - b.cost);
+    // Where it is full, they stand as far from the others as they can.
+    const roomAt = ({ aside, behind }: (typeof places)[number]) => {
+      const [p, q] = at(aside, behind);
+      return Math.min(...others.map((o) => Math.hypot((o.stand ?? o).x - p, (o.stand ?? o).z - q)));
+    };
     const { aside, behind } =
       places.find((p) => fits(p.aside, p.behind) && mates.every((o) => Math.abs(p.aside - o.abreast) < 1.5 && fits(p.aside - o.abreast, p.behind + o.behind))) ??
-      { aside: w.side, behind: 0 };
+      places.reduce((a, b) => (roomAt(b) > roomAt(a) ? b : a));
     const road: Point[] = [];
     for (let d = from + 0.8; d < to; d += 2) road.push(onWay(way, d, back));
     const [p, q] = at(aside, behind);
@@ -411,7 +419,7 @@ export function walkers(
       const dx = home[0] + w.dx - r.x,
         dz = home[1] + w.dz - r.z,
         // Between two that stand close, someone on the road turns sideways and squeezes through.
-        room = r.radius + 0.3 - (r.vx || r.vz ? 0 : Math.max(0, Math.min(0.7, ((w.held?.t ?? 0) - 1.5) * 0.3))),
+        room = r.radius + 0.3 - (Math.hypot(r.vx, r.vz) > 0.5 ? 0 : Math.max(0, Math.min(r.radius + 0.3, ((w.held?.t ?? 0) - 1.5) * 0.3))),
         square = dx * dx + dz * dz;
       if (square >= room * room || r.of === w || !square) continue;
       // A car that comes too fast is not walked around.

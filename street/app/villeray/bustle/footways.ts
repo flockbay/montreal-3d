@@ -44,6 +44,8 @@ export function footways(
   clear: (x: number, z: number) => boolean,
   /** Whether a sidewalk is closed, so that people take the other one. */
   barred: (axis: number, side: 1 | -1) => boolean = () => false,
+  /** Whether a place is on the roadway. */
+  road: (x: number, z: number) => boolean = (x, z) => !paved(x, z),
 ) {
   const { nodes, arms, ends, parts, turns } = town;
   const corner = (axis: number, end: 0 | 1, side: 1 | -1) =>
@@ -173,11 +175,10 @@ export function footways(
   };
   const kerbsOf = (line: Path): [number, number] => {
     const before = (from: number, way: 1 | -1) => {
-      // A gap in the pavement, like a strip of grass, is no road yet.
-      let kerb = 0;
-      for (let s = 0; s < line.long / 2 && s - kerb < 2; s += 0.2)
-        if (paved(...pointAt(line, from + way * s))) kerb = s + 0.2;
-      return kerb;
+      // Grass and driveways before the road are no road yet.
+      let s = 0;
+      while (s < line.long / 2 && !road(...pointAt(line, from + way * s))) s += 0.2;
+      return s;
     };
     return [before(0, 1), before(line.long, -1)];
   };
@@ -441,6 +442,7 @@ export function footways(
     laid,
     /** Whether someone can stand there. */
     stands: (x: number, z: number) => paved(x, z) && clear(x, z),
+    road,
     /** The same without a pause. */
     near: (x: number, z: number, reach: number) => atOnce(laid(x, z, reach)),
   };
