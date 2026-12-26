@@ -10,6 +10,8 @@ export type Cabin = {
   height: number;
   /** Where the front doors end, if the model tells. */
   pillar?: number;
+  /** A bus has no door on the left: its driver gets in where the passengers do. */
+  entry?: "right";
 };
 type Vec = [x: number, y: number, z: number];
 /** Where the hips of a driver are, and what of the side of a car is their door. */
@@ -33,6 +35,9 @@ export function placeOf({ roof, cabin, belt, wide, height, pillar }: Cabin, side
   ];
   return { hips, hinge, edge, beside: [hips[0], side * (wide + 0.45)], side };
 }
+
+/** On which sides of a car its driver looks for a door, the one of choice first. */
+export const doorsOf = ({ entry }: Pick<Cabin, "entry">): readonly (-1 | 1)[] => (entry === "right" ? [1, -1] : [-1, 1]);
 
 /** How long it takes to get in and out, in seconds, and what share of that the door is open. */
 export const takes = { leave: 2.1, enter: 2.3 };

@@ -17,7 +17,7 @@ const hooks = registerHooks({
     return next(path, context);
   },
 });
-const { carModels, isWheel, lateShapes, parts, scale, stride, unit } =
+const { carModels, isWheel, lateShapes, parts, scale, stride, tones, unit } =
   await import("./app/villeray/carModels.ts");
 const { mix, modelOf } = await import("./app/villeray/carMix.ts");
 const { axlesOf } = await import("./app/villeray/driving/axles.ts");
@@ -132,7 +132,7 @@ test("common cars are common, rare ones rare, and large ones only drive", () => 
       tally[name] = (tally[name] ?? 0) + 1;
     }
   });
-  const large = ["bus", "schoolbus", "boxtruck", "garbage", "firetruck", "ambulance", "police"];
+  const large = ["bus", "schoolbus", "boxtruck", "garbage", "dump", "firetruck", "ambulance", "police"];
   for (const name of large) {
     assert.ok(!parked[name], `${name} stands at a kerb`);
     assert.ok(moving[name] > 0, `no ${name} on its way`);
@@ -157,6 +157,36 @@ test("each level keeps to its triangles, on phones to about half", () => {
   const limits = [44000, 11500, 3300, 2050, 40];
   limits.forEach((limit, level) => assert.ok(most(models, level) < limit, `${level}: ${most(models, level)}`));
   assert.ok(most(phoneModels, 0) < 22000, `${most(phoneModels, 0)}`);
+});
+
+const heavy = ["bus", "schoolbus", "boxtruck", "garbage", "dump", "firetruck", "ambulance"];
+
+test("heavy vehicles stand on twin rear wheels under the back, with their headlights on the front", () => {
+  for (const list of [models, phoneModels])
+    for (const name of heavy) {
+      const model = list.find((m) => m.name === name);
+      assert.ok(model, name);
+      const [length, , height] = model.size;
+      assert.ok(length > 6 && height > 2.7, `${name} ${model.size}`);
+      assert.equal(model.cab.entry, name.endsWith("bus") ? "right" : undefined, name);
+      assert.ok(model.lamps > 0.6 && model.lamps < 1.2, `${name} ${model.lamps}`);
+      const back = corners(model.levels[1]).filter((v) => v[3] === parts.tyre && v[0] < 0);
+      const sides = back.map((v) => Math.abs(v[2]) / metre(model));
+      // Two tyres beside each other are over twice as wide as the one in front.
+      assert.ok(Math.max(...sides) - Math.min(...sides) > 0.38, name);
+    }
+});
+
+test("every colour that a heavy vehicle wears is on the list, and its choices are within four", () => {
+  for (const { name, levels } of [...models, ...phoneModels])
+    for (const level of levels)
+      for (const v of corners(level)) {
+        if (v[3] === parts.plate) continue;
+        const extra = v[7],
+          tone = extra & 31;
+        if (tone < 30) assert.ok(tone <= tones.length, `${name} wears ${tone}`);
+        assert.ok(extra >> 5 <= 4, `${name} ${extra >> 5}`);
+      }
 });
 
 test("every model faces ahead at every level: its red lamps are all behind", () => {
@@ -187,7 +217,7 @@ test("the painted body is one clean surface at every level, without patches of i
         dark = 0;
       for (let i = 0; i < list.length; i += 3) {
         const three = list.slice(i, i + 3);
-        if (three[0][3] !== parts.paint) continue;
+        if (three[0][3] !== parts.paint && three[0][3] !== parts.coat) continue;
         const [p, q, r] = three.map((v) => v.slice(0, 3).map((x) => x / metre(model)));
         const u = q.map((x, k) => x - p[k]),
           w = r.map((x, k) => x - p[k]);
@@ -212,7 +242,8 @@ test("near cars have glass, lamps, wheels, a plate and an inside", () => {
       const seen = new Set(corners(level).map((v) => v[3]));
       // Nobody sees what is behind windows that are nearly black from the bonnet on.
       const shut = tint && tint[0] > size[0] / 2 && tint[1] >= 0.9;
-      for (const part of ["paint", "glass", "tyre", "rim", "plate", ...(shut ? [] : ["inside"])])
+      assert.ok(seen.has(parts.paint) || seen.has(parts.coat), `${name} body`);
+      for (const part of ["glass", "tyre", "rim", "plate", ...(shut ? [] : ["inside"])])
         assert.ok(seen.has(parts[part]), `${name} ${part}`);
       assert.ok(["red", "bulb"].some((part) => seen.has(parts[part])), `${name} has tail lamps`);
       assert.ok(["lamp", "lens"].some((part) => seen.has(parts[part])), `${name} has head lamps`);

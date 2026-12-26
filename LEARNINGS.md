@@ -1529,3 +1529,19 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** Rails and porches that end inside the wall of the house next door (83 pairs) are hidden in it and were left. About 50 porches, balconies and railings still touch a trunk that the city measured there. Crowns, awnings, shop terraces, landmarks, snow banks and moving traffic are not in the audit.
 
 **Next test.** Add crowns and what shops put on the sidewalk, and see whether any class there passes a hundred.
+
+<a id="heavy-vehicles"></a>
+
+## 2026-12-25 | Can the buses and trucks look like those of Montréal, at the weight they had?
+
+**Question.** Xavier found the trucks, buses and garbage trucks in need of polish, and asked to look at how they look in Montréal.
+
+**Method.** Freely licensed photographs of a city bus, a school bus, an ambulance of Urgences-santé, pumpers of the fire brigade, refuse trucks, dump trucks and delivery trucks gave the proportions, colours and details. Seven vehicles are now [drawn by a script](neighbourhood/heavy_models.mjs) from [one kit](neighbourhood/heavy_kit.mjs): a hull around rounded corners that windows, stripes and seams are cut into without overlaps, and [shared parts](neighbourhood/heavy_parts.mjs) such as twin rear wheels, arches, lamps, mirrors, reflective tape and words. A vertex can carry one of 21 fixed colours and can belong to one of four variants, so one model shows four bus lines of the neighbourhood or several companies without another draw call or program. The bus lines come from the city's timetable. No logo is drawn.
+
+**What was wrong before.** The bus was an American one with a blue skirt and no destination. The garbage truck and the fire engine dated from the 1970s, the ambulance had the front of a European van and the school bus had no words. Rear wheels were single. There was no dump truck.
+
+**What failed first.** The flat of the roof of a short cab folded over itself, because the reach from both ends was longer than the cab, and a hood drawn only up to the windshield showed a notch. Headlight bowls lay behind the skin of the front. Words with every point of their outlines took a third of the triangles at middle distance; they are now simplified there.
+
+**Limitations.** The dimensions are estimated from photographs and published lengths, not measured. Every ambulance and fire engine carries the same number. The doors of a bus open as one panel, and its driver gets in at the front right. The postal van and the white van are as they were.
+
+**Next test.** Xavier drives the bus and the garbage truck and says what still looks wrong beside a photograph.
