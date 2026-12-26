@@ -329,7 +329,10 @@ export function standing(map) {
       draw(s, row);
       add(traced(s.position, undefined, () => level));
     }
-  for (let i = -26; i < 26; i++) for (let j = -23; j < 23; j++) add(siteSolids(i, j, 80, data.heights));
+  for (let i = -26; i < 26; i++) for (let j = -23; j < 23; j++) {
+    const { walls, posts, fences: iron } = siteSolids(i, j, 80, data.heights);
+    add({ posts, walls: [...walls, ...iron.map(({ line, tall, stuff }) => [...line, { stuff, tall }])] });
+  }
   const fences = yardFences(new T.MeshLambertMaterial());
   const squares = new Set(drawn.map((d) => [0, 1].map((k) => Math.floor((d.a[k] + d.b[k]) / 160)).join()));
   for (const key of squares) {

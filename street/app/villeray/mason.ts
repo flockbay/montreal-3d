@@ -1,5 +1,6 @@
 import type { Post } from "./driving/obstacles";
 import type { Fronts } from "./driving/frontSolids";
+import type { SiteFence } from "./driving/siteFences";
 import { unpack, type Load } from "./freight.ts";
 import type { Drafter, Joiner } from "./facades.ts";
 import type { Seen } from "./homes.ts";
@@ -30,7 +31,7 @@ export type MasonTasks = {
   /** The fronts of a region in outline. */
   outline: (region: string) => Load;
   /** Stairs, porches and fences in a square of fronts, as lines on the ground. */
-  solids: (x: number, z: number) => Fronts & { posts: Post[] };
+  solids: (x: number, z: number) => Fronts & { posts: Post[]; fences: SiteFence[] };
   /** What a blow can take off the fronts of a square. */
   trims: (x: number, z: number) => Trims;
   /** What someone can stand on before the fronts of a square: treads, porches and balconies. */

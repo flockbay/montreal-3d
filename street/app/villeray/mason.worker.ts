@@ -112,9 +112,9 @@ async function open(
     regions,
     solids(x: number, z: number) {
       const found = frontSolids(within(x, z), step, data, step);
-      const { walls, posts } = siteSolids(x, z, size, data.heights);
+      const { walls, posts, fences } = siteSolids(x, z, size, data.heights);
       found.walls.push(...walls);
-      return { ...found, posts };
+      return { ...found, posts, fences };
     },
     floors: (x: number, z: number) => frontFloors(within(x, z), step),
     data,

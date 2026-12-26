@@ -1275,6 +1275,7 @@ export async function start(
   const unasked = new Set<(breaker: Breaker) => Breakables | undefined>([
     lanes.breakables,
     (breaker) => far?.park?.breakables(breaker),
+    () => far?.monuments.fences.breakables(),
     life.breakables,
     life.rentals,
     life.worksites,
@@ -1648,9 +1649,9 @@ export async function start(
     );
     if (!timber) {
       roads.ask((i, j) =>
-        crew.solids(i, j).then(({ walls, yards, posts, low }) => {
+        far?.monuments && crew.solids(i, j).then(({ walls, yards, posts, low, fences }) => {
           const rails = architecture.trims.low(low, wreck!.breaker);
-          return { posts: [...posts, ...rails.posts], walls: [...walls, ...architecture.fences(yards, wreck!.breaker), ...rails.walls] };
+          return { posts: [...posts, ...rails.posts], walls: [...walls, ...architecture.fences(yards, wreck!.breaker), ...rails.walls, ...far!.monuments.fences.walls(fences, wreck!.breaker)] };
         }),
       );
       roads.ask((i, j) => city && Promise.resolve({ posts: city.posts(i, j, 80) }));
