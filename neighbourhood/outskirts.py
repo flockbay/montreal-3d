@@ -6,7 +6,8 @@ import shapely as sh
 from pyproj import Transformer
 
 from neighbourhood.around import ways
-from neighbourhood.district import E, N, layer
+from neighbourhood import seam
+from neighbourhood.district import E, N
 
 _LON, _LAT = Transformer.from_crs(2950, 4326, always_xy=True).transform(E, N)
 # Latitudes and longitudes between which the saved files are complete: 3 km north and south of the
@@ -67,8 +68,8 @@ def buildings(path):
 
 
 def beyond(shapes):
-    """What lies outside the district only, whose own streets and roofs the city has drawn."""
-    district = sh.union_all([g for g, _ in layer("boundary")])
+    """What lies outside the district and the strip around it, whose streets and roofs the city has drawn."""
+    district = seam.view()
     sh.prepare(district)
     shapes = np.array([g if g.is_valid else sh.make_valid(g) for g in shapes], object)
     shapes = shapes[~sh.contains(district, shapes)]

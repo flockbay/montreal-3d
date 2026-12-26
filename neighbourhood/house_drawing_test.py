@@ -65,6 +65,13 @@ class HouseDrawingTest(unittest.TestCase):
             plans, _ = hd.draw({**HOUSE, "curb": curb}, reading(balconies=[deck], upper_stairs=[stair]))
             self.assertEqual(plans["f1"]["flight"][2][-1][2], foot)
 
+    def test_a_front_far_from_the_mapped_width_keeps_the_photo_size_and_says_how_far(self):
+        narrow = reading(openings=[opening("w", "window", "window", 1, 2, 1, 2.2)])
+        narrow["edges"] = {**narrow["edges"], "right": px(5)}
+        plans, notes = hd.draw(HOUSE, narrow)
+        self.assertAlmostEqual(notes["stretch"], 1.6)
+        self.assertEqual(plans["f1"]["openings"][0][1:4:2], [300, 400])
+
     def test_photo_decides_the_height_under_a_shared_roof(self):
         low = reading(openings=[opening("w", "window", "window", 1, 2, 1, 2.2)])
         low["edges"] = {**low["edges"], "roof": py(4)}

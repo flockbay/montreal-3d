@@ -183,10 +183,10 @@ export const placed = () => ({
   beds: read("greenery/forest").beds,
 });
 
-export function drawPlaced(solids, { life, lanes, yardTrees, beds }, world) {
+export function drawPlaced(solids, { life, lanes, yardTrees, beds }, world, whose = "") {
   const draw = shapes(world),
     { cuts } = read("district/homes");
-  const each = (rows, kind, how) => rows.forEach((row, i) => how(solids, row, `${kind} ${i}`));
+  const each = (rows, kind, how) => rows.forEach((row, i) => how(solids, row, `${kind} ${whose}${i}`));
   each(yardTrees, "yard tree", draw.yardTree);
   each(life.cars.filter(([x, z, h]) => !code.stations.crowds(x, z, h) && !blocks(cuts, x, z)), "car", draw.car);
   each(life.buses.filter((stop) => stop[3]), "shelter", draw.shelter);
@@ -205,32 +205,21 @@ export const blocks = (cuts, x, z) =>
     return Math.abs(u) < half + 2.3 && v > 0 && v < Math.max(p, q) + 3;
   });
 
-/** What the city's own lists put along the streets and in the parks. */
-export function street(solids, { data, parks, life, ground, road, step }) {
-  const forest = read("greenery/forest"),
-    wayside = read("signs/wayside"),
-    { poles } = read("district/streets");
+/** What the lists of the streets themselves put along them. */
+export function furniture(solids, life, { road, step }, whose = "") {
   let n = 0;
-  const own = (kind) => `${kind} ${n++}`;
+  const own = (kind) => `${kind} ${whose}${n++}`;
   const stand = (kind, x, z, y, radius, tall) => round(solids, kind, own(kind), x, z, y, radius, tall, ` ${x},${z}`);
-  data.trees.forEach(([x, z], i) => {
-    const [, diameter, , , tall] = forest.records[i];
-    stand("tree", x, z, ground(x, z), code.trunkRadius(diameter), Math.min(4, tall * 0.5));
-  });
-  for (const s of code.siteSpruces()) stand("tree", s.x, s.z, ground(s.x, s.z), 0.15, 3);
   for (const [x, z, heading, tall] of life.lamps) {
     stand("lamp", x, z, step(x, z), 0.13, 7);
     const reach = tall ? 2.6 : 2.1,
       h = tall ? 9 : 7.4,
       y = step(x, z) + h;
-    solids.bar("lamp", `lamp ${n - 1}`, [x, y, z], [x + Math.cos(heading) * reach, y + 0.1, z - Math.sin(heading) * reach], 0.1, 0.1, `arm ${x},${z}`);
+    solids.bar("lamp", `lamp ${whose}${n - 1}`, [x, y, z], [x + Math.cos(heading) * reach, y + 0.1, z - Math.sin(heading) * reach], 0.1, 0.1, `arm ${x},${z}`);
   }
   for (const [x, z] of life.signals) stand("signal", x, z, step(x, z), 0.12, 4.9);
   for (const [x, z] of life.stops) stand("sign", x, z, step(x, z), 0.035, 2.9);
   for (const [x, z] of life.bikeSigns) stand("sign", x, z, step(x, z), 0.035, 2.7);
-  for (const [x, z, on] of wayside.signs) if (on === "own") stand("sign", x, z, step(x, z), 0.035, 2.7);
-  for (const [x, z] of wayside.boards) stand("sign", x, z, step(x, z), 0.05, 2);
-  for (const { x, z } of poles) stand("sign", x, z, step(x, z), 0.035, 2.5);
   for (const [x, z] of life.hydrants) stand("hydrant", x, z, step(x, z), 0.14, 0.75);
   for (const [x, z] of life.post) stand("mailbox", x, z, step(x, z), 0.3, 1.1);
   for (const [x, z, kind] of life.bollards) stand("bollard", x, z, road(x, z) + (kind === 2 ? code.sidewalkRise : 0), 0.05, 0.9);
@@ -240,8 +229,28 @@ export function street(solids, { data, parks, life, ground, road, step }) {
     const luck = Math.abs(Math.sin(z * 12.9898 + x * 78.233) * 43758.5453) % 1;
     if (luck >= 0.5) continue;
     const [u, v] = turned(x, z, heading, 0.1, luck < 0.25 ? 0.1 : -0.2);
-    solids.upright("bicycle", `rack ${n - 1}`, [u, step(u, v) + 0.02, v], [1.7, 0.95, 0.2], heading + ((luck * 40) % 0.25), `bicycle ${x},${z}`);
+    solids.upright("bicycle", `rack ${whose}${n - 1}`, [u, step(u, v) + 0.02, v], [1.7, 0.95, 0.2], heading + ((luck * 40) % 0.25), `bicycle ${x},${z}`);
   }
+}
+
+/** What the city's own lists put along the streets and in the parks. */
+export function street(solids, world) {
+  const { data, parks, life, ground, road, step } = world,
+    forest = read("greenery/forest"),
+    wayside = read("signs/wayside"),
+    { poles } = read("district/streets");
+  let n = 0;
+  const own = (kind) => `${kind} of the city ${n++}`;
+  const stand = (kind, x, z, y, radius, tall) => round(solids, kind, own(kind), x, z, y, radius, tall, ` ${x},${z}`);
+  furniture(solids, life, world);
+  data.trees.forEach(([x, z], i) => {
+    const [, diameter, , , tall] = forest.records[i];
+    stand("tree", x, z, ground(x, z), code.trunkRadius(diameter), Math.min(4, tall * 0.5));
+  });
+  for (const s of code.siteSpruces()) stand("tree", s.x, s.z, ground(s.x, s.z), 0.15, 3);
+  for (const [x, z, on] of wayside.signs) if (on === "own") stand("sign", x, z, step(x, z), 0.035, 2.7);
+  for (const [x, z] of wayside.boards) stand("sign", x, z, step(x, z), 0.05, 2);
+  for (const { x, z } of poles) stand("sign", x, z, step(x, z), 0.035, 2.5);
   for (const s of code.stations.stations) {
     const [a, b, c] = code.stations.footprint(s),
       mid = [0, 1].map((k) => (a[k] + c[k]) / 2);

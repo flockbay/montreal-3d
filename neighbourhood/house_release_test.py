@@ -1,9 +1,13 @@
 import contextlib
+import gzip
 import io
+import tempfile
 import unittest
+from pathlib import Path
 
 import shapely as sh
 
+from neighbourhood import drawn
 from neighbourhood import house_release as hr
 from neighbourhood.house_drawing import draw
 from neighbourhood.blind_review import compile_mesh
@@ -121,6 +125,14 @@ class HouseReleaseTest(unittest.TestCase):
         self.assertEqual(hr.replacing(first, []), first)
         # Unless its photos showed another home.
         self.assertEqual(hr.replacing(first, [], {"2 a"}), first[:1])
+
+    def test_an_area_starts_without_drawn_homes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "drawn.bin"
+            self.assertEqual(drawn.earlier(path), [])
+            self.assertEqual(drawn.credits(path).count("\n"), 1)
+            path.write_bytes(gzip.compress(b'[{"name": "1 a"}]'))
+            self.assertEqual(drawn.earlier(path), [{"name": "1 a"}])
 
     def test_a_hand_checked_drawing_stays_until_photos_replace_it(self):
         earlier = [{"name": "1 a"}, {"name": "2 a"}, {"name": "3 a", "read": True}, {"name": "4 a", "read": True}]

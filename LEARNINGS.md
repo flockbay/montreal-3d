@@ -19,6 +19,82 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Next test.** Three areas that meet at one crossing.
 
+<a id="petite-patrie-fifty"></a>
+## 2026-12-26 | Can Sonnet read and judge the homes of another neighbourhood as well as Opus?
+
+**Question.** On homes that nobody chose, does Opus 5.6 read better than Sonnet 5.6, can Sonnet also judge the drawings, and what does each cost? Can a single photo be enough?
+
+**Inputs.** 50 homes of La Petite-Patrie drawn by lot, by the number of Mapillary photos in front of them: ten with one, ten with two to four, thirty with five or more. 793 photos. Both models got the same pictures, prompts and six worked examples. Code: the commits of 26 December on `photo-reader`.
+
+**Method.** One reviewer (an Opus 5.6 agent) counted openings, balconies, stairs and storeys on each photo and wrote the wall material down before any reading: 243 answers, with nothing noted where the photo hides it. Each model then ran the whole pipeline. Ten homes were read a second time. Both sets were drawn and pictured from the sidewalk. Opus and Sonnet each judged the 31 homes drawn by both, twice, with the order swapped, and both judges did it all again. The reviewer judged the same pairs without knowing which was which, before seeing a verdict.
+
+**Outcome.** The models read equally well.
+
+| | Opus | Sonnet |
+| --- | ---: | ---: |
+| Homes with a usable picture | 43 of 50 | the same 43 |
+| Exact answers, one photo | 19/19 | 18/19 |
+| Exact answers, two to four | 29/29 | 29/29 |
+| Exact answers, five or more | 192/195 | 191/195 |
+| Ten homes, first and second reading | 44/46, 43/46 | 44/46, 44/46 |
+| Opening edges against its own second reading, median | 1.4 cm | 1.4 cm |
+| Drawn after the automatic checks | 30 | 30 |
+| Also sound for at least one judge | 27 | 27 |
+| Closer, reviewer (20 even) | 9 | 2 |
+| Closer, Opus as judge (4 even) | 17 | 10 |
+| Closer, Sonnet as judge (11 even) | 9 | 11 |
+| Tokens per home read | 64,000 | 66,000 |
+| List price per home read | $0.45 | $0.25 |
+
+Sonnet made one real mistake: it read two halves of neighbouring homes as one, and the width check held it back. The rest of the differences are trim. Sonnet gave one porch fat columns and one plain front a bakery window.
+
+**Judging.** What matters is which drawings to refuse. The reviewer refused 9 of 62. Sonnet caught all 9 and refused 6 others, Opus caught 8 and refused 10 others. Asked again, Opus gave the same answer on 61 of 62 and Sonnet on 58. On which drawing is closer, the judges agree with each other on 15 of 31 and pick opposite ones on 3, so that question mostly has no answer here. A judged pair costs $0.042 with Sonnet and $0.065 with Opus.
+
+**One photo.** Of the ten, four are flat phone photos that look down the road and never show the home, and two stand where nothing can be seen. One shows leaves. Three could be read, all their counts right, and one drawing (6251-6255 rue de Bordeaux) is good. The other two came out with half a wall of blank brick with Opus.
+
+**What changed for every home.**
+
+- A photo that Mapillary placed more than 10 m from its own GPS now only serves a home that has nothing better. There are 22 of them here and none in Villeray.
+- Short pieces of one outing share the camera's lean. One front leaned 35 degrees without it.
+- A home that the photo shows much narrower than the map is held back. The check never heard about these, and that is where the blank half walls came from. 56 of 3,125 Villeray readings have such a width. Those that no other check on the scale explains will drop out at the next rebuild.
+- Drawn homes and photo credits are kept for each neighbourhood, and another build of the map no longer erases them.
+
+**On the map.** 27 of Opus's homes are in La Petite-Patrie: 22 with five or more photos, 4 with two to four, 1 with a single photo. The generic homes around them borrow differently now, and one more invented rear gallery stands in a lane pole (13 in `leftovers.mjs`, from 12).
+
+**Cost at scale.** 4,945 of 6,574 homes in La Petite-Patrie have at least one photo that should show them. At about $29 of list price for 1% of a week of the plan (measured on 804 homes in Villeray), reading them takes about 43% of a week with Sonnet and 77% with Opus. For 50,000 homes that is about 4 weeks or 8. Judging each home once adds about a sixth to either.
+
+**Limits.** The reviewer is the same model as one of the readers, which can favour Opus in the counts and in the blind look. That balconies at ground level do not count was settled after the readings, for both models alike: neither the counts nor the readings had said so. 50 homes cannot show a difference of a few percent. The share of the plan is an estimate from list prices.
+
+**Next test.** Straighten the scale of homes with one photo by their surveyed height instead of holding them back, and see how many of the 99 in La Petite-Patrie come through.
+
+<a id="where-areas-meet"></a>
+## 2026-12-26 | Can two neighbourhoods that are built apart fit together along the street they share?
+
+**Question.** Villeray and La Petite-Patrie meet in the middle of Jean-Talon, Bélanger and Papineau. What is missing, doubled or cut along those 3.3 km, and does one rule settle it for every area to come?
+
+**Method.** [`border.mjs`](street/border.mjs) puts the files of both areas in one frame and compares them. The rule is in [`seam.py`](neighbourhood/seam.py): a thing belongs to the area whose quarter holds its middle, and an outline that only touches a listed quarter to the nearest one. Each area is built with 150 m of its neighbours in view and gives their part back ([README](street/README.md#where-two-areas-meet)). Villeray was gathered by hand, so only the 30 m along the edge come from the new build ([`graft.py`](neighbourhood/graft.py)).
+
+**Result.**
+
+| Along the edge | before | after |
+|---|---|---|
+| in both files | 43 road pieces, 75 crossings, 102 painted lines, 59 drains, 59 covers, 29 racks, 26 bins, 12 cars and more | nothing |
+| in the file of the wrong side | 1,192 bins, 768 painted lines, 245 poles, 74 crossings, 53 road signs and more | nothing |
+| traffic drawn by both | 1,316 m | 150 m, the last metre or two of side streets that end at one point |
+| height of the ground, 2,492 nodes within 24 m | 2,051 differ, by up to 5.87 m | equal |
+| ground picture within 10 m, mean difference of 255 | 6.8 | 2.2 |
+| lawn and street edges, the same | 20.5 | 1.5 |
+
+Within 20 m of the edge both builds work out the same axes, crosswalks, islands, hydrants and racks. Of some 200 lamps and 450 parked cars, 3 lamps and 17 cars stand elsewhere in the other build, so a gap or a tight pair is possible there. On the joined map no two cars overlap, and 153 of 155 ways over a street with lights see their walking signal.
+
+**What was wrong at the root.** A street along the edge had one kerb. Its width was measured to a sidewalk on one side and guessed on the other, so lanes, parked cars, lamps and signals of the two files disagreed even where both had them. Sorting the published lists by side would have kept that. The heights differed because each file filled the ground beyond its quarter from the nearest known metre, and the lawns because each area took its own middle colour.
+
+**What changed in Villeray.** No home and no drawing. Beyond 30 m from the edge, only what stands in La Petite-Patrie left: 536 bins, 106 poles and their wires. The ground pictures were encoded again, and shades spread up to a few hundred metres from the edge mostly by a level or two of 255. The surroundings (`around.bin`, `streets.bin`) were built again, since they meet the ground of the map at its border.
+
+**Limitations.** In a viewer that shows one area at a time the far side of Jean-Talon now has the plain houses of the surroundings and none of its lamps, cars or signals: the files are made to be shown together. Only one pair of areas exists, and a corner where three meet is tested on made-up squares. The two ways without a walking signal lead over Jean-Talon beside Saint-Denis. One more pole stands in a rear gallery in La Petite-Patrie.
+
+**Next test.** Build a third area that touches both, and see whether the corner fits without a change to the code.
+
 <a id="another-neighbourhood"></a>
 ## 2026-12-26 | Does what was worked out for Villeray build another neighbourhood from open data alone?
 
