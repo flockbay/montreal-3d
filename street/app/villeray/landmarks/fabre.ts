@@ -1,6 +1,6 @@
 import type { Site } from "./index.ts";
 import { between, circle, facing, inset, reach, rect, type Finish, type Kit, type P2, type P3 } from "./kit.ts";
-import { bed, floor, leaning, shade, signpost, swingDoors } from "./metro.ts";
+import { bed, floor, leaning, lobby, signpost, swingDoors } from "./metro.ts";
 import { shrunk, vent } from "./parts.ts";
 
 const frame: Finish = ["metal", "#33291f"];
@@ -34,7 +34,7 @@ function glassWall(kit: Kit, p: P2, q: P2, bays: Bay[], seed = 0) {
       each = w / n;
     return Array.from({ length: n }, (_, i) => {
       const [x0, x1] = [a + i * each + 0.035, a + (i + 1) * each - 0.035];
-      const pane = (y0: number, y1: number, s: number) => ({ loop: rect(x0, y0, x1, y1), depth: 0.09, glass: shade(seed + k * 13 + i * 3 + s, panes), frame: frame, frameWidth: 0.025 });
+      const pane = (y0: number, y1: number, s: number) => ({ loop: rect(x0, y0, x1, y1), depth: 0.09, glass: lobby(seed + k * 13 + i * 3 + s, panes), frame: frame, frameWidth: 0.025 });
       return doors ? [pane(over, head - 0.06, 1)] : [pane(sill + 0.1, beam, 0), pane(over, head - 0.06, 1)];
     }).flat();
   });
@@ -84,7 +84,7 @@ function slope(kit: Kit, top: [P2, P2], foot: [P2, P2], count: number, seed: num
     for (const [t0, t1, k] of [[0.035, mid, 0], [high, 0.965, 1]]) {
       const gap = 0.035 / b[0];
       const loop = [at(i / n + gap, t0), at((i + 1) / n - gap, t0), at((i + 1) / n - gap, t1), at(i / n + gap, t1)];
-      kit.panel(f, loop, shade(seed + i * 5 + k, cold), 0.012);
+      kit.panel(f, loop, lobby(seed + i * 5 + k, cold), 0.012);
     }
   if (!kit.far)
     for (let i = 0; i <= n; i++) {
@@ -98,7 +98,7 @@ function slope(kit: Kit, top: [P2, P2], foot: [P2, P2], count: number, seed: num
       l = reach(p, q);
     const shape: P2[] = side ? [[0, sill], [l, sill], [l, y1]] : [[0, sill], [l, sill], [0, y1]];
     kit.panel(wall, shape, frame);
-    kit.panel(wall, inset(shape, 0.1), shade(seed + side + 40, panes), 0.012);
+    kit.panel(wall, inset(shape, 0.1), lobby(seed + side + 40, panes), 0.012);
     if (!kit.far) {
       const m = (beam + over) / 2,
         reachAt = l * (1 - (m - sill) / (y1 - sill));

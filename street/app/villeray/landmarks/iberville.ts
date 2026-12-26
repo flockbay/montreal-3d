@@ -1,6 +1,6 @@
 import type { Site } from "./index.ts";
 import { between, circle, facing, rect, type Finish, type Kit, type P2, type P3 } from "./kit.ts";
-import { emblem, floor, leaning, shade, swingDoors } from "./metro.ts";
+import { emblem, floor, leaning, lobby, swingDoors } from "./metro.ts";
 import { box, door, letters, parapet, row, vent } from "./parts.ts";
 
 const concrete: Finish = ["limestone", "#8d867a"];
@@ -49,8 +49,8 @@ function strip(kit: Kit, u0: number, u1: number, columns: number, seed: number) 
   kit.panel(wall, rect(u0, 1.1, u1, eave), dark);
   const each = (u1 - u0) / (kit.far ? 1 : columns);
   row(u0, u1, each, (x, i) => {
-    kit.panel(wall, rect(x - each / 2 + 0.035, 1.17, x + each / 2 - 0.035, 2.72), shade(seed + i, panes), 0.01);
-    kit.panel(wall, rect(x - each / 2 + 0.035, 2.8, x + each / 2 - 0.035, eave - 0.05), shade(seed + i + 50, panes), 0.01);
+    kit.panel(wall, rect(x - each / 2 + 0.035, 1.17, x + each / 2 - 0.035, 2.72), lobby(seed + i, panes), 0.01);
+    kit.panel(wall, rect(x - each / 2 + 0.035, 2.8, x + each / 2 - 0.035, eave - 0.05), lobby(seed + i + 50, panes), 0.01);
   });
 }
 
@@ -88,7 +88,7 @@ function hall(kit: Kit) {
   kit.panel(wall, rect(2.75, 0, 6.6, eave), dark);
   for (const [i, u] of [3.72, 5.63].entries()) {
     swingDoors(kit, wall, u, 0.08, 1.88, 2.42, 0.01, i ? "" : "D'IBERVILLE");
-    kit.panel(wall, rect(u - 0.9, 2.6, u + 0.9, eave - 0.07), shade(70 + i, panes), 0.015);
+    kit.panel(wall, rect(u - 0.9, 2.6, u + 0.9, eave - 0.07), lobby(70 + i, panes), 0.015);
   }
   kit.block(wall, 4.675, 3.85, low, 0.08, 0, 0.5, smooth);
   pier(kit, 7.7, 13.8);
@@ -157,7 +157,7 @@ function concreteMonitor(kit: Kit) {
   kit.panel(end, rect(0.9, 1.5, wide - 0.9, tall - 0.7), dark, 0.01);
   const n = kit.far ? 1 : 8,
     each = (wide - 1.8) / n;
-  for (let i = 0; i < n; i++) kit.panel(end, rect(0.9 + i * each + 0.06, 1.6, 0.9 + (i + 1) * each - 0.06, tall - 0.8), shade(80 + i, ["#4a565b", "#5c6a70", "#39444a"]), 0.03);
+  for (let i = 0; i < n; i++) kit.panel(end, rect(0.9 + i * each + 0.06, 1.6, 0.9 + (i + 1) * each - 0.06, tall - 0.8), lobby(80 + i, ["#4a565b", "#5c6a70", "#39444a"]), 0.03);
   if (!kit.far) for (let i = 0; i <= n; i++) kit.block(end, 0.9 + i * each, 0.09, 1.5, tall - 0.7, 0.01, 0.12, steel, 0.01);
 }
 
@@ -184,7 +184,7 @@ function redMonitor(kit: Kit) {
   kit.panel(end, rect(0.3, tall - 2.3, wide - 0.3, tall - 0.3), dark, 0.01);
   const n = kit.far ? 1 : 9,
     each = (wide - 0.7) / n;
-  for (let i = 0; i < n; i++) kit.panel(end, rect(0.35 + i * each + 0.04, tall - 2.2, 0.35 + (i + 1) * each - 0.04, tall - 0.4), shade(110 + i, ["#51606a", "#5f707a", "#43515a"]), 0.03);
+  for (let i = 0; i < n; i++) kit.panel(end, rect(0.35 + i * each + 0.04, tall - 2.2, 0.35 + (i + 1) * each - 0.04, tall - 0.4), lobby(110 + i, ["#51606a", "#5f707a", "#43515a"]), 0.03);
   // A ladder at the foot of the leaning end and pipes by the low one.
   if (kit.fine) {
     for (const s of [0, 0.45]) kit.tube([[-5.3, roof, -12.6 + s], [-4.5, 7.6, -12.6 + s]], 0.025, dark, 6);
@@ -207,14 +207,14 @@ function shop(kit: Kit) {
     kit.panel(wall, rect(a0, s0, a1, s1), fieldstone, -0.18);
     row(a0 + 0.05, a1 - 0.05, (a1 - a0 - 0.1) / count, (x, i) => {
       kit.panel(wall, rect(x - 0.44, s0, x + 0.44, s1), dark, -0.16);
-      kit.panel(wall, rect(x - 0.38, s0 + 0.07, x + 0.38, s1 - 0.07), shade(seed + i, ["#6c7b80", "#8a969a", "#4c585c", "#7e8a86"]), -0.14);
+      kit.panel(wall, rect(x - 0.38, s0 + 0.07, x + 0.38, s1 - 0.07), lobby(seed + i, ["#6c7b80", "#8a969a", "#4c585c", "#7e8a86"]), -0.14);
     });
     if (!kit.far) for (const y of [s0 - 0.04, s1 + 0.04]) kit.block(wall, (a0 + a1) / 2, a1 - a0 + 0.1, y - 0.04, y + 0.04, -0.18, 0.07, dark, 0.01);
   };
   const shopWindow = (wall: typeof front, a0: number, a1: number, columns: number, seed: number, glass?: Finish) => {
     kit.panel(wall, rect(a0, 0.85, a1, 3.45), dark, 0.02);
     const each = (a1 - a0) / columns;
-    row(a0, a1, each, (x, i) => kit.panel(wall, rect(x - each / 2 + 0.05, 0.92, x + each / 2 - 0.05, 3.38), glass ?? shade(seed + i, panes), 0.035));
+    row(a0, a1, each, (x, i) => kit.panel(wall, rect(x - each / 2 + 0.05, 0.92, x + each / 2 - 0.05, 3.38), glass ?? lobby(seed + i, panes), 0.035));
     if (!kit.far) kit.block(wall, (a0 + a1) / 2, a1 - a0 + 0.1, 0.77, 0.86, 0, 0.12, smooth, 0.01);
   };
   // Street front.
@@ -249,7 +249,7 @@ function shop(kit: Kit) {
     letters(kit, wall, "593-9899", wall === front ? 11.4 : 5.8, 3.92, 0.2, 0.145, ["paint", "#e8a33a"], { weight: 0.18 });
   }
   // Rear, with the red stair.
-  kit.wall(rear, rect(0, low, r - l, top), brown, [2, 3.6, 5.2, 6.7, 10, 11.4].map((x, i) => ({ loop: rect(x - 0.45, 5.4, x + 0.45, 6.95), depth: 0.15, glass: shade(180 + i, ["#6c7b80", "#4c585c", "#8a969a"]), frame: white, frameWidth: 0.06, columns: 2, sill: { finish: smooth, out: 0.05, h: 0.08 } })));
+  kit.wall(rear, rect(0, low, r - l, top), brown, [2, 3.6, 5.2, 6.7, 10, 11.4].map((x, i) => ({ loop: rect(x - 0.45, 5.4, x + 0.45, 6.95), depth: 0.15, glass: lobby(180 + i, ["#6c7b80", "#4c585c", "#8a969a"]), frame: white, frameWidth: 0.06, columns: 2, sill: { finish: smooth, out: 0.05, h: 0.08 } })));
   kit.panel(between([l, b], [l, -15]), rect(0, low, 4.6, top), brown);
   kit.wall(between([l, -15], [l, 0]), rect(0, roof, 15, top), brown);
   kit.panel(between([l, -2.4], [l, 0]), rect(0, low, 2.4, roof), fieldstone);

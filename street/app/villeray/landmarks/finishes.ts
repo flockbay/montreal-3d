@@ -26,6 +26,8 @@ const plain = [
   "dark",
   "patina",
   "leaves",
+  // The glass of a hall that is lit as long as the metro runs.
+  "hall",
 ] as const;
 export const kinds = [...layers, ...plain];
 export type Kind = (typeof kinds)[number];
@@ -256,7 +258,7 @@ export function finishes(
           /* glsl */ `
           bool grained=kind<${first};
           bool copper=kind==${kindIndex.copper} || kind==${kindIndex.patina};
-          bool glass=kind==${kindIndex.glass} || kind==${kindIndex.leaded};
+          bool glass=kind==${kindIndex.glass} || kind==${kindIndex.leaded} || kind==${kindIndex.hall};
           vec4 texel=vec4(.5,.5,.5,.5);
           diffuseColor.rgb=dye;
           // Climbing plants drop their leaves for the winter and leave a net of brown stems.
@@ -345,6 +347,7 @@ export function finishes(
                 vec2 room_=floor(vec2(along/3.1,spot_.y/3.3));
                 float hour_=nightNow.z<12.?nightNow.z+24.:nightNow.z;
                 float lit_=step(cityDice(room_+floor(dot(spot_.xz,out_.xz)/9.)),.5-.42*smoothstep(20.,25.,hour_));
+                if (kind==${kindIndex.hall}) lit_=1.-step(25.,hour_)*step(hour_,29.4);
                 outgoingLight+=nightNow.y*lit_*(1.-.7*grazing)*vec3(.62,.47,.29)*(.55+.45*fract(spot_.y/3.3));
               }
             }
