@@ -62,9 +62,13 @@ type Packed = {
   hub: Vec;
   /** How far ahead the front and the rear axle lie. */
   axles: Point;
+  /** How far a second rear axle lies behind the first. */
+  tandem?: number;
   plate: { points: number[]; normal: Vec };
   /** The model it stands in for, now and then. */
   instead?: string;
+  /** The place of the driver, where the roof of the whole does not tell. */
+  cab?: Pick<Shape, "roof" | "cabin" | "belt" | "height">;
   /** The one of its kind that looks best from the seat of its driver. */
   finest?: boolean;
   /** Up to which height the sills and arches are of black plastic. */
@@ -227,22 +231,23 @@ function plateCorners({ points }: Packed["plate"]) {
 }
 
 /** Puts a car together from its pieces. */
-function assembled({ hub, axles, plate, grow = 1 }: Packed, level: Level, bytes: Uint8Array, plated: boolean): Mesh {
+function assembled({ hub, axles, tandem, plate, grow = 1 }: Packed, level: Level, bytes: Uint8Array, plated: boolean): Mesh {
   const metre = scale / grow;
-  const wheels = [1, -1].flatMap((side) => axles.map((x): [Vec, number] => [[x, hub[1], hub[2] * side], side]));
+  const places = tandem ? [...axles, axles[1] - tandem] : axles;
+  const wheels = [1, -1].flatMap((side) => places.map((x): [Vec, number] => [[x, hub[1], hub[2] * side], side]));
   const middle: [Vec, number][] = [[[0, 0, 0], 1]];
-  const places = {
+  const copies = {
     half: [...middle, [[0, 0, 0], -1] as [Vec, number]],
     own: middle,
     inside: middle,
     wheel: wheels,
   };
-  const pieces = (Object.keys(places) as (keyof typeof places)[]).flatMap((name) => {
+  const pieces = (Object.keys(copies) as (keyof typeof copies)[]).flatMap((name) => {
     const piece = level[name];
     if (!piece) return [];
     const rows = rowsOf(bytes, piece.vertices, fields),
       index = new Uint16Array(rowsOf(bytes, piece.index, 1).buffer);
-    return places[name].map(([at, side]) => ({ rows, index, at, side }));
+    return copies[name].map(([at, side]) => ({ rows, index, at, side }));
   });
   const count = pieces.reduce((n, p) => n + p.rows.length / fields, plated ? 4 : 0);
   const vertices = new Int16Array(count * stride);

@@ -27,6 +27,10 @@ def load(path):
     bpy.ops.import_scene.fbx(filepath=str(path))
     new = [o for o in bpy.data.objects if o not in before]
     rig = next(o for o in new if o.type == "ARMATURE")
+    for bone in rig.data.bones:
+        # Children have the same bones under another number.
+        if bone.name.startswith("Bip02 "):
+            bone.name = bone.name.replace("Bip02", "Bip01")
     return new, rig
 
 
@@ -161,3 +165,99 @@ def pack(head, *parts):
     text = json.dumps(head, separators=(",", ":")).encode()
     text += b" " * (-(len(text) + 4) % 4)
     return gzip.compress(len(text).to_bytes(4, "little") + text + b"".join(parts), 9, mtime=0)
+
+
+def folded(n):
+    n = n / np.abs(n).sum(1, keepdims=True)
+    p = n[:, [0, 2]].copy()
+    low = n[:, 1] < 0
+    q = p[low]
+    p[low] = (1 - np.abs(q[:, ::-1])) * np.where(q < 0, -1, 1)
+    return np.clip(np.round(p * 127), -127, 127).astype(int)
+
+
+def shapes(body, rig, name, levels, bones, skip):
+    """The body in each level, as numbers for the viewer. Bones are named after so many letters."""
+    groups = {g.index: g.name for g in body.vertex_groups}
+    home = {}
+    for k, n in groups.items():
+        bone = rig.data.bones.get(n)
+        while bone and bone.name[skip:] not in bones:
+            # Fingers go with the hand and the face with the head.
+            bone = bone.parent
+        home[k] = bones.index(bone.name[skip:]) if bone else 0
+    rows = []
+    for most in levels:
+        copy = body.copy()
+        copy.data = body.data.copy()
+        bpy.context.collection.objects.link(copy)
+        for m in list(copy.modifiers):
+            copy.modifiers.remove(m)
+        whole = sum(len(p.vertices) - 2 for p in copy.data.polygons)
+        if most and most < whole:
+            thin = copy.modifiers.new("thin", "DECIMATE")
+            thin.ratio = most / whole
+            thin.use_collapse_triangulate = True
+        mesh = copy.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        mesh.calc_loop_triangles()
+        world = np.array(body.matrix_world)
+        where = np.array([v.co for v in mesh.vertices]) @ world[:3, :3].T + world[:3, 3]
+        where = where @ turned.T
+        weights = np.zeros((len(mesh.vertices), len(bones)))
+        for v in mesh.vertices:
+            for g in v.groups:
+                weights[v.index, home[g.group]] += g.weight
+        order = np.argsort(-weights, 1)[:, :4]
+        held = np.take_along_axis(weights, order, 1)
+        held /= held.sum(1, keepdims=True)
+        held = np.round(held * 127).astype(int)
+        held[:, 0] += 127 - held.sum(1)
+        way = np.linalg.inv(world[:3, :3]).T
+        ids = np.array([t.loops for t in mesh.loop_triangles]).ravel()
+        corner = np.array([l.vertex_index for l in mesh.loops])[ids]
+        normal = np.array([n.vector for n in mesh.corner_normals])[ids] @ way.T @ turned.T
+        fold = folded(normal)
+        uv = np.array([l.uv for l in mesh.uv_layers.active.data])[ids]
+        part = np.array([mesh.materials[t.material_index].name.split(".")[0] for t in mesh.loop_triangles]).repeat(3)
+        cell = np.zeros_like(uv)
+        kind = np.zeros(len(ids), int)
+        # Each person has a sheet of two by three: the clothes above, the head and the hair below.
+        for word, (x, y, w, h) in {"body": (0, 0, 1, 2 / 3), "head": (0, 2 / 3, 0.5, 1 / 3), "opacity": (0.5, 2 / 3, 0.5, 1 / 3)}.items():
+            mine = np.char.find(part, word) >= 0
+            u, v = uv[mine, 0] % 1.000001, 1 - uv[mine, 1] % 1.000001
+            cell[mine] = np.stack([x + np.clip(u, 0.004, 0.996) * w, y + np.clip(v, 0.004, 0.996) * h], 1)
+            kind[mine] = {"body": 0, "opacity": 1, "head": 2}[word]
+        pair = lambda a, b: (a.astype(int) & 255) << 8 | (b.astype(int) & 255)
+        o, w = order[corner], held[corner]
+        fields = np.stack(
+            [
+                *np.round(where[corner] * 8000).astype(int).T,
+                pair(fold[:, 0], fold[:, 1]),
+                *np.round(cell * 32767).astype(int).T,
+                pair(o[:, 0], o[:, 1]),
+                pair(o[:, 2], o[:, 3]),
+                pair(w[:, 0], w[:, 1]),
+                pair(w[:, 2], w[:, 3]),
+                kind,
+                np.zeros(len(ids), int),
+            ],
+            1,
+        )
+        rows.append(fields.astype(np.uint16).astype(np.int16))
+        print("SHAPE", name, most, len(ids) // 3, "of", whole, "tall", round(float(where[:, 1].max()), 2))
+        copy.to_mesh_clear()
+        clear([copy])
+    return rows
+
+
+def shared(rows):
+    """Corners that are alike are written once, in the order they are first used."""
+    _, first, which = np.unique(rows, axis=0, return_index=True, return_inverse=True)
+    rank = np.argsort(np.argsort(first))
+    return rows[np.sort(first)], rank[which.ravel()][:, None]
+
+
+def planes(rows):
+    """Like numbers side by side, each less the one before, which packs well."""
+    steps = np.diff(rows.astype(int), axis=0, prepend=0)
+    return steps.astype(np.uint16).T.tobytes()
