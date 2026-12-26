@@ -14,7 +14,7 @@ import { pointAt, turnBetween } from "./path.ts";
 import { cast, outdoors, persona, type Persona } from "./persona.ts";
 import type { Seat } from "./seats.ts";
 import { heavy, mishaps } from "./mishaps.ts";
-import { laidStreets, type Lane, type StreetPlan, type Works } from "./streets.ts";
+import { keptLines, laidStreets, type Lane, type StreetPlan, type Works } from "./streets.ts";
 import { steer } from "./cyclist.ts";
 import { traffic, type Mover, type Round } from "./traffic.ts";
 import type { Block, Blow, Lying } from "./tumble.ts";
@@ -80,6 +80,7 @@ export function* gathered(
   const roving = new Set(restless);
   /** Cars that were pushed off their way, or left standing, and for how long. */
   const dazed = new Map<number, { mover?: Mover; rested: number; parked?: boolean; kept?: boolean }>();
+  const lines = keptLines();
   /** What the streets are like with what is parked in them now. */
   function* laidOut(plan: StreetsHere, works?: Works) {
     const parked = new Map<number, Float32Array[]>();
@@ -122,6 +123,7 @@ export function* gathered(
       plan,
       (x, z, room) => taken(x, z, room) || kerbed(x, z, room) || town.solid.posted(x, z, room),
       works,
+      lines,
     );
     const ways = footways(
       plan,

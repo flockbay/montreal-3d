@@ -28,7 +28,7 @@ import { bikeShare } from "./stations";
 import { crowds, onGround, type Station } from "./stationPlan";
 import { forecourts } from "./fuel";
 import { carsAtPumps, lightsOf, onEntrance, onForecourt, type FuelStation } from "./fuelPlan";
-import { covers as onGrid, type Heights } from "./grid";
+import { covers as onGrid, owns, type Heights } from "./grid";
 import { areas, type Plot } from "./place";
 import type { ZoneOutline } from "./zone";
 import { worksOf, type SeasonWorks } from "./works/season";
@@ -360,6 +360,8 @@ export function streetSide(
   });
   const members = {
     slug: plot.slug,
+    /** Whether the ground at a place is on its map. */
+    holds: (x: number, z: number) => owns(heights, x, z),
     bikes,
     follow,
     dress,

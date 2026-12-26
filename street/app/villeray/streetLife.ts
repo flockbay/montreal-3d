@@ -205,6 +205,7 @@ export function streetLife(
         if (!others || !sides.has(side)) return;
         gangs?.send(sites());
         touched = "";
+        worked.set(side, (worked.get(side) ?? 0) + 1);
         if (about || laying) live().catch(aside);
         arrange();
         changed(true);
@@ -224,11 +225,24 @@ export function streetLife(
     stale = true;
     return (laying ??= lay().finally(() => (laying = undefined)));
   }
+  /** How often the works of a part of the city were set up. */
+  const worked = new WeakMap<StreetSide, number>();
+  /** The parts of the city that have ground within some metres of a street, and which of their works stand there. */
+  const besides = (points: readonly Point[], sides: readonly StreetSide[]) =>
+    sides
+      .filter((side) =>
+        [points[0], points[points.length >> 1], points[points.length - 1]].some(([x, z]) =>
+          [[0, 0], [32, 0], [-32, 0], [0, 32], [0, -32]].some(([u, v]) => side.holds(x + u, z + v)),
+        ),
+      )
+      .map((side) => side.slug + (worked.get(side) ?? 0))
+      .join(" ");
   /** The streets of all parts that are up, as one city. */
   function streetsHere() {
     const lives = [...sides].filter(({ life }) => life);
-    const all = <K extends keyof StreetsHere>(key: K) => lives.flatMap(({ life }) => life![key] as unknown[]) as unknown as StreetsHere[K];
+    const all = <K extends Exclude<keyof StreetsHere, "beside">>(key: K) => lives.flatMap(({ life }) => life![key] as unknown[]) as unknown as StreetsHere[K];
     const plan: StreetsHere = { axes: all("axes"), signals: all("signals"), stops: all("stops"), crosswalks: all("crosswalks"), buses: all("buses"), islands: all("islands") };
+    plan.beside = plan.axes.map(([points]) => besides(points, lives));
     const nothing = { takes: () => false, at: () => false, shut: () => false, barred: () => false };
     return { plan, works: together(lives.map(({ life, yards }) => ({ works: yards?.passing() ?? nothing, streets: life!.axes.length }))) };
   }

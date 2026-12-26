@@ -10,7 +10,7 @@ const hooks = registerHooks({
     context.parentURL?.startsWith(root) && /^\.\.?\//.test(path) && !/\.(ts|json)$/.test(path) ? next(path + ".ts", context) : next(path, context),
 });
 const { together } = await import("./app/villeray/works/passing.ts");
-const { streets } = await import("./app/villeray/bustle/streets.ts");
+const { keptLines, laidStreets, streets } = await import("./app/villeray/bustle/streets.ts");
 const { across, Skyline } = await import("./app/villeray/skyline.ts");
 const { wholeGround } = await import("./app/villeray/wholeGround.ts");
 const { atOnce } = await import("./app/villeray/chores.ts");
@@ -81,4 +81,27 @@ test("a part that goes gives back what nothing else is drawn with", () => {
   const world = new T.Group().add(new T.Mesh(common, stone));
   atOnce(letGoOf(render, new T.Group().add(new T.Mesh(shape, paint), new T.Mesh(common, brick)), world, () => [album]));
   assert.deepEqual(gone.sort(), ["brick", "own", "paint", "shape"]);
+});
+
+test("when another part of the city comes up, only the streets that it touches look for a clear way again", () => {
+  const axis = (x, z) => [[[x, z], [x + 90, z]], 5, 5, 6, 84, 0, 0];
+  const axes = [axis(0, 0), axis(0, 200), axis(0, 400)];
+  const cars = [[40, 1.8], [40, 201.8]];
+  let looks = [];
+  const parked = (x, z, room) => {
+    looks.push(z);
+    return cars.some(([u, v]) => Math.hypot(u - x, v - z) < 1.5 + room);
+  };
+  const lines = keptLines();
+  const lay = (beside, kept) => atOnce(laidStreets({ axes, signals: [], stops: [], beside }, parked, undefined, kept));
+  lay(["a", "a", "a"], lines);
+  assert.ok(looks.length);
+  looks = [];
+  lay(["a", "a", "a"], lines);
+  assert.equal(looks.length, 0);
+  cars.push([60, 401.8]);
+  const now = lay(["a", "a", "a b"], lines);
+  assert.ok(looks.length && looks.every((z) => z > 390));
+  const paths = ({ lanes }) => lanes.map(({ drive, ride }) => [drive, ride]);
+  assert.deepEqual(paths(now), paths(lay(["a", "a", "a b"])));
 });
