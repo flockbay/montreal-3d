@@ -58,17 +58,30 @@ test("signs at a crossing on the edge know the streets and stops on both sides",
   assert.equal(alone.names[0].flags[1].way, undefined);
 });
 
+/** How high the snow lies around a place 50 m along the first street, on its right (1) or left (-1). */
+const banks = (data, side = 1) => {
+  let made;
+  const group = winterStreets(data, () => 0, () => [], () => false, { value: 1 }, {}, false, { give: (_, chore) => (made = [...chore]) });
+  group.focus(-50, 0);
+  assert.ok(made);
+  const { array } = group.children[0].geometry.attributes.position;
+  let high = 0;
+  for (let i = 0; i < array.length; i += 3) if (Math.abs(array[i] + 50) < 2 && array[i + 2] * side > 0 && array[i + 2] * side < 8) high = Math.max(high, array[i + 1]);
+  return high;
+};
+
+test("no snow bank lies where another street runs right beside, also one of the next map", () => {
+  const beside = (z) => road([-100, z], [0, z]);
+  assert.ok(banks(life, 1) > 0.1 && banks(life, -1) > 0.1);
+  for (const data of [{ ...life, axes: [ours[0], beside(9)] }, { ...life, axes: [ours[0]], others: [beside(9)] }]) {
+    assert.ok(banks(data, 1) < 0.02);
+    assert.ok(banks(data, -1) > 0.1, "the other side keeps its bank");
+  }
+  // Two metres of kerbed median between the roadways keep theirs.
+  assert.ok(banks({ ...life, axes: [ours[0]], others: [beside(12.05)] }, 1) > 0.1);
+});
+
 test("the snow bank leaves a bus stop of the other side free", () => {
-  const banks = (data) => {
-    let made;
-    const group = winterStreets(data, () => 0, () => [], () => false, { value: 1 }, {}, false, { give: (_, chore) => (made = [...chore]) });
-    group.focus(-50, 0);
-    assert.ok(made);
-    const { array } = group.children[0].geometry.attributes.position;
-    let high = 0;
-    for (let i = 0; i < array.length; i += 3) if (Math.abs(array[i] + 50) < 2 && array[i + 2] > 0) high = Math.max(high, array[i + 1]);
-    return high;
-  };
   const other = { ...beyond, buses: [[-50, 6, 0, 0]] };
   assert.ok(banks(life) > 0.1);
   assert.ok(banks(withBeyond(life, other)) < 0.02);

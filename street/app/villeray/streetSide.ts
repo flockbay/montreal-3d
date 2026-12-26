@@ -263,7 +263,7 @@ export function streetSide(
     ];
     const cleared = cars!;
     winter = winterStreets(
-      withBeyond(life, around),
+      { ...withBeyond(life, around), others: around.axes },
       ground,
       (x, z) =>
         cleared
