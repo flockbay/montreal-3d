@@ -8,6 +8,7 @@ import type { Car, carFleet } from "./cars";
 import { outfit, type Outfit, type Wiring } from "./streetOutfit";
 import { signFaces } from "./placards";
 import { signPlan, type Wayside } from "./signPosts";
+import { nothingBeyond, withBeyond, type Beyond } from "./beyond";
 import { roadworks, type Surface } from "./roadworks";
 import type { pavingScans } from "../paving";
 import type { Reflections } from "./reflections";
@@ -53,8 +54,6 @@ export type StreetStage = {
   park(cars: Car[]): Promise<{ cars: Fleet; numbers: number[] }>;
   /** The light of all street lamps. */
   lamps: CityLamps;
-  /** Whether another part of the city has some of these permits at work. The city lists those on a shared street for both. */
-  atWork(permits: string[], here: string): boolean;
   /** The height of the ground where no detailed map is. */
   outer(x: number, z: number): number;
   changed(shadows: boolean): void;
@@ -114,6 +113,7 @@ export function streetSide(
     yards: Worksites | undefined,
     lit: ReturnType<CityLamps["join"]> | undefined,
     solid: Life | undefined,
+    beyond: Beyond | undefined,
     cars: Fleet | undefined;
   let numbers: number[] = [],
     restless: number[] = [],
@@ -151,11 +151,12 @@ export function streetSide(
   /** The works of the snowy or of the green streets, once they are set up. Says whether they are others than before. */
   async function dress(wintry: boolean, spared: (car: number) => boolean) {
     snowy = wintry;
-    if (!solid || !cars) return false;
+    if (!solid || !cars || !beyond) return false;
     if (!known.has(wintry)) {
-      const raised = covers(solid.islands.map(([kerb]) => [kerb]));
+      const all = withBeyond(solid, beyond);
+      const raised = covers(all.islands.map(([kerb]) => [kerb]));
       const where = { base: plot.base, origin: areas[0].origin, boroughs: plot.area.boroughs };
-      known.set(wintry, worksOf(wintry, solid.axes, names, raised, where, zone, signal, [...uprights(solid), ...trees.map(([x, z]): Upright => [x, z, 0.3])]));
+      known.set(wintry, worksOf(wintry, solid.axes, names, raised, where, zone, signal, [...uprights(all), ...[...trees, ...beyond.trees].map(([x, z]): Upright => [x, z, 0.3])], beyond));
     }
     const now = await known.get(wintry)!;
     if (!yards) {
@@ -170,8 +171,8 @@ export function streetSide(
     }
     if (signal.aborted || snowy !== wintry || listed === now) return false;
     listed = now;
-    working = now.sites.filter(({ site }) => !stage.atWork(site.permits.map(({ permit }) => permit.id), plot.slug));
-    yards.show(working);
+    working = now.sites;
+    yards.show(working, now.closed);
     town?.fence(yards.walls());
     const { fleet } = cars;
     // Those that made way for the other season's works stand in their places again first.
@@ -191,10 +192,11 @@ export function streetSide(
     return true;
   }
   async function load() {
-    const [file, faces, sights] = await Promise.all([
+    const [file, faces, sights, around] = await Promise.all([
       fetch(plot.base + "/district/streetlife.bin", { signal }),
       signFaces(plot.base, phone, signal),
       perhaps(plot.base + "/signs/wayside.bin", signal).then((found): Wayside => found ?? { signs: [], boards: [], lines: [] }),
+      perhaps(plot.base + "/district/beyond.bin", signal).then((found): Beyond => found ?? nothingBeyond()),
     ]);
     if (!file.ok) return;
     const life: Life = await unpacked(file);
@@ -225,7 +227,8 @@ export function streetSide(
     ({ cars, numbers } = await stage.park(free));
     restless = numbers.filter((_, i) => free[i][5]);
     signal.throwIfAborted();
-    const plan = signPlan(life, sights);
+    const plan = signPlan(life, sights, around);
+    const drives = [...cuts, ...around.cuts.map(({ axis, span }): Cut => ({ axis: new T.Vector4(...axis), span: new T.Vector4(...span) }))];
     things = outfit(life, { faces, plan }, ground, snow, mirror, phone, work, crossings);
     rented = bikeShare(stations, ground, snow, mirror, phone);
     pumps = forecourts(fuelStations, (x, z) => (detailed(x, z) ? ground : stage.outer)(x, z), detailed, snow, mirror, phone, work);
@@ -260,7 +263,7 @@ export function streetSide(
     ];
     const cleared = cars!;
     winter = winterStreets(
-      life,
+      withBeyond(life, around),
       ground,
       (x, z) =>
         cleared
@@ -269,7 +272,7 @@ export function streetSide(
       (x, z) =>
         onGround(x, z, 0.3, (s) => s.winter) ||
         onEntrance(x, z) ||
-        cuts.some(({ axis, span }) => {
+        drives.some(({ axis, span }) => {
           const u = (x - axis.x) * axis.z + (z - axis.y) * axis.w,
             v = (z - axis.y) * axis.z - (x - axis.x) * axis.w;
           return (
@@ -311,6 +314,7 @@ export function streetSide(
     lit = stage.lamps.join(life.lamps, fuelStations.flatMap(lightsOf));
     lit.spill(spilled);
     solid = { ...life, signs: plan.posts };
+    beyond = around;
     if (view) follow(view);
     changed(true);
     return { bikes: bikeStands(life, stations), posts: uprights(life) };
@@ -414,8 +418,6 @@ export function streetSide(
     rentals: (breaker: Breaker) => rented?.breakables(breaker),
     /** What a car can knock over at the fuel stations, once they are there. */
     fuel: (breaker: Breaker) => pumps?.breakables(breaker),
-    /** The numbers of the permits that are at work here. */
-    permits: () => working.flatMap(({ site }) => site.permits.map(({ permit }) => permit.id)),
     /** The fences around the works in the streets. */
     worksites: (breaker: Breaker) => yards?.breakables(breaker),
     /** Puts the fences of the works in the way of those who drive on this map, now and as they change. */

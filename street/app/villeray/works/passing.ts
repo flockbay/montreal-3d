@@ -6,11 +6,11 @@ import { inSite, onSite, overWalk, type Worksite } from "./setup.ts";
 export const nearTo = (sites: readonly Worksite[], x: number, z: number, room: number) =>
   sites.filter((w) => Math.abs(w.x - x) < w.reach + 14 + room && Math.abs(w.z - z) < w.reach + 14 + room);
 
-/** What works do to the cars, bicycles and people who pass. */
-export function passing(sites: readonly Worksite[]): Works {
+/** What works do to the cars, bicycles and people who pass, with the streets that works on another map close. */
+export function passing(sites: readonly Worksite[], elsewhere: readonly number[] = []): Works {
   const blocks = new Map<number, Worksite[]>();
   for (const w of sites) blocks.set(w.site.axis, [...(blocks.get(w.site.axis) ?? []), w]);
-  const closed = new Set(sites.flatMap((w) => w.site.blocks));
+  const closed = new Set([...elsewhere, ...sites.flatMap((w) => w.site.blocks)]);
   return {
     takes: (x, z, room) =>
       nearTo(sites, x, z, room).some(({ site }) => {

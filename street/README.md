@@ -47,6 +47,8 @@ An area needs its district, streets, forest, ground pictures and surroundings. I
 
 Someone who walks or drives over the border of another built area goes on there with the same car, speed, camera, keys, hour, season and radio (`arrival.ts`). The page never holds two areas: it keeps the last picture as a veil that names the neighbourhood, lets go of the whole scene and its graphics context, and opens the next. The files are fetched, still packed, from 300 m before the border (`neighbours.ts`, `files.ts`).
 
+What an area draws from its streets depends on a few things over its edge: the other arms of a crossing for the one-way arrows and the tabs below stop signs, bus stops and driveways that a snow bank leaves free, streets and permits for the street works. `node beyond.mjs`, part of the build after `plots.mjs`, collects them from the finished files of the other areas in `district/beyond.bin`, some 13 kB for each area (`beyond.ts` lists what it holds). So a street looks the same whether or not the next area is up. Works stand in the area that has their street. `node --test beyond.test.mjs` compares the signs with one map of the whole city.
+
 ## Build another neighbourhood
 
 `app/villeray/areas.json` lists the neighbourhoods: a slug, the name that visitors see, the name in the city's list of [sociological neighbourhoods](https://donnees.montreal.ca/dataset/quartiers-sociologiques) (`quartier`), its boroughs, the middle of the map in EPSG:2950 (`origin`), where a visit begins and the folder of its files (`base`). With an entry there, one command from the repository root builds everything that the viewer shows of it:

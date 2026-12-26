@@ -4,6 +4,21 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="over-the-edge"></a>
+## 2026-12-26 | What does one area have to know of the next to draw a shared street right?
+
+**Question.** Every street axis is in one file, yet areas come and go while someone drives. Which drawings come out differently alone than on a map of the whole city, and can each area get them right by itself?
+
+**Method.** The sign plan and the street works ran for Villeray and La Petite-Patrie alone, and again with the axes, stops and permits of both. [`beyond.mjs`](street/beyond.mjs) then wrote for each area what lies over its edge (streets within 150 m, things within 40 m), and both ran a third time.
+
+**Result.** For Villeray and La Petite-Patrie: name posts with a wrong or missing arrow 13 and 22, then 0. Plates that hang the wrong way 8 and 20, then 0. Missing tabs below stop signs 3 and 3, then 0. Of the summer's permits one more is shown, and two moved to a nearer block of the street that they name. Each stands in one area. In winter nothing moved. The files take 13 kB each. Wheel tracks, slush and paint were right already.
+
+**Counterexample.** With more streets in view, a closure of one block of Jean-Talon ran on for six: it turned around at Saint-Hubert and came back along the other roadway. The order of the streets in the file decided it. A stretch now goes straight on and never turns back.
+
+**Limits.** Rented bicycles and fuel stations over the edge count only while their area is up. None stands on a street of the other area today.
+
+**Next test.** Three areas that meet at one crossing.
+
 <a id="another-neighbourhood"></a>
 ## 2026-12-26 | Does what was worked out for Villeray build another neighbourhood from open data alone?
 
