@@ -129,9 +129,16 @@ type Planting = {
   height: number;
   trunk: number;
   model: number;
-  /** Two leaf colours, and the share of its leaves that the plant has when not 1. */
-  tints: (season: Season) => [T.Color, T.Color, number?];
-  bark: T.Color;
+  /** The colours of its kind, and what makes this one a little different. */
+  dye: Dye;
+  n: number;
+  lift: number;
+};
+/** The colours that all plants of a kind share. There are tens of thousands of plants and few kinds. */
+type Dye = {
+  /** Two leaf colours of plant `n`, and the share of its leaves that it has when not 1. */
+  leaves: (n: number, season: Season, lift: number) => [T.Color, T.Color, number?];
+  bark: (n: number) => T.Color;
 };
 /** How a plant stands or lies: its foot, shares of its height and width, and its lean as in the shader. */
 export type Pose = { x: number; y: number; z: number; tall: number; wide: number; lean: [number, number] };
@@ -156,6 +163,24 @@ const [apple, lilac, cedar, poplar] = [
   "Thuja occidentalis",
   "Populus nigra Fastigiata",
 ].map(profile);
+const wild = new WeakMap<ReturnType<typeof profile>, Dye>();
+function unnamedDye(kind: ReturnType<typeof profile>) {
+  let dye = wild.get(kind);
+  if (!dye) {
+    const bark = new T.Color(kind.bark).offsetHSL(0, -0.03, -0.01);
+    dye = {
+      leaves(n, season, lift) {
+        const both = leafColors(kind, n, season);
+        both[0].offsetHSL(0, 0, lift);
+        both[1].offsetHSL(0, 0, lift);
+        return both;
+      },
+      bark: () => bark,
+    };
+    wild.set(kind, dye);
+  }
+  return dye;
+}
 /** A tree known only by its place, size and, from the photograph, how bright its crown is. */
 function unnamed(
   x: number,
@@ -178,7 +203,6 @@ function unnamed(
         ? apple
         : lilac
       : planted[dice % planted.length]);
-  const lift = T.MathUtils.clamp((bright - 100) / 900, -0.035, 0.035);
   return {
     x,
     y,
@@ -187,13 +211,9 @@ function unnamed(
     height: tall,
     trunk: trunkRadius(8 + radius * 7),
     model: modelOf(kind.form, ageOf(radius, tall), dice),
-    tints: (season) => {
-      const both = leafColors(kind, n, season);
-      both[0].offsetHSL(0, 0, lift);
-      both[1].offsetHSL(0, 0, lift);
-      return both;
-    },
-    bark: new T.Color(kind.bark).offsetHSL(0, -0.03, -0.01),
+    dye: unnamedDye(kind),
+    n,
+    lift: T.MathUtils.clamp((bright - 100) / 900, -0.035, 0.035),
   };
 }
 
@@ -212,7 +232,7 @@ function register(plants: Planting[], lonely = false) {
     );
     table.set([p.x, p.y, p.z, (i * 2.39996) % 6.2831853], i * stride);
     table.set([p.radius, p.height, leaf, p.trunk], i * stride + 4);
-    table.set(p.bark.toArray(), i * stride + 14);
+    table.set(p.dye.bark(p.n).toArray(), i * stride + 14);
     pages.set([...pageOf(p.model), lonely ? 1 : 0], i * 3);
   });
   const rows = new T.InstancedInterleavedBuffer(table, stride);
@@ -223,7 +243,7 @@ function register(plants: Planting[], lonely = false) {
     pages: new T.InstancedBufferAttribute(pages, 3),
     dye(season: Season) {
       plants.forEach((p, i) => {
-        const [a, b, full = 1] = p.tints(season);
+        const [a, b, full = 1] = p.dye.leaves(p.n, season, p.lift);
         a.toArray(table, i * stride + 8);
         b.toArray(table, i * stride + 11);
         table[i * stride + 17] = season === "winter" && !evergreen(p.model) ? 0 : full;
@@ -262,7 +282,14 @@ export function gardens(
   shared.middle.value.set(
     ...((phone ? [17, 19.5] : [25, 28]) as [number, number]),
   );
-  const kinds = forest.species.map(([latin]) => profile(latin));
+  const kinds = forest.species.map(([latin]) => {
+    const kind = profile(latin);
+    const dye: Dye = {
+      leaves: (n, season) => leafColors(kind, n, season),
+      bark: (n) => new T.Color(kind.bark).offsetHSL(0, -0.03, 0.05 * Math.sin(n * 7)),
+    };
+    return { form: kind.form, dye };
+  });
   const plants: Planting[] = data.trees.map(([x, z], i) => {
     const [species, diameter, , , tall, wide] = forest.records[i];
     const kind = kinds[species];
@@ -274,12 +301,9 @@ export function gardens(
       height: tall,
       trunk: trunkRadius(diameter),
       model: modelOf(kind.form, ageOf(wide, tall), i),
-      tints: (season) => leafColors(kind, i, season),
-      bark: new T.Color(kind.bark).offsetHSL(
-        0,
-        -0.03,
-        0.05 * Math.sin(i * 7),
-      ),
+      dye: kind.dye,
+      n: i,
+      lift: 0,
     };
   });
   const spruces = siteSpruces();
@@ -302,25 +326,9 @@ export function gardens(
   ];
   const flowers = ["#d9b9cb", "#b85a66", "#d99b34", "#9a86c6", "#e9e2c4"];
   const stems = new T.Color("#5b4a3b");
-  const low = (
-    x: number,
-    y: number,
-    z: number,
-    radius: number,
-    tall: number,
-    model: number,
-    n: number,
-    bloom?: string,
-  ): Planting => ({
-    x,
-    y,
-    z,
-    radius,
-    height: tall,
-    trunk: 0.013,
-    model,
-    bark: stems,
-    tints(season) {
+  const lowDye = (bloom?: string): Dye => ({
+    bark: () => stems,
+    leaves(n, season) {
       const first = new T.Color(greens[n % greens.length]).offsetHSL(
         0,
         0,
@@ -335,6 +343,29 @@ export function gardens(
           : first.clone().offsetHSL(-0.01, 0.02, 0.05);
       return [first, second];
     },
+  });
+  const green = lowDye(),
+    blooming = flowers.map((bloom) => lowDye(bloom));
+  const low = (
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+    tall: number,
+    model: number,
+    n: number,
+    dye = green,
+  ): Planting => ({
+    x,
+    y,
+    z,
+    radius,
+    height: tall,
+    trunk: 0.013,
+    model,
+    dye,
+    n,
+    lift: 0,
   });
   forest.beds.forEach(([x, z, angle, w], i) => {
     const n = Math.ceil(w / 0.55);
@@ -354,7 +385,7 @@ export function gardens(
           tall,
           modelOf("shrub", "young", i + j),
           i * 3 + (j % 2),
-          i % 3 === 1 ? flowers[(i * 17) % 5] : undefined,
+          i % 3 === 1 ? blooming[(i * 17) % 5] : undefined,
         ),
       );
     }
@@ -556,7 +587,7 @@ export function gardens(
       season === "autumn"
         ? plants.map((p, i) => {
             if (!sheds[i]) return;
-            const [a, b, full = 1] = p.tints(season);
+            const [a, b, full = 1] = p.dye.leaves(p.n, season, p.lift);
             return { x: p.x, z: p.z, radius: p.radius, lost: 1.7 - full, colors: [a, b] };
           })
         : [],
@@ -596,7 +627,7 @@ export function gardens(
   }
   /** What someone who runs into a plant has to know. */
   function plantAt(i: number) {
-    const { x, y, z, height, radius, trunk, bark } = plants[i];
+    const { x, y, z, height, radius, trunk } = plants[i];
     const at = i * stride;
     return {
       x,
@@ -605,7 +636,7 @@ export function gardens(
       height,
       radius,
       trunk,
-      bark,
+      bark: new T.Color().fromArray(table, at + 14),
       leaves: [8, 11].map((k) => new T.Color().fromArray(table, at + k)) as [T.Color, T.Color],
       /** The share of its leaves that it has now. */
       full: table[at + 17],
