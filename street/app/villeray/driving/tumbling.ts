@@ -39,17 +39,19 @@ export function placed({ at, turn: [x, y, z, w] }: Pick<Piece, "at" | "turn">, [
 
 /**
  * Sends a piece flying before a car. What was hit low turns over the bonnet, and what stood to one
- * side of the car flies off to that side.
+ * side of the car flies off to that side. What weighs a lot, in tonnes, is only shoved along.
  */
-export function launch(p: Piece, by: Body, hard: number, luck: () => number = Math.random) {
-  const pace = Math.hypot(by.vx, by.vz) || 1,
-    [ux, uz] = [by.vx / pace, by.vz / pace];
+export function launch(p: Piece, by: Body, hard: number, luck: () => number = Math.random, weight = 0) {
+  const speed = Math.hypot(by.vx, by.vz) || 1,
+    [ux, uz] = [by.vx / speed, by.vz / speed],
+    light = 1 / (1 + (weight * 9) ** 2),
+    pace = speed * (0.35 + 0.65 * light);
   const aside = ux * (p.at[2] - by.z) - uz * (p.at[0] - by.x),
     push = Math.sign(aside || luck() - 0.5) * (0.4 + pace * 0.13) * (0.5 + luck()),
     ahead = pace * (0.72 + 0.5 * luck());
-  p.speed = [ux * ahead - uz * push, Math.min(5.5, 0.5 + hard * 0.2 * (0.5 + luck())), uz * ahead + ux * push];
+  p.speed = [ux * ahead - uz * push, Math.min(5.5, 0.5 + hard * 0.2 * (0.5 + luck())) * light, uz * ahead + ux * push];
   // Its top falls towards the car, and it turns a little around the upright.
-  const over = Math.min(9, 0.8 + pace * 0.32) * (0.5 + luck());
+  const over = Math.min(9, 0.8 + pace * 0.32) * (0.5 + luck()) * light;
   p.spin = [-uz * over, (luck() - 0.5) * Math.min(7, pace * 0.5), ux * over];
   // The faster half of the pieces is only grazed.
   if (luck() < 0.4) p.spin = [-p.spin[0] * 0.6, p.spin[1], -p.spin[2] * 0.6];

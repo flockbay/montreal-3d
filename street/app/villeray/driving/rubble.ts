@@ -177,8 +177,8 @@ export function rubble(
     drop(lot: Lot) {
       lot.heap.drop(lot);
     },
-    /** Sends a part flying before the car that broke it. `heading` is the way its length runs. */
-    fling(part: Part, heading: number, { by, hard }: Pick<Broken, "by" | "hard">, lively = 1) {
+    /** Sends a part flying before the car that broke it. `heading` is the way its length runs, `weight` is in tonnes. */
+    fling(part: Part, heading: number, { by, hard }: Pick<Broken, "by" | "hard">, lively = 1, weight = 0) {
       const laid = lay(part);
       if (!laid) return;
       const { lot, shape } = laid;
@@ -207,7 +207,7 @@ export function rubble(
       for (let i = 0; i < points.length; i++) points[i] -= middle[i % 3];
       const [u, y, w] = middle,
         body: Piece = piece([u * c + w * s, y, -u * s + w * c], half, heading);
-      launch(body, by, hard, luck);
+      launch(body, by, hard, luck, weight);
       for (let i = 0; i < 3; i++) body.spin[i] *= lively;
       if (moving.length >= most) settle(moving[0]);
       const one: Motion = {

@@ -158,7 +158,8 @@ export function breaker(rubble: Rubble, luck: () => number = Math.random) {
       gone.set(thing.key, thing);
       const parts = thing.parts();
       thing.show(false);
-      for (const part of parts) rubble.fling(part, thing.heading, one);
+      const weight = strengths[one.frail.stuff].weight / parts.length;
+      for (const part of parts) rubble.fling(part, thing.heading, one, 1, weight);
     },
     /** Has a mast fall over, and throws about what hung on it. */
     uproot(thing: Tall & { heading: number; hung: () => Part[] }, one: Broken) {
