@@ -43,7 +43,7 @@ import { covers, type DrivenTown } from "./driving/town";
 import { light, lightThings, tumble, type Light, type Spot, type StreetThing } from "./driving/loose";
 import type { Body } from "./driving/car";
 import { bikeShare } from "./stations";
-import { crowds, onGround } from "./stationPlan";
+import { crowds, onGround, stations } from "./stationPlan";
 import { forecourts } from "./fuel";
 import { carsAtPumps, fuelStations, lightsOf, onEntrance, onForecourt } from "./fuelPlan";
 import { bring, fileOf } from "./files";
@@ -53,6 +53,7 @@ import { worksOf, type SeasonWorks } from "./works/season";
 import { crews, type Crews } from "./works/crew";
 import type { Job } from "./works/setup";
 import { worksites, type Worksites } from "./works/worksites";
+import { zone } from "./zone";
 import type { Named } from "./works/places";
 
 /** What the player puts on when it snows. */
@@ -264,7 +265,7 @@ export function streetLife(
     if (!solid || !cars) return;
     if (!known.has(winter)) {
       const raised = covers(solid.islands.map(([kerb]) => [kerb]));
-      known.set(winter, worksOf(winter, solid.axes, names, raised, area, signal, [...uprights(solid), ...trees.map(([x, z]): Upright => [x, z, 0.3])]));
+      known.set(winter, worksOf(winter, solid.axes, names, raised, area, zone, signal, [...uprights(solid), ...trees.map(([x, z]): Upright => [x, z, 0.3])]));
     }
     const now = await known.get(winter)!;
     if (!yards) {
@@ -385,8 +386,8 @@ export function streetLife(
     }
     const plan = signPlan(life, sights);
     things = outfit(life, { faces, plan }, ground, snow, mirror, phone, work, crossings);
-    rented = bikeShare(ground, snow, mirror, phone);
-    pumps = forecourts((x, z) => (detailed(x, z) ? ground : outer)(x, z), detailed, snow, mirror, phone, work);
+    rented = bikeShare(stations, ground, snow, mirror, phone);
+    pumps = forecourts(fuelStations, (x, z) => (detailed(x, z) ? ground : outer)(x, z), detailed, snow, mirror, phone, work);
     const base = (
       rows: number[][],
       long: number,

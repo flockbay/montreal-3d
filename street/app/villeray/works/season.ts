@@ -1,6 +1,6 @@
 import type { Surface } from "../roadworks";
 import { onGround } from "../stationPlan.ts";
-import { zone } from "../zone.ts";
+import type { ZoneOutline } from "../zone.ts";
 import { bring } from "../files.ts";
 import { worksFor } from "./feed.ts";
 import { aroundPosts, layout, type Worksite } from "./setup.ts";
@@ -22,6 +22,7 @@ export async function worksOf(
   names: readonly Named[],
   raised: (x: number, z: number) => boolean,
   area: Pick<Area, "base" | "origin" | "boroughs">,
+  zone: Pick<ZoneOutline, "away">,
   signal: AbortSignal,
   /** Trees, lamps and whatever else stays where it is. */
   posts: readonly Upright[] = [],

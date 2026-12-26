@@ -10,6 +10,7 @@ import { pavementHeight, sidewalkGeometry, sidewalksAround, type Level } from ".
 import { pitGeometry, pitsAround, treePits } from "./treePits";
 import { bikeColors, type Streets } from "./curb";
 import * as T from "three";
+import { boxOf } from "./grid.ts";
 import { emptySurface } from "./empty";
 import { easel, Pictures } from "./pictures.ts";
 import { markLawns } from "./yardLawns.ts";
@@ -64,7 +65,7 @@ export function pavement(
   const sidewalk = new T.Mesh(emptySurface(), concrete);
   const snow = { value: 0 };
   const grassTint = { value: new T.Color() };
-  const ground = land(material.map!, lawn, grassTint, snow, refresh);
+  const ground = land(material.map!, lawn, grassTint, snow, refresh, boxOf(data.heights));
   const cover = ground.cover.value;
   // Grass grows wild around the pond, if there is one.
   const nowhere = 1e6,
@@ -77,7 +78,7 @@ export function pavement(
     new T.Vector4(px0 - 3, pz0 - 3, px1 + 3, pz1 + 3),
     phone,
   );
-  const yard = yardMaterials(scans, lawn, cover, snow, grassTint, refresh);
+  const yard = yardMaterials(scans, lawn, cover, ground.mapBox, snow, grassTint, refresh);
   const courts = new T.Mesh(
     emptySurface(),
     new T.MeshLambertMaterial({ side: T.DoubleSide }),

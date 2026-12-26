@@ -1,13 +1,10 @@
 import * as T from "three";
+import { cellsOf, middleOf, step, type Heights } from "./grid.ts";
 
-const columns = 512,
-  rows = 448,
-  stride = columns + 1,
-  step = 8,
-  span = 32;
+const span = 32;
 
 /** The corners of a square of `wide` by `high` cells of the grid. */
-function cells(wide: number, high: number) {
+function cells(wide: number, high: number, stride: number) {
   const index = new Uint32Array(wide * high * 6);
   let at = 0;
   for (let j = 0; j < high; j++)
@@ -28,20 +25,23 @@ function cells(wide: number, high: number) {
  * The ground in tiles that share one grid. Each reads it from its own first corner on, so the
  * same short list of corners serves them all.
  */
-export function terrainTiles(heights: number[]) {
+export function terrainTiles(heights: Heights) {
+  const [columns, rows] = cellsOf(heights),
+    [east, south] = middleOf(heights),
+    stride = columns + 1;
   const count = stride * (rows + 1);
   const position = new Float32Array(count * 3),
     uv = new Float32Array(count * 2);
   for (let j = 0, k = 0; j <= rows; j++)
     for (let i = 0; i <= columns; i++, k++) {
-      position[3 * k] = (i - columns / 2) * step;
+      position[3 * k] = east + (i - columns / 2) * step;
       position[3 * k + 1] = heights[k] / 100;
-      position[3 * k + 2] = (j - rows / 2) * step;
+      position[3 * k + 2] = south + (j - rows / 2) * step;
       uv[2 * k] = i / columns;
       uv[2 * k + 1] = 1 - j / rows;
     }
   // Normals at the edges of a tile use the faces from both sides.
-  const whole = new T.BufferGeometry().setIndex(new T.BufferAttribute(cells(columns, rows), 1));
+  const whole = new T.BufferGeometry().setIndex(new T.BufferAttribute(cells(columns, rows, stride), 1));
   whole.setAttribute("position", new T.BufferAttribute(position, 3));
   whole.computeVertexNormals();
   const shared = {
@@ -49,7 +49,7 @@ export function terrainTiles(heights: number[]) {
     uv: new T.InterleavedBuffer(uv, 2),
     normal: new T.InterleavedBuffer(whole.attributes.normal.array as Float32Array, 3),
   };
-  const corners = new T.BufferAttribute(Uint16Array.from(cells(span, span)), 1);
+  const corners = new T.BufferAttribute(Uint16Array.from(cells(span, span, stride)), 1);
   const tiles: T.BufferGeometry[] = [];
   const point = new T.Vector3();
   for (let z = 0; z < rows; z += span)

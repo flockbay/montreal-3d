@@ -7,3 +7,4 @@ next-env.d.ts
 .vercel/
 public/district/
 public/areas/*/district/
+public/plots/

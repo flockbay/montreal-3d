@@ -26,7 +26,7 @@ export async function outskirts(
   pause: () => Promise<unknown>,
 ) {
   const { data, fields, render, paths, sky, light, phone, work } = stage;
-  const monuments = landmarks(data, render, phone, paths.snow, carve, changed);
+  const monuments = landmarks(data, models.sites, render, phone, paths.snow, carve, changed);
   await pause();
   const park =
     fields &&

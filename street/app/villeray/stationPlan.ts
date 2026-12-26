@@ -17,11 +17,13 @@ export type Station = {
   summer: boolean;
   winter: boolean;
 };
-/** The stations of the area. */
+/** The stations of every area that is up. */
 export let stations: readonly Station[] = [];
-/** Puts the stations of an area in the place of those of another. */
-export function dock(rows: readonly Station[] = []) {
-  stations = rows;
+const docked = new Map<string, readonly Station[]>();
+/** Notes the stations of an area beside those of the others. Without a list it has none any more. */
+export function dock(area: string, rows: readonly Station[] = []) {
+  docked.set(area, rows);
+  stations = [...docked.values()].flat();
 }
 
 /** Metres along the row for a dock, the pay station and the poster, as neighbourhood/bixi.py has them. */
@@ -94,12 +96,16 @@ export function crowds(x: number, z: number, heading: number) {
 }
 
 /** Points along every row, for whoever keeps the view of a station open. */
-export const stationPoints = () =>
-  stations.flatMap((s) => layout(s).docks.filter((_, i) => !(i % 3) || i === s.docks - 1).map(([x, z]) => [x, z]));
+export const stationPoints = (among: readonly Station[] = stations) =>
+  among.flatMap((s) => layout(s).docks.filter((_, i) => !(i % 3) || i === s.docks - 1).map(([x, z]) => [x, z]));
 
 /** What stops a car, while the station is there. */
-export function* stationPosts(winter: () => boolean, frail: (part: StationPart) => Frail | undefined = () => undefined): Generator<Post> {
-  for (const [n, s] of stations.entries()) {
+export function* stationPosts(
+  winter: () => boolean,
+  frail: (part: StationPart) => Frail | undefined = () => undefined,
+  among: readonly Station[] = stations,
+): Generator<Post> {
+  for (const [n, s] of among.entries()) {
     const here = s.summer && s.winter ? undefined : () => winter() === s.winter;
     const { panel, kiosk, docks } = layout(s);
     const post = ([x, z]: readonly [number, number, ...unknown[]], ahead: number, radius: number, gives?: Frail): Post => [

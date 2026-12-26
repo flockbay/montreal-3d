@@ -29,6 +29,28 @@ export const areaOf = (search: string) => {
 /** How far places move between the maps of two areas: add it to a place in the first. */
 export const shiftOf = (from: Area, to: Area): Point => [from.origin[0] - to.origin[0], to.origin[1] - from.origin[1]];
 
+/**
+ * A part of the city that the page puts up and takes down as one. Its files count their metres from
+ * the origin of the first area, as everything on the page does.
+ */
+export type Plot = {
+  slug: string;
+  area: Area;
+  /** The folder of its files, below the root of the site. */
+  base: string;
+  /** Its middle in the one frame, and its size. */
+  middle: Point;
+  size: Point;
+};
+export const plotOf = (area: Area): Plot => ({
+  slug: area.slug,
+  area,
+  base: area === areas[0] ? area.base : `/plots/${area.slug}`,
+  middle: shiftOf(area, areas[0]),
+  size: area.size,
+});
+export const plots: readonly Plot[] = areas.map(plotOf);
+
 /** What someone wrote down about an area, apart from its map. Whatever is missing is not there. */
 export type Facts = {
   area: Area;
@@ -37,15 +59,28 @@ export type Facts = {
   fuelStations?: FuelList;
 };
 const lists = ["zone", "bixiStations", "fuelStations"] as const;
-/** Fetches what is known about an area. */
-export async function factsOf(area: Area, read: (path: string) => Promise<unknown>): Promise<Facts> {
-  const found = await Promise.all(lists.map((name) => read(`${area.base}/place/${name}.json`).catch(() => undefined)));
+/** Fetches what is known about an area, from the folder of its files or of its plot. */
+export async function factsOf(area: Area, read: (path: string) => Promise<unknown>, base = area.base): Promise<Facts> {
+  const found = await Promise.all(lists.map((name) => read(`${base}/place/${name}.json`).catch(() => undefined)));
   return { area, ...Object.fromEntries(lists.map((name, i) => [name, found[i]])) };
 }
-/** Everything here is about this area from now on. A page and each of its workers has one at a time. */
-export async function settleIn({ area, zone, bixiStations, fuelStations }: Facts) {
-  modelHere(await modelsOf(area.slug));
-  outlineHere(area, zone);
-  dock(bixiStations);
-  openFuel(fuelStations);
+const up = new Set<string>();
+/** From now on the stations of an area count wherever someone asks about a place. */
+export function comeIn({ area, bixiStations, fuelStations }: Facts) {
+  up.add(area.slug);
+  dock(area.slug, bixiStations);
+  openFuel(area.slug, fuelStations);
+}
+/** An area is taken down. */
+export function goOut(slug: string) {
+  up.delete(slug);
+  dock(slug);
+  openFuel(slug);
+}
+/** Everything here is about this area alone from now on, as in a worker or a build. */
+export async function settleIn(facts: Facts) {
+  modelHere(await modelsOf(facts.area.slug));
+  outlineHere(facts.area, facts.zone);
+  for (const slug of [...up]) goOut(slug);
+  comeIn(facts);
 }
