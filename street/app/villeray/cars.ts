@@ -831,6 +831,8 @@ export async function carFleet(
       geometry.setAttribute("look", ajar.at[1]);
       geometry.setDrawRange(mesh.geometry.drawRange.start, mesh.geometry.drawRange.count);
       geometry.instanceCount = 1;
+      // Its empty places are gone from memory by the time a door opens, so nothing can be measured then.
+      geometry.boundingSphere = new T.Sphere();
       const material = mirror.use((mesh.material as T.MeshPhysicalMaterial).clone());
       const uniforms = {
         ...levels[0].uniforms,
