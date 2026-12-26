@@ -10,6 +10,7 @@ import cv2 as cv
 import numpy as np
 
 from neighbourhood import house_blocks
+from neighbourhood.block_architect import DOORS
 from neighbourhood.house_overlay import draw as overlay
 from neighbourhood.house_colour import lab, painted
 from neighbourhood.house_reader import MAYBE, NUMBER, ask, choice, many, photos, picture, text, thing
@@ -345,7 +346,7 @@ def fit(plan, trim, x, height, eye, doors):
     for c in trim["covers"]:
         depth = max(0.25, min(3, c["depth_m"]))
         middle = x((c["left"] + c["right"]) / 2)
-        if not l <= middle <= r:
+        if not l - 10 <= middle <= r + 10:
             continue
         under = [d for d in plan["decks"] if d[4] != "low" and d[0] - 40 < middle < d[1] + 40]
         front = [forward(eye, (x(v) - 200) / 100, (860 - height(c["front_y"])) / 100, depth) for v in (c["left"], c["right"])]
@@ -362,6 +363,9 @@ def fit(plan, trim, x, height, eye, doors):
         tip = 860 - 100 * forward(eye, (middle - 200) / 100, (860 - height(c["wall_y"])) / 100, depth)[1]
         rise = max(0, min(170, y - (tip if c["kind"] == "gable" else height(c["wall_y"]))))
         a, b = max(l - 12, a), min(r + 12, b)
+        if c["over"] == "door":
+            # A basement door is drawn taller than it shows, and its cover hangs above it.
+            y = min([y, *(o[2] - 6 for o in plan["openings"] if o[0] in DOORS and o[2] >= g - 150 and a < (o[1] + o[3]) / 2 < b)])
         if c["kind"] == "gable":
             rise = min(rise, round(STEEPEST * (b - a)))
         if b - a < 50 or y < t - 120 or y > g - 150:
@@ -370,6 +374,10 @@ def fit(plan, trim, x, height, eye, doors):
             left=a, right=b, y=y, depth=round(depth * 100), rise=rise, kind=c["kind"],
             color=c["color"], postColor=c["post_color"],
         )
+        bay = house_blocks.bay_at(plan, middle, y)
+        # Measured from the main wall, a cover reaches past the section it hangs on.
+        if bay and bay["left"] - 20 <= a and b <= bay["right"] + 20 and cover["depth"] < bay["projection"] + 30:
+            cover["start"] = bay["projection"]
         if c["posts"]:
             cover["floor"] = deck[2] if deck else next(
                 (d[2] for d in plan["decks"] if d[4] == "low" and d[0] < middle < d[1]), g

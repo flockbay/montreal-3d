@@ -114,6 +114,29 @@ class HouseTrimTest(unittest.TestCase):
         self.assertGreater(bay["gable"]["eave"] - bay["gable"]["top"], 40)
         self.assertFalse(plan.get("roofline", {}).get("steps"))
 
+    def test_a_cover_over_a_basement_door_hangs_above_it(self):
+        door = opening("b", "solid_door", "entrance", 3, 4, -0.1, 1, 0)
+        cover = dict(over="door", kind="gable", left=px(2.8), right=px(4.2), wall_y=py(1.5), front_y=py(1.05), depth_m=0.5,
+                     posts=False, color="#eeeeee", post_color="#ffffff")
+        plan, _ = drawn(dict(covers=[cover]), openings=[door])
+        (made,), (low,) = plan["covers"], plan["openings"]
+        self.assertEqual(made["y"], low[2] - 6)
+        self.assertNotIn("covers", drawn(dict(covers=[cover]))[0])
+
+    def test_a_cover_on_a_projecting_section_starts_at_its_front(self):
+        section = dict(left=px(2), right=px(6), top=py(8), projection_m=0.8, color="#804030")
+        def start(left, right, depth=0.5):
+            cover = dict(over="door", kind="flat", left=px(left), right=px(right), wall_y=py(2.6), front_y=py(2.5), depth_m=depth,
+                         posts=False, color="#eeeeee", post_color="#ffffff")
+            plan, _ = drawn(dict(projecting=[section], covers=[cover]))
+            return plan["covers"][0].get("start")
+
+        self.assertEqual(start(3, 5), 80)
+        # A roof wider than the section hangs on the wall beside it.
+        self.assertIsNone(start(1, 7))
+        # One that reaches well past the section was measured from the wall beside it too.
+        self.assertIsNone(start(3, 5, 1.5))
+
     def test_slender_piers_over_a_cornice_are_its_finials(self):
         def colours(edge, *widths):
             piers = [dict(x=px(2 + i), width=px(w) - px(0), top=py(8.6)) for i, w in enumerate(widths)]
