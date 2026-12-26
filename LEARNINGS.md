@@ -12,7 +12,7 @@ Forty Rocketbox people replace sixteen, from children to elders, each with a pos
 - *Outcome.* Looked at from three metres in summer and winter, on a desktop and at 390 px. Moving 56 people takes 0.2 ms at the median and 1.4 ms at p95 on the mini. The pictures and shapes weigh 4.2 MB for a desktop and 2.8 MB for a phone, loaded once someone drives.
 - *Counterexample.* Greying every elder painted a grey patch on a bald man and grey strands on a blond head. The dark hair painted on the scalp is now told from skin, and fair heads keep their colour.
 - *Lesson.* Dyes, coats and belongings on few bodies gave more variety for each megabyte than more bodies would. A look from three metres in the real street found what line-ups in an empty scene did not: feet that hung above a stair, and a walker who squeezed through a conversation.
-- *Limits.* Coats are the body made thicker, so a long skirt under one stays narrow. There is no wheelchair: the library has no motion for it. The gait of the dogs is drawn, not recorded. The mix of people is a judgement, not a census.
+- *Limits.* Coats are the body made thicker, so a long skirt under one stays narrow. There is no wheelchair: the library has no motion for it. Raised front walks are not known as floors, so the feet of someone on the stairs behind one sink a little into it. The gait of the dogs is drawn, not recorded. The mix of people is a judgement, not a census.
 - *Next test.* Someone who lives in Villeray looks at ten people and says who does not belong.
 <a id="things-that-give-way"></a>
 ## 2026-12-25 | What can a car still drive through, and what should break instead?

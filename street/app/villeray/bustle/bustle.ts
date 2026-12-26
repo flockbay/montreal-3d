@@ -204,11 +204,11 @@ export function bustle(
     return { lane, s };
   }
   /** Someone new at a place, who does not look like those nearby. Gives their number. */
-  function meet(x: number, z: number, ages: readonly Persona["age"][] = ["teen", "adult", "adult", "elder"]) {
+  function meet(x: number, z: number, ages: readonly Persona["age"][] = ["teen", "adult", "adult", "elder"], sits = false) {
     const near = new Map<number, number>();
     for (const w of people.all)
       if (Math.hypot(w.x - x, w.z - z) < 60) near.set(w.who, (near.get(w.who) ?? 0) + 1);
-    const [{ shape }] = outdoors(shapes!, ages)
+    const [{ shape }] = outdoors(shapes!, ages, sits)
       .map((shape) => ({ shape, seen: (near.get(shape) ?? 0) + luck() * 0.9 }))
       .sort((a, b) => a.seen - b.seen);
     const slot = nextSlot++;
@@ -327,7 +327,7 @@ export function bustle(
     const stay = (name: string, spot: Point, heading: number, rest: Move, high?: number) => {
       let w = waiting.get(name);
       if (!w) {
-        const { slot, shape } = meet(...spot);
+        const { slot, shape } = meet(...spot, undefined, rest === "sit");
         w = people.post(slot, shape, spot, heading, rest);
         w.gone = luck() * 20;
         looks.get(slot)!.high = high;

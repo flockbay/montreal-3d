@@ -419,7 +419,8 @@ const { kennel } = await import("./app/villeray/bustle/dogs.ts");
 const { benches, stoops } = await import("./app/villeray/bustle/seats.ts");
 const { bearing } = await import("./app/villeray/bustle/bearing.ts");
 const { movesFrom } = await import("./app/villeray/bustle/moves.ts");
-const { cast, persona } = await import("./app/villeray/bustle/persona.ts");
+const { cast, outdoors, persona } = await import("./app/villeray/bustle/persona.ts");
+const { floors } = await import("./app/villeray/onfoot/floors.ts");
 const unzipped = (name) => {
   const packed = gunzipSync(readFileSync("public/people/" + name));
   return packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.length);
@@ -776,4 +777,17 @@ test("people sit on benches and on the steps of stairs, looking out", () => {
   const seats = stoops([step(0.9, 0), step(0.7, 0.26), step(0.5, 0.52), step(0.3, 0.78), [0.5, 0.3, 0, 0, 4, 0, 4, 1.5, 0, 1.5]], () => 0);
   assert.equal(seats.length, 1);
   assert.ok(Math.abs(seats[0].z - 0.65) < 1e-9 && Math.abs(-Math.sin(seats[0].heading) - 1) < 1e-9);
+  // The feet rest on a raised walk before the stairs.
+  const treads = floors(() => 0),
+    laid = [step(0.86, 0), step(0.68, 0.26), step(0.48, 0.52), [0.24, 0, -1, 0.78, 2, 0.78, 2, 4, -1, 4]];
+  treads.lay(laid);
+  const [above, ...more] = stoops(laid, treads.under);
+  assert.equal(more.length, 0);
+  assert.ok(Math.abs(above.y - 0.22) < 1e-9 && Math.abs(above.z - 0.39) < 1e-9);
+});
+
+test("nobody in a long robe sits down", () => {
+  const seated = outdoors(shapes, ["teen", "adult", "elder"], true).map((n) => shapes[n].name);
+  assert.ok(seated.length > 30 && !seated.includes("Male_Adult_17") && !seated.includes("Female_Adult_06"));
+  assert.ok(outdoors(shapes, ["adult"]).some((n) => shapes[n].name === "Male_Adult_17"));
 });

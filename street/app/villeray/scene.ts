@@ -1363,7 +1363,7 @@ export async function start(
         crew.floors(i, j).then(
           (found) => {
             treads.lay(found);
-            sat.push(...stoops(found, (x, z) => roads!.level(x, z)));
+            sat.push(...stoops(found, treads.under));
           },
           () => trodden.delete(key),
         );

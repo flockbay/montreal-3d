@@ -16,6 +16,8 @@ type Kind = {
   wrapped?: boolean;
   /** Fair or white hair already, which is not made grey. */
   fair?: boolean;
+  /** A robe to below the knees, which does not fold over a seat. */
+  robe?: boolean;
   /** Has a beard, and may wear a turban. */
   bearded?: boolean;
 };
@@ -24,7 +26,7 @@ export const cast: Record<string, Kind> = {
   Female_Adult_02: { sex: "f", age: "adult", bare: true },
   Female_Adult_03: { sex: "f", age: "adult" },
   Female_Adult_05: { sex: "f", age: "adult" },
-  Female_Adult_06: { sex: "f", age: "adult", hatted: true, wrapped: true },
+  Female_Adult_06: { sex: "f", age: "adult", hatted: true, wrapped: true, robe: true },
   Female_Adult_07: { sex: "f", age: "adult", suit: true },
   Female_Adult_08: { sex: "f", age: "adult" },
   Female_Adult_09: { sex: "f", age: "adult", suit: true },
@@ -51,7 +53,7 @@ export const cast: Record<string, Kind> = {
   Male_Adult_14: { sex: "m", age: "elder", suit: true },
   Male_Adult_15: { sex: "m", age: "adult", hatted: true, own: true },
   Male_Adult_16: { sex: "m", age: "teen" },
-  Male_Adult_17: { sex: "m", age: "adult", bearded: true, own: true },
+  Male_Adult_17: { sex: "m", age: "adult", bearded: true, own: true, robe: true },
   Male_Adult_18: { sex: "m", age: "teen", hatted: true, suit: true },
   Business_Male_04: { sex: "m", age: "elder", suit: true },
   Business_Male_07: { sex: "m", age: "elder" },
@@ -114,9 +116,9 @@ export function dice(seed: number) {
   };
 }
 
-/** Who may go out in a season, by their numbers among the shapes. */
-export const outdoors = (shapes: readonly Pick<Shape, "name">[], ages: readonly Kind["age"][]) =>
-  shapes.flatMap(({ name }, n) => (ages.includes(cast[name].age) ? [n] : []));
+/** Who may be met, to sit or to walk, by their numbers among the shapes. */
+export const outdoors = (shapes: readonly Pick<Shape, "name">[], ages: readonly Kind["age"][], sits = false) =>
+  shapes.flatMap(({ name }, n) => (ages.includes(cast[name].age) && !(sits && cast[name].robe) ? [n] : []));
 
 /** Someone with a look, a gait and belongings of their own, which follow from a number. */
 export function persona(
