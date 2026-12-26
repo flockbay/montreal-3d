@@ -924,7 +924,7 @@ export default function Viewer() {
         </svg>
         <div>
           <h1>Montréal 3D</h1>
-          <small>
+          <small data-long={area.name.length > 10 || undefined}>
             <span className={s.here}>{area.name}</span> <Clock canvas={canvas} scene={scene} />
           </small>
         </div>

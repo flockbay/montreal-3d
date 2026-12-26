@@ -402,6 +402,17 @@
   .brand h1 {
     font-size: 22px;
   }
+  /* A long name leaves the buttons beside it their room. */
+  .brand small[data-long] {
+    display: flex;
+    max-width: calc(100vw - 236px);
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+  .brand small[data-long] .here {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 @media (max-width: 350px) {
   .tools button,
