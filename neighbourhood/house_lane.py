@@ -105,7 +105,12 @@ def true_lanes(homes, roofs):
     homes = list(homes)
     found = lanes(homes, roofs)
     for key, house, reading in homes:
-        own = own_lane(house, reading, roofs.get(house["name"]))
+        roof = roofs.get(house["name"])
+        own = own_lane(house, reading, roof)
+        if not roof:
+            # A tower behind its wider base has two roofs for the laser. The map's height counts when all else agrees with it.
+            mapped = own_lane(house, reading, house.get("height"))
+            own = mapped if mapped and mapped[1] else own
         if own and (key not in found or own[1] and max(own[0] / found[key], found[key] / own[0]) > AGREE):
             found[key] = own[0]
     return found
