@@ -382,14 +382,14 @@ const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`district/${na
 const real = read("streetlife"),
   called = read("streets").names;
 const raised = covers(real.islands.map(([kerb]) => [kerb]));
-for (const [season, least] of [["summer", 60], ["winter", 6]])
+for (const season of ["summer", "winter"])
   test(`the ${season}'s real works stand in their streets, and the traffic keeps clear of them`, () => {
     const listed = JSON.parse(readFileSync(new URL(`place/${season}.json`, files)));
     const { sites, left } = sitesOf(listed, real.axes, called, (x, z) => zone.away(x, z) < 0, (x, z, room) => onGround(x, z, room, (s) => s[season]), raised);
     for (const s of sites)
       for (let u = s.from; u <= s.to; u++)
         for (let d = s.inner + 0.2; d < s.outer; d += 0.4) assert.ok(!raised(...axisPoint(s.points, u, offOf(s, d))), s.id);
-    assert.ok(sites.length >= least, `${sites.length}`);
+    assert.ok(sites.length >= listed.permits.length * 0.6, `${sites.length} of ${listed.permits.length}`);
     assert.ok(left.length < listed.permits.length * 0.2, `${left.length} left`);
     const known = streetNames(real.axes, called).plain;
     for (const s of sites) for (const { impact } of s.permits) assert.equal(known[s.axis], plainName(impact.street));

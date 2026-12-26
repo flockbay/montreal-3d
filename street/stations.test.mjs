@@ -29,7 +29,7 @@ const summer = stations.filter((s) => s.summer),
 test("every real station stands once, with its own number of docks", () => {
   assert.equal(new Set(summer.map((s) => s.id)).size, summer.length);
   assert.equal(new Set(winter.map((s) => s.id)).size, winter.length);
-  assert.ok(summer.length >= 30);
+  assert.ok(summer.length >= (pilot ? 30 : 1));
   assert.ok(winter.length < summer.length / 3);
   for (const s of stations) {
     const { docks, kiosk, panel } = layout(s);

@@ -41,8 +41,8 @@ const read = (name) =>
     ),
   );
 const life = read("streetlife");
-/** How many streets there are, beside the first area, where the counts below were taken. */
-const share = life.axes.length / 679;
+/** Metres of streets. */
+const roads = life.axes.reduce((sum, [points]) => sum + points.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0), 0);
 
 const packed = (name) => {
   const pack = gunzipSync(
@@ -392,7 +392,7 @@ test("cars along a street are parked the way the traffic beside them drives", ()
     along++;
     if (agree < 0) against.push([x, z]);
   }
-  assert.ok(along > 13000 * share, `${along} cars along the streets`);
+  assert.ok(along > 0.09 * roads, `${along} cars along ${roads} m of streets`);
   assert.deepEqual(against, []);
 });
 
@@ -429,7 +429,7 @@ test("no two cars overlap", () => {
 });
 
 test("street data points at things that exist", () => {
-  assert.ok(life.cars.length > 15000 * share);
+  assert.ok(life.cars.length > 0.12 * roads, `${life.cars.length} cars, ${roads} m of streets`);
   for (const car of life.cars) assert.ok(models[car[3]]);
   for (const wire of life.wires) {
     assert.ok(life.poles[wire[0]]);
@@ -527,7 +527,8 @@ test("cycle lanes move the traffic lanes, and no car stands in one", () => {
       }
     }
   }
-  assert.ok(paths > 60);
+  const mapped = life.axes.filter(([, , , a, , , , , bikes]) => bikes && a !== null).length;
+  assert.ok(paths > mapped / 3, `${paths} beside ${mapped} streets`);
 });
 
 test("a lamp that was knocked over flickers twice, goes out for good, and its glass is dark", () => {
