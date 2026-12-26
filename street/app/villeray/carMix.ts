@@ -14,8 +14,8 @@ export const mix: Record<string, Record<string, number>> = {
 };
 /** How many of a thousand cars on the road are one of these instead. None of them fits a bay. */
 export const onTheRoad: Record<string, number> = {
-  bus: 70,
-  boxtruck: 30,
+  bus: 60,
+  boxtruck: 22,
   police: 14,
   schoolbus: 12,
   garbage: 8,
@@ -45,5 +45,6 @@ export const liveries: Record<string, { body: string; coat: string; beacons?: "r
   police: { body: "#eceeef", coat: "#12336e", beacons: "both" },
   ambulance: { body: "#e8c21a", coat: "#e9ecee", beacons: "red" },
   firetruck: { body: "#a30d0d", coat: "#e9ecee", beacons: "red" },
+  boxtruck: { body: "#e3e5e4", coat: "#e3e5e4" },
   garbage: { body: "#17573a", coat: "#e4e6e6" },
 };
