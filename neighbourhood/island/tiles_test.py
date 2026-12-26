@@ -42,6 +42,12 @@ class Tiles(unittest.TestCase):
         with self.assertRaises(ValueError):
             tiles.packed({"colour": [1]})
 
+    def test_no_pillar_stands_on_a_roadway(self):
+        deck = np.array([[0, 0, 8, 7], [30, 0, 8, 7], [60, 0, 8, 7.0]])
+        roads = sh.STRtree([sh.box(26, 2, 34, 50)])
+        self.assertEqual(tiles.over_road(deck, 12, roads).tolist(), [False, True, False])
+        self.assertEqual(tiles.over_road(deck, 3, roads).tolist(), [False, False, False])
+
     def test_ground_is_joined_and_clipped(self):
         box = sh.box(0, 0, 512, 512)
         count, x, z = tiles.ground_lists(np.array([sh.box(-50, 10, 100, 20), sh.box(100, 10, 700, 20)]), box, (0, 512), 10, 0.2, 2)
