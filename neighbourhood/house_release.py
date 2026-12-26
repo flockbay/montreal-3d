@@ -118,6 +118,10 @@ def without_slivers(d):
 
 def sections(rows, roof):
     """Give every front its own height where several share one mapped roof."""
+    for d in rows:
+        # A home kept from an earlier release carries its share of a division made for other homes.
+        for share in ("upper", "remaining", "levels"):
+            d.pop(share, None)
     plain = [{k: v for k, v in d.items() if k != "survey"} for d in rows]
     # A balcony roof in the city's outline is no room, so the shell ends at the brick behind it.
     outline = remaining = footprint([d for d in rows if d.get("covered")], roof)
