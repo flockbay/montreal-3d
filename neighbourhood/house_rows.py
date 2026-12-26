@@ -72,9 +72,9 @@ def scattered(names, checked, folders):
     return with_walls(faces, chosen, roofs)
 
 
-def with_walls(faces, chosen, roofs):
+def with_walls(faces, chosen, roofs, pieces=None):
     """Each front with its cameras, followed by the other walls of the same home."""
-    pieces = lot_pieces()
+    pieces = lot_pieces() if pieces is None else pieces
     rows = []
     for face, (work, check) in zip(faces, chosen, strict=True):
         rows.append({**face, "views": work, "reserved": check})
