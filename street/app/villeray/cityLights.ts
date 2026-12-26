@@ -76,9 +76,11 @@ float beamOn( vec3 p, out vec3 way ) {
   vec3 to = p - beamFrom.xyz;
   float ahead = dot( to, beamAim.xyz );
   way = -normalize( to );
-  if ( ahead < .05 ) return 0.;
   vec2 right = normalize( vec2( -beamAim.z, beamAim.x ) );
-  float side = dot( to.xz, right ), up = ( to.y - beamAim.y * ahead ) / ahead;
+  float side = dot( to.xz, right );
+  // Behind the lamps, far aside and far away nothing of it is left to see.
+  if ( ahead < .05 || ahead > 160. || abs( side ) > 2. + 1.8 * ahead ) return 0.;
+  float up = ( to.y - beamAim.y * ahead ) / ahead;
   float turn = ( abs( side ) - beamAim.w ) / ahead;
   float edge = up - clamp( side / ahead * .27, 0., .045 );
   float under = 1. - smoothstep( -.016, .012, edge );
@@ -146,6 +148,12 @@ T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replac
   "#if defined( RE_IndirectDiffuse )",
   /* glsl */ `
 #if defined( RE_Direct )
+#ifdef STANDARD
+  // On rough things the gloss of a lamp cannot be told from the rest, and costs more than all else here.
+  #define CITY_DIRECT if ( material.roughness > .7 ) reflectedLight.directDiffuse += saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseContribution ); else RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+#else
+  #define CITY_DIRECT RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+#endif
 vec3 lampBounce = vec3( 0. );
 if ( nightNow.x + beamFrom.w > 0. ) {
   vec3 cityPlace = cameraPosition + ( vec4( geometryPosition, 0. ) * viewMatrix ).xyz;
@@ -155,7 +163,7 @@ if ( nightNow.x + beamFrom.w > 0. ) {
     if ( strong > .0005 ) {
       directLight.direction = ( viewMatrix * vec4( flow / strong, 0. ) ).xyz;
       directLight.color = lampColour * ( strong * nightNow.x * LAMP_POWER );
-      RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      CITY_DIRECT
       // The road and the fronts give some of it back, and lamps on all sides shade less than one.
       lampBounce = lampColour * ( strong * nightNow.x * LAMP_POWER * .2 );
     }
@@ -167,7 +175,7 @@ if ( nightNow.x + beamFrom.w > 0. ) {
       // Rough asphalt sends back more of a beam that skims it than a flat plane would.
       directLight.direction = normalize( ( viewMatrix * vec4( way + vec3( 0., .1, 0. ), 0. ) ).xyz );
       directLight.color = vec3( 1., .93, .82 ) * beam;
-      RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      CITY_DIRECT
     }
   }
 }
