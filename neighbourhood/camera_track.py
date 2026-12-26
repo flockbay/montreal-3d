@@ -7,6 +7,7 @@ and the panoramas themselves are used.
 
 import json
 import math
+import os
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
@@ -30,6 +31,11 @@ BAND = 8  # rows above and below the predicted roofline
 WINDOW = 7  # frames sharing one offset
 SUPPORT = 0.012
 LEND = 15000  # milliseconds between a photo and the one it borrows from
+
+
+def workers(usual):
+    """Processes that may run at once. WORKERS=<n> lowers it on a busy machine."""
+    return min(usual, int(os.environ.get("WORKERS", usual)))
 
 
 @lru_cache(1)
@@ -165,7 +171,7 @@ def load():
 def offsets(records, paths, wanted=None):
     """Offset in metres (along, across), turn in degrees and its support, per panorama."""
     roofs, found = load(), {}
-    with ProcessPoolExecutor(8) as pool:
+    with ProcessPoolExecutor(workers(8)) as pool:
         for frames in drives(records):
             if len(frames) < 4 or (wanted and not wanted & {f["id"] for f in frames}):
                 continue

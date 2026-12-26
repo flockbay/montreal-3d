@@ -1,5 +1,7 @@
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
 import cv2 as cv
 import numpy as np
@@ -71,6 +73,20 @@ class HouseViewsTest(unittest.TestCase):
         good, lost = {"id": "good"}, {"id": "lost"}
         self.assertEqual(hv.trusted([lost, good], records), [good])
         self.assertEqual(hv.trusted([lost], records), [lost])
+
+    def test_only_the_photos_listed_for_a_home_serve_it(self):
+        near = [{"id": f"p{i}"} for i in range(9)]
+        self.assertEqual(hv.preferred(near, {"p1", "p3", "p4"}), [near[1], near[3], near[4]])
+        self.assertEqual(hv.preferred(near, set()), near)
+
+    def test_every_photo_serves_a_home_whose_listed_ones_miss_it(self):
+        near = [{"id": f"p{i}"} for i in range(9)]
+        self.assertEqual(hv.preferred(near, {"p1", "gone", "lost"}), near)
+
+    def test_later_steps_read_the_camera_places_the_pictures_were_cut_with(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / hv.CAMERAS).write_text(json.dumps({"a": {"shift": [3, 0]}}))
+            self.assertEqual(hv.cameras(Path(folder), {}, {"a"}), {"a": {"shift": [3, 0]}})
 
     def test_a_drive_without_a_steady_lean_keeps_its_records(self):
         records = {f"u{i}": frame(i, 30, 0) for i in range(24)}

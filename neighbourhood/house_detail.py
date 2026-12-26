@@ -74,8 +74,7 @@ def crops(root, out, paths, only=None):
     near = {i for _, shots in wanted.values() for i in shots.values()}
     if not near:
         return
-    # Neighbouring photos correct a camera's tilt and place, so every record takes part.
-    placed = house_views.located(house_views.oriented(paths), paths, near)
+    placed = house_views.cameras(root, paths, near)
     with ProcessPoolExecutor(5) as pool:
         jobs = [
             pool.submit(

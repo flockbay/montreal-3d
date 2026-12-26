@@ -64,12 +64,12 @@ def records(ids, key):
         return {k: v for found in pool.map(batch, parts) for k, v in found.items()}
 
 
-def fetch(meta, out, key):
+def fetch(meta, out, key, free=FREE):
     """Save one photo at full size beside its record. The record comes last, so half a photo never counts."""
     photo, note = out / f"{meta['id']}.jpg", out / f"{meta['id']}.json"
     if note.exists() and photo.exists():
         return False
-    if shutil.disk_usage(out).free < FREE * 1e9:
+    if shutil.disk_usage(out).free < free * 1e9:
         raise OSError("The disk is nearly full")
     found = json.loads(get(f"{API}/{meta['id']}?fields=thumb_original_url", key))
     photo.write_bytes(get(found["thumb_original_url"]))
@@ -77,17 +77,18 @@ def fetch(meta, out, key):
     return True
 
 
-def download(metas, out, key, workers=6):
+def download(metas, out, key, workers=6, free=FREE):
     out.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(workers) as pool:
-        return sum(pool.map(lambda m: fetch(m, out, key), metas))
+        return sum(pool.map(lambda m: fetch(m, out, key, free), metas))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ids", type=Path, help="one photo id a line")
     parser.add_argument("out", type=Path)
+    parser.add_argument("--free", type=float, default=FREE, help="gigabytes to leave untouched on the disk")
     args = parser.parse_args()
     secret = token()
     wanted = records(args.ids.read_text().split(), secret)
-    print(download(wanted.values(), args.out, secret), "new of", len(wanted))
+    print(download(wanted.values(), args.out, secret, free=args.free), "new of", len(wanted))

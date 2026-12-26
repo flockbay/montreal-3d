@@ -16,7 +16,7 @@ from neighbourhood import photo_match
 from neighbourhood.blind_inputs import DISTRICT, inventory
 from neighbourhood.blind_planes import frame
 from neighbourhood.camera_mounts import remounted
-from neighbourhood.camera_track import lent, located
+from neighbourhood.camera_track import lent, located, workers
 from neighbourhood.drive_match import matched
 from neighbourhood.photo_reach import Reach
 from neighbourhood.vision_cameras_pose import consensus as tilt_consensus
@@ -29,8 +29,10 @@ PLANE = 0.45
 STEP = 0.8
 PORCH = 2.6
 BESIDE = 0.2
+FEW = 5  # chosen photos that make the others unnecessary
 ENOUGH = 0.7  # share of the photos that settles which one the others follow
 SHRUNK = 2  # photos are matched at half size
+CAMERAS = "cameras.json"
 ASTRAY = 10  # metres between the solved place of a photo and its GPS that leave both in doubt
 
 
@@ -445,6 +447,22 @@ def trusted(cameras, records):
     return [c for c in cameras if not astray(records[c["id"]])] or cameras
 
 
+def preferred(cameras, listed):
+    """The photos listed for a home, or all in reach where too few of the listed ones turn out to show it."""
+    kept = [c for c in cameras if c["id"] in listed]
+    return kept if len(kept) >= min(FEW, len(cameras), len(listed) or FEW) else cameras
+
+
+def cameras(root, paths, wanted):
+    """Camera records in their measured places, as the pictures of the homes in `root` were cut with."""
+    saved = root / CAMERAS
+    records = json.loads(saved.read_bytes()) if saved.exists() else {}
+    if wanted <= records.keys():
+        return records
+    # Neighbouring photos correct a camera's tilt and place, so every record takes part.
+    return located(oriented(paths), paths, wanted)
+
+
 def run(rows, folders, out, only=None):
     _, paths = inventory(folders)
     groups = {k: w for k, w in houses(rows).items() if not only or k in only}
@@ -452,9 +470,14 @@ def run(rows, folders, out, only=None):
     reach = Reach(records)
     held = {r["reserved"]["id"] for r in rows if r["reserved"]}
     failures = {}
-    views = {k: trusted([c for c in reach.views(w[0]) if c["id"] not in held], records)[:LIMIT] for k, w in groups.items()}
+    views = {
+        k: preferred(
+            trusted([c for c in reach.views(w[0]) if c["id"] not in held], records), {v["id"] for v in w[0]["views"]}
+        )[:LIMIT]
+        for k, w in groups.items()
+    }
     keys = list(groups)
-    with ProcessPoolExecutor(6) as pool:
+    with ProcessPoolExecutor(workers(6)) as pool:
         # A few homes at a time, so their pictures never fill the memory.
         for part in (keys[i : i + 12] for i in range(0, len(keys), 12)):
             jobs = {k: pool.submit(straightened, groups[k], views[k], paths, {c["id"]: records[c["id"]] for c in views[k]}) for k in part}
@@ -464,6 +487,10 @@ def run(rows, folders, out, only=None):
                 except (ValueError, cv.error) as err:
                     failures[k] = str(err)
                     print(k, "failed", err, flush=True)
+    used = {c["id"] for v in views.values() for c in v}
+    saved = out / CAMERAS
+    before = json.loads(saved.read_bytes()) if only and saved.exists() else {}
+    saved.write_text(json.dumps(before | {k: records[k] for k in sorted(used)}))
     record_room(rows, out)
     return failures
 
