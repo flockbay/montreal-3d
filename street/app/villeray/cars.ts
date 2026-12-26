@@ -67,6 +67,22 @@ function numbers(data: Int16Array | Uint16Array, wide: 1 | 4) {
   made.needsUpdate = true;
   return made;
 }
+const listed = (shape: Mesh, into: Uint16Array, from: number) => {
+  into.set(shape.clear, from);
+  into.set(shape.rest, from + shape.clear.length);
+};
+type Laid = { starts: number[]; rows: number };
+/** The pictures of a level with the models that are there. Nothing that lives on sees their numbers. */
+function filled(shapes: (Mesh | undefined)[], spots: Laid, lists: Laid) {
+  const points = new Int16Array(spots.rows * storeWidth * 4),
+    corners = new Uint16Array(lists.rows * storeWidth);
+  shapes.forEach((shape, m) => {
+    if (!shape) return;
+    points.set(shape.vertices, spots.starts[m] * 4);
+    listed(shape, corners, lists.starts[m]);
+  });
+  return { points: shownOnce(numbers(points, 4)), corners: shownOnce(numbers(corners, 1)) };
+}
 /** Every model of a level: its vertices, and which three make each triangle. */
 function shapeStore(models: CarModel[], level: number) {
   const rooms = models.map((m) => m.rooms[level]);
@@ -87,22 +103,7 @@ function shapeStore(models: CarModel[], level: number) {
   };
   const spots = laid((r) => r[0] * 2),
     lists = laid((r) => r[1] + r[2]);
-  const listed = (shape: Mesh, into: Uint16Array, from: number) => {
-    into.set(shape.clear, from);
-    into.set(shape.rest, from + shape.clear.length);
-  };
-  // The numbers stay in here: `parcels` lives as long as the cars, and would hold on to them.
-  function filled() {
-    const points = new Int16Array(spots.rows * storeWidth * 4),
-      corners = new Uint16Array(lists.rows * storeWidth);
-    models.forEach(({ levels }, m) => {
-      if (!levels) return;
-      points.set(levels[level].vertices, spots.starts[m] * 4);
-      listed(levels[level], corners, lists.starts[m]);
-    });
-    return { points: shownOnce(numbers(points, 4)), corners: shownOnce(numbers(corners, 1)) };
-  }
-  const kept = filled(),
+  const kept = filled(models.map(({ levels }) => levels?.[level]), spots, lists),
     begins = spots.starts.map((start) => start / storeWidth),
     lines = lists.starts.map((start) => start / storeWidth);
   return {
