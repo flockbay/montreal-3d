@@ -4,6 +4,61 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="single-photo-homes"></a>
+## 2026-12-26 | How many more homes can be drawn from one or few photos without letting wrong drawings through?
+
+**Question.** In the [test on 50 homes of La Petite-Patrie](#petite-patrie-fifty), 13 of 43 readable homes were held back and three more were refused by judges. Which of these were good readings, and what shared rule tells them from the bad ones?
+
+**Inputs.** The same 50 homes with both models' readings, 260 homes of avenue Christophe-Colomb read by Sonnet afterwards, and Villeray's 3,970 readings (2,907 drawn homes) as a check. New requests: 18 to read four held-back homes a second time, and 40 for Sonnet to judge twenty drawings twice.
+
+**The held-back homes, by cause.**
+
+| Cause | Homes | Now |
+| --- | --- | --- |
+| The camera stood 1.17 to 1.47 times farther than recorded, and no neighbour could tell | 6 | drawn |
+| The home is wider than its mapped wall, and its height is right | 2 | drawn |
+| An end read at a tree trunk, or two halves of neighbouring homes read as one | 3 | held back |
+| The photo lies about half a home off, so it may show the one next door | 2 | held back |
+| Leaves hide most of the front | 2 | held back |
+| A spruce, a moving truck, a cyclist's back | 3 | nothing to read |
+
+Some homes count under two causes, as the two models failed on them differently.
+
+**The seven without a picture** have none that can be used. Four only have a phone that looks down the road. For two, Mapillary's place for the photos and their own GPS are 14 and about 55 m apart. The last one has a single photo, 25 m to the side. Laid out by their GPS, four photos of 5984-5986 rue Saint-André show a street corner.
+
+**What changed for every home.**
+
+- **Scale.** A home without neighbours on the same drive takes its scale from three measures of its own: mapped width, surveyed roof and the usual height of its doors. The middle one counts, or two that agree within 12%. A home with neighbours leaves their scale only when all three agree with each other and not with them. On Villeray the middle measure is more than 10% off the neighbours' scale in 8% of homes, against 20% for the recorded distance.
+- **Next door.** A home whose photo lies more than 0.45 of its width from its mapped place is held back. So is one whose end cuts through both a door or window and a balcony. This second rule finds two readings among all of them, and both are two half homes.
+- **Hidden parts.** Up to a third of the openings may be inferred, from a fifth, where both ends show and the width agrees with the map within 12%. A wall may reach far past the map when both its ends are in the picture.
+- **Bays.** The side windows of a slanted bay are nearly edge-on to the camera and were dropped as slivers. They get the width they have on their own wall.
+- **Gables.** A window over the eaves is not a storey. It now asks for the gable to be measured, and the home waits until it is.
+- **Stairs.** An upper stair that climbs to a door just beside a balcony lands at that door.
+
+**Outcome.**
+
+| | Opus before | Opus now | Sonnet before | Sonnet now |
+| --- | ---: | ---: | ---: | ---: |
+| One photo (10 homes, 4 with a usable picture) | 1 | 3 | 2 | 3 |
+| Two to four (10 homes, 9 with one) | 4 | 6 | 3 | 4 |
+| Five or more (30 homes) | 25 | 28 | 25 | 28 |
+| Drawn, of 43 with a picture | 30 | 37 | 30 | 35 |
+| Of these, wrong against the photo | 2 | 2 | 2 | 2 |
+
+Still wrong and let through: 5855-5865 rue Saint-André with both models (a spiral stair drawn as a long straight one), 6857-6859 rue Chabot with Opus (mostly leaves, layout uncertain) and a shop front that Sonnet invented. Before, one of Opus's two was the stair of 5956-5960 avenue Christophe-Colomb, which now lands at its door. Of the twenty drawings that Sonnet judged twice (recovered, or refused before), it also refuses Opus's 6545-6547 rue des Écores for one arched window and is split over Sonnet's 6595-6597 rue des Écores for its stair. Both look right to the reviewer.
+
+On Christophe-Colomb 19 of 260 homes were held back and 10 are now, once the gables of nine homes are measured.
+
+**Villeray.** Rebuilt in a private folder with these rules, 45 homes come in and 12 go, from 2,907 to 2,940 (the 11 drawn by hand included). 1,169 drawings change, mostly by a few centimetres at the ground: the height moves more than 5% in 86 homes and more than 10% in 34. Eight of the twelve that go may be the home next door.
+
+The stricter width check of this morning would by itself drop four homes. Two were right and are back, 7540-7544 avenue Papineau and 955 rue Jarry Est: their roof, doors and width agree that the camera stood 1.8 and 1.2 times farther away. Two stay out, as their mapped wall is much wider than what is drawn on it: the tower at 502-514 rue Jarry Est stands on a wider base and was stretched by 26%, and 8025-8027 rue Boyer was stretched by 28 to 49%.
+
+**Reading a held-back home again is not a way out.** Four homes were read a second time by Sonnet. Three were held back again. The fourth, two half homes, came back fitted to the marks of the map and passed every check of that moment. The rule about ends that cut through a balcony comes from it.
+
+**Limits.** The reviewer is an Opus agent. The rules were found on these homes, and Christophe-Colomb and Villeray are the only check that they carry over. A photo that lies half a home off cannot be settled by itself, even with 17 aligned photos (6636-6638 rue Chabot).
+
+**Next test.** Match a whole row at once, by party walls, gaps and roof heights, to settle which home a displaced photo shows. Draw spiral stairs.
+
 <a id="petite-patrie-fifty"></a>
 ## 2026-12-26 | Can Sonnet read and judge the homes of another neighbourhood as well as Opus?
 
