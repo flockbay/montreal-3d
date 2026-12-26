@@ -44,6 +44,8 @@ Sonnet made one real mistake: it read two halves of neighbouring homes as one, a
 - A home that the photo shows much narrower than the map is held back. The check never heard about these, and that is where the blank half walls came from. 56 of 3,125 Villeray readings have such a width. Those that no other check on the scale explains will drop out at the next rebuild.
 - Drawn homes and photo credits are kept for each neighbourhood, and another build of the map no longer erases them.
 
+**On the map.** 27 of Opus's homes are in La Petite-Patrie: 22 with five or more photos, 4 with two to four, 1 with a single photo. The generic homes around them borrow differently now, and one more invented rear gallery stands in a lane pole (13 in `leftovers.mjs`, from 12).
+
 **Cost at scale.** 4,945 of 6,574 homes in La Petite-Patrie have at least one photo that should show them. At about $29 of list price for 1% of a week of the plan (measured on 804 homes in Villeray), reading them takes about 43% of a week with Sonnet and 77% with Opus. For 50,000 homes that is about 4 weeks or 8. Judging each home once adds about a sixth to either.
 
 **Limits.** The reviewer is the same model as one of the readers, which can favour Opus in the counts and in the blind look. That balconies at ground level do not count was settled after the readings, for both models alike: neither the counts nor the readings had said so. 50 homes cannot show a difference of a few percent. The share of the plan is an estimate from list prices.
