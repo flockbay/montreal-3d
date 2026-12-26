@@ -446,6 +446,8 @@ export function bustle(
     knockOver(w, "rides", speeds, blow, speed, by);
   }
   const womanly = (slot: number) => lookOf(slot).sex === "f";
+  /** Whether a bicycle can go somewhere. */
+  const rideable = (x: number, z: number) => town.under(x, z) === "road" && !taken(x, z, 0.4) && !town.solid.posted(x, z, 0.4);
   /** Whoever is touched by a fast car is knocked over, and the car feels it. */
   function collide(strikers: readonly Body[], pile?: Pile) {
     for (const b of strikers) {
@@ -526,6 +528,7 @@ export function bustle(
       with: along,
       fall: falls.of(w.slot),
       reel: w.reel,
+      dropped: w.down || w.limps,
       holds: w.limps && w.slot % 2 === 0,
       led: who.age === "child" ? w.mate?.slot : undefined,
     };
@@ -691,24 +694,20 @@ export function bustle(
         }
         others.push(...seenAs(w));
       }
-      falls.advance(dt, people.all, () => {
-        const near: Block[] = [...(ride ? [ride.me] : []), ...(pile?.awake.values() ?? [])];
-        for (const n of dazed.keys()) {
-          if (n === ride?.car || pile?.awake.has(n)) continue;
-          const row = fleet.row(n),
-            [long, wide] = fleet.halves[Math.floor(row[4])];
-          near.push({ x: row[0], z: row[2], heading: row[3], long, wide, vx: 0, vz: 0 });
-        }
-        for (const m of cars.movers) {
-          if (m.kind !== "car") continue;
-          const { x, z, heading, long, wide, pace } = m;
-          near.push({ x, z, heading, long, wide, vx: Math.cos(heading) * pace, vz: -Math.sin(heading) * pace });
-        }
-        return near;
-      });
+      falls.advance(dt, people.all, (u, v) =>
+        fleet.nearby(u, v, 7).map((n): Block => {
+          const [p, , q, heading, model] = fleet.row(n),
+            [long, wide] = fleet.halves[Math.floor(model)],
+            tall = fleet.heights?.[Math.floor(model)];
+          const b = n === ride?.car ? ride.me : pile?.awake.get(n);
+          if (b) return { ...b, tall };
+          const pace = going.get(n)?.pace ?? 0;
+          return { x: p, z: q, heading, long, wide, tall, vx: Math.cos(heading) * pace, vz: -Math.sin(heading) * pace };
+        }),
+      );
       falls.clear((u, y, v) => Math.hypot(u - x, v - z) > 30 && !sees(u, y + 0.4, v, 1));
       for (const m of [...cars.movers])
-        if (m.rider && steer(m, m.rider, threats, dt, chance(m.slot, 3)) && shapes)
+        if (m.rider && steer(m, m.rider, threats, dt, chance(m.slot, 3), rideable) && shapes)
           unseat(m, { vx: Math.cos(m.heading) * m.pace, vz: -Math.sin(m.heading) * m.pace, high: 0.9, up: 0.4 }, 0);
       const gone = cars.advance(dt, others);
       const impatient: Mover[] = [];

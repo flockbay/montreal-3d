@@ -106,7 +106,7 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
       fleet.nearby(walker.me.x, walker.me.z, 7).map((car) => {
         const [x, z, heading, long, wide] = boxOf(car),
           [vx, vz] = doors.speed(car);
-        return { x, z, heading, long, wide, vx, vz };
+        return { x, z, heading, long, wide, tall: fleet.heights?.[Math.floor(fleet.row(car)[4])], vx, vz };
       }),
   };
   function finish() {

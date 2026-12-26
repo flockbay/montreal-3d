@@ -30,7 +30,7 @@ const between = (v: number, most: number) => Math.max(-most, Math.min(most, v));
  * Steers and brakes out of the way of what comes, the way a bicycle can: it moves along its wheels
  * and leans into every bend. Says when the one who rides loses the balance. `nerve` is from 0 to 1.
  */
-export function steer(m: Rolling, b: Balance, threats: readonly Round[], dt: number, nerve: number): boolean {
+export function steer(m: Rolling, b: Balance, threats: readonly Round[], dt: number, nerve: number, free: (x: number, z: number) => boolean = () => true): boolean {
   const c = Math.cos(m.heading),
     s = -Math.sin(m.heading),
     lane = m.heading - b.yaw,
@@ -64,7 +64,15 @@ export function steer(m: Rolling, b: Balance, threats: readonly Round[], dt: num
     need = room - Math.abs(side) + 0.25;
     // Whoever has chosen a side stays with it.
     const way = b.minds > 0 && b.to ? Math.sign(b.to - m.aside) || Math.sign(b.to) : side < -0.05 ? -1 : 1;
-    wish = crossing ? m.aside : between(m.aside + way * need, 3);
+    wish = m.aside;
+    if (crossing) continue;
+    // As far as there is road beside them, a little ahead.
+    for (const far = between(m.aside + way * need, 3); Math.abs(far - wish) > 0.05; ) {
+      const next = wish + between(far - wish, 0.35),
+        off = next - m.aside;
+      if (![0, 2.5].every((on) => free(m.x + lc * on - ls * off, m.z + ls * on + lc * off))) break;
+      wish = next;
+    }
   }
   const late = 0.12 + (1 - nerve) * 0.4;
   if (seen !== undefined) {

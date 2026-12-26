@@ -702,6 +702,20 @@ test("a cyclist only goes where the wheels point, leans, looks back and gets out
   assert.ok(hits <= 5, `${hits} of ${runs} hit`);
 });
 
+test("a cyclist with a row of trees beside the lane stays on the road", () => {
+  const free = (x, z) => z < 1;
+  for (const off of [-0.4, 0, 0.5]) {
+    const m = { x: 0, z: 0, heading: 0, pace: 5, rolled: 0, aside: 0, rider: upright() };
+    for (let t = -2; t < 5; t += 1 / 60) {
+      m.x += Math.cos(m.rider.yaw) * m.pace / 60;
+      m.heading = m.rider.yaw;
+      m.z = m.aside;
+      steer(m, m.rider, [{ x: 7 * t, z: off, radius: 0.9, vx: 7, vz: 0 }], 1 / 60, 0.8, free);
+      assert.ok(m.z < 1.05, `${m.z} m aside`);
+    }
+  }
+});
+
 test("a cyclist who stops puts a foot down", () => {
   const m = { x: 0, z: 0, heading: 0, pace: 0, rolled: 0, aside: 0, rider: upright() };
   for (let t = 0; t < 1; t += 1 / 60) steer(m, m.rider, [], 1 / 60, 0.8);
@@ -860,7 +874,12 @@ test("nobody in a long robe sits down", () => {
 
 /** A car driven at people on purpose, and what becomes of them. */
 function mown(seed, pace, seconds, pick) {
-  const { all, ground } = lively(seed);
+  const { all, ground, fleet } = lively(seed);
+  const drive = () => {
+    me.x += me.vx / 60;
+    me.z += me.vz / 60;
+    fleet.row(0).set([me.x, 0, me.z, me.heading]);
+  };
   all.start(165, 554);
   const me = carBody(165, 554, 0, 2.3, 0.9);
   const wheel = { me, car: 0, pile: undefined };
@@ -885,8 +904,7 @@ function mown(seed, pace, seconds, pick) {
       me.vx *= slower;
       me.vz *= slower;
     }
-    me.x += me.vx / 60;
-    me.z += me.vz / 60;
+    drive();
     for (const f of figures) {
       assert.ok(Number.isFinite(f.x + f.z + f.heading), "somewhere");
       if (f.fall) {
@@ -897,7 +915,7 @@ function mown(seed, pace, seconds, pick) {
     }
     seen.figures = figures;
   }
-  return { ...seen, all, ground, me };
+  return { ...seen, all, ground, me, drive };
 }
 
 test("whoever is hit by a car falls, gets up and walks on shaken", () => {
@@ -922,6 +940,24 @@ test("after a hard hit someone stays on the ground, and others come to help", ()
   assert.ok(near.some(({ move }) => ["crouch", "call", "film", "idle"].includes(move)), near.map((f) => f.move).join());
 });
 
+test("whoever sits in the street is pushed along by the next car, not driven through", () => {
+  const { all, me, drive, figures, knocks } = mown(3, 14, 12, (f) => f.move === "walk" && f.who.age === "adult" && !f.with && !f.led);
+  const { slot } = knocks[0];
+  const victim = () => all.figures().find((f) => f.slot === slot);
+  const { x, z, fall } = victim();
+  assert.equal(fall?.clip, "rise back");
+  Object.assign(me, { x: x - 5, z, heading: 0, vx: 7, vz: 0 });
+  let least = 9;
+  for (let t = 0; t < 1.6; t += 1 / 60) {
+    drive();
+    all.advance(1 / 60, me.x, me.z, { me, car: 0, pile: undefined }, unseen);
+    const v = victim();
+    if (v.fall && !v.fall.clip) least = Math.min(least, v.fall.share);
+  }
+  assert.equal(least, 0, "falls again");
+  assert.ok(figures.length);
+});
+
 test("a player on foot is run down by a car that slides, once, and the others look up", () => {
   const { all, fleet, ground } = lively(3);
   fleet.marks = dents(16);
@@ -943,9 +979,13 @@ test("a player on foot is run down by a car that slides, once, and the others lo
 });
 
 test("a cyclist who is hit falls off, and the bicycle lies in the street", () => {
-  const { knocks, all, fell } = mown(3, 9, 9, (f) => f.move === "ride");
+  const { knocks, all, fell, me } = mown(3, 9, 9, (f) => f.move === "ride");
   const hit = knocks.find(({ what }) => what === "bicycle");
   assert.ok(hit && fell.has(hit.slot));
   const lies = all.bicycles().filter(({ roll }) => Math.abs(roll ?? 0) > 1.2);
   assert.ok(lies.length && Math.hypot(lies[0].x - hit.x, lies[0].z - hit.z) < 14);
+  const c = Math.cos(me.heading),
+    s = -Math.sin(me.heading),
+    [dx, dz] = [lies[0].x - me.x, lies[0].z - me.z];
+  assert.ok(Math.abs(dx * c + dz * s) > me.long || Math.abs(dz * c - dx * s) > me.wide, "lies beside the car");
 });

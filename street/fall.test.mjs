@@ -67,6 +67,30 @@ test("a body rolls over the front of a car instead of through it", () => {
   });
 });
 
+test("nobody who is run over flies high, rides along or ends up inside the car", () => {
+  for (const from of ["stands", "rides"])
+    for (const speed of [6, 9, 13])
+      for (const aside of [-0.6, 0, 0.45])
+        for (const [tall, brakes] of [[1.45, 8], [1.68, 2.5], [2.6, 4]])
+          for (const heading of [0, 1.7]) {
+            const name = `${from} ${speed} m/s ${aside} ${tall} ${heading}`;
+            const car = { x: -2.5, z: aside, heading: 0, long: 2.3, wide: 0.95, tall, vx: speed, vz: 0 };
+            const body = tumble(joints, { ...stood, heading }, from, [0, 0], { vx: speed, vz: 0, high: 0.55 });
+            let highest = 0;
+            run(body, { ...flat, cars: () => [car] }, 7, () => {
+              car.x += car.vx / 60;
+              car.vx = Math.max(0, car.vx - brakes / 60);
+              highest = Math.max(highest, body.middle()[1]);
+            });
+            assert.ok(highest < Math.max(2.1, tall + 0.75), `${name}: ${highest} m high`);
+            assert.ok(body.middle()[1] < 0.45 && body.still > 0.3, `${name}: ends ${body.middle()[1]} m high`);
+            for (let k = 0; k < body.spots.length; k += 3) {
+              const deep = Math.min(car.long - Math.abs(body.spots[k] - car.x), car.wide - Math.abs(body.spots[k + 2] - car.z));
+              assert.ok(deep < 0.12 || body.spots[k + 1] < 0.3, `${name}: ${deep} m inside`);
+            }
+          }
+});
+
 test("the pose of a fallen body has its bones where the body lies", () => {
   const own = worn(moves, shapes[7]);
   const body = tumble(joints, { ...stood, heading: 0.8 }, "rides", [3, 1], { vx: 5, vz: 2, high: 0.8 });

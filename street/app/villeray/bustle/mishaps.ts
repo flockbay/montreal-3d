@@ -60,7 +60,9 @@ function meets(b: Pick<Body, "x" | "z" | "heading" | "long" | "wide" | "vx" | "v
     aside = (b.vz * c - b.vx * s) * Math.sign(v);
   // Someone deep in the box came in by the end that moves.
   const speed = Math.max(p < 1.4 ? ahead : 0, q < 0.45 ? aside : 0);
-  return { speed, ahead, aside };
+  // The nearest way out.
+  const [e, f] = q < p ? [0, Math.sign(v) || 1] : [Math.sign(u) || 1, 0];
+  return { speed, deep: Math.min(p, q), out: [c * e - s * f, s * e + c * f] as const };
 }
 
 /** What happens to people when something runs into them. */
@@ -126,6 +128,8 @@ export function mishaps(
       }
       return;
     }
+    // Whoever is hit while they get up falls again.
+    if (world.cars().some((car) => (meets(car, w.x, w.z, 0.3)?.speed ?? 0) > 1.2)) return void Object.assign(d, { stage: "falls", t: 0 });
     if (d.stage === "rises") {
       const share = shareOf(d);
       if (d.hard && share >= sitting) d.stage = "sits";
@@ -150,10 +154,14 @@ export function mishaps(
     }
     for (const car of cars) {
       const hit = meets(car, b.x, b.z, 0.35);
-      if (!hit || hit.speed < 0.3) continue;
-      if (Math.hypot(b.vx, b.vz) < Math.hypot(car.vx, car.vz)) {
-        b.vx = car.vx * 1.05;
-        b.vz = car.vz * 1.05;
+      if (!hit) continue;
+      const { deep, out } = hit;
+      b.x += out[0] * deep;
+      b.z += out[1] * deep;
+      const into = Math.min(0, (b.vx - car.vx) * out[0] + (b.vz - car.vz) * out[1]);
+      b.vx -= out[0] * into;
+      b.vz -= out[1] * into;
+      if (hit.speed > 0.3 && Math.hypot(b.vx, b.vz) < Math.hypot(car.vx, car.vz)) {
         b.spin += (luck() - 0.5) * 3;
         b.bent = Math.min(1, b.bent + hit.speed * 0.03);
       }
@@ -259,13 +267,9 @@ export function mishaps(
       }
       for (const b of toppled) yield { x: b.x, z: b.z, radius: 0.6, vx: 0, vz: 0, of: b };
     },
-    advance(dt: number, all: Iterable<Walker>, cars: () => readonly Block[]) {
-      if (downs.size || toppled.length) {
-        const near = cars();
-        const world: Obstacles = { ground: level, hold, cars: () => near };
-        for (const d of [...downs.values()]) goOn(d, dt, world);
-        for (const b of toppled) slide(b, dt, near);
-      }
+    advance(dt: number, all: Iterable<Walker>, cars: (x: number, z: number) => readonly Block[]) {
+      for (const d of [...downs.values()]) goOn(d, dt, { ground: level, hold, cars: () => cars(d.w.x, d.w.z) });
+      for (const b of toppled) slide(b, dt, cars(b.x, b.z));
       for (const sight of sights) sight.t += dt;
       for (let i = sights.length - 1; i >= 0; i--) {
         const { victim, t, hard } = sights[i];

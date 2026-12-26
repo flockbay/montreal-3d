@@ -26,6 +26,8 @@ export type Passing = {
   fall?: Fall;
   /** Staggers, pushed this way. */
   reel?: { x: number; z: number; t: number; hard: number };
+  /** Has lost what they held in a hand. */
+  dropped?: boolean;
   /** Holds an arm. */
   holds?: boolean;
   /** How a cyclist keeps upright. */

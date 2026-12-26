@@ -4,7 +4,7 @@ import { turnBetween } from "./path.ts";
 
 type Vec = readonly [x: number, y: number, z: number];
 /** A car as a falling body meets it. */
-export type Block = { x: number; z: number; heading: number; long: number; wide: number; vx: number; vz: number };
+export type Block = { x: number; z: number; heading: number; long: number; wide: number; tall?: number; vx: number; vz: number };
 /** What stops someone who falls. */
 export type Obstacles = {
   ground(x: number, z: number): number;
@@ -27,9 +27,12 @@ const gravity = 9.81,
   /** Clothes on asphalt. */
   rub = 0.72,
   beat = 1 / 90;
-/** How high the front and the roof of a car are. */
-const bonnet = 0.95,
-  roof = 1.45;
+/** How high a car is so far ahead of its middle, as a share of half its length. */
+function topAt(ahead: number, roof: number) {
+  // Vans and buses have a flat face.
+  const bonnet = roof > 1.95 ? roof : roof * 0.64;
+  return bonnet + (roof - bonnet) * Math.max(0, Math.min(1, (0.5 - ahead) / 0.35));
+}
 
 /** Someone who falls: points held together by their bones, with weight, and without any will. */
 export function tumble(
@@ -159,7 +162,11 @@ export function tumble(
     last[k * 3] += dx * share;
     last[k * 3 + 2] += dz * share;
   }
-  function meet(k: number, { x, z, heading, long, wide, vx, vz }: Block) {
+  /** Something lifts a point, but does not throw it up faster than so many metres a second. */
+  function ease(k: number, most: number) {
+    last[k * 3 + 1] = Math.max(last[k * 3 + 1], spots[k * 3 + 1] - most * beat);
+  }
+  function meet(k: number, { x, z, heading, long, wide, tall: roof = 1.45, vx, vz }: Block) {
     const c = Math.cos(heading),
       s = -Math.sin(heading),
       r = girth[k];
@@ -170,11 +177,16 @@ export function tumble(
     const p = long + r - Math.abs(a),
       q = wide + r - Math.abs(b);
     if (p <= 0 || q <= 0) return;
-    const floor = spots[k * 3 + 1] - r - (Math.abs(a) > long * 0.45 ? bonnet : roof) - y;
+    const floor = spots[k * 3 + 1] - r - topAt(a / long, roof) - y;
     if (floor >= 0) return;
     if (-floor < Math.min(p, q) + 0.12) {
       spots[k * 3 + 1] -= floor;
-      return grip(k, Math.min(0.03, -floor) * 0.5, vx * beat, vz * beat);
+      ease(k, 2.4);
+      // Sheet metal is slippery, and roofs are round.
+      const off = Math.sign(b || 1) * 0.05 * beat;
+      last[k * 3] += s * off;
+      last[k * 3 + 2] -= c * off;
+      return grip(k, Math.min(0.03, -floor) * 0.15, vx * beat, vz * beat);
     }
     const [e, f] = q < p ? [0, Math.sign(b) * q] : [Math.sign(a) * p, 0];
     const nx = c * e - s * f,
@@ -228,6 +240,7 @@ export function tumble(
         const low = world.ground(spots[k * 3], spots[k * 3 + 2]) + girth[k] - spots[k * 3 + 1];
         if (low > 0) {
           spots[k * 3 + 1] += low;
+          ease(k, 1.2);
           grip(k, low * rub);
         }
       }

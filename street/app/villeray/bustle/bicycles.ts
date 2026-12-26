@@ -88,7 +88,11 @@ export function bicycles(limit: number) {
         const { rear, front, high, crank: axle } = bicycleHubs;
         [rear, front].forEach((at, k) => {
           own.makeRotationZ(-(rolled / high) % (2 * Math.PI)).setPosition(at, high, 0);
-          if (k && bent) own.premultiply(buckle.makeRotationY(bent * 0.7).setPosition(at - Math.cos(bent * 0.7) * at, 0, Math.sin(bent * 0.7) * at));
+          if (k && bent) {
+            // To the side that lies on top.
+            const by = bent * 0.7 * (roll < 0 ? -1 : 1);
+            own.premultiply(buckle.makeRotationY(by).setPosition(at - Math.cos(by) * at, 0, Math.sin(by) * at));
+          }
           wheel.setMatrixAt(i * 2 + k, all.multiplyMatrices(place, own));
         });
         own

@@ -209,6 +209,7 @@ export function belongings(limit: number) {
           worn(person, "Neck", at).multiply(own.makeTranslation(x + 0.012, y - 0.01, z));
           put(who.scarf ? "scarf" : "hood", at, (who.scarf ?? who.hood)!);
         }
+        const calls = move === "phone" || move === "call" || move === "film";
         const seated = move === "sit" || move === "ride";
         for (const { kind, colour } of who.loads) {
           if (kind === "backpack" && move !== "sit") {
@@ -219,11 +220,11 @@ export function belongings(limit: number) {
             const [x, y, z] = joints[0];
             worn(person, "Spine", at).multiply(own.makeTranslation(x + 0.02, y + 0.03, z + 0.215 + thick));
             put(kind, at, colour);
-          } else if (kind === "bag" && !seated && of.with !== "stroller" && move !== "talk" && move !== "phone") {
+          } else if (kind === "bag" && !seated && !of.dropped && of.with !== "stroller" && move !== "talk" && !calls) {
             const [x, y, z] = hand(person, of.with === "dog" ? 0 : 1);
             at.copy(standing(person)).setPosition(x, y - 0.05, z);
             put(kind, at, colour);
-          } else if (kind === "cane" && !seated && !of.with && move !== "phone") {
+          } else if (kind === "cane" && !seated && !of.dropped && !of.with && !calls) {
             const [x, y, z] = hand(person, 1),
               [u, , v] = [Math.cos(person.heading), 0, -Math.sin(person.heading)];
             line([x + u * 0.09, person.y + 0.01, z + v * 0.09], [x, y - 0.06, z], 0.011, colour);
@@ -233,8 +234,8 @@ export function belongings(limit: number) {
         }
         if (of.with === "stroller") put("stroller", at.copy(standing(person)).multiply(own.makeTranslation(handle.ahead, 0, 0).scale(up.setScalar(1 / person.tall))), who.scarf ?? who.dress.coat?.slice(0, 3) as Row ?? [0.05, 0.07, 0.1]);
         up.set(0, 1, 0);
-        if (move === "phone") {
-          const [x, y, z] = joints[who.sex === "f" ? 17 : 17];
+        if (calls && !of.fall) {
+          const [x, y, z] = joints[17];
           worn(person, "R Hand", at).multiply(own.makeRotationZ(-0.3).setPosition(x + 0.055, y - 0.085, z - 0.01));
           put("phone", at, [1, 1, 1]);
         }
