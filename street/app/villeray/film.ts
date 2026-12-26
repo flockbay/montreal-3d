@@ -161,7 +161,9 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       const int many = 16;
       for ( int i = 0; i < many; i ++ ) for ( int j = 0; j < many; j ++ )
         sum += textureLod( picture, ( gl_FragCoord.xy - .5 + ( vec2( i, j ) + .5 ) / float( many ) ) / size * part, 0. ).rgb;
-      gl_FragColor = vec4( dot( sum, vec3( .2126, .7152, .0722 ) ) / float( many * many ) );
+      float mean = dot( sum, vec3( .2126, .7152, .0722 ) ) / float( many * many );
+      // A point that is no number must not decide over the whole picture.
+      gl_FragColor = vec4( mean >= 0. && mean < 60000. ? mean : .1 );
     }`,
   );
   const occlusion = pass(
