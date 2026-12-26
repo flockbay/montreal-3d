@@ -57,6 +57,12 @@ class CameraTrackTest(unittest.TestCase):
         found["3"] = self.fit(-11, gain=0.001)
         self.assertEqual(track.settled(found, list(found))["3"], [7.5, 0.0])
 
+    def test_a_fit_at_the_end_of_the_search_measures_nothing(self):
+        found = {str(i): self.fit(-12.0) for i in range(6)}
+        self.assertEqual(track.settled(found, list(found)), {})
+        found = {str(i): self.fit(7.5 if i % 2 else 12.0) for i in range(8)}
+        self.assertEqual({v[0] for v in track.settled(found, list(found)).values()}, {7.5})
+
     def test_good_positions_are_left_alone(self):
         found = {str(i): self.fit(-0.5, gap=0.004) for i in range(6)}
         self.assertEqual(track.settled(found, list(found)), {})
