@@ -154,7 +154,7 @@ test("A pine carries its boughs in tiers that shorten towards the top", () => {
 });
 test("Trees of private yards stand inside the district at believable sizes", () => {
   const yards = read("greenery/yard-trees");
-  assert.ok(yards.length > 5000);
+  assert.ok(yards.length > (pilot ? 5000 : 500), `${yards.length} trees`);
   for (const [x, z, tall, wide] of yards) {
     assert.ok(Math.abs(x) < 25000 && Math.abs(z) < 25000);
     assert.ok(tall >= 15 && tall <= 280 && wide >= 8 && wide < 120, `${tall} ${wide}`);

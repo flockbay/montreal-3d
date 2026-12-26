@@ -1,8 +1,11 @@
-import { area } from "./here.mjs";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { area, files, pilot } from "./here.mjs";
 
 /**
  * How much of what the rules forbid may still be on the map of each area. These are ceilings: lower one
- * when a rule gets better. An area without its own is held to those of the first.
+ * when a rule gets better. An area without its own is held to those of the second, which was looked at place by place
+ * too, by its number of buildings.
  */
 const first = {
   /** Metres of sidewalk through a post, and people on islands, of all that were looked at. */
@@ -26,4 +29,12 @@ const others = {
     pairs: { "gallery x pole": 15, "gallery x window": 15, "tree x yard fence": 1 },
   },
 };
-export const leftovers = { ...first, ...others[area.slug] };
+const looked = { ...first, ...others["petite-patrie"] };
+const buildings = pilot || others[area.slug] ? 0 : JSON.parse(gunzipSync(readFileSync(new URL("district/district.bin", files)))).buildings.length;
+/** A ceiling for as many buildings as this area has. What may never happen stays at nothing. */
+export const bySize = (most) => (buildings ? Math.ceil(most * Math.max(1, (1.5 * buildings) / 2900)) : most);
+const scaled = {
+  ...looked, touched: bySize(looked.touched), crownsInWalls: bySize(looked.crownsInWalls), withoutFigure: bySize(looked.withoutFigure), lanesInWorks: bySize(looked.lanesInWorks),
+  pairs: Object.fromEntries(Object.entries(looked.pairs).map(([pair, most]) => [pair, bySize(most)])),
+};
+export const leftovers = pilot ? first : others[area.slug] ? looked : scaled;

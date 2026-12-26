@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { audit } from "./clashes/audit.mjs";
 import { area, areas } from "./here.mjs";
-import { leftovers } from "./leftovers.mjs";
+import { bySize, leftovers } from "./leftovers.mjs";
 import { tangled } from "./clashes/neighbours.mjs";
 import { besideWalls, reach } from "./clashes/crowns.mjs";
 import { onTheWay } from "./clashes/traffic.mjs";
@@ -66,10 +66,11 @@ const ceilings = {
 test("over the whole map, what the rules settle stays settled", () => {
   const found = audit(),
     count = (name) => found.get(name)?.length ?? 0;
-  const over = Object.entries(ceilings).filter(([name, most]) => count(name) > most).map(([name, most]) => `${name}: ${count(name)}, at most ${most}`);
+  const limit = (name, most) => (name in leftovers.pairs ? most : bySize(most));
+  const over = Object.entries(ceilings).filter(([name, most]) => count(name) > limit(name, most)).map(([name, most]) => `${name}: ${count(name)}, at most ${limit(name, most)}`);
   assert.deepEqual(over, []);
   const all = [...found.values()].reduce((sum, list) => sum + list.length, 0);
-  assert.ok(all > 0 && all < 575, `${all} pairs in all`);
+  assert.ok(all > 0 && all < bySize(575), `${all} pairs in all`);
 });
 
 test("cars, trucks and buses find their way free, in the lanes and in the turns", () => {

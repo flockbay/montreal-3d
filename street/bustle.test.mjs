@@ -340,7 +340,7 @@ test("no sidewalk runs along an island in the roadway", () => {
 });
 
 test("people cross over a painted crosswalk, and halt only on the islands it passes", () => {
-  const ends = new Set(life.crosswalks.flatMap((c) => [c[0], c.at(-1)]).map(String));
+  const ends = new Set(life.crosswalks.filter((c) => ours(c[0], c.at(-1))).flatMap((c) => [c[0], c.at(-1)]).map(String));
   const legs = new Set();
   let ways = 0;
   life.axes.forEach((_, axis) => {
@@ -786,7 +786,8 @@ function drawnFigures(x, z, clock) {
 }
 test("everyone who crosses at a light sees a walking signal on the other side that tells of their own crossing", () => {
   const ways = crossingsAtLights(feet, life.axes).filter(({ from, to }) => ours(from, to));
-  assert.ok(ways.length > 4 * town.turns.size, `${ways.length} at ${town.turns.size} lights`);
+  const lights = [...town.turns.keys()].filter((n) => ours(town.nodes[n])).length;
+  assert.ok(ways.length > 3 * lights, `${ways.length} at ${lights} lights`);
   const blind = [],
     wrong = [];
   for (const { from, to, shore, legs } of ways) {

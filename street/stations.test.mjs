@@ -78,18 +78,20 @@ test("a station stops a car only in its season", () => {
   let snow = false;
   const solid = obstacles();
   for (const p of stationPosts(() => snow)) solid.post(p);
-  const only = summer.find((s) => !s.winter),
-    [x, z] = layout(only).docks[5];
+  const only = summer.find((s) => !s.winter && s.docks > 5),
+    [u, v] = layout(only).docks[5],
+    // A car right on a dock would not know which way to give.
+    [x, z] = [u + 0.3, v + 0.2];
   const car = () => ({ x, z, heading: only.heading, vx: 3, vz: 0, spin: 0, long: 2.2, wide: 0.9, mass: 1400 });
   const met = car();
   solid.meet(met);
   assert.ok(Math.hypot(met.x - x, met.z - z) > 0.1);
-  assert.ok(solid.posted(x, z, 0.1));
+  assert.ok(solid.posted(u, v, 0.1));
   snow = true;
   const free = car();
   solid.meet(free);
   assert.deepEqual([free.x, free.z], [x, z]);
-  assert.ok(!solid.posted(x, z, 0.1));
+  assert.ok(!solid.posted(u, v, 0.1));
   assert.deepEqual(solid.clear(x, z, 0.4), [x, z]);
 });
 
