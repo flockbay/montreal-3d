@@ -261,13 +261,13 @@ export function obstacles() {
     /** The nearest place with so much room around it for someone on foot, whom low barriers stop too. */
     hold: (x: number, z: number, room: number) => roomAt(x, z, room, kneeHigh),
     /** How far a straight look goes before a wall ends it, as a share of its length. */
-    sight(from: Point, to: Point) {
+    sight(from: Point, to: Point, onFoot = false) {
       let share = 1;
       const dx = to[0] - from[0],
         dz = to[1] - from[1];
       const k = key(Math.floor(from[0] / cell), Math.floor(from[1] / cell));
       for (const w of walls.get(k) ?? []) {
-        if (overlooked(w[4]) || down(w)) continue;
+        if (overlooked(w[4]) || down(w) || (onFoot && w[5])) continue;
         const [ax, az, bx, bz] = w;
         const ex = bx - ax,
           ez = bz - az;

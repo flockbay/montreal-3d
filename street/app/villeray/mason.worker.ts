@@ -20,6 +20,7 @@ import { observations } from "./observations.ts";
 import { chunksOf } from "./outfit.ts";
 import { frontSolids } from "./driving/frontSolids.ts";
 import { siteSolids } from "./driving/siteSolids.ts";
+import { frontFloors } from "./onfoot/frontFloors.ts";
 import { pavementHeight, sidewalkRise } from "./slabs.ts";
 import { serve } from "./tasks.ts";
 import { settleTown, type TownFiles } from "./town.ts";
@@ -96,28 +97,26 @@ async function open(
     if (!regions.has(region)) regions.set(region, new Set());
     regions.get(region)!.add(own[i]);
   });
+  /** The drawings whose fronts stand in a square. */
+  const within = (x: number, z: number) => [
+    ...drawn.filter(
+      ({ a, b }) =>
+        Math.floor((a[0] + b[0]) / 2 / size) === x &&
+        Math.floor((a[1] + b[1]) / 2 / size) === z,
+    ),
+    ...lent(x, z, size),
+  ];
   return {
     lending,
     shelled,
     regions,
     solids(x: number, z: number) {
-      const found = frontSolids(
-        [
-          ...drawn.filter(
-            ({ a, b }) =>
-              Math.floor((a[0] + b[0]) / 2 / size) === x &&
-              Math.floor((a[1] + b[1]) / 2 / size) === z,
-          ),
-          ...lent(x, z, size),
-        ],
-        step,
-        data,
-        step,
-      );
+      const found = frontSolids(within(x, z), step, data, step);
       const { walls, posts } = siteSolids(x, z, size, data.heights);
       found.walls.push(...walls);
       return { ...found, posts };
     },
+    floors: (x: number, z: number) => frontFloors(within(x, z), step),
     data,
     found,
     nearby,
@@ -174,6 +173,10 @@ serve<MasonTasks>({
   async solids(x, z) {
     await furnished(x, z);
     return [(await yard!).solids(x, z)];
+  },
+  async floors(x, z) {
+    await furnished(x, z);
+    return [(await yard!).floors(x, z)];
   },
   async plain(key) {
     const { walls, shelled } = await yard!;

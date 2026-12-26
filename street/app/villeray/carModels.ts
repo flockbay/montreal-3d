@@ -29,6 +29,10 @@ export const parts = {
   mirror: 16,
   /** The lamp on the roof, which only some cars wear. */
   taxi: 17,
+  /** The second colour of a livery. */
+  coat: 18,
+  /** Lights that flash on the roof of a police car, an ambulance or a fire engine. */
+  beacon: 19,
 };
 /** Whether something lies behind this part that shows through it. */
 export const isClear = (part: number) => part >= parts.glass && part <= parts.red;
@@ -67,9 +71,16 @@ type Packed = {
   cladding?: number;
   /** Behind which place the windows are darker, and how dark. */
   tint?: Point;
+  /** How many times smaller than the car its stored places are: whole numbers end at four metres. */
+  grow?: number;
   /** One half of what is the same on both sides, what is not, what is inside, and one wheel. */
-  levels: { half?: Stored; own?: Stored; inside?: Stored; wheel?: Stored }[];
+  levels: Level[];
 };
+type Level = { half?: Stored; own?: Stored; inside?: Stored; wheel?: Stored };
+/** The room a level needs: its vertices, and the corners of what light passes through and of the rest. */
+type Room = [vertices: number, clear: number, rest: number];
+/** One whose shape lies in a file of its own, which comes after the street is there. */
+type Announced = Omit<Packed, "levels"> & { rooms: Room[] };
 type Mesh = {
   /** Eight whole numbers for each vertex: place, part, folded normal, and two of its own. */
   vertices: Int16Array;
@@ -77,7 +88,11 @@ type Mesh = {
   clear: Uint16Array;
   rest: Uint16Array;
 };
-export type CarModel = Omit<Packed, "levels" | "plate"> & { levels: Mesh[] };
+export type CarModel = Omit<Packed, "levels" | "plate"> & {
+  rooms: Room[];
+  /** Missing until the shape has come. */
+  levels?: Mesh[];
+};
 /** Numbers of one vertex. The last two say how open it lies, or the place on the plate. */
 export const stride = 8;
 export const scale = 8000;
@@ -95,7 +110,7 @@ export function plainCar({
   trunk,
   length,
   height,
-}: Shape): Mesh {
+}: Shape, grow = 1): Mesh {
   const rest: number[] = [],
     clear: number[] = [],
     vertices: number[] = [];
@@ -120,7 +135,7 @@ export function plainCar({
     const first = vertices.length / stride;
     for (const corner of corners)
       vertices.push(
-        ...corner.map((v) => Math.round(v * scale)),
+        ...corner.map((v) => Math.round((v / grow) * scale)),
         part,
         Math.round(p * unit),
         Math.round(q * unit),
@@ -212,7 +227,8 @@ function plateCorners({ points }: Packed["plate"]) {
 }
 
 /** Puts a car together from its pieces. */
-function assembled({ hub, axles, plate }: Packed, level: Packed["levels"][0], bytes: Uint8Array, plated: boolean): Mesh {
+function assembled({ hub, axles, plate, grow = 1 }: Packed, level: Level, bytes: Uint8Array, plated: boolean): Mesh {
+  const metre = scale / grow;
   const wheels = [1, -1].flatMap((side) => axles.map((x): [Vec, number] => [[x, hub[1], hub[2] * side], side]));
   const middle: [Vec, number][] = [[[0, 0, 0], 1]];
   const places = {
@@ -239,9 +255,9 @@ function assembled({ hub, axles, plate }: Packed, level: Packed["levels"][0], by
       const [x, y, z, a, b, open, part] = rows.subarray(i * fields, (i + 1) * fields);
       vertices.set(
         [
-          x * 2 + at[0] * scale,
-          y * 2 + at[1] * scale,
-          z * 2 * side + at[2] * scale,
+          x * 2 + at[0] * metre,
+          y * 2 + at[1] * metre,
+          z * 2 * side + at[2] * metre,
           part,
           a * 64,
           b * 64 * side,
@@ -265,7 +281,7 @@ function assembled({ hub, axles, plate }: Packed, level: Packed["levels"][0], by
     [0, 1, 2, 3].forEach((i) =>
       vertices.set(
         [
-          ...corners[i].map((v) => v * scale),
+          ...corners[i].map((v) => v * metre),
           parts.plate,
           (x / l) * unit,
           (z / l) * unit,
@@ -280,21 +296,34 @@ function assembled({ hub, axles, plate }: Packed, level: Packed["levels"][0], by
   return { vertices, clear: Uint16Array.from(clear), rest: Uint16Array.from(rest) };
 }
 
-/** Reads the packed models. Each gets a last level made of plain faces. */
-export function carModels(buffer: ArrayBuffer): CarModel[] {
+/** What a file of models holds: a list of them, and the bytes that their shapes count in. */
+function unpacked(buffer: ArrayBuffer) {
   const long = new DataView(buffer).getUint32(0, true);
-  const head: { models: Packed[] } = JSON.parse(
+  const head: { models: (Packed | Announced)[] } = JSON.parse(
     new TextDecoder().decode(new Uint8Array(buffer, 4, long)),
   );
-  const bytes = new Uint8Array(buffer, 4 + long);
-  return head.models.map((packed) => {
-    const { levels, plate, ...car } = packed;
-    return {
-      ...car,
-      levels: [
-        ...levels.map((level, n) => assembled(packed, level, bytes, n < 3)),
-        plainCar(car.shape),
-      ],
-    };
+  return { models: head.models, bytes: new Uint8Array(buffer, 4 + long) };
+}
+const roomOf = ({ vertices, clear, rest }: Mesh): Room => [vertices.length / stride, clear.length, rest.length];
+/** Its levels of detail. The last one is made of plain faces. */
+const levelsOf = (packed: Packed, bytes: Uint8Array) => [
+  ...packed.levels.map((level, n) => assembled(packed, level, bytes, n < 3)),
+  plainCar(packed.shape, packed.grow),
+];
+
+/** Reads the packed models, with the names and sizes of those whose shapes come later. */
+export function carModels(buffer: ArrayBuffer): CarModel[] {
+  const { models, bytes } = unpacked(buffer);
+  return models.map((packed) => {
+    if ("rooms" in packed) return packed;
+    const { levels: _stored, plate: _plate, ...car } = packed;
+    const levels = levelsOf(packed, bytes);
+    return { ...car, rooms: levels.map(roomOf), levels };
   });
+}
+/** The shapes that come later, one at a time. */
+export function* lateShapes(buffer: ArrayBuffer): Generator<{ name: string; levels: Mesh[] }> {
+  const { models, bytes } = unpacked(buffer);
+  for (const packed of models)
+    if ("levels" in packed) yield { name: packed.name, levels: levelsOf(packed, bytes) };
 }

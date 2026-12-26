@@ -161,3 +161,14 @@ test("motors go by another name in Firefox, and are missing on an iPhone", () =>
   none.shake({ strong: 1, weak: 1, length: 10 });
   none.stop();
 });
+
+test("on foot square jumps once and cross sprints for as long as it is held", () => {
+  let now = pad(names.chrome, { down: { 0: 1, 2: 1 } });
+  const all = pads(() => [now]);
+  const first = all.read();
+  assert.ok(first.sprint && first.presses.includes("jump"));
+  const second = all.read();
+  assert.ok(second.sprint && !second.presses.includes("jump"));
+  now = pad(names.chrome);
+  assert.equal(all.read().sprint, false);
+});

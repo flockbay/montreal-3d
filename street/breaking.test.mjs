@@ -7,6 +7,7 @@ registerHooks({
 });
 const { breaker, opened, standing } = await import("./app/villeray/driving/breaking.ts");
 const { rubble } = await import("./app/villeray/driving/rubble.ts");
+const { Solids } = await import("./app/villeray/solids.ts");
 const { body } = await import("./app/villeray/driving/car.ts");
 
 const dice = (n) => () => (n = (n * 16807) % 2147483647) / 2147483647;
@@ -85,4 +86,21 @@ test("what flies keeps the colours it had, also those kept as bytes", () => {
   heap.put({ material: new T.MeshLambertMaterial({ vertexColors: true }), shape });
   const { color } = heap.children[0].geometry.attributes;
   assert.ok(Math.abs(color.getX(0) - 0.2) < 1e-6, String(color.getX(0)));
+});
+
+test("a rail with a single post under one end comes to lie on the ground, whatever way it is thrown", () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const heap = rubble(true, () => 0, dice(seed * 97)),
+      s = new Solids();
+    s.box([0, 1.1, 0], [2, 0.05, 0.05], "#888888");
+    s.box([0.97, 0.55, 0], [0.05, 1.1, 0.05], "#888888");
+    const heading = seed * 0.7,
+      shape = s.geometry().rotateY(heading);
+    heap.fling({ material: new T.MeshLambertMaterial(), shape }, heading, { by, hard: 4 + (seed % 12) });
+    for (let i = 0; i < 60 * 12 && heap.moving(); i++) heap.advance(1 / 60);
+    assert.equal(heap.moving(), 0);
+    const heights = drawn(heap.children[0]).map((p) => p[1]);
+    assert.ok(Math.min(...heights) < 0.08, `${seed} floats at ${Math.min(...heights)}`);
+    assert.ok(Math.max(...heights) < 0.45, `${seed} stands ${Math.max(...heights)} high`);
+  }
 });

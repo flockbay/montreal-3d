@@ -1,5 +1,5 @@
 // Plays with a made-up controller: connects in the middle, takes a car, drives, slides, looks around,
-// changes the camera, pauses, loses the controller, walks. No real controller takes part.
+// changes the camera, pauses, loses the controller, gets out, runs, and takes another car. No real controller takes part.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const site = process.argv[2] || "http://127.0.0.1:3000";
@@ -166,14 +166,44 @@ async function run(browser, name, id, view) {
 
   await page.evaluate((id) => plugIn(id), id);
   await tap(3);
-  await page.getByRole("button", { name: "Drive", exact: true }).waitFor();
-  const [x, z, yaw] = await place();
-  await hold({}, [0, -1, 0.6, 0]);
+  await page.getByText("Left stick to walk and run").waitFor();
+  await page.getByText(/Get in$/).last().waitFor();
+  await shot();
+  const [x, z] = await place();
+  await hold({}, [0, -1, 0, 0]);
+  await page.waitForTimeout(1200);
+  await shot();
+  const [u, v] = await place();
+  const jogged = Math.hypot(u - x, v - z);
+  assert.ok(jogged > 1.5, `jogs ${jogged} m`);
+  await hold();
+  await page.waitForTimeout(400);
+  const faced = (await place())[2];
+  await hold({}, [0, 0, 0.6, 0]);
   await page.waitForTimeout(900);
   await hold();
-  const [u, v, turned] = await place();
-  assert.ok(Math.hypot(u - x, v - z) > 1, "walks");
-  assert.ok(Math.abs(turned - yaw) > 0.3, "turns the head");
+  const turned = (await place())[2];
+  assert.ok(Math.abs(turned - faced) > 0.3, `turned from ${faced} to ${turned}`);
+  await hold({ 0: 1 }, [0, 1, 0, 0]);
+  await page.waitForTimeout(600);
+  await shot();
+  await tap(2);
+  await tap(9);
+  await page.getByRole("dialog", { name: "Paused" }).getByText("Get into a car").waitFor();
+  await shot();
+  await tap(0);
+  await page.getByRole("dialog", { name: "Paused" }).waitFor({ state: "detached" });
+  // Runs along the street until some car is at hand, and takes it.
+  const offered = page.getByText(/Get in$/).last();
+  for (let i = 0; i < 24 && !(await offered.isVisible()); i++) {
+    await hold({}, [i % 6 < 3 ? 1 : 0, i % 6 < 3 ? 0 : 1, 0, 0]);
+    await page.waitForTimeout(500);
+    await hold();
+    await page.waitForTimeout(300);
+  }
+  await tap(3);
+  await page.getByLabel("Speed").waitFor({ timeout: 20000 });
+  await page.waitForTimeout(1500);
   await shot();
   assert.deepEqual(faults, []);
   console.log(name, "drives at", gentle, "and", fast, "km/h with", id);

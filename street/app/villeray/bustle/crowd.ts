@@ -25,7 +25,7 @@ const across = 8;
 const limit = 80;
 
 /** Gives every corner its place on the moving body. */
-const posed = (models: PeopleModels) => `
+const posed = (models: Pick<PeopleModels, "bones">) => `
   uniform highp sampler2D poses;
   attribute vec4 spot;
   attribute vec4 look;
@@ -255,8 +255,8 @@ export type Crowd = Awaited<ReturnType<typeof crowd>>;
  * The shadows of people and their bicycles. The shadow maps stay as they are while people move,
  * so each point of the ground asks which limb stands between it and the sun.
  */
-function peopleShade(
-  models: PeopleModels,
+export function peopleShade(
+  models: { bones: number; people: Pick<PeopleModels["people"][number], "joints">[] },
   poses: T.DataTexture,
   rows: Record<"spot" | "look" | "stance", T.InstancedBufferAttribute>,
 ) {

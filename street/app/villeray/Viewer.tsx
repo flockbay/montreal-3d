@@ -13,6 +13,7 @@ import {
 import { frontHeight, search, type Place, type Point } from "./geo";
 import { frontDoor, startSpot } from "./landing";
 import { gazeNow } from "./driving/gaze";
+import Afoot from "./onfoot/Afoot";
 import { isQuiet, setQuiet } from "./driving/quiet";
 import { keptRadio, onRadio, turnRadio } from "./driving/radio/knob";
 import { start, type Dials, type Helmed, type Scene } from "./scene";
@@ -148,6 +149,7 @@ const signs = {
   cross: "M8.3 8.3l7.4 7.4M15.7 8.3l-7.4 7.4",
   circle: "M16.4 12a4.4 4.4 0 1 1-8.8 0 4.4 4.4 0 0 1 8.8 0",
   triangle: "M12 7l4.7 8.3H7.3z",
+  square: "M8 8h8v8H8z",
   options: "M8 9h8M8 12h8M8 15h8",
 };
 /** A button of a controller, with the sign it carries there. */
@@ -156,6 +158,7 @@ function Button({ on, sign }: { on: Helmed["device"]; sign: string }) {
     door: ["triangle", "Y"],
     go: ["cross", "A"],
     leave: ["circle", "B"],
+    jump: ["square", "X"],
     pause: ["options", "Menu"],
     brake: ["L2", "LT"],
     gas: ["R2", "RT"],
@@ -199,6 +202,15 @@ const deeds: [deed: string, keys: string[], sign: string][] = [
   ["Hold for the radio", ["Q"], "radio"],
   ["Get in or out", ["E"], "door"],
 ];
+/** What the same hands do on foot. */
+const strides: typeof deeds = [
+  ["Walk and run", ["W", "A", "S", "D"], "left stick"],
+  ["Look around", ["Drag"], "right stick"],
+  ["Sprint", ["Shift"], "go"],
+  ["Jump", ["Space"], "jump"],
+  ["Change camera", ["V"], "view"],
+  ["Get into a car", ["E"], "door"],
+];
 const paces: [Helmed["gaze"]["speed"], string][] = [
   ["slow", "Slow"],
   ["normal", "Normal"],
@@ -210,18 +222,20 @@ function Pause({
   device,
   gaze,
   hurt,
+  afoot = false,
 }: {
   scene: Scene;
   device: Helmed["device"];
   gaze: Helmed["gaze"];
   hurt: boolean;
+  afoot?: boolean;
 }) {
   const held = device !== "keys";
   return (
     <div className={s.pause} role="dialog" aria-label="Paused">
       <h2>Paused</h2>
       <dl>
-        {deeds.map(([deed, keys, sign]) => (
+        {(afoot ? strides : deeds).map(([deed, keys, sign]) => (
           <div key={deed} className={s.deed}>
             <dt>{deed}</dt>
             <dd>
@@ -269,7 +283,7 @@ function Pause({
       </dl>
       <div className={s.choices}>
         <button autoFocus onClick={() => scene.pause(false)}>
-          {held && <Button on={device} sign="go" />} Drive on
+          {held && <Button on={device} sign="go" />} {afoot ? "Go on" : "Drive on"}
         </button>
         <button onClick={() => scene?.rise()}>
           {held && <Button on={device} sign="leave" />} To the map
@@ -455,7 +469,11 @@ export default function Viewer() {
     hurt: false,
     silent: false,
     gaze: gazeNow(),
+    afoot: false,
+    offered: false,
   });
+  // Whether someone plays, at the wheel or on foot.
+  const playing = driving || helmed.afoot;
   const [bikes, ride] = useState(false),
     [parking, park] = useState(true),
     [markings, mark] = useState(true);
@@ -653,6 +671,45 @@ export default function Viewer() {
   const results = query.trim()
     ? search(scene?.rows ?? [], query)
     : [...stops, ...(scene?.samples ?? [])];
+  const controls = (
+    <>
+      <button
+        title="Change camera (V)"
+        aria-label="Change camera"
+        disabled={!scene}
+        onClick={(e) => {
+          e.currentTarget.blur();
+          scene?.changeView();
+        }}
+      >
+        <Icon id="view" />
+      </button>
+      {/* A finger has no key for it, and finds the map behind it. */}
+      <button
+        className={s.halt}
+        aria-label="Pause"
+        disabled={!scene}
+        onClick={() => scene?.pause(true)}
+      >
+        <Icon id="pause" />
+        <span>Pause</span>
+      </button>
+      <button
+        className={s.above}
+        title="See the neighbourhood from above"
+        aria-label="Map"
+        disabled={!scene}
+        onClick={() => {
+          pick(null);
+          show("");
+          scene?.rise();
+        }}
+      >
+        <Icon id="map" />
+        <span>Map</span>
+      </button>
+    </>
+  );
   return (
     <div
       className={s.map}
@@ -980,8 +1037,9 @@ export default function Viewer() {
               <p>
                 Press Drive to take the nearest parked car. Use W, A, S and D or
                 the arrow keys, the space bar for the handbrake, V for another
-                camera and H for the horn. E gets you out, and into another car
-                when you stand beside it. P pauses and shows every key. On a
+                camera and H for the horn. E gets you out. On foot, run with the
+                same keys, Shift to sprint and the space bar to jump, and press
+                E beside any car to drive it. P pauses and shows every key. On a
                 phone, slide a thumb on the pad to steer. Hold Q, or the left
                 arrow of a controller, for live radio from Montréal. A PS5 or Xbox
                 controller works too: connect it and press any button. M turns
@@ -1326,7 +1384,7 @@ export default function Viewer() {
           </a>
         </div>
       )}
-      {scene && !driving && !review && (
+      {scene && !playing && !review && (
         <button
           className={s.drive}
           title="Get into the nearest car"
@@ -1359,52 +1417,35 @@ export default function Viewer() {
             <small>{scene ? "km/h" : "Loading…"}</small>
             <em aria-label="Gear">1</em>
           </output>
-          <button
-            title="Change camera (V)"
-            aria-label="Change camera"
-            disabled={!scene}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              scene?.changeView();
-            }}
-          >
-            <Icon id="view" />
-          </button>
-          {/* A finger has no key for it, and finds the map behind it. */}
-          <button
-            className={s.halt}
-            aria-label="Pause"
-            disabled={!scene}
-            onClick={() => scene?.pause(true)}
-          >
-            <Icon id="pause" />
-            <span>Pause</span>
-          </button>
-          <button
-            className={s.above}
-            title="See the neighbourhood from above"
-            aria-label="Map"
-            disabled={!scene}
-            onClick={() => {
-              pick(null);
-              show("");
-              scene?.rise();
-            }}
-          >
-            <Icon id="map" />
-            <span>Map</span>
-          </button>
+          {controls}
           <button
             title="Get out (E)"
             aria-label="Get out"
             disabled={!scene}
-            onClick={() => scene?.getOut()}
+            onClick={() => scene?.door()}
           >
             <Icon id="leave" />
             <span>Get out</span>
           </button>
           <Hush />
         </Wheel>
+      )}
+      {scene && helmed.afoot && !driving && !error && (
+        <>
+          <div className={s.dash} data-pad={helmed.device !== "keys"} data-afoot>
+            {controls}
+            <Hush />
+          </div>
+          {helmed.paused ? (
+            <Pause scene={scene} device={helmed.device} gaze={helmed.gaze} hurt={false} afoot />
+          ) : (
+            <Afoot
+              scene={scene}
+              helmed={helmed}
+              sign={(name) => <Button on={helmed.device} sign={name} />}
+            />
+          )}
+        </>
       )}
       {driving && scene && !error && !helmed.paused && (
         <button
@@ -1428,7 +1469,7 @@ export default function Viewer() {
           />
         </Suspense>
       )}
-      <div className={s.zoom} hidden={driving}>
+      <div className={s.zoom} hidden={playing}>
         {!walking && (
           <>
             <button

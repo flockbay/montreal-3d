@@ -8,6 +8,7 @@ import type { Chunk } from "./outfit.ts";
 import type { Portrait } from "./shopPortraits";
 import { layout, type Layout } from "./landmarks/signs.ts";
 import { crew } from "./tasks.ts";
+import type { Floor } from "./onfoot/frontFloors.ts";
 import type { Cover } from "./skyline.ts";
 import type { TownFiles } from "./town.ts";
 import * as T from "three";
@@ -29,6 +30,8 @@ export type MasonTasks = {
   outline: (region: string) => Load;
   /** Stairs, porches and fences in a square of fronts, as lines on the ground. */
   solids: (x: number, z: number) => Fronts & { posts: Post[] };
+  /** What someone can stand on before the fronts of a square: treads, porches and balconies. */
+  floors: (x: number, z: number) => Floor[];
   /** Buildings by block, plainly or with everything on them. */
   plain: (key: string) => Load;
   full: (key: string) => { load: Load; chunks: Chunk[]; cover: Cover };
@@ -83,6 +86,7 @@ export function mason(
     opened,
     join,
     solids: (x: number, z: number) => askJoiner("solids", x, z),
+    floors: (x: number, z: number) => askJoiner("floors", x, z),
     plain: (key: string) => ask("plain", key),
     full: (key: string) => ask("full", key),
     municipal: () => ask("municipal"),

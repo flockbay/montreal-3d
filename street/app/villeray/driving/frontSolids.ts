@@ -27,15 +27,17 @@ export function frontSolids(
       d,
       ground((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2),
     );
-    const line = (a: number[], b: number[]): Wall => {
+    const line = (a: number[], b: number[]): [number, number, number, number] => {
       p.set(a[0], 0, a[2]).applyMatrix4(frame);
       q.set(b[0], 0, b[2]).applyMatrix4(frame);
       return [p.x, p.z, q.x, q.z];
     };
+    /** The side of something that a walker steps onto. */
+    const edge = (a: number[], b: number[]): Wall => [...line(a, b), undefined, true];
     const steps = strides(d).flatMap(({ a, b }) =>
       Math.min(a[0][1], b[0][1]) > hood
         ? []
-        : [line(a[0], b[0]), line(a[1], b[1]), line(a[0], a[1])],
+        : [edge(a[0], b[0]), edge(a[1], b[1]), edge(a[0], a[1])],
     );
     const porches = d.boxes.flatMap(([x, y, z, w, h, depth, , tilt]) => {
       const front = z + depth / 2;
@@ -43,9 +45,9 @@ export function frontSolids(
         return [];
       const [left, right] = [x - w / 2, x + w / 2];
       return [
-        line([left, 0, front], [right, 0, front]),
-        line([left, 0, 0], [left, 0, front]),
-        line([right, 0, 0], [right, 0, front]),
+        edge([left, 0, front], [right, 0, front]),
+        edge([left, 0, 0], [left, 0, front]),
+        edge([right, 0, 0], [right, 0, front]),
       ];
     });
     found.walls.push(...steps, ...porches);

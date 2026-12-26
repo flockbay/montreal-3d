@@ -123,6 +123,8 @@ export function drivenTown(
       // Its streets are only painted, so the car rolls everywhere as on asphalt.
       return onRoad(x, z) || beyond()?.holds(x, z) ? "road" : "grass";
     },
+    /** Whether a building covers a place. */
+    roofed,
     /** Whether people walk there: on the pavement of a block, where no building covers it. */
     paved: (x: number, z: number) => onWalk(x, z) && !onIsland(x, z) && !roofed(x, z),
     /** How high a wheel stands. */

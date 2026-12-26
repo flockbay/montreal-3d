@@ -1,6 +1,7 @@
 import { sheet } from "./soundSheet.ts";
 import type { SoundName } from "./sounds.ts";
 
+/** The engines that were recorded. */
 export type Motor = "small" | "van";
 type Loop = { name: SoundName; turns: number };
 export type Voicing = { gain: number; rate: number };
