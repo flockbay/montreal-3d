@@ -330,14 +330,15 @@ export function flatTriangles(points: T.Vector3[]) {
 }
 
 type Rod = (a: XYZ, b: XYZ, size: number, color: string, tall?: number) => void;
-// Open the front of the yard where a path or a driveway crosses it.
-export function yardSpans(left: number, right: number, d: Drawing) {
+// Open the front of the yard where a path, a driveway or one of the `ways` crosses it.
+export function yardSpans(left: number, right: number, d: Drawing, ways: Point[] = []) {
   const gaps: Point[] = [d.path ?? [], d.paths ?? []]
     .flat()
     .map((i) => d.boxes[i])
     .map(([x, , , w]) => [x - w / 2 - 0.12, x + w / 2 + 0.12]);
   for (const [x, w] of driveSpecs(d))
     gaps.push([x - w / 2 - 0.2, x + w / 2 + 0.2]);
+  gaps.push(...ways);
   let spans: Point[] = [[left, right]];
   for (const [l, r] of gaps)
     spans = spans.flatMap(([a, b]): Point[] =>
@@ -353,22 +354,37 @@ export function yardSpans(left: number, right: number, d: Drawing) {
 }
 
 type YardPart = NonNullable<Drawing["yard"]>[number];
+/** Where the steps of a stair come down through the line of a fence so high that stands at `out(u)`. */
+function stairways(d: Drawing, out: (u: number) => number, foot: (u: number) => number, tall: number, deep: number) {
+  return strides(d).flatMap(({ a, b }): Point[] => {
+    const corners = [...a, ...b],
+      [xs, ys, zs] = [0, 1, 2].map((k) => corners.map((p) => p[k]));
+    const [l, r] = [Math.min(...xs), Math.max(...xs)],
+      u = (l + r) / 2,
+      line = out(u);
+    if (Math.max(...zs) < line - deep || Math.min(...zs) > line + 0.1 || Math.min(...ys) > foot(u) + tall) return [];
+    return [[l - 0.1, r + 0.1]];
+  });
+}
+
 /** Both ends of each piece of a fence, wall or hedge along the sidewalk, on the ground. */
 export function yardRuns(
-  [, left, right]: YardPart,
+  [kind, left, right, tall]: YardPart,
   d: Drawing,
   frame: T.Matrix4,
   streets: Streets,
   height: Height,
 ) {
   const base = frame.elements[13];
-  return yardSpans(left, right, d).flatMap(([a, b]): [XYZ, XYZ][] => {
-    // It stands on the yard side of the sidewalk and follows both slopes.
-    const [p, q] = [a, b].map((u) => {
-      const out = firstContact(streets.walk, frame, u) - 0.16;
-      const p = new T.Vector3(u, 0, out).applyMatrix4(frame);
-      return [u, height(p.x, p.z) - base, out] as XYZ;
-    });
+  // It stands on the yard side of the sidewalk and follows both slopes.
+  const out = (u: number) => firstContact(streets.walk, frame, u) - 0.16;
+  const foot = (u: number) => {
+    const p = new T.Vector3(u, 0, out(u)).applyMatrix4(frame);
+    return height(p.x, p.z) - base;
+  };
+  const ways = stairways(d, out, foot, tall, kind === "hedge" ? 0.7 : 0.15);
+  return yardSpans(left, right, d, ways).flatMap(([a, b]): [XYZ, XYZ][] => {
+    const [p, q] = [a, b].map((u) => [u, foot(u), out(u)] as XYZ);
     return [p, q].some(([, , out]) => !(out > 0.7 && out < 14)) ? [] : [[p, q]];
   });
 }

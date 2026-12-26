@@ -1,6 +1,6 @@
 // The published map as the page builds it: the settled town, every drawn and borrowed front, and
 // what stands on the streets. Nothing here needs a browser.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { gunzipSync } from "node:zlib";
 
@@ -16,6 +16,7 @@ const load = (name) => import(`../app/villeray/${name}.ts`);
 export const code = {
   ...(await load("facades")),
   ...(await load("geo")),
+  homes: await load("homes"),
   ...(await load("joinery")),
   ...(await load("planting")),
   ...(await load("shops")),
@@ -44,25 +45,38 @@ const here = new URL("../", import.meta.url);
 export const bytes = (name) => gunzipSync(readFileSync(new URL(`public/${name}.bin`, here)));
 export const read = (name) => JSON.parse(bytes(name));
 
+/** Every home with its details, and the complete homes that others borrow, as the page puts them together. */
+function published() {
+  const { homes, plans, version } = read("district/homes");
+  const patterns = new Map();
+  const folder = (name) => readdirSync(new URL(`public/district/${name}/`, here)).filter((f) => f.startsWith(version)).map((f) => read(`district/${name}/${f.slice(0, -4)}`));
+  for (const { homes: shells } of folder("shells")) for (const [i, shell] of shells) Object.assign(homes[i], shell);
+  for (const [i, more] of read("district/patterns")) patterns.set(homes[i], { ...homes[i], ...more });
+  const full = new Map(folder("homes").flatMap((square) => square.homes.map(([i, more]) => [homes[i], code.homes.complete(homes[i], more)])));
+  return { homes, plans, patterns, full };
+}
+
 /** Everything the audit needs, once. */
 export function world() {
-  const { settle, bindDrawings, typicals, borrowed, pavementHeight, sidewalkRise, height, frontKey } = code;
+  const { settle, bindDrawings, borrowed, pavementHeight, sidewalkRise, height } = code;
   const stores = read("district/shops"),
     parks = read("district/parks"),
     life = read("district/streetlife");
-  const portraits = JSON.parse(gunzipSync(readFileSync(new URL("shop-portraits.bin", here))));
-  const drawings = read("district/facades").map((d) => code.withShops(d, stores, portraits.drawn));
-  code.clearDrawings(drawings);
-  const { data, edges } = settle(read("district/district"), stores, { outlines: parks.outlines, replaced: parks.replaced, shore: parks.shore });
+  const { data } = settle(read("district/district"), stores, { outlines: parks.outlines, replaced: parks.replaced, shore: parks.shore });
   const { heights } = data;
   const ground = (x, z) => height(heights, x, z),
     road = (x, z) => pavementHeight(heights, x, z),
     step = (x, z) => road(x, z) + sidewalkRise;
-  const bound = bindDrawings(data.buildings, drawings);
-  const plans = typicals(data, bound, (f) => edges.has(frontKey(f.a, f.b)));
-  const shown = [...new Set(bound.values())];
+  const { homes, plans: written, patterns, full } = published();
+  const bound = bindDrawings(data.buildings, homes),
+    plans = code.readPlans(data, written, homes, patterns);
+  const shown = [...new Set(bound.values())].map((d) => full.get(d) ?? d);
+  const lent = all(borrowed(data, plans, step, ground));
+  return { data, parks, life, bound, plans, shown, lent, ground, road, step };
+}
+/** The borrowed homes of every square of the map. */
+export function all(around) {
   const lent = [];
-  const around = borrowed(data, plans, step, ground);
   for (let i = -26; i <= 25; i++) for (let j = -23; j <= 22; j++) lent.push(...around(i, j, 80));
-  return { data, parks, life, stores, bound, plans, shown, lent, ground, road, step };
+  return lent;
 }

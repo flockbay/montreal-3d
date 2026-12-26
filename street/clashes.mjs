@@ -11,7 +11,7 @@ if (wanted) {
   console.log(`${wanted}: ${list.length}`);
   for (let i = 0; i < Math.min(many, list.length); i++) {
     const { deep, names, at } = list[Math.floor((i * list.length) / Math.min(many, list.length))];
-    console.log(`${deep.toFixed(2)} m  ${names.join("  in  ")}  ?at=${at.map((v) => v.toFixed(1)).join()},9,0.5,1&view=street`);
+    console.log(`${deep.toFixed(2)} m  ${names.join("  in  ")}  ?at=${at.map((v) => v.toFixed(1)).join()},12,0.5,1`);
   }
 } else {
   const rows = [...found].sort((a, b) => b[1].length - a[1].length);
