@@ -18,10 +18,9 @@ from rasterio.windows import Window, from_bounds, transform
 from neighbourhood import seam
 from neighbourhood.area import AREAS, BESIDE
 from neighbourhood.city import fetch, fetch_borough
+from neighbourhood.seam import FIRST
 from neighbourhood.extract import BUILDINGS, METRIC, NONE, OUTLINES, cut, draped, inside, near, outline, picture, save_grid, trees, triangles, whole
 
-# Numbers of outlines beside the area start here.
-FIRST = 1_000_000
 # Metres of the area's own ground along the edge that are cut again.
 RIM = 30
 

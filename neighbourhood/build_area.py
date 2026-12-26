@@ -26,8 +26,8 @@ from functools import cache
 from pathlib import Path
 from typing import Callable
 
-from neighbourhood import area
-from neighbourhood.area import AREA_RUNS, CITY, DATA, MAP, PHOTO, PLACE, PUBLIC, ROOT, WORK
+from neighbourhood import area, seam
+from neighbourhood.area import AREA_RUNS, BESIDE, CITY, DATA, MAP, PHOTO, PLACE, PUBLIC, ROOT, WORK
 
 GEO = ["geopandas", "rasterio", "scipy", "opencv-python-headless"]
 STREET = WORK / "street"
@@ -223,7 +223,7 @@ def steps():
     around, plain = PUBLIC / "around/around.bin", PUBLIC / "around/streets.bin"
     views = [PUBLIC / "around" / f"{n}.webp" for n in ("near", "near-phone", "far", "far-phone", "water")]
     zone, bikes, fuel = (PLACE / f"{n}.json" for n in ("zone", "bixiStations", "fuelStations"))
-    wayside = PUBLIC / "signs/wayside.bin"
+    wayside, across = PUBLIC / "signs/wayside.bin", WORK / "beside.json"
     wider = [AROUND / n for n in ("roads.json", "near.json", "motorway.json", "tall.json", "water.json", "dem.npz", "s2.npz", "ortho.npz")]
     parks_map, osm = area.PARKS / "district-osm.json", STREET / "osm.json"
     city = [STREET / f"{n}.json" for n in ("geolocalisation-des-bornes-fontaines", "puisards-egouts", "regards-egouts", "ruelles-vertes", "feux-tous", "indicateurs-de-condition-des-ruelles")]
@@ -242,13 +242,14 @@ def steps():
 
     step("extract", [], [MAP, surface, ground, canopy], geo=True)
     step("gather", [MAP], [PHOTO, osm, STREET / "features.json", STREET / "gtfs.zip", parks_map, LANDMARKS, *city, trees, crossings, *wider], geo=True)
+    step("beside", [seam.QUARTERS], [BESIDE], geo=True)
     step("elevation", [MAP, surface, ground], [aerial, WORK / "elevation/roofs.json"])
     step("lots", [MAP], [*lots, roll], geo=True)
     step("strip", [MAP, surface, ground, *lots, roll], [WORK / "strip/district.json"], arguments=["--surface"], geo=True)
     step("district", [MAP, surface, ground, canopy, *lots, WORK / "strip/district.json", WORK / "elevation/roofs.json"], [first[0], outlines])
-    step("cycling", [MAP], [WORK / "cycling/routes.json"], geo=True)
-    step("markings", [MAP], [WORK / "markings/markings.json"])
-    step("signs", [MAP, WORK / "cycling/routes.json", WORK / "markings/markings.json"], [first[1]])
+    step("cycling", [MAP, BESIDE], [WORK / "cycling/routes.json"], geo=True)
+    step("markings", [MAP, BESIDE], [WORK / "markings/markings.json"])
+    step("signs", [MAP, BESIDE, WORK / "cycling/routes.json", WORK / "markings/markings.json"], [first[1]])
     step("shops", [outlines], [first[2]])
     step("publish", first, [district, streets, shops, facades], act=publish)
     step("street_names", [MAP, streets], [streets], geo=True)
@@ -258,22 +259,26 @@ def steps():
     step("forest", [district, facades, canopy, ground, aerial], [forest, GREENERY / "cover.webp"])
     step("crown_sizes", [district, forest, canopy, ground, PHOTO], [forest], arguments=[DATA, PHOTO])
     step("yard_trees", [MAP, district, forest, canopy, ground, PHOTO], [yard_trees], arguments=[DATA, PHOTO])
+    step("widen", [district, forest, BESIDE, ground], [district, forest])
     step("street_life", [MAP, *city, osm, parks_map, LANDMARKS, trees, PHOTO, district, streets, forest, yard_trees], [life, district, streets, forest, yard_trees], arguments=[STREET])
     step("walking-signals", [life, district, crossings], [life], arguments=[crossings], script="street/walking-signals.mjs")
+    step("street_signs", [life, STREET / "features.json", STREET / "gtfs.zip"], [wayside], arguments=[STREET])
+    step("bixi", [district, life, streets], [bikes], arguments=[STREET / "bixi"])
+    step("share", [seam.QUARTERS, life, district, streets, forest, yard_trees, wayside], [life, district, streets, forest, yard_trees, wayside, across])
     step("roofs", [district, life, roll, PHOTO, surface, ground], [roofs])
     step("lanes", [district, life, roll, STREET / "indicateurs-de-condition-des-ruelles.json"], [lanes])
-    step("street_signs", [life, STREET / "features.json", STREET / "gtfs.zip"], [wayside], arguments=[STREET])
-    step("ground", [MAP, district, parks, surface, ground, PHOTO, wider[0]], [DISTRICT / n for n in ("ground.webp", "ground-phone.webp", "cover.webp", "cover-phone.webp", "turf.webp")], arguments=[AROUND])
+    step("ground", [MAP, BESIDE, district, parks, surface, ground, PHOTO, wider[0]], [DISTRICT / n for n in ("ground.webp", "ground-phone.webp", "cover.webp", "cover-phone.webp", "turf.webp")], arguments=[AROUND])
     step("forecourts", [district, aerial], [yards])
     step("around", [district, *wider], [around, *views], arguments=[AROUND])
     step("zone", [district, around], [zone], arguments=[area.NAME])
     step("spots", [MAP], [PLACE / "spots.json"])
     step("plain_streets", [district, around, zone, wider[0]], [plain], arguments=[AROUND])
-    step("bixi", [district, life, streets], [bikes], arguments=[STREET / "bixi"])
     step("fuel", [district, plain, roll, surface, ground], [fuel], arguments=[STREET / "fuel", roll, surface, ground])
     for season, day in {"summer": "2025-08-08", "winter": "2026-12-25"}.items():
         lists = [CITY / "works" / season / f"{n}.csv" for n in ("permits", "impacts")]
         step(f"works {season}", lists, [PLACE / f"{season}.json"], arguments=[season, day, *lists], script="street/works.mjs")
+    places = [bikes, fuel, PLACE / "summer.json", PLACE / "winter.json"]
+    step("share_places", [seam.QUARTERS, *places], places)
     step("homes", [facades, *town, fuel, bikes, zone], homes, script="street/homes.mjs")
     step("make-room", [*homes, *town, life, lanes, yard_trees, forest, yards, streets, wayside, fuel, bikes, zone], [life, lanes, yard_trees, forest], script="street/make-room.mjs")
     step("sign-faces", [life, streets, wayside, CITY / "faces"], signs, arguments=[CITY / "faces"], script="street/sign-faces.mjs")

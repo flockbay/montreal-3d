@@ -44,8 +44,8 @@ def local(x, y):
     return x - E, N - y
 
 
-def hand(name, empty):
+def hand(name, empty, slug=SLUG):
     """What somebody noted by hand about this place, or `empty` where nobody has."""
-    folder = ROOT / "neighbourhood" if PILOT else ROOT / "neighbourhood/areas" / SLUG
+    folder = ROOT / "neighbourhood" if slug == "villeray" else ROOT / "neighbourhood/areas" / slug
     path = folder / name
     return json.loads(path.read_text()) if path.exists() else empty

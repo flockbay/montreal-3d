@@ -13,8 +13,8 @@ import shapely.geometry
 from rasterio.warp import transform
 from shapely.ops import nearest_points
 
-from neighbourhood import city
-from neighbourhood.district import WORK, layer, local
+from neighbourhood import city, seam
+from neighbourhood.district import WORK, in_view, layer, local
 
 DATASET = "stationnement-sur-rue-signalisation-courant"
 DIR = WORK / "curb"
@@ -85,10 +85,10 @@ def orientation(point, roads):
 
 
 def build():
-    boundary = layer("boundary")[0][0]
-    xmin, ymin, xmax, ymax = boundary.bounds
+    seen = seam.view()
+    xmin, ymin, xmax, ymax = seen.bounds
     roads = sh.STRtree(
-        [g for g, _, kind in layer("roads", "CATEGORIEC") if kind == "Rue"]
+        [g for g, _, kind in in_view("roads", "CATEGORIEC") if kind == "Rue"]
     )
     with survey()[0].open(encoding="utf-8-sig") as f:
         rows = [
@@ -106,7 +106,7 @@ def build():
     segments, zones = permit_areas("segments"), permit_areas("zones")
     poles = {}
     for x, y, r in zip(a, b, rows):
-        if not sh.contains_xy(boundary, x, y):
+        if not sh.contains_xy(seen, x, y):
             continue
         key = int(r["POTEAU_ID_POT"])
         u, v = local(x, y)

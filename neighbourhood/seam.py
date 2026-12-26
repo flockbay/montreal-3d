@@ -27,6 +27,8 @@ STRIP = 150
 # What a street keeps on its far side where no neighbour is built.
 VERGE = 10
 SLUGS = list(AREAS)
+# The numbers of outlines that only the neighbours have start here.
+FIRST = 1_000_000
 
 
 @cache

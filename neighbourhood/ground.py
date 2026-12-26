@@ -21,7 +21,7 @@ from rasterio.windows import Window, from_bounds
 
 from neighbourhood import area
 from neighbourhood.around import clear
-from neighbourhood.district import OUT, E, H, N, W, layer
+from neighbourhood.district import OUT, E, H, N, W, in_view
 from neighbourhood.outskirts import outskirts
 
 PUBLIC = area.PUBLIC
@@ -143,19 +143,20 @@ def photograph(src, x0, z0, x1, z1, scale):
 
 def crowns():
     """Where the laser survey found something tall, on the ground picture's own metres."""
-    with (
-        rasterio.open(area.DATA / "surface.tif") as top,
-        rasterio.open(area.DATA / "ground.tif") as low,
-    ):
-        out = np.zeros((H, W), np.uint8)
-        x = round(top.bounds.left - E + W / 2)
-        z = round(N - top.bounds.top + H / 2)
-        across = slice(max(0, -x), min(top.width, W - x))
-        for row in range(max(0, -z), min(top.height, H - z), 256):
-            window = Window(across.start, row, across.stop - across.start, min(256, top.height - row, H - z - row))
-            part = (top.read(1, window=window) - low.read(1, window=window)) > 2.2
-            put = np.s_[z + row : z + row + part.shape[0], x + across.start : x + across.stop]
-            out[put] = part
+    out = np.zeros((H, W), np.uint8)
+    for folder, tail in [(area.DATA, ""), *((area.BESIDE, p.stem.removeprefix("ground")) for p in sorted(area.BESIDE.glob("ground-*.tif")) if p.stem != f"ground-{area.SLUG}")]:
+        with (
+            rasterio.open(folder / f"surface{tail}.tif") as top,
+            rasterio.open(folder / f"ground{tail}.tif") as low,
+        ):
+            x = round(top.bounds.left - E + W / 2)
+            z = round(N - top.bounds.top + H / 2)
+            across = slice(max(0, -x), min(top.width, W - x))
+            for row in range(max(0, -z), min(top.height, H - z), 256):
+                window = Window(across.start, row, across.stop - across.start, min(256, top.height - row, H - z - row))
+                part = (top.read(1, window=window) - low.read(1, window=window)) > 2.2
+                put = np.s_[z + row : z + row + part.shape[0], x + across.start : x + across.stop]
+                out[put] |= part
     return out
 
 
@@ -296,14 +297,14 @@ def tended(green, hard, parks, drawn, built, known):
 
 def bake(work, destination=OUT):
     around = outskirts(work)
-    lanes = [g for g, _, t in layer("roads", "CATEGORIEC") if t == "Ruelle"]
-    drives = [g for g, _, t in layer("roads", "CATEGORIEC") if t != "Ruelle"]
-    drives += [g for g, _ in layer("intersections")] + around["drives"] + around["lots"]
-    walks = [g for g, _ in layer("sidewalks")] + around["walks"]
+    lanes = [g for g, _, t in in_view("roads", "CATEGORIEC") if t == "Ruelle"]
+    drives = [g for g, _, t in in_view("roads", "CATEGORIEC") if t != "Ruelle"]
+    drives += [g for g, _ in in_view("intersections")] + around["drives"] + around["lots"]
+    walks = [g for g, _ in in_view("sidewalks")] + around["walks"]
     lanes += around["lanes"]
-    roofs = drawn_mask([*(g for g, _ in layer("roofs")), *around["roofs"]])
+    roofs = drawn_mask([*(g for g, _ in in_view("roofs")), *around["roofs"]])
     streets = drawn_mask([*drives, *walks, *lanes])
-    parks = drawn_mask([*(g for g, _ in layer("parks")), *around["parks"]])
+    parks = drawn_mask([*(g for g, _ in in_view("parks")), *around["parks"]])
     lawn, hard, green, seen = survey(streets, roofs, parks, crowns())
 
     # Small scraps of lawn or of pavement are flowerpots, cars and noise.
@@ -330,7 +331,8 @@ def bake(work, destination=OUT):
     # Nothing is a lawn and a street at once, so where both are set the ground is open for water.
     cover = np.dstack([np.maximum(away, holes), np.maximum(coded(street), holes), road])
 
-    typical = np.median(linear(lawn[::7, ::7][green[::7, ::7] > 200]), 0)
+    print("typical lawn", np.median(linear(lawn[::7, ::7][green[::7, ::7] > 200]), 0))
+    typical = TYPICAL
     drives, walks, lanes = drawn_mask(drives), drawn_mask(walks), drawn_mask(lanes)
     # Roofs stay clear of the ground beside their walls.
     covered = cv.erode(roofs, np.ones((7, 7), np.uint8))
