@@ -3,36 +3,42 @@ import type { Pile } from "../driving/pile.ts";
 import { rounds, type Body } from "../driving/car.ts";
 import { covers, type DrivenTown } from "../driving/town.ts";
 import type { Point } from "../geo.ts";
-import type { Figure } from "./crowd.ts";
+import type { Passing } from "./bearing.ts";
+import type { Shape } from "./folk.ts";
 import { gear, type Ridden } from "./bicycles.ts";
 import { busLanes, suits } from "./routes.ts";
 import { footways, onWay, type Footway } from "./footways.ts";
-import { pointAt } from "./path.ts";
-import { framesAt, type PeopleModels } from "./peopleModels.ts";
+import { pointAt, turnBetween } from "./path.ts";
+import { cast, outdoors, persona, type Persona } from "./persona.ts";
+import type { Seat } from "./seats.ts";
 import { streets, type Lane, type StreetPlan, type Works } from "./streets.ts";
 import { swerve, traffic, type Mover, type Round } from "./traffic.ts";
-import { seenAs, walkers, type Walker } from "./walkers.ts";
+import { seenAs, walkers, type Move, type Walker } from "./walkers.ts";
 
 type Sees = (x: number, y: number, z: number, radius: number) => boolean;
 /** How many go about at once around the viewer. */
 export type Bustling = { cars: number; bicycles: number; people: number };
 export const usual = (phone: boolean): Bustling =>
   phone
-    ? { cars: 26, bicycles: 6, people: 24 }
-    : { cars: 44, bicycles: 10, people: 46 };
+    ? { cars: 26, bicycles: 6, people: 26 }
+    : { cars: 44, bicycles: 10, people: 56 };
 
-/** Those who dress for the snow, and those who only come out in the sun. */
-const lightly = new Set([
-  "Female_Adult_01",
-  "Female_Adult_12",
-  "Female_Adult_17",
-  "Male_Adult_01",
-  "Male_Adult_08",
-  "Male_Adult_16",
-]);
+/** A dog on its leash. */
+export type Dog = {
+  owner: number;
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  /** Metres it walked, and metres per second. */
+  gone: number;
+  pace: number;
+};
 /** A car that is hurt this much, from 0 to 1, does not drive on. */
 const broken = 0.3;
 const nowhere = 1e6;
+/** A number from 0 to 1 that always belongs to the same place. */
+const chance = (u: number, v: number) => Math.abs(Math.sin(u * 7.1 + v * 3.3) * 43758.5453) % 1;
 const drivers = 260,
   strollers = 95;
 
@@ -48,6 +54,8 @@ export function bustle(
   luck: () => number = Math.random,
   /** Whether rented bicycles stand within so many metres. */
   docked: (x: number, z: number, room: number) => boolean = () => false,
+  /** Where people can sit within so many metres. */
+  seats: (x: number, z: number, room: number) => readonly Seat[] = () => [],
   works?: Works,
 ) {
   const cell = 16;
@@ -120,10 +128,12 @@ export function bustle(
     whole = 0,
     started = false;
   const centre = { x: Infinity, z: Infinity };
-  const shown = new Map<number, [number, number]>();
+  /** What each of the people looks like, and what they have with them. */
+  const looks = new Map<number, { shape: number; seed: number; snow?: boolean; who?: Persona; with?: Passing["with"]; high?: number }>();
+  const dogs = new Map<number, Dog>();
   const honked = new Map<Mover, number>();
-  const cyclists = new Map<number, number>();
-  let models: PeopleModels | undefined;
+  const cyclists = new Set<number>();
+  let shapes: readonly Pick<Shape, "name" | "light">[] | undefined;
   let waiting = new Map<string, Walker>();
 
   /** Sets a car on the road where its mover is. */
@@ -195,22 +205,79 @@ export function bustle(
     }
     return { lane, s };
   }
-  function dressed() {
-    return models!.people
-      .map(({ name }, who) => ({ name, who }))
-      .filter(({ name }) => !winter() || !lightly.has(name))
-      .map(({ who }) => who);
-  }
-  /** Someone who does not look like those nearby. */
-  function someone(x: number, z: number) {
+  /** Someone new at a place, who does not look like those nearby. Gives their number. */
+  function meet(x: number, z: number, ages: readonly Persona["age"][] = ["teen", "adult", "adult", "elder"], sits = false) {
     const near = new Map<number, number>();
     for (const w of people.all)
-      if (Math.hypot(w.x - x, w.z - z) < 60)
-        near.set(w.who, (near.get(w.who) ?? 0) + 1);
-    const choice = dressed()
-      .map((who) => ({ who, seen: (near.get(who) ?? 0) + luck() * 0.9 }))
+      if (Math.hypot(w.x - x, w.z - z) < 60) near.set(w.who, (near.get(w.who) ?? 0) + 1);
+    const [{ shape }] = outdoors(shapes!, ages, sits)
+      .map((shape) => ({ shape, seen: (near.get(shape) ?? 0) + luck() * 0.9 }))
       .sort((a, b) => a.seen - b.seen);
-    return choice[0].who;
+    const slot = nextSlot++;
+    looks.set(slot, { shape, seed: Math.floor(luck() * 1e9) });
+    return { slot, shape };
+  }
+  /** What someone looks like in this season. */
+  function lookOf(slot: number) {
+    const look = looks.get(slot)!,
+      snow = winter();
+    if (look.snow !== snow) Object.assign(look, { snow, who: persona(shapes!, look.shape, look.seed, snow) });
+    return look.who!;
+  }
+  function leave(w: Walker) {
+    for (const o of people.all)
+      if (o === w || o.mate === w) {
+        looks.delete(o.slot);
+        dogs.delete(o.slot);
+      }
+    people.leave(w);
+  }
+  /** Gives someone who sets out a child, a friend, a dog or a stroller to go with. */
+  function accompany(w: Walker) {
+    const { age } = cast[shapes![w.who].name],
+      look = looks.get(w.slot)!,
+      pick = luck();
+    const beside = (ages: Persona["age"][], abreast: number, pace: number, room: number) => {
+      const { slot, shape } = meet(w.x, w.z, ages);
+      w.side += room;
+      w.pace = Math.min(w.pace, pace);
+      people.join(slot, shape, w, abreast, luck() * 0.12);
+    };
+    if (age === "teen") {
+      if (pick < 0.5) beside(["teen"], 0.66, 1.3, 0.25);
+    } else if (pick < 0.11) beside(["child"], 0.5, 1.02, 0.15);
+    else if (pick < 0.17 && age === "adult") {
+      look.with = "stroller";
+      if (luck() < 0.5) beside(["adult"], 0.72, 1.15, 0.3);
+    } else if (pick < 0.27) {
+      look.with = "dog";
+      const { x, z, heading } = w;
+      dogs.set(w.slot, { owner: w.slot, x: x + Math.cos(heading), y: 0, z: z - Math.sin(heading), heading, gone: 0, pace: 0 });
+    } else if (pick < 0.43) beside(["adult", "elder"], 0.66, 1.25, 0.25);
+  }
+  /** Some who stand on the sidewalk and talk. */
+  function gather(way: Footway, s: number) {
+    const [x, z] = onWay(way, s, false),
+      [u, v] = onWay(way, s + 0.6, false);
+    const long = Math.hypot(u - x, v - z) || 1,
+      count = luck() < 0.6 ? 2 : 3,
+      first = luck() * Math.PI;
+    const middle: Point = [x - ((v - z) / long) * 0.45, z + ((u - x) / long) * 0.45];
+    const spots = Array.from({ length: count }, (_, k): [Point, number] => {
+      const a = first + (k * Math.PI * 2) / count,
+        far = count === 2 ? 0.44 : 0.52;
+      // Each looks at the middle of the others.
+      return [[middle[0] + Math.cos(a) * far, middle[1] + Math.sin(a) * far], Math.atan2(Math.sin(a), -Math.cos(a))];
+    });
+    if (!spots.every(([[a, b]]) => town.paved(a, b) && !town.solid.posted(a, b, 0.3))) return;
+    people.gather(
+      spots.map(([spot, heading], k) => {
+        const { slot, shape } = meet(...spot, k ? undefined : ["adult", "elder"]);
+        const w = people.post(slot, shape, spot, heading, "talk");
+        w.gone = k * 5.5;
+        return w;
+      }),
+    );
   }
   let nextSlot = 0,
     beat = 1;
@@ -231,14 +298,14 @@ export function bustle(
       row[6] = row[7] = 0;
       seat(m, 1);
     }
-    if (!models) return;
+    if (!shapes) return;
     const riders = Math.round(many.bicycles * (winter() ? 0.3 : 1));
     for (let k = 0; k < tries && cyclists.size < riders; k++) {
       const place = placeFor("bicycle", x, z, sees);
       if (!place) continue;
-      const slot = nextSlot++;
-      const m = cars.add("bicycle", slot, [0.88, 0.3], place.lane, place.s);
-      cyclists.set(slot, someone(m.x, m.z));
+      const { slot } = meet(x, z, ["teen", "adult"]);
+      cars.add("bicycle", slot, [0.88, 0.3], place.lane, place.s);
+      cyclists.add(slot);
     }
     const strolling = Math.round(many.people * (winter() ? 0.75 : 1));
     for (let k = 0; k < tries && people.all.size < strolling && walks.length; k++) {
@@ -249,58 +316,88 @@ export function bustle(
       if (away > strollers || away < (sees ? 30 : 6)) continue;
       if (sees && away < 80 && sees(u, town.level(u, v) + 1, v, 3)) continue;
       if ([...people.all].some((w) => Math.hypot(w.x - u, w.z - v) < 2)) continue;
-      people.add(nextSlot++, someone(u, v), way, luck() < 0.5 ? s : way.path.long - s, luck() < 0.5);
+      if (!way.across && luck() < 0.07) {
+        gather(way, s);
+        continue;
+      }
+      const { slot, shape } = meet(u, v);
+      const w = people.add(slot, shape, way, luck() < 0.5 ? s : way.path.long - s, luck() < 0.5);
+      w.pace = lookOf(slot).pace;
+      accompany(w);
     }
   }
-  /** People who wait for the bus. */
-  function atStops(x: number, z: number) {
+  /** People who wait for the bus, and those who sit on benches and stairs. */
+  function atRest(x: number, z: number, sees?: Sees) {
     const now = new Map<string, Walker>();
+    const stay = (name: string, spot: Point, heading: number, rest: Move, high?: number) => {
+      let w = waiting.get(name);
+      if (!w) {
+        const { slot, shape } = meet(...spot, undefined, rest === "sit");
+        w = people.post(slot, shape, spot, heading, rest);
+        w.gone = luck() * 20;
+        looks.get(slot)!.high = high;
+      }
+      now.set(name, w);
+    };
     for (const [u, v, heading, shelter] of plan.buses) {
       if (Math.hypot(u - x, v - z) > strollers + 10) continue;
-      const count = Math.floor(Math.abs(Math.sin(u * 7.1 + v * 3.3)) * 3);
+      const count = Math.floor(chance(u, v) * 4);
       for (let k = 0; k < count; k++) {
-        const name = `${u},${v},${k}`;
-        let w = waiting.get(name);
-        if (!w) {
-          const c = Math.cos(heading),
-            s = -Math.sin(heading);
-          const a = shelter ? -0.5 : -0.35 - 0.3 * k,
-            b = shelter ? 2 + k * 1.3 : 1 + k * 0.85;
-          const spot: Point = [u + c * a - s * b, v + s * a + c * b];
-          if (town.under(...spot) !== "walk" || !town.paved(...spot) || town.solid.posted(...spot, 0.3)) continue;
-          w = people.post(nextSlot++, someone(...spot), spot, heading + (luck() - 0.5) * 1.2);
-          w.gone = luck() * 20;
-        }
-        now.set(name, w);
+        const c = Math.cos(heading),
+          s = -Math.sin(heading);
+        const a = shelter ? -0.5 : -0.35 - 0.3 * k,
+          b = shelter ? 2 + k * 1.3 : 1 + k * 0.85;
+        const spot: Point = [u + c * a - s * b, v + s * a + c * b];
+        if (town.under(...spot) !== "walk" || !town.paved(...spot) || town.solid.posted(...spot, 0.3)) continue;
+        const own = chance(v + k, u);
+        stay(`${u},${v},${k}`, spot, heading + (own - 0.5) * 1.2, own < 0.4 ? "phone" : "idle");
       }
     }
-    for (const [name, w] of waiting) if (!now.has(name)) people.leave(w);
+    // Few sit outside in the cold.
+    const cold = winter() ? 0.15 : 1;
+    for (const { x: u, z: v, y, heading, often } of seats(x, z, strollers)) {
+      const name = `${u},${v}`;
+      if (chance(u, v) >= often * cold) continue;
+      // Nobody sits down before someone's eyes.
+      if (!waiting.has(name) && Math.hypot(u - x, v - z) < 60 && sees?.(u, town.level(u, v) + 1, v, 1)) continue;
+      stay(name, [u, v], heading, "sit", y);
+    }
+    for (const [name, w] of waiting) if (!now.has(name)) leave(w);
     waiting = now;
   }
+  /** Dogs keep a little ahead of whoever holds the leash, and to their right. */
+  function lead(dt: number) {
+    for (const d of dogs.values()) {
+      const w = [...people.all].find(({ slot }) => slot === d.owner);
+      if (!w) continue;
+      const c = Math.cos(w.heading),
+        s = -Math.sin(w.heading);
+      const roam = Math.sin(cars.clock * 0.7 + d.owner) * 0.14;
+      const dx = w.x + c * (0.72 + roam) - s * 0.42 - d.x,
+        dz = w.z + s * (0.72 + roam) + c * 0.42 - d.z,
+        far = Math.hypot(dx, dz);
+      const wish = far < 0.12 ? 0 : Math.min(4.5, w.went + (far - 0.15) * 2.2);
+      d.pace += (wish - d.pace) * (1 - Math.exp(-8 * dt));
+      if (d.pace > 0.05) {
+        const step = Math.min(far, d.pace * dt);
+        d.x += (dx / (far || 1)) * step;
+        d.z += (dz / (far || 1)) * step;
+        d.gone += step;
+        const way = far > 0.3 ? Math.atan2(-dz, dx) : w.heading;
+        d.heading += turnBetween(d.heading, way) * (1 - Math.exp(-6 * dt));
+      }
+      d.y = town.level(d.x, d.z);
+    }
+  }
 
-  function figureOf(w: Walker): Figure {
-    const { moves } = models!.people[w.who];
-    const tall = 0.95 + ((w.slot * 0.37) % 1) * 0.09;
-    const rounds =
-      w.move === "idle" || w.move === "ride"
-        ? w.gone / moves.idle[1]
-        : w.gone / (moves[w.move][0] * tall);
-    let frames = framesAt(models!, w.move, rounds);
-    const [last, since] = shown.get(w.slot) ?? [frames[0], 9];
-    // One movement flows into the next.
-    if (w.since < 0.28 && w.before !== w.move && since < 9)
-      frames = [last, frames[2] < 0.5 ? frames[0] : frames[1], w.since / 0.28];
-    else shown.set(w.slot, [frames[2] < 0.5 ? frames[0] : frames[1], 0]);
+  function passing(w: Walker): Passing {
+    const { with: along, high } = looks.get(w.slot)!,
+      who = lookOf(w.slot);
     return {
-      who: w.who,
-      x: w.x,
-      y: town.level(w.x, w.z),
-      z: w.z,
-      heading: w.heading,
-      frames,
-      slope: [0, 0],
-      tall,
-      riding: false,
+      ...{ slot: w.slot, who, x: w.x, z: w.z, heading: w.heading, move: w.move, gone: w.gone },
+      y: high ?? town.level(w.x, w.z),
+      with: along,
+      led: who.age === "child" ? w.mate?.slot : undefined,
     };
   }
 
@@ -308,8 +405,8 @@ export function bustle(
     clock: () => cars.clock,
     turns: network.turns,
     /** People come out once their shapes are there. */
-    populateWith(shapes: PeopleModels) {
-      models = shapes;
+    populateWith(all: readonly Pick<Shape, "name" | "light">[]) {
+      shapes = all;
     },
     /** Life begins around a place. */
     start(x: number, z: number, driven?: number) {
@@ -346,7 +443,7 @@ export function bustle(
       if (!state?.mover) return false;
       state.mover = undefined;
       state.rested = -Infinity;
-      if (!models) return true;
+      if (!shapes) return true;
       let least = Infinity,
         best: { way: Footway; s: number; back: boolean } | undefined;
       for (const way of ways.near(x, z, 40))
@@ -359,7 +456,9 @@ export function bustle(
             best = { way, s, back };
           }
       if (!best) return true;
-      const w = people.add(nextSlot++, someone(x, z), best.way, best.s, best.back);
+      const { slot, shape } = meet(x, z, ["adult", "elder"]);
+      const w = people.add(slot, shape, best.way, best.s, best.back);
+      w.pace = lookOf(slot).pace;
       w.dx = x - w.hx;
       w.dz = z - w.hz;
       Object.assign(w, { x, z, waits: 0, move: "idle", before: "idle" });
@@ -378,7 +477,7 @@ export function bustle(
       /** The cars that were hit and slide. */
       pile: Pile | undefined = ride?.pile,
     ) {
-      if (models && people.all.size === 0 && !cyclists.size) {
+      if (shapes && people.all.size === 0 && !cyclists.size) {
         // The first people are there when they are first drawn.
         populate(x, z, undefined);
       }
@@ -387,7 +486,7 @@ export function bustle(
         beat = 0;
         look(x, z);
         populate(x, z, sees);
-        if (models) atStops(x, z);
+        if (shapes) atRest(x, z, sees);
       }
       // One corner at a time, so that no frame waits for all of them.
       if (corners.length) ways.from(corners.pop()!);
@@ -469,8 +568,10 @@ export function bustle(
         if (left || lost) {
           cars.leave(m);
           honked.delete(m);
-          if (m.kind === "bicycle") cyclists.delete(m.slot);
-          else {
+          if (m.kind === "bicycle") {
+            cyclists.delete(m.slot);
+            looks.delete(m.slot);
+          } else {
             going.delete(m.slot);
             hide(m.slot);
             spare.unshift(m.slot);
@@ -494,11 +595,10 @@ export function bustle(
           }
         }
       }
+      const kept = new Set(waiting.values());
       for (const w of people.all)
-        if (!w.stays && Math.hypot(w.x - x, w.z - z) > strollers + 25) {
-          people.leave(w);
-          shown.delete(w.slot);
-        }
+        if (!w.mate && !kept.has(w) && Math.hypot(w.x - x, w.z - z) > strollers + 25) leave(w);
+      lead(dt);
       return impatient;
     },
     /** Those on their way through the streets. */
@@ -508,30 +608,22 @@ export function bustle(
       yield* going.keys();
       yield* dazed.keys();
     },
-    figures(): Figure[] {
-      if (!models) return [];
-      const all = [...people.all].map(figureOf);
+    /** Everyone in the street. Whoever leads someone comes before them. */
+    figures(): Passing[] {
+      if (!shapes) return [];
+      const all = [...people.all].map(passing);
       for (const m of cars.movers) {
         if (m.kind !== "bicycle") continue;
-        const who = cyclists.get(m.slot)!;
-        all.push({
-          who,
-          x: m.x,
-          y: town.level(m.x, m.z),
-          z: m.z,
-          heading: m.heading,
-          frames: framesAt(models, "ride", m.rolled / gear),
-          slope: [0, 0],
-          tall: 1,
-          riding: true,
-        });
+        const { slot, x, z, heading, rolled } = m;
+        all.push({ slot, x, z, heading, who: lookOf(slot), y: town.level(x, z), move: "ride", gone: rolled / gear });
       }
       return all;
     },
+    dogs: () => dogs.values(),
     bicycles(): Ridden[] {
       const all: Ridden[] = [];
       for (const m of cars.movers) {
-        if (m.kind !== "bicycle" || !models) continue;
+        if (m.kind !== "bicycle" || !shapes) continue;
         const { x, z, heading, slot, rolled } = m;
         const c = Math.cos(heading) * 0.5,
           s = -Math.sin(heading) * 0.5;
@@ -557,7 +649,8 @@ export function bustle(
       dazed.clear();
       cyclists.clear();
       waiting.clear();
-      shown.clear();
+      looks.clear();
+      dogs.clear();
       honked.clear();
       centre.x = Infinity;
       for (const [n, row] of home) fleet.row(n).set(row);
