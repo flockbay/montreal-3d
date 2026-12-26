@@ -30,6 +30,7 @@ const { carToTake } = await import("./app/villeray/driving/ride.ts");
 const { startSpot } = await import("./app/villeray/landing.ts");
 const { Kit } = await import("./app/villeray/kit.ts");
 const { clearing } = await import("./app/villeray/clearing.ts");
+const { stutters } = await import("./app/villeray/cityLamps.ts");
 const make = await import("./app/villeray/furniture.ts");
 hooks.deregister();
 
@@ -485,4 +486,18 @@ test("cycle lanes move the traffic lanes, and no car stands in one", () => {
     }
   }
   assert.ok(paths > 60);
+});
+
+test("a lamp that was knocked over flickers twice, goes out for good, and its glass is dark", () => {
+  let turns = 0;
+  for (let t = 0.01; t < 3; t += 0.01) if (stutters(t) !== stutters(t - 0.01)) turns++;
+  assert.equal(turns, 4);
+  assert.ok(!stutters(0) && !stutters(1));
+  const glow = (...more) => {
+    const kit = new Kit();
+    make.lamp(kit, true, true, true, ...more);
+    return Math.max(...kit.finish.filter((_, i) => i % 3 === 2));
+  };
+  assert.ok(glow() > 0);
+  assert.equal(glow(false), 0);
 });

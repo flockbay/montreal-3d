@@ -32,7 +32,8 @@ import { crowd, type Crowd } from "./bustle/crowd";
 import { company, hero, type Company, type Dress, type Hero, type Person } from "./bustle/folk";
 import { signalLamps } from "./bustle/lamps";
 import { aimBeams, carLights, type Lit } from "./carLights";
-import { cityLamps, type CityLamps, type Spill } from "./cityLamps";
+import { cityLights } from "./cityLights";
+import { cityLamps, stutters, type CityLamps, type Spill } from "./cityLamps";
 import { abroad } from "./hours";
 import { covers, type DrivenTown } from "./driving/town";
 import { light, lightThings, tumble, type Light, type Spot, type StreetThing } from "./driving/loose";
@@ -462,9 +463,24 @@ export function streetLife(
     about?.populateWith(mine.shapes);
   }
   const lampsOut = new Set<number>();
+  // Those that flicker, and since when.
+  const dying = new Map<number, number>();
   function putOut(lamp: number, out: boolean) {
-    if (out) lampsOut.add(lamp);
-    else lampsOut.delete(lamp);
+    dying.delete(lamp);
+    if (out) {
+      lampsOut.add(lamp);
+      if (cityLights.nightNow.value[0] > 0) dying.set(lamp, 0);
+    } else lampsOut.delete(lamp);
+    lit?.darken(lampsOut);
+  }
+  function flicker(dt: number) {
+    for (const [lamp, before] of dying) {
+      const age = before + dt;
+      dying.set(lamp, age);
+      if (age > 1) dying.delete(lamp);
+      if (stutters(age)) lampsOut.delete(lamp);
+      else lampsOut.add(lamp);
+    }
     lit?.darken(lampsOut);
   }
   // The signals that lie on the ground, whose crossings are everyone's turn to stop.
@@ -688,6 +704,7 @@ export function streetLife(
       /** What fell over and lies about. */
       lying: readonly Round[] = [],
     ) {
+      if (dying.size) flicker(dt);
       if (!cars || !about || !playing) return [];
       ridden = ride;
       Object.assign(last, { x, z, car: ride?.car });

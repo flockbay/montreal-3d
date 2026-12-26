@@ -540,7 +540,7 @@ export function outfit(
         foot: Vec = [x, ground(x, z) + (kind === "poles" ? 0 : sidewalkRise), z],
         signs = signsAt(x, z);
       const draw: Record<Upright, (kit: Kit) => void> = {
-        lamps: (kit) => make.lamp(kit, row[3]! > 0, row[4]! > 0, true),
+        lamps: (kit) => make.lamp(kit, row[3]! > 0, row[4]! > 0, true, false),
         signals: (kit) => make.trafficLight(kit, undefined, true),
         poles: (kit) => make.hydroPole(kit, row[3]! > 0, luckOf(x, z), true),
       };

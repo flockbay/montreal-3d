@@ -42,7 +42,8 @@ export function stump(kit: Kit, kind: "metal" | "wood", luck: number) {
 }
 
 /** A street lamp with its arm over the road: an LED slab or the older cobra head. */
-export function lamp(kit: Kit, tall: boolean, led: boolean, fine: boolean) {
+export function lamp(kit: Kit, tall: boolean, led: boolean, fine: boolean, lit = true) {
+  const glass = lit ? lens : { ...lens, glow: 0 };
   const h = tall ? 9 : 7.4,
     reach = tall ? 2.6 : 2.1;
   const n = fine ? 9 : 4;
@@ -91,7 +92,7 @@ export function lamp(kit: Kit, tall: boolean, led: boolean, fine: boolean) {
     kit.box([x + 0.28, y + 0.02, 0], [0.62, 0.065, 0.26]);
     if (fine) {
       kit.box([x + 0.12, y + 0.07, 0], [0.24, 0.05, 0.14]);
-      kit.of(lens).box([x + 0.33, y - 0.016, 0], [0.4, 0.012, 0.2]);
+      kit.of(glass).box([x + 0.33, y - 0.016, 0], [0.4, 0.012, 0.2]);
     }
   } else {
     kit.tube(
@@ -106,7 +107,7 @@ export function lamp(kit: Kit, tall: boolean, led: boolean, fine: boolean) {
       fine ? 8 : 4,
     );
     if (fine)
-      kit.of(lens).tube(
+      kit.of(glass).tube(
         [
           [x + 0.18, y - 0.06, 0],
           [x + 0.33, y - 0.085, 0],
