@@ -136,7 +136,9 @@ https://www.blenderkit.com/asset-gallery-detail/f8037b7d-3110-4010-bad6-5e437c1d
 https://www.blenderkit.com/asset-gallery-detail/e8a58537-3114-4962-a5c5-60fdb0346f1c/
 
 People and cyclists: Microsoft Rocketbox avatars and motions, MIT License. Sixteen of
-them, simplified, with smaller pictures and a riding pose made by this project.
+them, simplified, with smaller pictures and a riding pose made by this project. The one who gets
+out of the car, Male_Adult_20, and the captured motions of everyone (idle, walk, jog, sprint, in and
+out of a car) come from the same library.
 Copyright (c) 2020 Microsoft Corporation.
 https://github.com/microsoft/Microsoft-Rocketbox
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software

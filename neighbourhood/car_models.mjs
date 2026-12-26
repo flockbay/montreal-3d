@@ -178,7 +178,7 @@ function joined(meshes) {
   return out;
 }
 
-/** Without the loose sheets that are smaller than this every way. */
+/** Without the loose sheets that are smaller than this every way, or as thin as a rail. */
 function cleared(mesh, least) {
   const count = mesh.index.length / 3,
     places = new Float32Array(count * 9);
@@ -195,7 +195,8 @@ function cleared(mesh, least) {
   }
   return some(mesh, (t, kind) => {
     const own = ends.get(sheet[t]);
-    return kind === parts.red || Math.max(own[3] - own[0], own[4] - own[1], own[5] - own[2]) >= least;
+    const [, second, longest] = [0, 1, 2].map((k) => own[k + 3] - own[k]).sort((a, b) => a - b);
+    return kind === parts.red || (longest >= least && second >= least / 3);
   });
 }
 
@@ -857,8 +858,9 @@ const packs = Object.fromEntries(
   [...Object.keys(early), ...Object.values(lateIn)].map((name) => [name, { models: [], chunks: [], offset: 0 }]),
 );
 /** Adds a finished model to a pack. Its places count from its own first number. */
-function append(name, { head, chunks }, { later, phone = true }) {
+function append(name, { head, chunks }, { later, cab, phone = true }) {
   if (!phone && name.includes("phone")) return;
+  head.cab = cab;
   const pack = packs[later ? lateIn[name] : name];
   for (const level of head.levels)
     for (const piece of Object.values(level)) {

@@ -86,3 +86,12 @@ test("a level has room for every car that can come within its distance", () => {
     });
   }
 });
+
+test("a car that is drawn by itself still casts its shadow with the others", () => {
+  const rows = Float32Array.from([5, 0, 0, 0, 0, 0, 0, 0]),
+    lists = carLists(rows, limits),
+    eye = { x: 0, y: 0, z: 0 };
+  lists.sort(eye, ahead(eye), new Set([0]), -1, undefined, 700, 40, 0);
+  const [{ going, seen, beside }] = lists.levels;
+  assert.deepEqual([going.count, seen.count, beside.count], [0, 0, 1]);
+});

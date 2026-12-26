@@ -1,0 +1,294 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { blend, movesFrom, reachFor, worn } from "./app/villeray/bustle/moves.ts";
+import { gait } from "./app/villeray/onfoot/gait.ts";
+import { paces, stroller } from "./app/villeray/onfoot/stroll.ts";
+import { floors } from "./app/villeray/onfoot/floors.ts";
+import { frontFloors } from "./app/villeray/onfoot/frontFloors.ts";
+
+const read = (name) => {
+  const b = gunzipSync(readFileSync(`public/people/${name}.bin`));
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
+};
+const moves = movesFrom(read("moves"));
+const who = { joints: moves.joints, bind: moves.joints.map(() => [0, 0, 0, 1]) };
+const open = {
+  hold: (x, z) => [x, z],
+  shut: () => false,
+  floor: () => 0,
+  blocked: () => false,
+  cars: () => [],
+};
+const straight = { way: 0, push: 1, sprint: false };
+
+/** Plays a moment of the game at 60 frames a second. */
+function play(walker, body, seconds, wish, each) {
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    walker.advance(1 / 60, typeof wish === "function" ? wish(t) : wish);
+    const at = body.advance(1 / 60, walker.me);
+    each?.(at, body.own.places(body.pose), t);
+  }
+}
+const ankles = ["L Foot", "R Foot"].map(moves.bone);
+
+test("the recordings hold a body of a usual size", () => {
+  const own = worn(moves, who),
+    pose = own.fit(moves.read(moves.clips.idle, 0, moves.pose()));
+  const at = own.places(pose),
+    head = at[moves.bone("Head") * 3 + 1];
+  assert.ok(head > 1.5 && head < 1.75, `a head at ${head} m`);
+  for (const a of ankles) assert.ok(Math.abs(at[a * 3 + 1] - 0.11) < 0.02);
+  // The left hand is on the left, which is away from z.
+  assert.ok(at[moves.bone("L Hand") * 3 + 2] < -0.1);
+});
+
+test("a leg reaches a place and its knee stays in front", () => {
+  const own = worn(moves, who),
+    pose = own.fit(moves.read(moves.clips.idle, 0, moves.pose()));
+  const leg = ["L Thigh", "L Calf", "L Foot"].map(moves.bone);
+  reachFor(pose, own, leg, [0.25, 0.4, -0.1]);
+  const at = own.places(pose),
+    p = (b) => [...at.slice(b * 3, b * 3 + 3)];
+  p(leg[2]).forEach((v, i) => assert.ok(Math.abs(v - [0.25, 0.4, -0.1][i]) < 0.005));
+  assert.ok(p(leg[1])[0] > (p(leg[0])[0] + p(leg[2])[0]) / 2 + 0.05);
+});
+
+test("feet that stand do not slide, at any pace and in a bend", () => {
+  for (const wish of [
+    { way: 0, push: 0.3, sprint: false },
+    { way: 0, push: 0.55, sprint: false },
+    { way: 0, push: 0.7, sprint: false },
+    straight,
+    { ...straight, sprint: true },
+    (t) => ({ ...straight, way: t }),
+  ]) {
+    const walker = stroller(0, 0, 0, open),
+      body = gait(moves, who, open.floor);
+    play(walker, body, 2, wish);
+    let slid = 0,
+      stood = 0;
+    const last = [];
+    play(walker, body, 3, typeof wish === "function" ? (t) => wish(t + 2) : wish, (to, at) => {
+      const c = Math.cos(to.heading),
+        s = Math.sin(to.heading);
+      ankles.forEach((a, side) => {
+        const [u, y, v] = at.slice(a * 3, a * 3 + 3);
+        const now = [to.x + u * c + v * s, to.z + v * c - u * s, y];
+        // The ankle is low while the whole foot stands.
+        if (last[side] && y < 0.125 && last[side][2] < 0.125) {
+          slid += Math.hypot(now[0] - last[side][0], now[1] - last[side][1]);
+          stood += 1 / 60;
+        }
+        last[side] = now;
+      });
+    });
+    const name = JSON.stringify(wish) ?? "a bend";
+    assert.ok(stood > 0.1, `${name}: stands ${stood} s`);
+    assert.ok(slid / stood < Math.max(0.25, walker.me.pace * 0.08), `${name} slides at ${slid / stood} m/s`);
+  }
+});
+
+test("a body never jumps from one frame to the next", () => {
+  const walker = stroller(0, 0, 0, open),
+    body = gait(moves, who, open.floor);
+  let last;
+  const wish = (t) =>
+    t < 1 ? { ...straight, push: 0 } : t < 3 ? straight : t < 5 ? { way: 2.5, push: 1, sprint: true } : t < 6 ? { way: 2.5, push: 0.4, sprint: false } : { ...straight, push: 0 };
+  play(walker, body, 9, wish, (to, at, t) => {
+    const now = [...at];
+    if (last) now.forEach((v, i) => {
+      const by = Math.abs(v - last[i]);
+      assert.ok(by < 0.32, `${moves.bones[Math.floor(i / 3)]} moves ${by} m at ${t}`);
+    });
+    last = now;
+  });
+  assert.equal(walker.me.pace, 0);
+});
+
+test("someone walks, jogs and sprints as asked, and stops", () => {
+  for (const [wish, pace] of [
+    [{ way: 0, push: 0.55, sprint: false }, paces.walk],
+    [straight, paces.jog],
+    [{ ...straight, sprint: true }, paces.sprint],
+  ]) {
+    const walker = stroller(0, 0, 0, open);
+    for (let i = 0; i < 180; i++) walker.advance(1 / 60, wish);
+    assert.ok(Math.abs(walker.me.pace - pace) < 0.05);
+    for (let i = 0; i < 60; i++) walker.advance(1 / 60, { ...wish, push: 0 });
+    assert.equal(walker.me.pace, 0);
+  }
+});
+
+test("nobody runs through a car, and a jump comes back to the ground", () => {
+  const car = [4, 0, 0.4, 2.3, 0.9];
+  const walker = stroller(0, 0, 0, { ...open, cars: () => [car] });
+  for (let i = 0; i < 240; i++) {
+    walker.advance(1 / 60, { ...straight, sprint: true });
+    const { x, z } = walker.me,
+      c = Math.cos(car[2]),
+      s = -Math.sin(car[2]);
+    const a = Math.abs((x - car[0]) * c + (z - car[1]) * s),
+      b = Math.abs((z - car[1]) * c - (x - car[0]) * s);
+    assert.ok(a > 2.5 || b > 1.1, `inside at ${x}, ${z}`);
+  }
+  walker.jump();
+  let top = 0;
+  for (let i = 0; i < 90; i++) {
+    walker.advance(1 / 60, { ...straight, push: 0 });
+    top = Math.max(top, walker.me.y);
+  }
+  assert.ok(top > 0.35 && top < 0.8, `${top} m high`);
+  assert.equal(walker.me.y, 0);
+  assert.ok(walker.me.landed > 2);
+});
+
+test("stairs are climbed to the balcony, and nobody walks off its edge", () => {
+  const step = floors(() => 0);
+  const stair = Array.from({ length: 14 }, (_, k) => {
+    const top = 0.19 * (k + 1),
+      x = 2 + 0.26 * k;
+    return [top, top - 0.12, x, -0.5, x + 0.26, -0.5, x + 0.26, 0.5, x, 0.5];
+  });
+  const deck = [2.7, 2.5, 5.64, -2, 7.5, -2, 7.5, 2, 5.64, 2];
+  step.lay([...stair, deck]);
+  const ways = { ...open, floor: step.under, blocked: step.blocked };
+  const walker = stroller(0, 0, 0, ways),
+    body = gait(moves, who, step.under);
+  let high = 0;
+  play(walker, body, 6, straight, (to) => (high = Math.max(high, to.y)));
+  assert.ok(Math.abs(walker.me.y - 2.7) < 1e-6, `at ${walker.me.y} m`);
+  assert.ok(walker.me.x < 7.8, "stops at the edge");
+  assert.ok(high > 2.5);
+  // From the side the foot of the stair can be stepped on, and its middle stops a walker.
+  const beside = stroller(4.4, 3, Math.PI / 2, ways);
+  for (let i = 0; i < 180; i++) beside.advance(1 / 60, { ...straight, way: Math.PI / 2 });
+  assert.ok(beside.me.z > 0.5 && beside.me.y === 0, `at ${beside.me.z}, ${beside.me.y}`);
+});
+
+const { player } = await import("./app/villeray/onfoot/player.ts");
+const { aroundCar, placeOf } = await import("./app/villeray/onfoot/seat.ts");
+const { obstacles } = await import("./app/villeray/driving/obstacles.ts");
+const sedan = { roof: [-1.2, 0.3], cabin: [-1.9, 1.1], belt: 0.95, wide: 0.9, height: 1.45 };
+/** A street with some cars, given as x, z and heading. */
+function kerb(cars, ways = {}) {
+  const rows = cars.map(([x, z, h]) => Float32Array.from([x, 0, z, h, 0, 0, 0, 0]));
+  const fleet = {
+    row: (n) => rows[n],
+    halves: [[2.3, 0.9]],
+    heights: [1.45],
+    nearby: (x, z, far) => rows.flatMap((r, n) => (Math.abs(r[0] - x) < far && Math.abs(r[2] - z) < far ? [n] : [])),
+  };
+  const doors = { fleet, cabin: () => sedan, opened: [], open: (car, wide, place) => doors.opened.push([car, wide, place?.side]), pace: () => 0 };
+  const all = { ...open, ...ways, cars: () => rows.map((r) => [r[0], r[2], r[3], 2.3, 0.9]) };
+  const clearing = { clear: (x, z) => [x, z], sight: () => 1 };
+  return { doors, who: player(moves, { ...who, name: "", levels: [] }, all, clearing, doors, () => 0) };
+}
+const from = { eye: [-6, 2.5, 0], at: [2, 1, 0], lens: 54, lean: 0 };
+const rest = { way: 0, push: 0, sprint: false };
+const none = () => [];
+
+test("someone gets out, walks round the car and gets in again without a jump", () => {
+  for (const heading of [0, 2]) {
+    const { who: one, doors } = kerb([[0, 0, heading]]);
+    const hips = [];
+    const step = (wish = rest) => {
+      const told = one.advance(1 / 60, wish, false, none);
+      const at = one.person.own.places(one.person.pose),
+        c = Math.cos(one.person.heading),
+        s = Math.sin(one.person.heading);
+      hips.push([one.person.x + at[0] * c + at[2] * s, one.person.y + at[1], one.person.z + at[2] * c - at[0] * s]);
+      return told;
+    };
+    assert.ok(one.leave(0, from, heading));
+    step();
+    // The seat is on the left of the middle.
+    const [x, , z] = hips[0];
+    const right = z * Math.cos(heading) + x * Math.sin(heading);
+    assert.ok(Math.abs(right + 0.38) < 0.12, `sits ${right} m to the right`);
+    while (one.doing) step();
+    assert.ok(Math.max(...doors.opened.map(([, wide]) => wide)) > 0.99, "the door was open");
+    assert.equal(doors.opened.at(-1)[1], 0, "and is shut");
+    // Off to the other side of the car.
+    const over = heading - Math.PI / 2;
+    for (let t = 0; t < 1.4; t += 1 / 60) step({ way: heading, push: 0.8, sprint: false });
+    for (let t = 0; t < 1.15; t += 1 / 60) step({ way: over, push: 0.8, sprint: false });
+    for (let t = 0; t < 1; t += 1 / 60) step({ way: heading + Math.PI, push: 0.8, sprint: false });
+    assert.equal(one.near(), 0, "the car is offered");
+    assert.ok(one.enter(0));
+    let seated;
+    for (let t = 0; t < 12 && seated === undefined; t += 1 / 60) seated = step().seated;
+    assert.equal(seated, 0, "sits at the wheel");
+    let worst = 0;
+    for (let i = 1; i < hips.length; i++) worst = Math.max(worst, Math.hypot(...hips[i].map((v, j) => v - hips[i - 1][j])));
+    assert.ok(worst < 0.09, `moved ${worst} m in a frame`);
+  }
+});
+
+test("a wall beside the driver sends them out of the other door", () => {
+  const { who: one, doors } = kerb([[0, 0, 0]], { hold: (x, z, room) => [x, Math.max(z, -1.1 + room)] });
+  assert.ok(one.leave(0, from, 0));
+  while (one.doing) one.advance(1 / 60, rest, false, none);
+  assert.ok(doors.opened.some(([, , side]) => side === 1));
+  assert.ok(one.me.z > 1.2, "stands on the right of the car");
+});
+
+test("whoever pushes the stick on the way to a door stays outside", () => {
+  const { who: one } = kerb([[0, 0, 0]]);
+  one.land([-1, 1.6], 0);
+  assert.ok(one.enter(0));
+  for (let i = 0; i < 40; i++) one.advance(1 / 60, { way: -1.5, push: 1, sprint: false }, false, none);
+  assert.equal(one.doing, undefined);
+});
+
+test("the way to a door goes round the car", () => {
+  const box = [0, 0, 0, 2.3, 0.9],
+    { beside } = placeOf(sedan);
+  let at = [0.5, 1.4];
+  for (let i = 0; i < 200; i++) {
+    const [x, z] = aroundCar(at, beside, box),
+      far = Math.hypot(x - at[0], z - at[1]);
+    if (far < 0.05) break;
+    at = [at[0] + ((x - at[0]) / far) * 0.05, at[1] + ((z - at[1]) / far) * 0.05];
+    assert.ok(Math.abs(at[0]) > 2.3 || Math.abs(at[1]) > 0.9, `through the car at ${at}`);
+  }
+  assert.ok(Math.hypot(at[0] - beside[0], at[1] - beside[1]) < 0.06);
+});
+
+test("someone on foot climbs what a car runs into, and nothing else", () => {
+  const solid = obstacles();
+  solid.wall([0, 0, 4, 0, undefined, true]);
+  solid.wall([0, 3, 4, 3]);
+  assert.deepEqual(solid.hold(2, 0.1, 0.27), [2, 0.1]);
+  assert.ok(Math.abs(solid.clear(2, 0.1, 0.27)[1] - 0.27) < 1e-9);
+  assert.ok(Math.abs(solid.hold(2, 2.9, 0.27)[1] - 2.73) < 1e-9);
+});
+
+test("the narrow steps of a porch lead up to it", () => {
+  const stone = "#aba292";
+  const porch = {
+    a: [0, 0],
+    b: [10, 0],
+    flight: [],
+    boxes: [
+      [0, 1.09, 0.53, 3.9, 0.18, 1.05, stone],
+      [0, 0.95, 1.19, 1.64, 0.06, 0.28, stone],
+      [0, 0.76, 1.47, 1.64, 0.06, 0.28, stone],
+      [0, 0.56, 1.75, 1.64, 0.06, 0.28, stone],
+      [0, 0.36, 2.03, 1.64, 0.06, 0.28, stone],
+      [0, 0.17, 2.31, 1.64, 0.06, 0.28, stone],
+      [3, 1.1, 0.15, 1.2, 0.08, 0.3, stone],
+    ],
+  };
+  const laid = frontFloors([porch], () => 0);
+  assert.equal(laid.length, 6, "all but the sill of the window");
+  const step = floors(() => 0);
+  step.lay(laid);
+  const [, , , z] = laid[0],
+    out = Math.sign(laid[5][3] - z);
+  const walker = stroller(5, 5 * out, 0, { ...open, floor: step.under, blocked: step.blocked });
+  for (let i = 0; i < 180; i++)
+    walker.advance(1 / 60, { ...straight, way: (out * Math.PI) / 2 });
+  assert.ok(Math.abs(walker.me.y - 1.18) < 0.01, `at ${walker.me.y} m`);
+});
