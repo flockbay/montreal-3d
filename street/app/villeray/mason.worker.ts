@@ -116,7 +116,7 @@ async function open(
       found.walls.push(...walls);
       return { ...found, posts, fences };
     },
-    floors: (x: number, z: number) => frontFloors(within(x, z), step),
+    floors: (x: number, z: number) => [...frontFloors(within(x, z), step), ...siteSolids(x, z, size, data.heights).floors],
     data,
     found,
     nearby,
