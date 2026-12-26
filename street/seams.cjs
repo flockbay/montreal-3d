@@ -7,6 +7,7 @@
  * Every view is a line of `views.json`: a query such as "?at=165,-107,20,0,0.8&view=street". Without
  * that file it takes a sample along every street, set by VIEWS (120). SEASON=winter, KIND=phone,
  * DRIVE=1 looks from the wheel and on foot, along the way from the first view, instead of from the views.
+ * PLAIN=1 counts depths as browsers without EXT_clip_control do.
  * SHOTS=1 keeps a picture of each view with fights, SWAPS=1 also looks for things at the same depth
  * whose order of drawing decides. The folder gets views.jsonl; the end sums up what fights with what.
  */
@@ -16,7 +17,7 @@ const { gunzipSync } = require("node:zlib");
 const { join } = require("node:path");
 
 const [, , base = "http://127.0.0.1:3917/", folder = "/tmp/seams", list] = process.argv;
-const { SEASON = "summer", KIND = "desk", SHOTS, SWAPS, DRIVE, VIEWS = "120", FROM = "0", UPTO, HOUR = "14" } = process.env;
+const { SEASON = "summer", KIND = "desk", SHOTS, SWAPS, DRIVE, PLAIN, VIEWS = "120", FROM = "0", UPTO, HOUR = "14" } = process.env;
 
 /** Views along every street and in the parks: behind a car, on foot, from low and from the map. */
 function sample(many) {
@@ -78,6 +79,18 @@ const always = `${season}&hour=${HOUR}&clock=off`;
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("ERR", e.message));
   await page.addInitScript({ path: join(__dirname, "seams-page.js") });
+  if (PLAIN)
+    await page.addInitScript(() => {
+      const { getExtension, getSupportedExtensions } = WebGL2RenderingContext.prototype;
+      Object.assign(WebGL2RenderingContext.prototype, {
+        getExtension(name) {
+          return name === "EXT_clip_control" ? null : getExtension.call(this, name);
+        },
+        getSupportedExtensions() {
+          return getSupportedExtensions.call(this).filter((name) => name !== "EXT_clip_control");
+        },
+      });
+    });
   await page.goto(base + views[0] + always);
   await page.waitForSelector("canvas[data-waiting=no]", { timeout: 90000 });
   await page.waitForSelector("canvas[data-city]", { state: "attached", timeout: 60000 }).catch(() => {});
