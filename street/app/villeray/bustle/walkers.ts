@@ -128,6 +128,8 @@ export function walkers(
     const { turn, group } = way.across!;
     const [from, to] = roadOf(w),
       long = to - from;
+    // Some parts of a crosswalk only lead over an island.
+    if (long <= 0) return true;
     const lit = turn && !blind(turn);
     if (lit) {
       const left = walkLeft(turn, 1 - group, clock);
@@ -256,10 +258,11 @@ export function walkers(
       }
     } else if (pace && w.s + pace * dt > long) {
       const next = onwards(w);
+      const crossed = w.goes && across && roadOf(w)[1] > roadOf(w)[0];
       w.s += pace * dt - long;
       Object.assign(w, { way: next.way, back: next.back, then: next.then });
       // Halfway over a street, they go on when there is time.
-      w.goes = Boolean(w.goes && w.way.across && crosses(w, true, clock, rounds));
+      w.goes = Boolean(crossed && w.way.across && crosses(w, true, clock, rounds));
       if (!w.way.across && w.usual !== undefined) {
         w.side = w.usual;
         w.usual = undefined;

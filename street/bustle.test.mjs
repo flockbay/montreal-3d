@@ -772,6 +772,27 @@ test("people wait behind the kerb in a loose group that faces the signal, and se
   });
   assert.deepEqual([...set.values()], Array(5).fill("walk"));
 });
+test("nobody waits for a signal where a crosswalk leads over an island", () => {
+  const legs = new Set();
+  life.axes.forEach((_, axis) => {
+    for (let k = 0; k < 4; k++)
+      for (let on of feet.from(axis * 4 + k))
+        for (; on; on = on.then) {
+          const { across, path } = on.way;
+          if (across?.turn && across.kerbs[0] + across.kerbs[1] >= path.long) legs.add(on.way);
+        }
+  });
+  assert.ok(legs.size > 0);
+  for (const way of legs) {
+    const { turn, group } = way.across;
+    let clock = 0;
+    while (walkLeft(turn, 1 - group, clock) > 0) clock += 0.5;
+    const people = walkers(feet, dice(5));
+    const w = people.add(0, 0, way, 0, false);
+    for (let t = 0; t < 3; t += 1 / 30) people.advance(1 / 30, (clock += 1 / 30), [], []);
+    assert.ok(!w.stand && (w.way !== way || w.s > 2), "walks on");
+  }
+});
 test("whoever is still on the road when the hand blinks makes haste", () => {
   const way = crossings().find(({ across, path }) => across.turn && path.long > 14 && path.long < 18);
   const { turn, group } = way.across;
