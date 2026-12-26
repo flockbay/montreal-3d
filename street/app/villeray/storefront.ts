@@ -4,6 +4,9 @@ import { frontageFrame, type Drawing, type Drawings, type Sign } from "./facades
 import { tone } from "./craft";
 import { evenLight } from "./surfaces";
 import { frontKey, type ShopPlace } from "./shops";
+import type { Breaker } from "./driving/breaking";
+import type { Blow } from "./driving/frontTrims";
+import { breaksAt, strengths, type Broken } from "./driving/strength";
 import { glassDepth, plainFront, type ShopFront } from "./shopFronts";
 import { dice, finishes, furnish, shapes, type Put, type Shape } from "./shopRooms";
 import { blade, bladeWidth, prints } from "./shopNotices";
@@ -316,6 +319,7 @@ export function shopStreet(
   const glassLike = (color: string) => color === "#59646a" || color === "#2b2a28";
 
   function clear() {
+    glazed = undefined;
     for (const o of [...group.children] as T.Mesh[]) {
       o.geometry.dispose();
       if (o instanceof T.InstancedMesh) o.dispose();
@@ -399,23 +403,62 @@ export function shopStreet(
       add(letters, 1, false);
       letters.receiveShadow = true;
     }
-    if (panes.length) add(glazing(panes), 2, false);
+    if (!panes.length) return;
+    glazed = { rows: panes, mesh: glazing(panes) };
+    add(glazed.mesh, 2, false);
+  }
+  /** The glass of the shops that are dressed now. */
+  let glazed: { rows: [ShopFront, T.Matrix4][]; mesh: T.Mesh } | undefined;
+  const smashed = new Set<string>();
+  const paneKey = ({ elements: e }: T.Matrix4, [l, , b]: readonly number[]) => ["pane", e[12] * 10, e[14] * 10, l * 100, b * 100].map((v) => (typeof v === "number" ? Math.round(v) : v)).join();
+  /** Splinters that stick in the frame of a broken pane, each as three corners. */
+  function* splinters([l, r, b, t]: readonly number[]) {
+    const [w, h] = [r - l, t - b],
+      many = Math.max(8, Math.round((2 * (w + h)) / 0.22));
+    const edge = (s: number): [number, number] => {
+      const at = (((s % 1) + 1) % 1) * 2 * (w + h);
+      return at < w ? [l + at, b] : at < w + h ? [r, b + at - w] : at < 2 * w + h ? [r - (at - w - h), t] : [l, t - (at - 2 * w - h)];
+    };
+    for (let i = 0; i < many; i++) {
+      const luck = Math.abs(Math.sin((l + b * 7 + i) * 91.7));
+      if (luck < 0.25) continue;
+      const [p, q] = [edge(i / many), edge((i + 0.9) / many)],
+        deep = 0.05 + 0.3 * luck * luck;
+      const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2],
+        c = [(l + r) / 2, (b + t) / 2],
+        away = Math.hypot(c[0] - m[0], c[1] - m[1]) || 1;
+      yield [p, q, [m[0] + ((c[0] - m[0]) * deep) / away, m[1] + ((c[1] - m[1]) * deep) / away]];
+    }
+  }
+  /** Draws the glass again after a pane broke or came back. */
+  function reglaze() {
+    if (!glazed) return;
+    const { rows, mesh } = glazed,
+      { geometry } = glazing(rows);
+    mesh.geometry.dispose();
+    mesh.geometry = geometry;
   }
   function glazing(rows: [ShopFront, T.Matrix4][]) {
     const position: number[] = [], normal: number[] = [], uv: number[] = [], ground: number[] = [], index: number[] = [];
     const p = new T.Vector3();
     for (const [f, frame] of rows) {
       const e = frame.elements;
-      for (const [l, r, b, t] of f.panes) {
-        const first = position.length / 3;
-        for (const [u, v, s, q] of [[l, b, 0, 0], [r, b, 1, 0], [r, t, 1, 1], [l, t, 0, 1]]) {
+      for (const pane of f.panes) {
+        const [l, r, b, t] = pane,
+          first = position.length / 3,
+          broken = smashed.has(paneKey(frame, pane));
+        const corners = broken
+          ? [...splinters(pane)].flat().map(([u, v]) => [u, v, (u - l) / (r - l), (v - b) / (t - b)])
+          : [[l, b, 0, 0], [r, b, 1, 0], [r, t, 1, 1], [l, t, 0, 1]];
+        for (const [u, v, s, q] of corners) {
           p.set(u, v, glassDepth + 0.008).applyMatrix4(frame);
           position.push(p.x, p.y, p.z);
           normal.push(e[8], e[9], e[10]);
           uv.push(s, q);
           ground.push(e[13] - 0.1);
         }
-        index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+        if (broken) for (let i = 0; i < corners.length; i++) index.push(first + i);
+        else index.push(first, first + 1, first + 2, first, first + 2, first + 3);
       }
     }
     const g = new T.BufferGeometry().setIndex(index);
@@ -438,6 +481,34 @@ export function shopStreet(
       if (!last || !places.length) return;
       focus(...last);
       changed();
+    },
+    /** Breaks the shop windows that a blow against a house reaches. */
+    smash({ at: [x, z], floor, hard, by }: Blow, breaker: Breaker): Broken[] {
+      const broken: Broken[] = [];
+      if (!glazed || hard < breaksAt(strengths.pane, by.mass)) return broken;
+      const p = new T.Vector3();
+      for (const [f, frame] of glazed.rows) {
+        const e = frame.elements;
+        if (Math.hypot(e[12] - x, e[14] - z) > 25) continue;
+        for (const pane of f.panes) {
+          const [l, r, b, t] = pane,
+            key = paneKey(frame, pane);
+          if (smashed.has(key) || e[13] + b - floor > 1.5) continue;
+          // The nearest place of its foot to the blow.
+          const along = Math.max(l, Math.min(r, (x - e[12]) * e[0] + (z - e[14]) * e[2]));
+          p.set(along, b, 0).applyMatrix4(frame);
+          if (Math.hypot(p.x - x, p.z - z) > 1 + hard * 0.05) continue;
+          smashed.add(key);
+          breaker.bend(key, () => {
+            smashed.delete(key);
+            reglaze();
+          });
+          const at: Broken["at"] = [p.x + e[8] * 0.2, p.z + e[10] * 0.2];
+          broken.push({ frail: { stuff: "pane", tall: Math.min(2.2, t - b), fell() {} }, from: at, to: at, at, hard, by });
+        }
+      }
+      if (broken.length) reglaze();
+      return broken;
     },
     setWinter(on: boolean) {
       shared.warm.value = on ? 1 : 0;

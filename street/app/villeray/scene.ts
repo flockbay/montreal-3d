@@ -1301,7 +1301,8 @@ export async function start(
         floor = roads!.level(x, z);
       const mass = wheel?.at.car === a ? wheel.at.me.mass : 1.5;
       const by = { ...body(x + nx * 1.5, z + nz * 1.5, 0, 2, 1, 1.4, mass), vx, vz };
-      taken.push(...architecture.trims.smash({ at: [x, z], floor, out, hard, by }, wreck!.breaker));
+      const blow = { at: [x, z] as Point, floor, out, hard, by };
+      for (const part of [architecture.trims, fronts]) taken.push(...part.smash(blow, wreck!.breaker));
       if (hard < 5 || roads!.solid.house([x + nx * 0.4, z + nz * 0.4], [x - nx * 0.6, z - nz * 0.6]) === 1) continue;
       const [u, w] = architecture.trims.front([x, z], out) ?? [x, z];
       wounds!.leave([u + nx * 0.02, floor + 0.62, w + nz * 0.02], out, hard);

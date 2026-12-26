@@ -78,9 +78,9 @@ export function obstacles() {
     const pace = Math.hypot(b.vx, b.vz),
       away = Math.hypot(x - u, z - v) || 1;
     const into = -(b.vx * (x - u) + b.vz * (z - v)) / away;
-    if (into <= 0 || Math.max(into, pace * 0.6) < paceToBreak(tree.girth)) return;
+    if (into <= 0 || Math.max(into, pace * 0.6) < paceToBreak(tree.girth, b.mass)) return;
     felled.add(post);
-    const lost = Math.min(pace * 0.6, paceLost(tree.girth));
+    const lost = Math.min(pace * 0.6, paceLost(tree.girth, b.mass));
     hits.push({ ...tree, broken: true, hard: into, by: { ...b } });
     snag(b, [u, v], lost);
     return lost;

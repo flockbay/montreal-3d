@@ -43,6 +43,12 @@ test("a thicker tree takes more speed to break, and an old one never does", () =
   assert.ok(old.hits[0].hard > 10, "it is felt by the tree");
   for (let g = 3; g < 30; g++) assert.ok(paceToBreak(g + 1) >= paceToBreak(g));
   assert.ok(paceLost(20) > paceLost(6));
+  // Weight counts: a truck fells what stops a small car.
+  assert.ok(paceToBreak(20, 6.5) < paceToBreak(20, 1.6) && paceToBreak(20, 1.6) < paceToBreak(20, 1.1));
+  assert.equal(paceToBreak(25, 1.6), Infinity);
+  assert.ok(paceToBreak(25, 2.75) < 15 && paceToBreak(25, 14) < 7);
+  assert.equal(paceToBreak(40, 14), Infinity);
+  assert.ok(paceLost(20, 6.5) < paceLost(20, 1.6));
 });
 test("a car that only leans on a young tree is held by it", () => {
   const { car, hits } = meetTree(12, 1.2);
