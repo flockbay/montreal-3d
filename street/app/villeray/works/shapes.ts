@@ -66,9 +66,15 @@ class Shape extends Kit {
   }
   wheel(x: number, r: number, inner: number, outer: number) {
     const way = Math.sign(outer - inner);
-    this.of(rubber).across(x, r, inner, outer, r, 16);
-    this.of(steel).across(x, r, outer - way * 0.05, outer + way * 0.012, r * 0.56, 12);
-    return this.of(dark).across(x, r, outer, outer + way * 0.04, r * 0.2, 8);
+    this.of(rubber).across(x, r, inner, outer, r, 28);
+    this.of(steel).across(x, r, outer - way * 0.05, outer + way * 0.012, r * 0.6, 22);
+    this.of(dark).across(x, r, outer, outer + way * 0.018, r * 0.44, 18);
+    this.of(steel).across(x, r, outer, outer + way * 0.045, r * 0.22, 12);
+    for (let k = 0; k < 6; k++) {
+      const a = (k * Math.PI) / 3;
+      this.across(x + Math.cos(a) * r * 0.33, r + Math.sin(a) * r * 0.33, outer, outer + way * 0.035, r * 0.05, 5);
+    }
+    return this;
   }
   geometry() {
     const g = super.geometry();

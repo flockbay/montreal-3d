@@ -258,13 +258,9 @@ export async function worksites(
       eye.copy(at);
       sort();
     },
-    get sites() {
-      return here;
-    },
+    sites: () => here,
     /** What a car sends flying. */
-    get light() {
-      return light;
-    },
+    light: () => light,
     /** What stops a car, for as long as these works are there. */
     *walls(): Generator<Wall> {
       const mine = here;

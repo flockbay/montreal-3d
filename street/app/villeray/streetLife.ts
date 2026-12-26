@@ -195,7 +195,7 @@ export function streetLife(
         signal.throwIfAborted();
         group.add((workers = made));
         gangs = crews(made.models, (x, z, raised) => (raised ? kerb : ground)(x, z));
-        gangs.send(yards!.sites);
+        gangs.send(yards!.sites());
         gather();
         changed(false);
       })
@@ -237,7 +237,7 @@ export function streetLife(
       }),
       now.sites.flatMap((w) => w.cars),
     );
-    loose = lightThings(yards.light);
+    loose = lightThings(yards.light());
     under = yards.contacts();
     touched = "";
     if (about) {
@@ -252,8 +252,8 @@ export function streetLife(
   /** Sets everyone on the streets as they are now. */
   function live() {
     const town = around!;
-    if (yards && walled !== yards.sites) {
-      walled = yards.sites;
+    if (yards && walled !== yards.sites()) {
+      walled = yards.sites();
       town.fence(yards.walls());
     }
     about = bustle(

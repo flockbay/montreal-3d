@@ -256,6 +256,9 @@ export function sitesOf(
       };
       while (free < outer && bare(free + 0.2)) free += 0.2;
       const island = free < outer;
+      // Beyond an island there is another roadway, and no sidewalk to close.
+      const beyondKerb = (way: 1 | -1) =>
+        raised(...axisPoint(points, at, way * ((way > 0 ? right : leftward) + 0.6)));
       sites.push({
         id: permit.id + (permit.impacts.length > 1 ? "/" + permit.impacts.indexOf(impact) : ""),
         axis,
@@ -271,8 +274,8 @@ export function sitesOf(
         island,
         closed,
         blocks: closed ? (stretch(axis, impact) ?? [axis]) : [],
-        walk: impact.walk,
-        far: impact.far,
+        walk: beyondKerb(side) ? "" : impact.walk,
+        far: beyondKerb(side > 0 ? -1 : 1) ? "" : impact.far,
         trade,
         guessed,
         permits: [{ permit, impact }],

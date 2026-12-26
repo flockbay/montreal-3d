@@ -153,6 +153,10 @@ test("works beside a kerbed island end there, and close that side to cars", () =
   const [s] = sites;
   assert.ok(s.outer <= s.right - 1.2 && s.outer > 0, `${s.outer}`);
   assert.ok(shuts(s, s.side));
+  // A sidewalk is only closed where there is one.
+  const lined = (z0) => sitesOf(listed({ impacts: [{ walk: "closed", far: "closed" }] }), plan, names, () => true, () => false, (x, z) => Math.abs(z - z0) < 1).sites[0];
+  assert.deepEqual([lined(-5.8).walk, lined(-5.8).far], ["closed", ""]);
+  assert.deepEqual([lined(5.8).walk, lined(5.8).far], ["", "closed"]);
 });
 
 test("a site stands on the side of the street where the record has its point", () => {
