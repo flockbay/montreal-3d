@@ -248,6 +248,7 @@ def steps():
     step("extract", [], [MAP, surface, ground, canopy], geo=True)
     sheet = [p for p in [AREA_RUNS / "sheet.tif"] if p.exists()]
     step("gather", [MAP, *sheet], [PHOTO, osm, STREET / "features.json", STREET / "gtfs.zip", parks_map, LANDMARKS, *city, trees, crossings, *wider], geo=True)
+    step("newer", [MAP, wider[1]], [MAP], geo=True)
     step("beside", [seam.QUARTERS, seam.PARTS, listed], [BESIDE], geo=True)
     step("elevation", [MAP, surface, ground], [aerial, WORK / "elevation/roofs.json"])
     step("lots", [MAP], [*lots, roll], geo=True)

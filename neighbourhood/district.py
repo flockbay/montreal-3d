@@ -14,6 +14,7 @@ from scipy.ndimage import distance_transform_edt
 from shapely.affinity import affine_transform
 
 from neighbourhood.area import BESIDE, DATA, E, H, MAP, N, ROOT, W, WORK, local
+from neighbourhood.newer import storeys
 
 OUT = WORK / "public"
 
@@ -195,7 +196,7 @@ def build():
         [g for name in ("roads", "intersections") for g, _ in layer(name)]
     )
     buildings = []
-    for g, i, estimate in layer("roofs", "height_m"):
+    for g, i, estimate, samples in layer("roofs", "height_m", "samples"):
         if torn_down(g, streets):
             continue
         shape = loops(g)
@@ -207,7 +208,10 @@ def build():
         kind = Counter(r["use"] for r in addresses).most_common(1)
         year = [r["year"] for r in addresses if r.get("year")]
         floors = [r["floors"] for r in addresses if r.get("floors")]
-        h = props.get("height") or estimate or (3.1 if g.area < 45 else 6.8)
+        # The survey did not see a house that only the map has, and may have seen what stood there before.
+        seen = estimate if estimate and not samples else props.get("height") or estimate
+        usual = 3.1 if g.area < 45 else 6.8
+        h = storeys(seen or usual, max(year, default=0), int(np.median(floors)) if floors else 0)
         stories = int(np.median(floors)) if floors else 0
         if not 0 < stories < 30 or not 2 < h / stories < 5.4:
             stories = max(1, round(h / 3.3))
