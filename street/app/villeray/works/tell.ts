@@ -1,7 +1,7 @@
 import type { Worksite } from "./setup.ts";
 import { plainly, tradeOf, type Impact, type Permit } from "./records.ts";
 
-/** What the card and the short tag of a site say. */
+/** What the card of a site says. */
 export type Told = {
   street: string;
   between: string;
@@ -54,4 +54,3 @@ export function tell({ site: { site }, date, live }: { site: Worksite; date: str
     past: !live,
   };
 }
-export const inShort = ({ what, when, by }: Told) => [what, by, when].filter(Boolean).join(" · ");

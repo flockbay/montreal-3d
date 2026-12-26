@@ -31,7 +31,7 @@ import { network, signs, signSheet, pickPole } from "./streetFurniture";
 import type { Park } from "./park";
 import type { Outskirts } from "./outskirts";
 import { streetLife } from "./streetLife";
-import { inShort, tell } from "./works/tell";
+import { tell } from "./works/tell";
 import { backLanes } from "./lanes";
 import type { Breakables, Breaker } from "./driving/breaking";
 import { wreckage } from "./driving/wreckage";
@@ -901,16 +901,6 @@ export async function start(
   }
   type Seen = Parameters<typeof tell>[0];
   const toldPlace = (works: Seen) => ({ x: works.site.x, z: works.site.z, name: works.site.site.permits[0].impact.street, works: tell(works) });
-  const read = new Set<string>();
-  /** Says what the works are that someone in the streets comes up to, once for each. */
-  function watchWorks() {
-    if (!wheel && !walking) return;
-    const { x, z } = target();
-    const next = life.worksNear(x, z, wheel ? 26 : 14).find(({ site }) => !read.has(site.site.id));
-    if (!next) return;
-    read.add(next.site.site.id);
-    notice(inShort(tell(next)));
-  }
   let close: (T.InstancedMesh & { approaches: Approach[] }) | undefined,
     center: Point = [Infinity, Infinity];
   const plateSheet = signSheet();
@@ -1106,7 +1096,6 @@ export async function start(
     }
     if (life.playing() && !paused) bustle(dt);
     watchBorder();
-    watchWorks();
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
     // Whether the viewer reached a new place, which is then dressed a little in each frame.
