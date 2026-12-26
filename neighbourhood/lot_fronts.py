@@ -15,7 +15,8 @@ from pathlib import Path
 import numpy as np
 import shapely as sh
 
-EAST, NORTH = 295300, 5045000
+from neighbourhood.area import E, N, WORK
+
 SHORTEST = 0.35
 DEEPEST = 4.5
 BEHIND = 2.5
@@ -76,10 +77,10 @@ def clipped(edges, lots):
 
 
 def local(point):
-    return [round(point[0] - EAST, 3), round(NORTH - point[1], 3)]
+    return [round(point[0] - E, 3), round(N - point[1], 3)]
 
 
-def build(work=Path("runs/district/lots")):
+def build(work=WORK / "lots"):
     import geopandas as gp
 
     from neighbourhood.lots import MAP, sidewalk_distance

@@ -20,12 +20,13 @@ from rasterio.enums import Resampling
 from rasterio.warp import reproject
 from scipy.ndimage import distance_transform_edt
 
-ROOT = Path(__file__).resolve().parents[1]
-PUBLIC = ROOT / "street/public"
-E, N = 295300, 5045000
+from neighbourhood.area import E, MAP, N, PUBLIC, local
+from neighbourhood.district import layer
+
 PIXEL = 0.5
-# West, north, east and south ends of the search in district metres.
-BOX = (-1880, -1500, 1810, 1520)
+# West, north, east and south ends of the search in district metres, whole tens within the outline.
+(_left, _low), (_right, _high) = [local(*p) for p in np.reshape(layer("boundary")[0][0].bounds, (2, 2))]
+BOX = tuple(int(v / 10) * 10 for v in (_left, _high, _right, _low))
 SHAPE = (int((BOX[3] - BOX[1]) / PIXEL), int((BOX[2] - BOX[0]) / PIXEL))
 
 
@@ -88,9 +89,9 @@ def crowns(height, open_, least=1.7):
     return found
 
 
-def parks(folder):
+def parks():
     """Outlines of the public parks, where the inventory already has every tree."""
-    with sqlite3.connect(f"file:{folder / 'Villeray.gpkg'}?mode=ro", uri=True) as db:
+    with sqlite3.connect(f"file:{MAP}?mode=ro", uri=True) as db:
         shapes = [
             sh.from_wkb(blob[8 + [0, 32, 48, 48, 64][(blob[3] >> 1) & 7] :])
             for (blob,) in db.execute("select geom from parks")
@@ -114,7 +115,7 @@ def prepare(data, photograph):
     green = cv2.GaussianBlur(leafy(photo).astype("f"), (0, 0), 1.4) > 0.3
     inside = paint([[p[0]] if isinstance(p[0][0], list) else [p] for p in district["boundary"]]) > 0
     inside = cv2.dilate(inside.astype(np.uint8), np.ones((41, 41))) > 0
-    inside &= paint(parks(data)) == 0
+    inside &= paint(parks()) == 0
     roofs = paint([b["rings"] for b in district["buildings"]]) > 0
     # Lanes have no sidewalk, and yard trees lean over them. Over a street, a crown hangs from a
     # front garden close by, or from a public tree that has been felled since.

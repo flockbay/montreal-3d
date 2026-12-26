@@ -20,13 +20,14 @@ import shapely as sh
 import shapely.ops
 from shapely.affinity import affine_transform, translate
 
-from neighbourhood.district import E, N, ROOT, WORK
+from neighbourhood import area
+from neighbourhood.area import E, N, WORK
 from neighbourhood.elevation import layer as records
 from neighbourhood.roof_levels import cuts, partition
 from neighbourhood.roof_rooms import candidates, judge, outlined
 
-PHOTO = ROOT.parent / "aerial/district.tif"
-PUBLIC = ROOT / "street/public/district"
+PHOTO = area.PHOTO
+PUBLIC = area.PUBLIC / "district"
 OUT = PUBLIC / "roofs.bin"
 PIXEL = 0.2
 GREY = np.array([0.3, 0.6, 0.1], "f")
@@ -330,7 +331,7 @@ def build(photo, out):
         flip = [1, 0, 0, -1, -E, N]
         lots = [affine_transform(g, flip) for g, _ in records(db, "assessments", "fid")]
     tree = sh.STRtree(lots)
-    with rasterio.open(ROOT / "data/surface.tif") as f, rasterio.open(ROOT / "data/ground.tif") as g:
+    with rasterio.open(area.DATA / "surface.tif") as f, rasterio.open(area.DATA / "ground.tif") as g:
         surface = f.read(1, masked=True).filled(np.nan) - g.read(1, masked=True).filled(np.nan)
         geo = f.transform
     life = json.loads(gzip.decompress((PUBLIC / "streetlife.bin").read_bytes()))

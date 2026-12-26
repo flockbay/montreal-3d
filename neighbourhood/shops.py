@@ -5,7 +5,6 @@ import gzip
 import json
 import math
 import re
-import subprocess
 import unicodedata
 from collections import Counter, defaultdict
 from difflib import SequenceMatcher
@@ -15,41 +14,23 @@ import numpy as np
 import shapely as sh
 from rasterio.warp import transform
 
+from neighbourhood import city
+from neighbourhood.area import hand
 from neighbourhood.district import OUT, WORK, E, N, layer
 
 DIR = WORK / "shops"
 SURVEYS = ["locaux-commerciaux0", "locaux-commerciaux1", "etablissements-alimentaires0"]
-RESOURCES = [
-    "01ded48e-f982-4703-975e-4be0769ef3ee",
-    "fb2e534a-c573-45b5-b62b-8f99e3a37cd1",
-    "28a4957d-732e-48f9-8adb-0624867d9bb0",
-]
+RESOURCES = {
+    "locaux-commerciaux0": ("locaux-commerciaux", "01ded48e-f982-4703-975e-4be0769ef3ee"),
+    "locaux-commerciaux1": ("locaux-commerciaux", "fb2e534a-c573-45b5-b62b-8f99e3a37cd1"),
+    "etablissements-alimentaires0": ("etablissements-alimentaires", "28a4957d-732e-48f9-8adb-0624867d9bb0"),
+}
 
 
-def download():
-    DIR.mkdir(parents=True, exist_ok=True)
-    for key, resource in zip(SURVEYS, RESOURCES):
-        dst = DIR / (key + ".csv")
-        if dst.exists():
-            continue
-        url = "https://donnees.montreal.ca/api/3/action/resource_show?id=" + resource
-        info = json.loads(subprocess.check_output(["curl", "-fsSL", url]))["result"]
-        headers = subprocess.check_output(["curl", "-fsSI", info["url"]], text=True)
-        location = next(
-            (
-                line.split(": ", 1)[1]
-                for line in headers.splitlines()
-                if line.lower().startswith("location:")
-            ),
-            info["url"],
-        )
-        tmp = dst.with_suffix(".tmp")
-        if subprocess.run(
-            ["curl", "-fsSL", "--max-time", "120", "-o", str(tmp), location],
-            check=False,
-        ).returncode:
-            raise RuntimeError("Survey download failed")
-        tmp.replace(dst)
+def survey_file(key):
+    """The copy kept for this area, or the one that the whole city shares."""
+    kept = DIR / (key + ".csv")
+    return kept if kept.exists() else city.fetch_resource(*RESOURCES[key], key + ".csv")
 
 
 def normalize(text):
@@ -78,7 +59,7 @@ def contains(roof, shop):
 
 
 def survey(key):
-    with (DIR / (key + ".csv")).open(encoding="utf-8-sig") as f:
+    with survey_file(key).open(encoding="utf-8-sig") as f:
         rows = [
             r
             for r in csv.DictReader(f)
@@ -167,6 +148,16 @@ def similar(s, t):
     )
 
 
+def shared_front(note, name, building, face, survey):
+    """The front beside this one, where the survey lists the same shop at both addresses."""
+    if not any(s["ADRESSE"] == note["with"] and s["NOM_ETAB"] == name for s in survey):
+        return None
+    return next(
+        (o for o in building["faces"] if contains(o["address"], note["with"]) and distance(face["b"], o["a"]) < 0.1),
+        None,
+    )
+
+
 def compile_shops():
     current, prior, food = map(survey, SURVEYS)
     previous = {civic(r["ADRESSE"]): r["NOM_ETAB"] for r in prior}
@@ -178,6 +169,9 @@ def compile_shops():
     for b in json.loads((OUT / "district.json").read_text())["buildings"]:
         for name, site in zip(b["addresses"], b["sites"]):
             by_street[civic(name)[2]].append((name, b, site))
+    noted = defaultdict(list)
+    for note in hand("shops_seen.json", []):
+        noted[note["address"]].append(note)
     skips = Counter()
     groups = defaultdict(list)
     records = []
@@ -213,10 +207,9 @@ def compile_shops():
             continue
         _score, b, f, t = match
         status = permits[civic(addr)]
-        if addr == "220 rue Villeray" and "LA COURTEPOINTE" in status:
-            name = "La Courtepointe"
-        if addr == "7331 avenue Henri-Julien" and "RESTAURANT BERTO" in status:
-            name = "Berto"
+        for note in noted[addr]:
+            if "name" in note and note.get("permit") in status:
+                name = note["name"]
         corroborated = any(similar(name, s) for s in status)
         if status and not corroborated and r["ID_USAGE1"] in {"A", "D"}:
             conflicts.append(
@@ -249,51 +242,16 @@ def compile_shops():
             "faceA": f["a"],
             "faceB": f["b"],
         }
-        if addr == "220 rue Villeray" and name == "La Courtepointe":
-            row.update(
-                style="vertical",
-                reference="https://www.lacourtepointemtl.com/",
-                photoDate="Operator gallery",
-            )
-        if addr == "7331 avenue Henri-Julien" and name == "Berto":
-            row.update(
-                style="projecting",
-                reference="https://miseajour.studio/berto",
-                photoDate="Design studio",
-            )
-        if addr == "7659 rue Saint-Denis" and "HUIS CLOS" in status:
-            row.update(
-                name="Huis Clos",
-                style="window",
-                reference="https://commons.wikimedia.org/wiki/File:1_Huit_Clos_Villeray_Montr%C3%A9al_111.jpg",
-                photoDate="2017",
-            )
-        if addr == "521 rue Faillon E" and name == "Restaurant Daou":
-            adjoining = next(
-                (
-                    other
-                    for other in b["faces"]
-                    if contains(other["address"], "519 rue Faillon E")
-                    and distance(f["b"], other["a"]) < 0.1
-                ),
-                None,
-            )
-            if adjoining and any(
-                s["ADRESSE"] == "519 rue Faillon E" and s["NOM_ETAB"] == name
-                for s in current
-            ):
-                row.update(
-                    style="raised",
-                    address="519 rue Faillon E",
-                    reference="https://commons.wikimedia.org/wiki/File:Daou_Restaurant_Villeray_Montr%C3%A9al_6780.jpg",
-                    photoDate="2017",
-                    extension=adjoining["b"],
-                    food=any(
-                        similar(name, p) for p in permits[civic("519 rue Faillon")]
-                    ),
-                )
-        if addr == "7468 rue Drolet" and name == "Postes Canada":
-            row.update(style="plaque", photoDate="Drolet capture")
+        for note in noted[addr]:
+            if name != note["name"] if "name" in note else note["permit"] not in status:
+                continue
+            if "with" in note:
+                joined = shared_front(note, name, b, f, current)
+                if not joined:
+                    continue
+                row["extension"] = joined["b"]
+                row["food"] = any(similar(name, p) for p in permits[civic(note["withPermit"])])
+            row.update(note["row"])
         groups[(b["id"], *f["a"], *f["b"])].append(row)
     for group in groups.values():
         group.sort(key=lambda r: r["t"])
@@ -327,7 +285,7 @@ def compile_shops():
 
 
 if __name__ == "__main__":
-    download()
+    DIR.mkdir(parents=True, exist_ok=True)
     result = compile_shops()
     rows = result["stores"]
     print(

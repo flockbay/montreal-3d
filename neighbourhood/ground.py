@@ -19,12 +19,13 @@ import shapely as sh
 from rasterio.enums import Resampling
 from rasterio.windows import Window, from_bounds
 
+from neighbourhood import area
 from neighbourhood.around import clear
-from neighbourhood.district import OUT, ROOT, E, H, N, W, layer
+from neighbourhood.district import OUT, E, H, N, W, layer
 from neighbourhood.outskirts import outskirts
 
-PUBLIC = ROOT / "street/public"
-PHOTO = ROOT / "runs/lidar/district.tif"
+PUBLIC = area.PUBLIC
+PHOTO = area.PHOTO
 # Metres on either side of an edge that the cover picture measures.
 REACH = 3
 # How far an opening for water stands out from the meeting of a lawn and a street.
@@ -143,8 +144,8 @@ def photograph(src, x0, z0, x1, z1, scale):
 def crowns():
     """Where the laser survey found something tall, on the ground picture's own metres."""
     with (
-        rasterio.open(ROOT / "data/surface.tif") as top,
-        rasterio.open(ROOT / "data/ground.tif") as low,
+        rasterio.open(area.DATA / "surface.tif") as top,
+        rasterio.open(area.DATA / "ground.tif") as low,
     ):
         out = np.zeros((H, W), np.uint8)
         x = round(top.bounds.left - E + W / 2)
@@ -203,7 +204,8 @@ def openings():
     """The pond and the pools, whose water lies lower than the ground around it."""
     data = json.loads(gzip.decompress((PUBLIC / "district/district.bin").read_bytes()))
     fields = json.loads(gzip.decompress((PUBLIC / "district/parks.bin").read_bytes()))
-    rings = [data["jarry"]["pond"], *fields["outlines"].get("pool", [])]
+    pond = data.get("jarry", {}).get("pond")
+    rings = [*([pond] if pond else []), *fields["outlines"].get("pool", [])]
     return [
         sh.Polygon(np.array(r[0]) * [1, -1] + [E, N], [np.array(h) * [1, -1] + [E, N] for h in r[1:]])
         for r in rings
@@ -216,12 +218,12 @@ def parks_drawn():
 
 def traced():
     """What was drawn by hand over the photograph."""
-    return json.loads(Path(__file__).with_name("park_traced.json").read_text())
+    return area.hand("park_traced.json", {})
 
 
 def shortcuts():
     """Bare lines that feet have worn across the lawns."""
-    return [sh.LineString(np.array(line) * [1, -1] + [E, N]).buffer(0.55) for line in traced()["worn"]]
+    return [sh.LineString(np.array(line) * [1, -1] + [E, N]).buffer(0.55) for line in traced().get("worn", [])]
 
 
 def drawn_mask(geoms, scale=1):
@@ -314,10 +316,11 @@ def bake(work, destination=OUT):
     np.minimum(green, 125, out=green, where=on == 0)
     ours = surfaces()
     stripes = mown(parks_drawn()["pitches"])
-    # Around the stadium every paved spot is outlined, so what else looks grey is a tent.
-    x0, z0, x1, z1 = traced()["stadium"]["settled"]
     known = stripes != 1
-    known[z0 + H // 2 : z1 + H // 2, x0 + W // 2 : x1 + W // 2] = True
+    if "stadium" in traced():
+        # Around the stadium every paved spot is outlined, so what else looks grey is a tent.
+        x0, z0, x1, z1 = traced()["stadium"]["settled"]
+        known[z0 + H // 2 : z1 + H // 2, x0 + W // 2 : x1 + W // 2] = True
     green, worn = tended(green, hard, parks, drawn_mask(ours), roofs, known)
     trodden = cv.GaussianBlur(drawn_mask(shortcuts()), (0, 0), 0.6)
     away = np.minimum(coded(edges(green)), 255 - coded(edges(drawn_mask(ours, scale=2), 2)))

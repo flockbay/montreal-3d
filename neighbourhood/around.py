@@ -17,9 +17,10 @@ import numpy as np
 import shapely as sh
 from pyproj import Transformer
 
-from neighbourhood.district import E, N, ROOT
+from neighbourhood import area
+from neighbourhood.area import E, N
 
-OUT = ROOT / "street/public/around"
+OUT = area.PUBLIC / "around"
 INNER = (-2048, -1792, 2048, 1792)
 # West, north, east and south ends of the two pictures, in district metres.
 FAR = (-10000, -8900, 9500, 10600)
@@ -300,7 +301,7 @@ def prepare(work):
     from neighbourhood.painted import painted
 
     OUT.mkdir(exist_ok=True)
-    data = json.loads(gzip.decompress((ROOT / "street/public/district/district.bin").read_bytes()))
+    data = json.loads(gzip.decompress((area.PUBLIC / "district/district.bin").read_bytes()))
     district = sh.union_all([sh.Polygon(p) for p in data["boundary"]])
     relief = Relief(work / "dem.npz", data["heights"])
     xs, zs, y = terrain(relief, data["heights"])

@@ -17,11 +17,12 @@ import numpy as np
 import shapely as sh
 from shapely.affinity import affine_transform
 
-from neighbourhood.district import E, N, ROOT, WORK
+from neighbourhood import area
+from neighbourhood.area import E, N, WORK
 from neighbourhood.elevation import layer as records
 from neighbourhood.street_life import noise
 
-PUBLIC = ROOT / "street/public/district"
+PUBLIC = area.PUBLIC / "district"
 OUT = PUBLIC / "lanes.bin"
 
 KINDS = ["boards", "mesh", "planks", "lattice", "blocks", "hedge", "vine", "iron"]

@@ -14,9 +14,10 @@ from pathlib import Path
 import numpy as np
 import shapely as sh
 
-from neighbourhood.zone import AROUND, DISTRICT, OUT as ZONE, ROOT, city, polygon, raised, read
+from neighbourhood import area
+from neighbourhood.zone import AROUND, DISTRICT, OUT as ZONE, city, polygon, raised, read
 
-OUT = ROOT / "street/public/around/streets.bin"
+OUT = area.PUBLIC / "around/streets.bin"
 # The rectangle of the district's own ground, and how far out someone can drive, from the middle.
 INNER = (2048, 1792)
 REACH = (2790, 2540)

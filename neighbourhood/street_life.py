@@ -1,7 +1,7 @@
 """Place cars, lamps, poles, signs, paint and covers on the streets of the district.
 
 Usage: python -m neighbourhood.street_life FOLDER
-FOLDER keeps the open data that is fetched once: OpenStreetMap, the city's
+FOLDER keeps the open data that `gather` fetches once: OpenStreetMap, the city's
 hydrants, drains, manholes, lanes, green lanes and traffic lights.
 All coordinates are district metres: x grows east, z grows south.
 Afterwards, `node walking-signals.mjs` in street/ puts up the signals for people on foot.
@@ -12,25 +12,15 @@ import json
 import math
 from pathlib import Path
 import sys
-import urllib.parse
-import urllib.request
 
 import numpy as np
 import shapely as sh
 import shapely.ops
 
-from neighbourhood import clear_ways, cycle_lanes
+from neighbourhood import area, clear_ways, cycle_lanes
+from neighbourhood.area import E, N
 
-ROOT = Path(__file__).resolve().parent.parent
-PUBLIC = ROOT / "street/public/district"
-CITY = {
-    "geolocalisation-des-bornes-fontaines": "JSON",
-    "puisards-egouts": "JSON",
-    "regards-egouts": "JSON",
-    "ruelles-vertes": "GeoJSON",
-    "feux-tous": "GeoJSON",
-    "indicateurs-de-condition-des-ruelles": "GeoJSON",
-}
+PUBLIC = area.PUBLIC / "district"
 DRIVEN = {"residential", "tertiary", "secondary", "primary", "unclassified", "living_street"}
 # Length and width in metres, and share of the parked fleet.
 MODELS = [
@@ -45,35 +35,6 @@ MODELS = [
 ]
 # White, black, dark grey, silver, mid grey, blue, red, navy, green, beige, orange.
 PAINTS = [0.27, 0.2, 0.13, 0.115, 0.09, 0.065, 0.06, 0.035, 0.012, 0.018, 0.005]
-
-
-def fetch(folder):
-    folder.mkdir(parents=True, exist_ok=True)
-    agent = {"User-Agent": "open-map-reader/1.0"}
-
-    def get(url, data=None):
-        request = urllib.request.Request(url, data=data, headers=agent)
-        return urllib.request.urlopen(request, timeout=300).read()
-
-    for name, kind in CITY.items():
-        path = folder / f"{name}.json"
-        if path.exists():
-            continue
-        found = json.loads(
-            get(f"https://donnees.montreal.ca/api/3/action/package_show?id={name}")
-        )["result"]["resources"]
-        path.write_bytes(get(next(r["url"] for r in found if r["format"] == kind)))
-    if not (folder / "osm.json").exists():
-        query = """[out:json][timeout:120][bbox:45.515,-73.66,45.575,-73.585];
-        (way[highway];node[highway];node[emergency=fire_hydrant];node[power];
-        node[amenity~"post_box|bicycle_parking"];way[amenity=parking];
-        node[traffic_calming];);out body geom;"""
-        (folder / "osm.json").write_bytes(
-            get(
-                "https://overpass-api.de/api/interpreter",
-                urllib.parse.urlencode({"data": query}).encode(),
-            )
-        )
 
 
 def noise(*key):
@@ -160,12 +121,12 @@ class Sources:
         self.edge = sh.Polygon(self.map["boundary"][0]).buffer(10)
         self.osm = json.loads((folder / "osm.json").read_text())["elements"]
         self.foot = json.loads(
-            (ROOT / "runs/parks/district-osm.json").read_text()
+            (area.PARKS / "district-osm.json").read_text()
         )["elements"]
 
     def local(self, lon, lat):
         x, y = self.transform(lon, lat)
-        return np.stack([np.asarray(x) - 295300, 5045000 - np.asarray(y)], -1)
+        return np.stack([*area.local(np.asarray(x), np.asarray(y))], -1)
 
     def track(self, way):
         g = way["geometry"]
@@ -180,7 +141,7 @@ class Sources:
                 continue
             g = sh.geometry.shape(f["geometry"])
             move = (
-                (lambda c: np.c_[c[:, 0] - 295300, 5045000 - c[:, 1]])
+                (lambda c: np.c_[c[:, 0] - E, N - c[:, 1]])
                 if metric
                 else (lambda c: self.local(c[:, 0], c[:, 1]))
             )
@@ -531,10 +492,10 @@ def islands(src):
     with rasterio.open(src.folder / "district.tif") as photo:
         def tones(shape):
             x0, z0, x1, z1 = shape.bounds
-            box = (295300 + x0, 5045000 - z1, 295300 + x1, 5045000 - z0)
+            box = (E + x0, N - z1, E + x1, N - z0)
             window = from_bounds(*box, photo.transform).round_offsets().round_lengths(op="ceil")
             image = photo.read(window=window, indexes=[1, 2, 3]).astype(float)
-            flat = sh.transform(shape, lambda p: np.stack([295300 + p[:, 0], 5045000 - p[:, 1]], -1))
+            flat = sh.transform(shape, lambda p: np.stack([E + p[:, 0], N - p[:, 1]], -1))
             inside = ~geometry_mask([flat], image.shape[1:], photo.window_transform(window))
             return image[:, inside] if inside.sum() > 6 else None
 
@@ -752,7 +713,7 @@ def build(folder):
     zebra_at = np.array(zebra_at)
     schools = [
         src.local(e["lon"], e["lat"]) if e["type"] == "node" else src.track(e).mean(0)
-        for e in json.loads((ROOT / "runs/parks/landmarks-osm.json").read_text())["elements"]
+        for e in json.loads((area.PARKS / "landmarks-osm.json").read_text())["elements"]
         if e.get("tags", {}).get("amenity") == "school" and ("lat" in e or "geometry" in e)
     ]
     crossings = []
@@ -1103,13 +1064,13 @@ def build(folder):
         t = e.get("tags", {})
         if e["type"] != "way" or t.get("amenity") != "parking" or t.get("parking") in ("underground", "multi-storey", "street_side", "rooftop"):
             continue
-        area = sh.Polygon(src.track(e)).buffer(0)
-        if area.geom_type != "Polygon" or not src.edge.contains(area.centroid) or area.area < 60:
+        ground = sh.Polygon(src.track(e)).buffer(0)
+        if ground.geom_type != "Polygon" or not src.edge.contains(ground.centroid) or ground.area < 60:
             continue
-        found, lines = lot(area, house_tree, trunk_tree, e["id"])
+        found, lines = lot(ground, house_tree, trunk_tree, e["id"])
         cars += found
         paint += [[*l, 0.1, WHITE] for l in lines]
-        lots.append([r2(*c) for c in sh.get_coordinates(area.simplify(0.15).exterior)[:-1]])
+        lots.append([r2(*c) for c in sh.get_coordinates(ground.simplify(0.15).exterior)[:-1]])
 
     # No two cars share the same ground, wherever they came from.
     clear = []
@@ -1154,7 +1115,6 @@ def build(folder):
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
-    fetch(folder)
     life = build(folder)
     raw = json.dumps(life, separators=(",", ":"), ensure_ascii=False).encode()
     out = PUBLIC / "streetlife.bin"

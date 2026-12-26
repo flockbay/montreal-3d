@@ -24,12 +24,11 @@ import numpy as np
 import shapely as sh
 from shapely import affinity
 
-ROOT = Path(__file__).resolve().parent.parent
-PUBLIC = ROOT / "street/public"
-OUT = ROOT / "street/app/villeray/fuelStations.json"
+from neighbourhood.area import E, N, PLACE, PUBLIC
+
+OUT = PLACE / "fuelStations.json"
 REGISTER = "https://regieessencequebec.ca/stations.geojson.gz"
 OVERPASS = "https://overpass-api.de/api/interpreter"
-E, N = 295300, 5045000
 # How far from the middle of the map a visitor can go, and a little more.
 REACH = (2790, 2540)
 

@@ -1,4 +1,4 @@
-"""Evaluate parcel cross-sections for street-facing roof edges in Villeray.
+"""Evaluate parcel cross-sections for street-facing roof edges.
 
     uv run --with geopandas python -m neighbourhood.strip
     uv run --with geopandas python -m unittest neighbourhood.test_strip
@@ -238,7 +238,7 @@ def write_reports(out):
     streets = sorted({r["street"] for r in json.loads((WORK / "addresses.json").read_text())})
     district, rows, summary = audit(streets)
     heldout = summarize([r for r in rows if r["street"] not in STREETS])
-    focus = {name: summary[name] for name in STREETS}
+    focus = {name: summary[name] for name in STREETS if name in summary}
     proposals = {fid: [r for r in group if r["street"] in STREETS] for fid, group in district.items()}
     save(out / "district.json", district)
     save(out / "district_qa.json", summary)

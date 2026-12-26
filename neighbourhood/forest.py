@@ -9,10 +9,11 @@ import rasterio
 from rasterio.warp import transform
 from scipy.spatial import cKDTree
 
+from neighbourhood import area
 from neighbourhood import district as d
 from neighbourhood.ground import mask
 
-PUBLIC = d.ROOT / "street/public"
+PUBLIC = area.PUBLIC
 
 
 def year(value):
@@ -29,8 +30,8 @@ def compile_trees():
     pts = np.array([(r[0].x, r[0].y) for r in rows])
     # An older crown cannot belong to a later planting. Nearby stems share the raster.
     with (
-        rasterio.open(d.ROOT / "data/canopy.tif") as c,
-        rasterio.open(d.ROOT / "data/ground.tif") as terrain,
+        rasterio.open(area.DATA / "canopy.tif") as c,
+        rasterio.open(area.DATA / "ground.tif") as terrain,
     ):
         east, north = transform("EPSG:2950", c.crs, *pts.T)
         y, x = rasterio.transform.rowcol(c.transform, east, north)

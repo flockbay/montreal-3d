@@ -1,4 +1,4 @@
-"""Compile the Villeray neighbourhood in local metres with north along negative Z."""
+"""Compile a neighbourhood in local metres with north along negative Z."""
 
 import gzip
 import json
@@ -6,7 +6,6 @@ import math
 import sqlite3
 from collections import Counter
 from functools import lru_cache
-from pathlib import Path
 
 import numpy as np
 import rasterio
@@ -14,15 +13,9 @@ import shapely as sh
 from scipy.ndimage import distance_transform_edt
 from shapely.affinity import affine_transform
 
-ROOT = Path(__file__).resolve().parents[1]
-WORK = ROOT / "runs/district"
+from neighbourhood.area import DATA, E, H, MAP, N, ROOT, W, WORK, local
+
 OUT = WORK / "public"
-E, N = 295300, 5045000
-W, H = 4096, 3584
-
-
-def local(e, n):
-    return (e - E, N - n)
 
 
 def pixel(x, z):
@@ -31,7 +24,7 @@ def pixel(x, z):
 
 @lru_cache(None)
 def layer(name, *columns):
-    with sqlite3.connect(f"file:{ROOT / 'data/Villeray.gpkg'}?mode=ro", uri=True) as db:
+    with sqlite3.connect(f"file:{MAP}?mode=ro", uri=True) as db:
 
         def unpack(blob):
             offset = 8 + [0, 32, 48, 48, 64][(blob[3] >> 1) & 7]
@@ -73,7 +66,7 @@ def setback(a, b, sidewalks):
 
 
 def raster(file, step):
-    with rasterio.open(ROOT / "data" / file) as f:
+    with rasterio.open(DATA / file) as f:
         a = f.read(1)
         px = np.clip(
             (
@@ -102,7 +95,7 @@ def raster(file, step):
 def canopy_at(coords):
     from rasterio.warp import transform
 
-    with rasterio.open(ROOT / "data/canopy.tif") as f:
+    with rasterio.open(DATA / "canopy.tif") as f:
         east, north = transform("EPSG:2950", f.crs, *zip(*coords))
         rows, cols = rasterio.transform.rowcol(f.transform, east, north)
         inside = (rows >= 0) & (cols >= 0) & (rows < f.height) & (cols < f.width)

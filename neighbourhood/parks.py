@@ -17,13 +17,13 @@ import shapely as sh
 from pyproj import Transformer
 from scipy.optimize import minimize
 
+from neighbourhood import area
 from neighbourhood import park_shapes as shapes
 from neighbourhood.district import E, N, ROOT, layer
 from neighbourhood.park_shapes import offset
 
-WORK = ROOT / "runs/parks"
-OUT = ROOT / "street/public/district/parks.bin"
-TRACED = Path(__file__).with_name("park_traced.json")
+WORK = area.PARKS
+OUT = area.PUBLIC / "district/parks.bin"
 STADIUM = ROOT / "street/app/villeray/landmarks/stadium.json"
 PIXEL = 0.2
 # The survey's level of the pond, on the scale of the district's heights.
@@ -612,7 +612,7 @@ def compile_park(name, bounds, photo, facilities, roofs):
     )
     pools = sh.union_all([g for t, _, g in shapes_of if g is not None and t.get("sport") == "swimming"])
     around = venue.buffer(48)
-    traced = json.loads(TRACED.read_text())
+    traced = area.hand("park_traced.json", {})
     outside = traced["stadium"]
     found = plazas(photo, near).difference(mapped).intersection(near).difference(sh.box(*outside["settled"]))
     walks.setdefault("asphalt", []).extend(g for g in sh.get_parts(found) if g.area > 200)
@@ -767,9 +767,14 @@ def build():
     for point, _, kind, active in layer("park_furniture", "Element", "Actif"):
         if active == "O":
             facilities.setdefault(kind, []).append((point.x - E, N - point.y))
-    bounds = (-1010, 650, -10, 1500)
-    photo = Aerial(cv.cvtColor(cv.imread(str(WORK / "aerial.png")), cv.COLOR_BGR2RGB), bounds[:2])
-    park, shelters, arena, replaced = compile_park("Parc Jarry", bounds, photo, facilities, None)
+    traced = area.hand("park_traced.json", {})
+    if traced:
+        # A large park that somebody also drew by hand.
+        bounds = (-1010, 650, -10, 1500)
+        photo = Aerial(cv.cvtColor(cv.imread(str(WORK / "aerial.png")), cv.COLOR_BGR2RGB), bounds[:2])
+        park, shelters, arena, replaced = compile_park("Parc Jarry", bounds, photo, facilities, None)
+    else:
+        park, shelters, arena, replaced = Park(None), [], sh.Polygon(), []
     known = json.loads(gzip.decompress((OUT.parent / "district.bin").read_bytes()))
     with rasterio.open(PHOTO) as source:
         others, _ = compile_grounds(park, known, source)
@@ -788,10 +793,10 @@ def build():
         "items": park.items,
         "shelters": shelters,
         "replaced": replaced,
-        "shore": {"level": WATER, **{k: json.loads(TRACED.read_text())[k] for k in ("reeds", "stones")}},
+        "shore": {"level": WATER, **{k: traced.get(k, []) for k in ("reeds", "stones")}},
     }
     # No grass grows under the stadium either.
-    record["outlines"]["arena"] = [rings(g) for g in sh.get_parts(arena.simplify(0.1))]
+    record["outlines"]["arena"] = [rings(g) for g in sh.get_parts(arena.simplify(0.1)) if not g.is_empty]
     raw = json.dumps(record, separators=(",", ":")).encode()
     OUT.write_bytes(gzip.compress(raw, 9, mtime=0))
     for row in park.report:

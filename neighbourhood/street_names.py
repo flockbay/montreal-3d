@@ -1,26 +1,26 @@
-"""Collect the named streets of Villeray for the map labels.
+"""Collect the named streets for the map labels.
 
     uv run --with geopandas python -m neighbourhood.street_names
     uv run --with geopandas python -m unittest neighbourhood.test_street_names
 
 Géobase centrelines come from Ville de Montréal, CC BY 4.0. Coordinates are
-local Villeray metres. `rank` orders streets by traffic class: 2 for arterials,
+local metres. `rank` orders streets by traffic class: 2 for arterials,
 1 for collectors and 0 for local streets.
 """
 
 import gzip
 import json
 from collections import defaultdict
-from pathlib import Path
 
 import geopandas as gp
 import shapely as sh
 
+from neighbourhood import area
 from neighbourhood.cycling import dataset, local
 from neighbourhood.lots import MAP
 
-PUBLIC = Path("street/public/district/streets.bin")
-OUT = Path("runs/district/street_names.json")
+PUBLIC = area.PUBLIC / "district/streets.bin"
+OUT = area.WORK / "street_names.json"
 KINDS = {"rue": "Rue", "avenue": "Av.", "boulevard": "Boul."}
 
 

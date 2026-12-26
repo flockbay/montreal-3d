@@ -11,15 +11,15 @@ look broken. A larger map gives a larger outline without any other change.
 import gzip
 import json
 import sys
-from pathlib import Path
 
 import numpy as np
 import shapely as sh
 
-ROOT = Path(__file__).resolve().parents[1]
-DISTRICT = ROOT / "street/public/district/district.bin"
-AROUND = ROOT / "street/public/around/around.bin"
-OUT = ROOT / "street/app/villeray/zone.json"
+from neighbourhood import area
+
+DISTRICT = area.PUBLIC / "district/district.bin"
+AROUND = area.PUBLIC / "around/around.bin"
+OUT = area.PLACE / "zone.json"
 
 # Metres from the boundary within which paving belongs to the street along it.
 STREET = 34

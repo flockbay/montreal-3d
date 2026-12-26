@@ -20,8 +20,30 @@ E, N = HERE["origin"]
 W, H = HERE["size"]
 PILOT = SLUG == "villeray"
 # Outlines and elevation grids from the city, and what is worked out on the way to the viewer.
-DATA = ROOT / "data" if PILOT else ROOT / "runs/areas" / SLUG / "data"
+AREA_RUNS = ROOT / "runs/areas" / SLUG
+DATA = ROOT / "data" if PILOT else AREA_RUNS / "data"
 MAP = DATA / ("Villeray.gpkg" if PILOT else "area.gpkg")
-WORK = ROOT / "runs/district" if PILOT else ROOT / "runs/areas" / SLUG / "work"
+# BUILD_FOLDER=<folder> reads and writes everything that a build makes in a folder of its own.
+BUILD = os.environ.get("BUILD_FOLDER")
+WORK = Path(BUILD) / "work" if BUILD else ROOT / "runs/district" if PILOT else AREA_RUNS / "work"
 # What visitors download. Each area has the same files under its own `base`.
-PUBLIC = ROOT / ("street/public" + HERE["base"])
+PUBLIC = Path(BUILD) / "public" if BUILD else ROOT / ("street/public" + HERE["base"])
+# Facts about the place that the viewer reads on arrival: its outline, stations and street works.
+PLACE = PUBLIC / "place"
+# Files that cover the whole city, shared by every area.
+CITY = ROOT / "runs/areas/city"
+# The orthophoto of the area at 40 cm, and what is read from it and from OpenStreetMap in the parks.
+PHOTO = ROOT / "runs/lidar/district.tif" if PILOT else AREA_RUNS / "photo.tif"
+PARKS = ROOT / "runs/parks" if PILOT and not BUILD else WORK / "parks"
+
+
+def local(x, y):
+    """East and south of the middle of the map, in metres."""
+    return x - E, N - y
+
+
+def hand(name, empty):
+    """What somebody noted by hand about this place, or `empty` where nobody has."""
+    folder = ROOT / "neighbourhood" if PILOT else ROOT / "neighbourhood/areas" / SLUG
+    path = folder / name
+    return json.loads(path.read_text()) if path.exists() else empty

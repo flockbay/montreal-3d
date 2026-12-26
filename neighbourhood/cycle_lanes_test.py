@@ -42,6 +42,28 @@ class SideTest(unittest.TestCase):
         self.assertEqual(cl.side_of(Block(), "north"), -1)
 
 
+def route(kind, name="Rue Neuve", subtype="Par défaut", direction="forward", points=((0, 0), (50, 0)), side="unknown"):
+    return dict(id=1, kind=kind, name=name, subtype=subtype, direction=direction, points=points, side=side)
+
+
+class SupposedTest(unittest.TestCase):
+    forms = {"posts": {"posts": [2.3, "green", 11]}, "two-way": {**TWO, "posts": [4, "green", 9]}, "beside-parking": LANE}
+
+    def test_a_street_keeps_its_layout_beyond_the_last_photograph(self):
+        seen = [{"name": "Rue Boyer", "ids": [5, 6], "seen": "2024", "photo": "9", "left": "two-way"}]
+        entry = cl.supposed(route("protected", "Rue Boyer", "Piste bidirectionnelle", "both"), seen, self.forms)
+        self.assertEqual((entry["left"], entry["ids"], entry["seen"]), ("two-way", [1], "none"))
+        painted = cl.supposed(route("painted", "Rue Boyer"), seen, self.forms)
+        self.assertNotIn("left", painted)
+
+    def test_a_lane_lies_on_the_right_of_its_riders(self):
+        self.assertEqual(cl.supposed(route("painted"), [], self.forms)["south"], "beside-parking")
+        self.assertEqual(cl.supposed(route("protected", direction="reverse"), [], self.forms)["north"], "posts")
+
+    def test_a_way_off_the_road_is_a_path(self):
+        self.assertTrue(cl.supposed(route("offroad"), [], self.forms)["path"])
+
+
 class DrawTest(unittest.TestCase):
     def test_lines_stand_at_their_distance_from_the_kerb(self):
         drawn = cl.draw(Block(), 1, LANE, 10, 90)

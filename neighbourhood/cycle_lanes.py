@@ -1,20 +1,19 @@
 """Draw the cycle routes of the city on the street: lines, symbols, posts and medians.
 
 `cycling_seen.json` holds the cross-sections that dated photographs show, and
-which one each route of the municipal network has. All distances across the
+which one each route of the municipal network has. A route that no photograph
+shows looks as it does further along its street, or as its kind usually does. All distances across the
 street are metres from the kerb, all distances along it metres from the start
 of the block.
 """
 
 import json
 import math
-from pathlib import Path
 
 import numpy as np
 import shapely as sh
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
+from neighbourhood.area import ROOT, WORK, hand
 
 # Kinds of paint, as the viewer numbers them.
 KINDS = {
@@ -36,12 +35,61 @@ ONE_LANE, TWO_LANES = 2.7, 5.4
 
 
 def evidence():
-    found = json.loads((HERE / "cycling_seen.json").read_text())
-    return found["forms"], found["seen"]
+    """The cross-sections, and for each route of this area the entry that tells which it has."""
+    measured = json.loads((ROOT / "neighbourhood/cycling_seen.json").read_text())
+    forms = measured["forms"]
+    seen = hand("cycling_seen.json", {}).get("seen", [])
+    known = {i for g in seen for i in g["ids"]}
+    return forms, seen + [supposed(r, measured["seen"], forms) for r in routes() if r["id"] not in known]
+
+
+def both_ways(route):
+    return route["subtype"] == "Piste bidirectionnelle"
+
+
+def fits(entry, route, forms):
+    """Whether an entry about a street describes a route of this kind."""
+    sides = [forms[entry[w]] for w in ("right", "left", "both", *COMPASS) if w in entry]
+    if route["kind"] in ("shared", "velorue"):
+        return not sides and entry.get("street") == route["kind"]
+    guarded = any(k in f for f in sides for k in ("posts", "kerb", "ends"))
+    return (
+        bool(sides)
+        and guarded == (route["kind"] == "protected")
+        and any(f.get("both", False) for f in sides) == both_ways(route)
+    )
+
+
+def supposed(route, seen, forms):
+    """The entry of a route without a photograph."""
+    entry = {"name": route["name"], "ids": [route["id"]], "seen": "none"}
+    if route["kind"] == "offroad":
+        return entry | {"path": True}
+    alike = [g for g in seen if g["name"] == route["name"] and "plaza" not in g and fits(g, route, forms)]
+    if alike:
+        return {**max(alike, key=lambda g: len(g["ids"])), **entry}
+    if route["kind"] in ("shared", "velorue"):
+        against = {"left": "contraflow-kerb"} if "contresens" in route["subtype"] else {}
+        return entry | {"street": route["kind"]} | against
+    if both_ways(route):
+        side = route["side"] if route["side"] in ("left", "right") else "right"
+        return entry | {side: "two-way-posts" if route["kind"] == "protected" else "two-way"}
+    form = "posts" if route["kind"] == "protected" else "beside-parking"
+    if "contresens" in route["subtype"]:
+        if "désignée" in route["subtype"]:
+            return entry | {"left": form, "street": "shared"}
+        return entry | {"right": form, "left": form}
+    if route["direction"] in ("forward", "reverse"):
+        # One line for each direction: its lane lies on the right of who rides along it.
+        (x, z), (u, v) = route["points"][0], route["points"][-1]
+        way = 1 if route["direction"] == "forward" else -1
+        beside = right_of(np.array([u - x, v - z]) * way)
+        return entry | {max(COMPASS, key=lambda w: np.dot(COMPASS[w], beside)): form}
+    return entry | {"both" if route["direction"] == "both" else "right": form}
 
 
 def routes():
-    return json.loads((ROOT / "runs/district/cycling/routes.json").read_text())
+    return json.loads((WORK / "cycling/routes.json").read_text())
 
 
 def right_of(d):
@@ -358,7 +406,7 @@ def crossings(ends):
 def turn_boxes():
     """Green ground in a crossing where riders wait to turn left in two steps, where photographs show it."""
     paint = []
-    for box in json.loads((HERE / "cycling_seen.json").read_text())["turns"]:
+    for box in hand("cycling_seen.json", {}).get("turns", []):
         (x, z), h, (long, wide) = box["at"], box["heading"], box["size"]
         c, s = math.cos(h), -math.sin(h)
         paint.append([x - c * long / 2, z - s * long / 2, x + c * long / 2, z + s * long / 2, wide, KINDS["surface"]])

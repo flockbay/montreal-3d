@@ -23,10 +23,10 @@ from pathlib import Path
 import numpy as np
 import shapely as sh
 
-ROOT = Path(__file__).resolve().parent.parent
-PUBLIC = ROOT / "street/public/district"
-OUT = ROOT / "street/app/villeray/bixiStations.json"
-SEEN = Path(__file__).with_name("bixi_seen.json")
+from neighbourhood import area
+
+PUBLIC = area.PUBLIC / "district"
+OUT = area.PLACE / "bixiStations.json"
 FEED = "https://web.archive.org/web/{}id_/https://gbfs.velobixi.com/gbfs/en/station_information.json"
 LISTS = {"spring": "20260622033936", "autumn": "20261106182028", "winter": "20261207163438"}
 
@@ -240,14 +240,14 @@ def build(folder):
 
     transform = Transformer.from_crs(4326, 2950, always_xy=True).transform
     spring, autumn, winter = lists(folder)
-    town, seen = published(), json.loads(SEEN.read_text())
+    town, seen = published(), area.hand("bixi_seen.json", {})
     # A few metres past the boundary, the other side of its last streets is still drawn.
     edge = sh.Polygon(read("district")["boundary"][0]).buffer(30)
     rows = []
     for season, stations in (("summer", newest(spring, autumn)), ("winter", winter)):
         for key, s in sorted(stations.items()):
             x, y = transform(s["lon"], s["lat"])
-            p = (x - 295300, 5045000 - y)
+            p = area.local(x, y)
             if not edge.contains(sh.Point(p)):
                 continue
             same = next((r for r in rows if r["id"] == key and math.dist(r["point"], p) < 3), None)

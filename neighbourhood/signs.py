@@ -13,54 +13,35 @@ import shapely.geometry
 from rasterio.warp import transform
 from shapely.ops import nearest_points
 
+from neighbourhood import city
 from neighbourhood.district import WORK, layer, local
 
-SOURCE = "https://donnees.montreal.ca/api/3/action/package_show?id=stationnement-sur-rue-signalisation-courant"
+DATASET = "stationnement-sur-rue-signalisation-courant"
 DIR = WORK / "curb"
-CSV = DIR / "signalisation_stationnement.csv"
 BOROUGH_MAP = "https://spectrum.montreal.ca/connect/analyst/controller/connectProxy/rest/Spatial/FeatureService"
-SECTOR_TABLES = {"segments": "VSP_TRA_SRRR_TRONCON", "zones": "VSP_TRA_SRRR_SECTEUR"}
+# Only some boroughs publish their sectors. The signs of the others carry no number.
+SECTOR_TABLES = {
+    "VSE": {"segments": "/19_VSMPE/Stationnement/VSP_TRA_SRRR_TRONCON", "zones": "/19_VSMPE/Stationnement/VSP_TRA_SRRR_SECTEUR"},
+}
 # Segments are drawn along the curb, a few metres from the pole.
 BESIDE = 6
 
 
-def download():
-    DIR.mkdir(exist_ok=True, parents=True)
-    info = json.loads(subprocess.check_output(["curl", "-fsSL", SOURCE]))["result"]
-    resource = next(
-        r
-        for r in info["resources"]
-        if r["id"] == "7f1d4ae9-1a12-46d7-953e-6b9c18c78680"
-    )
-    headers = subprocess.check_output(["curl", "-fsSI", resource["url"]], text=True)
-    url = next(
-        (
-            line.split(": ", 1)[1]
-            for line in headers.splitlines()
-            if line.lower().startswith("location:")
-        ),
-        resource["url"],
-    )
-    tmp = CSV.with_suffix(".part")
-    result = subprocess.run(
-        ["curl", "-fsSL", "--retry", "2", "--max-time", "120", "-o", str(tmp), url],
-        check=False,
-    )
-    if result.returncode:
-        raise RuntimeError("Municipal CSV download failed")
-    if "FLECHE_PAN" not in tmp.read_text().splitlines()[0]:
-        raise ValueError("Check parking CSV columns")
-    tmp.replace(CSV)
-    (DIR / "survey.json").write_text(
-        json.dumps({k: resource[k] for k in ["id", "last_modified", "url"]})
-    )
+def survey():
+    """The parking records and their date: the copy kept for this area, or the one the city shares."""
+    kept, note = DIR / "signalisation_stationnement.csv", DIR / "survey.json"
+    if kept.exists() and note.exists():
+        return kept, json.loads(note.read_text())["last_modified"]
+    path = city.fetch(DATASET, "signalisation_stationnement.csv")
+    listed = next(r for r in city.resources(DATASET) if r["url"].endswith("/" + path.name))
+    return path, listed["last_modified"]
 
 
-def download_sectors():
-    for name, table in SECTOR_TABLES.items():
-        query = f'url=/tables/features.json?q=SELECT * FROM "/19_VSMPE/Stationnement/{table}"'
+def download_sectors(tables):
+    for name, table in tables.items():
+        query = f'url=/tables/features.json?q=SELECT * FROM "{table}"'
         text = subprocess.check_output(
-            ["curl", "-fsSL", "--max-time", "60", "-G", BOROUGH_MAP, "--data-urlencode", query]
+            [*city.CURL, "--max-time", "60", "-G", BOROUGH_MAP, "--data-urlencode", query]
         )
         if not json.loads(text)["features"]:
             raise ValueError("Borough map returned no permit sectors")
@@ -69,7 +50,8 @@ def download_sectors():
 
 def permit_areas(name):
     """Shapes and sector numbers of one table of the borough map, in the CSV's coordinates."""
-    features = json.loads((DIR / f"permit_{name}.json").read_bytes())["features"]
+    path = DIR / f"permit_{name}.json"
+    features = json.loads(path.read_bytes())["features"] if path.exists() else []
     return [
         (sh.geometry.shape(f["geometry"]), int(f["properties"]["SECTEUR_NO"].split()[-1]))
         for f in features
@@ -108,7 +90,7 @@ def build():
     roads = sh.STRtree(
         [g for g, _, kind in layer("roads", "CATEGORIEC") if kind == "Rue"]
     )
-    with CSV.open(encoding="utf-8-sig") as f:
+    with survey()[0].open(encoding="utf-8-sig") as f:
         rows = [
             r
             for r in csv.DictReader(f)
@@ -161,17 +143,17 @@ def transport():
         "routes": json.loads((WORK / "cycling/routes.json").read_text()),
         "crossings": json.loads(source.read_text()) if source.exists() else [],
         "names": json.loads(names.read_text()) if names.exists() else [],
-        "date": json.loads((DIR / "survey.json").read_text())["last_modified"][:10],
+        "date": survey()[1][:10],
     }
 
 
 if __name__ == "__main__":
     import gzip
 
-    if not CSV.exists() or not (DIR / "survey.json").exists():
-        download()
-    if not all((DIR / f"permit_{name}.json").exists() for name in SECTOR_TABLES):
-        download_sectors()
+    DIR.mkdir(parents=True, exist_ok=True)
+    tables = SECTOR_TABLES.get(layer("boundary", "Abreviation")[0][2], {})
+    if not all((DIR / f"permit_{name}.json").exists() for name in tables):
+        download_sectors(tables)
     result = transport()
     dest = WORK / "public/streets.bin"
     dest.parent.mkdir(exist_ok=True)

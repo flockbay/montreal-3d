@@ -8,8 +8,11 @@ from pyproj import Transformer
 from neighbourhood.around import ways
 from neighbourhood.district import E, N, layer
 
-# Latitudes and longitudes between which the saved files are complete.
-SOUTH, WEST, NORTH, EAST = 45.519, -73.668, 45.572, -73.575
+_LON, _LAT = Transformer.from_crs(2950, 4326, always_xy=True).transform(E, N)
+# Latitudes and longitudes between which the saved files are complete: 3 km north and south of the
+# middle of the map, 3.6 km east and west.
+SOUTH, NORTH = round(_LAT - 0.0258, 3), round(_LAT + 0.0271, 3)
+WEST, EAST = round(_LON - 0.0463, 3), round(_LON + 0.0467, 3)
 # Metres from curb to curb, parked cars included, where the number of lanes is unknown.
 WIDTHS = {
     "motorway": 11.5, "motorway_link": 6.5, "primary": 12, "primary_link": 6.5, "secondary": 10, "secondary_link": 6.5,

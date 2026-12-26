@@ -1,52 +1,32 @@
-"""Compile the Montréal cycling network in local Villeray metres."""
+"""Compile the Montréal cycling network in local metres."""
 
-import json
-import subprocess
 from collections import Counter, defaultdict
-from pathlib import Path
-from urllib.parse import urlparse
 
 import geopandas as gp
 import numpy as np
 import shapely as sh
 
-from neighbourhood.lots import MAP, save
+from neighbourhood.area import E, MAP, N, WORK
+from neighbourhood.city import fetch
+from neighbourhood.lots import save
 
-OUT = Path("runs/district/cycling")
-KINDS = {"1": "shared", "3": "painted", "4": "protected", "5": "offroad", "8": "velorue"}
+OUT = WORK / "cycling"
+# Ways beside the road, shared with walkers or level with the sidewalk, take no room on it. A lane
+# shared with buses carries the same symbols as one shared with cars.
+KINDS = {
+    "1": "shared", "3": "painted", "4": "protected", "5": "offroad", "6": "offroad",
+    "7": "offroad", "8": "velorue", "9": "shared",
+}  # fmt: skip
 
 
 def dataset(name, filename):
-    dest = OUT / filename
-    if not dest.exists():
-        curl = ["curl", "-fsS", "--max-time", "90", "--retry", "2"]
-        data = json.loads(
-            subprocess.check_output(
-                [*curl, "https://donnees.montreal.ca/api/3/action/package_show?id=" + name]
-            )
-        )
-        url = next(
-            item["url"] for item in data["result"]["resources"] if item["url"].endswith("/" + filename)
-        )
-        headers = subprocess.check_output([*curl, "-I", url], text=True)
-        target = next(
-            (
-                line.split(": ", 1)[1]
-                for line in headers.splitlines()
-                if line.lower().startswith("location:")
-            ),
-            url,
-        )
-        if urlparse(target).scheme != "https":
-            raise ValueError("Unexpected municipal download URL")
-        temp = dest.with_suffix(".part")
-        subprocess.run([*curl, "-L", target, "-o", temp], check=True)
-        temp.replace(dest)
-    return dest
+    """The copy kept for this area, or the one that the whole city shares."""
+    kept = OUT / filename
+    return kept if kept.exists() else fetch(name, filename)
 
 
 def local(line):
-    return [[round(x - 295300, 2), round(5045000 - y, 2)] for x, y in line.coords]
+    return [[round(x - E, 2), round(N - y, 2)] for x, y in line.coords]
 
 
 def cross_section(line, fraction):

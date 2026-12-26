@@ -1,0 +1,11 @@
+[
+  {"address": "220 rue Villeray", "permit": "LA COURTEPOINTE", "name": "La Courtepointe",
+   "row": {"style": "vertical", "reference": "https://www.lacourtepointemtl.com/", "photoDate": "Operator gallery"}},
+  {"address": "7331 avenue Henri-Julien", "permit": "RESTAURANT BERTO", "name": "Berto",
+   "row": {"style": "projecting", "reference": "https://miseajour.studio/berto", "photoDate": "Design studio"}},
+  {"address": "7659 rue Saint-Denis", "permit": "HUIS CLOS",
+   "row": {"name": "Huis Clos", "style": "window", "reference": "https://commons.wikimedia.org/wiki/File:1_Huit_Clos_Villeray_Montr%C3%A9al_111.jpg", "photoDate": "2017"}},
+  {"address": "521 rue Faillon E", "name": "Restaurant Daou", "with": "519 rue Faillon E", "withPermit": "519 rue Faillon",
+   "row": {"style": "raised", "address": "519 rue Faillon E", "reference": "https://commons.wikimedia.org/wiki/File:Daou_Restaurant_Villeray_Montr%C3%A9al_6780.jpg", "photoDate": "2017"}},
+  {"address": "7468 rue Drolet", "name": "Postes Canada", "row": {"style": "plaque", "photoDate": "Drolet capture"}}
+]

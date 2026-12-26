@@ -1,7 +1,7 @@
 """Place the road signs that street photos show, and the lines that call at each bus stop.
 
-Usage: python -m neighbourhood.street_signs FOLDER
-FOLDER holds features.json, the map features that Mapillary found in street photos, and
+Usage: python -m neighbourhood.street_signs [FOLDER]
+FOLDER, the street folder of the area unless given, holds features.json, the map features that Mapillary found in street photos, and
 gtfs.zip, the timetable of the STM. The streets and their posts come from streetlife.bin.
 """
 
@@ -17,7 +17,9 @@ import zipfile
 import numpy as np
 from pyproj import Transformer
 
-PUBLIC = Path(__file__).resolve().parent.parent / "street/public"
+from neighbourhood import area
+from neighbourhood.area import PUBLIC, WORK, hand
+
 # What each class of detection really is on these streets, checked against the photos themselves.
 KINDS = {
     "regulatory--maximum-speed-limit-30--g3": "max30",
@@ -59,8 +61,6 @@ KINDS = {
 ORDER = ["noEntry", "yield", "stopAhead", "school", "pupils", "walkers", "players", "bump", "shareRoad", "lightsAhead",
          "max30", "max40", "max50", "noWalkers", "noTurnBack", "noLeft", "noTrucks", "keepRight", "keepLeft",
          "straightOnly", "leftOnly", "rightOnly", "leftOrRight", "straightOrLeft", "straightOrRight", "bikeRoute"]
-# The board that names a park, where a photo shows its words: longitude, latitude and its face.
-BOARDS = [(-73.621111, 45.547778, "parcVilleray")]
 AGAIN = 9  # metres within which a second sign of a kind is the first one seen again
 # The facing of a detection turns towards the camera, which always passes on the same side.
 TOWARDS_CAMERA = 20
@@ -198,7 +198,7 @@ def build(folder):
 
     def local(lon, lat):
         x, y = to_metres.transform(lon, lat)
-        return x - 295300, 5045000 - y
+        return area.local(x, y)
 
     life = json.loads(gzip.decompress((PUBLIC / "district/streetlife.bin").read_bytes()))
     streets = Streets(life["axes"])
@@ -222,7 +222,8 @@ def build(folder):
         for spot, own, hung in grouped(found, streets, stands)
     ]
     boards = []
-    for lon, lat, face in BOARDS:
+    # The board that names a park, where a photo shows its words: longitude, latitude and its face.
+    for lon, lat, face in hand("boards_seen.json", []):
         at = np.array(local(lon, lat))
         _, foot, d, off, right, left, *_ = streets.beside(at, 120)[0]
         # The photo was placed in the middle of the park, but shows the edge of a street beside it.
@@ -233,7 +234,8 @@ def build(folder):
 
 
 if __name__ == "__main__":
-    data = build(Path(sys.argv[1]))
+    data = build(Path(sys.argv[1]) if sys.argv[1:] else WORK / "street")
     out = PUBLIC / "signs/wayside.bin"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(gzip.compress(json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode(), 9, mtime=0))
     print({k: len(v) for k, v in data.items()}, out.stat().st_size, "bytes")

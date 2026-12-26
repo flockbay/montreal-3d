@@ -16,7 +16,7 @@ from tempfile import TemporaryDirectory
 import cv2 as cv
 import numpy as np
 
-from neighbourhood.district import E, N
+from neighbourhood.area import E, N
 
 LEFT, TOP, METRES = 285216.8, 5053976.0, 0.2
 DISTRICT = (-2200, -1900, 2200, 2000)

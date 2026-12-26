@@ -8,13 +8,14 @@ import rasterio
 import shapely as sh
 from rasterio.windows import from_bounds
 
+from neighbourhood import area
 from neighbourhood import park_games as games
 from neighbourhood import park_shapes as shapes
 from neighbourhood import parks as P
-from neighbourhood.district import E, N, ROOT, layer
+from neighbourhood.district import E, N, layer
 from neighbourhood.park_shapes import offset
 
-PHOTO = ROOT / "runs/lidar/district.tif"
+PHOTO = area.PHOTO
 RECTANGLE = (-2048, -1792, 2048, 1792)
 LAMPS_EVERY = 27
 # Montréal's furniture codes: bench, picnic table, drinking fountain, bicycle rack, bin.

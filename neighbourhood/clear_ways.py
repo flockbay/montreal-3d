@@ -14,9 +14,7 @@ distance agrees with the map to 25 cm at the median, so the words win where the 
 import csv
 import gzip
 import json
-import shutil
 import sys
-import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -24,10 +22,9 @@ import shapely as sh
 from rasterio.warp import transform
 from shapely.ops import nearest_points
 
-ROOT = Path(__file__).resolve().parents[1]
-PUBLIC = ROOT / "street/public"
-E, N = 295300, 5045000
-INVENTORY = "https://donnees.montreal.ca/datastore/dump/64e28fe6-ef37-437a-972d-d1d3f1f7d891?bom=false"
+from neighbourhood import city
+from neighbourhood.area import E, N, PUBLIC
+
 # Montréal's north lies to the north-west, along the streets that climb from the river.
 SIDES = {"N": (-0.85, -0.53), "S": (0.85, 0.53), "E": (0.53, -0.85), "O": (-0.53, 0.85)}
 # Half of a car and the room it needs beside a trunk.
@@ -348,11 +345,7 @@ def inventory(folder):
     """
     file = folder / "arbres-publics.csv"
     if not file.exists():
-        folder.mkdir(parents=True, exist_ok=True)
-        ask = urllib.request.Request(INVENTORY, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(ask, timeout=300) as answer, open(file.with_suffix(".part"), "wb") as out:
-            shutil.copyfileobj(answer, out)
-        file.with_suffix(".part").rename(file)
+        file = city.fetch("arbres", "arbres-publics.csv")
     with open(file, encoding="utf-8-sig") as lines:
         rows = [
             r for r in csv.DictReader(lines)

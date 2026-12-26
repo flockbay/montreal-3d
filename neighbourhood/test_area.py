@@ -23,6 +23,19 @@ class Area(unittest.TestCase):
     def test_an_unknown_name_stops_the_build(self):
         self.assertIn("not in areas.json", run(AREA="atlantis").stderr)
 
+    def test_a_folder_of_its_own_takes_everything_a_build_makes(self):
+        show = "from neighbourhood import area as a; print(a.WORK, a.PUBLIC, a.DATA.relative_to(a.ROOT))"
+        env = {**os.environ, "AREA": "villeray", "BUILD_FOLDER": "/tmp/try"}
+        out = subprocess.run([sys.executable, "-c", show], capture_output=True, text=True, env=env).stdout
+        self.assertEqual(out.split(), ["/tmp/try/work", "/tmp/try/public", "data"])
+
+    def test_notes_made_by_hand_in_villeray_stay_there(self):
+        show = "from neighbourhood.area import hand; print(len(hand('cycling_seen.json', {})) > 0)"
+        for slug, found in (("villeray", "True"), ("petite-patrie", "False")):
+            env = {**os.environ, "AREA": slug}
+            out = subprocess.run([sys.executable, "-c", show], capture_output=True, text=True, env=env).stdout
+            self.assertEqual(out.strip(), found)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -15,10 +15,11 @@ import numpy as np
 import rasterio
 import shapely as sh
 
+from neighbourhood import area
+from neighbourhood.area import E, N
 from neighbourhood.avenue_access import elevation
-from neighbourhood.district import E, N, ROOT
 
-PUBLIC = ROOT / "street/public/district/district.bin"
+PUBLIC = area.PUBLIC / "district/district.bin"
 SURVEYED = 2015
 # A home of n floors is usually 1.75 + 2.8 n metres high here, give or take TOLERANCE.
 BASE, FLOOR, TOLERANCE = 1.75, 2.8, 1.7
@@ -60,7 +61,7 @@ def grid(face, depths, columns):
 
 
 class Survey:
-    def __init__(self, root=ROOT / "data"):
+    def __init__(self, root=area.DATA):
         with rasterio.open(root / "surface.tif") as f:
             self.transform, self.surface = f.transform, f.read(1).astype(float)
         with rasterio.open(root / "ground.tif") as f:

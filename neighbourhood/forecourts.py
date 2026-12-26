@@ -9,13 +9,14 @@ import numpy as np
 import rasterio
 import shapely as sh
 
+from neighbourhood import area
 from neighbourhood import district as d
 
-PUBLIC = d.ROOT / "street/public"
+PUBLIC = area.PUBLIC
 FINISHES = [
     t["name"]
     for t in json.loads(
-        (PUBLIC.parent / "app/villeray/ground-materials.json").read_text()
+        (d.ROOT / "street/app/villeray/ground-materials.json").read_text()
     )
 ] + ["lawn"]
 
@@ -78,10 +79,8 @@ def outline(a, b, depth, obstacles):
 
 
 def panorama_votes(faces):
-    """Require two fitted cameras to agree on a planted or paved strip."""
-    from row.city_panorama import project
-
-    work = d.WORK.parent / "city-only"
+    """Require two fitted cameras to agree on a planted or paved strip. Only the filmed block has any."""
+    work = d.ROOT / "runs/city-only"
     plan = json.loads((d.ROOT / "ios/App/Drolet.json").read_text())
     a, b = plan["axis"]
     points = np.array([((np.asarray(f["a"]) + f["b"]) / 2) for f in faces])
@@ -93,6 +92,10 @@ def panorama_votes(faces):
     ids = np.flatnonzero(
         parallel & (x > 8) & (x < 240) & (abs(y) < 21) & (abs(y) > 8.3)
     )
+    if not len(ids):
+        return {}
+    from row.city_panorama import project
+
     observations = {i: [] for i in ids}
     for camera in json.loads((work / "block.json").read_text()):
         mask = np.load(work / (camera["key"] + ".npy"), mmap_mode="r")

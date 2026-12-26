@@ -1,12 +1,12 @@
-"""Build Villeray roof heights, colours and uncertainty from open municipal data."""
+"""Build roof heights, colours and uncertainty from open municipal data."""
 
 from collections import Counter
 import csv
 import json
-from pathlib import Path
 import sqlite3
 import subprocess
-import tempfile
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import cv2 as cv
 import numpy as np
@@ -16,10 +16,10 @@ from rasterio.warp import transform as reproject
 from rasterio.windows import Window
 import shapely as sh
 
-BASE = Path(__file__).resolve().parents[1]
-DEST = BASE / "runs/district/elevation"
-MOSAIC = BASE / "runs/lidar/quebec.jp2"
-DATA = BASE / "data"
+from neighbourhood.area import DATA, E, MAP, N, ROOT, WORK
+
+DEST = WORK / "elevation"
+MOSAIC = ROOT / "runs/lidar/quebec.jp2"
 
 
 def covering_window(src, bounds):
@@ -42,7 +42,7 @@ def extract_aerial(dest):
         transform = src.transform @ Affine.translation(x0, y0) @ Affine.scale(2)
         crs = src.crs
     temp = dest.with_suffix(".part.tif")
-    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp, rasterio.Env(
+    with TemporaryDirectory(dir=dest.parent) as tmp, rasterio.Env(
         GDAL_CACHEMAX=50_000_000
     ), rasterio.open(
         temp,
@@ -375,7 +375,7 @@ def pitched_roof(geom, xy, heights):
         return None
     flip = np.array([1, -1])
     return dict(
-        center=np.round((center - [295300, 5045000]) * flip, 2).tolist(),
+        center=np.round((center - [E, N]) * flip, 2).tolist(),
         axis=np.round(axis * flip, 5).tolist(),
         ridge=round(float(ridge), 2),
         slope=round(float(slope), 3),
@@ -388,7 +388,7 @@ def pitched_roof(geom, xy, heights):
 
 def build(dest):
     ground, surface, geo = load_grids()
-    with sqlite3.connect(f"file:{DATA}/Villeray.gpkg?mode=ro", uri=True) as db:
+    with sqlite3.connect(f"file:{MAP}?mode=ro", uri=True) as db:
         geometry, ids = zip(*layer(db, "roofs", "fid"))
         observed = assign_marks(db, geometry, ground, geo)
         sidewalks = [

@@ -1,4 +1,4 @@
-"""Relate municipal civic points and tax parcels to mapped Villeray roof polygons.
+"""Relate municipal civic points and tax parcels to mapped roof polygons.
 
     uv run --with geopandas python -m neighbourhood.lots
     uv run --with geopandas python -m unittest neighbourhood.test_lots
@@ -13,27 +13,22 @@ import json
 import re
 import subprocess
 from collections import Counter
-from pathlib import Path
 
 import geopandas as gp
 import numpy as np
 import shapely as sh
 from pyproj import Transformer
 
-MAP = Path("data/Villeray.gpkg")
-WORK = Path("runs/district/lots")
+from neighbourhood import area, city
+from neighbourhood.area import MAP
+
+WORK = area.WORK / "lots"
 
 
 # Ville de Montréal, CC BY 4.0. Coordinates are in metres.
 # https://donnees.montreal.ca/fr/dataset/adresses-ponctuelles
 # https://donnees.montreal.ca/fr/dataset/unites-evaluation-fonciere
 CIVIC_TABLE = "fed5fd02-5535-458e-b13f-66e7a31a6d78"
-CITY = "https://donnees.montreal.ca"
-ASSESSMENT_URL = (
-    CITY
-    + "/dataset/4ad6baea-4d2c-460f-a8bf-5d000db498f7/resource/43c2cccf-a439-429b-a3c8-5d4ebce53e1b/download/uniteevaluationfonciere.zip"
-)
-CURL = ["curl", "-fsSL", "--retry", "2", "--max-time", "300"]
 
 
 def fetch_addresses(bounds):
@@ -47,15 +42,18 @@ def fetch_addresses(bounds):
             f'WHERE "_id" > {int(after)} AND "X"::numeric BETWEEN {xmin} AND {xmax} '
             f'AND "Y"::numeric BETWEEN {ymin} AND {ymax} ORDER BY "_id" LIMIT 10000'
         )
+        city.wait()
         response = json.loads(
             subprocess.check_output(
                 [
-                    *CURL,
+                    *city.CURL,
+                    "--max-time",
+                    "300",
                     "-H",
                     "Content-Type: application/json",
                     "--data",
                     json.dumps({"sql": query}),
-                    CITY + "/api/3/action/datastore_search_sql",
+                    city.PORTAL + "datastore_search_sql",
                 ]
             )
         )
@@ -83,13 +81,7 @@ def sources(gpkg, folder):
         save(source, fetch_addresses(bounds))
     parcels = folder / "assessments.gpkg"
     if not parcels.exists():
-        archive = Path("runs/row/ville/assessment.zip")
-        if not archive.exists():
-            archive = folder / "assessment.zip"
-            if not archive.exists():
-                download = archive.with_suffix(".part")
-                subprocess.run([*CURL, ASSESSMENT_URL, "-o", download], check=True)
-                download.replace(archive)
+        archive = city.fetch("unites-evaluation-fonciere", "uniteevaluationfonciere.zip")
         columns = [
             "CIVIQUE_DE",
             "CIVIQUE_FI",
