@@ -49,6 +49,7 @@ export function falls({ foot, tall, way, hard, arm, thick = 0.1, lean, from = 0 
   let turning = lean === undefined ? 0.5 + Math.min(1.1, hard * 0.045) : 0,
     slide = lean === undefined ? Math.min(6, hard * 0.32) : 0,
     rest: number | undefined,
+    room: number | undefined,
     age = 0;
   const one = {
     foot: [...foot] as Vec,
@@ -68,17 +69,25 @@ export function falls({ foot, tall, way, hard, arm, thick = 0.1, lean, from = 0 
       }
       const many = Math.max(1, Math.ceil(dt * 120)),
         step = dt / many;
+      if (room === undefined) {
+        const found = wall?.() ?? Infinity;
+        room = found < tall ? found : Infinity;
+      }
       for (let i = 0; i < many; i++) {
-        slide = Math.max(0, slide - 5.5 * step);
+        // The foot stops short of a house.
+        slide = room > 0.35 ? Math.max(0, slide - 5.5 * step) : 0;
+        room -= slide * step;
         one.foot[0] += way[0] * slide * step;
         one.foot[2] += way[1] * slide * step;
         turning += ((1.5 * gravity) / tall) * Math.sin(one.angle) * step;
         one.angle += turning * step;
         // Where it will lie is settled once, as late as possible.
-        if (rest === undefined && one.angle > 0.3) rest = leanOn(one.foot, way, tall, level, wall?.());
-        if (rest === undefined || one.angle < rest) continue;
-        one.angle = rest;
-        turning *= -bounce;
+        if (rest === undefined && one.angle > 0.3) rest = leanOn(one.foot, way, tall, level);
+        const most = Math.min(rest ?? Infinity, room < Infinity ? Math.asin(Math.max(0, room) / tall) : Infinity);
+        if (one.angle < most) continue;
+        one.angle = most;
+        // Close to upright it hardly springs back, or it would fall over the other way.
+        turning = -Math.min(turning * bounce, Math.sqrt((3 * gravity) / tall) * Math.sin(most / 2));
         slide *= 0.5;
         if (-turning < 0.12) return false;
       }
@@ -87,7 +96,7 @@ export function falls({ foot, tall, way, hard, arm, thick = 0.1, lean, from = 0 
     },
     /** Where a point goes that was at `p` while it stood. */
     carry(p: Readonly<Vec>, to: Vec = [0, 0, 0]): Vec {
-      const share = lean === undefined ? smooth(Math.min(1, one.angle / (rest ?? Math.PI / 2))) : 0,
+      const share = lean === undefined ? smooth(Math.min(1, one.angle / Math.max(0.3, rest ?? Math.PI / 2))) : 0,
         turn = roll * share;
       const [x, y, z] = [p[0] - start[0], p[1] - start[1], p[2] - start[2]],
         c = Math.cos(turn),

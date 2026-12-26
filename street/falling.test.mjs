@@ -55,3 +55,19 @@ test("an arm ends up beside the pole and not in the ground", () => {
   assert.ok(head[1] > -0.1 && head[1] < 0.5, `${head[1]}`);
   assert.ok(Math.abs(head[2] - 20) > 2);
 });
+test("a pole that stood close to a house leans on it, however near the wall", () => {
+  for (const wall of [0.5, 1.2, 1.7, 3]) {
+    const one = falls({ ...lamp, hard: 13 }),
+      [x, , z] = lamp.foot;
+    const gap = () => wall - Math.hypot(one.foot[0] - x, one.foot[2] - z);
+    let was = 0,
+      time = 0;
+    while (one.go(1 / 60, () => lamp.foot[1], gap) && time < 9) {
+      time += 1 / 60;
+      assert.ok(one.angle >= 0 && Math.abs(one.angle - was) < 0.06, `${wall} m: from ${was} to ${one.angle}`);
+      assert.ok(gap() > 0.2 && Math.sin(one.angle) * one.tall < gap() + 0.05, `${wall} m: its top is in the house`);
+      was = one.angle;
+    }
+    assert.ok(time < 6 && Math.abs(Math.sin(one.angle) * one.tall - gap()) < 0.1, `${wall} m: ends at ${one.angle} after ${time} s`);
+  }
+});
