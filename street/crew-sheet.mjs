@@ -25,11 +25,13 @@ const dyes = {
     return band ? [0.6 + b * 0.4, 0.6 + b * 0.4, 0.56 + b * 0.4] : [lit, lit * 0.37, lit * 0.12];
   },
 };
+/** Work trousers and sleeves are navy, not the bright blue of the avatars. */
+const navy = ([r, g, b]) => (b > r * 1.5 && b > g * 1.2 && b > 0.12 ? [r * 0.6 + 0.02, g * 0.5 + 0.01, b * 0.42] : [r, g, b]);
 async function dyed(file, dye) {
   const { data, info } = await sharp(file).removeAlpha().resize(512, 512, { fit: "fill" }).raw().toBuffer({ resolveWithObject: true });
   for (let i = 0; i < data.length; i += 3) {
     const n = i / 3;
-    dye(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255, (n % 512) / 512, Math.floor(n / 512) / 512).forEach((v, k) => (data[i + k] = Math.round(v * 255)));
+    navy(dye(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255, (n % 512) / 512, Math.floor(n / 512) / 512)).forEach((v, k) => (data[i + k] = Math.round(v * 255)));
   }
   return sharp(data, { raw: info }).png().toBuffer();
 }
