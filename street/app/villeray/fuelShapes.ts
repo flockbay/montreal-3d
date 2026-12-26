@@ -7,6 +7,7 @@ import {
   doorOf,
   halfAcross,
   halfIsland,
+  headingOf,
   middleOf,
   placeAt,
   thingsOf,
@@ -318,7 +319,7 @@ function canopy(kit: Forecourt, s: FuelStation, look: Look) {
   kit.cover(s.canopy, 0, { colour: "#8c8d8b", rough: 0.9 }, { level: s.top - 0.16 });
   kit.cover(s.canopy, -1, { colour: "#e9ebea", rough: 1, glow: 0.06 }, { level: under });
   // Lamps set into the ceiling, in rows along the islands.
-  const heading = s.islands[0][2];
+  const heading = headingOf(s);
   const mid = middleOf(s.canopy);
   for (let u = -4; u <= 4; u++)
     for (let v = -6; v <= 6; v++) {
@@ -565,7 +566,7 @@ function wash(kit: Forecourt, s: FuelStation, look: Look) {
 
 /** The pad under the canopy, entrances, tank lids and what is painted on the ground. */
 function* floor(kit: Forecourt, s: FuelStation, paved: boolean): Chore {
-  const heading = s.islands[0][2];
+  const heading = headingOf(s);
   // Beyond the detailed map nothing paints the ground, so the lot brings its own asphalt.
   if (!paved) {
     kit.cover(s.ground, 0.07, asphalt, { cell: 5, heading });
@@ -701,7 +702,7 @@ export function fromAfar(stations: readonly FuelStation[], ground: Ground) {
       low = ground(...before(floor, floor.long / 2, 0.3));
     const top = s.booth ? Math.min(s.eaves, s.top - fascia - 0.15) : s.eaves;
     for (const ring of [s.shop, s.wash]) if (ring) solid(ring, low - 0.5, low + top - 0.12, stucco, { colour: "#86847e", rough: 0.9 });
-    for (const foot of columnsOf(s)) kit.stand(foot[0], ground(...foot), foot[1], s.islands[0][2]).of(white).box([0, (s.top - 0.5) / 2, 0], [0.2, s.top - 0.6, 0.2]);
+    for (const foot of columnsOf(s)) kit.stand(foot[0], ground(...foot), foot[1], headingOf(s)).of(white).box([0, (s.top - 0.5) / 2, 0], [0.2, s.top - 0.6, 0.2]);
     if (!s.sign) continue;
     const from = kit.indices.length;
     kit.stand(s.sign[0], ground(s.sign[0], s.sign[1]), s.sign[1], s.sign[2]).of(paint).box([0, 4.4, 0], [0.2, 1.3, 2]);

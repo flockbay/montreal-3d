@@ -180,6 +180,16 @@ function laid(s: FuelStation) {
   made.set(s, (found = { things, columns }));
   return found;
 }
+/** The way that cars stand at the pumps, or along the canopy where no pump found room. */
+export function headingOf({ islands, canopy }: Pick<FuelStation, "islands" | "canopy">) {
+  if (islands.length) return islands[0][2];
+  const sides = canopy.map((a, i): Point => {
+    const b = canopy[(i + 1) % canopy.length];
+    return [b[0] - a[0], b[1] - a[1]];
+  });
+  const [x, z] = sides.sort((a, b) => Math.hypot(...b) - Math.hypot(...a))[0];
+  return Math.atan2(-z, x);
+}
 /** What stands on a forecourt and gives way to a car. */
 export const thingsOf = (s: FuelStation): readonly FuelThing[] => laid(s).things;
 /** The feet of the canopy. */

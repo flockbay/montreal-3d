@@ -15,6 +15,7 @@ import {
   fuelSolids,
   fuelStations,
   halfIsland,
+  headingOf,
   lightsOf,
   onEntrance,
   onForecourt,
@@ -161,6 +162,16 @@ test("a station is drawn once in pieces that a car can take away, within a few h
   }
   assert.ok(most < 500_000, `${most} bytes`);
   console.log(most);
+});
+
+test("a station whose pumps found no room is drawn along its canopy", () => {
+  const from = fuelStations.find((s) => s.canopy.length === 4 && s.islands.length > 1);
+  const bare = { ...structuredClone(from), islands: [] };
+  const turned = Math.abs(Math.cos(headingOf(bare) - from.islands[0][2]));
+  assert.ok(turned > 0.98 || turned < 0.2, `${turned}`);
+  assert.equal(headingOf(from), from.islands[0][2]);
+  const { shape } = atOnce(station(bare, () => 40, true));
+  assert.ok(shape.attributes.position.array.every(Number.isFinite));
 });
 
 test("prices are written in the way of Québec", () => {
