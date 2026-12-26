@@ -1,4 +1,5 @@
 import test from "node:test";
+import { atOnce } from "./app/villeray/chores.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -708,7 +709,7 @@ test("a car that the driver hits is pushed, and drives on later", () => {
 test("buses begin where they have a stop, and what is large keeps to the main streets", () => {
   const bus = [5.6, 1.2],
     truck = [3.6, 1.15],
-    served = busLanes(town.lanes, life.buses);
+    served = atOnce(busLanes(town.lanes, life.buses));
   assert.ok(served.size > 20 && served.size < 200, `${served.size} lanes with a stop`);
   const main = [...served].filter((l) => l.main).length;
   assert.ok(main > served.size * 0.6, `${main} of ${served.size} along main streets`);

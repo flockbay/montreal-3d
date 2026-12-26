@@ -23,7 +23,8 @@ import { carShade } from "./driving/shade";
 import type { Pile } from "./driving/pile";
 import type { Ride } from "./driving/ride";
 import type { Seat } from "./bustle/seats";
-import { bustle, usual, type Bustle } from "./bustle/bustle";
+import { inTurns } from "./breath";
+import { gathered, usual, type Bustle } from "./bustle/bustle";
 import { bicycles } from "./bustle/bicycles";
 import { walkLeft } from "./bustle/lights";
 import type { Passer } from "./driving/passing";
@@ -255,36 +256,50 @@ export function streetLife(
     loose = lightThings(yards.light());
     under = yards.contacts();
     touched = "";
-    if (about) {
+    if (about || laying) {
       about = undefined;
-      live();
-      if (playing) about!.start(last.x, last.z, last.car);
+      live().then(() => playing && about!.start(last.x, last.z, last.car), aside);
     }
     arrange();
     changed(true);
   }
   let under: Contact[] = [];
-  /** Sets everyone on the streets as they are now. */
+  const aside = (e: unknown) => {
+    if (!signal.aborted) console.warn("The streets stay empty", e);
+  };
+  /** The streets that are being worked out. */
+  let laying: Promise<void> | undefined;
+  /** Sets everyone on the streets as they are now, while the page goes on drawing. */
   function live() {
+    const mine = lay(() => mine === laying);
+    return (laying = mine);
+  }
+  async function lay(latest: () => boolean) {
     const town = around!;
     if (yards && walled !== yards.sites()) {
       walled = yards.sites();
       town.fence(yards.walls());
     }
-    about = bustle(
-      solid!,
-      cars!.fleet,
-      cars!.restless,
-      town,
-      many,
-      () => snow.value > 0.5,
-      Math.random,
-      onGround,
-      sitting,
-      yards?.passing(),
+    const made = await inTurns(
+      gathered(
+        solid!,
+        cars!.fleet,
+        cars!.restless,
+        town,
+        many,
+        () => snow.value > 0.5,
+        Math.random,
+        onGround,
+        sitting,
+        yards?.passing(),
+      ),
+      signal,
     );
-    if (folk) about.populateWith(folk.shapes);
-    return about;
+    // What stands in the streets changed meanwhile, so they are being worked out again.
+    if (!latest()) return laying;
+    if (folk) made.populateWith(folk.shapes);
+    about = made;
+    laying = undefined;
   }
   async function load() {
     const [file, faces, sights] = await Promise.all([
@@ -539,7 +554,7 @@ export function streetLife(
       around = town;
       sitting = seats;
       Object.assign(last, { x, z, car });
-      if (!about) live();
+      if (!about) await (laying ?? live());
       if (!lamps) {
         const lit = signalLamps(about!.turns.values(), kerb, phone ? 40 : 60);
         lit.visible = false;
@@ -603,7 +618,7 @@ export function streetLife(
     hush() {
       if (!playing) return;
       playing = false;
-      about!.rest();
+      about?.rest();
       cars!.steer(-1, []);
       beneath.visible = shade.visible = bikesAbout.visible = false;
       lamps!.visible = false;

@@ -1,4 +1,5 @@
 import { axisPoint, lanesOf, lengthOf } from "../axes.ts";
+import { atOnce, type Chore } from "../chores.ts";
 import type { Point } from "../geo.ts";
 import type { Surface } from "../roadworks.ts";
 import { groupFor, turnsAt, type Signal, type Turn } from "./lights.ts";
@@ -166,13 +167,13 @@ function cross(a: Path, b: Path) {
 
 const dodges = [0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8, -1.1, 1.1, -1.5, 1.5, -2, 2],
   farther = [...dodges, -2.5, 2.5, -3, 3, -3.6, 3.6, -4.3, 4.3];
-/** Every traffic lane of the district and how they hang together. */
-export function streets(
+/** Every traffic lane of the district and how they hang together, worked out a street at a time. */
+export function* laidStreets(
   { axes, signals, stops }: Omit<StreetPlan, "crosswalks">,
   /** Whether something parked stands within so many metres of a place. */
   parked: (x: number, z: number, room: number) => boolean = () => false,
   works?: Works,
-) {
+): Chore<Streets> {
   /** A line beside an axis that keeps clear of what is parked there. */
   const clear = (
     points: Point[],
@@ -243,7 +244,8 @@ export function streets(
 
   let lanes: Lane[] = [];
   const shut = new Set<Lane>();
-  axes.forEach((row, i) => {
+  for (const [i, row] of axes.entries()) {
+    yield;
     const [points, right, left, , , main, oneway, middles] = row;
     const [from, to] = parts[i];
     const rows = [...lanesOf(right, left, main, oneway, middles)].sort(
@@ -290,7 +292,7 @@ export function streets(
         lay(off, k < back ? -1 : 1, k === 0 || k === rows.length - 1),
       );
     }
-  });
+  }
 
   const starting = nodes.map(() => [] as Lane[]),
     arriving = nodes.map(() => [] as Lane[]);
@@ -306,7 +308,8 @@ export function streets(
       if (!l.main && l.rule.kind === "free") l.rule = { kind: "yield" };
   });
   let turnings: Turning[] = [];
-  nodes.forEach((_, n) => {
+  for (const n of nodes.keys()) {
+    yield;
     const across: Turning[] = [];
     for (const from of arriving[n]) {
       const out = headingAt(from.drive, from.drive.long - 1);
@@ -347,7 +350,7 @@ export function streets(
       t.id = turnings.length;
       turnings.push(t);
     }
-    if (arms[n].length < 3) return;
+    if (arms[n].length < 3) continue;
     across.forEach((a, i) =>
       across.slice(i + 1).forEach((b) => {
         if (a.from === b.from || !cross(a.drive, b.drive)) return;
@@ -355,7 +358,7 @@ export function streets(
         b.crossed.add(a);
       }),
     );
-  });
+  }
   if (shut.size) {
     // Nobody goes into a street that they could only leave through a closed one.
     const open = (l: Lane) => l.turns.some((t) => !shut.has(t.into));
@@ -372,4 +375,15 @@ export function streets(
   }
   return { nodes, arms, ends, parts, turns, lanes, turnings, arriving };
 }
-export type Streets = ReturnType<typeof streets>;
+export type Streets = {
+  nodes: Point[];
+  arms: Arm[][];
+  ends: [number, number][];
+  parts: [number, number][];
+  turns: ReturnType<typeof turnsAt>;
+  lanes: Lane[];
+  turnings: Turning[];
+  arriving: Lane[][];
+};
+/** The same without stopping. */
+export const streets = (...from: Parameters<typeof laidStreets>) => atOnce(laidStreets(...from));

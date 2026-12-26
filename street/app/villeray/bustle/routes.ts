@@ -1,3 +1,4 @@
+import type { Chore } from "../chores.ts";
 import { nearestOn } from "./path.ts";
 import type { Lane, Turning } from "./streets.ts";
 
@@ -8,9 +9,10 @@ export const isLarge = ([long]: Halves) => long > 3;
 const isBus = ([long]: Halves) => long > 5.2;
 
 /** The lanes along which a bus has a stop. */
-export function busLanes(lanes: Lane[], stops: readonly (readonly number[])[]) {
+export function* busLanes(lanes: Lane[], stops: readonly (readonly number[])[]): Chore<Set<Lane>> {
   const served = new Set<Lane>();
   for (const [x, z] of stops) {
+    yield;
     let best: Lane | undefined,
       least = 8;
     for (const lane of lanes) {

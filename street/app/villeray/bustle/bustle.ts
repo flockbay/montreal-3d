@@ -2,6 +2,7 @@ import type { Fleet, Ride } from "../driving/ride.ts";
 import type { Pile } from "../driving/pile.ts";
 import { rounds, type Body } from "../driving/car.ts";
 import { covers, type DrivenTown } from "../driving/town.ts";
+import { atOnce } from "../chores.ts";
 import type { Point } from "../geo.ts";
 import type { Passing } from "./bearing.ts";
 import type { Shape } from "./folk.ts";
@@ -11,7 +12,7 @@ import { footways, onWay, type Footway } from "./footways.ts";
 import { pointAt, turnBetween } from "./path.ts";
 import { cast, outdoors, persona, type Persona } from "./persona.ts";
 import type { Seat } from "./seats.ts";
-import { streets, type Lane, type StreetPlan, type Works } from "./streets.ts";
+import { laidStreets, type Lane, type StreetPlan, type Works } from "./streets.ts";
 import { swerve, traffic, type Mover, type Round } from "./traffic.ts";
 import { seenAs, walkers, type Move, type Walker } from "./walkers.ts";
 
@@ -42,8 +43,11 @@ const chance = (u: number, v: number) => Math.abs(Math.sin(u * 7.1 + v * 3.3) * 
 const drivers = 260,
   strollers = 95;
 
-/** The life in the streets around someone who drives: traffic, bicycles and people on foot. */
-export function bustle(
+/**
+ * The life in the streets around someone who drives: traffic, bicycles and people on foot. The
+ * streets of a whole district take a while, so this stops along the way.
+ */
+export function* gathered(
   plan: StreetPlan & { buses: readonly (readonly number[])[]; islands: Point[][][] },
   fleet: Fleet,
   /** The cars that are on their way, not parked. */
@@ -97,7 +101,7 @@ export function bustle(
     raised(x - room, z) ||
     raised(x, z + room) ||
     raised(x, z - room);
-  const network = streets(plan, (x, z, room) => taken(x, z, room) || kerbed(x, z, room), works);
+  const network = yield* laidStreets(plan, (x, z, room) => taken(x, z, room) || kerbed(x, z, room), works);
   const ways = footways(
     plan,
     network,
@@ -110,7 +114,7 @@ export function bustle(
     luck,
     (x, z) => town.under(x, z) === "road" && !taken(x, z, 1.02),
   );
-  const served = busLanes(network.lanes, plan.buses);
+  const served = yield* busLanes(network.lanes, plan.buses);
   const people = walkers(ways, luck, (a, b) => town.solid.sight(a, b) === 1);
 
   // Where the cars stood before anyone drove.
@@ -657,4 +661,6 @@ export function bustle(
     },
   };
 }
+/** The same without stopping. */
+export const bustle = (...from: Parameters<typeof gathered>) => atOnce(gathered(...from));
 export type Bustle = ReturnType<typeof bustle>;
