@@ -6,6 +6,7 @@
  *
  * Every view is a line of `views.json`: a query such as "?at=165,-107,20,0,0.8&view=street". Without
  * that file it takes a sample along every street, set by VIEWS (120). SEASON=winter, KIND=phone,
+ * DRIVE=1 looks from the wheel and on foot, along the way from the first view, instead of from the views.
  * SHOTS=1 keeps a picture of each view with fights, SWAPS=1 also looks for things at the same depth
  * whose order of drawing decides. The folder gets views.jsonl; the end sums up what fights with what.
  */
@@ -15,7 +16,7 @@ const { gunzipSync } = require("node:zlib");
 const { join } = require("node:path");
 
 const [, , base = "http://127.0.0.1:3917/", folder = "/tmp/seams", list] = process.argv;
-const { SEASON = "summer", KIND = "desk", SHOTS, SWAPS, VIEWS = "120", FROM = "0", UPTO, HOUR = "14" } = process.env;
+const { SEASON = "summer", KIND = "desk", SHOTS, SWAPS, DRIVE, VIEWS = "120", FROM = "0", UPTO, HOUR = "14" } = process.env;
 
 /** Views along every street and in the parks: behind a car, on foot, from low and from the map. */
 function sample(many) {
@@ -81,9 +82,35 @@ const always = `${season}&hour=${HOUR}&clock=off`;
   await page.waitForSelector("canvas[data-waiting=no]", { timeout: 90000 });
   await page.waitForSelector("canvas[data-city]", { state: "attached", timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(3000);
-  for (const [i, view] of views.entries()) {
+  const hold = async (key, ms) => {
+    await page.keyboard.down(key);
+    await page.waitForTimeout(ms);
+    await page.keyboard.up(key);
+  };
+  /** Further along the street: at the wheel, from each of its places, and in the end on foot. */
+  async function onward(i) {
+    const steps = views.length,
+      leave = Math.floor(steps * 0.7);
+    if (!i) {
+      await page.getByRole("button", { name: "Drive" }).first().click();
+      return page.waitForTimeout(3000);
+    }
+    if (i === leave) {
+      await hold("s", 1500);
+      await page.waitForTimeout(1500);
+      await page.keyboard.press("e");
+      return page.waitForTimeout(2500);
+    }
+    if (i % 3 === 0) await page.keyboard.press("v");
+    await hold("w", i < leave ? 1700 : 2500);
+    await hold(i % 2 ? "a" : "d", i < leave ? 250 : 500);
+    await page.waitForTimeout(500);
+  }
+  for (const [i, place] of views.entries()) {
     const began = Date.now();
-    await page.evaluate((to) => window.seams.go(to), view + always);
+    const view = DRIVE ? `${views[0]} step ${i}` : place;
+    if (DRIVE) await onward(i);
+    else await page.evaluate((to) => window.seams.go(to), place + always);
     await page.waitForTimeout(400);
     // What stands around has come, and the picture has nothing more to gain.
     await page
