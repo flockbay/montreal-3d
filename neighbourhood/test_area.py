@@ -29,6 +29,18 @@ class Area(unittest.TestCase):
         out = subprocess.run([sys.executable, "-c", show], capture_output=True, text=True, env=env).stdout
         self.assertEqual(out.split(), ["/tmp/try/work", "/tmp/try/public", "data"])
 
+    def test_a_folder_of_its_own_holds_the_view_of_the_neighbours_too(self):
+        show = "from neighbourhood import area as a; print(a.BESIDE)"
+        env = {**os.environ, "AREA": "villeray", "BUILD_FOLDER": "/tmp/try"}
+        out = subprocess.run([sys.executable, "-c", show], capture_output=True, text=True, env=env).stdout
+        self.assertEqual(out.strip(), "/tmp/try/beside")
+
+    def test_a_build_can_know_fewer_neighbours_than_are_listed(self):
+        show = "from neighbourhood import area as a; print(*a.AREAS)"
+        env = {**os.environ, "AREA": "villeray", "LISTED": "parc-extension villeray"}
+        out = subprocess.run([sys.executable, "-c", show], capture_output=True, text=True, env=env).stdout
+        self.assertEqual(out.split(), ["villeray", "parc-extension"])
+
     def test_notes_made_by_hand_in_villeray_stay_there(self):
         show = "from neighbourhood.area import hand; print(len(hand('cycling_seen.json', {})) > 0)"
         for slug, found in (("villeray", "True"), ("petite-patrie", "False")):

@@ -10,6 +10,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 AREAS = {a["slug"]: a for a in json.loads((ROOT / "street/app/villeray/areas.json").read_text())}
+# LISTED="villeray petite-patrie" builds as if no others were listed, for an edge whose neighbour is not public yet.
+if only := os.environ.get("LISTED", "").split():
+    AREAS = {slug: AREAS[slug] for slug in AREAS if slug in only}
 SLUG = os.environ.get("AREA", "villeray")
 if SLUG not in AREAS:
     raise SystemExit(f"AREA={SLUG} is not in areas.json: {', '.join(AREAS)}")
@@ -21,13 +24,13 @@ W, H = HERE["size"]
 PILOT = SLUG == "villeray"
 # Outlines and elevation grids from the city, and what is worked out on the way to the viewer.
 AREA_RUNS = ROOT / "runs/areas" / SLUG
-# The outlines and the ground of the neighbours within sight, from `beside.py`.
-BESIDE = AREA_RUNS / "beside"
 DATA = ROOT / "data" if PILOT else AREA_RUNS / "data"
 MAP = DATA / ("Villeray.gpkg" if PILOT else "area.gpkg")
 # BUILD_FOLDER=<folder> reads and writes everything that a build makes in a folder of its own.
 BUILD = os.environ.get("BUILD_FOLDER")
 WORK = Path(BUILD) / "work" if BUILD else ROOT / "runs/district" if PILOT else AREA_RUNS / "work"
+# The outlines and the ground of the neighbours within sight, from `beside.py`.
+BESIDE = (Path(BUILD) if BUILD else AREA_RUNS) / "beside"
 # What visitors download. Each area has the same files under its own `base`.
 PUBLIC = Path(BUILD) / "public" if BUILD else ROOT / ("street/public" + HERE["base"])
 # Facts about the place that the viewer reads on arrival: its outline, stations and street works.
