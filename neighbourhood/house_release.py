@@ -16,7 +16,7 @@ from neighbourhood.avenue_release import driveways, rings, upper_floor
 from neighbourhood.avenue_seams import end_returns, footprint
 from neighbourhood.blind_review import compile_mesh
 from neighbourhood.home_heights import Survey
-from neighbourhood.drawn import CREDITS, DRAWN, earlier
+from neighbourhood.drawn import CREDITS, DRAWN, credits, earlier
 from neighbourhood.house_check import doubts
 from neighbourhood.house_corners import District, side_walls
 from neighbourhood.house_drawing import unread
@@ -466,7 +466,7 @@ def release(streets, refused=()):
         raise ValueError(f"{cuts} driveways and wells below grade, and the viewer can cut {CUTS}")
     combined = json.dumps(rounded([without_slivers(d) for d in current + added]), allow_nan=False, separators=(",", ":")).encode()
     DRAWN.write_bytes(gzip.compress(combined, mtime=0))
-    CREDITS.write_text(attribution(CREDITS.read_text(), names, ids))
+    CREDITS.write_text(attribution(credits(), names, ids))
     print(len(current), "kept,", len(added), "walls added at", len({d["name"] for d in added}), "addresses")
 
 

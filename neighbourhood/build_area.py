@@ -28,7 +28,7 @@ from typing import Callable
 
 from neighbourhood import area
 from neighbourhood.area import AREA_RUNS, CITY, DATA, MAP, PHOTO, PLACE, PUBLIC, ROOT, WORK
-from neighbourhood.drawn import CREDITS, DRAWN
+from neighbourhood.drawn import CREDITS, DRAWN, credits
 
 GEO = ["geopandas", "rasterio", "scipy", "opencv-python-headless"]
 STREET = WORK / "street"
@@ -210,8 +210,7 @@ def publish():
         put(DRAWN, DISTRICT / "facades.bin")
     else:
         (DISTRICT / "facades.bin").write_bytes(gzip.compress(b"[]", 9, mtime=0))
-    if not CREDITS.exists():
-        CREDITS.write_text(f"{area.NAME} | Homes drawn from street photos\n")
+    CREDITS.write_text(credits())
 
 
 def steps():

@@ -130,6 +130,7 @@ class HouseReleaseTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "drawn.bin"
             self.assertEqual(drawn.earlier(path), [])
+            self.assertEqual(drawn.credits(path).count("\n"), 1)
             path.write_bytes(gzip.compress(b'[{"name": "1 a"}]'))
             self.assertEqual(drawn.earlier(path), [{"name": "1 a"}])
 
