@@ -46,7 +46,14 @@ export function front(solids, d, owner, { data, ground, step }) {
     }
   }
   d.boxes.forEach(([x, y, z, w, h, deep, , tilt, turn], i) => {
-    if (spent.has(i) || paths.has(i) || tilt || Math.min(w, h, deep) < thin || z + deep / 2 < 0.25) return;
+    if (spent.has(i) || paths.has(i) || Math.min(w, deep) < thin || z + deep / 2 < 0.25) return;
+    if (tilt) {
+      // The cloth over a shop falls to the street, from as high as its back is to as low as its front.
+      const [c, k] = [Math.cos(tilt), Math.abs(Math.sin(tilt))];
+      for (const end of [-0.25, 0.25]) box("awning", x, y - Math.sin(tilt) * end * deep, z + c * end * deep, w, h * c + (deep * k) / 2, (deep * c) / 2, turn || 0, `awning ${i}`);
+      return;
+    }
+    if (h < thin) return;
     box("porch", x, y, z, w, h, deep, turn || 0, `box ${i}`);
   });
   for (const [l, r, b, t, , far, back, turn] of d.wall)

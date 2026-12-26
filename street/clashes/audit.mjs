@@ -70,7 +70,7 @@ export function allowed(a, b, own) {
 
 /** How deep each kind may stand in a building. What hangs on a front begins inside its wall. */
 const inWalls = { tread: 0.35, rail: 0.35, deck: 0.35, porch: 0.35, cooler: 0.5, post: 0.2 };
-const unwalled = new Set(["cap", "cornice", "window", "door", "bay", "hand", "gallery", "shrub", "bed", "lane fence", "lane hedge", "yard fence", "yard hedge", "fuel shop", "fuel roof", "landmark", "works"]);
+const unwalled = new Set(["awning", "cap", "cornice", "window", "door", "bay", "hand", "gallery", "shrub", "bed", "lane fence", "lane hedge", "yard fence", "yard hedge", "fuel shop", "fuel roof", "landmark", "works"]);
 
 /** Every clash by its class: how deep, the names of the two, and where on the map. */
 export function audit(lists = placed()) {
