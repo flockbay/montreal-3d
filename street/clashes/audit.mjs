@@ -1,9 +1,11 @@
 // Which solids are compared, and how deep one may stand in the other before anybody sees it.
-import { clashes, Solids } from "./solids.mjs";
+import { clashes, doubled, Solids } from "./solids.mjs";
 import { drawPlaced, front, placed, rears, street, walls } from "./things.mjs";
 import { world } from "./world.mjs";
 
-const line = new Set(["lane fence", "lane hedge", "yard fence", "yard hedge", "park fence"]),
+const line = new Set(["lane fence", "lane hedge", "yard fence", "yard hedge", "park fence"]);
+export const isLine = (kind) => line.has(kind);
+const
   leaves = new Set(["shrub", "bed", "lane hedge", "yard hedge"]),
   opening = new Set(["window", "door"]),
   edge = new Set(["cap", "cornice"]);
@@ -44,14 +46,14 @@ const within = new Map(
 export function allowed(a, b, own) {
   if (own) return within.get(pair(a, b));
   // Leaves grow into leaves and around whatever stands among them.
-  if (leaves.has(a) && leaves.has(b)) return;
-  if (leaves.has(a) || leaves.has(b)) {
+  if (leaves.has(a) && leaves.has(b) && !(line.has(a) && line.has(b))) return;
+  if (!(line.has(a) && line.has(b)) && (leaves.has(a) || leaves.has(b))) {
     const other = leaves.has(a) ? b : a;
     if (a === "bed" || b === "bed" || a === "shrub" || b === "shrub") return ["tree", "yard tree", "sign", "lane fence", "yard fence", "park fence", "park thing"].includes(other) ? undefined : 0.12;
     return 0.1;
   }
-  // Fences meet at their corners.
-  if (line.has(a) && line.has(b)) return;
+  // Fences meet at their corners, and must only not stand in each other along their length.
+  if (line.has(a) && line.has(b)) return 0.02;
   // The edges of two roofs in a row overlap, and a wire hangs on its poles.
   if (edge.has(a) && edge.has(b)) return;
   if ((edge.has(a) || edge.has(b)) && (a === "porch" || b === "porch")) return;
@@ -81,6 +83,7 @@ export function audit(lists = placed()) {
     if (!old || old.deep < deep) worst.set(name + key, { name, deep, names, at });
   }
   for (const { i, j, deep } of clashes(solids, allowed)) {
+    if (isLine(solids.kinds[i]) && isLine(solids.kinds[j]) && !doubled(solids, i, j)) continue;
     const own = solids.owners[i] === solids.owners[j];
     const who = (k) => (solids.owners[k] === "rear" ? solids.names[k] : solids.owners[k]);
     const [x, , z] = solids.middle(solids.reach(i)[0] < solids.reach(j)[0] ? i : j);

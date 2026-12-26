@@ -63,6 +63,13 @@ export class Solids {
   foot(i) {
     return this.rows[i * wide + 1] - this.reach(i)[1];
   }
+  /** From where to where along the longest side of the first the second runs, from its start. */
+  shared(i, j) {
+    const r = this.rows,
+      [a, b] = [i * wide, j * wide];
+    const at = [0, 1, 2].reduce((sum, k) => sum + (r[b + k] - r[a + k]) * r[a + 6 + k], 0) + r[a + 3];
+    return [at - r[b + 3], at + r[b + 3]];
+  }
   /** Its middle and points along its longest side at both flanks, to be tried against outlines. */
   *samples(i, gap = 0.4) {
     const r = this.rows.subarray(i * wide, i * wide + wide);
@@ -103,6 +110,15 @@ export function sunk({ rows: r }, i, j) {
       if (apart(r[p + 1] * r[q + 2] - r[p + 2] * r[q + 1], r[p + 2] * r[q] - r[p] * r[q + 2], r[p] * r[q + 1] - r[p + 1] * r[q])) return 0;
     }
   return least;
+}
+
+/** Whether two long things run side by side in each other for more than `share` metres, and do not merely meet or cross. */
+export function doubled({ rows: r }, i, j, share = 0.5) {
+  const [a, b] = [i * wide, j * wide];
+  const straight = Math.abs(r[a + 6] * r[b + 6] + r[a + 8] * r[b + 8]) / (Math.hypot(r[a + 6], r[a + 8]) * Math.hypot(r[b + 6], r[b + 8]));
+  if (straight < 0.985) return false;
+  const apart = Math.abs((r[b] - r[a]) * r[a + 6] + (r[b + 2] - r[a + 2]) * r[a + 8]);
+  return r[a + 3] + r[b + 3] - apart > share;
 }
 
 /**
@@ -180,24 +196,28 @@ export class Space {
   take(boxes) {
     for (const i of boxes) this.gone.add(i);
   }
+  /** What shares a square with a box. */
+  near(i) {
+    const seen = new Set();
+    for (const key of this.#keys(i)) for (const j of this.squares.get(key) ?? []) if (j !== i && !this.gone.has(j)) seen.add(j);
+    return [...seen];
+  }
+  sunk(i, j) {
+    return sunk(this.solids, i, j);
+  }
   /** The boxes that what `draw` adds would stand in by more than `most(kind)`, and how deep; it is not kept. */
   met(draw, most) {
     const { solids } = this,
       from = solids.count,
       found = [];
     draw(solids);
-    for (let i = from; i < solids.count; i++) {
-      const seen = new Set();
-      for (const key of this.#keys(i))
-        for (const j of this.squares.get(key) ?? []) {
-          if (seen.has(j) || this.gone.has(j)) continue;
-          seen.add(j);
-          const least = most(solids.kinds[j]);
-          if (least === undefined) continue;
-          const deep = sunk(solids, i, j);
-          if (deep > least) found.push([j, deep]);
-        }
-    }
+    for (let i = from; i < solids.count; i++)
+      for (const j of this.near(i)) {
+        const least = most(solids.kinds[j]);
+        if (least === undefined) continue;
+        const deep = sunk(solids, i, j);
+        if (deep > least) found.push([j, deep]);
+      }
     solids.drop(from);
     return found;
   }
