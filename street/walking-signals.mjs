@@ -22,7 +22,7 @@ import { sidewalkThings, trunks } from "./app/villeray/driving/posts.ts";
 import { drivenTown } from "./app/villeray/driving/town.ts";
 import { ringBounds } from "./app/villeray/geo.ts";
 
-/** How far a walking signal may be beyond the far corner, and beside the way there. */
+/** How far a walking signal may be beyond the end of a crossing, and beside the way there. */
 const beyond = 9,
   beside = 5;
 /** How far from the end of a crossing the pole of a traffic light still serves it. */
@@ -32,6 +32,17 @@ const rings = [1, 1.4, 1.8, 2.2, 2.6, 3, 3.5, 4, 4.5, 5, 5.5, 6];
 
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Metres of pavement on the far side, where a leg may lead over nothing else. */
+function pavementAtEnd(legs) {
+  let metres = 0;
+  for (const { way, back } of legs.toReversed()) {
+    const { across, path } = way;
+    if (across && across.kerbs[0] + across.kerbs[1] < path.long - 0.1) return metres + across.kerbs[back ? 0 : 1];
+    metres += path.long;
+  }
+  return metres;
+}
 
 /** Every way to cross at a light, in both directions, up to the corner on the other side. */
 export function crossingsAtLights(feet, axes) {
@@ -48,20 +59,27 @@ export function crossingsAtLights(feet, axes) {
         const from = pointAt(start.way.path, start.back ? start.way.path.long : 0),
           to = pointAt(end.way.path, end.back ? 0 : end.way.path.long);
         const key = [...from, ...to].map((v) => v.toFixed(1)).join();
-        if (!found.has(key)) found.set(key, { from, to, legs });
+        // The far side begins at its kerb, and the way often ends well behind that.
+        if (!found.has(key)) found.set(key, { from, to, shore: pavementAtEnd(legs), legs });
       }
     }
   return [...found.values()];
 }
 
+/** How far a pole is from the pavement on which a crossing ends. */
+function besideEnd({ from, to, shore }, pole) {
+  const long = apart(from, to),
+    back = Math.min(shore, Math.max(0, ((to[0] - pole[0]) * (to[0] - from[0]) + (to[1] - pole[1]) * (to[1] - from[1])) / long));
+  return apart(pole, [to[0] + ((from[0] - to[0]) * back) / long, to[1] + ((from[1] - to[1]) * back) / long]);
+}
 /** Whether a pole stands where someone looks who sets out. */
-function inSight({ from, to }, pole) {
+function inSight({ from, to, shore }, pole) {
   const long = apart(from, to),
     ux = (to[0] - from[0]) / long,
     uz = (to[1] - from[1]) / long;
   const ahead = (pole[0] - from[0]) * ux + (pole[1] - from[1]) * uz,
     aside = Math.abs((pole[1] - from[1]) * ux - (pole[0] - from[0]) * uz);
-  return ahead > long - 4 && ahead < long + beyond && aside < beside;
+  return ahead > long - shore - 2.5 && ahead < long + beyond && aside < beside;
 }
 const headingOf = ({ from, to }) => Math.atan2(from[1] - to[1], to[0] - from[0]);
 /** The last street of a way that has a light. */
@@ -145,8 +163,8 @@ export function withWalkingSignals(life, plan, listed) {
     for (const way of missing()) {
       if (facingThem(way, poles).includes(true)) continue;
       poles
-        .filter(({ row }) => apart(row, way.to) < near)
-        .sort((a, b) => apart(a.row, way.to) - apart(b.row, way.to))
+        .filter(({ row }) => besideEnd(way, row) < near)
+        .sort((a, b) => besideEnd(way, a.row) - besideEnd(way, b.row))
         .some((pole) => hang(way, pole));
     }
   };

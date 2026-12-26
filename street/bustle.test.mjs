@@ -755,7 +755,7 @@ test("everyone who crosses at a light sees a walking signal on the other side th
   assert.ok(ways.length > 500);
   const blind = [],
     wrong = [];
-  for (const { from, to, legs } of ways) {
+  for (const { from, to, shore, legs } of ways) {
     const { turn, group } = legs.findLast(({ way }) => way.across?.turn).way.across;
     const long = Math.hypot(to[0] - from[0], to[1] - from[1]),
       heading = Math.atan2(from[1] - to[1], to[0] - from[0]);
@@ -765,7 +765,7 @@ test("everyone who crosses at a light sees a walking signal on the other side th
     const seen = (at) =>
       drawnFigures(...to, at)
         .map((f) => ({ ...f, ahead: (f.x - from[0]) * ux + (f.z - from[1]) * uz - long, aside: Math.abs((f.z - from[1]) * ux - (f.x - from[0]) * uz), square: -Math.cos(f.facing - heading) }))
-        .filter((f) => f.ahead > -4.5 && f.ahead < 9.5 && f.aside < 5.5 && f.square > 0.7)
+        .filter((f) => f.ahead > -shore - 3 && f.ahead < 9.5 && f.aside < 5.5 && f.square > 0.7)
         .sort((a, b) => b.square - a.square);
     const go = seen(clock + 1),
       stop = seen(clock + 1 + cycle / 2);
