@@ -66,6 +66,12 @@ class Lots(unittest.TestCase):
             self.assertGreater(x - wide / 2, 4)
 
 
+class Kerbs(unittest.TestCase):
+    def test_an_entrance_crosses_the_whole_sidewalk_and_no_street_without_one(self):
+        self.assertAlmostEqual(fuel.over((5, 0, -math.pi / 2, 8), sh.box(0, -3, 20, 0)), 3, delta=0.1)
+        self.assertEqual(fuel.over((5, 0, -math.pi / 2, 8), sh.Polygon()), 0)
+
+
 class Published(unittest.TestCase):
     def test_everything_of_a_station_fits_together(self):
         stations = json.loads(fuel.OUT.read_text())["stations"]

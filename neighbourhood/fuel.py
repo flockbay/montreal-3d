@@ -179,6 +179,18 @@ def mouths(sides, keep, wide=8.0, most=5):
     return found[:most]
 
 
+def over(mouth, walks, most=9.0):
+    """How far a car crosses the sidewalk at an entrance, in metres."""
+    x, z, way = mouth[:3]
+    across = sh.LineString([(x - math.cos(way) * 0.5, z - math.sin(way) * 0.5), (x + math.cos(way) * most, z + math.sin(way) * most)]).intersection(walks)
+    parts = [g for g in getattr(across, "geoms", [across]) if g.length > 0.2]
+    first = min(parts, key=lambda g: g.distance(sh.Point(x, z)), default=None)
+    if first is None or first.distance(sh.Point(x, z)) > 1.5:
+        return 0.0
+    far = max(math.dist((x, z), p) for p in first.coords)
+    return far if far < most - 0.1 else 0.0
+
+
 def sign(lot, sides, taken):
     """The corner of the lot on two streets, or an end of its front, a little inside."""
     if not sides:
@@ -387,7 +399,7 @@ def lay(station, canopy, shop, lot, street, walks, lines, others, roofs, tall, w
         "bay": side_of(shop.simplify(0.25), bay, front(shop.simplify(0.25), canopy)) if bay is not None else None,
         "wash": corners(wash.simplify(0.25)) if wash is not None else None,
         "ground": corners(ground), "sign": spot(pole) if pole else None,
-        "mouths": [spot(m) for m in mouths(sides, bed.buffer(0.8))],
+        "mouths": [spot((*m, over(m, walks))) for m in mouths(sides, bed.buffer(0.8))],
         "roofs": roofs,
     }  # fmt: skip
 

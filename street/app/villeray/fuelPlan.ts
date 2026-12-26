@@ -2,7 +2,7 @@ import type { Post, Wall } from "./driving/obstacles.ts";
 import type { Frail, Stuff } from "./driving/strength.ts";
 import { inside, ringBounds, type District, type Point } from "./geo.ts";
 import type { Spill } from "./lampField.ts";
-import { frontKey, type Store } from "./shops.ts";
+import type { Store } from "./shops.ts";
 import baked from "./fuelStations.json" with { type: "json" };
 
 /** A place and the way it faces: forward is (cos, -sin). */
@@ -206,25 +206,28 @@ export function standsAsStation(ring: Point[]) {
  */
 export function clearStations(data: Pick<District, "buildings" | "road">, stores: Store[]) {
   const remains = new Map(fuelStations.flatMap((s) => s.roofs.map((r) => [r.id, { r, s }] as const)));
-  const walls = new Set<string>(),
-    cut = new Set<number>();
+  /** Whether a wall is one of those that stay. */
+  const stays = (rings: Point[][], a: Point, b: Point) => {
+    const mid: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    return rings.some((ring) => fromEdge(mid, ring) < 1);
+  };
   data.buildings = data.buildings.filter((b) => {
     const found = remains.get(b.id);
     if (!found) return true;
-    cut.add(b.id);
     const { r, s } = found;
     if (!r.rings.length) return false;
-    const taken = ([x, z]: Point) => [s.canopy, s.shop, s.wash].some((ring) => ring && (inside([x, z], [ring]) || fromEdge([x, z], ring) < 0.4));
     b.rings = r.rings;
     b.front = r.front;
     if (b.homes) b.homes = r.homes.length ? r.homes : undefined;
-    b.replaced = taken;
-    // Walls are known by their number, so those of the station stay in the list without an edge.
-    b.faces.forEach((f, n) => r.front.includes(n) && walls.add(frontKey(f.a, f.b)));
+    b.replaced = (p) => [s.canopy, s.shop, s.wash].some((ring) => ring && (inside(p, [ring]) || fromEdge(p, ring) < 0.4));
+    b.faces = b.faces.filter((f) => stays(r.rings, f.a, f.b));
     return true;
   });
   data.road.push(...fuelStations.map((s) => [s.ground]));
-  return stores.filter((s) => !cut.has(s.roof) || (walls.has(frontKey(s.faceA, s.faceB)) && !onForecourt((s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2)));
+  return stores.filter((s) => {
+    const found = remains.get(s.roof);
+    return !found || stays(found.r.rings, s.faceA, s.faceB);
+  });
 }
 
 /** Cars that are being filled: place, heading, kind, paint, and that they stand. */

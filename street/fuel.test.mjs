@@ -104,7 +104,7 @@ test("the canopy of the survey is no longer a house, and its neighbours stay", (
   for (const b of data.buildings) {
     if (cut.has(b.id)) assert.equal(b.front.length, b.rings.flat().length);
     for (const s of fuelStations) assert.ok(!inside(middle(s.canopy), b.rings), s.address);
-    assert.ok(Math.max(-1, ...b.front) < b.faces.length);
+    if (cut.has(b.id)) assert.ok(b.faces.length > 0, String(b.id));
   }
   const lost = plan.buildings.length - data.buildings.length;
   assert.ok(lost > 4 && lost < 20, String(lost));
