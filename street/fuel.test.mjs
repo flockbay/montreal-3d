@@ -127,7 +127,7 @@ test("the map with its stations settles, and a car has asphalt under it at every
 });
 
 test("a plain block beyond the map makes room for a station, and a mall that holds its shop stays", () => {
-  const far = at("5110 rue Saint-Denis");
+  const far = fuelStations.find((s) => !plan.boundary.some((ring) => inside([s.x, s.z], [ring])));
   assert.ok(standsAsStation(far.canopy));
   assert.ok(standsAsStation(far.shop));
   const [x, z] = far.shop[0];
@@ -192,7 +192,7 @@ test("no drawing of a neighbour brings the canopy back as a part of its roof", {
 });
 
 test("a fast car knocks a pump down, a slow one does not, and a column stands", () => {
-  const s = at("1055 rue Jarry est");
+  const s = fuelStations.find((s) => s.islands.length > 1);
   const meet = ([x, z], heading, pace) => {
     const solid = obstacles(),
       heard = [];

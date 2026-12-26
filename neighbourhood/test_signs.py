@@ -8,7 +8,7 @@ from neighbourhood import signs
 
 class SignsTests(unittest.TestCase):
     def test_remove_inactive_and_offstreet(self):
-        with signs.CSV.open(encoding="utf-8-sig") as f:
+        with signs.survey()[0].open(encoding="utf-8-sig") as f:
             samples = [r for _, r in zip(range(3000), csv.DictReader(f))]
         valid = [item for item in samples if signs.installed(item)]
         self.assertTrue(valid)

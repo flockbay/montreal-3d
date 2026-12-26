@@ -55,6 +55,11 @@ const bytes = (name) => gunzipSync(readFileSync(new URL(`${name}.bin`, files)));
 export const shared = (name) => gunzipSync(readFileSync(new URL(`public/${name}.bin`, here)));
 export const read = (name) => JSON.parse(bytes(name));
 
+/** What stands across the edge, as the neighbours have it: `share.py` leaves it in the file that ACROSS names. */
+export const across = process.env.ACROSS && JSON.parse(readFileSync(process.env.ACROSS));
+/** The lists of the streets with those from across the edge behind them. */
+export const joined = (life) => (across ? { ...life, ...Object.fromEntries(Object.entries(across).map(([name, rows]) => [name, [...life[name], ...rows]])) } : life);
+
 /** Every home with its details, and the complete homes that others borrow, as the page puts them together. */
 function published() {
   const { homes, plans, version } = read("district/homes");

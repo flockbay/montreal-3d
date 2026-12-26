@@ -96,7 +96,7 @@ class Publish(unittest.TestCase):
             (self.root / f"work/public/{name}.bin").write_bytes(b"map")
 
     def published(self):
-        code = "from neighbourhood.build_area import *; publish(); print(next(s.reads[-1].name for s in steps() if s.name == 'publish'))"
+        code = "from neighbourhood.build_area import *; keep_drawn(); publish(); print(next(s.reads[-1].name for s in steps() if s.name == 'publish'))"
         env = os.environ | {"AREA": "petite-patrie", "BUILD_FOLDER": str(self.root)}
         last = subprocess.run([sys.executable, "-c", code], env=env, check=True, capture_output=True, text=True).stdout.strip()
         return json.loads(gzip.decompress((self.root / "public/district/facades.bin").read_bytes())), last
@@ -111,6 +111,11 @@ class Publish(unittest.TestCase):
         (self.root / "public/district-sources.txt").write_text("someone")
         self.assertEqual(self.published(), ([{"name": "1 rue A"}], "drawn.bin"))
         self.assertEqual((self.root / "public/district-sources.txt").read_text(), "someone")
+
+    def test_homes_that_only_the_viewer_has_outlast_a_build_in_a_fresh_work_folder(self):
+        self.published()
+        (self.root / "public/district/facades.bin").write_bytes(gzip.compress(b'[{"name": "1 rue A"}]'))
+        self.assertEqual(self.published(), ([{"name": "1 rue A"}], "drawn.bin"))
 
 
 if __name__ == "__main__":
