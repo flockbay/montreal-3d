@@ -568,7 +568,7 @@ function dress(
          if(kind==${parts.sign}) totalEmissiveRadiance+=paint.rgb*mix(2.4,1.5,nightNow.x)*(1.-broken);
          if(kind==${parts.tape}) totalEmissiveRadiance+=thrownBack(diffuseColor.rgb,-vViewPosition);
          // The lamps in the ceiling of a bus, and what they light, as far as it is not drawn.
-         if(tone>${indoors - 0.5}) totalEmissiveRadiance+=(kind==${parts.glass}?vec3(.16,.15,.12):diffuseColor.rgb*(tone<${indoors + 0.5}?1.1:.42))*nightNow.x*lit;
+         if(tone>${indoors - 0.5}&&tone<${company.first - 0.5}) totalEmissiveRadiance+=(kind==${parts.glass}?vec3(.16,.15,.12):diffuseColor.rgb*(tone<${indoors + 0.5}?1.1:.42))*nightNow.x*lit;
          if(kind==${parts.taxi}) totalEmissiveRadiance+=vec3(.9,.78,.5)*nightNow.x*lit;
          // The reflectors of parked cars.
          if(kind==${parts.bulb}||kind==${parts.red}) totalEmissiveRadiance+=thrownBack(vec3(.5,.01,.008),-vViewPosition);

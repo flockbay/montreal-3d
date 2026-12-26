@@ -176,7 +176,7 @@ function drawGarbage(detail) {
   const slant = (z, y) => [end - 0.5 - ((3.28 - y) / 1.1) * 0.64 - 0.012, y, z];
   if (detail > 0)
     for (const [z, y, kind] of [[0.95, 3.1, K.red], [0.72, 3.1, K.amber], [0.12, 3.1, K.red]]) plate(pen, slant(z, y), [0.17, 0.08], kind, 0, -1, 0.05);
-  for (const [z, kind] of [[0.98, K.red], [0.8, K.red], [0.62, K.amber], [0.45, K.lens]]) lamp(pen, [end - 1.36, 1.03, z], 0.062, -1, { bowl: null, cover: kind });
+  for (const [z, kind] of [[0.98, K.red], [0.8, K.red], [0.62, K.amber], [0.45, K.lens]]) lamp(pen, [end - 1.425, 1.03, z], 0.062, -1, { bowl: null, cover: kind });
   if (detail > 1) {
     const n = 14;
     for (let i = 0; i < n; i++) {
@@ -271,7 +271,7 @@ export const dump = {
   tandem: 1.3,
   hub: [3.05, 0.52, 1.04],
   lamps: 1.02,
-  shape: { roof: [-3.6, 1.4], cabin: [-3.9, 1.8], belt: 2.1, wide: 1.2, hood: 1.7, trunk: 2.1, length: 8.3, height: 2.9 },
+  shape: { roof: [-3.6, 1.4], cabin: [-3.9, 1.8], belt: 2.1, wide: 1.2, hood: 1.7, trunk: 2.1, length: 8.3, height: 3.05 },
 };
 
 /** A delivery truck with a box of aluminium behind a cab over the engine. */
