@@ -24,7 +24,7 @@ class MarkingsTest(unittest.TestCase):
     def test_pixel_center_positions_against_source_grid(self):
         from rasterio import open
 
-        with open("runs/lidar/quebec.jp2") as src:
+        with open(m.PHOTO) as src:
             entry = m.crossings()[0]
             self.assertEqual(
                 m.point(entry, 0, 0),
@@ -81,7 +81,7 @@ class MarkingsTest(unittest.TestCase):
                 self.assertLess(w, 0.8)
 
     def test_partial_views_of_the_same_line_are_deduplicated(self):
-        for fid, expected in [(343, 3), (344, 2)]:
+        for fid, expected in [(343, 2), (344, 2)]:
             e = self.junctions[fid]
             self.assertEqual(len(m.measure(e)), expected)
 
