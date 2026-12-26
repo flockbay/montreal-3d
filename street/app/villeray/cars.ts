@@ -1,7 +1,7 @@
 import * as T from "three";
 import { carLists, crowded } from "./carLists.ts";
-import { carModels, isWheel, lateShapes, parts, scale, stride, unit, type CarModel } from "./carModels.ts";
-import { liveries, modelOf } from "./carMix.ts";
+import { carModels, company, indoors, isWheel, lateShapes, parts, scale, stride, tones, unit, type CarModel } from "./carModels.ts";
+import { companies, liveries, modelOf } from "./carMix.ts";
 import { shownOnce } from "./pictures.ts";
 import { licencePlates, permits, plateChoice, plateReading } from "./plates.ts";
 import type { Reflections } from "./reflections";
@@ -200,7 +200,7 @@ const vertexHead = `
   // How worn the paint is, and how far the metal moved.
   varying vec2 harm;
   flat varying vec4 rimPaint;
-  flat varying float part, clad, braking, lit, blinking, flash;
+  flat varying float part, clad, braking, lit, blinking, flash, tone;
   ivec4 stored(int n){ return texelFetch(points,ivec2(n%${storeWidth},n/${storeWidth}),0); }
   vec3 swing(vec3 p){
     p.xy=vec2(p.x-p.y*look.z,p.y+p.x*look.z);
@@ -214,6 +214,16 @@ const vertexHead = `
   }
   vec4 rimOf(int n){
     ${colours(rims, (i) => (i === rims.length - 1 ? 0.15 : 0.9))}
+    return vec4(.5);
+  }
+  // The colour behind a number that a vertex carries.
+  vec4 toneOf(int n,float seed){
+    if(n==${company.first}||n==${company.second}){
+      n=int(fract(seed*41.)*${companies.length}.)*2+n-${company.first};
+      ${colours(companies.flat(), () => 0.05)}
+    }
+    n-=1;
+    ${colours([...tones], () => 0.05)}
     return vec4(.5);
   }
   ${plateChoice}
@@ -281,6 +291,9 @@ const fetchVertex = `
   }
   bool cab=model==taxi&&fract(seed*37.)<${cabs};
   if(placed.w==${parts.taxi}&&!cab) own=vec3(0.,.5,0.);
+  // Four vehicles of a model may each show something else: another line, another company.
+  int worn=placed.w==${parts.plate}?0:turned.w&31, only=placed.w==${parts.plate}?0:turned.w>>5;
+  if(only>0&&int(seed*1021.)%4!=only-1) own=vec3(0.,.6,0.);
   float open=placed.w==${parts.inside}||wheel?0.:1.;
   float cover=winter*open*smoothstep(.3,.8,facing.y)*step(.55,own.y)*step(seed*seed,.72);
   // The whole upper body rises with the snow, so no seam opens beside it.
@@ -315,7 +328,9 @@ const surfaces = `
     #ifndef USE_CLEARCOAT
       // From farther away the wheel is a flat disc, with its spokes drawn on.
       float away=length(arm.xy);
-      float open=smoothstep(.35,-.1,cos(atan(arm.y,arm.x)*5.))*smoothstep(.16,.2,away)*smoothstep(.62,.57,away);
+      // Those of a truck are plain discs with a deep middle.
+      if(tone>.5) body*=mix(.35,1.,smoothstep(.2,.3,away))*mix(.4,1.,smoothstep(.62,.5,away));
+      float open=tone>.5?0.:smoothstep(.35,-.1,cos(atan(arm.y,arm.x)*5.))*smoothstep(.16,.2,away)*smoothstep(.62,.57,away);
       body*=1.-.93*open; metal*=1.-open; rough=mix(rough,.9,open); polish*=1.-open;
     #endif
   }
@@ -324,6 +339,7 @@ const surfaces = `
     int row=int(marks.z+.5);
     body=plateColour(stamped(spotOnPlate,plateX,plateY,row),row); rough=.4; polish=.15; held=1.;
   }
+  else if(kind==${parts.inside}&&tone>.5){ body=paint.rgb*.7; rough=.75; }
   else if(kind==${parts.inside}){ body=mix(vec3(.022,.022,.024),vec3(.12,.1,.08),step(.8,fract(carPoint.w*7.))*smoothstep(1.,.8,carPoint.y)); rough=.85; }
   else if(kind==${parts.gloss}){ body=vec3(.007); rough=.12; polish=1.; }
   else if(kind==${parts.chrome}){ body=vec3(.72,.73,.74); metal=1.; rough=.09; }
@@ -333,6 +349,9 @@ const surfaces = `
   else if(kind==${parts.amber}){ body=vec3(.55,.16,.012); rough=.2; polish=1.; }
   else if(kind==${parts.bulb}){ body=vec3(.28,.01,.012); rough=.2; polish=.7; }
   else if(kind==${parts.beacon}){ body=paint.rgb*.6; rough=.12; polish=1.; }
+  else if(kind==${parts.metal}){ body=paint.rgb*.8; metal=.85; rough=.36+.2*dust; }
+  else if(kind==${parts.tape}){ body=paint.rgb*.85; rough=.35; polish=.6; }
+  else if(kind==${parts.sign}){ body=paint.rgb*.35; rough=.5; }
   else if(kind==${parts.taxi}){ body=vec3(.85,.84,.78); rough=.35; }
   if(scarred){
     vec2 flatly=vec2(carPoint.x+carPoint.z,carPoint.y-carPoint.x*.35);
@@ -417,10 +436,13 @@ function dress(
           paint=paintOf(int(look.y)%32);
           if(liveries[model].w>.5) paint=vec4(liveries[model].rgb,.05);
           if(placed.w==${parts.coat}) paint=vec4(coats[model],.05);
+          if(worn>0) paint=toneOf(worn,seed);
+          tone=float(worn);
           if(placed.w==${parts.beacon}) paint=liveries[model].w>2.5&&still.z>0.?vec4(.01,.05,.6,0.):vec4(.6,.01,.01,0.);
           float taste=fract(seed*23.);
           // Many drive on plain black steel in winter.
           rimPaint=rimOf(winter>.5&&fract(seed*61.)<.4?${rims.length - 1}:int(taste*taste*${rims.length}.));
+          if(worn>0&&wheel) rimPaint=vec4(paint.rgb,.5);
           carPoint=vec4(still,seed);
           arm=vec3(reach.xy/axles[model].z,reach.z);
           lit=mine||going?1.:0.;
@@ -469,7 +491,7 @@ function dress(
     uniform float winter;
     varying vec4 paint; varying vec4 carPoint; varying vec4 marks; varying vec3 arm; varying vec2 harm;
     flat varying vec4 rimPaint;
-    flat varying float part, clad, braking, lit, blinking, flash;
+    flat varying float part, clad, braking, lit, blinking, flash, tone;
     ${creases}
     float lump(vec2 p){
       vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -543,6 +565,10 @@ function dress(
          if(kind==${parts.glow}) totalEmissiveRadiance+=vec3(3.2,3.3,3.5)*lit*(1.-broken);
          if(kind==${parts.lamp}) totalEmissiveRadiance+=vec3(1.,.96,.9)*mix(.3,3.4,nightNow.x)*lit*step(0.,carPoint.x)*(1.-broken);
          if(kind==${parts.plate}) totalEmissiveRadiance+=thrownBack(diffuseColor.rgb,-vViewPosition)+diffuseColor.rgb*.12*nightNow.x*lit*step(carPoint.x,0.);
+         if(kind==${parts.sign}) totalEmissiveRadiance+=paint.rgb*mix(2.4,1.5,nightNow.x)*(1.-broken);
+         if(kind==${parts.tape}) totalEmissiveRadiance+=thrownBack(diffuseColor.rgb,-vViewPosition);
+         // The lamps in the ceiling of a bus, and what they light, as far as it is not drawn.
+         if(tone>${indoors - 0.5}) totalEmissiveRadiance+=(kind==${parts.glass}?vec3(.16,.15,.12):diffuseColor.rgb*(tone<${indoors + 0.5}?1.1:.42))*nightNow.x*lit;
          if(kind==${parts.taxi}) totalEmissiveRadiance+=vec3(.9,.78,.5)*nightNow.x*lit;
          // The reflectors of parked cars.
          if(kind==${parts.bulb}||kind==${parts.red}) totalEmissiveRadiance+=thrownBack(vec3(.5,.01,.008),-vViewPosition);

@@ -48,3 +48,13 @@ export const liveries: Record<string, { body: string; coat: string; beacons?: "r
   boxtruck: { body: "#e3e5e4", coat: "#e3e5e4" },
   garbage: { body: "#17573a", coat: "#e4e6e6" },
 };
+
+/** The two colours of the companies that own the trucks: of the load, and of the cab. */
+export const companies = [
+  ["#8e9593", "#a0141a"],
+  ["#1c6b3a", "#e6e9ea"],
+  ["#e6e9ea", "#173f86"],
+  ["#d8dbd9", "#e6e9ea"],
+  ["#2f7d33", "#2f7d33"],
+  ["#c9601c", "#e6e9ea"],
+] as const;

@@ -33,7 +33,44 @@ export const parts = {
   coat: 18,
   /** Lights that flash on the roof of a police car, an ambulance or a fire engine. */
   beacon: 19,
+  /** Bare metal, such as aluminium or galvanised steel. */
+  metal: 20,
+  /** The dots of a lit display. */
+  sign: 21,
+  /** Tape that throws the light of lamps back. */
+  tape: 22,
 };
+/** The colours behind the numbers that a vertex can carry beside its part, from 1. */
+export const tones = [
+  "#e9ecee", // 1 white
+  "#1591d3", // 2 sky blue
+  "#3f9b41", // 3 leaf green
+  "#e6d433", // 4 lemon
+  "#7f8487", // 5 grey
+  "#0b0c0d", // 6 black
+  "#b3121a", // 7 red
+  "#c3c6c8", // 8 aluminium
+  "#f07a12", // 9 orange
+  "#1c5cb4", // 10 blue
+  "#303336", // 11 dark grey
+  "#ff8a1c", // 12 the amber of a display
+  "#e2a60c", // 13 the yellow of school buses
+  "#8a2f1d", // 14 rust
+  "#5e6266", // 15 steel
+  "#ffffff", // 16 the white of a lamp
+  // From here on, what a bus holds. Its lamps shine on it after dark.
+  "#d9dbd8", // 17 ceiling
+  "#23408f", // 18 seats
+  "#d8a514", // 19 poles
+  "#777a7c", // 20 panels
+  "#2c2e31", // 21 floor
+] as const;
+/** The first of the colours that lie in the light of a bus. */
+export const indoors = 17;
+/** Stands for one of the two colours of the company that owns the truck. */
+export const company = { first: 30, second: 31 };
+/** The number of a colour behind each part, and after it which of four kinds of the model wears the part, from 1. */
+export const toned = (part: number, tone = 0, variant = 0) => part + 32 * (tone + 32 * variant);
 /** Whether something lies behind this part that shows through it. */
 export const isClear = (part: number) => part >= parts.glass && part <= parts.red;
 /** Whether it turns with the wheels. */
@@ -77,16 +114,18 @@ type Packed = {
   tint?: Point;
   /** How many times smaller than the car its stored places are: whole numbers end at four metres. */
   grow?: number;
+  /** How high the headlights sit, where the height of the whole does not tell. */
+  lamps?: number;
   /** One half of what is the same on both sides, what is not, what is inside, and one wheel. */
   levels: Level[];
 };
-type Level = { half?: Stored; own?: Stored; inside?: Stored; wheel?: Stored };
+type Level = { half?: Stored; own?: Stored; inside?: Stored; wheel?: Stored; /** The rear ones, where they differ. */ rear?: Stored };
 /** The room a level needs: its vertices, and the corners of what light passes through and of the rest. */
 type Room = [vertices: number, clear: number, rest: number];
 /** One whose shape lies in a file of its own, which comes after the street is there. */
 type Announced = Omit<Packed, "levels"> & { rooms: Room[] };
 type Mesh = {
-  /** Eight whole numbers for each vertex: place, part, folded normal, and two of its own. */
+  /** Eight whole numbers for each vertex: place, part, folded normal, how open it lies, and its colour. */
   vertices: Int16Array;
   /** Three vertices for each triangle: first of what light passes through, then of the rest. */
   clear: Uint16Array;
@@ -97,7 +136,7 @@ export type CarModel = Omit<Packed, "levels" | "plate"> & {
   /** Missing until the shape has come. */
   levels?: Mesh[];
 };
-/** Numbers of one vertex. The last two say how open it lies, or the place on the plate. */
+/** Numbers of one vertex. The last two say how open it lies and its colour, or the place on the plate. */
 export const stride = 8;
 export const scale = 8000;
 /** The largest number of a folded normal, and of a share. */
@@ -240,7 +279,8 @@ function assembled({ hub, axles, tandem, plate, grow = 1 }: Packed, level: Level
     half: [...middle, [[0, 0, 0], -1] as [Vec, number]],
     own: middle,
     inside: middle,
-    wheel: wheels,
+    wheel: level.rear ? wheels.filter(([[x]]) => x === axles[0]) : wheels,
+    rear: wheels.filter(([[x]]) => x !== axles[0]),
   };
   const pieces = (Object.keys(copies) as (keyof typeof copies)[]).flatMap((name) => {
     const piece = level[name];
@@ -263,17 +303,17 @@ function assembled({ hub, axles, tandem, plate, grow = 1 }: Packed, level: Level
           x * 2 + at[0] * metre,
           y * 2 + at[1] * metre,
           z * 2 * side + at[2] * metre,
-          part,
+          part & 31,
           a * 64,
           b * 64 * side,
           (open / 60) * unit,
-          0,
+          part >> 5,
         ],
         (first + i) * stride,
       );
     }
     for (let k = 0; k < index.length; k += 3) {
-      const list = isClear(rows[index[k] * fields + 6]) ? clear : rest;
+      const list = isClear(rows[index[k] * fields + 6] & 31) ? clear : rest;
       // In a mirror, triangles turn the other way.
       list.push(first + index[k], first + index[k + (side > 0 ? 1 : 2)], first + index[k + (side > 0 ? 2 : 1)]);
     }
