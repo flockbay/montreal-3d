@@ -8,6 +8,7 @@ import { heardFrom, nearestVoices, type Ear, type Passer } from "./passing.ts";
 import { isQuiet, onQuiet } from "./quiet.ts";
 import { radio } from "./radio/knob.ts";
 import { cricketRound, crickets, sounds, type SoundName, type Sounds } from "./sounds.ts";
+import { strengths, type Strength, type Stuff } from "./strength.ts";
 import type { Ground } from "./town.ts";
 
 /** What else is heard at the wheel. */
@@ -22,6 +23,8 @@ export type Around = {
   crossing?: { x: number; z: number };
   /** What someone on foot walks on. Nothing while they drive. */
   foot?: Ground;
+  /** How many steps they have made, where that is known. */
+  steps?: number;
 };
 type Place = { x: number; z: number };
 type Loop = { source: AudioBufferSourceNode; gain: GainNode };
@@ -35,6 +38,43 @@ const falls: Record<Light, SoundName> = {
   stops: "post",
   bollards: "plastic",
   bikeSigns: "pole",
+  cones: "plastic",
+  drums: "bin",
+  barricades: "post",
+  boards: "pole",
+};
+
+/** What one hears of each kind that gives way: how loud, how fast it plays and after how long. */
+const collapse: Record<Strength["sound"], [name: SoundName, loud: number, rate: number, wait?: number][]> = {
+  wood: [
+    ["crack", 0.7, 1.35],
+    ["knock", 0.4, 1.2, 0.09],
+    ["tap", 0.35, 0.8, 0.45],
+  ],
+  wire: [
+    ["post", 0.65, 1.25],
+    ["bin", 0.3, 1.5, 0.05],
+    ["pole", 0.35, 1.1, 0.3],
+  ],
+  iron: [
+    ["post", 0.8, 0.82],
+    ["crash", 0.35, 1.25],
+    ["pole", 0.4, 0.8, 0.4],
+  ],
+  glass: [
+    ["glass", 0.95, 0.92],
+    ["glass", 0.6, 1.2, 0.12],
+    ["crash", 0.4, 1.1],
+    ["post", 0.4, 0.75, 0.3],
+  ],
+  hollow: [
+    ["bin", 0.6, 1.05],
+    ["plastic", 0.5, 0.8],
+  ],
+  leaves: [
+    ["rustle", 0.8, 1],
+    ["crack", 0.25, 1.6, 0.05],
+  ],
 };
 
 /** Everything someone hears who drives or walks in the streets. Begins inside the tap that starts it. */
@@ -235,6 +275,7 @@ export function carSound(
     chirp = 4,
     tick = 0,
     walked = 0,
+    stepped: number | undefined,
     foot = 0;
   const heard: Ear = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0 };
   let placed = -1;
@@ -424,7 +465,9 @@ export function carSound(
       if (on.foot) {
         glide(street.gain, 1, 0.3);
         walked = moved ? walked + far : 0;
-        if (walked > (far / dt > 3 ? 1.15 : 0.74)) {
+        const falls = on.steps === undefined ? walked > (far / dt > 3 ? 1.15 : 0.74) : stepped !== undefined && on.steps > stepped;
+        stepped = on.steps;
+        if (falls) {
           walked = 0;
           foot = (foot + 1 + Math.floor(luck() * 2)) % 4;
           const step = foot + 1;
@@ -552,6 +595,13 @@ export function carSound(
       shot(falls[kind], 0.25 + hard * 0.6, { rate: vary(0.08) });
       shot("thud", 0.1 + hard * 0.3, { rate: 1.25 });
     },
+    /** Something gives way at this speed. */
+    breaks(stuff: Stuff, speed: number) {
+      const hard = clamp(Math.abs(speed) / 14) ** 0.6;
+      if (strengths[stuff].energy > 3) shot("thud", 0.2 + hard * 0.4, { rate: vary(0.1) });
+      for (const [name, loud, rate, wait = 0] of collapse[strengths[stuff].sound])
+        shot(name, loud * (0.45 + hard * 0.55), { rate: rate * vary(0.12), wait });
+    },
     /** A trunk of so many centimetres breaks, and its crown comes down. */
     snap(girth: number, speed: number) {
       const thick = clamp(girth / 20),
@@ -584,8 +634,10 @@ export function carSound(
         if (tone === 495) o.onended = () => g.disconnect();
       }
     },
-    /** The engine goes off and the driver gets out. The street goes on. */
-    park() {
+    /** Someone opens a door of a car. */
+    open: () => shot("door-open", 0.4),
+    /** The engine goes off and the driver gets out, who shuts the door after so many seconds. The street goes on. */
+    park(shut = 0.95) {
       if (!motor || over) return;
       const now = at.currentTime,
         loops = engine?.loops ?? [];
@@ -597,8 +649,8 @@ export function carSound(
       if (whine) still(whine);
       if (beeper) still(beeper);
       engine = road = horn = motor = seat = whine = beeper = undefined;
-      shot("door-open", 0.4, { wait: 0.3 });
-      shot("door-close", 0.45, { wait: 0.95 });
+      shot("door-open", 0.4, { wait: Math.min(0.3, shut * 0.1) });
+      shot("door-close", 0.45, { wait: shut });
     },
     /** Holds everything still, or goes on. */
     pause(on: boolean) {
@@ -633,9 +685,11 @@ export const noSound = (): CarSound => ({
   knock() {},
   clash() {},
   fell() {},
+  breaks() {},
   snap() {},
   rustle() {},
   pass() {},
+  open() {},
   park() {},
   pause() {},
   wake() {},

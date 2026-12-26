@@ -846,6 +846,39 @@
     opacity: 0;
   }
 }
+/* On foot beside a car. */
+.offer {
+  position: fixed;
+  left: 50%;
+  bottom: max(150px, calc(126px + env(safe-area-inset-bottom)));
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 9px 16px;
+  border-radius: 13px;
+  background: #10231fd9;
+  color: #fffdf4;
+  font-size: 15px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.offer kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  margin-right: 5px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  font: inherit;
+  vertical-align: middle;
+}
+.offer kbd.sign {
+  border: 0;
+}
+.dash[data-afoot] {
+  padding-left: 5px;
+}
+.map > .stick,
+.map > .feet,
 .map > .pad,
 .map > .pedals {
   display: none;
@@ -873,6 +906,9 @@
   }
 }
 @media (max-width: 480px) {
+  .offer {
+    bottom: calc(max(94px, 70px + env(safe-area-inset-bottom)) + 76px);
+  }
   .dash {
     padding-left: 12px;
   }
@@ -909,6 +945,55 @@
   .dash[data-pad="false"] {
     bottom: calc(max(20px, env(safe-area-inset-bottom)) + 150px);
   }
+  .offer[data-pad="false"] {
+    display: none;
+  }
+  .map > .stick {
+    left: 14px;
+    width: 132px;
+    height: 132px;
+    padding: 0;
+    border-radius: 50%;
+    place-items: center;
+    background: #fffef6b8;
+  }
+  .stick i {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--ink);
+    box-shadow: 0 2px 8px #1f302755;
+  }
+  .map > .feet {
+    right: 14px;
+    grid-template: 62px 62px / 74px 74px;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .feet button {
+    grid-row: 2;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border-radius: 15px;
+    background: #fffef6d9;
+    font-size: 14px;
+    font-weight: 650;
+    touch-action: none;
+  }
+  .feet button[aria-pressed="true"] {
+    background: #cfe0d2;
+  }
+  .feet .enter {
+    grid-area: 1 / 1 / 2 / 3;
+    background: var(--clay);
+    color: #fffdf4;
+  }
+  .map > .stick,
+  .map > .feet,
   .map > .pad,
   .map > .pedals {
     display: grid;
@@ -977,9 +1062,11 @@
   .dash[data-pad="false"] {
     bottom: max(20px, env(safe-area-inset-bottom));
   }
+  .map > .stick,
   .map > .pad {
     left: max(14px, env(safe-area-inset-left));
   }
+  .map > .feet,
   .map > .pedals {
     right: max(14px, env(safe-area-inset-right));
   }

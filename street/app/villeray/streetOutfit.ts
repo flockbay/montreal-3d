@@ -8,7 +8,9 @@ import { busPlate, faceAt, hangNames, hangSigns, parkBoard, type SignPlan } from
 import { sidewalkRise } from "./slabs";
 import type { Reflections } from "./reflections";
 import { beaded, weathered } from "./weathered";
-import type { Light, Spot as Place } from "./driving/loose";
+import type { StreetThing, Spot as Place } from "./driving/loose";
+import type { Knocked } from "./driving/posts";
+import type { Part } from "./driving/rubble";
 
 type Spot = [x: number, z: number, heading: number];
 export type Outfit = {
@@ -102,7 +104,7 @@ export const leaning = (p: number[], y: number) =>
 
 /** Draws one of the light things where the kit stands. */
 const lightThings = ({ tabs }: SignPlan): Record<
-  Light,
+  StreetThing,
   (kit: Kit, plates: Placards, row: Place, turn: number, fine: boolean) => void
 > => ({
   bins: (kit, _, [x, z, , kind]) => make.bin(kit, kind, luckOf(x, z)),
@@ -167,9 +169,34 @@ export function outfit(
   const reach = phone ? 85 : 125,
     far = phone ? 170 : 260;
   // What was knocked over stands here no more.
-  const felled = new Set<Place>();
+  const felled = new Set<unknown>(),
+    roofless = new Set<unknown>();
   // A pole's index in the wire list and its neighbours.
   const spans = data.wires;
+
+  /** The shelter beside the post of a bus stop. Its panes go to a list of corners. */
+  function busShelter(kit: Kit, plates: Placards, s: Place, glass: number[]) {
+    // Behind the sidewalk's middle, open to the road.
+    kit.stand(...kit.world([-0.55, 0, 3.4]), s[2]);
+    for (const q of make.shelter(kit))
+      for (const i of [0, 1, 2, 0, 2, 3]) glass.push(...q[i]);
+    for (const side of [1, -1])
+      plates.plate(kit.world([-0.72, 1.2, 1.82 + side * 0.075]), s[2] - (side * Math.PI) / 2, "poster");
+  }
+  /** The bicycle that leans on a rack, on some of them. */
+  function parked(kit: Kit, r: Place, winter: boolean) {
+    const luck = luckOf(r[1], r[0]);
+    if (luck >= (winter ? 0.12 : 0.5)) return;
+    const colour = ["#17191b", "#23486e", "#7c1a1c", "#c9ccca", "#2f4f42", "#5c5f62"][Math.floor(luck * 97) % 6];
+    kit.stand(...kit.world([0.1, 0, luck < 0.25 ? 0.1 : -0.2]), r[2] + ((luck * 40) % 0.25));
+    make.bicycle(kit, { colour, rough: 0.35, metal: 0.2 }, false, 0.12);
+  }
+  const paned = (glass: number[]) => {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(glass, 3));
+    g.computeVertexNormals();
+    return g;
+  };
 
   function* build(
     cx: number,
@@ -208,19 +235,19 @@ export function outfit(
       lightly.stops(kit, plates, s, s[2], true);
     }
     const close = ([x, z]: number[]) => away(x, z) < reach && !hidden?.(x, z);
-    for (const post of plan.names.filter((n) => close(n.at))) {
+    for (const post of plan.names.filter((n) => close(n.at) && !felled.has(n))) {
       yield;
       stand([...post.at, 0]);
       hangNames(kit, plates, post, away(...post.at) < 40);
     }
-    for (const sign of plan.signs.filter(([x, z]) => close([x, z]))) {
+    for (const sign of plan.signs.filter((s) => close([s[0], s[1]]) && !felled.has(s))) {
       yield;
       const [x, z, on] = sign;
       const signal = on === "signals" && data.signals.find((s) => s[0] === x && s[1] === z);
       stand([x, z, 0]);
       hangSigns(kit, plates, sign, signal ? signal[2] - Math.PI / 2 : 0);
     }
-    for (const [x, z, facing, face] of plan.boards.filter(([x, z]) => close([x, z]))) {
+    for (const [x, z, facing, face] of plan.boards.filter((b) => close([b[0], b[1]]) && !felled.has(b))) {
       yield;
       stand([x, z, facing]);
       parkBoard(kit, plates, facing, face);
@@ -248,39 +275,17 @@ export function outfit(
       yield;
       stand(s);
       busPlate(kit, plates, plan.calls.get(s) ?? [], s[2]);
-      if (s[3]) {
-        // Behind the sidewalk's middle, open to the road.
-        kit.stand(...kit.world([-0.55, 0, 3.4]), s[2]);
-        for (const q of make.shelter(kit))
-          for (const i of [0, 1, 2, 0, 2, 3]) glass.push(...q[i]);
-        for (const side of [1, -1])
-          plates.plate(
-            kit.world([-0.72, 1.2, 1.82 + side * 0.075]),
-            s[2] - (side * Math.PI) / 2,
-            "poster",
-          );
-      }
+    }
+    for (const s of data.buses.filter((s) => s[3] && close(s) && !roofless.has(s))) {
+      yield;
+      stand(s);
+      busShelter(kit, plates, s, glass);
     }
     for (const r of near(data.racks, reach * 0.8)) {
       yield;
       stand(r);
       make.rack(kit);
-      const luck = luckOf(r[1], r[0]);
-      if (luck < (winter ? 0.12 : 0.5)) {
-        const colour = [
-          "#17191b",
-          "#23486e",
-          "#7c1a1c",
-          "#c9ccca",
-          "#2f4f42",
-          "#5c5f62",
-        ][Math.floor(luck * 97) % 6];
-        kit.stand(
-          ...kit.world([0.1, 0, luck < 0.25 ? 0.1 : -0.2]),
-          r[2] + ((luck * 40) % 0.25),
-        );
-        make.bicycle(kit, { colour, rough: 0.35, metal: 0.2 }, false, 0.12);
-      }
+      parked(kit, r, winter);
     }
     for (const p of near(data.post)) {
       yield;
@@ -301,12 +306,7 @@ export function outfit(
     placards.geometry.dispose();
     placards.geometry = lettered;
     panes.geometry.dispose();
-    panes.geometry = new T.BufferGeometry();
-    panes.geometry.setAttribute(
-      "position",
-      new T.Float32BufferAttribute(glass, 3),
-    );
-    panes.geometry.computeVertexNormals();
+    panes.geometry = paned(glass);
     panes.visible = glass.length > 0;
     wires.geometry.dispose();
     wires.geometry = strands;
@@ -391,7 +391,7 @@ export function outfit(
       work.give("furniture", build(x, z, hidden));
     },
     /** Takes a light thing off its place, and hands it over to be moved about. */
-    loosen(kind: Light, row: Place) {
+    loosen(kind: StreetThing, row: Place) {
       felled.add(row);
       centre[0] = Infinity;
       const kit = new Kit(),
@@ -403,10 +403,62 @@ export function outfit(
       for (const m of [mesh, signs]) m.castShadow = m.receiveShadow = true;
       return mesh.add(signs);
     },
+    /** A thing of the sidewalk that breaks, as shapes that can fly, and a way to hide it. */
+    knock(kind: Knocked, row: Place): { parts: () => Part[]; show: (on: boolean) => void } {
+      const [x, z] = row;
+      const at = ([u, w]: readonly unknown[]) => u === x && w === z;
+      const post = kind === "signs" ? plan.names.find((n) => at(n.at)) : undefined,
+        sign = kind === "signs" ? plan.signs.find(at) : undefined,
+        board = kind === "signs" ? plan.boards.find(at) : undefined;
+      const gone = kind === "shelters" ? roofless : felled,
+        keys = [row, post, sign, board].filter((key) => key !== undefined);
+      return {
+        parts() {
+          const found: Part[] = [];
+          /** Each of these flies by itself. */
+          const piece = (draw: (kit: Kit, plates: Placards) => void) => {
+            const kit = new Kit(),
+              plates = new Placards(faces.list);
+            draw(kit.stand(x, ground(x, z) + sidewalkRise, z, row[2] ?? 0), plates);
+            const [stiff, lettered] = [kit.geometry(), plates.geometry()];
+            if (stiff.attributes.position.count) found.push({ material: solid, shape: stiff });
+            if (lettered.attributes.position.count) found.push({ material: placards.material as T.Material, shape: lettered });
+          };
+          if (kind === "hydrants") piece((kit) => make.hydrant(kit));
+          else if (kind === "post") piece((kit) => make.mailbox(kit));
+          else if (kind === "buses") piece((kit, plates) => busPlate(kit, plates, plan.calls.get(row as Outfit["buses"][number]) ?? [], row[2]));
+          else if (kind === "shelters") piece((kit, plates) => busShelter(kit, plates, row, []));
+          else if (kind === "racks") {
+            piece((kit) => make.rack(kit));
+            piece((kit) => parked(kit, row, snow.value > 0.5));
+          } else
+            piece((kit, plates) => {
+              if (post) hangNames(kit, plates, post, true);
+              if (sign) hangSigns(kit, plates, sign);
+              if (board) parkBoard(kit.stand(x, ground(x, z) + sidewalkRise, z, board[2]), plates, board[2], board[3]);
+            });
+          return found;
+        },
+        show(on) {
+          for (const key of keys) if (on) gone.delete(key);
+          else gone.add(key);
+          centre[0] = Infinity;
+        },
+      };
+    },
+    /** One piece of each material that breaks. */
+    samples(): Part[] {
+      const plates = new Placards(faces.list);
+      plates.plate([0, 0, 0], 0, "stop");
+      return [
+        { material: solid, shape: new Kit().box([0, 0, 0], [1, 1, 1]).geometry() },
+        { material: placards.material as T.Material, shape: plates.geometry() },
+      ];
+    },
     /** Whether something was knocked over at this very place. */
     gone: (x: number, z: number) =>
       felled.size > 0 &&
-      [...felled].some((row) => row[0] === x && row[1] === z),
+      [...felled].some((row) => Array.isArray(row) && row[0] === x && row[1] === z),
     dispose() {
       faces.map.dispose();
     },

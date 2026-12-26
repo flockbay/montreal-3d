@@ -209,9 +209,9 @@ const plan = JSON.parse(gunzipSync(readFileSync("public/district/district.bin"))
 const { covers, drivenTown } = await import("./app/villeray/driving/town.ts");
 const { footways, onWay } = await import("./app/villeray/bustle/footways.ts");
 const { seenAs, walkers } = await import("./app/villeray/bustle/walkers.ts");
-const { solidPosts } = await import("./app/villeray/driving/posts.ts");
+const { sidewalkThings, solidPosts } = await import("./app/villeray/driving/posts.ts");
 const onWalk = covers(plan.walk);
-const posts = [...solidPosts(life, plan.trees)];
+const posts = [...solidPosts(life, plan.trees), ...sidewalkThings(life).posts];
 const cells = new Map();
 for (const p of posts) {
   const k = `${Math.floor(p[0] / 8)},${Math.floor(p[1] / 8)}`;
@@ -237,7 +237,7 @@ const city = () =>
   drivenTown(
     { ...plan, unwalked: life.unwalked },
     (x, z) => houses.get(`${Math.floor(x / 32)},${Math.floor(z / 32)}`) ?? [],
-    solidPosts(life, plan.trees),
+    posts,
   );
 const { paved } = city();
 const feet = footways(life, town, paved, (x, z) => !post(x, z, 0.35));
@@ -628,4 +628,29 @@ test("a car that the driver hits is pushed, and drives on later", () => {
     again = Boolean(all.speedOf(target));
   }
   assert.ok(again, "drives on");
+});
+
+test("a car of the traffic waits for someone at its door, and its driver walks away", () => {
+  const { all, fleet } = lively(6);
+  all.start(165, 554);
+  const go = (seconds) => {
+    for (let t = 0; t < seconds; t += 1 / 60) all.advance(1 / 60, 165, 554, undefined, unseen);
+  };
+  go(1);
+  const near = [...all.movers]
+    .filter(({ kind }) => kind === "car")
+    .sort((a, b) => Math.hypot(a.x - 165, a.z - 554) - Math.hypot(b.x - 165, b.z - 554))
+    .slice(0, 2)
+    .map(({ slot }) => slot);
+  const [taken, left] = near;
+  near.forEach(all.halt);
+  const [x, , z] = fleet.row(taken);
+  const before = new Set(all.figures().map((f) => `${f.x},${f.z}`));
+  assert.ok(all.oust(taken, [x + 1.4, z]));
+  const out = all.figures().find((f) => Math.hypot(f.x - x - 1.4, f.z - z) < 0.01);
+  assert.ok(out && !before.has(`${out.x},${out.z}`), "the driver stands beside the car");
+  go(20);
+  assert.ok(Math.hypot(fleet.row(taken)[0] - x, fleet.row(taken)[2] - z) < 0.01, "it waits");
+  assert.ok(all.speedOf(left), "the other one drives on");
+  assert.equal(all.oust(fleet.nearby(165, 554, 60).find((n) => !life.cars[n][5]), [0, 0]), false, "nobody sits in a parked car");
 });

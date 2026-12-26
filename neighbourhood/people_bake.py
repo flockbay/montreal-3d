@@ -14,7 +14,6 @@ import bpy
 import numpy as np
 
 source, out = map(Path, sys.argv[sys.argv.index("--") + 1 :])
-cast = sorted(p.name for p in (source / "raw").iterdir() if p.is_dir())
 # Forward is x, up is y and the right hand is towards z.
 turned = np.array([[0, -1, 0], [0, 0, 1], [-1, 0, 0]], float)
 sides = ["Clavicle", "UpperArm", "Forearm", "Hand", "Thigh", "Calf", "Foot", "Toe0"]
@@ -200,7 +199,15 @@ def folded(n):
     return np.clip(np.round(p * 127), -127, 127).astype(int)
 
 
-def shapes(body, rig, name):
+# Each person has a sheet of two by three: the clothes above, the head and the hair below.
+cells = {"body": (0, 0, 1, 2 / 3), "head": (0, 2 / 3, 0.5, 1 / 3), "opacity": (0.5, 2 / 3, 0.5, 1 / 3)}
+
+
+def pair(a, b):
+    return (a.astype(int) & 255) << 8 | (b.astype(int) & 255)
+
+
+def shapes(body, rig, name, cells=cells):
     """The body in each level, as numbers for the viewer."""
     groups = {g.index: g.name for g in body.vertex_groups}
     home = {}
@@ -243,13 +250,11 @@ def shapes(body, rig, name):
         part = np.array([mesh.materials[t.material_index].name.split(".")[0] for t in mesh.loop_triangles]).repeat(3)
         cell = np.zeros_like(uv)
         kind = np.zeros(len(ids), int)
-        # Each person has a sheet of two by three: the clothes above, the head and the hair below.
-        for word, (x, y, w, h) in {"body": (0, 0, 1, 2 / 3), "head": (0, 2 / 3, 0.5, 1 / 3), "opacity": (0.5, 2 / 3, 0.5, 1 / 3)}.items():
+        for word, (x, y, w, h) in cells.items():
             mine = np.char.find(part, word) >= 0
             u, v = uv[mine, 0] % 1.000001, 1 - uv[mine, 1] % 1.000001
             cell[mine] = np.stack([x + np.clip(u, 0.004, 0.996) * w, y + np.clip(v, 0.004, 0.996) * h], 1)
             kind[mine] = word == "opacity"
-        pair = lambda a, b: (a.astype(int) & 255) << 8 | (b.astype(int) & 255)
         o, w = order[corner], held[corner]
         fields = np.stack(
             [
@@ -272,62 +277,69 @@ def shapes(body, rig, name):
     return rows
 
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-clips = {}
-for path in sorted((source / "anim").glob("*.fbx")):
-    for word in ("walk", "idle", "run"):
-        if word in path.stem:
-            clips[path.stem] = motion(path, moves[word])
-print({k: (round(v[2], 2), round(v[3], 2)) for k, v in clips.items()})
-people, levels, frames = [], [[] for _ in triangles], []
-for name in cast:
-    new, rig = load(source / "raw" / name / f"{name}.fbx")
-    body = max((o for o in new if o.type == "MESH"), key=lambda o: len(o.data.vertices))
-    rest = [frame_of(rig.matrix_world @ rig.data.bones["Bip01 " + b].matrix_local) for b in bones]
-    rest_turn, rest_place = np.array([r for r, _ in rest]), np.array([p for _, p in rest])
-    sex = name[0].lower()
-    of = lambda word: [k for k in sorted(clips) if k.startswith(sex) and word in k]
-    walk = of("walk")[len(people) % len(of("walk"))]
-    each = {}
-    leg = rest_place[0][1]
-    for move, clip in (("walk", walk), ("idle", of("idle")[0]), ("run", of("run")[0])):
-        turns, places, travel, long = clips[clip]
-        grow = leg / 0.898
-        rows = posed(turns, places, rest_turn, rest_place, grow)
-        frames.append(matrices(rows, rest_turn, rest_place))
-        each[move] = [round(travel * grow, 3), round(long, 3)]
-    frames.append(matrices(riding(rest_turn, rest_place, moves["ride"]), rest_turn, rest_place))
-    for k, rows in enumerate(shapes(body, rig, name)):
-        levels[k].append(rows)
-    people.append({"name": name, "moves": each, "joints": np.round(rest_place, 3).tolist()})
-    clear(new)
-# Corners that are alike are written once, in the order they are first used.
-def shared(rows):
-    _, first, which = np.unique(rows, axis=0, return_index=True, return_inverse=True)
-    rank = np.argsort(np.argsort(first))
-    return rows[np.sort(first)], rank[which.ravel()][:, None]
+def pack(people, levels, frames, moves, path):
+    """Writes everyone into one file. Corners that are alike are written once, in the order they are first used."""
+
+    def shared(rows):
+        _, first, which = np.unique(rows, axis=0, return_index=True, return_inverse=True)
+        rank = np.argsort(np.argsort(first))
+        return rows[np.sort(first)], rank[which.ravel()][:, None]
+
+    def planes(rows):
+        """Like numbers side by side, each less the one before, which packs well."""
+        steps = np.diff(rows.astype(int), axis=0, prepend=0)
+        return steps.astype(np.uint16).T.tobytes()
+
+    levels = [[shared(rows) for rows in level] for level in levels]
+    poses = np.concatenate(frames).astype(np.float16)
+    head = {
+        "people": people,
+        "bones": poses.shape[1],
+        "moves": moves,
+        "levels": [[[len(r), len(k)] for r, k in level] for level in levels],
+    }
+    text = json.dumps(head, separators=(",", ":")).encode()
+    text += b" " * (-(len(text) + 4) % 4)
+    packed = len(text).to_bytes(4, "little") + text + poses.tobytes()
+    packed += b"".join(planes(part) for level in levels for shape in level for part in shape)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(gzip.compress(packed, 9, mtime=0))
+    print(path.name, path.stat().st_size, poses.shape)
 
 
-levels = [[shared(rows) for rows in level] for level in levels]
-poses = np.concatenate(frames).astype(np.float16)
-head = {
-    "people": people,
-    "bones": len(bones),
-    "moves": moves,
-    "levels": [[[len(r), len(k)] for r, k in level] for level in levels],
-}
-text = json.dumps(head, separators=(",", ":")).encode()
-text += b" " * (-(len(text) + 4) % 4)
+def bake():
+    cast = sorted(p.name for p in (source / "raw").iterdir() if p.is_dir())
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    clips = {}
+    for path in sorted((source / "anim").glob("*.fbx")):
+        for word in ("walk", "idle", "run"):
+            if word in path.stem:
+                clips[path.stem] = motion(path, moves[word])
+    print({k: (round(v[2], 2), round(v[3], 2)) for k, v in clips.items()})
+    people, levels, frames = [], [[] for _ in triangles], []
+    for name in cast:
+        new, rig = load(source / "raw" / name / f"{name}.fbx")
+        body = max((o for o in new if o.type == "MESH"), key=lambda o: len(o.data.vertices))
+        rest = [frame_of(rig.matrix_world @ rig.data.bones["Bip01 " + b].matrix_local) for b in bones]
+        rest_turn, rest_place = np.array([r for r, _ in rest]), np.array([p for _, p in rest])
+        sex = name[0].lower()
+        of = lambda word: [k for k in sorted(clips) if k.startswith(sex) and word in k]
+        walk = of("walk")[len(people) % len(of("walk"))]
+        each = {}
+        leg = rest_place[0][1]
+        for move, clip in (("walk", walk), ("idle", of("idle")[0]), ("run", of("run")[0])):
+            turns, places, travel, long = clips[clip]
+            grow = leg / 0.898
+            rows = posed(turns, places, rest_turn, rest_place, grow)
+            frames.append(matrices(rows, rest_turn, rest_place))
+            each[move] = [round(travel * grow, 3), round(long, 3)]
+        frames.append(matrices(riding(rest_turn, rest_place, moves["ride"]), rest_turn, rest_place))
+        for k, rows in enumerate(shapes(body, rig, name)):
+            levels[k].append(rows)
+        people.append({"name": name, "moves": each, "joints": np.round(rest_place, 3).tolist()})
+        clear(new)
+    pack(people, levels, frames, moves, out / "people.bin")
 
 
-def planes(rows):
-    """Like numbers side by side, each less the one before, which packs well."""
-    steps = np.diff(rows.astype(int), axis=0, prepend=0)
-    return steps.astype(np.uint16).T.tobytes()
-
-
-packed = len(text).to_bytes(4, "little") + text + poses.tobytes()
-packed += b"".join(planes(part) for level in levels for shape in level for part in shape)
-out.mkdir(parents=True, exist_ok=True)
-(out / "people.bin").write_bytes(gzip.compress(packed, 9, mtime=0))
-print("people.bin", (out / "people.bin").stat().st_size, poses.shape)
+if __name__ == "__main__":
+    bake()

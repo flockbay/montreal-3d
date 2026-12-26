@@ -50,7 +50,7 @@ export function carLists(rows: Float32Array, limits: number[]) {
     },
     /**
      * Those out of sight are kept as far as `casting` metres, and count as beside the viewer up to
-     * `close` metres. The `driven` car always counts as close.
+     * `close` metres. The `driven` car always counts as close. The one drawn `apart` is never in sight.
      */
     sort(
       eye: { x: number; y: number; z: number },
@@ -60,6 +60,7 @@ export function carLists(rows: Float32Array, limits: number[]) {
       hidden: ((x: number, z: number, heading: number) => boolean) | undefined,
       casting: number,
       close: number,
+      apart = -1,
     ) {
       for (const { going, seen, beside, rest } of levels)
         going.count = seen.count = beside.count = rest.count = 0;
@@ -77,7 +78,8 @@ export function carLists(rows: Float32Array, limits: number[]) {
         let level = 0;
         if (n !== driven) while (level < far.length && d >= far[level]) level++;
         if (level === far.length || (d < 900 && hidden?.(x, z, rows[i + 3]))) return;
-        if (awake.has(n)) {
+        if (n === apart) put(levels[level].beside, n);
+        else if (awake.has(n)) {
           // They cast no shadow into the maps, and may soon come into sight.
           if (n === driven || sight.sees(x, y, z, roaming)) put(levels[level].going, n);
         } else if (!known && sight.sees(x, y, z, reach)) put(levels[level].seen, n);

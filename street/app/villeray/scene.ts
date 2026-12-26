@@ -32,7 +32,10 @@ import type { Park } from "./park";
 import type { Outskirts } from "./outskirts";
 import { streetLife } from "./streetLife";
 import { stationPosts } from "./stationPlan";
+import { inShort, tell } from "./works/tell";
 import { backLanes } from "./lanes";
+import type { Breakables, Breaker } from "./driving/breaking";
+import { wreckage } from "./driving/wreckage";
 import {
   pickRoute,
   routeCenter,
@@ -49,7 +52,13 @@ import { pileup, type Pile } from "./driving/pile";
 import { carToTake, ride, type Ride } from "./driving/ride";
 import { notches, radio, turnRadio } from "./driving/radio/knob";
 import { carSound, noSound, type CarSound } from "./driving/sound";
-import { views } from "./driving/follower";
+import { views, type Bulk, type Shot } from "./driving/follower";
+import { turnBetween } from "./driving/springs";
+import { floors } from "./onfoot/floors";
+import { flow, sights } from "./onfoot/over";
+import { player, type Player } from "./onfoot/player";
+import { takes } from "./onfoot/seat";
+import type { Box, Ways, Wish } from "./onfoot/stroll";
 import { beside, gazedAt, gazeNow, setGaze, type Gaze } from "./driving/gaze";
 import {
   curved,
@@ -118,6 +127,9 @@ export type Helmed = {
   /** The game is paused, and the car has been in a crash. */
   hurt: boolean;
   gaze: Gaze;
+  /** The player goes on foot, and whether there is a car to get into. */
+  afoot: boolean;
+  offered: boolean;
 };
 /** The dials of the car: speed in metres per second, the gear and the share of the red line. */
 export type Dials = { pace: number; gear: number; revs: number };
@@ -224,7 +236,8 @@ export async function start(
     "webglcontextlost",
     () => {
       falter();
-      lost(wheel && [wheel.at.me.x, wheel.at.me.z]);
+      const at = me();
+      lost(at && [at.x, at.z]);
     },
     { signal },
   );
@@ -484,6 +497,8 @@ export async function start(
     work,
     signal,
     seat,
+    streets.names,
+    light.direction,
   );
   world.add(life);
   const fronts = shopStreet(
@@ -523,6 +538,20 @@ export async function start(
   const keys = new Set<string>();
   // Someone at the wheel. They count as walking, with their eye behind the car.
   let wheel: { at: Ride; sound: CarSound; mute: boolean } | undefined,
+    // Where the player stands or runs. They count as walking too, with their eye behind the shoulder.
+    foot: Player | undefined,
+    // The driver brakes to get out.
+    stopping = 0,
+    // Where the last picture of the game was taken from, and the way from there into the next car.
+    lastShot: Shot | undefined,
+    joining: ReturnType<typeof flow> | undefined,
+    // How far the camera still has to come round behind that car.
+    astern = 0,
+    // The car that is offered to someone on foot, and when that was last looked at.
+    offer: number | undefined,
+    offered = 0,
+    // What a thumb on the glass asks for on foot: aside, ahead and whether to sprint.
+    stride: { aside: number; ahead: number; sprint: boolean } = { aside: 0, ahead: 0, sprint: false },
     // What is heard in the streets, from the first drive until the game ends.
     heard: CarSound | undefined,
     // A thumb on the wheel, from -1 to the right to 1 to the left.
@@ -538,8 +567,10 @@ export async function start(
     // What crashes throw about.
     embers: Sparks | undefined,
     debris: Aftermath | undefined,
-    fenced = false,
+    wreck: ReturnType<typeof wreckage> | undefined,
     things: ReturnType<typeof lightThings> | undefined;
+  /** Where the player is, at the wheel or on foot. */
+  const me = () => wheel?.at.me ?? foot?.me;
   // A controller is only known by asking it, over and over.
   const inHand = () =>
     [...(navigator.getGamepads?.() ?? [])] as (Gamepad | null)[];
@@ -570,6 +601,8 @@ export async function start(
     silent: false,
     hurt: false,
     gaze: gazeNow(),
+    afoot: false,
+    offered: false,
   };
   /** Tells the page which signs to show, when that changes. */
   function tellHelm(device = helmed.device) {
@@ -577,6 +610,8 @@ export async function start(
     helmed.paused = paused;
     helmed.hurt = paused && Boolean(wheel && life.street()?.fleet.marks?.harm(wheel.at.car));
     helmed.gaze = gazeNow();
+    helmed.afoot = Boolean(foot);
+    helmed.offered = Boolean(foot && !foot.doing) && offer !== undefined;
     helmed.silent =
       device !== "keys" && navigator.userActivation?.hasBeenActive === false;
     const now = JSON.stringify(helmed);
@@ -602,7 +637,7 @@ export async function start(
       if (!had) return;
       motors.stop();
       tuneBy(undefined);
-      if (wheel && helmed.device !== "keys") pause(true);
+      if (me() && helmed.device !== "keys") pause(true);
       tellHelm("keys");
       turn();
       return;
@@ -612,9 +647,9 @@ export async function start(
     for (const press of hands.presses)
       if (press === "door") {
         if (paused) pause(false);
-        else if (wheel) getOut();
+        else if (me()) door();
         else void drive(walking ? 6 : 60);
-      } else if (!wheel) continue;
+      } else if (!me()) continue;
       else if (press === "pause") pause(!paused);
       else if (radio.open) {
         if (press === "back") turnRadio("previous");
@@ -623,6 +658,7 @@ export async function start(
       }
       else if (press === "view" && !paused) changeView();
       else if (press === "view" && paused) repair();
+      else if (press === "jump" && !paused) foot?.jump();
       else if (press === "cross" && paused) pause(false);
       else if (press === "circle" && paused) rise();
       else if (paused && (press === "less" || press === "more"))
@@ -831,7 +867,7 @@ export async function start(
   let atTheEnd = false;
   /** Lights the wall around the zone where someone goes through it, and tells them what lies there. */
   function watchBorder() {
-    const at = wheel ? wheel.at.me : walking ? camera.position : undefined;
+    const at = me() ?? (walking ? camera.position : undefined);
     if (!city) return;
     const crossed = outline.follow(at?.x, at?.z);
     if (!at) return;
@@ -850,6 +886,18 @@ export async function start(
       left = Math.min(u - Math.abs(at.x), v - Math.abs(at.z));
     if (left < 6 && !atTheEnd) notice("The map ends here for now");
     if (left < 6 || left > 60) atTheEnd = left < 6;
+  }
+  type Seen = Parameters<typeof tell>[0];
+  const toldPlace = (works: Seen) => ({ x: works.site.x, z: works.site.z, name: works.site.site.permits[0].impact.street, works: tell(works) });
+  const read = new Set<string>();
+  /** Says what the works are that someone in the streets comes up to, once for each. */
+  function watchWorks() {
+    if (!wheel && !walking) return;
+    const { x, z } = target();
+    const next = life.worksNear(x, z, wheel ? 26 : 14).find(({ site }) => !read.has(site.site.id));
+    if (!next) return;
+    read.add(next.site.site.id);
+    notice(inShort(tell(next)));
   }
   let close: (T.InstancedMesh & { approaches: Approach[] }) | undefined,
     center: Point = [Infinity, Infinity];
@@ -985,7 +1033,7 @@ export async function start(
   function draw(time: number) {
     const began = performance.now();
     frame = 0;
-    if (!beat.due(time, Boolean(wheel) && !paused && !opening, lens.softest || busy > 10)) {
+    if (!beat.due(time, Boolean(me()) && !paused && !opening, lens.softest || busy > 10)) {
       stir();
       return proceed();
     }
@@ -997,6 +1045,8 @@ export async function start(
     const key = (s: string) => Number(keys.has(s));
     if (wheel) {
       if (!paused) driveOn(wheel, dt);
+    } else if (foot) {
+      if (!paused) walkOn(foot, dt);
     } else if (walking) {
       const [across, down] = hands ? strolled(hands) : [0, 0],
         [around, over] = gazedAt(...gazed(hands?.right ?? [0, 0]));
@@ -1044,6 +1094,7 @@ export async function start(
     }
     if (life.playing() && !paused) bustle(dt);
     watchBorder();
+    watchWorks();
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
     // Whether the viewer reached a new place, which is then dressed a little in each frame.
@@ -1082,8 +1133,8 @@ export async function start(
     camera.updateMatrixWorld();
     if (far?.monuments.view(camera.position)) light.renew();
     light.follow(t.x, t.y, t.z, walking ? 20 : r);
-    camera.fov = wheel
-      ? drivingLens
+    camera.fov = me()
+      ? gameLens
       : walking
         ? lensAngle || walkingAngle()
         : 48;
@@ -1216,9 +1267,38 @@ export async function start(
     if (architecture.eager() || arrived || turned || untidy || unscreened || work.waiting()) turn();
     busy = performance.now() - began;
   }
+  /** The parts of the scene that were not asked yet for what gives way in them. */
+  const unasked = new Set<(breaker: Breaker) => Breakables | undefined>([
+    lanes.breakables,
+    (breaker) => far?.park?.breakables(breaker),
+    life.breakables,
+  ]);
+  /** Puts what gives way in the path of the cars as soon as each part of the scene knows its own. */
+  function gatherBreakables() {
+    for (const part of unasked) {
+      const found = part(wreck!.breaker);
+      if (!found) continue;
+      unasked.delete(part);
+      roads!.fence(found.walls ?? []);
+      for (const post of found.posts ?? []) roads!.solid.post(post);
+      wreck!.expect(found.samples);
+      void poised(wreck!);
+    }
+  }
+  /** What was broken flies about and comes to rest. */
+  function crumble(dt: number) {
+    if (unasked.size) gatherBreakables();
+    const blow = wreck!.strike(roads!.solid.broken(), paths.snow.value > 0.5);
+    if (blow) {
+      heard?.breaks(blow.stuff, blow.hard);
+      if (!calm) wheel?.at.camera.shake(Math.min(9, blow.hard * 0.45));
+      changed = true;
+    }
+    if (wreck!.advance(dt)) light.renew();
+  }
   /** The traffic and the people go on for a moment. */
   function bustle(dt: number) {
-    const { x, z } = wheel?.at.me ?? camera.position;
+    const { x, z } = me() ?? camera.position;
     // A car that someone jumped out of rolls on.
     if (!wheel) {
       if (pile!.advance(dt).length) light.renew();
@@ -1226,25 +1306,158 @@ export async function start(
     }
     embers!.drift(dt);
     debris!.advance(dt, x, z);
+    crumble(dt);
     for (let i = 0; i < pile!.clashing; i++) {
       const clash = pile!.clashes[i];
       if (clash.a !== wheel?.at.car && clash.b !== wheel?.at.car) heard?.clash(clash, clash.hard);
     }
     if (!wheel && timber?.advance(dt)) light.renew();
-    const honks = life.advance(dt, wheel?.at, x, z, sight, light, pile!);
+    const honks = life.advance(dt, wheel?.at, x, z, sight, light, pile!, here());
     for (const by of honks) heard?.honk(by);
     heard?.around(dt, { x: camera.position.x, z: camera.position.z, yaw }, {
       passers: life.passers(),
       season: current,
       night: day.light.night,
       crossing: life.crossing(x, z),
-      foot: wheel ? undefined : roads!.under(x, z),
+      foot: wheel || foot?.doing === "enter" ? undefined : roads!.under(x, z),
+      steps: foot?.footfalls,
     });
     if (day.advance(dt)) tellHour();
     turn();
   }
-  let drivingLens = 54;
+  let gameLens = 54;
   const carMiddle = new T.Vector3();
+  /** Looks at the player from somewhere. */
+  function take(shot: Shot) {
+    lastShot = shot;
+    const { eye, at, lens: angle, lean } = shot;
+    gameLens = angle;
+    camera.position.fromArray(eye);
+    const [dx, dy, dz] = at.map((v, i) => v - eye[i]);
+    yaw = Math.atan2(-dx, -dz);
+    pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    camera.rotation.set(pitch, yaw, lean, "YXZ");
+  }
+  /** The player as others see them, once their shape is there. */
+  function here() {
+    if (foot) return foot.person;
+    if (!wheel || !walker) return;
+    const at = walker.drive(wheel.at.car, wheel.at.me.steer);
+    at.unseen = wheel.at.camera.view === "bonnet" && !joining;
+    return at;
+  }
+  // Stairs, porches and balconies come by the square of the yards they stand in.
+  const treads = floors((x, z) => roads!.level(x, z)),
+    trodden = new Set<string>();
+  function climb(x: number, z: number) {
+    for (const dx of [-30, 30])
+      for (const dz of [-30, 30]) {
+        const [i, j] = [Math.floor((x + dx) / 80), Math.floor((z + dz) / 80)],
+          key = i + "," + j;
+        if (trodden.has(key)) continue;
+        trodden.add(key);
+        crew.floors(i, j).then(treads.lay, () => trodden.delete(key));
+      }
+  }
+  let walker: Player | undefined;
+  /** Readies the one who walks. Says no until their shape has come. */
+  function rouse() {
+    const star = life.star(),
+      street = life.street();
+    if (walker || !star || !street) return walker;
+    const { fleet } = street;
+    const ways: Ways = {
+      hold: roads!.solid.hold,
+      shut: (x, z) => roads!.closed(x, z) || roads!.roofed(x, z),
+      floor: treads.under,
+      blocked: treads.blocked,
+      cars: (x, z) =>
+        fleet.nearby(x, z, 4).map((n): Box => {
+          const [u, , v, heading, model] = fleet.row(n);
+          return [u, v, heading, ...fleet.halves[Math.floor(model)]];
+        }),
+    };
+    return (walker = player(
+      star.moves,
+      star.shape,
+      ways,
+      { clear: roads!.solid.hold, sight: (from, to) => roads!.solid.sight(from, to, true) },
+      {
+        fleet,
+        cabin: life.cabin,
+        open: life.open,
+        pace: (car) => {
+          const slid = pile?.awake.get(car);
+          return Math.hypot(...(slid ? [slid.vx, slid.vz] : (life.speedOf(car) ?? [0, 0])));
+        },
+      },
+      (x, z) => roads!.level(x, z),
+    ));
+  }
+  /** What the hands ask of someone on foot. */
+  function wished(way: number): Wish {
+    const key = (...names: string[]) => Number(names.some((name) => keys.has(name)));
+    const [across, down] = hands ? strolled(hands) : [0, 0];
+    const ahead = key("w", "arrowup") - key("s", "arrowdown") - down + stride.ahead,
+      right = key("d", "arrowright") - key("a", "arrowleft") + across + stride.aside;
+    return {
+      way: way + Math.atan2(-right, ahead),
+      push: Math.min(1, Math.hypot(ahead, right)),
+      sprint: keys.has("shift") || Boolean(hands?.sprint) || stride.sprint,
+    };
+  }
+  /** One frame on foot. */
+  function walkOn(who: Player, dt: number) {
+    const { fleet } = life.street()!;
+    const { x, z } = who.me;
+    roads!.approach(x, z);
+    climb(x, z);
+    const [around, over] = gazed(hands?.right ?? [0, 0]);
+    who.camera.lean(...gazedAt(-around, over));
+    if (down) who.camera.look(0, 0);
+    const before = who.doing;
+    const { shot, seated } = who.advance(dt, wished(who.camera.way), camera.aspect < 0.8, () => {
+      const { x, z } = who.me;
+      return fleet.nearby(x, z, 9).map((n): Bulk => {
+        const [u, , v, heading, model] = fleet.row(n),
+          m = Math.floor(model);
+        return [u, v, heading, ...fleet.halves[m], fleet.heights![m]];
+      });
+    });
+    take(shot);
+    lens.look.follow(carMiddle.set(who.me.x, who.me.y + 1, who.me.z));
+    if (before === "walk" && who.doing === "enter" && offer !== undefined) {
+      // Whoever sat there gets out behind the open door.
+      const [u, , v, heading] = fleet.row(offer),
+        { x, z } = who.me;
+      life.oust(offer, [x - Math.cos(heading) * 1.1, z + Math.sin(heading) * 1.1]);
+      heard?.open();
+      if (Math.hypot(u - x, v - z) < 9) light.renew();
+    }
+    if (seated !== undefined) {
+      sit(seated, heard ?? noSound(), !heard);
+      joining = flow(shot, 1.1);
+      const { camera, me } = wheel!.at;
+      astern = turnBetween(who.camera.way, me.heading);
+      camera.look(-astern, 0);
+    } else {
+      if (!who.doing && (offered += dt) > 0.15) {
+        offered = 0;
+        offer = who.near();
+      }
+      if (helmed.offered !== (offer !== undefined && !who.doing)) tellHelm();
+    }
+    turn();
+  }
+  /** What someone at a door does: gets out of the car, or into the one at hand. */
+  function door() {
+    if (paused) return;
+    if (wheel) return getOut();
+    if (!foot || foot.doing) return;
+    // Without one at hand it is the nearest a few steps away.
+    offer ??= foot.near(5);
+    if (offer !== undefined && foot.enter(offer)) life.halt(offer);
+  }
   /** One frame at the wheel. */
   function driveOn({ at, sound }: NonNullable<typeof wheel>, dt: number) {
     const held = (...names: string[]) =>
@@ -1264,16 +1477,15 @@ export async function start(
       direct: Boolean(thumb || (!typed && stick)),
       press: hands?.gas ? ("trigger" as const) : phone ? ("thumb" as const) : ("key" as const),
     };
-    const fences = !fenced && lanes.fences();
-    if (fences) {
-      fenced = true;
-      roads!.fence(fences.map(([a, b, c, d]) => [a, b, c, d]));
+    if (stopping) {
+      Object.assign(controls, { pedal: at.pace > 0.6 ? -1 : 0, handbrake: true, wheel: 0 });
+      if ((stopping += dt) > 5 || (Math.hypot(at.me.vx, at.me.vz) < 0.25 && !at.pushed.has(at.car))) return stepOut();
     }
     const { knock, rested } = at.advance(dt, controls);
     const { gauges } = at,
       winter = paths.snow.value > 0.5;
     let hit = knock;
-    for (const [kind, row] of things!.struck(at.me)) {
+    for (const [kind, row] of [...things!.struck(at.me), ...life.struck(at.me)]) {
       life.knockOver(kind, row, at.me);
       hit = Math.max(hit, Math.abs(at.pace) * 0.35);
       sound.fell(kind, at.pace);
@@ -1305,16 +1517,22 @@ export async function start(
     if (down) at.camera.look(0, 0);
     at.camera.behind(lookingBack || Boolean(hands?.behind));
     const from = camera.position.clone();
-    const { eye, at: aim, lens: angle, lean } = at.chase(dt, camera.aspect < 0.8);
-    drivingLens = angle;
+    if (astern) {
+      const by = Math.abs(astern) < 0.01 ? astern : astern * (1 - Math.exp(-3.2 * dt));
+      at.camera.look(by, 0);
+      astern -= by;
+    }
+    let shot = at.chase(dt, camera.aspect < 0.8);
+    if (joining) {
+      shot = joining.to(shot, dt);
+      if (joining.done) joining = undefined;
+    }
     lens.look.follow(carMiddle.set(at.me.x, at.height + 0.6, at.me.z));
-    camera.position.fromArray(eye);
-    const [dx, dy, dz] = aim.map((v, i) => v - eye[i]);
-    yaw = Math.atan2(-dx, -dz);
-    pitch = Math.atan2(dy, Math.hypot(dx, dz));
-    camera.rotation.set(pitch, yaw, lean, "YXZ");
+    take(shot);
     if (
       at.moving ||
+      joining ||
+      stopping ||
       keys.size ||
       thumb ||
       hands?.busy ||
@@ -1324,14 +1542,15 @@ export async function start(
     )
       turn();
   }
-  /** Stops the world while someone is at the wheel, or lets it go on. */
+  /** Stops the world while someone plays, or lets it go on. */
   function pause(on: boolean) {
-    if (!wheel || paused === on) return;
+    if (!me() || paused === on) return;
     paused = on;
     turnRadio("close");
     keys.clear();
     motors.stop();
-    wheel.sound.pause(on);
+    stride = { aside: 0, ahead: 0, sprint: false };
+    (wheel?.sound ?? heard)?.pause(on);
     tellHelm();
     turn();
   }
@@ -1348,6 +1567,11 @@ export async function start(
   }
   /** Goes on to the next place to watch from. */
   function changeView() {
+    if (foot) {
+      const { camera } = foot;
+      camera.view = sights[(sights.indexOf(camera.view) + 1) % sights.length];
+      return turn();
+    }
     if (!wheel) return;
     const { camera } = wheel.at;
     camera.view = views[(views.indexOf(camera.view) + 1) % views.length];
@@ -1363,7 +1587,7 @@ export async function start(
     window.addEventListener(act, speak, { capture: true, passive: true, signal });
   /** Gets into the nearest parked car. Says whether there was one. */
   async function drive(reach = 60, mute = false) {
-    if (wheel) return true;
+    if (me()) return true;
     // Phones only play what was started by the tap itself.
     const sound = mute ? noSound() : (heard ??= carSound());
     sound.wake();
@@ -1390,12 +1614,27 @@ export async function start(
         ...solidPosts(street.things, data.trees, forest.records.map(([, girth]) => girth)),
         ...stationPosts(() => paths.snow.value > 0.5),
       ],
-      crew.solids,
+      undefined,
       (x, z) =>
         inside([x, z], data.jarry.pond) ||
         Boolean(far?.solid(x, z)),
       () => city && { ground: city.ground, reach: city.reach, holds: beyondZone },
     );
+    if (!timber) {
+      roads.ask((i, j) =>
+        crew.solids(i, j).then(({ walls, yards, posts }) => ({ posts, walls: [...walls, ...architecture.fences(yards, wreck!.breaker)] })),
+      );
+      roads.ask((i, j) => city && Promise.resolve({ posts: city.posts(i, j, 80) }));
+      roads.ask((i, j) => {
+        const park = far?.park;
+        if (!park) return;
+        return new Promise((done) => {
+          work.give(`playground ${i} ${j}`, (function* () {
+            done(yield* park.structures(i, j));
+          })());
+        });
+      });
+    }
     const onRoad = (x: number, z: number) => roads!.under(x, z) === "road";
     if (!timber) {
       // The photograph from above shows crowns, and one that hangs over the road has its trunk elsewhere.
@@ -1403,9 +1642,14 @@ export async function start(
         if (height > 1.5 && !onRoad(x, z) && !street.fleet.nearby(x, z, 3.2).length)
           roads.solid.post([x, z, trunkOf(height), { index, girth }]);
       air = fallout(phone);
-      timber = lumber(trees, air, roads.level);
+      timber = lumber(trees, air, roads.level, architecture.shrubs);
       await poised(air);
       world.add(air);
+      wreck = wreckage(phone, roads.level, air);
+      gatherBreakables();
+      wreck.expect([architecture.sample()]);
+      await poised(wreck);
+      world.add(wreck);
       changed = true;
     }
     const car =
@@ -1433,19 +1677,27 @@ export async function start(
       silence();
       return Boolean(wheel);
     }
+    sit(car, sound, mute);
+    return true;
+  }
+  /** Someone is at the wheel of a car from now on. */
+  function sit(car: number, sound: CarSound, mute: boolean) {
+    const street = life.street()!;
+    foot = offer = undefined;
+    stopping = 0;
     navigation.cancel();
     // At the start of a visit someone may already hold a key.
     if (!opening) keys.clear();
     forward = thumb = 0;
     paused = false;
-    trail.lift();
+    trail!.lift();
     const hold = () => (paths.snow.value > 0.5 ? 0.5 : 1);
-    pile ??= pileup(street.fleet, roads, hold, life.speedOf);
-    debris ??= aftermath(street.fleet, pile, air!, embers!, roads.level, trail.puff);
+    pile ??= pileup(street.fleet, roads!, hold, life.speedOf);
+    debris ??= aftermath(street.fleet, pile, air!, embers!, roads!.level, trail!.puff);
     walking = true;
     orbit.enabled = false;
     wheel = {
-      at: ride(street.fleet, car, roads, hold, life.speedOf, pile),
+      at: ride(street.fleet, car, roads!, hold, life.speedOf, pile),
       sound,
       mute,
     };
@@ -1455,19 +1707,21 @@ export async function start(
     light.renew();
     tellHelm();
     refresh();
-    return true;
   }
-  /** Leaves the car where it is. */
-  function leaveCar() {
+  /** Leaves the car where it is, whose door falls shut after so many seconds. */
+  function leaveCar(shut?: number) {
     if (!wheel) return;
     turnRadio("close");
-    wheel.sound.park();
+    wheel.sound.park(shut);
     wheel.at.leave();
     motors.stop();
     lens.look.follow(undefined);
     wheel = undefined;
     thumb = 0;
     paused = lookingBack = false;
+    stopping = 0;
+    joining = undefined;
+    astern = 0;
     tellHelm();
     keys.clear();
     // Nothing stays in the air.
@@ -1477,9 +1731,17 @@ export async function start(
   /** Ends the game: the streets are as quiet as before. */
   function goHome() {
     leaveCar();
+    if (foot) {
+      foot = offer = undefined;
+      paused = false;
+      lens.look.follow(undefined);
+      life.open(-1, 0);
+      tellHelm();
+    }
     heard?.stop();
     heard = undefined;
     roads?.solid.stand();
+    wreck?.mend();
     if (timber?.stand()) light.renew();
     if (!life.playing()) return;
     pile?.end();
@@ -1488,15 +1750,36 @@ export async function start(
     embers?.clear();
     light.renew();
   }
-  /** Gets out of the car and stands beside it. */
+  /** Stops the car to get out of it. */
   function getOut() {
+    if (wheel && !stopping) {
+      stopping = 1e-3;
+      pause(false);
+      turn();
+    }
+  }
+  /** Gets out of the car that stands, and goes on beside it. */
+  function stepOut() {
     if (!wheel) return;
-    const { at } = wheel;
-    const [x, z] = at.door(outside);
-    leaveCar();
-    yaw = at.me.heading - Math.PI / 2;
-    pitch = lensAngle = 0;
-    camera.position.set(x, y(x, z) + 1.67, z);
+    const { at } = wheel,
+      { car, me } = at,
+      from = lastShot!,
+      way = yaw + Math.PI / 2;
+    const free = (x: number, z: number) => outside(x, z) && Math.hypot(...roads!.solid.hold(x, z, 0.3).map((v, i) => v - [x, z][i])) < 0.05;
+    const spot = at.door(free),
+      who = rouse();
+    // It stands on its wheels again, however it leaned as it stopped.
+    life.street()!.fleet.row(car).set(at.footing);
+    leaveCar(takes.leave * 0.9);
+    if (who) {
+      foot = who;
+      if (!who.leave(car, from, way)) who.land(spot, me.heading, from);
+      tellHelm();
+    } else {
+      yaw = me.heading - Math.PI / 2;
+      pitch = lensAngle = 0;
+      camera.position.set(spot[0], y(...spot) + 1.67, spot[1]);
+    }
     refresh();
   }
   function orbitAt(
@@ -1518,7 +1801,9 @@ export async function start(
     turn();
   }
   const stance = (): Stance =>
-    walking
+    foot
+      ? { eye: [foot.me.x, foot.me.y + 1.67, foot.me.z], yaw, pitch: 0 }
+      : walking
       ? { eye: camera.position.toArray(), yaw, pitch }
       : { eye: camera.position.toArray(), target: orbit.target.toArray() };
   function resume(to: Stance) {
@@ -1762,8 +2047,9 @@ export async function start(
     "pointermove",
     (e) => {
       if (!walking || down?.id !== e.pointerId) return;
-      if (wheel) {
-        wheel.at.camera.look(
+      const hung = wheel?.at.camera ?? foot?.camera;
+      if (hung) {
+        hung.look(
           ...gazedAt((down.dx - e.clientX) * 0.005, (e.clientY - down.dy) * 0.004),
         );
         down.dx = e.clientX;
@@ -1796,7 +2082,7 @@ export async function start(
       const p = down;
       down = undefined;
       if (
-        wheel ||
+        me() ||
         p?.id !== e.pointerId ||
         Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6
       )
@@ -1836,6 +2122,11 @@ export async function start(
           inspect(pole);
           return;
         }
+      }
+      const works = life.works(ray.ray, hit?.distance ?? Infinity);
+      if (works) {
+        select(toldPlace(works));
+        return;
       }
       const station = life.rented(ray.ray, hit?.distance ?? Infinity);
       if (station) {
@@ -1915,17 +2206,17 @@ export async function start(
       tellHelm("keys");
       wheel?.sound.wake();
       if (key === "e" && !e.repeat && walking) {
-        if (wheel) getOut();
+        if (me()) door();
         else void drive(6);
         return;
       }
-      if (wheel && (key === "p" || key === "escape")) {
+      if (me() && (key === "p" || key === "escape")) {
         if (!e.repeat) pause(!paused);
         return;
       }
       if (key === "t") return hour.turn(e.shiftKey ? -1 : 1);
       if (paused) return;
-      if (wheel && key === "v") {
+      if (me() && key === "v") {
         if (!e.repeat) changeView();
         return;
       }
@@ -1941,7 +2232,11 @@ export async function start(
       }
       if (key === "c") lookingBack = true;
       // The space bar is the handbrake, never a press on the last button.
-      if (wheel && key === " ") e.preventDefault();
+      if (me() && key === " ") e.preventDefault();
+      if (foot && key === " ") {
+        if (!e.repeat) foot.jump();
+        return;
+      }
       keys.add(key);
       turn();
     },
@@ -1962,6 +2257,7 @@ export async function start(
     () => {
       keys.clear();
       forward = thumb = 0;
+      stride = { aside: 0, ahead: 0, sprint: false };
       lookingBack = tuning = false;
       turnRadio("close");
       motors.stop();
@@ -2195,7 +2491,13 @@ export async function start(
       if (p) focusPole(p);
     },
     drive,
-    getOut,
+    door,
+    /** What a thumb on the glass asks for on foot, from -1 to 1 aside and ahead. */
+    stride: (to: Partial<typeof stride>) => {
+      Object.assign(stride, to);
+      turn();
+    },
+    jump: () => foot?.jump(),
     pause,
     repair,
     gaze,
