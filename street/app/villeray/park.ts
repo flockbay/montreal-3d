@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { Chores } from "./chores";
 import { inside, parkOffset, type Point } from "./geo";
 import { Instances } from "./model";
 import { pavementHeight } from "./slabs";
@@ -978,6 +979,7 @@ export function parkScene(
   mapped: Record<string, number[][]>,
   phone: boolean,
   scans: ReturnType<typeof pavingScans>,
+  work: Pick<Chores, "give">,
 ) {
   const y = (x: number, z: number) => pavementHeight(heights, x, z);
   const { group, sheets, gather, breakables } = equipment(park, y);
@@ -986,7 +988,7 @@ export function parkScene(
   const items = { ...park.items };
   for (const [kind, sites] of Object.entries(mapped))
     items[kind] = [...(items[kind] ?? []), ...sites];
-  const placed = fittings(items, y, land.snow, phone);
+  const placed = fittings(items, y, land.snow, phone, work);
   rinks.visible = false;
   group.add(groundMesh(park, y, land, scans), paint, rinks, placed);
   const pools = park.outlines.pool ?? [];

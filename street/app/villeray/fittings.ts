@@ -1,6 +1,7 @@
 import * as T from "three";
-import type { Chore } from "./chores";
+import type { Chore, Chores } from "./chores";
 import { distant, furniture, playthings, plot } from "./playthings";
+import { trimmed } from "./lean";
 import { Solids, solidMaterial } from "./solids";
 import type { Breakables, Breaker } from "./driving/breaking";
 import type { Post, Wall } from "./driving/obstacles";
@@ -33,6 +34,7 @@ export function fittings(
   y: (x: number, z: number) => number,
   snow: { value: number },
   phone: boolean,
+  work: Pick<Chores, "give">,
 ) {
   const group = new T.Group();
   const material = solidMaterial(snow);
@@ -97,24 +99,59 @@ export function fittings(
         leaves,
       );
   }
-  const grounds = new Map<string, Solids>();
-  for (const [kind, draw] of Object.entries(playthings))
+  const grounds = new Map<string, { place: T.Vector2; things: [kind: string, item: number[]][] }>();
+  for (const kind of Object.keys(playthings))
     for (const item of items[kind] ?? []) {
-      const key = `${Math.floor(item[0] / cell)},${Math.floor(item[1] / cell)}`;
-      const played = grounds.get(key) ?? new Solids();
-      grounds.set(key, played);
-      played.place = standing(item, y(item[0], item[1]));
-      draw(played, item);
+      const [i, j] = [item[0], item[1]].map((v) => Math.floor(v / cell)),
+        key = i + "," + j;
+      if (!grounds.has(key))
+        grounds.set(key, { place: new T.Vector2(i + 0.5, j + 0.5).multiplyScalar(cell), things: [] });
+      grounds.get(key)!.things.push([kind, item]);
     }
-  for (const played of grounds.values()) {
-    const m = new T.Mesh(played.geometry(), material);
+  // No equipment stands further from the middle of its square, with its own size.
+  const radius = cell * Math.SQRT1_2 + 12;
+  for (const [key, { place, things }] of grounds) {
+    const m = new T.Mesh(new Solids().geometry(), material);
     m.castShadow = m.receiveShadow = true;
-    m.geometry.computeBoundingSphere();
-    const { center, radius } = m.geometry.boundingSphere!;
+    m.visible = false;
     group.add(m);
-    refills.push((x, z, range) => {
+    let near = false,
+      stands = false,
+      view = [Infinity, Infinity, 0];
+    function show() {
+      const [x, z, range] = view,
+        { center, radius } = m.geometry.boundingSphere!;
       const away = Math.hypot(center.x - x, center.z - z) - radius;
-      m.visible = range < 1500 && away < Math.max(300, around(range));
+      m.visible = stands && range < 1500 && away < Math.max(300, around(range));
+    }
+    /** Builds it as someone comes near, and lets go of it once they are far away again. */
+    function* build(): Chore {
+      if (near === stands) return;
+      const s = new Solids();
+      if (near)
+        for (const [kind, item] of things) {
+          yield;
+          s.place = standing(item, y(item[0], item[1]));
+          playthings[kind](s, item);
+        }
+      yield;
+      m.geometry.dispose();
+      m.geometry = trimmed(s.geometry());
+      m.geometry.computeBoundingSphere();
+      stands = near;
+      show();
+    }
+    m.geometry.computeBoundingSphere();
+    refills.push((x, z, range) => {
+      view = [x, z, range];
+      show();
+      const away = Math.hypot(place.x - x, place.y - z) - radius,
+        limit = Math.max(300, around(range));
+      const wanted = range < 1500 && away < limit + (near ? 260 : 60);
+      if (wanted !== near) {
+        near = wanted;
+        work.give("ground " + key, build());
+      }
     });
   }
   let last: [number, number, number] | undefined;

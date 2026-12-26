@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { Chores } from "./chores";
 import type { District } from "./geo";
 import { landmarks } from "./landmarks/index";
 import { stadium } from "./landmarks/stadium";
@@ -18,18 +19,19 @@ export async function outskirts(
     sky: SkyUniforms;
     light: Daylight;
     phone: boolean;
+    work: Pick<Chores, "give">;
   },
   carve: (site: number, level: number) => Promise<T.BufferGeometry>,
   changed: () => void,
   /** Lets the page draw between two of them. */
   pause: () => Promise<unknown>,
 ) {
-  const { data, fields, render, paths, sky, light, phone } = stage;
+  const { data, fields, render, paths, sky, light, phone, work } = stage;
   const monuments = landmarks(data, render, phone, paths.snow, carve, changed);
   await pause();
   const park =
     fields &&
-    parkScene(fields, data.heights, paths.ground, data.jarry.items, phone, paths.scans);
+    parkScene(fields, data.heights, paths.ground, data.jarry.items, phone, paths.scans, work);
   await pause();
   const arena = stadium(data.heights, paths.snow, phone);
   await pause();

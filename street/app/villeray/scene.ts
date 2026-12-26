@@ -350,7 +350,7 @@ export async function start(
     ]);
     signal.throwIfAborted();
     const made = await outskirts(
-      { data, fields: grounds, render, paths, sky: dome.uniforms, light, phone },
+      { data, fields: grounds, render, paths, sky: dome.uniforms, light, phone, work },
       crew.monument,
       refresh,
       () => new Promise((next) => setTimeout(next, seat ? 60 : 0)),

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { gunzipSync } from "node:zlib";
+import { Box3, Vector3 } from "three";
+import { atOnce } from "./app/villeray/chores.ts";
 import { reliefMap, tuft } from "./app/villeray/grass.ts";
 import { rippleSlopes } from "./app/villeray/waves.ts";
 import { Solids } from "./app/villeray/solids.ts";
@@ -95,13 +97,36 @@ test("a garden bed stays light enough to repeat hundreds of times", () => {
     assert.ok(s.position.length / 9 < 800, `${crop} ${s.position.length / 9}`);
   }
 });
+const now = { give: (_, chore) => atOnce(chore) };
+test("play equipment stands around whoever comes near, and takes no room when they are far", () => {
+  const { items } = JSON.parse(gunzipSync(readFileSync("public/district/parks.bin")));
+  const placed = fittings(items, () => 0, { value: 0 }, true, now);
+  const grounds = placed.children.filter((m) => !m.isInstancedMesh),
+    held = () => grounds.filter((m) => m.geometry.attributes.position.count);
+  assert.equal(held().length, 0);
+  const all = Object.keys(playthings).flatMap((kind) => items[kind] ?? []);
+  placed.setRange(1200, 0, 0);
+  const corners = () => held().reduce((sum, m) => sum + m.geometry.attributes.position.count, 0),
+    whole = corners();
+  const [x, z] = all[0];
+  placed.setRange(0, x, z);
+  assert.ok(held().length && corners() < whole);
+  assert.ok(held().some((m) => m.visible));
+  const box = new Box3();
+  for (const m of held()) box.expandByObject(m);
+  assert.ok(box.distanceToPoint(new Vector3(x, 0, z)) < 1);
+  // All that is within sight stands there.
+  for (const [u, v] of all) if (Math.hypot(u - x, v - z) < 280) assert.ok(box.min.x < u && box.max.x > u && box.min.z < v && box.max.z > v);
+  placed.setRange(0, x + 5000, z);
+  assert.equal(held().length, 0);
+});
 test("only the park furniture around the target is drawn, and simply from afar", () => {
   const read = (name) =>
     JSON.parse(gunzipSync(readFileSync(`public/district/${name}.bin`)));
   const items = { ...read("parks").items };
   for (const [kind, sites] of Object.entries(read("district").jarry.items))
     items[kind] = [...(items[kind] ?? []), ...sites];
-  const placed = fittings(items, () => 0, { value: 0 }, false);
+  const placed = fittings(items, () => 0, { value: 0 }, false, now);
   const triangles = () =>
     placed.children
       .filter((m) => m.visible)
