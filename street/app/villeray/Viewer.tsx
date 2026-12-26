@@ -11,6 +11,8 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { cornersOf } from "./corners";
+import type { NamedStreet } from "./streetNames";
 import { frontHeight, search, type Place, type Point } from "./geo";
 import { frontDoor, linkTo } from "./landing";
 import { areaOf, areas, type Area } from "./place";
@@ -492,7 +494,7 @@ const descriptions: Record<string, string> = {
   velorue: "Vélorue",
 };
 /** The streets of an area, for whoever looks for one from elsewhere. */
-type Abroad = { area: Area; streets: { name: string }[] };
+type Abroad = { area: Area; streets: NamedStreet[] };
 export default function Viewer() {
   const canvas = useRef<HTMLCanvasElement>(null),
     lettering = useRef<HTMLCanvasElement>(null);
@@ -808,16 +810,17 @@ export default function Viewer() {
     face = selection?.face;
   const explore = scene?.explore ?? [];
   const results = query.trim()
-    ? search(scene?.rows ?? [], query)
+    ? [...(scene?.corners(query) ?? []), ...search(scene?.rows ?? [], query)]
     : [...explore, ...(scene?.samples ?? [])];
   // Streets of the other areas, with the number that was asked for.
   const [, number = "", wanted = ""] = query.trim().match(/^(\d+\S*\s+)?(.*)$/) ?? [];
   const elsewhere =
     wanted.length > 2
       ? abroad.flatMap(({ area, streets }) =>
-          search(streets, wanted)
-            .slice(0, 4)
-            .map(({ name }) => ({ area, name: number + name })),
+          [
+            ...cornersOf(streets, query).map(({ name }) => ({ area, name })),
+            ...search(streets, wanted).map(({ name }) => ({ area, name: number + name })),
+          ].slice(0, 4),
         )
       : [];
   useEffect(() => {
@@ -1035,7 +1038,7 @@ export default function Viewer() {
             <>
               <input
                 aria-label="Business, street address or park"
-                placeholder="Business, address or park"
+                placeholder="Address, corner, shop or park"
                 autoFocus
                 value={query}
                 onChange={(e) => write(e.target.value)}

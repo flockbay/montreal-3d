@@ -11,6 +11,7 @@ import { Sight } from "./sight";
 import { castHidden, fixtures, screenOff } from "./screened";
 import { breath } from "./breath";
 import { chores, type Chore } from "./chores";
+import { cornersOf } from "./corners";
 import { crossings } from "./crossings";
 import { trimmed } from "./lean";
 import { lighten } from "./uploads";
@@ -2514,7 +2515,7 @@ export async function start(
   resize();
   const query = new URLSearchParams(location.search).get("q");
   // Not every number of a street is on the map.
-  const result = query ? [query, query.replace(/^\s*\d+\S*\s+/, "")].flatMap((words) => search(rows, words))[0] : undefined;
+  const result = query ? [query, query.replace(/^\s*\d+\S*\s+/, "")].flatMap((words) => [...cornersOf(streets.names, words), ...search(rows, words)])[0] : undefined;
   const specific = streets.poles.find(
     (p) => p.id === Number(params.get("pole")),
   );
@@ -2537,9 +2538,12 @@ export async function start(
     if (params.get("view") === "street") {
       orbitAt(x, z, 20, angle);
       walk();
-      camera.position.set(x, y(x, z) + 1.67, z);
-      life.land([x, z]);
-      yaw = angle;
+      // Nobody is set down in a building: they stay in front of it.
+      if (outside(x, z)) {
+        camera.position.set(x, y(x, z) + 1.67, z);
+        life.land([x, z]);
+        yaw = angle;
+      }
     } else orbitAt(x, z, range, angle, tilt);
     return true;
   };
@@ -2699,6 +2703,8 @@ export async function start(
   return {
     setSeason,
     rows,
+    /** The street corners that some words ask for. */
+    corners: (words: string) => cornersOf(streets.names, words),
     /** Places worth a look, for whoever searches for nothing yet. */
     explore,
     /** Where the drawing of particular places comes from. */
