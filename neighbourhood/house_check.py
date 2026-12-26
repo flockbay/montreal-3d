@@ -4,9 +4,12 @@ from collections import Counter
 
 from neighbourhood import house_drawing, house_inset
 
-GUESSED = 0.2
+# Share of the openings that may be guessed, and the share where both ends show and the width agrees this well
+# with the map.
+GUESSED, HALF_SEEN, AGREES = 0.2, 1 / 3, 0.12
 STRETCH = 0.16
 MISSING_END = 2.2
+HALFWAY = 0.45
 PER_STOREY = 2
 EXTRA_STEPS = 4
 
@@ -21,7 +24,8 @@ def doubts(reading, plans, notes, floors=None, corner=False, side=False):
         return ["nothing read"]
     found = []
     seen = Counter(o["seen"] for o in openings)
-    if seen["inferred"] > GUESSED * len(openings):
+    guessed = HALF_SEEN if notes["ends"] and abs(notes["stretch"] - 1) < AGREES else GUESSED
+    if seen["inferred"] > guessed * len(openings):
         found.append("mostly hidden")
     entrances = [o for o in openings if o["role"] == "entrance"]
     # A corner home may have its door on the other street.
@@ -43,7 +47,13 @@ def doubts(reading, plans, notes, floors=None, corner=False, side=False):
     seen = notes["stretch"] * notes.get("lane", 1)
     if all(abs(v - 1) > STRETCH for v in (notes["stretch"], seen, seen / notes.get("usual", 1))):
         found.append("width differs from the map")
-    if max(notes["extended"][:2]) > MISSING_END:
+    # The home next door is the nearer one from half a width.
+    if not side and notes["aside"] > HALFWAY:
+        found.append("may be the home next door")
+    if notes["severed"]:
+        found.append("an end cuts through a balcony")
+    # A home wider than its mapped wall is sure once both its ends show.
+    if max(notes["extended"][:2]) > MISSING_END and not notes["ends"]:
         found.append("an end is out of sight")
     if reading["edges"]["left"] is None and reading["edges"]["right"] is None:
         found.append("no end in sight")

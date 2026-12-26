@@ -51,6 +51,10 @@ LEVEL_WITH, SHARED = 45, 130
 DOOR, SHOWN, STEP_DOWN = 200, 60, 20
 # A lower wing narrower than this many metres is not drawn on its own.
 NARROW, SLIVER = 1.2, 0.8
+# An end belongs to two homes when it leaves out this share of an opening and this many metres of a balcony.
+SEVERED, OVERHANG = 0.25, 1
+# An end read this close to the edge of the picture, in metres, is only where the picture stops.
+BORDER = 0.15
 
 
 def spread(edges, wings):
@@ -116,8 +120,9 @@ class Frame:
                 right = max(marks) + 0.4
         self.extended = [0.0, 0.0]
         self.start, self.stretch = 0.0, 1.0
-        # How much wider the map has this home than the photo.
-        self.wider = 1.0
+        # How much wider the map has this home than the photo, and how many of its widths it lies from its place.
+        self.wider, self.aside = 1.0, 0.0
+        self.ends = all(edges[k] is not None and self.inside(house, edges[k]) for k in ("left", "right"))
         if left is not None and right is not None:
             # Grow onto unmapped wall beside the house before squeezing it.
             missing = max(0, right - left - width)
@@ -126,6 +131,8 @@ class Frame:
             if grown > 0.3:
                 share = min(room[0], max(grown - room[1], min(grown, max(0, -left))))
                 self.extended = [round(share, 2), round(grown - share, 2)]
+            moved = abs((left + right - width) / 2)
+            self.aside = max(0, moved - missing / 2) / width
             total = width + sum(self.extended)
             self.wider = total / (right - left)
             if 0.5 < self.wider < 1.25:
@@ -135,6 +142,10 @@ class Frame:
             self.start = left
         elif right is not None and abs(right - width) < 1.6:
             self.start = right - width
+
+    def inside(self, house, px):
+        """Whether an end of a home was seen, and is not where the picture stops."""
+        return "size" not in house or BORDER * self.scale < px < house["size"][0] - BORDER * self.scale
 
     def raw(self, px):
         return px / self.scale + self.aim
@@ -255,6 +266,25 @@ def depth(corners, views, frame):
         # A railing fixed to the wall in front of a door.
         return FLUSH
     return round(d, 2) if 0.4 <= d <= 3 and error < 0.2 else None
+
+
+def severed(house, reading, frame):
+    """Whether one end of the home cuts through both an opening and a balcony, as between two halves of other homes."""
+    eye = eyes(house).get("front")
+    if not eye:
+        return False
+    for i, (key, way) in enumerate((("left", 1), ("right", -1))):
+        if reading["edges"][key] is None:
+            continue
+        end = frame.raw(reading["edges"][key])
+        spans = [[frame.raw(o["box"][j]) for j in (0, 2)] for o in reading["openings"]]
+        opening = max(((end - s[i]) * way / max(s[1] - s[0], 0.01) for s in spans), default=0)
+        # The railing stands before the wall, so it looks farther out than it is.
+        rails = [frame.raw(c[i]) for b in reading["balconies"] if (c := b["front_corners"].get("front")) and c[i] is not None]
+        rails = [x + (eye["x_left"] - x) * DEPTH / eye["z"] for x in rails]
+        if opening > SEVERED and max(((end - x) * way for x in rails), default=0) > OVERHANG:
+            return True
+    return False
 
 
 def eyes(house):
@@ -870,6 +900,13 @@ def draw(house, reading, level=None):
         level = landing[2]
         landing[3] = max(landing[3], 0.9)
         out = landing[3] * 100
+        # The stair may climb to a door just beside the balcony. The landing then reaches that door.
+        head = local(name, frame.x(s["head_x"]))
+        for key, o in placed.items():
+            apart = max(landing[0] - o[3], o[1] - landing[1])
+            if where[key] == name and o[0] in DOORS and abs(o[4] - level) < 30 and o[1] - 20 < head < o[3] + 20 and apart < SHARED:
+                landing[0], landing[1] = min(landing[0], o[1]), max(landing[1], o[3])
+                o[4] = level
         start = min(landing[1] - 45, max(landing[0] + 45, local(name, frame.x(s["head_x"]))))
         end = max(out + 60, min(out + 275, yard - 20))
         seen, eye = local(name, frame.x(s["foot_x"])), eye_at(name)
@@ -951,7 +988,7 @@ def draw(house, reading, level=None):
     }
     for plan in plans.values():
         meet_doors(plan, yard, entrances, (house.get("curb") or 9) * 100 - 30)
-    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.wider, "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
+    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.wider, "aside": frame.aside, "ends": frame.ends, "severed": severed(house, reading, frame), "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
 
 
 # Most of a sidewalk lies between the yard and the curb, and no stair lands on it.
