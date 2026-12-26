@@ -103,7 +103,8 @@ const overhang = { bodies: 60, decks: 230 };
 const mirrored = 1500;
 const box = new T.Box3();
 /** What a look shows of a tile up to so many metres away, joined where one stretch follows another. */
-export function inView({ corner, side, across, over, low, high }: Laid, stretches: readonly Stretch[], { eye, reaches, skyline }: Look, far: number) {
+export function inView({ corner, side, across, over, low, high }: Laid, stretches: readonly Stretch[], sight: Look, far: number) {
+  const { eye, skyline } = sight;
   const shown: [start: number, count: number][] = [];
   for (const [square, start, count] of stretches) {
     const x = corner[0] + (square % across) * side,
@@ -111,7 +112,7 @@ export function inView({ corner, side, across, over, low, high }: Laid, stretche
     box.min.set(x - over, low, z - over);
     box.max.set(x + side + over, high, z + side + over);
     const away = Math.hypot(Math.max(0, box.min.x - eye.x, eye.x - box.max.x), Math.max(0, box.min.z - eye.z, eye.z - box.max.z));
-    if (away > far || !reaches(box) || (away > mirrored && skyline.on && skyline.hidesBox(box))) continue;
+    if (away > far || !sight.reaches(box) || (away > mirrored && skyline.on && skyline.hidesBox(box))) continue;
     const last = shown.at(-1);
     if (last && last[0] + last[1] === start) last[1] += count;
     else shown.push([start, count]);

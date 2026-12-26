@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PerspectiveCamera } from "three";
+import { Sight } from "./app/villeray/sight.ts";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { inView, openGround } from "./app/villeray/openCity.ts";
@@ -60,4 +62,14 @@ test("a long bridge is drawn as long as its end is in view, though its middle is
   const behind = { ...tile_, corner: [-2048 - 100, 0] };
   assert.deepEqual(inView(behind, four, looking({ x: 10, z: 100 }), 4000), []);
   assert.deepEqual(inView({ ...behind, over: 230 }, four, looking({ x: 10, z: 100 }), 4000), [[90, 30]]);
+});
+
+test("a camera that looks east draws the squares to the east", () => {
+  const camera = new PerspectiveCamera(60, 0.5, 0.1, 4000);
+  camera.position.set(1000, 2, 250);
+  camera.lookAt(2000, 2, 250);
+  camera.updateMatrixWorld();
+  const sight = new Sight();
+  sight.update(camera);
+  assert.deepEqual(inView({ ...tile_, corner: [0, 0] }, four, sight, 4000), [[30, 90]]);
 });
