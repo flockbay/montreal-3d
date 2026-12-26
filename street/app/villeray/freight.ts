@@ -1,4 +1,5 @@
 import * as T from "three";
+import { folded, placesOf, tintsOf, type Folded } from "./folded.ts";
 import { trimmed } from "./lean.ts";
 import { cutMesh, cutOf, type Cut } from "./pieces.ts";
 import { boxOf, sphereOf } from "./uploads.ts";
@@ -30,7 +31,7 @@ type Item = {
   look?: string;
   cut?: Cut;
   /** The places and colours of a mesh that repeats its shape. */
-  rows?: { count: number; places: Numbers; tints?: Numbers; box: T.Box3; ball: T.Sphere };
+  rows?: Folded & { count: number; box: T.Box3; ball: T.Sphere };
   /** What the mesh says of itself. */
   note?: unknown;
 };
@@ -73,10 +74,12 @@ export function pack(root: T.Object3D): { load: Load; transfer: ArrayBuffer[] } 
   function rowsOf(o: T.InstancedMesh) {
     if (!o.boundingSphere) o.computeBoundingSphere();
     if (!o.boundingBox) o.computeBoundingBox();
+    const { places, held, tints } = folded(o.instanceMatrix.array, o.instanceColor?.array);
     return {
       count: o.count,
-      places: send(o.instanceMatrix.array),
-      tints: o.instanceColor ? send(o.instanceColor.array) : undefined,
+      places: send(places),
+      held,
+      tints: tints && { all: send(tints.all), which: send(tints.which) },
       box: o.boundingBox!,
       ball: o.boundingSphere!,
     };
@@ -127,11 +130,11 @@ export function unpack(
   function repeated(
     shape: T.BufferGeometry,
     look: T.Material,
-    { count, places, tints, box, ball }: NonNullable<Item["rows"]>,
+    { count, box, ball, ...rows }: NonNullable<Item["rows"]>,
   ) {
     const mesh = new T.InstancedMesh(shape, look, 0);
-    mesh.instanceMatrix = new T.InstancedBufferAttribute(places, 16);
-    if (tints) mesh.instanceColor = new T.InstancedBufferAttribute(tints, 3);
+    mesh.instanceMatrix = placesOf(rows);
+    if (rows.tints) mesh.instanceColor = tintsOf(rows.tints);
     mesh.count = count;
     mesh.boundingBox = new T.Box3().copy(box);
     mesh.boundingSphere = new T.Sphere().copy(ball);
