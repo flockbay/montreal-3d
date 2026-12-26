@@ -51,6 +51,8 @@ LEVEL_WITH, SHARED = 45, 130
 DOOR, SHOWN, STEP_DOWN = 200, 60, 20
 # A lower wing narrower than this many metres is not drawn on its own.
 NARROW, SLIVER = 1.2, 0.8
+# An end read this close to the edge of the picture, in metres, is only where the picture stops.
+BORDER = 0.15
 
 
 def spread(edges, wings):
@@ -116,8 +118,9 @@ class Frame:
                 right = max(marks) + 0.4
         self.extended = [0.0, 0.0]
         self.start, self.stretch = 0.0, 1.0
-        # How much wider the map has this home than the photo.
-        self.wider = 1.0
+        # How much wider the map has this home than the photo, and how many of its widths it lies from its place.
+        self.wider, self.aside = 1.0, 0.0
+        self.ends = all(edges[k] is not None and self.inside(house, edges[k]) for k in ("left", "right"))
         if left is not None and right is not None:
             # Grow onto unmapped wall beside the house before squeezing it.
             missing = max(0, right - left - width)
@@ -126,6 +129,8 @@ class Frame:
             if grown > 0.3:
                 share = min(room[0], max(grown - room[1], min(grown, max(0, -left))))
                 self.extended = [round(share, 2), round(grown - share, 2)]
+            moved = abs((left + right - width) / 2)
+            self.aside = max(0, moved - missing / 2) / width
             total = width + sum(self.extended)
             self.wider = total / (right - left)
             if 0.5 < self.wider < 1.25:
@@ -135,6 +140,10 @@ class Frame:
             self.start = left
         elif right is not None and abs(right - width) < 1.6:
             self.start = right - width
+
+    def inside(self, house, px):
+        """Whether an end of a home was seen, and is not where the picture stops."""
+        return "size" not in house or BORDER * self.scale < px < house["size"][0] - BORDER * self.scale
 
     def raw(self, px):
         return px / self.scale + self.aim
@@ -951,7 +960,7 @@ def draw(house, reading, level=None):
     }
     for plan in plans.values():
         meet_doors(plan, yard, entrances, (house.get("curb") or 9) * 100 - 30)
-    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.wider, "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
+    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.wider, "aside": frame.aside, "ends": frame.ends, "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
 
 
 # Most of a sidewalk lies between the yard and the curb, and no stair lands on it.

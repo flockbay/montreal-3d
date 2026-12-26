@@ -2,7 +2,7 @@ import unittest
 
 from neighbourhood import house_drawing as hd
 from neighbourhood.house_drawing_test import HOUSE, opening, px, py, reading
-from neighbourhood.house_lane import corrected, lanes
+from neighbourhood.house_lane import corrected, lanes, true_lanes
 
 
 def seen(lane, **changes):
@@ -47,6 +47,30 @@ class HouseLaneTest(unittest.TestCase):
         near = lanes([(n, h, {**r, "edges": {**r["edges"], "ground": py(0), "roof": py(8 / 0.95)}}) for n, h, r in misread], survey)
         self.assertAlmostEqual(near[109], 0.95, places=2)
         self.assertEqual(lanes([(1, home(1, "Rue Seule"), seen(0.8))]), {})
+
+    def test_a_home_without_neighbours_takes_its_lane_from_its_own_roof_doors_and_width(self):
+        def tall(lane, roof=8, **edges):
+            r = seen(lane, edges=dict(left=px(0), right=px(8), roof=py(roof), ground=py(0)))
+            return {**r, "edges": {**r["edges"], **edges}}
+
+        roofs = {"1 Rue Seule": 7.7}
+        alone = home(1, "Rue Seule")
+        for lane in (0.7, 1.35, 1.8):
+            self.assertAlmostEqual(true_lanes([(1, alone, tall(lane))], roofs)[1], lane, delta=0.04)
+        # An end out of sight leaves the roof and the doors, which have to agree.
+        self.assertAlmostEqual(true_lanes([(1, alone, tall(1.35, left=None))], roofs)[1], 1.35, delta=0.05)
+        self.assertEqual(true_lanes([(1, alone, tall(1, roof=5, left=None))], roofs), {})
+        # A roof hidden by a tree does not outweigh the doors and the width.
+        self.assertAlmostEqual(true_lanes([(1, alone, tall(1, roof=5))], roofs)[1], 1, delta=0.04)
+
+    def test_a_home_leaves_the_lane_of_its_neighbours_only_when_all_it_shows_agrees(self):
+        roofs = {f"{n} Rue Boyer": 7.7 for n in range(101, 120)}
+        r = dict(edges=dict(left=px(0), right=px(8), roof=py(8), ground=py(0)))
+        homes = [(n, home(n), seen(0.9, **r)) for n in range(101, 118, 2)]
+        self.assertAlmostEqual(true_lanes([*homes, (119, home(119), seen(1.3, **r))], roofs)[119], 1.3, delta=0.04)
+        hidden = seen(1.3, **r)
+        hidden["edges"]["right"] = hidden["edges"]["left"] + 3 * HOUSE["scale"]
+        self.assertAlmostEqual(true_lanes([*homes, (119, home(119), hidden)], roofs)[119], 0.9, delta=0.04)
 
     def test_homes_share_a_ground_line_whatever_the_drive(self):
         size = {"size": [900, 900]}

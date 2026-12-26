@@ -408,7 +408,7 @@ def release(streets, refused=()):
         ((root, key), json.loads((root / key / "house.json").read_bytes()), reading)
         for root, readings in read.items() for key, reading in readings.items()
     ]
-    lanes = house_lane.lanes(homes, surveyed([root for root, _ in streets]))
+    lanes = house_lane.true_lanes(homes, surveyed([root for root, _ in streets]))
     usual = house_lane.lanes(homes)
     ends = [v for root, readings in read.items() for v in climbing(root, readings)]
     shared = house_climb.shared(ends)
