@@ -3,6 +3,7 @@
 #   uv pip compile --python-version 3.12 --no-annotate --override override.txt requirements.in -o requirements.txt
 affine
 geopandas
+laspy
 lightglue @ git+https://github.com/cvg/LightGlue@main
 mapbox-vector-tile
 numpy==2.2.6

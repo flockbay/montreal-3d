@@ -23,7 +23,7 @@ from rasterio.windows import from_bounds
 
 from neighbourhood.area import DATA, MAP, QUARTIER
 from neighbourhood.city import fetch, fetch_borough
-from neighbourhood.quarters import outlines, quarter_of
+from neighbourhood.quarters import outlines, published, quarter_of
 
 METRIC = 2950
 # The grid that city files without a note about it are in.
@@ -55,7 +55,7 @@ def outline(name):
     known = outlines()
     if name not in known:
         raise SystemExit(f"{name} is not a neighbourhood of the city: {', '.join(sorted(known))}")
-    areas = gp.read_file(fetch("quartiers-sociologiques", "quartiers-sociologiques.geojson"))
+    areas = gp.read_file(published())
     found = areas[areas["Q_sociologique"] == quarter_of(name)].to_crs(METRIC).reset_index(drop=True)
     if name not in set(areas["Q_sociologique"]):
         found.geometry = [sh.multipolygons(sh.get_parts(known[name]))]

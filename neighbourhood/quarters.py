@@ -20,6 +20,7 @@ import shapely as sh
 from pyproj import Transformer
 
 from neighbourhood.area import AREAS, CITY, ROOT
+from neighbourhood.city import fetch, fetch_resource
 
 QUARTERS = CITY / "quartiers-sociologiques.geojson"
 PARTS = ROOT / "neighbourhood/quarters.json"
@@ -35,12 +36,17 @@ MOST = 7e6
 LEEWAYS = (0.08, 0.03, 0)
 
 
+def published():
+    """The city's file of its quarters, which the first build on a machine fetches."""
+    return fetch_resource("quartiers-sociologiques", "9f68405f-c658-42e1-a786-cb43a29e344e", QUARTERS.name)
+
+
 @cache
 def whole():
     """The outline of every quarter of the city."""
     turn = Transformer.from_crs(4326, 2950, always_xy=True).transform
     found = {}
-    for f in json.loads(QUARTERS.read_text())["features"]:
+    for f in json.loads(published().read_text())["features"]:
         if f["geometry"]:
             q = sh.transform(sh.geometry.shape(f["geometry"]), lambda c: np.stack(turn(c[:, 0], c[:, 1]), 1))
             found[f["properties"]["Q_sociologique"]] = q if q.is_valid else solid(sh.make_valid(q))
@@ -225,7 +231,7 @@ def plain(name):
 
 def boroughs(shape):
     """The boroughs beside a place, as the city's list of street works writes them."""
-    held = {f["properties"]["Q_sociologique"]: f["properties"]["Arrondissement"] for f in json.loads(QUARTERS.read_text())["features"]}
+    held = {f["properties"]["Q_sociologique"]: f["properties"]["Arrondissement"] for f in json.loads(published().read_text())["features"]}
     near = sorted((other.distance(shape), name) for name, other in whole().items())
     return list(dict.fromkeys(held[name].replace("–", "-") for away, name in near if away < STRIP and held[name]))
 
@@ -242,8 +248,6 @@ def among_homes(shape, blocks):
 def local_streets():
     """The blocks of the streets that only lead to homes, without the lanes, ramps and private ways."""
     import geopandas as gp
-
-    from neighbourhood.city import fetch
 
     roads = gp.read_file(fetch("geobase", "geobase.zip")).to_crs(2950)
     return roads[(roads.CLASSE.astype(int) == 0) & roads.TYP_VOIE.isin(["rue", "avenue"])].geometry.values
@@ -271,8 +275,6 @@ def entry(name, blocks):
 
 def work_out():
     import geopandas as gp
-
-    from neighbourhood.city import fetch
 
     roads = gp.read_file(fetch("geobase", "geobase.zip")).to_crs(2950)
     streets = np.array([g for g in sh.get_parts(roads.geometry.values) if g.length > 1], object)

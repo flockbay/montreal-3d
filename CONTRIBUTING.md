@@ -76,6 +76,8 @@ node --test border.test.mjs
 
 Then run the tests of an area that already worked, `AREA=petite-patrie`, because the same code draws it.
 
+The Python tests run one file at a time: `.venv/bin/python -m unittest neighbourhood.seam_test`. Those of the pilot street read private downloads and end with `No such file` in a fresh clone. For a file that you change, compare the result before and after.
+
 ## 5. Photos and reading
 
 Homes are read in batches of about 400, whole streets together.
