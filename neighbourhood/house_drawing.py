@@ -7,7 +7,7 @@ import numpy as np
 
 from neighbourhood import house_climb, house_craft, house_inset, house_parts, house_site, house_trim
 from neighbourhood.block_architect import cells
-from neighbourhood.house_blocks import over_bays, face, holes, inset_at, segments
+from neighbourhood.house_blocks import over_bays, face, holes, inset_at, segments, slants
 from neighbourhood.house_views import ABOVE, BELOW, MARGIN
 
 KINDS = {
@@ -346,10 +346,13 @@ def below_yard(reading, frame):
     }
 
 
-def too_small(o):
-    """A door cut down to a sliver by the end of the wall is not a door any more."""
+def too_small(o, turn=1):
+    """A door cut down to a sliver by the end of the wall is not a door any more.
+
+    On a slanted wall `turn` centimetres of it take up one along the front.
+    """
     width, height = (45, 120) if o[0] in DOORS else (SMALLEST, SMALLEST)
-    return o[3] - o[1] < width or o[4] - o[2] < height
+    return (o[3] - o[1]) * turn < width or o[4] - o[2] < height
 
 
 def overlap(one, other):
@@ -372,14 +375,14 @@ def slid(o, left, right):
     return [o[0], o[1] + move, o[2], o[3] + move, o[4]]
 
 
-def fitted(openings, wall):
+def fitted(openings, wall, turn=1):
     """Keep openings inside the wall and apart from each other. Returns what had to go."""
     l, t, r, b = wall
     kept, dropped = [], []
     for name, o in openings:
         o = slid(o, l + 4, r - 4)
         o = [o[0], max(l + 4, o[1]), max(t + 6, o[2]), min(r - 4, o[3]), min(b, o[4])]
-        if too_small(o):
+        if too_small(o, turn):
             dropped.append(name)
             continue
         kept.append((name, o))
@@ -400,7 +403,7 @@ def fitted(openings, wall):
                 o[4] = p[2] - 5
             else:
                 o[2] = p[4] + 5
-        if too_small(o):
+        if too_small(o, turn):
             dropped.append(name)
         else:
             placed.append((name, o))
@@ -744,6 +747,12 @@ def draw(house, reading, level=None):
                         bay.update(house_site.side(bay, shape, 100 / frame.scale))
                 plan["bays"] = found
                 sections = [part[:3] for part in segments(plan)]
+                for turned in slants(plan):
+                    for _, o in marks[name]:
+                        if holds((turned.left, turned.top, turned.right, b), o, t):
+                            wide = min((o[3] - o[1]) * turned.widened((o[1] + o[3]) / 2, eye_at(name)), turned.right - turned.left - 8)
+                            middle = (o[1] + o[3]) / 2
+                            o[1], o[3] = middle - wide / 2, middle + wide / 2
         # The main wall over a low bay holds its own windows.
         sections = [(start, top, end, b) for start, end, top in sections] + over_bays(plan)
         kept = []
@@ -751,7 +760,8 @@ def draw(house, reading, level=None):
             inside = [m for m in marks[name] if holds(part, m[1], t)]
             if len(sections) == 1:
                 inside = marks[name]
-            fits, lost = fitted(inside, part)
+            turn = next((s.length / (s.right - s.left) for s in slants(plan) if (s.left, s.right) == (part[0], part[2])), 1)
+            fits, lost = fitted(inside, part, turn)
             kept += fits
             dropped += lost
         plan["openings"] = [o for _, o in kept]

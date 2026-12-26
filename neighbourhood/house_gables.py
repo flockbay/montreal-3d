@@ -25,13 +25,15 @@ WIDE = 1300
 
 
 def pointed(reading):
-    """Whether the first reading saw anything come to a point."""
+    """Whether the first reading saw anything come to a point, or a window above the edge of the roof."""
+    roof = (reading.get("edges") or {}).get("roof")
     trim = reading.get("trim") or {}
     raised = trim.get("roofline", {}).get("raised", [])
     return (
         any(p["shape"] == "peak" for p in raised)
         or any(c["kind"] == "gable" for c in trim.get("covers", []))
         or bool(porches(reading))
+        or roof is not None and any(o["box"][3] <= roof for o in reading["openings"])
         or ((reading.get("site") or {}).get("roof") or {}).get("kind") == "gable_to_street"
     )
 

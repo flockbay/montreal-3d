@@ -227,7 +227,8 @@ def bays(plan, trim, x, height, marks, eye=None):
             forward(eye, (x(p[k]) - 200) / 100, (860 - height(p["top"])) / 100, out / 100)
             for k in ("left", "right")
         ]
-        a, b = (max(l, min(r, 200 + end[0] * 100)) for end in ends)
+        # Slanted sides start at the wall itself.
+        a, b = (max(l, min(r, x(p[k]) if p.get("side") else 200 + end[0] * 100)) for k, end in zip(("left", "right"), ends, strict=True))
         for _, o in marks:
             if o[1] < a < o[3]:
                 a = o[1] - 6 if a - o[1] < o[3] - a else o[3] + 6
