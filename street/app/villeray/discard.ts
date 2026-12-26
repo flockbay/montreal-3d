@@ -15,6 +15,12 @@ function drawnWith(render: T.WebGLRenderer, part: T.Object3D): Drawn {
   for (const material of all.materials) for (const picture of picturesOf(render, material)) all.pictures.add(picture);
   return all;
 }
+/** The materials that these parts of the scene are drawn with. */
+export function materialsOf(parts: readonly T.Object3D[]) {
+  const all = new Set<T.Material>();
+  for (const part of parts) part.traverse((o) => [(o as Partial<T.Mesh>).material ?? []].flat().forEach((one) => all.add(one)));
+  return all;
+}
 const listOf = (held: T.BufferAttribute | T.InterleavedBufferAttribute) => (held instanceof T.InterleavedBufferAttribute ? held.data : held);
 const listsOf = ({ index, attributes }: T.BufferGeometry) => [...(index ? [index] : []), ...Object.values(attributes).map(listOf)];
 /** The pictures that a material was drawn with, also those that only its program knows. */

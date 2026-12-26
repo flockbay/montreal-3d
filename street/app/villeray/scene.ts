@@ -26,7 +26,7 @@ import { goesOn, wholeZone, zonesOf, type ZoneThere } from "./neighbours";
 import { filesOf, quarter, type Quarter, type Stage, type View } from "./quarter";
 import { soil as soilOf } from "./soil";
 import { wholeGround } from "./wholeGround";
-import { letGoOf } from "./discard";
+import { letGoOf, materialsOf } from "./discard";
 import { gestures, glide } from "./navigation";
 import { watchOver } from "./survival";
 import { shopRange, signTarget } from "./shops";
@@ -714,6 +714,7 @@ export async function start(
       world.remove(wall);
       letGoOf(render, wall, world);
     }
+    wreck?.leave(part.slug, materialsOf(world.children.filter((one) => one !== wreck)));
     part.dispose(world);
     unscreened = true;
     changes(true);
@@ -1094,7 +1095,7 @@ export async function start(
   function gatherBreakables() {
     for (const [ask, part] of unasked) {
       const { roads } = part;
-      const found = roads && ask(wreck!.breaker);
+      const found = roads && ask(wreck!.breaker(part.slug));
       if (!found) continue;
       unasked.delete(ask);
       roads.fence(found.walls ?? []);
@@ -1115,7 +1116,7 @@ export async function start(
       const mass = wheel?.at.car === a ? wheel.at.me.mass : 1.5;
       const by = { ...body(x + nx * 1.5, z + nz * 1.5, 0, 2, 1, 1.4, mass), vx, vz };
       const blow = { at: [x, z] as Point, floor, out, hard, by };
-      for (const part of up.flatMap(({ architecture, fronts }) => [architecture.trims, fronts])) taken.push(...part.smash(blow, wreck!.breaker));
+      for (const { slug, architecture, fronts } of up) for (const part of [architecture.trims, fronts]) taken.push(...part.smash(blow, wreck!.breaker(slug)));
       if (hard < 5 || roads!.solid.house([x + nx * 0.4, z + nz * 0.4], [x - nx * 0.6, z - nz * 0.6]) === 1) continue;
       const [u, w] = up.map(({ architecture }) => architecture.trims.front([x, z], out)).find(Boolean) ?? [x, z];
       wounds!.leave([u + nx * 0.02, floor + 0.62, w + nz * 0.02], out, hard);
@@ -1168,7 +1169,7 @@ export async function start(
       if (clash.a !== wheel?.at.car && clash.b !== wheel?.at.car) heard?.clash(clash, clash.hard);
     }
     if (!wheel && timber?.advance(dt)) light.renew();
-    const honks = life.advance(dt, wheel?.at, x, z, sight, light, pile!, here(), wreck!.breaker.lying());
+    const honks = life.advance(dt, wheel?.at, x, z, sight, light, pile!, here(), wreck!.lying());
     for (const by of honks) heard?.honk(by);
     for (const knock of life.knocks()) feel(knock);
     heard?.around(dt, { x: camera.position.x, z: camera.position.z, yaw }, {
@@ -1460,7 +1461,7 @@ export async function start(
   /** Readies the streets of a part of the city for someone who plays. */
   async function enterPart(part: Quarter) {
     const { fleet } = life.street()!;
-    await part.enter(roads!, { air: air!, breaker: wreck!.breaker, level: roads!.level, taken: (x, z) => fleet.nearby(x, z, 3.2).length > 0 });
+    await part.enter(roads!, { air: air!, breaker: wreck!.breaker(part.slug), level: roads!.level, taken: (x, z) => fleet.nearby(x, z, 3.2).length > 0 });
     if (up.includes(part)) for (const ask of part.breakables()) unasked.set(ask, part);
   }
   /** Gets into the nearest parked car. Says whether there was one. */
