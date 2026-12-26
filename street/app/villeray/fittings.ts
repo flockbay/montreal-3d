@@ -1,6 +1,12 @@
 import * as T from "three";
+import type { Chore } from "./chores";
 import { distant, furniture, playthings, plot } from "./playthings";
 import { Solids, solidMaterial } from "./solids";
+import type { Breakables, Breaker } from "./driving/breaking";
+import type { Post, Wall } from "./driving/obstacles";
+import { fittingSolids } from "./driving/parkSolids";
+import { traced } from "./driving/traced";
+import type { Part } from "./driving/rubble";
 
 type Items = Record<string, number[][]>;
 
@@ -9,6 +15,8 @@ const slats = 150,
   leaves = 60;
 // Playgrounds stand together in squares of this size.
 const cell = 160;
+/** The squares in which the way of a car is readied. */
+const yard = 80;
 
 function standing([x, z, angle]: number[], level: number) {
   return new T.Matrix4().makeRotationY(angle ?? 0).setPosition(x, level, z);
@@ -29,6 +37,8 @@ export function fittings(
   const group = new T.Group();
   const material = solidMaterial(snow);
   const refills: ((x: number, z: number, range: number) => void)[] = [];
+  // What was knocked over stands here no more.
+  const taken = new Set<number[]>();
   function mesh(shape: Solids, count: number) {
     const m = new T.InstancedMesh(shape.geometry(), material, count);
     m.castShadow = m.receiveShadow = true;
@@ -57,6 +67,7 @@ export function fittings(
       const within = far ? reach : Math.min(reach, around(range));
       if (range < reach)
         sites.forEach((site, i) => {
+          if (taken.has(site)) return;
           const away = Math.hypot(site[0] - x, site[1] - z);
           if (away > within) return;
           const m = Math.max(away, range) < detailed ? near : simple;
@@ -107,7 +118,56 @@ export function fittings(
     });
   }
   let last: [number, number, number] | undefined;
+  /** One thing at its place, as a shape by itself. */
+  function alone(draw: (s: Solids) => void, site: number[]): Part[] {
+    const s = new Solids();
+    s.place = standing(site, y(site[0], site[1]));
+    draw(s);
+    return [{ material, shape: s.geometry() }];
+  }
+  // Play equipment by the squares of the ground in which a car asks for it.
+  const played = new Map<string, [kind: string, item: number[]][]>();
+  for (const kind of Object.keys(playthings))
+    for (const item of items[kind] ?? []) {
+      const key = `${Math.floor(item[0] / yard)},${Math.floor(item[1] / yard)}`;
+      played.set(key, [...(played.get(key) ?? []), [kind, item]]);
+    }
   return Object.assign(group, {
+    /** Benches, tables, bins and beds that give way, and lamps that do not. */
+    breakables: (breaker: Breaker): Breakables => ({
+      ...fittingSolids(items, (kind, site, one) => {
+        const draw = kind === "plot" ? (s: Solids) => plot(s, site[5] % 3, phone) : furniture[kind];
+        breaker.fell(
+          {
+            key: site,
+            heading: site[2] ?? 0,
+            parts: () => alone(draw, site),
+            show(on) {
+              if (on) taken.delete(site);
+              else taken.add(site);
+              if (last) for (const refill of refills) refill(last[1], last[2], last[0]);
+            },
+          },
+          one,
+        );
+      }),
+      samples: alone((s) => s.box([0, 0, 0], [1, 1, 1], "#888888"), [0, 0, 0]),
+    }),
+    /** Swings, slides and climbing frames of a square of so many metres, as a car meets them. */
+    *structures(i: number, j: number): Chore<{ walls: Wall[]; posts: Post[] }> {
+      const found: { walls: Wall[]; posts: Post[] } = { walls: [], posts: [] };
+      for (const [kind, item] of played.get(i + "," + j) ?? []) {
+        yield;
+        const s = new Solids(),
+          level = y(item[0], item[1]);
+        s.place = standing(item, level);
+        playthings[kind](s, item);
+        const { walls, posts } = traced(s.position, undefined, () => level);
+        found.walls.push(...walls);
+        found.posts.push(...posts);
+      }
+      return found;
+    },
     /** Draws what stands around the target; true when that has changed. */
     setRange(range: number, x: number, z: number) {
       if (last) {

@@ -260,7 +260,7 @@ export function bustle(
           const a = shelter ? -0.5 : -0.35 - 0.3 * k,
             b = shelter ? 2 + k * 1.3 : 1 + k * 0.85;
           const spot: Point = [u + c * a - s * b, v + s * a + c * b];
-          if (town.under(...spot) !== "walk" || town.solid.posted(...spot, 0.3)) continue;
+          if (town.under(...spot) !== "walk" || !town.paved(...spot) || town.solid.posted(...spot, 0.3)) continue;
           w = people.post(nextSlot++, someone(...spot), spot, heading + (luck() - 0.5) * 1.2);
           w.gone = luck() * 20;
         }

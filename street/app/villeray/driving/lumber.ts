@@ -1,6 +1,8 @@
+import * as T from "three";
 import type { gardens, Pose } from "../gardens.ts";
 import type { Body } from "./car.ts";
 import type { Fallout, Shower } from "./fallout.ts";
+import type { FrontShrubs } from "./frontShrubs.ts";
 import type { Struck } from "./obstacles.ts";
 import { lowPlants, paceLost, squash, sway, topple } from "./timber.ts";
 
@@ -9,8 +11,16 @@ type Air = Pick<Fallout, "shower" | "stump" | "drift" | "clear">;
 /** What a driver hears and feels of the plants that were hit in one frame. */
 export type Felt = { broke: number; rustle: number; jolt: number };
 
+const green = ["#4f6b33", "#6b8a45", "#38512a"].map((c) => new T.Color(c));
+
 /** What a car does to the trees and shrubs: some fall, some give way and the others shake. */
-export function lumber(trees: Trees, air: Air, ground: (x: number, z: number) => number) {
+export function lumber(
+  trees: Trees,
+  air: Air,
+  ground: (x: number, z: number) => number,
+  /** The bushes and flowers before the homes. */
+  bushes?: Pick<FrontShrubs, "struck" | "advance" | "stand">,
+) {
   const low = lowPlants(trees.low);
   type Motion = { advance(dt: number): boolean; pose(): Partial<Pose>; falls: boolean };
   const moving = new Map<number, Motion>();
@@ -49,6 +59,14 @@ export function lumber(trees: Trees, air: Air, ground: (x: number, z: number) =>
     });
   }
 
+  /** Something soft drags along the car. */
+  function brush(car: Body, felt: Felt) {
+    car.vx *= 0.985;
+    car.vz *= 0.985;
+    felt.rustle = Math.max(felt.rustle, 0.5);
+    felt.jolt = Math.max(felt.jolt, 1.3);
+  }
+
   return {
     /** The trees that were run into, and the low plants under the car. */
     hit(struck: readonly Struck[], car: Body): Felt {
@@ -84,18 +102,30 @@ export function lumber(trees: Trees, air: Air, ground: (x: number, z: number) =>
           pose: () => ({ tall: way.tall, wide: way.wide, lean: way.lean }),
         });
         shed(index, car, 12, 0.3, "low");
-        car.vx *= 0.985;
-        car.vz *= 0.985;
-        felt.rustle = Math.max(felt.rustle, 0.5);
-        felt.jolt = Math.max(felt.jolt, 1.3);
+        brush(car, felt);
+      }
+      for (const [x, foot, z, wide] of bushes?.struck(car, ground) ?? []) {
+        air.shower({
+          at: [x, foot + 0.35, z],
+          spread: [wide / 2, 0.2],
+          way: [car.vx * 0.3, 0.4, car.vz * 0.3],
+          wild: 1.6,
+          count: 12,
+          colors: green,
+          size: 0.035,
+          chip: false,
+          floor: foot + 0.02,
+        });
+        brush(car, felt);
       }
       return felt;
     },
     /** Goes on for a moment. Says how many plants came to lie, or nothing while all is still. */
     advance(dt: number) {
-      const flying = air.drift(dt);
-      if (!moving.size) return flying ? 0 : undefined;
-      let lies = 0;
+      const flying = air.drift(dt),
+        flat = bushes?.advance(dt);
+      if (!moving.size) return flat ?? (flying ? 0 : undefined);
+      let lies = flat ?? 0;
       for (const [index, motion] of moving) {
         const goes = motion.advance(dt);
         trees.pose(index, motion.pose());
@@ -110,7 +140,8 @@ export function lumber(trees: Trees, air: Air, ground: (x: number, z: number) =>
       moving.clear();
       low.stand();
       air.clear();
-      return trees.stand();
+      const rose = bushes?.stand();
+      return trees.stand() || Boolean(rose);
     },
   };
 }

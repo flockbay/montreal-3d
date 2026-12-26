@@ -79,7 +79,9 @@ function sweep(
 
 /** The elevated motorway along Crémazie: decks, parapets, the frames that carry them and their lamps. */
 export function motorway(rows: number[][]) {
-  const group = new T.Group();
+  /** Where its columns stand on the ground. */
+  const feet: [x: number, z: number][] = [];
+  const group = Object.assign(new T.Group(), { feet });
   const shell = new T.MeshLambertMaterial({
     color: concrete,
     side: T.DoubleSide,
@@ -152,6 +154,7 @@ export function motorway(rows: number[][]) {
           z = p.z + sides[i].z * leg;
         const floor = p.y - rises[i] - 0.6,
           tall = p.y - 2.4 - floor;
+        feet.push([x, z]);
         columns.push(
           new T.Matrix4().compose(
             new T.Vector3(x, floor + tall / 2, z),

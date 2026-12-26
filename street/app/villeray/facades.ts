@@ -5,13 +5,15 @@ import { finest } from "./light.ts";
 import { fineness, pixelAt } from "./pieces.ts";
 import { once } from "./uploads.ts";
 import { takeSnow } from "./snowfall.ts";
+import { frontShrubs } from "./driving/frontShrubs.ts";
+import { yardFences } from "./driving/yardFences.ts";
+import type { Breaker } from "./driving/breaking.ts";
+import type { Rows, YardKind, YardRun } from "./yardBars.ts";
 import { enamel } from "./surfaces.ts";
 import type { Face, Roof, Point } from "./geo";
 import type { ShopFront } from "./shopFronts";
 
 type XYZ = [number, number, number];
-type YardKind =
-  "iron_fence" | "picket_fence" | "chain_link" | "low_wall" | "hedge";
 export type Drive = [x: number, width: number, floor: number, run?: number];
 export type Drawing = {
   name: string;
@@ -376,6 +378,8 @@ export type Note = {
   place?: Point;
   /** The thickness of each box, from the thickest down. */
   thick?: Float32Array;
+  /** Where the bars of each yard fence lie. */
+  fences?: Rows;
   /** Whether it is drawn without the feet of its boxes. */
   footless?: boolean;
   side?: { planes: Plane[]; crest: number; all: number };
@@ -464,6 +468,8 @@ export function frontages(
     treads: painted(T.DoubleSide),
     both: painted(T.DoubleSide),
   };
+  const torn = yardFences(looks.treads),
+    shrubs = frontShrubs();
   // Leaves of the shrubs along the fronts, once the gardens have grown them.
   let foliage: { shape: T.BufferGeometry; leaves: T.Material } | undefined,
     winter = false;
@@ -484,7 +490,8 @@ export function frontages(
       } else mesh.material = looks[name];
       if (mesh.isInstancedMesh)
         for (const a of [mesh.instanceMatrix, mesh.instanceColor!]) once(a);
-      const { thick, footless, side } = (mesh.userData.note ?? {}) as Note;
+      const { thick, footless, side, fences } = (mesh.userData.note ?? {}) as Note;
+      if (fences) torn.watch(mesh, fences);
       if (thick) {
         thicknesses.set(mesh, thick);
         mesh.onBeforeShadow = skipFinest;
@@ -693,6 +700,7 @@ export function frontages(
           plants.name = "plants";
           plants.visible = !winter;
           block.full = finish(full);
+          for (const o of plants.children) shrubs.watch(o as T.InstancedMesh);
           block.plants = finish(plants);
           group.add(plants, full);
         });
@@ -722,6 +730,11 @@ export function frontages(
     return true;
   }
   return Object.assign(group, {
+    /** The fences of some yards as walls that give way. */
+    fences: (runs: readonly YardRun[], breaker: Breaker) => torn.walls(runs, breaker),
+    /** A piece of what falls from them. */
+    sample: torn.sample,
+    shrubs,
     focus,
     horizon,
     advance,

@@ -19,6 +19,7 @@ import type { MasonTasks } from "./mason.ts";
 import { observations } from "./observations.ts";
 import { chunksOf } from "./outfit.ts";
 import { frontSolids } from "./driving/frontSolids.ts";
+import { siteSolids } from "./driving/siteSolids.ts";
 import { frontFloors } from "./onfoot/frontFloors.ts";
 import { pavementHeight, sidewalkRise } from "./slabs.ts";
 import { serve } from "./tasks.ts";
@@ -109,7 +110,12 @@ async function open(
     lending,
     shelled,
     regions,
-    solids: (x: number, z: number) => frontSolids(within(x, z), step, data, step),
+    solids(x: number, z: number) {
+      const found = frontSolids(within(x, z), step, data, step);
+      const { walls, posts } = siteSolids(x, z, size, data.heights);
+      found.walls.push(...walls);
+      return { ...found, posts };
+    },
     floors: (x: number, z: number) => frontFloors(within(x, z), step),
     data,
     found,

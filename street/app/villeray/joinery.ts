@@ -18,6 +18,7 @@ import {
 import type { District, Point } from "./geo";
 import { pieces } from "./pieces.ts";
 import { arrange } from "./planting.ts";
+import { fenceBars, runKey, sorted, type Rows, type YardRun } from "./yardBars.ts";
 
 type XYZ = [number, number, number];
 export type Streets = Pick<District, "walk" | "road">;
@@ -188,12 +189,6 @@ function paint(color: string) {
   return known;
 }
 
-/** The middle one of a box's three sizes: a bar's width, a board's height. */
-function thickness({ elements: e }: T.Matrix4) {
-  return [0, 4, 8]
-    .map((i) => Math.hypot(e[i], e[i + 1], e[i + 2]))
-    .sort((a, b) => a - b)[1];
-}
 function driveway(
   drive: Drive,
   frame: T.Matrix4,
@@ -396,7 +391,7 @@ function yardFront(
   streets: Streets,
   height: Height,
   box: Box,
-  rod: Rod,
+  fence: (run: YardRun) => void,
   hedges: XYZ[],
 ) {
   const [kind, , , tall, color] = part;
@@ -427,34 +422,13 @@ function yardFront(
       }
       continue;
     }
-    const posts = Math.max(1, Math.round(run / 2));
-    const white = kind === "picket_fence";
-    for (let i = 0; i <= posts; i++)
-      rod(
-        at(i / posts, -0.1),
-        at(i / posts, tall + 0.05),
-        white ? 0.09 : 0.045,
-        color,
-      );
-    for (const h of kind === "chain_link" ? [tall] : [0.12, tall - 0.08])
-      rod(at(0, h), at(1, h), white ? 0.05 : 0.03, color);
-    if (kind === "chain_link") {
-      const n = Math.max(1, Math.round(run / 0.22)),
-        lean = Math.min(1, tall / run);
-      for (let i = 0; i < n; i++) {
-        const t = (i / n) * (1 - lean);
-        rod(at(t, 0.04), at(t + lean, tall), 0.006, color);
-        rod(at(t + lean, 0.04), at(t, tall), 0.006, color);
-      }
-      continue;
-    }
-    const n = Math.max(1, Math.round(run / (white ? 0.14 : 0.12)));
-    for (let i = 1; i < n; i++) {
-      const [x, y, z] = at(i / n, tall / 2);
-      if (white) box(x, y, z, 0.075, tall - 0.04, 0.02, color, 0, turn);
-      else rod(at(i / n, 0.04), at(i / n, tall), 0.016, color);
-    }
+    fence(yardRun(part, frame, p, q));
   }
+}
+/** A fence of a yard where it stands in the world. */
+export function yardRun([kind, , , tall, color]: YardPart, frame: T.Matrix4, p: XYZ, q: XYZ): YardRun {
+  const [a, b] = [p, q].map((v) => new T.Vector3(...v).applyMatrix4(frame).toArray() as XYZ);
+  return { p: a, q: b, kind, tall, color };
 }
 
 // The corners of one face of a box, and of all but its foot, which never shows from afar.
@@ -470,7 +444,7 @@ function footLast(box: T.BufferGeometry) {
 // The same box, with the surface of every wall it is drawn for.
 function surfaced(
   unit: T.BufferGeometry,
-  walls: [T.Matrix4, string, number][],
+  walls: [place: T.Matrix4, color: string, surface: number, ...rest: unknown[]][],
 ) {
   const geometry = new T.BufferGeometry().setIndex(unit.index);
   for (const name of ["position", "normal", "uv"])
@@ -523,7 +497,7 @@ export function joinery(
     return Math.max(-1.2, Math.min(...ends));
   }
   // Everything that repeats a unit box: walls name a surface, the rest only a colour.
-  type Part = [place: T.Matrix4, color: string, surface: number];
+  type Part = [place: T.Matrix4, color: string, surface: number, fence?: string];
   function collect(rows: [Drawing, T.Matrix4, Fit][], planted: XYZ[]) {
     const objects: Part[] = [];
     const walls: Part[] = [];
@@ -631,8 +605,12 @@ export function joinery(
           if (fit) rod(fit(r[0]), fit(r[1]), r[2], r[3]);
         } else rod(...r);
       }
+      const fence = (run: YardRun) => {
+        const key = runKey(run.p, run.q);
+        for (const [place, color] of fenceBars(run)) objects.push([place, color, 0, key]);
+      };
       for (const part of d.yard ?? [])
-        yardFront(part, d, frame, streets, height, box, rod, planted);
+        yardFront(part, d, frame, streets, height, box, fence, planted);
       const lift = ([x, y, z]: XYZ, h: number): XYZ => [x, y + h, z];
       const iron = d.stair?.[2] ?? d.iron;
       for (const { a, b, first, last } of d.full ? [] : strides(d)) {
@@ -673,15 +651,21 @@ export function joinery(
   }
   function byThickness(parts: Part[], textured: boolean) {
     // The thickest first, so that thin bars can be left out from afar.
-    const order = parts
-      .map((part) => ({ part, thick: thickness(part[0]) }))
-      .sort((a, b) => b.thick - a.thick);
+    const order = sorted(parts);
     const mesh = boxes(
-      order.map(({ part }) => part),
+      order.map(({ bar }) => bar),
       textured,
     );
+    const fences: Rows = {};
+    order.forEach(({ bar: [, , , key] }, i) => {
+      if (key === undefined) return;
+      const rows = (fences[key] ??= []);
+      if (rows.length && rows[rows.length - 2] + rows[rows.length - 1] === i) rows[rows.length - 1]++;
+      else rows.push(i, 1);
+    });
     mesh.userData.note = {
       thick: Float32Array.from(order, (o) => o.thick),
+      fences,
     } satisfies Note;
     return mesh;
   }
