@@ -1423,8 +1423,9 @@ export async function start(
     );
     if (!timber) {
       roads.ask((i, j) =>
-        crew.solids(i, j).then(({ walls, yards }) => ({ walls: [...walls, ...architecture.fences(yards, wreck!.breaker)] })),
+        crew.solids(i, j).then(({ walls, yards, posts }) => ({ posts, walls: [...walls, ...architecture.fences(yards, wreck!.breaker)] })),
       );
+      roads.ask((i, j) => city && Promise.resolve({ posts: city.posts(i, j, 80) }));
       roads.ask((i, j) => {
         const park = far?.park;
         if (!park) return;
@@ -1442,7 +1443,7 @@ export async function start(
         if (height > 1.5 && !onRoad(x, z) && !street.fleet.nearby(x, z, 3.2).length)
           roads.solid.post([x, z, trunkOf(height), { index, girth }]);
       air = fallout(phone);
-      timber = lumber(trees, air, roads.level);
+      timber = lumber(trees, air, roads.level, architecture.shrubs);
       await poised(air);
       world.add(air);
       wreck = wreckage(phone, roads.level, air);

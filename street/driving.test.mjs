@@ -297,7 +297,7 @@ test("stairs, porches and low fences before a front stop a car, balconies do not
     ],
     rods: [],
   };
-  const walls = frontSolids(
+  const { walls } = frontSolids(
     [front],
     () => 0,
     { walk: [] },

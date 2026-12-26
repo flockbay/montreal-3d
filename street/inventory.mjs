@@ -32,10 +32,15 @@ const { sites } = await from("landmarks/sites");
 const { stations, layout, stationPosts } = await from("stationPlan");
 const { gardens } = await from("gardens");
 const { signPlan } = await from("signPosts");
-const { solidPosts, trunkOf } = await from("driving/posts");
+const { sidewalkThings, solidPosts } = await from("driving/posts");
+const { siteSolids } = await from("driving/siteSolids");
+const { yardFences } = await from("driving/yardFences");
+const { fittingSolids, parkSolids } = await from("driving/parkSolids");
+const { traced } = await from("driving/traced");
 const { obstacles } = await from("driving/obstacles");
 const { frontSolids } = await from("driving/frontSolids");
 const { light } = await from("driving/loose");
+const { frontShrubs } = await from("driving/frontShrubs");
 const { body } = await from("driving/car");
 const { outline, touches, trace } = await from("driving/contact");
 
@@ -193,7 +198,7 @@ export function* drawnThings(map, share = 1) {
   const sport = { goal: 1, net: 1, hoop: 1, mast: 1, stand: 1, bench: 1, pole: 1, quarter: 1, pyramid: 1, box: 1 };
   for (const kind of Object.keys(sport))
     for (const row of items[kind] ?? []) {
-      const [x, z, angle, w = 0.1, d = 0.1] = row;
+      const [x, z, angle = 0, w = 0.1, d = 0.1] = row;
       const at = (u, v) => [x + u * Math.cos(angle) + v * Math.sin(angle), z - u * Math.sin(angle) + v * Math.cos(angle)];
       const line = (a, b) => {
         const many = Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) / cell) || 1;
@@ -258,8 +263,10 @@ export function* drawnThings(map, share = 1) {
     for (const [kind, group] of [["porches, balcony posts and railings", full], ["bushes and flowers before homes", plants]]) {
       const m = new T.Matrix4(),
         cells = [];
+      const shrubs = group === plants ? frontShrubs() : undefined;
       group.traverse((o) => {
         if (!o.isInstancedMesh) return;
+        if (shrubs) shrubs.watch(o);
         for (let k = 0; k < o.count; k++) {
           o.getMatrixAt(k, m);
           const e = m.elements,
@@ -268,35 +275,75 @@ export function* drawnThings(map, share = 1) {
           if (e[13] - tall / 2 > floor + high || e[13] + tall / 2 < floor + low) continue;
           cells.push(...atBumper(box.attributes.position.array, box.index.array, step, m));
         }
-        o.dispose();
+        if (!shrubs) o.dispose();
       });
       const near = new Set(known.flatMap(([x, z]) => [-1, 0, 1].flatMap((u) => [-1, 0, 1].map((v) => Math.round(x / 0.3) + u + "," + (Math.round(z / 0.3) + v)))));
-      yield { kind, cells: cells.filter(([x, z]) => !near.has(Math.round(x / 0.3) + "," + Math.round(z / 0.3))), walls: true };
+      yield { kind, cells: cells.filter(([x, z]) => !near.has(Math.round(x / 0.3) + "," + Math.round(z / 0.3))), bends: shrubs && bending(shrubs, step) };
     }
   }
 }
 
-/** What stops or slows a car, as the game puts it together at the first drive. */
+/** Tells whether bushes give way at a place. */
+function bending(shrubs, ground) {
+  const probe = Object.assign(body(0, 0, 0, 0.36, 0.36), { vx: 1 });
+  return ([x, z]) => {
+    Object.assign(probe, { x, z });
+    const bends = shrubs.struck(probe, ground).length > 0;
+    if (bends) shrubs.stand();
+    return bends;
+  };
+}
+
+/** What stops or slows a car, as the game puts it together. */
 export function standing(map) {
-  const { data, life, drawn, lent, step, forest } = map;
+  const { data, life, parks, drawn, lent, step, forest } = map;
+  const pave = (x, z) => pavementHeight(data.heights, x, z);
   const plan = signPlan(life, read("signs/wayside"));
-  const solid = obstacles();
+  // What stands whatever comes, and what gives way.
+  const solid = obstacles(),
+    frail = obstacles();
+  const add = ({ walls = [], posts = [] }) => {
+    for (const w of walls) (w[4] ? frail : solid).wall(w);
+    for (const p of posts) (p[5] ? frail : solid).post(p);
+  };
   for (const b of data.buildings) for (const ring of b.rings) solid.outline(ring);
-  for (const p of solidPosts({ ...life, signs: plan.posts }, data.trees, forest.records.map(([, girth]) => girth))) solid.post(p);
-  for (const p of stationPosts(() => false)) solid.post(p);
-  for (const [a, b, c, d] of map.lanes.fences) solid.wall([a, b, c, d]);
+  add({ posts: solidPosts(life, data.trees, forest.records.map(([, girth]) => girth)) });
+  add(sidewalkThings({ ...life, signs: plan.posts }));
+  add({ posts: stationPosts(() => false) });
+  const any = (stuff, tall) => ({ stuff, tall, fell() {} });
+  add(lanes.laneSolids(map.lanes, any, any, () => false));
+  // The parks, with what the city maps in them.
+  const items = { ...parks.items };
+  for (const [kind, rows] of Object.entries(data.jarry.items)) items[kind] = [...(items[kind] ?? []), ...rows];
+  const runs = parks.fences.flatMap(([kind, h, line]) =>
+    line.flatMap((_, i) => (i % 2 || i < 2 || Math.hypot(line[i] - line[i - 2], line[i + 1] - line[i - 1]) < 0.02
+      ? [] : [{ kind, h, a: [line[i - 2], line[i - 1]], b: [line[i], line[i + 1]] }])));
+  const spots = Object.entries(parks.items).flatMap(([kind, sites]) => sites.map((site) => ({ kind, site })));
+  add(parkSolids({ runs, spots, shelters: parks.shelters }, {}, {}));
+  add(fittingSolids(items, () => {}));
+  for (const [kind, draw] of Object.entries(play.playthings))
+    for (const row of items[kind] ?? []) {
+      const s = new Solids(),
+        level = pave(row[0], row[1]);
+      s.place = new T.Matrix4().makeRotationY(row[2] ?? 0).setPosition(row[0], level, row[1]);
+      draw(s, row);
+      add(traced(s.position, undefined, () => level));
+    }
+  for (let i = -26; i < 26; i++) for (let j = -23; j < 23; j++) add(siteSolids(i, j, 80, data.heights));
+  const fences = yardFences(new T.MeshLambertMaterial());
   const squares = new Set(drawn.map((d) => [0, 1].map((k) => Math.floor((d.a[k] + d.b[k]) / 160)).join()));
   for (const key of squares) {
     const [i, j] = key.split(",").map(Number);
     const own = [...drawn.filter(({ a, b }) => Math.floor((a[0] + b[0]) / 160) === i && Math.floor((a[1] + b[1]) / 160) === j), ...lent(i, j, 80)];
-    for (const w of frontSolids(own, step, data, step)) solid.wall(w);
+    const { walls, yards } = frontSolids(own, step, data, step);
+    add({ walls: [...walls, ...fences.walls(yards, {})] });
   }
   const loose = Object.keys(light).flatMap((kind) => life[kind].map(([x, z]) => [x, z, light[kind].radius]));
-  return { solid, loose, low: gardens(data, forest, undefined, [...drawn.flatMap((d) => d.hedges ?? []), ...map.hedges]).low };
+  return { solid, frail, loose, low: gardens(data, forest, undefined, [...drawn.flatMap((d) => d.hedges ?? []), ...map.hedges]).low };
 }
 
 /** Tells what a small probe meets at a place. */
-export function prober({ solid, loose, low }) {
+export function prober({ solid, frail, loose, low }) {
   const squares = new Map();
   const file = (rows, how) => {
     for (const [x, z, r] of rows) {
@@ -314,9 +361,11 @@ export function prober({ solid, loose, low }) {
     probe.x = x;
     probe.z = z;
     trace(shape, probe);
-    list.clear();
-    solid.gather(probe, shape, list);
-    if (list.count) return "solid";
+    for (const [all, how] of [[solid, "solid"], [frail, "breaks"]]) {
+      list.clear();
+      all.gather(probe, shape, list);
+      if (list.count) return how;
+    }
     let found;
     for (const u of [-1, 0, 1])
       for (const v of [-1, 0, 1])
@@ -326,24 +375,46 @@ export function prober({ solid, loose, low }) {
   };
 }
 
+/** Tells whether a place that meets nothing itself lies within something whose edge stops a car, like the middle of a table. */
+function enclosed(probe, [x, z]) {
+  const seen = new Set(["0,0"]),
+    queue = [[0, 0]];
+  for (const [u, v] of queue) {
+    if (Math.hypot(u, v) * cell > 3) return;
+    for (const [du, dv] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const next = [u + du, v + dv];
+      if (seen.has(next.join())) continue;
+      seen.add(next.join());
+      const met = probe([x + next[0] * cell, z + next[1] * cell]);
+      if (!met || met === "soft") queue.push(next);
+      else queue.edge = met;
+    }
+  }
+  return queue.edge;
+}
+
 /** Counts, for each kind, the things and the squares of a quarter metre that let a car through. */
 export function inventory(map, share = 1, stands = standing(map)) {
   const probe = prober(stands),
     kinds = new Map();
-  for (const { kind, cells } of drawnThings(map, share)) {
+  for (const { kind, cells, bends, row: row_ } of drawnThings(map, share)) {
     if (!cells.length) continue;
     const row = kinds.get(kind) ?? { things: 0, open: 0, cells: 0, through: 0, solid: 0, breaks: 0, soft: 0 };
     kinds.set(kind, row);
     let through = 0;
     for (const c of cells) {
-      const met = probe(c);
+      const met = probe(c) ?? (bends?.(c) ? "soft" : enclosed(probe, c));
       if (met) row[met]++;
       else through++;
     }
     row.things++;
     row.cells += cells.length;
     row.through += through;
-    if (through > cells.length * 0.3) row.open++;
+    if (through > cells.length * 0.3) {
+      row.open++;
+      row.where ??= [];
+      if (row.where.length < 4) row.where.push((row_ ? row_.label ?? row_.name ?? "" : "") + cells[0].map(Math.round));
+    }
   }
   return kinds;
 }
@@ -354,6 +425,6 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.log("kind | things | things one can drive through | share of their ground: solid | breaks | soft | nothing");
   for (const [kind, r] of kinds) {
     const part = (n) => Math.round((100 * n) / r.cells) + "%";
-    console.log([kind, r.things, r.open, part(r.solid), part(r.breaks), part(r.soft), part(r.through)].join(" | "));
+    console.log([kind, r.things, r.open, part(r.solid), part(r.breaks), part(r.soft), part(r.through), process.env.WHERE ? r.where?.join("; ") : ""].join(" | "));
   }
 }

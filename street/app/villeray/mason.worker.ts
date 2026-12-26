@@ -19,6 +19,7 @@ import type { MasonTasks } from "./mason.ts";
 import { observations } from "./observations.ts";
 import { chunksOf } from "./outfit.ts";
 import { frontSolids } from "./driving/frontSolids.ts";
+import { siteSolids } from "./driving/siteSolids.ts";
 import { pavementHeight, sidewalkRise } from "./slabs.ts";
 import { serve } from "./tasks.ts";
 import { settleTown, type TownFiles } from "./town.ts";
@@ -99,8 +100,8 @@ async function open(
     lending,
     shelled,
     regions,
-    solids: (x: number, z: number) =>
-      frontSolids(
+    solids(x: number, z: number) {
+      const found = frontSolids(
         [
           ...drawn.filter(
             ({ a, b }) =>
@@ -112,7 +113,11 @@ async function open(
         step,
         data,
         step,
-      ),
+      );
+      const { walls, posts } = siteSolids(x, z, size, data.heights);
+      found.walls.push(...walls);
+      return { ...found, posts };
+    },
     data,
     found,
     nearby,

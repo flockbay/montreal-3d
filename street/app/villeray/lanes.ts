@@ -12,7 +12,7 @@ import { unpacked } from "./unpacked.ts";
 import { lineAt, type Barrier, type Breakables, type Breaker, type Holes } from "./driving/breaking.ts";
 import type { Post, Wall } from "./driving/obstacles.ts";
 import { blank, rewrite } from "./driving/patch.ts";
-import { frailKinds, type Stuff } from "./driving/strength.ts";
+import { frailKinds, type Frail, type Stuff } from "./driving/strength.ts";
 
 export const fenceKinds = [
   "boards",
@@ -803,6 +803,30 @@ export function laneWear(ring: Point[], poor: number, leafy: boolean) {
   return { bands, drains };
 }
 
+/** The fences and yard things as a car meets them. `fence` and `thing` say who takes away what breaks. */
+export function laneSolids(
+  { fences, things }: Pick<Lanes, "fences" | "things">,
+  fence: (stuff: Stuff, tall: number) => Frail,
+  thing: (stuff: Stuff, tall: number) => Frail,
+  winter: () => boolean,
+): { walls: Wall[]; posts: Post[] } {
+  return {
+    walls: fences.map(([ax, az, bx, bz, kind, tall]): Wall => {
+      const stuff = stuffOf[fenceKinds[kind]];
+      return stuff ? [ax, az, bx, bz, fence(stuff, tall)] : [ax, az, bx, bz];
+    }),
+    posts: things.flatMap(([x, z, heading, kind, look]): Post[] => {
+      const found = yardStuff[yardThings[kind]];
+      if (!found) return [];
+      const [radius, stuff, tall] = found;
+      // The post of a hoop stands behind its board.
+      const back = yardThings[kind] === "hoop" ? 0.48 : 0,
+        [px, pz] = [x - Math.cos(heading) * back, z + Math.sin(heading) * back];
+      return [[px, pz, radius, undefined, () => !stored(kind, look, winter()), stuff && thing(stuff, tall)]];
+    }),
+  };
+}
+
 /** Fences behind every lot along the back lanes, and close by the weeds, vines and yard things. */
 export function backLanes(
   /** Once what is needed first has been fetched. */
@@ -1249,16 +1273,7 @@ export function backLanes(
         },
       }));
       return {
-        walls: all.map((f): Wall => {
-          const stuff = stuffOf[fenceKinds[f[4]]];
-          return stuff ? [f[0], f[1], f[2], f[3], frail(stuff, f[5])] : [f[0], f[1], f[2], f[3]];
-        }),
-        posts: things.flatMap(([x, z, , kind, look]): Post[] => {
-          const found = yardStuff[yardThings[kind]];
-          if (!found) return [];
-          const [radius, stuff, tall] = found;
-          return [[x, z, radius, undefined, () => !stored(kind, look, snow.value > 0.5), stuff && yard(stuff, tall)]];
-        }),
+        ...laneSolids(data!, frail, yard, () => snow.value > 0.5),
         samples: [
           { material: fence, shape: fenceGeometry([[0, 0, 1, 0, 0, 1, 0, 0]], () => 0).shape },
           { material: wood, shape: new Kit().box([0, 0, 0], [1, 1, 1]).geometry() },

@@ -5,6 +5,7 @@ import { finest } from "./light.ts";
 import { fineness, pixelAt } from "./pieces.ts";
 import { once } from "./uploads.ts";
 import { takeSnow } from "./snowfall.ts";
+import { frontShrubs } from "./driving/frontShrubs.ts";
 import { yardFences } from "./driving/yardFences.ts";
 import type { Breaker } from "./driving/breaking.ts";
 import type { Rows, YardKind, YardRun } from "./yardBars.ts";
@@ -467,7 +468,8 @@ export function frontages(
     treads: painted(T.DoubleSide),
     both: painted(T.DoubleSide),
   };
-  const torn = yardFences(looks.treads);
+  const torn = yardFences(looks.treads),
+    shrubs = frontShrubs();
   // Leaves of the shrubs along the fronts, once the gardens have grown them.
   let foliage: { shape: T.BufferGeometry; leaves: T.Material } | undefined,
     winter = false;
@@ -698,6 +700,7 @@ export function frontages(
           plants.name = "plants";
           plants.visible = !winter;
           block.full = finish(full);
+          for (const o of plants.children) shrubs.watch(o as T.InstancedMesh);
           block.plants = finish(plants);
           group.add(plants, full);
         });
@@ -731,6 +734,7 @@ export function frontages(
     fences: (runs: readonly YardRun[], breaker: Breaker) => torn.walls(runs, breaker),
     /** A piece of what falls from them. */
     sample: torn.sample,
+    shrubs,
     focus,
     horizon,
     advance,

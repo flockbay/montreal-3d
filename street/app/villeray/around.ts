@@ -1,3 +1,5 @@
+import type { Post } from "./driving/obstacles";
+import { trunkOf } from "./driving/posts";
 import * as T from "three";
 import { Pictures } from "./pictures.ts";
 import { motorway } from "./motorway.ts";
@@ -604,6 +606,8 @@ export async function around(
     await new Promise((done) => setTimeout(done));
     signal.throwIfAborted();
   }
+  // Place and height of each drawn tree.
+  let trunks = new Float32Array();
   if (crown) {
     const spots: number[][] = [];
     let [x, z, tall] = [0, 0, 0];
@@ -614,9 +618,20 @@ export async function around(
       if (phone && i % 9) continue;
       spots.push([x, height(x, z), z, tall / 10]);
     }
+    trunks = Float32Array.from(spots.flatMap(([x, , z, tall]) => [x, z, tall]));
     group.add(crown(spots));
   }
-  group.add(horizonMarks(height), motorway(record.roads));
-  return Object.assign(group, { ground: height, near: standing.near, reach, streets, level });
+  const viaduct = motorway(record.roads);
+  group.add(horizonMarks(height), viaduct);
+  return Object.assign(group, {
+    /** The trees and the columns of the motorway in a square of so many metres, as a car meets them. */
+    posts(i: number, j: number, size: number): Post[] {
+      const found: Post[] = [];
+      const holds = (x: number, z: number) => Math.floor(x / size) === i && Math.floor(z / size) === j;
+      for (let k = 0; k < trunks.length; k += 3)
+        if (trunks[k + 2] > 1.5 && holds(trunks[k], trunks[k + 1])) found.push([trunks[k], trunks[k + 1], trunkOf(trunks[k + 2])]);
+      for (const [x, z] of viaduct.feet) if (holds(x, z)) found.push([x, z, 0.62]);
+      return found;
+    }, ground: height, near: standing.near, reach, streets, level });
 }
 export type CityBeyond = Awaited<ReturnType<typeof around>>;
