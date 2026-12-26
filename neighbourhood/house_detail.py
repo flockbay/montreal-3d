@@ -75,7 +75,7 @@ def crops(root, out, paths, only=None):
     if not near:
         return
     placed = house_views.cameras(root, paths, near)
-    with ProcessPoolExecutor(5) as pool:
+    with ProcessPoolExecutor(house_views.workers(5)) as pool:
         jobs = [
             pool.submit(
                 enlarge, groups[key], home, {n: (paths[i], placed[i]) for n, i in shots.items()}, root / key, out / key
