@@ -15,6 +15,8 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Counterexample.** With more streets in view, a closure of one block of Jean-Talon ran on for six: it turned around at Saint-Hubert and came back along the other roadway. The order of the streets in the file decided it. A stretch now goes straight on and never turns back.
 
+**Snow on the asphalt.** Pictures of Saint-Denis showed heaps of snow in the middle of the road. Where two roadways run side by side with only paint between them, each drew a bank along its own edge: 2.7 km in both areas, 136 m of it with the other street in the other file. A kerb now has no bank where the ground 1.2 m past it lies 1.5 m or more inside another roadway. Against the sidewalk outlines, that takes away 2.9 km on asphalt and 0.4 km beside a kerb, mostly narrow medians, of 306 km.
+
 **Limits.** Rented bicycles and fuel stations over the edge count only while their area is up. None stands on a street of the other area today.
 
 **Next test.** Three areas that meet at one crossing.
