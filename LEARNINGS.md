@@ -26,7 +26,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **The roof fault grows with every batch.** A home kept from an earlier release still carried what was left of its roof at that time. Added homes then got their own share and the old remainder was drawn as well, bays included. One roof of this avenue had it. A build that adds batch after batch would meet it again and again.
 
-**Side effects.** In Villeray no home is newly held back, 7430 Lajeunesse comes back, and 50 homes keep an opening or a stair that used to be dropped. 105 homes get a canopy that was hidden inside the section it hangs on, and 28 get a wall between shop windows. On Christophe-Colomb 6660 is no longer held back.
+**Side effects.** In Villeray no home is newly held back, 7430 Lajeunesse comes back, and 50 of the readings keep an opening or a stair that used to be dropped. 105 get a canopy that was hidden inside the section it hangs on, and 28 get a wall between shop windows. On Christophe-Colomb 6660 is no longer held back.
 
 **Limits.** The flat view shows that the named fault is gone. It is not a judge's verdict, and turned faces of bays look ragged in it. The judged set is the set the rules were found on. Pitched roofs over a stepped front (6664) were left alone: 1 home here and 12 readings in Villeray. Arches over a loggia are only mentioned in the reader's free text, so they need a field of their own.
 
