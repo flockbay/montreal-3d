@@ -18,6 +18,12 @@ TOUCHING = 2.0
 BESIDE, BEFORE = 0.5, 0.8
 # How far a stair that turns back under its balcony swings out from the end of it.
 SWING = 85
+# From this high a curved stair whose foot stands below its head winds round a pole.
+WINDING = 620
+# The share of its height within which the foot of such a stair stands from its head.
+BELOW = 0.3
+# The middle of its steps from the pole, and about how far it comes down in one turn.
+POLE, TURN = 45, 290
 # What it costs to draw a stair in another shape than the photo shows.
 UNLIKE = 8
 SHAPES = {"along": "along", "out": "front", "curve": "bend", "corner": "corner"}
@@ -138,6 +144,34 @@ def falling(line, level, rise):
     return route
 
 
+def spiral(landing, start, stair, at, measured, yard, ends, lots, way, near, rise):
+    """A stair that winds down round a pole beside its balcony or before it, or None where the photo shows no such stair."""
+    if stair["course"] != "curve" or rise < WINDING or measured is None:
+        return None
+    a, b, level, depth, _ = landing
+    out, front = depth * 100, stair.get("leaves") == "front"
+    head = start if front else b if way > 0 else a
+    before = out if front else near
+    if math.hypot(at(measured) - head, max(0, measured - before)) > BELOW * rise:
+        return None
+    reach = POLE + SPAN / 2
+    left, right = max(ends[0], lots[0]), min(ends[1], lots[1])
+    turns = round(rise / TURN)
+    # Before the balcony it sets out towards the street, beside it along the wall. The foot heads for the street.
+    places = [([start - 45, start + 45], (start, out), hand, start + hand * POLE, out + reach, 0, turns) for hand in (way, -way)]
+    if not front:
+        beside = "right" if way > 0 else "left", (head, near), way, head + way * reach, near + POLE, -math.pi / 2, turns + 0.25
+        places.insert(0, beside)
+    for opening, top, hand, x, z, begin, winds in places:
+        if x - reach < left or x + reach > right or z + reach > yard - 30:
+            continue
+        steps = round(winds * 24)
+        angles = [begin + 2 * math.pi * winds * i / steps for i in range(steps + 1)]
+        line = [(x - hand * POLE * math.cos(t), z + POLE * math.sin(t)) for t in angles]
+        return {"access": opening, "flight": [round(rise / 20), SPAN, falling([top, *line], level, rise)]}
+    return None
+
+
 def climb(landing, start, stair, at, measured, yard, ends, middle=True, lots=(-math.inf, math.inf)):
     """The open part of the balcony railing and the stair, or None where nothing sensible fits.
 
@@ -150,6 +184,9 @@ def climb(landing, start, stair, at, measured, yard, ends, middle=True, lots=(-m
     count = max(6, round(rise / 20))
     way = {"left": -1, "right": 1}.get(stair["side"]) or (1 if at(near + 100) >= (a + b) / 2 else -1)
     leaving = {"left_end": -1, "right_end": 1}.get(stair.get("leaves"), way)
+    wound = spiral(landing, start, stair, at, measured, yard, ends, lots, leaving, near, rise)
+    if wound:
+        return wound
     if leaving != way and stair["course"] in ("curve", "corner"):
         back = returning(landing, stair, at, measured, yard, ends, lots, leaving, near, rise, count)
         if back:
