@@ -806,6 +806,8 @@ function roofLamp([x, y]) {
 /** A body and a cabin of plain faces, as wide and as high as the model. */
 function blocks(mesh, length, box) {
   const { points, kinds } = mesh;
+  // What stands on a roof does not say where the roof is: signs, and lights with their covers.
+  const upon = [parts.taxi, parts.beacon, parts.lens];
   const each = (f) => {
     for (let i = 0; i < kinds.length; i++)
       if (!isWheel(kinds[i])) f(points[i * 3], points[i * 3 + 1], points[i * 3 + 2], kinds[i]);
@@ -814,7 +816,7 @@ function blocks(mesh, length, box) {
   const tops = xs.map((at) => {
     let top = 0;
     each((x, y, z, k) => {
-      if (Math.abs(x - at) < 0.16 && Math.abs(z) < 0.6 && k !== parts.taxi && k !== parts.beacon) top = Math.max(top, y);
+      if (Math.abs(x - at) < 0.16 && Math.abs(z) < 0.6 && !upon.includes(k)) top = Math.max(top, y);
     });
     return top;
   });

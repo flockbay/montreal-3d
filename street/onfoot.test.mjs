@@ -355,3 +355,27 @@ test("a look meets the floor of a porch above it", () => {
   const share = step.open([0, 1.4, 0], [4, 3.4, 0]);
   assert.ok(share > 0.4 && share < 0.56, `${share}`);
 });
+
+const { carModels, lateShapes, scale, stride } = await import("./app/villeray/carModels.ts");
+test("whoever drives sits under the roof of the car", () => {
+  const cars = (name) => {
+    const b = gunzipSync(readFileSync(`public/cars/${name}.bin`));
+    return b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
+  };
+  const late = new Map([...lateShapes(cars("more"))].map(({ name, levels }) => [name, levels]));
+  for (const { name, shape, cab, size, grow = 1, levels = late.get(name) } of carModels(cars("models"))) {
+    const [x, y, z] = placeOf(cab ? { wide: shape.wide, ...cab } : { ...shape, height: size[2] }).hips;
+    const { vertices: v, rest, clear } = levels[0],
+      metre = scale / grow;
+    // The highest triangle over the head.
+    let top = 0;
+    for (const list of [rest, clear])
+      for (let t = 0; t < list.length; t += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((i) => v[list[t + k] * stride + i] / metre));
+        const side = (p, q) => (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - 0.08 - p[0]);
+        const s = [side(a, b), side(b, c), side(c, a)];
+        if (s.every((n) => n > 0) || s.every((n) => n < 0)) top = Math.max(top, Math.min(a[1], b[1], c[1]));
+      }
+    assert.ok(top - y > 0.8, `${name}: ${(top - y).toFixed(2)} m over the seat`);
+  }
+});
