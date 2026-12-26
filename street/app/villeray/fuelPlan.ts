@@ -185,6 +185,19 @@ export function forecourtAt(x: number, z: number, room = 0) {
 }
 export const onForecourt = (x: number, z: number, room = 0) => forecourtAt(x, z, room) !== undefined;
 
+/** Whether cars cross there on their way in or out, over the sidewalk and the edge of the street. */
+export const onEntrance = (x: number, z: number) =>
+  fuelStations.some(
+    (s) =>
+      Math.abs(x - s.x) < 90 &&
+      Math.abs(z - s.z) < 90 &&
+      s.mouths.some(([u, v, heading, wide, over]) => {
+        const ahead = (x - u) * Math.cos(heading) - (z - v) * Math.sin(heading),
+          aside = (x - u) * Math.sin(heading) + (z - v) * Math.cos(heading);
+        return ahead > -3 && ahead < over + 3.5 && Math.abs(aside) < wide / 2 + 0.3;
+      }),
+  );
+
 /** Whether a building of the plain city stands for a part of a station, which has its own drawing. */
 export function standsAsStation(ring: Point[]) {
   const mid = middleOf(ring),

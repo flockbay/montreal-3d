@@ -15,6 +15,7 @@ import {
   fuelStations,
   halfIsland,
   lightsOf,
+  onEntrance,
   onForecourt,
   placeAt,
   standsAsStation,
@@ -199,4 +200,12 @@ test("a fast car knocks a pump down, a slow one does not, and a column stands", 
   const { car, broken } = meet(columnsOf(s)[0], aside, 15);
   assert.equal(broken.filter(({ frail }) => !["bin", "bollard", "pump"].includes(frail.stuff)).length, 0);
   assert.ok(Math.hypot(car.x - columnsOf(s)[0][0], car.z - columnsOf(s)[0][1]) > 1);
+});
+
+test("ploughs leave the entrances open", () => {
+  for (const { x: sx, z: sz, mouths, canopy } of fuelStations) {
+    assert.ok(!onEntrance(sx + 85, sz + 85) || mouths.length > 3);
+    for (const [x, z, heading, , over] of mouths) assert.ok(onEntrance(x + Math.cos(heading) * (over + 1), z - Math.sin(heading) * (over + 1)));
+    assert.ok(!onEntrance(...middle(canopy)));
+  }
 });

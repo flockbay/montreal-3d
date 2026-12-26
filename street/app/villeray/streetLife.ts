@@ -44,7 +44,7 @@ import type { Body } from "./driving/car";
 import { bikeShare } from "./stations";
 import { crowds, onGround } from "./stationPlan";
 import { forecourts } from "./fuel";
-import { carsAtPumps, fuelStations, lightsOf, onForecourt } from "./fuelPlan";
+import { carsAtPumps, fuelStations, lightsOf, onEntrance, onForecourt } from "./fuelPlan";
 import { worksOf, type SeasonWorks } from "./works/season";
 import { crews, type Crews } from "./works/crew";
 import type { Job } from "./works/setup";
@@ -404,6 +404,7 @@ export function streetLife(
           .map((c) => [c[0], c[2], c[3], ...cleared.halves[Math.floor(c[4])]]),
       (x, z) =>
         onGround(x, z, 0.3, (s) => s.winter) ||
+        onEntrance(x, z) ||
         cuts.some(({ axis, span }) => {
           const u = (x - axis.x) * axis.z + (z - axis.y) * axis.w,
             v = (z - axis.y) * axis.z - (x - axis.x) * axis.w;

@@ -439,14 +439,14 @@ function priceSign(kit: Forecourt, s: FuelStation, look: Look) {
     tall = head + 0.5 + 1.15;
   for (const z of [-0.95, 0.95]) kit.of({ colour: "#8d9294", rough: 0.4, metal: 0.5 }).box([0, tall / 2 - 0.15, z], [0.16, tall + 0.3, 0.16]);
   kit.of({ colour: "#17191b", rough: 0.5 }).box([0, (low + head) / 2, 0], [0.34, head - low, wide]);
-  kit.of({ colour: look.main, rough: 0.4, glow: 0.08 }).box([0, (head + tall) / 2, 0], [0.36, tall - head, wide]);
+  kit.of({ colour: look.main, rough: 0.4, glow: 0.12 }).box([0, (head + tall) / 2, 0], [0.36, tall - head, wide]);
   kit.of({ colour: look.second, rough: 0.4, glow: 0.14 }).box([0, tall + 0.05, 0], [0.38, 0.1, wide + 0.04]);
   for (const side of [1, -1]) {
     /** A picture on a face of the sign, so far to the right as one reads it. */
     const put = (right: number, y: number, w: number, h: number, area: Area, glow: number, out = 0.186) =>
       kit.picture([side * out, y, -side * right], [0, 0, -side * w], [0, h, 0], area, lit(glow));
-    put(0, tall - 0.55, 2.16, (2.16 * 74) / 304, nameAt(s.brand), 0.22);
-    put(0, head + 0.27, 2.0, 0.36, bandAt(s.brand), 0.2);
+    put(0, tall - 0.55, 2.16, (2.16 * 74) / 304, nameAt(s.brand), 0.12);
+    put(0, head + 0.27, 2.0, 0.36, bandAt(s.brand), 0.12);
     rows.forEach(({ p, i }, n) => {
       const y = head - 0.06 - (n + 0.5) * row;
       put(-0.66, y, 0.86, 0.22, grades[i], 0.18, 0.176);
