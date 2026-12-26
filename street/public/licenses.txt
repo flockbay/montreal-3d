@@ -79,8 +79,8 @@ December 2026, from the copies that the Internet Archive kept. Where a row stand
 kerb was read from volunteers' street photographs on Mapillary (CC BY-SA 4.0) or follows from
 those. Bicycles, docks and posters are drawn by this project, which BIXI has no part in.
 https://gbfs.velobixi.com/gbfs/gbfs.json
-Cars: eleven models, simplified, repainted, without badges, names, police and company
-markings, and given Québec plates. The makers of the real cars have no part in this.
+Cars: thirty models, simplified, repainted, without badges, names, police and company
+markings, the box of the delivery truck drawn by this project, and given Québec plates. The makers of the real cars have no part in this.
 The plates are drawn by this project after photographs and the plate categories of the SAAQ.
 No photograph or typeface is in them, and their numbers are drawn by lot.
 Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/):
@@ -96,6 +96,16 @@ https://sketchfab.com/3d-models/554a6a4d30d342f2aca8735aaa69f954
 https://sketchfab.com/3d-models/8a651ad182414bb0a8b6c6d8d5bd7c01
 "Fiat 500 Abarth" by attix84work
 https://sketchfab.com/3d-models/c14dac5368f94dc886dbdd78e0cd9644
+"Generic civil service vehicles pack" by comrade1280 (buses, fire engine, garbage truck, van, delivery truck)
+https://sketchfab.com/3d-models/8ff2a13f30914932a70c7950cfa58465
+"2015 Hyundai Tucson" by razor24
+https://sketchfab.com/3d-models/7674a3bd168a451daf73fc0a33d39589
+"NISSAN MICRA" by Nissan France
+https://sketchfab.com/3d-models/66aa00a8fd2c44498d1541c399df3673
+"Honda civic" by Aldios
+https://sketchfab.com/3d-models/ff844e296f214e709c0d0691d031c68b
+"Rettungswagen / Krankenwagen / Ambulance" by GRIP420, model by Spaehling
+https://sketchfab.com/3d-models/e6c4858d34f0440394c2aa772ebaca38
 BlenderKit Royalty Free (https://www.blenderkit.com/docs/licenses/):
 "NYPD Toyota Camry" and "Taxi" by Suzanne studio
 https://www.blenderkit.com/asset-gallery-detail/113a1553-9cbc-4d8a-a90c-3555a5da0e73/
@@ -106,6 +116,24 @@ https://www.blenderkit.com/asset-gallery-detail/d3613434-6921-4062-b469-441363eb
 https://www.blenderkit.com/asset-gallery-detail/e8511e0b-555f-471a-8e72-8dd2a64c0506/
 "Tesla Model 3" by 7K Studio
 https://www.blenderkit.com/asset-gallery-detail/1fc56739-2fd9-447e-b2c1-fee5d9e276b7/
+"2020 Audi Q3 Sportback" by cgi Moon
+https://www.blenderkit.com/asset-gallery-detail/b6b859bd-dc4b-4700-990e-0a95115cffca/
+"Ford bronco raptor car" by AmJViZ
+https://www.blenderkit.com/asset-gallery-detail/4f4621eb-54b8-4a28-9f19-05ce4f23d94d/
+"Bmw 5-series" by AmJViZ
+https://www.blenderkit.com/asset-gallery-detail/60e683e8-7cd1-4b4e-b142-91697f0a5bbe/
+"Chevrolet Corvette C8 2025" by AmJViZ
+https://www.blenderkit.com/asset-gallery-detail/d0aae3a8-95cc-42c9-8fac-076c9adf3245/
+"M1008" by Ermia J
+https://www.blenderkit.com/asset-gallery-detail/923af580-e0fa-491e-aa82-279ddc861a0b/
+"Police Sheriff car" by Suzanne studio
+https://www.blenderkit.com/asset-gallery-detail/019030bb-74cc-451e-ad66-55ae7dda47ca/
+"Ford Mustang GT" by Paweł Wałasiewicz
+https://www.blenderkit.com/asset-gallery-detail/fdb71593-c737-444e-adbc-984e6279e1d5/
+"Ford Mustang 1968" by AIR3D
+https://www.blenderkit.com/asset-gallery-detail/f8037b7d-3110-4010-bad6-5e437c1d2b76/
+"VolksWagen Beetle" by Rodrigo Marini
+https://www.blenderkit.com/asset-gallery-detail/e8a58537-3114-4962-a5c5-60fdb0346f1c/
 
 People and cyclists: Microsoft Rocketbox avatars and motions, MIT License. Sixteen of
 them, simplified, with smaller pictures and a riding pose made by this project. The one who gets
