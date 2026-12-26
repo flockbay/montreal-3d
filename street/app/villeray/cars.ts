@@ -98,7 +98,7 @@ function shapeStore(models: CarModel[], level: number) {
     clear,
     count,
     first: spots.starts.map((start) => start / 2),
-    spans: lists.starts.map((start, m) => new T.Vector3(start, rooms[m][1], rooms[m][2])),
+    spans: lists.starts.flatMap((start, m) => [start, rooms[m][1], rooms[m][2]]),
     /** What has to be sent for a model that has come. */
     parcels(m: number, shape: Mesh): Parcel[] {
       const own = new Int16Array(rowsFor(rooms[m][0] * 2) * storeWidth * 4),

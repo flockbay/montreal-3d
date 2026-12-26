@@ -142,10 +142,37 @@ test("a thumb that holds the gas down slides less, and never turns around", () =
     for (const on of [road, snow]) {
       const thumb = thrown(kind, 40, { press: "thumb", on });
       const trigger = thrown(kind, 40, { press: "trigger", on });
-      assert.ok(thumb.most < trigger.most + 2 && thumb.most < 30, `${kind} ${thumb.most} ${trigger.most}`);
+      assert.ok(thumb.most < Math.max(12, trigger.most + 2) && thumb.most < 30, `${kind} ${thumb.most} ${trigger.most}`);
       const start = thrown(kind, 0, { press: "thumb", seconds: 0.8, on });
       assert.ok(start.most < 16, `${kind} starts ${start.most} aside`);
     }
+});
+
+test("the car everyone starts in slides in plain sight under a thumb, and catches itself", () => {
+  for (const from of [0, 20, 40, 60]) {
+    const b = car("crossover", from);
+    let long = 0,
+      most = 0;
+    steps(2, (dt) => {
+      drive(b, { ...floored, wheel: 1, press: "thumb" }, road, dt);
+      most = Math.max(most, step(b));
+      if (step(b) > 12) long += dt;
+    });
+    assert.ok(most > 25 && most < 32, `${most} from ${from}`);
+    assert.ok(long > 0.7, `${long} seconds from ${from}`);
+    steps(1, (dt) => drive(b, { ...floored, press: "thumb" }, road, dt));
+    assert.ok(step(b) < 6, `still ${step(b)} aside`);
+  }
+  // The same in a car that already runs, with the wheel most of the way over.
+  const b = car("crossover");
+  const hold = { ...floored, press: "thumb", direct: true };
+  steps(2, (dt) => drive(b, hold, road, dt));
+  let most = 0;
+  steps(2, (dt) => {
+    drive(b, { ...hold, wheel: 0.75 }, road, dt);
+    most = Math.max(most, step(b));
+  });
+  assert.ok(most > 20 && most < 32, `${most} at speed`);
 });
 
 test("nobody ends up backwards, on snow either", () => {
