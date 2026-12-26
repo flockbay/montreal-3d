@@ -4,7 +4,7 @@ import { onWay, type Footway, type Footways, type Onward } from "./footways.ts";
 import { turnBetween } from "./path.ts";
 import type { Round } from "./traffic.ts";
 
-export type Move = "walk" | "idle" | "run" | "ride";
+export type Move = "walk" | "idle" | "run" | "ride" | "sit" | "talk" | "phone";
 export type Walker = {
   slot: number;
   /** Which of the people it is. */
@@ -39,6 +39,16 @@ export type Walker = {
   fright: number;
   /** Stands there for good, like at a bus stop. */
   stays: boolean;
+  /** What it does while it stays or waits. */
+  rest: Move;
+  /** Who it walks along with, and how many metres to the left of them and behind them. */
+  mate?: Walker;
+  abreast: number;
+  behind: number;
+  /** The people it stands and talks with, whom others go around as one. */
+  circle?: readonly Walker[];
+  /** How fast it went a moment ago. */
+  went: number;
 };
 
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -102,7 +112,12 @@ export function walkers(
     // Hurries when still on the road.
     if (w.way.across) pace *= 1.15;
     const long = w.way.path.long;
-    if (pace && w.s + pace * dt > long) {
+    const { mate } = w;
+    if (mate) {
+      // Goes where the other one goes.
+      Object.assign(w, { way: mate.way, back: mate.back, s: Math.max(0, mate.s - w.behind), side: mate.side - w.abreast });
+      pace = mate.went;
+    } else if (pace && w.s + pace * dt > long) {
       const next = w.next ?? onwards(w);
       const over = w.s + pace * dt - long;
       const was = { way: w.way, back: w.back };
@@ -183,6 +198,10 @@ export function walkers(
         room = r.radius + 0.3,
         square = dx * dx + dz * dz;
       if (square >= room * room || r.of === w || !square) continue;
+      if (w.circle && (r.of === w.circle || w.circle.includes(r.of as Walker))) continue;
+      // Those who go together walk close to each other.
+      const theirs = (r.of as Walker | undefined)?.mate;
+      if (mate ? r.of === mate || theirs === mate : theirs === w) continue;
       const d = Math.sqrt(square);
       // Two who meet pass each other on the right.
       const ux = dx / d + s * -0.35 * (pace ? 1 : 0),
@@ -192,12 +211,13 @@ export function walkers(
     }
     w.x = home[0] + w.dx;
     w.z = home[1] + w.dz;
+    w.went = w.fright > 0 ? 0 : pace;
     w.heading += turnBetween(w.heading, way) * ease(flee ? 14 : 7, dt);
     if (flee) go(w, "run");
     else if (pace > 0.1) go(w, "walk");
     // A short pause in one's stride is no stop.
-    else if (w.waits > 0.25 || w.stays || w.fright > 0) go(w, "idle");
-    w.gone += w.move === "idle" ? dt : w.move === "run" ? 4.6 * dt : pace * dt;
+    else if (w.waits > 0.25 || w.stays || w.fright > 0) go(w, w.fright > 0 ? "idle" : w.rest);
+    w.gone += w.move === "run" ? 4.6 * dt : w.move === "walk" ? pace * dt : dt;
   }
 
   return {
@@ -237,12 +257,16 @@ export function walkers(
         waits: 0,
         fright: 0,
         stays: false,
+        rest: "idle",
+        abreast: 0,
+        behind: 0,
+        went: 0,
       };
       all.add(w);
       return w;
     },
     /** Someone who waits at one place. */
-    post(slot: number, who: number, [x, z]: Point, heading: number) {
+    post(slot: number, who: number, [x, z]: Point, heading: number, rest: Move = "idle") {
       const c = Math.cos(heading),
         s = -Math.sin(heading);
       const spot: Footway = {
@@ -260,16 +284,34 @@ export function walkers(
       w.stays = true;
       w.side = 0;
       [w.hx, w.hz] = [w.x, w.z] = [x, z];
-      w.move = w.before = "idle";
+      w.move = w.before = w.rest = rest;
       return w;
     },
-    leave: (w: Walker) => void all.delete(w),
+    /** Someone who walks along with another one. */
+    join(slot: number, who: number, mate: Walker, abreast: number, behind: number) {
+      const w = this.add(slot, who, mate.way, mate.s, mate.back);
+      const c = Math.cos(mate.heading),
+        s = -Math.sin(mate.heading);
+      Object.assign(w, { mate, abreast, behind, side: mate.side - abreast });
+      w.hx = w.x = mate.x + s * abreast - c * behind;
+      w.hz = w.z = mate.z - c * abreast - s * behind;
+      return w;
+    },
+    /** Makes one circle of people who stand and talk. */
+    gather(circle: readonly Walker[]) {
+      for (const w of circle) w.circle = circle;
+    },
+    leave(w: Walker) {
+      all.delete(w);
+      for (const o of all) if (o.mate === w) all.delete(o);
+    },
     /**
      * Everyone goes on for a moment. `street` is what moves or stands there, and `threats` what
      * comes at people.
      */
     advance(dt: number, clock: number, street: Round[], threats: Round[]) {
-      const rounds = [...street, ...[...all].map(partOf)];
+      const circles = new Set([...all].flatMap(({ circle }) => (circle ? [circle] : [])));
+      const rounds = [...street, ...[...all].map(partOf), ...[...circles].map(roundOf)];
       for (const w of all) step(w, dt, clock, rounds, threats);
     },
   };
@@ -284,6 +326,13 @@ const partOf = (w: Walker): Round => ({
   vz: 0,
   of: w,
 });
+/** The ground that people who talk take up together. */
+const roundOf = (circle: readonly Walker[]): Round => {
+  const x = circle.reduce((sum, w) => sum + w.x, 0) / circle.length,
+    z = circle.reduce((sum, w) => sum + w.z, 0) / circle.length;
+  const radius = Math.max(...circle.map((w) => Math.hypot(w.x - x, w.z - z))) + 0.2;
+  return { x, z, radius, vx: 0, vz: 0, of: circle };
+};
 /** What drivers see of a walker: where they are, and on the road also where they will be. */
 export function seenAs(w: Walker): Round[] {
   const c = Math.cos(w.heading) * w.pace,

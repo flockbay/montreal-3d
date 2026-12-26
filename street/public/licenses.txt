@@ -107,10 +107,11 @@ https://www.blenderkit.com/asset-gallery-detail/e8511e0b-555f-471a-8e72-8dd2a64c
 "Tesla Model 3" by 7K Studio
 https://www.blenderkit.com/asset-gallery-detail/1fc56739-2fd9-447e-b2c1-fee5d9e276b7/
 
-People and cyclists: Microsoft Rocketbox avatars and motions, MIT License. Sixteen of
-them, simplified, with smaller pictures and a riding pose made by this project. The one who gets
-out of the car, Male_Adult_20, and the captured motions of everyone (idle, walk, jog, sprint, in and
-out of a car) come from the same library.
+People, cyclists and dogs: Microsoft Rocketbox avatars and motions, MIT License. Forty people and
+two dogs, simplified, with smaller pictures, and Male_Adult_20, who gets out of the car. The captured
+motions of everyone (idle, walk, jog, sprint, talk, wait, phone, sit, in and out of a car) come from
+the same library. The riding pose, the gait of the dogs, the dyes of the clothes, the winter coats,
+the hats and what people carry or push were made by this project.
 Copyright (c) 2020 Microsoft Corporation.
 https://github.com/microsoft/Microsoft-Rocketbox
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software

@@ -4,6 +4,17 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="street-people"></a>
+## 2026-12-25 | Can the people of the street hold up close, and differ, at the cost of the old crowd?
+
+Forty Rocketbox people replace sixteen, from children to elders, each with a pose of their own worked out on the page, so that hands can meet: a child holds the hand of the adult, a stroller has its handle held, a leash runs from wrist to collar ([`bearing.ts`](street/app/villeray/bustle/bearing.ts)). A number decides who someone is: gait, height, girth, dyes, and in winter coat, boots, gloves, tuque and scarf ([`persona.ts`](street/app/villeray/bustle/persona.ts)). They talk in small circles, wait for the bus, sit on stairs and park benches, and lead two kinds of dogs.
+
+- *Outcome.* Looked at from three metres in summer and winter, on a desktop and at 390 px. Moving 56 people takes 0.2 ms at the median and 1.4 ms at p95 on the mini. The pictures and shapes weigh 4.0 MB for a desktop and 2.6 MB for a phone, loaded once someone drives.
+- *Counterexample.* Greying every elder painted a grey patch on a bald man and grey strands on a blond head. The dark hair painted on the scalp is now told from skin, and fair heads keep their colour.
+- *Lesson.* Dyes, coats and belongings on few bodies gave more variety for each megabyte than more bodies would. A look from three metres in the real street found what line-ups in an empty scene did not: feet that hung above a stair, and a walker who squeezed through a conversation.
+- *Limits.* Coats are the body made thicker, so a long skirt under one stays narrow. There is no wheelchair: the library has no motion for it. The gait of the dogs is drawn, not recorded. The mix of people is a judgement, not a census.
+- *Next test.* Someone who lives in Villeray looks at ten people and says who does not belong.
+
 <a id="on-foot"></a>
 ## 2026-12-25 | Can the driver get out, walk about and take any parked car, without a pop or a sliding foot?
 

@@ -20,18 +20,21 @@ import { winterStreets } from "./winterStreets";
 import { carShade } from "./driving/shade";
 import type { Pile } from "./driving/pile";
 import type { Ride } from "./driving/ride";
+import type { Seat } from "./bustle/seats";
 import { bustle, usual, type Bustle } from "./bustle/bustle";
 import { bicycles } from "./bustle/bicycles";
 import { walkLeft } from "./bustle/lights";
 import type { Passer } from "./driving/passing";
-import { crowd, type Crowd } from "./bustle/crowd";
-import { hero, type Hero, type Person } from "./bustle/folk";
+import { company, hero, type Company, type Dress, type Hero, type Person } from "./bustle/folk";
 import { signalLamps } from "./bustle/lamps";
 import type { DrivenTown } from "./driving/town";
 import { light, tumble, type Light, type Spot } from "./driving/loose";
 import type { Body } from "./driving/car";
 import { bikeShare } from "./stations";
 import { crowds, onGround } from "./stationPlan";
+
+/** What the player puts on when it snows. */
+const parka: Dress = { coat: [0.03, 0.045, 0.06, 0.028], quilted: true, warm: true };
 
 export type Life = Outfit &
   Surface & {
@@ -83,7 +86,7 @@ export function streetLife(
     shade = carShade(64);
   // The traffic and the people, who only go about while someone plays.
   let about: Bustle | undefined,
-    folk: Crowd | undefined,
+    folk: Company | undefined,
     // The one whom the player moves on foot, and where they are.
     star: Hero | undefined,
     self: Person | undefined,
@@ -309,13 +312,13 @@ export function streetLife(
     group.add(one);
     one.visible = false;
     star = one;
-    const mine = await crowd(phone, signal);
+    const mine = await company(phone, one.moves, signal);
     await poised(mine);
     signal.throwIfAborted();
     group.add(mine);
     mine.visible = playing;
     folk = mine;
-    about?.populateWith(mine.models);
+    about?.populateWith(mine.shapes);
   }
   return Object.assign(group, {
     /** Where racks and rented bicycles stand. */
@@ -374,7 +377,14 @@ export function streetLife(
       return before - flying.length;
     },
     /** Fills the streets around a place with traffic and people, who then go about by themselves. */
-    async wake(town: DrivenTown, x: number, z: number, car: number) {
+    async wake(
+      town: DrivenTown,
+      x: number,
+      z: number,
+      car: number,
+      /** Where people can sit within so many metres. */
+      seats: (x: number, z: number, room: number) => readonly Seat[],
+    ) {
       if (!cars || !solid || playing) return;
       if (!about) {
         about = bustle(
@@ -386,6 +396,7 @@ export function streetLife(
           () => snow.value > 0.5,
           Math.random,
           onGround,
+          seats,
         );
         const lit = signalLamps(about.turns.values(), kerb, phone ? 40 : 60);
         lit.visible = false;
@@ -502,8 +513,8 @@ export function streetLife(
       const figures = about.figures();
       beneath.set([
         ...near.map((row) => underCar(row, strength)),
-        ...figures.map(({ x, y, z, heading, riding }) =>
-          riding
+        ...figures.map(({ x, y, z, heading, move }) =>
+          move === "ride"
             ? [x, y, z, heading, 0.8, 0.02, 0, 0, 0.45 * strength, 0.16]
             : [x, y, z, heading, 0.17, 0.13, 0, 0, 0.6 * strength, 0.2],
         ),
@@ -511,10 +522,13 @@ export function streetLife(
           ? [[who.x, who.y, who.z, who.heading, 0.17, 0.13, 0, 0, 0.6 * strength, 0.2] as Contact]
           : []),
       ]);
-      folk?.draw(figures, eye, seen, sun);
+      folk?.draw(figures, about.dogs(), dt, eye, seen, sun);
       if (star) {
         star.visible = Boolean(who);
-        if (who) star.draw([who], eye, seen, sun);
+        if (who) {
+          who.dress = snow.value > 0.5 ? parka : undefined;
+          star.draw([who], eye, seen, sun);
+        }
       }
       bikesAbout.draw(folk ? about.bicycles() : []);
       lamps!.show(x, z, phone ? 85 : 125, about.clock());
