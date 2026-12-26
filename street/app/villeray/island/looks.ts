@@ -422,7 +422,7 @@ export function crowns(tile: Tile, level: (x: number, z: number) => number, snow
       shader.fragmentShader
         .replace("#include <color_fragment>", `#include <color_fragment>
           float grain = 1. - smoothstep( .05, .25, length( fwidth( leaf ) ) );
-          float clump = patchy( leaf.xy * 4.7 + leaf.z * 2.3 ) * .5 + patchy( leaf.zy * 9.1 + leaf.x * 5.3 ) * .5;
+          float clump = .5 + 1.5 * ( ( patchy( leaf.xy * 5.1 + leaf.z * 2.3 ) + patchy( leaf.zy * vec2( 6.3, -6.3 ) + leaf.x * 3.7 ) + patchy( leaf.xz * 7.9 - leaf.y * 4.1 ) ) / 3. - .5 );
           float leaves_ = patchy( leaf.xz * 1.1 + leaf.y * .7 ) * .5 + patchy( leaf.xy * 2.9 + leaf.z ) * .5;
           leaves_ = mix( leaves_, clamp( .1 + leaves_ * .4 + ( clump - .5 ) * 2.2 + .3, 0., 1.25 ), grain * .8 );
           bool trunk = wood > .99;

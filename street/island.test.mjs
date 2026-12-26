@@ -163,3 +163,10 @@ test("what stands along the streets steps aside with the quarter it stands in", 
   const [[start, count]] = shownParts(shape.parts, new Set([5]));
   for (let k = start; k < start + count; k++) assert.ok(shape.position[shape.index[k] * 4] * shape.scale[0] < 262);
 });
+
+test("no pillar stands on a roadway", () => {
+  const all = decks(tile, near),
+    box = Int16Array.of(0, 5120, 5120, 0),
+    under = decks({ ...tile, roadRings: Uint16Array.of(4), roadX: box, roadZ: Int16Array.of(0, 0, 5120, 5120) }, near);
+  assert.ok(under.index.length < all.index.length);
+});

@@ -556,6 +556,26 @@ def sides(shapes, roads):
     return np.split(face, np.cumsum(count)[:-1])
 
 
+def over_neighbours(shapes, faces, tall):
+    """Walls that rise well above the building beside them are seen, and have windows."""
+    count = np.array([len(f) for f in faces])
+    owner, face = np.repeat(np.arange(len(shapes)), count), np.concatenate(faces)
+    blank = np.flatnonzero(face == BLANK)
+    starts = np.r_[0, np.cumsum(count)]
+    ring = [sh.get_coordinates(s) for s in sh.get_exterior_ring(shapes)]
+    k = owner[blank]
+    p = np.array([ring[i][c] for i, c in zip(k, blank - starts[k])]).reshape(-1, 2)
+    q = np.array([ring[i][c + 1] for i, c in zip(k, blank - starts[k])]).reshape(-1, 2)
+    way = (q - p) / np.maximum(np.hypot(*(q - p).T), 1e-9)[:, None]
+    a, b = sh.STRtree(shapes).query(sh.points((p + q) / 2 + 0.5 * np.column_stack([way[:, 1], -way[:, 0]])), predicate="within")
+    other = k[a] != b
+    beside = np.zeros(len(blank))
+    np.maximum.at(beside, a[other], tall[b[other]])
+    seen = (beside < 0.6 * tall[k]) & (tall[k] - beside > 6)
+    face[blank[seen]] = YARD
+    return np.split(face, starts[1:-1])
+
+
 def belongs(shapes, areas):
     """The quarter that holds the middle of each shape, and another one that its outline touches. 0 for none."""
     tree = sh.STRtree(areas)
@@ -642,6 +662,9 @@ def build():
             })  # fmt: skip
     found = pd.DataFrame(rows)
     found["of"] = found["of"].fillna(-1).astype(int)
+    base = np.flatnonzero(found["of"] < 0)
+    opened = over_neighbours(found["shape"].values[base], found["faces"].values[base], found["tall"].values[base])
+    found["faces"] = found["faces"].where(found["of"] >= 0, pd.Series(opened, index=base, dtype=object))
     found["shape"] = sh.to_wkb(found["shape"].values)
     OUT.write_bytes(pickle.dumps(found, 4))
     print(len(found), "bodies", Counter(KINDS[k] for k in found["kind"]), "measured", found["measured"].mean())

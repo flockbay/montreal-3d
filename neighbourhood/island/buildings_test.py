@@ -85,6 +85,13 @@ class Buildings(unittest.TestCase):
         self.assertEqual(b.with_shops(homes, sh.points([(12, 5), (30, 5), (45, 12)])).tolist(), [False, True, True])
         self.assertEqual(b.with_shops(homes, sh.points(np.empty((0, 2)))).tolist(), [False] * 3)
 
+    def test_a_tower_has_windows_above_the_house_beside_it(self):
+        homes = sh.orient_polygons(np.array([sh.box(0, 0, 10, 10), sh.box(10, 0, 20, 10), sh.box(20, 0, 30, 10)]), exterior_cw=False)
+        faces = b.sides(homes, np.array([sh.box(0, -20, 30, -10)]))
+        self.assertEqual([(f == b.BLANK).sum() for f in faces], [1, 2, 1])
+        seen = b.over_neighbours(homes, faces, np.array([30.0, 8, 9]))
+        self.assertEqual([(f == b.BLANK).sum() for f in seen], [0, 2, 1])
+
     def test_owner_and_neighbour_quarter(self):
         areas = np.array([sh.box(0, 0, 100, 100), sh.box(100, 0, 200, 100)])
         home, touch = b.belongs(np.array([sh.box(90, 0, 104, 10), sh.box(20, 0, 30, 10), sh.box(-9, 0, 2, 5)]), areas)
