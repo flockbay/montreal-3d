@@ -1,4 +1,6 @@
 import * as T from "three";
+import { standsOut } from "./folds.ts";
+import { sidewalkRise } from "./slabs.ts";
 import type { ZoneOutline } from "./zone.ts";
 
 // Metres that the wall stands high, and that its light lies on the ground on either side.
@@ -15,7 +17,7 @@ const tall = 15,
 export function wallShape(
   { outline }: Pick<ZoneOutline, "outline">,
   ground: (x: number, z: number) => number,
-  stretch = 12,
+  stretch = 6,
 ) {
   const n = outline.length;
   const way = outline.map(([x, z], i) => {
@@ -58,6 +60,21 @@ export function wallShape(
       run.push(along, (along += long / parts));
     }
   });
+  // Where the ground folds inside a piece, both its ends rise, along with the piece beside it.
+  const pieces = run.length / 2;
+  const rises = Array.from({ length: pieces }, (_, i) => {
+    const corner = (end: number, k: number) => {
+      const side = (k - 1) * spill,
+        [x, z, u, v] = [ends, outs].flatMap((list) => list.slice(4 * i + 2 * end, 4 * i + 2 * end + 2));
+      return [x + u * side, (end ? lowB : lowA)[3 * i + k], z + v * side] as [number, number, number];
+    };
+    return Math.max(...[0, 1].map((k) => standsOut([corner(0, k), corner(0, k + 1), corner(1, k), corner(1, k + 1)], ground)));
+  });
+  for (let i = 0; i < pieces; i++)
+    for (let k = 0; k < 3; k++) {
+      lowA[3 * i + k] += Math.max(rises[i], rises[(i + pieces - 1) % pieces]);
+      lowB[3 * i + k] += Math.max(rises[i], rises[(i + 1) % pieces]);
+    }
   const shape = new T.InstancedBufferGeometry();
   // How far along the stretch, to which side, and how high. What lies on the ground is below zero.
   shape.setAttribute(
@@ -114,10 +131,9 @@ export function zoneWall(
     blending: T.CustomBlending,
     blendSrc: T.OneFactor,
     blendDst: T.OneMinusSrcAlphaFactor,
-    // Its glow lies on the street and has to show on the raised sidewalks too.
     polygonOffset: true,
     polygonOffsetFactor: -2,
-    polygonOffsetUnits: -60,
+    polygonOffsetUnits: -8,
     vertexShader: `
       uniform float high, map, pixel;
       attribute vec4 ends, outs; attribute vec2 run; attribute vec3 lowA, lowB;
@@ -132,7 +148,7 @@ export function zoneWall(
         float wide = mix( ${spill.toFixed(1)}, max( .4, away * pixel * ${line.toFixed(1)} ), map );
         float up = max( 0., position.z ) * high;
         on = vec2( mix( run.x, run.y, position.x ), up );
-        spot = vec3( at.x + out_.x * side * wide, ( side < -.5 ? low.x : side > .5 ? low.z : low.y ) + up + mix( .05, .3 + wide * .12, map ) * lies, at.y + out_.y * side * wide );
+        spot = vec3( at.x + out_.x * side * wide, ( side < -.5 ? low.x : side > .5 ? low.z : low.y ) + up + mix( ${(sidewalkRise + 0.03).toFixed(3)}, .3 + wide * .12, map ) * lies, at.y + out_.y * side * wide );
         gl_Position = projectionMatrix * viewMatrix * vec4( spot, 1. );
         // Stretches too far away to be seen are not drawn at all.
         if ( map < .01 && distance( cameraPosition.xz, ( a + b ) * .5 ) > ${(limit + 12).toFixed(1)} ) gl_Position = vec4( 2., 2., 2., 1. );

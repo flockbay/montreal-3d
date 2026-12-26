@@ -172,10 +172,9 @@ export function winterStreets(
   const slush = new T.MeshLambertMaterial({
     transparent: true,
     depthWrite: false,
-    // Between its steps the ground may stand out by a centimetre.
     polygonOffset: true,
     polygonOffsetFactor: -2,
-    polygonOffsetUnits: -40,
+    polygonOffsetUnits: -10,
   });
   slush.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, scans);
