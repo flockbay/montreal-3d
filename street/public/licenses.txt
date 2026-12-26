@@ -198,6 +198,8 @@ https://creativecommons.org/publicdomain/zero/1.0/
 "Footsteps_Mountain_Boots_Snow_Walk_Mono.wav" https://freesound.org/s/613849/
 "wood breaking.aiff" https://freesound.org/s/109359/
 "bushhit.wav" https://freesound.org/s/106113/
+"Crickets during the night, close to the beach in Mexico" https://freesound.org/s/479041/
+(crickets: low and high tones cut, in two files of their own)
 
 Voices, falls and bicycles
 Freesound, CC0 1.0 (public domain), checked on the page of each recording on 25 December 2026.

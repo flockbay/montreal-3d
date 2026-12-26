@@ -30,6 +30,9 @@ import type { Passer } from "./driving/passing";
 import { crowd, type Crowd } from "./bustle/crowd";
 import { company, hero, type Company, type Dress, type Hero, type Person } from "./bustle/folk";
 import { signalLamps } from "./bustle/lamps";
+import { aimBeams, carLights, type Lit } from "./carLights";
+import { cityLamps, type CityLamps, type Spill } from "./cityLamps";
+import { abroad } from "./hours";
 import { covers, type DrivenTown } from "./driving/town";
 import { light, lightThings, tumble, type Light, type Spot, type StreetThing } from "./driving/loose";
 import type { Body } from "./driving/car";
@@ -103,8 +106,13 @@ export function streetLife(
     self: Person | undefined,
     lamps: ReturnType<typeof signalLamps> | undefined,
     playing = false;
-  const many = usual(phone),
-    bikesAbout = bicycles(many.bicycles);
+  const most = usual(phone),
+    many = { ...most },
+    beams = carLights(80, snow);
+  let lit: CityLamps | undefined,
+    spilled: Spill[] = [];
+  beams.visible = false;
+  const bikesAbout = bicycles(most.bicycles);
   bikesAbout.visible = false;
   beneath.visible = shade.visible = false;
   // Where a walker was set down, and what is kept out of that first picture.
@@ -388,6 +396,8 @@ export function streetLife(
     signal.throwIfAborted();
     pave(life.islands, life.gaps);
     road.setPaint(painted);
+    lit = cityLamps(life.lamps, ground, sidewalkRise);
+    lit.spill(spilled);
     await mirror.first;
     const parts = [
       cars,
@@ -399,6 +409,8 @@ export function streetLife(
       shade,
       winter,
       bikesAbout,
+      beams,
+      lit,
     ];
     await Promise.all(parts.map(poised));
     signal.throwIfAborted();
@@ -428,6 +440,8 @@ export function streetLife(
     star?.dispose();
     lamps?.dispose();
     bikesAbout.dispose();
+    beams.dispose();
+    lit?.dispose();
   });
   /** Fetches the one whom the player moves, and then the people, the first time that someone plays. */
   async function invite() {
@@ -541,19 +555,19 @@ export function streetLife(
       Object.assign(last, { x, z, car });
       if (!about) live();
       if (!lamps) {
-        const lit = signalLamps(about!.turns.values(), kerb, phone ? 40 : 60);
-        lit.visible = false;
-        lamps = lit;
-        await poised(lit);
+        const signals = signalLamps(about!.turns.values(), kerb, phone ? 40 : 60);
+        signals.visible = false;
+        lamps = signals;
+        await poised(signals);
         signal.throwIfAborted();
-        group.add(lit);
+        group.add(signals);
         invite().catch((e) => {
           if (!signal.aborted) console.warn("People unavailable", e);
         });
       }
       playing = true;
       about!.start(x, z, car);
-      lamps!.visible = bikesAbout.visible = true;
+      lamps!.visible = bikesAbout.visible = beams.visible = true;
       if (folk) folk.visible = true;
     },
     /** The recordings and the shape of the one whom the player moves, once they are there. */
@@ -607,7 +621,8 @@ export function streetLife(
       playing = false;
       about!.rest();
       cars!.steer(-1, []);
-      beneath.visible = shade.visible = bikesAbout.visible = false;
+      beneath.visible = shade.visible = bikesAbout.visible = beams.visible = false;
+      aimBeams();
       lamps!.visible = false;
       cars!.open(-1, 0);
       self = undefined;
@@ -624,7 +639,7 @@ export function streetLife(
       x: number,
       z: number,
       seen: Sight,
-      sun: T.Vector3,
+      { direction: sun, share }: { direction: T.Vector3; share: number },
       /** The cars that were hit and slide. */
       pile: Pile,
       /** The player, on foot or at the wheel. */
@@ -654,6 +669,7 @@ export function streetLife(
           return [row, halves[model], heights[model]];
         }),
         sun,
+        share,
       );
       const strength = 1 - 0.3 * snow.value;
       const figures = about.figures();
@@ -678,9 +694,36 @@ export function streetLife(
           star.draw([who], eye, seen, sun);
         }
       }
-      bikesAbout.draw(folk ? about.bicycles() : []);
+      const riders = folk ? about.bicycles() : [];
+      bikesAbout.draw(riders);
+      const own = ride?.footing;
+      const carLit = (row: Float32Array): Lit => {
+        const model = Math.floor(row[4]),
+          [long, wide] = halves[model];
+        const braking = row === own ? Boolean(ride!.helm.braking) : Math.floor(row[5] / 32) === 1;
+        return { x: row[0], y: row[1], z: row[2], heading: row[3], slope: row[6], long, wide, tall: heights[model], braking, own: row === own };
+      };
+      beams.draw([
+        ...going.map((n) => carLit(ride && n === ride.car ? ride.footing : (pile.awake.get(n)?.footing ?? fleet.row(n)))),
+        ...riders.map(({ x, y, z, heading, slope }): Lit => ({ x, y, z, heading, slope, long: 0.62, wide: 0, tall: 1.7, braking: false })),
+      ]);
+      aimBeams(own && carLit(own));
       lamps!.show(x, z, phone ? 85 : 125, about.clock());
       return honks.map(({ kind, slot, x, z }) => ({ id: slot, x, z, bell: kind === "bicycle" }));
+    },
+    /** The light that shop windows throw on the sidewalk. */
+    spill(rows: Spill[]) {
+      spilled = rows;
+      lit?.spill(rows);
+    },
+    /** Rolls out the light of the street lamps around the viewer. Says whether more of it shows. */
+    lightUp: (x: number, z: number, most: number) => lit?.follow(x, z, most) ?? false,
+    /** Fewer people and cars are about late at night. */
+    keepHours(hour: number) {
+      const share = abroad(hour);
+      many.cars = Math.round(most.cars * share.cars);
+      many.people = Math.round(most.people * share.people);
+      many.bicycles = Math.round(most.bicycles * share.bicycles);
     },
     setPaint(on: boolean) {
       painted = on;

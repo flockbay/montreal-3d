@@ -85,8 +85,8 @@ export function carShade(limit: number) {
   mesh.renderOrder = 4;
   mesh.name = "car shade";
   return Object.assign(mesh, {
-    /** Lays one under each of these cars, in the light of a sun in this direction. */
-    lay(cars: Shaded[], sun: T.Vector3) {
+    /** Lays one under each of these cars, in the light of a sun in this direction, as dark as its `share` of the light. */
+    lay(cars: Shaded[], sun: T.Vector3, share = 1) {
       const count = Math.min(limit, cars.length);
       const [spot, size, lie] = rows;
       for (let i = 0; i < count; i++) {
@@ -95,14 +95,16 @@ export function carShade(limit: number) {
         size.setXYZW(i, long, wide, tall, 0);
         lie.setXY(i, ahead, aside);
       }
-      sunward.value.copy(sun);
+      // A sun on the horizon would draw shadows without end.
+      sunward.value.copy(sun).setY(Math.max(sun.y, 0.12)).normalize();
+      material.opacity = 0.8 * share;
       for (const a of rows) {
         a.clearUpdateRanges();
         a.addUpdateRange(0, count * a.itemSize);
         a.needsUpdate = true;
       }
       shape.instanceCount = count;
-      mesh.visible = count > 0;
+      mesh.visible = count > 0 && share > 0.03;
     },
   });
 }

@@ -404,7 +404,14 @@ export function printMaterial(map: T.Texture) {
   const m = new T.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
   m.onBeforeCompile = (s) => {
     s.vertexShader = "attribute float glow; varying float lit;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nlit=glow;");
-    s.fragmentShader = "varying float lit;\n" + s.fragmentShader.replace("#include <aomap_fragment>", evenLight).replace("#include <opaque_fragment>", "outgoingLight=mix(outgoingLight,diffuseColor.rgb*lit,min(1.,lit));\n#include <opaque_fragment>");
+    s.fragmentShader = "varying float lit;\n" + s.fragmentShader.replace("#include <aomap_fragment>", evenLight).replace("#include <opaque_fragment>", `outgoingLight=mix(outgoingLight,diffuseColor.rgb*lit*mix(1.,.75,nightNow.y),min(1.,lit));
+    // Most boards have a lamp over them or a tube inside, until the shop closes.
+    if (nightNow.x>0.) {
+      vec3 spot_=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+      float own=cityDice(floor(spot_.xz/7.));
+      outgoingLight+=diffuseColor.rgb*nightNow.x*step(own,.8)*mix(.05,.55,shopOpen(cityDice(floor(spot_.zx/9.))));
+    }
+    #include <opaque_fragment>`);
   };
   return m;
 }

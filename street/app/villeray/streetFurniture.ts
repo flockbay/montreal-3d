@@ -13,6 +13,7 @@ import {
 } from "./parkingSigns";
 import type { Chore } from "./chores.ts";
 import { easel } from "./pictures.ts";
+import { beaded } from "./weathered.ts";
 type Elevation = (x: number, z: number) => number;
 
 export function network(routes: Route[], elevation: Elevation) {
@@ -65,7 +66,7 @@ export function signSheet() {
     looks: {
       board: new T.MeshStandardMaterial({ color: "#a4aeb3", roughness: 0.66 }),
       post: new T.MeshStandardMaterial({ color: "#90999c" }),
-      face: new T.MeshBasicMaterial({ map: texture, alphaTest: 0.5 }),
+      face: beaded(new T.MeshLambertMaterial({ map: texture, alphaTest: 0.5 })),
     },
   };
 }
