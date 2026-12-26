@@ -60,6 +60,19 @@ export function floors(ground: (x: number, z: number) => number) {
         if (f[0] > y + step && f[1] < y + headroom && under(f, x, z, 0.12)) return true;
       return false;
     },
+    /** How much of a line is free before it meets a floor from above or below. */
+    open(from: readonly [number, number, number], to: readonly [number, number, number]) {
+      const [dx, dy, dz] = to.map((v, i) => v - from[i]);
+      const parts = Math.ceil(Math.hypot(dx, dy, dz) / 0.2);
+      for (let k = 1; k <= parts; k++) {
+        const t = k / parts,
+          [x, y, z] = [from[0] + dx * t, from[1] + dy * t, from[2] + dz * t],
+          [low, high] = [Math.min(y, y - dy / parts), Math.max(y, y - dy / parts)];
+        for (const f of at(x, z) ?? [])
+          if (f[1] - 0.12 < high && f[0] + 0.12 > low && under(f, x, z, 0.1)) return (k - 1) / parts;
+      }
+      return 1;
+    },
   };
 }
 export type Floors = ReturnType<typeof floors>;

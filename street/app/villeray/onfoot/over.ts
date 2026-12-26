@@ -7,6 +7,8 @@ import { paces } from "./stroll.ts";
 export type Clearing = {
   clear(x: number, z: number, room: number): Point;
   sight(from: Point, to: Point): number;
+  /** How much of a line is free of the floors above and below it. */
+  open?(from: readonly [number, number, number], to: readonly [number, number, number]): number;
 };
 type Walked = { x: number; y: number; z: number; heading: number; pace: number };
 /** Behind the shoulder, or through the eyes. */
@@ -107,7 +109,9 @@ export function overShoulder(
       const flat = far * Math.cos(tilt);
       const spot = world.clear(px - c * flat, pz - s * flat, 0.25);
       const seen = world.sight([me.x, me.z], spot);
-      const free = seen < 1 ? Math.max(0.12, seen - 0.08) : 1;
+      // Porches and balconies hang over some places.
+      const under = world.open?.([me.x, py, me.z], [spot[0], py + Math.sin(tilt) * far + 0.12, spot[1]]) ?? 1;
+      const free = Math.min(seen < 1 ? Math.max(0.12, seen - 0.08) : 1, under < 1 ? Math.max(0.12, under) : 1);
       share = free < share ? free : share + (free - share) * ease(4, dt);
       const x = me.x + (spot[0] - me.x) * share,
         z = me.z + (spot[1] - me.z) * share;

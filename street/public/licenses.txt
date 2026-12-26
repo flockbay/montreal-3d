@@ -135,10 +135,11 @@ https://www.blenderkit.com/asset-gallery-detail/f8037b7d-3110-4010-bad6-5e437c1d
 "VolksWagen Beetle" by Rodrigo Marini
 https://www.blenderkit.com/asset-gallery-detail/e8a58537-3114-4962-a5c5-60fdb0346f1c/
 
-People and cyclists: Microsoft Rocketbox avatars and motions, MIT License. Sixteen of
-them, simplified, with smaller pictures and a riding pose made by this project. The one who gets
-out of the car, Male_Adult_20, and the captured motions of everyone (idle, walk, jog, sprint, in and
-out of a car) come from the same library.
+People, cyclists and dogs: Microsoft Rocketbox avatars and motions, MIT License. Forty people and
+two dogs, simplified, with smaller pictures, and Male_Adult_20, who gets out of the car. The captured
+motions of everyone (idle, walk, jog, sprint, talk, wait, phone, sit, in and out of a car) come from
+the same library. The riding pose, the gait of the dogs, the dyes of the clothes, the winter coats,
+the hats and what people carry or push were made by this project.
 Copyright (c) 2020 Microsoft Corporation.
 https://github.com/microsoft/Microsoft-Rocketbox
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software
