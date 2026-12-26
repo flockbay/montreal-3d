@@ -3,14 +3,14 @@
  * The map keeps the length of every bay, so a kind only takes models that fit the same bay.
  */
 export const mix: Record<string, Record<string, number>> = {
-  hatch: { hatch: 73, micra: 26.5, beetle: 0.5 },
+  hatch: { hatch: 73, micra: 26.3, beetle: 0.7 },
   sedan: { sedan: 34, civic: 26, camry: 20, tesla: 13, executive: 5.5, coupe: 1, fastback: 0.35, supercar: 0.15 },
   crossover: { crossover: 40, tucson: 29, escape: 24, "coupe-suv": 7 },
   suv: { suv: 88, offroad: 12 },
   minivan: { minivan: 100 },
   pickup: { pickup: 80, oldpickup: 20 },
   van: { van: 60, cargo: 40 },
-  citycar: { citycar: 75, micra: 24, beetle: 1 },
+  citycar: { citycar: 75, micra: 25 },
 };
 /** How many of a thousand cars on the road are one of these instead. None of them fits a bay. */
 export const onTheRoad: Record<string, number> = {

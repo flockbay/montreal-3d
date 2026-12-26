@@ -40,9 +40,14 @@ const budgets = {
   hero: [10500, 1400, 4600, 2700],
   phone: [6200, 900, 1800, 1400],
   near: [3100, 400, 500, 800],
+  // For a phone, those that come later are lighter: it has little room beside the first ones.
+  pocket: [4300, 700, 1000, 1100],
+  beside: [2100, 300, 300, 600],
   middle: [1200, 0, 0, 16],
   far: [650, 0, 0, 8],
 };
+/** The same for one that is drawn with few large faces, most of which it keeps. */
+const coarse = { ...budgets, hero: [9000, 3600, 4600, 2700], phone: [6500, 3000, 1800, 1400], near: [4200, 400, 500, 640], pocket: [5500, 2600, 1000, 1000], beside: [2600, 400, 300, 560] };
 const start = performance.now();
 const told = (what) => process.stderr.write(`${((performance.now() - start) / 1000).toFixed(0)} s ${what}\n`);
 const [folder, ...only] = process.argv.slice(2);
@@ -171,6 +176,27 @@ function joined(meshes) {
     v += m.kinds.length;
   }
   return out;
+}
+
+/** Without the loose sheets that are smaller than this every way. */
+function cleared(mesh, least) {
+  const count = mesh.index.length / 3,
+    places = new Float32Array(count * 9);
+  mesh.index.forEach((i, n) => places.set(mesh.points.subarray(i * 3, i * 3 + 3), n * 3));
+  const sheet = sheets(places, count),
+    ends = new Map();
+  for (let t = 0; t < count; t++) {
+    if (!ends.has(sheet[t])) ends.set(sheet[t], [9, 9, 9, -9, -9, -9]);
+    const own = ends.get(sheet[t]);
+    for (let k = 0; k < 9; k++) {
+      own[k % 3] = Math.min(own[k % 3], places[t * 9 + k]);
+      own[(k % 3) + 3] = Math.max(own[(k % 3) + 3], places[t * 9 + k]);
+    }
+  }
+  return some(mesh, (t, kind) => {
+    const own = ends.get(sheet[t]);
+    return kind === parts.red || Math.max(own[3] - own[0], own[4] - own[1], own[5] - own[2]) >= least;
+  });
 }
 
 /** Fewer triangles. Seams between parts stay closed and creases stay sharp. */
@@ -463,6 +489,8 @@ function source(model) {
   const middle = [(low[0] + high[0]) / 2, low[1], (wide[0] + wide[1]) / 2];
   for (let i = 0; i < n * 9; i++) points[i] = (points[i] - middle[i % 3]) * grow;
   if (model.badge) unbadged({ points, kind, owners, triangles: n }, head.objects.indexOf(model.badge.object), model.badge.wide);
+  // Red marks the back. Such lamps farther ahead are amber on the road.
+  for (let i = 0; i < n * 3; i++) if ((kind[i] === parts.red || kind[i] === parts.bulb) && points[i * 3] > 0) kind.fill(parts.amber, i - (i % 3), i - (i % 3) + 3);
   const plane = mirrorPlane(points, kind);
   for (let i = 2; i < n * 9; i += 3) points[i] -= plane;
   const car = { points, normals, kind, owners, triangles: n };
@@ -772,7 +800,7 @@ function roofLamp([x, y]) {
 // ---------------------------------------------------------------- the simplest car
 
 /** A body and a cabin of plain faces, as wide and as high as the model. */
-function blocks(mesh, length, height, box) {
+function blocks(mesh, length, box) {
   const { points, kinds } = mesh;
   const each = (f) => {
     for (let i = 0; i < kinds.length; i++)
@@ -782,12 +810,13 @@ function blocks(mesh, length, height, box) {
   const tops = xs.map((at) => {
     let top = 0;
     each((x, y, z, k) => {
-      if (Math.abs(x - at) < 0.16 && Math.abs(z) < 0.6 && k !== parts.taxi) top = Math.max(top, y);
+      if (Math.abs(x - at) < 0.16 && Math.abs(z) < 0.6 && k !== parts.taxi && k !== parts.beacon) top = Math.max(top, y);
     });
     return top;
   });
-  const roof = xs.filter((_, i) => tops[i] > height * 0.93);
-  const belt = height * (box ? 0.93 : 0.62);
+  const height = Math.max(...tops);
+  const roof = xs.filter((_, i) => tops[i] > height * (box ? 0.85 : 0.93));
+  const belt = height * (box ? 0.85 : 0.62);
   // The cabin is what rises above the belt without a break around the roof.
   const reach = (step) => {
     let i = xs.indexOf(step < 0 ? roof[0] : roof.at(-1));
@@ -822,9 +851,10 @@ const grown = (value, grow) =>
       : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, grown(v, grow)]));
 /** Where a model goes that the street can begin without. */
 const lateIn = { "models.bin": "more.bin", "models-phone.bin": "more-phone.bin" };
-const files = { "models.bin": ["hero", "near", "middle", "far"], "models-phone.bin": ["phone", "near", "middle", "far"] };
+const early = { "models.bin": ["hero", "near", "middle", "far"], "models-phone.bin": ["phone", "near", "middle", "far"] };
+const lateFiles = { ...early, "models-phone.bin": ["pocket", "beside", "middle", "far"] };
 const packs = Object.fromEntries(
-  [...Object.keys(files), ...Object.values(lateIn)].map((name) => [name, { models: [], chunks: [], offset: 0 }]),
+  [...Object.keys(early), ...Object.values(lateIn)].map((name) => [name, { models: [], chunks: [], offset: 0 }]),
 );
 /** Adds a finished model to a pack. Its places count from its own first number. */
 function append(name, { head, chunks }, { later, phone = true }) {
@@ -970,7 +1000,7 @@ for (const model of models) {
   told(`skin of ${skin.index.length / 3}`);
   const plate = plated(built(shut), model.plate);
   const withLamp = (own) => (model.lamp ? joined([own, roofLamp(model.lamp)]) : own);
-  const sides = { hero: 56, phone: 32, near: 16 };
+  const sides = { hero: 56, phone: 32, near: 16, pocket: 24, beside: 14 };
   // What reaches as far as the tread belongs to no rim.
   const { points: spokes, index: ends } = open.wheel;
   const metal = some(
@@ -998,10 +1028,12 @@ for (const model of models) {
     return joined([error < 0.03 ? body : settled(body), trim]);
   };
   const level = (name) => {
-    const [half, own, inside, wheel] = budgets[name];
+    const [half, own, inside, wheel] = (model.coarse ? coarse : budgets)[name];
     const rough = name === "far" || name === "middle",
-      from = rough ? { ...shut, half: skin, own: some(shut.own, () => false), inside: some(shut.inside, () => false) } : open,
-      error = { hero: 0.006, phone: 0.012, near: 0.03, middle: 0.03, far: 0.06 }[name];
+      from = rough && model.coarse
+        ? { ...shut, half: cleared(shut.half, 0.3 / model.grow), own: cleared(shut.own, 0.3 / model.grow), inside: some(shut.inside, () => false) }
+        : rough ? { ...shut, half: skin, own: some(shut.own, () => false), inside: some(shut.inside, () => false) } : open,
+      error = { hero: 0.006, phone: 0.012, near: 0.03, pocket: 0.012, beside: 0.03, middle: 0.03, far: 0.06 }[name];
     return {
       ...from,
       half: shell(from.half, half, error, rough),
@@ -1011,8 +1043,9 @@ for (const model of models) {
       wheel: rough ? plainWheel(dense.wheel, raw.hub[1], wheel) : wheelOf(name, wheel, error),
     };
   };
-  const levels = Object.fromEntries(Object.keys(budgets).map((name) => [name, level(name)]));
-  const shape = blocks(built(shut), model.length, bounds.high, model.box);
+  const files = model.later ? lateFiles : early;
+  const levels = Object.fromEntries([...new Set(Object.values(files).flat())].map((name) => [name, level(name)]));
+  const shape = blocks(built(shut), model.length, model.box);
   for (const [file, names] of Object.entries(files)) {
     const pack = { chunks: [], offset: 0 };
     const head = {
@@ -1033,6 +1066,12 @@ for (const model of models) {
         l.open ??= Object.fromEntries(
           ["half", "own", "inside"].map((piece) => [piece, openness(l[piece], light)]),
         );
+        // A dark corner would shade the whole of a large face.
+        if (model.coarse)
+          for (const piece of ["half", "own"])
+            l.open[piece] = l.open[piece].map((v, i) =>
+              l[piece].kinds[i] === parts.paint || l[piece].kinds[i] === parts.coat ? Math.max(v, 0.75) : v,
+            );
         l.open.wheel ??= openness(copied(l.wheel, [0, 0.8, 0]), wheelLight);
         return Object.fromEntries(
           ["half", "own", "inside", "wheel"].map((piece) => [piece, stored(pack, l[piece], l.open[piece])]),
