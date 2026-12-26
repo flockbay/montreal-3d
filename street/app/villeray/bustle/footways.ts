@@ -14,6 +14,8 @@ export type Footway = {
 /** Ways on from a corner: a footway, whether it is walked from its end, and what has to follow. */
 export type Onward = { way: Footway; back: boolean; then?: Onward };
 
+/** Metres from the kerb to the middle of a usual sidewalk, and where else one can walk. */
+const usual = 1.1;
 const places = Array.from({ length: 14 }, (_, k) => 0.4 + k * 0.3);
 /** Metres without pavement that a sidewalk goes on after, like the mouth of a lane. */
 const mouth = 12;
@@ -87,8 +89,7 @@ export function footways(
     const step = (to - from) / n;
     const spot = (i: number, out: number) =>
       axisPoint(points, from + step * i, side * (kerb + out));
-    // The middle of a usual sidewalk, unless something stands there.
-    const usual = 1.1;
+    // The middle of the sidewalk, unless something stands there.
     const taken = (i: number, aside: number) => {
       const [x, z] = spot(i, usual + aside);
       return !paved(x, z) || !clear(x, z);
@@ -179,6 +180,11 @@ export function footways(
       if (apart(p, [x, z]) > 40) return;
       for (const { axis, end } of arms[node])
         for (const side of [1, -1] as const) {
+          // Most corners are too far off, whatever stands on their sidewalk.
+          const [points, right, left] = axes[axis];
+          const out = (side > 0 ? right : left) + usual;
+          const about = axisPoint(points, crossing(axis, end), side * out);
+          if (apart(about, [x, z]) > beside + short) continue;
           const id = corner(axis, end, side);
           const off = apart(endOf(id), [x, z]);
           if (off < beside && startingAt(id) && bare(path([endOf(id), [x, z]])) <= 1)
@@ -238,10 +244,12 @@ export function footways(
     painted.set(n, found);
     return found;
   }
-  /** The painted crosswalks that come within reach of a place. */
-  const paintedBy = (p: Point, reach: number) =>
+  /** The painted crosswalks that start beside a place. */
+  const paintedBy = (p: Point) =>
     crosswalks.flatMap((line, n) =>
-      line.some((q) => apart(p, q) < reach) ? (over(n) ?? []) : [],
+      [line[0], line[line.length - 1]].some((q) => apart(p, q) < beside)
+        ? (over(n) ?? [])
+        : [],
     );
 
   const beyonds = new Map<number, number | undefined>();
@@ -309,7 +317,7 @@ export function footways(
     const axis = id >> 2,
       end = ((id >> 1) & 1) as 0 | 1;
     const node = nodeOf(id);
-    const marked = paintedBy(nodes[node], 40);
+    const marked = paintedBy(endOf(id));
     for (const { ways } of marked) {
       const back = ways[ways.length - 1].ends[1] === id;
       if (back || ways[0].ends[0] === id) list.push(inLegs(ways, back));
