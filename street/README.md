@@ -78,6 +78,30 @@ A home without a drawing borrows one by type, width, storeys and year. An area w
 
 Villeray itself was gathered file by file, so the driver refuses it. To see what a change does to it, run one script into a folder of its own, which starts as a copy of `runs/district` (as `work`) and `public`: `BUILD_FOLDER=/tmp/compare python -m neighbourhood.lanes`.
 
+## The rest of the island
+
+Every building, street, park and bridge of the island in one light layer, without photographs. Its tiles are in
+`public/island/`, out of git: near (512 m), middle (2048 m) and one far file. `/island-look?at=x,z,range,angle,tilt`
+shows it alone in development, with `street`, `season=winter`, `hour=21`, `phone` and `detailed=17,32` for the quarters
+that have their own map.
+
+```sh
+uv venv --python 3.12 runs/areas/island/env
+uv pip install --python runs/areas/island/env/bin/python numpy scipy numba shapely rasterio pyogrio geopandas pandas pyproj opencv-python-headless osmium
+# Montreal.osm.pbf from download.bbbike.org goes to runs/areas/island/raw/montreal.osm.pbf
+for step in elevation openmap "land relief streets" buildings "land trees raised" tiles report; do
+  runs/areas/island/env/bin/python -m neighbourhood.island.${=step}
+done
+```
+
+The first step takes 40 minutes and 1 GB, because it downloads three elevation files for each of 33 boroughs and
+municipalities and deletes them. The others take eight minutes together. `report` counts buildings, measured heights and
+what is missing by place. When a neighbourhood joins `areas.json`, run `land relief` and `tiles` again: the light ground
+then ends at that neighbourhood's own heights (`ISLAND_AREAS` names another public folder to read them from).
+
+Who draws what is decided at run time by the numbers of the city's quarters, so a neighbourhood that appears only hides
+stretches of an index. `tiles.ts` and `shapes.ts` are pure and run in a worker. `looks.ts` holds the materials.
+
 ## Loading homes by area
 
 `npm run build` first runs `homes.mjs`, which divides `public/district/facades.bin` into what the viewer downloads. `homes.bin` has where every drawn home stands, its colours, shops and signs, and who borrows whose drawing. `shells/` has walls, panes, balconies, stairs and the parts of the roofs, by blocks of 300 m. `homes/` has the remaining pieces in squares of 160 m, and `patterns.bin` the 200 homes that others borrow most from. `grounds.bin` has the outlines of the parks. The names in both folders carry a hash of the drawings. A home shows its outline until its square arrives. Leave `facades.bin` out of the release.
