@@ -2,7 +2,7 @@ import type { Breakables, Breaker } from "./driving/breaking";
 import { sidewalkThings } from "./driving/posts";
 import { bikeStands, uprights, type Upright } from "./streetStands";
 import * as T from "three";
-import { unpacked } from "./unpacked";
+import { perhaps, unpacked } from "./unpacked";
 import { carFleet, type Car } from "./cars";
 import { outfit, type Outfit, type Wiring } from "./streetOutfit";
 import { signFaces } from "./placards";
@@ -346,7 +346,7 @@ export function streetLife(
     const [file, faces, sights] = await Promise.all([
       bring(fileOf("/district/streetlife.bin"), { signal }),
       signFaces(phone, signal),
-      bring(fileOf("/signs/wayside.bin"), { signal }).then((signs): Promise<Wayside> => unpacked(signs)),
+      perhaps("/signs/wayside.bin", signal).then((found): Wayside => found ?? { signs: [], boards: [], lines: [] }),
     ]);
     if (!file.ok) return;
     const life: Life = await unpacked(file);

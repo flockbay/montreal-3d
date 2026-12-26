@@ -32,6 +32,21 @@ The [district viewer](https://montreal3d.com/#overview) uses five generated publ
 
 The search accepts business names, for example [Huis Clos](https://montreal3d.com/?q=huis+clos). A link with `?shop=<key>` selects an exact survey record. Each storefront card distinguishes estimated designs from signs drawn with a photographic reference. The city survey describes past occupancy. The viewer does not confirm that a business is still open.
 
+## Areas
+
+`app/villeray/areas.json` lists the areas that the viewer can show. `?area=petite-patrie` opens the second one, and a link without `area` opens Villeray. Everything that belongs to a place lies in its own folder under `public`, Villeray's at the root and La Petite-Patrie's in `areas/petite-patrie`, with the same names in both:
+
+| folder | what it holds |
+|---|---|
+| `district`, `greenery` | the map, streets, homes, lanes, parks, ground, trees and yards |
+| `signs` | the sheet of sign faces and where signs hang |
+| `around` | the plain city around the area |
+| `place` | `zone`, `bixiStations`, `fuelStations`, street works in `summer` and `winter`, and `spots`, places picked by hand |
+
+An area needs its district, streets, forest, ground pictures and surroundings. It does without any other file. Cars, people, sounds and building materials are shared, and the landmarks and Parc Jarry are code that only Villeray downloads (`landmarks/villeray.ts`). Coordinates are metres from the `origin` of the area. `AREA=petite-patrie node --test <file>` reads the files of that area.
+
+Someone who walks or drives over the border of another built area goes on there with the same car, speed, camera, keys, hour, season and radio (`arrival.ts`). The page never holds two areas: it keeps the last picture as a veil that names the neighbourhood, lets go of the whole scene and its graphics context, and opens the next. The files are fetched, still packed, from 300 m before the border (`neighbours.ts`, `files.ts`).
+
 ## Build another neighbourhood
 
 `app/villeray/areas.json` lists the neighbourhoods: a slug, the name that visitors see, the name in the city's list of [sociological neighbourhoods](https://donnees.montreal.ca/dataset/quartiers-sociologiques) (`quartier`), its boroughs, the middle of the map in EPSG:2950 (`origin`), where a visit begins and the folder of its files (`base`). With an entry there, one command from the repository root builds everything that the viewer shows of it:
