@@ -129,8 +129,13 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   });
-  let past = new T.WebGLRenderTarget(1, 1, plain),
-    next = new T.WebGLRenderTarget(1, 1, plain);
+  // The picture as it will be shown. Ten bits of each colour are enough for the few frames a phone averages.
+  // three.js knows no name for them, and passes on the chip's own.
+  const finished = phone
+    ? { ...plain, internalFormat: "RGB10_A2" as const, type: "UNSIGNED_INT_2_10_10_10_REV" as unknown as T.TextureDataType }
+    : plain;
+  let past = new T.WebGLRenderTarget(1, 1, finished),
+    next = new T.WebGLRenderTarget(1, 1, finished);
   const shared = {
     depth: { value: picture.depthTexture },
     part: { value: new T.Vector2(1, 1) },

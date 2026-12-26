@@ -1,4 +1,5 @@
 import * as T from "three";
+import { smallCopy } from "../pictures.ts";
 
 // Each grain is one square of masonry, metal or wood that repeats, with its size in metres.
 export const grains = {
@@ -215,18 +216,22 @@ export function finishes(
   phone: boolean,
   snow: { value: number },
 ) {
-  const target = engrave(render, phone ? 512 : 1024);
+  const side = phone ? 512 : 1024,
+    target = engrave(render, side),
+    small = smallCopy(render, target.texture, side, side, layers.length),
+    drawn = small ?? target.texture;
+  if (small) target.dispose();
   const material = new T.MeshStandardMaterial({
     roughness: 1,
     shadowSide: T.DoubleSide,
   });
-  material.addEventListener("dispose", () => target.dispose());
+  material.addEventListener("dispose", () => (small ?? target).dispose());
   const sizes = layers
     .map((name) => `vec2(${grains[name].map((n) => n.toFixed(3)).join()})`)
     .join();
   const first = layers.length;
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.grains = { value: target.texture };
+    shader.uniforms.grains = { value: drawn };
     shader.uniforms.snow = snow;
     shader.vertexShader =
       `attribute vec4 finish;

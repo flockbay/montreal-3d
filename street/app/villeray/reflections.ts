@@ -114,6 +114,8 @@ export function reflections(render: T.WebGLRenderer, changed: () => void) {
       uniforms.peak.value = skies[sky].peak;
       uniforms.snow.value = snow;
       const made = maker.fromScene(street, 0.0, 0.1, 100);
+      // The sheet it was blurred on, as large as the result. It comes back for the next sky.
+      (maker as unknown as { _pingPongRenderTarget: T.WebGLRenderTarget | null })._pingPongRenderTarget?.dispose();
       photo.dispose();
       for (const m of users) {
         if (!m.envMap) m.needsUpdate = true;

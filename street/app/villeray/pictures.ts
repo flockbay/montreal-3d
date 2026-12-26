@@ -39,8 +39,8 @@ export function hangPictures(render: T.WebGLRenderer) {
 }
 
 /** A smaller copy of a drawing that this renderer made, for the caller to throw away. */
-export function smallCopy(render: T.WebGLRenderer, drawing: T.Texture, width: number, height: number) {
-  const made = chip?.render === render && chip.press?.copy(drawing, width, height);
+export function smallCopy(render: T.WebGLRenderer, drawing: T.Texture, width: number, height: number, layers = 0) {
+  const made = chip?.render === render && chip.press?.copy(drawing, width, height, layers);
   return made ? new T.ExternalTexture(made) : undefined;
 }
 
