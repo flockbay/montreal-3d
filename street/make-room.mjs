@@ -3,12 +3,15 @@
 // for their driveways, so it runs after it.
 import { readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
+import { besideWalls } from "./clashes/crowns.mjs";
 import { room } from "./clashes/room.mjs";
 import { placed } from "./clashes/things.mjs";
 import { onTheWay } from "./clashes/traffic.mjs";
 import { read, world } from "./clashes/world.mjs";
 
-const { lists, told } = room(world(), placed());
+const map = world(),
+  forest = read("greenery/forest");
+const { lists, told } = room(map, placed());
 // A long truck or a bus swings wide in a turn. Whoever parked in its way is gone.
 const hit = new Set(onTheWay(lists).flatMap(({ kind, name }) => (kind === "car" ? [name.split(" ").at(-1)] : [])));
 lists.life.cars = lists.life.cars.filter(([x, z]) => !hit.has(`${x},${z}`));
@@ -21,5 +24,5 @@ const write = (name, value) => {
 write("district/streetlife", lists.life);
 write("district/lanes", lists.lanes);
 write("greenery/yard-trees", lists.yardTrees);
-write("greenery/forest", { ...read("greenery/forest"), beds: lists.beds });
+write("greenery/forest", { ...forest, beds: lists.beds, besideWalls: besideWalls(map, forest.records) });
 console.log("Room made:", Object.entries(told).map(([what, many]) => `${many} ${what}`).join(", ") || "nothing stood in anything");

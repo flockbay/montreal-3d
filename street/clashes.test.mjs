@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { audit } from "./clashes/audit.mjs";
+import { besideWalls, reach } from "./clashes/crowns.mjs";
 import { onTheWay } from "./clashes/traffic.mjs";
+import { read, world } from "./clashes/world.mjs";
+import { walls } from "./clashes/things.mjs";
 import { clashes, Solids, Space, sunk } from "./clashes/solids.mjs";
 
 test("two boxes are as deep in each other as one must move to come clear", () => {
@@ -68,4 +71,21 @@ test("over the whole map, what the rules settle stays settled", () => {
 test("cars, trucks and buses find their way free, in the lanes and in the turns", () => {
   const met = onTheWay().map(({ vehicle, on, name, deep }) => `${vehicle} in a ${on}: ${name}, ${deep.toFixed(2)} m`);
   assert.ok(met.length <= 4, met.join("\n"));
+});
+
+test("a tree beside a wall leans away from it and keeps its leaves outside", () => {
+  const map = world(),
+    { records, besideWalls: list } = read("greenery/forest"),
+    inside = walls(map),
+    beside = new Map(list.map(([i, ...way]) => [i, way]));
+  assert.equal(JSON.stringify(list), JSON.stringify(besideWalls(map, records)));
+  let within = 0;
+  map.data.trees.forEach(([x, z], i) => {
+    const [lost, a, b] = beside.get(i) ?? [0, 0, 0],
+      [, , , , tall, wide] = records[i];
+    // It keeps more than half of its width and never leans by more than a sixth of a radian.
+    assert.ok(lost <= 8 && Math.hypot(a, b) <= 9);
+    if (reach(inside, [x, map.ground(x, z), z], tall, wide * (1 - lost / 20), [-b / 50, a / 50]).deep > 1) within++;
+  });
+  assert.ok(within <= 25, `${within} crowns more than a metre in a wall`);
 });
