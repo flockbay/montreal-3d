@@ -23,7 +23,7 @@ class CameraTrackTest(unittest.TestCase):
     def test_the_true_position_fits_the_skyline_best(self):
         mask = self.mask(track.skyline(self.roofs, self.place(207.5, 200)))
         fits = [
-            track.agreement(mask, track.skyline(self.roofs, self.place(200 + a, 200)))
+            track.agreement(track.summed(mask), track.skyline(self.roofs, self.place(200 + a, 200)))
             for a in track.ALONG
         ]
         self.assertAlmostEqual(track.ALONG[int(np.argmax(fits))], 7.5, delta=0.5)
