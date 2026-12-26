@@ -1,5 +1,6 @@
 // Run against an actual static export served over HTTP. No network interception.
 const { chromium } = require("playwright");
+const { graphics } = require("./browser.cjs");
 const assert = require("node:assert/strict");
 const { mkdirSync } = require("node:fs");
 const { join } = require("node:path");
@@ -84,9 +85,7 @@ async function run() {
     executablePath: process.env.CHROMIUM,
     args: [
       "--enable-precise-memory-info",
-      ...(process.env.METAL
-        ? ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"]
-        : []),
+      ...(process.env.METAL ? graphics : []),
     ],
   });
   try {

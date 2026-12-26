@@ -27,7 +27,7 @@ fi
 [ -x .venv/bin/python ] || uv venv --quiet --python 3.12 .venv
 uv pip install --quiet --python .venv/bin/python $torch -r requirements.txt
 (cd street && npm ci --no-audit --no-fund)
-[ -n "${CHROME_PATH:-}" ] || (cd street && npx playwright install --only-shell chromium)
+[ -n "${CHROMIUM:-}" ] || (cd street && npx playwright install --only-shell chromium)
 
 # These may be shown on the map but not handed out in a repository, so they come from the map itself.
 fetch() {

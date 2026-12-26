@@ -148,7 +148,7 @@ The pull request says: homes in the area, homes drawn from photos, what the rule
 
 ## 8. On Linux, or in a Claude Code cloud session
 
-`setup.sh` knows Ubuntu 24.04 on x86_64. It takes the torch without graphics card support, installs fonts for the street signs and uses the Chrome that `CHROME_PATH` names. **Nobody has run it there yet**, so expect to repair something, and write here what it was.
+`setup.sh` knows Ubuntu 24.04 on x86_64. It takes the torch without graphics card support, installs fonts for the street signs and uses the Chrome that `CHROMIUM` names. **Nobody has run it there yet**, so expect to repair something, and write here what it was.
 
 A cloud session has 30 GB of disk, no graphics chip and a list of hosts that it may reach. Add these to its allowed domains:
 
