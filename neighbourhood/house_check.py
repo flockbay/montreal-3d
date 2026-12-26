@@ -67,6 +67,8 @@ def doubts(reading, plans, notes, floors=None, corner=False, side=False):
         found.append("storeys differ from the city's records")
     # A window in a gable stands over the eaves, on no storey of its own.
     under = [o for o in openings if reading["edges"]["roof"] is None or o["box"][3] > reading["edges"]["roof"]]
+    if any(o["id"] in notes["dropped"] and o not in under for o in openings):
+        found.append("its gable is missing")
     storeys = max((o["floor"] for o in under), default=0)
     if not side and storeys > 1 and len(under) < PER_STOREY * storeys:
         found.append("too few openings")
