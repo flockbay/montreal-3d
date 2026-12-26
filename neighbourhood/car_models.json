@@ -12,7 +12,7 @@
   { "name": "escape", "instead": "crossover", "length": 4.44, "plate": [0.94, 0], "tint": [-0.35, 0.72], "cladding": 0.6, "badge": { "object": "Plane.025", "wide": 0.09 } },
   { "name": "tucson", "instead": "crossover", "length": 4.48, "plate": [0.74, 0], "tint": [-0.3, 0.72], "badge": {"object": "tucson-15_exterior_chrome_0", "wide": 0.11}, "later": true },
   { "name": "micra", "instead": "citycar", "length": 4.0, "plate": [0.62, 0], "badge": {"object": "chromes_Chromes_0", "wide": 0.09}, "later": true },
-  { "name": "civic", "instead": "sedan", "length": 4.63, "plate": [0.62, 0], "tint": [-9, 0.4], "wheel": "camry", "inside": {"from": "escape", "grow": [0.96, 0.84, 0.86], "move": [0.05, 0, 0]}, "later": true },
+  { "name": "civic", "instead": "sedan", "length": 4.63, "plate": [0.62, 0], "tint": [-9, 0.4], "wheel": "camry", "inside": {"from": "escape", "grow": [0.9, 0.79, 0.84], "move": [0.14, 0, 0]}, "later": true },
   { "name": "coupe-suv", "phone": false, "instead": "crossover", "length": 4.5, "plate": [0.86, 0], "tint": [-0.3, 0.72], "later": true },
   { "name": "offroad", "phone": false, "instead": "suv", "length": 4.8, "plate": [0.98, -0.55], "tint": [-0.1, 0.75], "later": true },
   { "name": "cargo", "cab": {"roof": [-2.7, 1.0], "cabin": [-2.7, 1.8], "belt": 1.2, "height": 2.1}, "coarse": true, "box": true, "instead": "van", "length": 5.7, "plate": [0.62, 0], "tint": [9, 0.94], "later": true },
