@@ -4,6 +4,25 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="one-plane"></a>
+## 2026-12-26 | Why does the picture flicker as the camera moves, and can a machine find every spot?
+
+**Question.** Xavier saw flicker on houses, cars and streets all over the map. Two surfaces in one plane, or closer than the depths can tell apart, take turns in the same pixels. Where are they, and what fixes them as a class?
+
+**Method.** [`seams.cjs`](street/seams.cjs) draws one frozen moment twice with a near plane that differs by about one percent. Whatever changes is a fight, and the finder names both shapes. It looks from the same views before and after: along the streets, across them, from low flights and from the map.
+
+**Result.** Pixels that fight, over the same views: 120 summer views 80,360 to 1,884 (median view 291 to 4), 45 winter views 24,067 to 1,672, 15 moments at the wheel and on foot 19,040 to 99. Before the last merges: 30 phone views 16,579 to 193 and 15 night views 4,513 to 830, of which 748 in one view from 1.5 km. Frame times and the memory of a phone stayed the same.
+
+**What fixed the most.** Depths counted down in floating point ([`depths.ts`](street/app/villeray/depths.ts)), and planes of their own for walls, roofs, openings and trims ([`apart.ts`](street/app/villeray/apart.ts), [`unstack.ts`](street/app/villeray/unstack.ts)). Painted bands and slush are raised over the folds of the ground ([`folds.ts`](street/app/villeray/folds.ts)).
+
+**Counterexamples.** Counting depths down broke three things that no count of fights shows. Distant trees went dark, because a shader read the sun's way from the depth axis of the shadow map. Shadow biases turned around. three.js 0.185 turns its whole sorted list around, `renderOrder` and all, so cracks lay under asphalt and glass was drawn first. Pictures side by side showed all three.
+
+**Dropped.** Leaning paint and slush further towards the eye. Forty steps are a quarter of a metre at a hundred metres, and slush then painted over the foot of the snow banks: winter went from 3,439 to 5,459 pixels. Raising the shape itself and leaning it less took it to 1,746.
+
+**Limits.** Browsers without `EXT_clip_control` keep the old depths and gain only from the shapes: 15,322 to 11,492 pixels in 30 views (`PLAIN=1`). At 1.5 km a few dozen pixels of the plain city still tie. The finder needs things to stand still, so it does not judge people or moving cars.
+
+**Next test.** Xavier drives and walks on a real phone, in summer and in winter, and names any spot that still flickers.
+
 <a id="facing-figures"></a>
 
 ## 2026-12-26 | Does everyone who crosses at a light see a figure of their own?
