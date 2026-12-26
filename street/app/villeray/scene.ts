@@ -266,7 +266,23 @@ export async function start(
     reversedDepthBuffer: true,
   });
   const downward = countsDown(render);
-  leaning(render.getContext() as WebGL2RenderingContext, downward);
+  const upright = leaning(render.getContext() as WebGL2RenderingContext, downward);
+  // The first to hear of the end, while the materials still know what they are drawn with.
+  signal.addEventListener("abort", () => {
+    // Work that is still under way draws nothing any more.
+    render.render = render.compile = () => new Set<T.Material>();
+    // three.js keeps a table for the whole page, as some parts of the city do with their patterns.
+    // Each of those refers to every chip that has a copy, and through it to all that was drawn.
+    const pictures = new Set<T.Texture>();
+    world.traverse((m) => {
+      if (!(m instanceof T.Mesh)) return;
+      for (const material of [m.material, m.customDepthMaterial ?? []].flat()) {
+        const { uniforms = {} } = render.properties.get(material) as { uniforms?: Record<string, T.IUniform> };
+        for (const { value } of Object.values(uniforms)) for (const one of [value].flat()) if (one instanceof T.Texture) pictures.add(one);
+      }
+    });
+    for (const picture of pictures) picture.dispose();
+  });
   const order = turns(downward);
   if (order) {
     render.setOpaqueSort(order.opaque);
@@ -2601,22 +2617,19 @@ export async function start(
     far?.water?.drain();
     trees.dispose();
     fronts.dispose();
-    // three.js keeps this table for the whole page, and through it every chip that ever had it.
-    const tables = new Set<T.Texture>();
     world.traverse((m) => {
       if (m instanceof T.Mesh) {
-        const known = render.properties.get(m.material) as { uniforms?: Record<string, T.IUniform> };
-        if (known.uniforms?.dfgLUT?.value) tables.add(known.uniforms.dfgLUT.value);
         m.geometry.dispose();
         m.material.map?.dispose();
         m.material.dispose();
         if (m instanceof T.InstancedMesh) m.dispose();
       }
     });
-    for (const table of tables) table.dispose();
     lens.dispose();
     hanging.dispose();
     render.dispose();
+    // A browser may keep the canvas that was last touched, and with it all that this refers to.
+    upright();
     // The chip gives back what it holds at once, not when the page tidies up some day.
     render.forceContextLoss();
   });

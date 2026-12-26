@@ -38,10 +38,13 @@ test("a millimetre stays a millimetre at the end of the street", () => {
 test("what lies on something leans towards the eye, counted up or down", () => {
   const told = [];
   const gl = { polygonOffset: (...a) => told.push(a) };
-  leaning(gl, true);
+  const own = gl.polygonOffset,
+    undo = leaning(gl, true);
   // three.js has turned the slope around already.
   gl.polygonOffset(2, -8);
   assert.ok(told[0][0] === 2 && told[0][1] > 1000);
+  undo();
+  assert.equal(gl.polygonOffset, own);
   const plain = { polygonOffset: (...a) => told.push(a) };
   leaning(plain, false);
   plain.polygonOffset(-2, -8);

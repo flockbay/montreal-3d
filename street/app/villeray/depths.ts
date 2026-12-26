@@ -20,12 +20,14 @@ const lift = 512;
 /**
  * Materials that lie on something lean towards the eye by some of the smallest steps of depth.
  * Counted down those steps are hundreds of times finer, and three.js turns the slope of the lean
- * around but not its steps.
+ * around but not its steps. Gives back what undoes it.
  */
 export function leaning(gl: Pick<WebGL2RenderingContext, "polygonOffset">, down: boolean) {
-  if (!down) return;
-  const offset = gl.polygonOffset.bind(gl);
+  if (!down) return () => {};
+  const own = gl.polygonOffset,
+    offset = own.bind(gl);
   gl.polygonOffset = (factor, units) => offset(factor, -units * lift);
+  return () => void (gl.polygonOffset = own);
 }
 
 type Drawn = { groupOrder: number; renderOrder: number; material: { id: number }; materialVariant?: number; z: number; id: number };
