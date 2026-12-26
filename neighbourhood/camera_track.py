@@ -9,15 +9,16 @@ import json
 import math
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
-from pathlib import Path
+from functools import lru_cache
 
 import cv2 as cv
 import numpy as np
+import rasterio
 
+from neighbourhood import area
 from neighbourhood import block_projection as projection
-from neighbourhood.blind_inputs import DISTRICT, ROOT
+from neighbourhood.blind_inputs import DISTRICT
 
-LEFT, TOP = 293413.8829794492 - 295300, 5045000 - 5046507.66
 STEP = 0.5  # degrees
 AZIMUTHS = np.arange(0, 360, 1.0)
 ELEVATIONS = np.arange(75, -1, -STEP)
@@ -31,12 +32,19 @@ SUPPORT = 0.012
 LEND = 15000  # milliseconds between a photo and the one it borrows from
 
 
+@lru_cache(1)
+def corner():
+    """Where the elevation grids of the area begin, in metres from the middle of its map."""
+    with rasterio.open(area.DATA / "surface.tif") as grid:
+        return area.local(grid.transform.c, grid.transform.f)
+
+
 def rooftops(surface, ground, buildings):
     """Height above ground on building outlines, zero elsewhere, one metre a cell."""
     height = np.where((surface > -1000) & (ground > -1000), surface - ground, 0)
     inside = np.zeros(height.shape, "uint8")
     for b in buildings:
-        rings = [np.round(np.array(r) - (LEFT, TOP)).astype("int32") for r in b["rings"]]
+        rings = [np.round(np.array(r) - corner()).astype("int32") for r in b["rings"]]
         cv.fillPoly(inside, rings, 1)
     return np.where(inside > 0, np.clip(height, 0, 60), 0).astype("f")
 
@@ -44,8 +52,9 @@ def rooftops(surface, ground, buildings):
 def skyline(roofs, position, eye=2.4):
     """Elevation in degrees of the highest roof seen in each direction."""
     angle = np.radians(AZIMUTHS)[:, None]
-    x = position[0] + np.sin(angle) * REACH - LEFT
-    y = position[1] - np.cos(angle) * REACH - TOP
+    left, top = corner()
+    x = position[0] + np.sin(angle) * REACH - left
+    y = position[1] - np.cos(angle) * REACH - top
     column = np.clip(x.astype(int), 0, roofs.shape[1] - 1)
     row = np.clip(y.astype(int), 0, roofs.shape[0] - 1)
     return np.degrees(np.arctan2(roofs[row, column] - eye, REACH)).max(axis=1)
@@ -149,7 +158,7 @@ def frame_scores(roofs, meta, path, travel):
 
 
 def load():
-    grids = [cv.imread(str(ROOT / "data" / f"{n}.tif"), cv.IMREAD_UNCHANGED) for n in ("surface", "ground")]
+    grids = [cv.imread(str(area.DATA / f"{n}.tif"), cv.IMREAD_UNCHANGED) for n in ("surface", "ground")]
     return rooftops(*grids, json.loads(DISTRICT.read_bytes())["buildings"])
 
 

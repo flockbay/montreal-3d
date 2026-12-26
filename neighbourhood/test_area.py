@@ -36,6 +36,28 @@ class Area(unittest.TestCase):
             out = subprocess.run([sys.executable, "-c", show], capture_output=True, text=True, env=env).stdout
             self.assertEqual(out.strip(), found)
 
+    def test_a_camera_stands_among_the_buildings_of_its_own_area(self):
+        show = """
+from neighbourhood import block_projection as p
+from neighbourhood.area import E, N
+at = {"lon": "-73.6", "lat": "45.54", "captured_at": "1", "computed_compass_angle": "0", "computed_rotation": "[1,1,1]", "camera_type": "spherical"}
+(x, y, _), _ = p.camera(at)
+print(round(x + E, 2), round(N - y, 2))
+"""
+        spots = [
+            subprocess.run([sys.executable, "-c", show], capture_output=True, text=True, env={**os.environ, "AREA": slug}).stdout
+            for slug in ("villeray", "petite-patrie")
+        ]
+        self.assertTrue(spots[0].strip())
+        self.assertEqual(*spots)
+
+    def test_the_photo_reader_takes_the_buildings_of_the_area(self):
+        show = "from neighbourhood import blind_inputs as b; print(b.DISTRICT.relative_to(b.ROOT))"
+        for slug, found in (("villeray", "runs/district"), ("petite-patrie", "runs/areas/petite-patrie/work")):
+            env = {**os.environ, "AREA": slug}
+            out = subprocess.run([sys.executable, "-c", show], capture_output=True, text=True, env=env).stdout
+            self.assertEqual(out.strip(), found + "/public/district.json")
+
 
 if __name__ == "__main__":
     unittest.main()

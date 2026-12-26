@@ -11,8 +11,9 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
-DISTRICT = ROOT / "runs/district/public/district.json"
+from neighbourhood.area import ROOT, WORK
+
+DISTRICT = WORK / "public/district.json"
 VDM = "401411729320080"
 
 

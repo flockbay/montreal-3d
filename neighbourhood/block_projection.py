@@ -9,6 +9,7 @@ import cv2 as cv
 import numpy as np
 from pyproj import Transformer
 
+from neighbourhood import area
 from row import city_panorama as city
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -190,7 +191,8 @@ def camera(meta):
     helmet = meta.get("make") in ("GoPro", "Insta360")
     height = 1.65 if bike else 2.1 if helmet else 2.4
     dx, dy = meta.get("shift", (0, 0))
-    return [east - 295300 + dx, 5045000 - north + dy, height + meta.get("rise", 0)], float(
+    x, y = area.local(east, north)
+    return [x + dx, y + dy, height + meta.get("rise", 0)], float(
         meta["computed_compass_angle"]
     )
 

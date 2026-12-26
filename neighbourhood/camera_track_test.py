@@ -15,7 +15,7 @@ class CameraTrackTest(unittest.TestCase):
             self.roofs[208:220, x : x + 8] = rng.uniform(5, 13)
 
     def place(self, x, y):
-        return np.array([x + track.LEFT, y + track.TOP])
+        return np.array([x, y]) + track.corner()
 
     def mask(self, line):
         return (track.ELEVATIONS[:, None] > line).astype("f")
