@@ -87,6 +87,16 @@ def read(folder, reading):
     return ask((Path(__file__).parent / "house_trim.md").read_text(), content, SCHEMA)
 
 
+def gaps(boxes):
+    """What lies between the measured openings of one shop front, from left to right."""
+    found, end = [], None
+    for l, _, r, _ in sorted(boxes):
+        if end is not None and l > end:
+            found.append((end, l))
+        end = r if end is None else max(end, r)
+    return found
+
+
 def prepared(reading):
     """Swap the openings that belong to a shop front for the shop front itself."""
     trim = reading.get("trim")
@@ -95,7 +105,8 @@ def prepared(reading):
     kinds = {g["id"]: GLAZING[g["kind"]] for g in trim["glazing"]}
     openings = [{**o, "kind": kinds.get(o["id"], o["kind"])} for o in reading["openings"]]
     balconies = reading["balconies"]
-    for i, shop in enumerate(trim["shops"]):
+    shops = [dict(shop) for shop in trim["shops"]]
+    for i, shop in enumerate(shops):
         l, t, r, b = shop["box"]
         if r - l < 40 or b - t < 40:
             continue
@@ -104,6 +115,7 @@ def prepared(reading):
             x, y = (o["box"][0] + o["box"][2]) / 2, (o["box"][1] + o["box"][3]) / 2
             return l < x < r and t < y < b
 
+        shop["gaps"] = gaps([o["box"] for o in openings if inside(o)])
         openings = [o for o in openings if not inside(o)]
         openings.append(
             dict(id=f"shop{i}", floor=1, kind="shop", role="shop", box=shop["box"], seen="clear")
@@ -111,6 +123,7 @@ def prepared(reading):
     kept = {o["id"] for o in openings}
     return {
         **reading,
+        "trim": {**trim, "shops": shops},
         "openings": openings,
         "balconies": balconies,
         "entrance_steps": [s for s in reading["entrance_steps"] if s["door"] in kept],
@@ -191,6 +204,7 @@ def with_porch_gables(reading):
 
 
 # Two colours closer than this pass for the same wall in one photo.
+PIERS = 40, 200  # how wide a wall between the windows of one shop front is, in centimetres
 FINIAL = 36  # the most a finial of a cornice is wide, in centimetres
 ALIKE = 10
 
@@ -408,10 +422,15 @@ def fit(plan, trim, x, height, eye, doors):
         if shop["sign_top"] is not None and shop["sign_bottom"] is not None:
             top, bottom = height(shop["sign_top"]), height(shop["sign_bottom"])
             sign = [top, bottom, shop["sign_color"]] if t < top < bottom - 15 and bottom < o[2] + 40 else None
+        # Beside a door that is set back, the gap is the glass that leads to it.
+        piers = [] if shop["door_recessed"] else [(round(x(a)), round(x(b))) for a, b in shop.get("gaps", ())]
+        middle = (o[2] + o[4]) / 2
+        piers = [[a, b, house_blocks.facing(plan, (a + b) / 2, middle)] for a, b in piers if PIERS[0] <= b - a <= PIERS[1]]
         plan["shops"].append(
             dict(
                 pane=max(60, min(320, shop["pane_width"] * scale / 100)), sill=height(shop["sill"]), door=door,
                 recessed=shop["door_recessed"], frame=shop["frame"], base=shop["base"], sign=sign,
+                **({"piers": piers} if piers else {}),
             )
         )
     for key in ("covers", "zones", "bands", "motifs", "surrounds", "shops"):

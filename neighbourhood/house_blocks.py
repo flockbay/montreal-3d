@@ -75,6 +75,12 @@ def face(plan, x, y):
     return (bay["projection"] if bay else 0) - (inset["depth"] if inset else 0)
 
 
+def facing(plan, x, y):
+    """The colour of the wall at a spot."""
+    zones = [z for z in plan.get("zones", []) if z["box"][0] <= x <= z["box"][2] and z["box"][1] <= y <= z["box"][3]]
+    return zones[-1]["color"] if zones else (bay_at(plan, x, y) or {}).get("color", plan["brick"])
+
+
 def holes(plan):
     """What interrupts the front plane: its own openings, and each recess as one opening."""
     own = [o for o in plan["openings"] if not inset_at(plan, (o[1] + o[3]) / 2, (o[2] + o[4]) / 2)]
@@ -529,7 +535,7 @@ def surrounds(plan, box):
 
 
 def storefront(plan, part, rect, box):
-    """Display windows on a low sill, a door, a transom row and a sign band."""
+    """Display windows on a low sill, a door, a transom row and a sign band, with wall between them where it has some."""
     l, t, r, b = rect
     lift = face(plan, (l + r) / 2, (t + b) / 2)
     frame, sill = part["frame"], min(b - 10, max(t + 60, part["sill"]))
@@ -545,6 +551,9 @@ def storefront(plan, part, rect, box):
     if door:
         a, c = max(l, door[0]), min(r, door[1])
         runs = [(l, a), (c, r)]
+    for x0, x1, color in part.get("piers", ()):
+        piece(x0, t, x1, b, -3, 12, color)
+        runs = [(p, q) for s, e in runs for p, q in ((s, min(e, x0)), (max(s, x1), e)) if q > p]
     transom = t + (b - t) * 0.2 if b - t > 250 else t
     for start, end in runs:
         if end - start < 25:

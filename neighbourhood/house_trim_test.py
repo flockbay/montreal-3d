@@ -54,6 +54,21 @@ class HouseTrimTest(unittest.TestCase):
         self.assertEqual(sorted(o[0] for o in plan["openings"]), ["glazed", "shop"])
         self.assertEqual(plan["shops"][0]["door"], [500, 600])
 
+    def test_wall_between_the_windows_of_a_shop_front_is_kept(self):
+        shop = dict(box=[px(1), py(3), px(7), py(0)], pane_width=75, sill=py(0.6), door_left=px(1), door_right=px(2),
+                    door_recessed=False, frame="#222222", base="#444444", sign_top=None, sign_bottom=None, sign_color="#2244aa")
+        parts = [
+            opening("d", "glass_door", "entrance", 1, 2, 0, 2.8), opening("a", "shop_window", "window", 2.2, 4, 0.6, 2.8),
+            opening("b", "shop_window", "window", 5, 7, 0.6, 2.8),
+        ]
+        plan, _ = drawn(dict(shops=[shop]), openings=parts)
+        self.assertEqual(plan["shops"][0]["piers"], [[600, 700, plan["brick"]]])
+        zone = dict(box=[px(0), py(3.5), px(8), py(0)], material="panel", color="#334455")
+        plan, _ = drawn(dict(shops=[shop], zones=[zone]), openings=parts)
+        self.assertEqual(plan["shops"][0]["piers"], [[600, 700, "#334455"]])
+        plan, _ = drawn(dict(shops=[{**shop, "door_recessed": True}]), openings=parts)
+        self.assertNotIn("piers", plan["shops"][0])
+
     def test_windows_above_a_low_bay_stay(self):
         parts = [opening("g", "window", "window", 1, 2, 1, 2.4), opening("u", "window", "window", 1, 2, 5, 6.5, floor=2)]
         section = dict(left=px(0.6), right=px(2.6), top=py(3.4), projection_m=0.7, color="#884433")
