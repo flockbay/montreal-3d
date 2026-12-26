@@ -53,6 +53,12 @@ test("local address finder matches accents and civic ranges", () => {
   assert.equal(search(rows, "7475 drolet")[0], rows[0]);
   assert.equal(search(rows, "belanger")[0], rows[1]);
 });
+test("a street is found by its kind in full or short, as labels and people write it", () => {
+  const rows = [{ name: "17e Av." }, { name: "Boul. Pie-IX" }, { name: "6500 17e avenue" }];
+  assert.equal(search(rows, "17e avenue")[0], rows[0]);
+  assert.equal(search(rows, "boulevard pie-ix")[0], rows[1]);
+  assert.equal(search(rows, "6500 17e av.")[0], rows[2]);
+});
 test(
   "district bundle includes the street pilot when generated",
   { skip: !process.getBuiltinModule("fs").existsSync(path) },
