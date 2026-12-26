@@ -1,6 +1,5 @@
 /** Shapes for the graphics chip from the lists of a tile. Pure: it runs in a worker and in Node. */
 import { ShapeUtils, Vector2 } from "three";
-import { Area } from "./area.ts";
 import { ownerOf, type Tile } from "./tiles.ts";
 
 /** What a building looks like. `buildings.py` has the same list. */
@@ -434,7 +433,6 @@ export function decks(tile: Tile, { unit }: Plan): Shape {
   };
   const quad = (a: number, b: number, c: number, d: number) =>
     index.push(a, b, c, a, c, d);
-  const road = new Area(tile.roadRings, tile.roadX, tile.roadZ, unit, Infinity);
   const order = Array.from(tile.deckPoints.keys()).sort(
     (a, b) =>
       keyOf(0, tile.deckHome[a], tile.deckTouch[a]) -
@@ -489,8 +487,6 @@ export function decks(tile: Tile, { unit }: Plan): Shape {
         for (const off of half * unit > 4.5 ? [-0.55, 0.55] : [0]) {
           const [cx, cz] = [x + sx * half * off, z + sz * half * off],
             w = 0.55 / unit;
-          // Traffic below needs its way.
-          if (road.holds(cx * unit, cz * unit)) continue;
           const corner = [
             [-1, -1],
             [1, -1],
