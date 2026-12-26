@@ -280,7 +280,7 @@ export function daylight(size: number) {
       direction.copy(way);
       suns.forEach((s, i) => {
         // Its strength goes with the colour, which water flashes back.
-        const power = (0.13 * moon) / usual.power;
+        const power = (0.045 * moon) / usual.power;
         if (moonlit) s.color.setRGB(0.6 * power, 0.74 * power, power);
         else s.color.setRGB(usual.colour.r * sun[0], usual.colour.g * sun[1], usual.colour.b * sun[2]);
         s.intensity = usual.power;

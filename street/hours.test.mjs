@@ -72,6 +72,7 @@ test("the opening looks as it always did", () => {
     assert.ok(Math.abs(at.fill - 1) < 1e-3, `${season} fill ${at.fill}`);
     for (const c of at.sun) assert.ok(Math.abs(c - 1) < 0.01, `${season} sun ${at.sun}`);
     assert.ok(Math.abs(at.exposure - 1) < 1e-3 && at.lamps === 0 && at.own < 0.02, season);
+    assert.ok(Math.abs(at.adapt - 0.85) < 1e-6, `${season} adapt ${at.adapt}`);
   }
 });
 
@@ -111,6 +112,30 @@ test("lamps burn from dusk to dawn, and the night is darker than the day", () =>
     assert.ok(evening(season, set + 0.5).lamps > 0.9);
     assert.ok(evening(season, rise + 0.5).lamps < 0.1);
     assert.ok(evening(season, 1).fill < 0.06);
+  }
+});
+
+// The mean light of a road in the shade, as the lens takes it: from the sky and from the lamps. The
+// season's share of the sky is the one in daytime.ts. What lamps give was fitted to pictures of one
+// street at 1, 6 and 7 h, with and without snow.
+const skyShare = { spring: 0.62, summer: 0.37, autumn: 0.4, winter: 0.55 };
+const roadAt = (season, hour) => {
+  const { exposure, fill, lamps } = evening(season, hour);
+  return exposure * (skyShare[season] * fill + (season === "winter" ? 0.26 : 0.17) * lamps);
+};
+test("a road in the shade stays readable at every hour, and clearer by day than at night", () => {
+  const step = 0.05;
+  for (const season of seasons) {
+    const { rise, set } = sunTimes(season);
+    const night = roadAt(season, 1);
+    for (let h = 0; h < 24; h += step) {
+      const now = roadAt(season, h),
+        next = roadAt(season, h + step);
+      const told = `${season} ${h.toFixed(2)}: ${now.toFixed(3)}, at night ${night.toFixed(3)}`;
+      assert.ok(now > night * 0.95, told);
+      if (h >= rise && h <= set) assert.ok(now > night * 1.3, told);
+      assert.ok(Math.abs(Math.log(next / now)) < 0.12, `${told}, then ${next.toFixed(3)}`);
+    }
   }
 });
 

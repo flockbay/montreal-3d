@@ -61,7 +61,7 @@ export function daytime(light: Daylight, dome: ReturnType<typeof skyDome>, look:
     look.glow.g += Math.max(0, g - g0) * 0.6;
     look.glow.b += Math.max(0, b - b0) * 0.6;
     look.exposure = 1.42 * now.exposure;
-    look.adapt = 0.85;
+    look.adapt = now.adapt;
     const heaven = now.zenith.map((v, i) => (v + now.horizon[i]) / (usual.zenith[i] + usual.horizon[i]));
     cityLights.dayNow.value.set(heaven);
     cityLights.nightNow.value.set([now.lamps, now.dark, shown, seconds]);
