@@ -4,6 +4,14 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="remembered-size"></a>
+## 2026-12-26 | Why do benches in a park come and go while someone looks around?
+
+What the houses hide is not drawn ([`screened.ts`](street/app/villeray/screened.ts)). The space of a mesh was worked out once and kept for as long as its shape stayed the same. Park furniture is one shape set out anew every 25 m, so its space stayed where the benches of the first look had stood, and houses in that direction hid the ones at hand. The space is now worked out again whenever the places are written ([test](street/screened.test.mjs)).
+
+- *Same class.* Two layers of the cars share their points. The first let go of the numbers once the graphics chip had them, so the second could not be measured, and the frame in which that happened was lost ([`uploads.ts`](street/app/villeray/uploads.ts)).
+- *Lesson.* Walks that began inside the park never showed it. Checks of what depends on an earlier look have to begin somewhere else.
+
 <a id="knocked-over"></a>
 ## 2026-12-25 | Can people in the street be knocked over by a car, and be believed?
 
