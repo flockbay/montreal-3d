@@ -1,6 +1,6 @@
 import * as T from "three";
 import { signalLights } from "../furniture.ts";
-import { blind, colourOf, walkLeft, type Signal, type Turn } from "./lights.ts";
+import { blind, colourOf, figureOf, type Signal, type Turn } from "./lights.ts";
 
 const order = ["red", "yellow", "green"] as const;
 const dark = ["#2a0b0a", "#2c2008", "#08261a"].map((c) => new T.Color(c));
@@ -69,10 +69,10 @@ export function signalLamps(
       const state = near.map(([turn, s]) => {
         // Where one lies on the ground, the others blink red.
         if (blind(turn)) return [flash ? 0 : -1, 0];
-        const left = walkLeft(turn, s[4], clock);
+        const figure = figureOf(turn, s[4], clock);
         return [
           order.indexOf(colourOf(turn, s[4], clock)),
-          left > 9 ? 2 : left > 2 && !flash ? 0 : 1,
+          figure === "walk" ? 2 : figure === "blinking" && !flash ? 0 : 1,
         ];
       });
       const now = state.join();

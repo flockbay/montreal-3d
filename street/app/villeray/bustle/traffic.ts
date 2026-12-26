@@ -24,6 +24,8 @@ export type Round = {
   of: unknown;
   /** It lies so flat that a car can roll over it when there is no way around. */
   low?: boolean;
+  /** Nothing is there yet: someone at the kerb wants to cross, and whoever can still stop lets them. */
+  asks?: boolean;
 };
 export type Kind = "car" | "bicycle";
 type Leg = {
@@ -262,6 +264,7 @@ export function traffic(
           dz = r.z - here[1],
           room = m.wide + r.radius + 0.16;
         if (dx * dx + dz * dz > room * room) continue;
+        if (r.asks && (m.stuck > 6 || d - m.long < 1 + m.pace ** 2 / (2 * habit.brake * 1.4))) continue;
         const long = Math.hypot(here[0] - last[0], here[1] - last[1]) || 1;
         const same =
           ((here[0] - last[0]) * r.vx + (here[1] - last[1]) * r.vz) / long;

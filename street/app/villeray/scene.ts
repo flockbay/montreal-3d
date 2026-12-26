@@ -1130,7 +1130,10 @@ export async function start(
     blocks.approach(t.x, t.z, r);
     if (blocks.outfit.focus(t.x, t.z, walking ? 60 : r, r < 165 ? near : 0))
       light.renew();
-    if (far?.park?.setRange(r, t.x, t.z)) light.renew();
+    if (far?.park?.setRange(r, t.x, t.z)) {
+      light.renew();
+      unscreened = true;
+    }
     far?.arena.follow(camera.position);
     far?.water?.setRange(r);
     showDrives.value = architecture.visible;
