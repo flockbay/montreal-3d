@@ -4,6 +4,17 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="knocked-over"></a>
+## 2026-12-25 | Can people in the street be knocked over by a car, and be believed?
+
+Cyclists used to slide aside when a car came near. They now steer: they look back, lean into the bend, move only along their wheels, brake for what crosses and put a foot down ([`cyclist.ts`](street/app/villeray/bustle/cyclist.ts)). Walkers step back, run or leap, late or not at all when a car is too fast. Whoever is hit becomes sixteen points held together by bones, with weight and momentum ([`tumble.ts`](street/app/villeray/bustle/tumble.ts)), rolls over the bonnet, slides, lies still, and is taken over by a recording of someone getting up. From 30 km/h they stay seated, one kneels beside them, one calls, others watch or film ([`mishaps.ts`](street/app/villeray/bustle/mishaps.ts)). The player on foot falls the same way ([`knocked.ts`](street/app/villeray/onfoot/knocked.ts)). Children, and whoever leads one, cannot be hit.
+
+- *Outcome.* Four bodies falling at once take 0.10 ms a frame at the median and 0.15 ms at p95 on the mini, and nothing while nobody falls. The recordings weigh 225 KB (143 before), the voices 57 KB (webm) or 71 KB (m4a), loaded after the other sounds.
+- *Counterexample.* The first body that a car pushed up was thrown four metres into a tree and then rode along inside the boot. A position that is corrected becomes a speed in this kind of physics, so what lifts a point must not throw it. A car is now a slope from bonnet to roof, slippery and round. A test runs over two poses at three speeds, three offsets, three heights of car and two headings.
+- *Lesson.* The fall needs no recording and the rise needs one. Pose, place and heading of the recording's first moment are read from the file, so the body turns towards it and nobody jumps.
+- *Limits.* The library holds no dive, so a leap aside is physics. Legs of someone lying on their back can cross a door mirror. A bag vanishes from the hand of whoever falls. The recordings of getting up come from Carnegie Mellon, free in products but not to be resold as data. Sounds were chosen by title, description and pitch, and nobody has listened to them yet.
+- *Next test.* Xavier drives into a corner full of people on a real phone and with a controller, with the sound on.
+
 <a id="street-people"></a>
 ## 2026-12-25 | Can the people of the street hold up close, and differ, at the cost of the old crowd?
 
