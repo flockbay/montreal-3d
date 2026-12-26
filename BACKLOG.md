@@ -11,8 +11,8 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [ ] Warm up orange, tan and golden brick. [Four shared corrections failed](LEARNINGS.md#wall-colour) against the phone footage. Try several drives per home next.
 - [x] [Read 50 homes of La Petite-Patrie](LEARNINGS.md#petite-patrie-fifty), drawn by lot, with Opus and with Sonnet: ten with one photo, ten with two to four, thirty with five or more. Compare counts, held-back homes, drawings judged without the model's name, and tokens per home.
 - [x] [Correct the scale of homes without neighbours by their roof, doors and width](LEARNINGS.md#single-photo-homes), so that a width far from the map no longer holds them back.
-- [ ] Settle which home a displaced photo shows by matching the whole row, its party walls, gaps and roof heights. 27 readings in Villeray and 2 of 43 in La Petite-Patrie are held back for it.
-- [ ] Draw a tower on its wider base at its own width (502–514 Jarry Est).
+- [ ] Settle which home a displaced photo shows. [Matching the pictures of neighbours is right 9 times in 10](LEARNINGS.md#spirals-towers-rows), which is not enough. Party walls, gaps and roof heights are untried.
+- [x] [Give a tower that stands behind its base its own scale](LEARNINGS.md#spirals-towers-rows) (502–514 Jarry Est).
 - [ ] Check that each drawing shows its own house: score it against its reserved photo and both neighbours.
 - [ ] Draw stairs inside a passage. The survey found one in 135 buildings.
 - [x] [Draw the second façade of corner buildings](LEARNINGS.md#corner-sides) where city photos show it. Cut and rounded corners are still drawn square.
@@ -65,7 +65,8 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] Give outside stairs their own colour.
 - [x] [Level the photos of a leaning camera, measure red brick, draw fieldstone](LEARNINGS.md#correction-round).
 - [ ] Hang small bay windows on the wall. They run down to the ground.
-- [ ] Curve the stairs that curve in the photos, such as 7794 De Chateaubriand, draw spiral ones, and draw the second upper stair of a front.
+- [x] [Draw spiral stairs from the second upper floor](LEARNINGS.md#spirals-towers-rows).
+- [ ] Curve the stairs that curve in the photos, such as 7794 De Chateaubriand, draw spiral ones from the first upper floor, and draw the second upper stair of a front.
 - [ ] Keep the low wing over a garage at its own height. About 16 homes held back have a wall that is too wide or too tall there.
 - [ ] Dig the entrance wells of basement doors, which are drawn as windows on about 11 homes.
 - [ ] Refresh the frozen geometry of `kit_public_test`, which fails on "Frontage geometry changed at wing7478".
