@@ -1091,7 +1091,9 @@ export default function Viewer() {
                 survey. Playground pieces and light masts are approximate. Most
                 furniture records date to 2013. Shapes and orientations are
                 estimates. Parked cars, shop interiors, terraces, sheds and
-                fences are illustrative. Churches, métro entrances and a few
+                fences are illustrative. Fuel stations stand where they are,
+                with their brands and prices. Their pumps, shops and signs are
+                illustrative. Churches, métro entrances and a few
                 public buildings are modelled by hand from photos.
               </p>
               <p>
@@ -1124,8 +1126,10 @@ export default function Viewer() {
               </p>
               <p className={s.credits}>
                 Adapted from Ville de Montréal, CMM and © Gouvernement du
-                Québec, 2018 imagery. Parc Jarry, the motorway and the city
-                beyond Villeray contain data ©{" "}
+                Québec, 2018 imagery. Fuel stations and their prices on 26
+                December 2026: Régie de l’énergie du Québec. Parc Jarry, the
+                motorway, the fuel stations and the city beyond Villeray contain
+                data ©{" "}
                 <a href="https://www.openstreetmap.org/copyright">
                   OpenStreetMap contributors
                 </a>

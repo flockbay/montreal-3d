@@ -14,7 +14,11 @@ import { withShops } from "./app/villeray/shopFronts.ts";
 import { frontKey } from "./app/villeray/shops.ts";
 import { pavementHeight, sidewalkRise } from "./app/villeray/slabs.ts";
 import { settle } from "./app/villeray/town.ts";
-import { borrowed, borrowedShops, typicals, writePlans } from "./app/villeray/typical.ts";
+import { clearStairs } from "./app/villeray/stairways.ts";
+import { borrowed, borrowedShops, typicalDrawings, typicals, writePlans } from "./app/villeray/typical.ts";
+import { roofWithinLot, withinLot } from "./app/villeray/withinLot.ts";
+import { crowded } from "./clashes/neighbours.mjs";
+import { all } from "./clashes/world.mjs";
 
 const folder = "public/district/";
 // More patterns would slow the first visit and hardly change a street.
@@ -23,9 +27,9 @@ const read = (name) => JSON.parse(gunzipSync(readFileSync(folder + name + ".bin"
 const packed = readFileSync(folder + "facades.bin");
 const stores = read("shops");
 const portraits = JSON.parse(gunzipSync(readFileSync("shop-portraits.bin")));
-const drawings = JSON.parse(gunzipSync(packed)).map((d) => withShops(d, stores, portraits.drawn));
+const drawings = JSON.parse(gunzipSync(packed)).map((d) => roofWithinLot(clearStairs(withShops(d, stores, portraits.drawn))));
 // The same walls with plain shop fronts, which decide who lends to whom.
-const common = JSON.parse(gunzipSync(packed)).map((d) => withShops(d, stores));
+const common = JSON.parse(gunzipSync(packed)).map((d) => roofWithinLot(withShops(d, stores)));
 const { buildings } = read("district");
 const records = read("roofs");
 const { outlines: grounds, replaced, shore } = read("parks");
@@ -40,16 +44,49 @@ const lenders = new Set(
 );
 
 const { data, edges, fields } = settle(read("district"), stores, { outlines: grounds, replaced, shore });
-const { outlines, squares } = divide(drawings, "", stores, portraits.plain);
-const { homes } = outlines;
-const lending = Object.values(squares)
-  .flatMap((s) => s.homes)
-  .filter(([i]) => lenders.has(drawings[i].name));
-const patterns = new Map(lending.map(([i, more]) => [homes[i], complete(homes[i], more)]));
-const bound = bindDrawings(data.buildings, homes);
-const plans = typicals(data, bound, (f) => edges.has(frontKey(f.a, f.b)), patterns);
 const step = (x, z) => pavementHeight(data.heights, x, z) + sidewalkRise,
   ground = (x, z) => height(data.heights, x, z);
+/** The files of these homes, and who borrows what of them. */
+function lay(drawings) {
+  const { outlines, squares } = divide(drawings, "", stores, portraits.plain);
+  const { homes } = outlines;
+  const lending = Object.values(squares)
+    .flatMap((s) => s.homes)
+    .filter(([i]) => lenders.has(drawings[i].name));
+  const patterns = new Map(lending.map(([i, more]) => [homes[i], complete(homes[i], more)]));
+  const bound = bindDrawings(data.buildings, homes);
+  const plans = typicals(data, bound, (f) => edges.has(frontKey(f.a, f.b)), patterns);
+  return { squares, homes, lending, patterns, bound, plans };
+}
+/** A borrowed home is known by where it stands. */
+const place = ({ a }) => a.map((v) => v.toFixed(3)).join();
+const lentBy = (plans) => all(borrowed(data, plans, step, ground));
+/** Which homes stand in the stairs, balconies and porches of the next one. */
+const meeting = (drawings, { homes, bound, plans }) => {
+  const shown = new Set(bound.values());
+  return crowded([...drawings.filter((_, i) => shown.has(homes[i])), ...lentBy(plans)], { data, step, ground });
+};
+const sections = (plans) =>
+  [...plans].flatMap(([face, plan]) => typicalDrawings(face, plan, 8).map((d, i) => ({ plan, i, key: place(d) })));
+const count = (met) => new Map([...met].map(([d, { many }]) => [place(d), many]));
+
+// Where two homes meet, both draw back to their own lots. A borrowed one that still stands in the
+// next is turned around, if that leaves it freer.
+const met = meeting(drawings, lay(drawings)),
+  asked = new Map([...met].map(([d, { sides }]) => [place(d), sides]));
+const drawn = drawings.map((d) => withinLot(d, met.get(d)?.sides ?? 0));
+const laid = lay(drawn);
+for (const { plan, i, key } of sections(laid.plans))
+  if (asked.has(key)) (plan.sides ??= plan.sections.map(() => 0))[i] = asked.get(key);
+const tight = count(meeting(drawn, laid)),
+  turned = sections(laid.plans).filter(({ plan, i, key }) => tight.has(key) && plan.sections[i].model);
+const turn = ({ plan, i }) => {
+  plan.sections[i] = { model: plan.sections[i].model, mirror: !plan.sections[i].mirror };
+};
+turned.forEach(turn);
+const after = count(meeting(drawn, laid));
+turned.filter(({ key }) => (after.get(key) ?? 0) >= tight.get(key)).forEach(turn);
+const { squares, homes, lending, patterns, bound, plans } = laid;
 const { cuts, hedges, walks } = joinery(
   [...new Set(bound.values())],
   step,
@@ -71,7 +108,7 @@ const town = {
   walks: fine(walks),
 };
 const version = createHash("sha256")
-  .update(JSON.stringify([drawings, portraits.plain, town, records]))
+  .update(JSON.stringify([drawn, portraits.plain, town, records]))
   .digest("hex")
   .slice(0, 10);
 

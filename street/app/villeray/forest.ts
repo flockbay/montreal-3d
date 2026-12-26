@@ -7,6 +7,8 @@ export type Forest = {
   species: [string, string][];
   records: [number, number, number, number, number, number, number][];
   beds: [number, number, number, number][];
+  /** Trees that lean away from a wall beside them: the tree, the twentieths of its width that it lost, and its lean in fiftieths. */
+  besideWalls?: [number, number, number, number][];
 };
 
 export function treeInfo(forest: Forest, index: number) {

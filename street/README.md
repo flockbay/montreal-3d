@@ -38,6 +38,10 @@ The search accepts business names, for example [Huis Clos](https://montreal3d.co
 
 `first-ground.mjs`, also part of the build, makes `cover-first.webp` and `ground-first.webp` from `cover.webp` and `ground.webp`: the same two maps of the ground, 768 pixels wide. The page shows them until the full ones have come (0.35 MB instead of 4.1 MB on a desktop and 1.6 MB on a phone). After the opening view changes, run `node opening.cjs <base>` to photograph it again for the page to show while it builds.
 
+## Fuel stations
+
+`python -m neighbourhood.fuel <cache> <assessments.gpkg> <surface.tif> <ground.tif>`, run from the repository root, writes `app/villeray/fuelStations.json`: every open station of the province's register on the map and in the ring around it, with its canopy, shop, pump islands, price sign, entrances and the prices of the day. The cache folder keeps the register and the OpenStreetMap answer. Delete them there to fetch today's. Then run `npm run build`, because the homes are divided without the stations' roofs. `node --test fuel.test.mjs` checks that everything on a forecourt keeps its distance.
+
 ## Entrances and ground materials
 
 [View the corner from the sidewalk](https://montreal3d.com/?q=7479+drolet&view=street&look=entrance) or [look into the next garden](https://montreal3d.com/?q=7413+drolet&view=street&look=entrance). The entrance link aims across the setback for addresses with a mapped façade.
@@ -86,6 +90,25 @@ runs/align-dec19/env/bin/python -m neighbourhood.clear_ways runs/city
 
 Run `node forest-walk.cjs https://montreal3d.com` from street with the browser settings below. Check the two tree cards and [Parc Jarry](https://montreal3d.com/?q=pique+nique+jarry) after publication.
 
+## Things standing inside each other
+
+```sh
+node clashes.mjs                      # how many pairs overlap, by class
+node clashes.mjs "car x gallery" 5    # five examples of one class, with links
+node clashes.mjs traffic              # what a car, a truck and a bus touch in every lane and turn
+node --test clashes.test.mjs          # fails when a class grows past its ceiling
+```
+
+The audit in `clashes/` turns the published map into boxes and bars (homes with their stairs, balconies and plants, the galleries behind them, trees, posts, wires, fences, cars, bins, park furniture, awnings, fuel stations, landmarks, street works) and lists every pair deeper in each other than `allowed` in `clashes/audit.mjs` lets them be. It reads what `homes.mjs` wrote, so run that first. It measures from the ground and needs no browser. Crowns against walls and the swept path of moving traffic have tests of their own. Shop terraces and snow banks ask the page's lists for room when they are placed (`stands.test.mjs`), and the parts inside a car model are not checked except for the seat of its driver (`onfoot.test.mjs`).
+
+What gives way, in this order:
+
+- `homes.mjs` keeps stairs, balconies and porches on their own lot (`withinLot.ts`), opens railings where steps go through them (`stairways.ts`) and mirrors a borrowed home where that leaves its neighbour freer.
+- `joinery.ts` ends a stair that would hang above falling ground on stones that lead down to it.
+- `withinLot.ts` ends the edge of a roof with its wall, so that two roofs in a row do not share a strip.
+- `masonry.ts` hangs no gallery where another home shows its street front.
+- `make-room.mjs` runs right after `homes.mjs` in the build. It moves shelters, poles, yard trees, lane things, parked cars and bins to the nearest free place on the same kind of ground (a shelter first looks for one wholly on the sidewalk), leaves out parked cars that a turning truck or bus would hit, cuts fences, hedges and flower beds, and leaves out what finds no place. A tree beside a wall gets a lean and a narrower crown (`besideWalls` in `forest.bin`), while its trunk stays where the city measured it. It rewrites `public/district/{streetlife,lanes}.bin` and `public/greenery/{yard-trees,forest}.bin`, and a second run changes nothing. To place everything afresh, first write these files again from `neighbourhood/`.
+
 ## Municipal façade tour
 
 [Tour De Chateaubriand](https://montreal3d.com/?facades=47) visits the drawn homes. The first 46 stops cover Saint-Denis and Henri-Julien. The next 53 cover both sides of the De Chateaubriand study. The next 61 are De Lorimier, Casgrain and Papineau. The next 15 are single buildings from the block survey. The last 79 are on Boyer, Saint-Hubert, De Gaspé and Lajeunesse. These groups are drawn by the [house reader](../neighbourhood/house_reader.md). The arrows visit each address. Add `model=base` to the link to see the procedural façades from the same camera. Closing the tour leaves you in the street with the reconstructed façades visible. Some entrances, floors and stairs are missing. The two joined fronts share a simplified roof outline in both views.
@@ -107,6 +130,20 @@ METAL=1 node district-benchmark.cjs http://127.0.0.1:3169 "$results" 48 >"$resul
 ```
 
 Each 390 × 844 viewport starts in a fresh browser context. The script saves the initial view and measures alternating zoom steps after six warmup frames. The first draw can be a shadow pass. Memory covers the V8 heap and backing stores after forced garbage collection. GPU memory, Safari behaviour and performance on physical phones require separate measurement. MAX_RETAINED_MIB sets an optional cap across all four cases.
+
+## Surfaces that fight for the same pixels
+
+Two surfaces in one plane, or closer together than the depths can tell apart, flicker as the camera moves. `seams.cjs` looks for them in a finished build that is being served:
+
+```sh
+export NODE_PATH="$(npm root -g)"
+VIEWS=120 SWAPS=1 SHOTS=60 node seams.cjs http://127.0.0.1:3917/ /tmp/seams
+SEASON=winter DRIVE=1 KIND=phone VIEWS=45 node seams.cjs http://127.0.0.1:3917/ /tmp/seams-winter
+```
+
+It draws the same frozen moment twice with a near plane that differs by about one percent. Nothing in the picture may change, so every pixel that does is a fight, and the end lists which shapes fight with which, how far apart they are and from where to look. `SWAPS=1` also turns the order of drawing around, to find what lies at exactly the same depth. The settings are at the top of the file. `node --test seams.test.mjs apart.test.mjs unstack.test.mjs folds.test.mjs depths.test.mjs` checks the shapes themselves without a browser.
+
+What keeps them apart: [`depths.ts`](app/villeray/depths.ts) counts depths down in floating point where the browser can, [`apart.ts`](app/villeray/apart.ts) gives walls, roofs and openings of neighbouring volumes planes of their own, [`unstack.ts`](app/villeray/unstack.ts) does the same for faces of a modelled building, and [`folds.ts`](app/villeray/folds.ts) raises painted bands over the bends of the ground. A shader that reads a depth, or a direction out of a shadow matrix, has to ask `USE_REVERSED_DEPTH_BUFFER` which way depths run.
 
 ## Street detail in the district
 

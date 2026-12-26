@@ -60,7 +60,13 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
           lit = light;
           vec3 p = position * stature.xyx + reach.xyz * ${wood ? "stature.z" : "1."} - vec3( 0., stature.y * .5, 0. );
           seen = vec3( dot( p, right ), dot( p, up ), dot( p, towards ) );
-          gl_Position = vec4( vec2( dot( p, right ), dot( p, up ) ) / size, - dot( p, towards ) / ( stature.x + stature.y ), 1. );
+          float near = dot( p, towards ) / ( stature.x + stature.y );
+          #ifdef USE_REVERSED_DEPTH_BUFFER
+            near = .5 + .5 * near;
+          #else
+            near = - near;
+          #endif
+          gl_Position = vec4( vec2( dot( p, right ), dot( p, up ) ) / size, near, 1. );
         }`,
       fragmentShader: `
         in vec2 at;

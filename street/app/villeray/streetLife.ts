@@ -1,6 +1,6 @@
 import type { Breakables, Breaker } from "./driving/breaking";
 import { sidewalkThings } from "./driving/posts";
-import { bikeStands } from "./streetStands";
+import { bikeStands, uprights, type Upright } from "./streetStands";
 import * as T from "three";
 import { unpacked } from "./unpacked";
 import { carFleet, type Car } from "./cars";
@@ -44,6 +44,8 @@ import { light, lightThings, tumble, type Light, type Spot, type StreetThing } f
 import type { Body } from "./driving/car";
 import { bikeShare } from "./stations";
 import { crowds, onGround } from "./stationPlan";
+import { forecourts } from "./fuel";
+import { carsAtPumps, fuelStations, lightsOf, onEntrance, onForecourt } from "./fuelPlan";
 import { worksOf, type SeasonWorks } from "./works/season";
 import { crews, type Crews } from "./works/crew";
 import type { Job } from "./works/setup";
@@ -60,6 +62,9 @@ export type Life = Outfit &
     signs?: [x: number, z: number][];
   };
 type Cut = { axis: T.Vector4; span: T.Vector4 };
+
+/** Whether a place lies on the ground that the map knows in detail. */
+const detailed = (x: number, z: number) => Math.abs(x) < 2030 && Math.abs(z) < 1775;
 
 /** Everything that stands or lies between the house fronts. Loads after the first view. */
 export function streetLife(
@@ -81,6 +86,8 @@ export function streetLife(
   /** What the streets are called, to find those that the city names. */
   names: Named[] = [],
   sun = new T.Vector3(0, 1, 0),
+  /** Where the trees of the city grow. */
+  trees: readonly (readonly number[])[] = [],
 ) {
   const group = new T.Group();
   const ground = (x: number, z: number) => pavementHeight(heights, x, z);
@@ -88,12 +95,15 @@ export function streetLife(
   const mirror = reflections(render, () => changed(false));
   const eye = new T.Vector3(),
     facing = new T.Vector3();
+  /** The height of the plain city around the map, once it is there. */
+  let outer = ground;
   let sight: Sight | undefined,
     enlarged = 1;
   let cars: Awaited<ReturnType<typeof carFleet>> | undefined,
     things: ReturnType<typeof outfit> | undefined,
     road: ReturnType<typeof roadworks> | undefined,
     rented: ReturnType<typeof bikeShare> | undefined,
+    pumps: ReturnType<typeof forecourts> | undefined,
     painted = true;
   // Where the viewer looks, and from how far; nothing is known before the first view.
   let view: [x: number, z: number, range: number] | undefined;
@@ -151,6 +161,7 @@ export function streetLife(
         enlarged,
       );
     rented?.follow(eye);
+    pumps?.follow(eye);
     yards?.follow(eye);
     gather();
     if (!things || !road || !view) return;
@@ -249,7 +260,7 @@ export function streetLife(
     if (!solid || !cars) return;
     if (!known.has(winter)) {
       const raised = covers(solid.islands.map(([kerb]) => [kerb]));
-      known.set(winter, worksOf(winter, solid.axes, names, raised, signal));
+      known.set(winter, worksOf(winter, solid.axes, names, raised, signal, [...uprights(solid), ...trees.map(([x, z]): Upright => [x, z, 0.3])]));
     }
     const now = await known.get(winter)!;
     if (!yards) {
@@ -346,6 +357,7 @@ export function streetLife(
       ([x, z, h]) =>
         !steep(x, z) &&
         !crowds(x, z, h) &&
+        !onForecourt(x, z, 1) &&
         !cuts.some(({ axis, span }) => {
           const u = (x - axis.x) * axis.z + (z - axis.y) * axis.w,
             v = (z - axis.y) * axis.z - (x - axis.x) * axis.w;
@@ -356,10 +368,12 @@ export function streetLife(
           );
         }),
     );
+    free.push(...carsAtPumps().filter(([x, z]) => detailed(x, z)));
     cars = await carFleet(free, ground, snow, mirror, phone, crossings, signal);
     const plan = signPlan(life, sights);
     things = outfit(life, { faces, plan }, ground, snow, mirror, phone, work, crossings);
     rented = bikeShare(ground, snow, mirror, phone);
+    pumps = forecourts((x, z) => (detailed(x, z) ? ground : outer)(x, z), detailed, snow, mirror, phone, work);
     const base = (
       rows: number[][],
       long: number,
@@ -399,6 +413,7 @@ export function streetLife(
           .map((c) => [c[0], c[2], c[3], ...cleared.halves[Math.floor(c[4])]]),
       (x, z) =>
         onGround(x, z, 0.3, (s) => s.winter) ||
+        onEntrance(x, z) ||
         cuts.some(({ axis, span }) => {
           const u = (x - axis.x) * axis.z + (z - axis.y) * axis.w,
             v = (z - axis.y) * axis.z - (x - axis.x) * axis.w;
@@ -427,13 +442,14 @@ export function streetLife(
     signal.throwIfAborted();
     pave(life.islands, life.gaps);
     road.setPaint(painted);
-    lit = cityLamps(life.lamps, ground, sidewalkRise);
+    lit = cityLamps(life.lamps, ground, sidewalkRise, fuelStations.flatMap(lightsOf));
     lit.spill(spilled);
     await mirror.first;
     const parts = [
       cars,
       things,
       rented,
+      pumps,
       road,
       contacts,
       beneath,
@@ -453,7 +469,7 @@ export function streetLife(
       dress(snowy).catch((e) => {
         if (!signal.aborted) console.warn("Street works unavailable", e);
       });
-    return bikeStands(life);
+    return { bikes: bikeStands(life), posts: uprights(life) };
   }
   const bikes = load().catch((e) => {
     if (!signal.aborted) console.warn("Street life unavailable", e);
@@ -463,6 +479,7 @@ export function streetLife(
     cars?.dispose();
     things?.dispose();
     rented?.dispose();
+    pumps?.dispose();
     yards?.dispose();
     workers?.dispose();
     road?.dispose();
@@ -577,6 +594,13 @@ export function streetLife(
     },
     /** What a car can knock over at the stations of rented bicycles, once they are there. */
     rentals: (breaker: Breaker) => rented?.breakables(breaker),
+    /** What a car can knock over at the fuel stations, once they are there. */
+    fuel: (breaker: Breaker) => pumps?.breakables(breaker),
+    /** Tells how high the ground is beyond the map. */
+    beyond(height: (x: number, z: number) => number) {
+      outer = height;
+      pumps?.settle();
+    },
     /** The fences around the works in the streets. */
     worksites: (breaker: Breaker) => yards?.breakables(breaker),
     /** Lets the wires that others hang on the poles move along with them. */
@@ -748,7 +772,7 @@ export function streetLife(
         ]),
       ];
       cars.steer(ride?.car ?? -1, going, ride?.helm);
-      const { fleet, halves, heights } = cars;
+      const { fleet, halves, heights, lampHeights } = cars;
       const near = going
         .map((n) => (ride && n === ride.car ? ride.footing : (pile.awake.get(n)?.footing ?? fleet.row(n))))
         .filter((row) => Math.hypot(row[0] - x, row[2] - z) < (phone ? 70 : 130));
@@ -799,7 +823,7 @@ export function streetLife(
         const model = Math.floor(row[4]),
           [long, wide] = halves[model];
         const braking = row === own ? Boolean(ride!.helm.braking) : Math.floor(row[5] / 32) === 1;
-        return { x: row[0], y: row[1], z: row[2], heading: row[3], slope: row[6], long, wide, tall: heights[model], braking, own: row === own, shine: lamps?.map((f) => shining(f, now)) };
+        return { x: row[0], y: row[1], z: row[2], heading: row[3], slope: row[6], long, wide, tall: lampHeights[model], braking, own: row === own, shine: lamps?.map((f) => shining(f, now)) };
       };
       beams.draw([
         ...going.map((n) => carLit(ride && n === ride.car ? ride.footing : (pile.awake.get(n)?.footing ?? fleet.row(n)), n)),

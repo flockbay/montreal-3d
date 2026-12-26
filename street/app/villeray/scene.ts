@@ -15,6 +15,7 @@ import { crossings } from "./crossings";
 import { trimmed } from "./lean";
 import { lighten } from "./uploads";
 import { cadence, speck } from "./cadence";
+import { countsDown, facing as counting, leaning, turns } from "./depths";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
 import { around as cityAround, type CityBeyond } from "./around";
@@ -48,11 +49,12 @@ import {
   type Streets,
   type Pole,
 } from "./curb";
-import { pavementHeight, sidewalkRise, type Approach } from "./slabs";
+import { pavementHeight, sidewalkRise, type Approach, type Yard } from "./slabs";
+import { middleOf, onForecourt } from "./fuelPlan";
 import { trunkOf, trunks } from "./driving/posts";
 import { fallout } from "./driving/fallout";
 import { lumber, type Lumber } from "./driving/lumber";
-import { lightThings } from "./driving/loose";
+import { knockedOver, lightThings } from "./driving/loose";
 import { pileup, type Pile } from "./driving/pile";
 import { carToTake, ride, roofAt, type Ride } from "./driving/ride";
 import { notches, radio, roughen, turnRadio } from "./driving/radio/knob";
@@ -220,7 +222,7 @@ export async function start(
   const turf = fields?.outlines.turf ?? [];
   forest.records.forEach((record, i) => {
     const [x, z] = data.trees[i];
-    if (turf.some((rings) => inside([x, z], rings)))
+    if (turf.some((rings) => inside([x, z], rings)) || onForecourt(x, z))
       record[4] = record[5] = 0.01;
     data.trees[i][2] = record[4];
   });
@@ -234,7 +236,15 @@ export async function start(
     antialias: false,
     alpha: false,
     powerPreference: "high-performance",
+    reversedDepthBuffer: true,
   });
+  const downward = countsDown(render);
+  leaning(render.getContext() as WebGL2RenderingContext, downward);
+  const order = turns(downward);
+  if (order) {
+    render.setOpaqueSort(order.opaque);
+    render.setTransparentSort(order.clear);
+  }
   // A shader's `flat` values come from the last corner of a triangle, where Apple's chips take the
   // first. Unless told that either will do, the browser writes the triangles of every such drawing
   // anew in each frame, and holds on to a gigabyte of them.
@@ -258,7 +268,7 @@ export async function start(
   render.shadowMap.type = T.PCFShadowMap;
   render.shadowMap.autoUpdate = false;
   const sight = new Sight();
-  const camera = new T.PerspectiveCamera(48, 1, 0.2, 9500);
+  const camera = counting(new T.PerspectiveCamera(48, 1, 0.2, 9500), downward);
   // Whether the last frame moved. What is built in the background then makes way.
   const motion = { moving: false };
   let ready = false,
@@ -271,7 +281,7 @@ export async function start(
     // Whether the first picture is still being put together.
     opening = true,
     frames = 0;
-  const light = daylight(frail ? 1024 : phone ? 2048 : 4096);
+  const light = daylight(frail ? 1024 : phone ? 2048 : 4096, downward);
   castHidden(render, light.cast);
   const lens = film(render, phone);
   const poised = (part: T.Object3D) => {
@@ -281,7 +291,8 @@ export async function start(
     return lens.prepare(part, camera, world);
   };
   world.add(light.group);
-  const yards = await unpacked(yardFile);
+  // The lot of a fuel station has no lawns, gardens or trees of a home.
+  const yards = ((await unpacked(yardFile)) as Yard[]).filter(([, , , , , rings]) => !onForecourt(...middleOf(rings[0])));
   const surface = terrain(data, texture),
     elevations = observations(data.buildings, records),
     paths = pavement(
@@ -475,7 +486,7 @@ export async function start(
       },
       poised,
     },
-    yardTreeFile?.ok ? await unpacked(yardTreeFile) : [],
+    yardTreeFile?.ok ? ((await unpacked(yardTreeFile)) as number[][]).filter(([x, z]) => !onForecourt(x / 10, z / 10)) : [],
   );
   architecture.grow(trees.shrub.shape, trees.shrub.leaves);
   function showMunicipal(on: boolean) {
@@ -516,6 +527,7 @@ export async function start(
     seat,
     streets.names,
     light.direction,
+    data.trees,
   );
   world.add(life);
   const fronts = shopStreet(
@@ -856,7 +868,7 @@ export async function start(
           v.set(x, y(x, z), z);
           if (v.distanceTo(camera.position) > nameLimit) return;
           v.project(camera);
-          if (v.z > 1) return;
+          if (v.z < 0 || v.z > 1) return;
           return [((v.x + 1) * width) / 2, ((1 - v.y) * height) / 2];
         },
         measure: (name, rank) => stamp(name, rank).width,
@@ -1148,7 +1160,10 @@ export async function start(
     blocks.approach(t.x, t.z, r);
     if (blocks.outfit.focus(t.x, t.z, walking ? 60 : r, architecture))
       light.renew();
-    if (far?.park?.setRange(r, t.x, t.z)) light.renew();
+    if (far?.park?.setRange(r, t.x, t.z)) {
+      light.renew();
+      unscreened = true;
+    }
     far?.arena.follow(camera.position);
     far?.water?.setRange(r);
     showDrives.value = architecture.visible;
@@ -1305,6 +1320,7 @@ export async function start(
     () => far?.monuments.fences.breakables(),
     life.breakables,
     life.rentals,
+    life.fuel,
     life.worksites,
     (breaker) => fronts.breakables(breaker, architecture.sample().material, (post) => roads!.solid.post(post)),
   ]);
@@ -1574,10 +1590,8 @@ export async function start(
     let hit = knock;
     for (const [kind, row] of [...things!.struck(at.me), ...life.struck(at.me)]) {
       life.knockOver(kind, row, at.me);
-      hit = Math.max(hit, Math.abs(at.pace) * 0.35);
       sound.fell(kind, at.pace);
-      at.me.vx *= 0.95;
-      at.me.vz *= 0.95;
+      hit = Math.max(hit, knockedOver(kind, at.me));
       changed = true;
     }
     const felt = timber!.hit(roads!.solid.struck(), at.me);
@@ -2528,6 +2542,7 @@ export async function start(
       wall = glow;
       world.add(city, wall);
       paths.outside(beyond.streets, beyond.level);
+      life.beyond(beyond.level);
       solids.push(city);
       canvas.dataset.city = "";
       light.renew();

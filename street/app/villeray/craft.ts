@@ -7,7 +7,7 @@ type Rod = Drawing["rods"][number];
 
 const tile = (name: string) => surfaces.indexOf(name);
 // Cut stone and planks, each with edges of its own.
-const stone = tile("concrete") + marks.dressed,
+export const stone = tile("concrete") + marks.dressed,
   wood = tile("boards") + marks.dressed;
 // In the order the glass shader draws them.
 export const hangings = [

@@ -133,6 +133,8 @@ type Planting = {
   dye: Dye;
   n: number;
   lift: number;
+  /** How it leans by itself, as in the shader. */
+  lean?: Pose["lean"];
 };
 /** The colours that all plants of a kind share. There are tens of thousands of plants and few kinds. */
 type Dye = {
@@ -233,6 +235,7 @@ function register(plants: Planting[], lonely = false) {
     table.set([p.x, p.y, p.z, (i * 2.39996) % 6.2831853], i * stride);
     table.set([p.radius, p.height, leaf, p.trunk], i * stride + 4);
     table.set(p.dye.bark(p.n).toArray(), i * stride + 14);
+    if (p.lean) table.set(p.lean, i * stride + 18);
     pages.set([...pageOf(p.model), lonely ? 1 : 0], i * 3);
   });
   const rows = new T.InstancedInterleavedBuffer(table, stride);
@@ -307,6 +310,10 @@ export function gardens(
       lift: 0,
     };
   });
+  for (const [i, lost, ...lean] of forest.besideWalls ?? []) {
+    plants[i].radius *= 1 - lost / 20;
+    plants[i].lean = [lean[0] / 50, lean[1] / 50];
+  }
   const spruces = siteSpruces();
   for (const { x, z, height: tall, radius, species } of spruces)
     plants.push(unnamed(x, height(data.heights, x, z), z, tall, radius, plants.length, 100, false, profile(species)));
@@ -604,7 +611,8 @@ export function gardens(
     table.set([x, y, z], at);
     table[at + 4] = p.radius * wide;
     table[at + 5] = p.height * tall;
-    table.set(lean, at + 18);
+    const [a, b] = p.lean ?? [0, 0];
+    table.set([a + lean[0], b + lean[1]], at + 18);
     all.rows.addUpdateRange(at, stride);
     all.rows.needsUpdate = true;
     seen = -1;

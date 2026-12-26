@@ -1,5 +1,6 @@
 import * as T from "three";
 import { emptySurface } from "./empty";
+import { walkingOnly } from "./bustle/lights.ts";
 import { Kit, type Vec } from "./kit";
 import * as make from "./furniture";
 import type { Chore, Chores } from "./chores";
@@ -20,10 +21,11 @@ type Spot = [x: number, z: number, heading: number];
 export type Outfit = {
   lamps: [...Spot, tall: number, led: number][];
   stops: Spot[];
-  signals: [...Spot, main: number, go: number][];
+  signals: [...Spot, main: number, go: number, ...walking: number[]][];
   names: string[];
   plates: [x: number, z: number, number, number, number, number][];
   hydrants: Spot[];
+  /** The metres along the sidewalk from the post of a stop to the middle of its shelter, or 0. */
   buses: [...Spot, shelter: number][];
   racks: Spot[];
   post: Spot[];
@@ -238,7 +240,7 @@ export function outfit(
   /** The shelter beside the post of a bus stop. Its panes go to a list of corners. */
   function busShelter(kit: Kit, plates: Placards, s: Place, glass: number[]) {
     // Behind the sidewalk's middle, open to the road.
-    kit.stand(...kit.world([-0.55, 0, 3.4]), s[2]);
+    kit.stand(...kit.world([-0.55, 0, s[3]!]), s[2]);
     for (const q of make.shelter(kit))
       for (const i of [0, 1, 2, 0, 2, 3]) glass.push(...q[i]);
     for (const side of [1, -1])
@@ -320,7 +322,7 @@ export function outfit(
     for (const s of near(data.signals)) {
       yield;
       stand(s);
-      make.trafficLight(kit, s[4] > 0, away(s[0], s[1]) < 90);
+      make.signalPole((heading) => kit.stand(s[0], ground(s[0], s[1]) + sidewalkRise, s[1], heading), s, away(s[0], s[1]) < 90);
     }
     for (const s of near(data.stops)) {
       yield;
@@ -556,12 +558,12 @@ export function outfit(
         signs = signsAt(x, z);
       const draw: Record<Upright, (kit: Kit) => void> = {
         lamps: (kit) => make.lamp(kit, row[3]! > 0, row[4]! > 0, true, false),
-        signals: (kit) => make.trafficLight(kit, undefined, true),
+        signals: (kit) => make.signalPole((h) => kit.stand(...foot, h), row, true, true),
         poles: (kit) => make.hydroPole(kit, row[3]! > 0, luckOf(x, z), true),
       };
       return {
         foot,
-        tall: kind === "lamps" ? (row[3]! > 0 ? 9 : 7.4) : kind === "poles" ? make.poleTop : 4.9,
+        tall: kind === "lamps" ? (row[3]! > 0 ? 9 : 7.4) : kind === "poles" ? make.poleTop : walkingOnly(row) ? make.walkingTop : make.signalTop,
         // The lights of a signal hang to the right of the way it faces.
         arm: kind === "lamps" ? heading : kind === "signals" ? heading! - Math.PI / 2 : undefined,
         parts() {

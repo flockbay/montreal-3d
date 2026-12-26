@@ -361,6 +361,44 @@ test("ramp rails move with their own side of the slab", () => {
   assert.ok(end.distanceTo(new Vector3(1, 1 + slope(1, 5) + 0.007, 5)) < 0.001);
 });
 
+test("the posts of a balcony and a stair reach the ground of a sloping street", () => {
+  const falling = (x) => -0.1 * x;
+  const foot = (lowest) => {
+    const matrix = new Matrix4();
+    facadeMeshes([{ ...entry, path: undefined, paths: undefined, boxes: [], rods: [[[3, 2.5, 1], [3, lowest, 1], 0.04, "#000000"]] }], falling, undefined, { walk: [walk], road: [] })
+      .children[0].children[0].getMatrixAt(0, matrix);
+    return [-0.5, 0.5].map((y) => new Vector3(0, y, 0).applyMatrix4(matrix)).sort((p, q) => p.y - q.y)[0];
+  };
+  const low = foot(0);
+  assert.ok(low.y < falling(low.x) - 0.05);
+  assert.ok(low.y > falling(low.x) - 0.1);
+  assert.ok(foot(1).y > 0.5, "the post of an upper balcony stays there");
+});
+
+test("a stair ends on stones where the street falls away under it, and on the ground where it does not", () => {
+  const flight = [[[2, 0.4, 0.8], [3, 0.4, 0.8]], [[2, 0.2, 1], [3, 0.2, 1]], [[2, 0, 1.2], [3, 0, 1.2]]];
+  const stones = (height) => {
+    const found = [];
+    const group = facadeMeshes([{ ...entry, full: true, path: undefined, paths: undefined, wall: [], yard: [], boxes: [], rods: [], flight }], height, undefined, { walk: [walk], road: [] });
+    group.traverse((mesh) => {
+      if (!mesh.isInstancedMesh) return;
+      for (let i = 0; i < mesh.count; i++) {
+        const matrix = new Matrix4();
+        mesh.getMatrixAt(i, matrix);
+        const [low, high] = [-0.5, 0.5].map((y) => new Vector3(0, y, 0).applyMatrix4(matrix).y);
+        found.push([low, high]);
+      }
+    });
+    return found;
+  };
+  assert.deepEqual(stones(() => 0), []);
+  const falling = (x) => -0.15 * x;
+  const found = stones(falling).sort((p, q) => q[1] - p[1]);
+  assert.equal(found.length, 2, "two steps down where one is too high");
+  assert.ok(found.every(([low]) => low < falling(3)));
+  assert.ok(found[0][1] > -0.02 && found[0][1] <= 0);
+});
+
 test("a divided landing has two terrain-following walks and retains its survey match", () => {
   const d = front("7469"),
     neighbour = front("7465");
@@ -478,6 +516,7 @@ test("a recess opens every wall that stands in it, however far it runs", () => {
 
 test("a section wall counts as covered only along the same rear wall", () => {
   assert.ok(along([0, 0], [10, 0], [2, 0.01], [7, 0]));
+  assert.ok(along([0, 0], [10, 0], [-0.07, 0.07], [10.05, -0.05]), "corners kept to a tenth of a metre");
   assert.ok(!along([0, 0], [10, 0], [2, 0], [2, 5]));
   assert.ok(!along([0, 0], [10, 0], [8, 0], [14, 0]));
 });

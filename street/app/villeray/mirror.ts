@@ -1,4 +1,5 @@
 import * as T from "three";
+import { countsDown, cutBy, facing } from "./depths.ts";
 import { unsent } from "./uploads.ts";
 
 /** The world as a level sheet of water shows it, drawn from below the surface. */
@@ -11,8 +12,6 @@ export function mirror(phone: boolean) {
   const size = new T.Vector2(),
     normal = new T.Vector3(0, 1, 0),
     plane = new T.Plane(),
-    cut = new T.Vector4(),
-    q = new T.Vector4(),
     ahead = new T.Vector3(),
     up = new T.Vector3();
   const view = { value: new T.Matrix4() };
@@ -66,6 +65,8 @@ export function mirror(phone: boolean) {
       eye.lookAt(ahead.add(eye.position));
       eye.fov = Math.min(120, camera.fov * 1.12);
       eye.aspect = camera.aspect;
+      const down = countsDown(render);
+      facing(eye, down);
       eye.near = camera.near;
       eye.far = 1500;
       eye.updateProjectionMatrix();
@@ -74,23 +75,11 @@ export function mirror(phone: boolean) {
         eye.projectionMatrix,
         eye.matrixWorldInverse,
       );
-      // The near plane tilts onto the water, so nothing below it shows (after Eric Lengyel).
+      // The near plane tilts onto the water, so nothing below it shows.
       plane
         .setFromNormalAndCoplanarPoint(normal, up.set(0, level, 0))
         .applyMatrix4(eye.matrixWorldInverse);
-      cut.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
-      const p = eye.projectionMatrix.elements;
-      q.set(
-        (Math.sign(cut.x) + p[8]) / p[0],
-        (Math.sign(cut.y) + p[9]) / p[5],
-        -1,
-        (1 + p[10]) / p[14],
-      );
-      cut.multiplyScalar(2 / cut.dot(q));
-      p[2] = cut.x;
-      p[6] = cut.y;
-      p[10] = cut.z + 1 - 0.003;
-      p[14] = cut.w;
+      cutBy(eye.projectionMatrix, plane, down);
       const shown = hidden.filter((o) => o.visible);
       for (const o of shown) o.visible = false;
       // The renderer sorts out what is in view by the tilted plane.

@@ -111,6 +111,22 @@ test("the wall stands on the ground all along the outline and closes", () => {
   assert.ok(Math.abs(long - 1600) < 0.01);
 });
 
+test("the light of the wall lies on the ground where it folds between two corners", () => {
+  // A ridge along x = 205, thirty centimetres high.
+  const ground = (x) => Math.max(0, 0.3 - Math.abs(x - 205) * 0.1);
+  const { attributes, instanceCount } = wallShape(square, ground);
+  const { ends, outs, lowA, lowB } = attributes;
+  for (let i = 0; i < instanceCount; i++)
+    for (const t of [0.25, 0.5, 0.75])
+      for (const [k, side] of [-3.2, 0, 3.2].entries()) {
+        const mix = (list, a, b) => list.array[i * list.itemSize + a] * (1 - t) + list.array[i * list.itemSize + b] * t;
+        const x = mix(ends, 0, 2) + mix(outs, 0, 2) * side;
+        const high = lowA.array[3 * i + k] * (1 - t) + lowB.array[3 * i + k] * t;
+        assert.ok(high > ground(x) - 0.02, `${x} ${high}`);
+        assert.equal(lowB.array[3 * i + k], lowA.array[(3 * i + 3 + k) % lowA.array.length]);
+      }
+});
+
 const fleet = (row) => ({ nearby: () => [], row: () => row, halves: [[2.3, 0.9]] });
 const flat = { walk: [], road: [], junction: [], heights: Array(513 * 449).fill(300) };
 const go = { pedal: 1, wheel: 0, handbrake: false };

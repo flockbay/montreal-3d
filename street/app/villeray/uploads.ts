@@ -4,21 +4,21 @@ const known = new WeakSet<T.BufferGeometry>();
 const kept = new WeakSet<object>();
 const least = 16384;
 
-// Those the graphics chip holds already. three tells every attribute of its upload.
-const uploaded = new WeakSet<object>();
+// Those the graphics chip holds already, and in which version. three tells every attribute of its upload.
+const uploaded = new WeakMap<object, number>();
 for (const kind of [T.BufferAttribute, T.InterleavedBuffer])
   kind.prototype.onUploadCallback = function () {
-    uploaded.add(this);
+    uploaded.set(this, this.version);
   };
 /** Whether the graphics chip has these numbers already, in the form they had then. */
 export const sent = (numbers: object) => uploaded.has(numbers);
-function forget(this: { array: unknown }) {
-  uploaded.add(this);
+function forget(this: { array: unknown; version: number }) {
+  uploaded.set(this, this.version);
   this.array = null;
 }
-/** Lets go of an attribute's numbers once the graphics chip has its own copy. */
+/** Lets go of an attribute's numbers once the graphics chip has its own copy, with their last change. */
 export function once(attribute: T.BufferAttribute | T.InterleavedBuffer) {
-  if (uploaded.has(attribute)) forget.call(attribute);
+  if (uploaded.get(attribute) === attribute.version) forget.call(attribute);
   else attribute.onUpload(forget as () => void);
 }
 
@@ -92,6 +92,8 @@ export function sphereOf(points: Points, box: T.Box3) {
   return new T.Sphere(center, Math.sqrt(far));
 }
 
+/** The size of points that several shapes may share, and which only the first of them can still read. */
+const sizes = new WeakMap<Points, { box: T.Box3; sphere: T.Sphere }>();
 /**
  * Shapes that never change need no second copy in memory. Those that do change say so
  * with a dynamic usage. A lost graphics context cannot be filled again after this.
@@ -107,6 +109,11 @@ export function lightenShape(geometry: T.BufferGeometry, traced = false) {
     if (!geometry.boundingBox) geometry.boundingBox = boxOf(position);
     if (!geometry.boundingSphere)
       geometry.boundingSphere = sphereOf(position, geometry.boundingBox);
+    sizes.set(position, { box: geometry.boundingBox, sphere: geometry.boundingSphere });
+  } else {
+    const size = sizes.get(position);
+    geometry.boundingBox ??= size?.box.clone() ?? null;
+    geometry.boundingSphere ??= size?.sphere.clone() ?? null;
   }
   for (const [name, held] of Object.entries({ index, ...attributes })) {
     const a = held instanceof T.InterleavedBufferAttribute ? held.data : held;

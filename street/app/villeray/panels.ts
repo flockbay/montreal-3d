@@ -129,6 +129,31 @@ export class Panels {
   sizes: number[] = [];
   looks: number[] = [];
   count = 0;
+  /** By the way they face: how far along that way each lies, and what it covers. */
+  private laid = new Map<string, number[]>();
+  /**
+   * How far a rectangle comes out to lie before all it overlaps: the wall drawn around an opening
+   * reaches over the next one, and two in one plane flicker.
+   */
+  private clear(out: Point, at: number, middle: number, [left, low, right, high]: number[]) {
+    const key = out.map((n) => Math.round(n * 100)).join();
+    let laid = this.laid.get(key);
+    if (!laid) this.laid.set(key, (laid = []));
+    let lift = 0;
+    for (let i = 0; i < laid.length; i += 5)
+      if (
+        Math.abs(at + lift - laid[i]) < 0.0011 &&
+        middle + left < laid[i + 3] &&
+        middle + right > laid[i + 1] &&
+        low < laid[i + 4] &&
+        high > laid[i + 2]
+      ) {
+        lift = laid[i] + 0.0012 - at;
+        i = -5;
+      }
+    laid.push(at + lift, middle + left, low, middle + right, high);
+    return lift;
+  }
   /**
    * `foot` is the middle of the lower edge of the opening on the wall, `out` the way the wall faces.
    * `style` picks the stone around the opening and `behind` what hangs inside.
@@ -155,6 +180,7 @@ export class Panels {
     const code = openings.indexOf(kind);
     const across: Point = [out[1], -out[0]];
     const [x, y, z] = foot;
+    lift += this.clear(out, x * out[0] + z * out[1] + lift, x * across[0] + z * across[1], [-w / 2 - l, y - b, w / 2 + r, y + h + t]);
     const [red, green, blue] = [
       channel(wall.r),
       channel(wall.g),
@@ -268,11 +294,9 @@ export function openingMaterial(
   noise: T.Texture,
   snow: { value: number },
 ) {
-  const material = new T.MeshLambertMaterial({
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -6,
-  });
+  // They lie before their own wall, but behind the windows of a front that is drawn in full: a lean
+  // that grows with the slant of the wall would bring them through those.
+  const material = new T.MeshLambertMaterial({ polygonOffset: true, polygonOffsetUnits: -2 });
   if (!tiles) return material;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.tiles = { value: tiles };

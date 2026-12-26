@@ -9,7 +9,7 @@ import * as T from "three";
 const root = new URL("./app/villeray/", import.meta.url).href;
 const hooks = registerHooks({
   resolve: (path, context, next) =>
-    context.parentURL?.startsWith(root) && /^\.\.?\//.test(path) && !path.endsWith(".ts")
+    context.parentURL?.startsWith(root) && /^\.\.?\//.test(path) && !/\.(ts|json)$/.test(path)
       ? next(path + ".ts", context)
       : next(path, context),
 });

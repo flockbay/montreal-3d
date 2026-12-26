@@ -154,6 +154,9 @@ export type Wall = {
 const white = ["#d6d5cf", "#cfc7b6"],
   metalFrames = ["#8b8f90", "#33312f", "#a7a294", "#5a4a40"];
 
+/** Metres from the end of a deck to the middle of its post, which stands a little proud of the deck. */
+const inset = 0.038;
+
 export class Dresser {
   panels: Panels;
   things: Thing[];
@@ -300,7 +303,7 @@ export class Dresser {
         this.stand(
           w,
           "post",
-          u + s * (wide / 2 - 0.05),
+          u + s * (wide / 2 - inset),
           deep - 0.06,
           y - look.posts,
           [1, look.posts, 1],
@@ -332,7 +335,7 @@ export class Dresser {
       this.stand(
         w,
         "post",
-        u + s * (long / 2 - 0.05),
+        u + s * (long / 2 - inset),
         deep + wide - 0.06,
         w.foot - 0.1,
         [1, y - w.foot + 0.1, 1],
@@ -913,8 +916,12 @@ export class Dresser {
       }
     }
   }
-  /** What a drawn front shows from far away: its openings and balconies as they were read. */
+  /**
+   * What a drawn front shows from far away: its openings and balconies as they were read.
+   * A borrowed front stays there up close, between the plain wall and the windows drawn in full.
+   */
   drawn(d: Drawing, w: Wall, balconies: boolean) {
+    const back = balconies ? 0.04 : 0;
     const run = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]);
     const wall = { ...w, a: d.a, b: d.b };
     const base = w.foot;
@@ -958,7 +965,7 @@ export class Dresser {
           // A pane down to the floor shows as such.
           behind: long ? 1 : (n * 7 + Math.abs(w.seed)) % 6,
           style: 1,
-          lift: 0.045,
+          lift: 0.045 - back,
         },
       );
     };
@@ -996,7 +1003,7 @@ export class Dresser {
           r - l,
           top - bottom,
           "band",
-          { color: weathered(tint, 0.6), lift: 0.03 },
+          { color: weathered(tint, 0.6), lift: 0.03 - back },
         );
     if (balconies)
       for (const p of decks) {

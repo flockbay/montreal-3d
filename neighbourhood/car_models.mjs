@@ -3,16 +3,20 @@
  *
  *   node neighbourhood/car_models.mjs <folder with what car_shapes.py wrote> [only these models …]
  *
- * Each finished model waits in that folder too, so that the others need not be made again.
+ * Each finished model waits in that folder too, so that the others need not be made again. One that
+ * is not there is taken over from the files of the street as it is.
+ * The heavy vehicles have no source: `heavy_models.mjs` draws each of their levels.
  * A car is stored in pieces: the right half of what is the same on both sides, what is not, and one
  * wheel. `carModels.ts` puts them together. The sources are named in street/public/licenses.txt.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { deserialize, serialize } from "node:v8";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { carModels, parts } from "../street/app/villeray/carModels.ts";
+import { tucked } from "./car_inside.mjs";
 import { meshOf, skinOf } from "./car_skin.mjs";
+import { heavies } from "./heavy_models.mjs";
 
 const street = new URL("../street/", import.meta.url);
 const require = createRequire(new URL("package.json", street));
@@ -133,7 +137,7 @@ function compact(mesh, index = mesh.index) {
   return {
     points: pick(mesh.points),
     normals: pick(mesh.normals),
-    kinds: Uint8Array.from(from, (i) => mesh.kinds[i]),
+    kinds: Uint16Array.from(from, (i) => mesh.kinds[i]),
     index: Uint32Array.from(next),
   };
 }
@@ -161,7 +165,7 @@ function joined(meshes) {
   const out = {
     points: new Float32Array(sum((m) => m.points.length)),
     normals: new Float32Array(sum((m) => m.points.length)),
-    kinds: new Uint8Array(sum((m) => m.kinds.length)),
+    kinds: new Uint16Array(sum((m) => m.kinds.length)),
     index: new Uint32Array(sum((m) => m.index.length)),
     starts: [],
   };
@@ -426,8 +430,8 @@ function seen(mesh, passes) {
 }
 
 /** What stands in the way of the light from each side. */
-const shaded = (occluder) =>
-  around(120, -0.5, 1).map((way) => pictured(occluder, way, 84, 540, undefined, isClear));
+const shaded = (occluder, passes = isClear) =>
+  around(120, -0.5, 1).map((way) => pictured(occluder, way, 84, 540, undefined, passes));
 /** How much of the light from above and off the road reaches each vertex, from 0 to 1. */
 function openness({ points, normals, kinds }, views) {
   const count = kinds.length,
@@ -803,6 +807,8 @@ function roofLamp([x, y]) {
 /** A body and a cabin of plain faces, as wide and as high as the model. */
 function blocks(mesh, length, box) {
   const { points, kinds } = mesh;
+  // What stands on a roof does not say where the roof is: signs, and lights with their covers.
+  const upon = [parts.taxi, parts.beacon, parts.lens];
   const each = (f) => {
     for (let i = 0; i < kinds.length; i++)
       if (!isWheel(kinds[i])) f(points[i * 3], points[i * 3 + 1], points[i * 3 + 2], kinds[i]);
@@ -811,7 +817,7 @@ function blocks(mesh, length, box) {
   const tops = xs.map((at) => {
     let top = 0;
     each((x, y, z, k) => {
-      if (Math.abs(x - at) < 0.16 && Math.abs(z) < 0.6 && k !== parts.taxi && k !== parts.beacon) top = Math.max(top, y);
+      if (Math.abs(x - at) < 0.16 && Math.abs(z) < 0.6 && !upon.includes(k)) top = Math.max(top, y);
     });
     return top;
   });
@@ -917,10 +923,130 @@ function stored(pack, mesh, open) {
   return { vertices: store(pack, rows, 7), index: store(pack, index, 1) };
 }
 
+/** A finished model as the files of the street hold it now. */
+function before(name) {
+  const made = {};
+  for (const file of Object.keys(early))
+    for (const from of [file, lateIn[file]]) {
+      const all = published[from];
+      const head = all?.models.find((m) => m.name === name && m.levels);
+      if (!head) continue;
+      const own = { ...head, levels: [] },
+        chunks = [];
+      let offset = 0;
+      const taken = ({ vertices, index }) => {
+        const place = ([at, count], wide) => {
+          chunks.push(all.bytes.subarray(at, at + count * wide * 2));
+          const here = [offset, count];
+          offset += count * wide * 2;
+          return here;
+        };
+        return { vertices: place(vertices, 7), index: place(index, 1) };
+      };
+      own.levels = head.levels.map((level) => Object.fromEntries(Object.entries(level).map(([piece, p]) => [piece, taken(p)])));
+      made[file] = { head: own, chunks };
+    }
+  return made;
+}
+const published = Object.fromEntries(
+  Object.entries(lateIn).flat().flatMap((name) => {
+    const file = new URL(`public/cars/${name}`, street);
+    if (!existsSync(file)) return [];
+    const all = gunzipSync(readFileSync(file)),
+      long = all.readUInt32LE(0);
+    return [[name, { models: JSON.parse(all.subarray(4, 4 + long)).models, bytes: all.subarray(4 + long) }]];
+  }),
+);
+
+/** Draws a heavy vehicle at every level, and stores it as the others are. */
+function drawn(model) {
+  const { grow } = model,
+    heavy = heavies[model.name];
+  const smaller = (mesh) => ({ ...mesh, points: mesh.points.map((v) => v / grow) });
+  const details = { hero: 4, phone: 3, pocket: 3, near: 2, beside: 2, middle: 1, far: 0 };
+  const files = model.later ? lateFiles : early;
+  const levels = Object.fromEntries(
+    [...new Set(Object.values(files).flat())].map((name) => [
+      name,
+      Object.fromEntries(Object.entries(heavy.draw(details[name])).map(([piece, mesh]) => [piece, smaller(mesh)])),
+    ]),
+  );
+  const hub = heavy.hub.map((v) => v / grow),
+    places = heavy.axles.map((v) => v / grow);
+  const whole = ({ half, own, inside, wheel, rear }) =>
+    joined([
+      half,
+      copied(half, undefined, true),
+      own,
+      inside,
+      ...[0, 1].flatMap((side) =>
+        places.map((x, n) => copied(n && rear.index.length ? rear : wheel, [x, hub[1], side ? -hub[2] : hub[2]], Boolean(side))),
+      ),
+    ]);
+  const all = whole(levels.hero);
+  const low = [9, 9, 9],
+    high = [-9, -9, -9];
+  all.points.forEach((v, i) => {
+    low[i % 3] = Math.min(low[i % 3], v);
+    high[i % 3] = Math.max(high[i % 3], v);
+  });
+  const size = [high[0] - low[0], 2 * Math.max(high[2], -low[2]), high[1]];
+  const light = shaded(all, (kind) => isClear(kind & 31)),
+    wheelLight = shaded(copied(levels.hero.wheel, [0, 0.8, 0])),
+    rearLight = levels.hero.rear.index.length ? shaded(copied(levels.hero.rear, [0, 0.8, 0])) : undefined;
+  const opens = Object.fromEntries(
+    Object.entries(levels).map(([name, l]) => [
+      name,
+      Object.fromEntries(
+        Object.entries(l).map(([piece, mesh]) => {
+          if (piece === "wheel" || piece === "rear")
+            return [piece, openness(copied(mesh, [0, 0.8, 0]), piece === "rear" ? (rearLight ?? wheelLight) : wheelLight)];
+          const painted = (i) => [parts.paint, parts.coat, parts.metal, parts.tape].includes(mesh.kinds[i] & 31);
+          return [piece, openness(mesh, light).map((v, i) => (painted(i) ? Math.max(v, 0.62) : v))];
+        }),
+      ),
+    ]),
+  );
+  const plate = plated(all, model.plate);
+  const finished = {};
+  for (const [file, names] of Object.entries(files)) {
+    const pack = { chunks: [], offset: 0 };
+    const head = {
+      name: model.name,
+      instead: model.instead,
+      tint: model.tint,
+      lamps: heavy.lamps,
+      grow: grow > 1 ? grow : undefined,
+      tandem: heavy.tandem,
+      size: grown(size, grow),
+      hub: heavy.hub,
+      axles: heavy.axles.slice(0, 2),
+      shape: heavy.shape,
+      plate: { points: grown([...plate.points], grow), normal: [...plate.normals.subarray(0, 3)] },
+      levels: names.map((name) =>
+        Object.fromEntries(Object.entries(levels[name]).map(([piece, mesh]) => [piece, stored(pack, mesh, opens[name][piece])])),
+      ),
+    };
+    finished[file] = { head, chunks: pack.chunks };
+  }
+  const count = (l) => (l.half.index.length * 2 + l.own.index.length + l.inside.index.length + (l.wheel.index.length + l.rear.index.length) * 2) / 3;
+  console.log(model.name, grown(size, grow).map((v) => v.toFixed(2)).join(" x "), Object.entries(levels).map(([name, l]) => `${name} ${count(l)}`).join(", "));
+  return finished;
+}
+
 for (const model of models) {
   const kept = `${folder}/${model.name}.baked`;
+  if (heavies[model.name] && (!only.length || only.includes(model.name))) {
+    const finished = drawn(model);
+    writeFileSync(kept, serialize(finished));
+    for (const [name, made] of Object.entries(finished)) append(name, made, model);
+    continue;
+  }
   if (only.length && !only.includes(model.name)) {
-    if (!existsSync(kept)) continue;
+    if (!existsSync(kept)) {
+      for (const [name, made] of Object.entries(before(model.name))) append(name, made, model);
+      continue;
+    }
     for (const [name, made] of Object.entries(deserialize(readFileSync(kept)))) append(name, made, model);
     continue;
   }
@@ -939,6 +1065,8 @@ for (const model of models) {
         return x > -1.25 || y < 0.9;
       }),
     );
+    const body = joined([raw.half, copied(raw.half, undefined, true), raw.own]);
+    raw.inside.points = tucked(raw.inside.points, body, (i) => body.kinds[i] === parts.glass);
   }
   if (model.wheel) {
     const { wheel, hub } = lent(model.wheel);

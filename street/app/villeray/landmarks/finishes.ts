@@ -197,7 +197,7 @@ function engrave(render: T.WebGLRenderer, side: number) {
   });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), material);
   const scene = new T.Scene().add(quad);
-  const camera = new T.Camera();
+  const camera = new T.OrthographicCamera();
   quad.frustumCulled = false;
   const before = render.getRenderTarget();
   layers.forEach((name, i) => {

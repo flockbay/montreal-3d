@@ -1,7 +1,7 @@
 import { axisPoint, lengthOf } from "../axes.ts";
 import { atOnce, type Chore } from "../chores.ts";
 import type { Point } from "../geo.ts";
-import { groupFor, type Turn } from "./lights.ts";
+import { groupFor, walkingOnly, type Turn } from "./lights.ts";
 import { bend, path, pointAt, type Path } from "./path.ts";
 import { around, type Arm, type StreetPlan, type Streets } from "./streets.ts";
 
@@ -10,7 +10,14 @@ export type Footway = {
   /** The corners it joins, or -1 where the pavement ends. */
   ends: [number, number];
   /** What a walker minds before going across a street. */
-  across?: { turn?: Turn; group: number };
+  across?: {
+    turn?: Turn;
+    group: number;
+    /** Whether it is painted on the road, so that drivers stop for whoever waits there. */
+    marked?: boolean;
+    /** Metres of pavement before the road at its start and at its end. None on an island. */
+    kerbs: [number, number];
+  };
 };
 /** Ways on from a corner: a footway, whether it is walked from its end, and what has to follow. */
 export type Onward = { way: Footway; back: boolean; then?: Onward };
@@ -37,6 +44,8 @@ export function footways(
   clear: (x: number, z: number) => boolean,
   /** Whether a sidewalk is closed, so that people take the other one. */
   barred: (axis: number, side: 1 | -1) => boolean = () => false,
+  /** Whether a place is on the roadway. */
+  road: (x: number, z: number) => boolean = (x, z) => !paved(x, z),
 ) {
   const { nodes, arms, ends, parts, turns } = town;
   const corner = (axis: number, end: 0 | 1, side: 1 | -1) =>
@@ -164,9 +173,34 @@ export function footways(
     const me = armAt(node, id >> 2, (id >> 1) & 1);
     return arms[node].length > 2 && meeting(node, me).length > 0;
   };
-  const minds = (id: number) => {
-    const turn = turns.get(nodeOf(id));
-    return { turn, group: turn ? groupFor(turn, outward(id)) : 0 };
+  const kerbsOf = (line: Path): [number, number] => {
+    const before = (from: number, way: 1 | -1) => {
+      // Grass and driveways before the road are no road yet.
+      let s = 0;
+      while (s < line.long / 2 && !road(...pointAt(line, from + way * s))) s += 0.2;
+      return s;
+    };
+    return [before(0, 1), before(line.long, -1)];
+  };
+  /** The signals that stand beside a way across, for those who come to it from another crossing. */
+  const signalsBy = ({ points }: Path, street: number) => {
+    const a = points[0],
+      b = points[points.length - 1];
+    let least = 14,
+      found: Turn | undefined;
+    for (const turn of turns.values())
+      for (const signal of turn.signals) {
+        if (walkingOnly(signal)) continue;
+        const [x, z] = signal;
+        const off = Math.min(apart(a, [x, z]), apart(b, [x, z]));
+        if (off < least) [least, found] = [off, turn];
+      }
+    return found && { turn: found, group: groupFor(found, street) };
+  };
+  const crossingOver = (line: Path, ends: Footway["ends"], node: number | undefined, street: number, marked = false): Footway => {
+    const turn = node === undefined ? undefined : turns.get(node);
+    const by = turn ? { turn, group: groupFor(turn, street) } : signalsBy(line, street);
+    return { path: line, ends, across: { group: 0, ...by, marked, kerbs: kerbsOf(line) } };
   };
   /** Metres without pavement along a line. */
   const bare = (line: Path) => {
@@ -235,12 +269,15 @@ export function footways(
           last = i === line.length - 2;
         const under = armUnder(p, q);
         if (under) armed.push(under.node + "," + under.arm.axis);
-        const turn = under && turns.get(under.node);
-        return {
-          path: path([...(first ? [endOf(a)] : []), p, q, ...(last ? [endOf(b)] : [])]),
-          ends: [first ? a : -1, last ? b : -1],
-          across: { turn, group: turn ? groupFor(turn, under!.arm.heading) : 0 },
-        };
+        // Without a street in sight, it lies across the way over it.
+        const street = under?.arm.heading ?? Math.atan2(p[1] - q[1], q[0] - p[0]) + Math.PI / 2;
+        return crossingOver(
+          path([...(first ? [endOf(a)] : []), p, q, ...(last ? [endOf(b)] : [])]),
+          [first ? a : -1, last ? b : -1],
+          under?.node,
+          street,
+          true,
+        );
       });
       found = { ways, armed };
     }
@@ -300,11 +337,11 @@ export function footways(
     const line = path([endOf(a), endOf(b)]);
     const near = apart(endOf(a), endOf(opposite(a))),
       far = line.long - apart(endOf(b), endOf(opposite(b)));
-    if (far - near < -1) return [{ path: line, ends: [a, b], across: minds(a) }];
+    if (far - near < -1) return [crossingOver(line, [a, b], nodeOf(a), outward(a))];
     const halt = pointAt(line, (near + far) / 2);
     return [
-      { path: path([endOf(a), halt]), ends: [a, -1], across: minds(a) },
-      { path: path([halt, endOf(b)]), ends: [-1, b], across: minds(b) },
+      crossingOver(path([endOf(a), halt]), [a, -1], nodeOf(a), outward(a)),
+      crossingOver(path([halt, endOf(b)]), [-1, b], nodeOf(b), outward(b)),
     ];
   }
 
@@ -347,7 +384,7 @@ export function footways(
         list.push(
           way(id, there, (a, b) =>
             there === facing
-              ? [{ path: path([endOf(a), endOf(b)]), ends: [a, b], across: minds(a) }]
+              ? [crossingOver(path([endOf(a), endOf(b)]), [a, b], nodeOf(a), outward(a))]
               : overBoth(a, b),
           ),
         );
@@ -405,6 +442,9 @@ export function footways(
   return {
     from,
     laid,
+    /** Whether someone can stand there. */
+    stands: (x: number, z: number) => paved(x, z) && clear(x, z),
+    road,
     /** The same without a pause. */
     near: (x: number, z: number, reach: number) => atOnce(laid(x, z, reach)),
   };

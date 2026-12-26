@@ -168,7 +168,7 @@ test("stairs are climbed to the balcony, and nobody walks off its edge", () => {
 });
 
 const { player } = await import("./app/villeray/onfoot/player.ts");
-const { aroundCar, placeOf } = await import("./app/villeray/onfoot/seat.ts");
+const { aroundCar, doorsOf, placeOf } = await import("./app/villeray/onfoot/seat.ts");
 const { obstacles } = await import("./app/villeray/driving/obstacles.ts");
 const sedan = { roof: [-1.2, 0.3], cabin: [-1.9, 1.1], belt: 0.95, wide: 0.9, height: 1.45 };
 /** A street with some cars, given as x, z and heading. */
@@ -292,6 +292,11 @@ test("whoever pushes the stick on the way to a door stays outside", () => {
   assert.equal(one.doing, undefined);
 });
 
+test("the driver of a bus gets in where the passengers do, unless something stands there", () => {
+  assert.deepEqual(doorsOf(sedan), [-1, 1]);
+  assert.deepEqual(doorsOf({ ...sedan, entry: "right" }), [1, -1]);
+});
+
 test("the way to a door goes round the car", () => {
   const box = [0, 0, 0, 2.3, 0.9],
     { beside } = placeOf(sedan);
@@ -349,4 +354,37 @@ test("a look meets the floor of a porch above it", () => {
   assert.equal(step.open([0, 1.4, 0], [4, 1.9, 0]), 1);
   const share = step.open([0, 1.4, 0], [4, 3.4, 0]);
   assert.ok(share > 0.4 && share < 0.56, `${share}`);
+});
+
+const { carModels, lateShapes, scale, stride } = await import("./app/villeray/carModels.ts");
+test("whoever drives sits under the roof of the car", () => {
+  const cars = (name) => {
+    const b = gunzipSync(readFileSync(`public/cars/${name}.bin`));
+    return b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
+  };
+  const late = new Map([...lateShapes(cars("more"))].map(({ name, levels }) => [name, levels]));
+  for (const { name, shape, cab, size, grow = 1, levels = late.get(name) } of carModels(cars("models"))) {
+    const [x, y, z] = placeOf(cab ? { wide: shape.wide, ...cab } : { ...shape, height: size[2] }).hips;
+    const { vertices: v, rest, clear } = levels[0],
+      metre = scale / grow;
+    // The highest triangle over the head.
+    let top = 0;
+    for (const list of [rest, clear])
+      for (let t = 0; t < list.length; t += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((i) => v[list[t + k] * stride + i] / metre));
+        const side = (p, q) => (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - 0.08 - p[0]);
+        const s = [side(a, b), side(b, c), side(c, a)];
+        if (s.every((n) => n > 0) || s.every((n) => n < 0)) top = Math.max(top, Math.min(a[1], b[1], c[1]));
+      }
+    assert.ok(top - y > 0.8, `${name}: ${(top - y).toFixed(2)} m over the seat`);
+  }
+});
+
+test("the lining of another car is drawn in under the roof, and its seats stay", async () => {
+  const { tucked } = await import("../neighbourhood/car_inside.mjs");
+  // A roof 1.4 m high and as wide as the car, two metres long.
+  const body = { points: Float32Array.of(-1, 1.4, -0.7, 1, 1.4, -0.7, 1, 1.4, 0.7, -1, 1.4, 0.7), index: [0, 1, 2, 0, 2, 3] };
+  const [, over, , ...seat] = tucked(Float32Array.of(0.1, 1.5, 0.2, 0.1, 1.2, 0.3), body);
+  assert.ok(over < 1.4 && over > 1.33, over);
+  assert.deepEqual(seat, [...Float32Array.of(0.1, 1.2, 0.3)]);
 });

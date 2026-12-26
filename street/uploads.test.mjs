@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as T from "three";
-import { boxOf, keepShape, lighten, sphereOf } from "./app/villeray/uploads.ts";
+import { boxOf, keepShape, lighten, lightenShape, sphereOf } from "./app/villeray/uploads.ts";
 
 const upload = (g) => {
   for (const a of [g.index, ...Object.values(g.attributes)])
@@ -77,4 +77,29 @@ test("a shape that was drawn before anyone looked at it leaves memory too", () =
   assert.equal(mesh.geometry.attributes.position.array, null);
   assert.equal(mesh.geometry.index.array, null);
   assert.ok(mesh.geometry.boundingSphere.radius > 6);
+});
+
+test("shapes that share their points know their size, whichever of them comes last", () => {
+  const points = new T.BufferAttribute(new Float32Array(9000).map((_, i) => i % 7), 3);
+  const [first, second] = [new T.BufferGeometry(), new T.BufferGeometry()];
+  for (const shape of [first, second]) shape.setAttribute("position", points);
+  lightenShape(first);
+  points.onUploadCallback();
+  assert.equal(points.array, null);
+  lightenShape(second);
+  assert.deepEqual(second.boundingSphere, first.boundingSphere);
+  assert.ok(second.boundingBox.equals(first.boundingBox));
+});
+
+test("numbers that changed since their upload stay until the graphics chip has them too", () => {
+  const mesh = new T.Mesh(plate());
+  const { position } = mesh.geometry.attributes;
+  upload(mesh.geometry);
+  position.setX(0, 99);
+  position.needsUpdate = true;
+  lighten(mesh);
+  assert.ok(position.array, "the change is still to be sent");
+  assert.equal(mesh.geometry.attributes.uv.array, null, "nothing else waits");
+  position.onUploadCallback();
+  assert.equal(position.array, null);
 });

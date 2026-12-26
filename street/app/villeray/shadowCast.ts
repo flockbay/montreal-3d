@@ -1,4 +1,5 @@
 import * as T from "three";
+import { facing } from "./depths.ts";
 import type { Showing } from "./pieces.ts";
 
 // What a frame spends on a map that is drawn in parts: each drawing counts as one, and so do this
@@ -54,13 +55,13 @@ export function castParts(world: T.Object3D, seen: (mesh: T.Mesh) => boolean, la
  * The sheets that shadows are drawn on. A map is drawn on a spare one, a part in each frame, and
  * takes the place of the old one when it is whole.
  */
-export function shadowSheets(size: number) {
+export function shadowSheets(size: number, down = false) {
   // The chip wants a colour for every sheet. Nobody reads it, so they all share one.
   let colour: T.Texture | undefined, spare: T.WebGLRenderTarget | undefined, job: Job | undefined;
   /** The smallest kind that serves: 16 bits of depth part heights a centimetre apart near the viewer. */
   function sheet() {
     const depthTexture = new T.DepthTexture(size, size, T.UnsignedShortType);
-    depthTexture.compareFunction = T.LessEqualCompare;
+    depthTexture.compareFunction = down ? T.GreaterEqualCompare : T.LessEqualCompare;
     depthTexture.minFilter = depthTexture.magFilter = T.LinearFilter;
     const made = new T.WebGLRenderTarget(size, size, {
       format: T.RedFormat,
@@ -74,6 +75,7 @@ export function shadowSheets(size: number) {
   const caster = new T.DirectionalLight();
   caster.shadow.mapSize.set(size, size);
   caster.shadow.autoUpdate = false;
+  facing(caster.shadow.camera, down);
   const part = new T.Group(),
     frustum = new T.Frustum(),
     matrix = new T.Matrix4();
@@ -117,6 +119,8 @@ export function shadowSheets(size: number) {
         shadow.updateMatrices(caster);
         frustum.setFromProjectionMatrix(
           matrix.multiplyMatrices(shadow.camera.projectionMatrix, shadow.camera.matrixWorldInverse),
+          T.WebGLCoordinateSystem,
+          down,
         );
         job.parts = castParts(world, (mesh) => frustum.intersectsObject(mesh), camera.layers);
         if (!job.parts.length) job.parts.push([]);

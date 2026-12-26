@@ -1,5 +1,6 @@
 import * as T from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
+import { countsDown, lensDepths } from "./depths.ts";
 
 const vertexShader = `
 varying vec2 at, here;
@@ -28,11 +29,13 @@ uniform sampler2D depth;
 // The lens: how far a point of the picture lies from the axis a metre away, and its depth.
 uniform vec4 lens;
 uniform vec2 lensDepth;
+// The depth where nothing was drawn.
+uniform float none;
 // The share of the sheet that the picture fills, and where the last pixel of it lies.
 uniform vec2 part, rim;
 vec2 inPart( vec2 uv ) { return min( uv, rim ) * part; }
 float away( vec2 uv ) {
-  return 1. / ( ( textureLod( depth, inPart( uv ), 0. ).r * 2. - 1. ) * lensDepth.x + lensDepth.y );
+  return 1. / ( textureLod( depth, inPart( uv ), 0. ).r * lensDepth.x + lensDepth.y );
 }
 vec3 viewPoint( vec2 uv ) {
   return vec3( ( uv * 2. - 1. ) * lens.xy + lens.zw, -1. ) * away( uv );
@@ -104,7 +107,8 @@ export function pacing(steps: number) {
  * with slightly different samples average into a clean picture.
  */
 export function film(render: T.WebGLRenderer, phone: boolean) {
-  const size = new T.Vector2();
+  const size = new T.Vector2(),
+    down = countsDown(render);
   const plain = { type: T.HalfFloatType, depthBuffer: false } as const;
   // Half the memory of half floats, where the chip can draw into it.
   const compact = render.extensions.has("EXT_color_buffer_float")
@@ -114,7 +118,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     ...compact,
     samples: 4,
   });
-  picture.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
+  picture.depthTexture = new T.DepthTexture(1, 1, down ? T.FloatType : T.UnsignedIntType);
   // How open each corner is, and how far away it lies.
   const corners = new T.WebGLRenderTarget(1, 1, {
     ...plain,
@@ -142,6 +146,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     rim: { value: new T.Vector2(1, 1) },
     lens: { value: new T.Vector4() },
     lensDepth: { value: new T.Vector2() },
+    none: { value: down ? 0 : 1 },
   };
   const pass = (
     uniforms: Record<string, T.IUniform>,
@@ -188,7 +193,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     vec2 centre( vec2 uv ) { return ( floor( uv / texel ) + .5 ) * texel; }
     void main() {
       vec2 at = centre( here );
-      if ( textureLod( depth, inPart( at ), 0. ).r >= 1. ) { gl_FragColor = vec4( 1., -60000., 0., 1. ); return; }
+      if ( textureLod( depth, inPart( at ), 0. ).r == none ) { gl_FragColor = vec4( 1., -60000., 0., 1. ); return; }
       vec3 p = viewPoint( at );
       float z = p.z;
       vec3 r = viewPoint( at + vec2( texel.x, 0. ) ) - p, l = p - viewPoint( at - vec2( texel.x, 0. ) );
@@ -301,7 +306,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     void main() {
       vec3 c = textureLod( picture, inPart( at ), 0. ).rgb;
       if ( rush > 0. ) c = smeared( c );
-      if ( textureLod( depth, inPart( at ), 0. ).r < 1. ) {
+      if ( textureLod( depth, inPart( at ), 0. ).r != none ) {
         vec3 p = viewPoint( at );
         float open = cornerShade( p.z );
         // Light bounced between coloured surfaces keeps corners from going black.
@@ -486,7 +491,8 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       render.render(world, camera);
       const back = camera.projectionMatrixInverse.elements;
       shared.lens.value.set(back[0], back[5], back[12], back[13]);
-      shared.lensDepth.value.set(back[11], back[15]);
+      const deep = lensDepths(camera, down);
+      shared.lensDepth.value.set(deep.x, deep.y);
       occlusion.uniforms.span.value = camera.projectionMatrix.elements[5] * 0.5;
       occlusion.uniforms.turn.value = (n * 0.618034) % 1;
       u.toWorld.value.setFromMatrix4(camera.matrixWorld);

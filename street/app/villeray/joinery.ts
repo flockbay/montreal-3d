@@ -1,7 +1,8 @@
+import { apart, type Slab } from "./apart.ts";
 import { directions, paired, tints } from "./snug.ts";
 import { glazed, marks } from "./tiles.ts";
 import * as T from "three";
-import { craft } from "./craft.ts";
+import { craft, stone } from "./craft.ts";
 import {
   driveSpecs,
   frontages,
@@ -22,7 +23,7 @@ import { trimKey, trimmed, trimsOf, within, type Trims } from "./trims.ts";
 import { fenceBars, runKey, sorted, type Rows, type YardRun } from "./yardBars.ts";
 
 type XYZ = [number, number, number];
-export type Streets = Pick<District, "walk" | "road">;
+export type Streets = Pick<District, "walk" | "road"> & Partial<Pick<District, "trees">>;
 type Height = (x: number, z: number) => number;
 
 const slats = 8;
@@ -69,7 +70,7 @@ function around(polygons: Polygons, x: number, z: number) {
 
 // Project the polygon boundaries into the façade frame. A ray beginning
 // inside the sidewalk has no yard, even if it next hits the opposite curb.
-function firstContact(polygons: Polygons, frame: T.Matrix4, u: number) {
+export function firstContact(polygons: Polygons, frame: T.Matrix4, u: number) {
   const [ux, , uz, , , , , , vx, , vz, , ox, , oz] = frame.elements;
   let first = Infinity;
   const px = ox + u * ux,
@@ -330,14 +331,15 @@ export function flatTriangles(points: T.Vector3[]) {
 }
 
 type Rod = (a: XYZ, b: XYZ, size: number, color: string, tall?: number) => void;
-// Open the front of the yard where a path or a driveway crosses it.
-export function yardSpans(left: number, right: number, d: Drawing) {
+// Open the front of the yard where a path, a driveway or one of the `ways` crosses it.
+export function yardSpans(left: number, right: number, d: Drawing, ways: Point[] = []) {
   const gaps: Point[] = [d.path ?? [], d.paths ?? []]
     .flat()
     .map((i) => d.boxes[i])
     .map(([x, , , w]) => [x - w / 2 - 0.12, x + w / 2 + 0.12]);
   for (const [x, w] of driveSpecs(d))
     gaps.push([x - w / 2 - 0.2, x + w / 2 + 0.2]);
+  gaps.push(...ways);
   let spans: Point[] = [[left, right]];
   for (const [l, r] of gaps)
     spans = spans.flatMap(([a, b]): Point[] =>
@@ -353,22 +355,50 @@ export function yardSpans(left: number, right: number, d: Drawing) {
 }
 
 type YardPart = NonNullable<Drawing["yard"]>[number];
+/** Where the steps of a stair come down through the line of a fence so high that stands at `out(u)`. */
+function stairways(d: Drawing, out: (u: number) => number, foot: (u: number) => number, tall: number, deep: number) {
+  return strides(d).flatMap(({ a, b }): Point[] => {
+    const corners = [...a, ...b],
+      [xs, ys, zs] = [0, 1, 2].map((k) => corners.map((p) => p[k]));
+    const [l, r] = [Math.min(...xs), Math.max(...xs)],
+      u = (l + r) / 2,
+      line = out(u);
+    if (Math.max(...zs) < line - deep || Math.min(...zs) > line + 0.1 || Math.min(...ys) > foot(u) + tall) return [];
+    return [[l - 0.1, r + 0.1]];
+  });
+}
+
+/** Where a tree of the city grows in the line of a fence that stands at `out(u)`. */
+function trunks(trees: District["trees"], frame: T.Matrix4, half: number, out: (u: number) => number) {
+  const e = frame.elements;
+  return trees.flatMap(([x, z]): Point[] => {
+    const [dx, dz] = [x - e[12], z - e[14]],
+      u = e[0] * dx + e[2] * dz,
+      v = e[8] * dx + e[10] * dz;
+    return Math.abs(u) < half && v > 0 && v < 14 && Math.abs(v - out(u)) < 0.4 ? [[u - 0.4, u + 0.4]] : [];
+  });
+}
+
 /** Both ends of each piece of a fence, wall or hedge along the sidewalk, on the ground. */
 export function yardRuns(
-  [, left, right]: YardPart,
+  [kind, left, right, tall]: YardPart,
   d: Drawing,
   frame: T.Matrix4,
   streets: Streets,
   height: Height,
 ) {
   const base = frame.elements[13];
-  return yardSpans(left, right, d).flatMap(([a, b]): [XYZ, XYZ][] => {
-    // It stands on the yard side of the sidewalk and follows both slopes.
-    const [p, q] = [a, b].map((u) => {
-      const out = firstContact(streets.walk, frame, u) - 0.16;
-      const p = new T.Vector3(u, 0, out).applyMatrix4(frame);
-      return [u, height(p.x, p.z) - base, out] as XYZ;
-    });
+  // It stands on the yard side of the sidewalk and follows both slopes.
+  const out = (u: number) => firstContact(streets.walk, frame, u) - 0.16;
+  const foot = (u: number) => {
+    const p = new T.Vector3(u, 0, out(u)).applyMatrix4(frame);
+    return height(p.x, p.z) - base;
+  };
+  const ways = stairways(d, out, foot, tall, kind === "hedge" ? 0.7 : 0.15);
+  // A hedge grows around a trunk, a fence stops before it.
+  if (kind !== "hedge") ways.push(...trunks(streets.trees ?? [], frame, Math.max(-left, right), out));
+  return yardSpans(left, right, d, ways).flatMap(([a, b]): [XYZ, XYZ][] => {
+    const [p, q] = [a, b].map((u) => [u, foot(u), out(u)] as XYZ);
     return [p, q].some(([, , out]) => !(out > 0.7 && out < 14)) ? [] : [[p, q]];
   });
 }
@@ -491,6 +521,7 @@ export function joinery(
         boxKeys.fill(key, b0, b1);
         rodKeys.fill(key, r0, r1);
       }
+      const slabs: (Slab & { color: string; tilt: number; roll: number; surface?: number; key?: string })[] = [];
       function box(
         x: number,
         y: number,
@@ -517,16 +548,14 @@ export function joinery(
           if (surface !== undefined && surface < glazed)
             surface += marks.footing + Math.min(0.99, Math.max(0, drop) / 4);
         }
-        const local = new T.Matrix4().makeScale(w, h, depth);
-        if (roll) local.premultiply(new T.Matrix4().makeRotationZ(roll));
-        if (tilt) local.premultiply(new T.Matrix4().makeRotationX(-tilt));
-        if (turn) local.premultiply(new T.Matrix4().makeRotationY(turn));
-        local.setPosition(x, y, z);
-        local.premultiply(frame);
         // The glass of a window goes with its thin bars, and the leaf of a door. Deep frames and sills are part of the wall.
         if (key && (surface === undefined ? depth > 0.09 && /^[wd]/.test(key) : surface < glazed || surface >= marks.washed)) key = undefined;
-        if (surface === undefined) objects.push([local, color, 0, key]);
-        else walls.push([local, color, surface, key]);
+        slabs.push({
+          x, y, z, w, h, depth, turn, color, tilt, roll, surface, key,
+          leans: Boolean(tilt || roll),
+          // Dressed stones and planks each begin their pattern at an edge of their own.
+          look: surface !== undefined && surface >= marks.dressed ? undefined : color + "/" + Math.floor(surface ?? -1),
+        });
       }
       for (const piece of d.wall) {
         const [
@@ -571,10 +600,23 @@ export function joinery(
       function rod(a: XYZ, b: XYZ, size: number, color: string, tall?: number, key?: string) {
         const p = new T.Vector3(...a),
           q = new T.Vector3(...b);
+        // An upright bar on the ground reaches down to it where the street slopes.
+        if (Math.abs(a[0] - b[0]) + Math.abs(a[2] - b[2]) < 0.01) {
+          const foot = p.y < q.y ? p : q;
+          if (Math.abs(foot.y) < 0.09) foot.y = Math.min(foot.y, lowest(frame, foot.x, 0, foot.z) - 0.06);
+        }
         const axis = q.clone().sub(p),
           length = axis.length();
         if (length < 0.0001) return;
         axis.normalize();
+        // Most stand upright or run level, as boxes do.
+        const way = axis.toArray().findIndex((v) => Math.abs(v) > 0.999999);
+        if (way >= 0) {
+          const [w, h, depth] = [0, 1, 2].map((k) => (k === way ? length : k === 1 ? (tall ?? size) : size));
+          p.lerp(q, 0.5);
+          slabs.push({ x: p.x, y: p.y, z: p.z, w, h, depth, turn: 0, color, tilt: 0, roll: 0, key, look: color + "/-1" });
+          return;
+        }
         const turn = new T.Quaternion();
         if (tall === undefined) turn.setFromUnitVectors(up, axis);
         else {
@@ -603,8 +645,33 @@ export function joinery(
       };
       for (const part of d.yard ?? [])
         yardFront(part, d, frame, streets, height, fence, planted);
+      /** Where the street falls away under a stair, it ends on stones that lead down to the ground. */
+      function footing({ a, b }: { a: XYZ[]; b: XYZ[] }) {
+        const [x, y, z] = b[0].map((v, k) => (v + b[1][k]) / 2),
+          wide = Math.hypot(b[1][0] - b[0][0], b[1][2] - b[0][2]);
+        const [dx, dz] = [0, 2].map((k) => (b[0][k] + b[1][k] - a[0][k] - a[1][k]) / 2),
+          long = Math.hypot(dx, dz);
+        if (long < 0.05 || wide < 0.3) return;
+        const [ux, uz] = [dx / long, dz / long];
+        const gap = y - lowest(frame, x, wide * Math.abs(uz), z);
+        if (gap < 0.06 || gap > 0.9) return;
+        const stones = Math.ceil(gap / 0.24);
+        for (let i = 0; i < stones; i++) {
+          // None lies on the sidewalk, unless the stair itself ends there.
+          const back = -Math.min(0.12, long / 2);
+          let front = 0.08 + 0.28 * (i + 1);
+          const [u, v] = [x + ux * front, z + uz * front],
+            over = v - firstContact(streets.walk, frame, u);
+          if (uz > 0.3 && over > 0) front = Math.max(0.08 + 0.03 * i, front - over / uz);
+          const top = y - 0.005 - (gap * i) / stones,
+            low = y - gap - 0.08,
+            middle = (back + front) / 2;
+          box(x + ux * middle, (top + low) / 2, z + uz * middle, wide + 0.12 + 0.04 * i, top - low, front - back, "#a39d90", 0, Math.atan2(ux, uz), stone);
+        }
+      }
       const lift = ([x, y, z]: XYZ, h: number): XYZ => [x, y + h, z];
       const iron = d.stair?.[2] ?? d.iron;
+      for (const step of strides(d)) if (step.last) footing(step);
       for (const { a, b, first, last } of d.full ? [] : strides(d)) {
         for (const side of [0, 1]) {
           const p = a[side],
@@ -624,6 +691,16 @@ export function joinery(
           rod(lift(mid, -0.09), lift(mid, 0.98), 0.021, iron);
           if (last) rod(q, lift(q, 0.98), 0.052, iron);
         }
+      }
+      for (const { x, y, z, w, h, depth, turn, color, tilt, roll, surface, key } of apart(slabs)) {
+        const local = new T.Matrix4().makeScale(w, h, depth);
+        if (roll) local.premultiply(new T.Matrix4().makeRotationZ(roll));
+        if (tilt) local.premultiply(new T.Matrix4().makeRotationX(-tilt));
+        if (turn) local.premultiply(new T.Matrix4().makeRotationY(turn));
+        local.setPosition(x, y, z);
+        local.premultiply(frame);
+        if (surface === undefined) objects.push([local, color, 0, key]);
+        else walls.push([local, color, surface, key]);
       }
     }
     return { objects, walls };

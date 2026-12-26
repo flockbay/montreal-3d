@@ -8,7 +8,7 @@ import type { Point } from "../geo.ts";
 import { gait } from "./gait.ts";
 import { knocked, type Knocked } from "./knocked.ts";
 import { flow, overShoulder, type Clearing } from "./over.ts";
-import { aroundCar, doorAt, placeOf, seating, takes, type Cabin, type Place } from "./seat.ts";
+import { aroundCar, doorAt, doorsOf, placeOf, seating, takes, type Cabin, type Place } from "./seat.ts";
 import { stroller, type Ways, type Wish } from "./stroll.ts";
 
 /** The cars of the streets, as someone on foot meets them. */
@@ -75,7 +75,7 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
   function doorOf(car: number): Door | undefined {
     const row = fleet.row(car),
       cabin = doors.cabin(car);
-    for (const side of [-1, 1] as const) {
+    for (const side of doorsOf(cabin)) {
       const place = placeOf(cabin, side),
         spot = at(row, ...place.beside);
       const [x, z] = ways.hold(...spot, 0.24);

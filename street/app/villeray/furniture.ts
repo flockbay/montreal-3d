@@ -1,3 +1,4 @@
+import { walkingOnly, walkingSignals, type Signal } from "./bustle/lights.ts";
 import type { Kit, Stuff, Vec } from "./kit";
 
 // Real sizes in metres. Every object stands at the origin of the kit and faces +x.
@@ -276,11 +277,16 @@ export const signalLights = [
   { colour: "#d08a10", glow: 4 },
   { colour: "#13b06a", glow: 4 },
 ];
-/** Lights on a black post at the corner, facing the traffic, with a walking signal below. */
-/** Without a colour its lights are out. */
-export function trafficLight(kit: Kit, go: boolean | undefined, fine: boolean) {
-  const housing: Stuff = { colour: "#17181a", rough: 0.5 };
-  kit.of(housing).turned(
+const housing: Stuff = { colour: "#17181a", rough: 0.5 };
+/** Metres from the middle of a pole to the lights that hang on its side. */
+const hung = 0.3;
+/** How tall the post of a traffic light stands, and one with nothing but a walking signal. */
+export const signalTop = 4.9,
+  walkingTop = 3.3;
+/** The black post that signals hang on. */
+function signalPost(kit: Kit, top: number, fine: boolean) {
+  kit.of(housing);
+  kit.turned(
     [
       [0.19, 0],
       [0.19, 0.05],
@@ -293,13 +299,20 @@ export function trafficLight(kit: Kit, go: boolean | undefined, fine: boolean) {
   kit.tube(
     [
       [0, 0, 0],
-      [0, 4.9, 0],
+      [0, top, 0],
     ],
     [0.075, 0.062],
     fine ? 9 : 5,
   );
+  if (fine)
+    kit
+      .of({ colour: "#c7a51f", rough: 0.5 })
+      .box([0.08, 1.08, 0], [0.05, 0.16, 0.1]);
+}
+/** Lights that face the traffic. Without a colour they are out. */
+function trafficLight(kit: Kit, go: boolean | undefined, fine: boolean) {
   const lit = go === undefined ? -1 : go ? 2 : 0;
-  const z = 0.3;
+  const z = hung;
   for (const y of [3.32, 4.42])
     kit.of(housing).box([0, y, z / 2], [0.05, 0.05, z]);
   kit.box([0.02, 3.9, z], [0.2, 1.06, 0.34]);
@@ -338,8 +351,13 @@ export function trafficLight(kit: Kit, go: boolean | undefined, fine: boolean) {
         );
     }
   });
-  // Walking signal with its counter.
-  kit.of(housing).box([0.02, 2.87, z], [0.2, 0.66, 0.34]);
+}
+/** A walking signal with its counter. */
+function walkingSignal(kit: Kit, go: boolean | undefined) {
+  const z = hung;
+  for (const y of [2.6, 3.14])
+    kit.of(housing).box([0, y, z / 2], [0.05, 0.05, z]);
+  kit.box([0.02, 2.87, z], [0.2, 0.66, 0.34]);
   kit.of(
     go === undefined
       ? { colour: "#0b0b0c", rough: 0.4 }
@@ -350,10 +368,14 @@ export function trafficLight(kit: Kit, go: boolean | undefined, fine: boolean) {
   kit
     .box([0.125, 3.03, z], [0.012, 0.17, 0.09])
     .box([0.125, 2.7, z], [0.012, 0.14, 0.1]);
-  if (fine)
-    kit
-      .of({ colour: "#c7a51f", rough: 0.5 })
-      .box([0.08, 1.08, 0], [0.05, 0.16, 0.1]);
+}
+/** The signals on one pole at the corner. `stand` turns the kit to face a way; `out` has all of them dark. */
+export function signalPole(stand: (heading: number) => Kit, signal: Signal, fine: boolean, out = false) {
+  const kit = stand(signal[2]),
+    alone = walkingOnly(signal);
+  signalPost(kit, alone ? walkingTop : signalTop, fine);
+  if (!alone) trafficLight(kit, out ? undefined : signal[4] > 0, fine);
+  for (const [heading, group] of walkingSignals(signal)) walkingSignal(stand(heading), out ? undefined : group > 0);
 }
 
 export function hydrant(kit: Kit) {

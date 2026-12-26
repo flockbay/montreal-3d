@@ -1,4 +1,5 @@
 import * as T from "three";
+import { unstack } from "../unstack.ts";
 import { kindIndex, type Kind } from "./finishes.ts";
 
 // Plan and wall coordinates are in metres. In plan, u runs to the right along
@@ -811,8 +812,11 @@ export class Kit {
   }
   geometry() {
     const n = this.#size,
-      g = new T.BufferGeometry();
-    g.setAttribute("position", new T.BufferAttribute(this.#position.slice(0, 3 * n), 3));
+      g = new T.BufferGeometry(),
+      position = this.#position.slice(0, 3 * n);
+    const looks = new Uint32Array(this.#finish.buffer);
+    unstack(position, n / 3, (t) => looks[3 * t]);
+    g.setAttribute("position", new T.BufferAttribute(position, 3));
     g.setAttribute("normal", new T.BufferAttribute(this.#normal.slice(0, 4 * n), 4, true));
     g.setAttribute("uv", new T.BufferAttribute(this.#uv.slice(0, 2 * n), 2));
     g.setAttribute("finish", new T.BufferAttribute(this.#finish.slice(0, 4 * n), 4, true));

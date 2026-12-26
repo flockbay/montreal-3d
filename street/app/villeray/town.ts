@@ -1,5 +1,6 @@
 import { inside, type District } from "./geo.ts";
 import type { Town } from "./homes.ts";
+import { clearStations } from "./fuelPlan.ts";
 import { clearSites } from "./landmarks/index.ts";
 import { unpacked } from "./unpacked.ts";
 import {
@@ -54,6 +55,7 @@ const played = [
 /** Fits the parts of the map together: the same on the page, in its workers and in a build. */
 export function settle(data: District, stores: Store[], fields?: Grounds): Settled {
   clearSites(data);
+  const kept = clearStations(data, stores);
   if (fields) {
     // Stadiums and park shelters have their own drawing instead of a block.
     const drawn = new Set(fields.replaced);
@@ -65,8 +67,8 @@ export function settle(data: District, stores: Store[], fields?: Grounds): Settl
         ([x, z]) => !courts.some((rings) => inside([x, z], rings)),
       );
   }
-  attachFronts(stores, data.buildings);
-  const shops = shopPlaces(stores, data.buildings);
+  attachFronts(kept, data.buildings);
+  const shops = shopPlaces(kept, data.buildings);
   const edges = new Set(shops.map((r) => r.shop.edge));
   for (const r of shops)
     if (r.shop.style === "raised") edges.add(frontKey(r.shop.faceB, r.shop.b));

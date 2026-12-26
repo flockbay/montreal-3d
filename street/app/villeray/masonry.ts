@@ -1,4 +1,5 @@
 import * as T from "three";
+import { stagger } from "./apart.ts";
 import { wallRing, type Drawing, type Drawings } from "./facades.ts";
 import {
   along,
@@ -66,6 +67,46 @@ const fresh = (): Set => ({
   panels: new Panels(),
   far: new Panels(),
 });
+
+/** Finds how far from a wall the nearest street front of any home stands before it: 10 m where there is none. */
+export function frontsBefore(buildings: Roof[]) {
+  const cell = 16,
+    far = 10,
+    squares = new Map<number, Face[]>();
+  const key = (x: number, z: number) => Math.floor(x / cell) * 4096 + Math.floor(z / cell);
+  for (const b of buildings)
+    if (!b.modelled)
+      for (const f of facades(b)) {
+        const at = key((f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2);
+        squares.set(at, [...(squares.get(at) ?? []), f]);
+      }
+  return (p: Point, q: Point, out: Point) => {
+    const run = Math.hypot(q[0] - p[0], q[1] - p[1]),
+      way = [(q[0] - p[0]) / run, (q[1] - p[1]) / run];
+    const [mx, mz] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    let least = far;
+    for (const i of [-1, 0, 1])
+      for (const j of [-1, 0, 1])
+        for (const f of squares.get(key(mx + i * cell, mz + j * cell)) ?? []) {
+          // Along the wall and away from it, for both ends of the front.
+          const [[u1, v1], [u2, v2]] = [f.a, f.b].map(([x, z]) => [
+            (x - p[0]) * way[0] + (z - p[1]) * way[1],
+            (x - p[0]) * out[0] + (z - p[1]) * out[1],
+          ]);
+          // A front around the corner looks away from what stands before this wall.
+          if (Math.max(v1, v2) < 0.3 && Math.min(u1, u2) < 0.15) continue;
+          if (Math.max(v1, v2) < 0.3 && Math.max(u1, u2) > run - 0.15) continue;
+          const at = (u: number) => (u2 === u1 ? undefined : (u - u1) / (u2 - u1));
+          const cuts = [0, 1, at(0), at(run)].filter((t): t is number => t !== undefined && t >= 0 && t <= 1);
+          for (const t of cuts) {
+            const u = u1 + (u2 - u1) * t,
+              v = v1 + (v2 - v1) * t;
+            if (u > -0.05 && u < run + 0.05 && v > -0.05) least = Math.min(least, Math.max(0, v));
+          }
+        }
+    return least;
+  };
+}
 
 /** Builds the walls, roofs and openings of buildings, by their place in the district. */
 export function masonry(
@@ -162,6 +203,11 @@ export function masonry(
         ];
       });
     });
+  /** Places along an edge of a volume, on the face of its wall. Walls meet at the corners. */
+  const wallOf = ({ proud = 0 }: Volume, { a, d, run, out }: Edge) => (t: number): Point => {
+    const along = t <= 0 ? -proud : t >= run ? run + proud : t;
+    return [0, 1].map((i) => a[i] + ((d[i] - a[i]) * along) / run + out[i] * proud) as Point;
+  };
   const top = (v: Volume, p: Point) =>
     v.base + (v.roof.pitch ? roofY(v.roof, p) : v.h);
 
@@ -175,7 +221,9 @@ export function masonry(
       : home
         ? rearTone(usual.color, b.id * 101)
         : usual;
-    for (const { a, d, out } of edges(b, v.rings)) {
+    for (const edge of edges(b, v.rings)) {
+      const { a, d, run, out } = edge,
+        at = wallOf(v, edge);
       const { color, surface } = looks ?? {
         color: beside((a[0] + d[0]) / 2, (a[1] + d[1]) / 2),
         surface: usual.surface,
@@ -186,10 +234,13 @@ export function masonry(
           height(data.heights, ...a),
           height(data.heights, ...d),
         ) - sunk;
-      set.walls.add(a, d, foot, top(v, a), top(v, d), out, color, surface, true);
+      set.walls.add(at(0), at(run), foot, top(v, a), top(v, d), out, color, surface, true);
     }
     layRoof(v, records[b.id], set.roofs);
   }
+
+  /** How far open ground goes before a wall until the first street front that a home shows there. */
+  let nearFronts: ReturnType<typeof frontsBefore> | undefined;
 
   function dress(i: number, set: Set, things: Thing[]) {
     const b = data.buildings[i];
@@ -248,11 +299,8 @@ export function masonry(
           (f) => along(f.a, f.b, a, d) || along(a, d, f.a, f.b),
         );
         const back = use === "home" && run > 1.3 && backWall(a, d, out, faces);
+        const at = wallOf(v, edge);
         for (const [from, to, unit] of front ? [[0, run, 0]] : homes(edge)) {
-          const at = (t: number): Point => [
-            a[0] + ((d[0] - a[0]) * t) / run,
-            a[1] + ((d[1] - a[1]) * t) / run,
-          ];
           const p = at(from),
             q = at(to),
             [mx, mz] = at((from + to) / 2);
@@ -313,10 +361,12 @@ export function masonry(
             top: Math.min(y1, y2),
             clear: next > foot ? next + 0.4 : -Infinity,
             seed: seed * 7 + j,
-            room:
+            room: Math.min(
               [0.7, 1.3, 1.9, 2.6, 3.5, 5, 7].find(
                 (n) => beyond(n) > foot + 1.4,
               ) ?? 10,
+              back || use === "tower" ? (nearFronts ??= frontsBefore(data.buildings))(p, q, out) : 10,
+            ),
           };
           if (use === "shed") {
             // Garages open on the lane behind them.
@@ -530,13 +580,16 @@ export function masonry(
     /** Plain walls under their true roofs. */
     plain(key: string) {
       const set = fresh();
+      stagger(places.get(key)!.flatMap(volumes));
       for (const i of places.get(key)!)
         for (const v of volumes(i)) if (v.layer !== "plain") plainly(i, set, v);
       return meshes(set);
     },
     /** With parapets, windows, galleries and what stands on the roofs. */
     full(key: string) {
-      above = heights(beside(key).flatMap(volumes));
+      const solids = beside(key).flatMap(volumes);
+      above = heights(solids);
+      stagger(solids);
       const set = fresh(),
         things: Thing[] = [];
       for (const i of places.get(key)!) dress(i, set, things);
@@ -546,6 +599,7 @@ export function masonry(
     /** The city's own records, without anything read from photographs. */
     municipal() {
       const set = fresh();
+      stagger(data.buildings.flatMap((_, i) => volumes(i)));
       data.buildings.forEach((_, i) =>
         volumes(i).forEach((v) => v.layer !== "read" && plainly(i, set, v)),
       );

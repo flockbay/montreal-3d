@@ -20,9 +20,17 @@ Parks, park furniture and public trees
 https://donnees.montreal.ca/fr/dataset/grands-parcs-parcs-d-arrondissements-et-espaces-publics
 https://donnees.montreal.ca/fr/dataset/mobilierurbaingp
 https://donnees.montreal.ca/fr/dataset/arbres
+Fuel stations: land use of the assessment units, roofs and heights of their canopies
 Civic points and real estate assessment units
 https://donnees.montreal.ca/fr/dataset/adresses-ponctuelles
 https://donnees.montreal.ca/fr/dataset/unites-evaluation-fonciere
+
+Fuel stations: addresses, brands and prices on 26 December 2026
+Régie de l’énergie du Québec, Régie essence Québec, CC BY 4.0
+https://regieessencequebec.ca/
+https://www.donneesquebec.ca/recherche/dataset/reqc-prix
+Canopies, shops and pumps where the city maps none: © OpenStreetMap contributors, ODbL
+https://www.openstreetmap.org/copyright
 
 Orthophotography © Gouvernement du Québec, 2018, MOS_18_31H12_SE_20CM_F08, CC BY 4.0
 https://mrnf.gouv.qc.ca/repertoire-geographique/imagerie-orthorectifiee/
