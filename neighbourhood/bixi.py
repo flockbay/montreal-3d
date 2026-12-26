@@ -106,13 +106,15 @@ class Axis:
 
 
 class Town:
-    def __init__(self, axes, walks, plates, names, hydrants, houses=None, road=None, trees=()):
+    def __init__(self, axes, walks, plates, names, hydrants, houses=None, road=None, trees=(), standing=()):
         self.axes = [Axis(a) for a in axes]
         self.walks = sh.STRtree(walks)
         self.plates, self.names, self.hydrants = plates, names, hydrants
         self.houses = houses if houses is not None else sh.Polygon()
         self.road = road if road is not None else sh.Polygon()
         self.trees = sh.MultiPoint([t[:2] for t in trees])
+        # Those, lamps and whatever else already stands in the ground.
+        self.standing = sh.MultiPoint([t[:2] for t in (*trees, *standing)])
 
     def street(self, name, p):
         """The block that a station stands on: the nearest one of the street that its name gives first."""
@@ -153,7 +155,10 @@ class Town:
             t, off = axis.beside(h[:2])
             if lo - 1.5 < t < hi + 1.5 and abs(off * side - kerbs.mean()) < 3:
                 return False
-        return True
+        # Where the kerb bends, the ends of a straight row would stand on the sidewalk.
+        x, z, heading, *_ = self.at_kerb(axis, s, side, long, axis.way(s))
+        ground = footprint({"x": x, "z": z, "heading": heading, "docks": round((long - KIOSK - PANEL) / PITCH)}).buffer(-0.3, join_style="mitre")
+        return not len(self.walks.query(ground, predicate="intersects"))
 
     def place(self, name, p, docks, seen=None):
         """x, z, heading, the end with the panel, and whether it is on the road."""
@@ -166,7 +171,7 @@ class Town:
                 out = unit(np.array(seen["open"]) - along * np.dot(seen["open"], along))
                 if seen["stands"] == "road":
                     return self.row(middle, out, -along, ROAD)
-                return self.off_the_road(middle, out, -along, docks)
+                return self.off_the_road(middle, out, -along, docks, seen=True)
             s, off = axis.beside(middle)
             return self.at_kerb(axis, s, int(math.copysign(1, off)), long, -along)
         axis = self.street(name, p)
@@ -183,13 +188,17 @@ class Town:
             print("no free kerb for", name)
         return self.at_kerb(axis, spot, side, long, -axis.way(spot) * away)
 
-    def off_the_road(self, at, out, corner, docks):
-        """The nearest place where its bicycles touch neither the road nor a house nor a tree."""
-        steps = [(k, j) for k in np.arange(-4, 4.1, 0.25) for j in np.arange(-4, 4.1, 0.5)]
-        for k, j in sorted(steps, key=lambda s: math.hypot(*s)):
+    def off_the_road(self, at, out, corner, docks, seen=False):
+        """The nearest place where its bicycles touch neither the road nor a house nor what stands there.
+
+        A row that a photo shows only gives way to trees, and stays close by."""
+        near = [(k, j) for k in np.arange(-4, 4.1, 0.25) for j in np.arange(-4, 4.1, 0.5)]
+        far = [(k, j) for k in np.arange(-30, 31) for j in np.arange(-30, 31) if max(abs(k), abs(j)) > 4]
+        standing = self.trees if seen else self.standing
+        for k, j in [*sorted(near, key=lambda s: math.hypot(*s)), *([] if seen else sorted(far, key=lambda s: math.hypot(*s)))]:
             row = self.row(at + out * k + right_of(out) * j, out, corner, WALK)
             ground = footprint({"x": row[0], "z": row[1], "heading": row[2], "docks": docks})
-            if ground.distance(self.road) > 0.2 and ground.distance(self.houses) > 1 and not ground.dwithin(self.trees, 0.3):
+            if ground.distance(self.road) > 0.2 and ground.distance(self.houses) > 1 and not ground.dwithin(standing, 0.3):
                 return row
         print("no free ground at", at)
         return self.row(at, out, corner, WALK)
@@ -219,7 +228,8 @@ def published():
     plan, life = read("district"), read("streetlife")
     houses = sh.union_all(polygons([b["rings"] for b in plan["buildings"]]))
     road = sh.union_all(polygons(plan["road"]) + polygons(plan["junction"]))
-    return Town(life["axes"], polygons(plan["walk"]), life["plates"], life["names"], life["hydrants"], houses, road, plan["trees"])
+    standing = [row for kind in ("hydrants", "lamps", "poles", "signals", "stops", "buses", "racks", "post") for row in life[kind]]
+    return Town(life["axes"], polygons(plan["walk"]), life["plates"], life["names"], life["hydrants"], houses, road, plan["trees"], standing)
 
 
 def lists(folder):
