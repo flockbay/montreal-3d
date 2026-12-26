@@ -47,6 +47,13 @@ class Cuts(unittest.TestCase):
         self.assertEqual(list(found["b"]), [1000, 1840, 1160, 2000])
         self.assertGreater(found["a"][2].min(), 190)
 
+    def test_a_wider_view_keeps_whole_cells_where_it_does_not_line_up_with_the_sheet(self):
+        view(self.sheet, self.folder / "view.npz", (900, 1800, 1156, 2056))
+        found = np.load(self.folder / "view.npz")
+        np.testing.assert_allclose(found["b"], [1000.8, 1840, 1156, 2000])
+        self.assertEqual(found["a"].shape[1:], (100, 97))
+        self.assertGreater(found["a"][2].min(), 190)
+
 
 if __name__ == "__main__":
     unittest.main()
