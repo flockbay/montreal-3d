@@ -1,5 +1,6 @@
 import type { Kit, Stuff, Vec } from "./kit";
 import { busStack } from "./busSign";
+import { walkingOnly } from "./bustle/lights.ts";
 import { allWayStops, crossingsOf, nearestCrossing, oneWayAt, type AllWay } from "./crossroads";
 import { post } from "./furniture";
 import { plate, plateStrips } from "./nameplates";
@@ -47,9 +48,11 @@ export function signPlan(life: Pick<Outfit, "names" | "plates" | "signals" | "la
     const found = nearest(wayside.lines, stop[0], stop[1], 3);
     if (found) calls.set(stop, found.slice(2) as string[]);
   }
+  // A post with only a walking signal is too short for the names of the streets.
+  const lights = life.signals.filter((signal) => !walkingOnly(signal));
   const names = life.plates.map(([x, z, a, turnA, b, turnB]): NamePost => {
     // Plates hang on what the corner has: a signal, the post of a stop sign, a lamp.
-    const signal = nearest<Row>(life.signals, x, z, 2.6),
+    const signal = nearest<Row>(lights, x, z, 2.6),
       stop = signal ? undefined : nearest<Row>(life.stops, x, z, 2.2),
       lamp = signal || stop ? undefined : nearest<Row>(life.lamps, x, z, 3);
     const spot = signal ?? stop ?? lamp ?? [x, z];

@@ -70,8 +70,9 @@ Placed from open data; every model, drawing and sign but the cars is original wo
 mail boxes, lanes, parking lots, and the plain streets around the district with their sidewalks.
 https://www.openstreetmap.org/copyright
 Ville de Montréal, CC BY 4.0: hydrants, storm drains, manholes, back lanes and
-their condition, green lanes and traffic signals.
+their condition, green lanes, traffic signals, and which crossings have signals for people on foot.
 https://donnees.montreal.ca
+https://donnees.montreal.ca/dataset/feux-pietons
 Fences, gates, sheds, weeds and yard things along the back lanes are drawn by this
 project on the city's lot lines (assessment units, CC BY 4.0). No record shows their kind.
 BIXI Montréal, GBFS open data: names, places and sizes of the stations of June, November and

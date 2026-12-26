@@ -1,3 +1,5 @@
+import { walkingOnly } from "../bustle/lights.ts";
+import { signalTop, walkingTop } from "../furniture.ts";
 import type { Post, Wall } from "./obstacles.ts";
 import type { Broken, Frail, Stuff } from "./strength.ts";
 
@@ -27,7 +29,7 @@ const knocked: Record<Exclude<Knocked, "shelters">, [radius: number, stuff: Stuf
   racks: [0.1, "rack", 1.05],
   lamps: [0.12, "lamp", 9],
   poles: [0.17, "pole", 10.6],
-  signals: [0.13, "signal", 4.9],
+  signals: [0.13, "signal", signalTop],
 };
 /** Hydrants, mailboxes, signs, bicycle racks, bus shelters, lamps, signals and poles, which give way. */
 export function sidewalkThings(
@@ -39,7 +41,7 @@ export function sidewalkThings(
   for (const kind of Object.keys(knocked) as (keyof typeof knocked)[]) {
     const [radius, stuff, tall] = knocked[kind];
     for (const row of things[kind] ?? [])
-      posts.push([row[0], row[1], radius, undefined, undefined, { stuff, tall, fell: (one) => fell(kind, row, one) }]);
+      posts.push([row[0], row[1], radius, undefined, undefined, { stuff, tall: kind === "signals" && walkingOnly(row) ? walkingTop : tall, fell: (one) => fell(kind, row, one) }]);
   }
   for (const row of things.buses) {
     const [x, z, heading, shelter] = row;

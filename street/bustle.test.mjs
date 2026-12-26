@@ -4,7 +4,10 @@ import { atOnce } from "./app/villeray/chores.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { colourOf, cycle, figureOf, groupFor, turnsAt, walkLeft } from "./app/villeray/bustle/lights.ts";
+import * as T from "three";
+import { signalLamps } from "./app/villeray/bustle/lamps.ts";
+import { crossingsAtLights } from "./walking-signals.mjs";
+import { blind, colourOf, cycle, figureOf, groupFor, turnsAt, walkingOnly, walkLeft } from "./app/villeray/bustle/lights.ts";
 import { bend, headingAt, nearestOn, pointAt, path } from "./app/villeray/bustle/path.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { busLanes, liking, suits } from "./app/villeray/bustle/routes.ts";
@@ -638,7 +641,7 @@ test("a child holds the hand of who they walk with, and nobody's feet leave the 
  */
 function lampsOver(x, z, heading, clock) {
   const near = [...town.turns.values()]
-    .flatMap((turn) => turn.signals.map((s) => ({ turn, s, off: Math.hypot(s[0] - x, s[1] - z) })))
+    .flatMap((turn) => turn.signals.filter((s) => !walkingOnly(s)).map((s) => ({ turn, s, off: Math.hypot(s[0] - x, s[1] - z) })))
     .filter(({ off }) => off < 40)
     .sort((a, b) => a.off - b.off);
   const facing = (s) => Math.abs(Math.cos(heading - s[2]));
@@ -733,6 +736,59 @@ const litPlaces = [...town.turns.keys()]
 const crossings = () =>
   [...new Set(life.axes.flatMap((_, axis) => [0, 1, 2, 3].flatMap((k) => feet.from(axis * 4 + k).filter(({ way, then }) => way.across && !then).map(({ way }) => way))))];
 
+/** The walking signals as they are drawn around a place: where, which way they face, and their colour. */
+function drawnFigures(x, z, clock) {
+  const lamps = signalLamps(town.turns.values(), () => 0, 60);
+  lamps.show(x, z, 85, clock);
+  const mesh = lamps.children.find(({ name }) => name === "walking signals");
+  const matrix = new T.Matrix4(),
+    colour = new T.Color();
+  return Array.from({ length: mesh.count / 2 }, (_, i) => {
+    mesh.getMatrixAt(i * 2, matrix);
+    mesh.getColorAt(i * 2, colour);
+    const e = matrix.elements;
+    return { x: e[12], z: e[14], facing: Math.atan2(-e[2], e[0]), white: colour.b > 1, hand: colour.r > 1 && colour.b < 1 };
+  });
+}
+test("everyone who crosses at a light sees a walking signal on the other side that tells of their own crossing", () => {
+  const ways = crossingsAtLights(feet, life.axes);
+  assert.ok(ways.length > 500);
+  const blind = [],
+    wrong = [];
+  for (const { from, to, legs } of ways) {
+    const { turn, group } = legs.findLast(({ way }) => way.across?.turn).way.across;
+    const long = Math.hypot(to[0] - from[0], to[1] - from[1]),
+      heading = Math.atan2(from[1] - to[1], to[0] - from[0]);
+    const [ux, uz] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+    let clock = 0;
+    while (figureOf(turn, 1 - group, clock) !== "walk" || figureOf(turn, 1 - group, clock + 3) !== "walk") clock += 1;
+    const seen = (at) =>
+      drawnFigures(...to, at)
+        .map((f) => ({ ...f, ahead: (f.x - from[0]) * ux + (f.z - from[1]) * uz - long, aside: Math.abs((f.z - from[1]) * ux - (f.x - from[0]) * uz), square: -Math.cos(f.facing - heading) }))
+        .filter((f) => f.ahead > -4.5 && f.ahead < 9.5 && f.aside < 5.5 && f.square > 0.7)
+        .sort((a, b) => b.square - a.square);
+    const go = seen(clock + 1),
+      stop = seen(clock + 1 + cycle / 2);
+    const place = [...from, ...to].map(Math.round).join();
+    if (!go.length) blind.push(place);
+    else if (!go[0].white || !stop[0].hand) wrong.push(place);
+  }
+  assert.deepEqual({ blind, wrong }, { blind: [], wrong: [] });
+});
+test("a post with only a walking signal goes with the lights of its corner, and stands on the sidewalk", () => {
+  const own = life.signals.filter(walkingOnly);
+  assert.ok(own.length > 30 && own.length < 90, own.length + " posts");
+  const turns = turnsAt([[0, 0], [12, 0]], [[1, 1, 0, 1, 1], [11, 1, 1.5, -1, 0]]);
+  assert.deepEqual([...turns.keys()], [0]);
+  // Its loss leaves the lights of the drivers as they are.
+  const [turn] = turns.values();
+  assert.equal(blind({ ...turn, dark: new Set([turn.signals.find(walkingOnly)]) }), false);
+  assert.equal(blind({ ...turn, dark: new Set([turn.signals.find((s) => !walkingOnly(s))]) }), true);
+  for (const post of own) {
+    assert.ok(paved(post[0], post[1]), "stands on the sidewalk");
+    assert.ok([...town.turns.values()].some(({ signals }) => signals.includes(post)));
+  }
+});
 test("the road of a crossing begins at the roadway, not at grass or a driveway", () => {
   let early = 0;
   for (const { path, across } of crossings())
