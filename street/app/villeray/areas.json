@@ -1,0 +1,4 @@
+[
+  { "slug": "villeray", "name": "Villeray", "quartier": "Villeray", "origin": [295300, 5045000], "size": [4096, 3584], "base": "" },
+  { "slug": "petite-patrie", "name": "La Petite-Patrie", "quartier": "Petite-Patrie", "origin": [297156, 5044344], "size": [4096, 3584], "base": "/areas/petite-patrie" }
+]
