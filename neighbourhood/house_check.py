@@ -65,8 +65,10 @@ def doubts(reading, plans, notes, floors=None, corner=False, side=False):
         found.append("steps do not reach the door")
     if floors and abs(max(o["floor"] for o in openings) - floors) > 1:
         found.append("storeys differ from the city's records")
-    storeys = max(o["floor"] for o in openings)
-    if not side and storeys > 1 and len(openings) < PER_STOREY * storeys:
+    # A window in a gable stands over the eaves, on no storey of its own.
+    under = [o for o in openings if reading["edges"]["roof"] is None or o["box"][3] > reading["edges"]["roof"]]
+    storeys = max((o["floor"] for o in under), default=0)
+    if not side and storeys > 1 and len(under) < PER_STOREY * storeys:
         found.append("too few openings")
     widest = max(plans.values(), key=lambda p: p["wall"][2] - p["wall"][0])
     if not side and not widest.get("hidden") and house_drawing.unread(widest) > max(3, (widest["wall"][2] - widest["wall"][0]) / 200):

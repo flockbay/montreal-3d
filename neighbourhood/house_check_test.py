@@ -88,6 +88,13 @@ class CheckTest(unittest.TestCase):
         self.assertIn("no entrance", check(r))
         self.assertNotIn("no entrance", check(r, corner=True))
 
+    def test_a_window_in_the_gable_over_the_eaves_is_not_a_storey(self):
+        upper = [opening("a", "window", "window", 1, 2, 4, 5.2, floor=2), opening("b", "window", "window", 5, 6, 4, 5.2, floor=2)]
+        gable = opening("g", "window", "window", 3, 4, 8.5, 9.5, floor=3)
+        self.assertNotIn("too few openings", check(whole(openings=[*ROW[:2], *upper, gable])))
+        below = {**gable, "box": opening("g", "window", "window", 3, 4, 6.5, 7.5)["box"]}
+        self.assertIn("too few openings", check(whole(openings=[*ROW[:2], *upper, below])))
+
     def test_an_upper_front_door_needs_a_stair(self):
         up = opening("u", "solid_door", "entrance", 3, 4, 3.4, 5.4, floor=2)
         self.assertIn("upper door without a stair", check(whole(openings=[*ROW, up])))
