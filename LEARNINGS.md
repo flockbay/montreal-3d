@@ -13,11 +13,11 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Method.** [`extract.py`](neighbourhood/extract.py) was first checked on Villeray, then [`build_area.py`](neighbourhood/build_area.py) ran every step for La Petite-Patrie. Each changed script ran beside its earlier version on the same inputs. The tests about people, traffic, signs and overlaps then ran on the new area ([`rules.test.mjs`](street/rules.test.mjs)).
 
-**Outcome.** Villeray's extract came back with the same counts, roof samples and heights, and its files are byte for byte the same with every changed script except the walking signals. NUMBERS
+**Outcome.** Villeray's extract came back with the same counts, roof samples and heights, and its files are byte for byte the same with every changed script except the walking signals. La Petite-Patrie takes 15 minutes: 2,902 buildings, of which 98% of the roof area has a measured height, 10,005 street trees, 14,624 cars, 1,095 businesses and 4,948 parking signs. No front was drawn there. 489 pairs of things stand in each other, against 572 in Villeray. The first build had 612.
 
 **What only held in Villeray.** A foul line was never longer than 90 m. No railway fence crossed a street. No street was laid through a roof after its outline was drawn. No fuel canopy leaned against its shop. No BIXI rack stood on a curved kerb. Rosemont publishes no permit sectors. At boulevards a traffic light could take the turn of the wrong half, which also happened at two crossings in Villeray. Each is now a general rule.
 
-**Limitations.** Every front here is borrowed, by type, width, storeys and year: plausible, not observed. The photo is from 2018 and the surface from 2015, so newer buildings are missing or low. Businesses and signs come from lists, without the photo check that Villeray had. LEFT
+**Limitations.** Every front here is borrowed, by type, width, storeys and year: plausible, not observed. The photo is from 2018 and the surface from 2015, so newer buildings are missing or low. Businesses and signs come from lists, without the photo check that Villeray had. What the rules still miss there is listed as ceilings in [`leftovers.mjs`](street/leftovers.mjs): 11 things in the way of traffic (4 allowed in Villeray), 12 galleries in a pole (3), 30 crowns in a wall (25) and one corner beside a park taken for an island.
 
 **Next test.** Build a neighbourhood that shares no borough with these two, and count which rules break.
 
