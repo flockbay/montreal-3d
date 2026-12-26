@@ -11,6 +11,7 @@ import { cableMaterial, leaning, Strands } from "./streetOutfit.ts";
 import { unpacked } from "./unpacked.ts";
 import { lineAt, type Barrier, type Breakables, type Breaker, type Holes } from "./driving/breaking.ts";
 import type { Post, Wall } from "./driving/obstacles.ts";
+import { bySquare } from "./driving/town.ts";
 import { blank, rewrite } from "./driving/patch.ts";
 import { shards } from "./driving/shards.ts";
 import { frailKinds, type Frail, type Stuff } from "./driving/strength.ts";
@@ -1317,8 +1318,16 @@ export function backLanes(
           );
         },
       }));
+      const fencesOf = bySquare(all, ([ax, az, bx, bz]) => [(ax + bx) / 2, (az + bz) / 2]),
+        thingsOf = bySquare(things, ([x, z]) => [x, z]);
       return {
-        ...laneSolids(data!, frail, yard, () => snow.value > 0.5),
+        near: async (i, j) =>
+          laneSolids(
+            { fences: fencesOf(i, j), things: thingsOf(i, j) },
+            frail,
+            yard,
+            () => snow.value > 0.5,
+          ),
         samples: [
           { material: fence, shape: fenceGeometry([[0, 0, 1, 0, 0, 1, 0, 0]], () => 0).shape },
           { material: wood, shape: new Kit().box([0, 0, 0], [1, 1, 1]).geometry() },

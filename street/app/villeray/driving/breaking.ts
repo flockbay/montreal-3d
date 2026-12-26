@@ -1,6 +1,7 @@
 import type { Point } from "../geo.ts";
 import type { Round } from "../bustle/traffic.ts";
 import type { Post, Wall } from "./obstacles.ts";
+import type { Source } from "./town.ts";
 import { falls, type Fall } from "./falling.ts";
 import type { Lot, Part, Rubble } from "./rubble.ts";
 import type { Vec } from "./tumbling.ts";
@@ -38,8 +39,8 @@ export type Tall = Omit<Thing, "heading"> & {
   moved?: (fall?: Fall) => void;
 };
 
-/** What some part of the scene adds to the town: walls and posts, some of which give way, and a sample of each material that breaks. */
-export type Breakables = { walls?: Iterable<Wall>; posts?: Iterable<Post>; samples: Part[] };
+/** What some part of the scene adds to the town: walls and posts, some of which give way, a sample of each material that breaks, and `near` for what it tells a square at a time. */
+export type Breakables = { walls?: Iterable<Wall>; posts?: Iterable<Post>; samples: Part[]; near?: Source };
 
 export type Holes = [from: number, to: number][];
 type Tear = { holes: Holes; lots: Lot[] };

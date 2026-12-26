@@ -4,7 +4,7 @@ import { body } from "./app/villeray/driving/car.ts";
 import { obstacles } from "./app/villeray/driving/obstacles.ts";
 import { pileup } from "./app/villeray/driving/pile.ts";
 import { breaksAt, slowedBy, strengths } from "./app/villeray/driving/strength.ts";
-import { drivenTown } from "./app/villeray/driving/town.ts";
+import { bySquare, drivenTown } from "./app/villeray/driving/town.ts";
 
 const frail = (stuff, more) => ({ stuff, tall: 1.2, bay: 2.5, fell() {}, ...more });
 const car = (vx, x = -4, z = 0) => Object.assign(body(x, z, 0, 2.3, 0.9), { vx });
@@ -150,4 +150,12 @@ test("a wooden pole is dented by a car that a truck breaks", () => {
   assert.ok(hit(6.5, 16) > 6, "a truck goes on");
   hit(1.45, 3);
   assert.deepEqual(told, [[true], [false], []]);
+});
+
+test("Fences told a square at a time are each told once, in the square of their middle", () => {
+  const lines = [[70, 5, 100, 5], [-10, -10, -30, -10], [81, 1, 90, 1]],
+    near = bySquare(lines, ([ax, az, bx, bz]) => [(ax + bx) / 2, (az + bz) / 2]);
+  assert.deepEqual(near(1, 0), [lines[0], lines[2]]);
+  assert.deepEqual(near(-1, -1), [lines[1]]);
+  assert.deepEqual(near(0, 0), []);
 });

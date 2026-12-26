@@ -1288,6 +1288,7 @@ export async function start(
       unasked.delete(part);
       roads!.fence(found.walls ?? []);
       for (const post of found.posts ?? []) roads!.solid.post(post);
+      if (found.near) roads!.ask(found.near);
       wreck!.expect(found.samples);
       void poised(wreck!);
     }
