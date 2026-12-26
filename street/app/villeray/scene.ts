@@ -71,7 +71,7 @@ import {
 import { whirl } from "./driving/whirl";
 import { aftermath, type Aftermath } from "./driving/aftermath";
 import { sparks, type Sparks } from "./driving/sparks";
-import { drivenTown, wholeTown, type WholeTown } from "./driving/town";
+import { bySquare, drivenTown, wholeTown, yard, type WholeTown } from "./driving/town";
 import { obstacles } from "./driving/obstacles";
 import * as T from "three";
 import { hangPictures, Pictures } from "./pictures.ts";
@@ -1481,7 +1481,16 @@ export async function start(
   /** Readies the streets of a part of the city for someone who plays. */
   async function enterPart(part: Quarter) {
     const { fleet } = life.street()!;
-    await part.enter(roads!, { air: air!, breaker: wreck!.breaker(part.slug), level: roads!.level, taken: (x, z) => fleet.nearby(x, z, 3.2).length > 0 });
+    // There are as many trees to ask for as cars, so the cars are sorted by the square they stand in.
+    const cars = bySquare(fleet.nearby(0, 0, Infinity), (n) => [fleet.row(n)[0], fleet.row(n)[2]]),
+      room = 3.2;
+    const taken = (x: number, z: number) => {
+      for (let u = Math.floor((x - room) / yard); u <= Math.floor((x + room) / yard); u++)
+        for (let v = Math.floor((z - room) / yard); v <= Math.floor((z + room) / yard); v++)
+          if (cars(u, v).some((n) => Math.abs(fleet.row(n)[0] - x) < room && Math.abs(fleet.row(n)[2] - z) < room)) return true;
+      return false;
+    };
+    await part.enter(roads!, { air: air!, breaker: wreck!.breaker(part.slug), level: roads!.level, taken });
     if (up.includes(part)) for (const ask of part.breakables()) unasked.set(ask, part);
   }
   /** Gets into the nearest parked car. Says whether there was one. */
