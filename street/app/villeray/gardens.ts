@@ -278,7 +278,8 @@ export function gardens(
 ) {
   const result = new T.Group();
   const phone = Boolean(stage?.phone);
-  shared.near.value.set(...((phone ? [3.4, 4] : [6, 6.6]) as [number, number]));
+  // Leaf by leaf over a wide band: a crown that turns within a few steps is seen to stir.
+  shared.near.value.set(...((phone ? [2.9, 4.7] : [5.1, 7.7]) as [number, number]));
   shared.middle.value.set(
     ...((phone ? [17, 19.5] : [25, 28]) as [number, number]),
   );
