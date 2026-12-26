@@ -1,4 +1,5 @@
 import { axisPoint, lengthOf } from "../axes.ts";
+import { atOnce, type Chore } from "../chores.ts";
 import type { Point } from "../geo.ts";
 import { groupFor, type Turn } from "./lights.ts";
 import { bend, path, pointAt, type Path } from "./path.ts";
@@ -383,20 +384,29 @@ export function footways(
     }
     return list;
   }
+  /** Lays out the sidewalks along streets that come within reach of a place, one by one. */
+  function* laid(x: number, z: number, reach: number): Chore<Footway[]> {
+    const found: Footway[] = [];
+    for (const [axis, [points]] of axes.entries()) {
+      const long = lengthOf(points);
+      for (let s = 0; s <= long; s += 25) {
+        const [u, v] = axisPoint(points, s, 0);
+        if (Math.hypot(u - x, v - z) > reach) continue;
+        for (const side of [1, -1] as const)
+          if (!barred(axis, side)) {
+            found.push(...sidewalk(axis, side).ways);
+            yield;
+          }
+        break;
+      }
+    }
+    return found;
+  }
   return {
     from,
-    /** The sidewalks along streets that come within reach of a place. */
-    near(x: number, z: number, reach: number) {
-      return axes.flatMap(([points], axis) => {
-        const long = lengthOf(points);
-        for (let s = 0; s <= long; s += 25) {
-          const [u, v] = axisPoint(points, s, 0);
-          if (Math.hypot(u - x, v - z) <= reach)
-            return ([1, -1] as const).flatMap((side) => (barred(axis, side) ? [] : sidewalk(axis, side).ways));
-        }
-        return [];
-      });
-    },
+    laid,
+    /** The same without a pause. */
+    near: (x: number, z: number, reach: number) => atOnce(laid(x, z, reach)),
   };
 }
 export type Footways = ReturnType<typeof footways>;

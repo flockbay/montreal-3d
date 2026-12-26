@@ -308,6 +308,7 @@ export function streetLife(
       ),
       signal,
     );
+    await inTurns(made.settle(last.x, last.z), signal);
     // What stands in the streets changed meanwhile, so they are being worked out again.
     if (!latest()) return laying;
     if (folk) made.populateWith(folk.shapes);

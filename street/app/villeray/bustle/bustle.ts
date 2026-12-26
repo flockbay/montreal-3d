@@ -412,6 +412,8 @@ export function* gathered(
     populateWith(all: readonly Pick<Shape, "name" | "light">[]) {
       shapes = all;
     },
+    /** Lays out the sidewalks that life needs to begin around a place. */
+    settle: (x: number, z: number) => ways.laid(x, z, strollers),
     /** Life begins around a place. */
     start(x: number, z: number, driven?: number) {
       if (started) return;

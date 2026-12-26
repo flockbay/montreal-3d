@@ -249,6 +249,15 @@ const onIsland = covers([
   ...life.unwalked.map((n) => plan.walk[n]),
 ]);
 
+test("the sidewalks around a place are laid out one at a time", () => {
+  const own = footways(life, town, paved, (x, z) => !post(x, z, 0.35));
+  const work = own.laid(264, -267, 95);
+  let parts = 0,
+    step = work.next();
+  for (; !step.done; step = work.next()) parts++;
+  assert.ok(parts > 6, parts + " parts");
+  assert.deepEqual(step.value, feet.near(264, -267, 95));
+});
 test("sidewalks are walked beside the road and around what stands there", () => {
   let off = 0,
     hit = 0,
