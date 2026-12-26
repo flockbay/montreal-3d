@@ -108,6 +108,20 @@ METAL=1 node district-benchmark.cjs http://127.0.0.1:3169 "$results" 48 >"$resul
 
 Each 390 × 844 viewport starts in a fresh browser context. The script saves the initial view and measures alternating zoom steps after six warmup frames. The first draw can be a shadow pass. Memory covers the V8 heap and backing stores after forced garbage collection. GPU memory, Safari behaviour and performance on physical phones require separate measurement. MAX_RETAINED_MIB sets an optional cap across all four cases.
 
+## Surfaces that fight for the same pixels
+
+Two surfaces in one plane, or closer together than the depths can tell apart, flicker as the camera moves. `seams.cjs` looks for them in a finished build that is being served:
+
+```sh
+export NODE_PATH="$(npm root -g)"
+VIEWS=120 SWAPS=1 SHOTS=60 node seams.cjs http://127.0.0.1:3917/ /tmp/seams
+SEASON=winter DRIVE=1 KIND=phone VIEWS=45 node seams.cjs http://127.0.0.1:3917/ /tmp/seams-winter
+```
+
+It draws the same frozen moment twice with a near plane that differs by about one percent. Nothing in the picture may change, so every pixel that does is a fight, and the end lists which shapes fight with which, how far apart they are and from where to look. `SWAPS=1` also turns the order of drawing around, to find what lies at exactly the same depth. The settings are at the top of the file. `node --test seams.test.mjs apart.test.mjs unstack.test.mjs folds.test.mjs depths.test.mjs` checks the shapes themselves without a browser.
+
+What keeps them apart: [`depths.ts`](app/villeray/depths.ts) counts depths down in floating point where the browser can, [`apart.ts`](app/villeray/apart.ts) gives walls, roofs and openings of neighbouring volumes planes of their own, [`unstack.ts`](app/villeray/unstack.ts) does the same for faces of a modelled building, and [`folds.ts`](app/villeray/folds.ts) raises painted bands over the bends of the ground. A shader that reads a depth, or a direction out of a shadow matrix, has to ask `USE_REVERSED_DEPTH_BUFFER` which way depths run.
+
 ## Street detail in the district
 
 [7413 Drolet](https://montreal3d.com/?q=7413+drolet&view=street) opens at walking height. Every detailed home comes from city photos through the [house reader](../neighbourhood/vision_reading.md) and lives in `public/district/facades.bin`. `neighbourhood/house_release.py` adds a street to it.
