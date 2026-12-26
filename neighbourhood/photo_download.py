@@ -1,20 +1,25 @@
 """Fetch street photos and their camera records from Mapillary, by any contributor.
 
 Photos are CC BY-SA, so credit each `creator`. They stay out of the public folder.
+The key of a free Mapillary developer account is read from MAPILLARY_KEY, or from a line MAPILLARY_KEY=... in `.env`
+at the root of the repository, which git ignores.
 """
 
 import argparse
 import json
+import os
 import shutil
-import subprocess
 import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from neighbourhood.area import ROOT
+
 API = "https://graph.mapillary.com"
-TOKEN = "op://vault/item/field"
+VARIABLE = "MAPILLARY_KEY"
+ENV = ROOT / ".env"
 FIELDS = (
     "id captured_at sequence camera_type creator compass_angle computed_compass_angle computed_rotation "
     "geometry computed_geometry camera_parameters width height make model"
@@ -23,8 +28,19 @@ BATCH = 50
 FREE = 10  # gigabytes left untouched on the disk
 
 
-def token():
-    return subprocess.run(["op", "read", TOKEN], capture_output=True, text=True, check=True).stdout.strip()
+def written(env=ENV):
+    """The key as somebody wrote it down on this machine, or nothing."""
+    if os.environ.get(VARIABLE):
+        return os.environ[VARIABLE]
+    lines = env.read_text().splitlines() if env.exists() else []
+    return next((v.strip().strip("'\"") for k, _, v in (line.partition("=") for line in lines) if k.strip() == VARIABLE), "")
+
+
+def token(env=ENV):
+    found = written(env)
+    if not found:
+        raise SystemExit(f"No Mapillary key. Write {VARIABLE}=<your key> in {env}, as CONTRIBUTING.md says.")
+    return found
 
 
 def get(url, key=None):

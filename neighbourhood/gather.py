@@ -10,7 +10,6 @@ the provincial orthophoto. What is on disk already stays; delete a file to fetch
 import io
 import json
 import math
-import os
 import time
 import urllib.parse
 import urllib.request
@@ -125,11 +124,11 @@ def city_files():
 def road_signs(step=0.005, most=2000):
     """Each traffic sign that Mapillary recognised in photos of any contributor.
 
-    That list is only given to who has a key. Without one in MAPILLARY_KEY the area has no such signs, and keeps
+    That list is only given to who has a key. Without one (`photo_download`) the area has no such signs, and keeps
     those that the city lists. Delete features.json to ask again."""
     if (STREET / "features.json").exists():
         return
-    key = os.environ.get("MAPILLARY_KEY")
+    key = photo_download.written()
     if not key:
         return keep(STREET / "features.json", b"[]")
     south, west, north, east = outline_box()

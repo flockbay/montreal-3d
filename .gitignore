@@ -2,6 +2,7 @@
 /runs/
 /data/
 /target/
+/.venv/
 .DS_Store
 .env*
 __pycache__/
@@ -18,3 +19,7 @@ __pycache__/
 *.gpkg
 *.tif
 /node_modules/
+
+# Models and marks that may be shown but not handed out as files. setup.sh fetches them from the public map.
+/street/public/cars/*.bin
+/street/public/radio/*.webp
