@@ -105,6 +105,29 @@ The quarters meet in the middle of Jean-Talon, Bélanger and Papineau, and a str
 Nothing names one area: a third one joins by its entry in `areas.json`. The areas that touch it are then due again, because their `beside` changes.
 
 `node border.mjs` reports what does not fit between every two areas on the machine: things in both files, things on the wrong side, streets that stop, traffic along the edge, heights and ground pictures. `node border.mjs villeray=/tmp/compare/public` takes the files of one of them from elsewhere. `node --test border.test.mjs` holds them to it.
+## The rest of the island
+
+Every building, street, park and bridge of the island in one light layer, without photographs. Its tiles are in
+`public/island/`, out of git: near (512 m), middle (2048 m) and one far file. `/island-look?at=x,z,range,angle,tilt`
+shows it alone in development, with `street`, `season=winter`, `hour=21`, `phone` and `detailed=17,32` for the quarters
+that have their own map.
+
+```sh
+uv venv --python 3.12 runs/areas/island/env
+uv pip install --python runs/areas/island/env/bin/python numpy scipy numba shapely rasterio pyogrio geopandas pandas pyproj opencv-python-headless osmium
+# Montreal.osm.pbf from download.bbbike.org goes to runs/areas/island/raw/montreal.osm.pbf
+for step in elevation openmap "land relief streets" buildings "land trees raised" tiles report; do
+  runs/areas/island/env/bin/python -m neighbourhood.island.${=step}
+done
+```
+
+The first step takes 40 minutes and 1 GB, because it downloads three elevation files for each of 33 boroughs and
+municipalities and deletes them. The others take eight minutes together. `report` counts buildings, measured heights and
+what is missing by place. When a neighbourhood joins `areas.json`, run `land relief` and `tiles` again: the light ground
+then ends at that neighbourhood's own heights (`ISLAND_AREAS` names another public folder to read them from).
+
+Who draws what is decided at run time by the numbers of the city's quarters, so a neighbourhood that appears only hides
+stretches of an index. `tiles.ts` and `shapes.ts` are pure and run in a worker. `looks.ts` holds the materials.
 
 ## Loading homes by area
 

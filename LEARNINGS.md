@@ -96,6 +96,24 @@ Within 20 m of the edge both builds work out the same axes, crosswalks, islands,
 **Limitations.** In a viewer that shows one area at a time the far side of Jean-Talon now has the plain houses of the surroundings and none of its lamps, cars or signals: the files are made to be shown together. Only one pair of areas exists, and a corner where three meet is tested on made-up squares. The two ways without a walking signal lead over Jean-Talon beside Saint-Denis. Three more poles stand in a rear gallery in La Petite-Patrie, 16 together with the homes drawn there from photos (`leftovers.mjs`).
 
 **Next test.** Build a third area that touches both, and see whether the corner fits without a change to the code.
+<a id="whole-island"></a>
+## 2026-12-26 | Can the whole island be drawn from open data in one light layer?
+
+**Question.** How much of every block, building and street on the island do public records describe, does it look like Montréal from the air and from a car, and does it fit a phone?
+
+**Inputs.** The city's roof outlines, assessment roll, roadways, sidewalks, street axes, parks, public trees and 2015 surface heights; OpenStreetMap (extract of 19 December 2026) for what the city does not map, bridges, rail, water and shops; Terrain Tiles for the relief outside the survey. No photo was read and nothing was corrected by hand. Code: [`neighbourhood/island`](neighbourhood/island) and [`street/app/villeray/island`](street/app/villeray/island) on branch `island`.
+
+**Method.** Each building gets height, roof slope, kind and wall colour from the records, and the shader draws its front. Tiles of 512 m, 2,048 m and one file for the island hold outlines only: the page paints the ground and builds the shapes. Kerbs, lines, parked cars, lamps, stairs and balconies follow from the mapped roadway and the kind of building when a tile is opened. [`report.py`](neighbourhood/island/report.py) compares every borough and municipality with the roll.
+
+**Outcome.** 396,257 buildings, 86% with a measured height (96% of the roof area). Of 321,266 built lots on the roll 99.7% have a building. 5,894 km of streets, of which 93.8% have a mapped width. 336,842 listed trees and about 504,300 other crowns. 2,528 near tiles of 12 KB each (largest 45 KB), 183 middle ones, 43 MB in all. Eight streets on a phone took 0.6 to 1.7 MB each and drew 0.7 to 1.4 million triangles.
+
+**What failed first.** The St. Lawrence was missing: its outline leaves the extract, so its banks are now closed at the frame. Houses had flat roofs in 73% of cases while slopes were measured along one ridge; measured point by point 91% slope. Sheds took the storeys of the house on their lot. Bare streets looked like a model from a car although every front was right: kerbs, parked cars, lamps and stairs changed that more than anything on the walls. They cost no download.
+
+**Limitations.** Fronts, cars, lamps, stairs and balconies are plausible, not observed. Buildings after 2015 stand at the height the roll or OpenStreetMap implies. Few heights are measured in L'Île-Bizard (68.5%), Rivière-des-Prairies–Pointe-aux-Trembles (70%) and Pierrefonds (72.8%). Anjou, LaSalle, Montréal-Nord, Saint-Laurent, Outremont, L'Île-Bizard and the municipalities list almost no trees. Shops are where OpenStreetMap has them. 72 middle tiles are larger than 60 KB. Under some viaducts pillars still stand on the street, where the city's file has no roadway at ground level (Boulevard Yves-Prévost in Anjou). Lamps glow at night but light no ground. Checked by eye at about twenty places, in headless Chrome only. Landmarks with a shape of their own come out wrong: the list is in the [backlog](BACKLOG.md#island-landmarks).
+
+**A second result.** A trial of the detailed pipeline on Outremont ran through in 662 s. 24 map rules failed there. The three places that decode the regional orthophoto have to read the area's own cut instead: one trial step decoded two windows of `quebec.jp2` before it stopped.
+
+**Next test.** Drive ten minutes across the island on a real iPhone and watch memory and the arrival of tiles.
 
 <a id="another-neighbourhood"></a>
 ## 2026-12-26 | Does what was worked out for Villeray build another neighbourhood from open data alone?

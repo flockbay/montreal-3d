@@ -155,3 +155,14 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [x] Redraw parking signs after the city's sign catalogue. [Permit sectors come from the borough's map](LEARNINGS.md#permit-sectors).
 - [ ] Expand storefront signs and review cycle paths and pavement markings against street photos.
 - [ ] Keep the curve of a stair in the room it has beside a neighbour, and look again at [the homes still held back](LEARNINGS.md#what-a-drawing-could-not-hold). Two on De Chateaubriand (8539–8541, 8545–8547) lost windows in the last build: find out why.
+
+<a id="island-landmarks"></a>
+## Landmarks of the light layer
+
+The records give a plain block, or nothing, for these. Each needs a shape of its own.
+
+- [ ] Olympic Stadium: the leaning tower, its cables and the opening of the ring.
+- [ ] Biosphère, Saint Joseph's Oratory (copper dome), Mount Royal's cross.
+- [ ] Champlain Bridge (pylon and stays), Jacques-Cartier and Victoria bridges (steel trusses).
+- [ ] Place Ville Marie (cross plan, colour), Farine Five Roses (sign), Clock Tower, Casino.
+- [ ] La Ronde and the Grande Roue, the airport terminal (glass), silos and cranes of the port.

@@ -4,6 +4,7 @@ import { gunzipSync } from "node:zlib";
 import test from "node:test";
 import { bodies, decks, ground, levelAt, plans, shownParts, side } from "./app/villeray/island/shapes.ts";
 import { namesOf, ownerOf, tileOf } from "./app/villeray/island/tiles.ts";
+import { dressing, stuffs } from "./app/villeray/island/dressing.ts";
 import { corners, paint } from "./app/villeray/island/cover.ts";
 
 const read = () => {
@@ -98,4 +99,67 @@ test("the ground is painted from the lowest to the uppermost, holes left open", 
   assert.equal(said.filter((s) => s === "fillevenodd").length, 2);
   // The pond and its island are two rings of one picture.
   assert.equal(said.filter((s) => s === "closePath").length, 3);
+});
+
+/** The example with a roadway 9 m wide between two sidewalks, a house front with room before it and an arterial street. */
+function street(over = {}) {
+  const box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]; // prettier-ignore
+  const rings = (...boxes) => ({ many: Uint16Array.from(boxes, () => 4), x: Int16Array.from(boxes.flat().map((p) => p[0])), z: Int16Array.from(boxes.flat().map((p) => p[1])) });
+  const road = rings(box(0, 1000, 5120, 1090)),
+    walk = rings(box(0, 975, 5120, 1000), box(0, 1090, 5120, 1115));
+  // The front of a house of three storeys that looks south at the street, 6 m from the sidewalk.
+  return {
+    ...tile,
+    roadRings: road.many, roadX: road.x, roadZ: road.z, walkRings: walk.many, walkX: walk.x, walkZ: walk.z,
+    axisPoints: Uint16Array.of(2), axisX: Int16Array.of(0, 5120), axisZ: Int16Array.of(1045, 1045), axisClass: Uint8Array.of(0), axisWay: Uint8Array.of(1), axisWidth: Uint8Array.of(45),
+    floor: Int16Array.of(20), low: Int16Array.of(-8), tall: Uint16Array.of(100), kind: Uint8Array.of(0), storeys: Uint8Array.of(3), flags: Uint8Array.of(2),
+    home: Uint8Array.of(5), touch: Uint8Array.of(0), rings: Uint8Array.of(1), corners: Uint16Array.of(4), faces: Uint8Array.of(2, 1, 1, 1),
+    x: Int16Array.of(1000, 1080, 1080, 1000), z: Int16Array.of(915, 915, 800, 800),
+    ...over,
+  }; // prettier-ignore
+}
+const placesOf = (shape, wanted = () => true) => {
+  const out = [];
+  for (let k = 0; k < shape.position.length; k += 4)
+    if (wanted(shape.look[k + 3])) out.push([0, 1, 2].map((v) => shape.position[k + v] * shape.scale[v]));
+  return out;
+};
+
+test("cars stand on the roadway beside the kerb, lamps beside it, and the middle stays free", () => {
+  const shape = dressing(street(), near);
+  const glass = placesOf(shape, (s) => s === stuffs.glass);
+  assert.ok(glass.length > 100, String(glass.length));
+  for (const [, , z] of glass) assert.ok((z > 100 && z < 102.4) || (z > 106.6 && z < 109), String(z));
+  const lit = placesOf(shape, (s) => s === stuffs.lamp);
+  assert.ok(lit.length >= 4 * 12);
+  for (const [, , z] of lit) assert.ok(z > 100 && z < 109, String(z));
+  assert.deepEqual([...dressing(street(), near).position], [...shape.position]);
+});
+
+test("a quiet street has no lines, a large one has a yellow one in its middle", () => {
+  const isLine = (s) => s === stuffs.line;
+  assert.equal(placesOf(dressing(street(), near), isLine).length, 0);
+  const lines = placesOf(dressing(street({ axisClass: Uint8Array.of(6 + 128) }), near), isLine);
+  assert.ok(lines.length > 100);
+  for (const [, , z] of lines) assert.ok(Math.abs(z - 104.5) < 0.2, String(z));
+});
+
+test("a front with room before it gets stairs to its second storey, one on the sidewalk none", () => {
+  const steps = (over) => {
+    const { triangles: found } = { triangles: placesOf(dressing(street({ axisPoints: new Uint16Array(), ...over }), near), (s) => s === stuffs.rail) };
+    return found.filter(([, , z]) => z > 91.5 && z < 97.5);
+  };
+  // Not every front has them, so try some along the street.
+  let with_ = 0;
+  for (let d = 0; d < 20; d++) with_ += Number(steps({ x: Int16Array.of(1000, 1080, 1080, 1000).map((v) => v + d * 90) }).length > 0);
+  assert.ok(with_ > 12, String(with_));
+  for (let d = 0; d < 20; d++) assert.equal(steps({ x: Int16Array.of(1000, 1080, 1080, 1000).map((v) => v + d * 90), z: Int16Array.of(974, 974, 860, 860) }).length, 0);
+});
+
+test("what stands along the streets steps aside with the quarter it stands in", () => {
+  const shape = dressing(street(), near);
+  // The example's eastern half is quarter 5.
+  assert.deepEqual([...new Set(shape.parts.map((p) => p.home))].sort(), [0, 5]);
+  const [[start, count]] = shownParts(shape.parts, new Set([5]));
+  for (let k = start; k < start + count; k++) assert.ok(shape.position[shape.index[k] * 4] * shape.scale[0] < 262);
 });
