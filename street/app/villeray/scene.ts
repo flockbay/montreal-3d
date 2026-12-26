@@ -1660,6 +1660,8 @@ export async function start(
       heard = undefined;
     };
     await life.bikes;
+    // Starting the sound takes the browser a while, so the streets wait for the next turn.
+    await breath().take();
     const street = life.street(),
       { x, z } = target();
     if (!street || signal.aborted || wheel) {
