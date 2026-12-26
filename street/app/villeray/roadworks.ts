@@ -5,27 +5,13 @@ import { axisPoint, lanesOf, lengthOf, passes } from "./axes";
 import type { Point } from "./geo";
 import { laneWear } from "./lanes";
 import { pavementSymbols, symbolCells } from "./cycleSigns";
+import { paints } from "./strokes.ts";
 import { addSheen, sheenGlsl, type pavingScans } from "../paving";
 import { breath } from "./breath.ts";
 import type { Chore, Chores } from "./chores.ts";
 import { pieces } from "./pieces.ts";
 import { Column } from "./roofs.ts";
 
-/** What the last number of a stroke says. From "sharrow" on, all but the lines are symbols. */
-const paints = [
-  "white",
-  "yellow",
-  "sharrow",
-  "blue",
-  "green",
-  "surface",
-  "bicycle",
-  "diamond",
-  "arrow",
-  "turn",
-  "path",
-  "ground",
-] as const;
 /** x and z of both ends, width and paint; a symbol has a place, a heading, a length and a width. */
 type Stroke = [number, number, number, number, number, number];
 export type Surface = {

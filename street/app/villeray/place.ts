@@ -51,6 +51,12 @@ export const plotOf = (area: Area): Plot => ({
 });
 export const plots: readonly Plot[] = areas.map(plotOf);
 
+/** Where a visit to an area starts, in the metres of the page. */
+export const startOf = (area: Area): Point => {
+  const { middle } = plotOf(area);
+  return [area.start[0] + middle[0], area.start[1] + middle[1]];
+};
+
 /** What someone wrote down about an area, apart from its map. Whatever is missing is not there. */
 export type Facts = {
   area: Area;

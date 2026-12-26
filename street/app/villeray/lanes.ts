@@ -3,7 +3,6 @@ import { emptySurface } from "./empty";
 import { breath } from "./breath.ts";
 import { bicycle } from "./furniture.ts";
 import type { Chore, Chores } from "./chores.ts";
-import { bring, fileOf } from "./files.ts";
 import { onForecourt } from "./fuelPlan.ts";
 import type { Point } from "./geo.ts";
 import { Kit } from "./kit.ts";
@@ -833,6 +832,8 @@ export function laneSolids(
 
 /** Fences behind every lot along the back lanes, and close by the weeds, vines and yard things. */
 export function backLanes(
+  /** The folder of the area's files. */
+  base: string,
   /** Once what is needed first has been fetched. */
   begin: Promise<unknown>,
   ground: Ground,
@@ -1188,7 +1189,7 @@ export function backLanes(
   let centre: [x: number, z: number, snow: number] = [Infinity, Infinity, 0];
   async function load() {
     await begin;
-    const file = await bring(fileOf("/district/lanes.bin"), { signal });
+    const file = await fetch(base + "/district/lanes.bin", { signal });
     if (!file.ok) return;
     const read: Lanes = await unpacked(file);
     signal.throwIfAborted();

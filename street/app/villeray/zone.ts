@@ -44,7 +44,7 @@ const settled = 45,
   jump = 30;
 
 /** Notices when someone crosses the outline of a zone. */
-export function border(zone: ZoneOutline) {
+export function border(zone: Pick<ZoneOutline, "away">) {
   let last: { x: number; z: number; away: number } | undefined,
     strayed = Infinity;
   return {

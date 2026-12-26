@@ -199,13 +199,15 @@ export function* laidStreets(
     arms: Arm[][] = [];
   const known = new Map<string, number>();
   const nodeAt = ([x, z]: Point) => {
-    const key = x.toFixed(1) + "," + z.toFixed(1);
-    if (!known.has(key)) {
-      known.set(key, nodes.length);
-      nodes.push([x, z]);
-      arms.push([]);
-    }
-    return known.get(key)!;
+    // Streets of two maps meet to a few centimetres, which may lie on both sides of a rounded number.
+    for (const u of [x, x - 0.04, x + 0.04])
+      for (const v of [z, z - 0.04, z + 0.04]) {
+        const found = known.get(u.toFixed(1) + "," + v.toFixed(1));
+        if (found !== undefined) return found;
+      }
+    known.set(x.toFixed(1) + "," + z.toFixed(1), nodes.length);
+    arms.push([]);
+    return nodes.push([x, z]) - 1;
   };
   const ends = axes.map(([points], axis): [number, number] => {
     const long = lengthOf(points);

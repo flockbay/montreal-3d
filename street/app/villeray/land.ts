@@ -1,7 +1,6 @@
 import * as T from "three";
-import { fileOf } from "./files.ts";
 import { Pictures } from "./pictures.ts";
-import { mottling, mottlingGlsl } from "./mottling.ts";
+import { mottlingGlsl } from "./mottling.ts";
 
 /** The same edge distances as neighbourhood/ground.py, back in metres. */
 export const edgeMetres = "(texel-.50196)*6.0236";
@@ -24,16 +23,16 @@ export type Land = {
 };
 
 export function land(
+  /** The folder of the area's files. */
+  base: string,
   ground: T.Texture,
-  lawn: T.Texture,
-  grassTint: { value: T.Color },
-  snow: { value: number },
+  { lawn, patchy, grassTint, snow }: { lawn: T.Texture } & Pick<Land, "patchy" | "grassTint" | "snow">,
   refresh: () => void,
   box: readonly number[],
 ): Land {
   const loader = new Pictures();
   const picture = (name: string) =>
-    loader.load(fileOf(`/district/${name}.webp`), refresh);
+    loader.load(`${base}/district/${name}.webp`, refresh);
   const cover = picture("cover-first");
   cover.anisotropy = 8;
   // Three distances that have little to do with each other: a shared line would move the edges.
@@ -46,7 +45,7 @@ export function land(
     turf: { value: turf },
     ground: { value: ground },
     lawn: { value: lawn },
-    patchy: { value: mottling() },
+    patchy,
     grassTint,
     snow,
   };

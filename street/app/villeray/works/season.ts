@@ -1,7 +1,6 @@
 import type { Surface } from "../roadworks";
 import { onGround } from "../stationPlan.ts";
 import type { ZoneOutline } from "../zone.ts";
-import { bring } from "../files.ts";
 import { worksFor } from "./feed.ts";
 import { aroundPosts, layout, type Worksite } from "./setup.ts";
 import { sitesOf, type Named } from "./places.ts";
@@ -29,7 +28,7 @@ export async function worksOf(
 ): Promise<SeasonWorks> {
   const within = (x: number, z: number) => zone.away(x, z) < 0;
   const kept = async (snowy: boolean): Promise<Listed> => {
-    const file = await bring(`${area.base}/place/${snowy ? "winter" : "summer"}.json`, { signal });
+    const file = await fetch(`${area.base}/place/${snowy ? "winter" : "summer"}.json`, { signal });
     return file.ok ? file.json() : { date: "", permits: [] };
   };
   const { listed, live } = await worksFor(snowy, kept, area, within, signal);

@@ -30,3 +30,31 @@ export function passing(sites: readonly Worksite[]): Works {
       blocks.get(axis)?.some(({ site }) => (side === site.side ? site.walk : site.far) === "closed") ?? false,
   };
 }
+
+/**
+ * The works of several maps as one, whose streets come one map after the other in one list. Each
+ * comes with how many streets it has.
+ */
+export function together(maps: readonly { works: Works; streets: number }[]): Works {
+  const parts = maps.map(({ works }, n) => ({ works, from: maps.slice(0, n).reduce((sum, { streets }) => sum + streets, 0) }));
+  /** The map that a street is on, and its number there. */
+  const own = (axis: number) => {
+    const part = parts.findLast(({ from }) => from <= axis)!;
+    return [part.works, axis - part.from] as const;
+  };
+  return {
+    takes: (x, z, room) => parts.some(({ works }) => works.takes(x, z, room)),
+    at(axis) {
+      const [works, n] = own(axis);
+      return works.at(n);
+    },
+    shut(axis, way) {
+      const [works, n] = own(axis);
+      return works.shut(n, way);
+    },
+    barred(axis, side) {
+      const [works, n] = own(axis);
+      return works.barred(n, side);
+    },
+  };
+}

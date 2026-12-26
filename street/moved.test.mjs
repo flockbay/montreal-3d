@@ -47,3 +47,7 @@ test("the way back leads to the same file", () => {
 test("areas lie apart by whole cells of the grid of heights", () => {
   for (const area of areas) for (const by of shiftOf(area, areas[0])) assert.equal(Math.abs(by) % 8, 0, area.slug);
 });
+test("a symbol on the road keeps its heading and size, while a line moves with both ends", () => {
+  const { paint } = movedBy(1000, 500)["district/streetlife"]({ paint: [[1, 2, -0.57, 1.9, 1.05, 6], [1, 2, 3, 4, 0.35, 0]] });
+  assert.deepEqual(paint, [[1001, 502, -0.57, 1.9, 1.05, 6], [1001, 502, 1003, 504, 0.35, 0]]);
+});

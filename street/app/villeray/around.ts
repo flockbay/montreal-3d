@@ -1,7 +1,6 @@
 import type { Post } from "./driving/obstacles";
 import { trunkOf } from "./driving/posts.ts";
 import * as T from "three";
-import { bring, fileOf } from "./files.ts";
 import { Pictures } from "./pictures.ts";
 import { motorway } from "./motorway.ts";
 import { onForecourt, standsAsStation } from "./fuelPlan.ts";
@@ -43,8 +42,8 @@ const metal = new T.Color(0.42, 0.42, 0.41);
  */
 export function relief(
   { xs, zs, heights }: Pick<Record_, "xs" | "zs" | "heights">,
-  /** The height of the district's ground. */
-  own: (x: number, z: number) => number,
+  /** The height of the ground where it is known in detail. */
+  own: (x: number, z: number) => number | undefined,
 ) {
   const w = xs.length;
   const cell = (list: number[], v: number) => {
@@ -83,7 +82,7 @@ export function relief(
         line = p[k] < 0 ? low : high;
       const on = (v: number): Point => (k ? [x, v] : [v, z]);
       const t = (p[k] - edge) / (line - edge);
-      return own(...on(edge)) * (1 - t) + wide(...on(line)) * t;
+      return (own(...on(edge)) ?? wide(...on(edge))) * (1 - t) + wide(...on(line)) * t;
     }
     return wide(x, z);
   }
@@ -538,28 +537,30 @@ function horizonMarks(height: (x: number, z: number) => number) {
 
 /** Everything seen beyond the district, loaded after the first view. */
 export async function around(
+  /** The folder of the files. */
+  base: string,
   phone: boolean,
   snow: { value: number },
   signal: AbortSignal,
-  /** The height of the district's ground. */
-  own: (x: number, z: number) => number,
+  /** The height of the ground where it is known in detail. */
+  own: (x: number, z: number) => number | undefined,
   crown?: (spots: number[][]) => T.Object3D,
 ) {
   const suffix = phone ? "-phone" : "";
   const picture = async (name: string) => {
     const map = await new Pictures().loadAsync(
-      fileOf(`/around/${name}${suffix}.webp`),
+      `${base}/around/${name}${suffix}.webp`,
     );
     map.colorSpace = T.SRGBColorSpace;
     map.anisotropy = 8;
     return map;
   };
   const [file, streetFile, near, far, water] = await Promise.all([
-    bring(fileOf("/around/around.bin"), { signal }),
-    bring(fileOf("/around/streets.bin"), { signal }),
+    fetch(base + "/around/around.bin", { signal }),
+    fetch(base + "/around/streets.bin", { signal }),
     picture("near"),
     picture("far"),
-    new Pictures().loadAsync(fileOf("/around/water.webp")),
+    new Pictures().loadAsync(base + "/around/water.webp"),
   ]);
   const record: Record_ = await unpacked(file);
   const drawn: StreetRecord = await unpacked(streetFile);
@@ -567,7 +568,7 @@ export async function around(
   const group = new T.Group();
   const { shape, height } = relief(record, own);
   const level = (x: number, z: number) =>
-    (Math.abs(x) <= inner[0] && Math.abs(z) <= inner[1] ? own : height)(x, z);
+    (Math.abs(x) <= inner[0] && Math.abs(z) <= inner[1] ? own(x, z) : undefined) ?? height(x, z);
   for (const ground of pieces(
     shape,
     groundMaterial(near, far, water, record, snow),

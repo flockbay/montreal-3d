@@ -1,5 +1,4 @@
 import * as T from "three";
-import { bring, fileOf } from "./files.ts";
 import type { Vec } from "./kit";
 import { Pictures } from "./pictures.ts";
 
@@ -37,10 +36,10 @@ function plateOutline([w, h]: [number, number]) {
 }
 
 /** Fetches the sheet with the faces of all signs. */
-export async function signFaces(phone: boolean, signal: AbortSignal) {
+export async function signFaces(base: string, phone: boolean, signal: AbortSignal) {
   const [list, map] = await Promise.all([
-    bring(fileOf("/signs/faces.json"), { signal }).then((file): Faces | Promise<Faces> => (file.ok ? file.json() : {})),
-    new Pictures().loadAsync(fileOf(`/signs/faces${phone ? "-phone" : ""}.webp`)).catch(() => new T.Texture()),
+    fetch(base + "/signs/faces.json", { signal }).then((file): Faces | Promise<Faces> => (file.ok ? file.json() : {})),
+    new Pictures().loadAsync(`${base}/signs/faces${phone ? "-phone" : ""}.webp`).catch(() => new T.Texture()),
   ]);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;

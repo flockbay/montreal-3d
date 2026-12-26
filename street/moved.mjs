@@ -1,5 +1,6 @@
 // Moves the map files of an area to another frame of reference: the page has one for the whole city, and each area counts its metres
 // from an origin of its own. Every kind of file says here which of its numbers are places.
+import { isSymbol } from "./app/villeray/strokes.ts";
 
 /** Moves the places of one file by `east` and `south` metres. */
 export function movedBy(east, south) {
@@ -70,7 +71,7 @@ export function movedBy(east, south) {
       ),
       // From one pole to another, or from a pole to a place.
       wires: each((row) => (row.length > 2 ? at(1)(row) : row)),
-      paint: each(at(0, 2)),
+      paint: each((row) => (isSymbol(row[5]) ? at(0) : at(0, 2))(row)),
       alleys: each(([a, b, c, ring]) => [a, b, c, points(ring)]),
       axes: each(([line, ...rest]) => [points(line), ...rest]),
       lots: rings,
