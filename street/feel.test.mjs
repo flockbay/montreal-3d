@@ -189,6 +189,20 @@ const watch = (car, town = land(), portrait = false) => {
 const looks = ({ eye, at }) =>
   Math.atan2(-(at[2] - eye[2]), at[0] - eye[0]) * degrees;
 
+test("the whole back of a bus or a truck is in the picture, down to its bumper", () => {
+  for (const [long, tall] of [[5.6, 2.83], [3.65, 3.3], [4.45, 3.1]]) {
+    const car = rolling(0);
+    car.long = long;
+    const camera = follower(car, tall, land());
+    let shot;
+    for (let i = 0; i < 120; i++) shot = camera.follow(1 / 60, [0, 0, 0], false, () => []);
+    const { eye, at, lens } = shot;
+    const below = (y, x) => Math.atan2(eye[1] - y, x - eye[0]) * degrees;
+    const bumper = below(0.5, -long) - below(at[1], at[0]);
+    assert.ok(bumper < lens * 0.5, `${bumper.toFixed(1)} of ${lens / 2} for ${tall} m`);
+  }
+});
+
 test("the lens opens and the camera falls back with speed", () => {
   const car = rolling(0),
     { after } = watch(car);

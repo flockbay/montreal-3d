@@ -190,7 +190,7 @@ export function follower(me: Driven, tall: number, town: DrivenTown) {
       const facing = way + (behind ? Math.PI : 0);
       const back = near ? 3.1 : portrait ? 5.4 : 4.3;
       const far =
-        back + long + pace * 0.03 + pull.follow(between(me.pull[0] * 0.1, -0.7, 0.75), dt);
+        back + long + Math.max(0, tall - 1.9) * 2.4 + pace * 0.03 + pull.follow(between(me.pull[0] * 0.1, -0.7, 0.75), dt);
       const rise = tall + (near ? 0.42 : portrait ? 1.05 : 0.72) + Math.max(0, long - 2.6) * 0.15;
       const flat = far * Math.cos(between(tilt, 0, 1.2) * 0.9);
       const spot = town.solid.clear(
