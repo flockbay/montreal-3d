@@ -1,16 +1,19 @@
 import type { Body } from "./car.ts";
 import { rounds, speeds } from "./car.ts";
 
-/** What a car knocks over: from its record, with how wide it is and how thick once it lies down. */
+/**
+ * What a car knocks over: from its record, with how wide it is, how thick once it lies down, and its
+ * weight in tonnes.
+ */
 export const light = {
-  bins: { radius: 0.34, thick: 0.31 },
-  stops: { radius: 0.06, thick: 0.18 },
-  bollards: { radius: 0.07, thick: 0.05 },
-  bikeSigns: { radius: 0.06, thick: 0.15 },
-  cones: { radius: 0.12, thick: 0.1 },
-  drums: { radius: 0.28, thick: 0.27 },
-  barricades: { radius: 0.75, thick: 0.05 },
-  boards: { radius: 0.3, thick: 0.12 },
+  bins: { radius: 0.34, thick: 0.31, weight: 0.025 },
+  stops: { radius: 0.06, thick: 0.18, weight: 0.02 },
+  bollards: { radius: 0.07, thick: 0.05, weight: 0.004 },
+  bikeSigns: { radius: 0.06, thick: 0.15, weight: 0.015 },
+  cones: { radius: 0.12, thick: 0.1, weight: 0.0045 },
+  drums: { radius: 0.28, thick: 0.27, weight: 0.018 },
+  barricades: { radius: 0.75, thick: 0.05, weight: 0.022 },
+  boards: { radius: 0.3, thick: 0.12, weight: 0.02 },
 } as const;
 export type Light = keyof typeof light;
 /** The light things of the works in the streets, and those that always stand there. */
@@ -55,6 +58,19 @@ export function lightThings(things: Partial<Record<Light, readonly Spot[]>>) {
       return found;
     },
   };
+}
+
+/**
+ * A car knocks something light over: it goes on a little slower, by the weight that it takes along.
+ * Returns how hard that feels to whoever sits in it.
+ */
+export function knockedOver(kind: Light, b: Body) {
+  const { weight } = light[kind];
+  const left = b.mass / (b.mass + weight),
+    pace = Math.hypot(b.vx, b.vz);
+  b.vx *= left;
+  b.vz *= left;
+  return Math.min(2.8, pace * (0.06 + (6 * weight) / b.mass));
 }
 
 /** How something flies off when a car hits it, slides and ends on its side. */
