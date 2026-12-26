@@ -449,6 +449,31 @@
     const e = [u * away, v * away, -away];
     return [0, 1, 2].map((i) => round(m[i] * e[0] + m[4 + i] * e[1] + m[8 + i] * e[2] + m[12 + i]));
   }
+  /** Things that leave no depth, such as stains and shadows, that show at a pixel. */
+  function veilsAt(things, x, y) {
+    const { render, camera, world } = made,
+      { seen } = sheets,
+      raw = new Uint16Array(4);
+    const tone = () => {
+      seen.scissorTest = true;
+      seen.scissor.set(x, y, 1, 1);
+      render.setRenderTarget(seen);
+      render.plain.call(render, world, camera);
+      seen.scissorTest = false;
+      render.readRenderTargetPixels(seen, x, y, 1, 1, raw);
+      return raw.join();
+    };
+    const all = tone();
+    return things
+      .filter((o) => [o.material].flat().some((m) => !m.depthWrite))
+      .filter((o) => {
+        o.visible = false;
+        const without = tone();
+        o.visible = true;
+        return without !== all;
+      })
+      .map(named);
+  }
   /** Names what fights at a pixel. */
   function culprits(things, x, y, deep) {
     const all = layersAt(things, x, y);
@@ -466,6 +491,7 @@
       at: placeOf(x, y, near),
       away: round(near),
       who: close.map((c) => ({ name: named(c.thing), gap: round(c.away - near, 1e5), copies: deep ? copiesAt(c.thing, x, y, c.away, 0.004) : undefined })),
+      veils: close.length < 2 ? veilsAt(things, x, y) : undefined,
       parts: parts.slice(0, 6).map((p) => ({ ...p, away: undefined, gap: round(p.away - near, 1e5) })),
     };
   }
