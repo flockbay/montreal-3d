@@ -209,8 +209,7 @@ class Street:
     def part(self, streets):
         """Finds where the kerb of a side belongs to a carriageway that runs along this one."""
         for other in streets:
-            if other is self:
-                continue
+            # A loop runs along itself, and its other arm is a carriageway like any other.
             line = sh.LineString(other.line.points)
             for side in (1, -1):
                 k = np.nan_to_num(self.kerb[side], nan=self.usual[side] or 0)

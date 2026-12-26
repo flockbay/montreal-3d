@@ -65,6 +65,20 @@ class StreetGeometryTest(unittest.TestCase):
         for x, z, heading, *_ in cars:
             self.assertGreater(math.cos(heading) * (1 if z > -2.75 else -1), 0.9)
 
+    def test_nobody_parks_between_the_arms_of_a_loop(self):
+        # One way east, around the end and back west, 6 m apart on one roadway.
+        walks = np.array([sh.box(0, 4, 100, 7), sh.box(0, -13, 100, -10)])
+        loop = Street(Line(np.array([[0.0, 0.0], [97.0, 0.0], [100.0, -3.0], [97.0, -6.0], [0.0, -6.0]])), {"highway": "residential", "oneway": "yes"}, "l")
+        loop.measure(sh.STRtree(walks), walks, sh.box(0, -10, 104, 4))
+        loop.part([loop])
+        arms = np.abs(loop.d[:, 0]) > 0.99
+        self.assertTrue(np.isfinite(loop.apart[-1][arms]).mean() > 0.9)
+        self.assertTrue(np.isinf(loop.apart[1]).all())
+        cars = park(loop, parking(loop, {1: [], -1: []}))
+        self.assertGreater(len(cars), 5)
+        for x, z, heading, *_ in cars:
+            self.assertGreater(math.cos(heading) * (1 if z > -3 else -1), 0.9)
+
     def test_moving_cars_stay_clear_of_parked_ones(self):
         for right, left in ((4.6, 4.9), (4, 4), (7, 7), (5, 3.4)):
             for middle in one_way_lanes(right, left, True):
