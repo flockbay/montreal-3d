@@ -35,6 +35,11 @@ class HandoverTest(unittest.TestCase):
         found = {str(p.relative_to(district)) for p in handover.current(district)}
         self.assertEqual(found, {"facades.bin", "homes.bin", "homes/bbb-1.bin", "shells/bbb-1.bin"})
 
+    def test_the_city_comes_without_the_photo_and_the_files_of_boroughs(self):
+        written(self.root, "arbres-publics.csv", "sheet-2018.tif", "sheet/0-0.tif", "mnt2015x.zip", "datasets/a.json", "terrarium/13/1/2.png", ".last-request", "faces/x.svg")
+        found = {str(p.relative_to(self.root)) for p in handover.whole_city(self.root)}
+        self.assertEqual(found, {"arbres-publics.csv", "datasets/a.json", "terrarium/13/1/2.png"})
+
     def test_a_missing_input_stops_the_pack(self):
         with self.assertRaises(SystemExit):
             handover.files([self.root / "nowhere"])

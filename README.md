@@ -8,7 +8,7 @@ The map is built one neighbourhood at a time. Villeray came first, then La Petit
 
 | Folder | What it does |
 | --- | --- |
-| `neighbourhood/` | Python. Downloads the open data, works out the map and reads the photos. One command, `build_area`, runs its 41 steps |
+| `neighbourhood/` | Python. Downloads the open data, works out the map and reads the photos. One command, `build_area`, runs its forty-odd steps |
 | `street/` | The viewer: a static Next.js page with three.js. Its [README](street/README.md) explains the files, the rules where two neighbourhoods meet, and the checks |
 
 `street/app/villeray/areas.json` lists the neighbourhoods and `neighbourhood/claims.json` says who works on which. `runs/` and `data/` hold downloads and results and stay out of git.

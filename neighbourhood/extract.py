@@ -2,7 +2,7 @@
 
     AREA=petite-patrie uv run --with geopandas --with rasterio python -m neighbourhood.extract
 
-`data/README.md` lists the sources and says how to read the result. Every feature that touches the
+Each function names its source in the city's portal. Every feature that touches the
 outline of the neighbourhood stays whole, so that a roof across the edge is not cut. The grids stop
 at the outline. `--out` writes somewhere else, for a comparison.
 """

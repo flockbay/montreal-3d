@@ -26,7 +26,7 @@ The production project is peich/rue-drolet. Deploy only the contents of out/ and
 
 ## Villeray district
 
-The [district viewer](https://montreal3d.com/#overview) uses five generated public assets in public/district. See [district build instructions](../neighbourhood/OVERNIGHT.md) for geodata preparation, tests and staging. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all 13 files in public/greenery and the public catalogue. The complete staging area on the mini is runs/chateau/gardens/release. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
+The [district viewer](https://montreal3d.com/#overview) uses five generated public assets in public/district. See [Build a neighbourhood](../CONTRIBUTING.md) for geodata, tests and pictures. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all 13 files in public/greenery and the public catalogue. The complete staging area on the mini is runs/chateau/gardens/release. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
 
 [Look along Drolet](https://montreal3d.com/?q=7413+drolet&view=street&look=along) to inspect the asphalt and sidewalk materials shared by both viewers. The district uses municipal sidewalk outlines and estimates a 10.5 cm rise above the terrain. The cracks and slab joints are illustrative. Run `node paving-walk.cjs https://montreal3d.com` to check texture loading, road contrast, crossing paint and the mobile walk.
 
@@ -49,7 +49,7 @@ Someone who walks or drives over the border of another built area goes on there 
 
 ## Build another neighbourhood
 
-`app/villeray/areas.json` lists the neighbourhoods: a slug, the name that visitors see, the name in the city's list of [sociological neighbourhoods](https://donnees.montreal.ca/dataset/quartiers-sociologiques) (`quartier`), its boroughs, the middle of the map in EPSG:2950 (`origin`), where a visit begins and the folder of its files (`base`). With an entry there, one command from the repository root builds everything that the viewer shows of it:
+`app/villeray/areas.json` lists the neighbourhoods: a slug, the name that visitors see, the name in the city's list of [sociological neighbourhoods](https://donnees.montreal.ca/dataset/quartiers-sociologiques) (`quartier`), its boroughs, the middle of the map in EPSG:2950 (`origin`), where a visit begins and the folder of its files (`base`). With an entry there, one command from the repository root (with the Python of `setup.sh`, `.venv/bin/python`) builds everything that the viewer shows of it:
 
 ```sh
 AREA=petite-patrie python -m neighbourhood.build_area            # all of it
@@ -62,7 +62,7 @@ It needs numpy, scipy, shapely, pyproj, rasterio, opencv and Pillow in that Pyth
 
 | Source | How it arrives |
 |---|---|
-| Boundary, roofs, spot heights, roads, sidewalks, parks, trees, surface, ground and canopy grids | `extract.py`, from the city's portal. See [the notes on Villeray's extract](../data/README.md) for each rule. |
+| Boundary, roofs, spot heights, roads, sidewalks, parks, trees, surface, ground and canopy grids | `extract.py`, from the city's portal. Each function there says its rule. |
 | Assessment units, establishments, parking signs, cycling network, hydrants, sewers, traffic lights, green lanes | Fetched from the portal by the step that reads them, one file at a time and ten seconds apart |
 | Streets, paths, poles, playgrounds, the city around | `gather.py`, from OpenStreetMap |
 | Bus lines | `gather.py`, from the STM's timetable |

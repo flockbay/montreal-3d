@@ -168,7 +168,7 @@ def terrain_tile(zoom, x, y):
     path = city.CITY / f"terrarium/{zoom}/{x}/{y}.png"
     if not path.exists():
         keep(path, ask(TERRAIN.format(z=zoom, x=x, y=y)))
-        time.sleep(APART)
+        time.sleep(0.5)
     return path
 
 

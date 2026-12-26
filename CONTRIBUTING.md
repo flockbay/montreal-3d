@@ -22,7 +22,7 @@ echo 'MAPILLARY_KEY=<your client token>' > .env
 AREA=outremont ./setup.sh ~/Downloads/outremont-handover.zip
 ```
 
-`.env` is ignored by git. Keep it that way. Setup ends with a check that you can repeat at any time:
+Type the `.env` line yourself, in your own terminal, so that the key never stands in a chat. Git ignores the file. Setup ends with a check that you can repeat at any time:
 
 ```sh
 AREA=outremont .venv/bin/python -m neighbourhood.ready
@@ -38,7 +38,7 @@ One neighbourhood, one person. `neighbourhood/claims.json` holds the claims:
 "outremont": { "by": "your GitHub name", "since": "2026-12-26" }
 ```
 
-If it is free, add yours in a small pull request before you start. The area also needs an entry in `street/app/villeray/areas.json`. When it lacks one, `.venv/bin/python -m neighbourhood.quarters "<name>"` prints it. Never change the `origin` of an area that exists.
+If it is free, add yours in a small pull request before you start. If it already carries your name, go on. The area also needs an entry in `street/app/villeray/areas.json`. When it lacks one, `.venv/bin/python -m neighbourhood.quarters "<name>"` prints it. Never change the `origin` of an area that exists.
 
 Work on a branch named after the area: `git switch -c outremont`.
 
@@ -49,7 +49,7 @@ AREA=outremont .venv/bin/python -m neighbourhood.build_area --list    # the step
 AREA=outremont .venv/bin/python -m neighbourhood.build_area           # all of them
 ```
 
-The first run downloads about 1 GB from donnees.montreal.ca, the STM, OpenStreetMap and others. It asks the city for one file every ten seconds, so give it 20 minutes and leave that pace alone. After that a full build takes about 11 minutes on a Mac mini. A step runs again only when its code or its input changed. Every step writes a log in `runs/areas/outremont/work/log/`.
+The first run downloads about 1 GB from donnees.montreal.ca, the STM, OpenStreetMap and others. It asks the city for one file every ten seconds, so give it an hour in the background and leave that pace alone. After that a full build takes 11 to 20 minutes on a Mac mini. A step runs again only when its code or its input changed. Every step writes a log in `runs/areas/outremont/work/log/`.
 
 Look at it:
 
@@ -57,24 +57,38 @@ Look at it:
 (cd street && AREA=outremont npm run build && python3 -m http.server 3170 --bind 127.0.0.1 --directory out)
 ```
 
-and open `http://127.0.0.1:3170/?area=outremont`. Without `AREA` the build prepares Villeray. Every home stands at its real place and height, with a borrowed front.
+(without `AREA` it prepares Villeray) and open `http://127.0.0.1:3170/?area=outremont`. For pictures without a window, `views.cjs` photographs any link of the built map. An address, a business or a park can be searched with `q`, and `at=<x>,<z>,<metres up>,<heading>` stands anywhere:
+
+```sh
+(cd street && AREA=outremont node views.cjs ../runs/views all "" bernard "q=1200+bernard&view=street")
+```
+
+Every home stands at its real place and height, with a borrowed front.
 
 ## 4. Hold it to the rules
 
 ```sh
 cd street
-AREA=outremont node --test rules.test.mjs
+node --test rules.test.mjs
 node border.mjs
 node --test border.test.mjs
 ```
 
-`rules.test.mjs` holds the map to its rules: cars face along the traffic, nobody waits on the road, nothing stands inside anything. A new neighbourhood breaks some of them the first time. Sort the failures before you touch anything:
+`rules.test.mjs` goes through every built neighbourhood on your machine, except Villeray, and skips one that is not built: check that yours is not skipped. For one file of it, `AREA=outremont node --test clashes.test.mjs`. It holds the map to its rules: cars face along the traffic, nobody waits on the road, nothing stands inside anything. A new neighbourhood breaks some of them the first time. Sort the failures before you touch anything:
 
 1. **The rule counts on the size or the features of Villeray.** Make the rule follow the size of the area, or ask for the feature only where the city has it. Do not lower a number until it passes.
 2. **The city's data differs here.** Make the step that reads it cope, for every area.
 3. **The map is wrong.** Repair the step or the viewer rule that placed the thing. Write a failing test first.
 
-Then run the tests of an area that already worked, `AREA=petite-patrie`, because the same code draws it.
+La Petite-Patrie has to pass as before, because the same code draws it.
+
+**What is known about Outremont.** A trial build in December 2026 broke 24 rules. The numbers are of that build, so measure again before you start:
+
+- *Counted on Villeray's size:* metres of sidewalk, crossings (1,038), walking signals (13), parked cars (6,252), yards, summer bike stations, cycle lanes, street works (52 in summer, 5 in winter). Outremont is 3.8 km² with 2,300 roofs.
+- *Asked for something only Villeray has:* its fuel stations, one pushed car, two people hit.
+- *Wrong on the map:* back lanes through buildings 1247 (2.8 m deep), 2193, 2160 and 492 and through 195 chemin de la Côte-Sainte-Catherine, lamps and signs in lanes, 162 people who wait on the road, a parking sign without a design, a street name that begins with a space, 10 of 12 cars that miss the pumps, a gallery post counted eight times.
+- *Different city data:* Outremont was a town of its own. The city lists 3 public trees there, so nearly all trees come from the crowns of the 2015 laser survey. The slope of the mountain is steeper than anything in Villeray.
+- *Photos:* about 1,950 homes are wide enough to draw. 1,940 have a photo within 30 m, nearly all of them panoramas of 2023 to 2025. That does not check whether a tree or a car stands between.
 
 The Python tests run one file at a time: `.venv/bin/python -m unittest neighbourhood.seam_test`. Those of the pilot street read private downloads and end with `No such file` in a fresh clone. For a file that you change, compare the result before and after.
 
@@ -91,11 +105,11 @@ export AREA=outremont
 .venv/bin/python -m neighbourhood.batch report b01     # REPORT.md
 ```
 
-Do one batch to the end of section 6 before you start the second. Every command goes on where it stopped.
+Do one batch to the end of section 6 before you start the second. `photos` and `read` run for a long time (the reading of 260 homes took about 50 minutes), so start them in the background with a log. Every command goes on where it stopped.
 
 **What it uses.** The first batch of La Petite-Patrie, 260 homes with `claude-sonnet-5-6`, took 1,253 requests, 17.2 million tokens in (8 million of them from the cache) and 3 million out. For 1,000 homes that makes about 66 million in and 11.5 million out, $262 at list price. On the largest plan (Max 20x) it was about 9% of a week per 1,000 homes. A smaller plan has several times less room, so expect to spread the batches over weeks. The report of a batch shows the share of your week at its first and last request. When the plan is empty the command stops and says so. Run it again when the plan has room. Leave the model as it is, so that all neighbourhoods are read alike.
 
-**What to look at.** `check` prints the reasons that hold homes back and writes sheets of 40 homes with the reading drawn on the photo. Open every sheet. A fault that shows in more than 3% of a batch is a fault of the method: find its class, write a test, repair the shared code. A home that is held back keeps its borrowed front, and that is fine.
+**What to look at.** `check` prints the reasons that hold homes back, for the whole batch. It also takes 40 homes by lot and draws their readings on their photos, eight to a sheet. Open all five sheets. A reason above 3% of the batch, or the same fault on two of the 40, is a fault of the method: find its class, write a test, repair the shared code. A home that is held back keeps its borrowed front, and that is fine.
 
 ## 6. Drawing and judging
 
@@ -106,7 +120,7 @@ Do one batch to the end of section 6 before you start the second. Every command 
 .venv/bin/python -m neighbourhood.batch draw            # again, without the refused homes
 ```
 
-Judging adds about a sixth to the tokens. It writes sheets with photo and drawing side by side, the refused ones first. Look at them yourself too. Then run section 4 again.
+Judging adds about a sixth to the tokens. It writes sheets with photo and drawing side by side, the refused ones first. Look at them yourself too. After you repaired a class of faults, `batch retry b01` lets the refused homes of the batch try again: `draw`, `pictures`, `judge`, `draw`. Only drawings that changed are judged anew. Then run section 4 again.
 
 ## 7. Send it
 
@@ -122,14 +136,44 @@ What travels where:
 Commit the small public files once, at the end. Every version stays in the history for good.
 
 ```sh
-AREA=outremont .venv/bin/python -m neighbourhood.handover results outremont-results.zip
-gh release create outremont-1 outremont-results.zip --prerelease --title "Outremont, first delivery" --notes "For pull request #..."
+git push -u origin outremont
 gh pr create
+AREA=outremont .venv/bin/python -m neighbourhood.handover results outremont-results.zip
+gh release create outremont-1 outremont-results.zip --prerelease --title "Outremont, first delivery" --notes "For pull request #<number>"
 ```
 
-The pull request says: homes in the area, homes drawn from photos, what the rules still report and why, what you changed in shared code, tokens used. Add six pictures of the map. Pictures belong in the pull request, never in git.
+The pull request says: homes in the area, homes drawn from photos, what the rules still report and why, what you changed in shared code, tokens used. Then drag six pictures of the map into it on the GitHub page. Pictures belong there, never in git.
 
 **The edges.** Everything belongs to the area that holds its middle, which `neighbourhood/seam.py` decides, so two neighbours never draw the same tree. Your build reads 150 m of the areas next door and leaves that part out at the end. Do not rebuild or send the neighbours. After the merge Xavier unpacks your results, builds the areas beside yours again and runs `border.mjs` on both sides.
+
+## 8. On Linux, or in a Claude Code cloud session
+
+`setup.sh` knows Ubuntu 24.04 on x86_64. It takes the torch without graphics card support, installs fonts for the street signs and uses the Chrome that `CHROME_PATH` names. **Nobody has run it there yet**, so expect to repair something, and write here what it was.
+
+A cloud session has 30 GB of disk, no graphics chip and a list of hosts that it may reach. Add these to its allowed domains:
+
+```text
+donnees.montreal.ca
+spectrum.montreal.ca
+overpass-api.de
+www.stm.info
+tiles.maps.eox.at
+web.archive.org
+regieessencequebec.ca
+montreal3d.com
+*.pytorch.org
+graph.mapillary.com
+tiles.mapillary.com
+*.fbcdn.net
+```
+
+The last three are only for photos. `npm`, PyPI, Ubuntu, GitHub and `*.amazonaws.com` (terrain) are on the default list. In the session, give the archives of the release to the setup, the open data of the whole city included, so that no session asks the city for the same gigabyte again:
+
+```sh
+AREA=outremont ./setup.sh outremont-handover.zip city.zip
+```
+
+Start a build in the background with a log, since it runs longer than a command may. Building and the rules need no graphics chip. Pictures are drawn by the processor and take several times longer. Keep reading homes on your own computer: it needs `claude` signed in with your subscription.
 
 ## Never
 

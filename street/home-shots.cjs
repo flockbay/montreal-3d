@@ -1,27 +1,14 @@
 // AREA=<slug> node home-shots.cjs <shots.json>: photographs each drawn home of the built map in out/ from the street, without trees,
 // cars or buttons. The list holds [[address, [x, z, heading], file]...]. Pictures that exist are kept.
 const { existsSync, readFileSync } = require("node:fs");
-const { createServer } = require("node:http");
-const { extname, join, normalize } = require("node:path");
 const { gunzipSync, gzipSync } = require("node:zlib");
-const { open } = require("./browser.cjs");
+const { open, served } = require("./browser.cjs");
 
 const area = process.env.AREA;
 const files = `public/areas/${area}`;
 const unpacked = (name) => JSON.parse(gunzipSync(readFileSync(`${files}/${name}`)));
 const packed = (data) => gzipSync(JSON.stringify(data));
-const KINDS = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".woff2": "font/woff2" };
 const PAGE = 60; // homes photographed before the page starts afresh
-
-function served() {
-  const server = createServer((request, answer) => {
-    const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname));
-    const file = join("out", path.endsWith("/") ? path + "index.html" : path);
-    if (!existsSync(file)) return answer.writeHead(404).end();
-    answer.writeHead(200, { "content-type": KINDS[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-  });
-  return new Promise((ready) => server.listen(0, "127.0.0.1", () => ready(server)));
-}
 
 // Neighbours follow each other, so most of what a picture needs is loaded already.
 const walk = ([, a], [, b]) => Math.round(a[0] / 60) - Math.round(b[0] / 60) || a[1] - b[1];

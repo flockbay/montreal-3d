@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import shapely as sh
@@ -31,6 +32,16 @@ class Batch(unittest.TestCase):
         side = np.sign(batch.standing(front, [], sh.STRtree([]))[1])
         across = [sh.box(-5, min(8 * side, 20 * side), 15, max(8 * side, 20 * side))]
         self.assertEqual(batch.standing(front, across, sh.STRtree(across))[1], 7 * side)
+
+    def test_only_the_refused_homes_of_the_batch_get_another_chance(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(batch, "REFUSED", Path(folder) / "refused.json"):
+            batch.REFUSED.write_text(json.dumps({"1 rue A": {"key": "b01/f000"}, "2 rue A": {"key": "b02/f000"}}))
+            batch.retry(Path("b01"))
+            self.assertEqual(list(json.loads(batch.REFUSED.read_text())), ["2 rue A"])
+
+    def test_a_drawing_that_changed_is_judged_anew(self):
+        self.assertEqual(batch.fingerprint([{"a": 1, "b": 2}]), batch.fingerprint([{"b": 2, "a": 1}]))
+        self.assertNotEqual(batch.fingerprint([{"a": 1}]), batch.fingerprint([{"a": 2}]))
 
     def test_every_request_is_noted_under_its_step(self):
         class house_doors:

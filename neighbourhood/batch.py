@@ -7,6 +7,7 @@
     AREA=outremont .venv/bin/python -m neighbourhood.batch draw             put the homes of every read batch on the map
     AREA=outremont .venv/bin/python -m neighbourhood.batch pictures b01     photograph its drawn homes on the built map
     AREA=outremont .venv/bin/python -m neighbourhood.batch judge b01        compare those pictures with the photos, and refuse what is wrong
+    AREA=outremont .venv/bin/python -m neighbourhood.batch retry b01        after a repair: the next draw takes its refused homes again
     AREA=outremont .venv/bin/python -m neighbourhood.batch report b01       REPORT.md: homes, reasons, tokens
 
 Every command goes on where it stopped. The folders are `runs/areas/<slug>/reader/b01`, with `-run` (answers), `-sharp`,
@@ -16,6 +17,7 @@ Every command goes on where it stopped. The folders are `runs/areas/<slug>/reade
 import argparse
 import contextlib
 import gzip
+import hashlib
 import io
 import json
 import math
@@ -270,14 +272,29 @@ def pictures(root):
         for k, name in fronts(root).items() if name in walls and (root / k / "front.jpg").exists()
     ]
     (out / "shots.json").write_text(json.dumps(wanted, ensure_ascii=False))
+    (out / "drawings.json").write_text(json.dumps({name: fingerprint(walls[name]) for name, *_ in wanted}, ensure_ascii=False))
     subprocess.run(["npm", "run", "build"], cwd=ROOT / "street", check=True)
     subprocess.run(["node", "home-shots.cjs", str(out / "shots.json")], cwd=ROOT / "street", env={**os.environ, "AREA": area.SLUG}, check=True)
 
 
 def shot(root):
-    """The pictures of drawn homes as (address, photo, picture)."""
-    found = json.loads((beside(root, "shots") / "shots.json").read_bytes())
-    return [(name, root / Path(path).stem / "front.jpg", Path(path)) for name, _, path in found if Path(path).exists()]
+    """The pictures of drawn homes as (address, photo, picture, what tells the drawing from another one)."""
+    folder = beside(root, "shots")
+    drawings = json.loads((folder / "drawings.json").read_bytes())
+    found = json.loads((folder / "shots.json").read_bytes())
+    return [(name, root / Path(path).stem / "front.jpg", Path(path), drawings[name]) for name, _, path in found if Path(path).exists()]
+
+
+def fingerprint(walls):
+    return hashlib.sha256(json.dumps(walls, sort_keys=True).encode()).hexdigest()[:10]
+
+
+def retry(root):
+    """Let the refused homes of a batch on the map again. `judge` only looks at those whose drawing changed."""
+    refused = json.loads(REFUSED.read_bytes())
+    kept = {name: why for name, why in refused.items() if not str(why.get("key", "")).startswith(f"{root.name}/")}
+    REFUSED.write_text(json.dumps(kept, ensure_ascii=False, indent=1))
+    print(f"{len(refused) - len(kept)} homes of {root.name} get another chance: now draw, pictures, judge and draw")
 
 
 def refusal(verdicts):
@@ -294,8 +311,8 @@ def judge(root):
     noting(beside(root, "run") / "usage.jsonl", house_choice)
 
     def one(row):
-        name, photo, picture = row
-        path = out / f"{picture.stem}.json"
+        name, photo, picture, drawing = row
+        path = out / f"{picture.stem}-{drawing}.json"
         if not path.exists():
             try:
                 path.write_text(json.dumps(house_choice.judge(photo, picture, picture, MODEL), ensure_ascii=False, indent=1))
@@ -311,7 +328,7 @@ def judge(root):
     print(f"{len(found)} judged, {len(bad)} refused. The next `draw` leaves those out.")
     tiles = [
         np.hstack([labelled(cv.imread(str(p)), f"{picture.stem} {name}", bad.get(name, {}).get("reason", "sound")) for p in (photo, picture)])
-        for (name, photo, picture), _ in sorted(found, key=lambda f: f[0][0] not in bad)
+        for (name, photo, picture, _), _ in sorted(found, key=lambda f: f[0][0] not in bad)
     ]
     print("Photo beside drawing, the refused ones first:", *sheets(tiles, beside(root, "verdicts"), 2, 6), sep="\n")
 
@@ -349,7 +366,7 @@ def report(root):
     print("\n".join(lines[:6]))
 
 
-ONE = {"photos": photos, "read": read, "check": check, "pictures": pictures, "judge": judge, "report": report}
+ONE = {"photos": photos, "read": read, "check": check, "pictures": pictures, "judge": judge, "retry": retry, "report": report}
 CUTS = {f"cut-{kind}": kind for kind in ("sharp", "stairs")}
 ALL = {"list": listed, "draw": drawn}
 
@@ -360,15 +377,14 @@ if __name__ == "__main__":
     asked = parser.parse_args()
     if area.PILOT:
         raise SystemExit("Set AREA=<slug>")
-    if asked.what in ALL:
-        ALL[asked.what]()
-    elif not asked.batch or not (READER / asked.batch / "input.json").exists():
+    if asked.what not in ALL and (not asked.batch or not (READER / asked.batch / "input.json").exists()):
         raise SystemExit(f"Say which batch: {', '.join(p.parent.name for p in sorted(READER.glob('b*/input.json'))) or 'run `list` first'}")
-    else:
-        try:
-            if asked.what in CUTS:
-                cut(READER / asked.batch, CUTS[asked.what])
-            else:
-                ONE[asked.what](READER / asked.batch)
-        except house_reader.UsageLimit as err:
-            raise SystemExit(f"The Claude plan has nothing left for now ({err}). Run the same command again once it has: it goes on where it stopped.")
+    try:
+        if asked.what in ALL:
+            ALL[asked.what]()
+        elif asked.what in CUTS:
+            cut(READER / asked.batch, CUTS[asked.what])
+        else:
+            ONE[asked.what](READER / asked.batch)
+    except house_reader.UsageLimit as err:
+        raise SystemExit(f"The Claude plan has nothing left for now ({err}). Run the same command again once it has: it goes on where it stopped.")

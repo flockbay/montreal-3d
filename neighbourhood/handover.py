@@ -1,7 +1,8 @@
 """Carry the files that git does not hold from one machine to another, as one archive.
 
     AREA=outremont .venv/bin/python -m neighbourhood.handover pack <file.zip>      what a contributor needs to build an area
-    .venv/bin/python -m neighbourhood.handover unpack <file.zip>                   put either archive in its place
+    .venv/bin/python -m neighbourhood.handover city <file.zip>                     the open data of the whole city, for a machine that would fetch it anew each time
+    .venv/bin/python -m neighbourhood.handover unpack <file.zip>                   put any of these in its place
     AREA=outremont .venv/bin/python -m neighbourhood.handover results <file.zip>   what a contributor sends back beside a pull request
 
 The first holds what no public address gives in a usable form: the area's cut of the 2018 orthophoto, the drawings of
@@ -57,6 +58,13 @@ def needed():
     return [CITY / "faces", CITY / "works", EXAMPLES, PHOTO, AREA_RUNS / "around/ortho.npz", *(p for folder in neighbours() for p in current(folder))]
 
 
+def whole_city(city=CITY):
+    """The open data that every area reads. Not the photo, nor the laser survey, which comes by borough."""
+    borough = re.compile(r"mns|mnt|mnc|vcarto|sheet")
+    top = [p for p in sorted(city.iterdir()) if p.is_file() and not p.name.startswith(".") and not borough.match(p.name)]
+    return [*top, *files([city / "datasets", city / "terrarium"])]
+
+
 def readings(reader):
     """What was read of every home, with its measured place, and none of the pictures."""
     kept = []
@@ -89,11 +97,13 @@ def unpack(source, root=ROOT):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=["pack", "unpack", "results"])
+    parser.add_argument("what", choices=["pack", "city", "unpack", "results"])
     parser.add_argument("file", type=Path)
     asked = parser.parse_args()
     if asked.what == "unpack":
         unpack(asked.file)
+    elif asked.what == "city":
+        pack(whole_city(), asked.file)
     elif area.PILOT:
         raise SystemExit("Set AREA=<slug>")
     elif asked.what == "pack":
