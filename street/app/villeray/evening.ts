@@ -9,7 +9,8 @@ export const smooth = (from: number, to: number, v: number) => {
 };
 
 // How the sky looks for each height of the sun in degrees. Brightness is in units of the mean sky by
-// day. The night is kept far brighter than it is, as a camera would.
+// day. The night is kept far brighter than it is, as a camera would. While the sun is low the streets
+// lie in the shade, so there the light of the sky counts for more and the lens is open wider.
 const looks: {
   height: number;
   /** The light of the whole sky, and its tint. */
@@ -26,12 +27,13 @@ const looks: {
 }[] = [
   { height: -18, fill: 0.055, tint: [0.72, 0.86, 1.24], exposure: 1.42, zenith: [0.0026, 0.0056, 0.0145], horizon: [0.0085, 0.0125, 0.0215], glow: [0, 0, 0], cloud: [0.03, 0.026, 0.026], shade: [0.012, 0.0118, 0.0145] },
   { height: -12, fill: 0.062, tint: [0.68, 0.86, 1.28], exposure: 1.42, zenith: [0.0036, 0.0092, 0.027], horizon: [0.0125, 0.021, 0.041], glow: [0.012, 0.008, 0.007], cloud: [0.032, 0.029, 0.032], shade: [0.014, 0.0148, 0.02] },
-  { height: -8, fill: 0.096, tint: [0.66, 0.86, 1.3], exposure: 1.42, zenith: [0.01, 0.03, 0.092], horizon: [0.036, 0.062, 0.122], glow: [0.12, 0.05, 0.026], cloud: [0.07, 0.066, 0.095], shade: [0.03, 0.036, 0.06] },
-  { height: -4, fill: 0.2, tint: [0.72, 0.88, 1.24], exposure: 1.47, zenith: [0.034, 0.083, 0.225], horizon: [0.125, 0.165, 0.275], glow: [0.62, 0.22, 0.085], cloud: [0.42, 0.2, 0.2], shade: [0.1, 0.11, 0.17] },
-  { height: 0, fill: 0.47, tint: [0.86, 0.93, 1.12], exposure: 1.45, zenith: [0.11, 0.19, 0.42], horizon: [0.46, 0.39, 0.43], glow: [1.45, 0.55, 0.17], cloud: [1.25, 0.6, 0.36], shade: [0.24, 0.23, 0.31] },
-  { height: 5, fill: 0.66, tint: [0.96, 0.97, 1.05], exposure: 1.26, zenith: [0.17, 0.3, 0.62], horizon: [0.78, 0.68, 0.63], glow: [1.35, 0.72, 0.3], cloud: [1.5, 1.02, 0.66], shade: [0.38, 0.38, 0.45] },
-  { height: 12, fill: 0.76, tint: [1, 1, 1], exposure: 1.08, zenith: [0.22, 0.39, 0.82], horizon: [0.86, 0.88, 0.9], glow: [0.72, 0.5, 0.28], cloud: [1.5, 1.28, 1.02], shade: [0.48, 0.5, 0.57] },
-  { height: 23, fill: 0.93, tint: [1, 1, 1], exposure: 1, zenith: [0.26, 0.45, 0.97], horizon: [0.88, 0.97, 1.14], glow: [0.25, 0.2, 0.13], cloud: [1.5, 1.44, 1.32], shade: [0.52, 0.56, 0.66] },
+  { height: -8, fill: 0.12, tint: [0.66, 0.86, 1.3], exposure: 1.45, zenith: [0.01, 0.03, 0.092], horizon: [0.036, 0.062, 0.122], glow: [0.12, 0.05, 0.026], cloud: [0.07, 0.066, 0.095], shade: [0.03, 0.036, 0.06] },
+  { height: -4, fill: 0.34, tint: [0.72, 0.88, 1.24], exposure: 1.55, zenith: [0.029, 0.071, 0.191], horizon: [0.106, 0.14, 0.234], glow: [0.527, 0.187, 0.072], cloud: [0.357, 0.17, 0.17], shade: [0.085, 0.093, 0.145] },
+  { height: 0, fill: 0.95, tint: [0.86, 0.93, 1.12], exposure: 1.55, zenith: [0.088, 0.152, 0.336], horizon: [0.368, 0.312, 0.344], glow: [1.16, 0.44, 0.136], cloud: [1.0, 0.48, 0.288], shade: [0.192, 0.184, 0.248] },
+  { height: 5, fill: 1.5, tint: [0.96, 0.97, 1.05], exposure: 1.44, zenith: [0.136, 0.24, 0.496], horizon: [0.624, 0.544, 0.504], glow: [1.08, 0.576, 0.24], cloud: [1.2, 0.816, 0.528], shade: [0.304, 0.304, 0.36] },
+  { height: 12, fill: 1.6, tint: [1, 1, 1], exposure: 1.32, zenith: [0.176, 0.312, 0.656], horizon: [0.688, 0.704, 0.72], glow: [0.576, 0.4, 0.224], cloud: [1.2, 1.024, 0.816], shade: [0.384, 0.4, 0.456] },
+  { height: 23, fill: 1.45, tint: [1, 1, 1], exposure: 1.16, zenith: [0.224, 0.387, 0.834], horizon: [0.757, 0.834, 0.98], glow: [0.215, 0.172, 0.112], cloud: [1.29, 1.238, 1.135], shade: [0.447, 0.482, 0.568] },
+  { height: 34, fill: 1.22, tint: [1, 1, 1], exposure: 1.07, zenith: [0.26, 0.45, 0.97], horizon: [0.84, 0.94, 1.1], glow: [0.14, 0.12, 0.08], cloud: [1.45, 1.42, 1.35], shade: [0.51, 0.55, 0.65] },
   { height: 48, fill: 1, tint: [1, 1, 1], exposure: 1, zenith: [0.28, 0.48, 1.03], horizon: [0.88, 1, 1.17], glow: [0.05, 0.05, 0.04], cloud: [1.5, 1.5, 1.45], shade: [0.55, 0.59, 0.68] },
   { height: 70, fill: 1.04, tint: [1, 1, 1], exposure: 0.98, zenith: [0.29, 0.5, 1.06], horizon: [0.9, 1.02, 1.18], glow: [0, 0, 0], cloud: [1.5, 1.5, 1.47], shade: [0.56, 0.6, 0.69] },
 ];
@@ -75,6 +77,8 @@ export function evening(season: Season, hour: number) {
     usual = heightOf(sunAt(season, first));
   const look = lookAt(height),
     normal = lookAt(usual);
+  // A sun that stands higher than at the start leaves no street in the dark.
+  const opened = (share: number) => (height > usual ? Math.max(1, share) : share);
   const up = smooth(-0.9, 5, height);
   const sun = thinned.map((k) => up * Math.exp(-k * (airOf(height) - airOf(usual)))) as Colour;
   const moonWay = moonAt(season, hour),
@@ -93,9 +97,12 @@ export function evening(season: Season, hour: number) {
     moonlit,
     sun,
     moon: moonlit ? smooth(-4, -9, height) * smooth(2, 14, moonHeight) : 0,
-    fill: look.fill / normal.fill,
+    fill: opened(look.fill / normal.fill),
     tint: look.tint.map((v, i) => v / normal.tint[i]) as Colour,
-    exposure: look.exposure / normal.exposure,
+    // Lamps on snow would outshine the day.
+    exposure: opened(look.exposure / normal.exposure) * (season === "winter" ? 1 - 0.35 * smooth(-0.5, -6, height) : 1),
+    /** How far the lens follows what it sees. At night a moon in the picture must not darken the street. */
+    adapt: between(0.3, 0.85, smooth(-4, usual * 0.8, height)),
     /** How far the street lamps are up, and how dark it is indoors without a lamp. */
     lamps: smooth(1.2, -2.2, height),
     dark: smooth(9, -4, height),
