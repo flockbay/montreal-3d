@@ -4,6 +4,23 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="fences-on-streets"></a>
+## 2026-12-26 | Why did the fences of a back lane stand across Jean-Talon?
+
+**Question.** Just east of Saint-Laurent the fences of a yard ran over both roadways of Jean-Talon. Is that one odd lot, or a kind of mistake?
+
+**Method.** `onStreets` in [`border.mjs`](street/border.mjs) walks every fence, line of weeds and thing of the lanes of both areas in steps of 25 cm, and counts those that stand on a roadway or sidewalk of either area, more than 45 cm from its rim.
+
+**Cause.** [`lanes.py`](neighbourhood/lanes.py) set fences on the lot lines of the assessment roll and looked only at houses, parked cars and the surveyed surface of the lane. Some lots of the roll reach over a street or over a part of a lane that the condition survey leaves out. It never read the outlines of the streets.
+
+**Result.** 52 fences, 61 lines of weeds and 4 things before, none after. A fence now ends at the rim of any roadway or sidewalk in view, also one of the neighbours. What is left of a lot line beyond a street only keeps its fence where a lane runs along it: at Jean-Talon the rest would have crossed a front lawn. In La Petite-Patrie 152 fences were cut or left out and nothing else moved. In Villeray the published lanes were older than its poles, cars and bins, so building them again also moved some 1,200 of 18,000 fences and 35 bins, and tied 270 house wires to a pole that had hung from none.
+
+**Counterexample.** Cutting at the exact outline would have opened hundreds of good fences: the roll and the survey draw the rim of the same lane up to 30 cm apart. Two roadways of the survey also lie a few centimetres apart in places, and a line in that crack passed for private ground. Measuring the crossing on the lot line instead of where the fence stands, a hand further off the lane, took 200 good fences away.
+
+**Limits.** Poles come from the lines of the lanes in `street_life.py`, sheds from the outlines of the city and yard trees from the height survey. Those were counted and left: 4 poles, 6 yard trees and 16 sheds reach onto a sidewalk.
+
+**Next test.** Ask the same of the next area before it is published.
+
 <a id="over-the-edge"></a>
 ## 2026-12-26 | What does one area have to know of the next to draw a shared street right?
 

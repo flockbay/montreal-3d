@@ -90,7 +90,7 @@ Every area follows one rule, in `neighbourhood/seam.py`, so that together they h
 2. When no listed quarter holds its middle but its outline touches one, it belongs to the listed area nearest to its middle. A sidewalk that sticks out over the edge stays whole.
 3. Everything else belongs to nobody, and only the light layer of the island draws it.
 
-What hangs on a building goes with it, the fences and things of a back lane go with their lot, and a wire goes with its first pole. A place on a street that no listed quarter holds, such as the lamps on the far side of an outer street, belongs to the nearest listed area.
+What hangs on a building goes with it, the fences and things of a back lane go with their lot, and a wire goes with its first pole. A lot of the assessment roll may reach over a street, also one of the next area, so `lanes.py` cuts its fences, weeds and things where any roadway or sidewalk in view lies, and `border.test.mjs` counts what still stands there. A place on a street that no listed quarter holds, such as the lamps on the far side of an outer street, belongs to the nearest listed area.
 
 The quarters meet in the middle of Jean-Talon, Bélanger and Papineau, and a street can only be furnished when both its kerbs are known. So an area is built with 150 m of its neighbours in view and gives their part back at the end:
 
