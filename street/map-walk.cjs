@@ -14,6 +14,7 @@ async function run() {
     page.setDefaultTimeout(90000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    page.on("response", (r) => r.status() >= 400 && errors.push(r.status() + " " + r.url()));
     await page.goto(base + "/villeray.html#overview");
     const canvas = page.locator('canvas[aria-label="Villeray 3D map"]');
     await page.locator('figure').waitFor({ state: "hidden" });
@@ -175,11 +176,6 @@ async function run() {
       "twist still rotates after tilting",
     );
     assert.ok(await overhead.isVisible());
-    await page.goto(base + "/villeray.html#overview");
-    await page.getByRole("button", { name: "Search addresses" }).click();
-    await page.getByRole("textbox").fill("rue chambord");
-    await page.getByRole("button", { name: /Chambord.*La Petite-Patrie/ }).first().waitFor({ timeout: 20000 });
-    await page.getByRole("button", { name: "Close" }).first().click().catch(() => {});
     const forward = page.getByRole("button", { name: "Forward" });
     const street = async () => {
       await page.goto(base + "/villeray.html?q=7413+drolet&view=street");
@@ -187,6 +183,11 @@ async function run() {
       await forward.waitFor();
       await page.waitForTimeout(500);
     };
+    await street();
+    // A search also finds what lies in the next area, up or not.
+    await page.getByRole("button", { name: "Search addresses" }).click();
+    await page.getByRole("textbox").fill("rue beaubien");
+    await page.getByRole("button", { name: /Beaubien Est La Petite-Patrie|rue Beaubien E/ }).first().waitFor();
     await street();
     await page.mouse.move(195, 420);
     await page.mouse.wheel(0, -300);
@@ -196,12 +197,11 @@ async function run() {
     await page.mouse.wheel(0, 200);
     await forward.waitFor({ state: "hidden" });
     assert.ok((await range()) > 20, "the wheel should leave the street");
-    // A name shows where a stretch of its street is clear of trees, some steps up.
-    for (let i = 0; i < 8 && (i < 3 || !(await names()).includes("Rue Drolet")); i++) {
+    for (let i = 0; i < 3; i++) {
       await page.mouse.wheel(0, 100);
       await pause();
     }
-    assert.ok((await names()).includes("Rue Drolet"));
+    assert.ok((await names()).includes("Av. Henri-Julien"));
     await street();
     await send("touchStart", [[195, 400]]);
     await send("touchMove", [[230, 400]]);
