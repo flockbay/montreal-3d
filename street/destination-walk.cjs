@@ -20,6 +20,17 @@ async function check(browser, phone) {
   const picker = page.getByRole("button", { name: /Point de départ/ });
   await picker.waitFor({ timeout: 7000 });
   assert.match(await picker.innerText(), /Saint-Denis/);
+  const menu = page.locator('[aria-labelledby="game-title"]');
+  const typography = await menu.evaluate(root => {
+    const title = root.querySelector("h1");
+    const { left, right } = title.getBoundingClientRect();
+    return {
+      families: Array.from(root.querySelectorAll("h1, h2, h3, button, [lang=fr]"), el => getComputedStyle(el).fontFamily),
+      fits: left >= 0 && left + title.scrollWidth <= innerWidth && right <= innerWidth,
+    };
+  });
+  for (const family of typography.families) assert.match(family, /sans-serif$/);
+  assert.ok(typography.fits, "the full title fits on screen");
   const ready = page.locator('[data-start="drive"]');
   const choose = async (label) => {
     await picker.click();

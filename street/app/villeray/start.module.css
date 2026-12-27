@@ -7,6 +7,7 @@
   z-index: 50;
   display: flex;
   align-items: center;
+  font-family: "Montreal", Helvetica, Arial, sans-serif;
   color: #fffdf1;
   background: #193e36 var(--kept, none) center / cover;
   overflow: hidden;
@@ -50,15 +51,21 @@
   width: min(460px, 88vw);
 }
 .intro h1 {
-  font: 400 clamp(68px, 8.3vw, 148px)/1.15 Georgia, serif;
-  letter-spacing: -0.047em;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: clamp(68px, 7.9vw, 148px);
+  line-height: 1.12;
+  letter-spacing: -0.055em;
   margin: 0 0 25px -0.04em;
   white-space: nowrap;
 }
-.intro i {
+.intro h1 span {
   color: var(--apricot);
-  font-weight: 400;
-  letter-spacing: -0.05em;
+}
+.menu h2 {
+  font-family: inherit;
+  font-weight: 700;
+  letter-spacing: -0.035em;
 }
 .action,
 .action > div,
@@ -126,12 +133,15 @@
   gap: 24px;
 }
 .caption {
-  font: 22px/1.2 Georgia, serif;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.025em;
   text-align: right;
   text-shadow: 0 1px 6px #071c1c;
 }
 .caption small {
-  font: 650 10px/1.5 -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.5;
   letter-spacing: 0.19em;
   color: var(--apricot);
   display: block;

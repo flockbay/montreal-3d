@@ -105,7 +105,7 @@ export default function StartScreen({ destination, choose, step, failed, enter }
       <div className={s.shade} />
       <div className={s.tools}><Credits /><LanguageSwitch /></div>
       <div className={s.intro}>
-        <h1 id="game-title">Montréal <i>3D</i></h1>
+        <h1 id="game-title">Montréal <span>3D</span></h1>
         {destination && <Destinations current={destination} choose={choose} />}
         <div className={s.action}>
           {failed ? (
