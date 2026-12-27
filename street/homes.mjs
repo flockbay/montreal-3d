@@ -121,13 +121,16 @@ const turn = ({ plan, i }) => {
 turned.forEach(turn);
 const after = count(meeting(drawn, laid));
 turned.filter(({ key }) => (after.get(key) ?? 0) >= tight.get(key)).forEach(turn);
-/** Where borrowed fronts still reach past their wall into a building, or into a lane. */
+/** Borrowed fronts that need a flat alternative once fitted to their lot. */
 function reaching({ bound, plans }) {
   const fronts = lentBy(plans),
     solids = new Solids(),
     map = { data, step, ground, bound, lanes };
   fronts.forEach((d, i) => front(solids, d, i, map));
-  return new Set([...overWalls(solids, fronts, map), ...overLanes(solids, map)].map(({ i }) => standsAt(fronts[solids.owners[i]])));
+  const stuck = new Set([...overWalls(solids, fronts, map), ...overLanes(solids, map)].map(({ i }) => standsAt(fronts[solids.owners[i]])));
+  // Stretching a borrowed front to its lot can bring the railing into the steps.
+  for (const d of fronts) if (d.flight.length && tangled(d)) stuck.add(standsAt(d));
+  return stuck;
 }
 // Such a wall borrows the same home without its balconies and stairs, or the most similar one that can do without.
 const flat = new Map(sections(laid.plans).flatMap(({ plan, i }) => {

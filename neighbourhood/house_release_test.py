@@ -17,6 +17,17 @@ ROW = {"id": "f1", "roof": 1, "a": [8.0, 0.0], "b": [0.0, 0.0], "width": 8.0}
 
 
 class HouseReleaseTest(unittest.TestCase):
+    def test_another_batch_only_refinishes_roofs_it_touches(self):
+        # A pentagon changes its first vertex on a second pass through smooth().
+        ring = [[0, 0], [6, 0], [6, 3], [4, 5], [0, 5]]
+        current = [{"roof": 1, "upper": [ring]}, {"roof": 2, "upper": [ring]}]
+        added = [{"roof": 2, "upper": [ring]}, {"roof": 3, "upper": [ring]}]
+        result = hr.finish_roofs(current, added)
+        self.assertEqual(result[0], {"roof": 1, "upper": [ring]})
+        self.assertEqual([d["roof"] for d in result], [1, 2, 2, 3])
+        for d in result[1:]:
+            self.assertEqual(d["upper"], hr.solid([ring]))
+
     def compiled(self, x0, x1, bottom=-0.6):
         garage = opening("g", "garage", "garage", x0, x1, bottom, 1.4)
         plan = draw(HOUSE, reading(openings=[garage]))[0]["f1"]

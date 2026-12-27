@@ -116,6 +116,12 @@ def without_slivers(d):
     return d
 
 
+def finish_roofs(current, added):
+    """A shared roof can be divided again. Other finished outlines must keep their vertices."""
+    affected = {d["roof"] for d in added}
+    return [without_slivers(d) if d["roof"] in affected else d for d in current + added]
+
+
 def sections(rows, roof):
     """Give every front its own height where several share one mapped roof."""
     for d in rows:
@@ -542,7 +548,7 @@ def release(streets, refused=()):
     cuts = sum(len(d.get("drives", ())) for d in current + added)
     if cuts > CUTS:
         raise ValueError(f"{cuts} driveways and wells below grade, and the viewer can cut {CUTS}")
-    combined = json.dumps(rounded([without_slivers(d) for d in current + added]), allow_nan=False, separators=(",", ":")).encode()
+    combined = json.dumps(rounded(finish_roofs(current, added)), allow_nan=False, separators=(",", ":")).encode()
     DRAWN.write_bytes(gzip.compress(combined, mtime=0))
     CREDITS.write_text(attribution(credits(), names, ids))
     print(len(current), "kept,", len(added), "walls added at", len({d["name"] for d in added}), "addresses")

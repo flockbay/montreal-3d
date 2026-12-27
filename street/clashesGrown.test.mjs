@@ -31,3 +31,8 @@ test("a drawing that others borrow has nothing standing in its own stairs", { sk
   assert.ok(lent.length > 50);
   assert.deepEqual(lent.filter(tangled).map((d) => d.name), []);
 });
+
+test("a borrowed front still clears its stairs at the width and height of its lot", () => {
+  const { lent } = world();
+  assert.deepEqual(lent.filter((d) => d.flight.length && tangled(d)).map((d) => d.name), []);
+});
