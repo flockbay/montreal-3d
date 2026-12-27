@@ -29,7 +29,7 @@ import Afoot from "./onfoot/Afoot";
 import { isQuiet, setQuiet } from "./driving/quiet";
 import { keptRadio, onRadio, turnRadio } from "./driving/radio/knob";
 import { namesOf, type Part } from "./driving/faults";
-import { start, type Dials, type Helmed, type Scene } from "./scene";
+import { start, type Helmed, type Scene } from "./scene";
 import {
   evidenceLabel,
   loadTrial,
@@ -67,6 +67,10 @@ const icons = {
   up: "M5 15l7-7 7 7",
   down: "M5 9l7 7 7-7",
   arrow: "M4 12h16 M14 6l6 6-6 6",
+  plus: "M5 12h14M12 5v14",
+  minus: "M5 12h14",
+  left: "M3 5v6h6 M3 11a9 9 0 1 1 2.5 7.3",
+  right: "M21 5v6h-6 M21 11a9 9 0 1 0-2.5 7.3",
   car: "M3 17v-4l2.2-5.4A2 2 0 0 1 7 6.3h10a2 2 0 0 1 1.8 1.3L21 13v4z M3 13h18 M5 17v2 M19 17v2 M7 15h.5 M16.5 15h.5",
   streets: "M12 21s6-5.6 6-10.500a6 6 0 0 0-12 0C6 15.400 12 21 12 21z M14.200 10.400a2.200 2.200 0 1 1-4.400 0 2.200 2.200 0 0 1 4.400 0",
   map: "M9 4 3 6.5v13.5L9 17.500l6 2.5 6-2.500V4l-6 2.500z M9 4v13.5 M15 6.500V20",
@@ -551,6 +555,8 @@ export default function Viewer() {
   const decimal = (value: number) => value.toFixed(1).replace(".", t(",", "."));
   const canvas = useRef<HTMLCanvasElement>(null),
     lettering = useRef<HTMLCanvasElement>(null);
+  const pin = useRef<HTMLSpanElement>(null);
+  const [departure, markDeparture] = useState<"visible" | "outside" | "none">("none");
   const compass = useRef<SVGSVGElement>(null);
   const [tour, setTour] = useState<{
     trial?: Trial;
@@ -595,6 +601,8 @@ export default function Viewer() {
   });
   // Whether someone plays, at the wheel or on foot.
   const playing = driving || helmed.afoot;
+  const noCar = !walking && departure === "none";
+  const driveLabel = noCar ? t("Aucune voiture à proximité", "No cars nearby") : t("Conduire", "Drive");
   const [bikes, ride] = useState(false),
     [parking, park] = useState(true),
     [markings, mark] = useState(true);
@@ -710,7 +718,15 @@ export default function Viewer() {
             show("");
             pick(p);
           },
-          (a, flat, street, going?: Dials) => {
+          (a, flat, street, going, start) => {
+            if (!street && pin.current) {
+              markDeparture(!start ? "none" : start.screen ? "visible" : "outside");
+              if (start?.screen) {
+                const [left, top] = start.screen;
+                pin.current.dataset.departure = [start.x, start.z].join();
+                pin.current.style.transform = `translate(${left}px, ${top}px) translate(-50%, -100%)`;
+              }
+            }
             if (compass.current)
               compass.current.style.transform = "rotate(" + a + "rad)";
             setFlat(flat);
@@ -953,6 +969,15 @@ export default function Viewer() {
     >
       <canvas key={attempt} ref={canvas} aria-label={t(`Carte 3D de ${area.name}`, `${area.name} 3D map`)} />
       <canvas ref={lettering} className={s.lettering} aria-hidden />
+      <span
+        id="drive-pin"
+        ref={pin}
+        className={s.departure}
+        hidden={!scene || playing || review || walking || departure !== "visible"}
+      >
+        <Icon id="car" />
+        {t("Départ", "Start")}
+      </span>
       <div className={s.brand}>
         <svg width="39" height="36" viewBox="0 0 39 36" aria-hidden>
           <path
@@ -1865,11 +1890,18 @@ export default function Viewer() {
           </a>
         </div>
       )}
+      {scene && !playing && !review && !walking && departure === "outside" && (
+        <button className={s.locate} onClick={() => scene.showDeparture()}>
+          {t("Voir le départ", "Show start")}
+        </button>
+      )}
       {scene && !playing && !review && (
         <button
           className={s.drive}
-          title={t("Monter dans la voiture la plus proche", "Get into the nearest car")}
-          aria-label={t("Conduire", "Drive")}
+          title={noCar ? driveLabel : t("Monter dans la voiture la plus proche", "Get into the nearest car")}
+          aria-label={driveLabel}
+          aria-describedby={!walking && departure === "visible" ? "drive-pin" : undefined}
+          disabled={noCar}
           onClick={(e) => {
             // The space bar is about to be the handbrake.
             e.currentTarget.blur();
@@ -1882,7 +1914,7 @@ export default function Viewer() {
           ) : (
             <Button on={helmed.device} sign="door" />
           )}
-          {t("Conduire", "Drive")}
+          {driveLabel}
         </button>
       )}
       {driving && !error && (
@@ -1976,9 +2008,21 @@ export default function Viewer() {
           />
         </Suspense>
       )}
-      <div className={s.zoom} hidden={playing}>
+      <div className={s.zoom} hidden={playing} data-map={!walking}>
         {!walking && (
           <>
+            <button aria-label={t("Zoom avant", "Zoom in")} title={t("Zoom avant", "Zoom in")} onClick={() => scene?.zoom(true)}>
+              <Icon id="plus" />
+            </button>
+            <button aria-label={t("Zoom arrière", "Zoom out")} title={t("Zoom arrière", "Zoom out")} onClick={() => scene?.zoom(false)}>
+              <Icon id="minus" />
+            </button>
+            <button aria-label={t("Tourner à gauche", "Rotate left")} title={t("Tourner à gauche", "Rotate left")} onClick={() => scene?.rotate(false)}>
+              <Icon id="left" />
+            </button>
+            <button aria-label={t("Tourner à droite", "Rotate right")} title={t("Tourner à droite", "Rotate right")} onClick={() => scene?.rotate(true)}>
+              <Icon id="right" />
+            </button>
             <button
               aria-label={t("Orienter vers le nord", "Reset north")}
               title={t("Orienter vers le nord", "Reset north")}

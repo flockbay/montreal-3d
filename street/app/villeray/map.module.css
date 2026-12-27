@@ -89,6 +89,39 @@
 .zoom button {
   touch-action: none;
 }
+.zoom[data-map="true"]:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, 44px);
+}
+.departure:not([hidden]) {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px 5px 9px;
+  margin-top: -9px;
+  background: var(--clay);
+  color: white;
+  font-size: 13px;
+  font-weight: 650;
+  border: 2px solid #fffdf4;
+  border-radius: 18px;
+  filter: drop-shadow(0 2px 4px #1f30276b);
+}
+.departure::after {
+  content: "";
+  position: absolute;
+  bottom: -8px;
+  left: calc(50% - 7px);
+  width: 12px;
+  height: 12px;
+  transform: rotate(45deg);
+  background: var(--clay);
+  border: solid #fffdf4;
+  border-width: 0 2px 2px 0;
+}
 .card {
   top: max(92px, calc(68px + env(safe-area-inset-top)));
   padding: 21px;
@@ -520,7 +553,19 @@
     0 5px 30px #1f302738,
     0 1px 4px #1f302722;
 }
-.map > .drive:hover {
+.map > .locate {
+  position: fixed;
+  left: 24px;
+  bottom: max(86px, calc(62px + env(safe-area-inset-bottom)));
+  background: var(--paper);
+  padding: 0 16px;
+}
+.map > .drive:disabled {
+  background: var(--ink);
+  cursor: default;
+  font-size: 13px;
+}
+.map > .drive:enabled:hover {
   background: #9d3c1e;
 }
 .dash {
@@ -951,6 +996,13 @@
   display: none;
 }
 @media (max-width: 760px) {
+  .map > .locate {
+    left: 12px;
+    bottom: max(77px, calc(62px + env(safe-area-inset-bottom)));
+  }
+  .map > .drive:disabled {
+    max-width: calc(100vw - 136px);
+  }
   .map > .drive {
     left: 12px;
     bottom: max(15px, env(safe-area-inset-bottom));

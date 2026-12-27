@@ -93,6 +93,7 @@ export function gestures(
   ];
   const center: Point = [0, 0];
   let wheel = 0,
+    rotation = 0,
     anchor = center,
     frame = 0;
   let pair: Pair | undefined, mode: "tilt" | "transform" | undefined;
@@ -150,7 +151,7 @@ export function gestures(
   function cancel() {
     cancelAnimationFrame(frame);
     frame = 0;
-    wheel = 0;
+    wheel = rotation = 0;
     outward = 0;
     points.clear();
     resetPair();
@@ -159,10 +160,12 @@ export function gestures(
     frame = 0;
     if (!enabled()) return cancel();
     const fraction = Math.abs(wheel) < 0.003 ? wheel : wheel * 0.36;
+    const spin = Math.abs(rotation) < 0.003 ? rotation : rotation * 0.36;
     wheel -= fraction;
-    transformMap(camera, target, anchor, anchor, Math.exp(fraction), 0, 0);
+    rotation -= spin;
+    transformMap(camera, target, anchor, anchor, Math.exp(fraction), spin, 0);
     update();
-    if (wheel) frame = requestAnimationFrame(step);
+    if (wheel || rotation) frame = requestAnimationFrame(step);
   }
   function zoom(scale: number, at = center) {
     anchor = at;
@@ -247,5 +250,13 @@ export function gestures(
       options,
     );
   signal.addEventListener("abort", cancel);
-  return { cancel, doubleTap: (p: Point) => zoom(0.5, ndc(p)) };
+  return {
+    cancel,
+    doubleTap: (p: Point) => zoom(0.5, ndc(p)),
+    zoom: (closer: boolean) => zoom(closer ? 1 / 1.6 : 1.6),
+    rotate: (right: boolean) => {
+      rotation += (right ? 1 : -1) * Math.PI / 6;
+      zoom(1);
+    },
+  };
 }

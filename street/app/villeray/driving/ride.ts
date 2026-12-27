@@ -118,7 +118,7 @@ export function carToTake(
   for (const car of near) {
     const [u, , v, heading] = fleet.row(car);
     const away = Math.hypot(u - x, v - z);
-    if (away > reach) continue;
+    if (away > reach || away >= least) continue;
     const c = Math.cos(heading),
       s = -Math.sin(heading);
     const blocked = near.some((other) => {

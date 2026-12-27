@@ -46,7 +46,7 @@ import { fallout } from "./driving/fallout";
 import { wholeWoods } from "./driving/lumber";
 import { knockedOver } from "./driving/loose";
 import { pileup, type Pile } from "./driving/pile";
-import { carToTake, ride, roofAt, type Ride } from "./driving/ride";
+import { carToTake, ride, roofAt, type Fleet, type Ride } from "./driving/ride";
 import { notches, radio, roughen, turnRadio } from "./driving/radio/knob";
 import { carSound, noSound, type CarSound } from "./driving/sound";
 import { views, type Bulk, type Shot } from "./driving/follower";
@@ -73,7 +73,7 @@ import {
 import { whirl } from "./driving/whirl";
 import { aftermath, type Aftermath } from "./driving/aftermath";
 import { sparks, type Sparks } from "./driving/sparks";
-import { bySquare, drivenTown, wholeTown, yard, type WholeTown } from "./driving/town";
+import { bySquare, covers, drivenTown, wholeTown, yard, type WholeTown } from "./driving/town";
 import { obstacles } from "./driving/obstacles";
 import * as T from "three";
 import { hangPictures, Pictures } from "./pictures.ts";
@@ -105,6 +105,7 @@ export type Helmed = {
 };
 /** The dials of the car: speed in metres per second, the gear and the share of the red line. */
 export type Dials = { pace: number; gear: number; revs: number };
+type Departure = { x: number; z: number; screen?: Point };
 /** Shows the city from an area on, until the signal. Other areas come up and go as the viewer moves. */
 export async function start(
   area: Area,
@@ -112,7 +113,7 @@ export async function start(
   lettering: HTMLCanvasElement,
   select: (p: Place | null) => void,
   /** Hears about each new view. Whoever drives also has dials. */
-  position: (angle: number, flat: boolean, street: boolean, dials?: Dials) => void,
+  position: (angle: number, flat: boolean, street: boolean, dials?: Dials, departure?: Departure) => void,
   signal: AbortSignal,
   records: Observation[] = [],
   municipalOn = true,
@@ -749,6 +750,8 @@ export async function start(
   /** Takes a part of the city down: out of sight at once, and off the page and the chip a little at a time. */
   function takeDown(part: Quarter) {
     up.splice(up.indexOf(part), 1);
+    surfaces.delete(part);
+    lastX = NaN;
     controls.get(part.slug)?.abort();
     controls.delete(part.slug);
     for (const [one, of] of unasked) if (of === part) unasked.delete(one);
@@ -1143,6 +1146,7 @@ export async function start(
           gear: wheel.at.gauges.gear,
           revs: wheel.at.gauges.turns / wheel.at.gauges.redline,
         },
+        walking ? undefined : preview(t.x, t.z, time),
       );
       dirty = false;
     }
@@ -1558,9 +1562,63 @@ export async function start(
     await part.enter(roads!, { air: air!, breaker: wreck!.breaker(part.slug), level: roads!.level, taken });
     if (up.includes(part)) for (const ask of part.breakables()) unasked.set(ask, part);
   }
+  // Before play only the pavement outlines are needed to choose a car.
+  const surfaces = new Map<Quarter, { walk: ReturnType<typeof covers>; road: ReturnType<typeof covers> }>();
+  function onRoad(x: number, z: number) {
+    if (roads && !surfaces.size) return roads.under(x, z) === "road";
+    let road = false;
+    for (const part of up) {
+      let ground = surfaces.get(part);
+      if (!ground) {
+        const { walk, road, junction } = part.data;
+        ground = { walk: covers(walk), road: covers([...road, ...junction]) };
+        surfaces.set(part, ground);
+      }
+      if (ground.walk(x, z)) return false;
+      road ||= ground.road(x, z);
+    }
+    return road || Boolean(city && beyondZone(x, z));
+  }
+  function departure(fleet: Fleet, x: number, z: number, reach: number) {
+    const car = carToTake(fleet, x, z, reach, onRoad) ??
+      (reach < 60 ? undefined : carToTake(fleet, x, z, 500, onRoad));
+    if (car === undefined) return;
+    const [u, , v] = fleet.row(car);
+    return { car, x: u, z: v };
+  }
+  // A streamed block can leave and its car numbers be reused.
+  function stillParked(fleet: Fleet, at: { car: number; x: number; z: number }) {
+    const row = fleet.row(at.car);
+    return row[0] === at.x && row[2] === at.z;
+  }
+  let marked: ReturnType<typeof departure>;
+  let lastX = NaN, lastZ = NaN, checked = 0;
+  const pin = new T.Vector3();
+  function preview(x: number, z: number, time: number): Departure | undefined {
+    const fleet = life.street()?.fleet;
+    if (!fleet) return;
+    if (x !== lastX || z !== lastZ || time - checked > 350 ||
+        (marked && !stillParked(fleet, marked))) {
+      marked = departure(fleet, x, z, 60);
+      lastX = x;
+      lastZ = z;
+      checked = time;
+    }
+    if (!marked) return;
+    const [u, h, v] = fleet.row(marked.car);
+    pin.set(u, h + 1, v).project(camera);
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const left = (1 + pin.x) * width / 2, top = (1 - pin.y) * height / 2;
+    if (pin.z > 1 || pin.z < 0 || left < 56 || left > width - 56 ||
+        top < 124 || top > height - 75 || (left > width - 178 && top > height - 174))
+      return marked;
+    return { ...marked, screen: [left, top] };
+  }
   /** Gets into the nearest parked car. Says whether there was one. */
   async function drive(reach = 60, mute = false) {
     if (me()) return true;
+    // Keep the selection from the tap while audio and the streets start.
+    const chosen = !walking && !opening && reach === 60 ? marked : undefined;
     // Phones only play what was started by the tap itself.
     const sound = mute ? noSound() : (heard ??= carSound());
     sound.wake();
@@ -1582,13 +1640,12 @@ export async function start(
     }
     await enliven(street);
     if (opening) progress(5);
-    const onRoad = (x: number, z: number) => roads!.under(x, z) === "road";
-    const car =
-      carToTake(street.fleet, x, z, reach, onRoad) ??
-      (reach < 60
-        ? undefined
-        : carToTake(street.fleet, x, z, 500, onRoad));
+    const car = chosen
+      ? stillParked(street.fleet, chosen) ? chosen.car : undefined
+      : departure(street.fleet, x, z, reach)?.car;
     if (car === undefined) {
+      lastX = NaN;
+      turn();
       silence();
       return false;
     }
@@ -1623,6 +1680,7 @@ export async function start(
       openStreets();
     }
     await (equipped ??= equip(roads, street));
+    surfaces.clear();
     if (!trail) {
       trail = whirl(phone);
       trail.add((embers = sparks(phone)));
@@ -1658,6 +1716,9 @@ export async function start(
       sound,
       mute,
     };
+    canvas.dataset.start = [wheel.at.me.x, wheel.at.me.z].join();
+    marked = undefined;
+    lastX = NaN;
     wheel.at.camera.calm = calm;
     forget(sessionStorage);
     select(null);
@@ -2555,6 +2616,11 @@ export async function start(
     move: (d: number) => {
       forward = d;
       turn();
+    },
+    zoom: navigation.zoom,
+    rotate: navigation.rotate,
+    showDeparture: () => {
+      if (marked) orbitAt(marked.x, marked.z, 85, orbit.getAzimuthalAngle(), 0.7);
     },
     resetNorth: () =>
       orbitAt(

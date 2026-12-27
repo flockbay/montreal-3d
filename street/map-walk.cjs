@@ -15,7 +15,7 @@ async function run() {
     await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
     await page.goto(base + "/villeray.html#overview");
     const canvas = page.locator('canvas[aria-label="Villeray 3D map"]');
-    await page.locator('figure').waitFor({ state: "hidden" });
+    await page.getByRole('dialog', { name: 'Montréal 3D' }).waitFor({ state: "hidden" });
     assert.equal(await page.title(), "Montréal 3D · Villeray");
     assert.equal(
       await page.getByRole("heading", { level: 1 }).textContent(),
@@ -105,8 +105,9 @@ async function run() {
     await page.getByRole("textbox").fill("7413 rue Drolet");
     await page.keyboard.press("Enter");
     await pause();
-    for (const name of ["Zoom in", "Zoom out", "Whole neighbourhood"])
-      assert.equal(await page.getByRole("button", { name }).count(), 0, name);
+    for (const name of ["Zoom in", "Zoom out", "Rotate left", "Rotate right"])
+      assert.ok(await page.getByRole("button", { name }).isVisible(), name);
+    assert.equal(await page.getByRole("button", { name: "Whole neighbourhood" }).count(), 0);
     await page.mouse.move(500, 460);
     for (let i = 0; i < 40 && (await range()) < 4000; i++) {
       await page.mouse.wheel(0, 400);
@@ -177,7 +178,7 @@ async function run() {
     const forward = page.getByRole("button", { name: "Forward" });
     const street = async () => {
       await page.goto(base + "/villeray.html?q=7473+drolet&view=street");
-      await page.locator('figure').waitFor({ state: "hidden" });
+      await page.getByRole('dialog', { name: 'Montréal 3D' }).waitFor({ state: "hidden" });
       await forward.waitFor();
       await page.waitForTimeout(500);
     };
@@ -185,7 +186,7 @@ async function run() {
     // A search also finds what lies in the next area, up or not.
     await page.getByRole("button", { name: "Search addresses" }).click();
     await page.getByRole("textbox").fill("rue beaubien");
-    await page.getByRole("button", { name: /Beaubien Est La Petite-Patrie|rue Beaubien E/ }).first().waitFor();
+    await page.getByRole("button", { name: /Rue Beaubien Est .*La Petite-Patrie/i }).first().waitFor();
     await street();
     await page.mouse.move(195, 420);
     await page.mouse.wheel(0, -300);
