@@ -2,7 +2,7 @@
 
 A 3D map of Montréal that you can walk and drive through in a browser: **[montreal3d.com](https://montreal3d.com/)**
 
-https://github.com/user-attachments/assets/5de82269-c0c6-41e3-9acc-d1aef29de17f
+https://github.com/user-attachments/assets/772f0954-0359-4db6-afcd-e88e2f51eb1e
 
 ![Outside stairs on avenue Henri-Julien, in the map](docs/henri-julien.webp)
 
