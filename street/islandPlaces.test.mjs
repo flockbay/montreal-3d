@@ -67,7 +67,15 @@ test("a street whose name begins with a number is no house", () => {
 test("a corner is found, and what a detailed map knows is left to it", () => {
   const [corner] = find("eglise et 100e avenue", [0, 0]);
   assert.deepEqual([corner.x, corner.z, corner.where], [50, 0, "Anjou"]);
-  assert.deepEqual(find("eglise", [0, 0], (x) => x < 1000).map(({ where }) => where), ["Verdun"]);
+  assert.deepEqual(find("150 rue de l'eglise", [0, 0], (x) => x < 1000).map(({ where }) => where), ["Verdun"]);
+});
+
+test("a street is found where the map is detailed too, and tells that it is just what was asked for", () => {
+  const all = () => true;
+  assert.deepEqual(find("eglise", [0, 0], all).map(({ where, asked }) => [where, asked]), [["Anjou", true], ["Verdun", true]]);
+  assert.deepEqual(find("eg", [0, 0], all), []);
+  assert.deepEqual(find("egl", [0, 0], all).map(({ asked }) => asked), [false, false]);
+  assert.equal(find("150 rue de l'eglise", [0, 0])[0].asked, false);
 });
 
 test("the letters on the map name each street once, by the tile that holds its middle", () => {

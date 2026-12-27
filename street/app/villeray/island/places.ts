@@ -20,8 +20,8 @@ export function boroughs({ names, corner, step, wide, runs }: Boroughs) {
 /** A row of `streets.bin`: name, number of its borough, class, lines and house numbers, in steps from one to the next. */
 export type StreetRow = [name: string, place: number, kind: number, lines: number[][], numbers: number[]];
 type Street = NamedStreet & { place: number; numbers: number[] };
-/** A place that was asked for, and the borough it is in. */
-export type Found = Place & { where: string };
+/** A place that was asked for, the borough it is in, and whether it is the street of that very name. */
+export type Found = Place & { where: string; asked: boolean };
 
 const summed = (steps: number[], many: number) => {
   const out = steps.slice();
@@ -80,38 +80,45 @@ export function gazetteer(rows: StreetRow[], names: string[]) {
   }));
   /** The streets of each borough, since two boroughs may use a name twice. */
   const places = names.map((_, n) => all.filter(({ place }) => place === n + 1));
-  /** What some words ask for, those close to `at` first. Places that `skips` knows are left out. */
+  /**
+   * What some words ask for, those close to `at` first. Houses and corners where `skips` says so are
+   * left out, since the detailed maps know them better.
+   */
   return (words: string, at: Point, skips: (x: number, z: number) => boolean = () => false, most = 8): Found[] => {
     // The "100e Avenue" is a street, "100a rue X" a house.
     const [, number, street] = words.trim().match(/^(\d+)[a-df-z]?\s+(.+)$/i) ?? [];
     const away = ({ x, z }: { x: number; z: number }) => Math.hypot(x - at[0], z - at[1]);
-    const near = (found: Found[]) => found.filter(({ x, z }) => !skips(x, z)).sort((a, b) => away(a) - away(b));
-    const corners = places.flatMap((streets, n) => cornersOf(streets, words).slice(0, 1).map((one): Found => ({ ...one, where: names[n] })));
-    if (corners.length) return near(corners).slice(0, most);
+    const near = <T extends Place>(found: T[]) => found.sort((a, b) => away(a) - away(b));
+    const unknown = ({ x, z }: Place) => !skips(x, z);
+    const corners = places.flatMap((streets, n) => cornersOf(streets, words).slice(0, 1).map((one): Found => ({ ...one, where: names[n], asked: false })));
+    if (corners.length) return near(corners.filter(unknown)).slice(0, most);
     const asked = french(street ?? words.trim());
     if (asked.length < 3) return [];
-    const found = search(all, asked, Infinity).flatMap((one): Found[] => {
+    const wanted = core(asked);
+    const found = search(all, asked, Infinity).flatMap((one) => {
       const where = names[one.place - 1];
       if (number) {
         const house = houseAt(one.numbers, Number(number));
         if (!house) return [];
         const [x, z] = nearest(one.lines, house);
-        return [{ name: `${number} ${one.name}`, x, z, where }];
+        const place = { name: `${number} ${one.name}`, x, z, where, same: core(one.name) === wanted };
+        return unknown(place) ? [place] : [];
       }
-      const open = one.lines.flat().filter(([x, z]) => !skips(x, z));
-      if (!open.length) return [];
-      const middle = open.reduce(([u, v], [x, z]) => [u + x / open.length, v + z / open.length], [0, 0]);
+      const points = one.lines.flat();
+      const middle = points.reduce(([u, v], [x, z]) => [u + x / points.length, v + z / points.length], [0, 0]);
       const [x, z] = nearest(one.lines, middle as Point);
-      return [{ name: one.name, x, z, where }];
+      return [{ name: one.name, x, z, where, same: core(one.name) === wanted }];
     });
-    const wanted = core(asked);
     const seen = new Map<string, number>();
     // The street of that very name first, and of each name the nearest one before a second.
     const turns = near(found).map((one) => {
       const again = seen.get(one.name) ?? 0;
       seen.set(one.name, again + 1);
-      return { one, other: Number(core(one.name.replace(/^\d+ /, "")) !== wanted), again };
+      return { one, again };
     });
-    return turns.sort((a, b) => a.other - b.other || a.again - b.again).slice(0, most).map(({ one }) => one);
+    return turns
+      .sort((a, b) => Number(b.one.same) - Number(a.one.same) || a.again - b.again)
+      .slice(0, most)
+      .map(({ one: { same, ...one } }): Found => ({ ...one, asked: same && !number }));
   };
 }

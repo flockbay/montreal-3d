@@ -769,14 +769,14 @@ export default function Viewer() {
   const results = query.trim()
     ? [...(scene?.corners(query) ?? []), ...search(scene?.rows ?? [], query)]
     : [...explore, ...(scene?.samples ?? [])];
-  // Streets of the other areas, with the number that was asked for.
+  // Houses and corners of the other areas. Their streets are found with all others of the island.
   const [, number = "", wanted = ""] = query.trim().match(/^(\d+\S*\s+)?(.*)$/) ?? [];
   const elsewhere =
     wanted.length > 2
       ? abroad.filter(({ area }) => !there.includes(area)).flatMap(({ area, streets }) =>
           [
             ...cornersOf(streets, query).map(({ name }) => ({ area, name })),
-            ...search(streets, wanted).map(({ name }) => ({ area, name: number + name })),
+            ...(number ? search(streets, wanted).map(({ name }) => ({ area, name: number + name })) : []),
           ].slice(0, 4),
         )
       : [];
@@ -796,6 +796,18 @@ export default function Viewer() {
     if (panel === "search") scene?.learnStreets().then(() => learnt(true), () => {});
   }, [panel, scene]);
   const beyond = query.trim() ? (scene?.soughtBeyond(query) ?? []) : [];
+  // The street that was asked for comes before the shops on it.
+  const streets = beyond.filter(({ asked }) => asked).slice(0, 4),
+    others = beyond.filter((place) => !streets.includes(place));
+  const placed = (found: typeof beyond) =>
+    found.map((p) => (
+      <button key={p.where + p.name} className={s.result} onClick={() => jump(p)}>
+        <span>
+          {p.name} <small>{p.where}</small>
+        </span>
+        <Icon id="arrow" />
+      </button>
+    ));
   /** Goes to an address in another area. */
   const travel = (to: Area, name: string) => {
     const url = new URL(linkTo(to, location.href));
@@ -992,11 +1004,12 @@ export default function Viewer() {
                 value={query}
                 onChange={(e) => write(e.target.value)}
                 onKeyDown={(e) => {
-                  const first = results[0] ?? (elsewhere.length ? undefined : beyond[0]);
+                  const first = streets[0] ?? results[0] ?? (elsewhere.length ? undefined : others[0]);
                   if (e.key === "Enter" && first) jump(first);
                 }}
               />
               <small>{query ? "Matches" : "Places to explore"}</small>
+              {placed(streets)}
               {results.map((p, i) => (
                 <div key={i}>
                   {!query && i === explore.length && (
@@ -1018,14 +1031,7 @@ export default function Viewer() {
                   <Icon id="arrow" />
                 </button>
               ))}
-              {beyond.map((p) => (
-                <button key={p.where + p.name} className={s.result} onClick={() => jump(p)}>
-                  <span>
-                    {p.name} <small>{p.where}</small>
-                  </span>
-                  <Icon id="arrow" />
-                </button>
-              ))}
+              {placed(others)}
               {!results.length && !elsewhere.length && !beyond.length && (
                 <p>Try just the street name or civic number.</p>
               )}

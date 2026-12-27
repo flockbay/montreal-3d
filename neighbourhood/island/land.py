@@ -16,6 +16,7 @@ import pickle
 import subprocess
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 import cv2 as cv
@@ -110,13 +111,13 @@ def without_spikes(level, most=5):
     return np.where(wild & few, middle, level)
 
 
-def drawn(shapes, values=1):
-    """Which nodes lie within the shapes."""
+def drawn(shapes, values=1, corner=(E + COL * NODE, N - ROW * NODE), shape=SHAPE):
+    """Which nodes lie within the shapes. `corner` is the place of the first node, west and north."""
     from rasterio import features
     from rasterio.transform import from_origin
 
-    place = from_origin(E + (COL - 0.5) * NODE, N - (ROW - 0.5) * NODE, NODE, NODE)
-    return features.rasterize(((s, values) for s in shapes if not s.is_empty), SHAPE, transform=place, dtype="u1") > 0
+    place = from_origin(corner[0] - NODE / 2, corner[1] + NODE / 2, NODE, NODE)
+    return features.rasterize(((s, values) for s in shapes if not s.is_empty), shape, transform=place, dtype="u1") > 0
 
 
 def spread(level, known, sigma=(6, 24, 96, 384)):
@@ -137,13 +138,15 @@ def spread(level, known, sigma=(6, 24, 96, 384)):
 
 
 def published():
-    """The map of every listed area that is built: its quarter, and the heights at its nodes above the zero.
+    """The map of every released area that is built: its quarter, and the heights at its nodes above the zero.
 
     ISLAND_AREAS is the public folder to read them from, where that is not this checkout's.
     """
     folder = Path(os.environ.get("ISLAND_AREAS", ROOT / "street/public"))
     names, outlines = buildings.quarters()
     for a in AREAS.values():
+        if not a.get("released"):
+            continue
         path = folder / a["base"].strip("/") / "district/district.bin"
         if not path.exists():
             continue
@@ -163,6 +166,102 @@ def agreed(level, areas, corner):
         r, c = round((corner[1] - north) / NODE), round((west - corner[0]) / NODE)
         out[r : r + rows, c : c + cols][own] = heights[own]
     return out
+
+
+def profile(line, level, roads, corner, step=4, wide=88, wall=1.0):
+    """The height of a street along its middle, every `step` metres, as (metres, heights).
+
+    Only nodes on the roadway count where there are some, since the next one may lie on top of a wall. Where
+    a bridge passes over the street the survey has its deck or its bank: a rise with a wall, shorter than
+    `wide`. The street goes on below it.
+    """
+    along = np.linspace(0, line.length, max(2, round(line.length / step) + 1))
+    p = sh.get_coordinates(sh.line_interpolate_point(line, along))
+    u, v = ((p[:, 0] - corner[0]) / NODE).astype("f"), ((corner[1] - p[:, 1]) / NODE).astype("f")
+    look = lambda grid: cv.remap(grid, u[None], v[None], cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)[0]
+    a, b = max(0, int(u.min()) - 1), max(0, int(v.min()) - 1)
+    cut = np.s_[b : int(v.max()) + 3, a : int(u.max()) + 3]
+    u, v = u - a, v - b
+    own = roads[cut].astype("f")
+    share = look(own)
+    high = np.where(share > 0.2, look(level[cut] * own) / np.maximum(share, 0.2), look(level[cut]))
+    many = min(len(high), round(wide / step))
+    low = ndimage.grey_opening(high, many, mode="nearest") if many > 1 else high
+    above, count = ndimage.label(high - low > 0.3)
+    jumps = np.abs(np.diff(high))
+    for k, (run,) in enumerate(ndimage.find_objects(above), 1):
+        # A hill rises slowly and keeps its top.
+        if jumps[max(0, run.start - 1) : run.stop].max(initial=0) > wall:
+            high[run] = low[run]
+    return along, high
+
+
+def beside_streets(level, roads, lines, widths, deep, corner, reach=NODE, play=0.5):
+    """The relief with every street about level from side to side, and as far as `reach` beside it.
+
+    With a node every 8 m, a wall beside a roadway comes out as a slope across the roadway. This moves its foot
+    away. A slope of up to `play` metres stays, and what is more than twice as far off is a wall. `roads` tells which nodes lie
+    on a roadway, `corner` where the first node is, west and north. `deep` marks the motorways: what is nearer
+    to them than to a street is theirs. Ground rises only on the roadway of a street.
+    """
+    tree = sh.STRtree(lines)
+    near = drawn(sh.buffer(lines, widths / 2 + reach + 1, quad_segs=2), corner=corner, shape=level.shape)
+    v, u = np.nonzero(near)
+    spots = sh.points(corner[0] + u * NODE, corner[1] - v * NODE)
+    node, line = tree.query(spots, predicate="dwithin", distance=widths.max() / 2 + reach)
+    beyond = sh.distance(spots[node], lines[line]) - widths[line] / 2
+    node, line, beyond = (part[beyond <= reach] for part in (node, line, beyond))
+    height = np.full(len(node), np.inf)
+    for k, own in zip(*grouped(line)):
+        if deep[k]:
+            continue
+        height[own] = np.interp(sh.line_locate_point(lines[k], spots[node[own]]), *profile(lines[k], level, roads, corner))
+    # On a roadway the lowest street counts, and beside one the nearest.
+    on = beyond <= 0
+    order = np.lexsort((height, np.where(on & ~deep[line], -np.inf, beyond), node))
+    first = order[np.r_[True, np.diff(node[order]) > 0]] if len(order) else order
+    first = first[np.isfinite(height[first])]
+    # A bank that falls away beside a street stays, and so does a trench that a bridge of the street spans.
+    fills = np.zeros(len(u), bool)
+    fills[node[on & ~deep[line]]] = True
+    fills[node[on & deep[line]]] = False
+    at = node[first]
+    old = level[v[at], u[at]]
+    off = old - height[first]
+    new = height[first] + np.sign(off) * np.clip(2 * play - np.abs(off), 0, np.abs(off))
+    new = np.where(fills[at], new, np.minimum(old, new))
+    out = level.copy()
+    out[v[at], u[at]] = new
+    return out
+
+
+def streets_of(axes):
+    """Middle lines of the streets, whole ones where the city cuts them up, with their widths and whether each
+    is a motorway. Drives and paths whose roadway is not mapped do not count."""
+    shapes, names, kind, wide = sh.from_wkb(axes["shape"]), np.array(axes["name"]), axes["class"], np.minimum(axes["width"], 30)
+    deep = kind == 8
+    wide = np.where(wide > 0, wide, np.select([(kind >= 5) & (kind <= 8), kind == 0], [11, 8], 0))
+    lines, widths, motorway = [], [], []
+    keys = np.unique(np.array([f"{n}|{d}" for n, d in zip(names, deep)]), return_inverse=True)[1]
+    for _, own in zip(*grouped(np.where(wide > 0, keys, -1))):
+        if wide[own[0]] <= 0:
+            continue
+        found = sh.get_parts(sh.line_merge(sh.union_all(shapes[own])))
+        # Each stretch is as wide as the pieces it is made of are on the whole.
+        piece, of = sh.STRtree(found).query(sh.line_interpolate_point(shapes[own], 0.5, normalized=True), predicate="dwithin", distance=0.1)
+        most = np.zeros(len(found))
+        np.maximum.at(most, of, wide[own][piece])
+        lines += list(found)
+        widths += list(most)
+        motorway += [deep[own[0]]] * len(found)
+    return np.array(lines, object), np.array(widths), np.array(motorway)
+
+
+def grouped(values):
+    """Every value once, and where in the list it is."""
+    order = np.argsort(values, kind="stable")
+    found, starts = np.unique(values[order], return_index=True)
+    return found, np.split(order, starts[1:])
 
 
 def relief():
@@ -187,8 +286,13 @@ def relief():
     edge = hole & (near > 0) & (near < 40)
     share = np.clip(near / 40, 0, 1)
     out = np.where(edge, spread(level, land) * (1 - share) + out * share, out)
-    out = agreed(out - ZERO, published(), FRAME.bounds[0:4:3])
-    keep("relief", (np.round(out, 2).astype("f"), wet, land))
+    corner = FRAME.bounds[0:4:3]
+    banks = (out - ZERO).astype("f")
+    grounds, axes = kept("streets")
+    out = beside_streets(banks, drawn(sh.from_wkb(grounds["road"])), *streets_of(axes), corner)
+    banks, out = (np.round(agreed(level, published(), corner), 2).astype("f") for level in (banks, out))
+    keep("relief", (out, wet, land))
+    keep("banks", banks)
     return {"land": int(land.sum()), "wet": int(wet.sum()), "low": float(out.min()), "high": float(out.max()), "off": off}
 
 
@@ -305,10 +409,11 @@ CARRIED = {"motorway", "motorway_link", "trunk", "trunk_link", "primary", "prima
 WIDTHS = {"motorway": 11.5, "trunk": 11, "primary": 13, "secondary": 12, "tertiary": 11, "residential": 9.5, "unclassified": 9.5, "footway": 3, "cycleway": 3.5, "path": 2.5, "pedestrian": 5, "service": 5}
 
 
-def deck_heights(lines, layers, floor, clear=5.6, slope=0.045, step=14):
+def deck_heights(lines, layers, floor, bank=None, clear=5.6, slope=0.045, step=14):
     """Points along bridges that start and end on the ground and pass above what lies between.
 
-    Bridges that meet end to end are one: only an end that no other bridge continues stands on the ground.
+    Bridges that meet end to end are one: only an end that no other bridge continues stands on the ground,
+    or on the `bank` where the ground below has been cut away for a street.
     """
     ends, links = {}, {}
     keys = [(tuple(np.round(c[0])), tuple(np.round(c[-1]))) for c in lines]
@@ -317,7 +422,7 @@ def deck_heights(lines, layers, floor, clear=5.6, slope=0.045, step=14):
         for a, b in (pair, pair[::-1]):
             ends.setdefault(a, []).append(k)
             links.setdefault(a, []).append((b, far))
-    queue = [(0.0, a, floor(np.array([a], float))[0]) for a, own in ends.items() if len(own) == 1]
+    queue = [(0.0, a, (bank or floor)(np.array([a], float))[0]) for a, own in ends.items() if len(own) == 1]
     heapq.heapify(queue)
     # For each joint: how far the ground is and how high it lies there.
     best = {}
@@ -353,9 +458,7 @@ def lengths(points, longest=400):
 
 def raised():
     """Every bridge with its deck: motorways, streets, rails and paths."""
-    level, _, _ = kept("relief")
-
-    def floor(p):
+    def height(level, p):
         u, v = (p[:, 0] - E) / NODE - COL, (N - p[:, 1]) / NODE - ROW
         return cv.remap(level, u.astype("f")[None], v.astype("f")[None], cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)[0]
 
@@ -373,12 +476,12 @@ def raised():
             kind = 2 if name == "rails" else 0 if base in ("motorway", "trunk") else 3 if base in ("footway", "cycleway", "path", "pedestrian") else 1
             layer = int(t["layer"]) if t.get("layer", "").lstrip("-").isdigit() else 1
             found.append((kind, wide, max(1, min(layer, 4)), sh.get_coordinates(s)))
-    points = deck_heights([f[3] for f in found], [f[2] for f in found], floor)
+    points = deck_heights([f[3] for f in found], [f[2] for f in found], partial(height, kept("relief")[0]), partial(height, kept("banks")))
     keep("raised", [(kind, wide, part) for (kind, wide, _, _), p in zip(found, points) for part in lengths(p)])
     return {"bridges": len(found), "km": round(sum(np.hypot(*np.diff(p[:, :2], axis=0).T).sum() for p in points) / 1000, 1)}
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["relief", "streets", "trees", "raised"]:
+    for name in sys.argv[1:] or ["streets", "relief", "trees", "raised"]:
         began = time.time()
         print(name, globals()[name](), f"{time.time() - began:.0f} s", flush=True)

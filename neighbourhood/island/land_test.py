@@ -27,6 +27,12 @@ class Land(unittest.TestCase):
         np.testing.assert_allclose(p[:, 2], 0, atol=1e-6)
         self.assertAlmostEqual(p[:, 3].max(), 8, delta=0.4)
 
+    def test_a_bridge_over_a_street_starts_on_its_bank_and_not_at_the_foot_of_the_wall(self):
+        bank, street = (lambda p: np.full(len(p), 5.0)), (lambda p: np.zeros(len(p)))
+        (p,) = land.deck_heights([np.array([[0.0, 0], [30, 0]])], [1], street, bank)
+        np.testing.assert_allclose(p[:, 2], 5)
+        np.testing.assert_allclose(p[:, 3], 5)
+
     def test_a_spike_goes_and_a_cliff_stays(self):
         level = np.zeros((40, 40), "f")
         level[:, 20:] = 30
@@ -42,6 +48,35 @@ class Land(unittest.TestCase):
         for a, b in zip(parts, parts[1:]):
             np.testing.assert_array_equal(a[-1], b[0])
         self.assertEqual(len(land.lengths(line[:2])), 1)
+
+    def test_a_street_in_a_cutting_is_flat_from_side_to_side_and_goes_on_below_the_railway(self):
+        # Nodes every 8 m. A street goes south at x = 80 in a cutting 5 m deep, and a railway crosses it on a bank at y = -160.
+        level = np.full((41, 21), 20, "f")
+        level[:, 9:12] = 15
+        level[19:22] = 20
+        line = sh.LineString([(80, 0), (80, -320)])
+        roads = np.zeros(level.shape, bool)
+        roads[:, 9:12] = True
+        roads[19:22] = False
+        found = land.beside_streets(level, roads, np.array([line]), np.array([16.0]), np.array([False]), (0, 0))
+        # The roadway and 8 m beside it lie level, also below the tracks. What is farther stays.
+        self.assertTrue((np.abs(found[:, 9:12] - 15) < 0.01).all())
+        self.assertLess(np.abs(found - 15)[:, 8:13].max(), 0.51)
+        np.testing.assert_array_equal(found[:, :8], level[:, :8])
+        np.testing.assert_array_equal(found[:, 13:], level[:, 13:])
+
+    def test_a_hill_keeps_its_top_and_a_motorway_its_trench(self):
+        x = np.arange(81) * 8.0
+        level = np.repeat((20 - np.abs(x - 320) * 0.08)[None], 21, 0).astype("f")
+        street = sh.LineString([(0, -80), (640, -80)])
+        none = np.zeros(level.shape, bool)
+        np.testing.assert_allclose(land.beside_streets(level, none, np.array([street]), np.array([10.0]), np.array([False]), (0, 0)), level, atol=0.4)
+        # A street runs 14 m beside the middle of a motorway that lies 6 m deeper.
+        level = np.full((21, 81), 20, "f")
+        level[12:15] = 14
+        lines = np.array([street, sh.LineString([(0, -104), (640, -104)])])
+        found = land.beside_streets(level, none, lines, np.array([10.0, 22.0]), np.array([False, True]), (0, 0))
+        np.testing.assert_array_equal(found, level)
 
     def test_along_a_listed_quarter_the_ground_is_its_own(self):
         level = np.zeros((40, 40), "f")
