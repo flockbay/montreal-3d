@@ -81,6 +81,15 @@ class HouseReleaseTest(unittest.TestCase):
             self.assertAlmostEqual(sh.Polygon(row["upper"][0]).area, 96, 0)
         self.assertEqual(sum(sh.Polygon(p[0]).area > 0.5 for p in rows[0]["remaining"]), 0)
 
+    def test_a_roof_divided_again_keeps_nothing_of_an_earlier_division(self):
+        roof = {"rings": [[[0, 0], [0, -12], [16, -12], [16, 0]]]}
+        earlier = {"a": [16, 0], "b": [8, 0], "height": 10, "wall": [], "remaining": roof["rings"], "levels": [9], "upper": roof["rings"]}
+        rows = [{"a": [8, 0], "b": [0, 0], "height": 8, "wall": []}, earlier]
+        hr.sections(rows, roof)
+        self.assertNotIn("remaining", earlier)
+        self.assertNotIn("levels", earlier)
+        self.assertAlmostEqual(sh.Polygon(earlier["upper"][0]).area, 96, 0)
+
     def test_rear_wing_joins_the_home_it_leans_on(self):
         rows = [
             {"a": [8, 0], "b": [0, 0], "height": 8, "wall": []},
@@ -113,6 +122,15 @@ class HouseReleaseTest(unittest.TestCase):
         self.assertEqual(hr.attribution(once, ["rue A"], {"12": "VdM", "7": "someone"}), once)
         self.assertIn("(VdM) and someone on Mapillary", once)
         self.assertIn("pKey=7&focus=photo someone\n", once)
+
+    def test_photos_of_homes_kept_from_an_earlier_reading_stay_credited(self):
+        before = hr.attribution("Map\n", ["rue A"], {"12": "VdM", "7": "someone"})
+        self.assertEqual(hr.credited(before), {"12": "VdM", "7": "someone"})
+        self.assertEqual(hr.credited("Map\nhttps://www.mapillary.com/app/?pKey=3&focus=photo\n"), {})
+        after = hr.attribution(before, ["rue B", "rue A"], hr.credited(before) | {"9": "other"})
+        self.assertIn("(VdM) and other and someone on Mapillary", after)
+        for line in ("pKey=12&focus=photo\n", "pKey=7&focus=photo someone\n", "pKey=9&focus=photo other\n"):
+            self.assertEqual(after.count(line), 1)
 
     def test_a_second_reading_replaces_the_first_drawing_of_a_home(self):
         first = [{"name": "1 a", "v": 1}, {"name": "2 a", "v": 1}, {"name": "2 a", "v": 1, "side": 1}]

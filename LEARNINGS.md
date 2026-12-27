@@ -4,6 +4,35 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="two-batches-of-petite-patrie"></a>
+## 2026-12-26 | How many of the first 633 homes read in La Petite-Patrie are good enough to show?
+
+**Question.** Batches b01 (avenue Christophe-Colomb) and b02 (De Chateaubriand and part of De Gaspé) were read by Sonnet. Which of their drawings go on the map, and what do they change around them?
+
+**Inputs.** 633 homes with Mapillary photos. The rules of 94449a3. The published map as the version to beat.
+
+**Method.** All homes that passed the checks were drawn and photographed from the sidewalk. Sonnet looked four times at each drawing beside its photo, and one "not my home" was enough to leave it out. The 150 homes whose roof changed when the refused ones left were photographed and judged again. A sample was judged blind against the published map, in both orders.
+
+**Outcome.**
+
+| | homes |
+|---|---|
+| read | 633 |
+| passed the automatic checks | 571 |
+| drawn and judged | 568 |
+| **on the map** | **466** |
+| refused beside the photo | 102: roof line, cornice, gable or dormers 28, stairs 24, doors and windows 23, porches and balconies 19, materials and ground floors 8 |
+
+Of 60 accepted homes drawn at random, all 60 were closer to the photo than the published front, and no published front was sound. The rules of 94449a3 brought the refused of b01 from 61 of 250 to 35 of 251. In the second look 6 of 150 homes got two votes against them that they did not get in the first: all 6 were closer than the published front, so they stay.
+
+The area's files grow from 20.0 to 24.3 MB, but a visitor loads homes by square: 23 KB more at the start, and the largest square is 164 KB (278 KB in Villeray).
+
+**Counterexamples.** The homes read here also lend to the plain ones around them. One with a rail through its handrail and a step in its porch passed both on to 48 others. `homes.mjs` lends no such drawing now, as it already did for those of Villeray. The credits of the 27 homes drawn before were lost when others joined them, and stay now.
+
+**Limitations.** Plain homes borrow differently and are no better for it: of 50 on avenue De Lorimier 17 came closer to their photo, 19 less close and 14 stayed even. Three more poles stand in an invented rear gallery (`leftovers.mjs`), and 15 more borrowed porches reach into the building beside them (26, from 11). One reviewer model both read and judged.
+
+**Next test.** Draw the refused homes again with the second set of rules for stairs, terrace doors and unseen ends.
+
 <a id="cloud-build"></a>
 ## 2026-12-26 | Does a neighbourhood build on a cloud machine, and what breaks there?
 
@@ -130,6 +159,36 @@ On the phone these are 12 old legs and 4 new ones, driven at different times and
 **Limits.** Rented bicycles and fuel stations over the edge count only while their area is up. None stands on a street of the other area today.
 
 **Next test.** Three areas that meet at one crossing.
+
+<a id="refused-homes-by-class"></a>
+## 2026-12-26 | Why do judges refuse 60 of 250 homes on Christophe-Colomb, and which causes are one rule each?
+
+**Inputs.** The 260 homes of avenue Christophe-Colomb read by Sonnet, 250 of them drawn and 60 refused. No new requests, no build of the map. Each home was drawn alone, as a flat front view, beside its photo. Villeray's 3,970 readings were drawn before and after every rule (13 seconds, 425 MB) to see what else moves.
+
+**Classes.** Bays and set-back parts 9, gable colour 7, roof edge 7, basement doors 6, stair on the wrong side or drawn twice 6, missing second stair 5, shop fronts 5, balconies or porch of one part 4, materials 4, extra or missing openings 3, arches 2, canopy or wall before the entrance 2.
+
+**The reading was usually right.** In about half of the homes the reader had measured the thing the judge missed, and the drawing lost it:
+
+| What was lost | Rule | Refused homes it answers |
+| --- | --- | --- |
+| The gable's facing ran down the whole wall | It ends at the feet of the gable | f125 f127 f128 f137 f139 f152 f154 |
+| Second and third stairs | Every stair from the first upper storey is drawn, also two from one balcony | f009 f037 f054 f080 f239 |
+| Low basement doors became windows | A door that stands on the ground is drawn 150 cm high, and its hood hangs above it | f023 f196 f232 f248, the door of f110 |
+| Cornices were always beige and stopped at a bay | Cornice, finials and roof edge take their measured colours, and the cornice follows the bay | f004 f076 f077 f199 |
+| A blank copy of the mapped bay stood before the front | A shared roof is divided afresh when homes are added to it | f171 f186 |
+| Wall between shop windows | Gaps of 40 to 200 cm between the measured windows stay wall, except beside a set-back door | f103 f163, the windows of f218 |
+| Balconies and canopies inside a projecting section | They start at its front | f101 f207 |
+| A canopy at the joint of two mapped walls | It is kept | f093 |
+
+**The roof fault grows with every batch.** A home kept from an earlier release still carried what was left of its roof at that time. Added homes then got their own share and the old remainder was drawn as well, bays included. One roof of this avenue had it. A build that adds batch after batch would meet it again and again.
+
+**Side effects.** In Villeray no home is newly held back, 7430 Lajeunesse comes back, and 50 of the readings keep an opening or a stair that used to be dropped. 105 get a canopy that was hidden inside the section it hangs on, and 28 get a wall between shop windows. On Christophe-Colomb 6660 is no longer held back.
+
+**Limits.** The flat view shows that the named fault is gone. It is not a judge's verdict, and turned faces of bays look ragged in it. The judged set is the set the rules were found on. Pitched roofs over a stepped front (6664) were left alone: 1 home here and 12 readings in Villeray. Arches over a loggia are only mentioned in the reader's free text, so they need a field of their own.
+
+**Two homes that read the same stair.** When the middle of the stair's head is worked out on the map for both neighbours, one shared stair lies 2 to 4 cm from itself and two real stairs lie 86 cm or more apart (26 pairs on this avenue). Three pairs are one stair drawn twice, and one of these homes was refused. No rule yet.
+
+**Next test.** Draw and judge the 60 again. Then take the stairs read twice.
 
 <a id="spirals-towers-rows"></a>
 ## 2026-12-26 | Can rows of homes settle a displaced photo, and what do spiral stairs and towers need?

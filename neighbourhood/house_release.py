@@ -118,6 +118,10 @@ def without_slivers(d):
 
 def sections(rows, roof):
     """Give every front its own height where several share one mapped roof."""
+    for d in rows:
+        # A home kept from an earlier release carries its share of a division made for other homes.
+        for share in ("upper", "remaining", "levels"):
+            d.pop(share, None)
     plain = [{k: v for k, v in d.items() if k != "survey"} for d in rows]
     # A balcony roof in the city's outline is no room, so the shell ends at the brick behind it.
     outline = remaining = footprint([d for d in rows if d.get("covered")], roof)
@@ -249,7 +253,7 @@ def drawings(root, readings, roofs, district=None, lanes={}, shared={}, usual={}
             shape = moved(shape, bump)
             plan["body"] = max(bump, plan.get("body", 0) + bump)
             limit = ((home.get("curb") or 9) - bump) * 100 - 40
-            for stair in (plan, plan.get("otherStair", {})):
+            for stair in (plan, *plan.get("otherStairs", ())):
                 for shape_of in {"flight", "landingFlight"} & stair.keys():
                     count, span, route = stair[shape_of]
                     stair[shape_of] = [count, span, shortened(route, limit)]
@@ -305,6 +309,12 @@ def sources(root, keys):
         views = json.loads((root / key / "house.json").read_bytes())["views"]
         found.update({v["id"]: v.get("by", CITY) for v in views.values()})
     return found
+
+
+def credited(text):
+    """The photos that the credits already name for homes of this reader, each with its contributor."""
+    found = re.findall(r"pKey=(\d+)&focus=photo(?: (.+))?", text.partition(CREDIT)[2])
+    return {i: by or CITY for i, by in found}
 
 
 def attribution(text, streets, ids):
@@ -454,6 +464,10 @@ def release(streets, refused=()):
     for d in current:
         if d["roof"] in groups:
             groups[d["roof"]].append(d)
+    if stay := [d for d in current if d.get("read")]:
+        # The credits do not say which photo shows which home, so all earlier ones stay with the homes that stay.
+        ids = credited(credits()) | ids
+        names = list(dict.fromkeys(names + [d["name"].partition(" ")[2] for d in stay]))
     for roof, rows in groups.items():
         # A mapped balcony cover stands before the walls, so such a roof keeps its outline.
         if not roofs[roof].get("pitch") and not any("projection" in d for d in rows):
