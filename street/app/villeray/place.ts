@@ -8,6 +8,8 @@ import type { Point } from "./geo.ts";
 /** A part of the city with a map of its own. */
 export type Area = {
   slug: string;
+  /** Whether visitors get to see it. One without this mark is still being built. */
+  released?: boolean;
   name: string;
   /** The quarter that it covers, as the city names it. */
   quartier: string;
@@ -22,11 +24,16 @@ export type Area = {
   /** The boroughs its map touches, as the city's list of street works writes them. */
   boroughs: string[];
 };
+/** Every area on the list, those that are still being built too. */
 export const areas = list as unknown as readonly Area[];
+/** The released areas of a list, and the one that somebody works on. */
+export const shownWith = (list: readonly Area[], own?: string) => list.filter((a) => a.released || a.slug === own);
+/** The areas that this map shows. A build with AREA=<slug> shows that one as well (`next.config.mjs` hands it to the page). */
+export const shown = shownWith(areas, process.env.AREA);
 /** The area of a link. One without or with an unknown `area` means the first. */
 export const areaOf = (search: string) => {
   const asked = new URLSearchParams(search).get("area");
-  return areas.find((a) => a.slug === asked) ?? areas[0];
+  return shown.find((a) => a.slug === asked) ?? areas[0];
 };
 /** How far places move between the maps of two areas: add it to a place in the first. */
 export const shiftOf = (from: Area, to: Area): Point => [from.origin[0] - to.origin[0], to.origin[1] - from.origin[1]];
@@ -51,7 +58,7 @@ export const plotOf = (area: Area): Plot => ({
   middle: shiftOf(area, areas[0]),
   size: area.size,
 });
-export const plots: readonly Plot[] = areas.map(plotOf);
+export const plots: readonly Plot[] = shown.map(plotOf);
 
 /** Where a visit to an area starts, in the metres of the page. */
 export const startOf = (area: Area): Point => {

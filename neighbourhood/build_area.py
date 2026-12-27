@@ -257,7 +257,7 @@ def python(module, *arguments, geo=False):
 
 
 def node(script, *arguments):
-    # `clashes/world.mjs` reads what stands across the edge.
+    # `clashes/world.mjs` reads what stands across the edge, also from a folder of its own.
     across = {**os.environ, "ACROSS": str(WORK / "beside.json")}
     return lambda: call(["node", script, *map(str, arguments)], ROOT / "street", across)
 

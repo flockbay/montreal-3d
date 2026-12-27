@@ -1,7 +1,7 @@
 // The published map as the page builds it: the settled town, every drawn and borrowed front, and
 // what stands on the streets. Nothing here needs a browser.
-import { files } from "../here.mjs";
-import { readdirSync, readFileSync } from "node:fs";
+import { area, files } from "../here.mjs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { gunzipSync } from "node:zlib";
 
@@ -55,8 +55,9 @@ const bytes = (name) => gunzipSync(readFileSync(new URL(`${name}.bin`, files)));
 export const shared = (name) => gunzipSync(readFileSync(new URL(`public/${name}.bin`, here)));
 export const read = (name) => JSON.parse(bytes(name));
 
-/** What stands across the edge, as the neighbours have it: `share.py` leaves it in the file that ACROSS names. */
-export const across = process.env.ACROSS && JSON.parse(readFileSync(process.env.ACROSS));
+/** What stands across the edge, as the neighbours have it, from the file that `share.py` leaves in the area's work folder. ACROSS names another one. */
+export const acrossFile = process.env.ACROSS ?? new URL(`../runs/areas/${area.slug}/work/beside.json`, here).pathname;
+export const across = existsSync(acrossFile) && JSON.parse(readFileSync(acrossFile));
 /** The lists of the streets with those from across the edge behind them. */
 export const joined = (life) => (across ? { ...life, ...Object.fromEntries(Object.entries(across).map(([name, rows]) => [name, [...life[name], ...rows]])) } : life);
 

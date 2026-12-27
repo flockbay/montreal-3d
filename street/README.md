@@ -34,7 +34,7 @@ The search accepts business names, for example [Huis Clos](https://montreal3d.co
 
 ## Areas
 
-`app/villeray/areas.json` lists the areas that the viewer can show. `?area=petite-patrie` opens the second one, and a link without `area` opens Villeray. Everything that belongs to a place lies in its own folder under `public`, Villeray's at the root and La Petite-Patrie's in `areas/petite-patrie`, with the same names in both:
+`app/villeray/areas.json` lists every area, also those that are still being built. The map shows those with `"released": true`, and `AREA=<slug> npm run build` shows that one as well. Release an area once its files are built, its rules pass and its neighbours are built again. `?area=petite-patrie` opens the second one, and a link without `area` opens Villeray. Everything that belongs to a place lies in its own folder under `public`, Villeray's at the root and La Petite-Patrie's in `areas/petite-patrie`, with the same names in both:
 
 | folder | what it holds |
 |---|---|
@@ -86,7 +86,7 @@ A home without a drawing borrows one by type, width, storeys and year. An area w
 
 Villeray itself was gathered file by file, so the driver refuses it. To see what a change does to it, run one script into a folder of its own, which starts as a copy of `runs/district` (as `work`) and `public`: `BUILD_FOLDER=/tmp/compare python -m neighbourhood.lanes`.
 
-When an area beside Villeray joins the list, Villeray's streets along that edge have to be drawn again. With `AREA=villeray` and `BUILD_FOLDER` set to such a copy, run `beside`, `cycling`, `markings`, `signs`, `street_names`, `widen`, `street_life`, `walking-signals.mjs`, `street_signs`, `bixi` and `share` in that order. `python -m neighbourhood.graft <that copy>/public`, with `BUILD_FOLDER` set to a second copy of what is published, then takes the 30 m along the edge from the new build and leaves everything else as it is published, less what is now the neighbour's. Finish there with `share_places`, `ground`, `around`, `plain_streets`, `make-room.mjs` with `ACROSS=<first copy>/work/beside.json`, `sign-faces.mjs` and `first-ground.mjs`. The homes do not change.
+When an area beside Villeray joins the list, Villeray's streets along that edge have to be drawn again. With `AREA=villeray` and `BUILD_FOLDER` set to such a copy, run `beside`, `cycling`, `markings`, `signs`, `street_names`, `widen`, `street_life`, `walking-signals.mjs`, `street_signs`, `bixi` and `share` in that order. `python -m neighbourhood.graft <that copy>/public`, with `BUILD_FOLDER` set to a second copy of what is published, then takes the 30 m along the edge from the new build and leaves everything else as it is published, less what is now the neighbour's. Finish there with `share_places`, `ground`, `around`, `plain_streets`, copy `<first copy>/work/beside.json` to `runs/areas/villeray/work/`, `make-room.mjs`, `sign-faces.mjs` and `first-ground.mjs`. The homes do not change.
 
 A quarter larger than the map (4096 by 3584 m, with 150 m around it) is built as several areas. [`quarters.py`](../neighbourhood/quarters.py) cuts it along its streets, and `quarters.json` keeps the cuts, because the edge of a built area must not move. `python -m neighbourhood.quarters` lists every part of the city, and `uv run --no-project --with geopandas python -m neighbourhood.quarters "Rosemont 1"` (without `PYTHONPATH`) prints its entry for `areas.json`. The map keeps one size because the viewer, its shaders and the grid of heights count on it, and because a phone loads and drops an area as a whole.
 
@@ -108,7 +108,7 @@ The quarters meet in the middle of Jean-Talon, Bélanger and Papineau, and a str
 | `cycling`, `markings`, `signs`, `street_names`, `ground`, `zone` | read the neighbours' streets with their own |
 | `widen` | adds the neighbours' outlines, houses and trees before `street_life` |
 | `share`, `share_places` | keep only what is this area's own. What stands across the edge goes to `work/beside.json` |
-| `make-room` | keeps its things clear of those across the edge (`ACROSS`), and leaves those where they are |
+| `make-room` | keeps its things clear of those across the edge (`runs/areas/<slug>/work/beside.json`, or the file that `ACROSS` names), and leaves those where they are |
 
 Nothing names one area: a third one joins by its entry in `areas.json`. The areas that touch it are then due again, because their `beside` changes.
 
@@ -189,7 +189,7 @@ What gives way, in this order:
 - `joinery.ts` ends a stair that would hang above falling ground on stones that lead down to it.
 - `withinLot.ts` ends the edge of a roof with its wall, so that two roofs in a row do not share a strip.
 - `masonry.ts` hangs no gallery where another home shows its street front.
-- `make-room.mjs` runs right after `homes.mjs` in the build. It moves shelters, poles, yard trees, lane things, parked cars and bins to the nearest free place on the same kind of ground (a shelter first looks for one wholly on the sidewalk), leaves out parked cars that a turning truck or bus would hit, cuts fences, hedges and flower beds, and leaves out what finds no place. A tree beside a wall gets a lean and a narrower crown (`besideWalls` in `forest.bin`), while its trunk stays where the city measured it. It rewrites `public/district/{streetlife,lanes}.bin` and `public/greenery/{yard-trees,forest}.bin`, and a second run changes nothing. To place everything afresh, first write these files again from `neighbourhood/`.
+- `make-room.mjs` runs right after `homes.mjs` in the build. It reads what the neighbours have along the edge by itself, and stops when that file is missing beside a built neighbour. It moves shelters, poles, yard trees, lane things, parked cars and bins to the nearest free place on the same kind of ground (a shelter first looks for one wholly on the sidewalk), leaves out parked cars that a turning truck or bus would hit, cuts fences, hedges and flower beds, and leaves out what finds no place. A tree beside a wall gets a lean and a narrower crown (`besideWalls` in `forest.bin`), while its trunk stays where the city measured it. It rewrites `public/district/{streetlife,lanes}.bin` and `public/greenery/{yard-trees,forest}.bin`, and a second run changes nothing. To place everything afresh, first write these files again from `neighbourhood/`.
 
 ## Municipal façade tour
 

@@ -15,7 +15,7 @@ import { cornersOf } from "./corners";
 import type { NamedStreet } from "./streetNames";
 import { frontHeight, search, type Place, type Point } from "./geo";
 import { frontDoor, linkTo } from "./landing";
-import { areaOf, areas, plotOf, startOf, type Area } from "./place";
+import { areaOf, areas, plotOf, shown, startOf, type Area } from "./place";
 import { unpacked } from "./unpacked";
 import { gazeNow } from "./driving/gaze";
 import Afoot from "./onfoot/Afoot";
@@ -776,7 +776,7 @@ export default function Viewer() {
       : [];
   useEffect(() => {
     if (panel !== "search" || abroad.length) return;
-    const others = areas.filter((a) => !there.includes(a)).map(async (other): Promise<Abroad[]> => {
+    const others = shown.filter((a) => !there.includes(a)).map(async (other): Promise<Abroad[]> => {
       const file = await fetch(plotOf(other).base + "/district/streets.bin");
       if (!file.ok) return [];
       const { names }: { names: Abroad["streets"] } = await unpacked(file);
