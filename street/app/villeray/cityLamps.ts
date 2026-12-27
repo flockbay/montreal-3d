@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { Chore } from "./chores.ts";
 import { cityLights, fillLampMap } from "./cityLights.ts";
-import { fieldSize, headOf, lampField, type Lamp, type Spill } from "./lampField.ts";
+import { fieldSize, frameOf, headOf, lampField, type Lamp, type Spill } from "./lampField.ts";
 
 /**
  * Spots of light that never get smaller than a point of the picture, with a soft ring around them.
@@ -73,11 +73,11 @@ export function cityLamps(ground: (x: number, z: number) => number, rise: number
   const field = lampField([], ground);
   const group = new T.Group();
   group.name = "lamp glow";
-  type Part = { lamps: readonly Lamp[]; mesh: T.Mesh; out: ReadonlySet<Lamp>; spilled: readonly Spill[] };
+  type Part = { lamps: readonly Lamp[]; close: boolean; mesh: T.Mesh; out: ReadonlySet<Lamp>; spilled: readonly Spill[] };
   const parts = new Set<Part>();
   let survey: Chore | undefined,
     due = false,
-    middle: [number, number] = [0, 0],
+    frame = frameOf([]),
     tile: ReturnType<typeof field.fill> | undefined,
     map: T.Texture | undefined;
   const material = glowMaterial(`
@@ -91,28 +91,19 @@ export function cityLamps(ground: (x: number, z: number) => number, rise: number
     }`);
   const darken = () => field.darken(new Set([...parts].flatMap(({ out }) => [...out])));
   const spill = () => field.spill([...parts].flatMap(({ spilled }) => spilled));
-  /** The middle of all lamps, so that the wide map holds as many as it can. */
-  function centred(): [number, number] {
-    let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const { lamps } of parts)
-      for (const [x, z] of lamps) {
-        west = Math.min(west, x);
-        east = Math.max(east, x);
-        north = Math.min(north, z);
-        south = Math.max(south, z);
-      }
-    return west > east ? middle : [Math.round((west + east) / 2), Math.round((north + south) / 2)];
-  }
   /** Sends the rows of the wide map to the chip, whose near one stays as it is. */
   function sendWide() {
-    middle.forEach((v, k) => (cityLights.lampMid.value[k] = v));
+    cityLights.lampWide.value.set([...frame.middle, ...frame.steps]);
     if (!map) return void (map = fillLampMap(field.picture));
     for (let row = fieldSize; row < 2 * fieldSize; row++) map.addUpdateRange(row * fieldSize * 4, fieldSize * 4);
     map.needsUpdate = true;
   }
   return Object.assign(group, {
-    /** Lights the lamps of a part of the city, and what else always burns there. */
-    join(lamps: readonly Lamp[], fixed: readonly Spill[] = []) {
+    /**
+     * Lights the lamps of a part of the city, and what else always burns there. Lamps that only light
+     * what is `close` by come and go without a new wide map: from afar their streets have a light of their own.
+     */
+    join(lamps: readonly Lamp[], fixed: readonly Spill[] = [], close = false) {
       const shape = corners();
       const heads = new Float32Array(lamps.length * 3);
       lamps.forEach((lamp, i) => {
@@ -128,11 +119,11 @@ export function cityLamps(ground: (x: number, z: number) => number, rise: number
       mesh.frustumCulled = false;
       mesh.renderOrder = 110;
       mesh.name = "lamp glow";
-      const part: Part = { lamps, mesh, out: new Set(), spilled: [] };
+      const part: Part = { lamps, close, mesh, out: new Set(), spilled: [] };
       group.add(mesh);
       parts.add(part);
-      field.join(lamps, fixed);
-      due = true;
+      field.join(lamps, fixed, close);
+      if (!close) due = true;
       return {
         /** The light that shop windows throw on the sidewalk. */
         spill(rows: readonly Spill[]) {
@@ -153,7 +144,7 @@ export function cityLamps(ground: (x: number, z: number) => number, rise: number
           shape.dispose();
           field.leave(lamps, fixed);
           spill();
-          due = true;
+          if (!close) due = true;
         },
       };
     },
@@ -169,8 +160,8 @@ export function cityLamps(ground: (x: number, z: number) => number, rise: number
       do {
         if (due && !survey) {
           due = false;
-          middle = centred();
-          survey = field.survey(middle);
+          frame = frameOf([...parts].flatMap(({ lamps, close }) => (close ? [] : lamps)));
+          survey = field.survey(frame.middle, frame.steps);
         }
         // Near light that is missing comes before the wide map of more of the city.
         if (survey && (!map || (!tile && (field.missing(x, z)?.away ?? Infinity) === Infinity))) {

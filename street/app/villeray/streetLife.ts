@@ -409,7 +409,7 @@ export function streetLife(
     parkBeyond,
     /** Lights the lamps of streets that are on no detailed map. Gives a way to put them out. */
     lightBeyond(lamps: Lamp[]) {
-      const { leave } = lit.join(lamps);
+      const { leave } = lit.join(lamps, [], true);
       return leave;
     },
     /** The cars of the whole city, once they are there. */

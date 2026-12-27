@@ -106,6 +106,34 @@ All 67 files are the same byte for byte. The tests make the same assertions and 
 
 **Next test.** Build the next area from a clean session with the repaired code, without a stop. Give a stop to the street that its name puts first.
 
+<a id="one-lit-city"></a>
+## 2026-12-26 | Can the whole island look like one lit city at night, without a lamp more?
+
+**Question.** From high up at night a dark rectangle lay round the detailed areas, and the city beyond glowed in one flat yellow. By day the detailed ground ended in teeth of 8 m, plain to see along Crémazie. Can both edges go, at the same frame time on a phone?
+
+**Cause.** The picture that holds the light of the street lamps had steps of a fixed size and covered 4.1 by 3.6 km, too little for two areas. Outside it the ground read one constant value. The teeth came from sharing out the ground by whole cells of 8 m.
+
+**Method.** The lamp picture now stretches over all lamps that are up. Beyond it, the plain city takes its light from the street surface in its own ground picture, with pools of light along the streets and lit points far off, so no lamp is added. The detailed ground knows how far each point is from the open edge and stops 5.7 to 6.5 m inside it, with the plain ground continuing beneath. Brightness was averaged over the pixels inside and outside the areas. 43 places, every 330 m along the open edge, were seen from 150 m up, by day and in winter. Phone frames (390 by 844, three pixels per point, development server) were timed in two alternated rounds, reading one pixel back after each frame so that the graphics chip had finished.
+
+**Outcome.** From high up at 23:00 the mean colour is 48/42/34 inside and 44/37/27 outside. No rectangle shows at night, dusk, dawn or on a winter night. None of the 43 places shows teeth, by day or in winter.
+
+| phone, mean frame of the two rounds | before | after |
+|---|---|---|
+| day, high up | 14.5 and 17.3 ms | 15.1 and 15.7 ms |
+| day, at the edge | 8.2 and 6.3 ms | 8.1 and 8.4 ms |
+| day, low | 8.9 and 6.8 ms | 8.5 and 7.9 ms |
+| night, high up | 15.3 and 17.0 ms | 15.3 and 18.0 ms |
+| night, at the edge | 7.8 and 7.6 ms | 8.6 and 6.3 ms |
+| night, low | 7.9 and 12.2 ms | 8.3 and 8.5 ms |
+
+The two rounds of one version differ more than the two versions do. Each area adds a picture of about 230 KB.
+
+**What failed first.** Frames timed without waiting for the graphics chip mixed drawn and skipped ones, and their median said nothing. A wide wavy edge read as scallops, so the band is narrow. Pools of light moved too far off the middle of their square were cut at its border.
+
+**Limitations.** The pools beyond the areas do not stand where the real lamps are. The mini did other work during the timing, and no real phone was used. The heap was read without a forced clean-up and swings between 250 and 750 MB in both versions, so only the size of the new picture is known.
+
+**Next test.** Open the night view on a real iPhone, and look at the edge again once a third area is up.
+
 ## 2026-12-26 | What are the pure black patches on the ground, seen from above?
 
 **Question.** Black shapes like buildings lay in the parking lot near Jean-Talon and Saint-Denis, along Papineau and elsewhere. Which surface is it, and is it one fault?
