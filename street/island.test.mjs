@@ -190,7 +190,11 @@ test("no balcony hangs over the sidewalk or right beside it", () => {
 
 test("a wall that looks out over the edge of its tile has no balcony, as the next tile holds the street there", () => {
   // The south walls of houses of rent, one well within the tile and one half a metre from its edge.
-  const rails = (z) => placesOf(dressing(street({ axisPoints: new Uint16Array(), kind: Uint8Array.of(kinds.indexOf("walkup")), x: Int16Array.of(1000, 1200, 1200, 1000), z: Int16Array.of(z, z, z - 150, z - 150) }), near), (s) => s === stuffs.rail).length;
+  const rails = (z) =>
+    [0, 1, 2, 3, 4, 5].reduce((sum, d) => {
+      const x = [1000, 1200, 1200, 1000].map((v) => v + d * 210);
+      return sum + placesOf(dressing(street({ axisPoints: new Uint16Array(), kind: Uint8Array.of(kinds.indexOf("walkup")), x: Int16Array.from(x), z: Int16Array.of(z, z, z - 150, z - 150) }), near), (s) => s === stuffs.rail).length;
+    }, 0);
   assert.ok(rails(3000) > 0);
   assert.equal(rails(5115), 0);
 });
