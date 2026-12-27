@@ -4,6 +4,23 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="fences-on-streets"></a>
+## 2026-12-26 | Why did the fences of a back lane stand across Jean-Talon?
+
+**Question.** Just east of Saint-Laurent the fences of a yard ran over both roadways of Jean-Talon. Is that one odd lot, or a kind of mistake?
+
+**Method.** `onStreets` in [`border.mjs`](street/border.mjs) walks every fence, line of weeds and thing of the lanes of both areas in steps of 25 cm, and counts those that stand on a roadway or sidewalk of either area, more than 45 cm from its rim.
+
+**Cause.** [`lanes.py`](neighbourhood/lanes.py) set fences on the lot lines of the assessment roll and looked only at houses, parked cars and the surveyed surface of the lane. Some lots of the roll reach over a street or over a part of a lane that the condition survey leaves out. It never read the outlines of the streets.
+
+**Result.** 52 fences, 61 lines of weeds and 4 things before, none after. A fence now ends at the rim of any roadway or sidewalk in view, also one of the neighbours. What is left of a lot line beyond a street only keeps its fence where a lane runs along it: at Jean-Talon the rest would have crossed a front lawn. In La Petite-Patrie 152 fences were cut or left out and nothing else moved. In Villeray the published lanes were older than its poles, cars and bins, so building them again also moved some 1,200 of 18,000 fences and 35 bins, and tied 270 house wires to a pole that had hung from none.
+
+**Counterexample.** Cutting at the exact outline would have opened hundreds of good fences: the roll and the survey draw the rim of the same lane up to 30 cm apart. Two roadways of the survey also lie a few centimetres apart in places, and a line in that crack passed for private ground. Measuring the crossing on the lot line instead of where the fence stands, a hand further off the lane, took 200 good fences away.
+
+**Limits.** Poles come from the lines of the lanes in `street_life.py`, sheds from the outlines of the city and yard trees from the height survey. Those were counted and left: 4 poles, 6 yard trees and 16 sheds reach onto a sidewalk.
+
+**Next test.** Ask the same of the next area before it is published.
+
 <a id="over-the-edge"></a>
 ## 2026-12-26 | What does one area have to know of the next to draw a shared street right?
 
@@ -20,6 +37,78 @@ Use this log to decide which results transfer to another street. Keep detailed m
 **Limits.** Rented bicycles and fuel stations over the edge count only while their area is up. None stands on a street of the other area today.
 
 **Next test.** Three areas that meet at one crossing.
+
+<a id="spirals-towers-rows"></a>
+## 2026-12-26 | Can rows of homes settle a displaced photo, and what do spiral stairs and towers need?
+
+**Inputs.** Villeray's readings, the 50 homes of La Petite-Patrie and 260 homes of avenue Christophe-Colomb. No new requests. Private builds only.
+
+**Rows: not good enough, nothing added.** The prepared pictures of two neighbours were matched with the matcher already used between photos, which tells how far one lies from the other on the map. The trial ran on 90 of 110 drawn pairs of next-door homes whose place is known, and stopped there on a time limit. 73 gave a match. Without a limit on the distance, 25 of them are off by more than 1.2 m, often by whole homes, because the fronts of a row repeat. Of the 53 that place the neighbour within 5 m, 48 are right. The five others miss by 1.5 to 4.8 m, which includes the half home the method had to settle. Requiring many matches over a wide strip does not help (17 of 19). One neighbour is therefore no ground to release a held home, and few of the displaced ones have two that overlap. Villeray has 28 such readings, but many of those homes are already drawn from another reading. Among the 260 homes of Christophe-Colomb there is one, 6973.
+
+**Spiral stairs.** [`spiral`](neighbourhood/house_climb.py) winds a curved stair round a pole when it comes down 6.2 m or more and its foot stands within 0.3 of that height from its head. The numbers separate well: in 1,928 readings with a measured stair, no other curved stair from that high has its foot nearer than half its height. The stair stands beside the end of the balcony, or before it where the lot leaves no room. Five homes have one, and all five show a spiral in their photo: 2457, 2469 and 2473 Jean-Talon Est, 8476 Saint-Hubert and 5855-5865 Saint-André. The last one was wrong in the [test on 50 homes](#petite-patrie-fifty). 8476 Saint-Hubert had been refused beside its photo for this very stair. 2473 Jean-Talon Est stays held back for its width. Christophe-Colomb has none, so the rule has no fresh confirmation yet.
+
+**Towers.** The tower at 502-514 Jarry Est is not narrower than its base. It is as wide, and stands behind it. Width, doors and mapped height each say that it is 1.20 to 1.25 times farther than the base, and the model of the station built by hand is 37.6 m wide as well. The laser sees two roofs over the address and gives no height, so only two measures were left and three are needed to overrule the neighbours. The height on the map now stands in for the laser when all three agree. Four homes of Villeray take another scale: this one, 8259-8269 Saint-Hubert, 8150 Lajeunesse and 8267 De Chateaubriand.
+
+**Outcome.** Villeray goes from 2,940 to 2,941 drawn homes with none lost, and 2,942 once 8476 Saint-Hubert is no longer refused. About 160 homes change, half of them by a centimetre or less: homes read together share the height of their ground, and it moved.
+
+**Limits.** A spiral from the first upper floor, such as 2363 Bélanger, has the same numbers as a stair that turns back under its balcony and is still drawn like one. The number of turns is a usual one, not a measured one. The tower's ground floor takes the scale of the tower, so its openings come out about a fifth too large. The viewer shows the station's own model there.
+
+**Next test.** Look at the spirals that the 5,200 homes of La Petite-Patrie bring. Ask the reader for a spiral by name if those from the first floor turn out to be common.
+
+<a id="single-photo-homes"></a>
+## 2026-12-26 | How many more homes can be drawn from one or few photos without letting wrong drawings through?
+
+**Question.** In the [test on 50 homes of La Petite-Patrie](#petite-patrie-fifty), 13 of 43 readable homes were held back and three more were refused by judges. Which of these were good readings, and what shared rule tells them from the bad ones?
+
+**Inputs.** The same 50 homes with both models' readings, 260 homes of avenue Christophe-Colomb read by Sonnet afterwards, and Villeray's 3,970 readings (2,907 drawn homes) as a check. New requests: 18 to read four held-back homes a second time, and 40 for Sonnet to judge twenty drawings twice.
+
+**The held-back homes, by cause.**
+
+| Cause | Homes | Now |
+| --- | --- | --- |
+| The camera stood 1.17 to 1.47 times farther than recorded, and no neighbour could tell | 6 | drawn |
+| The home is wider than its mapped wall, and its height is right | 2 | drawn |
+| An end read at a tree trunk, or two halves of neighbouring homes read as one | 3 | held back |
+| The photo lies about half a home off, so it may show the one next door | 2 | held back |
+| Leaves hide most of the front | 2 | held back |
+| A spruce, a moving truck, a cyclist's back | 3 | nothing to read |
+
+Some homes count under two causes, as the two models failed on them differently.
+
+**The seven without a picture** have none that can be used. Four only have a phone that looks down the road. For two, Mapillary's place for the photos and their own GPS are 14 and about 55 m apart. The last one has a single photo, 25 m to the side. Laid out by their GPS, four photos of 5984-5986 rue Saint-André show a street corner.
+
+**What changed for every home.**
+
+- **Scale.** A home without neighbours on the same drive takes its scale from three measures of its own: mapped width, surveyed roof and the usual height of its doors. The middle one counts, or two that agree within 12%. A home with neighbours leaves their scale only when all three agree with each other and not with them. On Villeray the middle measure is more than 10% off the neighbours' scale in 8% of homes, against 20% for the recorded distance.
+- **Next door.** A home whose photo lies more than 0.45 of its width from its mapped place is held back. So is one whose end cuts through both a door or window and a balcony. This second rule finds two readings among all of them, and both are two half homes.
+- **Hidden parts.** Up to a third of the openings may be inferred, from a fifth, where both ends show and the width agrees with the map within 12%. A wall may reach far past the map when both its ends are in the picture.
+- **Bays.** The side windows of a slanted bay are nearly edge-on to the camera and were dropped as slivers. They get the width they have on their own wall.
+- **Gables.** A window over the eaves is not a storey. It now asks for the gable to be measured, and the home waits until it is.
+- **Stairs.** An upper stair that climbs to a door just beside a balcony lands at that door.
+
+**Outcome.**
+
+| | Opus before | Opus now | Sonnet before | Sonnet now |
+| --- | ---: | ---: | ---: | ---: |
+| One photo (10 homes, 4 with a usable picture) | 1 | 3 | 2 | 3 |
+| Two to four (10 homes, 9 with one) | 4 | 6 | 3 | 4 |
+| Five or more (30 homes) | 25 | 28 | 25 | 28 |
+| Drawn, of 43 with a picture | 30 | 37 | 30 | 35 |
+| Of these, wrong against the photo | 2 | 2 | 2 | 2 |
+
+Still wrong and let through: 5855-5865 rue Saint-André with both models (a spiral stair drawn as a long straight one), 6857-6859 rue Chabot with Opus (mostly leaves, layout uncertain) and a shop front that Sonnet invented. Before, one of Opus's two was the stair of 5956-5960 avenue Christophe-Colomb, which now lands at its door. Of the twenty drawings that Sonnet judged twice (recovered, or refused before), it also refuses Opus's 6545-6547 rue des Écores for one arched window and is split over Sonnet's 6595-6597 rue des Écores for its stair. Both look right to the reviewer.
+
+On Christophe-Colomb 19 of 260 homes were held back and 10 are now, once the gables of nine homes are measured.
+
+**Villeray.** Rebuilt in a private folder with these rules, 45 homes come in and 12 go, from 2,907 to 2,940 (the 11 drawn by hand included). 1,169 drawings change, mostly by a few centimetres at the ground: the height moves more than 5% in 86 homes and more than 10% in 34. Eight of the twelve that go may be the home next door.
+
+The stricter width check of this morning would by itself drop four homes. Two were right and are back, 7540-7544 avenue Papineau and 955 rue Jarry Est: their roof, doors and width agree that the camera stood 1.8 and 1.2 times farther away. Two stay out, as their mapped wall is much wider than what is drawn on it: the tower at 502-514 rue Jarry Est by 26% ([it stands behind its base](#spirals-towers-rows)), and 8025-8027 rue Boyer by 28 to 49%.
+
+**Reading a held-back home again is not a way out.** Four homes were read a second time by Sonnet. Three were held back again. The fourth, two half homes, came back fitted to the marks of the map and passed every check of that moment. The rule about ends that cut through a balcony comes from it.
+
+**Limits.** The reviewer is an Opus agent. The rules were found on these homes, and Christophe-Colomb and Villeray are the only check that they carry over. A photo that lies half a home off cannot be settled by itself, even with 17 aligned photos (6636-6638 rue Chabot).
+
+**Next test.** Match a whole row at once, by party walls, gaps and roof heights, to settle which home a displaced photo shows. Draw spiral stairs.
 
 <a id="petite-patrie-fifty"></a>
 ## 2026-12-26 | Can Sonnet read and judge the homes of another neighbourhood as well as Opus?

@@ -95,6 +95,14 @@ class HouseDrawingTest(unittest.TestCase):
         access = next(d for d in plans["f1"]["decks"] if d[4] == "access")
         self.assertGreater(access[0], 600)
 
+    def test_a_stair_to_a_door_beside_the_balcony_lands_at_that_door(self):
+        doors = [opening("u", "solid_door", "entrance", 1, 2, 3, 5.1, floor=2), opening("e", "solid_door", "entrance", 5, 6, 0, 2.1)]
+        stair = dict(level=py(3), head_x=px(1.5), foot_x=px(1), shape="straight", foot_direction="toward_street")
+        plans, _ = hd.draw(HOUSE, reading(openings=doors, balconies=[platform(2.3, 6, 3, 1.2)], upper_stairs=[stair]))
+        landing = plans["f1"]["accessDeck"]
+        self.assertAlmostEqual(landing[0], 300, delta=2)
+        self.assertAlmostEqual(plans["f1"]["flight"][2][0][0], 350, delta=5)
+
     def test_railing_on_the_wall_is_not_a_balcony(self):
         door = opening("d", "sliding_door", "balcony", 2, 4, 3.2, 5.4, 2)
         plans, _ = hd.draw(HOUSE, reading(openings=[door], balconies=[platform(1.8, 4.2, 3.2, 0.05)]))

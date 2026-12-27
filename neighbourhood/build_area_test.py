@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from neighbourhood.build_area import Build, Step, code_files
+from neighbourhood.drawn import undrawn
 
 
 class Chain(unittest.TestCase):
@@ -78,7 +79,73 @@ class Chain(unittest.TestCase):
             self.build()
 
 
+class Drawings(unittest.TestCase):
+    """A map with a height for each home, a step that uses all of it, and a slow one that adds a tree and ignores the homes."""
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.map, self.cars = self.root / "map.bin", self.root / "cars.json"
+        self.homes, self.ran, self.told = [3], [], []
+        town = lambda: {"buildings": [{"id": 1, "h": 9, "faces": [], "homes": self.homes}, {"id": 2, "h": 7, "faces": []}], "trees": self.trees}
+        self.trees = [1]
+        read = lambda: json.loads(gzip.decompress(self.map.read_bytes()))
+        write = lambda data: self.map.write_bytes(gzip.compress(json.dumps(data, separators=(",", ":")).encode(), 9, mtime=0))
+
+        def plant():
+            data = read()
+            self.cars.write_text(json.dumps([b["h"] for b in data["buildings"]]))
+            write(data | {"trees": [*data["trees"], 2]} | self.more(data))
+
+        self.more = lambda data: {}
+
+        def step(name, act, reads, writes, **more):
+            return Step(name, lambda: (self.ran.append(name), act()), name, reads=reads, writes=writes, **more)
+
+        self.steps = [
+            step("map", lambda: write(town()), [], [self.map]),
+            step("plant", plant, [self.map], [self.map, self.cars], views={self.map: undrawn}),
+            step("count", lambda: None, [self.map], []),
+        ]
+
+    def again(self, **more):
+        self.ran.clear()
+        self.steps[0].version += "."
+        Build(self.root / "kept", self.steps, **more).run()
+        return self.ran, self.map.read_bytes()
+
+    def test_new_heights_pass_a_step_that_ignores_them_as_if_it_had_run(self):
+        self.again()
+        self.homes = [4, 5]
+        ran, fast = self.again()
+        self.assertEqual(ran, ["map", "count"])
+        self.homes = [6]
+        self.again()
+        self.homes = [4, 5]
+        ran, slow = self.again(whole=True)
+        self.assertEqual(ran, ["map", "plant", "count"])
+        self.assertEqual(fast, slow)
+
+    def test_a_change_that_the_step_uses_runs_it(self):
+        self.again()
+        self.trees = [1, 1]
+        self.assertEqual(self.again()[0], ["map", "plant", "count"])
+
+    def test_a_step_that_changed_the_homes_after_all_runs(self):
+        self.more = lambda data: {"buildings": data["buildings"][:1]}
+        self.again()
+        self.homes = [4]
+        self.assertEqual(self.again()[0], ["map", "plant", "count"])
+
+
 class Code(unittest.TestCase):
+    def test_a_step_is_the_same_in_another_folder(self):
+        code = "from neighbourhood.build_area import steps; print([s.version for s in steps()])"
+        found = {
+            subprocess.run([sys.executable, "-c", code], env=os.environ | {"AREA": "petite-patrie"} | more, check=True, capture_output=True, text=True).stdout
+            for more in ({}, {"BUILD_FOLDER": "/tmp/elsewhere"})
+        }
+        self.assertEqual(len(found), 1)
+
     def test_follows_the_imports_of_a_script(self):
         names = {p.name for p in code_files("neighbourhood/crown_sizes.py")}
         self.assertLessEqual({"crown_sizes.py", "yard_trees.py", "area.py"}, names)
