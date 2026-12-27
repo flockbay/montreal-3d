@@ -44,6 +44,38 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Next test.** Let the lanes of a two-way street go round a planted median, and build Rosemont, which touches part 1, from the merged code.
 
+<a id="island-on-foot"></a>
+## 2026-12-27 | Can someone walk and drive from a detailed area across the whole island?
+
+**Question.** Once the wall around the detailed areas is gone, does a street go on over the edge, on foot, by car and at night, on the memory and frames of a phone? And why did the page once hang?
+
+**Inputs.** The light tiles of the island, cut again as `3ac88f433ed6`, with Villeray and La Petite-Patrie in detail. Fifteen streets that cross the edge, of which eight were travelled. Twelve places in six parts of the city, from above and in the street, by day, in winter and at 23:00, at 1440 and 390 pixels. The phone is headless Chrome as an iPhone 13 with the processor slowed four times. Code: branch `whole`.
+
+**The page that hung.** Two causes. When an area came or went, the list of corners whose sidewalks were still to be laid kept its numbers, and those numbers meant other corners, or none, on the new streets. The page stopped there for good. Reproduced on boulevard Saint-Laurent and in a test. The other one only looked like a hang: at night the cover waited until the light of every lamp around was worked out, at 1.2 ms a frame, for 12 s. That light now takes up to 8 ms a frame while the cover is down, and the cover lifts half a second after the picture is ready. After the first repair, 1 of 12 openings on a crowded machine did not report that all had come within 45 s, though the picture stood and drew. After the second, 10 of 10 did, in 3 to 15 s.
+
+**Streets in cuttings.** The relief has a node every 8 m, so the wall beside a street under a railway came out as a slope across its lanes, and parked cars lay on it. Now the ground is level from kerb to kerb and 8 m beyond, unless a motorway's trench is nearer. A bank with a wall that crosses a street is a bridge in the survey, so the street goes on below. The city's map has no roadway under 1,094 bridges. It is drawn there when the ground does not dip, since a dip means that the street is the bridge.
+
+| Phone, against the live version | Live | Island |
+| --- | ---: | ---: |
+| Median frame, drive over the edge and back | 83, 50 ms | 83, 117 ms |
+| Median frame, walk | 83, 67 ms | 50, 50 ms |
+| Median frame, flight, four each | 67, 83, 100, 67 ms | 67, 133, 50, 67 ms |
+| Longest frame, drive | 200 ms | 183 ms |
+| Longest frame, walk | 150 ms | 433 ms, once |
+| Settled heap after the drive | 311 MB | 304 MB |
+| Draw calls and triangles, street at the edge | 461, 1.35 M | 463, 1.47 M |
+| The same, 300 m up | 194, 1.03 M | 198, 1.06 M |
+
+Two runs of one version differ more than the versions do. The draw calls and the triangles do not depend on the load, and they say the same.
+
+**What failed first.** Four rules were right within a tile and wrong at its edge or between two layers. A house whose tile ends in the middle of the street saw no sidewalk there and hung a balcony over it. The lamps of the light tiles counted twice in the picture from above. The page stopped drawing at night before the light had come round, so cars and kerbs stayed black. The search found a shop called Notre-Dame-des-Quilles before rue Notre-Dame.
+
+**Counterexample.** Where the edge of a detailed area runs along a railway, the area's own ground still has the bank in it. Saint-Hubert climbs 4 m over 25 m there and drops again. The light layer takes the area's heights along the edge, so it cannot repair that.
+
+**Limitations.** The machine was busy, also while others were stopped. The heap is JavaScript only. No real iPhone was used. The driver of the test bumps into cars that wait at lights and was then lifted past them, so nobody has yet driven the eight streets in one go. Four streets on foot had no stop.
+
+**Next test.** Level the streets of the detailed areas by the same rule, build them again, and drive Saint-Hubert under the tracks.
+
 <a id="rosemont-open-data"></a>
 ## 2026-12-27 | Can two areas that touch each other be built from open data on one cloud machine?
 
@@ -241,6 +273,35 @@ All 67 files are the same byte for byte. The tests make the same assertions and 
 
 **Next test.** Build another area with `BUILD_JOBS=2` on the Mac while its other programs run, and compare it with a build of the old code there.
 
+<a id="two-batches-of-petite-patrie"></a>
+## 2026-12-26 | How many of the first 633 homes read in La Petite-Patrie are good enough to show?
+
+**Question.** Batches b01 (avenue Christophe-Colomb) and b02 (De Chateaubriand and part of De Gaspé) were read by Sonnet. Which of their drawings go on the map, and what do they change around them?
+
+**Inputs.** 633 homes with Mapillary photos. The rules of 94449a3. The published map as the version to beat.
+
+**Method.** All homes that passed the checks were drawn and photographed from the sidewalk. Sonnet looked four times at each drawing beside its photo, and one "not my home" was enough to leave it out. The 150 homes whose roof changed when the refused ones left were photographed and judged again. A sample was judged blind against the published map, in both orders.
+
+**Outcome.**
+
+| | homes |
+|---|---|
+| read | 633 |
+| passed the automatic checks | 571 |
+| drawn and judged | 568 |
+| **on the map** | **466** |
+| refused beside the photo | 102: roof line, cornice, gable or dormers 28, stairs 24, doors and windows 23, porches and balconies 19, materials and ground floors 8 |
+
+Of 60 accepted homes drawn at random, all 60 were closer to the photo than the published front, and no published front was sound. The rules of 94449a3 brought the refused of b01 from 61 of 250 to 35 of 251. In the second look 6 of 150 homes got two votes against them that they did not get in the first: all 6 were closer than the published front, so they stay.
+
+The area's files grow from 20.0 to 24.3 MB, but a visitor loads homes by square: 23 KB more at the start, and the largest square is 164 KB (278 KB in Villeray).
+
+**Counterexamples.** The homes read here also lend to the plain ones around them. One with a rail through its handrail and a step in its porch passed both on to 48 others. `homes.mjs` lends no such drawing now, as it already did for those of Villeray. The credits of the 27 homes drawn before were lost when others joined them, and stay now.
+
+**Limitations.** Plain homes borrow differently and are no better for it: of 50 on avenue De Lorimier 17 came closer to their photo, 19 less close and 14 stayed even. Three more poles stand in an invented rear gallery (`leftovers.mjs`), and 15 more borrowed porches reach into the building beside them (26, from 11). One reviewer model both read and judged.
+
+**Next test.** Draw the refused homes again with the second set of rules for stairs, terrace doors and unseen ends.
+
 <a id="cloud-build"></a>
 ## 2026-12-26 | Does a neighbourhood build on a cloud machine, and what breaks there?
 
@@ -265,6 +326,34 @@ All 67 files are the same byte for byte. The tests make the same assertions and 
 **Limits.** No picture was compared with a photo. Without a key the area has no traffic signs from photos. Pictures were drawn by the processor at half size.
 
 **Next test.** Build the next area from a clean session with the repaired code, without a stop. Give a stop to the street that its name puts first.
+
+<a id="one-lit-city"></a>
+## 2026-12-26 | Can the whole island look like one lit city at night, without a lamp more?
+
+**Question.** From high up at night a dark rectangle lay round the detailed areas, and the city beyond glowed in one flat yellow. By day the detailed ground ended in teeth of 8 m, plain to see along Crémazie. Can both edges go, at the same frame time on a phone?
+
+**Cause.** The picture that holds the light of the street lamps had steps of a fixed size and covered 4.1 by 3.6 km, too little for two areas. Outside it the ground read one constant value. The teeth came from sharing out the ground by whole cells of 8 m.
+
+**Method.** The lamp picture now stretches over all lamps that are up. Beyond it, the plain city takes its light from the street surface in its own ground picture, with pools of light along the streets and lit points far off, so no lamp is added. The detailed ground knows how far each point is from the open edge and stops 5.7 to 6.5 m inside it, with the plain ground continuing beneath. Brightness was averaged over the pixels inside and outside the areas. 43 places, every 330 m along the open edge, were seen from 150 m up, by day and in winter. Phone frames (390 by 844, three pixels per point, development server) were timed in two alternated rounds, reading one pixel back after each frame so that the graphics chip had finished.
+
+**Outcome.** From high up at 23:00 the mean colour is 48/42/34 inside and 44/37/27 outside. No rectangle shows at night, dusk, dawn or on a winter night. None of the 43 places shows teeth, by day or in winter.
+
+| phone, mean frame of the two rounds | before | after |
+|---|---|---|
+| day, high up | 14.5 and 17.3 ms | 15.1 and 15.7 ms |
+| day, at the edge | 8.2 and 6.3 ms | 8.1 and 8.4 ms |
+| day, low | 8.9 and 6.8 ms | 8.5 and 7.9 ms |
+| night, high up | 15.3 and 17.0 ms | 15.3 and 18.0 ms |
+| night, at the edge | 7.8 and 7.6 ms | 8.6 and 6.3 ms |
+| night, low | 7.9 and 12.2 ms | 8.3 and 8.5 ms |
+
+The two rounds of one version differ more than the two versions do. Each area adds a picture of about 230 KB.
+
+**What failed first.** Frames timed without waiting for the graphics chip mixed drawn and skipped ones, and their median said nothing. A wide wavy edge read as scallops, so the band is narrow. Pools of light moved too far off the middle of their square were cut at its border. Without the flat glow, the second area stood dark for more than 9 s after the page opened high up at night: its lamps joined after all its furniture was made, and the picture of all lamps waited for the sharp one around the viewer. Lamps now join first, and from more than 512 m away the picture of all lamps goes first.
+
+**Limitations.** On the busy mini, at 14 frames a second, one of the pictures taken every 1.2 s still shows the second area dark as it comes up. The frame times were measured before the lamps joined earlier. The pools beyond the areas do not stand where the real lamps are. The mini did other work during the timing, and no real phone was used. The heap was read without a forced clean-up and swings between 250 and 750 MB in both versions, so only the size of the new picture is known.
+
+**Next test.** Open the night view on a real iPhone, and look at the edge again once a third area is up.
 
 ## 2026-12-26 | What are the pure black patches on the ground, seen from above?
 
@@ -519,6 +608,25 @@ Within 20 m of the edge both builds work out the same axes, crosswalks, islands,
 
 **Next test.** Build a third area that touches both, and see whether the corner fits without a change to the code.
 
+<a id="whole-island"></a>
+## 2026-12-26 | Can the whole island be drawn from open data in one light layer?
+
+**Question.** How much of every block, building and street on the island do public records describe, does it look like Montréal from the air and from a car, and does it fit a phone?
+
+**Inputs.** The city's roof outlines, assessment roll, roadways, sidewalks, street axes, parks, public trees and 2015 surface heights; OpenStreetMap (extract of 19 December 2026) for what the city does not map, bridges, rail, water and shops; Terrain Tiles for the relief outside the survey. No photo was read and nothing was corrected by hand. Code: [`neighbourhood/island`](neighbourhood/island) and [`street/app/villeray/island`](street/app/villeray/island) on branch `island`.
+
+**Method.** Each building gets height, roof slope, kind and wall colour from the records, and the shader draws its front. Tiles of 512 m, 2,048 m and one file for the island hold outlines only: the page paints the ground and builds the shapes. Kerbs, lines, parked cars, lamps, stairs and balconies follow from the mapped roadway and the kind of building when a tile is opened. [`report.py`](neighbourhood/island/report.py) compares every borough and municipality with the roll.
+
+**Outcome.** 396,257 buildings, 86% with a measured height (96% of the roof area). Of 321,266 built lots on the roll 99.7% have a building. 5,894 km of streets, of which 93.8% have a mapped width. 336,842 listed trees and about 504,300 other crowns. 2,528 near tiles of 12 KB each (largest 45 KB), 183 middle ones, 43 MB in all. Eight streets on a phone took 0.6 to 1.7 MB each and drew 0.7 to 1.4 million triangles.
+
+**What failed first.** The St. Lawrence was missing: its outline leaves the extract, so its banks are now closed at the frame. Houses had flat roofs in 73% of cases while slopes were measured along one ridge; measured point by point 91% slope. Sheds took the storeys of the house on their lot. Bare streets looked like a model from a car although every front was right: kerbs, parked cars, lamps and stairs changed that more than anything on the walls. They cost no download.
+
+**Limitations.** Fronts, cars, lamps, stairs and balconies are plausible, not observed. Buildings after 2015 stand at the height the roll or OpenStreetMap implies. Few heights are measured in L'Île-Bizard (68.5%), Rivière-des-Prairies–Pointe-aux-Trembles (70%) and Pierrefonds (72.8%). Anjou, LaSalle, Montréal-Nord, Saint-Laurent, Outremont, L'Île-Bizard and the municipalities list almost no trees. Shops are where OpenStreetMap has them. 72 middle tiles are larger than 60 KB. On the test page `/island-look` lamps light no ground at night. Checked by eye at about twenty places, in headless Chrome only. Landmarks with a shape of their own come out wrong: the list is in the [backlog](BACKLOG.md#island-landmarks).
+
+**A second result.** A trial of the detailed pipeline on Outremont ran through in 662 s. 24 map rules failed there. The three places that decode the regional orthophoto have to read the area's own cut instead: one trial step decoded two windows of `quebec.jp2` before it stopped.
+
+**Next test.** Drive ten minutes across the island on a real iPhone and watch memory and the arrival of tiles.
+
 <a id="another-neighbourhood"></a>
 ## 2026-12-26 | Does what was worked out for Villeray build another neighbourhood from open data alone?
 
@@ -756,6 +864,7 @@ The live feed knew 6 stations here, because it was fetched in winter. Copies in 
 - *Counterexamples.* The point of the feed can be 25 m from the row. The rule fails on Lajeunesse, where the station faces the cycle track from the other side, and where a station stands on a bulge or a small square.
 - *Limits.* 17 rows, one of them the winter place of a station seen in summer, follow the rule only. The bicycles in the docks are invented.
 - *Next test.* Look at those 17 when photographs from the summer of 2027 appear, and take the lists again each May and December.
+
 <a id="ground-materials"></a>
 ## 2026-12-25 | Can shader detail alone make the ground and the trees hold up from behind the car?
 
@@ -765,6 +874,7 @@ Nine spots were compared in summer, autumn and winter, seated in a car and on fo
 - *Lesson.* A scan stretched along a road turns its fine grain into zigzags. Read it at a small mip level, then scale it by the contrast measured there: the asphalt scan keeps a third of its contrast at level 6.
 - *Limits.* Judged by eye. Wear, cracks and stains are invented, only their style is common to the city. Not seen on a real phone.
 - *Next test.* Compare the wear of one street with its panoramas, and check the wind on an iPhone.
+
 <a id="wall-relief"></a>
 ## 2026-12-25 | Can walls hold up from two metres away without a slower drive?
 
@@ -1870,6 +1980,7 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** Workers cannot be slowed in the measuring browser, so a real phone needs longer for the homes than the figures say. No real iPhone was measured.
 
 **Next test.** Split the car models by level, the forecourts by square and the borrowed homes by block, which together are 1.7 MB of what the first picture still waits for.
+
 <a id="real-cars"></a>
 
 ## 2026-12-25 | Can parked cars and traffic pass for real ones, on a phone too?
@@ -1887,6 +1998,7 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** No old, rusty or damaged cars, and few makes. Doors do not open. Glass is opaque from 15 m on phones. No real iPhone was measured.
 
 **Next test.** Drive on a real iPhone, and count which kinds of cars stand on a few streets in the photos to set the mix.
+
 <a id="parked-the-right-way"></a>
 
 ## 2026-12-25 | Do parked cars face the way traffic runs beside them?
@@ -1902,6 +2014,7 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** No photo settles one block of Henri-Julien near (667, 981), where the sources are opposed, nor two blocks of De Liège Est and one each of De Castelnau Est and Saint-Urbain that only the Géobase calls one-way. They follow OpenStreetMap, as traffic does. Christophe-Colomb has two lanes each way in OpenStreetMap, but one fits beside the room kept for its cycle track.
 
 **Next test.** Read the arrow signs in photos of those blocks.
+
 <a id="crashes"></a>
 
 ## 2026-12-25 | Can every car in the street be pushed, dented and wrecked at no cost to the others?
@@ -1980,6 +2093,7 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 - *Cost.* 119 kB to download. Frame times and buffers before and after lie within the noise of a shared machine.
 
 **Limits.** Only primary, secondary and tertiary streets with traffic both ways have a centre line, always solid yellow. Sidewalks are 2.2 m wide everywhere and run on across lanes and driveways. A car does not feel these kerbs.
+
 <a id="walkers-off-the-medians"></a>
 
 ## 2026-12-25 | Do people walk only where there is a sidewalk?
@@ -2099,6 +2213,7 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** The number of pumps, the front of the shop and the place of the sign are inferred. Plans were compared with the 2018 aerial, not with today's street. Prices are those of one day. Traffic does not stop for fuel.
 
 **Next test.** Compare the pump islands and signs of the six stations in Villeray with recent street photos, and count how many are off by more than one island.
+
 <a id="room-for-each-other"></a>
 
 ## 2026-12-26 | Can everything on the map stand clear of everything else, by rule and without a browser?
