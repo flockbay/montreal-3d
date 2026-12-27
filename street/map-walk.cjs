@@ -175,6 +175,11 @@ async function run() {
       "twist still rotates after tilting",
     );
     assert.ok(await overhead.isVisible());
+    await page.goto(base + "/villeray.html#overview");
+    await page.getByRole("button", { name: "Search addresses" }).click();
+    await page.getByRole("textbox").fill("rue chambord");
+    await page.getByRole("button", { name: /Chambord.*La Petite-Patrie/ }).first().waitFor({ timeout: 20000 });
+    await page.getByRole("button", { name: "Close" }).first().click().catch(() => {});
     const forward = page.getByRole("button", { name: "Forward" });
     const street = async () => {
       await page.goto(base + "/villeray.html?q=7413+drolet&view=street");
@@ -191,7 +196,8 @@ async function run() {
     await page.mouse.wheel(0, 200);
     await forward.waitFor({ state: "hidden" });
     assert.ok((await range()) > 20, "the wheel should leave the street");
-    for (let i = 0; i < 3; i++) {
+    // A name shows where a stretch of its street is clear of trees, some steps up.
+    for (let i = 0; i < 8 && (i < 3 || !(await names()).includes("Rue Drolet")); i++) {
       await page.mouse.wheel(0, 100);
       await pause();
     }
