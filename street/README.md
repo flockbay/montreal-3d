@@ -1,6 +1,6 @@
 # Montréal 3D
 
-[Open the public map](https://montreal3d.org/). A fresh visit starts in Villeray. The start screen cycles through four views of Montréal while the nearest street loads. Choose Drive, On foot or Fly over. On the aerial map, scroll or pinch to zoom. Links with `view=street` open at street level and links with `facades` open the tour. Zoom out to leave either. The previous host redirects to this domain. Run `node city-walk.cjs https://montreal3d.org` after deployment to test the map and catalogue.
+[Open the public map](https://montreal3d.org/). A fresh visit starts in Villeray in French. The start screen cycles through four views of Montréal while the nearest street loads. Choose Conduire, À pied or Survoler (Drive, On foot or Fly over in English). On the aerial map, scroll or pinch to zoom. Links with `view=street` open at street level and links with `facades` open the tour. Zoom out to leave either. The previous host redirects to this domain. Run `node city-walk.cjs https://montreal3d.org` after deployment to test the map and catalogue.
 
 ## Entrances and yards
 
@@ -81,7 +81,7 @@ It needs numpy, scipy, shapely, pyproj, rasterio, opencv and Pillow in that Pyth
 | Streets, paths, poles, playgrounds, the city around | `gather.py`, from OpenStreetMap |
 | Bus lines | `gather.py`, from the STM's timetable. `city_map.py` keeps the way of every line on the island in `public/map/buses.bin` |
 | Billboards | `public/ads/places.json`, by hand from OpenStreetMap (`advertising=billboard`), in metres of the map. `billboards.ts` adds more over the shops |
-| Chain shops and well-known shops | By hand: `chains.ts` and `emblems.ts` hold their fronts, `chains/` draws their signs (`node chains/print.cjs chains`, or `emblems`). A shop is found by its name in the city's survey, so it gets its front in any area |
+| Chain shops and well-known shops | By hand: `chains.ts` and `emblems.ts` hold their fronts, `chains/` draws their signs (`node chains/print.cjs emblems` for original drawings, `map.sh` for the chain sheets whose source logos stay with their owners). A shop is found by its name in the city's survey, so it gets its front in any area |
 | Traffic signs that photos show | `gather.py`, from Mapillary, with a key in `MAPILLARY_KEY`. Without one the area has none of these signs |
 | Houses newer than the city's roofs of 2016 | `newer.py`, from OpenStreetMap. Their storeys, and those of what was rebuilt since the survey of 2015, come from the assessment roll |
 | Orthophoto of 2018 | By hand, once: `runs/areas/city/sheet-2018.tif`, sheet 31H12 SE of the province (CC BY 4.0) as a tiled file. Never read the JPEG 2000 file itself in a build, it takes 5 GB each time. What lies beyond the sheet is black |
@@ -162,7 +162,7 @@ neighbourhood does. `tiles.ts` and `shapes.ts` are pure and run in a worker. `lo
 
 ### Checking the first drive
 
-Run `node start-walk.cjs http://127.0.0.1:3724` against a static export served on that port. It starts on foot in La Petite-Patrie, checks that an aerial view from Villeray brings in its neighbour, then drives for six seconds in each of two fresh browser sessions. It measures time to two rendered street frames in milliseconds, frames per second, 95th percentile frame time in milliseconds and encoded response bytes in decimal MB. The menu holds the car still until the player chooses a mode.
+Run `node start-walk.cjs http://127.0.0.1:3724` against a static export served on that port. It checks the French menu, credits and English preference, then drives for six seconds in each of two fresh browser sessions. It measures time to two rendered street frames in milliseconds, frames per second, 95th percentile frame time in milliseconds and encoded response bytes in decimal MB. The menu holds the car still until the player chooses a mode.
 
 The desktop viewport is 1440 × 900 at double density. The phone viewport is 390 × 844 at triple density, with touch and a fourfold CPU slowdown. Both use the host graphics chip. Traffic and collisions vary. A loopback test measures browser work without a cellular connection. Check frame pacing, heat, image quality and memory on physical phones too.
 

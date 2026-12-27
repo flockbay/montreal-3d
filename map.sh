@@ -4,6 +4,9 @@
 #   ./map.sh                    downloads the archive of the latest published map (about 160 MB)
 #   ./map.sh ~/Downloads/x.gz   takes an archive that is on this machine
 set -eu
+if [ "$#" -gt 0 ]; then
+  case "$1" in /*) ;; *) set -- "$PWD/$1" ;; esac
+fi
 cd "$(dirname "$0")"
 site=https://montreal3d.org
 archive=https://github.com/peich-technologies/montreal-3d/releases/download/map/map.tar.gz
