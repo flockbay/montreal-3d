@@ -15,7 +15,7 @@ async function run() {
     await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
     await page.goto(base + "/villeray.html#overview");
     const canvas = page.locator('canvas[aria-label="Villeray 3D map"]');
-    await page.getByRole('dialog', { name: 'Montréal 3D' }).waitFor({ state: "hidden" });
+    await page.getByRole("dialog", { name: "Montréal 3D" }).waitFor({ state: "hidden" });
     assert.equal(await page.title(), "Montréal 3D · Villeray");
     assert.equal(
       await page.getByRole("heading", { level: 1 }).textContent(),
@@ -178,7 +178,7 @@ async function run() {
     const forward = page.getByRole("button", { name: "Forward" });
     const street = async () => {
       await page.goto(base + "/villeray.html?q=7473+drolet&view=street");
-      await page.getByRole('dialog', { name: 'Montréal 3D' }).waitFor({ state: "hidden" });
+      await page.getByRole("dialog", { name: "Montréal 3D" }).waitFor({ state: "hidden" });
       await forward.waitFor();
       await page.waitForTimeout(500);
     };
@@ -220,8 +220,9 @@ async function run() {
     await forward.waitFor({ state: "hidden" });
     assert.ok((await range()) > 20, "a pinch should leave the street");
     await page.goto(base + "/villeray.html?facades=3");
+    await page.getByRole("dialog", { name: "Montréal 3D" }).waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "Next façade" }).waitFor();
-    await page.waitForTimeout(500);
+    await canvas.hover();
     await page.mouse.wheel(0, 200);
     await page
       .getByRole("button", { name: "Next façade" })
