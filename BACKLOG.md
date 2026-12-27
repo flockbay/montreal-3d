@@ -170,3 +170,5 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [ ] Put a bus stop on the street that its name gives first. [Two of 56 in Parc-Extension](LEARNINGS.md#cloud-build) stand on the side street.
 - [ ] Decide what a crossroads shows to walkers where the city lists no walking signals. A driver's light can stand for the wrong street [at a skewed one](LEARNINGS.md#cloud-build).
 - [ ] Turn everyone who waits at a crossing to the other side. One of five looks away at [a quarter of the crossings](LEARNINGS.md#cloud-build), in every area.
+- [ ] Bring up an area at night without a dark moment. From high up [the second one can stand unlit](LEARNINGS.md#one-lit-city) for a second or two on a slow machine.
+- [ ] Set the camera down in the open when an address in street view points inside a building or below the ground.
