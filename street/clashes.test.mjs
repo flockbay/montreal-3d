@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { audit } from "./clashes/audit.mjs";
+import { audit, onItsWall } from "./clashes/audit.mjs";
 import { area, areas } from "./here.mjs";
 import { bySize, leftovers } from "./leftovers.mjs";
 import { tangled } from "./clashes/neighbours.mjs";
@@ -38,6 +38,14 @@ test("each pair is found once, however many squares it covers", () => {
   s.upright("tree", "c", [100, 0, 0], [1, 1, 1]);
   assert.equal([...clashes(s, () => 0.02)].length, 1);
   assert.equal([...clashes(s, (a, b, own) => (own ? 0.02 : undefined))].length, 0);
+});
+
+test("a fence that stands on the low wall of its own yard is no clash", () => {
+  const home = ["1 rue A low_wall", "1 rue A iron_fence"];
+  assert.ok(onItsWall(...home) && onItsWall(...home.toReversed()));
+  assert.ok(!onItsWall("1 rue A iron_fence", "1 rue A iron_fence"));
+  assert.ok(!onItsWall("1 rue A low_wall", "1 rue A low_wall"));
+  assert.ok(!onItsWall("1 rue A low_wall", "1 rue A hedge"));
 });
 
 test("a space tells what something would stand in, and keeps only what is put there", () => {
@@ -95,9 +103,9 @@ test("a tree beside a wall leans away from it and keeps its leaves outside", () 
   assert.ok(within <= leftovers.crownsInWalls, `${within} crowns more than a metre in a wall`);
 });
 
-test("a drawing that is lent to another area has nothing standing in its own stairs", { skip: area === areas[0] }, () => {
+test("a drawing that others borrow has nothing standing in its own stairs", { skip: area === areas[0] }, () => {
   const { homes } = read("district/homes"),
     lent = read("district/patterns").map(([i, more]) => ({ ...homes[i], ...more }));
   assert.ok(lent.length > 50);
-  assert.deepEqual(lent.filter((d) => d.roof === -1 && tangled(d)).map((d) => d.name), []);
+  assert.deepEqual(lent.filter(tangled).map((d) => d.name), []);
 });
