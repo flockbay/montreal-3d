@@ -171,7 +171,7 @@ test("a front with room before it gets stairs to its second storey, one on the s
   for (let d = 0; d < 20; d++) assert.equal(steps({ x: Int16Array.of(1000, 1080, 1080, 1000).map((v) => v + d * 90), z: Int16Array.of(974, 974, 860, 860) }).length, 0);
 });
 
-test("no balcony hangs over the sidewalk", () => {
+test("no balcony hangs over the sidewalk or right beside it", () => {
   // The south walls of six houses of rent, with so many decimetres of ground between them and the sidewalk at z = 975.
   const rails = (room) => {
     let found = 0;
@@ -185,7 +185,7 @@ test("no balcony hangs over the sidewalk", () => {
     return found;
   };
   assert.ok(rails(30) > 0);
-  for (const room of [2, 8, 11, 13]) rails(room);
+  for (const room of [2, 8, 11, 13, 16, 20]) assert.equal(rails(room), 0, `${room} dm`);
 });
 
 test("what stands along the streets steps aside with the quarter it stands in", () => {

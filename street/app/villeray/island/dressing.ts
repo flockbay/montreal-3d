@@ -678,7 +678,8 @@ function fronts(
         const across = Math.min(6, Math.floor(long / 6.5));
         for (let b = 0; b < across; b++) {
           const at = ((b + 0.5) / across - 0.5) * long;
-          if (!free(1.35, at - 1.5) || !free(1.35, at + 1.5)) continue;
+          // Houses that stand at the sidewalk have none, as in the old town.
+          if ([at - 1.5, at + 1.5].some((side) => !free(1.35, side) || !free(2.35, side))) continue;
           for (let n = 1; n < storeys; n++)
             balcony(
               pieces,
