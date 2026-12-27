@@ -4,7 +4,7 @@
 
 The tour shows examples we chose to illustrate successes and failures. At [7376–7382 Saint-Denis](https://montreal-3d-study.vercel.app/villeray.html?trial=2), look at the spacing of the windows on the right. At [7426–7432 De Chateaubriand](https://montreal-3d-study.vercel.app/villeray.html?trial=4), the model misses the curved staircase. At [7331–7333 Berri](https://montreal-3d-study.vercel.app/villeray.html?trial=8), only the wall colour changes.
 
-The study runs separately from [the public Villeray map](https://rue-drolet.vercel.app/villeray.html). The four trial streets use no phone footage. The existing Drolet surveys keep priority.
+The study runs separately from [the public Villeray map](https://montreal3d.org/). The four trial streets use no phone footage. The existing Drolet surveys keep priority.
 
 ## Results on 20 December 2026
 
