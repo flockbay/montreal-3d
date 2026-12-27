@@ -5,6 +5,7 @@ import {
   body,
   drive,
   driven,
+  pedals,
   redline,
   speeds,
 } from "./app/villeray/driving/car.ts";
@@ -57,6 +58,15 @@ test("the gears go up one by one, and the engine drops back each time", () => {
   assert.ok(highest > redline * 0.88 && highest <= redline * 1.03);
   steps(6, (dt) => drive(car, { ...still, pedal: -1 }, road, dt));
   assert.equal(car.gear, -1);
+});
+
+test("overlapping the pedals brakes a moving car without shifting into reverse", () => {
+  assert.equal(pedals(1, 1, 12), -1);
+  assert.equal(pedals(1, 1, 0.5), 0);
+  assert.equal(pedals(1, 1, -5), 1);
+  assert.equal(pedals(0, 1, 0), -1);
+  assert.equal(pedals(0.2, 0.7, 10), -0.7);
+  assert.equal(pedals(0.5, 0, 5), 0.5);
 });
 
 test("braking never changes up", () => {

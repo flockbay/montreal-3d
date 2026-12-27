@@ -37,7 +37,7 @@ import type { StreetSide } from "./streetSide";
 import { tell } from "./works/tell";
 import type { Breakables, Breaker } from "./driving/breaking";
 import { wreckage } from "./driving/wreckage";
-import { body } from "./driving/car";
+import { body, pedals } from "./driving/car";
 import { scars, type Scars } from "./driving/scars";
 import type { Broken } from "./driving/strength";
 import { pickRoute, routeCenter, type Pole } from "./curb";
@@ -1371,12 +1371,10 @@ export async function start(
     const typed = held("a", "arrowleft") - held("d", "arrowright");
     const stick = hands ? -curved(hands.left[0]) : 0;
     const controls = {
-      pedal: T.MathUtils.clamp(
-        held("w", "arrowup") -
-          held("s", "arrowdown") +
-          (hands ? hands.gas - hands.brake : 0),
-        -1,
-        1,
+      pedal: pedals(
+        Math.max(held("w", "arrowup"), hands?.gas ?? 0),
+        Math.max(held("s", "arrowdown"), hands?.brake ?? 0),
+        at.pace,
       ),
       wheel: thumb || typed || stick,
       handbrake: keys.has(" ") || Boolean(hands?.handbrake && !radio.open),

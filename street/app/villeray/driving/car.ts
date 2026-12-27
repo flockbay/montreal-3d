@@ -179,14 +179,28 @@ function setSpeeds(b: Body, ahead: number, left: number) {
   b.vz = -ahead * s - left * c;
 }
 
+const reverseBelow = 0.6, forwardAt = -0.3;
+
+/** Overlapping both pedals slows the car without changing direction. */
+export function pedals(gas: number, brake: number, ahead: number) {
+  if (!gas || !brake) return gas - brake;
+  if (ahead >= reverseBelow) return -brake;
+  if (ahead < forwardAt) return gas;
+  return 0;
+}
+
+/** Steering assistance tapers off between 50 and 80 km/h. */
+const citySpeed = (pace: number) => clamp((22 - pace) / 8, 0, 1);
+
 /** Turns the front wheels: less at speed, and with the slide when the tail steps out. */
-function steerTo(b: Driven, to: Controls, ahead: number, left: number, dt: number) {
+function steerTo(b: Driven, to: Controls, ahead: number, left: number, dt: number, city: number) {
   const pace = Math.abs(ahead),
     { quick, grip } = b.build;
   const back = !to.wheel || to.wheel * b.hand < 0;
-  b.hand = towards(b.hand, to.wheel, dt * quick * (to.direct ? 9 : back ? 6 : 3.4));
+  const rate = to.direct ? 9 : back ? 6 : 3.4 + 0.7 * city;
+  b.hand = towards(b.hand, to.wheel, dt * quick * rate);
   // The tyres are at their best a little beyond the angle of the bend itself.
-  const lock = Math.min(0.62, Math.atan((b.base * grip * gravity) / pace ** 2) + 0.1);
+  const lock = Math.min(0.68, Math.atan((b.base * grip * gravity * (1 + 0.12 * city)) / pace ** 2) + 0.1);
   const eased = b.hand * Math.abs(b.hand) ** (to.direct ? 0 : 0.35);
   const drift = ahead > 3 ? clamp(Math.atan2(left, ahead), -0.75, 0.75) : 0;
   // Into a slide the wheels go less far, so that it can be held.
@@ -258,13 +272,16 @@ function pullOf(b: Driven, gas: number, ahead: number, backing: boolean, dt: num
 export function drive(b: Driven, to: Controls, on: Footing, dt: number) {
   const { build, base, limp } = b;
   let [ahead, left] = speeds(b);
-  steerTo(b, to, ahead, left, dt);
-  const backing = to.pedal < 0 && ahead < 0.6;
-  const against = to.pedal > 0 && ahead < -0.3;
+  const city = citySpeed(Math.abs(ahead));
+  steerTo(b, to, ahead, left, dt, city);
+  const backing = to.pedal < 0 && ahead < reverseBelow;
+  const against = to.pedal > 0 && ahead < forwardAt;
   b.braking = (to.pedal < 0 && !backing) || against;
   const gas = throttle(b, b.braking ? 0 : Math.abs(to.pedal), to.press, dt);
   const drivePush = pullOf(b, gas, ahead, backing, dt);
-  const brake = b.braking ? build.brakes * (limp?.brakes ?? 1) * on.grip * Math.abs(to.pedal) * -Math.sign(ahead) : 0;
+  // Extra tyre grip lets the brakes slow the car while leaving room to steer.
+  const traction = b.braking ? 1.18 : 1 + 0.14 * city * Math.abs(b.hand);
+  const brake = b.braking ? traction * build.brakes * (limp?.brakes ?? 1) * on.grip * Math.abs(to.pedal) * -Math.sign(ahead) : 0;
 
   const nose = base * build.nose,
     tail = base - nose;
@@ -273,7 +290,7 @@ export function drive(b: Driven, to: Controls, on: Footing, dt: number) {
   const shift = clamp((build.high * b.pull[0]) / base, -0.6 * gravity * least, 0.6 * gravity * least);
   const frontLoad = (gravity * tail) / base - shift,
     rearLoad = (gravity * nose) / base + shift;
-  const mu = build.grip * on.grip;
+  const mu = traction * build.grip * on.grip;
   const c = Math.cos(b.steer),
     s = Math.sin(b.steer);
   const fast = Math.hypot(ahead, left, tail * b.spin);
@@ -325,8 +342,8 @@ export function drive(b: Driven, to: Controls, on: Footing, dt: number) {
   if (locked) {
     // Locked wheels drag against the way they slide, whichever that is.
     const over = Math.hypot(ahead, aside) || 1;
-    rx = (-0.7 * rearHold * ahead) / over;
-    ry = (-0.7 * rearHold * aside) / over;
+    rx = (-0.85 * rearHold * ahead) / over;
+    ry = (-0.85 * rearHold * aside) / over;
   }
   // A thumb on a button cannot ease off, so there the wheels never spin far.
   const wildest = thumb ? 3.2 : 9;

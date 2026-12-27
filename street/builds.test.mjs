@@ -68,6 +68,37 @@ test("a good car stops from 50 km/h in ten metres, a lorry needs half as much ag
   assert.ok(stop("heavy") > stop("sedan") * 1.4 && stop("heavy") < 20);
 });
 
+test("the crossover brakes from 50 km/h in a short stretch of street", () => {
+  for (const on of [road, snow]) {
+    const b = car("crossover", 50);
+    steps(4, (dt) => {
+      if (b.vx > 0.6) drive(b, { ...floored, pedal: -1 }, on, dt);
+    });
+    assert.ok(b.vx <= 0.6 && b.x < 9.6 / on.grip, String(b.x));
+  }
+});
+
+test("the handbrake alone slows a coasting car without stopping it like the pedal", () => {
+  const b = car("crossover", 50);
+  steps(6, (dt) => drive(b, { pedal: 0, wheel: 0, handbrake: true }, road, dt));
+  assert.ok(b.x > 18 && b.x < 31, String(b.x));
+});
+
+test("the crossover rounds a city corner on keys and touch without wide steering at speed", () => {
+  for (const direct of [false, true]) {
+    for (const on of [road, snow]) {
+      const b = car("crossover", 40);
+      steps(5, (dt) => {
+        if (b.heading < Math.PI / 2) drive(b, { ...floored, pedal: 0, wheel: 1, direct }, on, dt);
+      });
+      assert.ok(b.heading >= Math.PI / 2 && b.x < (on === road ? 10 : 17), String(b.x));
+    }
+    const fast = car("crossover", 90);
+    steps(0.3, (dt) => drive(fast, { ...floored, pedal: 0, wheel: 1, direct }, road, dt));
+    assert.ok(Math.abs(fast.heading) < 0.14, String(fast.heading));
+  }
+});
+
 test("cars back up briskly, to about 50 km/h, whichever wheels drive", () => {
   for (const kind in builds) {
     const b = car(kind);
