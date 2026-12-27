@@ -1,6 +1,6 @@
 /** The boroughs and towns of the island, and its streets with their house numbers. `places.py` writes both files. */
 import { cornersOf } from "../corners.ts";
-import { search, type Place, type Point } from "../geo.ts";
+import { normalize, search, type Place, type Point } from "../geo.ts";
 import type { NamedStreet } from "../streetNames.ts";
 
 /** What `places.json` says: the name of every square, as runs of squares row by row. */
@@ -54,6 +54,18 @@ function nearest(lines: Point[][], [x, z]: Point): Point {
   return best;
 }
 
+/** What a street is called without its kind and its direction: "saint denis" for "Rue Saint-Denis Est". */
+const core = (name: string) =>
+  normalize(name)
+    .replace(/^(?:rue|av|boul|ch|place|cote|rang|montee|terrasse|croissant|square|impasse) +(?:(?:de la|de l|des|du|de|d) +)?/, "")
+    .replace(/ +(?:est|ouest|nord|sud)$/, "");
+/** The words of someone who asks in English, or shortens a direction, as the city writes them. */
+const french = (words: string) =>
+  words
+    .replace(/\s+(?:street|road)\b/i, "")
+    .replace(/\s+(?:e|east)\.?$/i, " Est")
+    .replace(/\s+(?:w|west|o)\.?$/i, " Ouest");
+
 /** Finds streets, house numbers and corners anywhere on the island. */
 export function gazetteer(rows: StreetRow[], names: string[]) {
   const all = rows.map(([name, place, kind, lines, numbers]): Street => ({
@@ -69,17 +81,17 @@ export function gazetteer(rows: StreetRow[], names: string[]) {
   /** The streets of each borough, since two boroughs may use a name twice. */
   const places = names.map((_, n) => all.filter(({ place }) => place === n + 1));
   /** What some words ask for, those close to `at` first. Places that `skips` knows are left out. */
-  return (words: string, at: Point, skips: (x: number, z: number) => boolean = () => false, most = 6): Found[] => {
+  return (words: string, at: Point, skips: (x: number, z: number) => boolean = () => false, most = 8): Found[] => {
     // The "100e Avenue" is a street, "100a rue X" a house.
     const [, number, street] = words.trim().match(/^(\d+)[a-df-z]?\s+(.+)$/i) ?? [];
     const away = ({ x, z }: { x: number; z: number }) => Math.hypot(x - at[0], z - at[1]);
     const near = (found: Found[]) => found.filter(({ x, z }) => !skips(x, z)).sort((a, b) => away(a) - away(b));
     const corners = places.flatMap((streets, n) => cornersOf(streets, words).slice(0, 1).map((one): Found => ({ ...one, where: names[n] })));
     if (corners.length) return near(corners).slice(0, most);
-    const asked = street ?? words.trim();
+    const asked = french(street ?? words.trim());
     if (asked.length < 3) return [];
-    const matching = places.flatMap((streets, n) => search(streets, asked).map((one) => ({ one, where: names[n] })));
-    const found = matching.flatMap(({ one, where }): Found[] => {
+    const found = search(all, asked, Infinity).flatMap((one): Found[] => {
+      const where = names[one.place - 1];
       if (number) {
         const house = houseAt(one.numbers, Number(number));
         if (!house) return [];
@@ -92,6 +104,14 @@ export function gazetteer(rows: StreetRow[], names: string[]) {
       const [x, z] = nearest(one.lines, middle as Point);
       return [{ name: one.name, x, z, where }];
     });
-    return near(found).slice(0, most);
+    const wanted = core(asked);
+    const seen = new Map<string, number>();
+    // The street of that very name first, and of each name the nearest one before a second.
+    const turns = near(found).map((one) => {
+      const again = seen.get(one.name) ?? 0;
+      seen.set(one.name, again + 1);
+      return { one, other: Number(core(one.name.replace(/^\d+ /, "")) !== wanted), again };
+    });
+    return turns.sort((a, b) => a.other - b.other || a.again - b.again).slice(0, most).map(({ one }) => one);
   };
 }
