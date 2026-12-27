@@ -1292,8 +1292,8 @@ test("buses begin where they have a stop, and what is large keeps to the main st
     served = atOnce(busLanes(town.lanes, life.buses));
   assert.ok(served.size > 20 && served.size < 200, `${served.size} lanes with a stop`);
   const main = [...served].filter((l) => l.main).length;
-  // Elsewhere whole lines run along side streets, as in Parc-Extension, but still more along main ones than chance would have it.
-  const usual = pilot ? 0.6 : Math.min(0.6, town.lanes.filter((l) => l.main).length / town.lanes.length);
+  // Where whole lines run along side streets, as in Parc-Extension, still a fifth more along main ones than chance would have it.
+  const usual = Math.min(0.6, (1.2 * town.lanes.filter((l) => l.main).length) / town.lanes.length);
   assert.ok(main > served.size * usual, `${main} of ${served.size} along main streets`);
   for (const lane of town.lanes) {
     assert.equal(suits(bus, lane, served), served.has(lane));
