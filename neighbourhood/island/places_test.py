@@ -10,6 +10,9 @@ class Places(unittest.TestCase):
         self.assertEqual(places.plain("boulevard Henri-Bourassa Est  (ANJ+MTE+MTL+MTN)"), places.plain("Boulevard Henri-Bourassa Est"))
         self.assertEqual(places.plain("rue de l'Église"), "rue de l'eglise")
 
+    def test_numbers_that_only_fill_a_field_are_no_houses(self):
+        self.assertEqual([places.is_house(n) for n in (0, 1, 21670, 99999, 99483)], [False, True, True, False, False])
+
     def test_runs_give_back_the_row(self):
         row = [0, 0, 3, 3, 3, 1]
         said = places.runs(row)

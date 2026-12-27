@@ -211,6 +211,16 @@ test("the page gets the parked cars and the lamps as its own lists, and then dra
   assert.equal(placesOf(dressing(some, near, { cars: false }), (s) => s === stuffs.glass).length, 0);
 });
 
+test("nobody parks on a bank beside the street", () => {
+  const flat = street(),
+    [across] = [Math.round(Math.sqrt(flat.heights.length))];
+  // West of the middle the ground falls by a quarter of its length along the street.
+  const heights = Int16Array.from(flat.heights, (_, k) => Math.max(0, across / 2 - (k % across)) * 200);
+  const spots = standing(street({ heights }), near).cars.map(([x]) => x);
+  assert.ok(spots.filter((x) => x > 270).length > 10);
+  assert.equal(spots.filter((x) => x < 240).length, 0);
+});
+
 test("a wall of any width has bays of some width, as the light of its windows is divided by it", () => {
   const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "" };
   buildingLook({ value: 0 }).onBeforeCompile(shader);

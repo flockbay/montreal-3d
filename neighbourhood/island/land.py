@@ -27,6 +27,7 @@ import shapely as sh
 from pyproj import Transformer
 from scipy import ndimage
 from scipy.spatial import cKDTree
+from shapely.ops import substring
 
 from neighbourhood import city
 from neighbourhood.area import AREAS, ROOT
@@ -169,11 +170,11 @@ def agreed(level, areas, corner):
 
 
 def profile(line, level, roads, corner, step=4, wide=88, wall=1.0):
-    """The height of a street along its middle, every `step` metres, as (metres, heights).
+    """The height of a street along its middle, every `step` metres, as (metres, heights, bridges).
 
     Only nodes on the roadway count where there are some, since the next one may lie on top of a wall. Where
     a bridge passes over the street the survey has its deck or its bank: a rise with a wall, shorter than
-    `wide`. The street goes on below it.
+    `wide`. The street goes on below it, from one end of each of the `bridges` to the other.
     """
     along = np.linspace(0, line.length, max(2, round(line.length / step) + 1))
     p = sh.get_coordinates(sh.line_interpolate_point(line, along))
@@ -188,12 +189,22 @@ def profile(line, level, roads, corner, step=4, wide=88, wall=1.0):
     many = min(len(high), round(wide / step))
     low = ndimage.grey_opening(high, many, mode="nearest") if many > 1 else high
     above, count = ndimage.label(high - low > 0.3)
-    jumps = np.abs(np.diff(high))
+    jumps, bridges = np.abs(np.diff(high)), []
     for k, (run,) in enumerate(ndimage.find_objects(above), 1):
         # A hill rises slowly and keeps its top.
         if jumps[max(0, run.start - 1) : run.stop].max(initial=0) > wall:
             high[run] = low[run]
-    return along, high
+            bridges.append((along[run.start], along[run.stop - 1]))
+    return along, high, bridges
+
+
+def below_bridges(level, roads, lines, widths, deep, corner, more=8):
+    """The roadway where a bridge hides it from the map of the city, and `more` metres at both ends."""
+    pieces = []
+    for line, wide in zip(lines[~deep], widths[~deep]):
+        for a, b in profile(line, level, roads, corner)[2]:
+            pieces.append(sh.buffer(substring(line, a - more if a > more else 0, b + more), wide / 2, cap_style="flat"))
+    return np.array(pieces, object)
 
 
 def beside_streets(level, roads, lines, widths, deep, corner, reach=NODE, play=0.5):
@@ -215,7 +226,7 @@ def beside_streets(level, roads, lines, widths, deep, corner, reach=NODE, play=0
     for k, own in zip(*grouped(line)):
         if deep[k]:
             continue
-        height[own] = np.interp(sh.line_locate_point(lines[k], spots[node[own]]), *profile(lines[k], level, roads, corner))
+        height[own] = np.interp(sh.line_locate_point(lines[k], spots[node[own]]), *profile(lines[k], level, roads, corner)[:2])
     # On a roadway the lowest street counts, and beside one the nearest.
     on = beyond <= 0
     order = np.lexsort((height, np.where(on & ~deep[line], -np.inf, beyond), node))
@@ -289,11 +300,14 @@ def relief():
     corner = FRAME.bounds[0:4:3]
     banks = (out - ZERO).astype("f")
     grounds, axes = kept("streets")
-    out = beside_streets(banks, drawn(sh.from_wkb(grounds["road"])), *streets_of(axes), corner)
+    ways = banks, drawn(sh.from_wkb(grounds["road"])), *streets_of(axes), corner
+    out = beside_streets(*ways)
+    hidden = below_bridges(*ways)
     banks, out = (np.round(agreed(level, published(), corner), 2).astype("f") for level in (banks, out))
     keep("relief", (out, wet, land))
     keep("banks", banks)
-    return {"land": int(land.sum()), "wet": int(wet.sum()), "low": float(out.min()), "high": float(out.max()), "off": off}
+    keep("hidden", sh.to_wkb(hidden))
+    return {"land": int(land.sum()), "wet": int(wet.sum()), "low": float(out.min()), "high": float(out.max()), "off": off, "below bridges": len(hidden)}
 
 
 def grounded(path, columns=("POSITION_R",)):

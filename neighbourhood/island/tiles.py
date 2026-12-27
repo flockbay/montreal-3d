@@ -108,6 +108,7 @@ class Island:
         self.floors()
         grounds, axes = land.kept("streets")
         self.grounds = {k: sh.from_wkb(v) for k, v in grounds.items()}
+        self.grounds["road"] = np.concatenate([self.grounds["road"], sh.from_wkb(land.kept("hidden"))])
         self.trees_of = {k: sh.STRtree(v) for k, v in self.grounds.items()}
         axes["shape"] = sh.from_wkb(axes["shape"])
         self.axes = axes

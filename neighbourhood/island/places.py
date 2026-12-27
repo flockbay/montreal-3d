@@ -72,11 +72,16 @@ def thinned(rows, slack=SLACK):
     return rows[keep]
 
 
+def is_house(number):
+    """The roll fills the field with 99999 and the like where a lot has no number. The highest real one is near 22,100."""
+    return 0 < number < 90000
+
+
 def numbers():
     """House numbers of the roll with the middles of their lots, by street."""
     rows = pyogrio.read_dataframe(buildings.ROLL, columns=["CIVIQUE_DE", "NOM_RUE"]).to_crs(2950)
     rows["number"] = pd.to_numeric(rows["CIVIQUE_DE"], errors="coerce")
-    rows = rows[rows["number"].gt(0) & rows["NOM_RUE"].notna()]
+    rows = rows[rows["number"].map(is_house) & rows["NOM_RUE"].notna()]
     middle = sh.get_coordinates(sh.centroid(rows.geometry.values))
     return pd.DataFrame({"street": [plain(n) for n in rows["NOM_RUE"]], "number": rows["number"].astype(int).to_numpy(), "x": middle[:, 0], "y": middle[:, 1]}).drop_duplicates(["street", "number"])
 

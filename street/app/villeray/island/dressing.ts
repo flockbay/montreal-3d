@@ -387,6 +387,12 @@ function streetsOf(tile: Tile, { size, unit }: Plan) {
 }
 type Streets = ReturnType<typeof streetsOf>;
 
+/** Whether a car stands about level at a place: its ends and sides differ by less than a steep street makes them. */
+function level(tile: Tile, plan: Plan, x: number, z: number, { ux, uz }: { ux: number; uz: number }) {
+  const heights = [-2.3, 2.3].flatMap((a) => [-0.9, 0.9].map((b) => levelAt(tile, plan, x + ux * a - uz * b, z + uz * a + ux * b)));
+  return Math.max(...heights) - Math.min(...heights) < 0.9;
+}
+
 /** The cars parked along the streets of a tile and the lamps that light them, in metres from its corner. */
 export function standing(tile: Tile, plan: Plan, { road, here, banks, parked, taken, suburb, streets }: Streets = streetsOf(tile, plan)): Standing {
   const found: Standing = { cars: [], lamps: [], wooden: [] };
@@ -405,7 +411,7 @@ export function standing(tile: Tile, plan: Plan, { road, here, banks, parked, ta
         // The kerb has to run straight past the whole car: corners and bays end the row.
         const [cx, cz] = [p.x - sign * p.uz * off, p.z + sign * p.ux * off];
         const ends = [-2.7, 2.7].map((d) => road.reach(p.x + p.ux * d, p.z + p.uz * d, -sign * p.uz, sign * p.ux, 14));
-        if (!here(cx, cz) || ends.some((d) => Math.abs(d - kerb[s]) > 0.35)) continue;
+        if (!here(cx, cz) || ends.some((d) => Math.abs(d - kerb[s]) > 0.35) || !level(tile, plan, cx, cz, p)) continue;
         // On a street with traffic both ways the cars on the left look the other way.
         const turn = both && !s ? -1 : 1;
         found.cars.push([cx, cz, headingOf(p.ux * turn, p.uz * turn), pick(models, luck / taken), pick(painted, chance(cx, cz, 3)), 0]);
