@@ -99,6 +99,12 @@ ${noise}` +
           /* glsl */ `
         vec2 px = max( fwidth( at_ ), vec2( 1e-4 ) );
         float kind = floor( own.x + .5 ), seed = own.y, tall = own.z;
+        if ( nightNow.x > 0. ) {
+          // Street lamps light the fronts before them up to where they hang, a yard gets little of it, and a bridge has its own.
+          vec3 outward = ( vec4( normalize( vNormal ), 0. ) * viewMatrix ).xyz;
+          if ( own.w > 3.5 ) streetLight = vec3( 0., .4, 0. );
+          else if ( own.w < 2.5 ) streetLight = ( outward * .24 + vec3( 0., .12, 0. ) ) * mix( .15, 1., frame.w ) * ( 1. - smoothstep( 5., 9.5, at_.y ) );
+        }
         if ( own.w > 3.5 ) diffuseColor.rgb = mix( wallTone, vec3( .74, .79, .85 ), snow * .5 * step( kind, 3.5 ) );
         else if ( own.w > 2.5 ) {
           float wide = length( fwidth( flatAt ) ), near = 1. - smoothstep( .15, 1.2, wide );
@@ -237,7 +243,8 @@ export function geometryOf(shape: Shape) {
 
 /** The colours of the ground, sharpened from the small picture that `paint` makes. */
 export function groundLook(cover: T.Texture, { size }: Plan, snow: { value: number }, leaves?: T.Texture) {
-  const material = new T.MeshLambertMaterial();
+  // It goes on a little way below the detailed ground, which gives way to it at its rim and hides it elsewhere.
+  const material = new T.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
   // three.js tells programs apart by the text of the function below, which is the same with and without leaves.
   material.customProgramCacheKey = () => (leaves ? "ground under leaves" : "ground");
   material.onBeforeCompile = (shader) => {
@@ -258,8 +265,14 @@ export function groundLook(cover: T.Texture, { size }: Plan, snow: { value: numb
 uniform float snow;
 uniform vec2 extent;
 varying vec2 spot, place;
-float wet = 0.;
-${noise}` +
+float wet = 0., spark = 0.;
+${noise}
+// How much of a place is street, in the picture made so many times coarser.
+float streetAt( vec2 at, float level ) {
+  vec3 c = textureLod( cover, at, level ).rgb;
+  return c.r * ( 1. - c.b ) * ( 1. - .6 * c.g );
+}
+` +
       shader.fragmentShader
         .replace(
           "#include <map_fragment>",
@@ -291,6 +304,22 @@ ${noise}` +
         vec3 white = vec3( .72, .77, .84 ) * ( .93 + .1 * broad );
         tone = mix( tone, mix( white, tone * .9 + .05, cleared ), snow * .95 );
         ${leaves ? "tone = mix( tone, vec3( .2, .18, .165 ), snow * ( 1. - wet ) * .5 * smoothstep( .1, .9, texture2D( leaves, spot ).r ) );" : ""}
+        if ( nightNow.x > 0. ) {
+          // The lamps stand along the streets, so their light is the picture of the streets, spread as far as a lamp reaches.
+          float level = log2( max( 8., pixel ) / texel );
+          vec2 wide = 6. / extent;
+          float street = .25 * ( streetAt( spot + wide * vec2( .9, .4 ), level ) + streetAt( spot + wide * vec2( -.4, .9 ), level ) + streetAt( spot - wide * vec2( .9, .4 ), level ) + streetAt( spot - wide * vec2( -.4, .9 ), level ) );
+          // One lamp in each square, and from where no lamp can be told from the next the mean of them all.
+          vec2 square = floor( place / 26. );
+          vec2 off = place - 26. * ( square + .35 + .3 * vec2( dot2( square ), dot2( square + 37. ) ) );
+          float away = length( off );
+          float pool = mix( .36 + 1.45 * exp( -away * away / 34. ) * smoothstep( 9., 5., away ), .52, smoothstep( 5., 16., pixel ) );
+          float lit = smoothstep( .06, .5, street );
+          // From above one also sees the lamps themselves, as points that never get smaller than one of the picture.
+          float head = max( .9, pixel * .8 );
+          spark = lit * smoothstep( .4, 1.6, pixel ) * min( 1., .9 / head ) * exp( -away * away / ( head * head ) );
+          streetLight = vec3( 0., lit * pool, 0. );
+        }
         diffuseColor.rgb = mix( tone, mix( vec3( .02, .03, .032 ), vec3( .55, .6, .66 ), snow * .8 ), wet );`,
         )
         .replace(
@@ -299,6 +328,7 @@ ${noise}` +
           float grazing = pow( 1. - abs( dot( eye_, normalize( ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) ) ), 4. );
           float ripple = .92 + .08 * sin( place.x * .021 + 3. * sin( place.y * .013 ) ) * sin( place.y * .027 + 2. * sin( place.x * .017 ) );
           outgoingLight += wet * ( 1. - .75 * snow ) * dayNow.rgb * mix( vec3( .045, .075, .085 ), vec3( .5, .62, .74 ), grazing ) * ripple;
+          outgoingLight += spark * nightNow.x * vec3( 1., .82, .6 );
           #include <opaque_fragment>`,
         );
   };

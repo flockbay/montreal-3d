@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DataUtils } from "three";
 import { atOnce } from "./app/villeray/chores.ts";
-import { fieldSize, half, headOf, lampField, poolOf, wide } from "./app/villeray/lampField.ts";
+import { fieldSize, half, headOf, frameOf, lampField, poolOf, wide } from "./app/villeray/lampField.ts";
 
 const read = (field, x, z) => {
   const at = (v) => ((Math.floor(v) % fieldSize) + fieldSize) % fieldSize;
@@ -159,4 +159,31 @@ test("lamps of another part of the city come and go while the light of the other
   settle(field, 0, 0);
   assert.equal(read(field, own.x, own.z)[1], before);
   assert.ok(read(field, 60, 20)[1] < 0.05);
+});
+
+test("the wide map reaches every lamp of the parts that stand, however far apart, and is as sharp as that allows", () => {
+  const few = frameOf([[10, 20, 0, 0], [30, 60, 0, 0]]);
+  assert.deepEqual(few.middle, [20, 40]);
+  assert.deepEqual(few.steps, [...wide.steps]);
+  const lamps = [
+      [-1880, -1510, 0, 0, 1],
+      [-1880, 2130, 0, 0, 1],
+      [3700, -1510, 0, 0, 1],
+      [3700, 2130, 0, 0, 1],
+      [900, 300, 0, 0, 1],
+    ],
+    { middle, steps } = frameOf(lamps);
+  const field = lampField(lamps, () => 0);
+  for (const _ of field.survey(middle, steps));
+  const light = lamps.map((lamp) => {
+    const { x, z } = headOf(lamp),
+      i = Math.floor((x - middle[0]) / steps[0] + wide.size / 2),
+      j = Math.floor((z - middle[1]) / steps[1] + wide.size / 2);
+    assert.ok(i > 1 && i < wide.size - 2 && j > 1 && j < wide.size - 2, `${x}, ${z}`);
+    let sum = 0;
+    for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) sum += DataUtils.fromHalfFloat(field.picture[((fieldSize + Math.min(511, Math.max(0, j + b))) * fieldSize + Math.min(511, Math.max(0, i + a))) * 4 + 1]) || 0;
+    return sum;
+  });
+  // A larger point holds the mean of what falls on it, so no lamp is brighter for where it stands.
+  assert.ok(Math.max(...light) < 1.15 * Math.min(...light), light.join());
 });

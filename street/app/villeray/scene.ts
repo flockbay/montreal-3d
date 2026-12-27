@@ -739,7 +739,7 @@ export async function start(
   }
   function tellParts() {
     canvas.dispatchEvent(new Event("parts"));
-    city?.detail(up.map(({ plot, data }) => ({ quarter: city!.quarter(plot.area.quartier), heights: data.heights })));
+    city?.detail(up.map(({ plot, data, edge }) => ({ quarter: city!.quarter(plot.area.quartier), heights: data.heights, edge })));
     openStreets();
   }
   /** Has the areas come up that someone gets close to, and those go that they left behind. */
@@ -2290,7 +2290,7 @@ export async function start(
     .then(async (beyond) => {
       city = beyond;
       land.surround(city.ground);
-      city.detail(up.map(({ plot, data }) => ({ quarter: beyond.quarter(plot.area.quartier), heights: data.heights })));
+      city.detail(up.map(({ plot, data, edge }) => ({ quarter: beyond.quarter(plot.area.quartier), heights: data.heights, edge })));
       world.add(city.group);
       const { x, z } = target();
       city.follow(x, z, walking ? 0 : orbit.getDistance());
