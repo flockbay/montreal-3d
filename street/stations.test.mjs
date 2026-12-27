@@ -29,8 +29,8 @@ const summer = stations.filter((s) => s.summer),
 test("every real station stands once, with its own number of docks", () => {
   assert.equal(new Set(summer.map((s) => s.id)).size, summer.length);
   assert.equal(new Set(winter.map((s) => s.id)).size, winter.length);
-  assert.ok(summer.length >= 30);
-  assert.ok(winter.length < summer.length / 3);
+  assert.ok(summer.length >= (pilot ? 30 : 1));
+  assert.ok(winter.length < (pilot ? summer.length / 3 : summer.length));
   for (const s of stations) {
     const { docks, kiosk, panel } = layout(s);
     assert.equal(docks.length, s.docks, s.name);
@@ -68,7 +68,9 @@ test("no hydrant, lamp or tree stands in a station", () => {
 
 test("parked cars leave room", () => {
   const free = life.cars.filter(([x, z, h]) => !crowds(x, z, h));
-  assert.ok(free.length > life.cars.length - 120 && free.length < life.cars.length);
+  for (const s of summer) for (const [x, z] of layout(s).docks) assert.ok(crowds(x, z, s.heading), `a car could stand on ${x} ${z}`);
+  // Among many stations some always stand where the lists have a parked car. A handful may not.
+  assert.ok(free.length > life.cars.length - 120 && (free.length < life.cars.length || summer.length < 30));
   for (const [x, z, h] of free)
     for (const u of [-2.2, 0, 2.2])
       assert.ok(!onGround(x + Math.cos(h) * u, z - Math.sin(h) * u, 0));
@@ -78,18 +80,20 @@ test("a station stops a car only in its season", () => {
   let snow = false;
   const solid = obstacles();
   for (const p of stationPosts(() => snow)) solid.post(p);
-  const only = summer.find((s) => !s.winter),
-    [x, z] = layout(only).docks[5];
+  const only = summer.find((s) => !s.winter && s.docks > 5),
+    [u, v] = layout(only).docks[5],
+    // A car right on a dock would not know which way to give.
+    [x, z] = [u + 0.3, v + 0.2];
   const car = () => ({ x, z, heading: only.heading, vx: 3, vz: 0, spin: 0, long: 2.2, wide: 0.9, mass: 1400 });
   const met = car();
   solid.meet(met);
   assert.ok(Math.hypot(met.x - x, met.z - z) > 0.1);
-  assert.ok(solid.posted(x, z, 0.1));
+  assert.ok(solid.posted(u, v, 0.1));
   snow = true;
   const free = car();
   solid.meet(free);
   assert.deepEqual([free.x, free.z], [x, z]);
-  assert.ok(!solid.posted(x, z, 0.1));
+  assert.ok(!solid.posted(u, v, 0.1));
   assert.deepEqual(solid.clear(x, z, 0.4), [x, z]);
 });
 

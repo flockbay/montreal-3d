@@ -81,6 +81,8 @@ def outline(a, b, depth, obstacles):
 def panorama_votes(faces):
     """Require two fitted cameras to agree on a planted or paved strip. Only the filmed block has any."""
     work = d.ROOT / "runs/city-only"
+    if not (work / "block.json").exists():
+        return {}
     plan = json.loads((d.ROOT / "ios/App/Drolet.json").read_text())
     a, b = plan["axis"]
     points = np.array([((np.asarray(f["a"]) + f["b"]) / 2) for f in faces])

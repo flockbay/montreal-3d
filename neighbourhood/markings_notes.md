@@ -18,7 +18,7 @@ I checked a fixed random sample of 36 of the 282 patches without detections. At 
 
 ## Reproduce
 
-Use the [elevation environment](elevation_notes.md) with SciPy and the original `runs/lidar/quebec.jp2` mosaic. From the repository root run
+Use the [elevation environment](elevation_notes.md) with SciPy and the area's `photo.tif`. From the repository root run
 
 ```sh
 python -m unittest neighbourhood.test_markings

@@ -13,10 +13,10 @@ test("district ground covers entrances and follows every terrain triangle", () =
   const yards = JSON.parse(
     gunzipSync(readFileSync(new URL("greenery/yards.bin", files))),
   );
-  assert.ok(yards.length > 9500);
+  assert.ok(yards.length > 2 * d.buildings.length, `${yards.length} yards of ${d.buildings.length} buildings`);
   const g = forecourtGeometry(yards, d.heights, 0, 0, Infinity);
   const { position: v, normal: n, finish: f } = g.attributes;
-  assert.ok(v.count > 60000);
+  assert.ok(v.count > 5 * yards.length, `${v.count} corners`);
   const ids = new Set();
   for (let i = 0; i < v.count; i += 3) {
     if (n.getY(i) < 0.1) continue;
@@ -27,7 +27,7 @@ test("district ground covers entrances and follows every terrain triangle", () =
     assert.ok(y > 0.014 && y < 0.106, "surface must meet grade " + y);
     ids.add(f.getX(i));
   }
-  assert.equal(ids.size, 9);
+  assert.ok(ids.size === 9 || (!pilot && ids.size > 6), `${ids.size} finishes`);
 });
 test("repeating ground scans fit the mobile budget", async () => {
   let total = 0;

@@ -3,7 +3,7 @@ import test from "node:test";
 import { fuelStations, onForecourt } from "./app/villeray/fuelPlan.ts";
 import { models, siteSpruces } from "./app/villeray/landmarks/index.ts";
 import { goesOn, wholeZone, zonesOf } from "./app/villeray/neighbours.ts";
-import { areaOf, areas, factsOf, plotOf, settleIn, shiftOf, startOf } from "./app/villeray/place.ts";
+import { areaOf, areas, factsOf, plotOf, plots, settleIn, shiftOf, shownWith, startOf } from "./app/villeray/place.ts";
 import { askEarly } from "./app/villeray/opening.ts";
 import { stations } from "./app/villeray/stationPlan.ts";
 import { zone, zoneOf } from "./app/villeray/zone.ts";
@@ -15,6 +15,19 @@ test("a link says which area it shows, and shows the first without one", () => {
   assert.equal(areaOf("").slug, "villeray");
   assert.equal(areaOf("?area=petite-patrie&hour=14:00").slug, "petite-patrie");
   assert.equal(areaOf("?area=atlantis").slug, "villeray");
+});
+
+test("the map shows the areas that are released, and one more that a build names", () => {
+  const slugs = (list) => list.map(({ slug }) => slug);
+  const list = [{ slug: "a", released: true }, { slug: "b", released: true }, { slug: "c" }, { slug: "d" }];
+  assert.deepEqual(slugs(shownWith(list)), ["a", "b"]);
+  assert.deepEqual(slugs(shownWith(list, "c")), ["a", "b", "c"]);
+  assert.deepEqual(slugs(shownWith(list, "b")), ["a", "b"]);
+  assert.ok(areas[0].released, "the first area gives the page its origin");
+  if (!process.env.AREA) {
+    assert.deepEqual(slugs(plots), slugs(areas.filter((a) => a.released)));
+    for (const { slug } of areas.filter((a) => !a.released)) assert.equal(areaOf(`?area=${slug}`), areas[0], slug);
+  }
 });
 
 test("every area has a map of the size that the ground, its pictures and shaders count on", () => {

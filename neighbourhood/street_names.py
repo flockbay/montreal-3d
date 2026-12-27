@@ -21,15 +21,19 @@ from neighbourhood import seam
 
 PUBLIC = area.PUBLIC / "district/streets.bin"
 OUT = area.WORK / "street_names.json"
-KINDS = {"rue": "Rue", "avenue": "Av.", "boulevard": "Boul."}
+KINDS = {"rue": "Rue", "avenue": "Av.", "boulevard": "Boul.", "chemin": "Ch."}
+# Kinds of streets with homes on them that signs write in full.
+KINDS |= {k: k.capitalize() for k in ("place", "croissant", "allée", "terrasse", "montée", "ruelle", "cours", "cercle", "promenade", "impasse", "carré", "circuit", "côte", "passage")}
 
 
 def label(kind, name):
-    """Shorten the street type the way city signs do."""
-    first, rest = name.split(" ", 1)
-    if first.lower() != kind:
+    """Shorten the street type the way city signs do. A number comes before it, as in 10e Avenue."""
+    words = name.split(" ")
+    at = 1 if words[0][0].isdigit() else 0
+    if words[at].lower() != kind:
         raise ValueError("Unexpected street name " + name)
-    return KINDS[kind] + " " + rest
+    words[at] = KINDS[kind]
+    return " ".join(words)
 
 
 def rank(classes):

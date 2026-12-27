@@ -36,11 +36,14 @@ test("a plate says the kind of way, its particle and its side above the name", (
     "Rue du Mile End": [["Rue du"], "Mile End"],
     "Rue Le Gardeur": [["Rue"], "Le Gardeur"],
     "Rue D'Iberville": [["Rue"], "D'Iberville"],
+    "Croissant Robert": [["Croissant"], "Robert"],
+    "Côte du Vésinet": [["Côte du"], "Vésinet"],
+    "Autoroute Métropolitaine Est": [[], "Autoroute Métropolitaine Est"],
   };
   for (const [name, lines] of Object.entries(said)) assert.deepEqual(nameLines(name), lines);
   for (const name of life.names) {
     const [small, large] = nameLines(name);
-    assert.equal([small[0], large, ...small.slice(1)].join(" ").toLowerCase().replace("' ", "'"), name.toLowerCase());
+    assert.equal([...small.slice(0, 1), large, ...small.slice(1)].join(" ").toLowerCase().replace("' ", "'"), name.toLowerCase());
   }
 });
 
@@ -80,7 +83,7 @@ test("arrows follow one-way streets only", () => {
 test("the district has crossings where everyone stops and one-way streets", () => {
   const crossings = crossingsOf(life.axes);
   const tabs = allWayStops(life.stops, crossings);
-  assert.ok(tabs.filter(Boolean).length > 100);
+  assert.ok(tabs.filter(Boolean).length > life.axes.length / 10, `${tabs.filter(Boolean).length} on ${life.axes.length} blocks`);
 });
 
 test("a bus plate stacks its lines without gaps and keeps room for three", () => {

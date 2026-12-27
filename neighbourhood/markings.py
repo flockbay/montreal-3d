@@ -4,16 +4,15 @@ from functools import lru_cache
 from dataclasses import dataclass
 import json
 from pathlib import Path
-import subprocess
-import tempfile
 
 import cv2 as cv
 import numpy as np
 import shapely as sh
 import rasterio
+from rasterio.windows import Window
 
+from neighbourhood.area import PHOTO
 from neighbourhood.district import E, N, in_view, WORK, local
-from neighbourhood.elevation import MOSAIC
 
 DEST = WORK / "markings"
 SIZE = 240
@@ -24,7 +23,7 @@ def crossings():
     geom, ids = zip(*in_view("intersections"))
     index = sh.STRtree(sh.point_on_surface(geom))
     entries = []
-    with rasterio.open(MOSAIC) as src:
+    with rasterio.open(PHOTO) as src:
         if src.crs.to_epsg() != 2950 or not np.allclose(src.res, [STEP, STEP]):
             raise ValueError("Expected 20 cm MTM8 image")
         for junction in sh.get_parts(sh.union_all(geom)):
@@ -51,46 +50,15 @@ def photo(entry):
 
 def crop(entries):
     DEST.mkdir(parents=True, exist_ok=True)
-    missing = [e for e in entries if not photo(e).exists()]
-    while missing:
-        top = min(e["row"] for e in missing)
-        batch = [e for e in missing if e["row"] + SIZE <= top + 4096]
-        box = (
-            min(e["col"] for e in batch),
-            top,
-            max(e["col"] for e in batch) + SIZE,
-            max(e["row"] for e in batch) + SIZE,
-        )
-        print("Extracting", len(batch), box, flush=True)
-        with tempfile.TemporaryDirectory(dir=DEST) as folder:
-            path = Path(folder) / "cut.png"
-            subprocess.run(
-                [
-                    "opj_decompress",
-                    "-i",
-                    str(MOSAIC),
-                    "-o",
-                    str(path),
-                    "-d",
-                    ",".join(map(str, box)),
-                    "-threads",
-                    "4",
-                    "-quiet",
-                ],
-                check=True,
-            )
-            image = cv.imread(str(path), cv.IMREAD_UNCHANGED)
-            assert image.shape[:2] == (box[3] - top, box[2] - box[0])
-            for e in batch:
-                x = e["col"] - box[0]
-                y = e["row"] - top
-                roi = image[y : y + SIZE, x : x + SIZE]
-                if roi.shape[2] == 4 and roi[:, :, 3].min() != 255:
-                    raise ValueError("Missing pixels")
-                if not cv.imwrite(str(photo(e)), roi[:, :, :3]):
-                    raise IOError(photo(e))
-            del roi, image
-        missing = [e for e in missing if not photo(e).exists()]
+    with rasterio.open(PHOTO) as src:
+        for e in entries:
+            if photo(e).exists():
+                continue
+            # Beyond the photo there is nothing to see, and no bars are found on black.
+            window = Window(e["col"], e["row"], SIZE, SIZE)
+            image = src.read([3, 2, 1], window=window, boundless=True, fill_value=0)
+            if not cv.imwrite(str(photo(e)), image.transpose(1, 2, 0)):
+                raise IOError(photo(e))
 
 
 @lru_cache(None)

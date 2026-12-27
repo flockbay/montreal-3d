@@ -1,5 +1,5 @@
 // Visit the complete public route and compare a few stops with the procedural model.
-const { chromium } = require("playwright");
+const { open } = require("./browser.cjs");
 const { gunzipSync } = require("node:zlib");
 const { readFileSync } = require("node:fs");
 const assert = require("node:assert/strict");
@@ -98,11 +98,7 @@ async function tour(browser, width, height, from, to) {
 }
 (async () => {
   drawings = await stops();
-  const launch = () =>
-    chromium.launch({
-      executablePath: process.env.CHROMIUM,
-      args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
-    });
+  const launch = open;
   // Two visitors share the route, one on a phone and one at a desk. Each walks
   // it in legs with a browser of its own, so that memory stays bounded.
   const half = drawings.length >> 1;

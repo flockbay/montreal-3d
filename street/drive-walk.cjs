@@ -1,6 +1,6 @@
 // Takes a parked car, drives off, brakes and gets out, with keys and with thumbs.
 const assert = require("node:assert/strict");
-const { chromium } = require("playwright");
+const { open } = require("./browser.cjs");
 const site = process.argv[2] || "http://127.0.0.1:3000";
 
 async function run(browser, touch) {
@@ -69,10 +69,7 @@ async function run(browser, touch) {
   await context.close();
 }
 (async () => {
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM,
-    args: ["--use-angle=metal", "--enable-gpu"],
-  });
+  const browser = await open();
   await Promise.all([run(browser, false), run(browser, true)]);
   await browser.close();
 })().catch((e) => {

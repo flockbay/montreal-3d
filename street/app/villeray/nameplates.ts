@@ -7,7 +7,7 @@ export const plateParts = { emblem: 0.245, end: 0.07 } as const;
 /** The most room a name can take between the emblem and the free end. */
 export const longestName = plate.width - plateParts.emblem - plateParts.end;
 
-const ways = /^(Rue|Avenue|Boulevard|Place|Chemin|Ruelle)\s+(.*?)(?:\s+(Est|Ouest))?$/;
+const ways = /^(Rue|Avenue|Boulevard|Place|Chemin|Ruelle|Croissant|Allée|Terrasse|Montée|Cours|Cercle|Promenade|Impasse|Carré|Circuit|Côte|Passage)\s+(.*?)(?:\s+(Est|Ouest))?$/;
 const particle = /^(?:de l['’]|de la |des |du |de )/;
 
 /**

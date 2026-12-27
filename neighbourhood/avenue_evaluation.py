@@ -16,7 +16,7 @@ def cameras():
     jobs = {}
     for _, _, face, *_ in report.cal.inputs():
         k = face["address"][:4]
-        row = inventory[k]
+        row = inventory()[k]
         ids = [*row["review"], row["check"]]
         poses = np.array([projection.camera(read(files[i]))[0] for i in ids])
         positions = local(poses, face)
@@ -62,7 +62,7 @@ def inspect(drawings, records):
     results = {}
     for row in drawings:
         key = row["name"][:4]
-        validate(study[key], inventory[key])
+        validate(study[key], inventory()[key])
         report = evaluate(records[key]["plan"], row)
         if key in results:
             results[key]["errors"].extend(report["errors"])

@@ -1,5 +1,5 @@
 // Capture a blind comparison of the procedural and fitted streets in the real viewer.
-const { chromium } = require("playwright");
+const { open } = require("./browser.cjs");
 const assert = require("node:assert/strict");
 const { createHash, randomInt } = require("node:crypto");
 const { gunzipSync } = require("node:zlib");
@@ -116,10 +116,7 @@ async function capture(browser, planted) {
   writeFileSync(join(folder, "answer.json"), JSON.stringify(answer, null, 2));
 }
 (async () => {
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM,
-    args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
-  });
+  const browser = await open();
   try {
     await capture(browser, true);
     await capture(browser, false);

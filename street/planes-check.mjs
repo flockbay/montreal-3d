@@ -1,14 +1,10 @@
-import { createRequire } from "node:module";
+import { open } from "./browser.cjs";
 import { pathToFileURL } from "node:url";
 import { homedir } from "node:os";
 import assert from "node:assert/strict";
-const { chromium } = createRequire(import.meta.url)("playwright");
 const shape = process.argv.includes("--shape");
 const study = shape ? "Shape" : "Planes";
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM,
-  args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
-});
+const browser = await open();
 try {
   const page = await browser.newPage();
   const errors = [];

@@ -1,5 +1,6 @@
 // Browser regression against a built district with the municipal trial installed.
 const { chromium } = require("playwright");
+const { graphics } = require("./browser.cjs");
 const assert = require("node:assert/strict");
 const { mkdirSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
@@ -134,9 +135,7 @@ async function run() {
   mkdirSync(out, { recursive: true });
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM,
-    args: process.env.METAL
-      ? ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"]
-      : [],
+    args: process.env.METAL ? graphics : [],
   });
   try {
     for (const mobile of [false, true]) await check(browser, base, out, mobile);

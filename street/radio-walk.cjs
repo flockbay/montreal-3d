@@ -2,6 +2,7 @@
 // "stations" plays every station in Chrome and in WebKit, and says how far each one came.
 const assert = require("node:assert/strict");
 const { chromium, webkit } = require("playwright");
+const { graphics } = require("./browser.cjs");
 const [, , site = "http://127.0.0.1:3000", shots, ...only] = process.argv;
 const wanted = (name) => !only.length || only.includes(name);
 
@@ -228,7 +229,7 @@ async function every(browser, name) {
 
 (async () => {
   // Playwright's own Chromium cannot decode AAC. The Chrome that people use can.
-  const args = ["--use-angle=metal", "--enable-gpu", "--mute-audio"];
+  const args = [...graphics, "--mute-audio"];
   const browser = await chromium.launch({ channel: "chrome", args });
   if (wanted("desk")) await pad(browser);
   if (wanted("keys")) await keys(browser);

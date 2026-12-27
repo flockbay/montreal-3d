@@ -46,8 +46,9 @@ export const plainName = (name: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
-    .replace(/^(rue|avenue|av|boulevard|boul|chemin|place|autoroute)\s+/, "")
-    .replace(/\s+(est|ouest)$/, "")
+    .replace(/^(rue|avenue|av|boulevard|boul|chemin|ch|place|croissant|allee|terrasse|montee|ruelle|cours|cercle|promenade|impasse|carre|circuit|passage|autoroute)\s+/, "")
+    .replace(/^(\d+\w*) avenue\b/, "$1 av")
+    .replace(/\s+(est|ouest|nord|sud)$/, "")
     .replace(/^((de|la|le|l|du|des|d)\s+)+/, "")
     .replace(/ /g, "");
 

@@ -19,6 +19,7 @@ import shapely.ops
 
 from neighbourhood import area, clear_ways, cycle_lanes, seam
 from neighbourhood.area import E, N
+from neighbourhood.measure import lanes as lane_count
 
 PUBLIC = area.PUBLIC / "district"
 DRIVEN = {"residential", "tertiary", "secondary", "primary", "unclassified", "living_street"}
@@ -168,8 +169,7 @@ class Street:
     def __init__(self, line, tags, key):
         self.line, self.tags, self.key = line, tags, key
         self.name = tags.get("name", "")
-        way = tags.get("oneway")
-        self.oneway = {"yes": 1, "-1": -1}.get(way, 0)
+        self.oneway = int(tags.get("oneway") == "yes")
         self.main = tags["highway"] in ("primary", "secondary", "tertiary")
         self.s = np.arange(0, line.length + 1e-6, self.step)
         self.p = line.place(self.s)
@@ -210,8 +210,7 @@ class Street:
     def part(self, streets):
         """Finds where the kerb of a side belongs to a carriageway that runs along this one."""
         for other in streets:
-            if other is self:
-                continue
+            # A loop runs along itself, and its other arm is a carriageway like any other.
             line = sh.LineString(other.line.points)
             for side in (1, -1):
                 k = np.nan_to_num(self.kerb[side], nan=self.usual[side] or 0)
@@ -239,6 +238,15 @@ class Street:
             k = self.usual[side]
         d = self.line.heading(s)
         return self.line.place(s) + right_of(d) * side * (k - offset), d
+
+
+def along_traffic(way):
+    """The way with its points in the order in which cars drive along them, where they may drive one way only."""
+    if way["tags"].get("oneway") != "-1":
+        return way
+    other = {"left": "right", "right": "left", "forward": "backward", "backward": "forward"}
+    tags = {":".join(other.get(w, w) for w in key.split(":")): value for key, value in way["tags"].items()}
+    return way | {"nodes": way["nodes"][::-1], "track": way["track"][::-1], "tags": tags | {"oneway": "yes"}}
 
 
 def blocks(ways):
@@ -280,7 +288,7 @@ def blocks(ways):
                     break
                 done.add(follow[0])
                 if (other[0] == n) == front:
-                    if extra.get("oneway") in ("yes", "-1"):
+                    if extra.get("oneway") == "yes":
                         break
                     other, more = other[::-1], more[::-1]
                 if front:
@@ -563,7 +571,7 @@ def build(folder):
             continue
         row = dict(id=e["id"], nodes=e["nodes"], tags=t, track=track)
         if t["highway"] in DRIVEN:
-            ways.append(row)
+            ways.append(along_traffic(row))
         elif t.get("service") == "alley":
             lanes.append(row)
         elif t["highway"] == "service":
@@ -811,7 +819,7 @@ def build(folder):
         b = cross_edge(s, 1)
         if a is not None and b is not None and b - a > 25:
             a, b = lines.get(-1, a + 1), lines.get(1, b - 1)
-            count = int(s.tags.get("lanes", 0) or 0) if str(s.tags.get("lanes", "")).isdigit() else 0
+            count = lane_count(s.tags)
 
             def along(offset, wide, color, dash=0, gap=0):
                 t = a

@@ -12,8 +12,8 @@ class Evaluation(unittest.TestCase):
         from neighbourhood.avenue_audit import inventory
 
         shots = cameras()
-        self.assertEqual(set(shots), set(inventory))
-        for k, item in inventory.items():
+        self.assertEqual(set(shots), set(inventory()))
+        for k, item in inventory().items():
             self.assertEqual(list(shots[k]["eyes"]), [*item["review"], item["check"]])
             self.assertEqual(shots[k]["reserved"], item["check"])
             self.assertTrue(all(z > 0 for _, _, z in shots[k]["eyes"].values()))

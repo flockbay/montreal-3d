@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { open } from "./browser.cjs";
 import test from "node:test";
 import sharp from "sharp";
 
@@ -8,11 +8,7 @@ test(
   "trial window shader preserves highlight detail on both sides of the street",
   { skip: !base },
   async () => {
-    const { chromium } = createRequire(import.meta.url)("playwright");
-    const browser = await chromium.launch({
-      executablePath: process.env.CHROMIUM,
-      args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
-    });
+    const browser = await open();
     try {
       const page = await browser.newPage({
         viewport: { width: 1280, height: 820 },

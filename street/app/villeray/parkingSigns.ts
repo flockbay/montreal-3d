@@ -9,6 +9,8 @@ export type Design = {
 };
 export const plateWidth = 0.3;
 export const tallestPlate = 0.75;
+/** Rows of words that the tallest plate has room for. */
+const mostRows = 7;
 // Drawing units across a plate.
 export const plateUnits = 192;
 const black = "#1c1a1b",
@@ -90,7 +92,7 @@ export function plateDesign(record: string): Design {
   );
   let end = 0;
   const words = (part: string) => {
-    const rest = part.replace(/\bET\b/g, " ").replace(/\s+/g, " ").trim();
+    const rest = part.replace(/\bET\b/g, " ").replace(/\s+/g, " ").replace(/^[ ,;-]+|[ ,;-]+$/g, "");
     if (rest) wrap(rest).forEach((r) => add(r));
   };
   for (const match of text.matchAll(token)) {
@@ -118,6 +120,13 @@ export function plateDesign(record: string): Design {
       lines[i - 1].text += " " + lines[i].text;
       lines.splice(i, 1);
     }
+  }
+  // The longest messages keep their words in order on fewer and wider rows, with the time limit on its own.
+  while (lines.length > mostRows) {
+    const wide = (i: number) => lines[i].text.length + lines[i + 1].text.length;
+    let at = limit ? 1 : 0;
+    for (let i = at; i < lines.length - 1; i++) if (wide(i) < wide(at)) at = i;
+    lines.splice(at, 2, { text: `${lines[at].text} ${lines[at + 1].text}`, small: lines[at].small && lines[at + 1].small });
   }
   return {
     rule,

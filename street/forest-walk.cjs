@@ -1,11 +1,8 @@
-const { chromium } = require("playwright");
+const { open } = require("./browser.cjs");
 const assert = require("node:assert/strict");
 const base = process.argv[2];
 async function run() {
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM,
-    args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
-  });
+  const browser = await open();
   try {
     const page = await browser.newPage({
       viewport: { width: 390, height: 844 },

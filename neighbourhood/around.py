@@ -19,6 +19,8 @@ from pyproj import Transformer
 
 from neighbourhood import area
 from neighbourhood.area import E, N
+from neighbourhood.measure import lanes as lane_count
+from neighbourhood.measure import measure
 
 OUT = area.PUBLIC / "around"
 INNER = (-2048, -1792, 2048, 1792)
@@ -204,7 +206,7 @@ def raised_roads(path, floor, reach=(2300, 2300), deck=8.4, slope=0.05):
                 heapq.heappush(queue, (far + more, q))
     result = []
     for tags, line in rows:
-        lanes = int(tags.get("lanes", 1))
+        lanes = lane_count(tags) or 1
         width = 3.6 * lanes + (2.4 if lanes > 1 else 2.6)
         along = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]
         t = np.linspace(0, along[-1], max(2, math.ceil(along[-1] / 12) + 1))
@@ -216,18 +218,11 @@ def raised_roads(path, floor, reach=(2300, 2300), deck=8.4, slope=0.05):
     return result
 
 
-def number(text):
-    try:
-        return float(str(text).replace(",", ".").split()[0])
-    except (ValueError, IndexError):
-        return None
-
-
 def storey_height(tags, area):
     """Metres from tags when there are any, otherwise what a building of this size usually has."""
-    if tall := number(tags.get("height")):
+    if tall := measure(tags.get("height")):
         return min(tall, 330)
-    if levels := number(tags.get("building:levels")):
+    if levels := measure(tags.get("building:levels")):
         return 3.15 * min(levels, 75) + 1
     kind = tags.get("building")
     if kind in ("garage", "shed", "garages") or area < 45:

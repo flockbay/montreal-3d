@@ -2,7 +2,7 @@
 
     AREA=petite-patrie uv run --with geopandas --with rasterio python -m neighbourhood.extract
 
-`data/README.md` lists the sources and says how to read the result. Every feature that touches the
+Each function names its source in the city's portal. Every feature that touches the
 outline of the neighbourhood stays whole, so that a roof across the edge is not cut. The grids stop
 at the outline. `--out` writes somewhere else, for a comparison.
 """
@@ -23,6 +23,7 @@ from rasterio.windows import from_bounds
 
 from neighbourhood.area import DATA, MAP, QUARTIER
 from neighbourhood.city import fetch, fetch_borough
+from neighbourhood.quarters import outlines, published, quarter_of
 
 METRIC = 2950
 # The grid that city files without a note about it are in.
@@ -50,11 +51,15 @@ def inside(path):
 
 
 def outline(name):
-    areas = gp.read_file(fetch("quartiers-sociologiques", "quartiers-sociologiques.geojson"))
-    found = areas[areas["Q_sociologique"] == name]
-    if len(found) != 1:
-        raise SystemExit(f"{name} is not a neighbourhood of the city: {', '.join(sorted(areas['Q_sociologique']))}")
-    return found.to_crs(METRIC).reset_index(drop=True)
+    """The outline of a quarter, or of a part of one, with what the city notes about the quarter."""
+    known = outlines()
+    if name not in known:
+        raise SystemExit(f"{name} is not a neighbourhood of the city: {', '.join(sorted(known))}")
+    areas = gp.read_file(published())
+    found = areas[areas["Q_sociologique"] == quarter_of(name)].to_crs(METRIC).reset_index(drop=True)
+    if name not in set(areas["Q_sociologique"]):
+        found.geometry = [sh.multipolygons(sh.get_parts(known[name]))]
+    return found
 
 
 def repaired(shape):

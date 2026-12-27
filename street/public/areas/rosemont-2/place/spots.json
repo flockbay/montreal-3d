@@ -1,0 +1,24 @@
+{
+  "explore": [
+    {
+      "name": "Parc Étienne-Desmarteau",
+      "x": -295,
+      "z": -688,
+      "scale": 410
+    },
+    {
+      "name": "Parc Sainte-Bernadette",
+      "x": -913,
+      "z": -909,
+      "scale": 360
+    },
+    {
+      "name": "Parc André-Lavallée",
+      "x": 634,
+      "z": 106,
+      "scale": 340
+    }
+  ],
+  "also": [],
+  "about": []
+}

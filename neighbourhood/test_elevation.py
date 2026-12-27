@@ -1,3 +1,5 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 from affine import Affine
@@ -9,17 +11,34 @@ from neighbourhood import elevation as e
 
 
 class ElevationTest(unittest.TestCase):
-    def test_crop_covers_entire_district_and_is_aligned(self):
-        with rasterio.open("runs/lidar/quebec.jp2") as src, rasterio.open(
-            "data/ground.tif"
-        ) as target:
-            x0, y0, x1, y1 = e.covering_window(src, target.bounds)
-            self.assertTrue(all(n % 2 == 0 for n in (x0, y0, x1, y1)))
-            a = src.transform @ Affine.translation(x0, y0) @ Affine.scale(2)
-            self.assertAlmostEqual(a.a, 0.4)
-            crop = rasterio.transform.array_bounds((y1 - y0) // 2, (x1 - x0) // 2, a)
-            self.assertTrue(sh.box(*crop).covers(sh.box(*target.bounds)))
-            self.assertTrue(sh.box(*src.bounds).covers(sh.box(*crop)))
+    def test_the_picture_of_the_roofs_comes_from_the_photo_of_the_area(self):
+        with TemporaryDirectory() as folder:
+            photo, ground, dest = (Path(folder) / f"{n}.tif" for n in ("photo", "ground", "aerial"))
+            shades = np.add.outer(np.arange(500), np.arange(600)).astype("uint8")
+            look = dict(driver="GTiff", crs="EPSG:2950")
+            with rasterio.open(photo, "w", width=600, height=500, count=3, dtype="uint8", transform=Affine(0.2, 0, 1000, 0, -0.2, 2000), **look) as out:
+                out.write(np.stack([shades, shades, shades // 2]))
+            with rasterio.open(ground, "w", width=50, height=40, count=1, dtype="float32", transform=Affine(1, 0, 1020.3, 0, -1, 1980.7), **look) as out:
+                out.write(np.zeros((1, 40, 50), "f"))
+            e.extract_aerial(dest, photo, ground)
+            with rasterio.open(dest) as found, rasterio.open(ground) as area:
+                self.assertEqual(found.res, (0.4, 0.4))
+                self.assertTrue(sh.box(*found.bounds).covers(sh.box(*area.bounds)))
+                x, y = 1040.2, 1959.8
+                row, col = found.index(x, y)
+                with rasterio.open(photo) as src:
+                    v, u = src.index(x, y)
+                    wanted = src.read(1)[v // 2 * 2 : v // 2 * 2 + 2, u // 2 * 2 : u // 2 * 2 + 2].mean()
+                self.assertAlmostEqual(found.read(1)[row, col], wanted, delta=1)
+
+    def test_a_photo_that_misses_a_part_of_the_area_is_refused(self):
+        with TemporaryDirectory() as folder:
+            photo, ground = (Path(folder) / f"{n}.tif" for n in ("photo", "ground"))
+            for path, left in ((photo, 1000), (ground, 990)):
+                with rasterio.open(path, "w", driver="GTiff", crs="EPSG:2950", width=40, height=40, count=1, dtype="uint8", transform=Affine(1, 0, left, 0, -1, 2000)) as out:
+                    out.write(np.zeros((1, 40, 40), "uint8"))
+            with self.assertRaisesRegex(ValueError, "does not cover"):
+                e.extract_aerial(Path(folder) / "aerial.tif", photo, ground)
 
     def test_holdout_excludes_every_spot_from_same_roof(self):
         folds = e.fold_ids(np.arange(1, 4129))

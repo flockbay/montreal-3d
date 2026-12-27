@@ -145,9 +145,14 @@ test("names of streets agree however they are written", () => {
     ["Boul. Crémazie Ouest", "boulevard Crémazie Est"],
     ["Rue De La Roche", "De La Roche"],
     ["Rue L.-O.-David", "rue L.-O.-David"],
+    ["17e Av.", "17e avenue"],
+    ["1re Av.", "1re Avenue Nord"],
+    ["Ch. de la Côte-Sainte-Catherine", "chemin de la Côte-Sainte-Catherine"],
+    ["Croissant Robert", "croissant Robert"],
   ])
     assert.equal(plainName(a), plainName(b));
   assert.notEqual(plainName("Rue Saint-André"), plainName("Rue Saint-Denis"));
+  assert.notEqual(plainName("39e Rue"), plainName("39e Av."));
 });
 
 test("works beside a kerbed island end there, and close that side to cars", () => {
@@ -400,16 +405,19 @@ const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`district/${na
 const real = read("streetlife"),
   called = read("streets").names;
 const raised = covers(real.islands.map(([kerb]) => [kerb]));
-for (const [season, least] of [["summer", 60], ["winter", 6]])
+for (const season of ["summer", "winter"])
   test(`the ${season}'s real works stand in their streets, and the traffic keeps clear of them`, () => {
     const listed = JSON.parse(readFileSync(new URL(`place/${season}.json`, files)));
+    const known = streetNames(real.axes, called).plain;
     const { sites, left } = sitesOf(listed, real.axes, called, (x, z) => zone.away(x, z) < 0, (x, z, room) => onGround(x, z, room, (s) => s[season]), raised);
     for (const s of sites)
       for (let u = s.from; u <= s.to; u++)
         for (let d = s.inner + 0.2; d < s.outer; d += 0.4) assert.ok(!raised(...axisPoint(s.points, u, offOf(s, d))), s.id);
-    assert.ok(sites.length >= least, `${sites.length}`);
-    assert.ok(left.length < listed.permits.length * 0.2, `${left.length} left`);
-    const known = streetNames(real.axes, called).plain;
+    assert.ok(sites.length >= listed.permits.length * 0.6, `${sites.length} of ${listed.permits.length}`);
+    // What stands in an alley or on a street without a name here, such as a highway, stays out by design.
+    const stood = new Set(sites.flatMap((s) => s.permits.map(({ permit }) => permit.id)));
+    const lost = left.filter(({ permit }) => !stood.has(permit.id) && permit.impacts.some(({ street }) => known.includes(plainName(street))));
+    assert.ok(lost.length <= Math.max(1, listed.permits.length * 0.2), JSON.stringify(lost.map(({ permit, why }) => [permit.id, why])));
     for (const s of sites) for (const { impact } of s.permits) assert.equal(known[s.axis], plainName(impact.street));
     const works = sites.map((s) => layout(s, real.axes));
     const rules = passing(works);

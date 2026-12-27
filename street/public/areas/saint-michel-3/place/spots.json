@@ -1,0 +1,24 @@
+{
+  "explore": [
+    {
+      "name": "Parc François-Perrault",
+      "x": -14,
+      "z": 17,
+      "scale": 280
+    },
+    {
+      "name": "Parc Gary-Longhi",
+      "x": 110,
+      "z": -627,
+      "scale": 150
+    },
+    {
+      "name": "Sandro-Pertini",
+      "x": -21,
+      "z": 361,
+      "scale": 150
+    }
+  ],
+  "also": [],
+  "about": []
+}
