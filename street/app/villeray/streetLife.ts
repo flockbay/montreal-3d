@@ -212,7 +212,8 @@ export function streetLife(
         changed(true);
       })
       .catch((e) => {
-        if (!signal.aborted) console.warn("Street works unavailable", e);
+        // One that went away in the meantime needs none.
+        if (!signal.aborted && sides.has(side)) console.warn("Street works unavailable", e);
       });
   }
   const aside = (e: unknown) => {

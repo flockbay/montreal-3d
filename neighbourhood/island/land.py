@@ -170,11 +170,11 @@ def agreed(level, areas, corner):
 
 
 def profile(line, level, roads, corner, step=4, wide=88, wall=1.0):
-    """The height of a street along its middle, every `step` metres, as (metres, heights, bridges).
+    """The height of a street along its middle, every `step` metres, as (metres, heights).
 
     Only nodes on the roadway count where there are some, since the next one may lie on top of a wall. Where
     a bridge passes over the street the survey has its deck or its bank: a rise with a wall, shorter than
-    `wide`. The street goes on below it, from one end of each of the `bridges` to the other.
+    `wide`. The street goes on below it.
     """
     along = np.linspace(0, line.length, max(2, round(line.length / step) + 1))
     p = sh.get_coordinates(sh.line_interpolate_point(line, along))
@@ -189,22 +189,38 @@ def profile(line, level, roads, corner, step=4, wide=88, wall=1.0):
     many = min(len(high), round(wide / step))
     low = ndimage.grey_opening(high, many, mode="nearest") if many > 1 else high
     above, count = ndimage.label(high - low > 0.3)
-    jumps, bridges = np.abs(np.diff(high)), []
+    jumps = np.abs(np.diff(high))
     for k, (run,) in enumerate(ndimage.find_objects(above), 1):
         # A hill rises slowly and keeps its top.
         if jumps[max(0, run.start - 1) : run.stop].max(initial=0) > wall:
             high[run] = low[run]
-            bridges.append((along[run.start], along[run.stop - 1]))
-    return along, high, bridges
+    return along, high
 
 
-def below_bridges(level, roads, lines, widths, deep, corner, more=8):
-    """The roadway where a bridge hides it from the map of the city, and `more` metres at both ends."""
+def below_bridges(level, lines, widths, deep, roads, corner, longest=90, more=1, dip=1.5):
+    """The roadway where a bridge hides it from the map of the city: gaps in the roadways along a street,
+    with `more` metres at both ends. Where the ground dips in between, the street itself is the bridge."""
+    lines, widths = lines[~deep], widths[~deep]
+    line, road = sh.STRtree(roads).query(lines, predicate="intersects")
     pieces = []
-    for line, wide in zip(lines[~deep], widths[~deep]):
-        for a, b in profile(line, level, roads, corner)[2]:
-            pieces.append(sh.buffer(substring(line, a - more if a > more else 0, b + more), wide / 2, cap_style="flat"))
+    for k, own in zip(*grouped(line)):
+        gone = sh.get_parts(sh.difference(lines[k], sh.union_all(roads[road[own]])))
+        for gap in gone[(sh.length(gone) > 1) & (sh.length(gone) < longest)]:
+            a, b = sorted(sh.line_locate_point(lines[k], [sh.Point(gap.coords[0]), sh.Point(gap.coords[-1])]))
+            if a < 0.1 or b > lines[k].length - 0.1:
+                continue
+            along = np.linspace(a, b, max(3, round((b - a) / 4)))
+            p = sh.get_coordinates(sh.line_interpolate_point(lines[k], along))
+            high = height(level, p, corner)
+            if (np.linspace(high[0], high[-1], len(high)) - high).max() < dip:
+                pieces.append(sh.buffer(substring(lines[k], a - more, b + more), widths[k] / 2, cap_style="flat"))
     return np.array(pieces, object)
+
+
+def height(level, p, corner=(E + COL * NODE, N - ROW * NODE)):
+    """The ground at some places, given as east and north. `corner` is the place of the first node."""
+    u, v = (p[:, 0] - corner[0]) / NODE, (corner[1] - p[:, 1]) / NODE
+    return cv.remap(level, u.astype("f")[None], v.astype("f")[None], cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)[0]
 
 
 def beside_streets(level, roads, lines, widths, deep, corner, reach=NODE, play=0.5):
@@ -226,7 +242,7 @@ def beside_streets(level, roads, lines, widths, deep, corner, reach=NODE, play=0
     for k, own in zip(*grouped(line)):
         if deep[k]:
             continue
-        height[own] = np.interp(sh.line_locate_point(lines[k], spots[node[own]]), *profile(lines[k], level, roads, corner)[:2])
+        height[own] = np.interp(sh.line_locate_point(lines[k], spots[node[own]]), *profile(lines[k], level, roads, corner))
     # On a roadway the lowest street counts, and beside one the nearest.
     on = beyond <= 0
     order = np.lexsort((height, np.where(on & ~deep[line], -np.inf, beyond), node))
@@ -300,9 +316,9 @@ def relief():
     corner = FRAME.bounds[0:4:3]
     banks = (out - ZERO).astype("f")
     grounds, axes = kept("streets")
-    ways = banks, drawn(sh.from_wkb(grounds["road"])), *streets_of(axes), corner
-    out = beside_streets(*ways)
-    hidden = below_bridges(*ways)
+    roads, ways = sh.from_wkb(grounds["road"]), streets_of(axes)
+    out = beside_streets(banks, drawn(roads), *ways, corner)
+    hidden = below_bridges(out, *ways, roads, corner)
     banks, out = (np.round(agreed(level, published(), corner), 2).astype("f") for level in (banks, out))
     keep("relief", (out, wet, land))
     keep("banks", banks)
@@ -472,10 +488,6 @@ def lengths(points, longest=400):
 
 def raised():
     """Every bridge with its deck: motorways, streets, rails and paths."""
-    def height(level, p):
-        u, v = (p[:, 0] - E) / NODE - COL, (N - p[:, 1]) / NODE - ROW
-        return cv.remap(level, u.astype("f")[None], v.astype("f")[None], cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)[0]
-
     kinds = openmap.load()
     found = []
     for name in ("ways", "rails"):

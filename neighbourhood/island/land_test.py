@@ -65,17 +65,14 @@ class Land(unittest.TestCase):
         np.testing.assert_array_equal(found[:, :8], level[:, :8])
         np.testing.assert_array_equal(found[:, 13:], level[:, 13:])
 
-    def test_below_a_bridge_the_roadway_goes_on(self):
+    def test_below_a_bridge_the_roadway_goes_on_and_on_a_bridge_it_does_not(self):
+        lines, widths, deep = np.array([sh.LineString([(80, 0), (80, -320)])]), np.array([12.0]), np.array([False])
+        roads = np.array([sh.box(74, -140, 86, 0), sh.box(74, -320, 86, -180)])
         level = np.full((41, 21), 15, "f")
-        level[19:22] = 20
-        roads = np.zeros(level.shape, bool)
-        line = sh.LineString([(80, 0), (80, -320)])
-        (piece,) = land.below_bridges(level, roads, np.array([line]), np.array([12.0]), np.array([False]), (0, 0))
-        x0, y0, x1, y1 = piece.bounds
-        self.assertEqual((x0, x1), (74, 86))
-        # The bank reaches from y = -144 to -176, its slopes included.
-        self.assertTrue(-156 <= y1 <= -136 and -184 <= y0 <= -164, piece.bounds)
-        self.assertEqual(len(land.below_bridges(np.full((41, 21), 15, "f"), roads, np.array([line]), np.array([12.0]), np.array([False]), (0, 0))), 0)
+        (piece,) = land.below_bridges(level, lines, widths, deep, roads, (0, 0))
+        self.assertEqual(piece.bounds, (74, -181, 86, -139))
+        level[19:22] = 9
+        self.assertEqual(len(land.below_bridges(level, lines, widths, deep, roads, (0, 0))), 0)
 
     def test_a_hill_keeps_its_top_and_a_motorway_its_trench(self):
         x = np.arange(81) * 8.0
