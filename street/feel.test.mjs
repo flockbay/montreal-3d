@@ -9,6 +9,7 @@ import {
   speeds,
 } from "./app/villeray/driving/car.ts";
 import { follower } from "./app/villeray/driving/follower.ts";
+import { gazedAt } from "./app/villeray/driving/gaze.ts";
 import { gazed, stick } from "./app/villeray/driving/pad.ts";
 import { ride } from "./app/villeray/driving/ride.ts";
 import { suspension } from "./app/villeray/driving/suspension.ts";
@@ -188,6 +189,72 @@ const watch = (car, town = land(), portrait = false) => {
 };
 const looks = ({ eye, at }) =>
   Math.atan2(-(at[2] - eye[2]), at[0] - eye[0]) * degrees;
+const elevation = ({ eye, at }) =>
+  Math.atan2(at[1] - eye[1], Math.hypot(at[0] - eye[0], at[2] - eye[2])) * degrees;
+
+test("dragging up or down turns the view by the same angle at every street height", () => {
+  for (const y of [8, 0, 40, -6]) {
+    const heights = Array(nothing.length).fill(y * 100);
+    const town = drivenTown({ walk: [], road: [], junction: [], heights }, () => [], []);
+    for (const view of ["far", "near", "bonnet"]) {
+      for (const portrait of [false, true]) {
+        const car = rolling(10);
+        const camera = follower(car, 1.45, town);
+        camera.view = view;
+        const frame = () => {
+          car.x += car.vx / 60;
+          return camera.follow(1 / 60, [y, 0, 0], portrait, () => []);
+        };
+        const rest = elevation(frame());
+        for (const direction of [-1, 1]) {
+          const drag = direction * 0.8;
+          camera.look(...gazedAt(0, drag));
+          const shot = frame();
+          const angle = elevation(shot);
+          assert.ok(Math.abs(angle - rest + drag * degrees) < 0.01, `${view} at ${y} m: ${rest} to ${angle}`);
+          assert.ok(shot.eye[1] >= y + 0.5);
+          camera.look(0, -drag);
+          assert.ok(Math.abs(elevation(frame()) - rest) < 0.01);
+        }
+      }
+    }
+  }
+});
+
+test("the right stick looks up while driving and stops or reverses with the thumb", () => {
+  const { camera, after } = watch(rolling(10));
+  const push = (x, y) => {
+    const [across, down] = gazed(stick(x, y));
+    camera.lean(...gazedAt(-across, down));
+  };
+  push(0, -1);
+  const high = elevation(after(0.75));
+  assert.ok(high > 35, `${high} degrees above the horizon`);
+  push(0, 1);
+  assert.ok(elevation(after(1 / 60)) < high);
+  push(1, 0);
+  const right = after(0.4);
+  assert.ok(looks(right) < -30);
+  push(0, 0);
+  const still = after(0.5);
+  assert.ok(Math.abs(looks(still) - looks(right)) < 0.01);
+  assert.ok(Math.abs(elevation(still) - elevation(right)) < 0.01);
+  push(-1, 0);
+  assert.ok(looks(after(0.8)) > 30);
+});
+
+test("looking back turns the view round only while held", () => {
+  const { camera, after } = watch(rolling(0));
+  camera.look(0.5, -0.4);
+  const angled = after(0.1);
+  camera.behind(true);
+  const behind = after(0.1);
+  assert.ok(Math.abs(Math.abs(looks(behind) - looks(angled)) - 180) < 0.01);
+  camera.behind(false);
+  const back = after(0.1);
+  assert.ok(Math.abs(looks(back) - looks(angled)) < 0.01);
+  assert.ok(Math.abs(elevation(back) - elevation(angled)) < 0.01);
+});
 
 test("the whole back of a bus or a truck is in the picture, down to its bumper", () => {
   for (const [long, tall] of [[5.6, 2.83], [3.65, 3.3], [4.45, 3.1]]) {

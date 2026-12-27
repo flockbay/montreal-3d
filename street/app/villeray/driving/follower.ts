@@ -47,6 +47,16 @@ export const follows = {
 const sway = (t: number) =>
   0.6 * Math.sin(t) + 0.4 * Math.sin(t * 1.73 + 1.3);
 
+/** Aim from the eye so that the ground and obstacles can move it without steering it. */
+function aim(eye: Vec, facing: number, down: number): Vec {
+  const flat = 8 * Math.cos(down);
+  return [
+    eye[0] + Math.cos(facing) * flat,
+    eye[1] - Math.sin(down) * 8,
+    eye[2] - Math.sin(facing) * flat,
+  ];
+}
+
 /** The camera of someone who drives. */
 export function follower(me: Driven, tall: number, town: Roads) {
   let view: View = "far",
@@ -58,10 +68,7 @@ export function follower(me: Driven, tall: number, town: Roads) {
     tilt = 0,
     // Seconds driven since the driver last turned it.
     idle = Infinity,
-    // How far a stick is pushed, and how fast that turns the camera.
-    held: [aside: number, up: number] | undefined,
-    aside = 0,
-    up = 0,
+    held: [left: number, down: number] | undefined,
     behind = false,
     backing = 0,
     trauma = 0,
@@ -73,21 +80,20 @@ export function follower(me: Driven, tall: number, town: Roads) {
     lift = spring(0, 5, 1);
   let height: number | undefined;
   const long = me.long;
-  const turnBy = (left: number, higher: number) => {
+  const turnBy = (left: number, down: number) => {
     way = turnBetween(0, way + left);
     glance = between(glance + left, -2.6, 2.6);
-    tilt = between(tilt + higher, -0.25, 0.95);
+    tilt = between(tilt + down, -1.2, 1.2);
+    turning = 0;
+    idle = 0;
   };
   /** Turns it by hand, or after the car. */
   function swing(dt: number, along: number, pace: number) {
-    const [toSide, toUp] = held ?? [0, 0];
-    // It gathers speed under the thumb and stops soon after.
-    const soon = ease(held ? 9 : 20, dt);
-    aside += (toSide * follows.aside - aside) * soon;
-    up += (toUp * follows.up - up) * soon;
-    turnBy(aside * dt, up * dt);
-    if (held) idle = 0;
-    else if (pace > 1.5) idle += dt;
+    if (held) {
+      turnBy(held[0] * follows.aside * dt, held[1] * follows.up * dt);
+      return;
+    }
+    if (pace > 1.5) idle += dt;
     const free = smooth(follows.stay, follows.stay + follows.again, idle);
     const strength = free * smooth(follows.from, follows.to, pace);
     const steps = Math.max(1, Math.ceil(dt * 120)),
@@ -123,15 +129,11 @@ export function follower(me: Driven, tall: number, town: Roads) {
     set calm(on: boolean) {
       calm = on;
     },
-    /** Turns the camera, in radians to the left and upwards. It stays there for a while. */
-    look(left: number, higher: number) {
-      turnBy(left, higher);
-      turning = 0;
-      idle = 0;
-    },
-    /** Goes on turning for as long as a stick is pushed, from -1 to 1 to the left and upwards. */
-    lean(left: number, higher: number) {
-      held = left || higher ? [left, higher] : undefined;
+    /** Turns the camera in radians to the left and down, then holds that view for a while. */
+    look: turnBy,
+    /** Goes on turning for as long as a stick is pushed, from -1 to 1 to the left and down. */
+    lean(left: number, down: number) {
+      held = left || down ? [left, down] : undefined;
     },
     /** Looks back for as long as it is asked to. */
     behind(on: boolean) {
@@ -186,10 +188,10 @@ export function follower(me: Driven, tall: number, town: Roads) {
           y + h + place * pitch + jolt(1) * 0.02,
           me.z + s * place,
         ];
-        const down = pitch * 0.55 * Math.cos(glance) - 0.035 - tilt * 0.5 + jolt(2) * 0.012;
+        const down = Math.atan(0.035 - pitch * 0.55 * Math.cos(glance)) + tilt - jolt(2) * 0.012;
         return {
           eye,
-          at: [eye[0] + Math.cos(nose) * 8, eye[1] + down * 8, eye[2] - Math.sin(nose) * 8],
+          at: aim(eye, nose, down),
           lens: (portrait ? 74 : 56) + 9 * wide.follow(rush, dt),
           lean: -roll * 0.6 * Math.cos(glance) + jolt(3) * 0.01,
         };
@@ -201,7 +203,9 @@ export function follower(me: Driven, tall: number, town: Roads) {
       const far =
         back + long + Math.max(0, tall - 1.9) * 2.4 + pace * 0.03 + pull.follow(between(me.pull[0] * 0.1, -0.7, 0.75), dt);
       const rise = tall + (near ? 0.42 : portrait ? 1.05 : 0.72) + Math.max(0, long - 2.6) * 0.15;
-      const flat = far * Math.cos(between(tilt, 0, 1.2) * 0.9);
+      // Swing over the car to look down. Looking up keeps the eye behind the bumper.
+      const flat = far * Math.cos(Math.max(0, tilt));
+      const high = rise + Math.sin(tilt) * (tilt < 0 ? rise - 0.8 : far);
       const spot = town.solid.clear(
         me.x - Math.cos(facing) * flat,
         me.z + Math.sin(facing) * flat,
@@ -220,27 +224,20 @@ export function follower(me: Driven, tall: number, town: Roads) {
         const p = Math.abs((x - u) * c + (z - v) * s) - l,
           q = Math.abs((z - v) * c - (x - u) * s) - w;
         const inside = 1 - smooth(0.3, 1.5, Math.max(p, q));
-        over = Math.max(over, inside * (top + 0.4 - rise));
+        over = Math.max(over, inside * (top + 0.4 - high));
       }
       height = height === undefined ? y : height + (y - height) * ease(9, dt);
-      const above = height + rise + lift.follow(Math.max(over, (1 - share) * 1.3), dt);
+      const above = height + high + lift.follow(Math.max(over, (1 - share) * 1.3), dt);
       const eye: Vec = [
         x,
-        Math.max(town.level(x, z) + 0.5, above + Math.sin(tilt) * far) + jolt(1) * 0.05,
+        Math.max(town.level(x, z) + 0.5, above) + jolt(1) * 0.05,
         z,
       ];
       // Level enough for the horizon to stand above the roof of the car.
       const slope = portrait ? 0.15 : near ? 0.055 : 0.07;
-      const reach = 3;
-      const fix = height + rise - (far + reach) * slope;
-      const down = fix + (tall * 0.6 - fix + 0.3) * smooth(0, 0.5, Math.abs(tilt));
       return {
         eye,
-        at: [
-          me.x + Math.cos(facing) * reach,
-          down + jolt(2) * 0.09,
-          me.z - Math.sin(facing) * reach,
-        ],
+        at: aim(eye, facing, Math.atan(slope) + tilt - jolt(2) * 0.009),
         lens: (portrait ? 66 : near ? 56 : 51) + (portrait ? 11 : 15) * wide.follow(rush, dt),
         lean: jolt(3) * 0.014,
       };
