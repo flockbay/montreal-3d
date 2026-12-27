@@ -547,7 +547,7 @@ export function dressing(tile: Tile, plan: Plan, { cars = true } = {}): Shape {
     }
   }
 
-  fronts(pieces, tile, plan, road, walk, level);
+  fronts(pieces, tile, plan, road, walk, level, here);
   return pieces.shape();
 }
 
@@ -596,6 +596,7 @@ function fronts(
   road: Area,
   walk: Area,
   level: (x: number, z: number) => number,
+  here: (x: number, z: number) => boolean,
 ) {
   let ring = 0,
     corner = 0;
@@ -629,10 +630,11 @@ function fronts(
       // Out of the wall, and along it to the right of who comes out.
       const [ox, oz] = [-(bz - az) / long, (bx - ax) / long];
       const [mx, mz] = [(ax + bx) / 2, (az + bz) / 2];
-      /** Whether neither a sidewalk nor a roadway lies so far before the wall, and so far to the right of its middle. */
+      /** Whether neither a sidewalk nor a roadway lies so far before the wall, and so far to the right of its middle.
+       * Nobody knows beyond the edge of the tile. */
       const free = (out: number, right = 0) => {
         const [x, z] = [mx + ox * out - oz * right, mz + oz * out + ox * right];
-        return !road.holds(x, z) && !walk.holds(x, z);
+        return here(x, z) && !road.holds(x, z) && !walk.holds(x, z);
       };
       pieces.of(tile.home[i], tile.touch[i]);
       if (!free(1)) continue;

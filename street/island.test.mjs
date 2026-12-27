@@ -188,6 +188,13 @@ test("no balcony hangs over the sidewalk or right beside it", () => {
   for (const room of [2, 8, 11, 13, 16, 20]) assert.equal(rails(room), 0, `${room} dm`);
 });
 
+test("a wall that looks out over the edge of its tile has no balcony, as the next tile holds the street there", () => {
+  // The south walls of houses of rent, one well within the tile and one half a metre from its edge.
+  const rails = (z) => placesOf(dressing(street({ axisPoints: new Uint16Array(), kind: Uint8Array.of(kinds.indexOf("walkup")), x: Int16Array.of(1000, 1200, 1200, 1000), z: Int16Array.of(z, z, z - 150, z - 150) }), near), (s) => s === stuffs.rail).length;
+  assert.ok(rails(3000) > 0);
+  assert.equal(rails(5115), 0);
+});
+
 test("what stands along the streets steps aside with the quarter it stands in", () => {
   const shape = dressing(street(), near);
   // The example's eastern half is quarter 5.
