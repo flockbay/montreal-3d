@@ -19,6 +19,7 @@ import { mostFallen } from "./bustle/mishaps";
 import { gathered, usual, type Bustle, type StreetsHere } from "./bustle/bustle";
 import { bicycles, type Ridden } from "./bustle/bicycles";
 import { mostOwn } from "./onfoot/bicyclist";
+import { busService } from "./bustle/busTimes";
 import { busSigns } from "./bustle/busSigns";
 import { busLines, type BusLine, type LinesFile } from "./bustle/lines";
 import { blind, walkLeft } from "./bustle/lights";
@@ -236,12 +237,20 @@ export function streetLife(
   /** The streets that are being worked out, and whether they changed since that began. */
   let laying: Promise<void> | undefined,
     stale = false;
-  /** The ways of the city's bus lines, once someone plays. Without them buses go where they like. */
+  /** Routes load when play begins. Each nearby line brings its own schedule. */
   let lines: readonly BusLine[] | undefined;
   const findLines = async () => {
     try {
       const file: LinesFile | undefined = await perhaps("/map/buses.bin", signal);
       lines = file ? busLines(file) : [];
+      if (file) many.service = busService(file.calendar, async (number) => {
+        try {
+          return (await perhaps(`/map/times/${number}.bin`, signal)) ?? [];
+        } catch (e) {
+          if (!signal.aborted) console.warn("Bus timetable unavailable", number, e);
+          return [];
+        }
+      });
     } catch (e) {
       signal.throwIfAborted();
       lines = [];
@@ -703,7 +712,8 @@ export function streetLife(
     /** Whether some of that light is still missing. */
     unlit: () => lit.waiting(),
     /** Fewer people and cars are about late at night. */
-    keepHours(hour: number) {
+    keepHours(hour: number, day: number) {
+      many.now = day * 86400 + Math.floor(hour * 3600);
       oclock = hour;
       // Crews are out of sight at some metres beyond where they are drawn.
       const seen = (x: number, z: number) => Math.hypot(x - eye.x, z - eye.z) < workersFar && Boolean(sight?.sees(x, ground(x, z) + 1, z, 1));

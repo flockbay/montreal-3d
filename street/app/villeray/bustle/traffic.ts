@@ -1,4 +1,5 @@
 import { upright, type Balance } from "./cyclist.ts";
+import { callsAt, type Trip } from "./busTimes.ts";
 import { nextOnLine, type LinesHere, type Served } from "./lines.ts";
 import { liking } from "./routes.ts";
 import type { Point } from "../geo.ts";
@@ -71,6 +72,7 @@ export type Mover = {
   heading: number;
   /** Which bus line it serves, and how far along it is. Without one it goes where the driver likes. */
   line?: Served;
+  trip?: Trip;
   /** Which stop of its lane it left last, and how long it has stood at the next one. */
   called?: number;
   boarding?: number;
@@ -461,7 +463,11 @@ export function traffic(
       }
     }
     if (m.line && m.leg.lane) {
-      const stop = halts?.get(m.leg.lane)?.find((s) => s > (m.called ?? m.s + m.long * 0.5));
+      const { lane } = m.leg;
+      const here = lines?.get(lane)?.find((call) => call.line === m.line!.line);
+      const stop = halts?.get(lane)?.find((s) =>
+        s > (m.called ?? m.s + m.long * 0.5) && (!m.trip || (here && callsAt(m.trip, here.s + s))),
+      );
       const far = stop === undefined ? Infinity : stop - m.s - m.long;
       if (far < m.pace ** 2 / (2 * habit.brake) + 9) {
         if (m.pace < 0.25 && far < 1.5) m.boarding = (m.boarding ?? 0) + dt;

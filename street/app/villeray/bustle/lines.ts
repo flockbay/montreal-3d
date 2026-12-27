@@ -1,23 +1,24 @@
+import type { Calendar } from "./busTimes.ts";
 import type { Chore } from "../chores.ts";
 import type { Point } from "../geo.ts";
 import { headingAt, path, pointAt, turnBetween, type Path } from "./path.ts";
 import type { Lane, Turning } from "./streets.ts";
 
 /** One way that a bus line takes through the city. */
-export type BusLine = { number: string; name: string; way: Path };
+export type BusLine = { index: number; number: string; name: string; way: Path };
 /** The file of the lines: rows of a number, a name, a direction, and a first place with the steps from there. */
-export type LinesFile = { lines: [number: string, name: string, sign: string, corners: number[]][] };
+export type LinesFile = { calendar: Calendar; lines: [number: string, name: string, sign: string, corners: number[]][] };
 /** Where a lane lies on the way of a line, in metres from its start. */
 export type Served = { line: BusLine; s: number };
 export type LinesHere = ReadonlyMap<Lane, readonly Served[]>;
 
 /** The lines of a file, seen from the middle of a map that lies somewhere in the city. */
 export function busLines({ lines }: LinesFile, [x0, z0]: Point = [0, 0]): BusLine[] {
-  return lines.map(([number, name, , corners]) => {
+  return lines.map(([number, name, , corners], index) => {
     let [x, z] = [-x0, -z0];
     const points: Point[] = [];
     for (let i = 0; i < corners.length; i += 2) points.push([(x += corners[i]), (z += corners[i + 1])]);
-    return { number, name, way: path(points) };
+    return { index, number, name, way: path(points) };
   });
 }
 

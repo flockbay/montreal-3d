@@ -18,6 +18,7 @@ import shapely as sh
 from pyproj import Transformer
 
 from neighbourhood.area import CITY, ROOT
+from neighbourhood.bus_times import buses
 
 # The middle of the first map, which every other one lies around.
 ORIGIN = 295300, 5045000
@@ -202,7 +203,7 @@ def build(city, water_file):
             "stations": timetable.stations(),
         },
     )
-    write("buses.bin", {"lines": [[route, timetable.routes[route]["route_long_name"], sign, corners] for route, _, sign, corners in timetable.ways("3")]})
+    write("buses.bin", buses(timetable, OUT / "times", flat, FINE))
 
 
 if __name__ == "__main__":

@@ -79,7 +79,7 @@ It needs numpy, scipy, shapely, pyproj, rasterio, opencv and Pillow in that Pyth
 | Boundary, roofs, spot heights, roads, sidewalks, parks, trees, surface, ground and canopy grids | `extract.py`, from the city's portal. Each function there says its rule. |
 | Assessment units, establishments, parking signs, cycling network, hydrants, sewers, traffic lights, green lanes | Fetched from the portal by the step that reads them, one file at a time and ten seconds apart |
 | Streets, paths, poles, playgrounds, the city around | `gather.py`, from OpenStreetMap |
-| Bus lines | `gather.py`, from the STM's timetable. `city_map.py` keeps the way of every line on the island in `public/map/buses.bin` |
+| Bus lines | `gather.py`, from the STM's timetable. `city_map.py` writes the routes and service calendar to `public/map/buses.bin` and stop times by line to `public/map/times/`. The game uses Montréal dates and the in-game clock. Beyond the calendar it repeats the nearest matching weekday |
 | Billboards | `public/ads/places.json`, by hand from OpenStreetMap (`advertising=billboard`), in metres of the map. `billboards.ts` adds more over the shops |
 | Chain shops and well-known shops | By hand: `chains.ts` and `emblems.ts` hold their fronts, `chains/` draws their signs (`node chains/print.cjs emblems` for original drawings, `map.sh` for the chain sheets whose source logos stay with their owners). A shop is found by its name in the city's survey, so it gets its front in any area |
 | Traffic signs that photos show | `gather.py`, from Mapillary, with a key in `MAPILLARY_KEY`. Without one the area has none of these signs |

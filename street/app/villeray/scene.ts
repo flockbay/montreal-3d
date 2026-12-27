@@ -511,7 +511,7 @@ export async function start(
   let minute = "";
   /** Tells the page the time in the streets, each minute of it. */
   function tellHour() {
-    life.keepHours(day.clock.hour);
+    life.keepHours(day.clock.hour, day.clock.day);
     const now = clockFace(day.clock.hour) + day.clock.still;
     if (now === minute) return;
     minute = now;

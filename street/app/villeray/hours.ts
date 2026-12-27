@@ -52,19 +52,29 @@ export const heightOf = ([, y]: readonly number[]) => (asin(Math.max(-1, Math.mi
 
 const round = (hour: number) => ((hour % 24) + 24) % 24;
 /** The clock of the streets. While it runs, a minute is an hour. */
-export function gameClock(hour: number) {
+export function gameClock(hour: number, start = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(start);
+  const local = Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)]));
+  let day = Date.UTC(local.year, local.month - 1, local.day) / 86400000;
   let now = round(hour);
   return {
     /** Stands still, whoever plays. */
     still: false,
+    get day() {
+      return day;
+    },
     get hour() {
       return now;
     },
     set hour(to: number) {
+      day += Math.floor(to / 24);
       now = round(to);
     },
     advance(seconds: number) {
-      if (!this.still) now = round(now + seconds / 60);
+      if (this.still) return;
+      const next = now + seconds / 60;
+      day += Math.floor(next / 24);
+      now = round(next);
     },
   };
 }

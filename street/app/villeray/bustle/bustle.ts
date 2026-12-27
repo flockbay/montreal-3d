@@ -9,7 +9,8 @@ import type { Shape } from "./folk.ts";
 import { driverOf } from "./drivers.ts";
 import { gear, type Ridden } from "./bicycles.ts";
 import type { Signal } from "./lights.ts";
-import { linesAlong, type BusLine } from "./lines.ts";
+import type { BusService, Trip } from "./busTimes.ts";
+import { linesAlong, type BusLine, type Served } from "./lines.ts";
 import { busLanes, isBus, suits } from "./routes.ts";
 import { footways, onWay, type Footway } from "./footways.ts";
 import { pointAt, turnBetween } from "./path.ts";
@@ -27,7 +28,16 @@ type Known = Pick<Shape, "name" | "light" | "joints">;
 
 type Sees = (x: number, y: number, z: number, radius: number) => boolean;
 /** How many go about at once around the viewer. Read again and again, so they may change with the hour. */
-export type Bustling = { cars: number; bicycles: number; people: number; /** Late at night, when some have had a few drinks. */ late?: boolean };
+export type Bustling = {
+  cars: number;
+  bicycles: number;
+  people: number;
+  /** Late at night, when some have had a few drinks. */
+  late?: boolean;
+  service?: BusService;
+  /** Seconds on the local service calendar. */
+  now?: number;
+};
 export const usual = (phone: boolean): Bustling =>
   phone
     ? { cars: 26, bicycles: 6, people: 26 }
@@ -137,6 +147,11 @@ export function* gathered(
     );
     const halts = yield* busLanes(network.lanes, plan.buses),
       along = yield* linesAlong(network.lanes, plan.lines ?? []);
+    if (many.service) {
+      const routes = new Set<string>();
+      for (const calls of along.values()) for (const { line } of calls) routes.add(line.number);
+      for (const number of routes) void many.service.load(number);
+    }
     return { plan, taken, network: Object.assign(network, { lines: along, halts }), ways, served: along.size ? along : halts };
   }
   let streets = yield* laidOut(plan, works);
@@ -226,6 +241,9 @@ export function* gathered(
     const { lane } = found;
     const line = kind === "car" ? lane.drive : lane.ride;
     const s = 4 + luck() * (line.long - 10);
+    return placeOn(lane, line, s, x, z, sees);
+  }
+  function placeOn(lane: Lane, line: Lane["drive"], s: number, x: number, z: number, sees: Sees | undefined) {
     const [u, v] = pointAt(line, s);
     const away = Math.hypot(u - x, v - z);
     if (away > drivers || away < (sees ? 60 : 13)) return;
@@ -331,29 +349,60 @@ export function* gathered(
       }),
     );
   }
+  let lastDispatch: number | undefined;
   let nextSlot = 0,
     beat = 1;
 
   function populate(x: number, z: number, sees: Sees | undefined) {
     const tries = sees ? 3 : 700;
     const sizeOf = (n: number) => fleet.halves[Math.floor(fleet.row(n)[4])];
-    let inService = [...going.values()].filter((m) => m.line).length;
-    for (let k = 0; k < tries && going.size + Math.min(8, standing) < many.cars && spare.length; k++) {
-      const place = placeFor("car", x, z, sees);
-      if (!place) continue;
-      // Where a line passes, its buses come before other cars.
-      const waited = inService < 2 && streets.network.lines.has(place.lane) ? spare.findIndex((n) => isBus(sizeOf(n))) : -1;
-      const next = waited < 0 ? Math.floor(luck() * spare.length) : waited;
-      if (!suits(sizeOf(spare[next]), place.lane, streets.served)) continue;
+    function drive(next: number, lane: Lane, s: number, served?: Served, trip?: Trip) {
       const [n] = spare.splice(next, 1);
       const row = fleet.row(n);
-      const calls = isBus(sizeOf(n)) ? streets.network.lines.get(place.lane) : undefined;
-      const m = cars.add("car", n, sizeOf(n), place.lane, place.s, undefined, calls?.[Math.floor(luck() * calls.length)]);
+      const m = cars.add("car", n, sizeOf(n), lane, s, undefined, served);
+      m.trip = trip;
       going.set(n, m);
-      if (m.line) inService++;
       row[1] = town.level(m.x, m.z);
       row[6] = row[7] = 0;
       seat(m, 1);
+    }
+    const { service, now } = many;
+    if (service && now !== undefined) {
+      // A clock jump can put the same trip on the other side of the city.
+      const jumped = lastDispatch !== undefined && (now < lastDispatch || now - lastDispatch > 60);
+      lastDispatch = now;
+      const running = new Set<number>();
+      for (const m of going.values()) {
+        if (!m.trip || !m.line) continue;
+        if (jumped || now < m.trip.start || now > m.trip.end) m.line = undefined;
+        else running.add(m.line.line.index);
+      }
+      // A scheduled bus can enter even when the overnight car quota is already full.
+      dispatch: for (const { lane } of lanes) {
+        for (const call of streets.network.lines.get(lane) ?? []) {
+          if (running.size >= 2) break dispatch;
+          if (running.has(call.line.index)) continue;
+          for (const { trip, s } of service.at(call.line, now)) {
+            const along = s - call.s;
+            if (along < -6 || along > lane.drive.long + 6) continue;
+            const place = placeOn(lane, lane.drive, Math.max(6, Math.min(lane.drive.long - 6, along)), x, z, sees);
+            if (!place) continue;
+            const next = spare.findIndex((n) => isBus(sizeOf(n)));
+            if (next < 0) break dispatch;
+            drive(next, lane, place.s, call, trip);
+            running.add(call.line.index);
+            break;
+          }
+        }
+      }
+    }
+    for (let k = 0; k < tries && going.size + Math.min(8, standing) < many.cars && spare.length; k++) {
+      const place = placeFor("car", x, z, sees);
+      if (!place) continue;
+      const next = Math.floor(luck() * spare.length);
+      const size = sizeOf(spare[next]);
+      if (isBus(size) || !suits(size, place.lane, streets.served)) continue;
+      drive(next, place.lane, place.s);
     }
     if (!shapes) return;
     const riders = Math.round(many.bicycles * (winter() ? 0.3 : 1));
