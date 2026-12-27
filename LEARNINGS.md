@@ -4,6 +4,35 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="two-batches-of-petite-patrie"></a>
+## 2026-12-26 | How many of the first 633 homes read in La Petite-Patrie are good enough to show?
+
+**Question.** Batches b01 (avenue Christophe-Colomb) and b02 (De Chateaubriand and part of De Gaspé) were read by Sonnet. Which of their drawings go on the map, and what do they change around them?
+
+**Inputs.** 633 homes with Mapillary photos. The rules of 94449a3. The published map as the version to beat.
+
+**Method.** All homes that passed the checks were drawn and photographed from the sidewalk. Sonnet looked four times at each drawing beside its photo, and one "not my home" was enough to leave it out. The 150 homes whose roof changed when the refused ones left were photographed and judged again. A sample was judged blind against the published map, in both orders.
+
+**Outcome.**
+
+| | homes |
+|---|---|
+| read | 633 |
+| passed the automatic checks | 571 |
+| drawn and judged | 568 |
+| **on the map** | **466** |
+| refused beside the photo | 102: roof line, cornice, gable or dormers 28, stairs 24, doors and windows 23, porches and balconies 19, materials and ground floors 8 |
+
+Of 60 accepted homes drawn at random, all 60 were closer to the photo than the published front, and no published front was sound. The rules of 94449a3 brought the refused of b01 from 61 of 250 to 35 of 251. In the second look 6 of 150 homes got two votes against them that they did not get in the first: all 6 were closer than the published front, so they stay.
+
+The area's files grow from 20.0 to 24.3 MB, but a visitor loads homes by square: 23 KB more at the start, and the largest square is 164 KB (278 KB in Villeray).
+
+**Counterexamples.** The homes read here also lend to the plain ones around them. One with a rail through its handrail and a step in its porch passed both on to 48 others. `homes.mjs` lends no such drawing now, as it already did for those of Villeray. The credits of the 27 homes drawn before were lost when others joined them, and stay now.
+
+**Limitations.** Plain homes borrow differently and are no better for it: of 50 on avenue De Lorimier 17 came closer to their photo, 19 less close and 14 stayed even. Three more poles stand in an invented rear gallery (`leftovers.mjs`), and 15 more borrowed porches reach into the building beside them (26, from 11). One reviewer model both read and judged.
+
+**Next test.** Draw the refused homes again with the second set of rules for stairs, terrace doors and unseen ends.
+
 <a id="cloud-build"></a>
 ## 2026-12-26 | Does a neighbourhood build on a cloud machine, and what breaks there?
 
