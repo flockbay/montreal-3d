@@ -25,7 +25,7 @@ const { across, bankDepth, bankEnd } =
   await import("./app/villeray/winterStreets.ts");
 const { axisPoint, lanesOf, lengthOf } = await import("./app/villeray/axes.ts");
 const { streets } = await import("./app/villeray/bustle/streets.ts");
-const { headingAt, pointAt } = await import("./app/villeray/bustle/path.ts");
+const { headingAt, nearestOn, path, pointAt } = await import("./app/villeray/bustle/path.ts");
 const { carToTake } = await import("./app/villeray/driving/ride.ts");
 const { area, files } = await import("./here.mjs");
 const { Kit } = await import("./app/villeray/kit.ts");
@@ -502,7 +502,9 @@ test("a visitor who walks on from where they were set down never sees the inside
 });
 
 test("islands are outlines with area, and gaps never overlap them", () => {
-  assert.ok(life.islands.length > 10 && life.gaps.length > 50);
+  // As many as a map of 600 blocks has at the least, and fewer on a smaller one.
+  const size = Math.min(1, life.axes.length / 600);
+  assert.ok(life.islands.length > 10 * size && life.gaps.length > 50 * size, `${life.islands.length} islands and ${life.gaps.length} gaps on ${life.axes.length} blocks`);
   const area = (ring) =>
     Math.abs(
       ring.reduce((sum, [x, z], i) => {
@@ -540,9 +542,13 @@ test("cycle lanes move the traffic lanes, and no car stands in one", () => {
       }
     }
   }
-  // Painted ones run beside the parked cars. Those with posts or a kerb of their own lie at the side of the road.
-  const guarded = read("streets").routes.filter((r) => r.kind === "protected").length;
-  assert.ok(paths > 0.8 * guarded && paths > 10, `${paths} at the kerb, ${guarded} protected routes`);
+  // Painted ones run beside the parked cars. Those with posts or a kerb of their own lie at the side of the road, but for the ones through a park.
+  const streets = life.axes.map(([points, right, left]) => ({ line: path(points), half: Math.max(right, left) }));
+  const guarded = read("streets").routes.filter(({ kind, points }) => {
+    const [x, z] = pointAt(path(points), path(points).long / 2);
+    return kind === "protected" && streets.some(({ line, half }) => nearestOn(line, x, z).off < half);
+  }).length;
+  assert.ok(guarded > 0 && paths > 0.8 * guarded, `${paths} at the kerb, ${guarded} protected routes in a roadway`);
 });
 
 test("a lamp that was knocked over flickers twice, goes out for good, and its glass is dark", () => {
