@@ -18,6 +18,7 @@ import { gathered, usual, type Bustle, type StreetsHere } from "./bustle/bustle"
 import { bicycles } from "./bustle/bicycles";
 import { blind, walkLeft } from "./bustle/lights";
 import type { Round } from "./bustle/traffic";
+import { leavesCentre, streetsAround } from "./bustle/trafficArea";
 import type { Passer } from "./driving/passing";
 import { crowd, type Crowd } from "./bustle/crowd";
 import { company, hero, type Company, type Dress, type Hero, type Person } from "./bustle/folk";
@@ -239,24 +240,29 @@ export function streetLife(
       )
       .map((side) => side.slug + (worked.get(side) ?? 0))
       .join(" ");
-  /** The streets of all parts that are up, as one city. */
-  function streetsHere() {
+  // The centre whose lanes are ready, even as the next ones come up.
+  let centre = { x: Infinity, z: Infinity };
+  function streetsHere(x: number, z: number) {
     const lives = [...sides].filter(({ life }) => life);
     const all = <K extends Exclude<keyof StreetsHere, "beside">>(key: K) => lives.flatMap(({ life }) => life![key] as unknown[]) as unknown as StreetsHere[K];
-    const plan: StreetsHere = { axes: all("axes"), signals: all("signals"), stops: all("stops"), crosswalks: all("crosswalks"), buses: all("buses"), islands: all("islands") };
-    plan.beside = plan.axes.map(([points]) => besides(points, lives));
+    const city: StreetsHere = { axes: all("axes"), signals: all("signals"), stops: all("stops"), crosswalks: all("crosswalks"), buses: all("buses"), islands: all("islands") };
     const nothing = { takes: () => false, at: () => false, shut: () => false, barred: () => false };
-    return { plan, works: together(lives.map(({ life, yards }) => ({ works: yards?.passing() ?? nothing, streets: life!.axes.length }))) };
+    const works = together(lives.map(({ life, yards }) => ({ works: yards?.passing() ?? nothing, streets: life!.axes.length })));
+    const local = streetsAround(city, works, x, z);
+    local.plan.beside = local.plan.axes.map(([points]) => besides(points, lives));
+    return local;
   }
   async function lay() {
     while (stale) {
       stale = false;
-      const { plan, works } = streetsHere();
+      const { x, z } = last;
+      const { plan, works } = streetsHere(x, z);
       if (about) {
         const now = about;
         // A little at a time, since the city goes on meanwhile.
         const step = await inTurns(now.relay(plan, works, last.x, last.z), signal, 4);
-        if (!stale) step();
+        if (stale) continue;
+        step();
       } else {
         const restless = [...sides].flatMap((side) => side.restless);
         const made = await inTurns(
@@ -268,6 +274,7 @@ export function streetLife(
         if (folk) made.populateWith(folk.shapes, folk.lies);
         about = made;
       }
+      centre = { x, z };
       darken();
     }
   }
@@ -344,15 +351,25 @@ export function streetLife(
     beams.dispose();
     lit.dispose();
   });
-  /** Fetches the one whom the player moves, and then the people, the first time that someone plays. */
-  async function invite() {
+  let player: Promise<void> | undefined;
+  async function preparePlayer() {
     const one = await hero(phone, signal);
     await poised(one);
     signal.throwIfAborted();
     group.add(one);
     one.visible = false;
     star = one;
-    const mine = await company(phone, one.moves, signal);
+  }
+  /** The person at the wheel can get out before anyone else arrives. */
+  function readyPlayer() {
+    return player ??= preparePlayer().catch((e) => {
+      if (!signal.aborted) console.warn("Player unavailable", e);
+    });
+  }
+  async function invite(playingFrom: Promise<void>) {
+    await playingFrom;
+    if (!star || signal.aborted) return;
+    const mine = await company(phone, star.moves, signal);
     await poised(mine);
     signal.throwIfAborted();
     group.add(mine);
@@ -447,6 +464,7 @@ export function streetLife(
     async complete() {
       await cars?.complete();
     },
+    readyPlayer,
     /** Fills the streets around a place with traffic and people, who then go about by themselves. */
     async wake(
       town: Drivable,
@@ -455,12 +473,13 @@ export function streetLife(
       car: number,
       /** Where people can sit within so many metres. */
       seats: (x: number, z: number, room: number) => readonly Seat[],
+      playingFrom: Promise<void>,
     ) {
       if (!cars || playing) return;
       around = town;
       sitting = seats;
       Object.assign(last, { x, z, car });
-      if (!about) await (laying ?? live());
+      if (!about || leavesCentre(centre, x, z)) await live();
       if (!lamps) {
         const signals = signalLamps(kerb, phone ? 40 : 60);
         signals.lay(about!.turns.values());
@@ -469,7 +488,8 @@ export function streetLife(
         await poised(signals);
         signal.throwIfAborted();
         group.add(signals);
-        invite().catch((e) => {
+        await readyPlayer();
+        invite(playingFrom).catch((e) => {
           if (!signal.aborted) console.warn("People unavailable", e);
         });
       }
@@ -559,6 +579,7 @@ export function streetLife(
       if (!cars || !about || !playing) return [];
       ridden = ride;
       Object.assign(last, { x, z, car: ride?.car });
+      if (!laying && leavesCentre(centre, x, z)) live().catch(aside);
       self = who;
       if (ride || who) landed = undefined;
       const honks = about.advance(dt, x, z, ride, (...at) => seen.sees(...at), pile, lying);

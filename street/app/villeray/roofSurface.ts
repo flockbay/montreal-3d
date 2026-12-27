@@ -2,56 +2,48 @@ import * as T from "three";
 
 const side = 256;
 // Four tileable layers: fine grain, soft clouds, mottling and fibres.
-export function grain() {
+function pattern() {
   let state = 9173;
   const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
-  const layer = (cells: number, tall = cells) => {
-    const grid = Float32Array.from({ length: cells * tall }, random);
-    return (x: number, y: number) => {
-      const u = (x / side) * cells,
-        v = (y / side) * tall;
-      const i = Math.floor(u),
-        j = Math.floor(v);
-      const smooth = (t: number) => t * t * (3 - 2 * t);
-      const p = smooth(u - i),
-        q = smooth(v - j);
-      const at = (m: number, n: number) =>
-        grid[(n % tall) * cells + (m % cells)];
-      return (
-        (at(i, j) * (1 - p) + at(i + 1, j) * p) * (1 - q) +
-        (at(i, j + 1) * (1 - p) + at(i + 1, j + 1) * p) * q
-      );
-    };
-  };
-  const clouds = [4, 8, 16, 32, 64].map((n) => layer(n)),
-    spots = [16, 32, 64, 128].map((n) => layer(n)),
-    fibres = [layer(6, 128), layer(12, 256)];
-  const sum = (
-    parts: ((x: number, y: number) => number)[],
-    x: number,
-    y: number,
-  ) => {
-    let total = 0,
-      weight = 0;
-    parts.forEach((f, i) => {
-      const w = 0.6 ** i;
-      total += w * f(x, y);
-      weight += w;
+  // Each row uses the same columns and each column the same rows.
+  const axis = (n: number) =>
+    Array.from({ length: side }, (_, i) => {
+      const at = (i / side) * n, from = Math.floor(at), t = at - from;
+      return { from, to: (from + 1) % n, mix: t * t * (3 - 2 * t) };
     });
-    return total / weight;
-  };
   const data = new Uint8Array(side * side * 4);
-  for (let y = 0; y < side; y++)
-    for (let x = 0; x < side; x++)
-      [
-        random(),
-        0.5 + (sum(clouds, x, y) - 0.5) * 1.7,
-        0.5 + (sum(spots, x, y) - 0.5) * 1.6,
-        sum(fibres, x, y),
-      ].forEach(
-        (v, i) =>
-          (data[(y * side + x) * 4 + i] = T.MathUtils.clamp(v, 0, 1) * 255),
-      );
+  const layer = (channel: number, strength: number, grids: [number, number][]) => {
+    const sum = new Float64Array(side * side);
+    let weight = 0;
+    grids.forEach(([cols, rows], i) => {
+      const grid = Float32Array.from({ length: cols * rows }, random);
+      const across = axis(cols), down = axis(rows), w = 0.6 ** i;
+      weight += w;
+      for (let y = 0; y < side; y++) {
+        const { from, to, mix } = down[y];
+        const a = from * cols, b = to * cols;
+        for (let x = 0; x < side; x++) {
+          const { from: l, to: r, mix: p } = across[x];
+          const top = grid[a + l] * (1 - p) + grid[a + r] * p;
+          const bottom = grid[b + l] * (1 - p) + grid[b + r] * p;
+          sum[y * side + x] += w * (top * (1 - mix) + bottom * mix);
+        }
+      }
+    });
+    for (let i = 0; i < sum.length; i++)
+      data[i * 4 + channel] = T.MathUtils.clamp(0.5 + (sum[i] / weight - 0.5) * strength, 0, 1) * 255;
+  };
+  layer(1, 1.7, [4, 8, 16, 32, 64].map((n) => [n, n]));
+  layer(2, 1.6, [16, 32, 64, 128].map((n) => [n, n]));
+  layer(3, 1, [[6, 128], [12, 256]]);
+  for (let i = 0; i < data.length; i += 4) data[i] = random() * 255;
+  return data;
+}
+
+// Materials and their textures go with the area, but every roof has the same grain.
+let pixels: ReturnType<typeof pattern> | undefined;
+export function grain() {
+  const data = (pixels ??= pattern());
   const texture = new T.DataTexture(data, side, side);
   texture.wrapS = texture.wrapT = T.RepeatWrapping;
   texture.magFilter = T.LinearFilter;

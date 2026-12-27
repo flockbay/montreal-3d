@@ -94,7 +94,8 @@ export function turned(from: T.Vector3[], angle: number, to: T.Vector3[]) {
 
 /** The sun with its shadow maps, and the light of the sky measured from its photograph. */
 export function daylight(size: number, down = false) {
-  const group = new T.Group();
+  // A shader for a streamed part needs only this scene to discover every light.
+  const group = new T.Scene();
   const suns = [0, 1].map(() => {
     const sun = new T.DirectionalLight();
     sun.castShadow = true;

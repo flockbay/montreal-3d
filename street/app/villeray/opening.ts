@@ -8,18 +8,20 @@ import { plots } from "./place.ts";
 export function askEarly(others: Record<string, string>, first: readonly string[]) {
   const base = others[new URLSearchParams(location.search).get("area") ?? ""] ?? "";
   if (base) document.documentElement.dataset.elsewhere = "";
-  for (const path of first) {
+  const phone = Math.min(screen.width, screen.height) < 600;
+  const models = phone ? "/cars/models-phone.bin" : "/cars/models.bin";
+  for (const path of [...first.map((path) => base + path), models]) {
     const link = document.createElement("link");
     link.rel = "preload";
     link.as = "fetch";
     link.fetchPriority = "low";
     link.crossOrigin = "anonymous";
-    link.href = base + path;
+    link.href = path;
     document.head.append(link);
   }
 }
 const first = [
-  ...["district", "shops", "grounds", "homes"].map((name) => `/district/${name}.bin`),
+  ...["district", "shops", "grounds", "homes", "streetlife"].map((name) => `/district/${name}.bin`),
   ...["zone", "bixiStations", "fuelStations"].map((name) => `/place/${name}.json`),
 ];
 const others = Object.fromEntries(plots.slice(1).map(({ slug, base }) => [slug, base]));

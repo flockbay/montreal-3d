@@ -1,4 +1,5 @@
 "use client";
+import StartScreen from "./StartScreen";
 import { recall } from "./keepsake";
 import contributors from "./contributors.json";
 import {
@@ -558,6 +559,8 @@ export default function Viewer() {
   // Whether the streets of the rest of the city can be searched.
   const [, learnt] = useState(false);
   const [covered, cover] = useState(true);
+  const [step, progress] = useState(0);
+  const [menu, offer] = useState(false);
   // Where the car stood when the graphics chip was lost.
   const seat = useRef<Point>(undefined);
   const chosen = useRef({ bikes, parking, markings, retail, green });
@@ -583,8 +586,12 @@ export default function Viewer() {
     seat.current = undefined;
     drive(Boolean(waiting));
     setSeason(resumed?.season ?? seasonFrom(params.get("season")));
-    // The cover waits for the whole view, or for whoever wants to move before that.
-    const uncover = () => cover(false);
+    const choosing = Boolean(waiting && !attempt && !resumed);
+    progress(0);
+    offer(choosing);
+    const uncover = () => {
+      if (!choosing) cover(false);
+    };
     canvas.current!.addEventListener("whole", () => entitle(), { once: true, signal });
     canvas.current!.addEventListener(
       "place",
@@ -597,7 +604,10 @@ export default function Viewer() {
       },
       { signal },
     );
-    canvas.current!.addEventListener("whole", uncover, { once: true, signal });
+    canvas.current!.addEventListener("whole", () => {
+      progress(8);
+      uncover();
+    }, { once: true, signal });
     canvas.current!.addEventListener(
       "helm",
       (e) => {
@@ -662,6 +672,7 @@ export default function Viewer() {
           lost,
           waiting ? undefined : resumed,
           waiting,
+          { menu: choosing, progress },
         );
         if (!controller.signal.aborted) {
           const places = trialStops(api.rows, trial?.examples ?? api.drawings);
@@ -684,6 +695,10 @@ export default function Viewer() {
             if (!green) api.canopy(false);
           } else ride(api.bikeView);
           set(api);
+          if (choosing) canvas.current!.addEventListener("depart", () => {
+            api.depart("drive");
+            cover(false);
+          }, { once: true, signal });
           stand(api.areas);
           canvas.current!.addEventListener("parts", () => stand(api.areas), { signal });
           walk((visiting && !!places.length) || api.startedWalking);
@@ -694,6 +709,7 @@ export default function Viewer() {
       .catch((e) => {
         if (!controller.signal.aborted) {
           console.error(e);
+          controller.abort();
           fail(true);
         }
       });
@@ -859,7 +875,9 @@ export default function Viewer() {
     </>
   );
   return (
+    <>
     <div
+      inert={covered || error}
       className={s.map}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -871,13 +889,6 @@ export default function Viewer() {
     >
       <canvas key={attempt} ref={canvas} aria-label={`${area.name} 3D map`} />
       <canvas ref={lettering} className={s.lettering} aria-hidden />
-      <figure className={s.cover} data-gone={!covered} aria-hidden>
-        <picture>
-          <source media="(max-aspect-ratio: 3/5)" srcSet="/opening/phone.webp" />
-          <img src="/opening/desk.webp" alt="" fetchPriority="high" />
-        </picture>
-        <span />
-      </figure>
       <div className={s.brand}>
         <svg width="39" height="36" viewBox="0 0 39 36" aria-hidden>
           <path
@@ -1749,18 +1760,18 @@ export default function Viewer() {
           <BikeKey />
         </div>
       )}
-      {!scene && (error || !driving) && (
-        <div className={s.loading} data-failed={error} role="status">
-          {error ? (
-            <>
-              3D view unavailable.
-              <button onClick={() => location.reload()}>Retry</button>
-            </>
-          ) : (
-            "Loading…"
-          )}
-        </div>
-      )}
     </div>
+    {(covered || error) && (
+      <StartScreen
+        area={area.name}
+        failed={error}
+        step={step}
+        enter={menu && scene && step === 8 ? (mode) => {
+          scene.depart(mode);
+          cover(false);
+        } : undefined}
+      />
+    )}
+    </>
   );
 }

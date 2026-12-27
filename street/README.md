@@ -1,6 +1,6 @@
 # Montréal 3D
 
-[Open the public map](https://montreal3d.com/). The map opens in Villeray. Scroll or pinch to zoom. Links with `view=street` open at street level and links with `facades` open the tour. Zoom out to leave either. The previous host redirects to this domain. Run `node city-walk.cjs https://montreal3d.com` after deployment to test the map and catalogue.
+[Open the public map](https://montreal3d.com/). A fresh visit starts in Villeray. The start screen cycles through four views of Montréal while the nearest street loads. Choose Drive, On foot or Fly over. On the aerial map, scroll or pinch to zoom. Links with `view=street` open at street level and links with `facades` open the tour. Zoom out to leave either. The previous host redirects to this domain. Run `node city-walk.cjs https://montreal3d.com` after deployment to test the map and catalogue.
 
 ## Entrances and yards
 
@@ -54,7 +54,7 @@ The search accepts business names, for example [Huis Clos](https://montreal3d.co
 
 An area needs its district, streets, forest, ground pictures and surroundings. It does without any other file. Cars, people, sounds and building materials are shared, and the landmarks and Parc Jarry are code that only Villeray downloads (`landmarks/villeray.ts`). Coordinates are metres from the `origin` of the area. `AREA=petite-patrie node --test <file>` reads the files of that area.
 
-All areas stand in one scene, in metres from the origin of the first area, with one renderer and one traffic simulation. An area comes up 650 m before someone reaches it and goes once it is 1,100 m behind (`tend` in `scene.ts`). `quarter.ts` puts up everything of one area and takes it down again. `plots.mjs` writes the files of every area but the first in the metres of the first, in `public/plots/<slug>`. Where no area is up, `openCity.ts` draws the light tiles of the island. The address and the header follow whoever crosses a border.
+All areas stand in one scene, in metres from the origin of the first area, with one renderer and one traffic simulation. At street level, the viewer looks up to nine seconds ahead along the car’s velocity. It asks for the next area within 180 m of the current or predicted position (110 m on a phone). It can release a previous area beyond 520 m (360 m on a phone). The aerial view uses 650 m and 1,100 m, respectively. Phones keep at most two automatically selected areas. See `nextArea` in `neighbours.ts` and `tend` in `scene.ts`. `quarter.ts` puts up everything of one area and takes it down again. `plots.mjs` writes the files of every area but the first in the metres of the first, in `public/plots/<slug>`. Where no area is up, `openCity.ts` draws the light tiles of the island. The address and the header follow whoever crosses a border.
 
 Work beside the drawing has to stop and go on. Long steps are generators that `inTurns` (`breath.ts`) runs, and all of them together get a third of each frame once the page is open. What an area took on the graphics chip is given back by `letGoOf` (`discard.ts`), which leaves alone what another area is still drawn with. three.js frees lists of numbers that two shapes share as soon as one of them goes, so `uploads.ts` counts their users. An area must be out of sight before its parts are disposed of: a part that is drawn once more goes back to the chip and stays there.
 
@@ -155,7 +155,15 @@ neighbourhood does. `tiles.ts` and `shapes.ts` are pure and run in a worker. `lo
 
 `npm run build` first runs `homes.mjs`, which divides `public/district/facades.bin` into what the viewer downloads. `homes.bin` has where every drawn home stands, its colours, shops and signs, and who borrows whose drawing. `shells/` has walls, panes, balconies, stairs and the parts of the roofs, by blocks of 300 m. `homes/` has the remaining pieces in squares of 160 m, and `patterns.bin` the 200 homes that others borrow most from. `grounds.bin` has the outlines of the parks. The names in both folders carry a hash of the drawings. A home shows its outline until its square arrives. Leave `facades.bin` out of the release.
 
-`first-ground.mjs`, also part of the build, makes `cover-first.webp` and `ground-first.webp` from `cover.webp` and `ground.webp`: the same two maps of the ground, 768 pixels wide. The page shows them until the full ones have come (0.35 MB instead of 4.1 MB on a desktop and 1.6 MB on a phone). After the opening view changes, run `node opening.cjs <base>` to photograph it again for the page to show while it builds.
+`first-ground.mjs`, also part of the build, makes `cover-first.webp` and `ground-first.webp` from `cover.webp` and `ground.webp`: the same two maps of the ground, 768 pixels wide. The page shows them until the full ones have come (0.35 MB instead of 4.1 MB on a desktop and 1.6 MB on a phone). Run `node opening.cjs <base> [folder]` to photograph the four landmarks in wide and portrait crops. The default destination is `public/opening`.
+
+### Checking the first drive
+
+Run `node start-walk.cjs http://127.0.0.1:3724` against a static export served on that port. It starts on foot in La Petite-Patrie, checks that an aerial view from Villeray brings in its neighbour, then drives for six seconds in each of two fresh browser sessions. It measures time to two rendered street frames in milliseconds, frames per second, 95th percentile frame time in milliseconds and encoded response bytes in decimal MB. The menu holds the car still until the player chooses a mode.
+
+The desktop viewport is 1440 × 900 at double density. The phone viewport is 390 × 844 at triple density, with touch and a fourfold CPU slowdown. Both use the host graphics chip. Traffic and collisions vary. A loopback test measures browser work without a cellular connection. Check frame pacing, heat, image quality and memory on physical phones too.
+
+The initial district still needs its base geometry, road network and tree inventory. Walls and roofs arrive in 300 m blocks, with the nearest blocks first. At street level a phone draws full blocks out to 260 m and simpler ones out to 900 m. After a block falls another 300 m behind, its geometry can go. The island beyond keeps a coarse outline, with more detailed tiles around the player. The stadium and water load on approach or from above.
 
 ## Fuel stations
 

@@ -289,31 +289,38 @@ function assembled({ hub, axles, tandem, plate, grow = 1 }: Packed, level: Level
   });
   const count = pieces.reduce((n, p) => n + p.rows.length / fields, plated ? 4 : 0);
   const vertices = new Int16Array(count * stride);
-  const clear: number[] = [],
-    rest: number[] = [];
-  let first = 0;
+  // Size the two index buffers before copying the triangles. Window glass draws separately.
+  let transparent = 0, indices = plated ? 6 : 0;
+  for (const { rows, index } of pieces) {
+    indices += index.length;
+    for (let k = 0; k < index.length; k += 3)
+      if (isClear(rows[index[k] * fields + 6] & 31)) transparent += 3;
+  }
+  const clear = new Uint16Array(transparent), rest = new Uint16Array(indices - transparent);
+  let first = 0, glass = 0, body = 0;
   for (const { rows, index, at, side } of pieces) {
     const own = rows.length / fields;
-    for (let i = 0; i < own; i++) {
-      const [x, y, z, a, b, open, part] = rows.subarray(i * fields, (i + 1) * fields);
-      vertices.set(
-        [
-          x * 2 + at[0] * metre,
-          y * 2 + at[1] * metre,
-          z * 2 * side + at[2] * metre,
-          part & 31,
-          a * 64,
-          b * 64 * side,
-          (open / 60) * unit,
-          part >> 5,
-        ],
-        (first + i) * stride,
-      );
+    // The packed rows carry position, two normal components, exposure and the part number.
+    for (let r = 0, v = first * stride; r < rows.length; r += fields, v += stride) {
+      const part = rows[r + 6];
+      vertices[v] = rows[r] * 2 + at[0] * metre;
+      vertices[v + 1] = rows[r + 1] * 2 + at[1] * metre;
+      vertices[v + 2] = rows[r + 2] * 2 * side + at[2] * metre;
+      vertices[v + 3] = part & 31;
+      vertices[v + 4] = rows[r + 3] * 64;
+      vertices[v + 5] = rows[r + 4] * 64 * side;
+      vertices[v + 6] = (rows[r + 5] / 60) * unit;
+      vertices[v + 7] = part >> 5;
     }
     for (let k = 0; k < index.length; k += 3) {
-      const list = isClear(rows[index[k] * fields + 6] & 31) ? clear : rest;
+      const window = isClear(rows[index[k] * fields + 6] & 31);
+      const list = window ? clear : rest, start = window ? glass : body;
       // In a mirror, triangles turn the other way.
-      list.push(first + index[k], first + index[k + (side > 0 ? 1 : 2)], first + index[k + (side > 0 ? 2 : 1)]);
+      list[start] = first + index[k];
+      list[start + 1] = first + index[k + (side > 0 ? 1 : 2)];
+      list[start + 2] = first + index[k + (side > 0 ? 2 : 1)];
+      if (window) glass += 3;
+      else body += 3;
     }
     first += own;
   }
@@ -334,9 +341,9 @@ function assembled({ hub, axles, tandem, plate, grow = 1 }: Packed, level: Level
         (first + i) * stride,
       ),
     );
-    rest.push(...[0, 1, 2, 0, 2, 3].map((i) => first + i));
+    rest.set([0, 1, 2, 0, 2, 3].map((i) => first + i), body);
   }
-  return { vertices, clear: Uint16Array.from(clear), rest: Uint16Array.from(rest) };
+  return { vertices, clear, rest };
 }
 
 /** What a file of models holds: a list of them, and the bytes that their shapes count in. */

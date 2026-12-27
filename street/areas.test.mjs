@@ -78,20 +78,24 @@ test("the areas with an outline are known where they lie", async () => {
 
 test("what the page needs first is asked for early, in the folder of the area that the link names", () => {
   const asked = [];
-  const old = [globalThis.location, globalThis.document];
+  const old = [globalThis.location, globalThis.document, globalThis.screen];
   const root = { dataset: {} };
+  globalThis.screen = { width: 390, height: 844 };
   globalThis.location = { search: "?area=petite-patrie" };
   globalThis.document = { documentElement: root, createElement: () => ({}), head: { append: (link) => asked.push(link.href) } };
   try {
     askEarly({ "petite-patrie": "/areas/petite-patrie" }, ["/district/district.bin", "/place/zone.json"]);
     assert.equal(root.dataset.elsewhere, "");
+    globalThis.screen = { width: 1440, height: 900 };
     globalThis.location = { search: "?area=atlantis" };
     delete root.dataset.elsewhere;
     askEarly({ "petite-patrie": "/areas/petite-patrie" }, ["/district/homes.bin"]);
     assert.equal(root.dataset.elsewhere, undefined);
   } finally {
-    [globalThis.location, globalThis.document] = old;
+    [globalThis.location, globalThis.document, globalThis.screen] = old;
   }
+  assert.equal(asked.pop(), "/cars/models.bin");
   assert.equal(asked.pop(), "/district/homes.bin");
+  assert.equal(asked.pop(), "/cars/models-phone.bin");
   assert.ok(asked.length === 2 && asked.every((path) => path.startsWith("/areas/petite-patrie/")));
 });

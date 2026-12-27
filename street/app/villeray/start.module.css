@@ -1,0 +1,185 @@
+.menu {
+  --apricot: #ffad74;
+  --margin: max(6vw, env(safe-area-inset-left));
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  color: #fffdf1;
+  background: #193e36 var(--kept, none) center / cover;
+  overflow: hidden;
+}
+.menu picture,
+.menu img,
+.shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.menu picture {
+  opacity: 0;
+  z-index: -2;
+  transition: opacity 0.8s;
+}
+.menu picture[data-previous="true"] {
+  opacity: 1;
+  z-index: -3;
+}
+.menu picture[data-shown="true"] {
+  opacity: 1;
+}
+.menu img {
+  object-position: 68% 32%;
+}
+:global([data-opening="kept"]) .menu picture,
+:global([data-opening="kept"]) .slide {
+  display: none;
+}
+.shade {
+  z-index: -1;
+  background:
+    linear-gradient(0deg, #071c1ce8, transparent 32%),
+    linear-gradient(90deg, #081f1df0, #0b2623ad 31%, #0a241f14 71%);
+}
+.intro {
+  margin: 0 var(--margin);
+}
+.place {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.25em;
+}
+.place svg,
+.intro i {
+  color: var(--apricot);
+}
+.intro h1 {
+  font: 400 clamp(68px, 8.3vw, 148px)/1.15 Georgia, serif;
+  letter-spacing: -0.047em;
+  margin: 18px 0 32px -0.04em;
+  white-space: nowrap;
+}
+.intro i {
+  font-weight: 400;
+  letter-spacing: -0.05em;
+}
+.action,
+.action > div,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.action {
+  min-height: 56px;
+}
+.action button {
+  border-radius: 11px;
+  font-size: 17px;
+  height: 54px;
+  padding: 0 22px;
+  border: 1px solid #fffdf182;
+  background: #0b252370;
+}
+.action button:first-child {
+  color: #153a32;
+  background: #fffdf1;
+  border-color: transparent;
+}
+.menu button:hover {
+  background: var(--apricot);
+  color: #102e28;
+  border-color: transparent;
+}
+.menu button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+.action .load {
+  display: grid;
+  gap: 11px;
+  font-size: 17px;
+  font-weight: 500;
+  width: min(410px, 100%);
+}
+.track {
+  height: 6px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #fef7ea4a;
+}
+.track > div {
+  height: 100%;
+  background: var(--apricot);
+  transform-origin: left;
+  transition: transform 0.45s;
+}
+.slide {
+  position: absolute;
+  bottom: max(5vh, calc(14px + env(safe-area-inset-bottom)));
+  right: max(5vw, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.caption {
+  font: 22px/1.2 Georgia, serif;
+  text-align: right;
+  text-shadow: 0 1px 6px #071c1c;
+}
+.caption small {
+  font: 650 10px/1.5 -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: 0.19em;
+  color: var(--apricot);
+  display: block;
+  margin-bottom: 4px;
+}
+.controls {
+  gap: 0;
+  border-radius: 40px;
+  border: 1px solid #fffdf167;
+  background: #081e1e66;
+}
+.controls button {
+  border-radius: 100%;
+}
+.controls button:first-child svg {
+  transform: rotate(180deg);
+}
+@media (max-width: 760px) {
+  .intro h1 { font-size: 13vw; }
+  .action button { padding: 0 12px; height: 50px; font-size: 15px; gap: 6px; }
+  .action .modes { gap: 7px; }
+  .caption { font-size: 18px; text-align: left; }
+  .slide { left: var(--margin); right: var(--margin); justify-content: space-between; gap: 6px; }
+}
+@media (max-aspect-ratio: 4/5) {
+  .menu { align-items: flex-end; }
+  .menu img { object-position: center top; height: 78%; }
+  .shade { background: linear-gradient(0deg, #0a2423 22%, #09201ed6 41%, transparent 73%); }
+  .intro { margin-bottom: max(23vh, calc(110px + env(safe-area-inset-bottom))); width: 88%; }
+  .intro h1 { font-size: 14.2vw; margin: 12px 0 22px; }
+  .place { font-size: 11px; gap: 9px; }
+  .place svg { width: 26px; }
+  .action .modes { width: 100%; }
+  .modes button { flex: 1; flex-direction: column; height: 76px; gap: 5px; white-space: nowrap; padding: 0; }
+  .action { min-height: 76px; }
+  .action .load { font-size: 15px; }
+}
+@media (max-height: 500px) {
+  .intro { transform: translateY(-24px); }
+  .intro h1 { margin: 5px 0 16px; font-size: min(12vw, 18vh); }
+  .slide { bottom: max(8px, env(safe-area-inset-bottom)); }
+  .caption { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu picture, .track > div { transition: none; }
+}

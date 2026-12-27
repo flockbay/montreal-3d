@@ -13,7 +13,7 @@ import type { Approach, Yard } from "./slabs";
 import { pavementHeight, sidewalkRise } from "./slabs";
 import { cellsInside, owns } from "./grid";
 import { middleOf, onForecourt } from "./fuelPlan";
-import { distance, facades, height, inside, places, type Face, type Place, type Point, type Roof } from "./geo";
+import { distance, facades, footprint, height, inside, places, type Face, type Place, type Point, type Roof } from "./geo";
 import { endAtRim } from "./terrain";
 import { bindDrawings, cutDriveways, frontageFrame, frontages, type Sign } from "./facades";
 import { show } from "./homes";
@@ -169,13 +169,14 @@ export async function quarter(
   const own: Pick<Chores, "give"> & Chores = { ...work, give: (name, chore) => work.give(`${slug} ${name}`, chore) };
   const { data, fields, shops, edges, facts, models, fuelStations, stations } = town;
   const { homes: faces, lent, plans, hedges, walks } = town.town;
+  const pond = footprint(data.jarry.pond);
   const zone = outlineOf(plot.area, facts.zone, plot.middle);
   if (forest.records.length !== data.trees.length) throw Error("Tree inventory does not match the map");
   // The inventory leaves some trees at the middle of their park, on artificial turf.
-  const turf = fields?.outlines.turf ?? [];
+  const turf = (fields?.outlines.turf ?? []).map(footprint);
   forest.records.forEach((record, i) => {
     const [x, z] = data.trees[i];
-    if (turf.some((rings) => inside([x, z], rings)) || onForecourt(x, z)) record[4] = record[5] = 0.01;
+    if (turf.some((contains) => contains(x, z)) || onForecourt(x, z)) record[4] = record[5] = 0.01;
     data.trees[i][2] = record[4];
   });
   data.heights.own = cellsInside(data.heights, data.boundary);
@@ -199,7 +200,7 @@ export async function quarter(
     })()),
   );
   await pause();
-  const blocks = buildings(crew, snow, facing?.userData.tiles, phone, stage.motion, renew, poised, stage.skyline, signal, slug),
+  const blocks = buildings(crew, snow, facing?.userData.tiles, phone, stage.motion, renew, poised, stage.skyline, signal, slug, first ? begun : undefined),
     observed = observedFronts(data, elevations);
   const y = (x: number, z: number) => height(data.heights, x, z);
   const step = (x: number, z: number) => pavementHeight(data.heights, x, z) + sidewalkRise;
@@ -362,7 +363,14 @@ export async function quarter(
     ]);
     signal.throwIfAborted();
     const made = await outskirts(
-      { data, models, fields: grounds, render, paths, sky: stage.sky, light, phone, work: own },
+      {
+        data, models, fields: grounds, render, paths, sky: stage.sky, light, phone, work: own, signal, immediate: quick,
+        add(part, solid) {
+          group.add(part);
+          if (solid) solids.push(part);
+          renew();
+        },
+      },
       crew.monument,
       refresh,
       () => new Promise((next) => setTimeout(next, quick ? 0 : 60)),
@@ -508,7 +516,7 @@ export async function quarter(
     corners: (words: string) => cornersOf(streets.names, words),
     /** Whether someone can stand there, as far as its houses and its water go. */
     open: (x: number, z: number) =>
-      !inside([x, z], data.jarry.pond) &&
+      !pond(x, z) &&
       !far?.solid(x, z) &&
       !over(x, z).some(({ b, r }) => Math.abs(b.center[0] - x) <= r && Math.abs(b.center[1] - z) <= r && inside([x, z], b.rings)),
     /** The wall that is nearest to a place, of the house that covers it or stands close by. */
@@ -567,6 +575,7 @@ export async function quarter(
       blocks.approach(x, z, range);
       if (blocks.outfit.focus(x, z, walking ? 60 : range, architecture)) renewed = true;
       if (far?.park?.setRange(range, x, z)) renewed = parked = true;
+      far?.approach(x, z, range);
       far?.arena?.follow(stage.camera.position);
       far?.water?.setRange(range);
       showDrives.value = architecture.visible;
@@ -623,7 +632,7 @@ export async function quarter(
       if (roads || signal.aborted || !side.life) return;
       const turn = breath();
       await turn.take();
-      const closed = (x: number, z: number) => inside([x, z], data.jarry.pond) || Boolean(far?.solid(x, z));
+      const closed = (x: number, z: number) => pond(x, z) || Boolean(far?.solid(x, z));
       const own = (roads = drivenTown(
         { ...data, unwalked: side.life.unwalked },
         roofs,

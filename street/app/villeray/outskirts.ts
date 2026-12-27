@@ -6,7 +6,7 @@ import type { Daylight } from "./light";
 import type { SkyUniforms } from "./sky";
 import { parkScene, type Park } from "./park";
 import type { pavement } from "./pavement";
-import { openWater } from "./shoreline";
+import { waterInView } from "./neighbours";
 
 /** What stands and lies away from the homes: landmarks, parks, the stadium and open water. */
 export async function outskirts(
@@ -20,6 +20,9 @@ export async function outskirts(
     sky: SkyUniforms;
     light: Daylight;
     phone: boolean;
+    signal: AbortSignal;
+    immediate: boolean;
+    add(part: T.Object3D, solid: boolean): void;
     work: Pick<Chores, "give">;
   },
   carve: (site: number, level: number) => Promise<T.BufferGeometry>,
@@ -34,16 +37,56 @@ export async function outskirts(
     fields &&
     parkScene(fields, data.heights, paths.ground, data.jarry.items, phone, paths.scans, work);
   await pause();
-  const arena = (await models.arena?.())?.(data.heights, paths.snow, phone);
+  async function buildArena(model: NonNullable<Models["arena"]>) {
+    const build = await model.load();
+    stage.signal.throwIfAborted();
+    return build(data.heights, paths.snow, phone);
+  }
+  async function buildWater(grounds: Park) {
+    const { openWater } = await import("./shoreline");
+    stage.signal.throwIfAborted();
+    return openWater(data, grounds, paths, sky, light, phone);
+  }
+  let arena = stage.immediate && models.arena ? await buildArena(models.arena) : undefined;
   await pause();
-  const water = fields && openWater(data, fields, paths, sky, light, phone);
+  const nearWater = fields && waterInView(data.jarry.pond, fields.outlines.pool ?? []);
+  let water = stage.immediate && fields ? await buildWater(fields) : undefined;
+  let askedArena = stage.immediate, askedWater = stage.immediate, winter = false;
+  const unavailable = (e: unknown) => {
+    if (!stage.signal.aborted) console.warn("Scenery unavailable", e);
+  };
   return {
     monuments,
     park,
-    arena,
-    water,
+    get arena() {
+      return arena;
+    },
+    get water() {
+      return water;
+    },
+    approach(x: number, z: number, range: number) {
+      if (!askedArena && models.arena?.needed(x, z, range)) {
+        askedArena = true;
+        buildArena(models.arena).then((made) => {
+          if (stage.signal.aborted) return;
+          arena = made;
+          arena.setWinter(winter);
+          stage.add(arena, true);
+        }).catch(unavailable);
+      }
+      if (!askedWater && fields && nearWater?.(x, z, range)) {
+        askedWater = true;
+        buildWater(fields).then((made) => {
+          if (!made || stage.signal.aborted) return;
+          water = made;
+          water.setWinter(winter);
+          stage.add(water, false);
+        }).catch(unavailable);
+      }
+    },
     parts: [monuments, park, arena, water].filter((part) => part !== undefined),
     setWinter(on: boolean) {
+      winter = on;
       park?.setWinter(on);
       arena?.setWinter(on);
       water?.setWinter(on);

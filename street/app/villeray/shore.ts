@@ -1,6 +1,6 @@
 import * as T from "three";
 import { cityLights } from "./cityLights";
-import { inside, ringBounds, type Point } from "./geo";
+import { footprint, inside, ringBounds, type Point } from "./geo";
 import { landGlsl, type Land } from "./land";
 import { skyward } from "./grass";
 import { surfaceShader, type pavingScans } from "../paving";
@@ -920,11 +920,11 @@ export function shore(
   time: { value: number },
 ) {
   const group = new T.Group();
-  const pads = paved.map((rings) => ({ rings, box: ringBounds(rings) }));
+  const pads = paved.map((rings) => ({ contains: footprint(rings), box: ringBounds(rings) }));
   const hard = (x: number, z: number) =>
     pads.some(
-      ({ rings, box: [a, b, c, d] }) =>
-        x > a && x < c && z > b && z < d && inside([x, z], rings),
+      ({ contains, box: [a, b, c, d] }) =>
+        x > a && x < c && z > b && z < d && contains(x, z),
     );
   const bank = bankMesh(pond, pools, hard, y, land, scans);
   if (!pond) return Object.assign(group.add(bank), { setWinter() {}, setRange() {} });

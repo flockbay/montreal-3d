@@ -119,23 +119,47 @@ export function ringBounds(rings: Point[][]): [number, number, number, number] {
     }
   return [x0, z0, x1, z1];
 }
+/** Whether an edge crosses the ray to the east. */
+function crosses(x: number, z: number, last: Point, next: Point) {
+  const b = last[1], d = next[1];
+  return b > z !== d > z && x < ((next[0] - last[0]) * (z - b)) / (d - b) + last[0];
+}
 export function inside([x, z]: Point, rings: Point[][]) {
   let hit = false;
   for (const ring of rings) {
     let last = ring[ring.length - 1];
-    for (let i = 0; i < ring.length; i++) {
-      const next = ring[i],
-        b = last[1],
-        d = next[1];
-      if (
-        b > z != d > z &&
-        x < ((next[0] - last[0]) * (z - b)) / (d - b) + last[0]
-      )
-        hit = !hit;
+    for (const next of ring) {
+      if (crosses(x, z, last, next)) hit = !hit;
       last = next;
     }
   }
   return hit;
+}
+
+/** For repeated tests along a shore or path, only edges in the same eight metre strip can cross. */
+export function footprint(rings: Point[][]) {
+  const strips = new Map<number, Point[]>();
+  for (const ring of rings) {
+    let last = ring[ring.length - 1];
+    for (const next of ring) {
+      const low = Math.floor(Math.min(last[1], next[1]) / step);
+      const high = Math.floor(Math.max(last[1], next[1]) / step);
+      for (let row = low; row <= high; row++) {
+        let edges = strips.get(row);
+        if (!edges) strips.set(row, (edges = []));
+        edges.push(last, next);
+      }
+      last = next;
+    }
+  }
+  return (x: number, z: number) => {
+    const edges = strips.get(Math.floor(z / step));
+    if (!edges) return false;
+    let hit = false;
+    for (let i = 0; i < edges.length; i += 2)
+      if (crosses(x, z, edges[i], edges[i + 1])) hit = !hit;
+    return hit;
+  };
 }
 export function parkOffset(
   [x, z, angle]: [number, number, number],

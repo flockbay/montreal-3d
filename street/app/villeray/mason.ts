@@ -78,8 +78,10 @@ export function mason(
       signal,
     );
   // One raises the buildings while the other makes their fronts, so neither waits for the other.
-  const { ask, first: opened } = hire(),
-    { ask: askJoiner, first: joining } = hire();
+  // A phone gives both jobs to one worker, which holds just one copy of the district.
+  const builder = hire(),
+    { ask, first: opened } = builder,
+    { ask: askJoiner, first: joining } = phone ? builder : hire();
   joining.catch(() => {});
   const join: Joiner & Drafter = {
     async full(x, z) {

@@ -1,12 +1,61 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pacing } from "./app/villeray/film.ts";
+import { WebGLRenderTarget } from "three";
+import { frameArea, fullCoverage, pacing, pixelRatio, sharpness } from "./app/villeray/film.ts";
+
+test("a moving frame only clears and resolves its own part of the sheet", () => {
+  const sheet = new WebGLRenderTarget(643, 1392, { samples: 4 });
+  for (const [w, h] of [[410, 874], [400, 850], [643, 1392]]) {
+    frameArea(sheet, w, h);
+    assert.deepEqual(sheet.viewport.toArray(), [0, 0, w, h]);
+    assert.ok(sheet.scissor.equals(sheet.viewport));
+    assert.equal(sheet.scissorTest, w !== 643);
+    assert.deepEqual([sheet.width, sheet.height], [643, 1392]);
+  }
+  sheet.dispose();
+});
+
+test("a phone keeps the detail of a small window in either orientation", () => {
+  for (const [w, h] of [[390, 844], [844, 390]]) {
+    assert.equal(pixelRatio(w, h, 3, true, false), 1.65);
+    assert.equal(pixelRatio(w, h, 3, true, true), 1.2);
+    assert.equal(pixelRatio(w, h, 1, true, false), 1);
+  }
+  assert.equal(pixelRatio(1920, 1080, 1, false, false), 1);
+  assert.equal(pixelRatio(800, 600, 3, false, false), 2);
+});
+
+test("large windows keep the buffers within the pixel budget even at full sharpness", () => {
+  for (const [w, h, phone, budget] of [
+    [430, 932, true, 900000],
+    [1512, 982, false, 2400000],
+    [3840, 2160, false, 2400000],
+  ]) {
+    const ratio = pixelRatio(w, h, 3, phone, false);
+    const pixels = Math.floor(w * ratio) * Math.floor(h * ratio);
+    assert.ok(pixels <= budget && pixels > budget * 0.995, String(pixels));
+  }
+});
 
 const run = (pace, frames, each, from) => {
   let step;
   for (let i = 0; i < frames; i++) step = pace((from.now += each), true);
   return step;
 };
+
+test("a phone that can hold thirty frames keeps a sample for each screen point", () => {
+  for (const density of [1, 1.2, 1.5, 1.65]) {
+    const choose = pacing(sharpness.length),
+      pace = (now) => choose(now, true, 0, 1000 / 60, fullCoverage(density)),
+      clock = { now: 1000 };
+    const step = run(pace, 120, 33.34, clock);
+    assert.ok(sharpness[step] * density >= 1, String(density));
+    assert.ok(sharpness[step + 1] * density < 1, String(density));
+    assert.equal(run(pace, 120, 50, clock), sharpness.length - 1);
+    assert.equal(run(pace, 600, 33.34, clock), step);
+    assert.equal(run(pace, 600, 16.7, clock), 0);
+  }
+});
 
 test("a picture that lags gives up sharpness, and gets it back on a 60 Hz phone", () => {
   const pace = pacing(3),

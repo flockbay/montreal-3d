@@ -204,3 +204,18 @@ test("light from all around turns with the sky", () => {
     }
   }
 });
+
+test("a streamed block can compile against the city lights without walking the city", () => {
+  const world = new Scene();
+  const daylightOnly = daylight(1024).group;
+  world.add(daylightOnly, new Mesh(new BoxGeometry()));
+  assert.ok(daylightOnly.isScene);
+  const lights = (root) => {
+    const found = [];
+    root.traverseVisible((item) => { if (item.isLight) found.push(item); });
+    return found;
+  };
+  assert.equal(lights(daylightOnly).length, 3);
+  assert.deepEqual(lights(daylightOnly), lights(world));
+  assert.equal(daylightOnly.getObjectByProperty("isMesh", true), undefined);
+});

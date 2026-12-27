@@ -2,9 +2,9 @@ import * as T from "three";
 import { unpack } from "./freight.ts";
 import type { Mason } from "./mason";
 import { block } from "./geo.ts";
-import { outfit, type Chunk } from "./outfit";
-import { openingMaterial, plainWalls } from "./panels";
-import { grain, roofMaterial } from "./roofSurface";
+import { outfit, type Chunk } from "./outfit.ts";
+import { openingMaterial, plainWalls } from "./panels.ts";
+import { grain, roofMaterial } from "./roofSurface.ts";
 import type { Cover, Skyline } from "./skyline.ts";
 
 // Beyond this many metres the drawn fronts are replaced by their openings alone.
@@ -16,11 +16,15 @@ type Block = {
   key: string;
   x: number;
   z: number;
+  away: number;
   plain?: T.Group;
   full?: T.Group;
   /** Whether it has been asked for, plainly and in full. */
   laid?: boolean;
   asked?: boolean;
+  /** Unavailable on this visit. Moving on gives each one another chance. */
+  missing?: Error;
+  missingPlain?: boolean;
 };
 
 /**
@@ -41,6 +45,8 @@ export function buildings(
   signal: AbortSignal,
   /** The part of the city that these belong to. */
   of = "",
+  /** Once the first view is ready, the rest of the skyline can follow. */
+  begun?: Promise<void>,
 ) {
   const noise = grain();
   const materials = {
@@ -49,13 +55,14 @@ export function buildings(
     panels: openingMaterial(tiles, noise, snow),
   };
   const group = new T.Group();
-  const blocks = new Map<string, Block>();
+  const blocks: Block[] = [];
+  let listed = false;
   let read = true,
     beyond = false;
   let municipal: T.Group | undefined;
   function show() {
     if (municipal) municipal.visible = !read;
-    for (const { plain, full } of blocks.values()) {
+    for (const { plain, full } of blocks) {
       if (plain) plain.visible = read && !full;
       if (!full) continue;
       full.visible = read;
@@ -66,36 +73,83 @@ export function buildings(
 
   const dressing = outfit(snow);
   let spot: [x: number, z: number, reach: number] | undefined;
-  const away = ({ x, z }: Block) => {
+  // The queue changes only when the focus moves, even if many blocks arrive in one frame.
+  function order() {
+    const [x, z] = spot!;
     const gap = (from: number, at: number) =>
       Math.max(0, from * block - at, at - (from + 1) * block);
-    return Math.hypot(gap(x, spot![0]), gap(z, spot![1]));
-  };
+    for (const p of blocks) {
+      p.away = Math.hypot(gap(p.x, x), gap(p.z, z));
+      p.missing = undefined;
+      p.missingPlain = false;
+      retire(p);
+    }
+    blocks.sort((a, b) => a.away - b.away);
+    ask();
+    lay();
+  }
+  let opening = Boolean(begun);
+  begun?.then(() => {
+    opening = false;
+    if (!spot || signal.aborted) return;
+    ask();
+    lay();
+  });
+  // While the nearest street takes shape, plain walls fill the view behind it.
+  const reach = () => (opening ? 160 : spot![2]);
   const lacking = () =>
-    [...blocks.values()]
-      .filter((p) => !p.full && !p.asked && away(p) < spot![2])
-      .sort((a, b) => away(a) - away(b));
+    blocks.find((p) => !p.full && !p.asked && !p.missing && p.away < reach());
   // Metres around the spot within which every building stands at least plainly.
   let wide = 0,
     laying = 0;
-  // Those about to come in full are not made plainly first, unless the whole map waits for them.
+  // Keep the blocks just left long enough for someone who turns back.
+  const distant = (p: Block) => p.away > spot![2] + block;
+  const outside = (p: Block) => p.away > wide + block;
+  function retire(p: Block) {
+    if (p.plain && (outside(p) || (p.full && !distant(p)))) {
+      group.remove(p.plain);
+      discard(p.plain);
+      p.plain = undefined;
+      p.laid = false;
+    }
+    // Inside the skyline a full block stands until its plain walls can take over.
+    if (p.full && distant(p) && (p.plain || outside(p))) {
+      group.remove(p.full);
+      discard(p.full);
+      p.full = undefined;
+      dressing.keep(p.key, []);
+      skyline.keep(p.x, p.z, undefined, of);
+      if (p.plain) p.plain.visible = read;
+    }
+  }
+  // Only the map from above needs plain walls while it waits for every block.
   const bare = () =>
-    [...blocks.values()]
-      .filter(
-        (p) =>
-          !p.plain && !p.full && !p.laid && away(p) < wide && !(p.asked && wide < Infinity),
-      )
-      .sort((a, b) => away(a) - away(b));
+    blocks.find(
+      (p) =>
+        !p.plain && !p.laid && !p.missingPlain && (!p.full || distant(p)) &&
+        p.away < (opening ? 500 : wide) && (p.missing || wide === Infinity || p.away >= reach()),
+    );
   let awaited: (() => void)[] = [];
   // Metres around the street that has to stand in full before anything further away is made.
   const close = 60;
-  const pressing = () =>
-    wide < Infinity && [...blocks.values()].some((p) => !p.full && away(p) < close);
+  function waiting(near: number) {
+    if (!listed) return true;
+    for (const p of blocks) {
+      if (p.away >= near) break;
+      if (!p.full && !p.missing) return true;
+    }
+    return false;
+  }
+  function check(near: number) {
+    for (const p of blocks) if (p.missing && p.away < near) throw p.missing;
+    return waiting(near);
+  }
+  const pressing = () => wide < Infinity && waiting(close);
   /** Has the missing buildings made plainly, a few blocks at a time. */
   function lay() {
     while (spot && laying < 3) {
-      const [next] = bare();
-      if (!next || (away(next) > 300 && pressing())) break;
+      const next = bare();
+      if (!next || pressing()) break;
       next.laid = true;
       laying++;
       mason
@@ -103,11 +157,14 @@ export function buildings(
         .then((load) => {
           if (signal.aborted) return;
           next.plain = unpack(load, materials);
+          next.plain.visible = read && !next.full;
           group.add(next.plain);
+          retire(next);
         })
         .catch((error) => {
+          next.missingPlain = true;
           next.laid = false;
-          throw error;
+          failed(error);
         })
         .finally(() => {
           laying--;
@@ -115,14 +172,14 @@ export function buildings(
         .then(() => {
           if (signal.aborted) return;
           lay();
-          if (laying && laying + bare().length > 2) return;
+          if (laying > 2) return;
           show();
           changed();
           if (!laying && !pressing()) for (const done of awaited.splice(0)) done();
         })
         .catch(failed);
     }
-    if (!laying && blocks.size && !pressing())
+    if (!laying && listed && !pressing())
       for (const done of awaited.splice(0)) done();
   }
   let made: { place: Block; full: T.Group; chunks: Chunk[]; cover: Cover }[] = [],
@@ -135,16 +192,9 @@ export function buildings(
       group.add(place.full);
       dressing.keep(place.key, chunks);
       skyline.keep(place.x, place.z, cover, of);
+      retire(place);
     }
     made = [];
-    for (const place of blocks.values())
-      if (place.full && away(place) > spot![2] * 1.5 + block) {
-        discard(place.full);
-        group.remove(place.full);
-        place.full = undefined;
-        dressing.keep(place.key, []);
-        skyline.keep(place.x, place.z, undefined, of);
-      }
     show();
     changed();
     ask();
@@ -153,8 +203,8 @@ export function buildings(
   // Asks for two blocks at a time, so that a new view never waits long for its turn.
   function ask() {
     while (busy < 2) {
-      const [next] = lacking();
-      if (!next || (busy && away(next) > close && pressing())) break;
+      const next = lacking();
+      if (!next || (busy && next.away > close && pressing())) break;
       next.asked = true;
       busy++;
       mason
@@ -162,19 +212,26 @@ export function buildings(
         .then(async ({ load, chunks, cover }) => {
           const full = unpack(load, materials);
           await poised(full);
-          if (signal.aborted) return;
-          busy--;
           made.push({ place: next, full, chunks, cover });
-          const near = away(next) === 0;
+        })
+        .catch((error) => {
+          next.asked = false;
+          next.missing = error;
+          failed(error);
+        })
+        .then(() => {
+          busy--;
+          if (signal.aborted) return;
           // The last block missing from the street itself is not kept back for others.
           const complete =
             pressing() &&
-            [...blocks.values()].every(
-              (p) => p.full || away(p) >= close || made.some(({ place }) => place === p),
+            blocks.every(
+              (p) => p.full || p.missing || p.away >= close || made.some(({ place }) => place === p),
             );
-          if (made.length >= (near ? 4 : 8) || complete || !(busy || lacking().length))
+          if (made.length >= (wide === Infinity ? 8 : 2) || complete || !(busy || lacking()))
             settled();
           ask();
+          if (next.missing) lay();
         })
         .catch(failed);
     }
@@ -191,11 +248,10 @@ export function buildings(
     .then(({ places }) => {
       for (const key of places) {
         const [x, z] = key.split(" ").map(Number);
-        blocks.set(key, { key, x, z });
+        blocks.push({ key, x, z, away: Infinity });
       }
-      if (!spot) return;
-      ask();
-      lay();
+      listed = true;
+      if (spot) order();
     })
     .catch(failed);
   return Object.assign(group, {
@@ -205,17 +261,16 @@ export function buildings(
       new Promise<void>((done) => {
         awaited.push(done);
         lay();
-      }),
+      }).then(() => { check(close); }),
+    /** Checks the first view for missing buildings while the loading screen can offer a retry. */
+    check,
     /** Whether the view still lacks buildings in full detail within `near` metres. */
-    waiting: (near: number) =>
-      !blocks.size ||
-      (Boolean(spot) &&
-        [...blocks.values()].some((p) => !p.full && away(p) < near)),
+    waiting,
     /** Asks for full detail around a place, seen from `range` metres. */
     approach(x: number, z: number, range: number) {
       // From the street nobody sees further than this, and from above everything.
-      const across = range < 165 ? 1300 : Infinity;
-      const reach = T.MathUtils.clamp(range * 2 + 220, 420, phone ? 950 : 1300);
+      const across = range < 165 ? (phone ? 900 : 1100) : Infinity;
+      const reach = T.MathUtils.clamp(range * 2 + 220, phone ? 260 : 340, phone ? 950 : 1300);
       if (
         spot &&
         Math.hypot(x - spot[0], z - spot[1]) < 40 &&
@@ -225,8 +280,7 @@ export function buildings(
         return;
       spot = [x, z, reach];
       wide = across;
-      ask();
-      lay();
+      order();
     },
     /** What the photographs showed or only the city's records, and fronts as seen from afar. */
     show(photographed: boolean, afar: boolean) {
@@ -247,7 +301,7 @@ export function buildings(
       show();
     },
     dispose() {
-      for (const place of blocks.values())
+      for (const place of blocks)
         for (const g of [place.plain, place.full]) if (g) discard(g);
       noise.dispose();
     },

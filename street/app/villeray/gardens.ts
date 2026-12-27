@@ -142,7 +142,7 @@ let raised: Promise<Plant[]> | undefined;
  * Grows every model for one view, which uses them up: the gardens of all its areas are drawn with
  * the same ones, so none of them may give these back. Calling this early saves the wait later.
  */
-export const raise = () => (raised = grown(specimens));
+export const raise = (signal?: AbortSignal) => (raised = grown(specimens, signal));
 
 /** Kinds that people plant behind their houses. The photograph from above does not tell them apart. */
 const planted = [

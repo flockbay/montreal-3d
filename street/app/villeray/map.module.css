@@ -14,42 +14,6 @@
   height: 100%;
   pointer-events: none;
 }
-/* A picture of the view, until the view itself stands. */
-.cover {
-  margin: 0;
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  transition:
-    opacity 0.45s,
-    visibility 0s 0.45s;
-}
-.cover[data-gone="true"] {
-  opacity: 0;
-  visibility: hidden;
-}
-.cover img,
-.cover span {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.cover span {
-  background: var(--kept) center / cover;
-}
-:global([data-opening="linked"]) .cover img {
-  filter: blur(26px) saturate(0.8);
-  transform: scale(1.15);
-}
-:global([data-opening="kept"]) .cover img {
-  visibility: hidden;
-}
-:global(:not([data-opening="kept"])) > body .cover span {
-  display: none;
-}
 :global([data-elsewhere]) .here {
   visibility: hidden;
 }
@@ -102,8 +66,7 @@
   bottom: max(24px, env(safe-area-inset-bottom));
 }
 .nav,
-.legend,
-.loading {
+.legend {
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
@@ -210,27 +173,6 @@
   bottom: max(24px, env(safe-area-inset-bottom));
   padding: 10px 16px;
   text-align: center;
-}
-.loading {
-  bottom: max(28px, calc(16px + env(safe-area-inset-bottom)));
-  padding: 9px 18px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  animation: breathe 1.6s ease-in-out infinite alternate;
-}
-.loading[data-failed="true"] {
-  top: 46%;
-  bottom: auto;
-  padding: 20px 28px;
-  font-size: 17px;
-  animation: none;
-}
-@keyframes breathe {
-  to {
-    opacity: 0.62;
-  }
 }
 .season {
   display: flex;

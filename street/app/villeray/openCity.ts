@@ -1,4 +1,5 @@
 import * as T from "three";
+import { tileRadius } from "./neighbours.ts";
 import { breath } from "./breath.ts";
 import { client } from "./tasks.ts";
 import { inside, type Point } from "./geo.ts";
@@ -182,7 +183,6 @@ export async function openCity(
     changed: (shadows: boolean) => void;
   } & Furnishers,
 ) {
-  const reach = phone ? { near: 600, middle: 2600 } : { near: 1000, middle: 5000 };
   // Metres up to which the streets are dressed, the ground is painted finely and trees have boughs.
   const care = phone ? { dress: 100, paint: 60, boughs: 60, range: 260 } : { dress: 300, paint: 80, boughs: 180, range: 600 };
   const coarse = phone ? 512 : 1024;
@@ -512,7 +512,7 @@ export async function openCity(
   };
   let looked = "",
     opening = 0,
-    around: { x: number; z: number; near: number; close: boolean } | undefined;
+    around: { x: number; z: number; near: number; middle: number; close: boolean } | undefined;
   const failed = new Set<string>(),
     coming = new Set<string>();
   function wanted(kind: "near" | "middle", x: number, z: number, far: number) {
@@ -576,11 +576,11 @@ export async function openCity(
   }
   function tend() {
     if (!around) return;
-    const { x, z, near } = around;
-    queue = [...(near ? wanted("near", x, z, near) : []), ...wanted("middle", x, z, reach.middle)];
+    const { x, z, near, middle } = around;
+    queue = [...(near ? wanted("near", x, z, near) : []), ...wanted("middle", x, z, middle)];
     // What was left behind goes first, so that both never count at once.
     for (const [key, { kind, i, j }] of [...up])
-      if (kind !== "far" && (away(kind, i, j, x, z) > (kind === "near" ? near * 1.3 : reach.middle * 1.2) || !spared(kind, i, j))) {
+      if (kind !== "far" && (away(kind, i, j, x, z) > (kind === "near" ? near * 1.3 : middle * 1.2) || !spared(kind, i, j))) {
         drop(key);
         changed(false);
       }
@@ -638,10 +638,10 @@ export async function openCity(
     },
     /** Has the tiles around a viewer come, and those left behind go. */
     follow(x: number, z: number, range: number) {
-      const now = [Math.round(x / 64), Math.round(z / 64), range < 1200, range < care.range].join();
+      const now = [Math.round(x / 64), Math.round(z / 64), range < 1200, range < 165, range < care.range].join();
       if (now === looked) return;
       looked = now;
-      around = { x, z, near: range < 1200 ? reach.near : 0, close: range < care.range };
+      around = { x, z, ...tileRadius(phone, range), close: range < care.range };
       tend();
     },
     /** Leaves out what a look does not reach within so many metres. Holds until the next one. */

@@ -594,7 +594,9 @@ export function* gathered(
      */
     *relay(plan: StreetsHere, works: Works | undefined, x: number, z: number): Chore<() => void> {
       const next = yield* laidOut(plan, works);
-      yield* next.ways.laid(x, z, strollers + 80);
+      const nearby = yield* next.ways.laid(x, z, strollers + 80);
+      // People may already be halfway across the next street at the handoff.
+      for (const way of nearby) for (const end of way.ends) yield* next.ways.opened(end);
       return () => {
         streets = next;
         opening = nothing();

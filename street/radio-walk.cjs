@@ -44,6 +44,7 @@ async function open(browser, view, ...scripts) {
   await page.addInitScript(listen);
   for (const script of scripts) await page.addInitScript(script);
   await page.goto(site + "/");
+  await page.locator('[data-start="drive"]').click({ timeout: 120000 });
   await page.waitForSelector("canvas[data-waiting=no]", { timeout: 60000 });
   await page.getByLabel("Speed").waitFor({ timeout: 60000 });
   await page.waitForTimeout(2500);

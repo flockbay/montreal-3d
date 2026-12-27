@@ -33,7 +33,10 @@ export type Models = {
   sites: readonly Site[];
   /** Opens the ground where something lies below it. */
   openGround?: (material: T.Material) => void;
-  arena?: () => Promise<typeof import("./stadium.ts").stadium>;
+  arena?: {
+    needed(x: number, z: number, range: number): boolean;
+    load(): Promise<typeof import("./stadium.ts").stadium>;
+  };
 };
 // Fetched only by whoever goes there.
 const modelled: Record<string, () => Promise<{ models: Models }>> = {

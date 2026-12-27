@@ -10,11 +10,11 @@ export type GardenerTasks = {
   };
 };
 /** Grows plants outside the page's own thread, and lets the thread go once all have grown. */
-export async function grown(specimens: [Form, Age, number][]): Promise<Plant[]> {
+export async function grown(specimens: [Form, Age, number][], signal?: AbortSignal): Promise<Plant[]> {
   const done = new AbortController();
   const ask = client<GardenerTasks>(
     new Worker(new URL("./gardener.worker.ts", import.meta.url), { type: "module" }),
-    done.signal,
+    signal ? AbortSignal.any([signal, done.signal]) : done.signal,
   );
   try {
     return await Promise.all(

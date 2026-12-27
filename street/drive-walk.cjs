@@ -19,8 +19,13 @@ async function run(browser, touch) {
     page.evaluate(() =>
       document.querySelector("canvas").dataset.center.split(",").map(Number),
     );
+  const requests = [];
+  page.on("request", (req) => requests.push(new URL(req.url()).pathname));
   await page.goto(site + "/?at=165,530,60,-0.7,0.9");
   await page.waitForSelector("canvas[data-waiting=no]", { timeout: 60000 });
+  const models = requests.filter((path) => /^\/cars\/models(-phone)?\.bin$/.test(path));
+  assert.deepEqual(models, [touch ? "/cars/models-phone.bin" : "/cars/models.bin"]);
+  assert.ok(requests.indexOf(models[0]) < requests.indexOf("/signs/wayside.bin"), "car shapes load before street furniture");
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await page.getByLabel("Speed").waitFor();
   await page.waitForTimeout(800);

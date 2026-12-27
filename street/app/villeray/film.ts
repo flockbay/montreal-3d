@@ -47,9 +47,26 @@ const grain =
 
 // Frames averaged into a still picture.
 const still = 28;
+
+/** The colour, depth and history buffers hold the full canvas even on a less detailed frame. */
+export function pixelRatio(width: number, height: number, density: number, phone: boolean, frail: boolean) {
+  const budget = phone ? 900_000 : 2_400_000;
+  return Math.min(density, frail ? 1.2 : phone ? 1.65 : 2, Math.sqrt(budget / (width * height)));
+}
+
+/** The viewport limits drawing. The scissor also limits the clear and the copy of the four samples. */
+export function frameArea(sheet: T.WebGLRenderTarget, width: number, height: number) {
+  sheet.viewport.set(0, 0, width, height);
+  sheet.scissor.copy(sheet.viewport);
+  sheet.scissorTest = width < sheet.width || height < sheet.height;
+}
+
 // Shares of the full resolution for a moving camera, from fast machines to slow ones. The steps
 // are too small to see one happen.
 export const sharpness = [1, 0.94, 0.88, 0.82, 0.76, 0.7, 0.65, 0.6, 0.55];
+
+/** Last step with at least one sample per point of the screen. */
+export const fullCoverage = (density: number) => Math.max(0, sharpness.findLastIndex((share) => share * density >= 1));
 
 /**
  * How far a moving picture gives up resolution to stay smooth: a step from 0 to `steps` - 1.
@@ -67,26 +84,25 @@ export function pacing(steps: number) {
     tried = 0,
     // Frames since the last step down.
     calm = 99;
-  return (now: number, travelling: boolean, busy = 0, span = 1000 / 60) => {
+  return (now: number, travelling: boolean, busy = 0, span = 1000 / 60, limit = steps - 1) => {
     const spent = now - last;
     const measured = travelling && last > 0 && spent < 400;
     last = travelling ? now : 0;
     if (!measured) return step;
     calm++;
     // A fast screen is no reason to ask for more than sixty a second.
-    if (spent > Math.max(span, 1000 / 60) * 1.44) {
-      if (busy < spent * 0.6) slow++;
-      even = Math.max(0, even - 2);
-    } else {
-      even++;
-      // Late frames here and there say nothing about the pace.
-      slow = Math.max(0, slow - 0.25);
-    }
+    const late = spent > Math.max(span, 1000 / 60) * 1.44;
+    // On a phone, a steady thirty is enough to keep, or recover, one sample per screen point.
+    const holdsThirty = spent <= 36;
+    if (late && busy < spent * 0.6 && (step < limit || !holdsThirty)) slow++;
+    else slow = Math.max(0, slow - 0.25);
+    if (!late || (step > limit && holdsThirty)) even++;
+    else even = Math.max(0, even - 2);
     if (slow > 4) {
       if (step < steps - 1) {
         // The step just tried was one too many.
         if (step < tried) patience = Math.min(960, patience * 2);
-        step = Math.min(steps - 1, step + (calm < 12 ? 2 : 1));
+        step = Math.min(step < limit ? limit : steps - 1, step + (calm < 12 ? 2 : 1));
         calm = 0;
       }
       slow = 0;
@@ -162,16 +178,18 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       toneMapped: false,
     });
   const metering = pass(
-    { picture: { value: picture.texture }, part: shared.part, size: { value: new T.Vector2() } },
+    { picture: { value: picture.texture }, part: shared.part, rim: shared.rim, size: { value: new T.Vector2() } },
     `
     uniform sampler2D picture;
-    uniform vec2 part, size;
+    uniform vec2 part, rim, size;
     void main() {
       vec3 sum = vec3( 0. );
       const int many = 16;
-      for ( int i = 0; i < many; i ++ ) for ( int j = 0; j < many; j ++ )
+      for ( int i = 0; i < many; i ++ ) for ( int j = 0; j < many; j ++ ) {
+        vec2 uv = ( gl_FragCoord.xy - .5 + ( vec2( i, j ) + .5 ) / float( many ) ) / size;
         // The sun flashing off a dented door for one frame must not dim the whole picture.
-        sum += clamp( textureLod( picture, ( gl_FragCoord.xy - .5 + ( vec2( i, j ) + .5 ) / float( many ) ) / size * part, 0. ).rgb, 0., 12. );
+        sum += clamp( textureLod( picture, min( uv, rim ) * part, 0. ).rgb, 0., 12. );
+      }
       float mean = dot( sum, vec3( .2126, .7152, .0722 ) ) / float( many * many );
       // A point that is no number must not decide over the whole picture.
       gl_FragColor = vec4( mean >= 0. && mean < 60000. ? mean : .1 );
@@ -280,7 +298,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + .4298 * x2 + .1191 * c - .00232;
       c = pow( max( c, 0. ), vec3( 1.46 ) ) * 1.06;
       c = max( mix( vec3( dot( c, vec3( .2126, .7152, .0722 ) ) ), c, vivid ), 0. );
-      return clamp( pow( max( back * c, 0. ), vec3( 2.2 ) ), 0., 1. );
+      return clamp( back * c, 0., 1. );
     }
     // The car itself is as sharp as when it stands.
     bool ownCar( vec3 p ) { return dot( p - along, p - along ) < 7.8; }
@@ -320,7 +338,6 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
         c = mix( c, haze, veil * thick );
       }
       c = agx( c * white * exposure * metered );
-      c = pow( c, vec3( 1. / 2.2 ) );
       vec2 off = at - .5;
       c *= 1. - .22 * dot( off, off );
       if ( weight < 1. ) c = mix( textureLod( before, at, 0. ).rgb, c, weight );
@@ -352,7 +369,12 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     here = new T.Vector3();
   const pace = pacing(sharpness.length);
   let step = 0;
+  let limit = sharpness.length - 1;
   const u = develop.uniforms;
+  const warmed = new WeakSet<T.WebGLProgram>();
+  function singlePass(m: T.Material) {
+    if (m.transparent && m.side === T.DoubleSide && !m.userData.hollow) m.forceSinglePass = true;
+  }
   return {
     look: {
       air: u.air.value as T.Color,
@@ -402,8 +424,9 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       // Markings, cables and far crowns are single sheets. Drawn back then front, each would have
       // its material readied twice in every frame. Glass around something `hollow` shows its far side through its near.
       part.traverse((o) => {
-        for (const m of [(o as T.Mesh).material ?? []].flat())
-          if (m.transparent && m.side === T.DoubleSide && !m.userData.hollow) m.forceSinglePass = true;
+        const material = (o as T.Mesh).material;
+        if (Array.isArray(material)) material.forEach(singlePass);
+        else if (material) singlePass(material);
       });
       render.setRenderTarget(picture);
       const ready = render.compileAsync(part, camera, world);
@@ -412,9 +435,11 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       // Asking a program what it takes is slow too, so a few answer at a time.
       let since = performance.now();
       for (const program of render.info.programs ?? []) {
+        if (warmed.has(program)) continue;
         // One that was asked for since is not ready, and asking it anything would wait for it.
         if (!(program as T.WebGLProgram & { isReady(): boolean }).isReady()) continue;
         program.getUniforms();
+        warmed.add(program);
         if (performance.now() - since < 5) continue;
         await new Promise((next) => setTimeout(next));
         since = performance.now();
@@ -427,9 +452,9 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     get taken() {
       return taken;
     },
-    /** Whether a moving picture has no sharpness left to give up. */
+    /** Whether a moving picture should slow its beat before it gives up more detail. */
     get softest() {
-      return step === sharpness.length - 1;
+      return step >= limit;
     },
     /** Draws one frame. Says whether another would still improve the picture. */
     take(
@@ -441,7 +466,8 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       busy = 0,
       span?: number,
     ) {
-      step = pace(performance.now(), travelling, busy, span);
+      if (phone) limit = fullCoverage(render.getPixelRatio());
+      step = pace(performance.now(), travelling, busy, span, limit);
       render.getDrawingBufferSize(size);
       const { x: wide, y: high } = size;
       if (picture.width !== wide || picture.height !== high) {
@@ -460,7 +486,7 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       if (travelling && step) size.multiplyScalar(sharpness[step]).floor();
       const { x: w, y: h } = size;
       const [cw, ch] = [Math.ceil(w / 2), Math.ceil(h / 2)];
-      picture.viewport.set(0, 0, w, h);
+      frameArea(picture, w, h);
       corners.viewport.set(0, 0, cw, ch);
       shared.part.value.set(w / wide, h / high);
       shared.rim.value.set(1 - 0.5 / w, 1 - 0.5 / h);
