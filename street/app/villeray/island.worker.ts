@@ -3,6 +3,7 @@ import { paint } from "./island/cover.ts";
 import { dressing, standing } from "./island/dressing.ts";
 import { crowns } from "./island/looks.ts";
 import { namedStreets } from "./island/names.ts";
+import { paveRink, royal } from "./island/royal.ts";
 import { bodies, decks, ground, levelAt, plans, type Plan } from "./island/shapes.ts";
 import { tileOf, unzipped, type Tile } from "./island/tiles.ts";
 import { serve } from "./tasks.ts";
@@ -25,16 +26,20 @@ serve<IslandTasks>({
     const shape = dressing(await read(address), plans.near, { cars: false });
     return [shape, [...heldBy(shape)]];
   },
-  async paint(address, wide) {
-    const picture = await painted(await read(address), plans.near, wide, wide);
+  async paint(address, wide, i, j) {
+    const tile = await read(address);
+    paveRink(tile, "near", i, j);
+    const picture = await painted(tile, plans.near, wide, wide);
     return [picture, [picture as unknown as ArrayBuffer]];
   },
-  async open(address, kind, { wide, high, across, every }) {
+  async open(address, kind, { i, j, wide, high, across, every }) {
     const plan = plans[kind],
-      tile = await read(address, across);
+      tile = await read(address, across),
+      mountain = royal(tile, kind, i, j);
     const found: Opened = {
       ground: ground(tile, plan),
-      bodies: bodies(tile, plan),
+      bodies: bodies(tile, plan, mountain?.replaced),
+      landmarks: mountain?.shape,
       decks: tile.deckPoints.length ? decks(tile, plan) : undefined,
       cover: await painted(tile, plan, wide, high),
       heights: tile.heights,
@@ -48,7 +53,7 @@ serve<IslandTasks>({
         homes: tile.treeHome.filter((_, i) => i % every === 0),
       };
       const { x, z, rings, corners, home, touch, waterRings, waterX, waterZ } = tile;
-      found.outlines = { x, z, rings, corners, home, touch, waterRings, waterX, waterZ };
+      found.outlines = { x, z, rings, corners, home, touch, waterRings, waterX, waterZ, rink: mountain?.rink, footing: mountain?.footing };
       found.street = { ...standing(tile, plan), names: namedStreets(tile, plan) };
     }
     const { heights, outlines, street, ...shapes } = found;

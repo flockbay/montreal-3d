@@ -82,7 +82,7 @@ export const plans = {
 } satisfies Record<string, Plan>;
 
 /** Walls and roofs of all the buildings of a tile. */
-export function bodies(tile: Tile, { size, unit, finer }: Plan): Shape {
+export function bodies(tile: Tile, { size, unit, finer }: Plan, omit?: ReadonlySet<number>): Shape {
   const many = tile.floor.length;
   const across = finer ? Math.ceil(size[0] / finer) : 1;
   const firstRing = new Uint32Array(many + 1),
@@ -161,6 +161,7 @@ export function bodies(tile: Tile, { size, unit, finer }: Plan): Shape {
   };
   const upwards = [0, 1, 0];
   for (const i of order) {
+    if (omit?.has(i)) continue;
     const key = keys[i];
     if (
       !parts.length ||

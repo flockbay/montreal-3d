@@ -22,11 +22,12 @@ import { levelAt, plans, shownParts, type Part, type Shape } from "./island/shap
 import { ownerOf, type Index, type Tile } from "./island/tiles.ts";
 
 type Kind = keyof typeof plans;
-type Outlines = Pick<Tile, "x" | "z" | "rings" | "corners" | "home" | "touch" | "waterRings" | "waterX" | "waterZ">;
+type Outlines = Pick<Tile, "x" | "z" | "rings" | "corners" | "home" | "touch" | "waterRings" | "waterX" | "waterZ"> & { rink?: number; footing?: Standing };
 /** A tile as the worker hands it over, ready to be drawn. */
 export type Opened = {
   ground: Shape;
   bodies: Shape;
+  landmarks?: Shape;
   decks?: Shape;
   cover: ImageBitmap;
   heights: Int16Array;
@@ -41,8 +42,8 @@ export type IslandTasks = {
   /** What stands along the streets of a near tile, for those who are close to it. */
   dress(address: string): Shape;
   /** The picture of the ground of a near tile, so many points wide. */
-  paint(address: string, wide: number): ImageBitmap;
-  open(address: string, kind: Kind, how: { wide: number; high: number; across?: number; every: number }): Opened;
+  paint(address: string, wide: number, i: number, j: number): ImageBitmap;
+  open(address: string, kind: Kind, how: { i: number; j: number; wide: number; high: number; across?: number; every: number }): Opened;
 };
 
 /** The ground of a part of the city that is drawn in detail, and the number of its quarter. */
@@ -405,9 +406,9 @@ export async function openCity(
     (land.attributes.position as T.InterleavedBufferAttribute).data.setUsage(T.DynamicDrawUsage);
     const ground = add(new T.Mesh(land, [groundLook(cover, plan, snow, leaves) as T.Material]), made.ground);
     ground.renderOrder = 50;
-    const bodies = [made.bodies, made.decks].flatMap((shape) => {
+    const bodies = [made.bodies, made.decks, made.landmarks].flatMap((shape) => {
       if (!shape?.index.length) return [];
-      const mesh = add(new T.Mesh(geometryOf(shape), front), shape);
+      const mesh = add(new T.Mesh(geometryOf(shape), shape === made.landmarks ? along : front), shape);
       lightenShape(mesh.geometry);
       mesh.castShadow = kind === "near";
       const squares = new Map<number, Part[]>();
@@ -498,9 +499,10 @@ export async function openCity(
     changed(true);
   }
   async function repaint(key: string, sharp: boolean) {
-    const picture = await ask("paint", address(key), sharp ? coarse * 2 : coarse),
-      tile = up.get(key);
-    if (!tile) return picture.close();
+    const tile = up.get(key);
+    if (!tile) return;
+    const picture = await ask("paint", address(key), sharp ? coarse * 2 : coarse, tile.i, tile.j);
+    if (tile !== up.get(key)) return picture.close();
     tile.sharp = sharp;
     show(tile.cover, picture);
     changed(false);
@@ -511,7 +513,7 @@ export async function openCity(
       key = far ? "far" : keyOf(kind, i, j);
     const wide = far ? (phone ? 2048 : 4096) : kind === "near" ? coarse : 1024;
     const made = await ask("open", address(key), kind, {
-      wide,
+      i, j, wide,
       high: Math.round((wide * plan.size[1]) / plan.size[0]),
       across: far ? farWide + 1 : undefined,
       every,
@@ -648,7 +650,7 @@ export async function openCity(
         [x0, x1] = [Math.min(x0, x[k]), Math.max(x1, x[k])];
         [z0, z1] = [Math.min(z0, z[k]), Math.max(z1, z[k])];
       }
-      if (!ownerOf(home[b], touch[b], known))
+      if (b !== tile.outlines!.rink && !ownerOf(home[b], touch[b], known))
         for (let i = Math.floor(x0 / 10 / cell); i <= Math.floor(x1 / 10 / cell); i++)
           for (let j = Math.floor(z0 / 10 / cell); j <= Math.floor(z1 / 10 / cell); j++) {
             const list = squares.get(i + " " + j);
@@ -720,7 +722,7 @@ export async function openCity(
       if (!tile?.outlines) return [];
       const [u, v] = tile.corner,
         found = squaresOf(tile).get(Math.floor((x - u) / cell) + " " + Math.floor((z - v) / cell)) ?? [];
-      const all: Standing[] = [];
+      const all: Standing[] = tile.outlines.footing ? [tile.outlines.footing] : [];
       for (let k = 0; k < found.length; k += 2) {
         const [ring, at] = [found[k], found[k + 1]];
         let one = tile.known.get(ring);

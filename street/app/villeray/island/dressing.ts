@@ -26,9 +26,9 @@ export const stuffs = {
   rail: 3,
   kerb: 4,
   glass: 5,
+  beacon: 6,
+  fieldstone: 7,
 } as const;
-/** Metres in a step of the places. */
-const step = 0.02;
 /** Added to the class of a street whose middle lies in another tile. */
 const guest = 128;
 const [row, house, walkup, old] = [
@@ -39,7 +39,7 @@ const [row, house, walkup, old] = [
 ];
 
 /** A colour as roots of light, which spreads 256 steps better over the dark ones. */
-const tone = (hex: number): [number, number, number] =>
+export const tone = (hex: number): [number, number, number] =>
   [16, 8, 0].map((shift) =>
     Math.round(255 * Math.sqrt((((hex >> shift) & 255) / 255) ** 2.2)),
   ) as [number, number, number];
@@ -65,11 +65,15 @@ const chance = (x: number, z: number, salt = 0) => {
   return s - Math.floor(s);
 };
 
-type Tone = readonly [number, number, number];
-type Spot = readonly [forward: number, up: number, right: number];
+export type Tone = readonly [number, number, number];
+export type Spot = readonly [forward: number, up: number, right: number];
 
 /** Collects flat pieces, each in the list of who else may draw what they belong to. */
-class Pieces {
+export class Pieces {
+  private readonly step: number;
+  constructor(step = 0.02) {
+    this.step = step;
+  }
   private room = 1 << 14;
   private points = 0;
   private position = new Int16Array(this.room * 4);
@@ -81,8 +85,8 @@ class Pieces {
   private way: [number, number] = [1, 0];
 
   /** What follows belongs to this pair of quarters. */
-  of(home: number, touch: number) {
-    const key = keyOf(0, home, touch);
+  of(home: number, touch: number, square = 0) {
+    const key = keyOf(square, home, touch);
     this.list = this.lists.get(key) ?? [];
     this.lists.set(key, this.list);
   }
@@ -103,6 +107,7 @@ class Pieces {
   }
   /** A flat piece whose corners turn against the clock for those who see its front. */
   face(corners: readonly Spot[], colour: Tone, stuff: number = stuffs.plain) {
+    const step = this.step;
     const [ux, uz] = this.way,
       [x, y, z] = this.from;
     const many = corners.length,
@@ -142,6 +147,7 @@ class Pieces {
   } // prettier-ignore
 
   shape(): Shape {
+    const step = this.step;
     const index: number[] = [],
       parts: Part[] = [];
     for (const [key, list] of [...this.lists].sort((a, b) => a[0] - b[0])) {

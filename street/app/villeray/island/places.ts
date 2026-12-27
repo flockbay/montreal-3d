@@ -1,4 +1,5 @@
 /** The boroughs and towns of the island, and its streets with their house numbers. `places.py` writes both files. */
+import { mountain } from "./mountain.ts";
 import { cornersOf } from "../corners.ts";
 import { normalize, search, type Place, type Point } from "../geo.ts";
 import type { NamedStreet } from "../streetNames.ts";
@@ -71,6 +72,11 @@ const french = (words: string) =>
 /** Finds streets, house numbers, corners, parks and landmarks anywhere on the island. */
 export function gazetteer(rows: StreetRow[], names: string[], sights: SightRow[] = []) {
   const known = sights.map(([name, place, x, z, wide]) => ({ name, x, z, where: names[place - 1], scale: Math.min(900, Math.max(120, wide * 1.6)) }));
+  if (names.includes("Ville-Marie")) {
+    for (const { name, x, z, scale } of Object.values(mountain))
+      if (!known.some((s) => s.name === name && s.where === "Ville-Marie"))
+        known.push({ name, x, z, scale, where: "Ville-Marie" });
+  }
   const all = rows.map(([name, place, kind, lines, numbers]): Street => ({
     name,
     place,

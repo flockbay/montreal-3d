@@ -387,13 +387,23 @@ export function dressingLook(snow: { value: number }) {
         // Paint wears off under wheels.
         if ( stuff == ${glsl(stuffs.line)} ) tone = mix( tone, vec3( .075 ), .15 + .5 * smoothstep( .35, .8, patchy( spot.xz * 1.7 ) ) );
         if ( stuff == ${glsl(stuffs.kerb)} ) tone *= .82 + .3 * patchy( spot.xz * .9 );
+        if ( stuff == ${glsl(stuffs.fieldstone)} ) {
+          vec2 wall = vec2( dot( spot.xz, vec2( facing.z, -facing.x ) ), spot.y );
+          vec2 block = wall * vec2( 2.4, 3.1 ) + .38 * patchy( wall * 3. );
+          block.x += dot2( vec2( floor( block.y ), 1. ) );
+          vec2 gap = abs( fract( block ) - .5 );
+          float mortar = smoothstep( .38, .49, max( gap.x, gap.y ) );
+          float shade = mix( .3 + 1.12 * dot2( floor( block ) ), 1.45, mortar );
+          tone *= mix( shade, 1., smoothstep( .4, 1.5, length( fwidth( block ) ) ) );
+        }
         // Snow lies on what looks up, less on what is swept.
         float lies = smoothstep( .55, .9, facing.y ) * ( stuff == ${glsl(stuffs.line)} ? .75 : stuff == ${glsl(stuffs.kerb)} ? .8 : .95 );
         diffuseColor.rgb = mix( tone, vec3( .72, .77, .84 ), snow * lies );`,
         )
         .replace(
           "#include <emissivemap_fragment>",
-          `if ( stuff == ${glsl(stuffs.lamp)} ) totalEmissiveRadiance += vec3( 1., .8, .52 ) * 3. * nightNow.y;`,
+          `if ( stuff == ${glsl(stuffs.lamp)} ) totalEmissiveRadiance += vec3( 1., .8, .52 ) * 3. * nightNow.y;
+          if ( stuff == ${glsl(stuffs.beacon)} ) totalEmissiveRadiance += paint * 4. * nightNow.y;`,
         )
         .replace(
           "#include <opaque_fragment>",
