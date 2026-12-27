@@ -4,6 +4,21 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="photos-on-a-cloud-machine"></a>
+## 2026-12-27 | Can a machine without a graphics chip straighten street photos?
+
+**Question.** The Mac mini straightens 4.65 homes a minute on its graphics chip. How fast is a cloud machine with 4 cores and 16 GB, and are its pictures the same?
+
+**Inputs.** 20 homes of La Petite-Patrie with 129 panoramas of Mapillary, from a private archive, and what the Mac made of the same homes. Code: `804443a`, then with one home for each core.
+
+**Outcome.** All 20 homes worked. The old code did 4.9 homes a minute, one home for each core does 8.5, with 4.4 GB of memory at the peak. All 100 pictures are identical to those of the old code on that machine. Reading works there too: 15 requests, about 70,000 tokens in and 11,000 out for a home. 4,500 homes would take about 9 hours on one machine and 3 on three, without downloading the photos.
+
+**Counterexample.** Against the Mac, 55 of 60 views show the same photo and 5 show another one of about the same use. The plane is the same for all homes. The shift differs by 1.4 cm or less for 17 homes and by 5 to 7 cm for 3. A graphics chip rounds differently, so a few points change. One torch thread for each home is a little faster but changes points too, so the number of threads stays.
+
+**Limits.** 20 homes, all from panoramas, nearly all matched at the first try. No flat photo was tried. Nobody checked the readings against the photos.
+
+**Next test.** One whole batch of 370 homes, with flat photos among them, against the same batch of the Mac. Besides the photos a machine needs `surface.tif`, `ground.tif` and `aliked-n16.pth`, which a cloud session cannot fetch by itself.
+
 <a id="plateau-parts"></a>
 ## 2026-12-27 | Can two neighbourhoods that touch be built in one go on a cloud machine?
 
