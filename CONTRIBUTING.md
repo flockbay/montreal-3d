@@ -1,6 +1,6 @@
 # Contribute
 
-You can do the work yourself or have your agent do it. Either way you are the one who sends it, so look at the map before you do. Write in English or French.
+You can do the work yourself or have your agent do it. The pull request is the proposal: send it when it works, and we talk about it there. Write in English or French.
 
 ## Pick something
 
@@ -74,9 +74,11 @@ Then look at the map yourself, on a wide window and at the width of a phone (390
 Fork the repository, push a branch and open a pull request. It says:
 
 - what was wrong or missing, and what you changed
-- before and after pictures of the same view, with its link
+- a link to a place on the map where it shows
 - which agent and model did the work, if one did. That is welcome here, and it helps with the review
 - what is still wrong
+
+Pictures of the map before and after are optional. They make the review faster.
 
 Keep one subject to a pull request. Ten small ones are easier to take than one large one.
 

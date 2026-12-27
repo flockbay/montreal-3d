@@ -5,7 +5,7 @@ Start with [README.md](README.md) to get the map running and [CONTRIBUTING.md](C
 If you work for a contributor:
 
 - Get the map on their screen first, then change something. Compare the same view before and after, and look at the pictures yourself before you say it works.
-- Ask before you open a pull request, an issue or a release in their name.
+- The pull request is the proposal: open it once the change works. Pictures of the map in it are welcome, not required.
 - Never ask for a key in the chat. They write it to `.env` themselves.
 - Use the photos of Mapillary as evidence, never Google Street View or Apple Look Around.
 - Say what is still wrong, and which tests failed.

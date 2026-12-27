@@ -21,8 +21,7 @@ open it for me. Then do this:
 
 <your wish>
 
-Work on a branch. Show me pictures of the map before and after, and tell me what is
-still wrong. Open a pull request only once I have looked and said yes.
+When it works, open a pull request that says what you changed and what is still wrong.
 ```
 
 Some wishes to start from:
