@@ -1,3 +1,4 @@
+import { gameStarted } from "./visits";
 import { text } from "./locale";
 import { tourFrames } from "./trial";
 import { addressOf, forget, keep, live, type Resumed, type Stance } from "./keepsake";
@@ -2488,6 +2489,7 @@ export async function start(
     /** Starts the simulation on the frame after the player chooses a view. */
     depart(mode: "drive" | "walk" | "fly") {
       if (!atMenu || !whole) return;
+      gameStarted(mode);
       atMenu = false;
       startPlay?.();
       last = performance.now();

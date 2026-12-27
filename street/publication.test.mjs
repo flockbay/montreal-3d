@@ -17,3 +17,10 @@ test("a Git checkout publishes the static export on the primary domain", () => {
   assert.equal(config.buildCommand, "sh publish.sh");
   for (const rule of config.redirects) assert.equal(new URL(rule.destination).origin, "https://montreal3d.org");
 });
+
+test("the credits disclose visit measurement in both languages", () => {
+  const credits = readFileSync("app/villeray/Credits.tsx", "utf8");
+  assert.match(credits, /Vercel Web Analytics/);
+  assert.match(credits, /sans témoins/i);
+  assert.match(credits, /without cookies/i);
+});

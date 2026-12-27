@@ -2,6 +2,12 @@
 
 [Open the public map](https://montreal3d.org/). A fresh visit starts in Villeray in French. The start screen shows a different landmark every four seconds. You can pause the slideshow. It starts paused if you prefer reduced motion. The photos have no effect on where you start. Open Point de départ to start near a landmark or on Rue Saint-Denis or Rue Beaubien Est. Choose Conduire, À pied or Survoler (Drive, On foot or Fly over in English). On the aerial map, scroll or pinch to zoom. Links with `view=street` open at street level and links with `facades` open the tour. Zoom out to leave either. The previous host redirects to this domain. Run `node city-walk.cjs https://montreal3d.org` after deployment to test the map and catalogue.
 
+## Traffic
+
+Only `https://montreal3d.org` sends data to Vercel Web Analytics. A page load counts once. The address excludes the query and fragment. Moving around the city does not count as a page view. `Game start` counts departures from the menu by mode.
+
+`Visible time` reports seconds when the page goes into the background, with periodic reports for stays of five minutes or more. Each report covers only the time since the last one. To estimate average time per page, sum the seconds across reports and divide by page views. The duration groups describe individual intervals. A page left open can count even if the player is idle, and a sudden browser exit can lose the last interval.
+
 ## Entrances and yards
 
 A static Next.js export streams both rows from the same origin. A shared URL preserves the position in metres and which side the viewer faces. The site requests no indexing. Anyone can download the public geometry and its material textures.

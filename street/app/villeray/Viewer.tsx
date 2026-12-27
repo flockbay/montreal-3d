@@ -1,4 +1,5 @@
 "use client";
+import { measureVisit } from "./visits";
 import LanguageSwitch from "./LanguageSwitch";
 import { useText } from "./language";
 import Credits, { Project } from "./Credits";
@@ -550,6 +551,7 @@ const buildingUses: Record<string, string> = {
 /** The streets of an area, for whoever looks for one from elsewhere. */
 type Abroad = { area: Area; streets: NamedStreet[] };
 export default function Viewer() {
+  useEffect(measureVisit, []);
   const t = useText();
   const seasonName = (key: Season) => t(seasonNames[key], key);
   const decimal = (value: number) => value.toFixed(1).replace(".", t(",", "."));

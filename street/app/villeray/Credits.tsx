@@ -58,6 +58,10 @@ export default function Credits() {
         <p>
           <a href="/licenses.txt" target="_blank" rel="noopener">{t("Auteurs et licences", "Authors and licences")}</a> · <a href={repo + "/blob/main/DATA-LICENSES.md"} target="_blank" rel="noopener">{t("Sources des données", "Data sources")}</a>
         </p>
+        <h3>{t("Statistiques de fréquentation", "Site statistics")}</h3>
+        <p>
+          {t("Avec Vercel Web Analytics, nous comptons les visites et mesurons le temps où la page reste visible, sans témoins. Nous voyons aussi le type d’appareil et le mode de départ choisi. Nous ne suivons pas vos déplacements dans la ville.", "We use Vercel Web Analytics to count visits and measure how long the page stays visible, without cookies. We also see device types and which starting modes people choose. We don’t track where you go in the city.")}
+        </p>
       </dialog>
     </>
   );
