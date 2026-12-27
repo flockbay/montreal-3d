@@ -143,7 +143,9 @@ export function onStreets(plan, folders = {}, slack = 0.45) {
   const deep = ([x, z]) => paved(x, z) && ring.every(([u, v]) => paved(x + u, z + v));
   const found = { fences: [], edges: [], things: [] };
   for (const area of areas) {
-    const lanes = JSON.parse(gunzipSync(readFileSync(`${folders[area.slug] ?? here + area.base}/district/lanes.bin`)));
+    const file = `${folders[area.slug] ?? here + area.base}/district/lanes.bin`;
+    if (!existsSync(file)) continue;
+    const lanes = JSON.parse(gunzipSync(readFileSync(file)));
     const [dx, dz] = [area.origin[0] - areas[0].origin[0], areas[0].origin[1] - area.origin[1]];
     for (const kind of ["fences", "edges"])
       for (const [a, b, c, d] of lanes[kind]) {

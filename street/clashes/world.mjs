@@ -65,7 +65,8 @@ export const joined = (life) => (across ? { ...life, ...Object.fromEntries(Objec
 function published() {
   const { homes, plans, version } = read("district/homes");
   const patterns = new Map();
-  const folder = (name) => readdirSync(new URL(`district/${name}/`, files)).filter((f) => f.startsWith(version)).map((f) => read(`district/${name}/${f.slice(0, -4)}`));
+  // An area whose homes have no drawing of their own has no `homes` folder once it came through an archive.
+  const folder = (name) => (existsSync(new URL(`district/${name}/`, files)) ? readdirSync(new URL(`district/${name}/`, files)) : []).filter((f) => f.startsWith(version)).map((f) => read(`district/${name}/${f.slice(0, -4)}`));
   for (const { homes: shells } of folder("shells")) for (const [i, shell] of shells) Object.assign(homes[i], shell);
   for (const [i, more] of read("district/patterns")) patterns.set(homes[i], { ...homes[i], ...more });
   const full = new Map(folder("homes").flatMap((square) => square.homes.map(([i, more]) => [homes[i], code.homes.complete(homes[i], more)])));
