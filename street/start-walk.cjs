@@ -23,9 +23,18 @@ async function visit(browser, phone) {
     window.addEventListener("whole", () => window.ready = performance.now(), { capture: true, once: true });
   });
   await page.goto(site + "/", { waitUntil: "domcontentloaded" });
-  const menu = page.getByRole("dialog");
+  const menu = page.getByRole("dialog", { name: "Montréal 3D" });
   await menu.waitFor({ timeout: 5000 });
   await menu.getByRole("progressbar").waitFor();
+  assert.equal(await page.locator("html").getAttribute("lang"), "fr");
+  await menu.getByRole("button", { name: "Crédits" }).click();
+  const credits = page.getByRole("dialog", { name: "Crédits", exact: true });
+  await credits.getByRole("link", { name: "GitHub", exact: true }).waitFor();
+  await credits.getByRole("link", { name: "Peich Technologies" }).waitFor();
+  await page.keyboard.press("Escape");
+  await menu.getByRole("button", { name: "English" }).click();
+  assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  assert.equal(await page.evaluate(() => localStorage.getItem("montreal3d.language")), "en");
   const drive = menu.getByRole("button", { name: "Drive", exact: true });
   await drive.waitFor({ timeout: 120000 });
   const where = () => page.locator("canvas[data-range]").getAttribute("data-center");
@@ -76,8 +85,8 @@ async function choose(browser, mode) {
   const requests = [];
   page.on("request", (req) => requests.push(new URL(req.url()).pathname));
   const fly = mode === "Fly over";
-  await page.goto(site + (fly ? "/" : "/?area=petite-patrie"));
-  const menu = page.getByRole("dialog");
+  await page.goto(site + (fly ? "/?lang=en" : "/?area=petite-patrie&lang=en"));
+  const menu = page.getByRole("dialog", { name: "Montréal 3D" });
   const choice = menu.getByRole("button", { name: mode, exact: true });
   if (fly) {
     await menu.getByRole("button", { name: "Next landmark" }).click();
@@ -111,8 +120,8 @@ async function choose(browser, mode) {
 (async () => {
   const browser = await open();
   try {
-    for (const mode of ["On foot", "Fly over"]) await choose(browser, mode);
     for (const phone of [false, true]) await visit(browser, phone);
+    for (const mode of ["On foot", "Fly over"]) await choose(browser, mode);
   } finally {
     await browser.close();
   }

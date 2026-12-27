@@ -39,6 +39,52 @@ moves = {
     "listen": ("f_gestic_listen_neutral_01", 6, True, 1, 9),
     "phone": ("m_cell_phone_textmessage", 6, True, 4, 7),
     "seated f": ("f_sit_chair_breathe_01", 4, True, 0, 6),
+    "walk m3": ("m_walk_neutral_03", 20, True),
+    "brisk m": ("m_walk_fast_01", 20, True),
+    "brisk m2": ("m_walk_fast_02", 20, True),
+    "swagger m": ("m_walk_cool_01", 20, True),
+    "swagger m2": ("m_walk_cool_02", 20, True),
+    "stroll m2": ("m_walk_stroll_02", 20, True),
+    "slow m2": ("m_walk_slow_02", 20, True),
+    "silly m": ("m_walk_funny_01", 20, True),
+    "drunk m": ("m_walk_drunk", 15, True),
+    "run slow m": ("m_run_slow_01", 20, True),
+    "walk f3": ("f_walk_neutral_03", 20, True),
+    "walk f4": ("f_walk_neutral_04", 20, True),
+    "brisk f": ("f_walk_fast_01", 20, True),
+    "brisk f2": ("f_walk_fast_02", 20, True),
+    "swagger f": ("f_walk_cool_01", 20, True),
+    "proud f": ("f_walk_self-assured", 20, True),
+    "stroll f2": ("f_walk_stroll_02", 20, True),
+    "slow f": ("f_walk_slow_01", 20, True),
+    "silly f": ("f_walk_funny_01", 20, True),
+    "drunk f": ("f_walk_drunk", 15, True),
+    "run slow f": ("f_run_slow_01", 20, True),
+    "wait f": ("f_idle_waiting_01", 6, True, 0, 9),
+    "talk m2": ("m_gestic_talk_excited_01", 12, True, 0, 9),
+    "talk m3": ("m_gestic_talk_relaxed_01", 10, True, 0, 9),
+    "talk f2": ("f_gestic_talk_excited_01", 12, True, 0, 9),
+    "listen m": ("m_gestic_listen_neutral_01", 6, True, 0, 9),
+    "laugh m": ("m_gestic_laugh_loud", 12, True, 0, 6),
+    "laugh f": ("f_gestic_laugh_loud", 12, True, 0, 6),
+    "music": ("m_headphones_idle", 10, True, 0, 8),
+    "phone f": ("f_cell_phone_textmessage", 6, True, 3, 7),
+    "call f": ("f_cell_phone_talk_01", 8, True, 3, 6),
+    "dance m": ("m_dancing_silly", 15, True, 1, 8),
+    "dance m2": ("m_dancing_cool", 15, True, 1, 8),
+    "dance f": ("f_dancing_neutral", 15, True, 1, 8),
+    "dance f2": ("f_dancing_silly", 15, True, 1, 8),
+    "sway": ("m_idle_drunk_01", 8, True, 0, 9),
+    # What someone does for a moment while they stand.
+    "look m": ("m_idle_look_around_01", 10, False),
+    "look m2": ("m_idle_look_around_02", 10, False),
+    "look f": ("f_idle_look_around_01", 10, False),
+    "stretch": ("m_idle_stretch_arms_01", 12, False),
+    "yawn": ("m_idle_yawn_01", 12, False),
+    "leg": ("m_idle_shake_leg_01", 12, False),
+    "scratch": ("m_idle_scratch_head_01", 12, False),
+    "face": ("m_idle_touch_face_01", 12, False),
+    "hair": ("f_idle_touch_hair_01", 12, False),
     # Around a fall.
     "bruised": ("m_walk_bruised", 20, True),
     "dust": ("m_idle_dust_01", 12, True, 0, 5),
@@ -51,6 +97,8 @@ moves = {
 rises = {"rise front": ("140_01", 1.3, 5.1), "rise back": ("140_08", 1.0, 5.8)}
 reference = "Male_Adult_20"
 still = 0.45
+# How much higher the feet of the woman who was recorded stand than the ground, in metres.
+heels = 0.027
 fade = 1
 
 
@@ -81,6 +129,8 @@ def read(path, rate, loops, begin=0, most=None):
         feet.append([[now[f"{s} {b}"][1] for b in ("Foot", "Toe0")] for s in "LR"])
     clear(new)
     turns, places, feet = np.array(turns), np.array(places), np.array(feet)
+    if path.name.startswith("f_") and "_sit_" not in path.name:
+        places[:, 1] -= heels
     if part:
         # What comes after the end leads back to the start.
         over = round(fade * rate)

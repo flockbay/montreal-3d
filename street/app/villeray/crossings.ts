@@ -16,8 +16,8 @@ export function levelAt(away: number, limits: readonly number[], last = limits.l
  * How much further than in a laptop's window something can stand to look as large, for a window so
  * many points high that shows so many degrees from top to bottom.
  */
-export const viewScale = (high: number, angle: number) =>
-  T.MathUtils.clamp(high / Math.tan(T.MathUtils.degToRad(angle / 2)) / 1262, 0.6, 1.6);
+export const viewScale = (high: number, angle: number, resolution = 1) =>
+  T.MathUtils.clamp((high * Math.max(0.7, resolution)) / Math.tan(T.MathUtils.degToRad(angle / 2)) / 1262, 0.6, 1.6);
 
 /** The share of each pixel's four samples that a coming shape has, at an age between 0 and 1. */
 export const shareAt = (age: number) => (age >= 1 ? 1 : (Math.floor(Math.max(0, age) * 3) + 1) / 4);

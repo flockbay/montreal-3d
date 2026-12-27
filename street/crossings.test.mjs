@@ -100,3 +100,11 @@ test("a page that slept does not hold a crossing up", () => {
   all.step(0);
   assert.equal(all.step(60000), false);
 });
+
+test("the detail of other cars follows resolution without losing nearby models", () => {
+  const normal = viewScale(900, 71);
+  assert.equal(viewScale(900, 71, 1), normal);
+  assert.ok(viewScale(900, 71, 0.76) < normal * 0.8);
+  assert.ok(viewScale(900, 71, 0.55) >= normal * 0.7);
+  assert.equal(viewScale(390, 90, 0.55), 0.6);
+});

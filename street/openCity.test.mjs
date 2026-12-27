@@ -4,7 +4,7 @@ import { PerspectiveCamera } from "three";
 import { Sight } from "./app/villeray/sight.ts";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { inView, openGround } from "./app/villeray/openCity.ts";
+import { inView, openGround, sharedCells } from "./app/villeray/openCity.ts";
 import { ground, plans } from "./app/villeray/island/shapes.ts";
 import { tileOf } from "./app/villeray/island/tiles.ts";
 
@@ -72,4 +72,35 @@ test("a camera that looks east draws the squares to the east", () => {
   const sight = new Sight();
   sight.update(camera);
   assert.deepEqual(inView({ ...tile_, corner: [0, 0] }, four, sight, 4000), [[30, 90]]);
+});
+
+/** A detailed map of 80 by 80 m around the origin that owns the cells west of its middle, and tells how often it was asked. */
+const halfOwned = () => {
+  const asked = { times: 0 };
+  const own = new Proxy(Uint8Array.from({ length: 100 }, (_, k) => Number(k % 10 < 5)), {
+    get: (of, k) => (typeof k === "string" && /^\d+$/.test(k) && asked.times++, Reflect.get(of, k, of)),
+  });
+  return { map: Object.assign([], { cells: [10, 10], own }), asked };
+};
+test("a cell of a tile is hidden, shared or its own by who has the ground there", () => {
+  const { map } = halfOwned();
+  const fine = sharedCells([{ heights: map, touched: new Set(["8:-1,0"]) }], [-64, -64], 8, 16, 16);
+  assert.equal(fine.at(4, 8), "hidden");
+  assert.equal(fine.at(8, 8), "own", "the map does not have the east");
+  assert.equal(fine.at(0, 0), "own", "beyond the map");
+  assert.equal(fine.at(7, 8), "shared", "the map gives way there");
+  const coarse = sharedCells([{ heights: map, touched: new Set() }], [-64, -64], 32, 4, 4);
+  assert.equal(coarse.at(1, 1), "hidden");
+  assert.equal(coarse.at(0, 1), "shared", "the map ends within that cell");
+  assert.equal(coarse.at(2, 1), "own");
+});
+test("who has the ground of a tile is worked out once, a few rows at a time", () => {
+  const { map, asked } = halfOwned();
+  const cells = sharedCells([{ heights: map, touched: new Set() }], [-64, -64], 8, 16, 16);
+  const steps = [...cells.ready()].length;
+  assert.ok(steps > 3, `${steps} steps`);
+  const once = asked.times;
+  assert.equal(once, 100);
+  for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) cells.at(i, j);
+  assert.equal(asked.times, once);
 });

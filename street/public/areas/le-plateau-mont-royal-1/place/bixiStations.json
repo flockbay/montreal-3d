@@ -64,6 +64,6 @@
 {"id": "8239", "name": "Calixa-Lavallé / Rachel", "docks": 30, "x": 377.84, "z": 280.95, "heading": -2.139, "panel": 1, "raised": false, "summer": true, "winter": true, "seen": false},
 {"id": "8245", "name": "Roy / St-André", "docks": 23, "x": 474.64, "z": 967.99, "heading": 2.568, "panel": -1, "raised": false, "summer": true, "winter": true, "seen": false},
 {"id": "8303", "name": "des Érables / Rachel", "docks": 31, "x": 740.91, "z": -362.12, "heading": -2.164, "panel": -1, "raised": false, "summer": true, "winter": true, "seen": false},
-{"id": "8326", "name": "St-Hubert / du Mont-Royal", "docks": 20, "x": -360.55, "z": 509.69, "heading": -2.116, "panel": 1, "raised": true, "summer": true, "winter": true, "seen": false},
+{"id": "8326", "name": "St-Hubert / du Mont-Royal", "docks": 20, "x": -359.9, "z": 508.62, "heading": -2.116, "panel": 1, "raised": true, "summer": true, "winter": true, "seen": false},
 {"id": "6169", "name": "du Mont-Royal / Christophe-Colomb", "docks": 11, "x": -219.98, "z": 266.38, "heading": -0.589, "panel": -1, "raised": false, "summer": false, "winter": true, "seen": false}
 ]

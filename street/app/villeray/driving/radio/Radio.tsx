@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useText } from "../../language";
 import { isQuiet, onQuiet } from "../quiet";
 import { dial, type Dial } from "./dial";
 import { heedKnob, keepRadio, keptRadio, radio, type Turn } from "./knob";
 import { tuningNoise } from "./noise";
 import { receiver } from "./receiver";
 import { songOn, type Song } from "./song";
-import { frequencyOf, stations } from "./stations";
+import { anotherStation, frequencyOf, stations } from "./stations";
 import s from "./radio.module.css";
 
 const later = (what: () => void, wait: number) => {
@@ -34,7 +35,8 @@ function start(changed: () => void) {
   });
   const knob = dial({
     count: stations.length,
-    start: { at: before < 0 ? usual : before, on: Boolean(kept?.on && before >= 0) },
+    // Whoever comes back sits in another car than last time.
+    start: { at: before < 0 ? usual : anotherStation(before), on: Boolean(kept?.on && before >= 0) },
     tune(n) {
       set.tune(n === undefined ? undefined : stations[n]);
       keepRadio({ on: n !== undefined, station: stations[knob.at].id });
@@ -71,8 +73,10 @@ export default function Radio({
   /** Draws a button of that controller. */
   sign: (name: "back" | "view" | "go") => ReactNode;
 }) {
+  const t = useText();
   const [, redraw] = useState(0);
   const parts = useRef<ReturnType<typeof start>>(undefined);
+  const car = useRef(radio.cars);
   const [song, sing] = useState<Song>();
 
   useEffect(() => {
@@ -105,6 +109,10 @@ export default function Radio({
     if (!driving) {
       knob.close();
       radio.heard = false;
+    }
+    if (driving && car.current !== radio.cars) {
+      car.current = radio.cars;
+      knob.leftOn(anotherStation(knob.at));
     }
     listen();
     if (driving && knob.on) {
@@ -173,13 +181,12 @@ export default function Radio({
   if (!knob || !set || !driving) return null;
   const { place, on } = knob;
   const says = !on
-    ? "Radio off"
+    ? t("Radio éteinte", "Radio off")
     : set.state === "silent"
-      ? "No signal"
+      ? t("Aucun signal", "No signal")
       : set.state === "tuning"
-        ? "Tuning…"
+        ? t("Recherche…", "Tuning…")
         : title || station.kind;
-  const lang = says === title ? undefined : "en";
   const tile = (n: number, away: number) => {
     const at = ((n % stations.length) + stations.length) % stations.length,
       { id, name } = stations[at];
@@ -235,22 +242,22 @@ export default function Radio({
               <strong lang={station.lang}>{station.name}</strong>
               <em>{frequencyOf(station)}</em>
             </div>
-            <p className={s.says} lang={lang} data-state={on ? set.state : "off"}>
+            <p className={s.says} data-state={on ? set.state : "off"}>
               {says}
             </p>
             <div className={s.hands}>
-              <button aria-label="Previous station" onClick={() => knob.step(-1)}>
+              <button aria-label={t("Station précédente", "Previous station")} onClick={() => knob.step(-1)}>
                 {held ? sign("back") : <kbd>←</kbd>}
               </button>
               <i className={s.rail} aria-hidden>
                 <b style={{ left: `${(knob.at / (stations.length - 1)) * 100}%` }} />
               </i>
-              <button aria-label="Next station" onClick={() => knob.step(1)}>
+              <button aria-label={t("Station suivante", "Next station")} onClick={() => knob.step(1)}>
                 {held ? sign("view") : <kbd>→</kbd>}
               </button>
               <button className={s.power} onClick={() => knob.flip()}>
-                {held ? sign("go") : <kbd>Enter</kbd>}
-                {on ? "Turn off" : "Turn on"}
+                {held ? sign("go") : <kbd>{t("Entrée", "Enter")}</kbd>}
+                {on ? t("Éteindre", "Turn off") : t("Allumer", "Turn on")}
               </button>
             </div>
           </>
@@ -261,7 +268,7 @@ export default function Radio({
           <img src={`/radio/${station.id}.webp`} alt="" />
           <div>
             <strong lang={station.lang}>{station.name}</strong> <em>{frequencyOf(station)}</em>
-            <p lang={lang}>{says}</p>
+            <p>{says}</p>
           </div>
         </div>
       )}

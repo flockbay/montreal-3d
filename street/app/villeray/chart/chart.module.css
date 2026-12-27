@@ -1,0 +1,100 @@
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #ece8da;
+  color: #173e37;
+  font: 15px system-ui, sans-serif;
+}
+.sheet canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.sheet canvas:active {
+  cursor: grabbing;
+}
+.sheet > p[role="status"] {
+  position: absolute;
+  inset: 45% 0 auto;
+  margin: 0;
+  text-align: center;
+}
+.sheet button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid #ffffffbd;
+  border-radius: 15px;
+  background: #fffef6f7;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  box-shadow: 0 4px 18px #1f302733;
+  cursor: pointer;
+}
+.sheet button:hover {
+  background: #dbe7da;
+}
+.sheet kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+}
+.sheet kbd:has(svg) {
+  padding: 0;
+  border: 0;
+}
+.tools {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  top: 50%;
+  display: grid;
+  gap: 8px;
+  transform: translateY(-50%);
+}
+.sheet .tools button {
+  width: 48px;
+  height: 48px;
+  font-size: 24px;
+  line-height: 1;
+}
+.sheet .close {
+  position: absolute;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  height: 48px;
+  padding: 0 20px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.hint {
+  position: absolute;
+  left: 50%;
+  top: max(20px, env(safe-area-inset-top));
+  display: flex;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 9px 16px;
+  border-radius: 12px;
+  background: #10231fd1;
+  color: #fffdf4;
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+@media (pointer: coarse) {
+  .sheet .close > kbd:not(:has(svg)) {
+    display: none;
+  }
+}

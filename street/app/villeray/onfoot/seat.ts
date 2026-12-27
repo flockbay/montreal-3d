@@ -1,4 +1,5 @@
-import { mirrored, turnBy, type Moves, type Pose, type Worn } from "../bustle/moves.ts";
+import { blend, mirrored, turnBy, type Moves, type Pose, type Worn } from "../bustle/moves.ts";
+import { driver } from "./driver.ts";
 
 /** What the shape of a car says about the place of its driver. */
 export type Cabin = {
@@ -61,6 +62,18 @@ export function seating(moves: Moves, own: Worn, { hips: seatAt, beside: spot, s
     beside = [spot[0], -Math.abs(spot[1])];
   const { leave, enter } = moves.clips;
   const turned = Math.PI / 2;
+  /** At the wheel, as someone sees it who looks away from the car or towards it. */
+  const atTheWheel = (what: "leave" | "enter") => {
+    const { turns, seat } = driver(moves).pose(own, hips, 0, moves.pose()),
+      way = what === "leave" ? 1 : -1;
+    const s = Math.sin(turned / 2) * way,
+      c = Math.cos(turned / 2);
+    for (let i = 0; i < turns.length; i += 4) turnBy(turns, i, 0, -s, 0, c);
+    const [u, high, v] = [seat[0] - beside[0], seat[1], seat[2] - beside[1]];
+    seat.set([-v * way, high, u * way]);
+    return { turns, seat };
+  };
+  const wheel = { leave: atTheWheel("leave"), enter: atTheWheel("enter") };
   return {
     /** Which way someone stands beside the car, against the way of the car. */
     facing: (what: "leave" | "enter") => (what === "leave" ? -side : side) * turned,
@@ -92,6 +105,8 @@ export function seating(moves: Moves, own: Worn, { hips: seatAt, beside: spot, s
         seat[2] *= 1 - inside;
         seat[1] += height * smooth(0.45, 0.8, t);
       }
+      // The legs find the pedals, or leave them, before the door is in the way.
+      blend(into, wheel[what], what === "leave" ? 1 - smooth(0, 0.3, share) : smooth(0.7, 1, share));
       return side > 0 ? mirrored(moves, into) : into;
     },
   };

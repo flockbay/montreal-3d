@@ -10,14 +10,14 @@ export const upstairs = 1.8;
 const level = 0.7,
   beside = 0.15;
 
-/** The doors of a front that nobody could step out of: no balcony, porch, stair or railing before them, and no recess around them. */
-export function looseDoors(d: Drawing): Part[] {
+/** The doors of a front that nobody could step out of: no balcony, porch, stair or railing before them, and no recess around them. A lower `above` finds those of a front that is drawn taller elsewhere. */
+export function looseDoors(d: Drawing, above = upstairs): Part[] {
   const parts = d.parts ?? [];
   return parts.filter((part) => {
     if (part[0] !== "door") return false;
     const [x, y, z, , h] = part.slice(5) as number[],
       sill = y - h / 2;
-    if (sill < upstairs || z < -0.4) return false;
+    if (sill < above || z < -0.4) return false;
     const by = (at: number, wide: number, high: number) => Math.abs(at - x) < wide / 2 + beside && Math.abs(high - sill) < level;
     return !(
       parts.some((p) => (p[0] === "deck" && by(+p[5], +p[8], +p[6])) || (p[0] === "rail" && by((+p[5] + +p[8]) / 2, Math.abs(+p[5] - +p[8]), Math.min(+p[6], +p[9])))) ||

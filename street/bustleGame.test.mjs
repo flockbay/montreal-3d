@@ -3,6 +3,7 @@ import { litPlaces, bearing, castFrom, corner, dents, far, feet, kennel, life, l
 import test from "node:test";
 import { atOnce } from "./app/villeray/chores.ts";
 import assert from "node:assert/strict";
+import { driverOf } from "./app/villeray/bustle/drivers.ts";
 
 test("a car that is badly hit stays where it is with its hazard lights on, and is whole after the game", () => {
   const { all, fleet, target, go, away, rows, before } = ram(3, 17);
@@ -114,10 +115,11 @@ test("a child holds the hand of who they walk with, and nobody's feet leave the 
     held = 0,
     kinds = new Set();
   const wanted = ["walk", "idle", "talk", "ride"];
-  // At a quiet corner nobody may stop to talk, so the next lights have a look too.
-  for (const place of [corner, ...litPlaces.slice(0, 5)]) {
-    if (led > 100 && wanted.every((move) => kinds.has(move))) break;
-    const { all } = lively(21);
+  // One visit shows a child or two, and who that is falls out otherwise with every change to the traffic. So four are
+  // counted together. At a quiet corner nobody may stop to talk, so the next lights have a look too.
+  for (const [visit, place] of [corner, ...litPlaces.slice(0, 7), corner, corner, corner].entries()) {
+    if (visit > 3 && led > 100 && wanted.every((move) => kinds.has(move))) break;
+    const { all } = lively(21 + (visit > 7 ? visit : 0));
     const moved = bearing(moves, shapes);
     all.start(...place);
     for (let t = 0; t < 40; t += 1 / 30) {
@@ -138,6 +140,7 @@ test("a child holds the hand of who they walk with, and nobody's feet leave the 
       }
     }
   }
+  if (process.env.SHOW) console.log(held, "of", led);
   assert.ok(led > 100 && held / led > 0.8, `${held} of ${led}`);
   for (const move of wanted) assert.ok(kinds.has(move), move);
 });
@@ -215,9 +218,12 @@ test("a car of the traffic waits for someone at its door, and its driver walks a
   near.forEach(all.halt);
   const [x, , z] = fleet.row(taken);
   const before = new Set(all.figures().map((f) => `${f.x},${f.z}`));
+  assert.ok([...all.driven()].includes(taken), "someone sits in it while it waits");
   assert.ok(all.oust(taken, [x + 1.4, z]));
+  assert.ok(![...all.driven()].includes(taken), "nobody sits in it any more");
   const out = all.figures().find((f) => Math.hypot(f.x - x - 1.4, f.z - z) < 0.01);
   assert.ok(out && !before.has(`${out.x},${out.z}`), "the driver stands beside the car");
+  assert.equal(out.who.shape, driverOf(shapes, taken).shape, "the one who gets out is the one who sat there");
   go(20);
   assert.ok(Math.hypot(fleet.row(taken)[0] - x, fleet.row(taken)[2] - z) < 0.01, "it waits");
   assert.ok(all.speedOf(left), "the other one drives on");
@@ -226,25 +232,28 @@ test("a car of the traffic waits for someone at its door, and its driver walks a
 
 test("dogs walk on the ground beside whoever leads them, without sliding", () => {
   const pack = castFrom(unzipped("dogs.bin"));
-  const { all } = lively(6),
-    trot = kennel(pack);
-  all.start(...corner);
   const seen = [];
-  for (let t = 0; t < 30; t += 1 / 60) {
-    all.advance(1 / 60, ...corner, undefined, unseen);
-    const walkers = new Map(all.figures().map((f) => [f.slot, f]));
-    for (const { from, person } of trot.advance(all.dogs(), 1 / 60)) {
-      const at = person.own.places(person.pose),
-        owner = walkers.get(from);
-      // The ends of the four legs, in the street.
-      const c = Math.cos(person.heading),
-        s = Math.sin(person.heading);
-      const feet = [9, 12, 17, 20].map((k) => {
-        const [u, h, v] = [0, 1, 2].map((j) => at[k * 3 + j] * person.tall);
-        return [person.x + u * c + v * s, h, person.z + v * c - u * s];
-      });
-      if (t > 3) assert.ok(Math.hypot(person.x - owner.x, person.z - owner.z) < 2.2, "keeps to its owner");
-      seen.push({ from, t, feet, x: person.x, z: person.z });
+  // Who takes a dog along is a matter of luck, so where one visit shows fewer than two, more visits follow.
+  for (let seed = 6; seed < 12 && new Set(seen.map(({ from }) => from)).size < 2; seed++) {
+    const { all } = lively(seed),
+      trot = kennel(pack);
+    all.start(...corner);
+    for (let t = 0; t < 30; t += 1 / 60) {
+      all.advance(1 / 60, ...corner, undefined, unseen);
+      const walkers = new Map(all.figures().map((f) => [f.slot, f]));
+      for (const { from, person } of trot.advance(all.dogs(), 1 / 60)) {
+        const at = person.own.places(person.pose),
+          owner = walkers.get(from);
+        // The ends of the four legs, in the street.
+        const c = Math.cos(person.heading),
+          s = Math.sin(person.heading);
+        const feet = [9, 12, 17, 20].map((k) => {
+          const [u, h, v] = [0, 1, 2].map((j) => at[k * 3 + j] * person.tall);
+          return [person.x + u * c + v * s, h, person.z + v * c - u * s];
+        });
+        if (t > 3) assert.ok(Math.hypot(person.x - owner.x, person.z - owner.z) < 2.2, "keeps to its owner");
+        seen.push({ from: `${seed} ${from}`, t, feet, x: person.x, z: person.z });
+      }
     }
   }
   assert.ok(new Set(seen.map(({ from }) => from)).size > 1);

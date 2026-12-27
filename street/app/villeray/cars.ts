@@ -1,6 +1,6 @@
 import * as T from "three";
 import { lampsOf } from "./carLamps.ts";
-import { carLists, crowded, sized } from "./carLists.ts";
+import { carLists, crowded, denser, mostCars, sized } from "./carLists.ts";
 import { carModels, company, indoors, isWheel, lateShapes, parts, scale, stride, tones, unit, type CarModel } from "./carModels.ts";
 import { companies, liveries, modelOf } from "./carMix.ts";
 import { shownOnce } from "./pictures.ts";
@@ -297,7 +297,8 @@ const fetchVertex = `
   if(placed.w==${parts.taxi}&&!cab) own=vec3(0.,.5,0.);
   // Four vehicles of a model may each show something else: another line, another company.
   int worn=placed.w==${parts.plate}?0:turned.w&31, only=placed.w==${parts.plate}?0:turned.w>>5;
-  if(only>0&&int(seed*1021.)%4!=only-1) own=vec3(0.,.6,0.);
+  // What the sign of a bus says is written on it by busSigns.
+  if(only>0&&(placed.w==${parts.sign}||int(seed*1021.)%4!=only-1)) own=vec3(0.,.6,0.);
   float open=placed.w==${parts.inside}||wheel?0.:1.;
   float cover=winter*open*smoothstep(.3,.8,facing.y)*step(.55,own.y)*step(seed*seed,.72);
   // The whole upper body rises with the snow, so no seam opens beside it.
@@ -629,8 +630,6 @@ async function inflated(address: string, signal: AbortSignal) {
   ).arrayBuffer();
 }
 
-/** How many cars there can be at once, on all the maps that are up. */
-const capacity = 64000;
 /**
  * Every car of the city, each drawn with as much detail as its distance deserves. The first are
  * there from the start, and others come and go with the maps they stand on.
@@ -700,8 +699,8 @@ export async function carFleet(
   let sent = -1;
   // Metres in the window of a laptop. In a small window the same car looks smaller.
   const limits = [phone ? 7 : 9, 30, 90, 240, phone ? 1800 : 3400];
-  // Other maps may stand a little closer. From afar all of them show.
-  const crowds = crowded(cars, limits.map((l, level) => (level < sized ? l * 1.6 : l))).map((many, level) => (level < sized ? Math.ceil(many * 1.5) : capacity));
+  // From afar all of them show.
+  const crowds = crowded(cars, limits.map((l, level) => (level < sized ? l * 1.6 : l))).map((many, level) => (level < sized ? Math.ceil(many * denser) : mostCars));
   const levels = models[0].rooms.map((_, level) => {
     const store = shapeStore(models, level);
     const { points, corners, first, clear: glass, count, spans } = store;
@@ -900,7 +899,7 @@ export async function carFleet(
       ajar.meshes.push(shown);
       group.add(shown);
     }
-  const rows = new Float32Array(capacity * 8).fill(nowhere);
+  const rows = new Float32Array(mostCars * 8).fill(nowhere);
   // How many numbers were ever given out, and those that are free again.
   let given = 0;
   const free: number[] = [];
@@ -1048,9 +1047,11 @@ export async function carFleet(
   let stirs = 0;
   return Object.assign(group, {
     stirs: () => stirs,
+    /** Whether a car shows its own model by now, and not one that stands in for it. */
+    itself: (car: number) => drawnAs[Math.floor(rows[car * 8 + 4])] === Math.floor(rows[car * 8 + 4]),
     /** Cars that come with a map: gives their numbers, in the same order. */
     add(list: Car[]) {
-      if (given - free.length + list.length > capacity) throw Error("Too many cars");
+      if (given - free.length + list.length > mostCars) throw Error("Too many cars");
       const numbers = place(list);
       lists.park(numbers);
       looked = -1;

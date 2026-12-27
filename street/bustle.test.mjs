@@ -1,16 +1,21 @@
 // Lanes, lights, cyclists and what the streets of an area are made of.
 import { benches, bicycle, block, car, carRound, cast, corner, crossings, dice, far, feet, floors, footways, gap, life, moves, ours, outdoors, paved, persona, post, roadway, shapes, share, stoops, town, walkers, watch } from "./bustling.mjs";
-import { pilot } from "./here.mjs";
+import { area, pilot } from "./here.mjs";
+import { drivers } from "./app/villeray/bustle/drivers.ts";
 import test from "node:test";
 import { atOnce } from "./app/villeray/chores.ts";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { agreed } from "./walking-signals.mjs";
 import { blind, colourOf, cycle, groupFor, turnsAt, walkingOnly, walkLeft } from "./app/villeray/bustle/lights.ts";
-import { bend, headingAt, pointAt, path } from "./app/villeray/bustle/path.ts";
+import { bend, headingAt, nearestOn, pointAt, path } from "./app/villeray/bustle/path.ts";
 import { busLanes, liking, suits } from "./app/villeray/bustle/routes.ts";
 import { steer, upright } from "./app/villeray/bustle/cyclist.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
+import { tipsy } from "./app/villeray/bustle/persona.ts";
 import { traffic } from "./app/villeray/bustle/traffic.ts";
+import { busLines, linesAlong } from "./app/villeray/bustle/lines.ts";
 
 test("a bend starts and ends the way it is told", () => {
   const b = bend([0, 0], 0, [10, -10], Math.PI / 2);
@@ -157,6 +162,47 @@ test("whoever has the right to go but stands behind another one lets that one go
   }
 });
 
+test("whoever turns out of a street with two lanes the same way does so from the lane on that side", () => {
+  // A boulevard's one-way half with two lanes comes up to a crossing and goes on behind it.
+  const plan = (more) => streets({ axes: [[[[0, 100], [0, 0]], 5.6, 15, undefined, undefined, 1, 1], [[[-100, 0], [0, 0]], 5, 5, undefined, undefined, 0, 0], ...more], signals: [], stops: [] });
+  const right = [[[0, 0], [100, 0]], 5, 5, undefined, undefined, 0, 0],
+    on = [[[0, 0], [0, -100]], 5.6, 15, undefined, undefined, 1, 1];
+  const coming = ({ lanes }) => lanes.filter(({ drive }) => pointAt(drive, 0)[1] > 50).sort((a, b) => pointAt(a.drive, 0)[0] - pointAt(b.drive, 0)[0]);
+  const ways = (lane) => [...new Set(lane.turns.map(({ turn }) => Math.round(turn / (Math.PI / 2))))].sort();
+  const [l, r] = coming(plan([right, on]));
+  assert.deepEqual([ways(l), ways(r)], [[0, 1], [-1, 0]]);
+  assert.ok(!l.turns.some((t) => r.turns.some((o) => t.crossed.has(o) && Math.abs(t.turn) > 0.4)), "nobody turns across the lane beside");
+  // Where the street ends at the crossing, each lane keeps its side, and where only one way is left both take it.
+  assert.deepEqual(coming(plan([right])).map(ways), [[1], [-1]]);
+  assert.deepEqual(coming(plan([[[[0, 0], [100, 0]], 5, 5, undefined, undefined, 0, 0]].slice(1))).map(ways), [[1], [1]]);
+});
+
+test("few turn into a short street that ends there, so that it does not fill up and hold the crossing", () => {
+  // A street of 70 m behind the lights ends at the gate of a factory, and the others go on.
+  const { lanes } = streets({ axes: [[[[0, 300], [0, 0]], 5, 5, undefined, undefined, 0, 0], [[[0, 0], [0, -70]], 5, 5, undefined, undefined, 0, 0], [[[0, 0], [500, 0]], 5, 5, undefined, undefined, 0, 0]], signals: [], stops: [] });
+  const from = lanes.find(({ drive }) => pointAt(drive, 0)[1] > 250);
+  const [blind, on] = [-1, 1].map((k) => from.turns.find(({ into }) => (k < 0 ? pointAt(into.drive, 20)[1] < -10 : pointAt(into.drive, 20)[0] > 10)));
+  for (const size of [car, bicycle, [5, 1.2]]) assert.ok(liking(blind, size) < liking(on, size), `${liking(blind, size)} and ${liking(on, size)}`);
+  assert.ok(liking(blind, car) > 0, "some live there");
+});
+
+test("no lane begins or ends on the roadway of the street that it meets", () => {
+  // The two halves of a boulevard leave a wide street from one place. The kerbs of one half say nothing there, so its record begins 1 m out.
+  const axes = [
+    [[[-200, 0], [0, 0]], 9.5, 9, undefined, 190, 1, 0], [[[0, 0], [200, 0]], 9.5, 9, 10, undefined, 1, 0],
+    [[[0, 0], [-7, 12], [-7, 200]], 6, 15, 1, 190, 1, 1], [[[7, 200], [7, 12], [0, 0]], 6, 15, 1, 187, 1, 1],
+    [[[7, 200], [100, 200]], 5.5, 5.5, 7, 90, 0, 0],
+  ];
+  const { lanes, nodes, parts } = streets({ axes, signals: [], stops: [] });
+  const middle = nodes.findIndex(([x, z]) => Math.hypot(x, z) < 1);
+  for (const { from, to, drive } of lanes) {
+    if (from === middle) assert.ok(Math.max(...pointAt(drive, 0).map(Math.abs)) > 8, `begins at ${pointAt(drive, 0)}`);
+    if (to === middle) assert.ok(Math.max(...pointAt(drive, drive.long).map(Math.abs)) > 8, `ends at ${pointAt(drive, drive.long)}`);
+  }
+  // A side street reaches up to the half that it meets, whose other kerb lies beyond the median.
+  assert.equal(parts[4][0], 7);
+});
+
 test("nobody drives through a red light or past a stop sign", () => {
   const was = new Map();
   let red = 0,
@@ -246,6 +292,21 @@ test("a car that was pushed aside finds back to its lane", () => {
   assert.equal(m.leg.lane, lane);
   assert.ok(sharpest < 0.12, `turned ${sharpest} at once`);
   assert.equal(all.rejoin(m, x, z, headingAt(lane.drive, 34) + 3), false);
+});
+
+test("a car that was stopped shortly before a crossing goes on into it", () => {
+  const plan = streets({ axes: [[[[0, 0], [100, 0]], 5, 5, undefined, undefined, 0, 0], [[[100, 0], [200, 0]], 5, 5, undefined, undefined, 0, 0], [[[100, 0], [100, 90]], 5, 5, undefined, undefined, 0, 0]], signals: [], stops: [] });
+  const lane = plan.lanes.find(({ drive, to }) => pointAt(drive, 0)[0] < 5 && plan.arms[to].length === 3);
+  for (const before of [2.5, 4, 7, 10]) {
+    const all = traffic(plan, dice(2)),
+      m = all.add("car", 0, car, lane, lane.drive.long - before, 0),
+      [x, z] = [m.x, m.z];
+    all.leave(m);
+    assert.ok(all.rejoin(m, x, z, m.heading), `${before} m before the line`);
+    assert.ok(Math.hypot(m.x - x, m.z - z) < 0.6, `jumps ${Math.hypot(m.x - x, m.z - z)} m`);
+    for (let t = 0; t < 25; t += 1 / 30) all.advance(1 / 30, []);
+    assert.ok(Math.hypot(m.x - x, m.z - z) > 15, "drives on");
+  }
 });
 
 test("the sidewalks around a place are laid out one at a time", () => {
@@ -388,6 +449,26 @@ test("everyone of the cast has a body, and every age and both sexes are there", 
   }
 });
 
+test("glasses rest on the nose, before the eyes, on every face", () => {
+  for (const { name, levels, crown, face } of shapes) {
+    // This one works under a mask.
+    if (name === "Male_Adult_18") continue;
+    const nose = [0, 0];
+    for (let i = 0, { rows } = levels[0]; i < rows.length; i += 12) {
+      const [x, y, z] = [0, 1, 2].map((k) => rows[i + k] / 8000);
+      if (rows[i + 10] === 2 && Math.abs(z - crown[2]) < 0.012 && y < crown[1] - 0.09 && y > crown[1] - 0.2 && x > nose[0]) nose.splice(0, 2, x, y);
+    }
+    const [ahead, high] = face;
+    assert.ok(high - nose[1] > 0.022 && high - nose[1] < 0.042, `${name} has glasses ${high - nose[1]} m above the tip of the nose`);
+    assert.ok(nose[0] - ahead > 0.003 && nose[0] - ahead < 0.045, `${name} has a bridge ${nose[0] - ahead} m behind the tip of the nose`);
+  }
+});
+
+test("no child wears a headscarf", () => {
+  const children = outdoors(shapes, ["child"]).map((n) => shapes[n].name);
+  assert.deepEqual(children.sort(), ["Female_Child_01", "Male_Child_01", "Male_Child_02"]);
+});
+
 test("what someone looks like follows from a number, and coats come out with the snow", () => {
   const all = Array.from({ length: 400 }, (_, k) => [k % shapes.length, k * 7919]);
   const [summer, winter] = [false, true].map((snow) => all.map(([n, seed]) => persona(shapes, n, seed, snow)));
@@ -400,9 +481,18 @@ test("what someone looks like follows from a number, and coats come out with the
     const { age, hatted } = cast[shapes[who.shape].name];
     if (age === "elder") assert.ok(who.pace < 1.1);
     if (hatted) assert.ok(!who.hat);
-    for (const clip of [who.walk, who.idle]) assert.ok(moves.clips[clip], clip);
+    for (const clip of [who.walk, who.idle, ...who.habits]) assert.ok(moves.clips[clip], clip);
+    if (age !== "child") {
+      const { travel, seconds } = moves.clips[who.walk];
+      const steps = who.pace / (travel[0] / seconds);
+      assert.ok(steps > 0.78 && steps < 1.25, `${who.walk} goes ${steps} times as fast as it was recorded`);
+    }
+    for (const clip of [tipsy(who).walk, tipsy(who).idle]) assert.ok(moves.clips[clip], clip);
   }
   assert.ok(new Set(winter.map(({ dress }) => dress.coat?.join())).size > 12);
+  assert.ok(new Set(summer.map(({ walk }) => walk)).size > 18, "they all walk alike");
+  const jogs = summer.filter(({ jogs }) => jogs).length;
+  assert.ok(jogs > 2 && jogs < 40, `${jogs} of 400 jog`);
 });
 
 test("a post with only a walking signal goes with the lights of its corner, and stands on the sidewalk", () => {
@@ -587,7 +677,7 @@ test("buses begin where they have a stop, and what is large keeps to the main st
     truck = [3.6, 1.15],
     served = atOnce(busLanes(town.lanes, life.buses));
   assert.ok(served.size > 20 && served.size < 200, `${served.size} lanes with a stop`);
-  const main = [...served].filter((l) => l.main).length;
+  const main = [...served.keys()].filter((l) => l.main).length;
   // Where whole lines run along side streets, as in Parc-Extension, still a fifth more along main ones than chance would have it.
   const usual = Math.min(0.6, (1.2 * town.lanes.filter((l) => l.main).length) / town.lanes.length);
   assert.ok(main > served.size * usual, `${main} of ${served.size} along main streets`);
@@ -607,6 +697,76 @@ test("buses begin where they have a stop, and what is large keeps to the main st
     all++;
   }
   assert.ok(on / all > 0.95, `${on / all}`);
+});
+
+test("everyone in the traffic drives their own car, and stays the same", () => {
+  const all = drivers(moves, shapes);
+  const cars = Array.from({ length: 40 }, (_, car) => ({ car, row: Float32Array.of(car * 5, 1, 7, 0.4, 0, 0, 0.05, 0), hips: [0.1, 0.55, -0.4] }));
+  const now = all.advance(cars, 1 / 60).map((p) => ({ ...p }));
+  assert.equal(now.length, 40);
+  now.forEach((p, k) => {
+    assert.deepEqual([p.x, p.y, p.z], [k * 5, 1, 7]);
+    const { name } = shapes[p.shape];
+    assert.ok(cast[name].age !== "child" && !cast[name].robe, name);
+    const at = p.own.places(p.pose);
+    assert.ok(at[moves.bone("L Foot") * 3 + 1] > 0.33, `${name}: the feet are over the floor`);
+    assert.ok(at[moves.bone("Head") * 3 + 1] < 1.3, `${name}: the head is under the roof`);
+  });
+  assert.ok(new Set(now.map(({ shape }) => shape)).size > 15, "all kinds of people drive");
+  assert.deepEqual(all.advance(cars.slice(3, 9), 1 / 60).map(({ shape }) => shape), now.slice(3, 9).map(({ shape }) => shape));
+  assert.deepEqual(all.advance([], 1 / 60), []);
+});
+
+const lines = busLines(JSON.parse(gunzipSync(readFileSync("public/map/buses.bin"))), [area.origin[0] - 295300, 5045000 - area.origin[1]]);
+const along = atOnce(linesAlong(town.lanes, lines));
+
+test("the lines of the STM run along the lanes where their stops are", () => {
+  const halts = atOnce(busLanes(town.lanes, life.buses));
+  const served = [...halts.keys()].filter((lane) => along.has(lane)).length;
+  assert.ok(served > halts.size * 0.85, `${served} of ${halts.size} lanes with a stop`);
+  // A line takes a quiet street only where it has stops there.
+  const quiet = town.lanes.filter((lane) => !lane.main);
+  const unserved = quiet.filter((lane) => {
+    const [x, z] = pointAt(lane.drive, lane.drive.long / 2);
+    return along.has(lane) && !life.buses.some(([u, v]) => Math.hypot(u - x, v - z) < 150);
+  });
+  assert.ok(unserved.length <= quiet.length * 0.01, `${unserved.length} of ${quiet.length} quiet streets have a line and no stop`);
+  if (pilot) assert.ok([...along.values()].flat().some(({ line }) => line.number === "193" && line.name === "Jarry"));
+});
+
+test("a bus follows its line through the streets, stops where people wait, and never turns off", () => {
+  const halts = atOnce(busLanes(town.lanes, life.buses));
+  let ways = 0,
+    metres = 0,
+    off = 0,
+    early = 0;
+  const calls = [];
+  for (const line of new Set([...along.values()].flat().map(({ line }) => line))) {
+    const [lane, served] = [...along]
+      .flatMap(([lane, all]) => all.filter((o) => o.line === line).map((o) => [lane, o]))
+      .sort((a, b) => a[1].s - b[1].s)[0];
+    if (lane.drive.long < 20) continue;
+    const all = traffic(Object.assign({}, town, { lines: along, halts }), dice(ways + 5));
+    const bus = all.add("car", 1, [6.1, 1.3], lane, 7, undefined, served);
+    ways++;
+    let stood = 0;
+    for (let t = 0; t < 240 && bus.line; t += 1 / 20) {
+      if (all.advance(1 / 20, []).length) break;
+      const { off: aside } = nearestOn(line.way, bus.x, bus.z);
+      metres += bus.pace / 20;
+      if (aside > 28) off += bus.pace / 20;
+      if (bus.boarding) stood += 1 / 20;
+    }
+    if (nearestOn(line.way, bus.x, bus.z).s - served.s > 700) calls.push(stood);
+    // At the edge of the map a line may go on along streets that are not there.
+    const node = bus.leg.lane?.to ?? bus.leg.turning?.node;
+    const last = Math.max(...[...along.values()].flat().filter((o) => o.line === line).map((o) => o.s));
+    if (!bus.line && town.arms[node].length > 2 && nearestOn(line.way, bus.x, bus.z).s < last - 250) early++;
+  }
+  assert.ok(ways > 10, `${ways} ways`);
+  assert.ok(off < metres * 0.02, `${off} of ${metres} m off the line`);
+  assert.ok(early < ways * 0.2, `${early} of ${ways} lost their line`);
+  assert.ok(calls.length > 4 && calls.filter((s) => s > 5).length > calls.length * 0.8, `${calls.length}: ${calls.map(Math.round)}`);
 });
 
 test("where a signal lies on the ground, every car stops first and nobody is stuck", () => {

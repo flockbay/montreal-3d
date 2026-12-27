@@ -5,6 +5,10 @@ import { Kit, type Vec } from "./kit";
 import * as make from "./furniture";
 import type { Chore, Chores } from "./chores";
 import { joinPieces, kept, pieceOf, type Piece } from "./gathered";
+import { posterFor } from "./ads";
+import { bicycle, bicycleFor } from "./bicycleShapes";
+import type { Cycle } from "./onfoot/bicyclist";
+import { luckOf } from "./luck";
 import { Placards, type signFaces } from "./placards";
 import { busPlate, faceAt, hangNames, hangSigns, parkBoard, type SignPlan } from "./signPosts";
 import { sidewalkRise } from "./slabs";
@@ -40,8 +44,7 @@ export type Outfit = {
   wires: ([number, number] | [number, number, number, number])[];
 };
 
-export const luckOf = (x: number, z: number) =>
-  Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+export { luckOf };
 
 /** Cables thinner than a pixel keep a pixel's width and turn fainter instead. */
 export function cableMaterial() {
@@ -155,6 +158,20 @@ function roofOf(row: object) {
   return roofs.get(row)!;
 }
 
+/** The bicycle on a rack goes without it, too. */
+const racked = new WeakMap<object, object>();
+function cycleOf(row: object) {
+  if (!racked.has(row)) racked.set(row, {});
+  return racked.get(row)!;
+}
+/** What leans on a rack, so far along it and beside it, on some of them. */
+function leansOn(r: Place, winter: boolean) {
+  const luck = luckOf(r[1], r[0]);
+  if (luck >= (winter ? 0.12 : 0.5)) return;
+  const at: Vec = [0.1, 0, luck < 0.25 ? 0.1 : -0.2];
+  return { ...bicycleFor((luck * 97) % 1, false), at, heading: r[2] + ((luck * 40) % 0.25) };
+}
+
 /** Lamps, poles, signs, bins and the rest, built around the viewer. */
 export function outfit(
   data: Outfit,
@@ -255,15 +272,15 @@ export function outfit(
     for (const q of make.shelter(kit))
       for (const i of [0, 1, 2, 0, 2, 3]) glass.push(...q[i]);
     for (const side of [1, -1])
-      plates.plate(kit.world([-0.72, 1.2, 1.82 + side * 0.075]), s[2] - (side * Math.PI) / 2, "poster");
+      plates.plate(kit.world([-0.72, 1.2, 1.82 + side * 0.075]), s[2] - (side * Math.PI) / 2, posterFor(faces.list, luckOf(s[0], s[1]), side));
   }
   /** The bicycle that leans on a rack, on some of them. */
   function parked(kit: Kit, r: Place, winter: boolean) {
-    const luck = luckOf(r[1], r[0]);
-    if (luck >= (winter ? 0.12 : 0.5)) return;
-    const colour = ["#17191b", "#23486e", "#7c1a1c", "#c9ccca", "#2f4f42", "#5c5f62"][Math.floor(luck * 97) % 6];
-    kit.stand(...kit.world([0.1, 0, luck < 0.25 ? 0.1 : -0.2]), r[2] + ((luck * 40) % 0.25));
-    make.bicycle(kit, { colour, rough: 0.35, metal: 0.2 }, false, 0.12);
+    const one = leansOn(r, winter);
+    if (!one) return;
+    const { build, colour, at, heading } = one;
+    kit.stand(...kit.world(at), heading);
+    bicycle(kit, build, { colour, rough: 0.35, metal: 0.2 }, 0.12, false);
   }
   const paned = (glass: Piece[]) => {
     const g = joinPieces(glass, { position: 3 });
@@ -435,10 +452,14 @@ export function outfit(
       busShelter(kit, plates, s, glass);
     }
     for (const r of near(data.racks, reach * 0.8)) {
-      if (known(r, winter)) continue;
+      if (!known(r)) {
+        yield;
+        stand(r);
+        make.rack(kit);
+      }
+      if (felled.has(cycleOf(r)) || known(cycleOf(r), winter)) continue;
       yield;
-      stand(r, winter);
-      make.rack(kit);
+      stand(r, winter, sidewalkRise, cycleOf(r));
       parked(kit, r, winter);
     }
     for (const p of near(data.post)) {
@@ -667,7 +688,7 @@ export function outfit(
         sign = kind === "signs" ? plan.signs.find(at) : undefined,
         board = kind === "signs" ? plan.boards.find(at) : undefined;
       const gone = kind === "shelters" ? roofless : felled,
-        keys = [row, post, sign, board].filter((key) => key !== undefined);
+        keys = [row, post, sign, board, kind === "racks" && !felled.has(cycleOf(row)) ? cycleOf(row) : undefined].filter((key) => key !== undefined);
       return {
         parts() {
           const found: Part[] = [];
@@ -686,7 +707,7 @@ export function outfit(
           else if (kind === "shelters") piece((kit, plates) => busShelter(kit, plates, row, []));
           else if (kind === "racks") {
             piece((kit) => make.rack(kit));
-            piece((kit) => parked(kit, row, snow.value > 0.5));
+            if (keys.includes(cycleOf(row))) piece((kit) => parked(kit, row, snow.value > 0.5));
           } else
             piece((kit, plates) => {
               if (post) hangNames(kit, plates, post, true);
@@ -715,6 +736,25 @@ export function outfit(
         { material: placards.material as T.Material, shape: plates.geometry() },
       ];
     },
+    /** The bicycles on racks within so many metres. */
+    cycles: (x: number, z: number, reach: number): Cycle[] =>
+      data.racks.flatMap((r) => {
+        if (Math.hypot(r[0] - x, r[1] - z) > reach + 1 || felled.has(r) || felled.has(cycleOf(r))) return [];
+        const one = leansOn(r, snow.value > 0.5);
+        if (!one) return [];
+        const [u, , v] = new Kit().stand(r[0], 0, r[1], r[2]).world(one.at);
+        const { build, colour, heading } = one;
+        const take = () => {
+          felled.add(cycleOf(r));
+          vanish(cycleOf(r));
+          centre[0] = Infinity;
+          return () => {
+            felled.delete(cycleOf(r));
+            centre[0] = Infinity;
+          };
+        };
+        return [{ x: u, z: v, heading, build, colour, take }];
+      }),
     /** Whether something was knocked over at this very place. */
     gone: (x: number, z: number) =>
       felled.size > 0 &&

@@ -36,6 +36,9 @@ export const kindIndex = Object.fromEntries(
   kinds.map((kind, i) => [kind, i]),
 ) as Record<Kind, number>;
 
+/** Added to the kind of what stands under a roof: no snow lies on it. */
+export const underRoof = 64;
+
 const noise = /* glsl */ `
 float hash(vec2 p) { p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
 float hash3(vec3 p) { p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
@@ -237,17 +240,17 @@ export function finishes(
     shader.uniforms.snow = snow;
     shader.vertexShader =
       `attribute vec4 finish;
-      varying vec2 spot; varying vec3 place; varying vec3 facing; varying vec3 dye; flat varying int kind;
+      varying vec2 spot; varying vec3 place; varying vec3 facing; varying vec3 dye; flat varying int kind; flat varying int roofed;
       ` +
       shader.vertexShader.replace(
         "#include <uv_vertex>",
-        `spot=uv; kind=int(finish.a*255.+.5); dye=finish.rgb*finish.rgb;
+        `spot=uv; kind=int(finish.a*255.+.5); roofed=kind/${underRoof}; kind-=roofed*${underRoof}; dye=finish.rgb*finish.rgb;
         place=(modelMatrix*vec4(position,1.)).xyz; facing=mat3(modelMatrix)*normal;`,
       );
     shader.fragmentShader =
       `precision mediump sampler2DArray;
       uniform sampler2DArray grains; uniform float snow;
-      varying vec2 spot; varying vec3 place; varying vec3 facing; varying vec3 dye; flat varying int kind;
+      varying vec2 spot; varying vec3 place; varying vec3 facing; varying vec3 dye; flat varying int kind; flat varying int roofed;
       const vec2 sizes[${first}]=vec2[](${sizes});
       float hash3(vec3 p) { p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
       float cloud(vec3 p) {
@@ -296,7 +299,7 @@ export function finishes(
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.075,.062)*(.7+texel.b),dark*.62);
             diffuseColor.rgb=mix(diffuseColor.rgb,dot(diffuseColor.rgb,vec3(.3,.6,.1))*vec3(1.16,1.27,1.17),pale*.55);
           }
-          white=snow*smoothstep(.62,.8,normalize(facing).y+.12*(cloud(place*1.7)-.5))*(glass ? 0. : 1.);
+          white=snow*smoothstep(.62,.8,normalize(facing).y+.12*(cloud(place*1.7)-.5))*(glass || roofed>0 ? 0. : 1.);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.8,.87),white*.95);
           `,
         )

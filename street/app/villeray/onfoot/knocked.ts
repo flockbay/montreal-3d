@@ -5,9 +5,9 @@ type Place = { x: number; y: number; z: number; heading: number };
 /** How long the body takes from the way it moved to the way it falls. */
 const slip = 0.12;
 
-/** The player is knocked over by a car, lies there for a moment and gets up again. */
-export function knocked(moves: Moves, own: Worn, from: Place, velocity: readonly [number, number], blow: Blow) {
-  const body = tumble(own.joints, { ...from, tall: 1 }, "stands", velocity, blow),
+/** The player is knocked over by a car or thrown off a bicycle, lies there for a moment and gets up again. */
+export function knocked(moves: Moves, own: Worn, from: Place, velocity: readonly [number, number], blow: Blow, was: "stands" | "rides" = "stands") {
+  const body = tumble(own.joints, { ...from, tall: 1 }, was, velocity, blow),
     lies = lying(moves);
   const pose = moves.pose(),
     recorded = moves.pose();

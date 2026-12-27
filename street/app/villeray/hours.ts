@@ -92,6 +92,9 @@ export function abroad(hour: number) {
   return { cars, people, bicycles };
 }
 
+/** Whether someone of a street crew is at work. Not all of them come and leave at the same minute. */
+export const atWork = (hour: number, luck: number) => round(hour) >= 6.75 + luck * 0.5 && round(hour) < 16.75 + luck;
+
 /** Reads « 21:30 », « 21.5 » or « 21 ». */
 export function hourFrom(text: string | null) {
   const found = /^(\d{1,2})(?::([0-5]\d)|(\.\d+))?$/.exec(text ?? "");

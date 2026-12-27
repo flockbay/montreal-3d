@@ -30,6 +30,10 @@ SCHEMA = thing(
     )
 )
 SHALLOWEST, DEEPEST = 0.3, 4
+# A stair from a balcony over a recess at least this wide, in metres, stands before it. A narrower one is a passage.
+PASSAGE = 2
+# A balcony and the head of its stair were read this many pixels apart at most.
+SAME_LEVEL = 10
 
 
 def read(folder, reading):
@@ -60,11 +64,16 @@ def trimmed(box, other):
     return min(moves, key=lambda m: m[0])[1]
 
 
-def indoors(stair, insets):
-    """Whether a stair climbs inside a passage at street level instead of in front of the wall."""
+def indoors(stair, insets, balconies=(), scale=1):
+    """Whether a stair climbs inside a passage at street level instead of in front of the wall.
+
+    `scale` is the number of pixels in a metre.
+    """
     ground = max((n["bottom"] for n in insets), default=0)
+    leaves = any(b["left"] < stair["head_x"] < b["right"] and abs(b["level"] - stair["level"]) <= SAME_LEVEL for b in balconies)
     return any(
         n["left"] < stair["foot_x"] < n["right"] and n["depth_m"] >= 1 and n["bottom"] == ground and n["top"] > stair["level"]
+        and not (leaves and n["right"] - n["left"] >= PASSAGE * scale)
         for n in insets
     )
 

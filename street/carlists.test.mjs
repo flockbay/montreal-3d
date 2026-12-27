@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PerspectiveCamera } from "three";
+import { Sight } from "./app/villeray/sight.ts";
 import { carLists, crowded } from "./app/villeray/carLists.ts";
 
 const dice = ((seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(5);
@@ -158,4 +160,42 @@ test("cars that come later are found like the first, and those that are gone nev
   // Another car gets the number of one that had driven off.
   lists.park([500]);
   assert.deepEqual(sorted(), [500, ...some(1200, 3000)]);
+});
+
+test("a steady look reuses parked visibility while cars move and maps change", () => {
+  const rows = new Float32Array(24);
+  rows.set([40, 0, 0], 0);
+  rows.set([50, 0, 0], 8);
+  rows.set([60, 0, 0], 16);
+  const lists = carLists(rows, limits),
+    sight = new Sight(),
+    camera = new PerspectiveCamera(60, 1, 0.01, 5000),
+    awake = new Map();
+  const sees = sight.sees.bind(sight);
+  let checks = 0;
+  sight.sees = (...args) => (checks++, sees(...args));
+  function look(x) {
+    camera.lookAt(x, 0, 0);
+    camera.updateMatrixWorld();
+    sight.update(camera);
+    checks = 0;
+    lists.sort(camera.position, sight, awake, -1, undefined, 700, 120);
+    return told(lists)[2];
+  }
+  assert.deepEqual(look(1).seen, [0, 1, 2]);
+  camera.position.x = 0.1;
+  assert.deepEqual(look(1).seen, [0, 1, 2]);
+  assert.equal(checks, 0);
+  lists.stray(1);
+  awake.set(1, [0, 0]);
+  assert.deepEqual(look(1).going, [1]);
+  rows[8] = -50;
+  assert.deepEqual(look(1).going, []);
+  awake.clear();
+  // One square straddles the frustum, and a visible slot now holds a hidden car.
+  lists.remove(new Set([0, 2]));
+  rows.set([1, 0, 60], 16);
+  lists.park([0, 2]);
+  assert.deepEqual(look(1).seen, [0]);
+  assert.deepEqual(look(-1).seen, [1]);
 });

@@ -8,9 +8,11 @@ import { footways } from "./app/villeray/bustle/footways.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { sidewalkThings, trunks } from "./app/villeray/driving/posts.ts";
 import { drivenTown } from "./app/villeray/driving/town.ts";
+import { plainLights } from "./plain-lights.mjs";
 import { crossingsAtLights, facingThem } from "./walking-signals.mjs";
 
 const found = await borders();
+const plain = plainLights();
 const counts = (lists) => Object.fromEntries(Object.entries(lists).map(([kind, at]) => [kind, at.length]));
 
 test("a place is found in its quarter, and a thing at its middle", () => {
@@ -92,7 +94,7 @@ for (const { between } of found)
       near = ([x, z], reach) => along([x, z], reach).some(({ at: [a, b] }) => Math.hypot(a - x, b - z) < reach);
     const ways = crossings.filter(({ from, to }) => near(from, 20) || near(to, 20));
     const poles = [...town.turns.values()].flatMap((turn) => turn.signals.map((row) => ({ row, turn })));
-    const lost = ways.filter((way) => !facingThem(way, poles).includes(true));
+    const lost = ways.filter((way) => !facingThem(way, poles).includes(true) && !plain(way.to));
     // A way over Jean-Talon beside Saint-Denis, 35 m from its lights, has no place for a post.
     assert.ok(lost.length <= 2, lost.map(({ from, to }) => [...from, ...to].map(Math.round).join()).join("  "));
     // A post with nothing but a walking signal has lights to go with, and streets that cross take turns.

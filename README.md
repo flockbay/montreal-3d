@@ -1,6 +1,6 @@
 # Montréal 3D
 
-A 3D map of Montréal that you can walk and drive through in a browser: **[montreal3d.com](https://montreal3d.com/)**
+A 3D map of Montréal that you can walk and drive through in a browser: **[montreal3d.org](https://montreal3d.org/)**
 
 [![Watch the trailer on YouTube](docs/trailer.webp)](https://youtu.be/Vl7otY5ERB8)
 
@@ -42,7 +42,7 @@ You need git and [Node](https://nodejs.org) 22.18 or later. No account and no ke
 
 ```sh
 git clone https://github.com/peich-technologies/montreal-3d && cd montreal-3d
-./map.sh                 # downloads the finished map, about 120 MB
+./map.sh                 # downloads the finished map, about 160 MB
 cd street && npm ci
 npm run dev              # http://localhost:3000
 ```

@@ -1,0 +1,56 @@
+// The signs of the chain shops, put together from the logos in logos/ and lettered where a logo is a picture alone.
+// `sign` runs over the shop windows, `mark` hangs out over the sidewalk or stands where little room is left.
+// Each is a row of parts 112 high on nothing: `chains.ts` holds the colour of the board behind it.
+const { logo, words, white, edged, board } = require("./parts.cjs");
+
+module.exports = {
+  "couche-tard": {
+    sign: [words("Couche-Tard", 88, "italic 800 $ Arial", "#fff", "letter-spacing:-2px"), logo("couche-tard.svg", { high: 106 })],
+    mark: [logo("couche-tard.svg")],
+  },
+  subway: { sign: [logo("subway.svg", { swap: { "#f2b700": "#ffffff", "#008938": "#ffc20e" } })], mark: [logo("subway.svg", { high: 24, swap: { "#f2b700": "#ffffff", "#008938": "#ffc20e" } })] },
+  "jean-coutu": {
+    sign: [logo("jean-coutu.svg", { high: 84 })],
+    mark: [board("#fff", logo("jean-coutu.svg", { high: 50, crop: [0.4, 16.6, 0, 100, 400 / 56.117] }) + words("Jean", 25, "400 $ archivo", "#d8202c", "margin-top:4px") + words("Coutu", 25, "400 $ archivo", "#d8202c"), "border:7px solid #f5c400;border-radius:10px")],
+  },
+  "tim-hortons": { sign: [logo("tim-hortons.svg")], mark: [board("#c8102e", words("Tim", 36, "400 $ pacifico", "#fff", "transform:rotate(-6deg)") + words("Hortons", 25, "400 $ pacifico", "#fff", "transform:rotate(-6deg)"))] },
+  dollarama: { sign: [logo("dollarama.svg")], mark: [logo("dollarama.svg", { crop: [75.5, 98.5, 0, 100, 400 / 83] })] },
+  desjardins: { sign: [logo("desjardins.svg", { style: white })], mark: [logo("desjardins.svg", { crop: [0, 24, 0, 100, 150 / 32], style: white })] },
+  saq: {
+    sign: [logo("saq.svg", { crop: [0, 100, 0, 67.5, 412.13 / 590.125], swap: { "#7a003c": "#ffffff", "#ffffff": "#7a003c" } }), logo("saq.svg", { high: 84, crop: [0, 100, 74, 100, 412.13 / 590.125], swap: { "#7a003c": "#ffffff" } })],
+    mark: [logo("saq.svg", { swap: { "#7a003c": "#ffffff", "#ffffff": "#7a003c" } })],
+  },
+  pharmaprix: { sign: [logo("pharmaprix.svg", { swap: { "#d62025": "#ffffff" } })], mark: [logo("pharmaprix.svg", { crop: [83.6, 100, 0, 100, 213 / 35] })] },
+  "banque-nationale": { sign: [logo("banque-nationale.svg", { crop: [0, 29.5, 0, 100, 3.1] }), logo("banque-nationale.svg", { crop: [34, 100, 0, 100, 3.1], style: white })], mark: [logo("banque-nationale.svg", { crop: [0, 29.5, 0, 100, 3.1] })] },
+  mcdonalds: { sign: [logo("mcdonalds.svg"), words("McDonald’s", 72, "700 $ Arial", "#fff", "letter-spacing:-2px")], mark: [logo("mcdonalds.svg", { high: 96 })] },
+  td: { sign: [logo("td.svg", { style: "border-radius:4px;" }), words("Canada Trust", 62, "700 $ Arial", "#fff")], mark: [logo("td.svg")] },
+  uniprix: { sign: [logo("uniprix.svg")], mark: [logo("uniprix.svg", { high: 25 })] },
+  rbc: { sign: [logo("rbc.svg"), words("Banque Royale", 64, "700 $ Georgia", "#fff")], mark: [logo("rbc.svg")] },
+  bmo: { sign: [logo("bmo.svg", { swap: { "#0079c1": "#ffffff" } })], mark: [logo("bmo.svg", { crop: [64, 100, 0, 100, 2.88] })] },
+  aw: { sign: [logo("aw.png", { high: 100, style: edged + "margin:6px;" })], mark: [logo("aw.png", { high: 48, style: edged + "margin:4px;" })] },
+  proxim: { sign: [logo("proxim.gif")], mark: [logo("proxim.gif", { high: 40 })] },
+  renaissance: { sign: [logo("renaissance.gif")], mark: [logo("renaissance.gif", { crop: [1, 20, 2, 98, 695 / 160] })] },
+  "thai-express": { sign: [logo("thai-express.svg", { swap: { "#000000": "#ffffff" } })], mark: [logo("thai-express.svg", { crop: [0, 20, 20, 100, 300 / 57.158] })] },
+  "sushi-shop": { sign: [logo("sushi-shop.svg")], mark: [logo("sushi-shop.svg", { crop: [73, 98, 12, 88, 754.46 / 253.38] })] },
+  familiprix: { sign: [logo("familiprix.png")], mark: [logo("familiprix.png", { crop: [0, 20.5, 0, 100, 960 / 195] })] },
+  starbucks: { sign: [logo("starbucks.svg"), words("STARBUCKS", 62, "700 $ Arial", "#fff", "letter-spacing:7px")], mark: [logo("starbucks.svg")] },
+  scotia: { sign: [logo("scotia.svg", { swap: { "#ec111a": "#ffffff" } })], mark: [words("S", 104, "700 $ Arial", "#fff")] },
+  iga: { sign: [logo("iga.svg", { swap: { "#ff0000": "#ffffff", "#ffffff": "#e0121b" } })], mark: [logo("iga.svg", { high: 76, swap: { "#ff0000": "#ffffff", "#ffffff": "#e0121b" } })] },
+  dominos: { sign: [logo("dominos.svg", { crop: [0, 20.9, 0, 100, 1000 / 209.35] }), logo("dominos.svg", { crop: [21.5, 100, 0, 100, 1000 / 209.35], swap: { "#0090e2": "#ffffff" } })], mark: [logo("dominos.svg", { crop: [0, 20.9, 0, 100, 1000 / 209.35] })] },
+  boustan: { sign: [words("BOUSTAN", 116, "400 $ bebas", "#fff", "letter-spacing:6px")], mark: [words("B", 118, "400 $ bebas", "#fff")] },
+  "pizza-pizza": { sign: [logo("pizza-pizza.svg", { swap: { "#ee5a00": "#ffffff" } })], mark: [board("transparent", logo("pizza-pizza.svg", { high: 40, crop: [0, 47, 0, 100, 218 / 35], swap: { "#ee5a00": "#ffffff" } }) + logo("pizza-pizza.svg", { high: 40, crop: [52, 100, 0, 100, 218 / 35], swap: { "#ee5a00": "#ffffff" } }))] },
+  "postes-canada": { sign: [logo("postes-canada.svg")], mark: [logo("postes-canada.svg", { crop: [38.5, 61.5, 0, 100, 400 / 95] })] },
+  cibc: { sign: [logo("cibc.svg", { style: white })], mark: [logo("cibc.svg", { crop: [69, 100, 0, 100, 142 / 36], style: white })] },
+  videotron: { sign: [logo("videotron.svg")], mark: [logo("videotron.svg", { crop: [0, 23.5, 0, 100, 336.3 / 58.045] })] },
+  "pizza-hut": { sign: [logo("pizza-hut.svg", { style: white }), words("Pizza Hut", 76, "italic 700 $ Arial", "#fff")], mark: [logo("pizza-hut.svg", { style: white })] },
+  maxi: { sign: [logo("maxi.svg")], mark: [logo("maxi.svg", { high: 57 })] },
+  metro: { sign: [logo("metro.svg")], mark: [logo("metro.svg", { crop: [0, 29.5, 0, 100, 188.667 / 47.667] })] },
+  sqdc: { sign: [logo("sqdc.png")], mark: [logo("sqdc.png", { crop: [0, 59, 0, 100, 300 / 168] })] },
+  rona: { sign: [logo("rona.png", { style: white })], mark: [logo("rona.png", { high: 25, style: white })] },
+  "belle-province": { sign: [logo("belle-province.png"), words("HOT-DOG · FRITES · POUTINE", 42, "400 $ bebas", "#c4122e", "letter-spacing:2px")], mark: [logo("belle-province.png", { high: 58 })] },
+  mondou: { sign: [logo("mondou.svg")], mark: [logo("mondou.svg", { high: 58, crop: [0, 25, 0, 100, 355.08 / 48.15] })] },
+  "canadian-tire": { sign: [logo("canadian-tire.png"), words("CANADIAN TIRE", 84, "400 $ bebas", "#d5211e", "letter-spacing:6px")], mark: [logo("canadian-tire.png", { high: 100 })] },
+  "super-c": { sign: [logo("super-c.png")], mark: [logo("super-c.png", { crop: [66, 100, 0, 100, 523 / 190] })] },
+  kfc: { sign: [logo("kfc.png"), words("PFK", 104, "italic 800 $ Arial", "#fff")], mark: [logo("kfc.png")] },
+  provigo: { sign: [logo("provigo.svg")], mark: [logo("provigo.svg", { crop: [0, 18, 0, 100, 65.43 / 15.82] })] },
+};

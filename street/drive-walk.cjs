@@ -21,6 +21,7 @@ async function run(browser, touch) {
     );
   const requests = [];
   page.on("request", (req) => requests.push(new URL(req.url()).pathname));
+  await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
   await page.goto(site + "/?at=165,530,60,-0.7,0.9");
   await page.waitForSelector("canvas[data-waiting=no]", { timeout: 60000 });
   const models = requests.filter((path) => /^\/cars\/models(-phone)?\.bin$/.test(path));

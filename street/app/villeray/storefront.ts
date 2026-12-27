@@ -6,7 +6,7 @@ import { frontHeight, height, inside, type District, type Place } from "./geo";
 import { frontageFrame, type Drawing, type Drawings, type Sign } from "./facades";
 import { tone } from "./craft";
 import { evenLight } from "./surfaces";
-import { frontKey, type ShopPlace } from "./shops";
+import { alongside, frontKey, type ShopPlace } from "./shops";
 import type { Breakables, Breaker } from "./driving/breaking";
 import type { Blow } from "./driving/frontTrims";
 import { merged } from "./driving/merged";
@@ -18,12 +18,15 @@ import { breaksAt, strengths, type Broken, type Frail } from "./driving/strength
 import type { Crossing, Crossings } from "./crossings";
 import { glassDepth, plainFront, type ShopFront } from "./shopFronts";
 import { dice, finishes, furnish, shapes, type Put, type Shape } from "./shopRooms";
-import { blade, bladeWidth, prints } from "./shopNotices";
+import { ownSign, blade, bladeWidth, prints } from "./shopNotices";
 import type { Portrait } from "./shopPortraits";
 import { shapeOf } from "./shopShapes";
 import { glassMaterial, mostRooms, roomMaterial, roomTable } from "./shopWindows";
 import type { Chore, Chores } from "./chores.ts";
 import { easel } from "./pictures.ts";
+import type { Face } from "./geo";
+import { emblemOf } from "./emblems.ts";
+import { chainOf, loadSigns, type SignSheet } from "./chains.ts";
 import { loadLetters, printMaterial, printMesh, type Print } from "./shopPrint";
 import { doorSteps, setOut } from "./terraces";
 import { keepShape } from "./uploads";
@@ -123,6 +126,8 @@ export function shopStreet(
   data: District,
   drawings: Drawing[],
   places: (all: boolean) => ShopPlace[],
+  /** Walls that have the drawing of a similar one. */
+  borrowed: Set<Face>,
   step: (x: number, z: number) => number,
   poles: { x: number; z: number }[],
   sky: SkyUniforms,
@@ -166,6 +171,22 @@ export function shopStreet(
     () => console.warn("Sign letters unavailable"),
   );
 
+  // The drawn signs of chains and of well-known shops, fetched when one of them comes near.
+  const sheets: { chains?: SignSheet; emblems?: SignSheet } = {};
+  const fetched = new Set<keyof typeof sheets>();
+  function bring(name: keyof typeof sheets) {
+    if (fetched.has(name)) return;
+    fetched.add(name);
+    loadSigns(name, phone).then(
+      (sheet) => {
+        sheets[name] = sheet;
+        if (last) focus(...last);
+        changed();
+      },
+      () => console.warn("Drawn signs unavailable"),
+    );
+  }
+
   const known: Shopfront[] = [];
   for (const d of drawings) {
     if (!d.fronts?.length && !d.signs?.length) continue;
@@ -203,7 +224,11 @@ export function shopStreet(
       // A photographed sign can hang over the shop, up to the windows above it.
       const most = Math.min(h + 1.1, base + front - y - 0.08);
       made = { ...plainFront(s.name, w, h, s.address, portraits[s.key], most), frame, place, at: new T.Vector3(x, y + 1.5, z) };
-      if (s.plaque) {
+      const own = emblemOf(s.name, s.address, w, most);
+      // A drawn wall stands out before the city's own: the glass of the shop goes before its bricks.
+      const wall = roof.faces.some((f) => borrowed.has(f) && alongside(s, f)) ? 0.3 : own && s.plaque ? 0.17 : 0;
+      if (wall) frame.multiply(new T.Matrix4().makeTranslation(0, 0, wall));
+      if (s.plaque && !own) {
         // The wall itself is drawn from photos: only the board is missing there.
         const [u, v, pw, ph] = s.plaque;
         const [board] = made.signs;
@@ -469,7 +494,9 @@ export function shopStreet(
         if (front.panes.length) panes.push([front, frame]);
         fittings(close ? shop : { ...shop, signs: [], front: { ...front, door: undefined, signed: false } }, solid.into(frame, 0), close);
       }
-      all.push(...prints(shop, away, close, boards, rise));
+      all.push(...prints(shop, away, close, boards, rise, sheets.chains, sheets.emblems));
+      if (shop.signs.some((s) => ownSign(s[8]?.[0]))) bring("emblems");
+      else if (chainOf(front.name)) bring("chains");
       for (const s of shop.signs) near.add(s);
     }
     const letters = all.length ? yield* printMesh(all, paint.begin(limits.sheet[0], limits.sheet[1]), materials.print) : undefined;

@@ -126,10 +126,12 @@ export function skyDome(phone: boolean, changed: () => void) {
             }
           }
           float moon = dot( d, moonAt.xyz );
+          // How wide a pixel is, in widths of the moon. Inside the branch the neighbours of its last pixels have none.
+          float edge = length( fwidth( d ) ) / .0115;
           if ( moonAt.w > 0. && moon > .97 ) {
             vec3 right = normalize( cross( moonAt.xyz, vec3( 0., 1., 0. ) ) ), over = cross( right, moonAt.xyz );
             vec2 q = vec2( dot( d, right ), dot( d, over ) ) / .0115;
-            float r = length( q ), edge = fwidth( r );
+            float r = length( q );
             float full = 1. - smoothstep( 1. - edge, 1. + edge, r );
             float round_ = sqrt( max( 0., 1. - r * r ) );
             // Almost full: the sun stands a little to one side behind the viewer.
@@ -137,7 +139,8 @@ export function skyDome(phone: boolean, changed: () => void) {
             float seas = smoothstep( .38, .7, .6 * stain( q * 1.7 + 4. ) + .4 * stain( q * 4.1 ) );
             float veil = mix( .16, 1., open );
             light = mix( light, vec3( 1.05, 1., .9 ) * ( .95 - .42 * seas ) * lit * 1.5 + light * .4, full * veil * moonAt.w );
-            light += moonAt.w * veil * vec3( .5, .6, .78 ) * ( .055 * exp( -r * .32 ) + .02 * exp( -r * .08 ) );
+            // The glow is gone before the part of the sky ends that it is worked out for.
+            light += smoothstep( .97, .99, moon ) * moonAt.w * veil * vec3( .5, .6, .78 ) * ( .055 * exp( -r * .32 ) + .02 * exp( -r * .08 ) );
           }
           // The picture keeps few bits for each colour, and a smooth sky would show the steps.
           float grain = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - .5;

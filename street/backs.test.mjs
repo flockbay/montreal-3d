@@ -3,7 +3,7 @@ import "./here.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { inLanes, upperDoors } from "./clashes/backs.mjs";
-import { overLanes } from "./clashes/neighbours.mjs";
+import { crowded, overLanes, overWalls } from "./clashes/neighbours.mjs";
 import { Solids } from "./clashes/solids.mjs";
 import { front } from "./clashes/things.mjs";
 import { code, world } from "./clashes/world.mjs";
@@ -28,6 +28,29 @@ test("hardly any stair before a home reaches into the lane at its side", () => {
   assert.ok(over.size <= leftovers.frontsInLanes, `${over.size}, at most ${leftovers.frontsInLanes}: ${[...over].slice(0, 6).join("; ")}`);
 });
 
+test("a balcony that goes past its wall into a building that stands forward gives way on that side", () => {
+  const ring = [[0, 0], [8, 0], [8, 2], [14, 2], [14, -10], [0, -10]],
+    building = { id: 1, center: [7, -4], h: 7, rings: [ring], faces: [] },
+    plain = { data: { ...map.data, buildings: [building], heights: [] }, bound: new Map(), step: () => 0, ground: () => 0 };
+  const home = (from, to) => ({
+    name: "home", a: [8, 0], b: [0, 0], height: 7, brick: "#884433", rods: [], flight: [], wall: [],
+    boxes: [[(from + to) / 2, 3, 0.6, to - from, 0.16, 1.2, "#123456", 0, 0]],
+    parts: [["deck", 0, 1, 0, 0, (from + to) / 2, 3, 0, to - from, 0.16, 0, 1.2]],
+  });
+  const wide = home(1, 5.2), within = home(1, 3.8);
+  assert.equal(crowded([wide], plain).get(wide)?.sides, 2);
+  assert.equal(crowded([within], plain).size, 0);
+});
+
+test("hardly any front reaches into the building beside it", () => {
+  const fronts = [...map.shown, ...map.lent],
+    solids = new Solids();
+  fronts.forEach((d, i) => front(solids, d, i, map));
+  const over = new Set([...overWalls(solids, fronts, map)].map(({ i }) => fronts[solids.owners[i]].name));
+  if (process.env.SHOW) console.log(over.size, "homes in a wall", [...over]);
+  assert.ok(over.size <= leftovers.frontsInWalls, `${over.size}, at most ${leftovers.frontsInWalls}: ${[...over].slice(0, 6).join("; ")}`);
+});
+
 test("a door on an upper floor opens onto a gallery, a balcony or a stair", () => {
   const { all, loose } = upperDoors(map);
   if (process.env.SHOW) console.log(all, "doors upstairs");
@@ -47,6 +70,8 @@ test("a door of a drawing that nobody could step out of becomes a window, and th
     parts: [door(0, 0, 1.1), door(1, 0, 4), door(2, 2, 4), door(3, -2, 7), deck, rail, door(4, 3, 7)],
   };
   assert.deepEqual(looseDoors(d).map((p) => p.slice(5, 7)), [[0, 4], [3, 7]]);
+  assert.equal(looseDoors({ ...d, parts: [door(0, 0, 2.5)] }).length, 0);
+  assert.equal(looseDoors({ ...d, parts: [door(0, 0, 2.5)] }, 1.4).length, 1);
   const made = withoutLooseDoors(d);
   assert.deepEqual(made.parts.map((p) => p[0]), ["door", "window", "door", "door", "deck", "rail", "window"]);
   assert.equal(looseDoors(made).length, 0);

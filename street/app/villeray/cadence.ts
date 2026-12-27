@@ -1,3 +1,5 @@
+import { text } from "./locale.ts";
+
 // The longest a frame at the wheel should last, in milliseconds: sixty a second, with some room.
 const longest = 16.9;
 
@@ -98,5 +100,55 @@ export function speck(beside: HTMLElement, signal: AbortSignal) {
     odd = !odd;
     pen.fillStyle = odd ? "#111" : "#222";
     pen.fillRect(0, 0, 2, 2);
+  };
+}
+
+/** Once a second, report the rate and 95th percentile interval over the last five seconds of play. */
+export function frameCounter() {
+  const times: number[] = [];
+  let report = 0;
+  return (time: number | null) => {
+    if (time === null) {
+      times.length = 0;
+      return;
+    }
+    if (!times.length) report = time + 1000;
+    times.push(time);
+    if (time < report) return;
+    report = time + 1000;
+    // Include the interval spanning the start of the window, even during a long stall.
+    const first = times.findIndex((t) => t > time - 5000);
+    if (first > 1) times.splice(0, first - 1);
+    const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
+    return { fps: (1000 * gaps.length) / (time - times[0]), p95: gaps[Math.ceil(gaps.length * 0.95) - 1] };
+  };
+}
+
+export function frameLabel({ fps, p95 }: { fps: number; p95: number }) {
+  const rate = fps.toFixed(1);
+  return `${text(rate.replace(".", ",") + " ips", rate + " fps")} · p95 ${Math.round(p95)} ms`;
+}
+
+/** An opt-in readout of frames drawn during a drive or walk, kept on this device. */
+export function frameMeter(canvas: HTMLCanvasElement, signal: AbortSignal) {
+  const sample = frameCounter();
+  const label = document.createElement("div");
+  label.hidden = true;
+  label.style.cssText =
+    "position:fixed;z-index:10;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top, 0px) + 76px);" +
+    "pointer-events:none;white-space:nowrap;background:#092521e6;color:#fffdf2;padding:5px 9px;border-radius:6px;font:12px/1.25 monospace";
+  canvas.after(label);
+  signal.addEventListener("abort", () => label.remove(), { once: true });
+  function reset() {
+    sample(null);
+    label.hidden = true;
+  }
+  document.addEventListener("visibilitychange", reset, { signal });
+  return (playing: boolean) => {
+    if (!playing || document.hidden) return reset();
+    const result = sample(performance.now());
+    if (!result) return;
+    label.textContent = frameLabel(result);
+    label.hidden = false;
   };
 }

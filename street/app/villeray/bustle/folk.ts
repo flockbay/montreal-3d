@@ -1,11 +1,13 @@
 import * as T from "three";
 import { Pictures, shownOnce } from "../pictures.ts";
 import type { Sight } from "../sight.ts";
+import type { Underfoot } from "./footing.ts";
 import { bearing, type Passing } from "./bearing.ts";
 import { belongings } from "./belongings.ts";
 import type { Dog } from "./bustle.ts";
 import { peopleShade } from "./crowd.ts";
 import { kennel } from "./dogs.ts";
+import { drivers, type Driven } from "./drivers.ts";
 import { movesFrom, opened, type Frame, type Moves, type Pose, type Worn } from "./moves.ts";
 import { fine, texels } from "./peopleModels.ts";
 
@@ -17,10 +19,25 @@ export type Shape = Frame & {
   levels: Level[];
   /** The skull above the brow: its middle ahead, its top, its middle aside, and half its length and width. */
   crown?: [number, number, number, number, number];
+  /** The bridge of the nose, between the eyes: how far ahead it is, and how high. */
+  face?: [ahead: number, high: number];
   /** How light the cloth is that can be dyed. */
   light?: number;
 };
-type Head = Omit<Shape, "levels"> & { levels: [rows: number, corners: number][] };
+type Head = Omit<Shape, "levels" | "face"> & { levels: [rows: number, corners: number][] };
+
+/** Finds the bridge of the nose on the bare skin down the middle of a face, a little above the tip of the nose. */
+function bridge([{ rows }]: Level[], [middle, top, aside, long]: NonNullable<Shape["crown"]>): Shape["face"] {
+  const skin: [ahead: number, high: number][] = [];
+  for (let i = 0; i < rows.length; i += texels * 4) {
+    const [x, y, z] = [rows[i] / fine, rows[i + 1] / fine, rows[i + 2] / fine];
+    if (rows[i + 10] === 2 && Math.abs(z - aside) < 0.012 && y < top - 0.09 && y > top - 0.2) skin.push([x, y]);
+  }
+  const [, tip] = skin.reduce((a, b) => (b[0] > a[0] ? b : a), [middle, top - 0.155]);
+  const high = tip + 0.031;
+  const near = skin.filter(([, y]) => y > high - 0.009 && y < high + 0.019).map(([x]) => x);
+  return [near.length ? Math.max(...near) : middle + long, high];
+}
 
 function shapesFrom(packed: ArrayBuffer, heads: Head[], start: number): Shape[] {
   let at = start;
@@ -33,13 +50,13 @@ function shapesFrom(packed: ArrayBuffer, heads: Head[], start: number): Shape[] 
       for (let i = 0, v = 0; i < rows; i++) into[i * fields + f] = v += steps[f * rows + i];
     return into;
   };
-  return heads.map(({ levels, ...head }) => ({
-    ...head,
-    levels: levels.map(([rows, corners]) => ({
+  return heads.map(({ levels: sizes, ...head }) => {
+    const levels = sizes.map(([rows, corners]) => ({
       rows: planes(rows, texels * 4),
       order: new Uint16Array(planes(corners, 1).buffer),
-    })),
-  }));
+    }));
+    return { ...head, levels, face: head.crown && bridge(levels, head.crown) };
+  });
 }
 /** Reads the file of one person. */
 export function shapeFrom(packed: ArrayBuffer): Shape {
@@ -66,8 +83,10 @@ export type Dress = {
   tights?: boolean;
   /** How much rounder the body is, in metres. */
   round?: number;
-  /** How grey the hair is, from 0 to 1. */
-  grey?: number;
+  /** The colour of the hair, where it is not that of the picture, and how much of it. */
+  hair?: [r: number, g: number, b: number, share: number];
+  /** The colour of the trousers, where it is not that of the picture. */
+  legs?: readonly [r: number, g: number, b: number];
   /** The hair lies under something that covers the head. */
   covered?: boolean;
 };
@@ -99,7 +118,7 @@ const storeWidth = 2046,
 /** Where a coat ends, against the height of the hips. */
 const hem = 0.86;
 /** The shapes that one shader can tell apart. */
-const most = 48;
+const most = 56;
 const plain: Dress = {},
   none: [number, number, number, number] = [0, 0, 0, 0];
 /** The joints that the shadow of a person hangs on, as `peopleShade` counts them. */
@@ -163,11 +182,11 @@ export function folk(
         return [name, a];
       }),
     ) as Record<"spot" | "look" | "stance", T.InstancedBufferAttribute> &
-      Partial<Record<"dye" | "coat" | "build" | "crown", T.InstancedBufferAttribute>>;
+      Partial<Record<"dye" | "coat" | "build" | "crown" | "mane" | "legs", T.InstancedBufferAttribute>>;
   type Rows = ReturnType<typeof rows>;
   const levels = reach.map((_, level) => {
     const { store, order, first, count } = stored(shapes.map((s) => s.levels[level]));
-    const lists = rows(["dye", "coat", "build", "crown"]);
+    const lists = rows(["dye", "coat", "build", "crown", "mane", "legs"]);
     const geometry = new T.InstancedBufferGeometry();
     // Places come from the store; three.js only counts these.
     const blank = new T.BufferAttribute(new Uint8Array(count * 3), 3);
@@ -190,9 +209,9 @@ export function folk(
       shader.vertexShader =
         `uniform highp isampler2D shapes; uniform highp usampler2D order; uniform highp sampler2D poses;
         uniform int first[${most}], corners; uniform vec2 cells;
-        attribute vec4 spot, look, stance, dye, coat, build, crown;
+        attribute vec4 spot, look, stance, dye, coat, build, crown, mane, legs;
         varying vec2 onSheet; varying vec3 onBody; varying float under, hand;
-        flat varying float kind, brow, nape; flat varying vec4 dyed, coated, built;
+        flat varying float kind, brow, nape; flat varying vec4 dyed, coated, built, haired, trousers;
         ivec4 stored(int n){ return texelFetch(shapes,ivec2(n%${storeWidth},n/${storeWidth}),0); }
         ivec2 halves(int v){ return ivec2((v<<16)>>24,(v<<24)>>24); }
         mat3x4 bone(int which){
@@ -223,7 +242,7 @@ export function folk(
             facing=normalize(facing);
             ivec4 which=ivec4(halves(two.z),halves(two.w));
             vec4 held=vec4(halves(three.x),halves(three.y))/127.;
-            kind=float(three.z); dyed=dye; coated=coat; built=build; under=0.; hand=0.; brow=crown.y-.1; nape=crown.x;
+            kind=float(three.z); dyed=dye; coated=coat; built=build; haired=mane; trousers=legs; under=0.; hand=0.; brow=crown.y-.1; nape=crown.x;
             onBody=vec3(one.xyz)/${fine}.;
             // Against the height of the hips.
             float high=onBody.y/build.x;
@@ -252,7 +271,7 @@ export function folk(
           .replace("#include <begin_vertex>", "vec3 transformed=turned(body)+spot.xyz;");
       shader.fragmentShader =
         `uniform sampler2D sheet; varying vec2 onSheet; varying vec3 onBody; varying float under, hand;
-        flat varying float kind, brow, nape; flat varying vec4 dyed, coated, built;
+        flat varying float kind, brow, nape; flat varying vec4 dyed, coated, built, haired, trousers;
         ` +
         shader.fragmentShader.replace(
           "#include <map_fragment>",
@@ -265,6 +284,9 @@ export function folk(
             // The least that is kept there keeps the colour in the file.
             look=mix(look,dyed.rgb*light,max(0.,(cloth.a-.3)/.7)*dyed.w);
             float high=onBody.y/built.x;
+            // From the shoes to the belt, below whatever hangs over it of the top.
+            float leg=trousers.w*smoothstep(.115,.135,high)*(1.-smoothstep(.95,1.,high))*max(1.-smoothstep(.78,.84,high),1.-smoothstep(.32,.5,cloth.a));
+            look=mix(look,trousers.rgb*(.6+1.5*min(light,.45)),leg);
             int wears=int(built.w+.5);
             if(wears>0){
               if(hand>.5) look=vec3(.02,.021,.026)*(.8+light);
@@ -282,14 +304,17 @@ export function folk(
               // The hem, and the cuffs.
               if(high<${(hem + 0.018).toFixed(3)}||hand>.3) look*=.6;
             }
-          } else if(built.z>0.) {
+          } else if(haired.w>0.) {
             // Hair, and what is painted of it on the head: above the brow, and lower at the back.
             float over=onBody.y-brow+.13*smoothstep(.03,-.03,onBody.x-nape);
             float hair=kind<1.5?1.:smoothstep(.15,.06,light)*smoothstep(-.015,.015,over);
-            look=mix(look,vec3(.36,.35,.33)*(.55+2.2*light),hair*built.z);
+            look=mix(look,haired.rgb*(.55+2.2*light),hair*haired.w);
           }
           diffuseColor.rgb=look;`,
-        );
+        )
+          // Strands of hair are flat, and one that is seen from behind would mirror the whole sky.
+          .replace("#include <normal_fragment_maps>", "if(kind>.5&&dot(normal,vViewPosition)<0.) normal=-normal;")
+          .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nif(kind>.5&&kind<1.5){ material.specularColor*=.4; material.specularF90*=.15; }");
     };
     material.customProgramCacheKey = () => "folk";
     const mesh = new T.Mesh(geometry, material);
@@ -310,17 +335,19 @@ export function folk(
       a.needsUpdate = true;
     }
   };
-  const put = ({ spot, look, stance, dye, coat, build, crown }: Rows, n: number, p: Person, which: number, row: number) => {
+  const put = ({ spot, look, stance, dye, coat, build, crown, mane, legs }: Rows, n: number, p: Person, which: number, row: number) => {
     spot.setXYZW(n, p.x, p.y, p.z, p.heading);
     // The shadow finds its pose between two rows, which are one here.
     look.setXYZW(n, which, row, row, 0);
     stance.setXYZW(n, ...p.slope, p.tall, Number(Boolean(p.riding)));
     if (!dye) return;
-    const { dye: tint, coat: over, quilted, warm, tights, round = 0, grey = 0, covered } = p.dress ?? plain;
+    const { dye: tint, coat: over, quilted, warm, tights, round = 0, hair, legs: cloth, covered } = p.dress ?? plain;
     const { crown: skull = [0, 9, 0, 0, 0], joints } = shapes[p.shape];
     dye.setXYZW(n, ...(tint ?? none));
     coat!.setXYZW(n, ...(over ?? none));
-    build!.setXYZW(n, joints[0][1], round, grey, warm ? 1 + (quilted ? 2 : 0) + (tights ? 4 : 0) : 0);
+    build!.setXYZW(n, joints[0][1], round, 0, warm ? 1 + (quilted ? 2 : 0) + (tights ? 4 : 0) : 0);
+    mane!.setXYZW(n, ...(hair ?? none));
+    legs!.setXYZW(n, ...(cloth ?? ([0, 0, 0] as const)), Number(Boolean(cloth)));
     crown!.setXYZW(n, skull[0], skull[1], skull[2], covered ? skull[4] * 0.98 : 0);
   };
   return Object.assign(group, {
@@ -412,22 +439,23 @@ export async function company(phone: boolean, moves: Moves, signal: AbortSignal)
   }
   const shapes = castFrom(bodies);
   const pack = castFrom(hounds);
-  const crowd = folk(shapes, sheet, moves.count, 90, phone ? [7, 26, 140] : [14, 48, 220], [8, Math.ceil(shapes.length / 8)]);
+  const crowd = folk(shapes, sheet, moves.count, 130, phone ? [7, 26, 140] : [14, 48, 220], [8, Math.ceil(shapes.length / 8)]);
   const has = belongings(24),
     moved = bearing(moves, shapes),
     dogs = folk(pack, coat, moves.count, 10, phone ? [5, 16, 70] : [9, 26, 110], [2, 1]),
     trot = kennel(pack),
+    seated = drivers(moves, shapes),
     group = new T.Group().add(crowd, dogs, has);
   return Object.assign(group, {
     shapes,
     lies: moved.lies,
     /** Moves everyone on, and draws those who are in sight in the light of the sun. */
-    draw(all: readonly Passing[], leashed: Iterable<Dog>, dt: number, eye: T.Vector3, sight: Pick<Sight, "sees">, sun: T.Vector3) {
+    draw(all: readonly Passing[], leashed: Iterable<Dog>, driven: Iterable<Driven>, dt: number, eye: T.Vector3, sight: Pick<Sight, "sees">, sun: T.Vector3, level?: Underfoot) {
       const seen = all.filter(({ x, y, z }) => sight.sees(x, y + 1, z, 4));
-      const drawn = moved.advance(seen, dt, eye);
+      const drawn = moved.advance(seen, dt, eye, level);
       const trotting = trot.advance(leashed, dt);
       dogs.draw(trotting.map(({ person }) => person), eye, sight, sun);
-      crowd.draw(drawn.map(({ person }) => person), eye, sight, sun);
+      crowd.draw([...drawn.map(({ person }) => person), ...seated.advance(driven, dt)], eye, sight, sun);
       has.draw(drawn, moved, shapes, eye, phone ? 45 : 90, trotting);
     },
     dispose() {

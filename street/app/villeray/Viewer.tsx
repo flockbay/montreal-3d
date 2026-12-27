@@ -1,4 +1,7 @@
 "use client";
+import LanguageSwitch from "./LanguageSwitch";
+import { useText } from "./language";
+import Credits, { Project } from "./Credits";
 import StartScreen from "./StartScreen";
 import { recall } from "./keepsake";
 import contributors from "./contributors.json";
@@ -34,7 +37,7 @@ import {
   trialLink,
   type Trial,
 } from "./trial";
-import { arrow, type Plate } from "./curb";
+import { arrow, separator, type Plate } from "./curb";
 import {
   drawSign,
   plateDesign,
@@ -46,6 +49,7 @@ import { Clock, PausedHour, TimeOfDay } from "./TimeOfDay";
 import { seasonalLink, seasons, seasonFrom, type Season } from "./seasons";
 import s from "./map.module.css";
 
+const CityMap = lazy(() => import("./chart/CityMap"));
 const Radio = lazy(() => import("./driving/radio/Radio"));
 
 const icons = {
@@ -63,6 +67,7 @@ const icons = {
   down: "M5 9l7 7 7-7",
   arrow: "M4 12h16 M14 6l6 6-6 6",
   car: "M3 17v-4l2.2-5.4A2 2 0 0 1 7 6.3h10a2 2 0 0 1 1.8 1.3L21 13v4z M3 13h18 M5 17v2 M19 17v2 M7 15h.5 M16.5 15h.5",
+  streets: "M12 21s6-5.6 6-10.500a6 6 0 0 0-12 0C6 15.400 12 21 12 21z M14.200 10.400a2.200 2.200 0 1 1-4.400 0 2.200 2.200 0 0 1 4.400 0",
   map: "M9 4 3 6.5v13.5L9 17.500l6 2.5 6-2.500V4l-6 2.500z M9 4v13.5 M15 6.500V20",
   leave: "M14 4h5v16h-5 M4 12h10 M10 8l4 4-4 4",
   sound: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z M15.5 9a4.2 4.2 0 0 1 0 6 M18 6.5a7.8 7.8 0 0 1 0 11",
@@ -114,19 +119,21 @@ function Panel({ plate }: { plate: Plate }) {
   );
 }
 function BikeKey() {
+  const t = useText();
   return (
     <div className={s.bikeKey}>
       <i />
-      Track or path
+      {t("Piste ou sentier", "Track or path")}
       <i />
-      Painted
+      {t("Bande", "Painted")}
       <i />
-      Shared
+      {t("Partagée", "Shared")}
     </div>
   );
 }
-/** Turns the sound off and on again. M does the same. */
+/** Turns the sound off and on again. N does the same. */
 function Hush() {
+  const t = useText();
   const [quiet, hush] = useState(isQuiet);
   const flip = () => {
     setQuiet(!isQuiet());
@@ -134,17 +141,17 @@ function Hush() {
   };
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "m" || e.repeat || e.metaKey || e.ctrlKey) return;
+      if (e.key.toLowerCase() !== "n" || e.repeat || e.metaKey || e.ctrlKey) return;
       if (!(e.target as HTMLElement).closest?.("input,select,textarea")) flip();
     };
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
   }, []);
-  const name = quiet ? "Sound on" : "Sound off";
+  const name = quiet ? t("Activer le son", "Sound on") : t("Couper le son", "Sound off");
   return (
     <button
       aria-label={name}
-      title={name + " (M)"}
+      title={name + " (N)"}
       onClick={(e) => {
         // The space bar is the handbrake.
         e.currentTarget.blur();
@@ -164,12 +171,14 @@ const signs = {
 };
 /** A button of a controller, with the sign it carries there. */
 function Button({ on, sign }: { on: Helmed["device"]; sign: string }) {
+  const t = useText();
   const [name, there] = {
     door: ["triangle", "Y"],
     go: ["cross", "A"],
     leave: ["circle", "B"],
     jump: ["square", "X"],
     pause: ["options", "Menu"],
+    map: ["touchpad", t("Affichage", "View")],
     brake: ["L2", "LT"],
     gas: ["R2", "RT"],
     view: ["R1", "RB"],
@@ -179,7 +188,7 @@ function Button({ on, sign }: { on: Helmed["device"]; sign: string }) {
     behind: ["R3", "RS"],
   }[sign]!;
   if (on !== "playstation") return <kbd>{there}</kbd>;
-  if (!(name in signs)) return <kbd>{name}</kbd>;
+  if (!(name in signs)) return <kbd>{name === "touchpad" ? t("Pavé tactile", name) : name}</kbd>;
   return (
     <kbd className={s.sign}>
       <svg
@@ -192,7 +201,7 @@ function Button({ on, sign }: { on: Helmed["device"]; sign: string }) {
         strokeLinecap="round"
         strokeLinejoin="round"
         role="img"
-        aria-label={name}
+        aria-label={t({ cross: "Croix", circle: "Cercle", triangle: "Triangle", square: "Carré", options: "Options" }[name], name)}
       >
         <circle cx="12" cy="12" r="10.6" strokeWidth="1.2" opacity=".55" />
         <path d={signs[name as keyof typeof signs]} />
@@ -200,32 +209,6 @@ function Button({ on, sign }: { on: Helmed["device"]; sign: string }) {
     </kbd>
   );
 }
-const deeds: [deed: string, keys: string[], sign: string][] = [
-  ["Accelerate", ["W"], "gas"],
-  ["Brake and reverse", ["S"], "brake"],
-  ["Steer", ["A", "D"], "left stick"],
-  ["Look around", ["Drag"], "right stick"],
-  ["Handbrake", ["Space"], "go"],
-  ["Change camera", ["V"], "view"],
-  ["Look back", ["C"], "behind"],
-  ["Horn", ["H"], "horn"],
-  ["Hold for the radio", ["Q"], "radio"],
-  ["Get in or out", ["E"], "door"],
-];
-/** What the same hands do on foot. */
-const strides: typeof deeds = [
-  ["Walk and run", ["W", "A", "S", "D"], "left stick"],
-  ["Look around", ["Drag"], "right stick"],
-  ["Sprint", ["Shift"], "go"],
-  ["Jump", ["Space"], "jump"],
-  ["Change camera", ["V"], "view"],
-  ["Get into a car", ["E"], "door"],
-];
-const paces: [Helmed["gaze"]["speed"], string][] = [
-  ["slow", "Slow"],
-  ["normal", "Normal"],
-  ["fast", "Fast"],
-];
 /** The still streets, with what each key or button does. */
 function Pause({
   scene,
@@ -242,19 +225,51 @@ function Pause({
   hurt: boolean;
   afoot?: boolean;
 }) {
+  const t = useText();
   const held = device !== "keys";
+  const deeds: [deed: string, keys: string[], sign: string][] = [
+    [t("Accélérer", "Accelerate"), ["W"], "gas"],
+    [t("Freiner et reculer", "Brake and reverse"), ["S"], "brake"],
+    [t("Tourner", "Steer"), ["A", "D"], "left stick"],
+    [t("Regarder autour", "Look around"), [t("Glisser", "Drag")], "right stick"],
+    [t("Frein à main", "Handbrake"), [t("Espace", "Space")], "go"],
+    [t("Changer de caméra", "Change camera"), ["V"], "view"],
+    [t("Regarder derrière", "Look back"), ["C"], "behind"],
+    [t("Klaxon", "Horn"), ["H"], "horn"],
+    [t("Maintenir pour la radio", "Hold for the radio"), ["Q"], "radio"],
+    [t("Carte de la ville", "City map"), ["M"], "map"],
+    [t("Monter ou sortir", "Get in or out"), ["E"], "door"],
+  ];
+  /** What the same hands do on foot. */
+  const strides: typeof deeds = [
+    [t("Marcher et courir", "Walk and run"), ["W", "A", "S", "D"], "left stick"],
+    [t("Regarder autour", "Look around"), [t("Glisser", "Drag")], "right stick"],
+    [t("Sprinter", "Sprint"), [t("Maj", "Shift")], "go"],
+    [t("Sauter", "Jump"), [t("Espace", "Space")], "jump"],
+    [t("Changer de caméra", "Change camera"), ["V"], "view"],
+    [t("Carte de la ville", "City map"), ["M"], "map"],
+    [t("Monter ou descendre (auto, vélo)", "Get into a car, or on and off a bike"), ["E"], "door"],
+  ];
+  const paces: [Helmed["gaze"]["speed"], string][] = [
+    ["slow", t("Lente", "Slow")],
+    ["normal", t("Normale", "Normal")],
+    ["fast", t("Rapide", "Fast")],
+  ];
   return (
-    <div className={s.pause} role="dialog" aria-label="Paused">
-      <h2>Paused</h2>
+    <div className={s.pause} role="dialog" aria-label={t("En pause", "Paused")}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
+        <h2>{t("En pause", "Paused")}</h2>
+        <LanguageSwitch />
+      </div>
       <dl>
         {(afoot ? strides : deeds).map(([deed, keys, sign]) => (
-          <div key={deed} className={s.deed}>
+          <div key={sign} className={s.deed}>
             <dt>{deed}</dt>
             <dd>
               {!held ? (
                 keys.map((k) => <kbd key={k}>{k}</kbd>)
               ) : sign.includes(" ") ? (
-                sign[0].toUpperCase() + sign.slice(1)
+                t(sign === "left stick" ? "Levier gauche" : "Levier droit", sign[0].toUpperCase() + sign.slice(1))
               ) : (
                 <Button on={device} sign={sign} />
               )}
@@ -263,9 +278,9 @@ function Pause({
         ))}
         <div>
           <dt>
-            Look speed {held && <kbd aria-label="Left and right arrows">◂ ▸</kbd>}
+            {t("Rotation", "Look speed")} {held && <kbd aria-label={t("Flèches gauche et droite", "Left and right arrows")}>◂ ▸</kbd>}
           </dt>
-          <dd className={s.paces} role="group" aria-label="Look speed">
+          <dd className={s.paces} role="group" aria-label={t("Rotation", "Look speed")}>
             {paces.map(([speed, name]) => (
               <button
                 key={speed}
@@ -279,16 +294,16 @@ function Pause({
         </div>
         <div>
           <dt>
-            Invert up and down {held && <kbd aria-label="Up and down arrows">▴ ▾</kbd>}
+            {t("Inverser l’axe vertical", "Invert up and down")} {held && <kbd aria-label={t("Flèches haut et bas", "Up and down arrows")}>▴ ▾</kbd>}
           </dt>
           <dd className={s.paces}>
             <button
               role="switch"
-              aria-label="Invert up and down"
+              aria-label={t("Inverser l’axe vertical", "Invert up and down")}
               aria-checked={gaze.flipped}
               onClick={() => scene.gaze({ flipped: !gaze.flipped })}
             >
-              {gaze.flipped ? "On" : "Off"}
+              {gaze.flipped ? t("Oui", "On") : t("Non", "Off")}
             </button>
           </dd>
         </div>
@@ -310,14 +325,14 @@ function Pause({
       </dl>
       <div className={s.choices}>
         <button autoFocus onClick={() => scene.pause(false)}>
-          {held && <Button on={device} sign="go" />} {afoot ? "Go on" : "Drive on"}
+          {held && <Button on={device} sign="go" />} {afoot ? t("Continuer", "Go on") : t("Reprendre", "Drive on")}
         </button>
         <button onClick={() => scene?.rise()}>
-          {held && <Button on={device} sign="leave" />} To the map
+          {held && <Button on={device} sign="leave" />} {t("Voir la carte", "To the map")}
         </button>
         {hurt && (
           <button onClick={() => scene.repair()}>
-            {held && <Button on={device} sign="view" />} Repair the car
+            {held && <Button on={device} sign="view" />} {t("Réparer la voiture", "Repair the car")}
           </button>
         )}
       </div>
@@ -325,7 +340,18 @@ function Pause({
   );
 }
 /** A small car from above with its hurt parts. */
+const parts: Record<Part, string> = {
+  engine: "moteur",
+  steering: "direction",
+  gearbox: "boîte de vitesses",
+  brakes: "freins",
+  "front left wheel": "roue avant gauche",
+  "front right wheel": "roue avant droite",
+  "rear left wheel": "roue arrière gauche",
+  "rear right wheel": "roue arrière droite",
+};
 function Damage({ sign }: { sign: number }) {
+  const t = useText();
   const hurt = namesOf(sign),
     how = (part: Part) => ({ "data-bad": hurt.find((h) => h.part === part)?.bad ?? 0 });
   return (
@@ -333,7 +359,10 @@ function Damage({ sign }: { sign: number }) {
       className={s.damage}
       viewBox="0 0 22 34"
       role="img"
-      aria-label={`Damage: ${hurt.map(({ part, bad }) => `${part} ${bad > 1 ? "broken" : "hurt"}`).join(", ")}`}
+      aria-label={t(
+        `Dommages, ${hurt.map(({ part, bad }) => `${parts[part]} (${bad > 1 ? "hors service" : "dommages partiels"})`).join(", ")}`,
+        `Damage: ${hurt.map(({ part, bad }) => `${part} ${bad > 1 ? "broken" : "hurt"}`).join(", ")}`,
+      )}
     >
       <path d="M6.5 5.5Q7 2 11 2t4.5 3.5L16 11v18q0 3-5 3t-5-3V11Z" />
       <path d="M8 25.500h6M7.5 14.500q3.5-1.8 7 0" />
@@ -350,15 +379,16 @@ function Damage({ sign }: { sign: number }) {
 }
 /** What someone can still do in a car that will never run again. */
 function Dead({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
+  const t = useText();
   const held = device !== "keys";
   return (
     <div className={s.dead} role="status">
-      <strong>The engine is dead</strong>
+      <strong>{t("Le moteur est en panne", "The engine is dead")}</strong>
       <button onClick={() => scene.door()}>
-        {held ? <Button on={device} sign="door" /> : <kbd>E</kbd>} Take another car
+        {held ? <Button on={device} sign="door" /> : <kbd>E</kbd>} {t("Prendre une autre voiture", "Take another car")}
       </button>
       <button onClick={() => scene.repair()}>
-        {held ? <Button on={device} sign="pause" /> : <kbd>P</kbd>} Repair it
+        {held ? <Button on={device} sign="pause" /> : <kbd>P</kbd>} {t("Réparer la voiture", "Repair it")}
       </button>
     </div>
   );
@@ -366,7 +396,7 @@ function Dead({ scene, device }: { scene: Scene; device: Helmed["device"] }) {
 /** The controls of a car: a pad for one thumb, pedals for the other, or a reminder of the keys. */
 function Wheel({
   scene,
-  helmed: { device, paused, silent, gaze, hurt, dead },
+  helmed: { device, paused, charted, silent, gaze, hurt, dead },
   canvas,
   children,
 }: {
@@ -375,6 +405,7 @@ function Wheel({
   helmed: Helmed;
   children: ReactNode;
 }) {
+  const t = useText();
   const start = useRef(0);
   const [turn, setTurn] = useState(0);
   // What is held before the car is there counts as soon as it is.
@@ -409,7 +440,7 @@ function Wheel({
       <div className={s.dash} data-pad={held}>
         {children}
       </div>
-      {scene && paused ? (
+      {charted ? null : scene && paused ? (
         <Pause scene={scene} device={device} gaze={gaze} hurt={hurt} canvas={canvas} />
       ) : (
         <>
@@ -418,19 +449,22 @@ function Wheel({
               <>
                 <span>
                   <Button on={device} sign="brake" />
-                  <Button on={device} sign="gas" /> drive
+                  <Button on={device} sign="gas" /> {t("conduire", "drive")}
                 </span>
                 <span>
-                  <Button on={device} sign="go" /> handbrake
+                  <Button on={device} sign="go" /> {t("frein à main", "handbrake")}
                 </span>
                 <span>
-                  <Button on={device} sign="view" /> camera
+                  <Button on={device} sign="view" /> {t("caméra", "camera")}
                 </span>
                 <span>
                   <Button on={device} sign="radio" /> radio
                 </span>
                 <span>
-                  <Button on={device} sign="door" /> get out
+                  <Button on={device} sign="map" /> {t("carte", "map")}
+                </span>
+                <span>
+                  <Button on={device} sign="door" /> {t("sortir", "get out")}
                 </span>
               </>
             ) : (
@@ -438,15 +472,15 @@ function Wheel({
                 <kbd>W</kbd>
                 <kbd>A</kbd>
                 <kbd>S</kbd>
-                <kbd>D</kbd> drive <kbd>Space</kbd> handbrake <kbd>V</kbd>{" "}
-                camera <kbd>H</kbd> horn <kbd>Q</kbd> radio <kbd>E</kbd> get out
+                <kbd>D</kbd> {t("conduire", "drive")} <kbd>{t("Espace", "Space")}</kbd> {t("frein à main", "handbrake")} <kbd>V</kbd>{" "}
+                {t("caméra", "camera")} <kbd>H</kbd> {t("klaxon", "horn")} <kbd>Q</kbd> radio <kbd>M</kbd> {t("carte", "map")} <kbd>E</kbd> {t("sortir", "get out")}
               </>
             )}
           </p>
           {scene && dead && <Dead scene={scene} device={device} />}
           {silent && (
             <p className={s.silent} role="status">
-              Tap the screen or press a key to hear the car
+              {t("Touchez l’écran ou appuyez sur une touche pour entendre la voiture", "Tap the screen or press a key to hear the car")}
             </p>
           )}
         </>
@@ -455,7 +489,7 @@ function Wheel({
         <>
           <div
             className={s.pad}
-            aria-label="Steering"
+            aria-label={t("Direction", "Steering")}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               start.current = e.clientX;
@@ -470,17 +504,17 @@ function Wheel({
             <i style={{ transform: `translateX(${turn * 44}px)` }} />
           </div>
           <div className={s.pedals}>
-            <button aria-label="Handbrake" {...pedal(" ")}>
-              Drift
+            <button aria-label={t("Frein à main", "Handbrake")} {...pedal(" ")}>
+              {t("Déraper", "Drift")}
             </button>
-            <button aria-label="Horn" {...pedal("h")}>
-              Horn
+            <button aria-label={t("Klaxon", "Horn")} {...pedal("h")}>
+              {t("Klaxon", "Horn")}
             </button>
-            <button aria-label="Brake and reverse" {...pedal("s")}>
-              Brake
+            <button aria-label={t("Freiner et reculer", "Brake and reverse")} {...pedal("s")}>
+              {t("Frein", "Brake")}
             </button>
-            <button aria-label="Accelerate" {...pedal("w")}>
-              Gas
+            <button aria-label={t("Accélérer", "Accelerate")} {...pedal("w")}>
+              {t("Gaz", "Gas")}
             </button>
           </div>
         </>
@@ -488,16 +522,32 @@ function Wheel({
     </>
   );
 }
-const descriptions: Record<string, string> = {
-  protected: "On-street cycle track",
-  painted: "Painted bike lane",
-  offroad: "Off-road path",
-  shared: "Shared street",
-  velorue: "Vélorue",
+const descriptions: Record<string, [string, string]> = {
+  protected: ["Piste cyclable sur rue", "On-street cycle track"],
+  painted: ["Bande cyclable", "Painted bike lane"],
+  offroad: ["Piste en site propre", "Off-road path"],
+  shared: ["Chaussée partagée", "Shared street"],
+  velorue: ["Vélorue", "Vélorue"],
+};
+const seasonNames: Record<Season, string> = {
+  spring: "printemps",
+  summer: "été",
+  autumn: "automne",
+  winter: "hiver",
+};
+const buildingUses: Record<string, string> = {
+  residential: "résidentiel",
+  commercial: "commercial",
+  industrial: "industriel",
+  public: "public",
+  other: "autre",
 };
 /** The streets of an area, for whoever looks for one from elsewhere. */
 type Abroad = { area: Area; streets: NamedStreet[] };
 export default function Viewer() {
+  const t = useText();
+  const seasonName = (key: Season) => t(seasonNames[key], key);
+  const decimal = (value: number) => value.toFixed(1).replace(".", t(",", "."));
   const canvas = useRef<HTMLCanvasElement>(null),
     lettering = useRef<HTMLCanvasElement>(null);
   const compass = useRef<SVGSVGElement>(null);
@@ -537,8 +587,10 @@ export default function Viewer() {
     dead: false,
     silent: false,
     gaze: gazeNow(),
+    charted: false,
     afoot: false,
-    offered: false,
+    offered: "",
+    riding: false,
   });
   // Whether someone plays, at the wheel or on foot.
   const playing = driving || helmed.afoot;
@@ -783,6 +835,7 @@ export default function Viewer() {
     route = selection?.route,
     roof = selection?.roof,
     face = selection?.face;
+  const buildingUse = face?.use || roof?.use || "";
   const explore = scene?.explore ?? [];
   const results = query.trim()
     ? [...(scene?.corners(query) ?? []), ...search(scene?.rows ?? [], query)]
@@ -838,8 +891,8 @@ export default function Viewer() {
   const controls = (
     <>
       <button
-        title="Change camera (V)"
-        aria-label="Change camera"
+        title={t("Changer de caméra (V)", "Change camera (V)")}
+        aria-label={t("Changer de caméra", "Change camera")}
         disabled={!scene}
         onClick={(e) => {
           e.currentTarget.blur();
@@ -860,8 +913,8 @@ export default function Viewer() {
       </button>
       <button
         className={s.above}
-        title="See the neighbourhood from above"
-        aria-label="Map"
+        title={t("Voir le quartier d’en haut", "See the neighbourhood from above")}
+        aria-label={t("Carte", "Map")}
         disabled={!scene}
         onClick={() => {
           pick(null);
@@ -870,7 +923,7 @@ export default function Viewer() {
         }}
       >
         <Icon id="map" />
-        <span>Map</span>
+        <span>{t("Carte", "Map")}</span>
       </button>
     </>
   );
@@ -887,7 +940,7 @@ export default function Viewer() {
         }
       }}
     >
-      <canvas key={attempt} ref={canvas} aria-label={`${area.name} 3D map`} />
+      <canvas key={attempt} ref={canvas} aria-label={t(`Carte 3D de ${area.name}`, `${area.name} 3D map`)} />
       <canvas ref={lettering} className={s.lettering} aria-hidden />
       <div className={s.brand}>
         <svg width="39" height="36" viewBox="0 0 39 36" aria-hidden>
@@ -905,19 +958,19 @@ export default function Viewer() {
       </div>
       <div className={s.tools}>
         <button
-          aria-label="Search addresses"
+          aria-label={t("Rechercher une adresse", "Search addresses")}
           aria-expanded={panel === "search"}
           onClick={() => toggle("search")}
         >
           <Icon id="search" />
-          <span>Search</span>
+          <span>{t("Chercher", "Search")}</span>
         </button>
-        <label className={s.season} data-season={season} title="Change season">
+        <label className={s.season} data-season={season} title={t("Changer de saison", "Change season")}>
           <Icon id={season} />
-          <span>{season}</span>
+          <span>{seasonName(season)}</span>
           <Icon id="down" />
           <select
-            aria-label="Season"
+            aria-label={t("Saison", "Season")}
             disabled={!scene}
             value={season}
             onChange={(event) => {
@@ -933,20 +986,20 @@ export default function Viewer() {
           >
             {seasons.map((key) => (
               <option key={key} value={key}>
-                {key[0].toUpperCase() + key.slice(1)}
+                {seasonName(key)[0].toUpperCase() + seasonName(key).slice(1)}
               </option>
             ))}
           </select>
         </label>
         <button
-          aria-label="Map layers"
+          aria-label={t("Couches de la carte", "Map layers")}
           aria-expanded={panel === "layers"}
           onClick={() => toggle("layers")}
         >
           <Icon id="layers" />
         </button>
         <button
-          aria-label="About the model"
+          aria-label={t("À propos du modèle", "About the model")}
           aria-expanded={panel === "about"}
           onClick={() => toggle("about")}
         >
@@ -964,22 +1017,22 @@ export default function Viewer() {
         </p>
       )}
       {tour && current && review && !panel && !selection && (
-        <div className={s.review} aria-label="Façade tour">
+        <div className={s.review} aria-label={t("Visite des façades", "Façade tour")}>
           <button
-            aria-label="Previous façade"
+            aria-label={t("Façade précédente", "Previous façade")}
             onClick={() => compare(tour.city, -1)}
           >
             <Icon id="arrow" />
           </button>
           <button
             className={s.stop}
-            title="Recenter on this façade"
+            title={t("Recentrer sur cette façade", "Recenter on this façade")}
             onClick={() => compare(tour.city, 0)}
           >
             <small>
               {tour.index + 1} / {tour.places.length} ·{" "}
               {!tour.trial && tour.city
-                ? "Draft"
+                ? t("Ébauche", "Draft")
                 : evidenceLabel(
                     tour.city,
                     !!observed,
@@ -989,12 +1042,12 @@ export default function Viewer() {
             <b aria-live="polite">{current.name}</b>
           </button>
           <button
-            aria-label="Next façade"
+            aria-label={t("Façade suivante", "Next façade")}
             onClick={() => compare(tour.city, 1)}
           >
             <Icon id="arrow" />
           </button>
-          <button aria-label="Exit tour" onClick={endTour}>
+          <button aria-label={t("Quitter la visite", "Exit tour")} onClick={endTour}>
             <Icon id="close" />
           </button>
         </div>
@@ -1003,7 +1056,7 @@ export default function Viewer() {
         <div className={s.card}>
           <button
             className={s.close}
-            aria-label="Close"
+            aria-label={t("Fermer", "Close")}
             onClick={() => show("")}
           >
             <Icon id="close" />
@@ -1011,8 +1064,8 @@ export default function Viewer() {
           {panel === "search" ? (
             <>
               <input
-                aria-label="Business, street address or park"
-                placeholder="Address, corner, shop or park"
+                aria-label={t("Commerce, adresse ou parc", "Business, street address or park")}
+                placeholder={t("Adresse, coin de rue, lieu", "Address, corner, shop or park")}
                 autoFocus
                 value={query}
                 onChange={(e) => write(e.target.value)}
@@ -1021,13 +1074,13 @@ export default function Viewer() {
                   if (e.key === "Enter" && first) jump(first);
                 }}
               />
-              <small>{query ? "Matches" : "Places to explore"}</small>
+              <small>{query ? t("Résultats", "Matches") : t("Lieux à découvrir", "Places to explore")}</small>
               {placed(streets)}
               {results.map((p, i) => (
                 <div key={i}>
                   {!query && i === explore.length && (
                     <small className={s.samples}>
-                      Storefronts with photo references
+                      {t("Devantures avec photos de référence", "Storefronts with photo references")}
                     </small>
                   )}
                   <button className={s.result} key={i} onClick={() => jump(p)}>
@@ -1046,19 +1099,19 @@ export default function Viewer() {
               ))}
               {placed(others)}
               {!results.length && !elsewhere.length && !beyond.length && (
-                <p>Try just the street name or civic number.</p>
+                <p>{t("Essayez le nom de la rue ou le numéro seul.", "Try just the street name or civic number.")}</p>
               )}
             </>
           ) : panel === "layers" ? (
             <>
-              <h2>Map layers</h2>
+              <h2>{t("Couches de la carte", "Map layers")}</h2>
               {scene && <TimeOfDay canvas={canvas} scene={scene} />}
               {tour?.trial && (
                 <button
                   className={s.nearest}
                   onClick={() => compare(tour.city, 0)}
                 >
-                  Resume façade study <Icon id="arrow" />
+                  {t("Reprendre l’étude des façades", "Resume façade study")} <Icon id="arrow" />
                 </button>
               )}
               <label>
@@ -1070,7 +1123,7 @@ export default function Viewer() {
                     scene?.toggleShops(!retail);
                   }}
                 />
-                Storefront signs · {scene?.shopCount}
+                {t("Enseignes", "Storefront signs")} · {scene?.shopCount}
               </label>
               {retail && (
                 <button
@@ -1080,7 +1133,7 @@ export default function Viewer() {
                     walk(false);
                   }}
                 >
-                  Nearest storefront <Icon id="arrow" />
+                  {t("Devanture la plus proche", "Nearest storefront")} <Icon id="arrow" />
                 </button>
               )}
               <label>
@@ -1092,13 +1145,13 @@ export default function Viewer() {
                     scene?.toggleBikes(!bikes);
                   }}
                 />
-                Bike network{scene && ` · ${(scene.bikeLength / 1000).toFixed(1)} km`}
+                {t("Réseau cyclable", "Bike network")}{scene && ` · ${decimal(scene.bikeLength / 1000)} km`}
               </label>
               {bikes && (
                 <>
                   <BikeKey />
                   <p className={s.credits}>
-                    Includes seasonal routes. Lane positions are approximate.
+                    {t("Les voies saisonnières sont incluses. Le tracé est approximatif.", "Includes seasonal routes. Lane positions are approximate.")}
                   </p>
                 </>
               )}
@@ -1111,7 +1164,7 @@ export default function Viewer() {
                     scene?.toggleSigns(!parking);
                   }}
                 />
-                Parking signs
+                {t("Panneaux de stationnement", "Parking signs")}
               </label>
               {parking && (
                 <button
@@ -1121,7 +1174,7 @@ export default function Viewer() {
                     walk(false);
                   }}
                 >
-                  Read nearest pole <Icon id="arrow" />
+                  {t("Lire les panneaux du poteau le plus proche", "Read nearest pole")} <Icon id="arrow" />
                 </button>
               )}
               {!!scene?.crossingCount && (
@@ -1134,7 +1187,7 @@ export default function Viewer() {
                       scene?.toggleMarkings(!markings);
                     }}
                   />
-                  Crosswalks · 2018 aerial sample
+                  {t("Passages piétons · Vue aérienne de 2018 (extrait)", "Crosswalks · 2018 aerial sample")}
                 </label>
               )}
               <hr className={s.divider} />
@@ -1147,7 +1200,7 @@ export default function Viewer() {
                     scene?.canopy(!green);
                   }}
                 />
-                Trees, gardens and benches
+                {t("Arbres, jardins et bancs", "Trees, gardens and benches")}
               </label>
               {green && (
                 <button
@@ -1158,114 +1211,252 @@ export default function Viewer() {
                     walk(false);
                   }}
                 >
-                  Identify nearest tree <Icon id="arrow" />
+                  {t("Identifier l’arbre le plus proche", "Identify nearest tree")} <Icon id="arrow" />
                 </button>
               )}
             </>
           ) : (
             <>
-              <h2>About this model</h2>
+              <h2>{t("À propos du modèle", "About this model")}</h2>
+              <div style={{ display: "flex", gap: 12 }}>
+                <LanguageSwitch />
+                <Credits />
+              </div>
               {tour?.trial && (
                 <p>
-                  The four-street study estimates openings and wall colours from
-                  Ville de Montréal panoramas on Mapillary. Switch models to
-                  compare the same camera angle. Tap the address to return to
-                  it. Foliage and parked cars can hide entrances. Mixed layouts
-                  fill gaps with inferred openings. Colour only keeps the
-                  standard layout.
+                  {t(
+                    <>
+                      L’étude de quatre rues s’appuie sur les panoramas de
+                      la Ville de Montréal sur Mapillary pour estimer la
+                      position des portes et fenêtres et la couleur des
+                      murs. Changez de modèle pour comparer les façades
+                      sous le même angle. Touchez l’adresse pour revenir à
+                      cette vue. Des arbres ou des voitures peuvent cacher
+                      des entrées. Le modèle mixte estime les ouvertures
+                      manquantes. Le mode couleur seule garde la
+                      disposition de base.
+                    </>,
+                    <>
+                      The four-street study estimates openings and wall colours from
+                      Ville de Montréal panoramas on Mapillary. Switch models to
+                      compare the same camera angle. Tap the address to return to
+                      it. Foliage and parked cars can hide entrances. Mixed layouts
+                      fill gaps with inferred openings. Colour only keeps the
+                      standard layout.
+                    </>,
+                  )}
                 </p>
               )}
               <p>
                 {scene &&
-                  `${area.name} covers ${scene.stats.area.toFixed(2)} km², with ${scene.stats.roofs.toLocaleString("en")} roof outlines and ${scene.stats.trees.toLocaleString("en")} trees. `}
-                Terrain, roof colours and heights come from public
-                maps, aerial photographs and laser surveys.
+                  t(
+                    `${area.name} couvre ${scene.stats.area.toFixed(2).replace(".", ",")} km². On y compte ${scene.stats.roofs.toLocaleString("fr-CA")} contours de toit et ${scene.stats.trees.toLocaleString("fr-CA")} arbres. `,
+                    `${area.name} covers ${scene.stats.area.toFixed(2)} km², with ${scene.stats.roofs.toLocaleString("en")} roof outlines and ${scene.stats.trees.toLocaleString("en")} trees. `,
+                  )}
+                {t(
+                  <>
+                    Des cartes publiques, des photos aériennes et des
+                    relevés laser nous ont servi à reproduire le relief,
+                    la couleur des toits et leur hauteur.
+                  </>,
+                  <>
+                    Terrain, roof colours and heights come from public
+                    maps, aerial photographs and laser surveys.
+                  </>,
+                )}
               </p>
               <p>
                 {scene &&
                   scene.drawings.length > 99 &&
-                  `We drew the façades of about ${(Math.round(scene.drawings.length / 100) * 100).toLocaleString("en")} homes from city panoramas. `}
-                Some entrances and stairs are missing or misplaced.
+                  t(
+                    `Nous avons dessiné les façades d’environ ${(Math.round(scene.drawings.length / 100) * 100).toLocaleString("fr-CA")} logements à partir des panoramas de la Ville. `,
+                    `We drew the façades of about ${(Math.round(scene.drawings.length / 100) * 100).toLocaleString("en")} homes from city panoramas. `,
+                  )}
+                {t("Il manque des entrées et des escaliers. D’autres sont mal placés.", "Some entrances and stairs are missing or misplaced.")}
               </p>
               <p>
-                Roofs can span several homes. Outside the reconstructed streets,
-                windows, balconies, doors and wall colours are illustrative.
-                Tree crowns are approximate. Tap a nearby public tree to see its
-                inventory record. We estimated heights and crown widths using
-                trunk diameters and the 2015 canopy survey where available.
-                Aerial imagery guides the placement of grass and garden beds.
-                Individual garden plants are illustrative. {scene?.about.join(" ")}{" "}
-                Playground pieces and light masts are approximate. Most
-                furniture records date to 2013. Shapes and orientations are
-                estimates. Parked cars, shop interiors, terraces, sheds and
-                fences are illustrative. Fuel stations stand where they are,
-                with their brands and prices. Their pumps, shops and signs are
-                illustrative. Churches, métro entrances and a few
-                public buildings are modelled by hand from photos.
+                {t(
+                  <>
+                    Plusieurs logements peuvent partager un toit. En
+                    dehors des rues reconstituées, nous avons imaginé les
+                    fenêtres, les balcons, les portes et la couleur des
+                    murs. Touchez un arbre public à proximité pour
+                    consulter sa fiche. Nous avons estimé la hauteur des
+                    arbres et la largeur de leur houppier à partir du
+                    diamètre du tronc et, quand c’était possible, du
+                    relevé de la canopée de 2015. Les photos aériennes
+                    situent les pelouses et les plates-bandes. Les plantes
+                    sont là pour le décor.
+                  </>,
+                  <>
+                    Roofs can span several homes. Outside the reconstructed streets,
+                    windows, balconies, doors and wall colours are illustrative.
+                    Tree crowns are approximate. Tap a nearby public tree to see its
+                    inventory record. We estimated heights and crown widths using
+                    trunk diameters and the 2015 canopy survey where available.
+                    Aerial imagery guides the placement of grass and garden beds.
+                    Individual garden plants are illustrative.
+                  </>,
+                )}{" "}
+                {scene?.about.join(" ")}{" "}
+                {t(
+                  <>
+                    La forme et l’orientation des jeux, des lampadaires et
+                    du mobilier urbain sont approximatives. La plupart des
+                    relevés du mobilier datent de 2013. Nous avons imaginé
+                    les voitures garées, l’intérieur des commerces, les
+                    terrasses, les cabanons et les clôtures. Les
+                    stations-service figurent à leur emplacement réel,
+                    avec leurs marques et leurs prix. Les pompes,
+                    boutiques et enseignes sont fictives. Nous avons
+                    modélisé à la main les églises, les entrées du métro
+                    et quelques édifices publics à partir de photos.
+                  </>,
+                  <>
+                    Playground pieces and light masts are approximate. Most
+                    furniture records date to 2013. Shapes and orientations are
+                    estimates. Parked cars, shop interiors, terraces, sheds and
+                    fences are illustrative. Fuel stations stand where they are,
+                    with their brands and prices. Their pumps, shops and signs are
+                    illustrative. Churches, métro entrances and a few
+                    public buildings are modelled by hand from photos.
+                  </>,
+                )}
               </p>
               <p>
-                Drag to pan. Scroll, pinch or double-tap to zoom. Slide two
-                fingers up to tilt or down for a bird’s-eye view. Twist to
-                rotate. With a mouse, right-drag or Shift-drag to tilt and
-                rotate. Move with the W, A, S and D keys. Tap the compass to
-                face north. Select a building for details.
+                {t(
+                  <>
+                    Faites glisser la carte pour vous déplacer. Utilisez
+                    la molette, pincez l’écran ou touchez-le deux fois
+                    pour zoomer. Glissez deux doigts vers le haut pour
+                    incliner la vue, vers le bas pour voir la ville du
+                    dessus. Tournez deux doigts pour pivoter. À la souris,
+                    faites glisser en maintenant le bouton droit ou la
+                    touche Maj pour incliner la vue et la faire pivoter.
+                    Déplacez-vous avec W, A, S et D. Touchez la boussole
+                    pour revenir au nord ou un bâtiment pour voir sa
+                    fiche.
+                  </>,
+                  <>
+                    Drag to pan. Scroll, pinch or double-tap to zoom. Slide two
+                    fingers up to tilt or down for a bird’s-eye view. Twist to
+                    rotate. With a mouse, right-drag or Shift-drag to tilt and
+                    rotate. Move with the W, A, S and D keys. Tap the compass to
+                    face north. Select a building for details.
+                  </>,
+                )}
               </p>
               <p>
-                Press Drive to take the nearest parked car. Use W, A, S and D or
-                the arrow keys, the space bar for the handbrake, V for another
-                camera and H for the horn. E gets you out. On foot, run with the
-                same keys, Shift to sprint and the space bar to jump, and press
-                E beside any car to drive it. P pauses and shows every key. On a
-                phone, slide a thumb on the pad to steer. Hold Q, or the left
-                arrow of a controller, for live radio from Montréal. A PS5 or Xbox
-                controller works too: connect it and press any button. M turns
-                the sound off and on. Traffic, cyclists and people come out
-                while you drive. They are invented; the streets, lights and
-                signs are not.
+                {t(
+                  <>
+                    Choisissez « Conduire » pour prendre la voiture la
+                    plus proche. Conduisez avec W, A, S et D ou les
+                    flèches. Utilisez la barre d’espace pour le frein à
+                    main, V pour changer de caméra, H pour klaxonner et E
+                    pour sortir. À pied, courez avec les mêmes touches.
+                    Appuyez sur Maj pour sprinter, sur la barre d’espace
+                    pour sauter et sur E près d’une voiture ou d’un vélo
+                    pour monter. P met le jeu en pause et affiche les
+                    commandes. Sur téléphone, glissez le pouce sur le pavé
+                    pour tourner. Maintenez Q ou la flèche gauche de la
+                    manette pour écouter la radio de Montréal en direct.
+                    Pour jouer avec une manette PS5 ou Xbox, branchez-la
+                    et appuyez sur un bouton. M ou le pavé tactile ouvre
+                    la carte. N coupe ou rétablit le son. En voiture, vous
+                    croiserez des automobilistes, des cyclistes et des
+                    piétons fictifs. Les rues, les feux et les panneaux
+                    viennent de données réelles.
+                  </>,
+                  <>
+                    Press Drive to take the nearest parked car. Use W, A, S and D or
+                    the arrow keys, the space bar for the handbrake, V for another
+                    camera and H for the horn. E gets you out. On foot, run with the
+                    same keys, Shift to sprint and the space bar to jump, and press
+                    E beside any car to drive it, or beside a parked bike to ride
+                    it. P pauses and shows every key. On a phone, slide a thumb on
+                    the pad to steer. Hold Q, or the left arrow of a controller, for
+                    live radio from Montréal. A PS5 or Xbox controller works too:
+                    connect it and press any button. M, or the touchpad of the
+                    controller, opens the map. N turns the sound off and on.
+                    Traffic, cyclists and people come out while you drive. They are
+                    invented; the streets, lights and signs are not.
+                  </>,
+                )}
               </p>
               <p>
-                These drafts use street photos by the Ville de Montréal and
-                volunteers on Mapillary, adapted under{" "}
+                {t(
+                  <>
+                    Ces ébauches adaptent les photos de rue de la Ville de
+                    Montréal et de bénévoles sur Mapillary sous licence
+                  </>,
+                  <>
+                    These drafts use street photos by the Ville de Montréal and
+                    volunteers on Mapillary, adapted under
+                  </>,
+                )}{" "}
                 <a href="https://creativecommons.org/licenses/by-sa/4.0/">
                   CC BY-SA 4.0
                 </a>
-                . See the <a href="/district-sources.txt">image credits</a>
+                {t(". Consultez les", ". See the")} <a href="/district-sources.txt">{t("crédits photo", "image credits")}</a>
                 {area.base && (
                   <>
                     {" "}
-                    and{" "}
+                    {t("et", "and")}{" "}
                     <a href={`${area.base}/district-sources.txt`}>
-                      those of {area.name}
+                      {t("ceux du secteur", "those of")} {area.name}
                     </a>
                   </>
                 )}
                 .
               </p>
               <p className={s.credits}>
-                Adapted from Ville de Montréal, CMM and © Gouvernement du
-                Québec, 2018 imagery. Fuel stations and their prices on 26
-                December 2026: Régie de l’énergie du Québec. Large parks, the
-                motorway, the fuel stations and the city beyond {area.name} contain
-                data ©{" "}
+                {t(
+                  <>
+                    Images de 2018 adaptées des données de la Ville de
+                    Montréal, de la CMM et du gouvernement du Québec
+                    (© Gouvernement du Québec).
+                    Les stations-service et les prix du 26 décembre 2026
+                    proviennent de la Régie de l’énergie du Québec. Pour
+                    les grands parcs, l’autoroute, les stations-service et
+                    la ville au-delà du secteur {area.name}, nous avons
+                    utilisé les données ©
+                  </>,
+                  <>
+                    Adapted from Ville de Montréal, CMM and © Gouvernement du
+                    Québec, 2018 imagery. Fuel stations and their prices on 26
+                    December 2026: Régie de l’énergie du Québec. Large parks, the
+                    motorway, the fuel stations and the city beyond {area.name} contain
+                    data ©
+                  </>,
+                )}{" "}
                 <a href="https://www.openstreetmap.org/copyright">
-                  OpenStreetMap contributors
+                  {t("contributeurs d’OpenStreetMap", "OpenStreetMap contributors")}
                 </a>
-                . Horizon: <a href="https://s2maps.eu">Sentinel-2 cloudless</a>{" "}
-                by EOX IT Services GmbH (contains modified Copernicus Sentinel
-                data 2016 &amp; 2017).{" "}
+                {t(". Horizon :", ". Horizon:")} <a href="https://s2maps.eu">Sentinel-2 cloudless</a>{" "}
+                {t(
+                  <>
+                    par EOX IT Services GmbH (données Copernicus Sentinel
+                    de 2016 et 2017 modifiées).
+                  </>,
+                  <>
+                    by EOX IT Services GmbH (contains modified Copernicus Sentinel
+                    data 2016 &amp; 2017).
+                  </>,
+                )}{" "}
                 <a
                   href="/district-sources.txt"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Sources &amp; licences
+                  {t("Sources et licences", "Sources & licences")}
                 </a>
               </p>
               <p className={s.credits}>
+                <Project />.{" "}
                 <a href="https://github.com/peich-technologies/montreal-3d">
-                  Montréal 3D is open source
+                  {t("Le code de Montréal 3D est libre", "Montréal 3D is open source")}
                 </a>
-                , and you can help draw the city. Made by{" "}
+                {t(". Vous pouvez aussi dessiner la ville. Une création de", ", and you can help draw the city. Made by")}{" "}
                 {contributors.map(({ name, github, built }, i) => (
                   <Fragment key={github}>
                     {i > 0 && ", "}
@@ -1283,41 +1474,44 @@ export default function Viewer() {
         <div className={s.card}>
           <button
             className={s.close}
-            aria-label="Dismiss tree"
+            aria-label={t("Fermer la fiche de l’arbre", "Dismiss tree")}
             onClick={() => pick(null)}
           >
             <Icon id="close" />
           </button>
           <small>
-            Public tree{tree.year ? " · Surveyed " + tree.year : ""}
+            {t("Arbre public", "Public tree")}{tree.year ? t(" · Recensé en ", " · Surveyed ") + tree.year : ""}
           </small>
           <h2>{tree.name}</h2>
           <em>{tree.latin}</em>
           <p>
-            {tree.diameter === undefined ? "Trunk not measured" : <>Recorded trunk diameter <strong>{tree.diameter} cm</strong></>}
-            {tree.planted ? " · Planted " + tree.planted : ""}
+            {tree.diameter === undefined ? t("Tronc non mesuré", "Trunk not measured") : <>{t("Diamètre du tronc mesuré", "Recorded trunk diameter")} <strong>{tree.diameter} cm</strong></>}
+            {tree.planted ? t(" · Planté en ", " · Planted ") + tree.planted : ""}
           </p>
           <div className={s.figures}>
             <div>
-              <strong>{tree.height.toFixed(1)} m</strong>Est. height
+              <strong>{decimal(tree.height)} m</strong>{t("Hauteur estimée", "Est. height")}
             </div>
             <div>
-              <strong>{(tree.radius * 2).toFixed(1)} m</strong>Est. crown width
+              <strong>{decimal(tree.radius * 2)} m</strong>{t("Largeur estimée du houppier", "Est. crown width")}
             </div>
           </div>
           <p className={s.credits}>
-            From the{" "}
+            {t("Données de l’", "From the ")}
             <a
               href="https://donnees.montreal.ca/fr/dataset/arbres"
               target="_blank"
               rel="noreferrer"
             >
-              city inventory
+              {t("inventaire municipal", "city inventory")}
             </a>
             .{" "}
             {tree.canopy
-              ? "Estimates include the 2015 canopy survey."
-              : `Size estimated from the tree type${tree.diameter === undefined ? "" : " and trunk diameter"}.`}
+              ? t("Les estimations tiennent compte du relevé de la canopée de 2015.", "Estimates include the 2015 canopy survey.")
+              : t(
+                  `Dimensions estimées selon l’espèce${tree.diameter === undefined ? "" : " et le diamètre du tronc"}.`,
+                  `Size estimated from the tree type${tree.diameter === undefined ? "" : " and trunk diameter"}.`,
+                )}
           </p>
           <div className={s.actions}>
             <button
@@ -1326,9 +1520,9 @@ export default function Viewer() {
                 pick(null);
               }}
             >
-              Focus
+              {t("Centrer", "Focus")}
             </button>
-            <button onClick={() => pick(null)}>Back to map</button>
+            <button onClick={() => pick(null)}>{t("Retour à la carte", "Back to map")}</button>
           </div>
         </div>
       )}
@@ -1336,23 +1530,32 @@ export default function Viewer() {
         <div className={s.card}>
           <button
             className={s.close}
-            aria-label="Dismiss route"
+            aria-label={t("Fermer la fiche de la voie cyclable", "Dismiss route")}
             onClick={() => pick(null)}
           >
             <Icon id="close" />
           </button>
-          <small>Bike network · {Math.round(route.length)} m</small>
+          <small>{t("Réseau cyclable", "Bike network")} · {Math.round(route.length)} m</small>
           <h2>{route.name}</h2>
-          <strong>{route.kinds.map((k) => descriptions[k]).join(" / ")}</strong>
+          <strong>{route.kinds.map((k) => descriptions[k] ? t(...descriptions[k]) : k).join(" / ")}</strong>
           <p>
             {route.season === "seasonal"
-              ? "Seasonal route"
-              : "Four-season network"}
-            {route.separator && " · " + route.separator}
+              ? t("Voie saisonnière", "Seasonal route")
+              : t("Réseau quatre saisons", "Four-season network")}
+            {route.separator && " · " + separator(route.separator)}
           </p>
           <p className={s.credits}>
-            Approximate alignment. The city maps many routes along the street
-            centre. This layer does not show live conditions.
+            {t(
+              <>
+                Le tracé est approximatif. La Ville situe de nombreuses
+                voies au centre de la rue. Cette carte ne montre pas les
+                conditions en temps réel.
+              </>,
+              <>
+                Approximate alignment. The city maps many routes along the street
+                centre. This layer does not show live conditions.
+              </>,
+            )}
           </p>
           <div className={s.actions}>
             <button
@@ -1361,9 +1564,9 @@ export default function Viewer() {
                 pick(null);
               }}
             >
-              Focus
+              {t("Centrer", "Focus")}
             </button>
-            <button onClick={() => pick(null)}>Back to map</button>
+            <button onClick={() => pick(null)}>{t("Retour à la carte", "Back to map")}</button>
           </div>
         </div>
       )}
@@ -1371,12 +1574,12 @@ export default function Viewer() {
         <div className={s.card}>
           <button
             className={s.close}
-            aria-label="Dismiss street works"
+            aria-label={t("Fermer la fiche des travaux", "Dismiss street works")}
             onClick={() => pick(null)}
           >
             <Icon id="close" />
           </button>
-          <small>Street works</small>
+          <small>{t("Travaux de voirie", "Street works")}</small>
           <h2 lang="fr">{selection.works.street}</h2>
           <strong>{selection.works.what}</strong>
           <p>{selection.works.when}</p>
@@ -1385,22 +1588,31 @@ export default function Viewer() {
           {selection.works.between && <p lang="fr">{selection.works.between}</p>}
           <p className={s.credits}>
             {selection.works.guessed &&
-              "The city does not say what kind of work it is; the name of the firm suggests this. "}
-            {selection.works.permits.length > 1 ? "Permits " : "Permit "}
-            {selection.works.permits.join(", ")}, from{" "}
+              t("La Ville ne précise pas la nature des travaux. Nous l’avons déduite du nom de l’entreprise. ", "The city does not say what kind of work it is; the name of the firm suggests this. ")}
+            {selection.works.permits.length > 1 ? t("Permis ", "Permits ") : t("Permis ", "Permit ")}
+            {selection.works.permits.join(", ")}{t(", source", ", from")}{" "}
             <a
               href="https://donnees.montreal.ca/dataset/info-travaux"
               target="_blank"
               rel="noreferrer"
             >
-              Ville de Montréal, street works
+              {t("Ville de Montréal, travaux de voirie", "Ville de Montréal, street works")}
             </a>{" "}
-            (CC BY 4.0): {selection.works.source}. Place, dates and closure are
-            the city&apos;s. The people, the machines and how they stand are
-            invented.
+            (CC BY 4.0){t(" : ", ": ")}{selection.works.source}.{" "}
+            {t(
+              <>
+                La Ville précise le lieu, les dates et les entraves. Nous
+                avons imaginé les équipes, les engins et leur disposition.
+              </>,
+              <>
+                Place, dates and closure are
+                the city&apos;s. The people, the machines and how they stand are
+                invented.
+              </>,
+            )}
           </p>
           <div className={s.actions}>
-            <button onClick={() => pick(null)}>Back to map</button>
+            <button onClick={() => pick(null)}>{t("Retour à la carte", "Back to map")}</button>
           </div>
         </div>
       )}
@@ -1408,27 +1620,36 @@ export default function Viewer() {
         <div className={s.card}>
           <button
             className={s.close}
-            aria-label="Dismiss station"
+            aria-label={t("Fermer la fiche de la station", "Dismiss station")}
             onClick={() => pick(null)}
           >
             <Icon id="close" />
           </button>
           <small>BIXI · Station {selection.station.id}</small>
           <h2 lang="fr">{selection.station.name}</h2>
-          <strong>{selection.station.docks} docks</strong>
+          <strong>{selection.station.docks} {t("bornes", "docks")}</strong>
           <p>
             {!selection.station.winter
-              ? "Here from spring to autumn"
+              ? t("Du printemps à l’automne", "Here from spring to autumn")
               : selection.station.summer
-                ? "Here all year"
-                : "Here in winter only"}
+                ? t("Toute l’année", "Here all year")
+                : t("En hiver seulement", "Here in winter only")}
           </p>
           <p className={s.credits}>
-            Name, size and place from BIXI Montréal&apos;s open feed of 2026.
-            The bicycles in the docks are invented.
+            {t(
+              <>
+                Le nom, le nombre de bornes et l’emplacement proviennent
+                des données ouvertes de BIXI Montréal de 2026. Les vélos
+                aux bornes sont fictifs.
+              </>,
+              <>
+                Name, size and place from BIXI Montréal&apos;s open feed of 2026.
+                The bicycles in the docks are invented.
+              </>,
+            )}
           </p>
           <div className={s.actions}>
-            <button onClick={() => pick(null)}>Back to map</button>
+            <button onClick={() => pick(null)}>{t("Retour à la carte", "Back to map")}</button>
           </div>
         </div>
       )}
@@ -1436,22 +1657,22 @@ export default function Viewer() {
         <div className={s.card}>
           <button
             className={s.close}
-            aria-label="Dismiss signs"
+            aria-label={t("Fermer la fiche des panneaux", "Dismiss signs")}
             onClick={() => pick(null)}
           >
             <Icon id="close" />
           </button>
-          <small>City inventory · Pole {selection.pole.id}</small>
-          <h2>Parking signs</h2>
+          <small>{t("Inventaire municipal · Poteau", "City inventory · Pole")} {selection.pole.id}</small>
+          <h2>{t("Panneaux de stationnement", "Parking signs")}</h2>
           {selection.pole.signs.map((plate) => (
             <Panel key={plate.id} plate={plate} />
           ))}
           <details className={s.inventory}>
-            <summary>Original municipal records</summary>
+            <summary>{t("Fiches originales de la Ville", "Original municipal records")}</summary>
             {selection.pole.signs.map((plate) => (
               <div key={plate.id}>
                 <small>
-                  Panel {plate.id} · Arrow {plate.arrow}
+                  {t("Panneau", "Panel")} {plate.id} · {t("Flèche", "Arrow")} {plate.arrow}
                 </small>
                 <div lang="fr">{plate.text}</div>
               </div>
@@ -1465,11 +1686,19 @@ export default function Viewer() {
             </a>
           </details>
           <p className={s.credits}>
-            Municipal records drawn on the city&apos;s catalogue plates.
-            Position is approximate.{" "}
+            {t(
+              <>
+                Les panneaux reprennent les données et les modèles du
+                catalogue municipal. Leur position est approximative.
+              </>,
+              <>
+                Municipal records drawn on the city&apos;s catalogue plates.
+                Position is approximate.
+              </>,
+            )}{" "}
             {selection.pole.signs.some((p) => p.sector) &&
-              "Permit sectors come from the borough’s map. "}
-            Check the posted signs before parking.
+              t("Les secteurs de vignette proviennent de la carte de l’arrondissement. ", "Permit sectors come from the borough’s map. ")}
+            {t("Vérifiez la signalisation sur place avant de stationner.", "Check the posted signs before parking.")}
           </p>
           <div className={s.actions}>
             <button
@@ -1478,9 +1707,9 @@ export default function Viewer() {
                 pick(null);
               }}
             >
-              Focus
+              {t("Centrer", "Focus")}
             </button>
-            <button onClick={() => pick(null)}>Back to map</button>
+            <button onClick={() => pick(null)}>{t("Retour à la carte", "Back to map")}</button>
           </div>
         </div>
       )}
@@ -1488,33 +1717,33 @@ export default function Viewer() {
         <div className={`${s.card} ${s.storefront}`}>
           <button
             className={s.close}
-            aria-label="Dismiss storefront"
+            aria-label={t("Fermer la fiche du commerce", "Dismiss storefront")}
             onClick={() => pick(null)}
           >
             <Icon id="close" />
           </button>
           <small>
-            {shop.photoDate ? "Photo reference" : "Estimated design"}
+            {shop.photoDate ? t("Photo de référence", "Photo reference") : t("Apparence estimée", "Estimated design")}
           </small>
           <h2>{shop.name}</h2>
           <strong>{shop.address}</strong>
           <details key={shop.key}>
-            <summary>How we modelled this sign</summary>
+            <summary>{t("Modélisation de l’enseigne", "How we modelled this sign")}</summary>
             <p>
               {shop.photoDate
-                ? "Sign shape and colours estimated from a photograph."
-                : "Name from the 2025 commercial survey. Colours, lettering and placement are illustrative."}{" "}
-              {shop.food && "Name also matched the food register."}
+                ? t("La forme et les couleurs de l’enseigne sont estimées à partir d’une photo.", "Sign shape and colours estimated from a photograph.")
+                : t("Le nom vient du relevé des commerces de 2025. Les couleurs, le lettrage et la position sont approximatifs.", "Name from the 2025 commercial survey. Colours, lettering and placement are illustrative.")}{" "}
+              {shop.food && t("Le nom figure aussi au registre alimentaire.", "Name also matched the food register.")}
             </p>
             <p className={s.credits}>
               {shop.photoDate && (
                 <>
                   {shop.reference ? (
                     <a target="_blank" rel="noreferrer" href={shop.reference}>
-                      Reference · {shop.photoDate} ↗
+                      {t("Référence", "Reference")} · {shop.photoDate} ↗
                     </a>
                   ) : (
-                    <>Private photograph</>
+                    <>{t("Photo privée", "Private photograph")}</>
                   )}
                   <br />
                 </>
@@ -1524,9 +1753,9 @@ export default function Viewer() {
                 rel="noreferrer"
                 href="https://donnees.montreal.ca/fr/dataset/locaux-commerciaux"
               >
-                Montréal survey ↗
+                {t("Relevé de Montréal", "Montréal survey")} ↗
               </a>{" "}
-              · Occupancy may have changed.
+              {t("· Le commerce a pu changer.", "· Occupancy may have changed.")}
             </p>
           </details>
           <div className={s.actions}>
@@ -1536,9 +1765,9 @@ export default function Viewer() {
                 pick(null);
               }}
             >
-              Focus
+              {t("Centrer", "Focus")}
             </button>
-            <button onClick={() => pick(null)}>Back to map</button>
+            <button onClick={() => pick(null)}>{t("Retour à la carte", "Back to map")}</button>
           </div>
         </div>
       )}
@@ -1546,50 +1775,52 @@ export default function Viewer() {
         <div className={s.card}>
           <button
             className={s.close}
-            aria-label="Dismiss building"
+            aria-label={t("Fermer la fiche du bâtiment", "Dismiss building")}
             onClick={() => pick(null)}
           >
             <Icon id="close" />
           </button>
           <small>
-            {face?.use || roof.use} ·{" "}
-            {face?.year || roof.year || "year unknown"}
+            {t(buildingUses[buildingUse] ?? buildingUse, buildingUse)} ·{" "}
+            {face?.year || roof.year || t("année inconnue", "year unknown")}
           </small>
           <h2>{selection.name}</h2>
           <div className={s.figures}>
             <div>
               <strong>
-                {(roof.pitch?.ridge ?? frontHeight(roof, face)).toFixed(1)} m
+                {decimal(roof.pitch?.ridge ?? frontHeight(roof, face))} m
               </strong>
-              Roof height
+              {t("Hauteur du toit", "Roof height")}
             </div>
             {face && (
               <div>
                 <strong>
-                  {face.setback ? face.setback.toFixed(1) + " m" : "Overlap"}
+                  {face.setback ? decimal(face.setback) + " m" : t("Chevauchement", "Overlap")}
                 </strong>
-                Roof to sidewalk
+                {t("Distance du toit au trottoir", "Roof to sidewalk")}
               </div>
             )}
           </div>
           <p>
-            {roof.confidence[0].toUpperCase() + roof.confidence.slice(1)} height
-            confidence.{" "}
-            {roof.addresses.length > 1 ? "Shared roof outline. " : ""}
-            {face?.projected ? "Estimated parcel match. " : ""}
+            {t(
+              `Fiabilité de la hauteur estimée : ${{ high: "élevée", medium: "moyenne", low: "faible" }[roof.confidence]}. `,
+              `${roof.confidence[0].toUpperCase() + roof.confidence.slice(1)} height confidence. `,
+            )}
+            {roof.addresses.length > 1 ? t("Plusieurs adresses partagent ce toit. ", "Shared roof outline. ") : ""}
+            {face?.projected ? t("La correspondance avec le lot est approximative. ", "Estimated parcel match. ") : ""}
             {scene?.drawings.includes(selection.name)
-              ? "Draft from city panoramas. Some entrances and stairs may be missing."
-              : "Façade details are inferred."}
+              ? t("Ébauche d’après les panoramas de la Ville. Il manque peut-être des entrées et des escaliers.", "Draft from city panoramas. Some entrances and stairs may be missing.")
+              : t("Les détails de la façade sont estimés.", "Façade details are inferred.")}
           </p>
         </div>
       )}
       {tour?.trial && review && (
         <div className={s.nav}>
           <button aria-pressed={!tour.city} onClick={() => compare(false)}>
-            Base model
+            {t("Modèle de base", "Base model")}
           </button>
           <button aria-pressed={tour.city} onClick={() => compare(true)}>
-            City 360°
+            {t("Ville à 360°", "City 360°")}
           </button>
           {imageId && (
             <button
@@ -1610,7 +1841,7 @@ export default function Viewer() {
           <img
             key={imageId}
             src={"/district/views/" + (tour.index + 1) + ".webp"}
-            alt={"Municipal view of " + current?.name}
+            alt={t("Photo de la Ville, ", "Municipal view of ") + current?.name}
           />
           <a
             target="_blank"
@@ -1626,8 +1857,8 @@ export default function Viewer() {
       {scene && !playing && !review && (
         <button
           className={s.drive}
-          title="Get into the nearest car"
-          aria-label="Drive"
+          title={t("Monter dans la voiture la plus proche", "Get into the nearest car")}
+          aria-label={t("Conduire", "Drive")}
           onClick={(e) => {
             // The space bar is about to be the handbrake.
             e.currentTarget.blur();
@@ -1640,32 +1871,32 @@ export default function Viewer() {
           ) : (
             <Button on={helmed.device} sign="door" />
           )}
-          Drive
+          {t("Conduire", "Drive")}
         </button>
       )}
       {driving && !error && (
         <Wheel scene={scene} helmed={helmed} canvas={canvas}>
           <output
             className={s.speed}
-            aria-label="Speed"
+            aria-label={t("Vitesse", "Speed")}
             aria-busy={!scene}
             ref={dash}
           >
             <i aria-hidden />
             <b>0</b>
-            <small>{scene ? "km/h" : "Loading…"}</small>
-            <em aria-label="Gear">1</em>
+            <small>{scene ? "km/h" : t("Chargement…", "Loading…")}</small>
+            <em aria-label={t("Rapport", "Gear")}>1</em>
           </output>
           {helmed.sign > 0 && <Damage sign={helmed.sign} />}
           {controls}
           <button
-            title="Get out (E)"
-            aria-label="Get out"
+            title={t("Sortir (E)", "Get out (E)")}
+            aria-label={t("Sortir", "Get out")}
             disabled={!scene}
             onClick={() => scene?.door()}
           >
             <Icon id="leave" />
-            <span>Get out</span>
+            <span>{t("Sortir", "Get out")}</span>
           </button>
           <Hush />
         </Wheel>
@@ -1676,7 +1907,7 @@ export default function Viewer() {
             {controls}
             <Hush />
           </div>
-          {helmed.paused ? (
+          {helmed.charted ? null : helmed.paused ? (
             <Pause scene={scene} canvas={canvas} device={helmed.device} gaze={helmed.gaze} hurt={false} afoot />
           ) : (
             <Afoot
@@ -1687,10 +1918,35 @@ export default function Viewer() {
           )}
         </>
       )}
+      {scene && helmed.charted && (
+        <Suspense>
+          <CityMap
+            whereabouts={scene.whereabouts}
+            hands={scene.hands}
+            held={helmed.device !== "keys"}
+            close={() => scene.chart(false)}
+            sign={(name) => <Button on={helmed.device} sign={name} />}
+          />
+        </Suspense>
+      )}
+      {scene && (driving || helmed.afoot) && !error && !helmed.paused && (
+        <button
+          className={s.chart}
+          data-alone={!driving}
+          title={t("Carte de la ville (M)", "City map (M)")}
+          aria-label={t("Carte de la ville", "City map")}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            scene.chart(true);
+          }}
+        >
+          <Icon id="streets" />
+        </button>
+      )}
       {driving && scene && !error && !helmed.paused && (
         <button
           className={s.radio}
-          title="Radio (hold Q)"
+          title={t("Radio (maintenir Q)", "Radio (hold Q)")}
           aria-label="Radio"
           onClick={(e) => {
             e.currentTarget.blur();
@@ -1713,8 +1969,8 @@ export default function Viewer() {
         {!walking && (
           <>
             <button
-              aria-label="Reset north"
-              title="Reset north"
+              aria-label={t("Orienter vers le nord", "Reset north")}
+              title={t("Orienter vers le nord", "Reset north")}
               onClick={() => scene?.resetNorth()}
             >
               <svg
@@ -1729,7 +1985,7 @@ export default function Viewer() {
               </svg>
             </button>
             <button
-              aria-label={flat ? "Tilt to 3D" : "View from above"}
+              aria-label={flat ? t("Incliner la carte en 3D", "Tilt to 3D") : t("Vue du dessus", "View from above")}
               className={s.tilt}
               onClick={() => scene?.toggleTilt()}
             >
@@ -1742,7 +1998,7 @@ export default function Viewer() {
           [1, -1].map((direction) => (
             <button
               key={direction}
-              aria-label={direction > 0 ? "Forward" : "Back"}
+              aria-label={direction > 0 ? t("Avancer", "Forward") : t("Reculer", "Back")}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
                 scene?.move(direction);
@@ -1756,7 +2012,7 @@ export default function Viewer() {
       </div>
       {bikes && !selection && !panel && (
         <div className={s.legend}>
-          <small>Bike network · approximate</small>
+          <small>{t("Réseau cyclable · tracé approximatif", "Bike network · approximate")}</small>
           <BikeKey />
         </div>
       )}

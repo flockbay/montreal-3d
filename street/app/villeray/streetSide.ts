@@ -1,4 +1,5 @@
 import type { Breakables, Breaker } from "./driving/breaking";
+import { clearStops } from "./busStops";
 import { lightThings, type Light, type Spot, type StreetThing } from "./driving/loose";
 import { sidewalkThings } from "./driving/posts";
 import { bikeStands, uprights, type Upright } from "./streetStands";
@@ -244,6 +245,9 @@ export function streetSide(
     await pause();
     const plan = signPlan(life, sights, around);
     await pause();
+    // Their plates are known by where the city says they are, and hang on wherever the posts go.
+    clearStops(life.buses, life);
+    await pause();
     const drives = [...cuts, ...around.cuts.map(({ axis, span }): Cut => ({ axis: new T.Vector4(...axis), span: new T.Vector4(...span) }))];
     things = outfit(life, { faces, plan }, ground, snow, mirror, phone, work, crossings);
     await pause();
@@ -464,6 +468,8 @@ export function streetSide(
     },
     /** Takes what a car touches of the street works out of its way. */
     struck: (by: Body) => loose?.struck(by) ?? [],
+    /** The bicycles that someone can take within so many metres, from racks and docks. */
+    cycles: (x: number, z: number, reach: number) => [...(things?.cycles(x, z, reach) ?? []), ...(rented?.cycles(x, z, reach) ?? [])],
     /** Takes something light off its place, to be sent flying. */
     loosen: (kind: Light, row: Spot) => (yards?.holds(kind) ? yards.loosen(kind, row) : things?.loosen(kind as StreetThing, row)),
     flicker(dt: number) {

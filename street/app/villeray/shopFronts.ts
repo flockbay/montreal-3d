@@ -2,6 +2,9 @@ import type { Drawing, Sign } from "./facades";
 import type { Point } from "./geo";
 import type { Store } from "./shops";
 import { tone } from "./craft.ts";
+import { chainFront, chainOf } from "./chains.ts";
+import { emblemOf } from "./emblems.ts";
+import { inkOn, sum } from "./shopInk.ts";
 import { commonTrade, nounOf, tradeOf, type Kind } from "./shopKinds.ts";
 import { shopGlass } from "./surfaces.ts";
 import { portraitFront, replaced, withoutBoxes, type Closer, type Portrait } from "./shopPortraits.ts";
@@ -46,8 +49,6 @@ export function seedOf(text: string) {
   for (const c of text) n = (n * 37 + c.charCodeAt(0)) % 100003;
   return n;
 }
-const sum = (color: string) =>
-  [1, 3, 5].reduce((n, i) => n + parseInt(color.slice(i, i + 2), 16), 0);
 const rect = ([x, y, , w, h]: Box): Rect => [x - w / 2, x + w / 2, y - h / 2, y + h / 2];
 const over = (a: Span, b: Span) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]);
 
@@ -57,12 +58,8 @@ export function wording(text: string) {
   return words.length < 59 ? words : words.replace(/[\s·•,-]+\S*$/, "");
 }
 
-/** Ink that shows on a board: cream or white on a dark one, a deep colour on a light one. */
-export function inkOn(board: string, seed: number) {
-  return sum(board) < 430
-    ? ["#fff8e6", "#ffffff", "#f6dc9a", "#fff8e6"][seed % 4]
-    : ["#1f2a36", "#7c2320", "#1d4a3a", "#27221d"][seed % 4];
-}
+/** What a shop sells: what its chain sells, or what its words say outright. */
+const kindOf = (name: string, words: string): Kind => chainOf(name)?.kind ?? tradeOf(words) ?? "neutral";
 
 // The boxes of one shop front follow the dark box behind its glass.
 function group(boxes: Box[], from: number) {
@@ -185,11 +182,9 @@ function named(d: Drawing, stores: Store[]): Drawing {
     const words = mine.map((s) => s[6]).join(" ");
     const seed = seedOf(d.name + from);
     const known = Boolean(store || mine.length);
-    const kind = known ? tradeOf([store?.name ?? "", words].join(" ")) ?? "neutral" : commonTrade(seed);
-    const name =
-      store?.name ??
-      mine.sort((p, q) => (q[3] - q[2]) * (q[1] - q[0]) - (p[3] - p[2]) * (p[1] - p[0]))[0]?.[6] ??
-      nounOf(kind, seed);
+    const said = store?.name ?? mine.sort((p, q) => (q[3] - q[2]) * (q[1] - q[0]) - (p[3] - p[2]) * (p[1] - p[0]))[0]?.[6];
+    const kind = known ? kindOf(said ?? "", [store?.name ?? "", words].join(" ")) : commonTrade(seed);
+    const name = said ?? nounOf(kind, seed);
     let signed = mine.length > 0;
     if (board !== undefined) {
       skip.add(board).add(board + 1);
@@ -287,7 +282,7 @@ function photographed(d: Drawing, portraits: Record<string, Portrait>): Drawing 
     const made = portraitFront(
       old.covered ? { ...portrait, awning: undefined } : portrait,
       { left: l, foot: 0, width: r - l, face: 0.005, back: -0.1, most: Math.min(d.height, t + 2.6), wall: { color: d.brick, surface: Math.min(11, d.surface ?? 0) } },
-      { kind: tradeOf(words) ?? "neutral", name: wording(name), known: true, civic: f.civic, seed: f.seed },
+      { kind: kindOf(name, words), name: wording(name), known: true, civic: f.civic, seed: f.seed },
     );
     // A drawn opening can start above the sidewalk, on a wall that already has its base.
     const low = whole ? made.boxes.flatMap((box) => raised(box, b)) : made.boxes.filter((box) => box[2] > 0);
@@ -381,13 +376,16 @@ const paints = ["#233e37", "#55433c", "#282928", "#c9beab", "#433534", "#263744"
 
 /** The front of a surveyed shop that no photo shows: `w` metres wide, `h` high. */
 export function plainFront(name: string, w: number, h: number, address = "", portrait?: Portrait, most = h) {
+  if (!portrait?.bays.length) portrait = emblemOf(name, address, w, most) ?? portrait;
+  const chain = chainOf(name);
+  if (!portrait?.bays.length && chain) portrait = chainFront(chain, wording(name), w, h, most, seedOf(name + address));
   if (portrait?.bays.length) {
     const words = [name, ...(portrait.signs ?? []).flatMap((s) => [s.text, s.small ?? ""])].join(" ");
     return {
       ...portraitFront(
         portrait,
         { left: -w / 2, foot: 0, width: w, face: 0.05, back: -0.2, most },
-        { kind: tradeOf(words) ?? "neutral", name: wording(name), known: true, civic: number(address), seed: seedOf(name) },
+        { kind: kindOf(name, words), name: wording(name), known: true, civic: number(address), seed: seedOf(name) },
       ),
       awning: undefined,
     };

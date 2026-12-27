@@ -43,7 +43,9 @@ export function siteFences() {
     /** Notes where the fences are in a model of a building, before its numbers go to the graphics chip. */
     watch(site: number, mesh: T.Mesh) {
       const { attributes, userData } = mesh.geometry;
-      for (const stretch of (userData.fences ?? []) as Stretch[]) {
+      const stretches = userData.fences as Stretch[] | undefined;
+      if (!stretches?.length) return;
+      for (const stretch of stretches) {
         const { first, many } = stretch,
           key = stretchKey(site, stretch);
         const numbers = Object.fromEntries(
@@ -58,6 +60,17 @@ export function siteFences() {
         drawn.set(key, [...(drawn.get(key) ?? []), one]);
         if (gone.has(key)) hide(one);
       }
+      // Damage survives a change of detail, but only live meshes need a copy of each fence.
+      const release = () => {
+        mesh.geometry.removeEventListener("dispose", release);
+        for (const stretch of stretches) {
+          const key = stretchKey(site, stretch);
+          const kept = drawn.get(key)?.filter((part) => part.mesh !== mesh);
+          if (kept?.length) drawn.set(key, kept);
+          else drawn.delete(key);
+        }
+      };
+      mesh.geometry.addEventListener("dispose", release);
     },
     /** What is needed to draw their pieces, once one of them is there. */
     breakables(): Breakables | undefined {

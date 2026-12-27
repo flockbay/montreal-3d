@@ -33,5 +33,6 @@ import { presbytere } from "./presbytere.ts";
 import { thomas } from "./thomas.ts";
 import { school } from "./school.ts";
 import { bellarmin } from "./bellarmin.ts";
+import { rougeau } from "./rougeau.ts";
 
-export const sites: Site[] = [banque, mansion, lajeunesse, viateur, ecuries, favery, escargot, rosaire, caserne, ferrier, casa, gregoire, culture, famille, sourds, annonciation, hongrois, fabre, nicholas, iberville, marc, castelnau, castelnauEast, jarry, jeantalon, hopital, cecile, youville, george, therese, garderie, presbytere, thomas, school, bellarmin];
+export const sites: Site[] = [banque, mansion, lajeunesse, viateur, ecuries, favery, escargot, rosaire, caserne, ferrier, casa, gregoire, culture, famille, sourds, annonciation, hongrois, fabre, nicholas, iberville, marc, castelnau, castelnauEast, jarry, jeantalon, hopital, cecile, youville, george, therese, garderie, presbytere, thomas, school, bellarmin, rougeau];

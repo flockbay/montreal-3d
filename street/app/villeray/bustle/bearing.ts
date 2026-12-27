@@ -1,6 +1,8 @@
 import * as T from "three";
 import type { Person, Shape } from "./folk.ts";
+import { between, down, layFoot, soleOn, type Underfoot } from "./footing.ts";
 import type { Balance } from "./cyclist.ts";
+import { balancing } from "./saddle.ts";
 import type { Fall } from "./mishaps.ts";
 import { blend, carried, reachFor, turnBy, worn, type Clip, type Moves, type Pose } from "./moves.ts";
 import type { Persona } from "./persona.ts";
@@ -32,6 +34,8 @@ export type Passing = {
   holds?: boolean;
   /** How a cyclist keeps upright. */
   balance?: Balance;
+  /** Is on something of the street that is higher than the ground, like a bench. */
+  raised?: boolean;
 };
 type State = {
   person: Person;
@@ -44,6 +48,9 @@ type State = {
   seen: number;
   /** Seconds since a fall began. */
   fell?: number;
+  /** The height that each foot goes to, and that of the body over them. */
+  soles?: [number, number];
+  base?: number;
 };
 /** Who someone was drawn as, for what they carry. */
 export type Drawn = { of: Passing; person: Person };
@@ -53,6 +60,13 @@ const swap = 0.32,
   slip = 0.12;
 /** Where the hands lie on the handle of a stroller, ahead of the one who pushes it. */
 export const handle = { ahead: 0.46, high: 1.02, aside: 0.17 };
+
+/** The how manieth habit someone who stands gives in to, and since when, in seconds. */
+function restless(gone: number, slot: number) {
+  const every = 13 + (slot % 5) * 2.3,
+    t = gone - 4 - ((slot * 2.9) % 6);
+  return t > 0 ? { count: Math.floor(t / every) + slot, since: t % every } : undefined;
+}
 
 /** Moves everyone who passes by, each in a pose of their own. */
 export function bearing(moves: Moves, shapes: readonly Shape[]) {
@@ -67,19 +81,35 @@ export function bearing(moves: Moves, shapes: readonly Shape[]) {
     .concat(["L", "R"].flatMap((s) => [`${s} UpperArm`, `${s} Forearm`, `${s} Hand`]))
     .map(moves.bone);
   const head = moves.bone("Head"),
-    neck = moves.bone("Neck"),
-    leg = ["L Thigh", "L Calf", "L Foot"].map(moves.bone) as [number, number, number];
+    [leg, otherLeg] = ["L", "R"].map((s) => ["Thigh", "Calf", "Foot"].map((b) => moves.bone(`${s} ${b}`)) as [number, number, number]),
+    toes = ["L Toe0", "R Toe0"].map(moves.bone);
+  const balance = balancing(moves);
   const spare = moves.pose();
   let frame = 0;
 
-  function clipOf({ move, slot, gone, who }: Passing) {
-    if (move === "walk" || move === "back") return who.walk;
-    if (move === "run") return who.sex === "f" ? "run f" : "jog";
-    if (move === "sit") return who.sex === "f" ? "seated f" : "seated";
-    if (move === "talk")
-      // They take turns to speak.
-      return Math.floor(gone / 5.5 + slot * 0.5) % 2 ? "listen" : who.sex === "f" ? "talk f" : "talk m";
-    return move === "idle" ? who.idle : move;
+  /** Which recording someone is shown by now, and how far they are in it where it has a time of its own. */
+  function clipOf({ move, slot, gone, who }: Passing): [name: string, share?: number] {
+    const { sex } = who;
+    if (move === "walk" || move === "back") return [who.walk];
+    if (move === "run") return [sex === "f" ? "run f" : "jog"];
+    if (move === "sit") return [sex === "f" ? "seated f" : "seated"];
+    if (move === "phone" || move === "call") return [sex === "f" ? `${move} f` : move];
+    if (move === "dance") return [`dance ${sex}${slot % 2 ? "2" : ""}`];
+    if (move === "talk") {
+      // They take turns to speak, and laugh with whoever told a good one.
+      const turn = Math.floor(gone / 5.5 + slot * 0.5);
+      if (turn % 2) return [turn % 8 === 5 ? `laugh ${sex}` : sex === "f" ? "listen" : "listen m"];
+      const ways = sex === "f" ? ["talk f", "talk f2"] : ["talk m", "talk m2", "talk m3"];
+      return [ways[(slot + (turn >> 1)) % ways.length]];
+    }
+    if (move !== "idle") return [move];
+    const habit = who.habits.length && restless(gone, slot);
+    if (habit) {
+      const name = who.habits[habit.count % who.habits.length],
+        share = habit.since / moves.clips[name].seconds;
+      if (share < 1) return [name, share];
+    }
+    return [who.idle];
   }
   /** How far into a recording someone is, in rounds of it. */
   function shareOf(clip: Clip, { move, gone, slot }: Passing, size: number) {
@@ -146,22 +176,30 @@ export function bearing(moves: Moves, shapes: readonly Shape[]) {
       state.faded = 1;
     }
   }
-  /** Tips a whole body to its right, about the ground under it. */
-  function tip({ turns, seat }: Pose, by: number) {
-    const [c, s] = [Math.cos(by), Math.sin(by)];
-    for (let i = 0; i < turns.length; i += 4) turnBy(turns, i, Math.sin(by / 2), 0, 0, Math.cos(by / 2));
-    [seat[1], seat[2]] = [seat[1] * c - seat[2] * s, seat[1] * s + seat[2] * c];
-  }
-  function balance({ pose, own }: Person, { lean, foot, look }: Balance) {
-    tip(pose, lean);
-    if (foot > 0.02) {
-      const at = own.places(pose),
-        k = leg[2] * 3;
-      const to = [0.16, 0.09, -0.27].map((v, j) => at[k + j] + (v - at[k + j]) * foot) as [number, number, number];
-      reachFor(pose, own, leg, to);
-    }
-    if (Math.abs(look) > 0.02)
-      for (const [b, share] of [[neck, 0.4], [head, 0.95]]) turnBy(pose.turns, b * 4, 0, Math.sin((look * share) / 2), 0, Math.cos((look * share) / 2));
+  /** Puts both feet on what is under them, on a slope, at a kerb and on a ramp, and the body over them. */
+  function stand(p: Passing, state: State, level: Underfoot, dt: number) {
+    const { person } = state,
+      { pose, own, tall } = person;
+    const at = own.places(pose).slice();
+    const c = Math.cos(p.heading),
+      s = Math.sin(p.heading);
+    const feet = [leg, otherLeg].map((bones) => {
+      const k = bones[2] * 3;
+      const [u, h, v] = [at[k], at[k + 1], at[k + 2]];
+      return { bones, u, h, v, sole: soleOn(level, p.x + (u * c + v * s) * tall, p.z + (v * c - u * s) * tall, p.heading) };
+    });
+    const soles = (state.soles ??= [feet[0].sole.height, feet[1].sole.height]);
+    feet.forEach(({ sole: { height } }, side) => (soles[side] += (height - soles[side]) * (1 - Math.exp(-dt * (height > soles[side] ? 20 : 14)))));
+    const rest = between(soles[0], soles[1]);
+    state.base ??= rest;
+    // Nobody is left behind on a steep street, however fast they go.
+    state.base = Math.max(rest - 0.12, Math.min(rest + 0.12, state.base + (rest - state.base) * (1 - Math.exp(-dt * 11))));
+    person.y = state.base;
+    feet.forEach(({ bones, u, h, v, sole }, side) => {
+      const by = (soles[side] - state.base!) / tall;
+      if (Math.abs(by) > 0.004) reachFor(pose, own, bones, [u, h + by, v]);
+      layFoot(pose, [bones[2], toes[side]], sole, down(h));
+    });
   }
 
   function hold(p: Passing, state: State, dt: number) {
@@ -169,7 +207,7 @@ export function bearing(moves: Moves, shapes: readonly Shape[]) {
       { pose, own } = person;
     if (p.fall) return lie(p, p.fall, state, dt);
     state.fell = undefined;
-    const name = clipOf(p),
+    const [name, share] = clipOf(p),
       clip = moves.clips[name];
     if (name !== state.clip) {
       if (state.clip) {
@@ -178,7 +216,7 @@ export function bearing(moves: Moves, shapes: readonly Shape[]) {
       }
       state.clip = name;
     }
-    moves.read(clip, shareOf(clip, p, own.grown * p.who.tall), state.shown);
+    moves.read(clip, share ?? shareOf(clip, p, own.grown * p.who.tall), state.shown);
     if (state.faded < 1) {
       state.faded = Math.min(1, state.faded + dt / swap);
       const t = 1 - state.faded;
@@ -191,7 +229,7 @@ export function bearing(moves: Moves, shapes: readonly Shape[]) {
       for (const b of above) turnBy(pose.turns, b * 4, 0, 0, Math.sin(a), Math.cos(a));
       turnBy(pose.turns, head * 4, 0, 0, Math.sin(a * 0.35), Math.cos(a * 0.35));
     }
-    if (p.balance) balance(person, p.balance);
+    if (p.balance) balance(pose, own, p.balance);
     if (p.reel) {
       // The push goes through the chest first.
       const { x, z, t, hard } = p.reel,
@@ -224,7 +262,7 @@ export function bearing(moves: Moves, shapes: readonly Shape[]) {
 
   return {
     /** The next pose of everyone. Those far away get theirs every other time. */
-    advance(all: Iterable<Passing>, dt: number, eye: { x: number; z: number }): Drawn[] {
+    advance(all: Iterable<Passing>, dt: number, eye: { x: number; z: number }, level?: Underfoot): Drawn[] {
       frame++;
       const drawn: Drawn[] = [];
       for (const p of all) {
@@ -234,9 +272,14 @@ export function bearing(moves: Moves, shapes: readonly Shape[]) {
         const away = Math.hypot(p.x - eye.x, p.z - eye.z);
         state.turn += dt;
         if (!state.seen || away < 30 || p.fall || (frame + p.slot) % 2 === 0) {
+          const grounded = level && away < 45 && !p.fall && !p.raised && p.move !== "ride" && p.move !== "sit";
           hold(p, state, state.turn);
+          if (grounded) stand(p, state, level, state.turn);
+          else state.soles = state.base = undefined;
           state.turn = 0;
         }
+        // Whoever got no new pose stays at the height of the last one.
+        else if (state.base !== undefined) person.y = state.base;
         state.seen = frame;
         drawn.push({ of: p, person });
       }

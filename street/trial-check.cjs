@@ -50,6 +50,7 @@ async function check(browser, base, out, mobile) {
     );
     assert.ok(trial.ok());
     const { examples } = await trial.json();
+    await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
     await page.goto(new URL("/villeray.html?trial=1", base).href);
     await button("Next façade").waitFor();
     const readyMs = Date.now() - t;

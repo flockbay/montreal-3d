@@ -763,8 +763,16 @@ def construct(plan, width):
                 continue
             if ("left" in ways and x == a + 4) or ("right" in ways and x == b - 4):
                 continue
+            bridge = plan.get("bridge", [])
+            if bridge == [a, b, y]:
+                continue
+            # The railing of a balcony stands open where a landing joins it to the next one.
+            joined = bridge[2:] == [y] and (x == a + 4 and bridge[1] == a or x == b - 4 and bridge[0] == b)
+            start = max(d[3] for d in plan["decks"] if d[:3] == bridge) * 100 if joined else 3
+            if z - 3 - start < 5:
+                continue
             rail(
-                (x, y, 3),
+                (x, y, start),
                 (x, y, z - 3),
                 height,
                 (
@@ -809,7 +817,7 @@ def construct(plan, width):
                             2.4 if gap else 7,
                         )
                 box((a + b) / 2, y + thick - 3, z + 1, b - a, 3, 4, "#7c7261")
-            elif plan.get("posts", True):
+            elif plan.get("posts", True) and y not in plan.get("borne", ()):
                 for x in (
                     [a + 4, (a + b) / 2, b - 4] if style == "scroll" else [a + 4, b - 4]
                 ):

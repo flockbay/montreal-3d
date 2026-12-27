@@ -93,7 +93,8 @@ export function carSound(
   at: BaseAudioContext = new AudioContext(),
   luck: () => number = Math.random,
 ) {
-  const live = at instanceof AudioContext ? at : undefined;
+  const live = at instanceof AudioContext ? at : undefined,
+    begun = performance.now();
   const phone = matchMedia("(pointer: coarse)").matches;
   // With its switch on silent a phone stays silent, and someone's own music plays on.
   const session = (navigator as { audioSession?: { type: string } }).audioSession;
@@ -744,6 +745,10 @@ export function carSound(
     },
     /** Goes on after a key, a click or a tap, when the browser waited for one. */
     wake: listen,
+    /** Whether the browser keeps it silent until the page is touched again. */
+    get held() {
+      return Boolean(live && !over && !paused && !isQuiet() && live.state !== "running" && performance.now() - begun > 700);
+    },
     /** Ends everything and gives the sound card back. */
     stop() {
       if (over) return;
@@ -777,5 +782,6 @@ export const noSound = (): CarSound => ({
   park() {},
   pause() {},
   wake() {},
+  held: false,
   stop() {},
 });

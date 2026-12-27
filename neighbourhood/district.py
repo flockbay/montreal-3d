@@ -13,6 +13,7 @@ import shapely as sh
 from scipy.ndimage import distance_transform_edt
 from shapely.affinity import affine_transform
 
+from neighbourhood import below
 from neighbourhood.area import BESIDE, DATA, E, H, MAP, N, ROOT, W, WORK, local
 from neighbourhood.newer import storeys
 
@@ -148,8 +149,8 @@ def ground_at_nodes(step):
 
 
 def as_heights(ground):
-    """Whole centimetres above 50 m, row by row, as the viewer reads them."""
-    return np.round((ground.ravel() - 50) * 100).astype(int).tolist()
+    """Whole centimetres above 50 m, row by row, as the viewer reads them, with the streets below bridges."""
+    return below.lowered(np.round((ground.ravel() - 50) * 100).astype(int), below.read())
 
 
 def canopy_at(coords):
@@ -318,6 +319,7 @@ def build():
             for g in sh.get_parts(feature)
             if g.area > 0.3
         ]
+    record["road"] += below.roads(below.read(), record["boundary"])
     raw = json.dumps(
         record, ensure_ascii=False, separators=(",", ":"), allow_nan=False
     ).encode()

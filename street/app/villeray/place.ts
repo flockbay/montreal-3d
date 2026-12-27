@@ -72,6 +72,8 @@ export type Whereabouts = { area: Area; name: string };
 /** What someone wrote down about an area, apart from its map. Whatever is missing is not there. */
 export type Facts = {
   area: Area;
+  /** Where the middle of its map lies in the frame of its files. */
+  middle: Point;
   zone?: Zone;
   bixiStations?: Station[];
   fuelStations?: FuelList;
@@ -80,7 +82,8 @@ const lists = ["zone", "bixiStations", "fuelStations"] as const;
 /** Fetches what is known about an area, from the folder of its files or of its plot. */
 export async function factsOf(area: Area, read: (path: string) => Promise<unknown>, base = area.base): Promise<Facts> {
   const found = await Promise.all(lists.map((name) => read(`${base}/place/${name}.json`).catch(() => undefined)));
-  return { area, ...Object.fromEntries(lists.map((name, i) => [name, found[i]])) };
+  const plot = plotOf(area);
+  return { area, middle: base === plot.base ? plot.middle : [0, 0], ...Object.fromEntries(lists.map((name, i) => [name, found[i]])) };
 }
 const up = new Set<string>();
 /** From now on the stations of an area count wherever someone asks about a place. */
@@ -97,8 +100,8 @@ export function goOut(slug: string) {
 }
 /** Everything here is about this area alone from now on, as in a worker or a build. */
 export async function settleIn(facts: Facts) {
-  modelHere(await modelsOf(facts.area.slug));
-  outlineHere(facts.area, facts.zone);
+  modelHere(await modelsOf(facts.area.slug, facts.middle));
+  outlineHere(facts.area, facts.zone, facts.middle);
   for (const slug of [...up]) goOut(slug);
   comeIn(facts);
 }

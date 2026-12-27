@@ -65,6 +65,15 @@ export function frameArea(sheet: T.WebGLRenderTarget, width: number, height: num
 // are too small to see one happen.
 export const sharpness = [1, 0.94, 0.88, 0.82, 0.76, 0.7, 0.65, 0.6, 0.55];
 
+/** Width below which a line is too fine to draw, in pixels of the full canvas. */
+export function detailAt(step: number, moving: boolean, street: boolean) {
+  if (!moving) return 0.2;
+  if (!street) return 0.5;
+  // At the wheel and on foot a smaller frame can spare up to four fifths of a pixel.
+  const scale = sharpness[step];
+  return Math.min(0.8, 1.5 - scale) / scale;
+}
+
 /** Last step with at least one sample per point of the screen. */
 export const fullCoverage = (density: number) => Math.max(0, sharpness.findLastIndex((share) => share * density >= 1));
 
@@ -448,6 +457,12 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     /** Forget the average: something moved. */
     reset() {
       taken = 0;
+    },
+    get resolution() {
+      return sharpness[step];
+    },
+    detail(moving: boolean, street: boolean) {
+      return detailAt(step, moving, street);
     },
     get taken() {
       return taken;

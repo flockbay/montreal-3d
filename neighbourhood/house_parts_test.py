@@ -61,6 +61,43 @@ class Parts(unittest.TestCase):
         hp.line_up(rows, plan)
         self.assertEqual([c["x"] for c in rows], [300, 500, 760, 1100])
 
+    def carried(self, columns, decks, covers=()):
+        plan = {"wall": [200, 160, 1000, 860], "decks": decks, "covers": [dict(c) for c in covers]}
+        plan["columns"] = [dict(x=x, width=30, out=out, top=top, bottom=foot) for x, out, top, foot in columns]
+        hp.carry(plan)
+        return plan
+
+    def test_supports_reach_the_balcony_above_them_and_the_porch_below(self):
+        plan = self.carried([(420, 130, 545, 770), (680, 130, 545, 860)], [[400, 700, 487, 1.55, "access"], [380, 600, 800, 1.0, "low"]])
+        self.assertEqual([(c["top"], c["bottom"], c["out"]) for c in plan["columns"]], [(487, 800, 140), (487, 860, 140)])
+        self.assertEqual(plan["borne"], [487])
+
+    def test_supports_between_two_balconies_stand_on_the_lower_one(self):
+        plan = self.carried([(420, 180, 234, 467), (680, 180, 234, 467)], [[400, 700, 433, 1.6, "access"]], [dict(left=400, right=700, y=213, floor=433)])
+        self.assertEqual([(c["top"], c["bottom"], c["out"]) for c in plan["columns"]], [(213, 433, 145)] * 2)
+        self.assertNotIn("floor", plan["covers"][0])
+        self.assertNotIn("borne", plan)
+
+    def test_balconies_and_the_supports_through_them_share_one_front(self):
+        # Found on 6679-6687 Christophe-Colomb, whose upper balcony was read 20 cm deep and its supports 2 m out.
+        plan = self.carried([(420, 200, 60, 420), (680, 200, 440, 740)], [[400, 700, 399, 0.9, "access"], [400, 700, 39, 0.2, "plain"], [400, 700, 741, 1.0, "low"]])
+        self.assertEqual([d[3] for d in plan["decks"]], [0.9, 0.9, 1.0])
+        self.assertEqual({c["out"] for c in plan["columns"]}, {75})
+
+    def test_supports_far_from_any_balcony_keep_their_measured_ends(self):
+        plan = self.carried([(420, 130, 640, 740), (680, 130, 640, 740)], [[400, 700, 487, 1.55, "access"]])
+        self.assertEqual([(c["top"], c["bottom"], c["out"]) for c in plan["columns"]], [(640, 740, 130)] * 2)
+        self.assertNotIn("borne", plan)
+
+    def test_a_balcony_on_a_single_support_keeps_its_own_posts(self):
+        self.assertNotIn("borne", self.carried([(420, 130, 545, 860)], [[400, 700, 487, 1.55, "access"]]))
+
+    def test_a_balcony_on_wide_supports_has_no_thin_posts(self):
+        decks = [[400, 700, 487, 1.55, "plain"]]
+        self.assertTrue(built(posts=True, decks=decks)["rods"])
+        thin = [p for p in built(posts=True, decks=decks, borne=[487])["parts"] if p[0] == "post"]
+        self.assertEqual(thin, [])
+
     def test_wide_supports_in_the_colour_of_the_wall_are_of_its_brick(self):
         parts = dict(arches=[], pilasters=[], fins=[], porches=[], corner_stones=dict(left=False, right=False, color="#fff"))
         column = dict(x=400, top=500, bottom=860, out_m=1.5, round=False)
@@ -71,6 +108,26 @@ class Parts(unittest.TestCase):
             boxes = [b for b in block_architect.construct(plan, 8)["boxes"] if b[6] == color and b[2] > 1]
             self.assertTrue(boxes)
             self.assertEqual({len(b) > 9 for b in boxes}, {brick}, color)
+
+    def test_dormers_stand_out_from_a_sloping_band_before_a_flat_roof(self):
+        # Found on 7010 and 7025-7027 De Chateaubriand.
+        band = dict(eaves=[[200, 1000, 160, 35, 150, "#333333"]])
+        dormer = dict(x=600, width=120, top=200, bottom=330, color="#ddeedd")
+        faces = house_blocks.sheets(copy.deepcopy(PLAN) | band | {"dormers": [dormer]})
+        self.assertEqual(len(faces), 3)
+        self.assertEqual({color for color, _ in faces}, {"#ddeedd", house_blocks.shade("#ddeedd", 0.9)})
+        points = [p for _, ring in faces for p in ring]
+        # It ends at the foot of the band and stands before it.
+        self.assertEqual((min(p[1] for p in points), max(p[1] for p in points)), ((860 - 310) / 100, (860 - 200) / 100))
+        self.assertGreater(max(p[2] for p in points), 0.55)
+        self.assertEqual(house_blocks.sheets(copy.deepcopy(PLAN) | {"dormers": [dormer]}), [])
+
+    def test_only_dormers_on_a_pitched_roof_or_a_sloping_band_are_drawn(self):
+        parts = defaultdict(list, dormers=[dict(x=600, width=120, top=200, bottom=330, color="#ddeedd")], corner_stones=dict(left=False, right=False, color="#fff"))
+        for eaves, count in (([[200, 1000, 160, 35, 150, "#333333"]], 1), ([], 0)):
+            plan = copy.deepcopy(PLAN) | {"eaves": eaves}
+            hp.fit(plan, parts, lambda v: v, lambda v: v, None, {}, lambda v: True)
+            self.assertEqual(len(plan.get("dormers", [])), count)
 
     def test_porch_stands_before_the_door_on_the_ground(self):
         porch = dict(left=570, right=730, top=600, bottom=860, depth=130, color="#eeeeee", door="#aa2222", roofColor="#333333", rise=50)

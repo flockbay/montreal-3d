@@ -11,7 +11,7 @@ import {
 } from "./car.ts";
 import { builds, type Build } from "./builds.ts";
 import type { Dents } from "./dents.ts";
-import { ailing, sag, signOf, type Ails } from "./faults.ts";
+import { ailing, rough, sag, signOf, type Ails } from "./faults.ts";
 import { follower, type Bulk } from "./follower.ts";
 import { pileup, type Pile } from "./pile.ts";
 import { suspension, type Four } from "./suspension.ts";
@@ -80,6 +80,9 @@ export type Gauges = {
   /** What is wrong with the car, once something is. */
   ails?: Ails;
 };
+
+/** From this height on, in metres, a step in the ground is a kerb. */
+const ledge = 0.05;
 
 const roomOf = (fleet: Fleet, car: number) =>
   fleet.halves[Math.floor(fleet.row(car)[4])];
@@ -194,6 +197,7 @@ export function ride(
   // The row of the car as it would be without springs.
   let grounded = mine.slice();
   let stood: Four | undefined,
+    trod: [number, number][] = [],
     beside: number[] = [];
   /** Worn asphalt and turf are never quite even. */
   const uneven = (x: number, z: number, under: Ground) =>
@@ -211,19 +215,33 @@ export function ride(
     ].map(([p, q]): [number, number] => [b.x + c * p - s * q, b.z + s * p + c * q]);
   }
 
+  /** The highest step that a wheel met on its way. A fast wheel rises as far on a slope between two pictures. */
+  function stepBetween([x, z]: [number, number], [u, v]: [number, number]) {
+    const parts = Math.min(24, Math.ceil(Math.hypot(u - x, v - z) / 0.2));
+    let before = town.level(x, z),
+      most = 0;
+    for (let i = 1; i <= parts; i++) {
+      const next = town.level(x + ((u - x) * i) / parts, z + ((v - z) * i) / parts);
+      most = Math.max(most, Math.abs(next - before));
+      before = next;
+    }
+    return most;
+  }
+
   /** Lets the driven car sink and lean on its springs. */
   function settle(dt: number, pull: [number, number], under: Ground) {
     const spots = wheels(me, half, track);
     const ground = spots.map(
       ([x, z]) => town.level(x, z) + uneven(x, z, under) + 0.004,
     ) as Four;
-    const steps = ground.map((h, i) => Math.abs(h - (stood?.[i] ?? h)));
+    const steps = ground.map((h, i) => (stood && Math.abs(h - stood[i]) > ledge ? stepBetween(trod[i], spots[i]) : 0));
     stood = ground;
+    trod = spots;
     feet = spots.map(([x, z], i) => [x, ground[i], z]);
     const pace = Math.hypot(me.vx, me.vz);
-    gauges.kerb = Math.max(...steps) > 0.05 ? Math.min(1, 0.25 + pace / 16) : 0;
-    if (gauges.kerb && pace > 13)
-      steps.forEach((step, i) => step > 0.05 && fleet.marks?.kerb(car, i, pace, build));
+    gauges.kerb = Math.max(...steps) > ledge ? Math.min(1, 0.25 + pace / 16) : 0;
+    if (gauges.kerb && pace > rough)
+      steps.forEach((step, i) => step > ledge && fleet.marks?.kerb(car, i, pace, build));
     const f = ails && faults();
     // A flat tyre is lower, and thumps where it is folded.
     const stands = f

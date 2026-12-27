@@ -23,3 +23,4 @@ __pycache__/
 # Models and marks that may be shown but not handed out as files. setup.sh fetches them from the public map.
 /street/public/cars/*.bin
 /street/public/radio/*.webp
+/street/public/signs/chains*.webp

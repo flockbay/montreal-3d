@@ -284,6 +284,7 @@ export function* planting(
   },
   yards: number[][] = [],
   first: Season = "summer",
+  spruces = siteSpruces(),
 ) {
   const result = new T.Group();
   const phone = Boolean(stage?.phone);
@@ -320,7 +321,6 @@ export function* planting(
     plants[i].radius *= 1 - lost / 20;
     plants[i].lean = [lean[0] / 50, lean[1] / 50];
   }
-  const spruces = siteSpruces();
   for (const { x, z, height: tall, radius, species } of spruces)
     plants.push(unnamed(x, height(data.heights, x, z), z, tall, radius, plants.length, 100, false, profile(species)));
   yield;

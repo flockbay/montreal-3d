@@ -1,4 +1,5 @@
 import { ease, spring, turnBetween } from "../driving/springs.ts";
+import { between as rests, down as laidDown, layFoot, soleOn } from "../bustle/footing.ts";
 import { between, blend, reachFor, turnBy, worn, type Clip, type Frame, type Moves, type Pose } from "../bustle/moves.ts";
 
 /** Where a body is, how it moves, and the height of its feet. */
@@ -17,6 +18,9 @@ const smooth = (v: number) => {
   const t = Math.max(0, Math.min(1, v));
   return t * t * (3 - 2 * t);
 };
+/** Seconds before someone who stands finds something to do, and from one such thing to the next. */
+const restful = 6,
+  pause = 14;
 type Foot = {
   /** Where it stands on the ground, and since when it steps to another place. */
   at?: [x: number, z: number];
@@ -39,6 +43,8 @@ export function gait(moves: Moves, who: Frame, floor: (x: number, z: number, y: 
   const { idle, walk, jog, sprint } = moves.clips;
   const goes = [walk, jog, sprint];
   const speeds = goes.map(({ travel, seconds }) => (travel[0] / seconds) * own.grown);
+  /** What the body does by itself while nobody moves it. */
+  const pastimes = ["look m", "scratch", "stretch", "look m2", "face", "yawn"].map((name) => moves.clips[name]);
   const pose = moves.pose(),
     other = moves.pose(),
     third = moves.pose();
@@ -50,7 +56,11 @@ export function gait(moves: Moves, who: Frame, floor: (x: number, z: number, y: 
     air = 0,
     lean = 0,
     tip = 0,
-    footfall = 0;
+    footfall = 0,
+    still = 0,
+    pastime = pastimes[0],
+    at = 0,
+    busy = 0;
   const dip = spring(0, 3.2, 0.62);
   let sink = 0;
   /** Which recordings make up a pace: the slower one, and how much of the next. */
@@ -90,6 +100,15 @@ export function gait(moves: Moves, who: Frame, floor: (x: number, z: number, y: 
       const stride = (a.travel[0] * (1 - w) + b.travel[0] * w) * own.grown * Math.max(0.45, slow);
       if (!to.airborne) phase += (pace * dt) / stride;
       moves.read(idle, clock / idle.seconds, pose);
+      still = pace < 0.05 && !to.airborne && !to.turning && !act ? still + dt : 0;
+      const bored = still - restful,
+        since = bored % pause;
+      if (bored > 0) pastime = pastimes[Math.floor(bored / pause) % pastimes.length];
+      // Whoever is called away in the middle of it lets go of it softly.
+      const wanted = bored > 0 && since < pastime.seconds - 0.4;
+      at = bored > 0 ? since : at + dt;
+      busy += (Number(wanted) - busy) * ease(wanted ? 5 : 6, dt);
+      if (busy > 0.01) blend(pose, moves.read(pastime, at / pastime.seconds, other), smooth(busy));
       if (slow > 0) {
         moves.read(a, phase, other);
         if (w > 0) {
@@ -144,10 +163,10 @@ export function gait(moves: Moves, who: Frame, floor: (x: number, z: number, y: 
           }
           foot.off = [foot.at[0] - u, foot.at[1] - v];
           const far = Math.hypot(...foot.off);
-          const still = pace < 0.15;
-          if (far > (still ? 0.09 : 0.3) && (!still || feet[1 - side].step >= 1)) {
+          const waits = pace < 0.15;
+          if (far > (waits ? 0.09 : 0.3) && (!waits || feet[1 - side].step >= 1)) {
             foot.at = undefined;
-            if (still) Object.assign(foot, { step: 0, from: [...foot.off] });
+            if (waits) Object.assign(foot, { step: 0, from: [...foot.off] });
           }
         } else {
           foot.at = undefined;
@@ -157,27 +176,27 @@ export function gait(moves: Moves, who: Frame, floor: (x: number, z: number, y: 
         const spot: [number, number] = [u + foot.off[0] * share, v + foot.off[1] * share];
         // A foot in the air rises before the step that it goes to.
         const reach = down ? 0 : 0.12 + pace * 0.04;
+        const sole = soleOn((x, z) => floor(x, z, to.y), ...spot, to.heading);
         const ground = Math.max(
-          floor(...spot, to.y),
+          sole.height,
           reach ? floor(spot[0] + c * reach, spot[1] - s * reach, to.y) : -Infinity,
         );
         const height = Math.max(to.y - 0.5, Math.min(to.y + 0.5, ground));
         foot.height ??= height;
         foot.height += (height - foot.height) * ease(height > foot.height ? 22 : 14, dt);
         const lifted = foot.step < 1 ? Math.sin(Math.PI * foot.step) * 0.055 : 0;
-        return { thigh, calf, ankle, toe, spot, py: py + lifted };
+        return { thigh, calf, ankle, toe, spot, py: py + lifted, sole };
       });
       if (!grounded) {
         base = to.y;
         for (const f of feet) f.height = to.y;
       } else {
-        const [p, q] = feet.map((f) => f.height!);
-        const rest = Math.min(p, q) * 0.62 + Math.max(p, q) * 0.38;
+        const rest = rests(feet[0].height!, feet[1].height!);
         base ??= rest;
         base += (rest - base) * ease(11, dt);
       }
       if (grounded)
-        wants.forEach(({ thigh, calf, ankle, spot, py }, side) => {
+        wants.forEach(({ thigh, calf, ankle, toe, spot, py, sole }, side) => {
           const dx = spot[0] - to.x,
             dz = spot[1] - to.z;
           reachFor(pose, own, [thigh, calf, ankle], [
@@ -185,6 +204,7 @@ export function gait(moves: Moves, who: Frame, floor: (x: number, z: number, y: 
             py + (feet[side].height! - base!) * share,
             dz * c + dx * s,
           ]);
+          layFoot(pose, [ankle, toe], sole, laidDown(py) * share);
         });
       if (air > 0.01) {
         // The legs are drawn up on the way up and stretch towards the ground.

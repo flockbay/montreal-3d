@@ -5,7 +5,7 @@
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import { areas, factsOf, settleIn } from "./app/villeray/place.ts";
+import { areas, factsOf, plotOf, settleIn } from "./app/villeray/place.ts";
 
 const slug = process.env.AREA ?? areas[0].slug;
 export { areas };
@@ -17,16 +17,18 @@ export const pilot = area === areas[0];
 export const files = process.env.FILES
   ? pathToFileURL(`${resolve(process.env.FILES)}/`)
   : new URL(`public${area.base}/`, import.meta.url);
+/** Where the page looks for them: a plot has its places in the frame of the first area. */
+const base = files.pathname.endsWith(`${plotOf(area).base}/`) ? plotOf(area).base : area.base;
 const missing = (error) => {
   if (error.code !== "ENOENT") throw error;
   return "null";
 };
 export const read = async (path) =>
-  JSON.parse(await readFile(new URL(path.slice(area.base.length + 1), files), "utf8").catch(missing)) ?? undefined;
+  JSON.parse(await readFile(new URL(path.slice(base.length + 1), files), "utf8").catch(missing)) ?? undefined;
 
 const problems = [],
   // A step of a build names in FACTS what it may know, so that nothing depends on what an earlier build left behind.
   told = process.env.FACTS?.split(" "),
   knows = (path) => !told || told.some((name) => path.endsWith(`/${name}.json`));
-await settleIn(await factsOf(area, async (path) => knows(path) && read(path).catch((error) => (problems.push(`${path}: ${error.message}`), undefined))));
+await settleIn(await factsOf(area, async (path) => knows(path) && read(path).catch((error) => (problems.push(`${path}: ${error.message}`), undefined)), base));
 if (problems.length) throw Error(problems.join("\n"));

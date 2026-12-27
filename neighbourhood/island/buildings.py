@@ -22,8 +22,10 @@ from scipy import ndimage
 from shapely import affinity
 
 from neighbourhood import city
+from neighbourhood.area import AREAS
 from neighbourhood.island import openmap
 from neighbourhood.island.frame import PARTS, WORK
+from neighbourhood.quarters import outlines as outlines_of_quarters, whole as whole_quarters
 
 OUT = WORK / "buildings.pickle"
 OUTLINES = WORK / "outlines.pickle"
@@ -33,7 +35,6 @@ CITY = "/vsizip/" + str(city.CITY)
 ROOFS = CITY + "/batiments_2d_2016_arrondissements.zip/CARTO-BAT-TOIT.shp"
 ROLL = CITY + "/uniteevaluationfonciere.zip"
 ROADS = [CITY + "/voi_chaussee_s_c22_shp.zip", CITY + "/voi_intersection_s_n12_shp.zip"]
-QUARTERS = city.CITY / "quartiers-sociologiques.geojson"
 
 # What a building looks like. The reader has the same list.
 KINDS = ["row", "house", "walkup", "tower", "offices", "shop", "works", "school", "church", "shed", "old", "part"]
@@ -143,9 +144,14 @@ def agglomeration():
 
 
 def quarters():
-    """The city's quarters by their number, from 1."""
-    rows = pyogrio.read_dataframe(QUARTERS).to_crs(2950).sort_values("id")
-    return rows["Q_sociologique"].tolist(), rows.geometry.values
+    """The city's quarters by their number, from 1. One that is built in several areas counts as so many, since they come and go one by one."""
+    found = dict(whole_quarters())
+    parts = {name: shape for name, shape in outlines_of_quarters().items() if name not in found}
+    built = {name.rsplit(" ", 1)[0] for name in parts if name in {a["quartier"] for a in AREAS.values()}}
+    for quarter in built:
+        del found[quarter]
+    found |= {name: shape for name, shape in parts.items() if name.rsplit(" ", 1)[0] in built}
+    return list(found), np.array(list(found.values()), object)
 
 
 def lots():

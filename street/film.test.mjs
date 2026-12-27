@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { WebGLRenderTarget } from "three";
-import { frameArea, fullCoverage, pacing, pixelRatio, sharpness } from "./app/villeray/film.ts";
+import { detailAt, frameArea, fullCoverage, pacing, pixelRatio, sharpness } from "./app/villeray/film.ts";
 
 test("a moving frame only clears and resolves its own part of the sheet", () => {
   const sheet = new WebGLRenderTarget(643, 1392, { samples: 4 });
@@ -120,4 +120,15 @@ test("a picture that stumbles at every third frame gives up sharpness, one at ev
   };
   assert.ok(drive(3) >= 4, String(drive(3)));
   assert.equal(drive(10), 0);
+});
+
+test("street detail follows the moving frame's pixels while still views retain fine lines", () => {
+  for (const [step, scale] of sharpness.entries()) {
+    assert.equal(detailAt(step, false, true), 0.2);
+    assert.equal(detailAt(step, true, false), 0.5);
+    const visible = detailAt(step, true, true) * scale;
+    assert.ok(visible >= 0.5 && visible <= 0.9);
+  }
+  assert.equal(detailAt(0, true, true), 0.5);
+  assert.ok(detailAt(8, true, true) > 1);
 });

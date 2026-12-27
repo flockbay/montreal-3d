@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cadence } from "./app/villeray/cadence.ts";
+import { cadence, frameCounter } from "./app/villeray/cadence.ts";
 import { pacing, sharpness } from "./app/villeray/film.ts";
 
 /**
@@ -92,4 +92,19 @@ test("a screen that already refreshes thirty times a second is not halved again"
 test("anything but a drive is drawn whenever it can be", () => {
   const beat = cadence();
   for (let i = 0; i < 100; i++) assert.ok(beat.due(1000 + i * 8.33, false));
+});
+
+test("the frame counter measures completed frames, including hitches, and forgets a pause", () => {
+  const sample = frameCounter();
+  for (let t = 0; t < 1000; t += 20) assert.equal(sample(t), undefined);
+  assert.deepEqual(sample(1000), { fps: 50, p95: 20 });
+  for (let t = 1100; t < 2000; t += 100) sample(t);
+  assert.deepEqual(sample(2000), { fps: 30, p95: 100 });
+  sample(null);
+  assert.equal(sample(50000), undefined);
+  for (let t = 50025; t < 51000; t += 25) sample(t);
+  assert.deepEqual(sample(51000), { fps: 40, p95: 25 });
+  for (let t = 51100; t < 56000; t += 100) sample(t);
+  assert.deepEqual(sample(56000), { fps: 10, p95: 100 });
+  assert.deepEqual(sample(58000), { fps: 31 / 5, p95: 100 });
 });

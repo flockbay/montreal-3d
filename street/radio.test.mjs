@@ -5,7 +5,7 @@ import { dial } from "./app/villeray/driving/radio/dial.ts";
 import { heedKnob, notches, onRadio, radio, turnRadio } from "./app/villeray/driving/radio/knob.ts";
 import { receiver } from "./app/villeray/driving/radio/receiver.ts";
 import { songOf } from "./app/villeray/driving/radio/song.ts";
-import { levelOf, stations } from "./app/villeray/driving/radio/stations.ts";
+import { anotherStation, levelOf, stations } from "./app/villeray/driving/radio/stations.ts";
 
 /** Time that only passes when told to. */
 function clock() {
@@ -254,6 +254,20 @@ test("a station fades in after the noise, and as loud as the others", async () =
   await time.pass(1500);
   assert.equal(it.state, "off");
   assert.ok(element.paused && !element.src, "nothing is fetched any more");
+});
+
+test("every car has its radio on another station, which plays only if the radio is on", async () => {
+  const last = stations.findIndex(({ id }) => id === "ckoi"),
+    seen = new Set();
+  for (let i = 0; i < 400; i++) seen.add(anotherStation(last, () => i / 400));
+  assert.ok(!seen.has(last));
+  assert.equal(seen.size, stations.length - 1);
+  const heard = hands({ at: 1, on: true });
+  heard.it.leftOn(4);
+  assert.deepEqual([heard.tuned, heard.it.at, heard.it.told], [[4], 4, true]);
+  const off = hands({ at: 1, on: false });
+  off.it.leftOn(4);
+  assert.deepEqual([off.tuned, off.it.at, off.it.told], [[], 4, false]);
 });
 
 test("a stream that fails gives way to the next, and a dead station has no signal", async () => {

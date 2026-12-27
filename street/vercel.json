@@ -1,9 +1,12 @@
 {
   "framework": null,
+  "installCommand": "npm ci --no-audit --no-fund",
+  "buildCommand": "sh publish.sh",
+  "outputDirectory": "out",
   "redirects": [
     {
       "source": "/walk.html",
-      "destination": "https://montreal3d.com/",
+      "destination": "https://montreal3d.org/",
       "permanent": false
     },
     {
@@ -14,7 +17,7 @@
           "value": "rue-drolet.vercel.app"
         }
       ],
-      "destination": "https://montreal3d.com/",
+      "destination": "https://montreal3d.org/",
       "permanent": false
     },
     {
@@ -25,7 +28,7 @@
           "value": "rue-drolet.vercel.app"
         }
       ],
-      "destination": "https://montreal3d.com/:path*",
+      "destination": "https://montreal3d.org/:path*",
       "permanent": false
     },
     {
@@ -36,7 +39,7 @@
           "value": "montreal3d.vercel.app"
         }
       ],
-      "destination": "https://montreal3d.com/",
+      "destination": "https://montreal3d.org/",
       "permanent": false
     },
     {
@@ -47,7 +50,7 @@
           "value": "montreal3d.vercel.app"
         }
       ],
-      "destination": "https://montreal3d.com/:path*",
+      "destination": "https://montreal3d.org/:path*",
       "permanent": false
     }
   ],

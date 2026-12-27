@@ -79,6 +79,15 @@ class HouseInsetTest(unittest.TestCase):
         outside = drawn([recess(2, 6, 3, 5.5)], balconies=[platform(2, 6, 3, 1.2)], upper_stairs=[stair])
         self.assertIn("flight", outside)
 
+    def test_stair_from_a_balcony_over_a_wide_recess_stands_before_the_front(self):
+        # Found on 167-171 Mozart Est, whose white stair comes down before a loggia as wide as the home.
+        stair = dict(level=py(3), head_x=px(4), foot_x=px(4.2), shape="straight")
+        below = recess(3, 5.4, 0, 2.6, 2, guarded=False)
+        plan = drawn([recess(2, 6, 3, 5.5), below], balconies=[platform(2, 6, 3, 1.2)], upper_stairs=[stair])
+        self.assertIn("flight", plan)
+        # Without a balcony to leave from, it climbs inside.
+        self.assertNotIn("flight", drawn([recess(2, 6, 3, 5.5), below], upper_stairs=[stair]))
+
     def test_door_beside_the_edge_slides_into_the_recess(self):
         door = opening("d", "solid_door", "entrance", 0.3, 1.2, 0, 2.1)
         plan = drawn([recess(0.4, 3, 0, 2.6, guarded=False)], openings=[door])

@@ -99,6 +99,40 @@ export function openGround(
   return found;
 }
 
+const shares = ["unknown", "hidden", "shared", "own"] as const;
+/** A detailed map, and the cells in which its ground gives way to that of the tiles. */
+type Giving = { heights: Heights; touched?: ReadonlySet<string> };
+/**
+ * For every cell of a tile, whether detailed maps hide it, or have a part of it, or leave it whole.
+ * Each is worked out once, when it is asked for or by `ready`, which stops after every few rows.
+ */
+export function sharedCells(maps: readonly Giving[], corner: Point, size: number, wide: number, deep: number) {
+  const known = new Uint8Array(wide * deep);
+  // The middles of the smallest cells in the corners of a larger one, and its own.
+  const spots = size === step ? [size / 2] : [step / 2, size / 2 + step / 2, size - step / 2];
+  function workOut(i: number, j: number) {
+    const x = corner[0] + i * size,
+      z = corner[1] + j * size;
+    let had = 0;
+    for (const a of spots) for (const b of spots) if (maps.some(({ heights }) => owns(heights, x + a, z + b))) had++;
+    if (!had) return 3;
+    if (had < spots.length ** 2) return 2;
+    const name = cellOf(size, x + size / 2, z + size / 2);
+    return maps.some(({ touched }) => touched?.has(name)) ? 2 : 1;
+  }
+  const at = (i: number, j: number) => shares[(known[j * wide + i] ||= workOut(i, j))];
+  return {
+    maps,
+    at,
+    *ready() {
+      for (let j = 0; j < deep; j++) {
+        for (let i = 0; i < wide; i++) at(i, j);
+        if (j % 4 === 3) yield;
+      }
+    },
+  };
+}
+
 /** A square of a tile, and the stretch of an index that draws something of it. */
 export type Stretch = [square: number, start: number, count: number];
 /** How the squares of a tile lie, and between which heights. */
@@ -157,6 +191,8 @@ type Up = {
   sharp: boolean;
   /** The squares of it that finer tiles draw. */
   replaced: Set<number>;
+  /** What the detailed maps leave of its ground. */
+  shared?: ReturnType<typeof sharedCells>;
 };
 const cell = 64;
 /**
@@ -230,23 +266,23 @@ export async function openCity(
     return x < u + w / 2 && x + wide > u - w / 2 && z < v + d / 2 && z + deep > v - d / 2;
   };
 
+  /** What the detailed maps leave of a tile's ground. It holds until one of them changes. */
+  function sharing(tile: Pick<Up, "kind" | "corner" | "shared">) {
+    const { cell: size, size: whole } = plans[tile.kind];
+    const maps = detailed.filter(({ heights }) => touches(heights, ...tile.corner, ...(whole as Point))).map(({ heights }): Giving => ({ heights, touched: rims.get(heights)?.touched }));
+    const before = tile.shared?.maps;
+    if (before?.length === maps.length && maps.every((one, k) => one.heights === before[k].heights && one.touched === before[k].touched)) return tile.shared!;
+    return (tile.shared = sharedCells(maps, tile.corner, size, whole[0] / size, whole[1] / size));
+  }
+
   /** Draws of a tile what neither a detailed part of the city nor a finer tile draws. */
   function arrange(tile: Up) {
     const { kind, corner, ground, shape, heights, level, replaced } = tile,
       plan: (typeof plans)[Kind] & { finer?: number } = plans[kind],
       size = plan.cell,
       [wide, deep] = plan.size.map((v) => v / size);
-    const maps = detailed.map((one) => one.heights).filter((one) => touches(one, ...corner, ...(plan.size as Point)));
-    /** Whether detailed ground gives way to that of the tile somewhere in a cell. */
-    const yields = (i: number, j: number) => maps.some((one) => rims.get(one)?.touched.has(cellOf(size, corner[0] + (i + 0.5) * size, corner[1] + (j + 0.5) * size)));
-    const has = (x: number, z: number) => maps.some((one) => owns(one, x, z));
-    // The middles of the smallest cells in the corners of a larger one, and its own.
-    const spots = size === step ? [size / 2] : [step / 2, size / 2 + step / 2, size - step / 2];
-    const shares = (i: number, j: number) => {
-      let own = 0;
-      for (const a of spots) for (const b of spots) if (has(corner[0] + i * size + a, corner[1] + j * size + b)) own++;
-      return own / spots.length ** 2;
-    };
+    const shared = sharing(tile),
+      maps = shared.maps.map(({ heights }) => heights);
     const stride = heights.length === (wide + 3) * (deep + 3) ? wide + 3 : wide + 1,
       rim = stride === wide + 3 ? 1 : 0;
     const places = (ground.geometry.attributes.position as T.InterleavedBufferAttribute).data,
@@ -269,9 +305,9 @@ export async function openCity(
     const stretches = openGround(shape, wide, deep, into.array as Uint16Array, replaced, (square) =>
       near(square)
         ? (i, j) => {
-            const own = shares(i, j);
-            if (own === 1 && !yields(i, j)) return true;
-            if (own || kind === "near")
+            const share = shared.at(i, j);
+            if (share === "hidden") return true;
+            if (share === "shared" || kind === "near")
               for (const a of [i, i + 1])
                 for (const b of [j, j + 1]) {
                   if (kind !== "near") {
@@ -489,7 +525,14 @@ export async function openCity(
     }
     await poised(tile.group);
     signal.throwIfAborted();
-    await breath().take();
+    const turn = breath();
+    await turn.take();
+    const shared = sharing(tile);
+    if (shared.maps.length)
+      for (const _ of shared.ready()) if (turn.due()) {
+        await turn.take();
+        signal.throwIfAborted();
+      }
     arrange(tile);
     up.set(key, tile);
     // Cars and lamps ask how high the ground is, which this tile knows from now on.
@@ -725,7 +768,7 @@ export async function openCity(
       return lettered.names;
     },
     /** Learns the streets and house numbers of the island, for whoever searches. */
-    learn: () => (learnt ??= fetch(folder + "/streets.bin", { signal }).then(unpacked).then((rows) => gazetteer(rows, placeAt.all))),
+    learn: () => (learnt ??= Promise.all(["streets", "sights"].map((name) => fetch(`${folder}/${name}.bin`, { signal }).then(unpacked))).then(([streets, sights]) => gazetteer(streets, placeAt.all, sights))),
     /** Whether something is still on its way. */
     waiting: () => opening > 0 || queue.length > 0,
     tiles: () => [...up.keys()],

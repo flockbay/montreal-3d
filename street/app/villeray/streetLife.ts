@@ -7,15 +7,20 @@ import type { Sky } from "./light";
 import type { Sight } from "./sight";
 import { inCar, clearing } from "./clearing";
 import type { Point } from "./geo";
+import { perhaps } from "./unpacked";
 import { contactShadows, type Contact } from "./contacts";
 import { carShade } from "./driving/shade";
 import type { Pile } from "./driving/pile";
+import { placeOf } from "./onfoot/seat";
 import type { Ride } from "./driving/ride";
 import type { Seat } from "./bustle/seats";
 import { breath, inTurns } from "./breath";
 import { mostFallen } from "./bustle/mishaps";
 import { gathered, usual, type Bustle, type StreetsHere } from "./bustle/bustle";
-import { bicycles } from "./bustle/bicycles";
+import { bicycles, type Ridden } from "./bustle/bicycles";
+import { mostOwn } from "./onfoot/bicyclist";
+import { busSigns } from "./bustle/busSigns";
+import { busLines, type BusLine, type LinesFile } from "./bustle/lines";
 import { blind, walkLeft } from "./bustle/lights";
 import type { Round } from "./bustle/traffic";
 import { leavesCentre, streetsAround } from "./bustle/trafficArea";
@@ -94,8 +99,10 @@ export function streetLife(
     beams = carLights(80, snow),
     lit = cityLamps(ground, sidewalkRise);
   beams.visible = false;
-  const bikesAbout = bicycles(most.bicycles + mostFallen);
+  const bikesAbout = bicycles(most.bicycles + mostFallen + mostOwn);
   bikesAbout.visible = false;
+  const signs = busSigns(phone ? 4 : 8);
+  signs.visible = false;
   beneath.visible = shade.visible = false;
   // Where a walker was set down, and what is kept out of that first picture.
   let landed: ReturnType<typeof clearing> | undefined;
@@ -144,12 +151,13 @@ export function streetLife(
   function touch(x: number, z: number) {
     contacts.visible = Boolean(cars) && view!.range < close * 1.6;
     if (!cars || !contacts.visible) return;
-    const now = [Math.round(x / 6), Math.round(z / 6), cars.stirs(), snow.value, flying.length, landed ? 1 : 0].join();
+    const now = [Math.round(x / 6), Math.round(z / 6), cars.stirs(), snow.value, flying.length, landed ? 1 : 0, came].join();
     if (now === touched) return;
     touched = now;
     const reach = phone ? 70 : 130;
     const strength = 1 - 0.3 * snow.value;
     contacts.set([
+      ...(gangs?.figures(x, z, reach * 0.6) ?? []).map((w): Contact => [w.x, w.y, w.z, w.heading, 0.2, 0.14, 0, 0, 0.55 * strength, 0.2]),
       ...cars.around(x, z, reach).map((c) => underCar(c, strength)),
       ...[...sides].flatMap((side) =>
         side.contacts().flatMap((feet) =>
@@ -169,7 +177,10 @@ export function streetLife(
   // Those who work in the streets, fetched when someone first comes near.
   let bodies: Promise<void> | undefined,
     workers: Crowd<Job> | undefined,
-    gangs: Crews | undefined;
+    gangs: Crews | undefined,
+    // How often some of them came or went, and the time by which they do.
+    came = 0,
+    oclock = 12;
   const sites = () => [...sides].flatMap((side) => side.yards?.sites() ?? []);
   /** Draws the crews near the eye, who only move while someone plays. */
   function gather() {
@@ -187,7 +198,9 @@ export function streetLife(
         signal.throwIfAborted();
         group.add((workers = made));
         gangs = crews(made.models, (x, z, raised) => (raised ? kerb : ground)(x, z));
+        gangs.keepHours(oclock, () => false);
         gangs.send(sites());
+        came++;
         gather();
         changed(false);
       })
@@ -223,6 +236,18 @@ export function streetLife(
   /** The streets that are being worked out, and whether they changed since that began. */
   let laying: Promise<void> | undefined,
     stale = false;
+  /** The ways of the city's bus lines, once someone plays. Without them buses go where they like. */
+  let lines: readonly BusLine[] | undefined;
+  const findLines = async () => {
+    try {
+      const file: LinesFile | undefined = await perhaps("/map/buses.bin", signal);
+      lines = file ? busLines(file) : [];
+    } catch (e) {
+      signal.throwIfAborted();
+      lines = [];
+      console.warn("Bus lines unavailable", e);
+    }
+  };
   /** Sets everyone on the streets as they are now, while the page goes on drawing. */
   function live() {
     stale = true;
@@ -244,8 +269,8 @@ export function streetLife(
   let centre = { x: Infinity, z: Infinity };
   function streetsHere(x: number, z: number) {
     const lives = [...sides].filter(({ life }) => life);
-    const all = <K extends Exclude<keyof StreetsHere, "beside">>(key: K) => lives.flatMap(({ life }) => life![key] as unknown[]) as unknown as StreetsHere[K];
-    const city: StreetsHere = { axes: all("axes"), signals: all("signals"), stops: all("stops"), crosswalks: all("crosswalks"), buses: all("buses"), islands: all("islands") };
+    const all = <K extends Exclude<keyof StreetsHere, "beside" | "lines">>(key: K) => lives.flatMap(({ life }) => life![key] as unknown[]) as unknown as StreetsHere[K];
+    const city: StreetsHere = { axes: all("axes"), signals: all("signals"), stops: all("stops"), crosswalks: all("crosswalks"), buses: all("buses"), islands: all("islands"), lines };
     const nothing = { takes: () => false, at: () => false, shut: () => false, barred: () => false };
     const works = together(lives.map(({ life, yards }) => ({ works: yards?.passing() ?? nothing, streets: life!.axes.length })));
     const local = streetsAround(city, works, x, z);
@@ -253,6 +278,7 @@ export function streetLife(
     return local;
   }
   async function lay() {
+    if (!lines) await findLines();
     while (stale) {
       stale = false;
       const { x, z } = last;
@@ -322,7 +348,7 @@ export function streetLife(
     if (!fetching) {
       fetching = carFleet(list, ground, snow, mirror, phone, crossings, signal);
       const made = await fetching;
-      const parts = [made, contacts, beneath, shade, bikesAbout, beams, lit];
+      const parts = [made, contacts, beneath, shade, bikesAbout, signs, beams, lit];
       await Promise.all(parts.map(poised));
       signal.throwIfAborted();
       group.add(...parts);
@@ -348,6 +374,7 @@ export function streetLife(
     star?.dispose();
     lamps?.dispose();
     bikesAbout.dispose();
+    signs.dispose();
     beams.dispose();
     lit.dispose();
   });
@@ -412,11 +439,12 @@ export function streetLife(
       x: number,
       z: number,
       range: number,
+      resolution = 1,
     ) {
       eye.copy(camera.position);
       camera.getWorldDirection(facing).setY(0).normalize();
       sight = seen;
-      enlarged = viewScale(render.domElement.height / render.getPixelRatio(), camera.fov);
+      enlarged = viewScale(render.domElement.height / render.getPixelRatio(), camera.fov, resolution);
       view = { eye, facing, x, z, range, lead: 0, landed };
       arrange();
     },
@@ -495,7 +523,7 @@ export function streetLife(
       }
       playing = true;
       about!.start(x, z, car);
-      lamps!.visible = bikesAbout.visible = beams.visible = true;
+      lamps!.visible = bikesAbout.visible = signs.visible = beams.visible = true;
       if (folk) folk.visible = true;
     },
     /** The recordings and the shape of the one whom the player moves, once they are there. */
@@ -549,7 +577,7 @@ export function streetLife(
       playing = false;
       about?.rest();
       cars!.steer(-1, []);
-      beneath.visible = shade.visible = bikesAbout.visible = beams.visible = false;
+      beneath.visible = shade.visible = bikesAbout.visible = signs.visible = beams.visible = false;
       aimBeams();
       lamps!.visible = false;
       cars!.open(-1, 0);
@@ -574,6 +602,8 @@ export function streetLife(
       who?: Person,
       /** What fell over and lies about. */
       lying: readonly Round[] = [],
+      /** The bicycles that the player rides or left somewhere. */
+      cycles: readonly Ridden[] = [],
     ) {
       for (const side of sides) side.flicker(dt);
       if (!cars || !about || !playing) return [];
@@ -605,7 +635,7 @@ export function streetLife(
       );
       const strength = 1 - 0.3 * snow.value;
       const figures = about.figures();
-      const riders = folk ? about.bicycles() : [];
+      const riders = [...(folk ? about.bicycles() : []), ...cycles];
       beneath.set([
         ...near.map((row) => underCar(row, strength)),
         ...figures.map(({ x, y, z, heading, move }) =>
@@ -621,10 +651,28 @@ export function streetLife(
             return [x + Math.sin(heading) * aside, y, z + Math.cos(heading) * aside, heading, 0.75, 0.3, 0, 0, 0.4 * strength, 0.25];
           }),
         ...(who && !who.within && !who.unseen
-          ? [[who.x, who.y, who.z, who.heading, 0.17, 0.13, 0, 0, 0.6 * strength, 0.2] as Contact]
+          ? [
+              (who.riding
+                ? [who.x, who.y, who.z, who.heading, 0.8, 0.02, 0, 0, 0.45 * strength, 0.16]
+                : [who.x, who.y, who.z, who.heading, 0.17, 0.13, 0, 0, 0.6 * strength, 0.2]) as Contact,
+            ]
           : []),
       ]);
-      folk?.draw(figures, about.dogs(), dt, eye, seen, sun);
+      // Beyond this nobody sees through the windows who drives.
+      const driven = [...about.driven()].flatMap((car) => {
+        const row = pile.awake.get(car)?.footing ?? fleet.row(car);
+        if (car === ride?.car || !cars!.itself(car) || Math.hypot(row[0] - eye.x, row[2] - eye.z) > (phone ? 30 : 55)) return [];
+        return [{ car, row, hips: placeOf(cars!.cabin(car)).hips }];
+      });
+      folk?.draw(figures, about.dogs(), driven, dt, eye, seen, sun, around?.level);
+      signs.show(
+        about
+          .buses()
+          .filter(({ car }) => cars!.itself(car))
+          .map(({ car, line }) => ({ row: pile.awake.get(car)?.footing ?? fleet.row(car), number: line?.number ?? "", name: line?.name ?? "En transit" }))
+          .filter(({ row }) => Math.hypot(row[0] - eye.x, row[2] - eye.z) < (phone ? 70 : 110))
+          .sort((a, b) => Math.hypot(a.row[0] - eye.x, a.row[2] - eye.z) - Math.hypot(b.row[0] - eye.x, b.row[2] - eye.z)),
+      );
       gangs?.advance(dt, ride?.me);
       gather();
       if (star) {
@@ -644,7 +692,7 @@ export function streetLife(
       };
       beams.draw([
         ...going.map((n) => carLit(ride && n === ride.car ? ride.footing : (pile.awake.get(n)?.footing ?? fleet.row(n)), n)),
-        ...riders.map(({ x, y, z, heading, slope }): Lit => ({ x, y, z, heading, slope, lean: 0, lamps: bicycleLamps, braking: false })),
+        ...riders.filter(({ idle }) => !idle).map(({ x, y, z, heading, slope }): Lit => ({ x, y, z, heading, slope, lean: 0, lamps: bicycleLamps, braking: false })),
       ]);
       aimBeams(own && carLit(own, ride!.car));
       lamps!.show(x, z, phone ? 85 : 125, about.clock());
@@ -656,6 +704,15 @@ export function streetLife(
     unlit: () => lit.waiting(),
     /** Fewer people and cars are about late at night. */
     keepHours(hour: number) {
+      oclock = hour;
+      // Crews are out of sight at some metres beyond where they are drawn.
+      const seen = (x: number, z: number) => Math.hypot(x - eye.x, z - eye.z) < workersFar && Boolean(sight?.sees(x, ground(x, z) + 1, z, 1));
+      if (gangs?.keepHours(hour, seen)) {
+        came++;
+        gather();
+        changed(false);
+      }
+      many.late = hour >= 22 || hour < 5;
       const share = abroad(hour);
       many.cars = Math.round(most.cars * share.cars);
       many.people = Math.round(most.people * share.people);

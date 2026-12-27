@@ -334,6 +334,22 @@ export function obstacles() {
     hold: (x: number, z: number, room: number) => roomAt(x, z, room, kneeHigh),
     /** How far a straight look goes before a wall ends it, as a share of its length. */
     sight: (from: Point, to: Point, onFoot = false) => look(from, to, (w) => overlooked(w[4]) || (onFoot && w[5] === true)),
+    /** Where the first post begins, or 1, that stands closer than `room` beside a straight look or a little behind its end. */
+    posts(from: Point, to: Point, room: number) {
+      const dx = to[0] - from[0],
+        dz = to[1] - from[1],
+        long = Math.hypot(dx, dz) || 1;
+      let first = 1;
+      for (const p of posts.get(key(Math.floor(from[0] / cell), Math.floor(from[1] / cell))) ?? none) {
+        const u = p[0] - from[0],
+          v = p[1] - from[1],
+          wide = p[2] + room;
+        if (Math.abs(u * dz - v * dx) > wide * long || overlooked(p[5]) || gone(p)) continue;
+        const begins = (u * dx + v * dz) / long - wide - room;
+        if (begins > 0) first = Math.min(first, begins / long);
+      }
+      return first;
+    },
     /** The same up to the first house, over everything that gives way or is climbed. */
     house: (from: Point, to: Point) => look(from, to, (w) => w[4] !== undefined || w[5] === true),
   };

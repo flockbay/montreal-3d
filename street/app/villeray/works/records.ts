@@ -168,17 +168,17 @@ export function tradeOf({ reason, by }: Pick<Permit, "reason" | "by">): { trade:
   return { trade: likely ?? "other", guessed: Boolean(likely) };
 }
 
-export const plainly: Record<Trade, string> = {
-  sewer: "Digging up a sewer or water main",
-  inspection: "Inspecting and cleaning the sewer",
-  sidewalk: "Rebuilding the sidewalk",
-  paving: "Repairing the road surface",
-  gas: "Work on a gas main",
-  cable: "Work on underground cables",
-  drilling: "Drilling to test the soil",
-  excavation: "Building work with excavation",
-  building: "Building work beside the street",
-  roof: "Roof work",
-  moving: "Moving",
-  other: "Street works",
+export const plainly: Record<Trade, [fr: string, en: string]> = {
+  sewer: ["Travaux sur une conduite d’eau ou d’égout", "Digging up a sewer or water main"],
+  inspection: ["Inspection et nettoyage des égouts", "Inspecting and cleaning the sewer"],
+  sidewalk: ["Réfection du trottoir", "Rebuilding the sidewalk"],
+  paving: ["Réfection de la chaussée", "Repairing the road surface"],
+  gas: ["Travaux sur une conduite de gaz", "Work on a gas main"],
+  cable: ["Travaux sur des câbles souterrains", "Work on underground cables"],
+  drilling: ["Forage pour analyser le sol", "Drilling to test the soil"],
+  excavation: ["Construction avec excavation", "Building work with excavation"],
+  building: ["Travaux en bordure de rue", "Building work beside the street"],
+  roof: ["Travaux de toiture", "Roof work"],
+  moving: ["Déménagement", "Moving"],
+  other: ["Travaux de voirie", "Street works"],
 };

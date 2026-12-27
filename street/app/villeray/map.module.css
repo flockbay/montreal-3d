@@ -689,7 +689,8 @@
   gap: 8px;
   background: #dbe7da;
 }
-.map > .radio {
+.map > .radio,
+.map > .chart {
   position: fixed;
   right: 24px;
   bottom: max(92px, calc(68px + env(safe-area-inset-bottom)));
@@ -701,7 +702,14 @@
   color: var(--ink);
   box-shadow: 0 4px 18px #1f302733;
 }
-.map > .radio:hover {
+.map > .chart {
+  bottom: max(150px, calc(126px + env(safe-area-inset-bottom)));
+}
+.map > .chart[data-alone="true"] {
+  bottom: max(92px, calc(68px + env(safe-area-inset-bottom)));
+}
+.map > .radio:hover,
+.map > .chart:hover {
   background: #dbe7da;
 }
 .keys {
@@ -1004,6 +1012,11 @@
     right: max(14px, env(safe-area-inset-right));
     bottom: calc(max(20px, env(safe-area-inset-bottom)) + 220px);
   }
+  .map > .chart,
+  .map > .chart[data-alone="true"] {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 276px);
+  }
   .dash .halt {
     display: flex;
   }
@@ -1130,6 +1143,10 @@
 @media (pointer: coarse) and (orientation: landscape) {
   .map > .radio {
     bottom: calc(max(20px, env(safe-area-inset-bottom)) + 130px);
+  }
+  .map > .chart,
+  .map > .chart[data-alone="true"] {
+    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 186px);
   }
   .dash[data-pad="false"] {
     bottom: max(20px, env(safe-area-inset-bottom));

@@ -195,11 +195,16 @@ class Town:
         near = [(k, j) for k in np.arange(-4, 4.1, 0.25) for j in np.arange(-4, 4.1, 0.5)]
         far = [(k, j) for k in np.arange(-30, 31) for j in np.arange(-30, 31) if max(abs(k), abs(j)) > 4]
         standing = self.trees if seen else self.standing
-        for k, j in [*sorted(near, key=lambda s: math.hypot(*s)), *([] if seen else sorted(far, key=lambda s: math.hypot(*s)))]:
-            row = self.row(at + out * k + right_of(out) * j, out, corner, WALK)
-            ground = footprint({"x": row[0], "z": row[1], "heading": row[2], "docks": docks})
-            if ground.distance(self.road) > 0.2 and ground.distance(self.houses) > 1 and not ground.dwithin(standing, 0.3):
-                return row
+        spots = [*sorted(near, key=lambda s: math.hypot(*s)), *([] if seen else sorted(far, key=lambda s: math.hypot(*s)))]
+        # Where a crowded square has no room that way, the row turns.
+        for turn in (0,) if seen else (0, math.pi / 2, math.pi / 4, -math.pi / 4):
+            c, s = math.cos(turn), math.sin(turn)
+            way = np.array([out[0] * c - out[1] * s, out[0] * s + out[1] * c])
+            for k, j in spots:
+                row = self.row(at + way * k + right_of(way) * j, way, corner, WALK)
+                ground = footprint({"x": row[0], "z": row[1], "heading": row[2], "docks": docks})
+                if not (ground.dwithin(self.road, 0.2) or ground.dwithin(self.houses, 1) or ground.dwithin(standing, 0.3)):
+                    return row
         print("no free ground at", at)
         return self.row(at, out, corner, WALK)
 
@@ -274,9 +279,13 @@ def build(folder):
     return rows
 
 
+def save(rows):
+    OUT.write_text("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n]\n")
+
+
 if __name__ == "__main__":
     rows = build(Path(sys.argv[1]))
     for r in rows:
         del r["point"]
-    OUT.write_text("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n]\n")
+    save(rows)
     print(len(rows), "rows,", sum(r["summer"] for r in rows), "in summer,", sum(r["winter"] for r in rows), "in winter,", sum(r["docks"] for r in rows if r["summer"]), "docks")

@@ -168,6 +168,14 @@ export function dial({
       commit();
       linger(2600);
     }),
+    /** Someone else left it on this station, which plays if the radio is on. */
+    leftOn: act((station: number) => {
+      shut();
+      place = set = station;
+      if (!on) return;
+      tune(station);
+      tell();
+    }),
     flip: act(() => {
       flip();
       linger(2600);

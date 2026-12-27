@@ -1,3 +1,4 @@
+import { text } from "./locale.ts";
 import type { NamedStreet } from "./streetNames";
 import type { Point } from "./geo";
 export type Plate = {
@@ -39,6 +40,21 @@ export type Streets = {
   names: NamedStreet[];
   date: string;
 };
+const dividers = new Map([
+  ["Clôture", "Fence"],
+  ["Délinéateur", "Delineator posts"],
+  ["Mail", "Median"],
+  ["Non applicable", "Not applicable"],
+  ["Marquage au sol", "Pavement markings"],
+  ["Jersey", "Jersey barrier"],
+  ["Surélévation", "Raised lane"],
+  ["Stationnement", "Parked cars"],
+]);
+
+export function separator(name: string) {
+  return text(name, dividers.get(name) ?? name);
+}
+
 export function arrow(n: number) {
   return (
     ({ 0: "", 2: "←", 3: "→", 8: "↔" } as Record<number, string>)[n] ?? "?"

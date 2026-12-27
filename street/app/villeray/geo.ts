@@ -9,6 +9,8 @@ export type Face = {
   // The wall a corner home shows to its other street.
   side?: boolean;
   projected?: boolean;
+  /** A surveyed shop has its front before this wall. */
+  shop?: boolean;
   a: Point;
   b: Point;
   address: string;

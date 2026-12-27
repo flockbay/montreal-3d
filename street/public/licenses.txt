@@ -77,7 +77,7 @@ Wall colours, windows, doors and balconies are not observed. They follow from us
 
 Street furniture, road markings, back lanes and parked cars
 Placed from open data; every model, drawing and sign but the cars is original work.
-© OpenStreetMap contributors, ODbL 1.0: crossings, signals, stops, bicycle racks,
+© OpenStreetMap contributors, ODbL 1.0: billboards, crossings, signals, stops, bicycle racks,
 mail boxes, lanes, parking lots, and the plain streets around the district with their sidewalks.
 https://www.openstreetmap.org/copyright
 Ville de Montréal, CC BY 4.0: hydrants, storm drains, manholes, back lanes and
@@ -151,8 +151,8 @@ https://www.blenderkit.com/asset-gallery-detail/e8a58537-3114-4962-a5c5-60fdb034
 
 People, cyclists and dogs: Microsoft Rocketbox avatars and motions, MIT License. Forty people and
 two dogs, simplified, with smaller pictures, and Male_Adult_20, who gets out of the car. The captured
-motions of everyone (idle, walk, jog, sprint, talk, wait, phone, sit, in and out of a car, dust off,
-limp, scold, call, film, crouch) come from the same library. The riding pose, the gait of the dogs, the dyes of the clothes, the winter coats,
+motions of everyone (idle, walk, jog, sprint, talk, laugh, dance, wait, stretch, phone, sit, in and
+out of a car, dust off, limp, scold, call, film, crouch) come from the same library. The riding pose, the gait of the dogs, the dyes of the clothes, the winter coats,
 the hats and what people carry or push were made by this project.
 Copyright (c) 2020 Microsoft Corporation.
 https://github.com/microsoft/Microsoft-Rocketbox
@@ -413,3 +413,55 @@ Rythme (CFGL-FM, Cogeco Media): https://www.rythmefm.com, file from https://fr.w
 Radio Circulation (CKAC, Cogeco Media): https://www.radiocirculation.net
 CPAM (CJWI): https://cpam1410.com
 CJLO (CJLO, Concordia University): https://www.cjlo.com, file from https://en.wikipedia.org/wiki/CJLO
+
+Chain shops
+The logos on the signs of chain shops (/signs/chains.webp) are trademarks of their owners. They are
+shown only on the shops that the city's survey places there, and their owners neither made nor
+approved this site. Some have other colours or part of the logo alone, as on the real signs. The words
+beside a logo and the sign of Boustan are lettered by this project. The fronts are drawn by this
+project after photos of such shops on Wikimedia Commons, none of which is on this site.
+aw: public domain, https://commons.wikimedia.org/wiki/File:A%26W_Canada_Logo.svg
+banque-nationale: https://fr.wikipedia.org/wiki/Fichier:Banque_nationale_du_Canada_(logo).svg
+belle-province: public domain, https://commons.wikimedia.org/wiki/File:La_Belle_Province_logo.png
+bmo: public domain, https://commons.wikimedia.org/wiki/File:BMO_Logo.svg
+canadian-tire: CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Canadian_Tire_logo_2022.png
+cibc: public domain, https://en.wikipedia.org/wiki/File:CIBC_logo_2021.svg
+couche-tard: public domain, https://commons.wikimedia.org/wiki/File:Couche-Tard_Logo.svg
+desjardins: public domain, https://commons.wikimedia.org/wiki/File:Desjardins_Group_logo.svg
+dollarama: public domain, https://commons.wikimedia.org/wiki/File:Dollarama_logo.svg
+dominos: public domain, https://commons.wikimedia.org/wiki/File:Domino%27s_2025.svg
+familiprix: public domain, https://commons.wikimedia.org/wiki/File:Familiprix_logo.svg
+iga: public domain, https://commons.wikimedia.org/wiki/File:IGA_(Qu%C3%A9bec)_logo.svg
+jean-coutu: https://fr.wikipedia.org/wiki/Fichier:Logo_Jean_Coutu.svg
+kfc: https://fr.wikipedia.org/wiki/Fichier:Logo_PFK_(2018).webp
+maxi: public domain, https://commons.wikimedia.org/wiki/File:Maxi_(Canadian_supermarket)_logo.svg
+mcdonalds: public domain, https://commons.wikimedia.org/wiki/File:McDonald%27s_Golden_Arches.svg
+metro: public domain, https://commons.wikimedia.org/wiki/File:Metro_Inc._logo.svg
+pharmaprix: public domain, https://commons.wikimedia.org/wiki/File:Pharmaprix_logo.svg
+pizza-hut: public domain, https://commons.wikimedia.org/wiki/File:Pizza_Hut_2025.svg
+pizza-pizza: https://en.wikipedia.org/wiki/File:Pizza_Pizza_Logo.svg
+postes-canada: https://fr.wikipedia.org/wiki/Fichier:Logo_Postes_Canada.svg
+provigo: public domain, https://en.wikipedia.org/wiki/File:Provigo_logo.svg
+proxim: https://en.wikipedia.org/wiki/File:Proxim_logo.gif
+rbc: https://fr.wikipedia.org/wiki/Fichier:Logo_Banque_royale_du_Canada.svg
+rona: public domain, https://commons.wikimedia.org/wiki/File:Rona_logo.svg
+saq: https://fr.wikipedia.org/wiki/Fichier:SAQ_Logo.svg
+scotia: https://fr.wikipedia.org/wiki/Fichier:Banque_Scotia_(logo,_2019).svg
+sqdc: https://en.wikipedia.org/wiki/File:Sqdc-logo.png
+starbucks: https://en.wikipedia.org/wiki/File:Starbucks_Corporation_Logo_2011.svg
+subway: public domain, https://commons.wikimedia.org/wiki/File:Subway_2016_logo.svg
+super-c: https://en.wikipedia.org/wiki/File:Superc_grocery_logo.png
+td: public domain, https://commons.wikimedia.org/wiki/File:Toronto-Dominion_Bank_logo.svg
+thai-express: https://en.wikipedia.org/wiki/File:Thai_Express_(Canada)_logo.svg
+tim-hortons: public domain, https://commons.wikimedia.org/wiki/File:Tim_Hortons_Logo.svg
+uniprix: public domain, https://commons.wikimedia.org/wiki/File:Uniprix_logo.svg
+videotron: https://fr.wikipedia.org/wiki/Fichier:Vid%C3%A9otron_(logo).svg
+mondou: https://www.mondou.com
+sushi-shop: https://sushishop.com
+renaissance: https://renaissancequebec.ca
+
+Well-known shops
+The fronts and signs (/signs/emblems.webp) of 57 shops are drawn and lettered by this project after
+street photos of 2023 to 2026 by VdM and une_abeille on Mapillary, CC BY-SA 4.0. No photo is on this
+site. The names belong to the shops, which neither made nor approved this site.
+https://www.mapillary.com

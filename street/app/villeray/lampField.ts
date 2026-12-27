@@ -53,19 +53,21 @@ export function poolOf(along: number, ahead: number, up: number) {
   return low * low * (1 + (u * u + v * v) / (up * up)) ** -1.5 * (1 - far) ** 2;
 }
 
-/** Adds the flow of a lamp's light at a spot to `sum`: eastward, down and southward. */
-function shed(lamp: Lamp, x: number, z: number, sum: Float64Array) {
-  const { x: hx, z: hz, up } = headOf(lamp);
-  const dx = hx - x,
-    dz = hz - z;
-  if (dx * dx + dz * dz > reach * reach) return;
-  const c = Math.cos(lamp[2]),
+/** What adds the flow of a lamp's light at a spot to `sum`: eastward, down and southward. */
+function shedding(lamp: Lamp, sum: Float64Array) {
+  const { x: hx, z: hz, up } = headOf(lamp),
+    c = Math.cos(lamp[2]),
     s = -Math.sin(lamp[2]);
-  const pool = poolOf(dx * -s + dz * c, -(dx * c + dz * s), up);
-  // The lower the light comes in, the more of it falls on whatever stands upright.
-  sum[0] += (pool * dx) / (up - 1.5);
-  sum[1] += pool;
-  sum[2] += (pool * dz) / (up - 1.5);
+  return (x: number, z: number) => {
+    const dx = hx - x,
+      dz = hz - z;
+    if (dx * dx + dz * dz > reach * reach) return;
+    const pool = poolOf(dx * -s + dz * c, -(dx * c + dz * s), up);
+    // The lower the light comes in, the more of it falls on whatever stands upright.
+    sum[0] += (pool * dx) / (up - 1.5);
+    sum[1] += pool;
+    sum[2] += (pool * dz) / (up - 1.5);
+  };
 }
 function spread([x, z, heading, strength]: Spill, u: number, v: number, sum: Float64Array) {
   const dx = x - u,
@@ -139,7 +141,7 @@ export function lampField(
     stale.delete(`${i},${j}`);
     flow.fill(0);
     const all = [
-      ...lamps.filter((lamp) => !out.has(lamp)).map((lamp) => ({ ...headOf(lamp), room: reach, add: (x: number, z: number) => shed(lamp, x, z, sum) })),
+      ...lamps.filter((lamp) => !out.has(lamp)).map((lamp) => ({ ...headOf(lamp), room: reach, add: shedding(lamp, sum) })),
       ...[...fixed, ...spills].map((spill) => ({ x: spill[0], z: spill[1], room: spillReach, add: (x: number, z: number) => spread(spill, x, z, sum) })),
     ];
     for (const { x, z, room, add } of all) {
@@ -259,7 +261,8 @@ export function lampField(
         [across, along] = [dx, dz].map((step) => Math.ceil(step / 8)),
         total = new Float32Array(size * size * 3);
       for (const [n, lamp] of [...all].entries()) {
-        const { x, z } = headOf(lamp);
+        const { x, z } = headOf(lamp),
+          shed = shedding(lamp, sum);
         const c = (x - mx) / dx + size / 2,
           r = (z - mz) / dz + size / 2;
         for (let j = Math.max(0, Math.floor(r - reach / dz)); j <= Math.min(size - 1, r + reach / dz); j++)
@@ -267,7 +270,7 @@ export function lampField(
             sum.fill(0);
             for (let b = 0; b < along; b++)
               for (let a = 0; a < across; a++)
-                shed(lamp, mx + (i + (a + 0.5) / across - size / 2) * dx, mz + (j + (b + 0.5) / along - size / 2) * dz, sum);
+                shed(mx + (i + (a + 0.5) / across - size / 2) * dx, mz + (j + (b + 0.5) / along - size / 2) * dz);
             for (let k = 0; k < 3; k++) total[(j * size + i) * 3 + k] += sum[k] / (across * along);
           }
         if (n % 60 === 59) yield;

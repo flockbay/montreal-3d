@@ -151,7 +151,7 @@ export async function sharpen(texture: T.Texture, url: string, signal: AbortSign
 }
 
 /** Reads a picture away from the page's own thread. */
-async function unpackedPicture(url: string, flipped: boolean) {
+export async function unpackedPicture(url: string, flipped: boolean) {
   const file = await fetch(url);
   if (!file.ok) throw new Error(`${url} answered ${file.status}`);
   return createImageBitmap(await file.blob(), {

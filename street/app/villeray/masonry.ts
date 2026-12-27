@@ -549,7 +549,7 @@ export function masonry(
       }
       const kind = useOf({ ...b, use: f.use });
       if (kind === "school") make.school(wall, true);
-      else if (kind === "works") make.works(wall, true);
+      else if (kind === "works") make.works(wall, true, !f.shop);
       else if (kind === "shop") make.shop(wall, true);
       else if (kind === "tower") make.tower(wall);
       else if (kind === "shed") make.shed(wall, true);

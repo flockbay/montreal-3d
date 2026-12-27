@@ -1,4 +1,4 @@
-"""What places on the island are called: its boroughs and towns, its streets and their house numbers.
+"""What places on the island are called: its boroughs and towns, its streets and their house numbers, its parks and landmarks.
 
     python -m neighbourhood.island.places
 
@@ -7,6 +7,8 @@ pairs of how many squares follow and which name they carry (0 is water). `street
 for each street of a borough its name, the borough's number, its class, its lines and a few of its house
 numbers with where on it they are, enough to find the others between them. Lines and numbers count in metres, each
 from the one before it. Streets come from the city's Géobase, numbers from the lots of its property roll.
+`sights.bin` is gzip around JSON too: the name of each park and landmark, its borough's number, where it is and how
+many metres wide, from OpenStreetMap.
 """
 
 import gzip
@@ -20,7 +22,7 @@ import pandas as pd
 import pyogrio
 import shapely as sh
 
-from neighbourhood.island import buildings, land
+from neighbourhood.island import buildings, land, openmap
 from neighbourhood.island.frame import DRAFT, E, EAST, FAR, N, NORTH, SOUTH, WEST
 
 STEP = 64
@@ -86,6 +88,44 @@ def numbers():
     return pd.DataFrame({"street": [plain(n) for n in rows["NOM_RUE"]], "number": rows["number"].astype(int).to_numpy(), "x": middle[:, 0], "y": middle[:, 1]}).drop_duplicates(["street", "number"])
 
 
+# What people look for by name, by the tags of OpenStreetMap. Shops, schools and offices come and go too fast.
+SIGHTS = {
+    "leisure": {"park", "garden", "golf_course", "marina", "nature_reserve", "stadium", "sports_centre"},
+    "landuse": {"cemetery"},
+    "natural": {"wood", "beach"},
+    "amenity": {"place_of_worship", "library", "university", "hospital", "townhall", "theatre", "arts_centre", "marketplace", "community_centre"},
+    "tourism": {"museum", "attraction", "gallery", "viewpoint", "yes"},
+    "shop": {"mall"},
+    "aeroway": {"aerodrome"},
+}
+# A building this tall is a landmark whatever it is for.
+TALL = 60
+
+
+def is_sight(tags):
+    if "name" not in tags:
+        return False
+    tall = re.match(r"[\d.]+", tags.get("height", "")) or re.match(r"\d+", tags.get("building:levels", ""))
+    metres = float(tall[0]) * (1 if "height" in tags else 3) if tall else 0
+    return "historic" in tags or metres >= TALL or any(tags.get(key) in kinds for key, kinds in SIGHTS.items())
+
+
+def sights(tags, shapes, home):
+    """Rows of name, borough, x, z and width: the largest of those that share a name in a borough. `home` tells the borough of a point, 0 for none."""
+    found = {}
+    for tag, shape in zip(tags, shapes):
+        if not is_sight(tag):
+            continue
+        middle = shape.centroid if shape.contains(shape.centroid) else shape.representative_point()
+        where = home(middle)
+        # OpenStreetMap puts a second name behind a semicolon.
+        name = tag["name"].split(";")[0].strip()
+        wide = round(shape.area**0.5)
+        if where and wide > found.get((name, where), [0])[-1]:
+            found[name, where] = [name, where, round(middle.x - E), round(N - middle.y), wide]
+    return [found[key] for key in sorted(found)]
+
+
 def whole(values):
     """Metres, each from the one before."""
     return np.diff(np.round(np.asarray(values)).astype(int), axis=0, prepend=0).ravel().tolist()
@@ -134,6 +174,11 @@ def build():
         streets.append([name, int(where), int(np.bincount(axes["class"][members]).argmax()), [whole(p) for p in paths], lots])
     body = gzip.compress(json.dumps(streets, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0)
     (DRAFT / "streets.bin").write_bytes(body)
+    known = openmap.load()
+    rows = [(tag, shape) for kind in ("parks", "buildings", "yards", "squares", "water") for tag, shape in zip(*known[kind]) if is_sight(tag)]
+    named = sights(*zip(*rows), lambda point: int(next(iter(tree.query(point, predicate="within")), -1)) + 1)
+    (DRAFT / "sights.bin").write_bytes(gzip.compress(json.dumps(named, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0))
+    print(len(named), "parks and landmarks,", (DRAFT / "sights.bin").stat().st_size // 1000, "KB")
     print(len(names), "places,", (DRAFT / "places.json").stat().st_size // 1000, "KB;", len(streets), "streets,", sum(len(s[4]) // 3 for s in streets), "numbers kept of", matched, "matched among", len(found), "-", len(body) // 1000, "KB")
 
 

@@ -55,3 +55,16 @@ test("the iron fence of a church gives way between two posts and comes back", { 
   breaks.mend();
   assert.deepEqual([...mesh.geometry.attributes.position.array], before);
 });
+
+test("unloading a landmark releases its fence while another copy can still break", { skip: !pilot }, () => {
+  const fences = siteFences();
+  const build = () => new Mesh(carve(sites[site], 0, heights).geometry(), new Material());
+  const first = build(), second = build();
+  fences.watch(site, first);
+  fences.watch(site, second);
+  assert.equal(fences.breakables().samples[0].material, first.material);
+  first.geometry.dispose();
+  assert.equal(fences.breakables().samples[0].material, second.material);
+  second.geometry.dispose();
+  assert.equal(fences.breakables(), undefined);
+});

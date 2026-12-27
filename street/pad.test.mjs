@@ -83,6 +83,13 @@ test("the button in the middle of a bare DualSense is no arrow", () => {
   assert.deepEqual(it.read().presses, []);
 });
 
+test("the touchpad opens the map, however the browser counts it, and so does the view button of an Xbox", () => {
+  const read = (id, button, mapping) => pads(() => [pad(id, { mapping, down: { [button]: 1 } })]).read().presses;
+  assert.deepEqual(read(names.chrome ?? "DualSense", 17), ["map"]);
+  assert.deepEqual(read(names.firefox, 13, ""), ["map"]);
+  assert.deepEqual(read("Xbox Wireless Controller", 8), ["map"]);
+});
+
 test("a DualSense without a standard layout is read the way its cable tells it", () => {
   const axes = [0, 0, 0.9, 0, 0, -0.8, 0, 0, 0, 1.28];
   let down = {};

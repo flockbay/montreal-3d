@@ -19,6 +19,8 @@ export function boroughs({ names, corner, step, wide, runs }: Boroughs) {
 
 /** A row of `streets.bin`: name, number of its borough, class, lines and house numbers, in steps from one to the next. */
 export type StreetRow = [name: string, place: number, kind: number, lines: number[][], numbers: number[]];
+/** A row of `sights.bin`: a park or landmark, the number of its borough, where it is and how many metres wide. */
+export type SightRow = [name: string, place: number, x: number, z: number, wide: number];
 type Street = NamedStreet & { place: number; numbers: number[] };
 /** A place that was asked for, the borough it is in, and whether it is the street of that very name. */
 export type Found = Place & { where: string; asked: boolean };
@@ -66,8 +68,9 @@ const french = (words: string) =>
     .replace(/\s+(?:e|east)\.?$/i, " Est")
     .replace(/\s+(?:w|west|o)\.?$/i, " Ouest");
 
-/** Finds streets, house numbers and corners anywhere on the island. */
-export function gazetteer(rows: StreetRow[], names: string[]) {
+/** Finds streets, house numbers, corners, parks and landmarks anywhere on the island. */
+export function gazetteer(rows: StreetRow[], names: string[], sights: SightRow[] = []) {
+  const known = sights.map(([name, place, x, z, wide]) => ({ name, x, z, where: names[place - 1], scale: Math.min(900, Math.max(120, wide * 1.6)) }));
   const all = rows.map(([name, place, kind, lines, numbers]): Street => ({
     name,
     place,
@@ -82,7 +85,7 @@ export function gazetteer(rows: StreetRow[], names: string[]) {
   const places = names.map((_, n) => all.filter(({ place }) => place === n + 1));
   /**
    * What some words ask for, those close to `at` first. Houses and corners where `skips` says so are
-   * left out, since the detailed maps know them better.
+   * left out, and so are parks and landmarks, since the detailed maps know them better.
    */
   return (words: string, at: Point, skips: (x: number, z: number) => boolean = () => false, most = 8): Found[] => {
     // The "100e Avenue" is a street, "100a rue X" a house.
@@ -94,6 +97,7 @@ export function gazetteer(rows: StreetRow[], names: string[]) {
     if (corners.length) return near(corners.filter(unknown)).slice(0, most);
     const asked = french(street ?? words.trim());
     if (asked.length < 3) return [];
+    const spots = near(search(known, words, Infinity).filter(unknown)).map((one): Found => ({ ...one, asked: normalize(one.name) === normalize(words.trim()) }));
     const wanted = core(asked);
     const found = search(all, asked, Infinity).flatMap((one) => {
       const where = names[one.place - 1];
@@ -116,9 +120,13 @@ export function gazetteer(rows: StreetRow[], names: string[]) {
       seen.set(one.name, again + 1);
       return { one, again };
     });
-    return turns
+    const streets = turns
       .sort((a, b) => Number(b.one.same) - Number(a.one.same) || a.again - b.again)
       .slice(0, most)
       .map(({ one: { same, ...one } }): Found => ({ ...one, asked: same && !number }));
+    // One of that very name goes first, and the others leave room for the streets.
+    const named = spots.filter(({ asked }) => asked),
+      others = spots.filter(({ asked }) => !asked).slice(0, Math.max(4, most - streets.length));
+    return [...named, ...streets.slice(0, most - Math.min(others.length, 4)), ...others].slice(0, most);
   };
 }

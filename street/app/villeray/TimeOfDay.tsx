@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { clockFace } from "./hours";
+import { useText } from "./language";
 import type { Scene } from "./scene";
 import s from "./map.module.css";
 
@@ -21,10 +22,11 @@ function useClock(canvas: Canvas, scene: Scene | undefined) {
   return told;
 }
 export function Clock({ canvas, scene }: { canvas: Canvas; scene?: Scene }) {
+  const t = useText();
   const told = useClock(canvas, scene);
   return (
     told && (
-      <time className={s.clock} aria-label="Time in the streets">
+      <time className={s.clock} aria-label={t("Heure dans le jeu", "Time in the streets")}>
         {clockFace(told.hour)}
       </time>
     )
@@ -32,13 +34,14 @@ export function Clock({ canvas, scene }: { canvas: Canvas; scene?: Scene }) {
 }
 /** Picks an hour, and lets the clock run while someone plays or stops it. */
 export function TimeOfDay({ canvas, scene }: { canvas: Canvas; scene: Scene }) {
+  const t = useText();
   const told = useClock(canvas, scene);
   if (!told) return null;
   return (
     <div className={s.hours}>
       <label>
         <span>
-          Time of day <b>{clockFace(told.hour)}</b>
+          {t("Heure", "Time of day")} <b>{clockFace(told.hour)}</b>
         </span>
         <input
           type="range"
@@ -52,33 +55,34 @@ export function TimeOfDay({ canvas, scene }: { canvas: Canvas; scene: Scene }) {
       </label>
       <label>
         <input type="checkbox" checked={!told.still} onChange={() => scene.hour.hold(!told.still)} />
-        Time passes while you play
+        {t("Le temps passe pendant la partie", "Time passes while you play")}
       </label>
     </div>
   );
 }
 /** The same in the pause card, for fingers, keys and controllers. */
 export function PausedHour({ canvas, scene, sides, middle }: { canvas: Canvas; scene: Scene; sides: ReactNode; middle: ReactNode }) {
+  const t = useText();
   const told = useClock(canvas, scene);
   if (!told) return null;
   return (
     <div>
-      <dt>Time of day {sides}</dt>
-      <dd className={s.paces} role="group" aria-label="Time of day">
-        <button aria-label="An hour earlier" onClick={() => scene.hour.turn(-1)}>
+      <dt>{t("Heure", "Time of day")} {sides}</dt>
+      <dd className={s.paces} role="group" aria-label={t("Heure", "Time of day")}>
+        <button aria-label={t("Une heure plus tôt", "An hour earlier")} onClick={() => scene.hour.turn(-1)}>
           −
         </button>
         <b className={s.now}>{clockFace(told.hour)}</b>
-        <button aria-label="An hour later" onClick={() => scene.hour.turn(1)}>
+        <button aria-label={t("Une heure plus tard", "An hour later")} onClick={() => scene.hour.turn(1)}>
           +
         </button>
         <button
           role="switch"
-          aria-label="Time passes"
+          aria-label={t("Faire passer le temps", "Time passes")}
           aria-checked={!told.still}
           onClick={() => scene.hour.hold(!told.still)}
         >
-          {middle} {told.still ? "Stopped" : "Runs"}
+          {middle} {told.still ? t("En pause", "Stopped") : t("En marche", "Runs")}
         </button>
       </dd>
     </div>

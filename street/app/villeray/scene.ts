@@ -1,3 +1,4 @@
+import { text } from "./locale";
 import { tourFrames } from "./trial";
 import { addressOf, forget, keep, live, type Resumed, type Stance } from "./keepsake";
 import { seasonFrom, type Season } from "./seasons";
@@ -15,7 +16,7 @@ import { atOnce, chores } from "./chores";
 import { crossings } from "./crossings";
 import { trimmed } from "./lean";
 import { lighten, sender } from "./uploads";
-import { cadence, speck } from "./cadence";
+import { cadence, frameMeter, speck } from "./cadence";
 import { countsDown, facing as counting, leaning, turns } from "./depths";
 import { film, pixelRatio } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
@@ -52,6 +53,7 @@ import { turnBetween } from "./driving/springs";
 import type { Knock } from "./bustle/mishaps";
 import { floors } from "./onfoot/floors";
 import { flow, sights } from "./onfoot/over";
+import type { Cycle } from "./onfoot/bicyclist";
 import { player, type Player } from "./onfoot/player";
 import { takes } from "./onfoot/seat";
 import type { Box, Ways, Wish } from "./onfoot/stroll";
@@ -84,6 +86,8 @@ import { mainFace, framing, type Observation } from "./observations";
 export type Helmed = {
   device: Make | "keys";
   paused: boolean;
+  /** The simplified map lies over the still streets. */
+  charted: boolean;
   /** The browser plays no sound before a key, a click or a tap. */
   silent: boolean;
   /** The game is paused, and the car has been in a crash. */
@@ -92,9 +96,11 @@ export type Helmed = {
   sign: number;
   dead: boolean;
   gaze: Gaze;
-  /** The player goes on foot, and whether there is a car to get into. */
+  /** The player goes on foot, and what there is to get into or onto. */
   afoot: boolean;
-  offered: boolean;
+  offered: "" | "car" | "bicycle";
+  /** The player sits on a bicycle. */
+  riding: boolean;
 };
 /** The dials of the car: speed in metres per second, the gear and the share of the red line. */
 export type Dials = { pace: number; gear: number; revs: number };
@@ -328,6 +334,8 @@ export async function start(
     astern = 0,
     // The car that is offered to someone on foot, and when that was last looked at.
     offer: number | undefined,
+    // The bicycle that is offered instead, when that is closer.
+    cycle: Cycle | undefined,
     offered = 0,
     // What a thumb on the glass asks for on foot: aside, ahead and whether to sprint.
     stride: { aside: number; ahead: number; sprint: boolean } = { aside: 0, ahead: 0, sprint: false },
@@ -336,6 +344,7 @@ export async function start(
     // A thumb on the wheel, from -1 to the right to 1 to the left.
     thumb = 0,
     paused = false,
+    charted = false,
     lookingBack = false,
     trail: ReturnType<typeof whirl> | undefined,
     // What a car does to trees and shrubs.
@@ -377,26 +386,33 @@ export async function start(
   const helmed: Helmed = {
     device: "keys",
     paused: false,
+    charted: false,
     silent: false,
     hurt: false,
     sign: 0,
     dead: false,
     gaze: gazeNow(),
     afoot: false,
-    offered: false,
+    offered: "",
+    riding: false,
   };
+  /** Whether nobody has clicked, tapped or pressed a key yet, before which a browser plays nothing. A controller does not count. */
+  const untouched = () => navigator.userActivation?.hasBeenActive === false;
+  /** What someone on foot could take now. */
+  const offering = () => (!foot || foot.doing || foot.riding ? "" : cycle ? "bicycle" : offer !== undefined ? "car" : "");
   /** Tells the page which signs to show, when that changes. */
   function tellHelm(device = helmed.device) {
     helmed.device = device;
     helmed.paused = paused;
+    helmed.charted = charted;
     helmed.hurt = paused && Boolean(wheel && life.street()?.fleet.marks?.harm(wheel.at.car));
     helmed.sign = wheel?.at.sign ?? 0;
     helmed.dead = wheel?.at.dead ?? false;
     helmed.gaze = gazeNow();
     helmed.afoot = Boolean(foot);
-    helmed.offered = Boolean(foot && !foot.doing) && offer !== undefined;
-    helmed.silent =
-      device !== "keys" && navigator.userActivation?.hasBeenActive === false;
+    helmed.offered = offering();
+    helmed.riding = Boolean(foot?.riding);
+    helmed.silent = device !== "keys" && (untouched() || Boolean(wheel?.sound.held));
     const now = JSON.stringify(helmed);
     if (now === told) return;
     told = now;
@@ -430,10 +446,16 @@ export async function start(
         canvas.dispatchEvent(new Event("depart"));
       return;
     }
-    if (hands.busy) tellHelm(hands.make);
+    if (hands.busy) {
+      if (wheel?.mute && !untouched()) speak();
+      tellHelm(hands.make);
+    }
     tuneBy(hands);
     for (const press of hands.presses)
-      if (press === "door") {
+      if (press === "map" && me()) chart(!charted);
+      else if (charted) {
+        if (press === "circle" || press === "pause") chart(false);
+      } else if (press === "door") {
         if (paused) pause(false);
         else if (me()) door();
         else void drive(walking ? 6 : 60);
@@ -455,7 +477,7 @@ export async function start(
         gaze({ flipped: !gazeNow().flipped });
       else if (paused && press === "back") hour.hold(!day.clock.still);
     // While the streets stand still, the pedals turn the clock.
-    const pressed = pedalled(paused ? hands.gas - hands.brake : 0);
+    const pressed = pedalled(paused && !charted ? hands.gas - hands.brake : 0);
     if (pressed) hour.turn(pressed === "next" ? 1 : -1);
     if (hands.busy || had?.busy) turn();
   }
@@ -659,7 +681,7 @@ export async function start(
     const at = me() ?? (walking ? camera.position : undefined);
     if (!city || !at) return;
     const ends = [-8, 8].some((d) => !city!.on(at.x + d, at.z) || !city!.on(at.x, at.z + d));
-    if (ends && !atTheEnd) notice("The map ends here for now");
+    if (ends && !atTheEnd) notice(text("La carte s’arrête ici pour l’instant", "The map ends here for now"));
     atTheEnd = ends;
   }
   // The parts that are on their way, and the one that someone wants to visit.
@@ -871,6 +893,7 @@ export async function start(
   // How long the page worked on the last frame, in milliseconds.
   let busy = 0;
   const beat = cadence();
+  const meter = params.get("fps") === "1" ? frameMeter(canvas, signal) : undefined;
   const stir = speck(canvas, signal);
   function draw(time: number) {
     const began = performance.now();
@@ -1000,7 +1023,7 @@ export async function start(
     stood.copy(camera.position);
     faced.copy(camera.quaternion);
     // A view that comes to rest gets back the parts a moving one can spare.
-    const share = dirty ? 0.5 : 0.2,
+    const share = lens.detail(dirty, Boolean(wheel || foot)),
       settled = share !== fineness.share;
     fineness.share = share;
     const pixel = (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) / render.domElement.height;
@@ -1011,7 +1034,7 @@ export async function start(
     if (dirty) {
       // The fronts and the street are dressed in turns, each within a frame.
       if (!arrived) {
-        life.follow(camera, sight, t.x, t.z, r);
+        life.follow(camera, sight, t.x, t.z, r, wheel || foot ? lens.resolution : 1);
         for (const { lanes } of up) lanes.follow(t.x, t.z, r);
         // What stands on the street is built in the time a frame can spare.
         // A frame that sorts the view anew has none, unless that goes on for long.
@@ -1070,6 +1093,7 @@ export async function start(
       else proceed();
     }
     canvas.dataset.frames = String(lens.taken);
+    meter?.(whole && !atMenu && !paused && Boolean(wheel || foot));
     const waiting =
       up.some(({ architecture, blocks }) => architecture.waiting() || blocks.waiting(90)) || work.waiting();
     // Something missing right beside the viewer is worth telling apart.
@@ -1185,12 +1209,13 @@ export async function start(
     embers!.drift(dt);
     debris!.advance(dt, x, z, wheel?.at);
     crumble(dt);
+    walker?.tend(dt);
     for (let i = 0; i < pile!.clashing; i++) {
       const clash = pile!.clashes[i];
       if (clash.a !== wheel?.at.car && clash.b !== wheel?.at.car) heard?.clash(clash, clash.hard);
     }
     if (!wheel && timber?.advance(dt)) light.renew();
-    const honks = life.advance(dt, wheel?.at, x, z, sight, light, pile!, here(), wreck!.lying());
+    const honks = life.advance(dt, wheel?.at, x, z, sight, light, pile!, here(), wreck!.lying(), walker?.cycles());
     for (const by of honks) heard?.honk(by);
     for (const knock of life.knocks()) feel(knock);
     heard?.around(dt, { x: camera.position.x, z: camera.position.z, yaw }, {
@@ -1220,9 +1245,8 @@ export async function start(
   /** The player as others see them, once their shape is there. */
   function here() {
     if (foot) return foot.person;
-    if (!wheel || !walker) return;
-    const at = walker.drive(wheel.at.car, wheel.at.me.steer);
-    at.unseen = wheel.at.camera.view === "bonnet" && !joining;
+    const at = wheel && rouse()?.drive(wheel.at.car, wheel.at.me.steer);
+    if (at) at.unseen = wheel!.at.camera.view === "bonnet" && !joining;
     return at;
   }
   const treads = floors((x, z) => roads!.level(x, z));
@@ -1251,7 +1275,7 @@ export async function start(
       star.moves,
       star.shape,
       ways,
-      { clear: roads!.solid.hold, sight: (from, to) => roads!.solid.sight(from, to, true), open: treads.open },
+      { sight: (from, to) => roads!.solid.sight(from, to, true), posts: roads!.solid.posts, open: treads.open },
       {
         fleet,
         cabin: life.cabin,
@@ -1262,6 +1286,7 @@ export async function start(
         },
       },
       (x, z) => roads!.level(x, z),
+      (x, z, reach) => up.flatMap((q) => q.cycles(x, z, reach)),
     ));
   }
   /** What the hands ask of someone on foot. */
@@ -1270,10 +1295,13 @@ export async function start(
     const [across, down] = hands ? strolled(hands) : [0, 0];
     const ahead = key("w", "arrowup") - key("s", "arrowdown") - down + stride.ahead,
       right = key("d", "arrowright") - key("a", "arrowleft") + across + stride.aside;
+    const one = (v: number) => T.MathUtils.clamp(v, -1, 1);
     return {
       way: way + Math.atan2(-right, ahead),
       push: Math.min(1, Math.hypot(ahead, right)),
       sprint: keys.has("shift") || Boolean(hands?.sprint) || stride.sprint,
+      ahead: one(ahead + (hands ? hands.gas - hands.brake : 0)),
+      aside: one(hands ? curved(right) : right),
     };
   }
   /** One frame on foot. */
@@ -1314,17 +1342,25 @@ export async function start(
       if (!who.doing && (offered += dt) > 0.15) {
         offered = 0;
         offer = who.near();
+        // Whatever is closest is meant.
+        cycle = who.cycleNear(offer === undefined ? 2 : 1.3);
       }
-      if (helmed.offered !== (offer !== undefined && !who.doing)) tellHelm();
+      if (helmed.offered !== offering() || helmed.riding !== who.riding) tellHelm();
     }
     turn();
   }
-  /** What someone at a door does: gets out of the car, or into the one at hand. */
+  /** What someone at a door does: gets out of the car or off the bicycle, or takes the one at hand. */
   function door() {
     if (paused) return;
     if (wheel) return getOut();
+    if (foot?.riding) return void foot.dismount();
     if (!foot || foot.doing) return;
-    // Without one at hand it is the nearest a few steps away.
+    // Without anything at hand it is the nearest a few steps away.
+    if (!cycle && offer === undefined && foot.near(5) === undefined) cycle = foot.cycleNear(5);
+    if (cycle && foot.mount(cycle)) {
+      cycle = undefined;
+      return tellHelm();
+    }
     if (offer === undefined || (life.street()?.fleet.marks?.harm(offer)?.faults.engine ?? 0) >= 1) offer = foot.near(5);
     if (offer !== undefined && foot.enter(offer)) life.halt(offer);
   }
@@ -1418,6 +1454,7 @@ export async function start(
   function pause(on: boolean) {
     if (!me() || paused === on) return;
     paused = on;
+    if (!on) charted = false;
     turnRadio("close");
     keys.clear();
     motors.stop();
@@ -1425,6 +1462,14 @@ export async function start(
     (wheel?.sound ?? heard)?.pause(on);
     tellHelm();
     turn();
+  }
+  /** Opens the simplified map over the still streets, or closes it and goes on. */
+  function chart(on: boolean) {
+    if (!me() || charted === on) return;
+    if (!on) return pause(false);
+    charted = true;
+    if (paused) tellHelm();
+    else pause(true);
   }
   /** Makes the car at hand whole, and drives on. */
   function repair() {
@@ -1455,7 +1500,7 @@ export async function start(
     if (wheel.mute) Object.assign(wheel, { sound: (heard ??= carSound()), mute: false });
     else wheel.sound.wake();
   }
-  for (const act of ["pointerdown", "pointerup", "keydown"])
+  for (const act of ["pointerdown", "pointerup", "click", "keydown"])
     window.addEventListener(act, speak, { capture: true, passive: true, signal });
   let equipped: Promise<void> | undefined;
   /** Readies what a car can meet and break, a little at a time. */
@@ -1479,8 +1524,14 @@ export async function start(
     gatherBreakables();
     changed = true;
   }
-  /** Readies the streets of a part of the city for someone who plays. */
+  const entered = new WeakMap<Quarter, Promise<void>>();
+  /** Readies the streets of a part of the city for someone who plays, once. Before there is anything to break, `equip` still has all of them ahead. */
   async function enterPart(part: Quarter) {
+    if (!wreck) return;
+    if (!entered.has(part)) entered.set(part, readyPart(part));
+    await entered.get(part);
+  }
+  async function readyPart(part: Quarter) {
     const { fleet } = life.street()!;
     // There are as many trees to ask for as cars, so the cars are sorted by the square they stand in.
     const cars = bySquare(fleet.nearby(0, 0, Infinity), (n) => [fleet.row(n)[0], fleet.row(n)[2]]),
@@ -1577,13 +1628,14 @@ export async function start(
   /** Someone is at the wheel of a car from now on. */
   function sit(car: number, sound: CarSound, mute: boolean) {
     const street = life.street()!;
-    foot = offer = undefined;
+    radio.cars++;
+    foot = offer = cycle = undefined;
     stopping = 0;
     navigation.cancel();
     // At the start of a visit someone may already hold a key.
     if (!opening) keys.clear();
     forward = thumb = 0;
-    paused = false;
+    paused = charted = false;
     trail!.lift();
     brace(street);
     walking = true;
@@ -1624,8 +1676,8 @@ export async function start(
   function goHome() {
     leaveCar();
     if (foot) {
-      foot = offer = undefined;
-      paused = false;
+      foot = offer = cycle = undefined;
+      paused = charted = false;
       lens.look.follow(undefined);
       life.open(-1, 0);
       tellHelm();
@@ -1638,6 +1690,7 @@ export async function start(
     if (timber?.stand()) light.renew();
     if (!life.playing()) return;
     pile?.end();
+    walker?.tidy();
     life.hush();
     trail?.clear();
     embers?.clear();
@@ -1715,7 +1768,7 @@ export async function start(
     turn();
   }
   function inspect(p: Pole) {
-    select({ x: p.x, z: p.z, name: "Pole " + p.id, pole: p });
+    select({ x: p.x, z: p.z, name: text("Poteau ", "Pole ") + p.id, pole: p });
   }
   function focusPole(p: Pole) {
     orbit.minDistance = 4;
@@ -2068,6 +2121,11 @@ export async function start(
         if (!e.repeat) pause(!paused);
         return;
       }
+      if (me() && key === "m") {
+        if (!e.repeat) chart(!charted);
+        return;
+      }
+      if (charted) return;
       if (key === "t") return hour.turn(e.shiftKey ? -1 : 1);
       if (paused) return;
       if (me() && key === "v") {
@@ -2176,7 +2234,10 @@ export async function start(
     if (visited !== to.slug || signal.aborted) return;
     visited = undefined;
     const found = part && sought(part, words);
-    if (!found) return notice(`${words} is not on the map of ${to.name}`);
+    if (!found) return notice(text(
+      `« ${words} » est introuvable sur la carte de ${to.name}`,
+      `${words} is not on the map of ${to.name}`,
+    ));
     go(found);
   }
   if (seat) {
@@ -2280,6 +2341,10 @@ export async function start(
   opening = false;
   spare.share = 0.33;
   ready = true;
+  if (hasty) {
+    // Whoever touched the page while it loaded did so before there was a car to hear.
+    if (navigator.userActivation?.hasBeenActive) speak();
+  }
   document.fonts.ready.then(() => {
     stamps.clear();
     refresh();
@@ -2447,6 +2512,13 @@ export async function start(
     },
     jump: () => foot?.jump(),
     pause,
+    chart,
+    /** Where the player is and which way they look, and what they do with a controller now. */
+    whereabouts: () => {
+      const { x, z, heading } = me() ?? { ...target(), heading: yaw + Math.PI / 2 };
+      return { x, z, heading };
+    },
+    hands: () => hands,
     repair,
     gaze,
     hour,

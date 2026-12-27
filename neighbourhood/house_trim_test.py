@@ -54,6 +54,18 @@ class HouseTrimTest(unittest.TestCase):
         self.assertEqual(sorted(o[0] for o in plan["openings"]), ["glazed", "shop"])
         self.assertEqual(plan["shops"][0]["door"], [500, 600])
 
+    def test_a_shop_front_ends_where_the_door_of_the_homes_above_stands(self):
+        # Found on 6520 Boyer, whose clinic front was read over the entrance beside it.
+        shop = dict(box=[px(1), py(3), px(7), py(0)], pane_width=75, sill=py(0.6), door_left=px(4), door_right=px(5),
+                    door_recessed=False, frame="#222222", base="#333333", sign_top=None, sign_bottom=None, sign_color="#ffffff")
+        inside = [opening("s", "glass_door", "entrance", 4, 5, 0, 2.5), opening("w", "shop_window", "window", 2.4, 3.8, 0.6, 2.8)]
+        for door, left, right in ((opening("d", "glass_door", "entrance", 1.1, 2, 0, 2.4), 2, 7), (opening("d", "glass_door", "entrance", 5.9, 6.8, 0, 2.4), 1, 5.9)):
+            plan, _ = drawn(dict(shops=[shop]), openings=[*inside, door])
+            self.assertEqual(sorted(o[0] for o in plan["openings"]), ["glazed", "shop"])
+            (front,) = (o for o in plan["openings"] if o[0] == "shop")
+            self.assertAlmostEqual(front[1], 200 + left * 100, delta=8)
+            self.assertAlmostEqual(front[3], 200 + right * 100, delta=8)
+
     def test_wall_between_the_windows_of_a_shop_front_is_kept(self):
         shop = dict(box=[px(1), py(3), px(7), py(0)], pane_width=75, sill=py(0.6), door_left=px(1), door_right=px(2),
                     door_recessed=False, frame="#222222", base="#444444", sign_top=None, sign_bottom=None, sign_color="#2244aa")

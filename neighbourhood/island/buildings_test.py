@@ -1,9 +1,21 @@
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import shapely as sh
 
 from neighbourhood.island import buildings as b
+
+
+class Quarters(unittest.TestCase):
+    def test_a_quarter_built_in_parts_counts_as_so_many_and_the_others_stay_whole(self):
+        whole = {"A": sh.box(0, 0, 4, 4), "B": sh.box(4, 0, 8, 4), "C": sh.box(8, 0, 12, 4)}
+        cut = {"A 1": sh.box(0, 0, 2, 4), "A 2": sh.box(2, 0, 4, 4), "B": whole["B"], "C 1": sh.box(8, 0, 10, 4), "C 2": sh.box(10, 0, 12, 4)}
+        listed = {"a-2": {"quartier": "A 2"}, "b": {"quartier": "B"}}
+        with patch.multiple(b, whole_quarters=lambda: whole, outlines_of_quarters=lambda: cut, AREAS=listed):
+            names, shapes = b.quarters()
+        self.assertEqual(names, ["B", "C", "A 1", "A 2"])
+        self.assertEqual(sh.area(shapes).tolist(), [16, 16, 8, 8])
 
 
 class Buildings(unittest.TestCase):

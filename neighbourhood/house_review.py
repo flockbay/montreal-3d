@@ -9,7 +9,7 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
-from neighbourhood import house_drawing, house_lane, house_reader, house_roofs
+from neighbourhood import house_drawing, house_lane, house_reader, house_roofs, house_strips
 from neighbourhood.blind_review import compile_mesh, photograph, save
 from neighbourhood.house_overlay import draw
 from neighbourhood.house_reader import MODEL, ask, choice, many, photos, picture, text, thing
@@ -59,7 +59,7 @@ def elevations(root, readings, lanes={}, shared={}, usual={}, yields={}):
     `shared` names the lot lines where the stair next door comes down too, `usual` how much wider the map
     makes the neighbours and `yields` the stairs of a home that the one next door draws. Returns the plans, the notes and each wall as drawn."""
     rows = json.loads((root / "input.json").read_bytes())
-    plans, notes, shapes = {}, {}, {}
+    plans, notes, shapes, stepped = {}, {}, {}, []
     groups = houses(rows)
     homes = {k: json.loads((root / k / "house.json").read_bytes()) for k in readings}
     homes = {k: house_lane.corrected({**h, "shared": shared.get(k, ()), "usual": usual.get(k, 1), "yields": yields.get(k, {})}, lanes.get(k, 1)) for k, h in homes.items()}
@@ -80,12 +80,21 @@ def elevations(root, readings, lanes={}, shared={}, usual={}, yields={}):
         for r in groups[key]:
             shapes[r["id"]] = house_drawing.extended(r, notes[key]["extended"])
             shapes |= cut(shapes[r["id"]], notes[key])
+        plans.update(walls)
+        stepped.append(key)
+
+    def seen(name):
+        """The colour of a mapped wall in the photo of its home."""
+        key = next(r.get("parent") or r["id"] for r in rows if r["id"] == name)
+        return house_strips.photographed(root / key, homes[key], readings[key], name)
+
+    house_strips.dress(rows, plans, shapes, seen)
+    for key in stepped:
         for left, right, step in joins(groups[key]):
             if step > 0.1:
-                close_return(walls[left], walls[right], 2, step * 100)
+                close_return(plans[left], plans[right], 2, step * 100)
             elif step < -0.1:
-                close_return(walls[right], walls[left], 0, -step * 100)
-        plans.update(walls)
+                close_return(plans[right], plans[left], 0, -step * 100)
     return plans, notes, shapes
 
 

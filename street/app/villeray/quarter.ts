@@ -1,3 +1,4 @@
+import { text } from "./locale";
 import * as T from "three";
 import { factsOf, goOut, type Plot } from "./place";
 import { mason } from "./mason";
@@ -28,6 +29,7 @@ import { visibleStores } from "./shops";
 import { shopStreet } from "./storefront";
 import type { Foliage } from "./foliage";
 import { planting } from "./gardens";
+import { siteSpruces } from "./landmarks";
 import { lettering as signLettering } from "./lettering";
 import { streetSide } from "./streetSide";
 import type { StreetLife } from "./streetLife";
@@ -40,6 +42,8 @@ import type { Sight } from "./sight";
 import type { Skyline } from "./skyline";
 import type { Crossings } from "./crossings";
 import { atOnce, type Chore, type Chores } from "./chores";
+import { adBoards } from "./ads";
+import { billboardPlan, billboards } from "./billboards";
 import { labelAnchors } from "./streetNames";
 import { tourFrames } from "./trial";
 import { cornersOf } from "./corners";
@@ -56,7 +60,7 @@ import { touched } from "./touch";
 import { letGoOf } from "./discard";
 
 /** Names of an area that its map does not have, and those to suggest. */
-export type Spots = { explore: Place[]; also: Place[]; about: string[] };
+export type Spots = { explore: Place[]; also: Place[]; about: string[]; aboutFr?: string[] };
 
 /** What the parts of the city are drawn with and what they have in common. */
 export type Stage = {
@@ -257,7 +261,7 @@ export async function quarter(
   const fitted = [...new Set(drawings.values())];
   const byName = tourFrames(fitted.filter((d) => !d.side));
   const activeShops = visibleStores(shops, fitted);
-  const { explore = [], also = [], about = [] } = spots ?? {};
+  const { explore = [], also = [], about = [], aboutFr = about } = spots ?? {};
   const rows = [...shops, ...places(data, drawings, also)];
   await pause();
   const cuts = town.town.cuts.map(({ axis, span }) => ({ axis: new T.Vector4(...axis), span: new T.Vector4(...span) }));
@@ -289,6 +293,7 @@ export async function quarter(
     { render, phone, signal, changed: renew, poised },
     (yardTrees ?? []).filter(([x, z]) => !onForecourt(x / 10, z / 10)),
     shown.season,
+    siteSpruces(models),
   ));
   architecture.grow(trees.shrub.shape, trees.shrub.leaves);
   await pause();
@@ -329,6 +334,7 @@ export async function quarter(
     data,
     [...fitted, ...lent],
     (every) => (every ? shops : activeShops),
+    borrowers,
     step,
     streets.poles,
     stage.sky,
@@ -402,6 +408,33 @@ export async function quarter(
         if (!signal.aborted) console.warn("Façade detail unavailable");
       });
   }
+  let ads: ReturnType<typeof billboards> | undefined;
+  /** Puts up the billboards, which nobody misses in the first picture. */
+  async function advertise() {
+    await Promise.all([begun, side.bikes]);
+    const [boards, known] = await Promise.all([
+      adBoards(phone, signal),
+      fetch("/ads/places.json", { signal }).then((file): Promise<Point[]> => file.json()),
+    ]);
+    signal.throwIfAborted();
+    const plan = billboardPlan(
+      known,
+      shops.map(({ shop: { a, b }, roof }) => ({ a, b, roof })),
+      side.life?.axes.map(([points]) => points) ?? [],
+      (x, z) => owns(data.heights, x, z),
+      (x, z) => !data.road.some((rings) => inside([x, z], rings)) && !over(x, z).some(({ b }) => inside([x, z], b.rings)),
+    );
+    const made = billboards(plan, boards, y);
+    for (const part of made.children) part.castShadow = part.receiveShadow = true;
+    await poised(made);
+    if (signal.aborted) return made.dispose();
+    group.add((ads = made));
+    made.posts.forEach((post) => roads?.post(post));
+    renew();
+  }
+  advertise().catch((error) => {
+    if (!signal.aborted) console.warn("No billboards", error);
+  });
   let close: (T.InstancedMesh & { approaches: Approach[] }) | undefined,
     poles: T.Group | undefined;
   // What comes and goes with the view keeps its materials: a new one would need its program made again.
@@ -486,7 +519,9 @@ export async function quarter(
     shops,
     rows,
     explore,
-    about,
+    get about() {
+      return text(aboutFr, about);
+    },
     names,
     drawings: byName,
     elevations,
@@ -604,6 +639,8 @@ export async function quarter(
 
     /** Where people can sit within so many metres. */
     seats: (x: number, z: number, room: number) => sat.filter((s) => Math.abs(s.x - x) < room && Math.abs(s.z - z) < room),
+    /** The bicycles that someone can take within so many metres. */
+    cycles: side.cycles,
     /** Has the stairs, porches and balconies around someone come, by the square of the yards they stand in. */
     climb(x: number, z: number, treads: ReturnType<typeof floors>) {
       for (const dx of [-30, 30])
@@ -665,6 +702,7 @@ export async function quarter(
         if (signal.aborted) return;
         if (height > 1.5 && own.under(x, z) !== "road" && !taken(x, z)) own.post([x, z, trunkOf(height), { index, girth, of: slug }]);
       }
+      ads?.posts.forEach(own.post);
       woods = lumber(trees, air, level, architecture.shrubs);
       loose = lightThings(side.life);
       side.wired(lanes);
@@ -700,6 +738,7 @@ export async function quarter(
       discard();
       goOut(slug);
       far?.water?.drain();
+      ads?.dispose();
       yield;
       trees.dispose();
       yield;

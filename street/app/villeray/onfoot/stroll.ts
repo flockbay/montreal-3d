@@ -17,7 +17,14 @@ export type Ways = {
   cars(x: number, z: number): readonly Box[];
 };
 /** What the player asks for: a direction, how hard, from 0 to 1, and whether to sprint. */
-export type Wish = { way: number; push: number; sprint: boolean };
+export type Wish = {
+  way: number;
+  push: number;
+  sprint: boolean;
+  /** The same as whoever rides takes it, from -1 to 1: the pedals or the brakes, and the bars to the right. */
+  ahead?: number;
+  aside?: number;
+};
 
 /** Metres a second at a walk, a jog and a sprint, for a grown person. */
 export const paces = { walk: 1.45, jog: 3.15, sprint: 5.9 };
@@ -36,6 +43,37 @@ export function paceFor({ push, sprint }: Wish) {
   return paces.walk + (paces.jog - paces.walk) * Math.min(1, (push - 0.55) / 0.3);
 }
 
+/**
+ * Takes something from one place of the ground to another one, around whatever is there. Nothing
+ * comes up a step that is higher than `climb`.
+ */
+export function passage(ways: Ways, girth: number, climb = Infinity) {
+  return (from: Point, to: Point, y: number, airborne = false): Point => {
+    // Whoever jumps comes over fences and bushes.
+    let [u, v] = airborne ? to : ways.hold(...to, girth);
+    for (const [cx, cz, way, long, wide] of ways.cars(u, v)) {
+      const c = Math.cos(way),
+        s = -Math.sin(way);
+      const a = (u - cx) * c + (v - cz) * s,
+        b = (v - cz) * c - (u - cx) * s;
+      const p = long + girth - Math.abs(a),
+        q = wide + girth - Math.abs(b);
+      if (p <= 0 || q <= 0) continue;
+      const [e, f] = q < p ? [0, Math.sign(b || 1) * q] : [Math.sign(a || 1) * p, 0];
+      u += c * e - s * f;
+      v += s * e + c * f;
+    }
+    const stands = (p: number, q: number) => {
+      if ((ways.shut(p, q) && !ways.shut(...from)) || ways.blocked(p, q, y)) return false;
+      const floor = ways.floor(p, q, y);
+      return floor <= y + climb && (airborne || floor > y - drop);
+    };
+    // Along whichever side is free.
+    const sides: Point[] = [[u, v], [u, from[1]], [from[0], v]];
+    return sides.find((side) => stands(...side)) ?? from;
+  };
+}
+
 /** Someone who walks and runs where the player wants, and never through a thing. */
 export function stroller(x: number, z: number, heading: number, ways: Ways) {
   const me = {
@@ -52,41 +90,10 @@ export function stroller(x: number, z: number, heading: number, ways: Ways) {
     turning: 0,
     /** How hard the last landing was, in metres per second, until it is asked. */
     landed: 0,
+    /** Rides a bicycle. */
+    astride: false,
   };
-  /** Moves by so much, around whatever is there. */
-  function go(dx: number, dz: number) {
-    const from: Point = [me.x, me.z];
-    let [u, v] = [me.x + dx, me.z + dz];
-    // Whoever jumps comes over fences and bushes.
-    if (!me.airborne) [u, v] = ways.hold(u, v, girth);
-    for (const [cx, cz, way, long, wide] of ways.cars(u, v)) {
-      const c = Math.cos(way),
-        s = -Math.sin(way);
-      const a = (u - cx) * c + (v - cz) * s,
-        b = (v - cz) * c - (u - cx) * s;
-      const p = long + girth - Math.abs(a),
-        q = wide + girth - Math.abs(b);
-      if (p <= 0 || q <= 0) continue;
-      const [e, f] = q < p ? [0, Math.sign(b || 1) * q] : [Math.sign(a || 1) * p, 0];
-      u += c * e - s * f;
-      v += s * e + c * f;
-    }
-    const stands = (p: number, q: number) =>
-      (!ways.shut(p, q) || ways.shut(...from)) &&
-      !ways.blocked(p, q, me.y) &&
-      (me.airborne || ways.floor(p, q, me.y) > me.y - drop);
-    // Along whichever side is free.
-    for (const [p, q] of [
-      [u, v],
-      [u, from[1]],
-      [from[0], v],
-    ])
-      if (stands(p, q)) {
-        me.x = p;
-        me.z = q;
-        break;
-      }
-  }
+  const pass = passage(ways, girth);
   return {
     me,
     /** Springs off the ground, if the feet are on it. */
@@ -115,7 +122,7 @@ export function stroller(x: number, z: number, heading: number, ways: Ways) {
       const [x, z] = [me.x, me.z];
       const c = Math.cos(me.heading),
         s = -Math.sin(me.heading);
-      for (let i = 0; i < steps; i++) go((c * far) / steps, (s * far) / steps);
+      for (let i = 0; i < steps; i++) [me.x, me.z] = pass([me.x, me.z], [me.x + (c * far) / steps, me.z + (s * far) / steps], me.y, me.airborne);
       // Whoever runs against a wall comes to a stop.
       if (dt > 0 && far > 0) {
         const done = Math.hypot(me.x - x, me.z - z) / dt;

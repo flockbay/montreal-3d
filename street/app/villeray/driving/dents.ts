@@ -1,5 +1,5 @@
 import { builds, type Build } from "./builds.ts";
-import { faultless, kerbed, wound, type Faults } from "./faults.ts";
+import { faultless, kerbed, rough, wound, type Faults } from "./faults.ts";
 
 /** How many points of a car are remembered along it, upwards and across. */
 export const grid = { long: 12, tall: 4, wide: 6 } as const;
@@ -165,7 +165,7 @@ export function dents(cars: number) {
     },
     /** A wheel goes over a kerb at so many metres per second. */
     kerb(car: number, wheel: number, pace: number, build: Build) {
-      if (Math.abs(pace) > 13) kerbed(record(car).harm.faults, wheel, pace, build);
+      if (Math.abs(pace) > rough) kerbed(record(car).harm.faults, wheel, pace, build);
     },
     /** Rubs off paint on a line along a side. */
     scrape(car: number, [long, half, tall]: Size, x0: number, z0: number, x1: number, z1: number, much: number) {

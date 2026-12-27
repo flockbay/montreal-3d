@@ -1,10 +1,12 @@
-import { reachFor, type Moves } from "../bustle/moves.ts";
+import type { Moves } from "../bustle/moves.ts";
 import type { Person, Shape } from "../bustle/folk.ts";
 import type { Bulk, Shot } from "../driving/follower.ts";
-import type { Blow, Obstacles } from "../bustle/tumble.ts";
+import type { Block, Blow, Obstacles } from "../bustle/tumble.ts";
 import type { Fleet } from "../driving/ride.ts";
 import { ease, turnBetween } from "../driving/springs.ts";
 import type { Point } from "../geo.ts";
+import { bicyclist, type Cycle } from "./bicyclist.ts";
+import { driver } from "./driver.ts";
 import { gait } from "./gait.ts";
 import { knocked, type Knocked } from "./knocked.ts";
 import { flow, overShoulder, type Clearing } from "./over.ts";
@@ -30,8 +32,17 @@ const at = ([x, , z, heading]: ArrayLike<number> & Iterable<number>, ahead: numb
 /** A car that goes faster than this does not let anyone in. */
 const rolling = 0.8;
 
-/** The one whom the player moves on foot, and who gets in and out of cars. */
-export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearing, doors: Doors, ground: (x: number, z: number) => number) {
+/** The one whom the player moves on foot and on a bicycle, and who gets in and out of cars. */
+export function player(
+  moves: Moves,
+  shape: Shape,
+  ways: Ways,
+  clearing: Clearing,
+  doors: Doors,
+  ground: (x: number, z: number) => number,
+  /** The bicycles that stand within so many metres. */
+  parked: (x: number, z: number, reach: number) => readonly Cycle[] = () => [],
+) {
   const { fleet } = doors;
   const body = gait(moves, shape, (x, z, y) => ways.floor(x, z, y));
   const acting = moves.pose();
@@ -45,6 +56,7 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
     flowing: ReturnType<typeof flow> | undefined,
     last: Shot | undefined,
     glance = 0;
+  const atWheel = driver(moves);
   const person: Person = {
     x: 0,
     y: 0,
@@ -98,17 +110,34 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
     camera.view = view;
     body.lift();
   }
+  const blocks = (x: number, z: number) =>
+    fleet.nearby(x, z, 7).map((car): Block => {
+      const [x, z, heading, long, wide] = boxOf(car),
+        [vx, vz] = doors.speed(car);
+      return { x, z, heading, long, wide, tall: fleet.heights?.[Math.floor(fleet.row(car)[4])], vx, vz };
+    });
   /** What stops the player who falls. */
   const world: Obstacles = {
     ground: (x, z) => ways.floor(x, z, walker.me.y),
     hold: ways.hold,
-    cars: () =>
-      fleet.nearby(walker.me.x, walker.me.z, 7).map((car) => {
-        const [x, z, heading, long, wide] = boxOf(car),
-          [vx, vz] = doors.speed(car);
-        return { x, z, heading, long, wide, tall: fleet.heights?.[Math.floor(fleet.row(car)[4])], vx, vz };
-      }),
+    cars: () => blocks(walker.me.x, walker.me.z),
   };
+  const cycle = bicyclist(moves, body.own, ways, parked, blocks);
+  /** Falls, from the saddle or from their feet. */
+  function fall(blow: Blow, before?: number) {
+    const { me } = walker,
+      rides = cycle.stage === "ride" || cycle.stage === "mount";
+    finish();
+    left = 0;
+    const { x, y, z, heading, pace } = me,
+      fast = before ?? pace;
+    const velocity = [Math.cos(heading) * fast, -Math.sin(heading) * fast] as const;
+    if (rides) cycle.drop(...(before === undefined ? ([blow.vx * 0.8, blow.vz * 0.8] as const) : ([velocity[0] * 0.2, velocity[1] * 0.2] as const)));
+    else if (cycle.stage) cycle.drop(0, 0);
+    me.astride = false;
+    fallen = knocked(moves, body.own, { x, y, z, heading }, velocity, blow, rides ? "rides" : "stands");
+    if (camera.view === "eyes") camera.view = "shoulder";
+  }
   function finish() {
     if (act && act.what !== "walk") doors.open(act.car, 0);
     act = undefined;
@@ -127,26 +156,41 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
     },
     /** What someone is about: getting out, on the way to a door, or getting in. */
     get doing() {
-      return fallen ? "fall" : act?.what;
+      return fallen ? "fall" : (act?.what ?? (cycle.stage === "ride" ? undefined : cycle.stage));
     },
     /** Is hit by a car. */
     fall(blow: Blow) {
-      if (fallen || (act && act.what !== "walk")) return;
-      const { me } = walker;
-      finish();
-      left = 0;
-      const { x, y, z, heading, pace } = me;
-      fallen = knocked(moves, body.own, { x, y, z, heading }, [Math.cos(heading) * pace, -Math.sin(heading) * pace], blow);
-      if (camera.view === "eyes") camera.view = "shoulder";
+      if (!fallen && (!act || act.what === "walk")) fall(blow);
     },
     /** Runs into someone with the shoulder. */
     bump() {
       walker.me.pace *= 0.45;
+      cycle.slow(0.45);
     },
+    /** Whether they sit in the saddle of a bicycle. */
+    get riding() {
+      return cycle.stage === "ride";
+    },
+    /** The bicycle that someone here could take, with its middle at most so many metres away. */
+    cycleNear: (reach: number) => (act || fallen || cycle.stage ? undefined : cycle.near(walker.me, reach)),
+    /** Walks to a bicycle and gets on it. */
+    mount(to: Cycle) {
+      if (act || fallen || cycle.stage) return false;
+      cycle.take(to);
+      return true;
+    },
+    /** Brakes, and gets off. */
+    dismount: () => cycle.leave(),
+    /** The bicycles that the player rides or left somewhere, to be drawn. */
+    cycles: cycle.cycles,
+    /** What those do that nobody holds, also while the player drives. */
+    tend: cycle.tend,
+    /** They go back to where they were taken. */
+    tidy: cycle.tidy,
     /** Whether anything still moves. */
     get moving() {
       const { me } = walker;
-      return Boolean(act || fallen || flowing || left || me.pace || me.airborne || camera.moving);
+      return Boolean(act || cycle.stage || fallen || flowing || left || me.pace || me.airborne || camera.moving);
     },
     /** Gets out of a car, seen from where its driver was. Says no when there is no room beside it. */
     leave(car: number, from: Shot, way: number) {
@@ -172,7 +216,7 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
     },
     /** The car that someone here could get into, with its side at most so many metres away. */
     near(reach = 2) {
-      if (act || fallen) return;
+      if (act || fallen || cycle.stage) return;
       const { me } = walker;
       let best: number | undefined,
         least = Infinity;
@@ -193,19 +237,21 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
     },
     /** Walks to the door of a car and gets in. */
     enter(car: number) {
-      const door = act || fallen ? undefined : doorOf(car);
+      const door = act || fallen || cycle.stage ? undefined : doorOf(car);
       if (!door) return false;
       act = { ...door, what: "walk", t: 0, before: 0 };
       return true;
     },
     jump() {
-      if (!act && !fallen) walker.jump();
+      if (cycle.stage) cycle.jump();
+      else if (!act && !fallen) walker.jump();
     },
     /** Goes on for a moment. Tells the camera, and the car once someone sits at its wheel. */
     advance(dt: number, wish: Wish, portrait: boolean, around: () => readonly Bulk[]): { shot: Shot; seated?: number; landed: number } {
       const { me } = walker;
       let seated: number | undefined;
-      let held: { pose: typeof acting; share: number } | undefined;
+      let held: { pose: typeof acting; share: number } | undefined,
+        grip = 0;
       if (act) act.t += dt;
       if (fallen) {
         const up = fallen.advance(dt, world, wish.push > 0.5);
@@ -255,6 +301,14 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
         }
         // The door falls shut behind whoever already walks away.
         else if (what === "leave" && share > 0.86 && wish.push > 0.2) act.t = Math.max(act.t, takes.leave * 0.98);
+      } else if (cycle.stage) {
+        const { pose, share, hold, thrown, stands } = cycle.advance(dt, wish, walker);
+        if (pose) held = { pose, share };
+        grip = hold;
+        if (thrown) {
+          const [c, s] = [Math.cos(me.heading), -Math.sin(me.heading)];
+          fall({ vx: c * thrown * 0.85, vz: s * thrown * 0.85, high: 0.9, up: 1.4 }, thrown);
+        } else if (stands) body.lift();
       } else {
         walker.advance(dt, wish);
         if (left) {
@@ -267,15 +321,17 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
         body.land(landed);
         me.landed = 0;
       }
-      Object.assign(person, body.advance(dt, me, held), { within: false });
+      const astride = me.astride && !fallen;
+      Object.assign(person, body.advance(dt, astride ? { ...me, pace: 0, turning: 0, airborne: false } : me, held), { within: false, riding: astride });
+      if (grip) cycle.grip(body.pose, grip);
       // The head turns towards what the camera looks at, when that is not behind.
       const off = turnBetween(me.heading, camera.way);
-      const wanted = act || fallen || Math.abs(off) > 1.9 ? 0 : off;
+      const wanted = act || fallen || cycle.stage || Math.abs(off) > 1.9 ? 0 : off;
       glance += (wanted - glance) * ease(5, dt);
-      if (!act && !fallen) body.look(glance, -camera.tilt * 0.4, 0.6 * (1 - left));
+      if (!act && !fallen && !cycle.stage) body.look(glance, -camera.tilt * 0.4, 0.6 * (1 - left));
       const rise = (dx: number, dz: number) =>
         Math.max(-0.4, Math.min(0.4, (ground(me.x + dx, me.z + dz) - ground(me.x - dx, me.z - dz)) / (2 * Math.hypot(dx, dz))));
-      person.slope = me.airborne ? [0, 0] : [rise(0.3, 0), rise(0, 0.3)];
+      person.slope = me.airborne || astride ? [0, 0] : [rise(0.3, 0), rise(0, 0.3)];
       let shot = camera.follow(dt, portrait, around);
       if (flowing) {
         shot = flowing.to(shot, dt);
@@ -292,30 +348,10 @@ export function player(moves: Moves, shape: Shape, ways: Ways, clearing: Clearin
     },
     /** Sits at the wheel of a car that drives, with the hands on it. */
     drive(car: number, steer: number): Person {
-      const row = fleet.row(car),
-        place = placeOf(doors.cabin(car));
-      seat = seating(moves, body.own, place);
-      seat.pose("enter", 1, body.pose);
-      const [ahead, high] = place.hips;
-      const turned = Math.max(-1.1, Math.min(1.1, steer * 2.2));
-      for (const [side, name] of ["L", "R"].entries()) {
-        const a = (side ? 0.35 : Math.PI - 0.35) + turned;
-        // Seen by someone who looks at the car from beside it.
-        reachFor(body.pose, body.own, [`${name} UpperArm`, `${name} Forearm`, `${name} Hand`].map(moves.bone) as [number, number, number], [
-          -place.beside[1] + place.hips[2] + 0.17 * Math.cos(a),
-          high + 0.36 + 0.15 * Math.sin(a),
-          place.beside[0] - ahead - 0.4 - 0.05 * Math.sin(a),
-        ]);
-      }
-      const [x, z] = at(row, ...place.beside);
-      return Object.assign(person, {
-        x,
-        y: row[1],
-        z,
-        heading: row[3] + seat.facing("enter"),
-        slope: [0, 0] as const,
-        within: true,
-      });
+      const [x, y, z, heading, , , ahead, right] = fleet.row(car);
+      atWheel.pose(body.own, placeOf(doors.cabin(car)).hips, steer, body.pose);
+      atWheel.tip(body.pose, ahead, right);
+      return Object.assign(person, { x, y, z, heading, slope: [0, 0] as const, within: true, riding: false });
     },
   };
 }

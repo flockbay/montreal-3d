@@ -14,6 +14,13 @@ PITCH, SPREAD = 0.95, 0.2
 SPAN = 80
 # Two fronts this close, in metres, are next door to each other.
 TOUCHING = 2.0
+# A stair whose head or foot lies this near the end of its front, in metres, takes up the line to the next home.
+CLOSE = 2.5
+# A flight between two balconies: its width, how steeply it may come down as the least share of its height it runs
+# along the wall, the room left where it lands and the least depth of the balcony above. Centimetres.
+NARROWER, STEEPEST, LANDS, SHALLOW = 70, 0.65, 45, 90
+# The heights between two balconies that such a flight joins, and what the yard keeps free before the lower one.
+STOREY, KEPT = (180, 450), 120
 # Where a neighbour's wall is in the way of a stair: metres beside the front and before it.
 BESIDE, BEFORE = 0.5, 0.8
 # How far a stair that turns back under its balcony swings out from the end of it.
@@ -24,6 +31,8 @@ WINDING = 620
 BELOW = 0.3
 # The middle of its steps from the pole, and about how far it comes down in one turn.
 POLE, TURN = 45, 290
+# The head of a stair within this distance from the end of its balcony is at that end.
+AT_END = 100
 # From a long gallery a stair runs before it when it starts at least this far from the end it heads for.
 WELL_INSIDE = 150
 # Two readings show one stair when its head lies this near, in metres across the map and up. Real pairs lie 0.75 m or more apart.
@@ -67,7 +76,7 @@ def free(walls, wall):
 def walled(homes, roofs):
     """The sides on which the building next door stands before the front, given like the homes of `shared`."""
     tree, found = sh.STRtree(roofs), {}
-    for key, a, b in homes:
+    for key, a, b, _ in homes:
         a, b = np.array(a, float), np.array(b, float)
         along = (a - b) / np.linalg.norm(a - b)
         street = np.array([-along[1], along[0]])
@@ -77,17 +86,27 @@ def walled(homes, roofs):
     return found
 
 
-def shared(homes):
-    """The sides on which each home with a stair touches another home with one.
+def beside(stairs, width):
+    """The ends of a front that its stairs come near. A stair is its head and foot, in metres from the left end."""
+    return {
+        side for head, foot in stairs
+        for side, near in (("left", min(head, foot) < CLOSE), ("right", max(head, foot) > width - CLOSE)) if near
+    }
 
-    `homes` lists (key, a, b): the mapped right and left ends of a front.
+
+def shared(homes):
+    """The sides on which each home with a stair touches another home whose own stair stands at that line.
+
+    `homes` lists (key, a, b, sides): the mapped right and left ends of a front, and those its stairs come near.
     """
     found = {}
-    for key, _, b in homes:
-        for other, a, _ in homes:
+    for key, _, b, mine in homes:
+        for other, a, _, theirs in homes:
             if math.dist(a, b) < TOUCHING:
-                found.setdefault(key, set()).add("left")
-                found.setdefault(other, set()).add("right")
+                if "right" in theirs:
+                    found.setdefault(key, set()).add("left")
+                if "left" in mine:
+                    found.setdefault(other, set()).add("right")
     return found
 
 
@@ -167,6 +186,34 @@ def falling(line, level, rise):
     return route
 
 
+def between(upper, lower, head, way, yard, least=SHALLOW):
+    """A flight from one balcony down to the one below it, before the upper one, or None where it does not fit.
+
+    `head` is where it leaves and `way` where it heads for, to the left (-1) or right (1). The lower balcony grows
+    and the upper one shrinks until the flight lands on the one and passes the other. The upper one keeps the `least` depth in centimetres.
+    """
+    a, b, level, out, _ = upper
+    c, d, floor, reach, _ = lower
+    rise, room = floor - level, (NARROWER + 8) / 100
+    if not STOREY[0] <= rise <= STOREY[1]:
+        return None
+    out = max(least / 100, min(out, reach - room))
+    reach = max(reach, out + room)
+    if reach * 100 > yard - KEPT:
+        return None
+    # The far end of the opening in the upper railing, and the farthest spot where the foot still has room to step off.
+    first, last = (max(a, c) + 5, d - LANDS) if way > 0 else (min(b, d) - 5, c + LANDS)
+    run = min(PITCH * rise, (last - first) * way)
+    if run < STEEPEST * rise or b - a < 95:
+        return None
+    top = head - way * 45
+    top = way * max(first * way, min(top * way, (last - way * run) * way))
+    upper[3], lower[3] = round(out, 2), round(reach, 2)
+    z = out * 100 + NARROWER / 2 + 3
+    opening = [top, top + 90] if way > 0 else [top - 90, top]
+    return {"access": opening, "flight": [max(6, round(rise / 20)), NARROWER, falling([(top, z), (top + way * run, z)], level, rise)]}
+
+
 def spiral(landing, start, stair, at, measured, yard, ends, lots, way, near, rise):
     """A stair that winds down round a pole beside its balcony or before it, or None where the photo shows no such stair."""
     if stair["course"] != "curve" or rise < WINDING or measured is None:
@@ -222,9 +269,10 @@ def climb(landing, start, stair, at, measured, yard, ends, middle=True, lots=(-m
     limit = min(limit, (own - edge) * way - SPAN / 2 - 5)
     ahead_only = stair["course"] == "out" or limit < 60
     # From an opening well short of the end it heads for, the stair runs before the balcony. So does one along the
-    # wall that leaves one end and heads for the other.
+    # wall that leaves one end and heads for the other, and one that has no room to turn back beside the end it leaves.
+    turned = stair["course"] == "along" or stair["course"] != "out" and abs(start - (b if leaving > 0 else a)) < AT_END
     before = (
-        middle and (stair.get("leaves") == "front" and stair["course"] != "out" or leaving != way and stair["course"] == "along")
+        middle and (stair.get("leaves") == "front" and stair["course"] != "out" or leaving != way and turned)
         and (edge - start) * way > min((b - a) / 4, WELL_INSIDE) and out + SPAN + 10 < yard
     )
     if before:

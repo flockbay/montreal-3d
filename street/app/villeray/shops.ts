@@ -75,6 +75,14 @@ export function attachFronts(stores: Store[], roofs: Roof[]) {
     });
   }
 }
+/** Whether a shop stands on this wall or on a part of it: the city can record a row of shops as one long wall over several short ones. */
+export function alongside({ a, b }: Pick<Store, "a" | "b">, wall: { a: Point; b: Point }) {
+  const w = Math.hypot(b[0] - a[0], b[1] - a[1]),
+    ux = (b[0] - a[0]) / w,
+    uz = (b[1] - a[1]) / w;
+  const [p, q] = [wall.a, wall.b].map(([x, z]) => ({ along: (x - a[0]) * ux + (z - a[1]) * uz, off: Math.abs((x - a[0]) * uz - (z - a[1]) * ux) }));
+  return p.off < 0.3 && q.off < 0.3 && Math.min(w, Math.max(p.along, q.along)) - Math.max(0, Math.min(p.along, q.along)) > 0.5;
+}
 export function signTarget({ a, b, style }: Store, aspect: number): Point {
   const t = style === "vertical" && aspect < 1 ? 0.9 : 0.5;
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];

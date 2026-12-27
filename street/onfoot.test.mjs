@@ -183,7 +183,7 @@ function kerb(cars, ways = {}, marks) {
   };
   const doors = { fleet, cabin: () => sedan, opened: [], open: (car, wide, place) => doors.opened.push([car, wide, place?.side]), speed: () => [0, 0] };
   const all = { ...open, ...ways, cars: () => rows.map((r) => [r[0], r[2], r[3], 2.3, 0.9]) };
-  const clearing = { clear: (x, z) => [x, z], sight: () => 1 };
+  const clearing = { sight: () => 1, posts: () => 1 };
   return { doors, who: player(moves, { ...who, name: "", levels: [] }, all, clearing, doors, () => 0) };
 }
 const from = { eye: [-6, 2.5, 0], at: [2, 1, 0], lens: 54, lean: 0 };
@@ -357,14 +357,56 @@ test("a look meets the floor of a porch above it", () => {
 });
 
 const { carModels, lateShapes, scale, stride } = await import("./app/villeray/carModels.ts");
-test("whoever drives sits under the roof of the car", () => {
+const { driver } = await import("./app/villeray/onfoot/driver.ts");
+/** Every kind of car with its finest shape. */
+function everyCar() {
   const cars = (name) => {
     const b = gunzipSync(readFileSync(`public/cars/${name}.bin`));
     return b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
   };
   const late = new Map([...lateShapes(cars("more"))].map(({ name, levels }) => [name, levels]));
-  for (const { name, shape, cab, size, grow = 1, levels = late.get(name) } of carModels(cars("models"))) {
-    const [x, y, z] = placeOf(cab ? { wide: shape.wide, ...cab } : { ...shape, height: size[2] }).hips;
+  return carModels(cars("models")).map((car) => ({
+    ...car,
+    levels: car.levels ?? late.get(car.name),
+    hips: placeOf(car.cab ? { wide: car.shape.wide, ...car.cab } : { ...car.shape, height: car.size[2] }).hips,
+  }));
+}
+test("whoever drives is seated with the feet over the floor of the car, and the hands ahead", () => {
+  const own = worn(moves, who),
+    sits = driver(moves),
+    pose = moves.pose();
+  for (const { name, hips, size } of everyCar()) {
+    const at = own.places(sits.pose(own, hips, 0, pose));
+    const p = (bone) => [...at.slice(moves.bone(bone) * 3, moves.bone(bone) * 3 + 3)];
+    assert.ok(Math.hypot(...p("Pelvis").map((v, k) => v - hips[k])) < 1e-3, `${name}: on the seat`);
+    for (const side of ["L", "R"]) {
+      const [knee, foot, toe, hand] = ["Calf", "Foot", "Toe0", "Hand"].map((b) => p(`${side} ${b}`));
+      assert.ok(foot[1] - 0.1 > 0.27, `${name}: a sole at ${(foot[1] - 0.1).toFixed(2)} m`);
+      assert.ok(foot[0] - hips[0] > 0.6, `${name}: the legs are stretched`);
+      assert.ok(foot[0] + 0.2 < size[0] / 2, `${name}: the feet are in the car`);
+      assert.ok(toe[1] > foot[1] - 0.06, `${name}: toes on the pedals`);
+      assert.ok(knee[1] > foot[1] && knee[1] < hips[1] + 0.3, `${name}: knees under the wheel`);
+      assert.ok(hand[0] - hips[0] > 0.3 && hand[1] > hips[1] + 0.2, `${name}: hands on the wheel`);
+    }
+    assert.ok(p("Head")[1] - hips[1] < 0.7, `${name}: the head is under the roof`);
+  }
+});
+test("whoever sits in a car tips with it", () => {
+  const own = worn(moves, who),
+    sits = driver(moves),
+    hips = [0.2, 0.55, -0.4];
+  const flat = [...own.places(sits.pose(own, hips, 0, moves.pose()))];
+  const pose = sits.pose(own, hips, 0, moves.pose());
+  sits.tip(pose, 0.1, -0.05);
+  const at = own.places(pose);
+  for (const b of ["Head", "L Foot", "R Hand"].map(moves.bone)) {
+    const [x, y, z] = flat.slice(b * 3, b * 3 + 3);
+    const want = [x - y * 0.1, y + x * 0.1 - z * 0.05, z + y * 0.05];
+    want.forEach((v, k) => assert.ok(Math.abs(at[b * 3 + k] - v) < 0.02));
+  }
+});
+test("whoever drives sits under the roof of the car", () => {
+  for (const { name, size, grow = 1, levels, hips: [x, y, z] } of everyCar()) {
     const { vertices: v, rest, clear } = levels[0],
       metre = scale / grow;
     // The highest triangle over the head.
@@ -387,4 +429,90 @@ test("the lining of another car is drawn in under the roof, and its seats stay",
   const [, over, , ...seat] = tucked(Float32Array.of(0.1, 1.5, 0.2, 0.1, 1.2, 0.3), body);
   assert.ok(over < 1.4 && over > 1.33, over);
   assert.deepEqual(seat, [...Float32Array.of(0.1, 1.2, 0.3)]);
+});
+
+const { bearing } = await import("./app/villeray/bustle/bearing.ts");
+/** A road, a kerb at x = 3, a sidewalk that climbs from x = 6 on, and a cross slope. */
+const kerbAndHill = (x, z) => (x > 3 ? 0.105 : 0) + Math.max(0, x - 6) * 0.12 + z * 0.02;
+/** How far the lowest of ankle and toes is from where a flat ground has it, while a foot stands. */
+function soles(of, { pose, own }, at, tall = 1) {
+  const places = own.places(pose),
+    c = Math.cos(at.heading),
+    s = Math.sin(at.heading);
+  return ["L", "R"].map((side) =>
+    ["Foot", "Toe0"].map((bone) => {
+      const k = of.bone(`${side} ${bone}`) * 3;
+      const [u, h, v] = [places[k] * tall, places[k + 1] * tall, places[k + 2] * tall];
+      return h + at.y - kerbAndHill(at.x + u * c + v * s, at.z + v * c - u * s);
+    }),
+  );
+}
+test("passers-by put both feet on the ground, at a kerb and up a hill", () => {
+  const shape = { ...who, name: "", levels: [] };
+  const moved = bearing(moves, [shape]);
+  const persona = { shape: 0, tall: 1, sex: "m", walk: "walk", idle: "idle", habits: [], age: "adult", dress: {} };
+  let deepest = Infinity,
+    jump = 0,
+    last,
+    stood = 0,
+    off = 0;
+  for (let t = 0; t < 9; t += 1 / 60) {
+    const x = t * 1.3,
+      [{ person }] = moved.advance([{ slot: 0, who: persona, x, y: kerbAndHill(x, 0), z: 0, heading: 0, move: "walk", gone: x }], 1 / 60, { x, z: 0 }, kerbAndHill);
+    if (last !== undefined) jump = Math.max(jump, Math.abs(person.y - last));
+    last = person.y;
+    for (const [ankle, toe] of soles(moves, person, person)) {
+      // Not on the way over the kerb itself.
+      if (x > 2.4 && x < 3.6) continue;
+      deepest = Math.min(deepest, toe);
+      if (ankle < 0.13) {
+        stood++;
+        off += Math.abs(toe - 0.03);
+      }
+    }
+  }
+  assert.ok(jump < 0.035, `the body jumps ${jump} m`);
+  assert.ok(deepest > -0.015, `toes go ${deepest} m under`);
+  assert.ok(stood > 100 && off / stood < 0.03, `toes are ${off / stood} m off`);
+});
+test("the player's feet lie along a slope and on a kerb", () => {
+  const ways = { ...open, floor: kerbAndHill };
+  const walker = stroller(-1, 0, 0, ways),
+    body = gait(moves, who, kerbAndHill);
+  let deepest = Infinity;
+  play(walker, body, 7, { way: 0, push: 0.5, sprint: false }, (to) => {
+    if (to.x > 2.4 && to.x < 3.6) return;
+    for (const [, toe] of soles(moves, body, to)) deepest = Math.min(deepest, toe);
+  });
+  assert.ok(walker.me.x > 7, `${walker.me.x}`);
+  assert.ok(deepest > -0.02, `toes go ${deepest} m under`);
+});
+
+test("whoever stands for a while stretches and looks about, and goes on without a jerk", () => {
+  const body = gait(moves, who, () => 0),
+    hand = moves.bone("R Hand") * 3,
+    me = { x: 0, y: 0, z: 0, heading: 0, pace: 0, turning: 0, airborne: false, rise: 0 };
+  let before,
+    fastest = 0,
+    lowest = Infinity,
+    highest = 0;
+  const goOn = (seconds, pace = 0) => {
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      // As fast as someone sets out.
+      me.pace = Math.min(pace, me.pace + 5 / 60);
+      me.x += me.pace / 60;
+      body.advance(1 / 60, me);
+      const at = [...body.own.places(body.pose).slice(hand, hand + 3)];
+      if (before) fastest = Math.max(fastest, Math.hypot(...at.map((v, j) => v - before[j])) * 60);
+      before = at;
+      [lowest, highest] = [Math.min(lowest, at[1]), Math.max(highest, at[1])];
+    }
+  };
+  goOn(5);
+  assert.ok(highest - lowest < 0.1, "restless from the start");
+  goOn(35);
+  assert.ok(highest - lowest > 0.4, `the hand only moves by ${highest - lowest} m`);
+  goOn(8);
+  goOn(2, 1.4);
+  assert.ok(fastest < 6, `the hand goes at ${fastest} m/s`);
 });

@@ -6,12 +6,14 @@ import { atOnce, type Chore } from "../chores.ts";
 import type { Point } from "../geo.ts";
 import type { Passing } from "./bearing.ts";
 import type { Shape } from "./folk.ts";
+import { driverOf } from "./drivers.ts";
 import { gear, type Ridden } from "./bicycles.ts";
 import type { Signal } from "./lights.ts";
-import { busLanes, suits } from "./routes.ts";
+import { linesAlong, type BusLine } from "./lines.ts";
+import { busLanes, isBus, suits } from "./routes.ts";
 import { footways, onWay, type Footway } from "./footways.ts";
 import { pointAt, turnBetween } from "./path.ts";
-import { cast, outdoors, persona, type Persona } from "./persona.ts";
+import { cast, outdoors, persona, tipsy, type Persona } from "./persona.ts";
 import type { Seat } from "./seats.ts";
 import { heavy, mishaps } from "./mishaps.ts";
 import { keptLines, laidStreets, type Lane, type StreetPlan, type Works } from "./streets.ts";
@@ -25,7 +27,7 @@ type Known = Pick<Shape, "name" | "light" | "joints">;
 
 type Sees = (x: number, y: number, z: number, radius: number) => boolean;
 /** How many go about at once around the viewer. Read again and again, so they may change with the hour. */
-export type Bustling = { cars: number; bicycles: number; people: number };
+export type Bustling = { cars: number; bicycles: number; people: number; /** Late at night, when some have had a few drinks. */ late?: boolean };
 export const usual = (phone: boolean): Bustling =>
   phone
     ? { cars: 26, bicycles: 6, people: 26 }
@@ -48,7 +50,7 @@ const nowhere = 1e6,
   /** Further than any car stands, but not as far as those that are nowhere. */
   anywhere = 1e5;
 /** The streets of the parts of the city that are up. */
-export type StreetsHere = StreetPlan & { buses: readonly (readonly number[])[]; islands: Point[][][] };
+export type StreetsHere = StreetPlan & { buses: readonly (readonly number[])[]; islands: Point[][][]; /** The bus lines of the city. */ lines?: readonly BusLine[] };
 /** A number from 0 to 1 that always belongs to the same place. */
 const chance = (u: number, v: number) => Math.abs(Math.sin(u * 7.1 + v * 3.3) * 43758.5453) % 1;
 const drivers = 260,
@@ -133,8 +135,9 @@ export function* gathered(
       works?.barred,
       (x, z) => town.under(x, z) === "road",
     );
-    const served = yield* busLanes(network.lanes, plan.buses);
-    return { plan, taken, network, ways, served };
+    const halts = yield* busLanes(network.lanes, plan.buses),
+      along = yield* linesAlong(network.lanes, plan.lines ?? []);
+    return { plan, taken, network: Object.assign(network, { lines: along, halts }), ways, served: along.size ? along : halts };
   }
   let streets = yield* laidOut(plan, works);
   const cars = traffic(
@@ -159,7 +162,7 @@ export function* gathered(
     started = false;
   const centre = { x: Infinity, z: Infinity };
   /** What each of the people looks like, and what they have with them. */
-  const looks = new Map<number, { shape: number; seed: number; snow?: boolean; who?: Persona; with?: Passing["with"]; high?: number }>();
+  const looks = new Map<number, { shape: number; seed: number; snow?: boolean; who?: Persona; with?: Passing["with"]; /** Had a few drinks. */ merry?: boolean; high?: number }>();
   const dogs = new Map<number, Dog>();
   const honked = new Map<Mover, number>();
   const cyclists = new Set<number>();
@@ -253,14 +256,19 @@ export function* gathered(
       .map((shape) => ({ shape, seen: (near.get(shape) ?? 0) + luck() * 0.9 }))
       .sort((a, b) => a.seen - b.seen);
     const slot = nextSlot++;
-    looks.set(slot, { shape, seed: Math.floor(luck() * 1e9) });
+    looks.set(slot, { shape, seed: Math.floor(luck() * 1e9), merry: many.late && luck() < 0.22 });
     return { slot, shape };
+  }
+  function dressed(look: { shape: number; seed: number; merry?: boolean }, snow: boolean) {
+    const who = persona(shapes!, look.shape, look.seed, snow);
+    const { wrapped, robe, bearded } = cast[shapes![look.shape].name];
+    return look.merry && who.age === "adult" && !wrapped && !robe && !bearded ? tipsy(who) : who;
   }
   /** What someone looks like in this season. */
   function lookOf(slot: number) {
     const look = looks.get(slot)!,
       snow = winter();
-    if (look.snow !== snow) Object.assign(look, { snow, who: persona(shapes!, look.shape, look.seed, snow) });
+    if (look.snow !== snow) Object.assign(look, { snow, who: dressed(look, snow) });
     return look.who!;
   }
   function leave(w: Walker) {
@@ -274,8 +282,9 @@ export function* gathered(
   }
   /** Gives someone who sets out a child, a friend, a dog or a stroller to go with. */
   function accompany(w: Walker) {
-    const { age } = cast[shapes![w.who].name],
-      look = looks.get(w.slot)!,
+    const { age } = cast[shapes![w.who].name];
+    if (lookOf(w.slot).jogs) return;
+    const look = looks.get(w.slot)!,
       pick = luck();
     const beside = (ages: Persona["age"][], abreast: number, pace: number, room: number) => {
       const { slot, shape } = meet(w.x, w.z, ages);
@@ -311,10 +320,12 @@ export function* gathered(
       return [[middle[0] + Math.cos(a) * far, middle[1] + Math.sin(a) * far], Math.atan2(Math.sin(a), -Math.cos(a))];
     });
     if (!spots.every(([[a, b]]) => town.paved(a, b) && !town.solid.posted(a, b, 0.3))) return;
+    // Now and then a song comes on that nobody can stand still to.
+    const does = luck() < 0.16 ? "dance" : "talk";
     people.gather(
       spots.map(([spot, heading], k) => {
         const { slot, shape } = meet(...spot, k ? undefined : ["adult", "elder"]);
-        const w = people.post(slot, shape, spot, heading, "talk");
+        const w = people.post(slot, shape, spot, heading, does);
         w.gone = k * 5.5;
         return w;
       }),
@@ -325,16 +336,21 @@ export function* gathered(
 
   function populate(x: number, z: number, sees: Sees | undefined) {
     const tries = sees ? 3 : 700;
+    const sizeOf = (n: number) => fleet.halves[Math.floor(fleet.row(n)[4])];
+    let inService = [...going.values()].filter((m) => m.line).length;
     for (let k = 0; k < tries && going.size + Math.min(8, standing) < many.cars && spare.length; k++) {
       const place = placeFor("car", x, z, sees);
       if (!place) continue;
-      const sizeOf = (n: number) => fleet.halves[Math.floor(fleet.row(n)[4])];
-      const next = Math.floor(luck() * spare.length);
+      // Where a line passes, its buses come before other cars.
+      const waited = inService < 2 && streets.network.lines.has(place.lane) ? spare.findIndex((n) => isBus(sizeOf(n))) : -1;
+      const next = waited < 0 ? Math.floor(luck() * spare.length) : waited;
       if (!suits(sizeOf(spare[next]), place.lane, streets.served)) continue;
       const [n] = spare.splice(next, 1);
       const row = fleet.row(n);
-      const m = cars.add("car", n, sizeOf(n), place.lane, place.s);
+      const calls = isBus(sizeOf(n)) ? streets.network.lines.get(place.lane) : undefined;
+      const m = cars.add("car", n, sizeOf(n), place.lane, place.s, undefined, calls?.[Math.floor(luck() * calls.length)]);
       going.set(n, m);
+      if (m.line) inService++;
       row[1] = town.level(m.x, m.z);
       row[6] = row[7] = 0;
       seat(m, 1);
@@ -562,6 +578,7 @@ export function* gathered(
     return {
       ...{ slot: w.slot, who, x: w.x, z: w.z, heading: w.heading, move: w.move, gone: w.gone },
       y: high ?? town.level(w.x, w.z),
+      raised: high !== undefined,
       with: along,
       fall: falls.of(w.slot),
       reel: w.reel,
@@ -682,8 +699,10 @@ export function* gathered(
       if (!shapes) return true;
       const best = wayBeside(x, z);
       if (!best) return true;
-      const { slot, shape } = meet(x, z, ["adult", "elder"]);
-      const w = people.add(slot, shape, best.way, best.s, best.back);
+      const slot = nextSlot++,
+        who = driverOf(shapes, n);
+      looks.set(slot, who);
+      const w = people.add(slot, who.shape, best.way, best.s, best.back);
       w.pace = lookOf(slot).pace;
       w.dx = x - w.hx;
       w.dz = z - w.hz;
@@ -821,6 +840,8 @@ export function* gathered(
         const left = gone.includes(m);
         const lost =
           away > drivers + 40 ||
+          // A bus at the end of its line goes to the garage as soon as nobody looks.
+          (isBus([m.long, m.wide]) && !m.line && streets.network.lines.size > 0 && away > 60 && !sees(m.x, town.level(m.x, m.z) + 1.5, m.z, 6)) ||
           (m.stuck > 40 && away > 70 && !sees(m.x, town.level(m.x, m.z), m.z, 6));
         if (left || lost) {
           sendOff(m);
@@ -862,6 +883,13 @@ export function* gathered(
     *moving() {
       yield* going.keys();
       yield* dazed.keys();
+    },
+    /** The buses on the move, each with its line. */
+    buses: () => [...going].filter(([, m]) => isBus([m.long, m.wide])).map(([car, m]) => ({ car, line: m.line?.line })),
+    /** The cars that someone sits in who drives them. */
+    *driven() {
+      yield* going.keys();
+      for (const [n, { mover }] of dazed) if (mover) yield n;
     },
     /** Everyone in the street. Whoever leads someone comes before them. */
     figures(): Passing[] {

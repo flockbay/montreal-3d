@@ -20,6 +20,7 @@ async function run() {
     page.on("pageerror", (e) => errors.push(e.message));
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).click();
+    await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
     await page.goto(base + "/?tree=134,636", { waitUntil: "networkidle" });
     await page.locator("canvas[data-range]").waitFor();
     await page.locator('figure').waitFor({ state: "hidden" });

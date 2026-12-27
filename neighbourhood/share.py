@@ -13,7 +13,7 @@ import numpy as np
 import shapely as sh
 
 from neighbourhood import seam
-from neighbourhood.area import E, N, PUBLIC, WORK
+from neighbourhood.area import AREAS, E, N, PUBLIC, ROOT, SLUG, WORK
 from neighbourhood.seam import FIRST
 from neighbourhood.widen import pack
 
@@ -107,11 +107,30 @@ def share_life(life):
     return own, other
 
 
-def share_signs(streets):
+def middle_of(crossing):
+    """The middle of the lines of a painted crossing."""
+    return tuple(np.mean([[(a + u) / 2, (b + v) / 2] for a, b, u, v, _ in crossing["lines"]], 0))
+
+
+def drawn_beside():
+    """The painted crossings in the files of the other areas, in metres from the middle of this area's map."""
+    found = []
+    for slug, other in AREAS.items():
+        file = ROOT / f"street/public{other['base']}/district/streets.bin"
+        if slug != SLUG and file.exists():
+            east, north = other["origin"]
+            rows = json.loads(gzip.decompress(file.read_bytes()))["crossings"]
+            found += [(x + east - E, z + N - north) for x, z in map(middle_of, rows)]
+    return found
+
+
+def share_signs(streets, beside=()):
+    """Each area finds the painted crossings in its own photo, some centimetres from where its neighbour does.
+    So one on the edge may fall to both, and who comes second leaves it out."""
     streets["poles"] = pick(streets["poles"], split(streets["poles"], lambda p: (p["x"], p["z"])))
     streets["routes"] = pick(streets["routes"], split(streets["routes"], lambda r: half_way(r["points"])))
-    middle = lambda c: tuple(np.mean([[(a + u) / 2, (b + v) / 2] for a, b, u, v, _ in c["lines"]], 0))
-    streets["crossings"] = pick(streets["crossings"], split(streets["crossings"], middle))
+    own = pick(streets["crossings"], split(streets["crossings"], middle_of))
+    streets["crossings"] = [c for c in own if all(np.hypot(*np.subtract(middle_of(c), p)) > 1.2 for p in beside)]
 
 
 def share_wayside(found):
@@ -129,7 +148,7 @@ if __name__ == "__main__":
     before = {k: len(v) for k, v in data["life"].items()}
     data["life"], other = share_life(data["life"])
     data["life"]["unwalked"] = share_ground(data["district"], data["forest"], data["yard"], data["life"]["unwalked"])
-    share_signs(data["streets"])
+    share_signs(data["streets"], drawn_beside())
     data["wayside"] = share_wayside(data["wayside"])
     for name, path in FILES.items():
         (PUBLIC / path).write_bytes(pack(data[name]))

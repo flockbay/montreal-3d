@@ -1,7 +1,9 @@
 /**
  * Puts a walking signal in sight of everyone who crosses at a traffic light.
  *
- * Usage: node walking-signals.mjs FEUX-PIETONS.GEOJSON
+ * Usage: node walking-signals.mjs FEUX-PIETONS.GEOJSON [inside]
+ * With `inside`, the crossroads along the edge of the area keep what they have: once an area is shared
+ * out with its neighbours, its own file has only a part of their streets.
  * The file is the city's list of the crossings whose lights have signals for people on foot.
  * Every way over a street there gets one that faces the people who come, on the pole of a traffic
  * light at the far corner, or on a post of its own where the corner has none. What an earlier run
@@ -229,6 +231,13 @@ export function withWalkingSignals(life, plan, listed) {
   }
   return { signals, report: { ways: ways.length + stands.length, before, bare, posts: signals.filter(walkingOnly).length, without: stands.map(({ to, from }) => [...from, ...to].map(Math.round).join()) } };
 }
+/** Metres from the edge within which a crossroads may have streets in the neighbour's file. */
+const shared = 40;
+/** The rows of `after`, but of the crossroads that `edge` tells the rows of `before`. */
+export const onlyInside = (before, after, nodes, edge) => {
+  const there = ([x, z]) => edge(nodes.reduce((best, node) => (apart(node, [x, z]) < apart(best, [x, z]) ? node : best)));
+  return [...before.filter(there), ...after.filter((row) => !there(row))];
+};
 const around = (r) => Array.from({ length: 16 }, (_, k) => [r * Math.cos((k * Math.PI) / 8), r * Math.sin((k * Math.PI) / 8)]);
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -238,7 +247,13 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   // The city gives metres in its own grid.
   const [east, north] = area.origin;
   const listed = JSON.parse(readFileSync(process.argv[2])).features.map(({ properties: p }) => [p.LOC_X - east, north - p.LOC_Y]);
-  const { signals, report } = withWalkingSignals(life, read("district"), listed);
+  const { signals: all, report } = withWalkingSignals(life, read("district"), listed);
+  let signals = all;
+  if (process.argv[3] === "inside") {
+    const { edgesOf } = await import("./border.mjs"),
+      edge = edgesOf(area.slug);
+    signals = onlyInside(life.signals, all, streets({ ...life, signals: all }).nodes, (at) => edge.some((place) => apart(place, at) < shared));
+  }
   console.log(report);
   writeFileSync(file("streetlife"), gzipSync(JSON.stringify({ ...life, signals }), { level: 9 }));
 }

@@ -79,3 +79,32 @@ test("a crack between two houses hides as much as a wall, a lane between them do
   assert.ok(at(0.05));
   assert.ok(!at(4));
 });
+
+test("the roofline follows the camera across blocks and forgets streamed-out buildings", () => {
+  const line = new Skyline();
+  const wall = {
+    rings: [[[-40, 45], [-15, 45], [-15, 100], [-40, 100]]],
+    top: () => 9,
+  };
+  line.keep(0, 0, coverOf(0, 0, rows));
+  const hidden = (x) => {
+    line.look(x, 2, 80);
+    return line.hides(-70, 1, 80, 1);
+  };
+  assert.equal(hidden(10), false);
+  const west = coverOf(-1, 0, [wall]);
+  line.keep(-1, 0, coverOf(-1, 0, []), "open");
+  line.keep(-1, 0, west, "west");
+  assert.equal(hidden(10), true);
+  assert.equal(hidden(-3), true);
+  assert.equal(hidden(-650), false);
+  assert.equal(hidden(10), true);
+  line.forget("west");
+  assert.equal(hidden(10), false);
+  line.keep(-1, 0, west, "west");
+  line.forget("open");
+  assert.equal(hidden(10), true);
+  assert.equal(hidden(-650), false);
+  line.forget("west");
+  assert.equal(hidden(10), false);
+});

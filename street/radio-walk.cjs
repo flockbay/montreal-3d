@@ -43,6 +43,7 @@ async function open(browser, view, ...scripts) {
   page.on("request", (r) => page.asked.push(r.url()));
   await page.addInitScript(listen);
   for (const script of scripts) await page.addInitScript(script);
+  await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
   await page.goto(site + "/");
   await page.locator('[data-start="drive"]').click({ timeout: 120000 });
   await page.waitForSelector("canvas[data-waiting=no]", { timeout: 60000 });
@@ -144,10 +145,10 @@ async function keys(browser) {
   await page.keyboard.up("q");
   await page.keyboard.up("w");
   console.log("keys", third, await page.plays());
-  await page.keyboard.press("m");
+  await page.keyboard.press("n");
   await page.waitForTimeout(500);
   assert.ok((await heard(page)).paused, "silent with the sound off");
-  await page.keyboard.press("m");
+  await page.keyboard.press("n");
   await page.plays();
   await page.getByRole("button", { name: "Map", exact: true }).click();
   await page.waitForFunction(() => window.sets.at(-1).paused, null, { timeout: 8000 });

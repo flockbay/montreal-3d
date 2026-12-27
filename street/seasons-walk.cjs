@@ -13,6 +13,7 @@ async function run() {
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
     });
+    await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
     await page.goto(base + "/?q=pique+nique+jarry&view=street&season=autumn", {
       waitUntil: "networkidle",
     });

@@ -5,9 +5,11 @@ import { pointAt, turnBetween } from "./path.ts";
 import type { Round } from "./traffic.ts";
 
 export type Move =
-  | ("walk" | "idle" | "run" | "ride" | "sit" | "talk" | "phone")
+  | ("walk" | "idle" | "run" | "ride" | "sit" | "talk" | "phone" | "dance")
   // Around a car that comes too close, or a fall.
   | ("back" | "bruised" | "dust" | "angry" | "call" | "film" | "crouch");
+/** All ways round a place, as a kerb may run slantwise. */
+const allRound = Array.from({ length: 8 }, (_, k): Point => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]);
 /** What someone does about a car that comes at them. */
 type Alarm = {
   /** Seconds since they could see it, and since it is no danger any more. */
@@ -115,6 +117,39 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 /** Metres from their place at which someone is there. */
 const arrived = 0.12;
 
+/** Obstacles in each strip of the street, in the order a step should meet them. */
+export function stepObstacles() {
+  const strip = (x: number) => Math.floor(x / 8);
+  const strips = new Map<number, number[]>();
+  let spots: readonly Pick<Round, "x" | "z" | "radius">[] = [];
+  return {
+    place(rounds: typeof spots) {
+      spots = rounds;
+      strips.clear();
+      for (let k = 0; k < spots.length; k++) {
+        const { x, radius } = spots[k], reach = radius + 0.3;
+        const end = strip(x + reach);
+        for (let i = strip(x - reach); i <= end; i++) {
+          const list = strips.get(i);
+          if (list) list.push(k);
+          else strips.set(i, [k]);
+        }
+      }
+    },
+    // A collision can push a walker into a different strip before the step ends.
+    next(x: number, z: number, after: number) {
+      const list = strips.get(strip(x));
+      if (!list) return -1;
+      for (const k of list) {
+        if (k <= after) continue;
+        const r = spots[k], dx = x - r.x, dz = z - r.z, reach = r.radius + 0.3;
+        if (dx * dx + dz * dz < reach * reach) return k;
+      }
+      return -1;
+    },
+  };
+}
+
 /** People on the sidewalks. They mind the lights, and jump aside for a car. */
 export function walkers(
   ways: Footways,
@@ -176,7 +211,7 @@ export function walkers(
   }
   /** Whether a place is on the road or a hand from it. Nobody stands on their place to the centimetre. */
   const wet = ([x, z]: Point) =>
-    [[0, 0], [arrived, 0], [-arrived, 0], [0, arrived], [0, -arrived]].some(([a, b]) => ways.road(x + a, z + b));
+    [[0, 0], ...allRound.map(([a, b]) => [a * arrived, b * arrived])].some(([a, b]) => ways.road(x + a, z + b));
   /** A free place behind the kerb for someone who has to wait, and for those with them. */
   function standFor(w: Walker, line: number): NonNullable<Walker["stand"]> {
     const { way, back } = w;
@@ -219,8 +254,7 @@ export function walkers(
     const [p, q] = at(aside, behind);
     return { x: p, z: q, aside, behind, heading, there: false, road };
   }
-  /** East, south and radius of everything round on the street. */
-  let spots = new Float64Array(0);
+  const obstacles = stepObstacles();
   /**
    * How far to the right someone on the road walks to get around the cars that stand there, and
    * whether they are far enough aside to go on.
@@ -529,13 +563,11 @@ export function walkers(
     // Whoever others keep from getting off the road squeezes through between them.
     const caught = w.stand && !w.stand.there && wet([x, z]) ? Math.min(0.32, (w.stand.tried ?? 0) * 0.4) : 0;
     // Nobody walks through a car or through someone else.
-    for (let k = 0; k < rounds.length; k++) {
-      const dx = home[0] + w.dx - spots[3 * k],
-        dz = home[1] + w.dz - spots[3 * k + 1],
-        most = spots[3 * k + 2] + 0.3;
-      // Nearly everything is farther away than anyone ever needs.
-      if (dx * dx + dz * dz >= most * most) continue;
-      const r = rounds[k];
+    let k = -1;
+    while ((k = obstacles.next(home[0] + w.dx, home[1] + w.dz, k)) >= 0) {
+      const r = rounds[k],
+        dx = home[0] + w.dx - r.x,
+        dz = home[1] + w.dz - r.z;
       const // Between two that stand close, someone on the road turns sideways and squeezes through.
         room = r.radius + 0.3 - (r.radius < 0.3 ? caught : 0) - (Math.hypot(r.vx, r.vz) > 0.5 ? 0 : Math.max(0, Math.min(r.radius + 0.3, ((w.held?.t ?? 0) - 5) * 0.3))),
         square = dx * dx + dz * dz;
@@ -705,13 +737,8 @@ export function walkers(
     advance(dt: number, clock: number, street: Round[], threats: Round[]) {
       const circles = new Set([...all].flatMap(({ circle }) => (circle ? [circle] : [])));
       const rounds = [...street, ...[...all].map(partOf), ...[...circles].map(roundOf)];
-      // Nothing on the street moves while the walkers do. Their places by themselves are quick to look through.
-      if (spots.length < 3 * rounds.length) spots = new Float64Array(6 * rounds.length);
-      for (let k = 0; k < rounds.length; k++) {
-        spots[3 * k] = rounds[k].x;
-        spots[3 * k + 1] = rounds[k].z;
-        spots[3 * k + 2] = rounds[k].radius;
-      }
+      // Nothing on the street moves while the walkers do.
+      obstacles.place(rounds);
       for (const w of all) w.misses = false;
       for (const { mate, x, z } of all) if (mate && Math.hypot(x - mate.x, z - mate.z) > together) mate.misses = true;
       for (const w of all) if (!w.down) step(w, dt, clock, rounds, threats);

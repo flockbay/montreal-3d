@@ -4,6 +4,10 @@
     { "name": "Parc Villeray", "x": 28, "z": -307, "scale": 345 },
     { "name": "Nicolas-Tillemont", "x": 742, "z": -1117, "scale": 250 }
   ],
+  "aboutFr": [
+    "Les sentiers et l’étang du parc Jarry sont tirés du plan de base de 2017 à 2022.",
+    "Les terrains de sport sont tirés d’OpenStreetMap et de la photo aérienne de 2018. Le stade s’appuie sur le relevé laser de 2015."
+  ],
   "about": [
     "Parc Jarry paths and pond follow the 2017–2022 base map.",
     "Its fields and courts follow OpenStreetMap and the 2018 aerial, its stadium the 2015 laser survey."

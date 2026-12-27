@@ -40,6 +40,7 @@ test(
         name: "Next façade",
         exact: true,
       });
+      await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
       await page.goto(new URL("/villeray.html?trial=1", base).href);
       await next.waitFor();
       const { examples } = await (

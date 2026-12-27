@@ -1,9 +1,11 @@
 import "./here.mjs";
+import { emblemOf } from "./app/villeray/emblems.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import * as T from "three";
+import { chainOf } from "./app/villeray/chains.ts";
 import { lentFronts, plainFront, withShops } from "./app/villeray/shopFronts.ts";
 import { tradeOf } from "./app/villeray/shopKinds.ts";
 import { prints } from "./app/villeray/shopNotices.ts";
@@ -51,14 +53,15 @@ test("a shop with a real name carries that name and nothing invented", () => {
         for (const s of d.signs ?? [])
           if (s[0] >= f.opening[0] && s[1] <= f.opening[1])
             for (const word of tokens(s[6])) assert.doesNotMatch(word, /^\d+H$/);
-        assert.ok(f.kind === "neutral" || tradeOf([f.name, ...(d.signs ?? []).map((s) => s[6])].join(" ")), f.name);
+        assert.ok(f.kind === "neutral" || chainOf(f.name) || tradeOf([f.name, ...(d.signs ?? []).map((s) => s[6])].join(" ")), f.name);
       }
   assert.ok(seen > 100);
   for (const s of stores) {
     const { front, signs } = plainFront(s.name, 6, 3.4, s.address);
     onlyTheName(front, [s.name], s.address);
-    assert.equal(front.kind, tradeOf(s.name) ?? "neutral");
-    assert.equal(signs[0][6].split(" ")[0], s.name.trim().split(/\s+/)[0]);
+    assert.equal(front.kind, chainOf(s.name)?.kind ?? tradeOf(s.name) ?? "neutral");
+    // The sign of a well-known shop has the words that photos show on it.
+    if (!emblemOf(s.name, s.address, 6, 3.4)) assert.equal(signs[0][6].split(" ")[0], s.name.trim().split(/\s+/)[0]);
   }
 });
 test("the boards of a named shop never add a trade it does not state", () => {

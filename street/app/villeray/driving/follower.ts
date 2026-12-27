@@ -1,3 +1,5 @@
+import type { Point } from "../geo.ts";
+import { boom } from "./boom.ts";
 import { speeds, type Driven } from "./car.ts";
 import { ease, spring, turnBetween } from "./springs.ts";
 import type { Roads } from "./town.ts";
@@ -73,11 +75,11 @@ export function follower(me: Driven, tall: number, town: Roads) {
     backing = 0,
     trauma = 0,
     clock = 0,
-    share = 1,
     calm = false;
-  const pull = spring(0, 3.4, 0.72),
+  const pull = spring(0, 2.4, 1),
     wide = spring(0, 3, 0.95),
     lift = spring(0, 5, 1);
+  const arm = boom();
   let height: number | undefined;
   const long = me.long;
   const turnBy = (left: number, down: number) => {
@@ -201,29 +203,23 @@ export function follower(me: Driven, tall: number, town: Roads) {
       const facing = way + (behind ? Math.PI : 0);
       const back = near ? 3.1 : portrait ? 5.4 : 4.3;
       const far =
-        back + long + Math.max(0, tall - 1.9) * 2.4 + pace * 0.03 + pull.follow(between(me.pull[0] * 0.1, -0.7, 0.75), dt);
+        back + long + Math.max(0, tall - 1.9) * 2.4 + pace * 0.03 + pull.follow(between(me.pull[0] * 0.08, -0.55, 0.6), dt);
       const rise = tall + (near ? 0.42 : portrait ? 1.05 : 0.72) + Math.max(0, long - 2.6) * 0.15;
       // Swing over the car to look down. Looking up keeps the eye behind the bumper.
       const flat = far * Math.cos(Math.max(0, tilt));
       const high = rise + Math.sin(tilt) * (tilt < 0 ? rise - 0.8 : far);
-      const spot = town.solid.clear(
-        me.x - Math.cos(facing) * flat,
-        me.z + Math.sin(facing) * flat,
-        0.4,
-      );
-      const seen = town.solid.sight([me.x, me.z], spot);
-      const free = seen < 1 ? Math.max(0.2, seen - 0.06) : 1;
-      share = free < share ? free : share + (free - share) * ease(3, dt);
+      const spot: Point = [me.x - Math.cos(facing) * flat, me.z + Math.sin(facing) * flat];
+      const share = arm.reach(dt, town.solid, [me.x, me.z], spot);
       const x = me.x + (spot[0] - me.x) * share,
         z = me.z + (spot[1] - me.z) * share;
-      // Over the roof of whatever else stands there.
+      // Over the roof of whatever else stands there, but not of what it passes beside.
       let over = 0;
       for (const [u, v, heading, l, w, top] of around()) {
         const c = Math.cos(heading),
           s = -Math.sin(heading);
         const p = Math.abs((x - u) * c + (z - v) * s) - l,
           q = Math.abs((z - v) * c - (x - u) * s) - w;
-        const inside = 1 - smooth(0.3, 1.5, Math.max(p, q));
+        const inside = 1 - smooth(0.15, 0.7, Math.max(p, q));
         over = Math.max(over, inside * (top + 0.4 - high));
       }
       height = height === undefined ? y : height + (y - height) * ease(9, dt);

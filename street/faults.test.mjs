@@ -117,7 +117,9 @@ test("a kerb at speed hurts the wheel that met it, one taken slowly does not", (
   const f = faultless();
   kerbed(f, 1, 9, builds.sedan);
   assert.equal(f.tyres[1], 0);
-  for (let i = 0; i < 8; i++) kerbed(f, 1, 26, builds.sedan);
+  for (let i = 0; i < 4; i++) kerbed(f, 1, 36, builds.sedan);
+  assert.ok(f.tyres[1] > 0.1 && f.tyres[1] < 1, "a few do not burst it");
+  for (let i = 0; i < 40; i++) kerbed(f, 1, 36, builds.sedan);
   assert.ok(f.tyres[1] >= 1 && f.tyres[0] === 0);
 });
 test("the sign in the bar names the hurt parts", () => {
@@ -157,6 +159,38 @@ function yard() {
   return { fleet, town };
 }
 const gas = { pedal: 1, wheel: 0, handbrake: false, press: "trigger" };
+/** Drives over ground of a given height for some seconds, and tells how the tyres came out of it. */
+function tyresAfter(level, seconds, from, frame = 1 / 30) {
+  const { fleet, town } = yard();
+  fleet.nearby = (x, z, limit, found = []) => found;
+  fleet.row(0)[0] = -150;
+  const it = ride(fleet, 0, { ...town, solid: drivenTown(plane, () => [], []).solid, approach() {}, under: () => "road", closed: () => false, level }, () => 1);
+  it.me.vx = from;
+  let kerbs = 0;
+  for (let t = 0; t < seconds; t += frame) {
+    it.advance(frame, gas);
+    if (it.gauges.kerb) kerbs++;
+  }
+  return { tyres: fleet.marks.harm(0)?.faults.tyres ?? [0, 0, 0, 0], kerbs, pace: it.pace };
+}
+test("a steep street at full speed is no kerb and costs no tyre", () => {
+  for (const frame of [1 / 60, 1 / 30, 1 / 15]) {
+    const { tyres, kerbs, pace } = tyresAfter((x) => x * -0.08, 8, 38, frame);
+    assert.ok(pace > 30, String(pace));
+    assert.equal(kerbs, 0);
+    assert.deepEqual([...tyres], [0, 0, 0, 0]);
+  }
+});
+test("a real kerb is still felt at speed, however slowly the pictures come", () => {
+  for (const frame of [1 / 60, 1 / 30, 1 / 15])
+    assert.ok(tyresAfter((x) => (x > -100 ? 0.15 : 0), 4, 30, frame).kerbs > 0, String(frame));
+});
+test("a few kerbs at town speed leave the tyres whole", () => {
+  const f = faultless();
+  for (let i = 0; i < 40; i++) kerbed(f, 1, 19, builds.sedan);
+  assert.equal(f.tyres[1], 0);
+  assert.equal(signOf(f), 0);
+});
 /** Runs into the wall over and over, and counts how often until the car is dead. */
 function wallsUntilDead(speed) {
   const { fleet, town } = yard();

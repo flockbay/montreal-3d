@@ -86,6 +86,12 @@ class HouseDrawingTest(unittest.TestCase):
         # A wide part may stand back even where its joint lies a little off, and so may one the photos measured.
         self.assertFalse(hd.one_front(house(6.5, 8.0, -1.5, main=(0.0, 6.5, 0.0)), wide))
         self.assertFalse(hd.one_front(house(7.0, 8.0, -1.5, measured={"f2": {}}), wide))
+        # No door is as wide as the wall it stands in. Found on 5809-5813 De Lorimier and 1279-1283 Beaubien Est.
+        filled = reading(openings=[opening("d", "glass_door", "entrance", 7.1, 7.95, 0, 2.1)])
+        self.assertTrue(hd.one_front(house(7.0, 8.0, -1.4), filled))
+        self.assertFalse(hd.one_front(house(6.8, 8.0, -1.4, main=(0.0, 6.8, 0.0)), filled))
+        # A strip that stands forward may be a small porch around its door.
+        self.assertFalse(hd.one_front(house(7.0, 8.0, 0.6), filled))
         # Far before the front, the strip may be anything.
         self.assertFalse(hd.one_front(house(7.0, 8.0, 3.0), wide))
         # A balcony cannot run into a wall that stands before it, but it may run past one set back.
@@ -561,11 +567,83 @@ class EntranceStepsTest(unittest.TestCase):
         level = lambda y: dict(head_x=px(1), level=py(y), foot_x=px(1), shape="straight", foot_direction="toward_street")
         self.assertEqual(len(hd.climbs([level(3.2), level(4), level(6.2)], 50)), 2)
 
+    def test_a_flight_to_a_lower_balcony_ends_there_in_whatever_order_it_was_read(self):
+        # Found on 6749-6755 Boyer and 6701-6705 Boyer. The second lists the upper flight first.
+        house = {**HOUSE, "height": 11.0}
+        decks = [platform(1, 6, 3.2, 1.2), platform(1, 6, 6, 1.2)]
+        ground = dict(head_x=px(1.5), level=py(3.2), foot_x=px(1.2), shape="straight", foot_direction="toward_street")
+        above = dict(head_x=px(5), level=py(6), foot_x=px(2.5), shape="curved", foot_direction="left")
+        close = dict(foot_x=px(1.2), foot_y=py(-0.2), foot_seen=True, course="out", side="ahead", leaves="front", bend=0, treads="#888888", rails="#222222", closed=False, sure=True)
+        edges = {"left": px(0), "right": px(8), "roof": py(9), "ground": py(0)}
+        for order in ([ground, above], [above, ground]):
+            plans, notes = hd.draw(house, reading(edges=edges, balconies=decks, upper_stairs=order, stairs=close))
+            plan = plans["f1"]
+            self.assertEqual(notes["dropped"], [])
+            self.assertEqual(plan["accessDeck"][2], 540)
+            (other,) = plan["otherStairs"]
+            self.assertEqual((other["accessDeck"][2], other["flight"][2][-1][1]), (260, 540))
+            steps = construct(plan, 8)["flight"]
+            jumps = [i for i in range(1, len(steps)) if steps[i][0][1] > steps[i - 1][0][1] + 0.01]
+            self.assertEqual(len(jumps), 1)
+            self.assertAlmostEqual(steps[jumps[0] - 1][0][1], 0, delta=0.01)
+            self.assertAlmostEqual(steps[-1][0][1], 3.2, delta=0.01)
+
+    def test_flights_stacked_over_three_balconies_each_land_on_the_next(self):
+        # Found on 5790 Cartier, with an iron stair in the middle of its balconies.
+        house = {**HOUSE, "height": 14.0}
+        decks = [platform(1, 6, y, 1.2) for y in (3.2, 6, 8.8)]
+        stairs = [dict(head_x=px(5.5), level=py(3.2), foot_x=px(7), shape="straight", foot_direction="toward_street")]
+        stairs += [dict(head_x=px(5), level=py(y), foot_x=px(2.5), shape="curved", foot_direction="left") for y in (6, 8.8)]
+        edges = {"left": px(0), "right": px(8), "roof": py(12), "ground": py(0)}
+        plan = hd.draw(house, reading(edges=edges, balconies=decks, upper_stairs=stairs))[0]["f1"]
+        low, high = plan["otherStairs"]
+        self.assertEqual([s["accessDeck"][2] for s in (low, high)], [260, -20])
+        depth = {d[2]: d[3] * 100 for d in plan["decks"]}
+        for stair, above, below in ((low, 260, 540), (high, -20, 260)):
+            _, span, route = stair["flight"]
+            self.assertGreaterEqual(route[0][2] - span / 2, depth[above])
+            self.assertLessEqual(route[0][2] + span / 2, depth[below])
+
     def test_stairs_that_meet_share_their_last_run(self):
         first = {"landingFlight": [16, 80, [[250, 500, 75], [420, 500, 75], [420, 860, 300]]]}
         other = {"landingFlight": [16, 80, [[640, 500, 75], [460, 500, 75], [460, 860, 280]]]}
-        hd.meeting(first, other)
+        hd.meeting(first, other, 400)
         self.assertEqual(other["landingFlight"][2], [[640, 500, 75], [420, 500, 75], [420, 860, 300]])
+
+    def test_stairs_that_would_cross_come_down_as_one(self):
+        # Found on 6351-6357 and 6517-6523 De Chateaubriand.
+        curve = lambda x0, x1: [18, 80, [[x0, 494, 60], [(x0 + x1) / 2, 650, 80], [x1, 860, 200]]]
+        first, other = {"access": "right", "flight": curve(450, 630)}, {"access": "left", "flight": curve(730, 565)}
+        hd.meeting(first, other, 400)
+        self.assertNotIn("flight", first)
+        for stair, head in ((first, 450), (other, 730)):
+            start, turn, foot = stair["landingFlight"][2]
+            self.assertEqual((start[0], turn[0], foot[0]), (head, 598, 598))
+            # They come down about as far as they run.
+            self.assertGreater(140 + foot[2] - turn[2], 0.8 * (860 - 494))
+        self.assertEqual(first["landingFlight"][2][1:], other["landingFlight"][2][1:])
+
+    def test_stairs_that_stay_apart_keep_their_own_feet(self):
+        first, other = {"flight": [18, 80, [[450, 494, 60], [500, 860, 200]]]}, {"flight": [18, 80, [[900, 494, 60], [800, 860, 200]]]}
+        was = str((first, other))
+        hd.meeting(first, other, 400)
+        self.assertEqual(str((first, other)), was)
+
+    def test_a_stair_between_two_balconies_serves_both(self):
+        # Found on 5941-5947 and 6278-6284 De Chateaubriand.
+        decks = [platform(0.2, 3.2, 3.2, 1.2), platform(4.8, 7.8, 3.2, 1.2)]
+        stairs = [dict(head_x=px(4), level=py(3.2), foot_x=px(4), shape="straight", foot_direction="toward_street")]
+        close = dict(foot_x=px(4), foot_y=py(-0.2), foot_seen=True, course="out", side="ahead", leaves="front", bend=0, treads="#888888", rails="#222222", closed=False, sure=True)
+        plans, notes = hd.draw(HOUSE, reading(balconies=decks, upper_stairs=stairs, stairs=close))
+        plan = plans["f1"]
+        self.assertEqual(notes["dropped"], [])
+        left, bridge, right = sorted((d for d in plan["decks"] if d[4] != "low"), key=lambda d: d[0])
+        self.assertEqual((left[1], bridge[1], bridge[4]), (bridge[0], right[0], "access"))
+        self.assertAlmostEqual(plan["flight"][2][0][0], (left[1] + right[0]) / 2, delta=10)
+        # Nothing closes the way from the stair to either side.
+        sides = [r for r in construct(plan, 8)["rods"] if abs(r[0][0] - r[1][0]) < 0.01 and abs(r[0][2] - r[1][2]) > 0.3 and max(r[0][2], r[1][2]) <= bridge[3]]
+        inner = [r for r in sides if (left[1] - 610) / 100 < r[0][0] < (right[0] - 590) / 100]
+        self.assertEqual(inner, [])
 
     def test_door_at_the_foot_of_steps_keeps_its_height_below_the_yard(self):
         found = [opening("b", "solid_door", "entrance", 1, 2, -1.3, 0.7, 0)]

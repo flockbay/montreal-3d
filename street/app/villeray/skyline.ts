@@ -71,6 +71,10 @@ const ways = 1024,
   reach = 256,
   rings = reach / stride;
 const turnOf = ways / (2 * Math.PI);
+const directionX = Float64Array.from({ length: ways }, (_, way) => Math.cos((way + 0.5) / turnOf)),
+  directionZ = Float64Array.from({ length: ways }, (_, way) => Math.sin((way + 0.5) / turnOf));
+const margin = Math.ceil(reach / block),
+  span = (2 * margin + 1) * across;
 
 /** The rooflines around a place: what stands behind them and no higher cannot be seen. */
 export class Skyline {
@@ -80,6 +84,9 @@ export class Skyline {
   /** For each distance and direction, the steepest slope that a building nearer than that covers. */
   private readonly slopes = new Float32Array(rings * ways).fill(-Infinity);
   private readonly eye = [0, 0, 0];
+  private readonly roofs = new Int16Array(span * span);
+  private west = Infinity;
+  private north = Infinity;
   /** Whether anything can be hidden at all. */
   on = false;
   /** Changes with the buildings that are known. */
@@ -98,11 +105,39 @@ export class Skyline {
     if (!first) {
       this.covers.delete(key);
       this.shares.delete(key);
-    } else this.covers.set(key, more.length ? first.map((top, n) => Math.max(top, ...more.map((other) => other[n]))) : first);
+    } else if (more.length) {
+      const combined = first.slice();
+      for (const other of more)
+        for (let n = 0; n < combined.length; n++) combined[n] = Math.max(combined[n], other[n]);
+      this.covers.set(key, combined);
+    } else this.covers.set(key, first);
+    this.copyBlock(i, j);
   }
   /** Forgets all that a part of the city had. */
   forget(of: string) {
     for (const [key, shares] of [...this.shares]) if (shares.has(of)) this.keep(Math.round(key / 4096), key - Math.round(key / 4096) * 4096, undefined, of);
+  }
+  /** A streamed block affects only its own rows in the grid, if it is in reach at all. */
+  private copyBlock(i: number, j: number) {
+    const u = i * across - this.west,
+      v = j * across - this.north;
+    if (u < 0 || u >= span || v < 0 || v >= span) return;
+    const cover = this.covers.get(this.key(i, j));
+    for (let row = 0; row < across; row++) {
+      const start = (u + row) * span + v;
+      if (cover) this.roofs.set(cover.subarray(row * across, (row + 1) * across), start);
+      else this.roofs.fill(open, start, start + across);
+    }
+  }
+  /** Rays share one height grid covering every block they can reach from the current block. */
+  private gather(x: number, z: number) {
+    const i = Math.floor(x / block) - margin,
+      j = Math.floor(z / block) - margin;
+    if (this.west === i * across && this.north === j * across) return;
+    this.west = i * across;
+    this.north = j * across;
+    for (let a = 0; a <= 2 * margin; a++)
+      for (let b = 0; b <= 2 * margin; b++) this.copyBlock(i + a, j + b);
   }
   /** Looks around from a place, `half` radians to each side of the direction `middle`. */
   look(x: number, y: number, z: number, middle = 0, half = Math.PI) {
@@ -111,30 +146,22 @@ export class Skyline {
     slopes.fill(-Infinity);
     this.on = covers.size > 0;
     if (!this.on) return;
+    this.gather(x, z);
+    const { roofs, west, north } = this;
     const first = Math.floor((middle - half) * turnOf),
       many = Math.min(ways, Math.ceil(2 * half * turnOf) + 2);
     for (let n = 0; n < many; n++) {
       const way = (first + n) & (ways - 1),
-        angle = (way + 0.5) / turnOf,
-        dx = Math.cos(angle),
-        dz = Math.sin(angle);
-      let steepest = -Infinity,
-        known = NaN,
-        cover: Cover | undefined;
+        dx = directionX[way],
+        dz = directionZ[way];
+      let steepest = -Infinity;
       for (let away = cell; away < reach; away += cell) {
-        const u = x + dx * away,
-          v = z + dz * away,
-          i = Math.floor(u / block),
-          j = Math.floor(v / block);
-        const key = this.key(i, j);
-        if (key !== known) cover = covers.get((known = key));
-        if (cover) {
-          const top =
-            cover[Math.floor((u - i * block) / cell) * across + Math.floor((v - j * block) / cell)];
-          if (top !== open) {
-            const slope = (top / 10 - y) / away;
-            if (slope > steepest) steepest = slope;
-          }
+        const u = Math.floor((x + dx * away) / cell) - west,
+          v = Math.floor((z + dz * away) / cell) - north,
+          top = roofs[u * span + v];
+        if (top !== open) {
+          const slope = (top / 10 - y) / away;
+          if (slope > steepest) steepest = slope;
         }
         // What was found so far hides things from the next known distance on.
         if ((away + cell) % stride === 0) slopes[((away + cell) / stride - 1) * ways + way] = steepest;

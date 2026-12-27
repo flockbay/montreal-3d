@@ -29,8 +29,8 @@ export type ZoneOutline = ReturnType<typeof zoneOf>;
 /** The zone of the area. */
 export let zone = zoneOf({ name: "", outline: [] });
 /** Puts the zone of an area in the place of that of another. Without an outline it is the whole map. */
-export function outlineHere(area: { name: string; size: Point }, drawn?: Zone) {
-  zone = outlineOf(area, drawn);
+export function outlineHere(area: { name: string; size: Point }, drawn?: Zone, middle?: Point) {
+  zone = outlineOf(area, drawn, middle);
 }
 /** The zone of an area as it was drawn, or else its whole map around `middle`. */
 export function outlineOf({ name, size: [w, h] }: { name: string; size: Point }, drawn?: Zone, [x, z]: Point = [0, 0]) {

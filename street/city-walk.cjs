@@ -15,6 +15,7 @@ async function run() {
       assert.doesNotMatch(await page.title(), /drolet/i);
       assert.doesNotMatch(await page.locator("body").innerText(), /drolet/i);
     }
+    await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
     await page.goto(base + "/");
     assert.equal(await page.title(), "Montréal 3D");
     await page.waitForSelector("canvas[data-range]");

@@ -6,8 +6,12 @@ const round = 16,
 const brush = 0.35;
 /** A crown that goes in no deeper than this stays as it grew. */
 const least = 0.6;
-/** Ways to grow, from the one that changes a tree the least: a share of its width, and an angle. */
-const ways = [...Array(9)].flatMap((_, a) => [...Array(9)].map((_, s) => ({ share: 1 - s / 20, angle: a / 50 }))).slice(1);
+/** A crown that stays deeper in a wall than this tries to lean another way. */
+const far = 1;
+/** Those other ways: angles from the one straight out of the walls. */
+const turns = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map((k) => (k * Math.PI) / 6);
+/** Ways to grow, from the one that changes a tree the least: a share of its width, always more than half, and an angle. */
+const ways = [...Array(9)].flatMap((_, a) => [...Array(10)].map((_, s) => ({ share: 1 - s / 20, angle: a / 50 }))).slice(1);
 
 /** How deep a crown reaches into walls, and where that pushes it. */
 export function reach(inside, [x, y, z], tall, wide, [aside, along] = [0, 0]) {
@@ -43,17 +47,21 @@ export function besideWalls(map, records) {
       foot = [x, map.ground(x, z), z];
     const first = reach(inside, foot, tall, wide);
     if (first.deep <= least) return;
-    const long = Math.hypot(...first.away) || 1,
-      [dx, dz] = first.away.map((v) => v / long);
+    const away = Math.atan2(first.away[1], first.away[0]);
     let best = { cost: Infinity };
-    for (const way of ways.map((w) => ({ ...w, cost: (1 - w.share) * wide + w.angle * tall * 0.3 })).sort((a, b) => a.cost - b.cost)) {
-      if (way.cost >= best.cost) break;
-      const { deep } = reach(inside, foot, tall, wide * way.share, [dx * way.angle, dz * way.angle]);
-      const cost = way.cost + Math.max(0, deep - brush) * 10;
-      if (cost < best.cost) best = { ...way, cost };
+    for (const turn of turns) {
+      // Between two walls the way out may lead along them. Few trees need to look there.
+      if (best.deep <= far) break;
+      const [dx, dz] = [Math.cos(away + turn), Math.sin(away + turn)];
+      for (const way of ways.map((w) => ({ ...w, cost: (1 - w.share) * wide + w.angle * tall * 0.3 })).sort((a, b) => a.cost - b.cost)) {
+        if (way.cost >= best.cost) break;
+        const { deep } = reach(inside, foot, tall, wide * way.share, [dx * way.angle, dz * way.angle]);
+        const cost = way.cost + Math.max(0, deep - brush) * 10 + (deep > far ? 100 : 0);
+        if (cost < best.cost) best = { ...way, cost, deep, dx, dz };
+      }
     }
     const lost = Math.round((1 - best.share) * 20),
-      lean = [dz, -dx].map((v) => Math.round(v * best.angle * 50) || 0);
+      lean = [best.dz, -best.dx].map((v) => Math.round(v * best.angle * 50) || 0);
     if (lost || lean[0] || lean[1]) list.push([i, lost, ...lean]);
   });
   return list;

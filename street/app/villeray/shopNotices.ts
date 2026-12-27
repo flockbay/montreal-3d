@@ -1,5 +1,6 @@
 import * as T from "three";
-import type { Sign } from "./facades";
+import type { Sign, SignLook } from "./facades";
+import { drawnPrint, signedChain, type SignSheet } from "./chains.ts";
 import { glassDepth, type ShopFront } from "./shopFronts.ts";
 import { nounOf, offers } from "./shopKinds.ts";
 import {
@@ -15,13 +16,25 @@ export const blade = (f: ShopFront) => ["#24463e", "#843626", "#152f48", "#312e2
 /** Metres that a hanging sign reaches out: a photo from across the street shows it edge on. */
 export const bladeWidth = (wide: number, high: number) => Math.min(1, Math.max(0.45, wide, high * 0.6));
 
+/** The drawing that a sign of a well-known shop names in place of a kind of letters. */
+export const ownSign = (font?: string) => (font?.startsWith("drawn:") ? font.slice(6) : undefined);
+
 /**
  * All that is written on a shop. A real name stands alone with what is true of any open
  * door: no hours, prices, offers or notices, which would be claims about a real business.
  */
-export function prints(shop: { front: ShopFront; signs: Sign[]; frame: T.Matrix4 }, away: number, close: boolean, boards: Board[], rise: (u: number, z: number) => number): Print[] {
+export function prints(shop: { front: ShopFront; signs: Sign[]; frame: T.Matrix4 }, away: number, close: boolean, boards: Board[], rise: (u: number, z: number) => number, chains?: SignSheet, emblems?: SignSheet): Print[] {
   const list: Print[] = [];
   const { front: f, frame } = shop;
+  /** Draws the sign that one shop alone has, or that of a chain on a board of its colour, once those drawings are here. */
+  const known = (text: string, look: SignLook | undefined, board: string | undefined, hangs = false): Print["draw"] | undefined => {
+    const own = ownSign(look?.[0]);
+    if (own) return emblems && ((ink, w, h) => drawnPrint(ink, w, h, own, emblems, board));
+    const c = chains && signedChain(text, f.name);
+    if (!c) return;
+    const behind = look?.[0] === "chain" ? board : ((hangs && c.hung) || c.band);
+    return (ink, w, h) => drawnPrint(ink, w, h, c.key, chains, behind);
+  };
   // Middle and size of all that hangs already: nothing covers anything else.
   const full: [number, number, number, number][] = [];
   const fine = Math.min(1, 15 / Math.max(4, away - 14));
@@ -34,13 +47,13 @@ export function prints(shop: { front: ShopFront; signs: Sign[]; frame: T.Matrix4
       w, h, at: hang((l + r) / 2, (b + t) / 2, out + 0.004),
       // Small letters need more pixels for each metre than large ones.
       sharp: Math.max(28, Math.min(420, 190 / Math.sqrt(h)) * fine),
-      draw: (ink, a, c) => (look ? photographedPrint(ink, a, c, text, color, board, look) : signPrint(ink, a, c, text, color, board, f.kind, f.seed)),
+      draw: known(text, look, board) ?? ((ink, a, c) => (look ? photographedPrint(ink, a, c, text, color, board, look) : signPrint(ink, a, c, text, color, board, f.kind, f.seed))),
     });
   }
   for (const { at: [l, r, b, t], board, ink: color, look, text } of f.closer?.blades ?? []) {
     const w = bladeWidth(r - l, t - b), u = (l + r) / 2;
     for (const s of [-1, 1])
-      list.push({ w: w - 0.03, h: t - b - 0.03, sharp: 240 * fine, at: hang(u + s * 0.047, (b + t) / 2, 0.22 + w / 2, (s * Math.PI) / 2), draw: (ink, a, c) => photographedPrint(ink, a, c, text, color, board, look) });
+      list.push({ w: w - 0.03, h: t - b - 0.03, sharp: 240 * fine, at: hang(u + s * 0.047, (b + t) / 2, 0.22 + w / 2, (s * Math.PI) / 2), draw: known(text, look, board, true) ?? ((ink, a, c) => photographedPrint(ink, a, c, text, color, board, look)) });
   }
   if (!close || !f.panes.length) return list;
   const random = dice(f.seed + 3);

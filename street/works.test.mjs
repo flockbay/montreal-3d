@@ -7,6 +7,7 @@ import { gunzipSync } from "node:zlib";
 import { peopleModels } from "./app/villeray/bustle/peopleModels.ts";
 import { crews } from "./app/villeray/works/crew.ts";
 import { snowyDay, today, worksFor } from "./app/villeray/works/feed.ts";
+import { pointAt } from "./app/villeray/bustle/path.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { Vector3 } from "three";
 import * as shapes from "./app/villeray/works/shapes.ts";
@@ -255,7 +256,7 @@ test("cones lead around the works, and everything stays on the part that is take
     for (const width of [3, 6]) {
       const [s] = put({ reason, impacts: [{ width, lane: "both", walk: "" }] }).sites;
       const w = layout(s, plan);
-      assert.ok(w.things.filter((t) => t.kind === "cones").length >= 6);
+      assert.ok(w.things.filter((t) => t.kind === "cones" || t.kind === "drums").length >= 6);
       for (const t of [...w.things.filter((t) => !t.raised), ...w.cars, ...w.crew]) {
         const { fromKerb } = inSite(s, t.x, t.z);
         assert.ok(fromKerb > 0 && fromKerb < s.outer, `${reason} ${t.kind ?? t.model ?? t.job} ${fromKerb}`);
@@ -416,6 +417,15 @@ test("cars steer around works that leave room", () => {
   assert.ok(points.some(([, z]) => z < -1.5));
 });
 
+test("on a wide street the lanes on the side of the works find the way past them too", () => {
+  // One way, 14 m from kerb to kerb, and the works leave 3.7 m on the left.
+  const wide = [[[[0, 0], [250, 0]], 8.7, 5.3, 7, 243, 1, 1, [-0.9, 3.7], undefined]];
+  const takes = (x, z, room) => x > 110 - room && x < 140 + room && z > -1.6 - room;
+  const { lanes } = streets({ axes: wide, signals: [], stops: [] }, takes, closing({ takes, at: () => true }));
+  assert.equal(lanes.length, 2);
+  for (const { drive } of lanes) for (let s = 0; s < drive.long; s += 1) assert.ok(!takes(...pointAt(drive, s), 0.5), String(pointAt(drive, s)));
+});
+
 test("the crews hold the tool of their job, and step out of the way of a car", () => {
   const packed = gunzipSync(readFileSync(new URL("./public/people/crew.bin", import.meta.url)));
   const models = peopleModels(packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength));
@@ -437,6 +447,32 @@ test("the crews hold the tool of their job, and step out of the way of a car", (
   assert.ok(Math.hypot(back.x - x, back.z - z) < 1e-6);
 });
 
+test("the crews go home in the evening, though not before someone's eyes", () => {
+  const packed = gunzipSync(readFileSync(new URL("./public/people/crew.bin", import.meta.url)));
+  const models = peopleModels(packed.buffer.slice(packed.byteOffset, packed.byteOffset + packed.byteLength));
+  const mine = crews(models, () => 0);
+  const [s] = put({ reason: "Égouts et aqueducs - Excavation" }).sites;
+  const site = layout(s, plan),
+    many = () => mine.figures(site.x, site.z, 60).length;
+  mine.send([site]);
+  const pass = (from, to, seen) => {
+    for (let hour = from; hour < to; hour += 1 / 60) mine.keepHours(hour, () => seen);
+  };
+  pass(12, 20, true);
+  assert.equal(many(), site.crew.length, "someone looked all the time");
+  pass(20, 20.1, false);
+  assert.equal(many(), 0);
+  mine.send([site]);
+  assert.equal(many(), 0, "a site that comes at night is empty");
+  pass(20.1, 24, false);
+  pass(0, 6.5, false);
+  assert.equal(many(), 0);
+  pass(6.5, 8, false);
+  assert.equal(many(), site.crew.length);
+  mine.keepHours(23, () => true);
+  assert.equal(many(), 0, "the clock was set on");
+});
+
 const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`district/${name}.bin`, files))));
 const real = read("streetlife"),
   called = read("streets").names;
@@ -449,20 +485,21 @@ for (const season of ["summer", "winter"])
     for (const s of sites)
       for (let u = s.from; u <= s.to; u++)
         for (let d = s.inner + 0.2; d < s.outer; d += 0.4) assert.ok(!raised(...axisPoint(s.points, u, offOf(s, d))), s.id);
-    assert.ok(sites.length >= listed.permits.length * 0.6, `${sites.length} of ${listed.permits.length}`);
-    // What stands in an alley or on a street without a name here, such as a highway, stays out by design.
-    const stood = new Set(sites.flatMap((s) => s.permits.map(({ permit }) => permit.id)));
-    const lost = left.filter(({ permit }) => !stood.has(permit.id) && permit.impacts.some(({ street }) => known.includes(plainName(street))));
-    assert.ok(lost.length <= Math.max(1, listed.permits.length * 0.2), JSON.stringify(lost.map(({ permit, why }) => [permit.id, why])));
+    // What stands in an alley or on a street without a name here, such as a highway, stays out by design. A permit for many streets is still one.
+    const stood = new Set(sites.flatMap((s) => s.permits.map(({ permit }) => permit.id))),
+      inStreets = listed.permits.filter(({ impacts }) => impacts.length).length;
+    assert.ok(stood.size >= inStreets * 0.75, `${stood.size} of ${inStreets}`);
+    const lost = new Map(left.filter(({ permit }) => !stood.has(permit.id) && permit.impacts.some(({ street }) => known.includes(plainName(street)))).map(({ permit, why }) => [permit.id, why]));
+    assert.ok(lost.size <= Math.max(1, listed.permits.length * 0.17), JSON.stringify([...lost]));
     for (const s of sites) for (const { impact } of s.permits) assert.equal(known[s.axis], plainName(impact.street));
     const works = sites.map((s) => layout(s, real.axes));
     const rules = passing(works);
     const free = streets(real),
       { lanes } = streets(real, rules.takes, rules);
-    // Only a few streets are lost, and each lane that is left leads on as before.
-    assert.ok(lanes.length > free.lanes.length * 0.93, `${lanes.length} of ${free.lanes.length}`);
+    // Only a few streets are lost, and each lane that is left leads on as before. A block that is shut takes the lanes along with it that lead nowhere else: on the Plateau one street in eleven.
+    assert.ok(lanes.length > free.lanes.length * 0.9, `${lanes.length} of ${free.lanes.length}`);
     for (const l of lanes) assert.ok(l.turns.length || !free.lanes[l.id].turns.length);
     let touching = 0;
-    for (const l of lanes) for (const [x, z] of l.drive.points) if (sites.some((s) => onSite(s, x, z, 0.85))) touching++;
-    assert.ok(touching <= leftovers.lanesInWorks, `${touching} points of lanes in works`);
+    for (const l of lanes) for (let at = 0; at <= l.drive.long; at += 0.25) if (sites.some((s) => onSite(s, ...pointAt(l.drive, at), 0.85))) touching += 0.25;
+    assert.ok(touching <= leftovers.lanesInWorks, `${touching} m of lanes in works`);
   });

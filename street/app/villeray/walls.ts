@@ -706,7 +706,7 @@ export class Dresser {
     }
   }
   /** Workshops and warehouses: high windows, loading doors and long blank stretches. */
-  works(w: Wall, front: boolean) {
+  works(w: Wall, front: boolean, sheltered = front) {
     const run = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
     const tall = w.top - w.foot;
     const random = numbers(w.seed);
@@ -759,7 +759,8 @@ export class Dresser {
             frame: "#33312f",
             style: 1,
           });
-          this.stand(
+          // A roof over the way in, except where a shop has its board.
+          if (sheltered) this.stand(
             w,
             "deck",
             u,

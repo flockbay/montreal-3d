@@ -18,7 +18,7 @@ async function run() {
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
     });
-    await page.goto(base + "/villeray.html?q=7413+drolet&view=street", {
+    await page.goto(base + "/villeray.html?q=7473+drolet&view=street", {
       waitUntil: "networkidle",
     });
     await page.locator('figure').waitFor({ state: "hidden" });

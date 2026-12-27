@@ -14,7 +14,7 @@ from neighbourhood.island.frame import DRAFT, ROOT
 
 PUBLIC = ROOT / "street/public/island"
 VERSION = ROOT / "street/app/villeray/island/version.json"
-PARTS = ["index.json", "far.bin", "near", "middle", "places.json", "streets.bin"]
+PARTS = ["index.json", "far.bin", "near", "middle", "places.json", "streets.bin", "sights.bin"]
 
 
 def named(folder):

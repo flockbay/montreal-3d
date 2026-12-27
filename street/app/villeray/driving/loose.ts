@@ -10,8 +10,8 @@ export const light = {
   stops: { radius: 0.06, thick: 0.18, weight: 0.02 },
   bollards: { radius: 0.07, thick: 0.05, weight: 0.004 },
   bikeSigns: { radius: 0.06, thick: 0.15, weight: 0.015 },
-  cones: { radius: 0.12, thick: 0.1, weight: 0.0045 },
-  drums: { radius: 0.28, thick: 0.27, weight: 0.018 },
+  cones: { radius: 0.13, thick: 0.1, weight: 0.0045 },
+  drums: { radius: 0.2, thick: 0.18, weight: 0.018 },
   barricades: { radius: 0.75, thick: 0.05, weight: 0.022 },
   boards: { radius: 0.3, thick: 0.12, weight: 0.02 },
 } as const;

@@ -98,6 +98,23 @@ def gaps(boxes):
     return found
 
 
+def apart(shop, openings):
+    """A shop front without the entrances of others beside its own door, and without what lies beyond them."""
+    l, t, r, b = shop["box"]
+    if shop["door_left"] is None or shop["door_right"] is None:
+        return shop
+    own = (shop["door_left"] + shop["door_right"]) / 2
+    for o in openings:
+        left, top, right, bottom = o["box"]
+        if o["role"] != "entrance" or not (l < (left + right) / 2 < r and t < (top + bottom) / 2 < b):
+            continue
+        if right < own and left < shop["door_left"]:
+            l = max(l, right)
+        elif left > own and right > shop["door_right"]:
+            r = min(r, left)
+    return {**shop, "box": [l, t, r, b]}
+
+
 def prepared(reading):
     """Swap the openings that belong to a shop front for the shop front itself."""
     trim = reading.get("trim")
@@ -106,7 +123,7 @@ def prepared(reading):
     kinds = {g["id"]: GLAZING[g["kind"]] for g in trim["glazing"]}
     openings = [{**o, "kind": kinds.get(o["id"], o["kind"])} for o in reading["openings"]]
     balconies = reading["balconies"]
-    shops = [dict(shop) for shop in trim["shops"]]
+    shops = [apart(shop, openings) for shop in trim["shops"]]
     for i, shop in enumerate(shops):
         l, t, r, b = shop["box"]
         if r - l < 40 or b - t < 40:

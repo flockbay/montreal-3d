@@ -1,4 +1,4 @@
-// Trees beside walls, and the stairs of the drawings that other areas borrow.
+// Trees beside walls, and the stairs of the drawings that others borrow.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { besideWalls, reach } from "./clashes/crowns.mjs";
@@ -19,7 +19,7 @@ test("a tree beside a wall leans away from it and keeps its leaves outside", () 
     const [lost, a, b] = beside.get(i) ?? [0, 0, 0],
       [, , , , tall, wide] = records[i];
     // It keeps more than half of its width and never leans by more than a sixth of a radian.
-    assert.ok(lost <= 8 && Math.hypot(a, b) <= 9);
+    assert.ok(lost < 10 && Math.hypot(a, b) <= 9);
     if (reach(inside, [x, map.ground(x, z), z], tall, wide * (1 - lost / 20), [-b / 50, a / 50]).deep > 1) within++;
   });
   assert.ok(within <= leftovers.crownsInWalls, `${within} crowns more than a metre in a wall`);

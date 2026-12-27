@@ -8,6 +8,10 @@ const reach = 6,
   roaming = 12;
 // Whoever moved so many metres at once came from elsewhere, and has not seen the cars before.
 const jump = 30;
+/** How many cars there can be at once, on all the maps that are up and in the plain city around them. */
+export const mostCars = 96000;
+/** How much denser the cars of another map may stand than those of the one that somebody arrives on. */
+export const denser = 2;
 /** Up to this level the size of the picture decides how far each one reaches. */
 export const sized = 4;
 
@@ -36,7 +40,8 @@ export function crowded(cars: readonly (readonly number[])[], limits: number[]) 
   });
 }
 
-type Awake = { has(car: number): boolean };
+type Awake = { keys(): Iterable<number> };
+type Look = Pick<Sight, "sees"> & Partial<Pick<Sight, "turn">>;
 type List = { cars: Int32Array; count: number };
 const put = (list: List, car: number) => void (list.cars[list.count++] = car);
 
@@ -64,7 +69,15 @@ export function carLists(
   // Cars that left their place are looked at one by one from then on.
   const strayed = new Uint8Array(many),
     strays: number[] = [];
-  type Ball = { cars: number[]; x: number; y: number; z: number; around: number };
+  // A parked car and its square stay in the same frustum until the next look.
+  // The camera can still move across level and shadow boundaries in that time.
+  const visible = new Int8Array(many),
+    moving = new Uint8Array(many),
+    changing = new Uint8Array(many);
+  let view: Look | undefined,
+    turn: number | undefined,
+    look = 0;
+  type Ball = { cars: number[]; x: number; y: number; z: number; around: number; look: number; hidden: boolean };
   let balls: Ball[] = [];
   /** Files cars by the square in which they stand, with the middle of each square and how far they reach from there. */
   function park(cars: Iterable<number>) {
@@ -81,7 +94,7 @@ export function carLists(
         return (Math.min(...at) + Math.max(...at)) / 2;
       });
       const around = Math.max(...cars.map((n) => Math.hypot(rows[n * 8] - x, rows[n * 8 + 1] - y, rows[n * 8 + 2] - z)));
-      balls.push({ cars, x, y, z, around });
+      balls.push({ cars, x, y, z, around, look: -1, hidden: false });
     }
   }
   park(first);
@@ -103,6 +116,7 @@ export function carLists(
       });
       for (const n of cars) {
         strayed[n] = 0;
+        visible[n] = 0;
         shown[n] = -1;
       }
       const left = strays.filter((n) => !cars.has(n));
@@ -121,7 +135,7 @@ export function carLists(
      */
     sort(
       eye: { x: number; y: number; z: number },
-      sight: Pick<Sight, "sees">,
+      sight: Look,
       awake: Awake,
       driven: number,
       hidden: ((x: number, z: number, heading: number) => boolean) | undefined,
@@ -141,6 +155,16 @@ export function carLists(
       if (Math.hypot(ex - last.x, ez - last.z) > jump) shown.fill(-1);
       last = { x: ex, z: ez };
       turning.length = 0;
+      if (sight !== view || sight.turn === undefined || sight.turn !== turn) {
+        view = sight;
+        turn = sight.turn;
+        look++;
+        visible.fill(0);
+      }
+      moving.fill(0);
+      changing.fill(0);
+      for (const n of awake.keys()) moving[n] = 1;
+      if (crossing) for (const n of crossing.keys()) changing[n] = 1;
       // `known` says that the whole square is out of sight.
       const one = (n: number, known: boolean) => {
         const i = n * 8,
@@ -155,15 +179,22 @@ export function carLists(
           shown[n] = -1;
           return;
         }
-        const going = awake.has(n),
-          seen = n === driven || (!known && sight.sees(x, y, z, going ? roaming : reach));
+        const going = moving[n];
+        let seen = n === driven;
+        if (!seen && !known) {
+          if (strayed[n] || going) seen = sight.sees(x, y, z, going ? roaming : reach);
+          else {
+            if (!visible[n]) visible[n] = sight.sees(x, y, z, reach) ? 1 : -1;
+            seen = visible[n] > 0;
+          }
+        }
         if (seen && had >= 0 && level !== had && Math.min(level, had) < sized - 1 && n !== driven && n !== apart) {
           due[n] = level;
           level = had;
-          if (!crossing?.has(n)) turning.push(n);
+          if (!changing[n]) turning.push(n);
         }
         shown[n] = level;
-        if (n === apart || crossing?.has(n)) put(levels[level].beside, n);
+        if (n === apart || changing[n]) put(levels[level].beside, n);
         // Those on their way cast no shadow into the maps, and may soon come into sight.
         else if (going) {
           if (seen) put(levels[level].going, n);
@@ -171,12 +202,16 @@ export function carLists(
         else if (d < cast) put(d < near ? levels[level].beside : levels[level].rest, n);
       };
       for (const n of strays) one(n, false);
-      for (const { cars, x, y, z, around } of balls) {
+      for (const ball of balls) {
+        const { cars, x, y, z, around } = ball;
         const away = Math.sqrt((x - ex) * (x - ex) + (z - ez) * (z - ez)) - around;
         if (away > furthest) continue;
-        const known = !sight.sees(x, y, z, around + reach);
-        if (known && away > casting) continue;
-        for (const n of cars) if (!strayed[n]) one(n, known);
+        if (ball.look !== look) {
+          ball.look = look;
+          ball.hidden = !sight.sees(x, y, z, around + reach);
+        }
+        if (ball.hidden && away > casting) continue;
+        for (const n of cars) if (!strayed[n]) one(n, ball.hidden);
       }
     },
   };

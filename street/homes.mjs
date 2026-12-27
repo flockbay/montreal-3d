@@ -18,10 +18,12 @@ import { frontKey } from "./app/villeray/shops.ts";
 import { pavementHeight, sidewalkRise } from "./app/villeray/slabs.ts";
 import { settle } from "./app/villeray/town.ts";
 import { clearStairs } from "./app/villeray/stairways.ts";
-import { abroad, borrowed, borrowedShops, models, typicalDrawings, typicals, writePlans } from "./app/villeray/typical.ts";
-import { withoutLooseDoors } from "./app/villeray/upperDoors.ts";
+import { abroad, borrowed, borrowedShops, flush, models, typicalDrawings, typicals, writePlans } from "./app/villeray/typical.ts";
+import { looseDoors, upstairs, withoutLooseDoors } from "./app/villeray/upperDoors.ts";
 import { roofWithinLot, withinLot } from "./app/villeray/withinLot.ts";
-import { crowded, tangled } from "./clashes/neighbours.mjs";
+import { crowded, overLanes, overWalls, tangled } from "./clashes/neighbours.mjs";
+import { Solids } from "./clashes/solids.mjs";
+import { front } from "./clashes/things.mjs";
 import { all } from "./clashes/world.mjs";
 
 const folder = fileURLToPath(new URL("district/", files));
@@ -62,6 +64,8 @@ for (const { sections } of typicals({ buildings }, bindDrawings(buildings, commo
     if (model) uses.set(model.drawing.name, (uses.get(model.drawing.name) ?? 0) + 1);
 // What stands in its own stairs would do so on every home that borrows it.
 for (const d of drawings) if (uses.has(d.name) && tangled(d)) uses.delete(d.name);
+// A raised door with nothing before it would open onto the air where a taller home borrows it.
+for (const d of drawings) if (looseDoors(d, upstairs * 0.75).length) uses.delete(d.name);
 const lenders = new Set(
   [...uses].sort((p, q) => q[1] - p[1]).slice(0, most).map(([name]) => name),
 );
@@ -95,7 +99,7 @@ const lentBy = (plans) => all(borrowed(data, plans, step, ground));
 /** Which homes stand in the stairs, balconies and porches of the next one. */
 const meeting = (drawings, { homes, bound, plans }) => {
   const shown = new Set(bound.values());
-  return crowded([...drawings.filter((_, i) => shown.has(homes[i])), ...lentBy(plans)], { data, step, ground, lanes });
+  return crowded([...drawings.filter((_, i) => shown.has(homes[i])), ...lentBy(plans)], { data, step, ground, lanes, bound });
 };
 const sections = (plans) =>
   [...plans].flatMap(([face, plan]) => typicalDrawings(face, plan, 8).map((d, i) => ({ plan, i, key: standsAt(d) })));
@@ -117,6 +121,29 @@ const turn = ({ plan, i }) => {
 turned.forEach(turn);
 const after = count(meeting(drawn, laid));
 turned.filter(({ key }) => (after.get(key) ?? 0) >= tight.get(key)).forEach(turn);
+/** Where borrowed fronts still reach past their wall into a building, or into a lane. */
+function reaching({ bound, plans }) {
+  const fronts = lentBy(plans),
+    solids = new Solids(),
+    map = { data, step, ground, bound, lanes };
+  fronts.forEach((d, i) => front(solids, d, i, map));
+  return new Set([...overWalls(solids, fronts, map), ...overLanes(solids, map)].map(({ i }) => standsAt(fronts[solids.owners[i]])));
+}
+// Such a wall borrows the same home without its balconies and stairs, or the most similar one that can do without.
+const flat = new Map(sections(laid.plans).flatMap(({ plan, i }) => {
+  const { model } = plan.sections[i],
+    bare = model && flush(model);
+  return bare ? [[model.drawing.name, bare]] : [];
+}));
+const unlike = (m, n) => Math.abs(m.width - n.width) + 2 * Math.abs(m.drawing.height - n.drawing.height);
+const stuck = reaching(laid);
+for (const { plan, i, key } of sections(laid.plans)) {
+  if (!stuck.has(key)) continue;
+  const { model } = plan.sections[i];
+  if (!model) continue;
+  const bare = flush(model) ?? [...flat.values()].sort((m, n) => unlike(m, model) - unlike(n, model))[0];
+  if (bare) plan.sections = plan.sections.map(({ mirror }) => ({ model: bare, mirror }));
+}
 const { squares, own, homes, lending, patterns, bound, plans } = laid;
 const { cuts, hedges, walks } = joinery(
   [...new Set(bound.values())],

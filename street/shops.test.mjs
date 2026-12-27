@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { shopPlaces, frontKey } from "./app/villeray/shops.ts";
+import { alongside, shopPlaces, frontKey } from "./app/villeray/shops.ts";
 import { search } from "./app/villeray/geo.ts";
 const path = new URL("district/shops.bin", files);
 test(
@@ -113,4 +113,12 @@ test("a sign above an observed shop door stays clear of the apartment canopy", {
     shops.find((p) => p.shop.key === store.shop.key).shop.plaque,
     undefined,
   );
+});
+test("a shop knows the short walls that it stands on, and not those around the corner or behind", () => {
+  const shop = { a: [2, 0], b: [10, 0] };
+  assert.ok(alongside(shop, { a: [-20, 0], b: [40, 0.02] }));
+  assert.ok(alongside(shop, { a: [6, 0], b: [30, 0] }));
+  assert.ok(!alongside(shop, { a: [10, 0], b: [30, 0] }), "the next wall");
+  assert.ok(!alongside(shop, { a: [2, 0], b: [2, 12] }), "the corner");
+  assert.ok(!alongside(shop, { a: [2, 3], b: [10, 3] }), "a wall further back");
 });

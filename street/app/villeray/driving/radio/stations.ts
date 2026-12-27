@@ -1,3 +1,5 @@
+import { text } from "../../locale.ts";
+
 export type Station = {
   id: string;
   name: string;
@@ -23,7 +25,7 @@ export const stations: Station[] = [
     name: "CISM",
     frequency: 89.3,
     band: "FM",
-    kind: "Campus radio, Université de Montréal",
+    get kind() { return text("Radio de l’Université de Montréal", "Campus radio, Université de Montréal"); },
     lang: "fr",
     streams: ["https://stream.cism893.ca/"],
     loudness: -6.8,
@@ -33,7 +35,7 @@ export const stations: Station[] = [
     name: "KIC Country",
     frequency: 89.9,
     band: "FM",
-    kind: "Country",
+    get kind() { return text("Musique country", "Country"); },
     lang: "en",
     streams: ["https://ckkikicc.radioca.st/;"],
     loudness: -31.9,
@@ -43,7 +45,7 @@ export const stations: Station[] = [
     name: "CKUT",
     frequency: 90.3,
     band: "FM",
-    kind: "Campus radio, McGill",
+    get kind() { return text("Radio de l’Université McGill", "Campus radio, McGill"); },
     lang: "en",
     streams: [
       "https://delray.ckut.ca:8001/903fm-192-stereo",
@@ -56,7 +58,7 @@ export const stations: Station[] = [
     name: "Radio VM",
     frequency: 91.3,
     band: "FM",
-    kind: "Classical, talk and faith",
+    get kind() { return text("Musique classique, entrevues et spiritualité", "Classical, talk and faith"); },
     lang: "fr",
     streams: ["https://s5.radio.co/sec326ff8a/listen"],
     loudness: -11.6,
@@ -66,7 +68,7 @@ export const stations: Station[] = [
     name: "BPM Sports",
     frequency: 91.9,
     band: "FM",
-    kind: "Sports talk",
+    get kind() { return text("Discussions sportives", "Sports talk"); },
     lang: "fr",
     streams: [triton("CKLXFMAAC.aac"), triton("CKLXFM.mp3")],
     loudness: -14.8,
@@ -76,7 +78,7 @@ export const stations: Station[] = [
     name: "The Beat",
     frequency: 92.5,
     band: "FM",
-    kind: "Hits",
+    get kind() { return text("Succès du moment", "Hits"); },
     lang: "en",
     streams: [triton("CKBEFMAAC.aac"), triton("CKBEFM.mp3")],
     loudness: -13.1,
@@ -87,7 +89,7 @@ export const stations: Station[] = [
     name: "CKOI",
     frequency: 96.9,
     band: "FM",
-    kind: "Hits",
+    get kind() { return text("Succès du moment", "Hits"); },
     lang: "fr",
     streams: [triton("CKOIFMAAC.aac"), triton("CKOIFM.mp3")],
     loudness: -13.3,
@@ -98,7 +100,7 @@ export const stations: Station[] = [
     name: "98.5 Montréal",
     frequency: 98.5,
     band: "FM",
-    kind: "News and talk",
+    get kind() { return text("Actualités et débats", "News and talk"); },
     lang: "fr",
     streams: [triton("CHMPFMAAC.aac"), triton("CHMPFM.mp3")],
     loudness: -11.8,
@@ -109,7 +111,7 @@ export const stations: Station[] = [
     name: "99.5 MTL",
     frequency: 99.5,
     band: "FM",
-    kind: "Talk by day, rock by night",
+    get kind() { return text("Radio parlée le jour, rock le soir", "Talk by day, rock by night"); },
     lang: "fr",
     streams: [
       // Safari's engine was once left waiting by the AAC stream.
@@ -123,7 +125,7 @@ export const stations: Station[] = [
     name: "CKVL",
     frequency: 100.1,
     band: "FM",
-    kind: "Community radio, LaSalle",
+    get kind() { return text("Radio communautaire de LaSalle", "Community radio, LaSalle"); },
     lang: "fr",
     streams: ["https://arcq.streamb.live/SB00260"],
     loudness: -23.1,
@@ -133,7 +135,7 @@ export const stations: Station[] = [
     name: "CIBL",
     frequency: 101.5,
     band: "FM",
-    kind: "Community radio",
+    get kind() { return text("Radio communautaire", "Community radio"); },
     lang: "fr",
     streams: ["https://stream2.statsradio.com/8106/stream"],
     loudness: -18.7,
@@ -143,7 +145,7 @@ export const stations: Station[] = [
     name: "K103",
     frequency: 103.7,
     band: "FM",
-    kind: "Community radio, Kahnawà:ke",
+    get kind() { return text("Radio communautaire de Kahnawà:ke", "Community radio, Kahnawà:ke"); },
     lang: "en",
     streams: [
       "https://stream2.statsradio.com/8092/stream",
@@ -156,7 +158,7 @@ export const stations: Station[] = [
     name: "Mike FM",
     frequency: 105.1,
     band: "FM",
-    kind: "Radio of many languages",
+    get kind() { return text("Radio multilingue", "Radio of many languages"); },
     lang: "en",
     streams: ["https://stream2.statsradio.com/8020/stream"],
     loudness: -8.9,
@@ -166,7 +168,7 @@ export const stations: Station[] = [
     name: "Rythme",
     frequency: 105.7,
     band: "FM",
-    kind: "Soft hits",
+    get kind() { return text("Succès en douceur", "Soft hits"); },
     lang: "fr",
     streams: [triton("CFGLFMAAC.aac"), triton("CFGLFM.mp3")],
     loudness: -11.4,
@@ -177,7 +179,7 @@ export const stations: Station[] = [
     name: "Radio Circulation",
     frequency: 730,
     band: "AM",
-    kind: "Traffic, all day long",
+    get kind() { return text("Circulation en continu", "Traffic, all day long"); },
     lang: "fr",
     streams: [triton("CKACAMAAC.aac"), triton("CKACAM.mp3")],
     loudness: -12.8,
@@ -187,7 +189,7 @@ export const stations: Station[] = [
     name: "CPAM",
     frequency: 1410,
     band: "AM",
-    kind: "Haitian and Caribbean Montréal",
+    get kind() { return text("Le Montréal haïtien et caribéen", "Haitian and Caribbean Montréal"); },
     lang: "fr",
     streams: ["https://centova.radioservers.biz/proxy/groupem2/stream"],
     loudness: -15.5,
@@ -197,14 +199,17 @@ export const stations: Station[] = [
     name: "CJLO",
     frequency: 1690,
     band: "AM",
-    kind: "Campus radio, Concordia",
+    get kind() { return text("Radio de l’Université Concordia", "Campus radio, Concordia"); },
     lang: "en",
     streams: ["https://cjlo.radioca.st/stream"],
     loudness: -12.3,
   },
 ];
+/** The station that another car was left on: any except the one heard last. */
+export const anotherStation = (last: number, luck: () => number = Math.random) =>
+  (last + 1 + Math.floor(luck() * (stations.length - 1))) % stations.length;
 export const frequencyOf = ({ frequency, band }: Station) =>
-  `${band === "FM" ? frequency.toFixed(1) : frequency} ${band}`;
+  `${band === "FM" ? frequency.toFixed(1).replace(".", text(",", ".")) : frequency} ${band}`;
 /** The volume from 0 to 1 that brings a station to the loudness of the others. */
 export const levelOf = ({ loudness }: Pick<Station, "loudness">) =>
   Math.min(1, 10 ** ((-17 - loudness) / 20));

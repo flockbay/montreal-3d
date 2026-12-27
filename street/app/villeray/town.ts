@@ -85,6 +85,7 @@ export function settle(
   const edges = new Set(shops.map((r) => r.shop.edge));
   for (const r of shops)
     if (r.shop.style === "raised") edges.add(frontKey(r.shop.faceB, r.shop.b));
+  for (const { shop, roof } of shops) for (const f of roof.faces) if (frontKey(f.a, f.b) === shop.edge) f.shop = true;
   return { data, fields, shops, edges };
 }
 
@@ -121,7 +122,7 @@ export async function joinTown(files: TownFiles & { facts: Promise<Facts> }) {
     files.facts,
   ]);
   data.lanes = town?.lanes;
-  const models = await modelsOf(facts.area.slug);
+  const models = await modelsOf(facts.area.slug, facts.middle);
   comeIn(facts);
   const own = { models, fuelStations: facts.fuelStations?.stations ?? [], stations: facts.bixiStations ?? [] };
   return { ...settle(data, stores ?? [], fields, own), town: town ?? nobody(), facts, ...own };

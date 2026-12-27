@@ -1,17 +1,16 @@
 import type { Hung } from "../driving/follower.ts";
+import { boom, type Between } from "../driving/boom.ts";
 import { follows, type Bulk, type Shot } from "../driving/follower.ts";
 import { ease, turnBetween } from "../driving/springs.ts";
 import type { Point } from "../geo.ts";
 import { paces } from "./stroll.ts";
 
 /** What a camera has to stay clear of. */
-export type Clearing = {
-  clear(x: number, z: number, room: number): Point;
-  sight(from: Point, to: Point): number;
+export type Clearing = Between & {
   /** How much of a line is free of the floors above and below it. */
   open?(from: readonly [number, number, number], to: readonly [number, number, number]): number;
 };
-type Walked = { x: number; y: number; z: number; heading: number; pace: number };
+type Walked = { x: number; y: number; z: number; heading: number; pace: number; astride?: boolean };
 /** Behind the shoulder, or through the eyes. */
 export const sights = ["shoulder", "eyes"] as const;
 export type Seen = (typeof sights)[number];
@@ -36,10 +35,11 @@ export function overShoulder(
     held: Point | undefined,
     aside = 0,
     up = 0,
-    share = 1,
     height: number | undefined,
     rush = 0,
-    raised = 0;
+    raised = 0,
+    rides = 0;
+  const arm = boom();
   const turnBy = (left: number, higher: number) => {
     way = turnBetween(0, way + left);
     tilt = between(tilt + higher, view === "eyes" ? -1.2 : -0.55, 1.15);
@@ -85,18 +85,21 @@ export function overShoulder(
       up += ((held?.[1] ?? 0) * follows.up - up) * soon;
       turnBy(aside * dt, up * dt);
       if (held) idle = 0;
-      else if (me.pace > 0.3) idle += dt;
+      else if (Math.abs(me.pace) > 0.3) idle += dt;
       if (view === "shoulder") {
-        // Someone who runs aside turns it slowly, and one who runs towards it not at all.
+        // It comes round behind who runs half to the side, and stays for one who runs across or towards it.
         const off = turnBetween(way, me.heading);
-        const free = smooth(0.9, 2, idle) * Math.min(1, me.pace / paces.jog);
-        way = turnBetween(0, way + Math.sin(off) * free * 1.15 * dt);
+        const free = smooth(0.9, 2, idle) * Math.min(1, Math.max(0, me.pace) / paces.jog);
+        // Whoever rides steers by where the camera looks, so it stays behind them.
+        if (me.astride) way = turnBetween(0, way + off * ease(2.9 * smooth(0.25, 1.1, idle) * Math.min(1, Math.abs(me.pace) / 2), dt));
+        else if (Math.cos(off) > 0) way = turnBetween(0, way + Math.sin(2 * off) * free * 0.3 * dt);
         tilt += (0.12 - tilt) * ease(0.7 * free, dt);
       }
       const c = Math.cos(way),
         s = -Math.sin(way);
-      height = height === undefined ? me.y : height + (me.y - height) * ease(10, dt);
+      height = height === undefined ? me.y : height + (me.y - height) * ease(7, dt);
       rush += (smooth(paces.jog, paces.sprint, me.pace) - rush) * ease(3, dt);
+      rides += (Number(Boolean(me.astride)) - rides) * ease(3, dt);
       if (view === "eyes") {
         const eye: Shot["eye"] = [me.x + c * 0.12, height + 1.66, me.z + s * 0.12];
         const flat = Math.cos(tilt) * 8;
@@ -107,20 +110,18 @@ export function overShoulder(
           lean: 0,
         };
       }
-      const far = (portrait ? 4.2 : 3.7) + 0.7 * rush,
-        beside = portrait ? 0.12 : 0.42;
+      const far = (portrait ? 4.2 : 3.7) + 0.7 * rush + 0.9 * rides,
+        beside = (portrait ? 0.12 : 0.42) * (1 - 0.6 * rides);
       // It looks past the right shoulder.
       const px = me.x - s * beside,
         pz = me.z + c * beside,
         // The buttons of a phone cover the lower part of the picture.
         py = height + (portrait ? 1.05 : 1.42);
       const flat = far * Math.cos(tilt);
-      const spot = world.clear(px - c * flat, pz - s * flat, 0.25);
-      const seen = world.sight([me.x, me.z], spot);
+      const spot: Point = [px - c * flat, pz - s * flat];
       // Porches and balconies hang over some places.
       const under = world.open?.([me.x, py, me.z], [spot[0], py + Math.sin(tilt) * far + 0.12, spot[1]]) ?? 1;
-      const free = Math.min(seen < 1 ? Math.max(0.12, seen - 0.08) : 1, under < 1 ? Math.max(0.12, under) : 1);
-      share = free < share ? free : share + (free - share) * ease(4, dt);
+      const share = arm.reach(dt, world, [me.x, me.z], spot, under);
       const x = me.x + (spot[0] - me.x) * share,
         z = me.z + (spot[1] - me.z) * share;
       let y = py + Math.sin(tilt) * far * share + 0.12;
@@ -131,7 +132,7 @@ export function overShoulder(
           f = -Math.sin(heading);
         const p = Math.abs((x - u) * e + (z - v) * f) - l,
           q = Math.abs((z - v) * e - (x - u) * f) - w;
-        over = Math.max(over, (1 - smooth(0.15, 0.9, Math.max(p, q))) * (ground(x, z) + top + 0.3 - y));
+        over = Math.max(over, (1 - smooth(0.1, 0.45, Math.max(p, q))) * (ground(x, z) + top + 0.3 - y));
       }
       raised += (over - raised) * ease(over > raised ? 9 : 4, dt);
       y = Math.max(y + raised, ground(x, z) + 0.28);

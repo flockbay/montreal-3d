@@ -22,6 +22,6 @@ The full lists, with every photographer, are in [`licenses.txt`](street/public/l
 
 ## Not in this repository
 
-Some car models came under licences that let us show them but not hand them out, and the logos of the radio stations belong to the stations. `map.sh` fetches both from the site so that your copy looks right on your own machine. Do not commit them and do not publish them elsewhere. Your own version of the map needs its own cars and permissions.
+Some car models came under licences that let us show them but not hand them out, and the logos of radio stations and chain stores belong to their owners. `map.sh` fetches them from the site so that your copy looks right on your own machine. Do not commit them and do not publish them elsewhere. Your own version of the map needs its own cars and permissions.
 
 The emblems of the city and the STM on street signs stay theirs, as do the names and signs of shops. They show what stands in the street. None of these owners made or endorsed this map.

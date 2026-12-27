@@ -660,6 +660,8 @@ def sheets(plan):
     for cover in plan.get("covers", []):
         if cover["kind"] == "gable" and cover["rise"] >= 8:
             faces += porch_gable(cover)
+    for gable in house_parts.gablets(plan):
+        faces += porch_gable(gable)
     l, _, r, _ = plan["wall"]
     for bay in plan.get("bays", []):
         side, spire = bay.get("side", 0), bay.get("spire")

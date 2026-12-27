@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Scene } from "./scene";
+import Credits, { Contribute, Project } from "./Credits";
+import LanguageSwitch from "./LanguageSwitch";
+import { useText } from "./language";
 import s from "./start.module.css";
 
 const views = [
@@ -7,17 +10,6 @@ const views = [
   ["stadium", "Stade IGA", "Parc Jarry"],
   ["market", "Marché Jean-Talon", "La Petite-Patrie"],
   ["pond", "Étang du parc Jarry", "Villeray"],
-];
-
-const stages = [
-  "Opening Montréal",
-  "Loading the neighbourhood",
-  "Building the streets",
-  "Placing cars and signs",
-  "Preparing the roads",
-  "Starting traffic",
-  "Drawing nearby buildings",
-  "Lighting the scene",
 ];
 
 const paths = {
@@ -43,6 +35,26 @@ export default function StartScreen({ area, step, failed, enter }: {
   failed: boolean;
   enter?: (mode: Mode) => void;
 }) {
+  const t = useText();
+  const stages = t([
+    "Ouverture de Montréal",
+    "Chargement du quartier",
+    "Construction des rues",
+    "Mise en place des voitures et des panneaux",
+    "Préparation des routes",
+    "Début de la circulation",
+    "Dessin des bâtiments à proximité",
+    "Éclairage des rues",
+  ], [
+    "Opening Montréal",
+    "Loading the neighbourhood",
+    "Building the streets",
+    "Placing cars and signs",
+    "Preparing the roads",
+    "Starting traffic",
+    "Drawing nearby buildings",
+    "Lighting the scene",
+  ]);
   const [view, select] = useState(0);
   const [rotating, rotate] = useState(false);
   const [seen, show] = useState(0);
@@ -102,31 +114,36 @@ export default function StartScreen({ area, step, failed, enter }: {
         </picture>
       ))}
       <div className={s.shade} />
+      <div className={s.tools}><Credits /><LanguageSwitch /></div>
       <div className={s.intro}>
         <div className={s.place}>
           <svg width="34" height="32" viewBox="0 0 39 36" fill="currentColor" aria-hidden>
             <path d="M1 15 17 5v8L1 23zm20-5 10-6 7 4-17 11zM1 26l16-10v9L1 35zm20-4 17-11v9L21 31z" />
           </svg>
-          {enter ? `Start in ${area}` : area}
+          {enter ? t(`Départ · ${area}`, `Start in ${area}`) : area}
         </div>
         <h1 id="game-title">Montréal <i>3D</i></h1>
         <div className={s.action}>
           {failed ? (
-            <div role="alert">The street couldn’t load.<button onClick={() => location.reload()}>Retry</button></div>
+            <div role="alert">{t("Impossible de charger la rue.", "The street couldn’t load.")}<button onClick={() => location.reload()}>{t("Réessayer", "Retry")}</button></div>
           ) : enter ? (
             <div className={s.modes}>
-              <button data-start="drive" onClick={() => enter("drive")}><Icon name="drive" />Drive</button>
-              <button onClick={() => enter("walk")}><Icon name="walk" />On foot</button>
-              <button onClick={() => enter("fly")}><Icon name="fly" />Fly over</button>
+              <button data-start="drive" onClick={() => enter("drive")}><Icon name="drive" />{t("Conduire", "Drive")}</button>
+              <button onClick={() => enter("walk")}><Icon name="walk" />{t("À pied", "On foot")}</button>
+              <button onClick={() => enter("fly")}><Icon name="fly" />{t("Survoler", "Fly over")}</button>
             </div>
           ) : (
             <div className={s.load} role="status">
               <div>{stages[step] ?? stages.at(-1)}…</div>
-              <div className={s.track} role="progressbar" aria-label="Loading Montréal" aria-valuenow={step} aria-valuemax={stages.length}>
+              <div className={s.track} role="progressbar" aria-label={t("Chargement de Montréal", "Loading Montréal")} aria-valuenow={step} aria-valuemax={stages.length}>
                 <div style={{ transform: `scaleX(${step / stages.length})` }} />
               </div>
             </div>
           )}
+        </div>
+        <div className={s.project}>
+          <div><Project /></div>
+          <div>{t("Code source libre", "Open source")} · <Contribute /></div>
         </div>
       </div>
       <div className={s.slide}>
@@ -135,9 +152,9 @@ export default function StartScreen({ area, step, failed, enter }: {
           {views[seen][1]}
         </div>
         <div className={s.controls}>
-          <button aria-label="Previous landmark" onClick={() => change(-1)}><Icon name="arrow" /></button>
-          <button aria-label={rotating ? "Pause slideshow" : "Play slideshow"} onClick={() => rotate(!rotating)}><Icon name={rotating ? "pause" : "play"} /></button>
-          <button aria-label="Next landmark" onClick={() => change(1)}><Icon name="arrow" /></button>
+          <button aria-label={t("Lieu précédent", "Previous landmark")} onClick={() => change(-1)}><Icon name="arrow" /></button>
+          <button aria-label={rotating ? t("Suspendre le diaporama", "Pause slideshow") : t("Lancer le diaporama", "Play slideshow")} onClick={() => rotate(!rotating)}><Icon name={rotating ? "pause" : "play"} /></button>
+          <button aria-label={t("Lieu suivant", "Next landmark")} onClick={() => change(1)}><Icon name="arrow" /></button>
         </div>
       </div>
     </div>

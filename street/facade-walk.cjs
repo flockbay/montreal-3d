@@ -36,6 +36,7 @@ async function tour(browser, width, height, from, to) {
     });
   };
   watch(page);
+  await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
   await page.goto(base + "/villeray.html?facades=" + (from + 1));
   const button = (name) => page.getByRole("button", { name, exact: true });
   const next = button("Next façade");
@@ -67,6 +68,7 @@ async function tour(browser, width, height, from, to) {
       };
       const plain = await browser.newPage({ viewport: { width, height } });
       watch(plain);
+      await plain.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
       await plain.goto(base + "/villeray.html?model=base&facades=" + (i + 1));
       await plain.getByRole("button", { name: "Next façade" }).waitFor();
       await ready(plain);

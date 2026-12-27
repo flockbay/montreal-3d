@@ -1,9 +1,10 @@
 import type { Figure } from "../bustle/crowd.ts";
 import { framesAt, type PeopleModels } from "../bustle/peopleModels.ts";
 import type { Body } from "../driving/car.ts";
+import { atWork } from "../hours.ts";
 import type { Job, Worksite } from "./setup.ts";
 
-type Hand = { x: number; z: number; heading: number; raised: boolean; job: Job; who: number; phase: number; dx: number; dz: number };
+type Hand = { x: number; z: number; heading: number; raised: boolean; job: Job; who: number; phase: number; dx: number; dz: number; here: boolean };
 /** How close a car may come before someone gets out of its way, and how fast they do. */
 const near = 2.3,
   hurry = 5.5;
@@ -15,7 +16,8 @@ export function crews(models: Omit<PeopleModels<Job>, "poses" | "levels">, level
     ({ job }) => job,
   );
   let hands: Hand[] = [],
-    clock = 0;
+    clock = 0,
+    hour = 12;
   return {
     /** Sends them to these works. */
     send(sites: readonly Worksite[]) {
@@ -23,9 +25,25 @@ export function crews(models: Omit<PeopleModels<Job>, "poses" | "levels">, level
         crew.map((w, k) => {
           const cast = casts.get(w.job)!;
           const luck = Math.abs(Math.sin(w.x * 12.9898 + w.z * 78.233) * 43758.5453) % 1;
-          return { ...w, who: cast[(n + k) % cast.length].who, phase: luck, dx: 0, dz: 0 };
+          return { ...w, who: cast[(n + k) % cast.length].who, phase: luck, dx: 0, dz: 0, here: atWork(hour, luck) };
         }),
       );
+    },
+    /**
+     * Sends home whoever has done their hours, and has them back in the morning. As long as time
+     * only passes, nobody comes or goes before someone's eyes.
+     */
+    keepHours(now: number, seen: (x: number, z: number) => boolean) {
+      const jumped = Math.abs(now - hour) > 0.2 && Math.abs(now - hour) < 23.8;
+      hour = now;
+      let changed = false;
+      for (const h of hands) {
+        const due = atWork(now, h.phase);
+        if (due === h.here || (!jumped && seen(h.x, h.z))) continue;
+        h.here = due;
+        changed = true;
+      }
+      return changed;
     },
     /** Goes on with the work for a moment. Whoever a car comes too close to steps aside. */
     advance(dt: number, car?: Pick<Body, "x" | "z" | "heading" | "long" | "wide">) {
@@ -57,7 +75,7 @@ export function crews(models: Omit<PeopleModels<Job>, "poses" | "levels">, level
       return hands.flatMap((h) => {
         const u = h.x + h.dx,
           v = h.z + h.dz;
-        if (Math.abs(u - x) > reach || Math.abs(v - z) > reach) return [];
+        if (!h.here || Math.abs(u - x) > reach || Math.abs(v - z) > reach) return [];
         const [, seconds] = models.people[h.who].moves[h.job];
         return {
           who: h.who,

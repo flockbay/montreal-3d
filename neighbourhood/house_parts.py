@@ -13,6 +13,10 @@ from neighbourhood.house_reader import NUMBER, choice, many, thing
 from neighbourhood.wall_textures import SURFACES
 
 GLASS = "#4c585f"
+# A support belongs to a balcony or a floor whose level is this many centimetres from its end, and may stand this far past its side.
+REACH, ASIDE = 95, 25
+# How far a dormer stands before the foot of the sloping band behind it.
+CLEAR_OF_BAND = 25
 ARCHES = ("round", "curved", "pointed")
 PORCHES = ("glazed", "masonry")
 PORCH_ROOFS = ("flat", "sloped", "gable")
@@ -233,6 +237,22 @@ def porch_roofs(plan):
     return faces
 
 
+def on_band(plan, x, y):
+    """The sloping band before a flat roof that has this place on it."""
+    return next((e for e in plan.get("eaves", []) if "roof" not in plan and e[0] <= x <= e[1] and e[2] <= y < e[2] + e[4]), None)
+
+
+def gablets(plan):
+    """The small gables of dormers on a sloping band, given like gabled covers that reach from the foot of the band up."""
+    for d in plan.get("dormers", []):
+        if band := on_band(plan, d["x"], d["top"]):
+            foot = min(d["bottom"], band[2] + band[4])
+            yield dict(
+                left=d["x"] - d["width"] / 2, right=d["x"] + d["width"] / 2, y=foot, depth=band[3] + CLEAR_OF_BAND,
+                rise=foot - d["top"], color=d["color"],
+            )
+
+
 def dormers(plan, lining):
     """Windows with a small roof of their own, standing on the slope behind the eave."""
     roof = plan.get("roof")
@@ -303,6 +323,54 @@ def line_up(supports, plan):
         back = max(0, a - first) or min(0, b - last)
         for c in rows:
             c["x"] = round(max(a, min(b, c["x"] + back)))
+
+
+def carry(plan):
+    """Let supports reach the balcony or porch roof above them and the floor below them.
+
+    The model guesses how far a support stands before the wall, and with that its ends move by some decimetres.
+    The levels of balconies whose supports are drawn go into `borne`, since they need no thin posts of their own.
+    """
+    ground, rows = plan["wall"][3], plan.get("columns", [])
+
+    def over(a, b):
+        return [c for c in rows if a - ASIDE <= c["x"] <= b + ASIDE]
+
+    def ends(c):
+        decks = [d for d in plan["decks"] if d[0] - ASIDE <= c["x"] <= d[1] + ASIDE]
+        roofs = [v for v in plan.get("covers", []) if v["left"] - ASIDE <= c["x"] <= v["right"] + ASIDE]
+        return (
+            [d[2] for d in decks if d[4] != "low"] + [v["y"] for v in roofs], [d[2] for d in decks] + [ground],
+            [d for d in decks if d[4] != "low"],
+        )
+
+    for c in rows:
+        above, below, balconies = ends(c)
+        top = min(above, key=lambda v: abs(v - c["top"]), default=math.inf)
+        foot = min(below, key=lambda v: abs(v - c["bottom"]))
+        top = top if abs(top - c["top"]) < REACH else c["top"]
+        foot = foot if abs(foot - c["bottom"]) < REACH else c["bottom"]
+        if foot - top <= 60:
+            continue
+        c["top"], c["bottom"] = top, foot
+        held = [d for d in balconies if top <= d[2] <= foot]
+        if not held:
+            continue
+        # A stair already leaves the balcony it starts from at its own front, so the others follow that one.
+        edge = max((d[3] for d in held if d[4] == "access"), default=max(d[3] for d in held))
+        for d in held:
+            d[3] = max(d[3], edge)
+        if c["out"] > edge * 100 - REACH:
+            c["out"] = round(min(c["out"] + REACH, edge * 100 - c["width"] / 2))
+    borne = [
+        d[2] for d in plan["decks"]
+        if d[4] != "low" and sum(c["top"] <= d[2] and c["bottom"] > d[2] + 60 for c in over(d[0], d[1])) > 1
+    ]
+    if borne:
+        plan["borne"] = borne
+    for v in plan.get("covers", []):
+        if "floor" in v and sum(c["top"] <= v["y"] and c["bottom"] >= v["floor"] for c in over(v["left"], v["right"])) > 1:
+            del v["floor"]
 
 
 def fit(plan, parts, x, height, eye, doors, here):
@@ -397,7 +465,7 @@ def fit(plan, parts, x, height, eye, doors, here):
         # A window read in a wall gable may come back as a dormer.
         if not any("gable" in b and b["left"] < x(d["x"]) < b["right"] for b in plan.get("bays", []))
         and here(d["x"]) and 50 <= (w := d["width"] * scale) <= 400 and 40 < height(d["bottom"]) - height(d["top"]) < 350
-        and height(d["bottom"]) <= t + 5
+        and (height(d["bottom"]) <= t + 5 or on_band(plan, x(d["x"]), height(d["top"])))
     ])
     rows = []
     for s in parts["signs"]:

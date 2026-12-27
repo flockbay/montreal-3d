@@ -12,6 +12,7 @@ async function run() {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("response", (r) => r.status() >= 400 && errors.push(r.status() + " " + r.url()));
+    await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
     await page.goto(base + "/villeray.html#overview");
     const canvas = page.locator('canvas[aria-label="Villeray 3D map"]');
     await page.locator('figure').waitFor({ state: "hidden" });
@@ -175,7 +176,7 @@ async function run() {
     assert.ok(await overhead.isVisible());
     const forward = page.getByRole("button", { name: "Forward" });
     const street = async () => {
-      await page.goto(base + "/villeray.html?q=7413+drolet&view=street");
+      await page.goto(base + "/villeray.html?q=7473+drolet&view=street");
       await page.locator('figure').waitFor({ state: "hidden" });
       await forward.waitFor();
       await page.waitForTimeout(500);

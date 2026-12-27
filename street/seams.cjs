@@ -89,6 +89,7 @@ const always = `${season}&hour=${HOUR}&clock=off`;
         },
       });
     });
+  if (DRIVE) await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
   await page.goto(base + views[0] + always);
   await page.waitForSelector("canvas[data-waiting=no]", { timeout: 90000 });
   await page.waitForSelector("canvas[data-city]", { state: "attached", timeout: 60000 }).catch(() => {});

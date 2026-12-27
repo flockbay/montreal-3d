@@ -1,5 +1,5 @@
 import * as T from "three";
-import { bicycleWheel, bicycleHubs } from "./furniture.ts";
+import { bicycleWheel, bicycleHubs } from "./bicycleShapes.ts";
 import { Drawn, type Area } from "./drawn.ts";
 import type { Kit, Stuff, Vec } from "./kit.ts";
 import { pitch, posterRoom } from "./stationPlan.ts";
@@ -162,8 +162,9 @@ const around = (hub: number, from: number, to: number, steps: number, radius: nu
     const a = ((from + ((to - from) * i) / steps) * Math.PI) / 180;
     return [hub + Math.cos(a) * radius, high + Math.sin(a) * radius, z];
   });
-/** Its front wheel stands in the slot of the dock. */
-const parked = (kit: Kit) => kit.stand(front - 0.02, top, 0, Math.PI);
+/** How far before a dock the middle of its bicycle is, whose front wheel stands in the slot. */
+export const docked = front - 0.02;
+const parked = (kit: Kit) => kit.stand(docked, top, 0, Math.PI);
 
 export const bicycle = (electric: boolean) =>
   make((kit) => {
@@ -173,7 +174,7 @@ export const bicycle = (electric: boolean) =>
         : { colour: "#a4aaad", rough: 0.38, metal: 0.45 },
       skirt: Stuff = electric ? { colour: "#dd4a27", rough: 0.45 } : { colour: "#202427", rough: 0.5 };
     for (const hub of [rear, front])
-      bicycleWheel(kit, 0.023, (u, v, z = 0) => [hub + u, high + v, z]);
+      bicycleWheel(kit, "usual", (u, v, z = 0) => [hub + u, high + v, z]);
     kit.of(frame);
     kit.tube([[0.35, 0.82, 0], [0.3, 0.62, 0], [0.15, 0.4, 0], [-0.08, 0.31, 0]], [0.034, 0.046, 0.052, 0.05], 8);
     kit.tube([[-0.08, 0.31, 0], [-0.21, 0.68, 0]], 0.03, 7);

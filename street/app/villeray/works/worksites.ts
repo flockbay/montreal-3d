@@ -325,17 +325,13 @@ export async function worksites(
     holds: (kind: Light): kind is WorkThing => (lightKinds as readonly Light[]).includes(kind),
     /** Where the works meet the ground. */
     contacts(): Contact[] {
-      const feet = here.flatMap(({ crew }) =>
-        crew.map(({ x, z, heading, raised }) => [x, ground(x, z) + (raised ? sidewalkRise : 0), z, heading, 0.2, 0.14, 0, 0, 0.55, 0.2]),
-      );
-      const stands = here.flatMap(({ things }) =>
+      return here.flatMap(({ things }) =>
         things.flatMap(({ kind, x, z, heading, raised }) => {
-          const half = kind === "cones" ? [0.2, 0.2] : kind === "drums" ? [0.33, 0.33] : (heavy as Record<string, readonly number[]>)[kind];
+          const half = kind === "cones" ? [0.2, 0.2] : kind === "drums" ? [0.28, 0.28] : (heavy as Record<string, readonly number[]>)[kind];
           if (!half || kind === "fence" || kind === "tower") return [];
           return [[x, ground(x, z) + (raised ? sidewalkRise : 0), z, heading, half[0] - 0.05, half[1] - 0.05, 0, 0, 0.7, 0.25]];
         }),
       );
-      return [...stands, ...feet];
     },
     /** The works around a place, nearest first. */
     around: (x: number, z: number, reach: number) =>

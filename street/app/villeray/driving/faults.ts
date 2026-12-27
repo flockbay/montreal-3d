@@ -111,12 +111,14 @@ export function wound(f: Faults, { x, z, dx, dz, speed, share }: Blow, [long, wi
   if (f.engine >= 1 && hard > 45) f.fire ||= burning;
 }
 
+/** Up to this speed any kerb leaves a wheel whole, in metres per second. */
+export const rough = 22;
 /** A wheel goes over a kerb at so many metres per second. */
 export function kerbed(f: Faults, wheel: number, pace: number, build: Build) {
-  const hard = (Math.abs(pace) - 13) / toughness(build);
+  const hard = (Math.abs(pace) - rough) / toughness(build);
   if (hard <= 0) return;
-  f.corners[wheel] = Math.min(1, f.corners[wheel] + hard * 0.006);
-  f.tyres[wheel] = Math.min(1, f.tyres[wheel] + hard * 0.012);
+  f.corners[wheel] = Math.min(1, f.corners[wheel] + hard * 0.002);
+  f.tyres[wheel] = Math.min(1, f.tyres[wheel] + hard * 0.004);
 }
 
 /** How bright a lamp still is at a moment: a loose one flickers. */

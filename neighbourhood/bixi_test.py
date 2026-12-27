@@ -64,6 +64,15 @@ class StationTest(unittest.TestCase):
         self.assertEqual(stands, bixi.WALK)
         self.assertGreater(ground.bounds[1], 5)
 
+    def test_a_station_turns_where_lamps_leave_no_other_room(self):
+        # Rows of lamps 4 m apart, across the way the station would face. Along them there is room.
+        lamps = [[x, z] for x in range(-40, 141, 4) for z in range(-60, 100, 2)]
+        square = bixi.Town([AVENUE, CROSS], WALKS, PLATES, NAMES, [], road=sh.box(0, -4, 100, 5), standing=lamps)
+        x, z, heading, _, stands = square.place("Drolet / Jarry", [50, 40], 15)
+        ground = bixi.footprint({"x": x, "z": z, "heading": heading, "docks": 15})
+        self.assertEqual(stands, bixi.WALK)
+        self.assertGreater(ground.distance(sh.MultiPoint(lamps)), 0.29)
+
     def test_the_newest_place_of_each_station_counts(self):
         old = {"1": {"name": "a", "capacity": 3}, "2": {"name": "b", "capacity": 5}}
         new = {"2": {"name": "c", "capacity": 7}}

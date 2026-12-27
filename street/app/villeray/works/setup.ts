@@ -136,18 +136,17 @@ export function layout(s: Site, axes: readonly (readonly [Point[], ...unknown[]]
 
   // ---- What keeps people out ----
   if (outer) {
-    const guard: Kind = main || wide > 6 ? "drums" : "cones";
-    const edge = outer - 0.22;
+    const edge = outer - 0.32;
     if (!s.closed) {
       const steps = Math.max(4, Math.round(wide * 1.3));
       for (let i = 0; i < steps; i++)
-        add(guard, -before + (before * (i + 0.5)) / steps, inner + 0.3 + (edge - inner - 0.3) * ((i + 0.5) / steps));
+        add("drums", -before + (before * (i + 0.5)) / steps, inner + 0.3 + (edge - inner - 0.3) * ((i + 0.5) / steps));
       board("works", -before - 14, -0.45);
       board(kerbward < 0 ? "passLeft" : "passRight", -1.2, middle);
       if (main && wide > 4) add("arrows", -3.4, middle + 0.2);
     }
     const n = Math.max(3, Math.round(long / 2.7));
-    for (let i = 0; i <= n; i++) add("cones", (long * i) / n, edge, luck() * 6);
+    for (let i = 0; i <= n; i++) add("drums", (long * i) / n, edge, luck() * 6);
     if (inner) for (let i = 0; i <= n; i += 2) add("cones", (long * i) / n, inner + 0.2, luck() * 6);
     for (let i = 1; i < 4; i++) add("cones", long + (after * i) / 4, edge + (inner + 0.3 - edge) * (i / 4), luck() * 6);
   }

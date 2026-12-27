@@ -47,8 +47,15 @@ NARROWEST, WIDEST, GRANDEST = 60, 450, 800
 SUNKEN = 150
 # Two stairs start level with each other within this many pixels, and share a landing within these centimetres.
 SHARED = 130
+# Two stairs side by side need this much from the middle of one to the middle of the other, and one that turns
+# towards the street about this share of its height as its whole run.
+ABREAST, SLOPE = 90, 0.85
+# The widest gap between two balconies that one stair serves from between them.
+GAP = 260
 # Balconies of one storey lie within this many metres of each other. Two stairs leave one balcony this many centimetres apart.
 LEVEL_WITH, APART = 1.3, 90
+# The foot of a flight between two balconies was read this many metres past the end of the lower one at most.
+ENDS_ON = 0.5
 # A door below the yard: its height, the least of it that shows above, and the least it stands below, in centimetres.
 DOOR, SHOWN, STEP_DOWN = 200, 60, 20
 # A basement door on the ground is drawn at least this high, and this far below what is over it.
@@ -71,6 +78,8 @@ PROUD = 0.3
 # An opening straddles a mapped joint when it reaches this many metres past it on both sides, and a balcony runs into
 # a wall that stands forward when it reaches so far. A strip farther before the front than `FORWARD` is left alone.
 STRADDLES, RUNS_INTO, FORWARD = 0.25, 0.4, 1.5
+# An opening that takes up this share of a strip leaves no wall for it to stand in.
+FILLS = 0.75
 # The measured edge of a roof is a band from this many centimetres on, and ends this far above the openings.
 BAND, ABOVE_HEADS = 12, 6
 # An end belongs to two homes when it leaves out this share of an opening and this many metres of a balcony.
@@ -286,7 +295,8 @@ def flattened(house, rows):
 def one_front(house, reading):
     """Whether what was read contradicts the narrow strips that the map sets back or forward beside a front.
 
-    No window goes round a corner, and no balcony runs into a wall that stands before it.
+    No window goes round a corner, no balcony runs into a wall that stands before it and no opening is as wide as
+    the wall set back around it.
     """
     walls = house["walls"]
     front = max(walls, key=lambda w: w[2] - w[1])
@@ -307,10 +317,18 @@ def one_front(house, reading):
         rails = [past(joint, r["left"], r["right"]) for r in reading["balconies"]] if ahead and ahead[3] - front[3] > PROUD else []
         return max(openings, default=0) >= STRADDLES or max(rails, default=0) >= RUNS_INTO
 
+    def filled(joint):
+        back = [w for w in joint if w is not front and front[3] - w[3] >= PROUD]
+        return any(
+            owner(house, frame, frame.x((o["box"][0] + o["box"][2]) / 2)) == w[0]
+            and frame.x(o["box"][2]) - frame.x(o["box"][0]) >= FILLS * (w[2] - w[1])
+            for w in back for o in reading["openings"]
+        )
+
     at = walls.index(front)
     sides = [list(zip(walls[: at + 1], walls[1 : at + 1])), list(zip(walls[at:], walls[at + 1 :]))]
     stepped = [[j for j in side if abs(j[0][3] - j[1][3]) >= PROUD] for side in sides]
-    return any(stepped) and all(any(denied(j) for j in side) for side in stepped if side)
+    return any(stepped) and all(any(denied(j) or filled(j) for j in side) for side in stepped if side)
 
 
 def blank(plan, width):
@@ -706,6 +724,20 @@ def edge_band(plan, bottom, color):
         plan.setdefault("bands", []).append(dict(left=left, right=right, top=top, bottom=top + drop, color=color))
 
 
+def upstairs(stairs, balconies, scale):
+    """The flights that end on a balcony from which a lower stair leaves, from the lowest up."""
+
+    def below(stair, other):
+        """Whether the other stair leaves the balcony on which this one ends."""
+        return LEVEL_WITH * scale <= other["level"] - stair["level"] and any(
+            abs(b["level"] - other["level"]) < LEVEL_WITH * scale / 2
+            and b["left"] - ENDS_ON * scale <= stair["foot_x"] <= b["right"] + ENDS_ON * scale
+            for b in balconies
+        )
+
+    return sorted((s for s in stairs if any(below(s, t) for t in stairs)), key=lambda s: -s["level"])
+
+
 def climbs(stairs, scale):
     """The outside stairs that come down to the ground: the first one, and those that start from the same storey."""
     return stairs[:1] + [s for s in stairs[1:] if abs(s["level"] - stairs[0]["level"]) < LEVEL_WITH * scale]
@@ -723,14 +755,43 @@ def alike(stair, first, between):
     return {**first, "foot_x": stair["foot_x"], "course": course, "side": side, "leaves": "front" if between else f"{side}_end", "sure": False}
 
 
-def meeting(plan, other):
-    """Two stairs that turn at the same landing share their last run."""
-    if "landingFlight" not in plan or "landingFlight" not in other:
+def meeting(plan, other, yard):
+    """Two stairs that turn at the same landing, or that would come down across each other, share their last run."""
+    routes = [(s.get("landingFlight") or s.get("flight") or (0, 0, []))[2] for s in (plan, other)]
+    if not all(routes):
         return
-    _, _, (_, turn, foot) = plan["landingFlight"]
-    count, span, (head, turned, _) = other["landingFlight"]
-    if abs(turn[0] - turned[0]) < SHARED:
-        other["landingFlight"] = [count, span, [[head[0], head[1], turn[2]], [turn[0], head[1], turn[2]], foot]]
+    (head, foot), (heads, feet) = ((r[0], r[-1]) for r in routes)
+    turned = "landingFlight" in plan and "landingFlight" in other
+    way = 1 if heads[0] > head[0] else -1
+    if turned and abs(foot[0] - feet[0]) < SHARED:
+        middle = foot[0]
+    elif (feet[0] - foot[0]) * way < ABREAST and (heads[0] - head[0]) * way > 2 * ABREAST:
+        middle = round((foot[0] + feet[0]) / 2)
+        middle = min(max(middle, min(head[0], heads[0]) + ABREAST), max(head[0], heads[0]) - ABREAST)
+    else:
+        return
+    near = routes[0][1][2] if turned else max(head[2], heads[2])
+    out = foot[2]
+    if middle != foot[0] or not turned:
+        # The run towards the street makes up for a short one along the wall.
+        out = max(out, min(yard - 30, near + SLOPE * (foot[1] - head[1]) - abs(middle - head[0])))
+    for stair, top, side in ((plan, head, "right" if way > 0 else "left"), (other, heads, "left" if way > 0 else "right")):
+        kind = "landingFlight" if "landingFlight" in stair else "flight"
+        count, span, _ = stair.pop(kind)
+        stair["landingFlight"] = [count, span, [[top[0], top[1], near], [middle, top[1], near], [middle, foot[1], out]]]
+        if kind == "flight":
+            stair["access"] = side
+
+
+def bridged(plan, head, level):
+    """A landing between two balconies of one height, where a stair comes up in the gap between them."""
+    decks = [d for d in plan["decks"] if d[4] in ("plain", "access") and abs(d[2] - level) < 45]
+    left = max((d for d in decks if d[1] < head), key=lambda d: d[1], default=None)
+    right = min((d for d in decks if d[0] > head), key=lambda d: d[0], default=None)
+    if left and right and abs(left[2] - right[2]) < 20 and 95 <= right[0] - left[1] <= GAP:
+        right[2] = left[2]
+        plan["decks"].append([left[1], right[0], left[2], 0.9, "plain"])
+        plan["bridge"] = [left[1], right[0], left[2]]
 
 
 def before(plan, left, right, level, depth):
@@ -979,7 +1040,12 @@ def draw(house, reading, level=None):
             over = [o[4] for o in plan["openings"] if bay["left"] <= (o[1] + o[3]) / 2 < bay["right"] and (o[2] + o[4]) / 2 < bay["top"]]
             bay["top"] = max([bay["top"], *over])
 
-    outside = [s for s in reading["upper_stairs"] if not house_inset.indoors(s, reading.get("insets", []))]
+    outside = [
+        s for s in reading["upper_stairs"]
+        if not house_inset.indoors(s, reading.get("insets", []), reading["balconies"], frame.scale)
+    ]
+    higher = upstairs(outside, reading["balconies"], frame.scale)
+    outside = [s for s in outside if s not in higher]
     for name, plan in plans.items():
         found = [
             n for n in reading.get("insets", []) if owner(house, frame, frame.x((n["left"] + n["right"]) / 2)) == name
@@ -1063,9 +1129,26 @@ def draw(house, reading, level=None):
         dress(plan, low_finish(finish, lower[name]) if name in lower else finish, height, surfaces)
 
     closer = [reading.get("stairs"), *reading.get("other_stairs", ())]
+    # From the top down, so that a balcony on which one flight lands keeps its depth where the next one leaves.
+    joins, landed = [], {}
+    for s in reversed(higher):
+        name = owner(house, frame, frame.x(s["head_x"]))
+        plan, level = plans[name], height(s["level"])
+        head, foot = (local(name, frame.x(s[k])) for k in ("head_x", "foot_x"))
+        decks = sorted((d for d in plan["decks"] if d[4] in ("plain", "access")), key=lambda d: d[2])
+        over = next((d for d in decks if abs(d[2] - level) <= 45), None)
+        under_it = next((d for d in decks if over and d[2] - over[2] >= house_climb.STOREY[0] and d[0] - 50 <= foot <= d[1] + 50), None)
+        joined = under_it and house_climb.between(over, under_it, min(max(head, over[0]), over[1]), 1 if foot >= head else -1, yard, landed.get(id(over), house_climb.SHALLOW))
+        if joined:
+            landed[id(under_it)] = under_it[3] * 100
+            joins.insert(0, (name, over, joined))
     left, yields = [], house.get("yields", {})
     for i, s in enumerate(climbs(outside, frame.scale)):
         level = height(s["level"])
+        close = closer[i] if i < len(closer) else None
+        if (close["course"] == "out" if close else s["shape"] == "straight" and s.get("foot_direction") == "toward_street"):
+            name = owner(house, frame, frame.x(s["head_x"]))
+            bridged(plans[name], local(name, frame.x(s["head_x"])), level)
 
         def aside(name, deck):
             head = local(name, frame.x(s["head_x"]))
@@ -1132,7 +1215,7 @@ def draw(house, reading, level=None):
             if climbed:
                 stair.update(climbed)
                 if stair is not plan:
-                    meeting(plan, stair)
+                    meeting(plan, stair, yard)
                 plan["stair"] = [close["treads"], close["closed"], close.get("rails") or railing(finish)]
                 continue
         swept = s["shape"] == "curved" and s["foot_direction"] == "toward_street" and sweeping(landing, seen, eye, yard)
@@ -1153,6 +1236,12 @@ def draw(house, reading, level=None):
             90,
             [[start, level, out], [round(middle), (level + 860) // 2, (out + end) / 2], [foot, 860, end]],
         ]
+    for name, upper, joined in joins:
+        plan = plans[name]
+        # The drawing lists the stair to the ground first, so without one these flights lead nowhere.
+        if "accessDeck" in plan:
+            upper[4] = "access"
+            plan.setdefault("otherStairs", []).append({"accessDeck": upper[:3], **joined})
     if trim:
         for name, plan in plans.items():
 
@@ -1200,6 +1289,7 @@ def draw(house, reading, level=None):
     }
     for plan in plans.values():
         meet_doors(plan, yard, entrances, (house.get("curb") or 9) * 100 - 30)
+        house_parts.carry(plan)
     return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.wider, "aside": frame.aside, "ends": frame.ends, "severed": severed(house, reading, frame), "marked": marked(house, reading), "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
 
 

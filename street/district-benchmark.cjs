@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const { mkdirSync } = require("node:fs");
 const { join } = require("node:path");
 const cases = {
-  residential: "?q=7413+drolet",
+  residential: "?q=7473+drolet",
   commercial: "?q=berto",
   pond: "?q=etang+jarry",
   overview: "#overview",
@@ -102,6 +102,7 @@ async function run() {
         if (msg.type() === "error") errors.push(msg.text());
       });
       await page.addInitScript(countDraws);
+      if (name === "residential") await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
       await page.goto(new URL("/villeray.html" + query, base).href);
       await page.waitForFunction(() => window.totals.calls > 1);
       await page.evaluate(

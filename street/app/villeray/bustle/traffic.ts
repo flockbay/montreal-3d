@@ -1,4 +1,5 @@
 import { upright, type Balance } from "./cyclist.ts";
+import { nextOnLine, type LinesHere, type Served } from "./lines.ts";
 import { liking } from "./routes.ts";
 import type { Point } from "../geo.ts";
 import { blind, colourOf } from "./lights.ts";
@@ -66,6 +67,11 @@ export type Mover = {
   x: number;
   z: number;
   heading: number;
+  /** Which bus line it serves, and how far along it is. Without one it goes where the driver likes. */
+  line?: Served;
+  /** Which stop of its lane it left last, and how long it has stood at the next one. */
+  called?: number;
+  boarding?: number;
   /** How a cyclist holds the bicycle. */
   rider?: Balance;
   /** The round parts that stand for it, moved along with it. */
@@ -85,18 +91,27 @@ const wayOf = (turning: Turning, kind: Kind) =>
 const placeOf = ({ drive }: Lane) =>
   [pointAt(drive, 0), pointAt(drive, drive.long)].flat().map((v) => Math.round(v * 4)).join();
 
+/** Seconds at the line after which others let someone in, how slowly they go then, and how many seconds they wait for it. */
+const patience = 15,
+  creeping = 4,
+  courtesy = 5;
 const halt = { kind: "stop" } as const;
 /** What holds at the end of a lane now: a dark crossing is a stop for all. */
 const ruleOf = ({ rule }: Lane) => (rule.kind === "light" && blind(rule.turn) ? halt : rule);
 
+/** What buses have to know of the lanes: the lines along them, and how far along each its stops are. */
+export type Calls = { lines?: LinesHere; halts?: ReadonlyMap<Lane, readonly number[]> };
+/** Seconds that a bus stands at a stop with its doors open. */
+const boarding = 7;
+
 /** The cars and bicycles that go their way through the streets. */
 export function traffic(
-  town: Streets,
+  town: Streets & Calls,
   luck: () => number = Math.random,
   /** Whether a car can drive there: on the road, and clear of what is parked. */
   open: (x: number, z: number) => boolean = () => true,
 ) {
-  let { lanes } = town;
+  let { lanes, lines, halts } = town;
   const movers = new Set<Mover>();
   /** Who is on each way across a crossing, or about to be. */
   const holders = new Map<Turning, Set<Mover>>();
@@ -118,7 +133,13 @@ export function traffic(
   };
   const letGo = (t: Turning | undefined, m: Mover) =>
     t && holders.get(t)?.delete(m);
-  const choose = (lane: Lane, { long, wide }: Mover): Turning | undefined => {
+  const choose = (lane: Lane, m: Mover): Turning | undefined => {
+    if (m.line && lines) {
+      const on = nextOnLine(lines, lane, m.line);
+      m.line = on?.served;
+      if (on) return on.turning;
+    }
+    const { long, wide } = m;
     const weights = lane.turns.map((t) => liking(t, [long, wide]));
     let pick = luck() * weights.reduce((a, b) => a + b, 0);
     return lane.turns.find((_, i) => (pick -= weights[i]) <= 0) ?? lane.turns[0];
@@ -185,6 +206,10 @@ export function traffic(
         )
           return false;
     const rule = ruleOf(t.from);
+    // Where the traffic creeps, someone lets in whoever has stood at the side for a while, and does not wait long for it.
+    if (rule.kind === "free" && m.pace < creeping && m.halted < courtesy)
+      for (const who of waiting.get(t.node) ?? [])
+        if (who !== m && who.halted > patience && who.next && t.crossed.has(who.next) && ruleOf(who.leg.lane!).kind !== "free") return false;
     for (const other of t.crossed) {
       const theirs = ruleOf(other.from);
       const first =
@@ -201,7 +226,9 @@ export function traffic(
         if (who === m || who.next !== other || who.leg.lane !== other.from)
           continue;
         const far = toLine(who);
-        if (who.stuck < 3 && far < Math.max(3, who.pace * 4.5)) return false;
+        if (m.halted > patience && who.pace < creeping) continue;
+        // Whoever has waited long takes a smaller gap.
+        if (who.stuck < 3 && far < Math.max(3, who.pace * (m.halted > patience ? 3 : 4.5))) return false;
       }
     }
     // Nobody stops in the middle of a crossing.
@@ -249,6 +276,7 @@ export function traffic(
     m.leg = leg;
     m.s = s;
     if (leg.lane) {
+      m.called = m.boarding = undefined;
       m.next = choose(leg.lane, m);
       m.committed = false;
       m.halted = 0;
@@ -424,6 +452,20 @@ export function traffic(
         }
       }
     }
+    if (m.line && m.leg.lane) {
+      const stop = halts?.get(m.leg.lane)?.find((s) => s > (m.called ?? m.s + m.long * 0.5));
+      const far = stop === undefined ? Infinity : stop - m.s - m.long;
+      if (far < m.pace ** 2 / (2 * habit.brake) + 9) {
+        if (m.pace < 0.25 && far < 1.5) m.boarding = (m.boarding ?? 0) + dt;
+        if ((m.boarding ?? 0) > boarding) {
+          m.called = stop;
+          m.boarding = undefined;
+        } else if (Math.max(0.01, far + habit.gap - 0.4) < gap) {
+          gap = Math.max(0.01, far + habit.gap - 0.4);
+          m.blocker = m.leg.lane;
+        }
+      }
+    }
     const front = ahead(m, rounds);
     if (front?.low && m.stuck > 11) m.over = front.of;
     // Who stands does not pull off along someone who comes over the road to it.
@@ -467,6 +509,7 @@ export function traffic(
     // Those who wait at a light are worth waiting for, a car left in the road is not.
     if (
       m.kind === "car" &&
+      m.boarding === undefined &&
       m.stuck > 4 &&
       m.stuck % 1.5 < dt &&
       m.blocker !== undefined &&
@@ -507,6 +550,7 @@ export function traffic(
       lane: Lane,
       s: number,
       pace?: number,
+      line?: Served,
     ): Mover {
       const m: Mover = {
         kind,
@@ -528,6 +572,7 @@ export function traffic(
         heading: 0,
         rider: kind === "bicycle" ? upright() : undefined,
         rounds: [],
+        line,
       };
       enter(m, m.leg, s);
       m.before = undefined;
@@ -553,22 +598,28 @@ export function traffic(
       for (const lane of lanes) {
         const line = lineOf(lane, m.kind);
         const { s, off } = nearestOn(line, x, z);
-        const on = s + 7 + off * 1.5;
-        if (off > least || on > line.long - 4) continue;
+        // Close before a crossing it goes on to the line, if it stands more or less in the lane.
+        const wanted = s + 7 + off * 1.5,
+          on = wanted > line.long - 4 && off < 0.8 ? Math.min(wanted, line.long - 0.2) : wanted;
+        if (off > least || on > line.long - 0.1 || (off >= 0.8 && on > line.long - 4)) continue;
         if (Math.abs(turnBetween(heading, headingAt(line, on))) > 1.1) continue;
         least = off;
         best = { lane, s: on };
       }
       if (!best) return false;
-      const line = lineOf(best.lane, m.kind);
-      m.leg = {
-        path: bend([x, z], heading, pointAt(line, best.s), headingAt(line, best.s)),
-        back: [best.lane, best.s],
-      };
-      m.before = undefined;
+      const line = lineOf(best.lane, m.kind),
+        here = nearestOn(line, x, z);
       m.next = undefined;
       m.committed = false;
       m.s = m.pace = m.stuck = m.halted = 0;
+      // Right at the line there is no way back to the lane, but it is in it.
+      if (best.s > line.long - 4) enter(m, { path: line, lane: best.lane }, here.s);
+      else
+        m.leg = {
+          path: bend([x, z], heading, pointAt(line, best.s), headingAt(line, best.s)),
+          back: [best.lane, best.s],
+        };
+      m.before = undefined;
       pose(m);
       movers.add(m);
       return true;
@@ -577,20 +628,20 @@ export function traffic(
      * The streets are laid out anew, as when more of the city comes up. Everyone goes on in the lane
      * that is where theirs was. Hands back those who have none any more.
      */
-    relay(next: Pick<Streets, "lanes">) {
+    relay(next: Pick<Streets, "lanes"> & Calls) {
       const old = new Map<Lane, Lane>(),
         byPlace = new Map(next.lanes.map((lane) => [placeOf(lane), lane]));
       for (const lane of lanes) {
         const same = byPlace.get(placeOf(lane));
         if (same) old.set(lane, same);
       }
-      lanes = next.lanes;
+      ({ lanes, lines, halts } = next);
       holders.clear();
       waiting.clear();
       const turned = (t: Turning | undefined) => {
         const from = t && old.get(t.from),
           into = t && old.get(t.into);
-        return from?.turns.find((other) => other.into === into);
+        return from && [...from.turns, ...from.forBuses].find((other) => other.into === into);
       };
       const lost: Mover[] = [];
       for (const m of movers) {

@@ -390,8 +390,17 @@ def kept(drawings, asked, drawn):
     return [d for d in drawings if d["name"] not in asked or not d.get("read") and d["name"] not in drawn]
 
 
+def near_ends(house, reading):
+    """The ends of a front that its upper stairs come near, and any end that was not seen."""
+    frame = Frame(house, reading)
+    feet = [s["foot_x"] for s in (reading["stairs"], *reading.get("other_stairs", ())) if s]
+    stairs = [(frame.x(s["head_x"]), frame.x(s["foot_x"])) for s in reading["upper_stairs"]]
+    stairs += [(frame.x(x), frame.x(x)) for x in feet]
+    return house_climb.beside(stairs, house["width"]) | {k for k in ("left", "right") if reading["edges"][k] is None}
+
+
 def climbing(root, readings):
-    """Every home with an upper stair and the ends of its front."""
+    """Every home with an upper stair, the ends of its front and those that its stairs come near."""
     ends = defaultdict(list)
     for row in json.loads((root / "input.json").read_bytes()):
         ends[row.get("parent") or row["id"]].append(row)
@@ -402,7 +411,7 @@ def climbing(root, readings):
             rows = [r for r in ends[key] if r["id"] in spans]
             if rows:
                 last, first = max(rows, key=lambda r: spans[r["id"]][1]), min(rows, key=lambda r: spans[r["id"]][0])
-                yield (root, key), last["a"], first["b"]
+                yield (root, key), last["a"], first["b"], near_ends(house, reading)
 
 
 def heads(root, readings, lanes={}):

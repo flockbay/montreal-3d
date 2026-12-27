@@ -1,6 +1,7 @@
 import unittest
 
 import numpy as np
+import shapely as sh
 
 from neighbourhood.island import places
 
@@ -28,6 +29,12 @@ class Places(unittest.TestCase):
         rows = np.array(bent)
         for column in (1, 2):
             self.assertLessEqual(np.abs(np.interp(rows[:, 0], kept[:, 0], kept[:, column]) - rows[:, column]).max(), places.SLACK)
+
+    def test_a_park_and_a_tower_are_found_by_name_and_a_shop_is_not(self):
+        square = lambda x, wide: sh.box(places.E + x, places.N, places.E + x + wide, places.N + wide)
+        tags = [{"name": "Parc A", "leisure": "park"}, {"name": "Parc A", "leisure": "park"}, {"name": "Tour B;Tower B", "building:levels": "30"}, {"name": "Dépanneur", "shop": "convenience"}, {"leisure": "park"}, {"name": "Parc C", "leisure": "park"}]
+        shapes = [square(0, 10), square(100, 40), square(200, 20), square(300, 20), square(400, 20), square(-500, 20)]
+        self.assertEqual(places.sights(tags, shapes, lambda p: int(p.x > places.E)), [["Parc A", 1, 120, -20, 40], ["Tour B", 1, 210, -10, 20]])
 
 
 if __name__ == "__main__":

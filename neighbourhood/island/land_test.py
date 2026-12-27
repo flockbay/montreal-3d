@@ -65,6 +65,19 @@ class Land(unittest.TestCase):
         np.testing.assert_array_equal(found[:, :8], level[:, :8])
         np.testing.assert_array_equal(found[:, 13:], level[:, 13:])
 
+    def test_the_nodes_of_a_passage_are_those_of_the_street_below_the_bridge_and_a_little_around(self):
+        level = np.full((61, 21), 15, "f")
+        level[29:32] = 20
+        roads = np.zeros(level.shape, bool)
+        roads[:, 9:12] = True
+        roads[29:32] = False
+        lines, widths, deep = np.array([sh.LineString([(80, 0), (80, -480)])]), np.array([16.0]), np.array([False])
+        found = land.passages(level, roads, lines, widths, deep, (0, 0), around=24)
+        rows, columns = np.nonzero(found)
+        self.assertEqual((columns.min(), columns.max()), (8, 12))
+        self.assertTrue(24 <= rows.min() <= 26 and 34 <= rows.max() <= 36, (rows.min(), rows.max()))
+        self.assertFalse(land.passages(np.full(level.shape, 15, "f"), roads, lines, widths, deep, (0, 0)).any())
+
     def test_below_a_bridge_the_roadway_goes_on_and_on_a_bridge_it_does_not(self):
         lines, widths, deep = np.array([sh.LineString([(80, 0), (80, -320)])]), np.array([12.0]), np.array([False])
         roads = np.array([sh.box(74, -140, 86, 0), sh.box(74, -320, 86, -180)])

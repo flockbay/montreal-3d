@@ -43,6 +43,7 @@ async function capture(browser, planted) {
       (response) =>
         new URL(response.url()).pathname === "/district/facades.bin",
     );
+    await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
     await page.goto(
       base +
         "/villeray.html?facades=" +

@@ -16,6 +16,8 @@ export const radio = {
   heard: false,
   /** How much it crackles after a crash, from 0 to 1. */
   rough: 0,
+  /** How many cars were taken so far. Each has its radio on another station. */
+  cars: 0,
 };
 const place = "radio";
 let hand: ((turn: Turn) => void) | undefined,

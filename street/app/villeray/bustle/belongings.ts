@@ -36,6 +36,25 @@ const joined = (...parts: T.BufferGeometry[]) => {
   return all;
 };
 
+/** Two glasses in their frame, with an arm to each ear. */
+function rims(frame: () => Row, dark: boolean) {
+  const parts: T.BufferGeometry[] = [];
+  for (const s of [-1, 1]) {
+    const round = Array.from({ length: 12 }, (_, i): Row => {
+      const a = (i / 12) * Math.PI * 2,
+        square = (v: number) => Math.sign(v) * Math.abs(v) ** 0.7;
+      return [1.1 - 0.05 * Math.abs(square(Math.cos(a)) * 0.29 + 0.44), square(Math.sin(a)) * 0.019 * 9, s * 0.44 + square(Math.cos(a)) * 0.31];
+    });
+    // The arms and rims are drawn nine times as high, so that they stay round on a small skull.
+    parts.push(tinted(new T.TubeGeometry(new T.CatmullRomCurve3(round.map((p) => new T.Vector3(...p)), true), 24, 0.022, 4, true).scale(1, 1 / 9, 1), frame));
+    if (dark) parts.push(tinted(new T.CircleGeometry(1, 16).rotateY(Math.PI / 2).scale(1, 0.0185, 0.3).translate(1.09, 0, s * 0.44), () => [0.012, 0.013, 0.016]));
+    parts.push(tinted(new T.BoxGeometry(1.15, 0.0035, 0.035).translate(0.5, 0.006, s * 1.04), frame));
+    parts.push(tinted(new T.BoxGeometry(0.035, 0.0035, 0.32).translate(1.06, 0.006, s * 0.9), frame));
+  }
+  parts.push(tinted(new T.BoxGeometry(0.03, 0.0035, 0.28).translate(1.12, 0.007, 0), frame));
+  return joined(...parts);
+}
+
 // Hats are drawn for a skull with a radius of 1, whose top is at a height of 0.
 const shapes: Record<string, () => T.BufferGeometry> = {
   tuque: () =>
@@ -66,6 +85,54 @@ const shapes: Record<string, () => T.BufferGeometry> = {
     }
     g.computeVertexNormals();
     return tinted(g, (x, y, z) => 0.84 + 0.2 * wound(x, y, z));
+  },
+  cap: () => {
+    const peak = new T.BufferGeometry(),
+      [across, deep] = [14, 4],
+      spots: number[] = [],
+      faces: number[] = [];
+    for (let i = 0; i <= across; i++)
+      for (let j = 0; j <= deep; j++) {
+        const a = (i / across - 0.5) * 2.1,
+          far = 1.03 + (j / deep) * 0.78 * Math.cos(a * 1.3) ** 0.6;
+        spots.push(Math.cos(a) * far, -0.078 - (j / deep) * 0.012 - 0.022 * Math.sin(a) ** 2 * (0.4 + j / deep), Math.sin(a) * far);
+        if (i < across && j < deep) {
+          const k = i * (deep + 1) + j;
+          faces.push(k, k + 1, k + deep + 1, k + 1, k + deep + 2, k + deep + 1);
+        }
+      }
+    peak.setAttribute("position", new T.Float32BufferAttribute(spots, 3)).setIndex(faces).computeVertexNormals();
+    return joined(
+      tinted(lathe([[1.03, -0.084], [1.075, -0.07], [1.06, -0.035], [0.95, 0.002], [0.72, 0.022], [0.4, 0.033], [0, 0.036]], 28), (x, _, z) =>
+        Math.abs(Math.sin(Math.atan2(z, x) * 3)) < 0.12 ? 0.8 : 1,
+      ),
+      tinted(peak, () => 0.86),
+      tinted(new T.SphereGeometry(1, 8, 5).scale(0.09, 0.007, 0.11).translate(0, 0.037, 0), () => 0.8),
+    );
+  },
+  straw: () =>
+    joined(
+      tinted(lathe([[1.06, -0.072], [1.05, -0.03], [0.97, 0.026], [0.74, 0.042], [0, 0.044]], 28), (_, y) => 0.86 + 0.14 * Math.sin(y * 900)),
+      tinted(lathe([[1.04, -0.07], [1.45, -0.079], [1.85, -0.088], [1.88, -0.084], [1.45, -0.074], [1.04, -0.066]], 28), (x, _, z) => 0.86 + 0.14 * Math.sin(Math.hypot(x, z) * 45)),
+      tinted(lathe([[1.075, -0.066], [1.07, -0.036]], 28), () => 0.12),
+    ),
+  bucket: () =>
+    joined(
+      tinted(lathe([[1.06, -0.06], [1.0, 0.012], [0.9, 0.03], [0, 0.034]], 24), () => 1),
+      tinted(lathe([[1.05, -0.056], [1.22, -0.08], [1.42, -0.108], [1.4, -0.111], [1.05, -0.064]], 24), (x, _, z) => 0.86 + 0.06 * Math.sin(Math.hypot(x, z) * 60)),
+    ),
+  // Before the eyes, whose height is 0, with lenses 1.09 ahead of the ears.
+  glasses: () => rims(() => [0.03, 0.028, 0.028], false),
+  shades: () => rims(() => [0.02, 0.02, 0.022], true),
+  headphones: () => {
+    const over = Array.from({ length: 11 }, (_, i): Row => {
+      const a = (i / 10) * Math.PI;
+      return [-0.1, 0.012 + 0.122 * (Math.sin(a) ** 0.6 - 1), Math.cos(a) * 1.13];
+    });
+    return joined(
+      tinted(new T.TubeGeometry(new T.CatmullRomCurve3(over.map((p) => new T.Vector3(p[0], p[1] * 9, p[2]))), 24, 0.075, 6).scale(1, 1 / 9, 1), () => 0.35),
+      ...[-1, 1].map((s) => tinted(new T.CylinderGeometry(1, 0.9, 1, 14).rotateX((s * Math.PI) / 2).scale(0.32, 0.036, 0.3).translate(-0.08, -0.118, s * 1.16), () => 1)),
+    );
   },
   // Around the neck, whose foot is the middle.
   scarf: () => {
@@ -144,6 +211,12 @@ const shapes: Record<string, () => T.BufferGeometry> = {
 };
 export type Thing = keyof typeof shapes;
 
+/** From the ears to the front of a face, and from there to the glass before it, in metres. */
+const ears = 0.1,
+  clear = 0.009;
+/** How wide a face is at the eyes, as a share of the skull above the brow. */
+const narrow = 0.83;
+
 /** What people wear on their heads and carry about, each kind drawn at once. */
 export function belongings(limit: number) {
   const group = new T.Group();
@@ -165,7 +238,8 @@ export function belongings(limit: number) {
     own = new T.Matrix4(),
     colour = new T.Color(),
     turn = new T.Quaternion(),
-    up = new T.Vector3(0, 1, 0);
+    up = new T.Vector3(0, 1, 0),
+    around = new T.Matrix4().makeRotationY(Math.PI);
   function put(kind: Thing, where: T.Matrix4, [r, g, b]: readonly [number, number, number]) {
     const mesh = meshes.get(kind)!;
     if (mesh.count === limit) return;
@@ -196,13 +270,23 @@ export function belongings(limit: number) {
         hands.set(of.slot, person);
         if (Math.hypot(of.x - eye.x, of.z - eye.z) > reach) continue;
         const { who, move } = of,
-          { crown: [cx, top, cz, long, wide] = [0, 1.7, 0, 0.1, 0.08], joints } = people[who.shape];
+          { crown: [cx, top, cz, long, wide] = [0, 1.7, 0, 0.1, 0.08], face: [bridge, eyes] = [cx + long, top - 0.124], joints } = people[who.shape];
         const thick = who.dress.coat?.[3] ?? 0;
         if (who.hat) {
           worn(person, "Head", at);
-          own.makeRotationZ(0.13).setPosition(cx - 0.004, top - 0.014, cz).scale(up.set(long + 0.004, 1, wide + 0.006));
+          own.makeRotationZ(who.hat.kind === "cap" ? 0.04 : 0.13).setPosition(cx - 0.004, top - 0.014, cz).scale(up.set(long + 0.004, 1, wide + 0.006));
           up.set(0, 1, 0);
+          if (who.hat.back) own.multiply(around);
           put(who.hat.kind, at.multiply(own), who.hat.colour);
+        }
+        if (who.eyes) {
+          worn(person, "Head", at).multiply(own.makeTranslation(bridge + clear - 1.09 * ears, eyes, cz).scale(up.set(ears, 1, wide * narrow)));
+          up.set(0, 1, 0);
+          put(who.eyes, at, [1, 1, 1]);
+        } else if (who.headphones) {
+          worn(person, "Head", at).multiply(own.makeTranslation(cx, top, cz).scale(up.set(long, 1, wide)));
+          up.set(0, 1, 0);
+          put("headphones", at, who.headphones);
         }
         if (who.scarf || who.hood) {
           const [x, y, z] = joints[4];
@@ -220,11 +304,11 @@ export function belongings(limit: number) {
             const [x, y, z] = joints[0];
             worn(person, "Spine", at).multiply(own.makeTranslation(x + 0.02, y + 0.03, z + 0.215 + thick));
             put(kind, at, colour);
-          } else if (kind === "bag" && !seated && !of.dropped && of.with !== "stroller" && move !== "talk" && !calls) {
+          } else if (kind === "bag" && !seated && !of.dropped && of.with !== "stroller" && move !== "talk" && move !== "dance" && !calls) {
             const [x, y, z] = hand(person, of.with === "dog" ? 0 : 1);
             at.copy(standing(person)).setPosition(x, y - 0.05, z);
             put(kind, at, colour);
-          } else if (kind === "cane" && !seated && !of.dropped && !of.with && !calls) {
+          } else if (kind === "cane" && move !== "dance" && !seated && !of.dropped && !of.with && !calls) {
             const [x, y, z] = hand(person, 1),
               [u, , v] = [Math.cos(person.heading), 0, -Math.sin(person.heading)];
             line([x + u * 0.09, person.y + 0.01, z + v * 0.09], [x, y - 0.06, z], 0.011, colour);

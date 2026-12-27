@@ -1,7 +1,7 @@
 import * as T from "three";
 import { emptySurface } from "./empty";
 import { breath } from "./breath.ts";
-import { bicycle } from "./furniture.ts";
+import { bicycle, bicycleFor } from "./bicycleShapes.ts";
 import type { Chore, Chores } from "./chores.ts";
 import { onForecourt } from "./fuelPlan.ts";
 import type { Point } from "./geo.ts";
@@ -499,20 +499,10 @@ export function place(kit: Kit, kind: string, look: number, winter: boolean) {
       kit.box([0.36, 0.29, z], [0.09, 0.58, 0.035]);
       kit.box([-0.24, 0.28, z], [0.07, 0.56, 0.035]);
     }
-  } else if (kind === "bicycle")
-    bicycle(
-      kit,
-      {
-        colour: of(
-          ["#1b1d1f", "#6d2023", "#2f4f6b", "#b8bab6", "#33513f"],
-          look,
-        ),
-        rough: 0.4,
-      },
-      more < 0.4,
-      0.12,
-    );
-  else if (kind === "planter") {
+  } else if (kind === "bicycle") {
+    const { build, colour } = bicycleFor(look, false);
+    bicycle(kit, build, { colour, rough: 0.4 }, 0.12, false);
+  } else if (kind === "planter") {
     if (look < 0.5) {
       kit.of(wood).box([0, 0.24, 0], [0.45, 0.48, 1.3 + more * 0.6]);
       kit

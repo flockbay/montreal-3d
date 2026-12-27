@@ -75,6 +75,13 @@ async function run(browser, name, id, view) {
     page.evaluate(() =>
       document.querySelector("canvas").dataset.center.split(",").map(Number),
     );
+  /** Waits until the camera looked so far around. A slow machine turns it by a few frames a second. */
+  const turns = (from, far) =>
+    page.waitForFunction(
+      ([from, far]) => Math.abs(document.querySelector("canvas").dataset.center.split(",")[2] - from) > far,
+      [from, far],
+      { timeout: 4000 },
+    );
   const speed = async () =>
     parseInt(await page.getByLabel("Speed").textContent());
   let taken = 0;
@@ -82,6 +89,7 @@ async function run(browser, name, id, view) {
     shots &&
     page.screenshot({ path: `${shots}-${name}-${++taken}.jpg`, type: "jpeg", quality: 85 });
 
+  await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
   await page.goto(site + "/?at=165,530,60,-0.7,0.9");
   await page.waitForSelector("canvas[data-waiting=no]", { timeout: 60000 });
   await page.waitForTimeout(3000);
@@ -120,9 +128,8 @@ async function run(browser, name, id, view) {
     before = now;
   }
   await hold({}, [0, 0, 1, 0]);
-  await page.waitForTimeout(700);
+  await turns(before, 0.8);
   await shot();
-  assert.ok(Math.abs((await place())[2] - before) > 0.8, "looks around");
   await hold();
   await page.waitForTimeout(1500);
   const put = (await place())[2];
@@ -181,10 +188,8 @@ async function run(browser, name, id, view) {
   await page.waitForTimeout(400);
   const faced = (await place())[2];
   await hold({}, [0, 0, 0.6, 0]);
-  await page.waitForTimeout(900);
+  await turns(faced, 0.3);
   await hold();
-  const turned = (await place())[2];
-  assert.ok(Math.abs(turned - faced) > 0.3, `turned from ${faced} to ${turned}`);
   await hold({ 0: 1 }, [0, -1, 0, 0]);
   await page.waitForTimeout(600);
   await shot();
@@ -198,12 +203,13 @@ async function run(browser, name, id, view) {
   await page.getByRole("dialog", { name: "Paused" }).waitFor({ state: "detached" });
   // Runs along the street until some car is at hand, and takes it.
   const offered = page.getByText(/Get in$/).last();
-  for (let i = 0; i < 24 && !(await offered.isVisible()); i++) {
+  for (let i = 0; i < 40 && !(await offered.isVisible()); i++) {
     await hold({}, [i % 6 < 3 ? 1 : 0, i % 6 < 3 ? 0 : 1, 0, 0]);
     await page.waitForTimeout(500);
     await hold();
     await page.waitForTimeout(300);
   }
+  assert.ok(await offered.isVisible(), "meets a car");
   await tap(3);
   await page.getByLabel("Speed").waitFor({ timeout: 20000 });
   await page.waitForTimeout(1500);
@@ -212,8 +218,39 @@ async function run(browser, name, id, view) {
   console.log(name, "drives at", gentle, "and", fast, "km/h with", id);
   await context.close();
 }
+/** Someone clicks while the page still loads, and then only touches the controller: the car has to be heard. */
+async function early(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.addInitScript(fake);
+  await page.addInitScript(() => {
+    window.players = [];
+    const Player = window.AudioContext;
+    window.AudioContext = class extends Player {
+      constructor(...how) {
+        super(...how);
+        window.players.push(this);
+      }
+    };
+  });
+  await page.addInitScript(() => localStorage.setItem("montreal3d.language", "en"));
+  await page.goto(site + "/");
+  await page.waitForTimeout(400);
+  await page.mouse.click(600, 400);
+  await page.locator('[data-start="drive"]').waitFor({ timeout: 120000 });
+  await page.evaluate(() => plugIn("Xbox Wireless Controller"));
+  await page.waitForTimeout(200);
+  await page.evaluate(() => hold({ 0: 1 }));
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.getByLabel("Speed").waitFor({ timeout: 60000 });
+  await page.waitForSelector("canvas[data-waiting=no]", { timeout: 60000 });
+  await page.evaluate(() => hold({ 7: 1 }));
+  await page.waitForFunction(() => window.players.some((p) => p.state === "running"), null, { timeout: 8000 });
+  await page.close();
+  console.log("a car is heard by whoever clicked before it was there");
+}
 (async () => {
   const browser = await open();
+  await early(browser);
   await run(
     browser,
     "desk",

@@ -171,7 +171,7 @@ The pull request says: homes in the area, homes drawn from photos, what the rule
 | --- | --- | --- |
 | `overpass-api.de` | Resets every connection | The build asks OpenStreetMap France and overpass.private.coffee next, and waits as long as they say (`neighbourhood/openmap.py`) |
 | `web.archive.org` | Resets every connection. It holds the three dated lists of BIXI stations | They have to come in an archive, to `runs/areas/<slug>/work/street/bixi/`. Put them there before the build |
-| `montreal3d.com` | Refuses a file now and then (403), as it takes the session for a robot | `setup.sh` goes on and names what is missing. Run it again later. Only radio logos were missing |
+| `montreal3d.org` | Refuses a file now and then (403), as it takes the session for a robot | `setup.sh` goes on and names what is missing. Run it again later. Only radio logos were missing |
 
 Node 22, which comes with such a session, prints test results in another form when nobody looks. Write `--test-reporter=spec` to read what failed.
 
@@ -187,7 +187,7 @@ www.stm.info
 tiles.maps.eox.at
 web.archive.org
 regieessencequebec.ca
-montreal3d.com
+montreal3d.org
 *.pytorch.org
 graph.mapillary.com
 tiles.mapillary.com

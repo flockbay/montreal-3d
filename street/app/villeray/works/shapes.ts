@@ -85,35 +85,35 @@ class Shape extends Kit {
   }
 }
 
-/** The tall slim cone of Québec's streets on its heavy rubber foot. */
+/** The small cone that marks a job of a day, on its square foot. */
 export function cone() {
   const k = new Shape();
-  k.of(rubber).turned([[0.235, 0], [0.225, 0.05], [0.1, 0.075], [0, 0.075]], 8);
-  const at = (h: number) => 0.093 - 0.058 * h;
+  k.of(orange).box([0, 0.018, 0], [0.36, 0.036, 0.36]);
+  const at = (h: number) => 0.135 - 0.145 * h;
   const parts: [number, number, Stuff][] = [
-    [0.06, 0.42, orange],
-    [0.42, 0.55, band],
-    [0.55, 0.66, orange],
-    [0.66, 0.79, band],
-    [0.79, 1.0, orange],
+    [0.036, 0.34, orange],
+    [0.34, 0.44, band],
+    [0.44, 0.52, orange],
+    [0.52, 0.67, band],
+    [0.67, 0.73, orange],
   ];
-  for (const [a, b, stuff] of parts) k.of(stuff).turned([[at(a), a], [at(b), b]], 10);
-  return k.of(orange).turned([[at(1), 1], [0.026, 1.015], [0.022, 1.05], [0.036, 1.07], [0.03, 1.09], [0, 1.095]], 8).geometry();
+  for (const [a, b, stuff] of parts) k.of(stuff).turned([[at(a), a], [at(b), b]], 12);
+  return k.of(orange).turned([[at(0.73), 0.73], [0.02, 0.74], [0, 0.735]], 8).geometry();
 }
+/** The orange post of Montréal, which everyone there calls a cone: a tall drum with nine bands on a heavy rubber foot. */
 export function drum() {
   const k = new Shape();
-  k.of(rubber).turned([[0.36, 0], [0.35, 0.07], [0.29, 0.09], [0, 0.09]], 14);
-  const parts: [number, number, Stuff][] = [
-    [0.08, 0.26, orange],
-    [0.26, 0.4, black],
-    [0.4, 0.54, band],
-    [0.54, 0.68, black],
-    [0.68, 0.82, band],
-    [0.82, 0.93, orange],
-  ];
-  for (const [a, b, stuff] of parts) k.of(stuff).turned([[0.285 - a * 0.045, a], [0.285 - b * 0.045, b]], 16);
-  k.of(orange).turned([[0.243, 0.93], [0.21, 0.97], [0, 0.975]], 16);
-  return k.box([0, 1.02, 0], [0.05, 0.1, 0.18]).geometry();
+  k.of(rubber).turned([[0.31, 0], [0.305, 0.05], [0.25, 0.085], [0.2, 0.1], [0, 0.1]], 16);
+  const at = (h: number) => 0.182 - 0.028 * h;
+  k.of(orange).turned([[at(0.1), 0.1], [at(0.24), 0.24]], 16);
+  const [low, high, bands] = [0.24, 1.13, 9];
+  for (let i = 0; i < bands; i++) {
+    const [a, b] = [i, i + 1].map((n) => low + ((high - low) * n) / bands);
+    k.of(i % 2 ? orange : band).turned([[at(a), a], [at(b), b]], 16);
+  }
+  k.of(orange).turned([[at(1.13), 1.13], [0.13, 1.17], [0.06, 1.185], [0, 1.185]], 16);
+  // The grip by which it is carried.
+  return k.box([0, 1.21, 0], [0.035, 0.07, 0.13]).geometry();
 }
 /** Two striped rails on feet, with a lamp at each end. */
 export function barricade() {

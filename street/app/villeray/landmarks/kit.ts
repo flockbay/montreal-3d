@@ -1,6 +1,6 @@
 import * as T from "three";
 import { unstack } from "../unstack.ts";
-import { kindIndex, type Kind } from "./finishes.ts";
+import { kindIndex, underRoof, type Kind } from "./finishes.ts";
 
 // Plan and wall coordinates are in metres. In plan, u runs to the right along
 // the front as seen from the street and v runs out towards it. y is up.
@@ -187,8 +187,10 @@ export class Kit {
   level: number;
   /** Height of the ground above the building's own zero. */
   ground: (u: number, v: number) => number;
+  #roofed = false;
   /** The fences that a car can break out of the model. */
   fences: Stretch[] = [];
+  #panes: { points: P3[]; color: string }[] = [];
   #size = 0;
   #position = new Float32Array(1 << 16);
   #normal = new Int8Array(1 << 16);
@@ -213,6 +215,17 @@ export class Kit {
     const first = this.#size;
     draw();
     if (this.#size > first) this.fences.push({ a, b, tall, stuff, first, many: this.#size - first });
+  }
+  /** A sheet of clear glass, seen from both sides. It lets the sun through and casts no shadow. */
+  pane(points: P3[], color: string) {
+    this.#panes.push({ points, color });
+  }
+  /** What is drawn here stands under a roof, where no snow comes. */
+  sheltered(draw: () => void) {
+    const before = this.#roofed;
+    this.#roofed = true;
+    draw();
+    this.#roofed = before;
   }
   /** Fewer sides from further away. */
   sides(n: number) {
@@ -249,7 +262,7 @@ export class Kit {
     this.#uv[2 * i] = u;
     this.#uv[2 * i + 1] = v;
     this.#finish.set(this.#dye(color), 4 * i);
-    this.#finish[4 * i + 3] = kindIndex[kind];
+    this.#finish[4 * i + 3] = kindIndex[kind] + (this.#roofed ? underRoof : 0);
   }
   /** Four corners, counterclockwise from outside, with normals and wall coordinates. */
   quad(p: P3[], n: P3[], uv: P2[], f: Finish) {
@@ -811,6 +824,10 @@ export class Kit {
     }
   }
   geometry() {
+    // Clear glass comes last, so that it can be drawn apart.
+    const solid = this.#size,
+      clear = this.#panes.splice(0);
+    for (const { points, color } of clear) this.face(points, ["glass", color]);
     const n = this.#size,
       g = new T.BufferGeometry(),
       position = this.#position.slice(0, 3 * n);
@@ -821,6 +838,7 @@ export class Kit {
     g.setAttribute("uv", new T.BufferAttribute(this.#uv.slice(0, 2 * n), 2));
     g.setAttribute("finish", new T.BufferAttribute(this.#finish.slice(0, 4 * n), 4, true));
     if (this.fences.length) g.userData.fences = this.fences;
+    if (clear.length) g.userData.clear = solid;
     return g;
   }
 }

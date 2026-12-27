@@ -8,6 +8,7 @@ export type Press =
   | "view"
   | "back"
   | "pause"
+  | "map"
   | "jump"
   | "cross"
   | "circle"
@@ -39,7 +40,8 @@ export type Hands = {
 const sony = /playstation|dualsense|dualshock|\b0?54c\b|sony/i;
 /** Without a word on its layout, a controller of Sony counts its buttons as its cable tells them. */
 const raw = {
-  buttons: [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+  buttons: [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11] as readonly number[],
+  touchpad: 13,
   sticks: [0, 1, 2, 5],
   triggers: { 6: 3, 7: 4 } as Record<number, number>,
 };
@@ -66,6 +68,8 @@ export const strolled = ({ left, cross }: Pick<Hands, "left" | "cross">): Stick 
 const trigger = (v: number) => Math.max(0, Math.min(1, (v - 0.04) / 0.92));
 
 type Pad = Pick<Gamepad, "id" | "index" | "mapping" | "buttons" | "axes" | "connected">;
+/** The large button in the middle of a controller of Sony, which others do not have. */
+const touchpad = 17;
 const wants: [button: number, press: Press][] = [
   [0, "cross"],
   [1, "circle"],
@@ -73,11 +77,13 @@ const wants: [button: number, press: Press][] = [
   [3, "door"],
   [4, "back"],
   [5, "view"],
+  [8, "map"],
   [9, "pause"],
   [12, "up"],
   [13, "down"],
   [14, "less"],
   [15, "more"],
+  [touchpad, "map"],
 ];
 
 /** Reads whichever controller was touched last. */
@@ -87,7 +93,7 @@ export function pads(all: () => readonly (Pad | null)[]) {
   function read(pad: Pad): Hands {
     const plain = pad.mapping !== "standard" && sony.test(pad.id);
     const button = (n: number) =>
-      pad.buttons[plain ? (raw.buttons[n] ?? n) : n];
+      pad.buttons[!plain ? n : n === touchpad ? raw.touchpad : (raw.buttons[n] ?? n)];
     const down = (n: number) => {
       const b = button(n);
       return Boolean(b) && (b.pressed || b.value > 0.5);
@@ -102,7 +108,7 @@ export function pads(all: () => readonly (Pad | null)[]) {
     const [lx = 0, ly = 0, rx = 0, ry = 0] = plain
       ? raw.sticks.map((n) => pad.axes[n])
       : pad.axes;
-    const held = pad.buttons.map((_, n) => down(n));
+    const held = Array.from({ length: Math.max(pad.buttons.length, touchpad + 1) }, (_, n) => down(n));
     const last = before.get(pad.index) ?? [];
     before.set(pad.index, held);
     const left = stick(lx, ly),
@@ -124,7 +130,7 @@ export function pads(all: () => readonly (Pad | null)[]) {
       behind: down(11),
       sprint: down(0),
       presses: wants.flatMap(([n, press]) =>
-        held[n] && !last[n] && !(plain && n > 11) ? [press] : [],
+        held[n] && !last[n] && !(plain && n > 11 && n !== touchpad) ? [press] : [],
       ),
       busy:
         held.some(Boolean) ||

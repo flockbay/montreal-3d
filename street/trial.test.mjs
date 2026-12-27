@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { setLanguage } from "./app/villeray/locale.ts";
 import { trialLink, trialIndex, trialStops } from "./app/villeray/trial.ts";
 const targets = JSON.parse(
   readFileSync(new URL("../runs/blocks/targets.json", import.meta.url)),
@@ -32,8 +33,14 @@ test("comparison routes keep the model and address in shared links", () => {
   assert.equal(trialIndex(new URLSearchParams("trial=1.4"), 4), 0);
   assert.equal(trialLink(url.href, 0, true).searchParams.has("model"), false);
 });
-test("the study labels what the image actually supports", async () => {
+test("the study labels what the image actually supports", async (t) => {
   const { evidenceLabel } = await import("./app/villeray/trial.ts");
+  t.after(() => setLanguage("fr"));
+  assert.equal(evidenceLabel(false, true, 2), "Modèle de base");
+  assert.equal(evidenceLabel(true, false, 0), "Couleur seulement");
+  assert.equal(evidenceLabel(true, true, 2), "Disposition mixte");
+  assert.equal(evidenceLabel(true, true, 0), "Disposition d’après les photos");
+  setLanguage("en");
   assert.equal(evidenceLabel(false, true, 2), "Base model");
   assert.equal(evidenceLabel(true, false, 0), "Colour only");
   assert.equal(evidenceLabel(true, true, 2), "Mixed layout");

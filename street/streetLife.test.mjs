@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { bicycle, builds } from "./app/villeray/bicycleShapes.ts";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
@@ -459,7 +460,7 @@ test("furniture is sound and rises from the ground", () => {
     bin: (k) => make.bin(k, 1, 0.3),
     mailbox: (k) => make.mailbox(k),
     shelter: (k) => make.shelter(k),
-    bicycle: (k) => make.bicycle(k, steel, false),
+    ...Object.fromEntries(builds.map((build) => [`${build} bicycle`, (k) => bicycle(k, build, steel)])),
   };
   for (const [name, draw] of Object.entries(things)) {
     const kit = new Kit();

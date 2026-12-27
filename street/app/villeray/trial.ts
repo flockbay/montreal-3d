@@ -1,3 +1,4 @@
+import { text } from "./locale.ts";
 import type { Place } from "./geo";
 import type { Observation } from "./observations";
 
@@ -40,9 +41,9 @@ export function evidenceLabel(
   observed: boolean,
   inferred: number,
 ) {
-  if (!city) return "Base model";
-  if (!observed) return "Colour only";
-  return inferred ? "Mixed layout" : "Photo layout";
+  if (!city) return text("Modèle de base", "Base model");
+  if (!observed) return text("Couleur seulement", "Colour only");
+  return inferred ? text("Disposition mixte", "Mixed layout") : text("Disposition d’après les photos", "Photo layout");
 }
 
 type Frame = Pick<import("./facades").Drawing, "a" | "b" | "height">;

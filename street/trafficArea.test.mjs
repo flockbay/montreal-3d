@@ -1,21 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { area } from "./here.mjs";
 import { corner, dice, life, lively, town, unseen } from "./bustling.mjs";
 import { atOnce } from "./app/villeray/chores.ts";
+import { busLines, linesAlong } from "./app/villeray/bustle/lines.ts";
 import { busLanes } from "./app/villeray/bustle/routes.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { traffic } from "./app/villeray/bustle/traffic.ts";
 import { streetsAround, leavesCentre } from "./app/villeray/bustle/trafficArea.ts";
 
+const lines = busLines(JSON.parse(gunzipSync(readFileSync("public/map/buses.bin"))), [area.origin[0] - 295300, 5045000 - area.origin[1]]);
 const network = (plan, map = streets(plan)) => ({
   ...map,
   halts: atOnce(busLanes(map.lanes, plan.buses)),
+  lines: atOnce(linesAlong(map.lanes, lines)),
 });
 const whole = network(life, town);
 const mark = (lane) => JSON.stringify(lane.drive.points);
 
-test("only nearby streets are planned and they have the same lights, turns and bus stops", () => {
+test("only nearby streets are planned and they have the same lights, turns, bus lines and stops", () => {
   let served = 0;
   for (const [x, z] of [corner, area.start, [0, 0]]) {
     const { plan } = streetsAround(life, undefined, x, z);
@@ -28,8 +33,9 @@ test("only nearby streets are planned and they have the same lights, turns and b
       assert.ok(other);
       assert.deepEqual(other.rule, lane.rule);
       assert.deepEqual(other.turns.map((t) => mark(t.into)), lane.turns.map((t) => mark(t.into)));
-      assert.deepEqual(local.halts.has(other), whole.halts.has(lane));
-      if (whole.halts.has(lane)) served++;
+      assert.deepEqual(local.halts.get(other), whole.halts.get(lane));
+      assert.deepEqual(local.lines.get(other), whole.lines.get(lane));
+      if (whole.lines.has(lane)) served++;
     }
   }
   assert.ok(served > 0);

@@ -3,6 +3,7 @@ import * as shapes from "./stationShapes.ts";
 import type { Breakables, Breaker } from "./driving/breaking.ts";
 import type { Broken, Frail } from "./driving/strength.ts";
 import { back, front, halfOf, layout, stationPosts, within, type Station, type StationPart } from "./stationPlan.ts";
+import type { Cycle } from "./onfoot/bicyclist.ts";
 import { sidewalkRise } from "./slabs.ts";
 import { weathered } from "./weathered.ts";
 import type { Reflections } from "./reflections";
@@ -148,6 +149,33 @@ export function bikeShare(
         m.instanceMatrix.needsUpdate = true;
       }
       meshes.farBicycles.instanceColor!.needsUpdate = true;
+    },
+    /** The bicycles in docks within so many metres. */
+    cycles(x: number, z: number, reach: number): Cycle[] {
+      const found: Cycle[] = [];
+      for (const { station: s, docks } of all) {
+        if (!here(s) || Math.hypot(s.x - x, s.z - z) > halfOf(s) + reach + 1) continue;
+        for (const dock of docks) {
+          const { elements: e } = dock.at,
+            { bike } = dock;
+          if (!bike || gone.has(dock) || gone.has(dock.at)) continue;
+          // Its front wheel is in the dock.
+          const [u, v] = [e[12] + Math.cos(s.heading) * shapes.docked, e[14] - Math.sin(s.heading) * shapes.docked];
+          if (Math.hypot(u - x, v - z) > reach) continue;
+          const show = (on: boolean) => {
+            if (on) gone.delete(dock);
+            else gone.add(dock);
+            wintry = undefined;
+            made.follow(eye);
+          };
+          const take = () => {
+            show(false);
+            return () => show(true);
+          };
+          found.push({ x: u, z: v, heading: s.heading + Math.PI, build: "share", colour: bike === "grey" ? "#8d9396" : "#2a6fc4", take });
+        }
+      }
+      return found;
     },
     /** The station that a look meets before anything else does. */
     pick(ray: T.Ray, limit: number): Station | undefined {

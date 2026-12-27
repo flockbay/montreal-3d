@@ -4,7 +4,7 @@ from unittest.mock import patch
 import numpy as np
 import shapely as sh
 
-from neighbourhood import graft, seam, share
+from neighbourhood import across, graft, seam, share
 
 # Three quarters around one corner. The third is in the list like the others, with nothing about it in the code.
 QUARTERS = [sh.box(0, 0, 100, 100), sh.box(100, 0, 200, 100), sh.box(0, 100, 200, 200)]
@@ -88,6 +88,35 @@ class Streets(unittest.TestCase):
             with as_area(slug):
                 found += share.share_life(life(cars=cars))[0]["cars"]
         self.assertEqual(sorted(found), sorted(cars))
+
+    def test_a_painted_crossing_on_the_edge_that_two_photos_show_apart_is_drawn_once(self):
+        crossing = lambda x: {"lines": [[x - 1, -45, x + 1, -45, 0.3], [x - 1, -47, x + 1, -47, 0.3]]}
+        kept = {}
+        for slug, x, beside in (("one", 99.7, []), ("two", 100.4, [(99.7, -46)])):
+            with as_area(slug):
+                streets = {"poles": [], "routes": [], "crossings": [crossing(x), crossing(x + 3)]}
+                share.share_signs(streets, beside)
+                kept[slug] = streets["crossings"]
+        self.assertEqual(kept, {"one": [crossing(99.7)], "two": [crossing(103.4)]})
+
+    def test_the_rows_of_a_neighbour_are_read_in_the_metres_of_this_map(self):
+        by = (10, -5)
+        ring = [[0, 0], [4, 0], [4, 4]]
+        moved = [[10, -5], [14, -5], [14, -1]]
+        for name, row, there in (
+            ("cars", [1, 2, 0.5, 3], [11, -3, 0.5, 3]),
+            ("paint", [0, 0, 4, 0, 0.3, 0], [10, -5, 14, -5, 0.3, 0]),
+            ("paint", [0, 0, 1.2, 0, 0.3, 6], [10, -5, 1.2, 0, 0.3, 6]),
+            ("axes", [ring, 5, 6], [moved, 5, 6]),
+            ("alleys", [0, 0, 1, ring], [0, 0, 1, moved]),
+            ("islands", [ring], [moved]),
+        ):
+            self.assertEqual(across.moved(name, row, by), there)
+
+    def test_only_what_stands_in_the_strip_along_the_edge_counts_as_across(self):
+        with as_area("one"), patch.multiple(across, E=0, N=0), patch.object(seam, "STRIP", 30):
+            rows = [[110, -50], [160, -50], [90, -50], [50, -110]]
+            self.assertEqual(list(across.within(rows, lambda r: r[:2])), [True, False, False, True])
 
     def test_a_graft_changes_a_published_street_only_along_the_edge(self):
         published = life(cars=[[10, -50, 0], [95, -50, 0], [105, -50, 0], [160, -50, 0]], poles=[[20, -50], [90, -50]], wires=[[0, 1]])

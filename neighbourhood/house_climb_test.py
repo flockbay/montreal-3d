@@ -120,8 +120,36 @@ class ClimbTest(unittest.TestCase):
                 self.assertLessEqual(max(x for x, *_ in route), 750 - house_climb.SPAN / 2, (course, leaves))
 
     def test_two_homes_with_a_stair_share_the_line_between_them(self):
-        self.assertEqual(house_climb.shared([("p", [6, 0], [0, 0]), ("q", [12, 0], [6.1, 0]), ("r", [30, 0], [22, 0])]), {"p": {"right"}, "q": {"left"}})
+        both = {"left", "right"}
+        homes = [("p", [6, 0], [0, 0], both), ("q", [12, 0], [6.1, 0], both), ("r", [30, 0], [22, 0], both)]
+        self.assertEqual(house_climb.shared(homes), {"p": {"right"}, "q": {"left"}})
         self.assertEqual(house_climb.lines({"width": 7.0, "shared": {"right"}}, self.wall), [-math.inf, 900])
+
+    def test_a_stair_at_the_far_end_of_the_next_home_leaves_the_line_free(self):
+        # Found on 6628-6630 De Gaspé, whose stair was turned back for one seven metres away.
+        homes = [("p", [6, 0], [0, 0], {"right"}), ("q", [12, 0], [6.1, 0], {"right"})]
+        self.assertEqual(house_climb.shared(homes), {"q": {"left"}})
+
+    def test_the_ends_of_a_home_near_its_stair(self):
+        self.assertEqual(house_climb.beside([(1.0, 0.2)], 8), {"left"})
+        self.assertEqual(house_climb.beside([(5, 7.4)], 8), {"right"})
+        self.assertEqual(house_climb.beside([(4, 4)], 8), set())
+        self.assertEqual(house_climb.beside([(1, 7)], 8), {"left", "right"})
+
+    def test_flight_between_two_balconies_ends_on_the_lower_one(self):
+        upper, lower = [300, 700, 100, 1.2, "plain"], [300, 700, 380, 1.2, "plain"]
+        for head, way in ((400, 1), (600, -1), (650, 1)):
+            count, span, route = house_climb.between(upper, lower, head, way, 480)["flight"]
+            self.assertEqual((route[0][1], route[-1][1]), (100, 380))
+            self.assertGreater((route[-1][0] - route[0][0]) * way, 0.6 * 280)
+            self.assertTrue(300 < min(x for x, *_ in route) and max(x for x, *_ in route) < 700)
+            # It comes down before the upper balcony and lands on the lower one.
+            self.assertGreaterEqual(route[0][2] - span / 2, upper[3] * 100)
+            self.assertLessEqual(route[0][2] + span / 2, lower[3] * 100)
+
+    def test_flight_between_two_balconies_needs_room(self):
+        self.assertIsNone(house_climb.between([300, 460, 100, 1.2, "plain"], [300, 460, 380, 1.2, "plain"], 400, 1, 480))
+        self.assertIsNone(house_climb.between([300, 700, 100, 1.2, "plain"], [300, 700, 380, 1.2, "plain"], 400, 1, 250))
 
     def test_stair_with_a_corner_turns_on_a_landing(self):
         head, turn, foot = self.climb(5.6, 2.9, course="corner")["landingFlight"][2]
@@ -207,10 +235,16 @@ class ClimbTest(unittest.TestCase):
         made = house_climb.climb(DECK, 400, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), 480, FREE, lots=[150, math.inf])
         self.assertEqual(made["access"], "right")
 
+    def test_stair_that_cannot_turn_back_beside_its_end_comes_down_before_the_balcony(self):
+        # Found on 6820-6824 and 7004-7008 De Chateaubriand, whose stairs were drawn at the wrong end.
+        s = stair(**seen(3.0, 2.6, self.eye), leaves="right_end", side="left")
+        made = house_climb.climb(DECK, 555, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), 480, FREE, lots=[-math.inf, 620])
+        self.assertEqual(made["access"], [510, 600])
+        self.assertLess(made["flight"][2][-1][0], 555)
+
     def test_neighbour_standing_before_the_front_closes_that_side(self):
         # The street lies towards positive z, and `b` is the left end of a front.
-        front = [("k", [0.0, 0.0], [-8.0, 0.0])]
-        a, b = front[0][1:]
+        front = [("k", [0.0, 0.0], [-8.0, 0.0], {"left"})]
         self.assertEqual(house_climb.walled(front, [sh.box(-15, -9, -8, 3)]), {"k": {"left"}})
         self.assertEqual(house_climb.walled(front, [sh.box(-15, -9, -8, 0), sh.box(0, -9, 6, 0)]), {})
 

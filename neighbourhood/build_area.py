@@ -486,6 +486,7 @@ def steps():
     step("street_signs", [life, STREET / "features.json", STREET / "gtfs.zip"], [wayside], arguments=[STREET], optional=[noted("boards_seen.json")])
     step("bixi", [district, life], [bikes], arguments=[STREET / "bixi"], views=town_only, optional=[noted("bixi_seen.json"), *(STREET / "bixi" / f"stations-{n}.json" for n in ("spring", "autumn", "winter"))])
     step("share", [*border, life, district, streets, forest, yard_trees, wayside], [life, district, streets, forest, yard_trees, wayside, across])
+    step("settled", [district, life, forest, bikes], [district, forest, bikes])
     step("roofs", [district, life, roll, PHOTO, surface, ground], [roofs], views={district: walled}, room=2, hands=3)
     step("lanes", [MAP, BESIDE, district, life, roll], [lanes], views=town_only)
     step("ground", [MAP, BESIDE, district, parks, surface, ground, PHOTO, *wider[:2], *border], [DISTRICT / n for n in ("ground.webp", "ground-phone.webp", "cover.webp", "cover-phone.webp", "turf.webp")], arguments=[AROUND], views=town_only, room=2, hands=3, optional=[noted("park_traced.json")])

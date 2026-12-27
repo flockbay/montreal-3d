@@ -91,3 +91,14 @@ test("the letters on the map name each street once, by the tile that holds its m
   assert.deepEqual(namedStreets(tile, { unit: 0.1 }), [{ name: "Av. du Parc", rank: 2, lines: [[[200, 0], [100, 0], [0, 0]]] }]);
   assert.equal(signName("Boulevard Saint-Laurent"), "Boul. Saint-Laurent");
 });
+
+test("parks and landmarks are found by name, the nearest first, beside the streets that share a word with them", () => {
+  const ask = gazetteer([["Rue La Fontaine", 1, 0, line(0), []]], ["Anjou", "Verdun"], [
+    ["Parc La Fontaine", 1, 500, 0, 600], ["Parc", 2, 9000, 0, 40], ["Biosphère", 2, 4000, 0, 80],
+  ]);
+  assert.deepEqual(say(ask("fontaine", [0, 0])), ["Rue La Fontaine, Anjou", "Parc La Fontaine, Anjou"]);
+  const [park] = ask("parc la fontaine", [0, 0]);
+  assert.deepEqual([park.name, park.x, park.scale, park.asked], ["Parc La Fontaine", 500, 900, true]);
+  assert.deepEqual(say(ask("biosphere", [0, 0])), ["Biosphère, Verdun"]);
+  assert.deepEqual(ask("biosphere", [0, 0], () => true), []);
+});
