@@ -305,6 +305,24 @@ test("the sidewalks around a place are laid out one at a time", () => {
   assert.ok(parts > 6, parts + " parts");
   assert.deepEqual(step.value, feet.near(...block, 95));
 });
+test("the ways on from a corner are worked out a sidewalk at a time", () => {
+  let asked = 0;
+  const own = footways(life, town, (x, z) => (asked++, paved(x, z)), (x, z) => !post(x, z, 0.35), undefined, roadway);
+  const ids = feet.near(...block, 95).flatMap(({ ends }) => ends).filter((id) => id >= 0);
+  let most = 0,
+    whole = 0;
+  for (const id of ids) {
+    const work = own.opened(id);
+    for (let step = {}; !step.done; ) {
+      const before = asked;
+      step = work.next();
+      most = Math.max(most, asked - before);
+      whole += asked - before;
+    }
+    assert.deepEqual(own.from(id), feet.from(id));
+  }
+  assert.ok(most * 5 < whole, `${most} of ${whole} places at once`);
+});
 test("sidewalks are walked beside the road and around what stands there", () => {
   let off = 0,
     hit = 0,
@@ -636,6 +654,51 @@ test("the streets fill up around a driver, and are as before when the game ends"
   assert.deepEqual([...rows], [...before]);
 });
 
+test("when more of the city comes up, everyone goes on where they are", () => {
+  const { all, fleet } = lively(9);
+  all.start(...corner);
+  for (let t = 0; t < 20; t += 1 / 30) all.advance(1 / 30, ...corner, undefined, unseen);
+  const spots = () => ({
+    cars: new Map([...all.moving()].map((n) => [n, [fleet.row(n)[0], fleet.row(n)[2], fleet.row(n)[3]]])),
+    people: new Map(all.figures().map((f) => [f.slot, [f.x, f.z, f.heading]])),
+  });
+  // The streets nearby stay, others come and go, and all of them get other numbers.
+  const near = life.axes.filter(([points]) => Math.hypot(points[0][0] - corner[0], points[0][1] - corner[1]) < 900).reverse();
+  const change = atOnce(all.relay({ ...life, axes: near }, undefined, ...corner));
+  const before = spots(),
+    clock = all.clock();
+  change();
+  assert.deepEqual(spots(), before);
+  assert.equal(all.clock(), clock);
+  let furthest = 0;
+  for (let k = 0, last = spots(); k < 300; k++) {
+    all.advance(1 / 30, ...corner, undefined, unseen);
+    const now = spots();
+    if (k === 0) assert.ok(now.cars.size >= before.cars.size - 1 && now.people.size >= before.people.size - 2, `${now.cars.size} of ${before.cars.size}, ${now.people.size} of ${before.people.size}`);
+    for (const kind of ["cars", "people"])
+      for (const [n, [x, z]] of now[kind]) {
+        const was = last[kind].get(n);
+        if (was && k < 60) furthest = Math.max(furthest, Math.hypot(x - was[0], z - was[1]));
+      }
+    last = now;
+  }
+  assert.ok(furthest < 0.75, `someone jumps ${furthest.toFixed(2)} m`);
+});
+
+test("cars that go with their part of the city leave, except those on their way", () => {
+  const { all, fleet, restless } = lively(9);
+  all.start(...corner);
+  for (let t = 0; t < 5; t += 1 / 30) all.advance(1 / 30, ...corner, undefined, unseen);
+  const moving = new Set(all.moving());
+  const busy = all.release(restless);
+  assert.deepEqual(new Set(busy), new Set([...moving].filter((n) => restless.includes(n))));
+  assert.ok(busy.length > 20 && busy.length < restless.length);
+  all.enlist(restless.filter((n) => !moving.has(n)));
+  for (let t = 0; t < 5; t += 1 / 30) all.advance(1 / 30, ...corner, undefined, unseen);
+  all.rest();
+  assert.ok(busy.every((n) => fleet.row(n)[0] > 1e5));
+});
+
 test("a child holds the hand of who they walk with, and nobody's feet leave the ground", () => {
   const { all } = lively(21);
   const moved = bearing(moves, shapes);
@@ -772,7 +835,8 @@ const crossings = () =>
 
 /** The walking signals as they are drawn around a place: where, which way they face, and their colour. */
 function drawnFigures(x, z, clock) {
-  const lamps = signalLamps(town.turns.values(), () => 0, 60);
+  const lamps = signalLamps(() => 0, 60);
+  lamps.lay(town.turns.values());
   lamps.show(x, z, 85, clock);
   const mesh = lamps.children.find(({ name }) => name === "walking signals");
   const matrix = new T.Matrix4(),

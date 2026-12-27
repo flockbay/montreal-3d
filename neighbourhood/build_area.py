@@ -343,7 +343,7 @@ def steps():
     step("bixi", [district, life, streets], [bikes], arguments=[STREET / "bixi"], views=town_only)
     step("share", [seam.QUARTERS, seam.PARTS, listed, life, district, streets, forest, yard_trees, wayside], [life, district, streets, forest, yard_trees, wayside, across])
     step("roofs", [district, life, roll, PHOTO, surface, ground], [roofs], views={district: walled})
-    step("lanes", [district, life, roll, STREET / "indicateurs-de-condition-des-ruelles.json"], [lanes], views=town_only)
+    step("lanes", [MAP, BESIDE, district, life, roll, STREET / "indicateurs-de-condition-des-ruelles.json"], [lanes], views=town_only)
     step("ground", [MAP, BESIDE, district, parks, surface, ground, PHOTO, wider[0]], [DISTRICT / n for n in ("ground.webp", "ground-phone.webp", "cover.webp", "cover-phone.webp", "turf.webp")], arguments=[AROUND], views=town_only)
     step("forecourts", [district, aerial], [yards])
     step("around", [district, *wider], [around, *views], arguments=[AROUND], views=town_only)
