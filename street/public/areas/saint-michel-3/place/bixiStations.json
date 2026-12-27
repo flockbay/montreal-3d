@@ -1,0 +1,10 @@
+[
+{"id": "6272", "name": "1ère avenue / Jean-Talon", "docks": 23, "x": -59.16, "z": 842.32, "heading": 1.018, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "6347", "name": "Métro St-Michel (Shaughnessy)", "docks": 23, "x": 61.9, "z": 381.63, "heading": 0.225, "panel": -1, "raised": true, "summer": true, "winter": true, "seen": false},
+{"id": "6735", "name": "6e avenue / Villeray", "docks": 11, "x": -418.44, "z": 421.85, "heading": -2.115, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "6930", "name": "14e avenue / Jean-Talon", "docks": 15, "x": 321.28, "z": 126.72, "heading": 1.012, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "7148", "name": "Bibliothèque de St-Michel (Michel-Ange)", "docks": 19, "x": -135.34, "z": 47.58, "heading": -2.536, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "8073", "name": "22e avenue / Everett", "docks": 19, "x": 492.97, "z": -498.37, "heading": -2.129, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "8159", "name": "CHSLD Joseph-François-Perrault (St-Michel / Everett)", "docks": 18, "x": -75.8, "z": 311.85, "heading": 1.012, "panel": -1, "raised": true, "summer": true, "winter": false, "seen": false},
+{"id": "8162", "name": "CHSLD St-Michel (8e avenue / Jarry)", "docks": 15, "x": -777.11, "z": 93.64, "heading": -2.136, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false}
+]

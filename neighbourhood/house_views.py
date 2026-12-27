@@ -16,7 +16,7 @@ from neighbourhood import photo_match
 from neighbourhood.blind_inputs import DISTRICT, inventory
 from neighbourhood.blind_planes import frame
 from neighbourhood.camera_mounts import remounted
-from neighbourhood.camera_track import lent, located
+from neighbourhood.camera_track import drives, lent, located, workers
 from neighbourhood.drive_match import matched
 from neighbourhood.photo_reach import Reach
 from neighbourhood.vision_cameras_pose import consensus as tilt_consensus
@@ -29,8 +29,10 @@ PLANE = 0.45
 STEP = 0.8
 PORCH = 2.6
 BESIDE = 0.2
+FEW = 5  # chosen photos that make the others unnecessary
 ENOUGH = 0.7  # share of the photos that settles which one the others follow
 SHRUNK = 2  # photos are matched at half size
+CAMERAS = "cameras.json"
 ASTRAY = 10  # metres between the solved place of a photo and its GPS that leave both in doubt
 
 
@@ -183,7 +185,7 @@ def brighten(image):
     seen = image[image.any(axis=2)] if image.any() else image
     middle = np.clip(np.median(seen) / 255, 0.01, 0.99)
     gamma = np.clip(math.log(0.42) / math.log(middle), 0.35, 1)
-    return ((image / 255.0) ** gamma * 255).astype("uint8")
+    return cv.LUT(image, ((np.arange(256) / 255.0) ** gamma * 255).astype("uint8"))
 
 
 def middle(stack):
@@ -306,13 +308,8 @@ def straightened(walls, cameras, sources, records):
     return images
 
 
-def prepare(key, walls, cameras, images, sources, records, out):
-    if not cameras:
-        raise ValueError(f"No working camera for {key}")
-    plan = layout(walls)
-    plane = backdrop(plan)
-    if plane is not None:
-        walls = [set_back(walls[0], plane), *walls[1:]]
+def agreed(images):
+    """The photos of a home that show the same wall, each with its move onto one of them."""
     points = [photo_match.features(cv.resize(i, None, fx=1 / SHRUNK, fy=1 / SHRUNK, interpolation=cv.INTER_AREA)) for i in images]
     best = (0, {0: np.eye(2, 3)})
     for i in range(min(5, len(images))):
@@ -324,7 +321,16 @@ def prepare(key, walls, cameras, images, sources, records, out):
                 moves[j] = m
         if len(moves) > len(best[1]):
             best = (i, moves)
-    _, moves = best
+    return best[1]
+
+
+def prepare(key, walls, cameras, images, moves, sources, records, out):
+    """Write the pictures of one home, from its photos and the moves that lay them on each other."""
+    cv.setNumThreads(1)
+    plan = layout(walls)
+    plane = backdrop(plan)
+    if plane is not None:
+        walls = [set_back(walls[0], plane), *walls[1:]]
     h, w = images[0].shape[:2]
     s = scale(plan)
     shift = consensus(list(moves.values()), np.array([w, h]) / 2)
@@ -425,11 +431,34 @@ def record_room(rows, out):
             path.write_text(json.dumps(house, indent=1, ensure_ascii=False))
 
 
-def placed(rows, groups, paths):
-    """Camera records near the wanted homes, each in the best place that can be measured for it."""
+def placed(rows, groups, paths, saved=None):
+    """Camera records near the wanted homes, each in the best place that can be measured for it.
+
+    What was measured for other homes of the list is read from `saved`, and what is measured now joins it.
+    """
     level = lent(oriented(paths))
     reach = Reach(level)
     near = {c["id"] for w in groups.values() for c in reach.near(w[0])}
+    known = json.loads(saved.read_bytes()) if saved and saved.exists() else {}
+    known = {k: m for k, m in known.items() if k in level}
+    near -= known.keys()
+    if not near:
+        return level | known
+    records = measured(rows, level, reach, near, paths)
+    if saved:
+        # A drive is measured whole, and flat photos all at once.
+        whole = any(level[k]["camera_type"] != "spherical" for k in near)
+        done = level.keys() if whole else near | {
+            f["id"] for part in drives(level) if any(f["id"] in near for f in part) for f in part
+        }
+        known |= {k: records[k] for k in done}
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        saved.write_text(json.dumps(known))
+    return level | known if saved else records
+
+
+def measured(rows, level, reach, near, paths):
+    """The records, moved where the houses or other photos around a camera say it stood elsewhere."""
     flat = {k: m for k, m in level.items() if m["camera_type"] != "spherical"}
     walls = [w[0] for w in houses(rows).values()]
     around = near | ({c["id"] for w in walls for c in reach.near(w)} - flat.keys() if near & flat.keys() else set())
@@ -445,26 +474,76 @@ def trusted(cameras, records):
     return [c for c in cameras if not astray(records[c["id"]])] or cameras
 
 
+def preferred(cameras, listed):
+    """The photos listed for a home, or all in reach where too few of the listed ones turn out to show it."""
+    kept = [c for c in cameras if c["id"] in listed]
+    return kept if len(kept) >= min(FEW, len(cameras), len(listed) or FEW) else cameras
+
+
+def cameras(root, paths, wanted):
+    """Camera records in their measured places, as the pictures of the homes in `root` were cut with."""
+    saved = root / CAMERAS
+    records = json.loads(saved.read_bytes()) if saved.exists() else {}
+    if wanted <= records.keys():
+        return records
+    # Neighbouring photos correct a camera's tilt and place, so every record takes part.
+    return located(oriented(paths), paths, wanted)
+
+
 def run(rows, folders, out, only=None):
     _, paths = inventory(folders)
     groups = {k: w for k, w in houses(rows).items() if not only or k in only}
-    records = placed(rows, groups, paths)
+    records = placed(rows, groups, paths, out / CAMERAS)
     reach = Reach(records)
     held = {r["reserved"]["id"] for r in rows if r["reserved"]}
     failures = {}
-    views = {k: trusted([c for c in reach.views(w[0]) if c["id"] not in held], records)[:LIMIT] for k, w in groups.items()}
-    keys = list(groups)
-    with ProcessPoolExecutor(6) as pool:
-        # A few homes at a time, so their pictures never fill the memory.
-        for part in (keys[i : i + 12] for i in range(0, len(keys), 12)):
-            jobs = {k: pool.submit(straightened, groups[k], views[k], paths, {c["id"]: records[c["id"]] for c in views[k]}) for k in part}
-            for k, job in jobs.items():
-                try:
-                    print(*prepare(k, groups[k], views[k], job.result(), paths, records, out), flush=True)
-                except (ValueError, cv.error) as err:
-                    failures[k] = str(err)
-                    print(k, "failed", err, flush=True)
-    record_room(rows, out)
+    views = {
+        k: preferred(
+            trusted([c for c in reach.views(w[0]) if c["id"] not in held], records), {v["id"] for v in w[0]["views"]}
+        )[:LIMIT]
+        for k, w in groups.items()
+    }
+    seen = [k for k in groups if views[k]]
+    for k in groups.keys() - set(seen):
+        failures[k] = "No working camera"
+        print(k, "failed", failures[k], flush=True)
+    jobs, ending = {}, {}
+
+    def close(k):
+        try:
+            print(*ending.pop(k).result(), flush=True)
+        except (ValueError, cv.error) as err:
+            failures[k] = str(err)
+            print(k, "failed", err, flush=True)
+
+    count = workers(6)
+    with ProcessPoolExecutor(count) as pool:
+        # Only a few homes are under way at any moment, so their pictures never fill the memory.
+        for n, k in enumerate(seen):
+            for ahead in seen[n : n + count + 1]:
+                if ahead not in jobs:
+                    known = {c["id"]: records[c["id"]] for c in views[ahead]}
+                    jobs[ahead] = pool.submit(
+                        straightened, groups[ahead], views[ahead], {i: paths[i] for i in known}, known
+                    )
+            try:
+                images = jobs[k].result()
+            except (ValueError, cv.error) as err:
+                failures[k] = str(err)
+                print(k, "failed", err, flush=True)
+                continue
+            finally:
+                jobs[k] = None
+            known = {c["id"]: records[c["id"]] for c in views[k]}
+            sources = {i: paths[i] for i in known}
+            moves = agreed(images)
+            photo_match.release()
+            ending[k] = pool.submit(prepare, k, groups[k], views[k], images, moves, sources, known, out)
+            if len(ending) >= count:
+                close(next(iter(ending)))
+        for k in list(ending):
+            close(k)
+    record_room([w for walls in groups.values() for w in walls], out)
     return failures
 
 

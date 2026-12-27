@@ -7,6 +7,7 @@ and the panoramas themselves are used.
 
 import json
 import math
+import os
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
@@ -30,6 +31,11 @@ BAND = 8  # rows above and below the predicted roofline
 WINDOW = 7  # frames sharing one offset
 SUPPORT = 0.012
 LEND = 15000  # milliseconds between a photo and the one it borrows from
+
+
+def workers(usual):
+    """Processes that may run at once. WORKERS=<n> lowers it on a busy machine."""
+    return min(usual, int(os.environ.get("WORKERS", usual)))
 
 
 @lru_cache(1)
@@ -57,7 +63,8 @@ def skyline(roofs, position, eye=2.4):
     y = position[1] - np.cos(angle) * REACH - top
     column = np.clip(x.astype(int), 0, roofs.shape[1] - 1)
     row = np.clip(y.astype(int), 0, roofs.shape[0] - 1)
-    return np.degrees(np.arctan2(roofs[row, column] - eye, REACH)).max(axis=1)
+    slope = (roofs.ravel()[row * roofs.shape[1] + column] - eye) * (1 / REACH)
+    return np.degrees(np.arctan(slope.max(axis=1)))
 
 
 def sky(image, meta):
@@ -75,28 +82,37 @@ def sky(image, meta):
     return (bright & (blue >= red - 6) & (blue >= green - 8)).astype("f")
 
 
-def agreement(mask, line):
-    """Open sky just above the predicted roofs and none just below; trees cancel out."""
-    total = np.vstack([np.zeros((1, mask.shape[1]), "f"), np.cumsum(mask, axis=0)])
-    column = np.arange(mask.shape[1])
+def summed(mask):
+    """Open sky added up from the zenith down, so any band of rows takes one subtraction."""
+    return np.vstack([np.zeros((1, mask.shape[1]), "f"), np.cumsum(mask, axis=0)])
+
+
+def agreement(total, line):
+    """Open sky just above the predicted roofs and none just below; trees cancel out.
+
+    `total` comes from `summed`. `line` may hold several rooflines, one a row.
+    """
+    rows, columns = total.shape[0] - 1, total.shape[1]
     row = np.round((ELEVATIONS[0] - line) / STEP).astype(int)
     seen = (line > 4) & (line < 65)
-    row = np.clip(row, BAND, mask.shape[0] - BAND)
-    above = total[row, column] - total[row - BAND, column]
-    below = total[row + BAND, column] - total[row, column]
-    return float(((above - below) / BAND)[seen].sum() / len(column))
+    at = np.clip(row, BAND, rows - BAND) * columns + np.arange(columns)
+    flat = total.ravel()
+    middle, band = flat[at], BAND * columns
+    open_sky = (2 * middle - flat[at - band] - flat[at + band]) / BAND
+    return (open_sky * seen).sum(axis=-1) / columns
 
 
 def scores(roofs, meta, mask, travel):
     """Fit of every candidate offset for one panorama: along, across, turn."""
     (x, y, _), _ = projection.camera(meta)
     side = np.array([-travel[1], travel[0]])
+    total = summed(mask)
+    turned = (np.arange(len(AZIMUTHS)) + np.round(TURN).astype(int)[:, None]) % len(AZIMUTHS)
     result = np.zeros((len(ALONG), len(ACROSS), len(TURN)), "f")
     for i, a in enumerate(ALONG):
         for j, c in enumerate(ACROSS):
             line = skyline(roofs, np.array([x, y]) + a * travel + c * side)
-            for k, t in enumerate(TURN):
-                result[i, j, k] = agreement(mask, np.roll(line, -round(t / 1.0)))
+            result[i, j] = agreement(total, line[turned])
     return result
 
 
@@ -165,7 +181,7 @@ def load():
 def offsets(records, paths, wanted=None):
     """Offset in metres (along, across), turn in degrees and its support, per panorama."""
     roofs, found = load(), {}
-    with ProcessPoolExecutor(8) as pool:
+    with ProcessPoolExecutor(workers(8)) as pool:
         for frames in drives(records):
             if len(frames) < 4 or (wanted and not wanted & {f["id"] for f in frames}):
                 continue
@@ -196,7 +212,11 @@ def offsets(records, paths, wanted=None):
 
 def settled(found, order):
     """Trust well-supported fits, lend them to weaker neighbours and leave small errors alone."""
-    sure = [k for k in order if found[k]["gain"] >= SUPPORT and found[k]["from_recorded"] >= SUPPORT]
+    sure = [
+        k for k in order
+        # The best fit is only known to be one when the search went past it.
+        if found[k]["gain"] >= SUPPORT and found[k]["from_recorded"] >= SUPPORT and abs(found[k]["along"]) < ALONG[-1]
+    ]
     result = {}
     for i, key in enumerate(order):
         f = found[key]

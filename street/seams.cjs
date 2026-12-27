@@ -11,7 +11,8 @@
  * SHOTS=1 keeps a picture of each view with fights, SWAPS=1 also looks for things at the same depth
  * whose order of drawing decides. The folder gets views.jsonl; the end sums up what fights with what.
  */
-const { chromium, devices, webkit } = require("playwright");
+const { devices, webkit } = require("playwright");
+const { open } = require("./browser.cjs");
 const { appendFileSync, mkdirSync, readFileSync, writeFileSync } = require("node:fs");
 const { gunzipSync } = require("node:zlib");
 const { join } = require("node:path");
@@ -67,10 +68,7 @@ const always = `${season}&hour=${HOUR}&clock=off`;
   mkdirSync(folder, { recursive: true });
   const views = (list ? JSON.parse(readFileSync(list)) : sample(Number(VIEWS))).slice(Number(FROM), UPTO ? Number(UPTO) : undefined);
   const out = join(folder, "views.jsonl");
-  const browser = await (process.env.WEBKIT ? webkit.launch() : chromium.launch({
-    executablePath: process.env.CHROMIUM || undefined,
-    args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"],
-  }));
+  const browser = await (process.env.WEBKIT ? webkit.launch() : open());
   const context = await browser.newContext(
     KIND === "phone"
       ? { ...devices["iPhone 13"], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, defaultBrowserType: undefined }

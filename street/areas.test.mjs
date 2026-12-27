@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fuelStations, onForecourt } from "./app/villeray/fuelPlan.ts";
 import { models, siteSpruces } from "./app/villeray/landmarks/index.ts";
-import { goesOn, wholeZone, zonesOf } from "./app/villeray/neighbours.ts";
-import { areaOf, areas, factsOf, plotOf, settleIn, shiftOf, startOf } from "./app/villeray/place.ts";
+import { zonesOf } from "./app/villeray/neighbours.ts";
+import { areaOf, areas, factsOf, plotOf, plots, settleIn, shiftOf, shownWith, startOf } from "./app/villeray/place.ts";
 import { askEarly } from "./app/villeray/opening.ts";
 import { stations } from "./app/villeray/stationPlan.ts";
 import { zone, zoneOf } from "./app/villeray/zone.ts";
@@ -15,6 +15,19 @@ test("a link says which area it shows, and shows the first without one", () => {
   assert.equal(areaOf("").slug, "villeray");
   assert.equal(areaOf("?area=petite-patrie&hour=14:00").slug, "petite-patrie");
   assert.equal(areaOf("?area=atlantis").slug, "villeray");
+});
+
+test("the map shows the areas that are released, and one more that a build names", () => {
+  const slugs = (list) => list.map(({ slug }) => slug);
+  const list = [{ slug: "a", released: true }, { slug: "b", released: true }, { slug: "c" }, { slug: "d" }];
+  assert.deepEqual(slugs(shownWith(list)), ["a", "b"]);
+  assert.deepEqual(slugs(shownWith(list, "c")), ["a", "b", "c"]);
+  assert.deepEqual(slugs(shownWith(list, "b")), ["a", "b"]);
+  assert.ok(areas[0].released, "the first area gives the page its origin");
+  if (!process.env.AREA) {
+    assert.deepEqual(slugs(plots), slugs(areas.filter((a) => a.released)));
+    for (const { slug } of areas.filter((a) => !a.released)) assert.equal(areaOf(`?area=${slug}`), areas[0], slug);
+  }
 });
 
 test("every area has a map of the size that the ground, its pictures and shaders count on", () => {
@@ -61,24 +74,6 @@ test("the areas with an outline are known where they lie", async () => {
   const zones = await zonesOf(written, folders);
   assert.deepEqual(zones.map(({ plot }) => plot.slug), ["west", "east"]);
   assert.ok(zones[1].zone.away(700, 0) < 0);
-});
-
-test("the light stands where the detail ends, and not between two areas", async () => {
-  const [, ...beside] = await zonesOf(written, folders);
-  assert.ok(goesOn(beside, 0, 0));
-  assert.ok(!goesOn(beside, -500, 0));
-  assert.ok(!goesOn(beside, -250, -500));
-});
-
-test("someone who goes from one area into the next never leaves the detailed city", async () => {
-  const zones = await zonesOf(written, folders),
-    whole = wholeZone(() => zones);
-  for (let x = -400; x <= 700; x += 5) assert.ok(whole.away(x, 0) < 0, `${x}`);
-  assert.ok(whole.away(-520, 0) > 0 && whole.away(800, 0) > 0);
-  // A gap that is no wider than a street belongs to it too.
-  const apart = [box(0, 0, 100, 100), box(120, 0, 100, 100)].map((outline) => ({ zone: zoneOf({ name: "", outline }) }));
-  assert.ok(wholeZone(() => apart).away(110, 50) < 0);
-  assert.ok(wholeZone(() => apart).away(110, 150) > 0);
 });
 
 test("what the page needs first is asked for early, in the folder of the area that the link names", () => {

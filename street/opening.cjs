@@ -1,5 +1,5 @@
 // opening.cjs <base> : photographs the opening view, without its controls, for the page to show while it builds.
-const { chromium } = require("playwright");
+const { open } = require("./browser.cjs");
 const sharp = require("sharp");
 const { mkdirSync } = require("node:fs");
 const { join } = require("node:path");
@@ -23,10 +23,7 @@ async function photograph(browser, name, view, width) {
 }
 async function run() {
   mkdirSync(folder, { recursive: true });
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM,
-    args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
-  });
+  const browser = await open();
   try {
     await photograph(
       browser,

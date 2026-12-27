@@ -1,4 +1,5 @@
 import * as T from "three";
+import { atOnce, type Chore } from "./chores.ts";
 import { cellsOf, middleOf, step, type Heights } from "./grid.ts";
 
 const span = 32;
@@ -26,14 +27,14 @@ function cells(wide: number, high: number, stride: number, kept: (i: number, j: 
  * The ground in tiles that share one grid, as far as it belongs to its map. Each reads it from its own first corner on, so the
  * same short list of corners serves them all.
  */
-export function terrainTiles(heights: Heights) {
+export function* laidTerrain(heights: Heights): Chore<T.BufferGeometry[]> {
   const [columns, rows] = cellsOf(heights),
     [east, south] = middleOf(heights),
     stride = columns + 1;
   const count = stride * (rows + 1);
   const position = new Float32Array(count * 3),
     uv = new Float32Array(count * 2);
-  for (let j = 0, k = 0; j <= rows; j++)
+  for (let j = 0, k = 0; j <= rows; j++) {
     for (let i = 0; i <= columns; i++, k++) {
       position[3 * k] = east + (i - columns / 2) * step;
       position[3 * k + 1] = heights[k] / 100;
@@ -41,14 +42,51 @@ export function terrainTiles(heights: Heights) {
       uv[2 * k] = i / columns;
       uv[2 * k + 1] = 1 - j / rows;
     }
+    yield;
+  }
   // Normals at the edges of a tile use the faces from both sides.
-  const whole = new T.BufferGeometry().setIndex(new T.BufferAttribute(cells(columns, rows, stride), 1));
-  whole.setAttribute("position", new T.BufferAttribute(position, 3));
-  whole.computeVertexNormals();
+  const normal = new Float32Array(count * 3);
+  // How far the ground rises to the east and to the south, over all the faces that meet at a corner.
+  let u = 0,
+    v = 0,
+    faces = 0;
+  const add = (east: number, south: number) => {
+    u += east;
+    v += south;
+    faces++;
+  };
+  for (let j = 0; j <= rows; j++) {
+    for (let i = 0; i <= columns; i++) {
+      const k = j * stride + i,
+        at = position[3 * k + 1];
+      u = v = faces = 0;
+      const west = i ? at - position[3 * k - 2] : 0,
+        east = i < columns ? position[3 * k + 4] - at : 0,
+        north = j ? at - position[3 * (k - stride) + 1] : 0,
+        south = j < rows ? position[3 * (k + stride) + 1] - at : 0;
+      if (i < columns && j < rows) add(east, south);
+      if (i && j) add(west, north);
+      if (i && j < rows) {
+        const across = position[3 * (k + stride) - 2];
+        add(west, across - position[3 * k - 2]);
+        add(position[3 * (k + stride) + 1] - across, south);
+      }
+      if (i < columns && j) {
+        const across = position[3 * (k - stride) + 4];
+        add(across - position[3 * (k - stride) + 1], north);
+        add(east, position[3 * k + 4] - across);
+      }
+      const long = Math.hypot(u, v, faces * step);
+      normal[3 * k] = -u / long;
+      normal[3 * k + 1] = (faces * step) / long;
+      normal[3 * k + 2] = -v / long;
+    }
+    yield;
+  }
   const shared = {
     position: new T.InterleavedBuffer(position, 3),
     uv: new T.InterleavedBuffer(uv, 2),
-    normal: new T.InterleavedBuffer(whole.attributes.normal.array as Float32Array, 3),
+    normal: new T.InterleavedBuffer(normal, 3),
   };
   const corners = new T.BufferAttribute(Uint16Array.from(cells(span, span, stride)), 1);
   const tiles: T.BufferGeometry[] = [];
@@ -72,6 +110,8 @@ export function terrainTiles(heights: Heights) {
       tile.boundingBox = bounds;
       tile.boundingSphere = bounds.expandByScalar(0.001).getBoundingSphere(new T.Sphere());
       tiles.push(tile);
+      yield;
     }
   return tiles;
 }
+export const terrainTiles = (heights: Heights) => atOnce(laidTerrain(heights));

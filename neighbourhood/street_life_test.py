@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 import shapely as sh
 
-from neighbourhood.street_life import Line, Street, asphalt, bearing, one_way_lanes, park, parking, rectangle, right_of
+from neighbourhood.street_life import Line, Street, along_traffic, asphalt, bearing, one_way_lanes, park, parking, rectangle, right_of
 
 
 class StreetGeometryTest(unittest.TestCase):
@@ -21,6 +21,15 @@ class StreetGeometryTest(unittest.TestCase):
         x0, z0, x1, z1 = box.bounds
         self.assertAlmostEqual(x1 - x0, 1.8, delta=0.35)
         self.assertAlmostEqual(z1 - z0, 4.6, delta=0.35)
+
+    def test_a_way_drawn_against_its_traffic_is_turned_around(self):
+        way = dict(id=1, nodes=[7, 8, 9], track=np.array([[0.0, 0.0], [5.0, 0.0], [9.0, 1.0]]), tags={"highway": "residential", "oneway": "-1", "cycleway:left": "track", "sidewalk:both": "yes"})
+        turned = along_traffic(way)
+        self.assertEqual(turned["nodes"], [9, 8, 7])
+        np.testing.assert_array_equal(turned["track"], [[9, 1], [5, 0], [0, 0]])
+        self.assertEqual(turned["tags"], {"highway": "residential", "oneway": "yes", "cycleway:right": "track", "sidewalk:both": "yes"})
+        straight = way | {"tags": {"highway": "residential", "oneway": "yes"}}
+        self.assertIs(along_traffic(straight), straight)
 
     def test_a_boulevard_ends_at_its_median_and_nobody_parks_there(self):
         # Heading east: sidewalk 5 m to the right (south), asphalt ends 4 m to the left.
@@ -55,6 +64,20 @@ class StreetGeometryTest(unittest.TestCase):
             cars += park(street, legal)
         for x, z, heading, *_ in cars:
             self.assertGreater(math.cos(heading) * (1 if z > -2.75 else -1), 0.9)
+
+    def test_nobody_parks_between_the_arms_of_a_loop(self):
+        # One way east, around the end and back west, 6 m apart on one roadway.
+        walks = np.array([sh.box(0, 4, 100, 7), sh.box(0, -13, 100, -10)])
+        loop = Street(Line(np.array([[0.0, 0.0], [97.0, 0.0], [100.0, -3.0], [97.0, -6.0], [0.0, -6.0]])), {"highway": "residential", "oneway": "yes"}, "l")
+        loop.measure(sh.STRtree(walks), walks, sh.box(0, -10, 104, 4))
+        loop.part([loop])
+        arms = np.abs(loop.d[:, 0]) > 0.99
+        self.assertTrue(np.isfinite(loop.apart[-1][arms]).mean() > 0.9)
+        self.assertTrue(np.isinf(loop.apart[1]).all())
+        cars = park(loop, parking(loop, {1: [], -1: []}))
+        self.assertGreater(len(cars), 5)
+        for x, z, heading, *_ in cars:
+            self.assertGreater(math.cos(heading) * (1 if z > -3 else -1), 0.9)
 
     def test_moving_cars_stay_clear_of_parked_ones(self):
         for right, left in ((4.6, 4.9), (4, 4), (7, 7), (5, 3.4)):

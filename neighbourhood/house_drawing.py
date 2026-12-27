@@ -7,7 +7,7 @@ import numpy as np
 
 from neighbourhood import house_climb, house_craft, house_inset, house_parts, house_site, house_trim
 from neighbourhood.block_architect import cells
-from neighbourhood.house_blocks import over_bays, face, holes, inset_at, segments
+from neighbourhood.house_blocks import over_bays, face, holes, inset_at, segments, slants
 from neighbourhood.house_views import ABOVE, BELOW, MARGIN
 
 KINDS = {
@@ -46,11 +46,19 @@ YARD = 480
 NARROWEST, WIDEST = 60, 450
 SUNKEN = 150
 # Two stairs start level with each other within this many pixels, and share a landing within these centimetres.
-LEVEL_WITH, SHARED = 45, 130
+SHARED = 130
+# Balconies of one storey lie within this many metres of each other. Two stairs leave one balcony this many centimetres apart.
+LEVEL_WITH, APART = 1.3, 90
 # A door below the yard: its height, the least of it that shows above, and the least it stands below, in centimetres.
 DOOR, SHOWN, STEP_DOWN = 200, 60, 20
+# A basement door on the ground is drawn at least this high, and this far below what is over it.
+LOW_DOOR, UNDER = 150, 15
 # A lower wing narrower than this many metres is not drawn on its own.
 NARROW, SLIVER = 1.2, 0.8
+# An end belongs to two homes when it leaves out this share of an opening and this many metres of a balcony.
+SEVERED, OVERHANG = 0.25, 1
+# An end read this close to the edge of the picture, in metres, is only where the picture stops.
+BORDER = 0.15
 
 
 def spread(edges, wings):
@@ -116,8 +124,9 @@ class Frame:
                 right = max(marks) + 0.4
         self.extended = [0.0, 0.0]
         self.start, self.stretch = 0.0, 1.0
-        # How much wider the map has this home than the photo.
-        self.wider = 1.0
+        # How much wider the map has this home than the photo, and how many of its widths it lies from its place.
+        self.wider, self.aside = 1.0, 0.0
+        self.ends = all(edges[k] is not None and self.inside(house, edges[k]) for k in ("left", "right"))
         if left is not None and right is not None:
             # Grow onto unmapped wall beside the house before squeezing it.
             missing = max(0, right - left - width)
@@ -126,6 +135,8 @@ class Frame:
             if grown > 0.3:
                 share = min(room[0], max(grown - room[1], min(grown, max(0, -left))))
                 self.extended = [round(share, 2), round(grown - share, 2)]
+            moved = abs((left + right - width) / 2)
+            self.aside = max(0, moved - missing / 2) / width
             total = width + sum(self.extended)
             self.wider = total / (right - left)
             if 0.5 < self.wider < 1.25:
@@ -135,6 +146,10 @@ class Frame:
             self.start = left
         elif right is not None and abs(right - width) < 1.6:
             self.start = right - width
+
+    def inside(self, house, px):
+        """Whether an end of a home was seen, and is not where the picture stops."""
+        return "size" not in house or BORDER * self.scale < px < house["size"][0] - BORDER * self.scale
 
     def raw(self, px):
         return px / self.scale + self.aim
@@ -257,6 +272,25 @@ def depth(corners, views, frame):
     return round(d, 2) if 0.4 <= d <= 3 and error < 0.2 else None
 
 
+def severed(house, reading, frame):
+    """Whether one end of the home cuts through both an opening and a balcony, as between two halves of other homes."""
+    eye = eyes(house).get("front")
+    if not eye:
+        return False
+    for i, (key, way) in enumerate((("left", 1), ("right", -1))):
+        if reading["edges"][key] is None:
+            continue
+        end = frame.raw(reading["edges"][key])
+        spans = [[frame.raw(o["box"][j]) for j in (0, 2)] for o in reading["openings"]]
+        opening = max(((end - s[i]) * way / max(s[1] - s[0], 0.01) for s in spans), default=0)
+        # The railing stands before the wall, so it looks farther out than it is.
+        rails = [frame.raw(c[i]) for b in reading["balconies"] if (c := b["front_corners"].get("front")) and c[i] is not None]
+        rails = [x + (eye["x_left"] - x) * DEPTH / eye["z"] for x in rails]
+        if opening > SEVERED and max(((end - x) * way for x in rails), default=0) > OVERHANG:
+            return True
+    return False
+
+
 def eyes(house):
     """Camera positions measured from the house's left edge, along the main wall."""
     return {
@@ -296,6 +330,18 @@ def snapped(values, tolerance):
     return result
 
 
+def low_door(head, sill, over, ground):
+    """The top of a basement door that stands on the ground, tall enough to go through, or None where it cannot.
+
+    `sill` is where its own bottom was measured, `over` the bottom of what is above it and `ground`
+    where the ground was measured before this home, which may lie below the yards of its street.
+    """
+    if not SHOWN < 860 - head < LOW_DOOR or sill >= max(860, ground) + LIFT:
+        return None
+    raised = max(860 - LOW_DOOR, min(head, over + UNDER))
+    return raised if 860 - raised >= 120 else None
+
+
 def basement(kind, head, foot, sill):
     """Fit a basement opening above the yard: its kind, top and bottom. `sill` is where its own bottom was measured."""
     if kind not in DOORS | {"garage"} and sill > 856:
@@ -316,10 +362,13 @@ def below_yard(reading, frame):
     }
 
 
-def too_small(o):
-    """A door cut down to a sliver by the end of the wall is not a door any more."""
+def too_small(o, turn=1):
+    """A door cut down to a sliver by the end of the wall is not a door any more.
+
+    On a slanted wall `turn` centimetres of it take up one along the front.
+    """
     width, height = (45, 120) if o[0] in DOORS else (SMALLEST, SMALLEST)
-    return o[3] - o[1] < width or o[4] - o[2] < height
+    return (o[3] - o[1]) * turn < width or o[4] - o[2] < height
 
 
 def overlap(one, other):
@@ -342,14 +391,14 @@ def slid(o, left, right):
     return [o[0], o[1] + move, o[2], o[3] + move, o[4]]
 
 
-def fitted(openings, wall):
+def fitted(openings, wall, turn=1):
     """Keep openings inside the wall and apart from each other. Returns what had to go."""
     l, t, r, b = wall
     kept, dropped = [], []
     for name, o in openings:
         o = slid(o, l + 4, r - 4)
         o = [o[0], max(l + 4, o[1]), max(t + 6, o[2]), min(r - 4, o[3]), min(b, o[4])]
-        if too_small(o):
+        if too_small(o, turn):
             dropped.append(name)
             continue
         kept.append((name, o))
@@ -370,7 +419,7 @@ def fitted(openings, wall):
                 o[4] = p[2] - 5
             else:
                 o[2] = p[4] + 5
-        if too_small(o):
+        if too_small(o, turn):
             dropped.append(name)
         else:
             placed.append((name, o))
@@ -537,18 +586,21 @@ def dress(plan, finish, height, surfaces):
                 details.append([(a + c) / 2, h - 15, c - a + 41, 29, 2 + lift, 10, plan["stone"]])
 
 
-def climbs(stairs):
-    """The outside stairs that come down to the ground: the first one, and one more that starts level with it."""
-    return stairs[:1] + [s for s in stairs[1:] if abs(s["level"] - stairs[0]["level"]) < LEVEL_WITH][:1]
+def climbs(stairs, scale):
+    """The outside stairs that come down to the ground: the first one, and those that start from the same storey."""
+    return stairs[:1] + [s for s in stairs[1:] if abs(s["level"] - stairs[0]["level"]) < LEVEL_WITH * scale]
 
 
-def alike(stair, first):
-    """A close look at a second stair that only the wide photo shows, in the finish of the first."""
+def alike(stair, first, between):
+    """A close look at a second stair that only the wide photo shows, in the finish of the first.
+
+    It leaves the end of its balcony, or its front where its head is `between` the ends.
+    """
     if not first:
         return None
     course = {"curved": "curve", "turning": "corner"}.get(stair["shape"], "out" if stair["foot_direction"] == "toward_street" else "along")
     side = "right" if stair["foot_x"] > stair["head_x"] else "left"
-    return {**first, "foot_x": stair["foot_x"], "course": course, "side": side, "leaves": f"{side}_end", "sure": False}
+    return {**first, "foot_x": stair["foot_x"], "course": course, "side": side, "leaves": "front" if between else f"{side}_end", "sure": False}
 
 
 def meeting(plan, other):
@@ -559,6 +611,15 @@ def meeting(plan, other):
     count, span, (head, turned, _) = other["landingFlight"]
     if abs(turn[0] - turned[0]) < SHARED:
         other["landingFlight"] = [count, span, [[head[0], head[1], turn[2]], [turn[0], head[1], turn[2]], foot]]
+
+
+def before(plan, left, right, level, depth):
+    """How far a balcony reaches from the main wall. One that a projecting section would hide stands before it."""
+    for bay in plan.get("bays", []):
+        held = min(right, bay["right"]) - max(left, bay["left"]) > 0.8 * (right - left)
+        if held and level > bay["top"] + 20 and depth * 100 < bay["projection"] + 40:
+            return depth + bay["projection"] / 100
+    return depth
 
 
 def draw(house, reading, level=None):
@@ -577,7 +638,7 @@ def draw(house, reading, level=None):
     if trim:
         gables = reading.get("gables")
         trim = house_trim.one_peak(trim)
-        trim = house_trim.with_gables(trim, reading["edges"], gables) if gables else house_trim.gabled(trim)
+        trim = house_trim.with_gables(trim, reading["edges"], gables, reading["finish"]["wall"]) if gables else house_trim.gabled(trim)
     frame = Frame(house, reading, level)
     frame.ground = door_ground(reading, frame) or frame.ground
     walls = [list(w) for w in house["walls"]]
@@ -621,6 +682,8 @@ def draw(house, reading, level=None):
             "plainLintel": True,
             "lintel": finish["stone_lintels"] and not reading.get("detail"),
             "cornice": finish["roof_edge"] == "bracketed_cornice" and name not in lower,
+            "corniceColor": finish["roof_edge_color"],
+            "cap": reading["trim"]["roofline"]["cap"] if reading.get("trim") else finish["roof_edge_color"],
             "garage": finish["garage"] or finish["door"],
             "mailboxes": False,
             "handrail": railing(finish),
@@ -689,7 +752,13 @@ def draw(house, reading, level=None):
             sunk[o["id"]] = kind
             kind, head, foot = "sash", min(head, 860 - SHOWN), 860
         elif o["floor"] == 0:
-            kind, head, foot = basement(kind, head, foot, height(b))
+            above = [levels["sill", v["id"]] for v in reading["openings"] if v["floor"] > 0 and v["box"][0] < r and v["box"][2] > l]
+            above += [height(v["level"]) for v in reading["balconies"] if v["left"] < r and v["right"] > l]
+            raised = low_door(head, height(b), max(above, default=0), height(reading["edges"]["ground"]))
+            if kind in DOORS and raised and not too_small([kind, local(name, frame.x(l)), raised, local(name, frame.x(r)), 860]):
+                head, foot = raised, 860
+            else:
+                kind, head, foot = basement(kind, head, foot, height(b))
         box = [kind, local(name, frame.x(l)), head, local(name, frame.x(r)), foot]
         marks[name].append((o["id"], box))
     dropped = []
@@ -714,6 +783,12 @@ def draw(house, reading, level=None):
                         bay.update(house_site.side(bay, shape, 100 / frame.scale))
                 plan["bays"] = found
                 sections = [part[:3] for part in segments(plan)]
+                for turned in slants(plan):
+                    for _, o in marks[name]:
+                        if holds((turned.left, turned.top, turned.right, b), o, t):
+                            wide = min((o[3] - o[1]) * turned.widened((o[1] + o[3]) / 2, eye_at(name)), turned.right - turned.left - 8)
+                            middle = (o[1] + o[3]) / 2
+                            o[1], o[3] = middle - wide / 2, middle + wide / 2
         # The main wall over a low bay holds its own windows.
         sections = [(start, top, end, b) for start, end, top in sections] + over_bays(plan)
         kept = []
@@ -721,7 +796,8 @@ def draw(house, reading, level=None):
             inside = [m for m in marks[name] if holds(part, m[1], t)]
             if len(sections) == 1:
                 inside = marks[name]
-            fits, lost = fitted(inside, part)
+            turn = next((s.length / (s.right - s.left) for s in slants(plan) if (s.left, s.right) == (part[0], part[2])), 1)
+            fits, lost = fitted(inside, part, turn)
             kept += fits
             dropped += lost
         plan["openings"] = [o for _, o in kept]
@@ -753,7 +829,7 @@ def draw(house, reading, level=None):
             continue
         for o in on:
             o[4] = level
-        deck = [a, c, level, measured[i] or DEPTH, "plain"]
+        deck = [a, c, level, before(plans[name], a, c, level, measured[i] or DEPTH), "plain"]
         plans[name]["decks"].append(deck)
         if ground:
             plans[name].setdefault("patios", []).append(deck)
@@ -769,7 +845,7 @@ def draw(house, reading, level=None):
         found = [
             n for n in reading.get("insets", []) if owner(house, frame, frame.x((n["left"] + n["right"]) / 2)) == name
         ]
-        stairs = [height(s["level"]) for s in climbs(outside)]
+        stairs = [height(s["level"]) for s in climbs(outside, frame.scale)]
         house_inset.fit(plan, found, lambda px, n=name: local(n, frame.x(px)), height, eye_at(name), stairs, fitted)
         if plan.get("insets"):
             kept = [id(o) for o in plan["openings"]]
@@ -847,18 +923,26 @@ def draw(house, reading, level=None):
         dress(plan, low_finish(finish, lower[name]) if name in lower else finish, height, surfaces)
 
     closer = [reading.get("stairs"), *reading.get("other_stairs", ())]
-    for i, s in enumerate(climbs(outside)):
+    left = []
+    for i, s in enumerate(climbs(outside, frame.scale)):
         level = height(s["level"])
 
         def aside(name, deck):
             head = local(name, frame.x(s["head_x"]))
             return max(deck[0] - head, head - deck[1], 0)
 
+        def start_on(name, deck):
+            return min(deck[1] - 45, max(deck[0] + 45, local(name, frame.x(s["head_x"]))))
+
+        def taken(name, deck):
+            """Whether another stair already leaves this balcony where this one does."""
+            return any(d is deck and abs(start_on(name, deck) - x) < APART for d, x in left)
+
         landings = [
             (abs(d[2] - level) > 45, aside(name, d), abs(d[2] - level), name, d)
             for name, plan in plans.items()
             for d in plan["decks"]
-            if d[4] == "plain" and d[2] < 860 - 190
+            if d[4] in ("plain", "access") and d[2] < 860 - 190 and not taken(name, d)
         ]
         if not landings:
             dropped.append("second stair" if i else "upper stair")
@@ -870,15 +954,25 @@ def draw(house, reading, level=None):
         level = landing[2]
         landing[3] = max(landing[3], 0.9)
         out = landing[3] * 100
-        start = min(landing[1] - 45, max(landing[0] + 45, local(name, frame.x(s["head_x"]))))
+        # The stair may climb to a door just beside the balcony. The landing then reaches that door.
+        head = local(name, frame.x(s["head_x"]))
+        for key, o in placed.items():
+            apart = max(landing[0] - o[3], o[1] - landing[1])
+            if where[key] == name and o[0] in DOORS and abs(o[4] - level) < 30 and o[1] - 20 < head < o[3] + 20 and apart < SHARED:
+                landing[0], landing[1] = min(landing[0], o[1]), max(landing[1], o[3])
+                o[4] = level
+        start = start_on(name, landing)
+        left.append((landing, start))
         end = max(out + 60, min(out + 275, yard - 20))
         seen, eye = local(name, frame.x(s["foot_x"])), eye_at(name)
         landing[4] = "access"
         # A second stair may start from a balcony of another wall, or share the one of the first.
-        plan = plans[name]
-        stair = plan if "accessDeck" not in plan else plan.setdefault("otherStair", {})
+        plan = stair = plans[name]
+        if "accessDeck" in plan:
+            stair = {}
+            plan.setdefault("otherStairs", []).append(stair)
         stair["accessDeck"] = landing[:3]
-        close = closer[i] if i < len(closer) else alike(s, closer[0])
+        close = closer[i] if i < len(closer) else alike(s, closer[0], min(start - landing[0], landing[1] - start) > APART)
         if close:
             wall = next(w for w in house["walls"] if w[0] == name)
             climbed = house_climb.climb(
@@ -951,7 +1045,7 @@ def draw(house, reading, level=None):
     }
     for plan in plans.values():
         meet_doors(plan, yard, entrances, (house.get("curb") or 9) * 100 - 30)
-    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.wider, "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
+    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.wider, "aside": frame.aside, "ends": frame.ends, "severed": severed(house, reading, frame), "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
 
 
 # Most of a sidewalk lies between the yard and the curb, and no stair lands on it.

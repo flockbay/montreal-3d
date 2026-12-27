@@ -43,6 +43,8 @@ export type StreetPlan = {
   stops: readonly (readonly number[])[];
   /** Painted crosswalks from pavement to pavement, with halts on the islands between. */
   crosswalks: Point[][];
+  /** For each axis, in a few words, what may stand beside it. As long as those stay, so do its lines. */
+  beside?: readonly string[];
 };
 export type Arm = {
   axis: number;
@@ -167,12 +169,24 @@ function cross(a: Path, b: Path) {
 
 const dodges = [0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8, -1.1, 1.1, -1.5, 1.5, -2, 2],
   farther = [...dodges, -2.5, 2.5, -3, 3, -3.6, 3.6, -4.3, 4.3];
+/** Lines that keep clear of what stands beside a street, for the next time its lanes are laid. */
+export function keptLines() {
+  const kept = new WeakMap<object, { beside: string; lines: Map<string, Path> }>();
+  return (points: Point[], beside: string, line: string, make: () => Path) => {
+    let had = kept.get(points);
+    if (had?.beside !== beside) kept.set(points, (had = { beside, lines: new Map() }));
+    let found = had.lines.get(line);
+    if (!found) had.lines.set(line, (found = make()));
+    return found;
+  };
+}
 /** Every traffic lane of the district and how they hang together, worked out a street at a time. */
 export function* laidStreets(
-  { axes, signals, stops }: Omit<StreetPlan, "crosswalks">,
+  { axes, signals, stops, beside }: Omit<StreetPlan, "crosswalks">,
   /** Whether something parked stands within so many metres of a place. */
   parked: (x: number, z: number, room: number) => boolean = () => false,
   works?: Works,
+  kept?: ReturnType<typeof keptLines>,
 ): Chore<Streets> {
   /** A line beside an axis that keeps clear of what is parked there. */
   const clear = (
@@ -256,16 +270,20 @@ export function* laidStreets(
     const lay = (off: number, way: 1 | -1, outer: boolean) => {
       const [s, t] = way > 0 ? [from, to] : [to, from];
       const [u, v] = way > 0 ? ends[i] : [ends[i][1], ends[i][0]];
-      const beside = outer ? cycling(row, way, off) : off + way * 0.9;
+      const beyond = outer ? cycling(row, way, off) : off + way * 0.9;
       const asides = works?.at(i) ? farther : dodges;
-      const drive = clear(points, s, t, off, 1.05, asides);
+      const line = (at: number, room: number) => {
+        const make = () => clear(points, s, t, at, room, asides);
+        return kept && beside ? kept(points, beside[i], [s, t, at, room, asides.length].join(), make) : make();
+      };
+      const drive = line(off, 1.05);
       const lane: Lane = {
         id: lanes.length,
         from: u,
         to: v,
         main: main > 0,
         drive,
-        ride: clear(points, s, t, beside, 0.45, asides),
+        ride: line(beyond, 0.45),
         rule: { kind: "free" },
         turns: [],
       };
@@ -349,13 +367,14 @@ export function* laidStreets(
       turnings.push(t);
     }
     if (arms[n].length < 3) continue;
-    across.forEach((a, i) =>
-      across.slice(i + 1).forEach((b) => {
-        if (a.from === b.from || !cross(a.drive, b.drive)) return;
+    for (const [i, a] of across.entries()) {
+      yield;
+      for (const b of across.slice(i + 1)) {
+        if (a.from === b.from || !cross(a.drive, b.drive)) continue;
         a.crossed.add(b);
         b.crossed.add(a);
-      }),
-    );
+      }
+    }
   }
   if (shut.size) {
     // Nobody goes into a street that they could only leave through a closed one.

@@ -26,6 +26,9 @@ class HouseGablesTest(unittest.TestCase):
         self.assertFalse(hg.pointed(dict(trim=trim)))
         self.assertTrue(hg.pointed(dict(trim={**trim, "covers": [dict(kind="gable")]})))
         self.assertTrue(hg.pointed(dict(trim=trim, site=dict(roof=dict(kind="gable_to_street")))))
+        attic = dict(trim=trim, edges=dict(roof=300), openings=[dict(box=[100, 180, 160, 260])])
+        self.assertTrue(hg.pointed(attic))
+        self.assertFalse(hg.pointed({**attic, "openings": [dict(box=[100, 280, 160, 400])]}))
 
 
 if __name__ == "__main__":

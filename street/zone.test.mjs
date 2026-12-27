@@ -7,7 +7,6 @@ import { drivenTown } from "./app/villeray/driving/town.ts";
 import { inside } from "./app/villeray/geo.ts";
 import { unpacked } from "./app/villeray/unpacked.ts";
 import { border, zone, zoneOf } from "./app/villeray/zone.ts";
-import { wallShape } from "./app/villeray/zoneWall.ts";
 
 const box = [
   [0, 0],
@@ -72,50 +71,6 @@ test("the outline of the area holds every home drawn in detail and none of the c
       assert.ok(!within(at) || (!pilot && !buildings.some(({ rings }) => inside(at, rings))), String(at));
     }
   }
-});
-
-test("the wall stands on the ground all along the outline and closes", () => {
-  const ground = (x, z) => x / 100 + z / 50;
-  const { attributes, instanceCount } = wallShape(square, ground, 12);
-  const { ends, run, lowA, lowB } = attributes;
-  assert.equal(instanceCount, 4 * Math.ceil(400 / 12));
-  let long = 0;
-  for (let i = 0; i < instanceCount; i++) {
-    const next = (i + 1) % instanceCount;
-    const [ax, az, bx, bz] = [0, 1, 2, 3].map((k) => ends.array[i * 4 + k]);
-    assert.ok(Math.hypot(ends.getX(next) - bx, ends.getY(next) - bz) < 1e-3, "no gap");
-    assert.ok(Math.abs(lowA.getY(i) - ground(ax, az)) < 1e-3);
-    assert.ok(Math.abs(lowB.getY(i) - lowA.getY(next)) < 1e-6);
-    long += Math.hypot(bx - ax, bz - az);
-    assert.ok(Math.abs(run.getY(i) - long) < 0.01);
-  }
-  assert.ok(Math.abs(long - 1600) < 0.01);
-});
-
-test("the light of the wall lies on the ground where it folds between two corners", () => {
-  // A ridge along x = 205, thirty centimetres high.
-  const ground = (x) => Math.max(0, 0.3 - Math.abs(x - 205) * 0.1);
-  const { attributes, instanceCount } = wallShape(square, ground);
-  const { ends, outs, lowA, lowB } = attributes;
-  for (let i = 0; i < instanceCount; i++)
-    for (const t of [0.25, 0.5, 0.75])
-      for (const [k, side] of [-3.2, 0, 3.2].entries()) {
-        const mix = (list, a, b) => list.array[i * list.itemSize + a] * (1 - t) + list.array[i * list.itemSize + b] * t;
-        const x = mix(ends, 0, 2) + mix(outs, 0, 2) * side;
-        const high = lowA.array[3 * i + k] * (1 - t) + lowB.array[3 * i + k] * t;
-        assert.ok(high > ground(x) - 0.02, `${x} ${high}`);
-        assert.equal(lowB.array[3 * i + k], lowA.array[(3 * i + 3 + k) % lowA.array.length]);
-      }
-});
-
-test("the wall leaves out the side where another area goes on", () => {
-  const all = wallShape(square, () => 0, 12),
-    open = wallShape(square, () => 0, 12, (x) => x < 395);
-  assert.equal(open.instanceCount, all.instanceCount - Math.ceil(400 / 12));
-  const { ends } = open.attributes;
-  for (let i = 0; i < open.instanceCount; i++)
-    assert.ok((ends.array[i * 4] + ends.array[i * 4 + 2]) / 2 < 395);
-  assert.equal(wallShape(square, () => 0, 12, () => false).instanceCount, 0);
 });
 
 const fleet = (row) => ({ nearby: () => [], row: () => row, halves: [[2.3, 0.9]] });

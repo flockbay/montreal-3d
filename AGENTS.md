@@ -1,5 +1,7 @@
 # Montréal 3D
 
+Building a neighbourhood? [CONTRIBUTING.md](CONTRIBUTING.md) has the whole path and what never to do.
+
 Read [the project map](ROADMAP.md) and [experiment log](LEARNINGS.md) before changing reconstruction. Montréal is the goal. Villeray is the pilot.
 
 ## Fix the algorithm

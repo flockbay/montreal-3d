@@ -48,14 +48,27 @@ test("time limits, deliveries and school days read as posted", () => {
   assert.deepEqual(rows("\\P EXCEPTE PICTOGRAMME VOITURE ELECTRIQUE - EN RECHARGE"), ["EXCEPTÉ", "EN RECHARGE"]);
   assert.deepEqual(rows("\\P 7h30-16h JOURS D'ECOLE"), ["7h30 - 16h", "JOURS", "D'ÉCOLE"]);
 });
-test("every sign in Villeray has a design that fits its plate", () => {
+test("a message with too many rows for its plate has its shortest rows joined, in their order", () => {
+  for (const text of [
+    "P 2h 8h A 22h LUN, 8h A 22h MAR et 8h A 19h MER",
+    "\\A 7h30-9h ET 13h30-16h,  LUN À VEN, SEPT À JUIN EXCEPTE AUTOBUS SCOLAIRE",
+    "Stationnement réservé véhicule de promenade, VEN, 8h-12h, 1er AVRIL AU 1ER DÉC REMORQUAGE À VOS FRAIS",
+    "RÉGLEMENTATION EN VIGUEUR POUR LE TERRAIN DE STATIONNEMENT 23H-7H SAUF ESPACES RÉSERVÉS ET DÉTENTEURS DE VIGNETTE STATIONNEMENT LUN AU VEN 7H-18H VIGNETTE OBLIGATO",
+  ]) {
+    const { lines } = plateDesign(text);
+    assert.ok(lines.length <= 7, `${lines.length} rows: ${text}`);
+    assert.ok(lines.every((l) => l.text.length <= 32), text);
+  }
+  assert.deepEqual(rows("P 2h 8h A 22h LUN, 8h A 22h MAR et 8h A 19h MER"), ["2 h", "8h - 22h", "LUN", "8h - 22h", "MARDI", "8h - 19h", "MER"]);
+});
+test("every sign has a design that fits its plate", () => {
   const { poles } = JSON.parse(gunzipSync(readFileSync(new URL("district/streets.bin", files))));
   const texts = new Set(poles.flatMap((p) => p.signs.map((s) => s.text)));
   for (const text of texts) {
     const d = plateDesign(text);
     assert.ok(d.lines.length <= 7, text);
     assert.ok(plateHeight(d) <= tallestPlate, text);
-    for (const l of d.lines) assert.ok(l.text.length && l.text.length <= 19, text + ": " + l.text);
+    for (const l of d.lines) assert.ok(l.text.length && l.text.length <= (d.lines.length > 6 ? 32 : 19), text + ": " + l.text);
     if (!d.lines.length) assert.ok(d.symbol || /TOUT TEMPS/.test(text), text);
   }
 });

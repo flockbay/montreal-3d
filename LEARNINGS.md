@@ -4,6 +4,166 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="walkers-lanes-doors"></a>
+## 2026-12-27 | Why do people set out late, stand in lanes of cars, and why do doors open onto nothing?
+
+**Question.** Parc-Extension broke rules about people at crossings, and its pictures showed a stair in a back lane and an upper door without a balcony. What is the shared cause of each, and how many are there in the three areas on this machine?
+
+**Inputs.** The built files of Villeray and La Petite-Patrie from the Rosemont archive, Parc-Extension built with main at 1e46f72. Main's own code ran on the same files as the comparison. No photo and no reading. Code: branch `walkers`.
+
+**Outcome.**
+
+| | | Villeray | La Petite-Patrie | Parc-Extension |
+| --- | --- | ---: | ---: | ---: |
+| Set out against the walking signal, at four crossings | before | 0 of 98 | 1 of 147 | 15 of 90 |
+| | after | 3 of 102 | 1 of 127 | 3 of 77 |
+| Halts on the roadway between two halves of a crossing with other lights | before | 8 | 2 | 2 |
+| | after | 0 | 0 | 0 |
+| Of five people who wait at a crossing, never reach their place and walk on the spot | before | 13 of 255 | 11 of 200 | 5 of 80 |
+| | after | 0 | 0 | 0 |
+| Parts of rear galleries and stairs in a back lane | before | 9,951 | 10,477 | 2,956 |
+| | after | 0 | 0 | 0 |
+| Homes whose front stair reaches into a lane | before | 36 | 10 | 12 |
+| | after | 25 | 0 | 4 |
+| Doors upstairs that open onto nothing, in walls nobody has read | before | 2,530 | 2,776 | 998 |
+| | after | 0 | 0 | 0 |
+| The same on drawn and borrowed fronts | before | 66 | 58 | 36 |
+| | after | 0 | 0 | 0 |
+| Pairs of name plates over the same place | before | 12 | 8 | 4 |
+| | after | 0 | 0 | 0 |
+
+**The causes.**
+
+- **Late.** Most of them had set out in time and then waited for a second light at a bend of the painted crossing, on bare roadway. The island was up to 3.5 m beside it. People halt on the island now. Others stood on the road because those before them left no way to the place they had chosen.
+- **Looking away.** That same place behind the others. Its owner walked on the spot for as long as the light was red. They stop where they are now, or squeeze through when they are on the road.
+- **The car.** A driver who had stopped took someone level with the front wheels for past, and pulled off. Whoever was on the road looked for cars only before setting out. Both look on until the crossing is over. In 60 simulated minutes for each area no car touches anyone. Main's code had one touch in 35 minutes in Parc-Extension.
+- **The other street's figure.** Every traffic light shows a walking figure, also where the city lists none. At a skewed corner the only one in sight can be that of the other street. `walking-signals.mjs` hangs the right one there. That is one crossing in three areas.
+- **Lanes.** The room behind a wall ended at the next building, never at the lane. `homes.bin` carries the outlines of the lanes now, and galleries, steps and balconies end before them. 90% of the galleries stay.
+- **Doors.** Every floor got one, and the gallery only where it had room and luck. Up there a door now needs its gallery, or it is a window. Nearly all borrowed cases came from one lender, 1080 rue Mistral.
+- **Name plates.** A crossing that is drawn as two had two posts for one corner, and two streets that go the same way had both plates in one plane. The failure that the test named was another: a rounding error in its own comparison.
+
+**Limits.** Whether the drawn homes with a front stair over the lane (21 of the 25 in Villeray are off by less than half a metre) or the outline of the lane is wrong takes a photo. A home at the edge of an area does not know the lanes that belong to the next one. Three people of Villeray count as late who wait on an island, which the rule takes for road. A front that a photo shows with a door over nothing also gets a window: 10 doors of Villeray.
+
+**Next test.** Build an area that touches none of these three, and count again without a change.
+
+<a id="fast-build"></a>
+## 2026-12-27 | How fast can a neighbourhood be built and tested without changing a byte?
+
+**Question.** Where do the minutes of a build and of the tests go on four cores without a graphics chip, and which of them can be saved while every file stays the same?
+
+**Inputs.** Parc-Extension on a cloud machine (Ubuntu 24.04, 4 cores, 16 GB), with all downloads in place. The unchanged code came from `parc-extension` at ac1bec0. Built twice before any change, it gave the same 67 published files. Tests with Villeray, La Petite-Patrie and Parc-Extension on the machine. Code: branch `faster`.
+
+**Method.** A profile of each slow step before touching it, one cause at a time, and each step run again on the kept inputs of the first build and compared by hash.
+
+**Outcome.**
+
+| | Before | After |
+| --- | ---: | ---: |
+| Whole build from an empty work folder | 638 s | 215 s |
+| All steps added up | 632 s | 346 s |
+| Build when nothing changed | the steps after `extract` ran again | 2 s |
+| `npm test`, three areas | 411 s | 183 s |
+| Largest memory of the machine, build | 3.9 GB | 5.6 GB |
+
+All 67 files are the same byte for byte. The tests make the same assertions and the same 12 fail. The goal of one minute for `npm test` was missed by far.
+
+**After the merge of main.** Main at 529b019 changed the fences of the lanes, the signs and several checks. So Parc-Extension was built from an empty work folder with the code of main and with the merged code, on the same machine, and compared again: 558 s and 176 s, all 67 files the same, at most 3.7 GB and 5.0 GB. Of the kept files in between only the time noted in the GeoPackages differs. `npm test` took 337 s with main and 169 s with the merge, and the same 13 fail in both.
+
+**What the time was spent on.** Hardly ever on what a step is about. Nearly always the same answer was worked out again for each thing, or everything was measured before anyone asked whether it is near: all quarters for each node of the map, all walls for each point, all wires for each wire, the exact circle in every sidewalk to find the narrow ones, the union of all buildings for each playing field. These gave about a third of the gain. The rest comes from processes and threads within a step, and from steps beside each other.
+
+**What else came out.** In a fixed order nobody sees what a step reads without naming it. Once steps ran beside each other, the lists of street works came out ten times too long and the ground lacked the strip of the neighbours. `strace` showed 26 of the 42 steps reading files that they did not name, their own downloads and stores among them, and 8 naming files that they never open. [`opened.py`](neighbourhood/opened.py) finds such files again.
+
+**What did not help.** Threads for reading maps and outlines, which is plain Python and holds the lock (`around` stayed at 41 s until these went to processes of their own). Threads for the unions of `plain_streets` (one second). More test processes than cores less one: the same time and 2.5 GB more.
+
+**Still slow.** `plain_streets` joins the outlines of all buildings around the map in one piece. Joining only those near a street may order the corners differently, so it was left alone. The tests need about 700 seconds of processor time, spread over 120 files: simulated minutes of traffic, and whole towns built as solids for three areas.
+
+**Limits.** One area on one kind of machine. The Mac has not run this code. Hashes were compared on Linux only.
+
+**Next test.** Build another area with `BUILD_JOBS=2` on the Mac while its other programs run, and compare it with a build of the old code there.
+
+<a id="cloud-build"></a>
+## 2026-12-26 | Does a neighbourhood build on a cloud machine, and what breaks there?
+
+**Question.** Every build so far ran on a Mac. Can a Claude Code cloud session (Ubuntu 24.04, 4 cores, 16 GB, no graphics chip) build Parc-Extension from open data alone, and which rules break in an area that shares an edge with both built ones?
+
+**Inputs.** The archives of 26 December with the city's files, the 2018 orthophoto and the built neighbours. OpenStreetMap of the same evening. No Mapillary key, no photo, no reading. The dated BIXI lists came in an archive, as the web archive refuses the machine. Code: branch `parc-extension`, from 35695a7.
+
+**Outcome.** It works. The 42 steps take 15 minutes of work, a quarter of it waiting for OpenStreetMap. The step with the largest memory is `around`, with 3.4 GB. Nothing was killed. What broke on the way was the network: two hosts reset every connection and one refuses a file now and then ([list](CONTRIBUTING.md#8-on-linux-or-in-a-claude-code-cloud-session)). La Petite-Patrie passes all its rules on the same machine.
+**Outcome.** It works. The 42 steps take 15 minutes of work, a quarter of it in `gather`, which downloads. The step with the largest memory is `around`, with 3.4 GB. Nothing was killed. What broke on the way was the network: two hosts reset every connection and one refuses a file now and then ([list](CONTRIBUTING.md#8-on-linux-or-in-a-claude-code-cloud-session)). La Petite-Patrie passes all its rules on the same machine.
+
+**What changed for every area.**
+
+- OpenStreetMap is asked through three servers, and a busy one is left alone for as long as it says.
+- Lanes are counted in `measure.py` like widths and heights. `4;3` lanes used to count as unknown.
+- A yard fence stops before a trunk that stands just past its end, and before a thick one half a metre behind its line. Three stood in trunks here.
+- Six rules leaned on Villeray or on the machine: a line at x = 172, seven streets round a block, buses on main streets, a parked car in the way of some station, headings compared without the full turn, and a value read before Node 22 had reached it.
+
+**Counterexample.** The side streets with a bus looked like stops given to the wrong street. The STM's names say otherwise: 54 of 56 stops stand on the street that is named first, and the lines do use Bloomfield, Champagneur and Ogilvy. Two are wrong, Jean-Talon / Wiseman and Jarry / de l'Acadie, because a stop goes to the street whose middle is nearest and a wide avenue has its middle farther away.
+
+**Still reported.** Four rules of `bustle`. One crossroads that the city does not list with walking signals shows a walker the light of the other street. At one six-legged crossroads 13 of 47 people set out late. One car touched one walker at a painted crossing in five minutes. One of five people who wait looks away, as they do at a quarter of the crossings in all three areas (Villeray 13 of 51), but the rule looks at a single one.
+
+**Limits.** No picture was compared with a photo. Without a key the area has no traffic signs from photos. Pictures were drawn by the processor at half size.
+
+**Next test.** Build the next area from a clean session with the repaired code, without a stop. Give a stop to the street that its name puts first.
+
+## 2026-12-26 | What are the pure black patches on the ground, seen from above?
+
+**Question.** Black shapes like buildings lay in the parking lot near Jean-Talon and Saint-Denis, along Papineau and elsewhere. Which surface is it, and is it one fault?
+
+**Method.** A browser flew over both areas in 33 steps, 750 m up, and a program listed every connected patch of pure black pixels with the fuel station nearest to it. The code before the repair was swept by day at 1440 px, the repaired code by day, in winter and at night, at 1440 and 390 px. At night a white light from everywhere was added, so only a surface that cannot take light stayed black.
+
+**Outcome.** 23 of the 33 views had such patches, all of them at fuel stations. The simple canopy and shop drawn for the distance closed their roofs with bent sheets that had two corners in one place. Such a corner has no direction, and the graphics chip then paints the triangle black. The roofs also faced the ground. `Kit.lid` now draws a level surface from any outline, with every corner facing up. At night a second fault showed: walls of buildings beyond the detail that are shorter than 70 cm divided the light of their windows by nothing. Their bays now keep some width. After both repairs one of the 198 views still had 7 black pixels, a bare tree in the shade.
+
+The blue wall round the detailed part is now drawn only for someone in the street or at the wheel. From above no line crosses the city.
+
+**Limitations.** The program sees only pure black of six pixels or more. From high up at night the ground around an area is still darker than the rest of the city, with a straight edge along the rectangle of its map.
+
+**Next test.** Let the two grounds take the same light at night, and compare them across that edge.
+
+<a id="one-continuous-city"></a>
+## 2026-12-26 | Can two neighbourhoods stand in one scene without a veil, on the memory of a phone?
+
+**Question.** Crossing from Villeray into La Petite-Patrie [showed a veil for 3.5 to 12 s](#next-area). Can the next area come up while someone drives towards it, without long frames and without a heap that grows at every crossing?
+
+**Inputs.** The published files of both areas and the light tiles of the island. Headless Chrome on the mini: a desktop of 1280 by 800, and a phone profile of 390 by 844 at three pixels per point with the processor four times slower. The old version is 0d4c4e6, the new one 5ff6566. A script moves a car at 38 m/s along a fixed line.
+
+**Method.** One renderer and one traffic simulation for all areas. Each comes up and goes as a whole. Its work beside the drawing is cut in steps, and all jobs together share a third of each frame.
+
+**Outcome.** One page, one scene and no veil at the wheel, on foot or in flight.
+
+| | old, inside Villeray | new, same stretch, neighbour comes and goes |
+|---|---|---|
+| phone, median frame | 26 to 34 ms | 27 to 34 ms |
+| phone, longest frame of a leg | 64 to 130 ms | 142 to 192 ms |
+| desktop, median frame | 12 to 13 ms | 13 to 14 ms |
+| desktop, longest frame of a leg | 34 to 281 ms | 33 to 43 ms |
+| phone, heap once settled | about 265 MB | 260 to 283 MB with one area up, 341 to 360 MB with both |
+
+On the phone these are 12 old legs and 4 new ones, driven at different times and the new ones with a profiler on. On the desktop they are 4 legs each, in one alternated round. In that desktop round both areas stayed up. The longest phone frame was 590 to 924 ms before the work was cut up. The page opened sooner than the old one in three rounds out of three on both profiles.
+
+**What failed first.** The first baseline was void: its line began at the border, so the old version had crossed into the other area and was measured with a different city around it. Each background job kept to 7 ms, but several ran between the same two frames. An area that was disposed of while still in the scene was drawn a few more times, which sent its pictures back to the chip for good. three.js does not delete a picture that it did not make itself, so each return left the compressed materials of the monuments behind.
+
+**Limitations.** The target of no phone frame over 100 ms is not met: 2 to 5 frames a leg are longer while an area comes up or goes, and 1 to 3 on a drive over the border. The first seconds at the wheel after opening are slower too, because the neighbour comes up just then. With both areas up a phone holds more than the 300 MB aimed for. The heap still grows by 2 to 5 MB for every return, cause unknown. Nothing was measured on an iPhone, and only two areas were tried.
+
+**Next test.** Draw only a radius of each area in detail, repeat the ten legs with a third area, and drive over the border on a real iPhone.
+
+<a id="fences-on-streets"></a>
+## 2026-12-26 | Why did the fences of a back lane stand across Jean-Talon?
+
+**Question.** Just east of Saint-Laurent the fences of a yard ran over both roadways of Jean-Talon. Is that one odd lot, or a kind of mistake?
+
+**Method.** `onStreets` in [`border.mjs`](street/border.mjs) walks every fence, line of weeds and thing of the lanes of both areas in steps of 25 cm, and counts those that stand on a roadway or sidewalk of either area, more than 45 cm from its rim.
+
+**Cause.** [`lanes.py`](neighbourhood/lanes.py) set fences on the lot lines of the assessment roll and looked only at houses, parked cars and the surveyed surface of the lane. Some lots of the roll reach over a street or over a part of a lane that the condition survey leaves out. It never read the outlines of the streets.
+
+**Result.** 52 fences, 61 lines of weeds and 4 things before, none after. A fence now ends at the rim of any roadway or sidewalk in view, also one of the neighbours. What is left of a lot line beyond a street only keeps its fence where a lane runs along it: at Jean-Talon the rest would have crossed a front lawn. In La Petite-Patrie 152 fences were cut or left out and nothing else moved. In Villeray the published lanes were older than its poles, cars and bins, so building them again also moved some 1,200 of 18,000 fences and 35 bins, and tied 270 house wires to a pole that had hung from none.
+
+**Counterexample.** Cutting at the exact outline would have opened hundreds of good fences: the roll and the survey draw the rim of the same lane up to 30 cm apart. Two roadways of the survey also lie a few centimetres apart in places, and a line in that crack passed for private ground. Measuring the crossing on the lot line instead of where the fence stands, a hand further off the lane, took 200 good fences away.
+
+**Limits.** Poles come from the lines of the lanes in `street_life.py`, sheds from the outlines of the city and yard trees from the height survey. Those were counted and left: 4 poles, 6 yard trees and 16 sheds reach onto a sidewalk.
+
+**Next test.** Ask the same of the next area before it is published.
+
 <a id="over-the-edge"></a>
 ## 2026-12-26 | What does one area have to know of the next to draw a shared street right?
 
@@ -20,6 +180,108 @@ Use this log to decide which results transfer to another street. Keep detailed m
 **Limits.** Rented bicycles and fuel stations over the edge count only while their area is up. None stands on a street of the other area today.
 
 **Next test.** Three areas that meet at one crossing.
+
+<a id="refused-homes-by-class"></a>
+## 2026-12-26 | Why do judges refuse 60 of 250 homes on Christophe-Colomb, and which causes are one rule each?
+
+**Inputs.** The 260 homes of avenue Christophe-Colomb read by Sonnet, 250 of them drawn and 60 refused. No new requests, no build of the map. Each home was drawn alone, as a flat front view, beside its photo. Villeray's 3,970 readings were drawn before and after every rule (13 seconds, 425 MB) to see what else moves.
+
+**Classes.** Bays and set-back parts 9, gable colour 7, roof edge 7, basement doors 6, stair on the wrong side or drawn twice 6, missing second stair 5, shop fronts 5, balconies or porch of one part 4, materials 4, extra or missing openings 3, arches 2, canopy or wall before the entrance 2.
+
+**The reading was usually right.** In about half of the homes the reader had measured the thing the judge missed, and the drawing lost it:
+
+| What was lost | Rule | Refused homes it answers |
+| --- | --- | --- |
+| The gable's facing ran down the whole wall | It ends at the feet of the gable | f125 f127 f128 f137 f139 f152 f154 |
+| Second and third stairs | Every stair from the first upper storey is drawn, also two from one balcony | f009 f037 f054 f080 f239 |
+| Low basement doors became windows | A door that stands on the ground is drawn 150 cm high, and its hood hangs above it | f023 f196 f232 f248, the door of f110 |
+| Cornices were always beige and stopped at a bay | Cornice, finials and roof edge take their measured colours, and the cornice follows the bay | f004 f076 f077 f199 |
+| A blank copy of the mapped bay stood before the front | A shared roof is divided afresh when homes are added to it | f171 f186 |
+| Wall between shop windows | Gaps of 40 to 200 cm between the measured windows stay wall, except beside a set-back door | f103 f163, the windows of f218 |
+| Balconies and canopies inside a projecting section | They start at its front | f101 f207 |
+| A canopy at the joint of two mapped walls | It is kept | f093 |
+
+**The roof fault grows with every batch.** A home kept from an earlier release still carried what was left of its roof at that time. Added homes then got their own share and the old remainder was drawn as well, bays included. One roof of this avenue had it. A build that adds batch after batch would meet it again and again.
+
+**Side effects.** In Villeray no home is newly held back, 7430 Lajeunesse comes back, and 50 of the readings keep an opening or a stair that used to be dropped. 105 get a canopy that was hidden inside the section it hangs on, and 28 get a wall between shop windows. On Christophe-Colomb 6660 is no longer held back.
+
+**Limits.** The flat view shows that the named fault is gone. It is not a judge's verdict, and turned faces of bays look ragged in it. The judged set is the set the rules were found on. Pitched roofs over a stepped front (6664) were left alone: 1 home here and 12 readings in Villeray. Arches over a loggia are only mentioned in the reader's free text, so they need a field of their own.
+
+**Two homes that read the same stair.** When the middle of the stair's head is worked out on the map for both neighbours, one shared stair lies 2 to 4 cm from itself and two real stairs lie 86 cm or more apart (26 pairs on this avenue). Three pairs are one stair drawn twice, and one of these homes was refused. No rule yet.
+
+**Next test.** Draw and judge the 60 again. Then take the stairs read twice.
+
+<a id="spirals-towers-rows"></a>
+## 2026-12-26 | Can rows of homes settle a displaced photo, and what do spiral stairs and towers need?
+
+**Inputs.** Villeray's readings, the 50 homes of La Petite-Patrie and 260 homes of avenue Christophe-Colomb. No new requests. Private builds only.
+
+**Rows: not good enough, nothing added.** The prepared pictures of two neighbours were matched with the matcher already used between photos, which tells how far one lies from the other on the map. The trial ran on 90 of 110 drawn pairs of next-door homes whose place is known, and stopped there on a time limit. 73 gave a match. Without a limit on the distance, 25 of them are off by more than 1.2 m, often by whole homes, because the fronts of a row repeat. Of the 53 that place the neighbour within 5 m, 48 are right. The five others miss by 1.5 to 4.8 m, which includes the half home the method had to settle. Requiring many matches over a wide strip does not help (17 of 19). One neighbour is therefore no ground to release a held home, and few of the displaced ones have two that overlap. Villeray has 28 such readings, but many of those homes are already drawn from another reading. Among the 260 homes of Christophe-Colomb there is one, 6973.
+
+**Spiral stairs.** [`spiral`](neighbourhood/house_climb.py) winds a curved stair round a pole when it comes down 6.2 m or more and its foot stands within 0.3 of that height from its head. The numbers separate well: in 1,928 readings with a measured stair, no other curved stair from that high has its foot nearer than half its height. The stair stands beside the end of the balcony, or before it where the lot leaves no room. Five homes have one, and all five show a spiral in their photo: 2457, 2469 and 2473 Jean-Talon Est, 8476 Saint-Hubert and 5855-5865 Saint-André. The last one was wrong in the [test on 50 homes](#petite-patrie-fifty). 8476 Saint-Hubert had been refused beside its photo for this very stair. 2473 Jean-Talon Est stays held back for its width. Christophe-Colomb has none, so the rule has no fresh confirmation yet.
+
+**Towers.** The tower at 502-514 Jarry Est is not narrower than its base. It is as wide, and stands behind it. Width, doors and mapped height each say that it is 1.20 to 1.25 times farther than the base, and the model of the station built by hand is 37.6 m wide as well. The laser sees two roofs over the address and gives no height, so only two measures were left and three are needed to overrule the neighbours. The height on the map now stands in for the laser when all three agree. Four homes of Villeray take another scale: this one, 8259-8269 Saint-Hubert, 8150 Lajeunesse and 8267 De Chateaubriand.
+
+**Outcome.** Villeray goes from 2,940 to 2,941 drawn homes with none lost, and 2,942 once 8476 Saint-Hubert is no longer refused. About 160 homes change, half of them by a centimetre or less: homes read together share the height of their ground, and it moved.
+
+**Limits.** A spiral from the first upper floor, such as 2363 Bélanger, has the same numbers as a stair that turns back under its balcony and is still drawn like one. The number of turns is a usual one, not a measured one. The tower's ground floor takes the scale of the tower, so its openings come out about a fifth too large. The viewer shows the station's own model there.
+
+**Next test.** Look at the spirals that the 5,200 homes of La Petite-Patrie bring. Ask the reader for a spiral by name if those from the first floor turn out to be common.
+
+<a id="single-photo-homes"></a>
+## 2026-12-26 | How many more homes can be drawn from one or few photos without letting wrong drawings through?
+
+**Question.** In the [test on 50 homes of La Petite-Patrie](#petite-patrie-fifty), 13 of 43 readable homes were held back and three more were refused by judges. Which of these were good readings, and what shared rule tells them from the bad ones?
+
+**Inputs.** The same 50 homes with both models' readings, 260 homes of avenue Christophe-Colomb read by Sonnet afterwards, and Villeray's 3,970 readings (2,907 drawn homes) as a check. New requests: 18 to read four held-back homes a second time, and 40 for Sonnet to judge twenty drawings twice.
+
+**The held-back homes, by cause.**
+
+| Cause | Homes | Now |
+| --- | --- | --- |
+| The camera stood 1.17 to 1.47 times farther than recorded, and no neighbour could tell | 6 | drawn |
+| The home is wider than its mapped wall, and its height is right | 2 | drawn |
+| An end read at a tree trunk, or two halves of neighbouring homes read as one | 3 | held back |
+| The photo lies about half a home off, so it may show the one next door | 2 | held back |
+| Leaves hide most of the front | 2 | held back |
+| A spruce, a moving truck, a cyclist's back | 3 | nothing to read |
+
+Some homes count under two causes, as the two models failed on them differently.
+
+**The seven without a picture** have none that can be used. Four only have a phone that looks down the road. For two, Mapillary's place for the photos and their own GPS are 14 and about 55 m apart. The last one has a single photo, 25 m to the side. Laid out by their GPS, four photos of 5984-5986 rue Saint-André show a street corner.
+
+**What changed for every home.**
+
+- **Scale.** A home without neighbours on the same drive takes its scale from three measures of its own: mapped width, surveyed roof and the usual height of its doors. The middle one counts, or two that agree within 12%. A home with neighbours leaves their scale only when all three agree with each other and not with them. On Villeray the middle measure is more than 10% off the neighbours' scale in 8% of homes, against 20% for the recorded distance.
+- **Next door.** A home whose photo lies more than 0.45 of its width from its mapped place is held back. So is one whose end cuts through both a door or window and a balcony. This second rule finds two readings among all of them, and both are two half homes.
+- **Hidden parts.** Up to a third of the openings may be inferred, from a fifth, where both ends show and the width agrees with the map within 12%. A wall may reach far past the map when both its ends are in the picture.
+- **Bays.** The side windows of a slanted bay are nearly edge-on to the camera and were dropped as slivers. They get the width they have on their own wall.
+- **Gables.** A window over the eaves is not a storey. It now asks for the gable to be measured, and the home waits until it is.
+- **Stairs.** An upper stair that climbs to a door just beside a balcony lands at that door.
+
+**Outcome.**
+
+| | Opus before | Opus now | Sonnet before | Sonnet now |
+| --- | ---: | ---: | ---: | ---: |
+| One photo (10 homes, 4 with a usable picture) | 1 | 3 | 2 | 3 |
+| Two to four (10 homes, 9 with one) | 4 | 6 | 3 | 4 |
+| Five or more (30 homes) | 25 | 28 | 25 | 28 |
+| Drawn, of 43 with a picture | 30 | 37 | 30 | 35 |
+| Of these, wrong against the photo | 2 | 2 | 2 | 2 |
+
+Still wrong and let through: 5855-5865 rue Saint-André with both models (a spiral stair drawn as a long straight one), 6857-6859 rue Chabot with Opus (mostly leaves, layout uncertain) and a shop front that Sonnet invented. Before, one of Opus's two was the stair of 5956-5960 avenue Christophe-Colomb, which now lands at its door. Of the twenty drawings that Sonnet judged twice (recovered, or refused before), it also refuses Opus's 6545-6547 rue des Écores for one arched window and is split over Sonnet's 6595-6597 rue des Écores for its stair. Both look right to the reviewer.
+
+On Christophe-Colomb 19 of 260 homes were held back and 10 are now, once the gables of nine homes are measured.
+
+**Villeray.** Rebuilt in a private folder with these rules, 45 homes come in and 12 go, from 2,907 to 2,940 (the 11 drawn by hand included). 1,169 drawings change, mostly by a few centimetres at the ground: the height moves more than 5% in 86 homes and more than 10% in 34. Eight of the twelve that go may be the home next door.
+
+The stricter width check of this morning would by itself drop four homes. Two were right and are back, 7540-7544 avenue Papineau and 955 rue Jarry Est: their roof, doors and width agree that the camera stood 1.8 and 1.2 times farther away. Two stay out, as their mapped wall is much wider than what is drawn on it: the tower at 502-514 rue Jarry Est by 26% ([it stands behind its base](#spirals-towers-rows)), and 8025-8027 rue Boyer by 28 to 49%.
+
+**Reading a held-back home again is not a way out.** Four homes were read a second time by Sonnet. Three were held back again. The fourth, two half homes, came back fitted to the marks of the map and passed every check of that moment. The rule about ends that cut through a balcony comes from it.
+
+**Limits.** The reviewer is an Opus agent. The rules were found on these homes, and Christophe-Colomb and Villeray are the only check that they carry over. A photo that lies half a home off cannot be settled by itself, even with 17 aligned photos (6636-6638 rue Chabot).
+
+**Next test.** Match a whole row at once, by party walls, gaps and roof heights, to settle which home a displaced photo shows. Draw spiral stairs.
 
 <a id="petite-patrie-fifty"></a>
 ## 2026-12-26 | Can Sonnet read and judge the homes of another neighbourhood as well as Opus?

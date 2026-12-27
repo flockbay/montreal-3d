@@ -50,7 +50,7 @@ def comparison(k, receipt):
     from neighbourhood.avenue_views import projections
 
     stamp = sha256(json.dumps(study[k], sort_keys=True).encode())
-    for camera, photo in projections(k, inventory[k]):
+    for camera, photo in projections(k, inventory()[k]):
         name = photo.name
         image = FOLDER / "angles" / name
         if (

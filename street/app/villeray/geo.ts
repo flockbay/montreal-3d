@@ -73,6 +73,8 @@ export type District = {
   middle?: Point;
   stats: Record<string, number>;
   boundary: Point[][];
+  /** The outlines of the back lanes. */
+  lanes?: Point[][];
 };
 export type Place = {
   tree?: ReturnType<typeof import("./forest").treeInfo>;
@@ -170,7 +172,8 @@ function normalize(text: string) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[-’']/g, " ");
+    .replace(/[-’']/g, " ")
+    .replace(/\b(av|boul|ch)(?:enue|evard|emin)\b\.?|\b(av|boul|ch)\./g, "$1$2");
 }
 export function search<T extends { name: string }>(rows: T[], text: string) {
   const query = normalize(text.trim());

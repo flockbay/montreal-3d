@@ -95,6 +95,14 @@ class HouseDrawingTest(unittest.TestCase):
         access = next(d for d in plans["f1"]["decks"] if d[4] == "access")
         self.assertGreater(access[0], 600)
 
+    def test_a_stair_to_a_door_beside_the_balcony_lands_at_that_door(self):
+        doors = [opening("u", "solid_door", "entrance", 1, 2, 3, 5.1, floor=2), opening("e", "solid_door", "entrance", 5, 6, 0, 2.1)]
+        stair = dict(level=py(3), head_x=px(1.5), foot_x=px(1), shape="straight", foot_direction="toward_street")
+        plans, _ = hd.draw(HOUSE, reading(openings=doors, balconies=[platform(2.3, 6, 3, 1.2)], upper_stairs=[stair]))
+        landing = plans["f1"]["accessDeck"]
+        self.assertAlmostEqual(landing[0], 300, delta=2)
+        self.assertAlmostEqual(plans["f1"]["flight"][2][0][0], 350, delta=5)
+
     def test_railing_on_the_wall_is_not_a_balcony(self):
         door = opening("d", "sliding_door", "balcony", 2, 4, 3.2, 5.4, 2)
         plans, _ = hd.draw(HOUSE, reading(openings=[door], balconies=[platform(1.8, 4.2, 3.2, 0.05)]))
@@ -121,6 +129,25 @@ class HouseDrawingTest(unittest.TestCase):
         plans, info = deep("glass_door")
         self.assertEqual((plans["f1"]["openings"], info["dropped"]), ([["sash", 300, 780, 400, 856]], []))
         self.assertEqual(deep("solid_door")[1]["dropped"], ["b"])
+
+    def test_a_low_basement_door_that_stands_on_the_ground_stays_a_door(self):
+        for kind, name in (("glass_door", "glazed"), ("solid_door", "small")):
+            low = opening("b", kind, "entrance", 1, 2, -0.1, 1, 0)
+            plans, info = hd.draw(HOUSE, reading(openings=[low]))
+            self.assertEqual((plans["f1"]["openings"], info["dropped"]), ([[name, 300, 710, 400, 860]], []))
+            # It stays below the window over it, and gives way where that leaves too little.
+            for sill, head in ((1.45, 730), (1.2, None)):
+                over = opening("w", "window", "window", 1, 2, sill, 3)
+                plans, _ = hd.draw(HOUSE, reading(openings=[low, over]))
+                doors = [o[2] for o in plans["f1"]["openings"] if o[0] == name]
+                self.assertEqual(doors, [head] if head else [])
+        # A sliver of glass is a window.
+        plans, _ = hd.draw(HOUSE, reading(openings=[opening("b", "glass_door", "unsure", 1, 1.4, -0.1, 1, 0)]))
+        self.assertEqual(plans["f1"]["openings"][0][0], "sash")
+
+    def test_a_basement_door_stands_on_the_ground_of_a_home_below_its_street(self):
+        self.assertEqual(hd.low_door(760, 930, 0, 930), 710)
+        self.assertIsNone(hd.low_door(760, 930, 0, 860))
 
     def test_measured_size_reaches_the_drawing(self):
         plans, _ = hd.draw(HOUSE, reading(openings=[opening("a", "window", "window", 1, 1.7, 1, 2.8)]))
@@ -427,11 +454,28 @@ class EntranceStepsTest(unittest.TestCase):
         close = dict(foot_x=px(3.4), foot_y=py(-0.2), foot_seen=True, course="along", side="right", leaves="right_end", bend=0, treads="#888888", rails="#222222", closed=False, sure=True)
         plans, _ = hd.draw(HOUSE, reading(balconies=decks, upper_stairs=stairs, stairs=close))
         plan = plans["f1"]
-        self.assertEqual((plan["access"], plan["otherStair"]["access"]), ("right", "left"))
+        self.assertEqual((plan["access"], plan["otherStairs"][0]["access"]), ("right", "left"))
         steps = construct(plan, 8)["flight"]
         jumps = [i for i in range(1, len(steps)) if steps[i][0][1] > steps[i - 1][0][1] + 0.01]
         self.assertEqual(len(jumps), 1)
         self.assertAlmostEqual(steps[jumps[0]][0][1], 3.2, delta=0.1)
+
+    def test_every_stair_of_one_long_balcony_is_drawn(self):
+        stairs = [dict(head_x=px(x), level=py(3.2), foot_x=px(f), shape="straight", foot_direction="toward_street") for x, f in ((0.8, 0.4), (4, 4.3), (7.2, 7.6))]
+        close = dict(foot_x=px(0.4), foot_y=py(-0.2), foot_seen=True, course="out", side="ahead", leaves="front", bend=0, treads="#888888", rails="#222222", closed=False, sure=True)
+        plans, notes = hd.draw(HOUSE, reading(balconies=[platform(0.4, 7.6, 3.2, 1.2)], upper_stairs=stairs, stairs=close))
+        plan = plans["f1"]
+        self.assertEqual(notes["dropped"], [])
+        ways = [plan["access"], *(s["access"] for s in plan["otherStairs"])]
+        self.assertEqual(len(ways), 3)
+        for (_, end), (start, _) in zip(ways, ways[1:]):
+            self.assertGreater(start - end, 100)
+        steps = construct(plan, 8)["flight"]
+        self.assertEqual(sum(q[0][1] > p[0][1] + 0.01 for p, q in zip(steps, steps[1:])), 2)
+
+    def test_stairs_to_balconies_a_few_steps_apart_are_of_one_storey(self):
+        level = lambda y: dict(head_x=px(1), level=py(y), foot_x=px(1), shape="straight", foot_direction="toward_street")
+        self.assertEqual(len(hd.climbs([level(3.2), level(4), level(6.2)], 50)), 2)
 
     def test_stairs_that_meet_share_their_last_run(self):
         first = {"landingFlight": [16, 80, [[250, 500, 75], [420, 500, 75], [420, 860, 300]]]}

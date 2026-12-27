@@ -46,6 +46,19 @@ class HouseSiteTest(unittest.TestCase):
         self.assertTrue(all(0 < b[2] < 1 for b in turned), [b[2] for b in turned])
         self.assertGreater(max(y for _, p in d["sheets"] for _, y, _ in p), 9)
 
+    def test_a_side_window_seen_edge_on_gets_the_width_it_has_on_its_own_wall(self):
+        bay = dict(left=px(0.2), right=px(3.2), side=50 * 0.8, top=py(8), projection_m=0.9, spire_top=None, color="#774433", spire_color="#333333")
+        parts = [opening("f", "window", "window", 0.5, 0.64, 3, 4.5), opening("m", "window", "window", 1.2, 2.2, 3, 4.5)]
+        widths = []
+        for x in (0, 6):
+            house = {**HOUSE, "views": {k: {**v, "x": v["x"] + x} for k, v in HOUSE["views"].items()}}
+            plans, notes = hd.draw(house, reading(site={**BARE, "angled": [bay]}, trim=EMPTY, openings=parts))
+            self.assertEqual(notes["dropped"], [])
+            o = min(plans["f1"]["openings"], key=lambda o: o[1])
+            widths.append(o[3] - o[1])
+        self.assertGreater(widths[0], 16)
+        self.assertGreater(widths[1], 1.8 * widths[0])
+
     def test_two_doors_on_one_landing_keep_the_side_steps_at_both_ends(self):
         doors = [opening(k, "solid_door", "entrance", x, x + 0.9, 1, 3.1) for k, x in (("l", 2.5), ("r", 4.5))]
         steps = [dict(door=k, risers=6, steps_x=px(x), landing_left=px(2), landing_right=px(6)) for k, x in (("l", 1.8), ("r", 6.2))]

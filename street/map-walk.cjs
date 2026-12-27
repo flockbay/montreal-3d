@@ -1,11 +1,8 @@
-const { chromium } = require("playwright");
+const { open } = require("./browser.cjs");
 const assert = require("node:assert/strict");
 const base = process.argv[2];
 async function run() {
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM,
-    args: ["--enable-gpu", "--use-gl=angle", "--use-angle=metal"],
-  });
+  const browser = await open();
   try {
     const page = await browser.newPage({
       viewport: { width: 1024, height: 800 },
@@ -14,6 +11,7 @@ async function run() {
     page.setDefaultTimeout(90000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    page.on("response", (r) => r.status() >= 400 && errors.push(r.status() + " " + r.url()));
     await page.goto(base + "/villeray.html#overview");
     const canvas = page.locator('canvas[aria-label="Villeray 3D map"]');
     await page.locator('figure').waitFor({ state: "hidden" });
@@ -183,6 +181,11 @@ async function run() {
       await page.waitForTimeout(500);
     };
     await street();
+    // A search also finds what lies in the next area, up or not.
+    await page.getByRole("button", { name: "Search addresses" }).click();
+    await page.getByRole("textbox").fill("rue beaubien");
+    await page.getByRole("button", { name: /Beaubien Est La Petite-Patrie|rue Beaubien E/ }).first().waitFor();
+    await street();
     await page.mouse.move(195, 420);
     await page.mouse.wheel(0, -300);
     await pause();
@@ -195,7 +198,7 @@ async function run() {
       await page.mouse.wheel(0, 100);
       await pause();
     }
-    assert.ok((await names()).includes("Rue Drolet"));
+    assert.ok((await names()).includes("Av. Henri-Julien"));
     await street();
     await send("touchStart", [[195, 400]]);
     await send("touchMove", [[230, 400]]);

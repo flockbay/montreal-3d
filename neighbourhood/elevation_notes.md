@@ -22,7 +22,7 @@ The pitched fit tries both axes of each oriented bounding box, varying ridge pos
 
 ## Rebuild
 
-From the repository root, use a Python environment with NumPy, OpenCV, Shapely 2, Rasterio and Affine 3. The first crop requires OpenJPEG's `opj_decompress` on PATH and the [2018 Québec aerial sheet](https://diffusion.mern.gouv.qc.ca/diffusion/RGQ/Imagerie/Orthomosaique/Generique/Mosa20rvb1630_20cm_Rvb/Mtm8/Jpeg2000/MOS_18_31H12_SE_20CM_F08.jp2) at `runs/lidar/quebec.jp2`. The municipal inputs live in [data](../data/README.md).
+From the repository root, use a Python environment with NumPy, OpenCV, Shapely 2, Rasterio and Affine 3. The [2018 Québec aerial sheet](https://diffusion.mern.gouv.qc.ca/diffusion/RGQ/Imagerie/Orthomosaique/Generique/Mosa20rvb1630_20cm_Rvb/Mtm8/Jpeg2000/MOS_18_31H12_SE_20CM_F08.jp2) is read from the area's `photo.tif`, which `gather.py` cuts from the tiled copy at `runs/areas/city/sheet-2018.tif`. The municipal inputs live in [data](../data/README.md).
 
 ```sh
 python -m unittest neighbourhood.test_elevation

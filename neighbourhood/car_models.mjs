@@ -1015,7 +1015,6 @@ function drawn(model) {
       name: model.name,
       instead: model.instead,
       tint: model.tint,
-      lamps: heavy.lamps,
       grow: grow > 1 ? grow : undefined,
       tandem: heavy.tandem,
       size: grown(size, grow),

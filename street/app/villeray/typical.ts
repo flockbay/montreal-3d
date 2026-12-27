@@ -8,6 +8,7 @@ import {
 } from "./geo.ts";
 import { narrow, type Narrow } from "./narrow.ts";
 import { lentFronts } from "./shopFronts.ts";
+import { asWindow } from "./upperDoors.ts";
 import { withinLot } from "./withinLot.ts";
 
 type XYZ = [number, number, number];
@@ -100,7 +101,7 @@ export function flush(m: Model): Model | undefined {
       for (let i = b0; i < b1; i++) drop.add(i);
       continue;
     }
-    const [x, y, z, w, h, turn, , frame] = rest as number[];
+    const [, y, z, , h] = rest as number[];
     const sill = y - h / 2;
     if (z > 0.3) return;
     if (kind !== "door" || sill < 0.45) {
@@ -109,35 +110,9 @@ export function flush(m: Model): Model | undefined {
     }
     if (sill < 1.8) return;
     for (let i = b0; i < b1; i++) drop.add(i);
-    const raised = Math.min(0.85, h * 0.4);
-    fill.push([
-      x,
-      sill + raised / 2,
-      z - 0.14,
-      w,
-      raised,
-      0.28,
-      d.brick,
-      0,
-      turn,
-      d.surface ?? 0,
-    ]);
-    const look = w > 1.05 ? "pair" : "sash";
-    parts.push([
-      "window",
-      0,
-      0,
-      0,
-      0,
-      x,
-      y + raised / 2,
-      z,
-      w,
-      h - raised,
-      turn,
-      look,
-      frame,
-    ]);
+    const { window, wall } = asWindow(part, d);
+    fill.push(wall);
+    parts.push(window);
   }
   const boxes = d.boxes.map((box, i) => {
     const [, , z, , , depth] = box;
@@ -264,6 +239,10 @@ export function match(
   let best: Model | undefined,
     least = Infinity;
   for (const m of options) {
+    // Nearly all are left out below for their width or height, which the plain ratio tells sooner than its logarithm.
+    const across = width / m.width,
+      up = height / m.drawing.height;
+    if (across < 0.83 || across > 1.2 || up < 0.81 || up > 1.23) continue;
     const wide = Math.abs(Math.log(width / m.width)),
       tall = Math.abs(Math.log(height / m.drawing.height));
     if (wide > 0.18 || tall > 0.2 || m.reach > face.setback - 0.1) continue;

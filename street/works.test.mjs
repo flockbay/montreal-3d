@@ -1,4 +1,4 @@
-import { area, files, pilot } from "./here.mjs";
+import { area, areas, files, pilot } from "./here.mjs";
 import { leftovers } from "./leftovers.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -145,9 +145,14 @@ test("names of streets agree however they are written", () => {
     ["Boul. Crémazie Ouest", "boulevard Crémazie Est"],
     ["Rue De La Roche", "De La Roche"],
     ["Rue L.-O.-David", "rue L.-O.-David"],
+    ["17e Av.", "17e avenue"],
+    ["1re Av.", "1re Avenue Nord"],
+    ["Ch. de la Côte-Sainte-Catherine", "chemin de la Côte-Sainte-Catherine"],
+    ["Croissant Robert", "croissant Robert"],
   ])
     assert.equal(plainName(a), plainName(b));
   assert.notEqual(plainName("Rue Saint-André"), plainName("Rue Saint-Denis"));
+  assert.notEqual(plainName("39e Rue"), plainName("39e Av."));
 });
 
 test("works beside a kerbed island end there, and close that side to cars", () => {
@@ -320,8 +325,27 @@ const answers = (permits, impacts) => {
 const never = new AbortController().signal;
 const kept = async (snowy) => ({ date: snowy ? "2026-02-01" : "2025-08-08", permits: [] });
 
+/** The degrees of the middle of an area's map, closed in on by the way back. */
+const middleOf = ({ origin }) => {
+  let [longitude, latitude] = [-73.6, 45.5];
+  for (let i = 0; i < 9; i++) {
+    const [x, z] = placed(longitude, latitude, origin);
+    longitude -= x / 78000;
+    latitude += z / 111100;
+  }
+  return { longitude: String(longitude), latitude: String(latitude) };
+};
+
+test("the middle of every area is found in degrees", () => {
+  for (const area of areas) {
+    const { longitude, latitude } = middleOf(area);
+    assert.ok(Math.hypot(...placed(Number(longitude), Number(latitude), area.origin)) < 0.01, area.slug);
+  }
+});
+
 test("the present season asks the city, and only about the works that are on the map", async () => {
-  const { get, asked } = answers([permit, { ...permit, id: "far", longitude: "-73.9" }, { ...permit, id: "old", duration_end_date: "2026-12-01T18:59:59Z" }], [impact]);
+  const here = { ...permit, ...middleOf(area) };
+  const { get, asked } = answers([here, { ...here, id: "far", longitude: "-73.9" }, { ...here, id: "old", duration_end_date: "2026-12-01T18:59:59Z" }], [impact]);
   const { listed, live } = await worksFor(true, kept, area, (x) => Math.abs(x) < 2000, never, { day: "2026-12-22", get });
   assert.ok(live);
   assert.deepEqual(listed.permits.map((p) => [p.id, p.impacts.length]), [["OCC-1", 1]]);
@@ -400,16 +424,19 @@ const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`district/${na
 const real = read("streetlife"),
   called = read("streets").names;
 const raised = covers(real.islands.map(([kerb]) => [kerb]));
-for (const [season, least] of [["summer", 60], ["winter", 6]])
+for (const season of ["summer", "winter"])
   test(`the ${season}'s real works stand in their streets, and the traffic keeps clear of them`, () => {
     const listed = JSON.parse(readFileSync(new URL(`place/${season}.json`, files)));
+    const known = streetNames(real.axes, called).plain;
     const { sites, left } = sitesOf(listed, real.axes, called, (x, z) => zone.away(x, z) < 0, (x, z, room) => onGround(x, z, room, (s) => s[season]), raised);
     for (const s of sites)
       for (let u = s.from; u <= s.to; u++)
         for (let d = s.inner + 0.2; d < s.outer; d += 0.4) assert.ok(!raised(...axisPoint(s.points, u, offOf(s, d))), s.id);
-    assert.ok(sites.length >= least, `${sites.length}`);
-    assert.ok(left.length < listed.permits.length * 0.2, `${left.length} left`);
-    const known = streetNames(real.axes, called).plain;
+    assert.ok(sites.length >= listed.permits.length * 0.6, `${sites.length} of ${listed.permits.length}`);
+    // What stands in an alley or on a street without a name here, such as a highway, stays out by design.
+    const stood = new Set(sites.flatMap((s) => s.permits.map(({ permit }) => permit.id)));
+    const lost = left.filter(({ permit }) => !stood.has(permit.id) && permit.impacts.some(({ street }) => known.includes(plainName(street))));
+    assert.ok(lost.length <= Math.max(1, listed.permits.length * 0.2), JSON.stringify(lost.map(({ permit, why }) => [permit.id, why])));
     for (const s of sites) for (const { impact } of s.permits) assert.equal(known[s.axis], plainName(impact.street));
     const works = sites.map((s) => layout(s, real.axes));
     const rules = passing(works);

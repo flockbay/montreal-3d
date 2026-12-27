@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import sharp from "sharp";
 import areas from "./app/villeray/areas.json" with { type: "json" };
+import { covers } from "./app/villeray/driving/town.ts";
 
 const here = new URL("public", import.meta.url).pathname;
 /** Metres on either side of the shared edge that count as its surroundings. */
@@ -103,13 +104,14 @@ function things(area, folder) {
   return { area, folder, lists, shift: [dx, dz], heights: map.heights, quarter: map.boundary.map((r) => r.map(move)) };
 }
 
-/** The streets, people's ways and trees of several areas as one map, in the metres of the first area. */
+/** The streets, people's ways and trees of all areas on this machine as one map, in the metres of the first area. */
 export function together(folders = {}) {
   const life = { cars: [], lamps: [], stops: [], signals: [], hydrants: [], buses: [], racks: [], post: [], bins: [], poles: [], bollards: [], bikeSigns: [], axes: [], crosswalks: [], islands: [], unwalked: [] },
-    plan = { road: [], walk: [], junction: [], trees: [], buildings: [], boundary: [] };
+    plan = { road: [], walk: [], junction: [], trees: [], buildings: [], boundary: [], slugs: [] };
   for (const area of areas) {
-    const folder = folders[area.slug] ?? here + area.base,
-      read = (name) => JSON.parse(gunzipSync(readFileSync(`${folder}/district/${name}.bin`)));
+    const folder = folders[area.slug] ?? here + area.base;
+    if (!existsSync(`${folder}/district/lanes.bin`)) continue;
+    const read = (name) => JSON.parse(gunzipSync(readFileSync(`${folder}/district/${name}.bin`)));
     const [dx, dz] = [area.origin[0] - areas[0].origin[0], areas[0].origin[1] - area.origin[1]];
     const at = ([x, z, ...more]) => [x + dx, z + dz, ...more],
       line = (points) => points.map(at),
@@ -125,21 +127,48 @@ export function together(folders = {}) {
     plan.trees.push(...map.trees.map(at));
     plan.buildings.push(...map.buildings.map((b) => ({ rings: b.rings.map(line) })));
     plan.boundary.push(rings(map.boundary));
+    plan.slugs.push(area.slug);
   }
   return { life, plan };
+}
+
+/**
+ * What lines the back lanes but stands on a roadway or a sidewalk of any of the areas, with its place
+ * in the metres of the first one. `slack` is the rim that `lanes.py` leaves out, and the 14 cm by which
+ * the published outlines are simplified.
+ */
+export function onStreets(plan, folders = {}, slack = 0.45) {
+  const paved = covers([...plan.road, ...plan.junction, ...plan.walk]);
+  const ring = Array.from({ length: 24 }, (_, k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)].map((v) => (v * slack * (1 + (k >> 3))) / 3));
+  const deep = ([x, z]) => paved(x, z) && ring.every(([u, v]) => paved(x + u, z + v));
+  const found = { fences: [], edges: [], things: [] };
+  for (const area of areas) {
+    const file = `${folders[area.slug] ?? here + area.base}/district/lanes.bin`;
+    if (!existsSync(file)) continue;
+    const lanes = JSON.parse(gunzipSync(readFileSync(file)));
+    const [dx, dz] = [area.origin[0] - areas[0].origin[0], areas[0].origin[1] - area.origin[1]];
+    for (const kind of ["fences", "edges"])
+      for (const [a, b, c, d] of lanes[kind]) {
+        const n = Math.max(1, Math.round(Math.hypot(c - a, d - b) / 0.25));
+        const at = Array.from({ length: n + 1 }, (_, k) => [a + ((c - a) * k) / n + dx, b + ((d - b) * k) / n + dz]).find(deep);
+        if (at) found[kind].push(at);
+      }
+    for (const [x, z] of lanes.things) if (deep([x + dx, z + dz])) found.things.push([x + dx, z + dz]);
+  }
+  return found;
 }
 
 /** The stretches of the outline of one quarter that the other one shares, in steps of two metres. */
 export function sharedEdge(p, q) {
   const near = [],
-    ring = [...q.quarter[0], q.quarter[0][0]];
+    rings = q.quarter.map((ring) => [...ring, ring[0]]);
   for (const outline of p.quarter)
     outline.forEach((a, i) => {
       const b = outline[(i + 1) % outline.length],
         n = Math.max(1, Math.round(apart(a, b) / 2));
       for (let k = 0; k < n; k++) {
         const at = a.map((v, j) => v + ((b[j] - v) * k) / n);
-        if (away(at, ring) < 1) near.push(at);
+        if (rings.some((ring) => away(at, ring) < 1)) near.push(at);
       }
     });
   return near;
@@ -155,9 +184,9 @@ export function edgesOf(slug) {
 }
 
 /** A square net that answers how far the nearest of some places is. */
-function net(places, size = 16) {
+export function net(places, size = 16) {
   const cells = new Map(),
-    key = (x, z) => `${Math.floor(x / size)},${Math.floor(z / size)}`;
+    key = (x, z) => Math.floor(x / size) * 65536 + Math.floor(z / size);
   for (const place of places) {
     const k = key(...place.at);
     if (!cells.has(k)) cells.set(k, []);

@@ -120,6 +120,50 @@ class ClimbTest(unittest.TestCase):
         self.assertIsNone(house_climb.climb(DECK, 400, stair(), lambda z: 610, 100, 200, [-math.inf, 650]))
 
 
+    def wind(self, x, z, level=120, yard=480, lots=FREE, **change):
+        s = stair(**seen(x, z, self.eye), **change)
+        deck = [200, 600, level, 1.2, "access"]
+        return house_climb.climb(deck, 400, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), yard, FREE, lots=lots)
+
+    def turned(self, route):
+        """How often a stair turns round, from the headings of its route."""
+        ways = [math.atan2(r[2] - q[2], r[0] - q[0]) for q, r in zip(route, route[1:])]
+        return abs(sum(math.remainder(q - p, 2 * math.pi) for p, q in zip(ways, ways[1:]))) / (2 * math.pi)
+
+    def test_high_stair_with_its_foot_below_its_head_winds_round_a_pole(self):
+        made = self.wind(2.1, 1.9, leaves="front")
+        count, _, route = made["flight"]
+        self.assertEqual(made["access"], [355, 445])
+        self.assertEqual(count, 37)
+        self.assertGreater(self.turned(route), 2.5)
+        self.assertEqual((route[0][1], route[-1][1]), (120, 860))
+        self.assertGreaterEqual(min(z for *_, z in route[2:]) - house_climb.SPAN / 2, 120)
+
+    def test_winding_stair_at_the_end_of_the_balcony_stands_beside_it(self):
+        made = self.wind(4.4, 1.0, leaves="right_end")
+        route = made["flight"][2]
+        self.assertEqual(made["access"], "right")
+        self.assertGreater(self.turned(route), 2.5)
+        self.assertGreaterEqual(min(x for x, *_ in route[2:]) - house_climb.SPAN / 2, 600)
+        self.assertGreaterEqual(min(z for *_, z in route) - house_climb.SPAN / 2, 0)
+
+    def test_stair_winds_only_from_high_up_and_with_its_foot_near(self):
+        for made in (self.wind(4.4, 1.0, level=440, leaves="right_end"), self.wind(7.5, 1.0, leaves="right_end")):
+            self.assertLess(self.turned(made["flight"][2]), 1)
+
+    def test_winding_stair_without_room_beside_the_balcony_stands_before_its_end(self):
+        s = stair(**seen(4.4, 1.0, self.eye), leaves="right_end")
+        deck = [200, 600, 120, 1.2, "access"]
+        made = house_climb.climb(deck, 555, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), 480, FREE, lots=(-math.inf, 640))
+        route = made["flight"][2]
+        self.assertEqual(made["access"], [510, 600])
+        self.assertGreater(self.turned(route), 2.5)
+        self.assertLessEqual(max(x for x, *_ in route) + house_climb.SPAN / 2, 640)
+
+    def test_winding_stair_keeps_to_its_own_yard(self):
+        made = self.wind(4.4, 1.0, leaves="right_end", yard=200)
+        self.assertFalse(made and self.turned(made["flight"][2]) > 1)
+
     def test_stair_that_turns_back_leaves_the_end_the_photo_shows(self):
         for leaves, x, way in (("left_end", 5.0, -1), ("right_end", 3.0, 1)):
             made = self.climb(x, 2.6, leaves=leaves, side="right" if way < 0 else "left")

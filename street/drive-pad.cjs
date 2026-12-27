@@ -1,7 +1,7 @@
 // Plays with a made-up controller: connects in the middle, takes a car, drives, slides, looks around,
 // changes the camera, pauses, loses the controller, gets out, runs, and takes another car. No real controller takes part.
 const assert = require("node:assert/strict");
-const { chromium } = require("playwright");
+const { open } = require("./browser.cjs");
 const site = process.argv[2] || "http://127.0.0.1:3000";
 const shots = process.argv[3];
 
@@ -213,10 +213,7 @@ async function run(browser, name, id, view) {
   await context.close();
 }
 (async () => {
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM,
-    args: ["--use-angle=metal", "--enable-gpu"],
-  });
+  const browser = await open();
   await run(
     browser,
     "desk",

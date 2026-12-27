@@ -4,22 +4,20 @@ from collections import Counter
 import csv
 import json
 import sqlite3
-import subprocess
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import cv2 as cv
 import numpy as np
 from affine import Affine
 import rasterio
+from rasterio.enums import Resampling
 from rasterio.warp import transform as reproject
 from rasterio.windows import Window
 import shapely as sh
 
-from neighbourhood.area import DATA, E, MAP, N, ROOT, WORK
+from neighbourhood.area import DATA, E, MAP, N, PHOTO, PILOT, WORK
 
 DEST = WORK / "elevation"
-MOSAIC = ROOT / "runs/lidar/quebec.jp2"
 
 
 def covering_window(src, bounds):
@@ -29,75 +27,23 @@ def covering_window(src, bounds):
     x0, y0 = np.floor([xmin / 2, ymin / 2]).astype(int) * 2
     x1, y1 = np.ceil([(xmin + width) / 2, (ymin + height) / 2]).astype(int) * 2
     if x0 < 0 or y0 < 0 or x1 > src.width or y1 > src.height:
-        raise ValueError("Mosaic does not cover the district")
+        raise ValueError("The photo does not cover the area")
     return x0, y0, x1, y1
 
 
-def extract_aerial(dest):
-    """Decode small sections of the JPEG2000 tile on machines with limited RAM."""
-    with rasterio.open(MOSAIC) as src, rasterio.open(DATA / "ground.tif") as ground:
-        if src.crs != ground.crs or src.crs.to_epsg() != 2950:
-            raise ValueError("Expected MTM zone 8")
-        x0, y0, x1, y1 = covering_window(src, ground.bounds)
-        transform = src.transform @ Affine.translation(x0, y0) @ Affine.scale(2)
-        crs = src.crs
+def extract_aerial(dest, photo=PHOTO, ground=DATA / "ground.tif"):
+    """The area at 40 cm, from its photo at 20 cm."""
     temp = dest.with_suffix(".part.tif")
-    with TemporaryDirectory(dir=dest.parent) as tmp, rasterio.Env(
-        GDAL_CACHEMAX=50_000_000
-    ), rasterio.open(
-        temp,
-        "w",
-        driver="GTiff",
-        count=3,
-        width=(x1 - x0) // 2,
-        height=(y1 - y0) // 2,
-        crs=crs,
-        transform=transform,
-        dtype="uint8",
-        tiled=True,
-        blockxsize=512,
-        blockysize=512,
-        compress="DEFLATE",
-        predictor=2,
-        photometric="RGB",
-    ) as out:
-        out.update_tags(
-            SOURCE="© Gouvernement du Québec, 2018. MOS_18_31H12_SE_20CM_F08. CC BY 4.0. Cropped and resampled to 40 cm."
-        )
-        tile = Path(tmp) / "section.png"
-        for y in range(y0, y1, 4096):
-            yend = min(y + 4096, y1)
-            area = f"{x0},{y},{x1},{yend}"
-            print("Decoding", area, flush=True)
-            subprocess.run(
-                [
-                    "opj_decompress",
-                    "-i",
-                    str(MOSAIC),
-                    "-o",
-                    str(tile),
-                    "-r",
-                    "1",
-                    "-d",
-                    area,
-                    "-threads",
-                    "1",
-                    "-quiet",
-                ],
-                check=True,
-            )
-            image = cv.imread(str(tile), cv.IMREAD_UNCHANGED)
-            if image is None or image.shape[:2] != ((yend - y) // 2, (x1 - x0) // 2):
-                raise ValueError("Unexpected JPEG2000 crop dimensions")
-            if image.shape[2] == 4 and not np.all(image[:, :, 3] == 255):
-                raise ValueError("Aerial image contains unobserved pixels")
-            rgb = cv.cvtColor(image, cv.COLOR_BGRA2RGB)
-            out.write(
-                rgb.transpose(2, 0, 1),
-                window=Window(0, (y - y0) // 2, rgb.shape[1], rgb.shape[0]),
-            )
-            tile.unlink()
-            del image, rgb
+    with rasterio.open(photo) as src, rasterio.open(ground) as area:
+        x0, y0, x1, y1 = (int(v) for v in covering_window(src, area.bounds))
+        place = src.transform @ Affine.translation(x0, y0) @ Affine.scale(2)
+        look = dict(tiled=True, blockxsize=512, blockysize=512, compress="DEFLATE", predictor=2, photometric="RGB")
+        with rasterio.open(temp, "w", driver="GTiff", count=3, width=(x1 - x0) // 2, height=(y1 - y0) // 2, crs=src.crs, transform=place, dtype="uint8", **look) as out:
+            out.update_tags(SOURCE="© Gouvernement du Québec, 2018. CC BY 4.0. Cropped and resampled to 40 cm.")
+            for y in range(y0, y1, 4096):
+                deep, wide = min(4096, y1 - y), x1 - x0
+                rgb = src.read([1, 2, 3], window=Window(x0, y, wide, deep), out_shape=(3, deep // 2, wide // 2), resampling=Resampling.average)
+                out.write(rgb, window=Window(0, (y - y0) // 2, wide // 2, deep // 2))
     temp.replace(dest)
 
 
@@ -506,6 +452,7 @@ def build(dest):
 
 if __name__ == "__main__":
     DEST.mkdir(parents=True, exist_ok=True)
-    if not (DEST / "aerial.tif").exists():
+    # Villeray keeps the one that it was drawn from.
+    if not (PILOT and (DEST / "aerial.tif").exists()):
         extract_aerial(DEST / "aerial.tif")
     build(DEST)

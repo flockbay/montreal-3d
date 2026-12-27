@@ -10,7 +10,9 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] Build the common ones, with dormers, arcades and vestibules.
 - [ ] Warm up orange, tan and golden brick. [Four shared corrections failed](LEARNINGS.md#wall-colour) against the phone footage. Try several drives per home next.
 - [x] [Read 50 homes of La Petite-Patrie](LEARNINGS.md#petite-patrie-fifty), drawn by lot, with Opus and with Sonnet: ten with one photo, ten with two to four, thirty with five or more. Compare counts, held-back homes, drawings judged without the model's name, and tokens per home.
-- [ ] Correct the scale of homes with one photo by their surveyed height, so that a width far from the map no longer holds them back.
+- [x] [Correct the scale of homes without neighbours by their roof, doors and width](LEARNINGS.md#single-photo-homes), so that a width far from the map no longer holds them back.
+- [ ] Settle which home a displaced photo shows. [Matching the pictures of neighbours is right 9 times in 10](LEARNINGS.md#spirals-towers-rows), which is not enough. Party walls, gaps and roof heights are untried.
+- [x] [Give a tower that stands behind its base its own scale](LEARNINGS.md#spirals-towers-rows) (502–514 Jarry Est).
 - [ ] Check that each drawing shows its own house: score it against its reserved photo and both neighbours.
 - [ ] Draw stairs inside a passage. The survey found one in 135 buildings.
 - [x] [Draw the second façade of corner buildings](LEARNINGS.md#corner-sides) where city photos show it. Cut and rounded corners are still drawn square.
@@ -63,9 +65,13 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [x] Give outside stairs their own colour.
 - [x] [Level the photos of a leaning camera, measure red brick, draw fieldstone](LEARNINGS.md#correction-round).
 - [ ] Hang small bay windows on the wall. They run down to the ground.
-- [ ] Curve the stairs that curve in the photos, such as 7794 De Chateaubriand, draw spiral ones, and draw the second upper stair of a front.
+- [x] [Draw spiral stairs from the second upper floor](LEARNINGS.md#spirals-towers-rows).
+- [ ] Curve the stairs that curve in the photos, such as 7794 De Chateaubriand, draw spiral ones from the first upper floor, and draw the second upper stair of a front.
 - [ ] Keep the low wing over a garage at its own height. About 16 homes held back have a wall that is too wide or too tall there.
 - [ ] Dig the entrance wells of basement doors, which are drawn as windows on about 11 homes.
+- [x] [Answer the largest classes of refused homes by rule](LEARNINGS.md#refused-homes-by-class): gables, second stairs, basement doors, cornices, shop walls, canopies.
+- [ ] Draw a stair once when [both neighbours read it as theirs](LEARNINGS.md#refused-homes-by-class). About 1 home in 90.
+- [ ] Ask the reader for the arches over a loggia, which it only mentions in its notes.
 - [ ] Refresh the frozen geometry of `kit_public_test`, which fails on "Frontage geometry changed at wing7478".
 - [ ] Review the 2,176 homes drawn before 23 December the same way.
 
@@ -142,6 +148,12 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 
 ## Next · Other neighbourhoods
 
+- [x] [Have two neighbourhoods stand in one scene, without a veil](LEARNINGS.md#one-continuous-city).
+- [ ] Draw a radius around the viewer in detail instead of whole areas, so that memory does not depend on how many are near.
+- [ ] Bring the longest phone frame while an area comes up or goes from 142 to 192 ms to under 100 ms.
+- [ ] Find the 2 to 5 MB of heap that each return of an area leaves behind.
+- [ ] List only areas whose files are built as ready to show. The viewer takes every entry of `areas.json` for one.
+
 - [ ] Build one that shares no borough with [the first two](LEARNINGS.md#another-neighbourhood), and fix the rules that break. It may need another sheet of the orthophoto.
 - [ ] Read a few photos of La Petite-Patrie to see how often a borrowed front has the wrong type, stair or height.
 - [ ] Tell a grass wedge beside a park from a traffic island: people walk on one and not on the other.
@@ -155,6 +167,10 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [x] Redraw parking signs after the city's sign catalogue. [Permit sectors come from the borough's map](LEARNINGS.md#permit-sectors).
 - [ ] Expand storefront signs and review cycle paths and pavement markings against street photos.
 - [ ] Keep the curve of a stair in the room it has beside a neighbour, and look again at [the homes still held back](LEARNINGS.md#what-a-drawing-could-not-hold). Two on De Chateaubriand (8539–8541, 8545–8547) lost windows in the last build: find out why.
+- [ ] Put a bus stop on the street that its name gives first. [Two of 56 in Parc-Extension](LEARNINGS.md#cloud-build) stand on the side street.
+- [x] Decide what a crossroads shows to walkers where the city lists no walking signals. A driver's light can stand for the wrong street [at a skewed one](LEARNINGS.md#cloud-build).
+- [x] Turn everyone who waits at a crossing to the other side. One of five looks away at [a quarter of the crossings](LEARNINGS.md#cloud-build), in every area.
+- [ ] Compare the homes whose front stair reaches over [the edge of a back lane](LEARNINGS.md#walkers-lanes-doors) with a photo: 25 in Villeray, 4 in Parc-Extension.
 
 <a id="island-landmarks"></a>
 ## Landmarks of the light layer

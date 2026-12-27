@@ -1,4 +1,5 @@
 import * as T from "three";
+import { lampsOf } from "./carLamps.ts";
 import { carLists, crowded, sized } from "./carLists.ts";
 import { carModels, company, indoors, isWheel, lateShapes, parts, scale, stride, tones, unit, type CarModel } from "./carModels.ts";
 import { companies, liveries, modelOf } from "./carMix.ts";
@@ -855,6 +856,7 @@ export async function carFleet(
       stirring: { value: 0 },
     };
   });
+  const lamps = models.map((m) => m.levels && lampsOf(m.levels[0], m));
   // The graphics chip has the shapes from here on.
   for (const model of models) model.levels = undefined;
   // The one car whose door stands open is drawn by itself.
@@ -1030,6 +1032,7 @@ export async function carFleet(
     for (const { name, levels: shapes } of lateShapes(more)) {
       if (signal.aborted) return;
       const m = numberOf.get(name)!;
+      lamps[m] = lampsOf(shapes[0], models[m]);
       parcels.push(...levels.flatMap((level, n) => level.parcels(m, shapes[n])), () => {
         drawnAs[m] = m;
         looked = -1;
@@ -1097,8 +1100,8 @@ export async function carFleet(
     halves,
     /** How tall each model stands. */
     heights: models.map(({ size }) => size[2]),
-    /** The same for its lamps, which sit at 0.44 of it: those of a truck are lower than its height tells. */
-    lampHeights: models.map(({ size, lamps }) => (lamps ? lamps / 0.44 : size[2])),
+    /** Where the lamps of a model sit in the shape that it is drawn with now. */
+    lampsOf: (model: number) => lamps[drawnAs[model]]!,
     fleet,
     /** What the shape of a car says about the place of its driver. */
     cabin(car: number): Cabin {

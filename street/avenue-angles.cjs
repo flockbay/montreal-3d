@@ -1,5 +1,6 @@
 // Private geometry inspection in the municipal elevation crop, including the reserved camera.
 const { chromium } = require("playwright");
+const { graphics } = require("./browser.cjs");
 const { readFileSync, writeFileSync, mkdirSync } = require("node:fs");
 const { resolve, join } = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -51,9 +52,7 @@ async function main() {
     executablePath: process.env.CHROMIUM,
     args: [
       "--allow-file-access-from-files",
-      "--enable-gpu",
-      "--use-gl=angle",
-      "--use-angle=metal",
+      ...graphics,
     ],
   });
   const receipt = { facades: sha(district), cameras: sha(source), images: {} };

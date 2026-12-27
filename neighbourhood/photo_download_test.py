@@ -1,5 +1,9 @@
 import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from neighbourhood import photo_download as download
 from neighbourhood.block_projection import camera, solved
@@ -26,6 +30,17 @@ class Record(unittest.TestCase):
         found = download.record({k: v for k, v in ANSWER.items() if not k.startswith(("computed", "camera_p"))})
         self.assertEqual(found["lon"], -73.62)
         self.assertFalse(solved(found))
+
+
+class Token(unittest.TestCase):
+    def test_comes_from_the_environment_or_else_from_the_env_file(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ):
+            env = Path(folder) / ".env"
+            env.write_text("OTHER=1\nMAPILLARY_KEY='from-file'\n")
+            os.environ.pop(download.VARIABLE, None)
+            self.assertEqual(download.token(env), "from-file")
+            os.environ[download.VARIABLE] = "from-shell"
+            self.assertEqual(download.token(env), "from-shell")
 
 
 if __name__ == "__main__":

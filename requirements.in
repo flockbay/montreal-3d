@@ -1,0 +1,18 @@
+# Compiled into requirements.txt with an override that leaves opencv-python out, since the headless one is here:
+#   echo "opencv-python; sys_platform == 'never'" > override.txt
+#   uv pip compile --python-version 3.12 --no-annotate --override override.txt requirements.in -o requirements.txt
+affine
+geopandas
+laspy
+lightglue @ git+https://github.com/cvg/LightGlue@main
+mapbox-vector-tile
+numpy==2.2.6
+opencv-python-headless
+pandas
+pillow
+pyproj==3.8.0
+rasterio==1.5.2
+scipy
+shapely==2.2.0
+torch
+torchvision

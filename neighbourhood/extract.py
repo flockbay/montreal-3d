@@ -2,7 +2,7 @@
 
     AREA=petite-patrie uv run --with geopandas --with rasterio python -m neighbourhood.extract
 
-`data/README.md` lists the sources and says how to read the result. Every feature that touches the
+Each function names its source in the city's portal. Every feature that touches the
 outline of the neighbourhood stays whole, so that a roof across the edge is not cut. The grids stop
 at the outline. `--out` writes somewhere else, for a comparison.
 """
@@ -11,6 +11,7 @@ import argparse
 import json
 import re
 import zipfile
+from functools import cache
 from pathlib import Path
 
 import geopandas as gp
@@ -23,6 +24,7 @@ from rasterio.windows import from_bounds
 
 from neighbourhood.area import DATA, MAP, QUARTIER
 from neighbourhood.city import fetch, fetch_borough
+from neighbourhood.quarters import outlines, published, quarter_of
 
 METRIC = 2950
 # The grid that city files without a note about it are in.
@@ -50,11 +52,15 @@ def inside(path):
 
 
 def outline(name):
-    areas = gp.read_file(fetch("quartiers-sociologiques", "quartiers-sociologiques.geojson"))
-    found = areas[areas["Q_sociologique"] == name]
-    if len(found) != 1:
-        raise SystemExit(f"{name} is not a neighbourhood of the city: {', '.join(sorted(areas['Q_sociologique']))}")
-    return found.to_crs(METRIC).reset_index(drop=True)
+    """The outline of a quarter, or of a part of one, with what the city notes about the quarter."""
+    known = outlines()
+    if name not in known:
+        raise SystemExit(f"{name} is not a neighbourhood of the city: {', '.join(sorted(known))}")
+    areas = gp.read_file(published())
+    found = areas[areas["Q_sociologique"] == quarter_of(name)].to_crs(METRIC).reset_index(drop=True)
+    if name not in set(areas["Q_sociologique"]):
+        found.geometry = [sh.multipolygons(sh.get_parts(known[name]))]
+    return found
 
 
 def repaired(shape):
@@ -113,20 +119,18 @@ def cut(path, boundary):
         return cells, place, src.crs
 
 
+@cache
 def triangles(path):
     """Corners of the terrain as (east, north, height), and the three corners of every triangle."""
-    ids, points, faces = [], [], []
-    with zipfile.ZipFile(path) as pack, pack.open(pack.namelist()[0]) as f:
-        for line in f:
-            if b"<P " in line:
-                ident, *values = re.findall(rb"-?[\d.]+", line)
-                ids.append(int(ident))
-                points.append([float(v) for v in values])
-            elif b"<F>" in line:
-                faces.append([int(v) for v in re.findall(rb"\d+", line)])
-    where = np.zeros(max(ids) + 1, int)
+    with zipfile.ZipFile(path) as pack:
+        text = pack.read(pack.namelist()[0])
+    numbers = lambda found, kind: np.fromstring(b" ".join(found), kind, sep=" ")
+    ids = numbers(re.findall(rb'<P id="(\d+)">', text), int)
+    points = numbers(re.findall(rb'<P id="\d+">([^<]*)<', text), float).reshape(-1, 3)
+    faces = numbers(re.findall(rb"<F>([^<]*)<", text), int).reshape(-1, 3)
+    where = np.zeros(ids.max() + 1, int)
     where[ids] = np.arange(len(ids))
-    return np.array(points)[:, [1, 0, 2]], where[np.array(faces)]
+    return points[:, [1, 0, 2]], where[faces]
 
 
 def draped(points, faces, shape, place):

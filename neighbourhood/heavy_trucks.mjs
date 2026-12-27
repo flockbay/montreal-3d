@@ -209,7 +209,6 @@ export const garbage = {
   axles: [3.55, -1.35, -2.65],
   tandem: 1.3,
   hub: [3.55, 0.52, 1.04],
-  lamps: 1.02,
   shape: { roof: [-4.4, 1.9], cabin: [-4.7, 2.3], belt: 2.6, wide: 1.2, hood: 1.7, trunk: 2.6, length: 9.6, height: 3.35 },
 };
 
@@ -270,7 +269,6 @@ export const dump = {
   axles: [3.05, -1.75, -3.05],
   tandem: 1.3,
   hub: [3.05, 0.52, 1.04],
-  lamps: 1.02,
   shape: { roof: [-3.6, 1.4], cabin: [-3.9, 1.8], belt: 2.1, wide: 1.2, hood: 1.7, trunk: 2.1, length: 8.3, height: 3.05 },
 };
 
@@ -389,6 +387,5 @@ export const boxtruck = {
   draw: drawBox,
   axles: [2.86, -1.72],
   hub: [2.86, 0.42, 0.86],
-  lamps: 0.98,
   shape: { roof: [-3.6, 2.9], cabin: [-3.8, 3.3], belt: 2.3, wide: 1.18, hood: 2.0, trunk: 2.3, length: 7.7, height: 3.42 },
 };

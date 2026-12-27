@@ -12,7 +12,7 @@ import { carShade } from "./driving/shade";
 import type { Pile } from "./driving/pile";
 import type { Ride } from "./driving/ride";
 import type { Seat } from "./bustle/seats";
-import { inTurns } from "./breath";
+import { breath, inTurns } from "./breath";
 import { mostFallen } from "./bustle/mishaps";
 import { gathered, usual, type Bustle, type StreetsHere } from "./bustle/bustle";
 import { bicycles } from "./bustle/bicycles";
@@ -23,7 +23,7 @@ import { crowd, type Crowd } from "./bustle/crowd";
 import { company, hero, type Company, type Dress, type Hero, type Person } from "./bustle/folk";
 import { signalLamps } from "./bustle/lamps";
 import { shining } from "./driving/faults";
-import { aimBeams, carLights, type Lit } from "./carLights";
+import { aimBeams, bicycleLamps, carLights, type Lit } from "./carLights";
 import { cityLamps } from "./cityLamps";
 import type { Lamp } from "./lampField";
 import { abroad } from "./hours";
@@ -206,6 +206,7 @@ export function streetLife(
         if (!others || !sides.has(side)) return;
         gangs?.send(sites());
         touched = "";
+        worked.set(side, (worked.get(side) ?? 0) + 1);
         if (about || laying) live().catch(aside);
         arrange();
         changed(true);
@@ -225,11 +226,24 @@ export function streetLife(
     stale = true;
     return (laying ??= lay().finally(() => (laying = undefined)));
   }
+  /** How often the works of a part of the city were set up. */
+  const worked = new WeakMap<StreetSide, number>();
+  /** The parts of the city that have ground within some metres of a street, and which of their works stand there. */
+  const besides = (points: readonly Point[], sides: readonly StreetSide[]) =>
+    sides
+      .filter((side) =>
+        [points[0], points[points.length >> 1], points[points.length - 1]].some(([x, z]) =>
+          [[0, 0], [32, 0], [-32, 0], [0, 32], [0, -32]].some(([u, v]) => side.holds(x + u, z + v)),
+        ),
+      )
+      .map((side) => side.slug + (worked.get(side) ?? 0))
+      .join(" ");
   /** The streets of all parts that are up, as one city. */
   function streetsHere() {
     const lives = [...sides].filter(({ life }) => life);
-    const all = <K extends keyof StreetsHere>(key: K) => lives.flatMap(({ life }) => life![key] as unknown[]) as unknown as StreetsHere[K];
+    const all = <K extends Exclude<keyof StreetsHere, "beside">>(key: K) => lives.flatMap(({ life }) => life![key] as unknown[]) as unknown as StreetsHere[K];
     const plan: StreetsHere = { axes: all("axes"), signals: all("signals"), stops: all("stops"), crosswalks: all("crosswalks"), buses: all("buses"), islands: all("islands") };
+    plan.beside = plan.axes.map(([points]) => besides(points, lives));
     const nothing = { takes: () => false, at: () => false, shut: () => false, barred: () => false };
     return { plan, works: together(lives.map(({ life, yards }) => ({ works: yards?.passing() ?? nothing, streets: life!.axes.length }))) };
   }
@@ -310,7 +324,13 @@ export function streetLife(
       return { cars: made, numbers: list.map((_, n) => n) };
     }
     const made = await fetching;
-    return { cars: made, numbers: made.add(list) };
+    const numbers: number[] = [],
+      turn = breath();
+    for (let k = 0; k < list.length; k += 300) {
+      if (turn.due()) await turn.take();
+      numbers.push(...made.add(list.slice(k, k + 300)));
+    }
+    return { cars: made, numbers };
   }
   signal.addEventListener("abort", () => {
     (cars as Fleet | undefined)?.dispose();
@@ -549,7 +569,7 @@ export function streetLife(
         ]),
       ];
       cars.steer(ride?.car ?? -1, going, ride?.helm);
-      const { fleet, halves, heights, lampHeights } = cars;
+      const { fleet, halves, heights } = cars;
       const near = going
         .map((n) => (ride && n === ride.car ? ride.footing : (pile.awake.get(n)?.footing ?? fleet.row(n))))
         .filter((row) => Math.hypot(row[0] - x, row[2] - z) < (phone ? 70 : 130));
@@ -596,15 +616,13 @@ export function streetLife(
       const own = ride?.footing;
       const now = about.clock();
       const carLit = (row: Float32Array, car: number): Lit => {
-        const lamps = fleet.marks?.harm(car)?.faults.lamps;
-        const model = Math.floor(row[4]),
-          [long, wide] = halves[model];
+        const broken = fleet.marks?.harm(car)?.faults.lamps;
         const braking = row === own ? Boolean(ride!.helm.braking) : Math.floor(row[5] / 32) === 1;
-        return { x: row[0], y: row[1], z: row[2], heading: row[3], slope: row[6], long, wide, tall: lampHeights[model], braking, own: row === own, shine: lamps?.map((f) => shining(f, now)) };
+        return { x: row[0], y: row[1], z: row[2], heading: row[3], slope: row[6], lean: row[7], lamps: cars!.lampsOf(Math.floor(row[4])), braking, own: row === own, shine: broken?.map((f) => shining(f, now)) };
       };
       beams.draw([
         ...going.map((n) => carLit(ride && n === ride.car ? ride.footing : (pile.awake.get(n)?.footing ?? fleet.row(n)), n)),
-        ...riders.map(({ x, y, z, heading, slope }): Lit => ({ x, y, z, heading, slope, long: 0.62, wide: 0, tall: 1.7, braking: false })),
+        ...riders.map(({ x, y, z, heading, slope }): Lit => ({ x, y, z, heading, slope, lean: 0, lamps: bicycleLamps, braking: false })),
       ]);
       aimBeams(own && carLit(own, ride!.car));
       lamps!.show(x, z, phone ? 85 : 125, about.clock());

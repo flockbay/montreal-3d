@@ -5,25 +5,22 @@
    nearest to its middle. A sidewalk that sticks out over the edge stays whole that way.
 3. Everything else belongs to nobody: only the light layer of the island draws it.
 
-The quarters are the city's sociological neighbourhoods, which share their edges and cover the island.
+The quarters are the city's sociological neighbourhoods, which share their edges and cover the island. One that is
+larger than a map counts as several (`quarters.py`).
 Every area is built with a strip of its neighbours in view (`strip`), so that a street along the edge
 has both its kerbs in either build, and keeps what is its own at the end (`share.py`).
 Places are in EPSG:2950 here, except where a name says local.
 """
 
-import json
 from functools import cache
 
 import numpy as np
 import shapely as sh
-from pyproj import Transformer
 
 from neighbourhood import area
-from neighbourhood.area import AREAS, CITY, E, N, SLUG
+from neighbourhood.area import AREAS, E, N, SLUG
+from neighbourhood.quarters import PARTS, QUARTERS, STRIP, outlines
 
-QUARTERS = CITY / "quartiers-sociologiques.geojson"
-# How far an area looks over the edge into its neighbours: the whole street there and the corners behind it.
-STRIP = 150
 # What a street keeps on its far side where no neighbour is built.
 VERGE = 10
 SLUGS = list(AREAS)
@@ -34,10 +31,8 @@ FIRST = 1_000_000
 @cache
 def quarters():
     """The outline of every listed area, in the order of the list."""
-    rows = {f["properties"]["Q_sociologique"]: f["geometry"] for f in json.loads(QUARTERS.read_text())["features"]}
-    turn = Transformer.from_crs(4326, 2950, always_xy=True).transform
-    found = [sh.transform(sh.geometry.shape(rows[a["quartier"]]), lambda c: np.stack(turn(c[:, 0], c[:, 1]), 1)) for a in AREAS.values()]
-    found = [q if q.is_valid else sh.make_valid(q) for q in found]
+    known = outlines()
+    found = [known[a["quartier"]] for a in AREAS.values()]
     for q in found:
         sh.prepare(q)
     return found
@@ -54,8 +49,25 @@ def middle(shapes):
 
 def nearest(points):
     """The place in the list of the area whose quarter holds each point, or is nearest to it."""
-    away = np.stack([sh.distance(q, points) for q in quarters()])
-    return away.argmin(0)
+    shape, points = np.shape(points), np.ravel(np.asarray(points, object))
+    found, away = np.zeros(len(points), int), np.full(len(points), np.inf)
+    # The first of the list that holds a point has it, as nothing is nearer than that.
+    for i, q in reversed(list(enumerate(quarters()))):
+        held = sh.intersects(q, points)
+        found[held], away[held] = i, 0
+    left = np.flatnonzero(away)
+    x, y = sh.get_coordinates(points[left]).T
+    boxes = []
+    for q in quarters():
+        x0, y0, x1, y1 = q.bounds
+        # A quarter is no nearer than its box, but for the last digits.
+        boxes.append(np.hypot(np.maximum(0, np.maximum(x0 - x, x - x1)), np.maximum(0, np.maximum(y0 - y, y - y1))) - 1e-6)
+    for i, (q, box) in enumerate(zip(quarters(), boxes)):
+        close = np.flatnonzero(box <= away[left])
+        far = sh.distance(q, points[left[close]])
+        nearer = far < away[left[close]]
+        found[left[close[nearer]]], away[left[close[nearer]]] = i, far[nearer]
+    return found.reshape(shape)
 
 
 def owner(shapes):

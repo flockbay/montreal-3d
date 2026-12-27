@@ -22,6 +22,14 @@ def networks():
     return ALIKED(max_num_keypoints=POINTS).eval().to(device), LightGlue(features="aliked").eval().to(device), device
 
 
+def release():
+    """Give back the graphics memory of past pictures. It is kept for each size of picture otherwise."""
+    import torch
+
+    if networks()[2] == "mps":
+        torch.mps.empty_cache()
+
+
 def features(image):
     import torch
 
