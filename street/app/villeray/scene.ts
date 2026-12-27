@@ -739,7 +739,7 @@ export async function start(
   }
   function tellParts() {
     canvas.dispatchEvent(new Event("parts"));
-    city?.detail(up.map(({ plot, data }) => ({ quarter: city!.quarter(plot.area.quartier), heights: data.heights })));
+    city?.detail(up.map(({ plot, data, edge }) => ({ quarter: city!.quarter(plot.area.quartier), heights: data.heights, edge })));
     openStreets();
   }
   /** Has the areas come up that someone gets close to, and those go that they left behind. */
@@ -1009,7 +1009,8 @@ export async function start(
     const pixel = (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) / render.domElement.height;
     for (const part of up) part.look(sight, pixel, dirty, turned || changed || arrived || building || settled);
     // The light of the lamps has its own small share of a frame, as it leaves no shadow to renew.
-    if (life.lightUp(t.x, t.z, opening ? 6 : day.light.lamps > 0 ? 1.2 : 0.5)) lens.reset();
+    // From high up a part of the city without its light is plain to see, so it gets more there.
+    if (life.lightUp(t.x, t.z, opening ? 6 : day.light.lamps > 0 ? (r > 500 ? 4 : 1.2) : 0.5, r)) lens.reset();
     if (dirty) {
       // The fronts and the street are dressed in turns, each within a frame.
       if (!arrived) {
@@ -2290,7 +2291,7 @@ export async function start(
     .then(async (beyond) => {
       city = beyond;
       land.surround(city.ground);
-      city.detail(up.map(({ plot, data }) => ({ quarter: beyond.quarter(plot.area.quartier), heights: data.heights })));
+      city.detail(up.map(({ plot, data, edge }) => ({ quarter: beyond.quarter(plot.area.quartier), heights: data.heights, edge })));
       world.add(city.group);
       const { x, z } = target();
       city.follow(x, z, walking ? 0 : orbit.getDistance());

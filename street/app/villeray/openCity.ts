@@ -5,6 +5,7 @@ import { inside, type Point } from "./geo.ts";
 import { boxOf, owns, step, type Heights } from "./grid.ts";
 import { pavementHeight } from "./slabs.ts";
 import { trunkOf } from "./driving/posts.ts";
+import { keyOf as cellOf, rimOf } from "./rim.ts";
 import { lightenShape } from "./uploads.ts";
 import type { Skyline } from "./skyline.ts";
 import type { Post } from "./driving/obstacles.ts";
@@ -30,7 +31,12 @@ export type IslandTasks = {
 };
 
 /** The ground of a part of the city that is drawn in detail, and the number of its quarter. */
-export type Detailed = { quarter: number; heights: Heights };
+export type Detailed = {
+  quarter: number;
+  heights: Heights;
+  /** Is told how far inside the open part of its outline each corner of its ground lies. */
+  edge?: (rim: Uint8Array) => void;
+};
 
 /** Metres that coarse ground lies lower where detailed ground covers a part of its cell. */
 const under = { near: 0, middle: 1.5, far: 5 };
@@ -168,6 +174,21 @@ export async function openCity(
   const crown = crowns({ treeX: new Int16Array(), treeZ: new Int16Array(), treeTall: new Uint8Array(), treeKind: new Uint8Array(), treeHome: new Uint8Array() } as Tile, () => 0, snow, () => true);
   const up = new Map<string, Up>();
   let detailed: Detailed[] = [];
+  /** Where each detailed ground gives way, and beside which others that was worked out. */
+  const rims = new Map<Heights, { touched: ReadonlySet<string>; beside: Heights[] }>();
+  function rim() {
+    const all = detailed.map(({ heights }) => heights);
+    for (const known of rims.keys()) if (!all.includes(known)) rims.delete(known);
+    for (const { heights, edge } of detailed) {
+      const [x, z, wide, deep] = boxOf(heights);
+      const beside = all.filter((one) => one !== heights && touches(one, x - wide / 2, z - deep / 2, wide, deep));
+      const before = rims.get(heights)?.beside;
+      if (before?.length === beside.length && beside.every((one) => before.includes(one))) continue;
+      const { rim, touched } = rimOf(heights, beside);
+      rims.set(heights, { touched, beside });
+      edge?.(rim);
+    }
+  }
   const quarters = () => new Set(detailed.map(({ quarter }) => quarter));
   const keyOf = (kind: Kind, i: number, j: number) => `${kind}/${i}_${j}`;
   const sizeOf = (kind: "near" | "middle") => plans[kind].size[0];
@@ -188,6 +209,8 @@ export async function openCity(
       size = plan.cell,
       [wide, deep] = plan.size.map((v) => v / size);
     const maps = detailed.map((one) => one.heights).filter((one) => touches(one, ...corner, ...(plan.size as Point)));
+    /** Whether detailed ground gives way to that of the tile somewhere in a cell. */
+    const yields = (i: number, j: number) => maps.some((one) => rims.get(one)?.touched.has(cellOf(size, corner[0] + (i + 0.5) * size, corner[1] + (j + 0.5) * size)));
     const has = (x: number, z: number) => maps.some((one) => owns(one, x, z));
     // The middles of the smallest cells in the corners of a larger one, and its own.
     const spots = size === step ? [size / 2] : [step / 2, size / 2 + step / 2, size - step / 2];
@@ -219,7 +242,7 @@ export async function openCity(
       near(square)
         ? (i, j) => {
             const own = shares(i, j);
-            if (own === 1) return true;
+            if (own === 1 && !yields(i, j)) return true;
             if (own || kind === "near")
               for (const a of [i, i + 1])
                 for (const b of [j, j + 1]) {
@@ -485,6 +508,7 @@ export async function openCity(
     detail(now: Detailed[]) {
       const before = detailed;
       detailed = now;
+      rim();
       const other = [...before, ...now].filter((one) => before.includes(one) !== now.includes(one));
       for (const tile of up.values()) if (other.some(({ heights }) => touches(heights, ...tile.corner, ...(plans[tile.kind].size as Point)))) arrange(tile);
       looked = "";
