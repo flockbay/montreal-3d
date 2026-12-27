@@ -992,7 +992,8 @@ export async function start(
     const pixel = (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) / render.domElement.height;
     for (const part of up) part.look(sight, pixel, dirty, turned || changed || arrived || building || settled);
     // The light of the lamps has its own small share of a frame, as it leaves no shadow to renew.
-    if (life.lightUp(t.x, t.z, opening ? 6 : day.light.lamps > 0 ? 1.2 : 0.5)) lens.reset();
+    // From high up a part of the city without its light is plain to see, so it gets more there.
+    if (life.lightUp(t.x, t.z, opening ? 6 : day.light.lamps > 0 ? (r > 500 ? 4 : 1.2) : 0.5, r)) lens.reset();
     if (dirty) {
       // The fronts and the street are dressed in turns, each within a frame.
       if (!arrived) {

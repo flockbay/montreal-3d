@@ -144,6 +144,24 @@ test("it tells whether light is still missing, so that a page at rest goes on un
   lit.dispose();
 });
 
+test("from high up the light of a part that comes up goes before the tiles around the viewer", async () => {
+  const { cityLamps } = await import("./app/villeray/cityLamps.ts");
+  const { cityLights } = await import("./app/villeray/cityLights.ts");
+  const rows = (x) => Array.from({ length: 300 }, (_, i) => [x + (i % 20) * 40, Math.floor(i / 20) * 60, 0, 0]);
+  /** How many turns until the wide map reaches both parts, seen from so far. */
+  const turns = (away) => {
+    const lit = cityLamps(() => 0, 0);
+    lit.join(rows(0));
+    while (cityLights.lampWide.value[0] !== 380) lit.follow(0, 0, 0, away);
+    lit.join(rows(3000));
+    let n = 0;
+    for (; cityLights.lampWide.value[0] !== 1880; n++) lit.follow(0, 0, 0, away);
+    lit.dispose();
+    return n;
+  };
+  assert.ok(turns(3000) < turns(50) / 2);
+});
+
 test("light of shops that changes keeps showing until the new one is worked out", () => {
   const field = lampField([], () => 0);
   for (let next; (next = field.missing(0, 0)); ) for (const _ of field.fill(...next.tile));

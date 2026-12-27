@@ -277,9 +277,9 @@ The area's files grow from 20.0 to 24.3 MB, but a visitor loads homes by square:
 
 The two rounds of one version differ more than the two versions do. Each area adds a picture of about 230 KB.
 
-**What failed first.** Frames timed without waiting for the graphics chip mixed drawn and skipped ones, and their median said nothing. A wide wavy edge read as scallops, so the band is narrow. Pools of light moved too far off the middle of their square were cut at its border.
+**What failed first.** Frames timed without waiting for the graphics chip mixed drawn and skipped ones, and their median said nothing. A wide wavy edge read as scallops, so the band is narrow. Pools of light moved too far off the middle of their square were cut at its border. Without the flat glow, the second area stood dark for more than 9 s after the page opened high up at night: its lamps joined after all its furniture was made, and the picture of all lamps waited for the sharp one around the viewer. Lamps now join first, and from more than 512 m away the picture of all lamps goes first.
 
-**Limitations.** The pools beyond the areas do not stand where the real lamps are. The mini did other work during the timing, and no real phone was used. The heap was read without a forced clean-up and swings between 250 and 750 MB in both versions, so only the size of the new picture is known.
+**Limitations.** On the busy mini, at 14 frames a second, one of the pictures taken every 1.2 s still shows the second area dark as it comes up. The frame times were measured before the lamps joined earlier. The pools beyond the areas do not stand where the real lamps are. The mini did other work during the timing, and no real phone was used. The heap was read without a forced clean-up and swings between 250 and 750 MB in both versions, so only the size of the new picture is known.
 
 **Next test.** Open the night view on a real iPhone, and look at the edge again once a third area is up.
 

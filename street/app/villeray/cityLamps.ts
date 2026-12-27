@@ -159,9 +159,9 @@ export function cityLamps(ground: (x: number, z: number) => number, rise: number
     },
     /**
      * Rolls the light out around the viewer, for some milliseconds at the most. Says whether more
-     * of it shows now.
+     * of it shows now. Someone who looks from so many metres `away` sees the wide map first.
      */
-    follow(x: number, z: number, most: number) {
+    follow(x: number, z: number, most: number, away = 0) {
       group.visible = cityLights.nightNow.value[0] > 0;
       const until = performance.now() + most;
       let more = false;
@@ -173,8 +173,9 @@ export function cityLamps(ground: (x: number, z: number) => number, rise: number
           frame = frameOf([...parts].flatMap(({ lamps, close }) => (close ? [] : lamps)));
           survey = field.survey(frame.middle, frame.steps);
         }
-        // Near light that is missing comes before the wide map of more of the city.
-        if (survey && (!map || (!tile && (field.missing(x, z)?.away ?? Infinity) === Infinity))) {
+        // Near light that is missing comes before the wide map of more of the city, but not from
+        // so high up that the near one is a small spot in the view.
+        if (survey && (!map || away > fieldSize || (!tile && (field.missing(x, z)?.away ?? Infinity) === Infinity))) {
           if (!survey.next().done) continue;
           survey = undefined;
           sendWide();

@@ -629,7 +629,7 @@ export function streetLife(
       return honks.map(({ kind, slot, x, z }) => ({ id: slot, x, z, bell: kind === "bicycle" }));
     },
     /** Rolls out the light of the street lamps around the viewer. Says whether more of it shows. */
-    lightUp: (x: number, z: number, most: number) => lit.follow(x, z, most),
+    lightUp: (x: number, z: number, most: number, away: number) => lit.follow(x, z, most, away),
     /** Whether some of that light is still missing. */
     unlit: () => lit.waiting(),
     /** Fewer people and cars are about late at night. */
