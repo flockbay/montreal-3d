@@ -83,9 +83,8 @@ export default function StartScreen({ destination, choose, step, failed, enter }
   }, [enter]);
 
   useEffect(() => {
-    if (destination?.image) {
-      select(landmarks.findIndex((item) => item === destination));
-    }
+    const slide = landmarks.findIndex((item) => item === destination);
+    if (slide >= 0) select(slide);
   }, [destination]);
 
   return (

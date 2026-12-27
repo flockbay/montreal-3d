@@ -49,7 +49,7 @@ export default function Destinations({ current, choose }: {
                 dialog.current?.close();
                 choose(p);
               }}>
-                {p.image ? <img alt="" src={`/opening/${p.image}-thumb.webp`} width="76" height="48" /> : <span><Pin /></span>}
+                <img alt="" src={`/opening/${p.image}-thumb.webp`} width="76" height="48" />
                 {p.name}
                 {current === p && <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                   <path d="m4 12 5 5L20 6" />

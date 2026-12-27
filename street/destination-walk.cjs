@@ -24,6 +24,9 @@ async function check(browser, phone) {
   const choose = async (label) => {
     await picker.click();
     const list = page.getByRole("dialog", { name: "Choisir le point de départ" });
+    const previews = list.locator("button img");
+    assert.equal(await previews.count(), 7);
+    await page.waitForFunction(() => Array.from(document.querySelectorAll("dialog[open] button img")).every(img => img.naturalWidth === 200));
     const current = page.url();
     const navigation = page.waitForURL(url => url.searchParams.has("start") && url.href !== current);
     await list.getByRole("button", { name: label }).click();

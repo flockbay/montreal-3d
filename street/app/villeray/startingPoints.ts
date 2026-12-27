@@ -7,7 +7,7 @@ export type StartingPoint = {
   name: string;
   /** A place to take a car, in the common frame of the island. */
   seat: Point;
-  image?: string;
+  image: string;
 };
 
 const [villeray, patrie] = areas;
@@ -19,8 +19,8 @@ export const landmarks = [
   { area: patrie, name: "Îlot Rosemont", image: "rose", seat: [1781.64, 1578.16] },
 ] satisfies StartingPoint[];
 export const startingPoints: StartingPoint[] = [
-  { area: villeray, name: "Rue Saint-Denis", seat: startOf(villeray) },
-  { area: patrie, name: "Rue Beaubien Est", seat: startOf(patrie) },
+  { area: villeray, name: "Rue Saint-Denis", image: "saint-denis", seat: startOf(villeray) },
+  { area: patrie, name: "Rue Beaubien Est", image: "beaubien", seat: startOf(patrie) },
   ...landmarks,
 ];
 
@@ -32,6 +32,6 @@ export function startingAt(area: Area, search: string) {
 
 export function startLink(point: StartingPoint, href: string) {
   const url = new URL(linkTo(point.area, href));
-  if (point.image) url.searchParams.set("start", point.image);
+  if (landmarks.includes(point)) url.searchParams.set("start", point.image);
   return url.href;
 }

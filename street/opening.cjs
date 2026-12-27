@@ -1,4 +1,4 @@
-// opening.cjs <base> [folder] photographs the landmarks for the start screen.
+// opening.cjs <base> [folder] [names...] photographs the starting points for the start screen.
 // The local capture build has a 12,000,000 pixel desktop budget in film.ts.
 const { open } = require("./browser.cjs");
 const sharp = require("sharp");
@@ -10,13 +10,17 @@ const folder = process.argv[3] || join(__dirname, "public/opening");
 // The camera and light of each view, and the centre of its portrait crop.
 const views = [
   ["cecile", "at=215,827,175,0.72,1.29&hour=8.5&season=autumn", 0.697],
-  ["stadium", "at=-485,1278,230,-0.87,0.86&hour=17", 0.675],
-  ["market", "area=petite-patrie&at=-1372,351,172,-0.1,1.03&hour=8.5", 0.62],
+  ["stadium", "at=-442,1305,65,-1,1.13&hour=10.5", 0.708],
+  // Standing farther down the aisle fits the full arch on a phone.
+  ["market", "area=petite-patrie&at=-1315.24,291.06,20,2.955&view=street&hour=12", 0.71, "wide"],
+  ["market", "area=petite-patrie&at=-1313.60,288.54,20,2.566&view=street&hour=10", 0.5, "portrait"],
+  ["saint-denis", "at=147,553,30,-1.74,1.27&hour=17.5", 0.5, "thumb"],
+  ["beaubien", "area=petite-patrie&at=-106,-153,28,-0.58,1.27&hour=16.5&season=autumn", 0.5, "thumb"],
   ["pond", "at=-282,1035,106,-0.4,1.32&hour=18", 0.58],
   ["rose", "area=petite-patrie&at=45,859,134,-2.49,1.23&hour=18.3", 0.67],
 ];
 
-async function photograph(browser, name, query, centre) {
+async function photograph(browser, name, query, centre, format) {
   const page = await browser.newPage({ viewport: { width: 1024, height: 640 }, deviceScaleFactor: 2 });
   // A connected controller can move a camera while the district loads.
   await page.addInitScript(() => Object.defineProperty(navigator, "getGamepads", { value: undefined }));
@@ -25,6 +29,13 @@ async function photograph(browser, name, query, centre) {
     content: "body * { visibility: hidden !important } canvas[data-range] { visibility: visible !important }",
   });
   const canvas = await page.waitForSelector("canvas[data-city][data-range][data-waiting=no]", { timeout: 180000 });
+  const thumb = join(folder, name + "-thumb.webp");
+  if (format === "thumb") {
+    await page.waitForFunction(() => Number(document.querySelector("canvas[data-range]").dataset.frames) >= 16);
+    await sharp(await page.screenshot()).resize(200).webp({ quality: 84, effort: 5 }).toFile(thumb);
+    await page.close();
+    return;
+  }
   const width = await canvas.evaluate((el) => el.width);
   // Only the still needs the full 4320 by 2700 pixels. The film averages successive samples at rest.
   await page.setViewportSize({ width: 2160, height: 1350 });
@@ -42,25 +53,26 @@ async function photograph(browser, name, query, centre) {
   };
   for (const scale of [1, 2]) {
     const suffix = scale === 1 ? ".webp" : "@2x.webp";
-    await sharp(picture)
+    if (format !== "portrait") await sharp(picture)
       .resize(1680 * scale)
       .webp({ quality: scale === 1 ? 81 : 84, effort: 5 })
       .toFile(join(folder, name + suffix));
-    await crop(1600, 2700, 0)
+    if (format !== "wide") await crop(1600, 2700, 0)
       .resize(720 * scale)
       .webp({ quality: scale === 1 ? 82 : 85, effort: 5 })
       .toFile(join(folder, name + "-phone" + suffix));
   }
-  await crop(2880, 1800, 170)
+  if (format !== "portrait") await crop(2880, 1800, 170)
     .resize(200)
     .webp({ quality: 81, effort: 5 })
-    .toFile(join(folder, name + "-thumb.webp"));
+    .toFile(thumb);
 }
 async function run() {
   mkdirSync(folder, { recursive: true });
   const browser = await open();
   try {
-    for (const view of views) await photograph(browser, ...view);
+    const names = process.argv.slice(4);
+    for (const view of views) if (!names.length || names.includes(view[0])) await photograph(browser, ...view);
   } finally {
     await browser.close();
   }
