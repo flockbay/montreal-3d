@@ -24,9 +24,18 @@ The packer writes a hashed manifest in app/route-data.json. The generated blocks
 
 The production project is peich/rue-drolet. Deploy only the contents of out/ and vercel.json together from an isolated staging directory linked to that project. The local link is in runs/public-walk/release under the repository root. Keep the capture folders, original photographs, review pages, private URLs and environment files outside the deployment. Compare the live blocks against the manifest and check the walk on desktop and mobile after deployment.
 
+`map.sh` gives newcomers the finished map from the release `map`. Refresh it with every publication, from the same files:
+
+```sh
+tar -czf map.tar.gz --exclude .DS_Store -C street/public district plots island $(cd street/public && ls -d areas/*/district)
+gh release upload map map.tar.gz --clobber
+```
+
+Only published areas belong in it.
+
 ## Villeray district
 
-The [district viewer](https://montreal3d.com/#overview) uses five generated public assets in public/district. See [Build a neighbourhood](../CONTRIBUTING.md) for geodata, tests and pictures. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all 13 files in public/greenery and the public catalogue. The complete staging area on the mini is runs/chateau/gardens/release. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
+The [district viewer](https://montreal3d.com/#overview) uses five generated public assets in public/district. See [Build a neighbourhood](../NEIGHBOURHOOD.md) for geodata, tests and pictures. A fresh export needs the original blocks, the district assets, the three WebP maps in public/paving, all 13 files in public/greenery and the public catalogue. The complete staging area on the mini is runs/chateau/gardens/release. The original runs/public-walk/release only contains the Drolet walk and catalogue. The district source credits are in public/district-sources.txt.
 
 [Look along Drolet](https://montreal3d.com/?q=7413+drolet&view=street&look=along) to inspect the asphalt and sidewalk materials shared by both viewers. The district uses municipal sidewalk outlines and estimates a 10.5 cm rise above the terrain. The cracks and slab joints are illustrative. Run `node paving-walk.cjs https://montreal3d.com` to check texture loading, road contrast, crossing paint and the mobile walk.
 

@@ -125,7 +125,7 @@ def read(root):
     noting(out / "usage.jsonl", house_whole, house_detail, *looks)
     shown, homes = house_reader.examples(EXAMPLES), prepared(root)
     if not shown:
-        raise SystemExit(f"No worked examples in {EXAMPLES}. CONTRIBUTING.md says where they come from.")
+        raise SystemExit(f"No worked examples in {EXAMPLES}. NEIGHBOURHOOD.md says where they come from.")
     if not homes:
         raise SystemExit(f"No home of {root.name} has pictures yet: run `photos {root.name}` first")
     # The first home leaves the worked examples in the cache for all the others.

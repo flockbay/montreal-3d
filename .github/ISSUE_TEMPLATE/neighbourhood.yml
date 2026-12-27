@@ -1,0 +1,23 @@
+name: Claim a neighbourhood
+description: Tell us which part of the city you want to build, before you start. / Réserver un quartier.
+labels: [neighbourhood]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Which neighbourhood?
+      description: neighbourhood/claims.json lists those that are taken.
+    validations: { required: true }
+  - type: input
+    id: computer
+    attributes:
+      label: Your computer
+      description: A Mac with Apple silicon and 16 GB of memory does everything. Linux builds the map but cannot judge the homes.
+  - type: input
+    id: plan
+    attributes:
+      label: Your Claude plan
+      description: Reading the homes of a neighbourhood takes about a quarter of a week of the largest plan.
+  - type: markdown
+    attributes:
+      value: We answer with the archive that a build needs and cannot download by itself. / On vous répond avec les fichiers nécessaires.

@@ -1,0 +1,21 @@
+name: Something is wrong on the map
+description: A house, a street, a car that does something silly. / Une erreur sur la carte.
+labels: [bug]
+body:
+  - type: input
+    id: link
+    attributes:
+      label: Link to the place
+      description: Copy the address of the page while you look at it, or give the street and number.
+    validations: { required: true }
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong, and how is it really?
+      description: A picture of the map helps. Mapillary photos are welcome with their credit, please no photos you took privately.
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes:
+      label: Phone or computer, and browser
+      description: Only if it is slow, dark or does not open.

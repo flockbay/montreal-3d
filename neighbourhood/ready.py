@@ -70,7 +70,7 @@ def needs():
         Need("build", "the packages of the viewer", (STREET / "node_modules/next").exists(), SETUP),
         Need("build", "the files that Xavier hands over", all(p.exists() for p in packed), PACK),
         Need("build", f"the 2018 orthophoto of {area.NAME}", PHOTO.exists() and (AREA_RUNS / "around/ortho.npz").exists(), PACK),
-        Need("build", f"a claim on {area.NAME}", bool(claimed()), "write one in neighbourhood/claims.json, as CONTRIBUTING.md says"),
+        Need("build", f"a claim on {area.NAME}", bool(claimed()), "write one in neighbourhood/claims.json, as NEIGHBOURHOOD.md says"),
         Need("build", "a Mapillary key, for traffic signs and later for the photos", bool(written()), "create a free one at https://www.mapillary.com/dashboard/developers and write MAPILLARY_KEY=<key> in .env"),
         Need("reading", "claude, signed in", signed_in(), "install Claude Code, then run: claude auth login"),
         Need("reading", "the worked examples", (ROOT / "runs/reader/examples").exists(), PACK),

@@ -1,32 +1,68 @@
 # Montréal 3D
 
-A 3D map of Montréal that you can walk and drive through in a browser: [montreal3d.com](https://montreal3d.com/). Roofs, streets, trees and terrain come from the city's open data. Fronts of homes are drawn from street photographs on Mapillary, read by Claude. Where no photo shows a home, it borrows the front of a similar one.
+A 3D map of Montréal that you can walk and drive through in a browser: **[montreal3d.com](https://montreal3d.com/)**
 
-The map is built one neighbourhood at a time. Villeray came first, then La Petite-Patrie. **[CONTRIBUTING.md](CONTRIBUTING.md) says how to build another one**, from an empty folder to a pull request.
+![Outside stairs on avenue Henri-Julien, in the map](docs/henri-julien.webp)
 
-## The two halves
+Roofs, streets, trees and terrain come from the city's open data. The fronts of homes are drawn from street photos on Mapillary, read by Claude. Where no photo shows a home, it borrows the front of a similar one, so some stairs on the map have never existed.
+
+You can walk all over the island. Villeray and La Petite-Patrie are drawn in detail, the rest is still plain blocks. That is where you come in.
+
+> **En français.** Montréal 3D est une carte de la ville où l'on se promène à pied ou en voiture, dans le navigateur. Le code est ouvert et tout le monde peut aider : corriger un escalier, modéliser le Stade olympique ou bâtir son propre quartier. Pas besoin de savoir programmer : vous pouvez confier le travail à votre agent (Claude Code, Codex ou un autre), puis regarder le résultat et nous l'envoyer. Les documents sont en anglais, mais écrivez-nous en français si vous préférez.
+
+## Send your agent
+
+Most of this project was made by coding agents, with someone looking at the result and saying what was wrong with it. You can work the same way. Open your agent (Claude Code, Codex or another) in an empty folder and paste this, with your own wish at the end:
+
+```text
+Clone https://github.com/peich-technologies/montreal-3d and read README.md, AGENTS.md
+and CONTRIBUTING.md before you do anything. Get the map running on this computer and
+open it for me. Then do this:
+
+<your wish>
+
+Work on a branch. Show me pictures of the map before and after, and tell me what is
+still wrong. Open a pull request only once I have looked and said yes.
+```
+
+Some wishes to start from:
+
+- **Model something.** "Give the Olympic Stadium its leaning tower and its cables." The [list of landmarks](BACKLOG.md#island-landmarks) is waiting: the Biosphère, the Oratory, the Jacques-Cartier bridge, Farine Five Roses.
+- **Add detail.** "Curved stairs should curve the way they do on avenue De Chateaubriand." "Dig the steps that lead down to basement doors."
+- **Fix a bug.** "At this link a car drives through a bus stop. Find out why, and fix it everywhere it happens."
+- **Work from photos.** "Compare the balconies on my street with the real ones and improve how the map draws them." This one needs a [Mapillary key](CONTRIBUTING.md#photos-from-mapillary), which is free.
+- **Build a neighbourhood.** The big one: days of work and a good part of a Claude plan. [NEIGHBOURHOOD.md](NEIGHBOURHOOD.md) has the whole path.
+
+No idea? "Read BACKLOG.md and propose three things you could finish today."
+
+## Run it yourself
+
+You need git and [Node](https://nodejs.org) 22.18 or later. No account and no key.
+
+```sh
+git clone https://github.com/peich-technologies/montreal-3d && cd montreal-3d
+./map.sh                 # downloads the finished map, about 120 MB
+cd street && npm ci
+npm run dev              # http://localhost:3000
+```
+
+The first view takes up to a minute. Your changes to the code show as you save.
+
+## What is where
 
 | Folder | What it does |
 | --- | --- |
-| `neighbourhood/` | Python. Downloads the open data, works out the map and reads the photos. One command, `build_area`, runs its forty-odd steps |
-| `street/` | The viewer: a static Next.js page with three.js. Its [README](street/README.md) explains the files, the rules where two neighbourhoods meet, and the checks |
+| `street/` | The viewer: a static Next.js page with three.js. It draws the homes, trees, cars and people. Its [README](street/README.md) explains the files |
+| `neighbourhood/` | Python. Downloads the open data, works out the map and reads the photos |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to pick something, check it and send it |
+| [AGENTS.md](AGENTS.md) | The rules, for people and agents. The first: repair the method, never one address |
+| [LEARNINGS.md](LEARNINGS.md) | Every experiment, with what failed. Search it before you try an idea. Older entries mention files of the first pilot that are not here |
+| [BACKLOG.md](BACKLOG.md), [ROADMAP.md](ROADMAP.md) | What comes next |
 
-`street/app/villeray/areas.json` lists the neighbourhoods and `neighbourhood/claims.json` says who works on which. `runs/` and `data/` hold downloads and results and stay out of git.
+## Licence
 
-## Start
+The code is under the [MIT licence](LICENSE). The map data and the borrowed files keep their own: the drawings of homes are CC BY-SA 4.0, for example, and the surroundings come from OpenStreetMap. [DATA-LICENSES.md](DATA-LICENSES.md) says what you may do with each.
 
-```sh
-AREA=outremont ./setup.sh
-```
+Thanks to the Ville de Montréal, the Gouvernement du Québec, the STM, the contributors of OpenStreetMap and the photographers of Mapillary.
 
-It installs the packages and ends with a list of what this machine still lacks. To look at the viewer afterwards, run `AREA=outremont npm run build` in `street/` and serve `street/out`.
-
-## Before you change how buildings are drawn
-
-- [AGENTS.md](AGENTS.md): the rules. The first one is to repair the method, never one address.
-- [LEARNINGS.md](LEARNINGS.md): every experiment, with what failed. Search it before trying something. Older entries mention scripts and folders of the first pilot that are not in this repository.
-- [ROADMAP.md](ROADMAP.md) and [BACKLOG.md](BACKLOG.md): what comes next.
-
-## Credits
-
-Ville de Montréal, Gouvernement du Québec, STM, OpenStreetMap contributors and the photographers of Mapillary. The full lists are in [`licenses.txt`](street/public/licenses.txt) and in the `district-sources.txt` of each neighbourhood. The project itself has no licence yet, so ask before you reuse the code.
+Started by [Xavier Peich](https://github.com/xavierpeich) at Peich Technologies, in Villeray.
