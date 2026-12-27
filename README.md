@@ -2,6 +2,8 @@
 
 A 3D map of Montréal that you can walk and drive through in a browser: **[montreal3d.com](https://montreal3d.com/)**
 
+https://github.com/user-attachments/assets/5de82269-c0c6-41e3-9acc-d1aef29de17f
+
 ![Outside stairs on avenue Henri-Julien, in the map](docs/henri-julien.webp)
 
 Roofs, streets, trees and terrain come from the city's open data. The fronts of homes are drawn from street photos on Mapillary, read by Claude. Where no photo shows a home, it borrows the front of a similar one, so some stairs on the map have never existed.
