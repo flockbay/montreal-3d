@@ -4,6 +4,38 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="island-on-foot"></a>
+## 2026-12-27 | Can someone walk and drive from a detailed area across the whole island?
+
+**Question.** Once the wall around the detailed areas is gone, does a street go on over the edge, on foot, by car and at night, on the memory and frames of a phone? And why did the page once hang?
+
+**Inputs.** The light tiles of the island, cut again as `3ac88f433ed6`, with Villeray and La Petite-Patrie in detail. Fifteen streets that cross the edge, of which eight were travelled. Twelve places in six parts of the city, from above and in the street, by day, in winter and at 23:00, at 1440 and 390 pixels. The phone is headless Chrome as an iPhone 13 with the processor slowed four times. Code: branch `whole`.
+
+**The page that hung.** Two causes. When an area came or went, the list of corners whose sidewalks were still to be laid kept its numbers, and those numbers meant other corners, or none, on the new streets. The page stopped there for good. Reproduced on boulevard Saint-Laurent and in a test. The other one only looked like a hang: at night the cover waited until the light of every lamp around was worked out, at 1.2 ms a frame, for 12 s. That light now takes up to 8 ms a frame while the cover is down, and the cover lifts half a second after the picture is ready. After the first repair, 1 of 12 openings on a crowded machine did not report that all had come within 45 s, though the picture stood and drew. After the second, 10 of 10 did, in 3 to 15 s.
+
+**Streets in cuttings.** The relief has a node every 8 m, so the wall beside a street under a railway came out as a slope across its lanes, and parked cars lay on it. Now the ground is level from kerb to kerb and 8 m beyond, unless a motorway's trench is nearer. A bank with a wall that crosses a street is a bridge in the survey, so the street goes on below. The city's map has no roadway under 1,094 bridges. It is drawn there when the ground does not dip, since a dip means that the street is the bridge.
+
+| Phone, against the live version | Live | Island |
+| --- | ---: | ---: |
+| Median frame, drive over the edge and back | 83, 50 ms | 83, 117 ms |
+| Median frame, walk | 83, 67 ms | 50, 50 ms |
+| Median frame, flight, four each | 67, 83, 100, 67 ms | 67, 133, 50, 67 ms |
+| Longest frame, drive | 200 ms | 183 ms |
+| Longest frame, walk | 150 ms | 433 ms, once |
+| Settled heap after the drive | 311 MB | 304 MB |
+| Draw calls and triangles, street at the edge | 461, 1.35 M | 463, 1.47 M |
+| The same, 300 m up | 194, 1.03 M | 198, 1.06 M |
+
+Two runs of one version differ more than the versions do. The draw calls and the triangles do not depend on the load, and they say the same.
+
+**What failed first.** Four rules were right within a tile and wrong at its edge or between two layers. A house whose tile ends in the middle of the street saw no sidewalk there and hung a balcony over it. The lamps of the light tiles counted twice in the picture from above. The page stopped drawing at night before the light had come round, so cars and kerbs stayed black. The search found a shop called Notre-Dame-des-Quilles before rue Notre-Dame.
+
+**Counterexample.** Where the edge of a detailed area runs along a railway, the area's own ground still has the bank in it. Saint-Hubert climbs 4 m over 25 m there and drops again. The light layer takes the area's heights along the edge, so it cannot repair that.
+
+**Limitations.** The machine was busy, also while others were stopped. The heap is JavaScript only. No real iPhone was used. The driver of the test bumps into cars that wait at lights and was then lifted past them, so nobody has yet driven the eight streets in one go. Four streets on foot had no stop.
+
+**Next test.** Level the streets of the detailed areas by the same rule, build them again, and drive Saint-Hubert under the tracks.
+
 <a id="rosemont-open-data"></a>
 ## 2026-12-27 | Can two areas that touch each other be built from open data on one cloud machine?
 

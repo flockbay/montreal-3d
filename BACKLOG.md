@@ -181,6 +181,10 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [ ] Compare the homes whose front stair reaches over [the edge of a back lane](LEARNINGS.md#walkers-lanes-doors) with a photo: 25 in Villeray, 4 in Parc-Extension.
 - [ ] Bring up an area at night without a dark moment. From high up [the second one can stand unlit](LEARNINGS.md#one-lit-city) for a second or two on a slow machine.
 - [ ] Set the camera down in the open when an address in street view points inside a building or below the ground.
+- [ ] Level the streets under the railway in the detailed areas as in the light layer. [Saint-Hubert, Jarry, Crémazie and Saint-Laurent](LEARNINGS.md#island-on-foot) climb over the bank at the edge.
+- [ ] Find parks and landmarks beyond the detailed areas in the search.
+- [ ] Soften the halo of the moon, which ends in a visible circle.
+- [ ] Draw concrete walls and abutments where a street of the light layer passes below a bridge. Banks of grass and sidewalk stand there now.
 
 <a id="island-landmarks"></a>
 ## Landmarks of the light layer
