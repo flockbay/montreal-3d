@@ -108,7 +108,7 @@ Keep one subject to a pull request. Ten small ones are easier to take than one l
 
 Every request is reviewed, by an agent first: it reads the change, builds the map and compares the views. Xavier has the last word, merges and publishes the site.
 
-Add yourself to `street/app/villeray/contributors.json` in the same pull request. The site will name everyone in it, with the neighbourhood they built.
+Add yourself to `street/app/villeray/contributors.json` in the same pull request. The site names everyone in it, with the neighbourhood they built.
 
 By sending a change you agree that your code goes out under the [MIT licence](LICENSE), and that drawings made from Mapillary photos go out under CC BY-SA 4.0, as [DATA-LICENSES.md](DATA-LICENSES.md) says.
 

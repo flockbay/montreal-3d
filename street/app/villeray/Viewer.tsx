@@ -1,6 +1,8 @@
 "use client";
 import { recall } from "./keepsake";
+import contributors from "./contributors.json";
 import {
+  Fragment,
   lazy,
   Suspense,
   useEffect,
@@ -1247,6 +1249,20 @@ export default function Viewer() {
                 >
                   Sources &amp; licences
                 </a>
+              </p>
+              <p className={s.credits}>
+                <a href="https://github.com/peich-technologies/montreal-3d">
+                  Montréal 3D is open source
+                </a>
+                , and you can help draw the city. Made by{" "}
+                {contributors.map(({ name, github, built }, i) => (
+                  <Fragment key={github}>
+                    {i > 0 && ", "}
+                    <a href={`https://github.com/${github}`}>{name}</a>
+                    {built.length > 0 && ` (${built.join(", ")})`}
+                  </Fragment>
+                ))}
+                .
               </p>
             </>
           )}
