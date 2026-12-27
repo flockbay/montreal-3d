@@ -630,6 +630,8 @@ export function streetLife(
     },
     /** Rolls out the light of the street lamps around the viewer. Says whether more of it shows. */
     lightUp: (x: number, z: number, most: number) => lit.follow(x, z, most),
+    /** Whether some of that light is still missing. */
+    unlit: () => lit.waiting(),
     /** Fewer people and cars are about late at night. */
     keepHours(hour: number) {
       const share = abroad(hour);

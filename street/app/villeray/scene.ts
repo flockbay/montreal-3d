@@ -1087,7 +1087,7 @@ export async function start(
       );
       dirty = false;
     }
-    if (up.some(({ architecture }) => architecture.eager()) || arrived || turned || untidy || unscreened || mirroring || work.waiting() || takeovers.busy) turn();
+    if (up.some(({ architecture }) => architecture.eager()) || arrived || turned || untidy || unscreened || mirroring || work.waiting() || takeovers.busy || (day.light.lamps > 0 && life.unlit())) turn();
     busy = performance.now() - began;
   }
   /** What was not asked yet for what gives way in it, and the part of the city it belongs to. */

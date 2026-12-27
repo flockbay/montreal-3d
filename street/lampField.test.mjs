@@ -126,6 +126,24 @@ test("the light of the whole district reaches the chip even when nearer light is
   assert.equal(rows.size, 2 * fieldSize);
 });
 
+test("it tells whether light is still missing, so that a page at rest goes on until all of it is there", async () => {
+  const { cityLamps } = await import("./app/villeray/cityLamps.ts");
+  const lit = cityLamps(() => 0, 0);
+  const settled = () => {
+    let n = 0;
+    for (; lit.waiting(); n++) lit.follow(0, 0, 0);
+    return n;
+  };
+  assert.equal(settled(), 1);
+  lit.join([[200, 20, 0, 0]], [], true);
+  assert.ok(settled() > 64);
+  const { leave } = lit.join([[10, 20, 0, 0]], [], true);
+  assert.ok(lit.waiting() && settled() > 0);
+  leave();
+  assert.ok(lit.waiting());
+  lit.dispose();
+});
+
 test("light of shops that changes keeps showing until the new one is worked out", () => {
   const field = lampField([], () => 0);
   for (let next; (next = field.missing(0, 0)); ) for (const _ of field.fill(...next.tile));
