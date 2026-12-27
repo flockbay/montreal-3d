@@ -17,7 +17,7 @@ export default function CityMap({
   sign,
 }: {
   /** Where the player is, and which way they look. */
-  whereabouts: () => { x: number; z: number; heading: number };
+  whereabouts: () => { x: number; z: number; heading: number; boundary: () => Path2D | undefined };
   hands: () => Hands | undefined;
   held: boolean;
   close: () => void;
@@ -34,6 +34,7 @@ export default function CityMap({
       gone = new AbortController(),
       { signal } = gone;
     let map: Chart | undefined,
+      outline: Path2D | undefined,
       view: View = { x: me.x, z: me.z, scale: onArrival },
       wanted = view.scale,
       about: readonly [number, number] = [0, 0],
@@ -84,9 +85,11 @@ export default function CityMap({
         view = closer(view, (wanted / view.scale) ** (1 - Math.exp(-14 * dt)), map.box, about);
         stale = true;
       }
-      if (!stale) return;
+      const boundary = me.boundary();
+      if (!stale && boundary === outline) return;
+      outline = boundary;
       stale = false;
-      map.draw(ctx, view, { wide: sheet.clientWidth, tall: sheet.clientHeight }, me);
+      map.draw(ctx, view, { wide: sheet.clientWidth, tall: sheet.clientHeight }, me, outline);
     }
     next = requestAnimationFrame(draw);
 

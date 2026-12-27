@@ -158,7 +158,7 @@ neighbourhood does. `tiles.ts` and `shapes.ts` are pure and run in a worker. `lo
 
 `npm run build` first runs `homes.mjs`, which divides `public/district/facades.bin` into what the viewer downloads. `homes.bin` has where every drawn home stands, its colours, shops and signs, and who borrows whose drawing. `shells/` has walls, panes, balconies, stairs and the parts of the roofs, by blocks of 300 m. `homes/` has the remaining pieces in squares of 160 m, and `patterns.bin` the 200 homes that others borrow most from. `grounds.bin` has the outlines of the parks. The names in both folders carry a hash of the drawings. A home shows its outline until its square arrives. Leave `facades.bin` out of the release.
 
-`first-ground.mjs`, also part of the build, makes `cover-first.webp` and `ground-first.webp` from `cover.webp` and `ground.webp`: the same two maps of the ground, 768 pixels wide. The page shows them until the full ones have come (0.35 MB instead of 4.1 MB on a desktop and 1.6 MB on a phone). Run `node opening.cjs <base> [folder]` against a local capture build with a desktop budget of 12,000,000 pixels in `film.ts`. It renders the five landmarks at 4320 × 2700 and writes wide and portrait WebPs at two resolutions plus thumbnails. The default destination is `public/opening`.
+`first-ground.mjs`, also part of the build, makes `cover-first.webp` and `ground-first.webp` from `cover.webp` and `ground.webp`: the same two maps of the ground, 768 pixels wide. The page shows them until the full ones have come (0.35 MB instead of 4.1 MB on a desktop and 1.6 MB on a phone). Run `node opening.cjs <base> [folder] [names...]` against a local capture build with a desktop budget of 12,000,000 pixels in `film.ts`. It renders the five landmarks at 4320 × 2700 and writes wide and portrait WebPs at two resolutions. It also makes the seven starting point thumbnails. The market uses two camera positions to keep the arch in frame. The default destination is `public/opening`.
 
 ### Checking the first drive
 
@@ -298,5 +298,7 @@ done
 After the web build, stage only the blocks named in app/route-data.json and app/villeray/captures.json. Earlier survey binaries can remain in the export directory.
 
 ## The zone built in detail
+
+Blue light marks the outer edge of the detailed neighbourhoods. You can walk or drive through it. The overhead view and the city map show the same outline. Where two neighbourhoods overlap, the street stays open without a crossing notice.
 
 `public/place/zone.json` holds its name and outline, by which the page tells where someone is and which areas to bring up. After the map grows, run `python -m neighbourhood.zone <name>` from the repository root (it needs numpy and shapely, and reads `public/district/district.bin` and `public/around/around.bin`). Then run `python -m neighbourhood.plain_streets <folder with roads.json>` in the Python environment of the transfer notes: it writes the sidewalks, roadways and centre lines outside that outline to `public/around/streets.bin`.

@@ -57,6 +57,23 @@ async function check(browser, phone) {
   const at = (await page.locator("canvas[data-range]").getAttribute("data-center")).split(",").map(Number);
   const [x, z] = phone ? [1871, 1516] : [544, 942];
   assert.ok(Math.hypot(at[0]-x, at[1]-z) < 160, String(at));
+  if (!phone) {
+    // The player can open the map before the distant streets have arrived.
+    await page.keyboard.press("m");
+    const map = page.getByRole("dialog", { name: "Carte de la ville" }).locator("canvas");
+    await map.waitFor();
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector('[role="dialog"] canvas');
+      if (!canvas?.width) return false;
+      const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+      let blue = 0;
+      for (let i = 0; i < data.length; i += 16)
+        if (data[i] === 18 && data[i + 1] === 108 && data[i + 2] === 212) blue++;
+      return blue > 150;
+    }, undefined, { polling: 500, timeout: 20000 });
+    await page.keyboard.press("m");
+    await map.waitFor({ state: "detached" });
+  }
   assert.deepEqual(errors, []);
   console.log(phone ? "Îlot Rosemont" : "Marché Jean-Talon", at);
   await page.close();

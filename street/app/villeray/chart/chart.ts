@@ -95,7 +95,7 @@ export function chart(file: ChartFile) {
   return {
     box: file.box,
     /** Draws the map around a view, with the player as an arrow. */
-    draw(ctx: CanvasRenderingContext2D, view: View, frame: Frame, me: { x: number; z: number; heading: number }) {
+    draw(ctx: CanvasRenderingContext2D, view: View, frame: Frame, me: { x: number; z: number; heading: number }, boundary?: Path2D) {
       const { x, z, scale } = view,
         { wide, tall } = frame,
         dense = ctx.getTransform();
@@ -118,6 +118,14 @@ export function chart(file: ChartFile) {
           ctx.strokeStyle = kind === 3 && !edge ? colours.highway : colour;
           ctx.stroke(path);
         });
+      if (boundary) {
+        ctx.lineWidth = 5 / scale;
+        ctx.strokeStyle = "#1c87f547";
+        ctx.stroke(boundary);
+        ctx.lineWidth = 1.8 / scale;
+        ctx.strokeStyle = "#126cd4";
+        ctx.stroke(boundary);
+      }
       ctx.globalAlpha = 0.85;
       for (const { colour, path } of metro) {
         ctx.strokeStyle = colour;

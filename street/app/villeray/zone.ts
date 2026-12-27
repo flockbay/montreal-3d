@@ -1,13 +1,15 @@
-import { inside, type Point } from "./geo.ts";
+import { footprint, type Point } from "./geo.ts";
 
 /** A part of the city that is built in detail, and the closed line around it. */
 export type Zone = { name: string; outline: Point[] };
 
 /** The zone with what one may ask about a place. */
 export function zoneOf({ name, outline }: Zone) {
+  const contains = footprint([outline]);
   return {
     name,
     outline,
+    contains,
     /** Metres to the outline, below zero inside. */
     away(x: number, z: number) {
       let least = Infinity;
@@ -19,9 +21,9 @@ export function zoneOf({ name, outline }: Zone) {
           0,
           Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)),
         );
-        least = Math.min(least, Math.hypot(ax + ex * t - x, az + ez * t - z));
+        least = Math.min(least, (ax + ex * t - x) ** 2 + (az + ez * t - z) ** 2);
       });
-      return inside([x, z], [outline]) ? -least : least;
+      return (contains(x, z) ? -1 : 1) * Math.sqrt(least);
     },
   };
 }
@@ -36,6 +38,21 @@ export function outlineHere(area: { name: string; size: Point }, drawn?: Zone, m
 export function outlineOf({ name, size: [w, h] }: { name: string; size: Point }, drawn?: Zone, [x, z]: Point = [0, 0]) {
   const [u, v] = [w / 2, h / 2];
   return zoneOf(drawn ?? { name, outline: [[x - u, z - v], [x + u, z - v], [x + u, z + v], [x - u, z + v]] });
+}
+
+/** A street shared by two neighbourhoods stays inside the detailed part of the city. */
+export function coverage(zones: ZoneOutline[]) {
+  return {
+    away(x: number, z: number) {
+      let nearest = Infinity;
+      for (const zone of zones) nearest = Math.min(nearest, zone.away(x, z));
+      return nearest;
+    },
+    exposed(here: ZoneOutline) {
+      const others = zones.filter((zone) => zone !== here);
+      return (x: number, z: number) => !others.some((zone) => zone.contains(x, z));
+    },
+  };
 }
 
 /** Whoever goes this far from the outline has really left, or really come. */

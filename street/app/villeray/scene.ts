@@ -24,6 +24,7 @@ import { openCity, type OpenCity } from "./openCity";
 import island from "./island/version.json";
 import { areaOf, areas, plotOf, plots, startOf, type Area, type Plot, type Whereabouts } from "./place";
 import { nextArea, zonesOf, type ZoneThere } from "./neighbours";
+import { boundary } from "./zoneWall";
 import { filesOf, quarter, type Quarter, type Stage, type View } from "./quarter";
 import { soil as soilOf } from "./soil";
 import { wholeGround } from "./wholeGround";
@@ -662,6 +663,10 @@ export async function start(
   let atTheEnd = false;
   // Where each area lies that is built in detail.
   let zones: ZoneThere[] = plots.filter(({ area: a }) => a === area).map((plot) => ({ plot, zone: up[0].zone }));
+  let edge: ReturnType<typeof boundary> | undefined;
+  function raiseEdge({ plot, zone }: ZoneThere) {
+    if (edge) work.give(`edge ${plot.slug}`, edge.build(zone, land.at, world));
+  }
   const beyondZone = (x: number, z: number) => up.every(({ zone }) => zone.away(x, z) > 0);
   // The area someone is in, or was in last, and what they call the place where they are.
   let place = area,
@@ -670,7 +675,7 @@ export async function start(
   function watchPlace() {
     const eye = me() ?? target();
     // The street between two areas belongs to both, so nobody goes to and fro in it.
-    const holding = zones.filter(({ zone }) => zone.away(eye.x, eye.z) <= 0),
+    const holding = zones.filter(({ zone }) => zone.contains(eye.x, eye.z)),
       here = (holding.find(({ plot }) => plot.area === place) ?? holding[0])?.plot.area;
     const name = here?.name ?? city?.place(eye.x, eye.z) ?? called;
     if (!opening && ((here && here !== place) || name !== called)) {
@@ -679,6 +684,13 @@ export async function start(
       canvas.dispatchEvent(new CustomEvent<Whereabouts>("place", { detail: { area: place, name } }));
     }
     const at = me() ?? (walking ? camera.position : undefined);
+    const crossed = edge?.follow(at, y);
+    if (crossed) {
+      heard?.pass(crossed.out);
+      if (crossed.tell) notice(crossed.out
+        ? text("Vous quittez la zone détaillée. Les bâtiments sont plus simples ici.", "You’re leaving the detailed area. Buildings are simpler here.")
+        : text("Vous revenez dans la zone détaillée.", "You’re back in the detailed area."));
+    }
     if (!city || !at) return;
     const ends = [-8, 8].some((d) => !city!.on(at.x + d, at.z) || !city!.on(at.x, at.z + d));
     if (ends && !atTheEnd) notice(text("La carte s’arrête ici pour l’instant", "The map ends here for now"));
@@ -700,6 +712,8 @@ export async function start(
       const whileThere = untilGone(plot);
       const part = await quarter(stage, filesOf(plot, records, phone, whileThere), whileThere);
       up.push(part);
+      const areaEdge = zones.find((item) => item.plot === plot);
+      if (areaEdge) raiseEdge(areaEdge);
       part.group.visible = true;
       world.add(part.group);
       for (const one of part.parts) {
@@ -1009,6 +1023,7 @@ export async function start(
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
+    const shining = edge?.view(camera, walking, r, canvas.height / render.getPixelRatio(), dt, time, dirty && !paused);
     // The lawns on both sides of an edge look the same in both maps, so one part grows the grass for all.
     const below = partAt(camera.position.x, camera.position.z);
     for (const { paths } of up) {
@@ -1066,7 +1081,7 @@ export async function start(
         unscreened = overdue = false;
       } else overdue = unscreened;
       lens.reset();
-      const others = [...up.flatMap(({ paths, bikeRoutes }) => [paths.grass, bikeRoutes])];
+      const others = [...up.flatMap(({ paths, bikeRoutes }) => [paths.grass, bikeRoutes]), ...(edge?.walls.values() ?? [])];
       mirroring = lit && up.map(({ far }) => Boolean(far?.water?.reflect(render, world, camera, others, walking))).some(Boolean);
     }
     lit = true;
@@ -1074,7 +1089,7 @@ export async function start(
     if (casting) lens.reset();
     if (dirty || casting || cast) hideUnseen(knowing, camera, casting);
     cast = casting;
-    const flowing = up.map(({ far }) => far?.water?.flow(camera, time, dirty) ?? false).some(Boolean);
+    const flowing = up.map(({ far }) => far?.water?.flow(camera, time, dirty) ?? false).some(Boolean) || Boolean(shining);
     for (const { far } of up) far?.water?.frame(lens.taken);
     const improving = lens.take(world, camera, light.frame, flowing, dirty, busy, beat.span);
     if (dirty) unkept = true;
@@ -2383,6 +2398,10 @@ export async function start(
       land.surround(city.ground);
       city.detail(up.map(({ plot, data, edge }) => ({ quarter: beyond.quarter(plot.area.quartier), heights: data.heights, edge })));
       world.add(city.group);
+      if (zones.length === plots.length) {
+        edge = boundary(zones.map(({ zone }) => zone), phone);
+        for (const item of zones) raiseEdge(item);
+      }
       const { x, z } = target();
       city.follow(x, z, walking ? 0 : orbit.getDistance());
       openStreets();
@@ -2514,7 +2533,7 @@ export async function start(
     /** Where the player is and which way they look, and what they do with a controller now. */
     whereabouts: () => {
       const { x, z, heading } = me() ?? { ...target(), heading: yaw + Math.PI / 2 };
-      return { x, z, heading };
+      return { x, z, heading, boundary: () => edge?.trace() };
     },
     hands: () => hands,
     repair,
