@@ -8,6 +8,8 @@ If you work for a contributor:
 - The pull request is the proposal: open it once the change works. Pictures of the map in it are welcome, not required.
 - Never ask for a key in the chat. They write it to `.env` themselves.
 - Use the photos of Mapillary as evidence, never Google Street View or Apple Look Around.
+- Before you model from photos, read [From photo to model](neighbourhood/PHOTO-TO-MODEL.md). Work from flattened fronts (`neighbourhood.front_views`) and several photos, never from one raw 360° photo.
+- Before you model a landmark, search the web for photos from every side, drawings and real dimensions. List them with their sources, then compare the model with them from the same angles.
 - Say what is still wrong, and which tests failed.
 
 Read [the project map](ROADMAP.md) and [experiment log](LEARNINGS.md) before changing reconstruction. Montréal is the goal. Villeray is the pilot.

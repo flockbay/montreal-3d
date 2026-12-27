@@ -26,10 +26,10 @@ When it works, open a pull request that says what you changed and what is still 
 
 Some wishes to start from:
 
-- **Model something.** "Give the Olympic Stadium its leaning tower and its cables." The [list of landmarks](BACKLOG.md#island-landmarks) is waiting: the Biosphère, the Oratory, the Jacques-Cartier bridge, Farine Five Roses.
+- **Model something.** "Give the Olympic Stadium its leaning tower and its cables. Before you model anything, search the web for photos from every side, drawings and real dimensions, and show me what you found." That research makes the biggest difference to the result. The [list of landmarks](BACKLOG.md#island-landmarks) is waiting: the Biosphère, the Oratory, the Jacques-Cartier bridge, Farine Five Roses.
 - **Add detail.** "Curved stairs should curve the way they do on avenue De Chateaubriand." "Dig the steps that lead down to basement doors."
 - **Fix a bug.** "At this link a car drives through a bus stop. Find out why, and fix it everywhere it happens."
-- **Work from photos.** "Compare the balconies on my street with the real ones and improve how the map draws them." This one needs a [Mapillary key](CONTRIBUTING.md#photos-from-mapillary), which is free.
+- **Work from photos.** "Compare the balconies on my street with the real ones and improve how the map draws them." This one needs a [Mapillary key](CONTRIBUTING.md#photos-from-mapillary), which is free. [From photo to model](neighbourhood/PHOTO-TO-MODEL.md) shows how to turn 360° photos into flat, measurable pictures of a front.
 - **Build a neighbourhood.** The big one: days of work and a good part of a Claude plan. [NEIGHBOURHOOD.md](NEIGHBOURHOOD.md) has the whole path.
 
 No idea? "Read BACKLOG.md and propose three things you could finish today."

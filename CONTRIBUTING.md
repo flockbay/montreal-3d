@@ -53,9 +53,33 @@ python3 -m neighbourhood.street_photos 45.53925,-73.62010
 
 The photos land in `runs/street-photos/`, with a file `PHOTOS.md` that says when each was taken, where in it the house stands and whom to credit.
 
+**Flat pictures of a front.** A house in a 360° photo is bent and small, and a tree usually stands in the way. Don't model from that. This command takes the best photos of one building, flattens them onto its wall, lines them up and blends them so that most branches, cars and wires disappear:
+
+```sh
+./setup.sh          # once: Python and its packages, about 1.5 GB. Needs uv
+.venv/bin/python -m neighbourhood.front_views "7409 avenue De Chateaubriand"
+```
+
+Read **[From photo to model](neighbourhood/PHOTO-TO-MODEL.md)** before you or your agent model from photos. It explains the pictures, how to measure in them and the mistakes that look right.
+
 **From photo to map.** Don't correct the one house you looked at. Ask what kind of thing is wrong: every curved stair drawn straight, every garage a step too high. Look at a few more houses with the same fault, then change the code that draws them all. The next house you check should be one you have not looked at yet.
 
 To have homes read from their photos, a few hundred at a time, follow sections 5 and 6 of [NEIGHBOURHOOD.md](NEIGHBOURHOOD.md).
+
+## Model a landmark
+
+Have your agent do the research before it draws anything. For the Olympic Stadium, for example:
+
+```text
+Search the web for references of the Olympic Stadium in Montréal: photos from every
+side and from above, drawings, plans, and its real dimensions. Show me the references
+and the list of dimensions with their sources. Then model it, and compare your model
+with the photos from the same angles until they match.
+```
+
+An agent that starts without references draws a stadium. With them it draws this one. [The guide](neighbourhood/PHOTO-TO-MODEL.md#landmarks) says what to look for. `landmarks/cecile.ts`, a church with two towers, is a good example of a finished model.
+
+Photos from the web are for looking at. Link to them in the pull request instead of copying them, and never use one as a texture unless its licence allows it.
 
 ## Check it
 

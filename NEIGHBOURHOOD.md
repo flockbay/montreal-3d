@@ -109,7 +109,7 @@ The Python tests run one file at a time: `.venv/bin/python -m unittest neighbour
 
 ## 5. Photos and reading
 
-Homes are read in batches of about 400, whole streets together.
+Homes are read in batches of about 400, whole streets together. [From photo to model](neighbourhood/PHOTO-TO-MODEL.md) explains what these commands do with the photos, and why.
 
 ```sh
 export AREA=outremont
