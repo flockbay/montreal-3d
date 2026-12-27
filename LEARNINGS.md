@@ -4,6 +4,33 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="one-continuous-city"></a>
+## 2026-12-26 | Can two neighbourhoods stand in one scene without a veil, on the memory of a phone?
+
+**Question.** Crossing from Villeray into La Petite-Patrie [showed a veil for 3.5 to 12 s](#next-area). Can the next area come up while someone drives towards it, without long frames and without a heap that grows at every crossing?
+
+**Inputs.** The published files of both areas and the light tiles of the island. Headless Chrome on the mini: a desktop of 1280 by 800, and a phone profile of 390 by 844 at three pixels per point with the processor four times slower. The old version is 0d4c4e6, the new one 5ff6566. A script moves a car at 38 m/s along a fixed line.
+
+**Method.** One renderer and one traffic simulation for all areas. Each comes up and goes as a whole. Its work beside the drawing is cut in steps, and all jobs together share a third of each frame.
+
+**Outcome.** One page, one scene and no veil at the wheel, on foot or in flight.
+
+| | old, inside Villeray | new, same stretch, neighbour comes and goes |
+|---|---|---|
+| phone, median frame | 26 to 34 ms | 27 to 34 ms |
+| phone, longest frame of a leg | 64 to 130 ms | 142 to 192 ms |
+| desktop, median frame | 12 to 13 ms | 13 to 14 ms |
+| desktop, longest frame of a leg | 34 to 281 ms | 33 to 43 ms |
+| phone, heap once settled | about 265 MB | 260 to 283 MB with one area up, 341 to 360 MB with both |
+
+On the phone these are 12 old legs and 4 new ones, driven at different times and the new ones with a profiler on. On the desktop they are 4 legs each, in one alternated round. In that desktop round both areas stayed up. The longest phone frame was 590 to 924 ms before the work was cut up. The page opened sooner than the old one in three rounds out of three on both profiles.
+
+**What failed first.** The first baseline was void: its line began at the border, so the old version had crossed into the other area and was measured with a different city around it. Each background job kept to 7 ms, but several ran between the same two frames. An area that was disposed of while still in the scene was drawn a few more times, which sent its pictures back to the chip for good. three.js does not delete a picture that it did not make itself, so each return left the compressed materials of the monuments behind.
+
+**Limitations.** The target of no phone frame over 100 ms is not met: 2 to 5 frames a leg are longer while an area comes up or goes, and 1 to 3 on a drive over the border. The first seconds at the wheel after opening are slower too, because the neighbour comes up just then. With both areas up a phone holds more than the 300 MB aimed for. The heap still grows by 2 to 5 MB for every return, cause unknown. Nothing was measured on an iPhone, and only two areas were tried.
+
+**Next test.** Draw only a radius of each area in detail, repeat the ten legs with a third area, and drive over the border on a real iPhone.
+
 <a id="fences-on-streets"></a>
 ## 2026-12-26 | Why did the fences of a back lane stand across Jean-Talon?
 
