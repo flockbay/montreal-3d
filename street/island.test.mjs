@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import test from "node:test";
-import { bodies, decks, ground, levelAt, plans, shownParts, side } from "./app/villeray/island/shapes.ts";
+import { bodies, decks, ground, kinds, levelAt, plans, shownParts, side } from "./app/villeray/island/shapes.ts";
 import { namesOf, ownerOf, tileOf } from "./app/villeray/island/tiles.ts";
 import { dressing, standing, stuffs } from "./app/villeray/island/dressing.ts";
 import { buildingLook } from "./app/villeray/island/looks.ts";
@@ -169,6 +169,23 @@ test("a front with room before it gets stairs to its second storey, one on the s
   for (let d = 0; d < 20; d++) with_ += Number(steps({ x: Int16Array.of(1000, 1080, 1080, 1000).map((v) => v + d * 90) }).length > 0);
   assert.ok(with_ > 12, String(with_));
   for (let d = 0; d < 20; d++) assert.equal(steps({ x: Int16Array.of(1000, 1080, 1080, 1000).map((v) => v + d * 90), z: Int16Array.of(974, 974, 860, 860) }).length, 0);
+});
+
+test("no balcony hangs over the sidewalk", () => {
+  // The south walls of six houses of rent, with so many decimetres of ground between them and the sidewalk at z = 975.
+  const rails = (room) => {
+    let found = 0;
+    for (let d = 0; d < 6; d++) {
+      const x = [1000, 1200, 1200, 1000].map((v) => v + d * 210);
+      const shape = dressing(street({ axisPoints: new Uint16Array(), kind: Uint8Array.of(kinds.indexOf("walkup")), x: Int16Array.from(x), z: Int16Array.of(975 - room, 975 - room, 800, 800) }), near);
+      const places = placesOf(shape, (s) => s === stuffs.rail);
+      found += places.length;
+      for (const [, , z] of places) assert.ok(z <= 97.5, `${z} with ${room} dm`);
+    }
+    return found;
+  };
+  assert.ok(rails(30) > 0);
+  for (const room of [2, 8, 11, 13]) rails(room);
 });
 
 test("what stands along the streets steps aside with the quarter it stands in", () => {

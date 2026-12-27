@@ -623,8 +623,9 @@ function fronts(
       // Out of the wall, and along it to the right of who comes out.
       const [ox, oz] = [-(bz - az) / long, (bx - ax) / long];
       const [mx, mz] = [(ax + bx) / 2, (az + bz) / 2];
-      const free = (out: number) => {
-        const [x, z] = [mx + ox * out, mz + oz * out];
+      /** Whether neither a sidewalk nor a roadway lies so far before the wall, and so far to the right of its middle. */
+      const free = (out: number, right = 0) => {
+        const [x, z] = [mx + ox * out - oz * right, mz + oz * out + ox * right];
         return !road.holds(x, z) && !walk.holds(x, z);
       };
       pieces.of(tile.home[i], tile.touch[i]);
@@ -638,6 +639,8 @@ function fronts(
         const s = luck > 0.55 ? 1 : -1;
         const deep = free(4.4) ? 1.4 : 1.15;
         const [l, r] = s > 0 ? [end - 2.9, end] : [-end, -end + 2.9];
+        // Nothing hangs over a sidewalk.
+        if (!free(deep, l) || !free(deep, r)) continue;
         balcony(pieces, up, deep, l, r, false);
         for (let n = 2; n < storeys; n++)
           balcony(pieces, up + storey * (n - 1), deep, l, r, false);
@@ -669,6 +672,7 @@ function fronts(
         const across = Math.min(6, Math.floor(long / 6.5));
         for (let b = 0; b < across; b++) {
           const at = ((b + 0.5) / across - 0.5) * long;
+          if (!free(1.35, at - 1.5) || !free(1.35, at + 1.5)) continue;
           for (let n = 1; n < storeys; n++)
             balcony(
               pieces,
